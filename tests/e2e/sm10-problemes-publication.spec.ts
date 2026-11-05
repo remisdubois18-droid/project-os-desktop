@@ -33,6 +33,23 @@ async function draftWithOneCheck(page: Page, key: string, name: string): Promise
   await api(page, 'methods.updateDraft', { key, version: '1.0.0', definition: { ...def, views, key, version: '1.0.0' } });
 }
 
+/** Même brouillon, plus un contrôle bloquant jamais satisfait : enregistrable, mais la barre de publication le refuse (P3). */
+async function draftWithBlocking(page: Page, key: string, name: string): Promise<void> {
+  const def = buildGuidedDraft({ ...emptyAnswers(), name, genres: ['action'], views: ['list', 'kanban'] }) as MethodDefinition;
+  const views = def.views.map((v) => (v.kind === 'list' ? { ...v, columns: [] } : v));
+  const types = def.objectTypes.map((t, i) =>
+    i === 0
+      ? {
+          ...t,
+          fields: [...t.fields, { key: 'charge_test', label: 'Charge', type: 'number' as const, min: 0, max: 100 }],
+          rules: [{ key: 'r1', severity: 'error' as const, message: 'Charge négative interdite', condition: { op: 'lt' as const, field: 'charge_test', value: 0 } }],
+        }
+      : t,
+  );
+  await api(page, 'methods.createDraft', { key, version: '1.0.0', name });
+  await api(page, 'methods.updateDraft', { key, version: '1.0.0', definition: { ...def, views, objectTypes: types, key, version: '1.0.0' } });
+}
+
 async function openMethods(page: Page) {
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
@@ -64,7 +81,7 @@ test('un problème est un bouton : l’élément prend le focus ; publier malgr�
   await page.getByRole('button', { name: 'Modifier « Méthode Atelier » v1.0.0' }).click();
 
   await expect(summary(page)).toContainText('1 problème détecté : 0 bloquant, 1 à vérifier');
-  await expect(summary(page)).toContainText('À vérifier : La vue liste « Liste » n’affiche aucune colonne.');
+  await expect(summary(page)).toContainText('À vérifier : La vue liste « Actions » n’affiche aucune colonne.');
   await expect(summary(page)).not.toContainText('⚠');
   await expect(summary(page)).not.toContainText('views[');
   await summary(page).getByRole('button', { name: /Aller à l’élément/ }).click();
@@ -85,14 +102,13 @@ test('un problème est un bouton : l’élément prend le focus ; publier malgr�
 test('un bloquant désactive le bouton, une phrase renvoie au problème ; « Retour aux méthodes »', async () => {
   const s = sandbox();
   const { app, page } = await start(s);
-  await draftWithOneCheck(page, 'user.chantier', 'Méthode Chantier');
+  await draftWithBlocking(page, 'user.chantier', 'Méthode Chantier');
   await openMethods(page);
   await page.getByRole('button', { name: 'Modifier « Méthode Chantier » v1.0.0' }).click();
-  await ouvrirReglagesDetailles(page);
-  await page.getByLabel('Nom de la méthode').fill('');
-  await expect(summary(page)).toContainText('2 problèmes détectés : 1 bloquant, 1 à vérifier');
-  await expect(summary(page)).toContainText('Bloquant : Libellé obligatoire.');
 
+  // La barre de publication (P3) compte comme bloquante : 1 bloquant, 1 à vérifier, dans l’écran même.
+  await expect(summary(page)).toContainText('2 problèmes détectés : 1 bloquant, 1 à vérifier');
+  await expect(summary(page)).toContainText('Bloquant : Le contrôle bloquant « Charge négative interdite »');
   await page.getByRole('button', { name: 'Publier…' }).click();
   const dialog = page.getByRole('dialog');
   const publish = dialog.getByRole('button', { name: /^Publier définitivement la version 1\.0\.0/ });
@@ -100,14 +116,22 @@ test('un bloquant désactive le bouton, une phrase renvoie au problème ; « Ret
   await expect(dialog).toContainText('Corrigez le problème bloquant avant de publier.');
   await dialog.getByRole('button', { name: 'Voir le problème' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByLabel('Nom de la méthode')).toBeFocused();
+  await expect.poll(() => focusedId(page)).toMatch(/^studio-(objectTypes|tab-types)/);
   expect((await api<{ status: string }>(page, 'methods.get', { key: 'user.chantier', version: '1.0.0' })).status).toBe('draft');
 
-  // Le nom est rétabli : plus de bloquant ; puis « Retour aux méthodes » (le nom « Retour au catalogue » n’existe plus).
+  // Une erreur de validation (nom vide) : bloquante, en français, et son bouton met le champ au point.
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Général' }).click();
+  await page.getByLabel('Nom de la méthode').fill('');
+  const item = summary(page).getByRole('listitem').filter({ hasText: 'Libellé obligatoire.' });
+  await expect(item).toContainText('Bloquant : Libellé obligatoire.');
+  await expect(summary(page)).toContainText('3 problèmes détectés : 2 bloquants, 1 à vérifier');
+  await item.getByRole('button').click();
+  await expect(page.getByLabel('Nom de la méthode')).toBeFocused();
   await page.getByLabel('Nom de la méthode').fill('Méthode Chantier');
-  await expect(summary(page)).toContainText('1 problème détecté : 0 bloquant, 1 à vérifier');
-  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+
+  // « Retour aux méthodes » (le nom « Retour au catalogue » n’existe plus dans l’éditeur).
   await expect(page.getByRole('button', { name: 'Retour au catalogue' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
@@ -140,7 +164,7 @@ test('fermer la fenêtre : brouillon modifié → trois choix, rien d’enregist
   await closeMainWindow(app);
   await expect(ask).toBeVisible();
   const closed = page.waitForEvent('close');
-  await ask.getByRole('button', { name: 'Quitter sans enregistrer', exact: true }).click();
+  await ask.getByRole('button', { name: 'Quitter sans enregistrer', exact: true }).click().catch(() => undefined);
   await closed;
   await app.close().catch(() => undefined);
   ({ app, page } = await launch(s));

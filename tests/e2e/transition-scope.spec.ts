@@ -78,9 +78,11 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   // Effet voulu, signalé par la simulation : une décision ne peut plus atteindre « Terminé » ; confirmation explicite.
   await expect(dialog).toContainText('Terminé');
   await expect(dialog).toContainText('Décision');
-  await expect(dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' })).toBeDisabled();
-  await dialog.getByLabel('J’ai pris connaissance de ces alertes et je confirme la publication').check();
-  await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
+  // SM-10 (ARB-I-11) : le bouton dit les points à vérifier et remplace la case « J’ai pris connaissance… ».
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  const publier = dialog.getByRole('button', { name: /^Publier définitivement la version 1\.0\.0 malgré \d+ points? à vérifier$/ });
+  await expect(publier).toBeEnabled();
+  await publier.click();
   await expect(page.getByRole('heading', { name: /Portée des transitions \(copie\) v1\.0\.0/ })).toBeVisible();
 
   // Projet sur la copie : une décision ne se voit plus proposer « Terminé » ; une action si.
