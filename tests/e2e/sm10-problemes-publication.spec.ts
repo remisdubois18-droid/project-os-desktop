@@ -232,7 +232,7 @@ test('relance — constat 6 : un problème du jalon de clôture mène à l’ong
   const item = summary(page).getByRole('listitem').filter({ hasText: 'Budget respecté' });
   await expect(item).toBeVisible();
   await item.getByRole('button').click();
-  await expect(page.getByRole('tab', { name: /Étapes|Phases/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Phases', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => focusedId(page)).toMatch(/^studio-closure/);
   await app.close();
 });
