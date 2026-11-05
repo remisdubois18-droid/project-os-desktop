@@ -14,6 +14,7 @@
  */
 import { cutColumnName } from './board';
 import { dayNumber, isIsoDate } from './dates';
+import { workdaysLeft, type WorkCalendar } from './workdays';
 import { triggersAutomation, type CardEventKind, type EventOrigin } from './automation-events';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -355,13 +356,32 @@ export function daysUntil(due: unknown, today: unknown): number | null {
   return dayNumber(due) - dayNumber(today);
 }
 
-/** L'échéance de la carte correspond-elle au déclencheur ce jour-là ? Une carte sans échéance (ou à échéance illisible) ne correspond jamais. */
-export function dueMatches(t: DueTrigger, due: unknown, today: unknown): boolean {
+/** Ce qui sert à juger « dans N jours » (CAL-d) : le calendrier de travail de la personne responsable (ou de l'équipe) et le jour où la règle existe. */
+export interface DueCalendar {
+  /** Calendrier résolu **par le serveur** (jamais celui de l'écran à la marque). `null` ou absent : « dans N jours » n'agit pas, au lieu de deviner (PD-4). */
+  cal?: WorkCalendar | null;
+  /**
+   * Jour (AAAA-MM-JJ) où la règle a été créée. Après l'échéance, « dans N jours » n'agit que si la règle existait déjà avant (PD-2) ; `undefined` :
+   * ce jugement est fait ailleurs (l'écran ne connaît pas ce jour, le serveur le juge).
+   */
+  ruleFrom?: string | undefined;
+}
+
+/**
+ * L'échéance de la carte correspond-elle au déclencheur ce jour-là ? Une carte sans échéance (ou à échéance illisible) ne correspond jamais.
+ * « Dans N jours ou moins » (D-132 (1), PD-1 à PD-3) : jours de travail de `today` à l'échéance, **les deux compris** ; la règle agit dès que ce
+ * nombre vaut N ou moins (0 compris : échéance un jour non travaillé), et après l'échéance tant qu'elle n'a jamais agi (marque) pour une règle
+ * déjà créée à ce moment. « Aujourd'hui » et « dépassée » restent des comparaisons de dates.
+ */
+export function dueMatches(t: DueTrigger, due: unknown, today: unknown, calendar: DueCalendar = {}): boolean {
   const d = daysUntil(due, today);
   if (d === null) return false;
   switch (t.kind) {
-    case 'dueIn':
-      return d >= 1 && d <= t.days;
+    case 'dueIn': {
+      if (!calendar.cal) return false;
+      if (d >= 0) return workdaysLeft(calendar.cal, today as string, due as string) <= t.days;
+      return calendar.ruleFrom === undefined || calendar.ruleFrom <= (due as string);
+    }
     case 'dueToday':
       return d === 0;
     case 'overdue':
