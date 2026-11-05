@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays } from '../../src/core/domain/dates';
+import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 
@@ -25,7 +26,26 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-/** Espace créé par le formulaire de l'accueil, projet « Méthode simple » : une action en retard (−3 jours) et une échéance dans 2 jours. */
+/** Clés des fériés de métropole (le serveur refuse de retirer un férié d'Alsace-Moselle quand la case n'est pas cochée). */
+const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
+
+/**
+ * Calendrier posé par l'essai (CAL-e) : sept jours sur sept, aucune fermeture, aucun férié retenu pour l'année précédente, courante et suivante. Les
+ * essais partent du jour réel de l'application : ni le jour de la semaine ni un férié ne changent donc les nombres, et l'attendu est écrit d'après ce
+ * calendrier (jours de travail = jours du calendrier, bornes comprises), jamais recalculé par la fonction essayée.
+ */
+async function sevenDays(page: Page): Promise<void> {
+  const year = Number(isoToday().slice(0, 4));
+  await api(page, 'workcal.setTeam', {
+    rhythm: { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' }))], anchor: null },
+    closed: [],
+    worked: [],
+    alsaceMoselle: false,
+    holidaysOff: [year - 1, year, year + 1].flatMap((y) => METROPOLE_KEYS.map((key) => ({ year: y, key }))),
+  });
+}
+
+/** Espace créé par le formulaire de l'accueil, projet « Méthode simple » : une action en retard (−3 jours) et une échéance dans 2 jours (sept jours sur sept posés : 3 jours de travail, aujourd'hui et l'échéance compris). */
 async function prepare(s: Sandbox): Promise<void> {
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Rappels');
@@ -37,6 +57,7 @@ async function prepare(s: Sandbox): Promise<void> {
   await page.getByLabel('Nom du projet').fill('Projet rappels');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Projet rappels/ })).toBeVisible();
+  await sevenDays(page);
   const projects = await api<{ id: string }[]>(page, 'projects.list', {});
   await api(page, 'items.create', { projectId: projects[0]!.id, typeKey: 'action', title: 'Relancer le fournisseur', fields: { echeance: addDays(isoToday(), -3) } });
   await api(page, 'items.create', { projectId: projects[0]!.id, typeKey: 'action', title: 'Écrire la note', fields: { echeance: addDays(isoToday(), 2) } });
@@ -76,9 +97,9 @@ test('notification au lancement (nombres seulement), centre « Rappels », une l
   await expect(panel.getByRole('heading', { name: 'Rappels du jour' })).toBeVisible();
   await expect(panel.locator('[data-group="overdue"]')).toContainText('Relancer le fournisseur');
   await expect(panel.locator('[data-group="overdue"]')).toContainText('Projet rappels');
-  await expect(panel.locator('[data-group="overdue"]')).toContainText('en retard de 3 jours');
+  await expect(panel.locator('[data-group="overdue"]')).toContainText('en retard de 3 jours de travail');
   await expect(panel.locator('[data-group="soon"]')).toContainText('Écrire la note');
-  await expect(panel.locator('[data-group="soon"]')).toContainText('dans 2 jours');
+  await expect(panel.locator('[data-group="soon"]')).toContainText('dans 3 jours de travail');
   await shot(page, 'a4-rappels-01-centre', { hideNotifications: true });
 
   // Échap ferme et rend le focus au bouton.
@@ -168,9 +189,9 @@ test('minuit application ouverte : le centre se recalcule', async () => {
   await waitReady(page);
   await expect(page.getByTestId('reminders-button')).toHaveAccessibleName('Rappels du jour : 2');
   await page.getByTestId('reminders-button').click();
-  await expect(page.getByTestId('reminders-panel').locator('[data-group="overdue"]')).toContainText('en retard de 3 jours');
+  await expect(page.getByTestId('reminders-panel').locator('[data-group="overdue"]')).toContainText('en retard de 3 jours de travail');
   await page.clock.fastForward(24 * 60 * 60 * 1000 + 60_000);
-  await expect(page.getByTestId('reminders-panel').locator('[data-group="overdue"]')).toContainText('en retard de 4 jours', { timeout: 15_000 });
+  await expect(page.getByTestId('reminders-panel').locator('[data-group="overdue"]')).toContainText('en retard de 4 jours de travail', { timeout: 15_000 });
   await expect(page.getByTestId('reminders-panel').locator('[data-group="soon"]')).toContainText('demain');
   await app.close();
 });

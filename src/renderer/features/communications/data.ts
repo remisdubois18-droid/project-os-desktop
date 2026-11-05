@@ -3,9 +3,11 @@ import { useMemo } from 'react';
 import { buildCommunicationContext, type CommunicationContext, type ContextMinutes, type ContextRisk } from '../../../core/communications';
 import { computeCockpit } from '../../../core/domain/cockpit';
 import { toIsoDate } from '../../../core/domain/dates';
+import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { readProjectRights } from '../../components/permissions';
+import { loadCalendarsFor } from '../../api/workcal';
+import { decisionFor, readProjectRights } from '../../components/permissions';
 import type { ProjectContext } from '../types';
 
 const isMeetingNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'meeting' || x.entityKind.startsWith('meeting_') || x.entityKind === 'item');
@@ -44,6 +46,20 @@ export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds
   const today = toIsoDate(new Date());
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
   const profile = useQuery(() => call('profile.get'), []);
+  // Jours de travail (CAL-e) : « N jours de travail de retard » compte avec les jours de la personne responsable, sinon de l'équipe. Droit lu, puis lecture
+  // sous le compte décidé (D-121). Non lus : `null`, le retard reste en jours du calendrier.
+  const workdays = useQuery(
+    async (): Promise<{ calendars: WorkcalCalendars | null }> => {
+      try {
+        const d = await decisionFor('workcal.get');
+        return { calendars: d.permission === 'yes' ? await loadCalendarsFor(d.account) : null };
+      } catch {
+        return { calendars: null };
+      }
+    },
+    [],
+    (n) => n.some((x) => x.action.startsWith('workcal.')),
+  );
   const projectId = ctx.project.id;
 
   const risks = useQuery(
@@ -91,9 +107,14 @@ export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds
     isMeetingNotice,
   );
 
+  // Pendant la lecture : le départ (lundi à vendredi) ; lecture refusée ou en échec : les jours du calendrier (`null`).
+  const calendars = workdays.data ? workdays.data.calendars : undefined;
+  const calendarOf = useMemo(() => (calendars === undefined ? undefined : calendars ? (who: string | null) => calendarFor(who, calendars, { asOf: today }).calendar : null), [calendars, today]);
+
   const context: CommunicationContext = useMemo(
     () =>
       buildCommunicationContext({
+        calendarOf,
         projectName: ctx.project.name,
         projectCode: ctx.project.code,
         phase: ctx.project.currentPhase,
@@ -104,7 +125,7 @@ export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds
         risks: needs.risks ? (risks.data ?? null) : null,
         minutes: needs.minutes ? (detail.data ?? null) : null,
       }),
-    [ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data],
+    [calendarOf, ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data],
   );
 
   return { context, cockpit, published, meetingId, minutesLoading: needs.minutes && (meetings.loading || detail.loading) };

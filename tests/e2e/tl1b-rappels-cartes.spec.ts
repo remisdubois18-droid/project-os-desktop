@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
@@ -24,6 +25,25 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
     },
     { method, params },
   ) as Promise<T>;
+}
+
+/** Clés des fériés de métropole (le serveur refuse de retirer un férié d'Alsace-Moselle quand la case n'est pas cochée). */
+const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
+
+/**
+ * Calendrier posé par l'essai (CAL-e) : sept jours sur sept, aucune fermeture, aucun férié retenu pour l'année précédente, courante et suivante. Les
+ * essais partent du jour réel de l'application : ni le jour de la semaine ni un férié ne changent donc les nombres, et l'attendu est écrit d'après ce
+ * calendrier (jours de travail = jours du calendrier, bornes comprises), jamais recalculé par la fonction essayée.
+ */
+async function sevenDays(page: Page): Promise<void> {
+  const year = Number(isoToday().slice(0, 4));
+  await api(page, 'workcal.setTeam', {
+    rhythm: { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' }))], anchor: null },
+    closed: [],
+    worked: [],
+    alsaceMoselle: false,
+    holidaysOff: [year - 1, year, year + 1].flatMap((y) => METROPOLE_KEYS.map((key) => ({ year: y, key }))),
+  });
 }
 
 const addDays = (iso: string, n: number) => {
@@ -45,6 +65,7 @@ async function start(s: Sandbox, name = 'Cartes') {
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await sevenDays(page);
   return { app, page };
 }
 
@@ -92,9 +113,9 @@ test('« Cartes du tableau » : groupe, second nombre, ligne qui ouvre la fiche,
   await button(page).click();
   await expect(section(page).getByRole('heading', { name: 'Cartes du tableau (2)' })).toBeVisible();
   await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('Carte 1');
-  await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('en retard de 4 jours');
+  await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('en retard de 4 jours de travail');
   await expect(section(page).locator('[data-board-group="soon"]')).toContainText('Carte 2');
-  await expect(section(page).locator('[data-board-group="soon"]')).toContainText('dans 2 jours');
+  await expect(section(page).locator('[data-board-group="soon"]')).toContainText('dans 3 jours de travail');
   for (const absent of ['Carte 3', 'Carte 4', 'Carte 5']) await expect(section(page)).not.toContainText(absent);
   // Le projet à étapes : mêmes groupes, mêmes lignes, mêmes textes qu'avant les cartes (locators [data-group], sans [data-board-group]).
   const after = await Promise.all(['overdue', 'milestones', 'meetings', 'soon', 'decisions'].map((g) => panel(page).locator(`[data-group="${g}"]`).count()));
@@ -489,9 +510,9 @@ test('minuit application ouverte : le centre des cartes se recalcule', async () 
   await page.reload();
   await expect(button(page)).toBeVisible({ timeout: 20_000 });
   await button(page).click();
-  await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('en retard de 4 jours');
+  await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('en retard de 4 jours de travail');
   await page.clock.fastForward(24 * 60 * 60 * 1000 + 60_000);
-  await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('en retard de 5 jours', { timeout: 15_000 });
+  await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('en retard de 5 jours de travail', { timeout: 15_000 });
   await expect(section(page).locator('[data-board-group="soon"]')).toContainText('demain');
   await app.close();
 });

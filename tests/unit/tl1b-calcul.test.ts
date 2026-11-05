@@ -125,9 +125,10 @@ describe('retard, échéance proche, délai', () => {
     expect(ids(r, 'soon')).toEqual([same.id]);
   });
 
-  it.each([...BOARD_LEAD_DAYS])('délai %i : le dernier jour est inclus, le suivant exclu', (lead) => {
-    const lastDay = new Date(Date.UTC(2026, 9, 30 + lead)).toISOString().slice(0, 10);
-    const nextDay = new Date(Date.UTC(2026, 9, 31 + lead)).toISOString().slice(0, 10);
+  // CAL-e : « Me prévenir » compte des jours de travail (vendredi 30 octobre 2026 ; le 11 novembre est férié). Tableau écrit à la main.
+  const LEAD_TABLE: Record<number, [string, string]> = { 0: ['2026-10-30', '2026-11-02'], 1: ['2026-11-02', '2026-11-03'], 3: ['2026-11-04', '2026-11-05'], 7: ['2026-11-10', '2026-11-12'] };
+  it.each([...BOARD_LEAD_DAYS])('délai %i jours de travail : le dernier jour est inclus, le suivant exclu', (lead) => {
+    const [lastDay, nextDay] = LEAD_TABLE[lead]!;
     const a = item({ date: lastDay });
     const b = item({ date: nextDay });
     const r = computeBoardCardReminders([project([a, b])], TODAY, lead);
@@ -136,8 +137,8 @@ describe('retard, échéance proche, délai', () => {
 
   it('fin de mois, fin d’année et 29 février 2028', () => {
     const cases: [string, number, string, string][] = [
-      ['2026-10-30', 3, '2026-11-02', '2026-11-03'],
-      ['2026-12-30', 3, '2027-01-02', '2027-01-03'],
+      ['2026-10-30', 3, '2026-11-04', '2026-11-05'],
+      ['2026-12-30', 3, '2027-01-05', '2027-01-06'], // 31 décembre, (1er janvier férié), 4 et 5 janvier
       ['2028-02-27', 3, '2028-03-01', '2028-03-02'],
       ['2028-02-27', 1, '2028-02-28', '2028-02-29'],
       ['2028-02-28', 1, '2028-02-29', '2028-03-01'],
@@ -154,8 +155,8 @@ describe('retard, échéance proche, délai', () => {
     expect(DEFAULT_BOARD_LEAD).toBe(3);
     for (const bad of [2, -1, 99999, 3.5, '3', null, undefined, NaN, {}, [1]]) expect(normalizeBoardLead(bad)).toBe(3);
     for (const good of [0, 1, 3, 7]) expect(normalizeBoardLead(good)).toBe(good);
-    const a = item({ date: '2026-11-02' });
-    const b = item({ date: '2026-11-03' });
+    const a = item({ date: '2026-11-04' });
+    const b = item({ date: '2026-11-05' });
     const r = computeBoardCardReminders([project([a, b])], TODAY, 99 as never);
     expect(ids(r, 'soon')).toEqual([a.id]);
   });
@@ -243,10 +244,11 @@ describe('pureté, parité, recoupement', () => {
     expect(theirs.total).toBe(0);
   });
 
-  it('boardCardItems ne garde que la date de la carte (référence, titre, date)', () => {
+  it('boardCardItems ne garde que la date de la carte et le nom de son responsable (référence, titre, date, responsable)', () => {
     const c = item({ date: '2026-10-01', fields: { echeance: '2026-10-01', description: 'SECRET', responsable: 'Camille', debut: '2026-09-01' } as never });
     const [kept] = boardCardItems(boardMethod_1_2_0, [c]);
-    expect(kept!.fields).toEqual({ echeance: '2026-10-01' });
+    expect(kept!.fields).toEqual({ echeance: '2026-10-01', responsable: 'Camille' });
+    expect(JSON.stringify(kept)).not.toContain('SECRET');
     expect(kept!.title).toBe(c.title);
     expect(kept!.ref).toBe(c.ref);
   });

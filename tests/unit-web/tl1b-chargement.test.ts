@@ -70,11 +70,11 @@ describe('lecture des cartes du tableau', () => {
     expect(r.boardProjects[0]!.doneIds).toEqual(new Set());
   });
 
-  it('garde les cartes retenues et datées (référence, titre, date), pas les autres champs', async () => {
+  it('garde les cartes retenues et datées (référence, titre, date, responsable), pas les autres champs', async () => {
     impl = world({ projects: [{ id: 'a', def: boardMethod_1_2_0, items: [item('1', 'a', 'carte', { ...TODAY_CARD, description: 'SECRET', responsable: 'Camille' })] }] });
     const r = await load();
     const [c] = r.boardProjects[0]!.items;
-    expect(c!.fields).toEqual(TODAY_CARD);
+    expect(c!.fields).toEqual({ ...TODAY_CARD, responsable: 'Camille' });
     expect(JSON.stringify(r.boardProjects)).not.toContain('SECRET');
     expect([c!.ref, c!.title]).toEqual(['C-1', 'Titre 1']);
   });
@@ -130,7 +130,7 @@ describe('le résultat existant ne change pas', () => {
   });
 
   it('« Me prévenir » ne relit rien : le délai s’applique sur les cartes déjà chargées', async () => {
-    impl = world({ projects: [{ id: 'a', def: boardMethod_1_2_0, items: [item('1', 'a', 'carte', { echeance: '2026-11-04' })] }] });
+    impl = world({ projects: [{ id: 'a', def: boardMethod_1_2_0, items: [item('1', 'a', 'carte', { echeance: '2026-11-05' })] }] });
     const r = await load();
     const { computeBoardCardReminders } = await import('../../src/core/reminders/board-cards');
     const before = calls.length;
