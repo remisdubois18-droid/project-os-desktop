@@ -9,7 +9,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { WorkcalSpan } from '../../src/core/contracts/api/workcal';
 import { calendarFor, calendarsOf } from '../../src/core/domain/workcal-resolve';
-import { isWorkday } from '../../src/core/domain/workdays';
+import { addWorkdays, countWorkdays, isWorkday } from '../../src/core/domain/workdays';
+import { readCalendarOf } from '../../src/backend/modules/workcal/read';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
@@ -147,6 +148,21 @@ describe('CAL-c : rythme daté, retrait gardé (D-64), Journal sans dates', () =
     // Un rythme absent à partir d'une date = celui de l'équipe.
     const reset = await a.call('workcal.setPerson', { account: null, name: 'Marie', ...empty, rhythms: [{ from: '2031-09-01', rhythm: monToWed }, { from: '2032-01-05', rhythm: null }] });
     expect(isWorkday(calendarFor('Marie', calendarsOf(reset), { asOf: '2032-02-05' }).calendar, '2032-02-05')).toBe(true);
+  });
+
+  it('CAL-r : un compte qui franchit le changement de rythme prend le rythme de chaque jour, à l’écran comme dans la lecture du serveur', async () => {
+    const a = await individual();
+    const state = await a.call('workcal.setPerson', { account: null, name: 'Marie', ...empty, rhythms: [{ from: '2031-09-01', rhythm: monToWed }, { from: '2032-01-05', rhythm: monToFri }] });
+    // 2031-12-29 (lundi) au 2032-01-09 : lundi-mercredi (3), puis lundi-vendredi (5) ; jeudi 1er janvier férié ; vendredi 2 non travaillé = 8.
+    for (const asOf of [undefined, '2031-12-29', '2032-01-05']) {
+      const options = asOf === undefined ? {} : { asOf };
+      expect(countWorkdays(calendarFor('Marie', calendarsOf(state), options).calendar, '2031-12-29', '2032-01-09'), String(asOf)).toBe(8);
+      expect(countWorkdays(readCalendarOf(a.requireSession().db, ' Marie ', options).calendar, '2031-12-29', '2032-01-09'), `serveur ${String(asOf)}`).toBe(8);
+    }
+    expect(addWorkdays(readCalendarOf(a.requireSession().db, 'Marie', { asOf: '2031-12-29' }).calendar, '2031-12-29', 6)).toBe('2032-01-08');
+    // Avant la première période : le rythme de base (lundi à vendredi de départ), pas le dernier rythme de Marie.
+    expect(isWorkday(readCalendarOf(a.requireSession().db, 'Marie', {}).calendar, '2031-08-08')).toBe(true);
+    expect(isWorkday(readCalendarOf(a.requireSession().db, 'Marie', {}).calendar, '2031-09-05')).toBe(false);
   });
 
   it('un jour retiré est gardé « retiré » (qui, quand) ; ressaisi, il est rétabli, même ligne', async () => {
