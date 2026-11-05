@@ -924,6 +924,20 @@ Journal de la relance (une ligne par point) :
 
 ### Journal du lot CAL-r (session `claude/cal-r-rythme-periodes` ; n'écrire qu'ici)
 
+- **2026-11-05, étape 0** :
+  - point 1 : `git fetch --all --prune` ; tête de départ `9f100f021f6b5633015163aa944c9c3d22b43f30` (`claude/scr-integration`), branche `claude/cal-r-rythme-periodes` créée de cette tête ;
+  - point 2 : registre, ligne `CAL-JOURS-DE-TRAVAIL` (`REGISTRE_RESPONSABILITES.md:247`) et ligne `CAL.rythme-periodes` (`:666`, `actif`, `workdays.ts` et `workcal-resolve.ts`) présentes ;
+  - point 3 : D-132 et les réponses D-136 relues ; CAL-r n'est bloqué par aucune question (Q6 répondue : demi-journées, deux semaines) ;
+  - point 4 : `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` : « aucun chevauchement trouvé » (0 bloquant) ;
+  - point 5 : recherche par `git log --all --grep="rythme"` : seulement les commits CAL-c (rythme daté) ; aucune autre branche ne porte de périodes de rythme dans un calendrier ;
+  - point 6 : liste fermée de la fiche reprise telle quelle (deux fichiers `src/` et cinq essais), rien d'autre touché ; points 7, 10 : aucun fichier d'un autre titulaire, aucun fichier commun ;
+  - point 8 : listes énumérées à la main par des essais : aucune n'est changée (ni contrat, ni catalogue, ni migration, ni écran) ; point 9 : les e2e qui posent des `rhythms` (`cal-echeances-jours`, `cal-jours-comptes`, `cal-jours-personne`, `cal-rappels-jours`) sont rejoués, aucun n'est modifié ;
+  - appelants relevés par `grep` : `calendarFor` ← `renderer/api/workcal.ts:35` (sans `asOf`), `communications/data.ts:112`, `reminders/data.ts:70`, `rules-due.ts:129` (`calendarOfDay`, `asOf: today`), `workcal/read.ts:175` (`readCalendarOf`), `communications/context.ts:67` et `reminders/compute.ts:30` (départ, personne absente) ; `readCalendarOf` ← `rules/service.ts:389` (`asOf: day.value`) ; `calendarOfDay` ← `rules-due.ts:320`. Aucun ne change de signature ; ils passent encore `asOf`, qui n'a plus d'effet pour une personne à périodes.
+- **Essais rouges d'abord** (commit `e6046d45`, poussé) : 21 échecs constatés sur le code d'avant (14 dans `cal-rythme-periodes`, 4 dans `cal-resolution`, 1 dans `cal-jours-domaine`, 1 dans `cal-personnes-api`, 1 dans `cal-echeances-serveur`) ; l'essai « avant la première période, le rythme de l'équipe (lundi-jeudi), vendredi 2031-08-08 » côté serveur passe déjà avec le code d'avant quand `asOf` précède la période : il garde le comportement, il ne le prouve pas ; sans `asOf`, le même cas est rouge côté `calendarFor` (`cal-resolution`).
+- **Recompte de l'exemple de la fiche (8, 6, 9), fait à la main puis par les essais** : lundi à mercredi depuis le 2031-09-01, lundi à vendredi depuis le lundi 2032-01-05 ; 2031-12-29 est un lundi, le 1er janvier 2032 un jeudi férié. Du 2031-12-29 au 2032-01-09 : lun 29, mar 30, mer 31 (3) ; jeu 1er férié ; ven 2 non travaillé (lundi-mercredi) ; lun 5 à ven 9 (5) : **8**. Le code d'avant avec le rythme lundi-mercredi seul (`asOf` du 29) : 3 + lun 5, mar 6, mer 7 = **6** ; avec le rythme lundi-vendredi seul (`asOf` du 5) : 3 + ven 2 + 5 = **9**. Les trois nombres sont écrits dans `tests/unit/cal-rythme-periodes.test.ts` et concordent avec la fiche.
+- **Forme retenue** : `createWorkCalendar` accepte `periods` (`{ from, weekdays | weeks + anchor }`) ; le calendrier garde son rythme de base (`weeks`, `anchor`) et ajoute `periods` rangées, un seul rythme par début (à début égal, la dernière de la liste l'emporte ; début avant 2000 : vaut dès 2000-01-01). `maskAt` prend, pour chaque jour, la dernière période commencée ce jour-là, sinon le rythme de base ; une période de deux semaines porte sa propre ancre. `calendarFor` met toutes les périodes de la personne (`rhythm: null` : le rythme de base) ; avec au moins une période, `rhythm` n'est jamais lu et `asOf` est sans effet ; sans période, l'ancien rythme unique et `asOf` (compatibilité). `originOf` suit la période du jour. Signatures publiques inchangées ; ajouts au type `WorkCalendar` (`periods`) et `WorkCalendarInput` (`periods`) seulement.
+- **Preuves** : voir « Limites du lot CAL-r ».
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
@@ -983,6 +997,9 @@ Journal de la relance (une ligne par point) :
 ### Demandes du lot CAL-f (numérotées F1, F2…)
 
 ### Demandes du lot CAL-r (numérotées R1, R2…)
+
+- **R1 — commentaire inexact de `person.rhythm`** (fichiers non attribués à CAL-r : `src/core/contracts/api/workcal.ts:82` et `src/backend/modules/workcal/read.ts:126`). Le contrat dit « Rythme en vigueur aujourd'hui (le dernier de `rhythms`) » ; le serveur y met le **dernier** rythme, même s'il commence dans le futur, et le champ n'est plus lu pour compter dès qu'une personne a une période (CAL-r). Proposition : « Dernier rythme saisi (compatibilité d'affichage) ; ne sert plus à compter dès qu'une période existe : le calcul lit `rhythms` ». ORCH le corrige à l'intégration avec les phrases de limite (guides 04 et 13, commentaires « Demande 21 » de `workcal/read.ts`, `rules-due.ts`, `reminders/data.ts`, `asOf` de `calendarOfDay`).
+- **R2 — relevé, pas une demande** : aucun écran ne lit `person.rhythm` (`grep "\.rhythm\b" src/renderer` : l'écran « Mes jours de travail » part de `person.rhythms`, `people-workdays-messages.ts:81`). Seuls le commentaire du contrat et `read.ts:126` sont inexacts (R1).
 
 ## Limites
 
