@@ -289,12 +289,22 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   );
 }
 
+/**
+ * La copie cible sert-elle déjà un projet de l'espace, corbeille comprise ? « Utilisée par » ne compte plus la corbeille (SM-07) ; un projet
+ * à la corbeille garde sa disposition du tableau de bord et la retrouve à sa restauration : la copie est donc « en service » s'il en existe un
+ * (intégration de SM-07, D-160).
+ */
+export function targetInUseOf(methods: readonly { key: string; projectCount: number }[], trashed: readonly { methodKey: string }[], key: string): boolean {
+  return methods.some((m) => m.key === key && m.projectCount > 0) || trashed.some((p) => p.methodKey === key);
+}
+
 export function MigrationPanel({ project, methodName }: { project: Project; methodName: string }) {
   const toast = useToast();
   const concerns = (n: { projectId: string | null; entityKind: string }[]) => n.some((x) => x.projectId === project.id || x.entityKind === 'method');
   // Brouillons compris : une copie faite depuis un brouillon garde sa filiation (même règle que le noyau, `ancestorsOf`).
   const versions = useQuery(() => call('methods.list', { includeDrafts: true }), [], (n) => n.some((x) => x.entityKind === 'method'));
   const migrations = useQuery(() => call('projects.migrations', { id: project.id }), [project.id], concerns);
+  const trashed = useQuery(() => call('projects.list', { deleted: 'only' }), [], (n) => n.some((x) => x.entityKind === 'project'));
   const [target, setTarget] = useState<Target | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const others = (versions.data ?? [])
@@ -387,7 +397,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
         <MigrationDialog
           project={project}
           target={target}
-          targetInUse={(versions.data ?? []).some((m) => m.key === target.key && m.projectCount > 0)}
+          targetInUse={targetInUseOf(versions.data ?? [], trashed.data ?? [], target.key)}
           onClose={() => setTarget(null)}
         />
       )}

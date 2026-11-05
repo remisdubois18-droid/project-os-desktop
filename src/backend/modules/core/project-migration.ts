@@ -219,7 +219,8 @@ export class ProjectMigrationService {
         correlationId: migrationId,
       });
       // Méthode cible à phases : état des phases créé ou complété (phase courante inchangée si elle existe).
-      this.s.phases.sync(this.s.projects.get(project.id), to);
+      // Depuis une méthode sans étapes, la première étape entre au moment de la migration (jamais à la création du projet, D-160).
+      this.s.phases.sync(this.s.projects.get(project.id), to, from.phases.length === 0 ? now : undefined);
       this.s.db.run(
         `INSERT INTO project_migrations (id, project_id, from_version, to_version, at, by, snapshot, event_seq, from_key, to_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         migrationId,
