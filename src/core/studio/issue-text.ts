@@ -43,23 +43,25 @@ function areaOf(path: string | undefined): string | null {
   return AREAS[first] ?? null;
 }
 
-const ENGLISH = /(^|\W)(invalid|expected|received|undefined|too small|too big|unrecognized|input|option|required|must)(\W|$)/i;
+// Formes de la bibliothèque de schémas (zod), ANCRÉES en début de message et sensibles à la casse : un message français du noyau
+// (« …doit proposer au moins une option. », « Option en double… ») ou un libellé saisi n'en fait jamais partie.
+const ZOD_FORM = /^(Invalid |Too small|Too big|Unrecognized key)/;
 
 /**
  * Message de validation en français, sans chemin ni clé. Les formes connues de la bibliothèque de schémas reçoivent une
- * phrase propre ; toute autre phrase anglaise reçoit une phrase générale, jamais le texte brut.
+ * phrase propre ; toute autre forme zod (« Invalid … ») reçoit une phrase générale ; tout autre message reste tel quel.
  */
 export function translateIssueMessage(message: string, path?: string): string {
-  if (!ENGLISH.test(message)) return message;
+  if (!ZOD_FORM.test(message)) return message;
   const area = areaOf(path);
   const where = area ? ` (${area})` : '';
-  if (/received undefined/i.test(message)) return `Une information obligatoire est absente${where}.`;
-  if (/^Invalid option/i.test(message)) return `Le choix indiqué n’est pas l’un de ceux qui sont proposés${where}.`;
-  if (/^Too small/i.test(message)) return `Une valeur est trop courte ou vide${where}.`;
-  if (/^Too big/i.test(message)) return `Une valeur est trop longue ou trop grande${where}.`;
-  if (/^Unrecognized key/i.test(message)) return `Un élément inconnu a été trouvé${where}.`;
-  if (/^Invalid input: expected ["\d]/i.test(message)) return `Le format de la méthode n’est pas reconnu${where}.`;
-  if (/^Invalid input: expected \w+, received \w+/i.test(message)) return `Une valeur n’a pas la forme attendue${where}.`;
+  if (/received undefined/.test(message)) return `Une information obligatoire est absente${where}.`;
+  if (/^Invalid option/.test(message)) return `Le choix indiqué n’est pas l’un de ceux qui sont proposés${where}.`;
+  if (/^Too small/.test(message)) return `Une valeur est trop courte ou vide${where}.`;
+  if (/^Too big/.test(message)) return `Une valeur est trop longue ou trop grande${where}.`;
+  if (/^Unrecognized key/.test(message)) return `Un élément inconnu a été trouvé${where}.`;
+  if (/^Invalid input: expected ["\d]/.test(message)) return `Le format de la méthode n’est pas reconnu${where}.`;
+  if (/^Invalid input: expected \w+, received \w+/.test(message)) return `Une valeur n’a pas la forme attendue${where}.`;
   return `Une valeur de la méthode n’est pas valide${where}.`;
 }
 
@@ -89,6 +91,38 @@ export function goLabel(target: ProblemTarget): string {
     default:
       return 'Aller à l’élément';
   }
+}
+
+/** Rang de l'élément désigné, en clair (« étape 2 », « champ 3 »), tiré du chemin sans l'afficher ; null si le chemin n'en donne pas. */
+function rankOf(path: string | undefined): string | null {
+  if (!path) return null;
+  const step = /^phases\[(\d+)\]/.exec(path);
+  if (step) return `étape ${Number(step[1]) + 1}`;
+  const doc = /^documents\[(\d+)\]/.exec(path);
+  if (doc) return `document ${Number(doc[1]) + 1}`;
+  const last = [...path.matchAll(/(fields|rules|views|objectTypes|workflows)\[(\d+)\]/g)].pop();
+  if (!last) return null;
+  const word: Record<string, string> = { fields: 'champ', rules: 'règle', views: 'vue', objectTypes: 'type', workflows: 'circuit' };
+  return `${word[last[1] as string]} ${Number(last[2]) + 1}`;
+}
+
+/**
+ * Situe chaque problème dont le message est identique à celui d'un autre (deux étapes au nom vidé : « Libellé obligatoire. » ×2) :
+ * rang tiré du chemin, sinon « n sur m ». Les messages uniques ne sont pas situés (chaîne vide). Jamais de chemin ni de clé.
+ */
+export function locateProblems(problems: Problem[]): string[] {
+  const groups = new Map<string, number[]>();
+  problems.forEach((p, i) => groups.set(p.message, [...(groups.get(p.message) ?? []), i]));
+  const out = problems.map(() => '');
+  for (const idx of groups.values()) {
+    if (idx.length < 2) continue;
+    const ranks = idx.map((i) => rankOf(problems[i]?.path));
+    const distinct = ranks.every((r) => r !== null) && new Set(ranks).size === idx.length;
+    idx.forEach((i, n) => {
+      out[i] = distinct ? (ranks[n] as string) : `${n + 1} sur ${idx.length}`;
+    });
+  }
+  return out;
 }
 
 /**
