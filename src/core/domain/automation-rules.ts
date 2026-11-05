@@ -13,8 +13,8 @@
  * Ce fichier n'importe que le noyau.
  */
 import { cutColumnName } from './board';
-import { dayNumber, isIsoDate } from './dates';
-import { workdaysLeft, type WorkCalendar } from './workdays';
+import { dayNumber, isIsoDate, toIsoDate } from './dates';
+import { MAX_DATE, workdaysLeft, type WorkCalendar } from './workdays';
 import { triggersAutomation, type CardEventKind, type EventOrigin } from './automation-events';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -379,7 +379,8 @@ export function dueMatches(t: DueTrigger, due: unknown, today: unknown, calendar
   switch (t.kind) {
     case 'dueIn': {
       if (!calendar.cal) return false;
-      if (d >= 0) return workdaysLeft(calendar.cal, today as string, due as string) <= t.days;
+      // Une échéance hors de la plage du calendrier (après 2999, faute de frappe sur l'année) est loin : jamais une erreur qui arrêterait le tour.
+      if (d >= 0) return (due as string) <= MAX_DATE && workdaysLeft(calendar.cal, today as string, due as string) <= t.days;
       return calendar.ruleFrom === undefined || calendar.ruleFrom <= (due as string);
     }
     case 'dueToday':
@@ -387,6 +388,15 @@ export function dueMatches(t: DueTrigger, due: unknown, today: unknown, calendar
     case 'overdue':
       return d < 0;
   }
+}
+
+/**
+ * Jour de création d'une règle **au jour local du poste** (PD-2), le même repère que le jour de la carte et l'échéance : jamais le préfixe UTC
+ * de l'horodatage (une règle créée à 00:30 à Paris est du jour même, pas de la veille ; intégration de CAL-d, D-160).
+ */
+export function ruleDayOf(createdAt: string): string | undefined {
+  const t = Date.parse(createdAt);
+  return Number.isFinite(t) ? toIsoDate(new Date(t)) : undefined;
 }
 
 /** Clé de la marque « cette règle a agi sur cette carte pour cette échéance » : l'échéance de la carte + le seuil. Échéance changée (ou seuil changé) = clé neuve. */

@@ -35,6 +35,8 @@ export interface RuleRecord {
   /** Rang d'exécution (ordre de création). */
   position: number;
   archivedAt: Timestamp | null;
+  /** Création de la règle (PD-2 : une règle « dans N jours » n'agit après l'échéance que si elle existait déjà ; Demande 25 de CAL-d). */
+  createdAt: Timestamp;
   /** Pourquoi la règle est « à corriger » (colonne ou étiquette absente du projet, contenu illisible), sinon `null`. */
   problem: RuleProblem | null;
 }
