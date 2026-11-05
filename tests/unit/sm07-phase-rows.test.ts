@@ -33,7 +33,7 @@ describe('SM-07 — planPhaseRows (pure)', () => {
   it('position décalée : réalignée ; une ligne absente de la méthode est conservée', () => {
     const stored = [row('b', 0), row('a', 1, { status: 'passed' }), row('old', 2, { status: 'passed' })];
     const plan = planPhaseRows('p1', ['a', 'b'], stored, 'now');
-    expect(plan.moves).toEqual([{ phase_key: 'b', position: 1 }, { phase_key: 'a', position: 0 }]);
+    expect(plan.moves).toEqual([{ phase_key: 'a', position: 0 }, { phase_key: 'b', position: 1 }]);
     expect(plan.rows.map((r) => r.phase_key)).toContain('old');
     expect(plan.inserts).toEqual([]);
   });
