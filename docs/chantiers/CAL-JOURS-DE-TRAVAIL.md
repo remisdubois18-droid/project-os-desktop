@@ -409,6 +409,33 @@ Légende :
 - **Phrase à l'écran** pendant la transition : les écrans de rappels disent qu'ils comptent en jours de travail ; celle de « Mes jours de travail » / « Jours de l'équipe » est mise à jour (les rappels s'ajoutent aux règles d'échéance).
 - **Rythme daté** (Demande 21) : non requis ici (quelques jours comptés) : `asOf` = aujourd'hui ; la Demande 21 reste à faire avant CAL-g.
 
+## Décisions d'ORCH avant CAL-f et CAL-r (2026-11-05, D-164 ; réversibles)
+
+Deux lots lancés en parallèle, après l'intégration de CAL-e (D-163) : aucun fichier modifié en commun hors cette fiche ; chacun n'écrit que ses propres sous-sections « Journal du lot », « Demandes du lot » (numérotées F1, F2… pour CAL-f, R1, R2… pour CAL-r) et « Limites du lot ». Si les deux sont prêts ensemble, ORCH intègre CAL-r d'abord. Cartographie relue par ORCH puis relecture adverse du lancement (trois relecteurs, deux sceptiques par constat) : le serveur ne recalcule aucune date « N jours » ; les deux nombres qui écrivent une date se calculent à l'écran ; le serveur ne contrôle que la cadence d'une répétition (`isOccurrenceOf`, `automations/service.ts:409`) et tire l'identifiant d'exécution de la date de la cadence (`:398`).
+
+### CAL-f (gestes du Kanban qui écrivent une date), d'après D-136 Q1, Q3, Q4 (a) et la proposition « valable pour toutes les réponses » de Q4
+
+- **Bouton « Mettre l'échéance à… dans N jours »** : N **jours de travail** après aujourd'hui (`addWorkdays`, aujourd'hui exclu) ; exemple de Q4 : mercredi 5 + 3 → lundi 10. N = 0 : aujourd'hui, tel quel. Les étapes d'un bouton s'appliquent dans l'ordre : la personne dont on prend les jours est le responsable de la carte quand l'étape « échéance » s'applique (après une étape « responsable » du même bouton qui la précède).
+- **Carte qui se répète, « échéance N jours après »** (`dueOffset`) : N jours de travail après le jour de la répétition ; « le jour même » (0) : ce jour, tel quel. Vaut pour les cartes créées après l'intégration ; une carte déjà créée ne bouge jamais (le passé n'est jamais recalculé, Q3).
+- **Jours de qui** (Q1) : ceux de la personne nommée responsable de la carte (valeur du modèle pour une carte qui se répète), sinon — personne non nommée, ou jours non renseignés — ceux de l'équipe ; fermetures de l'équipe comprises ; calendrier pris par `calendarFor(nom, calendriers, { asOf: aujourd'hui })`, comme `reminders/data.ts` (jamais sans `asOf`).
+- **L'écran ne devine jamais une date écrite** (PD-4, « n'agit pas au lieu de deviner ») : quand ce poste ne peut pas lire les jours de la personne responsable — compte qui ne lit pas les jours de tout l'espace (droit `workcal.people` lu par `decisionFor`) pour la carte d'une autre personne, ou jours non lus (refus, échec) — **l'échéance n'est pas posée** : les autres étapes du bouton se font ; la carte d'une répétition est créée sans échéance ; l'écran dit pourquoi. Même chose quand aucun jour de travail n'est trouvé avant la borne (`RangeError` d'`addWorkdays`) : rien n'est écrit pour l'échéance, l'écran le dit, jamais d'erreur levée après la création de la carte. Point ouvert (lot suivant, ou question au propriétaire) : calcul par le serveur pour un compte limité, comme les règles d'échéance de CAL-d.
+- **Ce que l'écran dit, et où** : l'origine des jours (« jours de ‹nom› », « jours de l'équipe ») et, si la date tombe un jour non travaillé (N = 0, « le jour même »), « tombe un jour non travaillé » (Q4 (a)), sans rien déplacer ; l'échéance non posée et sa raison. Ces phrases figurent : dans la ligne de l'aperçu quand il existe ; sinon dans le message après l'appui (`runDone`, champ facultatif ajouté au résultat du bouton) pour un bouton de carte exécuté sans aperçu ; dans la ligne du bandeau d'ouverture (`linesOf`) pour une carte qui se répète ; dans la ligne de la carte neuve d'un bouton de tableau.
+- **Cadences inchangées** (« tous les N jours », « toutes les N semaines », « tous les N mois ») : dates du calendrier, comme avant, **pour les répétitions déjà créées et pour les nouvelles**. La proposition de Q4 permettait aux nouvelles de compter en jours de travail ; ORCH ne le fait pas dans ce lot : l'identifiant d'exécution est tiré de la date de la cadence, et une cadence qui dépendrait du calendrier pourrait créer une carte deux fois ou la manquer quand une fermeture change. La fenêtre des répétitions le dit (phrase de transition, Q3) : « Les dates des répétitions restent comptées en jours du calendrier ; l'échéance « N jours après » compte les jours de travail. » Point ouvert, dit au propriétaire avec la livraison : cadence « tous les N jours de travail » pour les nouvelles répétitions (mode de compte figé à la création, contrôle du serveur).
+- **Échéance qui se répète** (`advanceDates`, `automation-due.ts`, `use-due-repeat.ts`) : cadence, inchangée, fichiers non touchés ; la phrase « tombe un jour non travaillé » n'y est pas ajoutée dans ce lot (limite écrite, à reprendre avec CAL-h).
+- **Serveur inchangé** : l'écran écrit l'échéance comme avant (`items.update`, écart (a) de T11) ; `automations/service.ts` et `scripts/check-boundaries.mjs` ne sont pas touchés.
+- **Lecture des jours** : par le crochet d'écran unique (`renderer/api/workcal.ts`, droit lu puis `callFor`, D-121), dans `use-automations.ts` et `use-open-repeats.ts` seulement (jamais dans `automation-run.ts` ni `automation-undo.ts`, dont `t11-balayage.test.ts:49-52` fige les appels) ; le calendrier est passé aux fonctions pures. **Types partagés** (`OpenArgs`, `RunRights`, `ButtonRunResult`, `ButtonContext`, `planCard`, `readButtonContext`) : champs **facultatifs** seulement ; leur absence vaut « jours non lus » (échéance non posée, phrase dite). Les règles de T12 et de CAL-d (`rules-run.ts`, `rules-due.ts`, `use-rules-engine.ts`) n'ont aucune action d'échéance : elles ne changent pas et ne sont pas touchées.
+- **Rythme** : `asOf` = aujourd'hui ; les essais de CAL-f emploient le calendrier de l'équipe ou une personne sans changement de rythme (CAL-r part en même temps).
+- **Phrase de transition** des écrans des jours de travail : les gestes du tableau s'ajoutent (« Les règles d'échéance du tableau, les rappels, les messages et les boutons d'échéance comptent ces jours ; les autres nombres suivront. » ; phrase de « Mes jours de travail » de même), avec le guide 13.
+- **Mots** : « dans N jours de travail », « Nombre de jours de travail (0 à 365) », « N jours de travail après » ; les bornes (0 à 365) ne changent pas.
+
+### CAL-r (calendrier à périodes de rythme, Demande 21)
+
+- **Règle, mot pour mot** : chaque jour compté prend le rythme en vigueur ce jour-là, c'est-à-dire celui de la dernière période de la personne commencée au plus tard ce jour. Dès qu'une personne a au moins une période, son champ `rhythm` n'est jamais lu pour compter. Avant sa première période, et pour une période sans rythme (`rhythm: null`), on prend le rythme du calendrier de base : projet porté, sinon équipe, sinon lundi à vendredi (comme `workcal-resolve.ts:137` aujourd'hui). Un rythme de deux semaines garde la parité de sa propre ancre. Fermetures, jours travaillés notés, fériés, demi-journées : inchangés.
+- **Signatures inchangées** (`calendarFor`, `countWorkdays`, `addWorkdays`, `workdaysLeft`, `workWeightBetween`, `isWorkday`…) ; ajouts au type du calendrier seulement. `asOf` reste accepté ; pour un compte qui ne franchit aucun changement de rythme, le résultat ne change pas (aucun essai existant ne change d'attendu, sinon l'assertion est relevée au journal avant modification). Un compte qui franchit un changement de rythme change : c'est le but, il est essayé, côté domaine et côté serveur (règle d'échéance : essai obligatoire).
+- **Aucun changement** du contrat (`contracts/api/workcal.ts`), des tables, du serveur, des écrans ni du guide. Le commentaire de `person.rhythm` (« rythme en vigueur aujourd'hui », `workcal.ts:82` ; le serveur y met le dernier rythme, `read.ts:126`, même futur) est inexact : à relever en Demande (fichier non attribué). Les phrases de limite (« le rythme en vigueur le jour du tour sert à toute la période comptée », guides 04 et 13 ; commentaires « Demande 21 » de `workcal/read.ts`, `rules-due.ts`, `reminders/data.ts`) sont mises à jour par ORCH à l'intégration.
+- **Limite à écrire** : le rythme de l'équipe reste unique (non daté) : le changer recompte aussi les jours passés de l'équipe (à reprendre avant CAL-g si la charge passée doit rester figée).
+- Préalable à CAL-g (charge comptée sur plusieurs mois) : un essai du poids des demi-journées (`workWeightBetween`) qui franchit un changement de rythme.
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -553,6 +580,8 @@ Légende :
 
 ### Lot CAL-f : gestes du Kanban qui écrivent une date (15 à 28 $ [H])
 
+- **Lancé le 2026-11-05 (D-164)**, branche `claude/cal-f-gestes` ; règles : « Décisions d'ORCH avant CAL-f et CAL-r » (elles priment sur ce paragraphe) ; fichiers : bloc « CAL-f » de « Fichiers attribués ».
+
 - **Dépend de** : CAL-b. **Bloqué par** : Q3, Q4 (bouton ; répétitions déjà créées).
 - **Champ** :
   - `automation-steps.ts:279-283`, `automation-dates.ts:63-66`, `automation-repeat.ts:94-96` ;
@@ -564,6 +593,16 @@ Légende :
   - `tests/unit/cal-gestes-jours.test.ts` ;
   - intégration : **aucune carte créée deux fois ni manquée quand le calendrier change** ; contrôle serveur avec calendrier résolu par le serveur ;
   - e2e T11 puis e2e complet.
+
+### Lot CAL-r : calendrier à périodes de rythme, Demande 21 (6 à 12 $ [H])
+
+- **Dépend de** : CAL-a, CAL-b, CAL-c (rythmes datés d'une personne), CAL-e intégré. **Avant** : CAL-g. Lancé le 2026-11-05 (D-164), en parallèle de CAL-f.
+- **Champ** : `src/core/domain/workdays.ts` (le calendrier sait plusieurs périodes de rythme ; chaque jour prend la sienne) et `src/core/domain/workcal-resolve.ts` (`calendarFor` met dans le calendrier toutes les périodes de la personne). Règle : « Décisions d'ORCH avant CAL-f et CAL-r ».
+- **Essais** :
+  - rouge d'abord, `tests/unit/cal-rythme-periodes.test.ts` : un compte qui franchit un changement de rythme (exemple : lundi à mercredi depuis le 2031-09-01, lundi à vendredi depuis le lundi 2032-01-05 ; du 2031-12-29 au 2032-01-09, attendu 8 avec le 1er janvier 2032 férié, alors que le code d'avant rend 6 avec `asOf` du 29 et 9 avec `asOf` du 5 — à recompter par la session et à écrire au journal) ; `addWorkdays` et `workWeightBetween` qui franchissent le changement ; rythme de deux semaines avec sa propre ancre ; périodes non rangées, en double, avant 2000 ; un rythme seul = une seule période (aucun changement) ;
+  - `tests/unit/cal-resolution.test.ts` : avant la première période, le rythme du calendrier de base (équipe du lundi au jeudi, dernière période de la personne du lundi au vendredi : le vendredi 2031-08-08 attendu non travaillé) ; projet porté et période `rhythm: null` ; fermetures de l'équipe toujours appliquées ; origine des jours, jour par jour ;
+  - `tests/integration/cal-personnes-api.test.ts` (lecture serveur qui franchit le changement) et `tests/integration/cal-echeances-serveur.test.ts` (règle d'échéance dont le compte franchit le changement, **obligatoire**) ;
+  - vitest complet (tous les essais `cal-`, `t12-`, `a4-`, `tl1b-`, `communications` restent verts sans retouche, sinon l'assertion est relevée au journal avant modification), build, puis e2e `cal-*`, `t12-echeances*`, `a4-rappels`, `tl1b-rappels-cartes`, `communications` et e2e complet.
 
 ### Lot CAL-g : charge et capacité (25 à 42 $ [H])
 
@@ -613,7 +652,7 @@ Légende :
 2. **Après Q1 à Q3, puis Q6 à Q8**, une fois T12c et sa correction intégrées : CAL-b.
 3. CAL-d : **première livraison visible de D-132 (1)**.
 4. CAL-c.
-5. CAL-e et CAL-f, en parallèle seulement à 0 recouvrement ; puis CAL-h.
+5. CAL-e et CAL-f, en parallèle seulement à 0 recouvrement ; puis CAL-h. (CAL-e intégré, D-163 ; CAL-f et CAL-r lancés en parallèle, D-164 ; CAL-r avant CAL-g.)
 6. CAL-g après CAL-c.
 7. CAL-j après F3D et la Demande 5 ; CAL-i après Q5, CAL-c et F3D.
 8. Essai Windows de l'ensemble à la toute fin (D-62).
@@ -634,6 +673,19 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
   - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
   - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
+- **CAL-f** (lancé le 2026-11-05, D-164 ; passages accordés le 2026-11-05 par ORCH, annonces P-6 écrites ; T11 clos, COORD) :
+  - noyau : `src/core/domain/automation-steps.ts` (uniquement `dueFromToday`, `stepOnCard`, `planButtonRun`, le paramètre facultatif de calendrier et les phrases du nombre de jours) ; `src/core/domain/automation-repeat.ts` (uniquement `dueOfOccurrence`, le paramètre facultatif de calendrier et `REPEAT_OFFSET_MESSAGE`) ;
+  - écran : `src/renderer/features/projects/views/automation-run.ts`, `src/renderer/features/projects/views/automation-open.ts`, `src/renderer/features/projects/views/use-automations.ts`, `src/renderer/features/projects/views/use-open-repeats.ts` (calendrier lu et passé, lignes du bandeau `linesOf`), `src/renderer/features/projects/views/automation-messages.ts`, `src/renderer/features/projects/views/automation-repeat-messages.ts` ; `src/renderer/features/projects/views/ButtonEditorDialog.tsx`, `src/renderer/features/projects/views/AutomationRepeatsPanel.tsx`, `src/renderer/features/projects/views/AutomationsDialog.tsx` (`PreviewDialog` seulement), `src/renderer/features/projects/views/AutomationOpenBanner.tsx` et `src/renderer/features/projects/CardAutomations.tsx` (uniquement un libellé, une note ou la phrase d'un résultat) ;
+  - phrase de transition (ce chantier, CAL-d et CAL-c ; uniquement la phrase) : `src/renderer/features/workdays/workdays-messages.ts` (`TEAM_PHRASE`), `src/renderer/features/workdays/people-workdays-messages.ts` (`ONLY_RECORDED_NOTE`), `src/renderer/features/workdays/WorkDaysPage.tsx` (commentaire de tête) ;
+  - nouveaux : `tests/unit/cal-gestes-jours.test.ts`, `tests/integration/cal-gestes-repetitions.test.ts` (aucune carte créée deux fois ni manquée quand le calendrier change entre deux ouvertures ; compte limité : carte créée sans échéance, phrase), `tests/unit-web/cal-gestes-ecrans.test.ts`, `tests/e2e/cal-gestes-jours.spec.ts` ;
+  - essais existants (uniquement les assertions rendues fausses ou l'argument facultatif de calendrier, relevés au journal avant modification ; e2e réécrits avec un calendrier explicite) : `tests/unit/t11-gestes.test.ts`, `tests/unit/t11-repetition.test.ts`, `tests/integration/t11-execution.test.ts`, `tests/integration/t11-repetition-api.test.ts`, `tests/integration/t11-exec-montage.ts`, `tests/integration/t11-sans-effet.test.ts`, `tests/integration/t11-ouverture.test.ts`, `tests/integration/t11-repetition-deux-postes.test.ts`, `tests/integration/t11-repetition-fichier.test.ts`, `tests/unit-web/t11-repetition-ecrans.test.ts`, `tests/unit-web/t11-ecrans.test.ts`, `tests/unit-web/t11-textes.test.ts`, `tests/e2e/t11-boutons.spec.ts`, `tests/e2e/t11-repetition.spec.ts`, `tests/e2e/t11-echeance.spec.ts` ; phrase de transition : `tests/unit-web/cal-jours-equipe-ecran.test.ts`, `tests/unit-web/cal-personnes-ecrans.test.ts`, `tests/e2e/cal-jours-equipe.spec.ts`, `tests/e2e/cal-jours-personne.spec.ts` ;
+  - guide (S) : `docs/guide/04-projets-vues.md` (uniquement les phrases du bouton « échéance dans N jours » et de l'échéance d'une carte qui se répète) et `docs/guide/13-comptes-equipe.md` (uniquement la phrase de transition, `:257` et `:277`).
+  - **Non attribués** : `src/core/domain/automation-dates.ts`, `src/renderer/features/projects/views/automation-due.ts`, `src/renderer/features/projects/views/use-due-repeat.ts`, `src/renderer/features/projects/views/automation-undo.ts`, `src/backend/modules/automations/service.ts`, `scripts/check-boundaries.mjs`, `src/renderer/features/projects/views/{rules-run,rules-due,use-rules-engine}.ts`, `tests/unit/t11-dates.test.ts`, `tests/unit/t11-balayage.test.ts`. Un besoin d'y toucher est une Demande.
+- **CAL-r** (lancé le 2026-11-05, D-164 ; ce chantier) :
+  - `src/core/domain/workdays.ts`, `src/core/domain/workcal-resolve.ts` ;
+  - nouveau : `tests/unit/cal-rythme-periodes.test.ts` ;
+  - essais existants (ajouts ; assertions rendues fausses relevées au journal avant modification) : `tests/unit/cal-jours-domaine.test.ts`, `tests/unit/cal-resolution.test.ts`, `tests/integration/cal-personnes-api.test.ts`, `tests/integration/cal-echeances-serveur.test.ts`.
+  - **Non attribués** : contrat, serveur, écrans, guide, commentaires « Demande 21 » des autres lots (ORCH à l'intégration).
 - **CAL-e** (lancé le 2026-11-05, D-162 ; passages accordés le 2026-11-05 par ORCH, annonces P-6 écrites) :
   - fichiers de rappels (A4 clos, TL1B clos ; COORD) : `src/core/reminders/compute.ts`, `src/renderer/features/reminders/reminders-model.ts`, `src/renderer/features/reminders/data.ts`, `src/renderer/shell/board-reminder.ts` (uniquement le compte des jours ; U), `src/core/reminders/board-cards.ts`, `src/renderer/features/reminders/board-cards-model.ts` ;
   - communications (COORD) : `src/core/communications/context.ts`, `src/renderer/features/communications/data.ts` (uniquement les nombres de jours) ;
@@ -674,7 +726,7 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/core/reminders/board-cards.ts` et `src/renderer/features/reminders/board-cards-model.ts` (TL1B, clos ; T7) ;
   - `src/core/communications/context.ts` et `src/renderer/features/communications/data.ts` (titulaires à relever) ;
   - les essais et e2e relevés à l'étape 0 (points 8 et 9), écrits au journal.
-- **CAL-f**, passage à annoncer, non encore annoncé :
+- **CAL-f** : attribué au lancement (D-164), voir « Fichiers attribués » ; liste prévue d’origine :
   - `src/core/domain/automation-steps.ts`, `automation-dates.ts`, `automation-repeat.ts` et `src/backend/modules/automations/service.ts` (T11, intégré) ;
   - les écrans consommateurs, fermés par chemin à l'étape 0 parmi les 19 relevés ;
   - `src/renderer/features/projects/views/automation-messages.ts` ; `scripts/check-boundaries.mjs` (une ligne ; COORD) ;
@@ -868,6 +920,10 @@ Journal de la relance (une ligne par point) :
 
 2026-11-05 — **Lot CAL-e intégré par ORCH (D-163)**, seul (SM-10, livré en même temps, repart en relance 1). Relecture adverse (un relecteur par dimension, deux sceptiques par constat) : un défaut confirmé sur le guide (guide 04, règles d'échéance, disait encore les rappels en jours du calendrier : corrigé) ; quatre constats partagés, repris par ORCH : la phrase « comptés en jours de travail » du centre de rappels n'est plus affichée quand le compte ne lit pas les jours (la phrase des lectures manquantes dit alors « jours du calendrier » ; `tests/unit-web/cal-e-integration.test.ts`, rouge puis vert) ; borne exacte de la sortie de phase en jours de travail (`a4-rappels-calcul`) ; repli en jours du calendrier des messages de nouveau essayé (`communications.test`, `calendarOf: null`) ; e2e `communications` à J−6, qui distingue sept jours sur sept du calendrier de départ quel que soit le jour. L'essai `cal-rappels-jours` (unitaire) passe dans `tests/unit-web` (il importe un module d'écran). **Demande 28 faite** (phrase du centre affichée, guide 13 à jour), **Demande 29 gardée en limite** (captures du guide non rejouées), **Demande 30 ratifiée** (`workcal.get` est une lecture). **Propositions de CAL-e ratifiées** (réversibles) : l'horizon « proche » garde sa taille d'avant (3 jours de travail après aujourd'hui ; l'étiquette peut dire 4, bornes comprises) ; une carte qui tombe un jour non travaillé est annoncée dès le dernier jour travaillé qui précède ; la carte du tableau garde le nom de son responsable. Preuve sur le produit assemblé : typecheck, frontières, chevauchements ; vitest en 10 tranches : 13 162 réussis, 1 échec connu (`formats-matrix`, lecteur ODB absent) ; build ; e2e en 12 tranches : 474 réussis, 6 ignorés, 1 échec (`t12-echeances`, ancien : la hauteur de la colonne était mesurée avant ou après la ligne « 2 commentaires » selon la vitesse du poste ; 3 échecs sur 6 sur la tête d'avant CAL-e ; assertion portée sur la position et la largeur des colonnes, 6 sur 6 rejoué seul). Prochains lots : CAL-f et CAL-r (Demande 21), D-164.
 
+### Journal du lot CAL-f (session `claude/cal-f-gestes` ; n'écrire qu'ici)
+
+### Journal du lot CAL-r (session `claude/cal-r-rythme-periodes` ; n'écrire qu'ici)
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
@@ -923,6 +979,10 @@ Journal de la relance (une ligne par point) :
 2026-11-05 — **Demande 24 faite et intégrée par ORCH (D-159)** : drapeau `callerChecked` sur `workcal.get` et `workcal.setPerson` (`src/core/access/catalog.ts`) ; `AccessService.check()` résout le compte de l'appel (`callerAccount`) pour une méthode toujours permise qui le porte : un compte protégé dont le code a perdu son vérificateur (coffre vide ou verrouillé) est refusé (`missing-verifier`), sans rien inscrire, qu'il lise tout l'espace ou un seul projet ; le garde de `workcal/index.ts` ne fait plus `checkAccess('workcal.people')`. Essai `it.fails` de la relance 1 passé en `it` (rouge sans le changement d'accès : 2 échecs ; vert avec). Relecture adverse (droits ; régressions de parcours) : aucun constat. Produit assemblé : vitest 13 022 réussis (1 échec connu `formats-matrix`), e2e 461 réussis, 0 échec.
 
 2026-11-05 — **Demandes 28 à 30 (CAL-e) traitées par ORCH (D-163)** : 28 faite à l'intégration (phrase `WORKDAYS_NOTE` affichée par `ReminderCenter.tsx`, sauf quand les jours ne sont pas lus ; guide 13 `:257` et `:277`) ; 29 gardée en limite (captures du guide rejouées au prochain passage e2e avec captures) ; 30 ratifiée (`workcal.get`, lecture pure, parmi les lectures permises pendant l'essai d'une méthode).
+
+### Demandes du lot CAL-f (numérotées F1, F2…)
+
+### Demandes du lot CAL-r (numérotées R1, R2…)
 
 ## Limites
 
@@ -998,6 +1058,10 @@ Journal de la relance (une ligne par point) :
 - **Limites** : rien vu par une personne, rien sous Windows (D-62) ; un compte limité compte avec ses propres jours et ceux de l'équipe pour les autres (aucune lecture neuve, non écrit à l'écran du centre : Demande 28) ; un seul rythme sert à toute la période comptée (Demande 21) ; phrase du centre `ReminderCenter.tsx` et guide 13 : Demande 28 ; captures du guide non rejouées (Demande 29).
 
 - 2026-11-05, CAL-e, **e2e complet : 472 réussis, 7 ignorés, 2 échecs** : `documents-one.spec.ts:18` (famille connue, lecteur OneNote absent) et `m1-mots-refus.spec.ts:136`, **causé par ce lot** (vert sur la tête de départ, rouge seul avec le code) : l'assertion `:165-166` (« aucun appel d'écriture pendant l'essai d'une méthode ») liste les lectures permises ; le centre de rappels, monté pendant l'essai, lit maintenant `workcal.get` (lecture pure, toujours permise, jamais une écriture). Assertion rendue fausse relevée avant modification : la liste blanche des lectures ne contient pas `workcal.get` ; je l'y ajoute (aucune écriture n'est admise de plus). Fichier hors du bloc « CAL-e » : relevé par l'e2e complet, Demande 30.
+
+### Limites du lot CAL-f
+
+### Limites du lot CAL-r
 
 ## Règles de travail
 
