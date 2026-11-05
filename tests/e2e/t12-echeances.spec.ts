@@ -74,8 +74,9 @@ test('à l’ouverture : l’effet est là une fois ; rouvrir ne refait rien ; �
   let run = await reopen(s, 'Échéances', first.app, 3);
   const page = () => run.page;
   // Disposition mesurée dès que les cartes sont là, avant l'effet des règles (même fenêtre, même session).
-  const widthBefore = (await firstCol(page()).boundingBox())!.width;
-  const heightBefore = (await firstCol(page()).boundingBox())!.height;
+  // Disposition = position et largeur des colonnes (rien d'inséré au-dessus du tableau, aucune colonne élargie). La hauteur suit le contenu
+  // des cartes : la ligne « 2 commentaires » apparaît quand la règle a commenté, avant ou après cette mesure selon la vitesse du poste (D-163).
+  const boxBefore = (await firstCol(page()).boundingBox())!;
   // Sept jours sur sept : l'échéance du jour compte 1 jour de travail (CAL-d, PD-3), donc « dans 3 jours de travail ou moins » agit aussi sur la carte 1.
   await expect.poll(() => comments(page(), c1.id), { timeout: 30_000 }).toEqual(['Pour aujourd’hui', 'Bientôt dû']);
   await expect.poll(() => comments(page(), c2.id)).toEqual(['Bientôt dû']); // dans 2 jours : 3 jours de travail, aujourd'hui compris
@@ -85,8 +86,8 @@ test('à l’ouverture : l’effet est là une fois ; rouvrir ne refait rien ; �
   await expect.poll(done).toBe(4);
   expect(await fired()).toBe(4);
   // La mise en page n'a pas bougé d'un pixel.
-  expect((await firstCol(page()).boundingBox())!.width).toBe(widthBefore);
-  expect((await firstCol(page()).boundingBox())!.height).toBe(heightBefore);
+  const boxAfter = (await firstCol(page()).boundingBox())!;
+  expect({ x: boxAfter.x, y: boxAfter.y, width: boxAfter.width }).toEqual({ x: boxBefore.x, y: boxBefore.y, width: boxBefore.width });
 
   // Rouvrir l'application : rien de plus.
   run = await reopen(s, 'Échéances', run.app, 3);

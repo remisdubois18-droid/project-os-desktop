@@ -25,6 +25,7 @@ import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../c
 import { simulateMethod } from '../../../core/studio/simulation';
 import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { checksumOf } from '../../util/hash';
+import { logTech } from '../../app/tech-log';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
 
@@ -473,20 +474,25 @@ export class MethodService {
       const stored: unknown = JSON.parse(row.definition);
       assertGuardedJson(stored);
       const replayed = this.s.callInfo().replayed;
+      // Refus de publication : une ligne au journal technique du poste (SM-10 critère (7), SM-05 : code, méthode, clé et version, nombre ;
+      // aucun message, aucun nom ; jamais au rejeu).
+      const refused = (message: string, issues: Issue[]): PosError => {
+        if (!replayed) logTech({ code: 'PUBLISH_REFUSED', method: 'methods.publish', ref: `${key}@${version}`, count: issues.length });
+        return new PosError('VALIDATION', message, issues);
+      };
       const v = validateMethodDefinition(stored);
-      if (!v.ok) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', v.issues);
+      if (!v.ok) throw refused('La méthode contient des erreurs à corriger avant publication.', v.issues);
       if (v.definition && !replayed) {
         // Bornes d'écriture et barre unique (P3, contrôle « erreur » impossible) : les blocs de modules suivent, avec leurs phrases.
         const barred = [...methodBoundIssues(v.definition), ...this.barIssues(v.definition).filter((i) => !i.path?.startsWith('modules.'))];
-        if (barred.length) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', barred);
+        if (barred.length) throw refused('La méthode contient des erreurs à corriger avant publication.', barred);
       }
       // Blocs de modules : une version publiée est immuable, un bloc invalide y serait figé (EC-15).
       // Éléments de départ : jamais refusés au rejeu (publication faite sur un autre poste, plus ancien ou plus récent : appliquée).
       const moduleIssues = (v.definition ? this.moduleBlockIssues(v.definition) : []).filter((i) => !(replayed && i.path?.startsWith(`modules.${STARTER_MODULE_ID}`)));
       if (moduleIssues.length) {
         const starterOnly = moduleIssues.every((i) => i.path?.startsWith(`modules.${STARTER_MODULE_ID}`));
-        throw new PosError(
-          'VALIDATION',
+        throw refused(
           starterOnly ? 'Les éléments de départ contiennent des erreurs à corriger avant publication.' : 'La configuration d’un module contient des erreurs à corriger avant publication.',
           moduleIssues,
         );
