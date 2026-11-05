@@ -11,7 +11,7 @@ import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { canonicalJson } from '../../../core/domain/canonical';
-import { countProblems, problemsFromReports, type Problem } from '../../../core/studio/issue-text';
+import { countProblems, problemsFromReports, reviewButtonLabel, translateIssueMessage, type Problem } from '../../../core/studio/issue-text';
 import { answerClose, registerClosePresenter } from '../../components/leave-guard';
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
@@ -75,6 +75,9 @@ export async function writeDraft(params: ApiParams<'methods.updateDraft'>): Prom
   if (decision.permission !== 'yes') return null;
   return callFor(decision.account, 'methods.updateDraft', params);
 }
+
+/** Région des problèmes : cible du bouton « Vérifier la méthode (n problèmes) » de l'en-tête (E05). */
+const PROBLEMS_REGION_ID = 'studio-problems-region';
 
 /** Seule confirmation de sortie de l'éditeur : « Retour aux méthodes » et garde de sortie de la navigation (U-11). */
 export const LEAVE_DRAFT_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?';
@@ -238,7 +241,10 @@ export function DraftEditor({
   // Une liste unique (ARB-I-28) : erreurs de validation (bloquantes) puis alertes de simulation (à vérifier).
   const problems = useMemo(() => problemsFromReports(issues, report?.findings ?? [], def ?? undefined), [issues, report, def]);
   const blockingCount = countProblems(problems).blocking;
-  const moduleIssues = useMemo(() => issues.filter((i) => i.path?.startsWith('modules.')), [issues]);
+  const moduleIssues = useMemo(
+    () => issues.filter((i) => i.path?.startsWith('modules.')).map((i) => ({ ...i, message: translateIssueMessage(i.message, i.path) })),
+    [issues],
+  );
 
   if (record.error) return <ErrorBanner error={record.error} />;
   if (!record.data || !def) return <Spinner />;
@@ -541,6 +547,17 @@ export function DraftEditor({
         </div>
         <div className="create-group">
           <Button onClick={back}>Retour aux méthodes</Button>
+          {problems.length > 0 && (
+            <Button
+              onClick={() => {
+                const region = document.getElementById(PROBLEMS_REGION_ID);
+                region?.scrollIntoView?.({ block: 'nearest' });
+                region?.focus();
+              }}
+            >
+              {reviewButtonLabel(problems)}
+            </Button>
+          )}
           <Button variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
             Enregistrer le brouillon
           </Button>
@@ -579,7 +596,7 @@ export function DraftEditor({
               </span>
             )}
             {problems.length > 0 && (
-              <div role="region" aria-label="Problèmes de la méthode">
+              <div role="region" aria-label="Problèmes de la méthode" id={PROBLEMS_REGION_ID} tabIndex={-1}>
                 <ProblemSummary problems={problems} onGo={goToProblem} />
               </div>
             )}

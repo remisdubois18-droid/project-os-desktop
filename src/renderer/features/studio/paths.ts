@@ -28,10 +28,14 @@ export interface PathTarget {
 export function targetOf(path: string | undefined): PathTarget {
   const seg = pathSegments(path);
   const ids: string[] = [];
+  // Chemin qui finit par un indice (carte d'une vue, d'un champ, d'une section, d'un contrôle) : le premier élément focalisable
+  // de la carte serait « ↑ » désactivé ou « Retirer… » ; on vise d'abord son libellé, puis son message.
+  if (seg.length > 0 && /^\d+$/.test(seg[seg.length - 1] as string)) ids.push(fid(...seg, 'label'), fid(...seg, 'message'));
   for (let n = seg.length; n > 0; n--) ids.push(fid(...seg.slice(0, n)));
   const index = seg[1] !== undefined && /^\d+$/.test(seg[1]) ? Number(seg[1]) : undefined;
   switch (seg[0]) {
     case 'projectFields':
+    case 'projectForm':
       return { tab: 'projectFields', ids };
     case 'objectTypes':
       return { tab: 'types', ...(index !== undefined ? { typeIndex: index } : {}), ids };
