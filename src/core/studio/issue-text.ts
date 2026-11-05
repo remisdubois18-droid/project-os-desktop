@@ -8,6 +8,7 @@
  * - Le comptage et le bouton de publication suivent ARB-I-28 et ARB-I-11 au signe près ; jamais « (s) ».
  */
 import type { Issue } from '../contracts/errors';
+import type { MethodDefinition } from '../contracts/method';
 import type { SimulationFinding } from './simulation';
 
 export type ProblemSeverity = 'blocking' | 'check';
@@ -90,13 +91,33 @@ export function goLabel(target: ProblemTarget): string {
   }
 }
 
-/** Problèmes d'une méthode : validation (bloquants) puis alertes de simulation (à vérifier). Les informations ne comptent pas. */
-export function problemsFromReports(issues: Issue[], findings: SimulationFinding[]): Problem[] {
+/**
+ * Alerte de simulation que la publication REFUSE (barre « zéro bloquant » de SM-04, `MethodService.barIssues`) : prérequis de
+ * jalon jamais remplissable (P3) et contrôle « erreur » jamais satisfait. Même critère que la barre, lu sur la définition.
+ */
+function isPublicationBar(f: SimulationFinding, def: MethodDefinition): boolean {
+  if (f.rule === 'impossible_condition') return /^(phases\[\d+\]\.exit|closure)\.checks\[\d+\]/.test(f.path);
+  if (f.rule !== 'impossible_rule') return false;
+  const rule = /^objectTypes\[(\d+)\]\.rules\[(\d+)\]$/.exec(f.path);
+  return !!rule && def.objectTypes[Number(rule[1])]?.rules?.[Number(rule[2])]?.severity === 'error';
+}
+
+/**
+ * Problèmes d'une méthode : validation (bloquants), puis alertes de simulation (à vérifier) — sauf celles que la publication
+ * refuse (P3, contrôle « erreur » impossible), bloquantes elles aussi quand la définition est fournie. Les informations ne comptent pas.
+ */
+export function problemsFromReports(issues: Issue[], findings: SimulationFinding[], def?: MethodDefinition): Problem[] {
+  const problem = (f: SimulationFinding): Problem => ({
+    severity: def && isPublicationBar(f, def) ? 'blocking' : 'check',
+    message: f.message,
+    path: f.path,
+    target: targetOfPath(f.path),
+  });
+  const alerts = findings.filter((f) => f.severity === 'warning').map(problem);
   return [
     ...issues.map((i): Problem => ({ severity: 'blocking', message: translateIssueMessage(i.message, i.path), ...(i.path ? { path: i.path } : {}), target: targetOfPath(i.path) })),
-    ...findings
-      .filter((f) => f.severity === 'warning')
-      .map((f): Problem => ({ severity: 'check', message: f.message, path: f.path, target: targetOfPath(f.path) })),
+    ...alerts.filter((p) => p.severity === 'blocking'),
+    ...alerts.filter((p) => p.severity === 'check'),
   ];
 }
 

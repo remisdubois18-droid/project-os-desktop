@@ -37,7 +37,7 @@ import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
 import { ADD_STEP_FOCUS, PhaseTimeline } from './PhaseTimeline';
 import { StepPanel, type PanelFocusRequest } from './StepPanel';
-import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage, simpleIssuesSentence } from './step-messages';
+import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage } from './step-messages';
 import { WorkflowsEditor } from './WorkflowsEditor';
 import { studioInserts } from '../registry';
 import type { StudioInsertTarget } from '../types';
@@ -235,7 +235,7 @@ export function DraftEditor({
 
   const report = useMemo(() => (def ? safeSimulate(def) : null), [def]);
   // Une liste unique (ARB-I-28) : erreurs de validation (bloquantes) puis alertes de simulation (à vérifier).
-  const problems = useMemo(() => problemsFromReports(issues, report?.findings ?? []), [issues, report]);
+  const problems = useMemo(() => problemsFromReports(issues, report?.findings ?? [], def ?? undefined), [issues, report, def]);
   const moduleIssues = useMemo(() => issues.filter((i) => i.path?.startsWith('modules.')), [issues]);
 
   if (record.error) return <ErrorBanner error={record.error} />;
@@ -258,7 +258,14 @@ export function DraftEditor({
     setTab(t.tab);
     if (t.typeIndex !== undefined) setTypeIndex(t.typeIndex);
     if (t.workflowIndex !== undefined) setWorkflowIndex(t.workflowIndex);
-    pendingFocus.current = t.ids.length > 0 ? t.ids : [`studio-tab-${t.tab}`];
+    const ids = t.ids.length > 0 ? t.ids : [`studio-tab-${t.tab}`];
+    pendingFocus.current = ids;
+    // Rien ne change à l'écran (même onglet, réglages déjà ouverts) : aucun rendu ne viendra, la mise au point se fait ici.
+    requestAnimationFrame(() => {
+      if (pendingFocus.current !== ids) return;
+      pendingFocus.current = null;
+      focusFirst(ids);
+    });
   };
 
   /** Un problème mène à son élément : l'étape dans la frise, sinon l'onglet et le champ des réglages détaillés. */
@@ -432,8 +439,6 @@ export function DraftEditor({
     if (!confirmLeaveDraft(dirty)) return;
     onBack();
   };
-
-  const warnings = report?.warnings ?? 0;
 
   // Frise des étapes (SM-09). Chaque geste modifie le brouillon local comme toute autre saisie ; rien n'est enregistré seul.
   for (const p of def.phases) sessionStepKeys.current.add(p.key);

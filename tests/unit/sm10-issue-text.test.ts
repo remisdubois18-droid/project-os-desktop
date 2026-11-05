@@ -2,7 +2,10 @@
  * SM-10 (§22, ARB-I-28, ARB-I-11) — textes des problèmes de la méthode : messages de validation en français sans chemin
  * technique ni clé, phrase de comptage, bouton de publication. Fonctions pures de `src/core/studio/issue-text.ts`.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
+import { simulateMethod } from '../../src/core/studio/simulation';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import {
   BLOCKED_PUBLISH_SENTENCE,
@@ -109,6 +112,29 @@ describe('problèmes tirés des rapports du noyau', () => {
   });
 });
 
+describe('barre de publication : les alertes que la publication refuse comptent comme bloquantes (P3)', () => {
+  const def = structuredClone(simpleMethod_1_6_0);
+  def.objectTypes[0]!.fields.push({ key: 'charge_test', label: 'Charge', type: 'number', min: 0, max: 100 });
+  def.objectTypes[0]!.rules = [
+    { key: 'r1', severity: 'error', message: 'Charge négative interdite', condition: { op: 'lt', field: 'charge_test', value: 0 } },
+    { key: 'r2', severity: 'warning', message: 'Priorité inconnue', condition: { op: 'eq', field: 'charge_test', value: -5 } },
+  ];
+  const report = simulateMethod(def);
+  it('le contrôle bloquant jamais satisfait est bloquant ; l’alerte jamais satisfaite reste à vérifier', () => {
+    const rules = report.findings.filter((f) => f.rule === 'impossible_rule');
+    expect(rules).toHaveLength(2);
+    const list = problemsFromReports([], report.findings, def);
+    const blocking = list.filter((p) => p.severity === 'blocking');
+    expect(blocking).toHaveLength(1);
+    expect(blocking[0]!.message).toContain('Charge négative interdite');
+    expect(blocking[0]!.path).toBe('objectTypes[0].rules[0]');
+    expect(list.filter((p) => p.severity === 'check').some((p) => p.message.includes('Priorité inconnue'))).toBe(true);
+  });
+  it('sans la définition, aucune alerte n’est promue (pas de devinette)', () => {
+    expect(problemsFromReports([], report.findings).every((p) => p.severity === 'check')).toBe(true);
+  });
+});
+
 describe('bouton de publication (ARB-I-11)', () => {
   it('sans point à vérifier : le texte actuel', () => {
     expect(publishButtonLabel('1.0.0', 0)).toBe('Publier définitivement la version 1.0.0');
@@ -125,5 +151,12 @@ describe('bouton de publication (ARB-I-11)', () => {
     expect(BLOCKED_PUBLISH_SENTENCE).toBe('Corrigez le problème bloquant avant de publier.');
     expect(blockedPublishSentence(1)).toBe('Corrigez le problème bloquant avant de publier.');
     expect(blockedPublishSentence(3)).toBe('Corrigez les problèmes bloquants avant de publier.');
+  });
+});
+
+describe('icône des problèmes', () => {
+  it('⛔ et ⚠ sont affichés par le style (attribut de l’élément masqué), jamais dans le texte', () => {
+    const css = readFileSync(new URL('../../src/renderer/features/studio/studio.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.studio-problem-icon::before\s*\{[^}]*content:\s*attr\(data-icon\)/);
   });
 });
