@@ -401,6 +401,14 @@ Légende :
 - **Rythme daté** (Demande 21) : CAL-d compte sur quelques jours ; il prend le rythme en vigueur le jour du compte (`asOf` = aujourd'hui) et écrit la limite ; le calendrier à périodes de rythme reste à faire avant CAL-g.
 - **Demande 24 de CAL-c** : faite par ORCH à l'intégration suivante (`access/service.ts`, `check()`, et `catalog.ts`, drapeau `callerChecked`) ; CAL-d ne touche pas `access/service.ts`. CAL-d retire seulement, à son étape 2, le `checkAccess('workcal.people')` du garde de `workcal/index.ts` si ORCH l'a déjà remplacé (sinon il le laisse).
 
+## Décisions d'ORCH avant CAL-e (2026-11-05, D-162 ; réversibles)
+
+- **Q4 (a) appliquée aux rappels et messages** : « en retard » commence le lendemain de l'échéance, comme aujourd'hui (aucun changement de l'état) ; « en retard de N jours » se compte en **jours de travail** (aucun nombre avant le premier jour travaillé après l'échéance) ; « dans N jours » d'un rappel compte les jours de travail du jour courant au jour d'échéance, les deux compris, comme les règles d'échéance (D-132 (1), PD-1) ; « demain » ne dit plus que le prochain **jour de travail** quand le rappel compte en jours de travail, sinon la date en clair ; une date n'est jamais déplacée.
+- **Jours de qui** (Q1) : la personne nommée responsable de l'élément ou de la carte, sinon l'équipe ; l'écran lit le calendrier par le crochet unique (`renderer/api/workcal.ts`, droit lu puis `callFor`, D-121) ; un compte limité ne lit que ses propres jours : pour un élément d'une autre personne il compte avec les jours de l'équipe, et la limite est écrite (jamais une lecture neuve des jours d'autrui).
+- **Ce qui reste en jours du calendrier** (Q3) : le compte de la préparation de réunion, `launch-reminder.ts` (totaux), le prêt (CAL-j) ; aucune lecture ajoutée au tableau de bord ; aucun essai qui fige des totaux de tout le produit.
+- **Phrase à l'écran** pendant la transition : les écrans de rappels disent qu'ils comptent en jours de travail ; celle de « Mes jours de travail » / « Jours de l'équipe » est mise à jour (les rappels s'ajoutent aux règles d'échéance).
+- **Rythme daté** (Demande 21) : non requis ici (quelques jours comptés) : `asOf` = aujourd'hui ; la Demande 21 reste à faire avant CAL-g.
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -626,6 +634,13 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
   - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
   - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
+- **CAL-e** (lancé le 2026-11-05, D-162 ; passages accordés le 2026-11-05 par ORCH, annonces P-6 écrites) :
+  - fichiers de rappels (A4 clos, TL1B clos ; COORD) : `src/core/reminders/compute.ts`, `src/renderer/features/reminders/reminders-model.ts`, `src/renderer/features/reminders/data.ts`, `src/renderer/shell/board-reminder.ts` (uniquement le compte des jours ; U), `src/core/reminders/board-cards.ts`, `src/renderer/features/reminders/board-cards-model.ts` ;
+  - communications (COORD) : `src/core/communications/context.ts`, `src/renderer/features/communications/data.ts` (uniquement les nombres de jours) ;
+  - `src/renderer/api/workcal.ts` et `src/renderer/features/workdays/**` (ce chantier ; uniquement la phrase de transition) ;
+  - nouveaux : `tests/unit/cal-rappels-jours.test.ts`, `tests/unit-web/cal-rappels-ecrans.test.ts`, `tests/e2e/cal-rappels-jours.spec.ts` ;
+  - essais existants : `tests/unit/a4-rappels-calcul.test.ts`, `tests/integration/communications.test.ts`, `tests/unit/tl1b-calcul.test.ts`, `tests/e2e/a4-rappels.spec.ts`, `tests/e2e/tl1b-rappels-cartes.spec.ts`, `tests/e2e/communications.spec.ts` et ceux que l'étape 0 relève (uniquement les assertions rendues fausses, relevées au journal avant modification ; e2e réécrits avec un calendrier explicite) ;
+  - `docs/guide/` : le fichier des rappels relevé à l'étape 0 (uniquement une phrase « jours de travail » ; S).
 - **CAL-d** (lancé le 2026-11-05, D-158 ; passages accordés le 2026-11-05 par ORCH, annonces P-6 écrites) :
   - le module `src/backend/modules/workcal/**`, `src/core/contracts/api/workcal.ts`, `src/core/domain/workcal-resolve.ts`, `src/core/domain/workdays.ts`, `src/renderer/api/workcal.ts`, `src/renderer/features/workdays/**` (ce chantier) ;
   - nouveaux : `src/renderer/features/workdays/WorkDaysPage.tsx`, `src/renderer/features/workdays/workdays-messages.ts`, `tests/unit/cal-echeances-jours.test.ts`, `tests/integration/cal-echeances-serveur.test.ts`, `tests/unit-web/cal-jours-equipe-ecran.test.ts`, `tests/e2e/cal-echeances-jours.spec.ts`, `tests/e2e/cal-jours-equipe.spec.ts` ;
@@ -653,7 +668,7 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
     - `tests/unit/t12-echeances-domaine.test.ts`, `tests/integration/t12-echeances-api.test.ts`, `tests/e2e/t12-echeances.spec.ts` (assertions rendues fausses seulement) ;
   - autres passages, à annoncer : `scripts/check-boundaries.mjs` (une ligne ; COORD), `src/renderer/shell/navigation.tsx` (U), `docs/guide/04-projets-vues.md` et une page neuve du guide (S) ;
   - **variante** : ORCH confie ce lot à T12 (lot T12d). Voir la Demande 4.
-- **CAL-e**, passage à annoncer, non encore annoncé :
+- **CAL-e** : attribué au lancement (D-162), voir « Fichiers attribués » ; liste prévue d’origine :
   - `src/core/reminders/compute.ts` et `src/renderer/features/reminders/reminders-model.ts` (A4, clos ; titulaire à relever) ;
   - `src/renderer/features/reminders/data.ts` et `src/renderer/shell/board-reminder.ts` (titulaires à relever : U, R ou IDENTITE ; passages de PIL possibles, registre `:945`) ;
   - `src/core/reminders/board-cards.ts` et `src/renderer/features/reminders/board-cards-model.ts` (TL1B, clos ; T7) ;
