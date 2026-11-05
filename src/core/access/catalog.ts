@@ -30,6 +30,12 @@ export interface CapabilityPrecision {
   /** Motif d'une méthode **toujours permise** (liste courte et justifiée). */
   always?: string;
   /**
+   * Méthode toujours permise dont le service décide lui-même pour le compte de l'appel (« chacun écrit les siens ») : le contrôle
+   * d'accès résout quand même ce compte (`callerAccount`), pour que le refus d'un compte protégé dont le code a perdu son
+   * vérificateur (coffre vide ou verrouillé) vaille aussi ici, sans rien inscrire (Demande 24 de CAL-c, D-158).
+   */
+  callerChecked?: boolean;
+  /**
    * Paramètres qui désignent un fichier source copié ou lu par la méthode (R2-K-5, M2-K-1) : chacun doit aussi être
    * couvert par une lecture de l'élément dont il dépend (selon son dossier) ou par « Ouvrir un fichier de l'espace »
    * (`fileReaders`, module `access`) ; un fichier hors de l'espace reste permis.
@@ -432,17 +438,23 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   /* ---------------------------------------------------------------- Jours de travail (CAL-b, D-136 Q8) */
   // Les jours de l'équipe ne disent rien de personnel : tout compte actif les lit, même limité à un projet. Ils servent à calculer
   // les alertes et la charge chez tous les postes. Lecture seule, jamais une donnée d'un projet. Seul l'administrateur les écrit.
-  'workcal.get': always('Lire les jours de travail', 'workcal', 'Jours de l’équipe (rythme, fermetures, fériés) : aucun contenu de projet, aucune donnée personnelle ; nécessaires au calcul des alertes de tout compte.'),
+  'workcal.get': {
+    ...always('Lire les jours de travail', 'workcal', 'Jours de l’équipe (rythme, fermetures, fériés) : aucun contenu de projet, aucune donnée personnelle ; nécessaires au calcul des alertes de tout compte.'),
+    callerChecked: true,
+  },
   'workcal.setTeam': a('Modifier les jours de travail de l’équipe', 'workcal'),
   // CAL-c (D-136 Q2, D-150) : les jours d'une personne ne sont lisibles en entier que par qui lit tout l'espace ; un compte limité à un projet
   // ne lit que les siens (le service rend `workcal.get` réduit). Écriture : « chacun écrit les siens ».
   'workcal.people': r('Lire les jours de travail de toutes les personnes', 'workcal'),
-  'workcal.setPerson': always(
-    'Écrire ses propres jours de travail (l’Administrateur, ceux de tout le monde)',
-    'workcal',
-    'Chacun écrit les siens : le service refuse tout autre compte que la personne elle-même (jours rattachés à son compte) et l’Administrateur ; une personne sans compte (un nom) : l’Administrateur seul.',
-    'write',
-  ),
+  'workcal.setPerson': {
+    ...always(
+      'Écrire ses propres jours de travail (l’Administrateur, ceux de tout le monde)',
+      'workcal',
+      'Chacun écrit les siens : le service refuse tout autre compte que la personne elle-même (jours rattachés à son compte) et l’Administrateur ; une personne sans compte (un nom) : l’Administrateur seul.',
+      'write',
+    ),
+    callerChecked: true,
+  },
 
   /* ---------------------------------------------------------------- Imports */
   'imports.preview': r('Prévisualiser un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),
