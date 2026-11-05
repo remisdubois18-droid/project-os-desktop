@@ -2224,7 +2224,7 @@ export class AccessService {
    * identifiant de projet non lu dans la réponse.
    */
   private readableProjectCount(key: string, version: string, count: number, account: AccessAccount | null): number {
-    const ids = this.s.db.all<{ id: string }>('SELECT id FROM projects WHERE method_key = ? AND method_version = ?', key, version);
+    const ids = this.s.db.all<{ id: string }>('SELECT id FROM projects WHERE method_key = ? AND method_version = ? AND deleted_at IS NULL', key, version);
     const unread = ids.filter((p) => !this.decideFor('projects.get', { projectId: p.id }, account).allowed).length;
     // Idempotent (intégration de SM-08, D-157) : un nombre déjà recompté par un appel imbriqué (`extensions.get` lit
     // `methods.list`) n'est jamais réduit une seconde fois.
