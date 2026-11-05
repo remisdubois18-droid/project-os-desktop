@@ -258,6 +258,8 @@ async function otherWorld(kind: 'board' | 'sans-responsable' | 'sans-rien') {
     def.workflows = [];
     const action = def.objectTypes.find((t) => t.key === 'action')!;
     action.roles = kind === 'sans-rien' ? { description: 'description' } : { due: 'echeance', description: 'description' };
+    // Une vue calendrier ou planning exige un rôle date ou échéance : sans aucun des deux, la méthode n'en a pas.
+    if (kind === 'sans-rien') def.views = def.views.filter((v) => v.kind !== 'calendar' && v.kind !== 'timeline');
     await app.call('methods.updateDraft', { key: methodKey, version: draft.version, definition: def });
     await app.call('methods.publish', { key: methodKey, version: draft.version });
   }
