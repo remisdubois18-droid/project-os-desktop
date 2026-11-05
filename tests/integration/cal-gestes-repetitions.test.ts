@@ -44,6 +44,7 @@ async function open(w: World, today: string, dueDays?: DueDaysOf) {
   now = new Date(`${today}T10:00:00.000Z`);
   const ctx = await context(w.app, w.projectId);
   if (dueDays) ctx.dueDays = dueDays;
+  else delete ctx.dueDays; // le montage de T11 lit les jours de départ : ici, aucun jour lu
   const st = await w.app.call('automation.list', { projectId: w.projectId });
   return { ctx, st, out: await runOpening((m, p) => (w.app.call as (m: string, p: unknown) => Promise<unknown>)(m, p), { ctx, repeats: st.cardRepeats, today, station: 'poste-essai', rights: RIGHTS }) };
 }
