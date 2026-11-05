@@ -6,7 +6,8 @@
  * est resté éteint), **UNE seule** carte est créée (la plus récente) et les autres dates sont dites, avec un bouton pour créer aussi les manquées
  * (10 au plus). Une répétition ne crée jamais plus de cartes qu'elle n'a de dates venues, et n'archive jamais. Ce fichier n'importe que le noyau.
  */
-import { addDays, isIsoDate } from './dates';
+import { isIsoDate } from './dates';
+import { dueInWorkdays, type DueDaysOf, type DueOutcome } from './automation-steps';
 import { MISSED_MAX } from './automation-limits';
 import { isOnSequence, lastIndexOnOrBefore, occurrenceAt, REPEAT_EVERY_MAX, REPEAT_UNITS, validateRule, type RepeatRule, type RepeatUnit } from './automation-dates';
 
@@ -17,7 +18,7 @@ export interface CardRepeatRule {
   every: number;
   /** Première date (AAAA-MM-JJ) : elle donne aussi le jour d'ancrage des mois. */
   firstOn: string;
-  /** Échéance de la carte créée : `null` aucune ; 0 le jour même de la date ; N jours après cette date. */
+  /** Échéance de la carte créée : `null` aucune ; 0 le jour même de la date ; N jours de travail après cette date (CAL-f). */
   dueOffset: number | null;
 }
 
@@ -25,7 +26,8 @@ export type RepeatCheck = { ok: true; value: CardRepeatRule } | { ok: false; mes
 
 export const REPEAT_SHAPE_MESSAGE = 'Cette répétition est mal formée.';
 export const REPEAT_FIRST_MESSAGE = 'Choisissez la première date de la répétition (jour, mois, année).';
-export const REPEAT_OFFSET_MESSAGE = `L’échéance de la carte créée va de 0 à ${DUE_OFFSET_MAX} jours après la date, ou aucune.`;
+export const DUE_DATE_INVALID = 'la date de la répétition est invalide';
+export const REPEAT_OFFSET_MESSAGE = `L’échéance de la carte créée va de 0 à ${DUE_OFFSET_MAX} jours de travail après la date, ou aucune.`;
 
 /** Règle de dates (cadence et jour d'ancrage) d'une répétition de cartes. */
 export function sequenceOf(r: Pick<CardRepeatRule, 'unit' | 'every' | 'firstOn'>): RepeatRule {
@@ -90,9 +92,15 @@ export function planOpening(r: CardRepeatRule, lastDone: string | null, today: s
   return { due: occurrenceAt(seq, r.firstOn, last), missed, older: pending - 1 - listed };
 }
 
-/** Échéance de la carte créée pour la date `occurrence` : `null` si la répétition n'en demande pas. */
-export function dueOfOccurrence(r: Pick<CardRepeatRule, 'dueOffset'>, occurrence: string): string | null {
-  return r.dueOffset === null || !isIsoDate(occurrence) ? null : addDays(occurrence, r.dueOffset);
+/**
+ * Échéance de la carte créée pour la date `occurrence` (CAL-f, D-136 Q4 (a)) : `null` si la répétition n'en demande pas ; sinon N jours de **travail** après la
+ * date (0 : la date, telle quelle) selon les jours de `who` (la personne du modèle, sinon l'équipe). Jours non lus : `{ due: null, why }`, jamais une date devinée.
+ * Ne lève jamais. Les dates de la cadence, elles, restent des dates du calendrier (`isOccurrenceOf`, `planOpening`).
+ */
+export function dueOfOccurrence(r: Pick<CardRepeatRule, 'dueOffset'>, occurrence: string, who: string | null = null, daysOf?: DueDaysOf): DueOutcome | null {
+  if (r.dueOffset === null) return null;
+  if (!isIsoDate(occurrence)) return { due: null, why: DUE_DATE_INVALID };
+  return dueInWorkdays(occurrence, r.dueOffset, who, daysOf);
 }
 
 export { REPEAT_EVERY_MAX, REPEAT_UNITS };
