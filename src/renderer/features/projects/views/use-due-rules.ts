@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'react';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { callFor } from '../../../api/client';
+import { loadCalendarsFor } from '../../../api/workcal';
 import { readProjectRights } from '../../../components/permissions';
 import { isLentFromHere } from './automation-open';
 import { createDueTourGate, DUE_METHODS, onDueWake, runDueTour, wakeAfterPause } from './rules-due';
@@ -55,6 +56,7 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
         blocked = true;
       },
       call,
+      readCalendars: () => loadCalendarsFor(rights.account),
       ok,
       solo: rights.account === undefined,
       isLent: async () => isLentFromHere((await call('projectfile.relays', {})) as { projectId: string; role: string; state: string }[], o.projectId),
