@@ -11,6 +11,12 @@ export const SETTINGS_NOTE = 'Les rappels ne s’affichent que lorsque l’appli
 export const STATION_NOTE = 'Ce réglage vaut pour ce poste.';
 export const SETTINGS_UNAVAILABLE = 'Les réglages des notifications de bureau ne sont disponibles que dans l’application de bureau.';
 
+/** Jours de travail non lus : le compte retombe en jours du calendrier, et l'écran le dit (D-162, CAL-e). */
+export const WORKDAYS_UNREAD = 'Les jours de travail ne sont pas lus par ce compte : les nombres de jours restent comptés en jours du calendrier.';
+/** Phrase de transition (D-162) : ce que comptent les rappels, et avec les jours de qui. Affichée par le centre (Demande 28). */
+export const WORKDAYS_NOTE =
+  'Les échéances et les retards sont comptés en jours de travail : ceux de la personne responsable si votre compte les lit, sinon ceux de l’équipe.';
+
 export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
   overdue: 'En retard',
   milestones: 'Jalons',
@@ -19,13 +25,29 @@ export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
   decisions: 'Décisions à prendre',
 };
 
-/** Échéance en toutes lettres : « en retard de 3 jours », « aujourd’hui », « demain », « dans 2 jours ». */
+/** Échéance en toutes lettres, en jours du calendrier : « en retard de 3 jours », « aujourd’hui », « demain », « dans 2 jours ». */
 export function dueLabel(days: number | null): string {
   if (days === null) return 'sans date';
   if (days < 0) return `en retard de ${plural(-days, 'jour', 'jours')}`;
   if (days === 0) return 'aujourd’hui';
   if (days === 1) return 'demain';
   return `dans ${days} jours`;
+}
+
+/**
+ * Échéance en toutes lettres **en jours de travail** (CAL-e, D-132 (1), Q4 (a)) : « en retard » (aucun jour travaillé depuis l'échéance : aucun
+ * nombre), « en retard de 3 jours de travail », « aujourd’hui », « demain » (le lendemain civil, s'il est travaillé), « au prochain jour de travail »,
+ * « tombe un jour non travaillé », « dans 3 jours de travail » (jours de travail d'aujourd'hui à l'échéance, les deux compris). Une ligne sans compte
+ * (jours de travail non lus) garde les jours du calendrier. La date n'est jamais déplacée : elle est dite à côté (`lineMeta`).
+ */
+export function lineDueLabel(line: Pick<ReminderLine, 'days' | 'work'>): string {
+  const w = line.work;
+  if (!w || line.days === null) return dueLabel(line.days);
+  if (w.late) return w.count > 0 ? `en retard de ${plural(w.count, 'jour de travail', 'jours de travail')}` : 'en retard';
+  if (line.days === 0) return 'aujourd’hui';
+  if (w.off) return 'tombe un jour non travaillé';
+  if (w.next) return w.tomorrow ? 'demain' : 'au prochain jour de travail';
+  return `dans ${plural(w.count, 'jour de travail', 'jours de travail')}`;
 }
 
 const UTC = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -45,9 +67,10 @@ export function badgeName(total: number): string {
   return `Rappels du jour : ${total === 0 ? 'aucun' : total}`;
 }
 
-/** Ligne secondaire : projet, échéance en toutes lettres et date. */
+/** Ligne secondaire : projet, échéance en toutes lettres (en jours de travail) et date. */
 export function lineMeta(line: ReminderLine): string {
-  return [line.projectName, line.date ? `${dueLabel(line.days)} (${dateInWords(line.date)})` : dueLabel(line.days)].join(' · ');
+  const label = lineDueLabel(line);
+  return [line.projectName, line.date ? `${label} (${dateInWords(line.date)})` : label].join(' · ');
 }
 
 export interface CenterGroup {
@@ -78,6 +101,8 @@ export interface Skipped {
   list?: boolean;
   /** Projets dont la marque « Terminé » des cartes n'est pas lue (TL1B) : leurs cartes ne sont pas rappelées. Absent : aucun. */
   doneUnread?: number;
+  /** Les jours de travail ne sont pas lus par ce compte : les nombres de jours restent en jours du calendrier (CAL-e). */
+  workdaysUnread?: boolean;
 }
 
 export const NO_SKIPPED: Skipped = { projects: 0, failed: 0, phases: 0 };
@@ -90,6 +115,7 @@ export function skippedMessages(s: Skipped): string[] {
     ...(s.projects > 0 ? [`Votre compte ne lit pas ${plural(s.projects, 'projet', 'projets')} : ${own(s.projects)} rappels ne sont pas comptés.`] : []),
     ...(s.failed > 0 ? [`La lecture de ${plural(s.failed, 'projet', 'projets')} a échoué : ${own(s.failed)} rappels ne sont pas comptés.`] : []),
     ...(s.phases > 0 ? [`Les sorties de phase de ${plural(s.phases, 'projet', 'projets')} ne sont pas lues.`] : []),
+    ...(s.workdaysUnread ? [WORKDAYS_UNREAD] : []),
     ...((s.doneUnread ?? 0) > 0 ? [`Votre compte ne lit pas les cartes terminées de ${plural(s.doneUnread!, 'projet', 'projets')} : ${(s.doneUnread ?? 0) === 1 ? 'ses' : 'leurs'} cartes ne sont pas rappelées.`] : []),
   ];
 }

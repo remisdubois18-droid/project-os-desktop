@@ -9,13 +9,75 @@ import type { Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { computeCockpit } from '../domain/cockpit';
 import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
-import { dayNumber } from '../domain/dates';
+import { dayNumber, fromDayNumber, isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
+import { calendarFor } from '../domain/workcal-resolve';
+import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, workdaysLeft, type WorkCalendar } from '../domain/workdays';
 
-/** Horizon d'une échéance proche ou d'un jalon, aujourd'hui compris (à ratifier). */
+/** Horizon d'une échéance proche ou d'un jalon : aujourd'hui et les `SOON_DAYS` jours de travail suivants (CAL-e, D-162 ; à ratifier). */
 export const SOON_DAYS = 3;
-/** Réunions rappelées : aujourd'hui et demain (à ratifier). */
+/** Réunions rappelées : aujourd'hui et le prochain jour de travail (« demain » compté en jours de travail ; à ratifier). */
 export const MEETING_DAYS = 1;
+
+/**
+ * Calendrier de travail de la personne nommée responsable (`null` : l'équipe), tel que l'écran l'a lu (D-136 Q1). Fabrique : `calendarOfDay`
+ * (CAL-d) ou `calendarsFor` ci-dessous. Le compte est celui des règles d'échéance (`workdaysLeft`, D-132 (1)) : un seul compte, réutilisé.
+ */
+export type CalendarOfPerson = (assignee: string | null) => WorkCalendar;
+
+let departure: WorkCalendar | null = null;
+/** Calendrier de départ (Q3) : lundi à vendredi, fériés de métropole proposés. Sert quand l'appelant ne donne aucun calendrier. */
+export const departureCalendarOf: CalendarOfPerson = () => (departure ??= calendarFor(null, { team: null, people: [], project: null }).calendar);
+
+/** Compte d'une ligne en jours de travail ; absent (`null` donné à l'appelant) : l'écart reste en jours du calendrier. */
+export interface ReminderWork {
+  /** `true` : l'échéance est passée (comparaison de dates, inchangée). */
+  late: boolean;
+  /**
+   * En retard : jours de travail après l'échéance jusqu'à aujourd'hui compris (0 : aucun jour travaillé depuis, donc aucun nombre à dire).
+   * Sinon : jours de travail d'aujourd'hui à l'échéance, les deux compris (D-132 (1) ; 0 si les deux sont non travaillés).
+   */
+  count: number;
+  /** Jours de travail strictement après aujourd'hui jusqu'à l'échéance comprise : sert aux horizons (« proche », « Me prévenir »). */
+  after: number;
+  /** L'échéance tombe un jour non travaillé (la date n'est jamais déplacée). */
+  off: boolean;
+  /** L'échéance est le prochain jour de travail après aujourd'hui. */
+  next: boolean;
+  /** L'échéance est le lendemain civil d'aujourd'hui. */
+  tomorrow: boolean;
+}
+
+/**
+ * Compte de `date` vu d'aujourd'hui par `cal`. `undefined` si une des dates est hors de la plage du calendrier (2000 à 2999) : l'appelant garde
+ * alors le compte en jours du calendrier plutôt que de s'arrêter.
+ */
+export function reminderWork(cal: WorkCalendar, today: string, date: string): ReminderWork | undefined {
+  if (!isIsoDate(today) || !isIsoDate(date) || today < MIN_DATE || today > MAX_DATE || date < MIN_DATE || date > MAX_DATE) return undefined;
+  try {
+    const gap = dayNumber(date) - dayNumber(today);
+    if (gap < 0) {
+      return { late: true, count: countWorkdays(cal, fromDayNumber(dayNumber(date) + 1), today), after: 0, off: !isWorkday(cal, date), next: false, tomorrow: false };
+    }
+    const count = workdaysLeft(cal, today, date);
+    const after = count - (isWorkday(cal, today) ? 1 : 0);
+    return { late: false, count, after, off: !isWorkday(cal, date), next: gap > 0 && isWorkday(cal, date) && after === 1, tomorrow: gap === 1 };
+  } catch {
+    return undefined;
+  }
+}
+
+/** La personne nommée responsable de l'élément (champ du rôle « responsable »), sinon `null` : l'équipe. */
+export function assigneeOf(def: MethodDefinition, item: Item): string | null {
+  const key = findType(def, item.typeKey)?.roles?.assignee;
+  const value = key ? item.fields[key] : null;
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+/** `calendarOf` donné, sinon le départ ; `null` : aucun calendrier (compte en jours du calendrier). */
+export function resolveCalendarOf(calendarOf: CalendarOfPerson | null | undefined): CalendarOfPerson | null {
+  return calendarOf === undefined ? departureCalendarOf : calendarOf;
+}
 
 export const REMINDER_GROUP_ORDER = ['overdue', 'milestones', 'meetings', 'soon', 'decisions'] as const;
 export type ReminderGroupKey = (typeof REMINDER_GROUP_ORDER)[number];
@@ -50,6 +112,8 @@ export interface ReminderLine {
   days: number | null;
   /** Clé de la phase pour une sortie de phase, sinon `null`. */
   phaseKey: string | null;
+  /** Compte en jours de travail (CAL-e) ; absent : les jours du calendrier, seuls, sont connus. */
+  work?: ReminderWork;
 }
 
 export interface Reminders {
@@ -65,8 +129,13 @@ function byDateThenRef(a: ReminderLine, b: ReminderLine): number {
   return REF_ORDER.compare(a.ref ?? '', b.ref ?? '');
 }
 
-export function computeReminders(projects: readonly ReminderProject[], today: string): Reminders {
+/**
+ * `calendarOf` : le calendrier de travail de la personne nommée responsable (sinon l'équipe) ; absent : le départ (lundi à vendredi) ; `null` :
+ * aucun calendrier lu, les lignes restent en jours du calendrier. « En retard » et le groupe d'une ligne ne dépendent jamais du calendrier.
+ */
+export function computeReminders(projects: readonly ReminderProject[], today: string, calendarOf?: CalendarOfPerson | null): Reminders {
   const base = dayNumber(today);
+  const calOf = resolveCalendarOf(calendarOf);
   const lines: Record<ReminderGroupKey, ReminderLine[]> = { overdue: [], milestones: [], meetings: [], soon: [], decisions: [] };
 
   for (const p of projects) {
@@ -77,9 +146,15 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     const byId = new Map(items.map((i) => [i.id, i]));
     const placed = new Set<string>();
     const gap = (date: string | null) => (date === null ? null : dayNumber(date) - base);
+    const workOf = (item: Item | null, date: string | null): { work?: ReminderWork } => {
+      const w = calOf && date !== null ? reminderWork(calOf(item ? assigneeOf(def, item) : null), today, date) : undefined;
+      return w ? { work: w } : {};
+    };
+    /** Jours de travail après aujourd'hui jusqu'à `date` (horizons) ; sans calendrier, l'écart en jours du calendrier. */
+    const afterOf = (item: Item | null, date: string): number => workOf(item, date).work?.after ?? dayNumber(date) - base;
     const add = (group: ReminderGroupKey, item: Item, date: string | null) => {
       placed.add(item.id);
-      lines[group].push({ group, projectId: p.id, projectName: p.name, itemId: item.id, ref: item.ref, title: item.title, date, days: gap(date), phaseKey: null });
+      lines[group].push({ group, projectId: p.id, projectName: p.name, itemId: item.id, ref: item.ref, title: item.title, date, days: gap(date), phaseKey: null, ...workOf(item, date) });
     };
     const isOpen = (i: Item) => {
       const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
@@ -99,20 +174,20 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
       // 2. Jalons : élément de trait « jalon » proche ou dépassé.
       if (hasTrait(i, 'milestone')) {
         const date = dateOf(i, 'date', 'due', 'start');
-        if (date !== null && dayNumber(date) - base <= SOON_DAYS) add('milestones', i, date);
+        if (date !== null && (dayNumber(date) < base || afterOf(i, date) <= SOON_DAYS)) add('milestones', i, date);
         continue;
       }
       // 3. Réunions : aujourd'hui et demain.
       if (hasTrait(i, 'meeting')) {
         const date = dateOf(i, 'date', 'due', 'start');
-        if (date !== null && dayNumber(date) - base >= 0 && dayNumber(date) - base <= MEETING_DAYS) add('meetings', i, date);
+        if (date !== null && dayNumber(date) >= base && afterOf(i, date) <= MEETING_DAYS) add('meetings', i, date);
         continue;
       }
     }
 
     // Sortie de la phase courante : jalon de phase dépassé ou proche ; sans date planifiée, rien.
     const current = p.phases?.phases.find((ph) => ph.key === p.phases?.current && ph.status === 'active');
-    if (current?.plannedEnd && dayNumber(current.plannedEnd) - base <= SOON_DAYS) {
+    if (current?.plannedEnd && (dayNumber(current.plannedEnd) < base || afterOf(null, current.plannedEnd) <= SOON_DAYS)) {
       lines.milestones.push({
         group: 'milestones',
         projectId: p.id,
@@ -123,6 +198,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
         date: current.plannedEnd,
         days: gap(current.plannedEnd),
         phaseKey: current.key,
+        ...workOf(null, current.plannedEnd),
       });
     }
 
@@ -130,7 +206,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     for (const i of items) {
       if (placed.has(i.id) || !isOpen(i) || hasTrait(i, 'milestone') || hasTrait(i, 'meeting')) continue;
       const date = dateOf(i, 'due');
-      if (date !== null && dayNumber(date) - base >= 0 && dayNumber(date) - base <= SOON_DAYS) add('soon', i, date);
+      if (date !== null && dayNumber(date) >= base && afterOf(i, date) <= SOON_DAYS) add('soon', i, date);
     }
 
     // 5. Décisions attendues : le calcul du tableau de bord, tel quel.
