@@ -234,6 +234,10 @@ export interface PlanCard {
   labelNames: readonly string[];
   due: string | null;
   assignee: string | null;
+  /** `false` : le type de la carte n'a ni rôle « échéance » ni rôle « date » (aucun champ où écrire une échéance). Facultatif : absent = oui. */
+  hasDue?: boolean;
+  /** `false` : le type de la carte n'a pas de rôle « responsable ». Facultatif : absent = oui. */
+  hasAssignee?: boolean;
 }
 
 export interface PlanState {
@@ -241,7 +245,7 @@ export interface PlanState {
   labelNames: readonly string[];
   me: string;
   /** `assignee` : responsable inscrit dans le modèle (la carte neuve le reçoit avant les gestes). Facultatif : absent = personne. */
-  templates: readonly { id: string; title: string; usable: boolean; archived: boolean; assignee?: string | null }[];
+  templates: readonly { id: string; title: string; usable: boolean; archived: boolean; assignee?: string | null; hasDue?: boolean; hasAssignee?: boolean }[];
   /**
    * Jours de travail à compter pour une personne (CAL-f, D-164) : lus par l'écran, jamais par ce fichier. **Absent = jours non lus** : l'échéance
    * d'un geste « dans N jours » n'est pas posée et l'aperçu dit pourquoi (PD-4, « n'agit pas au lieu de deviner »).
@@ -305,6 +309,11 @@ export const dueUnreadFor = (who: string): string => `les jours de travail de ${
 export const dueCountedNote = (origin: string): string => `Échéance comptée avec les ${origin}.`;
 export const dueNonWorkdayNote = (ref: string, due: string): string => `${ref} : l’échéance du ${formatDateFr(due)} ${NON_WORKDAY_PHRASE}.`;
 export const dueUnsetNote = (ref: string, why: string): string => `${ref} : échéance non posée (${why}).`;
+/** Le type de la carte n'a pas de champ d'échéance (ni rôle « échéance », ni rôle « date ») : rien n'est écrit, et l'aperçu ne l'annonce jamais. */
+export const DUE_NO_FIELD = 'ce type de carte n’a pas d’échéance';
+/** Le type de la carte n'a pas de rôle « responsable » : l'étape est un saut dit, et ne change pas la personne dont on compte les jours. */
+export const ASSIGNEE_NO_FIELD = 'responsable : ce type de carte n’en a pas';
+export const assigneeUnsetNote = (ref: string): string => `${ref} : responsable non posé (ce type de carte n’a pas de responsable).`;
 const dueLine = (to: string, origin: string, nonWorkday: boolean): string => `${to} (${origin})${nonWorkday ? ` — ${NON_WORKDAY_PHRASE}` : ''}`;
 
 /**
@@ -357,6 +366,7 @@ export function stepOnCard(step: Step, card: PlanCard, state: PlanState, today: 
       return has ? { line: `perd l’étiquette « ${step.name} »` } : { skip: `étiquette « ${step.name} » : déjà absente` };
     }
     case 'due': {
+      if (card.hasDue === false) return { skip: step.days === null ? `échéance : ${DUE_NO_FIELD}` : `échéance non posée : ${DUE_NO_FIELD}` };
       if (step.days === null) return card.due === null ? { skip: 'échéance : déjà vide' } : { line: 'perd son échéance' };
       // Les jours de la personne nommée responsable de la carte (après un geste « responsable » qui précède), sinon ceux de l'équipe (CAL-f).
       const out = dueInWorkdays(today, step.days, card.assignee, state.dueDays);
@@ -364,6 +374,7 @@ export function stepOnCard(step: Step, card: PlanCard, state: PlanState, today: 
       return card.due === out.due ? { skip: `échéance : déjà au ${out.due}` } : { line: `a pour échéance le ${dueLine(out.due, out.origin, out.nonWorkday)}` };
     }
     case 'assignee': {
+      if (card.hasAssignee === false) return { skip: ASSIGNEE_NO_FIELD };
       const to = step.who === 'me' ? state.me : step.who === 'none' ? null : (step.name ?? null);
       if ((card.assignee ?? null) === to) return { skip: 'responsable : inchangé' };
       return { line: to === null ? 'n’a plus de responsable' : `a pour responsable ${to}` };
@@ -396,15 +407,18 @@ export function planButtonRun(spec: ButtonSpec, cards: readonly PlanCard[], stat
       plan.creates = 1;
       // La carte neuve reçoit d'abord les champs du modèle (dont le responsable), puis les gestes dans l'ordre : l'échéance compte les jours du dernier responsable posé.
       const lines = [`une carte « ${t.title} » est créée dans « ${col} »`];
+      const skipped: string[] = [];
       let who = t.assignee?.trim() ? t.assignee : null;
       for (const step of spec.steps) {
-        if (step.kind === 'assignee') who = assigneeAfter(step, state);
-        else if (step.kind === 'due' && step.days !== null) {
-          const out = dueInWorkdays(today, step.days, who, state.dueDays);
+        if (step.kind === 'assignee') {
+          if (t.hasAssignee === false) skipped.push(ASSIGNEE_NO_FIELD);
+          else who = assigneeAfter(step, state);
+        } else if (step.kind === 'due' && step.days !== null) {
+          const out = t.hasDue === false ? ({ due: null, why: DUE_NO_FIELD } as const) : dueInWorkdays(today, step.days, who, state.dueDays);
           lines.push(out.due === null ? `son échéance n’est pas posée : ${out.why}` : `elle a pour échéance le ${dueLine(out.due, out.origin, out.nonWorkday)}`);
         }
       }
-      plan.willDo.push({ cardId: null, ref: '', title: t.title, lines, skippedSteps: [] });
+      plan.willDo.push({ cardId: null, ref: '', title: t.title, lines, skippedSteps: skipped });
     }
     return plan;
   }
@@ -426,7 +440,8 @@ export function planButtonRun(spec: ButtonSpec, cards: readonly PlanCard[], stat
       } else skipped.push(r.skip);
     }
     if (lines.length === 0) {
-      plan.notTouched.push({ cardId: card.id, ref: card.ref, title: card.title, why: skipped[0] ?? WHY.nothing });
+      // Toutes les raisons, dans l'ordre des gestes : un geste déjà sans effet ne cache pas celle d'une échéance non posée.
+      plan.notTouched.push({ cardId: card.id, ref: card.ref, title: card.title, why: skipped.length > 0 ? skipped.join(' ; ') : WHY.nothing });
       continue;
     }
     if (touched >= BUTTON_MAX_CARDS_TOUCHED) {
