@@ -142,6 +142,12 @@ describe('garde de fermeture : rien d’autre qu’une notification et une répo
     expect(preloadSource).toMatch(/ipcRenderer\.on\(CLOSE_REQUEST_CHANNEL, \(\) =>/);
     expect(preloadSource).toMatch(/send\(CLOSE_ANSWER_CHANNEL, close === true\)/);
   });
+  it('la croix et « Fichier > Quitter » passent par la garde ; un arrêt de l’application (app.quit) ferme sans question', () => {
+    expect(mainSource).toMatch(/click: \(\) => \(mainWindow && !mainWindow\.isDestroyed\(\) \? mainWindow\.close\(\) : app\.quit\(\)\)/);
+    expect(mainSource).not.toMatch(/role: 'quit'/);
+    expect(mainSource).toMatch(/app\.on\('before-quit', \(\) => \{\s*appQuitting = true;/);
+    expect(mainSource).toMatch(/if \(closeConfirmed \|\| appQuitting\) return;/);
+  });
   it('le processus principal ne retient que la réponse d’un expéditeur de confiance et booléenne', () => {
     expect(mainSource).toMatch(/ipcMain\.on\(CLOSE_ANSWER_CHANNEL/);
     expect(mainSource).toMatch(/typeof answer !== 'boolean'/);
