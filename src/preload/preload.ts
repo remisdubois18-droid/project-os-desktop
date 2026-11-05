@@ -24,3 +24,26 @@ const bridge: ProjectOsBridge = {
 };
 
 contextBridge.exposeInMainWorld('projectOs', bridge);
+
+/**
+ * Garde de fermeture de la fenêtre (SM-10, ARB-R-17) : une notification SANS donnée du processus principal (« la fenêtre
+ * demande à se fermer ») et une réponse booléenne (fermer ou non). Rien d'autre ne passe : ni donnée de l'espace, ni objet
+ * d'événement d'Electron (l'écoute ne transmet aucun argument), ni autre canal. Mêmes noms que dans `main.ts`.
+ */
+const CLOSE_REQUEST_CHANNEL = 'pos:window-close-request';
+const CLOSE_ANSWER_CHANNEL = 'pos:window-close-answer';
+const closeListeners = new Set<() => void>();
+ipcRenderer.on(CLOSE_REQUEST_CHANNEL, () => {
+  closeListeners.forEach((l) => l());
+});
+contextBridge.exposeInMainWorld('projectOsClose', {
+  onRequest(listener: () => void): () => void {
+    closeListeners.add(listener);
+    return () => {
+      closeListeners.delete(listener);
+    };
+  },
+  answer(close: boolean): void {
+    ipcRenderer.send(CLOSE_ANSWER_CHANNEL, close === true);
+  },
+});
