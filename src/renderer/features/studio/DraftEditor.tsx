@@ -6,11 +6,12 @@
  * publication) et impact documentaire affiché avant publication (`documents.checkMethodVersion`, D-3).
  */
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { canonicalJson } from '../../../core/domain/canonical';
-import { problemsFromReports, type Problem } from '../../../core/studio/issue-text';
+import { countProblems, problemsFromReports, type Problem } from '../../../core/studio/issue-text';
 import { answerClose, registerClosePresenter } from '../../components/leave-guard';
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
@@ -236,6 +237,7 @@ export function DraftEditor({
   const report = useMemo(() => (def ? safeSimulate(def) : null), [def]);
   // Une liste unique (ARB-I-28) : erreurs de validation (bloquantes) puis alertes de simulation (à vérifier).
   const problems = useMemo(() => problemsFromReports(issues, report?.findings ?? [], def ?? undefined), [issues, report, def]);
+  const blockingCount = countProblems(problems).blocking;
   const moduleIssues = useMemo(() => issues.filter((i) => i.path?.startsWith('modules.')), [issues]);
 
   if (record.error) return <ErrorBanner error={record.error} />;
@@ -258,7 +260,7 @@ export function DraftEditor({
     setTab(t.tab);
     if (t.typeIndex !== undefined) setTypeIndex(t.typeIndex);
     if (t.workflowIndex !== undefined) setWorkflowIndex(t.workflowIndex);
-    const ids = t.ids.length > 0 ? t.ids : [`studio-tab-${t.tab}`];
+    const ids = [...t.ids, `studio-tab-${t.tab}`];
     pendingFocus.current = ids;
     // Rien ne change à l'écran (même onglet, réglages déjà ouverts) : aucun rendu ne viendra, la mise au point se fait ici.
     requestAnimationFrame(() => {
@@ -566,12 +568,12 @@ export function DraftEditor({
 
       <ErrorBanner error={error} title={error ? 'Enregistrement impossible' : undefined} />
 
-      <section className={`studio-validation ${issues.length ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
+      <section className={`studio-validation ${blockingCount > 0 ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
         {validating && issues.length === 0 ? (
           <span className="muted">Validation en cours…</span>
         ) : (
           <>
-            {issues.length === 0 && (
+            {blockingCount === 0 && (
               <span className="studio-ok">
                 Validation : aucune erreur bloquante.{problems.length === 0 ? ' Simulation : aucune alerte.' : ''}
               </span>
@@ -798,7 +800,9 @@ export function DraftEditor({
           }}
         />
       )}
-      {closeAsk && (
+      {closeAsk &&
+        // Dernier enfant du corps de page : au-dessus de l'essai et du menu « Personnaliser » (même calque, z-index 50).
+        createPortal(
         <Modal
           title="Enregistrer les modifications avant de fermer ?"
           onClose={() => setCloseAsk(false)}
@@ -839,8 +843,9 @@ export function DraftEditor({
           }
         >
           <p>Ce brouillon a des modifications qui ne sont pas enregistrées. Rien n’est enregistré sans votre accord.</p>
-        </Modal>
-      )}
+        </Modal>,
+        document.body,
+        )}
       {trying && (
         <TrialPanel
           def={def}

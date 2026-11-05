@@ -43,6 +43,10 @@ export function targetOf(path: string | undefined): PathTarget {
       return { tab: 'dashboard', ids };
     case 'phases':
       return { tab: 'phases', ids };
+    case 'closure':
+      return { tab: 'phases', ids: [...ids, 'studio-closure-card'] };
+    case 'projectRoles':
+      return { tab: 'phases', ids };
     case 'modules':
       return { tab: 'modules', ids };
     default:

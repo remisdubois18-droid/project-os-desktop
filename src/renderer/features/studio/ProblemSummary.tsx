@@ -3,12 +3,21 @@
  * problème — icône (⛔ ⚠, masquée aux lecteurs d'écran, affichée par le style : elle n'est pas dans le texte), mot
  * « Bloquant » ou « À vérifier », message, et un bouton qui mène à l'élément. Aucun chemin technique, aucune clé.
  */
-import { goLabel, problemsSentence, targetOfProblem, type Problem } from '../../../core/studio/issue-text';
+import { goLabel, locateProblems, problemsSentence, targetOfProblem, type Problem } from '../../../core/studio/issue-text';
+
+/** Nom accessible du bouton : « Aller à l’étape 2 — Libellé obligatoire. » (rang tiré du chemin, sinon « n sur m »). */
+function goName(p: Problem, where: string): string {
+  const label = goLabel(targetOfProblem(p));
+  const rank = where && !/ sur /.test(where) && (targetOfProblem(p) === 'step' || targetOfProblem(p) === 'document') ? ` ${where.replace(/^\S+ /, '')}` : '';
+  const tail = where && !rank ? ` (${where})` : '';
+  return `${label}${rank} — ${p.message}${tail}`;
+}
 
 const WORD = { blocking: 'Bloquant', check: 'À vérifier' } as const;
 const ICON = { blocking: '⛔', check: '⚠' } as const;
 
 export function ProblemSummary({ problems, onGo }: { problems: Problem[]; onGo: (problem: Problem) => void }) {
+  const where = locateProblems(problems);
   return (
     <div className="studio-problems">
       <p className="studio-problems-count" role="status" aria-live="polite">
@@ -21,8 +30,9 @@ export function ProblemSummary({ problems, onGo }: { problems: Problem[]; onGo: 
               <span className="studio-problem-icon" aria-hidden="true" data-icon={ICON[p.severity]} />
               <strong>{WORD[p.severity]}</strong>
               {' : '}
-              <span>{p.message}</span>{' '}
-              <button type="button" className="link-button" aria-label={`${goLabel(targetOfProblem(p))} — ${p.message}`} onClick={() => onGo(p)}>
+              <span>{p.message}</span>
+              {where[i] && <span className="muted"> ({where[i]})</span>}{' '}
+              <button type="button" className="link-button" aria-label={goName(p, where[i] ?? '')} onClick={() => onGo(p)}>
                 {goLabel(targetOfProblem(p))}
               </button>
             </li>

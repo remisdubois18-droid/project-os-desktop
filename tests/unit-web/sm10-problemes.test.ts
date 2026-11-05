@@ -183,7 +183,7 @@ describe('SM-10 relance — constats 2, 3, 6, 7', () => {
   });
 
   it('constat 5 : la phrase « aucune erreur bloquante » suit le comptage unique', () => {
-    expect(draftEditorSource).toMatch(/countProblems\(problems\)\.blocking === 0/);
+    expect(draftEditorSource).toMatch(/countProblems\(problems\)\.blocking;[\s\S]*blockingCount === 0/);
   });
 
   it('constat 2 : la saisie en cours (champ actif) est validée avant de lire « modifié »', async () => {

@@ -125,13 +125,18 @@ export function answerClose(close: boolean): void {
 
 /** Traitement d'une demande de fermeture (exporté pour l'essai). */
 export function handleCloseRequest(): void {
-  const p = presenter;
-  if (p && p.dirty()) {
-    answerClose(false);
-    p.ask();
-    return;
-  }
-  answerClose(true);
+  // Une saisie en cours (liste de valeurs prise en compte à la sortie du champ) n'est « modifiée » qu'après avoir quitté le champ :
+  // on le quitte, puis on lit l'état après le rendu (bien avant le délai de 3 s du processus principal).
+  (globalThis as { document?: { activeElement?: { blur?: () => void } | null } }).document?.activeElement?.blur?.();
+  setTimeout(() => {
+    const p = presenter;
+    if (p && p.dirty()) {
+      answerClose(false);
+      p.ask();
+      return;
+    }
+    answerClose(true);
+  }, 0);
 }
 
 let closeListening = false;
