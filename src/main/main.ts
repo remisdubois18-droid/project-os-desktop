@@ -224,7 +224,7 @@ function buildMenu(): void {
     {
       label: 'Fichier',
       // « Quitter » passe par la fermeture de la fenêtre principale, donc par la garde de fermeture (SM-10) ; sans fenêtre, l'application s'arrête.
-      submenu: [{ label: 'Quitter', accelerator: 'CmdOrCtrl+Q', click: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.close() : app.quit()) }],
+      submenu: [{ label: 'Quitter', accelerator: process.platform === 'win32' ? undefined : 'CmdOrCtrl+Q', click: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.close() : app.quit()) }],
     },
     {
       label: 'Édition',
