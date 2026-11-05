@@ -61,13 +61,13 @@ test('communications : retards réels, relance d’un responsable, copie texte /
 
   // Trois actions : deux en retard (responsables différents), une à venir.
   await page.evaluate(
-    async ({ today, past3, past1, future }) => {
+    async ({ today, past6, past1, future }) => {
       const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
       const list = await b.invoke('projects.list', undefined);
       if (!list.ok) throw new Error(list.error.message);
       const projectId = (list.data as { id: string }[])[0]!.id;
       for (const [title, echeance, responsable] of [
-        ['Relancer le fournisseur', past3, 'Alice'],
+        ['Relancer le fournisseur', past6, 'Alice'],
         ['Valider le budget', past1, 'Bob'],
         ['Préparer la recette', future, 'Alice'],
       ] as const) {
@@ -75,7 +75,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
         if (!r.ok) throw new Error(`${title} : ${r.error.message} (${today})`);
       }
     },
-    { today, past3: addDays(today, -3), past1: addDays(today, -1), future: addDays(today, 5) },
+    { today, past6: addDays(today, -6), past1: addDays(today, -1), future: addDays(today, 5) },
   );
   await expect(page.locator('[data-cockpit="retards"]')).toContainText('A-2');
 
@@ -87,7 +87,8 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   const preview = page.locator('[data-comm="apercu"]');
   await expect(preview).toContainText('A-1 — Relancer le fournisseur');
-  await expect(preview).toContainText('3 jours de travail de retard');
+  // J−6 : sept jours sur sept donnent 6 ; le calendrier de départ (lundi à vendredi) en donnerait moins, quel que soit le jour (revue g17, D-163).
+  await expect(preview).toContainText('6 jours de travail de retard');
   await expect(preview).toContainText('A-2 — Valider le budget');
   await expect(preview).toContainText('1 jour de travail de retard');
   await expect(preview).not.toContainText('A-3');
@@ -99,7 +100,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await expect(page.getByText('Copié (texte brut)')).toBeVisible();
   let clip = await readClipboard(app);
   expect(clip.text).toContain('A-1 — Relancer le fournisseur (échéance');
-  expect(clip.text).toContain('3 jours de travail de retard ; responsable : Alice');
+  expect(clip.text).toContain('6 jours de travail de retard ; responsable : Alice');
   expect(clip.text).toContain('A-2 — Valider le budget');
   expect(clip.text).not.toContain('A-3');
   expect(clip.text).not.toContain('{{');
