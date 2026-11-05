@@ -44,6 +44,8 @@
 
 2026-11-05 — **Extraction de `PublishDialog.tsx` à l'identique** (commit à part ; ordre : extraction, essais rouges, construction). `PublishDialog`, `DocumentImpact` et `TemplateImpact` déplacés tels quels ; `DraftEditor.tsx` les importe et re-exporte `PublishDialog`. Vérifié : `tsc -p tsconfig.web.json` vert ; vitest `tests/unit-web/e-methode*` 112 verts ; build vert ; e2e `studio`, `packs`, `transition-scope`, `studio-2`, `e-methode-essai`, `milestone-suggestion`, `workflow-models` : 13 verts **sans retouche d'aucun e2e** (critère (1)). Seule retouche : `tests/unit-web/e-methode-publication.test.ts` lit désormais aussi `PublishDialog.tsx` pour 3 chaînes déplacées (fichier hors liste : voir Demandes).
 
+2026-11-05 — **Étape 1 : essais rouges constatés puis commités** (`tests/unit/sm10-issue-text.test.ts`, `tests/unit-web/sm10-problemes.test.ts`, `tests/e2e/sm10-problemes-publication.spec.ts`). Constat avant tout code de construction : vitest, les deux fichiers « failed », `issue-text` et `ProblemSummary` absents ; e2e : 3 échecs sur l'application construite (région « Problèmes de la méthode » introuvable ; ouverture des réglages à corriger dans l'essai lui-même, repris avant le commit).
+
 ## Demandes au coordinateur
 
 - **D-1 (fichier hors liste)** : `tests/unit-web/e-methode-publication.test.ts` lit le source de `DraftEditor.tsx` (`?raw`) pour 3 chaînes que l'extraction déplace (`Publier définitivement la version {def.version}`, `PUBLISH_PARTS.strong`, `Simulation : aucune alerte.`). Retouche minimale faite (import `?raw` de `PublishDialog.tsx`), sans quoi le vitest complet est rouge. À entériner ou à reprendre par le propriétaire du fichier.
