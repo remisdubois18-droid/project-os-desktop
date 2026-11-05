@@ -18,6 +18,7 @@ import {
   NO_SKIPPED,
   REMINDERS_EMPTY,
   SETTINGS_NOTE,
+  WORKDAYS_NOTE,
   SETTINGS_UNAVAILABLE,
   STATION_NOTE,
   centerGroups,
@@ -157,6 +158,7 @@ export function ReminderPanel({
         </label>
         {off && <p className="muted small reminders-note">{SETTINGS_UNAVAILABLE}</p>}
         <p className="muted small reminders-note">{SETTINGS_NOTE}</p>
+        <p className="muted small reminders-note" data-testid="reminders-workdays-note">{WORKDAYS_NOTE}</p>
         <p className="muted small reminders-note">{STATION_NOTE}</p>
         <ErrorBanner error={settingsError} />
       </fieldset>
