@@ -299,8 +299,39 @@ pour qu’elle ne soit plus proposée) ; pour la faire évoluer, vous créez une
 changent pas. Elle affiche aussi la simulation et l’**impact sur les modèles de documents** (une correspondance cassée
 demande une confirmation explicite). Si vous n’avez pas encore essayé la méthode **telle qu’elle est maintenant**, un rappel le
 dit avec **Essayer d’abord** (il ferme cette fenêtre et ouvre l’essai) : il revient dès que vous modifiez la méthode après
-l’essai, et il ne bloque jamais la publication. Publier est réservé aux administrateurs : un compte qui n’a pas ce droit voit
-un message qui le dit.
+l’essai, et il ne bloque jamais la publication. Publier est réservé aux administrateurs : un compte qui n’a pas ce droit
+ne voit pas **Publier…** (le bouton est absent, pas grisé).
+
+### Vérifier et publier
+
+> Chantier SM-10 : essais automatiques sous Linux (`sm10-*`, `sm10-problemes-publication`) ; jamais regardé par une personne
+> ni essayé sous Windows. Seuls les contrôles que le logiciel fait aujourd’hui sont listés ; les contrôles des documents, des
+> points de validation et des réunions viendront avec le lot SM-24.
+
+En haut de l’éditeur, la zone **Validation de la méthode** donne une seule liste, avec un seul comptage : « **6 problèmes
+détectés : 1 bloquant, 5 à vérifier** » (« 1 problème détecté » au singulier). Chaque ligne commence par ⛔ **Bloquant** ou
+⚠ **À vérifier** (l’icône n’est pas lue par un lecteur d’écran : le mot dit la même chose), puis la phrase, puis un bouton qui
+mène à l’élément : **Aller à l’étape**, **Aller au document**, **Aller à l’élément**. Un clic met cet élément au point
+(clavier : Tab jusqu’au bouton, Entrée). Aucun chemin technique n’est affiché, et les messages de validation sont en
+français.
+
+- **Bloquant** : la méthode ne peut pas être publiée (erreur de structure, configuration d’un module invalide, condition de
+  jalon qui ne peut jamais être remplie, contrôle bloquant jamais satisfait).
+- **À vérifier** : un point probable de défaut (alerte de simulation) ; il n’empêche pas de publier.
+
+Dans la fenêtre de publication, le bouton dit ce qui reste à vérifier : **Publier définitivement la version 1.0.0** quand il
+n’y a rien, **Publier définitivement la version 1.0.0 malgré 5 points à vérifier** (ou « malgré 1 point à vérifier ») sinon.
+Il remplace l’ancienne case « J’ai pris connaissance… » : cliquer le bouton vaut confirmation. S’il y a un bloquant, le
+bouton est désactivé et la phrase **Corrigez le problème bloquant avant de publier.** apparaît avec **Voir le problème** ; la
+fenêtre se ferme et l’élément est mis au point. Un brouillon qui a une erreur de structure (un nom vide, par exemple) ne
+s’enregistre pas : corrigez-le d’abord.
+
+**Retour aux méthodes** (anciennement « Retour au catalogue ») quitte l’éditeur ; avec des modifications non enregistrées,
+une confirmation demande si l’on quitte sans enregistrer. **Fermer la fenêtre** de l’application avec un brouillon modifié
+ouvre un dialogue à trois choix : **Enregistrer** (puis la fenêtre se ferme), **Quitter sans enregistrer** (le brouillon
+enregistré reste tel qu’il était) ou **Annuler** (on reste). Rien n’est jamais enregistré automatiquement. Sans modification,
+la fenêtre se ferme directement. Limite : cette garde ne protège que l’éditeur de brouillon ; les autres formulaires se
+ferment comme avant.
 
 **Abandonner un brouillon** : un seul geste, un seul libellé, une seule confirmation (« Abandonner le brouillon « … » v1.0.0 ?
 Il sera supprimé définitivement ; les versions publiées ne sont pas touchées. ») : **Abandonner** dans le catalogue,
