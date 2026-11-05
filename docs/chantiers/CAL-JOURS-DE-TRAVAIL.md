@@ -997,6 +997,10 @@ Journal de la relance (une ligne par point) :
 
 ### Demandes du lot CAL-f (numérotées F1, F2…)
 
+- **F1 (décision, produit)** : sur « Tableau libre » (`builtin.board`), le type « carte » n'a pas de rôle `due` mais `date` (D-66, TL1 constat 6). Le bouton « échéance dans N jours » (`automation-run.ts`, `roleKey(…, 'due')`) ne trouve donc aucun champ d'échéance : l'aperçu annonce « a pour échéance… » et rien n'est écrit (comportement d'avant ce lot, non modifié). Les répétitions, elles, lisent `dueKeyOf` (rôle `due`, sinon `date`). Proposition : que le bouton lise aussi `dueKeyOf`. Non fait : changement de comportement du produit. Mon e2e emploie une méthode publiée avec rôle `due`.
+- **F2 (point ouvert dit par D-164)** : calcul par le serveur pour un compte limité (comme les règles d'échéance de CAL-d) ; aujourd'hui sa carte d'une autre personne reste sans échéance, avec la phrase. Et cadence « tous les N jours de travail » pour les nouvelles répétitions (mode de compte figé à la création, contrôle du serveur) : question au propriétaire, avec la livraison.
+- **F3 (limite à reprendre avec CAL-h)** : l'échéance qui se répète (`use-due-repeat.ts`, `automation-due.ts`) garde sa cadence en dates du calendrier ; la phrase « tombe un jour non travaillé » n'y est pas ajoutée (fichiers non attribués).
+
 ### Demandes du lot CAL-r (numérotées R1, R2…)
 
 ## Limites
@@ -1075,6 +1079,13 @@ Journal de la relance (une ligne par point) :
 - 2026-11-05, CAL-e, **e2e complet : 472 réussis, 7 ignorés, 2 échecs** : `documents-one.spec.ts:18` (famille connue, lecteur OneNote absent) et `m1-mots-refus.spec.ts:136`, **causé par ce lot** (vert sur la tête de départ, rouge seul avec le code) : l'assertion `:165-166` (« aucun appel d'écriture pendant l'essai d'une méthode ») liste les lectures permises ; le centre de rappels, monté pendant l'essai, lit maintenant `workcal.get` (lecture pure, toujours permise, jamais une écriture). Assertion rendue fausse relevée avant modification : la liste blanche des lectures ne contient pas `workcal.get` ; je l'y ajoute (aucune écriture n'est admise de plus). Fichier hors du bloc « CAL-e » : relevé par l'e2e complet, Demande 30.
 
 ### Limites du lot CAL-f
+
+- **UC** : UC-16 (bouton « dans N jours de travail », échéance « N jours de travail après » d'une carte qui se répète) et UC-15 (mêmes jours que les rappels). UC-37 non touché dans son périmètre. Cadences inchangées ; serveur et types partagés inchangés (champs facultatifs : `PlanState.dueDays`, `PlanState.templates[].assignee`, `ButtonContext.dueDays`, `ButtonRunResult.notes`, `OpenCreated.dueDays`, argument `dueDays` de `readButtonContext`).
+- **Fichiers** : `src/core/domain/{automation-steps,automation-repeat}.ts` ; `src/renderer/features/projects/views/{automation-run,automation-open,use-automations,use-open-repeats,automation-messages,automation-repeat-messages}.ts` ; phrases de transition `workdays-messages.ts`, `people-workdays-messages.ts`, commentaire de `WorkDaysPage.tsx` ; guides 04 et 13 ; essais : `cal-gestes-jours` (unitaire), `cal-gestes-ecrans` (unit-web), `cal-gestes-repetitions` (intégration, 11 essais, vrai module), `cal-gestes-jours.spec.ts` (e2e) ; adaptés : `t11-gestes`, `t11-repetition`, `t11-execution` (via `t11-exec-montage`), `t11-repetition-ecrans`, `cal-jours-equipe-ecran`, `cal-jours-equipe.spec`. Aucun `automation-run` n'appelle une méthode neuve (`t11-balayage` vert). Le choix des jours (`dueDaysFrom`, pur) est dans `automation-run.ts` ; leur lecture (`loadDueDays`) dans `use-automations.ts`.
+- **Règles tenues** : échéance non posée (et phrase) quand les jours ne se lisent pas (compte sans `workcal.people` pour la carte d'une autre personne, lecture refusée ou en échec, aucun jour de travail avant 2999), jamais d'exception après la création d'une carte ; N = 0 aussi (jours non lus = non posée) ; origine des jours et « tombe un jour non travaillé » dits dans l'aperçu, le message après l'appui, la ligne de la carte neuve et le bandeau d'ouverture.
+- **Rouge d'abord** commité : unitaire et écran 29 en échec sur 31, intégration 10 sur 10 ; l'e2e neuf a été écrit après le code (pas de rouge constaté).
+- **Preuve** : voir les lignes de journal ci-dessous (vitest en tranches, build, e2e).
+- **Limites** : rien vu par une personne, rien sous Windows (D-62) ; e2e au jour réel avec calendrier explicite, non rejoué à une autre date système ; un seul rythme sert à toute la période comptée (Demande 21, CAL-r en parallèle) ; `dueFromToday` n'est plus employée (gardée exportée) ; Demandes F1 à F3 ouvertes.
 
 ### Limites du lot CAL-r
 
