@@ -6,11 +6,11 @@
  */
 import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
-import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import type { WorkCalendar } from '../../../core/domain/workdays';
 import { computeReminders, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
 import { call, callFor } from '../../api/client';
 import { loadCalendarsFor } from '../../api/workcal';
-import { calendarOfDay } from '../projects/views/rules-due';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import type { Skipped } from './reminders-model';
 import { boardCardItems, type BoardCardProject, type CaseCard, type CaseCardProject } from '../../../core/reminders/board-cards';
@@ -61,7 +61,16 @@ export async function loadReminders(): Promise<RemindersLoad> {
     skipped.workdaysUnread = true;
   }
   rights.ensureCurrent();
-  const calendarOf: CalendarOfPerson | null = calendars ? calendarOfDay(calendars, today) : null;
+  // Un calendrier par nom, mémorisé pour le chargement ; le rythme est celui de `today` (Demande 21). Les rappels ne lisent rien des règles d'échéance.
+  const memo = new Map<string, WorkCalendar>();
+  const calendarOf: CalendarOfPerson | null = calendars
+    ? (who) => {
+        const key = who ?? '';
+        let cal = memo.get(key);
+        if (!cal) memo.set(key, (cal = calendarFor(who, calendars!, { asOf: today }).calendar));
+        return cal;
+      }
+    : null;
   const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
   rights.ensureCurrent();
   if (list === null) return { today, reminders: computeReminders([], today, calendarOf), skipped: { ...skipped, list: true }, boardProjects: [], caseProjects: [] };
