@@ -1,13 +1,27 @@
 /**
- * Module d'interface « workdays » — chantier CAL-JOURS-DE-TRAVAIL, lot CAL-c (D-136 Q2, D-150). Rubrique « Mes jours de travail » : les jours et
- * absences de la personne, la vue de l'Administrateur (jours de tout le monde). Aucun nombre du produit ne change dans ce lot.
+ * Module d'interface « workdays » — chantier CAL-JOURS-DE-TRAVAIL, lot CAL-c (D-136 Q2, D-150) puis CAL-d (D-158). Rubrique « Mes jours de travail » : les jours et
+ * absences de la personne, la vue de l'Administrateur (jours de tout le monde), puis les jours de l'équipe (les règles d'échéance du tableau les comptent).
  */
 import type { FeatureModule } from '../types';
 import { MyWorkDaysPage } from './MyWorkDaysPage';
+import { WorkDaysPage } from './WorkDaysPage';
 import { MY_DAYS_SECTION, MY_DAYS_TITLE } from './people-workdays-messages';
 import './workdays.css';
 
 export const workdaysFeature: FeatureModule = {
   id: 'workdays',
-  sections: [{ key: MY_DAYS_SECTION, label: MY_DAYS_TITLE, order: 24, render: () => <MyWorkDaysPage /> }],
+  sections: [
+    {
+      key: MY_DAYS_SECTION,
+      label: MY_DAYS_TITLE,
+      order: 24,
+      // Une seule rubrique : les jours de la personne, puis ceux de l'équipe (CAL-d, aucune rubrique neuve au menu).
+      render: () => (
+        <>
+          <MyWorkDaysPage />
+          <WorkDaysPage />
+        </>
+      ),
+    },
+  ],
 };
