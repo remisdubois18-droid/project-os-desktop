@@ -16,3 +16,5 @@ export const duePartial = (n: number): string => (n === 1 ? '1 règle d’éché
 export const DUE_CAP = 'Plafond de règles atteint : les cartes restantes seront traitées à une prochaine ouverture de l’application.';
 export const dueDenied = (n: number): string => `Règles d’échéance sans effet sur ${cards(n)} : ${DUE_RIGHTS}.`;
 export const DUE_STOPPED = 'Les règles d’échéance se sont arrêtées : le projet est prêté depuis ce poste.';
+/** Les jours de travail ne se lisent pas depuis ce poste : « dans N jours » n'agit pas, au lieu de deviner (PD-4, CAL-d). */
+export const DUE_NO_CALENDAR = 'Les règles « dans N jours » n’ont pas agi : les jours de travail ne se lisent pas depuis ce poste.';
