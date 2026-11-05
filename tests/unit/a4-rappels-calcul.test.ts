@@ -107,8 +107,9 @@ describe('jalons', () => {
     const late = computeReminders([project([], { phases: phases(addDays(today, -2)) })], today);
     expect(late.counts.milestones).toBe(1);
     expect(late.groups.find((g) => g.key === 'milestones')!.lines[0]).toMatchObject({ itemId: null, phaseKey: 'p2', days: -2, title: 'Sortie de la phase « Conception »' });
-    expect(computeReminders([project([], { phases: phases(addDays(today, 3)) })], today).counts.milestones).toBe(1);
-    expect(computeReminders([project([], { phases: phases('2026-11-04') })], today).counts.milestones).toBe(0);
+    // Borne exacte en jours de travail (mercredi 28 octobre) : lundi 2 novembre = 3 jours, dedans ; mardi 3 = 4 jours, dehors (D-163).
+    expect(computeReminders([project([], { phases: phases('2026-11-02') })], today).counts.milestones).toBe(1);
+    expect(computeReminders([project([], { phases: phases('2026-11-03') })], today).counts.milestones).toBe(0);
     expect(computeReminders([project([], { phases: phases(null) })], today).counts.milestones).toBe(0);
   });
 });

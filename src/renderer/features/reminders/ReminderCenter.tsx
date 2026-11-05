@@ -158,7 +158,8 @@ export function ReminderPanel({
         </label>
         {off && <p className="muted small reminders-note">{SETTINGS_UNAVAILABLE}</p>}
         <p className="muted small reminders-note">{SETTINGS_NOTE}</p>
-        <p className="muted small reminders-note" data-testid="reminders-workdays-note">{WORKDAYS_NOTE}</p>
+        {/* Jours non lus : la phrase des lectures manquantes dit « jours du calendrier » ; jamais les deux phrases à la fois (D-163). */}
+        {!skipped.workdaysUnread && <p className="muted small reminders-note" data-testid="reminders-workdays-note">{WORKDAYS_NOTE}</p>}
         <p className="muted small reminders-note">{STATION_NOTE}</p>
         <ErrorBanner error={settingsError} />
       </fieldset>
