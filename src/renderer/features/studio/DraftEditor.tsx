@@ -703,7 +703,7 @@ export function DraftEditor({
           <div className="studio-panel">
             <h2>Contrôles de la méthode</h2>
             {issues.length > 0 && <p className="banner banner-warning">Corrigez d’abord les erreurs de validation : la simulation porte sur une méthode cohérente.</p>}
-            {report ? <FindingsList findings={report.findings} onNavigate={navigate} /> : <p className="muted">Simulation indisponible tant que la définition est mal formée.</p>}
+            {report ? <FindingsList findings={report.findings} onNavigate={navigate} def={def} /> : <p className="muted">Simulation indisponible tant que la définition est mal formée.</p>}
             <h2>Simulateur interactif</h2>
             <p className="muted">Renseignez un élément d’exemple : les transitions sont calculées avec les mêmes règles d’étapes que le logiciel, sans rien enregistrer.</p>
             <p className="muted">{SIMULATION_TRIAL_LINK}</p>

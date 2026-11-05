@@ -22,11 +22,11 @@ function DocumentImpact({ impact, error }: { impact: TemplateImpact[] | null; er
   if (!impact) return <p className="muted">Vérification des modèles de documents…</p>;
   if (impact.length === 0) return <p>Modèles de documents : aucun modèle publié pour cette méthode.</p>;
   const affected = impact.filter((t) => t.issues.length > 0);
-  if (affected.length === 0) return <p>Modèles de documents : {impact.length} modèle(s) vérifié(s), toutes les correspondances tiennent dans cette version.</p>;
+  if (affected.length === 0) return <p>Modèles de documents : {impact.length > 1 ? `${impact.length} modèles vérifiés` : '1 modèle vérifié'}, toutes les correspondances tiennent dans cette version.</p>;
   return (
     <section className="banner banner-warning studio-doc-impact" aria-label="Impact sur les modèles de documents">
       <strong>
-        Impact documentaire : {affected.length} modèle(s) sur {impact.length} ne correspondent plus entièrement à cette version.
+        Impact documentaire : {affected.length > 1 ? `${affected.length} modèles` : '1 modèle'} sur {impact.length} {affected.length > 1 ? 'ne correspondent plus entièrement' : 'ne correspond plus entièrement'} à cette version.
       </strong>
       <ul>
         {affected.map((t) => (
@@ -151,7 +151,7 @@ export function PublishDialog({
           <p>
             La simulation signale {warnings.length} {warnings.length > 1 ? 'points à vérifier' : 'point à vérifier'} ; le bouton de publication le rappelle :
           </p>
-          <FindingsList findings={warnings} />
+          <FindingsList findings={warnings} def={def} />
         </>
       )}
       {!blocked && warnings.length === 0 && <p>Simulation : aucune alerte.</p>}

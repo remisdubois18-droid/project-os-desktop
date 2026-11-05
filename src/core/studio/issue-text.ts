@@ -129,7 +129,7 @@ export function locateProblems(problems: Problem[]): string[] {
  * Alerte de simulation que la publication REFUSE (barre « zéro bloquant » de SM-04, `MethodService.barIssues`) : prérequis de
  * jalon jamais remplissable (P3) et contrôle « erreur » jamais satisfait. Même critère que la barre, lu sur la définition.
  */
-function isPublicationBar(f: SimulationFinding, def: MethodDefinition): boolean {
+export function isPublicationBar(f: SimulationFinding, def: MethodDefinition): boolean {
   if (f.rule === 'impossible_condition') return /^(phases\[\d+\]\.exit|closure)\.checks\[\d+\]/.test(f.path);
   if (f.rule !== 'impossible_rule') return false;
   const rule = /^objectTypes\[(\d+)\]\.rules\[(\d+)\]$/.exec(f.path);
