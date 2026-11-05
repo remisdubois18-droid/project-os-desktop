@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { dueFireKey, dueMatches, type DueTrigger } from '../../src/core/domain/automation-rules';
 import { calendarFor, type WorkcalCalendars } from '../../src/core/domain/workcal-resolve';
+import { HOLIDAY_KEYS } from '../../src/core/domain/public-holidays';
 import { workdaysLeft } from '../../src/core/domain/workdays';
 
 const IN = (days: number): DueTrigger => ({ kind: 'dueIn', days });
@@ -108,5 +109,41 @@ describe('CAL-d : la marque ne dépend pas du calendrier', () => {
     expect(acts(3, '2026-08-10', '2026-08-06')).toBe(true);
     expect(acts(3, '2026-08-10', '2026-08-06', closed)).toBe(true);
     expect(dueFireKey(IN(3), '2026-08-10')).toBe('2026-08-10:in3');
+  });
+});
+
+describe('CAL-d : le calendrier que posent les essais de bout en bout', () => {
+  // Les e2e `t12-echeances` et `cal-echeances-jours` posent : sept jours sur sept, aucun férié retenu, des fermetures autour du jour réel. Essayé ici sur
+  // les sept jours de la semaine (2031-03-10 est un lundi) et sur des fériés, pour que l'e2e ne dépende ni du jour de la semaine ni d'un férié.
+  const seven = (y: number): WorkcalCalendars => ({
+    team: {
+      rhythm: { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' as const }))], anchor: null },
+      closed: [span('2031-03-12', '2031-03-13')],
+      worked: [],
+      alsaceMoselle: false,
+      holidaysOff: [y - 1, y, y + 1].flatMap((yy) => HOLIDAY_KEYS.map((key) => ({ year: yy, key }))),
+    },
+    people: [],
+    project: null,
+  });
+  it('chacun des sept jours de la semaine, un férié (25 décembre, 1er janvier) et un lundi de Pâques comptent, hors fermetures', () => {
+    const cal = calendarFor(null, seven(2031), { asOf: '2031-03-10' }).calendar;
+    for (const d of ['2031-03-10', '2031-03-11', '2031-03-14', '2031-03-15', '2031-03-16', '2031-03-17', '2031-03-18']) expect(workdaysLeft(cal, d, d), d).toBe(1);
+    for (const d of ['2031-03-12', '2031-03-13']) expect(workdaysLeft(cal, d, d), d).toBe(0); // fermés
+    const holidays = calendarFor(null, seven(2031), { asOf: '2031-12-24' }).calendar;
+    for (const d of ['2031-12-25', '2032-01-01', '2031-04-14']) expect(workdaysLeft(holidays, d, d), d).toBe(1);
+  });
+  it('J = lundi 10 mars 2031, fermé à J+1 et J+2 : échéance J+3 = 2 jours de travail, échéance J+4 = 3 ; une personne absente à J+3 et J+4 : 1', () => {
+    const base = seven(2031);
+    const closed = { ...base, team: { ...base.team!, closed: [span('2031-03-11', '2031-03-12')] } };
+    const withPaul: WorkcalCalendars = { ...closed, people: [{ name: 'Paul', rhythm: null, off: [span('2031-03-13', '2031-03-14')], worked: [] }] };
+    const team = calendarFor(null, closed, { asOf: '2031-03-10' }).calendar;
+    const paul = calendarFor('Paul', withPaul, { asOf: '2031-03-10' }).calendar;
+    expect(workdaysLeft(team, '2031-03-10', '2031-03-13')).toBe(2);
+    expect(workdaysLeft(team, '2031-03-10', '2031-03-14')).toBe(3);
+    expect(workdaysLeft(paul, '2031-03-10', '2031-03-14')).toBe(1);
+    expect(acts(2, '2031-03-13', '2031-03-10', closed)).toBe(true);
+    expect(acts(2, '2031-03-14', '2031-03-10', closed)).toBe(false);
+    expect(acts(2, '2031-03-14', '2031-03-10', withPaul, 'Paul')).toBe(true);
   });
 });
