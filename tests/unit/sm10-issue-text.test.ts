@@ -11,6 +11,7 @@ import {
   BLOCKED_PUBLISH_SENTENCE,
   blockedPublishSentence,
   goLabel,
+  locateProblems,
   problemsFromReports,
   problemsSentence,
   publishButtonLabel,
@@ -190,5 +191,21 @@ describe('relance 2 — constat 6 : un prérequis de jalon impossible est bloqua
   it('condition d’une transition : à vérifier (la publication ne la refuse pas)', () => {
     const list = problemsFromReports([], [finding('workflows[0].transitions[0].conditions')], def);
     expect(list.map((p) => p.severity)).toEqual(['check']);
+  });
+});
+
+describe('relance 2 — rang de l’élément pour les vrais messages de validation (chemins en notation pointée)', () => {
+  it('deux étapes au libellé invalide : « étape 1 » et « étape 2 », jamais « 1 sur 2 »', () => {
+    const def = structuredClone(simpleMethod_1_6_0) as unknown as Record<string, unknown>;
+    const phases = [{ key: 'a', label: 3 }, { key: 'b', label: 3 }];
+    const r = validateMethodDefinition({ ...def, phases } as never);
+    const issues = r.ok ? [] : (r.issues as { path?: string; message: string }[]);
+    expect(issues.length).toBeGreaterThanOrEqual(2);
+    const list = problemsFromReports(issues as never, []);
+    const where = locateProblems(list).filter(Boolean);
+    expect(where.length).toBeGreaterThanOrEqual(2);
+    expect(where.join(' ')).toMatch(/étape 1/);
+    expect(where.join(' ')).toMatch(/étape 2/);
+    expect(where.join(' ')).not.toMatch(/ sur /);
   });
 });
