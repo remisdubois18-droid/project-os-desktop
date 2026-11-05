@@ -26,9 +26,12 @@ import {
   type SkipReason,
 } from '../../../../core/domain/automation-rules';
 import { findType } from '../../../../core/domain/method-model';
+import { calendarFor, calendarsOf, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
+import type { WorkCalendar } from '../../../../core/domain/workdays';
+import type { WorkcalState } from '../../../../core/contracts/api/workcal';
 import { LENT_REASON, planCard, readButtonContext, type ButtonContext } from './automation-run';
 import { applyAction, cardViewOf, errOf, needs, pendingActions, reasonOf, type RuleRights, type RunCall } from './rules-run';
-import { DUE_CAP, DUE_LENT, DUE_PAUSED, DUE_READ_ONLY, DUE_STOPPED, dueActed, dueBlocked, dueDenied, duePartial } from './rules-due-messages';
+import { DUE_CAP, DUE_LENT, DUE_NO_CALENDAR, DUE_PAUSED, DUE_READ_ONLY, DUE_STOPPED, dueActed, dueBlocked, dueDenied, duePartial } from './rules-due-messages';
 
 export interface DueRights extends RuleRights {
   /** `rule.claimFired` : sans lui, rien n'est tenté. */
@@ -57,12 +60,26 @@ function dueOf(def: MethodDefinition, item: Item): string | null {
   return typeof v === 'string' && v !== '' ? v : null;
 }
 
+/** Personne nommée responsable de la carte (champ du rôle `assignee`, lu comme le serveur le lit) ; `null` : aucune. */
+function assigneeOf(def: MethodDefinition, item: Item): string | null {
+  const key = findType(def, item.typeKey)?.roles?.assignee;
+  const v = key ? item.fields[key] : null;
+  return typeof v === 'string' && v.trim() !== '' ? v : null;
+}
+
 /**
  * Ce que ferait le tour, **sans rien écrire** : pour chaque règle d'échéance (rang puis identifiant) et chaque carte lisible dont l'échéance correspond,
  * dont les conditions tiennent et dont la marque n'existe pas. Jugé sur l'état de départ : rien de ce qu'une règle fera n'en change une autre. Les cartes
  * à étapes, archivées, supprimées ou sans échéance n'y figurent jamais.
  */
-export function planDue(ctx: ButtonContext, state: RulesState, fired: ReadonlySet<string>, today: string, known: { done: boolean; labels: boolean } = { done: true, labels: true }): DuePair[] {
+export function planDue(
+  ctx: ButtonContext,
+  state: RulesState,
+  fired: ReadonlySet<string>,
+  today: string,
+  known: { done: boolean; labels: boolean } = { done: true, labels: true },
+  calendarOf: CalendarOf | null = null,
+): DuePair[] {
   const pairs: DuePair[] = [];
   const cards = ctx.items
     .map((item) => ({ item, due: dueOf(ctx.def, item) }))
@@ -76,8 +93,11 @@ export function planDue(ctx: ButtonContext, state: RulesState, fired: ReadonlySe
     for (const { item, due } of cards) {
       const card = planCard(ctx, item);
       if (card.deleted || card.archived || card.onSteps) continue;
-      if (!dueMatches(spec.when, due, today)) continue;
       const view = cardViewOf(ctx, item.id);
+      // « Dans N jours » compte les jours de travail de la personne nommée responsable de la carte, sinon de l'équipe (CAL-d). Sans calendrier lu,
+      // la règle n'agit pas, au lieu de deviner (PD-4). Le serveur refait ce compte avec son propre calendrier : celui-ci ne fait que choisir.
+      const cal = spec.when.kind === 'dueIn' && calendarOf ? calendarOf(assigneeOf(ctx.def, item)) : null;
+      if (!dueMatches(spec.when, due, today, { cal })) continue;
       if (!spec.only.every((c) => conditionHolds(c, view))) continue;
       const key = dueFireKey(spec.when, due);
       if (key === null || fired.has(firedKey(rule.id, item.id, key))) continue;
@@ -85,6 +105,23 @@ export function planDue(ctx: ButtonContext, state: RulesState, fired: ReadonlySe
     }
   }
   return pairs;
+}
+
+/** Calendrier de travail d'une personne (`null` : l'équipe), tel que l'écran l'a lu ; mémorisé par nom pendant un tour. */
+export type CalendarOf = (who: string | null) => WorkCalendar;
+
+/** Fabrique de `CalendarOf` d'après les jours lus (équipe, personnes que ce compte lit) ; le rythme en vigueur est celui de `today` (Demande 21). */
+export function calendarOfDay(calendars: WorkcalCalendars, today: string): CalendarOf {
+  const memo = new Map<string, WorkCalendar>();
+  return (who) => {
+    const key = who ?? '';
+    let cal = memo.get(key);
+    if (!cal) {
+      cal = calendarFor(who, calendars, { asOf: today }).calendar;
+      memo.set(key, cal);
+    }
+    return cal;
+  };
 }
 
 /** Ce qui empêche d'écrire, avant tout appel : pause, projet qui ne se modifie pas, projet prêté sans accord. `null` : on peut écrire. */
@@ -235,6 +272,11 @@ export interface DueTourDeps {
   /** AAAA-MM-JJ du poste, passé par l'écran. */
   today: string;
   station: string;
+  /**
+   * Lecture des jours de travail (crochet unique `api/workcal.ts`, sous le compte décidé : D-121). Absente : `workcal.get` par `call`. Un échec ou un
+   * refus de lire : « dans N jours » n'agit pas et le dit (PD-4).
+   */
+  readCalendars?: () => Promise<WorkcalCalendars>;
   /** Appelée quand le tour n'a pas pu agir à cause de la pause, de la lecture seule ou du prêt (aucune écriture). */
   onBlocked?: () => void;
 }
@@ -247,7 +289,7 @@ export interface DueTourResult {
 }
 
 /** Méthodes dont les droits sont lus avant le tour. */
-export const DUE_METHODS = ['rule.list', 'rule.listFired', 'rule.claimFired', 'rule.begin', 'rule.finish', 'rule.skip', 'board.get', 'board.getArchive', 'items.list', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'board.archiveCards', 'comment.add', 'label.get', 'board.getDone'] as const;
+export const DUE_METHODS = ['workcal.get', 'rule.list', 'rule.listFired', 'rule.claimFired', 'rule.begin', 'rule.finish', 'rule.skip', 'board.get', 'board.getArchive', 'items.list', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'board.archiveCards', 'comment.add', 'label.get', 'board.getDone'] as const;
 
 /**
  * Un tour complet pour un projet et un jour. Ne lève jamais. **Lecture d'abord** : sans règle d'échéance active, sans carte concernée, sans les droits de
@@ -261,9 +303,20 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
     const state = (await d.call('rule.list', { projectId: d.projectId })) as RulesState;
     if (dueRulesOf(state, d.viewKey).length === 0) return quiet;
     const ctx = await readButtonContext(d.call, { projectId: d.projectId, viewKey: d.viewKey, def: d.def, me: '', read: { labels: d.ok('label.get'), done: d.ok('board.getDone'), templates: false } });
+    // Les jours de travail ne sont lus que si une règle « dans N jours » existe ; illisibles, elle n'agit pas et le dit (PD-4).
+    const needsCalendar = dueRulesOf(state, d.viewKey).some((r) => (r.spec as RuleSpec).when.kind === 'dueIn');
+    let calendarOf: CalendarOf | null = null;
+    if (needsCalendar && d.ok('workcal.get')) {
+      try {
+        calendarOf = calendarOfDay(d.readCalendars ? await d.readCalendars() : calendarsOf((await d.call('workcal.get', {})) as WorkcalState), d.today);
+      } catch {
+        calendarOf = null;
+      }
+    }
+    const noCalendar: string[] = needsCalendar && calendarOf === null ? [DUE_NO_CALENDAR] : [];
     const fired = d.ok('rule.listFired') ? ((await d.call('rule.listFired', { projectId: d.projectId })) as RulesFired) : null;
-    const pairs = planDue(ctx, state, firedSetOf(fired), d.today, { done: d.ok('board.getDone'), labels: d.ok('label.get') });
-    if (pairs.length === 0) return quiet;
+    const pairs = planDue(ctx, state, firedSetOf(fired), d.today, { done: d.ok('board.getDone'), labels: d.ok('label.get') }, calendarOf);
+    if (pairs.length === 0) return noCalendar.length > 0 ? { lines: noCalendar, wrote: false } : quiet;
     const rights: DueRights = {
       place: d.ok('board.placeCard'),
       setDone: d.ok('board.setDone'),
@@ -273,15 +326,17 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
       trace: d.ok('rule.begin') && d.ok('rule.finish') && d.ok('rule.skip'),
       claim: d.ok('rule.claimFired'),
     };
-    if (!rights.claim || !rights.trace) return quiet; // pas le droit d'écrire : rien n'est tenté, rien n'est dit
+    if (!rights.claim || !rights.trace) return noCalendar.length > 0 ? { lines: noCalendar, wrote: false } : quiet; // pas le droit d'écrire : rien n'est tenté, rien n'est dit
     const lent = d.solo && state.paused === false && d.writable ? await d.isLent() : false;
     const why = dueBlocker({ paused: state.paused, writable: d.writable, lent });
     if (why !== null) {
       d.onBlocked?.(); // la pause, la lecture seule ou le prêt a empêché d'agir : l'écran ne compte pas ce tour pour le jour (CORR-T12-REPRISE)
-      return { lines: [dueBlocked(pairs.length, why)], wrote: false };
+      return { lines: [dueBlocked(pairs.length, why), ...noCalendar], wrote: false };
     }
     const run = await runDueRules(d.call, ctx, { state, pairs, today: d.today, rights, station: d.station });
-    return { lines: dueLines(run), wrote: true };
+    // Une réclamation que le serveur refuse parce que la carte n'est pas concernée (règle créée après l'échéance, PD-2) n'écrit rien.
+    const wrote = run.outcomes.length > 0 || run.already > 0 || run.denied > 0 || run.capped || run.stopped;
+    return { lines: [...dueLines(run), ...noCalendar], wrote };
   } catch {
     return quiet; // un échec des règles d'échéance n'empêche jamais d'ouvrir le projet
   }
