@@ -180,3 +180,34 @@ test('fermer la fenêtre : brouillon modifié → trois choix, rien d’enregist
   await closedDirect;
   await app.close().catch(() => undefined);
 });
+
+test('relance — constat 1 : le dialogue de fermeture est visible et cliquable au-dessus de l’essai', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  await draftWithOneCheck(page, 'user.essai', 'Méthode Essai');
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Essai » v1.0.0' }).click();
+  await ouvrirReglagesDetailles(page);
+  await page.getByLabel('Nom de la méthode').fill('Méthode Essai modifiée');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
+  await page.getByRole('button', { name: 'Essayer', exact: false }).first().click();
+  await closeMainWindow(app);
+  const ask = page.getByRole('dialog', { name: /enregistrer/i });
+  await expect(ask).toBeVisible();
+  // Cliquable : aucun autre calque ne capte le clic (Playwright vérifie que la cible reçoit le clic).
+  await ask.getByRole('button', { name: 'Annuler', exact: true }).click({ timeout: 5000 });
+  await expect(ask).toBeHidden();
+  await expect(page.getByRole('dialog').first()).toBeVisible(); // l’essai reste ouvert
+  await app.close().catch(() => undefined);
+});
+
+test('relance — constat 5 : un bloquant de la barre de publication ne s’accompagne pas de « aucune erreur bloquante »', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  await draftWithBlocking(page, 'user.barre', 'Méthode Barre');
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Barre » v1.0.0' }).click();
+  await expect(summary(page)).toContainText('1 bloquant');
+  await expect(page.getByRole('region', { name: 'Validation de la méthode' })).not.toContainText('aucune erreur bloquante');
+  await app.close();
+});

@@ -61,10 +61,24 @@ describe('messages de validation en français, sans chemin technique', () => {
     expect(translateIssueMessage('Too small: expected string to have >=1 characters', 'name')).toMatch(/court|vide/);
     expect(translateIssueMessage('Unrecognized key: "x"', '')).not.toMatch(/Unrecognized|"x"/);
   });
-  it('un message inconnu et anglais reçoit une phrase générale, jamais le texte brut', () => {
-    const out = translateIssueMessage('Something odd happened: expected foo', 'a.b.c');
-    expect(out).not.toMatch(/odd|expected|a\.b\.c/);
-    expect(out).toMatch(/^[A-Z]/);
+  it('seules les formes zod ancrées en début de message sont traduites : tout autre message reste tel quel (SM-10 relance, constat 4)', () => {
+    for (const m of [
+      'Something odd happened: expected foo',
+      'Le champ « Priorité » doit proposer au moins une option.',
+      'Option en double : urgent.',
+      'Le champ « Statut » cite une option inconnue : x.',
+      'Le champ « Input » est Required et Must être renseigné.',
+    ]) {
+      expect(translateIssueMessage(m, 'objectTypes[0].fields[0]'), m).toBe(m);
+    }
+  });
+  it('les messages français du noyau qui contiennent « option » restent inchangés', () => {
+    const msgs = [
+      'Le champ « Priorité » doit proposer au moins une option.',
+      'Option en double : x.',
+      'Le champ « Priorité » cite une option inconnue : y.',
+    ];
+    for (const m of msgs) expect(translateIssueMessage(m, 'objectTypes[0].fields[1]')).toBe(m);
   });
 });
 
