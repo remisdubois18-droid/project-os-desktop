@@ -2,11 +2,35 @@
  * COM-1a — espace « Communications » dans l'application assemblée : projet en retard, aperçu aux valeurs réelles,
  * relance d'un responsable choisi, copie par le processus principal (presse-papiers lu côté principal), droits de l'onglet.
  */
-import { expect, test, type ElectronApplication } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
+import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { isoToday, launch, sandbox, shot } from './app';
+
+/** Clés des fériés de métropole (le serveur refuse de retirer un férié d'Alsace-Moselle quand la case n'est pas cochée). */
+const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
+
+/**
+ * Calendrier posé par l'essai (CAL-e) : sept jours sur sept, aucune fermeture, aucun férié retenu pour l'année précédente, courante et suivante. Les
+ * essais partent du jour réel de l'application : ni le jour de la semaine ni un férié ne changent donc les nombres, et l'attendu est écrit d'après ce
+ * calendrier (jours de travail = jours du calendrier, bornes comprises), jamais recalculé par la fonction essayée.
+ */
+async function sevenDays(page: Page): Promise<void> {
+  const year = Number(isoToday().slice(0, 4));
+  const params = {
+    rhythm: { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' }))], anchor: null },
+    closed: [],
+    worked: [],
+    alsaceMoselle: false,
+    holidaysOff: [year - 1, year, year + 1].flatMap((y) => METROPOLE_KEYS.map((key) => ({ year: y, key }))),
+  };
+  await page.evaluate(async (p) => {
+    const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('workcal.setTeam' as never, p as never);
+    if (!r.ok) throw new Error(r.error.message);
+  }, params);
+}
 
 /** Contenu du presse-papiers du poste, lu par le processus principal (jamais par la page). */
 async function readClipboard(app: ElectronApplication): Promise<{ text: string; html: string | null }> {
@@ -33,16 +57,17 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await page.getByLabel('Nom du projet').fill('Projet en retard');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.locator('[data-cockpit="retards"]').waitFor();
+  await sevenDays(page);
 
   // Trois actions : deux en retard (responsables différents), une à venir.
   await page.evaluate(
-    async ({ today, past3, past1, future }) => {
+    async ({ today, past6, past1, future }) => {
       const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
       const list = await b.invoke('projects.list', undefined);
       if (!list.ok) throw new Error(list.error.message);
       const projectId = (list.data as { id: string }[])[0]!.id;
       for (const [title, echeance, responsable] of [
-        ['Relancer le fournisseur', past3, 'Alice'],
+        ['Relancer le fournisseur', past6, 'Alice'],
         ['Valider le budget', past1, 'Bob'],
         ['Préparer la recette', future, 'Alice'],
       ] as const) {
@@ -50,7 +75,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
         if (!r.ok) throw new Error(`${title} : ${r.error.message} (${today})`);
       }
     },
-    { today, past3: addDays(today, -3), past1: addDays(today, -1), future: addDays(today, 5) },
+    { today, past6: addDays(today, -6), past1: addDays(today, -1), future: addDays(today, 5) },
   );
   await expect(page.locator('[data-cockpit="retards"]')).toContainText('A-2');
 
@@ -62,9 +87,10 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   const preview = page.locator('[data-comm="apercu"]');
   await expect(preview).toContainText('A-1 — Relancer le fournisseur');
-  await expect(preview).toContainText('3 jours de retard');
+  // J−6 : sept jours sur sept donnent 6 ; le calendrier de départ (lundi à vendredi) en donnerait moins, quel que soit le jour (revue g17, D-163).
+  await expect(preview).toContainText('6 jours de travail de retard');
   await expect(preview).toContainText('A-2 — Valider le budget');
-  await expect(preview).toContainText('1 jour de retard');
+  await expect(preview).toContainText('1 jour de travail de retard');
   await expect(preview).not.toContainText('A-3');
   await expect(preview).toContainText('Éléments en retard');
   await shot(page, '15-communications');
@@ -74,7 +100,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await expect(page.getByText('Copié (texte brut)')).toBeVisible();
   let clip = await readClipboard(app);
   expect(clip.text).toContain('A-1 — Relancer le fournisseur (échéance');
-  expect(clip.text).toContain('3 jours de retard ; responsable : Alice');
+  expect(clip.text).toContain('6 jours de travail de retard ; responsable : Alice');
   expect(clip.text).toContain('A-2 — Valider le budget');
   expect(clip.text).not.toContain('A-3');
   expect(clip.text).not.toContain('{{');

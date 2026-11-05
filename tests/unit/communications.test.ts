@@ -42,9 +42,20 @@ describe('contexte', () => {
     const lines = (ctx.retards as { items: string[] }).items;
     expect(lines).toHaveLength(3);
     expect(lines[0]).toContain('A-3');
+    // CAL-e : jours de travail (lundi à vendredi) après l'échéance jusqu'au dimanche 25 octobre 2026 ; A-2 (samedi 24) : aucun nombre.
+    expect(lines[0]).toContain('16 jours de travail de retard');
+    expect(lines[1]).toContain('10 jours de travail de retard');
+    expect(lines[2]).not.toContain('retard ;');
+    expect(lines[2]).toContain('échéance 24/10/2026 ; responsable : Bob');
+    expect(lines[0]).toContain('responsable : Alice');
+  });
+
+  it('jours de travail non lus (calendarOf: null) : retard compté en jours du calendrier, au singulier comme au pluriel (D-163)', () => {
+    const lines = (buildCommunicationContext({ ...base, calendarOf: null }).retards as { items: string[] }).items;
+    expect(lines[0]).toContain('A-3');
     expect(lines[0]).toContain('24 jours de retard');
     expect(lines[2]).toContain('1 jour de retard');
-    expect(lines[0]).toContain('responsable : Alice');
+    expect(lines.join(' ')).not.toContain('jours de travail');
   });
 
   it('valeurs absentes restent absentes, jamais inventées', () => {
@@ -94,7 +105,7 @@ describe('rendus', () => {
 
   it('texte brut : intertitres en clair, retards en puces, aucune balise', () => {
     const r = renderCommunication(template, ctx, 'text');
-    expect(r.text).toContain('Retards\n- A-3 — Livrer <le> lot & "tests" (échéance 01/10/2026, 24 jours de retard ; responsable : Alice)\n- A-1');
+    expect(r.text).toContain('Retards\n- A-3 — Livrer <le> lot & "tests" (échéance 01/10/2026, 16 jours de travail de retard ; responsable : Alice)\n- A-1');
     expect(r.text).toContain('Comité de pilotage (le 02/11/2026)');
     expect(r.html).toBeNull();
     expect(r.text).not.toContain('{{');
