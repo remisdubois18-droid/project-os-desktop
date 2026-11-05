@@ -1127,16 +1127,18 @@ n’est pas affiché) :
 - **En retard** : les éléments ouverts dont l’échéance est passée ;
 - **Jalons** : les jalons de la méthode proches ou dépassés, et la sortie de la phase courante quand sa date prévue est
   dépassée ou proche (sans date prévue, rien) ;
-- **Réunions** : celles d’aujourd’hui et de demain, ni tenues ni annulées ;
-- **Échéances proches** : aujourd’hui, demain et jusqu’à 3 jours ;
+- **Réunions** : celles d’aujourd’hui et du prochain jour de travail, ni tenues ni annulées ;
+- **Échéances proches** : aujourd’hui et les 3 jours de travail suivants ;
 - **Décisions à prendre** : les décisions encore ouvertes.
 
 Ces cinq groupes sont ceux **du projet** ; les cartes d’un tableau ont leur propre groupe, sous eux (voir « Rappels des cartes du
 tableau »). Un élément n’apparaît qu’une fois, dans le premier groupe qui le concerne. Chaque ligne donne la référence, le titre, le
-projet et l’échéance en toutes lettres (« en retard de 3 jours », « aujourd’hui », « demain », « dans 2 jours ») ; un clic
+projet et l’échéance en toutes lettres (« en retard de 3 jours de travail », « aujourd’hui », « demain », « dans 3 jours de travail ») ; un clic
 ouvre l’élément (ou l’onglet « Phases et jalons »). Échap ferme le panneau. Un élément supprimé n’est pas compté ; restauré,
 il l’est de nouveau. Les copies partielles reçues n’ont pas de rappel. Quand votre compte ne lit pas un projet, le panneau
 le dit au lieu d’afficher une liste vide.
+
+**Les nombres de jours sont des jours de travail.** « Dans 3 jours de travail » compte les jours travaillés d’aujourd’hui à l’échéance, les deux compris (échéance le lundi 10, aujourd’hui le jeudi 6 : jeudi, vendredi, lundi) ; « en retard de N jours de travail » compte les jours travaillés après l’échéance jusqu’à aujourd’hui, sans aucun nombre tant qu’aucun jour travaillé n’a suivi l’échéance. « En retard » ne change pas : c’est toujours une échéance passée. Une échéance qui tombe un jour non travaillé le dit (« tombe un jour non travaillé ») et sa date n’est jamais déplacée. Les jours comptés sont ceux de la personne écrite dans « Responsable » si votre compte les lit, sinon ceux de l’équipe ; il en va de même pour les cartes du tableau (« Me prévenir » compte aussi des jours de travail) et pour les retards des communications (« 3 jours de travail de retard »). Si vos jours de travail ne peuvent pas être lus, le panneau le dit et les nombres restent en jours du calendrier. La préparation de réunion et les durées de phase restent en jours du calendrier.
 
 Dans le même panneau, **Réglages des rappels** : la case **Notification de bureau** (l’interrupteur) et deux choix,
 **Au lancement de l’application** (une notification à chaque lancement) et **Une fois par jour** (une par jour et par
