@@ -22,7 +22,7 @@ function withContexts(): BackendModule[] {
   return BACKEND_MODULES.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m));
 }
 
-async function world(start = '2026-08-05') {
+async function world(start = '2026-08-05', due = DUE, days = 3, owner?: string) {
   clock.t = at(start);
   env = testEnv();
   contexts.clear();
@@ -31,8 +31,8 @@ async function world(start = '2026-08-05') {
   await publishWithOwner(app, 'essai.libre');
   const project = await app.call('projects.create', { name: 'Libre', methodKey: 'essai.libre' });
   await app.call('board.createColumns', { projectId: project.id, viewKey: VIEW, columns: [{ label: 'À faire', rank: '00000001V' }] });
-  const item = (await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Carte', fields: { echeance: DUE } }))!;
-  const st = await app.call('rule.create', { projectId: project.id, viewKey: VIEW, name: 'Bientôt', spec: { when: { kind: 'dueIn', days: 3 }, only: [], then: [{ kind: 'comment', text: 'À relancer' }] } as never, enabled: true });
+  const item = (await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Carte', fields: { echeance: due, ...(owner ? { responsable: owner } : {}) } }))!;
+  const st = await app.call('rule.create', { projectId: project.id, viewKey: VIEW, name: 'Bientôt', spec: { when: { kind: 'dueIn', days }, only: [], then: [{ kind: 'comment', text: 'À relancer' }] } as never, enabled: true });
   return { app, projectId: project.id, itemId: item.id, ruleId: st.rules[0]!.id };
 }
 type W = Awaited<ReturnType<typeof world>>;
@@ -113,6 +113,34 @@ describe('CAL-d : le serveur compte les jours de travail', () => {
     } as never);
     expect(res).toMatchObject({ ok: true });
     expect(marks(w)).toEqual([{ fire_key: `${DUE}:in3` }]);
+  });
+});
+
+describe('CAL-r : le serveur compte à travers un changement de rythme de la personne (Demande 21)', () => {
+  // Paul : lundi à mercredi depuis le 2031-09-01, lundi à vendredi depuis le lundi 2032-01-05. Échéance le jeudi 2032-01-08, règle « dans 4 jours ».
+  // Le mercredi 2031-12-31 : mercredi 31, (jeudi 1er férié, vendredi 2 non travaillé), puis lundi 5 à jeudi 8 = 5 jours de travail > 4 : la règle
+  // n'agit pas (l'ancien calcul, au rythme lundi-mercredi du jour du tour, comptait 4 et agissait trop tôt). Le lundi 5 janvier : 4 jours → elle agit.
+  const monTo = (n: number) => ({ weeks: [Array.from({ length: n }, (_, i) => ({ day: i + 1, part: 'day' as const }))], anchor: null });
+  const DUE2 = '2032-01-08';
+  async function paul(start: string) {
+    const w = await world(start, DUE2, 4, 'Paul');
+    await w.app.call('workcal.setPerson', { account: null, name: 'Paul', off: [], worked: [], rhythms: [{ from: '2031-09-01', rhythm: monTo(3) }, { from: '2032-01-05', rhythm: monTo(5) }] });
+    return w;
+  }
+  it('le mercredi 2031-12-31 le serveur refuse (5 jours de travail), le lundi 2032-01-05 il accepte (4) ; rien n’est marqué avant', async () => {
+    const w = await paul('2031-12-31');
+    await expect(claim(w, '2031-12-31', {}, `${DUE2}:in4`)).rejects.toMatchObject({ code: 'IMMUTABLE' });
+    expect(marks(w)).toEqual([]);
+    day('2032-01-05');
+    await expect(claim(w, '2032-01-05', {}, `${DUE2}:in4`)).resolves.toMatchObject({ fireKey: `${DUE2}:in4` });
+    expect(marks(w)).toEqual([{ fire_key: `${DUE2}:in4` }]);
+  });
+  it('avant la première période, le rythme de l’équipe (lundi à jeudi) : le vendredi 2031-08-08 n’est pas travaillé pour Paul non plus', async () => {
+    const w = await world('2031-08-07', '2031-08-11', 2, 'Paul');
+    await w.app.call('workcal.setTeam', { rhythm: monTo(4), closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] });
+    await w.app.call('workcal.setPerson', { account: null, name: 'Paul', off: [], worked: [], rhythms: [{ from: '2031-09-01', rhythm: monTo(5) }] });
+    // Jeudi 7 → lundi 11 : jeudi 7, (vendredi 8 non travaillé), lundi 11 = 2 jours ; en lundi-vendredi (dernière période) ce serait 3.
+    await expect(claim(w, '2031-08-07', {}, '2031-08-11:in2')).resolves.toMatchObject({ fireKey: '2031-08-11:in2' });
   });
 });
 

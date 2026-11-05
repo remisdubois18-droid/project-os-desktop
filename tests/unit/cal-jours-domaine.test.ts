@@ -253,3 +253,18 @@ describe('CAL-a — aucune lecture de l’horloge', () => {
     }
   });
 });
+
+describe('CAL-r — le calendrier à périodes ne lit pas l’horloge, et sans période rien ne change', () => {
+  it('un calendrier sans période a `periods` vide ; avec périodes, aucun appel à l’horloge pour compter', () => {
+    expect(createWorkCalendar({ weekdays: MON_FRI }).periods).toEqual([]);
+    const spyNow = vi.spyOn(Date, 'now').mockImplementation(() => {
+      throw new Error('horloge lue : Date.now');
+    });
+    try {
+      const cal = createWorkCalendar({ weekdays: MON_FRI, periods: [{ from: '2026-08-05', weekdays: [1, 2] }] });
+      expect(countWorkdays(cal, '2026-08-03', '2026-08-12')).toBe(4); // base lundi-vendredi jusqu'au mardi 4 ; dès le mercredi 5 lundi-mardi : lun 3, mar 4, lun 10, mar 11
+    } finally {
+      spyNow.mockRestore();
+    }
+  });
+});
