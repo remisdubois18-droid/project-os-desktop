@@ -8,7 +8,7 @@
  */
 import type { ApiParams } from '../../core/contracts/api';
 import type { WorkcalState } from '../../core/contracts/api/workcal';
-import { calendarFor, calendarsOf, type ResolvedCalendar } from '../../core/domain/workcal-resolve';
+import { calendarFor, calendarsOf, type ResolvedCalendar, type WorkcalCalendars } from '../../core/domain/workcal-resolve';
 import { decisionFor, type Decision } from '../components/permissions';
 import { call, callFor } from './client';
 import { useQuery, type QueryState } from './hooks';
@@ -46,6 +46,14 @@ export async function savePersonDays(view: Pick<WorkcalView, 'personDecision'>, 
 /** Écrit les jours de l'équipe (valeurs absolues) sous le compte de la décision. `FORBIDDEN` si le droit a changé depuis la lecture. */
 export async function saveTeamDays(view: Pick<WorkcalView, 'decision'>, params: ApiParams<'workcal.setTeam'>): Promise<WorkcalState> {
   return callFor(view.decision.account, 'workcal.setTeam', params);
+}
+
+/**
+ * Jours de travail lus **sous le compte décidé** (`callFor`, D-116/D-121), pour un écran qui compte sans afficher (règles d'échéance, CAL-d). Le
+ * serveur refait le compte avec son propre calendrier : ceci ne sert qu'à choisir ce qu'il y a lieu de demander.
+ */
+export async function loadCalendarsFor(account: Parameters<typeof callFor>[0]): Promise<WorkcalCalendars> {
+  return calendarsOf(await callFor(account, 'workcal.get'));
 }
 
 /** Chargement avec rafraîchissement après un changement des jours de travail ou des droits. */

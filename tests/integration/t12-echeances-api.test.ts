@@ -27,23 +27,27 @@ describe('T12c : une fois par carte et par échéance', () => {
     const c = await addRule(w.app, w.projectId, 'En retard', dueRule({ kind: 'overdue' }, [{ kind: 'move', column: w.fait }]));
     const first = await tour(w);
     expect(first.wrote).toBe(true);
-    expect(first.lines).toEqual(['Des règles d’échéance ont agi sur 3 cartes.']);
+    // CAL-d (D-132 (1), PD-3) : « dans 3 jours ou moins » agit aussi sur la carte dont l'échéance est le jour même (compte 1) : 4 cartes, et non 3.
+    expect(first.lines).toEqual(['Des règles d’échéance ont agi sur 4 cartes.']);
     expect(await labelsOf(w, today)).toEqual([w.urgent]);
     expect((await w.app.call('comment.list', { itemId: soon })).comments.map((x) => x.text)).toEqual(['À relancer']);
     expect(await columnOfCard(w, late)).toBe(w.fait);
     expect(await labelsOf(w, none)).toEqual([]);
-    expect(runsOf(w.app).map((r) => [r.rule, r.card, r.status])).toEqual([[a, today, 'done'], [b, soon, 'done'], [c, late, 'done']]);
-    expect(firedOf(w.app).map((f) => [f.rule, f.card, f.fire_key])).toEqual([[a, today, `${TODAY}:today`], [b, soon, '2026-03-12:in3'], [c, late, '2026-03-01:overdue']]);
+    expect(runsOf(w.app).map((r) => [r.rule, r.card, r.status])).toEqual([[a, today, 'done'], [b, today, 'done'], [b, soon, 'done'], [c, late, 'done']]);
+    expect(firedOf(w.app).map((f) => [f.rule, f.card, f.fire_key])).toEqual([[a, today, `${TODAY}:today`], [b, today, `${TODAY}:in3`], [b, soon, '2026-03-12:in3'], [c, late, '2026-03-01:overdue']]);
     // Une ligne par exécution sur la carte (sans nom), une ligne de la règle (avec nom) : celles de T12a, rien de plus.
-    expect(eventsOf(w.app, 'rules.fired')).toHaveLength(3);
-    expect(eventsOf(w.app, 'rules.applied').map((e) => JSON.parse(e.data).Règle).sort()).toEqual(['Aujourd’hui', 'Bientôt', 'En retard']);
+    expect(eventsOf(w.app, 'rules.fired')).toHaveLength(4);
+    expect(eventsOf(w.app, 'rules.applied').map((e) => JSON.parse(e.data).Règle).sort()).toEqual(['Aujourd’hui', 'Bientôt', 'Bientôt', 'En retard']);
     // Deuxième tour, même jour : rien, et aucun appel d'écriture ou de réclamation.
     const s = spy(w.app);
     const second = await tour(w, { call: s.call });
     expect(second).toEqual({ lines: [], wrote: false });
-    for (const m of ['rule.claimFired', 'rule.begin', 'rule.finish', 'board.placeCard', 'label.attach', 'comment.add']) expect(s.count(m), m).toBe(0);
-    expect(runsOf(w.app)).toHaveLength(3);
-    expect(firedOf(w.app)).toHaveLength(3);
+    for (const m of ['rule.begin', 'rule.finish', 'board.placeCard', 'label.attach', 'comment.add']) expect(s.count(m), m).toBe(0);
+    // CAL-d (PD-2) : l'écran ne connaît pas le jour de création de la règle ; pour la carte déjà en retard il demande, et le serveur refuse (la règle « Bientôt »
+    // a été créée après l'échéance du 1er mars). Cette seule réclamation refusée, sans marque ni ligne (Demande 25 : `createdAt` dans `RuleRecord`).
+    expect(s.count('rule.claimFired')).toBeLessThanOrEqual(1);
+    expect(runsOf(w.app)).toHaveLength(4);
+    expect(firedOf(w.app)).toHaveLength(4);
   }, 300_000);
 
   it('un autre jour, la marque tient encore : « dans 3 jours ou moins » n’agit pas une seconde fois quand l’échéance se rapproche', async () => {

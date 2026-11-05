@@ -16,6 +16,7 @@ import {
   validateRuleSpec,
   type DueTrigger,
 } from '../../src/core/domain/automation-rules';
+import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { ruleSentence, skippedSummary, RULE_SUMMARY, WHEN_CHOICES, type NameLookup } from '../../src/core/domain/automation-rule-text';
 
 const TODAY = '2026-03-10';
@@ -24,20 +25,33 @@ const TODAY_T: DueTrigger = { kind: 'dueToday' };
 const OVER: DueTrigger = { kind: 'overdue' };
 const COL = '00000000-0000-4000-8000-0000000000a1';
 
-describe('T12c : seuils', () => {
-  it('« dans N jours ou moins » : de demain à dans N jours, bornes comprises ; aujourd’hui et le passé ne sont pas « dans N jours »', () => {
-    expect(dueMatches(IN(3), '2026-03-10', TODAY)).toBe(false);
-    expect(dueMatches(IN(3), '2026-03-11', TODAY)).toBe(true);
-    expect(dueMatches(IN(3), '2026-03-13', TODAY)).toBe(true);
-    expect(dueMatches(IN(3), '2026-03-14', TODAY)).toBe(false);
-    expect(dueMatches(IN(3), '2026-03-09', TODAY)).toBe(false);
+// CAL-d (D-132 (1), PD-1 à PD-4) : « dans N jours ou moins » compte les jours de travail, le jour même et le jour d'échéance compris. Le mardi 10 mars 2026,
+// lundi à vendredi, sans férié : le calendrier est explicite (jamais « celui du jour »).
+const CAL = calendarFor(null, { team: null, people: [], project: null }, { asOf: TODAY }).calendar;
+const WORK = { cal: CAL };
+
+describe('T12c : seuils (en jours de travail, CAL-d)', () => {
+  it('« dans N jours ou moins » : jours de travail de aujourd’hui à l’échéance, bornes comprises ; l’échéance du jour compte 1 (PD-3) ; sans calendrier, la règle n’agit pas (PD-4)', () => {
+    expect(dueMatches(IN(3), '2026-03-10', TODAY, WORK)).toBe(true); // compte 1
+    expect(dueMatches(IN(3), '2026-03-11', TODAY, WORK)).toBe(true); // compte 2
+    expect(dueMatches(IN(3), '2026-03-12', TODAY, WORK)).toBe(true); // compte 3 : mardi, mercredi, jeudi
+    expect(dueMatches(IN(3), '2026-03-13', TODAY, WORK)).toBe(false); // compte 4
+    expect(dueMatches(IN(3), '2026-03-12', TODAY)).toBe(false);
+    expect(dueMatches(IN(3), '2026-03-12', TODAY, { cal: null })).toBe(false);
   });
-  it('N = 1 : seulement demain ; N = 30 : jusqu’à dans 30 jours, mois et fin d’année franchis', () => {
-    expect(dueMatches(IN(1), '2026-03-11', TODAY)).toBe(true);
-    expect(dueMatches(IN(1), '2026-03-12', TODAY)).toBe(false);
-    expect(dueMatches(IN(30), '2026-04-09', TODAY)).toBe(true);
-    expect(dueMatches(IN(30), '2026-04-10', TODAY)).toBe(false);
-    expect(dueMatches(IN(30), '2027-01-05', '2026-12-31')).toBe(true);
+  it('le passé : agit si la règle existait avant l’échéance (PD-2), jamais sinon', () => {
+    expect(dueMatches(IN(3), '2026-03-09', TODAY, { ...WORK, ruleFrom: '2026-03-01' })).toBe(true);
+    expect(dueMatches(IN(3), '2026-03-09', TODAY, { ...WORK, ruleFrom: '2026-03-10' })).toBe(false);
+  });
+  it('N = 1 : le jour d’échéance travaillé seulement ; N = 30 : 30 jours de travail, mois et fin d’année franchis', () => {
+    expect(dueMatches(IN(1), '2026-03-10', TODAY, WORK)).toBe(true);
+    expect(dueMatches(IN(1), '2026-03-11', TODAY, WORK)).toBe(false);
+    // Comptés à la main du mardi 10 mars : 4 + 5 + 5 + 5 (jusqu'au vendredi 3 avril) + 4 (le lundi de Pâques 6 avril est férié) + 5 = 28 au vendredi 17 avril.
+    expect(dueMatches(IN(30), '2026-04-21', TODAY, WORK)).toBe(true); // mardi 21 avril : 30e jour de travail
+    expect(dueMatches(IN(30), '2026-04-22', TODAY, WORK)).toBe(false);
+    const NEW_YEAR = calendarFor(null, { team: null, people: [], project: null }, { asOf: '2026-12-31' }).calendar;
+    expect(dueMatches(IN(2), '2027-01-04', '2026-12-31', { cal: NEW_YEAR })).toBe(true); // jeudi 31, lundi 4 (le vendredi 1er janvier est férié, le week-end ne compte pas)
+    expect(dueMatches(IN(1), '2027-01-04', '2026-12-31', { cal: NEW_YEAR })).toBe(false);
   });
   it('« aujourd’hui » et « dépassée »', () => {
     expect(dueMatches(TODAY_T, '2026-03-10', TODAY)).toBe(true);
@@ -48,11 +62,12 @@ describe('T12c : seuils', () => {
     expect(dueMatches(OVER, '2020-01-01', TODAY)).toBe(true);
   });
   it('une carte sans échéance, ou à échéance illisible, ne correspond jamais', () => {
-    for (const t of [IN(3), TODAY_T, OVER]) for (const due of [null, undefined, '', 'demain', '2026-02-30', 20260310, {}, []]) expect(dueMatches(t, due, TODAY), `${t.kind} ${String(due)}`).toBe(false);
+    for (const t of [IN(3), TODAY_T, OVER]) for (const due of [null, undefined, '', 'demain', '2026-02-30', 20260310, {}, []]) expect(dueMatches(t, due, TODAY, WORK), `${t.kind} ${String(due)}`).toBe(false);
     expect(dueMatches(OVER, '2026-03-09', 'pas-un-jour')).toBe(false);
   });
-  it('le jour de la semaine et le fuseau n’y changent rien : seules des dates civiles sont comparées', () => {
-    for (const d of ['2026-03-08', '2026-03-09', '2026-03-10', '2026-03-11']) expect(dueMatches(IN(2), '2026-03-12', d)).toBe(d === '2026-03-10' || d === '2026-03-11');
+  it('le fuseau n’y change rien : seules des dates civiles sont comparées ; « dans 2 jours » selon le jour de la semaine (sept jours)', () => {
+    // Échéance le jeudi 12 mars : lundi 9 (4), mardi 10 (3), mercredi 11 (2) → seuls mercredi et jeudi agissent pour N = 2 ; le samedi 14 est après l'échéance.
+    for (const [d, want] of [['2026-03-08', false], ['2026-03-09', false], ['2026-03-10', false], ['2026-03-11', true], ['2026-03-12', true]] as const) expect(dueMatches(IN(2), '2026-03-12', d, WORK), d).toBe(want);
   });
 });
 
