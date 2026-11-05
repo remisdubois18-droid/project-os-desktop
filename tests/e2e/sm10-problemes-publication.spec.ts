@@ -211,3 +211,28 @@ test('relance — constat 5 : un bloquant de la barre de publication ne s’acco
   await expect(page.getByRole('region', { name: 'Validation de la méthode' })).not.toContainText('aucune erreur bloquante');
   await app.close();
 });
+
+test('relance — constat 6 : un problème du jalon de clôture mène à l’onglet des étapes, focus dans la carte de clôture', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  const key = 'user.cloture';
+  const def = buildGuidedDraft({ ...emptyAnswers(), name: 'Méthode Clôture', genres: ['action'], views: ['list', 'kanban'] }) as MethodDefinition;
+  const views = def.views.map((v) => (v.kind === 'list' ? { ...v, columns: [] } : v));
+  const closure = {
+    checks: [{ kind: 'project' as const, message: 'Budget respecté', condition: { op: 'gt' as const, field: 'budget_test', value: 100 } }],
+  };
+  await api(page, 'methods.createDraft', { key, version: '1.0.0', name: 'Méthode Clôture' });
+  await api(page, 'methods.updateDraft', {
+    key,
+    version: '1.0.0',
+    definition: { ...def, views, key, version: '1.0.0', projectFields: [...(def.projectFields ?? []), { key: 'budget_test', label: 'Budget', type: 'number', min: 0, max: 10 }], closure },
+  });
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Clôture » v1.0.0' }).click();
+  const item = summary(page).getByRole('listitem').filter({ hasText: 'Budget respecté' });
+  await expect(item).toBeVisible();
+  await item.getByRole('button').click();
+  await expect(page.getByRole('tab', { name: /Étapes|Phases/ })).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => focusedId(page)).toMatch(/^studio-closure/);
+  await app.close();
+});
