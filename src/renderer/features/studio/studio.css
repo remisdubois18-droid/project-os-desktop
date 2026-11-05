@@ -101,3 +101,31 @@
 /* Tableau de bord composé (UC-08, écart EC-13). */
 .studio-dashboard-item { border-bottom: 1px solid var(--border); padding: 6px 0; }
 .studio-dashboard-fields { margin: 4px 0 6px 12px; }
+
+/* SM-09 — Frise des étapes (§16) et panneau d'étape (§17). Horizontale ; verticale en fenêtre étroite ; jamais de défilement horizontal de la page. */
+.studio-frise { margin: 0 0 12px; }
+.studio-frise-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 4px; align-items: center; }
+.studio-frise-step { display: flex; align-items: center; max-width: 100%; }
+.studio-frise-step:not(:last-child)::after { content: '→'; color: var(--muted); margin: 0 4px; }
+.studio-frise-button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px; padding: 6px 14px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.studio-frise-button:hover { background: var(--primary-soft); }
+.studio-frise-button[aria-current='step'] { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 650; }
+.studio-frise-step[draggable='true'] { cursor: grab; }
+.studio-frise-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.studio-frise-selected-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.studio-undo { margin: 0 0 12px; }
+.studio-step-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px 12px; margin: 0 0 12px; }
+.studio-step-panel h2 { margin-top: 0; }
+.studio-step-panel h2:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.studio-step-panel h3 { margin: 12px 0 4px; font-size: 1rem; }
+.studio-step-panel ul { margin: 0; padding-left: 20px; }
+.studio-more { margin: 0 0 12px; }
+.studio-more > summary, .studio-reglages > summary { cursor: pointer; font-weight: 600; padding: 6px 2px; width: fit-content; }
+.studio-reglages { margin: 4px 0 0 16px; }
+#studio-settings { width: 100%; }
+@media (max-width: 700px) {
+  .studio-frise-list { flex-direction: column; align-items: stretch; }
+  .studio-frise-step { display: block; }
+  .studio-frise-step:not(:last-child)::after { content: '↓'; display: block; text-align: center; margin: 2px 0 0; }
+  .studio-frise-button { width: 100%; border-radius: var(--radius); }
+}

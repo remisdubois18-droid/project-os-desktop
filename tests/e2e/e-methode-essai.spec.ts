@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { buildGuidedDraft, emptyAnswers, type GuidedAnswers } from '../../src/core/studio/guided';
 import { launch, sandbox, shot } from './app';
+import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -140,6 +141,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
   await expect(publish).toContainText('La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ni supprimée (on peut seulement la mettre de côté pour qu’elle ne soit plus proposée) ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.');
   await expect(publish.getByTestId('trial-reminder')).toHaveCount(0);
   await publish.getByRole('button', { name: 'Annuler' }).click();
+  await ouvrirReglagesDetailles(page);
   await page.getByLabel('Description', { exact: true }).fill('Pour le chantier de la place.');
   await page.getByRole('button', { name: 'Publier…' }).click();
   await expect(publish.getByTestId('trial-reminder')).toContainText('Vous n’avez pas encore essayé cette méthode telle qu’elle est maintenant.');
