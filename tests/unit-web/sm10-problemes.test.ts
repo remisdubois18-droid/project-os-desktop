@@ -12,7 +12,9 @@ import type { Problem } from '../../src/core/studio/issue-text';
 import mainSource from '../../src/main/main.ts?raw';
 import preloadSource from '../../src/preload/preload.ts?raw';
 import draftEditorSource from '../../src/renderer/features/studio/DraftEditor.tsx?raw';
-import cssSource from '../../src/renderer/features/studio/studio.css?raw';
+import { readFileSync } from 'node:fs';
+
+const cssSource = readFileSync(new URL('../../src/renderer/features/studio/studio.css', import.meta.url), 'utf8');
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
@@ -61,8 +63,8 @@ describe('liste des problèmes (ProblemSummary)', () => {
     expect(text).not.toMatch(/⛔|⚠/);
   });
   it('l’icône est un élément masqué aux lecteurs d’écran, vide dans le DOM (affichée par le style)', () => {
-    expect(html.match(/<span[^>]*aria-hidden="true"[^>]*data-icon="⛔"[^>]*><\/span>/g)?.length ?? html.match(/<span[^>]*data-icon="⛔"[^>]*aria-hidden="true"[^>]*><\/span>/g)?.length).toBe(1);
-    expect((html.match(/data-icon="⚠"/g) ?? []).length).toBe(5);
+    expect((html.match(/<span[^>]*aria-hidden="true"[^>]*data-icon="⛔"[^>]*><\/span>/g) ?? []).length).toBe(1);
+    expect((html.match(/<span[^>]*aria-hidden="true"[^>]*data-icon="⚠"[^>]*><\/span>/g) ?? []).length).toBe(5);
     expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/⛔|⚠/);
     expect(cssSource).toMatch(/content:\s*attr\(data-icon\)/);
   });

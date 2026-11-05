@@ -4,6 +4,7 @@
  * confirmer, impact documentaire à confirmer.
  */
 import { useState } from 'react';
+import { blockedPublishSentence, problemsFromReports, publishButtonLabel, SEE_PROBLEM_LABEL, type Problem } from '../../../core/studio/issue-text';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { BindingIssue } from '../../../core/contracts/api/documents';
@@ -62,9 +63,11 @@ export function PublishDialog({
   busy,
   error,
   reminder,
+  canPublish = true,
   onCancel,
   onConfirm,
   onTryFirst,
+  onGoToProblem,
 }: {
   def: MethodDefinition;
   issues: Issue[];
@@ -77,13 +80,17 @@ export function PublishDialog({
   reminder: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Droit de publier (SM-10, ARB-I-11) : sans lui, le bouton de publication est absent, jamais grisé. */
+  canPublish?: boolean;
   /** Ferme ce dialogue puis ouvre l'essai. */
   onTryFirst: () => void;
+  /** Ferme ce dialogue puis met au point l'élément du problème (E11 : « Voir le problème »). */
+  onGoToProblem?: (problem: Problem) => void;
 }) {
-  const [acknowledged, setAcknowledged] = useState(false);
   const [docsAcknowledged, setDocsAcknowledged] = useState(false);
   const warnings = report?.findings.filter((f) => f.severity === 'warning') ?? [];
   const blocked = issues.length > 0;
+  const blocking = problemsFromReports(issues, []);
   // Publication possible après confirmation explicite si des modèles cassent ou si l'impact n'a pas pu être vérifié.
   const docsAtRisk = impactError !== null || (impact ?? []).some((t) => t.issues.length > 0);
   const docsPending = impact === null && impactError === null;
@@ -95,9 +102,11 @@ export function PublishDialog({
       footer={
         <>
           <Button onClick={onCancel}>Annuler</Button>
-          <Button variant="primary" disabled={busy || blocked || docsPending || (warnings.length > 0 && !acknowledged) || (docsAtRisk && !docsAcknowledged)} onClick={onConfirm}>
-            Publier définitivement la version {def.version}
-          </Button>
+          {canPublish && (
+            <Button variant="primary" disabled={busy || blocked || docsPending || (docsAtRisk && !docsAcknowledged)} onClick={onConfirm}>
+              {publishButtonLabel(def.version, warnings.length)}
+            </Button>
+          )}
         </>
       }
     >
@@ -117,10 +126,17 @@ export function PublishDialog({
       )}
       {blocked ? (
         <div className="banner banner-error" role="alert">
-          <strong>Publication impossible : {issues.length} erreur(s) de validation à corriger.</strong>
+          <p className="studio-publish-blocked">
+            <strong>{blockedPublishSentence(blocking.length)}</strong>
+            {onGoToProblem && (
+              <Button size="sm" onClick={() => onGoToProblem(blocking[0]!)}>
+                {SEE_PROBLEM_LABEL}
+              </Button>
+            )}
+          </p>
           <ul>
-            {issues.map((i, n) => (
-              <li key={n}>{i.message}</li>
+            {blocking.map((p, n) => (
+              <li key={n}>{p.message}</li>
             ))}
           </ul>
         </div>
@@ -129,12 +145,10 @@ export function PublishDialog({
       )}
       {!blocked && warnings.length > 0 && (
         <>
-          <p>La simulation signale {warnings.length} alerte(s) :</p>
+          <p>
+            La simulation signale {warnings.length} {warnings.length > 1 ? 'points à vérifier' : 'point à vérifier'} ; le bouton de publication le rappelle :
+          </p>
           <FindingsList findings={warnings} />
-          <label className="checkbox">
-            <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
-            J’ai pris connaissance de ces alertes et je confirme la publication
-          </label>
         </>
       )}
       {!blocked && warnings.length === 0 && <p>Simulation : aucune alerte.</p>}

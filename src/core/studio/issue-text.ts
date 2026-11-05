@@ -1,0 +1,129 @@
+/**
+ * Textes des problèmes d'une méthode (SM-10 ; §22, ARB-I-28, ARB-I-11) : fonctions pures, sans écran.
+ *
+ * - Un *problème* est soit **bloquant** (rapport de validation du noyau : structure, blocs de modules, barre de publication),
+ *   soit **à vérifier** (alerte de simulation de gravité `warning` ; les informations ne comptent pas, comme avant).
+ * - Les messages de validation de la bibliothèque de schémas (zod) sont en anglais et citent des chemins techniques :
+ *   `translateIssueMessage` les remplace par une phrase française, sans chemin ni clé. Un message déjà en français reste tel quel.
+ * - Le comptage et le bouton de publication suivent ARB-I-28 et ARB-I-11 au signe près ; jamais « (s) ».
+ */
+import type { Issue } from '../contracts/errors';
+import type { SimulationFinding } from './simulation';
+
+export type ProblemSeverity = 'blocking' | 'check';
+/** Ce que le problème désigne : le bouton « Aller à … » en dépend. */
+export type ProblemTarget = 'step' | 'document' | 'point' | 'rule' | 'element';
+
+export interface Problem {
+  severity: ProblemSeverity;
+  message: string;
+  /** Chemin dans la définition (même notation que la validation), pour mettre l'élément au point. Jamais affiché. */
+  path?: string;
+  target?: ProblemTarget;
+}
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
+
+/** Zone de la méthode d'un chemin, en clair (ou rien) : « étapes », « vues », « champs du projet »… */
+const AREAS: Record<string, string> = {
+  phases: 'étapes',
+  views: 'vues',
+  projectFields: 'champs du projet',
+  objectTypes: 'types d’éléments',
+  dashboard: 'tableau de bord',
+  modules: 'modules',
+  name: 'nom',
+  description: 'description',
+  version: 'version',
+};
+
+function areaOf(path: string | undefined): string | null {
+  const first = (path ?? '').split(/[.[]/)[0] ?? '';
+  return AREAS[first] ?? null;
+}
+
+const ENGLISH = /(^|\W)(invalid|expected|received|undefined|too small|too big|unrecognized|input|option|required|must)(\W|$)/i;
+
+/**
+ * Message de validation en français, sans chemin ni clé. Les formes connues de la bibliothèque de schémas reçoivent une
+ * phrase propre ; toute autre phrase anglaise reçoit une phrase générale, jamais le texte brut.
+ */
+export function translateIssueMessage(message: string, path?: string): string {
+  if (!ENGLISH.test(message)) return message;
+  const area = areaOf(path);
+  const where = area ? ` (${area})` : '';
+  if (/received undefined/i.test(message)) return `Une information obligatoire est absente${where}.`;
+  if (/^Invalid option/i.test(message)) return `Le choix indiqué n’est pas l’un de ceux qui sont proposés${where}.`;
+  if (/^Too small/i.test(message)) return `Une valeur est trop courte ou vide${where}.`;
+  if (/^Too big/i.test(message)) return `Une valeur est trop longue ou trop grande${where}.`;
+  if (/^Unrecognized key/i.test(message)) return `Un élément inconnu a été trouvé${where}.`;
+  if (/^Invalid input: expected ["\d]/i.test(message)) return `Le format de la méthode n’est pas reconnu${where}.`;
+  if (/^Invalid input: expected \w+, received \w+/i.test(message)) return `Une valeur n’a pas la forme attendue${where}.`;
+  return `Une valeur de la méthode n’est pas valide${where}.`;
+}
+
+/** Cible d'un problème déduite du chemin quand l'appelant ne la donne pas. */
+export function targetOfPath(path: string | undefined): ProblemTarget {
+  const first = (path ?? '').split(/[.[]/)[0] ?? '';
+  if (first === 'phases') return 'step';
+  if (first === 'documents') return 'document';
+  return 'element';
+}
+
+export function targetOfProblem(p: Problem): ProblemTarget {
+  return p.target ?? targetOfPath(p.path);
+}
+
+/** Libellé du bouton qui mène à l'élément (E09). */
+export function goLabel(target: ProblemTarget): string {
+  switch (target) {
+    case 'step':
+      return 'Aller à l’étape';
+    case 'document':
+      return 'Aller au document';
+    case 'point':
+      return 'Aller au point de validation';
+    case 'rule':
+      return 'Aller à la règle de la méthode';
+    default:
+      return 'Aller à l’élément';
+  }
+}
+
+/** Problèmes d'une méthode : validation (bloquants) puis alertes de simulation (à vérifier). Les informations ne comptent pas. */
+export function problemsFromReports(issues: Issue[], findings: SimulationFinding[]): Problem[] {
+  return [
+    ...issues.map((i): Problem => ({ severity: 'blocking', message: translateIssueMessage(i.message, i.path), ...(i.path ? { path: i.path } : {}), target: targetOfPath(i.path) })),
+    ...findings
+      .filter((f) => f.severity === 'warning')
+      .map((f): Problem => ({ severity: 'check', message: f.message, path: f.path, target: targetOfPath(f.path) })),
+  ];
+}
+
+export function countProblems(problems: Problem[]): { total: number; blocking: number; check: number } {
+  const blocking = problems.filter((p) => p.severity === 'blocking').length;
+  return { total: problems.length, blocking, check: problems.length - blocking };
+}
+
+/** « 6 problèmes détectés : 1 bloquant, 5 à vérifier » (ARB-I-28). */
+export function problemsSentence(problems: Problem[]): string {
+  const { total, blocking, check } = countProblems(problems);
+  if (total === 0) return 'Aucun problème détecté.';
+  return `${plural(total, 'problème détecté', 'problèmes détectés')} : ${plural(blocking, 'bloquant', 'bloquants')}, ${check} à vérifier`;
+}
+
+/** « Vérifier la méthode (6 problèmes) » (E05). */
+export function reviewButtonLabel(problems: Problem[]): string {
+  const { total } = countProblems(problems);
+  return total === 0 ? 'Vérifier la méthode' : `Vérifier la méthode (${plural(total, 'problème', 'problèmes')})`;
+}
+
+/** Bouton de publication (ARB-I-11) : il remplace la case « J’ai pris connaissance… ». */
+export function publishButtonLabel(version: string, toCheck: number): string {
+  const base = `Publier définitivement la version ${version}`;
+  return toCheck > 0 ? `${base} malgré ${plural(toCheck, 'point', 'points')} à vérifier` : base;
+}
+
+export const BLOCKED_PUBLISH_SENTENCE = 'Corrigez le problème bloquant avant de publier.';
+export const blockedPublishSentence = (blocking: number): string => (blocking > 1 ? 'Corrigez les problèmes bloquants avant de publier.' : BLOCKED_PUBLISH_SENTENCE);
+export const SEE_PROBLEM_LABEL = 'Voir le problème';
