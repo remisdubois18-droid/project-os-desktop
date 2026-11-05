@@ -49,7 +49,12 @@ async function start(s: Sandbox) {
 
 const closeMainWindow = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
 const summary = (page: Page) => page.getByRole('region', { name: 'Problèmes de la méthode' });
-const focusedId = (page: Page) => page.evaluate(() => (document.activeElement?.closest('[id^="studio-"]') as HTMLElement | null)?.id ?? document.activeElement?.id ?? '');
+type Doc = { activeElement: { id: string; closest(selector: string): { id: string } | null } | null };
+const focusedId = (page: Page) =>
+  page.evaluate(() => {
+    const d = (globalThis as unknown as { document: Doc }).document;
+    return d.activeElement?.closest('[id^="studio-"]')?.id ?? d.activeElement?.id ?? '';
+  });
 
 test('un problème est un bouton : l’élément prend le focus ; publier malgré les points à vérifier par le bouton, sans case', async () => {
   const s = sandbox();

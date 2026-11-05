@@ -95,12 +95,14 @@ describe('confirmation d’abandon : une seule constante, reprise partout', () =
     expect(trialPanelSource).not.toMatch(/deleteDraft/);
   });
   it('le nom du bouton de publication et le mot « irréversible » ne changent pas (14 essais e2e les cliquent)', () => {
-    // SM-10 : la fenêtre de publication est extraite dans PublishDialog.tsx (même texte) ; DraftEditor.tsx garde la barre de validation.
-    expect(publishDialogSource).toContain('Publier définitivement la version {def.version}');
+    // SM-10 : la fenêtre de publication vit dans PublishDialog.tsx ; son bouton garde « Publier définitivement la version ‹v› »
+    // (ARB-I-11, `publishButtonLabel`, testé dans tests/unit/sm10-issue-text.test.ts) et la liste « erreur(s) de validation »
+    // est remplacée par la liste des problèmes d'ARB-I-28 (`ProblemSummary`).
+    expect(publishDialogSource).toContain('publishButtonLabel(def.version');
     expect(publishDialogSource).toContain('PUBLISH_PARTS.strong');
-    expect(draftEditorSource).toContain('Validation : aucune erreur bloquante. Simulation : ');
+    expect(draftEditorSource).toContain('Validation : aucune erreur bloquante.');
     expect(publishDialogSource).toContain('Simulation : aucune alerte.');
-    expect(draftEditorSource).toContain('erreur(s) de validation');
+    expect(draftEditorSource).toContain('ProblemSummary');
   });
 });
 

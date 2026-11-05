@@ -10,6 +10,8 @@ import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { canonicalJson } from '../../../core/domain/canonical';
+import { problemsFromReports, type Problem } from '../../../core/studio/issue-text';
+import { answerClose, registerClosePresenter } from '../../components/leave-guard';
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
 import type { ApiParams } from '../../../core/contracts/api';
@@ -22,13 +24,14 @@ import { projectLayoutType, withProjectFields, withProjectForm } from '../../../
 import { FieldsEditor } from './FieldsEditor';
 import { decisionFor, isAllowed } from '../../components/permissions';
 import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, type RemovedStep } from '../../../core/studio/editing';
-import { ABANDON_LABEL, abandonConfirm, FRISE, MOTS, needsTrialReminder, publishErrorMessage, TRY_LABEL, triedMark } from './mots-methodes';
+import { ABANDON_LABEL, abandonConfirm, FRISE, MOTS, needsTrialReminder, publishErrorMessage, PUBLISH_FORBIDDEN, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
 import { ModulesEditor } from './ModulesEditor';
 import { FindingsList, Sandbox } from './SimulationPanel';
 import { PublishDialog, type TemplateImpact } from './PublishDialog';
+import { ProblemSummary } from './ProblemSummary';
 import { TypesEditor } from './TypesEditor';
 import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
@@ -72,7 +75,7 @@ export async function writeDraft(params: ApiParams<'methods.updateDraft'>): Prom
   return callFor(decision.account, 'methods.updateDraft', params);
 }
 
-/** Seule confirmation de sortie de l'éditeur : « Retour au catalogue » et garde de sortie de la navigation (U-11). */
+/** Seule confirmation de sortie de l'éditeur : « Retour aux méthodes » et garde de sortie de la navigation (U-11). */
 export const LEAVE_DRAFT_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?';
 
 /** Vrai si l'on peut quitter l'éditeur : brouillon non modifié (aucun dialogue), ou perte acceptée par la personne. */
@@ -81,21 +84,6 @@ export function confirmLeaveDraft(dirty: boolean): boolean {
 }
 
 export { PublishDialog } from './PublishDialog';
-
-export function IssuesList({ issues, onNavigate }: { issues: Issue[]; onNavigate: (path: string | undefined) => void }) {
-  return (
-    <ul className="studio-issues">
-      {issues.map((issue, i) => (
-        <li key={i}>
-          <button type="button" className="link-button" onClick={() => onNavigate(issue.path)}>
-            {issue.message}
-          </button>
-          {issue.path && <span className="muted small"> ({issue.path})</span>}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export function DraftEditor({
   methodKey,
@@ -137,6 +125,12 @@ export function DraftEditor({
   const pendingFocus = useRef<string[] | null>(null);
   // Frise des étapes (SM-09) : étape choisie, annonce, mises au point demandées, retrait annulable, clés des autres versions.
   const canEdit = useQuery(async () => (await decisionFor('methods.updateDraft')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  // Publier (SM-10, ARB-I-11) : droit lu sans trace ; sans lui, « Publier… » et le bouton de la fenêtre sont absents.
+  const canPublish = useQuery(async () => (await decisionFor('methods.publish')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  // Fermeture de la fenêtre (SM-10, ARB-R-17) : dialogue à trois choix, ouvert quand le processus principal le demande.
+  const [closeAsk, setCloseAsk] = useState(false);
+  const dirtyRef = useRef(false);
+  const saveRef = useRef<() => Promise<boolean>>(async () => false);
   const [selectedStep, setSelectedStep] = useState<string | null>(null);
   const [announcement, setAnnouncementText] = useState('');
   const [announcementId, setAnnouncementId] = useState(0);
@@ -156,11 +150,16 @@ export function DraftEditor({
   const [showMore, setShowMore] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   // Brouillon modifié : définition affichée différente de la dernière enregistrée. Seul critère de la confirmation de
-  // sortie, pour « Retour au catalogue » comme pour la garde de sortie.
+  // sortie, pour « Retour aux méthodes » comme pour la garde de sortie.
   const dirty = def !== null && canonicalJson(def) !== saved;
+  dirtyRef.current = dirty;
+
+  // Garde de fermeture : tant que cet éditeur est affiché, une fermeture de la fenêtre avec un brouillon modifié ouvre le
+  // dialogue ; sans modification, la fenêtre se ferme directement (leave-guard.ts répond sans rien demander).
+  useEffect(() => registerClosePresenter({ dirty: () => dirtyRef.current, ask: () => setCloseAsk(true) }), []);
 
   // Garde de sortie (U-11, MC71-UA-5) : le cadre de l'espace la consulte avant d'ouvrir une autre rubrique, un projet ou
-  // une entrée du cadre, et au nouveau clic sur « Méthodes ». Même confirmation que « Retour au catalogue ». Retirée au
+  // une entrée du cadre, et au nouveau clic sur « Méthodes ». Même confirmation que « Retour aux méthodes ». Retirée au
   // démontage de l'éditeur (retour au catalogue, publication, sortie). Contexte lu sans l'exiger (rendus isolés).
   const setLeaveGuard = useContext(NavigationContext)?.setLeaveGuard;
   useEffect(() => {
@@ -235,6 +234,8 @@ export function DraftEditor({
   });
 
   const report = useMemo(() => (def ? safeSimulate(def) : null), [def]);
+  // Une liste unique (ARB-I-28) : erreurs de validation (bloquantes) puis alertes de simulation (à vérifier).
+  const problems = useMemo(() => problemsFromReports(issues, report?.findings ?? []), [issues, report]);
   const moduleIssues = useMemo(() => issues.filter((i) => i.path?.startsWith('modules.')), [issues]);
 
   if (record.error) return <ErrorBanner error={record.error} />;
@@ -244,7 +245,7 @@ export function DraftEditor({
       <div className="banner banner-warning">
         Cette version est {STATUS_LABELS[record.data.status].toLowerCase()} : elle ne peut plus être modifiée.{' '}
         <Button size="sm" onClick={onBack}>
-          Retour au catalogue
+          Retour aux méthodes
         </Button>
       </div>
     );
@@ -258,6 +259,14 @@ export function DraftEditor({
     if (t.typeIndex !== undefined) setTypeIndex(t.typeIndex);
     if (t.workflowIndex !== undefined) setWorkflowIndex(t.workflowIndex);
     pendingFocus.current = t.ids.length > 0 ? t.ids : [`studio-tab-${t.tab}`];
+  };
+
+  /** Un problème mène à son élément : l'étape dans la frise, sinon l'onglet et le champ des réglages détaillés. */
+  const goToProblem = (problem: Problem) => {
+    const step = /^phases\[(\d+)\]$/.exec(problem.path ?? '');
+    const phase = step ? def.phases[Number(step[1])] : undefined;
+    if (phase) selectStep(phase.key);
+    else navigate(problem.path);
   };
 
   /** Conflit (stu-T5a) : relit la version actuelle (soumise au droit de lecture) et ouvre le choix. */
@@ -297,6 +306,8 @@ export function DraftEditor({
       setBusy(false);
     }
   };
+
+  saveRef.current = () => save();
 
   /**
    * Avant de publier un brouillon sans modification locale : la version enregistrée est-elle encore celle que l'écran
@@ -353,7 +364,13 @@ export function DraftEditor({
       if (dirty) {
         if (!(await save())) return;
       } else if (!(await unchangedElsewhere())) return;
-      const r = await call('methods.publish', { key: methodKey, version });
+      // Droit lu puis appel sous le compte qui l'a décidé (D-121) ; sans droit, rien n'est appelé.
+      const decision = await decisionFor('methods.publish');
+      if (decision.permission !== 'yes') {
+        setError(Object.assign(new Error(PUBLISH_FORBIDDEN), { code: 'FORBIDDEN' }) as ApiError);
+        return;
+      }
+      const r = await callFor(decision.account, 'methods.publish', { key: methodKey, version });
       toast.success(`Version ${r.version} publiée`);
       setPublishing(false);
       onPublished(r);
@@ -516,16 +533,18 @@ export function DraftEditor({
           </div>
         </div>
         <div className="create-group">
-          <Button onClick={back}>Retour au catalogue</Button>
+          <Button onClick={back}>Retour aux méthodes</Button>
           <Button variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
             Enregistrer le brouillon
           </Button>
           <Button disabled={busy} onClick={openTrial}>
             {TRY_LABEL}
           </Button>
-          <Button variant="primary" disabled={busy} onClick={() => void openPublish()}>
-            Publier…
-          </Button>
+          {canPublish && (
+            <Button variant="primary" disabled={busy} onClick={() => void openPublish()}>
+              Publier…
+            </Button>
+          )}
           {canAbandon && (
             <Button
               variant="danger"
@@ -545,34 +564,17 @@ export function DraftEditor({
       <section className={`studio-validation ${issues.length ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
         {validating && issues.length === 0 ? (
           <span className="muted">Validation en cours…</span>
-        ) : issues.length === 0 ? (
-          <span className="studio-ok">
-            Validation : aucune erreur bloquante. Simulation : {warnings === 0 ? 'aucune alerte' : `${warnings} alerte(s)`}
-            {warnings > 0 && (
-              <>
-                {' '}
-                —{' '}
-                <button type="button" className="link-button" onClick={() => goToTab('simulation')}>
-                  voir la simulation
-                </button>
-              </>
-            )}
-            .
-          </span>
         ) : (
           <>
-            {showMore && showSettings ? (
-              <>
-                <strong>{issues.length} erreur(s) de validation bloquent la publication :</strong>
-                <IssuesList issues={issues} onNavigate={navigate} />
-              </>
-            ) : (
-              <>
-                <strong>{simpleIssuesSentence(issues.length)}</strong>{' '}
-                <button type="button" className="link-button" onClick={() => navigate(issues[0]?.path)}>
-                  Voir le détail dans les réglages détaillés
-                </button>
-              </>
+            {issues.length === 0 && (
+              <span className="studio-ok">
+                Validation : aucune erreur bloquante.{problems.length === 0 ? ' Simulation : aucune alerte.' : ''}
+              </span>
+            )}
+            {problems.length > 0 && (
+              <div role="region" aria-label="Problèmes de la méthode">
+                <ProblemSummary problems={problems} onGo={goToProblem} />
+              </div>
             )}
           </>
         )}
@@ -781,10 +783,58 @@ export function DraftEditor({
           busy={busy}
           error={error}
           reminder={needsTrialReminder(def, tried)}
+          canPublish={canPublish}
           onCancel={() => setPublishing(false)}
           onConfirm={() => void publish()}
           onTryFirst={openTrial}
+          onGoToProblem={(problem) => {
+            setPublishing(false);
+            goToProblem(problem);
+          }}
         />
+      )}
+      {closeAsk && (
+        <Modal
+          title="Enregistrer les modifications avant de fermer ?"
+          onClose={() => setCloseAsk(false)}
+          footer={
+            <>
+              <Button
+                data-autofocus
+                onClick={() => {
+                  setCloseAsk(false);
+                }}
+              >
+                Annuler
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setCloseAsk(false);
+                  answerClose(true);
+                }}
+              >
+                Quitter sans enregistrer
+              </Button>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() => {
+                  void saveRef.current().then((saved) => {
+                    if (saved) {
+                      setCloseAsk(false);
+                      answerClose(true);
+                    } else setCloseAsk(false);
+                  });
+                }}
+              >
+                Enregistrer
+              </Button>
+            </>
+          }
+        >
+          <p>Ce brouillon a des modifications qui ne sont pas enregistrées. Rien n’est enregistré sans votre accord.</p>
+        </Modal>
       )}
       {trying && (
         <TrialPanel

@@ -90,3 +90,57 @@ export function focusField(id: string | null): void {
   const target = el.matches('input, textarea, select, button') ? (el as HTMLElement) : el.querySelector<HTMLElement>('input, textarea, select, button, [tabindex]');
   target?.focus();
 }
+
+/**
+ * Fermeture de la fenêtre (SM-10, ARB-R-17) : le processus principal retient la fermeture et envoie une notification sans
+ * donnée (`projectOsClose`, préchargement) ; l'écran répond `true` (fermer) ou `false` (pas maintenant). Rien n'est enregistré
+ * seul. Sans écran qui se déclare « à protéger », ou sans rien de modifié, la réponse est `true` tout de suite.
+ */
+export interface CloseBridge {
+  onRequest(listener: () => void): () => void;
+  answer(close: boolean): void;
+}
+
+/** Écran qui protège une saisie à la fermeture de la fenêtre : `dirty` dit s'il y a quelque chose à perdre, `ask` ouvre le dialogue. */
+export interface ClosePresenter {
+  dirty(): boolean;
+  ask(): void;
+}
+
+const closeBridge = (): CloseBridge | undefined => (globalThis as { projectOsClose?: CloseBridge }).projectOsClose;
+let presenter: ClosePresenter | null = null;
+
+/** Déclare l'écran qui protège sa saisie ; rend sa fonction de retrait. Un seul à la fois : le dernier déclaré. */
+export function registerClosePresenter(p: ClosePresenter): () => void {
+  presenter = p;
+  return () => {
+    if (presenter === p) presenter = null;
+  };
+}
+
+/** Réponse à la fermeture demandée : `true` ferme la fenêtre, `false` la garde. */
+export function answerClose(close: boolean): void {
+  closeBridge()?.answer(close);
+}
+
+/** Traitement d'une demande de fermeture (exporté pour l'essai). */
+export function handleCloseRequest(): void {
+  const p = presenter;
+  if (p && p.dirty()) {
+    answerClose(false);
+    p.ask();
+    return;
+  }
+  answerClose(true);
+}
+
+let closeListening = false;
+/** Installe l'écoute une seule fois, dès le chargement de l'interface. */
+export function listenWindowClose(): void {
+  if (closeListening) return;
+  const bridge = closeBridge();
+  if (!bridge) return;
+  closeListening = true;
+  bridge.onRequest(handleCloseRequest);
+}
+listenWindowClose();
