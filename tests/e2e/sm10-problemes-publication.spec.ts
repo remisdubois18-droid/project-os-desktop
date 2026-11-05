@@ -224,12 +224,29 @@ test('relance 2 — constat 1 : fenêtre réduite puis fermée avec un brouillon
   await ouvrirReglagesDetailles(page);
   await page.getByLabel('Nom de la méthode').fill('Méthode Réduite modifiée');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.minimize());
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMinimized())).toBe(true);
+  // Sous xvfb sans gestionnaire de fenêtres, `minimize()` ne change pas l'état : la fenêtre réduite est simulée sur l'instance
+  // (état « réduit » lu par `isMinimized`, appels de `restore`/`show`/`focus` comptés) — limite dite à la fiche.
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0] as unknown as Record<string, unknown> & { __calls: string[]; __min: boolean };
+    w.__calls = [];
+    w.__min = true;
+    w.isMinimized = () => w.__min;
+    const wrap = (name: string, after?: () => void) => {
+      const orig = (w[name] as (...a: unknown[]) => unknown).bind(w);
+      w[name] = (...a: unknown[]) => {
+        w.__calls.push(name);
+        after?.();
+        return orig(...a);
+      };
+    };
+    wrap('restore', () => { w.__min = false; });
+    wrap('show');
+    wrap('focus');
+  });
   await closeMainWindow(app);
   await expect(page.getByRole('dialog', { name: /enregistrer/i })).toBeVisible();
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMinimized())).toBe(false);
-  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible())).toBe(true);
+  const calls = await app.evaluate(({ BrowserWindow }) => (BrowserWindow.getAllWindows()[0] as unknown as { __calls: string[] }).__calls);
+  expect(calls).toEqual(['restore', 'show', 'focus']);
   await app.close().catch(() => undefined);
 });
 
