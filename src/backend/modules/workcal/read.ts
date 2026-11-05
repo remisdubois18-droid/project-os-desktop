@@ -7,7 +7,7 @@
 import type { Db } from '../../db/sqlite';
 import type { WorkcalPart, WorkcalPerson, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState, WorkcalTeam, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
 import { HOLIDAYS_ARE_HYPOTHESIS } from '../../../core/domain/public-holidays';
-import { calendarFor, calendarsOf, type ResolvedCalendar, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import { calendarFor, calendarsOf, type CalendarOptions, type ResolvedCalendar, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 
 export interface TeamRow {
   id: string;
@@ -167,7 +167,10 @@ export function readCalendars(db: Db): WorkcalCalendars {
   return calendarsOf(readWorkcal(db));
 }
 
-/** Calendrier résolu par le serveur pour `name` (personne → projet porté → équipe → départ). */
-export function readCalendarOf(db: Db, name: string | null | undefined): ResolvedCalendar {
-  return calendarFor(name, readCalendars(db));
+/**
+ * Calendrier résolu par le serveur pour `name` (personne → projet porté → équipe → départ). `asOf` : le jour auquel on compte (rythme en vigueur ce
+ * jour-là, Demande 21 : un seul rythme sert à toute la période comptée).
+ */
+export function readCalendarOf(db: Db, name: string | null | undefined, options: CalendarOptions = {}): ResolvedCalendar {
+  return calendarFor(name, readCalendars(db), options);
 }

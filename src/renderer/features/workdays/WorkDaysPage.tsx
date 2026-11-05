@@ -1,0 +1,261 @@
+/**
+ * Partie « Jours de travail de l'équipe » de la rubrique des jours de travail (CAL-d ; D-136 Q1, Q3, Q7, Q8, D-158) : jours de la semaine, fermetures,
+ * fériés gardés ou retirés. Tout le monde les voit ; l'Administrateur seul les change (droit lu par le crochet unique `api/workcal.ts`, puis l'écriture
+ * par `callFor` : D-121). Les règles d'échéance du tableau comptent ces jours ; les autres nombres suivront (phrase affichée).
+ */
+import { useEffect, useState } from 'react';
+import { toApiError, type ApiError } from '../../api/client';
+import { saveTeamDays, useWorkcal, type WorkcalView } from '../../api/workcal';
+import { useDirtyGuard } from '../../components/leave-guard';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { frenchHolidays } from '../../../core/domain/public-holidays';
+import { PART_LABELS, WEEKDAY_LABELS, frDate } from './people-workdays-messages';
+import {
+  TEAM_ADD_CLOSED,
+  TEAM_ALSACE_LABEL,
+  TEAM_CLOSED_HINT,
+  TEAM_CLOSED_TITLE,
+  TEAM_COMPLEX_NOTE,
+  TEAM_COPY_NOTE,
+  TEAM_DEFAULT_NOTE,
+  TEAM_HOLIDAYS_HINT,
+  TEAM_HOLIDAYS_TITLE,
+  TEAM_NONE,
+  TEAM_PHRASE,
+  TEAM_READ_ONLY,
+  TEAM_SAVED,
+  TEAM_SAVE_LABEL,
+  TEAM_SECTION_ID,
+  TEAM_TITLE,
+  TEAM_WEEK_HINT,
+  TEAM_WEEK_TITLE,
+  TEAM_YEAR_LABEL,
+  draftOfTeam,
+  emptyClosed,
+  holidayKept,
+  paramsOfTeamDraft,
+  teamDirty,
+  teamProblem,
+  toggleHoliday,
+  type TeamDraft,
+} from './workdays-messages';
+
+export interface WorkDaysViewProps {
+  view: WorkcalView;
+  draft: TeamDraft;
+  year: number;
+  busy: boolean;
+  error: { message: string } | ApiError | null;
+  problem: string | null;
+  saved: boolean;
+  onDraft(next: TeamDraft): void;
+  onYear(year: number): void;
+  onSave(): void;
+}
+
+/** Affichage seul (essayé en markup statique) : aucun appel, aucune lecture d'horloge. */
+export function WorkDaysView(p: WorkDaysViewProps) {
+  const { view, draft } = p;
+  const team = view.state.team;
+  const editable = view.canEditTeam;
+  const off = p.busy || !editable;
+  const holidays = frenchHolidays(p.year, { alsaceMoselle: draft.alsaceMoselle });
+  const years = [p.year - 1, p.year, p.year + 1, p.year + 2].filter((y, i, all) => all.indexOf(y) === i);
+  return (
+    <section className="workdays-page workdays-team" aria-labelledby="workdays-team-h" data-testid={TEAM_SECTION_ID}>
+      <h2 id="workdays-team-h" tabIndex={-1}>
+        {TEAM_TITLE}
+      </h2>
+      <p className="workdays-note" data-testid="workdays-team-phrase">
+        {TEAM_PHRASE}
+      </p>
+      {team.source === 'default' && (
+        <p className="muted" data-testid="workdays-team-default">
+          {TEAM_DEFAULT_NOTE}
+        </p>
+      )}
+      {!editable && (
+        <p className="muted" data-testid="workdays-team-readonly">
+          {TEAM_READ_ONLY}
+        </p>
+      )}
+      <p className="muted">{TEAM_COPY_NOTE}</p>
+
+      <section className="workdays-block" aria-labelledby="workdays-team-week-h" data-testid="workdays-team-week">
+        <h3 id="workdays-team-week-h">{TEAM_WEEK_TITLE}</h3>
+        <p className="muted">{TEAM_WEEK_HINT}</p>
+        {draft.weekdays === null && <p className="muted">{TEAM_COMPLEX_NOTE}</p>}
+        <div className="workdays-week" role="group" aria-label={TEAM_WEEK_TITLE}>
+          {WEEKDAY_LABELS.map((day, i) => (
+            <label key={day} className="workdays-weekday">
+              <span>{day}</span>
+              <input
+                type="checkbox"
+                aria-label={`Jour travaillé de l’équipe : ${day.toLowerCase()}`}
+                checked={draft.weekdays === null ? weekdayShown(draft, i) : draft.weekdays[i]!}
+                disabled={off || draft.weekdays === null}
+                onChange={(e) => p.onDraft({ ...draft, weekdays: draft.weekdays!.map((on, j) => (j === i ? e.target.checked : on)) })}
+              />
+            </label>
+          ))}
+        </div>
+      </section>
+
+      <section className="workdays-block" aria-labelledby="workdays-team-closed-h" data-testid="workdays-team-closed">
+        <h3 id="workdays-team-closed-h">{TEAM_CLOSED_TITLE}</h3>
+        <p className="muted">{TEAM_CLOSED_HINT}</p>
+        {draft.closed.length === 0 && <p className="muted">{TEAM_NONE}</p>}
+        <ul className="workdays-rows">
+          {draft.closed.map((s, i) => (
+            <li key={i} className="workdays-row">
+              <label>
+                <span>Du</span>{' '}
+                <input type="date" aria-label={`Fermeture de l’équipe : début ${i + 1}`} value={s.from} disabled={off} onChange={(e) => p.onDraft({ ...draft, closed: replace(draft.closed, i, { ...s, from: e.target.value }) })} />
+              </label>
+              <label>
+                <span>au</span>{' '}
+                <input type="date" aria-label={`Fermeture de l’équipe : fin ${i + 1}`} value={s.to} disabled={off} onChange={(e) => p.onDraft({ ...draft, closed: replace(draft.closed, i, { ...s, to: e.target.value }) })} />
+              </label>
+              <label>
+                <span className="sr-only">Partie de la journée</span>
+                <select aria-label={`Fermeture de l’équipe : partie ${i + 1}`} value={s.part} disabled={off} onChange={(e) => p.onDraft({ ...draft, closed: replace(draft.closed, i, { ...s, part: e.target.value as typeof s.part }) })}>
+                  {(Object.keys(PART_LABELS) as (keyof typeof PART_LABELS)[]).map((k) => (
+                    <option key={k} value={k}>
+                      {PART_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button size="sm" disabled={off} aria-label={`Fermeture de l’équipe : retirer la ligne ${i + 1}`} onClick={() => p.onDraft({ ...draft, closed: draft.closed.filter((_, j) => j !== i) })}>
+                Retirer
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <Button size="sm" disabled={off} onClick={() => p.onDraft({ ...draft, closed: [...draft.closed, emptyClosed()] })}>
+          {TEAM_ADD_CLOSED}
+        </Button>
+      </section>
+
+      <section className="workdays-block" aria-labelledby="workdays-team-holidays-h" data-testid="workdays-team-holidays">
+        <h3 id="workdays-team-holidays-h">{TEAM_HOLIDAYS_TITLE}</h3>
+        <p className="muted">{TEAM_HOLIDAYS_HINT}</p>
+        <div className="workdays-pick">
+          <label>
+            <span>{TEAM_YEAR_LABEL}</span>{' '}
+            <select aria-label={TEAM_YEAR_LABEL} value={p.year} onChange={(e) => p.onYear(Number(e.target.value))}>
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" aria-label="Alsace-Moselle" checked={draft.alsaceMoselle} disabled={off} onChange={(e) => p.onDraft({ ...draft, alsaceMoselle: e.target.checked })} /> <span>{TEAM_ALSACE_LABEL}</span>
+          </label>
+        </div>
+        <ul className="workdays-rows">
+          {holidays.map((h) => (
+            <li key={h.key} className="workdays-row">
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label={`Férié gardé : ${h.label} ${p.year}`}
+                  checked={holidayKept(draft, p.year, h.key)}
+                  disabled={off}
+                  onChange={(e) => p.onDraft(toggleHoliday(draft, p.year, h.key, e.target.checked))}
+                />{' '}
+                <span>
+                  {h.label} — {frDate(h.date)}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <ErrorBanner error={p.error} />
+      {p.problem !== null && (
+        <p role="alert" className="workdays-problem" data-testid="workdays-team-problem">
+          {p.problem}
+        </p>
+      )}
+      {editable && (
+        <div className="workdays-actions">
+          <Button variant="primary" disabled={p.busy} onClick={p.onSave}>
+            {TEAM_SAVE_LABEL}
+          </Button>
+          {p.saved && (
+            <span role="status" data-testid="workdays-team-saved">
+              {TEAM_SAVED}
+            </span>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const replace = <T,>(list: T[], i: number, value: T): T[] => list.map((x, j) => (j === i ? value : x));
+/** Rythme particulier : les cases montrent les jours qu'il travaille (lecture seule). */
+const weekdayShown = (d: TeamDraft, i: number): boolean => d.rhythm !== null && d.rhythm.weeks.some((w) => w.some((x) => x.day === i + 1));
+
+export function WorkDaysPage() {
+  const q = useWorkcal();
+  const [draft, setDraft] = useState<TeamDraft | null>(null);
+  const [year, setYear] = useState(() => new Date().getFullYear());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const view = q.data;
+  const stamp = view ? JSON.stringify(view.state.team) : '';
+
+  // Le brouillon repart de l'état lu (chargement, enregistrement, écriture d'un autre poste).
+  useEffect(() => {
+    if (view) setDraft(draftOfTeam(view.state.team));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stamp]);
+  useDirtyGuard(view && draft ? teamDirty(draft, view.state.team) : false);
+
+  if (q.loading && !view) return <Spinner />;
+  if (!view || !draft) return <ErrorBanner error={q.error} />;
+
+  const save = async () => {
+    const bad = teamProblem(draft);
+    setProblem(bad);
+    setSaved(false);
+    if (bad) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const after = await saveTeamDays(view, paramsOfTeamDraft(draft));
+      setDraft(draftOfTeam(after.team));
+      setSaved(true);
+      q.reload();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <WorkDaysView
+      view={view}
+      draft={draft}
+      year={year}
+      busy={busy}
+      error={error}
+      problem={problem}
+      saved={saved}
+      onDraft={(d) => {
+        setDraft(d);
+        setSaved(false);
+      }}
+      onYear={setYear}
+      onSave={() => void save()}
+    />
+  );
+}

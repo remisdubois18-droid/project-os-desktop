@@ -7,6 +7,10 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, type Sandbox } from './app';
+import { frenchHolidays } from '../../src/core/domain/public-holidays';
+
+/** Clés des fériés de métropole (le serveur refuse de retirer un férié d'Alsace-Moselle quand la case n'est pas cochée). */
+const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 import { api, setupFree } from './helpers/t6-colonnes';
 
 /** Jour de l'application (AAAA-MM-JJ, local) décalé de `n` jours : l'horloge du navigateur, jamais une date écrite en dur. */
@@ -16,6 +20,21 @@ const dayOf = (page: Page, n = 0): Promise<string> =>
     d.setDate(d.getDate() + k);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }, n);
+/**
+ * CAL-d : « dans N jours » compte les jours de travail. L'essai part du jour réel de l'application et **pose lui-même son calendrier** : sept jours sur sept,
+ * aucun férié proposé retenu pour l'année précédente, l'année en cours et la suivante. Le résultat ne dépend alors ni du jour de la semaine ni d'un férié ;
+ * l'attendu est écrit d'après ce calendrier (chaque jour compte 1), jamais recalculé par la fonction essayée.
+ */
+const sevenDays = async (page: Page): Promise<void> => {
+  const year = Number((await dayOf(page, 0)).slice(0, 4));
+  await api(page, 'workcal.setTeam', {
+    rhythm: { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' }))], anchor: null },
+    closed: [],
+    worked: [],
+    alsaceMoselle: false,
+    holidaysOff: [year - 1, year, year + 1].flatMap((y) => METROPOLE_KEYS.map((key) => ({ year: y, key }))),
+  });
+};
 const itemOf = async (page: Page, projectId: string, title: string) => (await api<{ id: string; title: string; rev: number }[]>(page, 'items.list', { projectId })).find((i) => i.title === title)!;
 const setDue = async (page: Page, projectId: string, title: string, due: string) => {
   const it = await itemOf(page, projectId, title);
@@ -44,6 +63,7 @@ test('à l’ouverture : l’effet est là une fois ; rouvrir ne refait rien ; �
   const c1 = await itemOf(first.page, projectId, 'Carte 1');
   const c2 = await itemOf(first.page, projectId, 'Carte 2');
   const c3 = await itemOf(first.page, projectId, 'Carte 3');
+  await sevenDays(first.page);
   await setDue(first.page, projectId, 'Carte 1', today);
   await setDue(first.page, projectId, 'Carte 2', await dayOf(first.page, 2));
   await setDue(first.page, projectId, 'Carte 3', await dayOf(first.page, 1)); // demain : « aujourd'hui » après minuit
@@ -56,13 +76,14 @@ test('à l’ouverture : l’effet est là une fois ; rouvrir ne refait rien ; �
   // Disposition mesurée dès que les cartes sont là, avant l'effet des règles (même fenêtre, même session).
   const widthBefore = (await firstCol(page()).boundingBox())!.width;
   const heightBefore = (await firstCol(page()).boundingBox())!.height;
-  await expect.poll(() => comments(page(), c1.id), { timeout: 30_000 }).toEqual(['Pour aujourd’hui']);
-  await expect.poll(() => comments(page(), c2.id)).toEqual(['Bientôt dû']);
-  await expect.poll(() => comments(page(), c3.id)).toEqual(['Bientôt dû']); // demain est dans 3 jours ou moins
+  // Sept jours sur sept : l'échéance du jour compte 1 jour de travail (CAL-d, PD-3), donc « dans 3 jours de travail ou moins » agit aussi sur la carte 1.
+  await expect.poll(() => comments(page(), c1.id), { timeout: 30_000 }).toEqual(['Pour aujourd’hui', 'Bientôt dû']);
+  await expect.poll(() => comments(page(), c2.id)).toEqual(['Bientôt dû']); // dans 2 jours : 3 jours de travail, aujourd'hui compris
+  await expect.poll(() => comments(page(), c3.id)).toEqual(['Bientôt dû']); // demain : 2 jours de travail
   const done = () => api<{ runs: { status: string }[] }>(page(), 'rule.list', { projectId }).then((r) => r.runs.filter((x) => x.status === 'done').length);
   const fired = () => api<{ fired: unknown[] }>(page(), 'rule.listFired', { projectId }).then((r) => r.fired.length);
-  await expect.poll(done).toBe(3);
-  expect(await fired()).toBe(3);
+  await expect.poll(done).toBe(4);
+  expect(await fired()).toBe(4);
   // La mise en page n'a pas bougé d'un pixel.
   expect((await firstCol(page()).boundingBox())!.width).toBe(widthBefore);
   expect((await firstCol(page()).boundingBox())!.height).toBe(heightBefore);
@@ -70,22 +91,26 @@ test('à l’ouverture : l’effet est là une fois ; rouvrir ne refait rien ; �
   // Rouvrir l'application : rien de plus.
   run = await reopen(s, 'Échéances', run.app, 3);
   await page().waitForTimeout(2500);
-  expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui']);
+  expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui', 'Bientôt dû']);
   expect(await comments(page(), c2.id)).toEqual(['Bientôt dû']);
-  expect(await fired()).toBe(3);
-  expect(await done()).toBe(3);
+  expect(await fired()).toBe(4);
+  expect(await done()).toBe(4);
 
-  // Changer l'échéance de la carte 2 : la règle « Bientôt » peut agir de nouveau (nouvelle échéance, nouvelle marque).
+  // Changer l'échéance de la carte 2 (dans 3 jours : 4 jours de travail, hors de « 3 ou moins » : rien) puis demain (2 jours de travail) : nouvelle échéance, nouvelle marque.
   await setDue(page(), projectId, 'Carte 2', await dayOf(page(), 3));
   run = await reopen(s, 'Échéances', run.app, 3);
+  await page().waitForTimeout(2500);
+  expect(await comments(page(), c2.id)).toEqual(['Bientôt dû']);
+  await setDue(page(), projectId, 'Carte 2', await dayOf(page(), 1));
+  run = await reopen(s, 'Échéances', run.app, 3);
   await expect.poll(() => comments(page(), c2.id), { timeout: 30_000 }).toEqual(['Bientôt dû', 'Bientôt dû']);
-  expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui']);
-  expect(await fired()).toBe(4);
+  expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui', 'Bientôt dû']);
+  expect(await fired()).toBe(5);
 
   // Le jour change application ouverte : la carte 3 (échéance de demain) devient « aujourd'hui » → la règle du jour agit, sans rouvrir.
   await page().clock.fastForward(24 * 60 * 60 * 1000 + 60_000);
   await expect.poll(() => comments(page(), c3.id), { timeout: 30_000 }).toEqual(['Bientôt dû', 'Pour aujourd’hui']);
-  expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui']); // la carte 1 est maintenant « dépassée » : aucune règle de ce nom, rien de plus
+  expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui', 'Bientôt dû']); // la carte 1 est maintenant « dépassée » : aucune règle de ce nom ; sa marque « dans 3 jours » tient, rien de plus
   await run.app.close();
 });
 
@@ -107,7 +132,7 @@ test('en pause : une phrase, rien d’écrit ; l’éditeur propose les trois é
     'Une carte arrive dans une colonne',
     'Une étiquette est posée sur une carte',
     'Une carte est cochée « Terminé »',
-    'L’échéance d’une carte est dans N jours ou moins',
+    'L’échéance d’une carte est dans N jours de travail ou moins',
     'L’échéance d’une carte est aujourd’hui',
     'L’échéance d’une carte est dépassée',
   ]);
@@ -118,7 +143,7 @@ test('en pause : une phrase, rien d’écrit ; l’éditeur propose les trois é
   await page0.getByRole('textbox', { name: 'Texte du commentaire' }).fill('Relance');
   await page0.getByTestId('rule-editor-save').click();
   await expect(page0.getByTestId('rule-editor')).toBeHidden();
-  await expect(page0.getByTestId('rules-row')).toContainText('Quand l’échéance d’une carte est dans 4 jours ou moins, alors ajouter un commentaire');
+  await expect(page0.getByTestId('rules-row')).toContainText('Quand l’échéance d’une carte est dans 4 jours de travail ou moins, alors ajouter un commentaire');
   await expect(page0.getByTestId('rules-dialog')).toContainText('Une règle d’échéance agit, elle, quand vous ouvrez l’application.');
   await page0.keyboard.press('Escape');
   await expect(page0.getByTestId('kanban-board-menu')).toBeFocused();

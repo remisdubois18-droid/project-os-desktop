@@ -37,6 +37,7 @@ import {
 } from '../../../core/domain/automation-rules';
 import { RULE_SUMMARY, skippedSummary } from '../../../core/domain/automation-rule-text';
 import { dueKeyOf } from '../../../core/domain/automation-dates';
+import { readCalendarOf } from '../workcal/read';
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -49,6 +50,7 @@ interface RuleRow {
   position: number;
   enabled: number;
   archived_at: string | null;
+  created_at: string;
 }
 interface RunRow {
   id: string;
@@ -376,8 +378,14 @@ export class RuleService {
         const type = findType(this.s.projects.methodOf(project), card.typeKey);
         const dueKey = dueKeyOf(type);
         const due = dueKey ? card.fields[dueKey] : null;
+        // CAL-d (D-132 (1), D-136 Q1) : « dans N jours » compte en jours de travail, selon le calendrier de la personne nommée responsable de la carte, sinon
+        // celui de l'équipe. **Le serveur le résout lui-même** (`workcal/read.ts`) : l'écran n'envoie aucun calendrier. La règle devait exister avant
+        // l'échéance pour agir après elle (PD-2, `created_at`).
+        const assigneeKey = type?.roles?.assignee;
+        const who = assigneeKey ? card.fields[assigneeKey] : null;
+        const cal = spec.when.kind === 'dueIn' ? readCalendarOf(this.s.db, typeof who === 'string' ? who : null, { asOf: day.value }).calendar : null;
         // La marque dit la vérité : l'échéance de la carte, le seuil de la règle et le jour envoyé s'accordent, sinon rien n'est marqué.
-        if (type?.workflow || typeof due !== 'string' || !dueMatches(spec.when, due, day.value) || dueFireKey(spec.when, due) !== key.value) throw new PosError('IMMUTABLE', 'Cette carte n’est pas concernée par cette règle ce jour-là.', { why: 'card' });
+        if (type?.workflow || typeof due !== 'string' || !dueMatches(spec.when, due, day.value, { cal, ruleFrom: row.created_at.slice(0, 10) }) || dueFireKey(spec.when, due) !== key.value) throw new PosError('IMMUTABLE', 'Cette carte n’est pas concernée par cette règle ce jour-là.', { why: 'card' });
       }
       const exists = this.s.db.get('SELECT 1 AS x FROM rule_fired WHERE rule = ? AND card = ? AND fire_key = ?', row.id, card.id, key.value);
       if (exists) {

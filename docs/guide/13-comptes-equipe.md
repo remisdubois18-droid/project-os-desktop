@@ -254,10 +254,27 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
   l’équipe**, y compris ceux dont le compte ne lit pas tout l’espace : elles y sont sur le disque, jamais à l’écran. L’export
   anonymisé retire les noms ; le dossier de récupération n’en garde rien.
 
-**Limite actuelle.** Pour l’instant, ces jours sont **seulement enregistrés** : aucun nombre, aucune alerte, aucune charge ne les
-utilise encore ; les prochaines livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
+**Limite actuelle.** Pour l’instant, seules les **règles d’échéance du tableau** comptent ces jours (voir « Jours de travail de
+l’équipe » ci-dessous) : aucun autre nombre, aucune autre alerte, aucune charge ne les utilise encore ; les prochaines
+livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
 cette fonction ne peut pas rejoindre l’équipe tant qu’il n’est pas mis à jour. Un rythme qui change au milieu d’une période
 comptée n’applique, pour l’instant, qu’un seul des deux rythmes à toute la période.
+
+### Jours de travail de l’équipe
+
+Dans la rubrique **Mes jours de travail**, sous vos propres jours, la partie **Jours de travail de l’équipe** donne le calendrier que
+tout le monde partage. **Tout le monde le voit ; l’Administrateur seul le change** (en espace individuel, la seule personne).
+
+- **Jours de la semaine** : cochez les jours travaillés par l’équipe. Sans réglage, l’application compte du lundi au vendredi.
+- **Fermetures** : une période où l’équipe ne travaille pas (pont, fermeture annuelle). Elle vaut pour tous, sauf pour la personne
+  qui note ce jour travaillé.
+- **Jours fériés** : les fériés légaux de métropole sont proposés d’office et comptés comme non travaillés ; décochez un férié pour le
+  travailler une année donnée. La case **Alsace-Moselle** ajoute le Vendredi saint et le 26 décembre. Les fériés d’outre-mer et les jours
+  propres à votre structure se notent comme des fermetures.
+- **Journal** : chaque changement est inscrit avec ses dates (ce sont des jours de l’équipe, rien de personnel).
+- Un rythme particulier de l’équipe (demi-journées, deux semaines), posé autrement, est gardé tel quel et dit.
+
+**Les règles d’échéance du tableau comptent ces jours ; les autres nombres suivront.**
 
 ## Refus et aperçu des permissions
 

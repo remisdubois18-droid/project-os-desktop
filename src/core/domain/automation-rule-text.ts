@@ -60,7 +60,7 @@ export function triggerText(t: RuleTrigger, n: NameLookup): string {
     case 'done':
       return 'une carte est cochée « Terminé »';
     case 'dueIn':
-      return `l’échéance d’une carte est dans ${t.days} jour${t.days > 1 ? 's' : ''} ou moins`;
+      return `l’échéance d’une carte est dans ${t.days} jour${t.days > 1 ? 's' : ''} de travail ou moins`;
     case 'dueToday':
       return 'l’échéance d’une carte est aujourd’hui';
     case 'overdue':
@@ -107,7 +107,7 @@ export const WHEN_CHOICES = [
   { kind: 'arrives', label: 'Une carte arrive dans une colonne' },
   { kind: 'labelAdded', label: 'Une étiquette est posée sur une carte' },
   { kind: 'done', label: 'Une carte est cochée « Terminé »' },
-  { kind: 'dueIn', label: 'L’échéance d’une carte est dans N jours ou moins' },
+  { kind: 'dueIn', label: 'L’échéance d’une carte est dans N jours de travail ou moins' },
   { kind: 'dueToday', label: 'L’échéance d’une carte est aujourd’hui' },
   { kind: 'overdue', label: 'L’échéance d’une carte est dépassée' },
 ] as const;
