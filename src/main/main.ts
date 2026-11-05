@@ -473,7 +473,15 @@ if (!app.requestSingleInstanceLock()) {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
       if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
       if (answer) closeMainWindowNow();
-      else clearCloseAskTimer();
+      else {
+        clearCloseAskTimer();
+        // La fermeture venait peut-être de la barre des tâches : fenêtre réduite ou en arrière-plan, le dialogue serait invisible.
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (mainWindow.isMinimized()) mainWindow.restore();
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      }
     });
     ipcMain.handle(IPC_INVOKE_CHANNEL, async (event, payload: { method?: unknown; params?: unknown; expectedAccountId?: unknown }) => {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) {

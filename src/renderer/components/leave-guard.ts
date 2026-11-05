@@ -125,6 +125,11 @@ export function answerClose(close: boolean): void {
 
 /** Traitement d'une demande de fermeture (exporté pour l'essai). */
 export function handleCloseRequest(): void {
+  // Aucun écran à protéger : on ne touche à rien (ni focus, ni champ actif dont la sortie écrirait pendant l'arrêt).
+  if (!presenter) {
+    answerClose(true);
+    return;
+  }
   // Une saisie en cours (liste de valeurs prise en compte à la sortie du champ) n'est « modifiée » qu'après avoir quitté le champ :
   // on le quitte, puis on lit l'état après le rendu (bien avant le délai de 3 s du processus principal).
   (globalThis as { document?: { activeElement?: { blur?: () => void } | null } }).document?.activeElement?.blur?.();
