@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 
 async function createWorkspace(page: Page, dir: string, name: string) {
@@ -43,9 +44,11 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
 
   // 3. Erreur de validation cliquable : elle ramène au champ fautif.
+  await ouvrirReglagesDetailles(page);
   await page.getByLabel('Nom de la méthode').fill('');
   const validation = page.getByRole('region', { name: 'Validation de la méthode' });
   await expect(validation).toContainText('erreur(s) de validation');
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Étapes' }).click();
   await validation.getByRole('button', { name: 'Libellé obligatoire.' }).click();
   await expect(page.getByLabel('Nom de la méthode')).toBeFocused();
@@ -53,6 +56,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
 
   // 4. Ajouter à « Action » le champ « Charge (j) », nombre ≥ 0.
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
   await page.getByLabel('Libellé du nouveau champ').fill('Charge (j)');
@@ -64,6 +68,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await shot(page, 'studio-02-champ');
 
   // 5. Workflow des actions : transitions déclarées, état « En validation », transition conditionnée.
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Étapes' }).click();
   await page.getByRole('radio', { name: /^Déclarées/ }).check();
   await page.getByLabel('Libellé du nouvel état').fill('En validation');
@@ -83,6 +88,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await shot(page, 'studio-03-transition');
 
   // 6. Simulation : aucune alerte ; simulateur interactif fondé sur le moteur du noyau.
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.getByText(/Aucune alerte : aucun état inaccessible/)).toBeVisible();
   await page.getByLabel('État actuel de l’exemple').selectOption({ label: 'En cours' });
@@ -157,7 +163,9 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(dialog.getByLabel('Version')).toHaveValue('1.1.0');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /v1\.1\.0/ })).toBeVisible();
+  await ouvrirReglagesDetailles(page);
   await page.getByLabel('Description').fill('Version 1.1 : ajout d’une phase de recette.');
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Phases' }).click();
   // Ajout au clavier : saisie puis Entrée.
   await page.getByLabel('Libellé de la nouvelle phase').fill('Recette');
@@ -190,9 +198,11 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Méthode partagée');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await page.getByLabel('Nouveau type d’élément').fill('Tâche');
   await page.getByRole('button', { name: 'Ajouter le type' }).click();
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Vues' }).click();
   await page.getByLabel('Libellé de la nouvelle vue').fill('Tableau');
   await page.getByLabel('Genre de la nouvelle vue').selectOption('kanban');
@@ -251,6 +261,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   await dialog.getByLabel('Nom de la méthode').fill('Méthode chiffrée');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode chiffrée/ })).toBeVisible();
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   for (const label of ['Charge (j)', 'Taux journalier', 'Coût (€)']) {
     await page.getByLabel('Libellé du nouveau champ').fill(label);
@@ -280,6 +291,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   await shot(page, 'studio-09-formule');
 
   // 4. Colonne « Coût (€) » dans la liste des actions, puis publication (simulation sans alerte).
+  await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Vues' }).click();
   await page.getByLabel('Colonne à ajouter à la vue Actions').selectOption({ label: 'Coût (€)' });
   await page.getByRole('group', { name: 'Vue Actions' }).getByRole('button', { name: 'Ajouter la colonne' }).click();

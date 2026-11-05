@@ -62,3 +62,26 @@ export const MOTS = {
   exception: 'exception justifiée',
   value: 'valeur',
 } as const;
+
+/**
+ * Mots de la frise des étapes (SM-09, §16 et §17 ; textes d'E05 à E07). Une « étape » est une `phase` du contrat ; l'onglet
+ * des réglages garde « Phases » jusqu'à l'unification des mots (SM-27).
+ */
+export const FRISE = {
+  title: 'Frise des étapes',
+  announcementLabel: 'Annonce de la frise',
+  empty: 'Aucune étape.',
+  emptyEditable: 'Aucune étape : ajoutez la première.',
+  add: 'Ajouter une étape',
+  earlier: 'Déplacer l’étape plus tôt',
+  later: 'Déplacer l’étape plus tard',
+  duplicate: 'Dupliquer l’étape',
+  remove: 'Retirer l’étape…',
+  confirmRemove: 'Retirer l’étape',
+  cancel: 'Annuler',
+  undoRemove: 'Annuler le retrait',
+  stepName: 'Nom de l’étape',
+  moreOptions: 'Plus d’options',
+  detailedSettings: 'Réglages détaillés',
+  openSettings: 'Ouvrir les réglages de l’étape',
+} as const;
