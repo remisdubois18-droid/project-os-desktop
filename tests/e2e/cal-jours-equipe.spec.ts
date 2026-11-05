@@ -50,9 +50,15 @@ test('équipe : l’Administrateur règle la semaine, une fermeture et un féri�
   await expect(team.getByTestId('workdays-team-default')).toContainText('lundi au vendredi');
   // Au clavier : samedi travaillé (focus rendu, Espace), une fermeture, un férié retiré pour l'année choisie.
   const saturday = team.getByLabel('Jour travaillé de l’équipe : samedi');
-  await saturday.focus();
+  await team.getByLabel('Jour travaillé de l’équipe : vendredi').focus();
+  await page.keyboard.press('Tab');
   await expect(saturday).toBeFocused();
-  expect(await saturday.evaluate((el) => getComputedStyle(el).outlineStyle !== 'none' || getComputedStyle(el).boxShadow !== 'none')).toBe(true);
+  expect(
+    await saturday.evaluate((el) => {
+      const style = (globalThis as unknown as { getComputedStyle(e: unknown): { outlineStyle: string; boxShadow: string } }).getComputedStyle(el);
+      return style.outlineStyle !== 'none' || style.boxShadow !== 'none';
+    }),
+  ).toBe(true);
   await page.keyboard.press('Space');
   await expect(saturday).toBeChecked();
   const [from, to] = [addDays(today, 20), addDays(today, 22)];
