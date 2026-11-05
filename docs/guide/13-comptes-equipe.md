@@ -258,7 +258,7 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
 (voir « Jours de travail de l’équipe » ci-dessous) ; la charge, le planning et les gestes du tableau qui écrivent une date ne
 les utilisent pas encore : les prochaines livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
 cette fonction ne peut pas rejoindre l’équipe tant qu’il n’est pas mis à jour. Un rythme qui change au milieu d’une période
-comptée n’applique, pour l’instant, qu’un seul des deux rythmes à toute la période.
+comptée s’applique jour par jour : chaque jour compté prend le rythme en vigueur ce jour-là. Le rythme de l’équipe, lui, n’est pas daté : le changer recompte aussi ses jours passés.
 
 ### Jours de travail de l’équipe
 

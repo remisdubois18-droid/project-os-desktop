@@ -123,6 +123,7 @@ function peopleOf(db: Db, view: PeopleView | null): { people: WorkcalPerson[]; w
     .map((p) => {
       const days = rows.days.filter((d) => d.person === p.id && d.removed_at === null);
       const periods: WorkcalRhythmPeriod[] = rows.rhythms.filter((r) => r.person === p.id && r.removed_at === null).map((r) => ({ from: r.from_day, rhythm: parseRhythm(r.rhythm) }));
+      // Dernier rythme saisi, même futur (compatibilité d'affichage) : il ne sert plus à compter dès qu'une période existe (CAL-r, Demande R1).
       const latest = periods.length === 0 ? null : periods[periods.length - 1]!.rhythm;
       return { name: rows.names.get(p.id)!, account: p.account, rhythm: latest, rhythms: periods, off: days.filter((d) => d.kind === 'off').map(span).sort(order), worked: days.filter((d) => d.kind === 'worked').map(span).sort(order) };
     })
@@ -168,8 +169,8 @@ export function readCalendars(db: Db): WorkcalCalendars {
 }
 
 /**
- * Calendrier résolu par le serveur pour `name` (personne → projet porté → équipe → départ). `asOf` : le jour auquel on compte (rythme en vigueur ce
- * jour-là, Demande 21 : un seul rythme sert à toute la période comptée).
+ * Calendrier résolu par le serveur pour `name` (personne → projet porté → équipe → départ). `asOf` : le jour auquel on compte
+ * (gardé pour les appelants ; depuis CAL-r, chaque jour compté prend le rythme en vigueur ce jour-là).
  */
 export function readCalendarOf(db: Db, name: string | null | undefined, options: CalendarOptions = {}): ResolvedCalendar {
   return calendarFor(name, readCalendars(db), options);
