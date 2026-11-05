@@ -138,6 +138,6 @@ test('carte qui se répète : « N jours de travail après » la date, jours de 
   await again.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
   await expect(again.page.locator('.kanban-card[data-item-ref]')).toHaveCount(2);
   expect((await items(again.page, projectId)).map((i) => i.title).sort()).toEqual(['Bilan équipe', 'Point Paul']);
-  await expect(again.page.getByTestId('automation-open-banner')).toHaveCount(0);
+  await expect(again.page.getByTestId('automation-open-banner')).toHaveText(''); // la zone annoncée est là, vide : rien n'a été créé de plus
   await again.app.close();
 });
