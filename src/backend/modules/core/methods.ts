@@ -48,7 +48,9 @@ interface MethodRow {
   project_count: number;
 }
 
-const SELECT = `SELECT m.*, (SELECT COUNT(*) FROM projects p WHERE p.method_key = m.method_key AND p.method_version = m.version AND p.deleted_at IS NULL) AS project_count
+/** `trash` : « Utilisée par » ne compte jamais la corbeille (SM-07) ; filtre absent seulement d'un espace dont `projects` n'a pas encore `deleted_at`. */
+const selectMethods = (trash: boolean) =>
+  `SELECT m.*, (SELECT COUNT(*) FROM projects p WHERE p.method_key = m.method_key AND p.method_version = m.version${trash ? ' AND p.deleted_at IS NULL' : ''}) AS project_count
   FROM method_versions m`;
 
 export function emptyDefinition(key: string, version: string, name: string): MethodDefinition {
@@ -71,6 +73,12 @@ export class MethodService {
   private readonly cache = new Map<string, MethodDefinition>();
 
   constructor(private readonly s: WorkspaceSession) {}
+
+  private trashColumn: boolean | undefined;
+  private select(): string {
+    this.trashColumn ??= this.s.db.all<{ name: string }>("SELECT name FROM pragma_table_info('projects')").some((c) => c.name === 'deleted_at');
+    return selectMethods(this.trashColumn);
+  }
 
   private summary(row: MethodRow): MethodVersionSummary {
     return {
@@ -109,7 +117,7 @@ export class MethodService {
   }
 
   private row(key: string, version: string): MethodRow {
-    const row = this.s.db.get<MethodRow>(`${SELECT} WHERE m.method_key = ? AND m.version = ?`, key, version);
+    const row = this.s.db.get<MethodRow>(`${this.select()} WHERE m.method_key = ? AND m.version = ?`, key, version);
     if (!row) throw notFound('Méthode', `${key}@${version}`);
     return row;
   }
@@ -164,7 +172,7 @@ export class MethodService {
   }
 
   list(opts: { includeDrafts?: boolean } = {}): MethodVersionSummary[] {
-    const rows = this.s.db.all<MethodRow>(`${SELECT} WHERE ? = 1 OR m.status <> 'draft'`, opts.includeDrafts ? 1 : 0);
+    const rows = this.s.db.all<MethodRow>(`${this.select()} WHERE ? = 1 OR m.status <> 'draft'`, opts.includeDrafts ? 1 : 0);
     return rows
       .map((r) => this.summary(r))
       .sort((a, b) => (a.key === b.key ? compareSemver(b.version, a.version) : a.name.localeCompare(b.name, 'fr')));
@@ -386,14 +394,14 @@ export class MethodService {
       if (!v.ok || !v.definition) throw new PosError('VALIDATION', 'La méthode importée contient des erreurs.', v.issues);
       const def = v.definition;
       if (def.key.startsWith('builtin.')) {
-        const existing = this.s.db.get<MethodRow>(`${SELECT} WHERE m.method_key = ? AND m.version = ?`, def.key, def.version);
+        const existing = this.s.db.get<MethodRow>(`${this.select()} WHERE m.method_key = ? AND m.version = ?`, def.key, def.version);
         if (existing && existing.checksum === checksumOf(def)) return { record: this.record(existing), created: false };
         throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies avec le logiciel.');
       }
       const library = isLibraryKey(def.key);
       if (library) this.assertLibraryDefinition(def);
       const checksum = checksumOf(def);
-      const existing = this.s.db.get<MethodRow>(`${SELECT} WHERE m.method_key = ? AND m.version = ?`, def.key, def.version);
+      const existing = this.s.db.get<MethodRow>(`${this.select()} WHERE m.method_key = ? AND m.version = ?`, def.key, def.version);
       if (existing) {
         if (existing.checksum === checksum && existing.status !== 'draft') return { record: this.record(existing), created: false };
         throw new PosError(
