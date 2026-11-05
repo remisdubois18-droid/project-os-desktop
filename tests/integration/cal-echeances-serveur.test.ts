@@ -115,3 +115,35 @@ describe('CAL-d : le serveur compte les jours de travail', () => {
     expect(marks(w)).toEqual([{ fire_key: `${DUE}:in3` }]);
   });
 });
+
+describe('CAL-d : le tour de l’écran (PD-4) — jours de travail illisibles', () => {
+  it('« dans N jours » n’agit pas et le dit ; « aujourd’hui » agit quand même ; les jours lus par le crochet (compte décidé) servent au choix des cartes', async () => {
+    const m = await import('./t12-echeances-montage');
+    const w = await m.setup(2);
+    try {
+      const [soon, today] = w.items.map((i) => i.id) as [string, string];
+      await m.setDue(w.app, soon, '2026-03-11');
+      await m.setDue(w.app, today, m.TODAY);
+      await m.addRule(w.app, w.projectId, 'Bientôt', m.dueRule({ kind: 'dueIn', days: 3 }, [{ kind: 'comment', text: 'Bientôt' }]));
+      await m.addRule(w.app, w.projectId, 'Du jour', m.dueRule({ kind: 'dueToday' }, [{ kind: 'comment', text: 'Du jour' }]));
+      const base = (w.app.call as (m: string, p: unknown) => Promise<unknown>).bind(w.app);
+      const calls: string[] = [];
+      const blind = async (method: string, params: unknown) => {
+        calls.push(method);
+        if (method === 'workcal.get') throw new Error('illisible depuis ce poste');
+        return base(method, params);
+      };
+      const res = await m.tour(w, { call: blind });
+      expect(res.lines).toContain('Les règles « dans N jours » n’ont pas agi : les jours de travail ne se lisent pas depuis ce poste.');
+      expect((await w.app.call('comment.list', { itemId: soon })).comments).toEqual([]);
+      expect((await w.app.call('comment.list', { itemId: today })).comments.map((c) => c.text)).toEqual(['Du jour']);
+      // Droit de lecture refusé (le droit est lu avant) : même effet, sans appel.
+      const w2calls: string[] = [];
+      const res2 = await m.tour(w, { ok: (name) => name !== 'workcal.get', call: async (method, params) => (w2calls.push(method), base(method, params)) });
+      expect(res2.lines).toContain('Les règles « dans N jours » n’ont pas agi : les jours de travail ne se lisent pas depuis ce poste.');
+      expect(w2calls).not.toContain('workcal.get');
+    } finally {
+      w.env.cleanup();
+    }
+  }, 300_000);
+});
