@@ -154,3 +154,49 @@ describe('garde de fermeture : rien d’autre qu’une notification et une répo
     expect(mainSource).toMatch(/isTrustedSender\(event\.senderFrame\.url\)/);
   });
 });
+
+describe('SM-10 relance — constats 2, 3, 6, 7', () => {
+  it('constat 7 : deux problèmes de même message ont deux boutons de noms différents, situés sans chemin', () => {
+    const twin = (i: number): Problem => ({ severity: 'blocking', target: 'step', path: `phases[${i}].label`, message: 'Libellé obligatoire.' });
+    const h = renderToStaticMarkup(createElement(ProblemSummary, { problems: [twin(0), twin(1)], onGo: () => undefined }));
+    const names = buttonsOf(ProblemSummary({ problems: [twin(0), twin(1)], onGo: () => undefined })).map((b) => String(b.props['aria-label']));
+    expect(new Set(names).size).toBe(2);
+    expect(names[0]).toContain('Aller à l’étape 1 — Libellé obligatoire.');
+    expect(names[1]).toContain('Aller à l’étape 2 — Libellé obligatoire.');
+    expect(spoken(h)).not.toMatch(/phases\[|\.label/);
+    // Sans chemin exploitable : numérotés.
+    const bare: Problem = { severity: 'check', message: 'Même message.' };
+    const n2 = buttonsOf(ProblemSummary({ problems: [bare, { ...bare }], onGo: () => undefined })).map((b) => String(b.props['aria-label']));
+    expect(new Set(n2).size).toBe(2);
+  });
+
+  it('constat 6 : closure et projectRoles mènent à l’onglet Étapes (phases), repli sur l’onglet', async () => {
+    const { targetOf } = await import('../../src/renderer/features/studio/paths');
+    expect(targetOf('closure.checks[0]').tab).toBe('phases');
+    expect(targetOf('projectRoles[0].label').tab).toBe('phases');
+    expect(targetOf('closure.checks[0]').ids).toContain('studio-closure-card');
+    expect(draftEditorSource).toMatch(/studio-tab-\$\{t\.tab\}/);
+  });
+
+  it('constat 3 : aucun raccourci Ctrl+Q sous Windows', () => {
+    expect(mainSource).toMatch(/accelerator: process\.platform === 'win32' \? undefined : 'CmdOrCtrl\+Q'/);
+  });
+
+  it('constat 5 : la phrase « aucune erreur bloquante » suit le comptage unique', () => {
+    expect(draftEditorSource).toMatch(/countProblems\(problems\)\.blocking === 0/);
+  });
+
+  it('constat 2 : la saisie en cours (champ actif) est validée avant de lire « modifié »', async () => {
+    const { handleCloseRequest, registerClosePresenter } = await import('../../src/renderer/components/leave-guard');
+    const answers: boolean[] = [];
+    (globalThis as unknown as { projectOsClose: object }).projectOsClose = { onRequest: () => () => undefined, answer: (b: boolean) => answers.push(b) };
+    let committed = false;
+    (globalThis as unknown as { document: object }).document = { activeElement: { blur: () => { committed = true; } } };
+    let asked = false;
+    registerClosePresenter({ dirty: () => committed, ask: () => { asked = true; } });
+    handleCloseRequest();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(asked).toBe(true);
+    expect(answers).toEqual([false]);
+  });
+});
