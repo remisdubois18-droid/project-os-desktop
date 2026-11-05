@@ -94,8 +94,10 @@ export function goLabel(target: ProblemTarget): string {
 }
 
 /** Rang de l'élément désigné, en clair (« étape 2 », « champ 3 »), tiré du chemin sans l'afficher ; null si le chemin n'en donne pas. */
-function rankOf(path: string | undefined): string | null {
-  if (!path) return null;
+function rankOf(raw: string | undefined): string | null {
+  if (!raw) return null;
+  // La validation rend des chemins pointés (`phases.0.label`), la simulation des chemins à crochets (`phases[0]`) : une seule forme.
+  const path = raw.replace(/\.(\d+)(?=\.|$)/g, '[$1]');
   const step = /^phases\[(\d+)\]/.exec(path);
   if (step) return `étape ${Number(step[1]) + 1}`;
   const doc = /^documents\[(\d+)\]/.exec(path);
