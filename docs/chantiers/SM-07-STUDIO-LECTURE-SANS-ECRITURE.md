@@ -44,9 +44,17 @@
 2026-11-05 — **Étape 0** (base `8aa0e9c`, tête de `claude/scr-integration`). Appelants relevés : `sync()` est appelé par `overview`, `closureOverview` (lectures : à rendre pures), `plan`, `decide` (écritures : gardent la réparation), `project-migration.ts:222` et `:340` (migration : gardent). Lectures qui appellent `phases.overview` sans écrire eux-mêmes : `connectors/service.ts:1437`, `core/baselines.ts:136` (capture, déjà une écriture) et `:222` (comparaison) — deviennent sans écriture par effet. Portefeuille : `phaseViews` appelle `phases.overview` quand les lignes dérivent (`:493`). Forme retenue : fonction pure `planPhaseRows(projectId, clés, lignes lues, instant)` dans `src/core/domain/phase-rows.ts` rendant les lignes effectives, les insertions, les repositionnements et l'étape courante ; `sync()` l'applique, `overview`/`closureOverview`/portefeuille ne font que la lire. Dans une lecture, la première étape d'un projet sans lignes est « entrée » à la création du projet (déterministe), jamais à l'heure de la lecture.
 2026-11-05 — **Étape 1** : essais rouges `tests/unit/sm07-phase-rows.test.ts` (module absent) et `tests/integration/sm07-lecture-sans-ecriture.test.ts` : lecture qui écrit (`total_changes` 155→158 ; lignes recréées), corbeille comptée (2 au lieu de 1 ; 1 au lieu de 0 pour la lecture partielle) ; (2) vert (garde de non-régression).
 
+2026-11-05 — **Étape 2** : `src/core/domain/phase-rows.ts` (`planPhaseRows`, pure) ; `core/phases.ts` : `sync()` l'applique (écritures inchangées : plan, décision, migration), `overview`/`closureOverview` ne font que lire les lignes effectives ; `portfolio/service.ts` : même fonction, plus d'appel à `phases.overview` ; `core/methods.ts` et `access/service.ts` (requête de `readableProjectCount` seule) : `deleted_at IS NULL`. Deux constats de relecture : (a) `sync()` écrit désormais `entered_at` de la première étape à la création du projet (et non à l'heure de la réparation), pour que la lecture avant/après soit identique ; (b) l'essai existant `module-hooks.test.ts` (« mise à jour du logiciel ») fait tourner le service sur un espace dont `projects` n'a pas encore `deleted_at` : le filtre de `methods.ts` ne s'applique que si la colonne existe (aucune assertion modifiée).
+2026-11-05 — **Étape 3** (preuve) : typecheck, `lint:boundaries`, `lint:overlaps` verts ; vitest complet 12 939 passés, 19 échecs, tous du lecteur OneNote absent (documents-one, formats-pieces, formats-matrix, one-wasm-component, one-wasm-parity), listés et non corrigés ; build OK ; e2e ciblés (phases, phase-roles, portfolio, studio, studio-2, studio-garde-sortie) 9/9 ; e2e COMPLET 459 passés, 7 ignorés, 1 échec connu (`documents-one.spec.ts`, même cause). Aucune fusion nécessaire : `claude/scr-integration` n'a pas bougé depuis `8aa0e9c`. Aucun essai existant modifié.
+
 ## Demandes au coordinateur
 
 ## Limites
+
+- Les échecs du conteneur (lecteur OneNote absent) subsistent : non liés à ce lot, non corrigés.
+- Une lecture ne répare plus `project_phases` : les lignes manquantes n'apparaissent qu'au prochain geste d'écriture (plan, décision, migration). Ce qu'on lit est identique (essai SM-07 (2)).
+- `projectCount` d'une méthode ne compte plus la corbeille, y compris dans l'événement de dépréciation ; un projet restauré est recompté.
+- L'essai (1) mesure `total_changes()` et `sync_ops` sur un poste sans synchronisation active ; l'effet entre postes n'est pas mesuré [H].
 
 ## Règles de travail
 
