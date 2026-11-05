@@ -9,8 +9,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { newId } from '../../src/core/domain/ids';
 import type { ButtonSpec } from '../../src/core/domain/automation-steps';
-import { dueDaysFrom } from '../../src/renderer/features/projects/views/use-automations';
-import { readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from '../../src/renderer/features/projects/views/automation-run';
+import { dueDaysFrom, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from '../../src/renderer/features/projects/views/automation-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 export const VIEW = 'kanban';
