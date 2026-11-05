@@ -160,7 +160,9 @@ export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
   const byStart = new Map<number, { from: number; weeks: readonly (readonly number[])[]; anchor: number | null }>();
   for (const p of input.periods ?? []) {
     if (typeof p?.from !== 'string' || !isIsoDate(p.from)) throw new RangeError(`Début de période de rythme invalide : ${String(p?.from)}`);
-    const from = Math.max(dayNumber(p.from), MIN_DAY);
+    // Début réel, jamais ramené à 2000 avant de ranger : deux débuts d'avant 2000 restent distincts (D-166) ; `maskAt` compare `from <= jour`,
+    // donc une période commencée avant 2000 vaut dès le 2000-01-01.
+    const from = dayNumber(p.from);
     byStart.set(from, { from, ...buildRhythm(p) });
   }
   const periods = [...byStart.values()].sort((a, b) => a.from - b.from).map((p) => Object.freeze(p));
