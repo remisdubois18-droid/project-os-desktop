@@ -174,3 +174,21 @@ describe('icône des problèmes', () => {
     expect(css).toMatch(/\.studio-problem-icon::before\s*\{[^}]*content:\s*attr\(data-icon\)/);
   });
 });
+
+describe('relance 2 — constat 6 : un prérequis de jalon impossible est bloquant, une condition de transition reste à vérifier', () => {
+  const def = structuredClone(simpleMethod_1_6_0);
+  const finding = (path: string) => ({ rule: 'impossible_condition' as const, severity: 'warning' as const, path, message: 'Ce prérequis ne peut jamais être rempli.' });
+  it('prérequis du jalon de clôture : bloquant', () => {
+    const list = problemsFromReports([], [finding('closure.checks[0]')], def);
+    expect(list.map((p) => p.severity)).toEqual(['blocking']);
+    expect(problemsSentence(list)).toBe('1 problème détecté : 1 bloquant, 0 à vérifier');
+  });
+  it('prérequis du jalon de sortie d’une étape : bloquant', () => {
+    const list = problemsFromReports([], [finding('phases[0].exit.checks[0]')], def);
+    expect(list.map((p) => p.severity)).toEqual(['blocking']);
+  });
+  it('condition d’une transition : à vérifier (la publication ne la refuse pas)', () => {
+    const list = problemsFromReports([], [finding('workflows[0].transitions[0].conditions')], def);
+    expect(list.map((p) => p.severity)).toEqual(['check']);
+  });
+});

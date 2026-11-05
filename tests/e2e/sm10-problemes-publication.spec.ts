@@ -67,6 +67,7 @@ async function start(s: Sandbox) {
 const closeMainWindow = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
 const summary = (page: Page) => page.getByRole('region', { name: 'Problèmes de la méthode' });
 type Doc = { activeElement: { id: string; closest(selector: string): { id: string } | null } | null };
+const activeId = (page: Page) => page.evaluate(() => (globalThis as unknown as { document: Doc }).document.activeElement?.id ?? '');
 const focusedId = (page: Page) =>
   page.evaluate(() => {
     const d = (globalThis as unknown as { document: Doc }).document;
@@ -116,7 +117,8 @@ test('un bloquant désactive le bouton, une phrase renvoie au problème ; « Ret
   await expect(dialog).toContainText('Corrigez le problème bloquant avant de publier.');
   await dialog.getByRole('button', { name: 'Voir le problème' }).click();
   await expect(dialog).toBeHidden();
-  await expect.poll(() => focusedId(page)).toMatch(/^studio-(objectTypes|tab-types)/);
+  // Relance 2 (constat 4) : le champ précis du contrôle (son message), pas un bouton de la carte.
+  await expect.poll(() => activeId(page)).toBe('studio-objectTypes-0-rules-0-message');
   expect((await api<{ status: string }>(page, 'methods.get', { key: 'user.chantier', version: '1.0.0' })).status).toBe('draft');
 
   // Une erreur de validation (nom vide) : bloquante, en français, et son bouton met le champ au point.
@@ -157,15 +159,21 @@ test('fermer la fenêtre : brouillon modifié → trois choix, rien d’enregist
   await expect(ask.getByRole('button', { name: 'Annuler', exact: true })).toBeVisible();
   await ask.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(ask).toBeHidden();
+  // Relance 2 (constat 7) : la fermeture forcée à 3 s ne doit pas se faire passer pour la réponse reçue — on attend plus de 3 s.
+  await page.waitForTimeout(3500);
+  expect(page.isClosed()).toBe(false);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode Garde modifiée');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   expect((await api<{ definition: { name: string } }>(page, 'methods.get', { key: 'user.garde', version: '1.0.0' })).definition.name).toBe('Méthode Garde');
 
   // « Quitter sans enregistrer » : la fenêtre se ferme ; relancé, le brouillon enregistré est intact.
   await closeMainWindow(app);
   await expect(ask).toBeVisible();
-  const closed = page.waitForEvent('close');
+  const closed = page.waitForEvent('close', { timeout: 1500 });
+  const t0 = Date.now();
   await ask.getByRole('button', { name: 'Quitter sans enregistrer', exact: true }).click().catch(() => undefined);
-  await closed;
+  await closed; // moins de 1,5 s : la réponse est reçue, ce n'est pas le délai de 3 s
+  expect(Date.now() - t0).toBeLessThan(1500);
   await app.close().catch(() => undefined);
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Problèmes');
@@ -175,9 +183,67 @@ test('fermer la fenêtre : brouillon modifié → trois choix, rien d’enregist
   await openMethods(page);
   await page.getByRole('button', { name: 'Modifier « Méthode Garde » v1.0.0' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
-  const closedDirect = page.waitForEvent('close');
+  const closedDirect = page.waitForEvent('close', { timeout: 1500 });
+  const t1 = Date.now();
   await closeMainWindow(app);
   await closedDirect;
+  expect(Date.now() - t1).toBeLessThan(1500);
+  await app.close().catch(() => undefined);
+});
+
+test('relance 2 — constat 7 : « Enregistrer » à la fermeture enregistre puis ferme ; relancé, le nom enregistré est lu', async () => {
+  const s = sandbox();
+  let { app, page } = await start(s);
+  await draftWithOneCheck(page, 'user.enreg', 'Méthode Enreg');
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Enreg » v1.0.0' }).click();
+  await ouvrirReglagesDetailles(page);
+  await page.getByLabel('Nom de la méthode').fill('Méthode Enreg modifiée');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
+  await closeMainWindow(app);
+  const ask = page.getByRole('dialog', { name: /enregistrer/i });
+  await expect(ask).toBeVisible();
+  const closed = page.waitForEvent('close', { timeout: 2500 });
+  const t0 = Date.now();
+  await ask.getByRole('button', { name: 'Enregistrer', exact: true }).click().catch(() => undefined);
+  await closed;
+  expect(Date.now() - t0).toBeLessThan(2500);
+  await app.close().catch(() => undefined);
+  ({ app, page } = await launch(s));
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Problèmes');
+  expect((await api<{ definition: { name: string } }>(page, 'methods.get', { key: 'user.enreg', version: '1.0.0' })).definition.name).toBe('Méthode Enreg modifiée');
+  await app.close().catch(() => undefined);
+});
+
+test('relance 2 — constat 1 : fenêtre réduite puis fermée avec un brouillon modifié → elle est restaurée et le dialogue est visible', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  await draftWithOneCheck(page, 'user.reduite', 'Méthode Réduite');
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Réduite » v1.0.0' }).click();
+  await ouvrirReglagesDetailles(page);
+  await page.getByLabel('Nom de la méthode').fill('Méthode Réduite modifiée');
+  await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.minimize());
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMinimized())).toBe(true);
+  await closeMainWindow(app);
+  await expect(page.getByRole('dialog', { name: /enregistrer/i })).toBeVisible();
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMinimized())).toBe(false);
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible())).toBe(true);
+  await app.close().catch(() => undefined);
+});
+
+test('relance 2 — constat 8 : « Vérifier la méthode (n problèmes) » est dans l’en-tête, unique, et mène à la région des problèmes', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  await draftWithBlocking(page, 'user.verif', 'Méthode Vérif');
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Vérif » v1.0.0' }).click();
+  const verify = page.getByRole('button', { name: /^Vérifier la méthode/ });
+  await expect(verify).toHaveCount(1);
+  await expect(verify).toHaveAccessibleName('Vérifier la méthode (2 problèmes)');
+  await verify.click();
+  await expect(summary(page)).toBeFocused();
   await app.close().catch(() => undefined);
 });
 

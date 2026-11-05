@@ -10,6 +10,7 @@ import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { simulateMethod } from '../../src/core/studio/simulation';
 import type { Problem } from '../../src/core/studio/issue-text';
 import mainSource from '../../src/main/main.ts?raw';
+import { MethodDefinitionSchema } from '../../src/core/contracts/method';
 import preloadSource from '../../src/preload/preload.ts?raw';
 import draftEditorSource from '../../src/renderer/features/studio/DraftEditor.tsx?raw';
 
@@ -191,12 +192,78 @@ describe('SM-10 relance — constats 2, 3, 6, 7', () => {
     const answers: boolean[] = [];
     (globalThis as unknown as { projectOsClose: object }).projectOsClose = { onRequest: () => () => undefined, answer: (b: boolean) => answers.push(b) };
     let committed = false;
-    (globalThis as unknown as { document: object }).document = { activeElement: { blur: () => { committed = true; } } };
+    // Comme React : la saisie quittée n'est prise en compte qu'après un tour de rendu (microtâche), jamais dans l'appel même.
+    (globalThis as unknown as { document: object }).document = { activeElement: { blur: () => queueMicrotask(() => { committed = true; }) } };
     let asked = false;
     registerClosePresenter({ dirty: () => committed, ask: () => { asked = true; } });
     handleCloseRequest();
     await new Promise((r) => setTimeout(r, 50));
     expect(asked).toBe(true);
     expect(answers).toEqual([false]);
+  });
+});
+
+describe('relance 2', () => {
+  it('constat 1 : à la réponse « pas maintenant », la fenêtre réduite est restaurée, montrée et mise au premier plan', () => {
+    const handler = /ipcMain\.on\(CLOSE_ANSWER_CHANNEL[\s\S]*?\n    \}\);/.exec(mainSource)?.[0] ?? '';
+    expect(handler).toMatch(/else[\s\S]*isMinimized\(\)[\s\S]*\.restore\(\)[\s\S]*\.show\(\)[\s\S]*\.focus\(\)/);
+  });
+
+  it('constat 2 : sans écran à protéger, la fermeture ne touche pas au focus et répond tout de suite', async () => {
+    const { handleCloseRequest, registerClosePresenter } = await import('../../src/renderer/components/leave-guard');
+    const answers: boolean[] = [];
+    let blurred = 0;
+    (globalThis as unknown as { projectOsClose: object }).projectOsClose = { onRequest: () => () => undefined, answer: (b: boolean) => answers.push(b) };
+    (globalThis as unknown as { document: object }).document = { activeElement: { blur: () => void blurred++ } };
+    // Aucun écran déclaré (le registre est vide : on en déclare un et on le retire).
+    registerClosePresenter({ dirty: () => false, ask: () => undefined })();
+    handleCloseRequest();
+    expect(answers).toEqual([true]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(blurred).toBe(0);
+    expect(answers).toEqual([true]);
+  });
+
+  it('constat 3 : chaque clé de premier niveau de la définition (et la racine) mène à un onglet, projectForm à « Général » des champs du projet', async () => {
+    const { targetOf } = await import('../../src/renderer/features/studio/paths');
+    expect(targetOf('projectForm.sections.0.label').tab).toBe('projectFields');
+    expect(targetOf('projectForm.sections[0].fields').tab).toBe('projectFields');
+    const expected: Record<string, string> = {
+      format: 'general', formatVersion: 'general', key: 'general', version: 'general', name: 'general', description: 'general',
+      projectFields: 'projectFields', projectForm: 'projectFields', objectTypes: 'types', workflows: 'workflows',
+      phases: 'phases', projectRoles: 'phases', closure: 'phases', views: 'views', dashboard: 'dashboard', modules: 'modules',
+    };
+    const keys = Object.keys(MethodDefinitionSchema.shape);
+    for (const k of keys) {
+      expect(expected[k], `clé non couverte par l'essai : ${k}`).toBeDefined();
+      expect(targetOf(`${k}.0`).tab, k).toBe(expected[k]);
+    }
+    expect(targetOf('').tab).toBe('general');
+    expect(targetOf(undefined).tab).toBe('general');
+  });
+
+  it('constat 4 : un chemin qui finit par un indice cherche d’abord le libellé, puis le message, avant tout bouton de la carte', async () => {
+    const { targetOf, fid } = await import('../../src/renderer/features/studio/paths');
+    for (const [path, seg] of [
+      ['views[0]', ['views', '0']],
+      ['projectFields[0]', ['projectFields', '0']],
+      ['objectTypes[1].fields[0]', ['objectTypes', '1', 'fields', '0']],
+      ['objectTypes[0].rules[2]', ['objectTypes', '0', 'rules', '2']],
+      ['projectForm.sections[1]', ['projectForm', 'sections', '1']],
+    ] as const) {
+      const ids = targetOf(path).ids;
+      expect(ids.slice(0, 2), path).toEqual([fid(...seg, 'label'), fid(...seg, 'message')]);
+    }
+    // Un chemin qui ne finit pas par un indice garde l'ordre du plus précis au plus général.
+    expect(targetOf('views[0].columns').ids[0]).toBe('studio-views-0-columns');
+  });
+
+  it('constat 5 : les messages des blocs de modules passent par la traduction avant l’onglet Modules', () => {
+    expect(draftEditorSource).toMatch(/moduleIssues = useMemo\([\s\S]*translateIssueMessage/);
+  });
+
+  it('constat 8 : l’en-tête de l’éditeur affiche « Vérifier la méthode (n problèmes) » et mène à la région des problèmes', () => {
+    expect(draftEditorSource).toMatch(/reviewButtonLabel\(problems\)/);
+    expect(draftEditorSource).toMatch(/Problèmes de la méthode/);
   });
 });
