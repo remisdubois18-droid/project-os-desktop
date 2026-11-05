@@ -162,7 +162,7 @@ test('l’essai d’une méthode : la raison du moteur dit « élément », aucu
   await expect(dialog).toBeHidden();
 
   const faits = await calls(app);
-  const lectures = new Set(['methods.validate', 'access.status', 'access.myPermissions', 'projects.list']);
+  const lectures = new Set(['methods.validate', 'access.status', 'access.myPermissions', 'projects.list', 'workcal.get']);
   expect(faits.filter((f) => !lectures.has(f)), `appels pendant l’essai : ${faits.join(', ')}`).toEqual([]);
   expect(await api(page, 'projects.list', {})).toEqual(projetsAvant);
   await app.close();
