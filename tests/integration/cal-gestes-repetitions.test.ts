@@ -197,3 +197,178 @@ describe('CAL-f — bouton « échéance dans N jours » contre le vrai module',
     expect(rb.refusal).toBe('Rien à faire : échéance non posée : les jours de travail de Paul ne se lisent pas depuis ce compte.');
   }, 300_000);
 });
+
+/* ------------------------------------------------------------------------------------------------ Relance 1 (D-166) */
+
+describe('CAL-f relance 1 — point (a) : « responsable puis échéance » à l’exécution, contre le vrai module', () => {
+  const callAny = (w: World) => (m: string, p: unknown) => (w.app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+  async function pressSpec(w: World, scope: 'card' | 'board', spec: unknown, pressedId: string | null, today: string, dueDays: DueDaysOf) {
+    const { readButtonContext, runButton } = await import('../../src/renderer/features/projects/views/automation-run');
+    const { ALL, READ, defOf } = await import('./t11-exec-montage');
+    const { newId } = await import('../../src/core/domain/ids');
+    const btn = (await w.app.call('automation.saveButton', { projectId: w.projectId, viewKey: VIEW, scope, title: `Bouton ${newId().slice(0, 6)}`, spec: spec as never })).buttons.at(-1)!;
+    const ctx = await readButtonContext(callAny(w), { projectId: w.projectId, viewKey: VIEW, def: await defOf(w.app, w.projectId), me: 'Moi', read: READ, dueDays });
+    now = new Date(`${today}T10:00:00.000Z`);
+    return runButton(callAny(w), ctx, { buttonId: btn.id, scope, spec: spec as never, pressedId, today, station: 'poste-essai', pressId: (await import('../../src/core/domain/ids')).newId(), rights: ALL });
+  }
+  const absentPaul = (w: World) => w.app.call('workcal.setPerson', { account: null, name: 'Paul', rhythms: [], off: [{ from: '2026-11-19', to: '2026-11-19', part: 'day' }], worked: [] });
+
+  it('carte sans responsable, Paul absent le lendemain : l’échéance se compte avec les jours de Paul, la note le dit', async () => {
+    const w = await world();
+    await absentPaul(w);
+    const card = w.items[0]!;
+    const r = await pressSpec(w, 'card', { target: { kind: 'card' }, steps: [{ kind: 'assignee', who: 'person', name: 'Paul' }, { kind: 'due', days: 2 }] }, card.id, '2026-11-18', await daysOf(w, '2026-11-18'));
+    expect(r.failures).toEqual([]);
+    const fresh = await w.app.call('items.get', { id: card.id });
+    expect(fresh.fields.responsable).toBe('Paul');
+    expect(fresh.fields.echeance).toBe('2026-11-23'); // jeudi 19 absent : vendredi 20, lundi 23 (l'équipe aurait donné vendredi 20)
+    expect(r.notes).toEqual(['Échéance comptée avec les jours de Paul.']);
+  }, 300_000);
+
+  it('carte neuve au nom de Paul (modèle) : mêmes jours', async () => {
+    const w = await world({ responsable: 'Paul' });
+    await absentPaul(w);
+    const spec = { target: { kind: 'new', template: w.tpl.id, column: w.doing }, steps: [{ kind: 'due', days: 2 }] };
+    const r = await pressSpec(w, 'board', spec, null, '2026-11-18', await daysOf(w, '2026-11-18'));
+    expect(r.failures).toEqual([]);
+    expect(r.created).toBe(1);
+    const made = (await cards(w)).find((c) => c.id !== undefined && c.fields.responsable === 'Paul' && c.fields.echeance !== undefined)!;
+    expect(made.fields.echeance).toBe('2026-11-23');
+    expect(r.notes).toEqual(['Échéance comptée avec les jours de Paul.']);
+  }, 300_000);
+});
+
+/** Un espace avec un projet d'une autre méthode : tableau libre (`builtin.board`, rôle `date`), type sans responsable, type sans échéance ni responsable. */
+async function otherWorld(kind: 'board' | 'sans-responsable' | 'sans-rien') {
+  const { join } = await import('node:path');
+  const { testEnv } = await import('../helpers/backend');
+  const e = testEnv();
+  env = e;
+  now = new Date('2026-11-18T10:00:00.000Z');
+  const app = e.makeApp({ clock: () => now });
+  await app.call('workspace.create', { directory: join(e.workspacesDir, 'ws'), name: 'Équipe' });
+  let methodKey = 'builtin.board';
+  let typeKey = 'carte';
+  if (kind !== 'board') {
+    methodKey = kind === 'sans-rien' ? 'essai.sansrien' : 'essai.sansresp';
+    typeKey = 'action';
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.blank', version: '1.0.0' }, key: methodKey, name: methodKey });
+    const def = structuredClone(draft.definition) as import('../../src/core/contracts/method').MethodDefinition;
+    delete (def.objectTypes[0] as { workflow?: string }).workflow;
+    def.workflows = [];
+    const action = def.objectTypes.find((t) => t.key === 'action')!;
+    action.roles = kind === 'sans-rien' ? { description: 'description' } : { due: 'echeance', description: 'description' };
+    await app.call('methods.updateDraft', { key: methodKey, version: draft.version, definition: def });
+    await app.call('methods.publish', { key: methodKey, version: draft.version });
+  }
+  const project = await app.call('projects.create', { name: 'Autre', methodKey });
+  const [col] = (await app.call('board.createColumns', { projectId: project.id, viewKey: VIEW, columns: [{ label: 'À faire', rank: '00000001V' }, { label: 'En cours', rank: '00000002V' }] })).columns;
+  const cardItem = (await app.call('items.create', { projectId: project.id, typeKey, title: 'Carte 1', fields: {} }))!;
+  return { app, projectId: project.id, col: col!.id, typeKey, card: cardItem };
+}
+type Other = Awaited<ReturnType<typeof otherWorld>>;
+
+async function pressOther(o: Other, scope: 'card' | 'board', spec: unknown, pressedId: string | null, today = '2026-11-18', people: Record<string, string[]> = {}) {
+  const { readButtonContext, runButton, previewOf, dueDaysFrom: from } = await import('../../src/renderer/features/projects/views/automation-run');
+  const { ALL, READ, defOf, callOf } = await import('./t11-exec-montage');
+  const { newId } = await import('../../src/core/domain/ids');
+  const { calendarsOf } = await import('../../src/core/domain/workcal-resolve');
+  for (const [name, off] of Object.entries(people)) await o.app.call('workcal.setPerson', { account: null, name, rhythms: [], off: off.map((d) => ({ from: d, to: d, part: 'day' as const })), worked: [] });
+  const dueDays = from({ calendars: calendarsOf(await o.app.call('workcal.get')), readsPeople: true, me: 'Moi' }, today);
+  const btn = (await o.app.call('automation.saveButton', { projectId: o.projectId, viewKey: VIEW, scope, title: `B ${newId().slice(0, 6)}`, spec: spec as never })).buttons.at(-1)!;
+  const ctx = await readButtonContext(callOf(o.app), { projectId: o.projectId, viewKey: VIEW, def: await defOf(o.app, o.projectId), me: 'Moi', read: READ, dueDays });
+  const preview = previewOf(ctx, spec as never, pressedId, ALL, today);
+  const result = await runButton(callOf(o.app), ctx, { buttonId: btn.id, scope, spec: spec as never, pressedId, today, station: 'poste-essai', pressId: newId(), rights: ALL });
+  return { preview, result };
+}
+
+describe('CAL-f relance 1 — constat 2 : « Tableau libre » (rôle `date`, pas `due`) — le bouton écrit la date de la carte', () => {
+  it('bouton de colonne : l’aperçu annonce la date, l’appui l’écrit (lue par `dueKeyOf`)', async () => {
+    const o = await otherWorld('board');
+    const spec = { target: { kind: 'column', column: o.col, doneOnly: false }, steps: [{ kind: 'due', days: 3 }] };
+    const { preview, result } = await pressOther(o, 'board', spec, null);
+    expect(preview.willDo[0]!.lines).toEqual(['a pour échéance le 2026-11-23 (jours de l’équipe)']);
+    expect(result.failures).toEqual([]);
+    expect((await o.app.call('items.get', { id: o.card.id })).fields.echeance).toBe('2026-11-23');
+  }, 300_000);
+
+  it('bouton de carte : la date de la carte déjà posée est lue (« déjà au »), jamais deux fois', async () => {
+    const o = await otherWorld('board');
+    await o.app.call('items.update', { id: o.card.id, rev: (await o.app.call('items.get', { id: o.card.id })).rev, fields: { echeance: '2026-11-23' } });
+    const spec = { target: { kind: 'card' }, steps: [{ kind: 'due', days: 3 }] };
+    const { preview, result } = await pressOther(o, 'card', spec, o.card.id);
+    expect(preview.willDo).toEqual([]);
+    expect(preview.notTouched[0]!.why).toBe('échéance : déjà au 2026-11-23');
+    expect(result.started).toBe(false);
+  }, 300_000);
+
+  it('carte neuve d’un modèle de « Tableau libre » : la date est écrite', async () => {
+    const o = await otherWorld('board');
+    const tpl = await o.app.call('board.saveTemplate', { projectId: o.projectId, typeKey: o.typeKey, title: 'Modèle', fields: {}, labelNames: [], entries: [] });
+    const spec = { target: { kind: 'new', template: tpl.id, column: o.col }, steps: [{ kind: 'due', days: 2 }] };
+    const { preview, result } = await pressOther(o, 'board', spec, null);
+    expect(preview.willDo[0]!.lines.at(-1)).toBe('elle a pour échéance le 2026-11-20 (jours de l’équipe)');
+    expect(result.created).toBe(1);
+    const made = (await o.app.call('items.list', { projectId: o.projectId })).find((i) => i.title === 'Modèle')!;
+    expect(made.fields.echeance).toBe('2026-11-20');
+  }, 300_000);
+});
+
+describe('CAL-f relance 1 — constat 2 : un type sans champ d’échéance — jamais annoncée, jamais écrite, dite', () => {
+  const NO_DUE = 'ce type de carte n’a pas d’échéance';
+  it('aperçu et appui d’accord : le reste du bouton se fait, la raison est dite', async () => {
+    const o = await otherWorld('sans-rien');
+    const spec = { target: { kind: 'column', column: o.col, doneOnly: false }, steps: [{ kind: 'done', done: true }, { kind: 'due', days: 3 }] };
+    const { preview, result } = await pressOther(o, 'board', spec, null);
+    expect(preview.willDo[0]!.lines).toEqual(['est cochée « Terminé »']);
+    expect(preview.willDo[0]!.skippedSteps).toEqual([`échéance non posée : ${NO_DUE}`]);
+    expect(result.failures).toEqual([]);
+    expect(result.notes).toEqual([`${o.card.ref} : échéance non posée (${NO_DUE}).`]);
+  }, 300_000);
+
+  it('l’échéance est le seul geste : rien à faire, la raison est dite', async () => {
+    const o = await otherWorld('sans-rien');
+    const spec = { target: { kind: 'card' }, steps: [{ kind: 'due', days: 3 }] };
+    const { preview, result } = await pressOther(o, 'card', spec, o.card.id);
+    expect(preview.notTouched[0]!.why).toBe(`échéance non posée : ${NO_DUE}`);
+    expect(result.started).toBe(false);
+    expect(result.refusal).toBe(`Rien à faire : échéance non posée : ${NO_DUE}.`);
+  }, 300_000);
+});
+
+describe('CAL-f relance 1 — constat 3 : la raison perdue (autre geste déjà sans effet) — aperçu et appui', () => {
+  it('[déplacer (déjà), échéance dans 3 jours] sur la carte de Paul, compte limité : les deux raisons sont dites', async () => {
+    const w = await world();
+    const card = (await w.app.call('items.create', { projectId: w.projectId, typeKey: 'action', title: 'Carte Paul', fields: { responsable: 'Paul' } }))!;
+    await w.app.call('board.placeCard', { itemId: card.id, viewKey: VIEW, columnId: w.doing });
+    const { readButtonContext, runButton, previewOf } = await import('../../src/renderer/features/projects/views/automation-run');
+    const { ALL, READ, defOf } = await import('./t11-exec-montage');
+    const { newId } = await import('../../src/core/domain/ids');
+    const spec = { target: { kind: 'card' }, steps: [{ kind: 'move', column: w.doing }, { kind: 'due', days: 3 }] } as never;
+    const btn = (await w.app.call('automation.saveButton', { projectId: w.projectId, viewKey: VIEW, scope: 'card', title: 'Mixte', spec })).buttons.at(-1)!;
+    const call = (m: string, p: unknown) => (w.app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+    const dueDays = await daysOf(w, '2026-11-18', { readsPeople: false, people: false });
+    const ctx = await readButtonContext(call, { projectId: w.projectId, viewKey: VIEW, def: await defOf(w.app, w.projectId), me: 'Moi', read: READ, dueDays });
+    const why = 'déplacer : déjà dans « En cours » ; échéance non posée : les jours de travail de Paul ne se lisent pas depuis ce compte';
+    expect(previewOf(ctx, spec, card.id, ALL, '2026-11-18').notTouched[0]!.why).toBe(why);
+    const r = await runButton(call, ctx, { buttonId: btn.id, scope: 'card', spec, pressedId: card.id, today: '2026-11-18', station: 'poste-essai', pressId: newId(), rights: ALL });
+    expect(r.started).toBe(false);
+    expect(r.refusal).toBe(`Rien à faire : ${why}.`);
+  }, 300_000);
+});
+
+describe('CAL-f relance 1 — constat 4 : un type sans rôle « responsable » — aperçu et écriture d’accord', () => {
+  it('[responsable : Paul ; échéance dans 2 jours ; archiver] : pas de responsable écrit, la date de l’équipe, le saut est dit', async () => {
+    const o = await otherWorld('sans-responsable');
+    const spec = { target: { kind: 'card' }, steps: [{ kind: 'assignee', who: 'person', name: 'Paul' }, { kind: 'due', days: 2 }, { kind: 'archive' }] };
+    const { preview, result } = await pressOther(o, 'card', spec, o.card.id, '2026-11-18', { Paul: ['2026-11-19'] });
+    expect(preview.willDo[0]!.lines).toEqual(['a pour échéance le 2026-11-20 (jours de l’équipe)', 'est archivée (restaurable)']);
+    expect(preview.willDo[0]!.skippedSteps).toEqual(['responsable : ce type de carte n’en a pas']);
+    expect(result.failures).toEqual([]);
+    const fresh = await o.app.call('items.get', { id: o.card.id });
+    expect(fresh.fields.echeance).toBe('2026-11-20'); // la date de l'équipe (Paul, absent le 19, aurait donné le 23)
+    expect(fresh.fields.responsable ?? null).toBeNull();
+    expect(result.notes).toContain('Échéance comptée avec les jours de l’équipe.');
+    expect(result.notes).toContain(`${o.card.ref} : responsable non posé (ce type de carte n’a pas de responsable).`);
+  }, 300_000);
+});
