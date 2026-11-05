@@ -16,6 +16,7 @@ import type {
 } from '../../../core/contracts/entities';
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
+import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { evaluateMilestone, suggestMilestoneDates } from '../../../core/domain/phases';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -99,19 +100,29 @@ export class PhaseService {
   sync(project: Project, def: MethodDefinition): void {
     if (def.phases.length === 0) return;
     this.s.tx(() => {
-      const rows = this.rows(project.id);
-      if (rows.length === 0) {
-        this.initialize(project.id, def, this.s.now());
-        return;
+      const plan = planPhaseRows(project.id, def.phases.map((p) => p.key), this.rows(project.id), project.createdAt);
+      for (const r of plan.inserts) {
+        this.s.db.run(
+          `INSERT OR IGNORE INTO project_phases (project_id, phase_key, position, status, entered_at) VALUES (?, ?, ?, ?, ?)`,
+          r.project_id,
+          r.phase_key,
+          r.position,
+          r.status,
+          r.entered_at,
+        );
       }
-      def.phases.forEach((p, i) => {
-        if (!rows.some((r) => r.phase_key === p.key)) {
-          this.s.db.run(`INSERT INTO project_phases (project_id, phase_key, position, status) VALUES (?, ?, ?, 'pending')`, project.id, p.key, i);
-        } else if (rows.find((r) => r.phase_key === p.key)!.position !== i) {
-          this.s.db.run('UPDATE project_phases SET position = ? WHERE project_id = ? AND phase_key = ?', i, project.id, p.key);
-        }
-      });
+      for (const m of plan.moves) this.s.db.run('UPDATE project_phases SET position = ? WHERE project_id = ? AND phase_key = ?', m.position, project.id, m.phase_key);
+      if (plan.currentPhase !== undefined) this.s.db.run('UPDATE projects SET current_phase = ? WHERE id = ?', plan.currentPhase, project.id);
     });
+  }
+
+  /**
+   * Lignes d'étapes telles que `sync` les écrirait, calculées sans rien écrire (ARB-R-22) : la lecture ne répare plus la
+   * base. Un projet sans ligne rend la première étape active, entrée à la création du projet (valeur déterministe).
+   */
+  private effective(project: Project, def: MethodDefinition): { rows: PhaseRow[]; current: string | null } {
+    const plan = planPhaseRows(project.id, def.phases.map((p) => p.key), this.rows(project.id), project.createdAt);
+    return { rows: plan.rows, current: plan.currentPhase ?? project.currentPhase };
   }
 
   private rows(projectId: string): PhaseRow[] {
@@ -135,9 +146,9 @@ export class PhaseService {
   overview(projectId: string): PhaseOverview {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
-    this.sync(project, def);
-    const fresh = this.s.projects.get(projectId);
-    const phases = this.phaseStates(fresh, def);
+    const { rows, current: currentKey } = this.effective(project, def);
+    const fresh = currentKey === project.currentPhase ? project : { ...project, currentPhase: currentKey };
+    const phases = this.phaseStates(fresh, def, rows);
     const current = def.phases.find((p) => p.key === fresh.currentPhase);
     const checks = current ? this.checks(fresh, def, current.exit, current.key) : [];
     return {
@@ -239,8 +250,7 @@ export class PhaseService {
    * États des phases du projet, avec la date suggérée par la méthode (durée indicative, écart EC-38) : une suggestion
    * n'est jamais enregistrée comme date prévue.
    */
-  private phaseStates(project: Project, def: MethodDefinition): PhaseState[] {
-    const rows = this.rows(project.id);
+  private phaseStates(project: Project, def: MethodDefinition, rows: PhaseRow[] = this.rows(project.id)): PhaseState[] {
     const phases = def.phases.map((p) => {
       const r = rows.find((x) => x.phase_key === p.key);
       return { key: p.key, label: p.label, status: r?.status ?? 'pending', enteredAt: r?.entered_at ?? null, exitedAt: r?.exited_at ?? null, plannedEnd: r?.planned_end ?? null };
@@ -397,8 +407,7 @@ export class PhaseService {
   closureOverview(projectId: string): ClosureOverview {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
-    this.sync(project, def);
-    const rows = this.rows(projectId);
+    const { rows } = this.effective(project, def);
     const phasesComplete = def.phases.length === 0 || def.phases.every((p) => rows.find((r) => r.phase_key === p.key)?.status === 'passed');
     const checks = this.checks(project, def, def.closure, null);
     return {

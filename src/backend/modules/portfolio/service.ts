@@ -17,6 +17,7 @@ import type { ObjectTypeDef, StateCategory, WorkflowStateDef } from '../../../co
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
+import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { foldText } from '../../../core/domain/text';
 import { noteUnrecordedWrite } from '../../../core/sync';
 import { toEvent } from '../core/history';
@@ -463,8 +464,7 @@ export class PortfolioService {
 
   /**
    * Vue des phases suffisante aux indicateurs de ligne (EC-19) : lignes `project_phases` lues en une requête par
-   * lot. Si les lignes dérivent de la méthode (manquantes ou positions décalées — la condition exacte de
-   * `PhaseService.sync`), l'aperçu complet du noyau est calculé : son `sync` répare puis lit, rien n'est sauté.
+   * lot, complétées en mémoire par `planPhaseRows` (SM-07) si elles dérivent de la méthode ; rien n'est écrit.
    */
   private phaseViews(projects: readonly ProjectSummary[], cache: ReadCache): Map<string, PortfolioPhasesView | null> {
     const out = new Map<string, PortfolioPhasesView | null>();
@@ -483,17 +483,12 @@ export class PortfolioService {
         out.set(p.id, null);
         continue;
       }
-      const rows = rowsByProject.get(p.id) ?? [];
-      const byKey = new Map(rows.map((r) => [r.phase_key, r]));
-      const drift = rows.length === 0 || def.phases.some((ph, i) => {
-        const r = byKey.get(ph.key);
-        return !r || r.position !== i;
-      });
-      if (drift) {
-        out.set(p.id, this.s.phases.overview(p.id));
-        continue;
-      }
-      const current = def.phases.find((ph) => ph.key === p.currentPhase) ?? null;
+      // Mêmes lignes que celles du noyau (fonction pure partagée, ARB-R-22) : une lecture n'écrit rien, même si les lignes
+      // dérivent de la méthode (manquantes ou positions décalées).
+      const plan = planPhaseRows(p.id, def.phases.map((ph) => ph.key), rowsByProject.get(p.id) ?? [], p.createdAt);
+      const byKey = new Map(plan.rows.map((r) => [r.phase_key, r]));
+      const currentKey = plan.currentPhase ?? p.currentPhase;
+      const current = def.phases.find((ph) => ph.key === currentKey) ?? null;
       out.set(p.id, {
         phases: def.phases.map((ph) => ({ key: ph.key, label: ph.label, plannedEnd: byKey.get(ph.key)?.planned_end ?? null })),
         current: current?.key ?? null,
