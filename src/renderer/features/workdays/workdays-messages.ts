@@ -1,0 +1,107 @@
+/**
+ * Libellés et logique pure de la partie « Jours de travail de l'équipe » (CAL-d, D-136 Q1, Q3, Q7 et Q8, D-158) : jours de la semaine, fermetures, fériés
+ * gardés ou retirés. L'Administrateur écrit (Q8), tout le monde lit ; chaque changement est inscrit au Journal avec les dates (jours de l'équipe, rien de
+ * personnel). Aucune lecture de l'horloge ici : l'année affichée est passée par l'écran.
+ */
+import type { WorkcalHolidayOff, WorkcalPart, WorkcalRhythm, WorkcalSpan, WorkcalTeam } from '../../../core/contracts/api/workcal';
+import { dayNumber, isIsoDate } from '../../../core/domain/dates';
+import { canonicalSpans } from '../../../core/domain/workcal-resolve';
+import { MAX_DATE, MIN_DATE } from '../../../core/domain/workdays';
+import { WEEKDAY_LABELS, type SpanDraft } from './people-workdays-messages';
+
+export const TEAM_TITLE = 'Jours de travail de l’équipe';
+export const TEAM_SECTION_ID = 'workdays-team';
+/** Phrase exigée par D-158 : ce que ces jours changent aujourd'hui. */
+export const TEAM_PHRASE = 'Les règles d’échéance du tableau comptent ces jours ; les autres nombres suivront.';
+export const TEAM_READ_ONLY = 'Seul l’Administrateur change les jours de l’équipe : vous les voyez, vous ne pouvez pas les modifier.';
+export const TEAM_DEFAULT_NOTE = 'Personne n’a encore réglé ces jours : l’application compte du lundi au vendredi, avec les jours fériés de métropole.';
+export const TEAM_COPY_NOTE = 'Chaque changement est inscrit au Journal avec ses dates. Les jours d’une personne (rythme, absences) priment pour elle ; une fermeture de l’équipe vaut pour tous, sauf jour noté travaillé.';
+export const TEAM_COMPLEX_NOTE = 'Le rythme de l’équipe est particulier (demi-journées ou deux semaines) : il est gardé tel quel, les cases ci-dessous ne le changent pas.';
+export const TEAM_WEEK_TITLE = 'Jours de la semaine';
+export const TEAM_WEEK_HINT = 'Cochez les jours travaillés par l’équipe, toute la journée.';
+export const TEAM_CLOSED_TITLE = 'Fermetures de l’équipe';
+export const TEAM_CLOSED_HINT = 'Une période où l’équipe ne travaille pas (pont, fermeture annuelle). Elle vaut pour tous, sauf pour qui note ce jour travaillé.';
+export const TEAM_HOLIDAYS_TITLE = 'Jours fériés';
+export const TEAM_HOLIDAYS_HINT = 'Les fériés légaux de métropole sont proposés d’office et comptés comme non travaillés. Décochez un férié pour le travailler cette année-là. Les jours fériés d’outre-mer et les jours propres à votre structure se notent comme des fermetures.';
+export const TEAM_ALSACE_LABEL = 'Alsace-Moselle (ajoute le Vendredi saint et le 26 décembre)';
+export const TEAM_YEAR_LABEL = 'Année des jours fériés';
+export const TEAM_SAVE_LABEL = 'Enregistrer pour l’équipe';
+export const TEAM_SAVED = 'Jours de l’équipe enregistrés.';
+export const TEAM_NONE = 'Aucune.';
+export const TEAM_ADD_CLOSED = 'Ajouter une fermeture';
+export const TEAM_BAD_WEEK = 'Cochez au moins un jour travaillé dans la semaine.';
+export const TEAM_UNKNOWN_CLOSED = 'Une fermeture a une date manquante ou impossible, ou finit avant de commencer.';
+export const TEAM_OUT_OF_RANGE = 'Les dates vont du 1er janvier 2000 au 31 décembre 2999.';
+
+const DEFAULT_WEEK: readonly boolean[] = [true, true, true, true, true, false, false];
+
+export interface TeamDraft {
+  /** Cases de la semaine (lundi = 0) ; `null` : rythme particulier gardé tel quel. */
+  weekdays: boolean[] | null;
+  /** Rythme lu, rendu tel quel si `weekdays` est `null`. */
+  rhythm: WorkcalRhythm | null;
+  closed: SpanDraft[];
+  /** Jours « travaillés quand même » de l'équipe : gardés tels quels (cet écran ne les édite pas). */
+  worked: WorkcalSpan[];
+  alsaceMoselle: boolean;
+  holidaysOff: WorkcalHolidayOff[];
+}
+
+/** Rythme d'une semaine, journées entières seulement : les sept cases. Autre forme (demi-journées, deux semaines) : `null`. */
+export function weekdaysOf(rhythm: WorkcalRhythm | null): boolean[] | null {
+  if (rhythm === null) return [...DEFAULT_WEEK];
+  if (rhythm.weeks.length !== 1 || rhythm.anchor !== null) return null;
+  const days = rhythm.weeks[0]!;
+  if (days.some((d) => d.part !== 'day')) return null;
+  return WEEKDAY_LABELS.map((_, i) => days.some((d) => d.day === i + 1));
+}
+
+export function draftOfTeam(team: WorkcalTeam): TeamDraft {
+  return {
+    weekdays: weekdaysOf(team.rhythm),
+    rhythm: team.rhythm,
+    closed: team.closed.map((s) => ({ from: s.from, to: s.to, part: s.part })),
+    worked: team.worked,
+    alsaceMoselle: team.alsaceMoselle,
+    holidaysOff: team.holidaysOff,
+  };
+}
+
+const spanOfDraft = (s: SpanDraft): WorkcalSpan => ({ from: s.from, to: s.to, part: s.part as WorkcalPart });
+
+/** Paramètres de `workcal.setTeam` : valeurs absolues (une date absente est retirée côté serveur, gardée et restaurable). */
+export function paramsOfTeamDraft(d: TeamDraft): { rhythm: WorkcalRhythm | null; closed: WorkcalSpan[]; worked: WorkcalSpan[]; alsaceMoselle: boolean; holidaysOff: WorkcalHolidayOff[] } {
+  const sameAsDefault = d.weekdays !== null && d.weekdays.every((on, i) => on === DEFAULT_WEEK[i]);
+  const rhythm: WorkcalRhythm | null =
+    d.weekdays === null ? d.rhythm : sameAsDefault && d.rhythm === null ? null : { weeks: [d.weekdays.flatMap((on, i) => (on ? [{ day: i + 1, part: 'day' as const }] : []))], anchor: null };
+  return {
+    rhythm,
+    closed: canonicalSpans(d.closed.map(spanOfDraft)),
+    worked: d.worked,
+    alsaceMoselle: d.alsaceMoselle,
+    holidaysOff: [...d.holidaysOff].sort((a, b) => a.year - b.year || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+  };
+}
+
+export const teamDirty = (draft: TeamDraft, team: WorkcalTeam): boolean => JSON.stringify(paramsOfTeamDraft(draft)) !== JSON.stringify(paramsOfTeamDraft(draftOfTeam(team)));
+
+/** Phrase du problème qui empêche d'enregistrer, sinon `null`. Le serveur juge aussi, et refuse en entier. */
+export function teamProblem(d: TeamDraft): string | null {
+  if (d.weekdays !== null && !d.weekdays.some(Boolean)) return TEAM_BAD_WEEK;
+  for (const s of d.closed) {
+    if (!isIsoDate(s.from) || !isIsoDate(s.to)) return TEAM_UNKNOWN_CLOSED;
+    if (s.from < MIN_DATE || s.to > MAX_DATE) return TEAM_OUT_OF_RANGE;
+    if (dayNumber(s.to) < dayNumber(s.from)) return TEAM_UNKNOWN_CLOSED;
+  }
+  return null;
+}
+
+/** Un férié gardé (pas retiré) pour l'année ? */
+export const holidayKept = (d: TeamDraft, year: number, key: string): boolean => !d.holidaysOff.some((h) => h.year === year && h.key === key);
+
+export function toggleHoliday(d: TeamDraft, year: number, key: string, kept: boolean): TeamDraft {
+  const others = d.holidaysOff.filter((h) => !(h.year === year && h.key === key));
+  return { ...d, holidaysOff: kept ? others : [...others, { year, key }] };
+}
+
+export const emptyClosed = (): SpanDraft => ({ from: '', to: '', part: 'day' });
