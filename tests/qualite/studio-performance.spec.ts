@@ -116,8 +116,10 @@ test('studio-performance : mesures du Studio sur le jeu volumineux ×1 et ×3', 
     const charge = await chrono(async () => {
       await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
       await expect(page.getByRole('heading', { name: new RegExp(`${def.name} \\(copie\\) v1\\.0\\.0`) })).toBeVisible({ timeout: GARDE_FOU_MS });
-      // Validation rendue : « aucune erreur » ou la liste des erreurs bloquantes (le ×3 complet en porte deux, voir le jeu).
-      await expect(page.getByText(/Validation : aucune erreur bloquante\.|erreur\(s\) de validation bloquent la publication/)).toBeVisible({ timeout: GARDE_FOU_MS });
+      // Validation rendue : « aucune erreur » ou la phrase de comptage d'ARB-I-28 (SM-10 ; le ×3 complet en porte deux, voir le jeu).
+      await expect(
+        page.getByRole('region', { name: 'Validation de la méthode' }).getByText(/Validation : aucune erreur bloquante\.|problèmes? détectés?/).first(),
+      ).toBeVisible({ timeout: GARDE_FOU_MS });
     });
     ecrire(`Studio : chargement de la grosse méthode (Copier → brouillon ouvert, validée et simulée), jeu ${nom}`, [charge]);
     const sim = await chrono(async () => {
