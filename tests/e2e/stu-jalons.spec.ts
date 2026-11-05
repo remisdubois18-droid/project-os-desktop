@@ -50,7 +50,9 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await closure.getByLabel('Opérateur de la condition 1').selectOption('eq');
   await closure.getByLabel('Valeur de la condition 1').selectOption({ label: 'En cours' });
   // SM-10 relance (constat 5) : le prérequis impossible est un bloquant de la barre de publication, compté comme tel (ARB-I-28) ; la phrase « aucune erreur bloquante » ne s'affiche plus.
-  await expect(page.getByRole('region', { name: 'Validation de la méthode' }).getByText(/problèmes? détectés?/).first()).toBeVisible();
+  const validation = page.getByRole('region', { name: 'Validation de la méthode' });
+  await expect(validation).toContainText(': 1 bloquant,');
+  await expect(validation).not.toContainText('aucune erreur bloquante');
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.locator('.studio-finding-warning')).toContainText('« Aucune décision ne reste à instruire. » (jalon de clôture) ne peut jamais être rempli');
   await expect(page.locator('.studio-finding-warning')).toContainText('aucun état de catégorie « En cours »');
