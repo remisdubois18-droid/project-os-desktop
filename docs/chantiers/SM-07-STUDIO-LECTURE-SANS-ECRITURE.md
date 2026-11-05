@@ -41,6 +41,9 @@
 
 2026-11-05 — **Lancement par ORCH en autonomie** (D-147, D-158). CAL-d (règles d'échéance, `rules/**`, `workcal/**`) et la relance 1 de SM-09 (Studio, écran) tournent : n'y touche pas. Enchaîne SANS demander de validation ; arrête-toi à la fin prouvée et poussée, ou si une décision manque réellement. Leçons : e2e COMPLET avant de livrer ; essais rouges constatés d'abord ; aucun essai qui fige des totaux de tout le produit ; pousse souvent.
 
+2026-11-05 — **Étape 0** (base `8aa0e9c`, tête de `claude/scr-integration`). Appelants relevés : `sync()` est appelé par `overview`, `closureOverview` (lectures : à rendre pures), `plan`, `decide` (écritures : gardent la réparation), `project-migration.ts:222` et `:340` (migration : gardent). Lectures qui appellent `phases.overview` sans écrire eux-mêmes : `connectors/service.ts:1437`, `core/baselines.ts:136` (capture, déjà une écriture) et `:222` (comparaison) — deviennent sans écriture par effet. Portefeuille : `phaseViews` appelle `phases.overview` quand les lignes dérivent (`:493`). Forme retenue : fonction pure `planPhaseRows(projectId, clés, lignes lues, instant)` dans `src/core/domain/phase-rows.ts` rendant les lignes effectives, les insertions, les repositionnements et l'étape courante ; `sync()` l'applique, `overview`/`closureOverview`/portefeuille ne font que la lire. Dans une lecture, la première étape d'un projet sans lignes est « entrée » à la création du projet (déterministe), jamais à l'heure de la lecture.
+2026-11-05 — **Étape 1** : essais rouges `tests/unit/sm07-phase-rows.test.ts` (module absent) et `tests/integration/sm07-lecture-sans-ecriture.test.ts` : lecture qui écrit (`total_changes` 155→158 ; lignes recréées), corbeille comptée (2 au lieu de 1 ; 1 au lieu de 0 pour la lecture partielle) ; (2) vert (garde de non-régression).
+
 ## Demandes au coordinateur
 
 ## Limites
