@@ -811,6 +811,7 @@ Journal de la relance (une ligne par point) :
   - `:62-65` (« carte sans échéance… ne correspond jamais ») : assertion restée vraie ; le calendrier est passé pour qu'elle reste significative pour `dueIn`.
   - `:54-56` (« le jour de la semaine n'y change rien ») : faux par construction, le jour de la semaine compte désormais ; remplacé par l'essai des sept jours dans `cal-echeances-jours.test.ts` et par le calendrier explicite.
   - `tests/integration/t12-echeances-api.test.ts:30` (3 cartes) et `:36-43` (liste des exécutions, des marques, des lignes du Journal) : la carte à échéance du jour est désormais aussi concernée par « dans 3 jours ou moins » (compte 1) : 4 cartes, 4 exécutions, 4 marques. `:267` (claim `in2` le 9 mars pour le 10) : relevé, passe toujours (lundi 9 et mardi 10 = 2 jours de travail).
+  - `tests/unit/t12-echeances-domaine.test.ts:146-147` (phrases de la règle) : attendait « dans 3 jours ou moins » ; la phrase dit désormais « dans 3 jours de travail ou moins » (fiche, étape 2).
   - `tests/integration/t12-echeances-sans-effet.test.ts` : relevé (échec d'abord, tant que l'écran n'avait pas de calendrier), vert une fois l'écran câblé, aucune assertion modifiée.
 
 ## Demandes au coordinateur

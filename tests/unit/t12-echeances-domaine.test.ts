@@ -143,8 +143,8 @@ describe('T12c : la règle', () => {
 describe('T12c : phrases', () => {
   const names: NameLookup = { column: (id) => (id === COL ? 'À faire' : null), label: () => 'À relancer' };
   it('« Quand l’échéance d’une carte est dans 3 jours ou moins, alors poser l’étiquette… »', () => {
-    expect(ruleSentence({ when: IN(3), only: [], then: [{ kind: 'label', mode: 'add', label: COL }] }, names)).toBe('Quand l’échéance d’une carte est dans 3 jours ou moins, alors poser l’étiquette « À relancer »');
-    expect(ruleSentence({ when: IN(1), only: [], then: [{ kind: 'archive' }] }, names)).toBe('Quand l’échéance d’une carte est dans 1 jour ou moins, alors l’archiver');
+    expect(ruleSentence({ when: IN(3), only: [], then: [{ kind: 'label', mode: 'add', label: COL }] }, names)).toBe('Quand l’échéance d’une carte est dans 3 jours de travail ou moins, alors poser l’étiquette « À relancer »');
+    expect(ruleSentence({ when: IN(1), only: [], then: [{ kind: 'archive' }] }, names)).toBe('Quand l’échéance d’une carte est dans 1 jour de travail ou moins, alors l’archiver');
     expect(ruleSentence({ when: TODAY_T, only: [{ kind: 'notDone' }], then: [{ kind: 'done', done: true }] }, names)).toBe('Quand l’échéance d’une carte est aujourd’hui, seulement si elle n’est pas terminée, alors la cocher « Terminé »');
     expect(ruleSentence({ when: OVER, only: [], then: [{ kind: 'move', column: COL }] }, names)).toBe('Quand l’échéance d’une carte est dépassée, alors la ranger dans « À faire »');
   });
