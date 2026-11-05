@@ -50,6 +50,14 @@ describe('contexte', () => {
     expect(lines[0]).toContain('responsable : Alice');
   });
 
+  it('jours de travail non lus (calendarOf: null) : retard compté en jours du calendrier, au singulier comme au pluriel (D-163)', () => {
+    const lines = (buildCommunicationContext({ ...base, calendarOf: null }).retards as { items: string[] }).items;
+    expect(lines[0]).toContain('A-3');
+    expect(lines[0]).toContain('24 jours de retard');
+    expect(lines[2]).toContain('1 jour de retard');
+    expect(lines.join(' ')).not.toContain('jours de travail');
+  });
+
   it('valeurs absentes restent absentes, jamais inventées', () => {
     const ctx = buildCommunicationContext({ ...base, author: null, cockpit: computeCockpit(def, [], TODAY) });
     expect(ctx.auteur).toEqual({ kind: 'text', value: null });
