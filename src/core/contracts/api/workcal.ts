@@ -79,7 +79,7 @@ export interface WorkcalRhythmPeriod {
 export interface WorkcalPerson {
   name: string;
   account: string | null;
-  /** Rythme en vigueur aujourd'hui (le dernier de `rhythms`) ; `null` : celui de l'équipe. */
+  /** Dernier rythme saisi (le dernier de `rhythms`, même s'il commence plus tard ; compatibilité d'affichage) ; `null` : celui de l'équipe. Ne sert plus à compter dès qu'une période existe : le calcul lit `rhythms` (CAL-r). */
   rhythm: WorkcalRhythm | null;
   /** Rythmes datés, rangés par date de début : le passé garde l'ancien. */
   rhythms: WorkcalRhythmPeriod[];

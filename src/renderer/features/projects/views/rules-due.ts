@@ -119,7 +119,7 @@ export function planDue(
 /** Calendrier de travail d'une personne (`null` : l'équipe), tel que l'écran l'a lu ; mémorisé par nom pendant un tour. */
 export type CalendarOf = (who: string | null) => WorkCalendar;
 
-/** Fabrique de `CalendarOf` d'après les jours lus (équipe, personnes que ce compte lit) ; le rythme en vigueur est celui de `today` (Demande 21). */
+/** Fabrique de `CalendarOf` d'après les jours lus (équipe, personnes que ce compte lit) ; chaque jour compté prend le rythme en vigueur ce jour-là (CAL-r, Demande 21). */
 export function calendarOfDay(calendars: WorkcalCalendars, today: string): CalendarOf {
   const memo = new Map<string, WorkCalendar>();
   return (who) => {
