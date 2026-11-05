@@ -125,10 +125,10 @@ describe('CAL-e : les horizons sont des jours de travail', () => {
     expect(groupOf(r, thu)).toBe('soon');
     expect(groupOf(r, fri)).toBe(null);
   });
-  it('jeudi 6 : le samedi 8 et le lundi 10 sont proches (le week-end ne se compte pas), le mardi 11 non', () => {
-    const [sat, mon, tue] = [action('2026-08-08'), action('2026-08-10'), action('2026-08-11')];
-    const r = computeReminders([project([sat, mon, tue])], '2026-08-06');
-    expect([groupOf(r, sat), groupOf(r, mon), groupOf(r, tue)]).toEqual(['soon', 'soon', null]);
+  it('jeudi 6 : le samedi 8, le lundi 10 et le mardi 11 sont proches (le week-end ne se compte pas), le mercredi 12 non', () => {
+    const [sat, mon, tue, wed] = [action('2026-08-08'), action('2026-08-10'), action('2026-08-11'), action('2026-08-12')];
+    const r = computeReminders([project([sat, mon, tue, wed])], '2026-08-06');
+    expect([groupOf(r, sat), groupOf(r, mon), groupOf(r, tue), groupOf(r, wed)]).toEqual(['soon', 'soon', 'soon', null]);
   });
   it('jalons : proches comme les échéances, dépassés toujours', () => {
     const def = structuredClone(simpleMethod_1_3_0) as MethodDefinition;
@@ -152,11 +152,14 @@ describe('CAL-e : les horizons sont des jours de travail', () => {
 });
 
 describe('CAL-e : sans calendrier lu (`null`), les nombres restent en jours du calendrier, et le disent', () => {
-  it('aucune ligne ne porte de compte en jours de travail, l’étiquette reste « dans 4 jours »', () => {
-    const a = action('2026-08-10');
-    const l = lineOf(computeReminders([project([a])], '2026-08-06', null), 'soon', a);
+  it('aucune ligne ne porte de compte en jours de travail, l’étiquette reste « dans 3 jours » ; le lundi 10 (4 jours) n’est pas encore proche', () => {
+    const a = action('2026-08-09');
+    const mon = action('2026-08-10');
+    const r = computeReminders([project([a, mon])], '2026-08-06', null);
+    const l = lineOf(r, 'soon', a);
     expect(l.work).toBeUndefined();
-    expect(lineDueLabel(l)).toBe('dans 4 jours');
+    expect(lineDueLabel(l)).toBe('dans 3 jours');
+    expect(groupOf(r, mon)).toBe(null);
   });
 });
 
