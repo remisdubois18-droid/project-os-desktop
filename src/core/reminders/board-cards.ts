@@ -15,7 +15,7 @@ import { lateCount } from '../domain/checklist-cases';
 import { dayNumber, isIsoDate } from '../domain/dates';
 import { findType, roleDate } from '../domain/method-model';
 import { plural } from '../domain/text';
-import type { ReminderLine } from './compute';
+import { assigneeOf, reminderWork, resolveCalendarOf, type CalendarOfPerson, type ReminderLine } from './compute';
 
 /** Avances proposées pour « Me prévenir » : la liste fermée du contrat `shell.*`. */
 export { BOARD_LEAD_DAYS, type BoardLeadDays };
@@ -39,6 +39,11 @@ export interface BoardCardProject {
   doneIds: ReadonlySet<string> | null;
   /** Copie partielle reçue (lecture seule) : jamais de rappel. */
   copy?: boolean;
+  /**
+   * Calendrier de travail de la personne nommée responsable de la carte, sinon de l'équipe (CAL-e), lu par le chargeur : il voyage avec les cartes pour
+   * que le centre et la notification comptent pareil. Absent : le départ (lundi à vendredi) ; `null` : jours de travail non lus, jours du calendrier.
+   */
+  calendarOf?: CalendarOfPerson | null;
 }
 
 export interface BoardCardReminders {
@@ -66,7 +71,7 @@ function isBoardCardType(def: MethodDefinition, typeKey: string): boolean {
 
 /**
  * Cartes retenues et datées d'un projet, réduites à ce que le calcul lit : la référence, le titre et la date
- * (les autres champs sont retirés). Supprimées, copies et dates invalides sont exclues. Le chargeur ne lit la marque
+ * (les autres champs sont retirés ; le responsable est gardé quand il est écrit : ses jours de travail comptent, CAL-e). Supprimées, copies et dates invalides sont exclues. Le chargeur ne lit la marque
  * « Terminé » que si cette liste n'est pas vide.
  */
 export function boardCardItems(def: MethodDefinition, items: readonly Item[]): Item[] {
@@ -78,12 +83,18 @@ export function boardCardItems(def: MethodDefinition, items: readonly Item[]): I
     if (date === null) continue;
     const key = type?.roles?.date;
     if (!key) continue;
-    out.push({ ...i, fields: { [key]: date } });
+    const who = assigneeOf(def, i);
+    const whoKey = type?.roles?.assignee;
+    out.push({ ...i, fields: { [key]: date, ...(who !== null && whoKey ? { [whoKey]: who } : {}) } });
   }
   return out;
 }
 
-export function computeBoardCardReminders(projects: readonly BoardCardProject[], today: string, leadDays: BoardLeadDays | number): BoardCardReminders {
+/**
+ * « En retard » est la règle de dates de `cardDatePassedIds` (inchangée). « Me prévenir » et « en retard de N jours » comptent en jours de travail de
+ * la personne nommée responsable de la carte, sinon de l'équipe (CAL-e, D-162) : `calendarOf` (sinon celui du projet chargé) absent, le départ ; `null`, les jours du calendrier.
+ */
+export function computeBoardCardReminders(projects: readonly BoardCardProject[], today: string, leadDays: BoardLeadDays | number, calendarOf?: CalendarOfPerson | null): BoardCardReminders {
   const lead = normalizeBoardLead(leadDays);
   const lines: Record<BoardCardGroupKey, ReminderLine[]> = { overdue: [], soon: [] };
   let skippedDone = 0;
@@ -93,6 +104,7 @@ export function computeBoardCardReminders(projects: readonly BoardCardProject[],
       if (p.copy) continue;
       const cards = boardCardItems(p.definition, p.items);
       if (cards.length === 0) continue;
+      const calOf = resolveCalendarOf(calendarOf !== undefined ? calendarOf : p.calendarOf);
       if (p.doneIds === null) {
         skippedDone++;
         continue;
@@ -104,8 +116,10 @@ export function computeBoardCardReminders(projects: readonly BoardCardProject[],
         const date = roleDate(type(i), i.fields, 'date');
         if (date === null) continue;
         const days = dayNumber(date) - base;
-        const group: BoardCardGroupKey | null = late.has(i.id) ? 'overdue' : days >= 0 && days <= lead ? 'soon' : null;
-        if (group) lines[group].push({ group, projectId: p.id, projectName: p.name, itemId: i.id, ref: i.ref, title: i.title, date, days, phaseKey: null });
+        const work = calOf ? reminderWork(calOf(assigneeOf(p.definition, i)), today, date) : undefined;
+        const ahead = work ? work.after : days;
+        const group: BoardCardGroupKey | null = late.has(i.id) ? 'overdue' : days >= 0 && ahead <= lead ? 'soon' : null;
+        if (group) lines[group].push({ group, projectId: p.id, projectName: p.name, itemId: i.id, ref: i.ref, title: i.title, date, days, phaseKey: null, ...(work ? { work } : {}) });
       }
     }
   }
