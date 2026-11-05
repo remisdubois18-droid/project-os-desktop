@@ -229,7 +229,16 @@ export function DraftEditor({
     };
   }, [def]);
 
+  const pendingProblemsFocus = useRef(false);
+  const focusProblemsRegion = () => {
+    const region = document.getElementById(PROBLEMS_REGION_ID);
+    if (!region) return;
+    pendingProblemsFocus.current = false;
+    region.scrollIntoView?.({ block: 'nearest' });
+    region.focus();
+  };
   useEffect(() => {
+    if (pendingProblemsFocus.current) focusProblemsRegion();
     if (pendingFocus.current) {
       const ids = pendingFocus.current;
       pendingFocus.current = null;
@@ -550,9 +559,9 @@ export function DraftEditor({
           {problems.length > 0 && (
             <Button
               onClick={() => {
-                const region = document.getElementById(PROBLEMS_REGION_ID);
-                region?.scrollIntoView?.({ block: 'nearest' });
-                region?.focus();
+                // La région peut ne pas encore être à l'écran (validation en cours) : le focus est repris au rendu qui la montre.
+                pendingProblemsFocus.current = true;
+                focusProblemsRegion();
               }}
             >
               {reviewButtonLabel(problems)}
