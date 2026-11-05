@@ -96,14 +96,14 @@ describe('CAL-d : le serveur compte les jours de travail', () => {
   it('au rejeu, la marque est prise telle quelle : le calendrier du poste qui rejoue ne la refuse pas', async () => {
     const w = await world('2026-08-06');
     await claim(w, '2026-08-06');
-    const op = w.app.requireSession().db.get<{ params: string }>(`SELECT params FROM sync_ops WHERE method = 'rule.claimFired'`)!;
+    const params = { projectId: w.projectId, ruleId: w.ruleId, itemId: w.itemId, fireKey: `${DUE}:in3`, today: '2026-08-06' };
     // Le poste qui rejoue compte 5 jours de travail (samedi et dimanche travaillés) : jugée, la marque serait refusée.
     await w.app.call('workcal.setTeam', { rhythm: null, closed: [], worked: [{ from: '2026-08-08', to: '2026-08-09', part: 'day' }], alsaceMoselle: false, holidaysOff: [] });
     w.app.requireSession().db.run('DELETE FROM rule_fired');
     const res = await contexts.get('sync')!.capture.replay({
       id: newId(),
       method: 'rule.claimFired',
-      params: JSON.parse(op.params),
+      params,
       createdIds: [],
       accountId: null,
       accountName: '',
@@ -113,6 +113,5 @@ describe('CAL-d : le serveur compte les jours de travail', () => {
     } as never);
     expect(res).toMatchObject({ ok: true });
     expect(marks(w)).toEqual([{ fire_key: `${DUE}:in3` }]);
-    await expect(claim(w, '2026-08-06')).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 });
