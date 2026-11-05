@@ -35,7 +35,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   await nav(page).getByRole('button', { name: 'Mes jours de travail', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mes jours de travail', exact: true })).toBeVisible();
-  await expect(page.getByTestId('workdays-only-recorded')).toContainText('aucun nombre, aucune alerte et aucune charge ne les utilise encore');
+  await expect(page.getByTestId('workdays-only-recorded')).toContainText('seules les règles d’échéance du tableau comptent ces jours');
   // Espace individuel : pas de phrase de copie à l'équipe, et aucun motif demandé.
   await expect(page.getByTestId('workdays-copy-note')).toHaveCount(0);
   await expect(page.getByText(/motif/i).filter({ hasNot: page.getByText('Aucun motif n’est demandé.') })).toHaveCount(0);
