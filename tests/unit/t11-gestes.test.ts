@@ -106,7 +106,7 @@ describe('T11a — aperçu (today en paramètre)', () => {
     expect(plan.willDo.map((w) => w.ref)).toEqual(['C-1']);
     expect(plan.willDo[0]!.lines).toEqual(['passe de « À faire » à « En cours »', 'a pour échéance le 2026-03-19 (jours de l’équipe)']); // mardi 10 + 7 jours de travail
     expect(plan.notTouched.map((n) => [n.ref, n.why])).toEqual([
-      ['C-2', 'la carte suit les étapes de la méthode'], ['C-3', 'la carte est archivée'], ['C-4', 'la carte est supprimée'], ['C-5', 'votre compte ne peut pas la modifier'], ['C-6', 'déplacer : déjà dans « En cours »'],
+      ['C-2', 'la carte suit les étapes de la méthode'], ['C-3', 'la carte est archivée'], ['C-4', 'la carte est supprimée'], ['C-5', 'votre compte ne peut pas la modifier'], ['C-6', 'déplacer : déjà dans « En cours » ; échéance : déjà au 2026-03-19'],
     ]);
   });
   it('« dans N jours de travail » ne dépend que du paramètre, à la fin d’un mois comme d’une année bissextile', () => {
