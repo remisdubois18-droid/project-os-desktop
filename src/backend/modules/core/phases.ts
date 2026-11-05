@@ -97,10 +97,12 @@ export class PhaseService {
    * Aligne l'état des phases sur la définition (projet créé avant l'exécution des phases, ou migré vers une
    * version qui ajoute des phases). N'efface jamais une phase déjà passée.
    */
-  sync(project: Project, def: MethodDefinition): void {
+  sync(project: Project, def: MethodDefinition, enteredAt: string = project.createdAt): void {
     if (def.phases.length === 0) return;
     this.s.tx(() => {
-      const plan = planPhaseRows(project.id, def.phases.map((p) => p.key), this.rows(project.id), project.createdAt);
+      // Instant d'entrée d'une première étape créée ici : la création du projet (réparation, lecture identique avant et après, SM-07) ;
+      // la migration passe le sien quand le projet n'avait encore aucune étape (intégration de SM-07, D-160).
+      const plan = planPhaseRows(project.id, def.phases.map((p) => p.key), this.rows(project.id), enteredAt);
       for (const r of plan.inserts) {
         this.s.db.run(
           `INSERT OR IGNORE INTO project_phases (project_id, phase_key, position, status, entered_at) VALUES (?, ?, ?, ?, ?)`,
