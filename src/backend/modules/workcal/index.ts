@@ -13,7 +13,7 @@ function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & 
   /**
    * `workcal.get` et `workcal.setPerson` sont toujours permises au catalogue : le dispatcher sort avant `callerAccount`. En équipe, ce garde en
    * refait ce que toute méthode ordinaire subit (D-156) : sans compte choisi sur ce poste, aucun droit ; compte mémorisé dont le code a perdu
-   * son vérificateur (coffre vide ou verrouillé), même refus que `access.createAccount`. Lu par l'API publique `access.status` ; le rejeu
+   * son vérificateur (coffre vide ou verrouillé) : refus du contrôle d'accès (`callerChecked`, D-158). Lu par l'API publique `access.status` ; le rejeu
    * garde l'auteur de l'opération (`callInfo().replayed`, décidé par le service pour `session.actor`).
    */
   const guard = async (): Promise<WorkcalService> => {
@@ -23,9 +23,7 @@ function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & 
       const status = await ctx.app.call('access.status');
       if (status.team) {
         if (!status.currentAccount) throw new PosError('FORBIDDEN', 'Aucun compte n’est choisi sur ce poste : choisissez votre compte pour lire ou écrire les jours de travail.');
-        // Qui lit tout l'espace passe le contrôle ordinaire de `workcal.people` (sans refus inscrit : la décision à blanc a dit oui d'abord) ;
-        // le refus d'un coffre sans vérificateur s'y lit. Compte limité : Demande 24.
-        if (service.readsEverything()) await ctx.app.checkAccess('workcal.people');
+        // Compte protégé dont le code a perdu son vérificateur : refusé par le contrôle d'accès lui-même (`callerChecked`, Demande 24, D-158).
       }
     }
     return service;

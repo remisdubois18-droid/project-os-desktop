@@ -981,7 +981,12 @@ export class AccessService {
     const rule = ACCESS_RULES.get(method);
     // Méthode inconnue du catalogue construit au lancement : impossible (le dispatcher la refuse avant), refus prudent.
     if (!rule) throw new PosError('FORBIDDEN', `Opération refusée : « ${method} » est absente du catalogue des capacités.`, { capability: method });
-    if (rule.status === 'always') return;
+    if (rule.status === 'always') {
+      // Demande 24 de CAL-c (D-158) : une méthode toujours permise qui décide pour le compte de l'appel résout ce compte, d'où le refus
+      // d'un compte protégé dont le code a perdu son vérificateur (même phrase que les méthodes ordinaires, rien d'inscrit).
+      if (rule.callerChecked) this.callerAccount(profile.id);
+      return;
+    }
     const target = resolveCallTarget(rule.target, method, params, this.lookupWith(modules));
     // Rejeu reçu « le point fait foi » (lot L3.3) : la portée transmise par l'opération couvre la cible — le point
     // l'a décidée ; ni la décision, ni la délégation ni l'existence ne sont refaites sur ce poste (le rejeu local
