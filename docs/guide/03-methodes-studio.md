@@ -182,7 +182,7 @@ Une étape neuve ou dupliquée (ajoutée par la frise ou par l’onglet « Phase
 version antérieure de la méthode ni de la méthode dont elle est la copie, ni celle d’une étape retirée pendant votre session, ni une
 clé que le brouillon cite encore : un projet qui suit une ancienne version garde ainsi le sens de ses étapes. Si la clé d’une étape
 retirée a été reprise entre-temps, **Annuler le retrait** la remet quand même, sous une clé neuve, et le dit (ce qui la citait avant
-ne lui est plus rattaché). La clé de la méthode et les messages techniques de validation ne se montrent que dans les réglages détaillés. « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
+ne lui est plus rattaché). La clé de la méthode ne se montre que dans les réglages détaillés ; les problèmes de la méthode, eux, sont toujours listés en français en haut de l’éditeur, sans clé ni chemin (voir « Vérifier et publier »). « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
 
 Sans le droit d’écrire un brouillon, la frise et le panneau se lisent seulement : aucun bouton d’édition. Les neuf onglets d’avant
 (Général, Champs du projet, Types d’éléments, Étapes, Vues, Tableau de bord, Phases, Modules, Simulation) sont rangés sous
@@ -300,7 +300,7 @@ changent pas. Elle affiche aussi la simulation et l’**impact sur les modèles 
 demande une confirmation explicite). Si vous n’avez pas encore essayé la méthode **telle qu’elle est maintenant**, un rappel le
 dit avec **Essayer d’abord** (il ferme cette fenêtre et ouvre l’essai) : il revient dès que vous modifiez la méthode après
 l’essai, et il ne bloque jamais la publication. Publier est réservé aux administrateurs : un compte qui n’a pas ce droit
-ne voit pas **Publier…** (le bouton est absent, pas grisé).
+ne voit pas **Publier…** (le bouton est absent, pas grisé), sauf dans **Essayer ma méthode** : le bouton y reste affiché à un compte sans ce droit (Demande D-3, hors du lot SM-10, du ressort de SM-23) ; la fenêtre qu’il ouvre n’a alors aucun bouton de publication et rien n’est publié.
 
 ### Vérifier et publier
 
@@ -312,7 +312,7 @@ En haut de l’éditeur, la zone **Validation de la méthode** donne une seule l
 détectés : 1 bloquant, 5 à vérifier** » (« 1 problème détecté » au singulier). Chaque ligne commence par ⛔ **Bloquant** ou
 ⚠ **À vérifier** (l’icône n’est pas lue par un lecteur d’écran : le mot dit la même chose), puis la phrase, puis un bouton qui
 mène à l’élément : **Aller à l’étape**, **Aller au document**, **Aller à l’élément**. Un clic met cet élément au point
-(clavier : Tab jusqu’au bouton, Entrée). Aucun chemin technique n’est affiché, et les messages de validation sont en
+(clavier : Tab jusqu’au bouton, Entrée). Quand il y a des problèmes, le bouton **Vérifier la méthode (6 problèmes)** de l’en-tête de l’éditeur mène à cette liste et lui donne le focus. L’onglet **Simulation** emploie les mêmes mots (**Bloquant**, **À vérifier**, **Information**). Aucun chemin technique n’est affiché, et les messages de validation sont en
 français.
 
 - **Bloquant** : la méthode ne peut pas être publiée (erreur de structure, configuration d’un module invalide, condition de
@@ -328,8 +328,8 @@ s’enregistre pas : corrigez-le d’abord.
 
 **Retour aux méthodes** (anciennement « Retour au catalogue ») quitte l’éditeur ; avec des modifications non enregistrées,
 une confirmation demande si l’on quitte sans enregistrer. **Fermer la fenêtre** de l’application avec un brouillon modifié
-ouvre un dialogue à trois choix : **Enregistrer** (puis la fenêtre se ferme), **Quitter sans enregistrer** (le brouillon
-enregistré reste tel qu’il était) ou **Annuler** (on reste). Rien n’est jamais enregistré automatiquement. Sans modification,
+ouvre un dialogue à trois choix : **Enregistrer** (la fenêtre se ferme seulement si l’enregistrement réussit ; sinon le dialogue se ferme, la fenêtre reste ouverte et l’erreur s’affiche dans l’éditeur), **Quitter sans enregistrer** (le brouillon
+enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’enregistrement, **Annuler** et **Quitter sans enregistrer** sont grisés. Rien n’est jamais enregistré automatiquement. Sans modification,
 la fenêtre se ferme directement. Limite : cette garde ne protège que l’éditeur de brouillon ; les autres formulaires se
 ferment comme avant.
 

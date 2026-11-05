@@ -278,8 +278,8 @@ export function DraftEditor({
 
   /** Un problème mène à son élément : l'étape dans la frise, sinon l'onglet et le champ des réglages détaillés. */
   const goToProblem = (problem: Problem) => {
-    const step = /^phases\[(\d+)\]$/.exec(problem.path ?? '');
-    const phase = step ? def.phases[Number(step[1])] : undefined;
+    const step = /^phases(?:\[(\d+)\]|\.(\d+))$/.exec(problem.path ?? '');
+    const phase = step ? def.phases[Number(step[1] ?? step[2])] : undefined;
     if (phase) selectStep(phase.key);
     else navigate(problem.path);
   };
@@ -827,6 +827,7 @@ export function DraftEditor({
             <>
               <Button
                 data-autofocus
+                disabled={busy}
                 onClick={() => {
                   setCloseAsk(false);
                 }}
@@ -835,6 +836,7 @@ export function DraftEditor({
               </Button>
               <Button
                 variant="danger"
+                disabled={busy}
                 onClick={() => {
                   setCloseAsk(false);
                   answerClose(true);
