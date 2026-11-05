@@ -73,7 +73,7 @@ export const STEP_NAMES = {
   move: 'Déplacer dans une colonne',
   done: 'Cocher « Terminé » ou décocher',
   label: 'Poser ou retirer une étiquette',
-  due: 'Mettre l’échéance à « aujourd’hui + N jours »',
+  due: 'Mettre l’échéance à « dans N jours de travail »',
   assignee: 'Mettre le responsable',
   archive: 'Archiver la carte',
   comment: 'Ajouter un commentaire fixe',
@@ -83,7 +83,7 @@ export const STEP_DONE_OFF = 'Décocher « Terminé »';
 export const STEP_LABEL_ADD = 'Poser';
 export const STEP_LABEL_REMOVE = 'Retirer';
 export const STEP_LABEL_NAME = 'Nom exact de l’étiquette';
-export const STEP_DAYS = 'Nombre de jours (0 à 365)';
+export const STEP_DAYS = 'Nombre de jours de travail (0 à 365)';
 export const STEP_DUE_CLEAR = 'Retirer l’échéance';
 export const STEP_WHO = 'Responsable';
 export const STEP_WHO_ME = 'Moi';
@@ -106,9 +106,11 @@ export function describeSteps(names: readonly string[]): string {
 
 export function runDone(button: string, r: ButtonRunResult): string {
   const base = r.created > 0 ? `${button} : ${plural(r.created, 'carte créée', 'cartes créées')}` : `${button} : ${plural(r.touched, 'carte modifiée', 'cartes modifiées')}`;
-  if (r.failures.length === 0) return `${base}.`;
+  // Échéance : l'origine des jours comptés, « tombe un jour non travaillé », l'échéance non posée et sa raison (CAL-f).
+  const said = r.notes && r.notes.length > 0 ? ` ${r.notes.join(' ')}` : '';
+  if (r.failures.length === 0) return `${base}.${said}`;
   const first = r.failures[0]!;
-  return `${base}, mais ${first.ref ? `${first.ref} : ` : ''}${first.message}${first.message.endsWith('.') ? '' : '.'} L’exécution est notée « en partie ».`;
+  return `${base}, mais ${first.ref ? `${first.ref} : ` : ''}${first.message}${first.message.endsWith('.') ? '' : '.'} L’exécution est notée « en partie ».${said}`;
 }
 
 export function runRefused(button: string, why: string): string {
