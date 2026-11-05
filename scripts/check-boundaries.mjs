@@ -35,6 +35,9 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // La vérification d'un fichier reçu juge chaque ligne par le verdict de portée de K (le projet du fichier pour seule vue).
   { from: 'backend/modules/projectfile/verify.ts', to: 'backend/modules/sync/scopes.ts', names: ['scopedTables', 'rowVerdict', 'ScopeReader'] },
   { from: 'backend/modules/projectfile/verify.ts', to: 'backend/modules/sync/station.ts', names: ['stationDataOf', 'isStationHistory'] },
+  // CAL-d (D-132 (1), D-158) : `rule.claimFired` compte les jours de travail avec le calendrier que le serveur résout lui-même, par le lecteur
+  // unique des jours de travail ; jamais celui de l'écran. Passage accordé le 2026-11-05 par ORCH (Demande 19, P-6).
+  { from: 'backend/modules/rules/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
 ];
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
 // fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais

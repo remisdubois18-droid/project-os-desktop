@@ -13,3 +13,4 @@
 .workdays-actions { display: flex; gap: 12px; align-items: center; }
 .workdays-problem { color: var(--danger, #b42318); margin: 0; }
 .workdays-page h1:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.workdays-team { margin-top: 28px; }
