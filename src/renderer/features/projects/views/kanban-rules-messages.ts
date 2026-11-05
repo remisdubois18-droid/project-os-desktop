@@ -22,6 +22,7 @@ export const RULES_HELP = [
   'Ce que fait une règle ne réveille pas une autre règle.',
   'Une règle agit avec vos droits : elle ne fait pas ce que vous ne pouvez pas faire vous-même.',
   'Une règle d’échéance agit une seule fois par carte et par échéance : si l’échéance de la carte change, elle peut agir de nouveau. Elle ne touche jamais l’échéance elle-même.',
+  'Une règle « dans N jours de travail ou moins » agit aussi après l’échéance, une seule fois, si elle existait déjà avant l’échéance : une règle créée ensuite n’agit pas sur les cartes déjà en retard.',
   'Rien ne tourne quand l’application est fermée, et rien ne part de cet ordinateur.',
   'Copier, coller, restaurer, trier, choisir plusieurs cartes à la fois, ou appuyer sur un bouton ne réveille aucune règle.',
 ] as const;
@@ -85,6 +86,6 @@ export const EDITOR_SAVE = 'Enregistrer';
 export const EDITOR_CANCEL = 'Annuler';
 export const EDITOR_PICK = '— Choisir —';
 export const EDITOR_DAYS = 'Nombre de jours';
-export const DUE_EDITOR_NOTE = 'Cette règle agit quand vous ouvrez l’application, une fois par carte et par échéance. Elle ne touche pas aux cartes sans échéance, ni à celles qui suivent des étapes.';
+export const DUE_EDITOR_NOTE = 'Cette règle agit quand vous ouvrez l’application, une fois par carte et par échéance. « Dans N jours » compte les jours de travail de la personne responsable de la carte, sinon ceux de l’équipe. Elle ne touche pas aux cartes sans échéance, ni à celles qui suivent des étapes.';
 export const EDITOR_LIMITS = `Une règle pose ${RULE_CONDITIONS_MAX} conditions et fait ${RULE_ACTIONS_MAX} actions au plus.`;
 export const EDITOR_NEEDS = 'Complétez la règle : chaque choix doit être renseigné.';

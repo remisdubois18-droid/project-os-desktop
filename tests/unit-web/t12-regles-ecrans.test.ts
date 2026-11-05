@@ -41,7 +41,7 @@ describe('T12a : brouillon ↔ règle', () => {
     for (const s of specs) {
       const checked = validateRuleSpec(s);
       expect(checked.ok).toBe(true);
-      const draft = toDraft({ id: 'x', viewKey: 'kanban', name: 'R', spec: (checked as unknown as { value: never }).value, enabled: true, position: 1, archivedAt: null, problem: null });
+      const draft = toDraft({ id: 'x', viewKey: 'kanban', name: 'R', spec: (checked as unknown as { value: never }).value, enabled: true, position: 1, archivedAt: null, createdAt: '2026-01-01T00:00:00.000Z', problem: null });
       expect(validateRuleSpec(toSpec(draft))).toEqual({ ok: true, value: s });
     }
   });
