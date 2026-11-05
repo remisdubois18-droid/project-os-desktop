@@ -88,9 +88,12 @@ export function PublishDialog({
   onGoToProblem?: (problem: Problem) => void;
 }) {
   const [docsAcknowledged, setDocsAcknowledged] = useState(false);
-  const warnings = report?.findings.filter((f) => f.severity === 'warning') ?? [];
-  const blocked = issues.length > 0;
-  const blocking = problemsFromReports(issues, []);
+  // Une liste unique (ARB-I-28) : bloquants = validation + ce que la barre de publication refuse ; à vérifier = le reste des alertes.
+  const problems = problemsFromReports(issues, report?.findings ?? [], def);
+  const blocking = problems.filter((p) => p.severity === 'blocking');
+  const toCheck = problems.filter((p) => p.severity === 'check');
+  const warnings = (report?.findings ?? []).filter((f) => f.severity === 'warning' && toCheck.some((p) => p.path === f.path && p.message === f.message));
+  const blocked = blocking.length > 0;
   // Publication possible après confirmation explicite si des modèles cassent ou si l'impact n'a pas pu être vérifié.
   const docsAtRisk = impactError !== null || (impact ?? []).some((t) => t.issues.length > 0);
   const docsPending = impact === null && impactError === null;
