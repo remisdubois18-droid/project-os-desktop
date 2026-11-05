@@ -6,8 +6,11 @@
  */
 import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
-import { computeReminders, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
+import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import { computeReminders, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
 import { call, callFor } from '../../api/client';
+import { loadCalendarsFor } from '../../api/workcal';
+import { calendarOfDay } from '../projects/views/rules-due';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import type { Skipped } from './reminders-model';
 import { boardCardItems, type BoardCardProject, type CaseCard, type CaseCardProject } from '../../../core/reminders/board-cards';
@@ -48,9 +51,20 @@ export async function loadReminders(): Promise<RemindersLoad> {
   const skipped: Skipped = { projects: 0, failed: 0, phases: 0 };
   const rights = await readProjectRights(RIGHTS, isLatest);
   rights.ensureCurrent();
+  // Jours de travail (CAL-e, D-162) : lus une fois, par le crochet unique, sous le compte décidé (`callFor`, D-121) — aucune lecture du tableau de bord.
+  // Non lus (échec) : les nombres restent en jours du calendrier, et l'écran le dit.
+  let calendars: WorkcalCalendars | null = null;
+  try {
+    calendars = await loadCalendarsFor(rights.account);
+  } catch (e) {
+    if (e instanceof SupersededLoadError) throw e;
+    skipped.workdaysUnread = true;
+  }
+  rights.ensureCurrent();
+  const calendarOf: CalendarOfPerson | null = calendars ? calendarOfDay(calendars, today) : null;
   const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
   rights.ensureCurrent();
-  if (list === null) return { today, reminders: computeReminders([], today), skipped: { ...skipped, list: true }, boardProjects: [], caseProjects: [] };
+  if (list === null) return { today, reminders: computeReminders([], today, calendarOf), skipped: { ...skipped, list: true }, boardProjects: [], caseProjects: [] };
 
   const inputs: ReminderProject[] = [];
   const boardProjects: BoardCardProject[] = [];
@@ -124,7 +138,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
         }
         // Marque « Terminé » non lue : les cartes du tableau ne sont pas rappelées (dit), les cases non plus (jamais « aucune cochée »).
         if (doneIds === null && cards.length > 0) skipped.doneUnread = (skipped.doneUnread ?? 0) + 1;
-        if (cards.length > 0) boardProjects.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items: cards, doneIds });
+        if (cards.length > 0) boardProjects.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items: cards, doneIds, calendarOf });
         if (doneIds !== null) {
           const open = lateCards.filter((c) => !doneIds!.has(c.id));
           if (open.length > 0) caseProjects.push({ id: summary.id, name: summary.name, cards: open });
@@ -136,7 +150,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
     }
   }
   rights.ensureCurrent();
-  return { today, reminders: computeReminders(inputs, today), skipped, boardProjects, caseProjects };
+  return { today, reminders: computeReminders(inputs, today, calendarOf), skipped, boardProjects, caseProjects };
 }
 
 let inflight: Promise<RemindersLoad> | null = null;
