@@ -85,7 +85,7 @@ describe('relance 1 — point 2 : choix mémorisé protégé, coffre vide', () =
 
   // Un compte limité à un projet : sa décision à blanc est « non » partout, aucune méthode ordinaire ne lui est garantie : il faut le port
   // de session d'`access` (callerAccount). Correctif exact : Demande 24.
-  it.fails('un compte limité à un projet, protégé, coffre vide : refusé aussi (attend la Demande 24)', async () => {
+  it('un compte limité à un projet, protégé, coffre vide : refusé aussi (Demande 24, faite par ORCH, D-158)', async () => {
     env = testEnv();
     const vault = new VaultManager({ settingsDir: env.settingsDir, osStore: new MemorySecretStore() });
     const app = env.makeApp({ vault });
