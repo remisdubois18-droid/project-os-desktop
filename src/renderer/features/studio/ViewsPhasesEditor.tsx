@@ -3,7 +3,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
-import { move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
+import { addStep, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
 import { withClosure, withDeliverableTypes, withExit } from '../../../core/studio/milestone-editing';
@@ -260,14 +260,15 @@ function withPhaseRole(p: PhaseDef, as: 'owner' | 'decider', key: string): Phase
   return { ...p, exit: key ? { ...exitRest, deciderRole: key } : exitRest };
 }
 
-export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
+/** `avoidKeys` : clés d'étape qu'une phase neuve ne reprend jamais (autres versions, ancêtres, étapes retirées, clés citées ; ARB-I-12), les mêmes que pour la frise. */
+export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void; avoidKeys?: readonly string[] }) {
   const [label, setLabel] = useState('');
   const setPhases = (phases: PhaseDef[]) => onChange({ ...def, phases });
   const roles = def.projectRoles ?? [];
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;
-    setPhases([...def.phases, { key: uniqueKey(label, def.phases.map((p) => p.key)), label: label.trim() }]);
+    onChange(addStep(def, label, avoidKeys));
     setLabel('');
   };
   return (
