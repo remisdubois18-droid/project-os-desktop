@@ -4,6 +4,8 @@
  * la dernière version publiée d'un compte rendu. Une donnée absente reste absente (`null`) : jamais inventée.
  */
 import type { Cockpit, CockpitEntry } from '../domain/cockpit';
+import { calendarFor } from '../domain/workcal-resolve';
+import { countWorkdays, MAX_DATE, MIN_DATE, type WorkCalendar } from '../domain/workdays';
 import type { CommunicationContext, ContextSection } from './model';
 
 export interface ContextRisk {
@@ -27,6 +29,11 @@ export interface ContextInput {
   phase?: string | null;
   /** Jour de la communication, AAAA-MM-JJ. */
   today: string;
+  /**
+   * Calendrier de travail de la personne nommée responsable (`null` : l'équipe) : « N jours de travail de retard » (CAL-e, Q4 (a)). Absent : le départ
+   * (lundi à vendredi) ; `null` : aucun calendrier lu, le retard reste en jours du calendrier.
+   */
+  calendarOf?: ((assignee: string | null) => WorkCalendar) | null;
   author?: string | null;
   cockpit: Pick<Cockpit, 'progress' | 'overdue' | 'blocked' | 'nextAction' | 'pendingDecisions' | 'nextMeeting'>;
   /** Responsable choisi pour une relance. */
@@ -56,13 +63,32 @@ const nonEmpty = (s: string | null | undefined): string | null => {
   return t === '' ? null : t;
 };
 
-function entryLine(e: CockpitEntry, today: string, kind: 'late' | 'dated'): string {
+let departure: WorkCalendar | null = null;
+const departureCalendar = (): WorkCalendar => (departure ??= calendarFor(null, { team: null, people: [], project: null }).calendar);
+
+/**
+ * Retard dit en toutes lettres. Jours de travail après l'échéance jusqu'à aujourd'hui compris (aucun nombre avant le premier jour travaillé) ; sans
+ * calendrier (`null`) ou hors de la plage 2000 à 2999 : les jours du calendrier, comme avant.
+ */
+function lateText(due: string, today: string, calendarOf: InputCalendarOf, assignee: string | null): string {
+  const calendarDays = (dayNumber(today) ?? NaN) - (dayNumber(due) ?? NaN);
+  if (!Number.isFinite(calendarDays) || calendarDays <= 0) return '';
+  const cal = calendarOf === undefined ? departureCalendar() : calendarOf === null ? null : calendarOf(assignee);
+  const inRange = (d: string) => d >= MIN_DATE && d <= MAX_DATE;
+  if (cal && /^\d{4}-\d{2}-\d{2}$/.test(due) && inRange(due) && inRange(today)) {
+    const next = new Date((dayNumber(due)! + 1) * 86_400_000).toISOString().slice(0, 10);
+    const n = countWorkdays(cal, next, today);
+    return n > 0 ? `, ${n} jour${n > 1 ? 's' : ''} de travail de retard` : '';
+  }
+  return `, ${calendarDays} jour${calendarDays > 1 ? 's' : ''} de retard`;
+}
+type InputCalendarOf = ContextInput['calendarOf'];
+
+function entryLine(e: CockpitEntry, today: string, kind: 'late' | 'dated', calendarOf: InputCalendarOf): string {
   const parts = [`${e.ref} — ${oneLine(e.title)}`];
   if (e.date) {
-    if (kind === 'late') {
-      const late = (dayNumber(today) ?? NaN) - (dayNumber(e.date) ?? NaN);
-      parts.push(`échéance ${frenchDate(e.date)}${Number.isFinite(late) && late > 0 ? `, ${late} jour${late > 1 ? 's' : ''} de retard` : ''}`);
-    } else parts.push(`le ${frenchDate(e.date)}`);
+    if (kind === 'late') parts.push(`échéance ${frenchDate(e.date)}${lateText(e.date, today, calendarOf, e.assignee ? e.assignee : null)}`);
+    else parts.push(`le ${frenchDate(e.date)}`);
   }
   if (e.assignee) parts.push(`responsable : ${oneLine(e.assignee)}`);
   return parts.length > 1 ? `${parts[0]} (${parts.slice(1).join(' ; ')})` : parts[0]!;
@@ -85,7 +111,7 @@ export function buildCommunicationContext(input: ContextInput): CommunicationCon
   const done = cockpit.progress.reduce((n, p) => n + p.done, 0);
   const counted = cockpit.progress.reduce((n, p) => n + p.total - p.cancelled, 0);
   const assignee = nonEmpty(input.assignee);
-  const list = (entries: CockpitEntry[], kind: 'late' | 'dated') => entries.map((e) => entryLine(e, today, kind));
+  const list = (entries: CockpitEntry[], kind: 'late' | 'dated') => entries.map((e) => entryLine(e, today, kind, input.calendarOf));
   const minutes = input.minutes ?? null;
 
   let risks: string[] | null = null;

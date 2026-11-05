@@ -69,18 +69,18 @@ describe('retards', () => {
   });
 });
 
-describe('échéances proches : aujourd’hui, demain, +3 compris, +4 exclu', () => {
-  it('horizon de 3 jours, aujourd’hui compris', () => {
+describe('échéances proches : aujourd’hui et les 3 jours de travail suivants (CAL-e)', () => {
+  it('horizon de 3 jours de travail après aujourd’hui (mercredi 28 octobre 2026) : jeudi, vendredi et lundi dedans, mardi 3 novembre dehors', () => {
     expect(SOON_DAYS).toBe(3);
-    const items = [0, 1, 3, 4, 10].map((d) => action(addDays(today, d)));
+    const items = ['2026-10-28', '2026-10-29', '2026-11-02', '2026-11-03', '2026-11-13'].map((d) => action(d));
     const r = computeReminders([project(items)], today);
     expect(refs(r, 'soon')).toEqual(items.slice(0, 3).map((i) => i.ref));
     expect(refs(r, 'overdue')).toEqual([]);
   });
   it('passe la fin de mois et d’année', () => {
     const t = '2026-12-30';
-    const a = action('2027-01-02');
-    const b = action('2027-01-03');
+    const a = action('2027-01-05'); // 31 décembre, (1er janvier férié), 4 et 5 janvier : 3 jours de travail après aujourd’hui
+    const b = action('2027-01-06');
     const r = computeReminders([project([a, b])], t);
     expect(refs(r, 'soon')).toEqual([a.ref]);
     const m = computeReminders([project([action('2026-11-01')])], '2026-10-30');
@@ -108,7 +108,7 @@ describe('jalons', () => {
     expect(late.counts.milestones).toBe(1);
     expect(late.groups.find((g) => g.key === 'milestones')!.lines[0]).toMatchObject({ itemId: null, phaseKey: 'p2', days: -2, title: 'Sortie de la phase « Conception »' });
     expect(computeReminders([project([], { phases: phases(addDays(today, 3)) })], today).counts.milestones).toBe(1);
-    expect(computeReminders([project([], { phases: phases(addDays(today, 4)) })], today).counts.milestones).toBe(0);
+    expect(computeReminders([project([], { phases: phases('2026-11-04') })], today).counts.milestones).toBe(0);
     expect(computeReminders([project([], { phases: phases(null) })], today).counts.milestones).toBe(0);
   });
 });
