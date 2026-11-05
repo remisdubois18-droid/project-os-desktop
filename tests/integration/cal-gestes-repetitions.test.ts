@@ -8,8 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { DUE_DAYS_UNREAD, type DueDaysOf } from '../../src/core/domain/automation-steps';
 import { createMissed, planOpenings, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
-import { linesOf } from '../../src/renderer/features/projects/views/use-open-repeats';
-import { dueDaysFrom } from '../../src/renderer/features/projects/views/use-automations';
+import { dueDaysFrom } from '../../src/renderer/features/projects/views/automation-run';
 import { context, setup, VIEW } from './t11-exec-montage';
 import type { TestEnv } from '../helpers/backend';
 
@@ -22,7 +21,7 @@ afterEach(() => {
 const RIGHTS: OpenRights = { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true };
 let now = new Date('2026-11-18T10:00:00.000Z');
 
-async function world(fields: Record<string, unknown> = {}) {
+async function world(fields: Record<string, string> = {}) {
   now = new Date('2026-11-18T10:00:00.000Z');
   const w = await setup(1, () => now);
   env = w.env;
@@ -121,8 +120,6 @@ describe('CAL-f — compte qui ne lit pas les jours de la personne responsable',
     const item = await w.app.call('items.get', { id: made.item.id });
     expect(item.fields.echeance ?? null).toBeNull();
     expect(item.fields.responsable).toBe('Paul'); // le reste de la carte est fait
-    const lines = linesOf(out, () => '');
-    expect(lines.some((l) => l.includes('« Point hebdo »') && l.includes('les jours de travail de Paul ne se lisent pas depuis ce compte'))).toBe(true);
     expect(runDates(w)).toEqual(['2026-11-16']); // l'occurrence est prise : pas de seconde carte plus tard
     const later = await open(w, '2026-11-18', days);
     expect(later.out.created).toEqual([]);

@@ -9,14 +9,13 @@ import type { AutomationState, ButtonRecord, RunRecord } from '../../../../core/
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
-import { blockedSentence, DUE_DAYS_UNREAD, dueUnreadFor, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type DueDaysOf, type DueDaysResult, type Plan } from '../../../../core/domain/automation-steps';
-import { calendarFor, normalizeName, sameName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
+import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type DueDaysOf, type Plan } from '../../../../core/domain/automation-steps';
 import { call } from '../../../api/client';
 import { loadCalendarsFor } from '../../../api/workcal';
 import { decisionFor } from '../../../components/permissions';
 import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
-import { previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
+import { dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
 import { wakeAfterPause } from './rules-due';
@@ -70,43 +69,6 @@ export async function readRights(projectId: string): Promise<{ list: boolean; ma
 }
 
 /* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-f) */
-
-/** Ce que l'écran a lu des jours de travail : les calendriers, si ce compte lit les jours de toutes les personnes, et son propre nom. */
-export interface DueDaysRead {
-  calendars: WorkcalCalendars;
-  /** Droit `workcal.people` : sans lui, ce compte ne lit que ses propres jours (D-136 Q2). */
-  readsPeople: boolean;
-  me: string;
-}
-
-const originOf = (r: ResolvedCalendar): string => (r.origin === 'person' ? `jours de ${r.person ?? ''}` : r.origin === 'project' ? 'jours du projet' : 'jours de l’équipe');
-
-/**
- * Jours à compter pour une personne (Q1 : la personne nommée responsable, sinon l'équipe ; le rythme en vigueur est celui d'aujourd'hui, Demande 21). **L'écran ne devine
- * jamais** (PD-4) : jours non lus (`read` nul), ou carte d'une autre personne pour un compte qui ne lit pas les jours de tout l'espace → `{ ok: false, why }`, et l'échéance n'est pas
- * posée. Un compte limité compte avec ses propres jours (ligne à son compte, ou son nom) et, sans personne nommée, avec ceux de l'équipe, que tout compte lit.
- */
-export function dueDaysFrom(read: DueDaysRead | null, today: string): DueDaysOf {
-  const memo = new Map<string, DueDaysResult>();
-  return (who) => {
-    const name = normalizeName(who);
-    const known = memo.get(name);
-    if (known) return known;
-    let result: DueDaysResult;
-    if (!read) result = { ok: false, why: DUE_DAYS_UNREAD };
-    else if (name !== '' && !read.readsPeople && !sameName(name, read.me) && !read.calendars.people.some((p) => sameName(p.name, name))) result = { ok: false, why: dueUnreadFor(name) };
-    else {
-      try {
-        const r = calendarFor(name === '' ? null : name, read.calendars, { asOf: today });
-        result = { ok: true, calendar: r.calendar, origin: originOf(r) };
-      } catch {
-        result = { ok: false, why: DUE_DAYS_UNREAD };
-      }
-    }
-    memo.set(name, result);
-    return result;
-  };
-}
 
 /**
  * Lit les jours de travail pour compter une échéance : le droit d'abord, sans trace (`decisionFor`, D-121), puis la lecture par le crochet unique sous le compte décidé. Un refus ou un

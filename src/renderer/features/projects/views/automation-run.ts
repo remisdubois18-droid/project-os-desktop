@@ -18,9 +18,11 @@ import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { BUTTON_MAX_CARDS_CREATED } from '../../../../core/domain/automation-limits';
 import {
+  DUE_DAYS_UNREAD,
   dueCountedNote,
   dueInWorkdays,
   dueNonWorkdayNote,
+  dueUnreadFor,
   dueUnsetNote,
   effectsFit,
   planButtonRun,
@@ -29,6 +31,7 @@ import {
   type EffectCard,
   type EffectChange,
   type DueDaysOf,
+  type DueDaysResult,
   type Plan,
   type PlanCard,
   type PlanRights,
@@ -37,6 +40,7 @@ import {
   type Step,
 } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
+import { calendarFor, normalizeName, sameName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 
 export type RunCall = CopyCall;
@@ -102,6 +106,46 @@ const errOf = (e: unknown): { message: string; reason: string | null; code: stri
   return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
 };
 export const LENT_REASON = 'lent_confirmation_required';
+
+/* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-f) : choix, sans lecture */
+
+/** Ce que l'écran a lu des jours de travail : les calendriers, si ce compte lit les jours de toutes les personnes, et son propre nom. */
+export interface DueDaysRead {
+  calendars: WorkcalCalendars;
+  /** Droit `workcal.people` : sans lui, ce compte ne lit que ses propres jours (D-136 Q2). */
+  readsPeople: boolean;
+  me: string;
+}
+
+const originOf = (r: ResolvedCalendar): string => (r.origin === 'person' ? `jours de ${r.person ?? ''}` : r.origin === 'project' ? 'jours du projet' : 'jours de l’équipe');
+
+/**
+ * Jours à compter pour une personne (Q1 : la personne nommée responsable, sinon l'équipe ; le rythme en vigueur est celui d'aujourd'hui, Demande 21). **L'écran ne devine
+ * jamais** (PD-4) : jours non lus (`read` nul), ou carte d'une autre personne pour un compte qui ne lit pas les jours de tout l'espace → `{ ok: false, why }`, et l'échéance n'est pas
+ * posée. Un compte limité compte avec ses propres jours (ligne à son compte, ou son nom) et, sans personne nommée, avec ceux de l'équipe, que tout compte lit.
+ */
+export function dueDaysFrom(read: DueDaysRead | null, today: string): DueDaysOf {
+  const memo = new Map<string, DueDaysResult>();
+  return (who) => {
+    const name = normalizeName(who);
+    const known = memo.get(name);
+    if (known) return known;
+    let result: DueDaysResult;
+    if (!read) result = { ok: false, why: DUE_DAYS_UNREAD };
+    else if (name !== '' && !read.readsPeople && !sameName(name, read.me) && !read.calendars.people.some((p) => sameName(p.name, name))) result = { ok: false, why: dueUnreadFor(name) };
+    else {
+      try {
+        const r = calendarFor(name === '' ? null : name, read.calendars, { asOf: today });
+        result = { ok: true, calendar: r.calendar, origin: originOf(r) };
+      } catch {
+        result = { ok: false, why: DUE_DAYS_UNREAD };
+      }
+    }
+    memo.set(name, result);
+    return result;
+  };
+}
+
 
 /* ------------------------------------------------------------------------------------------------ Lecture du tableau */
 

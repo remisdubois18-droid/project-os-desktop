@@ -11,7 +11,7 @@ import { REPEAT_OFFSET_MESSAGE } from '../../src/core/domain/automation-repeat';
 import * as M from '../../src/renderer/features/projects/views/automation-messages';
 import * as R from '../../src/renderer/features/projects/views/automation-repeat-messages';
 import { linesOf } from '../../src/renderer/features/projects/views/use-open-repeats';
-import { dueDaysFrom } from '../../src/renderer/features/projects/views/use-automations';
+import { dueDaysFrom } from '../../src/renderer/features/projects/views/automation-run';
 import { TEAM_PHRASE } from '../../src/renderer/features/workdays/workdays-messages';
 import { ONLY_RECORDED_NOTE } from '../../src/renderer/features/workdays/people-workdays-messages';
 
