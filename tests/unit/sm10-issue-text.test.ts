@@ -1,0 +1,129 @@
+/**
+ * SM-10 (§22, ARB-I-28, ARB-I-11) — textes des problèmes de la méthode : messages de validation en français sans chemin
+ * technique ni clé, phrase de comptage, bouton de publication. Fonctions pures de `src/core/studio/issue-text.ts`.
+ */
+import { describe, expect, it } from 'vitest';
+import { validateMethodDefinition } from '../../src/core/domain/method-validation';
+import {
+  BLOCKED_PUBLISH_SENTENCE,
+  blockedPublishSentence,
+  goLabel,
+  problemsFromReports,
+  problemsSentence,
+  publishButtonLabel,
+  reviewButtonLabel,
+  translateIssueMessage,
+  type Problem,
+} from '../../src/core/studio/issue-text';
+
+/** Situation d'E09 (ARB-I-28) : « Méthode Atelier » 1.0.0 et son erreur, injectée telle quelle (les contrôles sont ceux de SM-24). */
+const E09: Problem[] = [
+  { severity: 'blocking', target: 'document', path: 'documents[2]', message: 'le document « Procès-verbal de recette » est demandé pour un point qui n’existe plus.' },
+  { severity: 'check', target: 'step', path: 'phases[0]', message: 'l’étape « Demande » n’a aucun point de validation.' },
+  { severity: 'check', target: 'step', path: 'phases[3]', message: 'l’étape « Bilan » n’a aucun point de validation.' },
+  { severity: 'check', target: 'document', path: 'documents[0]', message: 'le document obligatoire « Fiche de demande » est dans une étape sans point de validation.' },
+  { severity: 'check', target: 'document', path: 'documents[4]', message: 'le document obligatoire « Bilan du projet » est dans une étape sans point de validation.' },
+  { severity: 'check', target: 'document', path: 'documents[1]', message: 'le document « Planning » n’est demandé par aucun point ni aucune règle de la méthode.' },
+];
+const CORRECTED = E09.filter((p) => p.severity === 'check');
+
+describe('messages de validation en français, sans chemin technique', () => {
+  const ENGLISH = /\b(invalid|expected|received|undefined|too small|too big|unrecognized|input|option|string|number|array|object)\b/i;
+  const TECHNICAL = /objectTypes|projectFields|workflows|\bphases\b|\[\d+\]|\.\d+\.|[a-z]+\.[a-z]+\.[a-z]/;
+  const bad: { path: string; message: string }[] = (() => {
+    const r = validateMethodDefinition({ key: 3, version: '1.0', name: '', description: 1, format: 'x', phases: 'a', objectTypes: [{ key: 'A b', label: 5, fields: [{ key: 'x', type: 'zzz' }] }] });
+    return r.ok ? [] : (r.issues as { path: string; message: string }[]);
+  })();
+
+  it('le jeu d’essai produit bien des messages zod en anglais (le contrôle est réel)', () => {
+    expect(bad.length).toBeGreaterThan(8);
+    expect(bad.some((i) => ENGLISH.test(i.message))).toBe(true);
+  });
+  it('chaque message traduit est en français : ni anglais, ni chemin, ni clé', () => {
+    for (const i of bad) {
+      const out = translateIssueMessage(i.message, i.path);
+      expect(out, `${i.path} : ${i.message}`).not.toMatch(ENGLISH);
+      expect(out, i.path).not.toMatch(TECHNICAL);
+      expect(out, i.path).toMatch(/^[A-ZÀÉÈ«L].*[.)]$/);
+    }
+  });
+  it('un message déjà en français reste tel quel', () => {
+    expect(translateIssueMessage('Libellé obligatoire.', 'name')).toBe('Libellé obligatoire.');
+    expect(translateIssueMessage('Version attendue au format MAJEUR.MINEUR.CORRECTIF.', 'version')).toBe('Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
+  });
+  it('les formes zod connues', () => {
+    expect(translateIssueMessage('Invalid input: expected string, received undefined', 'objectTypes.0.pluralLabel')).toMatch(/obligatoire|absent/);
+    expect(translateIssueMessage('Invalid input: expected string, received number', 'key')).toMatch(/forme attendue|valide/);
+    expect(translateIssueMessage('Invalid option: expected one of "text"|"longtext"', 'objectTypes.0.fields.0.type')).toMatch(/choix|propos/);
+    expect(translateIssueMessage('Too small: expected string to have >=1 characters', 'name')).toMatch(/court|vide/);
+    expect(translateIssueMessage('Unrecognized key: "x"', '')).not.toMatch(/Unrecognized|"x"/);
+  });
+  it('un message inconnu et anglais reçoit une phrase générale, jamais le texte brut', () => {
+    const out = translateIssueMessage('Something odd happened: expected foo', 'a.b.c');
+    expect(out).not.toMatch(/odd|expected|a\.b\.c/);
+    expect(out).toMatch(/^[A-Z]/);
+  });
+});
+
+describe('comptage d’ARB-I-28 sur le jeu injecté d’E09', () => {
+  it('« 6 problèmes détectés : 1 bloquant, 5 à vérifier »', () => {
+    expect(problemsSentence(E09)).toBe('6 problèmes détectés : 1 bloquant, 5 à vérifier');
+    expect(reviewButtonLabel(E09)).toBe('Vérifier la méthode (6 problèmes)');
+  });
+  it('après correction : « 5 problèmes détectés : 0 bloquant, 5 à vérifier »', () => {
+    expect(problemsSentence(CORRECTED)).toBe('5 problèmes détectés : 0 bloquant, 5 à vérifier');
+    expect(reviewButtonLabel(CORRECTED)).toBe('Vérifier la méthode (5 problèmes)');
+  });
+  it('singulier et pluriel, jamais « (s) »', () => {
+    expect(problemsSentence([CORRECTED[0]!])).toBe('1 problème détecté : 0 bloquant, 1 à vérifier');
+    expect(problemsSentence([E09[0]!])).toBe('1 problème détecté : 1 bloquant, 0 à vérifier');
+    expect(problemsSentence([E09[0]!, E09[0]!])).toBe('2 problèmes détectés : 2 bloquants, 0 à vérifier');
+    expect(reviewButtonLabel([CORRECTED[0]!])).toBe('Vérifier la méthode (1 problème)');
+    for (const t of [problemsSentence(E09), problemsSentence([]), reviewButtonLabel([]), reviewButtonLabel(E09)]) expect(t).not.toContain('(s)');
+  });
+  it('sans problème', () => {
+    expect(problemsSentence([])).toBe('Aucun problème détecté.');
+    expect(reviewButtonLabel([])).toBe('Vérifier la méthode');
+  });
+  it('le libellé du bouton « aller à » suit la cible', () => {
+    expect(goLabel('document')).toBe('Aller au document');
+    expect(goLabel('step')).toBe('Aller à l’étape');
+    expect(goLabel('rule')).toBe('Aller à la règle de la méthode');
+    expect(goLabel('element')).toBe('Aller à l’élément');
+  });
+});
+
+describe('problèmes tirés des rapports du noyau', () => {
+  it('les erreurs de validation bloquent, les alertes de simulation sont à vérifier, les informations ne comptent pas', () => {
+    const list = problemsFromReports(
+      [{ path: 'name', message: 'Libellé obligatoire.' }, { path: 'key', message: 'Invalid input: expected string, received number' }],
+      [
+        { rule: 'unusable_view', severity: 'warning', path: 'views[1].columns', message: 'La vue liste « Liste » n’affiche aucune colonne.' },
+        { rule: 'free_board', severity: 'info', path: 'views[0]', message: 'Tableau libre.' },
+      ],
+    );
+    expect(list.map((p) => p.severity)).toEqual(['blocking', 'blocking', 'check']);
+    expect(list[1]!.message).not.toMatch(/Invalid|expected/);
+    expect(problemsSentence(list)).toBe('3 problèmes détectés : 2 bloquants, 1 à vérifier');
+    expect(list[2]!.path).toBe('views[1].columns');
+  });
+});
+
+describe('bouton de publication (ARB-I-11)', () => {
+  it('sans point à vérifier : le texte actuel', () => {
+    expect(publishButtonLabel('1.0.0', 0)).toBe('Publier définitivement la version 1.0.0');
+  });
+  it('avec des points à vérifier', () => {
+    expect(publishButtonLabel('1.0.0', 5)).toBe('Publier définitivement la version 1.0.0 malgré 5 points à vérifier');
+    expect(publishButtonLabel('1.1.0', 2)).toBe('Publier définitivement la version 1.1.0 malgré 2 points à vérifier');
+  });
+  it('au singulier, jamais « (s) »', () => {
+    expect(publishButtonLabel('1.0.0', 1)).toBe('Publier définitivement la version 1.0.0 malgré 1 point à vérifier');
+    for (const n of [0, 1, 4, 5]) expect(publishButtonLabel('1.0.0', n)).not.toContain('(s)');
+  });
+  it('la phrase du bloquant renvoie au problème', () => {
+    expect(BLOCKED_PUBLISH_SENTENCE).toBe('Corrigez le problème bloquant avant de publier.');
+    expect(blockedPublishSentence(1)).toBe('Corrigez le problème bloquant avant de publier.');
+    expect(blockedPublishSentence(3)).toBe('Corrigez les problèmes bloquants avant de publier.');
+  });
+});
