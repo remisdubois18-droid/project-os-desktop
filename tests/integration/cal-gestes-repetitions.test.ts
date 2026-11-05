@@ -194,6 +194,8 @@ describe('CAL-f — bouton « échéance dans N jours » contre le vrai module',
     expect(ra.notes).toEqual(['Échéance comptée avec les jours de l’équipe.']);
     const rb = await press(w, [{ kind: 'due', days: 1 }], b.id, '2026-11-18', days);
     expect((await w.app.call('items.get', { id: b.id })).fields.echeance ?? null).toBeNull();
-    expect(rb.notes).toEqual([`${b.ref} : échéance non posée (les jours de travail de Paul ne se lisent pas depuis ce compte).`]);
+    // L'échéance est le seul geste : rien n'est écrit, aucune exécution, la raison est dite.
+    expect(rb.started).toBe(false);
+    expect(rb.refusal).toBe('Rien à faire : échéance non posée : les jours de travail de Paul ne se lisent pas depuis ce compte.');
   }, 300_000);
 });

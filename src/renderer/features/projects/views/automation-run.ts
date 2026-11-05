@@ -18,13 +18,17 @@ import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { BUTTON_MAX_CARDS_CREATED } from '../../../../core/domain/automation-limits';
 import {
-  dueFromToday,
+  dueCountedNote,
+  dueInWorkdays,
+  dueNonWorkdayNote,
+  dueUnsetNote,
   effectsFit,
   planButtonRun,
   serializeEffects,
   type ButtonSpec,
   type EffectCard,
   type EffectChange,
+  type DueDaysOf,
   type Plan,
   type PlanCard,
   type PlanRights,
@@ -64,6 +68,11 @@ export interface ButtonContext {
   labels: { id: string; name: string }[];
   assignments: { itemId: string; labelId: string }[];
   templates: { id: string; typeKey: string; title: string; usable: boolean; archivedAt: string | null; fields: Record<string, unknown>; labelNames: string[]; entries: string[] }[];
+  /**
+   * Jours de travail de la personne responsable, lus par l'écran (`use-automations.ts`, jamais ici : CAL-f, D-164). **Absent = jours non lus** : l'échéance d'un
+   * geste « dans N jours de travail » n'est pas posée et la phrase le dit.
+   */
+  dueDays?: DueDaysOf;
 }
 
 export interface RunFailure {
@@ -84,6 +93,8 @@ export interface ButtonRunResult {
   refusal: string | null;
   touched: number;
   created: number;
+  /** Phrases sur l'échéance posée ou non posée (origine des jours, « tombe un jour non travaillé », raison), à dire après l'appui. Facultatif : absent = rien à dire. */
+  notes?: string[];
 }
 
 const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
@@ -95,7 +106,7 @@ export const LENT_REASON = 'lent_confirmation_required';
 /* ------------------------------------------------------------------------------------------------ Lecture du tableau */
 
 /** Lit le tableau pour un bouton. `read` : lectures permises (sans elles, l'état reste vide et l'aperçu ne l'affirme pas). */
-export async function readButtonContext(call: RunCall, a: { projectId: string; viewKey: string; def: MethodDefinition; me: string; read: { labels: boolean; done: boolean; templates: boolean } }): Promise<ButtonContext> {
+export async function readButtonContext(call: RunCall, a: { projectId: string; viewKey: string; def: MethodDefinition; me: string; read: { labels: boolean; done: boolean; templates: boolean }; dueDays?: DueDaysOf }): Promise<ButtonContext> {
   const board = (await call('board.get', { projectId: a.projectId, viewKey: a.viewKey })) as BoardState;
   const archive = (await call('board.getArchive', { projectId: a.projectId, viewKey: a.viewKey })) as BoardArchiveState;
   const sorted = [...board.columns].sort(compareFreeColumns);
@@ -118,6 +129,7 @@ export async function readButtonContext(call: RunCall, a: { projectId: string; v
     labels: labelState.labels.map((l) => ({ id: l.id, name: l.name })),
     assignments: labelState.assignments.map((x) => ({ itemId: x.itemId, labelId: x.labelId })),
     templates: templates.map((t) => ({ id: t.id, typeKey: t.typeKey, title: t.title, usable: t.usable, archivedAt: t.archivedAt, fields: t.fields, labelNames: t.labelNames, entries: t.entries })),
+    ...(a.dueDays ? { dueDays: a.dueDays } : {}),
   };
 }
 
@@ -153,11 +165,19 @@ export function planCard(ctx: ButtonContext, item: Item): PlanCard {
   };
 }
 
+/** Personne nommée responsable dans les champs d'un modèle de carte (champ du rôle `assignee`), `null` : aucune. */
+export function templateAssignee(ctx: ButtonContext, t: ButtonContext['templates'][number]): string | null {
+  const key = roleKey(ctx, t.typeKey, 'assignee');
+  const v = key ? t.fields[key] : null;
+  return typeof v === 'string' && v.trim() !== '' ? v : null;
+}
+
 export const planState = (ctx: ButtonContext): PlanState => ({
   columns: ctx.columns,
   labelNames: ctx.labels.map((l) => l.name),
   me: ctx.me,
-  templates: ctx.templates.map((t) => ({ id: t.id, title: t.title, usable: t.usable, archived: t.archivedAt !== null })),
+  templates: ctx.templates.map((t) => ({ id: t.id, title: t.title, usable: t.usable, archived: t.archivedAt !== null, assignee: templateAssignee(ctx, t) })),
+  ...(ctx.dueDays ? { dueDays: ctx.dueDays } : {}),
 });
 
 /** Cartes que vise un bouton : la carte pressée, ou les cartes affichées d'une colonne (terminées seulement pour « column+done »), dans l'ordre d'affichage. */
@@ -188,7 +208,7 @@ async function freshItem(call: RunCall, id: string): Promise<Item> {
 }
 
 /** Applique un geste sur une carte ; rend le changement à noter (valeurs d'avant et d'après), ou `null` si rien n'a changé. Lève en cas d'échec. */
-async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: Step, today: string): Promise<EffectChange | null> {
+async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: Step, today: string, notes: string[]): Promise<EffectChange | null> {
   switch (step.kind) {
     case 'move': {
       const col = ctx.columns.find((c) => c.id === step.column);
@@ -219,12 +239,27 @@ async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: St
     case 'due': {
       const key = roleKey(ctx, item.typeKey, 'due');
       if (!key) return null;
-      const to = step.days === null ? null : dueFromToday(today, step.days);
-      const now = (await freshItem(call, item.id)).fields[key];
+      const fresh = await freshItem(call, item.id);
+      const now = fresh.fields[key];
       const before = typeof now === 'string' ? now : null;
+      let to: string | null = null;
+      let said: string[] = [];
+      if (step.days !== null) {
+        // Les jours de la personne nommée responsable de la carte **maintenant** (un geste « responsable » qui précède est déjà écrit), sinon ceux de l'équipe.
+        const akey = roleKey(ctx, item.typeKey, 'assignee');
+        const who = akey ? fresh.fields[akey] : null;
+        const out = dueInWorkdays(today, step.days, typeof who === 'string' && who.trim() !== '' ? who : null, ctx.dueDays);
+        if (out.due === null) {
+          notes.push(dueUnsetNote(item.ref, out.why));
+          return null;
+        }
+        to = out.due;
+        said = [dueCountedNote(out.origin), ...(out.nonWorkday ? [dueNonWorkdayNote(item.ref, out.due)] : [])];
+      }
       if (before === to) return null;
       const rev = (await freshItem(call, item.id)).rev;
       await call('items.update', { id: item.id, rev, fields: { [key]: to } });
+      notes.push(...said);
       return { kind: 'due', before, after: to };
     }
     case 'assignee': {
@@ -290,6 +325,7 @@ export async function runButton(
   }
   result.started = true;
   let stopped = false;
+  const notes: string[] = [];
   const note = (card: EffectCard, change: EffectChange | null): void => {
     if (change) card.changes.push(change);
   };
@@ -324,7 +360,7 @@ export async function runButton(
           try {
             if (!ctx.items.some((i) => i.id === item.id)) ctx.items.push(item);
             item = await freshItem(call, item.id);
-            note(card, await applyStep(call, ctx, item, step, a.today));
+            note(card, await applyStep(call, ctx, item, step, a.today, notes));
           } catch (e) {
             fail(item.ref, e);
             break;
@@ -340,7 +376,7 @@ export async function runButton(
       const card: EffectCard = { id: item.id, changes: [] };
       for (const step of a.spec.steps) {
         try {
-          note(card, await applyStep(call, ctx, item, step, a.today));
+          note(card, await applyStep(call, ctx, item, step, a.today, notes));
         } catch (e) {
           fail(item.ref, e);
           break; // les gestes suivants de cette carte ne sont pas tentés ; on passe à la carte suivante
@@ -358,6 +394,7 @@ export async function runButton(
     result.effects.cards.pop();
     if (!result.failures.some((f) => f.message.startsWith('Le bilan'))) result.failures.push({ ref: '', message: 'Le bilan est trop long : l’annulation ne couvrira pas toutes les cartes.', reason: null });
   }
+  if (notes.length > 0) result.notes = [...new Set(notes)];
   result.status = result.failures.length === 0 ? 'done' : 'partial';
   try {
     result.run = (await call('automation.finishRun', { projectId: ctx.projectId, runId: result.run!.id, status: result.status, effects: serializeEffects(result.effects) })) as RunRecord;
