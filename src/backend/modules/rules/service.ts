@@ -186,7 +186,9 @@ export class RuleService {
   }
 
   create(p: { projectId: string; viewKey: string; name?: string | undefined; spec: unknown; enabled?: boolean | undefined }): RulesState {
-    return this.s.tx(() => {
+    // Un seul instant pour la ligne et l'opération transmise : `createdAt` (PD-2, Demande 25) est le même sur tous les postes (intégration de
+    // CAL-d, D-160 ; même mécanisme que les modèles de tableaux et les documents).
+    return this.s.atInstant(this.s.now(), () => this.s.tx(() => {
       const project = this.project(p.projectId, true);
       const name = cleanRuleName(p.name);
       if (!name.ok) throw new PosError('VALIDATION', name.message, [{ path: 'name', message: name.message }]);
@@ -208,7 +210,7 @@ export class RuleService {
       );
       this.record(project.id, id, 'rules.created', RULE_SUMMARY.created, { Règle: name.value });
       return this.state(project.id);
-    });
+    }));
   }
 
   update(p: { projectId: string; id: string; name?: string | undefined; spec?: unknown; enabled?: boolean | undefined }): RulesState {
