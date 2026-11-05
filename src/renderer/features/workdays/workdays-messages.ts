@@ -5,6 +5,7 @@
  */
 import type { WorkcalHolidayOff, WorkcalPart, WorkcalRhythm, WorkcalSpan, WorkcalTeam } from '../../../core/contracts/api/workcal';
 import { dayNumber, isIsoDate } from '../../../core/domain/dates';
+import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { canonicalSpans } from '../../../core/domain/workcal-resolve';
 import { MAX_DATE, MIN_DATE } from '../../../core/domain/workdays';
 import { WEEKDAY_LABELS, type SpanDraft } from './people-workdays-messages';
@@ -32,6 +33,9 @@ export const TEAM_ADD_CLOSED = 'Ajouter une fermeture';
 export const TEAM_BAD_WEEK = 'Cochez au moins un jour travaillé dans la semaine.';
 export const TEAM_UNKNOWN_CLOSED = 'Une fermeture a une date manquante ou impossible, ou finit avant de commencer.';
 export const TEAM_OUT_OF_RANGE = 'Les dates vont du 1er janvier 2000 au 31 décembre 2999.';
+
+/** Fériés propres à l'Alsace-Moselle : retirer l'un d'eux n'a de sens que si la case est cochée (le serveur refuse sinon). */
+const ALSACE_KEYS: readonly string[] = frenchHolidays(2000, { alsaceMoselle: true }).filter((h) => h.zone === 'alsace-moselle').map((h) => h.key);
 
 const DEFAULT_WEEK: readonly boolean[] = [true, true, true, true, true, false, false];
 
@@ -79,7 +83,7 @@ export function paramsOfTeamDraft(d: TeamDraft): { rhythm: WorkcalRhythm | null;
     closed: canonicalSpans(d.closed.map(spanOfDraft)),
     worked: d.worked,
     alsaceMoselle: d.alsaceMoselle,
-    holidaysOff: [...d.holidaysOff].sort((a, b) => a.year - b.year || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+    holidaysOff: d.holidaysOff.filter((h) => d.alsaceMoselle || !ALSACE_KEYS.includes(h.key)).sort((a, b) => a.year - b.year || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
   };
 }
 

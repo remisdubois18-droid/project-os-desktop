@@ -6,7 +6,10 @@
  * Écran de 1280×813. Compté en jours du calendrier, J+3 serait « dans 3 jours » : c'est ce qui distingue les deux comptes.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { HOLIDAY_KEYS } from '../../src/core/domain/public-holidays';
+import { frenchHolidays } from '../../src/core/domain/public-holidays';
+
+/** Clés des fériés de métropole (le serveur refuse de retirer un férié d'Alsace-Moselle quand la case n'est pas cochée). */
+const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 import { launch, sandbox, type Sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 
@@ -48,7 +51,7 @@ test('« dans 2 jours de travail ou moins » : fermetures de l’équipe et abse
     closed: [{ from: j1, to: j2, part: 'day' }],
     worked: [],
     alsaceMoselle: false,
-    holidaysOff: [year - 1, year, year + 1].flatMap((y) => HOLIDAY_KEYS.map((key) => ({ year: y, key }))),
+    holidaysOff: [year - 1, year, year + 1].flatMap((y) => METROPOLE_KEYS.map((key) => ({ year: y, key }))),
   });
   await api(page0, 'workcal.setPerson', { account: null, name: 'Paul', rhythms: [], off: [{ from: j3, to: j4, part: 'day' }], worked: [] });
   await setCard(page0, projectId, 'Carte 1', { echeance: j3 }); // équipe : aujourd'hui (1) + J+3 (1) = 2 jours de travail

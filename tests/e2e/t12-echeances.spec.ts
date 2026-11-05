@@ -7,7 +7,10 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, type Sandbox } from './app';
-import { HOLIDAY_KEYS } from '../../src/core/domain/public-holidays';
+import { frenchHolidays } from '../../src/core/domain/public-holidays';
+
+/** Clés des fériés de métropole (le serveur refuse de retirer un férié d'Alsace-Moselle quand la case n'est pas cochée). */
+const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 import { api, setupFree } from './helpers/t6-colonnes';
 
 /** Jour de l'application (AAAA-MM-JJ, local) décalé de `n` jours : l'horloge du navigateur, jamais une date écrite en dur. */
@@ -29,7 +32,7 @@ const sevenDays = async (page: Page): Promise<void> => {
     closed: [],
     worked: [],
     alsaceMoselle: false,
-    holidaysOff: [year - 1, year, year + 1].flatMap((y) => HOLIDAY_KEYS.map((key) => ({ year: y, key }))),
+    holidaysOff: [year - 1, year, year + 1].flatMap((y) => METROPOLE_KEYS.map((key) => ({ year: y, key }))),
   });
 };
 const itemOf = async (page: Page, projectId: string, title: string) => (await api<{ id: string; title: string; rev: number }[]>(page, 'items.list', { projectId })).find((i) => i.title === title)!;
