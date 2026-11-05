@@ -30,6 +30,7 @@ import {
   validateFireKey,
   readRuleSpec,
   referencesOf,
+  ruleDayOf,
   serializeRuleSpec,
   validateCap,
   validateRuleSpec,
@@ -124,7 +125,7 @@ export class RuleService {
 
   private toRule(r: RuleRow): RuleRecord {
     const problem = this.problemOf(r);
-    return { id: r.id, viewKey: r.view_key, name: r.name, spec: readRuleSpec(r.spec), enabled: r.enabled === 1, position: r.position, archivedAt: r.archived_at, problem };
+    return { id: r.id, viewKey: r.view_key, name: r.name, spec: readRuleSpec(r.spec), enabled: r.enabled === 1, position: r.position, archivedAt: r.archived_at, createdAt: r.created_at, problem };
   }
 
   private paused(projectId: string): boolean {
@@ -385,7 +386,7 @@ export class RuleService {
         const who = assigneeKey ? card.fields[assigneeKey] : null;
         const cal = spec.when.kind === 'dueIn' ? readCalendarOf(this.s.db, typeof who === 'string' ? who : null, { asOf: day.value }).calendar : null;
         // La marque dit la vérité : l'échéance de la carte, le seuil de la règle et le jour envoyé s'accordent, sinon rien n'est marqué.
-        if (type?.workflow || typeof due !== 'string' || !dueMatches(spec.when, due, day.value, { cal, ruleFrom: row.created_at.slice(0, 10) }) || dueFireKey(spec.when, due) !== key.value) throw new PosError('IMMUTABLE', 'Cette carte n’est pas concernée par cette règle ce jour-là.', { why: 'card' });
+        if (type?.workflow || typeof due !== 'string' || !dueMatches(spec.when, due, day.value, { cal, ruleFrom: ruleDayOf(row.created_at) }) || dueFireKey(spec.when, due) !== key.value) throw new PosError('IMMUTABLE', 'Cette carte n’est pas concernée par cette règle ce jour-là.', { why: 'card' });
       }
       const exists = this.s.db.get('SELECT 1 AS x FROM rule_fired WHERE rule = ? AND card = ? AND fire_key = ?', row.id, card.id, key.value);
       if (exists) {

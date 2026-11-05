@@ -22,6 +22,7 @@ import {
   dueFireKey,
   dueMatches,
   isDueTrigger,
+  ruleDayOf,
   type RuleSpec,
   type SkipReason,
 } from '../../../../core/domain/automation-rules';
@@ -97,7 +98,15 @@ export function planDue(
       // « Dans N jours » compte les jours de travail de la personne nommée responsable de la carte, sinon de l'équipe (CAL-d). Sans calendrier lu,
       // la règle n'agit pas, au lieu de deviner (PD-4). Le serveur refait ce compte avec son propre calendrier : celui-ci ne fait que choisir.
       const cal = spec.when.kind === 'dueIn' && calendarOf ? calendarOf(assigneeOf(ctx.def, item)) : null;
-      if (!dueMatches(spec.when, due, today, { cal })) continue;
+      // PD-2 jugé comme le serveur (jour local de création de la règle, Demande 25) ; une carte qu'on ne sait pas juger est sautée, jamais
+      // tout le tour (intégration de CAL-d, D-160).
+      let matches: boolean;
+      try {
+        matches = dueMatches(spec.when, due, today, { cal, ruleFrom: ruleDayOf(rule.createdAt) });
+      } catch {
+        matches = false;
+      }
+      if (!matches) continue;
       if (!spec.only.every((c) => conditionHolds(c, view))) continue;
       const key = dueFireKey(spec.when, due);
       if (key === null || fired.has(firedKey(rule.id, item.id, key))) continue;
