@@ -1,7 +1,7 @@
 /**
  * U-11 (coordination) — garde de sortie du Studio des méthodes (MC71-UA-5, MC74-UC-1), dans l'application assemblée.
  * Brouillon modifié : passer à une autre rubrique ou cliquer de nouveau sur « Méthodes » demande la confirmation de
- * « Retour au catalogue » ; refus → on reste et la saisie est gardée, la garde est encore consultée ensuite ; accord → on
+ * « Retour aux méthodes » ; refus → on reste et la saisie est gardée, la garde est encore consultée ensuite ; accord → on
  * part, sans enregistrer. Brouillon propre, brouillon enregistré, consultation d'une version : départ direct, sans
  * dialogue. Après un départ de l'éditeur à l'intérieur du Studio (retour au catalogue, nouveau clic accepté), la garde
  * est retirée : aucune confirmation n'apparaît plus sur le catalogue.
@@ -90,12 +90,12 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   await expect(page.locator(DRAFT_ROW)).toContainText('Méthode simple (copie)');
   await expect(page.locator(DRAFT_ROW)).not.toContainText('Méthode de démonstration');
 
-  // « Retour au catalogue » accepté (même confirmation) : la garde est retirée, la sortie du catalogue est directe.
+  // « Retour aux méthodes » accepté (même confirmation) : la garde est retirée, la sortie du catalogue est directe.
   await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
   await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
   answers.push(true);
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(heading(page, 'Méthodes')).toBeVisible();
   expect(seen).toHaveLength(5);
   await entry(page, 'Mon travail').click();
