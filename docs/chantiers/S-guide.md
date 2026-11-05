@@ -889,3 +889,5 @@
 2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à SM-09-STUDIO-FRISE-ETAPES** (D-154 ; frise des étapes) pour `docs/guide/03-methodes-studio.md` (uniquement une section « Frise des étapes »).
 
 2026-11-05 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-d** (D-158) pour `docs/guide/04-projets-vues.md` (section « Règles d'échéance ») et `docs/guide/13-comptes-equipe.md` (section des jours de travail).
+
+2026-11-05 — **Annonce d'ORCH (P-6) : passage accordé à SM-10-STUDIO-PROBLEMES-PUBLICATION** (D-161) pour `docs/guide/03-methodes-studio.md` (uniquement une section « Vérifier et publier »).
