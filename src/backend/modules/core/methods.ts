@@ -48,7 +48,7 @@ interface MethodRow {
   project_count: number;
 }
 
-const SELECT = `SELECT m.*, (SELECT COUNT(*) FROM projects p WHERE p.method_key = m.method_key AND p.method_version = m.version) AS project_count
+const SELECT = `SELECT m.*, (SELECT COUNT(*) FROM projects p WHERE p.method_key = m.method_key AND p.method_version = m.version AND p.deleted_at IS NULL) AS project_count
   FROM method_versions m`;
 
 export function emptyDefinition(key: string, version: string, name: string): MethodDefinition {
