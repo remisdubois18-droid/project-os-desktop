@@ -141,3 +141,28 @@ test('carte qui se répète : « N jours de travail après » la date, jours de 
   await expect(again.page.getByTestId('automation-open-banner')).toHaveText(''); // la zone annoncée est là, vide : rien n'a été créé de plus
   await again.app.close();
 });
+
+test('« Créer aussi les cartes manquées » : le bandeau dit l’échéance et l’origine des jours, l’échéance de chaque carte est posée en jours de travail', async () => {
+  test.setTimeout(420_000);
+  const s = sandbox();
+  const w = await prepare(s);
+  const { page, projectId } = w;
+  const enCours = (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: VIEW })).columns.find((c) => c.label === 'En cours')!.id;
+  const tpl = await api<{ id: string }>(page, 'board.saveTemplate', { projectId, typeKey: 'action', title: 'Bilan équipe', fields: {}, labelNames: [], entries: [] });
+  // Répétition de l'équipe, 14 jours avant aujourd'hui : la date d'aujourd'hui est créée à l'ouverture, les deux d'avant sont manquées. Calendrier explicite : sept jours
+  // sur sept ouverts avant aujourd'hui, donc « 1 jour de travail après » une date passée est le lendemain de cette date.
+  const first = addDays(w.today, -14);
+  await api(page, 'automation.saveRepeat', { projectId, viewKey: VIEW, templateId: tpl.id, column: enCours, unit: 'week', every: 1, firstOn: first, dueOffset: 1 });
+  await w.app.close();
+  const next = await launch(s);
+  await next.page.locator('.sidebar-sub').getByRole('button', { name: 'Tableau jours' }).click();
+  await next.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();
+  const banner = next.page.getByTestId('automation-open-banner');
+  await expect(banner).toContainText('1 carte a été créée à l’ouverture');
+  await next.page.getByTestId('automation-open-missed').click();
+  await expect(banner).toContainText(`L’échéance de « Bilan équipe » est le ${formatDateFr(addDays(w.today, -13))} (jours de l’équipe).`);
+  await expect(banner).toContainText(`L’échéance de « Bilan équipe » est le ${formatDateFr(addDays(w.today, -6))} (jours de l’équipe).`);
+  const dues = (await items(next.page, projectId)).filter((i) => i.title === 'Bilan équipe').map((i) => i.fields.echeance as string).sort();
+  expect(dues).toEqual([addDays(w.today, -13), addDays(w.today, -6), w.p3]);
+  await next.app.close();
+});
