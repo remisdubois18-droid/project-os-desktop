@@ -165,7 +165,7 @@ L’échéance d’un prêt et son retard se comptent aussi en jours de travail 
 
 - **Copie illisible** : l’écran dit « Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place. » Les règles n’agissent pas, l’échéance
   d’un bouton n’est pas posée, le planning n’est ni grisé ni hachuré, les écarts des références restent en jours du calendrier, de même que les rappels et la charge de ce
-  projet — jamais un repli silencieux sur vos jours. Dans la liste des prêts, l’échéance du prêt reste en jours du calendrier, et la ligne le dit.
+  projet — jamais un repli silencieux sur vos jours. Dans la liste des prêts, le retard d’un prêt se compte alors en jours du calendrier, et la ligne le dit (« En retard de 4 jours (jours du calendrier) ») ; « tombe un jour non travaillé » n’y est pas dit.
 - **Un prêt fait avant la mise à jour ne porte aucun jour** : l’emprunteur compte avec les siens jusqu’au prochain prêt. Mettez les deux postes à jour avant le retour : un poste en
   retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
@@ -315,7 +315,7 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
 - **Échéance d’un prêt (CAL-j).** L’échéance et le retard se comptent en jours de travail. La copie des jours étant un instantané du jour du prêt, si celui qui a prêté change les
   jours de son équipe ensuite, les deux postes peuvent dire deux nombres différents jusqu’au prochain prêt (chaque poste garde aussi sa propre date de fin). Un prêt fait avant la mise à
   jour se compte avec les jours de l’équipe du poste de l’emprunteur, jamais avec les jours d’une personne. Quand les jours portés ne se lisent pas, ou pour une date hors de 2000 à 2999,
-  le retard reste en jours du calendrier et la ligne le dit. La fenêtre de confirmation de celui qui a prêté ne dit aucun nombre. La cadence des cartes qui se répètent reste en jours du calendrier.
+  le retard reste en jours du calendrier et la ligne le dit. La fenêtre de confirmation de celui qui a prêté ne dit aucun nombre. La cadence des cartes qui se répètent et celle de l’échéance qui se répète restent en jours du calendrier.
 
 - **Authenticité limitée à la signature.** Toute personne qui peut écrire dans le dossier partagé peut y déposer un fichier, mais il
   est refusé s’il n’est pas signé par une personne que votre ordinateur a reconnue. La signature ne dit pas que la personne est
