@@ -315,8 +315,8 @@ mène à l’élément : **Aller à l’étape**, **Aller au document**, **Aller
 (clavier : Tab jusqu’au bouton, Entrée). Quand il y a des problèmes, le bouton **Vérifier la méthode (6 problèmes)** de l’en-tête de l’éditeur mène à cette liste et lui donne le focus. L’onglet **Simulation** emploie les mêmes mots (**Bloquant**, **À vérifier**, **Information**). Aucun chemin technique n’est affiché, et les messages de validation sont en
 français (ceux de l’enregistrement refusé aussi). Limite : certains messages du noyau citent encore une clé interne, par
 exemple « Colonne inconnue : responsable. » ou « Le contrôle « r1 » utilise un champ inconnu : charge_test. » ; ils attendent
-une Demande au propriétaire de la validation. La phrase « Validation : aucune erreur bloquante. » n’apparaît que sans aucun
-problème ; avec des points à vérifier, seule la phrase de comptage (« 1 problème détecté : 0 bloquant, 1 à vérifier ») est
+une Demande au propriétaire de la validation. Dans la zone de validation de l’éditeur, la phrase « Validation : aucune erreur bloquante. » n’apparaît que sans aucun
+problème (la fenêtre de publication, elle, la montre dès qu’aucun problème n’est bloquant, au-dessus des points à vérifier) ; avec des points à vérifier, seule la phrase de comptage (« 1 problème détecté : 0 bloquant, 1 à vérifier ») est
 affichée. Quand deux problèmes ont le même texte, une précision les distingue : « (étape 2) », « (type 2, champ 1) », sinon
 « (1 sur 2) » ; la même précision se lit dans l’onglet Simulation, l’onglet Modules et la fenêtre de publication.
 

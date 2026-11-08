@@ -1,9 +1,12 @@
 /** Mise au point d’un contrôle de l’éditeur (DOM), séparée des chemins purs de `paths.ts`. */
-const ENABLED = 'input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)';
+const FIELDS = 'input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
+/** Bouton disponible et sans risque : ni grisé, ni destructeur (« Retirer… », variante `danger`). */
+const SAFE_BUTTONS = 'button:not(:disabled):not(.btn-danger)';
 
 /**
  * Met au point le premier contrôle existant parmi les identifiants candidats. Un contrôle grisé (« ↑ » de la première ligne)
- * n'est jamais visé : on prend le premier contrôle disponible du candidat, sinon le candidat suivant (D-168, SM-10 relance 3).
+ * n'est jamais visé, ni un bouton destructeur (« Retirer… ») : on prend le premier champ du candidat, sinon son premier bouton sans risque, sinon le
+ * candidat suivant (D-168, SM-10 relance 3 ; D-171).
  */
 export function focusFirst(ids: string[]): boolean {
   for (const id of ids) {
@@ -13,7 +16,7 @@ export function focusFirst(ids: string[]): boolean {
     let target: HTMLElement | null;
     if (el.matches('input, select, textarea, button')) target = el.matches(':disabled') ? null : el;
     else if (el.hasAttribute('tabindex')) target = el;
-    else target = el.querySelector<HTMLElement>(ENABLED) ?? (hasControls ? null : el); // groupe sans contrôle : lui-même ; tout grisé : suivant
+    else target = el.querySelector<HTMLElement>(FIELDS) ?? el.querySelector<HTMLElement>(SAFE_BUTTONS) ?? (hasControls ? null : el); // groupe sans contrôle : lui-même ; rien de sûr : suivant
     if (!target) continue;
     if (!target.hasAttribute('tabindex') && !target.matches('input, select, textarea, button')) target.setAttribute('tabindex', '-1');
     target.focus();
