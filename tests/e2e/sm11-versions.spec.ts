@@ -45,7 +45,7 @@ async function openMethods(page: Page) {
 async function confirmByKeyboard(page: Page, buttonName: string, reason: string) {
   await page.keyboard.type(reason);
   for (let i = 0; i < 8; i++) {
-    const name = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() ?? '');
+    const name = await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { textContent: string | null } | null } }).document.activeElement?.textContent?.trim() ?? '');
     if (name === buttonName) break;
     await page.keyboard.press('Tab');
   }
