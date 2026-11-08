@@ -227,7 +227,7 @@ describe('(8) identité et filiation', () => {
     expect(second.key).toBe('user.methode_x_2');
     const err = await app.call('methods.createDraft', { name: 'Méthode X', key: 'user.methode_x' }).catch((e) => e as Error & { code: string });
     expect((err as { code: string }).code).toBe('CONFLICT');
-    expect((err as Error).message).toBe('Ce nom est déjà pris par un brouillon archivé : restaurez-le depuis « Brouillons archivés », ou choisissez un autre nom.');
+    expect((err as Error).message).toBe('Ce nom court est déjà pris par un brouillon archivé : restaurez-le depuis « Brouillons archivés », ou choisissez un autre nom court.');
     expect((err as Error).message).not.toContain('user.methode_x');
   });
 });
