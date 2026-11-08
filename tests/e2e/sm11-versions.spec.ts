@@ -69,6 +69,8 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   const publish = page.getByRole('dialog', { name: /Publier « Méthode Chantiers » version 1\.0\.0/ });
   await expect(publish).toContainText('Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer');
   await expect(publish).not.toContainText('supprimée');
+  // Constat 21 : la fenêtre s'ouvre sur la note (premier champ, règle de focus de Modal).
+  await expect(publish.getByLabel('Note de version (facultatif)')).toBeFocused();
   await publish.getByLabel('Note de version (facultatif)').fill('Première version pour les chantiers.');
   await publish.getByRole('button', { name: /Publier définitivement la version 1\.0\.0/ }).click();
   await expect(publish).toBeHidden();
