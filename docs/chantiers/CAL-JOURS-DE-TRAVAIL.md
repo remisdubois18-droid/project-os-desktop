@@ -739,6 +739,741 @@ Deux relecteurs, neuf défauts (cinq du premier, R1-1 à R1-5 ; quatre du second
 - **R2-3 (basse) Clé « équipe » mêlée aux noms libres** — **retenu.** Vérifié : noms libres (`method.ts:49`, `workcal.ts:182`). Correction : clé discriminée `{ kind: 'team' } | { kind: 'person', name }`, jamais une chaîne mêlée, ni un rang (il trahirait, après le filtre, le nombre de calendriers retirés), ni une empreinte ; essais 1, 3 et 5 avec une personne nommée « Équipe ».
 - **R2-4 (basse) e2e 8 : références mesurées dans un projet `builtin.simple`, sans onglet Références** — **retenu.** Vérifié : `hasChangeType` (`BaselinesTab.tsx:21-23`), `ProjectPage.tsx:241`, aucun trait « change » dans `simple-1.6.0.ts:30,87,101,118`, un dans `phases-1.3.0.ts:103`. Correction : les deux cas de références se font dans un second projet `builtin.phases` (livrable et jalon « cadrage », comme `baselines.spec.ts`) ; attendus inchangés (+12 et +14).
 
+## Décisions d'ORCH avant CAL-i (2026-11-08, D-177 ; réversibles)
+
+Lot lancé après l'intégration de CAL-g et CAL-k (D-174), en parallèle de CAL-h (D-175). Fiche préparée par trois workflows d'ORCH (révision sur le code, relectures adverses : vingt défauts du brouillon, douze de la v3, huit de la proposition I1, tous vérifiés dans le code et corrigés ; « Première relecture », « Relecture du lancement » et « Relecture de la condition I1 » ci-dessous). **Condition I1 remplie** par le passage nominatif d'ORCH (D-177, en autonomie D-147 ; SD et K sans session) : CAL-i la fait dans son lot (étape I1), avant tout autre code de CAL-i. Marques : [LU] relu sur le code ; [VÉRIFIÉ] constaté par une sonde ; [P] proposition réversible d'ORCH ; [H] hypothèse non calibrée ; [À VÉRIFIER] point de l'étape 0 ou d'un essai ; (a) à (k) points à dire au propriétaire. Le lot n'écrit dans cette fiche que « Journal du lot CAL-i », « Demandes du lot CAL-i » (I1, I3…) et « Limites du lot CAL-i ».
+
+### CAL-i (les jours de travail voyagent avec un projet prêté), d'après D-136 Q1, Q2 (1), Q3, Q5 (a), Q6 (a)
+
+#### Sources et précédents suivis
+
+**Réponses du propriétaire, qui priment** (fiche, l.25-36).
+- Q5 (a) : « les jours de l'équipe et les absences des personnes nommées voyagent dans le fichier, dates seules, en lecture seule chez l'emprunteur, montrés dans « Voir ce qui voyage » avant le prêt ». Selon la fiche (l.180), « Marie compte alors comme Paul ».
+- Q1 : « l'écran dit quels jours ont servi ».
+- Q3 : « le passé et le Journal ne sont jamais recalculés ».
+- Q6 (a) : demi-journées.
+- Q2 (1) : « jours grisés sur la ligne de Claire au planning, pour ceux qui lisent ce planning ». « Paul devinera l'absence de Claire. » « Sophie aura ces dates sur son disque sans les voir à l'écran. » L'exception à D-60 (14) et D-114 n'est accordée que pour les postes **de l'équipe de la personne**.
+
+**Précédents d'ORCH.**
+- D-142 : un seul lecteur serveur (`workcal/read.ts`) et un seul crochet d'écran (`renderer/api/workcal.ts`). Le droit est lu, puis l'appel passe par `decisionFor` et `callFor` (D-121).
+- D-158 : le serveur résout lui-même le calendrier.
+- D-164 et D-166 : l'écran ne devine jamais une date écrite. Il n'agit pas au lieu de deviner (PD-4).
+- D-170 (CAL-g) : les vrais jours pour tout lecteur. Rien n'est montré pour une personne dont un lecteur partiel ne lit aucun élément. Jamais une date dans une réponse de la charge.
+- D-172 (CAL-k) : le rythme de l'équipe est daté. Pour un projet porté, sa propre équipe sert de base, avec ses rythmes datés.
+- CAL-r : chaque jour compté prend le rythme en vigueur ce jour-là.
+- CAL-b : l'ordre de `calendarFor`, inchangé ; CAL-i choisit seulement les calendriers qu'il lui passe.
+
+#### Lancement, ordre et coordination
+
+- **Lancement.** Sous **D-177**, par son propre commit de lancement, en parallèle de CAL-h.
+  - D-175 est le lancement de CAL-h seul (commit `b05eade8` ; `docs/DECISIONS.md:183` à `45c08203` : « CAL-i : préparé (fiche v3), lancement après la voie technique de la condition I1 »). D-176 est SM-11 (`:184`). D-177 est le prochain numéro libre à `45c08203` ; si un autre est pris d'ici là, le suivant libre, cité à l'étape 0.
+  - **Condition I1 remplie** par le passage nominatif d'ORCH sur `src/backend/modules/types.ts`, `src/backend/modules/sync/station.ts` et `src/backend/modules/sync/realign.ts` (D-177, en autonomie D-147). Le commit de lancement D-177 porte la décision, les annonces P-6 (SD, K, COORD, SM-11 et les autres titulaires), l'entrée nominative du passage au registre et les lignes `CAL-JOURS-DE-TRAVAIL` et `CAL.pret-jours`.
+  - Départ : la tête de `claude/scr-integration` qui contient CAL-g et CAL-k intégrés (D-174), le lancement de CAL-h (D-175), D-176 et le commit de lancement D-177. Le SHA est cité à l'étape 0.
+  - Branche : `claude/cal-i-pret-jours`.
+  - Estimation : 40 à 65 $ [H], hypothèse non calibrée (I1 comprise, + 5 à 10 $ ; la v3 disait 35 à 55 $, la v2 30 à 50 $).
+- **CAL-h et CAL-i : aucun fichier modifié en commun hors la fiche.** Les fichiers de CAL-h ne sont repris, pour le projet emprunté, que par la Demande H1, dont le seul titulaire est ORCH (plus bas).
+- **Un seul titulaire pendant le lot : CAL-i.** Il tient :
+  - `src/core/contracts/api/workcal.ts` ;
+  - `src/backend/modules/workcal/**` ;
+  - `src/renderer/api/workcal.ts` ;
+  - le numéro de migration `workcal.0004`.
+
+  CAL-h ne modifie pas ces fichiers. Sa lecture serveur (`planning.workdays`) vit dans son module neuf `src/backend/modules/planning/`, qui importe `readCalendars` par l'exception nominative `backend/modules/planning/service.ts → backend/modules/workcal/read.ts` écrite par ORCH dans le commit de lancement de CAL-h (D-175 ; `scripts/check-boundaries.mjs:46-48` à `45c08203`). CAL-i garde `readCalendars(db)`, `readCalendarOf`, `loadCalendarsFor` et `loadDueDays` appelables sans projet (paramètres ajoutés facultatifs). Tout autre besoin de CAL-h dans cette zone passe par une Demande adressée à CAL-i.
+
+  Personne ne modifie `src/core/domain/workcal-resolve.ts` : `calendarFor` sait déjà lire un projet porté. Toute autre migration `workcal` prendra le numéro 0005, après l'intégration de CAL-i.
+- **CAL-j part après l'intégration de CAL-i et de la Demande 5.**
+  - La Demande 5 corrige `todayOf`, qui rend le jour UTC (`projectfile/relay.ts:59-62` [LU]).
+  - CAL-j modifie le même fichier que CAL-i (`listRelays`). Il étendra l'exception `projectfile/relay.ts → workcal/read.ts` que CAL-i ouvre.
+  - CAL-i ne touche ni `todayOf`, ni `judgeUntil`, ni le calcul de l'échéance du prêt.
+- **Aucune intégration partielle.**
+  - Les signatures changent par ajouts facultatifs : CAL-h compile avec ou sans CAL-i.
+  - La migration part avec le lot complet, après la relecture adverse. Une migration intégrée est figée (`workcal/migrations.ts:1`, `migrations-frozen`).
+- **Fiche.** Le lot n'écrit dans la fiche que « Journal du lot CAL-i », « Demandes du lot CAL-i » (I1, I3…) et « Limites du lot CAL-i ».
+
+#### Première étape : la Demande 6, avant tout autre code
+
+**Le défaut** [VÉRIFIÉ par sonde à `434f8f69`, fichiers inchangés à `3e66a521`].
+- Une table de portée `account` absente des exclusions de principe est classée `carried`. En effet, `scopedTables` ne saute que la portée `workspace` (`sync/scopes.ts:102`), et `classifyTables` (`projectfile/select.ts:52-70`) teste `carried` avant `workspace`.
+- Cette table n'est ensuite jamais collectée : `scopeQuery` rend `null`, puis `continue` (`select.ts:307-308`).
+- Dans ce cas, `verify.ts:110` rendrait `schema_differs`.
+- Constaté sur une table d'essai `essai_compte` : `{"kind":"carried","scope":{"kind":"account",…}}`.
+
+**Le correctif.**
+- Un essai rouge est constaté et commité, puis le correctif minimal de `classifyTables` est fait.
+- Une table de portée `account` qui n'est pas une exclusion de principe est classée `workspace` : elle n'est jamais reprise.
+- Les exclusions de principe passent d'abord : `ui_preferences` reste `excluded`.
+
+**Aucun classement existant ne change** [VÉRIFIÉ].
+- `ui_preferences` est la seule table de portée compte (`ui/index.ts:64`).
+- 51 tables sont reprises aujourd'hui. Il y en aura 52 avec la copie, pour un plafond de 64 (`project-file.ts:30`).
+
+#### Écrivain de la copie : projectfile déclenche, workcal écrit
+
+**Le crochet.**
+- `DepositRelay` (`shared.ts:83`) reçoit un crochet facultatif `prepare()`. Il rend une fonction de retour arrière.
+- `depositProject` l'appelle à la fin des contrôles passés à `fabricateProjectFile` (`shared.ts:143-156`). Ces contrôles s'exécutent avant `collectProject` (`service.ts:255-257` [LU]) : la copie est donc dans la collecte.
+
+**Le retour arrière.** Il est appelé sur tout échec qui suit :
+- une fabrication refusée après la collecte (projet trop gros, méthode introuvable, valeur illisible) ;
+- un échec de `open` (ligne de relais) ;
+- un échec d'écriture du fichier (branche `abort`, `shared.ts:230`).
+
+Un don refusé n'écrit rien : l'empreinte de la base reste identique.
+
+**Qui écrit.**
+- `giveProject` (`relay.ts:141-218`) passe le crochet.
+- Le seul écrivain propre de la table est `src/backend/modules/workcal/lent.ts` (`prepareLentCopy`). Il est importé par l'exception nominative `projectfile/relay.ts → workcal/lent.ts`. La mise à jour par un fichier (F3, `update.ts`) et la création (`apply.ts`) écrivent aussi les lignes reçues, comme pour toute table reprise.
+
+**Quand.**
+- **Prêt** (date de fin remplie) : la copie est écrite ou remplacée dans la base du prêteur, seulement si son contenu (genre, nom, données ; jamais l'`id`) diffère de la copie en place.
+- **Don définitif** : toute copie antérieure du projet est retirée de la base du prêteur, et le fichier n'en porte aucune ligne. [P, point (a)]
+- **La copie est un instantané du jour du prêt.** Seul un nouveau prêt la met à jour. « Enregistrer », « Exporter », « Rendre », « Prolonger » et la mise à jour ne l'écrivent jamais. [P, point (i)]
+- Réécrire ou retirer la copie chez le prêteur ne gêne jamais un retour attendu : la copie est hors de l'état commun (section suivante).
+
+**Sans événement.**
+- L'écriture se fait dans une transaction, sans événement. C'est une **dérogation à la règle 2 de `docs/CONTRACTS.md:33`**, limitée à cette copie. Précédent : le fichier du don, `relay.ts:135-140`.
+- La trace du don `relay_given` suffit (`relay.ts:210`, résumé fixe).
+- Aucune date ni aucun nom de la copie n'entre dans un événement.
+- ORCH écrit la dérogation dans la ligne de `docs/CONTRACTS.md`, à l'intégration (précédent de CAL-g).
+
+**Taille.** `data` est bornée. Une copie qui dépasse la borne refuse le prêt avec une phrase, et rien n'est écrit. Jamais une copie tronquée en silence. [P]
+
+#### Ce que portent les fichiers, et l'état commun : une règle nommée
+
+C'est le correctif des défauts « prêts en cours avant la mise à jour », « copie qui part avec chaque enregistrement » et « copie réécrite chez le prêteur ».
+
+**Les faits** [LU].
+- L'état commun d'un relais est l'empreinte `canonicalRows` des tables collectées (`service.ts:308`), gardée sur la ligne du don et du retour (`relay.ts:183`, `:350`), et comparée par U4 à la mise à jour (`update.ts:120-121`).
+- `canonicalRows` hache le nom et les colonnes de chaque table, même vide (`project-relay.ts:214-219`), et toute table reprise est collectée, même vide (`select.ts:339`).
+- Sans règle, trois refus `changed_here` faux (« Le projet a changé sur ce poste depuis qu'il a été donné », `project-file.ts:111`) :
+  - un prêt fait avant la mise à jour et rendu après (la table neuve, vide, change l'empreinte) ;
+  - une copie rendue avant la mise à jour (F3D), que plus aucun prêt ne rouvre (U4 jugé contre la ligne `handed_back`) ;
+  - un retour attendu alors que le prêteur a réécrit ou retiré sa copie (reprise de la main puis nouveau prêt ou don définitif ; parcours de `f3-gardes-usage.test.ts:161-176`).
+- Sans règle, la copie du prêteur part aussi avec chacun de ses « Enregistrer » et « Exporter le projet » (T9, `projectfile.build`), y compris des dates retirées depuis : Q5 (a) n'accorde ce voyage qu'au fichier du prêt.
+
+**La règle** [P], une seule carte nommée dans `src/backend/modules/projectfile/select.ts`, sur le modèle de `PRINCIPLE_EXCLUSIONS` (`select.ts:24-33`) : `LENT_COPY_TABLES = { workcal_project_copies: 'jours de travail portés par un prêt : instantané en lecture seule, jamais une modification du projet' }`, avec deux fonctions pures.
+1. **Hors de l'état commun.** `commonStateTables(tables)` retire ces tables avant `canonicalRows`. Elle sert aux deux seuls calculs de l'empreinte : la fabrication (`service.ts:308`, donc aussi la reprise d'un retour refaite, `relay.ts:337-341`) et U4 (`update.ts:120`). L'empreinte d'un poste à jour est alors celle d'un poste d'avant CAL-i : un prêt ouvert avant la mise à jour se rend après, et une copie rendue avant se rouvre par un nouveau prêt après.
+2. **Lignes selon le fichier.** `fileTables(tables, offre)` garde les lignes de ces tables **seulement** dans un fichier de prêt (offre `give` avec `until`) ou de retour (offre `return`). Tout autre fichier — « Enregistrer » (avec ou sans offre `copy`), « Exporter le projet », don définitif, aperçu — porte la table **présente mais vide**, ce qui garde `checkCompatibility` vrai. Appliquée par `fabricateProjectFile` juste après `collectProject` (`service.ts:257`), jamais dans `collectProject` lui-même : U4 et le plan de mise à jour relisent la base telle quelle.
+- Le retour porte la copie du prêt auquel il répond : chez le prêteur, elle est identique à la sienne, et les essais F3 qui comparent les deux postes après un retour restent vrais (`f3-mise-a-jour.test.ts:43`, `f3-gardes-usage.test.ts:135`, `:141`, `:206`).
+- Une copie reçue avant puis un don définitif (fichier vide) : la mise à jour la retire chez le receveur, comme toute ligne absente du fichier (`update.ts:183-184`).
+- Le commentaire de `FabricateInput.relay` (« Le corps ne change pas », `service.ts:231`) devient inexact pour cette seule table : il est corrigé dans le même passage.
+- `docs/formats/POSPROJET.md` reçoit deux phrases (`:39`, tables reprises ; `:99`, U4).
+
+**Ce qui reste.** Un prêt fait **avant** la mise à jour ne porte aucun jour : l'emprunteur compte avec les siens jusqu'au prochain prêt (limite écrite, essai). Les deux postes doivent être mis à jour avant le retour ; un poste en retard refuse avec `schema_differs` et le côté en retard (`verify.ts:90-110`), comme pour tout changement de structure (guide 16, `:196-197`).
+
+#### Contenu de la copie : des dates seules
+
+**L'équipe.**
+- Elle comprend :
+  - `source` : la marque « départ » si rien n'est réglé ;
+  - le rythme de base ;
+  - **les rythmes datés de l'équipe** (`WorkcalTeam.rhythms`, CAL-k) ;
+  - les fermetures ;
+  - les jours « travaillés quand même » ;
+  - les fériés retirés ;
+  - la case Alsace-Moselle.
+- `calendarFor` prend l'équipe du projet porté comme base, avec ses rythmes datés (`teamPeriods`). L'emprunteur compte donc le passé comme le prêteur (Q3).
+
+**Les personnes.** Pour chaque personne nommée dans le projet qui a des jours chez le prêteur, la copie comprend :
+- ses rythmes datés : depuis CAL-r, `rhythm` n'est plus lu dès qu'une période existe ;
+- ses jours non travaillés ;
+- ses jours travaillés quand même, demi-journées comprises (Q6 (a)).
+
+**Les personnes nommées dans le projet.** Une seule fonction pure, `namesInProject` (`src/core/domain/workcal-lent.ts`), sert à l'écrivain et à l'aperçu. Les noms viennent de six sources :
+1. Les valeurs de tout champ de type `person` des éléments du projet, archivés **et à la corbeille** compris (un élément se restaure, D-64). [P, point (g)]
+2. La valeur du champ désigné par `roles.assignee` de chaque type, quel que soit son type : `person` ou `text` (`method-validation.ts:289` [LU]). C'est le nom que lisent `rule.claimFired` (`rules/service.ts:387-389` [LU]), les rappels (`assigneeOf`, `compute.ts:71-75`) et le planning de CAL-h.
+3. Ces mêmes champs dans les `fields` des modèles de carte non archivés du projet (`board_card_templates`, `boards/migrations.ts:221-231` [LU]). Les cartes qui se répètent sont comprises, puisqu'elles partent d'un modèle.
+4. Les noms des étapes `assignee` nommées (`who: 'person'`) des boutons non archivés du projet (`automation_buttons.steps`, `automation-steps.ts:39`, `:341` [LU]).
+5. La valeur par défaut (`defaultValue`, `method.ts:74` [LU]) du champ du rôle `assignee` et des champs `person` de chaque type de la méthode du projet. Base : la relance 2 de CAL-f, où la personne est lue sur la carte créée, valeur par défaut comprise.
+6. **La ressource de la charge** : la valeur, et la valeur par défaut, du champ `cfg.resourceField ?? roles.assignee` de chaque type de `resolveFinanceConfig(def).config.workload.types`, quel que soit son type. Ce champ peut être un champ texte distinct du responsable (`finance/config.ts:91-93`, `['person', 'text']` ; `finance/workload.ts:374`, `:396` [LU]) : sans cette source, `finance.workload` ne compterait pas comme chez le prêteur.
+
+Précisions sur les noms :
+- Les champs personne de la fiche du projet ne servent à aucun compte : ils ne font rien voyager. [P, point (g)]
+- Les sources 3 et 4 sont lues en SQL, en lecture seule, par `workcal/lent.ts`. Une table absente ne donne rien. Précédent : `workcal/read.ts` lit `access_accounts`.
+- Les noms suivent la règle PD-5 (espaces de bord retirés).
+- Entre homonymes chez le prêteur, la personne à compte l'emporte (D-156 (c)).
+- Le nom enregistré est le nom affiché : pour une personne à compte, celui du compte.
+
+**Ce que la copie ne contient jamais :**
+- un compte ;
+- une ligne ou une date retirée au jour de la copie ;
+- qui a écrit, ni quand ;
+- un motif ;
+- la date du jour de la copie.
+
+**Le passé compris.** Toutes les dates actives des personnes nommées voyagent, passées comprises, pour que le passé se compte comme chez le prêteur (Q3). [P, point (f)]
+
+#### Table, colonnes et migration
+
+**La migration.**
+- Nom : `workcal.0004_project_copies`. Le numéro 0003 est pris par CAL-k : `workcal.0003_team_rhythms`, `migrations.ts:99` [LU].
+- Elle est additive et figée : entrée dans `migrations-frozen` juste après celle de `workcal.0003_team_rhythms` (`:308`).
+
+**La table `workcal_project_copies`.**
+- Colonnes :
+  - `id` : `TEXT PRIMARY KEY` ;
+  - `project_id` : `NOT NULL REFERENCES projects (id)` ;
+  - `kind` : `CHECK (kind IN ('team', 'person'))` ;
+  - `name` : `NULL` si et seulement si `kind = 'team'` (CHECK) ; de 1 à 500 signes ;
+  - `data` : `NOT NULL`, avec `CHECK (json_valid(data))` et une longueur bornée.
+- Index uniques partiels : `(project_id) WHERE kind = 'team'` et `(project_id, name) WHERE kind = 'person'`.
+
+**Les contraintes CHECK font refuser un fichier forgé.**
+- La vérification insère le fichier dans une base de contrôle (`verify.ts:116-148` [LU]). Toute erreur d'insertion y donne `hostile`.
+- `verify.ts` reste donc inchangé.
+
+**L'identifiant `id`.**
+- C'est un UUID aléatoire (version 4, `crypto.randomUUID()`), accepté par `UUID_PATTERN` (`ids.ts:19`).
+- Jamais `newId()` : c'est un UUID v7, avec 48 bits d'horodatage (`ids.ts:5-17` [LU]), qui dirait la date de la copie.
+- Jamais un identifiant dérivé du nom.
+
+**Les autres colonnes.**
+- Aucune autre colonne `*_id`, aucune colonne d'horodatage ni d'auteur.
+- `ID_NOT_A_ROW` (`verify.ts:56`) est inchangé.
+- `project_id` désigne le projet du fichier (`verify.ts:193-195`).
+
+**Le nom de la table** ne contient ni « relay », ni « signer », ni « project_file » (`f1a-sans-migration.test.ts:31-35` [LU]).
+
+**Un poste sans la migration 0004.**
+- Le fichier est refusé avec `schema_differs` et le côté en retard (`verify.ts:90-110` [LU]).
+- Comme pour K1 (CAL-k), ce poste ne rejoint pas une équipe tant qu'il n'est pas mis à jour.
+- Un prêt en cours au moment de la mise à jour reste valable (règle nommée ci-dessus) ; il ne porte aucun jour.
+
+#### Portée de la table
+
+**Déclaration.**
+- Portée : `{ kind: 'project', project: { column: 'project_id' } }`.
+- Déclarée dans `tableScopes` (portée projet) et dans `unservedTables` (condition I1) du module (`workcal/index.ts:39-56`) ; **jamais** dans `replicatedTables` : la concordance du poste d'origine différerait (`sync/concordance.ts:21-44`).
+- C'est la seule portée que F1A reprend : après la Demande 6, `account` ne l'est jamais. Une table propre au poste (`stationTables`) ne peut pas avoir de portée (`checkTableScopes`, `sync/scopes.ts:41`) et n'est jamais reprise : d'où une déclaration à part, `unservedTables` (condition I1), qui garde la portée projet.
+
+**La copie n'est servie que sur le poste qui tient le projet par un prêt.**
+- Règle : la ligne la plus récente de `project_relays` de ce poste pour ce projet porte `role = 'holds'` et `kind = 'lend'`, qu'elle soit ouverte ou fermée par « Rendre » (copie rendue, F3D).
+- `project_relays` est une table propre au poste, jamais répliquée. `workcal/read.ts` la lit en lecture seule ; une table absente vaut « aucun prêt ».
+- Pour qui a reçu un don définitif, rien n'est servi : le fichier n'en porte pas, et une copie antérieure est retirée par la mise à jour.
+- **Reprise sans accord** (ligne `holds`/`takeover`, `take.ts:65-66`), y compris d'un **prêt sans destinataire** ou adressé à un autre nom (`isAddressedTo` faux, motif requis, `project-relay.ts:106-122`) : la copie reçue est ignorée, et ce poste compte avec ses propres jours. [P, point (k)] Raison : un projet repris peut se donner à son tour (guide 16, `:112` ; `checkGiftable`), et son prochain prêt porterait les jours de ce poste ; compter avec d'autres jours que ceux qu'il prêtera serait incohérent. L'autre lecture (servir la copie quand l'offre reprise est un prêt) est dite au point (k).
+- À vérifier à l'étape 0 : la raison de fermeture de la ligne de l'emprunteur après « Rendre », et `session.handedBack`.
+
+**Jamais en espace d'équipe.**
+- La règle est celle de `isTeamSpace` (`projectfile/service.ts:61-65` [LU]). `read.ts` applique la même requête (`access_settings.team = '1'`), et un essai vérifie que les deux s'accordent. [P]
+- Tout `projectfile.*` refuse l'équipe : la copie n'y est donc ni écrite ni reçue.
+
+**Lecteur partiel et passage en équipe** (D-60 (14), D-114 ; précédents D-170 et Q2 (1) ; fiche l.751 : « portée qui ne parvient pas aux lecteurs partiels, ou table exclue des copies réduites »).
+- Aucun écran ne reçoit la copie en équipe : rien n'est servi.
+- **Mais le disque** : un espace individuel qui tient une copie puis passe en équipe la recopie au point, puis à chaque poste de cette équipe et à tout compte qui lit le projet (état initial puis états réduits par portée projet). Claire n'est pas de l'équipe de Marie : c'est hors de l'exception de Q2 (1).
+- CAL-i l'empêche par I1 (`unservedTables`), sous passage nominatif d'ORCH sur les fichiers de SD, K et COORD (D-177) : la copie n'atteint jamais le point, donc aucun poste ni compte de l'équipe. Essais de fuite 6a et 6b en `it`, verts avant l'intégration. Voir « Condition I1 ».
+
+#### Lecture du calendrier porté : le serveur décide, l'écran ne devine jamais
+
+**Côté serveur** (`workcal/read.ts`, seul lecteur).
+- `readCalendars(db, { projectId })` et `readCalendarOf(db, nom, { asOf, projectId })`. Sans `projectId`, ils ne changent pas.
+- **Pour un projet tenu par un prêt : `{ team, people: [], project: copie }`.** Seuls les jours portés comptent pour ce projet : les personnes notées sur le poste de l'emprunteur, la sienne comprise, n'y servent pas. C'est « Marie compte alors comme Paul » (Q5 (a)) : chez Paul, une carte confiée à Marie, sans jours notés pour elle, se compte avec l'équipe de Paul ; chez Marie, de même, même si Marie a noté ses propres jours. Un homonyme local ne passe jamais avant la personne portée. `calendarFor` et son ordre (`workcal-resolve.ts:146-148`) restent inchangés. [point (b), à dire]
+- Sinon, `project` vaut `null` et les personnes locales servent, comme aujourd'hui.
+- `carriedStateOf(db, projectId)` rend `'carried'`, `'unreadable'` ou `null`. Il sert au bandeau.
+
+**`workcal.get` garde `noParams`.** Restent donc inchangés :
+- le catalogue ;
+- `DUE_METHODS` ;
+- la liste des lectures de `m1-mots-refus.spec.ts:165` ;
+- `f1a-sans-migration.test.ts:89`.
+
+**Le champ `carried` de la réponse.**
+- La réponse gagne un champ facultatif `carried` : `[{ projectId, calendar }]`, pour les projets tenus par un prêt sur ce poste. `calendar` vaut `null` si la copie est illisible.
+- Le champ est **absent** en équipe et quand aucun projet n'est tenu par un prêt. Les `toEqual` existants restent vrais.
+- `project` reste `null` dans la réponse. C'est la place que `calendarFor` lit ; les lecteurs la remplissent pour un projet nommé. Le commentaire « `null` jusqu'à CAL-i » du contrat est corrigé.
+
+**Côté écran** (`renderer/api/workcal.ts`).
+- `loadCalendarsFor(compte, projectId?)` : un seul appel ; sans projet, rien ne change.
+- `loadCalendarsByProject(compte)` : un seul appel, pour le chargeur des rappels et pour le bandeau.
+- Une fonction pure, `calendarsForProject(état, projectId)` (`workcal-lent.ts`), choisit le calendrier :
+  - entrée lisible : `{ ...état, people: [], project: entrée }` (même règle que le serveur) ;
+  - entrée `null` : erreur, c'est-à-dire « jours non lus » ;
+  - pas d'entrée : les calendriers communs.
+
+**Le chargeur des rappels ne lit jamais `projectfile.relays`.** Restent donc vrais : `f1a-sans-migration.test.ts:88-89`, `m1-mots-refus.spec.ts:164-166` et `cal-rappels-ecrans.test.ts:72`, qui attend un seul `workcal.get`.
+
+**`calendarFor` et `calendarsOf` ne changent pas.** Chaque jour prend son rythme (CAL-r, CAL-k).
+
+**Copie illisible** (forme refusée par la lecture stricte). Jamais un repli silencieux sur les jours de l'emprunteur.
+- Côté serveur :
+  - `PosError` `VALIDATION`, avec la raison `carried_unreadable` et une phrase ;
+  - `rule.claimFired` refuse ;
+  - `finance.workload` compte en jours du calendrier et le dit (règle `null` de CAL-g, `finance/service.ts:60-70` [LU]).
+- Côté écran, `null` vaut « jours non lus » (PD-4) :
+  - la règle n'agit pas et le dit ;
+  - l'échéance d'un bouton n'est pas posée (D-164) ;
+  - les rappels de ce projet restent en jours du calendrier, avec une phrase.
+
+**Projet tenu par un prêt sans copie.** C'est le cas d'un prêt fait avant la mise à jour (règle nommée plus haut). Les calendriers communs servent ; la limite est écrite et essayée.
+
+#### Consommateurs : chacun nomme le projet
+
+**Côté serveur.**
+- `rule.claimFired` (`rules/service.ts:389` [LU]) : `projectId: project.id`. Exemple de Q5 : Marie, avec les jours de Paul, agit le jeudi 6.
+- `finance.workload` (`finance/service.ts:52-70` [LU]) : `readCalendars(db, { projectId })`.
+  - Cela lève la limite de CAL-g : « projet emprunté compté avec les jours de l'emprunteur jusqu'à CAL-i » (fiche l.515 et « Limites du lot CAL-g »).
+  - Base : Q5 (a), « Marie compte alors comme Paul ». Même règle de la charge et de la capacité (D-170).
+  - Jamais une date dans la réponse.
+- `portfolio.workload` (`portfolio/service.ts:714-720`) : **inchangé**. [P]
+  - Il additionne, pour une même ressource et une même capacité de l'espace, des éléments de plusieurs projets.
+  - Compter les éléments d'un seul projet avec d'autres jours que ceux de la capacité est une règle que Q5 ne tranche pas.
+  - Suite : limite écrite, point (h), Demande I5.
+- `access/service.ts` (filtre de la charge) : **non touché**. En équipe, aucune copie n'est servie ; en espace individuel, il n'y a pas de lecteur partiel. À vérifier à l'étape 0 : en espace individuel, le filtre rend la réponse du module (essai de fuite 1).
+
+**Côté écran.**
+- `use-due-rules.ts:59`, avec `loadCalendarsFor(rights.account, o.projectId)`.
+- Le repli de `rules-due.ts:320`, avec `calendarsForProject`.
+- `communications/data.ts:54-55`, avec `ctx.project.id` ajouté aux dépendances de la requête.
+- `loadDueDays(me, today, projectId?)` (`use-automations.ts:77`), appelée par `boardWithDays` (`:170-176`) et par `use-open-repeats.ts:131` et `:202`.
+
+**Les rappels.**
+- `ReminderProject.calendarOf` devient un champ facultatif à trois états :
+  - absent : le calendrier commun ;
+  - `null` : jours non lus, compte en jours du calendrier ;
+  - une fonction : ce calendrier.
+- C'est déjà le cas de `BoardCardProject.calendarOf` : `board-cards.ts:107` [LU] le lit par projet, et aucun appelant ne passe de quatrième argument (`ReminderCenter.tsx:319`, `board-reminder.ts:110` [LU]).
+- `reminders/data.ts` donne à chaque projet tenu par un prêt son calendrier, ou `null`.
+- Les copies rendues restent hors des rappels (F3D, `data.ts:82` [LU]).
+
+**Aucune lecture n'est ajoutée au tableau de bord.**
+
+**Les lecteurs de CAL-h** (planning, références, échéance qui se répète) relèvent de la Demande H1, tenue par ORCH (plus bas).
+
+#### « Voir ce qui voyage » : les dates sont montrées avant le prêt (D-136 (5))
+
+**Ce que rend le serveur.** `ProjectFileGivePreview.workdays`, facultatif : la copie qu'un prêt écrirait, calculée par la même fonction que l'écrivain, **avec ses dates**. Rien n'est écrit, et les noms passent par `displayText`.
+
+**Prêt ou don.** `givePreviewView(p, { lend })` reçoit un second argument facultatif : prêt si la date de fin est remplie. L'aperçu se réinitialise déjà quand cette date change (`GivePanel.tsx:108-111` [LU]).
+
+**Phrases proposées [P]** (les essais les comparent mot pour mot).
+- **Prêt** :
+  > « Avec ce prêt voyagent, en lecture seule, les jours de travail de votre équipe et les jours et le rythme de travail de ‹noms›, nommés dans le projet : dates seules, sans motif. La personne qui le reçoit compte avec eux et ne peut pas les modifier ; ils restent dans sa copie après le retour ; toute personne qui lit le dossier partagé peut les lire. »
+
+  La dernière phrase est la conséquence que Q5 (a) demande de dire : le fichier est signé mais pas chiffré (`signature.ts:4-5`). Le fichier de retour les porte aussi (même dossier, mêmes dates).
+- Ensuite, une **liste repliable « Dates qui voyagent »** :
+  - pour l'équipe : rythme de base et rythmes datés, fermetures, jours travaillés quand même, fériés retirés, Alsace-Moselle ;
+  - pour chaque personne : rythmes datés, jours non travaillés, jours travaillés.
+- Variantes de la phrase du prêt : équipe au départ (« lundi à vendredi, fériés de métropole ») ; aucune personne nommée n'a de jours notés.
+- **Don définitif** : « Aucun jour de travail ne voyage avec un don définitif. »
+
+**Cas particuliers.**
+- Avec un ancien serveur (`workdays` absent), aucune ligne n'est ajoutée.
+- L'aperçu fabrique un fichier sans offre : la table de copie y est vide. Ses nombres et sa taille ne comptent donc pas les lignes de copie : limite écrite (`countsLine` ne les montre de toute façon pas, `sharing-messages.ts:99-108`).
+
+#### Lecture seule chez l'emprunteur, et l'écran dit quels jours ont servi (Q1, Q5 (a))
+
+**Personne n'écrit la copie, hors du prêt.**
+- Seul `prepareLentCopy` l'écrit, chez le prêteur ; chez l'emprunteur, seuls les fichiers de prêt l'écrivent.
+- `workcal.setTeam` et `workcal.setPerson` ne la touchent pas.
+- Un prêt tenu ne se redonne pas (`checkGiftable`, `relay.ts:111-124`).
+
+**Le bandeau de la fiche du projet, chez l'emprunteur** (`RelayBanner.tsx`).
+- Une phrase s'ajoute à côté de « Prêté par Paul jusqu'au … ». Ce texte ne change pas : `relayBannerText` n'est pas touché, et les e2e utilisent `toContainText`.
+  > « Ce projet compte avec les jours de travail portés par le prêt de ‹Paul›, en lecture seule. »
+- **Dessous, une liste repliable en lecture seule « Dates portées par ce prêt »** [P sur la forme], calculée par `lentCopySummary` (la même fonction que « Voir ce qui voyage ») sur l'entrée `carried` de `workcal.get`. C'est la lecture des dates « en lecture seule chez l'emprunteur » (Q5 (a)) et « quels jours ont servi » (Q1).
+  - Lecture : par le crochet unique (`loadCalendarsByProject`, droit lu puis `callFor`, D-121), **seulement** quand la ligne de relais dit `workdays: 'carried'` ; aucune autre lecture ; aucun appel refusé n'est inscrit.
+  - Élément `<details>` et `<summary>`, atteignable au clavier ; rien ne s'y modifie.
+  - Échec de lecture : la liste est remplacée par « Les dates portées par ce prêt ne se lisent pas depuis ce poste. »
+- Si la copie est illisible :
+  > « Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place. »
+- Le serveur dit l'état par un champ facultatif `ProjectRelayView.workdays` (`'carried' | 'unreadable'`). `listRelays` le remplit pour la ligne tenue par un prêt, par `carriedStateOf`, sans date ni nom.
+
+**Dans le centre de rappels.** Une note par projet tenu par un prêt s'ajoute (`skippedMessages`) :
+- « Projet « ‹nom› » : compté avec les jours de travail portés par le prêt. »
+- Si la copie est illisible : « Projet « ‹nom› » : ses jours de travail portés ne se lisent pas ; ses rappels restent en jours du calendrier. »
+
+`WORKDAYS_NOTE` et `SETTINGS_NOTE` restent inchangés (`cal-rappels-jours.spec.ts:70`, `a4-rappels-centre.test.ts:114`).
+
+**Ailleurs, l'origine est déjà dite** « jours du projet » : pour les boutons (`automation-run.ts:124`) et pour la charge (`finance/workload.ts:243`).
+
+#### Export anonymisé, inventaires et Journal
+
+**Export anonymisé.**
+- `workcal_project_copies.name` entre dans `PERSON_NAME_TABLE_COLUMNS` (`anonymize.ts:84-89`).
+- **Un bloc par forme exacte** lit `workcal_project_copies.name`, sur le modèle de `:233-238`. Il ajoute un nom aux orphelins s'il n'est pas exactement connu, comme pour `workcal_people` (D-157).
+- **Ordre de passage :** seulement après l'intégration de SM-11, qui modifie `anonymize.ts` (champs d'auteur, `SM-11-STUDIO-VERSIONS.md:107`).
+- À défaut, l'essai de fuite 3 reste `it.fails` « attend l'intégration de SM-11 », et ORCH fait le changement à l'intégration (Demande I3).
+
+**`recovery-fields.ts` n'est pas modifié** : il est dans la zone de SM-11.
+- `projectfile.give` reste classé `station()`, puisque rien n'est répliqué (la copie n'est pas dans `replicatedTables`, condition I1) et que l'équipe est refusée. Réponse écrite par ORCH dans l'annonce P-6 (SD et K sans session, D-147) ; aucune confirmation n'est attendue.
+- Seul le texte de la raison (`:452`, « n'écrit qu'un fichier… ») devient inexact. ORCH le corrige à l'intégration, après SM-11 (Demande I4).
+
+**Listes inchangées.**
+- `f3b-garde-inventaire` : aucune méthode neuve.
+- `catalog.ts`, `action-labels.ts`, `dispatcher.ts` : rien de neuf.
+
+**Journal.** Aucun événement pour la copie (dérogation nommée plus haut). Aucun événement `workcal.*` chez l'emprunteur. Une mise à jour qui change la copie compte ses lignes dans les décomptes de la mise à jour (nom de table et nombres, jamais une date ni un nom).
+
+#### Coordination avec CAL-h : Demande H1, titulaire unique ORCH, ordre de passage écrit
+
+**Le besoin.** CAL-h lit les jours par `loadCalendarsFor` (planning, références), par `loadDueDays` (F3 de CAL-f) et, côté serveur, par `readCalendars(db)` dans `planning.workdays` (hachures des barres). Pour un projet emprunté, il faut nommer le projet partout. Q2 (1), « jours grisés sur la ligne de Claire au planning, pour ceux qui lisent ce planning », vaut chez Marie, qui lit ce planning. Q1 (1), « ce qui ne nomme personne compte avec les jours de l'équipe », donne l'équipe portée.
+
+**Titulaire unique : ORCH (Demande H1 de la section CAL-h, même texte).** Ni CAL-h ni CAL-i ne modifient les fichiers de l'autre. La Demande I2 de la v2 est retirée.
+
+**Ordre de passage.**
+1. CAL-h et CAL-i sont intégrés séparément, dans l'ordre de leur livraison.
+2. Juste après l'intégration du second, ORCH fait la reprise H1 dans un commit d'intégration distinct, avant tout autre lot qui touche ces fichiers. Passages : R (CH-40) et PIL pour `BaselinesTab.tsx`, COORD (T11) pour `use-due-repeat.ts`, K et IDENTITE n'ont rien à voir (aucun changement de `access/service.ts`).
+3. Jusque-là, la limite est écrite par CAL-h (son point (f)) ; CAL-i n'en écrit pas.
+
+**Fichiers de la reprise H1** (uniquement l'argument du projet) :
+- `src/renderer/features/projects/views/use-plan-days.ts` : le projet passé à `loadCalendarsFor` ;
+- `src/renderer/features/projects/BaselinesTab.tsx` : le projet passé à la lecture des jours de l'équipe que CAL-h y ajoute ;
+- `src/renderer/features/projects/views/use-due-repeat.ts` : le projet passé à `loadDueDays` ;
+- `src/backend/modules/planning/service.ts` : `readCalendars(db, { projectId })` ;
+- essais : un cas « projet emprunté » dans `tests/integration/cal-planning-serveur.test.ts` (Claire absente du 10 au 14 août chez Paul : la barre de Claire est hachurée chez Marie, et l'en-tête prend l'équipe de Paul) et dans `tests/unit-web/cal-pret-ecrans.test.ts` (les trois chargeurs de CAL-h nomment le projet).
+
+#### Condition I1 : aucune date portée sur le disque d'un poste hors de l'équipe de la personne
+
+**Statut.** Condition **remplie par une voie technique**, que CAL-i fait lui-même dans son lot, sous passage nominatif d'ORCH (D-177, en autonomie D-147) sur trois fichiers qui ne sont pas à lui.
+- La question au propriétaire prévue par la v3 n'est plus nécessaire tant que cette voie empêche toute recopie (essais 6a et 6b verts). I1 ne demande ni décision métier, ni validation officielle, ni règle de sécurité nouvelle : elle applique D-60 (14), D-114 et Q2 (1), confirmées par le propriétaire.
+- Si un essai 6a ou 6b reste rouge après I1-4b (ou 6b après le point (e) de l'étape 2) sans correctif possible dans le passage : STOP, et Demande à ORCH, qui pose alors la question au propriétaire. Jamais `it.fails`.
+- Proposition d'ORCH (`I1-v1.md`), relue par deux relecteurs adverses ; huit défauts vérifiés dans le code et corrigés ici (« Relecture de la condition I1 (D-175) », fin du document). Relue à `45c08203` ; aucune sonde n'a tourné : rien n'est [VÉRIFIÉ].
+
+**Branches non intégrées (P-8), relevé à `45c08203`.**
+- `git log --all -S unservedTables` : aucune trace. Le nom est libre. Les deux cartographies jointes n'ont trouvé `workcal_project_copies` dans aucune branche.
+- `integ-g24` (fusion `56a86414` = `3e66a521` + SM-11, D-176) touche, parmi les fichiers de I1, `tests/unit/migrations-frozen.test.ts` (entrée `core.0014_method_draft_archive` après `:261`, disjointe de `workcal.0004` ; passage simultané, écrit par CAL-i dès I1-2). Hors I1, elle touche `src/backend/modules/backup/anonymize.ts` (ordre de passage de la v3), `src/backend/modules/sync/recovery-fields.ts` (Demande I4) et `tests/integration/sync-portees-coordination.test.ts` (une ligne ; rejoué en I1-5, jamais modifié par CAL-i).
+- `origin/claude/sm-11-studio-versions` : parmi les fichiers de I1, seul `migrations-frozen.test.ts` (`3eb7a74f`) ; rien sur `types.ts`, `station.ts`, `realign.ts`, `workcal/index.ts` ni `cal-workcal-portees.test.ts` (`git log 45c08203..origin/claude/sm-11-studio-versions -- <fichier>`). SM-11 est en relance 1 (D-176) : relevés refaits à l'étape 0.
+- `origin/claude/chantier-sd-documents` (dernier commit le 2026-10-25, « PAUSE (non livré) ») : aucun commit hors de `45c08203` sur `station.ts`, `realign.ts` ni `types.ts`.
+- `claude/cal-h-planning` n'est pas encore poussée à `45c08203` ; aucun fichier de I1 n'est au bloc de CAL-h (liste « CAL-h, actif » ci-dessous). Relevé refait à l'étape 0.
+
+**Le besoin.**
+- Q2 (1) n'accorde l'exception à D-60 (14) et D-114 qu'aux postes **de l'équipe de la personne**.
+  - La copie porte les jours de Claire, qui est de l'équipe de Paul.
+  - Le point de l'équipe de Marie, ses postes et ses comptes ne sont pas de l'équipe de Claire.
+- Ce qui doit rester vrai :
+  - l'emprunteur garde sa copie, en lecture seule (Q5 (a)) ;
+  - le fichier du projet la reprend, par sa portée projet (F1A, « Portée de la table ») ;
+  - aucune règle de la synchronisation ne change pour les autres tables.
+
+**Les faits [LU].** Par où une ligne quitte le poste aujourd'hui :
+1. **Passage en équipe.** `enableTeam` n'envoie rien (`src/backend/modules/access/service.ts:3129-3194`).
+   - Rien n'est journalisé en espace individuel (`src/backend/modules/sync/service.ts:1018`, `:1203-1205`).
+   - En équipe, tout `projectfile.*` refuse (`src/backend/modules/projectfile/service.ts:61-65`).
+   - Aucune opération ne porte donc la copie. Sa seule entrée vers le point est l'archive d'état initial.
+2. **Premier démarrage du point.** `openPointWorkspace` restaure l'archive par `restoreWithoutStationData(…, 'initial-state')` avant que `espace` n'existe (`src/backend/sync-server/authority.ts:2621-2629` ; `src/backend/modules/sync/station.ts:586-611`).
+   - Seules les `stationTables` sont vidées (`station.ts:27-40`, `:142-158`).
+   - Le point refuse un espace qui n'est pas en équipe (`authority.ts:2634-2635`) : toute archive de point est faite après le passage.
+3. **État servi.**
+   - **État complet brut** : `backup.create` de l'espace du point, sans aucun retrait, pour un compte qui lit tout et ne demande pas `?reduced` (`authority.ts:561-565`).
+   - **État réduit** : `reducedArchive` appelle `removeStationData`, puis `reduceToScope` (`authority.ts:708-713`).
+   - Une ligne de portée projet est remise à tout compte qui lit le projet entier : `rowVerdict` (`src/backend/modules/sync/scopes.ts:211-215`), `readableProjectsOf` (`authority.ts:601-608`), `accountReadsProject`, qui vaut `projects.get` (`access/service.ts:914-916`).
+4. **Jonction.** Le poste demande `?reduced=1`, avec un repli sans paramètre (`src/backend/modules/sync/index.ts:507-512`), puis restaure par `restoreWithoutStationData(…, 'join')` (`:549`).
+5. **Réalignement.**
+   - Le poste exige une copie réduite (`sync/service.ts:1523-1530`), restaurée telle quelle.
+   - Seules les `stationTables` de l'ancienne copie sont reportées (`src/backend/modules/sync/realign.ts:1085-1111`, boucle `:1088`), pour les projets présents dans la copie servie (`:874`). Le filtre ne lit qu'une colonne nommée `project_id` (`:1094-1099`) : sans elle, toutes les lignes sont reportées.
+   - Une clé étrangère rompue hors des tables propres au poste fait refuser le réalignement (`:1127-1136`), de même qu'une ligne non remise au compte à l'audit de portée (`:1241-1272`).
+6. **Lecteur partiel et tirage.**
+   - Les copies réduites L5-3b ne servent que `projects` et `items` (`authority.ts:2105-2148`).
+   - Le tirage ne sert que des opérations (`authority.ts:1400-1442`).
+7. **Dossier de récupération.** Il ne reçoit que des entrées tirées du journal : `contents`, `operation`, `refused-value` (`src/backend/modules/sync/recovery.ts:6-15`).
+8. **Concordance.** À l'inscription du poste d'origine, le poste compare l'empreinte de chaque table de `replicatedTables` (`src/backend/modules/sync/concordance.ts:21-44` ; `sync/service.ts:2002-2008` ; `authority.ts:535`). Toute différence refuse l'inscription.
+
+Sans I1, une copie tenue par Marie part donc au point (chemin 2), puis à tout poste dont le compte lit le projet entier (chemins 3 à 5). Un compte limité à un élément ne la reçoit pas (chemins 3 et 6).
+
+**Règles qui doivent rester vraies.**
+- **R1.** Une table propre au poste n'a jamais de portée (`scopes.ts:41`, `src/backend/modules/types.ts:405`, `tests/unit/sync-portees.test.ts:54`). Une incohérence fait refuser tout état réduit (`src/backend/modules/sync/reduced.ts:111-113`), donc toute jonction et tout réalignement.
+- **R2.** Le fichier du projet ne reprend jamais une table propre au poste et reprend toute table de portée projet (`src/backend/modules/projectfile/select.ts:54`, `:65-66`). Il ne lit que `stationDataOf(…).tables`.
+- **R3.** Aucune liste codée en dur dans sync : tout vient des déclarations des modules (`station.ts:5-6`).
+- **R4.** La concordance repose sur les seules `replicatedTables` (`concordance.ts:1-5`).
+- **R5.** Le retrait se fait seulement dans une copie de préparation jamais ouverte, jamais sur l'espace d'origine ni sur le dossier du point (`station.ts:106-122`).
+- **R6.** Le retrait générique `DELETE FROM ${…}` ne vit que dans cinq fichiers (`tests/integration/extensions-station.test.ts:404`).
+- **R7.** Déclarer une portée n'active aucune capture (`types.ts:413-418`).
+
+**La voie retenue : une déclaration neuve, `unservedTables` [P].**
+
+*Le contrat* (`src/backend/modules/types.ts`, `ReplicationDeclaration`, `:288`). Un champ facultatif, additif, sur le modèle de `stationFileDirs` (`docs/CONTRACTS.md:338`, « Additif (champ facultatif) ») :
+
+```ts
+  /**
+   * Tables **à portée déclarée** (`tableScopes`) dont les lignes ne quittent jamais le poste par la synchronisation
+   * (CAL-i, condition I1 ; D-136 Q2 (1), D-60 (14), D-114). Portée exigée : `project` **directe**,
+   * `{ kind: 'project', project: { column: 'project_id' } }`, sans `via` ; seule clé étrangère admise : `project_id`
+   * vers `projects`. `sync` les vide, après les tables `stationTables`, dans toute copie de préparation (état initial
+   * chargé par le point, état réduit servi, espace rejoint) ; au réalignement, il reporte depuis l'ancienne copie les
+   * lignes dont le `project_id` est encore en portée (le report ne filtre que cette colonne). Le point n'en a donc
+   * jamais une ligne. Distinctes de `stationTables` : leur portée sert au fichier du projet (F1A), qui les reprend.
+   * Jamais dans `replicatedTables` ni `reproducedTables` (la concordance du poste d'origine différerait, comme pour
+   * `sync_station_event_ranges`) ; jamais dans `stationTables`. Un module qui ne déclare que ces tables liste aussi ses
+   * méthodes dans `uncapturedMethods`. Noms : identifiants SQL simples. Toute autre forme de portée demande une
+   * décision d'ORCH et un changement du report.
+   */
+  unservedTables?: readonly string[];
+```
+
+La phrase de `TableScope` (`types.ts:405`) devient : « Le point garde toujours toutes les lignes qu'il reçoit ; celles d'une table `unservedTables` ne lui parviennent jamais. Une table propre au poste (`stationTables`) n'a pas de portée. »
+
+*Ce que fait sync* (deux fichiers ; aucune autre ligne de sync, du point ni d'access).
+- **`station.ts`.**
+  - `stationDataOf` (`:27-40`) rend aussi `unservedTables`, dédoublonnées, **à part** ; `tables` ne change pas.
+  - `removeStationData` (`:123-198`) contrôle leur nom, comme `:127` (message « Table non servie mal nommée »).
+  - Il les vide dans la **même transaction**, **après** les tables propres au poste, par le même geste (`:142-158` : déclencheurs `BEFORE DELETE` levés puis recréés). Les clés étrangères sont ensuite contrôlées comme aujourd'hui (`:180-183`).
+  - Le nombre retiré entre dans `StationRemoval.tables`.
+  - Le commentaire d'en-tête (`:1-7`) nomme les tables non servies.
+- **`realign.ts`.**
+  - La boucle de l'étape 6 (`:1088`) parcourt `[...station.tables, ...station.unservedTables]`. Les lignes de l'ancienne copie sont reportées pour les projets encore en portée, par le filtre existant sur `project_id` (`:1094-1099`), et comptées dans `report.stationTables` (nom de la table et nombres), donc dans la trace `sync.realigned` (`:1210`).
+  - Le contrôle des clés étrangères (`:1127-1153`) et l'audit de portée (`:1241-1272`) restent inchangés. Les lignes reportées ont leur projet dans `kept` : elles sont « remises ». La forme exigée par le contrat (portée directe sur `project_id`, seule clé étrangère vers `projects`) garantit qu'aucune ligne d'un projet perdu n'est reportée, donc qu'aucun de ces deux contrôles ne refuse.
+
+*Ce que fait workcal* (CAL-i, `src/backend/modules/workcal/index.ts:54-55`).
+- `replication` : `{ replicatedTables: [...TABLES], unservedTables: ['workcal_project_copies'] }`.
+- `tableScopes` : les six tables en `workspace` (inchangées), et `workcal_project_copies` en `{ kind: 'project', project: { column: 'project_id' } }`.
+- **Jamais dans `replicatedTables`.** La constante `TABLES` (`:39`) ne change pas.
+
+*Effet, chemin par chemin.*
+
+| Chemin | Après I1 |
+|---|---|
+| 1. Passage en équipe | Inchangé : rien n'est envoyé |
+| 2. Premier démarrage du point | Table vidée avant que `espace` n'existe : le point n'en a jamais une ligne |
+| 3. État complet brut | Sert la base du point, qui n'en a pas |
+| 3. État réduit | Table vidée par `removeStationData` avant `reduceToScope` |
+| 4. Jonction | Table vidée de nouveau côté poste (`'join'`), même face à un point qui en aurait (défense en profondeur) |
+| 5. Réalignement | La copie servie n'en a pas ; le poste qui la tient la garde (report), pour les projets encore en portée |
+| 6. Lecteur partiel, tirage | Inchangé : aucune ligne |
+| 7. Dossier de récupération | Inchangé : aucune opération ne porte la table |
+| 8. Concordance | Inchangée : la table n'est pas répliquée, l'inscription de Marie reste acceptée |
+
+*Pourquoi le report au réalignement.*
+- Sans lui, I1 retirerait elle-même la copie du poste qui la tient, au premier réalignement : aujourd'hui elle revient par la copie servie, puisque le point l'a ; avec I1, elle ne reviendrait plus.
+- La ligne de relais, elle, est reportée, puisque `project_relays` est propre au poste (`src/backend/modules/projectfile/index.ts:31`). Le prêt resterait « tenu » sans copie.
+- Après `access.disableTeam` (`access/service.ts:3201`), Marie compterait alors avec ses propres jours sans qu'aucune phrase ne le dise.
+- Le report coûte une ligne. Il est gardé par deux essais vus rouges avant d'être verts (6a-10 en I1-4a, `cal-pret-non-servie` 6).
+
+**Pourquoi cette voie.**
+- **La plus petite qui reste générique.**
+  - Changements : un champ de contrat, deux fichiers de sync et une déclaration de workcal, soit environ 15 lignes hors commentaires et essais [H].
+  - Un seul point d'application couvre les trois entrées : le premier démarrage du point (`authority.ts:2629`), l'état réduit (`authority.ts:712`) et la jonction (`sync/index.ts:549`).
+- **La portée projet reste déclarée.** `classifyTables` ne lit que `stationDataOf(…).tables` (`select.ts:54`) : F1A reprend toujours la copie (R2), et aucune exception n'est ouverte dans F1A.
+- **Les invariants restent vrais.** R1 : la table n'est pas dans `stationTables`, et `checkTableScopes` est inchangé. R3 : sync ne nomme jamais la table. R4 : la table est hors de `replicatedTables`. R5 : le vidage a lieu dans les mêmes copies de préparation. R6 : aucun fichier neuf avec `DELETE FROM ${…}` (`station.ts` et `realign.ts` sont déjà dans la liste). R7 : aucune capture changée, puisque workcal déclare déjà `replication`.
+- **Aucun fichier d'`access`.** La voie n'attend donc pas l'intégration de CAL-h (`access/service.ts` est écrit par CAL-h, liste « CAL-h, actif »).
+- **Précédents.**
+  - `sync_station_event_ranges` est tenue hors de `replicatedTables` pour la concordance (`types.ts:318-322`).
+  - `link_ends` a une portée projet, hors des trois listes (`src/backend/modules/core/index.ts:36-38` ; `tests/unit/capture-declarations.test.ts:107-111`).
+  - `servedSubdir` est la partie non servie d'un objet qui voyage (`types.ts:447-453`).
+  - D-51 et sd-FUITE-PC : une donnée de poste se déclare par table.
+
+**Voies écartées.**
+
+| Voie | Raison |
+|---|---|
+| Constante `['workcal_project_copies']` dans `station.ts` | Contredit R3 (`station.ts:5-6`) ; sync dépendrait d'un nom de workcal |
+| Garder la table répliquée et l'exclure dans `concordance.ts` | Un fichier de sync de plus ; une table « répliquée » que le point n'a jamais est une contradiction ; les précédents tiennent ces tables hors de `replicatedTables` (`types.ts:318-322`, `core/index.ts:36-38`) |
+| Vider au point seul (`openPointWorkspace`) | Agit au premier démarrage seulement (`authority.ts:2623`) ; aucune défense à la jonction ; il faut quand même une liste |
+| Vider au passage en équipe (`enableTeam`) | `access/service.ts` est écrit par CAL-h ; access écrirait dans une table de workcal ; la copie serait détruite alors que le prêt continue |
+| `stationColumns` sur `data` et `name` | Le fichier du projet les vide aussi (`select.ts:293`, `:336`) : la copie ne voyagerait plus ; incompatible avec les CHECK `NOT NULL` (« Table, colonnes et migration ») ; la ligne arriverait quand même au point |
+| Portée `account` ou ligne « origine seule » | Le point garde la ligne (`types.ts:405`, `reduced.ts:6-7`) et l'état complet brut la sert (`authority.ts:561-565`) |
+| `stationTables` + portée, avec une exception dans `checkTableScopes` | Casse R1 ; sans l'exception, toute jonction échoue (`reduced.ts:111-113`) ; F1A ne la reprend pas (`select.ts:65`) |
+| `stationTables` sans portée, reprise par la seule carte `LENT_COPY_TABLES` de projectfile | Retire la portée projet, contrairement à la Demande ; ouvre une exception dans l'invariant F1A (`select.ts:63-65`, `tests/unit/f1a-classement-tables.test.ts:51`) ; touche `verify.ts:181`, non attribué, où SM-11 écrit |
+| Toujours servir un état réduit, avec un verdict « jamais remis » | Le point garde la ligne sur son disque ; le contrat de `rowVerdict` change pour toutes les tables |
+| Filtrer le report des tables non servies par `rowVerdict(…, { readableProjects: kept })` (variante d'un relecteur) | Plus général, mais change le report pour une forme de portée qu'aucune table n'a ; gardée en réserve : décision d'ORCH si une table non servie d'une autre forme est un jour demandée |
+
+**Qui la fait : CAL-i, avec un passage nominatif d'ORCH.**
+- **CAL-i fait I1 lui-même, dans son lot**, sur sa branche `claude/cal-i-pret-jours`, à l'étape I1 (juste après la Demande 6).
+- **Le passage nominatif** (D-177), sur trois fichiers qui ne sont pas à CAL-i :
+  - `src/backend/modules/types.ts`, contrat de COORD (l'autorisation ponctuelle de K, CH-49, `REGISTRE_RESPONSABILITES.md:1249` à `45c08203`, a pris fin) ;
+  - `src/backend/modules/sync/station.ts` et `src/backend/modules/sync/realign.ts`, de SD (zone `sync/**`, `REGISTRE_RESPONSABILITES.md:88`) et de K (réplication partielle R-48, `:532`).
+- **Son contenu : uniquement l'exclusion des tables non servies et leur report au réalignement**, qui en est la contrepartie. La seule table déclarée est `workcal_project_copies`. Le code de sync ne nomme jamais cette table ; un essai fige la liste exacte, `['workcal_project_copies']`, sur le modèle de `tests/integration/documents-portees.test.ts:34`. Toute autre table déclarée plus tard demandera une décision d'ORCH.
+- **La fonction reste à K.** Au registre, elle appartient à `UC42.replication-partielle` (K, `REGISTRE_RESPONSABILITES.md:532`). CAL-i l'écrit sous passage, sans en devenir titulaire. ORCH le note dans cette ligne à l'intégration.
+- **SD et K n'ont plus de session** (SD : dernier commit le 2026-10-25, « PAUSE (non livré) » ; K : dernier commit le 2026-10-06). ORCH tranche pour eux en autonomie (D-147, `docs/DECISIONS.md:155`). Aucun accord de leur part n'est attendu.
+- **Écart du registre à régler par ORCH dans le commit de lancement D-177** : SD et K y sont encore « actif » (`REGISTRE_RESPONSABILITES.md:68`, `:88`). ORCH met ces lignes à jour, ou écrit dans l'entrée du passage la raison qui le fait trancher pour eux (sessions sans activité). Sinon, point ouvert, relevé à l'étape 0 (point 4).
+- **Registre.** ORCH inscrit le passage par une entrée nominative, état « accepté », sur le modèle de CH-49 (`REGISTRE_RESPONSABILITES.md:1249`) : CAL-i, SD, K et COORD, ces trois chemins, « uniquement », numéro D-177. [À VÉRIFIER] Avec cette entrée, `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` rend 0 bloquant (étape 0, point 4).
+
+**Contrat partagé.**
+- `types.ts` est changé par un **commit de contrat seul**, en tête de l'étape I1 (précédent : `docs/CONTRACTS.md:669`, §9.3, « d'abord un commit de contrat seul »).
+- Personne d'autre n'écrit `types.ts` pendant le lot : rien chez SM-11 ni sur `claude/chantier-sd-documents` (`git log 45c08203..<branche> -- src/backend/modules/types.ts`, vide), rien dans le bloc de CAL-h.
+- ORCH écrit la règle en §9.1 de `docs/CONTRACTS.md` et la ligne du journal (« Additif (champ facultatif) »), à l'intégration.
+
+**Annonces P-6, écrites par ORCH dans le commit de lancement D-177, avant la création de la branche.**
+- **SD** (journal de `docs/conception/propositions-2026-10-17/sync-documents.md`) et **K** (journal de `docs/chantiers/K-collaboration.md`) : passage nominatif sur `src/backend/modules/sync/station.ts` et `src/backend/modules/sync/realign.ts`, avec le texte « uniquement » du sous-bloc « Condition I1 » ; ordre (I1-1 à I1-5, avant l'étape 1b) ; essais (`cal-pret-non-servie`, 6a, 6b, non-régression de l'étape I1) ; aucun essai de SD ni de K modifié ; fonction restée à K. Et la **réponse d'ORCH** sur la raison de `projectfile.give` (Demande I4) : la copie n'étant pas répliquée, « aucune écriture répliquée » (`recovery-fields.ts:452`) reste vrai ; seul le texte « n'écrit qu'un fichier… » devient inexact, corrigé par ORCH après SM-11.
+- **COORD** (`types.ts`) : même texte ; commit de contrat seul en I1-1 ; ligne du journal de `docs/CONTRACTS.md` écrite par ORCH à l'intégration.
+- **SM-11** (relance 1) : l'entrée `workcal.0004_project_copies` de `tests/unit/migrations-frozen.test.ts` est écrite dès I1-2, en début de lot ; disjointe de `core.0014`, résolue par ORCH à l'intégration.
+
+**Ordre dans le lot.** Voir « Étape I1 » (entre l'étape 1a et l'étape 1b). I1 et CAL-i sont intégrés ensemble : la table naît avec CAL-i, aucune intégration partielle. Une intégration avec un essai 6a, 6b ou `cal-pret-non-servie` rouge est refusée, sans `it.fails` : I1 est dans le lot, rien ne justifie d'exception.
+
+**Essais.**
+
+*Neuf : `tests/unit/cal-pret-non-servie.test.ts`* (écrit en I1-3 ; base réelle dans des dossiers d'essai, comme `tests/unit/sync-fichiers-objets.test.ts:231-237`). Un `it` par essai.
+1. **« La copie est déclarée non servie, à portée projet, hors des trois listes »** (vrai registre).
+   - `workcal.replication.unservedTables` vaut exactement `['workcal_project_copies']`. C'est la seule table non servie du registre.
+   - Sa portée est `{ kind: 'project', project: { column: 'project_id' } }`.
+   - Elle est absente de `stationTables`, de `replicatedTables` et de `reproducedTables` de **tout** module.
+   - `checkTableScopes(BACKEND_MODULES, columnsOf).problems` est vide ; `replicatedTablesOf(BACKEND_MODULES)` ne la contient pas.
+   - Ce qu'il prouve : R1 et R4 tenues, et la liste fermée.
+2. **« Le fichier du projet la reprend toujours »** : `classifyTables` la classe `carried` avec sa portée ; `stationDataOf(BACKEND_MODULES).tables` ne la contient pas et `.unservedTables` la contient. Ce qu'il prouve : R2, F1A inchangé.
+3. **« Règle du registre »**, garde pour l'avenir sans code de contrôle dans sync :
+   - au moins une table non servie est déclarée (sinon l'essai serait vide de sens) ;
+   - pour tout module, toute table non servie a **exactement** la portée `{ kind: 'project', project: { column: 'project_id' } }`, sans `via` ;
+   - sa seule clé étrangère, s'il en a, est `project_id → projects` (`PRAGMA foreign_key_list` sur la base migrée) ;
+   - elle n'est ni propre au poste, ni répliquée, ni reproduite, et n'est déclarée que par un module.
+   - Ce qu'il prouve : le report de `realign.ts`, qui ne filtre que `project_id` (`:1094-1099`), vaut pour toute table non servie.
+4. **« Retrait dans une copie de préparation »** : module témoin, table `temoin_non_servie (id, project_id REFERENCES projects)`, portée projet directe, déclarée non servie.
+   - `removeStationData(copie, …, 'initial-state')` puis `'join'` vident la table ; `.tables.temoin_non_servie` vaut le nombre posé.
+   - Les tables propres au poste sont toujours vidées (`toMatchObject`), et `projects` est intact.
+   - Une table répliquée qui la référencerait refuse le retrait, avec le message existant (`station.ts:183`).
+5. **« Nom mal formé »** : `unservedTables: ['x y']` est refusé, `INTERNAL`, « Table non servie mal nommée ».
+6. **« Report au réalignement, projet perdu compris »** : `reportStationData` sur le module témoin, sur le modèle de `tests/unit/realign-report.test.ts:202`.
+   - Ancienne copie : deux lignes de `temoin_non_servie`, l'une du projet `alpha`, l'autre de `beta`.
+   - Copie servie : `projects` ne contient qu'`alpha` ; la table y est présente et vide (le point n'en a jamais).
+   - Attendu : `report.stationTables.temoin_non_servie` vaut `{ copied: 1, dropped: 1 }` ; la ligne d'`alpha` est dans la copie préparée, identique ; aucun refus (clés étrangères `:1127-1153`, audit `:1241-1272`).
+
+| Essai | I1-3 | I1-4a | I1-4b |
+|---|---|---|---|
+| 1, 2, 3 | rouge (aucune table non servie déclarée) | vert | vert |
+| 4, 5 | rouge (`removeStationData` ignore la déclaration) | vert | vert |
+| 6 | rouge | **rouge** (boucle `:1088` sur `station.tables` seules) | vert |
+
+*Neuf : essais de fuite 6a, « passage en équipe d'un espace qui tient une copie »* (`tests/integration/cal-pret-fuites.test.ts`, écrits en I1-3).
+- **Un `it` par chemin** (règle « un chemin par essai » de ce fichier), sur un **montage commun** (`beforeAll`, sur le modèle de `chain()` de `tests/integration/cal-workcal-portees.test.ts:72-107`). Un rouge n'arrête donc que son essai : chaque rouge attendu est observable. Les essais qui changent l'état (réalignements, tirage) viennent en dernier, dans l'ordre du tableau.
+- **Montage.**
+  - Marie travaille en espace individuel, avec les projets Alpha et Beta.
+  - Deux lignes sont posées directement dans `workcal_project_copies` pour Alpha : l'équipe, et « Claire Fuite », absente du 2026-08-10 au 2026-08-14.
+  - **Précondition**, vérifiée dans le montage (si elle échoue, tout le bloc échoue) : les deux lignes sont là ; la marque `2026-08-10` et le nom « Claire Fuite » ne figurent dans aucune autre table de Marie ; la marque diffère de la date de l'horloge de l'essai, pour qu'aucun horodatage écrit ensuite ne la contienne.
+  - Puis `access.enableTeam` ; création des comptes Lou (administration, lit tout), Bob (lit Alpha entier) et Zoé (limitée à un élément d'Alpha, portée `object`, `src/core/access/decision.ts:35`) ; archive, `openPointWorkspace`, serveur, `sync.register` de Marie.
+- **Preuve en octets** : le fichier de base, lu en octets, ne contient ni la marque ni le nom. C'est possible parce que `secure_delete` est actif et le journal en mode `DELETE` (`src/backend/db/sqlite.ts:67`, `:69-71`). Dans 6a, le nom peut être cherché en octets : la précondition garantit qu'il n'est nulle part ailleurs.
+
+| Essai | Ce qu'il prouve | I1-3 | I1-4a | I1-4b |
+|---|---|---|---|---|
+| 6a-1 Point | `workcal_project_copies` vide ; ni marque ni nom dans les octets du fichier de base du point | rouge | vert | vert |
+| 6a-2 Inscription de Marie | acceptée (concordance) ; Marie garde ses deux lignes | vert | vert | vert |
+| 6a-3 Jonction de Lou | après `sync.join` : table vide ; ni marque ni nom dans les octets | rouge | vert | vert |
+| 6a-4 Jonction de Bob | idem | rouge | vert | vert |
+| 6a-5 Jonction de Zoé | idem | vert (elle ne lit pas Alpha entier, `authority.ts:601-608`) | vert | vert |
+| 6a-6 État complet brut | `authority.snapshot(Lou, {})` sans `reduced` (modèle `tests/integration/sync-flux.test.ts:173`), restauré dans un dossier d'essai : table vide | rouge | vert | vert |
+| 6a-7 États réduits de Lou et de Bob | `{ reduced: true }` (modèle `tests/integration/sync-etat-reduit-fichiers-objets.test.ts:285`), restaurés : table vide | rouge | vert | vert |
+| 6a-8 État réduit de Zoé | idem | vert | vert | vert |
+| 6a-9 Défense à la jonction | l'archive de Marie, qui porte les lignes, restaurée par `restoreWithoutStationData(…, 'join')` : table vide, `.tables.workcal_project_copies` vaut 2 | rouge | vert | vert |
+| 6a-10 Réalignement de Marie | (`realign_requested`, modèle `tests/integration/sync-envoi-garde.test.ts:185`) ses deux lignes gardées, identiques. **Garde du report** | vert (la copie revient par l'état servi) | **rouge** : « réalignement de Marie : copie perdue » | vert |
+| 6a-11 Trace du réalignement de Marie | `sync.realigned` : `data.stationTables.workcal_project_copies` vaut `{ copied: 2, dropped: 0 }` ; ni marque ni nom dans l'événement | rouge | rouge | vert |
+| 6a-12 Réalignement de Bob | table vide ; ni marque ni nom dans les octets | rouge (la copie réduite servie les porte) | vert | vert |
+| 6a-13 Dossier de récupération | après les réalignements, aucune entrée `sync_recovery_items` de Marie ni de Bob ne contient la marque ou le nom ; le nombre d'entrées ne change pas du fait de la copie | vert | vert | vert |
+| 6a-14 Tirage | après un `workcal.setTeam` de Marie et un `sync.syncNow` partout : table vide au point, chez Lou, Bob et Zoé | rouge (point, Lou, Bob) | vert | vert |
+| 6a-15 Aucune régression des six tables | empreintes `workcal_*` égales au point pour Lou, Bob et Marie ; Zoé reçoit les jours de l'équipe (`cal-workcal-portees.test.ts:116`) | vert | vert | vert |
+
+- **Rouges attendus en I1-3** : 6a-1, 6a-3, 6a-4, 6a-6, 6a-7, 6a-9, 6a-11, 6a-12, 6a-14, et `cal-pret-non-servie` 1 à 6. **En I1-4a** : seuls 6a-10, 6a-11 et `cal-pret-non-servie` 6. **En I1-4b** : aucun. Tout autre écart est relevé au journal et donne lieu à une Demande (règle de l'étape 1b).
+- Zoé est verte dès I1-3, et c'est attendu : l'essai garde seulement que cela reste vrai.
+
+*Neuf : essais de fuite 6b, « parcours réel »* (même fichier, écrits à l'étape 1b ; ils remplacent l'essai 6 de la v3).
+- Montage commun, un `it` par chemin. Paul prête Alpha, Marie le reprend.
+- **Marque** : une date que seule la copie contient ; par défaut `2026-08-10`, premier jour d'absence de Claire (« Données d'essai » de l'étape 1b). Si elle apparaît ailleurs, en prendre une autre que seule la copie porte, par exemple une fermeture de l'équipe de Paul posée pour l'essai.
+- **Précondition**, vérifiée dans le montage : la base de Marie porte au moins une ligne d'équipe et une ligne de Claire ; la marque figure dans `workcal_project_copies` et dans aucune autre table de Marie ; elle diffère de la date de l'horloge de l'essai.
+- **Le nom de Claire n'est jamais cherché en octets.** La copie n'a une ligne pour Claire que si Claire est nommée dans le projet (« Les personnes », plus haut) : son nom est dans `items.fields` (sa carte d'Alpha, « Données d'essai »). Le point le reçoit par l'archive de Marie, et le remet à Bob, qui lit Alpha (`scopes.ts:211-215` ; `authority.ts:708-713`). Le nom est donc vérifié au niveau de la table seulement : `workcal_project_copies` vide.
+- Marie passe en équipe, puis crée Bob (lit Alpha entier) et Zoé (limitée à un élément d'Alpha).
+- Un `it` par chemin :
+  - point : `workcal_project_copies` vide ; marque absente des octets du fichier de base ;
+  - jonction de Bob ; jonction de Zoé : table vide ; marque absente des octets ;
+  - réalignement de Marie : ses lignes gardées, identiques ;
+  - réalignement de Bob : table vide ; marque absente des octets ;
+  - dossier de récupération : aucune entrée de Marie ni de Bob ne contient la marque.
+- [À VÉRIFIER] Après le réalignement de Marie, `access.disableTeam` sur un poste inscrit : `workcal.get().carried` rend de nouveau Alpha, avec les mêmes dates.
+- Rouges par leur précondition (aucun écrivain de la copie n'existe encore) jusqu'au point (e) de l'étape 2, puis verts : I1 est déjà là. Constats au journal.
+
+*Existants à adapter* (uniquement ces assertions ; relevés au journal avant toute modification).
+- `tests/integration/cal-workcal-portees.test.ts` : **uniquement `:46`** (l'attendu de `tableScopes` gagne la portée projet de la copie), en I1-2, et un essai neuf pour la table de copie. `:22`, `:45` et `:47-55` restent vrais : la copie n'est ni répliquée ni dans la liste des six.
+- `tests/integration/cal-rythme-equipe-api.test.ts:192` et `tests/unit/migrations-frozen.test.ts` : comme dans la v3, avancés en I1-2.
+- `tests/unit/f1a-classement-tables.test.ts:32` : ajout de la table aux tables reprises (l'assertion n'est pas rendue fausse).
+- **Aucun essai de SD, de K ni de COORD n'est modifié.**
+
+*Non-régression rejouée en I1-5, puis à l'étape 3* (ce que chacun garde).
+- **R1** : `tests/unit/sync-portees.test.ts` (`:54` inchangé).
+- **Vrai registre sans problème de portée** : `tests/integration/sync-portees-declarees.test.ts:27`, `sync-portees-coordination.test.ts:28` (une ligne ajoutée par SM-11, fusion `56a86414`), `documents-portees.test.ts:28`.
+- **R2** : `tests/unit/f1a-classement-tables.test.ts:55` (liste des tables propres au poste inchangée).
+- **Retraits existants**, tous en `toMatchObject` : `tests/integration/ui-preferences.test.ts:154`, `t9-marques-api.test.ts:157`, `t9-modeles-fichier.test.ts:74`, `corr-ui-portee.test.ts:138`.
+- **Ordre et message du retrait** : `tests/integration/sync-retrait-declencheurs.test.ts:120-130`. Les tables propres au poste passent d'abord, donc « table connector_syncs refusée » reste le premier refus.
+- **R6** : `tests/integration/extensions-station.test.ts:404` (cinq fichiers).
+- **Retrait asynchrone, verrous, préparation** : `sync-historique-poste`, `sync-station-*`, `sync-point-etat-retrait`.
+- **Report au réalignement inchangé** pour les tables propres au poste : `tests/unit/realign-report.test.ts:202`, `tests/integration/sync-realign.test.ts`, `sync-portee-copie-stable`, `connectors-acces-realignement`, `providers-answers-realignement`, `dossier-partage-realignement`, `sync-realign-sauvegardes-magasin`.
+- **Dossier de récupération** : `tests/integration/sync-dossier-recuperation.test.ts`, `doc-versions-recuperation.test.ts`.
+- **Concordance et réplication des jours** : `cal-workcal-portees`, `sync-review-m3`, `sync-capacites-equipe`, `cal-personnes-fuites`.
+- **Déclarations** : `tests/unit/capture-declarations.test.ts:107-130`. La copie figure parmi les tables « non encore déclarées » : c'est une information (`console.info`, `:128`), pas un échec.
+
+**Fichiers.** Sous-bloc « Condition I1 » du bloc CAL-i (« Fichiers attribués »).
+
+**Documents d'ORCH à l'intégration** (jamais écrits par CAL-i) : `docs/CONTRACTS.md` (règle §9.1 et ligne du journal) ; `docs/exploitation/POINT_SYNCHRONISATION.md:157-162` (Demande I6) ; le registre (passage, et note dans la ligne `UC42.replication-partielle`).
+
+**Limites qui restent** (à écrire dans « Limites du lot CAL-i »).
+1. **L'archive d'état initial porte la copie.**
+   - C'est une sauvegarde complète du poste de Marie : `VACUUM INTO` de toute la base (`src/backend/modules/backup/archive.ts:368`).
+   - Le point ne la charge jamais, mais le fichier déposé chez l'exploitant la contient, comme les données propres au poste.
+   - Le guide d'exploitation dit déjà de supprimer l'archive et de ne la confier qu'à un exploitant de confiance (`docs/exploitation/POINT_SYNCHRONISATION.md:157-162`).
+   - **Demande I6 (ORCH, à l'intégration)** : ajouter « les dates portées par un prêt » à la parenthèse de `:159-160`.
+2. **Sauvegardes et exports du poste de Marie** : ils portent la copie, puisque c'est son disque (Q5 (a)). Une sauvegarde copiée ailleurs sort de la synchronisation, et I1 n'y peut rien.
+3. **L'effacement se fait au mieux.** `secure_delete` écrase les pages libérées (`sqlite.ts:69-71`), sans garantie sur un SSD ni sur un système de fichiers journalisé (comme `src/backend/sync-server/contents.ts:13`).
+4. **Un poste de Marie qui rejoint de nouveau depuis le point** (réinstallation) perd la copie, et en même temps la ligne de relais (propre au poste, vidée à la jonction). Le prêt n'est alors plus « tenu » sur ce poste : c'est cohérent, rien n'est servi.
+5. **Au réalignement, la copie suit les projets encore en portée** (`realign.ts:874`, `:1094-1099`) : un projet perdu perd sa copie, comme les tables propres au poste (§B.3). Essayé sur une table témoin (`cal-pret-non-servie` 6) ; pour `workcal_project_copies` elle-même, 6a et 6b n'ont que Marie, administratrice, qui garde tous ses projets.
+6. **Le report ne vaut que pour une portée projet directe sur `project_id`.** Le contrat et l'essai 3 l'exigent ; toute autre forme demande une décision d'ORCH et un changement du report (variante `rowVerdict`, « Voies écartées »).
+7. **Aucun retrait défensif dans la copie servie au réalignement**, comme pour les tables propres au poste. Un point qui aurait des lignes ferait refuser le réalignement de Marie (clé primaire en double) et les servirait à Bob. C'est sans objet : la table et I1 arrivent ensemble, et aucun point ne l'a jamais eue. D'où « jamais CAL-i sans I1 ». Pour la même raison, un point démarré avant I1 n'est pas à nettoyer.
+8. **Notion neuve** : une « portée sans remise ». La phrase de `reduced.ts:6-7` (« Le point garde toujours toutes les lignes ») n'est pas touchée : elle est hors du passage, et reste vraie pour les lignes que le point reçoit. `report.stationTables` du réalignement compte aussi les tables non servies (nom et nombres, jamais une date). Le refus de clé étrangère garde son texte « Données propres au poste… » (`station.ts:183`).
+9. **`capture-declarations`** affiche la copie parmi les tables « non encore déclarées » (information seulement).
+10. **Le registre dit encore SD et K « actif »** (`REGISTRE_RESPONSABILITES.md:68`, `:88`) tant qu'ORCH ne l'a pas mis à jour : voir « Qui la fait ».
+11. **Ce que la preuve ne couvre pas.** Le compte limité (Zoé) ne recevait déjà pas la copie sans I1 (`authority.ts:601-608`) : l'essai garde seulement que cela reste vrai. Rien n'est vu par une personne, puisqu'I1 n'a pas d'écran. Rien n'est essayé sous Windows (D-62). `disableTeam` sur un poste inscrit est [À VÉRIFIER].
+
+**Estimation** : I1 ajoute 5 à 10 $ [H] au lot, qui passe de 35 à 55 $ à 40 à 65 $ [H].
+
+#### Points à dire au propriétaire avec la livraison (non bloquants ; propositions réversibles)
+
+- (a) Rien ne voyage avec un **don définitif** : le fichier porte la table vide, et une copie reçue avant est retirée par la mise à jour. Q5 ne parle que du prêt.
+- (b) Pour un projet **tenu par un prêt**, seuls les jours portés comptent : les jours notés sur le poste de l'emprunteur, les siens compris, n'y servent pas (lecture de « Marie compte alors comme Paul »). Ses autres projets gardent ses jours.
+- (c) Les dates portées ne voyagent que dans le **fichier du prêt** et dans le **fichier de retour** (mêmes dates, même dossier) ; un « Enregistrer », un « Exporter le projet » ou un don définitif n'en portent aucune.
+- (d) Retiré des points non bloquants : c'est la **condition I1**, remplie par la voie technique. À dire avec la livraison, sans question : l'archive d'état initial déposée chez l'exploitant porte la copie, comme les données propres au poste (limite 1 de « Condition I1 », Demande I6).
+- (e) Le **rythme** de chaque personne nommée (temps partiel) et ses jours « travaillés quand même » voyagent aussi : sans eux, Marie ne compte pas comme Paul. La phrase de l'aperçu dit « les jours et le rythme de travail de ‹noms› ».
+- (f) Toutes les dates actives des personnes nommées voyagent, **passées comprises**.
+- (g) « Nommées dans le projet » veut dire : responsables (champ texte compris), ressources de la charge (champ texte compris), modèles de carte, étapes « responsable » des boutons, valeurs par défaut, **éléments à la corbeille compris**. Les champs personne de la fiche du projet ne font rien voyager.
+- (h) La **charge partagée** (portefeuille) de l'emprunteur compte avec les jours de son espace (Demande I5). L'onglet « Charge » du projet emprunté compte avec les jours portés.
+- (i) La copie est un **instantané du jour du prêt**. Un changement chez Paul ne parvient à Marie qu'avec un nouveau prêt ; « Prolonger » ne met pas la copie à jour.
+- (j) Marie voit les **dates portées**, en lecture seule, dans une liste repliable du bandeau de la fiche du projet.
+- (k) Qui **reprend sans accord** un fichier de prêt, y compris un prêt sans destinataire, compte avec ses propres jours, puisqu'il peut redonner le projet avec ses jours. L'autre lecture : servir la copie quand l'offre reprise est un prêt ; il faudrait alors décider ce que porte son prochain prêt.
+
+#### Première relecture (brouillon v1 → v2), pour mémoire
+
+Chaque défaut a été revérifié dans le code de `/home/user/wt-g23`.
+
+- **Haute — `projectfile.relays` lu par le chargeur des rappels** : le serveur décide en un seul appel (`carried` dans `workcal.get`), et le chargeur ne lit plus les relais.
+- **Moyenne — personnes copiées incomplètes** : sources multiples, une seule fonction pure, un essai par source (complété en v3 : sixième source et corbeille).
+- **Moyenne — anonymisation par forme exacte** : un bloc par forme exacte, après SM-11.
+- **Moyenne — l'écran ne dit pas quels jours ont servi** : phrase du bandeau, notes du centre de rappels, guide 16 (complété en v3 : liste des dates portées).
+- **Moyenne — « Voir ce qui voyage » sans dates** : liste repliable des dates, même fonction que l'écrivain.
+- **Moyenne — `f3-donner.test.ts:82` et `f3b-sans-effet.test.ts:41-42` oubliés** : relevés (en v3, `f3b-sans-effet` reste vrai par la règle des fichiers).
+- **Basses** : numéro D-175 ; UUID version 4 ; rythme et jours travaillés dits au propriétaire ; trois états de `ReminderProject.calendarOf` ; aucune intégration partielle ; appel de `loadDueDays` attribué ; titulaire unique de `workcal/**` et numéro `0004` réservé ; dérogation à la règle 2 nommée ; essai de fuite 2 sur un écart d'événements.
+- **Après CAL-g et CAL-k** : migration 0004, rythmes datés de l'équipe copiés, six tables dans `cal-workcal-portees` ; `finance.workload` du projet emprunté passe au projet porté ; `portfolio.workload` gardé (point (h)) ; `access/service.ts` non touché ; « jamais une date » (D-170).
+- **Demande 6** : défaut confirmé par la sonde ; `select.ts:308` juste.
+
+#### Relecture du lancement (D-175)
+
+Douze défauts relevés par deux relecteurs sur la v2 ; chacun revérifié dans le code de `/home/user/wt-g23` à `3e66a521`. Tous sont retenus.
+
+1. **Essai de CAL-k rendu rouge par `workcal.0004` (moyenne)** — retenu. Vérifié : `cal-rythme-equipe-api.test.ts:192` fige la liste exacte des trois migrations ; `:262` (`slice(0, 2)`) reste valable. Ajouté au tableau de l'étape 0, aux essais rendus faux et à la liste fermée (uniquement l'entrée de `:192`), et à l'annonce P-6.
+2. **e2e : « dans 2 jours de travail » jamais affiché (moyenne)** — retenu, seconde voie. Vérifié : `compute.ts:62-64` donne `next` vrai pour J+4 (`after` = 1), et `lineDueLabel` (`reminders-model.ts:43-50`) rend alors « au prochain jour de travail ». Échéance posée à J+5 : « dans 3 jours de travail » (J, J+4, J+5), 2 jours après aujourd'hui, donc proche (`SOON_DAYS` et `DEFAULT_BOARD_LEAD` valent 3) ; sans la copie, 6 et 5, pas proche. `lineDueLabel` est exclu de la liste « uniquement » ; recompte au journal.
+3. **Reprise du projet emprunté pour CAL-h : responsables contradictoires, service du planning oublié (moyenne)** — retenu. Vérifié dans les deux brouillons (I2 de la v2 contre H1 de `CAL-h-v2.md:21`, `:157`). Titulaire unique : ORCH, par la Demande H1 de CAL-h, après l'intégration du second lot, dans un commit distinct ; I2 retirée ; `planning/service.ts` (`readCalendars(db, { projectId })`) inscrit ; cas « projet emprunté » dans `cal-planning-serveur` et `cal-pret-ecrans`. La l.52 dit maintenant que la lecture serveur de CAL-h vit dans son module `planning` ; la liste « CAL-h, actif » est refaite d'après le bloc attribué de `CAL-h-v2.md` (module `planning`, `workday-spans.ts`, `timeline-days.css`, `catalog.ts`, `access/service.ts`, `COPY_NOTE`, guides 04, 05 et 13 ; `styles.css` et `core/domain/baselines.ts` retirés).
+4. **Prêts en cours et copies rendues avant la mise à jour bloqués en `changed_here` (moyenne)** — retenu, par un correctif plutôt qu'une limite. Vérifié : `select.ts:339`, `project-relay.ts:214-219` (nom et colonnes hachés même pour une table vide), `service.ts:308`, `update.ts:120-121`. Règle nommée `LENT_COPY_TABLES` dans `select.ts` : la table sort de l'état commun aux deux seuls calculs de l'empreinte (`service.ts:308`, `update.ts:120`, attribués avec « uniquement », passage COORD). Essais dans `cal-pret-fichier` : un prêt ouvert avant la mise à jour et rendu après est accepté ; une copie rendue avant se rouvre par un nouveau prêt après. Reste une limite écrite : un prêt d'avant la mise à jour ne porte aucun jour. `POSPROJET.md` attribué pour deux phrases.
+5. **Copie ignorée pour une reprise sans accord, y compris un prêt sans destinataire (moyenne)** — retenu. Vérifié : `take.ts:65-66`, `project-relay.ts:106-122`. Règle gardée, marquée [P], avec sa raison (un projet repris se redonne, guide 16 `:112`, et prêterait les jours de ce poste) ; point (k) au propriétaire avec l'autre lecture ; essais du prêt sans destinataire et d'un prêt adressé à un autre nom.
+6. **Sources de noms incomplètes : ressource de la charge en champ texte, éléments à la corbeille (moyenne)** — retenu. Vérifié : `finance/config.ts:91-93` (`['person', 'text']`), `finance/workload.ts:374`, `:396`. Sixième source (`cfg.resourceField ?? roles.assignee`, valeur et valeur par défaut) ; corbeille comprise [P, point (g)], un élément se restaurant (D-64) ; phrase fautive de la v2 (« couvre … les ressources de la charge ») corrigée ; essais « ressource en champ texte » et « élément restauré ».
+7. **Reprise des lecteurs de CAL-h : deux responsables, lecteur serveur du planning absent (moyenne)** — retenu, même correction que le défaut 3 (titulaire unique ORCH, H1 ; consigne « CAL-h se recale » retirée de CAL-i ; essai d'intégration sur `planning.workdays`).
+8. **Point (b) : une personne locale passe avant la personne portée, même hors homonymie (moyenne)** — retenu. Vérifié : `workcal-resolve.ts:146-148` (locale d'abord), `workcal/service.ts:81` (en espace individuel, la personne du poste sous le nom du profil). Pour un projet tenu par un prêt, `read.ts` et `calendarsForProject` passent `people: []` ; `workcal-resolve.ts` inchangé. Essai « Marie nommée sur une carte et ayant ses propres jours » ; le point (b) dit maintenant la conséquence réelle.
+9. **La copie part avec chaque « Enregistrer » et « Exporter » du prêteur (moyenne)** — retenu. Même règle nommée : `fileTables` ne garde les lignes que dans un fichier de prêt ou de retour, appliquée par `fabricateProjectFile` après la collecte (jamais dans `collectProject`, que relisent U4 et le plan). L'essai de fuite 5 vérifie l'absence (en `it`) ; `f3b-sans-effet` reste vrai ; point (c) réécrit.
+10. **Résidu du passage en équipe livré en `it.fails` (moyenne)** — retenu. Vérifié : fiche l.751 ; une table propre au poste ne peut avoir de portée (`checkTableScopes`), donc la voie passe par la synchronisation. En v3, I1 devenait une condition de lancement ; **en v4, elle est remplie par la voie technique**, faite par CAL-i sous passage nominatif d'ORCH (« Condition I1 »), essais 6a et 6b en `it`, verts avant l'intégration. Le point (d) quitte les points non bloquants.
+11. **Copie remplacée ou retirée chez le prêteur : retour attendu refusé à tort (basse)** — retenu. Vérifié : `update.ts:115-121` et le parcours de `f3-gardes-usage.test.ts:161-176`. Corrigé par la même règle (copie hors de l'état commun), plutôt qu'en gelant la copie, ce qui garde « un nouveau prêt met la copie à jour » ; essais avec reprise de la main puis prêt à Léa, et puis don définitif.
+12. **Point (j) : Marie ne voit jamais les dates portées (basse)** — retenu. Liste repliable en lecture seule « Dates portées par ce prêt » dans `RelayBanner.tsx` et `relay-messages.ts` (déjà attribués), calculée par `lentCopySummary` ; une seule lecture `workcal.get` par le crochet unique, seulement quand la ligne dit `'carried'`. Essai écran et pas e2e ; le point (j) dit la forme [P].
+
+**Constats de cette relecture, pour ORCH** (hors des douze défauts).
+- La liste « fichiers de CAL-i » de `CAL-h-v2.md:345` cite `sync/recovery-fields.ts`, que CAL-i ne touche pas, et n'a pas `projectfile/service.ts`, `projectfile/update.ts`, `RelayBanner.tsx`, `POSPROJET.md` ni `cal-rythme-equipe-api.test.ts` : à refaire à la fusion des deux sections. Aucun de ces fichiers n'est attribué à CAL-h : pas de recoupement.
+- Le texte de H1 dans la section CAL-h doit nommer les mêmes fichiers et essais que la section « Coordination avec CAL-h » ci-dessus (un seul texte, deux renvois).
+
+#### Relecture de la condition I1 (D-175)
+
+Huit défauts relevés par deux relecteurs adverses sur `I1-v1.md` ; chacun revérifié par `git show` et `git diff` à `45c08203` (la copie `/home/user/wt-g23` a été retirée ; le code cité est identique à `3e66a521`). Les huit sont retenus ; aucun n'est écarté. Le lancement de CAL-i passe sous D-177 ; cette relecture reste rattachée à D-175, qui prépare CAL-i (« lancement après la voie technique de la condition I1 », `docs/DECISIONS.md:183`).
+
+1. **Essai 6b impossible à rendre vert : preuve en octets sur le nom de Claire (moyenne, relecteur 1)** — retenu. Vérifié : la copie n'a une ligne pour Claire que si Claire est nommée dans le projet (« Les personnes ») ; sa carte d'Alpha (« Données d'essai ») met son nom dans `items.fields`, que le point reçoit par l'archive de Marie et remet à Bob, qui lit Alpha (`scopes.ts:211-215`, `authority.ts:708-713`). Corrigé : 6b ne cherche en octets qu'une marque que seule la copie contient (par défaut `2026-08-10`), sous la précondition de 6a (absente de toute autre table de Marie, différente de la date de l'horloge) ; le nom est vérifié au niveau de la table (`workcal_project_copies` vide au point, chez Bob et chez Zoé). La condition « marque différente de la date de l'horloge » est ajoutée à 6a.
+2. **Essai 6a d'un seul tenant : rouges annoncés non observables, report jamais vu rouge (moyenne, relecteur 1)** — retenu. Vérifié : le report ne vient que de la boucle `realign.ts:1088-1110` ; un `expect` qui échoue arrête son essai ; I1-4 livrait `station.ts` et `realign.ts` dans un même commit. Corrigé : 6a devient quinze `it` (6a-1 à 6a-15) sur un montage commun, avec le tableau des états attendus en I1-3, I1-4a et I1-4b ; I1-4 est coupé en I1-4a (`station.ts` et déclaration de workcal ; rouge constaté « réalignement de Marie : copie perdue », 6a-10) et I1-4b (`realign.ts`) ; « vert avant I1 » ne vaut plus que pour 6a-10.
+3. **Report des tables non servies filtré par la seule colonne littérale `project_id` ; branche « projet perdu » jamais essayée (basse, relecteur 1)** — retenu. Vérifié : `hasProject` (`realign.ts:1094-1099`) ; refus sur clé étrangère rompue hors des tables propres au poste (`:1127-1136`) et audit de portée (`:1241-1272`). Corrigé : le contrat et l'essai 3 exigent la portée `{ kind: 'project', project: { column: 'project_id' } }` sans `via`, et une seule clé étrangère, vers `projects` ; essai 6 neuf de `cal-pret-non-servie` (`reportStationData` sur une table témoin, deux projets dont un perdu : `{ copied: 1, dropped: 1 }`, modèle `realign-report.test.ts:202`), rouge jusqu'à I1-4b ; limites 5 et 6.
+4. **Lancement de CAL-i rattaché à D-175, déjà pris par le lancement de CAL-h (basse, relecteur 1)** — retenu. Vérifié : commit `b05eade8` « D-175 : CAL-h lancé » ; `docs/DECISIONS.md:183` (« CAL-i : préparé (fiche v3), lancement après la voie technique de la condition I1 ») et `:184` (D-176, SM-11) ; aucun D-177 dans `DECISIONS.md` ni dans les messages de commit (`git log --all --grep=D-177`, vide). Corrigé : CAL-i est lancé sous D-177, par son propre commit de lancement, qui porte la décision, les annonces P-6, l'entrée nominative du passage et les lignes du registre ; légende, « Lancement », « Part », étape 0 (points 1, 2 et 3) et bloc attribué mis à jour.
+5. **Remplacement manquant : « `:22` et `:45-55` rendus faux » à l'étape 1b ; « confirmation de SD et K » pour `projectfile.give` et la Demande I4 (moyenne, relecteur 2)** — retenu. Vérifié : `cal-workcal-portees.test.ts:22` (`TABLES`), `:45` (`replicatedTables` égal à `TABLES`), `:46` (`tableScopes` en `toEqual`), `:47-55` (classement « workspace » des seules `TABLES`) : ajouter la copie à `TABLES` rendrait `:45` et `:55` rouges et effacerait la preuve R4. Corrigé : « Essais existants rendus faux » de l'étape 1b dit « uniquement `:46` » ; `projectfile.give` (section « Export anonymisé ») et la Demande I4 disent « réponse écrite par ORCH dans l'annonce P-6 (SD et K sans session, D-147) ».
+6. **Liste des rouges attendus en I1-3 fausse : réalignement de Bob et tirage rouges avant I1, et non verts (basse, relecteur 2)** — retenu. Vérifié : avant I1, le point a les lignes (`station.ts:142-158` ne vide que les `stationTables`), la copie réduite servie à Bob les porte (`authority.ts:708-713`, `realign.ts:1088`) et sa jonction les garde (`sync/index.ts:549`). Corrigé par le tableau de 6a : en I1-3, rouges 6a-1, 6a-3, 6a-4, 6a-6, 6a-7, 6a-9, 6a-11, 6a-12 et 6a-14 ; seul « Marie garde ses deux lignes » (6a-10) est vert avant I1, puis rouge en I1-4a.
+7. **Report générique filtré par `project_id`, alors que le contrat promettait « pour les projets encore en portée » pour toute portée projet (basse, relecteur 2)** — retenu ; doublon du défaut 3, même correction. La variante « filtrer par `rowVerdict` » est écrite dans « Voies écartées », en réserve pour une décision d'ORCH.
+8. **Affirmation P-8 inexacte : `integ-g24` touche aussi `migrations-frozen.test.ts`, que I1-2 écrit ; base déplacée (basse, relecteur 2)** — retenu. Vérifié : fusion `56a86414` (entrée `core.0014_method_draft_archive` après `:261` de `migrations-frozen.test.ts` ; aussi `anonymize.ts`, `recovery-fields.ts`, `sync-portees-coordination.test.ts`) ; `origin/claude/sm-11-studio-versions` touche `migrations-frozen.test.ts` (`3eb7a74f`) ; `git diff --stat 3e66a521 45c08203 -- src tests scripts` ne montre que `check-boundaries.mjs`, `WorkDaysPage.tsx`, `team-rhythm-messages.ts` et `cal-rythme-equipe-ecran.test.ts`. Corrigé : P-8 de « Condition I1 », base `45c08203`, étape 0 (point 1 : relevés de SM-11 refaits après sa relance 1 ; point 10 : passage simultané avancé en I1-2, écrit au journal) et annonce P-6 à SM-11.
+
+**Constats de cette relecture, pour ORCH** (hors des huit défauts).
+- Les lignes du registre ont glissé d'une ligne après `:670` (`CAL.planning-jours`) entre `3e66a521` et `45c08203` : CH-49 est à `REGISTRE_RESPONSABILITES.md:1249` (la proposition citait `:1248`).
+- `authority.ts:2634-2635` est le refus d'un point hors équipe, et `:2623` le test « premier démarrage » (la proposition citait `:2633-2635` et `:2624`).
+- `claude/cal-h-planning` n'est pas encore poussée à `45c08203` : le relevé P-8 de CAL-h reste à faire à l'étape 0.
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -1102,18 +1837,296 @@ Règle commune : horloge figée en unitaire et en intégration, dates écrites e
 - Rejeu à une autre date système seulement si l'environnement le permet (`faketime`) ; sinon, limite écrite. Rien sous Windows (D-62).
 - Restitution : UC, fichiers, commandes et nombres, limites (dont (f) et (g)), Demandes H, points à dire au propriétaire.
 
-### Lot CAL-i : les jours de travail voyagent avec un projet prêté (15 à 28 $ [H])
+### Lot CAL-i : les jours de travail voyagent avec un projet prêté (40 à 65 $ [H])
 
-- **Dépend de** : CAL-b, CAL-c, F3D intégré, Demande 6. **Bloqué par** : Q2, Q5. Q5 (c) : le lot disparaît.
-- **Champ** :
-  - **écrivain de la copie désigné à l'étape 0 avec ORCH**. Proposition : `projectfile`, au moment de « Donner le projet » (F3, F3D, passage), en copie en lecture seule ;
-  - **portée qui ne parvient pas aux lecteurs partiels**, ou table exclue des copies réduites ;
-  - colonnes sans suffixe `_id` hors `ID_NOT_A_ROW` (`verify.ts:55,192-204`), comme T12c (`rules/migrations.ts:71-72`, branche) ;
-  - ligne dans « Voir ce qui voyage » ; seconde migration et limite écrite au guide.
-- **Essais** :
-  - fichier complet vérifié (`schema_differs` impossible entre postes à jour) ; fichier forgé refusé ;
-  - l'emprunteur compte comme le prêteur ; **fuite vers un lecteur partiel, un chemin par essai** ; lecture seule après le retour ;
-  - e2e du partage (f1b, f2, f3, f3b, f3d), puis e2e complet.
+**Dépendances.**
+- **Dépend de** :
+  - CAL-b, CAL-c, CAL-r ;
+  - CAL-k (rythmes datés de l'équipe, migration 0003) ;
+  - CAL-g (charge lue par le serveur) ;
+  - F3D intégré ;
+  - la Demande 6 (étape 1a de ce lot).
+- **Bloqué par** : Q2 et Q5, toutes deux répondues (D-136). **Condition I1** : remplie par le passage nominatif d'ORCH (D-177) ; I1 faite dans le lot (étape I1), essais 6a et 6b verts avant l'intégration.
+- **Part** : sous D-177, en parallèle de CAL-h (lancé sous D-175).
+- **Avant** : CAL-j, avec la Demande 5.
+- **Après les deux lots** : la reprise H1 (ORCH).
+- **UC visés** : UC-42, UC-15, UC-16, UC-18, UC-36, UC-03. À ne dire « couverts » qu'une fois les essais passés sur le produit assemblé.
+
+**Règles.**
+- Les règles sont celles de « Décisions d'ORCH avant CAL-i » ci-dessus ; elles priment.
+- Les fichiers sont ceux du bloc « CAL-i » de « Fichiers attribués ».
+- La règle des essais commune s'applique : horloge figée en unitaire et en intégration ; e2e au jour réel avec un calendrier explicite ; fonction de construction du calendrier essayée pour les sept jours de la semaine. L'attendu est écrit d'après le calendrier posé, jamais recalculé par la fonction essayée.
+
+#### Étape 0 : une ligne de journal par point, aucun code
+
+1. **Tête.**
+   - `git fetch --all --prune` ; `git rev-parse HEAD`, à citer ; `git log --oneline -30`.
+   - Sur cette tête : CAL-g et CAL-k intégrés (D-174), le lancement de CAL-h (D-175, `b05eade8`), D-176 (`45c08203`) et le commit de lancement de CAL-i (D-177). Sinon, STOP.
+   - Relever l'état de SM-11 (relance 1, D-176) et de CAL-h : `git log --oneline HEAD..<branche> -- <fichier>` pour chaque fichier de la liste fermée, sur `origin/claude/sm-11-studio-versions`, sur la branche d'intégration de sa relance si elle existe, et sur `claude/cal-h-planning`. Relevé de la v4 à `45c08203` : parmi les fichiers attribués à CAL-i, SM-11 n'écrit que `tests/unit/migrations-frozen.test.ts` (`3eb7a74f`, entrée `core.0014`) et `src/backend/modules/backup/anonymize.ts` ; `claude/cal-h-planning` n'était pas encore poussée.
+2. **Registre.** Les lignes `CAL-JOURS-DE-TRAVAIL` et `CAL.pret-jours`, et l'entrée nominative du passage I1 (état « accepté », numéro D-177, trois chemins, « uniquement »), sont présentes (ORCH). Sinon, STOP.
+3. **Décisions relues.** D-60 (14), D-114, D-132, D-136 (Q1, Q2 (1), Q3, Q5 (a), Q6 (a)), D-147, D-158, D-164, D-166, D-170, D-172, D-174, D-175, D-176, D-177. **Condition I1** : le passage nominatif d'ORCH (numéro D-177, fichiers, « uniquement », entrée du registre) est cité au journal, avec le SHA du commit de lancement qui le porte. Sinon, STOP.
+4. **Chevauchements.** `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` doit donner 0 bloquant, CAL-h et SM-11 actifs compris. [À VÉRIFIER] avec l'entrée du passage I1 : un bloquant sur `types.ts`, `sync/station.ts` ou `sync/realign.ts` (SD et K encore « actif », `REGISTRE_RESPONSABILITES.md:68`, `:88`) est un STOP, avec une Demande à ORCH.
+5. **Branches non intégrées (P-8).** Chercher par `git log --all --grep`, `git log --all -S` et `git grep` sur les branches non intégrées, dont `claude/cal-h-planning` : copie, prêt, `workcal_project`, `carried`, `LENT_COPY_TABLES`, `commonStateTables`, `unservedTables` ; et tout commit hors de `HEAD` sur `src/backend/modules/types.ts`, `src/backend/modules/sync/station.ts` et `src/backend/modules/sync/realign.ts`. Relevé de la v4 : `git log --all -S unservedTables` vide ; `origin/claude/chantier-sd-documents` (en pause depuis le 2026-10-25) sans commit hors de `45c08203` sur ces trois fichiers.
+6. **Liste des fichiers.** Celle du bloc « CAL-i », fermée par chemin complet.
+7. **Annonces P-6 lues** au journal de chaque titulaire. Sans annonce lue, ne pas écrire le fichier.
+   - COORD : F1A, F2, F3, F3B, F3D, T12, A4 et TL1B, tous clos ; `select.ts`, `service.ts`, `update.ts`, `shared.ts`, `relay.ts` ; `scripts/check-boundaries.mjs` ; contrat `projectfile` ; `docs/formats/POSPROJET.md`.
+   - R : `finance/service.ts`, CH-40.
+   - SAV : `anonymize.ts`.
+   - S : guide 16.
+   - SM-11 (relance 1, D-176) : passage simultané sur `migrations-frozen`, entrées disjointes (`core.0014` après `:261`, `workcal.0004` après `:308`), **écrite dès I1-2, en début de lot** ; ordre de passage pour `anonymize.ts`.
+   - CAL-h : aucun fichier commun ; reprise H1 par ORCH.
+   - CAL-k (intégré) : l'entrée de `cal-rythme-equipe-api.test.ts:192`.
+   - SD et K (annonces écrites par ORCH ; sessions sans activité, D-147) : la réponse d'ORCH sur la raison de `projectfile.give` ; le passage I1 sur `src/backend/modules/sync/station.ts` et `src/backend/modules/sync/realign.ts` (uniquement), son ordre (I1-1 à I1-5) et ses essais.
+   - COORD : le passage I1 sur `src/backend/modules/types.ts` (uniquement le champ `unservedTables`, son commentaire et la phrase de `TableScope`), par un commit de contrat seul (I1-1).
+8. **Listes énumérées à la main**, avec leur valeur d'avant [LU à `3e66a521`] :
+
+| Liste | Valeur d'avant | Effet de CAL-i |
+|---|---|---|
+| `tests/unit/access.test.ts:178`, plafond des méthodes toujours permises | 85 | Inchangé : aucune méthode neuve, et `workcal.get` garde `noParams` |
+| `RECOVERY_FIELDS`, `projectfile.give` (`recovery-fields.ts:452`) | `station(…)` | Non touché par CAL-i (Demande I4) |
+| `EXCEPTIONS` (`:96-97`, entrées `workcal`) et `BY_SERVICE` (`:69`) de `f3b-garde-inventaire` | — | Inchangés |
+| `tests/unit/migrations-frozen.test.ts:304-308` | `workcal.0001`, `0002`, `0003` | +1 : `workcal.0004_project_copies`, après `:308`, en I1-2 |
+| `tests/integration/cal-rythme-equipe-api.test.ts:192`, migrations du module | `['workcal.0001_init', 'workcal.0002_person_accounts_rhythms', 'workcal.0003_team_rhythms']` | **Rendu faux** en I1-2 : + `workcal.0004_project_copies`. Le simulacre de poste ancien de `:262` (`slice(0, 2)`) reste valable |
+| `tests/integration/f1a-sans-migration.test.ts:28-35` et `:89`, `f2-sans-migration.test.ts:24` | — | Inchangés |
+| Lectures de `tests/e2e/m1-mots-refus.spec.ts:165` | 5 | Inchangées |
+| `DUE_METHODS` (`rules-due.ts:301`), `t12-echeances-sans-effet:74-75`, `t8-sans-effet:146-157` | — | Inchangés |
+| `tests/unit-web/cal-rappels-ecrans.test.ts:72` | un seul `workcal.get` | Inchangé |
+| `tests/unit/f1a-classement-tables.test.ts:32`, liste des tables reprises | — | Ajout de `workcal_project_copies` (l'assertion n'est pas rendue fausse) |
+| `tests/integration/cal-workcal-portees.test.ts:46` | six tables « espace » (`tableScopes` en `toEqual`) | **Rendu faux** en I1-2 (portée projet de la copie) ; `:22`, `:45` et `:47-55` restent vrais (la copie n'est ni répliquée ni dans la liste des six) |
+| `tests/integration/extensions-station.test.ts:404` | cinq fichiers du retrait générique | Inchangé (`station.ts` et `realign.ts` y sont déjà) |
+| `tests/unit/f1a-classement-tables.test.ts:55` | tables propres au poste jamais reprises | Inchangé |
+| `tests/unit/sync-portees.test.ts:54` | « jamais de portée » d'une table propre au poste | Inchangé |
+| `tests/integration/cal-workcal-api.test.ts:145-146`, lecteur unique | `naming` : `backup/audit.ts`, `backup/anonymize.ts` ; expression sans `project_copies` | **Étendu** : `projectfile/select.ts` (qui nomme la table dans sa règle sans la lire) et `project_copies` |
+| `tests/integration/f3-donner.test.ts:52-53`, `:81-82` | — | **Rendu faux** |
+| `tests/integration/f3b-sans-effet.test.ts:28-31`, `:41-42` | même corps d'export avant et après le prêt | **Reste vrai** : l'export porte la table vide (preuve de la règle) |
+| `tests/integration/f3-mise-a-jour.test.ts:43`, `f3-gardes-usage.test.ts:135`, `:141`, `:206` | projections égales des deux postes | **Restent vrais** : le retour et le prêt portent la copie |
+| `tests/integration/f3-gardes-usage.test.ts:144-176` | refus si Paul a écrit ; accord sinon | **Restent vrais** |
+| `docs/formats/POSPROJET.md:39`, `:99` | tables reprises ; U4 | Une phrase chacune |
+| `f3b-fin-sans-effet` | — | Rejoué |
+
+9. **E2e au jour réel** [LU].
+   - `inDays` ne sert qu'à la date de fin du prêt : `f1b-signature-fichier.spec.ts:34,91`, `f3-relais-projet.spec.ts:103,116,249,310`, `f3b-fin-de-pret.spec.ts:79,97`, `f3b-pret-confirmation.spec.ts:84,101,114,181`, `f3d-retour-lecture-seule.spec.ts:85`.
+   - Le bandeau et l'aperçu sont vérifiés par `toContainText` : `f3-relais-projet.spec.ts:139-140,155,192`, `f3d-retour-lecture-seule.spec.ts:114,137`, `f3b-pret-confirmation.spec.ts:119`.
+   - **Aucun e2e existant à réécrire**, sauf constat contraire au rejeu, à écrire au journal.
+10. **Fichiers communs.**
+    - `migrations-frozen` : passage simultané avec SM-11 (`core.0014` après `:261`, `workcal.0004` après `:308`). CAL-i l'écrit dès I1-2, en début de lot, pendant que la relance 1 de SM-11 garde `core.0014` dans le même fichier (fusion `56a86414`, `integ-g24`). Conflit disjoint, résolu par ORCH à l'intégration ; le passage simultané est écrit au journal.
+    - `check-boundaries.mjs` : l'exception de CAL-h est déjà écrite par ORCH dans le commit de lancement de CAL-h (D-175, `:46-48` à `45c08203`) ; CAL-i y ajoute les deux siennes ; aucun autre écrivain actif.
+    - `anonymize.ts` : après l'intégration de SM-11.
+    - `projectfile/service.ts`, `update.ts`, `select.ts` : aucun autre écrivain actif (SM-11 n'écrit que `verify.ts:316`).
+    - `types.ts`, `sync/station.ts`, `sync/realign.ts` : aucun autre écrivain actif (SD et K sans session ; SM-11 et CAL-h n'y écrivent pas à `45c08203`, relevé refait au point 1).
+11. **Points propres au lot.**
+    - Relire les noms importés et leur signature.
+    - Relire la raison de fermeture de la ligne `holds` après « Rendre » et `session.handedBack`.
+    - Vérifier qu'en espace individuel `filterResult` rend `finance.workload` tel quel.
+    - Vérifier que `isTeamSpace` et la requête de `read.ts` s'accordent.
+    - Relever les deux seuls calculs de `canonicalRows` (`service.ts:308`, `update.ts:120`) ; tout autre calcul trouvé est un STOP (Demande).
+    - Vérifier qu'un poste ancien se simule (registre des modules avec `workcal` réduit à `slice(0, 3)`, modèle `cal-rythme-equipe-api.test.ts:262`).
+    - Relire à la tête `stationDataOf` (`station.ts:27-40`), `removeStationData` (`:123-198`), la boucle de l'étape 6 de `realign.ts` (`:1085-1111`) et sa trace (`:1210`) ; tout écart de numéros avec cette fiche est écrit au journal.
+    - Relever la date de l'horloge des essais d'intégration de `cal-pret-fuites` : elle doit différer des marques de 6a et 6b.
+
+#### Étape 1a : Demande 6, rouge d'abord, avant tout autre code
+
+Fichier : `tests/unit/f1a-classement-tables.test.ts`.
+
+1. **« Une table de portée compte absente des exclusions de principe n'est jamais classée reprise. »**
+   - Module d'essai `essai`, table `essai_compte (id, account_key)` de portée `account`.
+   - Rouge aujourd'hui : `kind: 'carried'` [VÉRIFIÉ].
+2. **« Toute table classée reprise a une requête de projet (portée projet ou lien) : aucune reprise sans requête. »**
+   - Rouge aujourd'hui : `essai_compte` est reprise, mais `scopeQuery` rend `null` (`select.ts:307-308`).
+   - Le commentaire de l'essai dit la conséquence : `verify.ts:110` rendrait `schema_differs`.
+
+Les six essais existants restent verts ; `ui_preferences` reste `excluded`. Après le correctif, rejouer `f1a-*`, `f1b-*`, `f2-*` et `f3*`.
+
+#### Étape I1 : la copie ne quitte jamais le poste, avant tout autre code de CAL-i
+
+Juste après l'étape 1a (elle ne touche que `classifyTables` et ne dépend pas de I1), avant l'étape 1b. Un commit par point, sur les fichiers du sous-bloc « Condition I1 » et ceux de la v3 nommés ici. Texte des essais : « Condition I1 », section « Essais ».
+
+1. **I1-1. Contrat seul.** `src/backend/modules/types.ts` : le champ `unservedTables`, son commentaire (forme exigée : portée projet directe sur `project_id`, sans `via`) et la phrase de `TableScope` (`:405`). Comportement inchangé ; `npm run typecheck` vert, relevé au journal.
+2. **I1-2. La table, portée seule.** C'est le point (a) de l'étape 2 de la v3, avancé ici sans le contrat `workcal.ts` :
+   - migration `workcal.0004_project_copies` (`workcal/migrations.ts`) et son entrée dans `tests/unit/migrations-frozen.test.ts`, après `:308` (passage simultané avec SM-11, écrit au journal) ;
+   - déclaration de `workcal_project_copies` dans `tableScopes` (portée projet directe), **pas encore** dans `unservedTables`, jamais dans `replicatedTables` ;
+   - essais rendus faux, relevés rouges au journal puis adaptés : `cal-workcal-portees.test.ts:46` (uniquement), `cal-rythme-equipe-api.test.ts:192`, `migrations-frozen.test.ts` ; ajout de la table à `f1a-classement-tables.test.ts:32` ; essai neuf de `cal-workcal-portees` pour la table de copie.
+3. **I1-3. Rouges constatés, relevés au journal, commités.** `tests/unit/cal-pret-non-servie.test.ts` (essais 1 à 6) et les essais de fuite **6a** (un `it` par chemin) de `tests/integration/cal-pret-fuites.test.ts`.
+   - Chaque rouge est écrit au journal avec sa raison. Attendus : 6a-1, 6a-3, 6a-4, 6a-6, 6a-7, 6a-9, 6a-11, 6a-12, 6a-14, et `cal-pret-non-servie` 1 à 6. Verts : 6a-2, 6a-5, 6a-8, 6a-10, 6a-13, 6a-15.
+   - Les essais sont écrits sans erreur de typage : `unservedTables` existe depuis I1-1 ; `stationDataOf(…).unservedTables`, absent jusqu'à I1-4a, est lu par un type local facultatif. Seul vitest est rouge.
+4. **I1-4a. Retrait.** `src/backend/modules/sync/station.ts`, et la déclaration `unservedTables: ['workcal_project_copies']` dans `src/backend/modules/workcal/index.ts`.
+   - Constat attendu, écrit au journal : 6a passe au vert **sauf 6a-10** (« réalignement de Marie : copie perdue ») **et 6a-11** ; `cal-pret-non-servie` 1 à 5 passent au vert, 6 reste rouge. C'est la preuve que les essais voient le report.
+5. **I1-4b. Report.** `src/backend/modules/sync/realign.ts` (boucle de l'étape 6). Résultat : 6a et `cal-pret-non-servie` entièrement verts, constat au journal.
+6. **I1-5. Non-régression rejouée** (liste de « Condition I1 »). Les résultats sont relevés au journal.
+
+Tout autre essai rendu rouge par l'étape I1 est relevé au journal et donne lieu à une Demande ; il n'est jamais modifié en silence. Un essai de SD, de K ou de COORD n'est jamais modifié.
+
+#### Étape 1b : rouges de CAL-i, constatés et commités avant le code
+
+**Données d'essai.** Les dates sont écrites en dur, et l'horloge est injectée en intégration. Exemples tirés de Q5, Q1 et de CAL-k :
+- **Paul**, case Alsace-Moselle cochée : le jeudi 2030-12-26 est férié chez lui ; chez Marie, sans la case, il est travaillé.
+- **Claire** ne travaille pas du lundi 2026-08-10 au vendredi 2026-08-14. Sa carte est due le lundi 2026-08-17, avec la règle « dans 3 jours ».
+  - Avec les jours de Paul, la règle agit le jeudi 2026-08-06 : jeudi 6, vendredi 7 et lundi 17 font 3.
+  - Avec les seuls jours de Marie, elle n'agit que le jeudi 13.
+- **Équipe de Paul** : elle passe du lundi-vendredi au lundi-jeudi le lundi 2031-09-08.
+  - Du 2031-09-01 au 2031-09-14, on compte 5 + 4 = 9 chez Paul et sur la copie.
+  - Avec les seuls jours de Marie, on compte 10.
+- **Marie nommée** : une carte du projet de Paul est confiée à « Marie » ; Paul n'a aucun jour noté pour elle ; Marie a noté dans « Mes jours de travail » qu'elle ne travaille pas le mercredi après-midi. Pour ce projet, chez Marie comme chez Paul, la carte compte avec l'équipe de Paul.
+
+Ces nombres sont à recompter par la session et à écrire au journal.
+
+**`tests/unit/cal-pret-copie.test.ts`** (domaine pur, `src/core/domain/workcal-lent.ts`).
+- Copie de l'équipe, réglée ou au départ, avec ses rythmes datés : le compte du 2031-09-01 au 2031-09-14 vaut 9 sur la copie comme chez Paul.
+- `namesInProject`, un cas par source :
+  - champ `person` d'un élément, archivé compris, **à la corbeille compris** ;
+  - champ du rôle `assignee` de type `text` ;
+  - modèle de carte non archivé, l'archivé étant exclu ;
+  - étape `assignee` nommée d'un bouton non archivé ;
+  - valeur par défaut du champ responsable ;
+  - **ressource de la charge en champ texte distinct du responsable** (`resourceField: 'intervenant'`), valeur et valeur par défaut ;
+  - champ personne de la fiche du projet : non pris.
+- Règle des noms PD-5 ; entre homonymes, la personne à compte.
+- La copie ne contient jamais : compte, ligne retirée, qui ou quand, motif.
+- L'`id` passe `UUID_PATTERN` et sa version est 4 (pas d'horodatage).
+- Les rythmes datés d'une personne sont copiés tels quels. Un compte qui franchit un changement de rythme donne le même résultat chez Paul et sur la copie.
+- La lecture stricte refuse la copie pour : un champ inconnu (« motif ») ; une date hors de 2000 à 2999 ; un rythme vide ; un nom de plus de 500 signes ; `data` trop long.
+- Résumé (`lentCopySummary`) : les dates sont listées.
+- `calendarsForProject` : entrée lisible (`people` vide, `project` rempli), entrée `null` (qui lève), pas d'entrée.
+- Les trois états de `ReminderProject.calendarOf` : fonction, `null`, absent.
+- `commonStateTables` retire la seule table nommée ; `fileTables` garde ses lignes pour un prêt et un retour, les vide pour un enregistrement, une copie (`copy`), un don définitif et l'absence d'offre ; aucune autre table n'est touchée.
+
+**`tests/integration/cal-pret-jours.test.ts`** (deux postes individuels, Paul et Marie ; Léa quand il le faut).
+- **Le prêt écrit la copie** : une ligne pour l'équipe, une par personne.
+  - Aucun événement de plus que `relay_given`, aucun événement `workcal.*`.
+- **`givePreview`** n'écrit rien (empreinte identique) et rend `workdays` avec ses dates.
+- **Un don définitif** n'écrit aucune copie, retire l'ancienne chez le prêteur, et son fichier porte la table vide.
+- **Les refus laissent l'empreinte identique** :
+  - dossier non réglé, projet supprimé, `relay_busy`, `holding` ;
+  - limite `tables` injectée, donc projet trop gros après la collecte.
+- **Un disque plein injecté** (`beforeWrite` lève `ENOSPC`) rétablit la copie d'avant.
+- **Chez Marie, après « Reprendre »** :
+  - `workcal.get().carried` contient le projet ;
+  - `readCalendars(db, { projectId })` remplit `project` et rend `people` vide ;
+  - pour un autre projet, ou sans paramètre : `project` vaut `null` et les personnes locales servent.
+- `readCalendarOf(db, 'Claire', { asOf, projectId })` est égal, jour par jour sur 2026 et 2030, au calendrier de Claire chez Paul. Le 26 décembre 2030 est compris.
+- **`rule.claimFired` chez Marie le 2026-08-06 est accepté** ; il est refusé sans la copie.
+- **Marie nommée et ayant ses propres jours** : pour ce projet, `readCalendarOf(db, 'Marie', { projectId })` est le calendrier de l'équipe de Paul ; sans `projectId`, ses propres jours.
+- **`finance.workload` du projet est identique chez Marie et chez Paul** (répartition et capacité de la période), y compris quand la ressource est un champ texte (« Intervenant ») et pour un élément restauré de la corbeille par Marie.
+- `portfolio.workload` chez Marie compte avec les jours de Marie. L'essai constate la limite (Demande I5).
+- **Chez Paul** (`gave`) : pas de `carried`. Si Paul change ses jours après le prêt, son compte change, pas celui de Marie.
+- **Lecture seule** : `workcal.setTeam` et `workcal.setPerson` chez Marie ne touchent pas la copie.
+- **Après « Rendre »** :
+  - la copie reste (F3D), et `carried` est toujours rendu ;
+  - le retour est appliqué chez Paul sans aucune modification de la copie.
+- **Un nouveau prêt** met la copie à jour chez Marie. « Prolonger » ne la change pas.
+- **Copie réécrite chez le prêteur pendant un retour attendu** (parcours de `f3-gardes-usage.test.ts:161-176`) : Paul reprend la main, ferme le jeudi 24 décembre, prête à Léa (copie remplacée) ; le retour de Marie est accepté (`mode: 'updated'`), et la ligne de Léa se ferme `superseded`. Même essai avec un don définitif à Léa à la place du prêt (copie retirée).
+- **Receveur d'un don définitif** : rien n'est servi ; une copie reçue avant est retirée par la mise à jour.
+- **Reprise sans accord** : un prêt **sans destinataire** repris avec un motif (ligne `takeover`), et un prêt adressé à « Léa » repris par Marie avec un motif : la copie est reçue mais ignorée, `carried` est absent, et Marie compte avec ses propres jours (point (k)).
+- **Copie illisible** (forgée) :
+  - l'entrée vaut `calendar: null` ;
+  - `claimFired` refuse avec la phrase ;
+  - `finance.workload` compte en jours du calendrier, avec sa phrase.
+- **`listRelays`** :
+  - chez Marie, `workdays` vaut `'carried'`, ou `'unreadable'` si la copie est illisible ;
+  - chez Paul, le champ est absent.
+- **Espace individuel puis espace d'équipe** : `isTeamSpace` et la requête de `read.ts` s'accordent.
+
+**`tests/integration/cal-pret-fichier.test.ts`**.
+- Un fichier complet est vérifié et appliqué entre deux postes à jour : jamais `schema_differs`.
+- Un poste sans `workcal.0004` : `schema_differs`, avec le côté en retard.
+- **Fichiers selon leur genre** : le fichier du prêt et celui du retour portent les lignes de copie ; un « Enregistrer » de Paul ou de Marie (avec ou sans offre `copy`), un « Exporter le projet » (`projectfile.build`) et un don définitif portent la table vide, présente dans `counts`.
+- **Prêt ouvert avant la mise à jour, rendu après** : Paul et Marie sans `workcal.0004` (simulacre `slice(0, 3)`), Paul prête, Marie reprend ; les deux postes sont mis à jour ; Marie rend ; le retour est accepté chez Paul (`mode: 'updated'`), sans `changed_here`. Chez Marie, avant le retour, aucune copie n'est servie (limite).
+- **Copie rendue avant la mise à jour, nouveau prêt après** : Marie a rendu avant la mise à jour ; les deux postes sont mis à jour ; Paul prête de nouveau ; la mise à jour est acceptée chez Marie, la copie est posée, et l'écriture lui est rendue (F3D).
+- **Fichiers forgés refusés comme « hostile »** :
+  - une ligne de copie d'un autre projet ;
+  - un `kind` inconnu ;
+  - un `data` qui n'est pas du JSON ;
+  - une personne sans nom ;
+  - une équipe nommée ;
+  - un `id` qui n'est pas un UUID ;
+  - deux lignes d'équipe.
+- Un JSON qui porte un « motif » est accepté par le fichier, mais la lecture le refuse : c'est « jours non lus ».
+- La table de copie est la seule différence de tables reprises : 52 au lieu de 51, sur 64 au plus.
+
+**`tests/integration/cal-pret-fuites.test.ts`** (un chemin par essai).
+1. **Compte limité en équipe.** L'espace de Marie passe en équipe ; un compte limité lit le projet.
+   - `workcal.get` n'a pas de `carried`.
+   - `readCalendars(db, { projectId })` est égal au résultat sans projet.
+   - `finance.workload` est identique à celui d'un espace sans copie.
+2. **Événements.** Ceux qu'ajoutent `givePreview`, `give`, `take`, la mise à jour et `handBack` (écart avant et après) ne contiennent ni date ni nom de la copie. Aucun événement `workcal.*` n'apparaît chez Marie. L'essai ne porte jamais sur « tous les événements » : les événements d'élément portent déjà des noms et des dates par conception.
+3. **Export anonymisé.** Aucun nom de la copie en clair, y compris la variante de casse d'une identité connue. `it.fails` tant que SM-11 n'est pas intégré (Demande I3).
+4. **Tableau de bord.** `portfolio.overview` est identique avant et après la reprise. Aucune lecture n'est ajoutée au tableau de bord.
+5. **Fichiers ordinaires.** Après le prêt, un « Enregistrer » et un « Exporter le projet » de Paul, puis de Marie, et un don définitif de Paul ne contiennent ni les dates ni les noms de la copie : la table y est vide. En `it`.
+6. **Disque des autres postes après le passage en équipe** : essais **6a** (montage direct, écrits en I1-3) et **6b** (parcours réel, écrits à l'étape 1b), un `it` par chemin sur un montage commun. Texte complet et états attendus : « Condition I1 », section « Essais ». En `it`, verts avant l'intégration, jamais `it.fails`. 6b ne cherche en octets qu'une marque que seule la copie contient, jamais le nom de Claire.
+7. **Aucune date** dans `ProjectRelayView`, dans les événements ni dans la réponse de `finance.workload` (règle de D-170). `givePreview` reste refusé en équipe.
+
+**`tests/unit-web/cal-pret-ecrans.test.ts`**.
+- **`givePreviewView`** :
+  - phrase du prêt avec les noms, et liste des dates ;
+  - variantes : départ, aucune personne ;
+  - phrase du don définitif ;
+  - aucune ligne si `workdays` est absent (ancien serveur) ;
+  - l'essai de `f3-ecrans.test.ts:166-172` reste vert.
+- **`relayWorkdaysLine`** :
+  - ligne tenue avec `'carried'` : la phrase cite le prêteur ;
+  - `'unreadable'` : sa phrase ;
+  - sinon `null` ;
+  - `relayBannerText` est inchangé.
+- **Bandeau et dates portées** : avec `'carried'`, un seul `workcal.get` sous le compte décidé, après la lecture du droit ; la liste repliable montre les dates de `lentCopySummary`, sans champ modifiable ; sans `'carried'`, aucune lecture ; échec de lecture : sa phrase, jamais d'exception.
+- **Les chargeurs nomment le projet** (appels enregistrés) :
+  - rappels : un seul `workcal.get`, jamais `projectfile.relays` ; calendrier par projet tenu par un prêt ; copie illisible, donc lignes de ce projet en jours du calendrier, avec la note ;
+  - règles d'échéance (`readCalendars`) et repli de `rules-due.ts` ;
+  - messages ;
+  - `loadDueDays`.
+- La fonction de l'e2e qui construit le calendrier est essayée pour les sept jours de la semaine.
+
+**`tests/e2e/cal-pret-jours.spec.ts`** (jour réel, calendrier explicite posé par l'essai ; écran de 1280×813 ; clavier seul ; focus rendu).
+- **Calendriers posés.**
+  - Paul : équipe sept jours sur sept (`setTeam` sans `rhythms`), fériés retirés pour les années y−1, y et y+1, fermeture à J+1 et J+2.
+  - Claire, sans compte : absente à J+3. Sa carte, confiée à Claire, est due à **J+5**.
+  - Marie : sept jours sur sept, fériés retirés, aucune fermeture, aucun jour noté pour elle-même.
+- **Chez Paul**, « Voir ce qui voyage » avec une date de fin à J+20.
+  - La ligne cite Claire.
+  - La liste repliable montre J+1, J+2 et J+3.
+  - Sans date de fin, la phrase du don définitif.
+- **Paul donne, Marie reprend.**
+  - Le bandeau de Marie dit que le projet compte avec les jours portés par le prêt de Paul ; ouverte au clavier, sa liste « Dates portées par ce prêt » montre J+1, J+2 et J+3.
+  - Son centre de rappels dit « dans 3 jours de travail » : J, J+4 et J+5 comptent (`workdaysLeft`), donc `after` vaut 2 et la ligne n'est ni « demain » ni « au prochain jour de travail » (`compute.ts:62-64`, `reminders-model.ts:43-50`).
+  - La carte est « proche » : 2 jours de travail après aujourd'hui, au plus 3 (`SOON_DAYS`, `compute.ts:17` ; `DEFAULT_BOARD_LEAD`, `board-cards.ts:23`). Avec les seuls jours de Marie, on compte 6 jours, dont 5 après aujourd'hui : la carte n'est pas proche.
+  - Ces nombres sont recomptés au journal d'après le calendrier posé.
+- **Marie rend, Paul reprend la mise à jour.** Son compte est inchangé.
+
+**Essais existants rendus faux**, relevés au journal avant toute modification (uniquement ces assertions).
+- `tests/integration/f3-donner.test.ts`
+  - `:52-53` : l'empreinte de la base exclut aussi la table de copie, et une assertion propre dit la copie écrite.
+  - `:81-82` : même corps hors `workcal_project_copies`, comparé par les tables collectées (le don porte la copie, l'enregistrement la table vide).
+- `tests/integration/cal-workcal-portees.test.ts` : uniquement `:46` (portée projet de la copie), en I1-2 ; `:22`, `:45` et `:47-55` restent vrais.
+- `tests/integration/cal-workcal-api.test.ts` : `:145-146`, la liste `naming` et l'expression régulière du lecteur unique.
+- `tests/integration/cal-rythme-equipe-api.test.ts` : `:192`, l'entrée `workcal.0004_project_copies` (CAL-k est intégré : le passage relève de ce chantier), en I1-2.
+- `tests/unit/migrations-frozen.test.ts` : une entrée, en I1-2.
+
+Tout autre essai rendu rouge est relevé au journal et donne lieu à une Demande. Il n'est jamais modifié en silence.
+
+#### Étape 2 : construction, un commit par point, dans cet ordre
+
+- (a) Le contrat `workcal.ts` (`carried`, schéma strict exporté de la copie, commentaire de `project`). La migration, son entrée dans `migrations-frozen` et la déclaration dans `workcal/index.ts` sont faites à l'étape I1 (I1-2 et I1-4a).
+- (b) `src/core/domain/workcal-lent.ts` : `namesInProject` (six sources), `buildLentCopy`, `parseLentCopy`, `lentCopySummary`, `calendarsForProject`.
+- (c) `workcal/read.ts` : `readCalendars` et `readCalendarOf` avec `projectId` (`people` vide pour un projet tenu par un prêt), `carried`, `carriedStateOf`, la règle « tenu par un prêt » hors équipe et hors reprise sans accord.
+- (d) `workcal/lent.ts` : `prepareLentCopy` et `previewLentCopy`.
+- (e) Partage : `select.ts` (`LENT_COPY_TABLES`, `commonStateTables`, `fileTables`), `service.ts` (`fileTables` après la collecte, `commonStateTables` à `:308`, commentaire de `FabricateInput.relay`), `update.ts` (`commonStateTables` à `:120`), `shared.ts` (`prepare`), `relay.ts` (`giveProject`, `givePreview`, `listRelays`), le contrat `projectfile.ts`, les deux exceptions de `check-boundaries.mjs`. Après ce point, les essais 6b passent au vert (I1 est déjà là) : constat au journal.
+- (f) Consommateurs du serveur : `rules/service.ts`, `finance/service.ts`.
+- (g) Consommateurs de l'écran : `renderer/api/workcal.ts`, `use-due-rules.ts`, `rules-due.ts`, `communications/data.ts`, `use-automations.ts`, `use-open-repeats.ts`, `compute.ts`, `reminders/data.ts`, `reminders-model.ts`.
+- (h) Écrans du partage : `relay-messages.ts`, `GivePanel.tsx`, `RelayBanner.tsx` (phrase et liste des dates portées).
+- (i) `anonymize.ts`, seulement après l'intégration de SM-11 ; sinon Demande I3.
+- (j) Essais existants rendus faux.
+- (k) Guide 16 et `docs/formats/POSPROJET.md`.
+- (l) Journal, Demandes et Limites du lot.
+
+#### Étape 3 : preuve
+
+1. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps`.
+2. Vitest ciblé : `cal-`, `f1a-`, `f1b-`, `f2-`, `f3`, `t9-`, `t12-echeances`, `corr-t12`, `a4-`, `tl1b-`, `t7-`, `t11-`, `communications`, `finance`, `portfolio`, `acces-fuites-charge`, `recovery-fields-inventory`, `capture-precablage`, `capture-declarations`, `sync-` (tous), `realign-`, `cal-pret-non-servie`, `extensions-station`, `ui-preferences`, `corr-ui-portee`, `documents-portees`, `connectors-`, `providers-answers`, `dossier-partage`, `doc-versions-recuperation`, `link-ends`, `code-cle-recuperation`, `migrations-frozen`, `access`, `tl2-historique-api`, `backup`.
+3. Vitest complet, par tranches. Seule la famille connue du conteneur peut échouer (OneNote et ODB absents, `formats-matrix`, `formats-pieces`).
+4. `node scripts/build.mjs`.
+5. E2e ciblés : `f1b-signature-fichier`, `f2-partage-dossier`, `f3-relais-projet`, `f3b-fin-de-pret`, `f3b-pret-confirmation`, `f3c-message-inconnu`, `f3d-retour-lecture-seule`, `partage-projet`, `cal-*`, `t12-echeances*`, `a4-rappels`, `tl1b-rappels-cartes`, `communications`, `finance`, `t11-*`, `m1-mots-refus`.
+6. **E2e complet**, avec `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`.
+
+Limites de la preuve : l'e2e n'est pas rejoué à une autre date système (`faketime` absent). Rien sous Windows (D-62). Le poste ancien est simulé par un registre de modules réduit, pas par un build d'avant (comme K1).
 
 ### Lot CAL-j : échéance du prêt en jours de travail (8 à 15 $ [H])
 
@@ -1128,7 +2141,7 @@ Règle commune : horloge figée en unitaire et en intégration, dates écrites e
 3. CAL-d : **première livraison visible de D-132 (1)**.
 4. CAL-c.
 5. CAL-e et CAL-f, en parallèle seulement à 0 recouvrement ; puis CAL-h. (CAL-e intégré, D-163 ; CAL-f et CAL-r lancés en parallèle, D-164 ; CAL-r avant CAL-g.)
-6. CAL-g après CAL-c. (CAL-g et CAL-k intégrés, D-174 ; CAL-h lancé, D-175 ; CAL-i après la voie de la condition I1.)
+6. CAL-g après CAL-c. (CAL-g et CAL-k intégrés, D-174 ; CAL-h lancé, D-175 ; CAL-i lancé, D-177, condition I1 faite dans le lot.)
 7. CAL-j après F3D et la Demande 5 ; CAL-i après Q5, CAL-c et F3D.
 8. Essai Windows de l'ensemble à la toute fin (D-62).
 
@@ -1148,6 +2161,94 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
   - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
   - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
+- **CAL-i** (lancé le 2026-11-08, D-177 ; condition I1 remplie par le passage nominatif d'ORCH, D-177, en autonomie D-147 ; passages accordés par ORCH, annonces P-6 écrites dans le commit de lancement D-177) :
+  - **Fonction au registre.** `CAL.pret-jours` (UC-42, UC-15, UC-16, UC-18, UC-36, UC-03), inscrite par ORCH avant le lancement.
+  - **Annonces P-6.**
+    - COORD : F1A, F2, F3, F3B et F3D clos ; T12 clos ; A4 et TL1B clos ; `check-boundaries.mjs` ; contrat `projectfile` ; `POSPROJET.md`.
+    - R : CH-40.
+    - SAV.
+    - S.
+    - SM-11 (relance 1) : `migrations-frozen` en simultané, entrée `workcal.0004` écrite dès I1-2 ; ordre de passage pour `anonymize.ts`.
+    - CAL-h : aucun fichier commun ; reprise H1 par ORCH.
+    - SD et K (écrites par ORCH ; sessions sans activité, D-147) : la réponse d'ORCH sur `projectfile.give` ; le passage I1 (`station.ts`, `realign.ts`, uniquement), son ordre et ses essais.
+    - COORD (`types.ts`) : le passage I1, commit de contrat seul en I1-1.
+  - **Étape 1a, Demande 6** (F1A clos, passage COORD) :
+    - `src/backend/modules/projectfile/select.ts` (uniquement `classifyTables`) ;
+    - `tests/unit/f1a-classement-tables.test.ts` (uniquement deux essais neufs, et l'ajout de `workcal_project_copies` à la liste des tables reprises de `:32`, fait en I1-2).
+  - **Condition I1** (étape I1 ; passage nominatif d'ORCH, D-177, en autonomie D-147 ; annonces P-6 à SD, K et COORD écrites par ORCH ; la fonction reste à K, `UC42.replication-partielle`, `REGISTRE_RESPONSABILITES.md:532`) :
+    - `src/backend/modules/types.ts` (**uniquement** le champ facultatif `unservedTables` de `ReplicationDeclaration` (`:288`) et son commentaire, et la phrase de `TableScope` (`:405`) ; COORD) ;
+    - `src/backend/modules/sync/station.ts` (**uniquement** : `stationDataOf` (`:27-40`), qui rend aussi `unservedTables` sans rien changer à `tables` ; dans `removeStationData` (`:123-198`), le contrôle du nom de ces tables et leur vidage dans la même transaction, après les tables propres au poste ; le commentaire d'en-tête `:1-7` ; SD et K) ;
+    - `src/backend/modules/sync/realign.ts` (**uniquement** la boucle de l'étape 6 (`:1085-1111`), qui parcourt aussi `unservedTables`, et son commentaire ; jamais le filtre `project_id` (`:1094-1099`), le contrôle des clés étrangères (`:1127-1153`) ni l'audit de portée (`:1241-1272`) ; SD et K) ;
+    - `tests/unit/cal-pret-non-servie.test.ts` (neuf).
+  - **Jours de travail** (ce chantier ; titulaire unique pendant le lot) :
+    - `src/core/contracts/api/workcal.ts` (uniquement : `WorkcalState.carried` facultatif et son type, le commentaire de `project`, le schéma strict exporté de la copie ; `workcal.get` garde `noParams`) ;
+    - `src/core/domain/workcal-lent.ts` (neuf) ;
+    - `src/backend/modules/workcal/migrations.ts` (uniquement `workcal.0004_project_copies`) ;
+    - `src/backend/modules/workcal/index.ts` (uniquement la déclaration de `workcal_project_copies` : portée projet directe en I1-2, `unservedTables` en I1-4a, **jamais** dans `replicatedTables` ; et son commentaire) ;
+    - `src/backend/modules/workcal/read.ts` ;
+    - `src/backend/modules/workcal/service.ts` (uniquement `get`, et seulement si `readWorkcal` ne suffit pas) ;
+    - `src/backend/modules/workcal/lent.ts` (neuf ; seul écrivain propre de la table) ;
+    - `src/renderer/api/workcal.ts` (uniquement `loadCalendarsFor`, avec le paramètre facultatif `projectId`, et la fonction neuve `loadCalendarsByProject`).
+  - **Consommateurs** :
+    - `src/backend/modules/rules/service.ts` (uniquement l'appel de `readCalendarOf` dans `claimFired`, `:389` ; T12 clos, COORD) ;
+    - `src/backend/modules/finance/service.ts` (uniquement `workDays()`, avec le projet, et son appel dans `workload()` ; R, CH-40) ;
+    - `src/renderer/features/projects/views/use-due-rules.ts` (uniquement `readCalendars`, `:59`) ;
+    - `src/renderer/features/projects/views/rules-due.ts` (uniquement l'appel de repli, `:320`) ;
+    - `src/core/reminders/compute.ts` (uniquement `ReminderProject.calendarOf` et son usage dans `computeReminders` ; A4 clos, COORD) ;
+    - `src/renderer/features/reminders/data.ts` (uniquement la lecture par `loadCalendarsByProject`, le calendrier par projet tenu par un prêt et les champs facultatifs de `Skipped` ; COORD) ;
+    - `src/renderer/features/reminders/reminders-model.ts` (uniquement les champs facultatifs `carried` et `carriedUnread` de `Skipped` et leurs lignes dans `skippedMessages` ; jamais `WORKDAYS_NOTE`, `SETTINGS_NOTE` ni `lineDueLabel` ; COORD) ;
+    - `src/renderer/features/communications/data.ts` (uniquement `:54-55` et la dépendance de la requête ; COORD) ;
+    - `src/renderer/features/projects/views/use-automations.ts` (uniquement `loadDueDays`, avec le paramètre `projectId`, et son appel dans `boardWithDays`, `:170-176`) ;
+    - `src/renderer/features/projects/views/use-open-repeats.ts` (uniquement les deux appels de `loadDueDays`, `:131` et `:202`).
+  - **Partage** (F1A, F2, F3, F3B et F3D clos ; passage COORD) :
+    - `src/backend/modules/projectfile/select.ts` (en plus de l'étape 1a, uniquement la carte nommée `LENT_COPY_TABLES` et ses deux fonctions pures `commonStateTables` et `fileTables` ; jamais `collectProject`) ;
+    - `src/backend/modules/projectfile/service.ts` (uniquement : l'appel de `fileTables` juste après `collectProject`, `:257` ; `commonStateTables` dans le calcul de `common`, `:308` ; le commentaire de `FabricateInput.relay`, `:231`) ;
+    - `src/backend/modules/projectfile/update.ts` (uniquement `commonStateTables` dans le calcul de `here.rows`, `:120`) ;
+    - `src/backend/modules/projectfile/relay.ts` (uniquement : `giveProject`, pour le crochet `prepare` ; `givePreview`, pour le champ `workdays` ; `listRelays`, pour le champ `workdays` d'une ligne tenue par un prêt ; jamais `todayOf`, `judgeUntil` ni le calcul de l'échéance) ;
+    - `src/backend/modules/projectfile/shared.ts` (uniquement le crochet facultatif `prepare` de `DepositRelay`, son appel à la fin des contrôles passés à `fabricateProjectFile`, et l'appel du retour arrière sur tout échec qui suit) ;
+    - `src/core/contracts/api/projectfile.ts` (uniquement `ProjectFileGivePreview.workdays` et `ProjectRelayView.workdays`, facultatifs) ;
+    - `src/renderer/features/sharing/relay-messages.ts` (uniquement le second argument de `givePreviewView`, avec la ligne et la liste des dates, la fonction neuve `relayWorkdaysLine` et les phrases de la liste des dates portées ; jamais `relayBannerText`) ;
+    - `src/renderer/features/sharing/GivePanel.tsx` (uniquement l'argument prêt ou don passé à `givePreviewView` et le rendu de la liste repliable des dates) ;
+    - `src/renderer/features/sharing/RelayBanner.tsx` (uniquement un élément qui affiche `relayWorkdaysLine`, la liste repliable en lecture seule des dates portées et sa lecture par `loadCalendarsByProject`) ;
+    - `scripts/check-boundaries.mjs` (uniquement deux exceptions nominatives : `backend/modules/projectfile/relay.ts → backend/modules/workcal/lent.ts` pour `prepareLentCopy` et `previewLentCopy`, et `backend/modules/projectfile/relay.ts → backend/modules/workcal/read.ts` pour `carriedStateOf` ; COORD) ;
+    - `docs/formats/POSPROJET.md` (uniquement une phrase à `:39` et une à `:99` ; COORD).
+  - **Sauvegarde** (SAV ; seulement après l'intégration de SM-11, ordre de passage écrit ; sinon Demande I3) :
+    - `src/backend/modules/backup/anonymize.ts` (uniquement l'entrée `workcal_project_copies` de `PERSON_NAME_TABLE_COLUMNS` et un bloc par forme exacte sur le modèle de `:233-238`).
+  - **Guide** (S) :
+    - `docs/guide/16-partage-de-projet.md` (uniquement « Donner un projet », « Reprendre », « Rendre le projet » et « Pendant votre absence », `:99-145` ; « Limites connues », `:280-330`).
+  - **Essais neufs** :
+    - `tests/unit/cal-pret-copie.test.ts` ;
+    - `tests/integration/cal-pret-jours.test.ts` ;
+    - `tests/integration/cal-pret-fichier.test.ts` ;
+    - `tests/integration/cal-pret-fuites.test.ts` (essais 1 à 5, 6a, 6b et 7) ;
+    - `tests/unit-web/cal-pret-ecrans.test.ts` ;
+    - `tests/e2e/cal-pret-jours.spec.ts`.
+  - **Essais existants** (uniquement les assertions rendues fausses, relevées au journal avant modification) :
+    - `tests/integration/f3-donner.test.ts` (`:52-53`, `:81-82`) ;
+    - `tests/integration/cal-workcal-portees.test.ts` (**uniquement** l'attendu de `tableScopes` de `:46` et un essai neuf pour la table de copie ; `:22`, `:45` et `:47-55` inchangés) ;
+    - `tests/integration/cal-workcal-api.test.ts` (uniquement la liste `naming` de `:145` et l'expression régulière de `:146`) ;
+    - `tests/integration/cal-rythme-equipe-api.test.ts` (uniquement l'entrée `workcal.0004_project_copies` dans la liste de `:192`) ;
+    - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0004_project_copies` après `:308` ; passage simultané avec SM-11, entrées disjointes).
+  - **Fiche** :
+    - `docs/chantiers/CAL-JOURS-DE-TRAVAIL.md` (uniquement « Journal du lot CAL-i », « Demandes du lot CAL-i » et « Limites du lot CAL-i »).
+  - **Demandes prévues, à inscrire dans « Demandes du lot CAL-i »** :
+    - I1 (faite par CAL-i sous passage nominatif d'ORCH, D-177 ; titulaire de la fonction : K) : `workcal_project_copies` déclarée `unservedTables`, jamais servie par le point, reportée au réalignement ; inscrite au journal comme faite, avec les rouges et les verts constatés ;
+    - I2 : retirée (la reprise des lecteurs de CAL-h est la Demande H1, titulaire ORCH) ;
+    - I3 (ORCH, à l'intégration) : `anonymize.ts`, si SM-11 n'est pas intégré à temps ;
+    - I4 (ORCH, après SM-11 ; réponse écrite par ORCH dans l'annonce P-6, SD et K sans session, D-147) : raison de `projectfile.give` dans `recovery-fields.ts` ;
+    - I5 (question au propriétaire) : charge partagée d'un projet emprunté ;
+    - I6 (ORCH, à l'intégration) : `docs/exploitation/POINT_SYNCHRONISATION.md:159-160`, les dates portées par un prêt dans la liste de ce que contient l'archive déposée.
+  - **Non attribués** (tout besoin d'y toucher passe par une Demande) :
+    - fichier du projet : src/backend/modules/projectfile/verify.ts, src/backend/modules/projectfile/apply.ts, src/backend/modules/projectfile/take.ts, src/backend/modules/projectfile/lent-guard.ts, src/backend/modules/projectfile/end-notices.ts, src/core/contracts/project-file.ts ;
+    - domaine des jours : src/core/domain/workcal-resolve.ts, src/core/domain/workdays.ts, src/core/domain/public-holidays.ts ;
+    - prêt et CAL-j : src/core/domain/project-relay.ts, src/core/domain/relay-text.ts, src/core/domain/relay-guard.ts ;
+    - synchronisation et droits : src/backend/modules/sync (tout le dossier, dont recovery-fields.ts, concordance.ts, scopes.ts, reduced.ts, recovery.ts, index.ts, service.ts ; **sauf** station.ts et realign.ts, sous-bloc « Condition I1 », uniquement ce qui y est écrit), src/backend/sync-server (tout le dossier), src/backend/modules/access (tout le dossier), src/core/access/catalog.ts ;
+    - listes et essais gardés, restés vrais : tests/unit/access.test.ts, tests/integration/f3b-garde-inventaire.test.ts, tests/integration/f3b-sans-effet.test.ts, tests/integration/f3-mise-a-jour.test.ts, tests/integration/f3-gardes-usage.test.ts, tests/integration/f3-retour-montage.ts, tests/integration/f1a-sans-migration.test.ts, tests/integration/f2-sans-migration.test.ts, tests/integration/sync-portees-coordination.test.ts, tests/unit/capture-declarations.test.ts, tests/unit/cal-resolution.test.ts, tests/unit-web/f3-ecrans.test.ts, tests/unit-web/f3d-ecrans.test.ts, tests/unit-web/cal-rappels-ecrans.test.ts, tests/unit-web/a4-rappels-centre.test.ts, tests/e2e/m1-mots-refus.spec.ts, tests/e2e/cal-rappels-jours.spec.ts, tests/e2e/f3-relais-projet.spec.ts, tests/e2e/f3d-retour-lecture-seule.spec.ts, tests/e2e/f3b-pret-confirmation.spec.ts, tests/unit/sync-portees.test.ts, tests/integration/sync-portees-declarees.test.ts, tests/integration/documents-portees.test.ts, tests/integration/extensions-station.test.ts, tests/integration/sync-retrait-declencheurs.test.ts, tests/unit/realign-report.test.ts, tests/integration/sync-realign.test.ts, tests/integration/ui-preferences.test.ts ;
+    - écrans voisins : src/renderer/features/workdays (tout le dossier), src/renderer/features/sharing/OpenProjectPanel.tsx, src/renderer/features/sharing/sharing-messages.ts, src/renderer/components/ExportProjectPanel.tsx, src/renderer/features/reminders/ReminderCenter.tsx, src/renderer/shell/board-reminder.ts, src/core/reminders/board-cards.ts, src/renderer/features/reminders/board-cards-model.ts, src/renderer/features/projects/views/automation-run.ts, src/renderer/features/projects/views/automation-open.ts ;
+    - CAL-g, intégré : src/backend/modules/portfolio/service.ts, src/core/portfolio/workload.ts, src/core/finance/workload.ts, src/core/finance/config.ts, src/renderer/features/finance/WorkloadTab.tsx, src/renderer/features/portfolio/WorkloadPanel.tsx ;
+    - CAL-h, actif (repris seulement par H1, ORCH) : src/core/domain/workday-spans.ts, src/core/domain/timeline-scale.ts, src/core/contracts/api/planning.ts, src/backend/modules/planning/index.ts, src/backend/modules/planning/service.ts, src/core/contracts/api/index.ts, src/backend/modules/registry.ts, src/core/access/catalog.ts (entrée planning.workdays), src/backend/modules/access/service.ts, src/renderer/features/projects/views/use-plan-days.ts, src/renderer/features/projects/views/timeline-days.css, src/renderer/features/projects/views/TimelineView.tsx, src/renderer/features/projects/views/timeline-messages.ts, src/renderer/features/projects/BaselinesTab.tsx, src/renderer/features/projects/views/use-due-repeat.ts, src/renderer/features/projects/views/automation-due-messages.ts, src/renderer/features/workdays/people-workdays-messages.ts (COPY_NOTE), docs/guide/04-projets-vues.md, docs/guide/05-phases-jalons.md, docs/guide/13-comptes-equipe.md, tests/unit/t8-planning-domaine.test.ts, tests/e2e/baselines.spec.ts, tests/unit-web/pil-boutons-droits.test.ts, et ses essais neufs cal-planning-*, cal-references-jours, cal-echeance-repetee-jours ;
+    - SM-11, en relance 1 (D-176) : src/core/contracts/api/core.ts, src/core/contracts/entities.ts, src/backend/api/dispatcher.ts, src/core/journal/action-labels.ts, src/backend/modules/projectfile/verify.ts (`:316`) ; SM-11 écrit aussi tests/unit/migrations-frozen.test.ts (entrée `core.0014`, passage simultané), src/backend/modules/backup/anonymize.ts (ordre de passage) et src/backend/modules/sync/recovery-fields.ts (Demande I4) ;
+    - documents d'ORCH et guides voisins : docs/CONTRACTS.md (ORCH à l'intégration, avec la dérogation à la règle 2 et la règle `unservedTables` du §9.1), docs/exploitation/POINT_SYNCHRONISATION.md (Demande I6), docs/USE_CASES.md, docs/STATUS.md, docs/DECISIONS.md, docs/chantiers/controle/REGISTRE_RESPONSABILITES.md.
 - **CAL-h** (lancé le 2026-11-08, D-175 ; passages accordés par ORCH, annonces P-6 écrites à COORD, U, R, PIL, K, IDENTITE, UC08, S et SM-11 ; l'exception de `scripts/check-boundaries.mjs` est écrite par ORCH dans le commit de lancement) :
   - **noyau (ce chantier)**, nouveau : `src/core/domain/workday-spans.ts` (`planningSpan`, `nonWorkingSpans`, `planningDays`, la réduction aux éléments lus, `workdayGap` ; aucun nom de T8) ;
   - **noyau du Planning** : `src/core/domain/timeline-scale.ts` (uniquement : `Graduation.weekend` remplacé par `off`, le paramètre facultatif de calendrier de `graduations`, le placement des plages en pixels ; n'importe que `./dates`, `./workdays` et `./workday-spans` ; T8 clos, COORD) ;
@@ -1313,7 +2414,7 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/renderer/styles.css` (une règle ; U) ;
   - `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts` et `src/renderer/features/projects/BaselinesTab.tsx` (**R**, CH-40 ; passage de PIL) ;
   - `scripts/check-boundaries.mjs` (COORD).
-- **CAL-i**, passage à annoncer, non encore annoncé : `src/backend/modules/projectfile/select.ts` et `verify.ts` (F1A) ; l'écrivain de la copie (F3, F3D) ; l'écran « Voir ce qui voyage » (F3, F3D) ; essais `cal-pret-*`.
+- **CAL-i** : attribué au lancement (D-177), voir « Fichiers attribués » ; liste prévue d’origine : `src/backend/modules/projectfile/select.ts` et `verify.ts` (F1A) ; l'écrivain de la copie (F3, F3D) ; l'écran « Voir ce qui voyage » (F3, F3D) ; essais `cal-pret-*`.
 - **CAL-j**, passage à annoncer, non encore annoncé : `src/core/domain/project-relay.ts`, `relay-text.ts` et `relay-guard.ts` (F3, F3B ; F3D) ; `src/backend/modules/projectfile/relay.ts` (titulaire du prêt) ; `scripts/check-boundaries.mjs` ; les essais et e2e relevés.
 
 ## Relance 1 de CAL-c (D-156, 2026-11-04)
@@ -1597,6 +2698,10 @@ Journal de la relance (une ligne par point) :
 
 (Une ligne par étape.)
 
+### Journal du lot CAL-i (session `claude/cal-i-pret-jours` ; n'écrire qu'ici)
+
+(Une ligne par étape.)
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
@@ -1675,6 +2780,10 @@ Journal de la relance (une ligne par point) :
 ### Demandes du lot CAL-h (numérotées H1, H2…)
 
 - **H1 (titulaire unique : ORCH, à l'intégration du second de CAL-h et CAL-i)** : reprise du projet emprunté par les lecteurs de CAL-h ; texte et ordre de passage dans « Décisions d'ORCH avant CAL-h ». Le lot ne la fait pas.
+
+### Demandes du lot CAL-i (numérotées I1, I3…)
+
+(À inscrire par le lot : I1 — faite dans le lot sous passage nominatif d'ORCH, D-177 —, I3 à I6 ; I2 retirée, voir H1.)
 
 ## Limites
 
@@ -1790,6 +2899,10 @@ Journal de la relance (une ligne par point) :
 ### Limites du lot CAL-h
 
 (À écrire par le lot, dont la limite (f) : projet emprunté compté avec les jours de l'emprunteur jusqu'à la reprise H1.)
+
+### Limites du lot CAL-i
+
+(À écrire par le lot.)
 
 ## Règles de travail
 
