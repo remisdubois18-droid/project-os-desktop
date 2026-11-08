@@ -118,8 +118,11 @@ describe('CAL-f — les mots (jours de travail) et la phrase de transition', () 
     expect(R.REPEATS_HELP).toContain('Les dates des répétitions restent comptées en jours du calendrier ; l’échéance « N jours après » compte les jours de travail.');
   });
   it('les écrans des jours de travail ajoutent les boutons d’échéance', () => {
-    expect(TEAM_PHRASE).toBe('Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance et la charge comptent ces jours ; les autres nombres suivront.');
+    expect(TEAM_PHRASE).toBe('Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, la charge et le planning comptent ces jours ; les autres nombres suivront.');
     expect(ONLY_RECORDED_NOTE).toContain('seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance');
+    // CAL-h, à l'intégration : le planning compte ces jours (les barres dont la personne est responsable).
+    expect(ONLY_RECORDED_NOTE).toContain('la charge (dont vous êtes la ressource) et le planning (les barres dont vous êtes le responsable)');
+    expect(ONLY_RECORDED_NOTE).not.toContain('le planning et les autres alertes ne les utilisent pas encore');
   });
 });
 

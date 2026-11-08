@@ -63,6 +63,9 @@ const TABS: { key: EditorTab; label: string }[] = [
 /** Erreur d'API dont les problèmes détaillés sont traduits : un enregistrement refusé ne montre jamais de message zod en anglais. */
 const inFrench = (e: ApiError): ApiError => new ApiError(e.code, e.message, translateDetails(e.details));
 
+/** Enregistrement refusé avant un archivage : la fenêtre d'archivage dit que rien n'est archivé, puis la raison (problèmes gardés). */
+const notArchived = (e: ApiError): ApiError => new ApiError(e.code, `Le brouillon n’a pas pu être enregistré : il n’est pas archivé. ${e.message}`, e.details);
+
 function safeSimulate(def: MethodDefinition): SimulationReport | null {
   try {
     return simulateMethod(def);
@@ -313,14 +316,19 @@ export function DraftEditor({
     }
   };
 
-  const save = async (base: string | null = baseChecksum): Promise<boolean> => {
+  /**
+   * Enregistre le brouillon. Un refus (autre qu'un conflit) va à `report` : le bandeau de l'éditeur, ou la fenêtre d'archivage
+   * pour « Enregistrer puis archiver » (jamais d'échec caché sous elle). Un conflit ferme la publication et l'archivage avant
+   * d'ouvrir le choix « Brouillon modifié ailleurs » : jamais deux fenêtres l'une sous l'autre.
+   */
+  const save = async (base: string | null = baseChecksum, report: (e: ApiError) => void = setError): Promise<boolean> => {
     setBusy(true);
     setError(null);
     setConflictError(null);
     try {
       const r = await writeDraft({ key: methodKey, version, definition: def, ...(base ? { baseChecksum: base } : {}) });
       if (!r) {
-        setError(Object.assign(new Error('Enregistrer ce brouillon n’est pas permis à ce compte.'), { code: 'FORBIDDEN' }) as ApiError);
+        report(Object.assign(new Error('Enregistrer ce brouillon n’est pas permis à ce compte.'), { code: 'FORBIDDEN' }) as ApiError);
         return false;
       }
       setSaved(canonicalJson(r.definition));
@@ -333,9 +341,10 @@ export function DraftEditor({
       const err = inFrench(toApiError(e));
       if (err.code === 'CONFLICT') {
         setPublishing(false);
+        setArchiving(false);
         await openConflict();
       } else if (conflict) setConflictError(err);
-      else setError(err);
+      else report(err);
       return false;
     } finally {
       setBusy(false);
@@ -469,7 +478,8 @@ export function DraftEditor({
         return;
       }
       // « Enregistrer puis archiver » : l'état enregistré devient celui qu'on archive. Sinon, l'état déjà enregistré (la fenêtre l'a dit).
-      if (afterSave && !(await save())) return;
+      // Enregistrement refusé : la fenêtre le dit et rien n'est archivé ; conflit : elle se ferme et le choix s'ouvre (voir `save`).
+      if (afterSave && !(await save(baseChecksum, (e) => setArchiveError(notArchived(e))))) return;
       const checksum = (afterSave ? savedChecksumRef.current : null) ?? baseChecksum ?? (await call('methods.get', { key: methodKey, version })).checksum;
       await callFor(decision.account, 'methods.archiveDraft', { key: methodKey, version, checksum, ...(methodUid ? { methodUid } : {}), ...(reason ? { reason } : {}) });
       toast.success('Brouillon archivé');
