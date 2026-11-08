@@ -110,7 +110,7 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await dialog.getByRole('button', { name: 'Désactiver' }).click();
   await expect(dialog).toBeHidden();
   await expect(detail).toContainText('Désactivée');
-  await expect(detail).toContainText('Dépréciée');
+  await expect(detail).toContainText('Archivée');
   await expect(detail).toContainText('Archivé');
   w = await wizard(page);
   await expect(w.getByRole('radio', { name: /Méthode simple/ })).toBeVisible();
