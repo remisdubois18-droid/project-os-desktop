@@ -252,9 +252,11 @@ function MilestoneSummary({ def, milestone, inPhase, title }: { def: MethodDefin
   );
 }
 
-/** « Publiée le ‹date› par ‹nom› », « Brouillon créé le ‹date› par ‹nom› », « Fournie avec Project OS » (méthode fournie). */
+/** « Publiée le ‹date› par ‹nom› », « Brouillon créé le ‹date› par ‹nom› », « Fournie avec Project OS » (méthode fournie), « Ajoutée à cet espace le ‹date› » (importée : jamais de nom). */
 export function versionAuthorship(record: MethodVersionRecord): string {
   if (record.origin === 'builtin') return 'Fournie avec Project OS';
+  // Importée ou prête à l'emploi : la personne qui l'a ajoutée n'en est ni l'auteur ni celle qui l'a publiée (constat 11).
+  if (record.origin === 'imported') return `Ajoutée à cet espace le ${formatDateTime(record.publishedAt ?? record.createdAt)}`;
   if (record.publishedAt) return `Publiée le ${formatDateTime(record.publishedAt)}${record.publishedBy ? ` par ${record.publishedBy}` : ''}`;
   return `Brouillon créé le ${formatDateTime(record.createdAt)}${record.createdBy ? ` par ${record.createdBy}` : ''}`;
 }

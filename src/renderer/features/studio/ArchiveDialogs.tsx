@@ -77,14 +77,20 @@ export function ArchiveDraftDialog({
   version,
   busy,
   error,
+  unsaved = false,
   onConfirm,
+  onSaveAndConfirm,
   onClose,
 }: {
   name: string;
   version: string;
   busy: boolean;
   error: ApiError | null;
+  /** Le brouillon affiché a des modifications non enregistrées : seule sa dernière version enregistrée est archivée (constat 12). */
+  unsaved?: boolean;
   onConfirm: (reason: string) => void;
+  /** Enregistre d'abord, puis archive l'état enregistré (proposé seulement avec `unsaved`). */
+  onSaveAndConfirm?: (reason: string) => void;
   onClose: () => void;
 }) {
   const [reason, setReason] = useState('');
@@ -95,6 +101,11 @@ export function ArchiveDraftDialog({
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
+          {unsaved && onSaveAndConfirm && (
+            <Button disabled={busy} onClick={() => onSaveAndConfirm(reason.trim())}>
+              Enregistrer puis archiver
+            </Button>
+          )}
           <Button variant="primary" disabled={busy} onClick={() => onConfirm(reason.trim())}>
             Archiver le brouillon
           </Button>
@@ -105,6 +116,11 @@ export function ArchiveDraftDialog({
       <p>
         Le brouillon quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons archivés ». Les versions publiées ne sont pas touchées.
       </p>
+      {unsaved && (
+        <p role="note">
+          Les modifications non enregistrées ne seront pas gardées : seule la dernière version enregistrée est archivée. « Enregistrer puis archiver » les garde.
+        </p>
+      )}
       <FormField label="Motif (facultatif)" htmlFor="archive-draft-reason" hint="Enregistré avec votre nom et la date dans le journal.">
         <textarea id="archive-draft-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormField>

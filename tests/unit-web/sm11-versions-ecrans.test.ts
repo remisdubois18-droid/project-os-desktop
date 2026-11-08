@@ -191,7 +191,7 @@ describe('abandon devenu archivage', () => {
   it('plus aucun deleteDraft dans les écrans ; le catalogue relit l’empreinte avant d’archiver', () => {
     for (const [file, source] of [['StudioPage', studioPageSource], ['DraftEditor', draftEditorSource], ['ArchiveDialogs', archiveSource]] as const) expect(source, file).not.toContain('methods.deleteDraft');
     expect(studioPageSource).toMatch(/call\('methods\.get', \{ key: m\.key, version: m\.version \}\)[\s\S]*archiveDraft/);
-    expect(draftEditorSource).toMatch(/checksum, \.\.\.\(reason \? \{ reason \} : \{\}\)/);
+    expect(draftEditorSource).toMatch(/checksum, \.\.\.\(methodUid \? \{ methodUid \} : \{\}\), \.\.\.\(reason \? \{ reason \} : \{\}\)/);
   });
   it('aucun ancien libellé (« Déprécier », « Dépréciée », « Remettre en service », « Abandonner », « mettre de côté », « (s) ») sur ces écrans', () => {
     for (const [file, source] of [
