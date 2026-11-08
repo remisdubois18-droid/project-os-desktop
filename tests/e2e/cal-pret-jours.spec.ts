@@ -81,7 +81,7 @@ test('un projet prêté se compte avec les jours portés par le prêt : dates mo
   mkdirSync(share, { recursive: true });
   const today = isoToday();
   const year = Number(today.slice(0, 4));
-  const [j1, j2, j3, j5, j20] = [1, 2, 3, 5, 20].map((n) => addDays(today, n)) as string[];
+  const [j1, j2, j3, j5, j20] = [1, 2, 3, 5, 20].map((n) => addDays(today, n)) as [string, string, string, string, string];
   const paul = await launch(paulBox);
   const marie = await launch(marieBox);
   try {

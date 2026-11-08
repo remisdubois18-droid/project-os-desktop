@@ -286,3 +286,41 @@ describe('CAL-i : `rule.claimFired` chez Marie (projet libre à tableau)', () =>
     await expect(claim()).rejects.toMatchObject({ code: 'IMMUTABLE' });
   });
 });
+
+describe('CAL-i : copie réécrite ou retirée chez le prêteur pendant un retour attendu (parcours de f3-gardes-usage)', () => {
+  async function marieReturnsAfterPaulReclaimed(secondGift: 'lend' | 'transfer'): Promise<void> {
+    kit = await relayKit({ lea: true, start: '2026-08-01T09:00:00.000Z' });
+    await paulSetsDays();
+    const g1 = await lend();
+    setDay(kit, '2026-08-02');
+    await takeAt(pathIn(kit, g1), kit.marie);
+    await call(kit.paul.app, 'projectfile.reclaim', { projectId: P(), motive: 'Marie est absente' });
+    // Paul ferme le jeudi 24 décembre (déjà fermé) et le 31 : la copie sera remplacée (prêt à Léa) ou retirée (don définitif à Léa).
+    await call(kit.paul.app, 'workcal.setTeam', { rhythm: MON_FRI, closed: [span('2026-12-24'), span('2026-12-31')], worked: [], alsaceMoselle: true, holidaysOff: [] });
+    const before = copies();
+    await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Léa', until: secondGift === 'lend' ? '2026-11-25' : null });
+    const after = copies();
+    if (secondGift === 'lend') expect(after.map((c) => c.data)).not.toEqual(before.map((c) => c.data));
+    else expect(after).toEqual([]);
+    const a1 = await call(kit.marie.app, 'items.get', { id: kit.seed.items.a1 });
+    await call(kit.marie.app, 'items.update', { id: kit.seed.items.a1, rev: a1.rev, title: 'Travail de Marie' });
+    const back = await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true });
+    expect((await takeAt(pathIn(kit, back), kit.paul)).mode).toBe('updated');
+    const lines = sql<{ closed_reason: string | null }>(kit.paul, "SELECT closed_reason FROM project_relays WHERE role = 'gave' ORDER BY rowid").map((l) => l.closed_reason);
+    expect(lines).toEqual(['reclaimed', 'superseded']);
+  }
+  it('prêt à Léa (copie remplacée) : le retour de Marie est accepté (`updated`), la ligne de Léa se ferme `superseded`', () => marieReturnsAfterPaulReclaimed('lend'));
+  it('don définitif à Léa (copie retirée) : le retour de Marie est accepté de même', () => marieReturnsAfterPaulReclaimed('transfer'));
+});
+
+describe('CAL-i : `isTeamSpace` et le lecteur serveur s’accordent', () => {
+  it('individuel puis équipe : la même réponse des deux côtés', async () => {
+    const { isTeamSpace } = await import('../../src/backend/modules/projectfile/service');
+    const { isTeamDb } = await import('../../src/backend/modules/workcal/read');
+    kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
+    const session = kit.paul.app.requireSession();
+    expect([isTeamSpace(session), isTeamDb(session.db)]).toEqual([false, false]);
+    await call(kit.paul.app, 'access.enableTeam', { confirm: true, accountName: 'Paul' });
+    expect([isTeamSpace(kit.paul.app.requireSession()), isTeamDb(kit.paul.app.requireSession().db)]).toEqual([true, true]);
+  });
+});
