@@ -53,6 +53,19 @@ export type RhythmDay = number | { readonly day: number; readonly part?: DayPart
 /** Jours fériés d'une année (AAAA-MM-JJ), fournis par l'appelant (le domaine n'en connaît aucun). */
 export type HolidaysOfYear = (year: number) => readonly string[];
 
+/** Rythme d'une période (CAL-r) : mêmes champs que le rythme de base (`weekdays` ou `weeks` + `anchor`). */
+export interface RhythmInput {
+  readonly weekdays?: readonly number[];
+  readonly weeks?: readonly (readonly RhythmDay[])[];
+  readonly anchor?: string;
+}
+
+/** Période de rythme (CAL-r) : ce rythme vaut à partir du jour `from` (compris), jusqu'à la période suivante. */
+export interface RhythmPeriodInput extends RhythmInput {
+  /** Premier jour d'application (AAAA-MM-JJ). Avant 2000 : vaut depuis le début du calendrier. */
+  readonly from: string;
+}
+
 export interface WorkCalendarInput {
   /** Rythme d'une semaine en journées entières : 1 = lundi … 7 = dimanche. Raccourci de `weeks: [weekdays]`. */
   readonly weekdays?: readonly number[];
@@ -63,6 +76,12 @@ export interface WorkCalendarInput {
   readonly weeks?: readonly (readonly RhythmDay[])[];
   /** Lundi d'ancrage (2000 à 2999) : obligatoire pour deux semaines, interdit pour une. */
   readonly anchor?: string;
+  /**
+   * Périodes de rythme (CAL-r), dans n'importe quel ordre : chaque jour prend le rythme de la dernière période commencée au plus tard ce
+   * jour-là ; avant la première période, le rythme de base ci-dessus. À `from` égal, la dernière de la liste l'emporte. Un rythme de deux
+   * semaines garde la parité de sa propre ancre. Fermetures, jours travaillés et fériés ne dépendent pas des périodes.
+   */
+  readonly periods?: readonly RhythmPeriodInput[];
   /** Fermetures (fermeture de l'équipe, absences) : intervalles, bornes comprises. */
   readonly closed?: readonly ClosedRange[];
   /** Jours « travaillés quand même » : l'emportent sur le rythme, les fermetures et les fériés. */
@@ -78,6 +97,8 @@ export interface WorkCalendar {
   readonly weeks: readonly (readonly number[])[];
   /** Numéro de jour du lundi d'ancrage (deux semaines), sinon `null`. */
   readonly anchor: number | null;
+  /** Périodes de rythme rangées par début croissant, un seul rythme par début (CAL-r) ; vide : le rythme de base partout. */
+  readonly periods: readonly { readonly from: number; readonly weeks: readonly (readonly number[])[]; readonly anchor: number | null }[];
   readonly closed: readonly { readonly from: number; readonly to: number; readonly bits: number }[];
   readonly worked: ReadonlyMap<number, number>;
   readonly workedRanges: readonly { readonly from: number; readonly to: number; readonly bits: number }[];
@@ -110,11 +131,8 @@ function weekMask(week: readonly RhythmDay[]): number[] {
   return masks;
 }
 
-/**
- * Valide et fige un calendrier. Rythme vide, jour hors 1 à 7, partie inconnue, ancre absente (deux semaines), ancre qui n'est pas un
- * lundi, plus de deux semaines, intervalle à l'envers ou date impossible : `RangeError`.
- */
-export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
+/** Valide un rythme (base ou période) : une ou deux semaines, ancre d'un lundi pour deux semaines seulement. */
+function buildRhythm(input: RhythmInput): { weeks: readonly (readonly number[])[]; anchor: number | null } {
   if (input.weekdays !== undefined && input.weeks !== undefined) throw new RangeError('Rythme donné deux fois : weekdays ou weeks, pas les deux');
   const source = input.weeks ?? (input.weekdays !== undefined ? [input.weekdays] : undefined);
   if (!source) throw new RangeError('Rythme absent : au moins un jour de travail par semaine');
@@ -129,6 +147,25 @@ export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
   } else if (input.anchor !== undefined) {
     throw new RangeError('Rythme d’une semaine : pas d’ancre');
   }
+  return { weeks: Object.freeze(weeks), anchor };
+}
+
+/**
+ * Valide et fige un calendrier. Rythme vide, jour hors 1 à 7, partie inconnue, ancre absente (deux semaines), ancre qui n'est pas un
+ * lundi, plus de deux semaines, intervalle à l'envers ou date impossible : `RangeError`.
+ */
+export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
+  if (input.weekdays !== undefined && input.weeks !== undefined) throw new RangeError('Rythme donné deux fois : weekdays ou weeks, pas les deux');
+  const { weeks, anchor } = buildRhythm(input);
+  const byStart = new Map<number, { from: number; weeks: readonly (readonly number[])[]; anchor: number | null }>();
+  for (const p of input.periods ?? []) {
+    if (typeof p?.from !== 'string' || !isIsoDate(p.from)) throw new RangeError(`Début de période de rythme invalide : ${String(p?.from)}`);
+    // Début réel, jamais ramené à 2000 avant de ranger : deux débuts d'avant 2000 restent distincts (D-166) ; `maskAt` compare `from <= jour`,
+    // donc une période commencée avant 2000 vaut dès le 2000-01-01.
+    const from = dayNumber(p.from);
+    byStart.set(from, { from, ...buildRhythm(p) });
+  }
+  const periods = [...byStart.values()].sort((a, b) => a.from - b.from).map((p) => Object.freeze(p));
   const closed = (input.closed ?? []).map((r) => {
     const from = toDay(r.from, 'Début de fermeture');
     const to = toDay(r.to, 'Fin de fermeture');
@@ -159,16 +196,27 @@ export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
       return set;
     };
   }
-  return Object.freeze({ weeks: Object.freeze(weeks), anchor, closed: Object.freeze(closed), worked, workedRanges: Object.freeze(workedRanges), holidays });
+  return Object.freeze({ weeks: Object.freeze(weeks), anchor, periods: Object.freeze(periods), closed: Object.freeze(closed), worked, workedRanges: Object.freeze(workedRanges), holidays });
 }
 
 /** Masque des demi-journées travaillées (matin = 1, après-midi = 2). */
 function maskAt(cal: WorkCalendar, day: number): number {
-  let week = cal.weeks[0]!;
-  if (cal.anchor !== null) {
+  // Rythme en vigueur ce jour-là (CAL-r) : la dernière période commencée au plus tard ce jour, sinon le rythme de base.
+  let weeks = cal.weeks;
+  let anchor = cal.anchor;
+  for (let i = cal.periods.length - 1; i >= 0; i -= 1) {
+    const p = cal.periods[i]!;
+    if (p.from <= day) {
+      weeks = p.weeks;
+      anchor = p.anchor;
+      break;
+    }
+  }
+  let week = weeks[0]!;
+  if (anchor !== null) {
     const monday = day - weekdayIndex(day);
-    const n = Math.floor((monday - cal.anchor) / 7);
-    week = cal.weeks[((n % 2) + 2) % 2]!;
+    const n = Math.floor((monday - anchor) / 7);
+    week = weeks[((n % 2) + 2) % 2]!;
   }
   let mask = week[weekdayIndex(day)]!;
   let closedBits = 0;
