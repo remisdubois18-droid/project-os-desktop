@@ -15,10 +15,13 @@ import { createWorkCalendar } from '../../../core/domain/workdays';
 import { newId } from '../../../core/domain/ids';
 import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
-import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow } from './read';
+import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
 
 export interface SetTeamInput {
+  /** Rythme de base (CAL-k : celui d'avant la première date). */
   rhythm: WorkcalRhythm | null;
+  /** Rythmes datés (CAL-k) : absent, la liste ne change pas ; présent, elle est remplacée (valeurs absolues, retrait gardé). */
+  rhythms?: WorkcalRhythmPeriod[];
   closed: WorkcalSpan[];
   worked: WorkcalSpan[];
   alsaceMoselle: boolean;
@@ -101,11 +104,12 @@ export class WorkcalService {
   /** Jours de l'équipe : l'état complet voulu (valeurs absolues). Administrateur seul (Q8). */
   setTeam(input: SetTeamInput): WorkcalState {
     const wanted = this.validate(input);
+    const periods = input.rhythms === undefined ? null : this.validateTeamPeriods(input.rhythms);
     const rhythm = normalizeRhythm(input.rhythm);
     const rhythmText = rhythm === null ? null : JSON.stringify(rhythm);
     return this.s.tx(() => {
       const db = this.s.db;
-      const { team, days } = readTeamRows(db);
+      const { team, days, rhythms: rhythmRows } = readTeamRows(db);
       const now = this.s.now();
       const who = this.s.actor.name;
       const byId = new Map(days.map((d) => [d.id, d]));
@@ -119,10 +123,19 @@ export class WorkcalService {
         else if (row.removed_at !== null) restored.push(w);
       }
       for (const row of days) if (row.removed_at === null && !wantedIds.has(row.id)) removed.push(row);
+      // Rythmes datés (CAL-k) : seulement si la liste est envoyée ; absente, rien n'est lu ni touché.
+      const rhById = new Map(rhythmRows.map((r) => [r.id, r]));
+      const rhWanted = periods ?? [];
+      const rhWantedIds = new Set(rhWanted.map((r) => r.id));
+      const rhAdded = periods === null ? [] : rhWanted.filter((r) => !rhById.has(r.id));
+      const rhRestored = periods === null ? [] : rhWanted.filter((r) => rhById.get(r.id)?.removed_at != null);
+      const rhChanged = periods === null ? [] : rhWanted.filter((r) => rhById.get(r.id)?.removed_at === null && rhById.get(r.id)!.rhythm !== r.text);
+      const rhRemoved: TeamRhythmRow[] = periods === null ? [] : rhythmRows.filter((r) => r.removed_at === null && !rhWantedIds.has(r.id));
+      const rhChangedCount = rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length;
       const beforeRhythm = team?.rhythm ?? null;
       const beforeAlsace = team?.alsace_moselle === 1;
       const settingsChanged = !team || beforeRhythm !== rhythmText || beforeAlsace !== input.alsaceMoselle;
-      if (!settingsChanged && added.length === 0 && restored.length === 0 && removed.length === 0) return this.get();
+      if (!settingsChanged && added.length === 0 && restored.length === 0 && removed.length === 0 && rhChangedCount === 0) return this.get();
 
       if (!team) {
         db.run('INSERT INTO workcal_team (id, rhythm, alsace_moselle, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)', TEAM_ID, rhythmText, input.alsaceMoselle ? 1 : 0, now, who);
@@ -138,6 +151,9 @@ export class WorkcalService {
       }
       for (const w of restored) db.run('UPDATE workcal_team_days SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, w.id);
       for (const r of removed) db.run('UPDATE workcal_team_days SET removed_at = ?, removed_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, r.id);
+      for (const r of rhAdded) db.run('INSERT INTO workcal_team_rhythms (id, from_day, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, NULL, NULL, ?, ?)', r.id, r.from, r.text, now, who);
+      for (const r of [...rhRestored, ...rhChanged]) db.run('UPDATE workcal_team_rhythms SET rhythm = ?, removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', r.text, now, who, r.id);
+      for (const r of rhRemoved) db.run('UPDATE workcal_team_rhythms SET removed_at = ?, removed_by = ?, updated_at = ?, updated_by = ? WHERE id = ?', now, who, now, who, r.id);
 
       const changes: { field: string; before: unknown; after: unknown }[] = [];
       const rhythmWords = (t: string | null) => (t === null ? 'lundi à vendredi' : t);
@@ -148,10 +164,22 @@ export class WorkcalService {
         const after = wanted.filter((w) => w.kind === kind).map((w) => rowText(w));
         if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ field, before, after });
       }
+      // Rythmes datés, avec leurs dates (Q8) : avant / après, rien de personnel.
+      if (periods !== null && rhChangedCount > 0) {
+        const textOf = (from: string, text: string | null): string => `à partir du ${from} : ${text === null ? 'lundi à vendredi' : rhythmSummary(JSON.parse(text) as WorkcalRhythm)}`;
+        changes.push({
+          field: 'rhythms',
+          before: rhythmRows.filter((r) => r.removed_at === null).map((r) => textOf(r.from_day, r.rhythm)),
+          after: rhWanted.map((r) => textOf(r.from, r.text)),
+        });
+      }
       const lines: string[] = [];
       const label = { closed: 'fermeture', worked: 'jour travaillé', holiday_off: 'férié retiré' } as const;
       for (const w of [...added, ...restored]) lines.push(`+ ${label[w.kind]} ${rowText(w)}`);
       for (const r of removed) lines.push(`− ${label[r.kind]} ${rowText(r)}`);
+      const rhLine = (from: string, text: string | null): string => `rythme à partir du ${from} : ${text === null ? 'lundi à vendredi' : rhythmSummary(JSON.parse(text) as WorkcalRhythm)}`;
+      for (const r of [...rhAdded, ...rhRestored, ...rhChanged]) lines.push(`+ ${rhLine(r.from, r.text)}`);
+      for (const r of rhRemoved) lines.push(`− ${rhLine(r.from_day, r.rhythm)}`);
       if (!team || beforeRhythm !== rhythmText) lines.unshift(`rythme : ${rhythm === null ? 'lundi à vendredi' : rhythmSummary(rhythm)}`);
       if (changes.some((c) => c.field === 'alsaceMoselle')) lines.push(`Alsace-Moselle : ${input.alsaceMoselle ? 'oui' : 'non'}`);
       const shown = lines.slice(0, SUMMARY_MAX_ITEMS);
@@ -271,6 +299,28 @@ export class WorkcalService {
         createWorkCalendar({ weekdays: [1], workedRanges: [{ from: p.from, to: p.from }] });
         const rhythm = normalizeRhythm(p.rhythm);
         out.push({ from: p.from, text: rhythm === null ? null : JSON.stringify(rhythm) });
+      }
+    } catch (e) {
+      if (e instanceof RangeError) return refuse(`${e.message}.`.replace(/\.\.$/, '.'));
+      throw e;
+    }
+    return out;
+  }
+
+  /** Rythmes datés voulus de l'équipe (CAL-k), rangés, chacun sous sa forme canonique ; mêmes bornes et mêmes refus que pour une personne. */
+  private validateTeamPeriods(list: readonly WorkcalRhythmPeriod[]): { id: string; from: string; text: string | null }[] {
+    const refuse = (message: string): never => {
+      throw new PosError('VALIDATION', message, [{ path: 'rhythms', message }]);
+    };
+    const out: { id: string; from: string; text: string | null }[] = [];
+    const seen = new Set<string>();
+    try {
+      for (const p of [...list].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))) {
+        if (seen.has(p.from)) return refuse(`Deux rythmes commencent le même jour (${p.from}).`);
+        seen.add(p.from);
+        createWorkCalendar({ weekdays: [1], workedRanges: [{ from: p.from, to: p.from }] });
+        const rhythm = normalizeRhythm(p.rhythm);
+        out.push({ id: `r:${p.from}`, from: p.from, text: rhythm === null ? null : JSON.stringify(rhythm) });
       }
     } catch (e) {
       if (e instanceof RangeError) return refuse(`${e.message}.`.replace(/\.\.$/, '.'));
