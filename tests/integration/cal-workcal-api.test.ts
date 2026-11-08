@@ -34,7 +34,7 @@ describe('CAL-b : workcal.get', () => {
     const a = await world();
     const s = await a.call('workcal.get');
     expect(s).toEqual({
-      team: { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null },
+      team: { source: 'default', rhythm: null, rhythms: [], closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null },
       people: [],
       self: { accountId: null, name: expect.any(String), team: false, admin: true },
       project: null,
@@ -46,7 +46,7 @@ describe('CAL-b : workcal.get', () => {
   it('les tables existent ; celle des personnes reste vide (jusqu’à CAL-c)', async () => {
     const a = await world();
     const db = a.requireSession().db;
-    for (const t of ['workcal_team', 'workcal_team_days', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms']) expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBe(0);
+    for (const t of ['workcal_team', 'workcal_team_days', 'workcal_team_rhythms', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms']) expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBe(0);
     expect(db.get<{ id: string }>(`SELECT id FROM _migrations WHERE id = 'workcal.0001_init'`)).toBeDefined();
   });
 });

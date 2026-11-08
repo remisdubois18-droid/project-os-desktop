@@ -25,6 +25,7 @@ import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import type { WorkspaceSession } from '../../workspace/session';
 import { PORTFOLIO_READ, readDecider, type GuestPort, type ReadDecider } from './reads';
+import { readCalendars } from '../workcal/read';
 
 interface CapacityRow {
   resource: string;
@@ -707,7 +708,16 @@ export class PortfolioService {
     const reads = this.decider();
     const seen = this.seenProjects(cache, this.selected(cache, includeClosed), reads);
     const projects = seen.map(({ project, items }) => ({ project: project as Project, def: cache.def(project), items }));
-    return computeSharedWorkload(projects, period, this.capacities(), includeClosed);
+    return computeSharedWorkload(projects, period, this.capacities(), includeClosed, this.workDays());
+  }
+
+  /** Jours de travail de la charge (CAL-g) : lus par le serveur (`workcal/read.ts`), jamais envoyés par l'écran ; illisibles : jours du calendrier (`null`). Lire n'écrit rien. */
+  private workDays() {
+    try {
+      return { calendars: readCalendars(this.s.db), asOf: this.s.now().slice(0, 10) };
+    } catch {
+      return null;
+    }
   }
 
   capacities(): SharedCapacity[] {

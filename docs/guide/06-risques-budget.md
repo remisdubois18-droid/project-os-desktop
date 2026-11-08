@@ -48,9 +48,27 @@ une **capacité** par ressource ; une surcharge est signalée avec son calcul. L
 capacité est appliquée** : celle du projet ici ; la capacité partagée du portefeuille est rappelée sans être
 appliquée. Une capacité saisie dans une autre unité est signalée, jamais convertie.
 
+**La charge se compte en jours de travail.** La charge d’un élément est répartie entre son début et sa fin au prorata des jours de travail de sa ressource
+(une journée compte 1, une demi-journée 0,5, un jour non travaillé 0) : 10 jours du vendredi 7 au lundi 10 août se répartissent 5 et 5 en lundi-vendredi, et non
+7,5 et 2,5. Les jours qui servent sont ceux de la personne du même nom (voir « Mes jours de travail »), sinon ceux de l’équipe, sinon lundi à vendredi. L’écran
+dit, sous le nom de chaque ressource, quels jours ont servi. Les périodes (semaine du lundi au dimanche, mois) restent en jours du calendrier.
+
+**La capacité d’une période est réduite des jours non travaillés.** La capacité que vous saisissez vaut pour une période pleine, selon le rythme habituel de la
+personne. Quand la ressource ne travaille pas certains jours (jours notés, fermetures de l’équipe, jours fériés), la cellule de la période le dit — « capacité de la
+période : 3 j » pour 5 j saisis — et la surcharge se juge sur cette capacité. Une période sans aucun jour de travail a une capacité de 0 ; un jour travaillé en plus
+ne porte jamais la capacité au-dessus de celle que vous avez saisie. Un temps partiel ou un après-midi habituellement non travaillé ne réduit pas la capacité : il
+définit la période pleine.
+
+Un élément dont la ressource n’a aucun jour de travail entre le début et la fin (ou dont les dates sortent des années 2000 à 2999) est réparti en jours du
+calendrier, et une phrase le dit : sa charge n’est jamais perdue. Une date antérieure à l’an 1001 ou postérieure à 9998 (faute de frappe) ne sert pas à placer
+la charge : une phrase le dit, et la charge reste « non planifiée » si aucune autre date ne la place. Une ressource sans aucun élément compté (capacité saisie
+seule), ou dont votre compte ne lit aucun élément, ne montre que sa capacité saisie, sans la capacité de la période ni l’origine de ses jours, quel que soit le
+compte ; jamais une date.
+
 ![Charge et surcharge](images/e04-charge.webp)
 
-Limite : une ressource est un **nom libre** (champ personne) ; deux noms proches sont traités comme deux ressources.
+Limite : une ressource est un **nom libre** (champ personne) ; deux noms proches sont traités comme deux ressources. Changer des jours de travail (une fermeture, une
+absence, la case « Alsace-Moselle ») sur une date passée recompte aussi la charge et la capacité de cette période passée.
 
 ## Au tableau de bord
 

@@ -157,11 +157,27 @@ export interface WorkloadContribution {
   load: number;
 }
 
+/**
+ * D'où viennent les jours de travail qui ont servi à compter une ressource (CAL-g, D-136 Q1) : ses jours (`person`, avec son nom), ceux du
+ * projet porté (`project`), ceux de l'équipe (`team`), les jours de départ lundi à vendredi (`default`, rien de réglé) ou les jours du calendrier
+ * (`calendar`, jours de travail non lus). Jamais une date.
+ */
+export interface WorkloadDays {
+  origin: 'person' | 'project' | 'team' | 'default' | 'calendar';
+  /** Nom de la personne dont les jours ont servi, sinon `null`. */
+  person: string | null;
+}
+
 export interface WorkloadCell {
   period: string;
   load: number;
   overload: boolean;
   contributions: WorkloadContribution[];
+  /**
+   * Capacité de cette période (CAL-g, Q6 (a)) : la capacité saisie réduite des jours non travaillés de la ressource (jours notés, fermetures de l'équipe,
+   * jours fériés). **Absente tant que la période est pleine** (rien à dire) ; la surcharge se juge sur elle quand elle est présente. Jamais une date.
+   */
+  capacity?: number;
 }
 
 export interface WorkloadResource {
@@ -175,6 +191,11 @@ export interface WorkloadResource {
   /** Charge des objets sans date (non répartie). */
   unscheduled: number;
   overloadedPeriods: number;
+  /**
+   * Origine des jours de travail comptés pour cette ressource (CAL-g). Absente pour un compte qui ne lit aucun élément de la ressource (une ressource à
+   * capacité seule) : D-60 (14), D-114, Q2 (1).
+   */
+  days?: WorkloadDays;
 }
 
 /** Capacité saisie dans une autre unité ou pour une autre période que la méthode actuelle du projet (EC-26). */

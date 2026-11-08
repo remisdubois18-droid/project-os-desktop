@@ -126,7 +126,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('Alice — Semaine du 05/10/2026 : 7 j pour une capacité du projet de 5 j (dépassement de 2 j).');
   await expect(alice.locator('td[data-period="2026-10-05"]')).toContainText('surcharge');
   await expect(alice.locator('th')).toContainText('Surcharge');
-  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('au prorata des jours calendaires');
+  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('au prorata des jours de travail de la ressource');
   await shot(page, 'e04-charge');
 
   // Fermer et relancer : budget, capacité et surcharge conservés.

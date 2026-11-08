@@ -36,7 +36,7 @@ function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & 
   };
 }
 
-const TABLES = ['workcal_team', 'workcal_team_days', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms'] as const;
+const TABLES = ['workcal_team', 'workcal_team_days', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_team_rhythms'] as const;
 
 export const workcalModule: BackendModule = {
   id: 'workcal',
@@ -49,6 +49,8 @@ export const workcalModule: BackendModule = {
    * CAL-c : `workcal.setPerson` est captée telle quelle (valeurs absolues, identifiants déterministes) ; l'événement `workcal.person_set`, de
    * genre `workcal_person`, n'a ni projet ni date. Aucune portée `account` : les tables sont de portée **espace**, comme `portfolio_capacities`
    * (les dates d'une personne sont sur le disque de tous les postes : exception accordée, D-136 Q2 ; jamais à l'écran d'un compte qui ne lit pas tout).
+   * CAL-k : `workcal_team_rhythms` (rythmes datés de l'équipe, migration `workcal.0003_team_rhythms`) est de même portée ; un poste sans cette migration
+   * refuse l'opération qui la porte et ne rejoint pas l'équipe tant qu'il n'est pas mis à jour (comme CAL-b).
    */
   replication: { replicatedTables: [...TABLES] },
   tableScopes: Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' as const }])),

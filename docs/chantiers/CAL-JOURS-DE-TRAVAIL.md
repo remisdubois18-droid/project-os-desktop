@@ -533,6 +533,212 @@ Lot lancé après l'intégration de CAL-f (D-171), en parallèle de CAL-g (D-170
 - **Écran** des jours de l'équipe : changer le rythme demande « à partir du » (défaut aujourd'hui) ; liste des rythmes datés, chacun retirable et rétablissable ; le rythme de base est montré comme « avant le ‹première date› » ; aide de brouillon (`draftOfTeam`, `paramsOfTeamDraft`, `teamDirty` de `workdays-messages.ts`) mise à jour ; phrases neuves dans un **fichier neuf** `team-rhythm-messages.ts`.
 - **Hors du lot** : `TEAM_PHRASE` et `ONLY_RECORDED_NOTE` (phrase de transition), `docs/guide/04-projets-vues.md`, les phrases de limite (« le rythme de l'équipe n'est pas daté », guides et STATUS) et `docs/CONTRACTS.md` : ORCH à l'intégration ; aucun calcul de charge, de planning ni d'automatisation.
 
+## Décisions d'ORCH avant CAL-h (2026-11-08, D-175 ; réversibles)
+
+Lot lancé après l'intégration de CAL-g et CAL-k (D-174). Fiche préparée par deux workflows d'ORCH (révision sur le code d'`integ-g23`, deux relecteurs adverses, onze défauts du brouillon puis neuf de la relecture du lancement, tous vérifiés dans le code et corrigés : « Suite donnée » et « Relecture du lancement » ci-dessous). Le lot n'écrit dans cette fiche que « Journal du lot CAL-h », « Demandes du lot CAL-h » (H1, H2…) et « Limites du lot CAL-h ».
+
+### CAL-h (planning, références, échéance qui se répète), d'après D-136 Q1, Q2 (1), Q3 (1), Q4 (a), Q6 (a), Q7 et Q8
+
+Ces décisions s'appuient sur les réponses du propriétaire (D-136, elles priment) et sur les précédents D-158 (le serveur décide), D-162 (rappels), D-164 et D-166 (« l'écran ne devine jamais une date écrite »), D-170 (CAL-g : les vrais jours pour tout lecteur, rien pour une personne dont le lecteur partiel ne lit aucun élément, jamais une date) et D-172 (CAL-k : rythme daté de l'équipe). Aucune règle métier neuve : ce que les réponses ne couvrent pas est marqué [PROPOSITION] et dit au propriétaire.
+
+**Lancement**
+- Branche `claude/cal-h-planning`, depuis la tête de `claude/scr-integration` qui contient D-174 (CAL-g et CAL-k intégrés) et le commit de lancement D-175 ; SHA cité à l'étape 0.
+- **Une seule condition** : CAL-f est intégré (D-171), donc F3 entre dans le lot. Noms importés, relus [LU] et à relire à l'étape 0 avec leur signature : `loadDueDays(me, today)` (`use-automations.ts:77`), `readButtonContext(…, { dueDays? })` (`automation-run.ts:157`), `assigneeOf(ctx, item)` (`automation-run.ts:232`), `NON_WORKDAY_PHRASE` et `DueDaysOf` (`automation-steps.ts:307`, `:301`), `assigneeOf(def, item)` (`core/reminders/compute.ts:71`), `loadCalendarsFor(account)` (`renderer/api/workcal.ts:55`), `readCalendars(db)` (`workcal/read.ts:179`), `decisionFor` (`components/permissions.ts:35`), `calendarFor`, `workParts`, `isWorkday`, `countWorkdays`.
+- Le lot n'écrit dans la fiche que « Journal du lot CAL-h », « Demandes du lot CAL-h » (H1, H2…) et « Limites du lot CAL-h ».
+- Ni table, ni migration, ni écriture, ni événement : **une méthode de lecture neuve** (ci-dessous). Aucune lecture ajoutée au tableau de bord.
+- Registre : ORCH inscrit avant le lancement `CAL.planning-jours` (UC-16, UC-19, UC-36), F3 compris (`use-due-repeat.ts`, `automation-due-messages.ts`), branche `claude/cal-h-planning`, avec la mention « reprise du projet emprunté (H1) : ORCH, à l'intégration du second de CAL-h et CAL-i ».
+
+**CAL-h et CAL-i en parallèle : aucun fichier modifié en commun hors la fiche ; ordres de passage écrits**
+- `src/core/contracts/api/workcal.ts`, `src/backend/modules/workcal/**` et `src/renderer/api/workcal.ts` sont tenus par CAL-i pendant son lot. CAL-h les importe sans les modifier. C'est pourquoi la lecture serveur du planning vit dans un **module neuf `planning`**, et non dans `workcal`.
+- `scripts/check-boundaries.mjs` : ORCH écrit, dans le commit de lancement D-175 et avant la création des deux branches, l'exception nominative de CAL-h : `backend/modules/planning/service.ts` → `backend/modules/workcal/read.ts`, nom `readCalendars`. Une exception vers un fichier encore absent n'est pas une erreur du contrôle [LU, `check-boundaries.mjs:24-63`]. CAL-h ne touche pas ce fichier.
+- **Projet emprunté : la reprise des lecteurs de CAL-h a un seul titulaire, ORCH (Demande H1).** Texte identique dans les deux fiches (« Décisions d'ORCH avant CAL-h » et « … avant CAL-i ») :
+  > **Projet emprunté, reprise des lecteurs de CAL-h (Demande H1 ; titulaire unique : ORCH).**
+  > - Ni CAL-h ni CAL-i ne passe le projet aux lecteurs de CAL-h, quel que soit l'ordre d'intégration. CAL-h ne le fait pas même s'il se recale sur une tête qui contient CAL-i ; CAL-i ne touche aucun fichier de CAL-h. Les signatures de CAL-i changent par ajouts facultatifs : CAL-h compile avec ou sans CAL-i.
+  > - **Ordre de passage** : (1) CAL-h et CAL-i sont intégrés, dans n'importe quel ordre, chacun vérifié seul ; (2) dans l'intégration du second, ORCH fait la reprise et ses essais ; (3) ORCH lève la limite (f) de CAL-h.
+  > - **Périmètre de la reprise**, uniquement l'argument du projet, aucune phrase neuve (les phrases « jours non lus » et l'origine « jours du projet » sont livrées par CAL-h) :
+  >   - `src/renderer/features/projects/views/use-plan-days.ts` : `loadCalendarsFor(compte, projectId)` ;
+  >   - `src/renderer/features/projects/BaselinesTab.tsx` : `loadCalendarsFor(compte, projectId)` ;
+  >   - `src/renderer/features/projects/views/use-due-repeat.ts` : `loadDueDays(me, aujourd'hui, projectId)` ;
+  >   - `src/backend/modules/planning/service.ts` : `readCalendars(db, { projectId })` (même nom importé ; l'exception de `check-boundaries.mjs` ne change pas ; le filtre de `access/service.ts` réduit la réponse sans relire de calendrier et n'est pas touché).
+  > - **Essais d'ORCH** (neufs) : `tests/integration/cal-planning-pret.test.ts` et `tests/unit-web/cal-planning-pret-ecrans.test.ts`. Espace individuel de Marie, projet prêté par Paul : l'équipe de Paul ferme le 2031-03-11, celle de Marie le 2031-03-12 ; Claire, nommée chez Paul, inconnue chez Marie, est absente le 2031-03-13. Attendus : en-tête et bande de l'équipe grisés le 11 seulement ; barre de Claire hachurée le 11 et le 13, avec « jours du projet » ; barre sans responsable hachurée le 11 seulement ; jamais le 12 ; écart de référence et F3 comptés avec les mêmes jours portés. Copie illisible : rien de grisé, aucune hachure, phrase des jours non lus, aucune exception. Puis e2e complet sur le build assemblé.
+  > - **Limite intermédiaire** : écrite par CAL-h seul, dans « Limites du lot CAL-h » (point (f) ci-dessous), dès sa livraison ; levée par ORCH à la reprise. CAL-i n'en écrit pas.
+  > - Si la reprise ne passe pas à cette intégration, elle reste à ORCH (aucun autre titulaire) ; la limite (f) reste écrite et le point est porté au STATUS.
+- **À reporter dans la section CAL-i par ORCH** (relevé sur le brouillon `CAL-i-v2.md`) : la Demande I2 est retirée (« I2 : retirée, voir H1, ORCH », pour garder la numérotation I3 à I5) ; le bloc « Coordination avec CAL-h : Demande I2 » (`:352-358`) est remplacé par le texte ci-dessus ; le bloc « Reprise de la Demande I2 » des fichiers attribués (`:664-667`) est retiré ; la phrase « La seule exception est la reprise par ordre de passage (Demande I2) » (`:45`) devient « Aucune exception : la reprise des lecteurs de CAL-h est la Demande H1, faite par ORCH » ; dans « CAL-h, actif » des non attribués (`:699`), `src/core/domain/baselines.ts` (R) et `src/renderer/styles.css` (U) sont retirés, puisque CAL-h ne les modifie pas, et `src/backend/modules/planning/service.ts` est ajouté.
+- `docs/guide/04-projets-vues.md` : CAL-h seul sur ses trois passages pendant son lot. Si CAL-i obtient une phrase dans ce guide (par sa Demande), elle passe après l'intégration de CAL-h (ordre : CAL-h, puis CAL-i) ; sinon, guide 16.
+- CAL-h ne touche aucun fichier de CAL-j (`project-relay.ts`, `relay-text.ts`, `relay-guard.ts`, `projectfile/relay.ts`).
+
+**Fichiers partagés avec d'autres chantiers actifs**
+- `src/core/access/catalog.ts` : SM-11 (entrées `methods.*`) et CAL-h (la seule entrée `planning.workdays`) y écrivent des entrées disjointes. Dérogation au point 10 de l'étape 0 accordée par ORCH, comme pour CAL-k et SM-11 (D-173) ; ORCH résout à l'intégration.
+- `tests/unit/access.test.ts` : SM-11 l'a sous condition (« uniquement une assertion rendue fausse », `SM-11-STUDIO-VERSIONS.md:105`), CAL-h aussi (même condition, seulement pour l'entrée `planning.workdays`). Aucune assertion n'est attendue rouge : la méthode neuve n'est ni « toujours permise » (plafond de 85, `:178`), ni dotée d'`equivalentTo` (liste fermée, `:44-52`), et la liste des groupes (`:508-511`) ne change pas. Même dérogation au point 10 que `catalog.ts`. **Ordre de passage** : si une assertion rougit dans les deux branches, le lot intégré en second se recale sur la version du premier et relève l'assertion au journal avant de la toucher ; ORCH vérifie à l'intégration. Fichier cité dans l'annonce P-6 à SM-11, avec `catalog.ts`.
+- `src/backend/modules/access/service.ts` : CAL-h prend son rang dans la file du registre après CAL-g (intégré, D-174) ; UC08 est en pause ; annonces P-6 à IDENTITE, K, COORD, PIL et UC08.
+- Rien dans `src/backend/modules/core/**`, `src/core/contracts/entities.ts`, `src/core/contracts/api/core.ts` ni `src/backend/api/dispatcher.ts` (SM-11).
+
+**En-tête et colonnes du planning : les jours de l'équipe** (Q1 (1), fiche l.85 : « Ce qui ne nomme personne … compte avec les jours de l'équipe » ; Q8 : tout compte les lit)
+- Calendrier : `calendarFor(null, calendriers, { asOf: aujourd'hui })`, sur les calendriers lus par le crochet unique (`decisionFor('workcal.get')` puis `loadCalendarsFor(compte décidé)`, D-121 ; `workcal.get` est toujours permise, `catalog.ts:441`). Ordre : projet porté (après H1), sinon équipe, sinon lundi à vendredi avec les fériés de métropole (Q3, Q7). Chaque jour prend son rythme : rythme daté de l'équipe (CAL-k, D-172) et périodes des personnes (CAL-r, D-166).
+- **Plus de samedi ni de dimanche en dur** (`timeline-scale.ts:123` [LU]) : `Graduation.weekend` devient la partie non travaillée de l'équipe (`off` : journée, matin ou après-midi) ; `graduations` reçoit un calendrier facultatif ; sans calendrier, rien n'est grisé (PD-4 : jamais deviné).
+- Une seule couche de bandes verticales sous toutes les lignes, jours consécutifs fusionnés, comme le repère d'aujourd'hui (`aria-hidden`, sans clic). **Aucun élément neuf ne porte la classe `.timeline-day` ni `.timeline-row`** : des e2e les comptent (`t8-planning-echelle-couloirs.spec.ts:81-87,129,161`, `tl3c-export-vues.spec.ts:170`, `tl3-filtres-complets.spec.ts:281` [LU]).
+- Demi-journée (Q6 (a)) [PROPOSITION] : la moitié de la case est grisée, le matin à gauche, l'après-midi à droite.
+- Grisé seulement à l'échelle « par jour » (20 px ou plus, comme le week-end d'avant, `timeline-scale.ts:38-39` [LU]) [PROPOSITION] ; « par semaine » et « par mois » : rien.
+- La fenêtre du planning (3 jours avant, 7 après, 35 jours au moins, `TimelineView.tsx:66-69` [LU]) et les seuils d'« Automatique » (`AUTO_DAY_MAX_DAYS` 120) restent en jours du calendrier : ce sont des fenêtres d'écran (Q3).
+
+**Sur chaque barre : les jours de sa personne** (Q1 : « les jours de la personne écrite comme responsable ; sinon … ceux de l'équipe » ; Q2 (1) : « jours grisés sur la ligne de Claire au planning, pour ceux qui lisent ce planning », « Paul devinera l'absence de Claire »)
+- La personne est le responsable de l'élément (`assigneeOf(def, item)`, `compute.ts:71`, la règle des rappels de CAL-e) ; sans responsable, ou pour un nom sans jours notés : l'équipe. Les fermetures et fériés de l'équipe valent pour elle, sauf un jour qu'elle a noté travaillé (Q1, `calendarFor`).
+- Une barre couvre toute la période de son élément (`TimelineView.tsx:119-120,132-141` [LU]) : un fond grisé y serait caché. Les jours non travaillés de sa personne sont donc dessinés **sur la barre**, pendant la période de l'élément (de son début à son échéance, bornes comprises), en hachure claire semi-transparente qui ne prend ni clic ni focus ; le titre de la barre reste lisible (capture e2e relue).
+- [PROPOSITION, À DIRE] En dehors de la période de l'élément, la ligne ne montre que les bandes de l'équipe.
+- Un jour « travaillé quand même » de la personne n'est pas hachuré sur sa barre, même quand l'équipe ferme ce jour-là.
+- Les hachures ne viennent **que** de la réponse du serveur (ci-dessous). L'écran ne calcule jamais les jours d'une personne.
+
+**Lecture par le serveur, pour les comptes à qui le droit est acquis sur le projet** (Q2 (1) ; D-158 et D-170 : le serveur décide ; D-60 (14) et D-114 : rien pour qui ne lit pas l'élément)
+- Méthode de lecture neuve `planning.workdays({ projectId, viewKey, from, to })`, dans le module neuf `src/backend/modules/planning/` (aucune table, aucune migration, aucune écriture, aucun événement).
+  - Le service lit les éléments du projet (`s.items.list`), la méthode (`s.projects.methodOf`) et les calendriers par le lecteur unique (`readCalendars`, D-142). Il calcule tout par une fonction pure du noyau, `planningDays`, dans le fichier neuf `src/core/domain/workday-spans.ts`.
+  - `viewKey` désigne une vue Planning de la méthode : seuls les éléments de ses types sont lus (« ce planning »).
+  - La période d'un élément est donnée par une seule fonction pure, `planningSpan` (même règle que `TimelineView.tsx:48-57` [LU] : début par les rôles début, date, échéance ; fin par échéance, date, début ; inversées, échangées). `TimelineView.tsx` l'emploie aussi, avec le même résultat (essai).
+- **Fenêtre** : envoyée par l'écran (jours locaux, comme les dates de CAL-k), au plus 1 200 jours (l'échelle « par jour » dessine au plus 1 153 jours : `MAX_TOTAL_WIDTH` 30 000 ÷ 26 [LU]). Hors de 2000 à 2999 : aucun jour grisé.
+  - Le serveur ne calcule aucun « aujourd'hui » : la Demande 5 (`todayOf` rend le jour UTC) ne s'applique pas ici.
+  - `asOf` vaut le début de la fenêtre. Il est sans effet depuis CAL-r et CAL-k, et un essai le prouve.
+- **Réponse** [PROPOSITION de forme] :
+  - le projet et la fenêtre, redits pour le filtre ;
+  - une entrée par **calendrier distinct**, jamais une par ligne : une **clé discriminée**, `{ kind: 'team' }` pour le calendrier de base (équipe ; projet porté après H1 ; jours de départ) ou `{ kind: 'person', name }` pour une personne (son nom tel qu'il est noté dans ses jours : « claire » et « Claire », écrits sur deux éléments, donnent une seule entrée) ; puis l'origine (`person`, `project`, `team` ou `default`) et les plages non travaillées fusionnées avec leur partie. **Jamais une chaîne qui mêle l'équipe et les noms** (une personne peut s'appeler « Équipe » : les noms sont libres, `method.ts:49`, `workcal.ts:182` [LU]), ni un rang, ni une empreinte (un rang dirait, après le filtre, combien de calendriers ont été retirés) ;
+  - une ligne par élément vivant et daté qui touche la fenêtre : identifiant, clé du calendrier, nom écrit comme responsable (ou rien), période coupée à la fenêtre ;
+  - les plages d'un calendrier sont limitées à la réunion des périodes de ses lignes.
+  - Ni rythme, ni motif, ni date retirée, ni compte, ni « qui » ni « quand ».
+  - Contrat strict : un calendrier envoyé par l'écran est refusé.
+- **Catalogue** (K) : `r('Lire les jours non travaillés des responsables au planning', 'items', project())` [PROPOSITION : groupe « Objets », parce que « ceux qui lisent ce planning » lisent ses éléments ; l'autre lecture serait le groupe « Jours de travail »]. Jamais « toujours permise » : le plafond de 85 méthodes (`access.test.ts:178` [LU]) et la liste des groupes (`:508-511`) ne changent pas. Aucune `equivalentTo` : elle est réservée aux méthodes de rejeu (`catalog.ts:44-50`, `access.test.ts:44-52`, `collab-doc-contrats.test.ts:172-178` [LU]).
+- **Qui reçoit la réponse** [LU] : la cible est `{ projectId }` seule, sans type ni objet (`targets.ts:138-145`). Une portée « type » ou « objet » ne la couvre jamais, une règle sans objet échoue (`decision.ts:53-63`, `:255-260`), et l'aperçu des droits rend alors « selon l'élément » (`decision.ts:312-320`). **Seul un droit acquis sans condition sur le projet ou l'espace fait passer l'appel** (lecture de tout le projet, du groupe « Objets » sur le projet, ou de la capacité `planning.workdays` elle-même). Tout autre appel serait refusé et inscrit au Journal (`access/service.ts:1137-1140`, `recordDenial`).
+- **Lecture partielle** (`access/service.ts`, `MODULE_VIEWS` et `filterModuleView`, sur le modèle de `baselines.compare` et de `finance.workload`, `:259-284,1479-1494` [LU]) :
+  - un compte qui ne lit pas tout l'espace ne reçoit que les lignes des éléments qu'il lit (`itemReader`) ;
+  - chaque calendrier est ramené à la réunion des périodes de ses lignes gardées, et un calendrier sans ligne gardée disparaît ;
+  - c'est une fonction pure du noyau (`workday-spans.ts`), essayée : son résultat est **identique** à `planningDays` calculé sur les seuls éléments lus (mêmes calendriers, aucune autre valeur) ;
+  - le raccourci existant (`readsEveryItem(account, null)`, `:1422`) rend la réponse du module ;
+  - ce filtre sert un compte à qui `planning.workdays` est accordé sur le projet mais qui ne lit pas chaque élément (par exemple la capacité `planning.workdays` avec la lecture d'un seul élément) ; il reste la garde du serveur quel que soit l'écran.
+- **Conséquence voulue et bornée** :
+  - Paul, qui lit le projet Alpha (droit acquis sur le projet) et donc l'élément de Claire, voit les jours non travaillés de Claire pendant la période de cet élément (Q2 (1)).
+  - Sophie, qui ne lit aucun élément de Claire, ne reçoit rien d'elle : ni nom, ni calendrier, ni plage. Sa réponse est identique à celle d'un espace où Claire n'a aucun jour noté (Q2 (1) : « Sophie aura ces dates sur son disque sans les voir à l'écran »).
+  - Ce n'est pas une règle de droit neuve : c'est l'issue que le propriétaire a acceptée en Q2 (1). La borne « pendant la période d'un élément lu » est une [PROPOSITION prudente, À DIRE].
+- **Différence avec CAL-g, à écrire** : D-170 ne rend jamais une date, parce que la charge n'en a pas besoin. Le planning, lui, montre des jours, donc des dates. Q2 (1) les accorde « pour ceux qui lisent ce planning ».
+- **Lecture à l'écran** (`use-plan-days.ts`, neuf ; gardes de T8 : `TimelineView.tsx`, `timeline-scale.ts` et `timeline-messages.ts` n'appellent rien et n'importent aucun contrat, `t8-sans-methode.test.ts:40-48` [LU]) :
+  - le droit est lu sans trace (`decisionFor('planning.workdays', projectId)`), puis l'appel part par `callFor` sous le compte décidé (D-121) ;
+  - **« oui » seulement : appel.** **« Selon l'élément » vaut « non »** pour cette méthode à cible projet, comme `callIfAllowed` (`permissions.ts:7-10,55-59`), `readDueRights` (`use-due-repeat.ts:35`) et le pilotage (`pilot-rights.tsx:11-14` : « une permission « selon l'élément » y est toujours refusée à l'appel ») : aucun appel, aucune hachure, et une phrase le dit. Échec : aucune hachure, une phrase, jamais d'exception ;
+  - aucun refus inscrit au Journal, à aucun affichage ni à aucune relecture ;
+  - relecture sur `workcal.*`, `access*` et toute écriture du projet ; aucune lecture hors de l'échelle « par jour » ni pour une fenêtre de plus de 1 200 jours.
+- **Qui ne voit pas les hachures** [LU, À DIRE] : un compte dont le droit n'est pas acquis sans condition sur le projet. Les lecteurs limités à un type, à des éléments ou par une règle (« dont je suis responsable ») ne voient déjà aucun élément au planning : l'écran du projet s'abstient de lister (`ProjectPage.tsx:86-100`, `callOrIfAllowed`) ; rien ne change pour eux. Le cas visible est celui d'un lecteur par capacités nommées (`items.list` et `items.get`, forme de `t8-comptes-limites.spec.ts:139-146`) : il voit les barres sans hachure, avec la phrase. Q2 (1) n'est donc servi que pour les lecteurs du projet. Une voie plus large (aperçu des droits par type, cible `typeParam`) demande de changer `access.myPermissions`, qui ne prend qu'un projet (`contracts/api/access.ts:511`) : c'est à K, hors du lot (question au propriétaire, point (g)).
+- F2 de CAL-f (échéance écrite par un compte limité pour la carte d'autrui) reste ouverte : cette lecture ne sert à aucune date écrite (D-164).
+
+**Ce que l'écran dit** (Q1 : « l'écran dit quels jours ont servi »)
+- Une phrase sous les réglages, à l'échelle « par jour » : en tête et en colonnes, les jours non travaillés de l'équipe (ou « lundi à vendredi, jours de départ », si l'équipe n'a rien réglé) ; sur chaque barre, ceux de la personne responsable pendant la période de l'élément, sinon ceux de l'équipe.
+- Sur chaque barre, dans le titre et l'étiquette accessible :
+  - l'origine des jours, pour les quatre origines du contrat (`WorkcalOrigin`, `workcal.ts:28` [LU]) : « jours de Claire », « jours de l'équipe », « jours de l'équipe (aucun jour noté pour Bob) », « lundi à vendredi (jours de départ) », et « jours du projet » (origine `project`, mots de `automation-run.ts:124` et `finance/workload.ts:243` [LU] ; elle n'apparaît qu'après la reprise H1, mais elle est livrée et essayée par CAL-h pour que la reprise ne touche aucune phrase) ;
+  - les jours non travaillés de la période, en plages courtes : au plus cinq, puis « et N autres » [PROPOSITION].
+  - Les titres de groupe de T8 ne changent pas (`groupTitle`, comparé mot pour mot par `t8-planning-textes.test.ts`).
+- Jours de travail non lus (refus, échec, coffre verrouillé avec `callerChecked`) : « Les jours de travail ne se lisent pas depuis ce poste : rien n'est grisé. » On ne revient jamais au samedi et au dimanche.
+- Hachures non lues, deux phrases distinctes, les colonnes de l'équipe restent [PROPOSITION de mots] :
+  - droit « non » ou « selon l'élément » : « Avec vos droits sur ce projet, les jours non travaillés des responsables ne se lisent pas : les barres ne sont pas hachurées. » ;
+  - échec : « Les jours non travaillés des responsables n'ont pas pu être lus : les barres ne sont pas hachurées. »
+- Mots : « jours non travaillés », jamais « absence » (constat 1) ; aucun « (s) » ; aucun mot interdit par `t8-planning-textes.test.ts:42-43` (`workflow`, `objet`, `trait`, `Studio`, `dérogation`).
+
+**Passé et corrections** (Q3 : « le passé et le Journal ne sont jamais recalculés »)
+- Depuis CAL-k (D-172), le rythme de l'équipe est daté (`workcal-resolve.ts`, `teamPeriods` et `teamInputAt` [LU]). Un rythme nouveau ne change donc ni le grisé ni les écarts des jours passés (essai). Le défaut relevé (« recompté sur le passé avec le rythme actuel ») est levé par CAL-k.
+- Restent des corrections du passé, déjà dites par D-170 et D-172 [À DIRE] :
+  - la case Alsace-Moselle, qui n'est pas datée ;
+  - une fermeture, une absence ou un jour travaillé saisi ou retiré sur une date passée ;
+  - un rythme daté dont le « à partir du » est passé, et le retrait d'une période déjà commencée (guide 13, `:275-277` [LU]).
+  - Elles changent le grisé et les écarts de ces jours. Un essai fige le comportement retenu : une fermeture posée après coup sur une date passée.
+- Lire n'écrit rien, aucun événement n'est créé ; l'instantané d'une référence et le Journal ne sont jamais réécrits.
+
+**Références : écarts « +N jours » en jours de travail** (Q3 (1), fiche l.144 : « d'abord la règle (jeudi 6), puis les rappels, les boutons et les références » ; D-132 (2))
+- **Jours de l'équipe, jamais ceux d'une personne** : Q1 (1), recommandation retenue par D-136, fiche l.85 mot pour mot. Tous les lecteurs voient le même nombre, aucune donnée personnelle n'est montrée, aucune lecture serveur neuve n'est nécessaire.
+- **Façon de compter** [PROPOSITION], même compte que « en retard de N jours » de CAL-e (`compute.ts:60` [LU]) :
+  - l'écart est le nombre de jours de travail de l'intervalle ]date de la référence, date actuelle], date de la référence exclue ;
+  - il est négatif dans l'autre sens, et l'écart inverse est exactement l'opposé ;
+  - exemples : lundi 1er → lundi 15 mars 2027, lundi à vendredi : +10 (+14 en jours du calendrier) ; vendredi 7 → lundi 10 août 2026 : +1 ; samedi 8 → dimanche 9 août 2026 : 0.
+- **Demi-journée** [PROPOSITION, À DIRE] : Q6 (a) dit 1 pour une alerte et 0,5 pour la charge, et un écart de référence n'est ni l'un ni l'autre. On compte 1, comme « en retard de N jours » (`countWorkdays`, `workdays.ts:231-233,265-270` [LU]).
+- **« 0 jour de travail »** (date déplacée d'un jour non travaillé à un autre) : écrit, sans couleur d'alerte. La couleur `text-warning` suit l'écart en jours de travail strictement positif.
+- **Jalons** (dates prévues comparées, EC-27) : même règle.
+- **Restent en jours du calendrier** (Q3) : les dates ; la date suggérée et la durée indicative des jalons (R-11, D-133) ; les formules ; le champ « Impact sur le délai (jours) », donnée de méthode ; le champ `days` de `baselines.compare`. Le contrat, le serveur et `core/domain/baselines.ts` ne changent pas (`src/backend/modules/core/**` est à SM-11 ; `baselines.compare` n'a qu'un lecteur, `BaselinesTab.tsx:291` [LU]).
+- **Où se fait le calcul** : à l'écran, dans `BaselinesTab.tsx`, par la fonction pure `workdayGap`, à partir des deux dates déjà rendues.
+  - `workdayGap` vit dans `workday-spans.ts` (neuf), et non dans `core/domain/baselines.ts` de R : aucun passage sur ce fichier.
+  - Les jours de l'équipe sont lus par le crochet unique (droit lu, puis `loadCalendarsFor`).
+- **Où se voit l'onglet** [LU] : « Références » n'existe que dans un projet dont la méthode a un type « changement » (`hasChangeType`, `BaselinesTab.tsx:21-23` ; `ProjectPage.tsx:241`), par exemple `builtin.phases` (`phases-1.3.0.ts:103`) ; jamais dans `builtin.simple`.
+- **Repli** (précédent CAL-e) : jours non lus → écart du serveur en jours du calendrier, et la phrase le dit. Date hors de 2000 à 2999 → cette ligne reste en jours du calendrier.
+- **Mots** : « +10 jours de travail », « −1 jour de travail », « 0 jour de travail ». Phrase : « Les écarts sont comptés en jours de travail de l'équipe ; les dates restent celles du calendrier. »
+
+**F3 de CAL-f : « tombe un jour non travaillé » pour l'échéance qui se répète** (Q4 (a) : « une date n'est jamais déplacée, l'écran dit « tombe un jour non travaillé » » ; D-164)
+- La cadence ne change pas (D-164). Non touchés : `automation-due.ts`, `automation-dates.ts`, `DueRepeatSection.tsx`, `DueRepeatLayer.tsx`, `DueOccurrencesDialog.tsx`. Le passé n'est jamais recalculé.
+- **Lecture des jours** : `loadDueDays(me, aujourd'hui)` (CAL-f), **avant** l'avance (ordre fixe (a) de `automation-due.ts:10-12` [LU] : tout se lit avant d'écrire), puis passée à `readButtonContext` (`dueDays`, facultatif). Cette lecture ne lève jamais, et « selon l'élément » y vaut déjà « non » (`use-automations.ts:77-88` [LU]).
+- **Personne** : le responsable de la **carte créée** (`out.next`, lue par `assigneeOf(ctx, out.next)`, valeur par défaut du champ comprise), sinon l'équipe. C'est le correctif de la relance 2 de CAL-f (« la personne est lue sur la carte créée »).
+- **Phrase** ajoutée au message de `dueAdvanced`, et à celui de `duePartial` quand la carte suivante existe. Mots [PROPOSITION] : « Cette date tombe un jour non travaillé (jours de Claire) : elle n'est pas déplacée. » Rien n'est ajouté à `dueRefused`, à `dueLentRefused` ni à l'annulation.
+- **Rien n'est ajouté** :
+  - quand l'échéance suivante tombe un jour travaillé ;
+  - quand les jours ne se lisent pas (compte limité pour la carte d'une autre personne, refus, échec : D-164, jamais deviné) [À DIRE] ;
+  - hors de 2000 à 2999 : la `RangeError` est attrapée, même repli que `reminderWork` (`compute.ts:55-66` [LU]).
+  - Sans rien à dire, le message reste mot pour mot (`t11-echeance-ecrans.test.ts:90-112`).
+- **Gardes à tenir** (balayages relus [LU]) : `t11-balayage` (`SCANNED` comprend `use-due-repeat.ts` et `automation-due-messages.ts` : aucune méthode interdite, aucune minuterie, aucun import dynamique) ; `t12-chemins-evenements` (aucune publication) ; `d3-terminee-sans-effet` et `t4-sans-effet` (aucune lecture neuve de la marque « Terminé » ni de l'archive).
+
+**Phrases rendues fausses par ce lot** (attribuées à CAL-h : l'écran doit dire vrai)
+- `COPY_NOTE` (`people-workdays-messages.ts:14-15` [LU]) dit que les dates « ne s'affichent que pour la personne, pour l'Administrateur et pour les comptes qui lisent tout l'espace ».
+- Le guide 13 dit, `:247-248`, « Un compte limité à un projet ne voit à l'écran que ses propres jours », et, `:253-255`, « sur le disque, jamais à l'écran » [LU].
+- Après CAL-h, qui lit un projet voit les jours non travaillés de la personne responsable d'un élément pendant sa période. CAL-h corrige ces trois passages, avec la borne (« pour les comptes qui lisent le projet ») et garde la sous-chaîne « copiées sur les ordinateurs de toute l'équipe » (`cal-jours-comptes.spec.ts:47` [LU]).
+
+**Hors du lot : ORCH à l'intégration**
+- Phrase de transition : `TEAM_PHRASE` (`workdays-messages.ts:17`), `ONLY_RECORDED_NOTE` (`people-workdays-messages.ts:12-13`), guide 13 « Limite actuelle » (`:257-265`) et la phrase de l'équipe, aujourd'hui à `:288` (`:281` sur `434f8f69`, `:277` dans la consigne : lignes décalées par CAL-k et son correctif) [LU], et guide 04 `:844` (« le planning et les autres nombres restent comptés en jours du calendrier pour l'instant »).
+- `docs/CONTRACTS.md` : une ligne (module `planning`, `planning.workdays`, entrée du catalogue, filtre de `access/service.ts`, `workday-spans.ts`, `Graduation.off`).
+- Avis à U : la règle `.timeline-day.weekend` de `styles.css:300` n'a plus d'effet, puisque la classe n'est plus émise. Son retrait passe par U ou par un moment B.
+- Demande H1 (reprise du projet emprunté, titulaire unique ORCH, texte et ordre de passage ci-dessus).
+
+**Points à dire au propriétaire avec la livraison** (non bloquants ; propositions réversibles)
+- (a) Sur une ligne, les jours d'une personne ne sont montrés que pendant la période de l'élément ; ailleurs, ce sont ceux de l'équipe.
+- (b) Le grisé n'existe qu'à l'échelle « par jour ».
+- (c) Les écarts des références comptent avec les jours de l'équipe (lecture de Q1 (1)), et une demi-journée y compte 1.
+- (d) Les corrections du passé (Alsace-Moselle, fermeture, absence ou rythme saisis sur une date passée) changent le grisé et les écarts de ces jours.
+- (e) Un compte limité ne voit pas « tombe un jour non travaillé » pour la carte d'une autre personne dont il ne lit pas les jours (F2 ouverte).
+- (f) Un projet emprunté reste compté avec les jours de l'emprunteur jusqu'à la reprise H1, faite par ORCH à l'intégration du second de CAL-h et CAL-i.
+- (g) Les hachures des personnes ne sont servies qu'aux comptes qui lisent le projet (droit acquis sans condition). Un lecteur par capacités nommées voit les barres sans hachure, avec une phrase ; les lecteurs limités à un type, à des éléments ou par une règle ne voient déjà aucun élément au planning. Q2 (1) (« pour ceux qui lisent ce planning ») est donc servi en partie ; l'élargir demande un changement de l'aperçu des droits (K).
+
+**Bornes**
+- Un calcul par calendrier distinct, jamais par ligne ; fenêtre de 1 200 jours au plus ; nombre de plages au plus égal au nombre de jours dessinés ; un jour hors de 2000 à 2999 n'est jamais grisé, et rien ne lève d'exception ; essai borné, sans mesure de temps.
+- `timeline-scale.ts` ne fait que placer en pixels. La logique d'un jour vient de `workdays.ts` (non modifié), par `workday-spans.ts`.
+- `t8-sans-effet.test.ts:145-165` [LU] : aucun fichier du serveur ne cite `timeline-scale`, `card-groups` ni les autres noms de T8, même en commentaire, et `workday-spans.ts` n'en porte aucun.
+
+**UC** : UC-16 (planning, échéance qui se répète), UC-19 (écarts des références) et UC-36 (lecture partielle sans fuite), à ne dire « couverts » que sur les preuves du lot. UC-15 n'est pas touché.
+
+**Estimation** : 22 à 40 $ [H], hypothèse non calibrée. Le brouillon disait 15 à 28 $ ; s'y ajoutent la lecture serveur, son filtre d'accès et ses essais de fuite. La reprise H1 est hors du lot (ORCH).
+
+#### Suite donnée aux défauts relevés sur le brouillon (v1 ; vérifiés d'abord dans le code de `434f8f69`)
+
+1. **Écart recompté sur le passé avec le rythme actuel** (moyenne). Vérifié : depuis CAL-k, `calendarFor` date le rythme de l'équipe (`teamPeriods`, `teamInputAt`) ; la ligne citée par le relecteur (`workcal-resolve.ts:151`, rythme unique) n'existe plus sous cette forme. Défaut levé par CAL-k ; restent les corrections du passé (CAL-g, CAL-k), dites [À DIRE] ; essais : rythme daté qui ne change aucun écart ni aucun grisé passé, fermeture posée après coup qui change ce jour (figé). Même règle pour le grisé des jours passés.
+2. **`styles.css` remplacé** (basse). Vérifié : CH-48 (registre `:1249`, « par ajouts seulement »), `U-ergonomie.md:252`, précédent `timeline-scale.css:1`. `styles.css` est retiré de la liste et de l'annonce à U ; les règles neuves vont dans `timeline-days.css` (neuf, importé par `TimelineView.tsx`) ; `:300` reste, avis à U.
+3. **F3, avance partielle** (basse). Vérifié : `use-due-repeat.ts:100` (`duePartial(out.next ? out.nextDue : null, …)`), `automation-due.ts:144` (`result.next = copy.item`, puis statut `partial`). La phrase est ajoutée à `duePartial` quand la carte suivante existe ; essai 6.
+4. **Demi-journées dans l'écart** (basse). Vérifié : `countWorkdays` compte 1 dès une demi-journée (`workdays.ts:231-233,265-270`), `workWeightBetween` 0,5 (`:253-262`). Règle écrite : 1, [PROPOSITION, À DIRE] ; essai 2 (+5, et non 4,5).
+5. **`BaselinesTab.tsx`, liste « uniquement » incomplète** (basse). Vérifié : `gap()` `:37-40`, `Comparison` `:99`, appels et `text-warning` `:149` et `:177`. Liste complétée ; essai « 0 jour de travail » sans couleur d'alerte ; `pil-boutons-droits.test.ts` attribué sous condition, et cité dans l'annonce à PIL.
+6. **D-169 pris, état de CAL-f périmé, conditions contradictoires** (basse). Vérifié : D-169 = relance 2 de CAL-f ; CAL-f intégré par D-171 ; D-173 = SM-11 ; D-174 = intégration de CAL-g et CAL-k (en cours). Numéro de lancement D-175 ; une seule condition (CAL-f intégré) ; noms importés relus sur `434f8f69` et à relire à l'étape 0.
+7. **Compte limité au planning** (moyenne). Vérifié : `dueDaysFrom` (`automation-run.ts:131-151`) et `workcal.get` réduit (`read.ts:162`) ne donnent à un compte limité que sa propre ligne ; `workcal.people` est une lecture d'espace (`catalog.ts:448`). Première voie retenue : lecture par le serveur (`planning.workdays`, filtre de `access/service.ts`), présentée comme l'issue acceptée en Q2 (1) et non comme une règle neuve ; la condition « rien de neuf côté serveur » est retirée ; UC-16 n'est dit couvert pour ce cas que sur l'essai e2e en équipe (essai 9) et l'essai de fuite (essai 4). Bornée en v3 aux comptes qui lisent le projet (voir la relecture du lancement, défaut 1).
+8. **F3, personne prise sur la carte cochée** (moyenne). Vérifié : `automation-due.ts:140-144` (`runCardCopy` sur `{ ...item, fields }`, `result.next = copy.item`), `card-copy.ts:44` (champ nul omis), `fields.ts:95,101-108` (valeur par défaut posée quand la clé manque). La personne est le responsable de la carte créée (`assigneeOf(ctx, out.next)`) ; essai 7, sur le vrai module.
+9. **F3, date hors de 2000 à 2999 et avance partielle** (basse). Vérifié : `use-due-repeat.ts:101-102` (le `catch` remplace le message par `dueRefused`), `workdays.ts:113` (`RangeError`), `automation-dates.ts:105-106` (`advanceDates` sans borne d'années). Le contrôle de l'échéance suivante est fait dans un `try` et ne lève jamais ; hors bornes, rien n'est ajouté ; avance partielle : voir 3 ; essai 6.
+10. **Une phrase générale ne dit pas, ligne par ligne, quels jours ont servi** (basse). Vérifié : `calendarFor` rend `origin` et `person` (`workcal-resolve.ts`), sans les montrer à la ligne. L'origine est dite sur chaque barre (titre et étiquette accessible) ; essai 5.
+11. **D-169 pris ; F3 sans fonction au registre** (basse). Numéro D-175 ; F3 inscrite dans `CAL.planning-jours` (`use-due-repeat.ts`, `automation-due-messages.ts`).
+
+Constats neufs de la v2, corrigés ci-dessus :
+- Une barre couvre toute la période de son élément : le grisé d'une personne « sur sa ligne » doit être dessiné sur la barre, sinon il est caché.
+- `COPY_NOTE` et le guide 13 (`:247-248`, `:253-255`) deviendraient faux (« jamais à l'écran ») : attribués à CAL-h.
+- La phrase de l'équipe du guide 13 n'est plus à `:277` (consigne) : `:281` sur `434f8f69`, `:288` sur `3e66a521`.
+- Gardes de T8 : `TimelineView.tsx`, `timeline-scale.ts` et `timeline-messages.ts` n'appellent rien et n'importent aucun contrat (`t8-sans-methode.test.ts:40-48`) ; aucun fichier du serveur ne cite un nom de T8, même en commentaire (`t8-sans-effet.test.ts:145-165`) ; aucun élément neuf ne porte `.timeline-day` ni `.timeline-row`.
+- `workdayGap` est placé hors de `core/domain/baselines.ts` (R) : aucun passage sur ce fichier.
+- Le contrat, le module et le crochet des jours de travail sont tenus par CAL-i : la lecture serveur va dans un module neuf, et l'exception de frontière est écrite par ORCH au lancement. Aucun fichier n'est modifié en commun avec CAL-i hors la fiche.
+
+#### Relecture du lancement (D-175)
+
+Deux relecteurs, neuf défauts (cinq du premier, R1-1 à R1-5 ; quatre du second, R2-1 à R2-4), chacun revérifié dans le code de `3e66a521` avant correction.
+
+- **R1-1 (haute) « Selon l'élément » déclenche l'appel : refus au Journal à chaque affichage ; essai 4 (b) impossible** — **retenu.** Vérifié : cible `{ projectId }` seule (`targets.ts:138-145`), portée type ou objet qui ne la couvre pas et règle sans objet qui échoue (`decision.ts:53-63,255-260`), aperçu `partial` (`:312-320`), refus inscrit par `recordDenial` (`access/service.ts:1137-1140`) ; précédents `permissions.ts:7-10,55-59`, `use-due-repeat.ts:35`, `pilot-rights.tsx:11-14`. Correction : « selon l'élément » vaut « non » (aucun appel, aucune hachure, phrase des droits) ; essai 5 « partial : zéro appel » ; essai 4 (b) avec la capacité `planning.workdays` pour Basile et sa précondition `granted` ; essai 4 (g) fige `partial`/`partial`/`denied` ; essai 9 avec Rémi (type) et Lou (capacités) ; intitulé « pour tout lecteur de l'élément » retiré ; limite (g) [À DIRE]. Constat ajouté : les lecteurs par type, par élément ou sous règle ne voient déjà aucun élément au planning (`ProjectPage.tsx:86-100`), le cas visible est le lecteur par capacités. Variante « cible avec `typeParam` » **écartée** : l'aperçu des droits ne prend qu'un projet (`contracts/api/access.ts:511`), l'écran ne saurait pas sans trace si un type passe ; c'est à K (point (g)).
+- **R1-2 (moyenne) Reprise du projet emprunté à deux responsables, I2 oublie le service du planning** — **retenu.** Vérifié : H1 (ORCH) contre I2 (`CAL-i-v2.md:45,352-358,664-667`) ; I2 ne nomme pas `planning/service.ts`, qui garderait `readCalendars(db)` ; `calendarFor` donne alors l'équipe locale à une personne inconnue localement (`workcal-resolve.ts:138-145`). Correction : titulaire unique ORCH, à l'intégration du second lot, quel que soit l'ordre ; périmètre : les trois lecteurs d'écran et `planning/service.ts` (`readCalendars(db, { projectId })`, même nom, exception inchangée) ; essais d'ORCH « projet emprunté : en-tête et hachures avec les mêmes jours portés » ; limite (f) écrite par CAL-h seul ; texte identique pour les deux fiches et liste des changements à reporter dans la section CAL-i (I2 retirée, bloc de reprise retiré, `:45` réécrite, `baselines.ts` et `styles.css` retirés de `:699`).
+- **R1-3 (basse) e2e 9 sans fériés retirés : J+3 tombe aujourd'hui le 11 novembre** — **retenu.** Vérifié : J = 2026-11-08, J+3 = 2026-11-11 (mercredi), férié proposé d'office (Q7) ; règle commune, fiche `:559-561`. Correction : fériés retirés pour y−1, y et y+1, aucune fermeture ; en-tête non grisé à J+3 ; barre de Claire non hachurée à J+2 ni à J+4 ; barre témoin sans responsable sans hachure.
+- **R1-4 (basse) Essai 1 : « sept jours sur sept, seul le 03 » faux sur 14 jours (11 novembre)** — **retenu.** Vérifié : fenêtre 2026-11-02 → 2026-11-15, mercredi 11 férié d'office. Correction : deux cas écrits d'après le calendrier posé : fériés d'office, le 03 et le 11 ; fériés de 2026 retirés, le 03 seul.
+- **R1-5 (basse) `tests/unit/access.test.ts` attribué sous condition à CAL-h et à SM-11 sans passage déclaré** — **retenu.** Vérifié : `SM-11-STUDIO-VERSIONS.md:105`. Correction : ajouté aux fichiers partagés avec SM-11 (même dérogation au point 10 que `catalog.ts`, aucune assertion attendue rouge, le lot intégré en second se recale et relève l'assertion avant d'y toucher), cité au point 10, dans l'annonce P-6 à SM-11 et dans la liste fermée.
+- **R2-1 (moyenne) Même défaut que R1-1, avec Lou (capacités) et la variante `equivalentTo`** — **retenu**, corrigé avec R1-1 ; Lou entre dans l'essai 4 (g) et l'e2e 9, et dans la limite (g). Variante « `equivalentTo: 'items.list'` » **écartée** : `equivalentTo` est réservée aux méthodes de rejeu (`catalog.ts:44-50`), et deux essais le gardent (`access.test.ts:44-52`, `collab-doc-contrats.test.ts:172-178`) ; elle ne servirait d'ailleurs pas les lecteurs par type (cible sans type).
+- **R2-2 (moyenne) Même défaut que R1-2 (deux responsables, service oublié, jours de Claire faux chez l'emprunteuse)** — **retenu**, corrigé avec R1-2 ; ajout : l'origine `project` (« jours du projet ») est livrée et essayée par CAL-h, pour que la reprise ne touche aucune phrase.
+- **R2-3 (basse) Clé « équipe » mêlée aux noms libres** — **retenu.** Vérifié : noms libres (`method.ts:49`, `workcal.ts:182`). Correction : clé discriminée `{ kind: 'team' } | { kind: 'person', name }`, jamais une chaîne mêlée, ni un rang (il trahirait, après le filtre, le nombre de calendriers retirés), ni une empreinte ; essais 1, 3 et 5 avec une personne nommée « Équipe ».
+- **R2-4 (basse) e2e 8 : références mesurées dans un projet `builtin.simple`, sans onglet Références** — **retenu.** Vérifié : `hasChangeType` (`BaselinesTab.tsx:21-23`), `ProjectPage.tsx:241`, aucun trait « change » dans `simple-1.6.0.ts:30,87,101,118`, un dans `phases-1.3.0.ts:103`. Correction : les deux cas de références se font dans un second projet `builtin.phases` (livrable et jalon « cadrage », comme `baselines.spec.ts`) ; attendus inchangés (+12 et +14).
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -703,7 +909,7 @@ Lot lancé après l'intégration de CAL-f (D-171), en parallèle de CAL-g (D-170
 
 ### Lot CAL-k : rythme daté de l'équipe (8 à 16 $ [H])
 
-- **Dépend de** : CAL-b, CAL-c, CAL-d (écran de l'équipe), CAL-r. **Avant** : CAL-h, CAL-i ; CAL-g (lancé, D-170) ne fait qu'importer `calendarFor` et `readCalendars` et pose les jours de l'équipe sans date (sens gardé). Lancé le 2026-11-08 (D-172), après l'intégration de CAL-f, branche `claude/cal-k-rythme-equipe`.
+- **Dépend de** : CAL-b, CAL-c, CAL-d (écran de l'équipe), CAL-r. **Avant** : CAL-h, CAL-i ; CAL-g (lancé, D-170) ne fait qu'importer `calendarFor` et `readCalendars` et pose les jours de l'équipe sans date (sens gardé). Lancé le 2026-11-08 (D-172), après l'intégration de CAL-f, branche `claude/cal-k-rythme-equipe` ; **intégré le 2026-11-08 (D-174)**.
 - **Champ** : contrat `workcal.ts` (ajouts), module `workcal/**` (migration 0003, service, lecture), `workcal-resolve.ts` (rythme de l'équipe jour par jour), crochet `renderer/api/workcal.ts` si besoin, écran de l'équipe. Règle : « Décisions d'ORCH avant CAL-k (D-172) ».
 - **Essais** (rouges d'abord) :
   - domaine (`tests/unit/cal-rythme-equipe.test.ts`) : l'équipe passe du lundi-vendredi au lundi-jeudi le lundi 2031-09-08 → un compte du 2031-09-01 au 2031-09-14 vaut 5 + 4 ; une personne « comme l'équipe » suit les deux ; une personne à périodes propres n'est pas touchée ; un rythme de deux semaines de l'équipe garde sa parité ;
@@ -713,7 +919,7 @@ Lot lancé après l'intégration de CAL-f (D-171), en parallèle de CAL-g (D-170
 
 ### Lot CAL-g : charge et capacité (25 à 42 $ [H])
 
-- **Lancé le 2026-11-08 (D-170)**, branche `claude/cal-g-charge` ; règles : « Décisions d'ORCH avant CAL-g » (elles priment sur ce paragraphe) ; fichiers : bloc « CAL-g » de « Fichiers attribués » ; essais : ci-dessous.
+- **Lancé le 2026-11-08 (D-170)**, **intégré le 2026-11-08 (D-174)**, branche `claude/cal-g-charge` ; règles : « Décisions d'ORCH avant CAL-g » (elles priment sur ce paragraphe) ; fichiers : bloc « CAL-g » de « Fichiers attribués » ; essais : ci-dessous.
 - **Essais du lot CAL-g** (rouges constatés et commités d'abord ; horloge figée en unitaire et intégration ; e2e au jour réel avec calendrier explicite, jamais dépendants du jour de la semaine) :
   - `tests/unit/cal-charge-jours.test.ts` : 10 j du vendredi 7 au lundi 10 août 2026 → 5 et 5 en lundi-vendredi (au lieu de 7,5 et 2,5) ; demi-journées (0,5) ; personne à rythme propre ; absence d'une semaine (10 et 0) ; capacité de période (règles 1, 2, 3, plafond) ; semaine vide d'un rythme de deux semaines, avec et sans samedi travaillé ; périodes à cheval sur 2000 et 2999 sans erreur ; élément sans aucun jour de travail (repli en jours du calendrier, phrase) ;
   - `tests/integration/cal-charge-serveur.test.ts` : `finance.workload` et `portfolio.workload` comptent avec les jours lus par le serveur (une absence notée par `workcal.setPerson` réduit la capacité de la semaine) ; un calendrier envoyé par l'écran est refusé (contrat strict) ; Alsace-Moselle cochée après coup (comportement retenu figé) ;
@@ -734,14 +940,167 @@ Lot lancé après l'intégration de CAL-f (D-171), en parallèle de CAL-g (D-170
   - fuite en lecture partielle ;
   - e2e de la charge et du portefeuille, puis e2e complet ; jamais de totaux de tout le produit.
 
-### Lot CAL-h : planning et références (12 à 22 $ [H])
+### Lot CAL-h : planning et références (22 à 40 $ [H])
 
-- **Dépend de** : CAL-b ; CAL-c pour la ligne d'une personne. **Bloqué par** : Q3 (réponse 3 : les références attendent l'accord) ; Q1 et Q2 pour griser les jours d'une personne.
-- **Champ** :
-  - jours non travaillés grisés d'après le calendrier, et non plus samedi et dimanche en dur (`timeline-scale.ts:123`, `styles.css:300`, `TimelineView.tsx`) ; la logique vit dans `workdays.ts` (`t8-sans-effet.test.ts:146-157`) ;
-  - écarts « +N jours » des références (`baselines.ts:41,75`, `core/baselines.ts`, `BaselinesTab.tsx`).
-  - **Ni la date suggérée des jalons ni les formules** : R-11 et D-133, voir l'inventaire.
-- **Essais** : `t8-planning-domaine.test.ts:49`, `baselines.test.ts:40,64`, adaptés un à un ; e2e complet.
+- **Lancé le 2026-11-08 (D-175)**, branche `claude/cal-h-planning`, en parallèle de CAL-i. Règles : « CAL-h » des décisions d'ORCH (elles priment sur ce paragraphe). Fichiers : bloc « CAL-h » de « Fichiers attribués ».
+- **Dépend de** : CAL-b, CAL-c, CAL-e (`assigneeOf`), CAL-r (D-166), CAL-f intégré (F3, D-171), CAL-g et CAL-k intégrés (D-174), commit de lancement D-175 (exception de `check-boundaries.mjs`, ligne `CAL.planning-jours`, annonces P-6). **Bloqué par** : aucune question (Q1 à Q8 répondues, D-136).
+- **Ne dépend pas de CAL-i** : la reprise du projet emprunté vient après les deux lots (Demande H1, titulaire unique ORCH ; ordre de passage dans les décisions). CAL-h ne passe jamais le projet à ses lecteurs, même recalé sur une tête qui contient CAL-i.
+- **Ni la date suggérée des jalons ni les formules** (R-11, D-133) ; ni le Calendrier, ni l'export des vues (`view-table.ts`), ni le tableau de bord.
+
+**Étape 0** (commune, points 1 à 10, une ligne de journal par point ; ce qui est propre au lot)
+- Point 3 : relire D-132, D-136 (Q1, Q2 (1), Q3, Q4 (a), Q6, Q7, Q8), D-164, D-166, D-170, D-172 et D-175.
+- Point 5 (P-8) : `git grep` sur les branches non intégrées, dont `claude/cal-i-pret-jours`, de `planning.workdays`, `workdayGap`, `planningSpan`, `weekend` et `timeline-days`.
+- Point 6 : relire la liste fermée ; relire les noms importés et leurs signatures (liste des décisions) ; vérifier que l'exception de `check-boundaries.mjs` du commit de lancement est présente ; relire la précondition des droits (`decision.ts:53-63,312-320`, `permissions.ts:55-59`, `ProjectPage.tsx:86-100`).
+- Point 7 : lire les annonces P-6 réelles :
+  - COORD : T8 et T11 clos, l'e2e d'UC-19, `contracts/api/index.ts`, `registry.ts` ;
+  - U (`U-ergonomie.md`) : `TimelineView.tsx`, et l'avis sur `styles.css:300` ;
+  - R (`R-noyau.md`) : `BaselinesTab.tsx` ;
+  - PIL : `BaselinesTab.tsx`, `access/service.ts`, et `pil-boutons-droits.test.ts` s'il rougit ;
+  - K (`K-collaboration.md`) : `catalog.ts`, `access/service.ts` ;
+  - IDENTITE (`CORR-IDENTITE.md`) et UC08 : `access/service.ts` ;
+  - S (`S-guide.md`) : guides 04, 05 et 13 ;
+  - SM-11 : entrée disjointe de `catalog.ts`, et `tests/unit/access.test.ts` sous condition (ordre de passage écrit).
+- Point 8 : relever les listes énumérées et écrire leur valeur d'avant au journal :
+  - `access.test.ts:178` (plafond de 85), `:44-52` (méthodes à `equivalentTo`) et `:508-511` (groupes) : inchangés ;
+  - `RECOVERY_FIELDS`, `EXCEPTIONS` et `BY_SERVICE` de `f3b-garde-inventaire`, `migrations-frozen`, `f1a-sans-migration`, `DUE_METHODS`, `t12-echeances-ecrans-sources` : inchangés (une lecture, ni table, ni migration ; `recovery-fields-inventory` et `f3b-garde-inventaire` sautent les lectures, `:59` et `:125` [LU]) ;
+  - `t8-sans-effet` (`T8_NAMES`), `t8-sans-methode` (`T8_FILES`), `tl3-sans-effet`, `t11-balayage` (`SCANNED`), `d3-terminee-sans-effet` et `t4-sans-effet` (lecteurs permis), `t12-chemins-evenements` (`NEVER`), `ui-plural-unique`, `m1-mots-ecrans` ;
+  - essais qui bâtissent le catalogue depuis `API_MODULE_PARAMS` (`acces-lecture-seule-regle`, `access-reach`, `access-review-r3`, `t12-sans-methode-cachee`, `collab-doc-contrats`, `cal-workcal-droits`) : valeur relevée.
+- Point 9 : relever les e2e au jour réel qui touchent le planning, les références ou l'échéance qui se répète : `t8-planning-echelle-couloirs` (comptes de `.timeline-day` et `.timeline-row`), `t8-comptes-limites`, `tl3c-export-vues`, `tl3-filtres-complets`, `ux-gains-rapides`, `meetings`, `tranche1`, `tl1-tableau-libre-dates`, `baselines` (dates en dur), `t11-echeance`, `cal-jours-comptes` (sous-chaîne de `COPY_NOTE`).
+- Point 10 : `contracts/api/index.ts` et `registry.ts` n'ont aucun autre écrivain actif ; `catalog.ts` et `tests/unit/access.test.ts` sont aussi écrits par SM-11, actif (dérogation de D-175, entrées disjointes, ordre de passage écrit) ; `check-boundaries.mjs` et `docs/CONTRACTS.md` ne sont pas écrits par le lot.
+- Relever la présence de `faketime`. Absent : l'e2e complet n'est pas rejoué à une autre date système (limite).
+
+**Étape 1, essais rouges d'abord** (constatés, commités et poussés avant tout code)
+
+Règle commune : horloge figée en unitaire et en intégration, dates écrites en dur ; e2e au jour réel avec un calendrier explicite posé par l'essai (`workcal.setTeam` **sans** `rhythms`, donc le rythme de base, sens gardé par CAL-k ; **fériés proposés retirés pour y−1, y et y+1** ; aucune assertion ne dépend d'une date « à partir du »), comme `cal-rappels-jours.spec.ts:42-49`. L'attendu est écrit d'après le calendrier posé, jamais recalculé par la fonction essayée.
+
+1. **`tests/unit/cal-planning-jours.test.ts`** (neuf). Rouge attendu : `workday-spans.ts` est absent et `graduations` ne prend pas de calendrier.
+   - Départ (lundi à vendredi, fériés d'office), fenêtre du lundi 2026-11-02 au dimanche 2026-11-15 (14 jours) : jours non travaillés 07, 08, **11** (Armistice, un mercredi), 14 et 15. Le code d'avant grise 07, 08, 14 et 15, pas le 11.
+   - Sept jours sur sept, équipe fermée le mardi 2026-11-03, **même fenêtre, fériés d'office** : le 03 et le 11 sont grisés, et eux seuls.
+   - Sept jours sur sept, équipe fermée le mardi 2026-11-03, **même fenêtre, fériés de 2026 retirés** : seul le 03 est grisé.
+   - Samedi 2026-11-07 noté « travaillé quand même » (départ) : non grisé.
+   - Après-midi du mercredi 2026-11-04 fermé : partie `pm`.
+   - Sans calendrier : rien n'est grisé, ni le samedi ni le dimanche. Échelles « par semaine » et « par mois » : rien.
+   - Rythme daté de l'équipe (CAL-k) : base lundi à vendredi, lundi à jeudi à partir du lundi 2031-09-08. Le vendredi 2031-09-05 n'est pas grisé ; le vendredi 2031-09-12 l'est.
+   - Rythme d'une personne qui change (CAL-r) : lundi à mercredi depuis 2031-09-01, lundi à vendredi depuis le lundi 2032-01-05 ; période du 2031-12-29 au 2032-01-09 → une seule plage, du 2032-01-01 (férié) au 2032-01-04.
+   - `nonWorkingSpans` fusionne les jours consécutifs ; position et largeur en pixels.
+   - `planningSpan` suit la règle de `TimelineView.tsx:48-57` : rôles, ordre inversé échangé, date manquante → aucune période.
+   - `planningDays` :
+     - un calcul par calendrier distinct ;
+     - plages limitées à la réunion des périodes des lignes, coupée à la fenêtre ;
+     - élément sans responsable → clé `{ kind: 'team' }` ; « Bob », sans jours notés → `{ kind: 'team' }`, avec le nom écrit gardé ; « claire » et « Claire » → une seule clé `{ kind: 'person', name: 'Claire' }` ;
+     - **personne nommée « Équipe »** (puis « équipe »), absente le jeudi 2031-03-13 et responsable d'un élément, à côté d'un élément sans responsable sur la même période : deux clés distinctes ; la ligne sans responsable n'a pas le 13 ; la ligne d'« Équipe » n'a pas les fermetures que l'équipe n'a pas ;
+     - fenêtre de plus de 1 200 jours → `RangeError` (le contrat refuse avant) ;
+     - fenêtre qui touche 1999 ou 3000 : aucune exception, et ces jours ne sont pas grisés.
+   - La réduction aux éléments lus est **identique** à `planningDays` sur ces seuls éléments, sur un échantillon tiré avec une graine fixe, sans mesure de temps.
+   - Aucune lecture de l'horloge (`Date` figée). `timeline-scale.ts` n'importe que `./dates`, `./workdays` et `./workday-spans`. `workday-spans.ts` ne contient aucun nom de T8.
+   - Le calendrier des e2e (sept sur sept, fériés retirés pour y−1, y et y+1, J+1 et J+2 fermés) est essayé pour les sept jours, du lundi 2031-03-10 au dimanche 2031-03-16, puis sur un 25 décembre et un lundi de Pâques.
+2. **`tests/unit/cal-references-jours.test.ts`** (neuf). Rouge attendu : `workdayGap` n'existe pas.
+   - Départ : 2027-03-01 → 2027-03-15 : +10 ; 2027-01-15 → 2027-01-29 : +10 ; les inverses : −10.
+   - Vendredi 2026-08-07 → lundi 2026-08-10 : +1 ; samedi 08 → dimanche 09 : 0 ; lundi 10 → samedi 08 : −1.
+   - Lundi 2027-05-03 → lundi 2027-05-10 : +4 avec l'Ascension du jeudi 6 mai, +5 avec l'Ascension retirée pour 2027.
+   - Une fermeture de l'équipe dans l'intervalle retire un jour.
+   - Demi-journée : après-midi du mercredi 2027-03-03 fermé, 2027-03-01 → 2027-03-08 : **+5** (4,5 avec le poids de la charge).
+   - Rythme daté de l'équipe : 2031-09-01 → 2031-09-14 : +8 (+9 sans le rythme daté) ; 2031-09-01 → 2031-09-05 : +4 dans les deux cas (le passé garde son rythme).
+   - Date hors de 2000 à 2999 → `undefined`. L'écart inverse est l'exact opposé (échantillon). Aucune lecture de l'horloge.
+   - `compareBaseline` et `compareMilestones` ne changent pas : `days` vaut toujours 14 et 15 (`tests/integration/baselines.test.ts:40,64`).
+3. **`tests/integration/cal-planning-serveur.test.ts`** (neuf ; vrai module, horloge injectée).
+   - `planning.workdays` compte avec les calendriers lus par le serveur. Claire (sans compte), responsable d'un élément du 2026-08-10 au 2026-08-14 : une absence le jeudi 2026-08-13, notée par `workcal.setPerson`, apparaît. Une absence le 2026-08-20, hors de toute période de ses éléments, n'apparaît pas.
+   - Élément sans responsable : clé `{ kind: 'team' }`. « Bob », sans jours : équipe, avec le nom rendu.
+   - Personne sans compte nommée « Équipe », absente un jour où l'équipe travaille, responsable d'un élément ; un élément sans responsable sur la même période : deux calendriers, et le jour d'« Équipe » n'est que sur sa ligne.
+   - Un rythme d'équipe daté d'aujourd'hui (`setTeam` avec `rhythms`) ne change aucune plage d'un jour passé. Une fermeture posée après coup sur une date passée change ce jour : comportement figé [À DIRE].
+   - Contrat strict refusé : paramètre inconnu (un calendrier), fenêtre de plus de 1 200 jours, fin avant début, vue qui n'est pas un Planning.
+   - Élément à la corbeille : absent. Lire n'écrit rien : aucun événement, et l'empreinte de la base est identique.
+4. **`tests/integration/cal-planning-fuites.test.ts`** (neuf ; comptes réels, un chemin par essai).
+   - (a) Sophie, lectrice du seul projet Beta ; Claire n'a d'éléments que dans Alpha, et deux jours d'absence. La réponse de Beta est identique à celle d'un espace où Claire n'a aucun jour noté : ni « Claire », ni ses dates.
+   - (b) Basile : rôles `group('projects')`, **capacité `planning.workdays`** (portée espace, attribution sur Alpha) et `readObject(action de Dan)`. Précondition écrite : `access.myPermissions({ projectId: Alpha })` rend `granted` pour `planning.workdays` (sans elle, l'appel serait refusé et le filtre jamais exercé). Claire est responsable d'une autre action d'Alpha, absente pendant sa période. Réponse : la seule ligne de Dan, aucun calendrier ni nom de Claire ; identique à `planningDays` sur la seule action de Dan, et à la réponse d'un espace où Claire n'a aucun jour noté.
+   - (c) Paul, lecteur du projet Alpha (nature « lecture », portée Alpha), lit l'action de Claire : il reçoit les jours de Claire pendant cette période seulement, et aucun autre.
+   - (d) Aucun rythme, aucun motif, aucune date retirée, aucun compte, ni « qui » ni « quand », dans aucune réponse.
+   - (e) Aucune trace : le droit est lu par `access.myPermissions` avant l'appel ; aucun refus inscrit ; aucun événement.
+   - (f) L'administrateur reçoit la réponse du module (non-régression).
+   - (g) Précondition de l'abstention de l'écran, figée : pour `planning.workdays` sur Alpha, `access.myPermissions` rend `partial` pour Rémi (groupe « Objets » en lecture, portée type `action` d'Alpha, forme de `sec2c-journal.spec.ts:55-60`) et pour Inès (groupe « Objets » en lecture avec la règle « responsable = @moi »), et `denied` pour Lou (capacités `items.list` et `items.get`, forme de `t8-comptes-limites.spec.ts:139-146`). Aucun d'eux n'appelle `planning.workdays` dans cet essai : aucun refus inscrit.
+5. **`tests/unit-web/cal-planning-ecrans.test.ts`** (neuf).
+   - Phrases exactes de `timeline-messages.ts` ; aucun « (s) » ; aucun mot interdit par `t8-planning-textes.test.ts:42-43` ; jamais « absence ».
+   - `use-plan-days.ts`, avec des modules simulés :
+     - ordre des lectures : `decisionFor('workcal.get')` → `loadCalendarsFor`, puis `decisionFor('planning.workdays', projectId)` → `callFor(compte décidé, 'planning.workdays', …)` ;
+     - droit « non » : aucun appel de `planning.workdays`, phrase des droits ;
+     - **droit « selon l'élément » : aucun appel de `planning.workdays` (zéro appel de `callFor` pour cette méthode), aucune hachure, la phrase des droits** ;
+     - échec : jours non lus, phrase d'échec, jamais d'exception ;
+     - `loadCalendarsFor` est appelé avec le seul compte (aucun projet : H1 est à ORCH) ;
+     - aucune lecture hors de l'échelle « par jour », ni pour une fenêtre de plus de 1 200 jours ;
+     - relecture sur `workcal.*`, `access*` et les écritures du projet.
+   - Rendu :
+     - en-tête grisé par un modificateur de `.timeline-day`, sans changer le nombre de `.timeline-day` ;
+     - bandes de l'équipe ;
+     - hachures d'une barre tirées de la seule réponse du serveur, reliées par la clé discriminée (une personne « Équipe » et la barre sans responsable gardent chacune leurs jours) ;
+     - origine dans le titre et l'étiquette de la barre, pour les quatre origines : « jours de Claire », « jours de l'équipe (aucun jour noté pour Bob) », « lundi à vendredi (jours de départ) », « jours du projet » ;
+     - droit refusé ou « selon l'élément » : aucune hachure, phrase des droits, colonnes de l'équipe gardées ;
+     - jours non lus : rien de grisé, ni samedi ni dimanche.
+   - `BaselinesTab`, comparaison fixe en rendu statique :
+     - « +10 jours de travail » et la phrase des jours de l'équipe ;
+     - « 0 jour de travail » sans `text-warning` ;
+     - jours non lus : « +14 jours » et la phrase « jours du calendrier » ;
+     - date hors de 2000 à 2999 : cette ligne reste en jours du calendrier.
+   - `COPY_NOTE` : phrase neuve exacte, sous-chaîne « copiées sur les ordinateurs de toute l'équipe » gardée.
+6. **`tests/unit-web/cal-echeance-repetee-jours.test.ts`** (neuf, F3).
+   - La phrase est ajoutée quand l'échéance suivante tombe un jour non travaillé de la personne responsable de la carte créée (« jours de Claire »), sinon de l'équipe. Elle l'est aussi à `duePartial` quand la carte suivante existe.
+   - Rien n'est ajouté quand le jour est travaillé, quand les jours ne sont pas lus (refus, échec, carte d'une autre personne pour un compte sans `workcal.people`), hors de 2000 à 2999 (aucune exception), ni après un refus.
+   - Sans rien à dire, le message reste mot pour mot (`t11-echeance-ecrans.test.ts:90-112` reste vert). Mots vérifiés.
+   - Sur un noyau simulé, la lecture des jours précède `automation.beginRun`.
+7. **`tests/integration/cal-echeance-repetee-jours.test.ts`** (neuf, F3, vrai module, comme `cal-gestes-repetitions.test.ts`).
+   - Type dont le champ « responsable » vaut Claire par défaut ; ancienne carte au responsable vidé ; Claire absente le jour de l'échéance suivante : la phrase dit « jours de Claire » (`card-copy.ts:44`, `fields.ts:95,101-108` [LU]).
+   - Sans valeur par défaut : « jours de l'équipe ».
+8. **`tests/e2e/cal-planning-references.spec.ts`** (neuf ; espace individuel ; écran de 1280×813 ; clavier seul pour les réglages du Planning).
+   - Calendrier posé :
+     - sept jours sur sept, fériés retirés pour y−1, y et y+1 ;
+     - équipe fermée à J+1 et J+2, et du 2031-03-05 au 2031-03-06 ;
+     - Claire, sans compte, absente à J+4 et « travaillé quand même » à J+2.
+   - **Planning**, dans un projet `builtin.simple` (action : début, échéance, responsable), deux actions de J−2 à J+8, l'une confiée à Claire, l'autre sans responsable. En « Automatique » (environ 35 jours, donc « par jour ») :
+     - en-tête grisé exactement à J+1 et J+2 ;
+     - barre de Claire hachurée à J+1 et J+4, pas à J+2 ;
+     - barre sans responsable hachurée à J+1 et J+2 ;
+     - origine dans l'étiquette de chaque barre, et la phrase des jours affichée ;
+     - en « Par semaine » : rien n'est grisé.
+   - **Références**, dans un second projet **`builtin.phases`** (seule méthode intégrée qui a un type « changement », donc l'onglet ; `phases-1.3.0.ts:103`, `BaselinesTab.tsx:21-23` [LU]), comme `baselines.spec.ts` : un livrable (échéance) et le jalon de la phase « cadrage » (date prévue). Dates en dur loin du jour réel (aucun férié de 2031 dans ces intervalles [vérifié : Pâques 2031 le 13 avril]) :
+     - échéance du livrable déplacée du lundi 2031-03-03 au lundi 2031-03-17 après la prise de la référence : « +12 jours de travail » (14 jours moins les 5 et 6 fermés) ;
+     - jalon déplacé du lundi 2031-01-13 au lundi 2031-01-27 : « +14 jours de travail ».
+   - Aucun refus n'est inscrit au Journal pendant l'essai.
+9. **`tests/e2e/cal-planning-comptes.spec.ts`** (neuf ; espace en équipe, comme `cal-jours-comptes.spec.ts` ; jour réel).
+   - Calendrier posé : sept jours sur sept, **fériés retirés pour y−1, y et y+1**, aucune fermeture (le jour J+3 ne doit son grisé qu'à l'absence de Claire : joué le 2026-11-08, J+3 serait le 11 novembre).
+   - Claire, sans compte, absente à J+3. Alpha (`builtin.simple`) : une action de Claire et une action sans responsable, toutes deux de J à J+6. Beta : aucun élément de Claire.
+   - Comptes : l'Administrateur ; Paul (nature « lecture », portée Alpha) ; Sophie (nature « lecture », portée Beta) ; Rémi (groupe « Projets » en lecture et groupe « Objets » en lecture, portée type `action` d'Alpha) ; Lou (groupe « Projets » en lecture, capacités `items.list` et `items.get`, attribution sur Alpha).
+   - Paul : en-tête **non** grisé à J+3 ; barre de Claire hachurée à J+3 et **ni à J+2 ni à J+4**, avec l'étiquette « jours de Claire » ; barre sans responsable sans hachure.
+   - Sophie : le planning de Beta ne mentionne jamais Claire.
+   - Lou : voit les deux barres d'Alpha, sans hachure, avec la phrase des droits ; en-tête non grisé.
+   - Rémi : ouvre le Planning d'Alpha ; aucune hachure.
+   - Aucun refus de `planning.workdays` n'est inscrit au Journal, pour aucun compte (relevé par l'Administrateur à la fin, comparé au début) ; tout autre refus relevé pendant l'essai est écrit au journal, jamais masqué.
+10. **`tests/e2e/cal-echeance-repetee-jours.spec.ts`** (neuf, F3).
+    - Sept jours sur sept, fériés retirés pour y−1, y et y+1, équipe fermée à J+7.
+    - Carte « Tableau libre » due à J, répétée chaque semaine : après « Terminé », le message contient « Échéance avancée au … », puis la phrase « tombe un jour non travaillé (jours de l'équipe) ».
+    - Carte due à J+1 : rien de plus (J+8 est travaillé).
+11. **Assertions rendues fausses**, relevées au journal **avant** modification :
+    - `tests/unit/t8-planning-domaine.test.ts:49` (samedi et dimanche en dur) : ce cas passe un calendrier explicite, et le cas « sans calendrier, rien n'est grisé » est ajouté ;
+    - `tests/e2e/baselines.spec.ts:89, :93, :105, :121, :122` : « +14 jours » devient « +10 jours de travail ». Les dates sont en dur (vendredi 2027-01-15 → vendredi 2027-01-29, lundi 2027-03-01 → lundi 2027-03-15), avec le calendrier de départ et aucun férié dans les intervalles : le résultat ne dépend pas du jour réel ;
+    - `tests/unit-web/pil-boutons-droits.test.ts` : seulement s'il rougit (simulacre de `useQuery`, `:25-45`) ;
+    - `tests/unit/access.test.ts` : seulement s'il rougit, et seulement pour l'entrée `planning.workdays` (fichier partagé avec SM-11, ordre de passage écrit).
+12. **Rejoués sans retouche.** Si l'un rougit, l'assertion est relevée au journal et une Demande H… est écrite.
+    - Unitaires, écran et intégration : `t8-*`, `tl3-sans-effet`, `tl3c-export-textes`, `tl3-touches`, `ui-plural-unique`, `baselines.test.ts`, `baselines-cost.test.ts`, `t11-balayage`, `t11-echeance-*`, `t11-sans-effet`, `t12-chemins-evenements`, `d3-terminee-sans-effet`, `t4-sans-effet`, `cal-*`, `access.test.ts`, `acces-*`, `access-reach`, `access-review-r3`, `t12-sans-methode-cachee`, `collab-doc-contrats`, `pil-cible-projet`, `m1-mots-ecrans`.
+    - e2e : `t8-*`, `tl3*`, `ux-gains-rapides`, `tranche1`, `meetings`, `tl1-tableau-libre-dates`, `baselines*`, `pil-*`, `t11-echeance`, `m1-mots-refus`, `sec2c-journal`, `cal-*`.
+
+**Étape 2, code**, dans cet ordre, un commit poussé par étape :
+- 2a : noyau pur (`workday-spans.ts`, `timeline-scale.ts`) ;
+- 2b : contrat `planning.ts`, module `planning`, registre, entrée du catalogue, filtre de `access/service.ts` ;
+- 2c : écran du Planning (`use-plan-days.ts`, `TimelineView.tsx`, `timeline-messages.ts`, `timeline-days.css`) ;
+- 2d : références (`BaselinesTab.tsx`) ;
+- 2e : F3 (`use-due-repeat.ts`, `automation-due-messages.ts`) ;
+- 2f : `COPY_NOTE`, puis les guides 04, 05 et 13 (passages attribués seulement).
+
+**Étape 3, preuve**
+- `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps`, puis `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` à 0 bloquant.
+- Vitest ciblé (`cal-`, `t8-`, `tl3`, `t11-`, `t12-chemins`, `baselines`, `acces-`, `access`, `pil-`), puis complet par tranches (`--maxWorkers=2`). La famille connue du conteneur (lecteur OneNote ou ODB absent, `formats-matrix`) est écrite, sans être corrigée.
+- `node scripts/build.mjs`.
+- e2e ciblés, puis **e2e complet** (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`) sur le build final. Les échecs propres au conteneur (`documents-one`, `imports-access`) sont écrits.
+- Rejeu à une autre date système seulement si l'environnement le permet (`faketime`) ; sinon, limite écrite. Rien sous Windows (D-62).
+- Restitution : UC, fichiers, commandes et nombres, limites (dont (f) et (g)), Demandes H, points à dire au propriétaire.
 
 ### Lot CAL-i : les jours de travail voyagent avec un projet prêté (15 à 28 $ [H])
 
@@ -769,7 +1128,7 @@ Lot lancé après l'intégration de CAL-f (D-171), en parallèle de CAL-g (D-170
 3. CAL-d : **première livraison visible de D-132 (1)**.
 4. CAL-c.
 5. CAL-e et CAL-f, en parallèle seulement à 0 recouvrement ; puis CAL-h. (CAL-e intégré, D-163 ; CAL-f et CAL-r lancés en parallèle, D-164 ; CAL-r avant CAL-g.)
-6. CAL-g après CAL-c.
+6. CAL-g après CAL-c. (CAL-g et CAL-k intégrés, D-174 ; CAL-h lancé, D-175 ; CAL-i après la voie de la condition I1.)
 7. CAL-j après F3D et la Demande 5 ; CAL-i après Q5, CAL-c et F3D.
 8. Essai Windows de l'ensemble à la toute fin (D-62).
 
@@ -789,6 +1148,54 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
   - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
   - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
+- **CAL-h** (lancé le 2026-11-08, D-175 ; passages accordés par ORCH, annonces P-6 écrites à COORD, U, R, PIL, K, IDENTITE, UC08, S et SM-11 ; l'exception de `scripts/check-boundaries.mjs` est écrite par ORCH dans le commit de lancement) :
+  - **noyau (ce chantier)**, nouveau : `src/core/domain/workday-spans.ts` (`planningSpan`, `nonWorkingSpans`, `planningDays`, la réduction aux éléments lus, `workdayGap` ; aucun nom de T8) ;
+  - **noyau du Planning** : `src/core/domain/timeline-scale.ts` (uniquement : `Graduation.weekend` remplacé par `off`, le paramètre facultatif de calendrier de `graduations`, le placement des plages en pixels ; n'importe que `./dates`, `./workdays` et `./workday-spans` ; T8 clos, COORD) ;
+  - **serveur** :
+    - nouveaux : `src/core/contracts/api/planning.ts`, `src/backend/modules/planning/index.ts`, `src/backend/modules/planning/service.ts` (lecture des calendriers par `readCalendars(db)`, sans projet : l'argument du projet est la reprise H1 d'ORCH) ;
+    - `src/core/contracts/api/index.ts` (uniquement l'entrée `planning` ; COORD) ;
+    - `src/backend/modules/registry.ts` (uniquement l'entrée du module `planning` ; COORD) ;
+    - `src/core/access/catalog.ts` (uniquement l'entrée `planning.workdays` ; K ; entrées disjointes de SM-11, dérogation au point 10, D-175) ;
+    - `src/backend/modules/access/service.ts` (uniquement l'entrée `planning.workdays` de `MODULE_VIEWS`, son cas dans `filterModuleView` et ses imports ; IDENTITE, K, COORD ; passage de PIL ; rang pris dans la file du registre, UC08 en pause) ;
+  - **écran du Planning** :
+    - nouveaux : `src/renderer/features/projects/views/use-plan-days.ts` (jamais l'argument du projet de `loadCalendarsFor` : H1, ORCH), `src/renderer/features/projects/views/timeline-days.css` ;
+    - `src/renderer/features/projects/views/TimelineView.tsx` (uniquement : la période des lignes par `planningSpan`, avec le même résultat ; la lecture par `use-plan-days.ts` ; l'en-tête grisé ; la couche des jours de l'équipe ; les hachures des barres ; l'origine dans le titre et l'étiquette accessible des barres ; la phrase ; l'import de `timeline-days.css` ; T8 clos, COORD ; U, CH-48) ;
+    - `src/renderer/features/projects/views/timeline-messages.ts` (uniquement les phrases neuves des jours non travaillés, des droits et de l'échec, et l'origine des jours d'une barre ; T8 clos, COORD) ;
+  - **références** : `src/renderer/features/projects/BaselinesTab.tsx` (uniquement : `gap()` et ses deux appels, `:149` et `:177`, avec leur condition `text-warning` calculée sur l'écart en jours de travail ; la lecture des jours de l'équipe, droit lu puis `loadCalendarsFor` sans projet ; le paramètre de calendrier de `Comparison`, `:99` ; l'en-tête « Écart » et la phrase des écarts ; R, CH-40 ; passage de PIL) ;
+  - **F3 de CAL-f** :
+    - `src/renderer/features/projects/views/use-due-repeat.ts` (uniquement : la lecture des jours par `loadDueDays` avant l'avance, sans projet, passée à `readButtonContext`, et la phrase ajoutée aux messages de `dueAdvanced` et de `duePartial` ; T11 clos, COORD) ;
+    - `src/renderer/features/projects/views/automation-due-messages.ts` (uniquement une phrase neuve, ou un paramètre facultatif de `dueAdvanced` et de `duePartial` ; T11 clos, COORD) ;
+  - **phrase rendue fausse par ce lot** : `src/renderer/features/workdays/people-workdays-messages.ts` (uniquement `COPY_NOTE` ; ce chantier ; jamais `ONLY_RECORDED_NOTE`) ;
+  - **nouveaux essais** : `tests/unit/cal-planning-jours.test.ts`, `tests/unit/cal-references-jours.test.ts`, `tests/integration/cal-planning-serveur.test.ts`, `tests/integration/cal-planning-fuites.test.ts`, `tests/integration/cal-echeance-repetee-jours.test.ts`, `tests/unit-web/cal-planning-ecrans.test.ts`, `tests/unit-web/cal-echeance-repetee-jours.test.ts`, `tests/e2e/cal-planning-references.spec.ts`, `tests/e2e/cal-planning-comptes.spec.ts`, `tests/e2e/cal-echeance-repetee-jours.spec.ts` ;
+  - **essais existants** (uniquement les assertions rendues fausses, relevées au journal avant modification) :
+    - `tests/unit/t8-planning-domaine.test.ts` (uniquement `:49` et l'appel de `graduations` de ce cas ; T8 clos, COORD) ;
+    - `tests/e2e/baselines.spec.ts` (uniquement `:89`, `:93`, `:105`, `:121` et `:122` ; UC-19, COORD) ;
+    - `tests/unit-web/pil-boutons-droits.test.ts` (seulement s'il rougit, et seulement le simulacre de `useQuery` ; PIL) ;
+    - `tests/unit/access.test.ts` (seulement s'il rougit, et seulement pour l'entrée `planning.workdays` ; K ; **partagé avec SM-11**, même condition, dérogation au point 10 ; le lot intégré en second se recale) ;
+  - **guide** (S) :
+    - `docs/guide/04-projets-vues.md` (uniquement la puce « Planning » de `:70`, le paragraphe « Planning : échelle du temps et regroupement » de `:948`, et une phrase de la section « Échéance qui se répète » (`:795` et suivantes) ; jamais la limite de `:844`, ni les phrases de CAL-f) ;
+    - `docs/guide/05-phases-jalons.md` (uniquement `:89-90`) ;
+    - `docs/guide/13-comptes-equipe.md` (uniquement les puces « Qui lit » de `:247-248` et « Exception accordée par le propriétaire » de `:253-255` ; jamais « Limite actuelle » `:257-265`, ni la phrase de l'équipe de `:288`) ;
+  - **fiche** : `docs/chantiers/CAL-JOURS-DE-TRAVAIL.md` (uniquement « Journal du lot CAL-h », « Demandes du lot CAL-h » (H1, H2…) et « Limites du lot CAL-h »).
+  - **Non attribués** (un besoin d'y toucher est une Demande H…) :
+    - domaine des jours de travail : src/core/domain/workdays.ts, src/core/domain/workcal-resolve.ts, src/core/domain/public-holidays.ts ;
+    - module et contrat des jours de travail, tenus par CAL-i pendant son lot : src/core/contracts/api/workcal.ts, src/backend/modules/workcal/index.ts, src/backend/modules/workcal/migrations.ts, src/backend/modules/workcal/service.ts, src/backend/modules/workcal/read.ts, src/renderer/api/workcal.ts ;
+    - droits (K) : src/core/access/decision.ts, src/core/access/targets.ts, src/core/contracts/api/access.ts, src/renderer/components/permissions.ts ;
+    - références côté serveur, noyau de R et file core de SM-11 : src/core/domain/baselines.ts, src/backend/modules/core/baselines.ts, src/backend/modules/core/handlers.ts, src/core/contracts/entities.ts, src/core/contracts/api/core.ts, src/backend/api/dispatcher.ts ;
+    - frontières et contrats, écrits par ORCH : scripts/check-boundaries.mjs, docs/CONTRACTS.md ;
+    - styles communs (U) : src/renderer/styles.css, src/renderer/features/projects/views/timeline-scale.css, src/renderer/features/projects/views/TimelineControls.tsx ;
+    - écran du projet : src/renderer/features/projects/ProjectPage.tsx ;
+    - jalons et formules : src/core/domain/phases.ts, src/core/contracts/method.ts, src/core/domain/expressions.ts ;
+    - importés seulement : src/core/reminders/compute.ts, src/core/domain/automation-steps.ts, src/renderer/features/projects/views/automation-run.ts, src/renderer/features/projects/views/use-automations.ts ;
+    - échéance qui se répète : src/core/domain/automation-dates.ts, src/renderer/features/projects/views/automation-due.ts, src/renderer/features/projects/views/DueRepeatLayer.tsx, src/renderer/features/projects/views/DueOccurrencesDialog.tsx, src/renderer/features/projects/DueRepeatSection.tsx ;
+    - vues et export : src/renderer/features/projects/views/CalendarView.tsx, src/core/domain/view-table.ts ;
+    - phrase de transition, écrite par ORCH : src/renderer/features/workdays/workdays-messages.ts, src/renderer/features/workdays/WorkDaysPage.tsx, src/renderer/features/workdays/MyWorkDaysPage.tsx, ONLY_RECORDED_NOTE de src/renderer/features/workdays/people-workdays-messages.ts, docs/guide/13-comptes-equipe.md lignes 257 à 265 et 288, docs/guide/04-projets-vues.md ligne 844 ;
+    - reprise H1 (ORCH) et ses essais : tests/integration/cal-planning-pret.test.ts, tests/unit-web/cal-planning-pret-ecrans.test.ts ;
+    - fichiers de CAL-i : src/core/domain/workcal-lent.ts, src/backend/modules/projectfile/select.ts, src/backend/modules/projectfile/relay.ts, src/backend/modules/projectfile/shared.ts, src/backend/modules/rules/service.ts, src/renderer/features/projects/views/rules-due.ts, src/renderer/features/projects/views/use-due-rules.ts, src/renderer/features/projects/views/use-open-repeats.ts, src/renderer/features/reminders/data.ts, src/renderer/features/communications/data.ts, src/backend/modules/sync/recovery-fields.ts, src/backend/modules/backup/anonymize.ts, docs/guide/16-partage-de-projet.md ;
+    - fichiers de CAL-g et de CAL-j : src/core/finance/workload.ts, src/core/portfolio/workload.ts, src/backend/modules/finance/service.ts, src/backend/modules/portfolio/service.ts, src/core/domain/project-relay.ts, src/core/domain/relay-text.ts, src/core/domain/relay-guard.ts ;
+    - listes énumérées : tests/unit/migrations-frozen.test.ts, tests/integration/f3b-garde-inventaire.test.ts, tests/integration/f1a-sans-migration.test.ts, tests/integration/recovery-fields-inventory.test.ts ;
+    - essais de garde, rejoués et non modifiés : tests/integration/baselines.test.ts, tests/integration/t8-sans-effet.test.ts, tests/unit/t8-sans-methode.test.ts, tests/unit-web/t8-planning-ecrans.test.ts, tests/unit-web/t8-planning-textes.test.ts, tests/integration/tl3-sans-effet.test.ts, tests/unit/t11-balayage.test.ts, tests/unit-web/t11-echeance-ecrans.test.ts, tests/integration/t12-chemins-evenements.test.ts, tests/integration/d3-terminee-sans-effet.test.ts, tests/integration/t4-sans-effet.test.ts, tests/integration/acces-fuites-balayage-complet.test.ts, tests/integration/pil-cible-projet.test.ts, tests/unit/collab-doc-contrats.test.ts, tests/unit-web/cal-personnes-ecrans.test.ts, tests/e2e/t11-echeance.spec.ts, tests/e2e/t8-planning-echelle-couloirs.spec.ts, tests/e2e/t8-comptes-limites.spec.ts, tests/e2e/sec2c-journal.spec.ts, tests/e2e/cal-jours-comptes.spec.ts, tests/e2e/m1-mots-refus.spec.ts ;
+    - documents d'ORCH : docs/STATUS.md, docs/DECISIONS.md, docs/USE_CASES.md, docs/chantiers/controle/REGISTRE_RESPONSABILITES.md.
 - **CAL-k** (lancé le 2026-11-08, D-172, après l'intégration de CAL-f ; ce chantier ; passages accordés par ORCH, annonces P-6 écrites) :
   - `src/core/contracts/api/workcal.ts` (ajouts seulement), `src/core/domain/workcal-resolve.ts`, `src/core/domain/workdays.ts` (seulement si un ajout est nécessaire, signatures inchangées) ;
   - `src/backend/modules/workcal/index.ts`, `src/backend/modules/workcal/migrations.ts`, `src/backend/modules/workcal/read.ts`, `src/backend/modules/workcal/service.ts` ; `src/renderer/api/workcal.ts` ;
@@ -901,7 +1308,7 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/access/service.ts` (uniquement le recalcul de la charge ; K, IDENTITE, passage de PIL) ;
   - `src/renderer/features/finance/WorkloadTab.tsx` et `src/renderer/features/portfolio/WorkloadPanel.tsx` (titulaires à relever ; passages de PIL) ;
   - `scripts/check-boundaries.mjs` (COORD) ; `tests/unit/finance.test.ts:186-191`.
-- **CAL-h**, passage à annoncer, non encore annoncé :
+- **CAL-h** : attribué au lancement (D-175), voir « Fichiers attribués » ; liste prévue d’origine :
   - `src/core/domain/timeline-scale.ts` et `src/renderer/features/projects/views/TimelineView.tsx` (T8, clos ; titulaires à relever) ;
   - `src/renderer/styles.css` (une règle ; U) ;
   - `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts` et `src/renderer/features/projects/BaselinesTab.tsx` (**R**, CH-40 ; passage de PIL) ;
@@ -1137,7 +1544,58 @@ Journal de la relance (une ligne par point) :
 
 ### Journal du lot CAL-g (session `claude/cal-g-charge` ; n'écrire qu'ici)
 
+- **Étape 0 (2026-11-08)**
+  - **SHA de départ** : `git fetch --all --prune` fait ; `git rev-parse HEAD` = `5dbc33ff81c6de7eb941b5f9874664c98c72b4e5` (tête de `claude/scr-integration`, branche `claude/cal-g-charge` créée à cette tête) ; `git log --oneline -3` : `5dbc33f` Lancement de CAL-g (D-170), `77f432a` Préparation de CAL-h/CAL-i, `303b8d4` CAL-f renvoyé en relance 2 (D-169).
+  - **Registre** : lignes `CAL-JOURS-DE-TRAVAIL` (`REGISTRE_RESPONSABILITES.md:247`, actif) et `CAL.charge-jours` (`:667`, `claude/cal-g-charge`, actif) présentes. `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` : « aucun chevauchement trouvé », 0 bloquant.
+  - **Réponses relues** : D-132 (1) et (2), D-136 Q1, Q2 (1), Q3 (1), Q6 (a) ; décisions d'ORCH D-158, D-162, D-164, D-166, D-170 (elles priment sur le paragraphe du lot). Aucune réponse ne manque, pas de STOP.
+  - **Branches non intégrées (P-8)** : `git branch -a` ne montre que `claude/cal-g-charge` et `claude/scr-integration` (+ branches `reprise/*` récupérées) ; le calendrier de travail existe dans `scr-integration` (`workdays.ts`, `workcal-resolve.ts`, `workcal/read.ts`, intégrés par CAL-a à CAL-e et CAL-r) ; rien d'autre à réutiliser pour la charge.
+  - **Fichiers du lot (liste fermée relue par chemin complet)** : noyau `src/core/finance/workload.ts`, `src/core/portfolio/workload.ts` ; contrats `src/core/contracts/api/finance.ts`, `src/core/contracts/api/portfolio.ts` ; serveur `src/backend/modules/finance/service.ts`, `src/backend/modules/portfolio/service.ts`, `src/backend/modules/access/service.ts`, `scripts/check-boundaries.mjs` ; écrans `src/renderer/features/finance/WorkloadTab.tsx`, `src/renderer/features/portfolio/WorkloadPanel.tsx` ; guide `docs/guide/06-risques-budget.md`, `docs/guide/07-portefeuille.md` ; essais neufs (cinq) ; essais existants listés plus bas. Rien d'autre n'est modifié.
+  - **Annonces P-6 lues** (une ligne datée du 2026-11-08, chacune citant « uniquement » le bloc CAL-g) : R (`R-noyau.md:1044` : `portfolio/workload.ts`, `finance/service.ts`, `portfolio/service.ts`, `contracts/api/portfolio.ts`), SEC (`SEC-fuites-modules.md:383` : `portfolio/service.ts`, `workload()` seulement), IDENTITE (`CORR-IDENTITE.md:110` : `access/service.ts`, `workloadOfReadItems`, `sharedWorkloadOfReadItems`, imports), K (`K-collaboration.md:12857` : `access/service.ts`, charge en lecture partielle), PIL (`PIL-pilotage-comptes-rendus.md:816` : `access/service.ts` charge seulement, `WorkloadTab.tsx`, `WorkloadPanel.tsx`, `pil-boutons-droits.test.ts` si rendu faux), U (`U-ergonomie.md:1041` : `WorkloadTab.tsx`, `WorkloadPanel.tsx`, `tests/e2e/finance.spec.ts` assertions rendues fausses), S (`S-guide.md:899` : guides 06 « Charge et capacité » et 07 « Charge partagée »). `finance/workload.ts`, `contracts/api/finance.ts` et `scripts/check-boundaries.mjs` : COORD (pas de titulaire actif). Fichiers communs (point 10) : aucun fichier de la liste commune n'est écrit hors `check-boundaries.mjs` (trois exceptions nominatives) ; T12c et D-132 (5) sont intégrés (CAL-d les a déjà utilisés).
+  - **Listes énumérées à la main (point 8)** : `access.test.ts` (plafond 83 méthodes toujours permises) : aucune méthode ajoutée, valeur inchangée ; `RECOVERY_FIELDS`, `EXCEPTIONS`/`BY_SERVICE` de `f3b-garde-inventaire`, `migrations-frozen`, `f1a-sans-migration`, `DUE_METHODS`, `t12-echeances-ecrans-sources` : ni migration, ni table, ni méthode d'API, ni catalogue touchés, donc aucune liste ne change ; balayages `*-sans-effet` (`t4`, `t8`, `d3-terminee`) : `core/finance/workload.ts` et `core/portfolio/workload.ts` n'importent rien de T4, T8 ni D3 (seulement `core/domain/workdays` et `workcal-resolve`, déjà importés par CAL-a à CAL-e) ; le balayage des mots `m1-mots-ecrans` lit `finance/*.ts` et `WorkloadTab.tsx` : aucune phrase neuve ne contient « objet », « workflow », « trait » ni « Studio ».
+  - **E2e au jour réel (point 9)** : `tests/e2e/finance.spec.ts` (`isoToday` absent ; dates en dur 2026-10-05 à 10-09, une seule semaine) et `tests/e2e/portfolio.spec.ts` (`isoToday`, mais le total de 7 j et « Surcharge : Claire » ne dépendent pas du jour : une seule date par action) ; seule la phrase `au prorata des jours calendaires` (`finance.spec.ts:129`) est rendue fausse. Le nouvel e2e `cal-charge-jours.spec.ts` ancre son calendrier sur le lundi de la semaine en cours ; sa construction est essayée en unitaire pour les sept jours de la semaine (et sept jours autour du 1er janvier).
+  - **Horloge système** : `faketime` absent du conteneur ; l'e2e complet n'est donc pas rejoué à une autre date système (limite écrite).
+- **Essais rouges d'abord** (commit `0110449a`, poussé avant tout code) : 57 échecs constatés sur 68 essais des quatre fichiers vitest (22 `cal-charge-jours` sur 44, 6 `cal-charge-fuites`, 8 `cal-charge-serveur`, 7 `cal-charge-ecrans`, + les sept jours du scénario de l'e2e). Les 11 qui passaient déjà gardent un comportement (contrat strict `finance.workload`/`portfolio.workload` déjà strict ; lire n'écrit rien ; refresh du portefeuille par défaut sur toute écriture ; cas où aucun jour n'est noté).
+- **Assertions existantes rendues fausses, relevées AVANT modification** (vitest complet, 24 échecs au total, dont 19 propres au conteneur : `one-wasm-component` 10, `documents-one` 4, `one-wasm-parity` 2, `formats-pieces` unitaire 1 et intégration 1, `formats-matrix` 1 — famille OneNote/ODB absente et `formats-matrix`) :
+  - `tests/unit/finance.test.ts:188` (répartition 4 et 3 en jours du calendrier, rendue fausse : 2,8 et 4,2 en jours de travail) → adaptée : l'assertion d'origine passe `null` (jours du calendrier), une assertion de départ est ajoutée ;
+  - `tests/unit/finance.test.ts:212` (charge d'Alice 6 puis 3, jours du calendrier) → l'appel passe `null`, l'intention de l'essai (surcharge) est gardée ;
+  - `tests/integration/portfolio-capacity.test.ts:45` (1,33 : action du dimanche 4 au mardi 6 octobre ; en jours de travail tout tombe dans une semaine) → dates du vendredi 2 au mardi 6 (même tiers/deux tiers), 1,33 conservé ;
+  - `tests/e2e/finance.spec.ts:129` (`au prorata des jours calendaires`) → `au prorata des jours de travail de la ressource` ; `:120` reste vrai ;
+  - `tests/integration/acces-fuites-charge-colonnes.test.ts:127 et :197` (non attribué, annoncé « resté vrai ») : rouge, car il impose que la réponse du lecteur partiel égale celle de l'administrateur, y compris pour Eve (capacité du projet seule). Le fichier n'est pas modifié : le noyau ne rend `days` ni la capacité de période que pour une ressource d'**au moins un élément** (pour tous les comptes), ce qui rend la même réponse et garde l'essai vrai. Voir la Demande G1.
+  - `pil-boutons-droits.test.ts` : resté vert, non modifié.
+- **Preuve exécutée** : `npm run typecheck` 0 erreur ; `npm run lint:boundaries` conforme ; `npm run lint:overlaps` « aucun chevauchement » ; `node scripts/build.mjs` ; vitest ciblés (cal-charge ×4, finance, portfolio, portfolio-capacity, acces-fuites-*, sec2a, pil-boutons-droits, m1-mots-ecrans) verts ; e2e `cal-charge-jours`, `finance`, `portfolio` verts (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`). Le résultat de l'e2e complet est écrit plus bas.
+- **Rafraîchissement** : l'onglet « Charge » relit aussi sur `workcal.*` ; la charge partagée relit déjà sur toute écriture (aucun prédicat à restreindre, essai).
+- **Mesure** `PORTFOLIO_BENCH=1` : non faite (facultative) ; l'essai borné (un élément de mille ans, 12 000 mois, sans mesure de temps) passe.
+
+2026-11-08 — **Lot CAL-g intégré par ORCH (D-174)**, avec CAL-k. Relecture adverse (trois relecteurs, deux sceptiques par constat, compte rendu `docs/chantiers/controle/revue-2026-11-08-g23-calg-calk.md`) : six constats confirmés, **corrigés par ORCH** (essais rouges d'abord) — (1) une date d'élément avant l'an 1001 ou après 9998 faisait échouer l'onglet « Charge » et toute la charge partagée (défaut ancien, interdit par D-170) : la date ne sert plus à placer la charge et une phrase le dit (`tests/unit/cal-g-integration.test.ts`) ; (2) la phrase de capacité de la charge partagée n'était pas calculée comme dans le module (elle ne paraît que pour une capacité de la période dont la ressource apparaît) ; (3) l'essai de fuite du portefeuille passait par le raccourci (projet lu en entier) : `cal-charge-fuites` crée une seconde action cachée, le recalcul du filtre d'accès est essayé (mutation prouvée) ; (4) guides 06 et 07 alignés sur G1 ; (5) guide 04 et phrases de transition (`TEAM_PHRASE`, `ONLY_RECORDED_NOTE`) : la charge compte ces jours. **G1 ratifiée.** Preuve sur le produit assemblé (`integ-g23`, tête `3c3ecc21`) : typecheck 0 erreur, frontières conformes, aucun chevauchement ; vitest 13 457 réussis, 2 échecs (`formats-matrix`, lecteur ODB absent, connu ; `sync-depot-ecrivain-limite`, délai dépassé sous charge, rejoué seul : 15 sur 15 verts), 73 ignorés, 1 échec attendu (une tranche rejouée après un disque plein : 4 échecs d'espace disque, puis 1 268 réussis) ; build ; e2e complet 494 réussis, 6 ignorés, 0 échec ; après le dernier correctif (phrase de lecture seule), build et e2e `cal-rythme-equipe` et `cal-jours-equipe` : 2 sur 2 verts.
+
 ### Journal du lot CAL-k (session `claude/cal-k-rythme-equipe` ; n'écrire qu'ici)
+
+- 2026-11-08, **CAL-k**, étape 0 (aucun code), départ sur la tête `45ee20e385bcf48eee0b0bc01f6c38ef855a3b33` de `claude/scr-integration` (branche créée à cette tête, arbre propre ; `npm ci --ignore-scripts` fait, node_modules absent au départ) :
+  - 1. `git fetch --all --prune` fait ; tête citée ci-dessus.
+  - 2. Registre : lignes `CAL-JOURS-DE-TRAVAIL` (`REGISTRE_RESPONSABILITES.md:247`) et `CAL.rythme-equipe` (`:668`, `actif`, branche `claude/cal-k-rythme-equipe`) présentes.
+  - 3. D-132, D-136 Q3 et Q8, D-172 relus : aucune réponse ne manque.
+  - 4. `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` : « aucun chevauchement trouvé » (0 bloquant).
+  - 5. Branches non intégrées : `git log --all --grep=rythme` ne rend que CAL-c, CAL-r et les lancements ; aucun rythme d'équipe daté ailleurs.
+  - 6. Liste fermée : bloc « CAL-k » de « Fichiers attribués », reprise telle quelle.
+  - 7. Annonces P-6 : le bloc dit « passages accordés par ORCH, annonces P-6 écrites » (D-172) ; aucun fichier hors liste n'est touché.
+  - 8. Listes énumérées à la main, valeur d'avant : `migrations-frozen` (`workcal.0001_init`, `workcal.0002_person_accounts_rhythms` : on ajoute `workcal.0003_*`) ; `RECOVERY_FIELDS` (`workcal.setTeam: none()`, `workcal.setPerson: none()` : inchangés, aucune méthode neuve) ; `access.test.ts` et `catalog.ts` : aucune méthode neuve, donc inchangés (plafond des méthodes toujours permises inchangé) ; `f3b-garde-inventaire` : `EXCEPTIONS` a déjà `workcal.setTeam` ; la liste `TABLES` de `cal-workcal-portees.test.ts` (5 tables répliquées) et celle de `cal-workcal-api.test.ts:49` : une sixième table (`workcal_team_rhythms`) les rend fausses, relevées ici avant modification ; module `workcal/index.ts` : `TABLES` (réplication et portées).
+  - 9. E2e qui partent du jour réel et touchent des jours d'équipe : `cal-jours-equipe`, `cal-echeances-jours`, `cal-jours-comptes`, `cal-jours-personne`, `cal-rappels-jours`, `cal-gestes-jours`, `t12-echeances`, `a4-rappels`, `tl1b-rappels-cartes`, `communications` ; aucun ne pose de `rhythms` d'équipe, rejoués sans modification.
+  - 10. Fichiers communs : seules les entrées `workcal` (`migrations-frozen`) ; `recovery-fields.ts`, `action-labels.ts` (action `workcal.team_set` existante), `catalog.ts` : pas de changement.
+- 2026-11-08, CAL-k, **essais rouges constatés puis commités avant le code** : `tests/unit/cal-rythme-equipe.test.ts` (12 en échec sur 16 ; les 4 verts gardent l'ancien comportement : base seule, équipe jamais réglée, base lointaine, projet porté), `tests/integration/cal-rythme-equipe-api.test.ts` (14 en échec sur 15 ; le 15e, contrat strict, est déjà vert), `tests/unit-web/cal-rythme-equipe-ecran.test.ts` (module `team-rhythm-messages.ts` absent : aucun essai ne se chargeait), e2e `cal-rythme-equipe.spec.ts` (rouge pour la bonne raison : le champ « à partir du » n'existait pas, constaté sur le build d'avant).
+- 2026-11-08, CAL-k, **forme retenue** (propositions réversibles, à ratifier par ORCH) :
+  - contrat : `WorkcalTeam.rhythm` = rythme de base ; `WorkcalTeam.rhythms?` (même type `WorkcalRhythmPeriod` que pour une personne, déplacé plus haut dans le fichier) ; `workcal.setTeam` reçoit `rhythms` facultatif (`.max(50)`, comme `setPerson`) ; **absent, la liste ne change pas** (aucune lecture ni écriture de la table des rythmes datés). Ajout facultatif `WorkcalWithdrawn.rhythm` (genre `rhythm`, portée équipe) pour rétablir d'un geste un rythme retiré : un rythme retiré n'avait pas son contenu à l'écran.
+  - résolution (`calendarFor`) : les débuts de la personne et ceux de l'équipe sont réunis ; à chaque début, le rythme propre de la personne en vigueur, sinon (avant sa première période, ou période « comme l'équipe ») celui de l'équipe CE jour-là ; une période `rhythm: null` **de l'équipe** vaut lundi à vendredi (et non « la base »). Rythme unique ancien d'une personne (`person.rhythm` sans période, donnée de test seulement : le lecteur serveur n'en fabrique plus) : inchangé, les périodes de l'équipe ne le touchent pas. Projet porté : sa propre équipe sert de base, avec ses `rhythms` s'il en a.
+  - stockage : `workcal.0003_team_rhythms` (table `workcal_team_rhythms`, identifiant `r:‹date›`, retrait marqué, ressaisie qui rétablit), réplication et portée « espace » déclarées dans `workcal/index.ts`.
+  - Journal : action `workcal.team_set` existante, champ `rhythms` (avant/après, dates comprises) et lignes de résumé « + rythme à partir du … : … » ; aucune action neuve, donc ni `action-labels.ts` ni `recovery-fields.ts` à changer.
+  - écran : `draftOfTeam(team, from)` / `paramsOfTeamDraft` / `teamDirty` ; `from` vide = ancien sens (les cases règlent la base, aucune liste envoyée : les essais de CAL-d restent verts sans modification) ; l'écran envoie toujours une date (jour local `toIsoDate(new Date())`). Les cases montrent le dernier rythme en vigueur ; les cases changées ajoutent le rythme choisi à la date choisie (ou remplacent celui de cette date) ; la base ne change jamais depuis l'écran. Lundi à vendredi s'écrit `null` dans une période.
+- 2026-11-08, CAL-k, **preuve** : voir « Limites du lot CAL-k » (vitest par tranches, build, e2e complet 491/6/2).
+- 2026-11-08, CAL-k, **assertions existantes rendues fausses, relevées AVANT modification** (aucune ne pose de jours d'équipe sans `rhythms` avec un attendu changé : ce sont les seules qui touchent au nouvel état ou au nouvel écran) : `tests/integration/cal-workcal-api.test.ts` « état de départ » (`team` rendu en `toEqual` : le serveur rend désormais `rhythms: []`) ; `tests/integration/cal-workcal-api.test.ts` « les tables existent » et `tests/integration/cal-workcal-portees.test.ts` (liste `TABLES` des tables répliquées : une sixième, `workcal_team_rhythms`) ; `tests/e2e/cal-jours-equipe.spec.ts` (cocher samedi à l'écran écrit désormais un rythme **daté** d'aujourd'hui, la base ne change pas : l'assertion sur `team.rhythm` devient une assertion sur `team.rhythms`) ; `tests/unit/migrations-frozen.test.ts` (entrée `workcal.0003_team_rhythms`, empreinte `43ed7396…22d2`).
+
+2026-11-08 — **Lot CAL-k intégré par ORCH (D-174)**, avec CAL-g. Relecture adverse (trois relecteurs, deux sceptiques par constat, compte rendu `docs/chantiers/controle/revue-2026-11-08-g23-calg-calk.md`) : quatre constats confirmés sur l'aide de brouillon de l'écran, **corrigés par ORCH** (essais rouges d'abord, `tests/unit-web/cal-k-integration.test.ts`) — (1) vider la date « à partir du » faisait réécrire le rythme de base avec le dernier rythme daté (le passé recompté, Q3 non tenu) : l'ancien sens n'est pris que si les cases ont changé, et alors l'enregistrement est refusé sans date ; (2) les cases montraient le dernier rythme daté, même futur ou retiré : elles montrent le rythme en vigueur à la date choisie (`rhythmInForce`, `withFrom`) ; (3) le jour local est relu à chaque affichage ; (4) retirer un rythme déjà commencé est dit à l'écran (`REMOVED_STARTED_NOTE`) et au guide 13 ; (5) constat écarté, vérifié par ORCH : « cochez d'autres jours » n'est plus dit à qui ne peut pas changer le rythme (`RHYTHM_NONE_READ`). Un cinquième constat, non confirmé (un sceptique sur deux), est repris pour son correctif court : l'écran n'envoie la liste `rhythms` que si le brouillon l'a changée (un poste en retard ne retire plus le rythme d'un autre) ; la règle R-ANCIEN du rythme daté est écrite au guide 13. Phrases « le rythme de l'équipe n'est pas daté » retirées (guides 04 et 13, écrans) ; `docs/CONTRACTS.md` à jour. Demande K1 : prise en limite. Preuve sur le produit assemblé (`integ-g23`, tête `3c3ecc21`) : typecheck 0 erreur, frontières conformes, aucun chevauchement ; vitest 13 457 réussis, 2 échecs (`formats-matrix`, lecteur ODB absent, connu ; `sync-depot-ecrivain-limite`, délai dépassé sous charge, rejoué seul : 15 sur 15 verts), 73 ignorés, 1 échec attendu (une tranche rejouée après un disque plein : 4 échecs d'espace disque, puis 1 268 réussis) ; build ; e2e complet 494 réussis, 6 ignorés, 0 échec ; après le dernier correctif (phrase de lecture seule), build et e2e `cal-rythme-equipe` et `cal-jours-equipe` : 2 sur 2 verts.
+
+### Journal du lot CAL-h (session `claude/cal-h-planning` ; n'écrire qu'ici)
+
+(Une ligne par étape.)
 
 ## Demandes au coordinateur
 
@@ -1208,7 +1666,15 @@ Journal de la relance (une ligne par point) :
 
 ### Demandes du lot CAL-g (numérotées G1, G2…)
 
+- **G1 (information, à ratifier par ORCH)** : `tests/integration/acces-fuites-charge-colonnes.test.ts` (non attribué, annoncé « resté vrai ») exige que le lecteur partiel reçoive exactement ce que l'administrateur reçoit. Pour le garder vrai sans le modifier, le noyau ne rend l'origine des jours et la capacité de période que pour une ressource d'au moins un élément, pour **tous** les comptes : l'administrateur ne voit donc pas non plus l'origine ni la réduction pour une ressource à capacité seule (il voit sa capacité saisie). Alternative (changer l'essai pour retirer ces deux champs de la comparaison) : à décider par ORCH. **Ratifiée par ORCH (D-174)** : la règle est gardée pour tous les comptes ; guides 06 et 07 la disent.
+
 ### Demandes du lot CAL-k (numérotées K1, K2…)
+
+- **K1 (information, aucune action de ma part)** : un poste d'une version sans `workcal.0003` ne rejoint pas l'équipe tant qu'il n'est pas mis à jour ; l'essai (`cal-rythme-equipe-api`) simule un point qui n'a que 0001 et 0002 avec le **code d'aujourd'hui** : le point n'enregistre rien (« rien n'est enregistré, nouvel essai possible »), l'auteur garde sa ligne, la table n'existe pas au point. Un vrai point d'une version antérieure refuserait l'opération autrement (champ `rhythms` inconnu du contrat strict) : non observable dans le conteneur (il faudrait un build d'avant). À confirmer par ORCH avec le guide de mise à jour du point. **Réponse d'ORCH (D-174)** : prise en limite ; le guide 13 dit la règle R-ANCIEN du rythme daté (mettre tous les postes à jour avant de dater le rythme ; un poste resté ancien saute ce changement et ne le rattrape pas).
+
+### Demandes du lot CAL-h (numérotées H1, H2…)
+
+- **H1 (titulaire unique : ORCH, à l'intégration du second de CAL-h et CAL-i)** : reprise du projet emprunté par les lecteurs de CAL-h ; texte et ordre de passage dans « Décisions d'ORCH avant CAL-h ». Le lot ne la fait pas.
 
 ## Limites
 
@@ -1304,7 +1770,26 @@ Journal de la relance (une ligne par point) :
 
 ### Limites du lot CAL-g
 
+- **UC couverts** (à ne dire « couverts » que sur ces preuves) : UC-18 (charge, capacité), UC-21 (charge partagée), UC-36 (lecture partielle sans fuite). Tête de départ `5dbc33ff`.
+- **Fichiers modifiés** : `src/core/finance/workload.ts`, `src/core/portfolio/workload.ts`, `src/core/contracts/api/{finance,portfolio}.ts` (champs facultatifs `days`, `capacity`), `src/backend/modules/{finance,portfolio,access}/service.ts`, `scripts/check-boundaries.mjs` (trois exceptions), `WorkloadTab.tsx`, `WorkloadPanel.tsx`, guides 06 et 07 ; essais neufs (cinq) ; essais existants adaptés : `finance.test.ts`, `portfolio-capacity.test.ts`, `e2e/finance.spec.ts`.
+- **Commandes et nombres** : typecheck 0 erreur ; `lint:boundaries` et `lint:overlaps` conformes ; build ; vitest complet 24 échecs dont 5 à moi, corrigés (19 propres au conteneur : OneNote/ODB absent, `formats-matrix`, `formats-pieces`) ; e2e complet sur le build final : 473 passés, 3 échecs — `documents-one` (ONE) et `imports-access` (Access), propres au conteneur, et `t6-inserer-colonne` rejoué seul : 3 sur 3 passés (instable, sans lien avec la charge). Vitest complet non relancé après le dernier correctif ; les fichiers concernés l'ont été.
+- **Limites** : rien vu par une personne ; rien sous Windows ; `faketime` absent, e2e complet non rejoué à une autre date système ; mesure `PORTFOLIO_BENCH=1` non faite ; le rythme de l'équipe n'était pas daté (CAL-k) : le changer redistribuait les semaines passées (daté depuis l'intégration de CAL-k, D-174 : un nouveau rythme vaut à partir de sa date) ; Alsace-Moselle non datée ; une fermeture, une absence ou un jour travaillé saisi sur une date passée change la charge et la capacité de cette période ; projet emprunté compté avec les jours de l'emprunteur jusqu'à CAL-i ; phrase de transition et `docs/CONTRACTS.md` laissés à ORCH.
+- **Demandes** : G1 (voir plus haut).
+- **À dire au propriétaire** : période pleine = rythme habituel de la personne (un temps partiel ne réduit pas sa capacité) ; une personne qui travaille une semaine sur deux a une capacité 0 la semaine vide ; un jour travaillé en plus compense une absence de la même période sans dépasser la capacité saisie ; corrections sur des dates passées et Alsace-Moselle non datée ; élément sans jour de travail réparti en jours du calendrier.
+
 ### Limites du lot CAL-k
+
+- **UC** : UC-15 et UC-16 (jours de travail de l'équipe comptés, règles d'échéance et rappels qui franchissent un changement de rythme de l'équipe) ; UC-18 préparé (la charge de CAL-g lit le même calendrier). Rien n'est « terminé » pour le chantier : CAL-g, CAL-h, CAL-i restent.
+- **Fichiers** : `src/core/contracts/api/workcal.ts`, `src/core/domain/workcal-resolve.ts` ; `src/backend/modules/workcal/{index,migrations,read,service}.ts` ; `src/renderer/features/workdays/{WorkDaysPage.tsx,workdays-messages.ts,team-rhythm-messages.ts}` (neuf) ; `docs/guide/13-comptes-equipe.md` (le seul bullet « Jours de la semaine ») ; essais neufs : `tests/unit/cal-rythme-equipe.test.ts` (16), `tests/integration/cal-rythme-equipe-api.test.ts` (15), `tests/unit-web/cal-rythme-equipe-ecran.test.ts` (18), `tests/e2e/cal-rythme-equipe.spec.ts` (1) ; essais existants modifiés (relevés ci-dessus) : `migrations-frozen` (+1 entrée), `cal-workcal-api` (2 assertions), `cal-workcal-portees` (liste des tables), `cal-jours-equipe.spec.ts` (écran daté). `src/renderer/api/workcal.ts` : aucun changement nécessaire (`saveTeamDays` passe les paramètres tels quels).
+- **Preuves** (tête de travail `1d01e7ff` : le code n'a pas changé après le build) : essais rouges commités d'abord (voir le journal) ; `npm run typecheck` (programmes node et web) 0 erreur ; `npm run lint:boundaries` conforme ; `npm run lint:overlaps` aucun chevauchement ; vitest par tranches (`--maxWorkers=2`, le passage complet en une fois a dépassé la limite de 30 minutes d'une commande de fond et n'a pas été exploité) : unit **14 échecs / 7 334 réussis**, unit-web **2 200 réussis**, intégration **5 échecs / 5 948 réussis**, les 19 échecs étant de la famille connue du conteneur (`one-wasm-component` 10, `one-wasm-parity` 2, `formats-matrix` 1, `formats-pieces` 1 + 1, `documents-one` 4 : lecteur OneNote/ODB absent) ; `node scripts/build.mjs` réussi ; **e2e COMPLET** sur ce build, après le dernier correctif de code (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`) : **491 réussis, 6 ignorés, 2 échecs** (`documents-one.spec.ts:18`, `imports-access.spec.ts:25` : lecteur ONE / pilote Access absents du conteneur, même cause que le vitest) ; y compris `cal-rythme-equipe` (1), `cal-jours-equipe` (1, modifié), les autres `cal-*`, `t12-echeances*`, `a4-rappels`, `tl1b-rappels-cartes`, `communications`, tous verts, aucun rejeu nécessaire.
+- **Limites** : rien vu par une personne, rien sous Windows (D-62) ; l'e2e part du jour réel et n'a pas été rejoué à une autre date système ; l'e2e `cal-rythme-equipe` n'essaie pas l'effet d'un rythme daté sur une règle d'échéance en application assemblée (cet effet est essayé en unitaire et en intégration sur le vrai module : `cal-rythme-equipe`, `cal-rythme-equipe-api`) ; le point sans `workcal.0003` est simulé avec le code d'aujourd'hui (voir K1) ; le chemin « brouillon sans date » de `paramsOfTeamDraft` (ancien sens) était encore pris par l'écran quand on vidait la date (**corrigé par ORCH, D-174** : il n'est pris que si les cases ont changé, et l'enregistrement est alors refusé sans date ; il sert aux essais de CAL-d).
+- **À dire au propriétaire** (Q3 : « un changement de jours ne vaut que pour la suite ») : (1) une **date passée est permise** (correction, comme pour une personne) : l'écran le dit, mais les jours déjà écoulés depuis cette date sont alors recomptés avec le nouveau rythme ; (2) **retirer un rythme déjà commencé** recompte de même les jours passés qui en dépendaient (gardé « retiré », rétablissable) ; (3) la case Alsace-Moselle, une fermeture ou un jour noté sur une date passée restent des corrections du passé (limite de CAL-g, inchangée) ; (4) un rythme de deux semaines ou en demi-journées de l'équipe n'est pas modifiable depuis l'écran (gardé tel quel et dit), comme avant.
+- **Hors lot, à faire par ORCH à l'intégration** : `TEAM_PHRASE` et `ONLY_RECORDED_NOTE`, guide 04, les phrases de limite « le rythme de l'équipe n'est pas daté » (guide 13 `:261`, `workdays` / STATUS, fiche et commentaires de `read.ts`/contrat si besoin), `docs/CONTRACTS.md` (ligne `workcal.setTeam` : `rhythms` facultatif, `WorkcalWithdrawn.rhythm`, table `workcal_team_rhythms`). **Fait par ORCH (D-174).**
+- **Demandes** : K1 (information).
+
+### Limites du lot CAL-h
+
+(À écrire par le lot, dont la limite (f) : projet emprunté compté avec les jours de l'emprunteur jusqu'à la reprise H1.)
 
 ## Règles de travail
 

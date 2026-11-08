@@ -10,6 +10,7 @@ import type { WorkloadResource, WorkloadSummary } from '../../../core/contracts/
 import type { SharedCapacity } from '../../../core/contracts/api/portfolio';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
+import { workloadCapacityLabel, workloadDaysLabel } from '../../../core/finance/workload';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
@@ -174,6 +175,12 @@ function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectC
                   <th scope="row">
                     {r.label}
                     {r.overloadedPeriods > 0 && <span className="finance-flag finance-flag-danger">Surcharge</span>}
+                    {/* Origine des jours de travail comptés (CAL-g, D-136 Q1) : le serveur compte, l'écran le dit. */}
+                    {r.days && (
+                      <span className="finance-days muted small" data-finance="jours-ressource" style={{ display: 'block', fontWeight: 'normal' }}>
+                        {workloadDaysLabel(r.days)}
+                      </span>
+                    )}
                   </th>
                   <td>
                     {r.resource === null ? (
@@ -210,6 +217,12 @@ function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectC
                     >
                       {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${w.unit}`}
                       {c.overload && <span className="finance-overload-mark"> ▲ surcharge</span>}
+                      {/* Capacité de la période, dite seulement quand elle est réduite des jours non travaillés (CAL-g, Q6 (a)). */}
+                      {c.capacity !== undefined && (
+                        <span className="finance-period-capacity muted small" data-finance="capacite-periode" style={{ display: 'block' }}>
+                          {workloadCapacityLabel(c.capacity, w.unit)}
+                        </span>
+                      )}
                     </td>
                   ))}
                   <td className="finance-num">{r.unscheduled ? `${formatAmount(r.unscheduled)} ${w.unit}` : <span className="muted">—</span>}</td>
@@ -286,7 +299,8 @@ function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: nu
 export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
   // Saisie des capacités absente quand le refus est certain (PIL-B, D-UC08-3) ; aucune saisie tant que les droits ne sont pas lus.
   const can = usePilotRights(ctx.project);
-  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
+  // La charge se compte avec les jours de travail (CAL-g) : elle se relit aussi quand ils changent.
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal'));
   const q = useQuery(() => call('finance.workload', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const w = q.data;
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer la charge." />;
