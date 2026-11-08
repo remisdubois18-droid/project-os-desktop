@@ -53,5 +53,10 @@ export const workcalModule: BackendModule = {
    * refuse l'opération qui la porte et ne rejoint pas l'équipe tant qu'il n'est pas mis à jour (comme CAL-b).
    */
   replication: { replicatedTables: [...TABLES] },
-  tableScopes: Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' as const }])),
+  tableScopes: {
+    ...Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' as const }])),
+    // CAL-i : la copie des jours portée par un prêt est de portée projet directe (le fichier du projet la reprend, F1A). Elle n'est
+    // jamais dans `replicatedTables` (la concordance du poste d'origine différerait) ; condition I1 : `unservedTables` (étape I1-4a).
+    workcal_project_copies: { kind: 'project' as const, project: { column: 'project_id' } },
+  },
 };
