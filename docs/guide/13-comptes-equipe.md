@@ -261,8 +261,9 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
   nommer une personne et en choisir les dates : il voit alors ses jours non travaillés sur ces dates. L’export anonymisé retire les noms ; le dossier de récupération n’en garde rien.
 
 **Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète), la **charge**, le **planning** et les **écarts des références** comptent ces jours
-(voir « Jours de travail de l’équipe » ci-dessous) ; les autres nombres ne
-les utilisent pas encore : les prochaines livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
+(voir « Jours de travail de l’équipe » ci-dessous) ; l’**échéance d’un prêt** se compte aussi en jours de travail, mais jamais
+avec les jours d’une personne (voir le [chapitre 16](16-partage-de-projet.md)). Les répétitions « tous les N jours » restent
+comptées en jours du calendrier, en attendant une décision. Un poste d’une version sans
 cette fonction ne peut pas rejoindre l’équipe tant qu’il n’est pas mis à jour. **Mettez tous les postes à jour avant de dater le
 rythme de l’équipe** : un poste déjà membre resté sur une version ancienne saute ce changement (l’écran de synchronisation le
 compte parmi les opérations « non appliquées ici ») et ne le rattrape pas après sa mise à jour : ce poste ne montre pas ce rythme
@@ -291,7 +292,7 @@ tout le monde partage. **Tout le monde le voit ; l’Administrateur seul le chan
 - **Journal** : chaque changement est inscrit avec ses dates (ce sont des jours de l’équipe, rien de personnel).
 - Un rythme particulier de l’équipe (demi-journées, deux semaines), posé autrement, est gardé tel quel et dit.
 
-**Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, la charge et le planning comptent ces jours ; les autres nombres suivront.**
+**Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours » restent comptées en jours du calendrier, en attendant une décision.**
 
 ## Refus et aperçu des permissions
 
