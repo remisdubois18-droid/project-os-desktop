@@ -26,7 +26,8 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
   await page.getByLabel('Libellé du nouveau rôle de projet').fill('Sponsor');
   await page.getByRole('button', { name: 'Ajouter le rôle' }).click();
   // Rôle jamais cité : signalé par la simulation, sans bloquer.
-  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+  // D-168 : avec des points à vérifier, seule la phrase de comptage parle (0 bloquant).
+  await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/0 bloquant, \d+ à vérifier/);
   await page.getByLabel('Rôle pilote de la phase 1').selectOption({ label: 'Chef de projet' });
   await page.getByLabel('Rôle décideur du jalon de la phase 1').selectOption({ label: 'Sponsor' });
   await expect(page.getByRole('button', { name: 'Retirer le rôle Sponsor' })).toBeDisabled();
