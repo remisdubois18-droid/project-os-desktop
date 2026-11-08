@@ -36,9 +36,10 @@ export { toErrorData };
 
 /**
  * Clés qu'une méthode peut AJOUTER à ses propres paramètres journalisés (`journalUnder(<même méthode>, …)`), liste
- * fermée : `projects.create` porte la version de méthode résolue par le poste d'origine (CORR-VERSION-PROJET), rien d'autre.
+ * fermée : `projects.create` porte la version de méthode résolue par le poste d'origine (CORR-VERSION-PROJET) ;
+ * `methods.createDraft` porte l'identité (`methodUid`) tirée par le poste d'origine (SM-11, D-173), pour que le rejeu la retrouve.
  */
-const JOURNAL_ADDABLE_KEYS: Readonly<Record<string, readonly string[]>> = { 'projects.create': ['methodVersion'] };
+const JOURNAL_ADDABLE_KEYS: Readonly<Record<string, readonly string[]>> = { 'projects.create': ['methodVersion'], 'methods.createDraft': ['methodUid'] };
 
 /** Égalité profonde de valeurs JSON (objets simples, tableaux, scalaires). */
 /**
