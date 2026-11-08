@@ -357,7 +357,7 @@ describe('contenu actif des modèles (EC-31)', () => {
 describe('libellés (C-I-13)', () => {
   it('statut de méthode harmonisé avec le Studio', () => {
     expect(METHOD_STATUS_LABELS.published).toBe('Publiée');
-    expect(METHOD_STATUS_LABELS.deprecated).toBe('Dépréciée');
+    expect(METHOD_STATUS_LABELS.deprecated).toBe('Archivée');
   });
 });
 
