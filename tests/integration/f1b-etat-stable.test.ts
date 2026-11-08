@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { collectProject } from '../../src/backend/modules/projectfile/select';
+import { collectProject, commonStateTables } from '../../src/backend/modules/projectfile/select';
 import { canonicalRows } from '../../src/core/domain/project-relay';
 import { call, headerOf, signKit, type SignKit } from './f1b-montage';
 
@@ -20,7 +20,7 @@ describe('F1B — état commun du relais', () => {
     const g = await call(kit.paul.app, 'projectfile.give', { projectId: kit.seed.projectId, plain: true, to: 'Marie', until: '2026-11-14' });
     const row = kit.paul.app.requireSession().db.get<{ state_rows_sha256: string; state_head_event_id: string }>('SELECT state_rows_sha256, state_head_event_id FROM project_relays WHERE project_id = ?', kit.seed.projectId)!;
     const tables = collectProject(kit.paul.app.requireSession().db, kit.paul.app.modules, kit.seed.projectId).tables;
-    expect(row.state_rows_sha256).toBe(createHash('sha256').update(canonicalRows(tables), 'utf8').digest('hex'));
+    expect(row.state_rows_sha256).toBe(createHash('sha256').update(canonicalRows(commonStateTables(tables)), 'utf8').digest('hex'));
     const header = headerOf(join(kit.reserved, g.fileName));
     expect(header.relay.headEventId).toBe(row.state_head_event_id);
     expect(header.signature).toBeDefined();

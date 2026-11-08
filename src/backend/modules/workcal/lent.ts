@@ -19,7 +19,6 @@ import type { WorkcalProjectCalendar } from '../../../core/contracts/api/workcal
 import type { WorkspaceSession } from '../../workspace/session';
 import { readWorkcal } from './read';
 
-const TABLE = 'workcal_project_copies';
 const TOO_LONG = 'Les jours de travail à porter avec ce prêt sont trop nombreux pour voyager dans le fichier : réduisez les fermetures, les jours travaillés ou les absences notés, puis réessayez. Rien n’a été écrit.';
 const UNREADABLE = 'Les jours de travail de cet espace ne peuvent pas être copiés dans le prêt : le projet n’a pas été prêté. Rien n’a été écrit.';
 
@@ -84,13 +83,13 @@ const sameRows = (a: readonly LentCopyRow[], b: readonly LentCopyRow[]): boolean
  */
 export function prepareLentCopy(session: WorkspaceSession, projectId: string, lend: boolean): () => void {
   const db = session.db;
-  if (!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", TABLE)) return () => undefined;
+  if (!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'workcal_project_copies'")) return () => undefined;
   const wanted = lend ? lentCopyRows(session, projectId) : [];
-  const current = db.all<StoredRow>(`SELECT id, kind, name, data FROM ${TABLE} WHERE project_id = ?`, projectId);
+  const current = db.all<StoredRow>('SELECT id, kind, name, data FROM workcal_project_copies WHERE project_id = ?', projectId);
   if (sameRows(current, wanted)) return () => undefined;
   const put = (rows: readonly (LentCopyRow & { id?: string })[]): void => {
-    db.run(`DELETE FROM ${TABLE} WHERE project_id = ?`, projectId);
-    for (const r of rows) db.run(`INSERT INTO ${TABLE} (id, project_id, kind, name, data) VALUES (?, ?, ?, ?, ?)`, r.id ?? newCopyId(), projectId, r.kind, r.name, r.data);
+    db.run('DELETE FROM workcal_project_copies WHERE project_id = ?', projectId);
+    for (const r of rows) db.run('INSERT INTO workcal_project_copies (id, project_id, kind, name, data) VALUES (?, ?, ?, ?, ?)', r.id ?? newCopyId(), projectId, r.kind, r.name, r.data);
   };
   session.tx(() => put(wanted));
   let undone = false;
