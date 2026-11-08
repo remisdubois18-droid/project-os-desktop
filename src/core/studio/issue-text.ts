@@ -65,6 +65,15 @@ export function translateIssueMessage(message: string, path?: string): string {
   return `Une valeur de la méthode n’est pas valide${where}.`;
 }
 
+/** Traduit les issues d'un détail d'erreur (`ApiError.details`) : un enregistrement refusé ne montre jamais de message zod en anglais. */
+export function translateDetails(details: unknown): unknown {
+  if (!Array.isArray(details)) return details;
+  return details.map((d) => {
+    const i = d as { message?: unknown; path?: unknown };
+    return i && typeof i.message === 'string' ? { ...i, message: translateIssueMessage(i.message, typeof i.path === 'string' ? i.path : undefined) } : d;
+  });
+}
+
 /** Cible d'un problème déduite du chemin quand l'appelant ne la donne pas. */
 export function targetOfPath(path: string | undefined): ProblemTarget {
   const first = (path ?? '').split(/[.[]/)[0] ?? '';
@@ -93,7 +102,10 @@ export function goLabel(target: ProblemTarget): string {
   }
 }
 
-/** Rang de l'élément désigné, en clair (« étape 2 », « champ 3 »), tiré du chemin sans l'afficher ; null si le chemin n'en donne pas. */
+/**
+ * Rang de l'élément désigné, en clair avec les mots de l'écran (« étape 2 », « type 2, champ 1 », « type 1, contrôle 2 »), tiré du
+ * chemin sans l'afficher ; null si le chemin n'en donne pas (jeux d'étapes, modules : l'écran n'a pas de mot pour leur rang).
+ */
 function rankOf(raw: string | undefined): string | null {
   if (!raw) return null;
   // La validation rend des chemins pointés (`phases.0.label`), la simulation des chemins à crochets (`phases[0]`) : une seule forme.
@@ -102,10 +114,11 @@ function rankOf(raw: string | undefined): string | null {
   if (step) return `étape ${Number(step[1]) + 1}`;
   const doc = /^documents\[(\d+)\]/.exec(path);
   if (doc) return `document ${Number(doc[1]) + 1}`;
-  const last = [...path.matchAll(/(fields|rules|views|objectTypes|workflows)\[(\d+)\]/g)].pop();
-  if (!last) return null;
-  const word: Record<string, string> = { fields: 'champ', rules: 'règle', views: 'vue', objectTypes: 'type', workflows: 'circuit' };
-  return `${word[last[1] as string]} ${Number(last[2]) + 1}`;
+  if (/^workflows\[/.test(path)) return null;
+  const word: Record<string, string> = { fields: 'champ', rules: 'contrôle', views: 'vue', objectTypes: 'type' };
+  // Chaîne des rangs : un champ « 2 » ne dit rien sans son type.
+  const chain = [...path.matchAll(/(fields|rules|views|objectTypes)\[(\d+)\]/g)].map((m) => `${word[m[1] as string]} ${Number(m[2]) + 1}`);
+  return chain.length > 0 ? chain.join(', ') : null;
 }
 
 /**
@@ -184,3 +197,10 @@ export function publishButtonLabel(version: string, toCheck: number): string {
 export const BLOCKED_PUBLISH_SENTENCE = 'Corrigez le problème bloquant avant de publier.';
 export const blockedPublishSentence = (blocking: number): string => (blocking > 1 ? 'Corrigez les problèmes bloquants avant de publier.' : BLOCKED_PUBLISH_SENTENCE);
 export const SEE_PROBLEM_LABEL = 'Voir le problème';
+
+/** Problèmes des blocs de modules : messages traduits, puis situés quand deux se ressemblent (« (1 sur 2) »). */
+export function moduleIssuesOf(issues: Issue[]): Issue[] {
+  const mine = issues.filter((i) => i.path?.startsWith('modules.')).map((i) => ({ ...i, message: translateIssueMessage(i.message, i.path) }));
+  const where = locateProblems(mine.map((i) => ({ severity: 'blocking' as const, message: i.message, ...(i.path ? { path: i.path } : {}) })));
+  return mine.map((i, n) => (where[n] ? { ...i, message: `${i.message} (${where[n]})` } : i));
+}

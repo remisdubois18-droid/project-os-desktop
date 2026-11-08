@@ -132,11 +132,16 @@ export function handleCloseRequest(): void {
   }
   // Une saisie en cours (liste de valeurs prise en compte à la sortie du champ) n'est « modifiée » qu'après avoir quitté le champ :
   // on le quitte, puis on lit l'état après le rendu (bien avant le délai de 3 s du processus principal).
-  (globalThis as { document?: { activeElement?: { blur?: () => void } | null } }).document?.activeElement?.blur?.();
+  type Active = { blur?: () => void; focus?: () => void; isConnected?: boolean };
+  const active = (globalThis as { document?: { activeElement?: Active | null } }).document?.activeElement ?? null;
+  active?.blur?.();
   setTimeout(() => {
     const p = presenter;
     if (p && p.dirty()) {
       answerClose(false);
+      // Le `blur` a rendu le focus au corps de la page : on le rend au champ juste avant le dialogue, qui mémorise alors
+      // ce champ et le lui rend seul à « Annuler » / Échap (relance 3, constat 1).
+      if (active?.isConnected) active.focus?.();
       p.ask();
       return;
     }
