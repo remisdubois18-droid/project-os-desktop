@@ -265,30 +265,25 @@ describe('création : orchestration avec un faux client', () => {
   type Fn<A extends unknown[], R> = ReturnType<typeof vi.fn<(...args: A) => Promise<R>>>;
   interface FakeApi extends GuidedApi {
     validate: Fn<[MethodDefinition], Issue[]>;
-    createDraft: Fn<[{ key: string; version: string; name: string }], { key: string; version: string }>;
-    updateDraft: Fn<[{ key: string; version: string; definition: MethodDefinition }], unknown>;
-    deleteDraft: Fn<[{ key: string; version: string }], unknown>;
+    createDraft: Fn<[{ key: string; version: string; name: string; definition: MethodDefinition }], { key: string; version: string }>;
     listKeys: Fn<[], string[]>;
   }
   const makeApi = (over: Partial<FakeApi> = {}): FakeApi => ({
     validate: vi.fn(async () => [] as Issue[]),
     createDraft: vi.fn(async (p: { key: string; version: string }) => ({ key: p.key, version: p.version })),
-    updateDraft: vi.fn(async () => undefined),
-    deleteDraft: vi.fn(async () => undefined),
     listKeys: vi.fn(async () => [] as string[]),
     ...over,
   });
   const keyOf = (name: string, keys: readonly string[]) => uniqueMethodKey(name, keys.map((key) => ({ key })));
 
-  it('valide, crée avec la clé et la version calculées, puis écrit la définition construite', async () => {
+  it('valide, puis crée en UN appel avec la clé et la version calculées ET la définition construite (SM-11)', async () => {
     const api = makeApi({ listKeys: vi.fn(async () => ['user.ma_methode']) });
     const a = answers();
     const out = await flow.createGuidedMethod(api, a, keyOf);
     expect(out).toEqual({ key: 'user.ma_methode_2', version: '1.0.0' });
     expect(api.validate).toHaveBeenCalledTimes(1);
-    expect(api.createDraft).toHaveBeenCalledWith({ key: 'user.ma_methode_2', version: '1.0.0', name: 'Ma méthode' });
-    expect(api.updateDraft).toHaveBeenCalledWith({ key: 'user.ma_methode_2', version: '1.0.0', definition: { ...buildGuidedDraft(a), key: 'user.ma_methode_2', version: '1.0.0' } });
-    expect(api.deleteDraft).not.toHaveBeenCalled();
+    expect(api.createDraft).toHaveBeenCalledTimes(1);
+    expect(api.createDraft).toHaveBeenCalledWith({ key: 'user.ma_methode_2', version: '1.0.0', name: 'Ma méthode', definition: { ...buildGuidedDraft(a), key: 'user.ma_methode_2', version: '1.0.0' } });
   });
   it('réponses invalides ou méthode refusée par la validation : aucun brouillon créé', async () => {
     const api = makeApi();
@@ -314,16 +309,11 @@ describe('création : orchestration avec un faux client', () => {
     await expect(flow.createGuidedMethod(stubborn, answers(), keyOf)).rejects.toMatchObject({ message: expect.stringContaining('Une méthode du même nom existe déjà') });
     expect(stubborn.createDraft).toHaveBeenCalledTimes(2);
   });
-  it('échec de l’écriture : le brouillon vide est retiré, la phrase est claire', async () => {
-    const api = makeApi({ updateDraft: vi.fn(async () => { throw new Error('écriture impossible'); }) });
+  it('échec de la création : un seul appel, rien d’écrit, aucun retrait à faire, la phrase est claire et les réponses sont gardées', async () => {
+    const api = makeApi({ createDraft: vi.fn(async () => { throw new Error('écriture impossible'); }) });
     await expect(flow.createGuidedMethod(api, answers(), keyOf)).rejects.toMatchObject({ message: expect.stringContaining('Votre méthode n’a pas pu être créée') });
-    expect(api.deleteDraft).toHaveBeenCalledWith({ key: 'user.ma_methode', version: '1.0.0' });
-  });
-  it('un échec du retrait ne cache pas l’échec de la création', async () => {
-    const api = makeApi({
-      updateDraft: vi.fn(async () => { throw new Error('écriture impossible'); }),
-      deleteDraft: vi.fn(async () => { throw new Error('retrait impossible'); }),
-    });
-    await expect(flow.createGuidedMethod(api, answers(), keyOf)).rejects.toMatchObject({ message: expect.stringContaining('Votre méthode n’a pas pu être créée') });
+    await expect(flow.createGuidedMethod(api, answers(), keyOf)).rejects.toMatchObject({ message: expect.stringContaining('Vos réponses sont gardées') });
+    expect(api.createDraft).toHaveBeenCalledTimes(2);
+    expect(Object.keys(api)).not.toContain('deleteDraft');
   });
 });

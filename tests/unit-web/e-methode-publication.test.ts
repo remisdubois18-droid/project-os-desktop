@@ -27,14 +27,14 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g,
 describe('texte de publication dit en clair', () => {
   it('le texte du choix 9, mot pour mot', () => {
     expect(words.PUBLISH_TEXT).toBe(
-      'La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ni supprimée (on peut seulement la mettre de côté pour qu’elle ne soit plus proposée) ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.',
+      'La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.',
     );
     expect(words.PUBLISH_PARTS.strong).toBe('irréversible');
     expect(`${words.PUBLISH_PARTS.before}${words.PUBLISH_PARTS.strong}${words.PUBLISH_PARTS.after}`).toBe(words.PUBLISH_TEXT);
   });
   it('dit ce qui reste possible, sans mot du glossaire ni « (s) »', () => {
     expect(words.PUBLISH_TEXT).toContain('ne peut plus être modifiée');
-    expect(words.PUBLISH_TEXT).toContain('mettre de côté');
+    expect(words.PUBLISH_TEXT).not.toContain('mettre de côté'); // SM-11 : le texte d'E11 ne parle plus de mise de côté
     expect(words.PUBLISH_TEXT).toContain('nouvelle version');
     for (const text of [words.PUBLISH_TEXT, words.NO_TRIAL_REMINDER, words.TRY_FIRST_LABEL, words.TRY_LABEL, words.ABANDON_LABEL, words.PUBLISH_FORBIDDEN]) {
       expect(text).not.toMatch(GLOSSARY);
@@ -74,24 +74,27 @@ describe('rappel d’essai : rattaché à la définition essayée, jamais à la 
 
 describe('confirmation d’abandon : une seule constante, reprise partout', () => {
   it('texte exact, une seule confirmation, un seul libellé', () => {
-    expect(words.ABANDON_LABEL).toBe('Abandonner ce brouillon');
-    expect(words.abandonConfirm('Mairie', '1.0.0')).toBe('Abandonner le brouillon « Mairie » v1.0.0 ? Il sera supprimé définitivement ; les versions publiées ne sont pas touchées.');
-    expect(words.abandonCatalogName('Mairie', '1.0.0')).toBe('Abandonner le brouillon « Mairie » v1.0.0');
+    expect(words.ABANDON_LABEL).toBe('Archiver ce brouillon…');
+    expect(words.abandonConfirm('Mairie', '1.0.0')).toBe('Archiver le brouillon « Mairie » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons archivés ». Les versions publiées ne sont pas touchées.');
+    expect(words.abandonCatalogName('Mairie', '1.0.0')).toBe('Archiver le brouillon « Mairie » v1.0.0');
   });
   it('le catalogue, l’éditeur et l’essai l’appellent (lecture du source) ; l’ancienne phrase et l’ancien libellé ont disparu', () => {
+    // Le catalogue et l'essai gardent la confirmation simple ; l'éditeur ouvre la fenêtre d'archivage (motif facultatif, SM-11).
+    for (const [file, source] of [['StudioPage.tsx', studioPageSource], ['TrialPanel.tsx', trialPanelSource]] as const) expect(source, file).toMatch(/abandonConfirm\(/);
+    expect(draftEditorSource).toContain('ArchiveDraftDialog');
     for (const [file, source] of [['StudioPage.tsx', studioPageSource], ['DraftEditor.tsx', draftEditorSource], ['TrialPanel.tsx', trialPanelSource]] as const) {
-      expect(source, file).toMatch(/abandonConfirm\(/);
       expect(source, file).not.toContain('Cette action est définitive');
     }
     expect(studioPageSource).toContain('abandonCatalogName(');
     expect(studioPageSource).not.toMatch(/Supprimer le brouillon/);
     expect(draftEditorSource).toContain('ABANDON_LABEL');
     expect(trialPanelSource).toContain('ABANDON_LABEL');
-    // Un seul appel qui supprime pour l'abandon : le catalogue (après sa confirmation) et l'éditeur (`abandon`, appelé après la confirmation
-    // du bouton ou celle de l'essai) ; l'essai n'appelle jamais l'API. L'éditeur garde en plus son nettoyage de la copie d'un conflit (existant).
-    expect(studioPageSource.match(/call\('methods\.deleteDraft'/g)?.length).toBe(1);
-    expect(draftEditorSource.match(/call\('methods\.deleteDraft'/g)?.length).toBe(2);
-    expect(draftEditorSource).toMatch(/const abandon = async \(\) => \{[\s\S]*?methods\.deleteDraft/);
+    // SM-11 : plus aucun appel qui supprime. Le catalogue (après sa confirmation) relit l'empreinte puis archive ; l'éditeur (`abandon`,
+    // appelé depuis la fenêtre d'archivage ou la confirmation de l'essai) archive avec l'empreinte lue ; l'essai n'appelle jamais l'API.
+    expect(studioPageSource).not.toContain('methods.deleteDraft');
+    expect(draftEditorSource).not.toContain('methods.deleteDraft');
+    expect(studioPageSource.match(/'methods\.archiveDraft'/g)?.length).toBe(1);
+    expect(draftEditorSource).toMatch(/const abandon = async \(reason = ''\) => \{[\s\S]*?methods\.archiveDraft/);
     expect(trialPanelSource).not.toMatch(/deleteDraft/);
   });
   it('le nom du bouton de publication et le mot « irréversible » ne changent pas (14 essais e2e les cliquent)', () => {
