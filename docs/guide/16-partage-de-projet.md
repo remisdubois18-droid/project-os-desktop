@@ -114,7 +114,7 @@ fichier est rangé dans le dossier partagé, et la liste **Prêts en cours** not
   projet »). Si vous le modifiez, le retour de l’autre personne peut ne plus pouvoir s’appliquer (« Le projet a changé sur ce poste
   depuis qu’il a été donné »), sans rien écraser : gardez votre version.
 - La fiche du projet porte un bandeau : « Chez Marie jusqu’au 14/11/2026 ». Il n’y a **pas de verrou** chez celui qui a prêté ; chez lui, le bandeau rappelle qu’une confirmation est demandée avant de modifier ce projet (elle vaut 2 minutes). Chez celui qui a **rendu** le projet, la copie se lit mais ne se modifie plus (voir « Rendre le projet »). Le rappel de fin de prêt est dit dans ce bandeau et dans la liste, avec des mots (« À rendre aujourd’hui »,
-  « En retard de 3 jours ») ; il n’y a pas de notification.
+  « En retard de 3 jours de travail (jours de l’équipe) »). L’échéance se compte en jours de travail : « En retard » commence le lendemain de la date de fin, et s’écrit « En retard » sans nombre tant qu’aucun jour de travail n’est passé depuis la date de fin. Pour autant, la date n’est jamais déplacée : quand elle tombe un jour non travaillé, l’écran le dit (« tombe un jour non travaillé »). Il n’y a pas de notification.
 - Un projet que l’on vous a **prêté** ne se redonne pas : rendez-le d’abord. Un projet donné **définitivement** (ou repris) peut se donner à son tour. Une fois le projet **rendu**, c’est la personne qui le tient maintenant qui le donne : depuis la copie rendue, « Donner » est refusé (l’aperçu le dit avant le clic).
 - Donner deux fois le même projet est refusé tant que le premier don est ouvert. Si l’écriture du fichier a échoué après la note du
   don (arrêt de l’ordinateur), la liste dit « Fichier non écrit » : **Reprendre la main** permet de recommencer. Pour un **retour** dont le fichier n’a pas été écrit, la liste dit : « Le fichier de retour n’a pas été écrit : choisissez « Rendre le projet » pour le refaire » ; le geste écrit un nouveau fichier de retour, du même état (si le projet n’est plus dans l’état du rendu, rien n’est écrit).
@@ -161,9 +161,11 @@ jours », les cartes qui se répètent, l’échéance qui se répète, les rapp
 comptent avec **ces jours-là et eux seuls** : les jours que vous avez notés pour vous
 ne servent pas pour ce projet (« vous comptez comme Paul »). Vos autres projets gardent vos jours. Le centre de rappels le dit, projet par projet.
 
+L’échéance d’un prêt et son retard se comptent aussi en jours de travail : avec les jours de l’équipe de son poste chez celui qui prête, avec les jours portés par le prêt chez celui qui le tient, et jamais avec les jours d’une personne.
+
 - **Copie illisible** : l’écran dit « Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place. » Les règles n’agissent pas, l’échéance
   d’un bouton n’est pas posée, le planning n’est ni grisé ni hachuré, les écarts des références restent en jours du calendrier, de même que les rappels et la charge de ce
-  projet — jamais un repli silencieux sur vos jours.
+  projet — jamais un repli silencieux sur vos jours. Dans la liste des prêts, l’échéance du prêt reste en jours du calendrier, et la ligne le dit.
 - **Un prêt fait avant la mise à jour ne porte aucun jour** : l’emprunteur compte avec les siens jusqu’au prochain prêt. Mettez les deux postes à jour avant le retour : un poste en
   retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
@@ -310,6 +312,10 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
 - **Jours de travail portés par un prêt (CAL-i).** Les dates voyagent **en clair** dans le fichier du prêt et celui du retour (dossier partagé), et restent dans la copie de
   l’emprunteur ; elles sont aussi dans une sauvegarde ou un export de son poste. Un prêt fait avant la mise à jour n’en porte aucune. L’effacement chez les autres postes d’une
   équipe se fait au mieux (pas de garantie sur un disque SSD).
+- **Échéance d’un prêt (CAL-j).** L’échéance et le retard se comptent en jours de travail. La copie des jours étant un instantané du jour du prêt, si celui qui a prêté change les
+  jours de son équipe ensuite, les deux postes peuvent dire deux nombres différents jusqu’au prochain prêt (chaque poste garde aussi sa propre date de fin). Un prêt fait avant la mise à
+  jour se compte avec les jours de l’équipe du poste de l’emprunteur, jamais avec les jours d’une personne. Quand les jours portés ne se lisent pas, ou pour une date hors de 2000 à 2999,
+  le retard reste en jours du calendrier et la ligne le dit. La fenêtre de confirmation de celui qui a prêté ne dit aucun nombre. La cadence des cartes qui se répètent reste en jours du calendrier.
 
 - **Authenticité limitée à la signature.** Toute personne qui peut écrire dans le dossier partagé peut y déposer un fichier, mais il
   est refusé s’il n’est pas signé par une personne que votre ordinateur a reconnue. La signature ne dit pas que la personne est

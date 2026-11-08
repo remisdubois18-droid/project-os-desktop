@@ -98,7 +98,7 @@ describe('CAL-j — jours restants (jamais affichés) et états', () => {
 });
 
 describe('CAL-j — la date n’est jamais déplacée : l’écran dit « tombe un jour non travaillé »', () => {
-  const t = teamDays(null);
+  const t = teamDays(team());
   it('fin le samedi 2026-08-08 : vendredi 07 → upcoming, 0 ; samedi 08 → aujourd’hui ; lundi 10 → en retard de 1 [rouge attendu]', () => {
     expect(relayDue('2026-08-08', '2026-08-07', t)).toMatchObject({ state: 'upcoming', days: 0, counted: 'workdays' });
     expect(sayAll('2026-08-08', '2026-08-07', t)).toBe('À rendre le 08/08/2026 : tombe un jour non travaillé (jours de l’équipe)');

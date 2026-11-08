@@ -232,8 +232,11 @@ export interface ProjectRelayView {
   until: string | null;
   openedAt: string;
   closedAt: string | null;
-  /** Échéance d'après le jour de ce poste : affichée, jamais appliquée. `text` est vide sans date. */
-  due: { state: 'none' | 'later' | 'upcoming' | 'today' | 'overdue'; days: number; text: string };
+  /**
+   * Échéance d'après le jour de ce poste : affichée, jamais appliquée. `text` est vide sans date. CAL-j (D-136 Q4 (a)) : le **serveur** compte et écrit toute la phrase ;
+   * `counted` dit l'unité de `days` (`workdays` : jours de travail, `calendar` : jours du calendrier ; absent : jours du calendrier, ancien serveur). L'écran affiche `text`.
+   */
+  due: { state: 'none' | 'later' | 'upcoming' | 'today' | 'overdue'; days: number; counted?: 'workdays' | 'calendar'; text: string };
   /**
    * CAL-i (D-177) : pour la ligne la plus récente d'un projet tenu par un prêt, état de la copie des jours de travail portée — `'carried'` (lisible),
    * `'unreadable'` (illisible : « jours non lus »). Absent sinon, et chez celui qui a donné. Sans date ni nom.
