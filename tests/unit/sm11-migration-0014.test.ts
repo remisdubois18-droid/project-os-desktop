@@ -57,7 +57,7 @@ describe('SM-11 : core.0014_method_draft_archive', () => {
     migration()!.up(db);
     const cols = db.all<{ name: string }>(`SELECT name FROM pragma_table_info('method_versions')`).map((c) => c.name);
     for (const c of ['release_note', 'applies_to', 'method_uid', 'derived_from_version']) expect(cols).toContain(c);
-    const after = db.all<Record<string, unknown>>(`SELECT * FROM method_versions ORDER BY version`);
+    const after = db.all<Record<string, unknown>>(`SELECT *, 0 AS _neuf FROM method_versions ORDER BY version`).map(({ _neuf, ...r }) => r);
     for (const r of after) for (const c of ['release_note', 'applies_to', 'method_uid', 'derived_from_version']) expect(r[c]).toBeNull();
     const strip = (rows: Array<Record<string, unknown>>) =>
       rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !['release_note', 'applies_to', 'method_uid', 'derived_from_version'].includes(k))));
