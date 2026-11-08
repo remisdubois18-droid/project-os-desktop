@@ -43,6 +43,9 @@ const MODULE_IMPORT_EXCEPTIONS = [
   { from: 'backend/modules/finance/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
   { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
   { from: 'backend/modules/access/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
+  // CAL-h (D-136 Q1 et Q2 (1), D-175) : la lecture serveur du planning (`planning.workdays`) lit les calendriers par le lecteur unique des jours de travail,
+  // jamais ceux de l'écran ; module neuf, car CAL-i tient le module des jours de travail pendant son lot. Passage accordé le 2026-11-08 par ORCH (P-6).
+  { from: 'backend/modules/planning/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
 ];
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
 // fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais
