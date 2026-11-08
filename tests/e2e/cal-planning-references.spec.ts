@@ -31,7 +31,7 @@ const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Rub
 
 /** Jours (AAAA-MM-JJ) couverts par les hachures d'une barre. */
 async function hatched(bar: Locator): Promise<string[]> {
-  const spans = await bar.locator('.timeline-bar-off').evaluateAll((els) => els.map((e) => [e.getAttribute('data-from')!, e.getAttribute('data-to')!] as const));
+  const spans = await bar.locator('.timeline-bar-off').evaluateAll((els) => els.map((e) => [(e as unknown as { getAttribute(n: string): string }).getAttribute('data-from'), (e as unknown as { getAttribute(n: string): string }).getAttribute('data-to')] as const));
   const out: string[] = [];
   for (const [from, to] of spans) for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
   return out;
