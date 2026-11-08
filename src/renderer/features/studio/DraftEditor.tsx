@@ -404,7 +404,9 @@ export function DraftEditor({
         return;
       }
       // La note n'est envoyée que si elle est remplie (une installation plus ancienne refuserait le paramètre neuf).
-      const r = await callFor(decision.account, 'methods.publish', { key: methodKey, version, ...(releaseNote ? { releaseNote } : {}) });
+      // L'empreinte publiée est celle du brouillon enregistré ou relu ici : un poste resté en arrière ne fige jamais un autre contenu.
+      const published = dirty ? savedChecksumRef.current : baseChecksum;
+      const r = await callFor(decision.account, 'methods.publish', { key: methodKey, version, ...(releaseNote ? { releaseNote } : {}), ...(published ? { checksum: published } : {}) });
       toast.success(`Version ${r.version} publiée`);
       setPublishing(false);
       onPublished(r);
