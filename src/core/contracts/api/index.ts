@@ -39,8 +39,9 @@ import { searchParams, type SearchApi } from './search';
 import { boardModelParams, type BoardModelApi } from './boardmodels';
 import { ruleParams, type RulesApi } from './rules';
 import { workcalParams, type WorkcalApi } from './workcal';
+import { planningParams, type PlanningApi } from './planning';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & AccessApi & ProvidersApi & SyncApi & RecordingsApi & PacksApi & HostingApi & RecordingSharesApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & TechlogApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & AccessApi & ProvidersApi & SyncApi & RecordingsApi & PacksApi & HostingApi & RecordingSharesApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & TechlogApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -97,6 +98,8 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   rule: ruleParams,
   // Jours de travail de l'équipe et des personnes (CAL-b, D-132, D-136) : module `workcal`.
   workcal: workcalParams,
+  // Jours non travaillés des responsables au planning (CAL-h, D-175) : module `planning`, lecture seule.
+  planning: planningParams,
   // Journal technique local du poste (SM-05, mission du Studio §47) : module `techlog`, propre au poste.
   techlog: techlogParams,
 };
@@ -104,5 +107,5 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
 /** Toutes les méthodes connues → schéma de paramètres. */
 export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
 
-export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, accessParams, providersParams, syncParams, recordingsParams, packsParams, hostingParams, recordingSharesParams, uiParams, vaultParams, communicationsParams, checklistParams, boardParams, labelParams, commentParams, cardfileParams, automationParams, projectfileParams, searchParams, boardModelParams, ruleParams, workcalParams, techlogParams };
-export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, AccessApi, ProvidersApi, SyncApi, RecordingsApi, PacksApi, HostingApi, RecordingSharesApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, TechlogApi };
+export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, accessParams, providersParams, syncParams, recordingsParams, packsParams, hostingParams, recordingSharesParams, uiParams, vaultParams, communicationsParams, checklistParams, boardParams, labelParams, commentParams, cardfileParams, automationParams, projectfileParams, searchParams, boardModelParams, ruleParams, workcalParams, planningParams, techlogParams };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, AccessApi, ProvidersApi, SyncApi, RecordingsApi, PacksApi, HostingApi, RecordingSharesApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, PlanningApi, TechlogApi };

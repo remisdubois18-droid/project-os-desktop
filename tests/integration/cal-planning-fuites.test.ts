@@ -4,7 +4,7 @@
  * Accepté par le propriétaire (Q2 (1)) : « jours grisés sur la ligne de Claire au planning, pour ceux qui lisent ce planning… Paul devinera l'absence de Claire ».
  * Mais « Sophie aura ces dates sur son disque sans les voir à l'écran » : un compte qui ne lit aucun élément de Claire ne reçoit d'elle ni nom, ni calendrier,
  * ni plage. Contrairement à la charge (D-170, jamais une date), le planning montre des jours : la borne est « pendant la période d'un élément lu ».
- * Dates d'absence distinctives (2031-03-12 à 2031-03-14).
+ * Dates d'absence distinctives (2031-03-12 et 2031-03-13).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -24,7 +24,7 @@ const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group:
 const readProject = (projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'project', projectId } });
 const readObject = (objectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'object', objectId } });
 const span = (from: string, to: string = from) => ({ from, to, part: 'day' as const });
-const DATES = /2031-03-1[234]/;
+const DATES = /2031-03-1[23]/;
 const WIN = { from: '2031-03-01', to: '2031-03-31' };
 
 async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[], scope: AccessPermission['scope'] = WS) {
@@ -45,11 +45,11 @@ async function world() {
   await app.call('methods.importDefinition', { definition: pilotagePhasesMethod() });
   const alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
   const beta = (await app.call('projects.create', { name: 'Beta', methodKey: 'exemple.simple_pilotage' })).id;
-  const mk = (projectId: string, title: string, who: string) => app.call('items.create', { projectId, typeKey: 'action', title, fields: { responsable: who, debut: '2031-03-10', echeance: '2031-03-16' } });
+  const mk = (projectId: string, title: string, who: string) => app.call('items.create', { projectId, typeKey: 'action', title, fields: { responsable: who, debut: '2031-03-10', echeance: '2031-03-14' } });
   const claire = await mk(alpha, 'Action de Claire', 'Claire');
   const dan = await mk(alpha, 'Action de Dan', 'Dan');
   const eva = await mk(beta, 'Action d’Eva', 'Eva');
-  await app.call('workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2031-03-12', '2031-03-14')], worked: [] });
+  await app.call('workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2031-03-12', '2031-03-13')], worked: [] });
   const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
   return { app, alpha, beta, claire, dan, eva, owner };
 }
@@ -69,7 +69,7 @@ describe('CAL-h, fuite (a) : Sophie lit le seul projet Beta', () => {
     await w.app.call('workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [], worked: [] });
     await w.app.call('access.selectAccount', { accountId: sophie.id });
     const without = await days(w.app, w.beta);
-    expect(JSON.stringify(seen)).not.toMatch(/Claire|2031-03-1[234]/);
+    expect(JSON.stringify(seen)).not.toMatch(/Claire|2031-03-1[23]/);
     expect(seen).toEqual(without);
     // Elle n'y a pas d'élément de Claire : même sur Alpha, qu'elle ne lit pas, l'appel est refusé (et inscrit : c'est un vrai refus).
     await expect(days(w.app, w.alpha)).rejects.toMatchObject({ code: 'FORBIDDEN' });
@@ -84,7 +84,7 @@ describe('CAL-h, fuite (b) : Basile, la capacité planning.workdays et la lectur
     expect(await decisionOf(w.app, w.alpha)).toBe('granted');
     const seen = await days(w.app, w.alpha);
     expect(seen.rows.map((r) => r.itemId)).toEqual([w.dan.id]);
-    expect(JSON.stringify(seen)).not.toMatch(/Claire|2031-03-1[234]/);
+    expect(JSON.stringify(seen)).not.toMatch(/Claire|2031-03-1[23]/);
     await w.app.call('access.selectAccount', { accountId: w.owner.id });
     const state = await w.app.call('workcal.get');
     const only = planningDays({ calendars: calendarsOf(state), def: pilotageSimpleMethod(), items: [w.dan], typeKeys: ['action'], ...WIN });
@@ -98,11 +98,11 @@ describe('CAL-h, fuite (b) : Basile, la capacité planning.workdays et la lectur
 describe('CAL-h, fuite (c) : Paul lit le projet Alpha', () => {
   it('il reçoit les jours de Claire pendant la période de son élément, et aucun autre', async () => {
     const w = await world();
-    await w.app.call('workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2031-03-12', '2031-03-14'), span('2031-03-24')], worked: [] });
+    await w.app.call('workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2031-03-12', '2031-03-13'), span('2031-03-24')], worked: [] });
     const paul = await member(w.app, w.owner.id, 'Paul', [readProject(w.alpha)]);
     await w.app.call('access.selectAccount', { accountId: paul.id });
     const seen = await days(w.app, w.alpha);
-    expect(seen.calendars.find((c) => c.key.kind === 'person')).toEqual({ key: { kind: 'person', name: 'Claire' }, origin: 'person', off: [span('2031-03-12', '2031-03-14')] });
+    expect(seen.calendars.find((c) => c.key.kind === 'person')).toEqual({ key: { kind: 'person', name: 'Claire' }, origin: 'person', off: [span('2031-03-12', '2031-03-13')] });
     expect(JSON.stringify(seen)).not.toContain('2031-03-24');
   });
 });
@@ -140,7 +140,7 @@ describe('CAL-h, fuite (f) : l’administrateur', () => {
     const w = await world();
     const r = await days(w.app, w.alpha);
     expect(r.rows.map((x) => x.itemId).sort()).toEqual([w.claire.id, w.dan.id].sort());
-    expect(r.calendars.find((c) => c.key.kind === 'person')!.off).toEqual([span('2031-03-12', '2031-03-14')]);
+    expect(r.calendars.find((c) => c.key.kind === 'person')!.off).toEqual([span('2031-03-12', '2031-03-13')]);
   });
 });
 
