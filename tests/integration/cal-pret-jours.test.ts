@@ -252,6 +252,11 @@ describe('CAL-i : charge et règles du projet prêté', () => {
     const state = await call(kit.marie.app, 'workcal.get', {});
     expect(state.carried).toEqual([{ projectId: P(), calendar: null }]);
     expect(carriedStateOf(dbOf(), P())).toBe('unreadable');
+    // Le serveur refuse de compter ce projet avec d'autres jours que ceux du prêt : `PosError` `VALIDATION` / `carried_unreadable` (donc `rule.claimFired` refuse).
+    expect(() => readCalendars(dbOf(), { projectId: P() })).toThrowError(expect.objectContaining({ code: 'VALIDATION', details: { reason: 'carried_unreadable' } }));
+    expect(() => readCalendarOf(dbOf(), 'Claire', { projectId: P() })).toThrow();
+    // Un autre projet ou aucun projet : inchangé.
+    expect(() => readCalendars(dbOf())).not.toThrow();
     const relays = await call(kit.marie.app, 'projectfile.relays', {});
     expect(relays.find((r: { role: string }) => r.role === 'holds')).toMatchObject({ workdays: 'unreadable' });
     const work = await call(kit.marie.app, 'finance.workload', { projectId: P() });
