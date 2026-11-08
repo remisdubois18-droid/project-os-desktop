@@ -180,4 +180,20 @@ describe('opérations de versions forgées : refusées en entier au point et che
     await settle(w);
     expect(rowsOf(w.p, `SELECT 1 FROM method_versions WHERE name = 'Suite saine'`)).toHaveLength(1);
   }, 300_000);
+
+  it('constat 8 — une restauration déjà appliquée (archive retirée, ligne « restored » au Journal) est rejouée sans erreur ni écriture', async () => {
+    const s = await seeded();
+    const { w } = s;
+    await w.a.call('methods.restoreDraft', { id: s.arch.id, version: (await w.a.call('methods.archivedDrafts', { key: s.key }))[0]!.restoreAs });
+    await settle(w);
+    const before = { p: counts(w.p), n: counts(w.n) };
+    expect(rowsOf(w.n, 'SELECT 1 FROM method_draft_archive WHERE id = ?', s.arch.id)).toHaveLength(0);
+    const params = { id: s.arch.id, version: rowsOf<{ version: string }>(w.n, `SELECT version FROM method_versions WHERE method_key = ? AND status = 'draft'`, s.key)[0]!.version };
+    const r = await received(w, 'op-restauration-redite', 'methods.restoreDraft', params, []);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(counts(w.n)).toEqual(before.n);
+    // Sans ligne « restored » pour cet identifiant, l'archive absente reste une erreur.
+    const r2 = await received(w, 'op-restauration-inconnue', 'methods.restoreDraft', { id: newId(), version: '1.8.0' }, []);
+    expect(r2.ok).toBe(false);
+  }, 300_000);
 });
