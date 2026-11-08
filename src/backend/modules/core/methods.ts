@@ -582,6 +582,10 @@ export class MethodService {
           this.s.callInfo().replayed ? undefined : { currentChecksum: row.checksum },
         );
       }
+      // Identité lue par l'écran avec l'empreinte : une autre identité sous la même clé@version (même contenu, autre brouillon) n'est jamais archivée.
+      if (methodUid !== undefined && methodUid !== row.method_uid) {
+        throw new PosError('CONFLICT', 'Ce brouillon n’est pas celui que vous avez ouvert : rien n’a été archivé.');
+      }
       const id = this.s.newEntityId();
       if (this.s.db.get('SELECT 1 FROM method_draft_archive WHERE id = ?', id)) {
         throw new PosError('CONFLICT', 'Cet archivage ne peut pas être appliqué ici : rien n’a été modifié.');
