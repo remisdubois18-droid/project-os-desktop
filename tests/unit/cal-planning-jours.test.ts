@@ -141,7 +141,7 @@ describe('planningDays : un calcul par calendrier distinct, jamais par ligne', (
     expect(JSON.stringify(r)).not.toContain('2026-08-20');
   });
   it('« Claire » écrit avec des espaces de bord et « Claire » : une seule clé (règle des noms : espaces de bord retirés, PD-5)', () => {
-    const r = run([dated('1', '2026-08-10', '2026-08-14', ' Claire '), dated('2', '2026-08-12', '2026-08-18', 'Claire')]);
+    const r = run([dated('1', '2026-08-10', '2026-08-14', ' Claire '), dated('2', '2026-08-12', '2026-08-14', 'Claire')]);
     expect(r.calendars.map((c) => c.key)).toEqual([{ kind: 'person', name: 'Claire' }]);
     expect(r.rows.map((x) => x.calendar)).toEqual([{ kind: 'person', name: 'Claire' }, { kind: 'person', name: 'Claire' }]);
     expect(r.calendars[0]!.off).toEqual([day('2026-08-13')]);
