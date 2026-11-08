@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { WorkcalPerson, WorkcalProjectCalendar, WorkcalState, WorkcalTeam } from '../../src/core/contracts/api/workcal';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { UUID_PATTERN } from '../../src/core/domain/ids';
-import { buildLentCopy, calendarsForProject, lentCopySummary, namesInProject, newCopyId, parseLentCopy, type LentCopyRow } from '../../src/core/domain/workcal-lent';
+import { buildLentCopy, calendarsForProject, LentCopyError, lentCopySummary, namesInProject, newCopyId, parseLentCopy, type LentCopyRow } from '../../src/core/domain/workcal-lent';
 import { calendarFor, calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { countWorkdays } from '../../src/core/domain/workdays';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
@@ -140,6 +140,41 @@ describe('CAL-i : lecture stricte', () => {
     expect(() => parseLentCopy([...withData(base), { kind: 'person', name: 'x'.repeat(501), data: JSON.stringify({ rhythms: [], off: [span('2026-08-10')], worked: [] }) }])).toThrow();
     expect(() => parseLentCopy([{ kind: 'team', name: null, data: ' '.repeat(1_000_001) }])).toThrow();
     expect(() => parseLentCopy([{ kind: 'team', name: null, data: 'pas du json' }])).toThrow();
+  });
+  it('une copie forgée marquée « départ » dont l’équipe ne se compte pas est illisible : « jours non lus » chez tous les lecteurs, jamais une RangeError', () => {
+    // Le lecteur serveur (`readCarried1`) rend `calendar: null` quand la lecture lève ; l'écran et le serveur comptent ensuite avec `calendarsForProject`.
+    const lecteur = (rows: LentCopyRow[], name: string | null): string => {
+      let calendar: WorkcalProjectCalendar | null;
+      try {
+        calendar = parseLentCopy(rows);
+      } catch (e) {
+        if (!(e instanceof LentCopyError)) throw e;
+        calendar = null;
+      }
+      try {
+        calendarFor(name, calendarsForProject({ team: team(), people: [], project: null, carried: [{ projectId: 'p1', calendar }] }, 'p1'));
+        return 'lu';
+      } catch (e) {
+        if (e instanceof LentCopyError) return 'jours non lus';
+        throw e;
+      }
+    };
+    const depart = { source: 'default', rhythm: null, rhythms: [], closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] };
+    const forgees: [string, Record<string, unknown>][] = [
+      ['rythme vide', { ...depart, rhythm: { weeks: [[]], anchor: null } }],
+      ['deux semaines dont l’ancre n’est pas un lundi', { ...depart, rhythm: { weeks: [[{ day: 1, part: 'day' }], [{ day: 2, part: 'day' }]], anchor: '2026-09-02' } }],
+      ['rythme daté vide', { ...depart, rhythms: [{ from: '2026-09-07', rhythm: { weeks: [[]], anchor: null } }] }],
+      ['fermeture à l’envers', { ...depart, closed: [span('2026-08-14', '2026-08-10')] }],
+      ['jour travaillé à l’envers', { ...depart, worked: [span('2026-08-14', '2026-08-10')] }],
+    ];
+    for (const [label, data] of forgees) {
+      const rows: LentCopyRow[] = [{ kind: 'team', name: null, data: JSON.stringify(data) }];
+      expect(() => parseLentCopy(rows), label).toThrow(LentCopyError);
+      expect(lecteur(rows, null), label).toBe('jours non lus');
+      expect(lecteur(rows, 'Inconnu'), label).toBe('jours non lus');
+    }
+    // La même copie « départ », bien formée, se lit toujours.
+    expect(lecteur([{ kind: 'team', name: null, data: JSON.stringify(depart) }], null)).toBe('lu');
   });
 });
 

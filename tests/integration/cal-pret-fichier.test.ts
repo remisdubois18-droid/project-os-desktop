@@ -1,15 +1,28 @@
 /**
  * CAL-i (D-177) — la copie des jours ne voyage que dans le fichier du prêt et celui du retour : règle des fichiers (`fileTables`), état commun
- * (`commonStateTables`), fichiers forgés refusés comme « hostile », nombre de tables reprises. Deux postes individuels (kit F3), dates en dur.
+ * (`commonStateTables`), fichiers forgés refusés comme « hostile », nombre de tables reprises. Deux postes individuels (kit F3), dates en dur ;
+ * postes d'avant la mise à jour simulés par le module `workcal` sans `workcal.0004` (poste en retard, prêt en cours pendant la mise à jour).
  */
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { call, relayKit, type RelayKit } from './f3-montage';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { workcalMigrations } from '../../src/backend/modules/workcal/migrations';
+import { carriedStateOf, readCalendarOf } from '../../src/backend/modules/workcal/read';
+import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
+import { isWorkday } from '../../src/core/domain/workdays';
+import { demenagementMethod, introduce, seedDemenagement, testEnv, type Seed, type TestEnv } from './f1a-montage';
+import { call, clockAt, relayKit, spaceFingerprint, type RelayKit, type Station, type TestClock } from './f3-montage';
 import { forgedCopy, pathIn, setDay, sql, takeAt, tableOf } from './f3-retour-montage';
 
 let kit: RelayKit;
-afterEach(() => kit?.env.cleanup());
+let postes: TestEnv | null = null;
+afterEach(() => {
+  kit?.env.cleanup();
+  postes?.cleanup();
+  postes = null;
+});
 const P = () => kit.seed.projectId;
 const COPIES = 'workcal_project_copies';
 const span = (from: string, to = from) => ({ from, to, part: 'day' as const });
@@ -92,6 +105,122 @@ describe('CAL-i : fichiers forgés refusés comme « hostile »', () => {
   it('une équipe nommée', () => forge((t) => void (t.rows.find((r) => r[col(t, 'kind')] === 'team')![col(t, 'name')] = 'Équipe')));
   it('un `id` qui n’est pas un UUID', () => forge((t) => void (t.rows[0]![col(t, 'id')] = 'pas-un-uuid')));
   it('deux lignes d’équipe', () => forge((t) => void t.rows.push([...t.rows.find((r) => r[col(t, 'kind')] === 'team')!.map((v, i) => (i === col(t, 'id') ? '6f2f3b1e-0d7e-4c43-9a55-1a7c7e0c9999' : v))])));
+});
+
+/** Poste d'avant CAL-i : le module `workcal` sans `workcal.0004_project_copies` (modèle de `cal-rythme-equipe-api.test.ts:262`). */
+const AVANT_0004 = BACKEND_MODULES.map((m) => (m.id === 'workcal' ? { ...m, migrations: workcalMigrations.slice(0, 3) } : m));
+type Version = 'avant' | 'à jour';
+interface DeuxPostes {
+  paul: Station;
+  marie: Station;
+  seed: Seed;
+  clock: TestClock;
+  file(r: { fileName: string }): string;
+  /** Mise à jour du poste : l'application est fermée puis rouverte sur le même espace avec toutes les migrations. */
+  update(s: Station): Promise<Station>;
+}
+
+/** Paul et Marie dans leur version ; même dossier partagé, même horloge injectée ; chacun reconnaît l'autre. */
+async function deuxPostes(paulVersion: Version, marieVersion: Version): Promise<DeuxPostes> {
+  const env = (postes = testEnv());
+  const shared = join(env.root, 'partage');
+  mkdirSync(shared, { recursive: true });
+  const clock = clockAt('2026-08-01T09:00:00.000Z');
+  const app = (name: string, secrets: MemorySecretStore, version: Version) =>
+    env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, clock, secrets, ...(version === 'avant' ? { modules: AVANT_0004 } : {}) });
+  const station = async (name: string, version: Version): Promise<Station> => {
+    const secrets = new MemorySecretStore();
+    const a = app(name, secrets, version);
+    const directory = join(env.root, 'espaces', name);
+    await a.call('workspace.create', { directory, name: `Espace de ${name}` });
+    await a.call('methods.importDefinition', { definition: demenagementMethod() });
+    await call(a, 'documents.setFolder', { folderPath: shared });
+    return { app: a, directory, clock, name, secrets };
+  };
+  const paul = await station('Paul', paulVersion);
+  const seed = await seedDemenagement(paul.app, env);
+  const marie = await station('Marie', marieVersion);
+  await introduce(paul, 'Paul', marie.app, env);
+  await introduce(marie, 'Marie', paul.app, env);
+  const update = async (s: Station): Promise<Station> => {
+    s.app.dispose();
+    const a = app(s.name, s.secrets, 'à jour');
+    await a.call('workspace.open', { directory: s.directory });
+    return { ...s, app: a };
+  };
+  return { paul, marie, seed, clock, file: (r) => join(shared, PROJECT_FILES_DIR, r.fileName), update };
+}
+const hasCopyTable = (s: Station): boolean => sql(s, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", COPIES).length === 1;
+
+describe('CAL-i : poste sans `workcal.0004`, et mise à jour pendant un prêt', () => {
+  it('un poste en retard refuse le fichier d’un poste à jour : `schema_differs`, avec le côté en retard ; rien n’est écrit chez lui', async () => {
+    const k = await deuxPostes('à jour', 'avant');
+    expect([hasCopyTable(k.paul), hasCopyTable(k.marie)]).toEqual([true, false]);
+    const lend = await call(k.paul.app, 'projectfile.give', { projectId: k.seed.projectId, plain: true, to: 'Marie', until: '2026-11-20' });
+    const before = spaceFingerprint(k.marie.app.requireSession().db);
+    await expect(call(k.marie.app, 'projectfile.inspect', { filePath: k.file(lend) })).rejects.toMatchObject({ code: 'VALIDATION', details: { reason: 'schema_differs', side: 'file-newer' } });
+    expect(spaceFingerprint(k.marie.app.requireSession().db)).toBe(before);
+  });
+
+  it('un poste à jour refuse le fichier d’un poste en retard : `schema_differs`, avec le côté en retard', async () => {
+    const k = await deuxPostes('avant', 'à jour');
+    const lend = await call(k.paul.app, 'projectfile.give', { projectId: k.seed.projectId, plain: true, to: 'Marie', until: '2026-11-20' });
+    await expect(call(k.marie.app, 'projectfile.inspect', { filePath: k.file(lend) })).rejects.toMatchObject({ code: 'VALIDATION', details: { reason: 'schema_differs', side: 'here-newer' } });
+  });
+
+  it('prêt ouvert avant la mise à jour, rendu après : le retour est accepté chez Paul (`updated`, jamais `changed_here`) ; chez Marie, aucune copie n’est servie (limite)', async () => {
+    const k = await deuxPostes('avant', 'avant');
+    const P = k.seed.projectId;
+    const lend = await call(k.paul.app, 'projectfile.give', { projectId: P, plain: true, to: 'Marie', until: '2026-11-20' });
+    expect(bodyOf(k.file(lend)).tables.map((t) => t.name)).not.toContain(COPIES);
+    k.clock.set('2026-08-02T10:00:00.000Z');
+    expect((await takeAt(k.file(lend), k.marie)).mode).toBe('created');
+    const paul = await k.update(k.paul);
+    const marie = await k.update(k.marie);
+    expect([hasCopyTable(paul), hasCopyTable(marie)]).toEqual([true, true]);
+    // Limite : un prêt fait avant la mise à jour ne porte aucun jour ; Marie compte avec les siens jusqu'au prochain prêt.
+    expect(sql(marie, `SELECT id FROM ${COPIES}`)).toEqual([]);
+    expect(carriedStateOf(marie.app.requireSession().db, P)).toBeNull();
+    expect((await call(marie.app, 'workcal.get', {})).carried).toBeUndefined();
+    const a1 = await call(marie.app, 'items.get', { id: k.seed.items.a1 });
+    await call(marie.app, 'items.update', { id: a1.id, rev: a1.rev, title: 'Travail de Marie' });
+    k.clock.set('2026-08-03T10:00:00.000Z');
+    const back = await call(marie.app, 'projectfile.handBack', { projectId: P, plain: true });
+    expect(rowsIn(k.file(back))).toBe(0);
+    expect((await takeAt(k.file(back), paul)).mode).toBe('updated');
+    expect((await call(paul.app, 'items.get', { id: a1.id })).title).toBe('Travail de Marie');
+  });
+
+  it('copie rendue avant la mise à jour, nouveau prêt après : la mise à jour est acceptée chez Marie, la copie est posée et l’écriture lui est rendue (F3D)', async () => {
+    const k = await deuxPostes('avant', 'avant');
+    const P = k.seed.projectId;
+    const lend = await call(k.paul.app, 'projectfile.give', { projectId: P, plain: true, to: 'Marie', until: '2026-11-20' });
+    k.clock.set('2026-08-02T10:00:00.000Z');
+    await takeAt(k.file(lend), k.marie);
+    const a1 = await call(k.marie.app, 'items.get', { id: k.seed.items.a1 });
+    await call(k.marie.app, 'items.update', { id: a1.id, rev: a1.rev, title: 'Travail de Marie' });
+    const back = await call(k.marie.app, 'projectfile.handBack', { projectId: P, plain: true });
+    expect((await takeAt(k.file(back), k.paul)).mode).toBe('updated');
+    const paul = await k.update(k.paul);
+    const marie = await k.update(k.marie);
+    // Copie rendue (F3D) : Marie lit le projet sans pouvoir l'écrire.
+    const rendu = await call(marie.app, 'items.get', { id: a1.id });
+    await expect(call(marie.app, 'items.update', { id: a1.id, rev: rendu.rev, title: 'Après le rendu' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Après la mise à jour, Paul note les jours de Claire et lui confie une carte, puis prête de nouveau.
+    await call(paul.app, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2026-08-10', '2026-08-14')], worked: [] });
+    await call(paul.app, 'items.create', { projectId: P, typeKey: 'action', title: 'Carte de Claire', fields: { responsable: 'Claire' } });
+    k.clock.set('2026-08-04T10:00:00.000Z');
+    const again = await call(paul.app, 'projectfile.give', { projectId: P, plain: true, to: 'Marie', until: '2026-11-25' });
+    expect((await takeAt(k.file(again), marie)).mode).toBe('updated');
+    const chez = (s: Station) => sql<{ kind: string; name: string | null; data: string }>(s, `SELECT kind, name, data FROM ${COPIES} ORDER BY kind, name`);
+    expect(chez(marie).map((c) => [c.kind, c.name])).toEqual([['person', 'Claire'], ['team', null]]);
+    expect(chez(marie)).toEqual(chez(paul));
+    expect(carriedStateOf(marie.app.requireSession().db, P)).toBe('carried');
+    expect(isWorkday(readCalendarOf(marie.app.requireSession().db, 'Claire', { projectId: P }).calendar, '2026-08-10')).toBe(false);
+    // L'écriture est rendue à Marie par le nouveau prêt.
+    const repris = await call(marie.app, 'items.get', { id: a1.id });
+    await expect(call(marie.app, 'items.update', { id: a1.id, rev: repris.rev, title: 'Deuxième travail de Marie' })).resolves.toMatchObject({ title: 'Deuxième travail de Marie' });
+  });
 });
 
 describe('CAL-i : un JSON qui porte un « motif »', () => {

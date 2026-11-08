@@ -4,10 +4,12 @@
  * individuels (et Léa quand il le faut), horloges injectées, dates écrites en dur. L'attendu est écrit d'après les jours posés par l'essai.
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import type { MethodDefinition } from '../../src/core/contracts/method';
 import { giveProject } from '../../src/backend/modules/projectfile/relay';
 import { carriedStateOf, readCalendarOf, readCalendars } from '../../src/backend/modules/workcal/read';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { isWorkday } from '../../src/core/domain/workdays';
+import { demenagementMethod } from './f1a-montage';
 import { call, relayKit, spaceFingerprint, type RelayKit } from './f3-montage';
 import { pathIn, setDay, sql, takeAt } from './f3-retour-montage';
 import { publishWithOwner, VIEW } from './t11-exec-montage';
@@ -76,7 +78,7 @@ describe('CAL-i : le prêt écrit la copie chez le prêteur', () => {
     expect(first.fileName).not.toBe(gift.fileName);
   });
 
-  it('les refus laissent l’empreinte identique : dossier non réglé, relais déjà ouvert, projet trop gros après la collecte', async () => {
+  it('les refus laissent l’empreinte identique : relais déjà ouvert, projet trop gros après la collecte', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await paulSetsDays();
     // Projet trop gros après la collecte : limite « tables » injectée (la copie est alors déjà écrite, puis rétablie).
@@ -90,6 +92,16 @@ describe('CAL-i : le prêt écrit la copie chez le prêteur', () => {
     const afterLend = spaceFingerprint(dbOf(kit.paul));
     await expect(lend()).rejects.toMatchObject({ details: { reason: 'relay_busy' } });
     expect(spaceFingerprint(dbOf(kit.paul))).toBe(afterLend);
+  });
+
+  it('le refus « dossier non réglé » laisse l’empreinte identique : aucune copie écrite', async () => {
+    kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
+    await paulSetsDays();
+    await call(kit.paul.app, 'documents.setFolder', { folderPath: null });
+    const before = spaceFingerprint(dbOf(kit.paul));
+    await expect(lend()).rejects.toMatchObject({ details: { reason: 'folder_not_set' } });
+    expect(spaceFingerprint(dbOf(kit.paul))).toBe(before);
+    expect(copies()).toEqual([]);
   });
 
   it('un disque plein injecté rétablit la copie d’avant', async () => {
@@ -195,7 +207,7 @@ describe('CAL-i : après « Rendre », un nouveau prêt, une reprise', () => {
     expect(copies()).toEqual(paulBefore);
   });
 
-  it('un nouveau prêt met la copie à jour chez Marie ; « Prolonger » ne la change pas', async () => {
+  it('un nouveau prêt met la copie à jour chez Marie ; « Prolonger », chez Paul puis chez Marie, ne change la copie d’aucun des deux, même après un changement des jours de Paul', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await lentToMarie();
     const back = await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true });
@@ -205,9 +217,22 @@ describe('CAL-i : après « Rendre », un nouveau prêt, une reprise', () => {
     setDay(kit, '2026-08-03');
     await takeAt(pathIn(kit, again), kit.marie);
     expect(isWorkday(readCalendarOf(dbOf(), null, { projectId: P() }).calendar, '2026-12-31')).toBe(false);
-    const before = copies(kit.marie);
-    await call(kit.paul.app, 'projectfile.extend', { projectId: P(), until: '2026-12-01' }).catch(() => undefined);
-    expect(copies(kit.marie)).toEqual(before);
+    // Après ce prêt, Paul ferme aussi le lundi 4 janvier 2027 : seul un nouveau prêt referait la copie, jamais « Prolonger ».
+    await call(kit.paul.app, 'workcal.setTeam', { rhythm: MON_FRI, closed: [span('2026-12-24'), span('2026-12-31'), span('2027-01-04')], worked: [], alsaceMoselle: true, holidaysOff: [] });
+    const chezPaul = copies();
+    const chezMarie = copies(kit.marie);
+    expect(chezPaul).toHaveLength(2);
+    expect(chezMarie).toEqual(chezPaul);
+    // « Prolonger » chez Paul : la copie vit dans sa base ; l'appel doit réussir (jamais avalé) et ne change que sa date.
+    const parPaul = await call(kit.paul.app, 'projectfile.extend', { projectId: P(), until: '2026-12-01' });
+    expect(parPaul.until).toBe('2026-12-01');
+    expect(sql<{ until_date: string }>(kit.paul, "SELECT until_date FROM project_relays WHERE project_id = ? AND state = 'open'", P())).toEqual([{ until_date: '2026-12-01' }]);
+    expect(copies()).toEqual(chezPaul);
+    // « Prolonger » chez Marie (la date de son poste seulement) : sa copie ne change pas non plus.
+    const parMarie = await call(kit.marie.app, 'projectfile.extend', { projectId: P(), until: '2026-11-30' });
+    expect(parMarie.until).toBe('2026-11-30');
+    expect(copies(kit.marie)).toEqual(chezMarie);
+    expect(isWorkday(readCalendarOf(dbOf(), null, { projectId: P() }).calendar, '2027-01-04')).toBe(true);
   });
 
   it('reprise sans accord d’un prêt sans destinataire : la copie est reçue mais ignorée, Marie compte avec ses propres jours (point (k))', async () => {
@@ -231,6 +256,39 @@ describe('CAL-i : après « Rendre », un nouveau prêt, une reprise', () => {
     expect(copies(kit.marie)).toEqual([]);
     expect((await call(kit.marie.app, 'workcal.get', {})).carried).toBeUndefined();
   });
+
+  it('receveur d’un don définitif : une copie reçue avant (prêt rendu) est retirée par la mise à jour, et Marie compte avec ses propres jours', async () => {
+    kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
+    await lentToMarie();
+    const back = await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true });
+    await takeAt(pathIn(kit, back), kit.paul);
+    expect(copies(kit.marie)).toHaveLength(2);
+    expect(carriedStateOf(dbOf(), P())).toBe('carried');
+    setDay(kit, '2026-08-03');
+    const gift = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: null });
+    expect(copies()).toEqual([]);
+    expect((await takeAt(pathIn(kit, gift), kit.marie)).mode).toBe('updated');
+    expect(copies(kit.marie)).toEqual([]);
+    expect(carriedStateOf(dbOf(), P())).toBeNull();
+    expect((await call(kit.marie.app, 'workcal.get', {})).carried).toBeUndefined();
+    // Le 26 décembre 2030, férié chez Paul seulement (Alsace-Moselle), est travaillé chez Marie pour ce projet.
+    expect(isWorkday(readCalendarOf(dbOf(), 'Claire', { projectId: P() }).calendar, '2030-12-26')).toBe(true);
+  });
+
+  it('reprise sans accord d’un prêt adressé à Léa, repris par Marie avec un motif : la copie est reçue mais ignorée, Marie compte avec ses propres jours (point (k))', async () => {
+    kit = await relayKit({ lea: true, start: '2026-08-01T09:00:00.000Z' });
+    await paulSetsDays();
+    const gift = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Léa', until: '2026-11-20' });
+    setDay(kit, '2026-08-02');
+    expect((await call(kit.marie.app, 'projectfile.inspect', { filePath: pathIn(kit, gift) })).relay.motiveRequired).toBe(true);
+    expect((await takeAt(pathIn(kit, gift), kit.marie, 'Léa est absente')).mode).toBe('created');
+    expect(copies(kit.marie)).toHaveLength(2);
+    expect(carriedStateOf(dbOf(), P())).toBeNull();
+    expect((await call(kit.marie.app, 'workcal.get', {})).carried).toBeUndefined();
+    expect(readCalendars(dbOf(), { projectId: P() }).project).toBeNull();
+    // Claire est absente du 10 au 14 août chez Paul ; chez Marie, sans jours portés, le lundi 10 août est travaillé.
+    expect(isWorkday(readCalendarOf(dbOf(), 'Claire', { projectId: P() }).calendar, '2026-08-10')).toBe(true);
+  });
 });
 
 describe('CAL-i : charge et règles du projet prêté', () => {
@@ -243,6 +301,46 @@ describe('CAL-i : charge et règles du projet prêté', () => {
     const withoutOrigin = (v: unknown): string => JSON.stringify(v, (k, x) => (k === 'origin' ? undefined : x));
     expect(withoutOrigin(marie)).toBe(withoutOrigin(paul));
     expect(JSON.stringify(marie)).toContain('"origin":"project"');
+  });
+
+  it('`finance.workload` identique chez Marie et chez Paul quand la ressource est un champ texte (« Intervenant »), et pour un élément restauré de la corbeille par Marie', async () => {
+    kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
+    // Méthode d'essai : la charge des actions va à l'« Intervenant » (champ texte), distinct du responsable.
+    const def = structuredClone(demenagementMethod()) as MethodDefinition;
+    def.key = 'essai.charge_intervenant';
+    def.name = 'Charge par intervenant (essai)';
+    def.objectTypes.find((t) => t.key === 'action')!.fields.push({ key: 'intervenant', label: 'Intervenant', type: 'text' });
+    def.modules = { ...def.modules, finance: { ...(def.modules?.finance as object), workload: { types: [{ typeKey: 'action', loadField: 'charge', resourceField: 'intervenant' }], period: 'week', unit: 'j' } } };
+    await call(kit.paul.app, 'methods.importDefinition', { definition: def });
+    const pid = (await call(kit.paul.app, 'projects.create', { name: 'Cloisons', methodKey: def.key })).id as string;
+    // Chez Paul : Claire absente du 10 au 14 août, Lou du 17 au 21 août (aucun compte, aucun jour noté chez Marie).
+    await call(kit.paul.app, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2026-08-10', '2026-08-14')], worked: [] });
+    await call(kit.paul.app, 'workcal.setPerson', { account: null, name: 'Lou', rhythms: [], off: [span('2026-08-17', '2026-08-21')], worked: [] });
+    await call(kit.paul.app, 'items.create', { projectId: pid, typeKey: 'action', title: 'Poser les cloisons', fields: { responsable: 'Paul', intervenant: 'Claire', debut: '2026-08-03', echeance: '2026-08-21', charge: 10 } });
+    const doomed = await call(kit.paul.app, 'items.create', { projectId: pid, typeKey: 'action', title: 'Démonter les étagères', fields: { responsable: 'Paul', intervenant: 'Lou', debut: '2026-08-10', echeance: '2026-08-28', charge: 6 } });
+    for (const resource of ['Claire', 'Lou']) await call(kit.paul.app, 'finance.setCapacity', { projectId: pid, resource, capacity: 5 });
+    await call(kit.paul.app, 'items.delete', { id: doomed.id, rev: doomed.rev });
+    const gift = await call(kit.paul.app, 'projectfile.give', { projectId: pid, plain: true, to: 'Marie', until: '2026-11-20' });
+    setDay(kit, '2026-08-02');
+    await takeAt(pathIn(kit, gift), kit.marie);
+    const withoutOrigin = (v: unknown): string => JSON.stringify(v, (k, x) => (k === 'origin' ? undefined : x));
+    const workload = (s: typeof kit.paul) => call(s.app, 'finance.workload', { projectId: pid });
+    // 1. Ressource en champ texte : même répartition et même capacité de la période qu'avec les jours de Paul.
+    const paul1 = await workload(kit.paul);
+    const marie1 = await workload(kit.marie);
+    expect(JSON.stringify(paul1)).toContain('Claire');
+    expect(withoutOrigin(marie1)).toBe(withoutOrigin(paul1));
+    expect(JSON.stringify(marie1)).toContain('"origin":"project"');
+    // 2. Marie restaure l'élément de la corbeille, puis rend : Paul applique le retour ; les deux comptent Lou avec les jours de Paul.
+    const trashed = await call(kit.marie.app, 'items.get', { id: doomed.id });
+    await call(kit.marie.app, 'items.restore', { id: doomed.id, rev: trashed.rev });
+    const back = await call(kit.marie.app, 'projectfile.handBack', { projectId: pid, plain: true });
+    expect((await takeAt(pathIn(kit, back), kit.paul)).mode).toBe('updated');
+    const paul2 = await workload(kit.paul);
+    const marie2 = await workload(kit.marie);
+    expect(JSON.stringify(paul2)).toContain('Lou');
+    expect(withoutOrigin(marie2)).toBe(withoutOrigin(paul2));
+    expect(JSON.stringify(marie2)).toContain('"origin":"project"');
   });
 
   it('copie illisible (forgée) : l’entrée vaut `calendar: null`, `listRelays` dit « unreadable », `finance.workload` compte en jours du calendrier', async () => {

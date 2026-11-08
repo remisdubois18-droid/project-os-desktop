@@ -163,9 +163,10 @@ export function parseLentCopy(rows: readonly LentCopyRow[]): WorkcalProjectCalen
     people.push({ name, account: null, rhythm: last, rhythms: parsed.data.rhythms, off: parsed.data.off, worked: parsed.data.worked });
   }
   const copy: WorkcalProjectCalendar = { team, people };
-  // Le noyau juge ce qu'il compterait : un rythme vide ou une période incohérente est « illisible », jamais un calendrier deviné.
+  // Le noyau juge ce qu'il compterait : un rythme vide ou une période incohérente est « illisible », jamais un calendrier deviné. Les lecteurs
+  // comptent avec l'équipe portée comme base quelle que soit sa marque (`calendarsForProject`) : elle est jugée de même, « départ » compris.
   try {
-    calendarFor(null, { team: team.source === 'default' ? null : team, people: [], project: null });
+    calendarFor(null, { team: null, people: [], project: copy });
     for (const p of people) calendarFor(p.name, { team: null, people: [], project: copy });
   } catch {
     throw new LentCopyError();
