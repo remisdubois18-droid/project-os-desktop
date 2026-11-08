@@ -194,6 +194,24 @@ describe('T1c (20) — liste des champs saisis : structure', () => {
     expect(defects({ ...RECOVERY_FIELDS, 'sync.syncNow': { kind: 'none' } })).toContain('méthode du poste classée : sync.syncNow');
   });
 
+  // CAL-i, Demande I4 : « sans effet répliqué » dit tout ce que le don écrit, la copie des jours portés par un prêt comprise.
+  it('`projectfile.give` : la raison nomme le fichier, les relais du poste, l’événement du poste et la copie des jours portés par un prêt', () => {
+    const entry = RECOVERY_FIELDS['projectfile.give'];
+    expect(entry?.kind).toBe('no-replicated-effect');
+    const reason = entry?.kind === 'no-replicated-effect' ? entry.reason : '';
+    for (const part of [
+      'un fichier dans le dossier partagé de ce poste',
+      'table du poste des relais',
+      'un événement propre au poste',
+      'pour un prêt, la copie des jours de travail portés par le prêt',
+      'jamais répliquée ni servie par le point',
+      'un don définitif retire',
+      'aucune écriture répliquée',
+    ]) {
+      expect(reason, part).toContain(part);
+    }
+  });
+
   it('liste blanche : une méthode non classée ne verse rien, même avec des paramètres saisis', () => {
     expect(enteredValues('items.inconnue', { title: 'X' }, { created: true, changes: [{ key: 'title', before: null, after: 'X' }] })).toEqual({ values: {}, counts: {} });
   });

@@ -63,8 +63,8 @@ export interface DueRepeatUi {
 
 /**
  * Fait l'avance d'une carte cochée « Terminé » et rend le message à montrer (ou `null` : rien à dire, comme une répétition que ce compte ne lit pas). Ordre fixe (a) de
- * `automation-due.ts` : **tout se lit avant d'écrire** — droits, répétition, carte, puis les jours de travail (`loadDueDays`, CAL-h : jamais le projet, la reprise du projet
- * emprunté est la Demande H1) passés à `readButtonContext` ; la phrase « tombe un jour non travaillé » vient de la carte créée (`dueOffNote`). `stillHere` : l'écran est resté sur
+ * `automation-due.ts` : **tout se lit avant d'écrire** — droits, répétition, carte, puis les jours de travail (`loadDueDays`, CAL-h, pour ce projet : reprise H1, un projet
+ * emprunté compte avec les jours portés) passés à `readButtonContext` ; la phrase « tombe un jour non travaillé » vient de la carte créée (`dueOffNote`). `stillHere` : l'écran est resté sur
  * ce projet.
  */
 export async function advanceDue(cur: { projectId: string; def: MethodDefinition }, itemId: string, stillHere: () => boolean): Promise<DueNote | null> {
@@ -81,7 +81,7 @@ export async function advanceDue(cur: { projectId: string; def: MethodDefinition
     const scope = await readScreenScope();
     const item = (await pinned('items.get', { id: itemId })) as Item;
     const today = toIsoDate(new Date());
-    const dueDays = await loadDueDays(scope.me ?? '', today);
+    const dueDays = await loadDueDays(scope.me ?? '', today, cur.projectId);
     const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: repeat.viewKey, def: cur.def, me: scope.me ?? '', read: r.read, dueDays });
     const out = await runDueRepeat(pinned, { ctx, item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION, rights: r.due });
     if (!stillHere()) return null;

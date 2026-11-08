@@ -2,6 +2,8 @@
  * Service du module « planning » (CAL-h, D-175) : les jours non travaillés des responsables des éléments d'un Planning. Le serveur lit lui-même les éléments du projet, la
  * méthode et les calendriers (`readCalendars`, lecteur unique des jours de travail, D-142) ; **le calcul est le noyau** (`planningDays`) ; l'écran n'envoie aucun calendrier.
  * Lire n'écrit rien. Le serveur ne calcule aucun « aujourd'hui » : la fenêtre vient de l'écran (jours locaux).
+ * Reprise H1 (ORCH) : les calendriers sont lus pour ce projet ; un projet emprunté compte avec les jours portés par le prêt, une copie illisible est refusée
+ * (`carried_unreadable`), jamais remplacée par les jours de l'emprunteur.
  */
 import type { PlanningDays } from '../../../core/contracts/api/planning';
 import { PosError } from '../../../core/contracts/errors';
@@ -18,6 +20,6 @@ export class PlanningService {
     const view = def.views.find((v) => v.key === p.viewKey);
     if (!view || view.kind !== 'timeline') throw new PosError('VALIDATION', 'Cette vue n’est pas un planning : les jours non travaillés ne se lisent que pour un planning.');
     const items = this.s.items.list({ projectId: p.projectId });
-    return { projectId: p.projectId, ...planningDays({ calendars: readCalendars(this.s.db), def, items, typeKeys: view.typeKeys, from: p.from, to: p.to }) };
+    return { projectId: p.projectId, ...planningDays({ calendars: readCalendars(this.s.db, { projectId: p.projectId }), def, items, typeKeys: view.typeKeys, from: p.from, to: p.to }) };
   }
 }

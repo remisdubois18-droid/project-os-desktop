@@ -1,7 +1,7 @@
 /**
  * CAL-h (D-132 (2), D-136 Q1, Q2 (1), D-121, D-170, D-175) — écrans du Planning et des Références en jours de travail.
  *  - phrases exactes de `timeline-messages.ts` (aucun « (s) », aucun mot interdit par `t8-planning-textes`, jamais « absence ») ;
- *  - `use-plan-days.ts` avec des modules simulés : ordre des lectures, droit « non » ou « selon l'élément » = aucun appel, échec, projet jamais passé (H1 est à ORCH) ;
+ *  - `use-plan-days.ts` avec des modules simulés : ordre des lectures, droit « non » ou « selon l'élément » = aucun appel, échec, projet passé (reprise H1, ORCH) ;
  *  - rendu de la vue avec la lecture simulée : en-tête, bandes de l'équipe, hachures des barres tirées de la seule réponse du serveur ;
  *  - Références : écarts en jours de travail de l'équipe ; `COPY_NOTE`.
  */
@@ -146,11 +146,11 @@ describe('CAL-h — use-plan-days : la lecture', () => {
     expect(r.team).not.toBeNull();
     expect(r.team!.origin).toBe('team');
   });
-  it('loadCalendarsFor est appelé avec le seul compte : aucun projet (la reprise du projet emprunté est la Demande H1, à ORCH)', async () => {
+  it('loadCalendarsFor est appelé avec le compte décidé et le projet (reprise H1 du projet emprunté, ORCH)', async () => {
     response = RESPONSE;
     await loadPlanDays(WIN);
     expect(loadCalendarsSpy).toHaveBeenCalledTimes(1);
-    expect(loadCalendarsSpy).toHaveBeenCalledWith('compte-décidé');
+    expect(loadCalendarsSpy).toHaveBeenCalledWith('compte-décidé', 'p1');
   });
   it('droit « non » : aucun appel de planning.workdays, jours des responsables refusés ; les jours de l’équipe restent lus', async () => {
     decisions['planning.workdays'] = 'no';
