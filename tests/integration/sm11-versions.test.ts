@@ -337,5 +337,8 @@ describe('droits et pack d’administration', () => {
     const text = readFileSync(dest, 'utf8');
     expect(text).not.toContain('Bernard');
     expect(text).toContain(v.key);
+    // La table des brouillons archivés part ligne à ligne (rien n'est perdu à l'export), colonnes d'auteur pseudonymisées par leur nom.
+    expect(text).toContain('method_draft_archive');
+    expect(text).toContain('Personne ');
   });
 });
