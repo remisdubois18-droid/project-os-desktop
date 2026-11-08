@@ -62,7 +62,9 @@ export function classifyTables(modules: readonly BackendModule[], schema: Schema
     if (INTERNAL_TABLES.has(name)) classes.set(name, { kind: 'internal' });
     else if (exclusion !== undefined) classes.set(name, { kind: 'excluded', reason: exclusion });
     else if (station.has(name)) classes.set(name, { kind: 'station' });
-    else if (carried) classes.set(name, { kind: 'carried', scope: carried.scope, module: carried.module });
+    // Une table de portée compte n'a aucune requête de projet : jamais reprise (Demande 6, CAL-i). Les exclusions de
+    // principe passent avant (`ui_preferences` reste `excluded`).
+    else if (carried && carried.scope.kind !== 'account') classes.set(name, { kind: 'carried', scope: carried.scope, module: carried.module });
     else if (workspaceScoped.has(name)) classes.set(name, { kind: 'workspace' });
     else unclassified.push(name);
   }
