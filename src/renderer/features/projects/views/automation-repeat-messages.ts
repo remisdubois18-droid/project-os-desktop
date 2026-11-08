@@ -62,7 +62,7 @@ export function frDates(dates: readonly string[]): string {
 
 export const everyText = (unit: RepeatUnit, every: number): string =>
   unit === 'day' ? (every === 1 ? 'Chaque jour' : `Tous les ${every} jours`) : unit === 'week' ? (every === 1 ? 'Chaque semaine' : `Toutes les ${every} semaines`) : every === 1 ? 'Chaque mois' : `Tous les ${every} mois`;
-export const dueText = (offset: number | null): string => (offset === null ? REPEAT_DUE_NONE : offset === 0 ? `${REPEAT_DUE} : ${REPEAT_DUE_SAME.toLowerCase()}` : `${REPEAT_DUE} : ${offset} ${REPEAT_DUE_AFTER}`);
+export const dueText = (offset: number | null): string => (offset === null ? REPEAT_DUE_NONE : offset === 0 ? `${REPEAT_DUE} : ${REPEAT_DUE_SAME.toLowerCase()}` : `${REPEAT_DUE} : ${plural(offset, 'jour de travail après', 'jours de travail après')}`);
 export const repeatLine = (unit: RepeatUnit, every: number, firstOn: string, offset: number | null): string => `${everyText(unit, every)}, à partir du ${formatDateFr(firstOn)} — ${dueText(offset).toLowerCase()}`;
 
 /** Bandeau d'ouverture. */

@@ -42,6 +42,7 @@ import {
   type Step,
 } from '../../../../core/domain/automation-steps';
 import { dueKeyOf } from '../../../../core/domain/automation-dates';
+import { initialFieldValues } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { calendarFor, normalizeName, sameName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
@@ -216,10 +217,21 @@ export function planCard(ctx: ButtonContext, item: Item): PlanCard {
   };
 }
 
-/** Personne nommée responsable dans les champs d'un modèle de carte (champ du rôle `assignee`), `null` : aucune. */
+/**
+ * Personne que recevra la carte créée d'un modèle (champ du rôle `assignee`) : celle du modèle, sinon la valeur par défaut du champ (la création l'applique,
+ * `items.create`) ; `null` : aucune. Sert à l'aperçu ; l'écriture lit la personne sur la carte créée (`assigneeOf`).
+ */
 export function templateAssignee(ctx: ButtonContext, t: ButtonContext['templates'][number]): string | null {
   const key = roleKey(ctx, t.typeKey, 'assignee');
-  const v = key ? t.fields[key] : null;
+  const type = findType(ctx.def, t.typeKey);
+  const v = key && type ? initialFieldValues(type.fields, t.fields).values[key] : null;
+  return typeof v === 'string' && v.trim() !== '' ? v : null;
+}
+
+/** Personne nommée responsable d'une carte **telle qu'elle est écrite** (champ du rôle `assignee`), `null` : aucune ou type sans responsable. */
+export function assigneeOf(ctx: ButtonContext, item: Item): string | null {
+  const key = roleKey(ctx, item.typeKey, 'assignee');
+  const v = key ? item.fields[key] : null;
   return typeof v === 'string' && v.trim() !== '' ? v : null;
 }
 

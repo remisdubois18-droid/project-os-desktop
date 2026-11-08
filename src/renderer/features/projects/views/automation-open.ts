@@ -17,7 +17,7 @@ import { OPEN_MAX_CARDS_CREATED } from '../../../../core/domain/automation-limit
 import { dueOfOccurrence, planOpening, readRepeat, type CardRepeatRule } from '../../../../core/domain/automation-repeat';
 import { serializeEffects, type EffectCard } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
-import { LENT_REASON, templateAssignee, type ButtonContext } from './automation-run';
+import { LENT_REASON, assigneeOf, type ButtonContext } from './automation-run';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, BLOCK_RIGHT, REPEAT_NA_COLUMN, REPEAT_NA_MODEL } from './automation-repeat-messages';
 
@@ -147,8 +147,8 @@ async function createOccurrence(
   let item = r.item;
   if (item && p.rule.dueOffset !== null) {
     const key = dueKeyOf(findType(ctx.def, item.typeKey));
-    // « N jours de travail après » la date de la répétition, selon les jours de la personne du modèle (sinon l'équipe) ; jamais une date devinée (CAL-f).
-    const out = dueOfOccurrence(p.rule, date, templateAssignee(ctx, template), ctx.dueDays);
+    // « N jours de travail après » la date de la répétition, selon les jours de la personne responsable de la carte créée (modèle ou valeur par défaut du type), sinon l'équipe ; jamais une date devinée (CAL-f).
+    const out = dueOfOccurrence(p.rule, date, assigneeOf(ctx, item), ctx.dueDays);
     if (!key || out === null) problems.push('ce type de carte n’a pas d’échéance');
     else if (!a.rights.edit) problems.push('vous ne pouvez pas poser l’échéance');
     else if (out.due === null) problems.push(`l’échéance n’est pas posée (${out.why})`);

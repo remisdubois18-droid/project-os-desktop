@@ -6,6 +6,7 @@
  * L'annulation passe par les méthodes existantes (`call` direct : aucun événement n'est publié, rien ne se redéclenche).
  */
 import type { RunRecord } from '../../../../core/contracts/api/automations';
+import { dueKeyOf } from '../../../../core/domain/automation-dates';
 import type { RunEffects } from '../../../../core/domain/automation-steps';
 import { columnOf, readButtonContext, LENT_REASON, type ButtonContext, type RunCall, type RunRights } from './automation-run';
 
@@ -82,7 +83,9 @@ export async function undoRun(call: RunCall, a: { ctx: ButtonContext; runId: str
           }
           case 'due':
           case 'assignee': {
-            const key = ctx.def.objectTypes.find((t) => t.key === item.typeKey)?.roles?.[ch.kind === 'due' ? 'due' : 'assignee'];
+            // L'échéance se lit comme le bouton l'a écrite : rôle « échéance », sinon rôle « date » (« Tableau libre »), par `dueKeyOf` (D-166, D-169).
+            const type = ctx.def.objectTypes.find((t) => t.key === item.typeKey);
+            const key = ch.kind === 'due' ? dueKeyOf(type) : type?.roles?.assignee;
             const fresh = (await call('items.get', { id: item.id })) as typeof item;
             const now = key ? (typeof fresh.fields[key] === 'string' && fresh.fields[key] !== '' ? (fresh.fields[key] as string) : null) : null;
             if (!key || now !== ch.after) problems.push(ch.kind === 'due' ? 'l’échéance a été changée à la main depuis' : 'le responsable a été changé à la main depuis');

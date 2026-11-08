@@ -404,11 +404,11 @@ describe('CAL-f relance 2 — constat 2 : responsable mis par défaut par le typ
     const tpl = await o.app.call('board.saveTemplate', { projectId: o.projectId, typeKey: o.typeKey, title: 'Modèle', fields: {}, labelNames: [], entries: [] });
     const spec = { target: { kind: 'new', template: tpl.id, column: o.col }, steps: [{ kind: 'due', days: 2 }] };
     const { preview, result } = await pressOther(o, 'board', spec, null, '2026-11-18', PAUL_OFF);
-    expect(preview.willDo[0]!.lines.at(-1)).toBe('elle a pour échéance le 2026-11-20 (jours de Paul)');
+    expect(preview.willDo[0]!.lines.at(-1)).toBe('elle a pour échéance le 2026-11-23 (jours de Paul)'); // le 19 est absent : 20, puis lundi 23 (l'équipe donnerait le 20)
     expect(result.failures).toEqual([]);
     const made = (await o.app.call('items.list', { projectId: o.projectId })).find((i) => i.title === 'Modèle')!;
     expect(made.fields.responsable).toBe('Paul');
-    expect(made.fields.echeance).toBe('2026-11-20');
+    expect(made.fields.echeance).toBe('2026-11-23');
     expect(result.notes).toEqual(['Échéance comptée avec les jours de Paul.']);
   }, 300_000);
 
