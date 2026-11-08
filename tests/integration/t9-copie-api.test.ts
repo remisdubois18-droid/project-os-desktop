@@ -190,7 +190,7 @@ describe('T9b : arrêt, échec, droits', () => {
     const { result } = await copyLikeTheScreen(app, project.id, { withCards: false });
     expect(result.project).toBeNull();
     expect(result.failure).toMatchObject({ stage: 'project', code: 'VALIDATION' });
-    expect(result.failure!.message).toMatch(/dépréciée/);
+    expect(result.failure!.message).toMatch(/archivée/);
     expect((await app.call('projects.list', {})).length).toBe(projectsBefore);
     await app.call('methods.reinstate', { key: 'builtin.board', version: '1.2.0' });
     expect(await snapshot(app, project.id)).toBe(before);

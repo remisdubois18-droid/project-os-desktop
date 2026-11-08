@@ -32,6 +32,7 @@ import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
 import { WORKFLOW_MODELS } from '../../../core/studio/workflow-models';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { callIfAllowed } from '../../components/permissions';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { uniqueMethodKey } from './CreateDialogs';
 import {
@@ -563,10 +564,12 @@ export interface CreatedMethod {
 
 const API: GuidedApi = {
   validate: async (definition) => (await call('methods.validate', { definition })).issues,
-  listKeys: async () => (await call('methods.list', { includeDrafts: true })).map((m) => m.key),
+  // Les clés que ne portent plus que des brouillons archivés restent réservées : elles sont sautées (droit lu sans trace, sinon la liste seule).
+  listKeys: async () => [
+    ...(await call('methods.list', { includeDrafts: true })).map((m) => m.key),
+    ...((await callIfAllowed('methods.archivedDrafts', {})) ?? []).map((d) => d.key),
+  ],
   createDraft: (p) => call('methods.createDraft', p),
-  updateDraft: (p) => call('methods.updateDraft', p),
-  deleteDraft: (p) => call('methods.deleteDraft', p),
 };
 
 const INITIAL: GuidedAnswers = { ...emptyAnswers(), views: ['list', 'kanban'] };

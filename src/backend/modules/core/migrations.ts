@@ -401,6 +401,64 @@ export const coreMigrations: Migration[] = [
       db.exec(`ALTER TABLE projects ADD COLUMN deleted_at TEXT;`);
     },
   },
+  {
+    id: 'core.0014_method_draft_archive',
+    description:
+      'Versions des méthodes (SM-11, UC-13, UC-42) : table des brouillons archivés (rien n’est supprimé, un brouillon archivé se restaure), colonnes facultatives `release_note`, `applies_to`, `method_uid` et `derived_from_version` (nulles pour l’existant), déclencheur d’immuabilité complet (seuls `status` et `deprecated_*` bougent hors brouillon) ; à sens unique (D-139) ; aucune ligne réécrite',
+    up(db) {
+      // DDL seul, autonome : aucun import, aucune lecture. L'archive n'est jamais modifiée ; elle n'est retirée que par sa restauration.
+      db.exec(`
+        CREATE TABLE method_draft_archive (
+          id TEXT PRIMARY KEY,
+          method_key TEXT NOT NULL,
+          version TEXT NOT NULL,
+          origin TEXT NOT NULL CHECK (origin IN ('builtin', 'user', 'imported')),
+          name TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          definition TEXT NOT NULL,
+          checksum TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          derived_from_key TEXT,
+          derived_from_version TEXT,
+          method_uid TEXT,
+          applies_to TEXT,
+          archived_at TEXT NOT NULL,
+          archived_by TEXT NOT NULL,
+          reason TEXT
+        );
+        CREATE INDEX method_draft_archive_key ON method_draft_archive (method_key, version);
+        CREATE TRIGGER method_draft_archive_no_update
+        BEFORE UPDATE ON method_draft_archive
+        BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: brouillon archivé');
+        END;
+
+        ALTER TABLE method_versions ADD COLUMN release_note TEXT;
+        ALTER TABLE method_versions ADD COLUMN applies_to TEXT;
+        ALTER TABLE method_versions ADD COLUMN method_uid TEXT;
+        ALTER TABLE method_versions ADD COLUMN derived_from_version TEXT;
+
+        -- Invariant : une version publiée est immuable dans toutes ses colonnes, sauf \`status\` (publiée ↔ archivée) et \`deprecated_*\`.
+        DROP TRIGGER method_versions_immutable;
+        CREATE TRIGGER method_versions_immutable
+        BEFORE UPDATE ON method_versions
+        WHEN OLD.status <> 'draft' AND (
+          NEW.status = 'draft'
+          OR NEW.definition IS NOT OLD.definition OR NEW.checksum IS NOT OLD.checksum
+          OR NEW.method_key IS NOT OLD.method_key OR NEW.version IS NOT OLD.version
+          OR NEW.name IS NOT OLD.name OR NEW.description IS NOT OLD.description OR NEW.origin IS NOT OLD.origin
+          OR NEW.created_at IS NOT OLD.created_at OR NEW.created_by IS NOT OLD.created_by
+          OR NEW.published_at IS NOT OLD.published_at OR NEW.published_by IS NOT OLD.published_by
+          OR NEW.derived_from_key IS NOT OLD.derived_from_key OR NEW.derived_from_version IS NOT OLD.derived_from_version
+          OR NEW.method_uid IS NOT OLD.method_uid OR NEW.release_note IS NOT OLD.release_note OR NEW.applies_to IS NOT OLD.applies_to
+        )
+        BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: version de méthode publiée');
+        END;
+      `);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

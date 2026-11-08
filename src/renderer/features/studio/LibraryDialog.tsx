@@ -1,7 +1,7 @@
 /**
  * « Méthodes prêtes à l'emploi » (REV-PI-4, Q-STU-6, stu-T3a) : bibliothèque de méthodes complètes qu'un administrateur
  * ajoute à l'espace — rien n'est installé d'office. L'ajout passe par `methods.importDefinition` (droit d'importer une
- * méthode, répliqué en équipe). Ajout définitif ; une version ajoutée peut ensuite être dépréciée.
+ * méthode, répliqué en équipe). Ajout définitif ; une version ajoutée peut ensuite être archivée.
  */
 import { useEffect, useState } from 'react';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
@@ -17,7 +17,7 @@ import { isAllowed } from '../../components/permissions';
 const STATE_LABELS: Record<LibraryEntryState, { text: string; tone: string }> = {
   absent: { text: 'Pas encore dans l’espace', tone: 'neutral' },
   added: { text: 'Déjà dans l’espace', tone: 'success' },
-  deprecated: { text: 'Dans l’espace, dépréciée', tone: 'warning' },
+  deprecated: { text: 'Dans l’espace, archivée', tone: 'warning' },
   key_taken: { text: 'Clé déjà utilisée par une méthode de l’espace', tone: 'warning' },
 };
 
@@ -80,9 +80,14 @@ function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, on
           </Button>
         )}
         {canReinstate && state === 'deprecated' && (
-          <Button disabled={busy} aria-label={`Remettre en service « ${def.name} »`} onClick={onReinstate}>
-            Remettre en service
-          </Button>
+          <>
+            <p className="muted small" id={`library-restore-note-${def.key}`}>
+              La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.
+            </p>
+            <Button disabled={busy} aria-label={`Restaurer « ${def.name} » v${def.version}`} aria-describedby={`library-restore-note-${def.key}`} onClick={onReinstate}>
+              Restaurer
+            </Button>
+          </>
         )}
       </div>
     </li>
@@ -148,7 +153,7 @@ export function LibraryDialog({
     setError(null);
     try {
       const r = await call('methods.reinstate', { key: entry.definition.key, version: entry.definition.version });
-      toast.success(`Version ${r.version} remise en service`);
+      toast.success(`Version ${r.version} restaurée`);
       onAdded(r);
     } catch (e) {
       setError(toApiError(e));
@@ -165,7 +170,7 @@ export function LibraryDialog({
         Toutes leurs valeurs sont des exemples, modifiables en copiant la méthode ; aucune n’est une règle de votre organisation.
       </p>
       <p className="small muted">
-        L’ajout est définitif (une version ajoutée peut ensuite être dépréciée) ; en équipe, il est partagé avec les autres postes.
+        L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.
         {canAdd ? '' : ' Votre compte peut consulter ces méthodes ; il n’a pas le droit de les ajouter (droit réglé dans la grille des droits).'}
       </p>
       <ul className="studio-list" aria-label="Méthodes prêtes à l’emploi">

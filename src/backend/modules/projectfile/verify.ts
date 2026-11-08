@@ -313,7 +313,7 @@ function methodBlocker(session: WorkspaceSession, def: Record<string, unknown>, 
   }
   if (!row) return { blocker: null, present: false };
   if (row.checksum !== checksum) return { blocker: { reason: 'method_conflict', message: PROJECT_FILE_PHRASES.method_conflict }, present: true };
-  if (row.status === 'draft') return unavailable('Une version de cette méthode existe ici en brouillon : publiez-la ou supprimez-la, puis recommencez. Rien n’a été modifié.');
+  if (row.status === 'draft') return unavailable('Une version de cette méthode existe ici en brouillon : publiez-la ou archivez-la, puis recommencez. Rien n’a été modifié.');
   return { blocker: null, present: true };
 }
 

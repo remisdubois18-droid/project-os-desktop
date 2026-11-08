@@ -4,7 +4,7 @@
  * silencieuse des projets existants »).
  */
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
+import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import {
   METHOD_FORMAT,
   METHOD_FORMAT_VERSION,
@@ -17,6 +17,7 @@ import {
   type MethodStatus,
 } from '../../../core/contracts/method';
 import { assertGuardedJson } from '../../../core/domain/input-guard';
+import { newId, UUID_PATTERN } from '../../../core/domain/ids';
 import { draftReservedKeyIssues, methodBoundIssues, validateMethodDefinition } from '../../../core/domain/method-validation';
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
@@ -24,6 +25,7 @@ import { BUILTIN_METHODS } from '../../../core/methods/builtin';
 import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { starterPublicationIssues } from '../../../core/studio/starter-items';
+import { ARCHIVED_NAME_TAKEN, restoreTarget, RESTORE_OTHER_METHOD, RESTORE_VERSION_CHANGED } from '../../../core/studio/versions';
 import { checksumOf } from '../../util/hash';
 import { logTech } from '../../app/tech-log';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -41,12 +43,38 @@ interface MethodRow {
   created_at: string;
   created_by: string;
   published_at: string | null;
+  published_by?: string | null;
   deprecated_at: string | null;
   deprecated_by: string | null;
   deprecation_reason: string | null;
   /** Filiation (core.0011, stu-T4) : parent direct de la clé. */
   derived_from_key: string | null;
+  /** core.0014 (SM-11) : absents d'une ligne lue dans un espace qui n'a pas encore cette migration. */
+  derived_from_version?: string | null;
+  release_note?: string | null;
+  applies_to?: string | null;
+  method_uid?: string | null;
   project_count: number;
+}
+
+interface ArchiveRow {
+  id: string;
+  method_key: string;
+  version: string;
+  origin: MethodOrigin;
+  name: string;
+  description: string;
+  definition: string;
+  checksum: string;
+  created_at: string;
+  created_by: string;
+  derived_from_key: string | null;
+  derived_from_version: string | null;
+  method_uid: string | null;
+  applies_to: string | null;
+  archived_at: string;
+  archived_by: string;
+  reason: string | null;
 }
 
 /** `trash` : « Utilisée par » ne compte jamais la corbeille (SM-07) ; filtre absent seulement d'un espace dont `projects` n'a pas encore `deleted_at`. */
@@ -95,6 +123,12 @@ export class MethodService {
       deprecation:
         row.status === 'deprecated' ? { at: row.deprecated_at ?? '', by: row.deprecated_by ?? '', reason: row.deprecation_reason ?? '' } : null,
       ...(row.derived_from_key ? { derivedFromKey: row.derived_from_key } : {}),
+      ...(row.derived_from_version ? { derivedFromVersion: row.derived_from_version } : {}),
+      createdBy: row.created_by,
+      ...(row.published_by ? { publishedBy: row.published_by } : {}),
+      ...(row.release_note ? { releaseNote: row.release_note } : {}),
+      ...(row.applies_to ? { appliesTo: row.applies_to } : {}),
+      ...(row.method_uid ? { methodUid: row.method_uid } : {}),
     };
   }
 
@@ -258,14 +292,57 @@ export class MethodService {
     if (issues.length) throw new PosError('VALIDATION', issues[0]!.message, issues);
   }
 
+  /** Clé portée par une version ou, à défaut, par un brouillon archivé : une clé archivée reste réservée à la création locale. */
+  private keyTaken(key: string): boolean {
+    return !!this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key) || this.keyArchived(key);
+  }
+
+  private keyArchived(key: string): boolean {
+    return !!this.s.db.get('SELECT 1 FROM method_draft_archive WHERE method_key = ?', key);
+  }
+
   private uniqueKey(base: string): string {
     let key = base;
-    for (let i = 2; this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key); i++) key = `${base}_${i}`;
+    for (let i = 2; this.keyTaken(key); i++) key = `${base}_${i}`;
     return key;
   }
 
-  createDraft(params: { from?: { key: string; version: string }; key?: string; version?: string; name?: string }): MethodVersionRecord {
+  /** Identité d'une clé : celle de ses versions, à défaut celle de ses brouillons archivés ; nulle si la clé n'en a pas. */
+  private uidOfKey(key: string): string | null {
+    return (
+      this.s.db.get<{ method_uid: string }>('SELECT method_uid FROM method_versions WHERE method_key = ? AND method_uid IS NOT NULL LIMIT 1', key)?.method_uid ??
+      this.s.db.get<{ method_uid: string }>('SELECT method_uid FROM method_draft_archive WHERE method_key = ? AND method_uid IS NOT NULL LIMIT 1', key)?.method_uid ??
+      null
+    );
+  }
+
+  /** Une autre clé porte-t-elle déjà cette identité (versions ou archives) ? */
+  private uidCarriedElsewhere(uid: string, key: string): boolean {
+    return (
+      !!this.s.db.get('SELECT 1 FROM method_versions WHERE method_uid = ? AND method_key <> ?', uid, key) ||
+      !!this.s.db.get('SELECT 1 FROM method_draft_archive WHERE method_uid = ? AND method_key <> ?', uid, key)
+    );
+  }
+
+  private versionsOfKey(key: string): { all: string[]; released: string[] } {
+    const rows = this.s.db.all<{ version: string; status: string }>('SELECT version, status FROM method_versions WHERE method_key = ?', key);
+    return { all: rows.map((r) => r.version), released: rows.filter((r) => r.status !== 'draft').map((r) => r.version) };
+  }
+
+  createDraft(params: {
+    from?: { key: string; version: string };
+    key?: string;
+    version?: string;
+    name?: string;
+    definition?: unknown;
+    appliesTo?: string;
+    methodUid?: string;
+  }): MethodVersionRecord {
     return this.s.tx(() => {
+      const call = this.s.callInfo();
+      const replayed = call.replayed;
+      // SM-11 : l'identité est tirée par le service et portée par l'opération (voir plus bas) ; un appel local ne la fournit jamais.
+      if (params.methodUid !== undefined && !replayed) throw new PosError('VALIDATION', 'L’identité d’une méthode ne se fournit pas : elle est attribuée à la création.');
       let key: string;
       let version: string;
       let definition: MethodDefinition;
@@ -275,43 +352,101 @@ export class MethodService {
         if (!METHOD_KEY_PATTERN.test(params.key)) throw new PosError('VALIDATION', 'Clé de méthode invalide.', [{ path: 'key', message: 'Clé invalide.' }]);
         if (params.key.startsWith('builtin.')) throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies.');
         // Réservation contrôlée à l'appel local seulement : un rejeu reçu d'un poste plus ancien est appliqué tel quel.
-        if (isLibraryKey(params.key) && !this.s.callInfo().replayed) throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
+        if (isLibraryKey(params.key) && !replayed) throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
       }
       if (params.version !== undefined && !SEMVER_PATTERN.test(params.version)) {
         throw new PosError('VALIDATION', 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
       }
 
+      // Définition initiale (SM-11, ARB-I-06 (4)) : même garde que `updateDraft`, clé, version et nom imposés par l'appel.
+      let initial: MethodDefinition | null = null;
+      if (params.definition !== undefined) {
+        assertGuardedJson(params.definition);
+        const parsed = MethodDefinitionSchema.safeParse(params.definition);
+        if (!parsed.success) {
+          throw new PosError(
+            'VALIDATION',
+            'La définition de méthode est mal formée.',
+            parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
+          );
+        }
+        initial = parsed.data;
+      }
+
       // Une méthode fournie ou prête à l'emploi se copie (nouvelle clé) ; seule une méthode de l'espace reçoit une nouvelle version.
-      if (source && (params.key === undefined || params.key === source.key) && !source.key.startsWith('builtin.') && !isLibraryKey(source.key)) {
+      const newVersionOfKey = !!source && (params.key === undefined || params.key === source.key) && !source.key.startsWith('builtin.') && !isLibraryKey(source.key);
+      let name: string;
+      if (newVersionOfKey) {
         // Nouvelle version d'une méthode de l'utilisateur.
-        key = source.key;
+        key = source!.key;
         const versions = this.s.db.all<{ version: string }>('SELECT version FROM method_versions WHERE method_key = ?', key).map((r) => r.version);
-        version = params.version ?? bumpMinor(maxSemver(versions) ?? source.version);
-        definition = { ...structuredClone(source.definition), key, version, name: params.name ?? source.definition.name };
+        version = params.version ?? bumpMinor(maxSemver(versions) ?? source!.version);
+        name = params.name ?? initial?.name ?? source!.definition.name;
+        definition = { ...structuredClone(initial ?? source!.definition), key, version, name };
       } else {
-        const name = params.name ?? (source ? copyName(source.name) : 'Nouvelle méthode');
+        name = params.name ?? initial?.name ?? (source ? copyName(source.name) : 'Nouvelle méthode');
         key = params.key ?? this.uniqueKey(`user.${slugify(name)}`);
         if (params.key !== undefined && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key)) {
           throw new PosError('CONFLICT', `Une méthode utilise déjà la clé ${key}.`);
         }
+        // Clé gardée par un brouillon archivé : réservée à la création locale (sinon une restauration mêlerait deux méthodes).
+        if (params.key !== undefined && !replayed && this.keyArchived(key)) throw new PosError('CONFLICT', ARCHIVED_NAME_TAKEN);
         version = params.version ?? '1.0.0';
-        definition = source
-          ? { ...structuredClone(source.definition), key, version, name }
-          : emptyDefinition(key, version, name);
+        definition = initial
+          ? { ...structuredClone(initial), key, version, name }
+          : source
+            ? { ...structuredClone(source.definition), key, version, name }
+            : emptyDefinition(key, version, name);
       }
+      this.assertWritable(definition, { bar: false, draft: true });
 
       if (this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', key, version)) {
         throw new PosError('CONFLICT', `La version ${version} de la méthode ${key} existe déjà.`);
       }
-      // Filiation (stu-T4) : une copie a pour parent la clé copiée ; une nouvelle version garde le parent de sa clé.
-      const derivedFrom =
-        source && source.key !== key
-          ? source.key
-          : (this.s.db.get<{ derived_from_key: string | null }>('SELECT derived_from_key FROM method_versions WHERE method_key = ? AND derived_from_key IS NOT NULL LIMIT 1', key)?.derived_from_key ?? null);
+
+      // Identité (SM-11, ARB-R-01) : une nouvelle version reprend l'identité de sa clé (nulle si elle n'en a pas) ; une méthode
+      // neuve (vide, copiée, assistant) en reçoit une. Au rejeu, la valeur portée par l'opération est contrôlée, jamais retirée de nouveau.
+      let uid: string | null;
+      if (newVersionOfKey) {
+        uid = this.uidOfKey(key);
+        if (replayed && (params.methodUid ?? null) !== uid) {
+          throw new PosError('CONFLICT', 'Cette création ne correspond pas à l’identité de la méthode sur ce poste : rien n’a été appliqué.');
+        }
+      } else if (replayed) {
+        uid = params.methodUid ?? null;
+        if (uid !== null && this.uidCarriedElsewhere(uid, key)) {
+          throw new PosError('CONFLICT', 'Cette création ne correspond pas à l’identité de la méthode sur ce poste : rien n’a été appliqué.');
+        }
+      } else {
+        uid = newId();
+      }
+      // Appel de premier niveau : l'identité tirée ici est portée par l'opération journalisée (rien d'autre n'est ajouté),
+      // pour que chaque poste retrouve la même au rejeu (entrée `methods.createDraft` de `JOURNAL_ADDABLE_KEYS`, D-173).
+      if (!replayed && uid !== null && call.operationId !== null && call.depth === 0 && call.method === 'methods.createDraft') {
+        const { methodUid: _ignored, ...rest } = params;
+        void _ignored;
+        this.s.journalUnder('methods.createDraft', { ...rest, methodUid: uid });
+      }
+
+      // Filiation (stu-T4) : une copie a pour parent la clé copiée (et la version copiée) ; une nouvelle version garde le parent de sa clé.
+      let derivedFrom: string | null;
+      let derivedVersion: string | null;
+      if (source && source.key !== key) {
+        derivedFrom = source.key;
+        derivedVersion = source.version;
+      } else {
+        const known = this.s.db.get<{ derived_from_key: string | null; derived_from_version: string | null }>(
+          'SELECT derived_from_key, derived_from_version FROM method_versions WHERE method_key = ? AND derived_from_key IS NOT NULL LIMIT 1',
+          key,
+        );
+        derivedFrom = known?.derived_from_key ?? null;
+        derivedVersion = known?.derived_from_version ?? null;
+      }
+      const appliesTo = (params.appliesTo ?? source?.appliesTo ?? '').trim() || null;
       const now = this.s.now();
       this.s.db.run(
-        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, derived_from_key)
-         VALUES (?, ?, 'draft', 'user', ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, derived_from_key, derived_from_version, method_uid, applies_to)
+         VALUES (?, ?, 'draft', 'user', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         key,
         version,
         definition.name,
@@ -321,6 +456,9 @@ export class MethodService {
         now,
         this.s.actor.name,
         derivedFrom,
+        derivedVersion,
+        uid,
+        appliesTo,
       );
       this.s.record({
         projectId: null,
@@ -372,13 +510,181 @@ export class MethodService {
     });
   }
 
-  deleteDraft(key: string, version: string): null {
+  private archiveView(row: ArchiveRow): ArchivedDraft {
+    const { all, released } = this.versionsOfKey(row.method_key);
+    return {
+      id: row.id,
+      key: row.method_key,
+      version: row.version,
+      name: row.name,
+      createdBy: row.created_by,
+      archivedAt: row.archived_at,
+      archivedBy: row.archived_by,
+      reason: row.reason,
+      restoreAs: restoreTarget(row.version, all, released).version,
+    };
+  }
+
+  /** Brouillons archivés d'une clé ou de toutes, avec la version de restauration calculée maintenant. */
+  archivedDrafts(key?: string): ArchivedDraft[] {
+    const rows = key
+      ? this.s.db.all<ArchiveRow>('SELECT * FROM method_draft_archive WHERE method_key = ? ORDER BY archived_at, id', key)
+      : this.s.db.all<ArchiveRow>('SELECT * FROM method_draft_archive ORDER BY method_key, archived_at, id');
+    return rows.map((r) => this.archiveView(r));
+  }
+
+  /** Déplace un brouillon vers l'archive (une transaction : copie puis retrait, jamais d'effacement sec). */
+  private moveToArchive(row: MethodRow, id: string, reason: string | null): ArchivedDraft {
+    this.s.db.run(
+      `INSERT INTO method_draft_archive (id, method_key, version, origin, name, description, definition, checksum, created_at, created_by, derived_from_key, derived_from_version, method_uid, applies_to, archived_at, archived_by, reason)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      row.method_key,
+      row.version,
+      row.origin,
+      row.name,
+      row.description,
+      row.definition,
+      row.checksum,
+      row.created_at,
+      row.created_by,
+      row.derived_from_key,
+      row.derived_from_version ?? null,
+      row.method_uid ?? null,
+      row.applies_to ?? null,
+      this.s.now(),
+      this.s.actor.name,
+      reason,
+    );
+    this.s.db.run('DELETE FROM method_versions WHERE method_key = ? AND version = ?', row.method_key, row.version);
+    this.s.record({
+      projectId: null,
+      entityKind: 'method',
+      entityId: `${row.method_key}@${row.version}`,
+      action: 'draft_archived',
+      data: { archiveId: id, reason, summary: `Brouillon ${row.version} de « ${row.name} » archivé` },
+    });
+    return this.archiveView(this.s.db.get<ArchiveRow>('SELECT * FROM method_draft_archive WHERE id = ?', id)!);
+  }
+
+  /**
+   * Archive un brouillon (SM-11, ARB-I-06). L'empreinte passée est celle que l'écran a lue : différente, rien n'est archivé
+   * (à l'appel local comme au rejeu : une archive est figée, une divergence ne s'efface pas).
+   */
+  archiveDraft(key: string, version: string, checksum: string, reason?: string, methodUid?: string): ArchivedDraft {
     return this.s.tx(() => {
       const row = this.row(key, version);
-      if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Seul un brouillon peut être supprimé.');
-      this.s.db.run('DELETE FROM method_versions WHERE method_key = ? AND version = ?', key, version);
-      this.s.record({ projectId: null, entityKind: 'method', entityId: `${key}@${version}`, action: 'draft_deleted' });
+      if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Seul un brouillon peut être archivé.');
+      if (checksum !== row.checksum) {
+        throw new PosError(
+          'CONFLICT',
+          'Ce brouillon a été modifié depuis que vous l’avez ouvert : rouvrez-le avant de l’archiver.',
+          this.s.callInfo().replayed ? undefined : { currentChecksum: row.checksum },
+        );
+      }
+      // Identité lue par l'écran avec l'empreinte : une autre identité sous la même clé@version (même contenu, autre brouillon) n'est jamais archivée.
+      if (methodUid !== undefined && methodUid !== row.method_uid) {
+        throw new PosError('CONFLICT', 'Ce brouillon n’est pas celui que vous avez ouvert : rien n’a été archivé.');
+      }
+      const id = this.s.newEntityId();
+      if (this.s.db.get('SELECT 1 FROM method_draft_archive WHERE id = ?', id)) {
+        throw new PosError('CONFLICT', 'Cet archivage ne peut pas être appliqué ici : rien n’a été modifié.');
+      }
+      return this.moveToArchive(row, id, reason?.trim() || null);
+    });
+  }
+
+  /**
+   * Ancien appel (forme inchangée, ARB-I-06 (4)) : ARCHIVE le brouillon, sous l'identifiant de l'opération (le même à l'origine,
+   * au point et sur chaque poste qui rejoue). Archive de cet identifiant déjà présente (réalignement) : rien à faire.
+   */
+  deleteDraft(key: string, version: string): null {
+    return this.s.tx(() => {
+      const id = this.s.callInfo().operationId ?? newId();
+      // Rejeu : l'archive porte l'identifiant de l'opération, et `restoreDraft` n'accepte que la forme d'un identifiant de
+      // l'application (constat 7) ; un identifiant d'une autre forme rendrait l'archive non restaurable : refus en entier.
+      if (this.s.callInfo().replayed && !UUID_PATTERN.test(id)) {
+        throw new PosError('VALIDATION', 'Identifiant reçu invalide : rien n’a été appliqué.');
+      }
+      if (this.s.db.get('SELECT 1 FROM method_draft_archive WHERE id = ?', id)) return null;
+      const row = this.row(key, version);
+      if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Seul un brouillon peut être archivé.');
+      this.moveToArchive(row, id, null);
       return null;
+    });
+  }
+
+  /**
+   * Restaure un brouillon archivé à la version annoncée (SM-11). À l'appel local, la version doit être celle que le calcul
+   * donne maintenant ; au rejeu, elle doit être libre et supérieure à la dernière version diffusée ici. Définition inchangée
+   * hors `version` : même empreinte quand la version est gardée.
+   */
+  restoreDraft(id: string, version: string): MethodVersionRecord {
+    return this.s.tx(() => {
+      const archived = this.s.db.get<ArchiveRow>('SELECT * FROM method_draft_archive WHERE id = ?', id);
+      if (!archived) {
+        // Rejeu d'une restauration dont l'effet est déjà là (copie réalignée sur le point : archive retirée, brouillon présent, ligne
+        // « restored » au Journal) : rien à écrire, le brouillon restauré est rendu (constat 8). Sans cette ligne, l'archive absente reste une erreur.
+        if (this.s.callInfo().replayed) {
+          const done = this.s.db.get<{ entity_id: string }>(
+            `SELECT entity_id FROM events WHERE entity_kind = 'method' AND action = 'restored' AND json_extract(data, '$.archiveId') = ? ORDER BY seq DESC LIMIT 1`,
+            id,
+          );
+          const at = done ? done.entity_id.lastIndexOf('@') : -1;
+          if (done && at > 0 && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', done.entity_id.slice(0, at), done.entity_id.slice(at + 1))) {
+            return this.get(done.entity_id.slice(0, at), done.entity_id.slice(at + 1));
+          }
+        }
+        throw new PosError('NOT_FOUND', 'Brouillon archivé introuvable.');
+      }
+      // Identité : la clé porte-t-elle déjà, dans ses versions, une autre méthode que celle de l'archive (création rejouée sous une clé
+      // gardée, constats 1, 6, 10) ? Alors rien n'est restauré, à l'appel local comme au rejeu ; l'archive reste conservée.
+      if (archived.method_uid !== null) {
+        const carried = this.s.db.get<{ method_uid: string }>(
+          'SELECT method_uid FROM method_versions WHERE method_key = ? AND method_uid IS NOT NULL AND method_uid <> ? LIMIT 1',
+          archived.method_key,
+          archived.method_uid,
+        );
+        if (carried) throw new PosError('CONFLICT', RESTORE_OTHER_METHOD);
+      }
+      const { all, released } = this.versionsOfKey(archived.method_key);
+      if (this.s.callInfo().replayed) {
+        const latest = maxSemver(released);
+        if (all.includes(version) || (latest !== null && compareSemver(version, latest) <= 0)) {
+          throw new PosError('CONFLICT', 'Cette restauration ne peut pas être appliquée ici : la version est déjà prise ou n’est pas plus récente que la dernière version diffusée.');
+        }
+      } else if (restoreTarget(archived.version, all, released).version !== version) {
+        throw new PosError('CONFLICT', RESTORE_VERSION_CHANGED);
+      }
+      const original = JSON.parse(archived.definition) as MethodDefinition;
+      const definition: MethodDefinition = version === archived.version ? original : { ...original, version };
+      const checksum = version === archived.version ? archived.checksum : checksumOf(definition);
+      this.s.db.run(
+        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, derived_from_key, derived_from_version, method_uid, applies_to)
+         VALUES (?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        archived.method_key,
+        version,
+        archived.origin,
+        archived.name,
+        archived.description,
+        version === archived.version ? archived.definition : JSON.stringify(definition),
+        checksum,
+        archived.created_at,
+        archived.created_by,
+        archived.derived_from_key,
+        archived.derived_from_version,
+        archived.method_uid,
+        archived.applies_to,
+      );
+      this.s.db.run('DELETE FROM method_draft_archive WHERE id = ?', id);
+      this.s.record({
+        projectId: null,
+        entityKind: 'method',
+        entityId: `${archived.method_key}@${version}`,
+        action: 'restored',
+        data: { archiveId: id, fromVersion: archived.version, summary: `Brouillon ${archived.version} de « ${archived.name} » restauré en version ${version}` },
+      });
+      return this.get(archived.method_key, version);
     });
   }
 
@@ -467,10 +773,14 @@ export class MethodService {
     );
   }
 
-  publish(key: string, version: string): MethodVersionRecord {
+  publish(key: string, version: string, releaseNote?: string, checksum?: string): MethodVersionRecord {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version est déjà publiée.');
+      // Contenu lu par l'écran : un autre contenu (au rejeu, un brouillon resté périmé sur ce poste) n'est jamais figé (constat 5).
+      if (checksum !== undefined && checksum !== row.checksum) {
+        throw new PosError('CONFLICT', 'Ce brouillon n’a pas le contenu que vous avez publié : rien n’a été publié. Rouvrez-le avant de le publier.');
+      }
       const stored: unknown = JSON.parse(row.definition);
       assertGuardedJson(stored);
       const replayed = this.s.callInfo().replayed;
@@ -503,9 +813,10 @@ export class MethodService {
       }
       const now = this.s.now();
       this.s.db.run(
-        `UPDATE method_versions SET status = 'published', published_at = ?, published_by = ? WHERE method_key = ? AND version = ?`,
+        `UPDATE method_versions SET status = 'published', published_at = ?, published_by = ?, release_note = ? WHERE method_key = ? AND version = ?`,
         now,
         this.s.actor.name,
+        releaseNote?.trim() || null,
         key,
         version,
       );
@@ -518,7 +829,7 @@ export class MethodService {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'published') {
-        throw new PosError('VALIDATION', row.status === 'draft' ? 'Un brouillon ne se déprécie pas : supprimez-le.' : 'Cette version est déjà dépréciée.');
+        throw new PosError('VALIDATION', row.status === 'draft' ? 'Un brouillon s’archive depuis l’éditeur ou le catalogue.' : 'Cette version est déjà archivée.');
       }
       const motif = reason.trim();
       this.s.db.run(
@@ -533,9 +844,9 @@ export class MethodService {
         projectId: null,
         entityKind: 'method',
         entityId: `${key}@${version}`,
-        action: 'deprecated',
+        action: 'archived',
         changes: [{ field: 'status', before: 'published', after: 'deprecated' }],
-        data: { reason: motif, projectCount: Number(row.project_count), summary: `Version ${version} de « ${row.name} » dépréciée — motif : « ${motif} »` },
+        data: { reason: motif, projectCount: Number(row.project_count), summary: `Version ${version} de « ${row.name} » archivée — motif : « ${motif} »` },
       });
       return this.get(key, version);
     });
@@ -544,7 +855,7 @@ export class MethodService {
   reinstate(key: string, version: string): MethodVersionRecord {
     return this.s.tx(() => {
       const row = this.row(key, version);
-      if (row.status !== 'deprecated') throw new PosError('VALIDATION', 'Seule une version dépréciée peut être remise en service.');
+      if (row.status !== 'deprecated') throw new PosError('VALIDATION', 'Seule une version archivée peut être restaurée.');
       this.s.db.run(
         `UPDATE method_versions SET status = 'published', deprecated_at = NULL, deprecated_by = NULL, deprecation_reason = NULL WHERE method_key = ? AND version = ?`,
         key,
@@ -554,9 +865,9 @@ export class MethodService {
         projectId: null,
         entityKind: 'method',
         entityId: `${key}@${version}`,
-        action: 'reinstated',
+        action: 'restored',
         changes: [{ field: 'status', before: 'deprecated', after: 'published' }],
-        data: { previousReason: row.deprecation_reason, summary: `Version ${version} de « ${row.name} » remise en service` },
+        data: { previousReason: row.deprecation_reason, summary: `Version ${version} de « ${row.name} » restaurée` },
       });
       return this.get(key, version);
     });

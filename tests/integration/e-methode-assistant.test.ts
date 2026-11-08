@@ -1,8 +1,8 @@
 /**
- * E1-METHODE-GUIDEE, étape 1 — l'assistant ne produit que deux appels existants (`methods.createDraft`, `methods.updateDraft`) ;
+ * E1-METHODE-GUIDEE, étape 1 (SM-11 : création en UN appel, `methods.createDraft` avec la définition initiale) ;
  * ici sur le vrai moteur, sans écran (les gestes de l'écran se prouvent à l'e2e). Preuves : `methods.validate` ne trouve aucun
  * problème sur une définition construite ; le brouillon relu est égal en forme canonique à la définition construite, hors clé et
- * version ; un doublon de clé donne `CONFLICT` ; un échec d'écriture laisse un brouillon vide, que `methods.deleteDraft` retire ;
+ * version ; un doublon de clé donne `CONFLICT` ; un échec d'écriture ne laisse ni brouillon, ni archive (une seule transaction) ;
  * rejeu du couple sur un second poste qui possède déjà la même clé (CONSTAT E1, écrit dans la sortie).
  */
 import type { Server } from 'node:http';
@@ -87,17 +87,17 @@ describe('brouillon créé par l’assistant sur le vrai moteur', () => {
     await expect(app.call('methods.createDraft', { key: next, version: '1.0.0', name: 'Suivi des travaux' })).resolves.toMatchObject({ key: next });
   });
 
-  it('une définition mal formée est refusée à l’écriture : le brouillon vide reste, et methods.deleteDraft le retire', async () => {
+  it('une définition mal formée est refusée à l’écriture : ni brouillon, ni archive, ni événement (SM-11, un seul appel)', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
-    await app.call('methods.createDraft', { key: 'user.echec', version: '1.0.0', name: 'Échec' });
     const bad = { ...buildGuidedDraft(answers({})), views: [{ key: 'v', label: 'V', kind: 'inconnue', typeKeys: ['action'] }] } as unknown;
-    await expect(app.call('methods.updateDraft', { key: 'user.echec', version: '1.0.0', definition: bad as never })).rejects.toBeTruthy();
-    const empty = await app.call('methods.get', { key: 'user.echec', version: '1.0.0' });
-    expect(empty.definition.objectTypes).toEqual([]);
-    await app.call('methods.deleteDraft', { key: 'user.echec', version: '1.0.0' });
+    const db = app.requireSession().db;
+    const before = db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'method'`)!.n;
+    await expect(app.call('methods.createDraft', { key: 'user.echec', version: '1.0.0', name: 'Échec', definition: bad as never })).rejects.toBeTruthy();
     expect((await app.call('methods.list', { includeDrafts: true })).some((m) => m.key === 'user.echec')).toBe(false);
+    expect(db.all('SELECT 1 FROM method_draft_archive')).toEqual([]);
+    expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'method'`)!.n).toBe(before);
   });
 });
 
