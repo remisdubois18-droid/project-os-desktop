@@ -8,9 +8,10 @@ import type { Actor } from '../../../core/contracts/entities';
 import type { WorkcalProjectCalendar } from '../../../core/contracts/api/workcal';
 import { PROJECT_FILE_PHRASES, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../../../core/contracts/project-relay';
+import { toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { displayText } from '../../../core/domain/project-file';
-import { canExtend, canGive, canHandBack, canRedoReturn, canReclaim, isAddressedTo, judgeMotive, judgeRecipient, judgeUntil, motiveRequired, parseRelayOffer, relayDue } from '../../../core/domain/project-relay';
+import { canExtend, canGive, canHandBack, canRedoReturn, canReclaim, isAddressedTo, judgeMotive, judgeRecipient, judgeUntil, motiveRequired, parseRelayOffer, relayDue, type RelayDays } from '../../../core/domain/project-relay';
 import type { RelayOffer } from '../../../core/contracts/project-relay';
 import { dueText } from '../../../core/domain/relay-text';
 import { documentsFolderOf } from '../../workspace/integrity';
@@ -18,7 +19,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
 import { fabricateProjectFile, isTeamSpace, refusal, type BuildInternals } from './service';
 import { PLACEHOLDER_SIGNING } from './signature';
-import { carriedStateOf } from '../workcal/read';
+import { carriedStateOf, readCalendarOf } from '../workcal/read';
 import { prepareLentCopy, previewLentCopy } from '../workcal/lent';
 import type { SecretStore } from '../../app/secrets';
 import { depositProject, type DepositInternals, type DepositRelay } from './shared';
@@ -59,9 +60,27 @@ export function commonStateRelay(session: WorkspaceSession, projectId: string, i
   return session.db.get<RelayRow>(`SELECT * FROM ${RELAY_TABLE} WHERE project_id = ? AND state_rows_sha256 IS NOT NULL ORDER BY opened_at DESC, rowid DESC LIMIT 1`, projectId) ?? null;
 }
 
-/** Jour AAAA-MM-JJ du poste (l'horloge de la session, injectée dans les essais). */
+/**
+ * Jour AAAA-MM-JJ **local** du poste : l'horloge de ce processus (`clockNow()`, injectée dans les essais), lue à l'heure locale
+ * (`toIsoDate`), jamais le jour UTC ni l'heure d'origine d'un rejeu (CAL-j, Demande 5 ; précédent `ruleDayOf`, D-160).
+ */
 export function todayOf(session: WorkspaceSession): string {
-  return session.now().slice(0, 10);
+  return toIsoDate(new Date(session.clockNow()));
+}
+
+/**
+ * Les jours de travail qui comptent pour l'échéance du prêt d'un projet (CAL-j, D-136 Q1, Q4 (a), Q5 (a)), résolus **par le serveur** avec le nom `null` : jamais le nom de
+ * la personne qui reçoit ni celui du compte du poste, donc jamais les jours d'une personne. Chez celui qui prête : les jours de l'équipe de ce poste ; chez celui qui tient le
+ * projet par un prêt : les jours portés par le prêt (copie illisible : `null`, jours du calendrier ; jamais un repli sur les jours de l'emprunteur) ; prêt fait avant la mise à
+ * jour : l'équipe du poste de l'emprunteur.
+ */
+function relayDaysOf(session: WorkspaceSession, projectId: string, today: string): RelayDays | null {
+  try {
+    const resolved = readCalendarOf(session.db, null, { asOf: today, projectId });
+    return resolved.origin === 'person' ? null : { calendar: resolved.calendar, origin: resolved.origin };
+  } catch {
+    return null;
+  }
 }
 
 /** Les relais de ce poste, ouverts d'abord (les plus récents en tête), avec l'échéance calculée d'après le jour de ce poste. */
@@ -72,8 +91,17 @@ export function listRelays(session: WorkspaceSession): ProjectRelayView[] {
      ORDER BY (r.state = 'open') DESC, r.opened_at DESC, r.rowid DESC`,
   );
   const seen = new Set<string>();
+  // Une lecture des calendriers par projet au plus et par appel.
+  const daysByProject = new Map<string, RelayDays | null>();
+  const daysOf = (projectId: string): RelayDays | null => {
+    if (!daysByProject.has(projectId)) daysByProject.set(projectId, relayDaysOf(session, projectId, today));
+    return daysByProject.get(projectId) ?? null;
+  };
   return rows.map((r) => {
-    const due = r.state === 'open' ? relayDue(r.until_date, today) : { state: 'none' as const, days: 0 };
+    // Un prêt daté ouvert se compte en jours de travail ; un don définitif ou une reprise sans accord n'a pas de date de fin.
+    const open = r.state === 'open';
+    const counted = open && r.kind === 'lend' && r.until_date !== null;
+    const computed = open ? relayDue(r.until_date, today, counted ? daysOf(r.project_id) : undefined) : { state: 'none' as const, days: 0 };
     // CAL-i : la ligne la plus récente d'un projet tenu par un prêt dit l'état de la copie des jours portée (sans date ni nom).
     const latest = !seen.has(r.project_id);
     seen.add(r.project_id);
@@ -90,7 +118,8 @@ export function listRelays(session: WorkspaceSession): ProjectRelayView[] {
       until: r.until_date,
       openedAt: r.opened_at,
       closedAt: r.closed_at,
-      due: { ...due, text: dueText(due, r.until_date) },
+      // Champ par champ : `off` et `origin` de l'échéance (qui servent à la phrase) ne sortent jamais.
+      due: { state: computed.state, days: computed.days, ...(computed.counted ? { counted: computed.counted } : {}), text: dueText(computed, r.until_date) },
       fileWritten: r.file_name !== null,
       ...(workdays !== null ? { workdays } : {}),
     };

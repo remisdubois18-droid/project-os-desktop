@@ -33,9 +33,9 @@ export const RELAY_LIMITS = {
   /** Motif d'une reprise : 3 à 500 caractères. */
   motiveMin: 3,
   motiveMax: 500,
-  /** Une date de fin ne va pas au-delà de 3 ans (garde de faute de frappe). */
+  /** Une date de fin ne va pas au-delà de 3 ans (garde de faute de frappe) ; CAL-j : borne aussi le compte des jours restants en jours de travail (au-delà, jours du calendrier). */
   maxYears: 3,
-  /** Nombre de jours à partir duquel une échéance est « proche » (constante propre au relais, jamais celle des Rappels). */
+  /** Nombre de jours à partir duquel une échéance est « proche » (constante propre au relais, jamais celle des Rappels) ; CAL-j : des jours de travail quand le calendrier est lu. */
   soonDays: 3,
 } as const;
 
