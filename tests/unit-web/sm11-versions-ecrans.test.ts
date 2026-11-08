@@ -76,7 +76,7 @@ describe('brouillons archivés', () => {
     const html = inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [draft()], methods: [summary({ version: '2.2.0' })], canRestore: true }));
     expect(plain(html)).toContain('Brouillons archivés (1)');
     expect(plain(html)).toContain('Il sera restauré en version 2.3.0.');
-    expect(html).toContain('aria-label="Restaurer le brouillon 2.3.0 de « Méthode Chantiers »"');
+    expect(html).toMatch(/aria-label="Restaurer le brouillon 2\.3\.0 de « Méthode Chantiers », archivé le [^"]+"/);
     expect(html).toContain('<details');
   });
   it('version prise : la phrase annonce la mineure suivante', () => {
@@ -177,6 +177,26 @@ describe('relance 1 — archiver un brouillon modifié (constat 12)', () => {
   });
   it('l’éditeur n’archive jamais en silence depuis l’essai quand le brouillon est modifié (lecture du source)', () => {
     expect(draftEditorSource).toMatch(/onAbandon=\{\(\) => \{[^}]*dirty[^}]*setArchiving\(true\)/s);
+  });
+});
+
+describe('relance 1 — noms accessibles des restaurations (constats 16, 18)', () => {
+  it('deux brouillons archivés de la même version ont deux noms différents (date d’archivage) ; chaque bouton est relié à sa phrase', () => {
+    const a = draft({ id: '0192f3b0-0000-7000-8000-00000000000a', archivedAt: '2026-11-01T09:00:00.000Z' });
+    const b = draft({ id: '0192f3b0-0000-7000-8000-00000000000b', archivedAt: '2026-11-02T15:30:00.000Z' });
+    const html = inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [a, b], methods: [summary({ version: '2.2.0' })], canRestore: true }));
+    const names = [...html.matchAll(/aria-label="(Restaurer le brouillon[^"]*)"/g)].map((m) => m[1]);
+    expect(names).toHaveLength(2);
+    expect(new Set(names).size, `noms : ${names.join(' | ')}`).toBe(2);
+    const described = [...html.matchAll(/aria-describedby="([^"]+)"/g)].map((m) => m[1]!);
+    expect(described).toHaveLength(2);
+    for (const id of described) expect(html, `phrase ${id}`).toMatch(new RegExp(`id="${id}"[^>]*>Il sera restauré`));
+  });
+  it('la page d’une version archivée et « Méthodes prêtes à l’emploi » relient le bouton à sa phrase ; la bibliothèque dit la version et la phrase d’ARB-R-08 (lecture du source)', () => {
+    expect(studioPageSource).toMatch(/aria-describedby=\{`restore-version-note-/);
+    expect(libraryDialogSource).toContain('La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.');
+    expect(libraryDialogSource).toMatch(/aria-label=\{`Restaurer « \$\{def\.name\} » v\$\{def\.version\}`\}/);
+    expect(libraryDialogSource).toMatch(/aria-describedby=/);
   });
 });
 
