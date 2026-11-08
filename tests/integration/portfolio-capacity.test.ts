@@ -35,9 +35,9 @@ const portfolioResource = async (resource: string) => (await app.call('portfolio
 
 describe('mêmes chiffres dans Finance et dans le Portefeuille', () => {
   it('un seul projet : chaque cellule du portefeuille égale la cellule de l’onglet « Charge » (arrondis compris)', async () => {
-    // 1 j réparti sur 3 jours (dim. 04/10 → mar. 06/10) : 1/3 sur la semaine du 28/09, 2/3 sur celle du 05/10.
-    await action(alpha, 'Préparer', { responsable: 'Claire', charge: 1, debut: '2026-10-04', echeance: '2026-10-06' });
-    await action(alpha, 'Installer', { responsable: 'Claire', charge: 1, debut: '2026-10-04', echeance: '2026-10-06' });
+    // 1 j réparti sur 3 jours de travail (ven. 02/10 → mar. 06/10, CAL-g) : 1/3 sur la semaine du 28/09, 2/3 sur celle du 05/10.
+    await action(alpha, 'Préparer', { responsable: 'Claire', charge: 1, debut: '2026-10-02', echeance: '2026-10-06' });
+    await action(alpha, 'Installer', { responsable: 'Claire', charge: 1, debut: '2026-10-02', echeance: '2026-10-06' });
     const fin = await app.call('finance.workload', { projectId: alpha });
     const claireFin = fin.resources.find((r) => r.resource === 'Claire')!;
     const claire = (await portfolioResource('Claire'))!;

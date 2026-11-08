@@ -129,7 +129,7 @@ describe('CAL-g, fuite (b) : onglet « Charge »', () => {
     const w = await financeWorld();
     const seenWith = await w.app.call('finance.workload', { projectId: w.p });
     await w.app.call('access.selectAccount', { accountId: w.owner.id });
-    expect((await w.app.call('finance.workload', { projectId: w.p })).resources.find((r) => r.resource === 'Eve')!.days).toEqual({ origin: 'person', person: 'Eve' });
+    expect((await w.app.call('finance.workload', { projectId: w.p })).resources.find((r) => r.resource === 'Dan')!.days).toEqual({ origin: 'person', person: 'Dan' });
     await w.app.call('workcal.setPerson', { account: null, name: 'Eve', rhythms: [], off: [], worked: [] });
     await w.app.call('access.selectAccount', { accountId: w.basile.id });
     const seenWithout = await w.app.call('finance.workload', { projectId: w.p });
@@ -144,12 +144,14 @@ describe('CAL-g, fuite (b) : onglet « Charge »', () => {
     expect(seenWith).toEqual(seenWithout);
   });
 
-  it('non-régression : l’administrateur lit tout et voit les jours d’Eve (capacité de la période 1 sur 5 dans la semaine de Dan : un seul jour travaillé)', async () => {
+  it('non-régression : l’administrateur voit les jours de Dan (capacité de la période 4) ; Eve, sans aucun élément, n’a pour tout le monde que sa capacité saisie', async () => {
     const w = await financeWorld();
     await w.app.call('access.selectAccount', { accountId: w.owner.id });
-    const eve = (await w.app.call('finance.workload', { projectId: w.p })).resources.find((r) => r.resource === 'Eve')!;
-    expect(eve.days).toEqual({ origin: 'person', person: 'Eve' });
-    expect(eve.cells[0]).toMatchObject({ capacity: 1 }); // Eve ne travaille que le lundi 10 : 5 × 1 / 5
+    const seen = await w.app.call('finance.workload', { projectId: w.p });
+    expect(seen.resources.find((r) => r.resource === 'Dan')!.cells[0]).toMatchObject({ load: 4, capacity: 4 });
+    const eve = seen.resources.find((r) => r.resource === 'Eve')!;
+    expect(eve.days).toBeUndefined();
+    expect(eve.cells.every((c) => c.capacity === undefined)).toBe(true);
   });
 
   it('un lecteur de tout le projet (raccourci « chaque objet lu ») ne voit pas non plus les jours d’Eve, qui n’a aucun élément', async () => {

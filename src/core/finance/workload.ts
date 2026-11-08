@@ -410,7 +410,8 @@ export function computeWorkloadDetailed(
           .map((e) => ({ ...e.contribution, load: roundAmount(e.shares.get(p.key)!) }));
         const load = roundAmount(mine.reduce((acc, e) => acc + (e.shares.get(p.key) ?? 0), 0));
         // Capacité de la période : la capacité saisie réduite des jours non travaillés ; absente de la cellule tant que la période est pleine.
-        const periodCapacity = capacity === null ? null : resourceDays.capacity(capacity, kind, p);
+        // Une ressource sans aucun élément (capacité saisie seule) n'a que sa capacité saisie : ni capacité de période ni origine des jours (Q2 (1), D-60 (14), D-114).
+        const periodCapacity = capacity === null || mine.length === 0 ? null : resourceDays.capacity(capacity, kind, p);
         const isReduced = capacity !== null && periodCapacity !== null && periodCapacity < capacity - 1e-9;
         if (isReduced) reduced = true;
         const judged = isReduced ? periodCapacity! : capacity;
@@ -435,7 +436,7 @@ export function computeWorkloadDetailed(
         total: roundAmount(mine.reduce((acc, e) => acc + e.contribution.load, 0)),
         unscheduled,
         overloadedPeriods: cells.filter((c) => c.overload).length,
-        days: resourceDays.days,
+        ...(mine.length > 0 ? { days: resourceDays.days } : {}),
       };
     });
 

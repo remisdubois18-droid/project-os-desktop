@@ -148,7 +148,7 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
             const contributions = acc.cells.get(p.key) ?? [];
             const load = acc.loads.get(p.key) ?? 0;
             // Capacité partagée de la période : la capacité saisie réduite des jours non travaillés de la ressource ; absente de la cellule tant que la période est pleine.
-            const periodCapacity = capacity === null ? null : resourceDays.capacity(capacity, period, p);
+            const periodCapacity = capacity === null || acc.byProject.size === 0 ? null : resourceDays.capacity(capacity, period, p);
             const isReduced = capacity !== null && periodCapacity !== null && periodCapacity < capacity - 1e-9;
             if (isReduced) reduced = true;
             const judged = isReduced ? periodCapacity! : capacity;
@@ -176,7 +176,7 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
             unscheduled: acc.unscheduled,
             overloadedPeriods: cells.filter((c) => c.overload).length,
             byProject,
-            days: resourceDays.days,
+            ...(acc.byProject.size > 0 ? { days: resourceDays.days } : {}),
           };
         });
       return { unit, periods, resources, unscheduled: g.unscheduled };
