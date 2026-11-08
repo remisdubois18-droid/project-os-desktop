@@ -109,7 +109,7 @@ async function seeded() {
   await settle(w);
   const modelId = rowsOf<{ id: string }>(w.a, `SELECT id FROM sync_ops WHERE method = 'methods.createDraft' ORDER BY rowid`)[0]!.id;
   const uid = rowsOf<{ method_uid: string | null }>(w.a, 'SELECT method_uid FROM method_versions WHERE method_key = ? LIMIT 1', m.key)[0]!.method_uid!;
-  return { w, key: m.key, uid, arch, modelId, checksum: d.checksum };
+  return { w, key: m.key, uid, arch, modelId, checksum: d.checksum, live: null as null | { checksum: string; version: string } };
 }
 
 /** Cas : [titre, méthode, fabrique de paramètres, identifiants imposés]. */
@@ -122,8 +122,8 @@ const cases: Array<[string, string, (s: Awaited<ReturnType<typeof seeded>>) => u
   ['restoreDraft : version prise', 'methods.restoreDraft', (s) => ({ id: s.arch.id, version: '1.0.0' }), () => []],
   ['restoreDraft : version non supérieure à la dernière diffusée', 'methods.restoreDraft', (s) => ({ id: s.arch.id, version: '0.9.0' }), () => []],
   ['restoreDraft : archive absente', 'methods.restoreDraft', () => ({ id: newId(), version: '1.8.0' }), () => []],
-  ['archiveDraft : identifiant imposé déjà employé', 'methods.archiveDraft', (s) => ({ key: s.key, version: '1.0.0', checksum: s.checksum }), (s) => [s.arch.id]],
-  ['archiveDraft : empreinte différente', 'methods.archiveDraft', (s) => ({ key: s.key, version: '1.1.0', checksum: 'f'.repeat(64) }), () => [newId()]],
+  ['archiveDraft : identifiant imposé déjà employé', 'methods.archiveDraft', (s) => ({ key: s.key, version: s.live!.version, checksum: s.live!.checksum }), (s) => [s.arch.id]],
+  ['archiveDraft : empreinte différente', 'methods.archiveDraft', (s) => ({ key: s.key, version: s.live!.version, checksum: 'f'.repeat(64) }), () => [newId()]],
 ];
 
 describe('opérations de versions forgées : refusées en entier au point et chez un second poste', () => {
@@ -131,8 +131,8 @@ describe('opérations de versions forgées : refusées en entier au point et che
     const s = await seeded();
     const { w } = s;
     // Pour « archiveDraft : empreinte différente » il faut un brouillon 1.1.0 vivant.
-    if (method === 'methods.archiveDraft' && _title.includes('empreinte')) {
-      await w.a.call('methods.createDraft', { from: { key: s.key, version: '1.0.0' } });
+    if (method === 'methods.archiveDraft') {
+      s.live = await w.a.call('methods.createDraft', { from: { key: s.key, version: '1.0.0' } });
       await settle(w);
     }
     const before = { p: counts(w.p), n: counts(w.n) };
@@ -141,6 +141,8 @@ describe('opérations de versions forgées : refusées en entier au point et che
     const st = stateOf(w.a, 'op-forgee');
     expect(st?.state, JSON.stringify(st)).toBe('refused');
     const message = JSON.parse(st!.error!).message as string;
+    // eslint-disable-next-line no-console
+    console.log(`CONSTAT SM-11 forgée « ${_title} » : ${message}`);
     expect(message).not.toContain(s.key);
     expect(message).not.toContain(UID_B);
     expect(message).not.toContain('pas-un-uuid');

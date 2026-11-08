@@ -52,7 +52,9 @@ describe('(9) l’espace « avant Studio » est mis à jour par core.0014, copie
     expect(methodes.filter((m) => m.statut !== 'draft')).toEqual(attendu.filter((m) => m.statut !== 'draft'));
     const projets = (await app.call('projects.list', {})).map((p) => p.name).sort((a, b) => a.localeCompare(b, 'fr'));
     expect(projets).toEqual(c.projets.map((p) => p.nom));
-    expect(methodes.filter((m) => m.statut === 'draft').length).toBe(attendu.filter((m) => m.statut === 'draft').length);
+    // Le brouillon de référence (hors de contenu.json, qui ne liste que les versions diffusées) reste un brouillon, jamais archivé.
+    expect(methodes.filter((m) => m.statut === 'draft')).toHaveLength(1);
+    expect(await app.call('methods.archivedDrafts', {})).toEqual([]);
     // Colonnes neuves nulles pour l'existant.
     const rows = app.requireSession().db.all<Record<string, unknown>>('SELECT release_note, applies_to, method_uid, derived_from_version FROM method_versions');
     for (const r of rows) expect(Object.values(r).every((v) => v === null)).toBe(true);
