@@ -10,7 +10,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | États et transitions, modèles de workflow, transitions limitées à certains types — UC-10 | Vérifié sous Linux (e2e `studio.spec.ts`, `workflow-models.spec.ts`, `transition-scope.spec.ts`) |
 | Formules, contrôles, dérogations — UC-11 | Vérifié sous Linux (e2e `studio.spec.ts`, `rules.spec.ts`) |
 | Simulation — UC-12 | Vérifié sous Linux (e2e `studio.spec.ts`) |
-| Publication, versions, dépréciation, packs de méthode — UC-13 | Vérifié sous Linux (e2e `studio.spec.ts`, `method-deprecation.spec.ts`) |
+| Publication, versions (archiver, restaurer), packs de méthode — UC-13 | Vérifié sous Linux (e2e `studio.spec.ts`, `sm11-versions.spec.ts`, `method-deprecation.spec.ts`) |
 | Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; dernière relance levée selon `STATUS.md` (« relance 5 intégrée le 2026-09-30 (levée) ») ; **limites** : « aucune e2e n’installe une vraie extension qui apporte un pack (MC11-G-3) » ; « chemin absolu du fichier encore écrit dans l’historique d’un import fait par la personne (MC11-G-2, relance de G) » |
 | Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) ; conditions « objets liés » et sections « liste d’objets » : décrites d’après le code de l’écran, parcours non rejoué à l’écran pour ce texte |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
@@ -82,7 +82,7 @@ grisé, avec la raison écrite dessous, tant que la page n’est pas complète.
 
 Le brouillon s’ouvre dans l’éditeur habituel, qui devient le **mode expert** (un bandeau le dit) : tout ce que
 l’assistant a préparé s’y modifie, onglet par onglet, et un brouillon retouché à la main s’enregistre et se relance comme
-un autre. **Il n’y a pas de retour de l’éditeur vers les questions** : pour refaire l’assistant, abandonnez le brouillon et
+un autre. **Il n’y a pas de retour de l’éditeur vers les questions** : pour refaire l’assistant, archivez le brouillon et
 recommencez.
 
 **Un tableau libre créé par l’assistant** n’a ni étapes, ni échéance, ni début : une carte sans étapes ne peut pas être terminée, elle serait
@@ -97,10 +97,12 @@ tableau avec dates et responsable » dans le guide des projets).
 **Ce que l’assistant ne règle pas** (mode expert) : les liens entre éléments (le champ « référence à un élément »), les
 phases et jalons, les rôles de projet, les contrôles de cohérence, les formules, le budget et la charge, les éléments de
 départ, le tableau de bord composé (sauf pour le tableau libre). Il ne pose aucune limite de cartes (réglage du projet).
-La création écrit deux opérations ordinaires (**créer le brouillon**, puis **écrire sa définition**), que le Journal garde
-comme pour un brouillon fait à la main. Si deux postes créent en même temps une méthode du même nom avant de se
-synchroniser, la création reçue échoue et le brouillon du second poste est remplacé par celui du premier (comme pour
-« Nouvelle méthode ») : ne créez pas la même méthode sur deux postes.
+La création écrit **une seule** opération (**créer le brouillon** avec sa définition), que le Journal garde comme pour un
+brouillon fait à la main. Si deux postes créent en même temps une méthode du même nom avant de se synchroniser, le point garde
+la création arrivée la première ; celle de l'autre poste est refusée, **mais ce poste garde son brouillon, sous une autre
+identité que celle du point** : ses modifications suivantes peuvent remplacer le brouillon de l'équipe, et ses « Nouvelle
+version » sont refusées par le point. Ne créez pas la même méthode sur deux postes (la correction côté service est demandée au
+coordinateur).
 
 ## Méthodes prêtes à l’emploi
 
@@ -112,8 +114,7 @@ utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itéra
 **Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Management de projet (inspirée du
 PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
 budget, charge, phases et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
-d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être dépréciée, puis remise en
-service) et partagé avec les autres postes en équipe. Au catalogue, son origine est **Prête à l’emploi**.
+d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée) et partagé avec les autres postes en équipe. Au catalogue, son origine est **Prête à l’emploi**.
 
 Toutes les valeurs sont des exemples : pour les adapter, **copiez** la méthode (une méthode prête à l’emploi ne reçoit
 pas de nouvelle version dans l’espace, comme une méthode fournie). Les clés commençant par `pret.` sont réservées à ces
@@ -378,17 +379,32 @@ nouveaux projets, ou ceux que vous migrez.
   existe déjà, ou si une version plus récente a été publiée, il prend la mineure suivante : « Il sera restauré en version 2.4.0 :
   la version 2.3.0 existe déjà. » La place d’un brouillon archivé est libérée : on peut recréer ou importer la même version.
 - **Une méthode dont le brouillon est archivé** garde son nom court réservé : créer une nouvelle méthode du même nom donne un
-  nom court libre (par exemple `…_2`), sans erreur ; seul un appel direct avec le nom court d’origine est refusé.
+  nom court libre (par exemple `…_2`), sans erreur ; un nom court **saisi à la main** qui est celui d’un brouillon archivé est
+  refusé (« Ce nom court est déjà pris par un brouillon archivé : restaurez-le depuis « Brouillons archivés », ou choisissez un
+  autre nom court ») : changez aussi le nom court, il ne suit plus le nom une fois saisi. La réserve ne vaut que sur le poste qui
+  connaît l'archive : si un autre poste crée au même moment une méthode sous ce nom court, sa création est acceptée au point ;
+  la restauration du brouillon archivé est alors **refusée** (« appartient à une autre méthode ») et l'archive reste conservée,
+  non restaurable, jusqu'à la gestion des collisions par identité (SM-18). Le poste qui crée en même temps ne reçoit pas
+  l'archivage de l'autre.
 - **Journal** : **Archivage** et **Restauration** (versions et brouillons) et **Brouillon archivé** sont inscrits ; les anciennes
   lignes « Dépréciation », « Remise en service » et « Brouillon supprimé » ne changent pas.
+- **Droits : un rôle qui accordait « Supprimer un brouillon de méthode » par capacité** (sans l'accorder par nature « écriture »)
+  ne donne plus l'archivage ni la restauration à l'écran : ajoutez-lui « Archiver un brouillon de méthode » et « Restaurer un
+  brouillon de méthode archivé » dans la grille des droits. Rien ne le fait automatiquement.
 - **Mise à jour à sens unique** : la première ouverture d’un espace avec cette version ajoute la table des brouillons archivés.
   Une sauvegarde automatique est faite avant. Un espace mis à jour ne se rouvre plus avec la version précédente (seul retour : la
   copie faite avant, au prix du travail fait depuis), et un fichier du projet fabriqué par un poste à jour est refusé par un
   poste plus ancien (« version plus récente de Project OS que la vôtre »).
-- **Équipe aux versions mêlées (règle R-ANCIEN)** : mettez à jour **le point d’abord, puis tous les postes**, avant d’employer
-  l’archivage et la note de version. Un point plus ancien refuse durablement les créations de brouillon avec définition, les
-  archivages, les restaurations et les publications avec note d’un poste à jour ; un poste plus ancien ne reçoit pas les
-  archivages et peut modifier un brouillon archivé ailleurs (ses modifications sont alors refusées). Un archivage fait pendant
+- **Équipe aux versions mêlées (règle R-ANCIEN)** : mettez à jour **le point d’abord, puis tous les postes**, avant de créer ou
+  copier une méthode. Un point plus ancien refuse durablement **toute création de méthode** faite par un poste à jour (vide,
+  copie, assistant, ou nouvelle version d'une méthode créée depuis la mise à jour : l'opération porte l'identité de la méthode),
+  les modifications qui suivent, les archivages, les restaurations et les publications avec note ou empreinte. Un poste plus
+  ancien ne reçoit ni ces méthodes, ni leurs publications, ni les projets créés avec elles (« Ce poste doit être mis à jour pour
+  créer ce projet »), ni les archivages ; il peut modifier un brouillon archivé ailleurs (ses modifications sont alors refusées).
+  Le fichier du projet est refusé **dans les deux sens** entre un poste à jour et un poste « avant Studio ». Un poste qui
+  modifie un brouillon que l'équipe a archivé garde ce brouillon (ses modifications sont refusées au point, l'archivage reçu
+  n'est pas appliqué chez lui) ; si l'équipe le restaure puis le publie, la publication n'est pas appliquée chez lui plutôt que
+  de figer un autre contenu. Un archivage fait pendant
   qu’un autre poste modifie le même brouillon est refusé au point : le poste qui a archivé garde son archive, l’équipe garde le
   brouillon modifié. Limite : cette règle est déduite de la lecture du code, non essayée sur un point réellement plus ancien.
 
