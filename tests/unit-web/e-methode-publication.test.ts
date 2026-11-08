@@ -93,7 +93,7 @@ describe('confirmation d’abandon : une seule constante, reprise partout', () =
     // appelé depuis la fenêtre d'archivage ou la confirmation de l'essai) archive avec l'empreinte lue ; l'essai n'appelle jamais l'API.
     expect(studioPageSource).not.toContain('methods.deleteDraft');
     expect(draftEditorSource).not.toContain('methods.deleteDraft');
-    expect(studioPageSource.match(/'methods\.archiveDraft'/g)?.length).toBe(1);
+    expect(studioPageSource.match(/callIfAllowed\('methods\.archiveDraft'/g)?.length).toBe(1);
     expect(draftEditorSource).toMatch(/const abandon = async \(reason = ''\) => \{[\s\S]*?methods\.archiveDraft/);
     expect(trialPanelSource).not.toMatch(/deleteDraft/);
   });
