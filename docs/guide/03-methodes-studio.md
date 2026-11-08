@@ -41,8 +41,9 @@ Menu **Méthodes**. Chaque version est « Publiée » (figée) ou en brouillon ;
 
 Pour répondre à quelques questions : **Créer ma méthode** (voir plus bas). Pour partir d’une méthode existante :
 **Copier « … »**, donnez un **Nom de la méthode**, **Créer le brouillon**. Pour partir de rien : **Nouvelle méthode**. Une
-méthode publiée ne se modifie jamais : on crée une **Nouvelle version**. Un brouillon dont vous n’avez plus besoin se
-supprime par **Abandonner** (voir « Publier et versionner »).
+méthode publiée ne se modifie jamais : on crée une **Nouvelle version**, depuis n’importe laquelle de ses versions. Un brouillon
+dont vous n’avez plus besoin s’**archive** par **Archiver** : rien n’est effacé, il se restaure (voir « Versions : archiver et
+restaurer »). La colonne **État** dit **Brouillon**, **Publiée** ou **Archivée**.
 
 Tant que le brouillon a des modifications non enregistrées, l’éditeur l’indique (« Modifications non enregistrées ») ;
 quitter l’écran — autre rubrique, projet, ou **Changer d’espace** — demande alors une confirmation. Un nouveau clic
@@ -294,9 +295,9 @@ sont celles du moteur partagé, dans les mêmes mots que les autres textes de «
 ## Publier et versionner
 
 **Enregistrer le brouillon**, puis **Publier…** : la fenêtre de publication dit en clair que la publication est
-**irréversible** : une fois publiée, la version ne peut plus être modifiée ni supprimée (on peut seulement la mettre de côté
-pour qu’elle ne soit plus proposée) ; pour la faire évoluer, vous créez une nouvelle version, et vos projets actuels ne
-changent pas. Elle affiche aussi la simulation et l’**impact sur les modèles de documents** (une correspondance cassée
+**irréversible** : une fois publiée, la version ne peut plus être modifiée ; pour la faire évoluer, vous créez une nouvelle
+version, et vos projets actuels ne changent pas. Un champ **Note de version (facultatif)** permet de dire ce qui change : elle
+est montrée sur la page de la version, avec le nom de la personne qui a publié et la date, et ne peut plus être modifiée. Elle affiche aussi la simulation et l’**impact sur les modèles de documents** (une correspondance cassée
 demande une confirmation explicite). Si vous n’avez pas encore essayé la méthode **telle qu’elle est maintenant**, un rappel le
 dit avec **Essayer d’abord** (il ferme cette fenêtre et ouvre l’essai) : il revient dès que vous modifiez la méthode après
 l’essai, et il ne bloque jamais la publication. Publier est réservé aux administrateurs : un compte qui n’a pas ce droit
@@ -338,10 +339,11 @@ enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’en
 la fenêtre se ferme directement. Limite : cette garde ne protège que l’éditeur de brouillon ; les autres formulaires se
 ferment comme avant.
 
-**Abandonner un brouillon** : un seul geste, un seul libellé, une seule confirmation (« Abandonner le brouillon « … » v1.0.0 ?
-Il sera supprimé définitivement ; les versions publiées ne sont pas touchées. ») : **Abandonner** dans le catalogue,
-**Abandonner ce brouillon** dans l’éditeur et dans l’essai. Le geste n’est offert qu’aux comptes qui ont le droit d’écrire un
-brouillon ; un brouillon créé par erreur se retire ainsi, une version publiée jamais.
+**Archiver un brouillon** : un seul geste, un seul libellé : **Archiver** dans le catalogue (après une confirmation : « Archiver le
+brouillon « … » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons
+archivés ». Les versions publiées ne sont pas touchées. »), **Archiver ce brouillon…** dans l’éditeur (une fenêtre avec un
+**Motif (facultatif)**) et dans l’essai (confirmation simple, sans motif). Le geste n’est offert qu’aux comptes qui ont le droit
+d’écrire un brouillon ; une version publiée ne s’archive pas ainsi (voir plus bas).
 
 Si le brouillon a été enregistré ailleurs depuis que vous l’avez ouvert, **Enregistrer le brouillon** et **Publier…**
 n’écrasent ni ne publient rien : la fenêtre **Brouillon modifié ailleurs** propose **Garder la mienne** (vos
@@ -362,10 +364,35 @@ nouveaux projets, ou ceux que vous migrez.
 
 ![Versions et projets](images/studio-07-versions.webp)
 
-Une version peut être **dépréciée** (avec un motif) : elle n’est plus proposée pour les nouveaux projets. **Remettre
-en service** annule la dépréciation.
+### Versions : archiver et restaurer
 
-![Version dépréciée](images/studio-04-depreciation.webp)
+> Chantier SM-11 : essais automatiques sous Linux (`sm11-*`) ; jamais regardé par une personne ni essayé sous Windows.
+
+- **Archiver une version** : sur la page d’une version publiée, **Archiver la version 1.0.0…** (réservé aux administrateurs ;
+  absent sans ce droit) demande un **motif** obligatoire. La version n’est plus proposée pour les nouveaux projets ni comme
+  cible d’un changement de version ; son contenu ne change pas, et les projets qui l’utilisent continuent. La page montre
+  « Archivée le … par … : motif ». **Restaurer** la rend de nouveau proposée.
+- **Version actuelle · Brouillon** : la page d’une version rappelle la dernière version publiée et le brouillon en cours.
+- **Brouillons archivés** : un brouillon archivé n’est jamais effacé. La section repliée **Brouillons archivés (n)**, dans le
+  catalogue et sur la page d’une méthode, annonce où il sera rendu : « Il sera restauré en version 2.3.0. » Si cette version
+  existe déjà, ou si une version plus récente a été publiée, il prend la mineure suivante : « Il sera restauré en version 2.4.0 :
+  la version 2.3.0 existe déjà. » La place d’un brouillon archivé est libérée : on peut recréer ou importer la même version.
+- **Une méthode dont le brouillon est archivé** garde son nom court réservé : créer une nouvelle méthode du même nom donne un
+  nom court libre (par exemple `…_2`), sans erreur ; seul un appel direct avec le nom court d’origine est refusé.
+- **Journal** : **Archivage** et **Restauration** (versions et brouillons) et **Brouillon archivé** sont inscrits ; les anciennes
+  lignes « Dépréciation », « Remise en service » et « Brouillon supprimé » ne changent pas.
+- **Mise à jour à sens unique** : la première ouverture d’un espace avec cette version ajoute la table des brouillons archivés.
+  Une sauvegarde automatique est faite avant. Un espace mis à jour ne se rouvre plus avec la version précédente (seul retour : la
+  copie faite avant, au prix du travail fait depuis), et un fichier du projet fabriqué par un poste à jour est refusé par un
+  poste plus ancien (« version plus récente de Project OS que la vôtre »).
+- **Équipe aux versions mêlées (règle R-ANCIEN)** : mettez à jour **le point d’abord, puis tous les postes**, avant d’employer
+  l’archivage et la note de version. Un point plus ancien refuse durablement les créations de brouillon avec définition, les
+  archivages, les restaurations et les publications avec note d’un poste à jour ; un poste plus ancien ne reçoit pas les
+  archivages et peut modifier un brouillon archivé ailleurs (ses modifications sont alors refusées). Un archivage fait pendant
+  qu’un autre poste modifie le même brouillon est refusé au point : le poste qui a archivé garde son archive, l’équipe garde le
+  brouillon modifié. Limite : cette règle est déduite de la lecture du code, non essayée sur un point réellement plus ancien.
+
+![Version archivée (image de l’ancien écran « dépréciée », à refaire)](images/studio-04-depreciation.webp)
 
 ## Partager une méthode ou des éléments
 
