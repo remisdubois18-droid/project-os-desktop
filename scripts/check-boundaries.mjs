@@ -46,6 +46,11 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // CAL-h (D-136 Q1 et Q2 (1), D-175) : la lecture serveur du planning (`planning.workdays`) lit les calendriers par le lecteur unique des jours de travail,
   // jamais ceux de l'écran ; module neuf, car CAL-i tient le module des jours de travail pendant son lot. Passage accordé le 2026-11-08 par ORCH (P-6).
   { from: 'backend/modules/planning/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
+  // CAL-i (D-136 Q5 (a), D-177) : le prêt écrit la copie des jours de travail chez le prêteur par l'écrivain unique du module des jours de travail
+  // (`prepareLentCopy`, `previewLentCopy`), et la liste des relais lit l'état de la copie portée par le lecteur unique (`carriedStateOf`), sans
+  // date ni nom. Passages accordés le 2026-11-08 par ORCH (D-177, P-6).
+  { from: 'backend/modules/projectfile/relay.ts', to: 'backend/modules/workcal/lent.ts', names: ['prepareLentCopy', 'previewLentCopy'] },
+  { from: 'backend/modules/projectfile/relay.ts', to: 'backend/modules/workcal/read.ts', names: ['carriedStateOf'] },
 ];
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
 // fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais

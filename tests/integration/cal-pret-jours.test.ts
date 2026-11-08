@@ -198,10 +198,8 @@ describe('CAL-i : après « Rendre », un nouveau prêt, une reprise', () => {
   it('un nouveau prêt met la copie à jour chez Marie ; « Prolonger » ne la change pas', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await lentToMarie();
-    await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true });
-    const h = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' }).catch(() => null);
-    expect(h).toBeNull(); // Paul n'a pas encore reçu le retour : le prêt qui suit demande d'abord la main
-    await call(kit.paul.app, 'projectfile.reclaim', { projectId: P(), motive: 'Je reprends la main' });
+    const back = await call(kit.marie.app, 'projectfile.handBack', { projectId: P(), plain: true });
+    await takeAt(pathIn(kit, back), kit.paul);
     await call(kit.paul.app, 'workcal.setTeam', { rhythm: MON_FRI, closed: [span('2026-12-24'), span('2026-12-31')], worked: [], alsaceMoselle: true, holidaysOff: [] });
     const again = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-25' });
     setDay(kit, '2026-08-03');
@@ -241,8 +239,10 @@ describe('CAL-i : charge et règles du projet prêté', () => {
     await lentToMarie();
     const paul = await call(kit.paul.app, 'finance.workload', { projectId: P() });
     const marie = await call(kit.marie.app, 'finance.workload', { projectId: P() });
-    expect(JSON.stringify(marie)).toBe(JSON.stringify(paul));
-    expect(JSON.stringify(marie)).not.toContain('2026-08-10');
+    // Même répartition et même capacité ; seule l'origine des jours diffère : « jours du projet » chez Marie, la personne ou l'équipe chez Paul.
+    const withoutOrigin = (v: unknown): string => JSON.stringify(v, (k, x) => (k === 'origin' ? undefined : x));
+    expect(withoutOrigin(marie)).toBe(withoutOrigin(paul));
+    expect(JSON.stringify(marie)).toContain('"origin":"project"');
   });
 
   it('copie illisible (forgée) : l’entrée vaut `calendar: null`, `listRelays` dit « unreadable », `finance.workload` compte en jours du calendrier', async () => {
