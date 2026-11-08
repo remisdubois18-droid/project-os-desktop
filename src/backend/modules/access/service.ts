@@ -62,6 +62,8 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { parseColumn, parseSource } from '../../../core/documents/sources';
 import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
+import { reducePlanningDays } from '../../../core/domain/workday-spans';
+import type { PlanningDays } from '../../../core/contracts/api/planning';
 import { readCalendars } from '../workcal/read';
 import { normalizeLabel } from '../../../core/domain/text';
 import { countStatuses } from '../../../core/imports/plan';
@@ -264,6 +266,7 @@ const MODULE_VIEWS = new Set([
   'phases.assignRole',
   'projects.closureOverview',
   'baselines.compare',
+  'planning.workdays',
   'finance.budget',
   'finance.workload',
   'portfolio.overview',
@@ -1480,6 +1483,15 @@ export class AccessService {
         const cmp = result as BaselineComparison;
         const reads = this.itemReader(account, [...cmp.added, ...cmp.removed, ...cmp.changed].map((x) => x.id));
         return { ...cmp, added: keep(cmp.added, (x) => x.id, reads), removed: keep(cmp.removed, (x) => x.id, reads), changed: keep(cmp.changed, (x) => x.id, reads) };
+      }
+      case 'planning.workdays': {
+        // CAL-h (D-175) : seules les lignes des éléments que le compte lit ; un calendrier sans ligne gardée disparaît et chaque calendrier est ramené à la réunion des
+        // périodes des lignes gardées — la réponse est celle que le module rendrait si les éléments illisibles n'existaient pas (aucun nom, aucune date d'une personne
+        // dont le compte ne lit aucun élément). Lecteur sans condition du projet : inchangée.
+        const planning = result as PlanningDays;
+        if (this.readsEveryItem(account, planning.projectId)) return planning;
+        const reads = this.itemReader(account, planning.rows.map((r) => r.itemId));
+        return reducePlanningDays(planning, (id) => reads.item(id));
       }
       case 'finance.budget': {
         const budget = result as BudgetSummary;

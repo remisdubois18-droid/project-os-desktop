@@ -226,6 +226,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'baselines.list': r('Lister les références', 'milestones', project()),
   'baselines.capture': w('Prendre une référence', 'milestones', project()),
   'baselines.compare': r('Comparer à une référence', 'milestones', project()),
+  // CAL-h (D-175) : jours non travaillés des responsables, pour « ceux qui lisent ce planning » (D-136 Q2 (1)) ; groupe « Objets » parce qu'ils lisent ses éléments.
+  // Jamais « toujours permise » ; réduite aux éléments lus par le filtre du module `access`.
+  'planning.workdays': r('Lire les jours non travaillés des responsables au planning', 'items', project()),
   // Rejeu seul (S3 de `COLLAB_CONFLITS`) : jamais appelable directement ; le droit exigé est exactement celui de « Prendre une référence ».
   'baselines.apply': w('Appliquer une référence reçue d’un autre poste (rejeu de la synchronisation)', 'milestones', project(), { equivalentTo: 'baselines.capture' }),
   'phases.overview': r('Lire les phases et jalons', 'milestones', project()),

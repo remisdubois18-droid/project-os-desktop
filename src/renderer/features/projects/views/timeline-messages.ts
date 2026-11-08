@@ -1,6 +1,8 @@
 /** Textes du Planning (T8, UC-16) : échelle du temps et regroupement. Mots simples ; le mot « couloir » n'est jamais écrit à l'écran. */
 import { plural } from '../../../components/text';
 import type { CardGroupBy } from '../../../../core/domain/card-groups';
+import { formatDateFr } from '../../../../core/domain/dates';
+import type { OffSpan } from '../../../../core/domain/workday-spans';
 import type { TimelineScale } from '../../../../core/domain/timeline-scale';
 import type { ColumnsUnavailable } from './board-columns-view';
 
@@ -39,3 +41,38 @@ export function groupTitle(by: Exclude<CardGroupBy, 'none'>, name: string | null
 
 export const announceScale = (scale: TimelineScale): string => `Échelle du temps : ${SCALE_LABELS[scale].toLowerCase()}.`;
 export const announceGroup = (by: CardGroupBy): string => (by === 'none' ? 'Aucun regroupement.' : `Regroupé par ${GROUP_LABELS[by].toLowerCase()}.`);
+
+/* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-h, D-175) */
+
+/** D'où viennent les jours : la personne, le projet porté, l'équipe, ou le départ (rien de réglé). */
+export type DaysOrigin = 'person' | 'project' | 'team' | 'default';
+
+export const DAYS_UNREAD = 'Les jours de travail ne se lisent pas depuis ce poste : rien n’est grisé.';
+export const PERSONS_DENIED = 'Avec vos droits sur ce projet, les jours non travaillés des responsables ne se lisent pas : les barres ne sont pas hachurées.';
+export const PERSONS_FAILED = 'Les jours non travaillés des responsables n’ont pas pu être lus : les barres ne sont pas hachurées.';
+
+/** Phrase sous les réglages : quels jours ont servi en tête et en colonnes, et sur chaque barre. */
+export function daysSentence(origin: DaysOrigin): string {
+  const head = origin === 'default' ? 'lundi à vendredi (jours de départ)' : origin === 'project' ? 'ceux du projet' : 'ceux de l’équipe';
+  const rest = origin === 'project' ? 'ceux du projet' : 'ceux de l’équipe';
+  return `Jours non travaillés : ${head} en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ${rest}.`;
+}
+
+/** Origine des jours d'une barre, dite dans son titre et son étiquette accessible. `person` : nom noté dans ses jours ; `assignee` : nom écrit comme responsable. */
+export function barOrigin(origin: DaysOrigin, person: string | null, assignee: string | null): string {
+  if (origin === 'person') return `jours de ${person ?? assignee ?? ''}`;
+  if (origin === 'project') return 'jours du projet';
+  if (origin === 'default') return 'lundi à vendredi (jours de départ)';
+  return assignee ? `jours de l’équipe (aucun jour noté pour ${assignee})` : 'jours de l’équipe';
+}
+
+const PART_WORD: Record<OffSpan['part'], string> = { day: '', am: ' (matin)', pm: ' (après-midi)' };
+
+/** Plages courtes des jours non travaillés d'une barre : au plus cinq, puis « et N autres ». */
+export function offList(spans: readonly OffSpan[]): string {
+  if (spans.length === 0) return '';
+  const one = (s: OffSpan) => `${s.from === s.to ? formatDateFr(s.from) : `du ${formatDateFr(s.from)} au ${formatDateFr(s.to)}`}${PART_WORD[s.part]}`;
+  const shown = spans.slice(0, 5).map(one).join(', ');
+  const more = spans.length - 5;
+  return `jours non travaillés : ${shown}${more > 0 ? ` et ${plural(more, 'autre', 'autres')}` : ''}`;
+}
