@@ -18,13 +18,22 @@ import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { BUTTON_MAX_CARDS_CREATED } from '../../../../core/domain/automation-limits';
 import {
-  dueFromToday,
+  DUE_DAYS_UNREAD,
+  assigneeUnsetNote,
+  DUE_NO_FIELD,
+  dueCountedNote,
+  dueInWorkdays,
+  dueNonWorkdayNote,
+  dueUnreadFor,
+  dueUnsetNote,
   effectsFit,
   planButtonRun,
   serializeEffects,
   type ButtonSpec,
   type EffectCard,
   type EffectChange,
+  type DueDaysOf,
+  type DueDaysResult,
   type Plan,
   type PlanCard,
   type PlanRights,
@@ -32,7 +41,10 @@ import {
   type RunEffects,
   type Step,
 } from '../../../../core/domain/automation-steps';
+import { dueKeyOf } from '../../../../core/domain/automation-dates';
+import { initialFieldValues } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
+import { calendarFor, normalizeName, sameName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 
 export type RunCall = CopyCall;
@@ -64,6 +76,11 @@ export interface ButtonContext {
   labels: { id: string; name: string }[];
   assignments: { itemId: string; labelId: string }[];
   templates: { id: string; typeKey: string; title: string; usable: boolean; archivedAt: string | null; fields: Record<string, unknown>; labelNames: string[]; entries: string[] }[];
+  /**
+   * Jours de travail de la personne responsable, lus par l'écran (`use-automations.ts`, jamais ici : CAL-f, D-164). **Absent = jours non lus** : l'échéance d'un
+   * geste « dans N jours de travail » n'est pas posée et la phrase le dit.
+   */
+  dueDays?: DueDaysOf;
 }
 
 export interface RunFailure {
@@ -84,6 +101,8 @@ export interface ButtonRunResult {
   refusal: string | null;
   touched: number;
   created: number;
+  /** Phrases sur l'échéance posée ou non posée (origine des jours, « tombe un jour non travaillé », raison), à dire après l'appui. Facultatif : absent = rien à dire. */
+  notes?: string[];
 }
 
 const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
@@ -92,10 +111,50 @@ const errOf = (e: unknown): { message: string; reason: string | null; code: stri
 };
 export const LENT_REASON = 'lent_confirmation_required';
 
+/* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-f) : choix, sans lecture */
+
+/** Ce que l'écran a lu des jours de travail : les calendriers, si ce compte lit les jours de toutes les personnes, et son propre nom. */
+export interface DueDaysRead {
+  calendars: WorkcalCalendars;
+  /** Droit `workcal.people` : sans lui, ce compte ne lit que ses propres jours (D-136 Q2). */
+  readsPeople: boolean;
+  me: string;
+}
+
+const originOf = (r: ResolvedCalendar): string => (r.origin === 'person' ? `jours de ${r.person ?? ''}` : r.origin === 'project' ? 'jours du projet' : 'jours de l’équipe');
+
+/**
+ * Jours à compter pour une personne (Q1 : la personne nommée responsable, sinon l'équipe ; chaque jour compté prend le rythme en vigueur ce jour-là, CAL-r). **L'écran ne devine
+ * jamais** (PD-4) : jours non lus (`read` nul), ou carte d'une autre personne pour un compte qui ne lit pas les jours de tout l'espace → `{ ok: false, why }`, et l'échéance n'est pas
+ * posée. Un compte limité compte avec ses propres jours (ligne à son compte, ou son nom) et, sans personne nommée, avec ceux de l'équipe, que tout compte lit.
+ */
+export function dueDaysFrom(read: DueDaysRead | null, today: string): DueDaysOf {
+  const memo = new Map<string, DueDaysResult>();
+  return (who) => {
+    const name = normalizeName(who);
+    const known = memo.get(name);
+    if (known) return known;
+    let result: DueDaysResult;
+    if (!read) result = { ok: false, why: DUE_DAYS_UNREAD };
+    else if (name !== '' && !read.readsPeople && !sameName(name, read.me) && !read.calendars.people.some((p) => sameName(p.name, name))) result = { ok: false, why: dueUnreadFor(name) };
+    else {
+      try {
+        const r = calendarFor(name === '' ? null : name, read.calendars, { asOf: today });
+        result = { ok: true, calendar: r.calendar, origin: originOf(r) };
+      } catch {
+        result = { ok: false, why: DUE_DAYS_UNREAD };
+      }
+    }
+    memo.set(name, result);
+    return result;
+  };
+}
+
+
 /* ------------------------------------------------------------------------------------------------ Lecture du tableau */
 
 /** Lit le tableau pour un bouton. `read` : lectures permises (sans elles, l'état reste vide et l'aperçu ne l'affirme pas). */
-export async function readButtonContext(call: RunCall, a: { projectId: string; viewKey: string; def: MethodDefinition; me: string; read: { labels: boolean; done: boolean; templates: boolean } }): Promise<ButtonContext> {
+export async function readButtonContext(call: RunCall, a: { projectId: string; viewKey: string; def: MethodDefinition; me: string; read: { labels: boolean; done: boolean; templates: boolean }; dueDays?: DueDaysOf }): Promise<ButtonContext> {
   const board = (await call('board.get', { projectId: a.projectId, viewKey: a.viewKey })) as BoardState;
   const archive = (await call('board.getArchive', { projectId: a.projectId, viewKey: a.viewKey })) as BoardArchiveState;
   const sorted = [...board.columns].sort(compareFreeColumns);
@@ -118,6 +177,7 @@ export async function readButtonContext(call: RunCall, a: { projectId: string; v
     labels: labelState.labels.map((l) => ({ id: l.id, name: l.name })),
     assignments: labelState.assignments.map((x) => ({ itemId: x.itemId, labelId: x.labelId })),
     templates: templates.map((t) => ({ id: t.id, typeKey: t.typeKey, title: t.title, usable: t.usable, archivedAt: t.archivedAt, fields: t.fields, labelNames: t.labelNames, entries: t.entries })),
+    ...(a.dueDays ? { dueDays: a.dueDays } : {}),
   };
 }
 
@@ -127,11 +187,13 @@ export function columnOf(ctx: ButtonContext, itemId: string): string | null {
   return at !== undefined && ctx.columns.some((c) => c.id === at) ? at : ctx.intakeId;
 }
 
-const roleKey = (ctx: ButtonContext, typeKey: string, role: 'due' | 'assignee'): string | null => findType(ctx.def, typeKey)?.roles?.[role] ?? null;
+const roleKey = (ctx: ButtonContext, typeKey: string, role: 'assignee'): string | null => findType(ctx.def, typeKey)?.roles?.[role] ?? null;
+/** Champ d'échéance d'un type, lu comme les règles, les répétitions et l'échéance qui se répète : rôle « échéance », sinon rôle « date » (« Tableau libre »). */
+const dueKeyFor = (ctx: ButtonContext, typeKey: string): string | null => dueKeyOf(findType(ctx.def, typeKey));
 
 export function planCard(ctx: ButtonContext, item: Item): PlanCard {
   const type = findType(ctx.def, item.typeKey);
-  const due = roleKey(ctx, item.typeKey, 'due');
+  const due = dueKeyFor(ctx, item.typeKey);
   const assignee = roleKey(ctx, item.typeKey, 'assignee');
   const dueValue = due ? item.fields[due] : null;
   const who = assignee ? item.fields[assignee] : null;
@@ -150,14 +212,35 @@ export function planCard(ctx: ButtonContext, item: Item): PlanCard {
     labelNames: ctx.labels.filter((l) => labelIds.has(l.id)).map((l) => l.name),
     due: typeof dueValue === 'string' ? dueValue : null,
     assignee: typeof who === 'string' && who !== '' ? who : null,
+    hasDue: due !== null,
+    hasAssignee: assignee !== null,
   };
+}
+
+/**
+ * Personne que recevra la carte créée d'un modèle (champ du rôle `assignee`) : celle du modèle, sinon la valeur par défaut du champ (la création l'applique,
+ * `items.create`) ; `null` : aucune. Sert à l'aperçu ; l'écriture lit la personne sur la carte créée (`assigneeOf`).
+ */
+export function templateAssignee(ctx: ButtonContext, t: ButtonContext['templates'][number]): string | null {
+  const key = roleKey(ctx, t.typeKey, 'assignee');
+  const type = findType(ctx.def, t.typeKey);
+  const v = key && type ? initialFieldValues(type.fields, t.fields).values[key] : null;
+  return typeof v === 'string' && v.trim() !== '' ? v : null;
+}
+
+/** Personne nommée responsable d'une carte **telle qu'elle est écrite** (champ du rôle `assignee`), `null` : aucune ou type sans responsable. */
+export function assigneeOf(ctx: ButtonContext, item: Item): string | null {
+  const key = roleKey(ctx, item.typeKey, 'assignee');
+  const v = key ? item.fields[key] : null;
+  return typeof v === 'string' && v.trim() !== '' ? v : null;
 }
 
 export const planState = (ctx: ButtonContext): PlanState => ({
   columns: ctx.columns,
   labelNames: ctx.labels.map((l) => l.name),
   me: ctx.me,
-  templates: ctx.templates.map((t) => ({ id: t.id, title: t.title, usable: t.usable, archived: t.archivedAt !== null })),
+  templates: ctx.templates.map((t) => ({ id: t.id, title: t.title, usable: t.usable, archived: t.archivedAt !== null, assignee: templateAssignee(ctx, t), hasDue: dueKeyFor(ctx, t.typeKey) !== null, hasAssignee: roleKey(ctx, t.typeKey, 'assignee') !== null })),
+  ...(ctx.dueDays ? { dueDays: ctx.dueDays } : {}),
 });
 
 /** Cartes que vise un bouton : la carte pressée, ou les cartes affichées d'une colonne (terminées seulement pour « column+done »), dans l'ordre d'affichage. */
@@ -188,7 +271,7 @@ async function freshItem(call: RunCall, id: string): Promise<Item> {
 }
 
 /** Applique un geste sur une carte ; rend le changement à noter (valeurs d'avant et d'après), ou `null` si rien n'a changé. Lève en cas d'échec. */
-async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: Step, today: string): Promise<EffectChange | null> {
+async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: Step, today: string, notes: string[]): Promise<EffectChange | null> {
   switch (step.kind) {
     case 'move': {
       const col = ctx.columns.find((c) => c.id === step.column);
@@ -217,19 +300,41 @@ async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: St
       return { kind: 'label', before: has, after: !has, labelId: label.id };
     }
     case 'due': {
-      const key = roleKey(ctx, item.typeKey, 'due');
-      if (!key) return null;
-      const to = step.days === null ? null : dueFromToday(today, step.days);
-      const now = (await freshItem(call, item.id)).fields[key];
+      const key = dueKeyFor(ctx, item.typeKey);
+      if (!key) {
+        // Aucun champ où l'écrire : rien n'est écrit, et la phrase le dit (l'aperçu ne l'a pas annoncée).
+        if (step.days !== null) notes.push(dueUnsetNote(item.ref, DUE_NO_FIELD));
+        return null;
+      }
+      const fresh = await freshItem(call, item.id);
+      const now = fresh.fields[key];
       const before = typeof now === 'string' ? now : null;
+      let to: string | null = null;
+      let said: string[] = [];
+      if (step.days !== null) {
+        // Les jours de la personne nommée responsable de la carte **maintenant** (un geste « responsable » qui précède est déjà écrit), sinon ceux de l'équipe.
+        const akey = roleKey(ctx, item.typeKey, 'assignee');
+        const who = akey ? fresh.fields[akey] : null;
+        const out = dueInWorkdays(today, step.days, typeof who === 'string' && who.trim() !== '' ? who : null, ctx.dueDays);
+        if (out.due === null) {
+          notes.push(dueUnsetNote(item.ref, out.why));
+          return null;
+        }
+        to = out.due;
+        said = [dueCountedNote(out.origin), ...(out.nonWorkday ? [dueNonWorkdayNote(item.ref, out.due)] : [])];
+      }
       if (before === to) return null;
       const rev = (await freshItem(call, item.id)).rev;
       await call('items.update', { id: item.id, rev, fields: { [key]: to } });
+      notes.push(...said);
       return { kind: 'due', before, after: to };
     }
     case 'assignee': {
       const key = roleKey(ctx, item.typeKey, 'assignee');
-      if (!key) return null;
+      if (!key) {
+        notes.push(assigneeUnsetNote(item.ref));
+        return null;
+      }
       const to = step.who === 'me' ? ctx.me : step.who === 'none' ? null : (step.name ?? null);
       const fresh = await freshItem(call, item.id);
       const now = fresh.fields[key];
@@ -290,6 +395,7 @@ export async function runButton(
   }
   result.started = true;
   let stopped = false;
+  const notes: string[] = [];
   const note = (card: EffectCard, change: EffectChange | null): void => {
     if (change) card.changes.push(change);
   };
@@ -324,7 +430,7 @@ export async function runButton(
           try {
             if (!ctx.items.some((i) => i.id === item.id)) ctx.items.push(item);
             item = await freshItem(call, item.id);
-            note(card, await applyStep(call, ctx, item, step, a.today));
+            note(card, await applyStep(call, ctx, item, step, a.today, notes));
           } catch (e) {
             fail(item.ref, e);
             break;
@@ -340,7 +446,7 @@ export async function runButton(
       const card: EffectCard = { id: item.id, changes: [] };
       for (const step of a.spec.steps) {
         try {
-          note(card, await applyStep(call, ctx, item, step, a.today));
+          note(card, await applyStep(call, ctx, item, step, a.today, notes));
         } catch (e) {
           fail(item.ref, e);
           break; // les gestes suivants de cette carte ne sont pas tentés ; on passe à la carte suivante
@@ -358,6 +464,7 @@ export async function runButton(
     result.effects.cards.pop();
     if (!result.failures.some((f) => f.message.startsWith('Le bilan'))) result.failures.push({ ref: '', message: 'Le bilan est trop long : l’annulation ne couvrira pas toutes les cartes.', reason: null });
   }
+  if (notes.length > 0) result.notes = [...new Set(notes)];
   result.status = result.failures.length === 0 ? 'done' : 'partial';
   try {
     result.run = (await call('automation.finishRun', { projectId: ctx.projectId, runId: result.run!.id, status: result.status, effects: serializeEffects(result.effects) })) as RunRecord;
