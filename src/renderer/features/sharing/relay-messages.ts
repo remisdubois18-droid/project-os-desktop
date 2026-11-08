@@ -9,6 +9,8 @@ import { handedBackVerdict } from '../../../core/domain/relay-guard';
 import { canRedoReturn } from '../../../core/domain/project-relay';
 import type { WorkcalProjectCalendar, WorkcalRhythm, WorkcalSpan } from '../../../core/contracts/api/workcal';
 import { lentCopySummary, type LentCopySummary } from '../../../core/domain/workcal-lent';
+import { frenchHolidays } from '../../../core/domain/public-holidays';
+import { displayText } from '../../../core/domain/project-file';
 import { RETURN_NOT_WRITTEN_TEXT, bannerText, formatRelayDay, handedBackBannerText } from '../../../core/domain/relay-text';
 import { plural } from '../../components/text';
 import { FOCUS_IDS, countsLine } from './sharing-messages';
@@ -132,6 +134,9 @@ export const CARRIED_UNREADABLE_LINE = 'Les jours de travail portés par ce prê
 
 const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const PART_TEXT = { day: '', am: ' (matin)', pm: ' (après-midi)' } as const;
+/** Noms lisibles des fériés, ceux de l'écran des jours de l'équipe (`frenchHolidays`) ; une clé inconnue n'est jamais montrée. */
+const HOLIDAY_LABELS: ReadonlyMap<string, string> = new Map(frenchHolidays(2000, { alsaceMoselle: true }).map((h) => [h.key, h.label]));
+const holidayLabel = (key: string): string => HOLIDAY_LABELS.get(key) ?? 'un jour férié';
 
 function rhythmText(r: WorkcalRhythm | null): string {
   if (r === null) return 'lundi à vendredi';
@@ -140,7 +145,9 @@ function rhythmText(r: WorkcalRhythm | null): string {
       .sort((a, b) => a.day - b.day)
       .map((d) => `${DAY_NAMES[d.day - 1] ?? d.day}${PART_TEXT[d.part]}`)
       .join(', ') || 'aucun jour';
-  return r.weeks.length === 1 ? week(r.weeks[0]!) : r.weeks.map((w, i) => `semaine ${i + 1} : ${week(w)}`).join(' ; ');
+  if (r.weeks.length === 1) return week(r.weeks[0]!);
+  // Deux semaines : la semaine de départ (date d'ancrage, un lundi) est dite, comme sur l'écran des jours de l'équipe.
+  return `${r.anchor ? `semaine du ${formatRelayDay(r.anchor)}` : 'première semaine'} : ${week(r.weeks[0]!)} ; semaine suivante : ${week(r.weeks[1] ?? [])}`;
 }
 
 /** Un intervalle de dates : la date ISO reste dans les données (`from`, `to`), le texte est celui de l'écran. */
@@ -164,7 +171,7 @@ export function datesView(summary: LentCopySummary, title: string): DatesView {
     ...t.rhythms.map((r) => ({ from: r.from, to: r.from, text: `Rythme à partir du ${formatRelayDay(r.from)} : ${rhythmText(r.rhythm)}` })),
     ...t.closed.map((c) => ({ ...spanEntry(c), text: `Fermé ${spanEntry(c).text}` })),
     ...t.worked.map((c) => ({ ...spanEntry(c), text: `Travaillé quand même ${spanEntry(c).text}` })),
-    ...t.holidaysOff.map((h) => ({ from: `${h.year}`, to: `${h.year}`, text: `Férié retiré en ${h.year} : ${h.key}` })),
+    ...t.holidaysOff.map((h) => ({ from: `${h.year}`, to: `${h.year}`, text: `Férié retiré en ${h.year} : ${holidayLabel(h.key)}` })),
     ...(t.alsaceMoselle ? [{ from: '', to: '', text: 'Alsace-Moselle : Vendredi saint et 26 décembre fériés' }] : []),
   ];
   return {
@@ -185,27 +192,35 @@ export function datesView(summary: LentCopySummary, title: string): DatesView {
 
 const namesText = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`);
 
-function lendSentence(w: WorkcalProjectCalendar): string {
+/**
+ * Phrase du prêt. Point (k) de la fiche : seule la personne à qui le prêt est adressé le reprend avec votre accord et compte avec ces jours ; qui le reprend
+ * sans accord (prêt adressé à personne, ou à un autre nom : un motif est demandé) compte avec ses propres jours. La phrase ne promet donc rien d'autre.
+ */
+function lendSentence(w: WorkcalProjectCalendar, to: string | null): string {
   const team = w.team.source === 'default' ? 'les jours de travail de votre équipe (lundi à vendredi, fériés de métropole)' : 'les jours de travail de votre équipe';
   const names = w.people.map((p) => p.name);
   const who = names.length > 0 ? ` et les jours et le rythme de travail de ${namesText(names)}, nommés dans le projet` : '';
   const none = names.length > 0 ? '' : ' Aucune personne nommée dans le projet n’a de jours notés.';
-  return `Avec ce prêt voyagent, en lecture seule, ${team}${who} : dates seules, sans motif.${none} La personne qui le reçoit compte avec eux et ne peut pas les modifier ; ils restent dans sa copie après le retour ; toute personne qui lit le dossier partagé peut les lire.`;
+  const start = `Avec ce prêt voyagent, en lecture seule, ${team}${who} : dates seules, sans motif.${none}`;
+  const shared = 'toute personne qui lit le dossier partagé peut les lire.';
+  const name = displayText(to ?? '');
+  if (name === '') return `${start} Ce prêt n’est adressé à personne : qui le reprend le fait sans votre accord, en donnant un motif, et compte avec ses propres jours, pas avec ceux-ci ; ${shared}`;
+  return `${start} ${name}, à qui le prêt est adressé, compte avec eux et ne peut pas les modifier ; ils restent dans sa copie après le retour ; ${shared} Une personne à qui le prêt n’est pas adressé peut le reprendre sans votre accord, en donnant un motif : elle compte alors avec ses propres jours, pas avec ceux-ci.`;
 }
 
 /**
  * Ce qui voyage dans un don : mêmes phrases que « Enregistrer », plus le cas d'un détenteur qui donne à son tour. `options.lend` (CAL-i) : la date de fin
- * est remplie, donc prêt (la copie des jours voyage, avec sa liste de dates) ; sinon don définitif (rien ne voyage). Un ancien serveur (`workdays` absent) :
- * aucune ligne ajoutée.
+ * est remplie, donc prêt (la copie des jours voyage, avec sa liste de dates) ; sinon don définitif (rien ne voyage). `options.to` : la personne saisie dans
+ * « À qui ? » (`null` ou vide : prêt adressé à personne). Un ancien serveur (`workdays` absent) : aucune ligne ajoutée.
  */
-export function givePreviewView(p: ProjectFileGivePreview, options?: { lend: boolean }): { title: string; lines: string[]; warnings: string[]; notes: string[]; dates?: DatesView } {
+export function givePreviewView(p: ProjectFileGivePreview, options?: { lend: boolean; to: string | null }): { title: string; lines: string[]; warnings: string[]; notes: string[]; dates?: DatesView } {
   const notes = [GIVE_NO_LOCK];
   if (p.closesHolding) notes.push('Ce projet vous a été donné : en le donnant à votre tour, vous ne le tenez plus.');
   const lines = [countsLine(p.counts)];
   let dates: DatesView | undefined;
   if (options && p.workdays) {
     if (options.lend) {
-      lines.push(lendSentence(p.workdays));
+      lines.push(lendSentence(p.workdays, options.to));
       dates = datesView(lentCopySummary(p.workdays), DATES_TITLE);
     } else lines.push(WORKDAYS_NO_GIFT);
   }
