@@ -383,6 +383,28 @@ test('relance 3 — constat 4 : une vue dont les colonnes sont inconnues mène a
   expect(disabled).toBe(false);
   await app.close();
 });
+test('intégration (D-171) — constat 4 : une vue à une seule colonne inconnue ne met jamais le focus sur « Retirer »', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  const key = 'user.colonneseule';
+  const def = buildGuidedDraft({ ...emptyAnswers(), name: 'Méthode Colonne seule', genres: ['action'], views: ['list', 'kanban'] }) as MethodDefinition;
+  const views = def.views.map((v) => (v.kind === 'list' ? { ...v, columns: ['colonne_a'] } : v));
+  await api(page, 'methods.createDraft', { key, version: '1.0.0', name: 'Méthode Colonne seule' });
+  await api(page, 'methods.updateDraft', { key, version: '1.0.0', definition: { ...def, views, key, version: '1.0.0' } });
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Colonne seule » v1.0.0' }).click();
+  const item = summary(page).getByRole('listitem').filter({ hasText: 'Colonne inconnue' }).first();
+  await expect(item).toBeVisible();
+  await item.getByRole('button').click();
+  await expect.poll(() => focusedId(page)).toMatch(/^studio-views-\d+/);
+  const state = await page.evaluate(() => {
+    const el = (globalThis as unknown as { document: { activeElement: { disabled?: boolean; className?: string } | null } }).document.activeElement;
+    return { disabled: el?.disabled ?? false, danger: (el?.className ?? '').split(' ').includes('btn-danger') };
+  });
+  expect(state).toEqual({ disabled: false, danger: false });
+  await app.close();
+});
+
 
 test('relance 3 — D-168 : avec des points à vérifier et aucun bloquant, seule la phrase de comptage est affichée', async () => {
   const s = sandbox();
