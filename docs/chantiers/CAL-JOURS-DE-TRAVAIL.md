@@ -1474,6 +1474,204 @@ Huit défauts relevés par deux relecteurs adverses sur `I1-v1.md` ; chacun rev�
 - `authority.ts:2634-2635` est le refus d'un point hors équipe, et `:2623` le test « premier démarrage » (la proposition citait `:2633-2635` et `:2624`).
 - `claude/cal-h-planning` n'est pas encore poussée à `45c08203` : le relevé P-8 de CAL-h reste à faire à l'étape 0.
 
+## Décisions d'ORCH avant CAL-j (2026-11-08, D-181 ; réversibles)
+
+Lot lancé après l'intégration de CAL-i (D-180). Fiche préparée par un workflow d'ORCH (rédaction sur le code d'`integ-g26`, deux relecteurs adverses, quatorze défauts vérifiés dans le code, douze retenus et deux en partie : « Relecture du lancement » ci-dessous). **La Demande 5 (`todayOf` rend le jour UTC) est faite par CAL-j en étape 1a, avant tout autre code : la condition « Demande 5 corrigée et intégrée avant CAL-j », écrite ailleurs dans cette fiche, est levée par D-181.** Le lot n'écrit dans cette fiche que « Journal du lot CAL-j », « Demandes du lot CAL-j » (J1, J2…) et « Limites du lot CAL-j ».
+
+### CAL-j (échéance du prêt en jours de travail, Demande 5 en étape 1a), d'après D-136 Q1, Q3, Q4 (a), Q5 (a) et Q6 (a)
+
+Lot lancé sous **D-181**, après la clôture de D-180 (CAL-i intégré avec la reprise H1, les Demandes I3 et I4 et les correctifs de la relecture adverse). Fiche préparée par un workflow d'ORCH en lecture seule sur `integ-g26` (tête `20dcb3cc`), puis relue par deux relecteurs adverses : quatorze défauts, chacun revérifié dans le code de `20dcb3cc` ; douze retenus, un retenu en partie (R2-1), un retenu avec une correction plus étroite (R2-4) (« Relecture du lancement (D-181) », fin de ce texte). Aucun essai, aucun build, aucun e2e n'a tourné pour la rédaction : rien n'y est [VÉRIFIÉ]. Marques : [LU] relu dans le code ou la fiche à `20dcb3cc` ; [RELEVÉ] lu par `git log` ou `git grep` ; [P] proposition réversible d'ORCH ; [H] hypothèse non calibrée ; [À DIRE] point à dire au propriétaire avec la livraison ; [À VÉRIFIER] point de l'étape 0 ou d'un essai. Aucune règle métier neuve : ce que D-136 ne tranche pas est marqué [P] et dit au propriétaire. Le lot n'écrit dans cette fiche que « Journal du lot CAL-j », « Demandes du lot CAL-j » (J1, J2…) et « Limites du lot CAL-j ».
+
+#### Sources et précédents suivis
+
+**Réponses du propriétaire, qui priment** (« Toutes les réponses suivent la recommandation de la fiche », `:27`).
+- Q1 (1), recommandation retenue, `:85` : « Ce qui ne nomme personne (un prêt, les références) compte avec les jours de l'équipe. » Et D-136 Q1 : « l'écran dit quels jours ont servi ».
+- Q5 (a), `:176-180` : les jours voyagent, en lecture seule, et « Marie compte alors comme Paul, **y compris pour l'échéance du prêt** ».
+- Q4 (a), `:166-171` : « en retard » commence le lendemain de l'échéance, comme aujourd'hui ; « en retard de N jours » compte les jours de travail passés depuis l'échéance, aujourd'hui compris ; avant le premier jour travaillé, « en retard » sans nombre ; « la date n'est jamais déplacée, et l'écran dit « tombe un jour non travaillé » ». Exemple de la question (`:166`) : « prêt à rendre le vendredi 7, vu le lundi 10 ».
+- Q4 (d) (avertissement à la saisie) **n'est pas retenue** : aucun avertissement dans le formulaire du prêt.
+- Q3 (1), `:143-150` : chaque nombre passe en jours de travail lot par lot, « la charge et le prêt en dernier » ; « pendant ce temps, une phrase à l'écran dit quels nombres sont encore en jours du calendrier » (`:145`) ; restent en jours du calendrier les dates et « les durées de sécurité ».
+- Q6 (a), `:189` : « une demi-journée travaillée compte 1 pour une alerte, 0,5 pour la charge ».
+
+**Précédents d'ORCH.**
+- D-142 : un seul lecteur serveur (`workcal/read.ts`) ; le serveur résout lui-même le calendrier. Demande 13 (horloge du processus principal injectable pour les e2e) : « horloge e2e non retenue » (`:384`).
+- D-158 : le serveur décide ; un calendrier envoyé par l'écran est refusé.
+- D-160 (intégration de CAL-d) : PD-2 comparait un jour UTC à un jour local ; corrigé par le jour local du poste (`ruleDayOf`, `src/core/domain/automation-rules.ts:397-400` [LU] : `toIsoDate(new Date(t))`).
+- D-162 (CAL-e) : « en retard de N jours de travail », « en retard » sans nombre, repli en jours du calendrier quand les jours ne se lisent pas ou hors de 2000 à 2999, avec une phrase (`reminderWork`, `src/core/reminders/compute.ts:55-68` ; `lineDueLabel`, `src/renderer/features/reminders/reminders-model.ts:43-51` [LU]). `reminderWork` ne pose que les bornes 2000 à 2999, aucune borne de durée.
+- D-164 et D-166 : l'écran ne devine jamais une date écrite. D-164 garde en jours du calendrier les cadences « tous les N jours » des répétitions, déjà créées et nouvelles ; la cadence « tous les N jours de travail » est la Demande F2, ouverte (`:2807`).
+- D-172 (CAL-k) : rythme daté de l'équipe ; CAL-r : chaque jour prend son rythme.
+- D-177 (CAL-i) : pour un projet tenu par un prêt, seuls les jours portés comptent (point (b)) ; copie illisible : jamais un repli silencieux sur les jours de l'emprunteur ; reprise sans accord : jours propres (point (k)) ; prêt fait avant la mise à jour : aucun jour porté (limite).
+
+**Le code d'aujourd'hui** [LU à `20dcb3cc`].
+- `src/backend/modules/projectfile/relay.ts:62-65` : `todayOf(session)` rend `session.now().slice(0, 10)`, le **jour UTC**, alors que son commentaire dit « jour AAAA-MM-JJ du poste ». Il sert à `listRelays` (`:69`), à `judgeUntil` du don (`:157`) et de « Prolonger » (`:430`), et au garde de F3B (`src/backend/modules/projectfile/lent-guard.ts:28`, `:134-139`).
+- `src/backend/modules/projectfile/relay.ts:67-98` : le **serveur** calcule l'échéance (`relayDue`, `:76`) et sa phrase de chaque ligne ouverte, par `due: { ...due, text: dueText(due, r.until_date) }` (`:93`).
+- `src/core/domain/project-relay.ts:169-183` : `RelayDue` et `relayDue` comptent des jours du calendrier (`overdue`, `today`, `upcoming` si 3 jours au plus, `later`). `isRealDate` (`:26-32`) refuse les années 0001 à 0099 (`Date.UTC` les lit comme 1900 à 1999) et accepte 0100 à 9999.
+- `src/core/domain/relay-text.ts:20-32` : `dueText` rend « À rendre aujourd’hui », « En retard de N jours », « À rendre le JJ/MM/AAAA », avec l'apostrophe typographique (’, U+2019), comme « jusqu’au » (`:50-51`).
+- `src/renderer/features/sharing/relay-messages.ts:66-69` et `:90-101` : l'écran **affiche** `due.text` ; la liste « Prêts en cours » (étiquette « Prêts et dons de ce poste », `RelaysPanel.tsx:97`) le montre pour toute ligne ouverte ; le bandeau seulement le jour de l'échéance et après (`today`, `overdue`, `:99-100`).
+- `src/core/domain/relay-guard.ts:30-42` : le garde de F3B appelle `relayDue` sans calendrier ; `overdueDays` ne sert qu'à choisir « il devait être rendu le … » (`relay-text.ts:105`, `overdueDays > 0`) ; aucun nombre affiché.
+- `src/backend/modules/projectfile/take.ts:65-66`, `:107`, `:219-227` : une reprise sans accord (`takeover`) et un don définitif (`transfer`) n'ont **aucune date de fin** : aucune échéance.
+- `src/backend/modules/workcal/read.ts:198-202` (`heldByLend`), `:206-215` et `:247-255` (`readCalendars` : copie lisible → `{ team, people: [], project: copie }` ; illisible → `PosError` `carried_unreadable`, `:253`), `:261-264` (`readCalendarOf`) ; `src/core/domain/workcal-resolve.ts:49-52` (`sameName` : un nom `null` ne désigne jamais une personne) et `:142-149` (`calendarFor` : avec un projet porté, la base est l'équipe portée, origine `project`).
+- `src/core/contracts/api/projectfile.ts:235-236` : `ProjectRelayView.due` vaut `{ state; days; text }`, sans autre champ ; `:358` : `projectfile.relays` prend `z.strictObject({})`.
+
+#### Lancement, ordre et coordination
+
+- **Lancement sous D-181**, par son propre commit, **après la clôture de D-180** (vérification complète de `integ-g26` passée et inscrite). Sinon, STOP.
+- **Branche** `claude/cal-j-pret-echeance` (nom écrit à `CAL-JOURS-DE-TRAVAIL.md:5`), depuis la tête de `claude/scr-integration` qui contient D-180 clos et le commit de lancement D-181 ; SHA cité à l'étape 0.
+- **La Demande 5 devient l'étape 1a de CAL-j.** La condition « Demande 5 intégrée avant CAL-j » est **levée par D-181** partout où elle est écrite : inventaire (`:338`), D-142 (`:384`, « `todayOf` avant CAL-j »), D-177 (`:784`, « CAL-j part après l'intégration de CAL-i et de la Demande 5 »), lot CAL-i (`:1851`), ancien lot CAL-j (`:2133`, remplacé), « Ordre recommandé » (`:2145`), Demande 5 (`:2760`, « avant CAL-j »). Titulaire de la correction : CAL-j, sous passage COORD (F3 et F3B clos ; `F3.relais-projet` repris par F3B, registre `:679`).
+- **Le commit de lancement D-181 porte** : la décision (avec la levée ci-dessus) ; la fonction `CAL.pret-echeance` au registre (prévue par la Demande 1, absente à `20dcb3cc` [RELEVÉ]), la Demande 5 rattachée ; l'extension de l'exception de `scripts/check-boundaries.mjs` (ci-dessous) ; les annonces P-6 (ci-dessous) ; les reports dans la fiche : le bloc attribué, la ligne CAL-j de l'inventaire (`:338`), la ligne CAL-j de « Fichiers prévus » (`:2418`), le remplacement de « Lot CAL-j » (`:2131-2135`), et une mention « levée par D-181 : la Demande 5 est l'étape 1a de CAL-j » à `:784`, `:1851`, `:2145` et `:2760`.
+- **Aucun autre lot CAL n'est actif** : CAL-a à CAL-k et CAL-r sont intégrés ; CAL-i l'est par D-180. `listRelays` porte déjà le champ `workdays` de CAL-i (`relay.ts:77-80`, `:95`) : CAL-j ne touche que le calcul de `due`, jamais ce champ.
+- **P-8** [RELEVÉ à `20dcb3cc`] : aucune des 129 branches non intégrées (locales et distantes) n'a de commit hors de `HEAD` sur `projectfile/relay.ts`, `lent-guard.ts`, `project-relay.ts`, `relay-text.ts`, `relay-guard.ts`, `contracts/project-relay.ts`, `contracts/api/projectfile.ts`, le guide 16, `f3-relais-projet.spec.ts` ni `f3-relais-table.test.ts`. À refaire à l'étape 0.
+- **Ordre interne** : la Demande 5 d'abord (étape 1a, seule, rouge puis verte), puis les rouges de CAL-j (étape 1b), puis le code (étape 2).
+- **Intégration** : le lot entier, après la relecture adverse. [P] Si le lot s'arrête après l'étape 1a, ORCH peut intégrer la Demande 5 seule : elle ne change aucun nombre, seulement le jour (« aujourd'hui » local), et elle est réversible.
+
+**Exception de `scripts/check-boundaries.mjs`, écrite par ORCH dans le commit de lancement.** `exceptionAllows` ne lit que la **première** entrée qui a le même couple de fichiers (`check-boundaries.mjs:65-71` [LU]) : ORCH **étend** l'entrée de CAL-i (`:53`) au lieu d'en ajouter une seconde, et complète son commentaire (`:49-51`).
+
+```js
+// CAL-i (D-136 Q5 (a), D-177) : … la liste des relais lit l'état de la copie portée par le lecteur unique (`carriedStateOf`), sans date ni nom.
+// CAL-j (D-136 Q1, Q4 (a), Q5 (a), D-181) : la liste des relais compte l'échéance d'un prêt en jours de travail avec le calendrier que le
+// serveur résout lui-même par le lecteur unique (`readCalendarOf`, sans nom de personne) : jours de l'équipe chez celui qui prête, jours portés
+// par le prêt chez celui qui le tient ; jamais un calendrier de l'écran. Passages accordés le 2026-11-08 par ORCH (D-177, D-181, P-6).
+{ from: 'backend/modules/projectfile/relay.ts', to: 'backend/modules/workcal/read.ts', names: ['carriedStateOf', 'readCalendarOf'] },
+```
+
+Aucune autre exception : `toIsoDate`, `addDays`, `countWorkdays`, `isWorkday` et `calendarFor` sont du noyau ; l'entrée `projectfile/relay.ts → workcal/lent.ts` (`:52`) ne change pas.
+
+**Annonces P-6, écrites par ORCH dans `docs/coordination/LIVRAISONS.md` (commit de lancement D-181).**
+- **COORD** (F3, F3B et F3D clos ; `F3.relais-projet` repris par F3B, clos, registre `:679`) : passage sur `src/backend/modules/projectfile/relay.ts` (`todayOf`, `listRelays`), `src/core/domain/project-relay.ts` (`RelayDue`, `RelayDays`, `relayDue`), `src/core/domain/relay-text.ts` (`dueText`), `src/core/contracts/project-relay.ts` (commentaires de `soonDays` et `maxYears`), `src/core/contracts/api/projectfile.ts` (`due.counted`), `tests/integration/f3-relais-table.test.ts` (`:100`, `:102`), `tests/e2e/f3-relais-projet.spec.ts` (uniquement ce que le bloc écrit) ; effet de la Demande 5 sur `lent-guard.ts` (jour local du poste, fichier non modifié) ; fichier neuf `tests/e2e/helpers/cal-pret-calendrier.ts` ; exception de `check-boundaries.mjs` étendue par ORCH.
+- **S** (`S-guide.md`) : `docs/guide/16-partage-de-projet.md`, les trois passages du bloc.
+- Tout autre titulaire actif relevé à l'étape 0 sur ces fichiers (aucun à `20dcb3cc` [RELEVÉ]).
+
+#### Première étape : la Demande 5, avant tout autre code
+
+**Le défaut** [LU ; VÉRIFIÉ par la sonde de la fiche, constat 10, `:288`] : à Paris, à 00:30 le 2 juillet 2026, `todayOf` rend le 1er juillet. Conséquences, de minuit à 1 h (hiver) ou 2 h (été) :
+- une date de fin d'**hier** est acceptée par le don et par « Prolonger » (`judgeUntil`, `project-relay.ts:161-167`) ;
+- « À rendre aujourd’hui » est dit un jour trop tard, et « En retard » aussi ;
+- la fenêtre de confirmation de celui qui a prêté dit « jusqu’au … » au lieu de « il devait être rendu le … » (`overdueDays` vaut 0).
+
+**Le correctif** [P] : `todayOf(session)` rend `toIsoDate(new Date(session.clockNow()))`.
+- `toIsoDate` (`src/core/domain/dates.ts:13-18` [LU]) lit l'heure locale ; précédent `ruleDayOf` (D-160).
+- `clockNow()` (`src/backend/workspace/session.ts:181-188` [LU]) est « l'heure de l'horloge de ce processus … jamais l'heure d'origine d'un rejeu : pour une échéance comparée à l'heure locale » ; l'horloge est celle injectée dans les essais (`:143`). `now()` peut rendre l'instant d'un rejeu ou d'un `atInstant` (`:158-160`).
+- `lent-guard.ts` n'est pas modifié : il importe `todayOf` et reçoit le jour local avec lui.
+- Aucun autre fichier. Les autres jours UTC relevés (`asOf` de `finance/service.ts:68`, `access/service.ts:1878`, `portfolio/service.ts:717` ; tolérance d'horloge d'`automations/service.ts:401`) ne sont pas un « aujourd'hui » du prêt : hors du lot (Demande J3, information).
+
+Essais et ordre : lot CAL-j, étape 1a.
+
+#### Quel calendrier compte l'échéance et le retard d'un prêt
+
+Une seule règle, appliquée par le serveur à chaque ligne **ouverte** d'un **prêt** daté (`kind = 'lend'`, `until_date` rempli), rôle « a prêté » comme rôle « tient » : `readCalendarOf(db, null, { asOf: aujourd'hui, projectId })` (`workcal/read.ts:261-264`), c'est-à-dire `calendarFor(null, …)` sur les calendriers que le serveur lit lui-même. **Le nom passé est toujours `null`** : jamais le nom de la personne qui reçoit (`counterpart_name`), jamais celui du compte du poste ; avec `null`, aucune personne locale ni portée n'est jamais choisie (`sameName`, `workcal-resolve.ts:49-52`).
+
+| Poste, cas | Calendrier | Origine dite | Base |
+|---|---|---|---|
+| **Chez le prêteur** (ligne `gave`) | Jours de l'**équipe** de ce poste (rythme daté, fermetures, jours travaillés quand même, fériés retenus) ; rien n'est réglé : lundi à vendredi, fériés de métropole | « jours de l’équipe » ou « lundi à vendredi, jours de départ » | [LU] Q1 (1) `:85` ; jamais les jours notés pour la personne qui reçoit, ni pour le prêteur |
+| **Chez l'emprunteur**, prêt adressé et repris (ligne `holds` + `lend`), copie lisible | Jours **portés par le prêt** : l'équipe du prêteur au jour du prêt ; ni les jours notés sur le poste de l'emprunteur (les siens compris), ni ceux des personnes portées par la copie | « jours du projet » | [LU] Q5 (a) `:180` (« y compris pour l'échéance du prêt ») ; règle de lecture de CAL-i (`read.ts:254`, `people: []`) |
+| Emprunteur, **copie illisible** | Aucun jour de travail : le compte reste en **jours du calendrier**, et la ligne le dit | « jours du calendrier » | [P] précédent CAL-e et références de CAL-h ; jamais les jours de l'emprunteur (CAL-i) |
+| Emprunteur, **prêt fait avant la mise à jour** (aucune copie) | Jours de l'**équipe du poste de l'emprunteur** (jamais ceux d'une personne) | « jours de l’équipe » ou « lundi à vendredi, jours de départ » | [LU] limite écrite par CAL-i (`read.ts:209`, guide 16 `:167`) ; essai qui la fige |
+| **Reprise sans accord** (`takeover`), y compris d'un prêt | Aucune échéance : la ligne n'a pas de date de fin | — | [LU] `take.ts:65-66`, `:107` ; le point (k) de CAL-i ne joue donc pas ici |
+| **Don définitif**, ligne fermée (rendu, repris, remplacé, donné à son tour) | Aucune échéance | — | [LU] `relay.ts:76` (`r.state === 'open'`) |
+
+- **Une personne n'est jamais nommée** pour un prêt : ni la règle des noms (PD-5), ni les jours d'une personne, ni D-60 (14) et D-114 n'entrent en jeu. Un essai le prouve sur les deux postes (cas « noms », étape 1b) : des jours notés pour Paul et pour Marie, chez Paul et dans la copie, ne changent aucun nombre. En espace d'équipe, `projectfile.relays` est refusé (`projectfile/index.ts:50-53` [LU]) : aucun lecteur partiel.
+- **Chaque poste garde sa date de fin** (« Prolonger » est propre au poste, guide 16 `:141-142`) et compte avec ses calendriers.
+- **La copie est un instantané du jour du prêt** (CAL-i, point (i)) : si le prêteur change les jours de son équipe après le prêt, les deux postes peuvent dire deux nombres différents jusqu'au prochain prêt. [À DIRE]
+
+#### Ce qui se compte : états, nombres et mots
+
+**États** (Q4 (a) : inchangés, comparaisons de dates).
+- `overdue` dès le lendemain de la date de fin ; `today` le jour même ; sinon `upcoming` ou `later`. « En retard » ne change pas de jour.
+
+**Nombres** (`days`), quand un calendrier est lu [LU Q4 (a) pour le retard ; P pour le reste] :
+- **retard** : jours de travail de l'intervalle ]date de fin, aujourd'hui], aujourd'hui compris (`countWorkdays(cal, lendemain de la date de fin, aujourd'hui)`, même compte que `reminderWork`, `compute.ts:59-60`) ; 0 tant qu'aucun jour de travail n'est passé. **Aucune borne de durée** : le retard se compte en jours de travail dès que la date de fin et aujourd'hui sont dans 2000 à 2999, comme `reminderWork` (au plus une dizaine de milliers de jours par ligne, puisque la date de fin est en 2000 ou après) ;
+- **jours restants** [P] : jours de travail de ]aujourd'hui, date de fin] (le `after` de CAL-e) ; `upcoming` si 3 au plus (`RELAY_LIMITS.soonDays`, constante propre au relais, inchangée), sinon `later`. Ce nombre n'est affiché nulle part (aucun lecteur de `days` hors du retard, [RELEVÉ] `grep`) ; il passe en jours de travail pour que `days` n'ait qu'une unité par ligne ;
+- **demi-journée** : compte 1 ([LU] Q6 (a) : 1 pour une alerte ; `countWorkdays` compte 1 dès une demi-journée, `workdays.ts:231-233`, `:265-271`).
+- Le contrat dit l'unité : `ProjectRelayView.due.counted?: 'workdays' | 'calendar'` (facultatif ; absent : jours du calendrier, ancien serveur).
+
+**Mots** [P, à ratifier ; les essais les comparent mot pour mot] : le serveur écrit toute la phrase dans `due.text` ; l'écran ne la recompose pas.
+- « En retard de 1 jour de travail (jours de l’équipe) », « En retard de 3 jours de travail (jours du projet) », « En retard de 2 jours de travail (lundi à vendredi, jours de départ) ».
+- « En retard » seul tant qu'aucun jour de travail n'est passé ([LU] Q4 (a), `:169`).
+- « À rendre aujourd’hui », « À rendre le 14/11/2026 » : inchangés quand le jour est travaillé.
+- Jours du calendrier (copie illisible, lecture en échec, date hors de 2000 à 2999) : « En retard de 4 jours (jours du calendrier) ».
+- Sans calendrier passé (ancien appelant, garde de F3B) : « En retard de 4 jours », inchangé.
+- Origines : les mots déjà employés pour les boutons, la charge et le planning (`automation-run.ts:124`, `finance/workload.ts:244-248`, `timeline-messages.ts:64-66` [LU]) ; « lundi à vendredi, jours de départ » sans parenthèse imbriquée.
+- **Apostrophe typographique ’ (U+2019) dans toutes les phrases** : « jours de l’équipe », « aujourd’hui », « jusqu’au », comme `relay-text.ts` et les mots repris ; aucune apostrophe droite (U+0027) dans une phrase rendue (essai).
+- Jamais « (s) », jamais « absence », jamais « relais », « paquet », « empreinte » (glossaire de `relay-text.ts:3-4`).
+
+**Exemples** (dates écrites en dur ; à recompter par la session et à écrire au journal) :
+- Q4 : prêt à rendre le vendredi 2026-08-07, lundi à vendredi : samedi 08 et dimanche 09 → « En retard » ; lundi 10 → 1 ; mardi 11 → 2. Code d'avant : 1, 2, 3, 4 jours.
+- Q1 : équipe fermée du jeudi 2026-08-06 au dimanche 09, fin le mercredi 05, vu le lundi 10 → 1.
+- Q7 : fin le mercredi 2027-05-05, vu le vendredi 07 → 1 avec l'Ascension du jeudi 06, 2 avec l'Ascension retirée pour 2027.
+- CAL-k : équipe en lundi à jeudi à partir du lundi 2031-09-08, fin le jeudi 11, vu le lundi 15 → 1 (2 sans le rythme daté).
+- Q6 : après-midi du lundi 2026-08-10 fermé, fin le vendredi 07, vu le mardi 11 → 2 (et non 1,5).
+- CAL-i (Q5) : Paul a coché Alsace-Moselle, Marie non ; fin le mardi 2030-12-24, vu le vendredi 27 → 1 chez Paul et chez Marie avec la copie ; 2 avec les seuls jours de Marie.
+
+#### Échéance posée un jour non travaillé
+
+- **La date n'est jamais déplacée** ([LU] Q4 (a)) : `judgeUntil` n'est pas touché ; le don et « Prolonger » gardent la date saisie, et l'offre du fichier aussi.
+- **L'écran le dit** [P sur la forme] : pour `upcoming`, `later` et `today`, quand la date de fin n'est pas travaillée pour le calendrier de la ligne, `due.text` ajoute « : tombe un jour non travaillé (‹origine›) ». Exemples : « À rendre le 08/08/2026 : tombe un jour non travaillé (jours de l’équipe) », « À rendre aujourd’hui : tombe un jour non travaillé (jours du projet) ». Rien n'est ajouté à un retard.
+- **Où** [P, À DIRE] : dans la liste « Prêts en cours » pour toute ligne ouverte ; dans le bandeau de la fiche à partir du jour de l'échéance seulement, comme aujourd'hui (`relay-messages.ts:99-100`). Rien dans le formulaire du don ni dans le message de résultat (Q4 (d) non retenue), rien dans la fenêtre de confirmation de F3B.
+
+#### Jours non lus et bornes
+
+- **Copie illisible** (`readCalendarOf` lève `carried_unreadable`, `read.ts:253`) ou **lecture en échec** : la ligne compte en jours du calendrier, `counted: 'calendar'`, et sa phrase le dit. Jamais une exception qui vide la liste ; jamais les jours de l'emprunteur. Le bandeau dit déjà la copie illisible (CAL-i, `relay-messages.ts:133`). [P]
+- **Date hors de 2000 à 2999** (`MIN_DATE`, `MAX_DATE`, `workdays.ts:19-20`), de la date de fin ou d'aujourd'hui : même repli, ligne par ligne, sans exception (la `RangeError` est attrapée, comme `reminderWork`, `compute.ts:56-66`). Une date de fin reçue d'un fichier n'est jugée que par `isRealDate` (`project-relay.ts:45`) : elle peut aller de l'an 0100 à l'an 9999. Une date des années 0001 à 0099 n'est pas une date réelle pour `isRealDate` : l'offre est lue comme un fichier ordinaire, et `relayDue` rend `{ state: 'none', days: 0 }` (inchangé).
+- **Bornes de calcul** [P] : une lecture des calendriers par projet distinct au plus par appel de `projectfile.relays` (cache local à l'appel). `countWorkdays` compte **jour par jour** (`workdays.ts:265-271` [LU]). Seul le compte des **jours restants**, jamais affiché, est borné : il n'est fait en jours de travail que jusqu'à 3 ans après aujourd'hui (`RELAY_LIMITS.maxYears`, la borne que `judgeUntil` pose déjà à la date de fin saisie sur le poste) ; au-delà (date reçue d'un fichier), `days` reste en jours du calendrier pour cette ligne (`counted: 'calendar'`), l'état est `later` et la phrase reste « À rendre le … » (« tombe un jour non travaillé » y est encore dit si la date est dans 2000 à 2999). **Le retard n'a aucune borne de durée** (ci-dessus). Essai borné, sans mesure de temps.
+- La garde « 3 ans au plus » de la date de fin reste en jours du calendrier ([LU] Q3 : « les durées de sécurité » ; `RELAY_LIMITS.maxYears`).
+
+#### Le serveur décide ; l'écran affiche
+
+- [P, appuyé sur LU] Le calcul reste où il est : dans `listRelays`, côté serveur (`relay.ts:76`, `:93`), avec le calendrier que le serveur résout lui-même (D-142, D-158). L'écran affiche `due.text` sans rien calculer et sans lire les jours de travail pour le prêt.
+- **`due` est construit champ par champ** dans `listRelays` : `{ state, days, ...(counted ? { counted } : {}), text }`, jamais par un spread de `RelayDue`. Les champs internes `off` et `origin` de `RelayDue` (qui servent à `dueText`) ne passent donc jamais dans la réponse : le contrat et `docs/CONTRACTS.md` restent vrais, et `ProjectRelayView` ne porte toujours aucune date neuve (`cal-pret-fuites.test.ts:385`, essai 7 de CAL-i). Un essai vérifie que les clés de `due` sont incluses dans `{ state, days, text, counted }`.
+- `projectfile.relays` garde son contrat strict `z.strictObject({})` (`contracts/api/projectfile.ts:358` [LU]) : un calendrier envoyé par l'écran est refusé, ce que `f3-relais-table.test.ts:107-109` prouve déjà (rejoué, aucun essai neuf en double).
+- Relecture : `useRelays` relit à chaque avis de changement (`use-relays.ts:9-19`, `hooks.ts:17-21` [LU], `refreshOn` par défaut vrai) ; un changement des jours de l'équipe est donc relu.
+- Lire n'écrit rien : aucun événement, empreinte de la base identique (essai témoin). Aucune lecture n'est ajoutée au tableau de bord ni à l'écran.
+- **Aucun « aujourd'hui » en UTC** : le serveur prend le jour local de son horloge (Demande 5) pour le don, « Prolonger », la liste et le garde ; les essais unitaires et d'intégration fixent `TZ=Europe/Paris` (précédents `tests/integration/cal-d-integration.test.ts:19-27` et `backup-schedule-echeances.test.ts:19-27`, processus par fichier, `pool: 'forks'`, `tests/helpers/config-essais.mts:55`) ; les e2e prennent le jour local (`isoToday`, `tests/e2e/app.ts:143-146`), jamais `toISOString().slice(0, 10)`.
+
+#### Ce qui ne change pas
+
+- `relay-guard.ts` [P] : le garde de F3B garde le compte du calendrier ; sa phrase ne dit aucun nombre et « il devait être rendu le … » commence le lendemain de l'échéance ([LU] Q4 (a)). `overdueDays` du refus reste en jours du calendrier (jamais affiché ; limite écrite).
+- `relayDue` sans calendrier rend exactement ce qu'il rend aujourd'hui : `tests/unit/f3-noyau-etats.test.ts:49-64` reste vrai sans retouche (l'ancienne fiche prévoyait de l'adapter : le calendrier facultatif l'évite).
+- `judgeUntil`, `isRealDate`, `canonicalRows`, les noms de fichier, l'offre, `bannerText`, `lentWindowText`, `endNoticeText`, les phrases de F3D, le champ `workdays` de CAL-i, le format du fichier : inchangés. Aucune table, aucune migration, aucun événement, aucune méthode neuve, aucune entrée de catalogue.
+- La date montrée d'un instant (« Donné à Marie le … », « Vous l’avez prêté le … », « Rendu à Paul le … ») est le jour UTC de `openedAt` ou de `closedAt` (`relay-text.ts:48`, `:63`, `relay-guard.ts:38`, `relay-messages.ts:67` [LU]) : constat voisin, **hors du lot** (Demande J1).
+
+#### Hors du lot : ORCH à l'intégration
+
+- **Phrases de transition (Q3, `:145`)** : avec CAL-j, **l'échéance du prêt passe en jours de travail ; seule la cadence des répétitions (« tous les N jours, semaines ou mois ») reste en jours du calendrier**, en attendant la question F2 au propriétaire (D-164). La transition **n'est pas close**. ORCH (Demande J2) :
+  - ajoute l'échéance des prêts à `TEAM_PHRASE` (`workdays-messages.ts:17`) et à la phrase de l'équipe du guide 13 (`:294`), en gardant une mention de ce qui reste en jours du calendrier (la cadence des répétitions) ;
+  - retire le prêt de ce qui reste en jours du calendrier dans le guide 04 (`:845` : « l'échéance d'un prêt et la cadence des cartes qui se répètent restent en jours du calendrier ») et l'ajoute au guide 13 « Limite actuelle » (`:263-266`), en gardant la cadence ;
+  - relit `ONLY_RECORDED_NOTE` (`people-workdays-messages.ts:12-13`) : un prêt ne compte jamais avec les jours d'une personne (Q1 (1)) ; aucun changement n'est attendu pour le prêt ;
+  - adapte les essais qui figent ces phrases : `tests/unit-web/cal-gestes-ecrans.test.ts:121-125`, `tests/unit-web/cal-jours-equipe-ecran.test.ts:40`, `tests/e2e/cal-jours-equipe.spec.ts`, `tests/unit/guide-cal-pret-jours.test.ts:34-36` [RELEVÉ].
+- `docs/CONTRACTS.md` : `relayDue` avec calendrier, `due.counted`, `todayOf` au jour local, extension de l'exception.
+- Inventaire de la fiche (ligne CAL-j, `:338`), `docs/STATUS.md`, registre.
+
+#### Points à dire au propriétaire avec la livraison (non bloquants ; propositions réversibles)
+
+- (a) Chez celui qui prête, l'échéance d'un prêt et son retard se comptent avec les **jours de l'équipe de son poste** (lecture de Q1 (1) : « un prêt … compte avec les jours de l'équipe ») ; chez celui qui tient le projet, avec les **jours portés par le prêt** (Q5 (a) : « y compris pour l'échéance du prêt ») ; jamais avec les jours d'une personne.
+- (b) La copie étant un instantané du jour du prêt, un changement des jours de l'équipe chez celui qui prête après le prêt peut faire dire **deux nombres différents** aux deux postes, jusqu'au prochain prêt. Chaque poste garde aussi sa propre date de fin (« Prolonger »).
+- (c) « En retard » sans nombre tant qu'aucun jour de travail n'est passé depuis la date de fin (prêt à rendre un vendredi, vu le samedi ou le dimanche) ; « En retard de 1 jour de travail » le lundi (exemple de Q4).
+- (d) « Tombe un jour non travaillé » est dit dans la liste « Prêts en cours », et dans le bandeau de la fiche à partir du jour de l'échéance seulement ; rien dans le formulaire du prêt (Q4 (d) non retenue) ni dans la fenêtre de confirmation ; la date n'est jamais déplacée.
+- (e) Quand les jours portés ne se lisent pas (copie illisible) ou pour une date hors de 2000 à 2999, le retard reste compté en **jours du calendrier**, et la ligne le dit ; jamais avec les jours de la personne qui tient le projet. Un prêt fait avant la mise à jour de CAL-i se compte avec les **jours de l'équipe du poste de l'emprunteur** (limite de CAL-i).
+- (f) La fenêtre de confirmation de celui qui a prêté ne dit aucun nombre : « il devait être rendu le … » dès le lendemain de l'échéance, comme avant.
+- (g) Demande 5 : « aujourd'hui » est désormais le jour de l'heure locale de l'ordinateur ; avant, entre minuit et 1 h (hiver) ou 2 h (été), une date de fin d'hier était acceptée et le retard était dit un jour trop tard.
+- (h) Avec CAL-j, l'échéance du prêt passe en jours de travail ; **seule la cadence des répétitions reste en jours du calendrier**, en attendant la question F2 ; restent aussi en jours du calendrier ceux que Q3 garde (dates, filtres de période, préparation de réunion, durées de phase et formules publiées, durées de sécurité). La phrase de transition reste donc à l'écran. Restent ouvertes hors de ce lot : la charge partagée d'un projet emprunté (I5), F2 de CAL-f (échéance calculée par le serveur pour un compte limité, cadence « tous les N jours de travail ») et la limite (h) de CAL-h.
+
+#### Relecture du lancement (D-181)
+
+Deux relecteurs, quatorze défauts (cinq du premier, R1-1 à R1-5 ; neuf du second, R2-1 à R2-9, dont trois doublons du premier), chacun revérifié dans le code de `/home/user/wt-g26` à `20dcb3cc` avant correction. Douze retenus, R2-1 retenu en partie, R2-4 retenu avec une correction plus étroite.
+
+- **R1-1 (moyenne) « Fin de la transition » fausse : la cadence des répétitions reste en jours du calendrier** — **retenu.** Vérifié : D-164 garde la cadence en jours du calendrier pour toutes les répétitions ; F2 ouverte (`:2807`) ; guide 04 `:845` (et non `:844`) : « l'échéance d'un prêt et la cadence des cartes qui se répètent restent en jours du calendrier » ; Q3 `:145`. Correction : « Hors du lot », point (h) et Demande J2 disent que seule la cadence reste en jours du calendrier et que la transition n'est pas close ; J2 ajoute le prêt aux phrases sans les clore et cite les quatre essais qui les figent ; référence `:845`.
+- **R1-2 (basse) Plafond de 3 ans qui fait passer un retard en jours du calendrier** — **retenu.** Vérifié : `reminderWork` ne borne qu'à 2000-2999 (`compute.ts:56`) ; la date de fin est en 2000 ou après, donc au plus une dizaine de milliers de jours comptés par ligne ; `countWorkdays` jour par jour (`workdays.ts:265-271`). Correction : le retard n'a aucune borne de durée ; seul le compte des jours restants, jamais affiché, est borné à 3 ans (`addYears(today, maxYears)`) ; essai inverse « retard long, toujours en jours de travail » (1099 jours de travail, calendrier sept jours sur sept) et essais des jours restants à 3 ans et 3 ans plus un jour.
+- **R1-3 (basse) Apostrophe droite dans « jours de l'équipe »** — **retenu.** Vérifié : U+2019 dans `finance/workload.ts:246`, `timeline-messages.ts:66`, `automation-run.ts:124`, `relay-text.ts:26`, `:50-51`, `cal-echeance-repetee-jours.spec.ts:39`. Correction : « jours de l’équipe » (U+2019) dans toutes les phrases et tous les attendus ; assertion « aucune U+0027 dans une phrase rendue » dans l'essai unitaire de `dueText` et dans l'essai du guide.
+- **R1-4 (basse) Champs `off` et `origin` passés dans la réponse sans être au contrat** — **retenu.** Vérifié : `relay.ts:93` (`{ ...due, text }`), contrat `projectfile.ts:236` sans ces champs, assertions en `toMatchObject` (`f3-relais-table.test.ts:100-102`, `f3-rendre.test.ts:174-176`). Correction : `due` construit champ par champ dans `listRelays` ; essai « clés de `due` incluses dans `{ state, days, text, counted }` » ; constat lié : `cal-pret-fuites.test.ts:385` (aucune date dans la réponse) reste vrai.
+- **R1-5 (basse) Essai du calendrier de l'e2e : parenthèse fausse, aucun férié à J+1 ou J+3** — **retenu.** Vérifié : J = 25 décembre donne J+2 = 27 décembre, même année ; lundi de Pâques 2031 = 14 avril (calcul de Pâques : 13 avril 2031) ; 8 mai 2031 = jeudi. Correction : J = 2031-12-29, 2031-12-31, vendredi 2031-04-11 et lundi 2031-05-05 ajoutés aux sept jours, J+1 et J+3 attendus travaillés ; le 25 décembre et sa parenthèse retirés ; la fonction est nommée et placée (`tests/e2e/helpers/cal-pret-calendrier.ts`, importable par vitest).
+- **R2-1 (moyenne) L'e2e neuf dépend du jour réel à minuit (« Bureau » prêté jusqu'à J)** — **retenu en partie.** Vérifié : `judgeUntil` refuse une date de fin passée (`project-relay.ts:165`) et, après la Demande 5, juge au jour local ; aucun e2e existant ne prend J comme date de fin (`cal-pret-jours` de J+1 à J+20, `f3-*` à J+5 et plus). Correction : garde de minuit (attente bornée avant de calculer J, contrôle de `isoToday()` avant chaque assertion qui dépend d'« aujourd'hui », message explicite, limite écrite, borne revue d'après la durée relevée à l'étape 0). **Écarté** : la remarque sur la Demande 13 ; D-142 l'écrit « horloge e2e non retenue » (`:384`), et la fiche cite maintenant D-142.
+- **R2-2 (moyenne) Aucun essai ne prouve qu'un prêt ne compte jamais avec les jours d'une personne** — **retenu.** Vérifié : `sameName` ne rapproche jamais un nom `null` (`workcal-resolve.ts:49-52`) ; chez Marie, `people: []` (`read.ts:254`) masque un nom local mais pas une personne portée par la copie (`workcal-resolve.ts:147`) ; aucun cas de la v1 n'avait de jours notés pour une personne. Correction : cas « noms » (Paul et Marie nommés dans le projet, absents le mardi 11 chez Paul et donc dans la copie : 1 sur les deux postes) et cas « prêt d'avant la mise à jour » avec Marie et « Paul » notés absents chez Marie (équipe de Marie : 1 puis 2) ; tableau et point (e) : « jours de l'équipe du poste de l'emprunteur ».
+- **R2-3 (basse) Borne « fin 0001-01-01 » attendue en `counted: 'calendar'` ; affirmation fausse sur `isRealDate`** — **retenu.** Vérifié : `isRealDate` (`project-relay.ts:26-32`) rend faux pour 0001 à 0099 (`Date.UTC` les lit comme 1900 à 1999) ; `relayDue` rend alors `{ state: 'none', days: 0 }` (`:178`). Correction : repli essayé sur `0999-12-31` et `1999-12-30` ; `0001-01-01` attendu `{ state: 'none', days: 0 }` (témoin) ; « de l'an 0100 à l'an 9999 ».
+- **R2-4 (basse) Calendrier « sur les deux postes avant le don » impossible dans la liste fermée** — **retenu, correction plus étroite.** Vérifié : `f3-relais-projet.spec.ts` crée l'espace de Marie après le don (`:122-160`), `f3b-fin-de-pret.spec.ts` aussi (`:102-112`) ; chez Marie la ligne compte avec la copie. Correction : calendrier posé sur le seul poste de Paul, après `ensureTestVault` (`:123`), sans déplacer d'étape ; `f3b-fin-de-pret.spec.ts` n'a aucune assertion d'échéance (seulement `until` au don, `:97-108`) : il n'est plus réécrit, il est rejoué.
+- **R2-5 (basse) Essais verts avant le code non marqués témoins** — **retenu.** Vérifié : `take.ts:65-66`, `:107` (aucune date de fin pour `takeover` et `transfer`) ; `f3-relais-table.test.ts:107-109` (et non `:104-106`) refuse déjà un paramètre en trop ; `overdueDays` reste en jours du calendrier (`relay-guard.ts:40`). Correction : chaque cas marqué « rouge attendu » ou « [témoin : vert avant et après] », « Prolonger » rendu rouge par `counted`, journal « N rouges sur M, témoins nommés » (précédent CAL-f) ; le cas du contrat, doublon de `f3-relais-table`, est retiré.
+- **R2-6 (basse) Champs `off` et `origin` dans la réponse** — **retenu**, doublon de R1-4, même correction.
+- **R2-7 (basse) Borne de 3 ans sur le retard** — **retenu**, doublon de R1-2, même correction ; le repli restant (jours restants à plus de 3 ans) n'est jamais affiché et n'est pas un point à dire.
+- **R2-8 (basse) Apostrophe droite dans les phrases comparées mot pour mot** — **retenu**, doublon de R1-3, même correction.
+- **R2-9 (basse) Condition « Demande 5 intégrée avant CAL-j » restée écrite** — **retenu.** Vérifié : `:338`, `:384`, `:784`, `:1851`, `:2133`, `:2145`, `:2760`. Correction : D-181 lève la condition (la Demande 5 est l'étape 1a) ; le commit de lancement marque `:784`, `:1851`, `:2145` et `:2760` ; `:338` et `:2133` sont réécrits par les reports ; l'étape 0 (point 3) cite la levée au journal au lieu de s'arrêter.
+
+**Constats de cette relecture, pour ORCH** (hors des quatorze défauts) : les essais qui figent les phrases de transition (`cal-gestes-ecrans.test.ts:121-125`, `cal-jours-equipe-ecran.test.ts:40`, `cal-jours-equipe.spec.ts`, `guide-cal-pret-jours.test.ts:34-36`) entrent dans la Demande J2 ; `ONLY_RECORDED_NOTE` ne parle que des jours d'une personne, qu'un prêt n'utilise jamais : J2 la relit sans la changer pour le prêt ; la phrase de l'équipe du guide 13 est à `:294`.
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -2128,11 +2326,135 @@ Tout autre essai rendu rouge est relevé au journal et donne lieu à une Demande
 
 Limites de la preuve : l'e2e n'est pas rejoué à une autre date système (`faketime` absent). Rien sous Windows (D-62). Le poste ancien est simulé par un registre de modules réduit, pas par un build d'avant (comme K1).
 
-### Lot CAL-j : échéance du prêt en jours de travail (8 à 15 $ [H])
+### Lot CAL-j : échéance du prêt en jours de travail (13 à 24 $ [H])
 
-- **Dépend de** : CAL-b ; F3D intégré ; la Demande 5 (`todayOf`) corrigée et intégrée. **Bloqué par** : Q3, Q4, Q5.
-- **Champ** : `project-relay.ts:169-175`, `relay-text.ts:27`, `relay-guard.ts:33`, `projectfile/relay.ts:72` (`listRelays`), exception de lecture dans `check-boundaries.mjs`.
-- **Essais** : `f3-noyau-etats.test.ts:50-55` [RELEVÉ] adapté ; e2e `f3-relais-projet.spec.ts:103` et `f3b-fin-de-pret.spec.ts:79` réécrits avec un calendrier explicite ; e2e complet.
+**Dépendances.**
+- **Dépend de** : CAL-b (lecteur unique), CAL-k et CAL-r (rythmes datés), CAL-i intégré et D-180 clos ; F3D intégré.
+- **Bloqué par** : aucune question (Q1, Q3, Q4, Q5, Q6 répondues, D-136). La condition « Demande 5 intégrée avant CAL-j » est levée par D-181 : la Demande 5 est l'étape 1a de ce lot.
+- **Part** : sous D-181, seul lot CAL actif.
+- **UC visés** : UC-42 (prêt d'un projet) et UC-15 (retards), à ne dire « couverts » qu'une fois les essais passés sur le produit assemblé.
+
+**Règles.**
+- Les règles sont celles de « Décisions d'ORCH avant CAL-j » ci-dessus ; elles priment.
+- Les fichiers sont ceux du bloc « CAL-j » de « Fichiers attribués ».
+- Règle des essais commune : horloge figée et `TZ=Europe/Paris` en unitaire et en intégration, dates écrites en dur ; e2e au jour réel avec un calendrier explicite, construit par une fonction pure (`tests/e2e/helpers/cal-pret-calendrier.ts`) essayée en unitaire pour les sept jours de la semaine et pour les jours où un férié tombe à J+1 ou J+3 ; l'attendu est écrit d'après le calendrier posé, jamais recalculé par la fonction essayée.
+- Chaque essai neuf est marqué « rouge attendu » ou « [témoin : vert avant et après] » ; le journal écrit « N rouges sur M, témoins nommés » par fichier (précédent CAL-f). Un témoin n'est jamais forcé au rouge.
+
+#### Étape 0 : une ligne de journal par point, aucun code
+
+1. **Tête.** `git fetch --all --prune` ; `git rev-parse HEAD` (à citer) ; `git log --oneline -30`. Sur cette tête : D-180 clos (CAL-i intégré, H1, I3, I4, correctifs) et le commit de lancement D-181. Sinon, STOP.
+2. **Registre.** Lignes `CAL-JOURS-DE-TRAVAIL` et `CAL.pret-echeance` présentes (ORCH). Sinon, STOP.
+3. **Décisions relues.** D-132, D-136 (Q1, Q3, Q4 (a), Q5 (a), Q6 (a)), D-142, D-158, D-160, D-162, D-164, D-172, D-177, D-180, D-181. La condition « Demande 5 intégrée avant CAL-j » (`:338`, `:384`, `:784`, `:1851`, `:2145`, `:2760`) est levée par D-181 : citer au journal la phrase de D-181 qui la lève. Si elle manque, ou si une réponse manque : STOP.
+4. **Chevauchements.** `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` : 0 bloquant.
+5. **Branches non intégrées (P-8).** `git log --all -S` et `git grep` sur les branches non intégrées : `todayOf`, `relayDue`, `dueText`, `En retard de`, `soonDays`, `clockNow` dans `projectfile/` ; tout commit hors de `HEAD` sur `src/backend/modules/projectfile/relay.ts`, `src/backend/modules/projectfile/lent-guard.ts`, `src/core/domain/project-relay.ts`, `src/core/domain/relay-text.ts`, `src/core/domain/relay-guard.ts`, `src/core/contracts/project-relay.ts`, `src/core/contracts/api/projectfile.ts`, `docs/guide/16-partage-de-projet.md`, `tests/e2e/f3-relais-projet.spec.ts`, `tests/integration/f3-relais-table.test.ts`. Relevé de la rédaction à `20dcb3cc` : aucun, sur 129 branches.
+6. **Liste fermée** : bloc « CAL-j », par chemin complet. Noms importés relus avec leur signature : `readCalendarOf(db, name, { asOf, projectId })` (`workcal/read.ts:261`), `ResolvedCalendar` (`workcal-resolve.ts:34`), `countWorkdays`, `isWorkday`, `MIN_DATE`, `MAX_DATE` (`workdays.ts:19-20`, `:236`, `:265`), `toIsoDate`, `addDays` (`dates.ts:13`, `:32`), `session.clockNow()` (`session.ts:186`), `plural` (`text.ts:42`), `frenchHolidays` (`public-holidays.ts:82`). Vérifier que l'exception étendue par ORCH est présente et qu'elle est **la seule** entrée `projectfile/relay.ts → workcal/read.ts` (`exceptionAllows` ne lit que la première, `check-boundaries.mjs:65-66`). Vérifier qu'aucun essai ni contrôle n'interdit à un essai unitaire d'importer `tests/e2e/helpers/` (le contrôle des frontières ne lit que `src`, `check-boundaries.mjs:7`) [À VÉRIFIER].
+7. **Annonces P-6 lues** (sans annonce lue, le fichier n'est pas écrit) : COORD (F3, F3B, F3D clos ; `relay.ts`, `project-relay.ts`, `relay-text.ts`, contrats `project-relay.ts` et `api/projectfile.ts`, `f3-relais-table.test.ts`, e2e `f3-relais-projet`, `tests/e2e/helpers/cal-pret-calendrier.ts`, effet de la Demande 5 sur `lent-guard.ts`) ; S (guide 16).
+8. **Listes énumérées**, valeur d'avant au journal : `access.test.ts:178` (plafond 85), `RECOVERY_FIELDS`, `EXCEPTIONS` et `BY_SERVICE` de `f3b-garde-inventaire`, `migrations-frozen`, `f1a-sans-migration`, lectures de `m1-mots-refus.spec.ts:165` : inchangées (aucune méthode, table ni lecture neuve). Relever par `grep` **toutes** les assertions sur `projectfile.relays` et `due` et les recompter avec le calendrier de départ. Relevé de la rédaction [RELEVÉ] : appelants de `projectfile.relays` dans `cal-pret-jours`, `cal-pret-fuites`, `t11-ouverture`, `t9-export-api`, `t9-copie-pret`, `t12-echeances-pret`, `t12-echeances-sans-effet`, `f3d-retour-lecture-seule`, `f3-rendre`, `f3-relais-table`, `f3-donner`, `f3-gardes-usage`, `f3-sans-regression`, `f3b-fin-sans-effet`, `f3b-fin-api`, `f1b-cle` (intégration), `corr-t12-reprise` (unit-web), `f3b-fin-de-pret` (e2e) ; assertions sur `due` : `tests/integration/f3-relais-table.test.ts:100`, `:102` ; `tests/integration/f3-rendre.test.ts:174`, `:176` ; `tests/integration/f3b-garde-api.test.ts:46`, `:222` ; `tests/unit/f3b-noyau-garde.test.ts:19-26` ; `tests/unit/f3-noyau-etats.test.ts:49-64` ; `tests/integration/cal-pret-fuites.test.ts:385` (aucune date dans la réponse). Attendu : seules `f3-relais-table.test.ts:100` (`days` 3 → 1 : vendredi 2026-10-30, fin lundi 11-02) et `:102` (texte) deviennent fausses ; `f3-rendre.test.ts:174` (`later`, texte) et `:176` (`overdue`, 3 : mercredi 2, jeudi 3, vendredi 4 décembre) restent vraies ; `cal-pret-fuites.test.ts:385` reste vrai (`due` construit champ par champ).
+9. **E2e au jour réel** : `inDays` en jour **UTC** (`toISOString().slice(0, 10)`) dans `f3-relais-projet.spec.ts:103`, `f3b-fin-de-pret.spec.ts:79`, `f3b-pret-confirmation.spec.ts`, `f1b-signature-fichier.spec.ts`, `f3d-retour-lecture-seule.spec.ts` [RELEVÉ] ; tous à 5 jours ou plus, donc encore acceptés après la Demande 5. Bandeau et liste vérifiés par `toContainText` : aucune assertion ne lit « En retard de » ni « À rendre le » [RELEVÉ `grep`]. Seul `f3-relais-projet.spec.ts` est réécrit (une assertion neuve sur l'échéance) ; `f3b-fin-de-pret.spec.ts` n'a aucune assertion d'échéance : rejoué sans retouche.
+10. **Fichiers communs** : `check-boundaries.mjs` (écrit par ORCH), `docs/CONTRACTS.md` (ORCH) ; aucun autre écrivain actif de `contracts/api/projectfile.ts`, du guide 16 ni de `tests/e2e/helpers/` [À VÉRIFIER].
+11. **Points propres au lot.**
+    - Fuseau du conteneur (`date +%Z`, `echo $TZ`) et présence de `faketime` (absent aux lots précédents).
+    - Essais qui fixent une horloge entre 22:00Z et 23:59Z et appellent `projectfile.give`, `projectfile.extend`, `projectfile.relays` ou une écriture gardée par F3B : relevés au journal (leur jour change si le processus est à Paris). Relevé de la rédaction : aucun dans `f3*`, `f3b*`, `f3d*`, `cal-pret*`, `partage*` [RELEVÉ].
+    - Faux `WorkspaceSession` des essais qui atteignent `todayOf` sans `clockNow` : relevés (`grep`) ; tout cas trouvé est une Demande, jamais une retouche silencieuse.
+    - Relire la raison de fermeture d'une ligne `holds` après « Rendre » et `heldByLend` (`read.ts:198-202`) : une ligne `holds` + `lend` **ouverte** est la plus récente.
+    - Durée relevée de `cal-pret-jours.spec.ts` au dernier e2e complet (journal de D-180) : elle sert à borner la garde de minuit de l'e2e neuf.
+
+#### Étape 1a : Demande 5, rouge d'abord, avant tout autre code
+
+Fichier neuf : `tests/integration/cal-pret-aujourdhui.test.ts` (vrais modules, deux postes, horloge injectée par poste, montage `relayKit` de `tests/integration/f3-montage.ts`). `process.env.TZ = 'Europe/Paris'` fixé en tête du fichier et dans `beforeAll`, rétabli dans `afterAll` (précédent `backup-schedule-echeances.test.ts:19-27`).
+
+Essais nommés, un `it` chacun ; rouge attendu entre crochets :
+0. « précondition : le processus compte à l'heure de Paris » — `new Date('2026-07-01T22:30:00.000Z').getDate()` vaut 2. [témoin : vert avant et après ; sans lui, les rouges ne prouvent rien]
+1. « à 00:30 heure de Paris le 2 juillet 2026, le jour du poste est le 2 juillet » — horloge `2026-07-01T22:30:00.000Z`, `todayOf(session)` vaut `2026-07-02`. [rend `2026-07-01`]
+2. « à 00:30 heure de Paris le 2 décembre 2026 (heure d'hiver), le jour du poste est le 2 décembre » — horloge `2026-12-01T23:30:00.000Z`. [rend `2026-12-01`]
+3. « à 23:30 heure de Paris le 1er juillet, le jour du poste reste le 1er juillet » — horloge `2026-07-01T21:30:00.000Z`. [témoin : vert avant et après]
+4. « à 00:30 le 2 juillet, une date de fin d'hier est refusée par le don, et rien n'est écrit » — `projectfile.give` avec `until: '2026-07-01'` : `date_invalid`, empreinte de la base et dossier partagé identiques. [accepté]
+5. « à 00:30 le 2 juillet, une date de fin d'aujourd'hui est acceptée et la liste dit « À rendre aujourd’hui » » — `until: '2026-07-02'` (jeudi, travaillé) : `due` vaut `{ state: 'today', text: 'À rendre aujourd’hui' }`. [`upcoming`, « À rendre le 02/07/2026 »]
+6. « le lendemain de l'échéance à 00:30, la liste dit le retard » — don à `2026-07-01T08:00:00.000Z` avec `until: '2026-07-01'` (mercredi), puis horloge `2026-07-01T22:30:00.000Z` : `due` vaut `{ state: 'overdue', days: 1 }` chez Paul. [`today`] L'assertion ne lit pas le texte : il change à l'étape 2 ; `days` vaut 1 en jours du calendrier comme en jours de travail (jeudi).
+7. « à 00:30 le 2 juillet, « Prolonger » refuse une date d'hier » — `projectfile.extend` avec `until: '2026-07-01'` : `date_invalid`. [accepté]
+8. « le lendemain de l'échéance à 00:30, la confirmation de celui qui a prêté dit le retard » — même montage que 6 ; une écriture de Paul dans le projet est refusée (`lent_confirmation_required`) avec `overdueDays: 1`, et `lentWindowText` sur ces détails contient « il devait être rendu le 01/07/2026 ». [`overdueDays: 0`, « jusqu’au 01/07/2026 »]
+9. « chez Marie aussi : le lendemain de l'échéance à 00:30, sa ligne dit le retard » — Marie reprend le prêt (adressé), horloge de Marie à `2026-07-01T22:30:00.000Z` : `due.state` vaut `overdue`. [`today`]
+
+Puis, dans l'ordre : rouges constatés au journal (raison de chaque rouge ; « 7 rouges sur 9, témoins 0 et 3 »), commités et poussés ; correctif de `todayOf` (`relay.ts:62-65`, import de `toIsoDate`) ; vert constaté ; rejouer `f3`, `f3b-`, `f3d-`, `f1b-`, `f2-`, `cal-pret-`, `t12-echeances-pret` ; tout autre rouge est relevé au journal et donne une Demande.
+
+#### Étape 1b : rouges de CAL-j, constatés et commités avant le code
+
+Données : dates écrites en dur, `TZ=Europe/Paris`, horloge injectée ; les nombres sont recomptés par la session et écrits au journal. Toutes les phrases attendues portent l'apostrophe typographique ’ (U+2019), jamais l'apostrophe droite.
+
+1. **`tests/unit/cal-pret-echeance.test.ts`** (neuf, domaine pur). Rouge attendu : `relayDue` ignore le calendrier, `dueText` ne connaît ni « jour de travail » ni « tombe un jour non travaillé », et le module `tests/e2e/helpers/cal-pret-calendrier.ts` n'existe pas.
+   - Q4 : fin vendredi 2026-08-07, lundi à vendredi : samedi 08 et dimanche 09 → `{ state: 'overdue', days: 0, counted: 'workdays' }`, « En retard » ; lundi 10 → 1, « En retard de 1 jour de travail (jours de l’équipe) » ; mardi 11 → 2, « En retard de 2 jours de travail (jours de l’équipe) ».
+   - Q1 (fermeture), Q7 (Ascension 2027, gardée puis retirée), CAL-k (rythme daté 2031), Q6 (demi-journée : 2) : les exemples des décisions.
+   - Jours restants : vendredi 2026-10-30 → fin lundi 11-02 : `upcoming`, 1 ; mercredi 11-04 : `upcoming`, 3 ; jeudi 11-05 : `later`, 4.
+   - Fin le samedi 2026-08-08 : vendredi 07 → `upcoming`, 0, « À rendre le 08/08/2026 : tombe un jour non travaillé (jours de l’équipe) » ; samedi 08 → « À rendre aujourd’hui : tombe un jour non travaillé (jours de l’équipe) » ; lundi 10 → « En retard de 1 jour de travail (jours de l’équipe) ».
+   - Les trois origines (équipe, projet, départ) et leurs mots exacts ; aucun « (s) » ; jamais « absence » ; **aucune apostrophe droite (U+0027) dans aucune phrase rendue par `dueText`** (assertion ajoutée au même `it`).
+   - Jours non lus (`null`) → `counted: 'calendar'`, « En retard de 4 jours (jours du calendrier) » pour fin 2026-08-07 vue le 11.
+   - Bornes :
+     - fin `3026-08-10` vue le 2026-08-11 → `later`, `counted: 'calendar'`, « À rendre le 10/08/3026 », aucune exception ;
+     - fin `1999-12-30` vue le 2000-01-03 → `overdue`, 4, `counted: 'calendar'`, « En retard de 4 jours (jours du calendrier) » ;
+     - fin `0999-12-31` vue le 2026-08-11 (date réelle pour `isRealDate`, hors de 2000 à 2999) → `overdue`, `counted: 'calendar'`, aucune exception ;
+     - fin `0001-01-01` → `{ state: 'none', days: 0 }`, sans `counted` (`isRealDate` faux) [témoin : vert avant et après] ;
+     - **retard long, toujours en jours de travail** : calendrier sept jours sur sept sans férié (`createWorkCalendar({ weekdays: [1, 2, 3, 4, 5, 6, 7] })`), fin 2026-08-07 vue le 2029-08-10 → `{ state: 'overdue', days: 1099, counted: 'workdays' }`, « En retard de 1099 jours de travail (jours de l’équipe) », jamais « jours du calendrier » ;
+     - jours restants au-delà de 3 ans : même calendrier, vu le 2026-08-11 : fin 2029-08-11 → `later`, 1096, `counted: 'workdays'` ; fin 2029-08-12 → `later`, 1097, `counted: 'calendar'`, « À rendre le 12/08/2029 ».
+   - Sans calendrier : résultat identique au code d'avant (`toEqual` sur les cas de `f3-noyau-etats.test.ts:50-57`, sans champ ajouté). [témoin : vert avant et après]
+   - Garde de F3B inchangé : fin vendredi 2026-08-07, aujourd'hui samedi 08 → `lentVerdict(…).overdueDays` vaut 1, et `lentWindowText` dit « il devait être rendu le 07/08/2026 ». [témoin : vert avant et après]
+   - Aucune lecture de l'horloge (`Date.now` et `new Date()` sans argument espionnés : aucun appel). [témoin : vert avant et après]
+   - **Calendrier de l'e2e** (`pretCalendars(J)` de `tests/e2e/helpers/cal-pret-calendrier.ts` : paramètres de `workcal.setTeam` de Paul, sept jours sur sept, fériés de métropole retirés pour y−1, y et y+1 où y est l'année de J, fermé à J et à J+2 ; de Marie, même chose sans fermeture), converti en calendrier par `calendarFor(null, …)` et lu par `isWorkday` : chez Paul, J et J+2 non travaillés, J+1 et J+3 travaillés ; chez Marie, J à J+3 travaillés. Pour J = chacun des sept jours du lundi 2031-03-10 au dimanche 2031-03-16 ; J = 2031-12-29 (J+3 = 1er janvier 2032) ; J = 2031-12-31 (J+1 = 1er janvier 2032) ; J = vendredi 2031-04-11 (J+3 = lundi de Pâques 2031-04-14) ; J = lundi 2031-05-05 (J+3 = 8 mai). Une construction qui oublie les fériés de l'année suivante, ou ceux de l'année de J, échoue.
+2. **`tests/integration/cal-pret-echeance-serveur.test.ts`** (neuf ; deux postes, Paul et Marie, Léa quand il le faut ; vrais modules). Rouge attendu : la liste compte en jours du calendrier.
+   - **Chez Paul** : équipe lundi à vendredi (`workcal.setTeam` sans `rhythms`), fermée le lundi 2026-08-10 ; prêt à Marie jusqu'au vendredi 07 (don le lundi 03) : samedi 08, dimanche 09 et lundi 10 → « En retard » ; mardi 11 → 1 ; mercredi 12 → 2.
+   - **Paul sans réglage** : lundi 10 → « En retard de 1 jour de travail (lundi à vendredi, jours de départ) ».
+   - **Chez Marie, copie lisible** : mêmes nombres que Paul, « (jours du projet) » ; l'équipe de Marie (lundi à vendredi, sans fermeture) donnerait 2 le mardi 11.
+   - **Noms : un prêt ne compte jamais avec les jours d'une personne** (même équipe de Paul ; avant le prêt, « Paul » et « Marie » sont nommés responsables de deux éléments du projet, et Paul note des jours pour « Paul » (le nom de son compte) et pour « Marie » (sans compte), non travaillés le mardi 11 ; la copie porte donc ces deux personnes) : le mardi 11, la ligne de Paul dit « En retard de 1 jour de travail (jours de l’équipe) » et celle de Marie « En retard de 1 jour de travail (jours du projet) ». Une mise en œuvre qui passerait `counterpart_name` ou le nom du compte du poste dirait « En retard » sur l'un des deux postes.
+   - **Marie a noté ses propres jours** (« Mes jours de travail », ne travaille pas le mardi 11) : rien ne change pour ce prêt (« y compris pour l'échéance du prêt »).
+   - **Instantané** : Paul ferme le mardi 11 après le prêt ; mercredi 12 : 1 chez Paul, 2 chez Marie (point à dire).
+   - **Alsace-Moselle** (exemple de CAL-i) : fin mardi 2030-12-24, vu le vendredi 27 : 1 chez Paul, 1 chez Marie avec la copie, 2 sans.
+   - **Copie illisible** (ligne de `workcal_project_copies` forgée en base) : `counted: 'calendar'`, « En retard de 4 jours (jours du calendrier) », aucune exception ; `workdays: 'unreadable'` inchangé.
+   - **Prêt d'avant la mise à jour** (copie retirée en base, ligne `holds` gardée ; chez Marie, Marie notée absente le mardi 11 et « Paul » noté absent le mardi 11) : Marie compte avec l'équipe de son poste, lundi 10 → 1, mardi 11 → 2, « (jours de l’équipe) » (limite figée ; une personne n'y sert jamais).
+   - **Date de fin un samedi** (`until: '2026-08-08'`) : acceptée telle quelle ; `until_date` du poste et `until` de l'offre du fichier valent `2026-08-08` [témoin : vert avant et après] ; « tombe un jour non travaillé » chez Paul et chez Marie [rouge].
+   - **Prolonger** : Marie prolonge au jeudi 2026-08-13 le mardi 11 → `{ state: 'upcoming', days: 2, counted: 'workdays', text: 'À rendre le 13/08/2026' }` [rouge par `counted`] ; la ligne de Paul garde sa date et dit « En retard de 1 jour de travail (jours de l’équipe) » [rouge].
+   - **Reprise sans accord** par Léa (prêt adressé à Marie, motif) : `due.state` vaut `none` chez Léa. **Rendre** : la ligne de Marie fermée, `none`. [témoin : vert avant et après]
+   - **Bornes** : `until_date` de Paul forcé en base à `3026-08-10` puis à `1999-12-30` : aucune exception, `counted: 'calendar'`, les autres lignes jugées [rouge par `counted`].
+   - **Forme de la réponse** : pour chaque ligne, les clés de `due` sont incluses dans `{ state, days, text, counted }` (jamais `off` ni `origin`), et `JSON.stringify` de la réponse ne contient aucune date de la copie [témoin pour la seconde partie, vert avant et après ; la première est rouge si `counted` manque à une ligne ouverte comptée].
+   - **Lire n'écrit rien** : aucun événement, empreinte de la base identique avant et après trois appels. [témoin : vert avant et après]
+   - **Garde de F3B** : une écriture de Paul le lundi 10 donne `overdueDays: 3` (jours du calendrier, inchangé). [témoin : vert avant et après]
+   - Le refus d'un paramètre en trop n'est pas réécrit : `f3-relais-table.test.ts:107-109` le prouve déjà (rejoué).
+3. **`tests/unit/guide-cal-pret-echeance.test.ts`** (neuf). Rouge attendu : le guide 16 dit « En retard de 3 jours » sans « de travail ».
+   - le guide dit « En retard de 3 jours de travail », « En retard » sans nombre, « tombe un jour non travaillé » et « la date n’est jamais déplacée » ;
+   - la section « Jours de travail portés par un prêt » cite l'échéance du prêt **dans une phrase à part**, sans toucher les phrases gardées par `guide-cal-pret-jours.test.ts:43-48` ; aucune clé technique ni accent grave dans la section (`:49-52`) ;
+   - aucune apostrophe droite dans les phrases d'écran citées par le guide.
+4. **`tests/e2e/cal-pret-echeance.spec.ts`** (neuf ; jour réel J, `isoToday` ; écran de 1280×813 ; clavier seul pour « Prolonger », focus rendu ; calendriers posés par `pretCalendars(J)`).
+   - **Garde de minuit** [P] : au début de l'essai, si l'heure locale est à 10 minutes ou moins de minuit, attendre minuit plus 5 secondes avant de calculer J (attente bornée à 10 minutes, comprise dans `test.setTimeout`, porté à 480 000 + 600 000 ms) ; avant le don de « Bureau » et avant chaque assertion qui dépend d'« aujourd'hui », vérifier que `isoToday()` vaut toujours J, sinon échec avec le message « minuit franchi pendant l'essai : rejouer ». Limite écrite. Si la durée relevée à l'étape 0 dépasse 10 minutes, la borne est portée à cette durée et le journal le dit.
+   - Calendriers posés : Paul : sept jours sur sept (`workcal.setTeam` sans `rhythms`), fériés retirés pour y−1, y et y+1, équipe fermée à J et à J+2 ; Marie : sept jours sur sept, fériés retirés, aucune fermeture, aucun jour noté pour elle-même.
+   - Paul prête « Déménagement » à Marie jusqu'à J+2, et « Bureau » jusqu'à J.
+   - Chez Paul, liste « Prêts et dons de ce poste » : « À rendre le ‹J+2› : tombe un jour non travaillé (jours de l’équipe) » et « À rendre aujourd’hui : tombe un jour non travaillé (jours de l’équipe) » ; bandeau de « Bureau » : « Chez Marie jusqu’au ‹J›. À rendre aujourd’hui : tombe un jour non travaillé (jours de l’équipe) ».
+   - Marie reprend les deux : mêmes phrases avec « (jours du projet) » ; avec ses seuls jours, J et J+2 seraient travaillés et la phrase absente.
+   - Marie prolonge « Déménagement » à J+3, au clavier : sa ligne dit « À rendre le ‹J+3› » sans « tombe un jour non travaillé » ; la ligne de Paul garde J+2.
+   - Rouge constaté **avant le code** sur le build de la tête après l'étape 1a (arbre de travail séparé, `node scripts/build.mjs`) : la phrase « tombe un jour non travaillé » est absente. Écrit au journal (CAL-h ne l'avait constaté qu'après coup).
+   - Limite écrite : le retard ne s'observe pas en e2e (l'horloge du processus principal n'est pas injectable : Demande 13, « horloge e2e non retenue » par D-142 ; `judgeUntil` refuse une date passée) ; il est prouvé en intégration.
+5. **Assertions existantes rendues fausses**, relevées au journal **avant** modification : `tests/integration/f3-relais-table.test.ts:100` (`days: 3` devient `1`) et `:102` (« En retard de 3 jours » devient « En retard de 3 jours de travail (lundi à vendredi, jours de départ) »). Tout autre rouge : relevé au journal et Demande J…, jamais modifié en silence.
+6. **E2e réécrit avec un calendrier explicite** : `tests/e2e/f3-relais-projet.spec.ts`, et lui seul — `inDays` (`:103`) au jour local (`isoToday` puis `addDays`) ; dans le parcours 1, calendrier de `pretCalendars` posé sur le **seul poste de Paul**, juste après `ensureTestVault` (`:123`) et avant le don, sans déplacer aucune étape ; une assertion sur la ligne de Paul de « Prêts et dons de ce poste » (à côté de `:152`) : « À rendre le ‹date› » sans « tombe un jour non travaillé ». Chez Marie, la ligne compte avec la copie portée, donc avec ce calendrier : aucune pose chez Marie (son espace est créé après le don, `:160`). Les autres assertions ne changent pas. `tests/e2e/f3b-fin-de-pret.spec.ts` n'a aucune assertion d'échéance : il n'est pas réécrit (rejoué).
+7. **Rejoués sans retouche** (si l'un rougit : relevé au journal, Demande J…) : `f3-noyau-etats`, `f3b-noyau-garde`, `f3-rendre`, `f3-relais-table` (hors `:100`, `:102`), `f3b-garde-api`, `f3-horloges`, `f3b-garde-inventaire`, `f3b-sans-effet`, `f3b-fin-sans-effet`, `f3-ecrans`, `f3b-ecrans`, `f3b-textes`, `f3d-ecrans`, `cal-pret-*`, `guide-cal-pret-jours`, `t12-echeances-pret` ; e2e `cal-pret-jours`, `f3b-fin-de-pret`, `f3b-pret-confirmation`, `f3d-retour-lecture-seule`, `f1b-signature-fichier`, `partage-projet`, `m1-mots-refus`.
+
+Journal de l'étape 1b : par fichier, « N rouges sur M, témoins nommés », et la raison de chaque rouge.
+
+#### Étape 2 : construction, un commit poussé par point, dans cet ordre
+
+- (a) Noyau : `src/core/domain/project-relay.ts` — `RelayDue` gagne trois champs facultatifs : `counted` (`'workdays' | 'calendar'`), `off` (la date de fin n'est pas travaillée) et `origin` (`'team' | 'project' | 'default'`) ; type neuf `RelayDays = { calendar: WorkCalendar; origin: 'team' | 'project' | 'default' }` ; `relayDue(until, today, days?)` : `days` absent, comme avant ; `null`, jours non lus (jours du calendrier, `counted: 'calendar'`) ; `RelayDays`, retard et jours restants en jours de travail dans 2000 à 2999, jours restants seulement jusqu'à `addYears(today, RELAY_LIMITS.maxYears)`, `RangeError` attrapée : repli en jours du calendrier pour cette ligne. `src/core/domain/relay-text.ts` — `dueText` et ses mots (apostrophe ’). `src/core/contracts/project-relay.ts` — commentaires de `RELAY_LIMITS.soonDays` (jours de travail quand le calendrier est lu) et `maxYears` (borne aussi le compte des jours restants).
+- (b) Serveur : `listRelays` (`relay.ts:67-98`) — pour chaque ligne ouverte d'un prêt daté, `readCalendarOf(session.db, null, { asOf: today, projectId })`, une lecture par projet et par appel ; erreur (dont `carried_unreadable`) → `null` ; origine `person` (impossible avec `null`) → `null`, jamais les jours d'une personne ; `due` construit champ par champ (`{ state, days, ...(counted ? { counted } : {}), text }`). Contrat : `ProjectRelayView.due.counted` facultatif et commentaire de `due` (`contracts/api/projectfile.ts:235-236`).
+- (c) Assertions rendues fausses (`f3-relais-table.test.ts:100`, `:102`) ; e2e `f3-relais-projet` réécrit ; `tests/e2e/helpers/cal-pret-calendrier.ts` écrit à l'étape 1b, inchangé ici sauf rouge relevé.
+- (d) Guide 16 (passages attribués) : bandeau et liste (« En retard de 3 jours de travail (jours de l’équipe) », « En retard » sans nombre, « tombe un jour non travaillé », la date n’est jamais déplacée ; jours de l’équipe chez celui qui prête, jours portés chez celui qui tient le projet ; jours du calendrier quand ils ne se lisent pas) ; une phrase à part dans « Jours de travail portés par un prêt » ; « Limites connues » (instantané : deux nombres possibles ; prêt d'avant la mise à jour : jours de l'équipe de l'emprunteur).
+- (e) Journal, Demandes (J1 à J3) et Limites du lot.
+
+#### Étape 3 : preuve
+
+1. `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps`, puis `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` à 0 bloquant.
+2. Vitest ciblé : `cal-pret-`, `cal-`, `f3`, `f3b-`, `f3d-`, `f1b-`, `f2-`, `guide-`, `t9-`, `t11-ouverture`, `t12-echeances`, `corr-t12`, `a4-`, `access`. Puis complet, par tranches (`--maxWorkers=2`) ; seule la famille connue du conteneur peut échouer (OneNote et ODB absents, `formats-matrix`, `formats-pieces`), écrite sans être corrigée.
+3. `node scripts/build.mjs`.
+4. E2e ciblés : `cal-pret-echeance`, `cal-pret-jours`, `f3-relais-projet`, `f3b-fin-de-pret`, `f3b-pret-confirmation`, `f3c-message-inconnu`, `f3d-retour-lecture-seule`, `f1b-signature-fichier`, `partage-projet`, `m1-mots-refus`, `cal-*`.
+5. **E2e complet** sur le build final : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`. Échecs propres au conteneur (`documents-one`, `imports-access`) écrits.
+6. Limites de la preuve : la Demande 5 n'est prouvée qu'en intégration (fuseau fixé ; le conteneur est à son propre fuseau) ; le retard n'est pas observé en e2e ; l'e2e neuf dépend de l'heure réelle près de minuit (garde écrite) ; `faketime` absent : pas de rejeu à une autre date système ; rien sous Windows (D-62).
+7. Restitution : UC, fichiers, commandes et nombres, limites, Demandes J, points à dire au propriétaire.
+
+**Estimation** : 13 à 24 $ [H], hypothèse non calibrée, probablement basse. L'ancienne fiche disait 8 à 15 $ ; s'y ajoutent la Demande 5 (étape 1a, neuf essais : + 2 à 4 $), un e2e neuf et sa fonction de calendrier essayée, un e2e réécrit, le repli par ligne (copie illisible, bornes) et les cas « noms ». Repères : CAL-e 18 à 32 $, CAL-f 15 à 28 $ ; CAL-j n'a ni table, ni migration, ni méthode, ni écran neuf.
 
 ## Ordre recommandé, et ce qui part avant les réponses
 
@@ -2142,7 +2464,7 @@ Limites de la preuve : l'e2e n'est pas rejoué à une autre date système (`fake
 4. CAL-c.
 5. CAL-e et CAL-f, en parallèle seulement à 0 recouvrement ; puis CAL-h. (CAL-e intégré, D-163 ; CAL-f et CAL-r lancés en parallèle, D-164 ; CAL-r avant CAL-g.)
 6. CAL-g après CAL-c. (CAL-g et CAL-k intégrés, D-174 ; CAL-h lancé, D-175 ; CAL-i lancé, D-177, condition I1 faite dans le lot.)
-7. CAL-j après F3D et la Demande 5 ; CAL-i après Q5, CAL-c et F3D.
+7. CAL-j après F3D et la Demande 5 ; CAL-i après Q5, CAL-c et F3D. (CAL-i intégré, D-180 ; CAL-j lancé, D-181, la Demande 5 en étape 1a.)
 8. Essai Windows de l'ensemble à la toute fin (D-62).
 
 Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « références » de CAL-h attendent un nouvel accord. Si Q2 reçoit la réponse 4, CAL-c, CAL-g et CAL-i attendent le lot de K. Si Q1 reçoit la réponse 3, la fiche est à réécrire.
@@ -2161,6 +2483,49 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
   - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
   - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
+- **CAL-j** (lancé le 2026-11-08, D-181 ; après la clôture de D-180 ; la Demande 5 est son étape 1a, condition « Demande 5 intégrée avant CAL-j » levée par D-181 ; passages accordés par ORCH, annonces P-6 écrites dans le commit de lancement D-181 à COORD et à S ; l'exception de `scripts/check-boundaries.mjs` est étendue par ORCH dans le commit de lancement) :
+  - **Fonction au registre.** `CAL.pret-echeance` (UC-42, UC-15), inscrite par ORCH avant le lancement ; la Demande 5 y est rattachée.
+  - **Annonces P-6.**
+    - COORD : F3, F3B et F3D clos (`F3.relais-projet` repris par F3B, registre `:679`) ; `relay.ts`, `project-relay.ts`, `relay-text.ts`, contrats `project-relay.ts` et `api/projectfile.ts`, `f3-relais-table.test.ts`, `f3-relais-projet.spec.ts`, `tests/e2e/helpers/cal-pret-calendrier.ts` ; effet de la Demande 5 sur `lent-guard.ts` ; exception de `check-boundaries.mjs` étendue par ORCH.
+    - S : guide 16, trois passages.
+  - **Étape 1a, Demande 5** (F3 et F3B clos ; passage COORD) :
+    - `src/backend/modules/projectfile/relay.ts` (uniquement `todayOf`, son commentaire et l'import de `toIsoDate`) ;
+    - `tests/integration/cal-pret-aujourdhui.test.ts` (neuf).
+  - **Noyau du prêt** (F3, F3B et F3D clos ; passage COORD) :
+    - `src/core/domain/project-relay.ts` (uniquement le type `RelayDue` et ses champs facultatifs `counted`, `off` et `origin`, le type neuf `RelayDays`, `relayDue` avec son troisième paramètre facultatif, et leurs commentaires ; jamais `judgeUntil`, `isRealDate`, `addYears` (appelée, pas modifiée), `canonicalRows`, les fonctions d'état, l'offre ni les noms de fichier) ;
+    - `src/core/domain/relay-text.ts` (uniquement `dueText` et ses mots ; jamais `bannerText`, `lentWindowText`, `endNoticeText`, `formatRelayDay` ni les phrases de F3D) ;
+    - `src/core/contracts/project-relay.ts` (uniquement les commentaires de `RELAY_LIMITS.soonDays` et de `RELAY_LIMITS.maxYears` ; aucune valeur changée).
+  - **Serveur et contrat** (passage COORD) :
+    - `src/backend/modules/projectfile/relay.ts` (en plus de l'étape 1a, uniquement `listRelays` : le calendrier résolu par le serveur pour chaque ligne ouverte d'un prêt daté, avec le nom `null`, une lecture par projet et par appel, et `due` construit champ par champ ; et l'ajout de `readCalendarOf` à l'import de `../workcal/read` ; jamais `giveProject`, `givePreview`, `handBackProject`, `reclaimRelay`, `extendRelay`, `checkGiftable`, `relayInspection`, ni le champ `workdays` de CAL-i) ;
+    - `src/core/contracts/api/projectfile.ts` (uniquement le champ facultatif `counted` de `ProjectRelayView.due` et le commentaire de `due`).
+  - **Essais neufs** :
+    - `tests/unit/cal-pret-echeance.test.ts` ;
+    - `tests/unit/guide-cal-pret-echeance.test.ts` ;
+    - `tests/integration/cal-pret-echeance-serveur.test.ts` ;
+    - `tests/e2e/cal-pret-echeance.spec.ts` ;
+    - `tests/e2e/helpers/cal-pret-calendrier.ts` (fonction pure `pretCalendars`, sans Playwright ; n'importe que `src/core/domain/dates.ts` et `src/core/domain/public-holidays.ts`).
+  - **Essais existants** (uniquement les assertions rendues fausses ou écrites ici, relevées au journal avant modification) :
+    - `tests/integration/f3-relais-table.test.ts` (uniquement `:100`, la valeur de `days`, et `:102`, le texte ; F3 clos, COORD) ;
+    - `tests/e2e/f3-relais-projet.spec.ts` (uniquement : `inDays`, `:103`, au jour local ; l'import de `isoToday`, `addDays` et `pretCalendars` ; dans le parcours 1, la pose du calendrier de `pretCalendars` sur le seul poste de Paul, après `ensureTestVault`, `:123`, et avant le don ; une assertion « À rendre le … » sans « tombe un jour non travaillé » sur la ligne de Paul, à côté de `:152` ; F3 clos, COORD).
+  - **Guide** (S) :
+    - `docs/guide/16-partage-de-projet.md` (uniquement la puce du bandeau de « Donner un projet », `:116-117` ; une phrase à part dans « Jours de travail portés par un prêt », `:156-172`, sans toucher les phrases gardées par `guide-cal-pret-jours.test.ts:43-52` ; une puce de « Limites connues », `:308` et suivantes).
+  - **Fiche** :
+    - `docs/chantiers/CAL-JOURS-DE-TRAVAIL.md` (uniquement « Journal du lot CAL-j », « Demandes du lot CAL-j » (J1, J2…) et « Limites du lot CAL-j »).
+  - **Demandes prévues, à inscrire dans « Demandes du lot CAL-j »** :
+    - J1 (ORCH) : jours UTC des instants montrés (« Donné à … le », « Vous l’avez prêté le », « Rendu à … le », lignes fermées de la liste) ; hors du lot ;
+    - J2 (ORCH, à l'intégration) : phrases de transition, sans clore la transition : l'échéance des prêts ajoutée à TEAM_PHRASE (workdays-messages.ts ligne 17), à la phrase de l'équipe du guide 13 (ligne 294) et au guide 13 « Limite actuelle » (lignes 263 à 266) ; le prêt retiré de ce qui reste en jours du calendrier au guide 04 (ligne 845), la cadence des répétitions gardée (F2 ouverte) ; ONLY_RECORDED_NOTE relue, inchangée pour le prêt ; essais qui figent ces phrases (cal-gestes-ecrans.test.ts lignes 121 à 125, cal-jours-equipe-ecran.test.ts ligne 40, cal-jours-equipe.spec.ts, guide-cal-pret-jours.test.ts lignes 34 à 36) ; docs/CONTRACTS.md ; inventaire de la fiche ;
+    - J3 (information) : autres jours UTC hors du prêt (asOf de la charge, de la charge partagée et du filtre d'accès ; tolérance d'horloge des automatisations), et overdueDays du refus de F3B en jours du calendrier.
+  - **Non attribués** (tout besoin d'y toucher passe par une Demande J…) :
+    - garde et relais du poste : src/core/domain/relay-guard.ts, src/backend/modules/projectfile (tout le dossier, dont lent-guard.ts, take.ts, shared.ts, service.ts, select.ts, update.ts, verify.ts, apply.ts, end-notices.ts, index.ts ; sauf relay.ts, uniquement ce que le bloc écrit), src/core/contracts/project-file.ts ;
+    - écrans du partage : src/renderer/features/sharing (tout le dossier, dont relay-messages.ts, RelaysPanel.tsx, RelayBanner.tsx, GivePanel.tsx, MotiveDialog.tsx, lent-confirm-messages.ts, use-relays.ts), src/renderer/api/client.ts, src/renderer/components/ExportProjectPanel.tsx ;
+    - jours de travail : src/core/domain/workdays.ts, src/core/domain/workcal-resolve.ts, src/core/domain/public-holidays.ts, src/core/domain/workcal-lent.ts, src/core/domain/dates.ts, src/core/domain/text.ts, src/core/contracts/api/workcal.ts, src/backend/modules/workcal (tout le dossier), src/renderer/api/workcal.ts ;
+    - session et horloge : src/backend/workspace/session.ts ;
+    - autres jours UTC, hors du prêt : src/backend/modules/finance/service.ts, src/backend/modules/access/service.ts, src/backend/modules/portfolio/service.ts, src/backend/modules/automations/service.ts, src/backend/modules/rules/service.ts ;
+    - frontières et contrats, écrits par ORCH : scripts/check-boundaries.mjs, docs/CONTRACTS.md, docs/formats/POSPROJET.md ;
+    - phrases de transition et leurs essais, écrits par ORCH (Demande J2) : src/renderer/features/workdays/workdays-messages.ts, src/renderer/features/workdays/people-workdays-messages.ts, docs/guide/13-comptes-equipe.md, docs/guide/04-projets-vues.md, tests/unit-web/cal-gestes-ecrans.test.ts, tests/unit-web/cal-jours-equipe-ecran.test.ts, tests/e2e/cal-jours-equipe.spec.ts, tests/unit/guide-cal-pret-jours.test.ts ;
+    - aides des e2e : tests/e2e/app.ts, tests/e2e/helpers (tout le dossier, sauf cal-pret-calendrier.ts, neuf) ;
+    - essais gardés, rejoués sans retouche : tests/unit/f3-noyau-etats.test.ts, tests/unit/f3b-noyau-garde.test.ts, tests/unit/cal-pret-copie.test.ts, tests/unit/cal-pret-non-servie.test.ts, tests/integration/f3-rendre.test.ts, tests/integration/f3b-garde-api.test.ts, tests/integration/f3-horloges.test.ts, tests/integration/f3-montage.ts, tests/integration/f3b-montage.ts, tests/integration/f3-donner.test.ts, tests/integration/f3-gardes-usage.test.ts, tests/integration/f3-sans-regression.test.ts, tests/integration/f3b-garde-inventaire.test.ts, tests/integration/f3b-sans-effet.test.ts, tests/integration/f3b-fin-sans-effet.test.ts, tests/integration/f3b-fin-api.test.ts, tests/integration/f3d-retour-lecture-seule.test.ts, tests/integration/cal-pret-jours.test.ts, tests/integration/cal-pret-fichier.test.ts, tests/integration/cal-pret-fichier-forge.test.ts, tests/integration/cal-pret-fuites.test.ts, tests/integration/cal-planning-pret.test.ts, tests/integration/t12-echeances-pret.test.ts, tests/integration/t12-echeances-sans-effet.test.ts, tests/integration/t9-copie-pret.test.ts, tests/integration/t9-export-api.test.ts, tests/integration/t11-ouverture.test.ts, tests/integration/f1b-cle.test.ts, tests/unit-web/f3-ecrans.test.ts, tests/unit-web/f3b-ecrans.test.ts, tests/unit-web/f3b-textes.test.ts, tests/unit-web/f3d-ecrans.test.ts, tests/unit-web/cal-pret-ecrans.test.ts, tests/unit-web/cal-pret-chargeurs.test.ts, tests/unit-web/corr-t12-reprise.test.ts, tests/e2e/cal-pret-jours.spec.ts, tests/e2e/f3b-fin-de-pret.spec.ts, tests/e2e/f3b-pret-confirmation.spec.ts, tests/e2e/f3d-retour-lecture-seule.spec.ts, tests/e2e/f1b-signature-fichier.spec.ts, tests/e2e/partage-projet.spec.ts, tests/e2e/m1-mots-refus.spec.ts ;
+    - documents d'ORCH : docs/STATUS.md, docs/DECISIONS.md, docs/USE_CASES.md, docs/chantiers/controle/REGISTRE_RESPONSABILITES.md, docs/coordination/LIVRAISONS.md.
 - **CAL-i** (lancé le 2026-11-08, D-177 ; condition I1 remplie par le passage nominatif d'ORCH, D-177, en autonomie D-147 ; passages accordés par ORCH, annonces P-6 écrites dans le commit de lancement D-177) :
   - **Fonction au registre.** `CAL.pret-jours` (UC-42, UC-15, UC-16, UC-18, UC-36, UC-03), inscrite par ORCH avant le lancement.
   - **Annonces P-6.**
@@ -2415,7 +2780,7 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts` et `src/renderer/features/projects/BaselinesTab.tsx` (**R**, CH-40 ; passage de PIL) ;
   - `scripts/check-boundaries.mjs` (COORD).
 - **CAL-i** : attribué au lancement (D-177), voir « Fichiers attribués » ; liste prévue d’origine : `src/backend/modules/projectfile/select.ts` et `verify.ts` (F1A) ; l'écrivain de la copie (F3, F3D) ; l'écran « Voir ce qui voyage » (F3, F3D) ; essais `cal-pret-*`.
-- **CAL-j**, passage à annoncer, non encore annoncé : `src/core/domain/project-relay.ts`, `relay-text.ts` et `relay-guard.ts` (F3, F3B ; F3D) ; `src/backend/modules/projectfile/relay.ts` (titulaire du prêt) ; `scripts/check-boundaries.mjs` ; les essais et e2e relevés.
+- **CAL-j** : attribué au lancement (D-181), voir « Fichiers attribués » ; liste prévue d’origine : `src/core/domain/project-relay.ts`, `relay-text.ts` et `relay-guard.ts` (F3, F3B ; F3D) ; `src/backend/modules/projectfile/relay.ts` (titulaire du prêt) ; `scripts/check-boundaries.mjs` ; les essais et e2e relevés.
 
 ## Relance 1 de CAL-c (D-156, 2026-11-04)
 
@@ -2747,6 +3112,10 @@ Journal de la relance (une ligne par point) :
 
 2026-11-08 — **Lot CAL-i intégré par ORCH (D-180)**, avec la **reprise H1** (faite par ORCH : les lecteurs de CAL-h passent le projet — `use-plan-days.ts`, Références par `loadTeamCalendar`, `use-due-repeat.ts`, `planning/service.ts` ; essais neufs `cal-planning-pret` et `cal-planning-pret-ecrans`, rouges sur le code d'avant) et les Demandes **I3** (l'export anonymisé remplace les noms de la copie ; essai par un vrai prêt) et **I4** (raison exacte de `projectfile.give`). Relecture adverse (compte rendu `docs/chantiers/controle/revue-2026-11-08-g26-cali.md`) : six constats confirmés corrigés par ORCH, essais rouges d'abord, chacun relu par un sceptique — une copie forgée « jours de départ » vaut « jours non lus » chez tous les lecteurs ; noms lisibles des fériés dans « Voir ce qui voyage » et le bandeau ; phrase juste pour un prêt sans destinataire ; semaine de départ d'un rythme sur deux semaines ; essai « Prolonger » rendu réel ; essais prévus écrits (don définitif, prêt adressé à un autre nom, poste sans 0004, prêts d'avant la mise à jour, charge avec un élément de la corbeille) ; et un constat partagé repris pour son correctif court : `workcal.0004` à identifiant non nul (migration pas encore figée), fichier forgé refusé ; guides 04 et 16 à jour ; essais du bandeau resserrés (mutations prouvées). I7 ratifiée (`f1b-etat-stable`, `t5-modeles-creation` : assertions rendues fausses par la copie, adaptées à juste titre). Preuve sur le produit assemblé (`integ-g26`, tête `20dcb3cc`) : typecheck 0 erreur, frontières conformes, aucun chevauchement ; vitest 13 856 réussis, 1 échec (`formats-matrix`, lecteur ODB absent, connu), 73 ignorés, 1 échec attendu ; build ; e2e complet 499 réussis, 6 ignorés, 0 échec.
 
+### Journal du lot CAL-j (session `claude/cal-j-pret-echeance` ; n'écrire qu'ici)
+
+(Une ligne par étape.)
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
@@ -2839,6 +3208,10 @@ Journal de la relance (une ligne par point) :
 - **I7 (ORCH)** : ratifier les deux essais hors liste modifiés (`f1b-etat-stable`, `t5-modeles-creation`).
 
 **Réponses d'ORCH (D-180)** : I1 faite dans le lot (essais 6a et 6b verts) ; I3 et I4 faites par ORCH ; I5 posée au propriétaire (charge partagée d'un projet emprunté : gardée avec les jours de l'espace) ; I6 : `docs/CONTRACTS.md`, guide d'exploitation du point et registre écrits ; I7 ratifiée.
+
+### Demandes du lot CAL-j (numérotées J1, J2…)
+
+(À inscrire par le lot.)
 
 ## Limites
 
@@ -2975,6 +3348,10 @@ Journal de la relance (une ligne par point) :
 - **Limites I1** : l'archive d'état initial porte la copie (guide d'exploitation, I6) ; sauvegardes et exports du poste de Marie la portent ; effacement au mieux (SSD) ; réinstallation de Marie : copie et ligne de relais perdues ensemble ; report limité à la portée projet directe ; aucun retrait défensif dans la copie servie au réalignement.
 - **Autres** : un prêt d'avant la mise à jour ne porte aucun jour ; `portfolio.workload` inchangé (I5) ; reprise des lecteurs de CAL-h : H1 (ORCH) ; instables du conteneur : ONE, `formats-matrix`, `imports-access`.
 - **Points (a) à (k) à dire au propriétaire** : (a) rien avec un don définitif ; (b) seuls les jours portés comptent pour un projet prêté ; (c) copie dans le fichier du prêt et du retour seulement ; (d) archive d'état initial chez l'exploitant ; (e) rythme et jours travaillés voyagent ; (f) passé compris ; (g) « nommées » = responsables, ressources, modèles, boutons, valeurs par défaut, corbeille ; (h) charge partagée avec les jours de l'espace ; (i) instantané du jour du prêt ; (j) dates visibles en lecture seule chez l'emprunteur ; (k) reprise sans accord : jours propres.
+
+### Limites du lot CAL-j
+
+(À écrire par le lot.)
 
 ## Règles de travail
 

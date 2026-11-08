@@ -50,7 +50,7 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // (`prepareLentCopy`, `previewLentCopy`), et la liste des relais lit l'état de la copie portée par le lecteur unique (`carriedStateOf`), sans
   // date ni nom. Passages accordés le 2026-11-08 par ORCH (D-177, P-6).
   { from: 'backend/modules/projectfile/relay.ts', to: 'backend/modules/workcal/lent.ts', names: ['prepareLentCopy', 'previewLentCopy'] },
-  { from: 'backend/modules/projectfile/relay.ts', to: 'backend/modules/workcal/read.ts', names: ['carriedStateOf'] },
+  { from: 'backend/modules/projectfile/relay.ts', to: 'backend/modules/workcal/read.ts', names: ['carriedStateOf', 'readCalendarOf'] },
 ];
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
 // fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais
