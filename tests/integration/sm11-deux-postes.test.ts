@@ -165,4 +165,54 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
     // eslint-disable-next-line no-console
     console.log('CONSTAT SM-11 archivage concurrent : refus au point =', JSON.stringify(JSON.parse(stateOfA.error!)), '; état de A : archives', archivesOf(w.a).length, 'versions', versionsOf(w.a, d.key).length);
   }, 300_000);
+
+  it('restauration refusée quand une création rejouée a repris la clé : jamais deux identités sous une clé (constats 1, 6, 10)', async () => {
+    const w = await world();
+    // A crée « X » (clé explicite, comme l’écran), l’archive et se synchronise le premier.
+    const x = await w.a.call('methods.createDraft', { name: 'Méthode X', key: 'user.x' });
+    const arch = await w.a.call('methods.archiveDraft', { key: 'user.x', version: x.version, checksum: x.checksum });
+    await sync(w.a);
+    // B n’a rien reçu : il crée lui aussi « X » sous la même clé, avec un autre contenu.
+    const bDef = structuredClone((await w.b.call('methods.createDraft', { name: 'Méthode X de Lou', key: 'user.x' })).definition);
+    expect(bDef.key).toBe('user.x');
+    await sync(w.b);
+    await sync(w.a);
+    // La création de B est acceptée au point (rejeu) : la clé n’y est portée que par l’archive de A, plus par une version.
+    const uidB = versionsOf(w.point, 'user.x')[0]!.method_uid;
+    expect(uidB).not.toBeNull();
+    expect(uidB).not.toBe(x.methodUid);
+    expect(archivesOf(w.point).map((r) => r.id)).toEqual([arch.id]);
+    // A restaure : l’archive appartient à une autre méthode que celle qui porte aujourd’hui ce nom.
+    const listed = (await w.a.call('methods.archivedDrafts', { key: 'user.x' }))[0]!;
+    await expect(w.a.call('methods.restoreDraft', { id: arch.id, version: listed.restoreAs })).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.not.stringContaining('user.x'),
+    });
+    expect(archivesOf(w.a).map((r) => r.id), 'l’archive reste conservée').toEqual([arch.id]);
+    for (const poste of [w.a, w.point]) {
+      const uids = new Set(versionsOf(poste, 'user.x').map((r) => r.method_uid));
+      expect(uids.size, 'une seule identité par clé').toBe(1);
+    }
+  }, 300_000);
+
+  it('même défaut au rejeu : une restauration envoyée par A avant d’avoir reçu la création de B est refusée au point', async () => {
+    const w = await world();
+    const x = await w.a.call('methods.createDraft', { name: 'Méthode X', key: 'user.x', version: '2.0.0' });
+    const arch = await w.a.call('methods.archiveDraft', { key: 'user.x', version: x.version, checksum: x.checksum });
+    await sync(w.a);
+    await w.b.call('methods.createDraft', { name: 'Méthode X de Lou', key: 'user.x' });
+    await sync(w.b);
+    // Version 2.0.0 : libre au point, donc seule l’identité peut justifier le refus.
+    // A ne connaît pas encore la création de B : localement, rien ne s’oppose à la restauration.
+    const listed = (await w.a.call('methods.archivedDrafts', { key: 'user.x' }))[0]!;
+    await w.a.call('methods.restoreDraft', { id: arch.id, version: listed.restoreAs });
+    await settle(w);
+    const op = all<{ state: string; error: string | null }>(w.a, `SELECT state, error FROM sync_ops WHERE method = 'methods.restoreDraft'`)[0]!;
+    expect(op.state, JSON.stringify(op)).toBe('refused');
+    expect(JSON.parse(op.error!).code).toBe('CONFLICT');
+    expect(JSON.parse(op.error!).message).not.toContain('user.x');
+    expect(archivesOf(w.point).map((r) => r.id)).toEqual([arch.id]);
+    expect(new Set(versionsOf(w.point, 'user.x').map((r) => r.method_uid)).size, 'une seule identité par clé au point').toBe(1);
+    expect(versionsOf(w.point, 'user.x')).toHaveLength(1);
+  }, 300_000);
 });
