@@ -305,6 +305,20 @@ export interface ReplicationDeclaration {
    * `BEFORE UPDATE` ; noms : identifiants SQL simples.
    */
   stationColumns?: readonly { table: string; column: string }[];
+  /**
+   * Tables **à portée déclarée** (`tableScopes`) dont les lignes ne quittent jamais le poste par la synchronisation
+   * (CAL-i, condition I1 ; D-136 Q2 (1), D-60 (14), D-114). Portée exigée : `project` **directe**,
+   * `{ kind: 'project', project: { column: 'project_id' } }`, sans `via` ; seule clé étrangère admise : `project_id`
+   * vers `projects`. `sync` les vide, après les tables `stationTables`, dans toute copie de préparation (état initial
+   * chargé par le point, état réduit servi, espace rejoint) ; au réalignement, il reporte depuis l'ancienne copie les
+   * lignes dont le `project_id` est encore en portée (le report ne filtre que cette colonne). Le point n'en a donc
+   * jamais une ligne. Distinctes de `stationTables` : leur portée sert au fichier du projet (F1A), qui les reprend.
+   * Jamais dans `replicatedTables` ni `reproducedTables` (la concordance du poste d'origine différerait, comme pour
+   * `sync_station_event_ranges`) ; jamais dans `stationTables`. Un module qui ne déclare que ces tables liste aussi ses
+   * méthodes dans `uncapturedMethods`. Noms : identifiants SQL simples. Toute autre forme de portée demande une
+   * décision d'ORCH et un changement du report.
+   */
+  unservedTables?: readonly string[];
   uncapturedMethods?: readonly string[];
   externalMethods?: readonly string[];
   /**
@@ -402,7 +416,8 @@ export interface ProjectPathStep {
  * - `account` : les postes dont le compte qui synchronise est la valeur de `column` (préférences de U, R-51) ; une valeur
  *   de `noAccountValues` (par exemple `local`, préférences d'un espace individuel) ne désigne aucun compte : la ligne
  *   n'est remise à **aucun** poste et reste gardée au point (MC71-UC-11).
- * Le point garde toujours toutes les lignes. Une table propre au poste (`stationTables`) n'a pas de portée.
+ * Le point garde toujours toutes les lignes qu'il reçoit ; celles d'une table `unservedTables` ne lui parviennent jamais.
+ * Une table propre au poste (`stationTables`) n'a pas de portée.
  */
 export type TableScope =
   | { kind: 'workspace' }
