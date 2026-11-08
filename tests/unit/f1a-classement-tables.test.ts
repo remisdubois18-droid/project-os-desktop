@@ -7,6 +7,7 @@ import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { classifyTables, PRINCIPLE_EXCLUSIONS, linkedToProject } from '../../src/backend/modules/projectfile/select';
 import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
+import type { BackendModule } from '../../src/backend/modules/types';
 
 function migrated(): SqliteDb {
   const db = new SqliteDb(':memory:');
@@ -29,7 +30,7 @@ describe('F1A — classement des tables', () => {
     const db = migrated();
     try {
       const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
-      for (const t of ['projects', 'items', 'events', 'proposals', 'links', 'document_versions', 'card_files', 'board_columns', 'finance_capacities', 'meeting_minutes_drafts', 'import_rows', 'project_migrations', 'checklist_items'])
+      for (const t of ['projects', 'items', 'events', 'proposals', 'links', 'document_versions', 'card_files', 'board_columns', 'finance_capacities', 'meeting_minutes_drafts', 'import_rows', 'project_migrations', 'checklist_items', 'workcal_project_copies'])
         expect(classes.get(t)?.kind, t).toBe('carried');
     } finally {
       db.close();
@@ -81,6 +82,40 @@ describe('F1A — classement des tables', () => {
       const items = readSchema(db).get('items')!;
       expect(items.columns.map((c) => c.name)).toContain('done_at');
       expect(items.columns.find((c) => c.name === 'id')?.pk).toBe(1);
+    } finally {
+      db.close();
+    }
+  });
+
+  // Demande 6 (CAL-i, étape 1a) : une table de portée compte, absente des exclusions de principe, était classée reprise
+  // alors qu'aucune requête de projet n'existe pour elle (`scopeQuery` rend `null`, `select.ts:307-308`). La fabrication
+  // l'ignorait en silence ; `verify.ts:110` rendrait ensuite `schema_differs` chez le receveur.
+  function withAccountTable(): { db: SqliteDb; modules: BackendModule[] } {
+    const db = migrated();
+    db.exec('CREATE TABLE essai_compte (id TEXT PRIMARY KEY, account_key TEXT NOT NULL)');
+    const essai: BackendModule = { id: 'essai', migrations: [], tableScopes: { essai_compte: { kind: 'account', column: 'account_key' } } };
+    return { db, modules: [...BACKEND_MODULES, essai] };
+  }
+  it('Une table de portée compte absente des exclusions de principe n’est jamais classée reprise.', () => {
+    const { db, modules } = withAccountTable();
+    try {
+      const { classes, unclassified } = classifyTables(modules, readSchema(db));
+      expect(unclassified).not.toContain('essai_compte');
+      expect(classes.get('essai_compte')?.kind).toBe('workspace');
+      // Les exclusions de principe passent d'abord : la seule table de portée compte du registre reste exclue.
+      expect(classes.get('ui_preferences')?.kind).toBe('excluded');
+    } finally {
+      db.close();
+    }
+  });
+  it('Toute table classée reprise a une requête de projet (portée projet ou lien) : aucune reprise sans requête.', () => {
+    const { db, modules } = withAccountTable();
+    try {
+      const { classes } = classifyTables(modules, readSchema(db));
+      for (const [name, cls] of classes) {
+        if (cls.kind !== 'carried') continue;
+        expect(['project', 'link'], `${name} est reprise mais n'a aucune requête de projet`).toContain(cls.scope.kind);
+      }
     } finally {
       db.close();
     }

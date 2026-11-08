@@ -43,7 +43,11 @@ describe('CAL-b : déclarations de portée', () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'workcal')!;
     expect(mod).toBeDefined();
     expect([...(mod.replication?.replicatedTables ?? [])].sort()).toEqual([...TABLES].sort());
-    expect(mod.tableScopes).toEqual(Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' }])));
+    // CAL-i : la copie des jours portée par un prêt est de portée projet directe ; elle n'est pas dans la liste des six tables d'espace.
+    expect(mod.tableScopes).toEqual({
+      ...Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' }])),
+      workcal_project_copies: { kind: 'project', project: { column: 'project_id' } },
+    });
     const db = new SqliteDb(':memory:');
     try {
       for (const m of BACKEND_MODULES) for (const mig of m.migrations) mig.up(db);
@@ -53,6 +57,22 @@ describe('CAL-b : déclarations de portée', () => {
       }
       const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
       for (const t of TABLES) expect(classes.get(t)?.kind, t).toBe('workspace');
+    } finally {
+      db.close();
+    }
+  });
+
+  it('CAL-i : la table de copie des jours portés est de portée projet, reprise par le fichier du projet, jamais répliquée ni propre au poste', () => {
+    const mod = BACKEND_MODULES.find((m) => m.id === 'workcal')!;
+    expect(mod.tableScopes?.workcal_project_copies).toEqual({ kind: 'project', project: { column: 'project_id' } });
+    expect(mod.replication?.replicatedTables).not.toContain('workcal_project_copies');
+    expect(mod.replication?.stationTables ?? []).not.toContain('workcal_project_copies');
+    expect(mod.replication?.reproducedTables ?? []).not.toContain('workcal_project_copies');
+    const db = new SqliteDb(':memory:');
+    try {
+      for (const m of BACKEND_MODULES) for (const mig of m.migrations) mig.up(db);
+      const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
+      expect(classes.get('workcal_project_copies')).toMatchObject({ kind: 'carried', scope: { kind: 'project' }, module: 'workcal' });
     } finally {
       db.close();
     }
