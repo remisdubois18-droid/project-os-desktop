@@ -6,15 +6,17 @@
  * publication) et impact documentaire affiché avant publication (`documents.checkMethodVersion`, D-3).
  */
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import type { BindingIssue } from '../../../core/contracts/api/documents';
 import { canonicalJson } from '../../../core/domain/canonical';
+import { countProblems, moduleIssuesOf, problemsFromReports, reviewButtonLabel, translateDetails, type Problem } from '../../../core/studio/issue-text';
+import { answerClose, registerClosePresenter } from '../../components/leave-guard';
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
 import type { ApiParams } from '../../../core/contracts/api';
-import { call, callFor, toApiError, type ApiError } from '../../api/client';
+import { ApiError, call, callFor, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -23,18 +25,21 @@ import { projectLayoutType, withProjectFields, withProjectForm } from '../../../
 import { FieldsEditor } from './FieldsEditor';
 import { decisionFor, isAllowed } from '../../components/permissions';
 import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, type RemovedStep } from '../../../core/studio/editing';
-import { ABANDON_LABEL, abandonConfirm, FRISE, MOTS, needsTrialReminder, NO_TRIAL_REMINDER, PUBLISH_PARTS, publishErrorMessage, TRY_FIRST_LABEL, TRY_LABEL, triedMark } from './mots-methodes';
+import { ABANDON_LABEL, abandonConfirm, FRISE, MOTS, needsTrialReminder, publishErrorMessage, PUBLISH_FORBIDDEN, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
 import { ModulesEditor } from './ModulesEditor';
 import { FindingsList, Sandbox } from './SimulationPanel';
+import { CloseDialog } from './CloseDialog';
+import { PublishDialog, type TemplateImpact } from './PublishDialog';
+import { ProblemSummary } from './ProblemSummary';
 import { TypesEditor } from './TypesEditor';
 import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
 import { ADD_STEP_FOCUS, PhaseTimeline } from './PhaseTimeline';
 import { StepPanel, type PanelFocusRequest } from './StepPanel';
-import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage, simpleIssuesSentence } from './step-messages';
+import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage } from './step-messages';
 import { WorkflowsEditor } from './WorkflowsEditor';
 import { studioInserts } from '../registry';
 import type { StudioInsertTarget } from '../types';
@@ -54,6 +59,9 @@ const TABS: { key: EditorTab; label: string }[] = [
   { key: 'simulation', label: 'Simulation' },
 ];
 
+/** Erreur d'API dont les problèmes détaillés sont traduits : un enregistrement refusé ne montre jamais de message zod en anglais. */
+const inFrench = (e: ApiError): ApiError => new ApiError(e.code, e.message, translateDetails(e.details));
+
 function safeSimulate(def: MethodDefinition): SimulationReport | null {
   try {
     return simulateMethod(def);
@@ -72,9 +80,10 @@ export async function writeDraft(params: ApiParams<'methods.updateDraft'>): Prom
   return callFor(decision.account, 'methods.updateDraft', params);
 }
 
-type TemplateImpact = { templateId: string; templateName: string; version: number; issues: BindingIssue[] };
+/** Région des problèmes : cible du bouton « Vérifier la méthode (n problèmes) » de l'en-tête (E05). */
+const PROBLEMS_REGION_ID = 'studio-problems-region';
 
-/** Seule confirmation de sortie de l'éditeur : « Retour au catalogue » et garde de sortie de la navigation (U-11). */
+/** Seule confirmation de sortie de l'éditeur : « Retour aux méthodes » et garde de sortie de la navigation (U-11). */
 export const LEAVE_DRAFT_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?';
 
 /** Vrai si l'on peut quitter l'éditeur : brouillon non modifié (aucun dialogue), ou perte acceptée par la personne. */
@@ -82,154 +91,7 @@ export function confirmLeaveDraft(dirty: boolean): boolean {
   return !dirty || window.confirm(LEAVE_DRAFT_MESSAGE);
 }
 
-/** Impact documentaire de la version (D-3) : modèles publiés dont les correspondances ne tiennent plus. */
-function DocumentImpact({ impact, error }: { impact: TemplateImpact[] | null; error: ApiError | null }) {
-  if (error) return <p className="banner banner-warning">Impact documentaire non vérifié : {error.message}</p>;
-  if (!impact) return <p className="muted">Vérification des modèles de documents…</p>;
-  if (impact.length === 0) return <p>Modèles de documents : aucun modèle publié pour cette méthode.</p>;
-  const affected = impact.filter((t) => t.issues.length > 0);
-  if (affected.length === 0) return <p>Modèles de documents : {impact.length} modèle(s) vérifié(s), toutes les correspondances tiennent dans cette version.</p>;
-  return (
-    <section className="banner banner-warning studio-doc-impact" aria-label="Impact sur les modèles de documents">
-      <strong>
-        Impact documentaire : {affected.length} modèle(s) sur {impact.length} ne correspondent plus entièrement à cette version.
-      </strong>
-      <ul>
-        {affected.map((t) => (
-          <li key={t.templateId} data-template={t.templateName}>
-            <strong>
-              « {t.templateName} » (version {t.version})
-            </strong>
-            <ul>
-              {t.issues.map((i, n) => (
-                <li key={n}>
-                  {i.severity === 'error' ? 'Correspondance cassée' : 'À vérifier'}
-                  {i.slot ? ` (emplacement « ${i.slot} »)` : ''} : {i.message}
-                  {i.suggestion && <em> — suggestion : {i.suggestion.label}</em>}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-      <p className="small">
-        Les modèles publiés ne sont pas modifiés : les projets passés sur cette version devront utiliser une nouvelle version du modèle, à relier dans «
-        Modèles de documents ». Aucune correction n’est appliquée automatiquement.
-      </p>
-    </section>
-  );
-}
-
-export function IssuesList({ issues, onNavigate }: { issues: Issue[]; onNavigate: (path: string | undefined) => void }) {
-  return (
-    <ul className="studio-issues">
-      {issues.map((issue, i) => (
-        <li key={i}>
-          <button type="button" className="link-button" onClick={() => onNavigate(issue.path)}>
-            {issue.message}
-          </button>
-          {issue.path && <span className="muted small"> ({issue.path})</span>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function PublishDialog({
-  def,
-  issues,
-  report,
-  impact,
-  impactError,
-  busy,
-  error,
-  reminder,
-  onCancel,
-  onConfirm,
-  onTryFirst,
-}: {
-  def: MethodDefinition;
-  issues: Issue[];
-  impact: TemplateImpact[] | null;
-  impactError: ApiError | null;
-  report: SimulationReport | null;
-  busy: boolean;
-  error: ApiError | null;
-  /** La définition à publier n'est pas celle de la dernière définition essayée : rappel, jamais bloquant. */
-  reminder: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-  /** Ferme ce dialogue puis ouvre l'essai. */
-  onTryFirst: () => void;
-}) {
-  const [acknowledged, setAcknowledged] = useState(false);
-  const [docsAcknowledged, setDocsAcknowledged] = useState(false);
-  const warnings = report?.findings.filter((f) => f.severity === 'warning') ?? [];
-  const blocked = issues.length > 0;
-  // Publication possible après confirmation explicite si des modèles cassent ou si l'impact n'a pas pu être vérifié.
-  const docsAtRisk = impactError !== null || (impact ?? []).some((t) => t.issues.length > 0);
-  const docsPending = impact === null && impactError === null;
-  return (
-    <Modal
-      title={`Publier « ${def.name} » version ${def.version}`}
-      onClose={onCancel}
-      wide
-      footer={
-        <>
-          <Button onClick={onCancel}>Annuler</Button>
-          <Button variant="primary" disabled={busy || blocked || docsPending || (warnings.length > 0 && !acknowledged) || (docsAtRisk && !docsAcknowledged)} onClick={onConfirm}>
-            Publier définitivement la version {def.version}
-          </Button>
-        </>
-      }
-    >
-      <ErrorBanner error={error} />
-      <div className="banner banner-warning">
-        {PUBLISH_PARTS.before}
-        <strong>{PUBLISH_PARTS.strong}</strong>
-        {PUBLISH_PARTS.after}
-      </div>
-      {reminder && (
-        <div className="banner banner-info" role="status" data-testid="trial-reminder">
-          <p>{NO_TRIAL_REMINDER}</p>
-          <Button size="sm" onClick={onTryFirst}>
-            {TRY_FIRST_LABEL}
-          </Button>
-        </div>
-      )}
-      {blocked ? (
-        <div className="banner banner-error" role="alert">
-          <strong>Publication impossible : {issues.length} erreur(s) de validation à corriger.</strong>
-          <ul>
-            {issues.map((i, n) => (
-              <li key={n}>{i.message}</li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <p>Validation : aucune erreur bloquante.</p>
-      )}
-      {!blocked && warnings.length > 0 && (
-        <>
-          <p>La simulation signale {warnings.length} alerte(s) :</p>
-          <FindingsList findings={warnings} />
-          <label className="checkbox">
-            <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
-            J’ai pris connaissance de ces alertes et je confirme la publication
-          </label>
-        </>
-      )}
-      {!blocked && warnings.length === 0 && <p>Simulation : aucune alerte.</p>}
-      {!blocked && <DocumentImpact impact={impact} error={impactError} />}
-      {!blocked && docsAtRisk && (
-        <label className="checkbox">
-          <input type="checkbox" checked={docsAcknowledged} onChange={(e) => setDocsAcknowledged(e.target.checked)} />
-          Je confirme la publication malgré l’impact sur les modèles de documents
-        </label>
-      )}
-    </Modal>
-  );
-}
+export { PublishDialog } from './PublishDialog';
 
 export function DraftEditor({
   methodKey,
@@ -271,6 +133,12 @@ export function DraftEditor({
   const pendingFocus = useRef<string[] | null>(null);
   // Frise des étapes (SM-09) : étape choisie, annonce, mises au point demandées, retrait annulable, clés des autres versions.
   const canEdit = useQuery(async () => (await decisionFor('methods.updateDraft')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  // Publier (SM-10, ARB-I-11) : droit lu sans trace ; sans lui, « Publier… » et le bouton de la fenêtre sont absents.
+  const canPublish = useQuery(async () => (await decisionFor('methods.publish')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  // Fermeture de la fenêtre (SM-10, ARB-R-17) : dialogue à trois choix, ouvert quand le processus principal le demande.
+  const [closeAsk, setCloseAsk] = useState(false);
+  const dirtyRef = useRef(false);
+  const saveRef = useRef<() => Promise<boolean>>(async () => false);
   const [selectedStep, setSelectedStep] = useState<string | null>(null);
   const [announcement, setAnnouncementText] = useState('');
   const [announcementId, setAnnouncementId] = useState(0);
@@ -290,11 +158,16 @@ export function DraftEditor({
   const [showMore, setShowMore] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   // Brouillon modifié : définition affichée différente de la dernière enregistrée. Seul critère de la confirmation de
-  // sortie, pour « Retour au catalogue » comme pour la garde de sortie.
+  // sortie, pour « Retour aux méthodes » comme pour la garde de sortie.
   const dirty = def !== null && canonicalJson(def) !== saved;
+  dirtyRef.current = dirty;
+
+  // Garde de fermeture : tant que cet éditeur est affiché, une fermeture de la fenêtre avec un brouillon modifié ouvre le
+  // dialogue ; sans modification, la fenêtre se ferme directement (leave-guard.ts répond sans rien demander).
+  useEffect(() => registerClosePresenter({ dirty: () => dirtyRef.current, ask: () => setCloseAsk(true) }), []);
 
   // Garde de sortie (U-11, MC71-UA-5) : le cadre de l'espace la consulte avant d'ouvrir une autre rubrique, un projet ou
-  // une entrée du cadre, et au nouveau clic sur « Méthodes ». Même confirmation que « Retour au catalogue ». Retirée au
+  // une entrée du cadre, et au nouveau clic sur « Méthodes ». Même confirmation que « Retour aux méthodes ». Retirée au
   // démontage de l'éditeur (retour au catalogue, publication, sortie). Contexte lu sans l'exiger (rendus isolés).
   const setLeaveGuard = useContext(NavigationContext)?.setLeaveGuard;
   useEffect(() => {
@@ -360,7 +233,16 @@ export function DraftEditor({
     };
   }, [def]);
 
+  const pendingProblemsFocus = useRef(false);
+  const focusProblemsRegion = () => {
+    const region = document.getElementById(PROBLEMS_REGION_ID);
+    if (!region) return;
+    pendingProblemsFocus.current = false;
+    region.scrollIntoView?.({ block: 'nearest' });
+    region.focus();
+  };
   useEffect(() => {
+    if (pendingProblemsFocus.current) focusProblemsRegion();
     if (pendingFocus.current) {
       const ids = pendingFocus.current;
       pendingFocus.current = null;
@@ -369,7 +251,13 @@ export function DraftEditor({
   });
 
   const report = useMemo(() => (def ? safeSimulate(def) : null), [def]);
-  const moduleIssues = useMemo(() => issues.filter((i) => i.path?.startsWith('modules.')), [issues]);
+  // Une liste unique (ARB-I-28) : erreurs de validation (bloquantes) puis alertes de simulation (à vérifier).
+  const problems = useMemo(() => problemsFromReports(issues, report?.findings ?? [], def ?? undefined), [issues, report, def]);
+  const blockingCount = countProblems(problems).blocking;
+  const moduleIssues = useMemo(
+    () => moduleIssuesOf(issues),
+    [issues],
+  );
 
   if (record.error) return <ErrorBanner error={record.error} />;
   if (!record.data || !def) return <Spinner />;
@@ -378,7 +266,7 @@ export function DraftEditor({
       <div className="banner banner-warning">
         Cette version est {STATUS_LABELS[record.data.status].toLowerCase()} : elle ne peut plus être modifiée.{' '}
         <Button size="sm" onClick={onBack}>
-          Retour au catalogue
+          Retour aux méthodes
         </Button>
       </div>
     );
@@ -391,7 +279,22 @@ export function DraftEditor({
     setTab(t.tab);
     if (t.typeIndex !== undefined) setTypeIndex(t.typeIndex);
     if (t.workflowIndex !== undefined) setWorkflowIndex(t.workflowIndex);
-    pendingFocus.current = t.ids.length > 0 ? t.ids : [`studio-tab-${t.tab}`];
+    const ids = [...t.ids, `studio-tab-${t.tab}`];
+    pendingFocus.current = ids;
+    // Rien ne change à l'écran (même onglet, réglages déjà ouverts) : aucun rendu ne viendra, la mise au point se fait ici.
+    requestAnimationFrame(() => {
+      if (pendingFocus.current !== ids) return;
+      pendingFocus.current = null;
+      focusFirst(ids);
+    });
+  };
+
+  /** Un problème mène à son élément : l'étape dans la frise, sinon l'onglet et le champ des réglages détaillés. */
+  const goToProblem = (problem: Problem) => {
+    const step = /^phases(?:\[(\d+)\]|\.(\d+))$/.exec(problem.path ?? '');
+    const phase = step ? def.phases[Number(step[1] ?? step[2])] : undefined;
+    if (phase) selectStep(phase.key);
+    else navigate(problem.path);
   };
 
   /** Conflit (stu-T5a) : relit la version actuelle (soumise au droit de lecture) et ouvre le choix. */
@@ -420,7 +323,7 @@ export function DraftEditor({
       toast.success('Brouillon enregistré');
       return true;
     } catch (e) {
-      const err = toApiError(e);
+      const err = inFrench(toApiError(e));
       if (err.code === 'CONFLICT') {
         setPublishing(false);
         await openConflict();
@@ -431,6 +334,8 @@ export function DraftEditor({
       setBusy(false);
     }
   };
+
+  saveRef.current = () => save();
 
   /**
    * Avant de publier un brouillon sans modification locale : la version enregistrée est-elle encore celle que l'écran
@@ -487,12 +392,18 @@ export function DraftEditor({
       if (dirty) {
         if (!(await save())) return;
       } else if (!(await unchangedElsewhere())) return;
-      const r = await call('methods.publish', { key: methodKey, version });
+      // Droit lu puis appel sous le compte qui l'a décidé (D-121) ; sans droit, rien n'est appelé.
+      const decision = await decisionFor('methods.publish');
+      if (decision.permission !== 'yes') {
+        setError(Object.assign(new Error(PUBLISH_FORBIDDEN), { code: 'FORBIDDEN' }) as ApiError);
+        return;
+      }
+      const r = await callFor(decision.account, 'methods.publish', { key: methodKey, version });
       toast.success(`Version ${r.version} publiée`);
       setPublishing(false);
       onPublished(r);
     } catch (e) {
-      const err = toApiError(e);
+      const err = inFrench(toApiError(e));
       err.message = publishErrorMessage(err);
       setError(err);
     } finally {
@@ -549,8 +460,6 @@ export function DraftEditor({
     if (!confirmLeaveDraft(dirty)) return;
     onBack();
   };
-
-  const warnings = report?.warnings ?? 0;
 
   // Frise des étapes (SM-09). Chaque geste modifie le brouillon local comme toute autre saisie ; rien n'est enregistré seul.
   for (const p of def.phases) sessionStepKeys.current.add(p.key);
@@ -650,16 +559,29 @@ export function DraftEditor({
           </div>
         </div>
         <div className="create-group">
-          <Button onClick={back}>Retour au catalogue</Button>
+          <Button onClick={back}>Retour aux méthodes</Button>
+          {problems.length > 0 && (
+            <Button
+              onClick={() => {
+                // La région peut ne pas encore être à l'écran (validation en cours) : le focus est repris au rendu qui la montre.
+                pendingProblemsFocus.current = true;
+                focusProblemsRegion();
+              }}
+            >
+              {reviewButtonLabel(problems)}
+            </Button>
+          )}
           <Button variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
             Enregistrer le brouillon
           </Button>
           <Button disabled={busy} onClick={openTrial}>
             {TRY_LABEL}
           </Button>
-          <Button variant="primary" disabled={busy} onClick={() => void openPublish()}>
-            Publier…
-          </Button>
+          {canPublish && (
+            <Button variant="primary" disabled={busy} onClick={() => void openPublish()}>
+              Publier…
+            </Button>
+          )}
           {canAbandon && (
             <Button
               variant="danger"
@@ -676,37 +598,17 @@ export function DraftEditor({
 
       <ErrorBanner error={error} title={error ? 'Enregistrement impossible' : undefined} />
 
-      <section className={`studio-validation ${issues.length ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
+      <section className={`studio-validation ${blockingCount > 0 ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
         {validating && issues.length === 0 ? (
           <span className="muted">Validation en cours…</span>
-        ) : issues.length === 0 ? (
-          <span className="studio-ok">
-            Validation : aucune erreur bloquante. Simulation : {warnings === 0 ? 'aucune alerte' : `${warnings} alerte(s)`}
-            {warnings > 0 && (
-              <>
-                {' '}
-                —{' '}
-                <button type="button" className="link-button" onClick={() => goToTab('simulation')}>
-                  voir la simulation
-                </button>
-              </>
-            )}
-            .
-          </span>
         ) : (
           <>
-            {showMore && showSettings ? (
-              <>
-                <strong>{issues.length} erreur(s) de validation bloquent la publication :</strong>
-                <IssuesList issues={issues} onNavigate={navigate} />
-              </>
-            ) : (
-              <>
-                <strong>{simpleIssuesSentence(issues.length)}</strong>{' '}
-                <button type="button" className="link-button" onClick={() => navigate(issues[0]?.path)}>
-                  Voir le détail dans les réglages détaillés
-                </button>
-              </>
+            {/* D-168 (ARB-I-28) : cette phrase n'existe que sans aucun problème ; sinon seule la phrase de comptage parle. */}
+            {problems.length === 0 && <span className="studio-ok">Validation : aucune erreur bloquante. Simulation : aucune alerte.</span>}
+            {problems.length > 0 && (
+              <div role="region" aria-label="Problèmes de la méthode" id={PROBLEMS_REGION_ID} tabIndex={-1}>
+                <ProblemSummary problems={problems} onGo={goToProblem} />
+              </div>
             )}
           </>
         )}
@@ -811,7 +713,7 @@ export function DraftEditor({
           <div className="studio-panel">
             <h2>Contrôles de la méthode</h2>
             {issues.length > 0 && <p className="banner banner-warning">Corrigez d’abord les erreurs de validation : la simulation porte sur une méthode cohérente.</p>}
-            {report ? <FindingsList findings={report.findings} onNavigate={navigate} /> : <p className="muted">Simulation indisponible tant que la définition est mal formée.</p>}
+            {report ? <FindingsList findings={report.findings} onNavigate={navigate} def={def} /> : <p className="muted">Simulation indisponible tant que la définition est mal formée.</p>}
             <h2>Simulateur interactif</h2>
             <p className="muted">Renseignez un élément d’exemple : les transitions sont calculées avec les mêmes règles d’étapes que le logiciel, sans rien enregistrer.</p>
             <p className="muted">{SIMULATION_TRIAL_LINK}</p>
@@ -915,11 +817,35 @@ export function DraftEditor({
           busy={busy}
           error={error}
           reminder={needsTrialReminder(def, tried)}
+          canPublish={canPublish}
           onCancel={() => setPublishing(false)}
           onConfirm={() => void publish()}
           onTryFirst={openTrial}
+          onGoToProblem={(problem) => {
+            setPublishing(false);
+            goToProblem(problem);
+          }}
         />
       )}
+      {closeAsk &&
+        // Dernier enfant du corps de page : au-dessus de l'essai et du menu « Personnaliser » (même calque, z-index 50).
+        createPortal(
+          <CloseDialog
+            busy={busy}
+            onCancel={() => setCloseAsk(false)}
+            onQuit={() => {
+              setCloseAsk(false);
+              answerClose(true);
+            }}
+            onSave={() => {
+              void saveRef.current().then((saved) => {
+                setCloseAsk(false);
+                if (saved) answerClose(true);
+              });
+            }}
+          />,
+          document.body,
+        )}
       {trying && (
         <TrialPanel
           def={def}

@@ -56,6 +56,30 @@ if (app.isPackaged) {
 }
 
 let mainWindow: BrowserWindow | null = null;
+
+/**
+ * Garde de fermeture de la fenêtre principale (SM-10, ARB-R-17). La fermeture est retenue et l'écran est averti par une
+ * notification sans donnée ; il répond `true` (fermer) ou `false` (pas maintenant : il demande à la personne). Aucune réponse
+ * en 3 s (écran planté, sans pont, page d'erreur) : la fenêtre se ferme, elle n'est jamais prise en otage. Mêmes noms que
+ * dans le préchargement.
+ */
+const CLOSE_REQUEST_CHANNEL = 'pos:window-close-request';
+const CLOSE_ANSWER_CHANNEL = 'pos:window-close-answer';
+const CLOSE_ANSWER_TIMEOUT_MS = 3000;
+let closeConfirmed = false;
+// Arrêt demandé au niveau de l'application (`app.quit()` : arrêt système, relance, harnais d'essai) : la fenêtre se ferme sans question.
+// La croix, Alt+F4 et « Fichier > Quitter » ferment la fenêtre d'abord : ils passent par la garde.
+let appQuitting = false;
+let closeAskTimer: NodeJS.Timeout | null = null;
+function clearCloseAskTimer(): void {
+  if (closeAskTimer) clearTimeout(closeAskTimer);
+  closeAskTimer = null;
+}
+function closeMainWindowNow(): void {
+  clearCloseAskTimer();
+  closeConfirmed = true;
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+}
 let backend: BackendApp | null = null;
 /** Hôte isolé des extensions à code (chantier N, demande N-1) : sans lui, toute exécution échoue explicitement. */
 let extensionHost: ReturnType<typeof createExtensionHost> | null = null;
@@ -197,7 +221,11 @@ function safeUserName(): string {
 function buildMenu(): void {
   const isDev = !app.isPackaged;
   const template: MenuItemConstructorOptions[] = [
-    { label: 'Fichier', submenu: [{ role: 'quit', label: 'Quitter' }] },
+    {
+      label: 'Fichier',
+      // « Quitter » passe par la fermeture de la fenêtre principale, donc par la garde de fermeture (SM-10) ; sans fenêtre, l'application s'arrête.
+      submenu: [{ label: 'Quitter', accelerator: process.platform === 'win32' ? undefined : 'CmdOrCtrl+Q', click: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.close() : app.quit()) }],
+    },
     {
       label: 'Édition',
       submenu: [
@@ -278,7 +306,19 @@ function createWindow(): void {
   });
   // Fuites d'adresses locales par WebRTC : interface publique par défaut seulement (SEC-A-4).
   wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
+  mainWindow.on('close', (e) => {
+    if (closeConfirmed || appQuitting) return;
+    const w = mainWindow;
+    if (!w || w.isDestroyed() || wc.isDestroyed() || wc.isCrashed() || wc.isLoading()) return;
+    // Retenue : l'écran répond (fermer ou non) ; sans réponse en 3 s, la fenêtre se ferme.
+    e.preventDefault();
+    wc.send(CLOSE_REQUEST_CHANNEL);
+    clearCloseAskTimer();
+    closeAskTimer = setTimeout(closeMainWindowNow, CLOSE_ANSWER_TIMEOUT_MS);
+  });
   mainWindow.on('closed', () => {
+    clearCloseAskTimer();
+    closeConfirmed = false;
     mainWindow = null;
     closePublicWindow();
     // Les fenêtres cachées des exécutions isolées ne doivent ni survivre à l'interface ni empêcher la fermeture.
@@ -427,6 +467,22 @@ if (!app.requestSingleInstanceLock()) {
     );
     // Copie des communications (COM-1a) : seule `communications.copy` est remplacée, les autres méthodes restent au backend.
     b.registerHandlers(createCommunicationsHandlers(), { override: true });
+    // Réponse de la garde de fermeture (SM-10) : seule la fenêtre principale, de confiance, et seulement un booléen.
+    ipcMain.on(CLOSE_ANSWER_CHANNEL, (event, answer: unknown) => {
+      if (typeof answer !== 'boolean') return;
+      if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
+      if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
+      if (answer) closeMainWindowNow();
+      else {
+        clearCloseAskTimer();
+        // La fermeture venait peut-être de la barre des tâches : fenêtre réduite ou en arrière-plan, le dialogue serait invisible.
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (mainWindow.isMinimized()) mainWindow.restore();
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      }
+    });
     ipcMain.handle(IPC_INVOKE_CHANNEL, async (event, payload: { method?: unknown; params?: unknown; expectedAccountId?: unknown }) => {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) {
         return { ok: false, error: { code: 'FORBIDDEN', message: 'Origine non autorisée.' } };
@@ -476,6 +532,9 @@ if (!app.requestSingleInstanceLock()) {
     app.exit(1);
   });
 
+  app.on('before-quit', () => {
+    appQuitting = true;
+  });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', (event) => {
     // Secret copié par `shell.copySecret` (P-8) : retiré du presse-papiers s'il y est encore (lecture asynchrone

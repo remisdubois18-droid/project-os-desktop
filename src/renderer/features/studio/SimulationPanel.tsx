@@ -7,6 +7,7 @@ import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { runSandbox } from '../../../core/studio/sandbox';
+import { isPublicationBar, locateProblems } from '../../../core/studio/issue-text';
 import type { SimulationFinding } from '../../../core/studio/simulation';
 import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button } from '../../components/ui';
@@ -27,16 +28,25 @@ const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   project_role: 'Rôle de projet',
 };
 
-export function FindingsList({ findings, onNavigate }: { findings: SimulationFinding[]; onNavigate?: ((path: string) => void) | undefined }) {
+/** Mot de gravité : celui du comptage des problèmes (ARB-I-28) — « Bloquant » (barre de publication), « À vérifier » ou « Information ». */
+function severityWord(f: SimulationFinding, def: MethodDefinition | undefined): string {
+  if (f.severity !== 'warning') return 'Information';
+  return def && isPublicationBar(f, def) ? 'Bloquant' : 'À vérifier';
+}
+
+export function FindingsList({ findings, onNavigate, def }: { findings: SimulationFinding[]; onNavigate?: ((path: string) => void) | undefined; def?: MethodDefinition | undefined }) {
   if (findings.length === 0) return <p className="studio-ok">Aucune alerte : aucun état inaccessible, impasse, condition impossible ni cycle sans issue détecté.</p>;
+  // Deux alertes de même message se distinguent par leur rang (« vue 1 », « étape 2 » ou « 1 sur 2 »), comme dans la liste des problèmes.
+  const where = locateProblems(findings.map((f) => ({ severity: 'check' as const, message: f.message, path: f.path })));
   return (
     <ul className="studio-findings">
       {findings.map((f, i) => (
         <li key={i} className={`studio-finding studio-finding-${f.severity}`}>
-          <Badge tone={f.severity === 'warning' ? 'warning' : 'info'}>{f.severity === 'warning' ? 'Alerte' : 'Information'}</Badge>{' '}
-          <strong>{RULE_LABELS[f.rule]}</strong> — {f.message}{' '}
+          <Badge tone={f.severity === 'warning' ? 'warning' : 'info'}>{severityWord(f, def)}</Badge>{' '}
+          <strong>{RULE_LABELS[f.rule]}</strong> — {f.message}
+          {where[i] ? ` (${where[i]})` : ''}{' '}
           {onNavigate && (
-            <Button size="sm" variant="ghost" onClick={() => onNavigate(f.path)}>
+            <Button size="sm" variant="ghost" aria-label={`Voir : ${f.message}${where[i] ? ` (${where[i]})` : ''}`} onClick={() => onNavigate(f.path)}>
               Voir
             </Button>
           )}

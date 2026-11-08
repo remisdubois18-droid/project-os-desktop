@@ -182,7 +182,7 @@ Une étape neuve ou dupliquée (ajoutée par la frise ou par l’onglet « Phase
 version antérieure de la méthode ni de la méthode dont elle est la copie, ni celle d’une étape retirée pendant votre session, ni une
 clé que le brouillon cite encore : un projet qui suit une ancienne version garde ainsi le sens de ses étapes. Si la clé d’une étape
 retirée a été reprise entre-temps, **Annuler le retrait** la remet quand même, sous une clé neuve, et le dit (ce qui la citait avant
-ne lui est plus rattaché). La clé de la méthode et les messages techniques de validation ne se montrent que dans les réglages détaillés. « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
+ne lui est plus rattaché). La clé de la méthode ne se montre que dans les réglages détaillés ; les problèmes de la méthode, eux, sont toujours listés en français en haut de l’éditeur, sans chemin technique (certains messages du noyau citent encore une clé interne ; voir « Vérifier et publier »). « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
 
 Sans le droit d’écrire un brouillon, la frise et le panneau se lisent seulement : aucun bouton d’édition. Les neuf onglets d’avant
 (Général, Champs du projet, Types d’éléments, Étapes, Vues, Tableau de bord, Phases, Modules, Simulation) sont rangés sous
@@ -299,8 +299,44 @@ pour qu’elle ne soit plus proposée) ; pour la faire évoluer, vous créez une
 changent pas. Elle affiche aussi la simulation et l’**impact sur les modèles de documents** (une correspondance cassée
 demande une confirmation explicite). Si vous n’avez pas encore essayé la méthode **telle qu’elle est maintenant**, un rappel le
 dit avec **Essayer d’abord** (il ferme cette fenêtre et ouvre l’essai) : il revient dès que vous modifiez la méthode après
-l’essai, et il ne bloque jamais la publication. Publier est réservé aux administrateurs : un compte qui n’a pas ce droit voit
-un message qui le dit.
+l’essai, et il ne bloque jamais la publication. Publier est réservé aux administrateurs : un compte qui n’a pas ce droit
+ne voit pas **Publier…** (le bouton est absent, pas grisé), sauf dans **Essayer ma méthode** : le bouton y reste affiché à un compte sans ce droit (Demande D-3, hors du lot SM-10, du ressort de SM-23) ; la fenêtre qu’il ouvre n’a alors aucun bouton de publication et rien n’est publié.
+
+### Vérifier et publier
+
+> Chantier SM-10 : essais automatiques sous Linux (`sm10-*`, `sm10-problemes-publication`) ; jamais regardé par une personne
+> ni essayé sous Windows. Seuls les contrôles que le logiciel fait aujourd’hui sont listés ; les contrôles des documents, des
+> points de validation et des réunions viendront avec le lot SM-24.
+
+En haut de l’éditeur, la zone **Validation de la méthode** donne une seule liste, avec un seul comptage : « **6 problèmes
+détectés : 1 bloquant, 5 à vérifier** » (« 1 problème détecté » au singulier). Chaque ligne commence par ⛔ **Bloquant** ou
+⚠ **À vérifier** (l’icône n’est pas lue par un lecteur d’écran : le mot dit la même chose), puis la phrase, puis un bouton qui
+mène à l’élément : **Aller à l’étape**, **Aller au document**, **Aller à l’élément**. Un clic met cet élément au point
+(clavier : Tab jusqu’au bouton, Entrée). Quand il y a des problèmes, le bouton **Vérifier la méthode (6 problèmes)** de l’en-tête de l’éditeur mène à cette liste et lui donne le focus. L’onglet **Simulation** emploie les mêmes mots (**Bloquant**, **À vérifier**, **Information**). Aucun chemin technique n’est affiché, et les messages de validation sont en
+français (ceux de l’enregistrement refusé aussi). Limite : certains messages du noyau citent encore une clé interne, par
+exemple « Colonne inconnue : responsable. » ou « Le contrôle « r1 » utilise un champ inconnu : charge_test. » ; ils attendent
+une Demande au propriétaire de la validation. La phrase « Validation : aucune erreur bloquante. » n’apparaît que sans aucun
+problème ; avec des points à vérifier, seule la phrase de comptage (« 1 problème détecté : 0 bloquant, 1 à vérifier ») est
+affichée. Quand deux problèmes ont le même texte, une précision les distingue : « (étape 2) », « (type 2, champ 1) », sinon
+« (1 sur 2) » ; la même précision se lit dans l’onglet Simulation, l’onglet Modules et la fenêtre de publication.
+
+- **Bloquant** : la méthode ne peut pas être publiée (erreur de structure, configuration d’un module invalide, condition de
+  jalon qui ne peut jamais être remplie, contrôle bloquant jamais satisfait).
+- **À vérifier** : un point probable de défaut (alerte de simulation) ; il n’empêche pas de publier.
+
+Dans la fenêtre de publication, le bouton dit ce qui reste à vérifier : **Publier définitivement la version 1.0.0** quand il
+n’y a rien, **Publier définitivement la version 1.0.0 malgré 5 points à vérifier** (ou « malgré 1 point à vérifier ») sinon.
+Il remplace l’ancienne case « J’ai pris connaissance… » : cliquer le bouton vaut confirmation. S’il y a un bloquant, le
+bouton est désactivé et la phrase **Corrigez le problème bloquant avant de publier.** apparaît, suivie de la liste des
+bloquants : chaque ligne a son propre **Voir le problème** ; la fenêtre se ferme et l’élément de cette ligne est mis au point. Un brouillon qui a une erreur de structure (un nom vide, par exemple) ne
+s’enregistre pas : corrigez-le d’abord.
+
+**Retour aux méthodes** (anciennement « Retour au catalogue ») quitte l’éditeur ; avec des modifications non enregistrées,
+une confirmation demande si l’on quitte sans enregistrer. **Fermer la fenêtre** de l’application avec un brouillon modifié
+ouvre un dialogue à trois choix : **Enregistrer** (la fenêtre se ferme seulement si l’enregistrement réussit ; sinon le dialogue se ferme, la fenêtre reste ouverte et l’erreur s’affiche dans l’éditeur), **Quitter sans enregistrer** (le brouillon
+enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’enregistrement, les trois boutons sont grisés et Échap, la croix ou un clic à côté ne ferment pas le dialogue. Après **Annuler** ou Échap, le focus revient au champ que vous aviez quitté. Rien n’est jamais enregistré automatiquement. Sans modification,
+la fenêtre se ferme directement. Limite : cette garde ne protège que l’éditeur de brouillon ; les autres formulaires se
+ferment comme avant.
 
 **Abandonner un brouillon** : un seul geste, un seul libellé, une seule confirmation (« Abandonner le brouillon « … » v1.0.0 ?
 Il sera supprimé définitivement ; les versions publiées ne sont pas touchées. ») : **Abandonner** dans le catalogue,
