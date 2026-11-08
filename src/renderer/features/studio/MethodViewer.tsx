@@ -253,7 +253,7 @@ function MilestoneSummary({ def, milestone, inPhase, title }: { def: MethodDefin
 }
 
 /** « Publiée le ‹date› par ‹nom› », « Brouillon créé le ‹date› par ‹nom› », « Fournie avec Project OS » (méthode fournie). */
-function versionAuthorship(record: MethodVersionRecord): string {
+export function versionAuthorship(record: MethodVersionRecord): string {
   if (record.origin === 'builtin') return 'Fournie avec Project OS';
   if (record.publishedAt) return `Publiée le ${formatDateTime(record.publishedAt)}${record.publishedBy ? ` par ${record.publishedBy}` : ''}`;
   return `Brouillon créé le ${formatDateTime(record.createdAt)}${record.createdBy ? ` par ${record.createdBy}` : ''}`;
