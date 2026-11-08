@@ -89,8 +89,8 @@ test('équipe : le rythme change à partir de J+3 (écran), le passé garde l’
   expect(countWorkdays(calendarFor(null, calendars).calendar, today, addDays(today, 2))).toBe(3);
 
   // La liste le dit : « avant le … » (rythme de base) puis « à partir du … ».
-  await expect(team.getByTestId('workdays-team-rhythms')).toContainText(`Avant le ${frDate(j3)} : lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche`);
-  await expect(team.getByTestId('workdays-team-rhythms')).toContainText(`À partir du ${frDate(j3)} : lundi, mardi, mercredi, jeudi, vendredi`);
+  await expect(team.getByTestId('workdays-team-dated')).toContainText(`Avant le ${frDate(j3)} : lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche`);
+  await expect(team.getByTestId('workdays-team-dated')).toContainText(`À partir du ${frDate(j3)} : lundi, mardi, mercredi, jeudi, vendredi`);
 
   // Date passée : la phrase de prévenance (Q3) s'affiche, sans rien enregistrer.
   await team.getByLabel('Jour travaillé de l’équipe : mercredi').uncheck();
@@ -107,7 +107,7 @@ test('équipe : le rythme change à partir de J+3 (écran), le passé garde l’
   const gone = await bridgeCall<State>(page, 'workcal.get');
   expect(gone.team.rhythms).toEqual([]);
   expect(gone.withdrawn.filter((w) => w.scope === 'team' && w.kind === 'rhythm').map((w) => w.from)).toEqual([j3]);
-  await expect(team.getByTestId('workdays-team-rhythms')).toContainText(`À partir du ${frDate(j3)} : lundi, mardi, mercredi, jeudi, vendredi — retiré`);
+  await expect(team.getByTestId('workdays-team-dated')).toContainText(`À partir du ${frDate(j3)} : lundi, mardi, mercredi, jeudi, vendredi — retiré`);
   await team.getByRole('button', { name: `Rétablir le rythme à partir du ${frDate(j3)}`, exact: true }).click();
   await team.getByRole('button', { name: 'Enregistrer pour l’équipe' }).click();
   await expect(team.getByTestId('workdays-team-saved')).toBeVisible();
@@ -119,7 +119,7 @@ test('équipe : le rythme change à partir de J+3 (écran), le passé garde l’
   await bridgeCall(page, 'access.selectAccount', { accountId: lou.id });
   await open(page);
   const lt = page.getByTestId('workdays-team');
-  await expect(lt.getByTestId('workdays-team-rhythms')).toContainText(`À partir du ${frDate(j3)}`);
+  await expect(lt.getByTestId('workdays-team-dated')).toContainText(`À partir du ${frDate(j3)}`);
   await expect(lt.getByRole('button', { name: /^Retirer le rythme/ })).toHaveCount(0);
   await expect(lt.getByRole('button', { name: 'Enregistrer pour l’équipe' })).toHaveCount(0);
   await expect(lt.getByLabel('Le rythme choisi vaut à partir du', { exact: true })).toBeDisabled();

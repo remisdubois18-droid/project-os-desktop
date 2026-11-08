@@ -8,8 +8,29 @@ import { toApiError, type ApiError } from '../../api/client';
 import { saveTeamDays, useWorkcal, type WorkcalView } from '../../api/workcal';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { toIsoDate } from '../../../core/domain/dates';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { PART_LABELS, WEEKDAY_LABELS, frDate } from './people-workdays-messages';
+import {
+  RHYTHM_FROM_LABEL,
+  RHYTHM_HINT,
+  RHYTHM_NONE,
+  RHYTHM_PAST_ID,
+  RHYTHM_REMOVE,
+  RHYTHM_REMOVED,
+  RHYTHM_REMOVED_NOTE,
+  RHYTHM_RESTORE,
+  RHYTHM_SECTION_ID,
+  RHYTHM_TITLE,
+  pastNote,
+  removeRhythm,
+  removedRhythms,
+  restoreRhythm,
+  rhythmEdited,
+  rhythmLines,
+  rhythmProblem,
+  rhythmText,
+} from './team-rhythm-messages';
 import {
   TEAM_ADD_CLOSED,
   TEAM_ALSACE_LABEL,
@@ -44,6 +65,8 @@ export interface WorkDaysViewProps {
   view: WorkcalView;
   draft: TeamDraft;
   year: number;
+  /** Jour local du poste (CAL-k) : sert à dire qu'une date choisie est déjà passée ; jamais envoyé par ce seul champ. */
+  today?: string;
   busy: boolean;
   error: { message: string } | ApiError | null;
   problem: string | null;
@@ -100,6 +123,8 @@ export function WorkDaysView(p: WorkDaysViewProps) {
           ))}
         </div>
       </section>
+
+      <TeamRhythms view={view} draft={draft} today={p.today ?? ''} disabled={off} onDraft={p.onDraft} />
 
       <section className="workdays-block" aria-labelledby="workdays-team-closed-h" data-testid="workdays-team-closed">
         <h3 id="workdays-team-closed-h">{TEAM_CLOSED_TITLE}</h3>
@@ -197,6 +222,56 @@ export function WorkDaysView(p: WorkDaysViewProps) {
   );
 }
 
+/** Rythme dans le temps (CAL-k) : « à partir du », rythmes datés (retirer, rétablir), rythme de base « avant le … ». */
+function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalView; draft: TeamDraft; today: string; disabled: boolean; onDraft(next: TeamDraft): void }) {
+  const team = view.state.team;
+  const lines = rhythmLines(team, draft);
+  const removed = removedRhythms(team, view.state.withdrawn, draft);
+  const past = rhythmEdited(draft) ? pastNote(draft.from, today) : null;
+  return (
+    <section className="workdays-block" aria-labelledby="workdays-team-dated-h" data-testid={RHYTHM_SECTION_ID}>
+      <h3 id="workdays-team-dated-h">{RHYTHM_TITLE}</h3>
+      <p className="muted">{RHYTHM_HINT}</p>
+      <label>
+        <span>À partir du</span>{' '}
+        <input type="date" aria-label={RHYTHM_FROM_LABEL} value={draft.from} disabled={disabled} onChange={(e) => onDraft({ ...draft, from: e.target.value })} />
+      </label>
+      {past !== null && (
+        <p role="status" className="muted" data-testid={RHYTHM_PAST_ID}>
+          {past}
+        </p>
+      )}
+      {lines.length === 0 && <p className="muted">{RHYTHM_NONE}</p>}
+      <ul className="workdays-rows">
+        {lines.map((l) => (
+          <li key={`${l.kind}-${l.from ?? ''}`} className="workdays-row">
+            <span>{l.text}</span>
+            {view.canEditTeam && l.kind === 'dated' && l.from !== null && (
+              <Button size="sm" disabled={disabled} aria-label={`${RHYTHM_REMOVE} le rythme à partir du ${frDate(l.from)}`} onClick={() => onDraft(removeRhythm(draft, l.from!))}>
+                {RHYTHM_REMOVE}
+              </Button>
+            )}
+          </li>
+        ))}
+        {removed.map((r) => (
+          <li key={`removed-${r.from}`} className="workdays-row">
+            <span>
+              À partir du {frDate(r.from)} : {rhythmText(r.rhythm)}
+              {RHYTHM_REMOVED}
+            </span>
+            {view.canEditTeam && (
+              <Button size="sm" disabled={disabled} aria-label={`${RHYTHM_RESTORE} le rythme à partir du ${frDate(r.from)}`} onClick={() => onDraft(restoreRhythm(draft, r))}>
+                {RHYTHM_RESTORE}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {removed.length > 0 && <p className="muted">{RHYTHM_REMOVED_NOTE}</p>}
+    </section>
+  );
+}
+
 const replace = <T,>(list: T[], i: number, value: T): T[] => list.map((x, j) => (j === i ? value : x));
 /** Rythme particulier : les cases montrent les jours qu'il travaille (lecture seule). */
 const weekdayShown = (d: TeamDraft, i: number): boolean => d.rhythm !== null && d.rhythm.weeks.some((w) => w.some((x) => x.day === i + 1));
@@ -205,6 +280,8 @@ export function WorkDaysPage() {
   const q = useWorkcal();
   const [draft, setDraft] = useState<TeamDraft | null>(null);
   const [year, setYear] = useState(() => new Date().getFullYear());
+  // Jour LOCAL du poste (CAL-k) : proposé d'office comme « à partir du », jamais calculé par le serveur.
+  const [today] = useState(() => toIsoDate(new Date()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -214,7 +291,7 @@ export function WorkDaysPage() {
 
   // Le brouillon repart de l'état lu (chargement, enregistrement, écriture d'un autre poste).
   useEffect(() => {
-    if (view) setDraft(draftOfTeam(view.state.team));
+    if (view) setDraft((old) => draftOfTeam(view.state.team, old?.from || today));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp]);
   useDirtyGuard(view && draft ? teamDirty(draft, view.state.team) : false);
@@ -223,7 +300,7 @@ export function WorkDaysPage() {
   if (!view || !draft) return <ErrorBanner error={q.error} />;
 
   const save = async () => {
-    const bad = teamProblem(draft);
+    const bad = teamProblem(draft) ?? rhythmProblem(draft);
     setProblem(bad);
     setSaved(false);
     if (bad) return;
@@ -231,7 +308,7 @@ export function WorkDaysPage() {
     setError(null);
     try {
       const after = await saveTeamDays(view, paramsOfTeamDraft(draft));
-      setDraft(draftOfTeam(after.team));
+      setDraft(draftOfTeam(after.team, draft.from));
       setSaved(true);
       q.reload();
     } catch (e) {
@@ -246,6 +323,7 @@ export function WorkDaysPage() {
       view={view}
       draft={draft}
       year={year}
+      today={today}
       busy={busy}
       error={error}
       problem={problem}
