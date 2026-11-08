@@ -57,7 +57,7 @@ export function projectsUsingPhrase(n: number): string {
 }
 
 /** Phrase de refus d'une création sous une clé gardée par un brouillon archivé (jamais la clé technique). */
-export const ARCHIVED_NAME_TAKEN = 'Ce nom est déjà pris par un brouillon archivé : restaurez-le depuis « Brouillons archivés », ou choisissez un autre nom.';
+export const ARCHIVED_NAME_TAKEN = 'Ce nom court est déjà pris par un brouillon archivé : restaurez-le depuis « Brouillons archivés », ou choisissez un autre nom court.';
 /** Phrase de refus d'une restauration dont la version annoncée n'est plus celle du calcul. */
 export const RESTORE_VERSION_CHANGED = 'La version de restauration a changé depuis l’ouverture de la liste : rouvrez « Brouillons archivés ».';
 /** Restauration refusée : une autre méthode porte aujourd'hui ce nom (constats 1, 6, 10). Aucune clé technique. */
