@@ -25,7 +25,7 @@ import { projectLayoutType, withProjectFields, withProjectForm } from '../../../
 import { FieldsEditor } from './FieldsEditor';
 import { decisionFor, isAllowed } from '../../components/permissions';
 import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, type RemovedStep } from '../../../core/studio/editing';
-import { ABANDON_LABEL, abandonConfirm, FRISE, MOTS, needsTrialReminder, publishErrorMessage, PUBLISH_FORBIDDEN, TRY_LABEL, triedMark } from './mots-methodes';
+import { ABANDON_LABEL, FRISE, MOTS, needsTrialReminder, publishErrorMessage, PUBLISH_FORBIDDEN, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
@@ -33,6 +33,7 @@ import { ModulesEditor } from './ModulesEditor';
 import { FindingsList, Sandbox } from './SimulationPanel';
 import { CloseDialog } from './CloseDialog';
 import { PublishDialog, type TemplateImpact } from './PublishDialog';
+import { ArchiveDraftDialog } from './ArchiveDialogs';
 import { ProblemSummary } from './ProblemSummary';
 import { TypesEditor } from './TypesEditor';
 import { DashboardEditor } from './DashboardEditor';
@@ -129,7 +130,8 @@ export function DraftEditor({
   const [trying, setTrying] = useState(false);
   const [tried, setTried] = useState<string | null>(null);
   // « Abandonner ce brouillon » écrit : offert à qui a le droit d'écrire un brouillon (lecture sans trace) ; « Essayer » ne demande que la lecture.
-  const canAbandon = useQuery(() => isAllowed('methods.deleteDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  const canAbandon = useQuery(() => isAllowed('methods.archiveDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  const [archiving, setArchiving] = useState(false);
   const pendingFocus = useRef<string[] | null>(null);
   // Frise des étapes (SM-09) : étape choisie, annonce, mises au point demandées, retrait annulable, clés des autres versions.
   const canEdit = useQuery(async () => (await decisionFor('methods.updateDraft')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
@@ -366,26 +368,24 @@ export function DraftEditor({
   };
   /**
    * Conflit : copier ma version dans un nouveau brouillon (version suivante de la même méthode), puis reprendre l'autre
-   * ici. Si l'écriture de la copie échoue, le brouillon tout juste créé est retiré (au mieux) : pas de brouillon orphelin.
+   * ici. La copie s'écrit en un seul appel : si elle échoue, rien n'est écrit.
    */
   const copyMine = async () => {
     if (!conflict || !def) return;
     setBusy(true);
     setConflictError(null);
-    let fresh: MethodVersionRecord | null = null;
     try {
-      fresh = await call('methods.createDraft', { from: { key: methodKey, version } });
-      await call('methods.updateDraft', { key: fresh.key, version: fresh.version, definition: def, baseChecksum: fresh.checksum });
+      // Un seul appel (SM-11, ARB-I-06 (4)) : le brouillon est créé avec la définition de l'utilisateur ; en cas d'échec, rien n'est écrit.
+      const fresh = await call('methods.createDraft', { from: { key: methodKey, version }, definition: def });
       takeTheirs(`Votre version est copiée dans le brouillon ${fresh.version} ; ce brouillon reprend l’autre version`);
     } catch (e) {
-      if (fresh) await call('methods.deleteDraft', { key: fresh.key, version: fresh.version }).catch(() => undefined);
       setConflictError(toApiError(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const publish = async () => {
+  const publish = async (releaseNote = '') => {
     setBusy(true);
     setError(null);
     try {
@@ -398,7 +398,8 @@ export function DraftEditor({
         setError(Object.assign(new Error(PUBLISH_FORBIDDEN), { code: 'FORBIDDEN' }) as ApiError);
         return;
       }
-      const r = await callFor(decision.account, 'methods.publish', { key: methodKey, version });
+      // La note n'est envoyée que si elle est remplie (une installation plus ancienne refuserait le paramètre neuf).
+      const r = await callFor(decision.account, 'methods.publish', { key: methodKey, version, ...(releaseNote ? { releaseNote } : {}) });
       toast.success(`Version ${r.version} publiée`);
       setPublishing(false);
       onPublished(r);
@@ -439,18 +440,31 @@ export function DraftEditor({
     setTrying(true);
   };
 
-  /** Abandonne le brouillon (suppression, après la confirmation de l'appelant) puis revient au catalogue. */
-  const abandon = async () => {
+  /**
+   * Archive le brouillon (rien n'est effacé, il se restaure) puis revient au catalogue. L'empreinte envoyée est celle que cet
+   * écran a lue ou enregistrée : un brouillon modifié entre-temps n'est pas archivé (la phrase de l'enregistrement s'affiche).
+   */
+  const abandon = async (reason = '') => {
     setBusy(true);
     setError(null);
     try {
-      await call('methods.deleteDraft', { key: methodKey, version });
-      toast.success('Brouillon abandonné');
+      // Droit lu puis appel sous le compte qui l'a décidé (D-121) ; sans droit, rien n'est appelé.
+      const decision = await decisionFor('methods.archiveDraft');
+      if (decision.permission !== 'yes') {
+        setError(Object.assign(new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.'), { code: 'FORBIDDEN' }) as ApiError);
+        setTrying(false);
+        return;
+      }
+      const checksum = baseChecksum ?? (await call('methods.get', { key: methodKey, version })).checksum;
+      await callFor(decision.account, 'methods.archiveDraft', { key: methodKey, version, checksum, ...(reason ? { reason } : {}) });
+      toast.success('Brouillon archivé');
       setTrying(false);
+      setArchiving(false);
       onBack();
     } catch (e) {
       setError(toApiError(e));
       setTrying(false);
+      setArchiving(false);
     } finally {
       setBusy(false);
     }
@@ -586,9 +600,7 @@ export function DraftEditor({
             <Button
               variant="danger"
               disabled={busy}
-              onClick={() => {
-                if (window.confirm(abandonConfirm(def.name, version))) void abandon();
-              }}
+              onClick={() => setArchiving(true)}
             >
               {ABANDON_LABEL}
             </Button>
@@ -819,7 +831,7 @@ export function DraftEditor({
           reminder={needsTrialReminder(def, tried)}
           canPublish={canPublish}
           onCancel={() => setPublishing(false)}
-          onConfirm={() => void publish()}
+          onConfirm={(note) => void publish(note)}
           onTryFirst={openTrial}
           onGoToProblem={(problem) => {
             setPublishing(false);
@@ -858,6 +870,7 @@ export function DraftEditor({
           onAbandon={() => void abandon()}
         />
       )}
+      {archiving && <ArchiveDraftDialog name={def.name} version={version} busy={busy} error={error} onConfirm={(reason) => void abandon(reason)} onClose={() => setArchiving(false)} />}
     </div>
   );
 }
