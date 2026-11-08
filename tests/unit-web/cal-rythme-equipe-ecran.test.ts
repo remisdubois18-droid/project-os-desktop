@@ -11,6 +11,7 @@ import type { WorkcalView } from '../../src/renderer/api/workcal';
 import { WorkDaysView, type WorkDaysViewProps } from '../../src/renderer/features/workdays/WorkDaysPage';
 import {
   PAST_NOTE_PREFIX,
+  REMOVED_STARTED_NOTE,
   RHYTHM_FROM_LABEL,
   pastNote,
   removeRhythm,
@@ -47,7 +48,9 @@ describe('CAL-k : brouillon et valeurs absolues', () => {
     const d = draftOfTeam(dated, TODAY);
     expect(d.from).toBe(TODAY);
     expect(rhythmEdited(d)).toBe(false);
-    expect(paramsOfTeamDraft(d)).toMatchObject({ rhythm: MON_FRI, rhythms: [{ from: '2031-09-08', rhythm: MON_THU }] });
+    expect(paramsOfTeamDraft(d)).toMatchObject({ rhythm: MON_FRI });
+    // D-174 : liste inchangée → `rhythms` n'est pas envoyé (un autre poste a pu la changer entre-temps).
+    expect('rhythms' in paramsOfTeamDraft(d)).toBe(false);
     expect(teamDirty(d, dated)).toBe(false);
   });
   it('les cases montrent le dernier rythme en vigueur (celui de la dernière date), pas la base', () => {
@@ -84,7 +87,7 @@ describe('CAL-k : brouillon et valeurs absolues', () => {
     const d = draftOfTeam({ ...baseTeam, rhythms: [{ from: '2031-09-08', rhythm: half }] }, TODAY);
     expect(d.weekdays).toBeNull();
     expect(rhythmEdited(d)).toBe(false);
-    expect(paramsOfTeamDraft(d).rhythms).toEqual([{ from: '2031-09-08', rhythm: half }]);
+    expect('rhythms' in paramsOfTeamDraft(d)).toBe(false); // D-174 : liste inchangée, rien n'est envoyé
   });
   it('retirer un rythme daté puis le rétablir', () => {
     const d = removeRhythm(draftOfTeam(dated, TODAY), '2031-09-08');
@@ -92,7 +95,7 @@ describe('CAL-k : brouillon et valeurs absolues', () => {
     expect(teamDirty(d, dated)).toBe(true);
     expect(removedRhythms(dated, [], d)).toEqual([{ from: '2031-09-08', rhythm: MON_THU }]);
     const back = restoreRhythm(d, { from: '2031-09-08', rhythm: MON_THU });
-    expect(paramsOfTeamDraft(back).rhythms).toEqual([{ from: '2031-09-08', rhythm: MON_THU }]);
+    expect('rhythms' in paramsOfTeamDraft(back)).toBe(false); // D-174 : revenu à la liste chargée, rien n'est envoyé
     expect(teamDirty(back, dated)).toBe(false);
   });
   it('un rythme retiré et enregistré se rétablit d’après le serveur ; pas deux fois la même date', () => {
@@ -151,6 +154,10 @@ describe('CAL-k : écran', () => {
     const edited = days(draftOfTeam(baseTeam, '2031-09-08'), [1, 2, 3]);
     expect(html(props(view(baseTeam), { draft: edited }))).toContain(PAST_NOTE_PREFIX);
     expect(html(props(view(baseTeam)))).not.toContain(PAST_NOTE_PREFIX);
+    // D-174 : retirer un rythme déjà commencé (2031-09-08 < TODAY) est dit à l'écran ; un rythme futur retiré ne l'est pas.
+    expect(html(props(view(dated), { draft: removeRhythm(draftOfTeam(dated, TODAY), '2031-09-08') }))).toContain(REMOVED_STARTED_NOTE);
+    expect(html(props(view(dated), { draft: removeRhythm(draftOfTeam(dated, TODAY), '2031-09-08'), today: '2031-09-01' }))).not.toContain(REMOVED_STARTED_NOTE);
+    expect(html(props(view(dated)))).not.toContain(REMOVED_STARTED_NOTE);
   });
   it('qui n’est pas Administrateur voit la liste sans pouvoir rien changer', () => {
     const out = html(props(view(dated, false)));
