@@ -25,7 +25,7 @@ import { BUILTIN_METHODS } from '../../../core/methods/builtin';
 import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { starterPublicationIssues } from '../../../core/studio/starter-items';
-import { ARCHIVED_NAME_TAKEN, restoreTarget, RESTORE_VERSION_CHANGED } from '../../../core/studio/versions';
+import { ARCHIVED_NAME_TAKEN, restoreTarget, RESTORE_OTHER_METHOD, RESTORE_VERSION_CHANGED } from '../../../core/studio/versions';
 import { checksumOf } from '../../util/hash';
 import { logTech } from '../../app/tech-log';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -614,6 +614,16 @@ export class MethodService {
     return this.s.tx(() => {
       const archived = this.s.db.get<ArchiveRow>('SELECT * FROM method_draft_archive WHERE id = ?', id);
       if (!archived) throw new PosError('NOT_FOUND', 'Brouillon archivé introuvable.');
+      // Identité : la clé porte-t-elle déjà, dans ses versions, une autre méthode que celle de l'archive (création rejouée sous une clé
+      // gardée, constats 1, 6, 10) ? Alors rien n'est restauré, à l'appel local comme au rejeu ; l'archive reste conservée.
+      if (archived.method_uid !== null) {
+        const carried = this.s.db.get<{ method_uid: string }>(
+          'SELECT method_uid FROM method_versions WHERE method_key = ? AND method_uid IS NOT NULL AND method_uid <> ? LIMIT 1',
+          archived.method_key,
+          archived.method_uid,
+        );
+        if (carried) throw new PosError('CONFLICT', RESTORE_OTHER_METHOD);
+      }
       const { all, released } = this.versionsOfKey(archived.method_key);
       if (this.s.callInfo().replayed) {
         const latest = maxSemver(released);
