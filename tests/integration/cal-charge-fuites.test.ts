@@ -98,6 +98,8 @@ describe('CAL-g, fuite (a) : portefeuille', () => {
     const w = await portfolioWorld();
     await w.app.call('access.selectAccount', { accountId: w.owner.id });
     const item = (await w.app.call('items.list', { projectId: w.beta })).find((i) => i.title === 'Action de Claire')!;
+    // Une seconde action de Beta, non lue par Eva : Beta n'est plus lu en entier, le filtre d'accès recalcule (et non plus le raccourci) — D-174.
+    await w.app.call('items.create', { projectId: w.beta, typeKey: 'action', title: 'Action cachée de Dan', fields: { responsable: 'Dan', charge: 2, echeance: '2031-03-12' } });
     const role = await w.app.call('access.createRole', { name: 'Une action', permissions: [readObject(item.id), group('projects')] });
     await w.app.call('access.assign', { accountId: w.eva.id, roleId: role.id, scope: WS });
     await w.app.call('access.selectAccount', { accountId: w.eva.id });
@@ -105,6 +107,7 @@ describe('CAL-g, fuite (a) : portefeuille', () => {
     const claire = seen.groups[0]!.resources.find((r) => r.resource === 'Claire')!;
     expect(claire.days).toEqual({ origin: 'person', person: 'Claire' });
     expect(claire.cells.find((c) => c.period === '2031-03-10')).toMatchObject({ load: 3, capacity: 3 });
+    expect(seen.groups[0]!.resources.find((r) => r.resource === 'Dan')).toBeUndefined();
     expect(JSON.stringify(seen)).not.toMatch(DATES);
   });
 });
