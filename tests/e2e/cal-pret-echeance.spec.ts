@@ -85,6 +85,24 @@ const sameDay = (day: string): void => {
   if (isoToday() !== day) throw new Error('minuit franchi pendant l’essai : rejouer');
 };
 
+/** Confirme la fenêtre « Votre nom sera dans l'historique » si elle s'ouvre (première fois de ce poste), puis attend le message de résultat qui dit `text`. */
+async function confirmNameThenResult(page: Page, result: string, text: string): Promise<void> {
+  const keep = page.getByRole('dialog').getByRole('button', { name: 'Garder ce nom' });
+  await expect
+    .poll(
+      async () => {
+        if (await keep.isVisible()) {
+          await keep.click();
+          return 'confirmé';
+        }
+        return ((await page.locator(result).textContent().catch(() => '')) ?? '').includes(text) ? 'fait' : 'attente';
+      },
+      { timeout: 30_000 },
+    )
+    .not.toBe('attente');
+  await expect(page.locator(result)).toContainText(text);
+}
+
 /** Paul donne le projet à Marie jusqu'à `until`, par l'écran (« Voir ce qui voyage », puis « Donner le projet »), au clavier. */
 async function give(page: Page, label: string, name: string, until: string, today: string): Promise<void> {
   sameDay(today);
@@ -97,17 +115,18 @@ async function give(page: Page, label: string, name: string, until: string, toda
   await expect(page.locator('#relay-give-preview')).toContainText(`Ce qui voyage avec « ${name} »`);
   await tabUntilFocused(page, page.getByRole('button', { name: 'Donner le projet' }));
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog');
-  const keep = dialog.getByRole('button', { name: 'Garder ce nom' });
-  if (await keep.isVisible().catch(() => false)) await keep.click();
-  await expect(page.locator('#relay-give-result')).toContainText(`Le projet « ${name} » est donné à Marie jusqu’au ${frDay(until)}`);
+  await confirmNameThenResult(page, '#relay-give-result', `Le projet « ${name} » est donné à Marie jusqu’au ${frDay(until)}`);
 }
 
 /** Marie reprend le projet (adressé à elle : aucun motif). */
 async function take(page: Page, name: string): Promise<void> {
   await section(page, 'Partage de projets').click();
+  // Après une première reprise, l'écran garde le détail du fichier : retour à la liste.
+  const back = page.getByRole('button', { name: 'Retour à la liste' });
+  if (await back.isVisible().catch(() => false)) await back.click();
   await page.getByRole('button', { name: 'Actualiser' }).click();
   await page.getByRole('button', { name: `Voir ce que contient le fichier du projet ${name}` }).click();
+  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
   const recognize = page.getByRole('button', { name: 'Reconnaître cette personne' });
   if (await recognize.isVisible().catch(() => false)) {
     await recognize.click();
@@ -118,10 +137,7 @@ async function take(page: Page, name: string): Promise<void> {
   const reprendre = page.getByRole('button', { name: 'Reprendre', exact: true });
   await tabUntilFocused(page, reprendre);
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Garder ce nom' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.locator('#sharing-create-result')).toContainText(`Le projet « ${name} » est repris sur ce poste`);
+  await confirmNameThenResult(page, '#sharing-create-result', `Le projet « ${name} » est repris sur ce poste`);
 }
 
 const rowOf = (page: Page, name: string) => page.getByRole('list', { name: 'Prêts et dons de ce poste' }).getByRole('listitem').filter({ hasText: name });
