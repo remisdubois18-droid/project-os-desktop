@@ -157,15 +157,17 @@ ne voyage pas (documents, pièces jointes, lots d’import, messagerie, textes p
 
 Chez la personne qui **tient** un projet prêté, la fiche du projet dit : « Ce projet compte avec les jours de travail portés par le prêt de Paul, en lecture seule. », avec une
 liste repliable **Dates portées par ce prêt** (équipe, puis chaque personne ; rien ne s’y modifie). Pour **ce projet seulement**, les règles d’échéance, les boutons « échéance dans N
-jours », les cartes qui se répètent, les rappels, les messages et la charge du projet comptent avec **ces jours-là et eux seuls** : les jours que vous avez notés pour vous
+jours », les cartes qui se répètent, l’échéance qui se répète, les rappels, les messages, la charge du projet, le planning (en-tête, colonnes et barres) et les écarts des références
+comptent avec **ces jours-là et eux seuls** : les jours que vous avez notés pour vous
 ne servent pas pour ce projet (« vous comptez comme Paul »). Vos autres projets gardent vos jours. Le centre de rappels le dit, projet par projet.
 
 - **Copie illisible** : l’écran dit « Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place. » Les règles n’agissent pas, l’échéance
-  d’un bouton n’est pas posée, les rappels et la charge de ce projet restent en jours du calendrier — jamais un repli silencieux sur vos jours.
+  d’un bouton n’est pas posée, le planning n’est ni grisé ni hachuré, les écarts des références restent en jours du calendrier, de même que les rappels et la charge de ce
+  projet — jamais un repli silencieux sur vos jours.
 - **Un prêt fait avant la mise à jour ne porte aucun jour** : l’emprunteur compte avec les siens jusqu’au prochain prêt. Mettez les deux postes à jour avant le retour : un poste en
   retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
-- **En espace d’équipe**, rien de tout cela : tout `projectfile.*` y est refusé, et la copie n’est jamais envoyée au point de synchronisation ni aux autres postes.
+- **En espace d’équipe**, rien de tout cela : un espace d’équipe ne donne, ne prête, ne reprend ni ne rend aucun projet par le dossier partagé, et la copie n’est jamais envoyée au point de synchronisation ni aux autres postes.
 - **La charge partagée (portefeuille)** compte avec les jours de votre espace, pas avec ceux d’un prêt (limite, point à décider avec le propriétaire) ; l’onglet « Charge » du projet
   emprunté compte avec les jours portés.
 

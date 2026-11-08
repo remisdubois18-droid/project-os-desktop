@@ -127,7 +127,7 @@ export const workcalMigrations: Migration[] = [
         -- data : texte JSON de dates seules (jamais de compte, de motif, de qui ni de quand), borné ; id : UUID aléatoire (jamais un identifiant
         -- horodaté), aucune autre colonne *_id, aucun horodatage ni auteur. Les contraintes font refuser un fichier forgé.
         CREATE TABLE workcal_project_copies (
-          id TEXT PRIMARY KEY,
+          id TEXT PRIMARY KEY NOT NULL,
           project_id TEXT NOT NULL REFERENCES projects (id),
           kind TEXT NOT NULL CHECK (kind IN ('team', 'person')),
           name TEXT,
