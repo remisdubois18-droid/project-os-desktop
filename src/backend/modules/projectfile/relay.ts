@@ -8,6 +8,7 @@ import type { Actor } from '../../../core/contracts/entities';
 import type { WorkcalProjectCalendar } from '../../../core/contracts/api/workcal';
 import { PROJECT_FILE_PHRASES, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../../../core/contracts/project-relay';
+import { toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { displayText } from '../../../core/domain/project-file';
 import { canExtend, canGive, canHandBack, canRedoReturn, canReclaim, isAddressedTo, judgeMotive, judgeRecipient, judgeUntil, motiveRequired, parseRelayOffer, relayDue } from '../../../core/domain/project-relay';
@@ -59,9 +60,12 @@ export function commonStateRelay(session: WorkspaceSession, projectId: string, i
   return session.db.get<RelayRow>(`SELECT * FROM ${RELAY_TABLE} WHERE project_id = ? AND state_rows_sha256 IS NOT NULL ORDER BY opened_at DESC, rowid DESC LIMIT 1`, projectId) ?? null;
 }
 
-/** Jour AAAA-MM-JJ du poste (l'horloge de la session, injectée dans les essais). */
+/**
+ * Jour AAAA-MM-JJ **local** du poste : l'horloge de ce processus (`clockNow()`, injectée dans les essais), lue à l'heure locale
+ * (`toIsoDate`), jamais le jour UTC ni l'heure d'origine d'un rejeu (CAL-j, Demande 5 ; précédent `ruleDayOf`, D-160).
+ */
 export function todayOf(session: WorkspaceSession): string {
-  return session.now().slice(0, 10);
+  return toIsoDate(new Date(session.clockNow()));
 }
 
 /** Les relais de ce poste, ouverts d'abord (les plus récents en tête), avec l'échéance calculée d'après le jour de ce poste. */
