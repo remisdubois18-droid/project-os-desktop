@@ -80,9 +80,14 @@ function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, on
           </Button>
         )}
         {canReinstate && state === 'deprecated' && (
-          <Button disabled={busy} aria-label={`Restaurer « ${def.name} »`} onClick={onReinstate}>
-            Restaurer
-          </Button>
+          <>
+            <p className="muted small" id={`library-restore-note-${def.key}`}>
+              La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.
+            </p>
+            <Button disabled={busy} aria-label={`Restaurer « ${def.name} » v${def.version}`} aria-describedby={`library-restore-note-${def.key}`} onClick={onReinstate}>
+              Restaurer
+            </Button>
+          </>
         )}
       </div>
     </li>

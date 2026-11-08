@@ -87,7 +87,7 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
                 </Button>
               )}
               {summary.status === 'deprecated' && canRestore && (
-                <Button aria-label={`Restaurer la version ${version} de « ${summary.name} »`} onClick={() => void restore()}>
+                <Button aria-label={`Restaurer la version ${version} de « ${summary.name} »`} aria-describedby={`restore-version-note-${summary.key}-${version}`} onClick={() => void restore()}>
                   Restaurer
                 </Button>
               )}
@@ -95,7 +95,7 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
           )}
         </div>
       </header>
-      {summary?.status === 'deprecated' && canRestore && <p className="muted small">La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
+      {summary?.status === 'deprecated' && canRestore && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
       <ErrorBanner error={record.error ?? error} />
       {record.loading && !record.data && <Spinner />}
       {record.data && <MethodViewer record={record.data} />}

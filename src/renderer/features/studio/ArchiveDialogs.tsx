@@ -185,9 +185,17 @@ export function ArchivedDraftsSection({
             {showName && <strong>{d.name} </strong>}
             brouillon {d.version} — archivé le {formatDateTime(d.archivedAt)} par {d.archivedBy}
             {d.reason ? ` : ${d.reason}` : ''}
-            <div className="muted small">{restoreAnnouncement(d.version, describeRestore(d, methods))}</div>
+            <div className="muted small" id={`restore-draft-note-${d.id}`}>
+              {restoreAnnouncement(d.version, describeRestore(d, methods))}
+            </div>
             {canRestore && (
-              <Button size="sm" disabled={busy} aria-label={`Restaurer le brouillon ${d.version} de « ${d.name} »`} onClick={() => void restore(d)}>
+              <Button
+                size="sm"
+                disabled={busy}
+                aria-label={`Restaurer le brouillon ${d.version} de « ${d.name} », archivé le ${formatDateTime(d.archivedAt)}`}
+                aria-describedby={`restore-draft-note-${d.id}`}
+                onClick={() => void restore(d)}
+              >
                 Restaurer
               </Button>
             )}
