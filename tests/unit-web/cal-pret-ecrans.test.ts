@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest';
 import type { ProjectFileGivePreview, ProjectRelayView } from '../../src/core/contracts/api/projectfile';
 import type { WorkcalPerson, WorkcalProjectCalendar, WorkcalTeam } from '../../src/core/contracts/api/workcal';
 import { buildLentCopy, lentCopySummary, parseLentCopy } from '../../src/core/domain/workcal-lent';
+import { addDays } from '../../src/core/domain/dates';
+import { frenchHolidays } from '../../src/core/domain/public-holidays';
+import { calendarFor } from '../../src/core/domain/workcal-resolve';
+import { countWorkdays, workdaysLeft } from '../../src/core/domain/workdays';
 import { givePreviewView, relayBannerText, relayWorkdaysLine } from '../../src/renderer/features/sharing/relay-messages';
 
 const team = (over: Partial<WorkcalTeam> = {}): WorkcalTeam => ({ source: 'team', rhythm: null, rhythms: [], closed: [{ from: '2026-12-24', to: '2026-12-24', part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null, ...over });
@@ -96,4 +100,25 @@ describe('CAL-i : bandeau chez l’emprunteur (`relayWorkdaysLine`)', () => {
   it('la liste des dates portées est calculée par la même fonction que « Voir ce qui voyage »', () => {
     expect(lentCopySummary(copy()).people[0]).toMatchObject({ name: 'Claire' });
   });
+});
+
+describe('CAL-i : le calendrier que pose l’e2e, essayé pour les sept jours de la semaine de départ', () => {
+  const SEVEN = { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' as const }))], anchor: null };
+  const keys = frenchHolidays(2000).map((h) => h.key);
+  for (let offset = 0; offset < 7; offset++) {
+    const today = addDays('2030-01-07', offset); // un lundi, puis les six jours suivants : chaque jour de la semaine sert de « J »
+    it(`J = ${today} : avec les jours portés, J, J+4 et J+5 comptent (3 jours dont 2 après J) ; avec les seuls jours de Marie, 6 dont 5 après J`, () => {
+      const [j1, j2, j3, j5] = [1, 2, 3, 5].map((n) => addDays(today, n)) as string[];
+      const year = Number(today.slice(0, 4));
+      const holidaysOff = [year - 1, year, year + 1].flatMap((y) => keys.map((key) => ({ year: y, key })));
+      const paulTeam = team({ rhythm: SEVEN, closed: [{ from: j1, to: j2, part: 'day' }], holidaysOff });
+      const claireAbsente: WorkcalPerson = { name: 'Claire', account: null, rhythm: null, rhythms: [], off: [{ from: j3, to: j3, part: 'day' }], worked: [] };
+      const porte = parseLentCopy(buildLentCopy({ team: paulTeam, people: [claireAbsente] }, ['Claire']));
+      const chezMarie = calendarFor('Claire', { team: team({ rhythm: SEVEN, closed: [], holidaysOff }), people: [], project: porte }).calendar;
+      expect(countWorkdays(chezMarie, today, j5)).toBe(3);
+      expect(workdaysLeft(chezMarie, today, j5)).toBe(3);
+      const siens = calendarFor('Claire', { team: team({ rhythm: SEVEN, closed: [], holidaysOff }), people: [], project: null }).calendar;
+      expect(countWorkdays(siens, today, j5)).toBe(6);
+    });
+  }
 });
