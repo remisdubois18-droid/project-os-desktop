@@ -108,7 +108,7 @@ describe('CAL-i : le calendrier que pose l’e2e, essayé pour les sept jours de
   for (let offset = 0; offset < 7; offset++) {
     const today = addDays('2030-01-07', offset); // un lundi, puis les six jours suivants : chaque jour de la semaine sert de « J »
     it(`J = ${today} : avec les jours portés, J, J+4 et J+5 comptent (3 jours dont 2 après J) ; avec les seuls jours de Marie, 6 dont 5 après J`, () => {
-      const [j1, j2, j3, j5] = [1, 2, 3, 5].map((n) => addDays(today, n)) as string[];
+      const [j1, j2, j3, j5] = [1, 2, 3, 5].map((n) => addDays(today, n)) as [string, string, string, string];
       const year = Number(today.slice(0, 4));
       const holidaysOff = [year - 1, year, year + 1].flatMap((y) => keys.map((key) => ({ year: y, key })));
       const paulTeam = team({ rhythm: SEVEN, closed: [{ from: j1, to: j2, part: 'day' }], holidaysOff });
