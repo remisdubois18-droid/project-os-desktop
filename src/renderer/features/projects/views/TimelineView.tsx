@@ -6,15 +6,16 @@
  */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
-import { dayNumber, formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../../../../core/domain/dates';
 import { stateCategory, findType } from '../../../../core/domain/method-model';
 import { groupCards, type CardGroup, type CardGroupBy } from '../../../../core/domain/card-groups';
 import { sortLabels } from '../../../../core/domain/labels';
-import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
+import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
+import { barDays, nonWorkingSpans, planningSpan, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
-import { dateOf, refNumber } from './common';
+import { refNumber } from './common';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { KanbanFilterBar } from './KanbanFilterBar';
@@ -22,7 +23,9 @@ import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
 import { makeFilterEnv, peopleIn } from './kanban-filter';
 import { columnsSource, useBoardColumnsView } from './board-columns-view';
 import { TimelineControls } from './TimelineControls';
-import { COLUMNS_UNREAD, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, SCALE_TOO_FINE, announceGroup, announceScale, columnsReason, groupTitle, notDrawn } from './timeline-messages';
+import { COLUMNS_UNREAD, DAYS_UNREAD, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_DENIED, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
+import './timeline-days.css';
+import { usePlanDays } from './use-plan-days';
 import { useViewFilter } from './use-shared-filter';
 import { TIMELINE_DEFAULT, useDisplay, type TimelineDisplay } from './view-display-memory';
 
@@ -48,10 +51,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const rows = useMemo(
     () =>
       items.map((i) => {
-        const start = dateOf(def, i, 'start', 'date', 'due');
-        const end = dateOf(def, i, 'due', 'date', 'start');
-        if (!start || !end) return { item: i, start: null, end: null };
-        return start <= end ? { item: i, start, end } : { item: i, start: end, end: start };
+        // Période d'un élément : règle unique du noyau (`planningSpan`, CAL-h), la même que celle des jours non travaillés lus par le serveur.
+        const span = planningSpan(def, i);
+        return span ? { item: i, start: span.start, end: span.end } : { item: i, start: null, end: null };
       }),
     [items, def],
   );
@@ -75,7 +77,12 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   // Dates trop éloignées (même « Par mois » dépasse le plafond) : non dessinées, mais comptées et exportées.
   const drawn = plan.truncated ? planned.filter((r) => dayNumber(r.end) >= from && dayNumber(r.start) <= lastDrawn) : planned;
   const months = monthSegments(from, plan.drawnDays, dayWidth);
-  const ticks = graduations(from, plan);
+  // Jours non travaillés (CAL-h) : jours de l'équipe en tête et en colonnes, seulement à l'échelle « par jour » (20 px ou plus) et jusqu'à 1 200 jours. Non lus : rien de grisé.
+  const byDay = plan.ticks === 'day';
+  const planDays = usePlanDays({ projectId: ctx.project.id, viewKey: view.key, from: fromDayNumber(from), to: fromDayNumber(lastDrawn), enabled: byDay && plan.drawnDays <= PLANNING_MAX_DAYS });
+  const teamCalendar = planDays?.team?.calendar ?? null;
+  const ticks = graduations(from, plan, byDay ? teamCalendar : null);
+  const bands = byDay && teamCalendar ? spansToPixels(nonWorkingSpans(teamCalendar, fromDayNumber(from), fromDayNumber(lastDrawn)), from, dayWidth, plan.drawnDays) : [];
 
   // La date au bord gauche reste au bord gauche quand l'échelle change.
   const scroller = useRef<HTMLDivElement>(null);
@@ -119,6 +126,13 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     const left = (dayNumber(start) - from) * dayWidth;
     const w = (dayNumber(end) - dayNumber(start) + 1) * dayWidth;
     const cat = stateCategory(def, item.typeKey, item.state) ?? 'todo';
+    // Jours de la personne responsable (sinon de l'équipe) pendant la période de l'élément : tirés de la seule réponse du serveur, hachurés SUR la barre.
+    const own = planDays?.persons === 'ready' && planDays.response ? barDays(planDays.response, item.id) : null;
+    const origin = own ? barOrigin(own.origin, own.key.kind === 'person' ? own.key.name : null, own.assignee) : '';
+    const offText = own ? offList(own.off) : '';
+    const hatches = own ? spansToPixels(own.off, dayNumber(start), dayWidth, dayNumber(end) - dayNumber(start) + 1) : [];
+    const title = `${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}${origin ? ` · ${origin}` : ''}${offText ? ` · ${offText}` : ''}`;
+    const label = `${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}${origin ? `, ${origin}` : ''}${offText ? `, ${offText}` : ''}`;
     return (
       <div key={item.id} className="timeline-row" data-item-ref={item.ref}>
         <div className="timeline-label-col">
@@ -133,11 +147,14 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             type="button"
             className={`timeline-bar cat-${cat}${late.has(item.id) ? ' is-overdue' : ''}`}
             style={{ left, width: Math.max(w, 8) }}
-            title={`${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}`}
-            aria-label={`${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}`}
+            title={title}
+            aria-label={label}
             onClick={() => ctx.openItem(item.id)}
           >
-            {w > 60 ? item.title : ''}
+            {hatches.map((h) => (
+              <span key={`${h.from}-${h.part}`} className="timeline-bar-off" aria-hidden="true" data-from={h.from} data-to={h.to} data-part={h.part} style={{ left: h.left, width: h.width }} />
+            ))}
+            {hatches.length > 0 ? <span className="timeline-bar-text">{w > 60 ? item.title : ''}</span> : w > 60 ? item.title : ''}
           </button>
         </div>
       </div>
@@ -170,6 +187,22 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           {MANY_LABELS_NOTE}
         </p>
       )}
+      {byDay && planDays && (planDays.team === null ? (
+        <p className="muted small" role="status" data-testid="timeline-days-unread">
+          {DAYS_UNREAD}
+        </p>
+      ) : (
+        <>
+          <p className="muted small" data-testid="timeline-days-sentence">
+            {daysSentence(planDays.team.origin)}
+          </p>
+          {(planDays.persons === 'denied' || planDays.persons === 'failed') && (
+            <p className="muted small" role="status" data-testid="timeline-persons-note">
+              {planDays.persons === 'denied' ? PERSONS_DENIED : PERSONS_FAILED}
+            </p>
+          )}
+        </>
+      ))}
       {plan.truncated && planned.length > drawn.length && (
         <p className="muted small" role="status" data-testid="timeline-not-drawn">
           {notDrawn(planned.length - drawn.length)}
@@ -196,13 +229,20 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                 </div>
               ))}
               {ticks.map((t) => (
-                <div key={t.key} className={`timeline-day ${t.weekend ? 'weekend' : ''}`} style={{ left: t.left, width: t.width }}>
+                <div key={t.key} className={`timeline-day${t.off ? ` off off-${t.off}` : ''}`} data-day={t.key} {...(t.off ? { 'data-off': t.off } : {})} style={{ left: t.left, width: t.width }}>
                   {t.label}
                 </div>
               ))}
             </div>
           </div>
           <div className="timeline-body">
+            {bands.length > 0 && (
+              <div className="timeline-off-layer" aria-hidden="true">
+                {bands.map((b) => (
+                  <div key={`${b.from}-${b.part}`} className="timeline-off-band" data-from={b.from} data-to={b.to} data-part={b.part} style={{ left: 260 + b.left, width: b.width }} />
+                ))}
+              </div>
+            )}
             {todayLeft >= 0 && dayNumber(today) <= lastDrawn && <div className="timeline-today" style={{ left: 260 + todayLeft }} aria-hidden="true" />}
             {lanes
               ? lanes.groups.map((g) => {

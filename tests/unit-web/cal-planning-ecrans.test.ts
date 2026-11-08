@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanningDays } from '../../src/core/contracts/api/planning';
 import type { Item } from '../../src/core/contracts/entities';
 import { calendarFor, type PersonCalendarData, type TeamCalendarData } from '../../src/core/domain/workcal-resolve';
+import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import timelineMessages from '../../src/renderer/features/projects/views/timeline-messages.ts?raw';
 import * as m from '../../src/renderer/features/projects/views/timeline-messages';
@@ -205,7 +206,7 @@ const ctx = (items: Item[]) =>
 const view = simpleMethod.views.find((v) => v.kind === 'timeline')!;
 const render = (items: Item[]) => renderToStaticMarkup(createElement(TimelineView, { view, ctx: ctx(items) }));
 
-const team = (over: Partial<TeamCalendarData> = {}): TeamCalendarData => ({ rhythm: { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' as const }))], anchor: null }, rhythms: [], closed: [{ from: '2026-08-12', to: '2026-08-12', part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: [], ...over });
+const team = (over: Partial<TeamCalendarData> = {}): TeamCalendarData => ({ rhythm: { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' as const }))], anchor: null }, rhythms: [], closed: [{ from: '2026-08-12', to: '2026-08-12', part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: frenchHolidays(2000).map((h) => ({ year: 2026, key: h.key })), ...over });
 const resolved = (t: TeamCalendarData | null, people: PersonCalendarData[] = []) => calendarFor(null, { team: t, people, project: null });
 const off = (from: string, to: string = from, part: 'day' | 'am' | 'pm' = 'day') => ({ from, to, part });
 const state = (over: Record<string, unknown> = {}) => ({
@@ -236,7 +237,7 @@ describe('CAL-h — rendu du Planning (lecture simulée)', () => {
     const html = render(items);
     expect(html).toMatch(/class="timeline-day off off-day"[^>]*data-day="2026-08-12"[^>]*data-off="day"|data-day="2026-08-12"[^>]*data-off="day"/);
     expect((html.match(/class="timeline-day/g) ?? []).length).toBe(35);
-    expect((html.match(/data-off="/g) ?? []).length).toBe(1 + 0 + (html.match(/class="timeline-bar-off/g) ?? []).length * 0);
+    expect((html.match(/data-off="/g) ?? []).length).toBe(1);
     expect(html).not.toContain('weekend');
     expect(html).not.toMatch(/data-day="2026-08-0[89]"[^>]*data-off/);
   });
