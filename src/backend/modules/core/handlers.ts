@@ -216,7 +216,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
       return s().methods.updateDraft(p.key, p.version, p.definition, baseChecksum);
     },
     'methods.deleteDraft': (p) => s().methods.deleteDraft(p.key, p.version),
-    'methods.archiveDraft': (p) => s().methods.archiveDraft(p.key, p.version, p.checksum, p.reason),
+    'methods.archiveDraft': (p) => s().methods.archiveDraft(p.key, p.version, p.checksum, p.reason, p.methodUid),
     'methods.restoreDraft': (p) => s().methods.restoreDraft(p.id, p.version),
     'methods.archivedDrafts': (p) => s().methods.archivedDrafts(p?.key),
     'methods.publish': (p) => s().methods.publish(p.key, p.version, p.releaseNote),
