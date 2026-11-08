@@ -36,7 +36,7 @@ describe('T11a : exécution d’un bouton de tableau', () => {
     expect(labels.assignments).toHaveLength(7);
     const after = await w.app.call('items.list', { projectId: w.projectId });
     for (const i of after) {
-      expect(i.fields).toMatchObject({ echeance: '2026-03-17', responsable: 'Nina' });
+      expect(i.fields).toMatchObject({ echeance: '2026-03-19', responsable: 'Nina' }); // mardi 10 + 7 jours de travail (CAL-f : avant, 7 jours du calendrier = le 17)
       const was = before.find((b) => b.id === i.id)!;
       expect([i.state, i.phase, i.typeKey, i.title]).toEqual([was.state, was.phase, was.typeKey, was.title]);
     }

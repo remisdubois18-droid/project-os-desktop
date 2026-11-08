@@ -44,7 +44,7 @@ describe('section « Cartes qui se répètent »', () => {
   it('une répétition est dite en mots simples (modèle, cadence, première date, échéance, colonne) ; modifier, mettre en pause, mettre de côté', () => {
     const out = render(ui({}, { cardRepeats: [repeat()] }));
     expect(out).toContain('Chaque semaine, à partir du 02/11/2026');
-    expect(out).toContain('échéance de la carte créée : 3 jours après');
+    expect(out).toContain('échéance de la carte créée : 3 jours de travail après');
     expect(out).toContain(M.REPEATS_TITLE);
     expect(out).toContain(M.REPEAT_COLUMN_INTAKE);
     expect(out).toContain(M.REPEAT_EDIT);

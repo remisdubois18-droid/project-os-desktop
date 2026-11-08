@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { isOnSequence, lastIndexOnOrBefore, occurrenceAt } from '../../src/core/domain/automation-dates';
+import { createWorkCalendar } from '../../src/core/domain/workdays';
 import { dueOfOccurrence, isOccurrenceOf, planOpening, readRepeat, sequenceOf, validateRepeat, type CardRepeatRule } from '../../src/core/domain/automation-repeat';
 
 const weekly = (firstOn = '2026-11-02'): CardRepeatRule => ({ unit: 'week', every: 1, firstOn, dueOffset: null });
@@ -97,9 +98,11 @@ describe('T11c : règle, échéance de la carte créée, idempotence', () => {
     expect(readRepeat('year', 1, '2026-11-02', null)).toBeNull();
   });
   it('échéance de la carte créée : aucune, le jour même, ou N jours après la date de la carte', () => {
-    expect(dueOfOccurrence({ dueOffset: null }, '2026-11-16')).toBeNull();
-    expect(dueOfOccurrence({ dueOffset: 0 }, '2026-11-16')).toBe('2026-11-16');
-    expect(dueOfOccurrence({ dueOffset: 14 }, '2026-11-25')).toBe('2026-12-09');
+    // CAL-f : N jours de travail après la date (lundi à vendredi, sans férié), la date exclue ; l'issue dit d'où viennent les jours.
+    const days = () => ({ ok: true as const, calendar: createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], holidays: () => [] }), origin: 'jours de l’équipe' });
+    expect(dueOfOccurrence({ dueOffset: null }, '2026-11-16', null, days)).toBeNull();
+    expect(dueOfOccurrence({ dueOffset: 0 }, '2026-11-16', null, days)).toEqual({ due: '2026-11-16', origin: 'jours de l’équipe', nonWorkday: false });
+    expect(dueOfOccurrence({ dueOffset: 14 }, '2026-11-25', null, days)).toEqual({ due: '2026-12-15', origin: 'jours de l’équipe', nonWorkday: false });
   });
   it('appartenance à la cadence', () => {
     expect(isOccurrenceOf(weekly('2026-11-02'), '2026-11-16')).toBe(true);
