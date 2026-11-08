@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { simulateMethod } from '../../src/core/studio/simulation';
 import draftEditorSource from '../../src/renderer/features/studio/DraftEditor.tsx?raw';
+import publishDialogSource from '../../src/renderer/features/studio/PublishDialog.tsx?raw';
 import studioPageSource from '../../src/renderer/features/studio/StudioPage.tsx?raw';
 import trialPanelSource from '../../src/renderer/features/studio/TrialPanel.tsx?raw';
 
@@ -94,11 +95,14 @@ describe('confirmation d’abandon : une seule constante, reprise partout', () =
     expect(trialPanelSource).not.toMatch(/deleteDraft/);
   });
   it('le nom du bouton de publication et le mot « irréversible » ne changent pas (14 essais e2e les cliquent)', () => {
-    expect(draftEditorSource).toContain('Publier définitivement la version {def.version}');
-    expect(draftEditorSource).toContain('PUBLISH_PARTS.strong');
-    expect(draftEditorSource).toContain('Validation : aucune erreur bloquante. Simulation : ');
-    expect(draftEditorSource).toContain('Simulation : aucune alerte.');
-    expect(draftEditorSource).toContain('erreur(s) de validation');
+    // SM-10 : la fenêtre de publication vit dans PublishDialog.tsx ; son bouton garde « Publier définitivement la version ‹v› »
+    // (ARB-I-11, `publishButtonLabel`, testé dans tests/unit/sm10-issue-text.test.ts) et la liste « erreur(s) de validation »
+    // est remplacée par la liste des problèmes d'ARB-I-28 (`ProblemSummary`).
+    expect(publishDialogSource).toContain('publishButtonLabel(def.version');
+    expect(publishDialogSource).toContain('PUBLISH_PARTS.strong');
+    expect(draftEditorSource).toContain('Validation : aucune erreur bloquante.');
+    expect(publishDialogSource).toContain('Simulation : aucune alerte.');
+    expect(draftEditorSource).toContain('ProblemSummary');
   });
 });
 

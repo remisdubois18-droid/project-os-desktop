@@ -199,8 +199,6 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Publier…' }).click();
-  const acknowledge = dialog.getByLabel('J’ai pris connaissance de ces alertes et je confirme la publication');
-  if (await acknowledge.isVisible()) await acknowledge.check();
   await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
   await expect(page.getByRole('heading', { name: /Méthode cible v1\.0\.0/ })).toBeVisible();
 

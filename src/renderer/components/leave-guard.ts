@@ -90,3 +90,72 @@ export function focusField(id: string | null): void {
   const target = el.matches('input, textarea, select, button') ? (el as HTMLElement) : el.querySelector<HTMLElement>('input, textarea, select, button, [tabindex]');
   target?.focus();
 }
+
+/**
+ * Fermeture de la fenêtre (SM-10, ARB-R-17) : le processus principal retient la fermeture et envoie une notification sans
+ * donnée (`projectOsClose`, préchargement) ; l'écran répond `true` (fermer) ou `false` (pas maintenant). Rien n'est enregistré
+ * seul. Sans écran qui se déclare « à protéger », ou sans rien de modifié, la réponse est `true` tout de suite.
+ */
+export interface CloseBridge {
+  onRequest(listener: () => void): () => void;
+  answer(close: boolean): void;
+}
+
+/** Écran qui protège une saisie à la fermeture de la fenêtre : `dirty` dit s'il y a quelque chose à perdre, `ask` ouvre le dialogue. */
+export interface ClosePresenter {
+  dirty(): boolean;
+  ask(): void;
+}
+
+const closeBridge = (): CloseBridge | undefined => (globalThis as { projectOsClose?: CloseBridge }).projectOsClose;
+let presenter: ClosePresenter | null = null;
+
+/** Déclare l'écran qui protège sa saisie ; rend sa fonction de retrait. Un seul à la fois : le dernier déclaré. */
+export function registerClosePresenter(p: ClosePresenter): () => void {
+  presenter = p;
+  return () => {
+    if (presenter === p) presenter = null;
+  };
+}
+
+/** Réponse à la fermeture demandée : `true` ferme la fenêtre, `false` la garde. */
+export function answerClose(close: boolean): void {
+  closeBridge()?.answer(close);
+}
+
+/** Traitement d'une demande de fermeture (exporté pour l'essai). */
+export function handleCloseRequest(): void {
+  // Aucun écran à protéger : on ne touche à rien (ni focus, ni champ actif dont la sortie écrirait pendant l'arrêt).
+  if (!presenter) {
+    answerClose(true);
+    return;
+  }
+  // Une saisie en cours (liste de valeurs prise en compte à la sortie du champ) n'est « modifiée » qu'après avoir quitté le champ :
+  // on le quitte, puis on lit l'état après le rendu (bien avant le délai de 3 s du processus principal).
+  type Active = { blur?: () => void; focus?: () => void; isConnected?: boolean };
+  const active = (globalThis as { document?: { activeElement?: Active | null } }).document?.activeElement ?? null;
+  active?.blur?.();
+  setTimeout(() => {
+    const p = presenter;
+    if (p && p.dirty()) {
+      answerClose(false);
+      // Le `blur` a rendu le focus au corps de la page : on le rend au champ juste avant le dialogue, qui mémorise alors
+      // ce champ et le lui rend seul à « Annuler » / Échap (relance 3, constat 1).
+      if (active?.isConnected) active.focus?.();
+      p.ask();
+      return;
+    }
+    answerClose(true);
+  }, 0);
+}
+
+let closeListening = false;
+/** Installe l'écoute une seule fois, dès le chargement de l'interface. */
+export function listenWindowClose(): void {
+  if (closeListening) return;
+  const bridge = closeBridge();
+  if (!bridge) return;
+  closeListening = true;
+  bridge.onRequest(handleCloseRequest);
+}
+listenWindowClose();
