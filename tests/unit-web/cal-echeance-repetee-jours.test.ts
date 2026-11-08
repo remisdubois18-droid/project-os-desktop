@@ -128,7 +128,7 @@ describe('F3 — advanceDue : la lecture des jours précède l’avance', () => 
     expect(readArgs!.dueDays).toBe(days);
     expect(loadArgs[0]).toBe('Moi');
     expect(loadArgs[1]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(loadArgs).toHaveLength(2); // jamais le projet : la reprise du projet emprunté est la Demande H1 (ORCH)
+    expect(loadArgs[2]).toBe('p1'); // le projet : reprise du projet emprunté (Demande H1, faite par ORCH, D-180)
     expect(note!.text).toBe('Occurrence rangée telle quelle. Échéance avancée au 14/08/2026. Cette date tombe un jour non travaillé (jours de Claire) : elle n’est pas déplacée.');
   });
   it('avance partielle avec une carte suivante : la phrase est ajoutée', async () => {
