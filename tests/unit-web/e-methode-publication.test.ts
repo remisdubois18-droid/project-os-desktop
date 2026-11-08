@@ -94,7 +94,7 @@ describe('confirmation d’abandon : une seule constante, reprise partout', () =
     expect(studioPageSource).not.toContain('methods.deleteDraft');
     expect(draftEditorSource).not.toContain('methods.deleteDraft');
     expect(studioPageSource.match(/callIfAllowed\('methods\.archiveDraft'/g)?.length).toBe(1);
-    expect(draftEditorSource).toMatch(/const abandon = async \(reason = ''\) => \{[\s\S]*?methods\.archiveDraft/);
+    expect(draftEditorSource).toMatch(/const abandon = async \(reason = '', afterSave = false\) => \{[\s\S]*?methods\.archiveDraft/);
     expect(trialPanelSource).not.toMatch(/deleteDraft/);
   });
   it('le nom du bouton de publication et le mot « irréversible » ne changent pas (14 essais e2e les cliquent)', () => {
