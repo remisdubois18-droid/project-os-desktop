@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { runDueRepeat, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
 import { dueDaysFrom, readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
-import { dueOffNote } from '../../src/renderer/features/projects/views/use-due-repeat';
+import { dueOffNote } from '../../src/renderer/features/projects/views/automation-due-messages';
 import { callOf, READ, VIEW } from './t11-exec-montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

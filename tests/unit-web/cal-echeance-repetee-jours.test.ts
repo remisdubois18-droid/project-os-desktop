@@ -54,8 +54,8 @@ vi.mock('../../src/renderer/features/projects/views/automation-due', async (orig
   },
 }));
 
-const { advanceDue, dueOffNote } = await import('../../src/renderer/features/projects/views/use-due-repeat');
-const { dueAdvanced, duePartial, dueRefused, dueLentRefused } = await import('../../src/renderer/features/projects/views/automation-due-messages');
+const { advanceDue } = await import('../../src/renderer/features/projects/views/use-due-repeat');
+const { dueAdvanced, duePartial, dueRefused, dueLentRefused, dueOffNote } = await import('../../src/renderer/features/projects/views/automation-due-messages');
 
 const weekdays = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
 const claireOff = createWorkCalendar({ weekdays: [1, 2, 3, 4], closed: [{ from: '2026-08-14', to: '2026-08-14' }] }); // Claire ne travaille pas le vendredi 14
