@@ -261,4 +261,29 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
     const reçue = all<{ outcome: string }>(w.b, `SELECT outcome FROM sync_received WHERE method = 'methods.publish'`);
     expect(reçue.map((r) => r.outcome)).toEqual(['failed']);
   }, 300_000);
+
+  it('constat 14 — assistant sur deux postes, même méthode, un seul createDraft avec définition chacun : comportement constaté (Demande à ORCH)', async () => {
+    const w = await world();
+    const make = async (x: BackendApp, description: string) => {
+      return x.call('methods.createDraft', {
+        key: 'user.methode_partagee',
+        name: 'Méthode partagée',
+        definition: { format: 'project-os/method', formatVersion: 1, key: 'user.methode_partagee', version: '1.0.0', name: 'Méthode partagée', description, objectTypes: [], phases: [], workflows: [], views: [], projectFields: [] } as never,
+      });
+    };
+    const a = await make(w.a, 'Version de Camille');
+    const b = await make(w.b, 'Version de Lou');
+    await settle(w);
+    const state = (x: BackendApp) => all<{ version: string; method_uid: string | null; description: string }>(x, `SELECT version, method_uid, json_extract(definition, '$.description') AS description FROM method_versions WHERE method_key = 'user.methode_partagee'`);
+    // eslint-disable-next-line no-console
+    console.log('CONSTAT SM-11 14', JSON.stringify({ uidA: a.methodUid, uidB: b.methodUid, A: state(w.a), point: state(w.point), B: state(w.b) }));
+    expect(state(w.point)).toHaveLength(1);
+    // Constaté : le point garde la création arrivée la première (ici celle de B, qui se synchronise d'abord) ; la création de l'autre poste
+    // est refusée, mais ce poste garde son brouillon local, sous une autre identité que celle du point (divergence : Demande 4).
+    const winner = state(w.point)[0]!;
+    const [winnerPoste, loserPoste, loserUid] = winner.method_uid === b.methodUid ? [w.b, w.a, a.methodUid] : [w.a, w.b, b.methodUid];
+    expect(state(winnerPoste)).toEqual([winner]);
+    expect(state(loserPoste)[0]!.method_uid).toBe(loserUid);
+    expect(state(loserPoste)[0]!.description).not.toBe(winner.description);
+  }, 300_000);
 });
