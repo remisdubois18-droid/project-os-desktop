@@ -17,7 +17,7 @@
 import { z } from 'zod';
 import type { Id, ProjectStatus, Timestamp } from '../entities';
 import type { StateCategory } from '../method';
-import type { WorkloadPeriod, WorkloadPeriodKind } from './finance';
+import type { WorkloadDays, WorkloadPeriod, WorkloadPeriodKind } from './finance';
 import { noParams, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Briques communes */
@@ -249,6 +249,8 @@ export interface SharedCell {
   load: number;
   overload: boolean;
   contributions: SharedContribution[];
+  /** Capacité partagée de cette période (CAL-g, Q6 (a)) : la capacité saisie réduite des jours non travaillés ; absente tant que la période est pleine. */
+  capacity?: number;
 }
 
 export interface SharedResource {
@@ -263,6 +265,8 @@ export interface SharedResource {
   overloadedPeriods: number;
   /** Charge totale par projet. */
   byProject: { projectId: Id; projectName: string; total: number }[];
+  /** Origine des jours de travail comptés pour cette ressource (CAL-g) ; absente pour un compte qui ne lit aucun élément de la ressource. */
+  days?: WorkloadDays;
 }
 
 /** Charges d'une même unité (les unités différentes ne sont jamais additionnées). */

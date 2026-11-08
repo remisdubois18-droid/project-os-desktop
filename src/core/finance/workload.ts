@@ -1,9 +1,22 @@
 /**
  * Ressources et charge (UC-18). Hypothèse réversible (faute de comptes, UC-36 / arbitrage A5) : une ressource
  * est la valeur d'un champ `person` (nom libre, comparé après suppression des espaces de bord) ; la capacité par
- * période est saisie dans le module. La charge d'un objet est répartie au prorata des jours calendaires entre
- * ses dates de début et de fin ; avec une seule date, elle tombe entière dans la période de cette date ; sans
- * date, elle est « non planifiée ». Fonctions pures : aucune date courante.
+ * période est saisie dans le module.
+ *
+ * Jours de travail (CAL-g, D-132 (2), D-136 Q1, Q3 (1), Q6 (a), D-170) : la charge d'un élément est répartie entre ses dates de début et de fin au prorata du
+ * **poids de travail** de chaque période pour sa ressource (journée 1, demi-journée 0,5, jour non travaillé 0), avec le calendrier de la ressource
+ * (`calendarFor` : la personne, sinon l'équipe, sinon lundi à vendredi). Avec une seule date, la charge tombe entière dans la période de cette date ; sans
+ * date, elle est « non planifiée ». Un élément sans aucun jour de travail entre début et fin, ou aux dates hors 2000–2999, est réparti en jours du calendrier
+ * (une phrase le dit) : la charge n'est jamais perdue et rien ne lève d'erreur. Les périodes (semaine du lundi au dimanche, mois civil) restent en jours du
+ * calendrier (Q3).
+ *
+ * Capacité d'une période (Q6 (a)) : la capacité saisie vaut pour une période pleine ; elle est réduite des jours non travaillés, selon trois règles
+ * ordonnées — (1) aucun jour de travail dans la période : 0 ; (2) sinon, si le rythme seul compte des jours dans la période : capacité × jours de travail ÷
+ * jours du seul rythme, arrondie au centième et plafonnée à la capacité saisie ; (3) sinon : capacité × jours de travail ÷ jours d'une semaine moyenne du
+ * rythme, plafonnée. Le rythme lui-même (temps partiel, après-midi habituel) définit la période pleine et ne la réduit pas.
+ *
+ * Paramètre facultatif de calendriers, comme dans CAL-e : absent = jours de départ (lundi à vendredi, fériés de métropole) ; `null` = jours du calendrier.
+ * Fonctions pures : aucune date courante (`asOf` est fourni, et sans effet depuis CAL-r : chaque jour prend son rythme).
  */
 import type { Item } from '../contracts/entities';
 import type {
@@ -15,12 +28,15 @@ import type {
   WorkloadPeriodKind,
   WorkloadResource,
   WorkloadConfig,
+  WorkloadDays,
   WorkloadSummary,
   WorkloadTypeConfig,
 } from '../contracts/api/finance';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
 import { findType, stateCategory } from '../domain/method-model';
+import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
+import { createWorkCalendar, MAX_DATE, MIN_DATE, workWeightBetween, type WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from './format';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -51,23 +67,208 @@ export function periodsBetween(kind: WorkloadPeriodKind, from: string, to: strin
   return out;
 }
 
-/** Répartition d'une charge : période → part de charge. */
-export function distributeLoad(kind: WorkloadPeriodKind, load: number, start: string | null, end: string | null): Map<string, number> {
+/* ------------------------------------------------------------------------------------------------------ Jours de travail */
+
+/** Calendriers lus et jour du compte (`asOf`, sans effet depuis CAL-r) transmis au calcul de la charge. */
+export interface WorkloadDaysInput {
+  calendars: WorkcalCalendars;
+  asOf?: string | undefined;
+}
+/** Paramètre facultatif : absent = jours de départ ; `null` = jours du calendrier ; sinon les calendriers lus par le serveur. */
+export type WorkloadDaysParam = WorkloadDaysInput | null | undefined;
+
+const MIN_DAY = dayNumber(MIN_DATE);
+const MAX_DAY = dayNumber(MAX_DATE);
+const NO_CALENDARS: WorkcalCalendars = { team: null, people: [], project: null };
+
+/** Poids d'un masque de demi-journées : journée 1, demi-journée 0,5. */
+const weightOf = (mask: number): number => (mask === 3 ? 1 : mask === 0 ? 0 : 0.5);
+const partOf = (mask: number): 'day' | 'am' | 'pm' | null => (mask === 3 ? 'day' : mask === 1 ? 'am' : mask === 2 ? 'pm' : null);
+
+/** Poids de travail de [from, to] (numéros de jour) : la partie dans 2000–2999 se compte avec le calendrier, le reste en jours du calendrier (poids 1 par jour). */
+function weightBetween(cal: WorkCalendar, from: number, to: number): { inside: number; outside: number } {
+  if (to < from) return { inside: 0, outside: 0 };
+  const lo = Math.max(from, MIN_DAY);
+  const hi = Math.min(to, MAX_DAY);
+  const insideDays = hi >= lo ? hi - lo + 1 : 0;
+  return { inside: insideDays > 0 ? workWeightBetween(cal, fromDayNumber(lo), fromDayNumber(hi)) : 0, outside: to - from + 1 - insideDays };
+}
+
+/** Poids d'une période pleine, gardé en mémoire par calendrier et par période : seules les périodes de bord se comptent jour par jour. */
+const FULL_WEIGHTS = new WeakMap<WorkCalendar, Map<string, { inside: number; outside: number }>>();
+function periodWeight(cal: WorkCalendar, kind: WorkloadPeriodKind, p: WorkloadPeriod): { inside: number; outside: number } {
+  let memo = FULL_WEIGHTS.get(cal);
+  if (!memo) FULL_WEIGHTS.set(cal, (memo = new Map()));
+  const key = `${kind}:${p.key}`;
+  let w = memo.get(key);
+  if (!w) memo.set(key, (w = weightBetween(cal, dayNumber(p.start), dayNumber(p.end))));
+  return w;
+}
+
+/** Répartition au calendrier (jours du calendrier, week-end compté) : l'ancienne règle, gardée en repli et pour `null`. */
+function distributeByCalendarDays(kind: WorkloadPeriodKind, load: number, s: number, e: number): Map<string, number> {
   const out = new Map<string, number>();
+  const perDay = load / (e - s + 1);
+  for (const p of periodsBetween(kind, fromDayNumber(s), fromDayNumber(e))) {
+    const days = Math.min(e, dayNumber(p.end)) - Math.max(s, dayNumber(p.start)) + 1;
+    if (days > 0) out.set(p.key, (out.get(p.key) ?? 0) + perDay * days);
+  }
+  return out;
+}
+
+/** Calendrier de départ : lundi à vendredi, fériés de métropole (rien de réglé). */
+const DEPARTURE = calendarFor(null, NO_CALENDARS).calendar;
+
+/**
+ * Répartition d'une charge : période → part de charge, et `fallback` quand l'élément a été réparti en jours du calendrier faute de jour de travail entre début
+ * et fin (ou aux dates hors 2000–2999). `days` : calendrier de la ressource ; absent = jours de départ ; `null` = jours du calendrier.
+ */
+export function distributeLoadDetailed(
+  kind: WorkloadPeriodKind,
+  load: number,
+  start: string | null,
+  end: string | null,
+  days?: WorkCalendar | null,
+): { shares: Map<string, number>; fallback: boolean } {
   if (start && end && dayNumber(end) >= dayNumber(start)) {
     const s = dayNumber(start);
     const e = dayNumber(end);
-    const perDay = load / (e - s + 1);
-    for (const p of periodsBetween(kind, start, end)) {
-      const days = Math.min(e, dayNumber(p.end)) - Math.max(s, dayNumber(p.start)) + 1;
-      if (days > 0) out.set(p.key, (out.get(p.key) ?? 0) + perDay * days);
-    }
-    return out;
+    const cal = days === undefined ? DEPARTURE : days;
+    if (cal === null) return { shares: distributeByCalendarDays(kind, load, s, e), fallback: false };
+    if (s < MIN_DAY || e > MAX_DAY) return { shares: distributeByCalendarDays(kind, load, s, e), fallback: true };
+    const weights = periodsBetween(kind, start, end).map((p) => {
+      const ps = dayNumber(p.start);
+      const pe = dayNumber(p.end);
+      const w = s <= ps && e >= pe ? periodWeight(cal, kind, p) : weightBetween(cal, Math.max(s, ps), Math.min(e, pe));
+      return { key: p.key, weight: w.inside };
+    });
+    const total = weights.reduce((acc, x) => acc + x.weight, 0);
+    if (total <= 0) return { shares: distributeByCalendarDays(kind, load, s, e), fallback: true };
+    const out = new Map<string, number>();
+    for (const x of weights) out.set(x.key, (out.get(x.key) ?? 0) + (load * x.weight) / total);
+    return { shares: out, fallback: false };
   }
+  const out = new Map<string, number>();
   const single = end ?? start;
   if (single) out.set(periodOf(kind, single).key, load);
-  return out;
+  return { shares: out, fallback: false };
 }
+
+/** Répartition d'une charge : période → part de charge. */
+export function distributeLoad(kind: WorkloadPeriodKind, load: number, start: string | null, end: string | null, days?: WorkCalendar | null): Map<string, number> {
+  return distributeLoadDetailed(kind, load, start, end, days).shares;
+}
+
+/** Le seul rythme d'un calendrier (sans fermetures, jours notés ni fériés) : technique de la fiche, par `createWorkCalendar`, aucune primitive neuve. */
+const RHYTHMS = new WeakMap<WorkCalendar, WorkCalendar>();
+function rhythmOnly(cal: WorkCalendar): WorkCalendar {
+  let r = RHYTHMS.get(cal);
+  if (!r) {
+    const rhythm = (weeks: readonly (readonly number[])[], anchor: number | null) => ({
+      weeks: weeks.map((w) => w.flatMap((m, i) => (partOf(m) ? [{ day: i + 1, part: partOf(m)! }] : []))),
+      ...(anchor !== null ? { anchor: fromDayNumber(anchor) } : {}),
+    });
+    r = createWorkCalendar({ ...rhythm(cal.weeks, cal.anchor), periods: cal.periods.map((p) => ({ from: fromDayNumber(p.from), ...rhythm(p.weeks, p.anchor) })) });
+    RHYTHMS.set(cal, r);
+  }
+  return r;
+}
+
+/** Poids d'une semaine moyenne du rythme en vigueur le jour `day` (règle 3 de la capacité). */
+function averageWeekWeight(cal: WorkCalendar, day: number): number {
+  let weeks = cal.weeks;
+  for (let i = cal.periods.length - 1; i >= 0; i -= 1) {
+    if (cal.periods[i]!.from <= day) {
+      weeks = cal.periods[i]!.weeks;
+      break;
+    }
+  }
+  return weeks.reduce((acc, w) => acc + w.reduce((a, m) => a + weightOf(m), 0), 0) / weeks.length;
+}
+
+/** Les jours d'une ressource : leur origine, et la capacité d'une période réduite de ses jours non travaillés. */
+export interface ResourceDays {
+  days: WorkloadDays;
+  /** Calendrier de la ressource ; `null` : jours du calendrier. */
+  calendar: WorkCalendar | null;
+  /** Capacité de la période `p` pour une capacité saisie `entered` (une période pleine : `entered`). */
+  capacity(entered: number, kind: WorkloadPeriodKind, p: WorkloadPeriod): number;
+}
+
+function capacityOf(cal: WorkCalendar | null, entered: number, kind: WorkloadPeriodKind, p: WorkloadPeriod): number {
+  if (cal === null || !(entered > 0)) return entered;
+  const full = periodWeight(cal, kind, p);
+  const rhythm = periodWeight(rhythmOnly(cal), kind, p);
+  // La partie hors 2000–2999 se compte en jours du calendrier, des deux côtés du rapport : elle ne réduit jamais à tort.
+  const worked = full.inside + full.outside;
+  const reference = rhythm.inside + rhythm.outside;
+  if (worked <= 0) return 0; // règle 1
+  if (reference > 0) return Math.min(entered, roundAmount((entered * worked) / reference)); // règle 2
+  const average = averageWeekWeight(cal, dayNumber(p.start)); // règle 3
+  return average > 0 ? Math.min(entered, roundAmount((entered * worked) / average)) : entered;
+}
+
+/** Résolveur des jours de travail par nom de ressource, mémorisé pour un calcul. Jamais d'erreur : des jours illisibles valent les jours du calendrier. */
+export function workloadDaysResolver(param: WorkloadDaysParam): (name: string | null) => ResourceDays {
+  const memo = new Map<string, ResourceDays>();
+  const calendarDays = (): ResourceDays => ({ days: { origin: 'calendar', person: null }, calendar: null, capacity: (entered) => entered });
+  return (name) => {
+    const key = name ?? '';
+    let r = memo.get(key);
+    if (!r) {
+      if (param === null) r = calendarDays();
+      else {
+        try {
+          const resolved = calendarFor(name, param?.calendars ?? NO_CALENDARS, param?.asOf !== undefined ? { asOf: param.asOf } : {});
+          r = {
+            days: { origin: resolved.origin, person: resolved.person },
+            calendar: resolved.calendar,
+            capacity: (entered, kind, p) => capacityOf(resolved.calendar, entered, kind, p),
+          };
+        } catch {
+          r = calendarDays();
+        }
+      }
+      memo.set(key, r);
+    }
+    return r;
+  };
+}
+
+/** « jours de Claire », « jours de l’équipe »… : d'où viennent les jours comptés pour une ressource (jamais une clé technique). */
+export function workloadDaysLabel(days: WorkloadDays): string {
+  switch (days.origin) {
+    case 'person':
+      return `jours de ${days.person ?? 'la personne'}`;
+    case 'project':
+      return 'jours du projet';
+    case 'team':
+      return 'jours de l’équipe';
+    case 'default':
+      return 'lundi à vendredi (jours de départ)';
+    default:
+      return 'jours du calendrier (jours de travail non lus)';
+  }
+}
+
+/** « capacité de la période : 3 j » : dite dans la cellule dont la capacité est réduite. */
+export function workloadCapacityLabel(capacity: number, unit: string): string {
+  return `capacité de la période : ${formatAmount(capacity)} ${unit}`;
+}
+
+/** Phrase des éléments répartis en jours du calendrier faute de jour de travail (jamais « (s) »). */
+export function workloadFallbackText(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1
+    ? '1 élément n’a aucun jour de travail entre son début et sa fin, ou des dates hors des années 2000 à 2999 : sa charge est répartie en jours du calendrier.'
+    : `${count} éléments n’ont aucun jour de travail entre leur début et leur fin, ou des dates hors des années 2000 à 2999 : leur charge est répartie en jours du calendrier.`;
+}
+
+/** Phrases communes aux deux onglets : les jours qui servent, et la capacité de la période. */
+export const WORKLOAD_DAYS_TEXT =
+  'Les jours de travail d’une ressource sont ceux de la personne de même nom, sinon ceux de l’équipe, sinon lundi à vendredi ; les jours fermés de l’équipe et les jours fériés valent pour tous, sauf jour noté travaillé.';
+export const WORKLOAD_CAPACITY_TEXT =
+  'La capacité saisie vaut pour une période pleine : elle est réduite des jours non travaillés de la ressource (jours notés, fermetures de l’équipe, jours fériés), à 0 pour une période sans aucun jour de travail, et jamais au-dessus de la capacité saisie ; le rythme habituel (temps partiel, après-midi) définit la période pleine et ne la réduit pas.';
 
 interface Resolved {
   cfg: WorkloadTypeConfig;
@@ -124,11 +325,29 @@ export function splitCapacities(config: WorkloadConfig | undefined, stored: Stor
   return { applied, ignored };
 }
 
-export function computeWorkload(def: MethodDefinition, state: FinanceConfigState, items: Item[], capacities: Record<string, number> = {}): WorkloadSummary {
+export function computeWorkload(
+  def: MethodDefinition,
+  state: FinanceConfigState,
+  items: Item[],
+  capacities: Record<string, number> = {},
+  days?: WorkloadDaysParam,
+): WorkloadSummary {
+  return computeWorkloadDetailed(def, state, items, capacities, days).summary;
+}
+
+/** Comme `computeWorkload`, avec le nombre d'éléments répartis en jours du calendrier (la charge partagée l'additionne pour sa phrase). */
+export function computeWorkloadDetailed(
+  def: MethodDefinition,
+  state: FinanceConfigState,
+  items: Item[],
+  capacities: Record<string, number> = {},
+  days?: WorkloadDaysParam,
+): { summary: WorkloadSummary; calendarFallback: number } {
   const config = state.config?.workload;
-  if (!config) return emptySummary(state);
+  if (!config) return { summary: emptySummary(state), calendarFallback: 0 };
   const kind = config.period;
   const unit = config.unit;
+  const daysOf = workloadDaysResolver(days);
   const resolved: Resolved[] = config.types
     .map((cfg) => ({ cfg, type: findType(def, cfg.typeKey) }))
     .filter((x): x is { cfg: WorkloadTypeConfig; type: ObjectTypeDef } => !!x.type)
@@ -144,6 +363,7 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
   type Entry = { resource: string | null; contribution: WorkloadContribution; shares: Map<string, number> };
   const entries: Entry[] = [];
   let skippedDone = 0;
+  let calendarFallback = 0;
   for (const it of items) {
     const r = byType.get(it.typeKey);
     if (!r || it.deletedAt) continue;
@@ -159,7 +379,9 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
     const resource = typeof res === 'string' && res.trim() ? res.trim() : null;
     const start = r.startKey && isIsoDate(it.fields[r.startKey]) ? (it.fields[r.startKey] as string) : null;
     const end = r.endKey && isIsoDate(it.fields[r.endKey]) ? (it.fields[r.endKey] as string) : null;
-    entries.push({ resource, contribution: { itemId: it.id, ref: it.ref, title: it.title, load }, shares: distributeLoad(kind, load, start, end) });
+    const spread = distributeLoadDetailed(kind, load, start, end, days === null ? null : daysOf(resource).calendar);
+    if (spread.fallback) calendarFallback++;
+    entries.push({ resource, contribution: { itemId: it.id, ref: it.ref, title: it.title, load }, shares: spread.shares });
   }
 
   /* Périodes : de la première à la dernière période chargée, sans trou. */
@@ -174,25 +396,36 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
   const names = new Set<string | null>(entries.map((e) => e.resource));
   for (const name of Object.keys(capacities)) names.add(name);
   const alerts: WorkloadSummary['alerts'] = [];
+  let reduced = false;
   const resources: WorkloadResource[] = [...names]
     .sort((a, b) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b, 'fr')))
     .map((name) => {
       const mine = entries.filter((e) => e.resource === name);
       const capacity = name !== null && Object.prototype.hasOwnProperty.call(capacities, name) ? capacities[name]! : null;
+      const resourceDays = daysOf(name);
       const cells: WorkloadCell[] = periods.map((p) => {
+        // Une part nulle (période sans jour de travail de l'élément) n'est pas une contribution.
         const contributions = mine
-          .filter((e) => e.shares.has(p.key))
+          .filter((e) => (e.shares.get(p.key) ?? 0) > 0)
           .map((e) => ({ ...e.contribution, load: roundAmount(e.shares.get(p.key)!) }));
         const load = roundAmount(mine.reduce((acc, e) => acc + (e.shares.get(p.key) ?? 0), 0));
-        const overload = capacity !== null && load > capacity + 1e-9;
+        // Capacité de la période : la capacité saisie réduite des jours non travaillés ; absente de la cellule tant que la période est pleine.
+        // Une ressource sans aucun élément (capacité saisie seule) n'a que sa capacité saisie : ni capacité de période ni origine des jours (Q2 (1), D-60 (14), D-114).
+        const periodCapacity = capacity === null || mine.length === 0 ? null : resourceDays.capacity(capacity, kind, p);
+        const isReduced = capacity !== null && periodCapacity !== null && periodCapacity < capacity - 1e-9;
+        if (isReduced) reduced = true;
+        const judged = isReduced ? periodCapacity! : capacity;
+        const overload = judged !== null && load > judged + 1e-9;
         if (overload) {
           alerts.push({
             resource: name,
             period: p.key,
-            message: `Surcharge : ${name} — ${p.label} : ${formatAmount(load)} ${unit} pour une capacité du projet de ${formatAmount(capacity)} ${unit} (dépassement de ${formatAmount(load - capacity)} ${unit}).`,
+            message: isReduced
+              ? `Surcharge : ${name} — ${p.label} : ${formatAmount(load)} ${unit} pour une capacité de la période de ${formatAmount(judged!)} ${unit} (${formatAmount(capacity!)} ${unit} saisis, réduits des jours non travaillés) (dépassement de ${formatAmount(load - judged!)} ${unit}).`
+              : `Surcharge : ${name} — ${p.label} : ${formatAmount(load)} ${unit} pour une capacité du projet de ${formatAmount(judged!)} ${unit} (dépassement de ${formatAmount(load - judged!)} ${unit}).`,
           });
         }
-        return { period: p.key, load, overload, contributions };
+        return { period: p.key, load, overload, contributions, ...(isReduced ? { capacity: periodCapacity! } : {}) };
       });
       const unscheduled = roundAmount(mine.filter((e) => e.shares.size === 0).reduce((acc, e) => acc + e.contribution.load, 0));
       return {
@@ -203,6 +436,7 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
         total: roundAmount(mine.reduce((acc, e) => acc + e.contribution.load, 0)),
         unscheduled,
         overloadedPeriods: cells.filter((c) => c.overload).length,
+        ...(mine.length > 0 ? { days: resourceDays.days } : {}),
       };
     });
 
@@ -210,7 +444,9 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
     (r) =>
       `${r.type.pluralLabel} : charge = champ « ${label(r.type, r.cfg.loadField)} », ressource = champ « ${label(r.type, r.resourceKey)} », période du champ « ${label(r.type, r.startKey)} » au champ « ${label(r.type, r.endKey)} »`,
   );
-  return {
+  const periodWord = kind === 'week' ? 'semaine' : 'mois';
+  const fallbackText = workloadFallbackText(calendarFallback);
+  const summary: WorkloadSummary = {
     configured: true,
     issues: [],
     unit,
@@ -221,12 +457,19 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
     alerts,
     ignoredCapacities: [],
     explanations: [
-      `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des éléments dont elle est la ressource, réparties au prorata des jours calendaires entre début et fin (une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
+      days === null
+        ? `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des éléments dont elle est la ressource, réparties au prorata des jours du calendrier (jours de travail non lus) entre début et fin (une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`
+        : `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des éléments dont elle est la ressource, réparties au prorata des jours de travail de la ressource entre début et fin (journée entière 1, demi-journée 0,5, jour non travaillé 0 ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
+      ...(days === null ? [] : [WORKLOAD_DAYS_TEXT, ...(reduced || Object.keys(capacities).length > 0 ? [WORKLOAD_CAPACITY_TEXT] : [])]),
+      ...(fallbackText ? [fallbackText] : []),
       `${typeTexts.join(' ; ')}.`,
       config.includeDone
         ? 'Éléments annulés exclus ; éléments terminés comptés (réglage de la méthode).'
         : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : éléments terminés et annulés exclus${skippedDone ? ` (${skippedDone} élément(s) terminé(s) ignoré(s))` : ''}.`,
-      `Surcharge = charge de la période supérieure à la capacité du projet, saisie dans cet onglet pour la ressource (en ${unit} par ${kind === 'week' ? 'semaine' : 'mois'}). La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
+      days === null
+        ? `Surcharge = charge de la période supérieure à la capacité du projet, saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}). La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`
+        : `Surcharge = charge de la période supérieure à la capacité du projet de cette période : la capacité saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}), réduite de ses jours non travaillés. La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
     ],
   };
+  return { summary, calendarFallback };
 }
