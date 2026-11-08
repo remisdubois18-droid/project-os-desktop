@@ -11,6 +11,7 @@ import type { ProjectSummary } from '../../../core/contracts/entities';
 import { call, toApiError } from '../../api/client';
 import { Button, FormField, Spinner } from '../../components/ui';
 import { ProjectPicker } from './ProjectPicker';
+import { DatesDetails } from './DatesDetails';
 import { GIVE_INTRO, GIVE_TITLE, RELAY_FOCUS_IDS, giveResultView, givePreviewView, relayFocusTarget } from './relay-messages';
 import { PLAIN_MORE, PLAIN_WARNING, refusalMessage } from './sharing-messages';
 import { focusId } from './use-sharing';
@@ -68,7 +69,7 @@ export function GivePanel({ projects, folderSet, name, confirmName, onGiven }: {
     }
   };
 
-  const view = preview ? givePreviewView(preview) : null;
+  const view = preview ? givePreviewView(preview, { lend: until !== '' }) : null;
   const result = done ? giveResultView({ to: done.result.to, until: done.result.until, fileName: done.result.fileName, unchanged: done.result.unchanged, warnings: done.result.warnings }, done.projectName) : null;
   return (
     <section aria-labelledby={RELAY_FOCUS_IDS.giveTitle} className="sharing-block">
@@ -125,6 +126,7 @@ export function GivePanel({ projects, folderSet, name, confirmName, onGiven }: {
               <li key={i}>{l}</li>
             ))}
           </ul>
+          {view.dates && <DatesDetails dates={view.dates} />}
           <p className="sharing-plain" role="note">
             <strong>{PLAIN_WARNING}</strong> {PLAIN_MORE}
           </p>
