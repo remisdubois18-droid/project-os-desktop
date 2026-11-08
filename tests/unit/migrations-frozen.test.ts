@@ -259,6 +259,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0012_item_rank': '9ee25303b365136556b6ed72fcb7ad552277af290674987ddc60d673241820fd',
   // A5 (2026-10-29) : colonne `projects.deleted_at` (projet supprimé), une instruction, aucune lecture ; figée dès l'intégration (règle 11).
   'core.0013_project_trash': '1c7a42d6b4fcfae69e2ff0e4295e09c3adbc53a23210a54b17904f33910187b1',
+  // SM-11 (2026-11-08) : table des brouillons archivés, quatre colonnes facultatives, déclencheur d'immuabilité complet ; DDL seul, aucune lecture ; à sens unique (D-139) ; figée dès l'intégration (règle 11).
+  'core.0014_method_draft_archive': '084c7f8b672789d73107e61aebcf24c59d2080b993a2d9ac815eb274cd8df04e',
   // COM-1a (2026-10-25) : table des communications d'un projet, DDL seul (`project_id` nullable) ; figée dès l'intégration (règle 11).
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
