@@ -3,12 +3,13 @@
  * gardés ou retirés. L'Administrateur écrit (Q8), tout le monde lit ; chaque changement est inscrit au Journal avec les dates (jours de l'équipe, rien de
  * personnel). Aucune lecture de l'horloge ici : l'année affichée est passée par l'écran.
  */
-import type { WorkcalHolidayOff, WorkcalPart, WorkcalRhythm, WorkcalSpan, WorkcalTeam } from '../../../core/contracts/api/workcal';
+import type { WorkcalHolidayOff, WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSpan, WorkcalTeam } from '../../../core/contracts/api/workcal';
 import { dayNumber, isIsoDate } from '../../../core/domain/dates';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { canonicalSpans } from '../../../core/domain/workcal-resolve';
 import { MAX_DATE, MIN_DATE } from '../../../core/domain/workdays';
 import { WEEKDAY_LABELS, type SpanDraft } from './people-workdays-messages';
+import { pendingRhythm, rhythmEdited } from './team-rhythm-messages';
 
 export const TEAM_TITLE = 'Jours de travail de l’équipe';
 export const TEAM_SECTION_ID = 'workdays-team';
@@ -42,8 +43,19 @@ const DEFAULT_WEEK: readonly boolean[] = [true, true, true, true, true, false, f
 export interface TeamDraft {
   /** Cases de la semaine (lundi = 0) ; `null` : rythme particulier gardé tel quel. */
   weekdays: boolean[] | null;
-  /** Rythme lu, rendu tel quel si `weekdays` est `null`. */
+  /** Rythme lu (CAL-k : le dernier en vigueur, celui de la dernière date ; sans date, le rythme de base), rendu tel quel si `weekdays` est `null`. */
   rhythm: WorkcalRhythm | null;
+  /** Cases telles que chargées : sert à dire si le rythme a été changé (CAL-k). */
+  loaded: boolean[] | null;
+  /**
+   * « À partir du » (CAL-k) : jour local du poste, choisi par l'écran et envoyé tel quel. Vide : brouillon sans date, l'ancien sens (les cases règlent
+   * le rythme de base, aucune liste envoyée).
+   */
+  from: string;
+  /** Rythme de base : celui d'avant la première date (CAL-k). */
+  base: WorkcalRhythm | null;
+  /** Rythmes datés de l'équipe (CAL-k), rangés par date ; un rythme retiré n'y est plus. */
+  rhythms: WorkcalRhythmPeriod[];
   closed: SpanDraft[];
   /** Jours « travaillés quand même » de l'équipe : gardés tels quels (cet écran ne les édite pas). */
   worked: WorkcalSpan[];
@@ -60,10 +72,19 @@ export function weekdaysOf(rhythm: WorkcalRhythm | null): boolean[] | null {
   return WEEKDAY_LABELS.map((_, i) => days.some((d) => d.day === i + 1));
 }
 
-export function draftOfTeam(team: WorkcalTeam): TeamDraft {
+/** `from` : jour local du poste (CAL-k) ; vide, l'ancien sens sans date. */
+export function draftOfTeam(team: WorkcalTeam, from = ''): TeamDraft {
+  const periods = [...(team.rhythms ?? [])].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  // Avec une date, les cases montrent le dernier rythme en vigueur ; sans date (ancien sens), le rythme de base.
+  const latest = from !== '' && periods.length > 0 ? periods[periods.length - 1]!.rhythm : team.rhythm;
+  const weekdays = weekdaysOf(latest);
   return {
-    weekdays: weekdaysOf(team.rhythm),
-    rhythm: team.rhythm,
+    weekdays,
+    rhythm: latest,
+    loaded: weekdays === null ? null : [...weekdays],
+    from,
+    base: team.rhythm,
+    rhythms: periods.map((p) => ({ from: p.from, rhythm: p.rhythm })),
     closed: team.closed.map((s) => ({ from: s.from, to: s.to, part: s.part })),
     worked: team.worked,
     alsaceMoselle: team.alsaceMoselle,
@@ -73,21 +94,36 @@ export function draftOfTeam(team: WorkcalTeam): TeamDraft {
 
 const spanOfDraft = (s: SpanDraft): WorkcalSpan => ({ from: s.from, to: s.to, part: s.part as WorkcalPart });
 
-/** Paramètres de `workcal.setTeam` : valeurs absolues (une date absente est retirée côté serveur, gardée et restaurable). */
-export function paramsOfTeamDraft(d: TeamDraft): { rhythm: WorkcalRhythm | null; closed: WorkcalSpan[]; worked: WorkcalSpan[]; alsaceMoselle: boolean; holidaysOff: WorkcalHolidayOff[] } {
+/**
+ * Paramètres de `workcal.setTeam` : valeurs absolues (une date absente est retirée côté serveur, gardée et restaurable). CAL-k : avec une date
+ * (`from`), `rhythm` reste le rythme de base et `rhythms` la liste complète des rythmes datés (le changement des cases y ajoute le rythme choisi à la
+ * date choisie, ou remplace celui de cette date) ; sans date, l'ancien sens : les cases règlent le rythme de base, aucune liste n'est envoyée.
+ */
+export function paramsOfTeamDraft(d: TeamDraft): {
+  rhythm: WorkcalRhythm | null;
+  rhythms?: WorkcalRhythmPeriod[];
+  closed: WorkcalSpan[];
+  worked: WorkcalSpan[];
+  alsaceMoselle: boolean;
+  holidaysOff: WorkcalHolidayOff[];
+} {
   const sameAsDefault = d.weekdays !== null && d.weekdays.every((on, i) => on === DEFAULT_WEEK[i]);
-  const rhythm: WorkcalRhythm | null =
-    d.weekdays === null ? d.rhythm : sameAsDefault && d.rhythm === null ? null : { weeks: [d.weekdays.flatMap((on, i) => (on ? [{ day: i + 1, part: 'day' as const }] : []))], anchor: null };
-  return {
-    rhythm,
+  const rest = {
     closed: canonicalSpans(d.closed.map(spanOfDraft)),
     worked: d.worked,
     alsaceMoselle: d.alsaceMoselle,
     holidaysOff: d.holidaysOff.filter((h) => d.alsaceMoselle || !ALSACE_KEYS.includes(h.key)).sort((a, b) => a.year - b.year || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
   };
+  if (d.from === '') {
+    const rhythm: WorkcalRhythm | null =
+      d.weekdays === null ? d.rhythm : sameAsDefault && d.rhythm === null ? null : { weeks: [d.weekdays.flatMap((on, i) => (on ? [{ day: i + 1, part: 'day' as const }] : []))], anchor: null }; // ancien sens
+    return { rhythm, ...rest };
+  }
+  const rhythms = rhythmEdited(d) ? [...d.rhythms.filter((p) => p.from !== d.from), { from: d.from, rhythm: pendingRhythm(d) }].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)) : d.rhythms;
+  return { rhythm: d.base, rhythms, ...rest };
 }
 
-export const teamDirty = (draft: TeamDraft, team: WorkcalTeam): boolean => JSON.stringify(paramsOfTeamDraft(draft)) !== JSON.stringify(paramsOfTeamDraft(draftOfTeam(team)));
+export const teamDirty = (draft: TeamDraft, team: WorkcalTeam): boolean => JSON.stringify(paramsOfTeamDraft(draft)) !== JSON.stringify(paramsOfTeamDraft(draftOfTeam(team, draft.from)));
 
 /** Phrase du problème qui empêche d'enregistrer, sinon `null`. Le serveur juge aussi, et refuse en entier. */
 export function teamProblem(d: TeamDraft): string | null {

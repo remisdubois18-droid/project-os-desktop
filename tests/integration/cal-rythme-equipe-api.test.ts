@@ -124,7 +124,7 @@ describe('CAL-k : retrait gardé et rétabli (D-64), changement, refus', () => {
   it('une date passée est permise comme pour une personne (correction) ; une période `rhythm: null` est lundi à vendredi', async () => {
     const a = await solo();
     const state = await a.call('workcal.setTeam', { ...base, rhythm: MON_WED, rhythms: [{ from: '2020-01-06', rhythm: MON_THU }, { from: '2031-09-08', rhythm: null }] });
-    expect(state.team.rhythms.map((r) => r.from)).toEqual(['2020-01-06', '2031-09-08']);
+    expect(state.team.rhythms!.map((r) => r.from)).toEqual(['2020-01-06', '2031-09-08']);
     expect(isWorkday(readCalendarOf(a.requireSession().db, null).calendar, '2031-09-12')).toBe(true);
   });
   it('valeur impossible : refusée en entier, rien d’écrit (date hors 2000 à 2999, date répétée, rythme vide, deux semaines sans ancre)', async () => {
