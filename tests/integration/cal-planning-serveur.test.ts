@@ -93,6 +93,33 @@ describe('CAL-h : planning.workdays compte avec les calendriers lus par le serve
     await expect(days({ projectId: 'inconnu' })).rejects.toBeTruthy();
     await expect(days({ from: '2026-01-01', to: '2029-04-14' })).resolves.toMatchObject({ rows: [] });
   });
+  it('une date qui n’existe pas (30 février, 31 avril) est refusée par le contrat (VALIDATION, phrase simple), jamais une erreur interne', async () => {
+    await action('A', { debut: '2026-08-10', echeance: '2026-08-14' });
+    for (const [over, path] of [[{ from: '2026-02-30', to: '2026-03-05' }, 'from'], [{ from: '2026-04-01', to: '2026-04-31' }, 'to']] as const) {
+      const e = (await days(over).then(
+        () => null,
+        (err: unknown) => err,
+      )) as { code?: string; message?: string; details?: { path: string; message: string }[] } | null;
+      expect(e).toMatchObject({ code: 'VALIDATION' });
+      expect(e!.details).toEqual([{ path, message: expect.stringMatching(/^Cette date n’existe pas/) }]);
+      expect(JSON.stringify(e)).not.toMatch(/RangeError|planning\.workdays|Fenêtre du planning invalide|isIsoDate/);
+    }
+  });
+  it('une date fautive ne reçoit qu’un seul message, sur son champ (D-179) : forme fausse, ou date qui n’existe pas avant une fin plus tôt', async () => {
+    const fail = (over: Record<string, string>) => days(over).then(() => null, (err: unknown) => err) as Promise<{ code?: string; details?: { path: string; message: string }[] } | null>;
+    const forme = await fail({ from: '2026-8-1' });
+    expect(forme).toMatchObject({ code: 'VALIDATION' });
+    expect(forme!.details).toEqual([{ path: 'from', message: 'Date attendue au format AAAA-MM-JJ.' }]);
+    const inexistante = await fail({ from: '2026-02-30', to: '2026-03-01' });
+    expect(inexistante).toMatchObject({ code: 'VALIDATION' });
+    expect(inexistante!.details).toEqual([{ path: 'from', message: expect.stringMatching(/^Cette date n’existe pas/) }]);
+  });
+  it('une fenêtre des années 0000 à 0099, que le noyau ne sait pas compter, est refusée par le contrat (VALIDATION), jamais une erreur interne ; l’an 1999 reste lu', async () => {
+    for (const over of [{ from: '0000-01-01', to: '0000-01-31' }, { from: '0050-03-01', to: '0050-03-31' }, { from: '0099-12-01', to: '0099-12-31' }]) {
+      await expect(days(over)).rejects.toMatchObject({ code: 'VALIDATION' });
+    }
+    await expect(days({ from: '1999-12-01', to: '2000-01-31' })).resolves.toMatchObject({ rows: [] });
+  });
   it('élément à la corbeille : absent ; seuls les éléments des types de la vue sont lus', async () => {
     const a = await action('A', { debut: '2026-08-10', echeance: '2026-08-14' });
     expect((await days()).rows).toHaveLength(1);

@@ -93,6 +93,8 @@ test('hachures des barres : Paul les voit, Sophie ne reçoit rien de Claire, Ré
   await api(page, 'access.selectAccount', { accountId: paul.id });
   await open('Alpha');
   await expect(page.locator(`.timeline-day[data-day="${j3}"]`)).toBeVisible();
+  // L'écran pose la phrase des jours quand les jours sont lus (`usePlanDays` revenu) : avant elle, rien n'est grisé et l'assertion passerait toujours.
+  await expect(page.getByTestId('timeline-days-sentence')).toBeVisible();
   await expect(page.locator('.timeline-day[data-off]')).toHaveCount(0);
   const b = bars(page);
   await expect.poll(() => hatched(b.claire)).toEqual([j3]);

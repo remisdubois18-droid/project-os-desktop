@@ -245,21 +245,24 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
   prestataire) est rattachée à son nom, et l’Administrateur seul écrit ses jours. Tout autre compte est refusé par l’application,
   et ce refus est inscrit au Journal. En espace individuel, la seule personne écrit tous les jours.
 - **Qui lit.** Chaque personne lit les siens ; l’Administrateur et les comptes qui lisent tout l’espace lisent ceux de tous. Un
-  compte limité à un projet ne voit à l’écran que ses propres jours, **sauf au planning** : un compte qui lit le projet voit les
-  jours non travaillés de la personne responsable d’un élément, pendant la période de cet élément (barre hachurée), et rien
-  d’une personne dont il ne lit aucun élément.
+  compte limité à un projet ne voit à l’écran que ses propres jours, **sauf au planning** : les jours non travaillés d’une personne
+  sont montrés sur la barre de **tout élément dont elle est nommée responsable**, pendant la période de cet élément (barre
+  hachurée), à tout compte qui lit ce planning. Rien n’est montré d’une personne qu’aucun élément lu par le compte ne nomme
+  responsable ; mais **un compte qui écrit un élément peut y nommer n’importe quelle personne**, avec les dates de son choix, et
+  voir ainsi ses jours non travaillés sur ces dates.
 - **Rythme daté.** Un rythme vaut **à partir de sa date** : le passé garde l’ancien. Un rythme « comme l’équipe » remet les jours de
   l’équipe à partir de cette date.
 - **Jour retiré.** Retirer un jour ne le supprime jamais : il est gardé, marqué « retiré », et se rétablit d’un geste.
 - **Journal.** Il dit **qui** a changé les jours de **qui**, sans aucune date.
 - **Exception accordée par le propriétaire (D-136, Q2).** Les dates de chaque personne sont **copiées sur les ordinateurs de toute
   l’équipe**, y compris ceux dont le compte ne lit pas tout l’espace : elles y sont sur le disque, et à l’écran seulement pour la
-  personne, l’Administrateur, les comptes qui lisent tout l’espace et, au planning, les comptes qui lisent le projet (pendant la
-  période d’un élément dont elle est responsable). L’export anonymisé retire les noms ; le dossier de récupération n’en garde rien.
+  personne, l’Administrateur, les comptes qui lisent tout l’espace et, au planning, les comptes qui lisent ce planning : sur la
+  barre de tout élément dont elle est nommée responsable, pendant la période de cet élément. Un compte qui écrit un élément peut y
+  nommer une personne et en choisir les dates : il voit alors ses jours non travaillés sur ces dates. L’export anonymisé retire les noms ; le dossier de récupération n’en garde rien.
 
-**Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète) et la **charge** comptent ces jours
-(voir « Jours de travail de l’équipe » ci-dessous) ; le planning ne
-les utilise pas encore : les prochaines livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
+**Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète), la **charge**, le **planning** et les **écarts des références** comptent ces jours
+(voir « Jours de travail de l’équipe » ci-dessous) ; les autres nombres ne
+les utilisent pas encore : les prochaines livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
 cette fonction ne peut pas rejoindre l’équipe tant qu’il n’est pas mis à jour. **Mettez tous les postes à jour avant de dater le
 rythme de l’équipe** : un poste déjà membre resté sur une version ancienne saute ce changement (l’écran de synchronisation le
 compte parmi les opérations « non appliquées ici ») et ne le rattrape pas après sa mise à jour : ce poste ne montre pas ce rythme
@@ -288,7 +291,7 @@ tout le monde partage. **Tout le monde le voit ; l’Administrateur seul le chan
 - **Journal** : chaque changement est inscrit avec ses dates (ce sont des jours de l’équipe, rien de personnel).
 - Un rythme particulier de l’équipe (demi-journées, deux semaines), posé autrement, est gardé tel quel et dit.
 
-**Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance et la charge comptent ces jours ; les autres nombres suivront.**
+**Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, la charge et le planning comptent ces jours ; les autres nombres suivront.**
 
 ## Refus et aperçu des permissions
 
