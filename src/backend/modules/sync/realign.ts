@@ -1085,7 +1085,8 @@ export function reportStationData(opts: {
         // 6. Tables propres au poste des modules : lignes sans `project_id` ou des projets encore en portée
         // (§B.3 : celles des projets perdus ne sont pas reportées — leurs dépendantes orphelines suivent au
         // point 8). Les tables `sync_*` sont traitées ci-dessus ; celles du point ne sont jamais reportées.
-        for (const t of station.tables) {
+        // CAL-i (I1) : les tables non servies (`unservedTables`) suivent le même report : le point ne les sert jamais.
+        for (const t of [...station.tables, ...station.unservedTables]) {
           if (!IDENT.test(t) || EXPLICIT_SYNC_TABLES.has(t) || POINT_ONLY_TABLES.has(t) || !oldPresent.has(t) || t === 'events') continue;
           const cols = common(t);
           if (!cols.length) continue;
