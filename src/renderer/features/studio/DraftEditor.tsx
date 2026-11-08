@@ -132,6 +132,9 @@ export function DraftEditor({
   // « Abandonner ce brouillon » écrit : offert à qui a le droit d'écrire un brouillon (lecture sans trace) ; « Essayer » ne demande que la lecture.
   const canAbandon = useQuery(() => isAllowed('methods.archiveDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
   const [archiving, setArchiving] = useState(false);
+  // Erreur propre à la fenêtre d'archivage (constat 17) : jamais celle d'un enregistrement refusé plus tôt.
+  const [archiveError, setArchiveError] = useState<ApiError | null>(null);
+  const savedChecksumRef = useRef<string | null>(null);
   const pendingFocus = useRef<string[] | null>(null);
   // Frise des étapes (SM-09) : étape choisie, annonce, mises au point demandées, retrait annulable, clés des autres versions.
   const canEdit = useQuery(async () => (await decisionFor('methods.updateDraft')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
@@ -185,6 +188,7 @@ export function DraftEditor({
       setBaseChecksum(record.data.checksum);
     }
   }, [record.data, def]);
+  const methodUid = record.data?.methodUid ?? null;
 
   // ARB-I-12 : une étape neuve ou dupliquée ne reprend jamais la clé d'une version antérieure. Clés d'étape de toutes les
   // autres versions de la méthode et de celles de ses ancêtres (copies), lues une fois à l'ouverture.
@@ -321,6 +325,7 @@ export function DraftEditor({
       }
       setSaved(canonicalJson(r.definition));
       setBaseChecksum(r.checksum);
+      savedChecksumRef.current = r.checksum;
       setConflict(null);
       toast.success('Brouillon enregistré');
       return true;
@@ -444,27 +449,34 @@ export function DraftEditor({
    * Archive le brouillon (rien n'est effacé, il se restaure) puis revient au catalogue. L'empreinte envoyée est celle que cet
    * écran a lue ou enregistrée : un brouillon modifié entre-temps n'est pas archivé (la phrase de l'enregistrement s'affiche).
    */
-  const abandon = async (reason = '') => {
+  const abandon = async (reason = '', afterSave = false) => {
     setBusy(true);
     setError(null);
+    setArchiveError(null);
+    const fail = (e: ApiError) => {
+      // La fenêtre d'archivage reste ouverte et montre son propre refus ; hors fenêtre (essai), l'éditeur le montre.
+      if (archiving) setArchiveError(e);
+      else setError(e);
+    };
     try {
       // Droit lu puis appel sous le compte qui l'a décidé (D-121) ; sans droit, rien n'est appelé.
       const decision = await decisionFor('methods.archiveDraft');
       if (decision.permission !== 'yes') {
-        setError(Object.assign(new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.'), { code: 'FORBIDDEN' }) as ApiError);
+        fail(Object.assign(new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.'), { code: 'FORBIDDEN' }) as ApiError);
         setTrying(false);
         return;
       }
-      const checksum = baseChecksum ?? (await call('methods.get', { key: methodKey, version })).checksum;
-      await callFor(decision.account, 'methods.archiveDraft', { key: methodKey, version, checksum, ...(reason ? { reason } : {}) });
+      // « Enregistrer puis archiver » : l'état enregistré devient celui qu'on archive. Sinon, l'état déjà enregistré (la fenêtre l'a dit).
+      if (afterSave && !(await save())) return;
+      const checksum = (afterSave ? savedChecksumRef.current : null) ?? baseChecksum ?? (await call('methods.get', { key: methodKey, version })).checksum;
+      await callFor(decision.account, 'methods.archiveDraft', { key: methodKey, version, checksum, ...(methodUid ? { methodUid } : {}), ...(reason ? { reason } : {}) });
       toast.success('Brouillon archivé');
       setTrying(false);
       setArchiving(false);
       onBack();
     } catch (e) {
-      setError(toApiError(e));
+      fail(toApiError(e));
       setTrying(false);
-      setArchiving(false);
     } finally {
       setBusy(false);
     }
@@ -600,7 +612,11 @@ export function DraftEditor({
             <Button
               variant="danger"
               disabled={busy}
-              onClick={() => setArchiving(true)}
+              onClick={() => {
+                setError(null);
+                setArchiveError(null);
+                setArchiving(true);
+              }}
             >
               {ABANDON_LABEL}
             </Button>
@@ -867,10 +883,31 @@ export function DraftEditor({
             setTrying(false);
             void openPublish();
           }}
-          onAbandon={() => void abandon()}
+          onAbandon={() => {
+            // Brouillon modifié : jamais d'archivage silencieux depuis l'essai ; la fenêtre dit ce qui est gardé et propose d'enregistrer d'abord.
+            if (dirty) {
+              setError(null);
+              setArchiveError(null);
+              setTrying(false);
+              setArchiving(true);
+              return;
+            }
+            void abandon();
+          }}
         />
       )}
-      {archiving && <ArchiveDraftDialog name={def.name} version={version} busy={busy} error={error} onConfirm={(reason) => void abandon(reason)} onClose={() => setArchiving(false)} />}
+      {archiving && (
+        <ArchiveDraftDialog
+          name={def.name}
+          version={version}
+          busy={busy}
+          error={archiveError}
+          unsaved={dirty}
+          onConfirm={(reason) => void abandon(reason)}
+          onSaveAndConfirm={(reason) => void abandon(reason, true)}
+          onClose={() => setArchiving(false)}
+        />
+      )}
     </div>
   );
 }

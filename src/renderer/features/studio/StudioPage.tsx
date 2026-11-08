@@ -174,7 +174,7 @@ export function StudioPage() {
     if (!window.confirm(abandonConfirm(m.name, m.version))) return;
     try {
       const fresh = await call('methods.get', { key: m.key, version: m.version });
-      const done = await callIfAllowed('methods.archiveDraft', { key: m.key, version: m.version, checksum: fresh.checksum });
+      const done = await callIfAllowed('methods.archiveDraft', { key: m.key, version: m.version, checksum: fresh.checksum, ...(fresh.methodUid ? { methodUid: fresh.methodUid } : {}) });
       if (!done) throw new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.');
       toast.success('Brouillon archivé');
     } catch (e) {
