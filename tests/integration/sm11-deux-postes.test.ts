@@ -235,4 +235,30 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
     // Le brouillon de B reste vivant chez B (il n’a pas été archivé à la place de celui de A).
     expect(versionsOf(w.b, 'user.x').map((r) => r.method_uid)).toEqual([bx.methodUid]);
   }, 300_000);
+
+  it('constat 5 — ordre inverse : B modifie un brouillon que l’équipe archive puis restaure et publie ; B ne fige jamais un autre contenu', async () => {
+    const w = await world();
+    const k = await w.a.call('methods.createDraft', { name: 'Méthode K' });
+    await settle(w);
+    const arch = await w.a.call('methods.archiveDraft', { key: k.key, version: '1.0.0', checksum: k.checksum, methodUid: k.methodUid! });
+    await sync(w.a);
+    // B, hors ligne depuis le début, modifie le brouillon puis se synchronise : refusé au point (le brouillon y est archivé).
+    const def = structuredClone(k.definition);
+    def.description = 'Modifié par B';
+    const edited = await w.b.call('methods.updateDraft', { key: k.key, version: '1.0.0', definition: def });
+    await sync(w.b);
+    await sync(w.a);
+    const listed = (await w.a.call('methods.archivedDrafts', { key: k.key }))[0]!;
+    await w.a.call('methods.restoreDraft', { id: arch.id, version: listed.restoreAs });
+    await w.a.call('methods.publish', { key: k.key, version: listed.restoreAs, checksum: k.checksum });
+    await settle(w);
+    const published = (x: BackendApp) => versionsOf(x, k.key).filter((r) => r.status === 'published').map((r) => r.checksum);
+    expect(published(w.point)).toEqual([k.checksum]);
+    expect(published(w.a)).toEqual([k.checksum]);
+    // B : soit la même publication, soit aucune (publication « reçue non appliquée ») ; jamais le contenu refusé de B.
+    expect(published(w.b).filter((c) => c !== k.checksum), 'contenu publié chez B').toEqual([]);
+    expect(published(w.b)).not.toContain(edited.checksum);
+    const reçue = all<{ outcome: string }>(w.b, `SELECT outcome FROM sync_received WHERE method = 'methods.publish'`);
+    expect(reçue.map((r) => r.outcome)).toEqual(['failed']);
+  }, 300_000);
 });

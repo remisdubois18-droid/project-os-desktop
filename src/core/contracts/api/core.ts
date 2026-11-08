@@ -252,7 +252,13 @@ export const coreParams = {
    */
   'methods.deleteDraft': methodRef,
   /** `releaseNote` (facultative, SM-11) : note de version posée à la publication, figée ensuite (envoyée seulement si remplie). */
-  'methods.publish': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), releaseNote: shortText(METHOD_RELEASE_NOTE_MAX).min(1).optional() }),
+  'methods.publish': z.strictObject({
+    key: z.string().min(1).max(120),
+    version: z.string().min(1).max(32),
+     releaseNote: shortText(METHOD_RELEASE_NOTE_MAX).min(1).optional(),
+    /** Empreinte du brouillon telle que l'écran l'a lue ou enregistrée (facultative, répliquée) : différente au rejeu, rien n'est publié (constat 5). */
+    checksum: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  }),
   /**
    * Archive un brouillon (SM-11, ARB-I-06) : il quitte la liste des méthodes, rien n'est effacé. `checksum` est l'empreinte du
    * brouillon telle que l'écran l'a lue, **répliquée** et contrôlée à l'appel et au rejeu (une archive est figée).

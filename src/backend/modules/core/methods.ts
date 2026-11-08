@@ -759,7 +759,7 @@ export class MethodService {
     );
   }
 
-  publish(key: string, version: string, releaseNote?: string): MethodVersionRecord {
+  publish(key: string, version: string, releaseNote?: string, checksum?: string): MethodVersionRecord {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version est déjà publiée.');
