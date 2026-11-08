@@ -28,6 +28,7 @@ import {
 } from '../../../../core/domain/automation-rules';
 import { findType } from '../../../../core/domain/method-model';
 import { calendarFor, calendarsOf, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
+import { calendarsForProject } from '../../../../core/domain/workcal-lent';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';
 import { LENT_REASON, planCard, readButtonContext, type ButtonContext } from './automation-run';
@@ -317,7 +318,7 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
     let calendarOf: CalendarOf | null = null;
     if (needsCalendar && d.ok('workcal.get')) {
       try {
-        calendarOf = calendarOfDay(d.readCalendars ? await d.readCalendars() : calendarsOf((await d.call('workcal.get', {})) as WorkcalState), d.today);
+        calendarOf = calendarOfDay(d.readCalendars ? await d.readCalendars() : calendarsForProject((await d.call('workcal.get', {})) as WorkcalState, d.projectId), d.today);
       } catch {
         calendarOf = null;
       }

@@ -128,7 +128,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       if (planned.length === 0) return; // rien n'est dû : aucun bandeau
       const due = planned.filter((p) => p.notApplicable === null).length;
       // Jours de travail : lus seulement s'il y a une échéance « N jours après » à poser (sans trace, par le crochet unique) ; non lus = échéance non posée, phrase dite.
-      if (planned.some((p) => p.notApplicable === null && p.rule.dueOffset !== null)) ctx.dueDays = await loadDueDays(scope.me ?? '', today);
+      if (planned.some((p) => p.notApplicable === null && p.rule.dueOffset !== null)) ctx.dueDays = await loadDueDays(scope.me ?? '', today, cur.projectId);
       // Rien n'est écrit, aucune fenêtre n'est montrée, et le bandeau dit pourquoi.
       const blocked = async (): Promise<string | null> => {
         const first = openBlocker({ projectPaused: state.paused, writable: cur.writable, canCreate: r.open.create, canPress: r.open.press });
@@ -199,7 +199,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
       const today = toIsoDate(new Date());
-      if (state.cardRepeats.some((x) => wanted.some((m) => m.repeatId === x.id) && x.dueOffset !== null)) ctx.dueDays = await loadDueDays(scope.me ?? '', today);
+      if (state.cardRepeats.some((x) => wanted.some((m) => m.repeatId === x.id) && x.dueOffset !== null)) ctx.dueDays = await loadDueDays(scope.me ?? '', today, cur.projectId);
       const out = await createMissed(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION, rights: r.open, missed: wanted });
       const lines = missedLinesOf(out);
       setNote({ lines: lines.length > 0 ? lines : [missedCreated([])], created: [...(note?.created ?? []), ...out.created], missed: [] });

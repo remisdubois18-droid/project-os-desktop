@@ -5,6 +5,7 @@
  */
 import type { ProjectFileGivePreview, ProjectFileGiven, ProjectFileHandedBack, ProjectRelayChanged, ProjectFileOfferView, ProjectFileRelayInspection, ProjectRelayView } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
+import type { WorkcalProjectCalendar } from '../../../core/contracts/api/workcal';
 import { PROJECT_FILE_PHRASES, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../../../core/contracts/project-relay';
 import { newId } from '../../../core/domain/ids';
@@ -130,6 +131,9 @@ function checkGiftable(session: WorkspaceSession, projectId: string): { open: Re
   return { open, closesHolding: verdict.closesHolding };
 }
 
+/** Les noms de la copie montrés à l'écran passent par `displayText` (jamais un texte brut venu d'une donnée). */
+const shownCopy = (c: WorkcalProjectCalendar): WorkcalProjectCalendar => ({ ...c, people: c.people.map((p) => ({ ...p, name: displayText(p.name) })) });
+
 /** Ce qui voyagerait dans un don : mêmes contrôles que le don, le fichier est fabriqué en mémoire et n'est pas écrit. */
 export async function givePreview(input: Omit<GiveInput, 'to' | 'until' | 'plain' | 'secrets'>, internals: BuildInternals = {}): Promise<ProjectFileGivePreview> {
   const { session } = input;
@@ -137,7 +141,7 @@ export async function givePreview(input: Omit<GiveInput, 'to' | 'until' | 'plain
   const f = await fabricateProjectFile({ session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: true, signing: PLACEHOLDER_SIGNING }, internals, () => {
     if (documentsFolderOf(session.db) === null) throw refusal('VALIDATION', 'folder_not_set', PROJECT_FILE_PHRASES.folder_not_set);
   });
-  return { projectId: f.project.id, projectName: displayText(f.project.name), size: f.size, counts: f.counts, events: f.events, head: f.head, warnings: f.warnings, notCarried: f.notCarried, closesHolding, workdays: previewLentCopy(session, input.projectId) };
+  return { projectId: f.project.id, projectName: displayText(f.project.name), size: f.size, counts: f.counts, events: f.events, head: f.head, warnings: f.warnings, notCarried: f.notCarried, closesHolding, workdays: shownCopy(previewLentCopy(session, input.projectId)) };
 }
 
 /**

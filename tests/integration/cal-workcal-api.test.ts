@@ -142,8 +142,9 @@ describe('CAL-b : lecteur serveur unique', () => {
   it('aucune autre source du serveur ne lit une table workcal_* : tout passe par workcal/read.ts', () => {
     // Exceptions nominatives (CAL-c) : `backup/audit.ts` (libellés des genres d'événement) et `backup/anonymize.ts` (liste des colonnes de noms) nomment
     // une table ou un genre sans jamais la lire.
-    const naming = [join('backup', 'audit.ts'), join('backup', 'anonymize.ts')];
-    const offenders = files('src/backend').filter((f) => !f.includes(join('modules', 'workcal')) && !naming.some((n) => f.endsWith(n)) && /\bworkcal_(team|team_days|people|person_days|person_rhythms)\b/.test(readFileSync(f, 'utf8')));
+    // CAL-i : `projectfile/select.ts` nomme la table de copie dans sa règle des fichiers (`LENT_COPY_TABLES`) sans jamais la lire.
+    const naming = [join('backup', 'audit.ts'), join('backup', 'anonymize.ts'), join('projectfile', 'select.ts')];
+    const offenders = files('src/backend').filter((f) => !f.includes(join('modules', 'workcal')) && !naming.some((n) => f.endsWith(n)) && /\bworkcal_(team|team_days|people|person_days|person_rhythms|project_copies)\b/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
   });
   it('le service ne lit que par read.ts', () => {

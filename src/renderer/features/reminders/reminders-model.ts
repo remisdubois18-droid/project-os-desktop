@@ -103,6 +103,10 @@ export interface Skipped {
   doneUnread?: number;
   /** Les jours de travail ne sont pas lus par ce compte : les nombres de jours restent en jours du calendrier (CAL-e). */
   workdaysUnread?: boolean;
+  /** CAL-i : noms des projets tenus par un prêt, comptés avec les jours de travail portés par le prêt. */
+  carried?: string[];
+  /** CAL-i : noms des projets tenus par un prêt dont les jours portés ne se lisent pas : leurs rappels restent en jours du calendrier. */
+  carriedUnread?: string[];
 }
 
 export const NO_SKIPPED: Skipped = { projects: 0, failed: 0, phases: 0 };
@@ -116,6 +120,8 @@ export function skippedMessages(s: Skipped): string[] {
     ...(s.failed > 0 ? [`La lecture de ${plural(s.failed, 'projet', 'projets')} a échoué : ${own(s.failed)} rappels ne sont pas comptés.`] : []),
     ...(s.phases > 0 ? [`Les sorties de phase de ${plural(s.phases, 'projet', 'projets')} ne sont pas lues.`] : []),
     ...(s.workdaysUnread ? [WORKDAYS_UNREAD] : []),
+    ...(s.carried ?? []).map((n) => `Projet « ${n} » : compté avec les jours de travail portés par le prêt.`),
+    ...(s.carriedUnread ?? []).map((n) => `Projet « ${n} » : ses jours de travail portés ne se lisent pas ; ses rappels restent en jours du calendrier.`),
     ...((s.doneUnread ?? 0) > 0 ? [`Votre compte ne lit pas les cartes terminées de ${plural(s.doneUnread!, 'projet', 'projets')} : ${(s.doneUnread ?? 0) === 1 ? 'ses' : 'leurs'} cartes ne sont pas rappelées.`] : []),
   ];
 }

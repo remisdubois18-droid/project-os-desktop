@@ -46,21 +46,21 @@ export function useCommunicationContext(ctx: ProjectContext, needs: ContextNeeds
   const today = toIsoDate(new Date());
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
   const profile = useQuery(() => call('profile.get'), []);
+  const projectId = ctx.project.id;
   // Jours de travail (CAL-e) : « N jours de travail de retard » compte avec les jours de la personne responsable, sinon de l'équipe. Droit lu, puis lecture
   // sous le compte décidé (D-121). Non lus : `null`, le retard reste en jours du calendrier.
   const workdays = useQuery(
     async (): Promise<{ calendars: WorkcalCalendars | null }> => {
       try {
         const d = await decisionFor('workcal.get');
-        return { calendars: d.permission === 'yes' ? await loadCalendarsFor(d.account) : null };
+        return { calendars: d.permission === 'yes' ? await loadCalendarsFor(d.account, projectId) : null };
       } catch {
         return { calendars: null };
       }
     },
-    [],
+    [projectId],
     (n) => n.some((x) => x.action.startsWith('workcal.')),
   );
-  const projectId = ctx.project.id;
 
   const risks = useQuery(
     async (): Promise<ContextRisk[] | null> => {

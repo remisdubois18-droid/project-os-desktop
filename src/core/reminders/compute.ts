@@ -96,6 +96,11 @@ export interface ReminderProject {
   phases?: ReminderPhases | null;
   /** Copie partielle reçue (lecture seule) : jamais de rappel. */
   copy?: boolean;
+  /**
+   * Calendrier de ce projet (CAL-i, D-177), à trois états : **absent**, le calendrier commun donné à `computeReminders` ; **`null`**, jours non lus (copie
+   * des jours portés par un prêt illisible) : les lignes de ce projet restent en jours du calendrier ; **une fonction**, ce calendrier (projet tenu par un prêt).
+   */
+  calendarOf?: CalendarOfPerson | null;
 }
 
 export interface ReminderLine {
@@ -135,12 +140,13 @@ function byDateThenRef(a: ReminderLine, b: ReminderLine): number {
  */
 export function computeReminders(projects: readonly ReminderProject[], today: string, calendarOf?: CalendarOfPerson | null): Reminders {
   const base = dayNumber(today);
-  const calOf = resolveCalendarOf(calendarOf);
+  const commonCalOf = resolveCalendarOf(calendarOf);
   const lines: Record<ReminderGroupKey, ReminderLine[]> = { overdue: [], milestones: [], meetings: [], soon: [], decisions: [] };
 
   for (const p of projects) {
     if (p.copy) continue;
     const def = p.definition;
+    const calOf = p.calendarOf === undefined ? commonCalOf : p.calendarOf; // CAL-i : le calendrier propre au projet tenu par un prêt, `null` = jours non lus
     const items = p.items.filter((i) => !i.deletedAt && !i.copy);
     const cockpit = computeCockpit(def, [...items], today);
     const byId = new Map(items.map((i) => [i.id, i]));
