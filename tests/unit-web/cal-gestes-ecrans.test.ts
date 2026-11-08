@@ -4,16 +4,30 @@
  * ligne de la carte neuve), les mots (« jours de travail ») et la phrase de transition. Le comportement réel est prouvé par
  * `tests/e2e/cal-gestes-jours.spec.ts` et `tests/integration/cal-gestes-repetitions.test.ts`.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { WorkcalCalendars } from '../../src/core/domain/workcal-resolve';
 import { DUE_DAYS_UNREAD, STEP_KINDS } from '../../src/core/domain/automation-steps';
 import { REPEAT_OFFSET_MESSAGE } from '../../src/core/domain/automation-repeat';
 import * as M from '../../src/renderer/features/projects/views/automation-messages';
 import * as R from '../../src/renderer/features/projects/views/automation-repeat-messages';
+import * as OpenRepeats from '../../src/renderer/features/projects/views/use-open-repeats';
 import { linesOf } from '../../src/renderer/features/projects/views/use-open-repeats';
+import { loadDueDays } from '../../src/renderer/features/projects/views/use-automations';
 import { dueDaysFrom } from '../../src/renderer/features/projects/views/automation-run';
 import { TEAM_PHRASE } from '../../src/renderer/features/workdays/workdays-messages';
 import { ONLY_RECORDED_NOTE } from '../../src/renderer/features/workdays/people-workdays-messages';
+
+// Lecture des jours (relance 1, point b) : le droit et les calendriers sont simulés, le reste est le vrai module.
+const decisions = vi.hoisted(() => ({ get: 'yes' as string, people: 'yes' as string, readFails: false, calendars: null as unknown }));
+vi.mock('../../src/renderer/components/permissions', () => ({
+  decisionFor: async (method: string) => ({ permission: method === 'workcal.get' ? decisions.get : decisions.people, account: null }),
+}));
+vi.mock('../../src/renderer/api/workcal', () => ({
+  loadCalendarsFor: async () => {
+    if (decisions.readFails) throw new Error('lecture en échec');
+    return decisions.calendars;
+  },
+}));
 
 const TODAY = '2026-08-05'; // mercredi
 const off = (from: string, to: string = from) => [{ from, to, part: 'day' as const }];
@@ -105,5 +119,64 @@ describe('CAL-f — les mots (jours de travail) et la phrase de transition', () 
   it('les écrans des jours de travail ajoutent les boutons d’échéance', () => {
     expect(TEAM_PHRASE).toBe('Les règles d’échéance du tableau, les rappels, les messages et les boutons d’échéance comptent ces jours ; les autres nombres suivront.');
     expect(ONLY_RECORDED_NOTE).toContain('seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages et les boutons d’échéance');
+  });
+});
+
+describe('CAL-f relance 1 — constat 1 : « Créer aussi les cartes manquées » dit autant que le bandeau d’ouverture', () => {
+  const item = (title: string) => ({ title }) as never;
+  const base = { repeatId: 'r', run: null, incomplete: null };
+  const made = [
+    { ...base, date: '2026-08-03', item: item('Point'), due: '2026-08-06', dueDays: { origin: 'jours de Paul', nonWorkday: false } },
+    { ...base, date: '2026-08-08', item: item('Bilan'), due: '2026-08-08', dueDays: { origin: 'jours de l’équipe', nonWorkday: true } },
+    { ...base, date: '2026-08-10', item: item('Revue'), due: null, incomplete: 'l’échéance n’est pas posée (les jours de travail de Paul ne se lisent pas depuis ce compte)' },
+  ];
+  it('createdDetails : l’origine des jours, « tombe un jour non travaillé », puis l’échéance non posée et sa raison', () => {
+    const create = (OpenRepeats as unknown as { createdDetails?: (c: unknown[]) => string[] }).createdDetails;
+    expect(typeof create).toBe('function');
+    const lines = create!(made);
+    expect(lines).toEqual([
+      'L’échéance de « Point » est le 06/08/2026 (jours de Paul).',
+      'L’échéance de « Bilan » est le 08/08/2026 (jours de l’équipe) : elle tombe un jour non travaillé.',
+      'La carte « Revue » a été créée mais incomplète : l’échéance n’est pas posée (les jours de travail de Paul ne se lisent pas depuis ce compte)',
+    ]);
+  });
+  it('le bandeau d’ouverture (linesOf) emploie la même fonction : mêmes lignes derrière la phrase des cartes créées', () => {
+    const create = (OpenRepeats as unknown as { createdDetails?: (c: unknown[]) => string[] }).createdDetails;
+    const out = linesOf({ created: made as never, missed: [], notApplicable: [], over: 0, failures: [], stopped: false }, () => '');
+    expect(out.slice(1, 4)).toEqual(create!(made));
+  });
+  it('« Créer aussi les cartes manquées » : la phrase des cartes manquées, puis les mêmes détails', () => {
+    const lines = (OpenRepeats as unknown as { missedLinesOf?: (o: unknown) => string[] }).missedLinesOf;
+    expect(typeof lines).toBe('function');
+    const out = lines!({ created: made, missed: [], notApplicable: [], over: 0, failures: [], stopped: false });
+    expect(out[0]).toBe('3 cartes manquées ont été créées : Point, Bilan, Revue.');
+    expect(out).toContain('L’échéance de « Bilan » est le 08/08/2026 (jours de l’équipe) : elle tombe un jour non travaillé.');
+    expect(out.some((l) => l.includes('« Revue »') && l.includes('incomplète') && l.includes('Paul'))).toBe(true);
+    expect(out.some((l) => l.includes('« Point »') && l.includes('(jours de Paul)'))).toBe(true);
+  });
+});
+
+describe('CAL-f relance 1 — point (b) : lecture des jours de travail (`loadDueDays`) avec un client simulé', () => {
+  const read = (over: { get?: string; people?: string; readFails?: boolean } = {}) => {
+    decisions.get = over.get ?? 'yes';
+    decisions.people = over.people ?? 'yes';
+    decisions.readFails = over.readFails ?? false;
+    // Un compte qui ne lit pas `workcal.people` ne reçoit que sa propre ligne (D-136 Q2) : ici aucune, Paul n'est pas dans ce qu'il lit.
+    decisions.calendars = calendars(over.people === 'no' ? [] : [person('Paul', null, { off: off('2026-08-06') })]);
+    return loadDueDays('Camille', TODAY);
+  };
+  it('décision « workcal.people » = non : les jours de Paul ne se lisent pas depuis ce compte, ceux de l’équipe oui', async () => {
+    const days = await read({ people: 'no' });
+    expect(days('Paul')).toEqual({ ok: false, why: 'les jours de travail de Paul ne se lisent pas depuis ce compte' });
+    const team = days(null);
+    expect(team.ok && team.origin).toBe('jours de l’équipe');
+  });
+  it('décision « workcal.people » = oui : les jours de Paul', async () => {
+    const paul = (await read({ people: 'yes' }))('Paul');
+    expect(paul.ok && paul.origin).toBe('jours de Paul');
+  });
+  it('lecture en échec ou droit de lire refusé : jours non lus, aucune exception', async () => {
+    expect((await read({ readFails: true }))('Paul')).toEqual({ ok: false, why: DUE_DAYS_UNREAD });
+    expect((await read({ get: 'no' }))(null)).toEqual({ ok: false, why: DUE_DAYS_UNREAD });
   });
 });

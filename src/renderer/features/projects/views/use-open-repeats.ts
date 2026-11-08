@@ -69,12 +69,26 @@ export interface OpenRepeatsUi {
   close: () => void;
 }
 
+/**
+ * Ce que le bandeau dit de chaque carte créée, à l'ouverture comme pour « Créer aussi les cartes manquées » : l'origine des jours de l'échéance posée et « tombe un jour
+ * non travaillé » (CAL-f), puis l'échéance non posée et sa raison. Une seule fonction pour les deux, pour qu'aucune ne perde ce que l'autre dit.
+ */
+export function createdDetails(created: readonly OpenCreated[]): string[] {
+  const lines: string[] = [];
+  for (const c of created) if (c.due !== null && c.dueDays) lines.push(dueSaid(c.item.title, c.due, c.dueDays.origin, c.dueDays.nonWorkday));
+  for (const c of created) if (c.incomplete) lines.push(incomplete(c.item.title, c.incomplete));
+  return lines;
+}
+
+/** Lignes du bandeau après « Créer aussi les cartes manquées » : la phrase des cartes manquées créées, puis les mêmes détails qu'à l'ouverture. */
+export function missedLinesOf(out: OpenResult): string[] {
+  return [...(out.created.length > 0 ? [missedCreated(out.created.map((c) => c.item.title))] : []), ...createdDetails(out.created), ...linesOf({ ...out, created: [], missed: [] }, () => '')];
+}
+
 export function linesOf(r: OpenResult, titleOf: (id: string) => string): string[] {
   const lines: string[] = [];
   if (r.created.length > 0) lines.push(createdAtOpening(r.created.map((c) => c.item.title)));
-  // Origine des jours de l'échéance posée et « tombe un jour non travaillé » (CAL-f) ; l'échéance non posée est dite par `incomplete` ci-dessous.
-  for (const c of r.created) if (c.due !== null && c.dueDays) lines.push(dueSaid(c.item.title, c.due, c.dueDays.origin, c.dueDays.nonWorkday));
-  for (const c of r.created) if (c.incomplete) lines.push(incomplete(c.item.title, c.incomplete));
+  lines.push(...createdDetails(r.created));
   for (const m of r.missed) lines.push(missedDates(m.dates, m.older));
   for (const n of r.notApplicable) lines.push(notApplicable(n.title, n.why));
   if (r.over > 0) lines.push(overCap(r.over));
@@ -187,7 +201,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       const today = toIsoDate(new Date());
       if (state.cardRepeats.some((x) => wanted.some((m) => m.repeatId === x.id) && x.dueOffset !== null)) ctx.dueDays = await loadDueDays(scope.me ?? '', today);
       const out = await createMissed(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION, rights: r.open, missed: wanted });
-      const lines = [...(out.created.length > 0 ? [missedCreated(out.created.map((c) => c.item.title))] : []), ...linesOf({ ...out, created: [], missed: [] }, () => '')];
+      const lines = missedLinesOf(out);
       setNote({ lines: lines.length > 0 ? lines : [missedCreated([])], created: [...(note?.created ?? []), ...out.created], missed: [] });
     } catch (e) {
       setNote({ lines: [toApiError(e).message], created: note?.created ?? [], missed: [] });
