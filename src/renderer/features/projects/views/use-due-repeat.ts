@@ -14,8 +14,8 @@ import { accountOfStatus, call, callFor, toApiError, type AccountPin } from '../
 import { subscribeCardEvents } from './automation-events';
 import { runDueRepeat, undoDueRun, type DueCall, type DueRights } from './automation-due';
 import { readButtonContext, LENT_REASON, type RunRights } from './automation-run';
-import { dueAdvanced, dueLentRefused, duePartial, dueRefused, dueUndone, dueUndoPartial, DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE } from './automation-due-messages';
-import { STATION } from './use-automations';
+import { dueAdvanced, dueLentRefused, dueOffNote, duePartial, dueRefused, dueUndone, dueUndoPartial, DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE } from './automation-due-messages';
+import { loadDueDays, STATION } from './use-automations';
 import { readScreenScope } from './use-current-person';
 
 export interface DueNote {
@@ -61,6 +61,40 @@ export interface DueRepeatUi {
   close: () => void;
 }
 
+/**
+ * Fait l'avance d'une carte cochée « Terminé » et rend le message à montrer (ou `null` : rien à dire, comme une répétition que ce compte ne lit pas). Ordre fixe (a) de
+ * `automation-due.ts` : **tout se lit avant d'écrire** — droits, répétition, carte, puis les jours de travail (`loadDueDays`, CAL-h : jamais le projet, la reprise du projet
+ * emprunté est la Demande H1) passés à `readButtonContext` ; la phrase « tombe un jour non travaillé » vient de la carte créée (`dueOffNote`). `stillHere` : l'écran est resté sur
+ * ce projet.
+ */
+export async function advanceDue(cur: { projectId: string; def: MethodDefinition }, itemId: string, stillHere: () => boolean): Promise<DueNote | null> {
+  try {
+    const r = await readDueRights(cur.projectId);
+    if (!r.list) return null; // le compte ne lit pas les répétitions : rien à faire, rien à dire (aucun appel refusé)
+    const state = await callFor(r.account, 'automation.list', { projectId: cur.projectId });
+    if (!stillHere()) return null;
+    const repeat = state.dueRepeats.find((x) => x.cardId === itemId && x.archivedAt === null);
+    if (!repeat) return null;
+    if (state.paused) return { text: DUE_PROJECT_PAUSED_NOTE, run: null };
+    if (repeat.paused) return { text: DUE_PAUSED_NOTE, run: null };
+    const pinned: DueCall = (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(r.account, m, p);
+    const scope = await readScreenScope();
+    const item = (await pinned('items.get', { id: itemId })) as Item;
+    const today = toIsoDate(new Date());
+    const dueDays = await loadDueDays(scope.me ?? '', today);
+    const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: repeat.viewKey, def: cur.def, me: scope.me ?? '', read: r.read, dueDays });
+    const out = await runDueRepeat(pinned, { ctx, item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION, rights: r.due });
+    if (!stillHere()) return null;
+    if (!out.started) return { text: dueRefused(out.refusal ?? 'l’avance n’a pas pu démarrer.'), run: null };
+    const lent = out.failures.some((f) => f.reason === LENT_REASON);
+    const off = dueOffNote(ctx, out.next, out.nextDue);
+    if (out.status === 'done') return { text: dueAdvanced(out.nextDue!, out.skipped, out.archived, off), run: out.run };
+    return { text: lent ? dueLentRefused : duePartial(out.next ? out.nextDue : null, out.failures[0]?.message ?? 'une étape a échoué.', out.archived, off), run: out.run && out.next ? out.run : null };
+  } catch (e) {
+    return { text: dueRefused(toApiError(e).message), run: null };
+  }
+}
+
 export function useDueRepeat(a: { projectId: string; viewKey: string; def: MethodDefinition; skip: boolean; writable: boolean }): DueRepeatUi {
   const { projectId, viewKey, def, skip, writable } = a;
   const [note, setNote] = useState<DueNote | null>(null);
@@ -80,26 +114,8 @@ export function useDueRepeat(a: { projectId: string; viewKey: string; def: Metho
     if (cur.skip || !cur.writable || running.current.has(itemId)) return;
     running.current.add(itemId);
     try {
-      const r = await readDueRights(cur.projectId);
-      if (!r.list) return; // le compte ne lit pas les répétitions : rien à faire, rien à dire (aucun appel refusé)
-      const state = await callFor(r.account, 'automation.list', { projectId: cur.projectId });
-      if (live.current.projectId !== cur.projectId) return;
-      const repeat = state.dueRepeats.find((x) => x.cardId === itemId && x.archivedAt === null);
-      if (!repeat) return;
-      if (state.paused) return void setNote({ text: DUE_PROJECT_PAUSED_NOTE, run: null });
-      if (repeat.paused) return void setNote({ text: DUE_PAUSED_NOTE, run: null });
-      const pinned: DueCall = (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(r.account, m, p);
-      const scope = await readScreenScope();
-      const item = (await pinned('items.get', { id: itemId })) as Item;
-      const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: repeat.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
-      const out = await runDueRepeat(pinned, { ctx, item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: toIsoDate(new Date()), station: STATION, rights: r.due });
-      if (live.current.projectId !== cur.projectId) return;
-      if (!out.started) return void setNote({ text: dueRefused(out.refusal ?? 'l’avance n’a pas pu démarrer.'), run: null });
-      const lent = out.failures.some((f) => f.reason === LENT_REASON);
-      if (out.status === 'done') setNote({ text: dueAdvanced(out.nextDue!, out.skipped, out.archived), run: out.run });
-      else setNote({ text: lent ? dueLentRefused : duePartial(out.next ? out.nextDue : null, out.failures[0]?.message ?? 'une étape a échoué.', out.archived), run: out.run && out.next ? out.run : null });
-    } catch (e) {
-      setNote({ text: dueRefused(toApiError(e).message), run: null });
+      const shown = await advanceDue(cur, itemId, () => live.current.projectId === cur.projectId);
+      if (shown) setNote(shown);
     } finally {
       running.current.delete(itemId);
     }

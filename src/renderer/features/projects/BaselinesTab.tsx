@@ -6,6 +6,8 @@
 import { useState } from 'react';
 import type { Baseline, BaselineBudgetComparison, BaselineComparison } from '../../../core/contracts/entities';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
+import { workdayGap } from '../../../core/domain/workday-spans';
+import type { ResolvedCalendar } from '../../../core/domain/workcal-resolve';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { formatAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
@@ -16,6 +18,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { loadTeamCalendar } from './views/use-plan-days';
 
 /** Vrai si la méthode du projet porte des demandes de changement (onglet affiché). */
 export function hasChangeType(ctx: ProjectContext): boolean {
@@ -34,9 +37,24 @@ function show(value: unknown): string {
   return String(value);
 }
 
-function gap(days: number | undefined): string {
+/** Écart en jours du calendrier (celui du serveur) : repli quand les jours de travail ne se lisent pas, ou quand une date est hors de 2000 à 2999. */
+function calendarGap(days: number | undefined): string {
   if (days === undefined || days === 0) return '';
   return `${days > 0 ? '+' : '−'}${Math.abs(days)} jour${Math.abs(days) > 1 ? 's' : ''}`;
+}
+
+export const GAPS_WORKDAYS_NOTE = 'Les écarts sont comptés en jours de travail de l’équipe ; les dates restent celles du calendrier.';
+export const GAPS_CALENDAR_NOTE = 'Les jours de travail ne se lisent pas depuis ce poste : les écarts sont comptés en jours du calendrier.';
+
+/**
+ * Écart d'une ligne (UC-19, D-132 (2), Q3 (1)) : en jours de travail de l'équipe — l'intervalle ]date de la référence, date actuelle], une demi-journée compte 1 —, calculé à
+ * l'écran par `workdayGap` à partir des deux dates déjà rendues (le contrat, le serveur et `core/domain/baselines.ts` ne changent pas). `warn` : l'écart en jours de travail est
+ * strictement positif (couleur d'alerte) ; « 0 jour de travail » est écrit sans alerte. Jours non lus, date absente ou hors de 2000 à 2999 : l'écart du serveur, en jours du calendrier.
+ */
+function gapOf(cal: ResolvedCalendar | null, baseline: unknown, current: unknown, days: number | undefined): { text: string; warn: boolean } {
+  const work = cal && typeof baseline === 'string' && typeof current === 'string' ? workdayGap(cal.calendar, baseline, current) : undefined;
+  if (work === undefined) return { text: calendarGap(days), warn: !!days && days > 0 };
+  return { text: `${work > 0 ? '+' : work < 0 ? '−' : ''}${Math.abs(work)} jour${Math.abs(work) > 1 ? 's' : ''} de travail`, warn: work > 0 };
 }
 
 /**
@@ -96,7 +114,7 @@ function BudgetComparison({ budgetCaptured, budget, hasBudget }: { budgetCapture
   );
 }
 
-function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: ProjectContext }) {
+function Comparison({ comparison, ctx, calendar }: { comparison: BaselineComparison; ctx: ProjectContext; calendar: ResolvedCalendar | null }) {
   const { baseline, added, removed, changed, milestones, milestonesCaptured, budgetCaptured, budget } = comparison;
   const hasPhases = ctx.method.definition.phases.length > 0;
   const open = (id: string, ref: string, title: string) =>
@@ -123,6 +141,9 @@ function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: 
           Cette référence est antérieure à la capture des dates prévues des jalons : leurs écarts ne peuvent pas être calculés.
         </p>
       )}
+      <p className="small muted" data-baseline="ecarts-jours">
+        {calendar ? GAPS_WORKDAYS_NOTE : GAPS_CALENDAR_NOTE}
+      </p>
       <BudgetComparison budgetCaptured={budgetCaptured} budget={budget} hasBudget={!!resolveFinanceConfig(ctx.method.definition).config?.budget} />
       {none ? (
         <p className="muted">L’état actuel du projet est identique à cette référence.</p>
@@ -141,14 +162,17 @@ function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: 
                   </tr>
                 </thead>
                 <tbody>
-                  {milestones.map((m) => (
-                    <tr key={m.phaseKey} data-phase={m.phaseKey}>
-                      <td>{m.label}</td>
-                      <td>{show(m.baseline)}</td>
-                      <td>{show(m.current)}</td>
-                      <td className={m.days && m.days > 0 ? 'text-warning' : undefined}>{gap(m.days)}</td>
-                    </tr>
-                  ))}
+                  {milestones.map((m) => {
+                    const g = gapOf(calendar, m.baseline, m.current, m.days);
+                    return (
+                      <tr key={m.phaseKey} data-phase={m.phaseKey}>
+                        <td>{m.label}</td>
+                        <td>{show(m.baseline)}</td>
+                        <td>{show(m.current)}</td>
+                        <td className={g.warn ? 'text-warning' : undefined}>{g.text}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -168,15 +192,18 @@ function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: 
                 </thead>
                 <tbody>
                   {changed.flatMap((c) =>
-                    c.changes.map((ch, i) => (
-                      <tr key={`${c.id}:${ch.field}`} data-item-ref={c.ref} data-field={ch.field}>
-                        <td>{i === 0 ? open(c.id, c.ref, c.title) : ''}</td>
-                        <td>{ch.label}</td>
-                        <td>{show(ch.baseline)}</td>
-                        <td>{show(ch.current)}</td>
-                        <td className={ch.days && ch.days > 0 ? 'text-warning' : undefined}>{gap(ch.days)}</td>
-                      </tr>
-                    )),
+                    c.changes.map((ch, i) => {
+                      const g = ch.days === undefined ? { text: '', warn: false } : gapOf(calendar, ch.baseline, ch.current, ch.days);
+                      return (
+                        <tr key={`${c.id}:${ch.field}`} data-item-ref={c.ref} data-field={ch.field}>
+                          <td>{i === 0 ? open(c.id, c.ref, c.title) : ''}</td>
+                          <td>{ch.label}</td>
+                          <td>{show(ch.baseline)}</td>
+                          <td>{show(ch.current)}</td>
+                          <td className={g.warn ? 'text-warning' : undefined}>{g.text}</td>
+                        </tr>
+                      );
+                    }),
                   )}
                 </tbody>
               </table>
@@ -292,6 +319,8 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id, current?.id],
     concerns,
   );
+  // Jours de l'équipe (UC-19, CAL-h) : le droit est lu sans trace, puis la lecture ; relue quand les jours de travail ou les droits changent. Jamais le projet (Demande H1).
+  const teamDays = useQuery(() => loadTeamCalendar(), [], (n) => n.some((x) => x.action.startsWith('workcal.') || x.entityKind.startsWith('access')));
   if (!list) return baselines.error ? <ErrorBanner error={baselines.error} /> : <Spinner />;
   const itemsById = new Map(ctx.items.map((i) => [i.id, i]));
   const used = new Set(list.map((b) => b.changeId).filter(Boolean));
@@ -374,8 +403,8 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
       {current &&
-        (comparison.data ? (
-          <Comparison comparison={comparison.data} ctx={ctx} />
+        (comparison.data && teamDays.data !== undefined ? (
+          <Comparison comparison={comparison.data} ctx={ctx} calendar={teamDays.data} />
         ) : comparison.error ? (
           <ErrorBanner error={comparison.error} />
         ) : (
