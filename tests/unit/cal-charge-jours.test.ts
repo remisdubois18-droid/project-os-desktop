@@ -35,7 +35,7 @@ function action(fields: FieldValues, st = 'a_faire'): Item {
     updatedAt: '2026-01-01T00:00:00Z',
     updatedBy: 't',
     deletedAt: null,
-  } as Item;
+  } as unknown as Item;
 }
 
 const team = (over: Partial<TeamCalendarData> = {}): TeamCalendarData => ({ rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], ...over });

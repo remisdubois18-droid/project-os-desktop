@@ -144,12 +144,12 @@ describe('CAL-g, fuite (b) : onglet « Charge »', () => {
     expect(seenWith).toEqual(seenWithout);
   });
 
-  it('non-régression : l’administrateur lit tout et voit les jours d’Eve (capacité de la période 0 dans la semaine de Dan)', async () => {
+  it('non-régression : l’administrateur lit tout et voit les jours d’Eve (capacité de la période 1 sur 5 dans la semaine de Dan : un seul jour travaillé)', async () => {
     const w = await financeWorld();
     await w.app.call('access.selectAccount', { accountId: w.owner.id });
     const eve = (await w.app.call('finance.workload', { projectId: w.p })).resources.find((r) => r.resource === 'Eve')!;
     expect(eve.days).toEqual({ origin: 'person', person: 'Eve' });
-    expect(eve.cells[0]).toMatchObject({ capacity: 0 });
+    expect(eve.cells[0]).toMatchObject({ capacity: 1 }); // Eve ne travaille que le lundi 10 : 5 × 1 / 5
   });
 
   it('un lecteur de tout le projet (raccourci « chaque objet lu ») ne voit pas non plus les jours d’Eve, qui n’a aucun élément', async () => {
