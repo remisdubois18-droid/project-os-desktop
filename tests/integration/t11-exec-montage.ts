@@ -9,7 +9,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { newId } from '../../src/core/domain/ids';
 import type { ButtonSpec } from '../../src/core/domain/automation-steps';
-import { readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from '../../src/renderer/features/projects/views/automation-run';
+import { dueDaysFrom, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from '../../src/renderer/features/projects/views/automation-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 export const VIEW = 'kanban';
@@ -46,8 +46,11 @@ export async function setup(cards = 7, clock?: () => Date): Promise<{ env: TestE
 
 export const defOf = async (app: BackendApp, projectId: string): Promise<MethodDefinition> => (await app.call('projects.get', { id: projectId })).method.definition as MethodDefinition;
 
+/** Jours de travail de départ (lundi à vendredi, fériés de métropole), comme le lit l'écran quand rien n'est réglé (CAL-f). */
+export const DAYS = dueDaysFrom({ calendars: { team: null, people: [], project: null }, readsPeople: true, me: 'Moi' }, TODAY);
+
 export async function context(app: BackendApp, projectId: string, me = 'Moi'): Promise<ButtonContext> {
-  return readButtonContext(callOf(app), { projectId, viewKey: VIEW, def: await defOf(app, projectId), me, read: READ });
+  return readButtonContext(callOf(app), { projectId, viewKey: VIEW, def: await defOf(app, projectId), me, read: READ, dueDays: DAYS });
 }
 
 export async function saveButton(app: BackendApp, projectId: string, scope: 'card' | 'board', title: string, spec: ButtonSpec) {
@@ -56,7 +59,7 @@ export async function saveButton(app: BackendApp, projectId: string, scope: 'car
 }
 
 export async function press(app: BackendApp, projectId: string, button: { id: string; scope: 'card' | 'board' }, spec: ButtonSpec, pressedId: string | null, rights: RunRights = ALL, call: RunCall = callOf(app)): Promise<ButtonRunResult> {
-  const ctx = await readButtonContext(call, { projectId, viewKey: VIEW, def: await defOf(app, projectId), me: 'Moi', read: READ });
+  const ctx = await readButtonContext(call, { projectId, viewKey: VIEW, def: await defOf(app, projectId), me: 'Moi', read: READ, dueDays: DAYS });
   return runButton(call, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId, today: TODAY, station: 'poste-essai', pressId: newId(), rights });
 }
 

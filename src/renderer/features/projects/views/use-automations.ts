@@ -9,11 +9,13 @@ import type { AutomationState, ButtonRecord, RunRecord } from '../../../../core/
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
-import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type Plan } from '../../../../core/domain/automation-steps';
+import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type DueDaysOf, type Plan } from '../../../../core/domain/automation-steps';
 import { call } from '../../../api/client';
+import { loadCalendarsFor } from '../../../api/workcal';
+import { decisionFor } from '../../../components/permissions';
 import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
-import { previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
+import { dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
 import { wakeAfterPause } from './rules-due';
@@ -64,6 +66,24 @@ export async function readRights(projectId: string): Promise<{ list: boolean; ma
       readDone: ok('board.getDone'),
     },
   };
+}
+
+/* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-f) */
+
+/**
+ * Lit les jours de travail pour compter une échéance : le droit d'abord, sans trace (`decisionFor`, D-121), puis la lecture par le crochet unique sous le compte décidé. Un refus ou un
+ * échec ne lève jamais : les jours sont « non lus » et l'échéance n'est pas posée, avec sa phrase.
+ */
+export async function loadDueDays(me: string, today: string): Promise<DueDaysOf> {
+  try {
+    const get = await decisionFor('workcal.get');
+    if (get.permission !== 'yes') return dueDaysFrom(null, today);
+    const people = await decisionFor('workcal.people');
+    const calendars = await loadCalendarsFor(get.account);
+    return dueDaysFrom({ calendars, readsPeople: people.permission === 'yes', me }, today);
+  } catch {
+    return dueDaysFrom(null, today);
+  }
 }
 
 /** Phrase du bouton grisé (droits manquants), ou `null` : le bouton se presse. Même règle que l'aperçu (`planButtonRun`). */
@@ -146,34 +166,43 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const me = d?.me ?? '';
   const today = useCallback(() => toIsoDate(new Date()), []);
   const board = useCallback(() => readButtonContext(callAny, { projectId, viewKey, def, me, read }), [projectId, viewKey, def, me, read]);
+  // Aperçu et appui : le tableau avec les jours de travail (lus seulement si le bouton pose une échéance en jours de travail).
+  const boardWithDays = useCallback(
+    async (spec: ButtonSpec) => {
+      const ctx = await board();
+      if (spec.steps.some((st) => st.kind === 'due' && st.days !== null)) ctx.dueDays = await loadDueDays(me, toIsoDate(new Date()));
+      return ctx;
+    },
+    [board, me],
+  );
   const effective: RunRights = useMemo(() => (writable ? rights : NO_RIGHTS), [rights, writable]);
 
   const preview = useCallback(
     async (button: ButtonRecord, pressedId: string | null): Promise<PreviewState | null> => {
       if (!button.spec) return null;
-      const ctx = await board();
+      const ctx = await boardWithDays(button.spec);
       const plan = previewOf(ctx, button.spec, pressedId, effective, today());
       return { button, spec: button.spec, pressedId, plan, ask: needsPreview(button.spec) };
     },
-    [board, effective, today],
+    [boardWithDays, effective, today],
   );
   const press = useCallback(
     async (button: ButtonRecord, spec: ButtonSpec, pressedId: string | null) => {
-      const ctx = await board();
+      const ctx = await boardWithDays(spec);
       const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId, today: today(), station: STATION, pressId: newId(), rights: effective });
       q.reload();
       return result;
     },
-    [board, effective, today, q],
+    [boardWithDays, effective, today, q],
   );
   const resume = useCallback(
     async (button: ButtonRecord, spec: ButtonSpec, run: RunRecord) => {
-      const ctx = await board();
+      const ctx = await boardWithDays(spec);
       const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId: run.cardId, today: today(), station: STATION, pressId: run.occurrenceOn, rights: effective, resume: run });
       q.reload();
       return result;
     },
-    [board, effective, today, q],
+    [boardWithDays, effective, today, q],
   );
   const leave = useCallback(
     async (run: RunRecord) => {

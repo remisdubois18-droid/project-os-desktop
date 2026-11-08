@@ -10,7 +10,7 @@ import { MISSED_MAX, OPEN_MAX_CARDS_CREATED } from '../../../../core/domain/auto
 import { plural } from '../../../components/text';
 
 export const REPEATS_TITLE = 'Cartes qui se répètent';
-export const REPEATS_HELP = 'Une carte faite d’un modèle de carte est créée à l’ouverture du tableau quand sa date est venue, sur ce poste, application ouverte. Rien ne se crée tant que l’application est fermée. Une répétition n’archive jamais rien. Si plusieurs dates ont été manquées, une seule carte est créée et les autres dates sont dites.';
+export const REPEATS_HELP = 'Une carte faite d’un modèle de carte est créée à l’ouverture du tableau quand sa date est venue, sur ce poste, application ouverte. Rien ne se crée tant que l’application est fermée. Une répétition n’archive jamais rien. Si plusieurs dates ont été manquées, une seule carte est créée et les autres dates sont dites. Les dates des répétitions restent comptées en jours du calendrier ; l’échéance « N jours après » compte les jours de travail.';
 export const REPEATS_NONE = 'Aucune carte ne se répète pour l’instant.';
 export const REPEAT_NEW = 'Nouvelle carte qui se répète';
 export const REPEAT_EDIT = 'Modifier';
@@ -30,7 +30,7 @@ export const REPEAT_FIRST = 'À partir du';
 export const REPEAT_DUE = 'Échéance de la carte créée';
 export const REPEAT_DUE_NONE = 'Aucune échéance';
 export const REPEAT_DUE_SAME = 'Le jour même';
-export const REPEAT_DUE_AFTER = 'jours après';
+export const REPEAT_DUE_AFTER = 'jours de travail après';
 export const REPEAT_SAVE = 'Enregistrer';
 export const REPEAT_CANCEL = 'Annuler';
 export const REPEAT_ILLEGIBLE = 'Illisible';
@@ -62,7 +62,7 @@ export function frDates(dates: readonly string[]): string {
 
 export const everyText = (unit: RepeatUnit, every: number): string =>
   unit === 'day' ? (every === 1 ? 'Chaque jour' : `Tous les ${every} jours`) : unit === 'week' ? (every === 1 ? 'Chaque semaine' : `Toutes les ${every} semaines`) : every === 1 ? 'Chaque mois' : `Tous les ${every} mois`;
-export const dueText = (offset: number | null): string => (offset === null ? REPEAT_DUE_NONE : offset === 0 ? `${REPEAT_DUE} : ${REPEAT_DUE_SAME.toLowerCase()}` : `${REPEAT_DUE} : ${offset} ${REPEAT_DUE_AFTER}`);
+export const dueText = (offset: number | null): string => (offset === null ? REPEAT_DUE_NONE : offset === 0 ? `${REPEAT_DUE} : ${REPEAT_DUE_SAME.toLowerCase()}` : `${REPEAT_DUE} : ${plural(offset, 'jour de travail après', 'jours de travail après')}`);
 export const repeatLine = (unit: RepeatUnit, every: number, firstOn: string, offset: number | null): string => `${everyText(unit, every)}, à partir du ${formatDateFr(firstOn)} — ${dueText(offset).toLowerCase()}`;
 
 /** Bandeau d'ouverture. */
@@ -83,4 +83,6 @@ export const notApplicable = (title: string, why: string): string => `${why} (${
 export const incomplete = (title: string, why: string): string => `La carte « ${title} » a été créée mais incomplète : ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
 export const undoneOpening = (n: number): string => `Création annulée : ${plural(n, 'carte est rangée', 'cartes sont rangées')} (archivée${n > 1 ? 's' : ''}, jamais supprimée${n > 1 ? 's' : ''}).`;
 export const undoKept = (n: number, why: string): string => `${plural(n, 'carte n’a pas pu être rangée', 'cartes n’ont pas pu être rangées')} : ${why}`;
+/** Échéance posée à une carte créée : d'où viennent les jours comptés et, le cas échéant, « tombe un jour non travaillé » (CAL-f, Q4 (a)). */
+export const dueSaid = (title: string, due: string, origin: string, nonWorkday: boolean): string => `L’échéance de « ${title} » est le ${formatDateFr(due)} (${origin})${nonWorkday ? ' : elle tombe un jour non travaillé' : ''}.`;
 export const missedCreated = (titles: readonly string[]): string => `${plural(titles.length, 'carte manquée a été créée', 'cartes manquées ont été créées')} : ${titles.join(', ')}.`;

@@ -17,7 +17,7 @@ import { OPEN_MAX_CARDS_CREATED } from '../../../../core/domain/automation-limit
 import { dueOfOccurrence, planOpening, readRepeat, type CardRepeatRule } from '../../../../core/domain/automation-repeat';
 import { serializeEffects, type EffectCard } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
-import { LENT_REASON, type ButtonContext } from './automation-run';
+import { LENT_REASON, assigneeOf, type ButtonContext } from './automation-run';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, BLOCK_RIGHT, REPEAT_NA_COLUMN, REPEAT_NA_MODEL } from './automation-repeat-messages';
 
@@ -44,6 +44,8 @@ export interface OpenCreated {
   run: RunRecord | null;
   /** Échéance posée, ou `null`. */
   due: string | null;
+  /** D'où viennent les jours comptés pour l'échéance posée, et si elle tombe un jour non travaillé (CAL-f). Facultatif : absent = pas d'échéance posée. */
+  dueDays?: { origin: string; nonWorkday: boolean };
   /** Ce qui manque à la carte (étiquette retrouvée par nom, case, échéance) : la carte est créée mais incomplète. */
   incomplete: string | null;
 }
@@ -141,16 +143,20 @@ async function createOccurrence(
   if (r.labelsDenied) problems.push('vous ne pouvez pas poser d’étiquette');
   if (r.missingLabels.length > 0) problems.push(`étiquette introuvable : ${r.missingLabels.join(', ')}`);
   let due: string | null = null;
+  let dueDays: { origin: string; nonWorkday: boolean } | undefined;
   let item = r.item;
   if (item && p.rule.dueOffset !== null) {
     const key = dueKeyOf(findType(ctx.def, item.typeKey));
-    const wanted = dueOfOccurrence(p.rule, date);
-    if (!key || wanted === null) problems.push('ce type de carte n’a pas d’échéance');
+    // « N jours de travail après » la date de la répétition, selon les jours de la personne responsable de la carte créée (modèle ou valeur par défaut du type), sinon l'équipe ; jamais une date devinée (CAL-f).
+    const out = dueOfOccurrence(p.rule, date, assigneeOf(ctx, item), ctx.dueDays);
+    if (!key || out === null) problems.push('ce type de carte n’a pas d’échéance');
     else if (!a.rights.edit) problems.push('vous ne pouvez pas poser l’échéance');
+    else if (out.due === null) problems.push(`l’échéance n’est pas posée (${out.why})`);
     else {
       try {
-        item = (await call('items.update', { id: item.id, rev: item.rev, fields: { [key]: wanted } })) as Item;
-        due = wanted;
+        item = (await call('items.update', { id: item.id, rev: item.rev, fields: { [key]: out.due } })) as Item;
+        due = out.due;
+        dueDays = { origin: out.origin, nonWorkday: out.nonWorkday };
       } catch (e) {
         const f = errOf(e);
         problems.push(f.message);
@@ -171,7 +177,7 @@ async function createOccurrence(
     fail(f?.message ?? 'La carte n’a pas pu être créée.', f?.reason ?? null);
     return null;
   }
-  return { repeatId: p.repeat.id, date, item, run: finished, due, incomplete: problems.length > 0 ? problems.join(' ; ') : null };
+  return { repeatId: p.repeat.id, date, item, run: finished, due, ...(dueDays ? { dueDays } : {}), incomplete: problems.length > 0 ? problems.join(' ; ') : null };
 }
 
 /**

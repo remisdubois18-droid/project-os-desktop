@@ -14,8 +14,8 @@ import { accountOfStatus, call, callFor, toApiError, type AccountPin } from '../
 import { createMissed, isLentFromHere, LENT_PHRASE, openBlocker, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult, type OpenRights } from './automation-open';
 import { readButtonContext, type RunRights } from './automation-run';
 import { undoRun } from './automation-undo';
-import { blockedAtOpening, createdAtOpening, incomplete, missedCreated, missedDates, notApplicable, overCap, undoKept, undoneOpening } from './automation-repeat-messages';
-import { STATION } from './use-automations';
+import { blockedAtOpening, createdAtOpening, dueSaid, incomplete, missedCreated, missedDates, notApplicable, overCap, undoKept, undoneOpening } from './automation-repeat-messages';
+import { loadDueDays, STATION } from './use-automations';
 import { readScreenScope } from './use-current-person';
 
 /** Projets dont l'ouverture a déjà été traitée dans cette session d'écran : un tableau rouvert dans la même session ne recommence rien (la clé d'exécution le refuserait de toute façon). */
@@ -69,10 +69,26 @@ export interface OpenRepeatsUi {
   close: () => void;
 }
 
-function linesOf(r: OpenResult, titleOf: (id: string) => string): string[] {
+/**
+ * Ce que le bandeau dit de chaque carte créée, à l'ouverture comme pour « Créer aussi les cartes manquées » : l'origine des jours de l'échéance posée et « tombe un jour
+ * non travaillé » (CAL-f), puis l'échéance non posée et sa raison. Une seule fonction pour les deux, pour qu'aucune ne perde ce que l'autre dit.
+ */
+export function createdDetails(created: readonly OpenCreated[]): string[] {
+  const lines: string[] = [];
+  for (const c of created) if (c.due !== null && c.dueDays) lines.push(dueSaid(c.item.title, c.due, c.dueDays.origin, c.dueDays.nonWorkday));
+  for (const c of created) if (c.incomplete) lines.push(incomplete(c.item.title, c.incomplete));
+  return lines;
+}
+
+/** Lignes du bandeau après « Créer aussi les cartes manquées » : la phrase des cartes manquées créées, puis les mêmes détails qu'à l'ouverture. */
+export function missedLinesOf(out: OpenResult): string[] {
+  return [...(out.created.length > 0 ? [missedCreated(out.created.map((c) => c.item.title))] : []), ...createdDetails(out.created), ...linesOf({ ...out, created: [], missed: [] }, () => '')];
+}
+
+export function linesOf(r: OpenResult, titleOf: (id: string) => string): string[] {
   const lines: string[] = [];
   if (r.created.length > 0) lines.push(createdAtOpening(r.created.map((c) => c.item.title)));
-  for (const c of r.created) if (c.incomplete) lines.push(incomplete(c.item.title, c.incomplete));
+  lines.push(...createdDetails(r.created));
   for (const m of r.missed) lines.push(missedDates(m.dates, m.older));
   for (const n of r.notApplicable) lines.push(notApplicable(n.title, n.why));
   if (r.over > 0) lines.push(overCap(r.over));
@@ -111,6 +127,8 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       const planned = planOpenings(ctx, state.cardRepeats, today);
       if (planned.length === 0) return; // rien n'est dû : aucun bandeau
       const due = planned.filter((p) => p.notApplicable === null).length;
+      // Jours de travail : lus seulement s'il y a une échéance « N jours après » à poser (sans trace, par le crochet unique) ; non lus = échéance non posée, phrase dite.
+      if (planned.some((p) => p.notApplicable === null && p.rule.dueOffset !== null)) ctx.dueDays = await loadDueDays(scope.me ?? '', today);
       // Rien n'est écrit, aucune fenêtre n'est montrée, et le bandeau dit pourquoi.
       const blocked = async (): Promise<string | null> => {
         const first = openBlocker({ projectPaused: state.paused, writable: cur.writable, canCreate: r.open.create, canPress: r.open.press });
@@ -180,8 +198,10 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       const state = (await callFor(r.account, 'automation.list', { projectId: cur.projectId })) as AutomationState;
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
-      const out = await createMissed(pinned, { ctx, repeats: state.cardRepeats, today: toIsoDate(new Date()), station: STATION, rights: r.open, missed: wanted });
-      const lines = [...(out.created.length > 0 ? [missedCreated(out.created.map((c) => c.item.title))] : []), ...linesOf({ ...out, created: [], missed: [] }, () => '')];
+      const today = toIsoDate(new Date());
+      if (state.cardRepeats.some((x) => wanted.some((m) => m.repeatId === x.id) && x.dueOffset !== null)) ctx.dueDays = await loadDueDays(scope.me ?? '', today);
+      const out = await createMissed(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION, rights: r.open, missed: wanted });
+      const lines = missedLinesOf(out);
       setNote({ lines: lines.length > 0 ? lines : [missedCreated([])], created: [...(note?.created ?? []), ...out.created], missed: [] });
     } catch (e) {
       setNote({ lines: [toApiError(e).message], created: note?.created ?? [], missed: [] });

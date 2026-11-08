@@ -32,7 +32,7 @@ const html = (p: WorkDaysViewProps) => renderToStaticMarkup(createElement(WorkDa
 
 describe('CAL-d : écran des jours de l’équipe', () => {
   it('la phrase de D-158 est écrite, et dit que les autres nombres suivront', () => {
-    expect(TEAM_PHRASE).toBe('Les règles d’échéance du tableau, les rappels et les messages comptent ces jours ; les autres nombres suivront.');
+    expect(TEAM_PHRASE).toBe('Les règles d’échéance du tableau, les rappels, les messages et les boutons d’échéance comptent ces jours ; les autres nombres suivront.');
     expect(html(props(view(baseTeam, true)))).toContain(TEAM_PHRASE);
   });
   it('jours de départ dits (rien de réglé) ; lundi à vendredi cochés, samedi et dimanche non', () => {
