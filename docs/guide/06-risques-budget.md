@@ -60,8 +60,10 @@ ne porte jamais la capacité au-dessus de celle que vous avez saisie. Un temps p
 définit la période pleine.
 
 Un élément dont la ressource n’a aucun jour de travail entre le début et la fin (ou dont les dates sortent des années 2000 à 2999) est réparti en jours du
-calendrier, et une phrase le dit : sa charge n’est jamais perdue. Un compte qui ne lit pas toutes les personnes voit, pour une ressource dont il ne lit aucun
-élément, sa seule capacité saisie, sans la capacité de la période ni l’origine de ses jours ; jamais une date.
+calendrier, et une phrase le dit : sa charge n’est jamais perdue. Une date antérieure à l’an 1001 ou postérieure à 9998 (faute de frappe) ne sert pas à placer
+la charge : une phrase le dit, et la charge reste « non planifiée » si aucune autre date ne la place. Une ressource sans aucun élément compté (capacité saisie
+seule), ou dont votre compte ne lit aucun élément, ne montre que sa capacité saisie, sans la capacité de la période ni l’origine de ses jours, quel que soit le
+compte ; jamais une date.
 
 ![Charge et surcharge](images/e04-charge.webp)
 

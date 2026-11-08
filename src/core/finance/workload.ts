@@ -7,7 +7,7 @@
  * **poids de travail** de chaque période pour sa ressource (journée 1, demi-journée 0,5, jour non travaillé 0), avec le calendrier de la ressource
  * (`calendarFor` : la personne, sinon l'équipe, sinon lundi à vendredi). Avec une seule date, la charge tombe entière dans la période de cette date ; sans
  * date, elle est « non planifiée ». Un élément sans aucun jour de travail entre début et fin, ou aux dates hors 2000–2999, est réparti en jours du calendrier
- * (une phrase le dit) : la charge n'est jamais perdue et rien ne lève d'erreur. Les périodes (semaine du lundi au dimanche, mois civil) restent en jours du
+ * (une phrase le dit) : la charge n'est jamais perdue et rien ne lève d'erreur. Une date hors 1001–9998 ne sert pas à placer la charge (D-174, phrase). Les périodes (semaine du lundi au dimanche, mois civil) restent en jours du
  * calendrier (Q3).
  *
  * Capacité d'une période (Q6 (a)) : la capacité saisie vaut pour une période pleine ; elle est réduite des jours non travaillés, selon trois règles
@@ -257,6 +257,23 @@ export function workloadCapacityLabel(capacity: number, unit: string): string {
 }
 
 /** Phrase des éléments répartis en jours du calendrier faute de jour de travail (jamais « (s) »). */
+/**
+ * Dates utilisables pour placer une charge (D-174) : du 1001-01-01 au 9998-12-31. Hors de cette plage, les périodes ne s'écrivent pas sur quatre
+ * chiffres (`dates.ts`) : la date n'est pas utilisée (jamais déplacée), la charge reste « non planifiée » si aucune autre date ne la place, et une
+ * phrase le dit. Aucune erreur n'arrête l'onglet ni la charge partagée.
+ */
+const USABLE_FROM = '1001-01-01';
+const USABLE_TO = '9998-12-31';
+const usableDate = (v: unknown): string | null => (isIsoDate(v) && (v as string) >= USABLE_FROM && (v as string) <= USABLE_TO ? (v as string) : null);
+
+/** Phrase des éléments dont une date n'est pas utilisée pour placer la charge (D-174) ; `null` si aucun. */
+export function workloadUnusableDatesText(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1
+    ? '1 élément a une date antérieure à l’an 1001 ou postérieure à 9998 : cette date ne sert pas à placer sa charge (à vérifier).'
+    : `${count} éléments ont une date antérieure à l’an 1001 ou postérieure à 9998 : ces dates ne servent pas à placer leur charge (à vérifier).`;
+}
+
 export function workloadFallbackText(count: number): string | null {
   if (count <= 0) return null;
   return count === 1
@@ -342,9 +359,9 @@ export function computeWorkloadDetailed(
   items: Item[],
   capacities: Record<string, number> = {},
   days?: WorkloadDaysParam,
-): { summary: WorkloadSummary; calendarFallback: number } {
+): { summary: WorkloadSummary; calendarFallback: number; unusableDates: number } {
   const config = state.config?.workload;
-  if (!config) return { summary: emptySummary(state), calendarFallback: 0 };
+  if (!config) return { summary: emptySummary(state), calendarFallback: 0, unusableDates: 0 };
   const kind = config.period;
   const unit = config.unit;
   const daysOf = workloadDaysResolver(days);
@@ -364,6 +381,7 @@ export function computeWorkloadDetailed(
   const entries: Entry[] = [];
   let skippedDone = 0;
   let calendarFallback = 0;
+  let unusableDates = 0;
   for (const it of items) {
     const r = byType.get(it.typeKey);
     if (!r || it.deletedAt) continue;
@@ -377,8 +395,11 @@ export function computeWorkloadDetailed(
     if (typeof load !== 'number' || !Number.isFinite(load) || load <= 0) continue;
     const res = r.resourceKey ? it.fields[r.resourceKey] : null;
     const resource = typeof res === 'string' && res.trim() ? res.trim() : null;
-    const start = r.startKey && isIsoDate(it.fields[r.startKey]) ? (it.fields[r.startKey] as string) : null;
-    const end = r.endKey && isIsoDate(it.fields[r.endKey]) ? (it.fields[r.endKey] as string) : null;
+    const rawStart = r.startKey && isIsoDate(it.fields[r.startKey]) ? (it.fields[r.startKey] as string) : null;
+    const rawEnd = r.endKey && isIsoDate(it.fields[r.endKey]) ? (it.fields[r.endKey] as string) : null;
+    const start = usableDate(rawStart);
+    const end = usableDate(rawEnd);
+    if ((rawStart !== null && start === null) || (rawEnd !== null && end === null)) unusableDates++;
     const spread = distributeLoadDetailed(kind, load, start, end, days === null ? null : daysOf(resource).calendar);
     if (spread.fallback) calendarFallback++;
     entries.push({ resource, contribution: { itemId: it.id, ref: it.ref, title: it.title, load }, shares: spread.shares });
@@ -446,6 +467,7 @@ export function computeWorkloadDetailed(
   );
   const periodWord = kind === 'week' ? 'semaine' : 'mois';
   const fallbackText = workloadFallbackText(calendarFallback);
+  const unusableText = workloadUnusableDatesText(unusableDates);
   const summary: WorkloadSummary = {
     configured: true,
     issues: [],
@@ -462,6 +484,7 @@ export function computeWorkloadDetailed(
         : `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des éléments dont elle est la ressource, réparties au prorata des jours de travail de la ressource entre début et fin (journée entière 1, demi-journée 0,5, jour non travaillé 0 ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
       ...(days === null ? [] : [WORKLOAD_DAYS_TEXT, ...(reduced || Object.keys(capacities).length > 0 ? [WORKLOAD_CAPACITY_TEXT] : [])]),
       ...(fallbackText ? [fallbackText] : []),
+      ...(unusableText ? [unusableText] : []),
       `${typeTexts.join(' ; ')}.`,
       config.includeDone
         ? 'Éléments annulés exclus ; éléments terminés comptés (réglage de la méthode).'
@@ -471,5 +494,5 @@ export function computeWorkloadDetailed(
         : `Surcharge = charge de la période supérieure à la capacité du projet de cette période : la capacité saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}), réduite de ses jours non travaillés. La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
     ],
   };
-  return { summary, calendarFallback };
+  return { summary, calendarFallback, unusableDates };
 }
