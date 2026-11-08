@@ -13,8 +13,10 @@ import {
 } from '../contracts/project-relay';
 import { PROJECT_FILE_EXTENSION, type ProjectFileReason } from '../contracts/project-file';
 import { canonicalJson } from './canonical';
+import { addDays } from './dates';
 import { UUID_PATTERN } from './ids';
 import { displayText, findForbiddenKey, isCleanText, isListableName, projectFileName } from './project-file';
+import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
 /* ------------------------------------------------------------------ Offre -------------------------------------- */
 
@@ -167,19 +169,58 @@ export function judgeUntil(until: unknown, today: string): { ok: true; value: st
 }
 
 export type RelayDueState = 'none' | 'later' | 'upcoming' | 'today' | 'overdue';
+/** D'où viennent les jours comptés pour un prêt : l'équipe du poste, le projet porté par le prêt, ou le départ (lundi à vendredi, rien de réglé). */
+export type RelayDayOrigin = 'team' | 'project' | 'default';
+/** Unité du compte : jours de travail, ou jours du calendrier (jours non lus, date hors de 2000 à 2999, jours restants au-delà de la borne). */
+export type RelayCounted = 'workdays' | 'calendar';
+/** Les jours de travail qui comptent pour un prêt (CAL-j) : le calendrier résolu par le serveur (jamais celui d'une personne) et son origine. */
+export interface RelayDays {
+  readonly calendar: WorkCalendar;
+  readonly origin: RelayDayOrigin;
+}
 export interface RelayDue {
   state: RelayDueState;
-  /** Écart en jours, toujours positif ou nul : jours restants (`upcoming`, `later`) ou de retard (`overdue`). */
+  /** Écart en jours, toujours positif ou nul : jours restants (`upcoming`, `later`) ou de retard (`overdue`), en jours de travail quand `counted` vaut `workdays`. */
   days: number;
+  /** Unité du compte ; absent quand aucun calendrier n'a été passé (compte d'avant, en jours du calendrier). Facultatif. */
+  counted?: RelayCounted;
+  /** La date de fin tombe un jour non travaillé (jamais déplacée) ; dit seulement pour un état qui n'est pas « en retard ». Interne : ne sort pas du serveur. */
+  off?: boolean;
+  /** Origine des jours comptés, pour la phrase. Interne : ne sort pas du serveur. */
+  origin?: RelayDayOrigin;
 }
 
-/** Échéance d'un prêt d'après le jour du poste qui lit. Affichée, jamais appliquée : rien ne change dans les données. */
-export function relayDue(until: string | null, today: string): RelayDue {
+/**
+ * Échéance d'un prêt d'après le jour du poste qui lit. Affichée, jamais appliquée : rien ne change dans les données.
+ *
+ * Sans `days` : compte en jours du calendrier, comme avant. Avec `days` (CAL-j, D-136 Q4 (a)) : « en retard » commence toujours le lendemain de la date de fin
+ * (comparaison de dates) ; le **retard** compte les jours de travail de ]date de fin, aujourd'hui] (aujourd'hui compris ; 0 tant qu'aucun n'est passé), sans borne de
+ * durée de 2000 à 2999 ; les **jours restants** (jamais affichés) comptent les jours de travail de ]aujourd'hui, date de fin] jusqu'à 3 ans après aujourd'hui, au-delà
+ * en jours du calendrier. `days` à `null` : jours non lus, tout en jours du calendrier. Une date hors de 2000 à 2999 ou un calendrier qui refuse : jours du calendrier
+ * pour cette ligne, jamais une exception.
+ */
+export function relayDue(until: string | null, today: string, days?: RelayDays | null): RelayDue {
   if (until === null || !isRealDate(until) || !isRealDate(today)) return { state: 'none', days: 0 };
   const diff = dayNumber(until) - dayNumber(today);
-  if (diff < 0) return { state: 'overdue', days: -diff };
-  if (diff === 0) return { state: 'today', days: 0 };
-  return { state: diff <= RELAY_LIMITS.soonDays ? 'upcoming' : 'later', days: diff };
+  const byCalendar = (): RelayDue => {
+    if (diff < 0) return { state: 'overdue', days: -diff };
+    if (diff === 0) return { state: 'today', days: 0 };
+    return { state: diff <= RELAY_LIMITS.soonDays ? 'upcoming' : 'later', days: diff };
+  };
+  if (days === undefined) return byCalendar();
+  const inCalendar = (): RelayDue => ({ ...byCalendar(), counted: 'calendar' });
+  if (days === null || until < MIN_DATE || until > MAX_DATE || today < MIN_DATE || today > MAX_DATE) return inCalendar();
+  try {
+    const { calendar, origin } = days;
+    if (diff < 0) return { state: 'overdue', days: countWorkdays(calendar, addDays(until, 1), today), counted: 'workdays', origin };
+    const off = !isWorkday(calendar, until);
+    if (diff === 0) return { state: 'today', days: 0, counted: 'workdays', off, origin };
+    if (until > addYears(today, RELAY_LIMITS.maxYears)) return { state: 'later', days: diff, counted: 'calendar', off, origin };
+    const left = countWorkdays(calendar, addDays(today, 1), until);
+    return { state: left <= RELAY_LIMITS.soonDays ? 'upcoming' : 'later', days: left, counted: 'workdays', off, origin };
+  } catch {
+    return inCalendar();
+  }
 }
 
 /* ------------------------------------------------------------------ Noms de fichier ---------------------------- */

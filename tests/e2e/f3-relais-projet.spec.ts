@@ -15,7 +15,9 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { addDays } from '../../src/core/domain/dates';
+import { ensureTestVault, isoToday, launch, sandbox, type Sandbox } from './app';
+import { pretCalendars } from './helpers/cal-pret-calendrier';
 import { tabUntilFocused } from './helpers/keyboard';
 
 test.describe.configure({ mode: 'serial' });
@@ -99,8 +101,8 @@ async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise
   await expect(screen.getByRole('status')).toContainText('Réglage enregistré');
 }
 
-/** Date AAAA-MM-JJ à `days` jours d'aujourd'hui (l'application tourne sur l'horloge réelle). */
-const inDays = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+/** Date AAAA-MM-JJ à `days` jours d'aujourd'hui, **jour local** (l'application tourne sur l'horloge réelle ; CAL-j, Demande 5 : jamais le jour UTC). */
+const inDays = (days: number): string => addDays(isoToday(), days);
 const frDay = (iso: string): string => iso.split('-').reverse().join('/');
 
 /** Ouvre la fiche d'un projet par l'accueil des projets. */
@@ -121,6 +123,8 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     const p = paul.page;
     await createSpace(p, paulBox, 'Espace de Paul', 'Paul');
     await ensureTestVault(p);
+    // CAL-j : le calendrier de l'équipe de Paul est posé autour du jour réel (sept jours sur sept, fériés retirés, fermé à J et à J+2) ; la date de fin (J+10) est un jour travaillé.
+    await invoke(p, 'workcal.setTeam', pretCalendars(isoToday()).paul);
     const project = await invoke(p, 'projects.create', { name: 'Déménagement', code: 'DEM', methodKey: 'builtin.simple' });
     const titles = ['Réserver le camion', 'Emballer la cuisine', 'Prévenir le voisin'];
     for (const title of titles) await invoke(p, 'items.create', { projectId: project.id, typeKey: 'action', title });
@@ -150,6 +154,9 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     expect(readdirSync(reserved).filter((f) => f.endsWith('.posprojet'))).toHaveLength(1);
     // La liste « Prêts en cours » montre « Chez Marie » ; la fiche du projet porte le bandeau, sans promesse de verrou.
     await expect(p.getByRole('list', { name: 'Prêts et dons de ce poste' })).toContainText('Chez Marie');
+    // CAL-j : l'échéance se compte en jours de travail ; la date de fin est un jour travaillé, donc rien n'est dit de plus.
+    await expect(p.getByRole('list', { name: 'Prêts et dons de ce poste' })).toContainText(`À rendre le ${frDay(until)}`);
+    await expect(p.getByRole('list', { name: 'Prêts et dons de ce poste' })).not.toContainText('tombe un jour non travaillé');
     await openProject(p, 'Déménagement');
     const banner = p.getByRole('note', { name: 'Partage de ce projet' });
     await expect(banner).toContainText(`Chez Marie jusqu’au ${frDay(until)}`);
