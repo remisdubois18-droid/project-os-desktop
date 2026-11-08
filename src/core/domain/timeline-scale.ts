@@ -5,8 +5,13 @@
  * sont plafonnés, un niveau qui les dépasserait est indisponible (sa raison est dite à l'écran), et « Automatique » prend alors
  * le niveau le plus large permis ; si même « Par mois » dépasse, seule une fenêtre de jours est dessinée (les éléments restent
  * comptés et exportés). Aucune fonction ne lit l'heure ni le jour courant.
+ *
+ * CAL-h (D-175) : plus de samedi ni de dimanche en dur. Un jour est « non travaillé » (`off` : journée, matin ou après-midi) quand le calendrier de l'équipe qu'on lui donne
+ * le dit ; sans calendrier, rien n'est grisé (jamais deviné). Ce fichier ne fait que placer en pixels : la logique d'un jour vient de `workdays.ts`, par `workday-spans.ts`.
  */
-import { fromDayNumber } from './dates';
+import { dayNumber, fromDayNumber } from './dates';
+import { offPartOf, type OffPart, type OffSpan } from './workday-spans';
+import type { WorkCalendar } from './workdays';
 
 export type TimelineScale = 'auto' | 'day' | 'week' | 'month';
 export type TimelineLevel = Exclude<TimelineScale, 'auto'>;
@@ -108,11 +113,12 @@ export interface Graduation {
   width: number;
   /** Numéro du jour (ou du lundi de la semaine). */
   label: number;
-  weekend: boolean;
+  /** Partie non travaillée du jour (jours de l'équipe), seulement à l'échelle « par jour » et avec un calendrier ; absent sinon. */
+  off?: OffPart;
 }
 
-/** Graduations du niveau : un repère par jour, par début de semaine (lundi, et le premier jour), ou aucun. */
-export function graduations(from: number, plan: Pick<ScalePlan, 'drawnDays' | 'dayWidth' | 'ticks'>): Graduation[] {
+/** Graduations du niveau : un repère par jour, par début de semaine (lundi, et le premier jour), ou aucun. `calendar` : jours de l'équipe (CAL-h) ; absent, rien n'est grisé. */
+export function graduations(from: number, plan: Pick<ScalePlan, 'drawnDays' | 'dayWidth' | 'ticks'>, calendar?: WorkCalendar | null): Graduation[] {
   const out: Graduation[] = [];
   if (plan.ticks === 'none') return out;
   for (let k = 0; k < plan.drawnDays; k++) {
@@ -120,10 +126,41 @@ export function graduations(from: number, plan: Pick<ScalePlan, 'drawnDays' | 'd
     const index = p.weekday;
     if (plan.ticks === 'week' && index !== 0 && k !== 0) continue;
     const span = plan.ticks === 'week' ? Math.min(7 - index, plan.drawnDays - k) : 1;
-    out.push({ key: fromDayNumber(from + k), left: k * plan.dayWidth, width: span * plan.dayWidth, label: p.day, weekend: plan.ticks === 'day' && index >= 5 });
+    const off = plan.ticks === 'day' && calendar ? offPartOf(calendar, from + k) : null;
+    out.push({ key: fromDayNumber(from + k), left: k * plan.dayWidth, width: span * plan.dayWidth, label: p.day, ...(off ? { off } : {}) });
   }
   return out;
 }
+
+export interface PixelSpan extends OffSpan {
+  left: number;
+  width: number;
+}
+
+/**
+ * Plages non travaillées placées en pixels dans une frise qui commence au jour `from` et dessine `drawnDays` jours de `dayWidth` pixels. Une plage est coupée à la fenêtre
+ * dessinée ; une journée entière est une seule plage (jours consécutifs fusionnés) ; une demi-journée est la moitié de sa case, un rectangle par jour (le matin à gauche,
+ * l'après-midi à droite).
+ */
+export function spansToPixels(spans: readonly OffSpan[], from: number, dayWidth: number, drawnDays: number): PixelSpan[] {
+  const out: PixelSpan[] = [];
+  const last = from + drawnDays - 1;
+  for (const s of spans) {
+    const a = Math.max(from, dayNumber(s.from));
+    const b = Math.min(last, dayNumber(s.to));
+    if (a > b) continue;
+    if (s.part === 'day') {
+      out.push({ from: fromDayNumber(a), to: fromDayNumber(b), part: 'day', left: (a - from) * dayWidth, width: (b - a + 1) * dayWidth });
+      continue;
+    }
+    for (let n = a; n <= b; n += 1) {
+      const iso = fromDayNumber(n);
+      out.push({ from: iso, to: iso, part: s.part, left: (n - from) * dayWidth + (s.part === 'pm' ? dayWidth / 2 : 0), width: dayWidth / 2 });
+    }
+  }
+  return out;
+}
+
 
 /** Nouveau défilement horizontal après un changement de largeur du jour : la date au bord gauche reste au bord gauche. */
 export function rescaleScroll(scrollLeft: number, oldDayWidth: number, newDayWidth: number): number {

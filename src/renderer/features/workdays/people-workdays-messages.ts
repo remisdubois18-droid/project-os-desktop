@@ -12,7 +12,7 @@ export const MY_DAYS_LEAD = 'Notez ici les jours où vous ne travaillez pas, les
 export const ONLY_RECORDED_NOTE =
   'Pour l’instant, seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance (pour les cartes et les éléments dont vous êtes le responsable) et la charge (dont vous êtes la ressource) : le planning et les autres alertes ne les utilisent pas encore. Les prochaines livraisons les prendront en compte, lot par lot.';
 export const COPY_NOTE =
-  'Ces dates sont copiées sur les ordinateurs de toute l’équipe, pour que les alertes partent le même jour partout. Elles ne s’affichent que pour la personne, pour l’Administrateur et pour les comptes qui lisent tout l’espace ; le Journal dit qui a changé les jours de qui, sans les dates.';
+  'Ces dates sont copiées sur les ordinateurs de toute l’équipe, pour que les alertes partent le même jour partout. Elles ne s’affichent que pour la personne, pour l’Administrateur, pour les comptes qui lisent tout l’espace et, au planning, pour les comptes qui lisent le projet (les jours non travaillés du responsable d’un élément, pendant la période de cet élément) ; le Journal dit qui a changé les jours de qui, sans les dates.';
 export const NO_ACCOUNT_NOTE = 'Cette personne n’a pas de compte : seul l’Administrateur écrit ses jours.';
 export const SAVED_MESSAGE = 'Jours enregistrés.';
 export const PICK_LABEL = 'Personne';

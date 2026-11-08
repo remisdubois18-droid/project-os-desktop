@@ -87,8 +87,10 @@ Chaque décision est conservée, avec son auteur, sa date, son motif et l’éta
   approuvée**.
 - Onglet **Changements**, **+ Demande de changement** : titre et justification. Après **Instruire**,
   **Approuver** exige au moins un impact (délai, coût ou périmètre) et un commentaire.
-- L’onglet **Références** compare l’état actuel à une référence : écarts de dates en jours, éléments ajoutés ou
-  retirés, jalons.
+- L’onglet **Références** compare l’état actuel à une référence : écarts de dates en **jours de travail de l’équipe**
+  (« +10 jours de travail » pour deux semaines lundi à vendredi ; les dates restent celles du calendrier, et une demi-journée
+  compte pour un jour), éléments ajoutés ou retirés, jalons. Si les jours de travail ne se lisent pas depuis votre poste,
+  les écarts restent en jours du calendrier et la page le dit.
 
 ![Références et comparaison](images/14-references.webp)
 

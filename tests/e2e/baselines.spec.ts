@@ -86,11 +86,11 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   const dueGap = page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]');
   await expect(dueGap).toContainText('01/03/2027');
   await expect(dueGap).toContainText('15/03/2027');
-  await expect(dueGap).toContainText('+14 jours');
+  await expect(dueGap).toContainText('+10 jours de travail');
   const milestoneGap = page.locator('[data-baseline="jalons"] tr[data-phase="cadrage"]');
   await expect(milestoneGap).toContainText('15/01/2027');
   await expect(milestoneGap).toContainText('29/01/2027');
-  await expect(milestoneGap).toContainText('+14 jours');
+  await expect(milestoneGap).toContainText('+10 jours de travail');
   await expect(page.getByRole('list', { name: 'Éléments ajoutés depuis la référence' })).toContainText('C-1');
   await page.getByRole('button', { name: 'Créer une référence…' }).click();
   await expect(dialog.getByLabel('Demande de changement approuvée')).toHaveValue(/.+/);
@@ -102,7 +102,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(page.getByText('pas encore donné lieu')).toHaveCount(0);
   await expect(page.locator('.baselines-tab')).toContainText('L’état actuel du projet est identique à cette référence.');
   await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
-  await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]')).toContainText('+14 jours');
+  await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]')).toContainText('+10 jours de travail');
   await shot(page, '14-references');
 
   // L'historique trace l'arbitrage et la nouvelle référence.
@@ -118,7 +118,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await page.getByRole('tab', { name: 'Références' }).click();
   await expect(page.locator('.baselines-list tbody tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
-  await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]')).toContainText('+14 jours');
-  await expect(page.locator('[data-baseline="jalons"] tr[data-phase="cadrage"]')).toContainText('+14 jours');
+  await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]')).toContainText('+10 jours de travail');
+  await expect(page.locator('[data-baseline="jalons"] tr[data-phase="cadrage"]')).toContainText('+10 jours de travail');
   await app.close();
 });

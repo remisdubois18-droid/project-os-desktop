@@ -245,14 +245,17 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
   prestataire) est rattachée à son nom, et l’Administrateur seul écrit ses jours. Tout autre compte est refusé par l’application,
   et ce refus est inscrit au Journal. En espace individuel, la seule personne écrit tous les jours.
 - **Qui lit.** Chaque personne lit les siens ; l’Administrateur et les comptes qui lisent tout l’espace lisent ceux de tous. Un
-  compte limité à un projet ne voit à l’écran que ses propres jours.
+  compte limité à un projet ne voit à l’écran que ses propres jours, **sauf au planning** : un compte qui lit le projet voit les
+  jours non travaillés de la personne responsable d’un élément, pendant la période de cet élément (barre hachurée), et rien
+  d’une personne dont il ne lit aucun élément.
 - **Rythme daté.** Un rythme vaut **à partir de sa date** : le passé garde l’ancien. Un rythme « comme l’équipe » remet les jours de
   l’équipe à partir de cette date.
 - **Jour retiré.** Retirer un jour ne le supprime jamais : il est gardé, marqué « retiré », et se rétablit d’un geste.
 - **Journal.** Il dit **qui** a changé les jours de **qui**, sans aucune date.
 - **Exception accordée par le propriétaire (D-136, Q2).** Les dates de chaque personne sont **copiées sur les ordinateurs de toute
-  l’équipe**, y compris ceux dont le compte ne lit pas tout l’espace : elles y sont sur le disque, jamais à l’écran. L’export
-  anonymisé retire les noms ; le dossier de récupération n’en garde rien.
+  l’équipe**, y compris ceux dont le compte ne lit pas tout l’espace : elles y sont sur le disque, et à l’écran seulement pour la
+  personne, l’Administrateur, les comptes qui lisent tout l’espace et, au planning, les comptes qui lisent le projet (pendant la
+  période d’un élément dont elle est responsable). L’export anonymisé retire les noms ; le dossier de récupération n’en garde rien.
 
 **Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète) et la **charge** comptent ces jours
 (voir « Jours de travail de l’équipe » ci-dessous) ; le planning ne

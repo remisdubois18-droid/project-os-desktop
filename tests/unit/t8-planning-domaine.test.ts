@@ -1,6 +1,7 @@
 /** T8b — échelle du temps : « Automatique » redonne exactement l'échelle d'avant, graduations, plafonds, dates extrêmes. */
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../src/core/domain/dates';
+import { createWorkCalendar } from '../../src/core/domain/workdays';
 import {
   AUTO_DAY_MAX_DAYS, AUTO_WEEK_MAX_DAYS, DAY_WIDTH, MAX_GRADUATIONS, MAX_TOTAL_WIDTH, dayAtLeft, graduations, levelFits, monthSegments, planScale, rescaleScroll,
   scaleAvailable, type TimelineLevel,
@@ -42,11 +43,14 @@ describe('niveaux explicites', () => {
 
 describe('graduations et mois', () => {
   const from = dayNumber('2026-11-02'); // un lundi
-  it('un repère par jour, week-ends marqués', () => {
-    const g = graduations(from, planScale('day', 14));
+  it('un repère par jour ; les jours non travaillés viennent du calendrier de l’équipe qu’on donne (CAL-h : plus de samedi ni de dimanche en dur)', () => {
+    const calendar = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
+    const g = graduations(from, planScale('day', 14), calendar);
     expect(g).toHaveLength(14);
     expect(g.map((x) => x.label).slice(0, 8)).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(g.filter((x) => x.weekend).map((x) => x.key)).toEqual(['2026-11-07', '2026-11-08', '2026-11-14', '2026-11-15']);
+    expect(g.filter((x) => x.off).map((x) => x.key)).toEqual(['2026-11-07', '2026-11-08', '2026-11-14', '2026-11-15']);
+    // Sans calendrier : rien n'est grisé, ni le samedi ni le dimanche (jamais deviné).
+    expect(graduations(from, planScale('day', 14)).filter((x) => x.off)).toEqual([]);
     expect(g[3]!.left).toBe(3 * 26);
     expect(g[3]!.width).toBe(26);
   });

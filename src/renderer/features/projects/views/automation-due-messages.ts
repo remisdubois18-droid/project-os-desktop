@@ -4,9 +4,13 @@
  * jamais supprimée), une seule carte propre la remplace ; rien ne se fait application fermée ; l'avance se fait quand on coche « Terminé »
  * depuis le tableau, sur ce poste.
  */
+import type { Item } from '../../../../core/contracts/entities';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { RepeatUnit } from '../../../../core/domain/automation-dates';
+import { NON_WORKDAY_PHRASE } from '../../../../core/domain/automation-steps';
+import { isWorkday } from '../../../../core/domain/workdays';
 import { plural } from '../../../components/text';
+import { assigneeOf, type ButtonContext } from './automation-run';
 
 export const DUE_SECTION = 'Échéance qui se répète';
 export const DUE_REPEAT_LABEL = 'Répéter l’échéance';
@@ -47,13 +51,32 @@ export const dueEveryText = (unit: RepeatUnit, every: number): string =>
 
 export const dueSkipped = (n: number): string => (n <= 0 ? '' : ` ${plural(n, 'période passée a été sautée', 'périodes passées ont été sautées')} (la carte était en retard).`);
 
+/** Phrase ajoutée quand la date suivante tombe un jour non travaillé (CAL-h, F3 de CAL-f, D-136 Q4 (a)) : la date n'est jamais déplacée. `origin` : « jours de Claire », « jours de l'équipe »… */
+export const dueOffDays = (origin: string): string => `Cette date ${NON_WORKDAY_PHRASE} (${origin}) : elle n’est pas déplacée.`;
+
+/**
+ * La phrase « tombe un jour non travaillé » pour la carte suivante, ou `''` (CAL-h, F3, D-164 : l'écran ne devine jamais). Les jours sont ceux de la personne responsable de la carte
+ * **créée** (`out.next`, valeur par défaut du champ comprise), sinon de l'équipe. Rien quand la date tombe un jour travaillé, quand les jours ne se lisent pas, hors de 2000 à
+ * 2999, sans carte suivante ou sans date : ne lève jamais.
+ */
+export function dueOffNote(ctx: Pick<ButtonContext, 'def' | 'dueDays'>, next: Item | null, nextDue: string | null): string {
+  if (!next || !nextDue || !ctx.dueDays) return '';
+  try {
+    const found = ctx.dueDays(assigneeOf(ctx as ButtonContext, next));
+    if (!found.ok) return '';
+    return isWorkday(found.calendar, nextDue) ? '' : dueOffDays(found.origin);
+  } catch {
+    return '';
+  }
+}
+
 /** Message après l'avance : où est passée l'occurrence, quelle est la date suivante, « Annuler » reste affiché à côté. */
-export const dueAdvanced = (due: string, skipped: number, archived: boolean): string =>
-  `${archived ? 'Occurrence rangée telle quelle. ' : ''}Échéance avancée au ${formatDateFr(due)}.${dueSkipped(skipped)}`;
+export const dueAdvanced = (due: string, skipped: number, archived: boolean, offNote = ''): string =>
+  `${archived ? 'Occurrence rangée telle quelle. ' : ''}Échéance avancée au ${formatDateFr(due)}.${dueSkipped(skipped)}${offNote ? ` ${offNote}` : ''}`;
 
 export const dueRefused = (why: string): string => `L’échéance n’a pas avancé : ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
-export const duePartial = (due: string | null, why: string, archived: boolean): string =>
-  `${due ? `La carte suivante est prête pour le ${formatDateFr(due)}, mais ` : 'L’échéance n’a pas avancé : '}${why.charAt(0).toLowerCase()}${why.slice(1)}${archived ? '' : ' L’occurrence terminée reste sur le tableau : rangez-la à la main.'}`;
+export const duePartial = (due: string | null, why: string, archived: boolean, offNote = ''): string =>
+  `${due ? `La carte suivante est prête pour le ${formatDateFr(due)}, mais ` : 'L’échéance n’a pas avancé : '}${why.charAt(0).toLowerCase()}${why.slice(1)}${archived ? '' : ' L’occurrence terminée reste sur le tableau : rangez-la à la main.'}${due && offNote ? ` ${offNote}` : ''}`;
 export const dueUndone = (restored: number): string => `Avance annulée : ${plural(restored, 'carte est revenue', 'cartes sont revenues')} en arrière.`;
 export const dueUndoPartial = (restored: number, kept: string): string => `${dueUndone(restored)} ${kept}`;
 export const DUE_UNDO_NEWER = 'Une occurrence plus récente existe : annulez-la d’abord.';
