@@ -80,7 +80,7 @@ test('équipe : le rythme change à partir de J+3 (écran), le passé garde l’
   expect(after.team.rhythm!.weeks[0]!.map((d) => d.day)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   expect(after.team.rhythms).toHaveLength(1);
   expect(after.team.rhythms[0]!.from).toBe(j3);
-  expect(after.team.rhythms[0]!.rhythm!.weeks[0]!.map((d) => d.day)).toEqual([1, 2, 3, 4, 5]);
+  expect(after.team.rhythms[0]!.rhythm).toBeNull(); // `null` : lundi à vendredi
   // Compte attendu d'après le calendrier posé : J..J+2 tous travaillés (sept sur sept), puis J+3..J+13 les seuls lundi-vendredi.
   let expected = 3;
   for (let k = 3; k <= 13; k++) if (isWeekday(addDays(today, k))) expected += 1;
@@ -90,7 +90,7 @@ test('équipe : le rythme change à partir de J+3 (écran), le passé garde l’
 
   // La liste le dit : « avant le … » (rythme de base) puis « à partir du … ».
   await expect(team.getByTestId('workdays-team-dated')).toContainText(`Avant le ${frDate(j3)} : lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche`);
-  await expect(team.getByTestId('workdays-team-dated')).toContainText(`À partir du ${frDate(j3)} : lundi, mardi, mercredi, jeudi, vendredi`);
+  await expect(team.getByTestId('workdays-team-dated')).toContainText(`À partir du ${frDate(j3)} : lundi au vendredi`);
 
   // Date passée : la phrase de prévenance (Q3) s'affiche, sans rien enregistrer.
   await team.getByLabel('Jour travaillé de l’équipe : mercredi').uncheck();
@@ -107,7 +107,7 @@ test('équipe : le rythme change à partir de J+3 (écran), le passé garde l’
   const gone = await bridgeCall<State>(page, 'workcal.get');
   expect(gone.team.rhythms).toEqual([]);
   expect(gone.withdrawn.filter((w) => w.scope === 'team' && w.kind === 'rhythm').map((w) => w.from)).toEqual([j3]);
-  await expect(team.getByTestId('workdays-team-dated')).toContainText(`À partir du ${frDate(j3)} : lundi, mardi, mercredi, jeudi, vendredi — retiré`);
+  await expect(team.getByTestId('workdays-team-dated')).toContainText(`À partir du ${frDate(j3)} : lundi au vendredi — retiré`);
   await team.getByRole('button', { name: `Rétablir le rythme à partir du ${frDate(j3)}`, exact: true }).click();
   await team.getByRole('button', { name: 'Enregistrer pour l’équipe' }).click();
   await expect(team.getByTestId('workdays-team-saved')).toBeVisible();
