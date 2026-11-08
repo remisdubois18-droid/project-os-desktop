@@ -194,10 +194,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'methods.validate': r('Contrôler une définition de méthode', 'methods'),
   'methods.createDraft': w('Créer un brouillon de méthode', 'methods'),
   'methods.updateDraft': w('Modifier un brouillon de méthode', 'methods'),
-  'methods.deleteDraft': w('Supprimer un brouillon de méthode', 'methods'),
+  'methods.deleteDraft': w('Archiver un brouillon de méthode (ancien appel)', 'methods'),
+  'methods.archiveDraft': w('Archiver un brouillon de méthode', 'methods'),
+  'methods.restoreDraft': w('Restaurer un brouillon de méthode archivé', 'methods'),
+  // SM-11 : jamais `anyAccount` (D-31/RC-16 ne le justifie que pour créer un projet) : un compte sans attribution ne lit ni noms ni auteurs.
+  'methods.archivedDrafts': r('Lister les brouillons de méthode archivés', 'methods', WS, { anyScope: true }),
   'methods.publish': a('Publier une version de méthode', 'methods'),
-  'methods.deprecate': a('Déprécier une version de méthode', 'methods'),
-  'methods.reinstate': a('Remettre en service une version de méthode', 'methods'),
+  'methods.deprecate': a('Archiver une version de méthode', 'methods'),
+  'methods.reinstate': a('Restaurer une version de méthode archivée', 'methods'),
   'methods.importDefinition': a('Importer une définition de méthode', 'methods'),
 
   /* ---------------------------------------------------------------- Projets */
