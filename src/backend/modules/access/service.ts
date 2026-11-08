@@ -62,6 +62,7 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { parseColumn, parseSource } from '../../../core/documents/sources';
 import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
+import { readCalendars } from '../workcal/read';
 import { normalizeLabel } from '../../../core/domain/text';
 import { countStatuses } from '../../../core/imports/plan';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
@@ -1388,7 +1389,11 @@ export class AccessService {
    * - `finance.budget` : lignes budgétaires et alertes d'une ligne (`itemId`) ;
    * - `finance.workload`, `portfolio.workload` (troisième tour, sonde S-A) : charge **recalculée** par la règle du
    *   module sur les seuls objets lus (`workloadOfReadItems`, `sharedWorkloadOfReadItems`) — ressources, périodes,
-   *   charges, totaux, surcharges, alertes et signalements de noms ne viennent que d'eux ;
+   *   charges, totaux, surcharges, alertes et signalements de noms ne viennent que d'eux. CAL-g (D-170) : le recalcul
+   *   compte avec **les mêmes jours de travail que le module** (lus par le serveur, jamais ceux de l'équipe à la place) ;
+   *   le lecteur d'au moins un élément d'une personne voit sa capacité de période et l'origine de ses jours (D-136 Q2 (1)),
+   *   mais une ressource dont il ne lit aucun élément (capacité saisie seule) n'a ni l'un ni l'autre, raccourci « lu en
+   *   entier » compris (D-60 (14), D-114) ; jamais une date ;
    * - `portfolio.overview` : objets en retard, bloqués, décisions en attente, risques les plus élevés, prochain jalon
    *   porté par un objet (libellé, objet, date et retard) ; sans lecture de tout le projet, alertes budgétaires (textes
    *   qui peuvent nommer une ligne, sans identifiant : retirées, le signal `overrun` reste) ; sans « Lire l'historique »
@@ -1821,33 +1826,78 @@ export class AccessService {
   private workloadOfReadItems(load: WorkloadSummary, account: AccessAccount | null): WorkloadSummary {
     if (!load.configured) return load;
     const cited = [...load.resources.flatMap((r) => r.cells.flatMap((c) => c.contributions)), ...load.unscheduled].map((c) => c.itemId);
-    if (cited.length === 0) return load;
+    if (cited.length === 0) return this.hideUnreadDays(load);
     const projectId = this.lookup.item(cited[0]!)?.projectId;
     if (!projectId) {
-      return {
+      return this.hideUnreadDays({
         ...load,
         periods: [],
         resources: load.resources.filter((r) => r.capacity !== null).map((r) => ({ ...r, cells: [], total: 0, unscheduled: 0, overloadedPeriods: 0 })),
         unscheduled: [],
         alerts: [],
-      };
+      });
     }
     // Lecteur de chaque objet vivant du projet (sans condition, ou par des portées plus étroites qui les couvrent tous,
     // `readsAllLiveItems`) : le recalcul rendrait exactement la réponse du module (mêmes objets) — gardée sans recalcul
     // (quatrième tour, charge mesurée par la relecture).
-    if (this.readsEveryItem(account, projectId) || this.readsAllLiveItems(account, projectId)) return load;
+    if (this.readsEveryItem(account, projectId) || this.readsAllLiveItems(account, projectId)) return this.hideUnreadDays(load);
     const def = this.s.projects.methodOf(this.s.projects.get(projectId));
     const items = this.s.items.list({ projectId });
     const reads = this.itemReader(account, items.map((i) => i.id));
     const capacities = Object.fromEntries(load.resources.flatMap((r) => (r.resource !== null && r.capacity !== null ? [[r.resource, r.capacity] as const] : [])));
-    return {
+    return this.hideUnreadDays({
       ...computeWorkload(
         def,
         resolveFinanceConfig(def),
         items.filter((i) => reads.item(i.id)),
         capacities,
+        this.workDays(),
       ),
       ignoredCapacities: load.ignoredCapacities,
+    });
+  }
+
+  /**
+   * Jours de travail du recalcul de la charge (CAL-g, D-170) : **les mêmes calendriers que le module** (lus par le serveur, `workcal/read.ts`), jamais ceux de
+   * l'équipe à la place ; illisibles : jours du calendrier (`null`), comme le module. Lire n'écrit rien.
+   */
+  private workDays() {
+    try {
+      return { calendars: readCalendars(this.s.db), asOf: this.s.now().slice(0, 10) };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Q2 (1) (« Sophie aura ces dates sur son disque sans les voir à l'écran ») : pour un compte qui ne lit pas tout l'espace, une ressource dont il ne lit **aucun**
+   * élément (capacité saisie seule) garde sa ligne et sa capacité saisie, **sans** capacité de période ni origine des jours. Une ressource d'au moins un élément lu
+   * garde les deux (« Paul devinera l'absence de Claire »). Jamais une date dans la réponse. Vaut aussi pour les réponses gardées sans recalcul (raccourci « lu en
+   * entier »).
+   */
+  private hideUnreadDays(load: WorkloadSummary): WorkloadSummary {
+    return {
+      ...load,
+      resources: load.resources.map((r) => {
+        if (r.total > 0) return r;
+        const { days: _days, ...rest } = r;
+        return { ...rest, cells: r.cells.map(({ capacity: _capacity, ...cell }) => cell) };
+      }),
+    };
+  }
+
+  /** Même règle pour la charge partagée : une ressource sans aucun projet chargé (donc sans élément lu) n'a ni capacité de période ni origine des jours. */
+  private hideUnreadSharedDays(shared: SharedWorkload): SharedWorkload {
+    return {
+      ...shared,
+      groups: shared.groups.map((g) => ({
+        ...g,
+        resources: g.resources.map((r) => {
+          if (r.byProject.length > 0) return r;
+          const { days: _days, ...rest } = r;
+          return { ...rest, cells: r.cells.map(({ capacity: _capacity, ...cell }) => cell) };
+        }),
+      })),
     };
   }
 
@@ -1862,14 +1912,14 @@ export class AccessService {
    */
   private sharedWorkloadOfReadItems(shared: SharedWorkload, account: AccessAccount | null): SharedWorkload {
     const cited = shared.groups.flatMap((g) => [...g.resources.flatMap((r) => r.cells.flatMap((c) => c.contributions)), ...g.unscheduled]);
-    if (cited.length === 0) return shared;
+    if (cited.length === 0) return this.hideUnreadSharedDays(shared);
     const configured = shared.projects.filter((row) => row.configured);
     const whole = new Map<string, boolean>();
     const readsWhole = (projectId: string) => {
       if (!whole.has(projectId)) whole.set(projectId, this.readsEveryItem(account, projectId) || this.readsAllLiveItems(account, projectId));
       return whole.get(projectId)!;
     };
-    if (configured.every((row) => readsWhole(row.projectId))) return shared;
+    if (configured.every((row) => readsWhole(row.projectId))) return this.hideUnreadSharedDays(shared);
     const inputs = shared.projects.map((row) => {
       const project = this.s.projects.get(row.projectId);
       const def = this.s.projects.methodOf(project);
@@ -1884,7 +1934,7 @@ export class AccessService {
         r.resource !== null && r.capacity !== null ? [{ resource: r.resource, unit: g.unit, period: shared.period, capacity: r.capacity, updatedAt: '', updatedBy: '' }] : [],
       ),
     );
-    return computeSharedWorkload(inputs, shared.period, capacities, shared.includeClosed);
+    return this.hideUnreadSharedDays(computeSharedWorkload(inputs, shared.period, capacities, shared.includeClosed, this.workDays()));
   }
 
   /**
