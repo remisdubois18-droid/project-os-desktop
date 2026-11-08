@@ -10,7 +10,7 @@ import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { computeReminders, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
 import { call, callFor } from '../../api/client';
-import { loadCalendarsFor } from '../../api/workcal';
+import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import type { Skipped } from './reminders-model';
 import { boardCardItems, type BoardCardProject, type CaseCard, type CaseCardProject } from '../../../core/reminders/board-cards';
@@ -53,24 +53,30 @@ export async function loadReminders(): Promise<RemindersLoad> {
   rights.ensureCurrent();
   // Jours de travail (CAL-e, D-162) : lus une fois, par le crochet unique, sous le compte décidé (`callFor`, D-121) — aucune lecture du tableau de bord.
   // Non lus (échec) : les nombres restent en jours du calendrier, et l'écran le dit.
+  // CAL-i (D-177) : un seul `workcal.get` donne aussi le calendrier de chaque projet tenu par un prêt (jamais la liste des relais).
   let calendars: WorkcalCalendars | null = null;
+  let loaded: CalendarsByProject | null = null;
   try {
-    calendars = await loadCalendarsFor(rights.account);
+    loaded = await loadCalendarsByProject(rights.account);
+    calendars = loaded.common;
   } catch (e) {
     if (e instanceof SupersededLoadError) throw e;
     skipped.workdaysUnread = true;
   }
   rights.ensureCurrent();
   // Un calendrier par nom, mémorisé pour le chargement ; chaque jour compté prend le rythme en vigueur ce jour-là (CAL-r, Demande 21). Les rappels ne lisent rien des règles d'échéance.
-  const memo = new Map<string, WorkCalendar>();
-  const calendarOf: CalendarOfPerson | null = calendars
-    ? (who) => {
-        const key = who ?? '';
-        let cal = memo.get(key);
-        if (!cal) memo.set(key, (cal = calendarFor(who, calendars!, { asOf: today }).calendar));
-        return cal;
-      }
-    : null;
+  const calendarFn = (cals: WorkcalCalendars): CalendarOfPerson => {
+    const memo = new Map<string, WorkCalendar>();
+    return (who) => {
+      const key = who ?? '';
+      let cal = memo.get(key);
+      if (!cal) memo.set(key, (cal = calendarFor(who, cals, { asOf: today }).calendar));
+      return cal;
+    };
+  };
+  const calendarOf: CalendarOfPerson | null = calendars ? calendarFn(calendars) : null;
+  const carriedOf = new Map<string, CalendarOfPerson | null>();
+  for (const [id, cals] of loaded?.byProject ?? []) carriedOf.set(id, cals ? calendarFn(cals) : null);
   const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
   rights.ensureCurrent();
   if (list === null) return { today, reminders: computeReminders([], today, calendarOf), skipped: { ...skipped, list: true }, boardProjects: [], caseProjects: [] };
@@ -104,7 +110,10 @@ export async function loadReminders(): Promise<RemindersLoad> {
           }
         }
       }
-      inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items, phases });
+      // CAL-i : un projet tenu par un prêt se compte avec les jours portés (ou « jours non lus » : les lignes restent en jours du calendrier, avec la note).
+      const own = carriedOf.has(summary.id) ? { calendarOf: carriedOf.get(summary.id) ?? null } : null;
+      if (own) (own.calendarOf ? (skipped.carried ??= []) : (skipped.carriedUnread ??= [])).push(summary.name);
+      inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items, phases, ...(own ?? {}) });
       // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée et si le droit est acquis
       // (aucun appel refusé). Droit absent ou lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
       let cards = boardCardItems(detail.method.definition, items);
@@ -147,7 +156,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
         }
         // Marque « Terminé » non lue : les cartes du tableau ne sont pas rappelées (dit), les cases non plus (jamais « aucune cochée »).
         if (doneIds === null && cards.length > 0) skipped.doneUnread = (skipped.doneUnread ?? 0) + 1;
-        if (cards.length > 0) boardProjects.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items: cards, doneIds, calendarOf });
+        if (cards.length > 0) boardProjects.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items: cards, doneIds, calendarOf: own ? own.calendarOf : calendarOf });
         if (doneIds !== null) {
           const open = lateCards.filter((c) => !doneIds!.has(c.id));
           if (open.length > 0) caseProjects.push({ id: summary.id, name: summary.name, cards: open });

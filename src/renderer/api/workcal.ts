@@ -8,6 +8,7 @@
  */
 import type { ApiParams } from '../../core/contracts/api';
 import type { WorkcalState } from '../../core/contracts/api/workcal';
+import { calendarsForProject, LentCopyError } from '../../core/domain/workcal-lent';
 import { calendarFor, calendarsOf, type ResolvedCalendar, type WorkcalCalendars } from '../../core/domain/workcal-resolve';
 import { decisionFor, type Decision } from '../components/permissions';
 import { call, callFor } from './client';
@@ -51,9 +52,39 @@ export async function saveTeamDays(view: Pick<WorkcalView, 'decision'>, params: 
 /**
  * Jours de travail lus **sous le compte décidé** (`callFor`, D-116/D-121), pour un écran qui compte sans afficher (règles d'échéance, CAL-d). Le
  * serveur refait le compte avec son propre calendrier : ceci ne sert qu'à choisir ce qu'il y a lieu de demander.
+ *
+ * CAL-i (D-177) : avec `projectId`, un projet que ce poste tient par un prêt se compte avec les jours que le prêt porte (`calendarsForProject`, même règle
+ * que le serveur) ; une copie illisible **lève** (`LentCopyError`, « jours non lus »), jamais un repli sur les jours de l'emprunteur. Sans projet, ou projet
+ * non tenu par un prêt : les calendriers communs, comme avant. Un seul appel.
  */
-export async function loadCalendarsFor(account: Parameters<typeof callFor>[0]): Promise<WorkcalCalendars> {
-  return calendarsOf(await callFor(account, 'workcal.get'));
+export async function loadCalendarsFor(account: Parameters<typeof callFor>[0], projectId?: string): Promise<WorkcalCalendars> {
+  const state = await callFor(account, 'workcal.get');
+  return projectId === undefined ? calendarsOf(state) : calendarsForProject(state, projectId);
+}
+
+/** Calendriers de chaque projet tenu par un prêt : `null` = copie illisible (« jours non lus »). */
+export interface CalendarsByProject {
+  /** Les calendriers communs (équipe, personnes que ce compte lit). */
+  common: WorkcalCalendars;
+  /** Un calendrier par projet tenu par un prêt sur ce poste ; absent = jours communs. */
+  byProject: ReadonlyMap<string, WorkcalCalendars | null>;
+  /** L'état lu, pour afficher les dates portées. */
+  state: WorkcalState;
+}
+
+/** Un seul appel `workcal.get` sous le compte décidé : jours communs et jours portés par projet (chargeur des rappels, bandeau de l'emprunteur). */
+export async function loadCalendarsByProject(account: Parameters<typeof callFor>[0]): Promise<CalendarsByProject> {
+  const state = await callFor(account, 'workcal.get');
+  const byProject = new Map<string, WorkcalCalendars | null>();
+  for (const c of state.carried ?? []) {
+    try {
+      byProject.set(c.projectId, calendarsForProject(state, c.projectId));
+    } catch (e) {
+      if (!(e instanceof LentCopyError)) throw e;
+      byProject.set(c.projectId, null);
+    }
+  }
+  return { common: calendarsOf(state), byProject, state };
 }
 
 /** Chargement avec rafraîchissement après un changement des jours de travail ou des droits. */
