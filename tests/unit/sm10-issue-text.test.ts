@@ -12,10 +12,12 @@ import {
   blockedPublishSentence,
   goLabel,
   locateProblems,
+  moduleIssuesOf,
   problemsFromReports,
   problemsSentence,
   publishButtonLabel,
   reviewButtonLabel,
+  translateDetails,
   translateIssueMessage,
   type Problem,
 } from '../../src/core/studio/issue-text';
@@ -207,5 +209,47 @@ describe('relance 2 — rang de l’élément pour les vrais messages de validat
     expect(where.join(' ')).toMatch(/étape 1/);
     expect(where.join(' ')).toMatch(/étape 2/);
     expect(where.join(' ')).not.toMatch(/ sur /);
+  });
+});
+
+describe('relance 3', () => {
+  const twin = (path: string): Problem => ({ severity: 'blocking', path, message: 'Libellé obligatoire.' });
+
+  it('constat 2 : les issues d’une erreur d’enregistrement passent par la traduction (« Too small » devient français), le reste est intact', () => {
+    const out = translateDetails([
+      { path: 'objectTypes.0.rules.0.message', message: 'Too small: expected string to have >=1 characters' },
+      { path: 'name', message: 'Libellé obligatoire.' },
+    ]) as { path: string; message: string }[];
+    expect(out[0]?.message).not.toMatch(/Too small|expected/);
+    expect(out[0]?.message).toMatch(/trop courte ou vide/);
+    expect(out[1]?.message).toBe('Libellé obligatoire.');
+    expect(translateDetails(undefined)).toBeUndefined();
+    expect(translateDetails({ reason: 'x' })).toEqual({ reason: 'x' });
+  });
+
+  it('constat 3 : le rang compose la chaîne des rangs avec les mots de l’écran (type, champ, contrôle, vue), jamais « circuit »', () => {
+    const ranks = locateProblems([twin('objectTypes.1.fields.1.label'), twin('objectTypes.0.fields.0.label')]);
+    expect(ranks).toEqual(['type 2, champ 2', 'type 1, champ 1']);
+    expect(locateProblems([twin('objectTypes.0.rules.1.message'), twin('objectTypes.1.rules.0.message')])).toEqual(['type 1, contrôle 2', 'type 2, contrôle 1']);
+  });
+
+  it('constat 3 : deux jeux d’étapes → « n sur m », aucun mot absent de l’écran', () => {
+    const r = locateProblems([twin('workflows.0.states.0.label'), twin('workflows.1.states.0.label')]);
+    expect(r).toEqual(['1 sur 2', '2 sur 2']);
+    expect(r.join(' ')).not.toMatch(/circuit/);
+  });
+
+  it('à juger : les messages des blocs de modules sont traduits et situés (deux « Libellé obligatoire. » ne se confondent pas)', () => {
+    const out = moduleIssuesOf([
+      { path: 'modules.meetings.types.0.label', message: 'Too small: expected string to have >=1 characters' },
+      { path: 'modules.meetings.types.1.label', message: 'Too small: expected string to have >=1 characters' },
+      { path: 'modules.risks.scale', message: 'Libellé obligatoire.' },
+      { path: 'name', message: 'Libellé obligatoire.' },
+    ]);
+    expect(out).toHaveLength(3);
+    expect(out[0]?.message).not.toMatch(/Too small/);
+    expect(new Set(out.map((i) => i.message)).size).toBe(3);
+    expect(out[0]?.message).toMatch(/\(1 sur 2\)/);
+    expect(out[1]?.message).toMatch(/\(2 sur 2\)/);
   });
 });
