@@ -111,6 +111,7 @@ describe('CAL-f — les mots (jours de travail) et la phrase de transition', () 
     expect(R.REPEAT_DUE_AFTER).toBe('jours de travail après');
     expect(R.dueText(3)).toBe('Échéance de la carte créée : 3 jours de travail après');
     expect(R.dueText(0)).toContain('le jour même');
+    expect(R.dueText(1)).toBe('Échéance de la carte créée : 1 jour de travail après');
     expect(REPEAT_OFFSET_MESSAGE).toBe('L’échéance de la carte créée va de 0 à 365 jours de travail après la date, ou aucune.');
   });
   it('la fenêtre des répétitions dit que les dates restent en jours du calendrier', () => {
