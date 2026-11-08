@@ -20,7 +20,7 @@ import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
 import { fileError } from './read';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
-import { collectProject, orderByDependencies, type Value } from './select';
+import { collectProject, commonStateTables, orderByDependencies, type Value } from './select';
 import { primaryKeyOf, readSchema, type Schema } from './schema-info';
 
 export interface UpdateCounts {
@@ -117,7 +117,7 @@ export function planUpdate(input: PlanInput): Planned {
 
   // U4 : l'état d'ici, sur la forme collectée (la projection du don), est l'état commun.
   const local = collectProject(db, modules, P);
-  const here = { head: local.head?.eventId ?? null, events: local.eventIds.length, rows: sha256(Buffer.from(canonicalRows(local.tables), 'utf8')) };
+  const here = { head: local.head?.eventId ?? null, events: local.eventIds.length, rows: sha256(Buffer.from(canonicalRows(commonStateTables(local.tables)), 'utf8')) };
   if (here.head !== line.state_head_event_id || here.events !== line.state_events || here.rows !== line.state_rows_sha256) return blocker('changed_here');
 
   // U5 : le fichier est strictement plus récent.

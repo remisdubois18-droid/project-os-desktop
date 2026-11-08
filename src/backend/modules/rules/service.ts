@@ -386,7 +386,7 @@ export class RuleService {
         // l'échéance pour agir après elle (PD-2, `created_at`).
         const assigneeKey = type?.roles?.assignee;
         const who = assigneeKey ? card.fields[assigneeKey] : null;
-        const cal = spec.when.kind === 'dueIn' ? readCalendarOf(this.s.db, typeof who === 'string' ? who : null, { asOf: day.value }).calendar : null;
+        const cal = spec.when.kind === 'dueIn' ? readCalendarOf(this.s.db, typeof who === 'string' ? who : null, { asOf: day.value, projectId: project.id }).calendar : null;
         // La marque dit la vérité : l'échéance de la carte, le seuil de la règle et le jour envoyé s'accordent, sinon rien n'est marqué.
         if (type?.workflow || typeof due !== 'string' || !dueMatches(spec.when, due, day.value, { cal, ruleFrom: ruleDayOf(row.created_at) }) || dueFireKey(spec.when, due) !== key.value) throw new PosError('IMMUTABLE', 'Cette carte n’est pas concernée par cette règle ce jour-là.', { why: 'card' });
       }

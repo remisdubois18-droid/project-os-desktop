@@ -84,6 +84,11 @@ export interface DepositRelay {
   kind: 'give' | 'return';
   relayId: string;
   offer: RelayOfferInput;
+  /**
+   * CAL-i : appelé à la fin des contrôles passés à `fabricateProjectFile`, avant la collecte des lignes (la copie des jours est donc dans la collecte).
+   * Rend le **retour arrière**, appelé sur tout échec qui suit (fabrication refusée, ligne de relais, écriture du fichier). Facultatif.
+   */
+  prepare?(): () => void;
   /** Après tous les contrôles et avant l'écriture du fichier : inscrit la ligne de relais. Lève pour renoncer. */
   open(f: Fabricated): void;
   /** Le fichier n'a pas été écrit : défait ce que `open` a fait. Ne lève pas. */
@@ -129,6 +134,18 @@ const removeEmptyDir = (dir: string): void => {
  * nom). Jamais d'écrasement ; un projet déjà enregistré tel quel (relecture entière et recoupement du corps) n'écrit rien.
  */
 export async function depositProject(input: DepositInput, internals: DepositInternals = {}): Promise<ProjectFileDeposited> {
+  // CAL-i : ce que `prepare` a écrit (copie des jours) est rétabli sur tout échec qui suit, jamais sur un succès.
+  const undo: { run: (() => void) | null } = { run: null };
+  try {
+    return await depositProjectInner(input, internals, undo);
+  } catch (e) {
+    undo.run?.();
+    undo.run = null;
+    throw e;
+  }
+}
+
+async function depositProjectInner(input: DepositInput, internals: DepositInternals, undo: { run: (() => void) | null }): Promise<ProjectFileDeposited> {
   const { session } = input;
   let folder = '';
   const found: { state: ReservedState } = { state: { kind: 'none' } };
@@ -151,6 +168,8 @@ export async function depositProject(input: DepositInput, internals: DepositInte
       if (reason !== null) throw refusal('VALIDATION', 'folder_unreachable', `${reason} ${NOTHING_WRITTEN}`);
       found.state = await inspectReserved(session.db);
       if (found.state.kind === 'unreachable') throw refusal('VALIDATION', 'folder_unreachable', `${found.state.message} ${NOTHING_WRITTEN}`);
+      // Dernier des contrôles : la copie des jours est écrite (ou retirée) ici, avant la collecte ; son retour arrière est gardé.
+      if (input.relay?.prepare) undo.run = input.relay.prepare();
     },
   );
   const state = found.state;

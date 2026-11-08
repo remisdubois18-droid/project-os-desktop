@@ -104,6 +104,12 @@ définitif**). **Voir ce qui voyage** montre, avant tout geste, ce que contient 
 poste et les pièces jointes qui restent. Le fichier est en clair, comme pour « Enregistrer » ; **Donner le projet** vaut accord. Le
 fichier est rangé dans le dossier partagé, et la liste **Prêts en cours** note : « Chez Marie ».
 
+- **Les jours de travail voyagent avec un prêt** (jamais avec un don définitif). **Voir ce qui voyage** montre, avant le prêt, les dates : les jours de travail de votre équipe
+  (rythme, fermetures, jours travaillés quand même, fériés retirés) et, pour chaque personne **nommée dans le projet** qui a des jours notés, son rythme, ses jours
+  non travaillés et ses jours travaillés — **dates seules, sans motif, sans compte, sans qui ni quand**. Sans date de fin, l’aperçu dit qu’aucun jour de travail ne voyage.
+  La copie est un **instantané du jour du prêt** : un changement fait ensuite chez vous ne parvient à l’autre personne qu’avec un nouveau prêt (« Prolonger », « Enregistrer »
+  et « Exporter » ne la mettent pas à jour et ne la portent pas). Le fichier est rangé dans le dossier partagé, signé mais pas chiffré : **toute personne qui lit ce dossier
+  peut lire ces dates**, et elles restent dans la copie de l’emprunteur après le retour.
 - **Un prêt n’interdit pas d’ouvrir le projet, mais la modification demande une confirmation, valable 2 minutes pour ce projet** (voir « Quand vous avez donné un
   projet »). Si vous le modifiez, le retour de l’autre personne peut ne plus pouvoir s’appliquer (« Le projet a changé sur ce poste
   depuis qu’il a été donné »), sans rien écraser : gardez votre version.
@@ -122,6 +128,10 @@ caractères est **obligatoire**. C’est une reprise **sans l’accord** de la p
 l’historique du projet, qui voyage avec lui. La personne qui l’avait ne le voit qu’après un geste de la nouvelle détentrice
 (enregistrer ou donner le projet) : l’application n’écrit rien dans le dossier de sa propre initiative. Un don déjà repris ne se
 reprend pas deux fois.
+
+Quand le fichier est un **prêt qui vous est adressé** (ou un retour), les jours de travail qu’il porte sont reçus avec lui. **Une reprise sans l’accord** de la personne qui
+tenait le projet — y compris d’un prêt sans destinataire ou adressé à quelqu’un d’autre — reçoit la copie mais **l’ignore** : ce poste compte alors avec ses propres jours, puisque
+ce projet repris peut se donner à son tour.
 
 ## Rendre le projet
 
@@ -142,6 +152,22 @@ La mise à jour n’a lieu que si le projet **n’a pas changé ici depuis qu’
 seulement l’historique) ; sinon le fichier est refusé et reste dans le dossier. Sont aussi refusés : un fichier dont l’historique
 est plus ancien, déjà appliqué, ou qui ne contient pas tout l’historique d’ici ; un fichier forgé qui touche un autre projet. Ce qui
 ne voyage pas (documents, pièces jointes, lots d’import, messagerie, textes parlés) n’est jamais retiré ni écrasé.
+
+## Jours de travail portés par un prêt
+
+Chez la personne qui **tient** un projet prêté, la fiche du projet dit : « Ce projet compte avec les jours de travail portés par le prêt de Paul, en lecture seule. », avec une
+liste repliable **Dates portées par ce prêt** (équipe, puis chaque personne ; rien ne s’y modifie). Pour **ce projet seulement**, les règles d’échéance, les boutons « échéance dans N
+jours », les cartes qui se répètent, les rappels, les messages et la charge du projet comptent avec **ces jours-là et eux seuls** : les jours que vous avez notés pour vous
+ne servent pas pour ce projet (« vous comptez comme Paul »). Vos autres projets gardent vos jours. Le centre de rappels le dit, projet par projet.
+
+- **Copie illisible** : l’écran dit « Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place. » Les règles n’agissent pas, l’échéance
+  d’un bouton n’est pas posée, les rappels et la charge de ce projet restent en jours du calendrier — jamais un repli silencieux sur vos jours.
+- **Un prêt fait avant la mise à jour ne porte aucun jour** : l’emprunteur compte avec les siens jusqu’au prochain prêt. Mettez les deux postes à jour avant le retour : un poste en
+  retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
+- **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
+- **En espace d’équipe**, rien de tout cela : tout `projectfile.*` y est refusé, et la copie n’est jamais envoyée au point de synchronisation ni aux autres postes.
+- **La charge partagée (portefeuille)** compte avec les jours de votre espace, pas avec ceux d’un prêt (limite, point à décider avec le propriétaire) ; l’onglet « Charge » du projet
+  emprunté compte avec les jours portés.
 
 ## Reprendre la main
 
@@ -278,6 +304,10 @@ n’est pas cité : il se lit à l’aperçu du fichier.
 Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-dessous.
 
 ## Limites connues
+
+- **Jours de travail portés par un prêt (CAL-i).** Les dates voyagent **en clair** dans le fichier du prêt et celui du retour (dossier partagé), et restent dans la copie de
+  l’emprunteur ; elles sont aussi dans une sauvegarde ou un export de son poste. Un prêt fait avant la mise à jour n’en porte aucune. L’effacement chez les autres postes d’une
+  équipe se fait au mieux (pas de garantie sur un disque SSD).
 
 - **Authenticité limitée à la signature.** Toute personne qui peut écrire dans le dossier partagé peut y déposer un fichier, mais il
   est refusé s’il n’est pas signé par une personne que votre ordinateur a reconnue. La signature ne dit pas que la personne est

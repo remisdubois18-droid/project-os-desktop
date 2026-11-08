@@ -32,6 +32,29 @@ export const PRINCIPLE_EXCLUSIONS: Readonly<Record<string, string>> = {
   ui_team_templates: 'modèles de disposition de l’interface d’équipe, sans lien avec un projet',
 };
 
+/**
+ * Tables dont les lignes **ne voyagent que dans le fichier d'un prêt ou d'un retour** (CAL-i, D-136 Q5 (a), D-177) : instantané en lecture seule, jamais une
+ * modification du projet. Une table de cette carte est reprise (portée projet, F1A) mais :
+ * - **sort de l'état commun** (`commonStateTables`) : un prêt fait avant la mise à jour se rend après, une copie réécrite chez le prêteur ne gêne pas un
+ *   retour attendu ;
+ * - **ne garde ses lignes** (`fileTables`) **que** dans un fichier de prêt (offre `give` avec date de fin) ou de retour (offre `return`) ; tout autre
+ *   fichier (« Enregistrer », « Exporter le projet », don définitif, aperçu) la porte présente mais vide, ce qui garde `checkCompatibility` vrai.
+ */
+export const LENT_COPY_TABLES: Readonly<Record<string, string>> = {
+  workcal_project_copies: 'jours de travail portés par un prêt : instantané en lecture seule, jamais une modification du projet',
+};
+
+/** Tables de l'état commun d'un relais : sans les tables de `LENT_COPY_TABLES`. */
+export function commonStateTables<T extends { name: string }>(tables: readonly T[]): T[] {
+  return tables.filter((t) => !(t.name in LENT_COPY_TABLES));
+}
+
+/** Tables d'un fichier, d'après son offre : les lignes de `LENT_COPY_TABLES` ne restent que dans un prêt ou un retour. */
+export function fileTables<T extends { name: string; rows: unknown[][] }>(tables: readonly T[], offer: { kind: string; until: string | null } | undefined): T[] {
+  const keeps = offer !== undefined && ((offer.kind === 'give' && offer.until !== null) || offer.kind === 'return');
+  return keeps ? [...tables] : tables.map((t) => (t.name in LENT_COPY_TABLES ? { ...t, rows: [] } : t));
+}
+
 /** Tables internes au moteur de migrations. */
 const INTERNAL_TABLES: ReadonlySet<string> = new Set(['_migrations']);
 
@@ -62,7 +85,9 @@ export function classifyTables(modules: readonly BackendModule[], schema: Schema
     if (INTERNAL_TABLES.has(name)) classes.set(name, { kind: 'internal' });
     else if (exclusion !== undefined) classes.set(name, { kind: 'excluded', reason: exclusion });
     else if (station.has(name)) classes.set(name, { kind: 'station' });
-    else if (carried) classes.set(name, { kind: 'carried', scope: carried.scope, module: carried.module });
+    // Une table de portée compte n'a aucune requête de projet : jamais reprise (Demande 6, CAL-i). Les exclusions de
+    // principe passent avant (`ui_preferences` reste `excluded`).
+    else if (carried && carried.scope.kind !== 'account') classes.set(name, { kind: 'carried', scope: carried.scope, module: carried.module });
     else if (workspaceScoped.has(name)) classes.set(name, { kind: 'workspace' });
     else unclassified.push(name);
   }

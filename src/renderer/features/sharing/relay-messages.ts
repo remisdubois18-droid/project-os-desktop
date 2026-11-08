@@ -7,6 +7,8 @@
 import type { ProjectFileAbsence, ProjectFileGivePreview, ProjectFileInspection, ProjectFileTaken, ProjectRelayView } from '../../../core/contracts/api/projectfile';
 import { handedBackVerdict } from '../../../core/domain/relay-guard';
 import { canRedoReturn } from '../../../core/domain/project-relay';
+import type { WorkcalProjectCalendar, WorkcalRhythm, WorkcalSpan } from '../../../core/contracts/api/workcal';
+import { lentCopySummary, type LentCopySummary } from '../../../core/domain/workcal-lent';
 import { RETURN_NOT_WRITTEN_TEXT, bannerText, formatRelayDay, handedBackBannerText } from '../../../core/domain/relay-text';
 import { plural } from '../../components/text';
 import { FOCUS_IDS, countsLine } from './sharing-messages';
@@ -120,11 +122,106 @@ export function actionResultView(action: RelayAction, projectName: string, extra
 
 /* ------------------------------------------------------------------ Donner -------------------------------------- */
 
-/** Ce qui voyage dans un don : mêmes phrases que « Enregistrer », plus le cas d'un détenteur qui donne à son tour. */
-export function givePreviewView(p: ProjectFileGivePreview): { title: string; lines: string[]; warnings: string[]; notes: string[] } {
+/* ------------------------------------------------------------------ Jours de travail portés par un prêt (CAL-i) -- */
+
+export const WORKDAYS_NO_GIFT = 'Aucun jour de travail ne voyage avec un don définitif.';
+export const DATES_TITLE = 'Dates qui voyagent';
+export const CARRIED_DATES_TITLE = 'Dates portées par ce prêt';
+export const CARRIED_DATES_UNREAD = 'Les dates portées par ce prêt ne se lisent pas depuis ce poste.';
+export const CARRIED_UNREADABLE_LINE = 'Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place.';
+
+const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const PART_TEXT = { day: '', am: ' (matin)', pm: ' (après-midi)' } as const;
+
+function rhythmText(r: WorkcalRhythm | null): string {
+  if (r === null) return 'lundi à vendredi';
+  const week = (days: WorkcalRhythm['weeks'][number]): string =>
+    [...days]
+      .sort((a, b) => a.day - b.day)
+      .map((d) => `${DAY_NAMES[d.day - 1] ?? d.day}${PART_TEXT[d.part]}`)
+      .join(', ') || 'aucun jour';
+  return r.weeks.length === 1 ? week(r.weeks[0]!) : r.weeks.map((w, i) => `semaine ${i + 1} : ${week(w)}`).join(' ; ');
+}
+
+/** Un intervalle de dates : la date ISO reste dans les données (`from`, `to`), le texte est celui de l'écran. */
+export interface DateEntry {
+  from: string;
+  to: string;
+  text: string;
+}
+const spanEntry = (s: WorkcalSpan): DateEntry => ({ from: s.from, to: s.to, text: `${s.from === s.to ? formatRelayDay(s.from) : `du ${formatRelayDay(s.from)} au ${formatRelayDay(s.to)}`}${PART_TEXT[s.part]}` });
+
+/** Liste repliable des dates (équipe, puis chaque personne) : même fonction pour « Voir ce qui voyage » et le bandeau de l'emprunteur. */
+export interface DatesView {
+  title: string;
+  groups: { heading: string; entries: DateEntry[] }[];
+}
+
+export function datesView(summary: LentCopySummary, title: string): DatesView {
+  const t = summary.team;
+  const team: DateEntry[] = [
+    { from: '', to: '', text: `Rythme de base : ${rhythmText(t.rhythm)}${t.source === 'default' ? ' (rien n’est réglé : fériés de métropole)' : ''}` },
+    ...t.rhythms.map((r) => ({ from: r.from, to: r.from, text: `Rythme à partir du ${formatRelayDay(r.from)} : ${rhythmText(r.rhythm)}` })),
+    ...t.closed.map((c) => ({ ...spanEntry(c), text: `Fermé ${spanEntry(c).text}` })),
+    ...t.worked.map((c) => ({ ...spanEntry(c), text: `Travaillé quand même ${spanEntry(c).text}` })),
+    ...t.holidaysOff.map((h) => ({ from: `${h.year}`, to: `${h.year}`, text: `Férié retiré en ${h.year} : ${h.key}` })),
+    ...(t.alsaceMoselle ? [{ from: '', to: '', text: 'Alsace-Moselle : Vendredi saint et 26 décembre fériés' }] : []),
+  ];
+  return {
+    title,
+    groups: [
+      { heading: 'Équipe', entries: team },
+      ...summary.people.map((p) => ({
+        heading: p.name,
+        entries: [
+          ...p.rhythms.map((r) => ({ from: r.from, to: r.from, text: `Rythme à partir du ${formatRelayDay(r.from)} : ${r.rhythm === null ? 'comme l’équipe' : rhythmText(r.rhythm)}` })),
+          ...p.off.map((c) => ({ ...spanEntry(c), text: `Ne travaille pas ${spanEntry(c).text}` })),
+          ...p.worked.map((c) => ({ ...spanEntry(c), text: `Travaille quand même ${spanEntry(c).text}` })),
+        ],
+      })),
+    ],
+  };
+}
+
+const namesText = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`);
+
+function lendSentence(w: WorkcalProjectCalendar): string {
+  const team = w.team.source === 'default' ? 'les jours de travail de votre équipe (lundi à vendredi, fériés de métropole)' : 'les jours de travail de votre équipe';
+  const names = w.people.map((p) => p.name);
+  const who = names.length > 0 ? ` et les jours et le rythme de travail de ${namesText(names)}, nommés dans le projet` : '';
+  const none = names.length > 0 ? '' : ' Aucune personne nommée dans le projet n’a de jours notés.';
+  return `Avec ce prêt voyagent, en lecture seule, ${team}${who} : dates seules, sans motif.${none} La personne qui le reçoit compte avec eux et ne peut pas les modifier ; ils restent dans sa copie après le retour ; toute personne qui lit le dossier partagé peut les lire.`;
+}
+
+/**
+ * Ce qui voyage dans un don : mêmes phrases que « Enregistrer », plus le cas d'un détenteur qui donne à son tour. `options.lend` (CAL-i) : la date de fin
+ * est remplie, donc prêt (la copie des jours voyage, avec sa liste de dates) ; sinon don définitif (rien ne voyage). Un ancien serveur (`workdays` absent) :
+ * aucune ligne ajoutée.
+ */
+export function givePreviewView(p: ProjectFileGivePreview, options?: { lend: boolean }): { title: string; lines: string[]; warnings: string[]; notes: string[]; dates?: DatesView } {
   const notes = [GIVE_NO_LOCK];
   if (p.closesHolding) notes.push('Ce projet vous a été donné : en le donnant à votre tour, vous ne le tenez plus.');
-  return { title: p.projectName, lines: [countsLine(p.counts)], warnings: p.warnings, notes };
+  const lines = [countsLine(p.counts)];
+  let dates: DatesView | undefined;
+  if (options && p.workdays) {
+    if (options.lend) {
+      lines.push(lendSentence(p.workdays));
+      dates = datesView(lentCopySummary(p.workdays), DATES_TITLE);
+    } else lines.push(WORKDAYS_NO_GIFT);
+  }
+  return { title: p.projectName, lines, warnings: p.warnings, notes, ...(dates ? { dates } : {}) };
+}
+
+/**
+ * Chez l'emprunteur (CAL-i) : la ligne tenue par un prêt dit d'où viennent les jours comptés. Le texte du bandeau (`relayBannerText`) ne change pas.
+ * `null` : projet non tenu par un prêt, ou sans jours portés.
+ */
+export function relayWorkdaysLine(relays: readonly ProjectRelayView[], projectId: string): string | null {
+  const latest = relays.find((r) => r.projectId === projectId);
+  if (!latest || latest.role !== 'holds' || latest.kind !== 'lend') return null;
+  if (latest.workdays === 'carried') return `Ce projet compte avec les jours de travail portés par le prêt de ${latest.counterpartName ?? 'son prêteur'}, en lecture seule.`;
+  if (latest.workdays === 'unreadable') return CARRIED_UNREADABLE_LINE;
+  return null;
 }
 
 export function giveResultView(r: { to: string | null; until: string | null; fileName: string; unchanged: boolean; warnings: string[] }, projectName: string): { headline: string; lines: string[] } {

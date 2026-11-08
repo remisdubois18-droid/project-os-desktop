@@ -4,8 +4,10 @@
  * l'écran. Un module consommateur (règles d'échéance, charge, prêt…) ajoute son exception nominative dans `scripts/check-boundaries.mjs`
  * pour importer ce fichier, avec passage.
  */
+import { PosError } from '../../../core/contracts/errors';
 import type { Db } from '../../db/sqlite';
-import type { WorkcalPart, WorkcalPerson, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState, WorkcalTeam, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
+import type { WorkcalCarried, WorkcalPart, WorkcalPerson, WorkcalProjectCalendar, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState, WorkcalTeam, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
+import { parseLentCopy, type LentCopyRow } from '../../../core/domain/workcal-lent';
 import { HOLIDAYS_ARE_HYPOTHESIS } from '../../../core/domain/public-holidays';
 import { calendarFor, calendarsOf, type CalendarOptions, type ResolvedCalendar, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 
@@ -172,18 +174,91 @@ export function readWorkcal(db: Db, view: PeopleView | null = null): WorkcalStat
     ...personWithdrawn,
   ];
   const self: WorkcalSelf = view?.self ?? { accountId: null, name: '', team: false, admin: false };
-  return { team: teamOf(team, days, rhythms), people, self, project: null, withdrawn, holidaysConfirmed: !HOLIDAYS_ARE_HYPOTHESIS };
+  const carried = readCarried(db);
+  return { team: teamOf(team, days, rhythms), people, self, project: null, ...(carried.length > 0 ? { carried } : {}), withdrawn, holidaysConfirmed: !HOLIDAYS_ARE_HYPOTHESIS };
+}
+
+/* ------------------------------------------------------------------ Projets tenus par un prêt (CAL-i) ---------- */
+
+const hasTable = (db: Db, name: string): boolean => !!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", name);
+
+/**
+ * Espace d'équipe : même règle que `isTeamSpace` de `projectfile/service.ts` (`access_settings.team = '1'`), relue ici en lecture seule ; un essai
+ * vérifie que les deux s'accordent. Un tout ancien espace sans la table n'est pas d'équipe.
+ */
+export function isTeamDb(db: Db): boolean {
+  return hasTable(db, 'access_settings') && db.get<{ value: string }>("SELECT value FROM access_settings WHERE key = 'team'")?.value === '1';
+}
+
+/**
+ * Ce poste tient-il ce projet par un prêt ? La ligne la plus récente de `project_relays` (table propre au poste, lue en lecture seule ; absente = aucun
+ * prêt) porte `role = 'holds'` et `kind = 'lend'`, qu'elle soit ouverte ou fermée par « Rendre » (copie rendue, F3D). Une **reprise sans accord**
+ * (`kind = 'takeover'`) n'est pas un prêt : la copie reçue est ignorée (point (k)). Jamais en équipe : aucune copie n'y est servie.
+ */
+export function heldByLend(db: Db, projectId: string): boolean {
+  if (isTeamDb(db) || !hasTable(db, 'project_relays')) return false;
+  const latest = db.get<{ role: string; kind: string }>('SELECT role, kind FROM project_relays WHERE project_id = ? ORDER BY opened_at DESC, rowid DESC LIMIT 1', projectId);
+  return latest?.role === 'holds' && latest.kind === 'lend';
+}
+
+type CarriedRead = { state: 'none' } | { state: 'ok'; calendar: WorkcalProjectCalendar } | { state: 'unreadable' };
+
+function readCarried1(db: Db, projectId: string): CarriedRead {
+  if (!heldByLend(db, projectId) || !hasTable(db, 'workcal_project_copies')) return { state: 'none' };
+  const rows = db.all<LentCopyRow>('SELECT kind, name, data FROM workcal_project_copies WHERE project_id = ? ORDER BY kind, name', projectId);
+  if (rows.length === 0) return { state: 'none' }; // prêt fait avant la mise à jour : aucun jour porté, les calendriers communs servent
+  try {
+    return { state: 'ok', calendar: parseLentCopy(rows) };
+  } catch {
+    return { state: 'unreadable' };
+  }
+}
+
+/** `'carried'` (copie lisible), `'unreadable'` (copie illisible) ou `null` (ce poste ne tient pas ce projet par un prêt, ou sans copie). Sert au bandeau. */
+export function carriedStateOf(db: Db, projectId: string): 'carried' | 'unreadable' | null {
+  const c = readCarried1(db, projectId);
+  return c.state === 'ok' ? 'carried' : c.state === 'unreadable' ? 'unreadable' : null;
+}
+
+/** Les projets tenus par un prêt sur ce poste avec leur calendrier porté (`null` : illisible). Absent en équipe. */
+function readCarried(db: Db): WorkcalCarried[] {
+  if (isTeamDb(db) || !hasTable(db, 'project_relays') || !hasTable(db, 'workcal_project_copies')) return [];
+  const out: WorkcalCarried[] = [];
+  for (const { project_id } of db.all<{ project_id: string }>('SELECT DISTINCT project_id FROM project_relays ORDER BY project_id')) {
+    const c = readCarried1(db, project_id);
+    if (c.state === 'ok') out.push({ projectId: project_id, calendar: c.calendar });
+    else if (c.state === 'unreadable') out.push({ projectId: project_id, calendar: null });
+  }
+  return out;
+}
+
+export const CARRIED_UNREADABLE = 'Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place.';
+
+export interface ReadOptions {
+  /**
+   * Le projet pour lequel on compte (CAL-i). Tenu par un prêt : `{ team, people: [], project: copie }` — **seuls les jours portés comptent** pour ce projet,
+   * les personnes notées sur ce poste (celle de l'emprunteur comprise) n'y servent pas (« Marie compte alors comme Paul »). Copie illisible :
+   * `PosError` `VALIDATION` (`carried_unreadable`), jamais un repli sur les jours de l'emprunteur. Sans projet, ou projet non tenu par un prêt : inchangé.
+   */
+  readonly projectId?: string | undefined;
 }
 
 /** Les calendriers que `calendarFor` lit, d'après la base (jamais d'après l'écran). */
-export function readCalendars(db: Db): WorkcalCalendars {
-  return calendarsOf(readWorkcal(db));
+export function readCalendars(db: Db, options: ReadOptions = {}): WorkcalCalendars {
+  const state = readWorkcal(db);
+  const common = calendarsOf(state);
+  if (options.projectId === undefined) return common;
+  const carried = readCarried1(db, options.projectId);
+  if (carried.state === 'none') return common;
+  if (carried.state === 'unreadable') throw new PosError('VALIDATION', CARRIED_UNREADABLE, { reason: 'carried_unreadable' });
+  return { team: common.team, people: [], project: carried.calendar };
 }
 
 /**
  * Calendrier résolu par le serveur pour `name` (personne → projet porté → équipe → départ). `asOf` : le jour auquel on compte
- * (gardé pour les appelants ; depuis CAL-r, chaque jour compté prend le rythme en vigueur ce jour-là).
+ * (gardé pour les appelants ; depuis CAL-r, chaque jour compté prend le rythme en vigueur ce jour-là). `projectId` : voir `ReadOptions`.
  */
-export function readCalendarOf(db: Db, name: string | null | undefined, options: CalendarOptions = {}): ResolvedCalendar {
-  return calendarFor(name, readCalendars(db), options);
+export function readCalendarOf(db: Db, name: string | null | undefined, options: CalendarOptions & ReadOptions = {}): ResolvedCalendar {
+  const { projectId, ...calendarOptions } = options;
+  return calendarFor(name, readCalendars(db, { projectId }), calendarOptions);
 }

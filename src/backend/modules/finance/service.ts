@@ -54,16 +54,18 @@ export class FinanceService {
     const state = resolveFinanceConfig(def);
     // Écart EC-26 : une capacité saisie dans une autre unité ou pour une autre période n'est ni appliquée ni convertie.
     const { applied, ignored } = splitCapacities(state.config?.workload, this.capacities(projectId));
-    return { ...computeWorkload(def, state, this.s.items.list({ projectId }), applied, this.workDays()), ignoredCapacities: ignored };
+    return { ...computeWorkload(def, state, this.s.items.list({ projectId }), applied, this.workDays(projectId)), ignoredCapacities: ignored };
   }
 
   /**
    * Jours de travail de la charge (CAL-g, D-170) : **lus par le serveur** (`workcal/read.ts`), jamais envoyés par l'écran (contrat strict). Illisibles (échec de
    * lecture) : jours du calendrier (`null`), dits à l'écran. Lire n'écrit rien.
    */
-  private workDays() {
+  private workDays(projectId: string) {
     try {
-      return { calendars: readCalendars(this.s.db), asOf: this.s.now().slice(0, 10) };
+      // CAL-i (D-177) : un projet tenu par un prêt se compte avec les jours portés (« Marie compte alors comme Paul ») ; copie illisible : l'appel lève,
+      // donc `null` (jours du calendrier, dits à l'écran), jamais un repli sur les jours de l'emprunteur.
+      return { calendars: readCalendars(this.s.db, { projectId }), asOf: this.s.now().slice(0, 10) };
     } catch {
       return null;
     }

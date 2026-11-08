@@ -12,7 +12,8 @@
  *   nom, l'Administrateur seul l'écrit ; en espace individuel, la seule personne écrit tout. De portée **espace** comme les jours de l'équipe
  *   (dates copiées sur tous les postes : exception à D-60 (14) et D-114 accordée par le propriétaire pour ces seules dates, jamais à l'écran
  *   d'un compte qui ne lit pas tout l'espace) ; jamais de motif ; Journal : qui a changé les jours de qui, sans les dates ;
- * - calendrier porté par un projet prêté : `project` reste `null` jusqu'à CAL-i ;
+ * - calendrier porté par un projet prêté (CAL-i, D-177) : `project` reste `null` dans la réponse (c'est la place que `calendarFor` lit, remplie par les lecteurs pour
+ *   un projet nommé) ; le champ facultatif `carried` dit, pour les projets que ce poste tient par un prêt, le calendrier porté (jamais en équipe) ;
  * - retirer une date la marque retirée, elle reste gardée et restaurable (D-64) : ressaisir la même date la rétablit ;
  * - la résolution (personne → projet porté → équipe → départ) est `calendarFor` (`core/domain/workcal-resolve.ts`), jamais refaite ailleurs ;
  * - le serveur résout lui-même le calendrier d'une carte ; il ne fait jamais confiance à un calendrier envoyé par l'écran ;
@@ -98,10 +99,19 @@ export interface WorkcalPerson {
   worked: WorkcalSpan[];
 }
 
-/** Calendrier porté par un projet prêté : jours de l'équipe du prêteur et jours des personnes nommées (CAL-i ; `null` d'ici là). */
+/** Calendrier porté par un projet prêté : jours de l'équipe du prêteur et jours des personnes nommées (CAL-i, copie en lecture seule). */
 export interface WorkcalProjectCalendar {
   team: WorkcalTeam;
   people: WorkcalPerson[];
+}
+
+/**
+ * Projet que ce poste tient par un prêt (CAL-i, D-177) et le calendrier que le prêt porte pour lui : seuls ces jours comptent pour ce projet.
+ * `calendar` vaut `null` quand la copie est illisible (« jours non lus » : jamais un repli sur les jours de l'emprunteur).
+ */
+export interface WorkcalCarried {
+  projectId: string;
+  calendar: WorkcalProjectCalendar | null;
 }
 
 /** Une date retirée, gardée et restaurable (D-64). */
@@ -147,8 +157,13 @@ export interface WorkcalState {
    */
   people: WorkcalPerson[];
   self: WorkcalSelf;
-  /** `null` jusqu'à CAL-i. */
+  /** Toujours `null` dans la réponse : la place que `calendarFor` lit, remplie par les lecteurs pour un projet nommé (CAL-i). */
   project: WorkcalProjectCalendar | null;
+  /**
+   * Projets tenus par un prêt sur ce poste, avec le calendrier porté (CAL-i). **Facultatif** : absent en équipe et quand aucun projet n'est tenu
+   * par un prêt, pour que les réponses d'avant restent égales.
+   */
+  carried?: WorkcalCarried[];
   /** Dates retirées, restaurables. */
   withdrawn: WorkcalWithdrawn[];
   /** Les fériés proposés sont-ils confirmés par le propriétaire ? Faux tant que la liste reste une hypothèse [H]. */
@@ -165,6 +180,43 @@ const holidayOff = z.strictObject({ year: z.number().int().min(2000).max(2999), 
 
 /** Nombre d'entrées au plus par liste (fermetures, jours travaillés, fériés retirés) : borne de transport. */
 export const WORKCAL_LIST_MAX = 500;
+
+/* ------------------------------------------------------------------ Copie portée par un prêt (CAL-i) ----------- */
+
+/** Longueur au plus du texte `data` d'une ligne de copie (aussi borne CHECK de la migration `workcal.0004_project_copies`). */
+export const LENT_COPY_DATA_MAX = 1_000_000;
+/** Longueur au plus du nom d'une personne de la copie. */
+export const LENT_COPY_NAME_MAX = 500;
+
+const validDay = (d: string): boolean => {
+  if (d < '2000-01-01' || d > '2999-12-31') return false;
+  const t = new Date(`${d}T00:00:00.000Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+};
+const boundedDate = isoDate.refine(validDay, 'Date hors de 2000 à 2999 ou impossible.');
+const copySpan = z.strictObject({ from: boundedDate, to: boundedDate, part });
+const copyRhythm = z.strictObject({ weeks: z.array(z.array(rhythmDay).max(14)).min(1).max(2), anchor: boundedDate.nullable() });
+const copyPeriod = z.strictObject({ from: boundedDate, rhythm: copyRhythm.nullable() });
+
+/**
+ * Ligne « équipe » de la copie : **dates seules** (jamais un compte, un motif, qui ni quand). Schéma strict : un champ inconnu (par exemple un
+ * « motif ») rend la copie illisible (« jours non lus »).
+ */
+export const lentTeamCopySchema = z.strictObject({
+  source: z.enum(['team', 'default']),
+  rhythm: copyRhythm.nullable(),
+  rhythms: z.array(copyPeriod).max(50),
+  closed: z.array(copySpan).max(WORKCAL_LIST_MAX),
+  worked: z.array(copySpan).max(WORKCAL_LIST_MAX),
+  alsaceMoselle: z.boolean(),
+  holidaysOff: z.array(z.strictObject({ year: z.number().int().min(2000).max(2999), key: z.string().min(1).max(64) })).max(WORKCAL_LIST_MAX),
+});
+/** Ligne « personne » de la copie (le nom est dans la colonne `name`). */
+export const lentPersonCopySchema = z.strictObject({
+  rhythms: z.array(copyPeriod).max(50),
+  off: z.array(copySpan).max(WORKCAL_LIST_MAX),
+  worked: z.array(copySpan).max(WORKCAL_LIST_MAX),
+});
 
 export const workcalParams = {
   /** Jours de l'équipe (tout compte) et jours des personnes que ce compte lit ; l'identité de l'appelant (`self`). */

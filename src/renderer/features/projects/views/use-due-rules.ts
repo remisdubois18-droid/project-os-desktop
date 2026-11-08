@@ -56,7 +56,7 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
         blocked = true;
       },
       call,
-      readCalendars: () => loadCalendarsFor(rights.account),
+      readCalendars: () => loadCalendarsFor(rights.account, o.projectId),
       ok,
       solo: rights.account === undefined,
       isLent: async () => isLentFromHere((await call('projectfile.relays', {})) as { projectId: string; role: string; state: string }[], o.projectId),

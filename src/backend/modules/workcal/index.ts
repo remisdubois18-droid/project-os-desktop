@@ -52,6 +52,12 @@ export const workcalModule: BackendModule = {
    * CAL-k : `workcal_team_rhythms` (rythmes datés de l'équipe, migration `workcal.0003_team_rhythms`) est de même portée ; un poste sans cette migration
    * refuse l'opération qui la porte et ne rejoint pas l'équipe tant qu'il n'est pas mis à jour (comme CAL-b).
    */
-  replication: { replicatedTables: [...TABLES] },
-  tableScopes: Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' as const }])),
+  replication: { replicatedTables: [...TABLES], unservedTables: ['workcal_project_copies'] },
+  tableScopes: {
+    ...Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' as const }])),
+    // CAL-i : la copie des jours portée par un prêt est de portée projet directe (le fichier du projet la reprend, F1A). Elle n'est
+    // jamais dans `replicatedTables` (la concordance du poste d'origine différerait) ; condition I1 : `unservedTables` (jamais servie
+    // par le point, vidée dans toute copie de préparation, reportée au réalignement).
+    workcal_project_copies: { kind: 'project' as const, project: { column: 'project_id' } },
+  },
 };
