@@ -82,6 +82,8 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   await expect(teamBar).toHaveAccessibleName(/jours de l’équipe/);
   await expect(claireBar).toHaveAttribute('title', /jours de Claire/);
   await expect(page.getByTestId('timeline-days-sentence')).toContainText('Jours non travaillés : ceux de l’équipe');
+  await page.getByRole('region', { name: 'Planning' }).scrollIntoViewIfNeeded();
+  await page.evaluate(() => (globalThis as unknown as { scrollBy(x: number, y: number): void }).scrollBy(0, 250));
   await shot(page, 'cal-h-01-planning-jours');
   // Réglage au clavier seul : Tab jusqu'au groupe « Échelle du temps » (le choix coché a le focus), flèches jusqu'à « Par semaine » : rien n'est grisé ; retour à « Automatique ».
   const scale = (name: string) => page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name });
