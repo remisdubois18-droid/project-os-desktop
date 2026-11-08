@@ -21,6 +21,26 @@ import {
   spanText,
 } from '../../src/renderer/features/workdays/people-workdays-messages';
 import { personOf, targetOptions } from '../../src/renderer/features/workdays/people-targets';
+import guide04File from '../../docs/guide/04-projets-vues.md?raw';
+import guide13File from '../../docs/guide/13-comptes-equipe.md?raw';
+
+const guide04 = guide04File.replace(/\r\n/g, '\n');
+const guide13 = guide13File.replace(/\r\n/g, '\n').replace(/\n {2}/g, ' ');
+
+describe('CAL-h, à l’intégration : qui voit les jours d’une personne au planning (guides 13 et 04)', () => {
+  it('guide 13, « Qui lit » et « Exception accordée » : tout élément dont elle est nommée responsable ; un compte qui écrit un élément peut y nommer une personne', () => {
+    expect(guide13).not.toContain('et rien d’une personne dont il ne lit aucun élément.');
+    expect(guide13).toContain('sont montrés sur la barre de **tout élément dont elle est nommée responsable**');
+    expect(guide13).toContain('**un compte qui écrit un élément peut y nommer n’importe quelle personne**');
+    expect(guide13).not.toContain('les comptes qui lisent le projet (pendant la période d’un élément dont elle est responsable)');
+    expect(guide13).toContain('Un compte qui écrit un élément peut y nommer une personne et en choisir les dates');
+  });
+  it('guide 04 : un compte limité à un type ou par une règle n’a pas de Planning ; seules les capacités nommées donnent des barres sans hachure', () => {
+    expect(guide04).not.toContain('un compte dont le droit dépend de l\'élément (un type, une règle) ou qui n\'a que des capacités nommées voit les barres **sans hachure**');
+    expect(guide04).toContain('un compte qui n\'a que des capacités nommées voit les barres **sans hachure**');
+    expect(guide04).toContain('n\'a **pas de Planning** pour ce projet');
+  });
+});
 
 const day = (d: string, part: 'day' | 'am' | 'pm' = 'day') => ({ from: d, to: d, part });
 const mon3 = { weeks: [[1, 2, 3].map((d) => ({ day: d, part: 'day' as const }))], anchor: null };
@@ -58,6 +78,10 @@ describe('CAL-c : écran « Mes jours de travail »', () => {
     const out = html(props(v, { draft: draftOf(paul) }));
     expect(out).toContain(COPY_NOTE);
     expect(out).not.toContain('data-testid="workdays-pick"');
+    // CAL-h, limite (h) écrite sans changer le code : tout élément dont la personne est nommée responsable, et un compte qui écrit peut l'y nommer.
+    expect(COPY_NOTE).toContain('copiées sur les ordinateurs de toute l’équipe');
+    expect(COPY_NOTE).toContain('sur la barre de tout élément dont elle est nommée responsable');
+    expect(COPY_NOTE).toContain('Un compte qui écrit un élément peut y nommer une personne, avec les dates de son choix.');
     expect(out).toContain('Jours non travaillés');
     expect(out).toContain('Rythme de la semaine');
     expect(out).toContain('value="2031-03-10"');

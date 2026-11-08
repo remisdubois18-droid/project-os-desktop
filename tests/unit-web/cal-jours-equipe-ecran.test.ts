@@ -18,6 +18,11 @@ import {
   teamProblem,
   toggleHoliday,
 } from '../../src/renderer/features/workdays/workdays-messages';
+import guide04File from '../../docs/guide/04-projets-vues.md?raw';
+import guide13File from '../../docs/guide/13-comptes-equipe.md?raw';
+
+const guide04 = guide04File.replace(/\r\n/g, '\n');
+const guide13 = guide13File.replace(/\r\n/g, '\n');
 
 const baseTeam: WorkcalTeam = { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null };
 const stateOf = (team: WorkcalTeam, admin: boolean): WorkcalState => ({ team, people: [], project: null, withdrawn: [], holidaysConfirmed: true, self: { accountId: admin ? 'adm' : 'lou', name: admin ? 'Camille' : 'Lou', team: true, admin } });
@@ -32,8 +37,19 @@ const html = (p: WorkDaysViewProps) => renderToStaticMarkup(createElement(WorkDa
 
 describe('CAL-d : écran des jours de l’équipe', () => {
   it('la phrase de D-158 est écrite, et dit que les autres nombres suivront', () => {
-    expect(TEAM_PHRASE).toBe('Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance et la charge comptent ces jours ; les autres nombres suivront.');
+    expect(TEAM_PHRASE).toBe('Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, la charge et le planning comptent ces jours ; les autres nombres suivront.');
     expect(html(props(view(baseTeam, true)))).toContain(TEAM_PHRASE);
+  });
+  it('CAL-h, à l’intégration : le guide 13 recopie la phrase de l’équipe et sa « Limite actuelle » dit que le planning compte ces jours', () => {
+    expect(guide13).toContain(`**${TEAM_PHRASE}**`);
+    expect(guide13).not.toContain('le planning ne\nles utilise pas encore');
+    expect(guide13).toMatch(/la \*\*charge\*\*, le \*\*planning\*\* et les \*\*écarts des références\*\* comptent ces jours/);
+  });
+  it('CAL-h, à l’intégration : le guide 04 dit que, sans réglage, le samedi et le dimanche sont grisés, et que le planning compte ces jours', () => {
+    expect(guide04).not.toContain('plus de samedi ni de dimanche d\'office');
+    expect(guide04).toContain('sans réglage, l\'équipe travaille du lundi au vendredi : le samedi et le dimanche sont donc grisés');
+    expect(guide04).not.toContain('le planning et les autres nombres restent comptés en jours du calendrier');
+    expect(guide04).toContain('la charge, le planning et les écarts des références comptent aussi ces jours ; les autres nombres ne les comptent pas encore');
   });
   it('jours de départ dits (rien de réglé) ; lundi à vendredi cochés, samedi et dimanche non', () => {
     const out = html(props(view(baseTeam, true)));

@@ -625,13 +625,14 @@ export class MethodService {
       if (!archived) {
         // Rejeu d'une restauration dont l'effet est déjà là (copie réalignée sur le point : archive retirée, brouillon présent, ligne
         // « restored » au Journal) : rien à écrire, le brouillon restauré est rendu (constat 8). Sans cette ligne, l'archive absente reste une erreur.
+        // Seulement à la même version : une autre restauration du même brouillon archivé, à une autre version, est refusée (R8).
         if (this.s.callInfo().replayed) {
           const done = this.s.db.get<{ entity_id: string }>(
             `SELECT entity_id FROM events WHERE entity_kind = 'method' AND action = 'restored' AND json_extract(data, '$.archiveId') = ? ORDER BY seq DESC LIMIT 1`,
             id,
           );
           const at = done ? done.entity_id.lastIndexOf('@') : -1;
-          if (done && at > 0 && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', done.entity_id.slice(0, at), done.entity_id.slice(at + 1))) {
+          if (done && at > 0 && done.entity_id.slice(at + 1) === version && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', done.entity_id.slice(0, at), done.entity_id.slice(at + 1))) {
             return this.get(done.entity_id.slice(0, at), done.entity_id.slice(at + 1));
           }
         }

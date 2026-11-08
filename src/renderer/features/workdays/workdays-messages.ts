@@ -14,7 +14,7 @@ import { pendingRhythm, rhythmEdited } from './team-rhythm-messages';
 export const TEAM_TITLE = 'Jours de travail de l’équipe';
 export const TEAM_SECTION_ID = 'workdays-team';
 /** Phrase exigée par D-158 : ce que ces jours changent aujourd'hui. */
-export const TEAM_PHRASE = 'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance et la charge comptent ces jours ; les autres nombres suivront.';
+export const TEAM_PHRASE = 'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, la charge et le planning comptent ces jours ; les autres nombres suivront.';
 export const TEAM_READ_ONLY = 'Seul l’Administrateur change les jours de l’équipe : vous les voyez, vous ne pouvez pas les modifier.';
 export const TEAM_DEFAULT_NOTE = 'Personne n’a encore réglé ces jours : l’application compte du lundi au vendredi, avec les jours fériés de métropole.';
 export const TEAM_COPY_NOTE = 'Chaque changement est inscrit au Journal avec ses dates. Les jours d’une personne (rythme, absences) priment pour elle ; une fermeture de l’équipe vaut pour tous, sauf jour noté travaillé.';

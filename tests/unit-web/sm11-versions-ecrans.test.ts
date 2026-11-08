@@ -2,11 +2,13 @@
  * SM-11 — Écrans des versions, preuves unitaires (rendu statique + lecture des sources) : colonne « État » et « Archivée »,
  * « Archiver… » / « Restaurer », section « Brouillons archivés » et sa phrase, fenêtres d'archivage, note de version, clés des
  * brouillons archivés sautées, aucun ancien libellé. Les gestes (clic, clavier, relance) se prouvent à l'e2e (`sm11-versions.spec.ts`).
+ * Relance 2 : l'archivage depuis l'éditeur est aussi prouvé sur l'éditeur rendu (constat 12 dans l'éditeur ; « Enregistrer puis
+ * archiver » quand l'enregistrement échoue ou rencontre un conflit).
  */
-import { createElement } from 'react';
+import { createElement, isValidElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
-import type { ArchivedDraft, MethodVersionSummary } from '../../src/core/contracts/entities';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../src/core/contracts/entities';
 import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { simulateMethod } from '../../src/core/studio/simulation';
 import archiveSource from '../../src/renderer/features/studio/ArchiveDialogs.tsx?raw';
@@ -20,6 +22,106 @@ import studioPageSource from '../../src/renderer/features/studio/StudioPage.tsx?
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
+/**
+ * Éditeur rendu sans document (relance 2) : `DraftEditor` est appelé comme une fonction et ses crochets React (état,
+ * références, effets) sont tenus ici le temps de cet appel seulement ; hors de lui, les crochets réels servent les rendus
+ * statiques des autres essais. Les enfants (fenêtres, boutons) restent des éléments : on lit leurs propriétés et on
+ * déclenche leurs gestes. Les appels au noyau passent par `fake.handlers`.
+ */
+const fake = vi.hoisted(() => {
+  type Slot = { has: boolean; value: unknown; deps?: readonly unknown[] | undefined; cleanup?: unknown };
+  const changed = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) => !a || !b || a.length !== b.length || a.some((x, i) => !Object.is(x, b[i]));
+  const f = {
+    on: false,
+    slots: [] as Slot[],
+    i: 0,
+    effects: [] as (() => void)[],
+    toasts: [] as string[],
+    calls: [] as { method: string; params: unknown }[],
+    handlers: {} as Record<string, (params: Record<string, unknown>) => Promise<unknown>>,
+    slot(): Slot {
+      const s = (f.slots[f.i] ??= { has: false, value: undefined });
+      f.i += 1;
+      return s;
+    },
+    useState(init: unknown): [unknown, (v: unknown) => void] {
+      const s = f.slot();
+      if (!s.has) {
+        s.has = true;
+        const setter = (v: unknown) => {
+          (s.value as [unknown, unknown])[0] = typeof v === 'function' ? (v as (p: unknown) => unknown)((s.value as [unknown])[0]) : v;
+        };
+        s.value = [typeof init === 'function' ? (init as () => unknown)() : init, setter];
+      }
+      const [value, setter] = s.value as [unknown, (v: unknown) => void];
+      return [value, setter];
+    },
+    useRef(init: unknown) {
+      const s = f.slot();
+      if (!s.has) {
+        s.has = true;
+        s.value = { current: init };
+      }
+      return s.value;
+    },
+    useMemo(make: () => unknown, deps?: readonly unknown[]) {
+      const s = f.slot();
+      if (!s.has || changed(s.deps, deps)) {
+        s.has = true;
+        s.value = make();
+        s.deps = deps;
+      }
+      return s.value;
+    },
+    useCallback(fn: unknown, deps?: readonly unknown[]) {
+      return f.useMemo(() => fn, deps);
+    },
+    useEffect(run: () => unknown, deps?: readonly unknown[]) {
+      const s = f.slot();
+      if (s.has && !changed(s.deps, deps)) return;
+      s.has = true;
+      s.deps = deps;
+      f.effects.push(() => {
+        if (typeof s.cleanup === 'function') (s.cleanup as () => void)();
+        s.cleanup = run();
+      });
+    },
+    /** Aucun fournisseur autour de l'éditeur rendu seul : la navigation est absente (rendu isolé). */
+    useContext: () => null,
+    /** Démontage : chaque effet est nettoyé (délai de validation compris). */
+    unmount() {
+      for (const s of f.slots) if (typeof s.cleanup === 'function') (s.cleanup as () => void)();
+      f.slots = [];
+      f.effects = [];
+    },
+    call(method: string, params?: unknown): Promise<unknown> {
+      f.calls.push({ method, params });
+      const handler = f.handlers[method];
+      return handler ? handler((params ?? {}) as Record<string, unknown>) : Promise.reject(new Error(`appel non prévu : ${method}`));
+    },
+  };
+  return f;
+});
+
+vi.mock('react', async (orig) => {
+  const real = await orig<typeof import('react')>();
+  const either = (name: 'useState' | 'useRef' | 'useMemo' | 'useCallback' | 'useEffect' | 'useContext') => {
+    const theirs = real[name] as unknown as (...a: unknown[]) => unknown;
+    const mine = fake[name] as unknown as (...a: unknown[]) => unknown;
+    return (...a: unknown[]) => (fake.on ? mine(...a) : theirs(...a));
+  };
+  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext') };
+});
+vi.mock('../../src/renderer/components/toast', async (orig) => {
+  const real = await orig<typeof import('../../src/renderer/components/toast')>();
+  const toast = { success: (m: string) => void fake.toasts.push(m), error: (m: string) => void fake.toasts.push(m), info: (m: string) => void fake.toasts.push(m) };
+  return { ...real, useToast: () => (fake.on ? toast : real.useToast()) };
+});
+vi.mock('../../src/renderer/api/client', async (orig) => {
+  const real = await orig<typeof import('../../src/renderer/api/client')>();
+  return { ...real, call: (method: string, params?: unknown) => fake.call(method, params), callFor: (_account: unknown, method: string, params?: unknown) => fake.call(method, params), onAppEvent: () => () => undefined };
+});
+
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const archive = await import('../../src/renderer/features/studio/ArchiveDialogs');
 const { versionAuthorship } = await import('../../src/renderer/features/studio/MethodViewer');
@@ -27,6 +129,84 @@ const { PublishDialog } = await import('../../src/renderer/features/studio/Publi
 const { uniqueMethodKey } = await import('../../src/renderer/features/studio/CreateDialogs');
 const { STATUS_LABELS } = await import('../../src/renderer/features/studio/labels');
 const words = await import('../../src/renderer/features/studio/mots-methodes');
+const { DraftEditor } = await import('../../src/renderer/features/studio/DraftEditor');
+const { PhaseTimeline } = await import('../../src/renderer/features/studio/PhaseTimeline');
+const { TrialPanel } = await import('../../src/renderer/features/studio/TrialPanel');
+const { Button, Modal } = await import('../../src/renderer/components/ui');
+const { ApiError } = await import('../../src/renderer/api/client');
+
+type El = { type: unknown; props: Record<string, unknown> };
+/** Tous les éléments de l'arbre rendu (enfants et propriétés qui portent des éléments, comme le pied d'une fenêtre). */
+const findAll = (node: unknown, keep: (e: El) => boolean, out: El[] = []): El[] => {
+  if (Array.isArray(node)) for (const n of node) findAll(n, keep, out);
+  else if (isValidElement(node)) {
+    const el = node as unknown as El;
+    if (keep(el)) out.push(el);
+    for (const v of Object.values(el.props)) findAll(v, keep, out);
+  }
+  return out;
+};
+const archiveDialogOf = (tree: El) => findAll(tree, (e) => e.type === archive.ArchiveDraftDialog)[0];
+const conflictDialogOf = (tree: El) => findAll(tree, (e) => e.type === Modal && e.props.title === 'Brouillon modifié ailleurs')[0];
+const press = (tree: El, label: string) => {
+  const button = findAll(tree, (e) => e.type === Button && e.props.children === label)[0];
+  expect(button, `bouton « ${label} »`).toBeDefined();
+  (button!.props.onClick as () => void)();
+};
+
+const editorRecord = (over: Partial<MethodVersionRecord> = {}): MethodVersionRecord =>
+  ({ ...summary({ key: 'user.essai', version: '1.0.0', status: 'draft', publishedAt: null, name: 'Essai' }), definition: structuredClone(simpleMethod_1_6_0), checksum: 'empreinte-lue', methodUid: 'uid-essai', ...over }) as MethodVersionRecord;
+let leftEditor = 0;
+/** Un rendu de l'éditeur, puis ses effets (comme React après l'affichage). */
+const renderEditor = (): El => {
+  fake.i = 0;
+  fake.on = true;
+  let tree: El;
+  try {
+    tree = DraftEditor({ methodKey: 'user.essai', version: '1.0.0', onBack: () => void (leftEditor += 1), onPublished: () => undefined }) as unknown as El;
+  } finally {
+    fake.on = false;
+  }
+  for (const run of fake.effects.splice(0)) run();
+  return tree;
+};
+/** Laisse aboutir les appels en cours, en rendant l'éditeur après chacun ; chaque rendu passe par `seen`. */
+const settle = async (seen: (tree: El) => void = () => undefined): Promise<El> => {
+  let tree = renderEditor();
+  seen(tree);
+  for (let n = 0; n < 12; n++) {
+    await new Promise((r) => setTimeout(r, 0));
+    tree = renderEditor();
+    seen(tree);
+  }
+  return tree;
+};
+const called = (method: string) => fake.calls.filter((c) => c.method === method);
+/** Ouvre l'éditeur sur un brouillon lu, modifie le brouillon (une étape ajoutée à la frise) et ouvre « Archiver ce brouillon… ». */
+const openDirtyArchiveDialog = async (): Promise<El> => {
+  let tree = await settle();
+  expect(findAll(tree, (e) => e.type === PhaseTimeline), 'éditeur chargé').toHaveLength(1);
+  (findAll(tree, (e) => e.type === PhaseTimeline)[0]!.props.onAdd as () => void)();
+  tree = renderEditor();
+  press(tree, words.ABANDON_LABEL);
+  return renderEditor();
+};
+
+beforeEach(() => {
+  fake.unmount();
+  fake.calls = [];
+  fake.toasts = [];
+  leftEditor = 0;
+  fake.handlers = {
+    'access.status': async () => ({ team: false, currentAccount: null }),
+    'methods.get': async () => editorRecord(),
+    'methods.list': async () => [],
+    'methods.validate': async () => ({ issues: [] }),
+    'methods.updateDraft': async (p) => editorRecord({ definition: p.definition as MethodVersionRecord['definition'], checksum: 'empreinte-enregistree' }),
+    'methods.archiveDraft': async () => editorRecord(),
+  };
+});
+afterEach(() => fake.unmount());
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const flat = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
@@ -177,6 +357,94 @@ describe('relance 1 — archiver un brouillon modifié (constat 12)', () => {
   });
   it('l’éditeur n’archive jamais en silence depuis l’essai quand le brouillon est modifié (lecture du source)', () => {
     expect(draftEditorSource).toMatch(/onAbandon=\{\(\) => \{[^}]*dirty[^}]*setArchiving\(true\)/s);
+  });
+});
+
+describe('relance 2 — la correction du constat 12 dans l’éditeur lui-même (éditeur rendu)', () => {
+  it('brouillon non modifié : « Archiver ce brouillon… » ouvre la fenêtre sans phrase ni « Enregistrer puis archiver »', async () => {
+    let tree = await settle();
+    press(tree, words.ABANDON_LABEL);
+    tree = renderEditor();
+    const dialog = archiveDialogOf(tree);
+    expect(dialog, 'fenêtre d’archivage').toBeDefined();
+    expect(dialog!.props.unsaved).toBeFalsy();
+  });
+  it('brouillon modifié : la fenêtre ouverte par l’éditeur le dit et propose « Enregistrer puis archiver »', async () => {
+    const dialog = archiveDialogOf(await openDirtyArchiveDialog());
+    expect(dialog, 'fenêtre d’archivage').toBeDefined();
+    expect(dialog!.props.unsaved).toBe(true);
+    expect(typeof dialog!.props.onSaveAndConfirm).toBe('function');
+  });
+  it('« Archiver le brouillon » sur un brouillon modifié archive la dernière version enregistrée, celle que l’écran a lue', async () => {
+    const dialog = archiveDialogOf(await openDirtyArchiveDialog());
+    (dialog!.props.onConfirm as (reason: string) => void)('');
+    await settle();
+    expect(called('methods.updateDraft')).toHaveLength(0);
+    expect(called('methods.archiveDraft').map((c) => (c.params as { checksum: string }).checksum)).toEqual(['empreinte-lue']);
+  });
+  it('« Enregistrer puis archiver » enregistre d’abord, puis archive l’état enregistré (son empreinte), et revient aux méthodes', async () => {
+    const dialog = archiveDialogOf(await openDirtyArchiveDialog());
+    (dialog!.props.onSaveAndConfirm as (reason: string) => void)('fin de l’essai');
+    await settle();
+    expect(fake.calls.map((c) => c.method).filter((m) => m === 'methods.updateDraft' || m === 'methods.archiveDraft')).toEqual(['methods.updateDraft', 'methods.archiveDraft']);
+    expect(called('methods.archiveDraft')[0]!.params).toMatchObject({ checksum: 'empreinte-enregistree', reason: 'fin de l’essai' });
+    expect(leftEditor).toBe(1);
+  });
+  it('depuis l’essai, brouillon modifié : l’essai se ferme et la fenêtre d’archivage s’ouvre, sans rien archiver', async () => {
+    let tree = await settle();
+    (findAll(tree, (e) => e.type === PhaseTimeline)[0]!.props.onAdd as () => void)();
+    tree = renderEditor();
+    press(tree, words.TRY_LABEL);
+    tree = renderEditor();
+    const trial = findAll(tree, (e) => e.type === TrialPanel)[0];
+    expect(trial, 'essai ouvert').toBeDefined();
+    (trial!.props.onAbandon as () => void)();
+    tree = await settle();
+    expect(findAll(tree, (e) => e.type === TrialPanel)).toHaveLength(0);
+    expect(archiveDialogOf(tree)?.props.unsaved).toBe(true);
+    expect(called('methods.archiveDraft')).toHaveLength(0);
+  });
+});
+
+describe('relance 2 — « Enregistrer puis archiver » quand l’enregistrement échoue', () => {
+  it('enregistrement refusé : la fenêtre d’archivage reste ouverte, dit que l’enregistrement a échoué et que rien n’est archivé ; aucun archivage', async () => {
+    fake.handlers['methods.updateDraft'] = async () => {
+      throw new ApiError('VALIDATION', 'Le nom de la méthode est vide.');
+    };
+    const dialog = archiveDialogOf(await openDirtyArchiveDialog());
+    (dialog!.props.onSaveAndConfirm as (reason: string) => void)('');
+    const tree = await settle();
+    expect(called('methods.updateDraft')).toHaveLength(1);
+    expect(called('methods.archiveDraft')).toHaveLength(0);
+    const after = archiveDialogOf(tree);
+    expect(after, 'la fenêtre reste ouverte').toBeDefined();
+    const message = (after!.props.error as { message: string } | null)?.message ?? '';
+    expect(message, 'la fenêtre dit l’échec').toContain('Le brouillon n’a pas pu être enregistré : il n’est pas archivé.');
+    expect(message).toContain('Le nom de la méthode est vide.');
+    expect(leftEditor).toBe(0);
+  });
+  it('conflit : la fenêtre d’archivage se ferme avant que « Brouillon modifié ailleurs » s’ouvre ; jamais les deux à la fois ; aucun archivage', async () => {
+    fake.handlers['methods.updateDraft'] = async () => {
+      throw new ApiError('CONFLICT', 'Le brouillon a été modifié ailleurs.');
+    };
+    const dialog = archiveDialogOf(await openDirtyArchiveDialog());
+    let reread: (r: MethodVersionRecord) => void = () => undefined;
+    fake.handlers['methods.get'] = () => new Promise((resolve) => (reread = resolve));
+    (dialog!.props.onSaveAndConfirm as (reason: string) => void)('');
+    let both = 0;
+    const seen = (t: El) => void (archiveDialogOf(t) && conflictDialogOf(t) && (both += 1));
+    let tree = await settle(seen);
+    // Relecture de la version enregistrée ailleurs en cours : la fenêtre d'archivage est déjà fermée.
+    expect(called('methods.get').length).toBeGreaterThan(1);
+    expect(archiveDialogOf(tree), 'fenêtre d’archivage fermée avant le choix').toBeUndefined();
+    expect(conflictDialogOf(tree)).toBeUndefined();
+    reread(editorRecord({ checksum: 'empreinte-ailleurs' }));
+    tree = await settle(seen);
+    expect(conflictDialogOf(tree), 'choix « Brouillon modifié ailleurs »').toBeDefined();
+    expect(archiveDialogOf(tree)).toBeUndefined();
+    expect(both, 'rendus montrant les deux fenêtres l’une sous l’autre').toBe(0);
+    expect(called('methods.archiveDraft')).toHaveLength(0);
+    expect(leftEditor).toBe(0);
   });
 });
 

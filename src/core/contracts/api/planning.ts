@@ -12,6 +12,7 @@
  * - droits : cible `{ projectId }` seule ; un compte qui ne lit pas tout l'espace ne reçoit que les lignes des éléments qu'il lit (filtre d'`access/service.ts`).
  */
 import { z } from 'zod';
+import { isIsoDate } from '../../domain/dates';
 import { idSchema, type ModuleApi } from './common';
 import type { WorkcalOrigin, WorkcalPart } from './workcal';
 
@@ -54,7 +55,16 @@ export interface PlanningDays {
 /** Fenêtre au plus de 1 200 jours : l'échelle « par jour » dessine au plus 1 153 jours (30 000 px ÷ 26 px). */
 export const PLANNING_WINDOW_MAX_DAYS = 1200;
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
+const DATE_FORM = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * Date AAAA-MM-JJ qui existe, jugée par le même contrôle que le noyau (`isIsoDate` de `domain/dates.ts`, celui de `planningDays` et de `workdays.ts`) : un 30 février
+ * ou une année 0000 à 0099 est refusé ici (VALIDATION, phrase simple), jamais laissé au noyau qui lèverait une `RangeError` rendue en erreur interne. Une date
+ * existante hors de 2000 à 2999 reste lue, sans jour grisé (`nonWorkingSpans`), comme avant.
+ */
+const isoDate = z
+  .string()
+  .regex(DATE_FORM, 'Date attendue au format AAAA-MM-JJ.')
+  .refine((s) => !DATE_FORM.test(s) || isIsoDate(s), 'Cette date n’existe pas au calendrier, ou elle précède l’an 100.');
 const dayNumber = (iso: string): number => Math.floor(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000);
 
 export const planningParams = {
@@ -65,6 +75,7 @@ export const planningParams = {
   'planning.workdays': z
     .strictObject({ projectId: idSchema, viewKey: z.string().min(1).max(200), from: isoDate, to: isoDate })
     .superRefine((p, ctx) => {
+      if (!isIsoDate(p.from) || !isIsoDate(p.to)) return; // déjà refusée par le champ
       const days = dayNumber(p.to) - dayNumber(p.from) + 1;
       if (!(days >= 1)) ctx.addIssue({ code: 'custom', path: ['to'], message: 'La fin de la fenêtre précède son début.' });
       else if (days > PLANNING_WINDOW_MAX_DAYS) ctx.addIssue({ code: 'custom', path: ['to'], message: `La fenêtre dépasse ${PLANNING_WINDOW_MAX_DAYS} jours.` });

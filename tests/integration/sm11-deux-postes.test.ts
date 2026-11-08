@@ -286,4 +286,46 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
     expect(state(loserPoste)[0]!.method_uid).toBe(loserUid);
     expect(state(loserPoste)[0]!.description).not.toBe(winner.description);
   }, 300_000);
+
+  it('R8 — deux postes restaurent le même brouillon archivé à deux versions différentes : la seconde est refusée au point, jamais déclarée appliquée sans rien écrire', async () => {
+    const w = await world();
+    const v1 = await w.a.call('methods.createDraft', { name: 'Méthode K' });
+    await w.a.call('methods.publish', { key: v1.key, version: '1.0.0' });
+    const d1 = await w.a.call('methods.createDraft', { from: { key: v1.key, version: '1.0.0' } });
+    const d1def = structuredClone(d1.definition);
+    d1def.description = 'Ancien brouillon 1.1.0';
+    const d1b = await w.a.call('methods.updateDraft', { key: v1.key, version: d1.version, definition: d1def });
+    const x = await w.a.call('methods.archiveDraft', { key: v1.key, version: d1.version, checksum: d1b.checksum, methodUid: d1b.methodUid! });
+    const d2 = await w.a.call('methods.createDraft', { from: { key: v1.key, version: '1.0.0' } });
+    expect(d2.version).toBe('1.1.0');
+    await settle(w);
+    // B archive le brouillon 1.1.0 courant puis restaure l'ancien à la place libérée chez lui : 1.1.0.
+    const d2b = await w.b.call('methods.get', { key: v1.key, version: '1.1.0' });
+    await w.b.call('methods.archiveDraft', { key: v1.key, version: '1.1.0', checksum: d2b.checksum, methodUid: d2b.methodUid! });
+    const lb = (await w.b.call('methods.archivedDrafts', { key: v1.key })).find((d) => d.id === x.id)!;
+    expect(lb.restoreAs).toBe('1.1.0');
+    await w.b.call('methods.restoreDraft', { id: x.id, version: lb.restoreAs });
+    // A restaure le même brouillon archivé (1.1.0 est prise chez lui : 1.2.0) et se synchronise le premier.
+    const la = (await w.a.call('methods.archivedDrafts', { key: v1.key })).find((d) => d.id === x.id)!;
+    expect(la.restoreAs).toBe('1.2.0');
+    await w.a.call('methods.restoreDraft', { id: x.id, version: la.restoreAs });
+    await sync(w.a);
+    await sync(w.b);
+    await settle(w);
+    const vue = (p: BackendApp) => all<{ version: string; status: string; d: string }>(p, `SELECT version, status, json_extract(definition, '$.description') AS d FROM method_versions WHERE method_key = ? ORDER BY version`, v1.key);
+    // La restauration de B (autre version que celle déjà faite au point) n'est pas un rejeu de la même opération : refusée, et B le sait.
+    const opB = all<{ state: string; error: string | null }>(w.b, `SELECT state, error FROM sync_ops WHERE method = 'methods.restoreDraft'`);
+    expect(opB, JSON.stringify(opB)).toHaveLength(1);
+    expect(opB[0]!.state, JSON.stringify(opB[0])).toBe('refused');
+    expect(JSON.parse(opB[0]!.error!).code).toBe('NOT_FOUND');
+    // Le point n'a qu'une restauration, celle de A (1.2.0) ; A concorde avec lui.
+    expect(vue(w.point)).toEqual([
+      { version: '1.0.0', status: 'published', d: '' },
+      { version: '1.2.0', status: 'draft', d: 'Ancien brouillon 1.1.0' },
+    ]);
+    expect(vue(w.a)).toEqual(vue(w.point));
+    expect(all(w.point, `SELECT 1 FROM events WHERE entity_kind = 'method' AND action = 'restored' AND json_extract(data, '$.archiveId') = ?`, x.id)).toHaveLength(1);
+    // eslint-disable-next-line no-console
+    console.log('CONSTAT SM-11 R8', JSON.stringify({ opB: opB[0], B: vue(w.b), point: vue(w.point) }));
+  }, 300_000);
 });
