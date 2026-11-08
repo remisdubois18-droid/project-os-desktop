@@ -19,6 +19,8 @@ import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { BUTTON_MAX_CARDS_CREATED } from '../../../../core/domain/automation-limits';
 import {
   DUE_DAYS_UNREAD,
+  assigneeUnsetNote,
+  DUE_NO_FIELD,
   dueCountedNote,
   dueInWorkdays,
   dueNonWorkdayNote,
@@ -39,6 +41,7 @@ import {
   type RunEffects,
   type Step,
 } from '../../../../core/domain/automation-steps';
+import { dueKeyOf } from '../../../../core/domain/automation-dates';
 import { findType } from '../../../../core/domain/method-model';
 import { calendarFor, normalizeName, sameName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
@@ -120,7 +123,7 @@ export interface DueDaysRead {
 const originOf = (r: ResolvedCalendar): string => (r.origin === 'person' ? `jours de ${r.person ?? ''}` : r.origin === 'project' ? 'jours du projet' : 'jours de l’équipe');
 
 /**
- * Jours à compter pour une personne (Q1 : la personne nommée responsable, sinon l'équipe ; le rythme en vigueur est celui d'aujourd'hui, Demande 21). **L'écran ne devine
+ * Jours à compter pour une personne (Q1 : la personne nommée responsable, sinon l'équipe ; chaque jour compté prend le rythme en vigueur ce jour-là, CAL-r). **L'écran ne devine
  * jamais** (PD-4) : jours non lus (`read` nul), ou carte d'une autre personne pour un compte qui ne lit pas les jours de tout l'espace → `{ ok: false, why }`, et l'échéance n'est pas
  * posée. Un compte limité compte avec ses propres jours (ligne à son compte, ou son nom) et, sans personne nommée, avec ceux de l'équipe, que tout compte lit.
  */
@@ -183,11 +186,13 @@ export function columnOf(ctx: ButtonContext, itemId: string): string | null {
   return at !== undefined && ctx.columns.some((c) => c.id === at) ? at : ctx.intakeId;
 }
 
-const roleKey = (ctx: ButtonContext, typeKey: string, role: 'due' | 'assignee'): string | null => findType(ctx.def, typeKey)?.roles?.[role] ?? null;
+const roleKey = (ctx: ButtonContext, typeKey: string, role: 'assignee'): string | null => findType(ctx.def, typeKey)?.roles?.[role] ?? null;
+/** Champ d'échéance d'un type, lu comme les règles, les répétitions et l'échéance qui se répète : rôle « échéance », sinon rôle « date » (« Tableau libre »). */
+const dueKeyFor = (ctx: ButtonContext, typeKey: string): string | null => dueKeyOf(findType(ctx.def, typeKey));
 
 export function planCard(ctx: ButtonContext, item: Item): PlanCard {
   const type = findType(ctx.def, item.typeKey);
-  const due = roleKey(ctx, item.typeKey, 'due');
+  const due = dueKeyFor(ctx, item.typeKey);
   const assignee = roleKey(ctx, item.typeKey, 'assignee');
   const dueValue = due ? item.fields[due] : null;
   const who = assignee ? item.fields[assignee] : null;
@@ -206,6 +211,8 @@ export function planCard(ctx: ButtonContext, item: Item): PlanCard {
     labelNames: ctx.labels.filter((l) => labelIds.has(l.id)).map((l) => l.name),
     due: typeof dueValue === 'string' ? dueValue : null,
     assignee: typeof who === 'string' && who !== '' ? who : null,
+    hasDue: due !== null,
+    hasAssignee: assignee !== null,
   };
 }
 
@@ -220,7 +227,7 @@ export const planState = (ctx: ButtonContext): PlanState => ({
   columns: ctx.columns,
   labelNames: ctx.labels.map((l) => l.name),
   me: ctx.me,
-  templates: ctx.templates.map((t) => ({ id: t.id, title: t.title, usable: t.usable, archived: t.archivedAt !== null, assignee: templateAssignee(ctx, t) })),
+  templates: ctx.templates.map((t) => ({ id: t.id, title: t.title, usable: t.usable, archived: t.archivedAt !== null, assignee: templateAssignee(ctx, t), hasDue: dueKeyFor(ctx, t.typeKey) !== null, hasAssignee: roleKey(ctx, t.typeKey, 'assignee') !== null })),
   ...(ctx.dueDays ? { dueDays: ctx.dueDays } : {}),
 });
 
@@ -281,8 +288,12 @@ async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: St
       return { kind: 'label', before: has, after: !has, labelId: label.id };
     }
     case 'due': {
-      const key = roleKey(ctx, item.typeKey, 'due');
-      if (!key) return null;
+      const key = dueKeyFor(ctx, item.typeKey);
+      if (!key) {
+        // Aucun champ où l'écrire : rien n'est écrit, et la phrase le dit (l'aperçu ne l'a pas annoncée).
+        if (step.days !== null) notes.push(dueUnsetNote(item.ref, DUE_NO_FIELD));
+        return null;
+      }
       const fresh = await freshItem(call, item.id);
       const now = fresh.fields[key];
       const before = typeof now === 'string' ? now : null;
@@ -308,7 +319,10 @@ async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: St
     }
     case 'assignee': {
       const key = roleKey(ctx, item.typeKey, 'assignee');
-      if (!key) return null;
+      if (!key) {
+        notes.push(assigneeUnsetNote(item.ref));
+        return null;
+      }
       const to = step.who === 'me' ? ctx.me : step.who === 'none' ? null : (step.name ?? null);
       const fresh = await freshItem(call, item.id);
       const now = fresh.fields[key];
