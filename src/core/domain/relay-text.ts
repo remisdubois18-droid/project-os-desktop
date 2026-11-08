@@ -17,17 +17,32 @@ export function formatRelayDay(day: string): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : day;
 }
 
-/** Échéance dite avec des mots, jamais la couleur seule. */
+/** Mots de l'origine des jours comptés (les mêmes que pour les boutons, la charge et le planning) ; apostrophe typographique (U+2019). */
+const DAY_ORIGIN_WORDS: Record<NonNullable<RelayDue['origin']>, string> = {
+  team: 'jours de l’équipe',
+  project: 'jours du projet',
+  default: 'lundi à vendredi, jours de départ',
+};
+
+/**
+ * Échéance dite avec des mots, jamais la couleur seule (CAL-j, D-136 Q4 (a)). Compte en jours de travail : « En retard » seul tant qu'aucun jour de travail n'est passé,
+ * « En retard de 2 jours de travail (jours de l’équipe) » ensuite ; jours du calendrier (jours non lus, date hors de 2000 à 2999) : « (jours du calendrier) » ; sans
+ * calendrier passé, la phrase d'avant. La date n'est jamais déplacée : quand elle tombe un jour non travaillé, la phrase le dit.
+ */
 export function dueText(due: RelayDue, until: string | null): string {
+  const where = due.origin ? ` (${DAY_ORIGIN_WORDS[due.origin]})` : '';
+  const off = due.off ? ` : tombe un jour non travaillé${where}` : '';
   switch (due.state) {
     case 'none':
       return '';
     case 'today':
-      return 'À rendre aujourd’hui';
+      return `À rendre aujourd’hui${off}`;
     case 'overdue':
+      if (due.counted === 'workdays') return due.days === 0 ? 'En retard' : `En retard de ${plural(due.days, 'jour de travail', 'jours de travail')}${where}`;
+      if (due.counted === 'calendar') return `En retard de ${plural(due.days, 'jour', 'jours')} (jours du calendrier)`;
       return `En retard de ${plural(due.days, 'jour', 'jours')}`;
     default:
-      return `À rendre le ${formatRelayDay(until ?? '')}`;
+      return `À rendre le ${formatRelayDay(until ?? '')}${off}`;
   }
 }
 
