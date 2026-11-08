@@ -22,6 +22,7 @@ vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, get
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const archive = await import('../../src/renderer/features/studio/ArchiveDialogs');
+const { versionAuthorship } = await import('../../src/renderer/features/studio/MethodViewer');
 const { PublishDialog } = await import('../../src/renderer/features/studio/PublishDialog');
 const { uniqueMethodKey } = await import('../../src/renderer/features/studio/CreateDialogs');
 const { STATUS_LABELS } = await import('../../src/renderer/features/studio/labels');
@@ -147,6 +148,35 @@ describe('page d’une version et fenêtre de publication', () => {
     expect(words.PUBLISH_TEXT).not.toMatch(/supprimée|mettre de côté/);
     expect(publishDialogSource).toMatch(/onConfirm\(releaseNote\.trim\(\)\)/);
     expect(draftEditorSource).toMatch(/\.\.\.\(releaseNote \? \{ releaseNote \} : \{\}\)/);
+  });
+});
+
+describe('relance 1 — auteur d’une version importée (constat 11)', () => {
+  const rec = (over: Record<string, unknown>) =>
+    ({ key: 'user.x', version: '1.0.0', status: 'published', origin: 'user', createdAt: '2026-11-08T10:00:00.000Z', createdBy: 'Camille', publishedAt: '2026-11-08T10:00:00.000Z', publishedBy: 'Camille', ...over }) as never;
+  it('une version importée ou prête à l’emploi ne nomme jamais la personne qui l’a importée ; une version publiée ici garde « Publiée le … par … »', () => {
+    const imported = versionAuthorship(rec({ origin: 'imported' }));
+    expect(imported).toMatch(/^Ajoutée à cet espace le /);
+    expect(imported).not.toContain('Camille');
+    expect(imported).not.toContain('Publiée');
+    expect(versionAuthorship(rec({ origin: 'user' }))).toMatch(/^Publiée le .* par Camille$/);
+    expect(versionAuthorship(rec({ origin: 'builtin' }))).toBe('Fournie avec Project OS');
+  });
+});
+
+describe('relance 1 — archiver un brouillon modifié (constat 12)', () => {
+  it('modifications non enregistrées : la fenêtre le dit, propose d’enregistrer d’abord ; sinon ni phrase ni bouton', () => {
+    const base = { name: 'Essai', version: '1.0.0', busy: false, error: null, onConfirm: () => undefined, onClose: () => undefined };
+    const dirty = plain(renderToStaticMarkup(createElement(archive.ArchiveDraftDialog, { ...base, unsaved: true, onSaveAndConfirm: () => undefined })));
+    expect(dirty).toContain('modifications non enregistrées ne seront pas gardées');
+    expect(dirty).toContain('Enregistrer puis archiver');
+    const clean = plain(renderToStaticMarkup(createElement(archive.ArchiveDraftDialog, { ...base, unsaved: false })));
+    expect(clean).not.toContain('non enregistrées');
+    expect(clean).not.toContain('Enregistrer puis archiver');
+    expect(clean).toContain('Archiver le brouillon');
+  });
+  it('l’éditeur n’archive jamais en silence depuis l’essai quand le brouillon est modifié (lecture du source)', () => {
+    expect(draftEditorSource).toMatch(/onAbandon=\{\(\) => \{[^}]*dirty[^}]*setArchiving\(true\)/s);
   });
 });
 
