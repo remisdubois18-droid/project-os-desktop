@@ -183,9 +183,10 @@ describe('périodes et répartition', () => {
     expect(periodsBetween('month', '2026-11-15', '2027-01-02').map((p) => p.key)).toEqual(['2026-11', '2026-12', '2027-01']);
   });
 
-  it('répartit au prorata des jours calendaires ; une seule date : tout dans sa période', () => {
-    // Du jeudi 08/10 au mercredi 14/10 : 4 jours semaine 1, 3 jours semaine 2.
-    expect(Object.fromEntries(distributeLoad('week', 7, '2026-10-08', '2026-10-14'))).toEqual({ '2026-10-05': 4, '2026-10-12': 3 });
+  it('répartit au prorata des jours (calendaires avec `null`, de travail sans paramètre : CAL-g, D-132) ; une seule date : tout dans sa période', () => {
+    // Du jeudi 08/10 au mercredi 14/10 : 4 jours semaine 1, 3 jours semaine 2 (jours du calendrier, `null`) ; en jours de travail (départ) 2 et 3 sur 5.
+    expect(Object.fromEntries(distributeLoad('week', 7, '2026-10-08', '2026-10-14', null))).toEqual({ '2026-10-05': 4, '2026-10-12': 3 });
+    expect(Object.fromEntries(distributeLoad('week', 7, '2026-10-08', '2026-10-14'))).toEqual({ '2026-10-05': 2.8, '2026-10-12': 4.2 });
     expect(Object.fromEntries(distributeLoad('week', 3, null, '2026-10-14'))).toEqual({ '2026-10-12': 3 });
     expect(Object.fromEntries(distributeLoad('week', 3, '2026-10-14', null))).toEqual({ '2026-10-12': 3 });
     expect(Object.fromEntries(distributeLoad('week', 3, '2026-10-20', '2026-10-14'))).toEqual({ '2026-10-12': 3 });
@@ -206,7 +207,8 @@ describe('charge par ressource', () => {
   ].map((a, i) => ({ ...a, ref: `A-${i + 1}` }));
 
   it('agrège par ressource et période, signale la surcharge au-delà de la capacité', () => {
-    const w = computeWorkload(def, state, actions, { Alice: 5, Carole: 3 });
+    // CAL-g : `null` = jours du calendrier, la règle d'origine de cet essai (la répartition en jours de travail est essayée dans `cal-charge-jours`).
+    const w = computeWorkload(def, state, actions, { Alice: 5, Carole: 3 }, null);
     expect(w.periods.map((p) => p.key)).toEqual(['2026-10-05', '2026-10-12', '2026-10-19']);
     const alice = w.resources.find((r) => r.resource === 'Alice')!;
     expect(alice.cells.map((c) => [c.load, c.overload])).toEqual([
