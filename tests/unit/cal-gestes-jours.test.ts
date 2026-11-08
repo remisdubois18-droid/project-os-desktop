@@ -182,3 +182,68 @@ describe('CAL-f — carte qui se répète : « N jours de travail après » le j
     expect(dueOfOccurrence({ dueOffset: 0 }, WED, null)).toEqual({ due: null, why: DUE_DAYS_UNREAD });
   });
 });
+
+/* ------------------------------------------------------------------------------------------------ Relance 1 (D-166) */
+
+describe('CAL-f relance 1 — constat 3 : la raison d’une échéance non posée n’est jamais perdue', () => {
+  const unread: DueDaysOf = () => ({ ok: false, why: 'les jours de travail de Paul ne se lisent pas depuis ce compte' });
+  const MOVE_DONE = { kind: 'move', column: COL };
+  it('un autre geste déjà sans effet ne cache pas la raison : toutes les raisons, jointes par « ; », dans l’ordre des gestes', () => {
+    const plan = lines(board([MOVE_DONE, { kind: 'due', days: 3 }]), [card({ assignee: 'Paul' })], base({ dueDays: unread }));
+    expect(plan.willDo).toEqual([]);
+    expect(plan.notTouched[0]!.why).toBe('déplacer : déjà dans « À faire » ; échéance non posée : les jours de travail de Paul ne se lisent pas depuis ce compte');
+  });
+  it('une seule raison : le texte d’avant, inchangé', () => {
+    const plan = lines(board([MOVE_DONE]), [card()], base());
+    expect(plan.notTouched[0]!.why).toBe('déplacer : déjà dans « À faire »');
+  });
+});
+
+describe('CAL-f relance 1 — constat 2 : l’aperçu n’annonce jamais une échéance qui ne sera pas écrite (type sans champ d’échéance)', () => {
+  const NO_DUE = 'ce type de carte n’a pas d’échéance';
+  it('bouton de colonne : l’échéance est un saut dit, les autres gestes se font', () => {
+    const plan = lines(board([{ kind: 'done', done: true }, { kind: 'due', days: 3 }]), [card({ hasDue: false })], base({ dueDays: daysOf({}) }));
+    expect(plan.willDo[0]!.lines).toEqual(['est cochée « Terminé »']);
+    expect(plan.willDo[0]!.skippedSteps).toEqual([`échéance non posée : ${NO_DUE}`]);
+  });
+  it('l’échéance est le seul geste : la carte n’est pas touchée, la raison est dite (jamais « a pour échéance »)', () => {
+    const plan = lines(board([{ kind: 'due', days: 3 }]), [card({ hasDue: false })], base({ dueDays: daysOf({}) }));
+    expect(plan.willDo).toEqual([]);
+    expect(plan.notTouched[0]!.why).toBe(`échéance non posée : ${NO_DUE}`);
+  });
+  it('retirer l’échéance d’un type qui n’en a pas : saut dit aussi', () => {
+    const plan = lines(board([{ kind: 'due', days: null }]), [card({ hasDue: false, due: null })], base());
+    expect(plan.notTouched[0]!.why).toBe(`échéance : ${NO_DUE}`);
+  });
+  it('carte neuve d’un modèle de type sans échéance : la ligne le dit', () => {
+    const spec = { target: { kind: 'new', template: TPL, column: COL }, steps: [{ kind: 'due', days: 2 }] } as ButtonSpec;
+    const plan = planButtonRun(spec, [], base({ templates: [{ id: TPL, title: 'Point', usable: true, archived: false, hasDue: false }], dueDays: daysOf({}) }), ALL, WED);
+    expect(plan.willDo[0]!.lines).toEqual(['une carte « Point » est créée dans « À faire »', `son échéance n’est pas posée : ${NO_DUE}`]);
+  });
+});
+
+describe('CAL-f relance 1 — constat 4 : un type sans rôle « responsable » (aperçu et écriture d’accord)', () => {
+  const NO_ASSIGNEE = 'responsable : ce type de carte n’en a pas';
+  it('l’étape responsable est un saut dit et ne change pas la personne dont on compte les jours', () => {
+    const calls: (string | null)[] = [];
+    const paul = week({ closed: [{ from: '2026-08-06', to: '2026-08-06' }] });
+    const state = base({ dueDays: daysOf({ Paul: paul }, week(), calls) });
+    const plan = lines(board([{ kind: 'assignee', who: 'person', name: 'Paul' }, { kind: 'due', days: 2 }, { kind: 'archive' }]), [card({ hasAssignee: false })], state);
+    expect(plan.willDo[0]!.lines).toEqual(['a pour échéance le 2026-08-07 (jours de l’équipe)', 'est archivée (restaurable)']);
+    expect(plan.willDo[0]!.skippedSteps).toEqual([NO_ASSIGNEE]);
+    expect(calls).toEqual([null]);
+  });
+  it('carte neuve d’un modèle sans rôle responsable : les jours de l’équipe, le saut est dit', () => {
+    const calls: (string | null)[] = [];
+    const paul = week({ closed: [{ from: '2026-08-06', to: '2026-08-06' }] });
+    const spec = { target: { kind: 'new', template: TPL, column: COL }, steps: [{ kind: 'assignee', who: 'person', name: 'Paul' }, { kind: 'due', days: 2 }] } as ButtonSpec;
+    const plan = planButtonRun(spec, [], base({ templates: [{ id: TPL, title: 'Point', usable: true, archived: false, hasAssignee: false }], dueDays: daysOf({ Paul: paul }, week(), calls) }), ALL, WED);
+    expect(plan.willDo[0]!.lines).toEqual(['une carte « Point » est créée dans « À faire »', 'elle a pour échéance le 2026-08-07 (jours de l’équipe)']);
+    expect(plan.willDo[0]!.skippedSteps).toEqual([NO_ASSIGNEE]);
+    expect(calls).toEqual([null]);
+  });
+  it('le seul geste est « responsable » sur un type qui n’en a pas : la carte n’est pas touchée, la raison est dite', () => {
+    const plan = lines(board([{ kind: 'assignee', who: 'me' }]), [card({ hasAssignee: false })], base());
+    expect(plan.notTouched[0]!.why).toBe(NO_ASSIGNEE);
+  });
+});
