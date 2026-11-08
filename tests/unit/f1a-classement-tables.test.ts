@@ -30,7 +30,7 @@ describe('F1A — classement des tables', () => {
     const db = migrated();
     try {
       const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
-      for (const t of ['projects', 'items', 'events', 'proposals', 'links', 'document_versions', 'card_files', 'board_columns', 'finance_capacities', 'meeting_minutes_drafts', 'import_rows', 'project_migrations', 'checklist_items'])
+      for (const t of ['projects', 'items', 'events', 'proposals', 'links', 'document_versions', 'card_files', 'board_columns', 'finance_capacities', 'meeting_minutes_drafts', 'import_rows', 'project_migrations', 'checklist_items', 'workcal_project_copies'])
         expect(classes.get(t)?.kind, t).toBe('carried');
     } finally {
       db.close();
