@@ -515,6 +515,24 @@ Ces décisions s'appuient sur D-136 Q1, Q2, Q3 (1) et Q6 (a), et sur les précé
 - Projet emprunté : il compte avec les jours de l'espace de l'emprunteur jusqu'à CAL-i (limite).
 - Proposition à dire au propriétaire avec la livraison : « période pleine = rythme habituel de la personne » (un temps partiel ne réduit pas sa capacité saisie ; seuls les jours non travaillés, fermetures et fériés la réduisent).
 
+## Décisions d'ORCH avant CAL-k (2026-11-08, D-172 ; réversibles)
+
+Lot lancé après l'intégration de CAL-f (D-171), en parallèle de CAL-g (D-170, qui ne fait qu'importer). Brouillon relu par deux relecteurs adverses (défauts corrigés : forme calquée sur le rythme daté d'une personne, sens de  sans date gardé, date choisie par l'écran, aide de brouillon attribuée). Le lot n'écrit dans cette fiche que « Journal du lot CAL-k », « Demandes du lot CAL-k » (K1, K2…) et « Limites du lot CAL-k ».
+
+### CAL-k (rythme daté de l'équipe), d'après D-136 Q3 et Q8
+
+- **Pourquoi** : Q3 (« un changement de jours ne vaut que pour la suite : le passé et le Journal ne sont jamais recalculés ») ; aujourd'hui le rythme de l'équipe est unique (D-166, limite) : le changer recompte les jours passés (retards, règles, charge de CAL-g, planning de CAL-h). Préalable de CAL-h et CAL-i ; lève la limite de CAL-g.
+- **Forme, sur le modèle exact du rythme daté d'une personne (CAL-c, `setPerson` avec `rhythms`)** :
+  - `WorkcalTeam.rhythm` reste et devient explicitement le **rythme de base** : celui de tout jour d'avant la première date (la migration y garde le rythme actuel ; `null` = lundi à vendredi) ;
+  - `WorkcalTeam.rhythms` (**facultatif** dans le type, rangé par date ; `{ from, rhythm }`, `rhythm: null` = lundi à vendredi) : les rythmes datés ;
+  - `workcal.setTeam` reçoit `rhythms` **facultatif** : **absent, la liste ne change pas** et `rhythm` règle le rythme de base comme aujourd'hui (les essais et l'API gardent leur sens ; CAL-g pose ses jours ainsi) ; présent, il remplace la liste des rythmes datés (ajout, changement, retrait gardé et rétabli, D-64), comme pour une personne.
+- **Dates** : choisies par l'écran (jour **local** du poste, défaut aujourd'hui) et envoyées explicitement, jamais calculées par le serveur (pas de jour UTC) ; au rejeu, la date reçue est prise telle quelle. Mêmes bornes et refus que pour une personne. Une date passée est permise comme pour une personne (correction) : c'est un point à dire au propriétaire (Q3 : « ne vaut que pour la suite »), avec le retrait d'une période déjà commencée.
+- **Résolution, jour par jour** (`calendarFor`, CAL-r) : un jour prend, pour l'équipe, le rythme de la dernière période datée commencée au plus tard ce jour, sinon le rythme de base ; pour une personne sans période en vigueur (avant sa première, ou période « comme l'équipe », `rhythm: null`) : **le rythme de l'équipe en vigueur ce jour-là**. Projet porté (CAL-i) : inchangé. Fermetures, jours travaillés notés, fériés, Alsace-Moselle : inchangés (limites de Q3 déjà écrites par D-170).
+- **Qui** (Q8) : l'administrateur seul écrit (`workcal.setTeam`, inchangé) ; tout le monde lit ; chaque changement au Journal **avec les dates** (Q8).
+- **Stockage** : migration `workcal.0003_*` (table des rythmes datés de l'équipe), figée dans `migrations-frozen`, répliquée (`recovery-fields`, entrées `workcal`) ; un poste sans 0003 ne rejoint pas l'équipe tant qu'il n'est pas mis à jour (comme CAL-b).
+- **Écran** des jours de l'équipe : changer le rythme demande « à partir du » (défaut aujourd'hui) ; liste des rythmes datés, chacun retirable et rétablissable ; le rythme de base est montré comme « avant le ‹première date› » ; aide de brouillon (`draftOfTeam`, `paramsOfTeamDraft`, `teamDirty` de `workdays-messages.ts`) mise à jour ; phrases neuves dans un **fichier neuf** `team-rhythm-messages.ts`.
+- **Hors du lot** : `TEAM_PHRASE` et `ONLY_RECORDED_NOTE` (phrase de transition), `docs/guide/04-projets-vues.md`, les phrases de limite (« le rythme de l'équipe n'est pas daté », guides et STATUS) et `docs/CONTRACTS.md` : ORCH à l'intégration ; aucun calcul de charge, de planning ni d'automatisation.
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -683,6 +701,16 @@ Ces décisions s'appuient sur D-136 Q1, Q2, Q3 (1) et Q6 (a), et sur les précé
   - `tests/integration/cal-personnes-api.test.ts` (lecture serveur qui franchit le changement) et `tests/integration/cal-echeances-serveur.test.ts` (règle d'échéance dont le compte franchit le changement, **obligatoire**) ;
   - vitest complet (tous les essais `cal-`, `t12-`, `a4-`, `tl1b-`, `communications` restent verts sans retouche, sinon l'assertion est relevée au journal avant modification), build, puis e2e `cal-*`, `t12-echeances*`, `a4-rappels`, `tl1b-rappels-cartes`, `communications` et e2e complet.
 
+### Lot CAL-k : rythme daté de l'équipe (8 à 16 $ [H])
+
+- **Dépend de** : CAL-b, CAL-c, CAL-d (écran de l'équipe), CAL-r. **Avant** : CAL-h, CAL-i ; CAL-g (lancé, D-170) ne fait qu'importer `calendarFor` et `readCalendars` et pose les jours de l'équipe sans date (sens gardé). Lancé le 2026-11-08 (D-172), après l'intégration de CAL-f, branche `claude/cal-k-rythme-equipe`.
+- **Champ** : contrat `workcal.ts` (ajouts), module `workcal/**` (migration 0003, service, lecture), `workcal-resolve.ts` (rythme de l'équipe jour par jour), crochet `renderer/api/workcal.ts` si besoin, écran de l'équipe. Règle : « Décisions d'ORCH avant CAL-k (D-172) ».
+- **Essais** (rouges d'abord) :
+  - domaine (`tests/unit/cal-rythme-equipe.test.ts`) : l'équipe passe du lundi-vendredi au lundi-jeudi le lundi 2031-09-08 → un compte du 2031-09-01 au 2031-09-14 vaut 5 + 4 ; une personne « comme l'équipe » suit les deux ; une personne à périodes propres n'est pas touchée ; un rythme de deux semaines de l'équipe garde sa parité ;
+  - intégration (`tests/integration/cal-rythme-equipe-api.test.ts`) : l'administrateur pose un rythme daté à partir d'aujourd'hui (date envoyée par l'écran) → les comptes de la semaine passée ne changent pas (Q3) ; `setTeam` sans `rhythms` garde son sens (rythme de base, liste inchangée) ; refus pour un autre compte ; Journal avec les dates ; retrait gardé et rétabli ; deux postes et rejeu (date reçue prise telle quelle) ; poste sans 0003 ; migration figée ;
+  - écran (`tests/unit-web/cal-rythme-equipe-ecran.test.ts`) et e2e (`tests/e2e/cal-rythme-equipe.spec.ts`, jour réel avec calendrier explicite) ;
+  - essais existants rendus faux relevés au journal avant modification ; vitest complet, build, e2e `cal-*`, `t12-echeances*`, `a4-rappels`, `communications`, puis e2e complet.
+
 ### Lot CAL-g : charge et capacité (25 à 42 $ [H])
 
 - **Lancé le 2026-11-08 (D-170)**, branche `claude/cal-g-charge` ; règles : « Décisions d'ORCH avant CAL-g » (elles priment sur ce paragraphe) ; fichiers : bloc « CAL-g » de « Fichiers attribués » ; essais : ci-dessous.
@@ -761,6 +789,15 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
   - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
   - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
+- **CAL-k** (lancé le 2026-11-08, D-172, après l'intégration de CAL-f ; ce chantier ; passages accordés par ORCH, annonces P-6 écrites) :
+  - `src/core/contracts/api/workcal.ts` (ajouts seulement), `src/core/domain/workcal-resolve.ts`, `src/core/domain/workdays.ts` (seulement si un ajout est nécessaire, signatures inchangées) ;
+  - `src/backend/modules/workcal/index.ts`, `src/backend/modules/workcal/migrations.ts`, `src/backend/modules/workcal/read.ts`, `src/backend/modules/workcal/service.ts` ; `src/renderer/api/workcal.ts` ;
+  - écran : `src/renderer/features/workdays/WorkDaysPage.tsx` (uniquement le rythme daté) ; `src/renderer/features/workdays/workdays-messages.ts` (uniquement `draftOfTeam`, `paramsOfTeamDraft`, `teamDirty` et le type du brouillon ; jamais `TEAM_PHRASE`) ; nouveau : `src/renderer/features/workdays/team-rhythm-messages.ts` ;
+  - listes communes (uniquement les entrées `workcal`) : `src/backend/modules/sync/recovery-fields.ts`, `src/core/journal/action-labels.ts`, `tests/unit/migrations-frozen.test.ts` (uniquement `workcal.0003_*`), `src/core/access/catalog.ts` et `tests/unit/access.test.ts` (seulement si une méthode neuve est indispensable), `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS`, si nécessaire) ;
+  - nouveaux essais : `tests/unit/cal-rythme-equipe.test.ts`, `tests/integration/cal-rythme-equipe-api.test.ts`, `tests/unit-web/cal-rythme-equipe-ecran.test.ts`, `tests/e2e/cal-rythme-equipe.spec.ts` ;
+  - essais existants (assertions rendues fausses, relevées avant modification ; avec `rhythms` absent, `workcal.setTeam` garde son sens et aucun essai qui pose des jours d'équipe ne doit changer) : `tests/unit/cal-resolution.test.ts`, `tests/unit/cal-rythme-periodes.test.ts`, `tests/integration/cal-workcal-api.test.ts`, `tests/integration/cal-workcal-portees.test.ts`, `tests/integration/cal-personnes-api.test.ts`, `tests/unit-web/cal-jours-equipe-ecran.test.ts`, `tests/e2e/cal-jours-equipe.spec.ts` ;
+  - guide (S) : `docs/guide/13-comptes-equipe.md` (uniquement le paragraphe du rythme de l'équipe, jamais `:257` ni `:277`).
+  - **Non attribués** : `TEAM_PHRASE`, `src/renderer/features/workdays/people-workdays-messages.ts`, `src/renderer/features/workdays/MyWorkDaysPage.tsx`, `docs/guide/04-projets-vues.md`, `docs/CONTRACTS.md`, tout calcul de charge, de planning, de rappel ou d'automatisation.
 - **CAL-g** (lancé le 2026-11-08, D-170 ; passages accordés le 2026-11-08 par ORCH, annonces P-6 écrites à R, SEC, IDENTITE, PIL, K, U, UC08 et S ; COORD pour les fichiers sans titulaire actif) :
   - **noyau** :
     - `src/core/finance/workload.ts` : uniquement l'en-tête, `distributeLoad`, `computeWorkload`, la capacité de la période et les phrases d'explication et d'alerte ; COORD (E clos, CH-08) ;
@@ -1100,6 +1137,8 @@ Journal de la relance (une ligne par point) :
 
 ### Journal du lot CAL-g (session `claude/cal-g-charge` ; n'écrire qu'ici)
 
+### Journal du lot CAL-k (session `claude/cal-k-rythme-equipe` ; n'écrire qu'ici)
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
@@ -1168,6 +1207,8 @@ Journal de la relance (une ligne par point) :
 - **R2 — relevé, pas une demande** : aucun écran ne lit `person.rhythm` (`grep "\.rhythm\b" src/renderer` : l'écran « Mes jours de travail » part de `person.rhythms`, `people-workdays-messages.ts:81`). Seuls le commentaire du contrat et `read.ts:126` sont inexacts (R1).
 
 ### Demandes du lot CAL-g (numérotées G1, G2…)
+
+### Demandes du lot CAL-k (numérotées K1, K2…)
 
 ## Limites
 
@@ -1262,6 +1303,8 @@ Journal de la relance (une ligne par point) :
 - **Demandes** : R1 (commentaire inexact de `person.rhythm`, contrat et `read.ts`) ouverte ; R2 relevé sans suite.
 
 ### Limites du lot CAL-g
+
+### Limites du lot CAL-k
 
 ## Règles de travail
 
