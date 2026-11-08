@@ -1,7 +1,9 @@
 /**
  * Partie « Jours de travail de l'équipe » de la rubrique des jours de travail (CAL-d ; D-136 Q1, Q3, Q7, Q8, D-158) : jours de la semaine, fermetures,
  * fériés gardés ou retirés. Tout le monde les voit ; l'Administrateur seul les change (droit lu par le crochet unique `api/workcal.ts`, puis l'écriture
- * par `callFor` : D-121). Les règles d'échéance du tableau, les rappels, les messages, les boutons d'échéance, la charge et le planning comptent ces jours ; les autres nombres suivront (phrase affichée).
+ * par `callFor` : D-121). Les règles d'échéance du tableau, les rappels, les messages, les boutons d'échéance, la charge, le planning, les écarts des références et
+ * l'échéance des prêts comptent ces jours ; les répétitions « tous les N jours » restent comptées en jours du calendrier, en attendant une décision (phrase
+ * affichée, `TEAM_PHRASE` ; CAL-j, Demande J2 : la transition n'est pas close).
  */
 import { useEffect, useState } from 'react';
 import { toApiError, type ApiError } from '../../api/client';

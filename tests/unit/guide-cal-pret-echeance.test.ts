@@ -38,7 +38,9 @@ describe('guide 16 : l’échéance d’un prêt en jours de travail (CAL-j)', (
     expect(sectionPret).toContain('le planning n’est ni grisé ni hachuré, les écarts des références restent en jours du calendrier');
   });
   it('la copie illisible garde l’échéance du prêt en jours du calendrier, avec la phrase [rouge attendu]', () => {
-    expect(sectionPret).toContain('l’échéance du prêt reste en jours du calendrier, et la ligne le dit');
+    // D-182 : seul le retard se compte en jours du calendrier, et la ligne le dit ; « tombe un jour non travaillé » n’y est pas dit.
+    expect(sectionPret).toContain('le retard d’un prêt se compte alors en jours du calendrier, et la ligne le dit (« En retard de 4 jours (jours du calendrier) ») ; « tombe un jour non travaillé » n’y est pas dit');
+    expect(sectionPret).not.toContain('l’échéance du prêt reste en jours du calendrier, et la ligne le dit');
   });
   it('« Limites connues » : deux nombres possibles (instantané), prêt d’avant la mise à jour compté avec l’équipe de l’emprunteur [rouge attendu]', () => {
     expect(limites).toContain('Échéance d’un prêt (CAL-j).');
