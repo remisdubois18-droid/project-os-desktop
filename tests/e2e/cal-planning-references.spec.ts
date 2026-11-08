@@ -83,16 +83,19 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   await expect(claireBar).toHaveAttribute('title', /jours de Claire/);
   await expect(page.getByTestId('timeline-days-sentence')).toContainText('Jours non travaillés : ceux de l’équipe');
   await shot(page, 'cal-h-01-planning-jours');
-  // Réglage au clavier seul : « Par semaine », rien n'est grisé ; retour à « Automatique ».
-  const week = page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Par semaine' });
-  await tabUntilFocused(page, week);
-  await page.keyboard.press('Space');
-  await expect(week).toBeChecked();
+  // Réglage au clavier seul : Tab jusqu'au groupe « Échelle du temps » (le choix coché a le focus), flèches jusqu'à « Par semaine » : rien n'est grisé ; retour à « Automatique ».
+  const scale = (name: string) => page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name });
+  await tabUntilFocused(page, scale('Automatique'));
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(scale('Par semaine')).toBeChecked();
   await expect(page.locator('.timeline-day[data-off]')).toHaveCount(0);
   await expect(page.locator('.timeline-off-band')).toHaveCount(0);
   await expect(page.locator('.timeline-bar-off')).toHaveCount(0);
   await expect(page.getByTestId('timeline-days-sentence')).toHaveCount(0);
-  await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Automatique' }).check();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(scale('Automatique')).toBeChecked();
   await expect(page.locator('.timeline-day[data-off]')).toHaveCount(2);
 
   // Références, dans un projet `builtin.phases` (seule méthode intégrée qui a un type « changement », donc l'onglet).

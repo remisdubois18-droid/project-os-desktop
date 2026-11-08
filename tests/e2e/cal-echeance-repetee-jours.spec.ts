@@ -30,8 +30,6 @@ test('échéance qui se répète : « tombe un jour non travaillé (jours de l�
   await api(page, 'items.update', { id: one.id, rev: one.rev, fields: { echeance: today } });
   await api(page, 'items.update', { id: two.id, rev: two.rev, fields: { echeance: addDays(today, 1) } });
   for (const card of [one, two]) await api(page, 'automation.setDueRepeat', { projectId, itemId: card.id, rule: { unit: 'week', every: 1, anchorDay: 1 } });
-  await page.reload();
-  await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
 
   const layer = page.getByTestId('due-repeat-layer');
   const message = layer.getByTestId('automation-message-text');
