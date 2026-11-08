@@ -8,6 +8,7 @@
  * - `projectfile.list` et `projectfile.deposit` (F2) : lire les en-têtes du dossier partagé et y déposer le fichier d'un projet ;
  * - un espace d'équipe ne fabrique ni n'applique : il partage ses projets par les droits et le point de synchronisation.
  */
+import type { WorkcalProjectCalendar } from './workcal';
 import { z } from 'zod';
 import type { FileLocation, FilePresence, HistoryRelation, ListEntryStatus, ListFolderState, MigrationCompat, ProjectFileReason } from '../project-file';
 import type { ProjectFileSignature } from '../project-signature';
@@ -233,6 +234,11 @@ export interface ProjectRelayView {
   closedAt: string | null;
   /** Échéance d'après le jour de ce poste : affichée, jamais appliquée. `text` est vide sans date. */
   due: { state: 'none' | 'later' | 'upcoming' | 'today' | 'overdue'; days: number; text: string };
+  /**
+   * CAL-i (D-177) : pour la ligne la plus récente d'un projet tenu par un prêt, état de la copie des jours de travail portée — `'carried'` (lisible),
+   * `'unreadable'` (illisible : « jours non lus »). Absent sinon, et chez celui qui a donné. Sans date ni nom.
+   */
+  workdays?: 'carried' | 'unreadable';
   /** Faux : la ligne est ouverte mais le fichier n'a pas été écrit (arrêt brutal) ; la conduite est « Reprendre la main ». */
   fileWritten: boolean;
 }
@@ -250,6 +256,11 @@ export interface ProjectFileGivePreview {
   notCarried: Record<string, number>;
   /** Vrai : ce poste tient ce projet par un don définitif ou une reprise ; donner ferme sa ligne (`handed_on`). */
   closesHolding: boolean;
+  /**
+   * CAL-i : la copie des jours de travail qu'un **prêt** écrirait (calculée par la même fonction que l'écrivain), **avec ses dates** (D-136 (5) : « Voir
+   * ce qui voyage »). Rien n'est écrit. Absent d'un ancien serveur.
+   */
+  workdays?: WorkcalProjectCalendar;
 }
 
 /** Résultat d'un don : le dépôt de F2 plus ce que le relais ajoute. */

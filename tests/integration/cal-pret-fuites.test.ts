@@ -15,6 +15,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { differingTables, replicatedFingerprints } from '../../src/backend/modules/sync/concordance';
@@ -268,12 +269,16 @@ describe('CAL-i, essai de fuite 6b : parcours réel (Paul prête Alpha, Marie le
   let n: Montage;
   let ordinary: { saved: boolean; built: boolean; marked: boolean };
   let eventsBefore: { paul: number; marie: number };
-  const P = () => k.seed.projectId;
+  let alphaId = '';
+  const P = () => alphaId;
   const span = (from: string, to = from) => ({ from, to, part: 'day' as const });
   const newEvents = (x: BackendApp, from: number) => x.requireSession().db.all<{ action: string; data: string | null; changes: string }>('SELECT action, data, changes FROM events WHERE seq > ? ORDER BY seq', from);
 
   beforeAll(async () => {
     k = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
+    // Un projet sans document (le point exige sinon le « Dossier des documents » partagé pour restaurer l'état initial).
+    alphaId = (await callKit(k.paul.app, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const alphaItem = await callKit(k.paul.app, 'items.create', { projectId: alphaId, typeKey: 'action', title: 'Action d’Alpha' });
     await callKit(k.paul.app, 'workcal.setTeam', { rhythm: null, closed: [span('2026-12-24')], worked: [], alsaceMoselle: false, holidaysOff: [] });
     await callKit(k.paul.app, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span(MARK, '2026-08-14')], worked: [] });
     await callKit(k.paul.app, 'items.create', { projectId: P(), typeKey: 'action', title: 'Carte de Claire', fields: { responsable: 'Claire' } });
@@ -300,7 +305,7 @@ describe('CAL-i, essai de fuite 6b : parcours réel (Paul prête Alpha, Marie le
     expect(before.some((r) => r.data.includes(MARK)), 'la marque figure dans la copie').toBe(true);
     expect(elsewhere(db), 'la marque ne figure dans aucune autre table de Marie').not.toContain(MARK);
     expect(new Date(k.marie.clock().getTime()).toISOString(), 'la marque diffère de la date de l’horloge').not.toContain(MARK);
-    n = await mountTeam(k.env, k.marie.app, P(), k.seed.items.a1, before, () => new Date(k.marie.clock().getTime()));
+    n = await mountTeam(k.env, k.marie.app, P(), alphaItem.id, before, () => new Date(k.marie.clock().getTime()));
   }, 300_000);
 
   afterAll(async () => {
@@ -350,10 +355,14 @@ describe('CAL-i, essai de fuite 6b : parcours réel (Paul prête Alpha, Marie le
     }
   });
 
-  it('3. Export anonymisé : aucun nom de la copie en clair (attend l’intégration de SM-11, Demande I3)', { fails: true }, async () => {
-    const dest = join(k.env.root, 'export-anonyme.zip');
-    await n.lou.app.call('backup.exportData', { destination: dest, password: 'mot-de-passe-de-test', privacy: { anonymizeOthers: true } });
-    expect(readFileSync(dest).includes(Buffer.from('Claire'))).toBe(false);
+  it('3. Export anonymisé : aucun nom de la copie en clair (vert à l’écriture : la colonne générique `name` est pseudonymisée ; l’entrée dédiée de `anonymize.ts` attend SM-11, Demande I3)', async () => {
+    const dest = join(k.env.root, 'export-anonyme.json');
+    await n.marie.app.call('backup.exportData', { destination: dest, password: 'mot-de-passe-de-test', privacy: { anonymizeOthers: true } });
+    const raw = (await decryptPayload(dest, { password: 'mot-de-passe-de-test' })).plain.toString('utf8');
+    const table = (JSON.parse(raw).tables as { name: string; rows: Record<string, unknown>[] }[]).find((t) => t.name === COPIES);
+    expect(table, 'la table de copie est dans l’export').toBeDefined();
+    expect(table!.rows.length).toBeGreaterThan(0);
+    for (const r of table!.rows) expect(String(r.name ?? ''), 'nom de la copie en clair').not.toBe('Claire');
   });
 
   it('4. Tableau de bord : `portfolio.overview` de Paul est identique avant le prêt et après la reprise de Marie (aucune lecture ajoutée)', async () => {

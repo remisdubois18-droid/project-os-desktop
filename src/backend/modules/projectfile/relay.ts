@@ -17,6 +17,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
 import { fabricateProjectFile, isTeamSpace, refusal, type BuildInternals } from './service';
 import { PLACEHOLDER_SIGNING } from './signature';
+import { carriedStateOf } from '../workcal/read';
+import { prepareLentCopy, previewLentCopy } from '../workcal/lent';
 import type { SecretStore } from '../../app/secrets';
 import { depositProject, type DepositInternals, type DepositRelay } from './shared';
 
@@ -68,8 +70,13 @@ export function listRelays(session: WorkspaceSession): ProjectRelayView[] {
     `SELECT r.*, p.name AS project_name FROM ${RELAY_TABLE} r LEFT JOIN projects p ON p.id = r.project_id
      ORDER BY (r.state = 'open') DESC, r.opened_at DESC, r.rowid DESC`,
   );
+  const seen = new Set<string>();
   return rows.map((r) => {
     const due = r.state === 'open' ? relayDue(r.until_date, today) : { state: 'none' as const, days: 0 };
+    // CAL-i : la ligne la plus récente d'un projet tenu par un prêt dit l'état de la copie des jours portée (sans date ni nom).
+    const latest = !seen.has(r.project_id);
+    seen.add(r.project_id);
+    const workdays = latest && r.role === 'holds' && r.kind === 'lend' ? carriedStateOf(session.db, r.project_id) : null;
     return {
       id: r.id,
       projectId: r.project_id,
@@ -84,6 +91,7 @@ export function listRelays(session: WorkspaceSession): ProjectRelayView[] {
       closedAt: r.closed_at,
       due: { ...due, text: dueText(due, r.until_date) },
       fileWritten: r.file_name !== null,
+      ...(workdays !== null ? { workdays } : {}),
     };
   });
 }
@@ -129,7 +137,7 @@ export async function givePreview(input: Omit<GiveInput, 'to' | 'until' | 'plain
   const f = await fabricateProjectFile({ session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: true, signing: PLACEHOLDER_SIGNING }, internals, () => {
     if (documentsFolderOf(session.db) === null) throw refusal('VALIDATION', 'folder_not_set', PROJECT_FILE_PHRASES.folder_not_set);
   });
-  return { projectId: f.project.id, projectName: displayText(f.project.name), size: f.size, counts: f.counts, events: f.events, head: f.head, warnings: f.warnings, notCarried: f.notCarried, closesHolding };
+  return { projectId: f.project.id, projectName: displayText(f.project.name), size: f.size, counts: f.counts, events: f.events, head: f.head, warnings: f.warnings, notCarried: f.notCarried, closesHolding, workdays: previewLentCopy(session, input.projectId) };
 }
 
 /**
@@ -163,6 +171,8 @@ export async function giveProject(input: GiveInput, internals: DepositInternals 
       inReplyTo: null,
       takeover: open?.kind === 'takeover',
     },
+    // CAL-i : la copie des jours est écrite chez le prêteur (prêt) ou retirée (don définitif) avant la collecte ; rétablie sur tout échec qui suit.
+    prepare: () => prepareLentCopy(session, input.projectId, until.value !== null),
     open: (f) => {
       openedAt = session.now();
       session.tx(() => {
