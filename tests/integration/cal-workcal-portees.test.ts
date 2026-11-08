@@ -19,7 +19,7 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-const TABLES = ['workcal_team', 'workcal_team_days', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms'];
+const TABLES = ['workcal_team', 'workcal_team_days', 'workcal_team_rhythms', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms'];
 const day = (d: string) => ({ from: d, to: d, part: 'day' as const });
 const base = { rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] };
 
