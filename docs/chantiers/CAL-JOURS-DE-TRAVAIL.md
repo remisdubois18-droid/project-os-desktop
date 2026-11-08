@@ -2700,7 +2700,12 @@ Journal de la relance (une ligne par point) :
 
 ### Journal du lot CAL-i (session `claude/cal-i-pret-jours` ; n'écrire qu'ici)
 
-(Une ligne par étape.)
+- **Étape 0** : tête `546f4e5b` (D-177) ; registre : lignes `CAL-JOURS-DE-TRAVAIL` et `CAL.pret-jours` présentes, **mais aucune entrée nominative « accepté » du passage I1** (modèle CH-49) : le passage est porté par D-177 (`DECISIONS.md:185`) et l'annonce P-6 de `LIVRAISONS.md` ; `check-overlaps --statique --chantier CAL-JOURS-DE-TRAVAIL` : aucun chevauchement (deux attributions doubles conditionnelles avec SM-11 : `docs/guide/**`, `core.ts`). Branches : `cal-h-planning` sans fichier commun ; `sm-11-studio-versions` non intégrée (touche `anonymize.ts`, `verify.ts`, `recovery-fields.ts`, `migrations-frozen`) → point (i) en Demande I3 ; `git log --all -S unservedTables|workcal_project_copies` : rien hors D-177. Deux seuls calculs de `canonicalRows` (`service.ts`, `update.ts`). `node_modules` absent : `npm ci --ignore-scripts` puis Electron.
+- **1a** : 2 essais rouges constatés (`carried` au lieu de `workspace`), correctif de `classifyTables` ; `f1a/f1b/f2/f3` : 76 fichiers, 782 verts.
+- **I1-1** contrat seul (typecheck vert). **I1-2** migration `workcal.0004_project_copies` (`59d57054…`), portée projet ; rouges constatés : `cal-workcal-portees`, `cal-rythme-equipe-api:192`, `migrations-frozen` ; adaptés. **I1-3** rouges : `cal-pret-non-servie` 6/6 ; 6a-1, 3, 4, 6, 7, 9, 11, 12, 14 rouges, 6a-2, 5, 8, 10, 13, 15 verts. **I1-4a** : 6a-10 (« copie perdue »), 6a-11 et non-servie 6 restent rouges. **I1-4b** : 21/21 verts. **I1-5** : 153 fichiers, 1 836 réussis.
+- **1b** rouges commités. **2** : (a) à (h), (j), (k) faits ; (i) non fait (I3). 6b vert après (e) (rouge par précondition avant). Vert à l'écriture : essai de fuite 3 (la colonne générique `name` est déjà pseudonymisée), **sans preuve par mutation** ; e2e écrit après l'écran (jamais vu rouge), mutation constatée (échoue sans lecture de la copie).
+- **Essais hors liste modifiés** (à ratifier) : `f1b-etat-stable.test.ts` (empreinte sur `commonStateTables`), `t5-modeles-creation.test.ts` (`workcal/lent.ts` ajouté aux lecteurs des modèles). `lent.ts` n'a aucun `DELETE FROM ${…}` (R6).
+- **Preuve** : typecheck node et web 0 erreur ; `lint:boundaries` conforme ; chevauchements : aucun ; vitest complet 13 480 réussis, 22 échecs (19 connus : ONE, `formats-matrix`, `formats-pieces` ; 3 à moi — `extensions-station`, `f1b-etat-stable`, `t5-modeles-creation` — corrigés puis rejoués verts avec `cal-pret-*`), 147 ignorés, 1 échec attendu ; build ; e2e complet sur le build final : 493 réussis, 6 ignorés, 2 échecs connus (`documents-one`, `imports-access`). Les e2e ciblés sont compris dans le complet.
 
 ## Demandes au coordinateur
 
@@ -2783,7 +2788,13 @@ Journal de la relance (une ligne par point) :
 
 ### Demandes du lot CAL-i (numérotées I1, I3…)
 
-(À inscrire par le lot : I1 — faite dans le lot sous passage nominatif d'ORCH, D-177 —, I3 à I6 ; I2 retirée, voir H1.)
+- **I1 (faite dans le lot, passage D-177)** : `workcal_project_copies` déclarée `unservedTables`, jamais servie par le point, reportée au réalignement ; rouges et verts au journal. La fonction reste à K.
+- **I2** : retirée (voir H1).
+- **I3 (ORCH, après SM-11)** : `anonymize.ts` : entrée `workcal_project_copies` de `PERSON_NAME_TABLE_COLUMNS` et bloc par forme exacte, non faits.
+- **I4 (ORCH, après SM-11)** : texte de la raison de `projectfile.give` dans `recovery-fields.ts`.
+- **I5 (question au propriétaire)** : charge partagée (portefeuille) d'un projet emprunté, gardée avec les jours de l'espace.
+- **I6 (ORCH, à l'intégration)** : `docs/CONTRACTS.md` (règle §9.1, dérogation de la règle 2, journal), `POINT_SYNCHRONISATION.md:159-160` (dates portées dans l'archive), registre (entrée nominative du passage, note `UC42.replication-partielle`).
+- **I7 (ORCH)** : ratifier les deux essais hors liste modifiés (`f1b-etat-stable`, `t5-modeles-creation`).
 
 ## Limites
 
@@ -2902,7 +2913,11 @@ Journal de la relance (une ligne par point) :
 
 ### Limites du lot CAL-i
 
-(À écrire par le lot.)
+- **UC** : UC-42 (la copie ne quitte pas le poste : essais 6a et 6b verts), UC-15, UC-16, UC-18, UC-36, UC-03 : couverts par les essais d'intégration et l'e2e `cal-pret-jours` sous Linux, postes simulés ; rien sous Windows (D-62).
+- **Non fait** : point (i) `anonymize.ts` (I3) ; essais « prêt ouvert avant la mise à jour, rendu après » et « copie rendue avant la mise à jour » (poste ancien non simulé) ; `[À VÉRIFIER]` `disableTeam` après réalignement ; essai de fuite 1 sur `filterResult` seulement indirect ; retour Paul/Marie non rejoué en e2e.
+- **Limites I1** : l'archive d'état initial porte la copie (guide d'exploitation, I6) ; sauvegardes et exports du poste de Marie la portent ; effacement au mieux (SSD) ; réinstallation de Marie : copie et ligne de relais perdues ensemble ; report limité à la portée projet directe ; aucun retrait défensif dans la copie servie au réalignement.
+- **Autres** : un prêt d'avant la mise à jour ne porte aucun jour ; `portfolio.workload` inchangé (I5) ; reprise des lecteurs de CAL-h : H1 (ORCH) ; instables du conteneur : ONE, `formats-matrix`, `imports-access`.
+- **Points (a) à (k) à dire au propriétaire** : (a) rien avec un don définitif ; (b) seuls les jours portés comptent pour un projet prêté ; (c) copie dans le fichier du prêt et du retour seulement ; (d) archive d'état initial chez l'exploitant ; (e) rythme et jours travaillés voyagent ; (f) passé compris ; (g) « nommées » = responsables, ressources, modèles, boutons, valeurs par défaut, corbeille ; (h) charge partagée avec les jours de l'espace ; (i) instantané du jour du prêt ; (j) dates visibles en lecture seule chez l'emprunteur ; (k) reprise sans accord : jours propres.
 
 ## Règles de travail
 
