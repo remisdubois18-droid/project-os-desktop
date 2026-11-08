@@ -26,7 +26,7 @@ const open = async (page: Page) => {
   await nav(page).getByRole('button', { name: 'Mes jours de travail', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Jours de travail de l’équipe', exact: true })).toBeVisible();
 };
-type Team = { source: string; rhythm: { weeks: { day: number }[][] } | null; closed: { from: string; to: string }[]; holidaysOff: { year: number; key: string }[] };
+type Team = { source: string; rhythm: { weeks: { day: number }[][] } | null; rhythms?: { from: string; rhythm: { weeks: { day: number }[][] } | null }[]; closed: { from: string; to: string }[]; holidaysOff: { year: number; key: string }[] };
 
 test('équipe : l’Administrateur règle la semaine, une fermeture et un férié retiré (clavier) ; un compte ordinaire voit sans pouvoir changer, le serveur refuse', async () => {
   test.setTimeout(300_000);
@@ -76,7 +76,11 @@ test('équipe : l’Administrateur règle la semaine, une fermeture et un féri�
   // Persistant, relu du serveur : sept sur sept moins le dimanche (six jours), la fermeture, Noël retiré cette année.
   const state = await bridgeCall<{ team: Team }>(page, 'workcal.get');
   expect(state.team.source).toBe('team');
-  expect(state.team.rhythm!.weeks[0]!.map((d) => d.day)).toEqual([1, 2, 3, 4, 5, 6]);
+  // CAL-k : le nouveau rythme est daté (aujourd'hui, proposé d'office) ; le rythme de base ne change pas (le passé garde l'ancien, Q3).
+  expect(state.team.rhythm).toBeNull();
+  expect(state.team.rhythms).toHaveLength(1);
+  expect(state.team.rhythms![0]!.from).toBe(today);
+  expect(state.team.rhythms![0]!.rhythm!.weeks[0]!.map((d) => d.day)).toEqual([1, 2, 3, 4, 5, 6]);
   expect(state.team.closed).toMatchObject([{ from, to }]);
   expect(state.team.holidaysOff).toEqual([{ year, key: 'noel' }]);
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
