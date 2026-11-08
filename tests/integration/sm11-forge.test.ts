@@ -157,4 +157,27 @@ describe('opérations de versions forgées : refusées en entier au point et che
     await settle(w);
     expect(rowsOf(w.p, `SELECT 1 FROM method_versions WHERE name = 'Suite saine'`)).toHaveLength(1);
   }, 300_000);
+
+  it('constat 7 — une ancienne deleteDraft dont l’identifiant d’opération n’a pas la forme UUID est refusée en entier (sinon l’archive ne serait pas restaurable)', async () => {
+    const s = await seeded();
+    const { w } = s;
+    const live = await w.a.call('methods.createDraft', { from: { key: s.key, version: '1.0.0' } });
+    await settle(w);
+    const before = { p: counts(w.p), n: counts(w.n) };
+    forge(w.a, s.modelId, 'op-forgee-suppression', 'methods.deleteDraft', { key: s.key, version: live.version }, []);
+    await sync(w.a);
+    const st = stateOf(w.a, 'op-forgee-suppression');
+    expect(st?.state, JSON.stringify(st)).toBe('refused');
+    expect(JSON.parse(st!.error!).code).toBe('VALIDATION');
+    expect(JSON.parse(st!.error!).message).toBe('Identifiant reçu invalide : rien n’a été appliqué.');
+    await settle(w);
+    expect(counts(w.p)).toEqual(before.p);
+    expect(counts(w.n)).toEqual(before.n);
+    const r = await received(w, 'op-forgee-suppression-n', 'methods.deleteDraft', { key: s.key, version: live.version }, []);
+    expect(r.ok).toBe(false);
+    expect(counts(w.n)).toEqual(before.n);
+    await w.a.call('methods.createDraft', { name: 'Suite saine' });
+    await settle(w);
+    expect(rowsOf(w.p, `SELECT 1 FROM method_versions WHERE name = 'Suite saine'`)).toHaveLength(1);
+  }, 300_000);
 });
