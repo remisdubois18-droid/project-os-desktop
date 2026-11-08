@@ -62,6 +62,7 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { parseColumn, parseSource } from '../../../core/documents/sources';
 import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
+import { readCalendars } from '../workcal/read';
 import { normalizeLabel } from '../../../core/domain/text';
 import { countStatuses } from '../../../core/imports/plan';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
@@ -1388,7 +1389,11 @@ export class AccessService {
    * - `finance.budget` : lignes budgétaires et alertes d'une ligne (`itemId`) ;
    * - `finance.workload`, `portfolio.workload` (troisième tour, sonde S-A) : charge **recalculée** par la règle du
    *   module sur les seuls objets lus (`workloadOfReadItems`, `sharedWorkloadOfReadItems`) — ressources, périodes,
-   *   charges, totaux, surcharges, alertes et signalements de noms ne viennent que d'eux ;
+   *   charges, totaux, surcharges, alertes et signalements de noms ne viennent que d'eux. CAL-g (D-170) : le recalcul
+   *   compte avec **les mêmes jours de travail que le module** (lus par le serveur, jamais ceux de l'équipe à la place) ;
+   *   le lecteur d'au moins un élément d'une personne voit sa capacité de période et l'origine de ses jours (D-136 Q2 (1)),
+   *   mais une ressource sans aucun élément lu (capacité saisie seule) n'a ni l'un ni l'autre (D-60 (14), D-114) : le noyau
+   *   ne les rend que pour une ressource d'au moins un élément, donc aussi dans les réponses gardées sans recalcul ; jamais une date ;
    * - `portfolio.overview` : objets en retard, bloqués, décisions en attente, risques les plus élevés, prochain jalon
    *   porté par un objet (libellé, objet, date et retard) ; sans lecture de tout le projet, alertes budgétaires (textes
    *   qui peuvent nommer une ligne, sans identifiant : retirées, le signal `overrun` reste) ; sans « Lire l'historique »
@@ -1846,9 +1851,22 @@ export class AccessService {
         resolveFinanceConfig(def),
         items.filter((i) => reads.item(i.id)),
         capacities,
+        this.workDays(),
       ),
       ignoredCapacities: load.ignoredCapacities,
     };
+  }
+
+  /**
+   * Jours de travail du recalcul de la charge (CAL-g, D-170) : **les mêmes calendriers que le module** (lus par le serveur, `workcal/read.ts`), jamais ceux de
+   * l'équipe à la place ; illisibles : jours du calendrier (`null`), comme le module. Lire n'écrit rien.
+   */
+  private workDays() {
+    try {
+      return { calendars: readCalendars(this.s.db), asOf: this.s.now().slice(0, 10) };
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -1884,7 +1902,7 @@ export class AccessService {
         r.resource !== null && r.capacity !== null ? [{ resource: r.resource, unit: g.unit, period: shared.period, capacity: r.capacity, updatedAt: '', updatedBy: '' }] : [],
       ),
     );
-    return computeSharedWorkload(inputs, shared.period, capacities, shared.includeClosed);
+    return computeSharedWorkload(inputs, shared.period, capacities, shared.includeClosed, this.workDays());
   }
 
   /**

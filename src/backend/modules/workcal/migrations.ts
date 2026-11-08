@@ -95,4 +95,26 @@ export const workcalMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'workcal.0003_team_rhythms',
+    description: 'Jours de travail de l’équipe (CAL-k) : rythmes datés de l’équipe (le passé garde l’ancien ; retrait marqué et restaurable)',
+    up(db) {
+      db.exec(`
+        -- Rythme de l'équipe à partir d'une date : le passé garde l'ancien (Q3). Le rythme de base (workcal_team.rhythm) reste celui de tout jour d'avant
+        -- la première date. rhythm : texte JSON validé par le noyau, NULL = lundi à vendredi. Identifiant déterministe tiré de la date (mêmes lignes sur
+        -- tous les postes) ; la date est choisie par l'écran et reçue telle quelle, jamais calculée par le serveur. Retirer = marquer retiré (D-64) ;
+        -- ressaisir la même date rétablit la ligne.
+        CREATE TABLE workcal_team_rhythms (
+          id TEXT PRIMARY KEY,
+          from_day TEXT NOT NULL,
+          rhythm TEXT,
+          removed_at TEXT,
+          removed_by TEXT,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX workcal_team_rhythms_from ON workcal_team_rhythms (from_day);
+      `);
+    },
+  },
 ];

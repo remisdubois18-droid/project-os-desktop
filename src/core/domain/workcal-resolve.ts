@@ -21,7 +21,7 @@ import { createWorkCalendar, type ClosedRange, type RhythmDay, type WorkCalendar
 /** Jours de départ (Q3) : lundi à vendredi. */
 export const DEFAULT_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
 
-export type TeamCalendarData = Pick<WorkcalTeam, 'rhythm' | 'closed' | 'worked' | 'alsaceMoselle' | 'holidaysOff'>;
+export type TeamCalendarData = Pick<WorkcalTeam, 'rhythm' | 'rhythms' | 'closed' | 'worked' | 'alsaceMoselle' | 'holidaysOff'>;
 export type PersonCalendarData = Pick<WorkcalPerson, 'name' | 'rhythm' | 'off' | 'worked'> & { readonly rhythms?: readonly WorkcalRhythmPeriod[]; readonly account?: string | null };
 
 /** Ce que `calendarFor` lit : les jours de l'équipe (`null` : rien de réglé), des personnes, le calendrier porté par un projet. */
@@ -56,6 +56,7 @@ export function calendarsOf(state: Pick<WorkcalState, 'team' | 'people' | 'proje
   return { team: state.team.source === 'default' ? null : state.team, people: state.people, project: state.project };
 }
 
+type RhythmInput = { weeks: RhythmDay[][]; anchor?: string } | { weekdays: readonly number[] };
 const rhythmInput = (r: WorkcalRhythm): { weeks: RhythmDay[][]; anchor?: string } => {
   const weeks = r.weeks.map((w) => w.map((d) => ({ day: d.day, part: d.part })));
   return r.anchor === null ? { weeks } : { weeks, anchor: r.anchor };
@@ -136,7 +137,7 @@ function personNamed(people: readonly PersonCalendarData[], name: string | null 
  * Rythme à périodes (CAL-r, Demande 21) : le calendrier rendu porte toutes les périodes de la personne ; chaque jour compté prend le rythme
  * de la dernière période commencée au plus tard ce jour-là, un compte qui franchit un changement de rythme change donc de rythme en route.
  * Avant la première période, et pour une période sans rythme (`rhythm: null`), c'est le rythme du calendrier de base (projet porté, sinon
- * équipe, sinon lundi à vendredi). Limite écrite : le rythme de l'équipe est unique, non daté ; le changer recompte aussi les jours passés.
+ * équipe, sinon lundi à vendredi). CAL-k : le rythme de l'équipe est lui aussi daté ; la personne sans période en vigueur suit celui de l'équipe CE jour-là.
  */
 export function calendarFor(name: string | null | undefined, calendars: WorkcalCalendars, options: CalendarOptions = {}): ResolvedCalendar {
   const project = calendars.project;
@@ -146,18 +147,31 @@ export function calendarFor(name: string | null | undefined, calendars: WorkcalC
   const carried = !local && project ? personNamed(project.people, name) : undefined;
   const person = local ?? carried ?? null;
   const origin: WorkcalOrigin = local ? 'person' : carried ? 'project' : baseOrigin;
-  // Rythme du calendrier de base : projet porté, sinon équipe, sinon lundi à vendredi (CAL-r : il sert avant la première période de la
-  // personne et pour une période sans rythme). Le rythme de l'équipe n'est pas daté : le changer recompte aussi les jours passés.
+  // Rythme de base de l'équipe (ou du projet porté) : celui d'avant sa première date, lundi à vendredi si rien n'est réglé. CAL-k (D-172) : l'équipe
+  // peut avoir des rythmes datés (`rhythms`) ; chaque jour prend celui de la dernière période commencée au plus tard ce jour-là (le passé garde
+  // l'ancien, Q3) ; une période `rhythm: null` de l'équipe vaut lundi à vendredi.
   const baseInput = base?.rhythm ? rhythmInput(base.rhythm) : { weekdays: DEFAULT_WEEKDAYS };
+  const teamPeriods = base?.rhythms ?? [];
+  const teamInputAt = (iso: string): RhythmInput => {
+    const t = periodAt(teamPeriods, iso);
+    return t ? (t.rhythm ? rhythmInput(t.rhythm) : { weekdays: DEFAULT_WEEKDAYS }) : baseInput;
+  };
   // CAL-r : dès qu'une personne a au moins une période, son champ `rhythm` n'est jamais lu pour compter ; chaque jour prend le rythme de la
   // dernière période commencée au plus tard ce jour-là. Sans période : l'ancien rythme unique (compatibilité), au jour `asOf`.
   const periods = person?.rhythms ?? [];
   const own = periods.length > 0 ? undefined : personRhythmAt(person, options.asOf);
   const input = own ? rhythmInput(own) : baseInput;
+  // Périodes du calendrier rendu : les débuts de la personne et ceux de l'équipe ; à chaque début, le rythme propre de la personne en vigueur,
+  // sinon (avant sa première période, ou période « comme l'équipe ») celui de l'équipe CE jour-là. Un rythme unique ancien (`own`) ne change pas.
+  const starts = own ? [] : [...new Set([...periods.map((p) => p.from), ...teamPeriods.map((p) => p.from)])].sort();
+  const merged = starts.map((from) => {
+    const mine = periodAt(periods, from);
+    return { from, ...(mine?.rhythm ? rhythmInput(mine.rhythm) : teamInputAt(from)) };
+  });
   const teamWorked = base?.worked ?? [];
   const calendar = createWorkCalendar({
     ...input,
-    periods: periods.map((p) => ({ from: p.from, ...(p.rhythm ? rhythmInput(p.rhythm) : baseInput) })),
+    periods: merged,
     closed: [...ranges(base?.closed ?? []), ...ranges(person?.off ?? [])],
     workedRanges: [...(person ? subtractOff(teamWorked, person.off) : ranges(teamWorked)), ...ranges(person?.worked ?? [])],
     holidays: holidaysOf(base),
