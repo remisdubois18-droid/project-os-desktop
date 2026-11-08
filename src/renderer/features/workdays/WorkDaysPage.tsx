@@ -15,6 +15,7 @@ import {
   RHYTHM_FROM_LABEL,
   RHYTHM_HINT,
   RHYTHM_NONE,
+  RHYTHM_NONE_READ,
   RHYTHM_PAST_ID,
   RHYTHM_REMOVE,
   RHYTHM_REMOVED,
@@ -244,7 +245,7 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
           {past}
         </p>
       )}
-      {lines.length === 0 && <p className="muted">{RHYTHM_NONE}</p>}
+      {lines.length === 0 && <p className="muted">{view.canEditTeam ? RHYTHM_NONE : RHYTHM_NONE_READ}</p>}
       <ul className="workdays-rows">
         {lines.map((l) => (
           <li key={`${l.kind}-${l.from ?? ''}`} className="workdays-row">
