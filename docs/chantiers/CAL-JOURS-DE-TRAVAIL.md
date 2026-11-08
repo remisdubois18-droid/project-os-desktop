@@ -1139,6 +1139,18 @@ Journal de la relance (une ligne par point) :
 
 ### Journal du lot CAL-k (session `claude/cal-k-rythme-equipe` ; n'écrire qu'ici)
 
+- 2026-11-08, **CAL-k**, étape 0 (aucun code), départ sur la tête `45ee20e385bcf48eee0b0bc01f6c38ef855a3b33` de `claude/scr-integration` (branche créée à cette tête, arbre propre ; `npm ci --ignore-scripts` fait, node_modules absent au départ) :
+  - 1. `git fetch --all --prune` fait ; tête citée ci-dessus.
+  - 2. Registre : lignes `CAL-JOURS-DE-TRAVAIL` (`REGISTRE_RESPONSABILITES.md:247`) et `CAL.rythme-equipe` (`:668`, `actif`, branche `claude/cal-k-rythme-equipe`) présentes.
+  - 3. D-132, D-136 Q3 et Q8, D-172 relus : aucune réponse ne manque.
+  - 4. `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` : « aucun chevauchement trouvé » (0 bloquant).
+  - 5. Branches non intégrées : `git log --all --grep=rythme` ne rend que CAL-c, CAL-r et les lancements ; aucun rythme d'équipe daté ailleurs.
+  - 6. Liste fermée : bloc « CAL-k » de « Fichiers attribués », reprise telle quelle.
+  - 7. Annonces P-6 : le bloc dit « passages accordés par ORCH, annonces P-6 écrites » (D-172) ; aucun fichier hors liste n'est touché.
+  - 8. Listes énumérées à la main, valeur d'avant : `migrations-frozen` (`workcal.0001_init`, `workcal.0002_person_accounts_rhythms` : on ajoute `workcal.0003_*`) ; `RECOVERY_FIELDS` (`workcal.setTeam: none()`, `workcal.setPerson: none()` : inchangés, aucune méthode neuve) ; `access.test.ts` et `catalog.ts` : aucune méthode neuve, donc inchangés (plafond des méthodes toujours permises inchangé) ; `f3b-garde-inventaire` : `EXCEPTIONS` a déjà `workcal.setTeam` ; la liste `TABLES` de `cal-workcal-portees.test.ts` (5 tables répliquées) et celle de `cal-workcal-api.test.ts:49` : une sixième table (`workcal_team_rhythms`) les rend fausses, relevées ici avant modification ; module `workcal/index.ts` : `TABLES` (réplication et portées).
+  - 9. E2e qui partent du jour réel et touchent des jours d'équipe : `cal-jours-equipe`, `cal-echeances-jours`, `cal-jours-comptes`, `cal-jours-personne`, `cal-rappels-jours`, `cal-gestes-jours`, `t12-echeances`, `a4-rappels`, `tl1b-rappels-cartes`, `communications` ; aucun ne pose de `rhythms` d'équipe, rejoués sans modification.
+  - 10. Fichiers communs : seules les entrées `workcal` (`migrations-frozen`) ; `recovery-fields.ts`, `action-labels.ts` (action `workcal.team_set` existante), `catalog.ts` : pas de changement.
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
