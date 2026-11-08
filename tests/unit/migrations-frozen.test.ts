@@ -304,6 +304,8 @@ const INTEGRATED: Record<string, string> = {
   'workcal.0001_init': '714037cdbecf3187af922f3e44527972c87d86fff6660656acfd8163635c4c35',
   // CAL-c (2026-11-04) : jours des personnes rattachés à un compte ou à un nom, rythmes datés ; une colonne ajoutée, un index refait et une table créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'workcal.0002_person_accounts_rhythms': 'f2223d28ff084d6564786952ff9d02cd2db58e97b79c4218dd89f110c029b3a2',
+  // CAL-k (2026-11-08) : rythmes datés de l'équipe, une table répliquée de portée espace créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'workcal.0003_team_rhythms': '43ed739668b34905be5dd1147f8dc573b3e265cf3c33a09e97c29fc6303d22d2',
   // F3 (2026-10-30) : relais d'un projet, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'projectfile.0001_project_relays': 'f4a485fa19cdeb4d3ccd4de6fe533afcfd68e150824cfca687817998e886ea8d',
   // F1B (2026-11-01) : personnes reconnues par ce poste, une table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).

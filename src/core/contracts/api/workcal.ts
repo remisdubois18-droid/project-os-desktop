@@ -49,11 +49,26 @@ export interface WorkcalHolidayOff {
   key: string;
 }
 
+/** Rythme d'une personne ou de l'équipe à partir d'une date (le passé garde l'ancien) ; `rhythm` `null` : lundi à vendredi pour l'équipe, celui de l'équipe pour une personne. */
+export interface WorkcalRhythmPeriod {
+  from: string;
+  rhythm: WorkcalRhythm | null;
+}
+
 export interface WorkcalTeam {
   /** `default` tant que personne n'a rien réglé (lundi à vendredi, fériés de métropole). */
   source: Extract<WorkcalOrigin, 'team' | 'default'>;
-  /** `null` : lundi à vendredi. */
+  /**
+   * **Rythme de base** (CAL-k, D-172) : celui de tout jour d'avant la première date de `rhythms` (ou de tous les jours, sans date). `null` :
+   * lundi à vendredi.
+   */
   rhythm: WorkcalRhythm | null;
+  /**
+   * Rythmes datés de l'équipe (CAL-k, Q3 : un changement de jours ne vaut que pour la suite), rangés par date de début ; chaque jour prend le rythme
+   * de la dernière période commencée au plus tard ce jour-là, sinon le rythme de base. Facultatif dans le type (un état d'avant CAL-k n'en a pas) ;
+   * toujours rendu par le serveur.
+   */
+  rhythms?: WorkcalRhythmPeriod[];
   /** Fermetures de l'équipe (valent pour tous sauf jour noté travaillé). */
   closed: WorkcalSpan[];
   /** Jours « travaillés quand même ». */
@@ -64,12 +79,6 @@ export interface WorkcalTeam {
   holidaysOff: WorkcalHolidayOff[];
   updatedAt: Timestamp | null;
   updatedBy: string | null;
-}
-
-/** Rythme d'une personne à partir d'une date (le passé garde l'ancien) ; `rhythm` `null` : celui de l'équipe à partir de cette date. */
-export interface WorkcalRhythmPeriod {
-  from: string;
-  rhythm: WorkcalRhythm | null;
 }
 
 /**
@@ -114,6 +123,8 @@ export interface WorkcalWithdrawn {
   key: string;
   removedAt: Timestamp;
   removedBy: string;
+  /** Rythme du rythme daté retiré (genre `rhythm`, portée `team`, CAL-k) : pour le rétablir d'un geste ; absent sinon. */
+  rhythm?: WorkcalRhythm | null;
 }
 
 /** Qui appelle : le compte (en équipe) ou la personne du poste (espace individuel) ; l'Administrateur écrit pour tout le monde. */
@@ -177,9 +188,14 @@ export const workcalParams = {
    * Jours de l'équipe, **valeurs absolues** : l'état complet voulu. Une date absente de la liste est marquée retirée (gardée, D-64), une
    * date ressaisie est rétablie. Administrateur seul (D-136 Q8). Rythme vide, date hors 2000 à 2999, intervalle à l'envers ou férié inconnu :
    * refusé en entier, rien n'est écrit.
+   *
+   * CAL-k (D-172) : `rhythm` est le **rythme de base** (tout jour d'avant la première date) ; `rhythms` (facultatif), les rythmes datés, remplace la
+   * liste quand il est présent (ajout, changement, retrait gardé et rétabli, D-64) ; **absent, la liste ne change pas** et `rhythm` règle le rythme de
+   * base comme avant. La date « à partir du » est choisie par l'écran (jour local du poste) et envoyée telle quelle : le serveur ne la calcule jamais.
    */
   'workcal.setTeam': z.strictObject({
     rhythm: rhythm.nullable(),
+    rhythms: z.array(rhythmPeriod).max(50).optional(),
     closed: z.array(span).max(WORKCAL_LIST_MAX),
     worked: z.array(span).max(WORKCAL_LIST_MAX),
     alsaceMoselle: z.boolean(),

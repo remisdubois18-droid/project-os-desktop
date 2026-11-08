@@ -265,7 +265,11 @@ comptée s’applique jour par jour : chaque jour compté prend le rythme en vig
 Dans la rubrique **Mes jours de travail**, sous vos propres jours, la partie **Jours de travail de l’équipe** donne le calendrier que
 tout le monde partage. **Tout le monde le voit ; l’Administrateur seul le change** (en espace individuel, la seule personne).
 
-- **Jours de la semaine** : cochez les jours travaillés par l’équipe. Sans réglage, l’application compte du lundi au vendredi.
+- **Jours de la semaine** : cochez les jours travaillés par l’équipe. Sans réglage, l’application compte du lundi au vendredi. Changer
+  le rythme demande la date **« à partir du »** (aujourd’hui, proposée d’office) : le nouveau rythme vaut à partir de ce jour et les jours
+  d’avant gardent l’ancien. La liste **Rythme dans le temps** dit le rythme de départ (« avant le … ») puis chaque date ; une date se retire
+  (gardée, marquée « retiré ») et se rétablit d’un geste. Une date déjà passée est permise (correction) : l’écran le dit, et les jours
+  écoulés depuis cette date sont alors comptés avec le nouveau rythme. Une personne sans rythme propre suit celui de l’équipe, jour par jour.
 - **Fermetures** : une période où l’équipe ne travaille pas (pont, fermeture annuelle). Elle vaut pour tous, sauf pour la personne
   qui note ce jour travaillé.
 - **Jours fériés** : les fériés légaux de métropole sont proposés d’office et comptés comme non travaillés ; décochez un férié pour le
