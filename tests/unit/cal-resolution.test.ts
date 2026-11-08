@@ -165,3 +165,73 @@ describe('CAL-b : calendarFor (personne → projet porté → équipe → dépar
     expect(countWorkdays(a.calendar, '2026-01-01', '2027-12-31')).toBe(countWorkdays(b.calendar, '2026-01-01', '2027-12-31'));
   });
 });
+
+describe('CAL-r : rythme à périodes (Demande 21) — rythme de base avant la première période, origine jour par jour', () => {
+  const dy = (d: number) => ({ day: d, part: 'day' as const });
+  const rh = (days: number[]) => ({ weeks: [days.map(dy)], anchor: null });
+  const teamOf = (days: number[] | null, extra: Partial<{ closed: { from: string; to: string; part: 'day' }[]; worked: { from: string; to: string; part: 'day' }[] }> = {}) => ({
+    rhythm: days ? rh(days) : null, closed: extra.closed ?? [], worked: extra.worked ?? [], alsaceMoselle: false, holidaysOff: [],
+  });
+  const person = (rhythms: { from: string; rhythm: ReturnType<typeof rh> | null }[], extra: Partial<{ rhythm: ReturnType<typeof rh> | null; off: { from: string; to: string; part: 'day' }[] }> = {}) => ({
+    name: 'Claire', rhythm: extra.rhythm ?? null, off: extra.off ?? [], worked: [], rhythms,
+  });
+
+  it('équipe du lundi au jeudi, dernière période de la personne du lundi au vendredi : le vendredi 2031-08-08 n’est pas travaillé (avant la période), le 2031-09-05 l’est', () => {
+    const cals: WorkcalCalendars = { team: teamOf([1, 2, 3, 4]), people: [person([{ from: '2031-09-01', rhythm: rh(MON_FRI) }])], project: null };
+    for (const options of [{}, { asOf: '2031-08-08' }, { asOf: '2032-06-01' }]) {
+      const c = calendarFor('Claire', cals, options).calendar;
+      expect(isWorkday(c, '2031-08-08'), JSON.stringify(options)).toBe(false);
+      expect(isWorkday(c, '2031-08-07'), JSON.stringify(options)).toBe(true);
+      expect(isWorkday(c, '2031-09-05'), JSON.stringify(options)).toBe(true);
+    }
+  });
+  it('dès qu’une personne a une période, son champ `rhythm` n’est jamais lu : avant la période, le calendrier de base', () => {
+    const cals: WorkcalCalendars = { team: null, people: [person([{ from: '2031-09-01', rhythm: rh([1, 2, 3, 4]) }], { rhythm: rh([1]) })], project: null };
+    const c = calendarFor('Claire', cals).calendar;
+    expect(isWorkday(c, '2031-08-08')).toBe(true); // départ lundi-vendredi, pas le lundi seul du champ `rhythm`
+    expect(isWorkday(c, '2031-09-05')).toBe(false);
+    expect(isWorkday(c, '2031-09-04')).toBe(true);
+  });
+  it('projet porté et période `rhythm: null` : le rythme du projet (jamais celui de l’équipe) avant la première période et après une période nulle', () => {
+    const cals: WorkcalCalendars = {
+      team: teamOf(MON_FRI),
+      project: { team: teamOf([1, 2]), people: [] },
+      people: [person([{ from: '2031-09-01', rhythm: rh([1, 2, 3]) }, { from: '2031-12-01', rhythm: null }])],
+    };
+    const c = calendarFor('Claire', cals).calendar;
+    expect(isWorkday(c, '2031-08-04')).toBe(true); // lundi avant la première période : lundi-mardi du projet
+    expect(isWorkday(c, '2031-08-06')).toBe(false); // mercredi : le projet ne le travaille pas, l'équipe (lundi-vendredi) le ferait
+    expect(isWorkday(c, '2031-09-03')).toBe(true); // mercredi sous la période lundi-mercredi
+    expect(isWorkday(c, '2031-12-02')).toBe(true); // mardi, période sans rythme : celui du projet
+    expect(isWorkday(c, '2031-12-03')).toBe(false);
+    expect(isWorkday(c, '2031-12-05')).toBe(false);
+  });
+  it('fermetures de l’équipe toujours appliquées, jour travaillé noté de l’équipe valable, absence de la personne, sous chaque rythme', () => {
+    const cals: WorkcalCalendars = {
+      team: teamOf([1, 2], { closed: [{ from: '2031-09-03', to: '2031-09-03', part: 'day' }, { from: '2031-08-04', to: '2031-08-04', part: 'day' }], worked: [{ from: '2031-09-06', to: '2031-09-06', part: 'day' }] }),
+      people: [person([{ from: '2031-09-01', rhythm: rh(MON_FRI) }], { off: [{ from: '2031-09-04', to: '2031-09-04', part: 'day' }] })],
+      project: null,
+    };
+    const c = calendarFor('Claire', cals).calendar;
+    expect(isWorkday(c, '2031-09-03')).toBe(false); // fermeture de l'équipe, mercredi sous lundi-vendredi
+    expect(isWorkday(c, '2031-09-04')).toBe(false); // absence de Claire
+    expect(isWorkday(c, '2031-09-05')).toBe(true);
+    expect(isWorkday(c, '2031-09-06')).toBe(true); // samedi travaillé noté par l'équipe
+    expect(isWorkday(c, '2031-08-04')).toBe(false); // fermé, avant la période (lundi, rythme de l'équipe)
+    expect(isWorkday(c, '2031-08-05')).toBe(true); // mardi, rythme de l'équipe
+  });
+  it('origine de chaque jour : base avant la période, la personne pendant une période à rythme, la base pour une période nulle, l’équipe pour une fermeture, la personne pour son absence', () => {
+    const cals: WorkcalCalendars = {
+      team: teamOf(MON_FRI, { closed: [{ from: '2031-09-10', to: '2031-09-10', part: 'day' }] }),
+      people: [person([{ from: '2031-09-01', rhythm: rh([1, 2, 3]) }, { from: '2031-12-01', rhythm: null }], { off: [{ from: '2031-09-11', to: '2031-09-11', part: 'day' }] })],
+      project: null,
+    };
+    const r = calendarFor('Claire', cals);
+    expect(r.originOf('2031-08-06')).toBe('team'); // avant la première période
+    expect(r.originOf('2031-09-03')).toBe('person'); // sous le rythme de la personne
+    expect(r.originOf('2031-09-10')).toBe('team'); // fermeture de l'équipe
+    expect(r.originOf('2031-09-11')).toBe('person'); // absence
+    expect(r.originOf('2031-12-03')).toBe('team'); // période sans rythme : celui de la base
+    expect(r.origin).toBe('person');
+  });
+});
