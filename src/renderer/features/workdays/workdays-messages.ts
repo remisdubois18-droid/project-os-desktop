@@ -56,6 +56,8 @@ export interface TeamDraft {
   base: WorkcalRhythm | null;
   /** Rythmes datés de l'équipe (CAL-k), rangés par date ; un rythme retiré n'y est plus. */
   rhythms: WorkcalRhythmPeriod[];
+  /** Rythmes datés tels que chargés (D-174) : la liste n'est envoyée que si le brouillon l'a changée. Absent : toujours envoyée (ancien sens). */
+  loadedRhythms?: WorkcalRhythmPeriod[];
   closed: SpanDraft[];
   /** Jours « travaillés quand même » de l'équipe : gardés tels quels (cet écran ne les édite pas). */
   worked: WorkcalSpan[];
@@ -72,19 +74,26 @@ export function weekdaysOf(rhythm: WorkcalRhythm | null): boolean[] | null {
   return WEEKDAY_LABELS.map((_, i) => days.some((d) => d.day === i + 1));
 }
 
-/** `from` : jour local du poste (CAL-k) ; vide, l'ancien sens sans date. */
+/** Rythme de l'équipe en vigueur le jour `day` (D-174) : la dernière période commencée au plus tard ce jour, sinon le rythme de base. */
+export function rhythmInForce(base: WorkcalRhythm | null, periods: readonly WorkcalRhythmPeriod[], day: string): WorkcalRhythm | null {
+  let out = base;
+  for (const p of [...periods].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))) if (p.from <= day) out = p.rhythm;
+  return out;
+}
+
+/** `from` : jour local du poste (CAL-k) ; vide, l'ancien sens sans date. Les cases montrent le rythme en vigueur à cette date (D-174), jamais un rythme à venir. */
 export function draftOfTeam(team: WorkcalTeam, from = ''): TeamDraft {
   const periods = [...(team.rhythms ?? [])].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
-  // Avec une date, les cases montrent le dernier rythme en vigueur ; sans date (ancien sens), le rythme de base.
-  const latest = from !== '' && periods.length > 0 ? periods[periods.length - 1]!.rhythm : team.rhythm;
-  const weekdays = weekdaysOf(latest);
+  const shown = from !== '' ? rhythmInForce(team.rhythm, periods, from) : team.rhythm;
+  const weekdays = weekdaysOf(shown);
   return {
     weekdays,
-    rhythm: latest,
+    rhythm: shown,
     loaded: weekdays === null ? null : [...weekdays],
     from,
     base: team.rhythm,
     rhythms: periods.map((p) => ({ from: p.from, rhythm: p.rhythm })),
+    loadedRhythms: periods.map((p) => ({ from: p.from, rhythm: p.rhythm })),
     closed: team.closed.map((s) => ({ from: s.from, to: s.to, part: s.part })),
     worked: team.worked,
     alsaceMoselle: team.alsaceMoselle,
@@ -114,13 +123,18 @@ export function paramsOfTeamDraft(d: TeamDraft): {
     alsaceMoselle: d.alsaceMoselle,
     holidaysOff: d.holidaysOff.filter((h) => d.alsaceMoselle || !ALSACE_KEYS.includes(h.key)).sort((a, b) => a.year - b.year || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
   };
-  if (d.from === '') {
+  if (d.from === '' && rhythmEdited(d)) {
+    // Ancien sens (brouillon sans date, essais de CAL-d) : les cases règlent le rythme de base. L'écran ne l'atteint pas : une case changée sans date
+    // est refusée par `rhythmProblem`.
     const rhythm: WorkcalRhythm | null =
-      d.weekdays === null ? d.rhythm : sameAsDefault && d.rhythm === null ? null : { weeks: [d.weekdays.flatMap((on, i) => (on ? [{ day: i + 1, part: 'day' as const }] : []))], anchor: null }; // ancien sens
+      d.weekdays === null ? d.rhythm : sameAsDefault && d.rhythm === null ? null : { weeks: [d.weekdays.flatMap((on, i) => (on ? [{ day: i + 1, part: 'day' as const }] : []))], anchor: null };
     return { rhythm, ...rest };
   }
+  // Cases inchangées (date vidée comprise) : le rythme de base reste le sien (D-174, Q3) ; la liste n'est envoyée que si le brouillon l'a changée, pour
+  // qu'un poste qui n'a pas encore reçu un rythme daté ne le retire pas chez tous.
   const rhythms = rhythmEdited(d) ? [...d.rhythms.filter((p) => p.from !== d.from), { from: d.from, rhythm: pendingRhythm(d) }].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)) : d.rhythms;
-  return { rhythm: d.base, rhythms, ...rest };
+  const listChanged = d.loadedRhythms === undefined || JSON.stringify(rhythms) !== JSON.stringify(d.loadedRhythms);
+  return { rhythm: d.base, ...(listChanged ? { rhythms } : {}), ...rest };
 }
 
 export const teamDirty = (draft: TeamDraft, team: WorkcalTeam): boolean => JSON.stringify(paramsOfTeamDraft(draft)) !== JSON.stringify(paramsOfTeamDraft(draftOfTeam(team, draft.from)));

@@ -25,11 +25,13 @@ import {
   pastNote,
   removeRhythm,
   removedRhythms,
+  removedStartedNote,
   restoreRhythm,
   rhythmEdited,
   rhythmLines,
   rhythmProblem,
   rhythmText,
+  withFrom,
 } from './team-rhythm-messages';
 import {
   TEAM_ADD_CLOSED,
@@ -228,13 +230,14 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
   const lines = rhythmLines(team, draft);
   const removed = removedRhythms(team, view.state.withdrawn, draft);
   const past = rhythmEdited(draft) ? pastNote(draft.from, today) : null;
+  const startedRemoved = removedStartedNote(draft, today);
   return (
     <section className="workdays-block" aria-labelledby="workdays-team-dated-h" data-testid={RHYTHM_SECTION_ID}>
       <h3 id="workdays-team-dated-h">{RHYTHM_TITLE}</h3>
       <p className="muted">{RHYTHM_HINT}</p>
       <label>
         <span>À partir du</span>{' '}
-        <input type="date" aria-label={RHYTHM_FROM_LABEL} value={draft.from} disabled={disabled} onChange={(e) => onDraft({ ...draft, from: e.target.value })} />
+        <input type="date" aria-label={RHYTHM_FROM_LABEL} value={draft.from} disabled={disabled} onChange={(e) => onDraft(withFrom(draft, e.target.value))} />
       </label>
       {past !== null && (
         <p role="status" className="muted" data-testid={RHYTHM_PAST_ID}>
@@ -268,6 +271,11 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
         ))}
       </ul>
       {removed.length > 0 && <p className="muted">{RHYTHM_REMOVED_NOTE}</p>}
+      {startedRemoved !== null && (
+        <p role="status" className="muted" data-testid="workdays-team-removed-started">
+          {startedRemoved}
+        </p>
+      )}
     </section>
   );
 }
@@ -281,7 +289,8 @@ export function WorkDaysPage() {
   const [draft, setDraft] = useState<TeamDraft | null>(null);
   const [year, setYear] = useState(() => new Date().getFullYear());
   // Jour LOCAL du poste (CAL-k) : proposé d'office comme « à partir du », jamais calculé par le serveur.
-  const [today] = useState(() => toIsoDate(new Date()));
+  // Relu à chaque affichage (D-174) : un écran resté ouvert après minuit ne garde pas la veille.
+  const today = toIsoDate(new Date());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

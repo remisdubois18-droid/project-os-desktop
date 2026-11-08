@@ -7,7 +7,7 @@ import type { WorkcalRhythm, WorkcalRhythmPeriod, WorkcalTeam, WorkcalWithdrawn 
 import { isIsoDate } from '../../../core/domain/dates';
 import { MAX_DATE, MIN_DATE } from '../../../core/domain/workdays';
 import { WEEKDAY_LABELS, frDate } from './people-workdays-messages';
-import type { TeamDraft } from './workdays-messages';
+import { rhythmInForce, weekdaysOf, type TeamDraft } from './workdays-messages';
 
 export const RHYTHM_SECTION_ID = 'workdays-team-dated';
 export const RHYTHM_PAST_ID = 'workdays-team-past';
@@ -79,8 +79,28 @@ export const pastNote = (from: string, today: string): string | null => (isIsoDa
 
 const byFrom = (a: WorkcalRhythmPeriod, b: WorkcalRhythmPeriod): number => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
 
-export const removeRhythm = (d: TeamDraft, from: string): TeamDraft => ({ ...d, rhythms: d.rhythms.filter((p) => p.from !== from) });
-export const restoreRhythm = (d: TeamDraft, period: WorkcalRhythmPeriod): TeamDraft => ({ ...d, rhythms: [...d.rhythms.filter((p) => p.from !== period.from), { from: period.from, rhythm: period.rhythm }].sort(byFrom) });
+/**
+ * Cases inchangées : elles suivent le rythme en vigueur à la date du brouillon, d'après la liste du brouillon (D-174) ; des cases déjà changées ne
+ * bougent jamais.
+ */
+function reframe(d: TeamDraft): TeamDraft {
+  if (rhythmEdited(d) || d.from === '') return d;
+  const shown = rhythmInForce(d.base, d.rhythms, d.from);
+  const weekdays = weekdaysOf(shown);
+  return { ...d, rhythm: shown, weekdays, loaded: weekdays === null ? null : [...weekdays] };
+}
+
+/** Changer la date « à partir du » (D-174) : sans case changée, les cases montrent le rythme en vigueur à la nouvelle date. */
+export const withFrom = (d: TeamDraft, from: string): TeamDraft => reframe({ ...d, from });
+export const removeRhythm = (d: TeamDraft, from: string): TeamDraft => reframe({ ...d, rhythms: d.rhythms.filter((p) => p.from !== from) });
+export const restoreRhythm = (d: TeamDraft, period: WorkcalRhythmPeriod): TeamDraft => reframe({ ...d, rhythms: [...d.rhythms.filter((p) => p.from !== period.from), { from: period.from, rhythm: period.rhythm }].sort(byFrom) });
+
+export const REMOVED_STARTED_NOTE = 'Un rythme déjà commencé est retiré : les jours écoulés depuis sa date seront comptés avec le rythme d’avant.';
+/** Phrase quand le brouillon retire un rythme déjà commencé (Q3 : le passé est alors recompté), sinon `null`. */
+export function removedStartedNote(d: TeamDraft, today: string): string | null {
+  const kept = new Set(d.rhythms.map((p) => p.from));
+  return (d.loadedRhythms ?? []).some((p) => !kept.has(p.from) && isIsoDate(today) && p.from < today) ? REMOVED_STARTED_NOTE : null;
+}
 
 /** Rythmes retirés qui se rétablissent : ceux de l'équipe retirés dans ce brouillon, et ceux que le serveur garde « retirés ». */
 export function removedRhythms(team: Pick<WorkcalTeam, 'rhythms'>, withdrawn: readonly WorkcalWithdrawn[], draft: TeamDraft): WorkcalRhythmPeriod[] {
