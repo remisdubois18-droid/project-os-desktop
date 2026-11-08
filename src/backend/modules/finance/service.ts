@@ -7,6 +7,7 @@ import { computeBudget, computeWorkload, formatAmount, resolveFinanceConfig, spl
 import { PosError } from '../../../core/contracts/errors';
 import { noteUnrecordedWrite } from '../../../core/sync';
 import type { WorkspaceSession } from '../../workspace/session';
+import { readCalendars } from '../workcal/read';
 
 interface CapacityRow {
   project_id: string;
@@ -53,7 +54,19 @@ export class FinanceService {
     const state = resolveFinanceConfig(def);
     // Écart EC-26 : une capacité saisie dans une autre unité ou pour une autre période n'est ni appliquée ni convertie.
     const { applied, ignored } = splitCapacities(state.config?.workload, this.capacities(projectId));
-    return { ...computeWorkload(def, state, this.s.items.list({ projectId }), applied), ignoredCapacities: ignored };
+    return { ...computeWorkload(def, state, this.s.items.list({ projectId }), applied, this.workDays()), ignoredCapacities: ignored };
+  }
+
+  /**
+   * Jours de travail de la charge (CAL-g, D-170) : **lus par le serveur** (`workcal/read.ts`), jamais envoyés par l'écran (contrat strict). Illisibles (échec de
+   * lecture) : jours du calendrier (`null`), dits à l'écran. Lire n'écrit rien.
+   */
+  private workDays() {
+    try {
+      return { calendars: readCalendars(this.s.db), asOf: this.s.now().slice(0, 10) };
+    } catch {
+      return null;
+    }
   }
 
   capacities(projectId: string): ResourceCapacity[] {
