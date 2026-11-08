@@ -24,7 +24,7 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await page.getByRole('tab', { name: 'Phases' }).click();
   await expect(page.locator('#studio-phases')).toContainText('sert seulement à suggérer la date d’un jalon');
   await page.getByLabel('Durée indicative de la phase 1 (jours, facultatif)').fill('0');
-  await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText('erreur(s) de validation');
+  await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/\d+ problèmes? détectés? : [1-9]\d* bloquants?/);
   await page.getByLabel('Durée indicative de la phase 1 (jours, facultatif)').fill('20');
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();

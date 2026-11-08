@@ -135,7 +135,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   // 8. D-3 : publication avec impact documentaire affiché, confirmation explicite obligatoire.
   await page.getByRole('button', { name: 'Publier…' }).click();
   const impact = dialog.getByRole('region', { name: 'Impact sur les modèles de documents' });
-  await expect(impact).toContainText('1 modèle(s) sur 1');
+  await expect(impact).toContainText('1 modèle sur 1');
   await expect(impact.locator('li[data-template="Compte rendu"]')).toContainText('Correspondance cassée');
   await expect(impact.locator('li[data-template="Compte rendu"]')).toContainText('redacteur');
   const publish = dialog.getByRole('button', { name: 'Publier définitivement la version 1.1.0' });
