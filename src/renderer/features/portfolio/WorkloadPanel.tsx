@@ -10,6 +10,7 @@ import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { SharedResource, SharedWorkload, SharedWorkloadGroup } from '../../../core/contracts/api/portfolio';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
+import { workloadCapacityLabel, workloadDaysLabel } from '../../../core/finance/workload';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
@@ -173,6 +174,12 @@ function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: Shar
                   {r.overloadedPeriods > 0 && <span className="portfolio-flag portfolio-flag-danger">Surcharge</span>}
                   {r.byProject.length > 1 && <span className="portfolio-flag portfolio-flag-warning">{r.byProject.length} projets : homonymie possible</span>}
                   {r.resource !== null && warned.has(r.resource) && <span className="portfolio-flag portfolio-flag-warning">écriture voisine</span>}
+                  {/* Origine des jours de travail comptés (CAL-g, D-136 Q1) : le serveur compte, l'écran le dit. */}
+                  {r.days && (
+                    <span className="portfolio-days muted small" data-portfolio="jours-ressource" style={{ display: 'block', fontWeight: 'normal' }}>
+                      {workloadDaysLabel(r.days)}
+                    </span>
+                  )}
                 </th>
                 <td>
                   {r.resource === null ? (
@@ -205,6 +212,12 @@ function GroupTable({ g, period, warned, projectCapacities, canEdit }: { g: Shar
                   >
                     {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${g.unit}`}
                     {c.overload && <span className="portfolio-overload-mark"> ▲ surcharge</span>}
+                    {/* Capacité partagée de la période, dite seulement quand elle est réduite des jours non travaillés (CAL-g, Q6 (a)). */}
+                    {c.capacity !== undefined && (
+                      <span className="portfolio-period-capacity muted small" data-portfolio="capacite-periode" style={{ display: 'block' }}>
+                        {workloadCapacityLabel(c.capacity, g.unit)}
+                      </span>
+                    )}
                   </td>
                 ))}
                 <td className="portfolio-num">{r.unscheduled ? `${formatAmount(r.unscheduled)} ${g.unit}` : <span className="muted">—</span>}</td>
