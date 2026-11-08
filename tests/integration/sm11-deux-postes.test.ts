@@ -1,0 +1,168 @@
+/**
+ * SM-11 (UC-42) — Un point et deux postes : archiver, restaurer et rejouer d'anciennes opérations donne les mêmes lignes partout.
+ * Archiver un brouillon, le restaurer (version prise), archiver et restaurer une version ; `methods.deleteDraft` (forme d'un poste
+ * ancien) archive sous l'identifiant de l'opération ; une ancienne `createDraft` sans `methodUid` donne un uid nul partout ;
+ * un archivage concurrent d'une modification est refusé au point (R2-3). Postes simulés, jamais deux PC.
+ * Les constats utiles au journal sont écrits dans la sortie (« CONSTAT SM-11 »). R-ANCIEN (point plus ancien) : déduit par lecture
+ * (le registre des modules ne se simule pas ici sans fabriquer un faux contrat), voir la fiche.
+ */
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+let env: TestEnv;
+let server: Server | null = null;
+let authority: PointAuthority | null = null;
+afterEach(async () => {
+  if (server) {
+    server.closeAllConnections?.();
+    await new Promise<void>((r) => server!.close(() => r()));
+  }
+  server = null;
+  authority?.close();
+  authority = null;
+  env?.cleanup();
+});
+
+async function world() {
+  env = testEnv();
+  const app = (name: string) => env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name });
+  const a = app('Camille');
+  await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
+  const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+  const lou = await a.call('access.createAccount', { name: 'Lou' });
+  const rw = await a.call('access.createRole', {
+    name: 'Lecture et écriture',
+    permissions: [
+      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
+    ],
+  });
+  await a.call('access.assign', { accountId: lou.id, roleId: rw.id, scope: { kind: 'workspace' } });
+  const archive = join(env.root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const point = app('Point');
+  const pointDir = join(env.root, 'point');
+  await openPointWorkspace(point, pointDir, archive);
+  authority = new PointAuthority(point, pointDir);
+  server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+  await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+  await a.call('sync.configure', { url, profile: 'poste' });
+  await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+  await a.call('sync.register');
+  const b = app('B');
+  await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: join(env.root, 'espaces', 'B') });
+  await b.call('access.selectAccount', { accountId: lou.id });
+  return { a, b, point };
+}
+type World = Awaited<ReturnType<typeof world>>;
+
+const sync = async (x: BackendApp) => {
+  const run = await x.call('sync.syncNow');
+  expect(run.ok, JSON.stringify(run)).toBe(true);
+};
+const settle = async (w: World) => {
+  for (const x of [w.b, w.a, w.b, w.a, w.b]) await sync(x);
+};
+const all = <T>(x: BackendApp, sql: string, ...args: unknown[]) => x.requireSession().db.all<T>(sql, ...args);
+const archivesOf = (x: BackendApp) => all<{ id: string; method_key: string; version: string; checksum: string; method_uid: string | null }>(x, 'SELECT id, method_key, version, checksum, method_uid FROM method_draft_archive ORDER BY id');
+const versionsOf = (x: BackendApp, key: string) =>
+  all<{ version: string; status: string; checksum: string; method_uid: string | null }>(x, 'SELECT version, status, checksum, method_uid FROM method_versions WHERE method_key = ? ORDER BY version', key);
+const same = (w: World, f: (x: BackendApp) => unknown) => {
+  expect(f(w.b)).toEqual(f(w.a));
+  expect(f(w.point)).toEqual(f(w.a));
+};
+
+describe('SM-11 : mêmes lignes sur chaque poste', () => {
+  it('archiver un brouillon, le restaurer (version prise), archiver et restaurer une version : A, point et B concordent', async () => {
+    const w = await world();
+    const v1 = await w.a.call('methods.createDraft', { name: 'Équipe méthode' });
+    await w.a.call('methods.publish', { key: v1.key, version: '1.0.0', releaseNote: 'Première' });
+    const d11 = await w.a.call('methods.createDraft', { from: { key: v1.key, version: '1.0.0' } });
+    const arch = await w.a.call('methods.archiveDraft', { key: v1.key, version: d11.version, checksum: d11.checksum, reason: 'Essai' });
+    await settle(w);
+    same(w, (x) => archivesOf(x));
+    expect(archivesOf(w.b)).toHaveLength(1);
+    expect(archivesOf(w.b)[0]!.id).toBe(arch.id);
+    // Version prise : « Nouvelle version » reprend 1.1.0, la restauration passe à 1.2.0.
+    await w.a.call('methods.createDraft', { from: { key: v1.key, version: '1.0.0' } });
+    const listed = (await w.a.call('methods.archivedDrafts', { key: v1.key }))[0]!;
+    expect(listed.restoreAs).toBe('1.2.0');
+    await w.a.call('methods.restoreDraft', { id: arch.id, version: listed.restoreAs });
+    await settle(w);
+    same(w, (x) => archivesOf(x));
+    same(w, (x) => versionsOf(x, v1.key));
+    expect(versionsOf(w.b, v1.key).map((r) => r.version)).toEqual(['1.0.0', '1.1.0', '1.2.0']);
+    // Archiver et restaurer une version publiée.
+    await w.a.call('methods.deprecate', { key: v1.key, version: '1.0.0', reason: 'Remplacée' });
+    await settle(w);
+    same(w, (x) => versionsOf(x, v1.key));
+    expect(versionsOf(w.b, v1.key)[0]!.status).toBe('deprecated');
+    await w.a.call('methods.reinstate', { key: v1.key, version: '1.0.0' });
+    await settle(w);
+    same(w, (x) => versionsOf(x, v1.key));
+    // Même uid sur chaque poste.
+    expect(versionsOf(w.b, v1.key).map((r) => r.method_uid)).toEqual(versionsOf(w.a, v1.key).map((r) => r.method_uid));
+    expect(versionsOf(w.b, v1.key)[0]!.method_uid).not.toBeNull();
+  }, 300_000);
+
+  it('methods.deleteDraft (forme d’un poste ancien) archive : même archive, sous l’identifiant de l’opération, partout', async () => {
+    const w = await world();
+    const d = await w.a.call('methods.createDraft', { name: 'Ancien appel' });
+    await settle(w);
+    await w.a.call('methods.deleteDraft', { key: d.key, version: d.version });
+    const op = all<{ id: string }>(w.a, `SELECT id FROM sync_ops WHERE method = 'methods.deleteDraft'`)[0]!;
+    await settle(w);
+    for (const x of [w.a, w.point, w.b]) {
+      expect(archivesOf(x).map((r) => r.id), 'archive sous l’identifiant de l’opération').toEqual([op.id]);
+      expect(versionsOf(x, d.key)).toEqual([]);
+      expect(all<{ action: string }>(x, `SELECT action FROM events WHERE entity_kind = 'method' AND entity_id = ?`, `${d.key}@${d.version}`).map((r) => r.action)).toContain('draft_archived');
+    }
+  }, 300_000);
+
+  it('une ancienne createDraft sans methodUid rejouée donne un uid nul sur le point et sur B', async () => {
+    const w = await world();
+    const seed = await w.a.call('methods.createDraft', { name: 'Modèle de forme' });
+    await settle(w);
+    const original = all<{ id: string }>(w.a, `SELECT id FROM sync_ops WHERE method = 'methods.createDraft' ORDER BY rowid`)[0]!;
+    w.a.requireSession().db.run(
+      `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, hlc, node, state, reason, transactions, error, point_seq, updated_at)
+       SELECT 'op-ancienne-creation', method, ?, '[]', base_revs, account_id, account_name, at, NULL, node, 'pending', NULL, transactions, NULL, NULL, updated_at FROM sync_ops WHERE id = ?`,
+      JSON.stringify({ name: 'Ancienne création', key: 'user.ancienne' }),
+      original.id,
+    );
+    await settle(w);
+    for (const x of [w.point, w.b]) expect(versionsOf(x, 'user.ancienne'), 'créée').toHaveLength(1);
+    for (const x of [w.point, w.b]) expect(versionsOf(x, 'user.ancienne')[0]!.method_uid).toBeNull();
+    expect(seed.methodUid).toBeTruthy();
+  }, 300_000);
+
+  it('A archive pendant que B modifie et se synchronise le premier : aucune archive divergente, refus au point', async () => {
+    const w = await world();
+    const d = await w.a.call('methods.createDraft', { name: 'Concurrent' });
+    await settle(w);
+    const def = structuredClone(d.definition);
+    def.description = 'modifié par B';
+    await w.b.call('methods.updateDraft', { key: d.key, version: d.version, definition: def });
+    await sync(w.b);
+    // A n'a pas encore reçu la modification de B : il archive le contenu qu'il connaît.
+    await w.a.call('methods.archiveDraft', { key: d.key, version: d.version, checksum: d.checksum, reason: 'Pendant ce temps' });
+    await settle(w);
+    const stateOfA = all<{ state: string; error: string | null }>(w.a, `SELECT state, error FROM sync_ops WHERE method = 'methods.archiveDraft'`)[0]!;
+    expect(stateOfA.state).toBe('refused');
+    expect(JSON.parse(stateOfA.error!).code).toBe('CONFLICT');
+    expect(archivesOf(w.point)).toEqual([]);
+    expect(archivesOf(w.b)).toEqual([]);
+    expect(versionsOf(w.point, d.key)).toHaveLength(1);
+    expect(versionsOf(w.b, d.key)[0]!.checksum).toBe(versionsOf(w.point, d.key)[0]!.checksum);
+    // eslint-disable-next-line no-console
+    console.log('CONSTAT SM-11 archivage concurrent : refus au point =', JSON.stringify(JSON.parse(stateOfA.error!)), '; état de A : archives', archivesOf(w.a).length, 'versions', versionsOf(w.a, d.key).length);
+  }, 300_000);
+});
