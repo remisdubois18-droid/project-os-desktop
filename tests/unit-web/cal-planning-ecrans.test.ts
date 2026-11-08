@@ -372,7 +372,7 @@ describe('CAL-h — Références : écarts en jours de travail de l’équipe (l
     baselineCompare = cmp([due('2027-03-01', '2027-03-15', 14)]);
     const html = renderBaselines();
     expect(html).toContain('+14 jours');
-    expect(html).not.toContain('jours de travail');
+    expect(html).not.toMatch(/\d jours? de travail/);
     expect(html).toContain('Les jours de travail ne se lisent pas depuis ce poste : les écarts sont comptés en jours du calendrier.');
   });
   it('date hors de 2000 à 2999 : cette ligne reste en jours du calendrier, les autres comptent en jours de travail', () => {
