@@ -77,10 +77,11 @@ describe('même méthode : ajout seul de methodUid', () => {
   it('projects.create garde methodVersion seule', async () => {
     let message: string | null = null;
     const { d } = setup((_op, p) => {
-      message = refusal(() => journalUnder('projects.create', { ...p, methodUid: UID }));
+      // `code` est valide pour le schéma de projects.create : seul la liste fermée peut le refuser (methodUid, lui, serait refusé par le schéma strict).
+      message = refusal(() => journalUnder('projects.create', { ...p, code: 'CODE-1' }));
     });
     await d.invoke('projects.create', { name: 'P', methodKey: 'builtin.board' });
-    expect(message).not.toBeNull();
+    expect(message).toMatch(/clés prévues/);
   });
 
   it('une autre méthode sans entrée garde le refus « autre méthode »', async () => {
