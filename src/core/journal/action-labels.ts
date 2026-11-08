@@ -22,6 +22,7 @@ export const ACTION_LABELS: Record<string, string> = {
   draft_created: 'Brouillon créé',
   draft_updated: 'Brouillon modifié',
   draft_deleted: 'Brouillon supprimé',
+  draft_archived: 'Brouillon archivé',
   imported: 'Import',
   library_added: 'Méthode prête à l’emploi ajoutée',
   exported: 'Export',
