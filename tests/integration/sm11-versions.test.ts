@@ -172,7 +172,8 @@ describe('(6) note de version, auteur, motif', () => {
 
 describe('(7) version archivée : hors des choix, projets conservés', () => {
   it('projects.create et migrationPlan refusés, latestPublished l’ignore, ses projets continuent', async () => {
-    const v1 = await published();
+    const base = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.0.0' } });
+    const v1 = await app.call('methods.publish', { key: base.key, version: base.version });
     const project = await app.call('projects.create', { name: 'Projet A', methodKey: v1.key, methodVersion: '1.0.0' });
     const d2 = await app.call('methods.createDraft', { from: { key: v1.key, version: '1.0.0' } });
     await app.call('methods.publish', { key: v1.key, version: d2.version });
@@ -306,9 +307,9 @@ describe('droits et pack d’administration', () => {
 
   it('buildAdminPack n’envoie ni note, ni auteur, ni uid, ni « À quels projets »', async () => {
     const v = await published('Pack', { releaseNote: 'NOTE-SECRETE' });
-    const versions = await app.call('methods.list');
-    const pack = JSON.stringify(buildAdminPack({ versions, question: 'Quelles méthodes ?' } as never));
     const got = await app.call('methods.get', { key: v.key, version: '1.0.0' });
+    const pack = JSON.stringify(buildAdminPack({ versions: [got], question: 'Quelles méthodes ?', token: 'abcdef0123456789' } as never));
+    expect(pack).toContain(v.key);
     expect(pack).not.toContain('NOTE-SECRETE');
     expect(pack).not.toContain(got.methodUid ?? 'jamais');
     expect(pack).not.toMatch(/createdBy|publishedBy|releaseNote|appliesTo|methodUid/);

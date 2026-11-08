@@ -78,9 +78,11 @@ const READING = 'lecture seule (nature « administration » du catalogue) : aucu
  */
 export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Noyau (`core`) */
-  'methods.createDraft': create('key', 'version', 'name'),
+  'methods.createDraft': create('key', 'version', 'name', 'appliesTo'),
   'methods.updateDraft': none(),
   'methods.deleteDraft': none(),
+  'methods.archiveDraft': none(),
+  'methods.restoreDraft': none(),
   'methods.publish': none(),
   'methods.deprecate': none(),
   'methods.reinstate': none(),

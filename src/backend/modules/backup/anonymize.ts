@@ -225,7 +225,12 @@ export function buildExportAnonymizer(
   }
   for (const l of data.links) orphan(l.createdBy);
   for (const e of data.events) orphan(e.actorName);
-  for (const m of data.methods) orphan(m.deprecation?.by);
+  for (const m of data.methods) {
+    orphan(m.deprecation?.by);
+    // SM-11 : auteur du brouillon et de la publication d'une version.
+    orphan(m.createdBy);
+    orphan(m.publishedBy);
+  }
   // Personnes sans compte des jours de travail (intégration de CAL-c, D-157) : rapprochées d'une identité par leur forme
   // EXACTE seulement. Une variante de casse (« jean dupont » à côté du compte « Jean Dupont ») est une autre personne :
   // elle reçoit son propre pseudonyme, jamais celui du compte (sinon son nom en clair désignerait ce compte, et deux

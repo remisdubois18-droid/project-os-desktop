@@ -81,7 +81,7 @@ export class ProjectMigrationService {
     if (target.status === 'draft') throw new PosError('VALIDATION', 'Seule une version publiée peut être cible d’une migration.');
     if (target.status === 'deprecated') {
       const what = key === project.methodKey ? `La version ${toVersion}` : `La version ${toVersion} de « ${target.name} »`;
-      throw new PosError('VALIDATION', `${what} est dépréciée : elle ne peut pas être la cible d’une migration.`);
+      throw new PosError('VALIDATION', `${what} est archivée : elle ne peut pas être la cible d’une migration.`);
     }
     const from = this.s.projects.methodOf(project);
     const plan = planMethodMigration({
