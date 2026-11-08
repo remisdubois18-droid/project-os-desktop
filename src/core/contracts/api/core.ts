@@ -262,6 +262,8 @@ export const coreParams = {
     version: z.string().min(1).max(32),
     checksum: z.string().regex(/^[0-9a-f]{64}$/),
     reason: shortText(METHOD_DEPRECATION_REASON_MAX).optional(),
+    /** Identité du brouillon telle que l'écran l'a lue (facultative, répliquée) : différente de celle de la ligne, rien n'est archivé. */
+    methodUid: replayIdSchema.optional(),
   }),
   /** Restaure un brouillon archivé à la version annoncée à l'écran (`restoreAs` de `methods.archivedDrafts`). */
   'methods.restoreDraft': z.strictObject({ id: replayIdSchema, version: z.string().regex(SEMVER_PATTERN) }),

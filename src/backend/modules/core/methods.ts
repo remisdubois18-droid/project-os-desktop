@@ -571,7 +571,7 @@ export class MethodService {
    * Archive un brouillon (SM-11, ARB-I-06). L'empreinte passée est celle que l'écran a lue : différente, rien n'est archivé
    * (à l'appel local comme au rejeu : une archive est figée, une divergence ne s'efface pas).
    */
-  archiveDraft(key: string, version: string, checksum: string, reason?: string): ArchivedDraft {
+  archiveDraft(key: string, version: string, checksum: string, reason?: string, methodUid?: string): ArchivedDraft {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Seul un brouillon peut être archivé.');

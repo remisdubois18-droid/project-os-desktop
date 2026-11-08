@@ -215,4 +215,24 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
     expect(new Set(versionsOf(w.point, 'user.x').map((r) => r.method_uid)).size, 'une seule identité par clé au point').toBe(1);
     expect(versionsOf(w.point, 'user.x')).toHaveLength(1);
   }, 300_000);
+
+  it('constat 2 — même contenu, autre identité : B n’archive pas son propre brouillon sous l’identifiant d’archive de A', async () => {
+    const w = await world();
+    const x = await w.a.call('methods.createDraft', { name: 'Méthode X', key: 'user.x' });
+    const arch = await w.a.call('methods.archiveDraft', { key: 'user.x', version: x.version, checksum: x.checksum, methodUid: x.methodUid! });
+    await sync(w.a);
+    const bx = await w.b.call('methods.createDraft', { name: 'Méthode X', key: 'user.x' });
+    expect(bx.checksum, 'même définition, donc même empreinte').toBe(x.checksum);
+    expect(bx.methodUid).not.toBe(x.methodUid);
+    await settle(w);
+    const pointArchive = archivesOf(w.point);
+    expect(pointArchive.map((r) => r.id)).toEqual([arch.id]);
+    expect(pointArchive[0]!.method_uid).toBe(x.methodUid);
+    // Chaque ligne d’archive est la même partout, ou absente : jamais le même identifiant avec une autre identité.
+    for (const poste of [w.a, w.b]) {
+      for (const r of archivesOf(poste)) expect(r.method_uid, 'identité de l’archive').toBe(x.methodUid);
+    }
+    // Le brouillon de B reste vivant chez B (il n’a pas été archivé à la place de celui de A).
+    expect(versionsOf(w.b, 'user.x').map((r) => r.method_uid)).toEqual([bx.methodUid]);
+  }, 300_000);
 });
