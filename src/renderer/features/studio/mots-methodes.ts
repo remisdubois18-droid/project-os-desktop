@@ -11,7 +11,7 @@ export const PUBLISH_PARTS = {
   before: 'La publication est ',
   strong: 'irréversible',
   after:
-    '. Une fois publiée, cette version ne peut plus être modifiée ni supprimée (on peut seulement la mettre de côté pour qu’elle ne soit plus proposée) ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.',
+    '. Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.',
 } as const;
 export const PUBLISH_TEXT = `${PUBLISH_PARTS.before}${PUBLISH_PARTS.strong}${PUBLISH_PARTS.after}`;
 
@@ -39,12 +39,18 @@ export function needsTrialReminder(def: MethodDefinition, lastTried: string | nu
   return lastTried === null || triedMark(def) !== lastTried;
 }
 
-/** Abandon d'un brouillon : un seul libellé dans l'éditeur et l'essai, un seul geste dans le catalogue, une seule confirmation. */
-export const ABANDON_LABEL = 'Abandonner ce brouillon';
-export const ABANDON_CATALOG_LABEL = 'Abandonner';
-export const abandonCatalogName = (name: string, version: string): string => `Abandonner le brouillon « ${name} » v${version}`;
+/**
+ * Archivage d'un brouillon (SM-11, ARB-I-06) : un seul libellé dans l'éditeur et l'essai, un seul geste dans le catalogue, une seule
+ * confirmation. Les noms exportés gardent leur forme historique (`ABANDON_*`, lus par l'essai) ; rien n'est effacé, le brouillon se restaure.
+ */
+export const ABANDON_LABEL = 'Archiver ce brouillon…';
+export const ABANDON_CATALOG_LABEL = 'Archiver';
+export const abandonCatalogName = (name: string, version: string): string => `Archiver le brouillon « ${name} » v${version}`;
 export const abandonConfirm = (name: string, version: string): string =>
-  `Abandonner le brouillon « ${name} » v${version} ? Il sera supprimé définitivement ; les versions publiées ne sont pas touchées.`;
+  `Archiver le brouillon « ${name} » v${version} ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons archivés ». Les versions publiées ne sont pas touchées.`;
+
+/** Note de version (E11, facultative) posée à la publication. */
+export const RELEASE_NOTE_LABEL = 'Note de version (facultatif)';
 
 /**
  * Mots simples des écrans existants de « Méthodes » (étape 5) : ceux qui reviennent à plusieurs endroits. Les autres textes sont

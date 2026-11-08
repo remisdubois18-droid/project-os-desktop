@@ -138,7 +138,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
   // Publication : texte en clair ; aucun rappel (la définition essayée est celle à publier), puis rappel après une modification.
   await page.getByRole('button', { name: 'Publier…' }).click();
   const publish = page.getByRole('dialog', { name: /Publier « Essai travaux » version 1\.0\.0/ });
-  await expect(publish).toContainText('La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ni supprimée (on peut seulement la mettre de côté pour qu’elle ne soit plus proposée) ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.');
+  await expect(publish).toContainText('La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.');
   await expect(publish.getByTestId('trial-reminder')).toHaveCount(0);
   await publish.getByRole('button', { name: 'Annuler' }).click();
   await ouvrirReglagesDetailles(page);
@@ -166,7 +166,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
   await app.close();
 });
 
-test('abandon : seulement après la confirmation, depuis le catalogue, l’éditeur et l’essai', async () => {
+test('archivage : seulement après la confirmation (le catalogue, l’essai) ou la fenêtre d’archivage (l’éditeur) ; rien n’est effacé', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   const asked: string[] = [];
@@ -184,10 +184,11 @@ test('abandon : seulement après la confirmation, depuis le catalogue, l’édit
   await openMethods(page);
   const drafts = async () => (await api<{ key: string }[]>(page, 'methods.list', { includeDrafts: true })).filter((m) => m.key.startsWith('user.')).map((m) => m.key);
   expect(await drafts()).toHaveLength(3);
-  const confirmText = (name: string) => `Abandonner le brouillon « ${name} » v1.0.0 ? Il sera supprimé définitivement ; les versions publiées ne sont pas touchées.`;
+  const confirmText = (name: string) => `Archiver le brouillon « ${name} » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons archivés ». Les versions publiées ne sont pas touchées.`;
+  const archived = async () => (await api<{ key: string }[]>(page, 'methods.archivedDrafts', {})).map((d) => d.key);
 
-  // Catalogue : refus de la confirmation → le brouillon reste ; acceptation → il est supprimé.
-  const catalogButton = page.getByRole('button', { name: 'Abandonner le brouillon « À jeter 1 » v1.0.0' });
+  // Catalogue : refus de la confirmation → le brouillon reste ; acceptation → il est archivé (jamais supprimé).
+  const catalogButton = page.getByRole('button', { name: 'Archiver le brouillon « À jeter 1 » v1.0.0' });
   await catalogButton.click();
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]).toBe(confirmText('À jeter 1'));
@@ -195,33 +196,39 @@ test('abandon : seulement après la confirmation, depuis le catalogue, l’édit
   answer = true;
   await catalogButton.click();
   await expect.poll(async () => (await drafts()).length).toBe(2);
+  expect(await archived()).toEqual(['user.a_jeter_1']);
 
-  // Éditeur : même libellé, même confirmation.
+  // Éditeur : la fenêtre d'archivage (motif facultatif) ; « Annuler » n'archive rien.
   answer = false;
   await page.getByRole('button', { name: 'Modifier « À jeter 2 » v1.0.0' }).click();
-  await page.getByRole('button', { name: 'Abandonner ce brouillon' }).click();
-  await expect.poll(() => asked.length).toBe(3);
-  expect(asked[2]).toBe(confirmText('À jeter 2'));
+  await page.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
+  const archive = page.getByRole('dialog', { name: /Archiver le brouillon « À jeter 2 » v1\.0\.0/ });
+  await expect(archive).toContainText('rien n’est effacé');
+  await archive.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByRole('heading', { name: /À jeter 2 v1\.0\.0/ })).toBeVisible();
   expect(await drafts()).toHaveLength(2);
-  answer = true;
-  await page.getByRole('button', { name: 'Abandonner ce brouillon' }).click();
+  await page.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
+  await archive.getByLabel('Motif (facultatif)').fill('Essai abandonné');
+  await archive.getByRole('button', { name: 'Archiver le brouillon', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await expect.poll(async () => (await drafts()).length).toBe(1);
+  expect((await api<{ key: string; reason: string | null }[]>(page, 'methods.archivedDrafts', {})).find((d) => d.key === 'user.a_jeter_2')?.reason).toBe('Essai abandonné');
 
   // Essai : le même geste, la même confirmation.
   answer = false;
   await page.getByRole('button', { name: 'Modifier « À jeter 3 » v1.0.0' }).click();
   await page.getByRole('button', { name: 'Essayer ma méthode' }).click();
   const dialog = page.getByRole('dialog', { name: 'Essayer ma méthode' });
-  await dialog.getByRole('button', { name: 'Abandonner ce brouillon' }).click();
-  await expect.poll(() => asked.length).toBeGreaterThanOrEqual(5);
+  await dialog.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
+  await expect.poll(() => asked.length).toBeGreaterThanOrEqual(3);
   expect(asked.at(-1)).toBe(confirmText('À jeter 3'));
   expect(await drafts()).toHaveLength(1);
   answer = true;
-  await dialog.getByRole('button', { name: 'Abandonner ce brouillon' }).click();
+  await dialog.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await expect.poll(async () => (await drafts()).length).toBe(0);
+  // Rien n'a été effacé : les trois brouillons sont archivés, et restaurables.
+  expect((await archived()).sort()).toEqual(['user.a_jeter_1', 'user.a_jeter_2', 'user.a_jeter_3']);
   await app.close();
 });
 
@@ -264,7 +271,7 @@ test('tableau libre : colonnes créées, carte placée, aucune étape changée, 
   await app.close();
 });
 
-test('équipe : un compte limité à la lecture garde « Essayer » mais n’a pas « Abandonner » ; aucun refus au Journal', async () => {
+test('équipe : un compte limité à la lecture garde « Essayer » mais n’a pas « Archiver ce brouillon… » ; aucun refus au Journal', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Équipe');
@@ -285,21 +292,22 @@ test('équipe : un compte limité à la lecture garde « Essayer » mais n’a p
   await expect(page.getByTestId('current-account')).toContainText('Lou');
   await openMethods(page);
   await expect(page.locator('tr[data-method="user.essai_travaux@1.0.0"]')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Abandonner le brouillon « Essai travaux » v1.0.0' })).toHaveCount(0);
+  // Absences réécrites avec les nouveaux noms accessibles (SM-11) : sans le droit, aucun bouton d'archivage (REV-ST-3 (b)).
+  await expect(page.getByRole('button', { name: 'Archiver le brouillon « Essai travaux » v1.0.0' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Modifier « Essai travaux » v1.0.0' }).click();
   await expect(page.getByRole('heading', { name: /Essai travaux v1\.0\.0/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Essayer ma méthode' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Abandonner ce brouillon' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Archiver ce brouillon…' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Essayer ma méthode' }).click();
   const dialog = page.getByRole('dialog', { name: 'Essayer ma méthode' });
   await expect(dialog.locator('button.btn', { hasText: /^Fermer$/ })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Abandonner ce brouillon' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Archiver ce brouillon…' })).toHaveCount(0);
   await dialog.locator('button.btn', { hasText: /^Fermer$/ }).click();
 
   // Le compte qui a le droit voit le geste.
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await expect(page.getByTestId('current-account')).toContainText('Camille');
-  await expect(page.getByRole('button', { name: 'Abandonner ce brouillon' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Archiver ce brouillon…' })).toBeVisible();
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
   expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
 

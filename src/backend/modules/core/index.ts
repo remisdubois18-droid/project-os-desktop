@@ -16,6 +16,7 @@ export const coreModule: BackendModule = {
     replicatedTables: [
       'workspace_meta',
       'method_versions',
+      'method_draft_archive',
       'projects',
       'ref_counters',
       'items',
@@ -40,6 +41,7 @@ export const coreModule: BackendModule = {
   tableScopes: {
     workspace_meta: { kind: 'workspace' },
     method_versions: { kind: 'workspace' },
+    method_draft_archive: { kind: 'workspace' },
     projects: { kind: 'project', project: { column: 'id' } },
     ref_counters: { kind: 'project', project: { column: 'project_id' } },
     items: { kind: 'project', project: { column: 'project_id' } },

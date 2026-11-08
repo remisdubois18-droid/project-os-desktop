@@ -161,11 +161,11 @@ describe('dépréciation d’une version de méthode (demande B-3)', () => {
 
     const dep = await app.call('methods.deprecate', { key, version: '1.1.0', reason: 'Circuit de validation erroné' });
     expect(dep).toMatchObject({ status: 'deprecated', deprecation: { by: expect.any(String), reason: 'Circuit de validation erroné' } });
-    // Nouveau projet : la version par défaut devient la dernière version en vigueur ; la version dépréciée est refusée.
+    // Nouveau projet : la version par défaut devient la dernière version en vigueur ; la version archivée est refusée.
     expect((await app.call('projects.create', { name: 'Nouveau', methodKey: key })).methodVersion).toBe('1.0.0');
     await expect(app.call('projects.create', { name: 'X', methodKey: key, methodVersion: '1.1.0' })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('dépréciée'),
+      message: expect.stringContaining('archivée'),
     });
     await expect(app.call('projects.migrationPlan', { id: onV10.id, toVersion: '1.1.0' })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Le projet existant sur la version dépréciée reste utilisable.
@@ -178,7 +178,8 @@ describe('dépréciation d’une version de méthode (demande B-3)', () => {
     });
 
     const hist = await app.call('history.list', { entityId: `${key}@1.1.0` });
-    expect(hist[0]).toMatchObject({ action: 'deprecated', data: { reason: 'Circuit de validation erroné' } });
+    // SM-11 : l'action s'appelle « archived » (les anciennes lignes « deprecated » du Journal ne changent pas : sm11-versions).
+    expect(hist[0]).toMatchObject({ action: 'archived', data: { reason: 'Circuit de validation erroné' } });
   });
 
   it('réversible : remise en service, et refus des cas incohérents', async () => {
@@ -194,7 +195,7 @@ describe('dépréciation d’une version de méthode (demande B-3)', () => {
     const draft = await app.call('methods.createDraft', { name: 'Brouillon' });
     await expect(app.call('methods.deprecate', { key: draft.key, version: draft.version, reason: 'x' })).rejects.toMatchObject({ code: 'VALIDATION' });
     const actions = (await app.call('history.list', { entityId: `${key}@1.1.0` })).map((e) => e.action);
-    expect(actions.slice(0, 2)).toEqual(['reinstated', 'deprecated']);
+    expect(actions.slice(0, 2)).toEqual(['restored', 'archived']);
   });
 
   it('une méthode fournie peut être dépréciée dans l’espace sans être modifiée', async () => {

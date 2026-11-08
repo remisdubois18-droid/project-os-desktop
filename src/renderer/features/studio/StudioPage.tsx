@@ -3,11 +3,11 @@
  * statut et nombre de projets ; consultation, création, édition, publication, packs.
  */
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
+import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { compareSemver } from '../../../core/domain/semver';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { NavigationContext } from '../../shell/navigation';
 import { useExtensionOrigins } from '../projects/extension-origins';
@@ -18,7 +18,8 @@ import { MethodViewer } from './MethodViewer';
 import { ExportDialog, ImportDialog } from './PackDialogs';
 import { LibraryDialog } from './LibraryDialog';
 import { isLibraryKey } from '../../../core/studio/library';
-import { isAllowed } from '../../components/permissions';
+import { callIfAllowed, isAllowed } from '../../components/permissions';
+import { ArchivedDraftsSection, ArchiveVersionDialog, useCan } from './ArchiveDialogs';
 import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mots-methodes';
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
@@ -27,10 +28,12 @@ type Screen = { kind: 'catalog' } | { kind: 'view'; key: string; version: string
 
 const ORIGIN_ORDER = { builtin: 0, user: 1, imported: 2 } as const;
 
-function VersionPage({ methodKey, version, methods, onBack, onCreate, onExport }: {
+function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchived, onBack, onCreate, onExport }: {
   methodKey: string;
   version: string;
   methods: MethodVersionSummary[];
+  archivedDrafts: ArchivedDraft[];
+  canViewArchived: boolean;
   onBack: () => void;
   onCreate: (r: CreateRequest) => void;
   onExport: (m: MethodVersionSummary) => void;
@@ -38,17 +41,25 @@ function VersionPage({ methodKey, version, methods, onBack, onCreate, onExport }
   const toast = useToast();
   const record = useQuery(() => call('methods.get', { key: methodKey, version }), [methodKey, version], (n) => n.some((x) => x.entityKind === 'method' || x.entityKind === 'project'));
   const summary = methods.find((m) => m.key === methodKey && m.version === version);
-  const [deprecating, setDeprecating] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const reinstate = async () => {
+  // Archiver et restaurer une version : droits d'administration, lus sans trace ; sans droit, aucun bouton (REV-ST-3 (b)).
+  const canArchive = useCan('methods.deprecate');
+  const canRestore = useCan('methods.reinstate');
+  const canRestoreDraft = useCan('methods.restoreDraft');
+  const restore = async () => {
     setError(null);
     try {
-      await call('methods.reinstate', { key: methodKey, version });
-      toast.success(`Version ${version} remise en service`);
+      const done = await callIfAllowed('methods.reinstate', { key: methodKey, version });
+      if (!done) throw new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.');
+      toast.success(`Version ${version} restaurée`);
     } catch (e) {
       setError(toApiError(e));
     }
   };
+  const ofKey = methods.filter((m) => m.key === methodKey);
+  const current = maxVersion(ofKey.filter((m) => m.status === 'published'));
+  const draft = maxVersion(ofKey.filter((m) => m.status === 'draft'));
   return (
     <div className="page">
       <header className="page-header">
@@ -56,6 +67,12 @@ function VersionPage({ methodKey, version, methods, onBack, onCreate, onExport }
           <h1>
             {record.data?.name ?? methodKey} <span className="muted">v{version}</span>
           </h1>
+          {(current || draft) && (
+            <p className="muted" data-method-versions>
+              {current ? `Version actuelle ${current}` : 'Aucune version publiée'}
+              {draft ? ` · Brouillon ${draft}` : ''}
+            </p>
+          )}
         </div>
         <div className="create-group">
           <Button onClick={onBack}>Retour au catalogue</Button>
@@ -64,63 +81,31 @@ function VersionPage({ methodKey, version, methods, onBack, onCreate, onExport }
               <Button onClick={() => onCreate({ kind: 'copy', from: summary })}>Copier</Button>
               {summary.origin !== 'builtin' && !isLibraryKey(summary.key) && <Button onClick={() => onCreate({ kind: 'version', from: summary })}>Nouvelle version</Button>}
               {summary.status !== 'draft' && <Button onClick={() => onExport(summary)}>Exporter…</Button>}
-              {summary.status === 'published' && <Button onClick={() => setDeprecating(true)}>Déprécier…</Button>}
-              {summary.status === 'deprecated' && <Button onClick={() => void reinstate()}>Remettre en service</Button>}
+              {summary.status === 'published' && canArchive && (
+                <Button aria-label={`Archiver la version ${version} de « ${summary.name} »`} onClick={() => setArchiving(true)}>
+                  {`Archiver la version ${version}…`}
+                </Button>
+              )}
+              {summary.status === 'deprecated' && canRestore && (
+                <Button aria-label={`Restaurer la version ${version} de « ${summary.name} »`} aria-describedby={`restore-version-note-${summary.key}-${version}`} onClick={() => void restore()}>
+                  Restaurer
+                </Button>
+              )}
             </>
           )}
         </div>
       </header>
+      {summary?.status === 'deprecated' && canRestore && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
       <ErrorBanner error={record.error ?? error} />
       {record.loading && !record.data && <Spinner />}
       {record.data && <MethodViewer record={record.data} />}
-      {deprecating && summary && <DeprecateDialog summary={summary} onClose={() => setDeprecating(false)} />}
+      {canViewArchived && <ArchivedDraftsSection drafts={archivedDrafts.filter((d) => d.key === methodKey)} methods={methods} canRestore={canRestoreDraft} />}
+      {archiving && summary && <ArchiveVersionDialog summary={summary} onClose={() => setArchiving(false)} />}
     </div>
   );
 }
 
-function DeprecateDialog({ summary, onClose }: { summary: MethodVersionSummary; onClose: () => void }) {
-  const toast = useToast();
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await call('methods.deprecate', { key: summary.key, version: summary.version, reason: reason.trim() });
-      toast.success(`Version ${summary.version} dépréciée`);
-      onClose();
-    } catch (e) {
-      setError(toApiError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      title={`Déprécier « ${summary.name} » v${summary.version}`}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={busy || !reason.trim()} onClick={() => void submit()}>
-            Déprécier la version
-          </Button>
-        </>
-      }
-    >
-      <ErrorBanner error={error} />
-      <p>
-        La version ne sera plus proposée pour les nouveaux projets ni comme cible de migration. Sa définition reste
-        inchangée ; {summary.projectCount === 0 ? 'aucun projet ne l’utilise' : `les ${summary.projectCount} projet(s) qui l’utilisent continuent de fonctionner`}.
-        Vous pourrez la remettre en service.
-      </p>
-      <FormField label="Motif de la dépréciation" htmlFor="deprecation-reason" required hint="Enregistré avec votre nom et la date dans le journal.">
-        <textarea id="deprecation-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </FormField>
-    </Modal>
-  );
-}
+const maxVersion = (list: MethodVersionSummary[]): string | null => (list.length ? list.map((m) => m.version).sort(compareSemver).pop()! : null);
 
 export function StudioPage() {
   const toast = useToast();
@@ -135,7 +120,11 @@ export function StudioPage() {
   // « Créer ma méthode » écrit un brouillon : le bouton n'est offert qu'à qui en a le droit (lecture sans trace, aucun refus
   // inscrit), relue à chaque changement de compte ou de rôle.
   const canCreate = useQuery(() => isAllowed('methods.createDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
-  const canAbandon = useQuery(() => isAllowed('methods.deleteDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  const canArchiveDraft = useCan('methods.archiveDraft');
+  // Brouillons archivés : lus seulement avec le droit de lecture (jamais ouvert à un compte sans attribution) ; restaurés avec le droit d'écriture.
+  const canViewArchived = useCan('methods.archivedDrafts');
+  const canRestoreDraft = useCan('methods.restoreDraft');
+  const archivedDrafts = useQuery(async () => (canViewArchived ? await call('methods.archivedDrafts', {}) : []), [canViewArchived], (n) => n.some((x) => x.entityKind === 'method')).data ?? [];
   // Ajouter une méthode prête à l'emploi = importer une méthode (administration) ; lecture du droit sans trace.
   const [canAddLibrary, setCanAddLibrary] = useState(false);
   useEffect(() => {
@@ -180,20 +169,23 @@ export function StudioPage() {
     setScreen({ kind: 'edit', key: m.key, version: m.version });
   };
 
-  const deleteDraft = async (m: MethodVersionSummary) => {
+  /** Archive un brouillon depuis le catalogue : l'empreinte est relue juste avant, rien n'est effacé. */
+  const archiveDraft = async (m: MethodVersionSummary) => {
     if (!window.confirm(abandonConfirm(m.name, m.version))) return;
     try {
-      await call('methods.deleteDraft', { key: m.key, version: m.version });
-      toast.success('Brouillon abandonné');
+      const fresh = await call('methods.get', { key: m.key, version: m.version });
+      const done = await callIfAllowed('methods.archiveDraft', { key: m.key, version: m.version, checksum: fresh.checksum, ...(fresh.methodUid ? { methodUid: fresh.methodUid } : {}) });
+      if (!done) throw new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.');
+      toast.success('Brouillon archivé');
     } catch (e) {
-      toast.error('Abandon impossible', [(e as Error).message]);
+      toast.error('Archivage impossible', [(e as Error).message]);
     }
   };
 
   const dialogs = (
     <>
       {wizard && <CreateMethodWizard onClose={() => setWizard(false)} onCreated={openWizardResult} />}
-      {create && <CreateDialog request={create} methods={methods.data ?? []} onClose={() => setCreate(null)} onCreated={openCreated} />}
+      {create && <CreateDialog request={create} methods={methods.data ?? []} archivedKeys={archivedDrafts.map((d) => d.key)} onClose={() => setCreate(null)} onCreated={openCreated} />}
       {exporting && <ExportDialog method={exporting} onClose={() => setExporting(null)} />}
       {library && (
         <LibraryDialog
@@ -239,6 +231,8 @@ export function StudioPage() {
           methodKey={screen.key}
           version={screen.version}
           methods={methods.data ?? []}
+          archivedDrafts={archivedDrafts}
+          canViewArchived={canViewArchived}
           onBack={() => setScreen({ kind: 'catalog' })}
           onCreate={setCreate}
           onExport={setExporting}
@@ -283,7 +277,7 @@ export function StudioPage() {
               <tr>
                 <th scope="col">Méthode</th>
                 <th scope="col">Version</th>
-                <th scope="col">Statut</th>
+                <th scope="col">État</th>
                 <th scope="col">Origine</th>
                 <th scope="col">Projets</th>
                 <th scope="col">Actions</th>
@@ -322,8 +316,8 @@ export function StudioPage() {
                             <Button size="sm" variant="primary" aria-label={`Modifier ${label}`} onClick={() => setScreen({ kind: 'edit', key: m.key, version: m.version })}>
                               Modifier
                             </Button>
-                            {canAbandon && (
-                              <Button size="sm" variant="danger" aria-label={abandonCatalogName(m.name, m.version)} onClick={() => void deleteDraft(m)}>
+                            {canArchiveDraft && (
+                              <Button size="sm" variant="danger" aria-label={abandonCatalogName(m.name, m.version)} onClick={() => void archiveDraft(m)}>
                                 {ABANDON_CATALOG_LABEL}
                               </Button>
                             )}
@@ -336,7 +330,7 @@ export function StudioPage() {
                             <Button size="sm" aria-label={`Copier ${label}`} onClick={() => setCreate({ kind: 'copy', from: m })}>
                               Copier
                             </Button>
-                            {m.origin !== 'builtin' && !isLibraryKey(m.key) && i === 0 && (
+                            {m.origin !== 'builtin' && !isLibraryKey(m.key) && (
                               <Button size="sm" aria-label={`Nouvelle version de ${label}`} onClick={() => setCreate({ kind: 'version', from: m })}>
                                 Nouvelle version
                               </Button>
@@ -355,6 +349,7 @@ export function StudioPage() {
           </table>
         </div>
       )}
+      {canViewArchived && <ArchivedDraftsSection drafts={archivedDrafts} methods={methods.data ?? []} canRestore={canRestoreDraft} showName />}
       {dialogs}
     </div>
   );

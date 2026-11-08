@@ -53,6 +53,7 @@ describe('portées des modules de la coordination', () => {
     expect(core.tableScopes).toEqual({
       workspace_meta: ws,
       method_versions: ws,
+      method_draft_archive: ws,
       projects: { kind: 'project', project: { column: 'id' } },
       ref_counters: byProject,
       items: byProject,

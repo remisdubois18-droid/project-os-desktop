@@ -252,6 +252,17 @@ function MilestoneSummary({ def, milestone, inPhase, title }: { def: MethodDefin
   );
 }
 
+/** « Publiée le ‹date› par ‹nom› », « Brouillon créé le ‹date› par ‹nom› », « Fournie avec Project OS » (méthode fournie), « Ajoutée à cet espace le ‹date› » (importée : jamais de nom). */
+export function versionAuthorship(record: MethodVersionRecord): string {
+  if (record.origin === 'builtin') return 'Fournie avec Project OS';
+  // Importée ou prête à l'emploi : la personne qui l'a ajoutée n'en est ni l'auteur ni celle qui l'a publiée (constat 11).
+  if (record.origin === 'imported') return `Ajoutée à cet espace le ${formatDateTime(record.publishedAt ?? record.createdAt)}`;
+  if (record.publishedAt) return `Publiée le ${formatDateTime(record.publishedAt)}${record.publishedBy ? ` par ${record.publishedBy}` : ''}`;
+  return `Brouillon créé le ${formatDateTime(record.createdAt)}${record.createdBy ? ` par ${record.createdBy}` : ''}`;
+}
+
+const projectsCount = (n: number): string => (n === 0 ? 'aucun projet' : n === 1 ? '1 projet' : `${n} projets`);
+
 export function MethodViewer({ record }: { record: MethodVersionRecord }) {
   const report = simulateMethod(record.definition);
   const extensionOrigin = useExtensionOrigins().method(record.key, record.version);
@@ -263,14 +274,16 @@ export function MethodViewer({ record }: { record: MethodVersionRecord }) {
         {record.origin === 'imported' && matchesLibrary(record.definition) ? <span data-origin="pret"><Badge>Prête à l’emploi</Badge></span> : <Badge>{ORIGIN_LABELS[record.origin]}</Badge>}
         {extensionOrigin && <span className="small muted" data-origin="extension">{extensionOrigin}</span>}
         <code className="studio-key">{record.key}</code>
-        <span className="small muted">
-          {record.publishedAt ? `publiée le ${formatDateTime(record.publishedAt)}` : `créée le ${formatDateTime(record.createdAt)}`} · {record.projectCount} projet(s)
+        <span className="small muted" data-method-authorship>
+          {versionAuthorship(record)} · {projectsCount(record.projectCount)}
         </span>
       </p>
+      {record.appliesTo && <p data-applies-to>À quels projets : {record.appliesTo}</p>}
+      {record.releaseNote && <p data-release-note>Note de version : {record.releaseNote}</p>}
       {record.deprecation && (
         <div className="banner banner-warning" role="status" data-deprecation>
-          Version dépréciée le {formatDateTime(record.deprecation.at)} par {record.deprecation.by} — motif : « {record.deprecation.reason} ». Elle n’est plus
-          proposée pour les nouveaux projets ni comme cible de migration ; les projets qui l’utilisent continuent de fonctionner.
+          Archivée le {formatDateTime(record.deprecation.at)} par {record.deprecation.by} : {record.deprecation.reason}. Elle n’est plus proposée pour les nouveaux projets ni
+          comme cible d’un changement de version ; les projets qui l’utilisent continuent de fonctionner.
         </div>
       )}
       {record.definition.description && <p>{record.definition.description}</p>}

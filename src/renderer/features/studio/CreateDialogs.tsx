@@ -14,8 +14,9 @@ import { copyName, isLibraryKey } from '../../../core/studio/library';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { MOTS } from './mots-methodes';
 
-export function uniqueMethodKey(name: string, methods: readonly Pick<MethodVersionSummary, 'key'>[]): string {
-  const taken = new Set(methods.map((m) => m.key));
+/** `archivedKeys` : clés que ne portent plus que des brouillons archivés (SM-11) ; elles restent réservées, la clé calculée les saute. */
+export function uniqueMethodKey(name: string, methods: readonly Pick<MethodVersionSummary, 'key'>[], archivedKeys: readonly string[] = []): string {
+  const taken = new Set([...methods.map((m) => m.key), ...archivedKeys]);
   const base = `user.${slugify(name)}`;
   let key = base;
   for (let i = 2; taken.has(key); i++) key = `${base}_${i}`;
@@ -30,11 +31,13 @@ export type CreateRequest =
 export function CreateDialog({
   request,
   methods,
+  archivedKeys = [],
   onClose,
   onCreated,
 }: {
   request: CreateRequest;
   methods: MethodVersionSummary[];
+  archivedKeys?: readonly string[];
   onClose: () => void;
   onCreated: (record: MethodVersionRecord) => void;
 }) {
@@ -49,7 +52,7 @@ export function CreateDialog({
   const savedSnapshot = useRef(snapshot);
   useDirtyGuard(() => snapshot !== savedSnapshot.current);
   const close = () => { if (!busy && confirmLeaveGuards()) onClose(); };
-  const effectiveKey = key ?? uniqueMethodKey(name || 'nouvelle methode', methods);
+  const effectiveKey = key ?? uniqueMethodKey(name || 'nouvelle methode', methods, archivedKeys);
   const keyInvalid = request.kind !== 'version' && (!METHOD_KEY_PATTERN.test(effectiveKey) || effectiveKey.startsWith('builtin.') || isLibraryKey(effectiveKey));
   const versionInvalid = !SEMVER_PATTERN.test(version);
 

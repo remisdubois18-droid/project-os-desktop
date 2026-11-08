@@ -12,6 +12,7 @@ import type {
   HistoryEvent,
   Item,
   Link,
+  ArchivedDraft,
   MethodVersionRecord,
   MigrationPlan,
   ModuleColumnValues,
@@ -29,8 +30,8 @@ import type {
 } from '../entities';
 import { MILESTONE_DECISIONS, PROJECT_STATUSES, PROPOSAL_STATUSES } from '../entities';
 import type { Issue, PosErrorData } from '../errors';
-import { METHOD_KEY_PATTERN, MODULE_COLUMN_PATTERN } from '../method';
-import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
+import { METHOD_KEY_PATTERN, MODULE_COLUMN_PATTERN, SEMVER_PATTERN } from '../method';
+import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, replayIdSchema, revSchema, type ModuleApi } from './common';
 
 const methodRef = z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32) });
 const shortText = (max: number) => z.string().trim().max(max);
@@ -50,8 +51,11 @@ const methodDefinition = jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES);
 /** Clé déclarée dans une méthode — type d'objet, état ou phase (SEC-D-7) : marge des clés de champs (`FIELD_KEY_MAX`). */
 const methodLocalKey = z.string().min(1).max(200);
 
-/** Longueur maximale du motif de dépréciation d'une version de méthode (`methods.deprecate`). */
+/** Longueur maximale du motif de dépréciation d'une version de méthode (`methods.deprecate`) et du motif d'archivage d'un brouillon. */
 export const METHOD_DEPRECATION_REASON_MAX = 1000;
+/** Longueurs maximales de la note de version (SM-11, posée à la publication) et de « À quels projets » (ARB-I-03). */
+export const METHOD_RELEASE_NOTE_MAX = 2000;
+export const METHOD_APPLIES_TO_MAX = 500;
 
 /**
  * Genres d'événement d'historique (`entity_kind`) que le code écrit, relevés le 2026-10-30 : le filtre `kinds` de `history.list`
@@ -212,12 +216,22 @@ export const coreParams = {
   'methods.list': z.strictObject({ includeDrafts: z.boolean().optional() }).optional(),
   'methods.get': methodRef,
   'methods.validate': z.strictObject({ definition: methodDefinition }),
-  /** Crée un brouillon, vide ou copié d'une version existante (nouvelle clé ou nouvelle version). */
+  /**
+   * Crée un brouillon, vide ou copié d'une version existante (nouvelle clé ou nouvelle version).
+   * SM-11 : `definition` (facultative) est la définition initiale, écrite dans la même transaction (clé, version et nom sont
+   * imposés par l'appel) ; `appliesTo` (« À quels projets », 500 signes au plus) ; `methodUid` est ajouté par le service à
+   * l'opération journalisée pour que le rejeu donne le même identifiant partout : un appel local qui le fournit est refusé.
+   * Une installation plus ancienne refuse ces paramètres (schéma strict) : mettre à jour le point d'abord, puis les postes ;
+   * ils ne sont envoyés que s'ils sont remplis.
+   */
   'methods.createDraft': z.strictObject({
     from: methodRef.optional(),
     key: z.string().min(1).max(120).optional(),
     version: z.string().min(1).max(32).optional(),
     name: shortText(120).min(1).optional(),
+    definition: methodDefinition.optional(),
+    appliesTo: shortText(METHOD_APPLIES_TO_MAX).optional(),
+    methodUid: replayIdSchema.optional(),
   }),
   /**
    * `baseChecksum` (facultatif, stu-T5a, REV-ST-3 e) : empreinte du brouillon tel que l'écran l'a lu ; s'il a changé depuis,
@@ -232,8 +246,35 @@ export const coreParams = {
     definition: methodDefinition,
     baseChecksum: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   }),
+  /**
+   * Ancien appel, gardé pour rejouer d'anciennes opérations (ARB-I-06 (4)) : il ARCHIVE le brouillon (rien n'est supprimé),
+   * sous l'identifiant de l'opération. Forme inchangée.
+   */
   'methods.deleteDraft': methodRef,
-  'methods.publish': methodRef,
+  /** `releaseNote` (facultative, SM-11) : note de version posée à la publication, figée ensuite (envoyée seulement si remplie). */
+  'methods.publish': z.strictObject({
+    key: z.string().min(1).max(120),
+    version: z.string().min(1).max(32),
+     releaseNote: shortText(METHOD_RELEASE_NOTE_MAX).min(1).optional(),
+    /** Empreinte du brouillon telle que l'écran l'a lue ou enregistrée (facultative, répliquée) : différente au rejeu, rien n'est publié (constat 5). */
+    checksum: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  }),
+  /**
+   * Archive un brouillon (SM-11, ARB-I-06) : il quitte la liste des méthodes, rien n'est effacé. `checksum` est l'empreinte du
+   * brouillon telle que l'écran l'a lue, **répliquée** et contrôlée à l'appel et au rejeu (une archive est figée).
+   */
+  'methods.archiveDraft': z.strictObject({
+    key: z.string().min(1).max(120),
+    version: z.string().min(1).max(32),
+    checksum: z.string().regex(/^[0-9a-f]{64}$/),
+    reason: shortText(METHOD_DEPRECATION_REASON_MAX).optional(),
+    /** Identité du brouillon telle que l'écran l'a lue (facultative, répliquée) : différente de celle de la ligne, rien n'est archivé. */
+    methodUid: replayIdSchema.optional(),
+  }),
+  /** Restaure un brouillon archivé à la version annoncée à l'écran (`restoreAs` de `methods.archivedDrafts`). */
+  'methods.restoreDraft': z.strictObject({ id: replayIdSchema, version: z.string().regex(SEMVER_PATTERN) }),
+  /** Brouillons archivés (d'une clé ou de toutes), avec la version de restauration calculée. Lecture, jamais `anyAccount`. */
+  'methods.archivedDrafts': z.strictObject({ key: z.string().min(1).max(120).optional() }).optional(),
   /** Déprécie une version publiée (motif obligatoire) : plus proposée pour les nouveaux projets ni les migrations. */
   'methods.deprecate': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), reason: shortText(METHOD_DEPRECATION_REASON_MAX).min(1) }),
   /** Remet en service une version dépréciée. */
@@ -508,6 +549,9 @@ export interface CoreResults {
   'methods.updateDraft': MethodVersionRecord;
   'methods.deleteDraft': null;
   'methods.publish': MethodVersionRecord;
+  'methods.archiveDraft': ArchivedDraft;
+  'methods.restoreDraft': MethodVersionRecord;
+  'methods.archivedDrafts': ArchivedDraft[];
   'methods.deprecate': MethodVersionRecord;
   'methods.reinstate': MethodVersionRecord;
   /** `warnings` : problèmes des blocs de modules, signalés sans refuser l'import (EC-15). */

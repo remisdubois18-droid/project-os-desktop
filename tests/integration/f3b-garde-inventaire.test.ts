@@ -86,7 +86,7 @@ const BY_SERVICE: Record<string, string[]> = {
 
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
-  ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),
+  ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.archiveDraft', 'methods.restoreDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),
   'projects.create': 'crée un projet neuf : aucun relais ne peut exister pour lui',
   'studio.importPack': 'importe un paquet de méthode dans la bibliothèque : aucun projet n’est écrit',
   'packs.create': 'paquet de méthode : aucun projet n’est écrit',

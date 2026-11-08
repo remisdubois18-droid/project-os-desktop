@@ -11,7 +11,7 @@ import { compareSemver } from '../../../core/domain/semver';
 export const METHOD_STATUS_LABELS: Record<MethodStatus, string> = {
   draft: 'Brouillon',
   published: 'Publiée',
-  deprecated: 'Dépréciée',
+  deprecated: 'Archivée',
 };
 
 export function latestPublishedMethods(methods: MethodVersionSummary[]): MethodVersionSummary[] {
