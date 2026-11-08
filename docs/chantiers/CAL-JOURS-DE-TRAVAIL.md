@@ -1244,6 +1244,13 @@ Journal de la relance (une ligne par point) :
 
 ### Limites du lot CAL-g
 
+- **UC couverts** (à ne dire « couverts » que sur ces preuves) : UC-18 (charge, capacité), UC-21 (charge partagée), UC-36 (lecture partielle sans fuite). Tête de départ `5dbc33ff`.
+- **Fichiers modifiés** : `src/core/finance/workload.ts`, `src/core/portfolio/workload.ts`, `src/core/contracts/api/{finance,portfolio}.ts` (champs facultatifs `days`, `capacity`), `src/backend/modules/{finance,portfolio,access}/service.ts`, `scripts/check-boundaries.mjs` (trois exceptions), `WorkloadTab.tsx`, `WorkloadPanel.tsx`, guides 06 et 07 ; essais neufs (cinq) ; essais existants adaptés : `finance.test.ts`, `portfolio-capacity.test.ts`, `e2e/finance.spec.ts`.
+- **Commandes et nombres** : typecheck 0 erreur ; `lint:boundaries` et `lint:overlaps` conformes ; build ; vitest complet 24 échecs dont 5 à moi, corrigés (19 propres au conteneur : OneNote/ODB absent, `formats-matrix`, `formats-pieces`) ; e2e complet sur le build final : 473 passés, 3 échecs — `documents-one` (ONE) et `imports-access` (Access), propres au conteneur, et `t6-inserer-colonne` rejoué seul : 3 sur 3 passés (instable, sans lien avec la charge). Vitest complet non relancé après le dernier correctif ; les fichiers concernés l'ont été.
+- **Limites** : rien vu par une personne ; rien sous Windows ; `faketime` absent, e2e complet non rejoué à une autre date système ; mesure `PORTFOLIO_BENCH=1` non faite ; le rythme de l'équipe n'est pas daté (CAL-k) : le changer redistribue les semaines passées ; Alsace-Moselle non datée ; une fermeture, une absence ou un jour travaillé saisi sur une date passée change la charge et la capacité de cette période ; projet emprunté compté avec les jours de l'emprunteur jusqu'à CAL-i ; phrase de transition et `docs/CONTRACTS.md` laissés à ORCH.
+- **Demandes** : G1 (voir plus haut).
+- **À dire au propriétaire** : période pleine = rythme habituel de la personne (un temps partiel ne réduit pas sa capacité) ; une personne qui travaille une semaine sur deux a une capacité 0 la semaine vide ; un jour travaillé en plus compense une absence de la même période sans dépasser la capacité saisie ; corrections sur des dates passées et Alsace-Moselle non datée ; élément sans jour de travail réparti en jours du calendrier.
+
 ## Règles de travail
 
 - Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués » du lot lancé.
