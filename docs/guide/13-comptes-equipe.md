@@ -257,7 +257,10 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
 **Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète) et la **charge** comptent ces jours
 (voir « Jours de travail de l’équipe » ci-dessous) ; le planning ne
 les utilise pas encore : les prochaines livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
-cette fonction ne peut pas rejoindre l’équipe tant qu’il n’est pas mis à jour. Un rythme qui change au milieu d’une période
+cette fonction ne peut pas rejoindre l’équipe tant qu’il n’est pas mis à jour. **Mettez tous les postes à jour avant de dater le
+rythme de l’équipe** : un poste déjà membre resté sur une version ancienne saute ce changement (l’écran de synchronisation le
+compte parmi les opérations « non appliquées ici ») et ne le rattrape pas après sa mise à jour : ce poste ne montre pas ce rythme
+daté (limite connue, aucun rattrapage automatique pour l’instant) ; ses enregistrements qui ne touchent pas au rythme ne le retirent pas. Un rythme qui change au milieu d’une période
 comptée s’applique jour par jour : chaque jour compté prend le rythme en vigueur ce jour-là. Le rythme de l’équipe est daté lui aussi (voir « Jours de travail de l’équipe ») : un nouveau rythme vaut à partir de sa date.
 
 ### Jours de travail de l’équipe
@@ -267,9 +270,13 @@ tout le monde partage. **Tout le monde le voit ; l’Administrateur seul le chan
 
 - **Jours de la semaine** : cochez les jours travaillés par l’équipe. Sans réglage, l’application compte du lundi au vendredi. Changer
   le rythme demande la date **« à partir du »** (aujourd’hui, proposée d’office) : le nouveau rythme vaut à partir de ce jour et les jours
-  d’avant gardent l’ancien. La liste **Rythme dans le temps** dit le rythme de départ (« avant le … ») puis chaque date ; une date se retire
+  d’avant gardent l’ancien. Les cases montrent le rythme en vigueur à la date choisie : changer la date les remet sur celui de ce jour-là.
+  La liste **Rythme dans le temps** dit le rythme de départ (« avant le … ») puis chaque date ; une date se retire
   (gardée, marquée « retiré ») et se rétablit d’un geste. Une date déjà passée est permise (correction) : l’écran le dit, et les jours
-  écoulés depuis cette date sont alors comptés avec le nouveau rythme. Une personne sans rythme propre suit celui de l’équipe, jour par jour.
+  écoulés depuis cette date sont alors comptés avec le nouveau rythme. De même, retirer un rythme déjà commencé fait compter les jours
+  écoulés depuis sa date avec le rythme d’avant : l’écran le dit aussi. Enregistrer sans toucher au rythme (une fermeture seulement) ne
+  renvoie pas la liste des rythmes : un rythme daté ajouté entre-temps depuis un autre poste reste en place.
+  Une personne sans rythme propre suit celui de l’équipe, jour par jour.
 - **Fermetures** : une période où l’équipe ne travaille pas (pont, fermeture annuelle). Elle vaut pour tous, sauf pour la personne
   qui note ce jour travaillé.
 - **Jours fériés** : les fériés légaux de métropole sont proposés d’office et comptés comme non travaillés ; décochez un férié pour le
