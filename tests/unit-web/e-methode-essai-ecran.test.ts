@@ -139,11 +139,13 @@ describe('compteurs (fonction pure)', () => {
 });
 
 describe('fenêtre : pied de page', () => {
-  it('« Fermer », « Continuer à modifier », « Publier… » et « Abandonner ce brouillon » ; « Abandonner » absent sans le droit', () => {
+  it('« Fermer », « Continuer à modifier », « Publier… » et « Archiver ce brouillon… » ; « Archiver » absent sans le droit (REV-ST-3 (b))', () => {
     const props = { def: simpleMethod_1_6_0, onClose: noop, onPublish: noop, onAbandon: noop };
     const withRight = plain(renderToStaticMarkup(createElement(TrialPanel, { ...props, canAbandon: true })));
-    for (const label of ['Essayer ma méthode', 'Fermer', 'Continuer à modifier', 'Publier…', 'Abandonner ce brouillon']) expect(withRight).toContain(label);
+    for (const label of ['Essayer ma méthode', 'Fermer', 'Continuer à modifier', 'Publier…', 'Archiver ce brouillon…']) expect(withRight).toContain(label);
     const without = plain(renderToStaticMarkup(createElement(TrialPanel, { ...props, canAbandon: false })));
+    // Absence réécrite avec le nouveau libellé (SM-11) : l'ancien nom serait toujours absent, la preuve serait vide.
+    expect(without).not.toContain('Archiver ce brouillon');
     expect(without).not.toContain('Abandonner ce brouillon');
     expect(without).toContain('Fermer');
   });
