@@ -46,7 +46,7 @@ test('équipe : l’Administrateur règle la semaine, une fermeture et un féri�
 
   await open(page);
   const team = page.getByTestId('workdays-team');
-  await expect(team.getByTestId('workdays-team-phrase')).toHaveText('Les règles d’échéance du tableau, les rappels, les messages et les boutons d’échéance comptent ces jours ; les autres nombres suivront.');
+  await expect(team.getByTestId('workdays-team-phrase')).toHaveText('Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance et la charge comptent ces jours ; les autres nombres suivront.');
   await expect(team.getByTestId('workdays-team-default')).toContainText('lundi au vendredi');
   // Au clavier : samedi travaillé (focus rendu, Espace), une fermeture, un férié retiré pour l'année choisie.
   const saturday = team.getByLabel('Jour travaillé de l’équipe : samedi');

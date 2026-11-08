@@ -254,9 +254,9 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
   l’équipe**, y compris ceux dont le compte ne lit pas tout l’espace : elles y sont sur le disque, jamais à l’écran. L’export
   anonymisé retire les noms ; le dossier de récupération n’en garde rien.
 
-**Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages** et les **boutons d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète) comptent ces jours
-(voir « Jours de travail de l’équipe » ci-dessous) ; la charge et le planning ne
-les utilisent pas encore : les prochaines livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
+**Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète) et la **charge** comptent ces jours
+(voir « Jours de travail de l’équipe » ci-dessous) ; le planning ne
+les utilise pas encore : les prochaines livraisons de ce chantier les prendront en compte, lot par lot. Un poste d’une version sans
 cette fonction ne peut pas rejoindre l’équipe tant qu’il n’est pas mis à jour. Un rythme qui change au milieu d’une période
 comptée s’applique jour par jour : chaque jour compté prend le rythme en vigueur ce jour-là. Le rythme de l’équipe, lui, n’est pas daté : le changer recompte aussi ses jours passés.
 
@@ -274,7 +274,7 @@ tout le monde partage. **Tout le monde le voit ; l’Administrateur seul le chan
 - **Journal** : chaque changement est inscrit avec ses dates (ce sont des jours de l’équipe, rien de personnel).
 - Un rythme particulier de l’équipe (demi-journées, deux semaines), posé autrement, est gardé tel quel et dit.
 
-**Les règles d’échéance du tableau, les rappels, les messages et les boutons d’échéance comptent ces jours ; les autres nombres suivront.**
+**Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance et la charge comptent ces jours ; les autres nombres suivront.**
 
 ## Refus et aperçu des permissions
 

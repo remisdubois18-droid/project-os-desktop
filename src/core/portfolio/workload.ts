@@ -12,7 +12,7 @@ import type { MethodDefinition } from '../contracts/method';
 import type { FinanceConfigState, WorkloadPeriodKind } from '../contracts/api/finance';
 import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
 import { foldText } from '../domain/text';
-import { computeWorkloadDetailed, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, type WorkloadDaysParam } from '../finance';
+import { computeWorkloadDetailed, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam } from '../finance';
 
 export interface WorkloadProjectInput {
   project: Project;
@@ -85,6 +85,7 @@ export function nameWarnings(group: SharedWorkloadGroup): SharedNameWarning[] {
 export function computeSharedWorkload(projects: WorkloadProjectInput[], period: WorkloadPeriodKind, capacities: SharedCapacity[], includeClosed = false, days?: WorkloadDaysParam): SharedWorkload {
   const daysOf = workloadDaysResolver(days);
   let calendarFallback = 0;
+  let unusableDates = 0;
   let reduced = false;
   const status: SharedWorkload['projects'] = [];
   const groups = new Map<string, { periodKeys: Set<string>; resources: Map<string | null, Acc>; unscheduled: SharedContribution[] }>();
@@ -109,6 +110,7 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
     const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, days);
     const w = detailed.summary;
     calendarFallback += detailed.calendarFallback;
+    unusableDates += detailed.unusableDates;
     const g = groups.get(config.unit) ?? { periodKeys: new Set<string>(), resources: new Map<string | null, Acc>(), unscheduled: [] as SharedContribution[] };
     groups.set(config.unit, g);
     for (const p of w.periods) g.periodKeys.add(p.key);
@@ -185,6 +187,7 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
   const periodWord = period === 'week' ? 'semaine' : 'mois';
   const configured = status.filter((s) => s.configured).length;
   const fallbackText = workloadFallbackText(calendarFallback);
+  const unusableText = workloadUnusableDatesText(unusableDates);
   return {
     period,
     includeClosed,
@@ -194,8 +197,10 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
     nameWarnings: out.flatMap(nameWarnings),
     explanations: [
       `Charge d’une ressource par ${periodWord} = somme, sur les ${configured} projet(s) dont la méthode configure la charge, de la charge calculée par la règle de l’onglet « Charge » de chaque projet (${days === null ? 'répartition au prorata des jours du calendrier (jours de travail non lus)' : 'répartition au prorata des jours de travail de la ressource'} entre début et fin ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
-      ...(days === null ? [] : [WORKLOAD_DAYS_TEXT, ...(reduced || capacities.length > 0 ? [WORKLOAD_CAPACITY_TEXT] : [])]),
+      // Phrase de la capacité : seulement si une capacité s'applique au tableau rendu (même unité, même période ; D-174), comme le recalcul du filtre d'accès.
+      ...(days === null ? [] : [WORKLOAD_DAYS_TEXT, ...(reduced || capacities.some((c) => c.period === period && groups.has(c.unit)) ? [WORKLOAD_CAPACITY_TEXT] : [])]),
       ...(fallbackText ? [fallbackText] : []),
+      ...(unusableText ? [unusableText] : []),
       includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
       `Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus, sauf si la méthode d’un projet demande de compter les objets terminés${includeDoneProjects ? ` (${includeDoneProjects} projet(s) concerné(s))` : ''}.`,
       'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',
