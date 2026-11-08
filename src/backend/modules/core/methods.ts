@@ -17,7 +17,7 @@ import {
   type MethodStatus,
 } from '../../../core/contracts/method';
 import { assertGuardedJson } from '../../../core/domain/input-guard';
-import { newId } from '../../../core/domain/ids';
+import { newId, UUID_PATTERN } from '../../../core/domain/ids';
 import { draftReservedKeyIssues, methodBoundIssues, validateMethodDefinition } from '../../../core/domain/method-validation';
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
@@ -597,6 +597,11 @@ export class MethodService {
   deleteDraft(key: string, version: string): null {
     return this.s.tx(() => {
       const id = this.s.callInfo().operationId ?? newId();
+      // Rejeu : l'archive porte l'identifiant de l'opération, et `restoreDraft` n'accepte que la forme d'un identifiant de
+      // l'application (constat 7) ; un identifiant d'une autre forme rendrait l'archive non restaurable : refus en entier.
+      if (this.s.callInfo().replayed && !UUID_PATTERN.test(id)) {
+        throw new PosError('VALIDATION', 'Identifiant reçu invalide : rien n’a été appliqué.');
+      }
       if (this.s.db.get('SELECT 1 FROM method_draft_archive WHERE id = ?', id)) return null;
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Seul un brouillon peut être archivé.');
