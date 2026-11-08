@@ -110,8 +110,9 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await dialog.getByRole('button', { name: 'Désactiver' }).click();
   await expect(dialog).toBeHidden();
   await expect(detail).toContainText('Désactivée');
-  await expect(detail).toContainText('Dépréciée');
-  await expect(detail).toContainText('Archivé');
+  // « Archivée » (méthode) contient « Archivé » : la cellule du modèle de document se cible par une correspondance qui exclut le « e » final.
+  await expect(detail.getByRole('cell', { name: /^Archivée/ })).toHaveCount(1);
+  await expect(detail.getByRole('cell', { name: /^Archivé(?!e)/ })).toHaveCount(1);
   w = await wizard(page);
   await expect(w.getByRole('radio', { name: /Méthode simple/ })).toBeVisible();
   await expect(w.getByRole('radio', { name: /Suivi léger/ })).toHaveCount(0);

@@ -105,6 +105,30 @@ export interface MethodVersionSummary {
    * importée, copiée avant la filiation, ou servie par une version plus ancienne du logiciel).
    */
   derivedFromKey?: string;
+  /** Version copiée (SM-11, ARB-R-01) : avec `derivedFromKey`, « copiée de clé@version ». Jamais devinée pour l'existant. */
+  derivedFromVersion?: string;
+  /** Auteur du brouillon et de la publication (SM-11) ; absents des versions servies par une installation plus ancienne. */
+  createdBy?: string;
+  publishedBy?: string;
+  /** Note de version posée à la publication (SM-11), figée ensuite. */
+  releaseNote?: string;
+  /** « À quels projets » (SM-11, ARB-I-03) : texte libre, jamais dans la définition. */
+  appliesTo?: string;
+  /** Identité de la méthode (SM-11, ARB-R-01) : commune à toutes les versions d'une clé ; absente des méthodes fournies, importées ou existantes. */
+  methodUid?: string;
+}
+
+/** Brouillon archivé (SM-11, ARB-I-06) : `restoreAs` est la version à laquelle il serait restauré maintenant. */
+export interface ArchivedDraft {
+  id: string;
+  key: string;
+  version: string;
+  name: string;
+  createdBy: string;
+  archivedAt: Timestamp;
+  archivedBy: string;
+  reason: string | null;
+  restoreAs: string;
 }
 
 export interface MethodVersionRecord extends MethodVersionSummary {
