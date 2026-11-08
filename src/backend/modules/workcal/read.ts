@@ -26,6 +26,13 @@ export interface TeamDayRow {
   removed_at: string | null;
   removed_by: string | null;
 }
+export interface TeamRhythmRow {
+  id: string;
+  from_day: string;
+  rhythm: string | null;
+  removed_at: string | null;
+  removed_by: string | null;
+}
 export interface PersonRow {
   id: string;
   name: string;
@@ -77,18 +84,20 @@ const span = (r: { from_day: string; to_day: string; part: WorkcalPart }): Workc
 const order = (a: WorkcalSpan, b: WorkcalSpan): number => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1 : a.part < b.part ? -1 : a.part > b.part ? 1 : 0);
 
 /** Lignes de l'équipe (actives et retirées). */
-export function readTeamRows(db: Db): { team: TeamRow | undefined; days: TeamDayRow[] } {
+export function readTeamRows(db: Db): { team: TeamRow | undefined; days: TeamDayRow[]; rhythms: TeamRhythmRow[] } {
   return {
+    rhythms: db.all<TeamRhythmRow>('SELECT id, from_day, rhythm, removed_at, removed_by FROM workcal_team_rhythms ORDER BY from_day'),
     team: db.get<TeamRow>('SELECT * FROM workcal_team WHERE id = ?', TEAM_ID),
     days: db.all<TeamDayRow>('SELECT id, kind, from_day, to_day, part, key, removed_at, removed_by FROM workcal_team_days ORDER BY from_day, to_day, part, kind, key'),
   };
 }
 
-function teamOf(team: TeamRow | undefined, days: TeamDayRow[]): WorkcalTeam {
+function teamOf(team: TeamRow | undefined, days: TeamDayRow[], rhythms: TeamRhythmRow[]): WorkcalTeam {
   const live = days.filter((d) => d.removed_at === null);
   return {
     source: team ? 'team' : 'default',
     rhythm: parseRhythm(team?.rhythm ?? null),
+    rhythms: rhythms.filter((r) => r.removed_at === null).map((r) => ({ from: r.from_day, rhythm: parseRhythm(r.rhythm) })),
     closed: live.filter((d) => d.kind === 'closed').map(span).sort(order),
     worked: live.filter((d) => d.kind === 'worked').map(span).sort(order),
     alsaceMoselle: team?.alsace_moselle === 1,
@@ -151,16 +160,19 @@ export function readPeople(db: Db): { people: WorkcalPerson[]; withdrawn: Workca
  * retirées. Sans `view` : toutes les personnes (lecture du serveur lui-même, jamais rendue telle quelle à un compte).
  */
 export function readWorkcal(db: Db, view: PeopleView | null = null): WorkcalState {
-  const { team, days } = readTeamRows(db);
+  const { team, days, rhythms } = readTeamRows(db);
   const { people, withdrawn: personWithdrawn } = peopleOf(db, view);
   const withdrawn: WorkcalWithdrawn[] = [
     ...days
       .filter((d) => d.removed_at !== null)
       .map((d) => ({ scope: 'team' as const, person: null, account: null, kind: d.kind === 'holiday_off' ? ('holiday' as const) : d.kind, from: d.from_day, to: d.to_day, part: d.part, key: d.key, removedAt: d.removed_at!, removedBy: d.removed_by ?? '' })),
+    ...rhythms
+      .filter((r) => r.removed_at !== null)
+      .map((r) => ({ scope: 'team' as const, person: null, account: null, kind: 'rhythm' as const, from: r.from_day, to: r.from_day, part: 'day' as const, key: '', removedAt: r.removed_at!, removedBy: r.removed_by ?? '', rhythm: parseRhythm(r.rhythm) })),
     ...personWithdrawn,
   ];
   const self: WorkcalSelf = view?.self ?? { accountId: null, name: '', team: false, admin: false };
-  return { team: teamOf(team, days), people, self, project: null, withdrawn, holidaysConfirmed: !HOLIDAYS_ARE_HYPOTHESIS };
+  return { team: teamOf(team, days, rhythms), people, self, project: null, withdrawn, holidaysConfirmed: !HOLIDAYS_ARE_HYPOTHESIS };
 }
 
 /** Les calendriers que `calendarFor` lit, d'après la base (jamais d'après l'écran). */

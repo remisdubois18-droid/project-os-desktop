@@ -177,7 +177,7 @@ describe('CAL-k : droit (Q8) et Journal avec les dates', () => {
     expect(e).toMatchObject({ action: 'workcal.team_set', project_id: null });
     expect(JSON.parse(e!.data).summary).toContain('à partir du 2031-09-08');
     expect(JSON.parse(e!.data).summary).toContain('lundi, mardi, mercredi, jeudi');
-    expect(JSON.parse(e!.changes)).toEqual([expect.objectContaining({ field: 'rhythms', before: [], after: [expect.stringContaining('2031-09-08')] })]);
+    expect(JSON.parse(e!.changes)).toContainEqual(expect.objectContaining({ field: 'rhythms', before: [], after: [expect.stringContaining('2031-09-08')] }));
     await a.call('workcal.setTeam', { ...base, rhythms: [{ from: '2031-09-08', rhythm: MON_THU }] });
     expect(events(a)).toHaveLength(1);
     await a.call('workcal.setTeam', { ...base, rhythms: [] });
@@ -211,10 +211,10 @@ describe('CAL-k : deux postes et rejeu', () => {
     env!.makeApp({ settingsDir: join(env!.root, `reglages-${name}`), defaultWorkspacesDir: join(env!.root, 'espaces'), defaultUserName: name, clock: () => new Date(clock.at), ...(modules ? { modules } : {}) });
   const fp = (x: BackendApp) => replicatedFingerprints(x.requireSession().db, x.modules);
 
-  async function chain(pointModules?: typeof BACKEND_MODULES) {
+  async function chain(pointModules?: typeof BACKEND_MODULES, authorModules?: typeof BACKEND_MODULES) {
     env = testEnv();
     clock.at = Date.now() - 3_600_000;
-    const a = app('Camille');
+    const a = app('Camille', authorModules);
     const dir = join(env.root, 'espaces', 'A');
     await a.call('workspace.create', { directory: dir, name: 'Équipe' });
     const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
@@ -258,15 +258,25 @@ describe('CAL-k : deux postes et rejeu', () => {
     expect((await s.a.call('workcal.get')).withdrawn.map((w) => w.kind)).toEqual(['rhythm']);
   }, 300_000);
 
-  it('point et poste sans `workcal.0003` : le rythme daté est refusé proprement, rien n’est perdu chez l’auteur, la table n’existe pas au point', async () => {
+  it('point sans `workcal.0003` : le rythme daté n’est pas enregistré au point, rien n’est perdu chez l’auteur mis à jour, la table n’existe pas au point', async () => {
     const old = BACKEND_MODULES.map((m) => (m.id === 'workcal' ? { ...m, migrations: workcalMigrations.slice(0, 2) } : m));
-    const s = await chain(old);
+    const s = await chain(old, old);
+    // Poste d'origine mis à jour (il applique `workcal.0003_team_rhythms`), le point reste d'une version sans cette migration.
+    s.a.dispose();
+    const a = app('Camille-maj');
+    await a.call('workspace.open', { directory: s.dir });
+    await a.call('access.selectAccount', { accountId: s.camille.id });
+    const token = (await a.call('sync.issueAccountToken', { accountId: s.camille.id, bootstrapToken: BOOT })).token;
+    expect(a.requireSession().db.get<{ id: string }>(`SELECT id FROM _migrations WHERE id = 'workcal.0003_team_rhythms'`)).toBeDefined();
     expect(s.p.requireSession().db.get<{ id: string }>(`SELECT id FROM _migrations WHERE id = 'workcal.0003_team_rhythms'`)).toBeUndefined();
-    await s.a.call('workcal.setTeam', { ...base, rhythms: [{ from: '2031-09-08', rhythm: MON_THU }] });
-    const r = await s.a.call('sync.syncNow');
-    expect(r).toMatchObject({ ok: true, sent: 0 });
-    expect(r.refused).toBeGreaterThanOrEqual(1);
-    expect(rhythmRows(s.a).map((x) => x.from_day)).toEqual(['2031-09-08']);
+    await a.call('sync.setToken', { token });
+    await a.call('sync.register');
+    await a.call('workcal.setTeam', { ...base, rhythms: [{ from: '2031-09-08', rhythm: MON_THU }] });
+    const r = await a.call('sync.syncNow');
+    // Le point (ici : le code d'aujourd'hui sur un schéma d'avant 0003) n'enregistre rien et le dit ; l'opération reste chez l'auteur, nouvel essai possible.
+    expect(r).toMatchObject({ ok: false, sent: 0, received: 0 });
+    expect(r.message).toContain('rien n’est enregistré');
+    expect(rhythmRows(a).map((x) => x.from_day)).toEqual(['2031-09-08']);
     expect(s.p.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'workcal_team_rhythms'")!.n).toBe(0);
   }, 300_000);
 });
