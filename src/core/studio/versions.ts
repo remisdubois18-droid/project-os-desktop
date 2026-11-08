@@ -60,3 +60,5 @@ export function projectsUsingPhrase(n: number): string {
 export const ARCHIVED_NAME_TAKEN = 'Ce nom est déjà pris par un brouillon archivé : restaurez-le depuis « Brouillons archivés », ou choisissez un autre nom.';
 /** Phrase de refus d'une restauration dont la version annoncée n'est plus celle du calcul. */
 export const RESTORE_VERSION_CHANGED = 'La version de restauration a changé depuis l’ouverture de la liste : rouvrez « Brouillons archivés ».';
+/** Restauration refusée : une autre méthode porte aujourd'hui ce nom (constats 1, 6, 10). Aucune clé technique. */
+export const RESTORE_OTHER_METHOD = 'Ce brouillon archivé appartient à une autre méthode que celle qui porte aujourd’hui ce nom : rien n’a été restauré.';
