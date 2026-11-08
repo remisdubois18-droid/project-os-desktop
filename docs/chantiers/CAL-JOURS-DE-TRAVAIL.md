@@ -436,6 +436,85 @@ Deux lots lancés en parallèle, après l'intégration de CAL-e (D-163) : aucun 
 - **Limite à écrire** : le rythme de l'équipe reste unique (non daté) : le changer recompte aussi les jours passés de l'équipe (à reprendre avant CAL-g si la charge passée doit rester figée).
 - Préalable à CAL-g (charge comptée sur plusieurs mois) : un essai du poids des demi-journées (`workWeightBetween`) qui franchit un changement de rythme.
 
+## Décisions d'ORCH avant CAL-g (2026-11-08, D-170 ; réversibles)
+
+Lot lancé seul (D-170) ; CAL-k (rythme daté de l'équipe) part après l'intégration de CAL-f (fichiers communs), puis CAL-h et CAL-i (brouillons : `docs/chantiers/controle/preparation-2026-11-08-cal-h-i.md`). Préparation : cartographie en lecture seule, recoupement des fichiers, puis deux relectures adverses successives du brouillon (défauts corrigés ci-dessous). Le lot n'écrit dans cette fiche que « Journal du lot CAL-g », « Demandes du lot CAL-g » (G1, G2…) et « Limites du lot CAL-g ».
+
+### CAL-g (charge et capacité)
+
+Ces décisions s'appuient sur D-136 Q1, Q2, Q3 (1) et Q6 (a), et sur les précédents D-158, D-162, D-164 et D-166. Aucune règle métier neuve. Les points marqués « à dire au propriétaire » sont des lectures prudentes, à dire avec la livraison.
+
+**Lancement**
+- Le lot est fait par ce chantier, sur la branche `claude/cal-g-charge`, depuis la tête de `claude/scr-integration` (SHA cité à l'étape 0).
+- ORCH a écrit avant le lancement la ligne `CAL.charge-jours` au registre et les annonces P-6 (R, SEC, IDENTITE, PIL, K, U, S, et UC08 pour la file de `access/service.ts`) ; CAL-g prend son rang dans les files du registre pour `access/service.ts`, `WorkloadTab.tsx` et `WorkloadPanel.tsx`.
+- Le lot écrit seulement « Journal du lot CAL-g », « Demandes du lot CAL-g (G1, G2…) » et « Limites du lot CAL-g ».
+
+**Répartition** (Q1 : la charge avec les jours de la personne chargée ; Q6 : une demi-journée compte 0,5)
+- La charge d'un élément est répartie entre début et fin au prorata du poids de travail de chaque période (`workWeightBetween` : journée 1, demi-journée 0,5, jour non travaillé 0).
+- Le calendrier est celui de sa ressource : `calendarFor(nom de la ressource, calendriers, { asOf })`, soit la personne, sinon l'équipe, sinon les jours de départ. Les fermetures de l'équipe s'appliquent, sauf jour noté travaillé.
+- « Sans ressource », ou un nom sans jours renseignés : jours de l'équipe.
+- Inchangé : une seule date met toute la charge dans sa période ; sans date, la charge est non planifiée. Aucune date n'est déplacée.
+- Les périodes (semaine du lundi au dimanche, mois civil) restent en jours du calendrier (Q3) ; `periodOf` et `periodsBetween` ne changent pas.
+- Paramètre facultatif, comme dans CAL-e (D-163) : absent = jours de départ (lundi à vendredi, fériés de métropole) ; `null` = jours du calendrier, dit à l'écran.
+- `asOf` vaut le jour de `session.now()`. Il est sans effet depuis CAL-r (chaque jour prend son rythme), et un essai le prouve.
+
+**Élément sans aucun jour de travail entre début et fin, ou dates hors 2000–2999** (proposition prudente)
+- Cet élément seul est réparti en jours du calendrier, comme avant, et une phrase les compte. La charge n'est jamais perdue.
+- Aucune erreur n'arrête l'onglet (précédent D-160 (1)).
+
+**Capacité** (Q6 (a) : capacité saisie pour une période pleine, réduite des jours non travaillés, et l'écran le dit)
+- **Capacité d'une période, règles dans cet ordre** (journée 1, demi-journée 0,5) :
+  1. aucun jour de travail de la ressource dans la période (semaine fermée, absence d'une semaine, semaine vide d'un rythme de deux semaines sans jour travaillé noté) : capacité **0**, et l'écran le dit ; la période ne reçoit aucune charge si l'élément a au moins un jour de travail ailleurs (élément de deux semaines dont la seconde est fermée → 10 et 0) ;
+  2. sinon, si le rythme seul compte des jours dans la période : capacité saisie × (jours de travail de la période ÷ jours du seul rythme dans la période), arrondie au centième, **plafonnée à la capacité saisie** ;
+  3. sinon (le rythme ne compte aucun jour dans la période mais un jour est noté travaillé) : capacité saisie × (jours de travail ÷ jours d'une semaine moyenne du rythme), plafonnée à la capacité saisie.
+- Ce qui la réduit : jours notés non travaillés, fermetures de l'équipe, jours fériés. Ce qui ne la réduit pas : le rythme lui-même (temps partiel, après-midi habituel), qui définit la période pleine. Un jour travaillé en plus ne la porte jamais au-dessus de la capacité saisie ; il peut compenser une absence de la même période (proposition, à dire au propriétaire).
+- **Technique du « seul rythme »** : un calendrier construit par `createWorkCalendar` avec les seuls `weeks`, `anchor` et `periods` du calendrier résolu (sans fermetures, jours notés ni fériés) ; aucune primitive neuve dans `workdays.ts` (non attribué) ; après CAL-k, les périodes de l'équipe y figurent d'elles-mêmes.
+- Périodes à cheval sur les bornes 2000–2999 ou dates hors bornes : jamais d'erreur (la partie hors bornes se compte en jours du calendrier, comme un élément hors bornes) ; essai pour la semaine du 27 décembre 1999 et celle du 30 décembre 2999.
+- La règle vaut pour la capacité du projet et pour la capacité partagée. La surcharge se juge sur la capacité de la période.
+- Le message d'alerte reste mot pour mot quand la capacité n'est pas réduite. Sinon, il dit les deux capacités : celle de la période et celle saisie.
+- À dire au propriétaire : « période pleine = rythme habituel de la personne » (l'autre lecture, référence lundi à vendredi, changerait une ligne) ; la capacité d'une personne qui travaille une semaine sur deux ; un jour travaillé en plus qui compense une absence.
+
+**Le serveur décide, jamais l'écran**
+- `finance.workload` et `portfolio.workload` résolvent eux-mêmes les calendriers par `workcal/read.ts`.
+- Trois exceptions nominatives dans `scripts/check-boundaries.mjs` :
+  - `finance/service.ts` → `readCalendars` ;
+  - `portfolio/service.ts` → `readCalendars` ;
+  - `access/service.ts` → `readCalendars` (mêmes calendriers que le module).
+- Un calendrier envoyé par l'écran est refusé par les contrats stricts. L'écran ne compte rien.
+
+**Les vrais jours pour tous, jamais une date** (D-136 Q1 et Q2 (1) : « capacité de la semaine réduite sur la charge … Paul devinera l'absence de Claire », accepté par le propriétaire ; D-60 (14), D-114)
+- La charge et la capacité d'une personne se comptent avec **ses** jours pour tout compte qui lit la charge, y compris un compte limité à un projet : le serveur lit tous les calendriers (`readCalendars`), l'écran ne compte rien.
+- Le filtre d'accès (`workloadOfReadItems`, `sharedWorkloadOfReadItems`) garde sa règle sur les **éléments** lus (D-152, D-157), et recalcule avec **les mêmes calendriers** que le module (jamais ceux de l'équipe à la place) ; aucun raccourci ne rend une valeur calculée autrement.
+- **Lecteur partiel et ressource « à capacité seule »** (Q2 (1) : « Sophie aura ces dates sur son disque sans les voir à l'écran » ; l'exception « Paul devinera » vaut pour qui lit les éléments de la personne) : pour un compte qui ne lit pas tout l'espace, une ressource qui ne porte **aucun élément lu** garde sa ligne et sa capacité **saisie** (règle actuelle, `acces-fuites-charge-colonnes:115` reste vrai), **sans** capacité de période ni origine des jours ; cela vaut aussi pour le raccourci « chaque projet vu est lu en entier » du portefeuille (`access/service.ts` ~1872) et de l'onglet « Charge ». La capacité réduite reste montrée pour toute ressource d'au moins un élément lu.
+- Aucune date, aucun motif dans la réponse : seulement des nombres et l'origine des jours d'une ressource déjà affichée.
+- Essais de fuite : (a) Eva lit tout Alpha et le portefeuille ; Claire n'a d'éléments que dans Beta, une capacité partagée et deux jours d'absence → la ligne de Claire n'a ni capacité de période ni origine, et la réponse est identique à celle d'un espace où Claire n'a aucun jour noté ; (b) même essai dans l'onglet « Charge » (Basile ne lit qu'une action de Dan ; Eve a une capacité du projet seule).
+
+**Ce que dit l'écran** (Q1, Q6)
+- Origine des jours, par ressource : « jours de ‹nom› », « jours de l'équipe », « lundi à vendredi (jours de départ) », « jours du calendrier (jours de travail non lus) ».
+- Capacité de la période dans la cellule, quand elle est réduite.
+- Explications : « jours calendaires » remplacé (`finance/workload.ts:224`, `portfolio/workload.ts:177`). Phrases ajoutées : jours qui servent, capacité réduite, repli.
+- Les autres phrases restent mot pour mot (`finance/workload.ts:226-229`, `portfolio/workload.ts:178-183`), sauf celles que la capacité de la période rend fausses (la surcharge ne se juge plus sur la seule capacité saisie) : elles sont corrigées et leurs essais (`tests/e2e/finance.spec.ts:120`, `tests/integration/portfolio-capacity.test.ts:71`) relevés au journal avant modification.
+- L'onglet « Charge » et la charge partagée se mettent à jour quand les jours de travail changent (rafraîchissement sur l'événement des jours de travail, comme les rappels de CAL-e).
+- Contrat : champs facultatifs seulement (`days` de ressource, `capacity` de cellule). Leur absence veut dire « rien à dire ».
+- Vocabulaire : « élément », jamais « objet » (règle M1).
+
+**Passé et Journal** (Q3 : « un changement de jours ne vaut que pour la suite : le passé et le Journal ne sont jamais recalculés »)
+- Lire n'écrit rien ; aucun événement. Les capacités saisies et `finance.capacity_set` ne changent pas.
+- La répartition des semaines passées change une fois, à l'intégration (exemple de Q3 (1) : 7,5 et 2,5 deviennent 5 et 5) : c'est le passage aux jours de travail, pas un changement de jours.
+- Le rythme de l'équipe sera daté par le lot **CAL-k** (lancé après l'intégration de CAL-f, D-170) : CAL-g passe par `calendarFor` et ne touche pas au module des jours. Tant que CAL-k n'est pas intégré, changer le rythme de l'équipe redistribue les semaines passées (limite écrite).
+- **Limites qui restent après CAL-k, à écrire et à dire au propriétaire** : la case « Alsace-Moselle » n'est pas datée (la cocher après coup change les fériés des années passées) ; une fermeture, une absence ou un jour travaillé saisi ou retiré **sur une date passée** change la charge et la capacité de cette période (c'est une correction du passé, que Q3 ne tranche pas) ; le retrait d'une personne. Un essai fige le comportement retenu (Alsace-Moselle cochée après coup).
+
+**Bornes**
+- Le poids d'une période pleine est gardé en mémoire par calendrier et par période. Seules les périodes de bord se comptent jour par jour.
+- Un essai borné, sans mesure de temps. Une mesure `PORTFOLIO_BENCH=1` facultative, écrite au journal.
+
+**Hors du lot**
+- La phrase de transition (`workdays-messages.ts` `TEAM_PHRASE`, `people-workdays-messages.ts` `ONLY_RECORDED_NOTE`, guide 13 `:257-262` et `:277`) : ORCH l'écrit à l'intégration.
+- CAL-g ne modifie ni `workdays.ts`, ni `workcal-resolve.ts`, ni `src/backend/modules/workcal/**`, ni `src/renderer/api/workcal.ts`.
+- `docs/CONTRACTS.md` : ORCH écrit la ligne à l'intégration (retiré de la liste). CAL-h et CAL-i partent après CAL-k.
+- Projet emprunté : il compte avec les jours de l'espace de l'emprunteur jusqu'à CAL-i (limite).
+- Proposition à dire au propriétaire avec la livraison : « période pleine = rythme habituel de la personne » (un temps partiel ne réduit pas sa capacité saisie ; seuls les jours non travaillés, fermetures et fériés la réduisent).
+
 ## Mission
 
 ### Étape 0, commune à chaque lot (aucun code, une ligne de journal par point)
@@ -606,6 +685,15 @@ Deux lots lancés en parallèle, après l'intégration de CAL-e (D-163) : aucun 
 
 ### Lot CAL-g : charge et capacité (25 à 42 $ [H])
 
+- **Lancé le 2026-11-08 (D-170)**, branche `claude/cal-g-charge` ; règles : « Décisions d'ORCH avant CAL-g » (elles priment sur ce paragraphe) ; fichiers : bloc « CAL-g » de « Fichiers attribués » ; essais : ci-dessous.
+- **Essais du lot CAL-g** (rouges constatés et commités d'abord ; horloge figée en unitaire et intégration ; e2e au jour réel avec calendrier explicite, jamais dépendants du jour de la semaine) :
+  - `tests/unit/cal-charge-jours.test.ts` : 10 j du vendredi 7 au lundi 10 août 2026 → 5 et 5 en lundi-vendredi (au lieu de 7,5 et 2,5) ; demi-journées (0,5) ; personne à rythme propre ; absence d'une semaine (10 et 0) ; capacité de période (règles 1, 2, 3, plafond) ; semaine vide d'un rythme de deux semaines, avec et sans samedi travaillé ; périodes à cheval sur 2000 et 2999 sans erreur ; élément sans aucun jour de travail (repli en jours du calendrier, phrase) ;
+  - `tests/integration/cal-charge-serveur.test.ts` : `finance.workload` et `portfolio.workload` comptent avec les jours lus par le serveur (une absence notée par `workcal.setPerson` réduit la capacité de la semaine) ; un calendrier envoyé par l'écran est refusé (contrat strict) ; Alsace-Moselle cochée après coup (comportement retenu figé) ;
+  - `tests/integration/cal-charge-fuites.test.ts` : essais (a) et (b) des décisions ; compte limité : la capacité réduite d'une ressource dont il lit au moins un élément est montrée (Q2 (1)) ; aucune date dans aucune réponse ;
+  - `tests/unit-web/cal-charge-ecrans.test.ts` : origine des jours par ressource, capacité de période affichée seulement si réduite, phrases ; `tests/e2e/cal-charge-jours.spec.ts` : onglet « Charge » et charge partagée avec un calendrier explicite ;
+  - les jours de l'équipe sont posés par `workcal.setTeam` **sans date** (rythme de base) : après CAL-k, ce sens est gardé (le rythme de base vaut pour tout jour d'avant la première date) ; aucune assertion ne doit dépendre d'une date « à partir du » ;
+  - essais existants rendus faux : relevés au journal AVANT modification (liste fermée de l'attribution) ; vitest complet, build, e2e de la charge et du portefeuille, puis e2e complet ; jamais de totaux de tout le produit.
+
 - **Dépend de** : CAL-b, CAL-c. **Bloqué par** : Q1, Q2, Q3 (réponse 3 : nouvel accord), Q6.
 - **Champ** :
   - `distributeLoad` au prorata des jours de travail de la ressource ; capacité selon Q6 ;
@@ -673,6 +761,44 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/backend/modules/sync/recovery-fields.ts` et `src/core/journal/action-labels.ts` (uniquement les entrées `workcal` ; titulaires relevés à l'étape 0) ;
   - `tests/unit/migrations-frozen.test.ts` (uniquement l'entrée `workcal.0001_init` ; COORD ; CORR-MIGRATIONS-FIGEES est clos) ; `tests/integration/f3b-garde-inventaire.test.ts` (uniquement `EXCEPTIONS` ; F3B clos) ; `tests/unit/access.test.ts` (uniquement si `workcal.get` est toujours permise, Q8) ;
   - `scripts/check-boundaries.mjs` (uniquement une exception nominative pour `workcal/read.ts` si un consommateur d'essai l'exige ; COORD) ; `docs/CONTRACTS.md` (uniquement une ligne ; COORD).
+- **CAL-g** (lancé le 2026-11-08, D-170 ; passages accordés le 2026-11-08 par ORCH, annonces P-6 écrites à R, SEC, IDENTITE, PIL, K, U, UC08 et S ; COORD pour les fichiers sans titulaire actif) :
+  - **noyau** :
+    - `src/core/finance/workload.ts` : uniquement l'en-tête, `distributeLoad`, `computeWorkload`, la capacité de la période et les phrases d'explication et d'alerte ; COORD (E clos, CH-08) ;
+    - `src/core/portfolio/workload.ts` : uniquement `computeSharedWorkload` (calendrier transmis, capacité partagée de la période) et la phrase `:177` ; R, CH-40 ;
+  - **contrats**, champs facultatifs seulement :
+    - `src/core/contracts/api/finance.ts` : uniquement `WorkloadCell.capacity`, `WorkloadResource.days` ; COORD ;
+    - `src/core/contracts/api/portfolio.ts` : uniquement `SharedCell.capacity`, `SharedResource.days` ; R ;
+  - **serveur** :
+    - `src/backend/modules/finance/service.ts` : uniquement `workload()` et ses imports ; R ;
+    - `src/backend/modules/portfolio/service.ts` : uniquement `workload()` et ses imports ; R, SEC ;
+    - `src/backend/modules/access/service.ts` : uniquement `workloadOfReadItems`, `sharedWorkloadOfReadItems`, leurs imports et le commentaire `:1389-1391` ; IDENTITE, K, COORD ; passage de PIL ; rang pris dans la file du registre (UC08 en pause) ;
+    - `scripts/check-boundaries.mjs` : uniquement trois exceptions nominatives vers `src/backend/modules/workcal/read.ts` (`readCalendars` pour les services finance, portfolio et d'accès) ; COORD ;
+  - **écrans**, uniquement l'origine des jours par ressource, la capacité de la période et le rafraîchissement quand les jours de travail changent ; U, CH-48 ; passages de PIL :
+    - `src/renderer/features/finance/WorkloadTab.tsx` ;
+    - `src/renderer/features/portfolio/WorkloadPanel.tsx` ;
+  - **nouveaux essais** :
+    - `tests/unit/cal-charge-jours.test.ts` ;
+    - `tests/integration/cal-charge-serveur.test.ts` ;
+    - `tests/integration/cal-charge-fuites.test.ts` ;
+    - `tests/unit-web/cal-charge-ecrans.test.ts` ;
+    - `tests/e2e/cal-charge-jours.spec.ts` ;
+  - **essais existants**, uniquement les assertions rendues fausses, relevées au journal avant modification :
+    - `tests/unit/finance.test.ts:186-191` et `:206-228` ; COORD ;
+    - `tests/integration/portfolio-capacity.test.ts:38-45` et `:71` ; COORD ;
+    - `tests/e2e/finance.spec.ts:120` et `:129` ; U ;
+    - `tests/unit-web/pil-boutons-droits.test.ts` : seulement si l'essai complet le montre rouge, et seulement la simulation de la lecture du droit ; PIL ;
+  - **guide** (S) :
+    - `docs/guide/06-risques-budget.md` : uniquement la section « Charge et capacité » ;
+    - `docs/guide/07-portefeuille.md` : uniquement la section « Charge partagée » ;
+  - **autres** :
+    - `docs/chantiers/CAL-JOURS-DE-TRAVAIL.md` : sections du lot seulement.
+  - **Non attribués** (un besoin d'y toucher est une Demande G…) :
+    - domaine et jours de travail : src/core/domain/workdays.ts, src/core/domain/workcal-resolve.ts, src/backend/modules/workcal/index.ts, src/backend/modules/workcal/service.ts, src/backend/modules/workcal/read.ts, src/backend/modules/workcal/migrations.ts, src/core/contracts/api/workcal.ts, src/renderer/api/workcal.ts ;
+    - écrans des jours de travail et phrase de transition (ORCH) : src/renderer/features/workdays/workdays-messages.ts, src/renderer/features/workdays/people-workdays-messages.ts, src/renderer/features/workdays/WorkDaysPage.tsx, docs/guide/13-comptes-equipe.md ;
+    - droits et listes énumérées : src/core/access/catalog.ts, tests/unit/access.test.ts, src/backend/modules/sync/recovery-fields.ts, tests/integration/recovery-fields-inventory.test.ts, tests/integration/f3b-garde-inventaire.test.ts, tests/unit/migrations-frozen.test.ts, tests/integration/f1a-sans-migration.test.ts ;
+    - noyau voisin : src/core/finance/index.ts, src/core/portfolio/index.ts, src/core/domain/cockpit.ts, src/core/portfolio/indicators.ts, src/core/finance/budget.ts, src/renderer/styles.css, src/core/methods/builtin/simple-1.6.0.ts ;
+    - essais relevés, restés vrais : tests/e2e/portfolio.spec.ts (jour réel : le total de 7 j et « Surcharge : Claire » ne dépendent pas du jour), tests/unit/portfolio.test.ts, tests/integration/portfolio.test.ts, tests/integration/finance.test.ts, tests/integration/acces-fuites-charge-colonnes.test.ts, tests/integration/acces-fuites-listes.test.ts, tests/integration/acces-fuites-balayage-complet.test.ts, tests/integration/sec2a-portefeuille-totaux.test.ts, tests/integration/sync-capacites-equipe.test.ts, tests/integration/cal-personnes-fuites.test.ts, tests/integration/cal-workcal-api.test.ts, tests/unit-web/m1-mots-ecrans.test.ts, tests/integration/d3-terminee-sans-effet.test.ts, tests/integration/t4-sans-effet.test.ts, tests/integration/t8-sans-effet.test.ts ;
+    - documents d'ORCH : docs/STATUS.md, docs/USE_CASES.md, docs/DECISIONS.md, docs/chantiers/controle/REGISTRE_RESPONSABILITES.md.
 - **CAL-f** (lancé le 2026-11-05, D-164 ; passages accordés le 2026-11-05 par ORCH, annonces P-6 écrites ; T11 clos, COORD) :
   - noyau : `src/core/domain/automation-steps.ts` (uniquement `dueFromToday`, `stepOnCard`, `planButtonRun`, le paramètre facultatif de calendrier et les phrases du nombre de jours) ; `src/core/domain/automation-repeat.ts` (uniquement `dueOfOccurrence`, le paramètre facultatif de calendrier et `REPEAT_OFFSET_MESSAGE`) ;
   - écran : `src/renderer/features/projects/views/automation-run.ts`, `src/renderer/features/projects/views/automation-open.ts`, `src/renderer/features/projects/views/use-automations.ts`, `src/renderer/features/projects/views/use-open-repeats.ts` (calendrier lu et passé, lignes du bandeau `linesOf`), `src/renderer/features/projects/views/automation-messages.ts`, `src/renderer/features/projects/views/automation-repeat-messages.ts` ; `src/renderer/features/projects/views/ButtonEditorDialog.tsx`, `src/renderer/features/projects/views/AutomationRepeatsPanel.tsx`, `src/renderer/features/projects/views/AutomationsDialog.tsx` (`PreviewDialog` seulement), `src/renderer/features/projects/views/AutomationOpenBanner.tsx` et `src/renderer/features/projects/CardAutomations.tsx` (uniquement un libellé, une note ou la phrase d'un résultat) ;
@@ -732,7 +858,7 @@ Cas particuliers : si Q3 reçoit la réponse 3, CAL-g et la partie « référenc
   - `src/renderer/features/projects/views/automation-messages.ts` ; `scripts/check-boundaries.mjs` (une ligne ; COORD) ;
   - les essais `t11-*` rendus faux ;
   - nouveau : `tests/unit/cal-gestes-jours.test.ts`.
-- **CAL-g**, passage à annoncer, non encore annoncé :
+- **CAL-g** : attribué au lancement (D-170), voir « Fichiers attribués » ; liste prévue d’origine :
   - `src/core/finance/workload.ts` (E clos ; titulaire à relever) ;
   - `src/core/portfolio/workload.ts`, `src/backend/modules/finance/service.ts`, `src/backend/modules/portfolio/service.ts` (**R**, CH-40) ;
   - `src/backend/modules/access/service.ts` (uniquement le recalcul de la charge ; K, IDENTITE, passage de PIL) ;
@@ -940,6 +1066,8 @@ Journal de la relance (une ligne par point) :
 
 2026-11-05 — **Lot CAL-r intégré par ORCH (D-166)**, seul (CAL-f, livré en même temps, repart en relance 1). Relecture adverse (relecteurs indépendants, deux sceptiques par constat) : un défaut confirmé sur le domaine, **corrigé par ORCH** (essai rouge d'abord, `tests/unit/cal-r-integration.test.ts`) — deux périodes commencées le 2000-01-01 ou avant prenaient la même clé et l'ordre de la liste décidait du rythme (désaccord avec `originOf`) : début réel gardé. Vérifié par les relecteurs : 3 000 comptes tirés au hasard sans changement de rythme donnent les mêmes résultats qu'avant ; `calendarFor` jour par jour identique à l'ancien appelé avec `asOf` égal à ce jour ; coût linéaire. **Demande R1 faite** (commentaire de `WorkcalPerson.rhythm`, `read.ts`) ; phrases de limite mises à jour (guides 04 et 13, commentaires « Demande 21 » de `workcal/read.ts`, `rules-due.ts`, `reminders/data.ts`, STATUS). **Limites ajoutées** : le rythme de l'équipe n'est pas daté ; deux postes de versions différentes (avant et après CAL-r) peuvent compter différemment un jour qui franchit un changement de rythme d'une personne (les marques des règles se rejoignent en une seule). Preuve sur le produit assemblé : typecheck, frontières, chevauchements ; vitest en 10 tranches : 13 188 réussis, 1 échec connu (`formats-matrix`, lecteur ODB absent) ; build ; e2e en 12 tranches : 475 réussis, 6 ignorés, 0 échec.
 
+### Journal du lot CAL-g (session `claude/cal-g-charge` ; n'écrire qu'ici)
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
@@ -1002,6 +1130,8 @@ Journal de la relance (une ligne par point) :
 
 - **R1 — commentaire inexact de `person.rhythm`** (fichiers non attribués à CAL-r : `src/core/contracts/api/workcal.ts:82` et `src/backend/modules/workcal/read.ts:126`). Le contrat dit « Rythme en vigueur aujourd'hui (le dernier de `rhythms`) » ; le serveur y met le **dernier** rythme, même s'il commence dans le futur, et le champ n'est plus lu pour compter dès qu'une personne a une période (CAL-r). Proposition : « Dernier rythme saisi (compatibilité d'affichage) ; ne sert plus à compter dès qu'une période existe : le calcul lit `rhythms` ». ORCH le corrige à l'intégration avec les phrases de limite (guides 04 et 13, commentaires « Demande 21 » de `workcal/read.ts`, `rules-due.ts`, `reminders/data.ts`, `asOf` de `calendarOfDay`).
 - **R2 — relevé, pas une demande** : aucun écran ne lit `person.rhythm` (`grep "\.rhythm\b" src/renderer` : l'écran « Mes jours de travail » part de `person.rhythms`, `people-workdays-messages.ts:81`). Seuls le commentaire du contrat et `read.ts:126` sont inexacts (R1).
+
+### Demandes du lot CAL-g (numérotées G1, G2…)
 
 ## Limites
 
@@ -1087,6 +1217,8 @@ Journal de la relance (une ligne par point) :
 - **Preuves** (tête de travail après `874cb083`) : essais rouges commités d'abord (21 échecs sur le code d'avant), puis verts (84 sur les cinq fichiers) ; `npm run typecheck`, `lint:boundaries`, `lint:overlaps` : conformes ; vitest complet : 13 093 réussis, 19 échecs, 147 ignorés, **tous dans la famille connue du conteneur** (`formats-matrix`, `formats-pieces` unitaire et d'intégration, `one-wasm-component`, `one-wasm-parity`, `documents-one`) ; aucun essai `cal-`, `t12-`, `a4-`, `tl1b-`, `communications` en échec, aucune assertion existante retouchée ; `node scripts/build.mjs` : réussi ; e2e ciblés (`cal-*`, `t12-echeances*`, `a4-rappels`, `tl1b-rappels-cartes`, `communications`) : 29 réussis ; e2e complet sur le build final (`PROJECT_OS_REQUIRE_ACCESS=1`) : 473 réussis, 6 ignorés, 2 échecs d'environnement : `documents-one` (lecteur OneNote absent) et `imports-access` (composant Access non préparé, `component.json` absent de `build/access`, JDK 21 ; rejoué seul : même message, ce n'est pas un échec de charge).
 - **Limites** : rien vu par une personne, rien sous Windows (D-62) ; e2e au jour réel, non rejoué à une autre date système ; **le rythme de l'équipe reste unique et non daté** : le changer recompte aussi les jours passés de l'équipe (à reprendre avant CAL-g si la charge passée doit rester figée) ; `asOf` reste passé par les appelants mais n'a plus d'effet pour une personne à périodes (phrases « le rythme en vigueur le jour du tour sert à toute la période comptée », guides 04 et 13, et commentaires « Demande 21 » : à mettre à jour par ORCH) ; les périodes d'une personne à `from` égal : la dernière de la liste l'emporte (le serveur refuse déjà les doublons) ; un début de période avant 2000 vaut dès 2000-01-01 ; un compte limité qui ne lit que sa propre personne garde la limite de CAL-d.
 - **Demandes** : R1 (commentaire inexact de `person.rhythm`, contrat et `read.ts`) ouverte ; R2 relevé sans suite.
+
+### Limites du lot CAL-g
 
 ## Règles de travail
 

@@ -812,3 +812,5 @@ Verdict « approuvée sous réserves ». Traitement en §4.6 v2.1 :
 | L12 | mineur | Packs et extensions sans écart | Écart inscrit (point 1) |
 
 2026-11-01 — **Annonce d'ORCH (P-6) : passages accordés à F3B-PRET-CONFIRMATION** (D-63, suite de F3 ; D-87 du propriétaire : confirmation avant modification pendant un prêt, message de fin de prêt) pour `WorkspaceLayout.tsx` (montage du bandeau seulement) et `portfolio/service.ts` (une ligne de libellé), « uniquement » ce que `docs/chantiers/F3B-PRET-CONFIRMATION.md` écrit dans « Fichiers attribués » ; aucune session ne tourne pour PIL.
+
+2026-11-08 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-g** (D-170) pour `src/backend/modules/access/service.ts` (charge seulement), `WorkloadTab.tsx`, `WorkloadPanel.tsx` et `tests/unit-web/pil-boutons-droits.test.ts` (seulement si rendu faux) (« uniquement » ce que le bloc « CAL-g » de la fiche CAL écrit).

@@ -1037,3 +1037,5 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 2026-11-04 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-c** (D-150 ; jours de chaque personne) pour `src/renderer/shell/navigation.tsx` (entrée « Mes jours de travail ») et, si nécessaire, `src/renderer/features/help/functions-help.tsx` (une phrase).
 
 2026-11-05 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-e** (D-162) pour `src/renderer/shell/board-reminder.ts` (uniquement le compte des jours en jours de travail).
+
+2026-11-08 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-g** (D-170) pour `src/renderer/features/finance/WorkloadTab.tsx`, `src/renderer/features/portfolio/WorkloadPanel.tsx` et `tests/e2e/finance.spec.ts` (assertions rendues fausses seulement) (« uniquement » ce que le bloc « CAL-g » de la fiche CAL écrit).

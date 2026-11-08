@@ -1040,3 +1040,5 @@ fichiers sont neufs et aucune implémentation concurrente n’a été trouvée.
 recettes nouvelles ODB, confiées exclusivement à ODB :
 `tests/unit/imports-odb.test.ts`, `tests/integration/imports-odb.test.ts`,
 `tests/e2e/imports-odb.spec.ts`. Aucun fichier de test R existant transféré.
+
+2026-11-08 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-g** (D-170) pour `src/core/portfolio/workload.ts`, `src/backend/modules/finance/service.ts`, `src/backend/modules/portfolio/service.ts` et `src/core/contracts/api/portfolio.ts` (CH-40) (« uniquement » ce que le bloc « CAL-g » de la fiche CAL écrit).

@@ -895,3 +895,5 @@
 2026-11-05 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-e** (D-162) pour le fichier du guide des rappels relevé à l'étape 0 (uniquement une phrase « jours de travail »).
 
 2026-11-05 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-f** (D-164) pour `docs/guide/04-projets-vues.md` (uniquement les phrases du bouton « échéance dans N jours » et de l'échéance d'une carte qui se répète) et `docs/guide/13-comptes-equipe.md` (uniquement la phrase de transition, `:257` et `:277`).
+
+2026-11-08 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-g** (D-170) pour `docs/guide/06-risques-budget.md` (section « Charge et capacité ») et `docs/guide/07-portefeuille.md` (section « Charge partagée ») (« uniquement » ce que le bloc « CAL-g » de la fiche CAL écrit).
