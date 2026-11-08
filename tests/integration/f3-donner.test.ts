@@ -31,7 +31,8 @@ describe('F3 — Donner : fichier, offre, ligne, trace', () => {
   it('donne un projet complet à Marie jusqu’à une date', async () => {
     kit = await relayKit();
     const stateBefore = kit.state();
-    const before = spaceFingerprint(kit.paul.app.requireSession().db, ['project_relays', 'events']);
+    // CAL-i : la copie des jours de travail est écrite par le prêt (écrivain unique, sans événement) ; elle sort de l'empreinte, une assertion propre la vérifie.
+    const before = spaceFingerprint(kit.paul.app.requireSession().db, ['project_relays', 'events', 'workcal_project_copies']);
     const r = await give();
     expect(r.unchanged).toBe(false);
     expect(r).toMatchObject({ kind: 'lend', until: '2026-11-14', to: 'Marie' });
@@ -50,7 +51,8 @@ describe('F3 — Donner : fichier, offre, ligne, trace', () => {
     expect(rows[0]).toMatchObject({ role: 'gave', kind: 'lend', state: 'open', counterpart_name: 'Marie', until_date: '2026-11-14', offer_id: offer!.relayId, file_name: r.fileName, file_body_sha256: r.bodySha256, state_head_event_id: header.history.head!.eventId, state_events: header.history.events });
     expect(rows[0].state_rows_sha256).toMatch(/^[0-9a-f]{64}$/);
     // Aucune ligne du projet n’a changé : seul l’événement propre au poste s’est ajouté.
-    expect(spaceFingerprint(kit.paul.app.requireSession().db, ['project_relays', 'events'])).toBe(before);
+    expect(spaceFingerprint(kit.paul.app.requireSession().db, ['project_relays', 'events', 'workcal_project_copies'])).toBe(before);
+    expect(kit.paul.app.requireSession().db.all<{ kind: string }>('SELECT kind FROM workcal_project_copies').map((c) => c.kind)).toEqual(['team']);
     const ev = kit.paul.app.requireSession().db.all<any>("SELECT * FROM events WHERE entity_kind = 'project_relay_out'");
     expect(ev).toHaveLength(1);
     expect(ev[0]).toMatchObject({ action: 'relay_given', project_id: kit.seed.projectId, entity_id: rows[0].id });
@@ -78,8 +80,16 @@ describe('F3 — Donner : fichier, offre, ligne, trace', () => {
     expect(r.fileName).not.toBe(saved.fileName);
     expect(kit.files()).toHaveLength(filesBefore.length + 1);
     expect(headerOf(r.fileName).relay).toBeTruthy();
-    // Le code de contrôle du corps est celui de l’enregistrement : le don ne change pas le contenu du projet.
-    expect(r.bodySha256).toBe(saved.bodySha256);
+    // Le don ne change pas le contenu du projet : même corps que l’enregistrement, hors la copie des jours de travail (CAL-i : le prêt la porte, l'enregistrement
+    // porte la table vide). Comparé par les tables collectées, copie exceptée.
+    const bodyWithoutCopy = (name: string): string => {
+      const bytes = readFileSync(join(kit.reserved, name));
+      const body = JSON.parse(bytes.subarray(bytes.indexOf(10) + 1).toString('utf8')) as { meta: { counts: Record<string, number> }; tables: { name: string }[] };
+      delete body.meta.counts.workcal_project_copies;
+      return JSON.stringify({ ...body, tables: body.tables.filter((t) => t.name !== 'workcal_project_copies') });
+    };
+    expect(bodyWithoutCopy(r.fileName)).toBe(bodyWithoutCopy(saved.fileName));
+    expect(r.bodySha256).not.toBe(saved.bodySha256);
   });
 
   it('deux dons de suite du même projet : le second est refusé relay_busy, rien n’est écrit', async () => {

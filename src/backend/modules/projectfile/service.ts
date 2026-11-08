@@ -29,7 +29,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
 import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
-import { collectProject, tooBigText, type Collected } from './select';
+import { collectProject, commonStateTables, fileTables, tooBigText, type Collected } from './select';
 import { applySigning, signingFor, type Signing } from './signature';
 import type { SecretStore } from '../../app/secrets';
 import { writeNewFile } from './write';
@@ -228,7 +228,7 @@ export interface FabricateInput {
   profile: Actor;
   projectId: string;
   plain?: boolean | undefined;
-  /** Offre du relais à écrire dans l'en-tête (F3). Le corps ne change pas : le code de contrôle d'un projet inchangé non plus. */
+  /** Offre du relais à écrire dans l'en-tête (F3). Le corps ne change pas, sauf les lignes de la copie des jours (CAL-i : prêt et retour seulement) : le code de contrôle d'un projet inchangé non plus pour les autres fichiers. */
   relay?: RelayOfferInput | undefined;
   /** Tout fichier fabriqué est signé (F1B) ; seul l'aperçu d'un don réserve la place d'une signature sans toucher au coffre. */
   signing: Signing;
@@ -254,7 +254,9 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
   if (project.deleted_at) throw refusal('VALIDATION', null, 'Ce projet est supprimé : restaurez-le avant de l’enregistrer ou de le donner.');
   await beforeCollect?.({ id: project.id, name: project.name });
 
-  const collected = collectProject(session.db, modules, project.id);
+  const collectedAll = collectProject(session.db, modules, project.id);
+  // CAL-i : les lignes de la copie des jours ne voyagent que dans un prêt ou un retour (`fileTables`) ; jamais dans `collectProject` lui-même.
+  const collected = { ...collectedAll, tables: fileTables(collectedAll.tables, input.relay) };
   const rowsTotal = collected.tables.reduce((n, t) => n + t.rows.length, 0);
   const tooBig = (text: string) => refusal('VALIDATION', 'too_big', text);
   if (collected.tables.length > limits.tables) throw tooBig(tooBigText('tables', collected.tables.length, limits.tables));
@@ -305,7 +307,7 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     if (collected.head === null) throw refusal('VALIDATION', null, 'Ce projet n’a encore aucun historique : il ne peut pas être donné.');
     relay = { v: RELAY_OFFER_VERSION, ...input.relay, headEventId: collected.head.eventId };
     header.relay = relay;
-    common = { headEventId: collected.head.eventId, events: collected.eventIds.length, rowsSha256: sha256(Buffer.from(canonicalRows(collected.tables), 'utf8')) };
+    common = { headEventId: collected.head.eventId, events: collected.eventIds.length, rowsSha256: sha256(Buffer.from(canonicalRows(commonStateTables(collected.tables)), 'utf8')) };
   }
   // La signature couvre l'en-tête entier (relais compris) : elle est posée en dernier, après tous les autres contrôles.
   applySigning(header, input.signing);

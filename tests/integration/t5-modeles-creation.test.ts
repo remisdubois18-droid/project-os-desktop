@@ -174,6 +174,8 @@ const READERS = [
   'src/renderer/features/projects/views/use-board-copy.ts',
   'src/renderer/features/projects/NewFromModelDialog.tsx',
   'src/backend/modules/boards/',
+  // CAL-i : la copie des jours portés par un prêt nomme les personnes des modèles de carte non archivés (lecture seule).
+  'src/backend/modules/workcal/lent.ts',
   'src/core/contracts/api/boards.ts',
   'src/core/domain/board-templates.ts',
   'src/renderer/features/projects/views/use-templates-state.ts',

@@ -5,6 +5,7 @@
  */
 import type { ProjectFileGivePreview, ProjectFileGiven, ProjectFileHandedBack, ProjectRelayChanged, ProjectFileOfferView, ProjectFileRelayInspection, ProjectRelayView } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
+import type { WorkcalProjectCalendar } from '../../../core/contracts/api/workcal';
 import { PROJECT_FILE_PHRASES, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import type { RelayClosedReason, RelayKind, RelayRole, RelayState } from '../../../core/contracts/project-relay';
 import { newId } from '../../../core/domain/ids';
@@ -17,6 +18,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
 import { fabricateProjectFile, isTeamSpace, refusal, type BuildInternals } from './service';
 import { PLACEHOLDER_SIGNING } from './signature';
+import { carriedStateOf } from '../workcal/read';
+import { prepareLentCopy, previewLentCopy } from '../workcal/lent';
 import type { SecretStore } from '../../app/secrets';
 import { depositProject, type DepositInternals, type DepositRelay } from './shared';
 
@@ -68,8 +71,13 @@ export function listRelays(session: WorkspaceSession): ProjectRelayView[] {
     `SELECT r.*, p.name AS project_name FROM ${RELAY_TABLE} r LEFT JOIN projects p ON p.id = r.project_id
      ORDER BY (r.state = 'open') DESC, r.opened_at DESC, r.rowid DESC`,
   );
+  const seen = new Set<string>();
   return rows.map((r) => {
     const due = r.state === 'open' ? relayDue(r.until_date, today) : { state: 'none' as const, days: 0 };
+    // CAL-i : la ligne la plus récente d'un projet tenu par un prêt dit l'état de la copie des jours portée (sans date ni nom).
+    const latest = !seen.has(r.project_id);
+    seen.add(r.project_id);
+    const workdays = latest && r.role === 'holds' && r.kind === 'lend' ? carriedStateOf(session.db, r.project_id) : null;
     return {
       id: r.id,
       projectId: r.project_id,
@@ -84,6 +92,7 @@ export function listRelays(session: WorkspaceSession): ProjectRelayView[] {
       closedAt: r.closed_at,
       due: { ...due, text: dueText(due, r.until_date) },
       fileWritten: r.file_name !== null,
+      ...(workdays !== null ? { workdays } : {}),
     };
   });
 }
@@ -122,6 +131,9 @@ function checkGiftable(session: WorkspaceSession, projectId: string): { open: Re
   return { open, closesHolding: verdict.closesHolding };
 }
 
+/** Les noms de la copie montrés à l'écran passent par `displayText` (jamais un texte brut venu d'une donnée). */
+const shownCopy = (c: WorkcalProjectCalendar): WorkcalProjectCalendar => ({ ...c, people: c.people.map((p) => ({ ...p, name: displayText(p.name) })) });
+
 /** Ce qui voyagerait dans un don : mêmes contrôles que le don, le fichier est fabriqué en mémoire et n'est pas écrit. */
 export async function givePreview(input: Omit<GiveInput, 'to' | 'until' | 'plain' | 'secrets'>, internals: BuildInternals = {}): Promise<ProjectFileGivePreview> {
   const { session } = input;
@@ -129,7 +141,7 @@ export async function givePreview(input: Omit<GiveInput, 'to' | 'until' | 'plain
   const f = await fabricateProjectFile({ session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: true, signing: PLACEHOLDER_SIGNING }, internals, () => {
     if (documentsFolderOf(session.db) === null) throw refusal('VALIDATION', 'folder_not_set', PROJECT_FILE_PHRASES.folder_not_set);
   });
-  return { projectId: f.project.id, projectName: displayText(f.project.name), size: f.size, counts: f.counts, events: f.events, head: f.head, warnings: f.warnings, notCarried: f.notCarried, closesHolding };
+  return { projectId: f.project.id, projectName: displayText(f.project.name), size: f.size, counts: f.counts, events: f.events, head: f.head, warnings: f.warnings, notCarried: f.notCarried, closesHolding, workdays: shownCopy(previewLentCopy(session, input.projectId)) };
 }
 
 /**
@@ -163,6 +175,8 @@ export async function giveProject(input: GiveInput, internals: DepositInternals 
       inReplyTo: null,
       takeover: open?.kind === 'takeover',
     },
+    // CAL-i : la copie des jours est écrite chez le prêteur (prêt) ou retirée (don définitif) avant la collecte ; rétablie sur tout échec qui suit.
+    prepare: () => prepareLentCopy(session, input.projectId, until.value !== null),
     open: (f) => {
       openedAt = session.now();
       session.tx(() => {

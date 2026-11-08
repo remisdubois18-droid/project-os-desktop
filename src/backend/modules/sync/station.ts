@@ -4,6 +4,10 @@
  * modules** (déclarations `replication`, `src/backend/modules/types.ts`). Utilisé au chargement de l'état initial par le
  * point (premier démarrage) et par `sync.join` avant l'ouverture de l'espace rejoint : ces données ne quittent jamais le
  * poste d'origine par la synchronisation. Aucune liste codée en dur.
+ *
+ * CAL-i, condition I1 (D-177) : les tables **non servies** (`unservedTables`, à portée projet déclarée, reprises par le
+ * fichier du projet) sont vidées de même, après les tables propres au poste, dans toute copie de préparation ; le point
+ * n'en a donc jamais une ligne. Le réalignement les reporte depuis l'ancienne copie (`realign.ts`).
  */
 import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmdirSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
@@ -24,12 +28,14 @@ const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
  * modules). Le magasin des contenus (`CONTENTS_DIR`) n'est jamais un dossier propre au poste (§9.1 point 9, K14L-7) :
  * sa déclaration est refusée, sans la casse et sous ses alias de Windows (`isReservedFilesEntry`).
  */
-export function stationDataOf(modules: readonly BackendModule[]): { tables: string[]; fileDirs: string[]; eventKinds: string[] } {
+export function stationDataOf(modules: readonly BackendModule[]): { tables: string[]; unservedTables: string[]; fileDirs: string[]; eventKinds: string[] } {
   const tables = new Set<string>();
+  const unservedTables = new Set<string>();
   const fileDirs = new Set<string>();
   const eventKinds = new Set<string>();
   for (const m of modules) {
     for (const t of m.replication?.stationTables ?? []) tables.add(t);
+    for (const t of m.replication?.unservedTables ?? []) unservedTables.add(t);
     for (const d of m.replication?.stationFileDirs ?? []) {
       if (isShortNameAlias(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » : nom court de Windows (forme 8.3, \`~N\`) refusé au premier niveau de files/ (module ${m.id}).`);
       if (isReservedFilesEntry(d)) throw new PosError('INTERNAL', `Dossier propre au poste refusé : « ${d} » désigne le magasin des contenus de l’espace (module ${m.id}).`);
@@ -37,7 +43,7 @@ export function stationDataOf(modules: readonly BackendModule[]): { tables: stri
     }
     for (const k of m.replication?.stationEventKinds ?? []) eventKinds.add(k);
   }
-  return { tables: [...tables], fileDirs: [...fileDirs], eventKinds: [...eventKinds] };
+  return { tables: [...tables], unservedTables: [...unservedTables], fileDirs: [...fileDirs], eventKinds: [...eventKinds] };
 }
 
 /**
@@ -121,10 +127,11 @@ const SHA256_NAME = /^[0-9a-f]{64}$/;
  * démarrage du point (`initial-state`) : le dossier du point garde tous ses fichiers.
  */
 export async function removeStationData(directory: string, modules: readonly BackendModule[], context: 'initial-state' | 'join' = 'initial-state'): Promise<StationRemoval> {
-  const { tables, fileDirs, eventKinds } = stationDataOf(modules);
+  const { tables, unservedTables, fileDirs, eventKinds } = stationDataOf(modules);
   const objectDirs = context === 'join' ? objectFileDirsOf(modules) : [];
   for (const k of eventKinds) if (!k || k.length > 120) throw new PosError('INTERNAL', `Genre d’historique propre au poste mal nommé : ${k}.`);
   for (const t of tables) if (!IDENT.test(t)) throw new PosError('INTERNAL', `Table propre au poste mal nommée : ${t}.`);
+  for (const t of unservedTables) if (!IDENT.test(t)) throw new PosError('INTERNAL', `Table non servie mal nommée : ${t}.`);
   for (const d of fileDirs) {
     if (!d || d === '.' || d === '..' || d.includes('/') || d.includes('\\') || d.includes(sep)) {
       throw new PosError('INTERNAL', `Dossier propre au poste mal nommé : ${d} (nom de premier niveau de files/ attendu).`);
@@ -139,7 +146,8 @@ export async function removeStationData(directory: string, modules: readonly Bac
     const present = new Set(db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`).map((r) => r.name));
     db.exec('PRAGMA foreign_keys = OFF');
     db.transaction(() => {
-      for (const t of tables) {
+      // Tables propres au poste, puis tables non servies (CAL-i, I1) : même geste, même transaction.
+      for (const t of [...tables, ...unservedTables]) {
         if (!present.has(t)) continue;
         try {
           // Déclencheurs BEFORE DELETE encore présents dans une archive d'avant leur retrait par migration

@@ -74,12 +74,12 @@ export async function readRights(projectId: string): Promise<{ list: boolean; ma
  * Lit les jours de travail pour compter une échéance : le droit d'abord, sans trace (`decisionFor`, D-121), puis la lecture par le crochet unique sous le compte décidé. Un refus ou un
  * échec ne lève jamais : les jours sont « non lus » et l'échéance n'est pas posée, avec sa phrase.
  */
-export async function loadDueDays(me: string, today: string): Promise<DueDaysOf> {
+export async function loadDueDays(me: string, today: string, projectId?: string): Promise<DueDaysOf> {
   try {
     const get = await decisionFor('workcal.get');
     if (get.permission !== 'yes') return dueDaysFrom(null, today);
     const people = await decisionFor('workcal.people');
-    const calendars = await loadCalendarsFor(get.account);
+    const calendars = await loadCalendarsFor(get.account, projectId);
     return dueDaysFrom({ calendars, readsPeople: people.permission === 'yes', me }, today);
   } catch {
     return dueDaysFrom(null, today);
@@ -170,10 +170,10 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const boardWithDays = useCallback(
     async (spec: ButtonSpec) => {
       const ctx = await board();
-      if (spec.steps.some((st) => st.kind === 'due' && st.days !== null)) ctx.dueDays = await loadDueDays(me, toIsoDate(new Date()));
+      if (spec.steps.some((st) => st.kind === 'due' && st.days !== null)) ctx.dueDays = await loadDueDays(me, toIsoDate(new Date()), projectId);
       return ctx;
     },
-    [board, me],
+    [board, me, projectId],
   );
   const effective: RunRights = useMemo(() => (writable ? rights : NO_RIGHTS), [rights, writable]);
 

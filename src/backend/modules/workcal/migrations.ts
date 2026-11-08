@@ -117,4 +117,26 @@ export const workcalMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'workcal.0004_project_copies',
+    description: 'Jours de travail portés par un projet prêté (CAL-i) : instantané en lecture seule, dates seules, hors réplication',
+    up(db) {
+      db.exec(`
+        -- Copie des jours de travail qui voyage avec un projet prêté (D-136 Q5 (a)) : une ligne pour l'équipe du prêteur, une par personne nommée dans
+        -- le projet. Portée projet directe sur project_id ; jamais répliquée ni servie par le point (condition I1) ; écrite par le seul prêt.
+        -- data : texte JSON de dates seules (jamais de compte, de motif, de qui ni de quand), borné ; id : UUID aléatoire (jamais un identifiant
+        -- horodaté), aucune autre colonne *_id, aucun horodatage ni auteur. Les contraintes font refuser un fichier forgé.
+        CREATE TABLE workcal_project_copies (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          kind TEXT NOT NULL CHECK (kind IN ('team', 'person')),
+          name TEXT,
+          data TEXT NOT NULL CHECK (json_valid(data) AND length(data) <= 1000000),
+          CHECK ((kind = 'team' AND name IS NULL) OR (kind = 'person' AND name IS NOT NULL AND length(name) BETWEEN 1 AND 500))
+        );
+        CREATE UNIQUE INDEX workcal_project_copies_team ON workcal_project_copies (project_id) WHERE kind = 'team';
+        CREATE UNIQUE INDEX workcal_project_copies_person ON workcal_project_copies (project_id, name) WHERE kind = 'person';
+      `);
+    },
+  },
 ];
