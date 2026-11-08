@@ -763,6 +763,10 @@ export class MethodService {
     return this.s.tx(() => {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version est déjà publiée.');
+      // Contenu lu par l'écran : un autre contenu (au rejeu, un brouillon resté périmé sur ce poste) n'est jamais figé (constat 5).
+      if (checksum !== undefined && checksum !== row.checksum) {
+        throw new PosError('CONFLICT', 'Ce brouillon n’a pas le contenu que vous avez publié : rien n’a été publié. Rouvrez-le avant de le publier.');
+      }
       const stored: unknown = JSON.parse(row.definition);
       assertGuardedJson(stored);
       const replayed = this.s.callInfo().replayed;
