@@ -4,7 +4,7 @@
  * confirmer, impact documentaire à confirmer.
  */
 import { useState } from 'react';
-import { blockedPublishSentence, problemsFromReports, publishButtonLabel, SEE_PROBLEM_LABEL, type Problem } from '../../../core/studio/issue-text';
+import { blockedPublishSentence, locateProblems, problemsFromReports, publishButtonLabel, SEE_PROBLEM_LABEL, type Problem } from '../../../core/studio/issue-text';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { BindingIssue } from '../../../core/contracts/api/documents';
@@ -51,6 +51,26 @@ function DocumentImpact({ impact, error }: { impact: TemplateImpact[] | null; er
         Modèles de documents ». Aucune correction n’est appliquée automatiquement.
       </p>
     </section>
+  );
+}
+
+/** Bloquants de la publication : chaque ligne est située comme dans la liste des problèmes, et son bouton mène à SA ligne. */
+export function BlockingList({ blocking, onGo }: { blocking: Problem[]; onGo?: ((problem: Problem) => void) | undefined }) {
+  const where = locateProblems(blocking);
+  return (
+    <ul>
+      {blocking.map((p, n) => (
+        <li key={n}>
+          {p.message}
+          {where[n] ? ` (${where[n]})` : ''}{' '}
+          {onGo && (
+            <Button size="sm" aria-label={`${SEE_PROBLEM_LABEL} : ${p.message}${where[n] ? ` (${where[n]})` : ''}`} onClick={() => onGo(p)}>
+              {SEE_PROBLEM_LABEL}
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -131,17 +151,8 @@ export function PublishDialog({
         <div className="banner banner-error" role="alert">
           <p className="studio-publish-blocked">
             <strong>{blockedPublishSentence(blocking.length)}</strong>
-            {onGoToProblem && (
-              <Button size="sm" onClick={() => onGoToProblem(blocking[0]!)}>
-                {SEE_PROBLEM_LABEL}
-              </Button>
-            )}
           </p>
-          <ul>
-            {blocking.map((p, n) => (
-              <li key={n}>{p.message}</li>
-            ))}
-          </ul>
+          <BlockingList blocking={blocking} onGo={onGoToProblem} />
         </div>
       ) : (
         <p>Validation : aucune erreur bloquante.</p>

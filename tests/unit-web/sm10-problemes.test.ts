@@ -69,7 +69,7 @@ describe('liste des problèmes (ProblemSummary)', () => {
   it('chaque problème a un bouton qui mène à l’élément, au nom accessible unique', () => {
     const calls: Problem[] = [];
     const tree = ProblemSummary({ problems: E09, onGo: (p) => calls.push(p) });
-    const buttons = buttonsOf(tree);
+    const buttons = clickablesOf(tree);
     expect(buttons).toHaveLength(6);
     buttons.forEach((b) => b.props.onClick?.());
     expect(calls).toEqual(E09);
@@ -184,8 +184,8 @@ describe('SM-10 relance — constats 2, 3, 6, 7', () => {
     expect(mainSource).toMatch(/accelerator: process\.platform === 'win32' \? undefined : 'CmdOrCtrl\+Q'/);
   });
 
-  it('constat 5 : la phrase « aucune erreur bloquante » suit le comptage unique', () => {
-    expect(draftEditorSource).toMatch(/countProblems\(problems\)\.blocking;[\s\S]*blockingCount === 0/);
+  it('constat 5 : la phrase « aucune erreur bloquante » ne vit que sans aucun problème (D-168) : e2e `sm10-problemes-publication`', () => {
+    expect(draftEditorSource).toMatch(/problems\.length === 0 && <span className="studio-ok">Validation : aucune erreur bloquante\./);
   });
 
   it('constat 2 : la saisie en cours (champ actif) est validée avant de lire « modifié »', async () => {
@@ -259,8 +259,8 @@ describe('relance 2', () => {
     expect(targetOf('views[0].columns').ids[0]).toBe('studio-views-0-columns');
   });
 
-  it('constat 5 : les messages des blocs de modules passent par la traduction avant l’onglet Modules', () => {
-    expect(draftEditorSource).toMatch(/moduleIssues = useMemo\([\s\S]*translateIssueMessage/);
+  it('constat 5 : les messages des blocs de modules passent par la traduction avant l’onglet Modules (essai réel : `moduleIssuesOf`, sm10-issue-text)', () => {
+    expect(draftEditorSource).toMatch(/moduleIssues = useMemo\(\s*\(\) => moduleIssuesOf\(issues\)/);
   });
 
   it('constat 8 : l’en-tête de l’éditeur affiche « Vérifier la méthode (n problèmes) » et mène à la région des problèmes', () => {
@@ -268,6 +268,17 @@ describe('relance 2', () => {
     expect(draftEditorSource).toMatch(/Problèmes de la méthode/);
   });
 });
+
+/** Comme `buttonsOf`, mais aussi pour le composant `Button` de l'interface : tout élément qui porte un `onClick`. */
+function clickablesOf(node: ReactNode, out: ReactElement<{ onClick?: () => void; children?: ReactNode; 'aria-label'?: string }>[] = []) {
+  if (Array.isArray(node)) node.forEach((n) => clickablesOf(n, out));
+  else if (isValidElement(node)) {
+    const el = node as ReactElement<{ onClick?: () => void; children?: ReactNode }>;
+    if (typeof el.props.onClick === 'function') out.push(el as never);
+    clickablesOf(el.props.children, out);
+  }
+  return out;
+}
 
 describe('relance 3', () => {
   const asDoc = (d: object) => ((globalThis as unknown as { document: object }).document = d);
@@ -307,7 +318,7 @@ describe('relance 3', () => {
 
   it('à juger : deux alertes de même message ont deux boutons « Voir : … » de noms différents, situés', () => {
     const twin = (i: number) => ({ rule: 'unusable_view' as const, severity: 'warning' as const, path: `views[${i}].columns`, message: 'Une vue liste n’affiche aucune colonne.' });
-    const names = buttonsOf(FindingsList({ findings: [twin(0), twin(1)], onNavigate: () => undefined })).map((b) => String(b.props['aria-label']));
+    const names = clickablesOf(FindingsList({ findings: [twin(0), twin(1)], onNavigate: () => undefined })).map((b) => String(b.props['aria-label']));
     expect(new Set(names).size).toBe(2);
     expect(names[0]).toContain('Voir : Une vue liste n’affiche aucune colonne.');
     expect(names[0]).toContain('vue 1');
@@ -348,7 +359,7 @@ describe('relance 3', () => {
     const seen: Problem[] = [];
     const tree = BlockingList({ blocking: [twin(0), twin(1)], onGo: (p: Problem) => seen.push(p) });
     expect(spoken(renderToStaticMarkup(tree))).toMatch(/Libellé obligatoire\. \(étape 1\)[\s\S]*Libellé obligatoire\. \(étape 2\)/);
-    const buttons = buttonsOf(tree);
+    const buttons = clickablesOf(tree);
     expect(buttons).toHaveLength(2);
     expect(new Set(buttons.map((b) => String(b.props['aria-label']))).size).toBe(2);
     buttons[1]!.props.onClick?.();

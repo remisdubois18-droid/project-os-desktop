@@ -11,12 +11,12 @@ import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { canonicalJson } from '../../../core/domain/canonical';
-import { countProblems, problemsFromReports, reviewButtonLabel, translateIssueMessage, type Problem } from '../../../core/studio/issue-text';
+import { countProblems, moduleIssuesOf, problemsFromReports, reviewButtonLabel, translateDetails, type Problem } from '../../../core/studio/issue-text';
 import { answerClose, registerClosePresenter } from '../../components/leave-guard';
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
 import type { ApiParams } from '../../../core/contracts/api';
-import { call, callFor, toApiError, type ApiError } from '../../api/client';
+import { ApiError, call, callFor, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -31,6 +31,7 @@ import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
 import { ModulesEditor } from './ModulesEditor';
 import { FindingsList, Sandbox } from './SimulationPanel';
+import { CloseDialog } from './CloseDialog';
 import { PublishDialog, type TemplateImpact } from './PublishDialog';
 import { ProblemSummary } from './ProblemSummary';
 import { TypesEditor } from './TypesEditor';
@@ -57,6 +58,9 @@ const TABS: { key: EditorTab; label: string }[] = [
   { key: 'modules', label: 'Modules' },
   { key: 'simulation', label: 'Simulation' },
 ];
+
+/** Erreur d'API dont les problèmes détaillés sont traduits : un enregistrement refusé ne montre jamais de message zod en anglais. */
+const inFrench = (e: ApiError): ApiError => new ApiError(e.code, e.message, translateDetails(e.details));
 
 function safeSimulate(def: MethodDefinition): SimulationReport | null {
   try {
@@ -251,7 +255,7 @@ export function DraftEditor({
   const problems = useMemo(() => problemsFromReports(issues, report?.findings ?? [], def ?? undefined), [issues, report, def]);
   const blockingCount = countProblems(problems).blocking;
   const moduleIssues = useMemo(
-    () => issues.filter((i) => i.path?.startsWith('modules.')).map((i) => ({ ...i, message: translateIssueMessage(i.message, i.path) })),
+    () => moduleIssuesOf(issues),
     [issues],
   );
 
@@ -319,7 +323,7 @@ export function DraftEditor({
       toast.success('Brouillon enregistré');
       return true;
     } catch (e) {
-      const err = toApiError(e);
+      const err = inFrench(toApiError(e));
       if (err.code === 'CONFLICT') {
         setPublishing(false);
         await openConflict();
@@ -399,7 +403,7 @@ export function DraftEditor({
       setPublishing(false);
       onPublished(r);
     } catch (e) {
-      const err = toApiError(e);
+      const err = inFrench(toApiError(e));
       err.message = publishErrorMessage(err);
       setError(err);
     } finally {
@@ -599,11 +603,8 @@ export function DraftEditor({
           <span className="muted">Validation en cours…</span>
         ) : (
           <>
-            {blockingCount === 0 && (
-              <span className="studio-ok">
-                Validation : aucune erreur bloquante.{problems.length === 0 ? ' Simulation : aucune alerte.' : ''}
-              </span>
-            )}
+            {/* D-168 (ARB-I-28) : cette phrase n'existe que sans aucun problème ; sinon seule la phrase de comptage parle. */}
+            {problems.length === 0 && <span className="studio-ok">Validation : aucune erreur bloquante. Simulation : aucune alerte.</span>}
             {problems.length > 0 && (
               <div role="region" aria-label="Problèmes de la méthode" id={PROBLEMS_REGION_ID} tabIndex={-1}>
                 <ProblemSummary problems={problems} onGo={goToProblem} />
@@ -829,50 +830,21 @@ export function DraftEditor({
       {closeAsk &&
         // Dernier enfant du corps de page : au-dessus de l'essai et du menu « Personnaliser » (même calque, z-index 50).
         createPortal(
-        <Modal
-          title="Enregistrer les modifications avant de fermer ?"
-          onClose={() => setCloseAsk(false)}
-          footer={
-            <>
-              <Button
-                data-autofocus
-                disabled={busy}
-                onClick={() => {
-                  setCloseAsk(false);
-                }}
-              >
-                Annuler
-              </Button>
-              <Button
-                variant="danger"
-                disabled={busy}
-                onClick={() => {
-                  setCloseAsk(false);
-                  answerClose(true);
-                }}
-              >
-                Quitter sans enregistrer
-              </Button>
-              <Button
-                variant="primary"
-                disabled={busy}
-                onClick={() => {
-                  void saveRef.current().then((saved) => {
-                    if (saved) {
-                      setCloseAsk(false);
-                      answerClose(true);
-                    } else setCloseAsk(false);
-                  });
-                }}
-              >
-                Enregistrer
-              </Button>
-            </>
-          }
-        >
-          <p>Ce brouillon a des modifications qui ne sont pas enregistrées. Rien n’est enregistré sans votre accord.</p>
-        </Modal>,
-        document.body,
+          <CloseDialog
+            busy={busy}
+            onCancel={() => setCloseAsk(false)}
+            onQuit={() => {
+              setCloseAsk(false);
+              answerClose(true);
+            }}
+            onSave={() => {
+              void saveRef.current().then((saved) => {
+                setCloseAsk(false);
+                if (saved) answerClose(true);
+              });
+            }}
+          />,
+          document.body,
         )}
       {trying && (
         <TrialPanel
