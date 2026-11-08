@@ -451,7 +451,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'projectfile.dismissEndNotice': station('n’écrit que les réglages du poste (message fermé) : aucune ligne de l’espace, aucune écriture répliquée'),
   'projectfile.extend': station('n’écrit que la table du poste des relais et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
   'projectfile.givePreview': station('lecture seule : fabrique le fichier en mémoire sans rien écrire'),
-  'projectfile.give': station('n’écrit qu’un fichier dans le dossier partagé de ce poste, une ligne de la table du poste des relais et un événement propre au poste ; refuse un espace d’équipe : aucune écriture répliquée'),
+  'projectfile.give': station('n’écrit qu’un fichier dans le dossier partagé de ce poste, une ligne de la table du poste des relais (et y ferme la ligne par laquelle ce poste tenait ce projet, reçu par un don définitif ou repris), un événement propre au poste et, pour un prêt, la copie des jours de travail portés par le prêt dans une table de l’espace jamais répliquée ni servie par le point, sans événement (un don définitif retire l’ancienne copie de ce projet ; un échec rétablit celle d’avant) ; refuse un espace d’équipe : aucune écriture répliquée'),
   'projectfile.signer': station('lecture seule du coffre et de la table du poste : ne crée jamais de clé, aucune écriture'),
   'projectfile.createSigner': station('n’écrit que le coffre de ce poste (sceau, jamais dans l’espace, une sauvegarde ni un export) ; refuse un espace d’équipe : aucune écriture répliquée'),
   'projectfile.signers': station('lecture seule de la table du poste des personnes reconnues : aucune écriture'),

@@ -355,7 +355,7 @@ describe('CAL-i, essai de fuite 6b : parcours réel (Paul prête Alpha, Marie le
     }
   });
 
-  it('3. Export anonymisé : aucun nom de la copie en clair (vert à l’écriture : la colonne générique `name` est pseudonymisée ; l’entrée dédiée de `anonymize.ts` attend SM-11, Demande I3)', async () => {
+  it('3. Export anonymisé : aucun nom de la copie en clair (la colonne générique `name` est pseudonymisée ; l’entrée dédiée de `anonymize.ts` et son bloc par forme exacte sont faits par ORCH, Demande I3, D-180)', async () => {
     const dest = join(k.env.root, 'export-anonyme.json');
     await n.marie.app.call('backup.exportData', { destination: dest, password: 'mot-de-passe-de-test', privacy: { anonymizeOthers: true } });
     const raw = (await decryptPayload(dest, { password: 'mot-de-passe-de-test' })).plain.toString('utf8');

@@ -319,8 +319,9 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id, current?.id],
     concerns,
   );
-  // Jours de l'équipe (UC-19, CAL-h) : le droit est lu sans trace, puis la lecture ; relue quand les jours de travail ou les droits changent. Jamais le projet (Demande H1).
-  const teamDays = useQuery(() => loadTeamCalendar(), [], (n) => n.some((x) => x.action.startsWith('workcal.') || x.entityKind.startsWith('access')));
+  // Jours de l'équipe (UC-19, CAL-h) : le droit est lu sans trace, puis la lecture pour ce projet (reprise H1 : un projet emprunté compte avec les jours portés) ;
+  // relue quand les jours de travail ou les droits changent.
+  const teamDays = useQuery(() => loadTeamCalendar(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.action.startsWith('workcal.') || x.entityKind.startsWith('access')));
   if (!list) return baselines.error ? <ErrorBanner error={baselines.error} /> : <Spinner />;
   const itemsById = new Map(ctx.items.map((i) => [i.id, i]));
   const used = new Set(list.map((b) => b.changeId).filter(Boolean));

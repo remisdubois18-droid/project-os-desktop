@@ -86,6 +86,8 @@ const PERSON_NAME_TABLE_COLUMNS: Record<string, ReadonlySet<string>> = {
   connector_mail_accounts: new Set(['name']),
   // CAL-c : personne sans compte des jours de travail (nom libre ; les personnes à compte n'ont pas de nom propre, vu par le compte).
   workcal_people: new Set(['name']),
+  // CAL-i (Demande I3) : copie des jours portés par un prêt, une ligne par personne nommée (nom seul ; `data` ne porte que des dates).
+  workcal_project_copies: new Set(['name']),
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
@@ -238,6 +240,13 @@ export function buildExportAnonymizer(
   const exactKnown = new Set([...identities.values()].flatMap((names) => [...names]));
   if (tableExists(s, 'workcal_people')) {
     for (const r of s.db.all<{ name: string }>("SELECT name FROM workcal_people WHERE account IS NULL AND id LIKE 'n:%'")) {
+      if (typeof r.name === 'string' && r.name.trim() !== '' && norm(r.name) !== exporterName && !exactKnown.has(r.name)) orphans.add(r.name);
+    }
+  }
+  // Copie des jours portés par un prêt (CAL-i, Demande I3) : même règle de forme exacte pour le nom de chaque personne de la copie
+  // (chez le prêteur comme chez l'emprunteur, où ce nom peut n'être écrit nulle part ailleurs).
+  if (tableExists(s, 'workcal_project_copies')) {
+    for (const r of s.db.all<{ name: string }>("SELECT name FROM workcal_project_copies WHERE kind = 'person'")) {
       if (typeof r.name === 'string' && r.name.trim() !== '' && norm(r.name) !== exporterName && !exactKnown.has(r.name)) orphans.add(r.name);
     }
   }
