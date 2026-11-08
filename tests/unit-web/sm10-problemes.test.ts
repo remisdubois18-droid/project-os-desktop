@@ -19,6 +19,7 @@ vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, get
 
 const { ProblemSummary } = await import('../../src/renderer/features/studio/ProblemSummary');
 const { PublishDialog } = await import('../../src/renderer/features/studio/PublishDialog');
+const { FindingsList } = await import('../../src/renderer/features/studio/SimulationPanel');
 
 const E09: Problem[] = [
   { severity: 'blocking', target: 'document', path: 'documents[2]', message: 'le document « Procès-verbal de recette » est demandé pour un point qui n’existe plus.' },
@@ -265,5 +266,92 @@ describe('relance 2', () => {
   it('constat 8 : l’en-tête de l’éditeur affiche « Vérifier la méthode (n problèmes) » et mène à la région des problèmes', () => {
     expect(draftEditorSource).toMatch(/reviewButtonLabel\(problems\)/);
     expect(draftEditorSource).toMatch(/Problèmes de la méthode/);
+  });
+});
+
+describe('relance 3', () => {
+  const asDoc = (d: object) => ((globalThis as unknown as { document: object }).document = d);
+  const bridge = () => ((globalThis as unknown as { projectOsClose: object }).projectOsClose = { onRequest: () => () => undefined, answer: () => undefined });
+
+  it('constat 1 : le champ actif retrouve le focus juste avant le dialogue (le Modal le mémorise et le rend seul)', async () => {
+    const { handleCloseRequest, registerClosePresenter } = await import('../../src/renderer/components/leave-guard');
+    bridge();
+    const events: string[] = [];
+    asDoc({ activeElement: { isConnected: true, blur: () => events.push('blur'), focus: () => events.push('focus') } });
+    registerClosePresenter({ dirty: () => true, ask: () => events.push('ask') });
+    handleCloseRequest();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(events).toEqual(['blur', 'focus', 'ask']);
+    // Champ disparu de la page : rien à lui rendre.
+    const gone: string[] = [];
+    asDoc({ activeElement: { isConnected: false, blur: () => gone.push('blur'), focus: () => gone.push('focus') } });
+    registerClosePresenter({ dirty: () => true, ask: () => gone.push('ask') });
+    handleCloseRequest();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(gone).toEqual(['blur', 'ask']);
+  });
+
+  it('constat 5 : FindingsList dit « Bloquant » (prérequis de jalon impossible), « À vérifier » (autre alerte), « Information », et nomme « Voir : <message> »', () => {
+    const def = structuredClone(simpleMethod_1_6_0);
+    const bar = { rule: 'impossible_condition' as const, severity: 'warning' as const, path: 'phases[0].exit.checks[0]', message: 'Le prérequis « Budget » ne peut jamais être rempli.' };
+    const check = { rule: 'unusable_view' as const, severity: 'warning' as const, path: 'views[0].columns', message: 'La vue liste « Liste » n’affiche aucune colonne.' };
+    const info = { rule: 'free_board' as const, severity: 'info' as const, path: 'views[1]', message: 'Le tableau est libre.' };
+    const h = renderToStaticMarkup(createElement(FindingsList, { findings: [bar, check, info], def, onNavigate: () => undefined }));
+    const items = h.split('<li').slice(1);
+    expect(items).toHaveLength(3);
+    expect(spoken(`<li${items[0]}`)).toContain('Bloquant');
+    expect(spoken(`<li${items[1]}`)).toContain('À vérifier');
+    expect(spoken(`<li${items[2]}`)).toContain('Information');
+    for (const f of [bar, check, info]) expect(decode(h)).toContain(`aria-label="Voir : ${f.message}"`);
+  });
+
+  it('à juger : deux alertes de même message ont deux boutons « Voir : … » de noms différents, situés', () => {
+    const twin = (i: number) => ({ rule: 'unusable_view' as const, severity: 'warning' as const, path: `views[${i}].columns`, message: 'Une vue liste n’affiche aucune colonne.' });
+    const names = buttonsOf(FindingsList({ findings: [twin(0), twin(1)], onNavigate: () => undefined })).map((b) => String(b.props['aria-label']));
+    expect(new Set(names).size).toBe(2);
+    expect(names[0]).toContain('Voir : Une vue liste n’affiche aucune colonne.');
+    expect(names[0]).toContain('vue 1');
+    expect(names[1]).toContain('vue 2');
+  });
+
+  it('constat 5 : l’impact documentaire dit « 2 modèles vérifiés » et « 2 modèles sur 3 ne correspondent plus »', () => {
+    const def = structuredClone(simpleMethod_1_6_0);
+    const base = { def, issues: [], report: simulateMethod(def), impactError: null, busy: false, error: null, reminder: false, onCancel: () => undefined, onConfirm: () => undefined, onTryFirst: () => undefined };
+    const t = (id: string, issues: object[]) => ({ templateId: id, templateName: `Modèle ${id}`, version: 1, issues });
+    const ok = spoken(renderToStaticMarkup(createElement(PublishDialog, { ...base, impact: [t('a', []), t('b', [])] } as never)));
+    expect(ok).toContain('2 modèles vérifiés');
+    const one = spoken(renderToStaticMarkup(createElement(PublishDialog, { ...base, impact: [t('a', [])] } as never)));
+    expect(one).toContain('1 modèle vérifié,');
+    const broken = { severity: 'error', message: 'Colonne perdue.' };
+    const bad = spoken(renderToStaticMarkup(createElement(PublishDialog, { ...base, impact: [t('a', [broken]), t('b', [broken]), t('c', [])] } as never)));
+    expect(bad).toContain('2 modèles sur 3 ne correspondent plus entièrement');
+    expect(bad).not.toMatch(/\(s\)/);
+  });
+
+  it('constat 5 et à juger : le dialogue de fermeture grise ses trois boutons pendant l’enregistrement, et Échap / × / fond ne le ferment pas', async () => {
+    const { CloseDialog } = await import('../../src/renderer/features/studio/CloseDialog');
+    const calls: string[] = [];
+    const props = { onCancel: () => calls.push('cancel'), onQuit: () => calls.push('quit'), onSave: () => calls.push('save') };
+    const busy = renderToStaticMarkup(createElement(CloseDialog, { ...props, busy: true }));
+    for (const name of ['Annuler', 'Quitter sans enregistrer', 'Enregistrer']) expect(busy, name).toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>${name}</button>`));
+    const idle = renderToStaticMarkup(createElement(CloseDialog, { ...props, busy: false }));
+    for (const name of ['Annuler', 'Quitter sans enregistrer', 'Enregistrer']) expect(idle, name).not.toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>${name}</button>`));
+    (CloseDialog({ ...props, busy: true }) as ReactElement<{ onClose: () => void }>).props.onClose();
+    expect(calls).toEqual([]);
+    (CloseDialog({ ...props, busy: false }) as ReactElement<{ onClose: () => void }>).props.onClose();
+    expect(calls).toEqual(['cancel']);
+  });
+
+  it('à juger : la liste des bloquants de la fenêtre de publication situe chaque ligne et chaque « Voir le problème » mène à sa ligne', async () => {
+    const { BlockingList } = await import('../../src/renderer/features/studio/PublishDialog');
+    const twin = (i: number): Problem => ({ severity: 'blocking', target: 'step', path: `phases[${i}].label`, message: 'Libellé obligatoire.' });
+    const seen: Problem[] = [];
+    const tree = BlockingList({ blocking: [twin(0), twin(1)], onGo: (p: Problem) => seen.push(p) });
+    expect(spoken(renderToStaticMarkup(tree))).toMatch(/Libellé obligatoire\. \(étape 1\)[\s\S]*Libellé obligatoire\. \(étape 2\)/);
+    const buttons = buttonsOf(tree);
+    expect(buttons).toHaveLength(2);
+    expect(new Set(buttons.map((b) => String(b.props['aria-label']))).size).toBe(2);
+    buttons[1]!.props.onClick?.();
+    expect(seen).toEqual([twin(1)]);
   });
 });

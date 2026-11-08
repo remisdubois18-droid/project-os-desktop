@@ -319,3 +319,79 @@ test('relance — constat 6 : un problème du jalon de clôture mène à l’ong
   await expect.poll(() => focusedId(page)).toMatch(/^studio-closure/);
   await app.close();
 });
+
+// ---- Relance 3 (revue d'ORCH du 2026-11-05) ----
+
+test('relance 3 — constat 1 : après « Annuler » puis après Échap, « Nom de la méthode » garde le focus', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  await draftWithOneCheck(page, 'user.focus', 'Méthode Focus');
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Focus » v1.0.0' }).click();
+  await ouvrirReglagesDetailles(page);
+  const name = page.getByLabel('Nom de la méthode');
+  await name.fill('Méthode Focus modifiée');
+  await expect(name).toBeFocused();
+  const ask = page.getByRole('dialog', { name: /enregistrer/i });
+
+  await closeMainWindow(app);
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(ask).toBeHidden();
+  await expect(name).toBeFocused();
+
+  await closeMainWindow(app);
+  await expect(ask).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(ask).toBeHidden();
+  await expect(name).toBeFocused();
+  await app.close().catch(() => undefined);
+});
+
+test('relance 3 — constat 2 : « Enregistrer le brouillon » refusé affiche des messages en français, sans « Too small »', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  await draftWithBlocking(page, 'user.zod', 'Méthode Zod');
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Zod » v1.0.0' }).click();
+  await summary(page).getByRole('button', { name: /Aller à l’élément — Le contrôle bloquant/ }).click();
+  await expect.poll(() => activeId(page)).toBe('studio-objectTypes-0-rules-0-message');
+  await page.locator('#studio-objectTypes-0-rules-0-message').fill('');
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  const banner = page.getByRole('alert').filter({ hasText: 'Enregistrement impossible' });
+  await expect(banner).toBeVisible();
+  await expect(banner).not.toContainText(/Too small|expected|Invalid/);
+  await expect(banner).toContainText('trop courte ou vide');
+  await app.close();
+});
+
+test('relance 3 — constat 4 : une vue dont les colonnes sont inconnues mène au groupe des colonnes, jamais à un bouton grisé', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  const key = 'user.colonnes';
+  const def = buildGuidedDraft({ ...emptyAnswers(), name: 'Méthode Colonnes', genres: ['action'], views: ['list', 'kanban'] }) as MethodDefinition;
+  const views = def.views.map((v) => (v.kind === 'list' ? { ...v, columns: ['colonne_a', 'colonne_b'] } : v));
+  await api(page, 'methods.createDraft', { key, version: '1.0.0', name: 'Méthode Colonnes' });
+  await api(page, 'methods.updateDraft', { key, version: '1.0.0', definition: { ...def, views, key, version: '1.0.0' } });
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Colonnes » v1.0.0' }).click();
+  const item = summary(page).getByRole('listitem').filter({ hasText: 'Colonne inconnue' }).first();
+  await expect(item).toBeVisible();
+  await item.getByRole('button').click();
+  await expect.poll(() => focusedId(page)).toMatch(/^studio-views-\d+-columns$/);
+  const disabled = await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { disabled?: boolean } | null } }).document.activeElement?.disabled ?? false);
+  expect(disabled).toBe(false);
+  await app.close();
+});
+
+test('relance 3 — D-168 : avec des points à vérifier et aucun bloquant, seule la phrase de comptage est affichée', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  await draftWithOneCheck(page, 'user.phrase', 'Méthode Phrase');
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Modifier « Méthode Phrase » v1.0.0' }).click();
+  const region = page.getByRole('region', { name: 'Validation de la méthode' });
+  await expect(region).toContainText('1 problème détecté : 0 bloquant, 1 à vérifier');
+  await expect(region).not.toContainText('aucune erreur bloquante');
+  await app.close();
+});
