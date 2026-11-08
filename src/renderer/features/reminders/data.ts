@@ -61,7 +61,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
     skipped.workdaysUnread = true;
   }
   rights.ensureCurrent();
-  // Un calendrier par nom, mémorisé pour le chargement ; le rythme est celui de `today` (Demande 21). Les rappels ne lisent rien des règles d'échéance.
+  // Un calendrier par nom, mémorisé pour le chargement ; chaque jour compté prend le rythme en vigueur ce jour-là (CAL-r, Demande 21). Les rappels ne lisent rien des règles d'échéance.
   const memo = new Map<string, WorkCalendar>();
   const calendarOf: CalendarOfPerson | null = calendars
     ? (who) => {
