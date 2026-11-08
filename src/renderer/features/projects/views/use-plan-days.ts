@@ -57,6 +57,20 @@ export async function loadPlanDays(a: PlanDaysArgs): Promise<PlanDays> {
   }
 }
 
+/**
+ * Jours de l'équipe seuls, pour les écarts des Références (CAL-h, UC-19) : le droit est lu sans trace (`decisionFor('workcal.get')`), puis `loadCalendarsFor` sous le compte
+ * décidé (jamais le projet : Demande H1). `null` : non lus (refus, échec), l'écran garde alors les jours du calendrier et le dit.
+ */
+export async function loadTeamCalendar(): Promise<ResolvedCalendar | null> {
+  try {
+    const get = await decisionFor('workcal.get');
+    if (get.permission !== 'yes') return null;
+    return calendarFor(null, await loadCalendarsFor(get.account));
+  } catch {
+    return null;
+  }
+}
+
 /** Relecture sur les jours de travail (`workcal.*`), les droits (`access*`) et toute écriture du projet. */
 export const planRefresh =
   (projectId: string) =>
