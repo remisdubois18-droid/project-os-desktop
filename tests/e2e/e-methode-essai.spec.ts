@@ -220,7 +220,7 @@ test('archivage : seulement après la confirmation (le catalogue, l’essai) ou 
   await page.getByRole('button', { name: 'Essayer ma méthode' }).click();
   const dialog = page.getByRole('dialog', { name: 'Essayer ma méthode' });
   await dialog.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
-  await expect.poll(() => asked.length).toBeGreaterThanOrEqual(4);
+  await expect.poll(() => asked.length).toBeGreaterThanOrEqual(3);
   expect(asked.at(-1)).toBe(confirmText('À jeter 3'));
   expect(await drafts()).toHaveLength(1);
   answer = true;

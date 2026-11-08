@@ -18,7 +18,7 @@
 | type d'un tableau sans étapes | tableau libre (et, proposé par K-LIBRE et M1, « sans étapes » : à trancher) | page 3, onglet des vues, essai | proposé |
 | étape (celle de la méthode) / colonne (celle du tableau) | **étape** : ce qui se change dans la fiche ; **colonne** : libre, propre au tableau, ne change jamais l'étape | essai (« Étape », colonnes), cartes du tableau | proposé (K-LIBRE, M1, 2026-10-30) |
 | carte | carte (un élément vu sur un tableau) | essai | proposé |
-| brouillon abandonné | Abandonner (catalogue), Abandonner ce brouillon (éditeur, essai) | un seul libellé par lieu, une seule confirmation | proposé |
+| brouillon archivé (ex « abandonné ») | Archiver (catalogue), Archiver ce brouillon… (éditeur, essai) ; rien n'est effacé, Brouillons archivés | un seul libellé par lieu, une seule confirmation ; SM-11 | proposé (ARB-I-06, D-64) |
 | projet d'essai | Ceci est un projet d'essai : il n'existe qu'à l'écran | « Essayer ma méthode » | proposé |
 | mode expert | Réglages détaillés (mode expert) | bandeau de l'éditeur | proposé |
 
@@ -41,9 +41,9 @@ Mots ajoutés par E1-METHODE-GUIDEE à ceux d'A1 (`GLOSSAIRE.md`, lignes « vali
 
 ## Phrases
 
-- Publication : « La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ni supprimée (on peut seulement la mettre de côté pour qu'elle ne soit plus proposée) ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas. » (relue contre les déclencheurs d'immutabilité de `core/migrations.ts` et `methods.deprecate`).
+- Publication : « La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas. » (texte d'E11, SM-11 ; relue contre le déclencheur d'immuabilité de `core.0014`).
 - Rappel d'essai, jamais bloquant : « Vous n'avez pas encore essayé cette méthode telle qu'elle est maintenant. » avec « Essayer d'abord ».
-- Abandon : « Abandonner le brouillon « X » v1.0.0 ? Il sera supprimé définitivement ; les versions publiées ne sont pas touchées. »
+- Archivage d'un brouillon : « Archiver le brouillon « X » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons archivés ». Les versions publiées ne sont pas touchées. »
 - Refus de publier : « Publier est réservé aux administrateurs : demandez à un administrateur de publier cette version. »
 - Tableau libre, un seul texte (`FREE_BOARD_MESSAGE`) : « Tableau libre : les colonnes ne sont pas fixées par la méthode, chaque projet crée les siennes ; déplacer une carte ne la termine pas. », suivi, à la page 3 de l'assistant seulement, de « Le tableau de bord ne compte donc ni cartes terminées ni cartes en retard pour ce tableau : ces cartes n'ont pas d'échéance. »
 - Essai : « Ceci est un projet d'essai : il n'existe qu'à l'écran. Rien n'est enregistré et aucun projet n'est créé. », « Le tableau de l'essai n'est pas le vrai tableau : pas de glisser, pas d'ordre manuel. », « Pour les alertes de la méthode, voyez l'onglet « Simulation ». »
