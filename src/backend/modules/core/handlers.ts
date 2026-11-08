@@ -219,7 +219,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'methods.archiveDraft': (p) => s().methods.archiveDraft(p.key, p.version, p.checksum, p.reason, p.methodUid),
     'methods.restoreDraft': (p) => s().methods.restoreDraft(p.id, p.version),
     'methods.archivedDrafts': (p) => s().methods.archivedDrafts(p?.key),
-    'methods.publish': (p) => s().methods.publish(p.key, p.version, p.releaseNote),
+    'methods.publish': (p) => s().methods.publish(p.key, p.version, p.releaseNote, p.checksum),
     'methods.deprecate': (p) => s().methods.deprecate(p.key, p.version, p.reason),
     'methods.reinstate': (p) => s().methods.reinstate(p.key, p.version),
     'methods.importDefinition': (p) => s().methods.importDefinition(p.definition),
