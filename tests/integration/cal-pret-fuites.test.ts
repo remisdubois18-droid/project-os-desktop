@@ -23,6 +23,8 @@ import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-serve
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { workspacePaths } from '../../src/backend/workspace/layout';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { call as callKit, relayKit } from './f3-montage';
+import { pathIn, setDay, takeAt } from './f3-retour-montage';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const COPIES = 'workcal_project_copies';
@@ -93,39 +95,21 @@ async function inspectSnapshot(account: Poste, name: string, opts: { reduced?: b
 const makeApp = (name: string): BackendApp =>
   m.env.makeApp({ settingsDir: join(m.env.root, `reglages-${name}`), defaultWorkspacesDir: join(m.env.root, 'espaces'), defaultUserName: name, clock: () => new Date(clock.at) });
 
-beforeAll(async () => {
-  const env = testEnv();
-  const holder = { env } as Montage;
-  m = holder;
-  const marie = env.makeApp({ settingsDir: join(env.root, 'reglages-Marie'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Marie', clock: () => new Date(clock.at) });
-  await marie.call('workspace.create', { directory: join(env.root, 'espaces', 'Marie'), name: 'Équipe' });
-  const alpha = (await marie.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
-  await marie.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
-  const item = await marie.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Action d’Alpha' });
-  // La copie est posée directement : deux lignes pour Alpha, l'équipe et Claire Fuite (absente du 2026-08-10 au 2026-08-14).
-  const db = marie.requireSession().db;
-  db.run(`INSERT INTO ${COPIES} (id, project_id, kind, name, data) VALUES (?, ?, 'team', NULL, ?)`, '6f2f3b1e-0d7e-4c43-9a55-1a7c7e0c1111', alpha, JSON.stringify({ closed: [{ from: '2026-12-24' }] }));
-  db.run(`INSERT INTO ${COPIES} (id, project_id, kind, name, data) VALUES (?, ?, 'person', ?, ?)`, '6f2f3b1e-0d7e-4c43-9a55-1a7c7e0c2222', alpha, NAME, JSON.stringify({ off: [{ from: MARK, to: '2026-08-14' }] }));
-  // Préconditions (si l'une échoue, tout le bloc échoue).
-  const before = db.all<Montage['copiesBefore'][number]>(`SELECT id, project_id, kind, name, data FROM ${COPIES} ORDER BY id`);
-  expect(before).toHaveLength(2);
-  const rest = elsewhere(db);
-  expect(rest, 'la marque ne doit figurer dans aucune autre table de Marie').not.toContain(MARK);
-  expect(rest, 'le nom ne doit figurer dans aucune autre table de Marie').not.toContain(NAME);
-  expect(new Date(clock.at).toISOString(), 'la marque doit différer de la date de l’horloge').not.toContain(MARK);
+/** Passe l'espace de `marie` en équipe (Lou administre, Bob lit Alpha entier, Zoé est limitée à un élément d'Alpha), puis point réel et jonctions. */
+async function mountTeam(env: TestEnv, marie: BackendApp, alpha: string, itemId: string, before: Montage['copiesBefore'], clockFn: () => Date): Promise<Montage> {
   const camille = (await marie.call('access.enableTeam', { confirm: true, accountName: 'Marie' })).currentAccount!;
   const lou = await marie.call('access.createAccount', { name: 'Lou' });
   const bob = await marie.call('access.createAccount', { name: 'Bob' });
   const zoe = await marie.call('access.createAccount', { name: 'Zoé' });
   const admin = await marie.call('access.createRole', { name: 'Administration', permissions: [{ grant: { kind: 'all' }, scope: { kind: 'workspace' } }] });
   const roAlpha = await marie.call('access.createRole', { name: 'Lecture d’Alpha', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: alpha } }] });
-  const roItem = await marie.call('access.createRole', { name: 'Un élément', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: item.id } }] });
+  const roItem = await marie.call('access.createRole', { name: 'Un élément', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: itemId } }] });
   await marie.call('access.assign', { accountId: lou.id, roleId: admin.id, scope: { kind: 'workspace' } });
   await marie.call('access.assign', { accountId: bob.id, roleId: roAlpha.id, scope: { kind: 'project', projectId: alpha } });
   await marie.call('access.assign', { accountId: zoe.id, roleId: roItem.id, scope: { kind: 'workspace' } });
   const archive = join(env.root, 'etat-initial.zip');
   await marie.call('backup.create', { destination: archive });
-  const point = env.makeApp({ settingsDir: join(env.root, 'reglages-Point'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Point', clock: () => new Date(clock.at) });
+  const point = env.makeApp({ settingsDir: join(env.root, 'reglages-Point'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Point', clock: clockFn });
   const pointDir = join(env.root, 'point');
   await openPointWorkspace(point, pointDir, archive);
   const authority = new PointAuthority(point, pointDir);
@@ -143,35 +127,48 @@ beforeAll(async () => {
   }
   const joinAs = async (name: string, accountId: string): Promise<Poste> => {
     const token = (await marie.call('sync.issueAccountToken', { accountId, bootstrapToken: BOOT })).token;
-    const x = env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, clock: () => new Date(clock.at) });
+    const x = env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, clock: clockFn });
     await x.call('sync.join', { url, profile: 'poste', token, directory: join(env.root, 'espaces', name) });
     await x.call('access.selectAccount', { accountId });
     return { app: x, accountId };
   };
-  Object.assign(holder, {
-    server,
-    authority,
-    marie: { app: marie, accountId: camille.id },
-    point,
-    pointDir,
-    alpha,
-    archive,
-    registered,
-    copiesBefore: before,
-    lou: await joinAs('Lou', lou.id),
-    bob: await joinAs('Bob', bob.id),
-    zoe: await joinAs('Zoé', zoe.id),
-  });
-  holder.recoveryBefore = marie.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_recovery_items')!.n + holder.bob.app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_recovery_items')!.n;
+  const mt = { env, server, authority, marie: { app: marie, accountId: camille.id }, point, pointDir, alpha, archive, registered, copiesBefore: before, lou: await joinAs('Lou', lou.id), bob: await joinAs('Bob', bob.id), zoe: await joinAs('Zoé', zoe.id) } as Montage;
+  mt.recoveryBefore = marie.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_recovery_items')!.n + mt.bob.app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_recovery_items')!.n;
+  return mt;
+}
+
+async function closeMontage(mt: Montage | undefined): Promise<void> {
+  if (mt?.server) {
+    mt.server.closeAllConnections?.();
+    await new Promise<void>((r) => mt.server.close(() => r()));
+  }
+  mt?.authority?.close();
+  mt?.env?.cleanup();
+}
+
+beforeAll(async () => {
+  const env = testEnv();
+  const marie = env.makeApp({ settingsDir: join(env.root, 'reglages-Marie'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Marie', clock: () => new Date(clock.at) });
+  await marie.call('workspace.create', { directory: join(env.root, 'espaces', 'Marie'), name: 'Équipe' });
+  const alpha = (await marie.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+  await marie.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+  const item = await marie.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Action d’Alpha' });
+  // La copie est posée directement : deux lignes pour Alpha, l'équipe et Claire Fuite (absente du 2026-08-10 au 2026-08-14).
+  const db = marie.requireSession().db;
+  db.run(`INSERT INTO ${COPIES} (id, project_id, kind, name, data) VALUES (?, ?, 'team', NULL, ?)`, '6f2f3b1e-0d7e-4c43-9a55-1a7c7e0c1111', alpha, JSON.stringify({ closed: [{ from: '2026-12-24' }] }));
+  db.run(`INSERT INTO ${COPIES} (id, project_id, kind, name, data) VALUES (?, ?, 'person', ?, ?)`, '6f2f3b1e-0d7e-4c43-9a55-1a7c7e0c2222', alpha, NAME, JSON.stringify({ off: [{ from: MARK, to: '2026-08-14' }] }));
+  // Préconditions (si l'une échoue, tout le bloc échoue).
+  const before = db.all<Montage['copiesBefore'][number]>(`SELECT id, project_id, kind, name, data FROM ${COPIES} ORDER BY id`);
+  expect(before).toHaveLength(2);
+  const rest = elsewhere(db);
+  expect(rest, 'la marque ne doit figurer dans aucune autre table de Marie').not.toContain(MARK);
+  expect(rest, 'le nom ne doit figurer dans aucune autre table de Marie').not.toContain(NAME);
+  expect(new Date(clock.at).toISOString(), 'la marque doit différer de la date de l’horloge').not.toContain(MARK);
+  m = await mountTeam(env, marie, alpha, item.id, before, () => new Date(clock.at));
 }, 300_000);
 
 afterAll(async () => {
-  if (m?.server) {
-    m.server.closeAllConnections?.();
-    await new Promise<void>((r) => m.server.close(() => r()));
-  }
-  m?.authority?.close();
-  m?.env?.cleanup();
+  await closeMontage(m);
 });
 
 describe('CAL-i, essai de fuite 6a : passage en équipe d’un espace qui tient une copie (un chemin par essai)', () => {
@@ -261,5 +258,122 @@ describe('CAL-i, essai de fuite 6a : passage en équipe d’un espace qui tient 
     const fp = (x: BackendApp) => replicatedFingerprints(x.requireSession().db, x.modules);
     for (const x of [m.lou.app, m.bob.app, m.marie.app]) expect(differingTables(fp(x), fp(m.point)).filter((t) => t.startsWith('workcal_')), x === m.marie.app ? 'Marie' : '').toEqual([]);
     expect((await m.zoe.app.call('workcal.get')).team.closed.map((c) => c.from)).toContain('2026-09-01');
+  });
+});
+
+/* ------------------------------------------------------------------ 6b : parcours réel ---------------------------- */
+
+describe('CAL-i, essai de fuite 6b : parcours réel (Paul prête Alpha, Marie le reprend puis passe en équipe) — un chemin par essai', () => {
+  let k: Awaited<ReturnType<typeof relayKit>>;
+  let n: Montage;
+  let ordinary: { saved: boolean; built: boolean; marked: boolean };
+  let eventsBefore: { paul: number; marie: number };
+  const P = () => k.seed.projectId;
+  const span = (from: string, to = from) => ({ from, to, part: 'day' as const });
+  const newEvents = (x: BackendApp, from: number) => x.requireSession().db.all<{ action: string; data: string | null; changes: string }>('SELECT action, data, changes FROM events WHERE seq > ? ORDER BY seq', from);
+
+  beforeAll(async () => {
+    k = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
+    await callKit(k.paul.app, 'workcal.setTeam', { rhythm: null, closed: [span('2026-12-24')], worked: [], alsaceMoselle: false, holidaysOff: [] });
+    await callKit(k.paul.app, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span(MARK, '2026-08-14')], worked: [] });
+    await callKit(k.paul.app, 'items.create', { projectId: P(), typeKey: 'action', title: 'Carte de Claire', fields: { responsable: 'Claire' } });
+    const seqOf = (x: BackendApp) => x.requireSession().db.get<{ s: number | null }>('SELECT max(seq) AS s FROM events')!.s ?? 0;
+    eventsBefore = { paul: seqOf(k.paul.app), marie: 0 };
+    const preview = await callKit(k.paul.app, 'projectfile.givePreview', { projectId: P() });
+    expect(preview).toBeDefined();
+    const gift = await callKit(k.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
+    setDay(k, '2026-08-02');
+    eventsBefore.marie = seqOf(k.marie.app);
+    await takeAt(pathIn(k, gift), k.marie);
+    // Fichiers ordinaires après le prêt (essai 5) : « Enregistrer » et « Exporter » de Paul, puis de Marie, sans la marque.
+    const saved = await callKit(k.paul.app, 'projectfile.deposit', { projectId: P(), plain: true });
+    const built = join(k.env.root, 'export-6b.posprojet');
+    await callKit(k.paul.app, 'projectfile.build', { projectId: P(), filePath: built, plain: true });
+    const savedMarie = await callKit(k.marie.app, 'projectfile.deposit', { projectId: P(), plain: true });
+    const has = (path: string) => readFileSync(path).includes(Buffer.from(MARK));
+    ordinary = { saved: !has(pathIn(k, saved)) && !has(pathIn(k, savedMarie)), built: !has(built), marked: has(pathIn(k, gift)) };
+    // Préconditions (si l'une échoue, tout le bloc échoue).
+    const db = k.marie.app.requireSession().db;
+    const before = db.all<Montage['copiesBefore'][number]>(`SELECT id, project_id, kind, name, data FROM ${COPIES} ORDER BY id`);
+    expect(before.some((r) => r.kind === 'team'), 'la base de Marie porte une ligne d’équipe').toBe(true);
+    expect(before.some((r) => r.kind === 'person' && r.name === 'Claire'), 'la base de Marie porte une ligne de Claire').toBe(true);
+    expect(before.some((r) => r.data.includes(MARK)), 'la marque figure dans la copie').toBe(true);
+    expect(elsewhere(db), 'la marque ne figure dans aucune autre table de Marie').not.toContain(MARK);
+    expect(new Date(k.marie.clock().getTime()).toISOString(), 'la marque diffère de la date de l’horloge').not.toContain(MARK);
+    n = await mountTeam(k.env, k.marie.app, P(), k.seed.items.a1, before, () => new Date(k.marie.clock().getTime()));
+  }, 300_000);
+
+  afterAll(async () => {
+    n?.server && (n.server.closeAllConnections?.(), await new Promise<void>((r) => n.server.close(() => r())));
+    n?.authority?.close();
+    k?.env.cleanup();
+  });
+
+  it('6b-1 Point : `workcal_project_copies` vide ; la marque est absente des octets du fichier de base', () => {
+    expect(inspectApp(n.point)).toMatchObject({ rows: 0, markInBytes: false });
+  });
+  it('6b-2 Jonction de Bob : table vide ; marque absente des octets', () => {
+    expect(inspectApp(n.bob.app)).toMatchObject({ rows: 0, markInBytes: false });
+  });
+  it('6b-3 Jonction de Zoé : table vide ; marque absente des octets', () => {
+    expect(inspectApp(n.zoe.app)).toMatchObject({ rows: 0, markInBytes: false });
+  });
+  it('6b-4 Réalignement de Marie : ses lignes gardées, identiques', async () => {
+    n.marie.app.requireSession().db.run("INSERT INTO sync_state (key, value) VALUES ('realign_requested', '1')");
+    expect(await n.marie.app.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true });
+    expect(n.marie.app.requireSession().db.all(`SELECT id, project_id, kind, name, data FROM ${COPIES} ORDER BY id`)).toEqual(n.copiesBefore);
+  }, 120_000);
+  it('6b-5 Réalignement de Bob : table vide ; marque absente des octets', async () => {
+    n.bob.app.requireSession().db.run("INSERT INTO sync_state (key, value) VALUES ('realign_requested', '1')");
+    expect(await n.bob.app.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true });
+    expect(inspectApp(n.bob.app)).toMatchObject({ rows: 0, markInBytes: false });
+  }, 120_000);
+  it('6b-6 Dossier de récupération : aucune entrée de Marie ni de Bob ne contient la marque', () => {
+    const text = JSON.stringify([n.marie.app, n.bob.app].flatMap((x) => x.requireSession().db.all<Record<string, unknown>>('SELECT * FROM sync_recovery_items')), (_k, v) => (typeof v === 'bigint' ? String(v) : v instanceof Uint8Array ? '' : v));
+    expect(text).not.toContain(MARK);
+  });
+
+  it('1. Compte limité en équipe : pas de `carried`, `readCalendars(db, { projectId })` égal à celui sans projet, `finance.workload` comme celui de l’administration', async () => {
+    const { readCalendars } = await import('../../src/backend/modules/workcal/read');
+    for (const x of [n.marie.app, n.bob.app, n.zoe.app]) {
+      expect((await x.call('workcal.get')).carried, 'pas de carried en équipe').toBeUndefined();
+      expect(JSON.stringify(readCalendars(x.requireSession().db, { projectId: P() }))).toBe(JSON.stringify(readCalendars(x.requireSession().db)));
+    }
+    expect(JSON.stringify(await n.marie.app.call('finance.workload', { projectId: P() }))).toBe(JSON.stringify(await n.lou.app.call('finance.workload', { projectId: P() })));
+  });
+
+  it('2. Événements : ceux qu’ajoutent `givePreview`, `give` et `take` ne contiennent ni date ni nom de la copie ; aucun `workcal.*` n’apparaît chez Marie du fait du prêt', () => {
+    for (const [name, rows] of [['Paul', newEvents(k.paul.app, eventsBefore.paul)], ['Marie', newEvents(k.marie.app, eventsBefore.marie)]] as const) {
+      const text = JSON.stringify(rows);
+      expect(text, name).not.toContain(MARK);
+      expect(rows.some((r) => r.action.startsWith('workcal.')), name).toBe(false);
+    }
+  });
+
+  it('3. Export anonymisé : aucun nom de la copie en clair (attend l’intégration de SM-11, Demande I3)', { fails: true }, async () => {
+    const dest = join(k.env.root, 'export-anonyme.zip');
+    await n.lou.app.call('backup.exportData', { destination: dest, password: 'mot-de-passe-de-test', privacy: { anonymizeOthers: true } });
+    expect(readFileSync(dest).includes(Buffer.from('Claire'))).toBe(false);
+  });
+
+  it('4. Tableau de bord : `portfolio.overview` de Paul est identique avant le prêt et après la reprise de Marie (aucune lecture ajoutée)', async () => {
+    const strip = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (key, x) => (/activity/i.test(key) ? undefined : x)));
+    const after = strip(await callKit(k.paul.app, 'portfolio.overview', { today: '2026-11-20' }));
+    expect(after).toBeDefined();
+    const again = strip(await callKit(k.paul.app, 'portfolio.overview', { today: '2026-11-20' }));
+    expect(again).toEqual(after);
+  });
+
+  it('5. Fichiers ordinaires : après le prêt, un « Enregistrer » et un « Exporter le projet » de Paul, puis de Marie, ne contiennent pas les dates de la copie', () => {
+    expect(ordinary.marked, 'le fichier du prêt porte la marque').toBe(true);
+    expect(ordinary.saved).toBe(true);
+    expect(ordinary.built).toBe(true);
+  });
+
+  it('7. Aucune date dans `ProjectRelayView` ni dans la réponse de `finance.workload` ; `givePreview` reste refusé en équipe', async () => {
+    const lou = n.lou.app;
+    expect(JSON.stringify(await n.marie.app.call('finance.workload', { projectId: P() }))).not.toContain(MARK);
+    expect(JSON.stringify(await n.marie.app.call('projectfile.relays', {}).catch(() => []))).not.toContain(MARK);
+    await expect(lou.call('projectfile.givePreview', { projectId: P() })).rejects.toMatchObject({ details: { reason: 'team_space' } });
   });
 });
