@@ -185,14 +185,13 @@ export function withView(a: GuidedAnswers, view: GuidedView, on: boolean): Guide
 
 /* ------------------------------------------------------------------------------------------------------ Création */
 
-/** Les trois appels que la création utilise ; l'écran les branche sur l'API, l'essai sur un faux client. */
+/** Les appels que la création utilise ; l'écran les branche sur l'API, l'essai sur un faux client. */
 export interface GuidedApi {
   validate(definition: MethodDefinition): Promise<Issue[]>;
-  /** Clés de toutes les méthodes de l'espace, brouillons compris (pour calculer une clé libre). */
+  /** Clés de toutes les méthodes de l'espace, brouillons compris, et de celles que ne portent plus que des brouillons archivés (pour calculer une clé libre). */
   listKeys(): Promise<string[]>;
-  createDraft(params: { key: string; version: string; name: string }): Promise<{ key: string; version: string }>;
-  updateDraft(params: { key: string; version: string; definition: MethodDefinition }): Promise<unknown>;
-  deleteDraft(params: { key: string; version: string }): Promise<unknown>;
+  /** Un seul appel (SM-11, ARB-I-06 (4)) : brouillon et définition initiale dans la même transaction ; en cas d'échec, rien n'est écrit. */
+  createDraft(params: { key: string; version: string; name: string; definition: MethodDefinition }): Promise<{ key: string; version: string }>;
 }
 
 export class GuidedCreateError extends Error {}
@@ -202,9 +201,9 @@ const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : Strin
 
 /**
  * Crée le brouillon de l'assistant : contrôle des réponses, contrôle de la définition par `methods.validate` (la même règle
- * que l'éditeur), `createDraft` avec une clé et une version calculées ici (jamais dérivées de la base locale), puis
- * `updateDraft`. Clé déjà prise à l'origine : une seule nouvelle tentative sur la liste relue. Écriture impossible : le
- * brouillon vide est retiré (au mieux) et une phrase claire est levée ; les réponses restent à l'écran de l'appelant.
+ * que l'éditeur), puis `createDraft` avec une clé et une version calculées ici (jamais dérivées de la base locale) ET la
+ * définition, en un seul appel. Clé déjà prise à l'origine : une seule nouvelle tentative sur la liste relue. Échec : rien n'est
+ * écrit (ni brouillon, ni archive), une phrase claire est levée ; les réponses restent à l'écran de l'appelant.
  */
 export async function createGuidedMethod(
   api: GuidedApi,
@@ -219,24 +218,19 @@ export async function createGuidedMethod(
 
   const version = PROVISIONAL_METHOD_VERSION;
   const name = answers.name.trim();
+  const make = (key: string) => api.createDraft({ key, version, name, definition: { ...built, key, version } });
   let key = keyOf(name, await api.listKeys());
   try {
-    await api.createDraft({ key, version, name });
+    await make(key);
   } catch (first) {
-    if (!isConflict(first)) throw new GuidedCreateError(`Votre méthode n’a pas pu être créée : ${reasonOf(first)}`);
+    if (!isConflict(first)) throw new GuidedCreateError(`Votre méthode n’a pas pu être créée : ${reasonOf(first)}. Vos réponses sont gardées : vous pouvez réessayer.`);
     key = keyOf(name, await api.listKeys());
     try {
-      await api.createDraft({ key, version, name });
+      await make(key);
     } catch (second) {
       if (isConflict(second)) throw new GuidedCreateError('Une méthode du même nom existe déjà : choisissez un autre nom pour votre méthode.');
-      throw new GuidedCreateError(`Votre méthode n’a pas pu être créée : ${reasonOf(second)}`);
+      throw new GuidedCreateError(`Votre méthode n’a pas pu être créée : ${reasonOf(second)}. Vos réponses sont gardées : vous pouvez réessayer.`);
     }
-  }
-  try {
-    await api.updateDraft({ key, version, definition: { ...built, key, version } });
-  } catch (e) {
-    await api.deleteDraft({ key, version }).catch(() => undefined);
-    throw new GuidedCreateError(`Votre méthode n’a pas pu être créée : ${reasonOf(e)}. Vos réponses sont gardées : vous pouvez réessayer.`);
   }
   return { key, version };
 }

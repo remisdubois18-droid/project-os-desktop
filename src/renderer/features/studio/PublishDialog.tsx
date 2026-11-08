@@ -10,8 +10,8 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import type { BindingIssue } from '../../../core/contracts/api/documents';
 import type { SimulationReport } from '../../../core/studio/simulation';
 import type { ApiError } from '../../api/client';
-import { Button, ErrorBanner, Modal } from '../../components/ui';
-import { NO_TRIAL_REMINDER, PUBLISH_PARTS, TRY_FIRST_LABEL } from './mots-methodes';
+import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { NO_TRIAL_REMINDER, PUBLISH_PARTS, RELEASE_NOTE_LABEL, TRY_FIRST_LABEL } from './mots-methodes';
 import { FindingsList } from './SimulationPanel';
 
 export type TemplateImpact = { templateId: string; templateName: string; version: number; issues: BindingIssue[] };
@@ -99,7 +99,8 @@ export function PublishDialog({
   /** La définition à publier n'est pas celle de la dernière définition essayée : rappel, jamais bloquant. */
   reminder: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  /** La note de version saisie (vide : aucune note n'est envoyée). */
+  onConfirm: (releaseNote: string) => void;
   /** Droit de publier (SM-10, ARB-I-11) : sans lui, le bouton de publication est absent, jamais grisé. */
   canPublish?: boolean;
   /** Ferme ce dialogue puis ouvre l'essai. */
@@ -108,6 +109,7 @@ export function PublishDialog({
   onGoToProblem?: (problem: Problem) => void;
 }) {
   const [docsAcknowledged, setDocsAcknowledged] = useState(false);
+  const [releaseNote, setReleaseNote] = useState('');
   // Une liste unique (ARB-I-28) : bloquants = validation + ce que la barre de publication refuse ; à vérifier = le reste des alertes.
   const problems = problemsFromReports(issues, report?.findings ?? [], def);
   const blocking = problems.filter((p) => p.severity === 'blocking');
@@ -126,7 +128,7 @@ export function PublishDialog({
         <>
           <Button onClick={onCancel}>Annuler</Button>
           {canPublish && (
-            <Button variant="primary" disabled={busy || blocked || docsPending || (docsAtRisk && !docsAcknowledged)} onClick={onConfirm}>
+            <Button variant="primary" disabled={busy || blocked || docsPending || (docsAtRisk && !docsAcknowledged)} onClick={() => onConfirm(releaseNote.trim())}>
               {publishButtonLabel(def.version, warnings.length)}
             </Button>
           )}
@@ -139,6 +141,9 @@ export function PublishDialog({
         <strong>{PUBLISH_PARTS.strong}</strong>
         {PUBLISH_PARTS.after}
       </div>
+      <FormField label={RELEASE_NOTE_LABEL} htmlFor="publish-release-note" hint="Montrée sur la page de la version, avec votre nom et la date.">
+        <textarea id="publish-release-note" rows={3} maxLength={2000} value={releaseNote} onChange={(e) => setReleaseNote(e.target.value)} />
+      </FormField>
       {reminder && (
         <div className="banner banner-info" role="status" data-testid="trial-reminder">
           <p>{NO_TRIAL_REMINDER}</p>
