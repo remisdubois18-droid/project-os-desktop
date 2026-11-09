@@ -260,10 +260,9 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
   barre de tout élément dont elle est nommée responsable, pendant la période de cet élément. Un compte qui écrit un élément peut y
   nommer une personne et en choisir les dates : il voit alors ses jours non travaillés sur ces dates. L’export anonymisé retire les noms ; le dossier de récupération n’en garde rien.
 
-**Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète), la **charge**, le **planning** et les **écarts des références** comptent ces jours
+**Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète), les **répétitions « tous les N jours de travail »**, la **charge**, le **planning** et les **écarts des références** comptent ces jours
 (voir « Jours de travail de l’équipe » ci-dessous) ; l’**échéance d’un prêt** se compte aussi en jours de travail, mais jamais
-avec les jours d’une personne (voir le [chapitre 16](16-partage-de-projet.md)). Les répétitions « tous les N jours » restent
-comptées en jours du calendrier, en attendant une décision. Un poste d’une version sans
+avec les jours d’une personne (voir le [chapitre 16](16-partage-de-projet.md)). Les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier. Mettez tous les postes et le point de synchronisation à jour avant de régler une répétition « tous les N jours de travail » ou de changer la façon de compter d’une répétition : un poste resté sur une version ancienne refuse les fichiers de projet des postes à jour et ne rejoint pas l’équipe ; déjà membre, il ne voit ni cette répétition ni ce changement ; s’il modifie ou met en pause cette répétition, ou change le réglage de l’échéance qui se répète de la même carte, le point refuse ce réglage ; mais une carte qu’il crée à une date de l’ancienne façon de compter est gardée, une échéance qu’il fait avancer compte encore à l’ancienne façon, et s’il décoche puis recoche « Répéter l’échéance », l’échéance compte de nouveau à l’ancienne façon ; un point resté ancien refuse la répétition et le changement, qui restent alors sur le poste qui les a faits. Un poste d’une version sans
 cette fonction ne peut pas rejoindre l’équipe tant qu’il n’est pas mis à jour. **Mettez tous les postes à jour avant de dater le
 rythme de l’équipe** : un poste déjà membre resté sur une version ancienne saute ce changement (l’écran de synchronisation le
 compte parmi les opérations « non appliquées ici ») et ne le rattrape pas après sa mise à jour : ce poste ne montre pas ce rythme
@@ -292,7 +291,7 @@ tout le monde partage. **Tout le monde le voit ; l’Administrateur seul le chan
 - **Journal** : chaque changement est inscrit avec ses dates (ce sont des jours de l’équipe, rien de personnel).
 - Un rythme particulier de l’équipe (demi-journées, deux semaines), posé autrement, est gardé tel quel et dit.
 
-**Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours » restent comptées en jours du calendrier, en attendant une décision.**
+**Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.**
 
 ## Refus et aperçu des permissions
 
