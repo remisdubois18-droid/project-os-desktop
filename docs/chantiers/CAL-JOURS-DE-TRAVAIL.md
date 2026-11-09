@@ -3626,6 +3626,63 @@ Même preuve que l'étape 3 du lot : typecheck, frontières, chevauchements, vit
 
 Estimation : 25 à 45 $ [H].
 
+## Relance 2 de CAL-l (D-187, 2026-11-09)
+
+À l'intégration de la relance 1 (`integ-g29`), une relecture adverse ciblée, avec deux sceptiques par constat, a confirmé **deux défauts bloquants** et plusieurs défauts mineurs. Compte rendu : `docs/chantiers/controle/revue-2026-11-09-g29-cal-l-relance1.md`, avec l'identifiant de chaque défaut entre crochets. Le correctif d'ORCH `7c45555c` est déjà sur la branche : `automation-mode-change.ts` n'importe plus `use-automations.ts`, et le typecheck passe de 58 erreurs à 0.
+
+Même méthode que la relance 1 : un essai rouge, constaté pour la bonne raison, puis commité ; le correctif minimal ; le vert. Chaque assertion neuve est prouvée par une mutation, annulée avant le commit. La relance 2 n'écrit, dans cette fiche, que dans « Journal du lot CAL-l », « Demandes du lot CAL-l » (à partir de L8) et « Limites du lot CAL-l ».
+
+- **Q1 [bloquant ; `r1/r1-3`] Écriture en attente rejouée sans juge après le réalignement.**
+  - Défaut : une écriture de la même répétition reste en attente pendant l'envoi. Cas prouvés : une pause gardée par une réponse `retry` CLOCK, parce que l'horloge du poste avance de plus de 5 min. Autres voies : une écriture d'un autre compte du poste, ou une écriture qui attend un contenu.
+  - Effet : après le réalignement R1, `reapplyAfterRealign` rejoue cette écriture comme « reçue ». Le juge est alors sauté (`decides` faux), et la cadence refusée revient chez l'auteur. À la synchronisation suivante, l'écriture est refusée comme changement implicite, sans marque, donc sans réalignement : la divergence de R1 revient.
+  - Correctif retenu par ORCH, dans le seul passage CH-122, à la branche du refus de l'envoi. Quand une écriture marquée est refusée (`VALIDATION`, sans conflit), passer aussi à l'état `refused` les écritures en attente de rang `local_seq` supérieur, quel que soit le compte, qui visent la même répétition : `automation.saveRepeat` de même `params.id` et `automation.setDueRepeat` de même `params.itemId`. Leur donner une phrase propre (réglage fait sur une façon de compter refusée : non envoyé, gardé au dossier de récupération). Le réalignement les verse alors au dossier, et le message les compte.
+  - Essais :
+    - le cas A3 du compte rendu en intégration : pause gardée par CLOCK, puis égalité des lignes de A, du point et de B, et pause présente au dossier ;
+    - A2 garde le rôle de témoin ;
+    - un témoin neuf : une écriture en attente sur une **autre** répétition reste réappliquée.
+- **Q2 [bloquant ; `ecrans-calcul/ecrans-calcul-1`] Les dates manquées de R6 ne sont jamais créées.**
+  - Défaut : le bandeau propose bien les dates manquées. Mais « Créer aussi les cartes manquées » n'envoie rien, affiche « 0 carte manquée a été créée : . », et ces dates sont ensuite perdues.
+  - Correctif :
+    - dans `PlannedRepeat`, ajouter un champ distinct, `daysUnread`, que `planOpenings` pose seulement quand les jours ne sont pas lus (`unreadDaysCard` ou `unreadPeopleCard`) ;
+    - `createMissed` ne saute plus une répétition « jours de travail » que sur `daysUnread`, ou si `!ctx.dueDays` ;
+    - une raison de calcul du plan relu (bornes, aucune date due, trop de dates) ne la fait plus sauter : le serveur juge chaque date par `isWorkdayOccurrence` ;
+    - QL-4 reste tenu.
+  - Essai rouge d'abord : `createMissed`, avec la répétition relue et une absence jusqu'au 31/12/2999, envoie bien la date manquée. Ajouter aussi la phrase vide « : . » comme cas interdit.
+- **Q3 [`r1/r1-4`, `textes/textes-5`, `regressions/regressions-3`] Le message de R1 est dit sans condition.**
+  - Défaut : il affirme « la copie reprend l'état du point… » même quand le réalignement échoue ou n'a pas lieu.
+  - Correctif : décider la phrase **après** le bloc du réalignement. Elle reste telle quelle si celui-ci a réussi (`realigned === true`). Sinon, dire que la copie garde ce changement jusqu'au réalignement, essayé à chaque synchronisation, et que l'écriture refusée ira alors au dossier de récupération. Essai : réalignement en échec.
+  - Corriger aussi la promesse sans condition du guide 04.
+- **Q4 [`ecrans-calcul/ecrans-calcul-2`] L'aperçu du geste se contredit.**
+  - Défaut : quand l'ancienne façon compte en jours de travail et que rien n'est dû, il annonce la prochaine carte, puis dit que la date suivante ne peut pas être comptée.
+  - Correctif : dans `datesDroppedByModeChange`, branche « jours de travail », rendre `{ ok: true, dates: [], older: 0 }` sur `WORKDAY_NONE_MESSAGE`. Les autres raisons ne changent pas, ni `planWorkdayOpening` ni `pendingWorkdays`. Essais du noyau et de l'écran à corriger. Ce choix d'ORCH précise R6.
+- **Q5 [`textes/textes-2`, `regressions/regressions-2`] L7 est fausse.** Les 58 erreurs de `tsc -p tsconfig.node.json` ont été introduites par la relance 1, et ORCH les a corrigées en `7c45555c`. Corriger L7 et la ligne « Typecheck » du journal, puis vérifier que typecheck donne 0 erreur à chaque commit.
+- **Q6 [`textes/textes-4`, partagé `r1/r1-5`] Le guide 13 et L4 promettent trop.**
+  - Défaut : selon le guide 13 (`:265`) et L4, « la répétition « tous les N jours de travail » reste sur le poste qui l'a faite » devant un point ancien. Or un changement refusé par ce point déclenche R1, qui remet tout le poste à l'état du point : la répétition neuve et les autres écritures refusées partent au dossier de récupération.
+  - Correction : récrire la phrase et l'essai qui la fige.
+  - Limite à écrire et à dire (`r1-5`) : ce réalignement complet tranche aussi, en faveur du point, les conflits de valeur encore ouverts sur ce poste, et les verse au dossier.
+- **Q7 Essais et journal.**
+  - [`essais-1`] R13 : pour chaque témoin de l'étape 1, le journal doit donner la mutation et le rouge vu :
+    - 1.1, 1.2, 1.13, 1.16 ;
+    - 3.4, les deux 3.6, 3.8, 3.14 ;
+    - 4.3, 4.4b, 5.2, 5.5a, 5.5b, 5.6, 5.8, et les trois mutations de 5.7 nommées ;
+    - 6.5, 7.4 ;
+    - 2.8, moitié « date à venir » ;
+    - pour 2.2, 2.3 bis, 2.15 et 2.16, ajouter le rouge vu.
+
+    Refaire les mutations, puisque les messages de commit n'en nomment aucune. Retirer le mot « durci » là où rien n'a changé.
+  - [`essais-5`] L'e2e du geste ne voit jamais une fenêtre ouverte sans jours lus : l'essayer, ou l'écrire en limite.
+  - [`essais-6`] « Journal … sans date » doit être vérifié dans les deux passages du guide 04.
+  - [`essais-9`] 2.16 doit réclamer des dates des deux côtés de l'absence.
+  - [`essais-10`] Le compte des lectures des jours aux trois chemins : faire l'essai, ou écrire la limite annoncée.
+  - [`essais-3`, partagé] 2.25 course 3 : le 11 doit être refusé par la garde voulue.
+  - [`essais-4`, partagé] `couverture-18` : rendre `dueSaid` et `dueOffDays` avec la formule du départ, ou écrire la limite.
+- **Q8 Preuve.**
+  - Avant la preuve finale, fusionner la dernière tête de `claude/scr-integration`.
+  - Lancer typecheck, frontières, chevauchements, vitest ciblé puis complet par tranches, build, e2e ciblés, puis l'**e2e complet sur le build final, après le dernier correctif**.
+  - Écrire au journal la tête de preuve et l'empreinte de son arbre (`git rev-parse HEAD^{tree}`). La vérification complète d'ORCH sur cette session est empêchée par l'espace disque (D-187) : la preuve du lot, faite sur une tête qui contient la tête d'intégration, sert de preuve d'intégration, et ORCH refait les contrôles rapides et les essais ciblés.
+
+Estimation : 12 à 25 $ [H].
+
 ## Journal
 
 (Une ligne par étape.)
