@@ -33,7 +33,7 @@ describe('guide 04 : projet emprunté, après CAL-i et la reprise H1', () => {
     expect(guide04).toContain('la capacité partagée et les jours dits sous chaque nom restent ceux de votre espace');
   });
   it('garde la phrase de transition de CAL-h', () => {
-    expect(guide04).toContain('la charge, le planning et les écarts des références comptent aussi ces jours ; les autres nombres ne les comptent pas encore');
+    expect(guide04).toContain('la charge, le planning et les écarts des références comptent aussi ces jours ; les répétitions réglées « tous les N jours de travail » comptent aussi ces jours');
   });
 });
 
