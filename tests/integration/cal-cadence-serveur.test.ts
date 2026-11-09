@@ -25,6 +25,7 @@ import { calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { newId } from '../../src/core/domain/ids';
 import { runDueRepeat, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
 import { planOpenings, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
+import { previewDueModeChange, previewRepeatModeChange } from '../../src/renderer/features/projects/views/automation-mode-change';
 import { dueDaysFrom, readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
 import { demenagementMethod, introduce, seedDemenagement, testEnv as f1aTestEnv, type TestEnv as F1aEnv } from './f1a-montage';
 import { call as rawCall, clockAt, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
@@ -868,6 +869,94 @@ describe('CAL-l 2.25 — deux postes et le point (vrais modules)', () => {
     expect(rows(x.w.a)).toEqual(rows(x.w.p));
     expect(rows(x.w.n)).toEqual(rows(x.w.p));
     expect(x.w.p.requireSession().db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' ORDER BY occurrence_on`).map((r) => r.occurrence_on)).toEqual(['2026-08-03', '2026-08-06', '2026-08-09']);
+  }, 400_000);
+});
+
+/* ================================================================================================ 2.28 : relance 1, R1 — un refus définitif du changement réaligne l'auteur */
+
+describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de compter ; l’auteur reprend l’état du point (vrais modules, deux postes et le point)', () => {
+  /** Synchronisation de l'auteur : le réalignement est attendu (contrairement à `sync` de `t11-montage`, qui l'interdit). */
+  const syncRealigned = async (x: BackendApp) => {
+    const run = await x.call('sync.syncNow');
+    expect(run.ok, JSON.stringify(run)).toBe(true);
+    return run;
+  };
+  const cardRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on, paused FROM automation_card_repeats');
+  const dueRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, card_id FROM automation_due_repeats');
+  const REALIGN_SAID = /changement\(s\) de la façon de compter refusé\(s\) par le point : la copie reprend l’état du point/;
+
+  async function pair(day: string) {
+    const clk = { t: at(day) };
+    const w = await pairWorld(BACKEND_MODULES, () => new Date(clk.t));
+    other.push({ cleanup: () => env?.cleanup() });
+    const b = await boards(w);
+    return { w, clk, b, pid: b.one.p.id as string, set: (d: string) => (clk.t = at(d)) };
+  }
+  const readDays = async (x: BackendApp, today: string) => dueDaysFrom({ calendars: calendarsOf(await call(x, 'workcal.get')), readsPeople: true, me: 'Camille' }, today)('');
+
+  it('2.28 course 2 [rouge attendu] A change comme l’écran (aperçu, `paused` compris) ; B a créé la carte du 12 : le point refuse ; A reprend « tous les 3 jours », rien d’une seconde cadence, l’écriture refusée est au dossier de récupération et la synchronisation le dit', async () => {
+    const x = await pair('2026-08-07');
+    const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
+    await settle(x.w);
+    const id = (await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, templateId: tpl, column: x.b.one.b.id, unit: 'day', every: 3, firstOn: '2026-08-03', dueOffset: null })).cardRepeats[0].id as string;
+    for (const on of ['2026-08-03', '2026-08-06']) await call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: on, today: '2026-08-07', station });
+    await settle(x.w);
+    x.set('2026-08-12');
+    await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-12', today: '2026-08-12', station });
+    await sync(x.w.n);
+    // Le geste de A, construit par l'aperçu de l'écran sur la ligne que A lit (sans la carte du 12).
+    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).cardRepeats[0];
+    const preview = previewRepeatModeChange({ repeat, newUnit: 'workday', newEvery: 2, today: '2026-08-12', who: null, days: await readDays(x.w.a, '2026-08-12') });
+    if (!preview.ok) throw new Error(preview.sentence);
+    expect(preview.request).toMatchObject({ unit: 'workday', every: 2, paused: false, modeChangeOn: '2026-08-12' });
+    await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request });
+    const run = await syncRealigned(x.w.a);
+    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1); // la prémisse : le point a refusé (MOVED)
+    expect(run.realigned).toBe(true);
+    expect(run.message).toMatch(REALIGN_SAID);
+    await settle(x.w);
+    const point = cardRows(x.w.p);
+    expect(point).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03', paused: 0 }]);
+    expect(cardRows(x.w.a)).toEqual(point);
+    expect(cardRows(x.w.n)).toEqual(point);
+    // A réclame une date de la cadence refusée : refusée à l'origine ; au point, aucune carte d'une seconde cadence.
+    x.set('2026-08-14');
+    await expect(call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-14', today: '2026-08-14', station })).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_OCCURRENCE });
+    await settle(x.w);
+    expect(x.w.p.requireSession().db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' ORDER BY occurrence_on`).map((r) => r.occurrence_on)).toEqual(['2026-08-03', '2026-08-06', '2026-08-12']);
+    const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat');
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ kind: 'operation', reason: 'refused' });
+  }, 400_000);
+
+  it('2.28 échéance (RC1-7) [rouge attendu] B avance la série ; A, sans l’avoir reçu, change comme l’écran : le point refuse (« … a avancé entre-temps … ») ; la série de A reprend l’unité du point', async () => {
+    const x = await pair('2026-08-07');
+    const card = await call(x.w.a, 'items.create', { projectId: x.pid, typeKey: 'action', title: 'Rapport', fields: { echeance: '2026-08-07' } });
+    await call(x.w.a, 'board.placeCard', { itemId: card.id, viewKey: MVIEW, columnId: x.b.one.b.id });
+    await call(x.w.a, 'board.setDone', { itemId: card.id, done: true });
+    await settle(x.w);
+    const rule = { unit: 'day', every: 2, anchorDay: 1 };
+    const series = (await call(x.w.a, 'automation.setDueRepeat', { projectId: x.pid, itemId: card.id, rule })).dueRepeats[0].series as string;
+    await settle(x.w);
+    const run = await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'due', sourceId: series, cardId: card.id, occurrenceOn: '2026-08-07', today: '2026-08-07', station });
+    const next = await call(x.w.n, 'items.create', { projectId: x.pid, typeKey: 'action', title: 'Rapport', fields: { echeance: '2026-08-09' } });
+    await call(x.w.n, 'automation.finishRun', { projectId: x.pid, runId: run.id, status: 'done', effects: JSON.stringify({ cards: [{ id: next.id, created: true, changes: [] }] }), nextCard: next.id });
+    await sync(x.w.n);
+    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).dueRepeats[0];
+    const preview = previewDueModeChange({ repeat, dueOn: '2026-08-07', newUnit: 'workday', newEvery: 2, who: null, days: await readDays(x.w.a, '2026-08-07') });
+    if (!preview.ok) throw new Error(preview.sentence);
+    await call(x.w.a, 'automation.setDueRepeat', { projectId: x.pid, itemId: card.id, ...preview.request });
+    const synced = await syncRealigned(x.w.a);
+    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.setDueRepeat')).toHaveLength(1); // la prémisse : le point a refusé (« a avancé entre-temps »)
+    expect(synced.realigned).toBe(true);
+    expect(synced.message).toMatch(REALIGN_SAID);
+    await settle(x.w);
+    const point = dueRows(x.w.p);
+    expect(point).toEqual([{ unit: 'day', every: 2, card_id: next.id }]);
+    expect(dueRows(x.w.a)).toEqual(point);
+    expect(dueRows(x.w.n)).toEqual(point);
+    const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.setDueRepeat');
+    expect(kept).toHaveLength(1);
   }, 400_000);
 });
 
