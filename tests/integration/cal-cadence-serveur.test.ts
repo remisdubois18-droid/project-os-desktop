@@ -12,7 +12,7 @@
  * `modeChange` avant le code, ou la phrase attendue n'est pas rendue.
  */
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -1206,6 +1206,86 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
   }
   const text = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT id, method, state, reason, error FROM sync_ops WHERE method LIKE 'automation.%' ORDER BY rowid`));
   const realignEvents = (a: BackendApp) => a.requireSession().db.all<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realign_required'`).filter((e) => e.data.includes('modeChangesRefused'));
+
+  /**
+   * Relance 2, Q1 (r1-3) : A fait le geste (refusé par le point, B a créé la carte du 12) ; avant la synchronisation, A fait d'autres écritures dont l'heure d'origine
+   * est en avance de 10 min sur l'horloge du point : le point répond `retry` (CLOCK) et les garde « à envoyer » pendant le réalignement.
+   */
+  async function gestureThenHeld(second: 'same-repeat' | 'other-repeat') {
+    const x = await pair('2026-08-07');
+    const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
+    await settle(x.w);
+    const base = { projectId: x.pid, viewKey: MVIEW, templateId: tpl, column: x.b.one.b.id, dueOffset: null };
+    const make = async (unit: string, every: number) => (await call(x.w.a, 'automation.saveRepeat', { ...base, unit, every, firstOn: '2026-08-03' })).cardRepeats.at(-1).id as string;
+    const id = await make('day', 3);
+    const other = await make('week', 1);
+    for (const on of ['2026-08-03', '2026-08-06']) await call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: on, today: '2026-08-07', station });
+    await settle(x.w);
+    x.set('2026-08-12');
+    await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-12', today: '2026-08-12', station });
+    await sync(x.w.n);
+    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).cardRepeats.find((r: { id: string }) => r.id === id);
+    const preview = previewRepeatModeChange({ repeat, newUnit: 'workday', newEvery: 2, today: '2026-08-12', who: null, days: await readDays(x.w.a, '2026-08-12') });
+    if (!preview.ok) throw new Error(preview.sentence);
+    await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request });
+    x.clk.t = at('2026-08-12') + 10 * 60_000;
+    if (second === 'same-repeat') await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request, paused: true, modeChangeOn: undefined });
+    else await call(x.w.a, 'automation.saveRepeat', { ...base, id: other, unit: 'week', every: 1, firstOn: '2026-08-03', paused: true });
+    // Horloge du point : 10:00 du jour 12 ; les écritures de 10:10 sont en avance de plus de 5 min.
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(at('2026-08-12'));
+    let run: Awaited<ReturnType<typeof syncRealigned>>;
+    try {
+      run = await syncRealigned(x.w.a);
+    } finally {
+      spy.mockRestore();
+    }
+    return { ...x, id, other, run };
+  }
+
+  it('2.28 A3 [rouge attendu ; relance 2, Q1] une pause de la MÊME répétition gardée par `retry` CLOCK pendant l’envoi n’est pas rejouée « reçue » après le réalignement : les lignes de A, du point et de B sont égales, la pause est au dossier de récupération', async () => {
+    const x = await gestureThenHeld('same-repeat');
+    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat').length).toBeGreaterThanOrEqual(1); // la prémisse : le geste est refusé (MOVED)
+    expect(x.run.realigned).toBe(true);
+    await settle(x.w);
+    const point = cardRows(x.w.p);
+    expect(point.filter((r) => r.unit === 'day')).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03', paused: 0 }]);
+    expect(cardRows(x.w.a)).toEqual(point);
+    expect(cardRows(x.w.n)).toEqual(point);
+    const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat');
+    expect(kept).toHaveLength(2); // le geste et la pause, toutes deux au dossier
+    for (const k of kept) expect(k).toMatchObject({ kind: 'operation', reason: 'refused' });
+    // Aucun refus « changement implicite » à la synchronisation suivante : la pause n'est plus en attente.
+    expect(x.w.a.requireSession().db.all(`SELECT 1 FROM sync_ops WHERE method = 'automation.saveRepeat' AND state = 'pending'`)).toEqual([]);
+  }, 400_000);
+
+  it('2.28 A3 témoin neuf : une écriture en attente sur une AUTRE répétition reste réappliquée (jamais envoyée au dossier)', async () => {
+    const x = await gestureThenHeld('other-repeat');
+    expect(x.run.realigned).toBe(true);
+    const row = x.w.a.requireSession().db.get<{ paused: number }>('SELECT paused FROM automation_card_repeats WHERE id = ?', x.other);
+    expect(row?.paused).toBe(1);
+    const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat');
+    expect(kept).toHaveLength(1); // le seul geste refusé
+    await settle(x.w);
+    expect(x.w.p.requireSession().db.get<{ paused: number }>('SELECT paused FROM automation_card_repeats WHERE id = ?', x.other)?.paused).toBe(1);
+  }, 400_000);
+
+  it('2.28 A2 témoin : la même pause, gardée par CLOCK, quand le point ACCEPTE le geste (aucun refus) : rien n’est versé au dossier, la pause s’applique', async () => {
+    const x = await changedOnA();
+    await settle(x.w);
+    x.clk.t = at('2026-08-07') + 10 * 60_000;
+    await call(x.w.a, 'automation.saveRepeat', { ...x.base, id: x.id, unit: 'workday', every: 2, firstOn: '2026-08-10', paused: true });
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(at('2026-08-07'));
+    try {
+      await x.w.a.call('sync.syncNow');
+    } finally {
+      spy.mockRestore();
+    }
+    x.clk.t = at('2026-08-08');
+    await settle(x.w);
+    expect(cardRows(x.w.a)).toEqual(cardRows(x.w.p));
+    expect(cardRows(x.w.p)[0]).toMatchObject({ unit: 'workday', paused: 1 });
+    expect((await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat')).toEqual([]);
+  }, 400_000);
 
   it('2.28 témoin : un refus (`VALIDATION`) d’une écriture SANS marque ne réaligne pas ; la copie garde son écriture (changement implicite, B met la répétition en pause avec l’ancienne unité)', async () => {
     const x = await changedOnA();
