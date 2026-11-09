@@ -11,11 +11,21 @@ import { DUE_DAYS_UNREAD, dueUnreadFor, type DueDaysResult } from '../../../../c
 import { formatDateFr } from '../../../../core/domain/dates';
 import { isWorkday } from '../../../../core/domain/workdays';
 import { plural } from '../../../components/text';
-import type { AutomationsUi } from './use-automations';
 import { dueModeNext, dueModeUnreadPeople, DUE_MODE_UNREAD_DAYS } from './automation-due-messages';
 import {
   frDates, listUnreadPeople, LIST_UNREAD_DAYS, modeUnreadPeople, MODE_UNREAD_DAYS, REPEAT_MODE_BANNER_FIRST, REPEAT_MODE_CREATE_FIRST,
 } from './automation-repeat-messages';
+
+/**
+ * Envois de la confirmation, de la même forme que ceux du crochet des automatisations (`use-automations.ts`), écrits ici sans
+ * importer ce crochet : ce module reste pur et lisible par les essais du serveur (`tsconfig.node.json`, sans DOM ni React).
+ * Importer le crochet, même pour un type, fait entrer `api/client.ts` et React côté serveur et casse la vérification des types
+ * (intégration g29, D-187).
+ */
+export interface ModeChangeSender {
+  saveRepeat: (r: SaveRepeatRequest) => Promise<void>;
+  setDueRepeat: (itemId: string, rule: { unit: RepeatUnit; every: number; anchorDay: number } | null, paused?: boolean, modeChange?: true) => Promise<void>;
+}
 
 /** Valeurs d'une carte qui se répète telles qu'elles sont enregistrées, plus la marque du geste. */
 export interface SaveRepeatRequest {
@@ -112,7 +122,7 @@ const sentenceOf = (e: unknown): string => {
 };
 
 /** Confirmation : UN seul appel, avec les valeurs de la répétition enregistrée. Un refus est rendu tel quel, la fenêtre reste ouverte. */
-export async function confirmRepeatModeChange(ui: Pick<AutomationsUi, 'saveRepeat'>, preview: RepeatModePreview): Promise<{ ok: true } | { ok: false; sentence: string }> {
+export async function confirmRepeatModeChange(ui: Pick<ModeChangeSender, 'saveRepeat'>, preview: RepeatModePreview): Promise<{ ok: true } | { ok: false; sentence: string }> {
   if (!preview.ok) return { ok: false, sentence: preview.sentence };
   try {
     await ui.saveRepeat(preview.request);
@@ -145,7 +155,7 @@ export function previewDueModeChange(a: { repeat: DueRepeatRecord; dueOn: string
 }
 
 /** Confirmation : UN seul `setDueRepeat` avec la marque ; l'échéance de la carte n'est pas envoyée. */
-export async function confirmDueModeChange(ui: Pick<AutomationsUi, 'setDueRepeat'>, itemId: string, preview: DueModePreview): Promise<{ ok: true } | { ok: false; sentence: string }> {
+export async function confirmDueModeChange(ui: Pick<ModeChangeSender, 'setDueRepeat'>, itemId: string, preview: DueModePreview): Promise<{ ok: true } | { ok: false; sentence: string }> {
   if (!preview.ok) return { ok: false, sentence: preview.sentence };
   try {
     await ui.setDueRepeat(itemId, preview.request.rule, preview.request.paused, true);
