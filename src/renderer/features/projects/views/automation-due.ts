@@ -77,6 +77,9 @@ export interface DueArgs {
   rights: DueRights;
 }
 
+/** Relance 1, R4 : une raison de refus se termine par un point final (les raisons qui en ont déjà un restent telles quelles). */
+const ended = (why: string): string => (/[.!?…»]$/.test(why) ? why : `${why}.`);
+
 /** Calcul pur de ce que ferait l'avance (sans rien écrire) : la date suivante, ou la phrase qui dit pourquoi pas. */
 export function planDue(
   ctx: ButtonContext,
@@ -93,14 +96,14 @@ export function planDue(
   if (rule.unit === 'workday') {
     // CAL-l (D-184 QL-1) : les jours de la personne responsable de la carte **créée** (valeur de la carte, sinon valeur par défaut du champ), sinon l'équipe ; jamais deviné.
     if (due === null) return { ok: false, why: DUE_NO_DATE };
-    if (!ctx.dueDays) return { ok: false, why: DUE_DAYS_UNREAD };
+    if (!ctx.dueDays) return { ok: false, why: ended(DUE_DAYS_UNREAD) };
     let found: ReturnType<NonNullable<ButtonContext['dueDays']>>;
     try {
       found = ctx.dueDays(templateAssigneeOf(ctx.def, item.typeKey, item.fields));
     } catch {
-      return { ok: false, why: DUE_DAYS_UNREAD };
+      return { ok: false, why: ended(DUE_DAYS_UNREAD) };
     }
-    if (!found.ok) return { ok: false, why: found.why };
+    if (!found.ok) return { ok: false, why: ended(found.why) };
     const adv = advanceWorkdayDates(found.calendar, rule.every, due, start, today);
     if (!adv.ok) return { ok: false, why: adv.why };
     return { ok: true, due: adv.due, start: adv.start, skipped: adv.skipped, dueKey, startKey, counted: { origin: found.origin } };

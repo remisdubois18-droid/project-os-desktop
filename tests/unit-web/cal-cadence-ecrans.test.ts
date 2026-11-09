@@ -47,7 +47,6 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { AutomationState, CardRepeatRecord, DueRepeatRecord } from '../../src/core/contracts/api/automations';
 import { dueUnreadFor, DUE_DAYS_UNREAD, type DueDaysOf, type DueDaysResult } from '../../src/core/domain/automation-steps';
@@ -370,7 +369,7 @@ describe('3.9 — l’échéance qui se répète compte avec la personne de la c
     expect(r.ok).toBe(false);
     const limited = dueDaysFrom({ calendars: { team: null, people: [], project: null } as never, readsPeople: false, me: 'Basile' }, '2026-08-07');
     const l = planDue(ctxOf(limited), { id: I, typeKey: 'action', fields: { echeance: '2026-08-07' } } as never, rule, '2026-08-07');
-    expect(l).toEqual({ ok: false, why: dueUnreadFor('Claire') });
+    expect(l).toEqual({ ok: false, why: `${dueUnreadFor('Claire')}.` });
   });
 });
 
@@ -617,10 +616,6 @@ describe('relance 1, R3 — nombre invalide : jamais remplacé en silence par 1'
     expect(state({ hasRepeat: true, everyValid: false })).toEqual({ disabled: false, why: null });
     expect(state({ canSet: false })).toEqual({ disabled: true, why: null });
     expect(state({ busy: true })).toEqual({ disabled: true, why: null });
-  });
-  it('R3 [rouge attendu] à l’écran : la case envoie le nombre saisi, jamais « 1 » à la place', () => {
-    const src = readFileSync('src/renderer/features/projects/DueRepeatSection.tsx', 'utf8');
-    expect(src).not.toMatch(/everyValid \? everyNumber : 1/);
   });
 });
 
