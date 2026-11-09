@@ -16,14 +16,20 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { collectProject, commonStateTables } from '../../src/backend/modules/projectfile/select';
 import { automationsMigrations } from '../../src/backend/modules/automations/migrations';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { DUE_DAYS_UNREAD } from '../../src/core/domain/automation-steps';
+import { DEPARTURE_DAYS } from '../../src/core/domain/workday-words';
 import { calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { newId } from '../../src/core/domain/ids';
+import { canonicalRows } from '../../src/core/domain/project-relay';
 import { runDueRepeat, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
+import { dueAdvanced, dueOffNote } from '../../src/renderer/features/projects/views/automation-due-messages';
+import { countedDateSaid } from '../../src/renderer/features/projects/views/automation-repeat-messages';
 import { planOpenings, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
 import { previewDueModeChange, previewRepeatModeChange } from '../../src/renderer/features/projects/views/automation-mode-change';
 import { dueDaysFrom, readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
@@ -421,7 +427,11 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     expect(out.created[0]).toMatchObject({ date: '2026-08-07' });
     expect(out.missed).toEqual([expect.objectContaining({ title: 'Point', dates: ['2026-08-03', '2026-08-05'], older: 0 })]);
     // La date comptée et l'origine des jours (le départ, rien n'est réglé) sont dites par le résultat.
-    expect(JSON.stringify(out.created[0])).toMatch(/jours de l’équipe|jours de départ/);
+    // Rien n'est réglé : l'origine est exactement celle du départ (D-183 (4), D-184 QL-6), jamais « jours de l’équipe ».
+    expect(out.created[0]!.counted).toEqual({ origin: DEPARTURE_DAYS, nonWorkday: false });
+    expect(countedDateSaid(out.created[0]!.item.title, out.created[0]!.date, out.created[0]!.counted!.origin, out.created[0]!.counted!.nonWorkday)).toBe(
+      'La date de « Point » (07/08/2026) est comptée en jours de travail (lundi à vendredi hors fériés, jours de départ).',
+    );
     // Une seconde ouverture ne crée rien (une date n'est jamais refaite).
     const again = await runOpening(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: (await call(w.app, 'automation.list', { projectId: w.projectId })).cardRepeats, today: '2026-08-07', station, rights: RIGHTS });
     expect(again.created).toEqual([]);
@@ -448,7 +458,7 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     expect(s.count('automation.beginRun')).toBe(0);
     expect(out.created).toEqual([]);
     expect(out.missed).toEqual([]);
-    expect(JSON.stringify(out)).not.toContain('jours de l’équipe');
+    expect(JSON.stringify(out)).not.toMatch(/jours de l’équipe|jours de départ/); // aucun repli sur les jours de l’équipe ni sur ceux du départ
     expect(w.db().all('SELECT id FROM automation_runs')).toEqual([]);
     // Claire (son propre compte) la crée à son ouverture, avec ses jours : une personne n'a « ses » jours (origine « jours de Claire ») que si une ligne de jours est notée pour elle.
     await call(w.app, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2026-09-01')], worked: [] });
@@ -512,12 +522,34 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
       await w.app.call('board.setDone', { itemId: card.id, done: true });
       const repeat = (await w.list()).dueRepeats[0];
       const item = await w.app.call('items.get', { id: card.id });
-      return runDueRepeat(callOf(w.app), { ctx, item, series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: w.today(), station, rights: DUE_RIGHTS });
+      return { ctx, out: await runDueRepeat(callOf(w.app), { ctx, item, series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: w.today(), station, rights: DUE_RIGHTS }) };
     };
-    const out = await advance();
+    const { ctx, out } = await advance();
     expect(out.refusal).toBeNull();
     expect(out.nextDue).toBe('2026-08-12');
     expect(JSON.stringify(out)).not.toContain('tombe un jour non travaillé');
+    // L'origine dite est celle de Claire (sa ligne de jours existe), et le message composé par l'écran la reprend ; la note de jour non travaillé est vide (assertion non vide).
+    expect(out.counted).toEqual({ origin: 'jours de Claire' });
+    const off = dueOffNote(ctx, out.next, out.nextDue);
+    expect(off).not.toContain('tombe un jour non travaillé');
+    expect(dueAdvanced(out.nextDue!, out.skipped, out.archived, off, { every: 2, origin: out.counted!.origin })).toContain('(2 jours de travail après la précédente, jours de Claire)');
+  });
+
+  it('2.13 ter [rouge attendu] échéance « tous les 2 jours de travail » sans responsable : vendredi 07 coché le 07 → mardi 11, avec l’origine du départ dans le message', async () => {
+    const w = await world();
+    const card = await w.card('Rapport', '2026-08-07');
+    const series = (await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: { unit: 'workday', every: 2, anchorDay: 1 } })).dueRepeats[0].series as string;
+    const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
+    const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: true, me: 'Moi' }, w.today()) });
+    await w.app.call('board.setDone', { itemId: card.id, done: true });
+    const repeat = (await w.list()).dueRepeats[0];
+    const out = await runDueRepeat(callOf(w.app), { ctx, item: await w.app.call('items.get', { id: card.id }), series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: w.today(), station, rights: DUE_RIGHTS });
+    expect(out.refusal).toBeNull();
+    expect(out.nextDue).toBe('2026-08-11');
+    expect(out.counted).toEqual({ origin: DEPARTURE_DAYS });
+    const said = dueAdvanced(out.nextDue!, out.skipped, out.archived, dueOffNote(ctx, out.next, out.nextDue), { every: 2, origin: out.counted!.origin });
+    expect(said).toContain('(2 jours de travail après la précédente, lundi à vendredi hors fériés, jours de départ)');
+    expect(said).not.toContain('tombe un jour non travaillé');
   });
 
   it('2.13 bis [rouge attendu] compte qui ne lit pas les jours de la personne de la carte, ou jours non lus : rien n’avance, rien n’est écrit, la raison est dite', async () => {
@@ -540,6 +572,14 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     const none = await runDueRepeat(callOf(w.app), { ctx: unread, item, series, rule, today: w.today(), station, rights: DUE_RIGHTS });
     expect(none.started).toBe(false);
     expect(none.refusal).toMatch(/jours de travail n’ont pas pu être lus/);
+    expect(w.snapshot()).toBe(before);
+    // Jours non lus (aucune lecture du tout) : la phrase vient du produit (`dueDaysFrom(null, …)`), pas de l’essai ; le refus est cette phrase, terminée par un point.
+    const unreadDays = dueDaysFrom(null, w.today())('Claire');
+    expect(unreadDays).toEqual({ ok: false, why: DUE_DAYS_UNREAD });
+    const unreadCtx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', read: READ, dueDays: dueDaysFrom(null, w.today()) });
+    const product = await runDueRepeat(callOf(w.app), { ctx: unreadCtx, item, series, rule, today: w.today(), station, rights: DUE_RIGHTS });
+    expect(product.started).toBe(false);
+    expect(product.refusal).toBe(`${DUE_DAYS_UNREAD}.`);
     expect(w.snapshot()).toBe(before);
   });
 });
@@ -626,7 +666,7 @@ describe('CAL-l 2.17 et 2.18 — barrière de version et poste resté ancien', (
   it('2.17 [rouge attendu] la migration neuve est additive : un index, aucune colonne ni table de plus, aucune ligne changée', async () => {
     expect(automationsMigrations.map((m) => m.id)).toEqual(['automations.0001_buttons', 'automations.0002_due_repeats', 'automations.0003_card_repeats', 'automations.0004_barriere_jours_travail']);
     const columns = (a: BackendApp) => ['automation_card_repeats', 'automation_due_repeats'].map((t) => a.requireSession().db.all(`PRAGMA table_info(${t})`));
-    const masters = (a: BackendApp) => a.requireSession().db.all<{ name: string; type: string }>(`SELECT name, type FROM sqlite_master WHERE name LIKE 'automation%' ORDER BY name`);
+    const masters = (a: BackendApp) => a.requireSession().db.all<{ name: string; type: string }>(`SELECT name, type FROM sqlite_master ORDER BY name`); // sans filtre de nom : tout le catalogue du schéma
     const e1 = testEnv();
     const e2 = testEnv();
     other.push(e1, e2);
@@ -638,6 +678,61 @@ describe('CAL-l 2.17 et 2.18 — barrière de version et poste resté ancien', (
     const added = masters(recent).filter((m) => !masters(old).some((o) => o.name === m.name));
     expect(added).toHaveLength(1);
     expect(added[0]!.type).toBe('index');
+  });
+
+  it('2.17 ter [rouge attendu] sur un espace AVEC DONNÉES créé sans `automations.0004` : la rouvrir à jour ne change aucune ligne (hors `_migrations`), ni l’état commun du projet ; seul un index s’ajoute', async () => {
+    const e = testEnv();
+    other.push(e);
+    const clock = { t: at('2026-08-07') };
+    const dir = join(e.workspacesDir, 'ws');
+    const old = e.makeApp({ clock: () => new Date(clock.t), modules: AVANT_0004 });
+    await old.call('workspace.create', { directory: dir, name: 'Avant' });
+    await publish(old, 'essai.defaut', null);
+    const project = await old.call('projects.create', { name: 'Libre', methodKey: 'essai.defaut' });
+    const projectId = project.id as string;
+    const [col] = (await old.call('board.createColumns', { projectId, viewKey: VIEW, columns: [{ label: 'En cours', rank: '00000001V' }] })).columns;
+    // Trois répétitions de cartes (jour, semaine, mois), une exécution, une échéance qui se répète en mois.
+    const repeatIds: string[] = [];
+    for (const [title, unit, every, firstOn] of [['Point jour', 'day', 3, '2026-08-03'], ['Point semaine', 'week', 1, '2026-08-03'], ['Point mois', 'month', 1, '2026-07-07']] as const) {
+      const tpl = await old.call('board.saveTemplate', { projectId, typeKey: 'action', title, fields: {}, labelNames: [], entries: [] });
+      const st = await call(old, 'automation.saveRepeat', { projectId, viewKey: VIEW, templateId: tpl.id, column: col!.id, unit, every, firstOn, dueOffset: null });
+      repeatIds.push(st.cardRepeats.find((r: { templateId: string }) => r.templateId === tpl.id).id);
+    }
+    await call(old, 'automation.beginRun', { projectId, sourceKind: 'repeat', sourceId: repeatIds[0], occurrenceOn: '2026-08-03', today: '2026-08-07', station });
+    const card = await old.call('items.create', { projectId, typeKey: 'action', title: 'Rapport', fields: { echeance: '2026-08-07' } });
+    await old.call('board.placeCard', { itemId: card!.id, viewKey: VIEW, columnId: col!.id });
+    await call(old, 'automation.setDueRepeat', { projectId, itemId: card!.id, rule: { unit: 'month', every: 1, anchorDay: 7 } });
+    // Relevé de tout l'espace : chaque table sauf `_migrations` (lignes dans l'ordre de rowid), le catalogue entier du schéma, l'état commun du projet.
+    const dump = (a: BackendApp) => {
+      const db = a.requireSession().db;
+      const names = db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '_migrations' ORDER BY name`).map((t) => t.name);
+      return {
+        names,
+        tables: Object.fromEntries(names.map((n) => [n, db.all(`SELECT * FROM "${n}" ORDER BY rowid`)])),
+        master: db.all<{ type: string; name: string; tbl_name: string; sql: string | null }>(`SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name`),
+        migrations: db.all<{ id: string }>(`SELECT id FROM _migrations ORDER BY id`).map((m) => m.id),
+        common: canonicalRows(commonStateTables(collectProject(db, a.modules, projectId).tables)),
+      };
+    };
+    const before = dump(old);
+    expect(before.names).toEqual(expect.arrayContaining(['automation_card_repeats', 'automation_due_repeats', 'automation_runs', 'events', 'items']));
+    expect(before.tables['automation_card_repeats']).toHaveLength(3);
+    expect(before.tables['automation_due_repeats']).toHaveLength(1);
+    expect(before.tables['automation_runs']).toHaveLength(1);
+    expect(before.migrations).not.toContain('automations.0004_barriere_jours_travail');
+    expect(before.common).toContain('Point mois');
+    await old.call('workspace.close', {});
+    const recent = e.makeApp({ clock: () => new Date(clock.t) });
+    await recent.call('workspace.open', { directory: dir });
+    const after = dump(recent);
+    expect(after.migrations).toEqual([...before.migrations, 'automations.0004_barriere_jours_travail'].sort());
+    expect(after.names).toEqual(before.names);
+    expect(after.tables).toEqual(before.tables); // aucune ligne changée, dans aucune table
+    expect(after.common).toBe(before.common); // même état commun du projet
+    const gained = after.master.filter((m) => !before.master.some((b) => b.type === m.type && b.name === m.name && b.sql === m.sql));
+    expect(gained).toHaveLength(1);
+    expect(gained[0]).toMatchObject({ type: 'index', tbl_name: 'automation_card_repeats' });
+    expect(after.master.filter((m) => !gained.includes(m))).toEqual(before.master); // le reste du catalogue est identique, sans filtre de nom
   });
 
   it('2.17 bis [rouge attendu] un poste sans `automations.0004` refuse le fichier d’un poste à jour (`file-newer`), rien n’est rangé ; et dans l’autre sens (`here-newer`)', async () => {
@@ -731,22 +826,30 @@ describe('CAL-l 2.19 à 2.22 — changer la façon de compter d’une carte qui 
     const marked = (over: Record<string, unknown>) => w.save(toWorkdays(w, id, over));
     // Même mode : la marque avec une unité de l'autre mode seulement.
     expect((await refusal(marked({ unit: 'week', every: 1 }))).message).toBe(SAME_CARD);
+    expect(w.snapshot()).toBe(before);
     // Prochaine date avant le jour du geste.
     expect((await refusal(marked({ firstOn: '2026-08-06' }))).message).toBe(PAST);
+    expect(w.snapshot()).toBe(before);
+    // La garde PAST seule : la prochaine date (le 07) est après la dernière carte faite (le 06) et avant le jour du geste (le 08, proche de l'horloge du 07).
+    expect((await refusal(marked({ firstOn: '2026-08-07', modeChangeOn: '2026-08-08' }))).message).toBe(PAST);
+    expect(w.snapshot()).toBe(before);
     // Prochaine date égale à la dernière carte faite (le 06), le geste datant du 05 (proche de l'horloge) : une carte a été faite entre-temps.
     expect((await refusal(marked({ firstOn: '2026-08-06', modeChangeOn: '2026-08-05' }))).message).toBe(MOVED);
+    expect(w.snapshot()).toBe(before);
     // Hors de 2000 à 2999 en jours de travail.
     expect((await refusal(marked({ firstOn: '3000-01-01' }))).message).toContain(BOUNDS);
+    expect(w.snapshot()).toBe(before);
     // Répétition mise de côté.
     await call(w.app, 'automation.archiveRepeat', { projectId: w.projectId, id });
     const aside = w.snapshot();
     expect((await refusal(marked({}))).message).toBe(ASIDE);
     expect(w.snapshot()).toBe(aside);
     await call(w.app, 'automation.restoreRepeat', { projectId: w.projectId, id });
+    const restored = w.snapshot(); // la mise de côté et la remise en service écrivent deux événements que l'empreinte compte : on compare à cet état
     // Le jour du geste loin de l'horloge : refusé à l'origine (phrase du poste), accepté au rejeu de source « point » (le point juge sur le jour du geste).
     expect((await refusal(marked({ modeChangeOn: '2026-09-30', firstOn: '2026-10-02' }))).message).toMatch(/trop éloignée de l’horloge/);
+    expect(w.snapshot()).toBe(restored);
     expect(w.db().all('SELECT unit FROM automation_card_repeats')).toEqual([{ unit: 'day' }]);
-    expect(before).not.toBe('');
     const atPoint = await w.replay('automation.saveRepeat', toWorkdays(w, id, { modeChangeOn: '2026-09-30', firstOn: '2026-10-02' }), 'point');
     expect(atPoint.ok, JSON.stringify(atPoint)).toBe(true);
     expect(w.db().all('SELECT unit, first_on FROM automation_card_repeats')).toEqual([{ unit: 'workday', first_on: '2026-10-02' }]);
