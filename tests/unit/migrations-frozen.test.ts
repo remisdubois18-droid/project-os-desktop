@@ -296,6 +296,8 @@ const INTEGRATED: Record<string, string> = {
   'automations.0002_due_repeats': '8301594d3e6ffcd55efd77dfde253ed5bdc1f3dcad99259f347306f97a777efa',
   // T11c (2026-11-03) : cartes qui se répètent à l'ouverture du tableau ; une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'automations.0003_card_repeats': 'd957d93174492edee2ca9445fdf3c63fd9b8f3b38ac002c3208d6ca8f3ea3dfd',
+  // CAL-l (2026-11-09) : barrière de version des répétitions « jours de travail » ; un index, sans table ni colonne ; figée dès l'intégration (règle 11).
+  'automations.0004_barriere_jours_travail': '3e16748554962b17117013dd681e7a7b3d098b8c1fd9b9610bdb3998131b91d7',
   // T12a (2026-11-03) : règles automatiques du Kanban et leurs exécutions ; deux tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
   'rules.0001_init': '002f3de1fd31d4fc1264cdab1d441f7ab995c627dfeaa121ed7c9b335c5b745a',
   // T12b (2026-11-03) : plafond d'actions de règles par heure et par projet, réglable ; une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
