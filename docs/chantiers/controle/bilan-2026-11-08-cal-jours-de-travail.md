@@ -29,7 +29,11 @@ Chaque intégration : relecture adverse avant la vérification (relecteurs par a
 - Les dates elles-mêmes, la préparation de réunion et les durées de phase (choix de Q3).
 - Le retard d'un prêt dont la copie ne se lit pas, ou d'une date hors de 2000 à 2999 (la ligne le dit).
 
-## Questions au propriétaire (aucune ne bloque)
+## Réponses du propriétaire du 2026-11-09 (D-183)
+
+F2 : ajouter « tous les N jours de travail » aux nouvelles répétitions (les existantes gardent leur façon de compter) ; limite (h) : gardée telle quelle ; I5 : le portefeuille compte un projet emprunté avec les jours portés ; mots : « lundi à vendredi hors fériés, jours de départ » partout. Mise en œuvre : lot CAL-l (D-184).
+
+## Questions posées au propriétaire le 2026-11-08 (répondues le 2026-11-09, voir ci-dessus)
 
 1. **F2** — cadence « tous les N jours de travail » pour les nouvelles répétitions ; et calcul par le serveur pour un compte limité (aujourd'hui, la carte d'une autre personne reste sans échéance, avec la phrase).
 2. **Limite (h), D-179** — qui lit le planning voit les jours non travaillés de la personne responsable d'un élément pendant sa période ; un compte qui écrit un élément peut y nommer une personne. Faut-il une borne (par exemple : seulement les comptes d'un projet où la personne est attribuée) ? Même propriété pour la charge (CAL-g).

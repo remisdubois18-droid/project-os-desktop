@@ -35,6 +35,16 @@ Toutes les réponses suivent la recommandation de la fiche ; là où la fiche é
 - **Q7, jours fériés** : réponse (a) — fériés légaux de métropole calculés sans internet et proposés d'office (liste revérifiée à la source avant livraison), retirables pour une année, case « Alsace-Moselle » ; outre-mer et jours propres à la main.
 - **Q8, jours de l'équipe** : réponse (a) — l'administrateur seul les change ; tout le monde les voit ; chaque changement au Journal avec les dates.
 
+
+## Réponses du propriétaire (2026-11-09, D-183) — elles priment aussi
+
+Questions posées par ORCH après le bilan du chantier (D-182) ; choix du propriétaire parmi les propositions, mot pour mot :
+
+1. **Cadence des répétitions (F2)** : « Ajouter « jours de travail » » — à la création d'une répétition, on choisit « tous les N jours » ou « tous les N jours de travail » ; les répétitions existantes gardent leur façon de compter (rien ne bouge dans le passé).
+2. **Jours d'une personne au planning (limite (h), D-179)** : « Garder tel quel » — il faut déjà le droit de modifier le projet pour nommer un responsable ; la limite reste écrite dans le guide.
+3. **Charge partagée d'un projet emprunté (I5, D-180)** : « Jours portés aussi » — le portefeuille compte le projet emprunté comme son onglet Charge, avec les jours portés par le prêt.
+4. **Mots du calendrier de départ** : « « hors fériés » partout » — partout : « lundi à vendredi hors fériés, jours de départ » ; aucun calcul ne change.
+
 ## Décisions confirmées (elles priment sur tout le reste de la fiche)
 
 - **D-132 (1)**, règle « dans N jours » : elle se déclenche à N jours **ou moins**, comptés **en jours de travail**.
