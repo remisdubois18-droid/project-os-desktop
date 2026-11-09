@@ -11,7 +11,9 @@
  * il vérifie que `isoToday()` vaut toujours J, sinon échec « minuit franchi pendant l'essai : rejouer ». Limite écrite. Ne s'observent qu'en intégration (horloge du processus principal
  * non injectable, D-142) : les manquées après une correction du passé, le compte limité, les courses entre deux postes et le poste ancien.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
+import { RULE_EVERY_MESSAGE } from '../../src/core/domain/automation-dates';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, type Sandbox } from './app';
 import { cadenceCalendars } from './helpers/cal-l-calendriers';
@@ -25,11 +27,13 @@ interface Item {
   fields: Record<string, unknown>;
 }
 
+/** Garde de minuit : attente maximale de `stableToday()` (10 minutes de marge + 5 secondes). Chaque `test.setTimeout` l'ajoute à son délai propre (relance 1 de CAL-l, R12, ecrans-4). */
+const MIDNIGHT_WAIT = 10 * 60_000 + 5_000;
 /** J, calculé après la garde de minuit. */
 async function stableToday(): Promise<string> {
   const now = new Date();
   const untilMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
-  if (untilMidnight <= 10 * 60_000) await new Promise((r) => setTimeout(r, untilMidnight + 5_000));
+  if (untilMidnight <= MIDNIGHT_WAIT - 5_000) await new Promise((r) => setTimeout(r, untilMidnight + 5_000));
   return isoToday();
 }
 const sameDay = (j: string): void => {
@@ -55,6 +59,26 @@ async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void
   return next;
 }
 
+/** Espion sur le canal du pont, côté processus principal : chaque appel du moteur de rendu y passe (les écritures d'une fenêtre « Annuler » doivent y manquer). */
+async function installSpy(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }, channel) => {
+    const g = globalThis as unknown as { __appels: string[] };
+    g.__appels = [];
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers;
+    const original = handlers.get(channel);
+    if (!original) throw new Error('canal du pont introuvable');
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, payload: { method?: string }) => {
+      g.__appels.push(String(payload?.method));
+      return original(event, payload);
+    });
+  }, IPC_INVOKE_CHANNEL);
+}
+const callsOf = (app: ElectronApplication): Promise<string[]> => app.evaluate(() => (globalThis as unknown as { __appels: string[] }).__appels.slice());
+/** Appels qui écrivent une répétition (carte ou échéance) parmi ceux relevés. */
+const repeatWrites = (calls: string[]): string[] => calls.filter((m) => m === 'automation.saveRepeat' || m === 'automation.setDueRepeat');
+const historySeq = async (page: Page): Promise<number> => (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
+
 async function openAutomations(page: Page): Promise<Locator> {
   await page.getByTestId('kanban-board-menu').click();
   await page.getByRole('menuitem', { name: 'Automatisations…' }).click();
@@ -71,7 +95,7 @@ async function openFiche(page: Page, title: string): Promise<Locator> {
 }
 
 test('carte qui se répète « tous les 2 jours de travail » : quatre unités, ligne, ouverture, première date ; puis « Changer la façon de compter… » en jours du calendrier, bandeau, Journal sans date', async () => {
-  test.setTimeout(480_000);
+  test.setTimeout(480_000 + MIDNIGHT_WAIT);
   const j = await stableToday();
   const [jm3, jm2, jp2, jp3] = [-3, -2, 2, 3].map((n) => addDays(j, n)) as [string, string, string, string];
   void jm2;
@@ -119,6 +143,35 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
 
   /* ---------------------------------------------------------------- Changer la façon de compter, au clavier (dernière carte faite : J) */
   const change = rowAgain.getByTestId('repeat-mode-change');
+
+  /* « Annuler » et Échap n'envoient rien (relance 1, R12, ecrans-5 et couverture-17) : fenêtre ouverte, autre unité et autre nombre, puis fermée — la fenêtre « Automatisations » reste
+     ouverte, la ligne ne change pas, aucune écriture de répétition ne part, l'historique et la liste des automatisations sont identiques, le focus revient au bouton de la ligne. */
+  await installSpy(run.app);
+  const lineBefore = `Tous les 2 jours de travail, à partir du ${fr(jm3)}`;
+  await expect(rowAgain).toContainText(lineBefore);
+  const seqBefore = await historySeq(run.page);
+  const listBefore = JSON.stringify(await api(run.page, 'automation.list', { projectId }));
+  for (const how of ['Annuler', 'Échap'] as const) {
+    await tabUntilFocused(run.page, change);
+    await run.page.keyboard.press('Enter');
+    const opened = dialogOf(run.page, 'repeat-mode-dialog');
+    await expect(opened).toBeVisible();
+    await opened.getByTestId('repeat-mode-unit').selectOption('day');
+    await opened.getByRole('spinbutton').fill('3');
+    await expect(opened).toContainText('Les prochaines dates compteront en jours du calendrier');
+    if (how === 'Annuler') {
+      await tabUntilFocused(run.page, opened.getByRole('button', { name: 'Annuler', exact: true }));
+      await run.page.keyboard.press('Enter');
+    } else await run.page.keyboard.press('Escape');
+    await expect(opened, `fenêtre fermée par ${how}`).toHaveCount(0);
+    await expect(dialog, `« Automatisations » reste ouverte après ${how}`).toBeVisible();
+    await expect(change, `focus rendu au bouton de la ligne après ${how}`).toBeFocused();
+    await expect(rowAgain).toContainText(lineBefore);
+  }
+  expect(repeatWrites(await callsOf(run.app)), 'aucune écriture de répétition après « Annuler » et Échap').toEqual([]);
+  expect(await historySeq(run.page)).toBe(seqBefore);
+  expect(JSON.stringify(await api(run.page, 'automation.list', { projectId }))).toBe(listBefore);
+
   await tabUntilFocused(run.page, change);
   await run.page.keyboard.press('Enter');
   const win = dialogOf(run.page, 'repeat-mode-confirm');
@@ -134,6 +187,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
   await expect(win).toHaveCount(0); // attendre la fermeture de la fenêtre du geste
   await expect(change).toBeFocused(); // le focus revient au bouton de la ligne
   await expect(rowAgain).toContainText(`Tous les 2 jours, à partir du ${fr(jp2)}`);
+  expect(repeatWrites(await callsOf(run.app)), 'un seul saveRepeat, celui de la confirmation').toEqual(['automation.saveRepeat']);
   void jp3;
 
   /* ---------------------------------------------------------------- bandeau du tableau : les dates de l'ancienne façon ne se créent plus */
@@ -166,7 +220,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
 });
 
 test('échéance qui se répète « tous les 2 jours de travail » : la cadence se choisit avant la case ; cocher « Terminé » avance de 2 jours de travail', async () => {
-  test.setTimeout(420_000);
+  test.setTimeout(420_000 + MIDNIGHT_WAIT);
   const j = await stableToday();
   const [jp1, jp4] = [1, 4].map((n) => addDays(j, n)) as [string, string];
   const s = sandbox();
@@ -179,12 +233,24 @@ test('échéance qui se répète « tous les 2 jours de travail » : la cadence 
   const section = await openFiche(page, 'Rapport');
   // La cadence est choisie AVANT de cocher « Répéter l’échéance » ; mêmes data-testid.
   await expect(section.getByTestId('due-repeat-unit').locator('option')).toHaveText(['jours', 'jours de travail', 'semaines', 'mois']);
-  await section.getByTestId('due-repeat-every').fill('2');
-  await section.getByTestId('due-repeat-unit').selectOption('workday');
+  /* Nombre invalide (relance 1, R3) : 0 n'est jamais remplacé par 1 — la case est grisée, la phrase des nombres est dite, aucune série n'est créée. */
+  await installSpy(app);
   const toggle = section.getByTestId('due-repeat-toggle');
+  await section.getByTestId('due-repeat-every').fill('0');
+  await section.getByTestId('due-repeat-unit').selectOption('workday');
+  await expect(toggle).toBeDisabled();
+  await expect(section.getByTestId('due-repeat-every-why')).toHaveText(RULE_EVERY_MESSAGE);
+  await toggle.click({ force: true }).catch(() => undefined); // une case grisée ne se coche pas, même forcée
+  await expect(toggle).not.toBeChecked();
+  expect(repeatWrites(await callsOf(app)), 'aucun setDueRepeat avec un nombre invalide').toEqual([]);
+  expect((await api<{ dueRepeats: unknown[] }>(page, 'automation.list', { projectId })).dueRepeats).toHaveLength(0);
+  await section.getByTestId('due-repeat-every').fill('2');
+  await expect(toggle).toBeEnabled();
+  await expect(section.getByTestId('due-repeat-every-why')).toHaveCount(0);
   await toggle.click();
   await expect(toggle).toBeChecked();
   await expect(section.getByTestId('due-repeat-summary')).toHaveText('Tous les 2 jours de travail');
+  expect(repeatWrites(await callsOf(app))).toEqual(['automation.setDueRepeat']);
   await page.keyboard.press('Escape');
   await expect(section).toHaveCount(0);
 
@@ -198,7 +264,7 @@ test('échéance qui se répète « tous les 2 jours de travail » : la cadence 
 });
 
 test('échéance qui se répète : « Changer la façon de compter… » (jours du calendrier → jours de travail), l’échéance de la carte ne bouge pas, la prochaine avance compte en jours de travail', async () => {
-  test.setTimeout(420_000);
+  test.setTimeout(420_000 + MIDNIGHT_WAIT);
   const j = await stableToday();
   const [jp1, jp4] = [1, 4].map((n) => addDays(j, n)) as [string, string];
   const s = sandbox();
@@ -217,6 +283,44 @@ test('échéance qui se répète : « Changer la façon de compter… » (jours 
   await expect(section.getByTestId('due-repeat-summary')).toHaveText('Tous les 2 jours');
 
   const change = section.getByTestId('due-mode-change');
+
+  /* Carte dont l'échéance a été vidée (relance 1, R2) : le geste est grisé et la phrase dit quoi faire ; l'échéance rendue, il redevient actif. */
+  const needsDate = 'Donnez d’abord une échéance à la carte : la répétition part de cette date.';
+  await expect(change).toBeEnabled();
+  await expect(section).not.toContainText(needsDate);
+  const bilanNow = (await items(page, projectId)).find((i) => i.id === bilan.id)!;
+  const cleared = await api<Item>(page, 'items.update', { id: bilan.id, rev: bilanNow.rev, fields: { echeance: null } });
+  await expect(change).toBeDisabled();
+  await expect(section).toContainText(needsDate);
+  await api(page, 'items.update', { id: bilan.id, rev: cleared.rev, fields: { echeance: jp1 } });
+  await expect(change).toBeEnabled();
+  await expect(section).not.toContainText(needsDate);
+
+  /* « Annuler » et Échap n'envoient rien : fenêtre fermée, la fiche reste ouverte, la série est inchangée, aucun setDueRepeat, focus rendu au bouton. */
+  await installSpy(app);
+  const seqBefore = await historySeq(page);
+  const listBefore = JSON.stringify(await api(page, 'automation.list', { projectId }));
+  for (const how of ['Annuler', 'Échap'] as const) {
+    await tabUntilFocused(page, change);
+    await page.keyboard.press('Enter');
+    const opened = dialogOf(page, 'due-mode-dialog');
+    await expect(opened).toBeVisible();
+    await opened.getByTestId('due-mode-unit').selectOption('workday');
+    await opened.getByRole('spinbutton').fill('3');
+    await expect(opened).toContainText('La prochaine échéance comptera en jours de travail');
+    if (how === 'Annuler') {
+      await tabUntilFocused(page, opened.getByRole('button', { name: 'Annuler', exact: true }));
+      await page.keyboard.press('Enter');
+    } else await page.keyboard.press('Escape');
+    await expect(opened, `fenêtre fermée par ${how}`).toHaveCount(0);
+    await expect(section, `la fiche reste ouverte après ${how}`).toBeVisible();
+    await expect(change, `focus rendu au bouton après ${how}`).toBeFocused();
+    await expect(section.getByTestId('due-repeat-summary')).toHaveText('Tous les 2 jours');
+  }
+  expect(repeatWrites(await callsOf(app)), 'aucune écriture de répétition après « Annuler » et Échap').toEqual([]);
+  expect(await historySeq(page)).toBe(seqBefore);
+  expect(JSON.stringify(await api(page, 'automation.list', { projectId }))).toBe(listBefore);
+
   await tabUntilFocused(page, change);
   await page.keyboard.press('Enter');
   const win = dialogOf(page, 'due-mode-confirm');
@@ -229,6 +333,7 @@ test('échéance qui se répète : « Changer la façon de compter… » (jours 
   await expect(win).toHaveCount(0);
   await expect(change).toBeFocused();
   await expect(section.getByTestId('due-repeat-summary')).toHaveText('Tous les 2 jours de travail');
+  expect(repeatWrites(await callsOf(app)), 'un seul setDueRepeat, celui de la confirmation').toEqual(['automation.setDueRepeat']);
   // L'échéance de la carte reste J+1.
   const kept = (await items(page, projectId)).find((i) => i.id === bilan.id)!;
   expect(kept.fields.echeance).toBe(jp1);
