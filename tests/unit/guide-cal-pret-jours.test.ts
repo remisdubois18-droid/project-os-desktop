@@ -28,8 +28,9 @@ describe('guide 04 : projet emprunté, après CAL-i et la reprise H1', () => {
       '**Projet emprunté** : un projet que l\'on vous a prêté compte avec les jours de travail portés par le prêt (ceux de l\'équipe qui prête et des personnes nommées dans le projet), et avec eux seuls : aucun jour noté sur votre poste n\'y sert, pas même les vôtres (un prêt fait avant cette mise à jour n\'en porte aucun : voir le chapitre 16). Cela vaut pour les règles d\'échéance, les rappels, les messages, les boutons, l\'échéance qui se répète, l\'échéance des cartes qui se répètent, la charge du projet, le planning (en-tête, colonnes et barres) et les écarts des références',
     );
   });
-  it('dit que la charge partagée du portefeuille garde les jours de l’espace', () => {
-    expect(guide04).toContain('la charge partagée du portefeuille garde les jours de votre espace');
+  it('dit que la charge partagée du portefeuille compte un projet emprunté avec les jours portés, la capacité restant celle de l’espace (CAL-l)', () => {
+    expect(guide04).toContain('la charge partagée du portefeuille compte un projet emprunté avec les jours portés par le prêt');
+    expect(guide04).toContain('la capacité partagée et les jours dits sous chaque nom restent ceux de votre espace');
   });
   it('garde la phrase de transition de CAL-h', () => {
     expect(guide04).toContain('la charge, le planning et les écarts des références comptent aussi ces jours ; les autres nombres ne les comptent pas encore');

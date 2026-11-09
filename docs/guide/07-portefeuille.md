@@ -66,4 +66,6 @@ saisie ici, réduite des jours non travaillés de la ressource ; elle est dite d
 qui ne lit pas toutes les personnes ne voit, pour une ressource dont il ne lit aucun élément, que sa capacité saisie ; une ressource sans aucun élément compté
 (capacité saisie seule) ne montre, elle aussi, que sa capacité saisie, quel que soit le compte.
 
+**Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme son onglet « Charge » ; l’écran le dit au bas du tableau (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre espace : ils réduisent la capacité partagée de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre espace ; un prêt fait avant cette mise à jour ne porte aucun jour, et le projet compte alors avec les jours de votre espace (voir le [chapitre 16](16-partage-de-projet.md)).
+
 ![Charge partagée](images/f03-charge-partagee.webp)
