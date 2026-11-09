@@ -520,6 +520,18 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     expect(id).toBeTruthy();
   });
 
+  it('2.11 ter [témoin ; relance 2, Q2, QL-4] « Créer aussi les cartes manquées » avec des jours non lus (compte qui ne lit pas ceux de Claire) : aucune requête `automation.beginRun`, aucune carte', async () => {
+    const w = await world({ templateAssignee: 'Claire' });
+    const id = (await w.save({ unit: 'workday', every: 2 })).cardRepeats[0].id as string;
+    const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
+    const basile = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Basile', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: false, me: 'Basile' }, w.today()) });
+    const s = spy(w.app);
+    const out = await createMissed(s.call, { ctx: basile, repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS, missed: [{ repeatId: id, title: 'Point', dates: ['2026-08-03', '2026-08-05'], older: 0 }] });
+    expect(s.count('automation.beginRun')).toBe(0);
+    expect(out.created).toEqual([]);
+    expect(w.db().all('SELECT id FROM automation_runs')).toEqual([]);
+  });
+
   it('2.11 bis [rouge attendu] modèle sans responsable : les jours de l’équipe suffisent (carte créée par Basile) ; modèle de Basile : ses jours', async () => {
     const w = await world();
     await w.save({ unit: 'workday', every: 2 });
