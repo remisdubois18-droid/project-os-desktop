@@ -882,7 +882,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     return run;
   };
   const cardRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on, paused FROM automation_card_repeats');
-  const dueRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, card_id FROM automation_due_repeats');
+  const dueRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, target_card FROM automation_due_repeats');
   const REALIGN_SAID = /changement\(s\) de la façon de compter refusé\(s\) par le point : la copie reprend l’état du point/;
 
   async function pair(day: string) {
@@ -952,11 +952,56 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     expect(synced.message).toMatch(REALIGN_SAID);
     await settle(x.w);
     const point = dueRows(x.w.p);
-    expect(point).toEqual([{ unit: 'day', every: 2, card_id: next.id }]);
+    expect(point).toEqual([{ unit: 'day', every: 2, target_card: next.id }]);
     expect(dueRows(x.w.a)).toEqual(point);
     expect(dueRows(x.w.n)).toEqual(point);
     const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.setDueRepeat');
     expect(kept).toHaveLength(1);
+  }, 400_000);
+
+  /** Une répétition « tous les 3 jours » avec ses cartes du 03 et du 06, et le changement vers « 2 jours de travail » fait sur A puis reçu au point. */
+  async function changedOnA() {
+    const x = await pair('2026-08-07');
+    const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
+    await settle(x.w);
+    const base = { projectId: x.pid, viewKey: MVIEW, templateId: tpl, column: x.b.one.b.id, dueOffset: null };
+    const id = (await call(x.w.a, 'automation.saveRepeat', { ...base, unit: 'day', every: 3, firstOn: '2026-08-03' })).cardRepeats[0].id as string;
+    for (const on of ['2026-08-03', '2026-08-06']) await call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: on, today: '2026-08-07', station });
+    await settle(x.w);
+    await call(x.w.a, 'automation.saveRepeat', { ...base, id, unit: 'workday', every: 2, firstOn: '2026-08-10', paused: false, modeChangeOn: '2026-08-07' });
+    await sync(x.w.a);
+    return { ...x, id, base };
+  }
+  const text = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT id, method, state, reason, error FROM sync_ops WHERE method LIKE 'automation.%' ORDER BY rowid`));
+  const realignEvents = (a: BackendApp) => a.requireSession().db.all<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realign_required'`).filter((e) => e.data.includes('modeChangesRefused'));
+
+  it('2.28 témoin : un refus (`VALIDATION`) d’une écriture SANS marque ne réaligne pas ; la copie garde son écriture (changement implicite, B met la répétition en pause avec l’ancienne unité)', async () => {
+    const x = await changedOnA();
+    await call(x.w.n, 'automation.saveRepeat', { ...x.base, id: x.id, unit: 'day', every: 3, firstOn: '2026-08-03', paused: true });
+    const run = await x.w.n.call('sync.syncNow');
+    expect(run.ok, JSON.stringify(run)).toBe(true);
+    expect(refusedHere(x.w.n).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
+    expect(text(x.w.n)).toContain(IMPLICIT_CARD.slice(0, 60));
+    expect(run.message).not.toMatch(REALIGN_SAID);
+    expect(realignEvents(x.w.n)).toEqual([]);
+    expect(x.w.n.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key = 'realign_requested'`)).toBeUndefined();
+  }, 400_000);
+
+  it('2.28 témoin : un refus `FORBIDDEN` d’un changement marqué (droit retiré au point) ne passe pas par ce réalignement', async () => {
+    const x = await changedOnA();
+    await settle(x.w);
+    // B change à son tour (revenir aux jours) hors ligne, puis perd son droit sur le projet au point.
+    const repeat = (await call(x.w.n, 'automation.list', { projectId: x.pid })).cardRepeats[0];
+    const preview = previewRepeatModeChange({ repeat, newUnit: 'day', newEvery: 3, today: '2026-08-07', who: null, days: null });
+    if (!preview.ok) throw new Error(preview.sentence);
+    await call(x.w.n, 'automation.saveRepeat', { ...x.base, ...preview.request });
+    await call(x.w.a, 'access.shareProject', { projectId: x.pid, accountId: x.w.nina.id, level: 'none' });
+    await sync(x.w.a);
+    const run = await x.w.n.call('sync.syncNow');
+    expect(run.ok, JSON.stringify(run)).toBe(true);
+    expect(text(x.w.n)).toContain('FORBIDDEN');
+    expect(run.message).not.toMatch(REALIGN_SAID);
+    expect(realignEvents(x.w.n)).toEqual([]);
   }, 400_000);
 });
 

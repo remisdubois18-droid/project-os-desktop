@@ -292,6 +292,19 @@ export function datesDroppedByModeChange(oldRepeat: CardRepeatRule, lastOn: stri
 }
 
 export type StoredRepeatState = 'active' | 'paused' | 'aside';
+/**
+ * Une écriture de répétition porte-t-elle la marque du changement de la façon de compter (relance 1 de CAL-l, R1) ? `automation.saveRepeat` avec `modeChangeOn` (une date)
+ * ou `automation.setDueRepeat` avec `modeChange: true`. Pur et sans exception : des paramètres absents ou illisibles ne sont jamais un changement. Le module de
+ * synchronisation s'en sert pour réaligner un poste dont le changement est refusé définitivement par le point (jamais une autre écriture).
+ */
+export function isModeChangeOperation(method: string, params: unknown): boolean {
+  if (params === null || typeof params !== 'object' || Array.isArray(params)) return false;
+  const p = params as { modeChangeOn?: unknown; modeChange?: unknown };
+  if (method === 'automation.saveRepeat') return typeof p.modeChangeOn === 'string' && p.modeChangeOn !== '';
+  if (method === 'automation.setDueRepeat') return p.modeChange === true;
+  return false;
+}
+
 export type StoredRepeat = { unit: RepeatUnit; state: StoredRepeatState } | 'unreadable' | null;
 export type ModeChangeJudgeInput =
   | { kind: 'card'; stored: StoredRepeat; unit: RepeatUnit; firstOn: string; modeChangeOn: string | null; lastOn: string | null }
