@@ -304,6 +304,23 @@ describe('CAL-l 2.5 à 2.9 — le serveur juge la date avec ses propres jours', 
     for (const d of ['2026-08-03', '2026-08-05', '2026-08-07']) await expect(w.begin(id, d), d).resolves.toMatchObject({ occurrenceOn: d });
   });
 
+  it('2.7 quater [témoin : vert avant et après ; relance 1, R7, cas J1] un poste en retard de DEUX gestes (jours → jours de travail → semaines) : sa modification ordinaire « jours », rejouée au point, est acceptée et réécrit la répétition avec ses valeurs (D-60 (1))', async () => {
+    const w = await world({ day: '2026-08-07' });
+    const id = (await w.save({ unit: 'day', every: 3 })).cardRepeats[0].id as string;
+    await w.begin(id, '2026-08-03');
+    await w.begin(id, '2026-08-06');
+    await w.save({ id, unit: 'workday', every: 2, firstOn: '2026-08-10', paused: false, modeChangeOn: '2026-08-07' });
+    w.day('2026-08-10');
+    await w.begin(id, '2026-08-10');
+    w.day('2026-08-12');
+    await w.save({ id, unit: 'week', every: 1, firstOn: '2026-08-17', paused: false, modeChangeOn: '2026-08-12' });
+    const old = await w.replay('automation.saveRepeat', w.values({ id, unit: 'day', every: 3, firstOn: '2026-08-03' }), 'point');
+    expect(old.ok, JSON.stringify(old)).toBe(true);
+    expect(w.db().all('SELECT unit, every, first_on FROM automation_card_repeats')).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03' }]);
+    // la pause du même poste en retard est acceptée de la même façon
+    expect((await w.replay('automation.saveRepeat', w.values({ id, unit: 'day', every: 3, firstOn: '2026-08-03', paused: true }), 'point')).ok).toBe(true);
+  });
+
   it('2.7 ter [témoin : vert avant et après ; relance 1, R6] absence de l’équipe jusqu’au 31/12/2999 notée le 07 : le serveur accepte les dates déjà venues (le 07, puis les manquées), et refuse celle du 10', async () => {
     const w = await world({ day: '2026-08-10' });
     const id = (await w.save({ unit: 'workday', every: 1 })).cardRepeats[0].id as string;
@@ -836,21 +853,26 @@ describe('CAL-l 2.25 — deux postes et le point (vrais modules)', () => {
   }
   const text = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT id, method, state, reason, error FROM sync_ops WHERE method LIKE 'automation.%' ORDER BY rowid`));
 
-  it('2.25 course 1 [rouge attendu] B, qui n’a pas reçu le changement, met la répétition en pause : refusé au point (« … changée sur un autre poste … ») ; B se réaligne sur la version de A', async () => {
+  it('2.25 course 1 [rouge attendu] B, qui n’a pas reçu le changement, met la répétition en pause : refusé au point (« … changée sur un autre poste … ») ; avec la vraie requête de l’écran (`paused` compris), les trois copies convergent', async () => {
     const x = await pair('2026-08-07');
-    await call(x.w.a, 'automation.saveRepeat', x.values({ unit: 'workday', every: 2, firstOn: '2026-08-10', modeChangeOn: '2026-08-07' }));
+    // Le geste de A, construit par l'aperçu de l'écran sur la ligne que A lit (relance 1, R8) : `paused` y est toujours.
+    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).cardRepeats[0];
+    const days = dueDaysFrom({ calendars: calendarsOf(await call(x.w.a, 'workcal.get')), readsPeople: true, me: 'Camille' }, '2026-08-07')('');
+    const preview = previewRepeatModeChange({ repeat, newUnit: 'workday', newEvery: 2, today: '2026-08-07', who: null, days });
+    if (!preview.ok) throw new Error(preview.sentence);
+    expect(preview.request).toMatchObject({ unit: 'workday', every: 2, firstOn: '2026-08-10', paused: false, modeChangeOn: '2026-08-07' });
+    await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request });
     await sync(x.w.a);
     await call(x.w.n, 'automation.saveRepeat', x.values({ paused: true })); // ancienne unité, sans marque
     await settle(x.w);
     expect(refusedHere(x.w.n).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
     expect(text(x.w.n)).toContain('La façon de compter de cette répétition a été changée sur un autre poste');
     const own = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on, paused FROM automation_card_repeats');
-    // B reçoit le changement de A (unité, nombre, première date). Sa mise en pause, refusée au point, reste appliquée sur son poste : le changement de A ne porte pas `paused`
-    // (valeur absente = inchangée), et le refus du point n'annule pas l'écriture locale (constat, Demande L2).
-    const shape = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on FROM automation_card_repeats');
-    expect(shape(x.w.n)).toEqual(shape(x.w.a));
-    expect(own(x.w.a)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 0 }]);
-    expect(own(x.w.n)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 1 }]);
+    // Le changement de A porte `paused: false` : B le reçoit en entier et sa mise en pause refusée est levée. Les trois copies sont égales (R8 : le « constat » d'une pause restée appliquée ne valait que pour un geste sans `paused`, que l'écran n'envoie jamais ; il reste pour un poste ancien, L4).
+    const expected = [{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 0 }];
+    expect(own(x.w.p)).toEqual(expected);
+    expect(own(x.w.a)).toEqual(expected);
+    expect(own(x.w.n)).toEqual(expected);
   }, 400_000);
 
   it('2.25 course 2 [rouge attendu] B crée la carte du 12 (ancienne façon) ; A, sans l’avoir reçue, change avec la prochaine date 12 : refusé au point (« … a changé entre-temps … »)', async () => {
