@@ -271,6 +271,8 @@ describe('CAL-l 1.11 — bornes, sans exception', () => {
     expect(planWorkdayOpening(wd(1, '2026-08-03'), away, '2026-08-07', '2026-08-10')).toEqual({ ok: false, why: WORKDAY_NONE_MESSAGE });
     // les dates de l’ancienne façon, comptées avant un changement, ne tombent pas non plus
     expect(datesDroppedByModeChange(wd(1, '2026-08-03'), '2026-08-05', '2026-08-10', '2026-08-11', away)).toEqual({ ok: true, dates: ['2026-08-06', '2026-08-07'], older: 0 });
+    // Relance 2, Q4 : rien n'est dû (la suivante est hors bornes) → aucune date perdue, pas la phrase des bornes.
+    expect(datesDroppedByModeChange(wd(1, '2026-08-03'), '2026-08-07', '2026-08-10', '2026-08-11', away)).toEqual({ ok: true, dates: [], older: 0 });
   });
   it('[rouge attendu] échéance 2999-12-31, tous les 1 : { ok: false }, sans exception', () => {
     let a: ReturnType<typeof advanceWorkdayDates> | undefined;
@@ -286,6 +288,10 @@ describe('CAL-l 1.11 — bornes, sans exception', () => {
       p = planWorkdayOpening(wd(1, '2000-01-01'), week(), null, '2999-12-31');
     }).not.toThrow();
     expect(p!.ok).toBe(false);
+    // Relance 2, Q4 : trop de dates reste une raison dite par `datesDroppedByModeChange` (le plan ne se calcule pas).
+    const dropped = datesDroppedByModeChange(wd(1, '2000-01-01'), null, '2999-12-31', '2999-12-31', week());
+    expect(dropped.ok).toBe(false);
+    expect(dropped).toEqual({ ok: false, why: (p as { why: string }).why });
   });
 });
 
