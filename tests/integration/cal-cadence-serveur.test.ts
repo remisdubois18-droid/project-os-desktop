@@ -304,6 +304,15 @@ describe('CAL-l 2.5 à 2.9 — le serveur juge la date avec ses propres jours', 
     for (const d of ['2026-08-03', '2026-08-05', '2026-08-07']) await expect(w.begin(id, d), d).resolves.toMatchObject({ occurrenceOn: d });
   });
 
+  it('2.7 ter [témoin : vert avant et après ; relance 1, R6] absence de l’équipe jusqu’au 31/12/2999 notée le 07 : le serveur accepte les dates déjà venues (le 07, puis les manquées), et refuse celle du 10', async () => {
+    const w = await world({ day: '2026-08-10' });
+    const id = (await w.save({ unit: 'workday', every: 1 })).cardRepeats[0].id as string;
+    await call(w.app, 'workcal.setTeam', { rhythm: null, rhythms: [], closed: [span('2026-08-08', '2999-12-31')], worked: [], alsaceMoselle: false, holidaysOff: [] });
+    await expect(w.begin(id, '2026-08-07')).resolves.toMatchObject({ occurrenceOn: '2026-08-07' });
+    for (const d of ['2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06']) await expect(w.begin(id, d), d).resolves.toMatchObject({ occurrenceOn: d });
+    expect((await refusal(w.begin(id, '2026-08-10'))).message).toBe(NOT_OCCURRENCE);
+  });
+
   it('2.7 bis [rouge attendu] le 07 seul, sans le 03 ni le 05 faits : accepté (k = 2 depuis la première date)', async () => {
     const w = await world({ day: '2026-08-07' });
     const id = (await w.save({ unit: 'workday', every: 2 })).cardRepeats[0].id as string;

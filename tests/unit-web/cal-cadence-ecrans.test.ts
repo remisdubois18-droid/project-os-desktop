@@ -47,11 +47,13 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { AutomationState, CardRepeatRecord, DueRepeatRecord } from '../../src/core/contracts/api/automations';
 import { dueUnreadFor, DUE_DAYS_UNREAD, type DueDaysOf, type DueDaysResult } from '../../src/core/domain/automation-steps';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
-import { DueModeChangeDialog, DueRepeatSection } from '../../src/renderer/features/projects/DueRepeatSection';
+import { WORKDAY_NONE_MESSAGE, RULE_EVERY_MESSAGE } from '../../src/core/domain/automation-dates';
+import { DueModeChangeDialog, DueRepeatSection, dueToggleState } from '../../src/renderer/features/projects/DueRepeatSection';
 import { AutomationRepeatsPanel, RepeatEditor, RepeatModeChangeDialog } from '../../src/renderer/features/projects/views/AutomationRepeatsPanel';
 import * as DM from '../../src/renderer/features/projects/views/automation-due-messages';
 import { planDue } from '../../src/renderer/features/projects/views/automation-due';
@@ -581,5 +583,95 @@ describe('3.14 — « Créer aussi les cartes manquées » après un changement'
     const same = repeat({ unit: 'day', every: 3, firstOn: '2026-08-03', dueOffset: null });
     const { seen } = await run([same]);
     expect(seen.filter((m) => m === 'automation.beginRun')).toHaveLength(1);
+  });
+});
+
+/* ================================================================================================ Relance 1 de CAL-l : R2 à R6 */
+
+describe('relance 1, R2 — « Changer la façon de compter… » de l’échéance quand la carte n’a pas d’échéance', () => {
+  const noDue = (u: AutomationsUi) => renderToStaticMarkup(createElement(DueRepeatSection, { item: dueItem({}), def: def as never, projectId: P, ui: u, writable: true }));
+  const inService = { dueRepeats: [dueRepeat()] };
+  const button = (html: string) => html.match(/<button[^>]*data-testid="due-mode-change"[^>]*>/)?.[0] ?? '';
+  it('R2 [rouge attendu] sans échéance, le bouton est grisé et la phrase « DUE_NEEDS_DATE » est dite ; avec échéance, il est actif', () => {
+    const out = noDue(ui({}, inService));
+    expect(button(out)).toContain('disabled');
+    expect(button(out)).toContain('aria-describedby="card-due-why"');
+    expect(out).toContain(`id="card-due-why"`);
+    expect(out).toContain(DM.DUE_NEEDS_DATE);
+    const withDue = section(ui({}, inService));
+    expect(button(withDue)).not.toContain('disabled');
+    expect(withDue).not.toContain(DM.DUE_NEEDS_DATE);
+  });
+  it('R2 [rouge attendu] sans le droit de régler, la phrase de la date n’est pas dite pour le bouton absent', () => {
+    expect(noDue(ui({ dueSet: false }, inService))).not.toContain('due-mode-change');
+  });
+});
+
+describe('relance 1, R3 — nombre invalide : jamais remplacé en silence par 1', () => {
+  const state = (a: Partial<Parameters<typeof dueToggleState>[0]> = {}) => dueToggleState({ busy: false, canSet: true, hasRepeat: false, due: '2026-08-07', everyValid: true, ...a });
+  it('R3 [rouge attendu] case grisée et phrase des nombres tant que le nombre est invalide, à la création seulement', () => {
+    expect(state()).toEqual({ disabled: false, why: null });
+    expect(state({ everyValid: false })).toEqual({ disabled: true, why: RULE_EVERY_MESSAGE });
+    expect(state({ due: null, everyValid: false })).toEqual({ disabled: true, why: DM.DUE_NEEDS_DATE });
+    // décocher une série en service reste possible, quel que soit le nombre saisi
+    expect(state({ hasRepeat: true, everyValid: false })).toEqual({ disabled: false, why: null });
+    expect(state({ canSet: false })).toEqual({ disabled: true, why: null });
+    expect(state({ busy: true })).toEqual({ disabled: true, why: null });
+  });
+  it('R3 [rouge attendu] à l’écran : la case envoie le nombre saisi, jamais « 1 » à la place', () => {
+    const src = readFileSync('src/renderer/features/projects/DueRepeatSection.tsx', 'utf8');
+    expect(src).not.toMatch(/everyValid \? everyNumber : 1/);
+  });
+});
+
+describe('relance 1, R4 — point final des refus de l’avance (QL-4)', () => {
+  const rule = { unit: unit('workday'), every: 2, anchorDay: 7 };
+  const item = { id: I, typeKey: 'action', fields: { echeance: '2026-08-07' } } as never;
+  it('R4 [rouge attendu] « … ne se lisent pas depuis ce compte. » et « … n’ont pas pu être lus. » avec le point final de la fiche', () => {
+    const limited = dueDaysFrom({ calendars: { team: null, people: [], project: null } as never, readsPeople: false, me: 'Basile' }, '2026-08-07');
+    const l = planDue(ctxOf(limited), item, rule, '2026-08-07');
+    expect(l).toEqual({ ok: false, why: `${dueUnreadFor('Claire')}.` });
+    expect(DM.dueRefused((l as { why: string }).why)).toBe('L’échéance n’a pas avancé : les jours de travail de Claire ne se lisent pas depuis ce compte.');
+    const none = planDue(ctxOf(undefined), item, rule, '2026-08-07');
+    expect(none).toEqual({ ok: false, why: `${DUE_DAYS_UNREAD}.` });
+    expect(DM.dueRefused((none as { why: string }).why)).toBe('L’échéance n’a pas avancé : les jours de travail n’ont pas pu être lus.');
+  });
+  it('R4 [rouge attendu] une lecture qui échoue dit la même phrase, avec son point ; une raison qui a déjà un point n’en prend pas un deuxième', () => {
+    const boom = planDue(ctxOf((() => { throw new Error('x'); }) as never), item, rule, '2026-08-07');
+    expect(boom).toEqual({ ok: false, why: `${DUE_DAYS_UNREAD}.` });
+    const already = planDue(ctxOf((() => ({ ok: false, why: 'Raison déjà finie.' })) as never), item, rule, '2026-08-07');
+    expect(already).toEqual({ ok: false, why: 'Raison déjà finie.' });
+  });
+});
+
+describe('relance 1, R5 — la phrase du mode dans l’échéance qui se répète', () => {
+  it('R5 [rouge attendu] série en jours de travail : la phrase renvoie à « Changer la façon de compter » ; série du calendrier : la phrase inverse ; sans série ou sans droit : aucune', () => {
+    const work = section(ui({}, { dueRepeats: [dueRepeat({ unit: unit('workday') })] }));
+    expect(work).toContain('data-testid="due-repeat-mode"');
+    expect(work).toContain(R.REPEAT_MODE_HELP_WORKDAY.trim());
+    expect(work).not.toContain(R.REPEAT_MODE_HELP_CALENDAR.trim());
+    const cal = section(ui({}, { dueRepeats: [dueRepeat({ unit: 'week' })] }));
+    expect(cal).toContain(R.REPEAT_MODE_HELP_CALENDAR.trim());
+    expect(cal).not.toContain(R.REPEAT_MODE_HELP_WORKDAY.trim());
+    expect(section(ui())).not.toContain('due-repeat-mode');
+    expect(section(ui({}, { dueRepeats: [dueRepeat()] }), false)).not.toContain('due-repeat-mode');
+    noStraightApostrophe(work);
+  });
+});
+
+describe('relance 1, R6 — l’aperçu du geste dit la vraie raison', () => {
+  const away = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: [{ from: '2026-08-08', to: '2999-12-31', part: 'day' as const }], holidays: () => [] });
+  it('R6 [rouge attendu] ancienne façon en jours de travail, absence jusqu’en 2999 et rien de dû : la phrase des bornes, jamais « Les jours de travail n’ont pas pu être lus »', () => {
+    const pv = MC.previewRepeatModeChange!({
+      repeat: repeat({ unit: unit('workday'), every: 1, firstOn: '2026-08-03', lastOn: '2026-08-07' }),
+      newUnit: unit('week'),
+      newEvery: 1,
+      today: '2026-08-10',
+      who: null,
+      days: { ok: true, calendar: away, origin: 'jours de Claire' },
+    });
+    expect(pv.ok).toBe(true);
+    expect(pv.sentences.join(' ')).toContain(WORKDAY_NONE_MESSAGE);
+    expect(pv.sentences.join(' ')).not.toContain('Les jours de travail n’ont pas pu être lus');
   });
 });
