@@ -57,7 +57,7 @@ describe('CAL-d : écran des jours de l’équipe', () => {
   });
   it('CAL-h, à l’intégration : le guide 04 dit que, sans réglage, le samedi et le dimanche sont grisés, et que le planning compte ces jours', () => {
     expect(guide04).not.toContain('plus de samedi ni de dimanche d\'office');
-    expect(guide04).toContain('sans réglage, l\'équipe travaille du lundi au vendredi : le samedi et le dimanche sont donc grisés');
+    expect(guide04).toContain('sans réglage, l\'équipe compte lundi à vendredi hors fériés, jours de départ : le samedi et le dimanche sont donc grisés');
     expect(guide04).not.toContain('le planning et les autres nombres restent comptés en jours du calendrier');
     expect(guide04).toContain('la charge, le planning et les écarts des références comptent aussi ces jours ; les autres nombres ne les comptent pas encore');
   });

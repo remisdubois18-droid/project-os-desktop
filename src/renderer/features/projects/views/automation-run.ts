@@ -42,6 +42,7 @@ import {
   type Step,
 } from '../../../../core/domain/automation-steps';
 import { dueKeyOf } from '../../../../core/domain/automation-dates';
+import { DEPARTURE_DAYS } from '../../../../core/domain/workday-words';
 import { initialFieldValues } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { calendarFor, normalizeName, sameName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
@@ -121,7 +122,8 @@ export interface DueDaysRead {
   me: string;
 }
 
-const originOf = (r: ResolvedCalendar): string => (r.origin === 'person' ? `jours de ${r.person ?? ''}` : r.origin === 'project' ? 'jours du projet' : 'jours de l’équipe');
+const originOf = (r: ResolvedCalendar): string =>
+  r.origin === 'person' ? `jours de ${r.person ?? ''}` : r.origin === 'project' ? 'jours du projet' : r.origin === 'default' ? DEPARTURE_DAYS : 'jours de l’équipe';
 
 /**
  * Jours à compter pour une personne (Q1 : la personne nommée responsable, sinon l'équipe ; chaque jour compté prend le rythme en vigueur ce jour-là, CAL-r). **L'écran ne devine
