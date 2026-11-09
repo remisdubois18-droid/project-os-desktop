@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { dayOfMonth, dueKeyOf, repeatModeOf, REPEAT_EVERY_MAX, REPEAT_UNITS, type RepeatUnit } from '../../../core/domain/automation-dates';
+import { dayOfMonth, dueKeyOf, repeatModeOf, REPEAT_EVERY_MAX, REPEAT_UNITS, RULE_EVERY_MESSAGE, type RepeatUnit } from '../../../core/domain/automation-dates';
 import { templateAssigneeOf } from '../../../core/domain/automation-repeat';
 import type { DueDaysResult } from '../../../core/domain/automation-steps';
 import type { DueRepeatRecord } from '../../../core/contracts/api/automations';
@@ -18,7 +18,7 @@ import { Button, Modal } from '../../components/ui';
 import { DueOccurrencesDialog } from './views/DueOccurrencesDialog';
 import { loadDueDays, type AutomationsUi } from './views/use-automations';
 import { confirmDueModeChange, otherModeUnits, previewDueModeChange, type DueModePreview } from './views/automation-mode-change';
-import { REPEAT_MODE_BUTTON, REPEAT_MODE_CONFIRM, REPEAT_MODE_TITLE, REPEAT_CANCEL } from './views/automation-repeat-messages';
+import { REPEAT_MODE_BUTTON, REPEAT_MODE_CONFIRM, REPEAT_MODE_HELP_CALENDAR, REPEAT_MODE_HELP_WORKDAY, REPEAT_MODE_TITLE, REPEAT_CANCEL } from './views/automation-repeat-messages';
 import {
   DUE_EVERY, DUE_HELP, DUE_NEEDS_DATE, DUE_ONLY_BOARD, DUE_PAUSE, DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE, DUE_REPEAT_LABEL, DUE_RESUME, DUE_SAVE, DUE_SECTION, DUE_UNIT_DAY, DUE_UNIT_MONTH,
   DUE_UNIT_WEEK, DUE_UNIT_WORKDAY, dueEveryText, previousLinkCount,
@@ -93,6 +93,15 @@ export function DueModeChangeDialog({
 }
 import './views/automation.css';
 
+/**
+ * État de la case « Répéter l’échéance » (relance 1 de CAL-l, R3) : à la création, la case est grisée sans échéance et tant que le nombre saisi est invalide
+ * (la phrase des nombres est dite, jamais « 1 » envoyé à la place) ; décocher une série en service reste possible quel que soit le nombre.
+ */
+export function dueToggleState(a: { busy: boolean; canSet: boolean; hasRepeat: boolean; due: string | null; everyValid: boolean }): { disabled: boolean; why: string | null } {
+  const why = a.hasRepeat ? null : a.due === null ? DUE_NEEDS_DATE : !a.everyValid ? RULE_EVERY_MESSAGE : null;
+  return { disabled: a.busy || !a.canSet || why !== null, why };
+}
+
 export function DueRepeatSection({ item, def, projectId, ui, writable }: { item: Item; def: MethodDefinition; projectId: string; ui: AutomationsUi; writable: boolean }) {
   const type = findType(def, item.typeKey);
   const dueKey = dueKeyOf(type);
@@ -133,7 +142,7 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
   // Sans répétition, tout se choisit avant de cocher ; avec une répétition réglée, seules les unités du même mode sont proposées (le geste change la façon de compter).
   const units = repeat ? REPEAT_UNITS.filter((u) => repeatModeOf(u) === repeatModeOf(repeat.unit)) : [...REPEAT_UNITS];
   const openMode = async () => {
-    if (!repeat) return;
+    if (!repeat || due === null) return;
     setBusy(true);
     setError(null);
     try {
@@ -153,8 +162,14 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
     setModeError(null);
     window.setTimeout(() => section.current?.querySelector<HTMLElement>('[data-testid="due-mode-change"]')?.focus(), 0);
   };
+  const toggle = dueToggleState({ busy, canSet, hasRepeat: repeat !== null, due, everyValid });
+  // Sans échéance, la fenêtre du geste ne peut pas s'afficher : elle ne reste jamais « en attente » (relance 1, R2).
+  useEffect(() => {
+    if (mode && (repeat === null || due === null)) setMode(null);
+  }, [mode, repeat, due]);
   const disabledWhy = due === null ? DUE_NEEDS_DATE : null;
   const why = 'card-due-why';
+  const everyWhy = 'card-due-every-why';
 
   return (
     <section ref={section} className="card-automations due-repeat" data-testid="due-repeat" aria-labelledby="due-repeat-title">
@@ -183,7 +198,7 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void save({ unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, !repeat.paused)} data-testid="due-repeat-pause">
                 {repeat.paused ? DUE_RESUME : DUE_PAUSE}
               </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void openMode()} data-testid="due-mode-change">
+              <Button size="sm" variant="ghost" disabled={busy || due === null} aria-describedby={due === null ? why : undefined} onClick={() => void openMode()} data-testid="due-mode-change">
                 {REPEAT_MODE_BUTTON}
               </Button>
             </>
@@ -194,16 +209,29 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
         <input
           type="checkbox"
           checked={repeat !== null}
-          disabled={busy || !canSet || (repeat === null && due === null)}
-          aria-describedby={disabledWhy ? why : undefined}
+          disabled={toggle.disabled}
+          aria-describedby={toggle.why === null ? undefined : toggle.why === DUE_NEEDS_DATE ? why : everyWhy}
           data-testid="due-repeat-toggle"
-          onChange={(e) => void (e.target.checked ? save({ unit, every: everyValid ? everyNumber : 1, anchorDay: anchor }) : save(null))}
+          onChange={(e) => {
+            if (!e.target.checked) void save(null);
+            else if (everyValid) void save({ unit, every: everyNumber, anchorDay: anchor });
+          }}
         />
         <span>{DUE_REPEAT_LABEL}</span>
       </label>
-      {disabledWhy && repeat === null && (
+      {disabledWhy && (repeat === null || canSet) && (
         <p id={why} className="small muted">
           {disabledWhy}
+        </p>
+      )}
+      {toggle.why === RULE_EVERY_MESSAGE && canSet && (
+        <p id={everyWhy} className="small muted" data-testid="due-repeat-every-why">
+          {toggle.why}
+        </p>
+      )}
+      {repeat !== null && canSet && (
+        <p className="small muted" data-testid="due-repeat-mode">
+          {repeatModeOf(repeat.unit) === 'workday' ? REPEAT_MODE_HELP_WORKDAY : REPEAT_MODE_HELP_CALENDAR}
         </p>
       )}
       {repeat !== null && (

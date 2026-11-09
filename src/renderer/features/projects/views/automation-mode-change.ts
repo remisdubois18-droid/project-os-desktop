@@ -7,7 +7,7 @@
 import type { CardRepeatRecord, DueRepeatRecord } from '../../../../core/contracts/api/automations';
 import { REPEAT_EVERY_MAX, RULE_EVERY_MESSAGE, repeatModeOf, type RepeatUnit } from '../../../../core/domain/automation-dates';
 import { datesDroppedByModeChange, MODE_SAME_CARD_MESSAGE, MODE_SAME_DUE_MESSAGE, modeChangeStart, readRepeat } from '../../../../core/domain/automation-repeat';
-import { dueUnreadFor, type DueDaysResult } from '../../../../core/domain/automation-steps';
+import { DUE_DAYS_UNREAD, dueUnreadFor, type DueDaysResult } from '../../../../core/domain/automation-steps';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { isWorkday } from '../../../../core/domain/workdays';
 import { plural } from '../../../components/text';
@@ -88,7 +88,9 @@ export function previewRepeatModeChange(a: { repeat: CardRepeatRecord; newUnit: 
       sentences.push(`Ces dates n’ont pas donné de carte et ne seront plus proposées : ${frDates(dropped.dates)}${dropped.older > 0 ? ` et ${plural(dropped.older, 'autre plus ancienne', 'autres plus anciennes')}` : ''}.`);
       sentences.push(REPEAT_MODE_CREATE_FIRST);
     }
-  } else sentences.push(kind.people !== null ? listUnreadPeople(kind.people) : LIST_UNREAD_DAYS);
+  } else if (dropped.why === DUE_DAYS_UNREAD) sentences.push(kind.people !== null ? listUnreadPeople(kind.people) : LIST_UNREAD_DAYS);
+  // Relance 1, R6 : toute autre raison (bornes, trop de dates) est dite telle quelle, jamais « Les jours de travail n’ont pas pu être lus ».
+  else sentences.push(dropped.why);
   sentences.push(REPEAT_MODE_BANNER_FIRST);
   return {
     ok: true,

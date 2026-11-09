@@ -151,7 +151,8 @@ function pendingWorkdays(r: CardRepeatRule, cal: WorkCalendar, lastDone: string 
   }
   for (;;) {
     const next = nextWorkdayOccurrence(cal, r.every, current);
-    if (next === null) return { why: WORKDAY_NONE_MESSAGE };
+    // Relance 1, R6 : les dates déjà venues se créent même quand la date d’après ne peut pas être comptée ; la phrase des bornes ne reste que si aucune date n’est due.
+    if (next === null) return dates.length > 0 ? { dates } : { why: WORKDAY_NONE_MESSAGE };
     if (next > today) return { dates };
     dates.push(next);
     if (dates.length > WORKDAY_STEPS_MAX) return { why: WORKDAY_TOO_MANY_MESSAGE };
