@@ -39,7 +39,11 @@ const sameDay = (j: string): void => {
 const fr = formatDateFr;
 const items = (page: Page, projectId: string) => api<Item[]>(page, 'items.list', { projectId });
 const banner = (page: Page) => page.getByTestId('automation-open-banner');
-const dialogOf = (page: Page, testid: string): Locator => page.getByRole('dialog').filter({ has: page.getByTestId(testid) });
+// Les fenêtres s'empilent dans le DOM (la fenêtre du geste est dans « Automatisations » ou dans la fiche de la carte) : on la désigne par son nom, jamais par ce qu'elle contient.
+const dialogOf = (page: Page, _testid: string): Locator => page.getByRole('dialog', { name: 'Changer la façon de compter', exact: true });
+/** Une seule date écrite comme le bandeau la dit : « 6 novembre » (le mois en toutes lettres, sans année). */
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const enLettres = (iso: string): string => `${Number(iso.slice(8, 10))} ${MOIS[Number(iso.slice(5, 7)) - 1]}`;
 
 /** Relance l'application : nouvelle session d'écran, donc nouvelle ouverture du tableau. */
 async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void> }) {
@@ -99,7 +103,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
   sameDay(j);
   await expect(banner(run.page)).toContainText('1 carte a été créée à l’ouverture : Point.');
   await expect(banner(run.page)).toContainText(`La date de « Point » (${fr(j)}) est comptée en jours de travail (jours de l’équipe).`);
-  await expect(banner(run.page)).toContainText(`1 date passée n’a pas donné de carte : ${fr(jm3)}.`);
+  await expect(banner(run.page)).toContainText(`1 date passée n’a pas donné de carte : ${enLettres(jm3)}.`);
   const made = (await items(run.page, projectId)).filter((i) => i.title === 'Point');
   expect(made).toHaveLength(1);
   expect(made[0]!.fields.echeance).toBe(j); // « tous les 2 jours » aurait donné J−1
