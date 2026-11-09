@@ -29,7 +29,7 @@ const TEAM_PHRASE =
 const ONLY_RECORDED_NOTE =
   'Pour l’instant, seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance et les répétitions « tous les N jours de travail » (pour les cartes et les éléments dont vous êtes le responsable), la charge (dont vous êtes la ressource) et le planning (les barres dont vous êtes le responsable) : les autres alertes ne les utilisent pas, et les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois » restent comptées en jours du calendrier.';
 const MISE_A_JOUR =
-  'Mettez tous les postes et le point de synchronisation à jour avant de régler une répétition « tous les N jours de travail » ou de changer la façon de compter d’une répétition : un poste resté sur une version ancienne refuse les fichiers de projet des postes à jour et ne rejoint pas l’équipe ; déjà membre, il ne voit ni cette répétition ni ce changement ; s’il modifie ou met en pause cette répétition, ou change le réglage de l’échéance qui se répète de la même carte, le point refuse ce réglage quand il porte l’autre façon de compter que celle enregistrée au point ; si un geste suivant a ramené la répétition dans la façon de compter de l’auteur, sa modification est acceptée et réécrit la répétition avec ses valeurs ; une carte qu’il crée à une date de l’ancienne façon de compter est gardée, une échéance qu’il fait avancer compte encore à l’ancienne façon, et s’il décoche puis recoche « Répéter l’échéance », l’échéance compte de nouveau à l’ancienne façon ; un point resté ancien refuse la répétition et le changement : la répétition « tous les N jours de travail » reste sur le poste qui l’a faite, et le changement revient à l’état du point, son écriture étant gardée dans le dossier de récupération.';
+  'Mettez tous les postes et le point de synchronisation à jour avant de régler une répétition « tous les N jours de travail » ou de changer la façon de compter d’une répétition : un poste resté sur une version ancienne refuse les fichiers de projet des postes à jour et ne rejoint pas l’équipe ; déjà membre, il ne voit ni cette répétition ni ce changement ; s’il modifie ou met en pause cette répétition, ou change le réglage de l’échéance qui se répète de la même carte, le point refuse ce réglage quand il porte l’autre façon de compter que celle enregistrée au point ; si un geste suivant a ramené la répétition dans la façon de compter de l’auteur, sa modification est acceptée et réécrit la répétition avec ses valeurs ; une carte qu’il crée à une date de l’ancienne façon de compter est gardée, une échéance qu’il fait avancer compte encore à l’ancienne façon, et s’il décoche puis recoche « Répéter l’échéance », l’échéance compte de nouveau à l’ancienne façon ; un point resté ancien refuse la répétition et le changement : la répétition « tous les N jours de travail » reste sur le poste qui l’a faite jusqu’au prochain réalignement de ce poste ; un changement de la façon de compter refusé par ce point déclenche ce réalignement à la même synchronisation : la copie reprend l’état du point, et le changement, la répétition neuve et toute autre écriture refusée de ce poste sont gardés dans le dossier de récupération.';
 const RESTENT_CALENDRIER =
   'Les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.';
 
@@ -54,11 +54,24 @@ describe('CAL-l 7.1 — guide 04 : échéance qui se répète et cartes qui se r
       expect(passage).toContain('se choisit à la création');
       expect(passage).toContain('Changer la façon de compter');
       expect(passage).toContain('à partir d\'aujourd\'hui');
+      // Relance 2, Q7 (essais-6) : « sans date » dans les DEUX passages (le Journal ne note jamais une date).
+      expect(passage).toContain('Le Journal note chaque changement, sans date');
     }
     expect(cartes04).toContain('rien de ce qui est fait ne bouge');
     expect(cartes04).toContain('ne sont plus proposées');
     expect(cartes04).toContain('Journal');
     expect(echeance04).toContain('l\'échéance de la carte ne bouge pas');
+  });
+  it('7.1c bis [relance 2, Q3 et Q6] le refus d’un changement par le point : le réalignement est conditionnel et ses effets sont dits (guides 04 et 13)', () => {
+    const c = plat(cartes04);
+    expect(c).toContain('Si ce réalignement aboutit');
+    expect(c).toContain('S\'il n\'aboutit pas, votre copie garde le changement jusqu\'au prochain réalignement, essayé à chaque synchronisation');
+    expect(c).toContain('conflits de valeur encore ouverts sur ce poste sont tranchés en faveur du point');
+    expect(c).not.toContain('votre copie reprend l\'état du point, l\'écran le dit');
+    const g = plat(guide13);
+    expect(g).toContain('reste sur le poste qui l’a faite jusqu’au prochain réalignement de ce poste');
+    expect(g).toContain('la répétition neuve et toute autre écriture refusée de ce poste sont gardés dans le dossier de récupération');
+    expect(g).not.toContain('reste sur le poste qui l’a faite, et le changement revient');
   });
   it('7.1d compte qui ne lit pas les jours de la personne : la carte n’est pas créée, l’écran le dit [rouge attendu]', () => {
     expect(cartes04).toContain('un compte qui lit ces jours la crée');
