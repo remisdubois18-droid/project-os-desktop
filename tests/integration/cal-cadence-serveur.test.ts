@@ -694,9 +694,20 @@ describe('CAL-l 2.14 à 2.16 — bornes, lire n’écrit rien, aucune date d’u
     const workdayAnswers: unknown[] = [];
     for (const d of ['2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06', '2026-08-07']) workdayAnswers.push(await w.begin(wd, d));
     workdayAnswers.push(await refusal(w.begin(wd, '2026-08-02')));
+    // Relance 2, Q7 (essais-9) : des dates réclamées des DEUX côtés de l'absence du 13 (avant : le 12, accepté ; le jour même : refusé ; après : le 14, accepté, et un samedi, refusé).
+    w.day('2026-08-12');
+    workdayAnswers.push(await w.begin(wd, '2026-08-12'));
     w.day('2026-08-13');
     const off = await refusal(w.begin(wd, '2026-08-13'));
     workdayAnswers.push(off);
+    w.day('2026-08-14');
+    workdayAnswers.push(await w.begin(wd, '2026-08-14'));
+    w.day('2026-08-15');
+    const sat = await refusal(w.begin(wd, '2026-08-15'));
+    workdayAnswers.push(sat);
+    expect(sat.message).toBe(NOT_OCCURRENCE);
+    expect(sat.json).not.toContain('2026-08-13'); // ni le jour d'absence...
+    expect(sat.json).not.toContain('2026-08-14'); // ... ni la date suivante attendue
     expect(JSON.stringify(workdayAnswers)).not.toContain('2026-08-13');
     expect(off.message).toBe(NOT_OCCURRENCE);
     expect(JSON.stringify(await w.list())).not.toContain('2026-08-13');
@@ -1134,6 +1145,10 @@ describe('CAL-l 2.25 — deux postes et le point (vrais modules)', () => {
     const begin = (on: string) => call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: on, today: on, station });
     x.set('2026-08-12');
     await expect(call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: '2026-08-11', today: '2026-08-12', station })).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_OCCURRENCE });
+    // Relance 2, Q7 (essais-3) : le 13 serait la suite de la carte du 09 de B (le 11, puis le 13) ; il est refusé parce que la suite part de la première date, le 12 (garde « pas avant la première date » de `isWorkdayOccurrence`) ; le 11, lui, est refusé par la garde « avant la première date ».
+    x.set('2026-08-13');
+    await expect(call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: '2026-08-13', today: '2026-08-13', station })).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_OCCURRENCE });
+    x.set('2026-08-12');
     await expect(begin('2026-08-12')).resolves.toMatchObject({ occurrenceOn: '2026-08-12' });
     x.set('2026-08-14');
     await expect(begin('2026-08-14')).resolves.toMatchObject({ occurrenceOn: '2026-08-14' });
