@@ -3226,8 +3226,8 @@ export class SyncService {
     if (heldContent) parts.push(`${heldContent} opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine synchronisation)`);
     if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
     if (executed) parts.push(`${executed} élément(s) de file exécuté(s)`);
-    // R1 de la relance 1 de CAL-l : le changement refusé n'est pas resté écrit ici ; la copie reprend l'état du point, l'écriture refusée est gardée.
-    if (modeChangesRefused) parts.push(`${modeChangesRefused} changement(s) de la façon de compter refusé(s) par le point : la copie reprend l’état du point, l’écriture refusée est gardée dans le dossier de récupération`);
+    // R1 de la relance 1 de CAL-l : la phrase est décidée plus bas, après le réalignement (relance 2, Q3) ; sa place est gardée ici.
+    const modeSaidAt = modeChangesRefused ? parts.length : -1;
     // Revue LK6-b2 : les opérations passées « ancien nœud » par cette synchronisation sont dites.
     if (retired) parts.push(`${retired} saisie(s) sous un autre nœud, gardée(s) ici (à renvoyer depuis le journal)`);
     if (waiting) {
@@ -3271,7 +3271,18 @@ export class SyncService {
         parts.push(`réalignement interrompu : ${PosError.is(e) ? e.message : 'erreur interne'} — la copie précédente est conservée`);
       }
     }
-    if (scopeDrift) parts.push('portée de la copie différente de celle que le compte lit au point : réalignement de la copie requis');
+    // Relance 2, Q3 : « la copie reprend l'état du point » n'est dit que si le réalignement de ce cycle a abouti ; sinon la copie garde encore le changement.
+    if (modeSaidAt >= 0) {
+      parts.splice(
+        modeSaidAt,
+        0,
+        realigned === true
+          ? `${modeChangesRefused} changement(s) de la façon de compter refusé(s) par le point : la copie reprend l’état du point, l’écriture refusée est gardée dans le dossier de récupération`
+          : `${modeChangesRefused} changement(s) de la façon de compter refusé(s) par le point : ce poste garde encore le changement refusé ; la copie reprendra l’état du point au prochain réalignement réussi (essayé à chaque synchronisation), et l’écriture refusée ira alors au dossier de récupération`,
+      );
+    }
+    // Un réalignement demandé par ce seul refus (aucun signal de portée du point) est déjà dit ci-dessus : pas de seconde phrase, fausse ici, sur la portée.
+    if (scopeDrift && !(modeChangesRefused && !this.openScopeChange())) parts.push('portée de la copie différente de celle que le compte lit au point : réalignement de la copie requis');
     return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq, ...(scopeDrift ? { needsRealign: true } : {}), ...(realigned === undefined ? {} : { realigned }), ...(recovered === undefined ? {} : { recovered }) };
   }
 
