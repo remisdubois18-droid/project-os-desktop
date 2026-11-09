@@ -881,10 +881,12 @@ describe('CAL-l 2.25 — deux postes et le point (vrais modules)', () => {
     await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: '2026-08-12', today: '2026-08-12', station });
     await call(x.w.a, 'automation.saveRepeat', x.values({ unit: 'workday', every: 2, firstOn: '2026-08-12', modeChangeOn: '2026-08-12' }));
     await sync(x.w.n);
-    await sync(x.w.a);
+    // Relance 1, R1 : le refus du point réaligne A (voir 2.28) ; sa copie reprend « jours » au lieu de garder l'écriture refusée.
+    expect((await x.w.a.call('sync.syncNow')).realigned).toBe(true);
     await settle(x.w);
     expect(text(x.w.a)).toContain('La répétition a changé entre-temps (une carte a été faite)');
     expect(x.w.p.requireSession().db.all('SELECT unit FROM automation_card_repeats')).toEqual([{ unit: 'day' }]);
+    expect(x.w.a.requireSession().db.all('SELECT unit FROM automation_card_repeats')).toEqual([{ unit: 'day' }]);
   }, 400_000);
 
   it('2.25 course 3 (limite L2) [rouge attendu] B a créé au point une carte du 09, antérieure au geste de A : le changement de A est accepté et la suite part de sa prochaine date', async () => {
