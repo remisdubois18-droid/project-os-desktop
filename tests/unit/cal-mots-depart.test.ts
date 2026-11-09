@@ -14,6 +14,10 @@ import { dueText } from '../../src/core/domain/relay-text';
 import { dueCountedNote } from '../../src/core/domain/automation-steps';
 import { WORKLOAD_DAYS_TEXT, distributeLoad, workloadDaysLabel } from '../../src/core/finance/workload';
 import { createWorkCalendar, addWorkdays, countWorkdays, isWorkday } from '../../src/core/domain/workdays';
+import type { FieldValues, Item } from '../../src/core/contracts/entities';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { computeWorkloadDetailed, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
+import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 
 const RACINE = new URL('../../', import.meta.url);
 const lire = (chemin: string) => readFileSync(new URL(chemin, RACINE), 'utf8').replace(/\r\n/g, '\n');
@@ -67,8 +71,8 @@ describe('CAL-l 6 — mots du calendrier de départ', () => {
       expect(texte, chemin).toContain('DEPARTURE_DAYS');
       expect(texte, chemin).toMatch(/from '[^']*workday-words'/);
     }
-    const planning = lire('src/renderer/features/projects/views/timeline-messages.ts');
-    expect(planning).toContain('Jours non travaillés : ceux de l’équipe (');
+    // Les valeurs rendues de `daysSentence` et `barOrigin` sont vérifiées mot pour mot par `tests/unit-web/cal-planning-ecrans.test.ts` (:107 et :114) :
+    // on ne lit pas ici de littéral du code source, qui imposerait une forme d'écriture (relance 1, R12, mots-guides-2).
     // `originOf` (boutons, cartes et échéance qui se répètent) ne dit plus « jours de l’équipe » pour le départ.
     const run = lire('src/renderer/features/projects/views/automation-run.ts');
     expect(run).toMatch(/default[^\n]*DEPARTURE_DAYS|DEPARTURE_DAYS[^\n]*default/);
@@ -103,6 +107,24 @@ describe('CAL-l 6 — mots du calendrier de départ', () => {
     expect(dueText({ state: 'today', days: 0, counted: 'workdays' }, '2026-08-07')).toBe('À rendre aujourd’hui');
   });
 
+  it('6.4 bis aucun calcul ne change par le calendrier de départ, qui traverse le férié du mercredi 11 novembre 2026 [témoin : vert avant et après]', () => {
+    // Sans calendrier passé : jours de départ (lundi à vendredi hors fériés). Du lundi 9 au dimanche 22 : 4 jours la première semaine (9, 10, 12, 13), 5 la seconde.
+    expect([...distributeLoad('week', 9, '2026-11-09', '2026-11-22').values()]).toEqual([4, 5]);
+    // Charge sans `days` : la ligne dit « départ », les cellules suivent le même calendrier (4 et 5).
+    const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.mots-depart', version: '1.0.0' });
+    const item = {
+      id: 'id-1', projectId: 'p', typeKey: 'action', ref: 'A-1', title: 'Élément', state: 'a_faire',
+      fields: { responsable: 'Claire', charge: 9, debut: '2026-11-09', echeance: '2026-11-22' } as FieldValues,
+      provenance: { kind: 'manual' }, rev: 1, createdAt: '2026-01-01T00:00:00Z', createdBy: 't', updatedAt: '2026-01-01T00:00:00Z', updatedBy: 't', deletedAt: null,
+    } as unknown as Item;
+    const { summary } = computeWorkloadDetailed(def, resolveFinanceConfig(def), [item], {});
+    const ligne = summary.resources.find((r) => r.resource === 'Claire')!;
+    expect(ligne.days).toEqual({ origin: 'default', person: null });
+    expect(ligne.cells.map((c) => [c.period, c.load])).toEqual([['2026-11-09', 4], ['2026-11-16', 5]]);
+    // Le mot du départ ne change aucun nombre : un retard de 2 jours reste « 2 jours de travail ».
+    expect(dueText({ state: 'overdue', days: 2, counted: 'workdays', origin: 'default' }, null)).toBe(`En retard de 2 jours de travail (${FORMULE})`);
+  });
+
   it('6.5 les phrases gardées le sont mot pour mot [témoin : vert avant et après]', () => {
     // Réglage de départ dit en toutes lettres (fériés de métropole compris).
     expect(lire('src/renderer/features/workdays/workdays-messages.ts')).toContain(
@@ -135,7 +157,9 @@ describe('CAL-l 6 — mots du calendrier de départ', () => {
     expect(guide('07-portefeuille.md')).toContain('« lundi à vendredi hors fériés, jours de départ »');
     const g13 = guide('13-comptes-equipe.md');
     expect(g13).toContain('Sans réglage, l’application compte lundi à vendredi hors fériés, jours de départ.');
-    // La puce des fériés de métropole reste telle quelle.
-    expect(g13).toContain('**Jours fériés**');
+    // La puce des fériés de métropole reste telle quelle, en entier (QL-6 : la formule n'y entre pas).
+    expect(g13.replace(/\s+/g, ' ')).toContain(
+      '- **Jours fériés** : les fériés légaux de métropole sont proposés d’office et comptés comme non travaillés ; décochez un férié pour le travailler une année donnée. La case **Alsace-Moselle** ajoute le Vendredi saint et le 26 décembre. Les fériés d’outre-mer et les jours propres à votre structure se notent comme des fermetures.',
+    );
   });
 });
