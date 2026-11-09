@@ -529,7 +529,9 @@ describe('CAL-l 2.14 à 2.16 — bornes, lire n’écrit rien, aucune date d’u
 
   it('2.14 bis [rouge attendu] une suite qui atteint 2999 : aucune exception, un refus net (jamais une erreur interne)', async () => {
     const w = await world({ day: '2999-12-31' });
-    const id = (await w.save({ unit: 'workday', every: 2, firstOn: '2999-12-29' })).cardRepeats[0].id as string;
+    // Le lundi 2999-12-30 : N = 2 jours de travail n'existent plus avant 3000 ; le mardi 31 n'est donc pas une date de la suite. (Le 29 est un dimanche : la première
+    // date y serait gardée, et le mardi 31, 2 jours de travail après elle, serait une vraie date.)
+    const id = (await w.save({ unit: 'workday', every: 2, firstOn: '2999-12-30' })).cardRepeats[0].id as string;
     const r = await refusal(w.begin(id, '2999-12-31'));
     expect(r.code).not.toBe('INTERNAL');
     expect(r.message).toBe(NOT_OCCURRENCE);
@@ -904,13 +906,12 @@ describe('CAL-l 2.26 — poste ancien (R-ANCIEN)', () => {
     await call(w.a, 'automation.saveRepeat', { projectId: pid, id, viewKey: MVIEW, templateId: tpl, column: b.one.b.id, unit: 'workday', every: 2, firstOn: '2026-08-10', dueOffset: null, modeChangeOn: '2026-08-07' });
     await call(w.a, 'automation.setDueRepeat', { projectId: pid, itemId: card.id, rule: { unit: 'workday', every: 2, anchorDay: 1 }, modeChange: true });
     await w.a.call('items.create', { projectId: pid, typeKey: 'action', title: 'Après les refus', fields: {} });
-    await sync(w.n); // sans le contrat ancien : poussé et tiré normalement
+    await sync(w.a); // poussé sous le contrat d'aujourd'hui : le point accepte les opérations de A
     const saved = { save: API_PARAM_SCHEMAS['automation.saveRepeat'], due: API_PARAM_SCHEMAS['automation.setDueRepeat'] };
     try {
       (API_PARAM_SCHEMAS as Record<string, unknown>)['automation.saveRepeat'] = OLD_SAVE_REPEAT;
       (API_PARAM_SCHEMAS as Record<string, unknown>)['automation.setDueRepeat'] = OLD_SET_DUE_REPEAT;
-      await sync(w.a);
-      await sync(w.n);
+      await sync(w.n); // seul le récepteur B tire sous le contrat ancien
     } finally {
       (API_PARAM_SCHEMAS as Record<string, unknown>)['automation.saveRepeat'] = saved.save;
       (API_PARAM_SCHEMAS as Record<string, unknown>)['automation.setDueRepeat'] = saved.due;
