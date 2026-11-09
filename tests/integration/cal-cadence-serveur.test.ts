@@ -16,6 +16,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { PosError } from '../../src/core/contracts/errors';
+import { SyncService } from '../../src/backend/modules/sync/service';
 import { collectProject, commonStateTables } from '../../src/backend/modules/projectfile/select';
 import { automationsMigrations } from '../../src/backend/modules/automations/migrations';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
@@ -1301,6 +1303,43 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     expect(kept).toHaveLength(1); // le seul geste refusé
     await settle(x.w);
     expect(x.w.p.requireSession().db.get<{ paused: number }>('SELECT paused FROM automation_card_repeats WHERE id = ?', x.other)?.paused).toBe(1);
+  }, 400_000);
+
+  it('2.28 Q3 [rouge attendu ; relance 2, r1-4] le réalignement échoue (point injoignable pour l’état réduit) : la synchronisation ne promet PAS « la copie reprend l’état du point » ; elle dit que le poste garde le changement jusqu’au réalignement, essayé à chaque synchronisation, et que l’écriture refusée ira alors au dossier ; aucune phrase de portée', async () => {
+    const x = await pair('2026-08-07');
+    const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
+    await settle(x.w);
+    const id = (await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, templateId: tpl, column: x.b.one.b.id, unit: 'day', every: 3, firstOn: '2026-08-03', dueOffset: null })).cardRepeats[0].id as string;
+    for (const on of ['2026-08-03', '2026-08-06']) await call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: on, today: '2026-08-07', station });
+    await settle(x.w);
+    x.set('2026-08-12');
+    await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-12', today: '2026-08-12', station });
+    await sync(x.w.n);
+    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).cardRepeats[0];
+    const preview = previewRepeatModeChange({ repeat, newUnit: 'workday', newEvery: 2, today: '2026-08-12', who: null, days: await readDays(x.w.a, '2026-08-12') });
+    if (!preview.ok) throw new Error(preview.sentence);
+    await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request });
+    const down = vi.spyOn(SyncService.prototype, 'fetchReducedSnapshot').mockRejectedValue(new PosError('UNSUPPORTED', 'Point injoignable (essai).'));
+    let run: Awaited<ReturnType<typeof syncRealigned>>;
+    try {
+      run = await syncRealigned(x.w.a);
+    } finally {
+      down.mockRestore();
+    }
+    expect(run.realigned).toBe(false);
+    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
+    expect(run.message).not.toMatch(REALIGN_SAID);
+    expect(run.message).not.toContain('la copie reprend l’état du point');
+    expect(run.message).not.toContain('portée de la copie différente');
+    expect(run.message).toContain('1 changement(s) de la façon de compter refusé(s) par le point : ce poste garde encore le changement refusé');
+    expect(run.message).toContain('essayé à chaque synchronisation');
+    expect(run.message).toContain('dossier de récupération');
+    expect(cardRows(x.w.a)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-12', paused: 0 }]); // la copie garde encore le changement : c'est ce que la phrase dit
+    // La synchronisation suivante, point rétabli : le réalignement aboutit et la phrase d'alors est celle d'un réalignement réussi.
+    const later = await syncRealigned(x.w.a);
+    expect(later.realigned).toBe(true);
+    expect(cardRows(x.w.a)).toEqual(cardRows(x.w.p));
+    expect((await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat')).toHaveLength(1);
   }, 400_000);
 
   it('2.28 A2 témoin : la même pause, gardée par CLOCK, quand le point ACCEPTE le geste (aucun refus) : rien n’est versé au dossier, la pause s’applique', async () => {
