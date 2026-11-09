@@ -160,6 +160,13 @@ describe('CAL-l 4.6 : guides de la charge partagée d’un projet emprunté', ()
     expect(g07).toContain('la capacité partagée de chaque période');
   });
 
+  it('guide 07, « Charge partagée » (relance 1, R10) : la phrase est dans « Règles de calcul », et un prêt plus ancien est situé par la mise à jour qui fait voyager les jours [rouge attendu]', () => {
+    expect(g07).toContain('l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »)');
+    expect(g07).not.toContain('au bas du tableau');
+    expect(g07).toContain('un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour');
+    expect(g07).not.toContain('un prêt fait avant cette mise à jour');
+  });
+
   it('guide 16, puce « La charge partagée (portefeuille) » : plus de « pas avec ceux d’un prêt », la charge du projet emprunté compte avec les jours portés [rouge attendu]', () => {
     const debut = g16.indexOf('**La charge partagée (portefeuille)**');
     expect(debut).toBeGreaterThanOrEqual(0);

@@ -5,7 +5,7 @@
  * pas importés : leurs phrases sont lues dans le texte source. L'essai lit les guides tels quels. Apostrophe ’ (U+2019) pour les phrases de l'application.
  * Chaque essai neuf est marqué [rouge attendu] ou [témoin : vert avant et après].
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const RACINE = new URL('../../', import.meta.url);
@@ -28,7 +28,7 @@ const TEAM_PHRASE =
 const ONLY_RECORDED_NOTE =
   'Pour l’instant, seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance et les répétitions « tous les N jours de travail » (pour les cartes et les éléments dont vous êtes le responsable), la charge (dont vous êtes la ressource) et le planning (les barres dont vous êtes le responsable) : les autres alertes ne les utilisent pas, et les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois » restent comptées en jours du calendrier.';
 const MISE_A_JOUR =
-  'Mettez tous les postes et le point de synchronisation à jour avant de régler une répétition « tous les N jours de travail » ou de changer la façon de compter d’une répétition : un poste resté sur une version ancienne refuse les fichiers de projet des postes à jour et ne rejoint pas l’équipe ; déjà membre, il ne voit ni cette répétition ni ce changement ; s’il modifie ou met en pause cette répétition, ou change le réglage de l’échéance qui se répète de la même carte, le point refuse ce réglage ; mais une carte qu’il crée à une date de l’ancienne façon de compter est gardée, une échéance qu’il fait avancer compte encore à l’ancienne façon, et s’il décoche puis recoche « Répéter l’échéance », l’échéance compte de nouveau à l’ancienne façon ; un point resté ancien refuse la répétition et le changement, qui restent alors sur le poste qui les a faits.';
+  'Mettez tous les postes et le point de synchronisation à jour avant de régler une répétition « tous les N jours de travail » ou de changer la façon de compter d’une répétition : un poste resté sur une version ancienne refuse les fichiers de projet des postes à jour et ne rejoint pas l’équipe ; déjà membre, il ne voit ni cette répétition ni ce changement ; s’il modifie ou met en pause cette répétition, ou change le réglage de l’échéance qui se répète de la même carte, le point refuse ce réglage quand il porte l’autre façon de compter que celle enregistrée au point ; si un geste suivant a ramené la répétition dans la façon de compter de l’auteur, sa modification est acceptée et réécrit la répétition avec ses valeurs ; une carte qu’il crée à une date de l’ancienne façon de compter est gardée, une échéance qu’il fait avancer compte encore à l’ancienne façon, et s’il décoche puis recoche « Répéter l’échéance », l’échéance compte de nouveau à l’ancienne façon ; un point resté ancien refuse la répétition et le changement : la répétition « tous les N jours de travail » reste sur le poste qui l’a faite, et le changement revient à l’état du point, son écriture étant gardée dans le dossier de récupération.';
 const RESTENT_CALENDRIER =
   'Les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.';
 
@@ -122,5 +122,36 @@ describe('CAL-l 7.4 — aucune clé technique dans les passages écrits', () => 
       expect(p).not.toContain('`');
       expect(p).not.toMatch(/automation\.|saveRepeat|setDueRepeat|modeChange|workday\b|beginRun|workcal\./);
     }
+  });
+});
+
+describe('CAL-l relance 1, R7, R10 — promesses corrigées et balayage de tous les guides', () => {
+  const guides = readdirSync(new URL('docs/guide/', RACINE)).filter((f) => f.endsWith('.md'));
+  const tous = guides.map((f) => [f, lire(`docs/guide/${f}`)] as const);
+  const guide16 = lire('docs/guide/16-partage-de-projet.md');
+  it('R7 le refus du point est promis pour l’autre façon de compter seulement ; deux gestes de retard : la modification est acceptée et réécrit la répétition [rouge attendu]', () => {
+    expect(plat(guide13)).toContain(MISE_A_JOUR);
+    expect(cartes04).toContain('le point refuse ce réglage quand il porte l’autre façon de compter que celle enregistrée au point');
+    expect(cartes04).toContain('sa modification est acceptée et réécrit la répétition avec ses valeurs');
+    expect(cartes04).not.toContain('Un poste qui n\'a pas reçu le changement et modifie la répétition est refusé au point, avec une phrase qui dit de la rouvrir.');
+  });
+  it('R10 guide 16 : la puce de l’échéance d’un prêt ne dit plus que la cadence des répétitions reste en jours du calendrier [rouge attendu]', () => {
+    expect(plat(guide16)).toContain('Les répétitions « tous les N jours de travail » d’un projet emprunté comptent avec les jours portés par le prêt ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent en jours du calendrier.');
+  });
+  it('R10 guide 04 : la liste des réglages de la fenêtre nomme les quatre cadences [rouge attendu]', () => {
+    expect(cartes04).toContain('« tous les N jours, jours de travail, semaines ou mois », la **première date**');
+    expect(cartes04).toContain('« Tous les N jours, semaines ou mois » compte en jours du calendrier');
+  });
+  it('R10 balayage de tout docs/guide : aucune phrase devenue fausse ne reste [rouge attendu]', () => {
+    const fausses = [
+      'La cadence des cartes qui se répètent et celle de l’échéance qui se répète restent en jours du calendrier',
+      'seule la cadence des cartes qui se répètent reste en jours du calendrier',
+      '« tous les N jours, semaines ou mois », la **première date**',
+      'au bas du tableau',
+      'un prêt fait avant cette mise à jour ne porte aucun jour',
+      'avec une phrase qui dit de la rouvrir.',
+      'qui restent alors sur le poste qui les a faits',
+    ];
+    for (const [f, texte] of tous) for (const fausse of fausses) expect(plat(texte), `${f} : « ${fausse} »`).not.toContain(fausse);
   });
 });
