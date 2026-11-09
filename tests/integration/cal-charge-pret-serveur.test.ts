@@ -9,9 +9,10 @@
  * jours de l'espace de Marie (lundi à vendredi) : 5 et 5 ; jours du calendrier : 7,5 et 2,5.
  */
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
+import * as workcalRead from '../../src/backend/modules/workcal/read';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { call, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
@@ -20,6 +21,7 @@ import { pathIn, setDay, sql, takeAt } from './f3-retour-montage';
 let kit: RelayKit | undefined;
 let env: TestEnv | undefined;
 afterEach(() => {
+  vi.restoreAllMocks();
   kit?.env.cleanup();
   kit = undefined;
   env?.cleanup();
@@ -72,6 +74,27 @@ describe('CAL-l 5 : charge partagée d’un projet emprunté (serveur)', () => {
     expect(explained(w)).toEqual([PHRASE_CARRIED]);
     // Les jours dits sous le nom sont ceux de l'espace de Marie (rien de réglé chez elle), pas les jours portés.
     expect(claireOf(w).days).toEqual({ origin: 'default', person: null });
+  });
+
+  it('5.1b QL-5 hors du cas dégénéré : Marie note Claire absente les 13 et 14 août et saisit une capacité ; la charge du projet emprunté reste celle des jours portés (10 et 0, jamais celle de Marie), la capacité et les jours dits sont ceux de l’espace de Marie [rouge attendu]', async () => {
+    kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
+    await lentToMarie();
+    const marie = K().marie.app;
+    await call(marie, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2026-08-13', '2026-08-14')], worked: [] });
+    await call(marie, 'portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 5 });
+    const onglet = await ONGLET(K().marie);
+    expect(ongletCells(onglet)).toEqual([['2026-08-03', 10], ['2026-08-10', 0]]);
+    const w = await shared(K().marie);
+    // Charge : les jours portés et eux seuls (ni l'absence notée par Marie, ni ses jours) ; cellule à cellule comme l'onglet.
+    expect(cellsOf(w)).toEqual([['2026-08-03', 10], ['2026-08-10', 0]]);
+    expect(cellsOf(w)).toEqual(ongletCells(onglet));
+    // Capacité : celle de l'espace de Marie, réduite de ses deux jours d'absence (3 sur 5 la semaine du 10) ; la semaine du 3, période pleine : pas de capacité de cellule.
+    expect(claireOf(w).capacity).toBe(5);
+    expect(claireOf(w).cells[0].capacity).toBeUndefined();
+    expect(claireOf(w).cells[1].capacity).toBe(3);
+    // Jours dits sous le nom : la personne de l'espace de Marie.
+    expect(claireOf(w).days).toEqual({ origin: 'person', person: 'Claire' });
+    expect(explained(w)).toEqual([PHRASE_CARRIED]);
   });
 
   it('5.2 chez Paul, ses jours : mêmes cellules, aucune phrase de projet emprunté [témoin : vert avant et après]', async () => {
@@ -147,6 +170,30 @@ describe('CAL-l 5 : charge partagée d’un projet emprunté (serveur)', () => {
     await shared(K().marie, true);
     expect(spaceFingerprint(dbOf(K().marie))).toBe(before);
   });
+
+  it('5.9 bornes de lecture, sans mesure de temps : deux projets prêtés et un projet propre → une lecture commune + une par projet prêté, un `carriedStateOf` par projet vu [rouge attendu]', async () => {
+    kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
+    await lentToMarie();
+    // Un second projet prêté par Paul, et un projet propre à Marie.
+    const second = await call(K().paul.app, 'projects.create', { name: 'Archives', methodKey: 'exemple.demenagement' });
+    await call(K().paul.app, 'items.create', { projectId: second.id, typeKey: 'action', title: 'Trier', fields: { responsable: 'Claire', debut: '2026-08-07', echeance: '2026-08-10', charge: 4 } });
+    const gift2 = await call(K().paul.app, 'projectfile.give', { projectId: second.id, plain: true, to: 'Marie', until: '2026-11-20' });
+    await takeAt(pathIn(K(), gift2), K().marie);
+    const own = await call(K().marie.app, 'projects.create', { name: 'Chez Marie', methodKey: 'exemple.demenagement' });
+    await call(K().marie.app, 'items.create', { projectId: own.id, typeKey: 'action', title: 'Cloisons de Marie', fields: { responsable: 'Claire', debut: '2026-08-07', echeance: '2026-08-10', charge: 10 } });
+    const calendars = vi.spyOn(workcalRead, 'readCalendars');
+    const states = vi.spyOn(workcalRead, 'carriedStateOf');
+    const w = await shared(K().marie);
+    // Les trois projets sont vus et comptés (le compte n'est pas vide par accident).
+    expect(claireOf(w).byProject.map((b: any) => b.projectName).sort()).toEqual(['Archives', 'Chez Marie', NAME]);
+    const withProject = calendars.mock.calls.filter((c) => (c[1] as { projectId?: string } | undefined)?.projectId !== undefined);
+    const common = calendars.mock.calls.filter((c) => (c[1] as { projectId?: string } | undefined)?.projectId === undefined);
+    // Une lecture commune pour l'appel ; une de plus par projet tenu par un prêt (jamais pour le projet propre) ; un `carriedStateOf` par projet vu.
+    expect(common).toHaveLength(1);
+    expect(withProject.map((c) => (c[1] as { projectId: string }).projectId).sort()).toEqual([P(), second.id].sort());
+    expect(calendars).toHaveBeenCalledTimes(3);
+    expect(states.mock.calls.map((c) => c[1]).sort()).toEqual([P(), second.id, own.id].sort());
+  });
 });
 
 /* ------------------------------------------------------------------------------------------------------ 5.7 : en équipe, la copie ne sert jamais */
@@ -155,6 +202,7 @@ const WS = { kind: 'workspace' } as const;
 const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
 const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
 const readProject = (projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'project', projectId } });
+const readObject = (objectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'object', objectId } });
 
 async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[]) {
   await app.call('access.selectAccount', { accountId: ownerId });
@@ -166,7 +214,7 @@ async function member(app: BackendApp, ownerId: string, name: string, permission
 }
 
 describe('CAL-l 5.7 : en équipe, une copie restée en base ne sert jamais', () => {
-  it('5.7 réponse identique avec ou sans la copie (copie forgée : Claire absente toute la semaine du 10 mars 2031), pour l’administrateur et pour un lecteur partiel [témoin : vert avant et après]', async () => {
+  it('5.7 réponse identique avec ou sans la copie (copie forgée : Claire absente toute la semaine du 10 mars 2031), pour l’administrateur, pour un lecteur de tout Beta et pour un lecteur d’un seul objet qui passe par le recalcul du filtre [témoin : vert avant et après]', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
@@ -174,7 +222,9 @@ describe('CAL-l 5.7 : en équipe, une copie restée en base ne sert jamais', () 
     const alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id as string;
     const beta = (await app.call('projects.create', { name: 'Beta', methodKey: 'exemple.simple_pilotage' })).id as string;
     // Claire : 6 j du vendredi 7 au mardi 11 mars 2031 dans Beta (vendredi, lundi, mardi : 2 et 4), absente les 13 et 14 mars dans l'espace.
-    await app.call('items.create', { projectId: beta, typeKey: 'action', title: 'Cloisons', fields: { responsable: 'Claire', charge: 6, debut: '2031-03-07', echeance: '2031-03-11' } });
+    const cloisons = (await app.call('items.create', { projectId: beta, typeKey: 'action', title: 'Cloisons', fields: { responsable: 'Claire', charge: 6, debut: '2031-03-07', echeance: '2031-03-11' } })).id as string;
+    // Un second élément de Claire dans Beta, que le lecteur d’un seul objet ne lit pas : 5 j du lundi 10 au vendredi 14 mars (semaine du 10 : 4 + 5 = 9 pour qui lit tout, 4 pour qui ne lit que « Cloisons »).
+    await app.call('items.create', { projectId: beta, typeKey: 'action', title: 'Cachée', fields: { responsable: 'Claire', charge: 5, debut: '2031-03-10', echeance: '2031-03-14' } });
     await app.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Étude', fields: { responsable: 'Eva', charge: 1, echeance: '2031-03-12' } });
     await app.call('workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2031-03-13', '2031-03-14')], worked: [] });
     const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
@@ -187,13 +237,21 @@ describe('CAL-l 5.7 : en équipe, une copie restée en base ne sert jamais', () 
       await app.call('access.selectAccount', { accountId: bea.id });
       return JSON.stringify(await app.call('portfolio.workload', { period: 'week' }));
     };
+    // Zoé : lit les groupes « portefeuille » et « projets » et le seul objet « Cloisons » ; ne lit ni « Cachée » ni « Étude » : sa réponse passe par le recalcul du filtre d'accès.
+    const zoe = await member(app, owner.id, 'Zoé', [group('portfolio'), group('projects'), readObject(cloisons)]);
+    const asZoe = async () => {
+      await app.call('access.selectAccount', { accountId: zoe.id });
+      return JSON.stringify(await app.call('portfolio.workload', { period: 'week' }));
+    };
     const ownerBefore = await asOwner();
     const beaBefore = await asBea();
-    // Contrôle : sans copie, Claire est comptée avec les jours de l'espace (2 puis 4), pour l'administrateur comme pour le lecteur de Beta.
-    for (const json of [ownerBefore, beaBefore]) {
-      const claire = JSON.parse(json).groups[0].resources.find((r: any) => r.resource === 'Claire');
-      expect(claire.cells.map((c: any) => [c.period, c.load])).toEqual([['2031-03-03', 2], ['2031-03-10', 4]]);
-    }
+    const zoeBefore = await asZoe();
+    const cellsIn = (json: string) => JSON.parse(json).groups[0].resources.find((r: any) => r.resource === 'Claire').cells.map((c: any) => [c.period, c.load]);
+    // Contrôle : sans copie, Claire est comptée avec les jours de l'espace ; l'administrateur et le lecteur de tout Beta lisent « Cachée » (2 puis 9).
+    for (const json of [ownerBefore, beaBefore]) expect(cellsIn(json)).toEqual([['2031-03-03', 2], ['2031-03-10', 9]]);
+    // Le lecteur d'un seul objet a une réponse qui diffère de celle de l'administrateur (semaine du 10 : 4 contre 9) : le recalcul a bien tourné, et sans « Cachée ».
+    expect(cellsIn(zoeBefore)).toEqual([['2031-03-03', 2], ['2031-03-10', 4]]);
+    expect(zoeBefore).not.toBe(ownerBefore);
     // La copie forgée est laissée en base (comme après un passage d'un poste individuel à l'équipe) avec le relais « tenu par un prêt » qui la rendrait lisible ailleurs.
     const db = app.requireSession().db;
     db.exec(
@@ -205,5 +263,6 @@ describe('CAL-l 5.7 : en équipe, une copie restée en base ne sert jamais', () 
     db.exec(`INSERT INTO ${COPIES} (id, project_id, kind, name, data) VALUES ('copie-claire', '${beta}', 'person', 'Claire', '${person.replace(/'/g, "''")}')`);
     expect(await asOwner()).toBe(ownerBefore);
     expect(await asBea()).toBe(beaBefore);
+    expect(await asZoe()).toBe(zoeBefore);
   });
 });
