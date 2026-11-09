@@ -140,6 +140,24 @@ describe('CAL-l 1.4 — plan d’ouverture enchaîné', () => {
   });
 });
 
+describe('CAL-l 1.4 bis — dernière carte faite AVANT la première date (relance 1, R12, noyau-1) : la suite repart de la première date, jamais de la dernière carte', () => {
+  it('[rouge attendu] première date lundi 31/08, dernière carte le 10, aujourd’hui le 31 : la carte du 31, aucune manquée (une suite enchaînée depuis le 10 donnerait 17 et 24)', () => {
+    expect(planWorkdayOpening(wd(5, '2026-08-31'), week(), '2026-08-10', '2026-08-31')).toMatchObject({ ok: true, due: '2026-08-31', missed: [], older: 0 });
+  });
+  it('[rouge attendu] première date mardi 01/09, dernière carte le 10, aujourd’hui le 01/09 : la carte du 01/09 (depuis le 10 : 31/08)', () => {
+    expect(planWorkdayOpening(wd(5, '2026-09-01'), week(), '2026-08-10', '2026-09-01')).toMatchObject({ ok: true, due: '2026-09-01', missed: [], older: 0 });
+  });
+  it('[rouge attendu] mardi 08/09 : la carte du 08/09, manquée 01/09 (depuis le 10 : 07/09)', () => {
+    expect(planWorkdayOpening(wd(5, '2026-09-01'), week(), '2026-08-10', '2026-09-08')).toMatchObject({ ok: true, due: '2026-09-08', missed: ['2026-09-01'], older: 0 });
+  });
+  it('[rouge attendu] aujourd’hui le 20/08, avant la première date : rien (depuis le 10 : la carte du 17)', () => {
+    expect(planWorkdayOpening(wd(5, '2026-09-01'), week(), '2026-08-10', '2026-08-20')).toMatchObject({ ok: true, due: null, missed: [], older: 0 });
+  });
+  it('[témoin : vert avant et après] dernière carte faite le 01/09 (la première date) : la suite repart d’elle, le 08/09', () => {
+    expect(planWorkdayOpening(wd(5, '2026-09-01'), week(), '2026-09-01', '2026-09-08')).toMatchObject({ ok: true, due: '2026-09-08', missed: [], older: 0 });
+  });
+});
+
 describe('CAL-l 1.5 — une fermeture saisie après coup sur un jour passé ne recrée aucune carte', () => {
   it('[rouge attendu] fait le mercredi 05, puis mardi 04 fermé : jeudi 06 rien à créer ; vendredi 07 : 07', () => {
     const cal = week([{ from: '2026-08-04', to: '2026-08-04' }]);
@@ -208,6 +226,19 @@ describe('CAL-l 1.9 — contrôle pur de la date (règle de R1-8), tous les 2, p
   it('[rouge attendu] dates faites 03 et 11, manquée 05 : jugée depuis 03, vraie ; 07 jugée depuis 05 une fois 05 faite : vraie', () => {
     expect(isWorkdayOccurrence(r, cal, '2026-08-05', ['2026-08-03', '2026-08-11'])).toBe(true);
     expect(isWorkdayOccurrence(r, cal, '2026-08-07', ['2026-08-03', '2026-08-05', '2026-08-11'])).toBe(true);
+  });
+});
+
+describe('CAL-l 1.9 bis — dates faites AVANT la première date (relance 1, R12, noyau-1), tous les 5, première date mardi 01/09, faites 03/08 et 10/08', () => {
+  const r = wd(5, '2026-09-01');
+  const done = ['2026-08-03', '2026-08-10'];
+  const cal = week();
+  it('[rouge attendu] le jugement compte depuis la première date, jamais depuis la date faite du 10 (07/09 est de la suite du 10, pas de celle-ci ; 08/09 et 15/09 sont de la suite du 01/09) ; une date d’avant la première reste fausse', () => {
+    expect(isWorkdayOccurrence(r, cal, '2026-09-01', done)).toBe(true);
+    expect(isWorkdayOccurrence(r, cal, '2026-09-08', done)).toBe(true);
+    expect(isWorkdayOccurrence(r, cal, '2026-09-15', done)).toBe(true);
+    expect(isWorkdayOccurrence(r, cal, '2026-09-07', done)).toBe(false);
+    expect(isWorkdayOccurrence(r, cal, '2026-08-31', done)).toBe(false);
   });
 });
 
@@ -349,17 +380,21 @@ describe('CAL-l 1.16 — aucune lecture de l’horloge', () => {
 
 describe('CAL-l 1.17 — calendriers des e2e', () => {
   const JOURS = ['2031-03-10', '2031-03-11', '2031-03-12', '2031-03-13', '2031-03-14', '2031-03-15', '2031-03-16', '2031-01-01', '2031-12-30', '2031-04-16', '2031-05-06'];
+  // Relance 1, R12 (noyau-3, couverture-13) : fin décembre 2031, le jeudi 2032-01-01 (férié de l’année suivante) tombe dans la fenêtre ; un helper qui ne retire
+  // les fériés que de l’année de J (ou de y−1 et y) le laisse fermé. Cadence : 2031-12-28 (J+4), 12-29 (J+3), 12-31 (J+1). Charge : W1 ou W2 contient le 01/01/2032.
+  const JOURS_CADENCE = [...JOURS, '2031-12-28', '2031-12-29', '2031-12-31'];
+  const JOURS_CHARGE = [...JOURS, '2031-04-09', '2031-04-30', '2031-12-17', '2031-12-22', '2031-12-24'];
   const calOf = (team: unknown): WorkCalendar => calendarFor(null, { team: team as never, people: [], project: null }).calendar;
   const add = (iso: string, n: number): string => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-  it('[vert à l’écriture : le helper est écrit avec l’essai, à prouver par mutation] cadenceCalendars(J) : J−2 et J+2 non travaillés ; J−3, J−1, J, J+1, J+3 et J+4 travaillés', () => {
-    for (const j of JOURS) {
+  it('[prouvé par mutation du helper (relance 1, R12 et R13) : fériés d’une seule année, fermeture déplacée, W1 décalée, rythme sans dimanche] cadenceCalendars(J) : J−2 et J+2 non travaillés ; J−3, J−1, J, J+1, J+3 et J+4 travaillés', () => {
+    for (const j of JOURS_CADENCE) {
       const cal = calOf(cadenceCalendars(j).team);
       for (const n of [-2, 2]) expect(isWorkday(cal, add(j, n)), `${j} ${n}`).toBe(false);
       for (const n of [-3, -1, 0, 1, 3, 4]) expect(isWorkday(cal, add(j, n)), `${j} ${n}`).toBe(true);
     }
   });
-  it('[vert à l’écriture : le helper est écrit avec l’essai, à prouver par mutation] chargePretCalendars(J) : W1 et W2 sont les semaines qui suivent celle de J ; Paul 5 puis 0, Marie 5 puis 5', () => {
-    for (const j of [...JOURS, '2031-04-09', '2031-04-30']) {
+  it('[prouvé par mutation du helper (relance 1, R12 et R13) : fériés d’une seule année, fermeture déplacée, W1 décalée, rythme sans dimanche] chargePretCalendars(J) : W1 et W2 sont les semaines qui suivent celle de J ; Paul 5 puis 0, Marie 5 puis 5', () => {
+    for (const j of JOURS_CHARGE) {
       const k = chargePretCalendars(j);
       const paul = calOf(k.paul);
       const marie = calOf(k.marie);
@@ -460,6 +495,15 @@ describe('CAL-l 1.20 — dates de l’ancienne façon qui ne seront plus propos�
   });
 });
 
+describe('CAL-l 1.20 bis — dernière carte faite AVANT la première date (relance 1, R12, noyau-1)', () => {
+  it('[rouge attendu] ancienne règle en jours de travail : « tous les 3 jours de travail » dès le mercredi 12, dernière carte le 10, changement le mercredi 19 (D0 = 20) : 12 et 17 (depuis le 10 : 13 et 18)', () => {
+    expect(datesDroppedByModeChange(wd(3, '2026-08-12'), '2026-08-10', '2026-08-19', '2026-08-20', week())).toEqual({ ok: true, dates: ['2026-08-12', '2026-08-17'], older: 0 });
+  });
+  it('[témoin : vert avant et après] ancienne règle du calendrier : « tous les 7 jours » dès le lundi 31/08, dernière carte le 10/08, changement le mardi 08/09 (D0 = 09/09) : 31/08 et 07/09', () => {
+    expect(datesDroppedByModeChange(cal7(7, '2026-08-31'), '2026-08-10', '2026-09-08', '2026-09-09', null)).toEqual({ ok: true, dates: ['2026-08-31', '2026-09-07'], older: 0 });
+  });
+});
+
 describe('CAL-l 1.21 — contrôle pur du changement (judgeModeChange, sans argument de calendrier)', () => {
   const IMPLICIT_CARD =
     'La façon de compter de cette répétition a été changée sur un autre poste : rien n’a été modifié. Rouvrez-la pour voir ce changement, puis refaites votre réglage (s’il n’apparaît pas, mettez l’application à jour).';
@@ -512,6 +556,15 @@ describe('CAL-l 1.21 — contrôle pur du changement (judgeModeChange, sans argu
     expect(due({ modeChange: false, unit: 'week' })).toEqual({ ok: true });
     expect(card({ stored: 'unreadable', modeChangeOn: null })).toEqual({ ok: true });
     expect(due({ stored: 'unreadable', modeChange: false })).toEqual({ ok: true });
+  });
+  it('[rouge attendu] changement marqué sur une répétition absente ou illisible (relance 1, R12, couverture-15) : rien à comparer, accepté même si la date serait refusée ailleurs', () => {
+    // Carte : la date serait « passée » (06 < 07) et antérieure à la dernière carte faite (10) si une répétition était lue ; absente ou illisible, le juge ne refuse rien.
+    expect(card({ stored: null, firstOn: '2026-08-06', lastOn: '2026-08-10' })).toEqual({ ok: true });
+    expect(card({ stored: 'unreadable', firstOn: '2026-08-06', lastOn: '2026-08-10' })).toEqual({ ok: true });
+    expect(card({ stored: 'unreadable' })).toEqual({ ok: true });
+    // Échéance marquée : illisible → acceptée (jamais « Cochez d’abord » ni « a avancé »), même quand une avance part de la carte ; absente → refusée (voir plus bas).
+    expect(due({ stored: 'unreadable' })).toEqual({ ok: true });
+    expect(due({ stored: 'unreadable', advancedFromCard: true })).toEqual({ ok: true });
   });
   it('[rouge attendu] échéance marquée sans série en service : « a avancé entre-temps » si une avance non annulée part de la carte, sinon « Cochez d’abord… »', () => {
     expect(due({ stored: null, advancedFromCard: true })).toEqual({ ok: false, why: ADVANCED });
