@@ -51,6 +51,7 @@ import {
 import {
   datesDroppedByModeChange,
   isOccurrenceOf,
+  isModeChangeOperation,
   isWorkdayOccurrence,
   judgeModeChange,
   modeChangeStart,
@@ -511,5 +512,31 @@ describe('CAL-l 1.21 — contrôle pur du changement (judgeModeChange, sans argu
     expect(due()).toEqual({ ok: true });
     expect(due({ stored: null, modeChange: false })).toEqual({ ok: true });
     expect(card({ stored: null, modeChangeOn: null })).toEqual({ ok: true });
+  });
+});
+
+/* ================================================================================================ Relance 1, R1 : isModeChangeOperation */
+
+describe('CAL-l relance 1, R1 — isModeChangeOperation (prédicat pur : l’écriture porte-t-elle la marque du changement de la façon de compter ?)', () => {
+  it('[rouge attendu] `automation.saveRepeat` avec `modeChangeOn` (une date) et `automation.setDueRepeat` avec `modeChange: true` sont des changements', () => {
+    expect(isModeChangeOperation('automation.saveRepeat', { unit: 'workday', every: 2, modeChangeOn: '2026-08-12' })).toBe(true);
+    expect(isModeChangeOperation('automation.setDueRepeat', { itemId: 'x', rule: { unit: 'workday', every: 2, anchorDay: 1 }, modeChange: true })).toBe(true);
+  });
+  it('[rouge attendu] sans marque, ou marque vide ou fausse : jamais un changement', () => {
+    expect(isModeChangeOperation('automation.saveRepeat', { unit: 'workday', every: 2 })).toBe(false);
+    expect(isModeChangeOperation('automation.saveRepeat', { unit: 'workday', modeChangeOn: undefined })).toBe(false);
+    expect(isModeChangeOperation('automation.saveRepeat', { unit: 'workday', modeChangeOn: null })).toBe(false);
+    expect(isModeChangeOperation('automation.saveRepeat', { unit: 'workday', modeChangeOn: '' })).toBe(false);
+    expect(isModeChangeOperation('automation.setDueRepeat', { itemId: 'x', rule: null })).toBe(false);
+    expect(isModeChangeOperation('automation.setDueRepeat', { itemId: 'x', modeChange: false })).toBe(false);
+  });
+  it('[rouge attendu] la marque d’une autre méthode ne compte pas ; paramètres absents ou illisibles : faux, sans exception', () => {
+    expect(isModeChangeOperation('automation.setDueRepeat', { modeChangeOn: '2026-08-12' })).toBe(false);
+    expect(isModeChangeOperation('automation.saveRepeat', { modeChange: true })).toBe(false);
+    expect(isModeChangeOperation('automation.archiveRepeat', { modeChangeOn: '2026-08-12', modeChange: true })).toBe(false);
+    for (const bad of [null, undefined, 'x', 3, [], true]) {
+      expect(isModeChangeOperation('automation.saveRepeat', bad)).toBe(false);
+      expect(isModeChangeOperation('automation.setDueRepeat', bad)).toBe(false);
+    }
   });
 });
