@@ -45,6 +45,16 @@ Questions posées par ORCH après le bilan du chantier (D-182) ; choix du propri
 3. **Charge partagée d'un projet emprunté (I5, D-180)** : « Jours portés aussi » — le portefeuille compte le projet emprunté comme son onglet Charge, avec les jours portés par le prêt.
 4. **Mots du calendrier de départ** : « « hors fériés » partout » — partout : « lundi à vendredi hors fériés, jours de départ » ; aucun calcul ne change.
 
+
+## Réponses du propriétaire (2026-11-09, D-184) — questions du lot CAL-l, elles priment aussi
+
+1. **QL-1, jours d'une cadence « tous les N jours de travail »** : « Responsable, sinon l'équipe » — les jours de la personne responsable de la carte créée, sinon ceux de l'équipe ; pour un projet emprunté, les jours portés par le prêt.
+2. **QL-2, correction après coup des jours** (exemple posé : carte « tous les 5 jours de travail » depuis le lundi 3 août, cartes du 3 et du 10 faites, fermeture du mercredi 5 ajoutée le 12) ; réponse mot pour mot : « Si c'est une fermeture ponctuel on change rien si c'est une fermeture récurrente on continue depuis le 10 août on suite la recommandation » — rien du passé ne change ; la série continue depuis la dernière carte faite (le 17 août dans l'exemple).
+3. **QL-3, changer la façon de compter d'une répétition existante** : « Oui, à partir d'aujourd'hui » — on peut basculer une répétition existante ; les prochaines dates comptent avec la nouvelle façon, à partir de la dernière carte faite. (Précise D-183 (1) : une répétition existante garde sa façon de compter tant qu'on ne la change pas par ce geste.)
+4. **QL-4, compte qui ne lit pas les jours de la personne** : « Il ne la crée pas, il le dit » — l'écran ne calcule ni ne crée la carte, et dit qu'un compte qui lit ces jours la créera.
+5. **QL-5, capacité dans le portefeuille pour un projet emprunté** : « Jours de mon espace » — la capacité d'une personne reste celle de l'espace ; seule la charge du projet emprunté prend les jours portés ; l'écran le dit.
+6. **QL-6, phrases qui nomment déjà les fériés** : « Non, elles sont déjà claires » — seules les étiquettes courtes « lundi à vendredi, jours de départ » deviennent « lundi à vendredi hors fériés, jours de départ » ; les anciennes lignes du Journal restent telles qu'écrites.
+
 ## Décisions confirmées (elles priment sur tout le reste de la fiche)
 
 - **D-132 (1)**, règle « dans N jours » : elle se déclenche à N jours **ou moins**, comptés **en jours de travail**.
