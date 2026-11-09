@@ -321,7 +321,7 @@ export function judgeModeChange(input: ModeChangeJudgeInput): { ok: true } | { o
     if (stored === null || stored.state === 'aside') return { ok: false, why: input.advancedFromCard ? MODE_DUE_ADVANCED_MESSAGE : MODE_DUE_NOT_SET_MESSAGE };
     return repeatModeOf(stored.unit) === repeatModeOf(input.unit) ? { ok: false, why: MODE_SAME_DUE_MESSAGE } : ok;
   }
-  if (stored === null || stored === 'unreadable' || stored.state !== 'active') return ok;
+  if (stored === null || stored === 'unreadable' || stored.state === 'aside') return ok;
   return repeatModeOf(stored.unit) === repeatModeOf(input.unit) ? ok : { ok: false, why: MODE_IMPLICIT_DUE_MESSAGE };
 }
 
