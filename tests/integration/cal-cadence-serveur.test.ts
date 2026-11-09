@@ -624,6 +624,17 @@ describe('CAL-l 2.14 à 2.16 — bornes, lire n’écrit rien, aucune date d’u
     for (const d of ['2026-08-10', '2026-08-02']) answers.push(await refusal(w.begin(id, d)));
     expect(JSON.stringify(answers)).not.toContain('2026-08-13');
     expect(JSON.stringify(await w.list())).not.toContain('2026-08-13');
+    // Même garantie en jours de travail, là où le serveur lit vraiment les jours de Claire : ses jours travaillés sont acceptés, son jour d’absence est refusé (le 13), sans le dire.
+    const wd = (await w.save({ unit: 'workday', every: 1 })).cardRepeats.find((r: { unit: string }) => r.unit === 'workday').id as string;
+    const workdayAnswers: unknown[] = [];
+    for (const d of ['2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06', '2026-08-07']) workdayAnswers.push(await w.begin(wd, d));
+    workdayAnswers.push(await refusal(w.begin(wd, '2026-08-02')));
+    w.day('2026-08-13');
+    const off = await refusal(w.begin(wd, '2026-08-13'));
+    workdayAnswers.push(off);
+    expect(JSON.stringify(workdayAnswers)).not.toContain('2026-08-13');
+    expect(off.message).toBe(NOT_OCCURRENCE);
+    expect(JSON.stringify(await w.list())).not.toContain('2026-08-13');
   });
 });
 
@@ -827,8 +838,8 @@ describe('CAL-l 2.19 à 2.22 — changer la façon de compter d’une carte qui 
     // Même mode : la marque avec une unité de l'autre mode seulement.
     expect((await refusal(marked({ unit: 'week', every: 1 }))).message).toBe(SAME_CARD);
     expect(w.snapshot()).toBe(before);
-    // Prochaine date avant le jour du geste.
-    expect((await refusal(marked({ firstOn: '2026-08-06' }))).message).toBe(PAST);
+    // Prochaine date avant le jour du geste (le 06 égale aussi la dernière carte faite : la fiche ne fixe pas l'ordre des gardes, l'une ou l'autre phrase est admise).
+    expect([PAST, MOVED]).toContain((await refusal(marked({ firstOn: '2026-08-06' }))).message);
     expect(w.snapshot()).toBe(before);
     // La garde PAST seule : la prochaine date (le 07) est après la dernière carte faite (le 06) et avant le jour du geste (le 08, proche de l'horloge du 07).
     expect((await refusal(marked({ firstOn: '2026-08-07', modeChangeOn: '2026-08-08' }))).message).toBe(PAST);
