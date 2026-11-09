@@ -745,7 +745,7 @@ describe('relance 1, R5 — la phrase du mode dans l’échéance qui se répèt
 
 describe('relance 1, R6 — l’aperçu du geste dit la vraie raison', () => {
   const away = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: [{ from: '2026-08-08', to: '2999-12-31', part: 'day' as const }], holidays: () => [] });
-  it('R6 [rouge attendu] ancienne façon en jours de travail, absence jusqu’en 2999 et rien de dû : la phrase des bornes, jamais « Les jours de travail n’ont pas pu être lus »', () => {
+  it('R6 + Q4 [rouge attendu] ancienne façon en jours de travail, absence jusqu’en 2999 et rien de dû : aucune phrase des bornes, aucune liste, jamais « Les jours de travail n’ont pas pu être lus »', () => {
     const pv = MC.previewRepeatModeChange!({
       repeat: repeat({ unit: unit('workday'), every: 1, firstOn: '2026-08-03', lastOn: '2026-08-07' }),
       newUnit: unit('week'),
@@ -755,7 +755,11 @@ describe('relance 1, R6 — l’aperçu du geste dit la vraie raison', () => {
       days: { ok: true, calendar: away, origin: 'jours de Claire' },
     });
     expect(pv.ok).toBe(true);
-    expect(pv.sentences.join(' ')).toContain(WORKDAY_NONE_MESSAGE);
+    // Relance 2, Q4 : rien n'est dû, la liste des dates perdues est vide ; la fenêtre ne dit pas la prochaine carte puis « la date suivante ne peut pas être comptée ».
+    expect(pv.lost).toEqual({ dates: [], older: 0 });
+    expect(pv.sentences.join(' ')).toContain('prochaine carte le 14/08/2026');
+    expect(pv.sentences.join(' ')).not.toContain(WORKDAY_NONE_MESSAGE);
+    expect(pv.sentences.join(' ')).not.toContain('Ces dates n’ont pas donné de carte');
     expect(pv.sentences.join(' ')).not.toContain('Les jours de travail n’ont pas pu être lus');
   });
 });
