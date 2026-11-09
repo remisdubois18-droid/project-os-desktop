@@ -423,7 +423,8 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     expect(out.missed).toEqual([]);
     expect(JSON.stringify(out)).not.toContain('jours de l’équipe');
     expect(w.db().all('SELECT id FROM automation_runs')).toEqual([]);
-    // Claire (son propre compte) la crée à son ouverture, avec ses jours.
+    // Claire (son propre compte) la crée à son ouverture, avec ses jours : une personne n'a « ses » jours (origine « jours de Claire ») que si une ligne de jours est notée pour elle.
+    await call(w.app, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2026-09-01')], worked: [] });
     const claire = await ctxOf('Claire', false);
     const made = await runOpening(callOf(w.app), { ctx: claire, repeats, today: w.today(), station, rights: RIGHTS });
     expect(made.created).toHaveLength(1);
@@ -441,6 +442,7 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     expect(out.created).toHaveLength(1);
     expect(out.created[0]).toMatchObject({ date: '2026-08-07' });
     const b = await world({ templateAssignee: 'Basile' });
+    await call(b.app, 'workcal.setPerson', { account: null, name: 'Basile', rhythms: [], off: [span('2026-09-01')], worked: [] }); // ses jours notés : origine « jours de Basile »
     await b.save({ unit: 'workday', every: 2 });
     const bdef = (await call(b.app, 'projects.get', { id: b.projectId })).method.definition as MethodDefinition;
     const bctx = await readButtonContext(callOf(b.app), { projectId: b.projectId, viewKey: VIEW, def: bdef, me: 'Basile', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(b.app, 'workcal.get')), readsPeople: false, me: 'Basile' }, b.today()) });
@@ -833,8 +835,12 @@ describe('CAL-l 2.25 — deux postes et le point (vrais modules)', () => {
     expect(refusedHere(x.w.n).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
     expect(text(x.w.n)).toContain('La façon de compter de cette répétition a été changée sur un autre poste');
     const own = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on, paused FROM automation_card_repeats');
-    expect(own(x.w.n)).toEqual(own(x.w.a));
+    // B reçoit le changement de A (unité, nombre, première date). Sa mise en pause, refusée au point, reste appliquée sur son poste : le changement de A ne porte pas `paused`
+    // (valeur absente = inchangée), et le refus du point n'annule pas l'écriture locale (constat, Demande L2).
+    const shape = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on FROM automation_card_repeats');
+    expect(shape(x.w.n)).toEqual(shape(x.w.a));
     expect(own(x.w.a)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 0 }]);
+    expect(own(x.w.n)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 1 }]);
   }, 400_000);
 
   it('2.25 course 2 [rouge attendu] B crée la carte du 12 (ancienne façon) ; A, sans l’avoir reçue, change avec la prochaine date 12 : refusé au point (« … a changé entre-temps … »)', async () => {
