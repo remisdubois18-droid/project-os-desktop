@@ -232,14 +232,14 @@ describe('CAL-l 1.11 — bornes, sans exception', () => {
   });
   it('[rouge attendu] absence jusqu’au 31/12/2999 notée pour un départ (relance 1, R6) : la date du jour et les manquées sont créées ; sans date due, la phrase des bornes', () => {
     const away = week([{ from: '2026-08-08', to: '2999-12-31' }]);
-    // dernière carte le 05 ; le 07 (vendredi) est la seule date due, la suivante tomberait après l’an 2999
-    expect(planWorkdayOpening(wd(1, '2026-08-03'), away, '2026-08-05', '2026-08-10')).toEqual({ ok: true, due: '2026-08-07', missed: [], older: 0, dueOff: false });
+    // dernière carte le 05 : le 06 (manquée) et le 07 (vendredi, la date) sont dues ; la suivante tomberait après l’an 2999
+    expect(planWorkdayOpening(wd(1, '2026-08-03'), away, '2026-08-05', '2026-08-10')).toEqual({ ok: true, due: '2026-08-07', missed: ['2026-08-06'], older: 0, dueOff: false });
     // rien n’a été fait depuis le 03 : le 03 (première date), le 04, le 05, le 06 et le 07 sont dues ; le 07 est la date, les autres sont manquées
     expect(planWorkdayOpening(wd(1, '2026-08-03'), away, null, '2026-08-10')).toEqual({ ok: true, due: '2026-08-07', missed: ['2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06'], older: 0, dueOff: false });
     // aucune date n’est due : la phrase des bornes reste
     expect(planWorkdayOpening(wd(1, '2026-08-03'), away, '2026-08-07', '2026-08-10')).toEqual({ ok: false, why: WORKDAY_NONE_MESSAGE });
     // les dates de l’ancienne façon, comptées avant un changement, ne tombent pas non plus
-    expect(datesDroppedByModeChange(wd(1, '2026-08-03'), '2026-08-05', '2026-08-10', '2026-08-11', away)).toEqual({ ok: true, dates: ['2026-08-07'], older: 0 });
+    expect(datesDroppedByModeChange(wd(1, '2026-08-03'), '2026-08-05', '2026-08-10', '2026-08-11', away)).toEqual({ ok: true, dates: ['2026-08-06', '2026-08-07'], older: 0 });
   });
   it('[rouge attendu] échéance 2999-12-31, tous les 1 : { ok: false }, sans exception', () => {
     let a: ReturnType<typeof advanceWorkdayDates> | undefined;
