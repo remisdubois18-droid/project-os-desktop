@@ -3839,6 +3839,17 @@ Journal de la relance (une ligne par point) :
 
 (Une ligne par étape.)
 
+2026-11-09 — **Étape 0 (aucun code).** 
+- Tête : `7802fd58ac48ad6fbbf814019990907a2693228a` (`claude/cal-l-suites`, créée depuis `claude/scr-integration`) ; elle contient D-183 (`577ac28d`), D-184 (`ad65bfc5`) et D-185 (`7802fd58`) [RELEVÉ `git log`]. `git fetch --all --prune` : 401 branches distantes.
+- Environnement : `node_modules` absent au départ ; `npm ci` (375 paquets, 11 s) ; essai de contrôle `t11-dates`, `cal-gestes-ecrans`, `cal-pret-jours` : 3 fichiers, 53 essais verts sous `TZ=Europe/Paris`. Fuseau du conteneur : UTC (`date +%Z`), `TZ` vide : tous les essais fixent `TZ=Europe/Paris`. `faketime` : absent (comme aux lots précédents).
+- Registre : ligne `CAL.cadence-jours` (`REGISTRE_RESPONSABILITES.md:673`), passage CH-121 sur `portfolio/service.ts` (`:1225`), ligne du chantier `:247` présentes. `node scripts/controle/check-overlaps.mjs --statique --chantier CAL-JOURS-DE-TRAVAIL` : « aucun chevauchement trouvé ».
+- Décisions relues : D-183 (1) à (4) et D-184 QL-1 à QL-6, fiche `:39-56`, mot pour mot dans la fiche (elles priment) ; D-136 Q1, Q3, Q4 (a), Q5 (a), Q6 (a), `:25-37`. Aucune réponse ne manque.
+- P-8 : `git log --all --not HEAD -S` sur `'workday'`, `hors fériés`, `automations.0004`, `modeChange`, `Changer la façon de compter`, `templateAssigneeOf`, `carriedStateOf` : 0 commit. `jours de départ` : 6 commits anciens (CAL-a essais rouges, CAL-d écran, F3D, SM-01, SM-02, CORR-T12), aucun sur les fichiers de la cadence. Commits hors de `HEAD` sur les fichiers du noyau et du serveur des automatisations : anciens (T11b/T11c, SM, CAL-a), non concurrents.
+- Frontière : les deux exceptions de `scripts/check-boundaries.mjs` sont présentes (`automations/service.ts` → `workcal/read.ts` : `readCalendarOf` ; `portfolio/service.ts` → `workcal/read.ts` : `readCalendars`, `carriedStateOf`), chacune première et seule de son couple.
+- Annonces P-6 de D-185 lues : `docs/coordination/LIVRAISONS.md:2251`.
+- Listes énumérées d'avant : `automationsMigrations` = [0001, 0002, 0003] (`t11-migration.test.ts:32`), `migrations-frozen.test.ts` : dernières entrées `automations.0001` à `0003` ; `REPEAT_UNITS = ['day','week','month']` ; contrat `z.enum(['day','week','month'])` (`automations.ts:177`, `:190`) ; types d'unité de l'écran `use-automations.ts:135`, `:140`, `:249`, `:256`.
+- Assertions existantes que le lot rendra fausses (relevé par `grep`, **avant** toute modification) : « jours de départ » hors `workcal` : `timeline-messages.ts:56`, `:65` ; `finance/workload.ts:248` ; `relay-text.ts:24` ; guides 04 `:949`, 07 `:64` ; essais `cal-pret-echeance-serveur.test.ts:63`, `:67`, `f3-relais-table.test.ts:100`, `:103`, `cal-pret-echeance.test.ts:125`, `:127`, `cal-planning-ecrans.test.ts:107`, `:114`, `:276`, `:280`, `cal-charge-ecrans.test.ts:74`, `:97`. « jours de l’équipe » (origine du départ) : `cal-gestes-ecrans.test.ts:46`, `:58`, `:64`, `:183` ; `cal-gestes-repetitions.test.ts:59`, `:172`, `:192`, `:297`, `:317`, `:372`, `:378`, `:451` ; `cal-echeance-repetee-jours.test.ts` (intégration `:84`, écran `:78`, e2e `:39`) ; `cal-gestes-jours.spec.ts:93`, `:131`, `:163-164` ; ceux dont rien n'est réglé seront confirmés par exécution en (a). Assertions absentes cherchées : aucun essai ne fige déjà `workday` ni « hors fériés » (0 résultat).
+
 ## Demandes au coordinateur
 
 1. Inscrire `CAL-JOURS-DE-TRAVAIL` au registre :
