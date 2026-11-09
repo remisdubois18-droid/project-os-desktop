@@ -279,13 +279,14 @@ export type DroppedDates = { ok: true; dates: string[]; older: number } | { ok: 
 
 /**
  * Dates de l'ancienne façon qui n'ont pas donné de carte et ne seront plus proposées après le changement : après le point de départ, jusqu'à aujourd'hui compris
- * et strictement avant `D0`. Ancienne règle du calendrier : `planOpening` ; en jours de travail : le plan enchaîné avec le calendrier fourni (`cal` nul :
+ * et strictement avant `D0`. Ancienne règle du calendrier : `planOpening` ; en jours de travail : le plan enchaîné avec le calendrier fourni (rien d'un dû et suite hors bornes : liste vide, `ok: true` ; `cal` nul :
  * `{ ok: false }`, aucune date). Ne lève jamais.
  */
 export function datesDroppedByModeChange(oldRepeat: CardRepeatRule, lastOn: string | null, today: string, d0: string, cal: WorkCalendar | null): DroppedDates {
   if (oldRepeat.unit === 'workday') {
     const p = planWorkdayOpening(oldRepeat, cal, lastOn, today);
-    if (!p.ok) return { ok: false, why: p.why };
+    // Relance 2, Q4 : rien n'est dû et la date suivante est hors bornes → aucune date perdue (liste vide), jamais la phrase des bornes ; les autres raisons (trop de dates) restent dites.
+    if (!p.ok) return p.why === WORKDAY_NONE_MESSAGE ? { ok: true, dates: [], older: 0 } : { ok: false, why: p.why };
     return { ok: true, dates: [...p.missed, ...(p.due === null ? [] : [p.due])].filter((d) => d < d0), older: p.older };
   }
   const p = planOpening(oldRepeat, lastOn, today);
