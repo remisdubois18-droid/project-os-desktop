@@ -7,17 +7,19 @@
  */
 import { useId, useRef, useState } from 'react';
 import type { CardRepeatRecord } from '../../../../core/contracts/api/automations';
-import { REPEAT_EVERY_MAX, type RepeatUnit } from '../../../../core/domain/automation-dates';
+import { REPEAT_EVERY_MAX, repeatModeOf, REPEAT_UNITS, type RepeatUnit } from '../../../../core/domain/automation-dates';
+import type { DueDaysResult } from '../../../../core/domain/automation-steps';
 import { DUE_OFFSET_MAX, validateRepeat } from '../../../../core/domain/automation-repeat';
 import { toApiError } from '../../../api/client';
 import { Button, Modal } from '../../../components/ui';
-import type { ButtonContext } from './automation-run';
+import { templateAssignee, type ButtonContext } from './automation-run';
+import { confirmRepeatModeChange, otherModeUnits, previewRepeatModeChange, type RepeatModePreview } from './automation-mode-change';
 import {
   REPEAT_ASIDE, REPEAT_CANCEL, REPEAT_COLUMN, REPEAT_COLUMN_INTAKE, REPEAT_DUE, REPEAT_DUE_AFTER, REPEAT_DUE_NONE, REPEAT_DUE_SAME, REPEAT_EDIT, REPEAT_EDITOR_EDIT, REPEAT_EDITOR_NEW, REPEAT_EVERY,
   REPEAT_FIRST, REPEAT_ILLEGIBLE, REPEAT_ILLEGIBLE_HELP, REPEAT_MODEL, REPEAT_MODEL_NONE, REPEAT_NEW, REPEAT_PAUSE, REPEAT_RESTORE, REPEAT_RESUME, REPEAT_SAVE, REPEATS_ASIDE, REPEATS_HELP,
-  REPEATS_NONE, REPEATS_TITLE, repeatLine,
+  REPEATS_NONE, REPEATS_TITLE, repeatLine, REPEAT_MODE_BUTTON, REPEAT_MODE_CONFIRM, REPEAT_MODE_HELP_CALENDAR, REPEAT_MODE_HELP_WORKDAY, REPEAT_MODE_TITLE, REPEAT_UNIT_LABEL,
 } from './automation-repeat-messages';
-import type { AutomationsUi } from './use-automations';
+import { loadDueDays, type AutomationsUi } from './use-automations';
 import './automation.css';
 
 type DueChoice = 'none' | 'same' | 'after';
@@ -29,7 +31,7 @@ interface EditorProps {
   onClose: () => void;
 }
 
-function RepeatEditor({ initial, board, onSave, onClose }: EditorProps) {
+export function RepeatEditor({ initial, board, onSave, onClose }: EditorProps) {
   const id = useId();
   const templates = board.templates.filter((t) => t.usable && t.archivedAt === null);
   const [templateId, setTemplateId] = useState(initial?.templateId ?? templates[0]?.id ?? '');
@@ -42,6 +44,8 @@ function RepeatEditor({ initial, board, onSave, onClose }: EditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const dueOffset = due === 'none' ? null : due === 'same' ? 0 : Number(days);
+  // En modification ordinaire, seules les unités du même mode sont proposées : le changement passe par « Changer la façon de compter » (D-184 QL-3).
+  const units = initial ? REPEAT_UNITS.filter((u) => repeatModeOf(u) === repeatModeOf(initial.unit)) : [...REPEAT_UNITS];
   const check = validateRepeat({ unit, every: Number(every), firstOn, dueOffset });
   const save = async () => {
     if (!check.ok) return void setError(check.message);
@@ -84,12 +88,15 @@ function RepeatEditor({ initial, board, onSave, onClose }: EditorProps) {
           <label>
             <span className="sr-only">Période</span>
             <select value={unit} onChange={(e) => setUnit(e.target.value as RepeatUnit)} data-testid="repeat-editor-unit">
-              <option value="day">jours</option>
-              <option value="week">semaines</option>
-              <option value="month">mois</option>
+              {units.map((u) => (
+                <option key={u} value={u}>
+                  {REPEAT_UNIT_LABEL[u]}
+                </option>
+              ))}
             </select>
           </label>
         </div>
+        {initial && <p className="small muted">{repeatModeOf(initial.unit) === 'workday' ? REPEAT_MODE_HELP_WORKDAY : REPEAT_MODE_HELP_CALENDAR}</p>}
         <label>
           <span>{REPEAT_FIRST}</span>
           <input type="date" value={firstOn} onChange={(e) => setFirstOn(e.target.value)} data-testid="repeat-editor-first" />
@@ -131,11 +138,79 @@ function RepeatEditor({ initial, board, onSave, onClose }: EditorProps) {
   );
 }
 
+/** Fenêtre du geste « Changer la façon de compter… » d'une carte qui se répète (CAL-l, D-184 QL-3) : l'aperçu est pur, seule la confirmation écrit. */
+export function RepeatModeChangeDialog({
+  repeat,
+  today,
+  who,
+  days,
+  initial,
+  error,
+  busy,
+  onConfirm,
+  onClose,
+}: {
+  repeat: CardRepeatRecord;
+  today: string;
+  who: string | null;
+  days: DueDaysResult | null;
+  initial?: { unit: RepeatUnit; every: number } | undefined;
+  error?: string | null | undefined;
+  busy?: boolean | undefined;
+  onConfirm: (preview: RepeatModePreview) => void;
+  onClose: () => void;
+}) {
+  const units = otherModeUnits(repeat.unit);
+  const [unit, setUnit] = useState<RepeatUnit>(initial?.unit ?? units[0]!);
+  const [every, setEvery] = useState(String(initial?.every ?? repeat.every));
+  const preview = previewRepeatModeChange({ repeat, newUnit: unit, newEvery: Number(every), today, who, days });
+  return (
+    <Modal title={REPEAT_MODE_TITLE} onClose={onClose}>
+      <div className="automation-editor" data-testid="repeat-mode-dialog">
+        <div className="automation-row">
+          <label>
+            <span>{REPEAT_EVERY}</span>
+            <input type="number" min={1} max={REPEAT_EVERY_MAX} value={every} onChange={(e) => setEvery(e.target.value)} data-testid="repeat-mode-every" />
+          </label>
+          <label>
+            <span className="sr-only">Période</span>
+            <select value={unit} onChange={(e) => setUnit(e.target.value as RepeatUnit)} data-testid="repeat-mode-unit">
+              {units.map((u) => (
+                <option key={u} value={u}>
+                  {REPEAT_UNIT_LABEL[u]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {preview.ok ? preview.sentences.map((t) => <p key={t} className="small">{t}</p>) : <p className="small" data-testid="repeat-mode-sentence">{preview.sentence}</p>}
+        {error && (
+          <p className="small error" role="alert" data-testid="repeat-mode-error">
+            {error}
+          </p>
+        )}
+        <div className="automation-row">
+          {preview.ok && (
+            <Button variant="primary" disabled={busy === true} onClick={() => onConfirm(preview)} data-testid="repeat-mode-confirm">
+              {REPEAT_MODE_CONFIRM}
+            </Button>
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            {REPEAT_CANCEL}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi; editorBoard: () => Promise<ButtonContext> }) {
   const [editor, setEditor] = useState<{ board: ButtonContext; initial?: CardRepeatRecord } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const [modeChange, setModeChange] = useState<{ repeat: CardRepeatRecord; who: string | null; days: DueDaysResult | null } | null>(null);
+  const [modeError, setModeError] = useState<string | null>(null);
   const st = ui.state;
   if (!st) return null;
   const all = st.cardRepeats;
@@ -163,6 +238,23 @@ export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi;
     setEditor(null);
     window.setTimeout(() => opener.current?.focus(), 0);
   };
+  // Le geste est sur la ligne (hors de la fenêtre « Modifier ») : il lit le modèle et les jours, puis ouvre l'aperçu ; il envoie les valeurs de la ligne relue.
+  const openMode = async (r: CardRepeatRecord) => {
+    opener.current = document.activeElement as HTMLElement | null;
+    await run(async () => {
+      const board = await editorBoard();
+      const template = board.templates.find((t) => t.id === r.templateId);
+      const who = template ? templateAssignee(board, template) : null;
+      const daysOf = await loadDueDays(ui.me, ui.today(), board.projectId);
+      setModeError(null);
+      setModeChange({ repeat: r, who, days: daysOf(who) });
+    });
+  };
+  const closeMode = () => {
+    setModeChange(null);
+    setModeError(null);
+    window.setTimeout(() => opener.current?.focus(), 0);
+  };
   const rowOf = (r: CardRepeatRecord, isAside: boolean) => (
     <li key={r.id} className="automation-row" data-testid="repeat-row" data-paused={r.paused ? 'true' : 'false'}>
       <span className="automation-row-title">{r.readable ? nameOf(r) : REPEAT_ILLEGIBLE}</span>
@@ -176,6 +268,9 @@ export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi;
               </Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => ui.saveRepeat({ id: r.id, templateId: r.templateId, column: r.column, unit: r.unit, every: r.every, firstOn: r.firstOn, dueOffset: r.dueOffset, paused: !r.paused }))} data-testid="repeat-pause">
                 {r.paused ? REPEAT_RESUME : REPEAT_PAUSE}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void openMode(r)} aria-label={`${REPEAT_MODE_BUTTON} : ${nameOf(r)}`} data-testid="repeat-mode-change">
+                {REPEAT_MODE_BUTTON}
               </Button>
             </>
           )}
@@ -207,6 +302,24 @@ export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi;
         <p className="small error" role="alert" data-testid="repeats-error">
           {error}
         </p>
+      )}
+      {modeChange && (
+        <RepeatModeChangeDialog
+          repeat={all.find((x) => x.id === modeChange.repeat.id) ?? modeChange.repeat}
+          today={ui.today()}
+          who={modeChange.who}
+          days={modeChange.days}
+          error={modeError}
+          busy={busy}
+          onClose={closeMode}
+          onConfirm={(preview) =>
+            void run(async () => {
+              const res = await confirmRepeatModeChange(ui, preview);
+              if (res.ok) closeMode();
+              else setModeError(res.sentence);
+            })
+          }
+        />
       )}
       {editor && (
         <RepeatEditor

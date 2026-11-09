@@ -97,10 +97,10 @@ describe('F3 — projectfile.relays', () => {
     const list = await call(kit.paul.app, 'projectfile.relays', {});
     expect(list.map((r: any) => r.state)).toEqual(['open', 'closed']);
     expect(list[0]).toMatchObject({ role: 'gave', kind: 'lend', counterpartName: 'Marie', projectName: 'Déménagement', fileWritten: false });
-    // CAL-j : vendredi 2026-10-30 → fin lundi 11-02 : 1 jour de travail restant (avant : 3 jours du calendrier), lundi à vendredi, jours de départ.
+    // CAL-j : vendredi 2026-10-30 → fin lundi 11-02 : 1 jour de travail restant (avant : 3 jours du calendrier), lundi à vendredi hors fériés, jours de départ.
     expect(list[0].due).toMatchObject({ state: 'upcoming', days: 1, counted: 'workdays', text: 'À rendre le 02/11/2026' });
     kit.paul.clock.set('2026-11-05T10:00:00.000Z');
-    expect((await call(kit.paul.app, 'projectfile.relays', {}))[0].due).toMatchObject({ state: 'overdue', days: 3, counted: 'workdays', text: 'En retard de 3 jours de travail (lundi à vendredi, jours de départ)' });
+    expect((await call(kit.paul.app, 'projectfile.relays', {}))[0].due).toMatchObject({ state: 'overdue', days: 3, counted: 'workdays', text: 'En retard de 3 jours de travail (lundi à vendredi hors fériés, jours de départ)' });
     // Le jour d'un autre poste n'entre pas : Marie n'a aucune ligne.
     expect(await call(kit.marie.app, 'projectfile.relays', {})).toEqual([]);
     db().run('DELETE FROM project_relays');
