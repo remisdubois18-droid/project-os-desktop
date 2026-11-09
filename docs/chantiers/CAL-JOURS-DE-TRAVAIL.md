@@ -1796,7 +1796,7 @@ Aucune autre exception : `countWorkdays`, `addWorkdays`, `isWorkday`, `calendarF
 - Contrat : `unit: z.enum(['day', 'workday', 'week', 'month'])` dans les deux paramètres. `DueRepeatRecord.unit` et `CardRepeatRecord.unit` portent la même unité (commentaires corrigés). Pour le geste de D-184 QL-3, deux champs facultatifs [P, noms] : `modeChangeOn` (date, `^\d{4}-\d{2}-\d{2}$`) dans `automation.saveRepeat`, jour du geste qui marque un changement explicite de la façon de compter ; `modeChange: z.literal(true)` dans `automation.setDueRepeat`, même marque (l'échéance n'a pas besoin du jour : rien n'y est calculé au changement). Absents : opération ordinaire, comme aujourd'hui. Aucune méthode, aucun champ de récupération (`RECOVERY_FIELDS` reste `none()` pour les deux [À VÉRIFIER : `recovery-fields-inventory`]), aucune entrée de catalogue, aucun droit neuf : le geste passe par les méthodes et les droits d'écriture de la répétition.
 - **Poste ou point restés sur une version ancienne** (R-ANCIEN, `docs/CONTRACTS.md` [RELEVÉ]) [LU sur le contrat et le rejeu ; À VÉRIFIER sur l'écran de synchronisation] :
   - Un poste déjà membre resté ancien refuse les opérations « jours de travail » et celles qui portent la marque du changement (contrat strict : unité ou clé inconnue, « non appliquées ici »). Il n'a donc ni ces répétitions ni ces changements.
-  - S'il modifie ou met en pause une carte qui se répète dont la façon de compter a changé ailleurs, ou s'il change le réglage (cadence, pause) d'une échéance qui se répète restée en service, son opération arrive au point avec l'ancienne unité et sans marque. Le point la refuse comme un changement implicite (ci-dessous), et ce refus est définitif. Le poste ancien garde sa propre version jusqu'à sa mise à jour.
+  - S'il modifie ou met en pause une carte qui se répète dont la façon de compter a changé ailleurs, ou s'il change le réglage (cadence, pause) d'une échéance qui se répète restée en service, son opération arrive au point avec l'ancienne unité et sans marque. Le point la refuse comme un changement implicite (ci-dessous), et ce refus est définitif. Le poste ancien garde sa propre version jusqu'à sa mise à jour. **[Corrigé par D-186]** Le point ne refuse que si l'opération porte l'autre façon de compter que celle enregistrée au point : si un geste suivant a ramené la répétition dans la façon de compter de l'auteur (par exemple jours → jours de travail → semaines), sa modification est acceptée et réécrit la répétition avec ses valeurs (le dernier qui écrit au point l'emporte, D-60 (1)) ; limite écrite (relance 1, R7).
   - S'il crée, à l'ouverture de son tableau, une carte d'une date de l'ancienne façon de compter, le point l'accepte : la date n'est contrôlée qu'à l'origine (inchangé). La carte devient une « carte faite », et la suite « jours de travail » repart d'elle si elle est après la première date. Limite écrite (L4) : c'est R-ANCIEN, que seule la mise à jour de tous les postes évite.
   - Échéance qui se répète (RC1-9, RC2-2) [LU : `service.ts:353-358`, `:375-379`, `:492-515`, `:518-541`, `:613-626`] : **deux gestes d'un poste ancien ne sont pas refusés**. (1) « Ne plus répéter » (`rule: null`, sans unité) met la série de côté sans condition, puis « Répéter l'échéance » recoche la même série, mise de côté, donc hors du contrôle du changement implicite : l'échéance compte de nouveau à l'ancienne façon, sur tous les postes ; le Journal note une mise de côté puis un réglage. (2) Une avance (« Terminé ») qu'il fait après le changement calcule la date suivante à l'ancienne façon ; `beginDueRun` et `finishRun` ne contrôlent rien au rejeu, et la date est écrite par `items.create` : l'avance est acceptée au point. C'est un constat, écrit en L4, et non un refus ; seule la mise à jour de tous les postes l'évite. L'avance suivante, faite par un poste à jour, compte avec la nouvelle façon.
   - Un point resté ancien refuse toute opération « jours de travail » ou marquée (`dispatcher.ts:273-283`, `authority.ts:812-836`) : la répétition ou le changement reste sur le poste qui l'a fait.
@@ -1865,7 +1865,7 @@ Aucune autre exception : `countWorkdays`, `addWorkdays`, `isWorkday`, `calendarF
 - **Compte qui ne lit pas les jours de la personne** (droit `workcal.people` refusé, carte d'une autre personne : `dueDaysFrom` rend `ok: false`, `automation-run.ts:139`) (R1-1 ; confirmé par le propriétaire, D-184 QL-4 : « l'écran ne calcule ni ne crée la carte, et dit qu'un compte qui lit ces jours la créera » ; les mots sont [P]) :
   - carte qui se répète : l'écran **ne calcule aucune date** de cette répétition, **ne réclame rien**, **ne liste aucune manquée** et ne propose pas « Créer aussi les cartes manquées » pour elle. Le bandeau dit : « La carte « ‹titre› » se compte avec les jours de travail de ‹nom›, que votre compte ne lit pas : elle n’est créée qu’à l’ouverture du tableau par un compte qui les lit. » La répétition ne compte pas parmi les cartes « qui devaient être créées ». Un compte qui les lit, dont celui de la personne elle-même (`dueDaysFrom` : `sameName(name, me)`), la crée à son ouverture. Jamais « jours de l’équipe » pour cette carte : l'écran ne compte jamais une autre personne avec les jours de l'équipe. Le contrôle du serveur reste pour tous. L'échéance « N jours après » reste non posée pour cette carte (CAL-f, inchangé) ;
   - pourquoi pas « l'écran propose avec les jours de l'équipe, le serveur décide » (précédent D-158) : la liste des manquées et le bouton reprendraient des dates de l'équipe que le serveur refuse. Les vraies dates de la personne ne seraient jamais dites, contrairement à D-112 P7. Le bandeau dirait « (jours de l’équipe) » pour une date que le serveur a jugée avec les jours de la personne, ce qui serait un repli silencieux, contraire à Q1. Enfin, avec N = 1 et une première date passée, les refus diraient, manquée par manquée, chaque jour d'absence passé de la personne ;
-  - ce qui reste : un client modifié peut encore réclamer des dates choisies et apprendre, refus par refus, si un jour passé est une date de la cadence de la personne. Il faut pour cela le droit de réclamer une carte qui se répète. C'est la même famille que le refus des règles (D-158) et que la limite (h), que D-183 (2) garde. La limite est écrite (L5) et dite (point (e)) [À DIRE] ;
+  - ce qui reste : un client modifié peut encore réclamer des dates choisies et apprendre, refus par refus, si un jour passé est une date de la cadence de la personne. **[Corrigé par D-186]** Le serveur tolère un « aujourd'hui » de l'écran jusqu'à deux jours après son horloge : la sonde porte sur un jour passé **ou l'un des deux jours suivants** (relance 1, R9). Il faut pour cela le droit de réclamer une carte qui se répète. C'est la même famille que le refus des règles (D-158) et que la limite (h), que D-183 (2) garde. La limite est écrite (L5) et dite (point (e)) [À DIRE] ;
   - échéance qui se répète : rien n'avance, rien n'est écrit, la carte reste cochée « Terminé » : « L’échéance n’a pas avancé : les jours de travail de ‹nom› ne se lisent pas depuis ce compte. » (`dueRefused(dueUnreadFor(nom))`) ;
   - jours non lus du tout (refus de `workcal.get`, échec, copie illisible) : rien n'est calculé ni écrit. Carte : « La carte « ‹titre› » n’est pas créée : les jours de travail n’ont pas pu être lus. » Échéance : `dueRefused(DUE_DAYS_UNREAD)`.
 - **Rejeu et deux postes.** Au rejeu reçu, aucun contrôle (inchangé). Au point, seul le changement de façon de compter est rejugé (implicite refusé, explicite contrôlé sans calendrier) ; le contrôle de la date reste à l'origine, comme aujourd'hui. Un poste qui a reçu la ligne d'exécution de l'autre enchaîne depuis elle et ne crée pas de seconde carte (essai). Deux postes qui n'ont pas encore reçu le même changement de jours peuvent réclamer **deux dates voisines** et créer chacun une carte ; les deux lignes ne convergent pas, puisque leurs dates diffèrent. Aujourd'hui déjà, deux postes hors ligne créent chacun leur carte (guide 04, « Cartes qui se répètent », puce « Deux postes »). La limite est écrite. [À DIRE]
@@ -1971,9 +1971,9 @@ Ce qui est confirmé par D-184 est rappelé tel quel ; seul ce qui est marqué [
   - le serveur refuse tout changement qui ne vient pas du geste (poste ancien, poste en retard), avec une phrase qui dit que la façon de compter a été changée sur un autre poste, et contrôle le geste sans recompter la date avec les jours de la personne : jamais avant aujourd'hui, toujours après la dernière carte faite ; le recompte ouvrirait une sonde sur les jours à venir d'une personne, et le même droit permet déjà de recréer une répétition avec n'importe quelle première date ;
   - le Journal note chaque changement, sans date ; si deux postes travaillent en même temps, une carte faite ailleurs le même jour fait refuser le changement, et une carte faite un jour antérieur est gardée, la suite partant alors de la prochaine date choisie ; pour une échéance, une avance faite ailleurs avant le changement le fait refuser, et une avance faite ailleurs par un poste qui ne l'a pas encore reçu compte encore à l'ancienne façon.
   - Le bouton est sur la ligne de la carte qui se répète (hors de la fenêtre « Modifier »), absent sans le droit d'écrire ; la section « Échéance qui se répète » propose la cadence avant la case.
-- (e) Un compte qui ne lit pas les jours de la personne ne crée pas la carte qui se répète et le dit ; un compte qui lit ces jours la crée (confirmé, D-184 QL-4). Pour la carte d'une autre personne, l'échéance qui se répète de ce compte n'avance pas, et il le dit. [À DIRE] Il reste qu'un client modifié, qui a le droit de réclamer une carte, peut apprendre, refus par refus, si un jour passé est une date de la cadence de la personne : c'est la même famille que la limite (h), que le propriétaire a gardée.
+- (e) Un compte qui ne lit pas les jours de la personne ne crée pas la carte qui se répète et le dit ; un compte qui lit ces jours la crée (confirmé, D-184 QL-4). Pour la carte d'une autre personne, l'échéance qui se répète de ce compte n'avance pas, et il le dit. [À DIRE] Il reste qu'un client modifié, qui a le droit de réclamer une carte, peut apprendre, refus par refus, si un jour passé est une date de la cadence de la personne : c'est la même famille que la limite (h), que le propriétaire a gardée. **[Corrigé par D-186]** : un jour passé ou l'un des deux jours suivants.
 - (f) Deux postes qui n'ont pas encore reçu le même changement de jours peuvent créer chacun une carte, à deux dates voisines ; « Annuler » range celle de trop.
-- (g) Il faut mettre à jour tous les postes **et le point de synchronisation** avant de régler une répétition « tous les N jours de travail » ou d'en changer la façon de compter. La mise à jour pose une barrière de version : un poste ancien refuse les fichiers de projet des postes à jour et ne rejoint plus l'équipe, et un prêt ouvert pendant la mise à jour demande les deux postes à jour avant le retour. Un poste déjà membre resté ancien ne voit ni ces répétitions ni ces changements ; ses modifications et mises en pause de la même répétition, et ses réglages de l'échéance en service, sont refusés au point ; mais une carte qu'il crée à une date de l'ancienne façon est gardée, une échéance qu'il fait avancer compte encore à l'ancienne façon, et « Ne plus répéter » puis « Répéter l'échéance » remet l'échéance dans l'ancienne façon (le Journal note une mise de côté puis un réglage) ; un point resté ancien refuse les deux.
+- (g) Il faut mettre à jour tous les postes **et le point de synchronisation** avant de régler une répétition « tous les N jours de travail » ou d'en changer la façon de compter. La mise à jour pose une barrière de version : un poste ancien refuse les fichiers de projet des postes à jour et ne rejoint plus l'équipe, et un prêt ouvert pendant la mise à jour demande les deux postes à jour avant le retour. Un poste déjà membre resté ancien ne voit ni ces répétitions ni ces changements ; ses modifications et mises en pause de la même répétition, et ses réglages de l'échéance en service, sont refusés au point ; **[Corrigé par D-186]** tant qu'ils portent l'autre façon de compter que celle du point (un geste suivant qui y revient les fait accepter, R7) ; un changement de la façon de compter refusé par le point est retiré du poste de son auteur par un réalignement (R1) ; mais une carte qu'il crée à une date de l'ancienne façon est gardée, une échéance qu'il fait avancer compte encore à l'ancienne façon, et « Ne plus répéter » puis « Répéter l'échéance » remet l'échéance dans l'ancienne façon (le Journal note une mise de côté puis un réglage) ; un point resté ancien refuse les deux.
 - (h) Échéance qui se répète : le début garde son écart en jours du calendrier avec l'échéance ; il peut tomber un jour non travaillé. [P]
 - (i) Charge partagée : un projet emprunté compte sa charge avec les jours portés, comme son onglet « Charge » ; la capacité partagée et les jours dits sous chaque nom restent ceux de votre espace, et l'écran le dit (confirmé, D-183 (3) et D-184 QL-5). [P] : copie illisible, ce projet est compté en jours du calendrier, et l'écran le dit ; prêt fait avant la mise à jour de CAL-i, jours de votre espace.
 - (j) Mots : « lundi à vendredi hors fériés, jours de départ » remplace les noms courts du départ (prêt, charge, planning, boutons et répétitions, phrase d'aide de la charge, guides 04, 06, 07 et 13) ; sont gardés les phrases qui décrivent le réglage en toutes lettres (« du lundi au vendredi, avec les jours fériés de métropole »), les textes d'un rythme (« Rythme dans le temps », « Rythme de base ») et le Journal (confirmé, D-183 (4) et D-184 QL-6). [P] : les boutons et répétitions disaient « jours de l’équipe » quand rien n'était réglé ; ils disent désormais la formule.
@@ -3525,6 +3525,106 @@ Journal de la relance (une ligne par point) :
 - 2026-11-04, point 9 : rouge constaté ; correctif : `loadAccountChoices` (`people-targets-load.ts`) lit `access.accounts` par `callIfAllowed` ; vert.
 - 2026-11-04, point 10 : rouge constaté ; correctif : `useDirtyGuard` (brouillon ≠ état lu), `confirmLeaveGuards` avant de changer de personne, clé de brouillon fixe pour « une autre personne » (la frappe du nom n'efface plus), refus d'enregistrer « une autre personne » sous un nom déjà présent, la personne créée devient la personne choisie ; vert + e2e.
 - 2026-11-04, point 11 : essai ajouté (`opération forgée`, rejeu local et rejeu reçu du point avec portée espace) : le service refuse (`FORBIDDEN`), rien n'est écrit ; il était déjà vert (rien à corriger).
+
+## Relance 1 de CAL-l (D-186, 2026-11-09)
+
+À l'intégration (`integ-g28`), deux relectures adverses, chacune avec deux sceptiques par constat, ont confirmé **un défaut bloquant** et une suite de défauts mineurs. La première a porté sur les rouges de l'étape 1, la seconde sur le code livré, avec une nouvelle vérification des constats d'essais sur la branche finale. Le compte rendu complet se trouve dans `docs/chantiers/controle/revue-2026-11-09-g28-cal-l.md` : constat, preuve, correctif proposé et suite, sous l'identifiant cité ici entre crochets.
+
+Pour chaque point : un essai rouge, constaté pour la bonne raison, puis commité ; ensuite le correctif minimal, puis le vert. Un témoin est prouvé par mutation, et le journal donne la mutation et le rouge vu. La relance n'écrit, dans cette fiche, que « Journal du lot CAL-l », « Demandes du lot CAL-l » (à partir de L6) et « Limites du lot CAL-l ».
+
+### Code
+
+- **R1 [bloquant ; `conformite/conformite-1`] Un changement de la façon de compter refusé par le point reste écrit chez son auteur.**
+  - Constat : course 2 de la fiche (carte), ou refus RC1-7 « L'échéance de cette carte a avancé entre-temps » (échéance). Le poste A garde « tous les 2 jours de travail », alors que le point et B gardent « tous les 3 jours ». A crée ensuite des cartes à sa cadence et le point les accepte, puisque la date n'est pas contrôlée au rejeu. Les cartes des deux cadences s'accumulent. Le geste inverse de A est refusé au point (« compte déjà ainsi »), si bien que la phrase « rouvrez-la et refaites le changement » ne peut pas aboutir. Cause : `conflictOfRefusal` (`sync-server/authority.ts`) rend `null` pour un refus `VALIDATION`, et le poste ne fait que passer l'opération à l'état `refused` (`sync/service.ts`, branche du refus de l'envoi, vers `:2861`). L'écriture locale reste.
+  - Correctif (choix d'ORCH, réversible) : réutiliser le réalignement que le point sait déjà demander (`realign_requested`, MC88-U-9, `noteRealignRequired` : réalignement en fin de la même synchronisation, trace à l'historique). Quand le point refuse **définitivement** (code `VALIDATION` ; jamais `INTERNAL`, jamais un refus présenté par un conflit) une écriture de ce poste qui est un changement de la façon de compter, le poste pose cette demande. Deux cas : `automation.saveRepeat` avec `modeChangeOn`, et `automation.setDueRepeat` avec `modeChange: true`. La copie reprend alors l'état du point. L'écriture refusée va au dossier de récupération, comme toute écriture non acceptée au réalignement (`sync/recovery.ts` : « jamais perdu sans le dire »), et le message de synchronisation le dit.
+  - Prédicat pur `isModeChangeOperation(method, params)`, placé dans `src/core/domain/automation-repeat.ts` et essayé seul. Aucun autre refus ne déclenche ce réalignement. Témoins : refus d'une écriture sans marque ; refus `FORBIDDEN` (conflit « droit retiré » inchangé).
+  - **Passage accordé** sur `src/backend/modules/sync/service.ts`, et sur ce seul point : la branche du refus de l'envoi et une méthode sœur de `noteRealignRequired` (zone SD ; annonce P-6 de D-186 ; registre CH-122).
+  - Rouges d'abord, en intégration, avec les vrais modules, deux postes et le point (`pairWorld` de `t11-montage`) :
+    - **carte** : requête de A construite par `previewRepeatModeChange`, exactement comme l'écran, `paused` compris. Après la synchronisation de A :
+      - les lignes de A, du point et de B sont identiques ;
+      - A réclame ensuite une date de la cadence refusée : refusée à l'origine ;
+      - au point, aucune carte d'une seconde cadence ;
+      - l'écriture refusée est au dossier de récupération ;
+      - le message de synchronisation dit le réalignement ;
+    - **échéance** (RC1-7) : la série de A reprend l'unité du point.
+  - Relire, et essayer ou écrire en limite, le cas d'un point ancien : un refus pour clé inconnue est aussi un `VALIDATION`, et la copie servie n'a pas `automations.0004` (`sync/realign.ts:794-815`, précédent 2.17 bis).
+- **R2 [`ecrans/ecrans-1`] Bouton « Changer la façon de compter… » de l'échéance, quand la carte n'a pas d'échéance.**
+  - Constat : le clic n'ouvre rien et ne dit rien ; l'état `mode` reste posé, et la fenêtre s'ouvre plus tard, sans clic.
+  - Attendu : le bouton est grisé et la phrase `DUE_NEEDS_DATE` est dite, comme pour la case ; `mode` revient à `null` dès que la fenêtre ne peut pas s'afficher.
+- **R3 [`ecrans/ecrans-2`] Nombre invalide remplacé en silence par 1.**
+  - Constat : avec 0, 366, « 1,5 » ou un champ vide, cocher « Répéter l'échéance » envoie 1 à la place de la saisie.
+  - Attendu : la case est grisée tant que le nombre est invalide, la phrase `RULE_EVERY_MESSAGE` est dite, et jamais 1 n'est envoyé à la place de la saisie.
+- **R4 [`ecrans/ecrans-3`] Point final manquant.** Les refus de l'avance de l'échéance « jours de … non lus » (QL-4) et « jours non lus » prennent leur point final, comme dans la fiche ; l'essai 3.6 est corrigé.
+- **R5 [`conformite/conformite-3`] Phrase du mode absente de l'échéance.** La décision (h) n'est pas faite pour l'échéance qui se répète : en modification ordinaire, `DueRepeatSection` doit dire la phrase du mode, qui renvoie à « Changer la façon de compter… » (fiche `:1811`, `:1879`, bloc CAL-l `:3125`). Seul `RepeatEditor` la dit aujourd'hui.
+- **R6 [`calcul/calcul-1`, retenu par ORCH] Dates déjà venues jetées.**
+  - Constat : le plan enchaîné jette les dates déjà venues (celle du jour et les manquées) quand la date d'**après** aujourd'hui ne peut pas être comptée. Exemple : absence de la personne responsable saisie jusqu'au 31/12/2999 pour noter son départ.
+  - Choix d'ORCH, réversible, qui remplace « Bornes [P] » pour les dates déjà venues : ces dates sont créées. `WORKDAY_NONE_MESSAGE` ne reste que lorsqu'aucune date n'est due, et pour l'avance de l'échéance et `modeChangeStart`, qui ont vraiment besoin de la date suivante. L'aperçu du geste dit la vraie raison, jamais « Les jours de travail n'ont pas pu être lus ».
+  - Essais : 1.11 est revu ; un cas neuf « absence jusqu'au 31/12/2999 » est ajouté ; le serveur accepte déjà ces dates.
+
+### Textes (guides, Demandes, journal)
+
+- **R7 [`serveur/serveur-1`] Promesse d'un refus au point, fausse après deux gestes.**
+  - Constat : le refus du changement implicite ne regarde que le mode. Un poste en retard de deux gestes (par exemple jours → jours de travail → semaines) voit sa modification ou sa pause acceptée, et la répétition réécrite avec ses anciennes valeurs (le dernier qui écrit au point l'emporte, D-60 (1)).
+  - Corriger la promesse au guide 13 `:265`, au guide 04 `:815`, en L2 et en L4 : « le point refuse ce réglage quand il porte l'autre façon de compter que celle enregistrée au point ; si un geste suivant a ramené la répétition dans la façon de compter de l'auteur, sa modification est acceptée et réécrit la répétition avec ses valeurs ».
+  - Écrire la limite, et la dire. Ajouter un essai témoin qui fige l'acceptation (cas J1 du compte rendu).
+- **R8 [`serveur/serveur-2`, `conformite/conformite-2`] Le « constat » de L2 sur la pause restée appliquée est faux pour le produit.**
+  - Constat : il ne vient que de l'essai 2.25 course 1, qui envoie le geste de A sans `paused`. L'écran l'envoie toujours.
+  - Rejouer 2.25 course 1 avec la vraie requête (`preview.request`) et asserter la convergence des trois copies. Retirer cette phrase de L2 et des points à dire, ou la réserver au poste ancien (L4).
+- **R9 [`securite/securite-1`] Étendue de la sonde.**
+  - Constat : le serveur accepte un `today` jusqu'à deux jours après son horloge (`TODAY_SKEW_DAYS`). Il juge ensuite la date avec les jours de la personne.
+  - La sonde de L5 porte donc sur « un jour passé **ou l'un des deux jours suivants** », et non sur « un jour passé » seulement. Corriger L5 et les limites ; le dire au propriétaire, avec la limite (h). Aucun code.
+- **R10 Guides.**
+  - [`mots-guides/mots-guides-1`] Guide 16 `:318`, puce « Échéance d'un prêt (CAL-j) » (**passage accordé** sur cette seule phrase) : « La cadence des cartes qui se répètent et celle de l'échéance qui se répète restent en jours du calendrier » est faux depuis CAL-l ; la récrire.
+  - [`mots-guides/mots-guides-2`] Guide 04 `:812` : la liste des réglages devient « tous les N jours, jours de travail, semaines ou mois ».
+  - [`charge/charge-2`] Guide 07 `:69` : « sous le tableau, dans « Règles de calcul » » ; « un prêt fait avant la mise à jour qui fait voyager les jours de travail (chapitre 16) ».
+  - Ajouter à `guide-cal-cadence` le balayage de tout `docs/guide` contre ces phrases fausses.
+- **R11 Journal et limites.**
+  - [`conformite/conformite-4`] La ligne du point 11 de l'étape 0 manque.
+  - [`rouges-charge-mots/mots-guides-8`] Le relevé « avant modification » omet des assertions.
+  - [`rouges-ecrans/couverture-10`] L'affirmation « comptes d'appels prouvés en intégration (2.10) » est fausse.
+  - Les Limites disent UC-16 « couvert » pour deux postes avant R1 : à corriger.
+
+### Essais faibles (R12) et témoins (R13)
+
+- **R12** : renforcer chaque essai cité au compte rendu avec la suite « relance 1, R12 », en suivant le correctif proposé et la correction des sceptiques. Chaque nouvelle assertion doit pouvoir rougir : mutation faite, et dite au journal.
+  - `cal-cadence-jours` :
+    - [`noyau-1`] dernière carte faite avant la première date : 1.4, 1.9, 1.20, avec les cas du compte rendu, dont `planWorkdayOpening(wd(5,'2026-09-01'), week(), '2026-08-10', '2026-09-08')` → `due '2026-09-08'`, `missed ['2026-09-01']` ;
+    - [`noyau-3`, `couverture-13`] valeurs de J de 1.17 ;
+    - [`couverture-15`] changement marqué sur une répétition absente ou illisible.
+  - `cal-cadence-serveur` :
+    - [`serveur-3`, `serveur-5`] un rejeu « reçu » s'applique tel quel, y compris pour un `setDueRepeat` que le juge refuserait ;
+    - [`serveur-4`, `couverture-8`] premiers tirets de 2.25 et de 2.27 ;
+    - [`serveur-6`] `refusal()` lit aussi les `details`, et 2.16 réclame des dates de part et d'autre de l'absence ;
+    - [`serveur-7`, `couverture-11`] empreinte comparée avant et après en 2.22 ;
+    - [`serveur-8`] gardes distinctes ;
+    - [`serveur-9`, `couverture-14`] phrase exacte de l'origine en 2.10 ;
+    - [`serveur-10`] cas manquants de 2.13 ;
+    - [`serveur-12`, `couverture-12`] 2.17 sur un espace avec données ;
+    - [`serveur-14`] date à venir refusée en jours de travail ;
+    - [`serveur-15`] `firstOn` de la course 3 ;
+    - [`couverture-7`] les deux opérations refusées en 2.26 ;
+    - [`couverture-9`] 2.26 ter qui départage.
+  - `cal-cadence-ecrans` :
+    - [`ecrans-3`, `couverture-5`] la personne et les jours que le panneau et la section donnent à la fenêtre du geste ;
+    - [`ecrans-5`, `couverture-17`] « Annuler n'envoie rien » prouvé par un appel réel du gestionnaire, ou par l'e2e ;
+    - [`ecrans-6`] `use-open-repeats` appelle bien `needsDaysBeforePlan` et `needsDaysForMissed` ;
+    - [`ecrans-7`] mots interdits avec des lettres accentuées : `\b` ne marche pas devant « é ».
+  - E2e :
+    - [`ecrans-4`] délais qui comprennent la garde de minuit ;
+    - [`charge-1` de la relecture des écrans] étiquette sous Claire chez Marie, phrase dans « Règles de calcul ».
+  - `cal-charge-pret-serveur` :
+    - [`charge-1`] lecteur partiel qui passe par le recalcul du filtre ;
+    - [`charge-2`] QL-5 hors du cas dégénéré ;
+    - [`charge-3`] essai borné des lectures, sans mesure de temps.
+  - `cal-mots-depart` et `guide-cal-cadence` :
+    - [`mots-guides-1`, `mots-guides-2`, `mots-guides-4`, `mots-guides-5`, `mots-guides-6`, `mots-guides-7`, `couverture-18`, `couverture-20`] : puce des fériés, chaîne source imposée, chemin du départ, bornes des sections, personne de la cadence (QL-1), commentaire de `TEAM_PHRASE`.
+- **R13** (limite (1) du lot) : prouver par mutation chaque témoin de l'étape 1, et l'écrire au journal (mutation, rouge vu).
+
+### Preuve
+
+Même preuve que l'étape 3 du lot : typecheck, frontières, chevauchements, vitest ciblé puis complet, build, e2e ciblés, puis **e2e complet sur le build final, après le dernier correctif**.
+
+Estimation : 25 à 45 $ [H].
 
 ## Journal
 
