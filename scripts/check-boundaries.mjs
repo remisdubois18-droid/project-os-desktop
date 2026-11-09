@@ -38,10 +38,15 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // CAL-d (D-132 (1), D-158) : `rule.claimFired` compte les jours de travail avec le calendrier que le serveur résout lui-même, par le lecteur
   // unique des jours de travail ; jamais celui de l'écran. Passage accordé le 2026-11-05 par ORCH (Demande 19, P-6).
   { from: 'backend/modules/rules/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // CAL-l (D-136 Q1, D-158, D-183 (1), D-184 QL-1, D-185) : une carte qui se répète « tous les N jours de travail » est contrôlée à l'origine avec le calendrier que le
+  // serveur résout lui-même par le lecteur unique (`readCalendarOf`) ; jamais un calendrier de l'écran. Le changement de la façon de compter ne lit aucun calendrier.
+  { from: 'backend/modules/automations/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
   // CAL-g (D-132 (2), D-136 Q1, D-170) : la charge du projet, la charge partagée et leur recalcul en lecture partielle comptent avec les jours de travail que le
   // serveur lit lui-même, par le lecteur unique ; jamais ceux de l'écran. Les trois lisent les mêmes calendriers. Passage accordé le 2026-11-08 par ORCH (P-6).
   { from: 'backend/modules/finance/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
-  { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
+  // CAL-l (D-183 (3), D-184 QL-5, D-185) : la charge partagée lit aussi l'état de la copie portée de chaque projet vu (`carriedStateOf`, sans date ni nom) et compte
+  // un projet tenu par un prêt avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
+  { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars', 'carriedStateOf'] },
   { from: 'backend/modules/access/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
   // CAL-h (D-136 Q1 et Q2 (1), D-175) : la lecture serveur du planning (`planning.workdays`) lit les calendriers par le lecteur unique des jours de travail,
   // jamais ceux de l'écran ; module neuf, car CAL-i tient le module des jours de travail pendant son lot. Passage accordé le 2026-11-08 par ORCH (P-6).
