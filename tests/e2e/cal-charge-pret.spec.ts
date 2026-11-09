@@ -77,12 +77,14 @@ async function stableToday(): Promise<string> {
   if (untilMidnight <= 10 * 60_000) await new Promise((r) => setTimeout(r, untilMidnight + 5_000));
   return isoToday();
 }
+/** Attente maximale de la garde de minuit de `stableToday` (10 minutes + 5 secondes) : comprise dans le délai de l’essai, pour que la garde ne consomme pas le temps de l’essai. */
+const MIDNIGHT_WAIT = 10 * 60_000 + 5_000;
 const sameDay = (j: string): void => {
   if (isoToday() !== j) throw new Error('minuit franchi pendant l’essai : rejouer');
 };
 
 test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans son onglet « Charge » (jours portés), jours de son espace sous le nom ; chez Paul, l’étiquette du départ', async () => {
-  test.setTimeout(540_000);
+  test.setTimeout(540_000 + MIDNIGHT_WAIT);
   mkdirSync(share, { recursive: true });
   const j = await stableToday();
   const cal = chargePretCalendars(j);
@@ -152,9 +154,17 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     const sClaire = shared.locator('tr[data-resource="Claire"]');
     await expect(sClaire.locator(`td[data-period="${w1}"]`)).toContainText('10 j');
     await expect(sClaire.locator(`td[data-period="${w2}"]`)).not.toContainText('5 j');
-    await expect(shared).toContainText(
-      'Projet emprunté « Déménagement » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans son onglet « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité partagée de chaque période, pas la charge de ce projet.',
-    );
+    // Sous le nom : les jours de l’espace de Marie (son équipe), jamais « jours du projet » (l’étiquette de l’onglet « Charge » avec les jours portés).
+    await expect(sClaire.locator('[data-portfolio="jours-ressource"]')).toHaveText('jours de l’équipe');
+    // La phrase est dans le bloc replié « Règles de calcul » : cachée d’office, visible une fois le bloc ouvert au clavier (focus sur le résumé, Entrée).
+    const phrase = shared
+      .locator('details.portfolio-rules li')
+      .filter({ hasText: 'Projet emprunté « Déménagement » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans son onglet « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité partagée de chaque période, pas la charge de ce projet.' });
+    await expect(phrase).toHaveCount(1);
+    await expect(phrase).toBeHidden();
+    await shared.locator('details.portfolio-rules > summary', { hasText: 'Règles de calcul' }).focus();
+    await m.keyboard.press('Enter');
+    await expect(phrase).toBeVisible();
     sameDay(j);
   } finally {
     await marie.app.close();
