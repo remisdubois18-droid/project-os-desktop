@@ -361,11 +361,12 @@ describe('CAL-i : charge et règles du projet prêté', () => {
     expect(JSON.stringify(work)).toMatch(/jours du calendrier/);
   });
 
-  it('`portfolio.workload` chez Marie compte avec les jours de Marie (limite, Demande I5)', async () => {
+  it('`portfolio.workload` chez Marie compte le projet emprunté avec les jours portés par le prêt (CAL-l : la limite, Demande I5, est levée)', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await lentToMarie();
     const portfolio = await call(kit.marie.app, 'portfolio.workload', {});
     expect(portfolio).toBeDefined();
+    expect(JSON.stringify(portfolio)).toMatch(/Projet emprunté « /);
   });
 });
 
