@@ -235,7 +235,8 @@ describe('3.5 — bandeau d’ouverture : date comptée, origine, compte qui ne 
     expect(asked).toContain('Claire');
   });
   it('3.5 fait le 05, mardi 11 : carte du 11, manquée 07 ; première date un samedi : gardée et dite [rouge attendu]', () => {
-    const [a] = OP.planOpenings(ctxOf(daysOf, {}), [wd({ lastOn: '2026-08-05' })], '2026-08-11');
+    // Responsable posé dans le modèle (Paul, jours de l'équipe) : sans lui, la valeur par défaut du champ (Claire, mardi 11 fermé) servirait (D-184 QL-1).
+    const [a] = OP.planOpenings(ctxOf(daysOf, { responsable: 'Paul' }), [wd({ lastOn: '2026-08-05' })], '2026-08-11');
     expect(a).toMatchObject({ due: '2026-08-11', missed: ['2026-08-07'] });
     const [b] = OP.planOpenings(ctxOf(daysOf, {}), [wd({ firstOn: '2026-08-08' })], '2026-08-08');
     expect(b).toMatchObject({ due: '2026-08-08', counted: { nonWorkday: true } });
