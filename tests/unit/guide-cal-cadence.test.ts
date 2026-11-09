@@ -14,14 +14,15 @@ const guide04 = lire('docs/guide/04-projets-vues.md');
 const guide13 = lire('docs/guide/13-comptes-equipe.md');
 /** Un passage d'un guide, retours à la ligne réduits à une espace. */
 const plat = (t: string) => t.replace(/\s+/g, ' ');
-const echeance04 = (() => {
-  const d = guide04.indexOf('section « Échéance qui se répète »');
-  return plat(d < 0 ? '' : guide04.slice(d, d + 3500));
-})();
-const cartes04 = (() => {
-  const d = guide04.indexOf('Une **carte qui se répète** est une carte faite');
-  return plat(d < 0 ? '' : guide04.slice(d, d + 5000));
-})();
+/** De l'ancre au titre suivant de même rang (`### `), jamais à longueur fixe (relance 1, R12, mots-guides-5) ; ancre absente : passage vide. */
+const section04 = (ancre: string) => {
+  const d = guide04.indexOf(ancre);
+  if (d < 0) return '';
+  const f = guide04.indexOf('\n### ', d + 1);
+  return plat(guide04.slice(d, f < 0 ? undefined : f));
+};
+const echeance04 = section04('section « Échéance qui se répète »');
+const cartes04 = section04('Une **carte qui se répète** est une carte faite');
 
 const TEAM_PHRASE =
   'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.';
@@ -41,6 +42,8 @@ describe('CAL-l 7.1 — guide 04 : échéance qui se répète et cartes qui se r
   });
   it('7.1b cartes qui se répètent : la personne, la suite qui part de la date précédente, la première date gardée [rouge attendu]', () => {
     expect(cartes04).toContain('tous les N jours de travail');
+    // QL-1 pour la cadence : responsable de la carte créée, sinon l'équipe, et pour un projet emprunté les jours portés par le prêt.
+    expect(cartes04).toMatch(/tous les N jours de travail[^.]*personne responsable de la carte créée[^.]*sinon ceux de l'équipe[^.]*jours portés par le prêt/);
     expect(cartes04).toContain('N jours de travail après la précédente');
     expect(cartes04).toContain('dernière carte faite');
     expect(cartes04).toContain('première date choisie est gardée telle quelle, même un jour non travaillé');
@@ -59,7 +62,10 @@ describe('CAL-l 7.1 — guide 04 : échéance qui se répète et cartes qui se r
   });
   it('7.1d compte qui ne lit pas les jours de la personne : la carte n’est pas créée, l’écran le dit [rouge attendu]', () => {
     expect(cartes04).toContain('un compte qui lit ces jours la crée');
-    expect(cartes04).toContain('ne crée pas');
+    expect(cartes04).toMatch(/ne lit pas les jours de la personne[^.]*ne crée pas/);
+    // Côté échéance qui se répète (QL-4) : le changement de façon de compter reste permis, l'échéance n'avance pas, le message le dit ; le Journal note sans date.
+    expect(echeance04).toMatch(/ne lit pas les jours de la personne de la carte[^.]*l'échéance n'avance pas/);
+    expect(echeance04).toContain('Le Journal note chaque changement, sans date');
   });
   it('7.1e mise à jour des postes et du point avant de régler ou de changer [rouge attendu]', () => {
     expect(cartes04).toContain('tous les postes et le point de synchronisation');
@@ -96,6 +102,10 @@ describe('CAL-l 7.2 — « Limites actuelles » et phrases de transition', () =>
     const t = lire('src/renderer/features/workdays/workdays-messages.ts');
     expect(t).toContain(`'${TEAM_PHRASE}'`);
     expect(t).not.toContain('en attendant une décision');
+    // Le commentaire de TEAM_PHRASE : à jour (transition close), plus de trace de la Demande F2 ouverte.
+    expect(t).toContain('La transition est close.');
+    expect(t).not.toContain('Demande F2 ouverte');
+    expect(t).not.toContain("la transition n'est pas close");
   });
   it('7.2f ONLY_RECORDED_NOTE (écran des jours d’une personne) est la phrase de la fiche, mot pour mot [rouge attendu]', () => {
     const t = lire('src/renderer/features/workdays/people-workdays-messages.ts');
@@ -105,7 +115,8 @@ describe('CAL-l 7.2 — « Limites actuelles » et phrases de transition', () =>
   it('7.2g le commentaire de tête de WorkDaysPage ne dit plus « en attendant une décision » [rouge attendu]', () => {
     const entete = lire('src/renderer/features/workdays/WorkDaysPage.tsx').split('\n').slice(0, 8).join('\n');
     expect(entete).not.toContain('en attendant une décision');
-    expect(entete).toContain('jours de travail');
+    expect(entete).toContain('« tous les N jours de travail »');
+    expect(entete).toContain('la transition est close');
   });
 });
 
