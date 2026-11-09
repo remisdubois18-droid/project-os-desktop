@@ -61,7 +61,7 @@ appliquées. Un même nom présent dans plusieurs projets est signalé (« homon
 vérifier.
 
 La charge de chaque projet se compte en **jours de travail** de la ressource, comme dans l’onglet Charge (voir le guide 6) : l’écran dit, sous chaque nom, quels
-jours ont servi (« jours de Claire », « jours de l’équipe », « lundi à vendredi (jours de départ) »). La **capacité partagée de chaque période** est la capacité
+jours ont servi (« jours de Claire », « jours de l’équipe », « lundi à vendredi hors fériés, jours de départ »). La **capacité partagée de chaque période** est la capacité
 saisie ici, réduite des jours non travaillés de la ressource ; elle est dite dans la cellule quand elle est réduite, et la surcharge se juge sur elle. Un compte
 qui ne lit pas toutes les personnes ne voit, pour une ressource dont il ne lit aucun élément, que sa capacité saisie ; une ressource sans aucun élément compté
 (capacité saisie seule) ne montre, elle aussi, que sa capacité saisie, quel que soit le compte.

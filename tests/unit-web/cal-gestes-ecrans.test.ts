@@ -43,7 +43,7 @@ describe('CAL-f — choix des jours d’une carte (Q1 : la personne, sinon l’�
     expect(paul.ok && paul.calendar.weeks.length).toBeGreaterThan(0);
     for (const who of [null, '', '  ', 'Léa']) {
       const r = days(who);
-      expect(r.ok && r.origin, String(who)).toBe('jours de l’équipe');
+      expect(r.ok && r.origin, String(who)).toBe('lundi à vendredi hors fériés, jours de départ');
     }
   });
   it('le nom se compare comme partout (espaces de bord retirés) ; la personne à compte l’emporte', () => {
@@ -55,13 +55,13 @@ describe('CAL-f — choix des jours d’une carte (Q1 : la personne, sinon l’�
     const own = days('Camille');
     expect(own.ok && own.origin).toBe('jours de Camille');
     const team = days(null);
-    expect(team.ok && team.origin).toBe('jours de l’équipe');
+    expect(team.ok && team.origin).toBe('lundi à vendredi hors fériés, jours de départ');
     expect(days('Paul')).toEqual({ ok: false, why: 'les jours de travail de Paul ne se lisent pas depuis ce compte' });
   });
   it('compte limité sans jours notés pour lui-même : ses jours sont ceux de l’équipe (il se lit lui-même), pas « non lus »', () => {
     const days = dueDaysFrom({ calendars: calendars([]), readsPeople: false, me: 'Camille' }, TODAY);
     const r = days('Camille');
-    expect(r.ok && r.origin).toBe('jours de l’équipe');
+    expect(r.ok && r.origin).toBe('lundi à vendredi hors fériés, jours de départ');
     expect(days('Paul').ok).toBe(false);
   });
   it('jours non lus (refus, échec) : rien n’est deviné, aucune exception', () => {
@@ -180,7 +180,7 @@ describe('CAL-f relance 1 — point (b) : lecture des jours de travail (`loadDue
     const days = await read({ people: 'no' });
     expect(days('Paul')).toEqual({ ok: false, why: 'les jours de travail de Paul ne se lisent pas depuis ce compte' });
     const team = days(null);
-    expect(team.ok && team.origin).toBe('jours de l’équipe');
+    expect(team.ok && team.origin).toBe('lundi à vendredi hors fériés, jours de départ');
   });
   it('décision « workcal.people » = oui : les jours de Paul', async () => {
     const paul = (await read({ people: 'yes' }))('Paul');
