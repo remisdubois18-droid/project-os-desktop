@@ -468,6 +468,23 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     expect(again.created).toEqual([]);
   });
 
+  it('2.10 quater [témoin ; relance 2, Q7, essais-10] « Créer aussi les cartes manquées » d’une répétition « tous les 2 jours de travail » : les manquées 03 et 05 sont créées, sans échec ; sans jours lus (`dueDays` absent), aucune requête `automation.beginRun` ne part', async () => {
+    const w = await world();
+    const rep = (await w.save({ unit: 'workday', every: 2, firstOn: '2026-08-03' })).cardRepeats;
+    const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
+    const ctxOf = async (withDays: boolean) =>
+      readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Basile', read: READ, ...(withDays ? { dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: false, me: 'Basile' }, w.today()) } : {}) });
+    const opened = await runOpening(callOf(w.app), { ctx: await ctxOf(true), repeats: rep, today: w.today(), station, rights: RIGHTS });
+    expect(opened.missed).toEqual([expect.objectContaining({ dates: ['2026-08-03', '2026-08-05'] })]);
+    const none = spy(w.app);
+    const blind = await createMissed(none.call, { ctx: await ctxOf(false), repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS, missed: opened.missed });
+    expect(none.count('automation.beginRun')).toBe(0);
+    expect(blind.created).toEqual([]);
+    const made = await createMissed(callOf(w.app), { ctx: await ctxOf(true), repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS, missed: opened.missed });
+    expect(made.failures).toEqual([]);
+    expect(made.created.map((c) => c.date)).toEqual(['2026-08-03', '2026-08-05']);
+  });
+
   it('2.10 ter [rouge attendu ; relance 2, Q2] « Créer aussi les cartes manquées » d’une répétition en jours de travail dont la suite est hors bornes (Claire absente jusqu’au 31/12/2999) : la date manquée du 06 est envoyée, la répétition relue ne la saute pas ; jamais la phrase vide « : . »', async () => {
     const w = await world({ templateAssignee: 'Claire', day: '2026-08-05' });
     const id = (await w.save({ unit: 'workday', every: 1, firstOn: '2026-08-03' })).cardRepeats[0].id as string;
