@@ -136,6 +136,6 @@ describe('CAL-l 6 — mots du calendrier de départ', () => {
     const g13 = guide('13-comptes-equipe.md');
     expect(g13).toContain('Sans réglage, l’application compte lundi à vendredi hors fériés, jours de départ.');
     // La puce des fériés de métropole reste telle quelle.
-    expect(g13).toContain('jours fériés');
+    expect(g13).toContain('**Jours fériés**');
   });
 });
