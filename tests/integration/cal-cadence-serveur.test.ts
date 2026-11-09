@@ -29,8 +29,8 @@ import { newId } from '../../src/core/domain/ids';
 import { canonicalRows } from '../../src/core/domain/project-relay';
 import { runDueRepeat, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
 import { dueAdvanced, dueOffNote } from '../../src/renderer/features/projects/views/automation-due-messages';
-import { countedDateSaid } from '../../src/renderer/features/projects/views/automation-repeat-messages';
-import { planOpenings, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
+import { countedDateSaid, missedCreated } from '../../src/renderer/features/projects/views/automation-repeat-messages';
+import { createMissed, planOpenings, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
 import { previewDueModeChange, previewRepeatModeChange } from '../../src/renderer/features/projects/views/automation-mode-change';
 import { dueDaysFrom, readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
 import { demenagementMethod, introduce, seedDemenagement, testEnv as f1aTestEnv, type TestEnv as F1aEnv } from './f1a-montage';
@@ -464,6 +464,28 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     // Une seconde ouverture ne crée rien (une date n'est jamais refaite).
     const again = await runOpening(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: (await call(w.app, 'automation.list', { projectId: w.projectId })).cardRepeats, today: '2026-08-07', station, rights: RIGHTS });
     expect(again.created).toEqual([]);
+  });
+
+  it('2.10 ter [rouge attendu ; relance 2, Q2] « Créer aussi les cartes manquées » d’une répétition en jours de travail dont la suite est hors bornes (Claire absente jusqu’au 31/12/2999) : la date manquée du 06 est envoyée, la répétition relue ne la saute pas ; jamais la phrase vide « : . »', async () => {
+    const w = await world({ templateAssignee: 'Claire', day: '2026-08-05' });
+    const id = (await w.save({ unit: 'workday', every: 1, firstOn: '2026-08-03' })).cardRepeats[0].id as string;
+    for (const on of ['2026-08-03', '2026-08-04', '2026-08-05']) await w.begin(id, on);
+    await call(w.app, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2026-08-08', '2999-12-31')], worked: [] });
+    w.day('2026-08-10');
+    const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
+    const ctxOf = async () => readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Claire', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: false, me: 'Claire' }, w.today()) });
+    const opened = await runOpening(callOf(w.app), { ctx: await ctxOf(), repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS });
+    expect(opened.failures).toEqual([]);
+    expect(opened.created.map((c) => c.date)).toEqual(['2026-08-07']);
+    expect(opened.missed).toEqual([expect.objectContaining({ dates: ['2026-08-06'], older: 0 })]);
+    // Le bandeau est cliqué : la répétition est relue (la dernière carte faite est maintenant le 07) ; plus rien n'est dû, la suite est hors bornes.
+    const made = await createMissed(callOf(w.app), { ctx: await ctxOf(), repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS, missed: opened.missed });
+    expect(made.failures).toEqual([]);
+    expect(made.created.map((c) => c.date)).toEqual(['2026-08-06']);
+    const said = missedCreated(made.created.map((c) => c.item.title));
+    expect(said).not.toMatch(/: \.$/);
+    expect(said).toContain('Point');
+    expect(w.db().all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' ORDER BY occurrence_on`).map((r) => r.occurrence_on)).toEqual(['2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06', '2026-08-07']);
   });
 
   it('2.11 [rouge attendu] compte qui ne lit pas les jours de la personne : aucune date calculée, aucun `automation.beginRun`, aucune manquée, la phrase est dite ; Claire, elle, crée la carte', async () => {
