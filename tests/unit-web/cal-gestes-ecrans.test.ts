@@ -114,8 +114,10 @@ describe('CAL-f — les mots (jours de travail) et la phrase de transition', () 
     expect(R.dueText(1)).toBe('Échéance de la carte créée : 1 jour de travail après');
     expect(REPEAT_OFFSET_MESSAGE).toBe('L’échéance de la carte créée va de 0 à 365 jours de travail après la date, ou aucune.');
   });
-  it('la fenêtre des répétitions dit que les dates restent en jours du calendrier', () => {
-    expect(R.REPEATS_HELP).toContain('Les dates des répétitions restent comptées en jours du calendrier ; l’échéance « N jours après » compte les jours de travail.');
+  it('la fenêtre des répétitions dit la cadence en jours de travail, ce qui reste en jours du calendrier, et que l’échéance « N jours après » compte les jours de travail (CAL-l)', () => {
+    expect(R.REPEATS_HELP).toContain('« tous les N jours, semaines ou mois » reste en jours du calendrier.');
+    expect(R.REPEATS_HELP).toContain('L’échéance « N jours après » compte les jours de travail.');
+    expect(R.REPEATS_HELP).not.toContain('Les dates des répétitions restent comptées en jours du calendrier');
   });
   it('les écrans des jours de travail ajoutent les boutons d’échéance', () => {
     // CAL-j, Demande J2 (à l'intégration) : l'échéance des prêts compte ces jours ; les répétitions « tous les N jours » restent en jours du calendrier (F2 ouverte).

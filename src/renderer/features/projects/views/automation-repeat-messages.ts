@@ -10,7 +10,7 @@ import { MISSED_MAX, OPEN_MAX_CARDS_CREATED } from '../../../../core/domain/auto
 import { plural } from '../../../components/text';
 
 export const REPEATS_TITLE = 'Cartes qui se répètent';
-export const REPEATS_HELP = 'Une carte faite d’un modèle de carte est créée à l’ouverture du tableau quand sa date est venue, sur ce poste, application ouverte. Rien ne se crée tant que l’application est fermée. Une répétition n’archive jamais rien. Si plusieurs dates ont été manquées, une seule carte est créée et les autres dates sont dites. Les dates des répétitions restent comptées en jours du calendrier ; l’échéance « N jours après » compte les jours de travail.';
+export const REPEATS_HELP = 'Une carte faite d’un modèle de carte est créée à l’ouverture du tableau quand sa date est venue, sur ce poste, application ouverte. Rien ne se crée tant que l’application est fermée. Une répétition n’archive jamais rien. Si plusieurs dates ont été manquées, une seule carte est créée et les autres dates sont dites. Une répétition « tous les N jours de travail » compte les jours de travail de la personne responsable de la carte créée (sinon ceux de l’équipe), chaque date N jours de travail après la précédente ; « tous les N jours, semaines ou mois » reste en jours du calendrier. « Changer la façon de compter » fait compter les prochaines dates autrement, à partir de la dernière carte faite : les cartes déjà faites ne bougent pas. L’échéance « N jours après » compte les jours de travail.';
 export const REPEATS_NONE = 'Aucune carte ne se répète pour l’instant.';
 export const REPEAT_NEW = 'Nouvelle carte qui se répète';
 export const REPEAT_EDIT = 'Modifier';
@@ -37,6 +37,32 @@ export const REPEAT_ILLEGIBLE = 'Illisible';
 export const REPEAT_ILLEGIBLE_HELP = 'Cette répétition est illisible : mettez-la de côté et recréez-la.';
 export const REPEAT_NA_MODEL = 'Pas applicable : le modèle de carte n’existe plus ou est mis de côté';
 export const REPEAT_NA_COLUMN = 'Pas applicable : la colonne n’existe plus';
+/* ---- Cadence « tous les N jours de travail » et changement de la façon de compter (CAL-l, D-183 (1), D-184 QL-1 à QL-4) */
+export const REPEAT_UNIT_DAY = 'jours';
+export const REPEAT_UNIT_WORKDAY = 'jours de travail';
+export const REPEAT_UNIT_WEEK = 'semaines';
+export const REPEAT_UNIT_MONTH = 'mois';
+export const REPEAT_UNIT_LABEL: Record<RepeatUnit, string> = { day: REPEAT_UNIT_DAY, workday: REPEAT_UNIT_WORKDAY, week: REPEAT_UNIT_WEEK, month: REPEAT_UNIT_MONTH };
+export const REPEAT_MODE_HELP_WORKDAY = 'Cette répétition compte en jours de travail : pour compter en jours du calendrier, utilisez « Changer la façon de compter ». ';
+export const REPEAT_MODE_HELP_CALENDAR = 'Cette répétition compte en jours du calendrier : pour compter en jours de travail, utilisez « Changer la façon de compter ». ';
+export const REPEAT_MODE_BUTTON = 'Changer la façon de compter…';
+export const REPEAT_MODE_TITLE = 'Changer la façon de compter';
+export const REPEAT_MODE_CONFIRM = 'Changer à partir d’aujourd’hui';
+export const REPEAT_MODE_BANNER_FIRST = 'Si le bandeau du tableau propose encore « Créer aussi les cartes manquées » pour cette carte, utilisez-le d’abord : après le changement, ces dates ne seront plus créées.';
+export const REPEAT_MODE_CREATE_FIRST = 'Pour les créer d’abord, annulez : l’ouverture du tableau les crée ou les propose, une fois par lancement de l’application, si la répétition est en marche.';
+export const REPEAT_NA_CHANGED = 'Pas créées : ces dates ne sont plus des dates de la répétition, qui a changé depuis l’ouverture du tableau';
+export const MODE_UNREAD_DAYS = 'Les jours de travail n’ont pas pu être lus : la façon de compter n’est pas changée.';
+export const LIST_UNREAD_DAYS = 'Les jours de travail n’ont pas pu être lus : les dates de l’ancienne façon qui n’ont pas donné de carte ne sont pas listées, et ne seront plus proposées.';
+export const modeUnreadPeople = (who: string): string => `Les jours de travail de ${who} ne se lisent pas depuis ce compte : la façon de compter n’est pas changée ici ; un compte qui lit ces jours peut la changer.`;
+export const listUnreadPeople = (who: string): string => `Les jours de travail de ${who} ne se lisent pas depuis ce compte : les dates de l’ancienne façon qui n’ont pas donné de carte ne sont pas listées, et ne seront plus proposées.`;
+/** Date comptée en jours de travail d'une carte créée à l'ouverture, avec l'origine des jours ; la première date peut tomber un jour non travaillé (gardée, Q4 (a)). */
+export const countedDateSaid = (title: string, date: string, origin: string, nonWorkday: boolean): string =>
+  `La date de « ${title} » (${formatDateFr(date)}) est comptée en jours de travail (${origin})${nonWorkday ? ' : elle tombe un jour non travaillé' : ''}.`;
+/** Compte qui ne lit pas les jours de la personne du modèle (D-184 QL-4) : la carte n'est ni calculée ni créée ici, jamais avec les jours de l'équipe. */
+export const unreadPeopleCard = (title: string, who: string): string => `La carte « ${title} » se compte avec les jours de travail de ${who}, que votre compte ne lit pas : elle n’est créée qu’à l’ouverture du tableau par un compte qui les lit.`;
+export const unreadDaysCard = (title: string): string => `La carte « ${title} » n’est pas créée : les jours de travail n’ont pas pu être lus.`;
+/** Carte non créée parce que le calcul s'arrête (bornes, aucun jour de travail avant 2999, trop de dates) : la raison est dite telle quelle. */
+export const cardNotMade = (title: string, why: string): string => `La carte « ${title} » n’est pas créée : ${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}.`;
 export const BANNER_CLOSE = 'Fermer le message';
 export const BANNER_UNDO = 'Annuler';
 export const BANNER_MISSED_BUTTON = 'Créer aussi les cartes manquées';
@@ -60,8 +86,18 @@ export function frDates(dates: readonly string[]): string {
   return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}`;
 }
 
-export const everyText = (unit: RepeatUnit, every: number): string =>
-  unit === 'day' ? (every === 1 ? 'Chaque jour' : `Tous les ${every} jours`) : unit === 'week' ? (every === 1 ? 'Chaque semaine' : `Toutes les ${every} semaines`) : every === 1 ? 'Chaque mois' : `Tous les ${every} mois`;
+export const everyText = (unit: RepeatUnit, every: number): string => {
+  switch (unit) {
+    case 'day':
+      return every === 1 ? 'Chaque jour' : `Tous les ${every} jours`;
+    case 'workday':
+      return every === 1 ? 'Chaque jour de travail' : `Tous les ${every} jours de travail`;
+    case 'week':
+      return every === 1 ? 'Chaque semaine' : `Toutes les ${every} semaines`;
+    case 'month':
+      return every === 1 ? 'Chaque mois' : `Tous les ${every} mois`;
+  }
+};
 export const dueText = (offset: number | null): string => (offset === null ? REPEAT_DUE_NONE : offset === 0 ? `${REPEAT_DUE} : ${REPEAT_DUE_SAME.toLowerCase()}` : `${REPEAT_DUE} : ${plural(offset, 'jour de travail après', 'jours de travail après')}`);
 export const repeatLine = (unit: RepeatUnit, every: number, firstOn: string, offset: number | null): string => `${everyText(unit, every)}, à partir du ${formatDateFr(firstOn)} — ${dueText(offset).toLowerCase()}`;
 

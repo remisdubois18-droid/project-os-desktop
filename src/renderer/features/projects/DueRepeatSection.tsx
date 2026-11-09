@@ -8,16 +8,89 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { dayOfMonth, dueKeyOf, REPEAT_EVERY_MAX, type RepeatUnit } from '../../../core/domain/automation-dates';
+import { dayOfMonth, dueKeyOf, repeatModeOf, REPEAT_EVERY_MAX, REPEAT_UNITS, type RepeatUnit } from '../../../core/domain/automation-dates';
+import { templateAssigneeOf } from '../../../core/domain/automation-repeat';
+import type { DueDaysResult } from '../../../core/domain/automation-steps';
+import type { DueRepeatRecord } from '../../../core/contracts/api/automations';
 import { findType } from '../../../core/domain/method-model';
 import { toApiError } from '../../api/client';
-import { Button } from '../../components/ui';
+import { Button, Modal } from '../../components/ui';
 import { DueOccurrencesDialog } from './views/DueOccurrencesDialog';
-import type { AutomationsUi } from './views/use-automations';
+import { loadDueDays, type AutomationsUi } from './views/use-automations';
+import { confirmDueModeChange, otherModeUnits, previewDueModeChange, type DueModePreview } from './views/automation-mode-change';
+import { REPEAT_MODE_BUTTON, REPEAT_MODE_CONFIRM, REPEAT_MODE_TITLE, REPEAT_CANCEL } from './views/automation-repeat-messages';
 import {
   DUE_EVERY, DUE_HELP, DUE_NEEDS_DATE, DUE_ONLY_BOARD, DUE_PAUSE, DUE_PAUSED_NOTE, DUE_PROJECT_PAUSED_NOTE, DUE_REPEAT_LABEL, DUE_RESUME, DUE_SAVE, DUE_SECTION, DUE_UNIT_DAY, DUE_UNIT_MONTH,
-  DUE_UNIT_WEEK, dueEveryText, previousLinkCount,
+  DUE_UNIT_WEEK, DUE_UNIT_WORKDAY, dueEveryText, previousLinkCount,
 } from './views/automation-due-messages';
+
+const DUE_UNIT_LABEL: Record<RepeatUnit, string> = { day: DUE_UNIT_DAY, workday: DUE_UNIT_WORKDAY, week: DUE_UNIT_WEEK, month: DUE_UNIT_MONTH };
+
+/** Fenêtre du geste « Changer la façon de compter… » d'une échéance qui se répète (CAL-l, D-184 QL-3) : rien n'est calculé, l'échéance de la carte ne bouge pas. */
+export function DueModeChangeDialog({
+  repeat,
+  dueOn,
+  who,
+  days,
+  initial,
+  error,
+  busy,
+  onConfirm,
+  onClose,
+}: {
+  repeat: DueRepeatRecord;
+  dueOn: string;
+  who: string | null;
+  days: DueDaysResult | null;
+  initial?: { unit: RepeatUnit; every: number } | undefined;
+  error?: string | null | undefined;
+  busy?: boolean | undefined;
+  onConfirm: (preview: DueModePreview) => void;
+  onClose: () => void;
+}) {
+  const units = otherModeUnits(repeat.unit);
+  const [unit, setUnit] = useState<RepeatUnit>(initial?.unit ?? units[0]!);
+  const [every, setEvery] = useState(String(initial?.every ?? repeat.every));
+  const preview = previewDueModeChange({ repeat, dueOn, newUnit: unit, newEvery: Number(every), who, days });
+  return (
+    <Modal title={REPEAT_MODE_TITLE} onClose={onClose}>
+      <div className="automation-editor" data-testid="due-mode-dialog">
+        <div className="automation-row">
+          <label>
+            <span>{DUE_EVERY}</span>
+            <input type="number" min={1} max={REPEAT_EVERY_MAX} value={every} onChange={(e) => setEvery(e.target.value)} data-testid="due-mode-every" />
+          </label>
+          <label>
+            <span className="sr-only">Période</span>
+            <select value={unit} onChange={(e) => setUnit(e.target.value as RepeatUnit)} data-testid="due-mode-unit">
+              {units.map((u) => (
+                <option key={u} value={u}>
+                  {DUE_UNIT_LABEL[u]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {preview.ok ? preview.sentences.map((t) => <p key={t} className="small">{t}</p>) : <p className="small" data-testid="due-mode-sentence">{preview.sentence}</p>}
+        {error && (
+          <p className="small error" role="alert" data-testid="due-mode-error">
+            {error}
+          </p>
+        )}
+        <div className="automation-row">
+          {preview.ok && (
+            <Button variant="primary" disabled={busy === true} onClick={() => onConfirm(preview)} data-testid="due-mode-confirm">
+              {REPEAT_MODE_CONFIRM}
+            </Button>
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            {REPEAT_CANCEL}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
 import './views/automation.css';
 
 export function DueRepeatSection({ item, def, projectId, ui, writable }: { item: Item; def: MethodDefinition; projectId: string; ui: AutomationsUi; writable: boolean }) {
@@ -32,6 +105,9 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
   const [error, setError] = useState<string | null>(null);
   const [previous, setPrevious] = useState(false);
   const previousRow = useRef<HTMLParagraphElement>(null);
+  const [mode, setMode] = useState<{ who: string | null; days: DueDaysResult | null } | null>(null);
+  const [modeError, setModeError] = useState<string | null>(null);
+  const section = useRef<HTMLElement>(null);
   // La cadence affichée suit la répétition réglée (relue du serveur) ; rien ne reste de l'ancienne carte.
   useEffect(() => {
     setUnit(repeat?.unit ?? 'month');
@@ -54,12 +130,66 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
     }
   };
   const anchor = dayOfMonth(due) ?? 1;
+  // Sans répétition, tout se choisit avant de cocher ; avec une répétition réglée, seules les unités du même mode sont proposées (le geste change la façon de compter).
+  const units = repeat ? REPEAT_UNITS.filter((u) => repeatModeOf(u) === repeatModeOf(repeat.unit)) : [...REPEAT_UNITS];
+  const openMode = async () => {
+    if (!repeat) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // La personne de la carte créée (valeur de la carte, sinon valeur par défaut du champ) et ses jours, lus pour ce projet.
+      const who = templateAssigneeOf(def, item.typeKey, item.fields);
+      const daysOf = await loadDueDays(ui.me, ui.today(), projectId);
+      setModeError(null);
+      setMode({ who, days: daysOf(who) });
+    } catch (e) {
+      setError(toApiError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const closeMode = () => {
+    setMode(null);
+    setModeError(null);
+    window.setTimeout(() => section.current?.querySelector<HTMLElement>('[data-testid="due-mode-change"]')?.focus(), 0);
+  };
   const disabledWhy = due === null ? DUE_NEEDS_DATE : null;
   const why = 'card-due-why';
 
   return (
-    <section className="card-automations due-repeat" data-testid="due-repeat" aria-labelledby="due-repeat-title">
+    <section ref={section} className="card-automations due-repeat" data-testid="due-repeat" aria-labelledby="due-repeat-title">
       <h3 id="due-repeat-title">{DUE_SECTION}</h3>
+      {canSet && (
+        <div className="automation-row" data-testid="due-repeat-cadence">
+          <label>
+            <span>{DUE_EVERY}</span>
+            <input type="number" min={1} max={REPEAT_EVERY_MAX} value={every} onChange={(e) => setEvery(e.target.value)} aria-invalid={!everyValid} data-testid="due-repeat-every" />
+          </label>
+          <label>
+            <span className="sr-only">Période</span>
+            <select value={unit} onChange={(e) => setUnit(e.target.value as RepeatUnit)} data-testid="due-repeat-unit">
+              {units.map((u) => (
+                <option key={u} value={u}>
+                  {DUE_UNIT_LABEL[u]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {repeat !== null && (
+            <>
+              <Button size="sm" disabled={busy || !everyValid || (unit === repeat.unit && everyNumber === repeat.every)} onClick={() => void save({ unit, every: everyNumber, anchorDay: anchor })} data-testid="due-repeat-save">
+                {DUE_SAVE}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void save({ unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, !repeat.paused)} data-testid="due-repeat-pause">
+                {repeat.paused ? DUE_RESUME : DUE_PAUSE}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void openMode()} data-testid="due-mode-change">
+                {REPEAT_MODE_BUTTON}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       <label className="automation-pause">
         <input
           type="checkbox"
@@ -82,28 +212,6 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
             {dueEveryText(repeat.unit, repeat.every)}
             {repeat.unit === 'month' ? ` (le ${repeat.anchorDay})` : ''}
           </p>
-          {canSet && (
-            <div className="automation-row">
-              <label>
-                <span>{DUE_EVERY}</span>
-                <input type="number" min={1} max={REPEAT_EVERY_MAX} value={every} onChange={(e) => setEvery(e.target.value)} aria-invalid={!everyValid} data-testid="due-repeat-every" />
-              </label>
-              <label>
-                <span className="sr-only">Période</span>
-                <select value={unit} onChange={(e) => setUnit(e.target.value as RepeatUnit)} data-testid="due-repeat-unit">
-                  <option value="day">{DUE_UNIT_DAY}</option>
-                  <option value="week">{DUE_UNIT_WEEK}</option>
-                  <option value="month">{DUE_UNIT_MONTH}</option>
-                </select>
-              </label>
-              <Button size="sm" disabled={busy || !everyValid || (unit === repeat.unit && everyNumber === repeat.every)} onClick={() => void save({ unit, every: everyNumber, anchorDay: anchor })} data-testid="due-repeat-save">
-                {DUE_SAVE}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void save({ unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, !repeat.paused)} data-testid="due-repeat-pause">
-                {repeat.paused ? DUE_RESUME : DUE_PAUSE}
-              </Button>
-            </div>
-          )}
           {repeat.paused && <p className="small muted">{DUE_PAUSED_NOTE}</p>}
           {ui.state?.paused && <p className="small muted">{DUE_PROJECT_PAUSED_NOTE}</p>}
           <p className="small muted">{DUE_ONLY_BOARD}</p>
@@ -121,6 +229,26 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
         <p className="small error" role="alert" data-testid="due-repeat-error">
           {error}
         </p>
+      )}
+      {mode && repeat && due !== null && (
+        <DueModeChangeDialog
+          repeat={repeat}
+          dueOn={due}
+          who={mode.who}
+          days={mode.days}
+          error={modeError}
+          busy={busy}
+          onClose={closeMode}
+          onConfirm={(preview) => {
+            void (async () => {
+              setBusy(true);
+              const res = await confirmDueModeChange(ui, item.id, preview);
+              setBusy(false);
+              if (res.ok) closeMode();
+              else setModeError(res.sentence);
+            })();
+          }}
+        />
       )}
       {previous && (
         <DueOccurrencesDialog
