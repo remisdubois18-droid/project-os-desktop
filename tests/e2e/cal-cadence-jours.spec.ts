@@ -181,6 +181,9 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
   await win.getByRole('spinbutton').fill('2');
   await expect(win).toContainText(`Les prochaines dates compteront en jours du calendrier, à partir de la dernière carte faite, le ${fr(j)} : prochaine carte le ${fr(jp2)}. Les cartes déjà faites ne bougent pas.`); // J+3 en jours de travail
   await expect(win).not.toContainText('Ces dates n’ont pas donné de carte et ne seront plus proposées'); // la seule date sans carte, J−3, est avant la dernière carte faite
+  // Relance 2, Q7 (essais-5) : la fenêtre s'ouvre AVEC les jours de l'équipe lus (vraie lecture `workcal.get`) : ni « n’ont pas pu être lus » ni « ne se lisent pas ».
+  await expect(win).not.toContainText('n’ont pas pu être lus');
+  await expect(win).not.toContainText('ne se lisent pas');
   await expect(win).toContainText('Si le bandeau du tableau propose encore « Créer aussi les cartes manquées » pour cette carte, utilisez-le d’abord : après le changement, ces dates ne seront plus créées.');
   await tabUntilFocused(run.page, win.getByTestId('repeat-mode-confirm'));
   await run.page.keyboard.press('Enter');
