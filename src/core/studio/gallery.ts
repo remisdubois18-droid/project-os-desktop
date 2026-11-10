@@ -1,24 +1,88 @@
 /**
- * Galerie des méthodes (SM-12, UC-13, UC-07) — logique pure : classement en rubriques, cartes, noms accessibles, actions et
- * chemins selon les droits, méthodes de référence, méthode proposée à « Utiliser », liste « Versions ».
+ * Galerie des méthodes (SM-12, UC-13, UC-07 ; écrans E01, E01b, E12) — logique pure, sans écran : classement en rubriques,
+ * cartes et leurs lignes, noms accessibles (avec la version, uniques), actions et chemins de création selon les droits,
+ * méthodes de référence (D-139, D-145), méthode proposée à « Utiliser », liste « Versions » de la page d'une version.
  *
- * SQUELETTE (étape 1 du lot) : les types sont posés pour que les essais se compilent ; rien n'est construit.
+ * Une carte par méthode, jamais deux. Aucun texte rendu ici ne porte le nom court d'une méthode ; le message du noyau d'une
+ * lecture en échec n'est jamais repris (phrase fixe). Les méthodes de référence viennent de la bibliothèque, lue et jamais
+ * modifiée ; ce module n'installe rien (le mécanisme d'office appartient au lot SM-31, D-148).
  */
 import type { MethodVersionSummary } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import type { LibraryEntryState } from './library';
+import { compareSemver } from '../domain/semver';
+import { plural } from '../domain/text';
+import { METHOD_LIBRARY, type MethodLibraryEntry } from '../methods/library';
+import { isLibraryKey, libraryEntryState, matchesLibrary, type LibraryEntryState } from './library';
 
-const TODO = (): never => {
-  throw new Error('SM-12 : galerie des méthodes à construire.');
-};
+/* ------------------------------------------------------------------ Droits */
 
 export type GalleryRight = 'use' | 'createDraft' | 'updateDraft' | 'exportPack' | 'readPack' | 'importPack' | 'importDefinition' | 'archive' | 'restore';
 export type GalleryRights = Readonly<Record<GalleryRight, boolean>>;
-export const GALLERY_RIGHT_METHODS = {} as Readonly<Record<GalleryRight, string>>;
-export const galleryRights = (_granted: (method: string) => boolean): GalleryRights => TODO();
 
-export const GALLERY = {} as Readonly<Record<'unreadable' | 'addNote' | 'restoreNote', string>>;
-export const REFERENCE_METHOD_KEYS: readonly string[] = [];
+/** Méthode d'API que lit chaque bouton (REV-ST-3 (b) : sans le droit, le bouton est absent, jamais grisé). */
+export const GALLERY_RIGHT_METHODS: Readonly<Record<GalleryRight, string>> = {
+  use: 'projects.create',
+  createDraft: 'methods.createDraft',
+  updateDraft: 'methods.updateDraft',
+  exportPack: 'studio.exportPack',
+  readPack: 'studio.readPack',
+  importPack: 'studio.importPack',
+  importDefinition: 'methods.importDefinition',
+  archive: 'methods.deprecate',
+  restore: 'methods.reinstate',
+};
+
+export function galleryRights(granted: (method: string) => boolean): GalleryRights {
+  const out = {} as Record<GalleryRight, boolean>;
+  for (const right of Object.keys(GALLERY_RIGHT_METHODS) as GalleryRight[]) out[right] = granted(GALLERY_RIGHT_METHODS[right]);
+  return out;
+}
+
+/* ------------------------------------------------------------------ Textes */
+
+export const GALLERY = {
+  title: 'Méthodes',
+  lead: 'Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne.',
+  pathsTitle: 'Créer une méthode',
+  referenceNote: 'Les méthodes de référence sont montrées d’office, dans leur ordre de priorité. Aucune n’est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet.',
+  readyTitle: 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez',
+  readyButton: 'Méthodes prêtes à l’emploi…',
+  moreOptions: 'Plus d’options',
+  allVersions: 'Toutes les versions',
+  noSpaceMethod: 'Aucune méthode de l’espace pour l’instant.',
+  noArchived: 'Aucune méthode archivée.',
+  /** Carte dont le contenu n'a pas pu être lu : phrase fixe, sans la raison. */
+  unreadable: 'Le contenu de cette méthode n’a pas pu être lu.',
+  noSteps: 'Sans étapes.',
+  /** Avertissement d'avant l'ajout d'une méthode de référence : la phrase de la fenêtre « Méthodes prêtes à l’emploi », mot pour mot. */
+  addNote: 'L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.',
+  /** Phrase d'ARB-R-08, écrite une fois par rubrique et une fois par page d'une version. */
+  restoreNote: 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.',
+  notInSpace: 'Pas encore dans l’espace',
+  nameTaken: 'Une méthode de l’espace porte déjà ce nom court avec un autre contenu : cette méthode ne peut pas être ajoutée.',
+  readyOrigin: 'Prête à l’emploi',
+  more: 'Plus ▾',
+  versionsTitle: 'Versions',
+  shownVersion: 'version affichée',
+  chooseSource: 'Choisissez d’abord la méthode de départ.',
+  backToMethods: 'Retour aux méthodes',
+} as const;
+
+const SECTION_TITLES: Record<SectionId, string> = {
+  provided: 'Fournies avec Project OS',
+  space: 'Méthodes de l’espace',
+  imported: 'Importées',
+  archived: 'Archivées',
+};
+/** Complément d'un nom accessible quand deux cartes portent le même nom : la rubrique, jamais le nom court. */
+const SECTION_COMPLEMENTS: Record<SectionId, string> = {
+  provided: 'méthode fournie',
+  space: 'méthode de l’espace',
+  imported: 'méthode importée',
+  archived: 'méthode archivée',
+};
+
+/* ----------------------------------------------------------------- Chemins */
 
 export type PathId = 'adapt' | 'assistant' | 'import' | 'blank';
 export interface GalleryPath {
@@ -26,36 +90,67 @@ export interface GalleryPath {
   title: string;
   text: string;
 }
-export const galleryPaths = (_rights: GalleryRights): GalleryPath[] => TODO();
 
+/** Les quatre chemins d'E01b, dans leur ordre ; le titre est le nom accessible du bouton, la phrase sa description. */
+const PATHS: readonly GalleryPath[] = [
+  { id: 'adapt', title: 'Adapter une méthode existante (recommandé)', text: 'Partez d’une méthode proche de la vôtre ; l’originale ne change pas.' },
+  { id: 'assistant', title: 'Créer avec un assistant', text: 'Quelques questions simples, puis un brouillon à essayer.' },
+  { id: 'import', title: 'Importer un fichier', text: 'Une méthode exportée depuis Project OS.' },
+  { id: 'blank', title: 'Créer une méthode vide', text: 'Pour les personnes habituées.' },
+];
+
+/**
+ * Chemins offerts au compte. « Importer un fichier » (règle tranchée par ORCH, D-188 ; REV-ST-3 (c)) : le compte peut lire un
+ * fichier de méthode **et** l'importer par l'une des deux voies, en partage (`methods.importDefinition`) ou sur ce poste
+ * (`studio.importPack`). Les trois autres chemins écrivent un brouillon.
+ */
+export function galleryPaths(rights: GalleryRights): GalleryPath[] {
+  const canImport = rights.readPack && (rights.importPack || rights.importDefinition);
+  return PATHS.filter((p) => (p.id === 'import' ? canImport : rights.createDraft));
+}
+
+/* ------------------------------------------------------------------ Cartes */
+
+/** Contenu de la version décrite par une carte, lu par `methods.get` (une lecture par carte, indépendantes). */
 export type CardContent = { state: 'loading' } | { state: 'failed' } | { state: 'read'; definition: MethodDefinition };
-export const contentKey = (_key: string, _version: string): string => TODO();
+export const contentKey = (key: string, version: string): string => `${key}@${version}`;
 
 export type SectionId = 'provided' | 'space' | 'imported' | 'archived';
 export type CardActionKind = 'use' | 'open' | 'openDraft' | 'copy' | 'newVersion' | 'export' | 'archive' | 'restore' | 'add';
 export interface CardAction {
   kind: CardActionKind;
+  /** Texte du bouton. */
   label: string;
+  /** Nom accessible : avec la version et le nom de la méthode. */
   name: string;
+  /** Rangée sous « Plus ▾ ». */
   menu: boolean;
 }
 export interface GalleryCard {
+  /** Nom court de la méthode : sert aux appels, jamais rendu. */
   key: string;
   name: string;
   section: SectionId;
+  /** Version décrite : la dernière publiée, sinon la dernière archivée, sinon le brouillon ; celle de la bibliothèque sinon. */
   version: string;
+  /** État d'une méthode de référence dans l'espace ; `null` pour toute autre méthode. */
   reference: LibraryEntryState | null;
+  /** `none` : rien à lire dans l'espace (méthode de référence pas encore ajoutée, ou nom court déjà pris). */
   content: 'read' | 'failed' | 'loading' | 'none';
   badge: string | null;
+  /** Lignes de la carte, la première dit l'état et la version. */
   lines: string[];
   actions: CardAction[];
+  /** Nom accessible de « Plus ▾ ». */
   moreName: string;
 }
 export interface GallerySection {
   id: SectionId;
   title: string;
   cards: GalleryCard[];
+  /** La rubrique montre au moins un « Restaurer » : elle écrit la phrase d'ARB-R-08, une fois. */
   restoreNote: boolean;
+  /** La rubrique offre au moins un « Ajouter … à l’espace » : elle écrit l'avertissement, une fois. */
   addNote: boolean;
 }
 export interface GalleryModel {
@@ -63,20 +158,247 @@ export interface GalleryModel {
   paths: GalleryPath[];
 }
 export interface GalleryInput {
+  /** `methods.list({ includeDrafts: true })`. */
   methods: readonly MethodVersionSummary[];
   contents?: ReadonlyMap<string, CardContent>;
   rights: GalleryRights;
+  /** Mention d'origine d'une extension, telle que l'écran la rend déjà (`useExtensionOrigins`). */
   extensionOrigin?: (key: string, version: string) => string | null;
 }
-export const buildGallery = (_input: GalleryInput): GalleryModel => TODO();
-export const cardReads = (_methods: readonly MethodVersionSummary[]): { key: string; version: string }[] => TODO();
-export const methodToUse = (_methods: readonly MethodVersionSummary[], _wanted: { key: string; version: string } | null | undefined): { key: string; version: string } | null => TODO();
+
+/** Méthodes de référence présentes dans la bibliothèque, dans l'ordre de priorité de D-139 (PRINCE2, PMBOK, Scrum, Kanban, Cycle en V, ITIL). */
+export const REFERENCE_METHOD_KEYS: readonly string[] = ['pret.etapes', 'pret.cinq_temps', 'pret.iterations_courtes', 'pret.flux', 'pret.cycle_v', 'pret.services'];
+/** Méthodes fournies, dans l'ordre du croquis d'E01. */
+const BUILTIN_ORDER: readonly string[] = ['builtin.simple', 'builtin.phases', 'builtin.blank', 'builtin.board'];
+
+const latest = (list: readonly MethodVersionSummary[]): MethodVersionSummary | undefined => [...list].sort((a, b) => compareSemver(b.version, a.version))[0];
+
+/** Version que la carte décrit : la dernière publiée, sinon la dernière archivée, sinon le dernier brouillon. */
+function describedVersion(versions: readonly MethodVersionSummary[]): MethodVersionSummary {
+  return latest(versions.filter((v) => v.status === 'published')) ?? latest(versions.filter((v) => v.status === 'deprecated')) ?? latest(versions)!;
+}
+
+function byKey(methods: readonly MethodVersionSummary[]): Map<string, MethodVersionSummary[]> {
+  const out = new Map<string, MethodVersionSummary[]>();
+  for (const m of methods) out.set(m.key, [...(out.get(m.key) ?? []), m]);
+  return out;
+}
+
+/** Lectures `methods.get` à lancer : la version décrite de chaque méthode présente dans l'espace. */
+export function cardReads(methods: readonly MethodVersionSummary[]): { key: string; version: string }[] {
+  return [...byKey(methods).values()].map((versions) => {
+    const d = describedVersion(versions);
+    return { key: d.key, version: d.version };
+  });
+}
+
+/** Première ligne : état et version ; « jamais publiée » seulement pour un brouillon sans aucune autre version. */
+function stateLine(versions: readonly MethodVersionSummary[], described: MethodVersionSummary): string {
+  const draft = latest(versions.filter((v) => v.status === 'draft'));
+  if (described.status === 'draft') return `Brouillon ${described.version} · jamais publiée`;
+  const state = described.status === 'published' ? 'Publiée' : 'Archivée';
+  return `${state} · version ${described.version}${draft ? ` · Brouillon ${draft.version} en cours` : ''}`;
+}
+
+/** Étapes et points de validation d'une définition ; méthode sans étape : sa description, sinon « Sans étapes. ». */
+function stepLines(definition: MethodDefinition): string[] {
+  const phases = definition.phases;
+  if (phases.length === 0) return [definition.description?.trim() || GALLERY.noSteps];
+  const exits = phases.filter((p) => p.exit !== undefined).length;
+  return [`${plural(phases.length, 'étape', 'étapes')} : ${phases.map((p) => p.label).join(' → ')}`, plural(exits, 'point de validation', 'points de validation', 'Aucun point de validation')];
+}
+
+function usedByLine(versions: readonly MethodVersionSummary[]): string {
+  const n = versions.reduce((sum, v) => sum + v.projectCount, 0);
+  return `Utilisée par ${plural(n, 'projet', 'projets', 'aucun projet')}`;
+}
+
+const NAMES: Record<CardActionKind, (version: string, who: string) => string> = {
+  use: (v, who) => `Utiliser la version ${v} de ${who}`,
+  open: (v, who) => `Ouvrir la version ${v} de ${who}`,
+  openDraft: (v, who) => `Ouvrir le brouillon ${v} de ${who}`,
+  copy: (v, who) => `Copier la version ${v} de ${who}`,
+  newVersion: (v, who) => `Nouvelle version depuis la version ${v} de ${who}`,
+  export: (v, who) => `Exporter la version ${v} de ${who}`,
+  archive: (v, who) => `Archiver la version ${v} de ${who}`,
+  restore: (v, who) => `Restaurer la version ${v} de ${who}`,
+  add: (_v, who) => `Ajouter ${who} à l’espace`,
+};
+const LABELS: Record<CardActionKind, string> = {
+  use: 'Utiliser',
+  open: 'Ouvrir',
+  openDraft: 'Ouvrir',
+  copy: 'Copier',
+  newVersion: 'Nouvelle version',
+  export: 'Exporter la version…',
+  archive: 'Archiver…',
+  restore: 'Restaurer',
+  add: 'Ajouter à l’espace',
+};
+const MENU_KINDS: ReadonlySet<CardActionKind> = new Set(['newVersion', 'export', 'archive']);
+
+const action = (kind: CardActionKind, version: string, who: string): CardAction => ({ kind, label: LABELS[kind], name: NAMES[kind](version, who), menu: MENU_KINDS.has(kind) });
+
+/** Actions offertes sur une version présente dans l'espace, selon son état et les droits du compte. */
+function actionKinds(described: MethodVersionSummary, rights: GalleryRights): CardActionKind[] {
+  if (described.status === 'draft') return ['openDraft'];
+  if (described.status === 'deprecated') return ['open', ...(rights.restore ? (['restore'] as const) : [])];
+  // « Nouvelle version » : jamais pour une méthode fournie ni pour une méthode de la bibliothèque (règle du tableau).
+  const ownVersions = described.origin !== 'builtin' && !isLibraryKey(described.key);
+  return [
+    ...(rights.use ? (['use'] as const) : []),
+    'open',
+    ...(rights.createDraft ? (['copy'] as const) : []),
+    ...(rights.createDraft && ownVersions ? (['newVersion'] as const) : []),
+    ...(rights.exportPack ? (['export'] as const) : []),
+    ...(rights.archive ? (['archive'] as const) : []),
+  ];
+}
+
+/** Carte en construction : les noms accessibles sont posés à la fin, quand les homonymes sont connus. */
+interface Draft {
+  card: Omit<GalleryCard, 'actions' | 'moreName'>;
+  kinds: CardActionKind[];
+}
+
+/** Carte d'une méthode présente dans l'espace. */
+function spaceCard(versions: readonly MethodVersionSummary[], section: SectionId, input: GalleryInput, reference: LibraryEntryState | null): Draft {
+  const described = describedVersion(versions);
+  const content: CardContent = input.contents?.get(contentKey(described.key, described.version)) ?? { state: 'loading' };
+  const origin = input.extensionOrigin?.(described.key, described.version) ?? null;
+  const lines = [
+    stateLine(versions, described),
+    ...(content.state === 'read' ? stepLines(content.definition) : content.state === 'failed' ? [GALLERY.unreadable] : []),
+    usedByLine(versions),
+    ...(described.appliesTo?.trim() ? [`À quels projets : ${described.appliesTo.trim()}`] : []),
+    ...(isLibraryKey(described.key) && described.origin === 'imported' && !REFERENCE_METHOD_KEYS.includes(described.key) ? [GALLERY.readyOrigin] : []),
+    ...(origin ? [origin] : []),
+  ];
+  return { card: { key: described.key, name: described.name, section, version: described.version, reference, content: content.state, badge: null, lines }, kinds: actionKinds(described, input.rights) };
+}
+
+/** Carte d'une méthode de référence qui n'est pas (ou ne peut pas être) dans l'espace : contenu de la bibliothèque. */
+function libraryCard(entry: MethodLibraryEntry, state: 'absent' | 'key_taken', rights: GalleryRights): Draft {
+  const def = entry.definition;
+  const lines = state === 'absent' ? [`version ${def.version}`, entry.idea, ...stepLines(def)] : [`version ${def.version}`, GALLERY.nameTaken];
+  return {
+    card: { key: def.key, name: def.name, section: 'provided', version: def.version, reference: state, content: 'none', badge: state === 'absent' ? GALLERY.notInSpace : null, lines },
+    kinds: state === 'absent' && rights.importDefinition ? ['add'] : [],
+  };
+}
+
+/** Méthode de référence : état d'après l'espace et, quand le même nom court et la même version y sont, d'après le contenu lu. */
+function referenceCard(entry: MethodLibraryEntry, versions: readonly MethodVersionSummary[] | undefined, input: GalleryInput): Draft {
+  const def = entry.definition;
+  const content = input.contents?.get(contentKey(def.key, def.version));
+  const sameContent = content?.state === 'read' ? matchesLibrary(content.definition) : null;
+  const state = libraryEntryState(entry, [...(versions ?? [])], sameContent);
+  if (state === 'absent' || state === 'key_taken') return libraryCard(entry, state, input.rights);
+  return spaceCard(versions!, 'provided', input, state);
+}
+
+/**
+ * Classe et décrit les méthodes. La première règle qui s'applique l'emporte : (1) méthode fournie ou méthode de référence →
+ * « Fournies », quel que soit l'état de ses versions ; (2) autre méthode sans version publiée ni brouillon → « Archivées » ;
+ * (3) sinon, selon l'origine de la version décrite : importée → « Importées », sinon « Méthodes de l’espace » (y compris une
+ * méthode prête à l'emploi hors référence, une fois ajoutée).
+ */
+export function buildGallery(input: GalleryInput): GalleryModel {
+  const groups = byKey(input.methods);
+  const drafts: Record<SectionId, Draft[]> = { provided: [], space: [], imported: [], archived: [] };
+
+  const builtins = [...groups.entries()].filter(([, versions]) => versions.some((v) => v.origin === 'builtin'));
+  const rank = (key: string) => (BUILTIN_ORDER.includes(key) ? BUILTIN_ORDER.indexOf(key) : BUILTIN_ORDER.length);
+  builtins.sort(([a, va], [b, vb]) => rank(a) - rank(b) || va[0]!.name.localeCompare(vb[0]!.name, 'fr'));
+  for (const [, versions] of builtins) drafts.provided.push(spaceCard(versions, 'provided', input, null));
+  for (const key of REFERENCE_METHOD_KEYS) {
+    const entry = METHOD_LIBRARY.find((e) => e.definition.key === key);
+    if (entry) drafts.provided.push(referenceCard(entry, groups.get(key), input));
+  }
+
+  const others: Draft[] = [];
+  for (const [key, versions] of groups) {
+    if (versions.some((v) => v.origin === 'builtin') || REFERENCE_METHOD_KEYS.includes(key)) continue;
+    const live = versions.some((v) => v.status !== 'deprecated');
+    const described = describedVersion(versions);
+    const section: SectionId = !live ? 'archived' : described.origin === 'imported' && !isLibraryKey(key) ? 'imported' : 'space';
+    others.push(spaceCard(versions, section, input, null));
+  }
+  others.sort((a, b) => a.card.name.localeCompare(b.card.name, 'fr') || a.card.key.localeCompare(b.card.key));
+  for (const d of others) drafts[d.card.section].push(d);
+
+  // Noms accessibles : deux cartes de même nom reçoivent leur rubrique, puis un rang ; jamais le nom court.
+  const ordered = (Object.keys(SECTION_TITLES) as SectionId[]).flatMap((id) => drafts[id]);
+  const sameName = new Map<string, number>();
+  for (const d of ordered) sameName.set(d.card.name, (sameName.get(d.card.name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const finish = (d: Draft): GalleryCard => {
+    let who = `« ${d.card.name} »`;
+    if ((sameName.get(d.card.name) ?? 0) > 1) {
+      const slot = `${d.card.name}\u0000${d.card.section}`;
+      const n = (seen.get(slot) ?? 0) + 1;
+      seen.set(slot, n);
+      who += `, ${SECTION_COMPLEMENTS[d.card.section]}${n > 1 ? `, n° ${n}` : ''}`;
+    }
+    return { ...d.card, actions: d.kinds.map((k) => action(k, d.card.version, who)), moreName: `Plus d’actions pour ${who}` };
+  };
+
+  const sections = (Object.keys(SECTION_TITLES) as SectionId[]).map((id) => {
+    const cards = drafts[id].map(finish);
+    return {
+      id,
+      title: `${SECTION_TITLES[id]} (${cards.length})`,
+      cards,
+      restoreNote: cards.some((c) => c.actions.some((a) => a.kind === 'restore')),
+      addNote: cards.some((c) => c.actions.some((a) => a.kind === 'add')),
+    };
+  });
+  return { sections, paths: galleryPaths(input.rights) };
+}
+
+/* ------------------------------------------------------- « Utiliser » (E13) */
+
+/**
+ * Méthode déjà choisie à l'ouverture de « Nouveau projet » : la version demandée si elle est toujours publiée, sinon aucune
+ * (la création s'ouvre alors au choix de la méthode, comme sans demande).
+ */
+export function methodToUse(methods: readonly MethodVersionSummary[], wanted: { key: string; version: string } | null | undefined): { key: string; version: string } | null {
+  if (!wanted) return null;
+  const found = methods.find((m) => m.key === wanted.key && m.version === wanted.version && m.status === 'published');
+  return found ? { key: found.key, version: found.version } : null;
+}
+
+/* ------------------------------------------------- Liste « Versions » (E12) */
 
 export interface VersionRow {
   version: string;
   status: MethodVersionSummary['status'];
+  /** « 2.2.0 · Brouillon », « 2.1.0 · Publiée », « 1.0.0 · Archivée le … par … : … ». */
   label: string;
+  /** La version que la page affiche : elle garde ses boutons d'en-tête, la liste ne les double pas. */
   shown: boolean;
   actions: CardAction[];
 }
-export const versionRows = (_input: { methods: readonly MethodVersionSummary[]; key: string; shown: string; rights: GalleryRights; formatDate: (iso: string) => string }): VersionRow[] => TODO();
+
+/**
+ * Lignes de la liste « Versions » : d'abord les brouillons de la méthode, puis ses versions, la plus récente d'abord.
+ * `formatDate` rend la date d'archivage comme l'écran l'écrit (« le 3 mars 2026 à 10:00 »).
+ */
+export function versionRows(input: { methods: readonly MethodVersionSummary[]; key: string; shown: string; rights: GalleryRights; formatDate: (iso: string) => string }): VersionRow[] {
+  const versions = input.methods.filter((m) => m.key === input.key).sort((a, b) => compareSemver(b.version, a.version));
+  const row = (m: MethodVersionSummary): VersionRow => {
+    const who = `« ${m.name} »`;
+    const shown = m.version === input.shown;
+    const state =
+      m.status === 'draft'
+        ? 'Brouillon'
+        : m.status === 'published'
+          ? 'Publiée'
+          : m.deprecation
+            ? `Archivée ${input.formatDate(m.deprecation.at)} par ${m.deprecation.by} : ${m.deprecation.reason}`
+            : 'Archivée';
+    const kinds: CardActionKind[] = shown ? [] : m.status === 'draft' ? ['openDraft'] : ['open', ...(m.status === 'deprecated' && input.rights.restore ? (['restore'] as const) : [])];
+    return { version: m.version, status: m.status, label: `${m.version} · ${state}`, shown, actions: kinds.map((k) => action(k, m.version, who)) };
+  };
+  return [...versions.filter((m) => m.status === 'draft'), ...versions.filter((m) => m.status !== 'draft')].map(row);
+}
