@@ -332,8 +332,11 @@ export async function createMissed(call: OpenCall, a: OpenArgs & { missed: reado
     // CAL-l (RC1-5) : la répétition relue peut avoir une nouvelle première date (façon de compter changée depuis l'ouverture) : aucune date d'avant n'est envoyée.
     const dates = m.dates.filter((d) => d >= repeat.firstOn);
     if (dates.length < m.dates.length) out.notApplicable.push({ repeatId: repeat.id, title: template!.title, why: REPEAT_NA_CHANGED });
-    // Une répétition « jours de travail » sans jours lus, ou d'une personne que ce compte ne lit pas : rien n'est envoyé ici non plus (QL-4). Une raison de calcul du plan relu (bornes, aucune date due) ne la saute pas : le serveur juge chaque date.
-    if (rule.unit === 'workday' && (base?.daysUnread || !a.ctx.dueDays)) continue;
+    // Une répétition « jours de travail » sans jours lus, ou d'une personne que ce compte ne lit pas : rien n'est envoyé ici non plus, et c'est dit avec la phrase du plan relu (QL-4 : « il ne la crée pas, il le dit »). Une raison de calcul du plan relu (bornes, aucune date due) ne la saute pas : le serveur juge chaque date.
+    if (rule.unit === 'workday' && (base?.daysUnread || !a.ctx.dueDays)) {
+      out.notApplicable.push({ repeatId: repeat.id, title: template!.title, why: base?.daysUnread && base.notApplicable ? base.notApplicable : unreadDaysCard(template!.title), said: true });
+      continue;
+    }
     for (const date of dates) {
       if (out.stopped) break;
       if (out.created.length >= OPEN_MAX_CARDS_CREATED) {
