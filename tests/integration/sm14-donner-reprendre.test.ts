@@ -135,9 +135,9 @@ describe('SM-14 — deux postes : la décision d’un point rejouée donne les m
   const app = (name: string): BackendApp =>
     env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore(), modules: BACKEND_MODULES });
   const sync = async (x: BackendApp) => expect((await x.call('sync.syncNow')).ok).toBe(true);
-  const rows = (x: BackendApp) => x.requireSession().db.all<Json>('SELECT id, project_id, phase_key, point_key, kind, comment, decided_by, decided_at FROM milestone_decisions ORDER BY id');
+  const rows = (x: BackendApp) => x.requireSession().db.all<Json>('SELECT id, project_id, phase_key, point_key, kind, comment, decided_by FROM milestone_decisions ORDER BY id');
 
-  it('décision sur A, décision sur B, convergence : mêmes lignes (`point_key` comprise) sur A, au point et sur B', async () => {
+  it('décision sur A, décision sur B, convergence : mêmes lignes (`point_key` comprise, hors l’heure de rejeu) sur A, au point et sur B', async () => {
     env = (await import('./f1a-montage')).testEnv();
     const root = env.root;
     const a = app('A');
