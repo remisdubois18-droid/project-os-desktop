@@ -100,3 +100,7 @@ Montrer, en mots simples, **ce qui change** entre une version de méthode et la 
 ## Règles de travail
 
 Essais rouges d’abord, constatés pour la bonne raison, commités avant le code ; chaque vert à l’écriture a sa mutation annulée au journal ; `npm run typecheck` à 0 erreur à chaque commit ; aucun essai hors `tests/unit-web` n’importe un module d’écran ; apostrophe ’ ; clavier seul ; `.claude/worktrees` jamais commité.
+
+## Clôture (ORCH, 2026-11-10)
+
+Intégré et clos par l'intégration groupée g32 (D-194), avec les deux autres lots ; résultats et points ouverts : D-194 et `docs/chantiers/controle/revue-2026-11-10-g32-sm14-15-16.md`.
