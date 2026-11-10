@@ -161,7 +161,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
 
   // 4. Studio : nouvelle méthode avec un type « Action », insertion du formulaire puis du workflow.
   await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await page.getByRole('button', { name: 'Nouvelle méthode' }).click();
+  await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode cible');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();

@@ -177,6 +177,11 @@ export function StudioPage() {
       titleRef.current?.focus();
     }
   });
+  /** Depuis le tableau « Toutes les versions » : aucun bouton de la galerie à retrouver, le retour pose le focus sur le titre. */
+  const openFromTable = (target: Screen) => {
+    lastTrigger.current = null;
+    setScreen(target);
+  };
   const backToGallery = () => {
     pendingFocus.current = { token: lastTrigger.current, wait: false };
     setScreen({ kind: 'catalog' });
@@ -452,7 +457,7 @@ export function StudioPage() {
                         {m.status === 'draft' ? (
                           <>
                             {/* Sans le droit d'écrire un brouillon : « Ouvrir », même geste, l'éditeur s'ouvre en lecture. */}
-                            <Button size="sm" variant="primary" aria-label={`${canEdit ? 'Modifier' : 'Ouvrir'} ${label}`} onClick={() => setScreen({ kind: 'edit', key: m.key, version: m.version })}>
+                            <Button size="sm" variant="primary" aria-label={`${canEdit ? 'Modifier' : 'Ouvrir'} ${label}`} onClick={() => openFromTable({ kind: 'edit', key: m.key, version: m.version })}>
                               {canEdit ? 'Modifier' : 'Ouvrir'}
                             </Button>
                             {canArchiveDraft && (
@@ -463,7 +468,7 @@ export function StudioPage() {
                           </>
                         ) : (
                           <>
-                            <Button size="sm" aria-label={`Consulter ${label}`} onClick={() => setScreen({ kind: 'view', key: m.key, version: m.version })}>
+                            <Button size="sm" aria-label={`Consulter ${label}`} onClick={() => openFromTable({ kind: 'view', key: m.key, version: m.version })}>
                               Consulter
                             </Button>
                             {canCreate && (

@@ -194,10 +194,11 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
 
   // Méthode de l'espace publiée puis exportée vers un fichier choisi.
   await openMethods(page);
-  await page.getByRole('button', { name: 'Nouvelle méthode' }).click();
+  await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Méthode partagée');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode partagée v1\.0\.0/ })).toBeVisible();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await page.getByLabel('Nouveau type d’élément').fill('Tâche');
@@ -221,7 +222,7 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await page.getByRole('button', { name: 'Changer d’espace' }).click();
   await createWorkspace(page, join(s.workspaces, 'Cible'), 'Cible');
   await openMethods(page);
-  await page.getByRole('button', { name: 'Importer un pack…' }).click();
+  await page.getByRole('button', { name: 'Importer un fichier' }).click();
   await dialog.getByLabel('Fichier du pack').fill(packFile);
   await dialog.getByRole('button', { name: 'Lire le pack' }).click();
   await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode partagée');
@@ -233,8 +234,8 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await expect(page.getByRole('heading', { name: /Méthode partagée v1\.0\.0/ })).toBeVisible();
   await expect(page.getByText('Importée', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
-  await page.getByRole('button', { name: 'Importer un pack…' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
+  await page.getByRole('button', { name: 'Importer un fichier' }).click();
   await dialog.getByLabel('Fichier du pack').fill(packFile);
   await dialog.getByRole('button', { name: 'Lire le pack' }).click();
   await expect(dialog).toContainText('Déjà présente');

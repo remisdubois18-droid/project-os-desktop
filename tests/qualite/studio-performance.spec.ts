@@ -24,6 +24,7 @@ import { performance } from 'node:perf_hooks';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { simulateMethod } from '../../src/core/studio/simulation';
 import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
+import { ouvrirToutesLesVersions } from '../e2e/helpers/studio-galerie';
 import { api, createWorkspace, launch, nav, sandbox } from './aides';
 
 /** Garde-fou contre un blocage, jamais un seuil du plan. */
@@ -326,9 +327,11 @@ test('studio-accessibilite : relevé clavier, focus, contraste, zoom 200 % et pe
         await ouvrirMethodes(page);
         const existe = await page.getByRole('heading', { name: /Méthode simple \(copie\)/ }).count();
         if (!existe) {
+          await ouvrirToutesLesVersions(page); // SM-12 : tableau rangé sous « Plus d’options »
           await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).first().click();
           await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
         } else {
+          await ouvrirToutesLesVersions(page); // SM-12 : tableau rangé sous « Plus d’options »
           await page.getByRole('button', { name: /^Modifier « Méthode simple \(copie\) »/ }).first().click();
         }
         await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
