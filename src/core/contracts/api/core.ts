@@ -31,6 +31,7 @@ import type {
 import { MILESTONE_DECISIONS, PROJECT_STATUSES, PROPOSAL_STATUSES } from '../entities';
 import type { Issue, PosErrorData } from '../errors';
 import { METHOD_KEY_PATTERN, MODULE_COLUMN_PATTERN, SEMVER_PATTERN } from '../method';
+import { MethodElementIdSchema } from '../method-v2';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, replayIdSchema, revSchema, type ModuleApi } from './common';
 
 const methodRef = z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32) });
@@ -383,6 +384,11 @@ export const coreParams = {
     projectId: idSchema,
     rev: revSchema,
     phaseKey: methodLocalKey,
+    /**
+     * Identifiant d'un point de validation de l'étape (SM-14) : la décision porte sur ce point, jamais sur la sortie. Absent : décision
+     * de la sortie de l'étape, comme avant. Un poste ou un point sans ce paramètre le refuse (schéma strict).
+     */
+    pointKey: MethodElementIdSchema.optional(),
     kind: z.enum(MILESTONE_DECISIONS),
     comment: shortText(5000).optional(),
     reserves: shortText(5000).optional(),
