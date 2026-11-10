@@ -80,6 +80,8 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
     const o2 = (await app.call('phases.overview', { projectId: p2.id })) as Json;
     const o1 = (await app.call('phases.overview', { projectId: p1.id })) as Json;
     expect(forme(o2)).toEqual(forme(o1));
+    // SM-14 : le point « obligatoire » de l'étape se décide avant le passage (assertion relevée au journal de la fiche de SM-14, retouchée ici).
+    await app.call('phases.decide', { projectId: p2.id, rev: (await app.call('projects.get', { id: p2.id })).project.rev, phaseKey: 'cadrage', pointKey: 'pt_revue', kind: 'approved' });
     for (const p of [p2, p1]) await app.call('phases.decide', { projectId: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev, phaseKey: 'cadrage', kind: 'derogation', comment: 'Sortie décidée pour l’essai' });
     const apres2 = (await app.call('phases.overview', { projectId: p2.id })) as Json;
     const apres1 = (await app.call('phases.overview', { projectId: p1.id })) as Json;
@@ -395,7 +397,8 @@ describe('SM-13 (7) : version v2 hors bornes en base — lisible', () => {
     const app = await espace();
     const def = v2('user.sm13_hors_bornes');
     def.phases = [...def.phases, ...Array.from({ length: 98 }, (_, i) => ({ key: `etape_${i}`, label: `Étape ${i}` }))];
-    def.phases[0].points = Array.from({ length: 21 }, (_, i) => ({ id: `pt_n${i}`, label: `Point ${i}`, level: 'info', checks: [] }));
+    // SM-14 : les points d'essai sont « obligatoires » (un point « pour information » ne peut pas demander le document obligatoire ; assertion relevée au journal de SM-14).
+    def.phases[0].points = Array.from({ length: 21 }, (_, i) => ({ id: `pt_n${i}`, label: `Point ${i}`, level: 'required', checks: [] }));
     def.deliverables[0].point = 'pt_n0';
     def.conditionalRules[0].then = Array.from({ length: 21 }, () => ({ do: 'require', target: { kind: 'deliverable', id: 'doc_note' } }));
     expect(def.phases).toHaveLength(101);

@@ -6,8 +6,8 @@
  *   l'éditeur prend la définition rendue : « Toutes les modifications sont enregistrées », la sortie ne demande rien ; une retouche
  *   faite PENDANT l'enregistrement n'est pas perdue et reste « Modifications non enregistrées ».
  * - (ii) l'onglet « Général » n'affiche ni « format » ni numéro de format, pour un brouillon v1 comme v2.
- * - Limite connue en `it.fails` (responsable SM-14, Demande L2) : `MilestoneEditor` retire en entier une sortie v2 qui ne porte que
- *   `id`, `description` ou `level`.
+ * - Limite connue de SM-13, corrigée par SM-14 (Demande L2) : `MilestoneEditor` ne retire plus en entier une sortie v2 qui ne porte que
+ *   `id`, `description` ou `level` (l'attente est devenue un `it`).
  */
 import { isValidElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -308,8 +308,8 @@ describe('SM-13 : limite connue de l’éditeur de jalon (SM-14, Demande L2)', (
     expect(recu).toEqual([undefined]);
   });
 
-  // Se retourne en `it` avec le correctif de SM-14 (`normalized()` ne retire un jalon que s'il ne porte AUCUN membre).
-  it.fails('une sortie v2 qui ne porte que `id`, `description` ou `level` garde ses membres après une retouche (SM-14, Demande L2)', () => {
+  // Limite connue de SM-13, corrigée par SM-14 (`normalized()` ne retire un jalon que s'il ne porte AUCUN membre) : devenue un `it`.
+  it('une sortie v2 qui ne porte que `id`, `description` ou `level` garde ses membres après une retouche (corrigé par SM-14, Demande L2)', () => {
     const recu: unknown[] = [];
     effacerLeLibelle(rendu({ id: 'pt_sortie', description: 'Sortie du cadrage', level: 'required', label: 'Fin', checks: [] }, (m) => recu.push(m)));
     expect(recu).toEqual([{ id: 'pt_sortie', description: 'Sortie du cadrage', level: 'required', checks: [] }]);

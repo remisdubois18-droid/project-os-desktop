@@ -3,7 +3,7 @@
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
 import { useEffect, useState } from 'react';
-import type { CheckResult, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, ProjectRoleView } from '../../../core/contracts/entities';
+import type { CheckResult, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, PointOverview, PointState, ProjectRoleView } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -23,6 +23,22 @@ export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   rejected: 'Refusé',
   derogation: 'Passage par exception justifiée',
 };
+
+/** États d'un point de validation, écrits en toutes lettres (jamais la couleur seule). */
+export const POINT_STATE_LABELS: Record<PointState, string> = {
+  undecided: 'Non décidé',
+  approved: 'Validé',
+  approved_with_reserves: 'Validé avec réserves',
+  refused: 'Refusé',
+  derogated: 'Passé par exception justifiée',
+};
+export const POINT_LEVEL_LABELS = { info: 'Pour information', required: 'Obligatoire' } as const;
+
+/** Décisions offertes pour un point : « pour information » n'a ni prérequis bloquant ni exception ; « obligatoire » comme une sortie. */
+export function pointKinds(p: Pick<PointOverview, 'level' | 'canApprove' | 'derogable'>): MilestoneDecisionKind[] {
+  if (p.level === 'info') return ['approved', 'approved_with_reserves', 'rejected'];
+  return [...(p.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(p.derogable && !p.canApprove ? (['derogation'] as const) : [])];
+}
 
 export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
   return (
@@ -360,6 +376,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const overview = useQuery(() => call('phases.overview', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const [deciding, setDeciding] = useState(false);
+  const [decidingPoint, setDecidingPoint] = useState<PointOverview | null>(null);
   // Droits du pilotage (PIL-B) : lus une fois pour l'onglet, passés au planning et aux rôles.
   const can = usePilotRights(ctx.project);
   const def = ctx.method.definition;
@@ -367,8 +384,12 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   if (!o) return overview.error ? <ErrorBanner error={overview.error} /> : <Spinner />;
   const phaseDef = def.phases.find((p) => p.key === o.current);
   const deliverables = phaseDef ? ctx.items.filter((i) => i.phase === phaseDef.key && (phaseDef.deliverableTypes ?? []).includes(i.typeKey)) : [];
-  const kinds: MilestoneDecisionKind[] = [...(o.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(o.derogable && !o.canApprove ? (['derogation'] as const) : [])];
+  const missing = o.missingPoints ?? [];
+  // Un point obligatoire manquant ne se règle pas par l'exception de la sortie : chaque point a la sienne (SM-14).
+  const kinds: MilestoneDecisionKind[] = [...(o.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(o.derogable && !o.canApprove && missing.length === 0 ? (['derogation'] as const) : [])];
   const labelOf = (key: string | null) => def.phases.find((p) => p.key === key)?.label ?? key ?? '';
+  const pointLabel = (key: string) => def.phases.flatMap((p) => p.points ?? []).find((x) => x.id === key)?.label ?? 'point de validation';
+  const canDecide = ctx.project.status === 'active' && !!can?.('phases.decide');
 
   return (
     <div className="phases-tab">
@@ -420,7 +441,38 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               </p>
             ) : null;
           })()}
+          {(o.points ?? []).length > 0 && (
+            <>
+              <h3>Points de validation de l’étape</h3>
+              <ul className="point-list" aria-label="Points de validation de l’étape">
+                {o.points!.map((p) => (
+                  <li key={p.key} data-point={p.key}>
+                    <strong>{p.label}</strong> <Badge tone={p.level === 'required' ? 'warning' : 'neutral'}>{POINT_LEVEL_LABELS[p.level]}</Badge> —{' '}
+                    <span className="point-state">{POINT_STATE_LABELS[p.state]}</span>
+                    {p.decidedBy && p.decidedAt && (
+                      <span className="small muted">
+                        {' '}
+                        ({p.decidedBy}, {formatDateTime(p.decidedAt)})
+                      </span>
+                    )}
+                    {p.description && <div className="small muted">{p.description}</div>}
+                    <CheckList checks={p.checks} ctx={ctx} />
+                    {canDecide && (
+                      <Button size="sm" onClick={() => setDecidingPoint(p)}>
+                        {`Décider le point « ${p.label} »…`}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <h3>Jalon : {o.milestoneLabel}</h3>
+          {missing.length > 0 && (
+            <p className="small" data-phases="missing-points">
+              Points obligatoires à décider avant le passage : {missing.map((p) => `« ${p.label} »`).join(', ')}.
+            </p>
+          )}
           <CheckList checks={o.checks} ctx={ctx} />
           {ctx.project.status === 'active' && can && !can('phases.decide') && <NoRightNote>Vous pouvez suivre ce jalon ; vous n’avez pas le droit de le décider.</NoRightNote>}
           {ctx.project.status === 'active' && can?.('phases.decide') && (
@@ -428,7 +480,16 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               <Button variant="primary" onClick={() => setDeciding(true)}>
                 Décider le jalon…
               </Button>
-              {!o.canApprove && <span className="small muted"> {o.derogable ? 'Validation impossible sans exception justifiée.' : 'Validation impossible tant que les prérequis ne sont pas remplis.'}</span>}
+              {!o.canApprove && (
+                <span className="small muted">
+                  {' '}
+                  {missing.length > 0
+                    ? 'Validation impossible tant que des points obligatoires ne sont pas décidés.'
+                    : o.derogable
+                      ? 'Validation impossible sans exception justifiée.'
+                      : 'Validation impossible tant que les prérequis ne sont pas remplis.'}
+                </span>
+              )}
             </p>
           )}
         </section>
@@ -437,8 +498,27 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
       {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} can={can} />}
       <section className="card">
         <h2>Décisions de jalon</h2>
-        <DecisionHistory decisions={o.decisions} label={(d) => `jalon « ${labelOf(d.phaseKey)} »`} />
+        <DecisionHistory decisions={o.decisions} label={(d) => (d.pointKey ? `point « ${pointLabel(d.pointKey)} » de l’étape « ${labelOf(d.phaseKey)} »` : `jalon « ${labelOf(d.phaseKey)} »`)} />
       </section>
+      {decidingPoint && phaseDef && (
+        <DecisionDialog
+          title={`Point « ${decidingPoint.label} »`}
+          kinds={pointKinds(decidingPoint)}
+          onClose={() => setDecidingPoint(null)}
+          onSubmit={async (kind, comment, reserves) => {
+            await call('phases.decide', {
+              projectId: ctx.project.id,
+              rev: ctx.project.rev,
+              phaseKey: phaseDef.key,
+              pointKey: decidingPoint.key,
+              kind,
+              ...(comment ? { comment } : {}),
+              ...(reserves ? { reserves } : {}),
+            });
+            toast.success(`Décision enregistrée : ${DECISION_LABELS[kind]}`);
+          }}
+        />
+      )}
       {deciding && phaseDef && (
         <DecisionDialog
           title={`Jalon « ${o.milestoneLabel} »`}

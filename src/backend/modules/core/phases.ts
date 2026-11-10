@@ -11,13 +11,15 @@ import type {
   PhaseOverview,
   PhaseState,
   PhaseStatus,
+  PointOverview,
   Project,
   ProjectRoleView,
 } from '../../../core/contracts/entities';
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
-import { evaluateMilestone, suggestMilestoneDates } from '../../../core/domain/phases';
+import type { PointModel } from '../../../core/domain/method-reader';
+import { evaluateMilestone, evaluatePoint, missingRequiredPoints, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from './errors';
@@ -43,6 +45,8 @@ interface DecisionRow {
   checks: string;
   decided_by: string;
   decided_at: string;
+  /** Point d'étape décidé (SM-14, `core.0015`) ; nul pour une décision de sortie ou de clôture et pour l'existant. */
+  point_key: string | null;
 }
 
 /** Méthode d'API de chaque changement de statut, pour la décision des écritures de service (revue P31-13). */
@@ -73,6 +77,8 @@ const toDecision = (r: DecisionRow): MilestoneDecision => ({
   checks: parseJson<CheckResult[]>(r.checks, []),
   decidedBy: r.decided_by,
   decidedAt: r.decided_at,
+  // Présent seulement pour une décision de point : la forme d'une décision de sortie ou de clôture ne change pas.
+  ...(r.point_key ? { pointKey: r.point_key } : {}),
 });
 
 export class PhaseService {
@@ -135,13 +141,39 @@ export class PhaseService {
     return this.s.db.all<DecisionRow>('SELECT * FROM milestone_decisions WHERE project_id = ? ORDER BY decided_at DESC, rowid DESC', projectId).map(toDecision);
   }
 
+  private checkContext(project: Project, def: MethodDefinition, phaseKey: string | null): CheckContext {
+    return { def, items: this.s.items.list({ projectId: project.id }), projectName: project.name, projectFields: project.fields, phaseKey };
+  }
+
   private checks(project: Project, def: MethodDefinition, milestone: MilestoneDef | undefined, phaseKey: string | null): CheckResult[] {
-    return evaluateMilestone(milestone, {
-      def,
-      items: this.s.items.list({ projectId: project.id }),
-      projectName: project.name,
-      projectFields: project.fields,
-      phaseKey,
+    return evaluateMilestone(milestone, this.checkContext(project, def, phaseKey));
+  }
+
+  /** Points de validation d'une étape selon le modèle interprété (SM-14) : jamais la forme stockée. */
+  private stepPoints(project: Project, phaseKey: string): readonly PointModel[] {
+    return this.s.methods.model(project.methodKey, project.methodVersion).phases.find((p) => p.key === phaseKey)?.points ?? [];
+  }
+
+  /** Points de l'étape courante tels que le projet les voit : ceux qui s'appliquent, avec leur état et leurs prérequis évalués. */
+  private pointViews(project: Project, def: MethodDefinition, phaseKey: string, decisions: MilestoneDecision[]): PointOverview[] {
+    const applying = this.stepPoints(project, phaseKey).filter((p) => p.id !== null && p.appliesByDefault);
+    if (applying.length === 0) return [];
+    const ctx = this.checkContext(project, def, phaseKey);
+    return applying.map((p) => {
+      const ev = evaluatePoint(p, ctx);
+      const last = decisions.find((d) => d.pointKey === p.id);
+      return {
+        key: p.id!,
+        label: p.label ?? '',
+        description: p.description,
+        level: p.level,
+        derogable: p.derogable,
+        state: pointState(decisions, p.id!),
+        decidedBy: last?.decidedBy ?? null,
+        decidedAt: last?.decidedAt ?? null,
+        checks: ev.checks,
+        canApprove: ev.canApprove,
+      };
     });
   }
 
@@ -153,15 +185,21 @@ export class PhaseService {
     const phases = this.phaseStates(fresh, def, rows);
     const current = def.phases.find((p) => p.key === fresh.currentPhase);
     const checks = current ? this.checks(fresh, def, current.exit, current.key) : [];
+    const all = this.decisions(projectId);
+    // Points de validation (SM-14) : une méthode sans point rend deux listes vides et le reste de la vue d'avant, sans changement.
+    const points = current ? this.pointViews(fresh, def, current.key, all) : [];
+    const missing = current ? missingRequiredPoints(this.stepPoints(fresh, current.key), all) : [];
     return {
       phases,
       current: current?.key ?? null,
       milestoneLabel: current ? (current.exit?.label ?? `Fin de la phase « ${current.label} »`) : null,
       checks,
-      canApprove: !!current && fresh.status === 'active' && checks.every((c) => c.ok),
+      canApprove: !!current && fresh.status === 'active' && checks.every((c) => c.ok) && missing.length === 0,
       derogable: current?.exit?.derogable ?? false,
-      decisions: this.decisions(projectId).filter((d) => d.phaseKey !== null),
+      decisions: all.filter((d) => d.phaseKey !== null),
       roles: this.roleViews(projectId, def),
+      points,
+      missingPoints: missing.map((p) => ({ key: p.id!, label: p.label ?? '' })),
     };
   }
 
@@ -301,10 +339,10 @@ export class PhaseService {
     return this.overview(params.projectId);
   }
 
-  private recordDecision(project: Project, phaseKey: string | null, kind: MilestoneDecisionKind, comment: string | null, reserves: string | null, checks: CheckResult[]): string {
+  private recordDecision(project: Project, phaseKey: string | null, kind: MilestoneDecisionKind, comment: string | null, reserves: string | null, checks: CheckResult[], pointKey: string | null = null): string {
     const id = this.s.newEntityId();
     this.s.db.run(
-      `INSERT INTO milestone_decisions (id, project_id, phase_key, kind, comment, reserves, checks, decided_by, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO milestone_decisions (id, project_id, phase_key, kind, comment, reserves, checks, decided_by, decided_at, point_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       project.id,
       phaseKey,
@@ -314,8 +352,18 @@ export class PhaseService {
       JSON.stringify(checks),
       this.s.actor.name,
       this.s.now(),
+      pointKey,
     );
     return id;
+  }
+
+  /**
+   * Décideur attendu d'un rôle (ADR-R7), lu pour information : renvoyé seulement si une personne est attribuée et que ce n'est pas
+   * l'auteur de la décision, qui reste acceptée et tracée.
+   */
+  private expectedDecider(project: Project, roleKey: string | null | undefined): { roleKey: string; label: string; person: string } | null {
+    const expected = roleKey ? this.assignments(project.id)[roleKey] : undefined;
+    return roleKey && expected && expected.person !== this.s.actor.name ? { roleKey, label: expected.label, person: expected.person } : null;
   }
 
   /** Contrôle commun aux décisions de jalon et de clôture. */
@@ -341,6 +389,8 @@ export class PhaseService {
     projectId: string;
     rev: number;
     phaseKey: string;
+    /** Point de validation de l'étape décidé (SM-14) ; absent : décision de la sortie de l'étape. */
+    pointKey?: string | undefined;
     kind: MilestoneDecisionKind;
     comment?: string | undefined;
     reserves?: string | undefined;
@@ -356,16 +406,26 @@ export class PhaseService {
       if (params.phaseKey !== current) throw new PosError('CONFLICT', 'Seul le jalon de la phase courante peut être décidé.');
       const index = def.phases.findIndex((p) => p.key === current);
       const phase = def.phases[index]!;
+      if (params.pointKey !== undefined) {
+        this.decidePoint(project, def, phase.key, { ...params, pointKey: params.pointKey });
+        return;
+      }
       const checks = this.checks(project, def, phase.exit, phase.key);
       const comment = params.comment?.trim() || null;
       const reserves = params.reserves?.trim() || null;
+      // Points « obligatoires » (SM-14) : le passage est refusé tant qu'un point qui s'applique n'est pas décidé, par exception
+      // justifiée de la sortie comprise (celle-ci ne couvre que les prérequis de la sortie : chaque point a la sienne).
+      const missing = missingRequiredPoints(this.stepPoints(project, phase.key), this.decisions(project.id));
+      if (params.kind !== 'rejected' && missing.length > 0) {
+        throw new PosError('VALIDATION', 'Des points de validation obligatoires ne sont pas décidés.', [
+          ...missing.map((p) => ({ message: `Point de validation obligatoire non décidé : « ${p.label ?? ''} ».` })),
+          ...checks.filter((c) => !c.ok).map((c) => ({ message: c.message })),
+        ]);
+      }
       this.validateDecision(params.kind, checks, phase.exit?.derogable ?? false, comment, reserves);
       const decisionId = this.recordDecision(project, phase.key, params.kind, comment, reserves, checks);
       // Décideur attendu (ADR-R7) : information ; une décision prise par une autre personne est acceptée et tracée.
-      const deciderKey = phase.exit?.deciderRole;
-      const expected = deciderKey ? this.assignments(project.id)[deciderKey] : undefined;
-      const expectedDecider =
-        deciderKey && expected && expected.person !== this.s.actor.name ? { roleKey: deciderKey, label: expected.label, person: expected.person } : null;
+      const expectedDecider = this.expectedDecider(project, phase.exit?.deciderRole);
       const now = this.s.now();
       // ARB-I-04 : une étape validée n'est jamais rouverte ; la suivante est la première non passée située APRÈS l'étape décidée.
       const passed = new Set(this.rows(project.id).filter((r) => r.status === 'passed').map((r) => r.phase_key));
@@ -406,6 +466,58 @@ export class PhaseService {
     return this.overview(params.projectId);
   }
 
+  private closureDecider(project: Project, def: MethodDefinition): { decider: { key: string; label: string; person: string | null } } | Record<string, never> {
+    const key = def.closure?.deciderRole;
+    const role = key ? (def.projectRoles ?? []).find((r) => r.key === key) : undefined;
+    return role ? { decider: { key: role.key, label: role.label, person: this.assignments(project.id)[role.key]?.person ?? null } } : {};
+  }
+
+  /**
+   * Décision d'un point de validation de l'étape courante (SM-14, D-139 Q-VALIDATIONS). Un point « obligatoire » se décide comme
+   * une sortie (prérequis, exception selon SON réglage) ; un point « pour information » n'arrête rien : ses prérequis sont enregistrés
+   * tels qu'ils étaient, jamais bloquants, et il n'a pas d'exception justifiée. La décision ne change ni l'étape ni la frise.
+   */
+  private decidePoint(
+    project: Project,
+    def: MethodDefinition,
+    phaseKey: string,
+    params: { pointKey: string; kind: MilestoneDecisionKind; comment?: string | undefined; reserves?: string | undefined },
+  ): void {
+    const point = this.stepPoints(project, phaseKey).find((p) => p.id === params.pointKey);
+    if (!point) throw new PosError('VALIDATION', 'Point de validation inconnu pour l’étape courante.');
+    if (!point.appliesByDefault) throw new PosError('VALIDATION', 'Ce point de validation ne s’applique pas à ce projet.');
+    const comment = params.comment?.trim() || null;
+    const reserves = params.reserves?.trim() || null;
+    const evaluation = evaluatePoint(point, this.checkContext(project, def, phaseKey));
+    if (point.level === 'info' && params.kind === 'derogation') {
+      throw new PosError('VALIDATION', 'Un point pour information n’arrête rien : il n’a pas d’exception justifiée.');
+    }
+    this.validateDecision(params.kind, point.level === 'info' ? [] : evaluation.checks, point.derogable, comment, reserves);
+    const decisionId = this.recordDecision(project, phaseKey, params.kind, comment, reserves, evaluation.checks, point.id);
+    const expectedDecider = this.expectedDecider(project, point.deciderRole);
+    this.s.db.run('UPDATE projects SET updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, project.id);
+    this.s.record({
+      projectId: project.id,
+      entityKind: 'project',
+      entityId: project.id,
+      action: 'milestone_decided',
+      changes: [],
+      data: {
+        decisionId,
+        phaseKey,
+        pointKey: point.id,
+        kind: params.kind,
+        comment,
+        reserves,
+        unmet: evaluation.checks.filter((c) => !c.ok).map((c) => c.message),
+        ...(expectedDecider ? { expectedDecider } : {}),
+        summary:
+          `Point « ${point.label ?? ''} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` +
+          (expectedDecider ? ` — décision prise par ${this.s.actor.name}, décideur attendu : ${expectedDecider.person} (rôle « ${expectedDecider.label} »)` : ''),
+      },
+    });
+  }
+
   closureOverview(projectId: string): ClosureOverview {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
@@ -419,6 +531,8 @@ export class PhaseService {
       canClose: project.status === 'active' && phasesComplete && checks.every((c) => c.ok),
       derogable: def.closure?.derogable ?? false,
       decisions: this.decisions(projectId).filter((d) => d.phaseKey === null),
+      // Décideur attendu de la clôture (SM-14), lu pour information : présent seulement si la méthode en déclare un.
+      ...this.closureDecider(project, def),
     };
   }
 
@@ -438,6 +552,8 @@ export class PhaseService {
       const blocking = overview.phasesComplete ? [] : ['Toutes les phases doivent avoir passé leur jalon.'];
       this.validateDecision(params.kind, overview.checks, def.closure?.derogable ?? false, comment, reserves, blocking);
       this.recordDecision(project, null, params.kind, comment, reserves, overview.checks);
+      // Décideur attendu de la clôture (SM-14) : lu pour information, comme celui d'une sortie ; la décision d'une autre personne est acceptée et tracée.
+      const expectedDecider = this.expectedDecider(project, def.closure?.deciderRole);
       this.s.db.run(`UPDATE projects SET status = 'closed', updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`, this.s.now(), this.s.actor.name, project.id);
       this.s.record({
         projectId: project.id,
@@ -445,7 +561,15 @@ export class PhaseService {
         entityId: project.id,
         action: 'closed',
         changes: [{ field: 'status', before: 'active', after: 'closed' }],
-        data: { kind: params.kind, comment, reserves, summary: `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` },
+        data: {
+          kind: params.kind,
+          comment,
+          reserves,
+          ...(expectedDecider ? { expectedDecider } : {}),
+          summary:
+            `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` +
+            (expectedDecider ? ` — décision prise par ${this.s.actor.name}, décideur attendu : ${expectedDecider.person} (rôle « ${expectedDecider.label} »)` : ''),
+        },
       });
       return this.s.projects.get(project.id);
     });

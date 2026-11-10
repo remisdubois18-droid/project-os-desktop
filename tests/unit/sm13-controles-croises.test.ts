@@ -101,7 +101,8 @@ describe('SM-13 (6) : contrôles croisés v2, chacun bloquant', () => {
   it('document attendu : étape absente, point absent, point d’une autre étape, catégorie absente, sorte absente', () => {
     unSeul((d) => Object.assign(d.deliverables[0], { phase: 'recette', point: undefined }) && delete d.deliverables[0].point, /document « Note de cadrage ».*étape absente/);
     unSeul((d) => (d.deliverables[0].point = 'id_inconnu'), /document « Note de cadrage ».*point de validation absent/);
-    unSeul((d) => (d.deliverables[0].point = 'pt_demo'), /document « Note de cadrage ».*« Démonstration ».*autre étape/);
+    // SM-14 : le point est « pour information » ; le document est facultatif pour que seul le contrôle d'étape soit en cause (assertion relevée au journal de SM-14).
+    unSeul((d) => ((d.deliverables[0].point = 'pt_demo'), (d.deliverables[0].obligation = 'optional')), /document « Note de cadrage ».*« Démonstration ».*autre étape/);
     unSeul((d) => (d.deliverables[1].point = 'pt_demo'), /document « Bilan ».*« Démonstration ».*autre étape/);
     unSeul((d) => (d.deliverables[0].category = 'id_inconnu'), /document « Note de cadrage ».*catégorie absente/);
     unSeul((d) => (d.deliverables[0].typeKey = 'rapport'), /document « Note de cadrage ».*sorte d’élément absente/);

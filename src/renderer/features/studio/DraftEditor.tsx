@@ -690,6 +690,7 @@ export function DraftEditor({
           stepKey={stepKey}
           canEdit={canEdit}
           onRename={(label) => setDef(renameStep(def, stepKey, label))}
+          onChangeDef={setDef}
           onOpenSettings={() => openSettingsFor(stepKey)}
           onEscape={() => setTimelineFocus(stepKey)}
           focusRequest={panelFocus}

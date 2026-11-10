@@ -283,6 +283,27 @@ affiche une alerte au tableau de bord. Quand la méthode l’autorise, une trans
 
 ![Exception justifiée tracée (la capture montre l’ancien mot « dérogation »)](images/10-derogation.webp)
 
+## Points de validation
+
+Dans le panneau d’une étape, la liste **Points de validation** règle ce qu’il faut décider avant de passer à l’étape suivante,
+en plus du jalon de sortie. **Ajouter un point de validation** crée un point ; chaque point a un libellé, une description facultative,
+des prérequis et l’un de **deux niveaux**, écrits en toutes lettres :
+
+- **Pour information** : le point n’arrête rien. Il n’a pas d’exception justifiée (le réglage n’est même pas proposé).
+- **Obligatoire** : l’étape ne se passe pas tant que le point n’est pas décidé. Le réglage **Exception justifiée permise** se
+  fait **point par point** : il n’est montré que pour un point obligatoire.
+
+Un point neuf est « Obligatoire ». **Monter**, **Descendre** et **Retirer** changent l’ordre ou enlèvent le point (le retrait
+détache aussi ce qui le citait). Passer un point à « Pour information » est refusé, par une phrase qui nomme le document, tant
+qu’un document obligatoire le demande ; la vérification avant publication refuse aussi cette combinaison. Tout se fait au clavier.
+
+La **couleur de l’étape** se choisit dans une liste de huit couleurs nommées (Bleu, Vert, Orange, Rouge, Violet, Gris, Turquoise,
+Rose) ou « Aucune » ; le nom est toujours écrit à côté de l’échantillon, jamais l’échantillon seul. Une couleur que la liste ne
+connaît pas s’affiche « Couleur personnalisée ».
+
+Poser un point ou une couleur n’oblige à rien : une méthode qui n’en a aucun garde sa forme d’avant, et les projets existants ne
+changent pas. La décision des points, côté projet, est décrite au chapitre 5 (Phases et jalons).
+
 ## Vues et tableau de bord
 
 Onglet **Vues** : ajoutez des vues (liste, Kanban, planning, calendrier), choisissez les types et les colonnes. Quand une
