@@ -50,7 +50,9 @@ describe('SM-13 (12) : un seul lecteur', () => {
   it('les 20 appels relevés à l’étape 0 (12 fichiers) passent par le lecteur ou par l’un des deux juges', () => {
     const passe = (f: string, par: RegExp, n = 1) => expect((lire(f).match(new RegExp(par.source, 'g')) ?? []).length, `${f} : ${par.source}`).toBeGreaterThanOrEqual(n);
     // `core/methods.ts` : 7 appels (définition vide, méthodes fournies, validate, createDraft, updateDraft, importDefinition, publish).
-    passe('src/backend/modules/core/methods.ts', /\breadDraft\(/, 2);
+    // Les deux lectures de structure (`createDraft`, `updateDraft`) passent par une même aide du service, qui appelle le lecteur.
+    passe('src/backend/modules/core/methods.ts', /\breadDraft\(/);
+    passe('src/backend/modules/core/methods.ts', /this\.draftStructure\(/, 2);
     passe('src/backend/modules/core/methods.ts', /\bvalidateMethodDraft\(/);
     passe('src/backend/modules/core/methods.ts', /\bvalidateMethodDefinition\(/, 3);
     passe('src/backend/modules/core/methods.ts', /\bminimalForm\(/);
