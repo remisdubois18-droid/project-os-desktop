@@ -1,6 +1,10 @@
 /**
  * CONTRAT PARTAGÉ — Définition de méthode (format « project-os/method », formatVersion 1).
  *
+ * Format 2 (SM-13, ADR-0019) : facultatif, bâti PAR EXTENSION des pièces de ce fichier dans `method-v2.ts` ; rien ici ne change
+ * de comportement ni de message. Une méthode qui n'emploie aucun membre neuf reste au format 1. Le seul endroit qui choisit le
+ * schéma qui juge une entrée est le lecteur (`core/domain/method-reader.ts`).
+ *
  * Une méthode décrit la configuration métier d'un projet : types d'objets, champs, workflows,
  * phases, vues et blocs de configuration propres aux modules. Aucune règle métier n'est codée
  * dans le noyau : le noyau ne connaît que les *capacités* décrites ici (catégories d'états,
@@ -13,9 +17,12 @@
  * `core/domain/method-validation.ts`.
  */
 import { z } from 'zod';
+import type { MethodDefinitionAny } from './method-v2';
 
 export const METHOD_FORMAT = 'project-os/method' as const;
 export const METHOD_FORMAT_VERSION = 1 as const;
+/** Plus grand `formatVersion` lu par cette version du logiciel (SM-13). `METHOD_FORMAT_VERSION` reste 1 et veut dire « v1 ». */
+export const METHOD_FORMAT_VERSION_MAX = 2 as const;
 
 /** Clé technique : minuscules, chiffres, `_`, commence par une lettre. Stable dans le temps. */
 export const KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
@@ -33,8 +40,8 @@ export const REF_PREFIX_PATTERN = /^[A-Z][A-Z0-9]{0,5}$/;
 /** Clés réservées par le noyau, interdites comme clés de champ. */
 export const RESERVED_FIELD_KEYS = ['id', 'ref', 'title', 'state', 'type', 'project', 'rev'] as const;
 
-const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
-const labelSchema = z.string().trim().min(1, 'Libellé obligatoire.').max(120);
+export const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
+export const labelSchema = z.string().trim().min(1, 'Libellé obligatoire.').max(120);
 
 /* ------------------------------------------------------------------ Champs */
 
@@ -122,8 +129,8 @@ export type LinkedCondition = {
   message?: string;
 } & ({ require: 'none' } | { require: 'min'; count: number } | { require: 'filled'; field: string });
 
-const scalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-const fieldRefSchema = z.string().regex(/^[a-z][a-z0-9_]*$/);
+export const scalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export const fieldRefSchema = z.string().regex(/^[a-z][a-z0-9_]*$/);
 
 const linkedBase = {
   op: z.literal('linked'),
@@ -143,25 +150,34 @@ function linkedSchemas() {
   ] as const;
 }
 
+/**
+ * Feuilles de condition (SM-13) : nommées et exportées pour que le « Si » d'une règle de la méthode (format 2, `method-v2.ts`)
+ * les reprenne telles quelles ; `ConditionSchema` les reprend dans le même ordre (même union, mêmes messages).
+ */
+export const ConditionFilledSchema = z.strictObject({ op: z.literal('filled'), field: fieldRefSchema, message: z.string().optional() });
+export const ConditionCompareValueSchema = z.strictObject({
+  op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte']),
+  field: fieldRefSchema,
+  value: scalarSchema,
+  message: z.string().optional(),
+});
+export const ConditionCompareFieldsSchema = z.strictObject({
+  op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte']),
+  field: fieldRefSchema,
+  otherField: fieldRefSchema,
+  message: z.string().optional(),
+});
+export const ConditionInSchema = z.strictObject({ op: z.literal('in'), field: fieldRefSchema, values: z.array(scalarSchema), message: z.string().optional() });
+
 export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
   z.union([
     z.strictObject({ op: z.literal('all'), conditions: z.array(ConditionSchema).min(1), message: z.string().optional() }),
     z.strictObject({ op: z.literal('any'), conditions: z.array(ConditionSchema).min(1), message: z.string().optional() }),
     z.strictObject({ op: z.literal('not'), condition: ConditionSchema, message: z.string().optional() }),
-    z.strictObject({ op: z.literal('filled'), field: fieldRefSchema, message: z.string().optional() }),
-    z.strictObject({
-      op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte']),
-      field: fieldRefSchema,
-      value: scalarSchema,
-      message: z.string().optional(),
-    }),
-    z.strictObject({
-      op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte']),
-      field: fieldRefSchema,
-      otherField: fieldRefSchema,
-      message: z.string().optional(),
-    }),
-    z.strictObject({ op: z.literal('in'), field: fieldRefSchema, values: z.array(scalarSchema), message: z.string().optional() }),
+    ConditionFilledSchema,
+    ConditionCompareValueSchema,
+    ConditionCompareFieldsSchema,
+    ConditionInSchema,
     ...linkedSchemas(),
   ]),
 );
@@ -513,7 +529,14 @@ export const MethodDefinitionSchema = z.strictObject({
    */
   modules: z.record(z.string(), z.unknown()).optional(),
 });
-export type MethodDefinition = z.infer<typeof MethodDefinitionSchema>;
+/** Forme exacte d'une définition au format 1 (ce que le schéma ci-dessus accepte). */
+export type MethodDefinitionV1 = z.infer<typeof MethodDefinitionSchema>;
+/**
+ * Définition de méthode, format 1 ou 2 (SM-13) : UN seul type structurel — la forme du format 2, dont tout membre neuf est
+ * facultatif, avec `formatVersion` 1 ou 2. Une v1 y est assignable telle quelle. Les formes exactes sont `MethodDefinitionV1`
+ * (ci-dessus) et `MethodDefinitionV2` (`method-v2.ts`) ; l'union est au schéma, par le lecteur.
+ */
+export type MethodDefinition = MethodDefinitionAny;
 
 /* ------------------------------------------------------- Éléments de départ */
 
