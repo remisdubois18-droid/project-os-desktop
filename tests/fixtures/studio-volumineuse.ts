@@ -74,6 +74,12 @@ export interface Forme {
    * dépasse : il entre dans l'espace (import = avertissements) mais son brouillon porte 2 erreurs bloquantes à la publication.
    */
   modulesPlafonnes?: boolean;
+  /**
+   * SM-13 — option FACULTATIVE : la même méthode au format 2, avec les membres neufs au même facteur (200×n documents attendus,
+   * 100×n règles de la méthode, 50×n réunions attendues, 2 points de validation par étape, catégories, criticité, unité des
+   * durées). Clé et nom distincts (`…_v2`). Absente : sortie identique à l'octet à celle d'avant ce lot.
+   */
+  v2?: boolean;
 }
 
 /** Variante A (`options`) : un type « Livrable » dont le champ « sorte » a 200 options, 200 prérequis de jalon.
@@ -206,7 +212,7 @@ export function methodeVolumineuse(shape: Forme): MethodDefinition {
   }));
   const starterItems = Array.from({ length: NB_REUNIONS }, (_, s) => ({ key: `depart_${pad(s)}`, typeKey: 'action', title: `Action de départ ${s}`, phase: `phase_${pad(s % NB_ETAPES)}` }));
 
-  return {
+  const v1: MethodDefinition = {
     format: 'project-os/method',
     formatVersion: 1,
     key: n === 1 ? 'user.essai_volumineux' : shape.modulesPlafonnes ? 'user.essai_volumineux_x3p' : 'user.essai_volumineux_x3',
@@ -220,5 +226,62 @@ export function methodeVolumineuse(shape: Forme): MethodDefinition {
     views,
     closure: { checks: [{ kind: 'project', condition: { op: 'filled', field: 'chef' }, message: 'Chef de projet désigné.' }] },
     modules: { meetings: { meetingTypes }, starter: { items: starterItems } },
+  };
+  if (!shape.v2) return v1;
+
+  // Format 2 (SM-13) : membres neufs au même facteur ; les réunions attendues ne sont pas plafonnées (bloc du noyau, pas d'un module).
+  const NB_REUNIONS_ATTENDUES = 50 * n;
+  const NB_REGLES = 100 * n;
+  const etape = (i: number) => `phase_${pad(i % NB_ETAPES)}`;
+  const pointDe = (i: number) => `pt_${pad(i % NB_ETAPES)}_a`;
+  return {
+    ...v1,
+    formatVersion: 2,
+    key: `${v1.key}_v2`,
+    name: `${v1.name} (format 2)`,
+    phases: v1.phases.map((ph, p) => ({
+      ...ph,
+      ...(p % 3 === 0 ? { color: 'blue' } : {}),
+      points: [
+        { id: `pt_${pad(p)}_a`, label: `Revue de l’étape ${p}`, level: 'required' as const, checks: [{ id: `pre_${pad(p)}_a`, kind: 'project' as const, condition: { op: 'filled' as const, field: 'criticite' }, message: `Criticité renseignée avant la revue ${p}.` }], derogable: true },
+        { id: `pt_${pad(p)}_b`, label: `Point d’information de l’étape ${p}`, level: 'info' as const, checks: [], appliesByDefault: false },
+      ],
+    })),
+    projectCriticality: { field: 'criticite' },
+    durationUnit: 'work',
+    deliverableCategories: Array.from({ length: 10 }, (_, c) => ({ id: `cat_${pad(c)}`, label: `Catégorie ${c}` })),
+    deliverables: Array.from({ length: NB_LIVRABLES }, (_, d) => ({
+      id: `doc_${pad(d)}`,
+      label: `Document attendu ${d}`,
+      phase: d % 50 === 49 ? null : etape(d),
+      ...(d % 50 === 49 ? {} : { point: pointDe(d) }),
+      category: `cat_${pad(d % 10)}`,
+      typeKey: shape.types === 'options' ? 'livrable' : `livrable_${pad(d)}`,
+      obligation: d % 2 === 0 ? ('required' as const) : ('optional' as const),
+    })),
+    expectedMeetings: Array.from({ length: NB_REUNIONS_ATTENDUES }, (_, m) => ({
+      id: `reu_${pad(m)}`,
+      label: `Réunion attendue ${m}`,
+      phase: etape(m),
+      point: pointDe(m),
+      obligation: m % 2 === 0 ? ('optional' as const) : ('required' as const),
+    })),
+    conditionalRules: Array.from({ length: NB_REGLES }, (_, r) => ({
+      id: `regle_${pad(r)}`,
+      label: `Règle de la méthode ${r}`,
+      when: {
+        op: 'any' as const,
+        conditions: [
+          { op: 'at_least' as const, field: 'criticite', value: CRIT[r % 4]! },
+          { op: 'all' as const, conditions: [{ op: 'filled' as const, field: 'chef' }, { op: 'gte' as const, field: 'budget', value: r }] },
+          { op: 'point' as const, point: pointDe(r), is: 'refused' as const },
+        ],
+      },
+      then: [
+        { do: 'require' as const, target: { kind: 'deliverable' as const, id: `doc_${pad(r % NB_LIVRABLES)}` } },
+        { do: 'include' as const, target: { kind: 'point' as const, id: `pt_${pad(r % NB_ETAPES)}_b` } },
+        { do: 'make_optional' as const, target: { kind: 'meeting' as const, id: `reu_${pad(r % NB_REUNIONS_ATTENDUES)}` } },
+      ],
+    })),
   };
 }
