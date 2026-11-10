@@ -157,7 +157,8 @@ describe('SM-14 (1) — une étape à deux points, chacun décidé selon son niv
     expect(await refus(decider(id, { pointKey: 'pt_sortie', kind: 'approved' }))).toMatchObject({ code: 'VALIDATION' });
     expect(await refus(decider(id, { pointKey: 'pt_inconnu', kind: 'approved' }))).toMatchObject({ code: 'VALIDATION' });
     expect(await refus(decider(id, { pointKey: 'pt_off', kind: 'approved' }))).toMatchObject({ code: 'VALIDATION' });
-    expect(await refus(app.call('phases.decide', { projectId: id, rev: 1, phaseKey: 'cadrage', pointKey: 'pt_info', kind: 'approved' } as never).then(async () => { await decider(id, { pointKey: 'pt_info', kind: 'approved' }); }))).toMatchObject({ code: 'CONFLICT' });
+    expect(await refus(app.call('phases.decide', { projectId: id, rev: (await rev(id)) + 5, phaseKey: 'cadrage', pointKey: 'pt_info', kind: 'approved' } as never))).toMatchObject({ code: 'CONFLICT' });
+    await decider(id, { pointKey: 'pt_info', kind: 'approved' });
     expect(lignes(id).length).toBe(avant + 1);
   });
 
