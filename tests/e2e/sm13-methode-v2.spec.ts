@@ -111,7 +111,7 @@ test('méthode v2 : ouverte et enregistrée par l’éditeur sans rien perdre, p
   await expect(dialog).toBeHidden();
   const pack = JSON.parse(readFileSync(fichier, 'utf8')) as Json;
   expect(pack.formatVersion).toBe(2);
-  expect(pack.checksum).toBe(publiee.checksum);
+  expect(pack.methodChecksum).toBe(publiee.checksum);
   expect(pack.method).toEqual(enregistre);
 
   // Projet créé sur la version ; première sortie décidée.
