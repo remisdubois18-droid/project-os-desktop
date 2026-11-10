@@ -56,12 +56,12 @@ export function addDeliverable(def: MethodDefinition, phaseKey: string | null): 
     return { refused: `Une méthode compte ${spaced(METHOD_WRITE_LIMITS.deliverables)} documents attendus au plus.` };
   }
   const type = documentTypes(def)[0];
-  if (!type) return { refused: 'Ajoutez d’abord une sorte d’élément pour porter ce document.' };
+  if (!type) return { refused: 'Ajoutez d’abord une sorte d’élément pour porter les documents attendus.' };
   let n = existing.length + 1;
   while (existing.some((d) => d.label === `Document ${n}`)) n += 1;
   const id = newMethodElementId('deliverable', methodElementIds(def));
-  const document: Deliverable = { id, label: `Document ${n}`, phase: phaseKey, typeKey: type.key, obligation: 'optional' };
-  return { def: withDeliverables(def, [...existing, document]), deliverableId: id };
+  const entry: Deliverable = { id, label: `Document ${n}`, phase: phaseKey, typeKey: type.key, obligation: 'optional' };
+  return { def: withDeliverables(def, [...existing, entry]), deliverableId: id };
 }
 
 export function updateDeliverable(def: MethodDefinition, id: string, patch: DeliverablePatch): { def: MethodDefinition } | Refusal {
