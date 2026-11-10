@@ -71,7 +71,7 @@ test('pack importé à l’écran sur A : capté, envoyé au point, reçu par B'
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille');
   await nav('Méthodes');
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: 'Importer un pack…' }).click();
+  await page.getByRole('button', { name: 'Importer un fichier' }).click();
   await dialog.getByLabel('Fichier du pack').fill(packFile);
   await dialog.getByRole('button', { name: 'Lire le pack' }).click();
   await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode Mairie');

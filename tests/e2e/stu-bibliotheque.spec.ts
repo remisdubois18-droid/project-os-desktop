@@ -27,6 +27,9 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
   await expect(page.locator('[data-method^="pret."]')).toHaveCount(0);
+  // SM-12 : le tableau reste sans ligne de méthode prête à l'emploi ; la galerie montre les six méthodes de référence, pas encore dans l'espace.
+  await expect(page.locator('[data-gallery-card]').filter({ hasText: 'Pas encore dans l’espace' })).toHaveCount(6);
+  await expect(page.getByRole('button', { name: /^Utiliser la version 1\.0\.0 de « (Scrum : itérations courtes|Cycle en V) »/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
@@ -41,19 +44,24 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.getByRole('button', { name: 'Nouvelle version' })).toHaveCount(0);
   await expect(page.locator('#sv-phases').locator('..')).toContainText('Lancement');
 
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   await expect(list.locator('[data-library="pret.iterations_courtes"]')).toContainText('Déjà dans l’espace');
   await expect(dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Ajouter à l’espace « Cycle en V »' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.locator('tr[data-method="pret.cycle_v@1.0.0"] [data-origin="pret"]')).toHaveText('Prête à l’emploi');
   await expect(page.getByRole('button', { name: /^Nouvelle version de « Cycle en V »/ })).toHaveCount(0);
+  // SM-12 : la carte non plus n'offre pas « Nouvelle version » (son nom, sous « Plus ▾ », serait « Nouvelle version depuis la version … »).
+  await page.getByRole('button', { name: 'Plus d’actions pour « Cycle en V »', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Nouvelle version depuis la version 1\.0\.0 de « Cycle en V »/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Exporter la version 1.0.0 de « Cycle en V »', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   await dialog.getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations »' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
 
   // Projet Scrum : onglets des modules alimentés par la méthode.
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
