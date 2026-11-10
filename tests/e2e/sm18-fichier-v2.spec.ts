@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { checksumOf } from '../../src/backend/util/hash';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
-import { definitionV2Essai } from '../helpers/journal-technique';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { phasesMethod } from '../../src/core/methods/builtin';
 import { launch, sandbox } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
 
@@ -37,10 +38,13 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Fichiers');
 
   // Deux fichiers d'un autre espace : même méthode d'origine (même identité), versions 1.0.0 et 1.1.0.
-  const d1 = { ...definitionV2Essai('user.atelier_ext'), name: 'Atelier importé' };
+  // Méthode au format 2 minimale : la méthode fournie « phases » avec une catégorie et un document attendu (membres du format 2).
+  const d1 = { ...structuredClone(phasesMethod), key: 'user.atelier_ext', version: '1.0.0', name: 'Atelier importé', formatVersion: 2 } as unknown as MethodDefinition & Record<string, unknown>;
+  d1.deliverableCategories = [{ id: 'cat_etudes', label: 'Études' }];
+  d1.deliverables = [{ id: 'doc_note', label: 'Note de cadrage', phase: 'cadrage', category: 'cat_etudes', typeKey: 'document', obligation: 'optional' }] as never;
   const d2 = structuredClone(d1);
   d2.version = '1.1.0';
-  d2.deliverables = [...d2.deliverables, { id: 'doc_plan', label: 'Plan de charge', phase: 'cadrage', category: 'cat_etudes', typeKey: 'document', obligation: 'optional' }];
+  d2.deliverables = [...(d2.deliverables as unknown[]), { id: 'doc_plan', label: 'Plan de charge', phase: 'cadrage', category: 'cat_etudes', typeKey: 'document', obligation: 'optional' }] as never;
   const f1 = join(s.root, 'atelier-1.0.0.json');
   const f2 = join(s.root, 'atelier-1.1.0.json');
   const v2 = (note: string) => ({ uid: UID, note, appliesTo: 'Projets de moins de 50 000 €', publishedAt: '2026-11-09T09:00:00.000Z' });
