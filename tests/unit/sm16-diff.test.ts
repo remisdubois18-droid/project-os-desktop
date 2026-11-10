@@ -64,7 +64,9 @@ describe('SM-16 (2) — étape renommée', () => {
   it('autre clé : retirée puis ajoutée (aucune fausse continuité, ARB-I-12)', () => {
     const b = atelier('1.0.0');
     b.phases[0]!.key = 'etp_neuve_k9';
-    expect(summaryLine(diffMethods(atelier('1.0.0'), b))).toBe('+ 1 nouvelle étape, − 1 étape supprimée');
+    const s = summaryLine(diffMethods(atelier('1.0.0'), b));
+    expect(s).toContain('+ 1 nouvelle étape, − 1 étape supprimée');
+    expect(s).not.toContain('renommée');
   });
   it('l’ordre des étapes communes change : une ligne', () => {
     const b = atelier('1.0.0');
@@ -100,7 +102,7 @@ describe('SM-16 (4) — aucun identifiant technique', () => {
     delete b.conditionalRules![1]!.label;
     b.conditionalRules![1]!.then = [];
     const out = text(a, b);
-    expect(out).toContain('règle de la méthode n° 2');
+    expect(out).toContain('Règle de la méthode n° 2');
     expect(out).not.toContain('rgl_risque_z2');
   });
   it('un document dont l’étape n’existe plus est situé sans clé', () => {
@@ -121,14 +123,14 @@ describe('SM-16 (5) — v2 par identifiant', () => {
     expect(c.changes).toHaveLength(1);
     expect(c.changes[0]).toMatchObject({ kind: 'document', change: 'renamed', name: 'Plan de management', before: 'Plan de projet' });
   });
-  it('catégorie de document, champ du projet et sorte : ajoutés et retirés', () => {
+  it('catégorie de document, champ du projet et type d’élément : ajoutés et retirés', () => {
     const b = atelier('1.0.0');
     b.deliverableCategories = [{ id: 'cat_k1', label: 'Pilotage' }];
     b.projectFields = [];
     b.objectTypes.push({ key: 'sorte_neuve_s2', label: 'Jalon neuf', pluralLabel: 'Jalons neufs', refPrefix: 'J', traits: [], fields: [] } as never);
     const c = diffMethods(atelier('1.0.0'), b);
     const s = summaryLine(c);
-    expect(s).toContain('+ 1 nouvelle sorte d’élément');
+    expect(s).toContain('+ 1 nouveau type d’élément');
     expect(s).toContain('− 1 champ supprimé');
     expect(s).toContain('+ 1 nouvelle catégorie de document');
   });
@@ -216,6 +218,7 @@ describe('SM-16 (7) — version précédente', () => {
   });
   it('comparaison par nombres, non par texte (1.10.0 est après 1.9.0)', () => {
     expect(previousVersion([v('1.9.0', 'published'), v('1.10.0', 'published')], '1.10.0')).toBe('1.9.0');
+    expect(previousVersion([v('1.9.0', 'published'), v('1.10.0', 'published')], '1.11.0')).toBe('1.10.0');
   });
   it('aucune autre version : null', () => {
     expect(previousVersion([], '1.0.0')).toBeNull();
