@@ -116,6 +116,8 @@
 - **e2e `sm14-points` constaté ROUGE sur le build du commit d'essais** (`45e3b612`, build fait à ce moment) : « Ajouter un point de validation » introuvable (30 s) ; **vert** sur le build du code (1 sur 1, avec `phases`, `stu-jalons` et `sm13-methode-v2` : 5 sur 5).
 - **(k)** ADR-0020 (`docs/ARCHITECTURE_DECISIONS.md`), section « Points de validation d'une étape » du guide 05 (`docs/guide/05-phases-jalons.md`) et sa ligne d'état. `verifier-guide.mjs` ne signale que des captures qui n'existent qu'après un passage complet des e2e (aucune ne vient de ce lot).
 
+2026-11-10 — **Preuve partielle** (tête `562eed96` + correctifs ci-dessous). vitest unit : 643/648 fichiers verts, échecs connus (`formats-matrix`, `formats-pieces`, `one-wasm-*`) + `sm11-migration-0014` (assertion « dernière position » rendue fausse par `core.0015`, relue par l'ordre). Intégration en 4 tranches : 168+168+168+167 fichiers ; échecs : `documents-one` (4) et `formats-pieces` (1), connus du conteneur ; `sm13-cycle-v2` (cas hors bornes : points d'essai « pour information » cités par un document obligatoire, assertion rendue fausse, points passés à « obligatoire »). **Reste à faire** : unit-web, build, e2e ciblés puis COMPLET sur le build final, fusion de la dernière tête d'intégration, tête de preuve et `HEAD^{tree}`.
+
 ## Limites prévues
 
 - **Rien ne sera vu par une personne, rien essayé sous Windows.**
