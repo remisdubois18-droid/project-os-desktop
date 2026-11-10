@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AutomationState, ButtonRecord, RunRecord } from '../../../../core/contracts/api/automations';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type DueDaysOf, type Plan } from '../../../../core/domain/automation-steps';
@@ -132,12 +133,13 @@ export interface AutomationsUi {
   setPaused: (buttonId: string | null, paused: boolean) => Promise<void>;
   /** T11b : règle de l'échéance qui se répète d'une carte (valeur absolue ; `null` : la mettre de côté). */
   /** T11c : créer ou modifier une carte qui se répète (valeurs absolues) ; mettre de côté ou remettre en service. */
-  saveRepeat: (r: { id?: string; templateId: string; column: string; unit: 'day' | 'week' | 'month'; every: number; firstOn: string; dueOffset: number | null; paused?: boolean }) => Promise<void>;
+  saveRepeat: (r: { id?: string; templateId: string; column: string; unit: RepeatUnit; every: number; firstOn: string; dueOffset: number | null; paused?: boolean; modeChangeOn?: string }) => Promise<void>;
   setRepeatAside: (id: string, aside: boolean) => Promise<void>;
   /** Titre du modèle de carte d'une répétition (vide si le modèle n'est pas lisible) et nom d'une colonne (pour dire la répétition). */
   templateTitle: (id: string) => string;
   columnLabel: (id: string) => string | null;
-  setDueRepeat: (itemId: string, rule: { unit: 'day' | 'week' | 'month'; every: number; anchorDay: number } | null, paused?: boolean) => Promise<void>;
+  /** `modeChange` : marque du geste « Changer la façon de compter… » (CAL-l) ; absent, opération ordinaire. */
+  setDueRepeat: (itemId: string, rule: { unit: RepeatUnit; every: number; anchorDay: number } | null, paused?: boolean, modeChange?: true) => Promise<void>;
   /** Colonnes et modèles du tableau, pour l'éditeur. */
   board: () => Promise<ButtonContext>;
 }
@@ -246,14 +248,14 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     [projectId, q],
   );
   const setDueRepeat = useCallback(
-    async (itemId: string, rule: { unit: 'day' | 'week' | 'month'; every: number; anchorDay: number } | null, paused?: boolean) => {
-      await call('automation.setDueRepeat', { projectId, itemId, rule, ...(paused === undefined ? {} : { paused }) });
+    async (itemId: string, rule: { unit: RepeatUnit; every: number; anchorDay: number } | null, paused?: boolean, modeChange?: true) => {
+      await call('automation.setDueRepeat', { projectId, itemId, rule, ...(paused === undefined ? {} : { paused }), ...(modeChange ? { modeChange: true as const } : {}) });
       q.reload();
     },
     [projectId, q],
   );
   const saveRepeat = useCallback(
-    async (x: { id?: string; templateId: string; column: string; unit: 'day' | 'week' | 'month'; every: number; firstOn: string; dueOffset: number | null; paused?: boolean }) => {
+    async (x: { id?: string; templateId: string; column: string; unit: RepeatUnit; every: number; firstOn: string; dueOffset: number | null; paused?: boolean; modeChangeOn?: string }) => {
       await call('automation.saveRepeat', { projectId, viewKey, ...x });
       q.reload();
     },

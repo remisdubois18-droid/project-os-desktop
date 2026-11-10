@@ -61,9 +61,11 @@ appliquées. Un même nom présent dans plusieurs projets est signalé (« homon
 vérifier.
 
 La charge de chaque projet se compte en **jours de travail** de la ressource, comme dans l’onglet Charge (voir le guide 6) : l’écran dit, sous chaque nom, quels
-jours ont servi (« jours de Claire », « jours de l’équipe », « lundi à vendredi (jours de départ) »). La **capacité partagée de chaque période** est la capacité
+jours ont servi (« jours de Claire », « jours de l’équipe », « lundi à vendredi hors fériés, jours de départ »). La **capacité partagée de chaque période** est la capacité
 saisie ici, réduite des jours non travaillés de la ressource ; elle est dite dans la cellule quand elle est réduite, et la surcharge se juge sur elle. Un compte
 qui ne lit pas toutes les personnes ne voit, pour une ressource dont il ne lit aucun élément, que sa capacité saisie ; une ressource sans aucun élément compté
 (capacité saisie seule) ne montre, elle aussi, que sa capacité saisie, quel que soit le compte.
+
+**Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme son onglet « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre espace : ils réduisent la capacité partagée de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre espace ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre espace.
 
 ![Charge partagée](images/f03-charge-partagee.webp)

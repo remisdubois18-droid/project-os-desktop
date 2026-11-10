@@ -7,9 +7,28 @@
  * Ce fichier n'importe que le noyau (`dates`).
  */
 import { addDays, dayNumber, fromDayNumber, isIsoDate } from './dates';
+import { addWorkdays, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
-export const REPEAT_UNITS = ['day', 'week', 'month'] as const;
+/**
+ * Unités d'une cadence (CAL-l, D-183 (1)) : `day`, `week`, `month` comptent en jours du calendrier ; `workday` (« tous les N jours de travail ») compte les jours de
+ * travail d'un calendrier fourni, chaque date venant N jours de travail après la précédente. Les fonctions du calendrier ci-dessous ne comptent JAMAIS `workday`
+ * en jours du calendrier : elles rendent `null`, `-1` ou `false`, sans repli silencieux.
+ */
+export const REPEAT_UNITS = ['day', 'workday', 'week', 'month'] as const;
 export type RepeatUnit = (typeof REPEAT_UNITS)[number];
+export type RepeatMode = 'calendar' | 'workday';
+
+/** Façon de compter d'une unité (CAL-l, D-184 QL-3) ; `switch` exhaustif : toute unité neuve doit choisir. */
+export function repeatModeOf(unit: RepeatUnit): RepeatMode {
+  switch (unit) {
+    case 'day':
+    case 'week':
+    case 'month':
+      return 'calendar';
+    case 'workday':
+      return 'workday';
+  }
+}
 export const REPEAT_EVERY_MAX = 365;
 /** Garde-fou de calcul : nombre de périodes au plus franchies d'un coup (30 ans de jours). */
 const STEPS_MAX = 11_000;
@@ -24,8 +43,11 @@ export interface RepeatRule {
 
 export type RuleCheck = { ok: true; value: RepeatRule } | { ok: false; message: string };
 
-export const RULE_UNIT_MESSAGE = 'Choisissez « jours », « semaines » ou « mois ».';
-export const RULE_EVERY_MESSAGE = `Le nombre de jours, de semaines ou de mois va de 1 à ${REPEAT_EVERY_MAX}.`;
+export const RULE_UNIT_MESSAGE = 'Choisissez « jours », « jours de travail », « semaines » ou « mois ».';
+export const RULE_EVERY_MESSAGE = `Le nombre de jours, de jours de travail, de semaines ou de mois va de 1 à ${REPEAT_EVERY_MAX}.`;
+export const WORKDAY_BOUNDS_MESSAGE = 'Pour compter en jours de travail, la date va du 1er janvier 2000 au 31 décembre 2999.';
+export const WORKDAY_NONE_MESSAGE = 'Aucun jour de travail ne se trouve avant l’an 2999 : la date suivante ne peut pas être comptée.';
+export const WORKDAY_TOO_MANY_MESSAGE = 'Trop de dates à compter en jours de travail : la répétition n’est pas exécutée.';
 export const RULE_ANCHOR_MESSAGE = 'Le jour du mois va de 1 à 31.';
 export const RULE_SHAPE_MESSAGE = 'Cette répétition est mal formée.';
 
@@ -61,18 +83,29 @@ function monthsLater(day: string, months: number, anchorDay: number): string {
 
 /** Date `k` périodes après `from` (k ≥ 1), le jour d'ancrage étant gardé pour les mois. */
 function periodsLater(rule: RepeatRule, from: string, k: number): string {
-  if (rule.unit === 'month') return monthsLater(from, rule.every * k, rule.anchorDay);
-  return addDays(from, rule.every * k * (rule.unit === 'week' ? 7 : 1));
+  switch (rule.unit) {
+    case 'month':
+      return monthsLater(from, rule.every * k, rule.anchorDay);
+    case 'week':
+      return addDays(from, rule.every * k * 7);
+    case 'day':
+      return addDays(from, rule.every * k);
+    case 'workday':
+      // Jamais atteint : chaque fonction exportée ci-dessous refuse `workday` avant d'appeler celle-ci (aucun calendrier n'est connu ici).
+      throw new RangeError('Une cadence en jours de travail ne se compte pas en jours du calendrier.');
+  }
 }
+
+const calendarOnly = (rule: RepeatRule): boolean => rule.unit !== 'workday';
 
 /** La date qui suit `from` d'une période. `null` : `from` n'est pas une date valide. */
 export function nextOccurrence(rule: RepeatRule, from: string): string | null {
-  return isIsoDate(from) ? periodsLater(rule, from, 1) : null;
+  return calendarOnly(rule) && isIsoDate(from) ? periodsLater(rule, from, 1) : null;
 }
 
 /** Première date de la cadence (partant de `from`) qui est `day` ou après. `null` : date invalide, ou trop loin (garde-fou). */
 export function firstOnOrAfter(rule: RepeatRule, from: string, day: string): string | null {
-  if (!isIsoDate(from) || !isIsoDate(day)) return null;
+  if (!calendarOnly(rule) || !isIsoDate(from) || !isIsoDate(day)) return null;
   if (from >= day) return from;
   let lo = 1;
   // Recherche : la plus petite k telle que periodsLater(k) >= day (la suite est croissante).
@@ -104,7 +137,7 @@ export interface Advanced {
  * Échéance vide ou invalide : `null` (aucune répétition).
  */
 export function advanceDates(rule: RepeatRule, due: string | null, start: string | null, today: string): Advanced | null {
-  if (due === null || !isIsoDate(due) || !isIsoDate(today)) return null;
+  if (!calendarOnly(rule) || due === null || !isIsoDate(due) || !isIsoDate(today)) return null;
   const first = periodsLater(rule, due, 1);
   const next = firstOnOrAfter(rule, due, today > first ? today : first);
   if (next === null) return null;
@@ -141,7 +174,7 @@ export const startKeyOf = (type: { roles?: { start?: string | undefined } | unde
 
 /** La date de rang `k` (k ≥ 0) d'une suite qui commence à `from` : le rang 0 est `from` lui-même. */
 export function occurrenceAt(rule: RepeatRule, from: string, k: number): string {
-  return k <= 0 ? from : periodsLater(rule, from, k);
+  return k <= 0 || !calendarOnly(rule) ? from : periodsLater(rule, from, k);
 }
 
 /**
@@ -149,7 +182,7 @@ export function occurrenceAt(rule: RepeatRule, from: string, k: number): string 
  * la suite est trop longue (garde-fou de calcul : 30 ans de jours).
  */
 export function lastIndexOnOrBefore(rule: RepeatRule, from: string, day: string): number {
-  if (!isIsoDate(from) || !isIsoDate(day) || from > day) return -1;
+  if (!calendarOnly(rule) || !isIsoDate(from) || !isIsoDate(day) || from > day) return -1;
   let lo = 0;
   let hi = 1;
   while (periodsLater(rule, from, hi) <= day) {
@@ -170,3 +203,48 @@ export function isOnSequence(rule: RepeatRule, from: string, day: string): boole
   const k = lastIndexOnOrBefore(rule, from, day);
   return k >= 0 && occurrenceAt(rule, from, k) === day;
 }
+
+
+/* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-l) */
+
+/** Date de la suite en jours de travail : `from` est dans 2000–2999 et le calendrier est connu. */
+const inWorkdayBounds = (day: string): boolean => isIsoDate(day) && day >= MIN_DATE && day <= MAX_DATE;
+
+/**
+ * La date N jours de travail après `from` (`from` exclu ; une demi-journée compte 1, comme `addWorkdays`). `null` : `from` invalide ou hors de 2000–2999, ou moins de
+ * `every` jours de travail avant 2999-12-31. Ne lève jamais.
+ */
+export function nextWorkdayOccurrence(cal: WorkCalendar, every: number, from: string): string | null {
+  if (!inWorkdayBounds(from) || !Number.isInteger(every) || every < 1) return null;
+  try {
+    return addWorkdays(cal, from, every);
+  } catch {
+    return null;
+  }
+}
+
+export type WorkdayAdvance = { ok: true; due: string; start: string | null; skipped: number } | { ok: false; why: string };
+
+/**
+ * Échéance suivante d'une échéance qui se répète « tous les N jours de travail » (même sens que `advanceDates`) : N jours de travail après l'ancienne échéance,
+ * puis on saute jusqu'à la première date qui n'est pas passée (`>= today`) ; `skipped` périodes ont été franchies au-delà de la première. Le début garde le même
+ * écart, en jours du calendrier, avec l'échéance. Ne lève jamais : hors bornes, sans jour de travail avant 2999 ou garde-fou de 11 000 dates → `{ ok: false, why }`.
+ */
+export function advanceWorkdayDates(cal: WorkCalendar, every: number, due: string | null, start: string | null, today: string): WorkdayAdvance {
+  if (due === null || !inWorkdayBounds(due) || !isIsoDate(today)) return { ok: false, why: WORKDAY_BOUNDS_MESSAGE };
+  let current = due;
+  let steps = 0;
+  for (;;) {
+    const next = nextWorkdayOccurrence(cal, every, current);
+    if (next === null) return { ok: false, why: WORKDAY_NONE_MESSAGE };
+    steps += 1;
+    if (next >= today) {
+      const gap = start !== null && isIsoDate(start) ? dayNumber(due) - dayNumber(start) : null;
+      return { ok: true, due: next, start: gap === null ? null : fromDayNumber(dayNumber(next) - gap), skipped: steps - 1 };
+    }
+    if (steps >= STEPS_MAX) return { ok: false, why: WORKDAY_TOO_MANY_MESSAGE };
+    current = next;
+  }
+}
+
+export { STEPS_MAX as WORKDAY_STEPS_MAX };

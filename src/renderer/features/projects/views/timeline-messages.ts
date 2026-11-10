@@ -1,5 +1,6 @@
 /** Textes du Planning (T8, UC-16) : échelle du temps et regroupement. Mots simples ; le mot « couloir » n'est jamais écrit à l'écran. */
 import { plural } from '../../../components/text';
+import { DEPARTURE_DAYS } from '../../../../core/domain/workday-words';
 import type { CardGroupBy } from '../../../../core/domain/card-groups';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { OffSpan } from '../../../../core/domain/workday-spans';
@@ -53,8 +54,9 @@ export const PERSONS_FAILED = 'Les jours non travaillés des responsables n’on
 
 /** Phrase sous les réglages : quels jours ont servi en tête et en colonnes, et sur chaque barre. */
 export function daysSentence(origin: DaysOrigin): string {
-  const head = origin === 'default' ? 'lundi à vendredi (jours de départ)' : origin === 'project' ? 'ceux du projet' : 'ceux de l’équipe';
   const rest = origin === 'project' ? 'ceux du projet' : 'ceux de l’équipe';
+  if (origin === 'default') return `Jours non travaillés : ceux de l’équipe (${DEPARTURE_DAYS}) en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ${rest}.`;
+  const head = origin === 'project' ? 'ceux du projet' : 'ceux de l’équipe';
   return `Jours non travaillés : ${head} en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ${rest}.`;
 }
 
@@ -62,7 +64,7 @@ export function daysSentence(origin: DaysOrigin): string {
 export function barOrigin(origin: DaysOrigin, person: string | null, assignee: string | null): string {
   if (origin === 'person') return `jours de ${person ?? assignee ?? ''}`;
   if (origin === 'project') return 'jours du projet';
-  if (origin === 'default') return 'lundi à vendredi (jours de départ)';
+  if (origin === 'default') return DEPARTURE_DAYS;
   return assignee ? `jours de l’équipe (aucun jour noté pour ${assignee})` : 'jours de l’équipe';
 }
 
