@@ -16,7 +16,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
 | Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Intégré le 2026-10-25, non fini (REP-20261025-POINT-0534 : modèles de documents de l’ancienne méthode, STU-5 b ; droit « voir tout le projet » non exigé, STU-19) ; e2e `stu-migration-copie.spec.ts` sous Linux ; reprise du tableau de bord personnel (stu-T4-c) : branche STU, non intégrée |
 | Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Intégré le 2026-10-25 (REP-20261025-POINT-0534) ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) ; **limite** : entre deux PC, aucun choix n’est proposé et les deux PC peuvent garder des versions différentes du brouillon |
-| Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour au catalogue) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
+| Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour à la galerie des méthodes) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
 
 > **Mots.** Les écrans de « Méthodes » (l’assistant, l’essai, la publication **et l’éditeur habituel**) disent « étapes »,
 > « éléments », « nom court », « usage », « exception justifiée », « code de contrôle » et « valeur 1 », « valeur 2 » (au lieu
@@ -32,22 +32,64 @@ Une **méthode** décrit ce que contient un projet : types d’éléments (actio
 formulaires, états et transitions, phases, vues, tableau de bord et modules. Le **Studio** permet de la modifier
 **sans programmer**.
 
-## Le catalogue
+## La galerie des méthodes
 
-Menu **Méthodes**. Chaque version est « Publiée » (figée) ou en brouillon ; les méthodes fournies portent la mention
-« Fournie ». Une colonne indique combien de projets utilisent chaque version.
+> Chantier SM-12 : essais automatiques sous Linux (`sm12-galerie`, e2e `sm12-galerie.spec.ts`) ; **jamais regardé par une
+> personne ni essayé sous Windows**. L’image ci-dessous montre l’ancien écran (un tableau) : elle est à refaire.
 
-![Catalogue des méthodes](images/studio-01-catalogue.webp)
+Menu **Méthodes**. Chaque méthode a **une carte**, rangée dans une rubrique :
 
-Pour répondre à quelques questions : **Créer ma méthode** (voir plus bas). Pour partir d’une méthode existante :
-**Copier « … »**, donnez un **Nom de la méthode**, **Créer le brouillon**. Pour partir de rien : **Nouvelle méthode**. Une
-méthode publiée ne se modifie jamais : on crée une **Nouvelle version**, depuis n’importe laquelle de ses versions. Un brouillon
-dont vous n’avez plus besoin s’**archive** par **Archiver** : rien n’est effacé, il se restaure (voir « Versions : archiver et
-restaurer »). La colonne **État** dit **Brouillon**, **Publiée** ou **Archivée**.
+- **Fournies avec Project OS** : les méthodes fournies (Méthode simple, Méthode par phases, Méthode vierge, Tableau libre),
+  puis les méthodes de référence (voir « Méthodes prêtes à l’emploi ») ;
+- **Méthodes de l’espace** : celles que vous avez créées ou copiées, brouillons compris ;
+- **Importées** : celles qui viennent d’un fichier (rubrique absente s’il n’y en a pas) ;
+- **Archivées** (repliée) : les méthodes de l’espace ou importées dont toutes les versions sont archivées.
+
+Une carte dit l’état et la version (« Publiée · version 1.0.0 », avec « · Brouillon 1.1.0 en cours » s’il y en a un), les étapes
+(« 3 étapes : Cadrage → Réalisation → Clôture »), le nombre de points de validation (les étapes qui ont une sortie) et
+« Utilisée par 1 projet » (les projets que votre compte peut lire, corbeille exclue, toutes versions de la méthode). Les
+documents et les réunions attendus n’y figurent pas encore. Si le contenu d’une méthode ne peut pas être lu, sa carte le dit
+(« Le contenu de cette méthode n’a pas pu être lu. ») et garde ses boutons.
+
+![Catalogue des méthodes (ancien écran, image à refaire)](images/studio-01-catalogue.webp)
+
+Les boutons d’une carte agissent sur la version qu’elle décrit ; chacun n’apparaît que si votre compte en a le droit (un
+bouton absent n’est jamais grisé) :
+
+- **Utiliser** ouvre la création d’un projet avec cette méthode et cette version déjà choisies (« Retour » permet d’en
+  changer) ;
+- **Ouvrir** montre la version ; **Retour aux méthodes** ramène à la galerie ;
+- **Copier** crée une méthode à vous à partir de celle-ci (l’originale ne change pas) ;
+- **Plus ▾** range **Nouvelle version** (jamais pour une méthode fournie ni prête à l’emploi), **Exporter la version…** et
+  **Archiver…** (motif obligatoire) ;
+- une méthode archivée montre **Ouvrir** et **Restaurer**.
+
+Un compte en lecture seule garde **Ouvrir**, **Utiliser** et **Exporter la version…**.
+
+### Créer une méthode : quatre chemins
+
+Le bandeau **Créer une méthode**, en haut, propose selon vos droits :
+
+- **Adapter une méthode existante (recommandé)** : choisissez la méthode de départ dans **Partir de**, donnez un **Nom de
+  la méthode**, puis **Créer le brouillon** ;
+- **Créer avec un assistant** : quelques questions (voir « Créer ma méthode par questions ») ;
+- **Importer un fichier** : une méthode exportée depuis Project OS (voir « Partager une méthode ou des éléments ») ;
+- **Créer une méthode vide** : un nom, puis **Créer le brouillon**.
+
+Le **Nom court de la méthode** et le **Numéro de version** sont rangés sous **Plus d’options** de la fenêtre ; ils s’affichent
+d’eux-mêmes s’ils sont en erreur. Une méthode publiée ne se modifie jamais : on crée une **Nouvelle version**. Un brouillon
+dont vous n’avez plus besoin s’**archive** : rien n’est effacé, il se restaure (voir « Versions : archiver et restaurer »).
+
+### Plus d’options : toutes les versions
+
+En bas de la page, **Plus d’options** (replié) garde le tableau **Toutes les versions** : une ligne par version, avec les
+colonnes Méthode, Version, **État** (Brouillon, Publiée ou Archivée), Origine, Projets et les gestes **Consulter**, **Copier**,
+**Nouvelle version**, **Exporter**, **Modifier** et **Archiver** un brouillon. C’est le seul endroit de la page qui montre le
+nom court d’une méthode.
 
 Tant que le brouillon a des modifications non enregistrées, l’éditeur l’indique (« Modifications non enregistrées ») ;
 quitter l’écran — autre rubrique, projet, ou **Changer d’espace** — demande alors une confirmation. Un nouveau clic
-sur **Méthodes** revient au catalogue (non vérifié sous Windows).
+sur **Méthodes** revient à la galerie (non vérifié sous Windows).
 
 La zone « Validation de la méthode » signale les erreurs en continu ; cliquer sur une erreur amène au champ en cause.
 
@@ -58,7 +100,7 @@ La zone « Validation de la méthode » signale les erreurs en continu ; cliquer
 > la simplicité des questions et des mots est un jugement de lecture, pas une mesure. Pas encore vérifié sous Windows. Le
 > bouton n’est offert qu’aux comptes qui ont le droit d’écrire un brouillon.
 
-**Créer ma méthode** (bouton principal du catalogue) pose quelques questions, une page à la fois, puis crée un
+**Créer avec un assistant** (deuxième chemin du bandeau « Créer une méthode ») ouvre la fenêtre « Créer ma méthode », qui pose quelques questions, une page à la fois, puis crée un
 **brouillon ordinaire**. Rien n’est publié. « Retour » ne perd aucune réponse ; « Annuler » demande une confirmation si
 vous avez déjà répondu à quelque chose. Le fil d’étapes (« Étape 2 sur 7 ») dit où vous en êtes, et « Suivant » reste
 grisé, avec la raison écrite dessous, tant que la page n’est pas complète.
@@ -109,12 +151,22 @@ coordinateur).
 > Chantier STU, tranches stu-T3a et stu-T3b : intégrées (2026-10-24 et 2026-10-25). Essais automatiques sous Linux
 > (`stu-bibliotheque`) ; jamais essayé par une personne ni sous Windows.
 
-**Méthodes prêtes à l’emploi…** (en haut du catalogue) présente des méthodes complètes, inspirées des approches les plus
+**Méthodes prêtes à l’emploi…** (rubrique « Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez » de la galerie) présente des méthodes complètes, inspirées des approches les plus
 utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itérations courtes**, **Kanban : flux continu**,
 **Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Management de projet (inspirée du
 PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
 budget, charge, phases et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
-d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée) et partagé avec les autres postes en équipe. Au catalogue, son origine est **Prête à l’emploi**.
+d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée) et partagé avec les autres postes en équipe. Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
+
+**Méthodes de référence dans la galerie** (SM-12). Six de ces méthodes ont d’office une carte dans « Fournies avec Project
+OS », dans cet ordre : Étapes contrôlées (inspirée de PRINCE2®), Management de projet (inspirée du PMBOK® Guide), Scrum :
+itérations courtes, Kanban : flux continu, Cycle en V, Services et changements (inspirée d’ITIL®). Aucune n’est imposée : la
+« Méthode simple » reste proposée par défaut à chaque nouveau projet. **Limites** : la carte se **voit** d’office, mais la
+méthode ne **sert** à un projet qu’après **Ajouter à l’espace** sur sa carte (même droit et même effet que dans la fenêtre :
+ajout définitif, partagé avec les autres postes ; la phrase est écrite au-dessus des cartes) ; sans ce droit, la carte se lit
+sans bouton ; « Nouveau projet » ne propose pas une méthode qui n’a pas été ajoutée ; quatre autres méthodes de référence
+prévues n’existent pas encore et n’ont pas de carte ; ces six méthodes figurent aussi dans la fenêtre « Méthodes prêtes à
+l’emploi ». « Agile itératif » et « Hybride : jalons et itérations » ne s’ajoutent que par cette fenêtre.
 
 Toutes les valeurs sont des exemples : pour les adapter, **copiez** la méthode (une méthode prête à l’emploi ne reçoit
 pas de nouvelle version dans l’espace, comme une méthode fournie). Les clés commençant par `pret.` sont réservées à ces
@@ -340,7 +392,7 @@ enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’en
 la fenêtre se ferme directement. Limite : cette garde ne protège que l’éditeur de brouillon ; les autres formulaires se
 ferment comme avant.
 
-**Archiver un brouillon** : un seul geste, un seul libellé : **Archiver** dans le catalogue (après une confirmation : « Archiver le
+**Archiver un brouillon** : un seul geste, un seul libellé : **Archiver** dans le tableau « Toutes les versions » (sous « Plus d’options » ; après une confirmation : « Archiver le
 brouillon « … » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons
 archivés ». Les versions publiées ne sont pas touchées. »), **Archiver ce brouillon…** dans l’éditeur (une fenêtre avec un
 **Motif (facultatif)**) et dans l’essai (confirmation simple, sans motif). Le geste n’est offert qu’aux comptes qui ont le droit
@@ -374,8 +426,12 @@ nouveaux projets, ou ceux que vous migrez.
   cible d’un changement de version ; son contenu ne change pas, et les projets qui l’utilisent continuent. La page montre
   « Archivée le … par … : motif ». **Restaurer** la rend de nouveau proposée.
 - **Version actuelle · Brouillon** : la page d’une version rappelle la dernière version publiée et le brouillon en cours.
-- **Brouillons archivés** : un brouillon archivé n’est jamais effacé. La section repliée **Brouillons archivés (n)**, dans le
-  catalogue et sur la page d’une méthode, annonce où il sera rendu : « Il sera restauré en version 2.3.0. » Si cette version
+- **Liste « Versions »** (SM-12) : quand la méthode a plusieurs versions, la page les liste — les brouillons d’abord
+  (« 2.2.0 · Brouillon », **Ouvrir le brouillon**), puis les versions de la plus récente à la plus ancienne (« 2.1.0 · Publiée »,
+  « 1.0.0 · Archivée le … par … : motif ») — avec **Ouvrir** pour les autres versions et **Restaurer** pour une autre version
+  archivée. C’est par elle qu’on rejoint le brouillon d’une méthode déjà publiée.
+- **Brouillons archivés** : un brouillon archivé n’est jamais effacé. La section repliée **Brouillons archivés (n)**, dans la
+  galerie et sur la page d’une méthode, annonce où il sera rendu : « Il sera restauré en version 2.3.0. » Si cette version
   existe déjà, ou si une version plus récente a été publiée, il prend la mineure suivante : « Il sera restauré en version 2.4.0 :
   la version 2.3.0 existe déjà. » La place d’un brouillon archivé est libérée : on peut recréer ou importer la même version.
 - **Une méthode dont le brouillon est archivé** garde son nom court réservé : créer une nouvelle méthode du même nom donne un
@@ -412,8 +468,10 @@ nouveaux projets, ou ceux que vous migrez.
 
 ## Partager une méthode ou des éléments
 
-- **Méthode entière** : **Exporter…** produit un pack (`.json`) ; **Importer un pack…** dans un autre espace montre un
-  aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
+- **Méthode entière** : **Exporter la version…** (sous « Plus ▾ » d’une carte) ou **Exporter…** (page d’une version) produit un
+  fichier (`.json`) ; **Importer un fichier** (bandeau « Créer une méthode ») dans un autre espace ouvre la fenêtre « Importer
+  un pack de méthode », qui montre un aperçu. Le bouton est offert à un compte qui peut lire un fichier de méthode et
+  l’importer, en partage (droit « Importer une définition de méthode ») ou sur ce poste seulement (la fenêtre le dit alors). Une méthode déjà présente n’est jamais remplacée en silence.
 
 ![Aperçu de l’import d’un pack](images/studio-08-apercu-import.webp)
 

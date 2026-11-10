@@ -294,7 +294,7 @@ test('équipe : un compte limité à la lecture garde « Essayer » mais n’a p
   await expect(page.locator('tr[data-method="user.essai_travaux@1.0.0"]')).toBeVisible();
   // Absences réécrites avec les nouveaux noms accessibles (SM-11) : sans le droit, aucun bouton d'archivage (REV-ST-3 (b)).
   await expect(page.getByRole('button', { name: 'Archiver le brouillon « Essai travaux » v1.0.0' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Modifier « Essai travaux » v1.0.0' }).click();
+  await page.getByRole('button', { name: 'Ouvrir « Essai travaux » v1.0.0' }).click();
   await expect(page.getByRole('heading', { name: /Essai travaux v1\.0\.0/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Essayer ma méthode' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Archiver ce brouillon…' })).toHaveCount(0);

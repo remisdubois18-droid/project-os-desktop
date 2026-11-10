@@ -61,7 +61,7 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   await openMethods(page);
 
   // Publier 1.0.0 avec une note : note et auteur relus sur la page de la version.
-  await page.getByRole('button', { name: 'Nouvelle méthode' }).click();
+  await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   await page.getByRole('dialog').getByRole('textbox', { name: /^Nom de la méthode/ }).fill('Méthode Chantiers');
   await page.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode Chantiers v1\.0\.0/ })).toBeVisible();
@@ -92,7 +92,7 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   expect((await api<{ project: { methodVersion: string } }>(page, 'projects.get', { id: projectA.id })).project.methodVersion).toBe('1.0.0');
 
   // « Nouvelle version » est offerte sur chaque version publiée du catalogue, pas seulement la dernière.
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.getByRole('button', { name: 'Nouvelle version de « Méthode Chantiers » v1.0.0' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nouvelle version de « Méthode Chantiers » v1.1.0' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'État' })).toBeVisible();
@@ -107,7 +107,7 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   await confirmByKeyboard(page, 'Archiver la version', 'Remplacée par 1.1.0');
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-deprecation]')).toContainText('Remplacée par 1.1.0');
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.locator(`tr[data-method="${key}@1.0.0"]`)).toContainText('Archivée');
   // L'archivée n'est plus choisissable ; le projet A continue.
   expect(await refused(page, 'projects.create', { name: 'B', methodKey: key, methodVersion: '1.0.0' })).toContain('archivée');
@@ -155,13 +155,13 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   await api(page, 'methods.archiveDraft', { key: reprise.key, version: reprise.version, checksum: reprise.checksum });
   await page.reload();
   await openMethods(page);
-  await page.getByRole('button', { name: 'Nouvelle méthode' }).click();
+  await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   await page.getByRole('dialog').getByRole('textbox', { name: /^Nom de la méthode/ }).fill('Reprise');
   await page.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Reprise v1\.0\.0/ })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
-  await page.getByRole('button', { name: 'Créer ma méthode' }).click();
+  await page.getByRole('button', { name: 'Créer avec un assistant' }).click();
   const wizard = page.getByRole('dialog', { name: 'Créer ma méthode' });
   await wizard.getByLabel('Nom de la méthode').fill('Reprise');
   for (let i = 0; i < 12; i++) {
