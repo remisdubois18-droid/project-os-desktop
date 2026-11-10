@@ -122,9 +122,9 @@ describe('CAL-j — les trois origines et leurs mots', () => {
     expect(asDefault.origin).toBe('default');
     expect(sayAll('2026-08-07', '2026-08-11', asTeam)).toBe('En retard de 2 jours de travail (jours de l’équipe)');
     expect(sayAll('2026-08-04', '2026-08-07', asProject)).toBe('En retard de 3 jours de travail (jours du projet)');
-    expect(sayAll('2026-08-07', '2026-08-11', asDefault)).toBe('En retard de 2 jours de travail (lundi à vendredi, jours de départ)');
+    expect(sayAll('2026-08-07', '2026-08-11', asDefault)).toBe('En retard de 2 jours de travail (lundi à vendredi hors fériés, jours de départ)');
     expect(sayAll('2026-08-08', '2026-08-07', asProject)).toBe('À rendre le 08/08/2026 : tombe un jour non travaillé (jours du projet)');
-    expect(sayAll('2026-08-08', '2026-08-07', asDefault)).toBe('À rendre le 08/08/2026 : tombe un jour non travaillé (lundi à vendredi, jours de départ)');
+    expect(sayAll('2026-08-08', '2026-08-07', asDefault)).toBe('À rendre le 08/08/2026 : tombe un jour non travaillé (lundi à vendredi hors fériés, jours de départ)');
   });
   it('aucune apostrophe droite (U+0027), jamais « (s) », « absence », « relais », « paquet », « empreinte » dans aucune phrase rendue [rouge attendu : aucune phrase rendue avant le code]', () => {
     expect(ALL_SENTENCES.length).toBeGreaterThan(10);

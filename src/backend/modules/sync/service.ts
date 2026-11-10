@@ -18,6 +18,7 @@ import type { ApiResponse } from '../../../core/contracts/api';
 import { fileRefSchema, fileRefsOf, matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
+import { isModeChangeOperation } from '../../../core/domain/automation-repeat';
 import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { checkTransition } from '../../../core/domain/workflow';
@@ -1882,6 +1883,30 @@ export class SyncService {
     return out;
   }
 
+  /**
+   * Relance 2 de CAL-l, Q1 (D-187) : un changement de la façon de compter vient d'être refusé définitivement par le point. Les écritures **en attente** de rang
+   * supérieur qui visent la même répétition (`automation.saveRepeat` de même `params.id`, `automation.setDueRepeat` de même `params.itemId`), quel que soit leur
+   * compte, passent `refused` avec une phrase propre : le réalignement les verse alors au dossier de récupération, au lieu de les rejouer « reçues » (le juge
+   * serait sauté) et de ramener la cadence refusée. Les écritures d'une autre répétition ne sont pas touchées. Rend le nombre d'écritures passées `refused`.
+   */
+  private refuseSettingsOnRefusedMode(op: OpRow, now: string, into: Set<string>): number {
+    const params = paramsOf(op.params) as { id?: unknown; itemId?: unknown } | null;
+    const target = op.method === 'automation.saveRepeat' ? params?.id : params?.itemId;
+    if (typeof target !== 'string' || target === '') return 0;
+    const error = JSON.stringify({ code: 'VALIDATION', message: 'Réglage fait sur une façon de compter refusée par le point : non envoyé, gardé dans le dossier de récupération.' });
+    let n = 0;
+    for (const w of this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state = 'pending' AND local_seq > ? AND method IN ('automation.saveRepeat', 'automation.setDueRepeat') ORDER BY local_seq`, op.local_seq)) {
+      const p = paramsOf(w.params) as { id?: unknown; itemId?: unknown } | null;
+      const same = w.method === op.method && (w.method === 'automation.saveRepeat' ? p?.id : p?.itemId) === target;
+      if (!same) continue;
+      this.s.db.run(`UPDATE sync_ops SET state = 'refused', error = ?, updated_at = ? WHERE id = ?`, error, now, w.id);
+      this.dropOpEntity(w.id);
+      into.add(w.id);
+      n += 1;
+    }
+    return n;
+  }
+
   /** Tables de l'espace ayant une colonne `id` (recherche générique d'un objet déjà présent dans la copie). */
   private idKeyedTables(): string[] {
     return this.s.db
@@ -2493,6 +2518,24 @@ export class SyncService {
     });
   }
 
+  /**
+   * Changement de la façon de compter d'une répétition refusé définitivement par le point (R1 de la relance 1 de CAL-l, D-186) : même demande de réalignement que
+   * `noteRealignRequired` (`realign_requested`, réalignement en fin de cette synchronisation, trace à l'historique). La copie reprend l'état du point ; l'écriture refusée,
+   * déjà `refused`, va au dossier de récupération (`RecoveryPlanner.addOperations`).
+   */
+  private noteModeChangeRefused(count: number): void {
+    this.s.tx(() => {
+      this.stateSet('realign_requested', '1');
+      this.s.record({
+        projectId: null,
+        entityKind: 'sync_point',
+        entityId: 'point',
+        action: 'sync.realign_required',
+        data: { summary: `Réalignement demandé : le point a refusé ${count} changement(s) de la façon de compter de ce poste ; la copie reprend l’état du point.`, modeChangesRefused: count },
+      });
+    });
+  }
+
   /** Signal de portée actuellement ouvert (`sync_state.scope_changed`, `resolvedAt` nul) ; `null` sinon. */
   private openScopeChange(): ScopeChangeRecord | null {
     const raw = this.stateGet('scope_changed');
@@ -2643,6 +2686,10 @@ export class SyncService {
     });
     let sent = 0;
     let refused = 0;
+    /** Changements de la façon de compter refusés définitivement par le point pendant ce cycle (R1 de la relance 1 de CAL-l) : la copie est réalignée. */
+    let modeChangesRefused = 0;
+    let modeChangesNoted = 0;
+    const modeRefusedHere = new Set<string>();
     let received = 0;
     let receivedFailed = 0;
     /** Opérations sur les documents que ce poste (plus ancien) ne connaît pas : dites à l'écran, jamais seulement tracées (DOC-1a, D-51). */
@@ -2758,6 +2805,9 @@ export class SyncService {
       // aucune trace (le point s'arrête entre deux opérations dès le départ du poste). Bornes et retour à la taille
       // ordinaire : `SYNC_PUSH`.
       for (let at = 0; at < queue.length; ) {
+        // Écritures passées `refused` par ce cycle (réglage sur une répétition dont la façon de compter vient d'être refusée) : jamais envoyées.
+        for (let i = queue.length - 1; i >= at; i--) if (modeRefusedHere.has(queue[i]!.row.id)) queue.splice(i, 1);
+        if (at >= queue.length) break;
         const part: OpRow[] = [];
         for (let size = 0; at + part.length < queue.length && part.length < pushing.room; ) {
           const next = queue[at + part.length]!;
@@ -2818,7 +2868,10 @@ export class SyncService {
           for (const r of out.results) {
             const op = part.find((m) => m.id === r.id);
             if (!op) continue;
-            if (r.status === 'retry') {
+            if (r.status === 'retry' && modeRefusedHere.has(r.id)) {
+              // Écriture déjà passée `refused` par ce cycle (réglage sur une façon de compter refusée) : la réponse transitoire du point n'y change rien.
+              continue;
+            } else if (r.status === 'retry') {
               // Réponse transitoire (horloge en avance, LK3-2) : gardée « à envoyer », motif présenté ; aucun refus.
               held += 1;
               this.s.db.run(`UPDATE sync_ops SET error = ?, updated_at = ? WHERE id = ?`, JSON.stringify({ code: r.code, message: r.message }), now, r.id);
@@ -2863,6 +2916,14 @@ export class SyncService {
               // Refus d'origine rendu à l'identique à une reprise (doublon), conflit compris (revue MC10-K-3).
               const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: r.code ?? 'CONFLICT', message: r.message ?? 'Opération déjà refusée par le point.' };
               this.s.db.run(`UPDATE sync_ops SET state = 'refused', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify(error), now, r.id);
+              // Changement de la façon de compter de répétition refusé **définitivement** par le point (`VALIDATION` : jamais `INTERNAL`, jamais un refus présenté par
+              // un conflit, jamais `FORBIDDEN`) : l'écriture locale resterait sinon chez son auteur et la répétition compterait de deux façons (R1 de la relance 1 de
+              // CAL-l, D-186). Le réalignement existant reprend l'état du point ; l'écriture refusée va au dossier de récupération.
+              if (error.code === 'VALIDATION' && !r.conflict && isModeChangeOperation(op.method, paramsOf(op.params))) {
+                modeChangesRefused += 1;
+                // Relance 2, Q1 : les réglages en attente de la même répétition (rang supérieur, tout compte) partaient sinon rejoués « reçus » sans juge après le réalignement.
+                refused += this.refuseSettingsOnRefusedMode(op, now, modeRefusedHere);
+              }
               // Renvoi refusé d'une écriture dont l'effet a été retiré par un réalignement (T1c) : rien n'est appliqué, marque
               // levée, entrée annotée (jamais retirée).
               if (this.effectAbsent(r.id)) {
@@ -2898,6 +2959,10 @@ export class SyncService {
           }
         });
         waiting += held;
+        if (modeChangesRefused > modeChangesNoted) {
+          this.noteModeChangeRefused(modeChangesRefused - modeChangesNoted);
+          modeChangesNoted = modeChangesRefused;
+        }
         // Ordre du poste gardé : après une opération en attente, les lots suivants attendent aussi le prochain envoi.
         if (held) {
           waiting += queue.length - at;
@@ -3161,6 +3226,8 @@ export class SyncService {
     if (heldContent) parts.push(`${heldContent} opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine synchronisation)`);
     if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
     if (executed) parts.push(`${executed} élément(s) de file exécuté(s)`);
+    // R1 de la relance 1 de CAL-l : la phrase est décidée plus bas, après le réalignement (relance 2, Q3) ; sa place est gardée ici.
+    const modeSaidAt = modeChangesRefused ? parts.length : -1;
     // Revue LK6-b2 : les opérations passées « ancien nœud » par cette synchronisation sont dites.
     if (retired) parts.push(`${retired} saisie(s) sous un autre nœud, gardée(s) ici (à renvoyer depuis le journal)`);
     if (waiting) {
@@ -3204,7 +3271,18 @@ export class SyncService {
         parts.push(`réalignement interrompu : ${PosError.is(e) ? e.message : 'erreur interne'} — la copie précédente est conservée`);
       }
     }
-    if (scopeDrift) parts.push('portée de la copie différente de celle que le compte lit au point : réalignement de la copie requis');
+    // Relance 2, Q3 : « la copie reprend l'état du point » n'est dit que si le réalignement de ce cycle a abouti ; sinon la copie garde encore le changement.
+    if (modeSaidAt >= 0) {
+      parts.splice(
+        modeSaidAt,
+        0,
+        realigned === true
+          ? `${modeChangesRefused} changement(s) de la façon de compter refusé(s) par le point : la copie reprend l’état du point, l’écriture refusée est gardée dans le dossier de récupération`
+          : `${modeChangesRefused} changement(s) de la façon de compter refusé(s) par le point : ce poste garde encore le changement refusé ; la copie reprendra l’état du point au prochain réalignement réussi (essayé à chaque synchronisation), et l’écriture refusée ira alors au dossier de récupération`,
+      );
+    }
+    // Un réalignement demandé par ce seul refus (aucun signal de portée du point) est déjà dit ci-dessus : pas de seconde phrase, fausse ici, sur la portée.
+    if (scopeDrift && !(modeChangesRefused && !this.openScopeChange())) parts.push('portée de la copie différente de celle que le compte lit au point : réalignement de la copie requis');
     return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq, ...(scopeDrift ? { needsRealign: true } : {}), ...(realigned === undefined ? {} : { realigned }), ...(recovered === undefined ? {} : { recovered }) };
   }
 
@@ -4135,6 +4213,15 @@ export class SyncService {
     return { accountId, revoked };
   }
 
+}
+
+/** Paramètres d'une opération du journal (JSON), `null` si absents ou illisibles. */
+function paramsOf(raw: string | null): unknown {
+  try {
+    return raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 /** Longueur maximale d'un identifiant désigné par une opération (même borne que `realign.ts` et le point, L2-d). */
