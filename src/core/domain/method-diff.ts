@@ -214,7 +214,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if (a.phase !== b.phase) d.push(`étape : ${nb.step(a.phase)} → ${na.step(b.phase)}`);
       if (a.point !== b.point) d.push(`point de validation : ${nb.point(a.point)} → ${na.point(b.point)}`);
       if (a.category !== b.category) d.push(`catégorie : ${nb.category(a.category)} → ${na.category(b.category)}`);
-      if (nb.type(a.typeKey) !== na.type(b.typeKey)) d.push(`type d’élément : ${nb.type(a.typeKey)} → ${na.type(b.typeKey)}`);
+      if (a.typeKey !== b.typeKey) d.push(`type d’élément : ${nb.type(a.typeKey)} → ${na.type(b.typeKey)}`);
       if ((a.appliesByDefault ?? true) !== (b.appliesByDefault ?? true)) d.push(DEFAULT[String(b.appliesByDefault ?? true) as 'true' | 'false']);
       if ((a.description ?? '') !== (b.description ?? '')) d.push('description modifiée');
       return d;
@@ -260,6 +260,9 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     label: string;
     step: string;
     stepKey: string;
+    /** Libellé de repli (aucun libellé écrit) : il suit l'étape et ne compte pas comme un renommage du point. */
+    fallback: boolean;
+    decider: string | undefined;
     level: string;
     derogable: boolean;
     description: string;
@@ -268,8 +271,8 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
   }
   const points = (d: MethodDefinition): P[] => {
     const out: P[] = [];
-    const add = (id: string, label: string, step: string, stepKey: string, m: { level?: string; derogable?: boolean; description?: string; appliesByDefault?: boolean; checks: readonly PhaseCheck[] }) =>
-      out.push({ id, label, step, stepKey, level: m.level ?? 'required', derogable: m.derogable === true, description: m.description ?? '', byDefault: m.appliesByDefault ?? true, checks: m.checks });
+    const add = (id: string, label: string, step: string, stepKey: string, m: { label?: string; deciderRole?: string; level?: string; derogable?: boolean; description?: string; appliesByDefault?: boolean; checks: readonly PhaseCheck[] }) =>
+      out.push({ id, label, step, stepKey, fallback: m.label === undefined, decider: m.deciderRole, level: m.level ?? 'required', derogable: m.derogable === true, description: m.description ?? '', byDefault: m.appliesByDefault ?? true, checks: m.checks });
     for (const p of d.phases) {
       if (p.exit) add(`exit:${p.key}`, p.exit.label ?? `Sortie de l’étape ${q(p.label)}`, p.label, p.key, p.exit);
       for (const x of p.points ?? []) add(`pt:${x.id}`, x.label, p.label, p.key, x);
@@ -281,8 +284,10 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
   const pb = points(after);
   const sp = split(pa, pb, (p) => p.id);
   const pointBase = (change: ChangeType, p: P): MethodChange => ({ kind: 'point', change, name: p.label, ...(p.step !== 'projet' ? { where: `étape ${q(p.step)}` } : {}), details: [] });
-  for (const p of sp.added) push(pointBase('added', p));
-  for (const p of sp.removed) push(pointBase('removed', p));
+  // La sortie d'une étape ajoutée ou retirée est dite par l'étape elle-même : pas un point de validation de plus.
+  const hasStep = (d: MethodDefinition, key: string) => d.phases.some((x) => x.key === key);
+  for (const p of sp.added) if (!(p.id.startsWith('exit:') && !hasStep(before, p.stepKey))) push(pointBase('added', p));
+  for (const p of sp.removed) if (!(p.id.startsWith('exit:') && !hasStep(after, p.stepKey))) push(pointBase('removed', p));
   for (const [a, b] of sp.common) {
     const d: string[] = [];
     if (a.level !== b.level) d.push(`niveau : ${LEVEL[a.level] ?? a.level} → ${LEVEL[b.level] ?? b.level}`);
@@ -290,10 +295,11 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     if (a.stepKey !== b.stepKey) d.push(`étape : ${a.step} → ${b.step}`);
     if (a.byDefault !== b.byDefault) d.push(DEFAULT[String(b.byDefault) as 'true' | 'false']);
     if (a.description !== b.description) d.push('description modifiée');
+    if (a.decider !== b.decider) d.push(`rôle qui décide : ${nb.role(a.decider)} → ${na.role(b.decider)}`);
     const k = checkDetails(a.checks, b.checks);
     if (k.length > 0) checksByPosition = true;
     d.push(...k);
-    const renamed = a.label !== b.label;
+    const renamed = a.label !== b.label && !(a.fallback && b.fallback);
     if (!renamed && d.length === 0) continue;
     const c = pointBase(renamed ? 'renamed' : 'modified', b);
     if (renamed) c.before = a.label;
