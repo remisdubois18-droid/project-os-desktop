@@ -3,7 +3,7 @@
  * - ROUGE ATTENDU : l'insertion d'un élément de pack (`packs/insert.ts`) dans un brouillon DÉCLARÉ 1 qui porte un membre neuf
  *   (cas ordinaire dès SM-14) rend un brouillon accepté, membre gardé ; dans un brouillon déclaré 2 : v2 gardée.
  * - TÉMOINS : les fonctions pures d'édition (`studio/editing.ts`, `milestone-editing.ts`) ne perdent aucun membre v2.
- * - Limite connue en `it.fails` (responsable SM-14, Demande L2) : `changeCheckKind` ne garde pas l'`id` du prérequis.
+ * - Limite connue de SM-13, corrigée par SM-14 (Demande L2) : `changeCheckKind` garde l'`id` du prérequis (l'attente est devenue un `it`).
  */
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition, PhaseCheck, PhaseDef } from '../../src/core/contracts/method';
@@ -148,7 +148,7 @@ describe('SM-13 : TÉMOINS — les fonctions pures d’édition ne perdent aucun
   });
 
   // Limite connue (fiche « Limites », Demande L2) : correctif à SM-14, qui tient `milestone-editing.ts`. Se retourne en `it` avec lui.
-  it.fails('`changeCheckKind` vers une autre nature garde l’`id` du prérequis (SM-14, Demande L2)', () => {
+  it('`changeCheckKind` vers une autre nature garde l’`id` du prérequis (corrigé par SM-14, Demande L2)', () => {
     const d = brouillonV2(2);
     const check = d.phases[0].exit.checks[0] as PhaseCheck;
     const change = changeCheckKind(check, 'all_items', d, d.phases[0]) as Json;
