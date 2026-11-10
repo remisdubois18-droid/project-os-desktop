@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
+import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { depliages?: boolean } = {}) {
@@ -18,6 +19,8 @@ async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { d
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Frise');
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  // SM-12 : le tableau de toutes les versions est sous « Plus d’options » ; lancé avec `depliages: false`, on l'ouvre d'abord.
+  await ouvrirToutesLesVersions(page);
   await page.getByRole('button', { name: copie }).last().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill(nom);

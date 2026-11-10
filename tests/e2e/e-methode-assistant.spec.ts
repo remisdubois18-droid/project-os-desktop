@@ -41,10 +41,10 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   let { app, page } = await launch(s);
   await createWorkspace(page, join(s.workspaces, 'Assistant'), 'Assistant');
   await openMethods(page);
-  const create = page.getByRole('button', { name: 'Créer ma méthode' });
+  const create = page.getByRole('button', { name: 'Créer avec un assistant' });
   await expect(create).toBeVisible();
-  await expect(page.getByText('Trois façons de commencer')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Nouvelle méthode' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Créer une méthode', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Créer une méthode vide' })).toBeVisible();
   await shot(page, 'e-methode-01-catalogue');
 
   await create.click();
@@ -150,7 +150,7 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
   const { app, page } = await launch(s);
   await createWorkspace(page, join(s.workspaces, 'Libre'), 'Libre');
   await openMethods(page);
-  await page.getByRole('button', { name: 'Créer ma méthode' }).click();
+  await page.getByRole('button', { name: 'Créer avec un assistant' }).click();
   const dialog = page.getByRole('dialog', { name: 'Créer ma méthode' });
   const next = dialog.getByRole('button', { name: 'Suivant' });
 
@@ -238,12 +238,13 @@ test('équipe : un compte limité à la lecture n’a pas le bouton « Créer ma
   await expect(page.getByTestId('current-account')).toContainText('Lou');
   await openMethods(page);
   await expect(page.locator('tr[data-method="builtin.simple@1.6.0"]')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Créer ma méthode' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Créer avec un assistant' })).toHaveCount(0);
+  await expect(page.locator('[data-gallery-paths]')).toHaveCount(0);
 
   // Le compte qui a le droit voit le bouton.
   await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await expect(page.getByTestId('current-account')).toContainText('Camille');
-  await expect(page.getByRole('button', { name: 'Créer ma méthode' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Créer avec un assistant' })).toBeVisible();
 
   const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
   expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
