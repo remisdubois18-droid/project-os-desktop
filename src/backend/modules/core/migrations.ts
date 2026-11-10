@@ -467,6 +467,14 @@ export const coreMigrations: Migration[] = [
       db.exec(`ALTER TABLE milestone_decisions ADD COLUMN point_key TEXT;`);
     },
   },
+  {
+    id: 'core.0016_item_method_element',
+    description:
+      'Documents attendus (SM-17, UC-20, UC-42) : colonne facultative `items.method_element` (identifiant du document attendu que porte l’élément ; nulle pour tout élément d’avant et pour tout élément libre) ; aucune ligne réécrite, aucune obligation stockée ; à sens unique (D-139)',
+    up(db) {
+      db.exec(`ALTER TABLE items ADD COLUMN method_element TEXT;`);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

@@ -263,6 +263,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0014_method_draft_archive': '084c7f8b672789d73107e61aebcf24c59d2080b993a2d9ac815eb274cd8df04e',
   // SM-14 (2026-11-10) : colonne facultative `milestone_decisions.point_key` (identifiant du point d'étape décidé), une instruction, aucune lecture ; figée dès l'intégration (règle 11).
   'core.0015_decision_point_key': '0b9385d503edbae3eb11d5f42f0372e063a086d932537152733d2d6c796bd7f4',
+  // SM-17 (2026-11-10) : colonne facultative `items.method_element` (identifiant du document attendu que porte l'élément), une instruction, aucune lecture ; figée dès l'intégration (règle 11).
+  'core.0016_item_method_element': '809ca7e8626372f29d3d5bd9b5dabdd4e44cce73605a68e20e68ee5973355b2f',
   // COM-1a (2026-10-25) : table des communications d'un projet, DDL seul (`project_id` nullable) ; figée dès l'intégration (règle 11).
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
