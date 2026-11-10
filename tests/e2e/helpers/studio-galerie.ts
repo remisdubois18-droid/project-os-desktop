@@ -4,7 +4,7 @@
  * lancé avec `depliages: false`, qui a besoin du tableau, appelle d'abord cette aide : elle ouvre ce qui est fermé, une seule fois
  * (un second clic refermerait). Mêmes règles que `studio-reglages.ts`.
  */
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Ouvre « Plus d’options » de la page « Méthodes » s'il est replié ; ne fait rien s'il est déjà ouvert. */
 export async function ouvrirToutesLesVersions(page: Page): Promise<void> {
@@ -28,5 +28,6 @@ export function rubrique(page: Page, id: 'provided' | 'space' | 'imported' | 'ar
 /** Attend que chaque carte ait fini de lire son contenu (lu, ou dit illisible). */
 export async function cartesCompletes(page: Page): Promise<void> {
   await page.locator('[data-gallery-card]').first().waitFor();
-  await page.waitForFunction('document.querySelectorAll(\'[data-gallery-content="loading"]\').length === 0');
+  // Attente par localisateur, jamais par chaîne évaluée : la politique de sécurité du contenu refuse l'évaluation dynamique.
+  await expect(page.locator('[data-gallery-content="loading"]')).toHaveCount(0);
 }
