@@ -327,3 +327,34 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   changement de version : SM-26 ; jours de travail : SM-33) ; « validé avec réserves » n'est pas distingué de « accordé » dans
   `point.is` (révisable par SM-28) ; une version enregistrée d'un format plus récent bloque l'export complet et l'aperçu
   d'import d'un fichier de la même méthode (Demande L3 de la fiche).
+
+## ADR-0020 — Points de validation : plusieurs par étape, deux niveaux, exception par point (Studio, lot SM-14)
+
+- **Contexte** : le contrat de méthode au format 2 (ADR-0019) porte des points de validation et une couleur d'étape, mais le moteur
+  ne lisait que la sortie d'étape et la clôture. Réponse du propriétaire (D-139 Q-VALIDATIONS) : « je vois pas trop la différence s'il
+  est obligatoire et qu'il n'est pas présent il est forcément bloquant » → **deux niveaux seulement**.
+- **Décision** : un point de validation d'étape a deux niveaux. **« Pour information »** n'arrête rien : ses prérequis sont évalués et
+  montrés, jamais bloquants, il n'a pas d'exception justifiée. **« Obligatoire »** : la sortie de l'étape est refusée tant que le
+  point n'est pas décidé (validé, validé avec réserves ou passé par exception justifiée ; « refusé » ne le satisfait pas) ; sa décision
+  suit les règles d'une sortie, l'exception justifiée selon **le réglage du point**. L'exception de la **sortie** ne couvre que les
+  prérequis de la sortie : un point obligatoire manquant ne se contourne jamais par elle. Les sorties et clôtures des méthodes
+  existantes sont des points « obligatoires » qui gardent leur réglage : rien ne change pour un projet existant. « Bloquant » n'est
+  plus un niveau : c'est la gravité d'un problème de contrôle.
+- **Mécanisme** : `phases.decide` reçoit `pointKey` (facultatif ; absent : décision de la sortie, comme avant). L'état d'un point est sa
+  **dernière** décision ; l'historique garde toutes les autres (table en ajout seul). Migration **`core.0015_decision_point_key`** :
+  colonne facultative `milestone_decisions.point_key`, nulle pour l'existant, à sens unique. Le moteur lit les niveaux par le modèle
+  interprété (`methods.model`), jamais par la forme stockée ; les fonctions pures sont dans `domain/phases.ts` (`pointState`,
+  `missingRequiredPoints`, `evaluatePoint`). La vue `phases.overview` porte `points` et `missingPoints` (vides sans point) ;
+  `canApprove` de la sortie est faux tant qu'un point obligatoire manque. Le service d'accès filtre `points[].checks` comme `checks`
+  (un compte à lecture partielle ne lit ni titre ni nombre d'un élément qu'il ne lit pas).
+- **Clôture** : le décideur attendu (`closure.deciderRole`) est lu pour information, comme celui d'une sortie : une clôture décidée par
+  une autre personne est acceptée, la ligne du Journal le dit (seul changement de comportement des méthodes fournies qui déclarent
+  un décideur de clôture : une phrase de plus).
+- **Studio** : le panneau d'étape édite les points (`StepPoints.tsx` : ajouter, retirer, monter, descendre, niveau, description,
+  prérequis par `MilestoneEditor`) et la couleur de l'étape, **toujours écrite avec son nom** (huit couleurs de départ génériques).
+  Un point neuf est « obligatoire » par défaut [P, réversible]. Passer un point à « pour information » est refusé tant qu'un document
+  obligatoire le demande ; la vérification le dit bloquant (`crossCheckV2`).
+- **Limites** : « demandé » = décision et prérequis du point ; documents et réunions attendus s'y brancheront (SM-17, SM-20), les règles
+  de la méthode qui ajoutent ou retirent un point (SM-22, `appliesByDefault`), le changement de version d'un projet qui a des points
+  (SM-26). Un poste ou un point sans ce lot refuse `pointKey` (schéma strict) et l'espace par ses migrations : mettre à jour le point
+  d'abord. `phases.decide` rejoué sur un autre poste enregistre l'heure du rejeu (comportement existant de la table).
