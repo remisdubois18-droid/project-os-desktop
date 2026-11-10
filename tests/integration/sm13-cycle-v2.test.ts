@@ -221,9 +221,9 @@ describe('SM-13 (5) : la plus ancienne forme qui suffit', () => {
     await app.call('methods.importDefinition', { definition: v1('user.sm13_jumelle') });
     const p2 = await app.call('projects.create', { name: 'Sur déclarée 2', methodKey: 'user.sm13_declaree' });
     const p1 = await app.call('projects.create', { name: 'Sur v1', methodKey: 'user.sm13_jumelle' });
-    const o2 = JSON.stringify(await app.call('phases.overview', { projectId: p2.id })).replaceAll(p2.id, 'P');
-    const o1 = JSON.stringify(await app.call('phases.overview', { projectId: p1.id })).replaceAll(p1.id, 'P');
-    expect(o2).toBe(o1);
+    // Même vue des étapes, aux identifiants et aux horodatages près.
+    const vue = async (id: string) => JSON.stringify(await app.call('phases.overview', { projectId: id })).replaceAll(id, 'P').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'T');
+    expect(await vue(p2.id)).toBe(await vue(p1.id));
     const copie = await app.call('methods.createDraft', { from: { key: 'user.sm13_declaree', version: '1.0.0' }, key: 'user.sm13_copie' });
     expect(copie.definition.formatVersion).toBe(1);
     expect(copie.definition).toEqual({ ...v1('user.sm13_copie'), name: copie.name });
@@ -368,12 +368,15 @@ describe('SM-13 (4) (J) : format inconnu — phrase unique, rien d’écrit, une
 
   it('ARBITRAGE (14) — empreinte invalide d’une version enregistrée : erreur de chargement, une ligne `METHOD_ALTERED` au journal technique', async () => {
     const app = await espace();
-    await app.call('methods.importDefinition', { definition: v1() });
-    const dir = app.requireSession().info.directory;
-    app.requireSession().db.run(`UPDATE method_versions SET checksum = ? WHERE method_key = 'user.sm13'`, 'f'.repeat(64));
-    await app.call('workspace.close');
-    await app.call('workspace.open', { directory: dir });
+    // Ligne insérée avec une empreinte qui n'est pas celle de son contenu (une version publiée ne se modifie pas en base).
+    const def = v1();
+    app.requireSession().db.run(
+      `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, published_at, published_by)
+       VALUES (?, ?, 'published', 'imported', ?, ?, ?, ?, '2026-11-01T00:00:00.000Z', 'test', '2026-11-01T00:00:00.000Z', 'test')`,
+      def.key, def.version, def.name, def.description, JSON.stringify(def), 'f'.repeat(64),
+    );
     ouvrirJournal();
+    await refus(app.call('methods.get', { key: 'user.sm13', version: '1.0.0' }));
     const e = await refus(app.call('methods.get', { key: 'user.sm13', version: '1.0.0' }));
     expect(e.code).toBe('WORKSPACE_INVALID');
     const lignes = journal().filter((l) => l.code === 'METHOD_ALTERED');
