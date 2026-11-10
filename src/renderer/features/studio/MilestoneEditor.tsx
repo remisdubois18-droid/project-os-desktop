@@ -249,6 +249,8 @@ export function MilestoneEditor({
   base,
   title,
   onChange,
+  exceptionAllowed: _exceptionAllowed,
+  withIds: _withIds,
 }: {
   def: MethodDefinition;
   milestone: MilestoneDef | undefined;
@@ -256,6 +258,10 @@ export function MilestoneEditor({
   base: (string | number)[];
   title: string;
   onChange: (milestone: MilestoneDef | undefined) => void;
+  /** Faux : le réglage « Exception justifiée permise » n'est pas proposé (point « pour information »). */
+  exceptionAllowed?: boolean;
+  /** Vrai : un prérequis neuf reçoit un identifiant (point d'étape, ou brouillon déjà au format 2). */
+  withIds?: boolean;
 }) {
   const m: MilestoneDef = milestone ?? { checks: [] };
   const scope = title.toLowerCase();
