@@ -271,7 +271,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(existsSync(cible)).toBe(true);
-  expect(JSON.parse(readFileSync(cible, 'utf8')).definition.name).toBe('Méthode Atelier');
+  expect(JSON.parse(readFileSync(cible, 'utf8')).method.name).toBe('Méthode Atelier');
 
   // Archiver… : motif obligatoire ; une méthode de l'espace sans version publiée ni brouillon passe dans « Archivées ».
   await plus.click();

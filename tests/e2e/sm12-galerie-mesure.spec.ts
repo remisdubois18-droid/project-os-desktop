@@ -1,8 +1,8 @@
 /**
  * SM-12 — Mesures de la galerie des méthodes (critère (1) du plan ; fiche, point 12). Application réelle (Electron), espace
  * temporaire, écran d'une personne (`depliages: false`). Une mesure = du clic sur « Méthodes » jusqu'à la dernière carte
- * complète (ligne des étapes lue, ou carte dite illisible), prise DANS la page (observateur de mutations, horloge de la page) :
- * elle ne dépend pas du rythme d'interrogation de l'outil d'essai. Médiane de cinq ouvertures ; chaque mesure est écrite
+ * complète (ligne des étapes lue, ou carte dite illisible) et affichée (deux images plus tard), prise DANS la page (observateur
+ * de mutations, horloge de la page) : elle ne dépend pas du rythme d'interrogation de l'outil d'essai. Médiane de cinq ouvertures ; chaque mesure est écrite
  * (`MESURE | …`, comme le banc de SM-02).
  *
  * Seuils proposés par la fiche (à confirmer par ORCH, Demande 2 de SM-02) : espace neuf 500 ms ; 30 méthodes 1 000 ms ; grosse
@@ -40,19 +40,24 @@ function ecrire(nom: string, essais: number[]): number {
  * Dans la page : clique le bouton désigné, puis attend la condition par un observateur de mutations ; rend la durée (horloge
  * de la page). Texte : le projet des essais n'a pas la bibliothèque DOM.
  */
-const CHRONO = `async ({ clic, pret }) => {
+const CHRONO = `async ({ clic, cartes }) => {
   const bouton = Array.from(document.querySelectorAll('button')).find((b) => (b.getAttribute('aria-label') || b.textContent || '').trim() === clic);
   if (!bouton) throw new Error('bouton absent : ' + clic);
-  const fini = () => new Function('return (' + pret + ')')();
+  // cartes > 0 : galerie complète (au moins ce nombre de cartes, plus aucune lecture en cours) ; 0 : page d'une version lisible.
+  const fini = () =>
+    cartes > 0
+      ? document.querySelectorAll('[data-gallery-card]').length >= cartes && document.querySelectorAll('[data-gallery-content="loading"]').length === 0
+      : !!document.querySelector('.studio-viewer') && !document.querySelector('[data-gallery-root]');
   const t0 = performance.now();
   bouton.click();
   await new Promise((resolve, reject) => {
-    const garde = setTimeout(() => reject(new Error('condition jamais atteinte : ' + pret)), 30000);
+    const garde = setTimeout(() => reject(new Error('condition jamais atteinte après ' + clic)), 30000);
     const voir = () => {
       if (!fini()) return false;
       clearTimeout(garde);
       observer.disconnect();
-      resolve(undefined);
+      // Deux images plus tard : la mise en page et l'affichage de l'écran complet sont comptés, pas seulement son arbre.
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)));
       return true;
     };
     const observer = new MutationObserver(() => void voir());
@@ -61,18 +66,15 @@ const CHRONO = `async ({ clic, pret }) => {
   });
   return performance.now() - t0;
 }`;
-const chrono = (page: Page, clic: string, pret: string): Promise<number> => page.evaluate(`(${CHRONO})(${JSON.stringify({ clic, pret })})`);
-
-/** Galerie complète : au moins `cartes` cartes, plus aucune lecture en cours. */
-const galeriePrete = (cartes: number) =>
-  `document.querySelectorAll('[data-gallery-card]').length >= ${cartes} && document.querySelectorAll('[data-gallery-content="loading"]').length === 0`;
+/** `cartes` > 0 : jusqu'à la galerie complète ; 0 : jusqu'à la page d'une version lisible. */
+const chrono = (page: Page, clic: string, cartes: number): Promise<number> => page.evaluate(`(${CHRONO})(${JSON.stringify({ clic, cartes })})`);
 
 async function ouverturesDeLaGalerie(page: Page, cartes: number, fois = 5): Promise<number[]> {
   const out: number[] = [];
   for (let i = 0; i < fois; i++) {
     await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toHaveCount(0);
-    out.push(await chrono(page, 'Méthodes', galeriePrete(cartes)));
+    out.push(await chrono(page, 'Méthodes', cartes));
     await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   }
   return out;
@@ -102,14 +104,13 @@ test('galerie : espace neuf, 30 méthodes, grosse méthode ×1 et ×3 (mesures �
   const x1 = methodeVolumineuse({ types: 'options', facteur: 1 });
   await api(page, 'methods.importDefinition', { definition: x1 });
   const avecX1 = ecrire('Galerie : ouverture, grosse méthode ×1 présente (41 cartes)', await ouverturesDeLaGalerie(page, 41));
-  const viewer = `!!document.querySelector('.studio-viewer') && !document.querySelector('[data-gallery-root]')`;
   const ouvrir = async (nom: string): Promise<number[]> => {
     const out: number[] = [];
     for (let i = 0; i < 5; i++) {
       await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toHaveCount(0);
-      await chrono(page, 'Méthodes', galeriePrete(41));
-      out.push(await chrono(page, `Ouvrir la version 1.0.0 de « ${nom} »`, viewer));
+      await chrono(page, 'Méthodes', 41);
+      out.push(await chrono(page, `Ouvrir la version 1.0.0 de « ${nom} »`, 0));
       await expect(page.getByRole('heading', { level: 1, name: new RegExp(nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) })).toBeVisible();
     }
     return out;
