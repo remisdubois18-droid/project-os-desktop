@@ -26,12 +26,12 @@ const base = (): MethodDefinition => ({ ...structuredClone(phasesMethod), phases
 const render = (def: MethodDefinition) => renderToStaticMarkup(createElement(PhasesEditor, { def, onChange: () => undefined }));
 
 describe('SM-33 : choix de l’unité des durées (écran des étapes)', () => {
-  it('le choix est écrit en toutes lettres, « jours du calendrier » d’office, et le champ de durée dit la même unité', () => {
+  it('le choix est écrit en toutes lettres, « jours du calendrier » d’office, et le libellé du champ de durée reste celui d’avant (« jours »)', () => {
     const text = plain(render(base()));
     expect(text).toContain('Les durées des étapes se comptent en');
     expect(text).toContain('jours du calendrier');
     expect(text).toContain('jours de travail');
-    expect(text).toContain('Durée indicative de la phase 1 (jours du calendrier, facultatif)');
+    expect(text).toContain('Durée indicative de la phase 1 (jours, facultatif)');
     expect(render(base())).toMatch(/<option value="calendar" selected/);
   });
   it('méthode en jours de travail : le choix et le libellé du champ le disent, avec l’explication des calendriers', () => {
