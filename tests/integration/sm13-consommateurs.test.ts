@@ -21,6 +21,9 @@ import { buildGuidedDraft, emptyAnswers } from '../../src/core/studio/guided';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 type Json = Record<string, any>;
+/** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Souple = any;
 let env: TestEnv | undefined;
 afterEach(() => {
   env?.cleanup();
@@ -33,16 +36,16 @@ async function espace(): Promise<BackendApp> {
   return app;
 }
 /** v2 porteuse d'un bloc risques et d'un bloc finance : la méthode prête à l'emploi « cinq temps », sous une clé de l'espace. */
-function v2Blocs(): MethodDefinition & Json {
-  const d = { ...structuredClone(cinqTemps_1_0_0), key: 'user.sm13_blocs', version: '1.0.0', name: 'Blocs v2' } as MethodDefinition & Json;
+function v2Blocs(): Souple {
+  const d: Souple = { ...structuredClone(cinqTemps_1_0_0), key: 'user.sm13_blocs', version: '1.0.0', name: 'Blocs v2' };
   d.formatVersion = 2;
   d.durationUnit = 'work';
   d.deliverables = [{ id: 'doc_bilan', label: 'Bilan', phase: null, typeKey: d.objectTypes[0]!.key, obligation: 'optional' }];
   d.phases[0].points = [{ id: 'pt_info', label: 'Point d’information', level: 'info', checks: [] }];
   return d;
 }
-function v2Simple(key = 'user.sm13_copie'): MethodDefinition & Json {
-  const d = { ...structuredClone(phasesMethod), key, version: '1.0.0', name: 'Méthode copiée' } as MethodDefinition & Json;
+function v2Simple(key = 'user.sm13_copie'): Souple {
+  const d: Souple = { ...structuredClone(phasesMethod), key, version: '1.0.0', name: 'Méthode copiée' };
   d.formatVersion = 2;
   d.durationUnit = 'work';
   d.phases[0].color = 'blue';

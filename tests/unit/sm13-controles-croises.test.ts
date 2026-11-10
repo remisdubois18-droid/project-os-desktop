@@ -12,6 +12,9 @@ import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
 
 type Json = Record<string, any>;
+/** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 /** v2 juste : deux étapes, un point par étape, documents, réunion, catégorie, règle, criticité. */
 function v2Juste(): Json {
@@ -151,7 +154,7 @@ describe('SM-13 (6) : contrôles croisés v2, chacun bloquant', () => {
 });
 
 describe('SM-13 (13) : bornes v2, à l’écriture seulement', () => {
-  const x3 = () => methodeVolumineuse({ types: 'types', facteur: 3, modulesPlafonnes: true, v2: true }) as MethodDefinition & Json;
+  const x3 = (): Souple => methodeVolumineuse({ types: 'types', facteur: 3, modulesPlafonnes: true, v2: true });
 
   it('le jeu ×3 v2 (90 étapes, 600 documents, 300 règles, 150 réunions attendues) : structure, contrôles croisés et bornes sans problème', () => {
     const d = x3();
@@ -160,7 +163,7 @@ describe('SM-13 (13) : bornes v2, à l’écriture seulement', () => {
     const v = validateMethodDefinition(d);
     expect(v.issues.slice(0, 3)).toEqual([]);
     expect(methodBoundIssues(d)).toEqual([]);
-    const x1 = methodeVolumineuse({ types: 'types', facteur: 1, v2: true }) as MethodDefinition & Json;
+    const x1: Souple = methodeVolumineuse({ types: 'types', facteur: 1, v2: true });
     expect([x1.phases.length, x1.deliverables.length, x1.conditionalRules.length, x1.expectedMeetings.length]).toEqual([30, 200, 100, 50]);
     expect(validateMethodDefinition(x1).issues.slice(0, 3)).toEqual([]);
     expect(methodBoundIssues(x1)).toEqual([]);

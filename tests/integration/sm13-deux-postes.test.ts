@@ -106,11 +106,14 @@ const received = (w: World, id: string, method: string, params: unknown, created
 
 afterAll(() => configureTechLog(null));
 type Json = Record<string, any>;
+/** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Souple = any;
 const PHRASE = 'Cette méthode a été créée par une version plus récente de Project OS : mettez Project OS à jour pour l’importer. Rien n’a été modifié.';
 const SECRET = 'Budget prévisionnel confidentiel 125 000 €';
 const v1 = (key = 'user.sm13'): MethodDefinition => ({ ...structuredClone(phasesMethod), key, version: '1.0.0', name: 'Méthode SM-13' });
-function v2(key = 'user.sm13'): MethodDefinition & Json {
-  const d = v1(key) as MethodDefinition & Json;
+function v2(key = 'user.sm13'): Souple {
+  const d: Souple = v1(key);
   d.formatVersion = 2;
   d.durationUnit = 'work';
   d.deliverables = [{ id: 'doc_note', label: 'Note de cadrage', phase: 'cadrage', point: 'pt_revue', typeKey: 'document', obligation: 'required' }];
