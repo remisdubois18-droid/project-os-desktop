@@ -189,7 +189,6 @@ describe('SM-13 (4) : quel schéma juge une entrée (« tel que déclaré »)', 
       ['objet vide', {}],
       ['v1 fautive : libellé vide', mut((d) => (d.phases[0].label = ' '))],
       ['v1 : clé inconnue', mut((d) => (d.cleFuture = 1))],
-      ['v1 : membre v2', mut((d) => (d.deliverables = []))],
       ['v1 : min sur all_items', mut((d) => (d.phases[0].exit.checks[0].min = 1))],
     ];
     for (const [nom, entree] of cas) {
@@ -207,6 +206,13 @@ describe('SM-13 (4) : quel schéma juge une entrée (« tel que déclaré »)', 
       const v = validateMethodDefinition(entree);
       expect(v.issues, nom).toEqual(attendu);
       expect((v as { unknownFormat?: boolean }).unknownFormat, nom).toBeUndefined();
+    }
+    // « Tel que déclaré » seulement : une déclarée 1 qui porte un membre v2 (même vide) garde le message v1 d'aujourd'hui
+    // (le juge d'un brouillon, lui, l'accepte : lignes 3 du tableau, plus bas).
+    for (const pose of [(d: Json) => (d.deliverables = []), (d: Json) => (d.durationUnit = 'work'), (d: Json) => (d.phases[0].color = 'blue')]) {
+      const entree = mut(pose);
+      expect(readDeclared(entree)).toEqual({ ok: false, unknownFormat: false, issues: problemesV1(entree) });
+      expect(validateMethodDefinition(entree).issues).toEqual(problemesV1(entree));
     }
   });
 
