@@ -901,3 +901,5 @@
 2026-11-08 — **Annonce d'ORCH (P-6) : passage accordé à CAL-JOURS-DE-TRAVAIL, lot CAL-k** (D-172) pour `docs/guide/13-comptes-equipe.md` (uniquement le paragraphe du rythme de l'équipe, jamais `:257` ni `:277`).
 
 2026-11-08 — **Annonce d'ORCH (P-6) : passage accordé à SM-11-STUDIO-VERSIONS** (D-173) pour `docs/guide/03-methodes-studio.md` (uniquement ce que la fiche SM-11 écrit : versions, archiver, restaurer, note, auteur).
+
+2026-11-10 — **Annonce d'ORCH (P-6) : passage accordé à SM-12-STUDIO-GALERIE** (D-188) pour `docs/guide/03-methodes-studio.md` (uniquement ce que la fiche SM-12 écrit : la page « Méthodes » en cartes, les quatre chemins de création, la liste « Versions », les boutons renommés).
