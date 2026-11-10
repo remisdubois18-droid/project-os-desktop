@@ -9,6 +9,7 @@ Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.m
 | Éléments attendus, prérequis des jalons, dérogation et clôture réglés au Studio — UC-09, UC-12 (chantier STU, tranche stu-T1) | Sur la branche du chantier STU, non intégré : essai e2e `stu-jalons.spec.ts` (Linux) ; non essayé par une personne ni sous Windows |
 | Durée indicative d’une phase et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
 | Décision de jalon : validé, avec réserves, refusé, dérogation — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
+| Documents attendus d’une méthode (documents nommés, catégories, « fourni » seulement si réussi, « Créer ce document ») — UC-20, UC-22, UC-09 (Studio, lot SM-17) | Vérifié sous Linux (essais `sm17-*`, e2e `sm17-documents-attendus.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Points de validation d’une étape, à deux niveaux (« Pour information », « Obligatoire »), exception justifiée réglée point par point, couleur de l’étape nommée — UC-20, UC-09 (Studio, lot SM-14) | Vérifié sous Linux (essais `sm14-*`, e2e `sm14-points.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) |
 | Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « coût dans les références intégré (Linux) » (e2e `baselines-cost.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances |
@@ -106,6 +107,25 @@ qu’un document obligatoire le demande. Une méthode qui n’a aucun point gard
 
 À la clôture, si la méthode désigne un **décideur attendu** pour la clôture, il est indiqué dans le panneau de clôture ; une clôture
 décidée par une autre personne est acceptée et la ligne de l’historique le dit.
+
+## Documents attendus
+
+Une méthode peut **nommer des documents attendus**, à une étape ou à la fin du projet, avec une **catégorie** et une **obligation**
+(« Obligatoire » ou « Facultatif »). Un document est **fourni** quand un élément qui le porte est dans un état « fait » (par exemple
+« Validé »). « Abandonné », « Annulé », un document encore en cours, la coche « Terminé » d’une carte du tableau et l’archivage d’une
+carte **ne comptent jamais**.
+
+Dans l’onglet **Phases et jalons**, la liste **Documents à fournir** montre chaque document de l’étape : son obligation, sa catégorie,
+où il est contrôlé et s’il est fourni. **Créer ce document** crée l’élément qui le porte ; rien n’est créé d’office à la création du
+projet. Un document obligatoire est contrôlé au point de validation qui le demande, sinon à la sortie de l’étape, et à la clôture
+pour un document de la fin du projet : le passage est refusé tant qu’il manque, sauf **exception justifiée** si le point la permet
+(motif obligatoire, gardé dans l’historique). Une étape qui n’a aucun point de validation ne fait qu’un **rappel**, sans rien
+empêcher. Un compte qui ne lit pas tous les éléments ne voit que le nombre des éléments qu’il lit, avec la phrase « Vérification
+incomplète… ».
+
+Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **retirer** des documents, de choisir leur obligation, leur
+catégorie et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. Les méthodes qui
+n’ont aucun document attendu gardent leur forme d’avant, et les projets existants ne changent pas.
 
 ## Changements majeurs et références
 
