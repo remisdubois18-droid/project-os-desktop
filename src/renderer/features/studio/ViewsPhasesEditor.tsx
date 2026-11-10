@@ -332,7 +332,7 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
               </div>
               <div className="studio-label">
                 <label htmlFor={fid('phases', i, 'suggestedDurationDays')}>
-                  Durée indicative de la phase {i + 1} ({unitOf(def) === 'work' ? 'jours de travail' : 'jours du calendrier'}, facultatif)
+                  Durée indicative de la phase {i + 1} ({unitOf(def) === 'work' ? 'jours de travail' : 'jours'}, facultatif)
                 </label>
                 <input
                   id={fid('phases', i, 'suggestedDurationDays')}
