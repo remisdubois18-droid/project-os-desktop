@@ -42,7 +42,8 @@ import {
   type Step,
 } from '../../../../core/domain/automation-steps';
 import { dueKeyOf } from '../../../../core/domain/automation-dates';
-import { initialFieldValues } from '../../../../core/domain/fields';
+import { DEPARTURE_DAYS } from '../../../../core/domain/workday-words';
+import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { findType } from '../../../../core/domain/method-model';
 import { calendarFor, normalizeName, sameName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
@@ -121,7 +122,8 @@ export interface DueDaysRead {
   me: string;
 }
 
-const originOf = (r: ResolvedCalendar): string => (r.origin === 'person' ? `jours de ${r.person ?? ''}` : r.origin === 'project' ? 'jours du projet' : 'jours de l’équipe');
+const originOf = (r: ResolvedCalendar): string =>
+  r.origin === 'person' ? `jours de ${r.person ?? ''}` : r.origin === 'project' ? 'jours du projet' : r.origin === 'default' ? DEPARTURE_DAYS : 'jours de l’équipe';
 
 /**
  * Jours à compter pour une personne (Q1 : la personne nommée responsable, sinon l'équipe ; chaque jour compté prend le rythme en vigueur ce jour-là, CAL-r). **L'écran ne devine
@@ -222,10 +224,7 @@ export function planCard(ctx: ButtonContext, item: Item): PlanCard {
  * `items.create`) ; `null` : aucune. Sert à l'aperçu ; l'écriture lit la personne sur la carte créée (`assigneeOf`).
  */
 export function templateAssignee(ctx: ButtonContext, t: ButtonContext['templates'][number]): string | null {
-  const key = roleKey(ctx, t.typeKey, 'assignee');
-  const type = findType(ctx.def, t.typeKey);
-  const v = key && type ? initialFieldValues(type.fields, t.fields).values[key] : null;
-  return typeof v === 'string' && v.trim() !== '' ? v : null;
+  return templateAssigneeOf(ctx.def, t.typeKey, t.fields);
 }
 
 /** Personne nommée responsable d'une carte **telle qu'elle est écrite** (champ du rôle `assignee`), `null` : aucune ou type sans responsable. */
