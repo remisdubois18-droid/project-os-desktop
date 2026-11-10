@@ -80,6 +80,10 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
     const o2 = (await app.call('phases.overview', { projectId: p2.id })) as Json;
     const o1 = (await app.call('phases.overview', { projectId: p1.id })) as Json;
     expect(forme(o2)).toEqual(forme(o1));
+    // SM-17 : le document obligatoire que demande ce point est fourni (« Terminé » de son cycle : catégorie « fait ») avant la décision du point
+    // (assertion rendue fausse, relevée au journal de la fiche de SM-17 avant cette retouche).
+    const note = (await app.call('items.create', { projectId: p2.id, typeKey: 'document', title: 'Note signée', methodElement: 'doc_note' } as never)) as Json;
+    await app.call('items.transition', { id: note.id, rev: note.rev, to: 'termine' });
     // SM-14 : le point « obligatoire » de l'étape se décide avant le passage (assertion relevée au journal de la fiche de SM-14, retouchée ici).
     await app.call('phases.decide', { projectId: p2.id, rev: (await app.call('projects.get', { id: p2.id })).project.rev, phaseKey: 'cadrage', pointKey: 'pt_revue', kind: 'approved' });
     for (const p of [p2, p1]) await app.call('phases.decide', { projectId: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev, phaseKey: 'cadrage', kind: 'derogation', comment: 'Sortie décidée pour l’essai' });
