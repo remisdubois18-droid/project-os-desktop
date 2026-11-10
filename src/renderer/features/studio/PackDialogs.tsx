@@ -113,6 +113,14 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
   );
 }
 
+/** Pourquoi une méthode importée reste sur ce poste (SM-18) ; `shared` : elle sera partagée avec l'équipe. */
+export type PackSharing = 'shared' | 'no-right' | 'file-origin' | 'unknown';
+
+/** SIGNATURE SEULEMENT à ce commit (essais rouges, SM-18) : le corps de l'aperçu d'un fichier de méthode. */
+export function PackPreviewBody(_props: { preview: PackPreview; sharing: PackSharing }) {
+  return null;
+}
+
 function Preview({ preview }: { preview: PackPreview }) {
   return (
     <div className="studio-preview" aria-label="Aperçu du pack">

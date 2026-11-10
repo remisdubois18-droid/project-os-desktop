@@ -43,14 +43,40 @@ export const MethodPackSchema = z.strictObject({
   method: z.unknown(),
   dependencies: z.array(z.unknown()),
 });
-export type MethodPack = Omit<z.infer<typeof MethodPackSchema>, 'method'> & { method: MethodDefinition };
+/** Dépendance d'un fichier de méthode (SM-18) : le modèle de document d'un type, par son empreinte. */
+export interface PackDependency {
+  kind: 'document_template';
+  typeKey: string;
+  sha256: string;
+}
+/** Membres propres à l'enveloppe 2 (SM-18) ; absents de l'enveloppe 1. */
+export interface PackV2Members {
+  requires: { methodFormat: number; modules: string[] };
+  methodChecksum: string;
+  release: { publishedAt: string | null; note: string };
+  about: { appliesTo: string };
+  lineage: { uid: string | null; derivedFrom: { key: string; version: string | null } | null };
+}
+export type MethodPack = Omit<z.infer<typeof MethodPackSchema>, 'method' | 'dependencies'> & { method: MethodDefinition; dependencies: unknown[] } & Partial<PackV2Members>;
 
 export type ChecksumFn = (value: unknown) => string;
+
+/** Ce que l'enveloppe 2 ajoute (SM-18) ; chaque membre est facultatif : sans lui, la valeur « vide » du format. */
+export interface PackV2Meta {
+  uid: string | null;
+  derivedFrom: { key: string; version: string | null } | null;
+  note: string;
+  appliesTo: string;
+  publishedAt: string | null;
+  dependencies: PackDependency[];
+}
 
 export interface PackMeta {
   author: string;
   exportedAt: string;
   software: { name: string; version: string };
+  /** Enveloppe 2 seulement ; ignoré pour une méthode au format 1. */
+  v2?: Partial<PackV2Meta>;
 }
 
 /** Version d'enveloppe qui porte cette définition : 2 pour une méthode au format 2, sinon 1. */
