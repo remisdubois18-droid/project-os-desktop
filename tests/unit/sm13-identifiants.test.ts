@@ -36,7 +36,7 @@ describe('SM-13 : identifiants d’élément de méthode', () => {
 
   it('jamais un identifiant de la liste « déjà pris » (même si le hasard le redonne)', () => {
     // Hasard forcé : les deux premiers tirages rendent la même suite d'octets, le troisième une autre.
-    const suites = [new Uint8Array(16).fill(1), new Uint8Array(16).fill(1), new Uint8Array(16).fill(2)];
+    const suites = [new Uint8Array(16).fill(1), new Uint8Array(16).fill(1), new Uint8Array(16).fill(2), new Uint8Array(16).fill(1), new Uint8Array(16).fill(2), new Uint8Array(16).fill(3)];
     let n = 0;
     const espion = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(((cible: Uint8Array) => {
       cible.set(suites[Math.min(n++, suites.length - 1)]!.subarray(0, cible.length));
@@ -47,7 +47,9 @@ describe('SM-13 : identifiants d’élément de méthode', () => {
       const second = newMethodElementId('point', [premier]);
       expect(second).not.toBe(premier);
       expect(n).toBe(3);
-      expect(newMethodElementId('point', new Set([premier, second]))).not.toBe(premier);
+      const troisieme = newMethodElementId('point', new Set([premier, second]));
+      expect([premier, second]).not.toContain(troisieme);
+      expect(n).toBe(6);
     } finally {
       espion.mockRestore();
     }
