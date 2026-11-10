@@ -199,10 +199,11 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Modules'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await openMethods(page);
-  await page.getByRole('button', { name: 'Nouvelle méthode' }).click();
+  await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Méthode modules');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode modules v1\.0\.0/ })).toBeVisible();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Modules' }).click();
 

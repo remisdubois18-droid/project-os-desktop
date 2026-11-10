@@ -40,7 +40,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Copier « Scrum : itérations courtes » v1.0.0' }).click();
   await expect(dialog.getByLabel('Nom de la méthode')).toHaveValue('Scrum : itérations courtes (copie)');
   await dialog.getByLabel('Nom de la méthode').fill('Scrum maison');

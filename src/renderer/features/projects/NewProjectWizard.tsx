@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
+import { methodToUse } from '../../../core/studio/gallery';
 import { starterCheckedByDefault, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired } from '../../../core/domain/fields';
@@ -244,13 +245,35 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   );
 }
 
-export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+export function NewProjectWizard({
+  onClose,
+  onCreated,
+  initialMethod,
+}: {
+  onClose: () => void;
+  onCreated: (id: string) => void;
+  /**
+   * Méthode et version déjà choisies (SM-12, E13 : « Utiliser » d'une carte de la page « Méthodes ») : la création s'ouvre à
+   * l'étape des informations ; « Retour » permet d'en changer. Si la version n'est plus proposée, l'étape du choix s'ouvre comme
+   * sans cette entrée.
+   */
+  initialMethod?: { key: string; version: string } | undefined;
+}) {
   const methods = useQuery(() => call('methods.list'), []);
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2>(initialMethod ? 2 : 1);
   /** Projet créé dont la méthode propose des éléments de départ : l'étape 3 s'affiche avant `onCreated`. */
   const [startedProject, setStartedProject] = useState<{ id: string; definition: MethodDefinition } | null>(null);
-  const [methodKey, setMethodKey] = useState<string | null>(null);
-  const [version, setVersion] = useState<string | null>(null);
+  const [methodKey, setMethodKey] = useState<string | null>(initialMethod?.key ?? null);
+  const [version, setVersion] = useState<string | null>(initialMethod?.version ?? null);
+  const initialChecked = useRef(false);
+  useEffect(() => {
+    if (!initialMethod || initialChecked.current || !methods.data) return;
+    initialChecked.current = true;
+    if (methodToUse(methods.data, initialMethod)) return;
+    setStep(1);
+    setMethodKey(null);
+    setVersion(null);
+  }, [methods.data, initialMethod]);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
