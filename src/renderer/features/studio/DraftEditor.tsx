@@ -21,6 +21,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { NavigationContext } from '../../shell/navigation';
+import { reconcileCriticality, setCriticality } from '../../../core/studio/criticality';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
 import { decisionFor, isAllowed } from '../../components/permissions';
@@ -739,7 +740,8 @@ export function DraftEditor({
               idBase={['projectFields']}
               types={def.objectTypes}
               scopeLabel="fiche projet"
-              onChange={(projectFields) => setDef(withProjectFields(def, projectFields))}
+              criticality={{ fieldKey: def.projectCriticality?.field ?? null, onChange: (fieldKey) => setDef(setCriticality(def, fieldKey)) }}
+              onChange={(projectFields) => setDef(reconcileCriticality(withProjectFields(def, projectFields)))}
             />
             <section aria-label="Mise en page de la fiche projet">
               <h3>Mise en page de la fiche projet</h3>
