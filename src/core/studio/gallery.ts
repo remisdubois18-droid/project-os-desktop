@@ -65,7 +65,6 @@ export const GALLERY = {
   versionsTitle: 'Versions',
   shownVersion: 'version affichée',
   chooseSource: 'Choisissez d’abord la méthode de départ.',
-  backToMethods: 'Retour aux méthodes',
 } as const;
 
 const SECTION_TITLES: Record<SectionId, string> = {
