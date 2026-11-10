@@ -1,15 +1,22 @@
 /**
- * Création de brouillons (UC-07) : méthode vierge, copie d'une méthode (nouvelle clé `user.*`),
+ * Création de brouillons (UC-07) : méthode vide, copie d'une méthode (nouvelle clé `user.*`),
  * nouvelle version d'une méthode de l'espace.
+ *
+ * SM-12 (E02, E04) : la copie s'appelle « Adapter une méthode existante » et choisit sa méthode de départ (« Partir de ») ; le
+ * nom court et le numéro de version sont rangés sous « Plus d’options » (aucune clé en vue simple), qui s'ouvre de lui-même
+ * quand l'un des deux est en erreur. L'écriture lit d'abord le droit puis appelle sous le compte qui l'a décidé (D-121).
  */
-import { useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { METHOD_KEY_PATTERN, SEMVER_PATTERN } from '../../../core/contracts/method';
 import { bumpMinor, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { copyName, isLibraryKey } from '../../../core/studio/library';
+import { GALLERY } from '../../../core/studio/gallery';
+import { compareSemver } from '../../../core/domain/semver';
+import { callIfAllowed } from '../../components/permissions';
 
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { MOTS } from './mots-methodes';
@@ -25,7 +32,8 @@ export function uniqueMethodKey(name: string, methods: readonly Pick<MethodVersi
 
 export type CreateRequest =
   | { kind: 'blank' }
-  | { kind: 'copy'; from: MethodVersionSummary }
+  /** `from` absent : la méthode de départ se choisit dans la fenêtre (« Adapter une méthode existante » du bandeau). */
+  | { kind: 'copy'; from?: MethodVersionSummary }
   | { kind: 'version'; from: MethodVersionSummary };
 
 export function CreateDialog({
@@ -41,8 +49,23 @@ export function CreateDialog({
   onClose: () => void;
   onCreated: (record: MethodVersionRecord) => void;
 }) {
-  const initialName = request.kind === 'blank' ? '' : request.kind === 'copy' ? copyName(request.from.name) : request.from.name;
+  // « Partir de » : toute version publiée de l'espace, méthodes fournies d'abord puis ordre alphabétique, version récente d'abord.
+  const sources = useMemo(
+    () =>
+      methods
+        .filter((m) => m.status === 'published')
+        .sort((a, b) => Number(b.origin === 'builtin') - Number(a.origin === 'builtin') || a.name.localeCompare(b.name, 'fr') || a.key.localeCompare(b.key) || compareSemver(b.version, a.version)),
+    [methods],
+  );
+  const sourceId = (m: Pick<MethodVersionSummary, 'key' | 'version'>) => `${m.key}@${m.version}`;
+  const [source, setSource] = useState<MethodVersionSummary | undefined>(request.kind === 'copy' ? request.from : undefined);
+  /** Méthode de départ : celle de la demande, sinon celle choisie dans « Partir de ». */
+  const from = request.kind === 'version' ? request.from : request.kind === 'copy' ? source : undefined;
+  const initialName = request.kind === 'blank' ? '' : request.kind === 'copy' ? (request.from ? copyName(request.from.name) : '') : request.from.name;
   const [name, setName] = useState(initialName);
+  /** Le nom proposé suit la méthode de départ tant que la personne ne l'a pas écrit elle-même. */
+  const [nameTouched, setNameTouched] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [key, setKey] = useState<string | null>(null);
   const versions = request.kind === 'version' ? methods.filter((m) => m.key === request.from.key).map((m) => m.version) : [];
   const [version, setVersion] = useState(request.kind === 'version' ? bumpMinor(maxSemver(versions) ?? request.from.version) : '1.0.0');
@@ -56,19 +79,23 @@ export function CreateDialog({
   const keyInvalid = request.kind !== 'version' && (!METHOD_KEY_PATTERN.test(effectiveKey) || effectiveKey.startsWith('builtin.') || isLibraryKey(effectiveKey));
   const versionInvalid = !SEMVER_PATTERN.test(version);
 
-  const title =
-    request.kind === 'blank' ? 'Nouvelle méthode' : request.kind === 'copy' ? `Copier « ${request.from.name} » v${request.from.version}` : `Nouvelle version de « ${request.from.name} »`;
+  const sourceMissing = request.kind === 'copy' && !from;
+  /** Une erreur sur le nom court ou sur le numéro, saisie ou rendue par le noyau, ouvre « Plus d’options » d'elle-même. */
+  const hiddenIssue = keyInvalid || versionInvalid || (error?.issues ?? []).some((i) => i.path === 'key' || i.path === 'version') || (error !== null && /nom court|version/i.test(error.message));
+
+  const title = request.kind === 'blank' ? 'Créer une méthode vide' : request.kind === 'copy' ? 'Adapter une méthode existante' : `Nouvelle version de « ${request.from.name} »`;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const from = request.kind === 'blank' ? undefined : { key: request.from.key, version: request.from.version };
+      const ref = from ? { key: from.key, version: from.version } : undefined;
       const record =
         request.kind === 'version'
-          ? await call('methods.createDraft', { from: from!, version, name: name.trim() || request.from.name })
-          : await call('methods.createDraft', { ...(from ? { from } : {}), key: effectiveKey, version, name: name.trim() });
+          ? await callIfAllowed('methods.createDraft', { from: ref!, version, name: name.trim() || request.from.name })
+          : await callIfAllowed('methods.createDraft', { ...(ref ? { from: ref } : {}), key: effectiveKey, version, name: name.trim() });
+      if (!record) throw Object.assign(new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.'), { code: 'FORBIDDEN' });
       savedSnapshot.current = snapshot;
       onCreated(record);
     } catch (err) {
@@ -78,6 +105,12 @@ export function CreateDialog({
     }
   };
 
+  const versionField = (
+    <FormField label={MOTS.versionNumber} htmlFor="studio-create-version" hint={MOTS.versionNumberHint} error={versionInvalid ? 'Version attendue au format 1.0.0.' : undefined}>
+      <input id="studio-create-version" value={version} maxLength={32} onChange={(e) => setVersion(e.target.value)} />
+    </FormField>
+  );
+
   return (
     <Modal
       title={title}
@@ -85,7 +118,7 @@ export function CreateDialog({
       footer={
         <>
           <Button disabled={busy} onClick={close}>Annuler</Button>
-          <Button variant="primary" type="submit" form="studio-create-form" disabled={busy || !name.trim() || keyInvalid || versionInvalid}>
+          <Button variant="primary" type="submit" form="studio-create-form" disabled={busy || sourceMissing || !name.trim() || keyInvalid || versionInvalid}>
             Créer le brouillon
           </Button>
         </>
@@ -98,27 +131,72 @@ export function CreateDialog({
             Le brouillon reprend le contenu de la version {request.from.version}. Les projets existants resteront sur leur version tant qu’ils n’auront pas été migrés.
           </p>
         )}
-        {request.kind === 'copy' && (request.from.origin === 'builtin' || isLibraryKey(request.from.key)) && (
+        {request.kind === 'copy' && (
+          <FormField label="Partir de" htmlFor="studio-create-from" required hint={sourceMissing ? GALLERY.chooseSource : 'L’originale ne change pas.'}>
+            <select
+              id="studio-create-from"
+              value={from ? sourceId(from) : ''}
+              onChange={(e) => {
+                const chosen = sources.find((m) => sourceId(m) === e.target.value);
+                setSource(chosen);
+                if (chosen && !nameTouched) setName(copyName(chosen.name));
+              }}
+            >
+              <option value="">Choisir une méthode…</option>
+              {sources.map((m) => (
+                <option key={sourceId(m)} value={sourceId(m)}>
+                  {m.name} — version {m.version}
+                </option>
+              ))}
+              {from && !sources.some((m) => sourceId(m) === sourceId(from)) && (
+                <option value={sourceId(from)}>
+                  {from.name} — version {from.version}
+                </option>
+              )}
+            </select>
+          </FormField>
+        )}
+        {request.kind === 'copy' && from && (from.origin === 'builtin' || isLibraryKey(from.key)) && (
           <p className="muted">
-            La méthode {request.from.origin === 'builtin' ? 'fournie' : 'prête à l’emploi'} reste intacte : la copie est une nouvelle méthode de l’espace, modifiable librement.
+            La méthode {from.origin === 'builtin' ? 'fournie' : 'prête à l’emploi'} reste intacte : la copie est une nouvelle méthode de l’espace, modifiable librement.
           </p>
         )}
         <FormField label="Nom de la méthode" htmlFor="studio-create-name" required>
-          <input id="studio-create-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} required />
+          <input
+            id="studio-create-name"
+            value={name}
+            maxLength={120}
+            onChange={(e) => {
+              setName(e.target.value);
+              setNameTouched(true);
+            }}
+            required
+          />
         </FormField>
-        {request.kind !== 'version' && (
-          <FormField
-            label={MOTS.methodShortName}
-            htmlFor="studio-create-key"
-            hint={MOTS.methodShortNameHint}
-            error={keyInvalid ? 'Nom court invalide : minuscules, chiffres, « _ » et « . », sans les préfixes réservés « builtin. » et « pret. ».' : undefined}
+        {request.kind === 'version' ? (
+          versionField
+        ) : (
+          <details
+            className="studio-more"
+            open={moreOpen || hiddenIssue}
+            onToggle={(e) => {
+              // Tant qu'un de ses champs est en erreur, la section reste ouverte : la raison du bouton en attente se lit toujours.
+              if (hiddenIssue && !e.currentTarget.open) e.currentTarget.open = true;
+              else setMoreOpen(e.currentTarget.open);
+            }}
           >
-            <input id="studio-create-key" value={effectiveKey} maxLength={120} onChange={(e) => setKey(e.target.value)} />
-          </FormField>
+            <summary>{GALLERY.moreOptions}</summary>
+            <FormField
+              label={MOTS.methodShortName}
+              htmlFor="studio-create-key"
+              hint={MOTS.methodShortNameHint}
+              error={keyInvalid ? 'Nom court invalide : minuscules, chiffres, « _ » et « . », sans les préfixes réservés « builtin. » et « pret. ».' : undefined}
+            >
+              <input id="studio-create-key" value={effectiveKey} maxLength={120} onChange={(e) => setKey(e.target.value)} />
+            </FormField>
+            {versionField}
+          </details>
         )}
-        <FormField label={MOTS.versionNumber} htmlFor="studio-create-version" hint={MOTS.versionNumberHint} error={versionInvalid ? 'Version attendue au format 1.0.0.' : undefined}>
-          <input id="studio-create-version" value={version} maxLength={32} onChange={(e) => setVersion(e.target.value)} />
-        </FormField>
       </form>
     </Modal>
   );

@@ -37,7 +37,7 @@ test('archiver puis restaurer une version de méthode', async () => {
   await expect(page.locator('[data-deprecation]')).toContainText('Méthode non retenue par le service');
   await expect(page.locator('[data-deprecation]')).toContainText('Archivée le');
   await shot(page, 'studio-04-depreciation');
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.locator('tr[data-method="builtin.blank@1.0.0"]')).toContainText('Archivée');
   // La version 1.1.0 reste proposée tant qu'elle n'est pas dépréciée à son tour.
   await page.getByRole('button', { name: 'Consulter « Méthode vierge » v1.1.0' }).click();
@@ -45,7 +45,7 @@ test('archiver puis restaurer une version de méthode', async () => {
   await dialog.getByLabel('Motif de l’archivage').fill('Méthode non retenue par le service');
   await dialog.getByRole('button', { name: 'Archiver la version', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.locator('tr[data-method="builtin.blank@1.1.0"]')).toContainText('Archivée');
 
   // Plus proposée pour un nouveau projet ; les autres méthodes le restent.

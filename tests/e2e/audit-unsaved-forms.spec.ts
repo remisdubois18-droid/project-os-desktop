@@ -38,7 +38,7 @@ test('UX-001 : fournisseur, connexion et nouvelle méthode conservent la saisie 
     accept = true;
     await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
     accept = false;
-    await page.getByRole('button', { name: 'Nouvelle méthode', exact: true }).click();
+    await page.getByRole('button', { name: 'Créer une méthode vide', exact: true }).click();
     dialog = page.getByRole('dialog');
     await dialog.getByLabel('Nom de la méthode').fill('Méthode non enregistrée');
     await page.keyboard.press('Escape');

@@ -24,6 +24,8 @@ import { performance } from 'node:perf_hooks';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { simulateMethod } from '../../src/core/studio/simulation';
 import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
+import { ouvrirToutesLesVersions } from '../e2e/helpers/studio-galerie';
+import { ouvrirReglagesDetailles } from '../e2e/helpers/studio-reglages';
 import { api, createWorkspace, launch, nav, sandbox } from './aides';
 
 /** Garde-fou contre un blocage, jamais un seuil du plan. */
@@ -69,11 +71,17 @@ test('studio-performance : mesures du Studio sur le jeu volumineux ×1 et ×3', 
   const x3p = methodeVolumineuse({ types: 'options', facteur: 3, modulesPlafonnes: true });
   const x3 = methodeVolumineuse({ types: 'options', facteur: 3 });
   /** Les trois jeux : ×1 ; ×3 aux modules plafonnés à 50 (limite actuelle) ; ×3 complet (150 réunions et éléments de départ, hors limite actuelle). */
-  const jeux = [['×1', x1], ['×3 plafonné', x3p], ['×3 complet', x3]] as const;
-  for (const [nom, def] of jeux) console.log(`JEU | ${nom} : ${def.phases.length} étapes, ${def.objectTypes.length} types, ${JSON.stringify(def).length} octets`);
+  const jeuxNoyau = [['×1', x1], ['×3 plafonné', x3p], ['×3 complet', x3]] as const;
+  /**
+   * SM-12 (passage accordé par ORCH) : l'import refuse le ×3 complet (« Cette méthode contient des erreurs », bornes de SM-04) ;
+   * les mesures qui passent par l'API et l'écran portent donc sur ×1 et ×3 plafonné (modules à 50). Le ×3 complet reste mesuré
+   * en mémoire, dans le noyau seulement. La taille mesurée à l'écran au facteur ×3 baisse donc de 150 à 50 modules.
+   */
+  const jeux = [['×1', x1], ['×3 plafonné', x3p]] as const;
+  for (const [nom, def] of jeuxNoyau) console.log(`JEU | ${nom} : ${def.phases.length} étapes, ${def.objectTypes.length} types, ${JSON.stringify(def).length} octets`);
 
   // 4. Fonctions du noyau en mémoire (hors écran) : validation et simulation.
-  for (const [nom, def] of jeux) {
+  for (const [nom, def] of jeuxNoyau) {
     const v: number[] = [];
     const sim: number[] = [];
     validateMethodDefinition(def);
@@ -99,7 +107,7 @@ test('studio-performance : mesures du Studio sur le jeu volumineux ×1 et ×3', 
     await api(page, 'methods.importDefinition', { definition: def });
     ecrire(`API methods.importDefinition (validation, empreinte, écriture), jeu ${nom}`, [performance.now() - t0]);
   }
-  ecrire('Studio : ouverture de la page « Méthodes », avec les trois jeux dans l’espace', await ouvertureStudio(page, 5));
+  ecrire('Studio : ouverture de la page « Méthodes », avec les deux jeux importables dans l’espace', await ouvertureStudio(page, 5));
 
   // 3a. Validation par l'API, aller-retour complet.
   for (const [nom, def] of jeux) {
@@ -326,9 +334,11 @@ test('studio-accessibilite : relevé clavier, focus, contraste, zoom 200 % et pe
         await ouvrirMethodes(page);
         const existe = await page.getByRole('heading', { name: /Méthode simple \(copie\)/ }).count();
         if (!existe) {
+          await ouvrirToutesLesVersions(page); // SM-12 : tableau rangé sous « Plus d’options »
           await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).first().click();
           await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
         } else {
+          await ouvrirToutesLesVersions(page); // SM-12 : tableau rangé sous « Plus d’options »
           await page.getByRole('button', { name: /^Modifier « Méthode simple \(copie\) »/ }).first().click();
         }
         await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
@@ -338,6 +348,7 @@ test('studio-accessibilite : relevé clavier, focus, contraste, zoom 200 % et pe
     {
       nom: 'Studio — éditeur, onglet « Phases » (étapes et jalons)',
       ouvrir: async () => {
+        await ouvrirReglagesDetailles(page); // SM-09 : onglets sous « Réglages détaillés » (SM-12, passage accordé)
         await page.getByRole('tab', { name: 'Phases' }).click();
       },
     },
