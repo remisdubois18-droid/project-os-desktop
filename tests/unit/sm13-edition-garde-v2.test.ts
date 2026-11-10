@@ -59,7 +59,8 @@ function brouillonV2(formatVersion: 1 | 2): Souple {
         color: 'blue',
         deliverableTypes: ['action'],
         exit: { id: 'pt_sortie', label: 'Fin du cadrage', description: 'Sortie', level: 'required', checks: [{ id: 'pre_un', kind: 'min_items', typeKeys: ['action'], scope: 'phase', min: 1, message: 'Une action.' }] },
-        points: [{ id: 'pt_revue', label: 'Revue', level: 'info', checks: [] }],
+        // SM-14 : un point « pour information » ne peut pas demander un document obligatoire ; le point d'essai est « obligatoire » (assertion relevée au journal de SM-14).
+        points: [{ id: 'pt_revue', label: 'Revue', level: 'required', checks: [] }],
       },
       { key: 'realisation', label: 'Réalisation' },
     ],
