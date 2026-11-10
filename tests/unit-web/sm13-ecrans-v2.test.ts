@@ -230,6 +230,8 @@ describe('SM-13 (i) : l’éditeur prend la définition que le service a enregis
   });
 
   it('réponse identique à l’envoi (cas ordinaire d’une v1) : rien ne change, l’éditeur garde sa définition', async () => {
+    // Le service rend une copie de même contenu (comme par le pont) : l'éditeur ne la prend pas à la place de la sienne.
+    fake.handlers['methods.updateDraft'] = async (p) => record((stored = structuredClone(p.definition as MethodDefinition)), 'empreinte-enregistree');
     let tree = await settle();
     ajouterUneEtape(tree);
     tree = renderEditor();
