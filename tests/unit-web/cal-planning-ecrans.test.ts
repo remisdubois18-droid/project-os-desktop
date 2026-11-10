@@ -104,14 +104,14 @@ describe('CAL-h — phrases du Planning', () => {
   });
   it('phrase des jours : équipe, départ, projet', () => {
     expect(m.daysSentence('team')).toBe('Jours non travaillés : ceux de l’équipe en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ceux de l’équipe.');
-    expect(m.daysSentence('default')).toBe('Jours non travaillés : lundi à vendredi (jours de départ) en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ceux de l’équipe.');
+    expect(m.daysSentence('default')).toBe('Jours non travaillés : ceux de l’équipe (lundi à vendredi hors fériés, jours de départ) en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ceux de l’équipe.');
     expect(m.daysSentence('project')).toBe('Jours non travaillés : ceux du projet en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ceux du projet.');
   });
   it('origine des jours d’une barre : les quatre origines du contrat', () => {
     expect(m.barOrigin('person', 'Claire', 'Claire')).toBe('jours de Claire');
     expect(m.barOrigin('team', null, null)).toBe('jours de l’équipe');
     expect(m.barOrigin('team', null, 'Bob')).toBe('jours de l’équipe (aucun jour noté pour Bob)');
-    expect(m.barOrigin('default', null, null)).toBe('lundi à vendredi (jours de départ)');
+    expect(m.barOrigin('default', null, null)).toBe('lundi à vendredi hors fériés, jours de départ');
     expect(m.barOrigin('project', 'Claire', 'Claire')).toBe('jours du projet');
     expect(m.barOrigin('project', null, null)).toBe('jours du projet');
   });
@@ -273,11 +273,11 @@ describe('CAL-h — rendu du Planning (lecture simulée)', () => {
     expect(bar(html, 'A-4')).toMatch(/aria-label="[^"]*jours de l’équipe \(aucun jour noté pour Bob\)/);
     expect(bar(html, 'A-1')).toContain('jours non travaillés : 13/08/2026');
   });
-  it('origines « lundi à vendredi (jours de départ) » et « jours du projet »', () => {
+  it('origines « lundi à vendredi hors fériés, jours de départ » et « jours du projet »', () => {
     const base = state();
     planState = { ...base, team: resolved(null), response: { ...base.response, calendars: [{ key: { kind: 'team' }, origin: 'default', off: [] }], rows: [{ itemId: 'i2', calendar: { kind: 'team' }, assignee: null, from: '2026-08-10', to: '2026-08-14' }] } };
     const html = render([act(2, null)]);
-    expect(bar(html, 'A-2')).toContain('lundi à vendredi (jours de départ)');
+    expect(bar(html, 'A-2')).toContain('lundi à vendredi hors fériés, jours de départ');
     expect(html).toContain(m.daysSentence('default'));
     planState = { ...base, response: { ...base.response, calendars: [{ key: { kind: 'person', name: 'Claire' }, origin: 'project', off: [] }], rows: [{ itemId: 'i1', calendar: { kind: 'person', name: 'Claire' }, assignee: 'Claire', from: '2026-08-10', to: '2026-08-14' }] } };
     expect(bar(render([act(1, 'Claire')]), 'A-1')).toContain('jours du projet');

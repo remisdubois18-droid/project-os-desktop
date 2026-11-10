@@ -88,7 +88,7 @@ export async function advanceDue(cur: { projectId: string; def: MethodDefinition
     if (!out.started) return { text: dueRefused(out.refusal ?? 'l’avance n’a pas pu démarrer.'), run: null };
     const lent = out.failures.some((f) => f.reason === LENT_REASON);
     const off = dueOffNote(ctx, out.next, out.nextDue);
-    if (out.status === 'done') return { text: dueAdvanced(out.nextDue!, out.skipped, out.archived, off), run: out.run };
+    if (out.status === 'done') return { text: dueAdvanced(out.nextDue!, out.skipped, out.archived, off, out.counted ? { every: repeat.every, origin: out.counted.origin } : undefined), run: out.run };
     return { text: lent ? dueLentRefused : duePartial(out.next ? out.nextDue : null, out.failures[0]?.message ?? 'une étape a échoué.', out.archived, off), run: out.run && out.next ? out.run : null };
   } catch (e) {
     return { text: dueRefused(toApiError(e).message), run: null };

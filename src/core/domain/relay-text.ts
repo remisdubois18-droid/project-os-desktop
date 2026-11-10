@@ -9,6 +9,7 @@
 import type { RelayClosedReason, RelayKind, RelayRole } from '../contracts/project-relay';
 import type { RelayDue } from './project-relay';
 import { plural } from './text';
+import { DEPARTURE_DAYS } from './workday-words';
 import { LENT_WINDOW_MINUTES } from './relay-guard';
 
 /** `2026-11-14` → `14/11/2026`. Une chaîne qui n'est pas une date est rendue telle quelle. */
@@ -21,7 +22,7 @@ export function formatRelayDay(day: string): string {
 const DAY_ORIGIN_WORDS: Record<NonNullable<RelayDue['origin']>, string> = {
   team: 'jours de l’équipe',
   project: 'jours du projet',
-  default: 'lundi à vendredi, jours de départ',
+  default: DEPARTURE_DAYS,
 };
 
 /**

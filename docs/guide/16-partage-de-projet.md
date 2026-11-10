@@ -170,8 +170,8 @@ L’échéance d’un prêt et son retard se comptent aussi en jours de travail 
   retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
 - **En espace d’équipe**, rien de tout cela : un espace d’équipe ne donne, ne prête, ne reprend ni ne rend aucun projet par le dossier partagé, et la copie n’est jamais envoyée au point de synchronisation ni aux autres postes.
-- **La charge partagée (portefeuille)** compte avec les jours de votre espace, pas avec ceux d’un prêt (limite, point à décider avec le propriétaire) ; l’onglet « Charge » du projet
-  emprunté compte avec les jours portés.
+- **La charge partagée (portefeuille)** compte la charge d’un projet emprunté avec les jours de travail portés par le prêt, comme l’onglet « Charge » du projet ; la capacité
+  partagée et les jours dits sous chaque nom restent ceux de votre espace.
 
 ## Reprendre la main
 
@@ -315,7 +315,7 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
 - **Échéance d’un prêt (CAL-j).** L’échéance et le retard se comptent en jours de travail. La copie des jours étant un instantané du jour du prêt, si celui qui a prêté change les
   jours de son équipe ensuite, les deux postes peuvent dire deux nombres différents jusqu’au prochain prêt (chaque poste garde aussi sa propre date de fin). Un prêt fait avant la mise à
   jour se compte avec les jours de l’équipe du poste de l’emprunteur, jamais avec les jours d’une personne. Quand les jours portés ne se lisent pas, ou pour une date hors de 2000 à 2999,
-  le retard reste en jours du calendrier et la ligne le dit. La fenêtre de confirmation de celui qui a prêté ne dit aucun nombre. La cadence des cartes qui se répètent et celle de l’échéance qui se répète restent en jours du calendrier.
+  le retard reste en jours du calendrier et la ligne le dit. La fenêtre de confirmation de celui qui a prêté ne dit aucun nombre. Les répétitions « tous les N jours de travail » d’un projet emprunté comptent avec les jours portés par le prêt ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent en jours du calendrier.
 
 - **Authenticité limitée à la signature.** Toute personne qui peut écrire dans le dossier partagé peut y déposer un fichier, mais il
   est refusé s’il n’est pas signé par une personne que votre ordinateur a reconnue. La signature ne dit pas que la personne est
