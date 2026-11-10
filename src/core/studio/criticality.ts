@@ -31,16 +31,17 @@ export type CriticalityState = 'none' | 'ready' | 'dangling';
 /** Une liste à choix unique du projet peut porter la criticité ; un choix multiple, un texte ou un nombre non. */
 const isSingleChoice = (field: FieldDef | undefined): field is FieldDef => field?.type === 'enum';
 
+/** Les niveaux d'une question en liste : ses options, dans l'ordre (écran et noyau lisent la même chose). */
+export function levelsOfField(field: FieldDef): CriticalityLevel[] {
+  return (field.options ?? []).map((o, rank) => ({ key: o.key, label: o.label, rank }));
+}
+
 export function criticalityOf(def: MethodDefinition): Criticality | null {
   const designated = def.projectCriticality;
   if (!designated) return null;
   const field = def.projectFields.find((f) => f.key === designated.field);
   if (!isSingleChoice(field)) return null;
-  return {
-    field,
-    levels: (field.options ?? []).map((o, rank) => ({ key: o.key, label: o.label, rank })),
-    computed: field.formula !== undefined,
-  };
+  return { field, levels: levelsOfField(field), computed: field.formula !== undefined };
 }
 
 export function criticalityState(def: MethodDefinition): CriticalityState {

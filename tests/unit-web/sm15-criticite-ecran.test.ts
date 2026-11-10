@@ -56,7 +56,9 @@ describe('SM-15 : le bloc', () => {
     const ordre = ['Standard', 'Élevée', 'Critique'].map((l) => html.indexOf(`>${l}<`));
     expect(ordre.every((i) => i >= 0)).toBe(true);
     expect([...ordre].sort((a, b) => a - b)).toEqual(ordre);
-    for (const cle of ['n1', 'n2', 'n3']) expect(html, cle).not.toContain(cle);
+    // Texte visible seulement (les valeurs des options de la liste sont des attributs, jamais lus par une personne).
+    const visible = html.replace(/<[^>]+>/g, ' ');
+    for (const cle of ['n1', 'n2', 'n3']) expect(visible, cle).not.toContain(cle);
     expect(html).not.toMatch(/projectCriticality/);
   });
   it('(3) « au moins » en clair, avec les libellés de la méthode', () => {
