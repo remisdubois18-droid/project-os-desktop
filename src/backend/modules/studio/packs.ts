@@ -16,6 +16,8 @@ import { METHOD_PACK_MAX_BYTES, buildPack, parsePack, serializePack, type Parsed
 import { simulateMethod } from '../../../core/studio/simulation';
 import { isLibraryKey, matchesLibrary } from '../../../core/studio/library';
 import { checksumOf } from '../../util/hash';
+import { logTech } from '../../app/tech-log';
+import { UNKNOWN_FORMAT_SENTENCE } from '../../../core/domain/method-reader';
 import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -81,6 +83,20 @@ export function exportPack(
   return { path, checksum: pack.checksum, bytes: Buffer.byteLength(text, 'utf8') };
 }
 
+/**
+ * Lecture d'un fichier de méthode pour l'aperçu ou l'import. Une définition d'un format inconnu de ce poste (phrase unique de `parsePack`, SM-13) laisse
+ * UNE ligne `METHOD_FORMAT_UNKNOWN` au journal technique, avec la seule méthode d'API (SM-13, étape 2-T, faite par ORCH à l'intégration g31) : ni chemin,
+ * ni nom, ni valeur du fichier.
+ */
+function readPackFileFor(method: 'studio.readPack' | 'studio.importPack', path: string): ParsedPack {
+  try {
+    return readPackFile(path);
+  } catch (e) {
+    if (PosError.is(e) && e.message === UNKNOWN_FORMAT_SENTENCE) logTech({ code: 'METHOD_FORMAT_UNKNOWN', method });
+    throw e;
+  }
+}
+
 function readPackFile(path: string): ParsedPack {
   const abs = requireAbsolute(path, PACK_PATH_EXAMPLE);
   if (!existsSync(abs) || !statSync(abs).isFile()) throw new PosError('NOT_FOUND', `Fichier introuvable : ${abs}`);
@@ -141,7 +157,7 @@ function suggestKey(s: WorkspaceSession, key: string): string {
 }
 
 export function readPack(s: WorkspaceSession, path: string): PackPreview {
-  const { pack, issues } = readPackFile(path);
+  const { pack, issues } = readPackFileFor('studio.readPack', path);
   const def = pack.method;
   const { install, message } = installState(s, def);
   // Mêmes bornes et même barre que l'import (SM-04) : l'aperçu dit ce que l'import refuserait. Une méthode déjà en place à l'identique
@@ -181,7 +197,7 @@ export function importPack(
   s: WorkspaceSession,
   params: { path: string; checksum: string; targetKey?: string | undefined },
 ): { record: MethodVersionRecord; created: boolean } {
-  const { pack } = readPackFile(params.path);
+  const { pack } = readPackFileFor('studio.importPack', params.path);
   if (pack.checksum !== params.checksum) {
     throw new PosError('CONFLICT', 'Le fichier a changé depuis son aperçu : relisez-le avant de l’importer.');
   }
