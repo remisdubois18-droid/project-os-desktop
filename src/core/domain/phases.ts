@@ -2,7 +2,8 @@
  * Évaluation des prérequis de jalon (UC-20) et de clôture (UC-22), en logique pure.
  * Le résultat explique chaque prérequis et cite les objets qui l'empêchent : jamais de blocage muet.
  */
-import type { CheckResult, FieldValues, Item, MilestoneDecisionKind, PhaseStatus } from '../contracts/entities';
+import type { CheckResult, FieldValues, Item, MilestoneDecisionKind, PhaseStatus, PointState } from '../contracts/entities';
+export type { PointState };
 import type { MethodDefinition, MilestoneDef, PhaseCheck } from '../contracts/method';
 import { evaluateCondition, type ConditionSubject } from './conditions';
 import { addDays, formatDateFr, isIsoDate, toIsoDate } from './dates';
@@ -170,9 +171,6 @@ export function suggestMilestoneDates(def: MethodDefinition, phases: readonly Ph
 }
 
 /* ------------------------------------------------ Points de validation (SM-14, D-139 Q-VALIDATIONS) */
-
-/** État d'un point d'étape : sa dernière décision, ou « non décidé ». */
-export type PointState = 'undecided' | 'approved' | 'approved_with_reserves' | 'refused' | 'derogated';
 
 /** Ce que l'état d'un point demande d'une décision (seuls `pointKey` et `kind` sont lus). */
 export interface PointDecisionLike {

@@ -385,6 +385,8 @@ export interface MilestoneDecision {
   checks: CheckResult[];
   decidedBy: string;
   decidedAt: Timestamp;
+  /** Identifiant du point de validation d'étape décidé (SM-14) ; `null` ou absent : décision de la sortie de l'étape ou de la clôture. */
+  pointKey?: string | null;
 }
 
 export type PhaseStatus = 'pending' | 'active' | 'passed';
@@ -423,6 +425,28 @@ export interface ProjectRoleView {
   phases: { key: string; label: string; as: 'owner' | 'decider' }[];
 }
 
+/** État d'un point de validation d'étape : sa dernière décision, ou « non décidé » (SM-14). */
+export type PointState = 'undecided' | 'approved' | 'approved_with_reserves' | 'refused' | 'derogated';
+
+/** Point de validation de l'étape courante, tel que le projet le voit (SM-14, D-139 Q-VALIDATIONS : deux niveaux). */
+export interface PointOverview {
+  /** Identifiant du point, à rendre dans `phases.decide.pointKey`. */
+  key: string;
+  label: string;
+  description: string | null;
+  /** « pour information » : n'arrête rien ; « obligatoire » : le passage de l'étape est refusé tant qu'il n'est pas décidé. */
+  level: 'info' | 'required';
+  /** Exception justifiée permise pour ce point (sans objet pour un point « pour information »). */
+  derogable: boolean;
+  state: PointState;
+  decidedBy: string | null;
+  decidedAt: Timestamp | null;
+  /** Prérequis du point évalués ; ceux d'un point « pour information » sont montrés, jamais bloquants. */
+  checks: CheckResult[];
+  /** Validation possible sans exception : toujours vraie pour un point « pour information ». */
+  canApprove: boolean;
+}
+
 export interface PhaseOverview {
   phases: PhaseState[];
   current: string | null;
@@ -435,6 +459,10 @@ export interface PhaseOverview {
   decisions: MilestoneDecision[];
   /** Rôles de projet de la méthode et leur attribution (ADR-R7) ; vide si la méthode n'en déclare pas. */
   roles?: ProjectRoleView[];
+  /** Points de validation de l'étape courante (SM-14) ; vide pour une méthode sans point. */
+  points?: PointOverview[];
+  /** Points « obligatoires » de l'étape courante à décider avant le passage (SM-14) ; leur décision, jamais leur nombre d'éléments. */
+  missingPoints?: { key: string; label: string }[];
 }
 
 export interface ClosureOverview {
@@ -445,6 +473,8 @@ export interface ClosureOverview {
   canClose: boolean;
   derogable: boolean;
   decisions: MilestoneDecision[];
+  /** Décideur attendu de la clôture (rôle de la méthode et personne attribuée), lu pour information (SM-14) ; absent sans rôle déclaré. */
+  decider?: { key: string; label: string; person: string | null } | null;
 }
 
 /* ------------------------------------------------ Références et changements */
