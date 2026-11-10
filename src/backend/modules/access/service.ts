@@ -1447,9 +1447,12 @@ export class AccessService {
       case 'phases.assignRole':
       case 'projects.closureOverview': {
         const view = result as PhaseOverview | ClosureOverview;
+        // Points de validation (SM-14) : leurs prérequis sont filtrés comme ceux de la sortie, sinon un compte à lecture partielle y lirait
+        // des titres et des nombres d'éléments qu'il ne lit pas (D-60 (14)).
+        const points = 'points' in view ? view.points : undefined;
         const reads = this.itemReader(
           account,
-          [...view.checks, ...view.decisions.flatMap((d) => d.checks)].flatMap((c) => [...c.failing.map((f) => f.id), ...(checkCoverage(c)?.ids ?? [])]),
+          [...view.checks, ...view.decisions.flatMap((d) => d.checks), ...(points ?? []).flatMap((p) => p.checks)].flatMap((c) => [...c.failing.map((f) => f.id), ...(checkCoverage(c)?.ids ?? [])]),
         );
         // Texte d'un contrôle d'éléments (SM-08, D-60 (14), ARB-I-17) : recompté sur les seuls éléments lus, avec la phrase
         // « Vérification incomplète… » quand des éléments couverts ne le sont pas ; aucun nombre ni nom d'un élément non
@@ -1474,6 +1477,7 @@ export class AccessService {
         return {
           ...view,
           checks: checks(view.checks, true),
+          ...(points ? { points: points.map((p) => ({ ...p, checks: checks(p.checks, true) })) } : {}),
           decisions: view.decisions.map(
             (d): MilestoneDecision => ({ ...d, checks: readsWhole(d.projectId) ? d.checks.map((c) => ({ ...c, failing: keep(c.failing, (f) => f.id, reads) })) : checks(d.checks, false) }),
           ),

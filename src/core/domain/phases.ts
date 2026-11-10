@@ -2,11 +2,13 @@
  * Évaluation des prérequis de jalon (UC-20) et de clôture (UC-22), en logique pure.
  * Le résultat explique chaque prérequis et cite les objets qui l'empêchent : jamais de blocage muet.
  */
-import type { CheckResult, FieldValues, Item, PhaseStatus } from '../contracts/entities';
+import type { CheckResult, FieldValues, Item, MilestoneDecisionKind, PhaseStatus, PointState } from '../contracts/entities';
+export type { PointState };
 import type { MethodDefinition, MilestoneDef, PhaseCheck } from '../contracts/method';
 import { evaluateCondition, type ConditionSubject } from './conditions';
 import { addDays, formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findType, findWorkflow } from './method-model';
+import type { PointModel } from './method-reader';
 
 export interface CheckContext {
   def: MethodDefinition;
@@ -166,4 +168,53 @@ export function suggestMilestoneDates(def: MethodDefinition, phases: readonly Ph
           : null;
   });
   return out;
+}
+
+/* ------------------------------------------------ Points de validation (SM-14, D-139 Q-VALIDATIONS) */
+
+/** Ce que l'état d'un point demande d'une décision (seuls `pointKey` et `kind` sont lus). */
+export interface PointDecisionLike {
+  pointKey?: string | null;
+  kind: MilestoneDecisionKind;
+}
+
+const STATE_OF_KIND: Record<MilestoneDecisionKind, PointState> = {
+  approved: 'approved',
+  approved_with_reserves: 'approved_with_reserves',
+  rejected: 'refused',
+  derogation: 'derogated',
+};
+
+/** Dernière décision d'un point (`decisions` : la plus récente d'abord, comme `PhaseService.decisions`). */
+export function pointState(decisions: readonly PointDecisionLike[], pointKey: string): PointState {
+  const last = decisions.find((d) => d.pointKey === pointKey);
+  return last ? STATE_OF_KIND[last.kind] : 'undecided';
+}
+
+/** Un point satisfait le passage : validé, validé avec réserves ou passé par exception justifiée (« refusé » ne le satisfait pas). */
+export function isPointSatisfied(state: PointState): boolean {
+  return state === 'approved' || state === 'approved_with_reserves' || state === 'derogated';
+}
+
+/** Points « obligatoires » de l'étape qui s'appliquent et ne sont pas satisfaits : ce qui empêche la sortie. Un seul parcours des décisions. */
+export function missingRequiredPoints(points: readonly PointModel[], decisions: readonly PointDecisionLike[]): PointModel[] {
+  const last = new Map<string, MilestoneDecisionKind>();
+  for (const d of decisions) if (d.pointKey && !last.has(d.pointKey)) last.set(d.pointKey, d.kind);
+  return points.filter((p) => {
+    if (p.kind !== 'point' || p.level !== 'required' || !p.appliesByDefault || p.id === null) return false;
+    const kind = last.get(p.id);
+    return !(kind !== undefined && isPointSatisfied(STATE_OF_KIND[kind]));
+  });
+}
+
+export interface PointEvaluation {
+  checks: CheckResult[];
+  /** « Validé » possible sans exception : toujours vrai pour un point « pour information » (il n'arrête rien). */
+  canApprove: boolean;
+}
+
+/** Prérequis d'un point évalués comme ceux d'une sortie ; seuls ceux d'un point « obligatoire » empêchent de le valider. */
+export function evaluatePoint(point: PointModel, ctx: CheckContext): PointEvaluation {
+  const checks = point.checks.map((c) => evaluatePhaseCheck(c, ctx));
+  return { checks, canApprove: point.level === 'info' || checks.every((c) => c.ok) };
 }

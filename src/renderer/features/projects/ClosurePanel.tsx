@@ -116,6 +116,11 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       {project.status === 'active' && project.handedBack === undefined && (
         <>
           {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
+          {o.decider && (
+            <p className="small" data-closure="decider">
+              Décideur attendu de la clôture : {o.decider.label} ({o.decider.person ?? 'non attribué'}) ; une clôture décidée par une autre personne reste possible et est tracée.
+            </p>
+          )}
           <CheckList checks={o.checks} ctx={ctx} />
           {can?.('projects.close') && (
             <p>

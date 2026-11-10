@@ -551,8 +551,8 @@ function ruleReads(c: MethodRuleCondition, out: { fields: string[]; atLeast: { f
  * référence cassée (étape, point, catégorie, sorte, rôle, question, choix, cible d'un effet). Chaque message nomme l'élément par son
  * LIBELLÉ, jamais par son identifiant ; le chemin technique reste dans `path`.
  * Hors de ce contrôle (un seul responsable par contrôle) : point lu par une condition puis visé par un effet (ARB-I-07 : SM-24),
- * document obligatoire sur un point « pour information » (SM-14), type de réunion absent du bloc des réunions (SM-20), règle sans
- * effet et toute la liste « à vérifier » (SM-24).
+ * type de réunion absent du bloc des réunions (SM-20), règle sans effet et toute la liste « à vérifier » (SM-24).
+ * Écrit par SM-14 : document obligatoire demandé par un point « pour information » (SM-24 le liste, sans le réécrire).
  */
 function crossCheckV2(def: MethodDefinition): Issue[] {
   const issues: Issue[] = [];
@@ -568,7 +568,7 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
 
   // Identifiants : uniques dans toute la méthode, tous genres confondus ; points par identifiant (étape, ou sortie et clôture).
   const ids: { id: string; name: string; path: string }[] = [];
-  const stepPoints = new Map<string, { label: string; phase: string }>();
+  const stepPoints = new Map<string, { label: string; phase: string; level: 'info' | 'required' }>();
   const fixedPoints = new Map<string, { name: string; kind: 'exit' | 'closure'; phase: string | null }>();
   const checksOf = (checks: readonly { id?: string | undefined; message: string }[], path: string) =>
     checks.forEach((c, j) => {
@@ -585,7 +585,7 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     }
     (ph.points ?? []).forEach((pt, j) => {
       ids.push({ id: pt.id, name: `« ${pt.label} »`, path: `phases[${i}].points[${j}]` });
-      if (!stepPoints.has(pt.id)) stepPoints.set(pt.id, { label: pt.label, phase: ph.key });
+      if (!stepPoints.has(pt.id)) stepPoints.set(pt.id, { label: pt.label, phase: ph.key, level: pt.level });
       checksOf(pt.checks, `phases[${i}].points[${j}]`);
       if (pt.deciderRole && !roleKeys.has(pt.deciderRole)) {
         issues.push({ path: `phases[${i}].points[${j}].deciderRole`, message: `Le point de validation « ${pt.label} » cite un rôle de projet absent de la méthode.` });
@@ -630,6 +630,11 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
   deliverables.forEach((d, i) => {
     const p = `deliverables[${i}]`;
     attached('Le document', d, p);
+    // SM-14 (ARB-I-08 (c), D-139 Q-VALIDATIONS) : un point « pour information » n'arrête rien ; il ne peut donc pas demander un document obligatoire.
+    const asked = d.point === undefined ? undefined : stepPoints.get(d.point);
+    if (asked && asked.level === 'info' && d.obligation === 'required') {
+      issues.push({ path: `${p}.point`, message: `Le document « ${d.label} » est obligatoire, mais le point de validation « ${asked.label} » qui le demande est seulement pour information : un point pour information n’arrête rien.` });
+    }
     if (d.category !== undefined && !categoryIds.has(d.category)) issues.push({ path: `${p}.category`, message: `Le document « ${d.label} » est rangé dans une catégorie absente de la méthode.` });
     if (!typeKeys.has(d.typeKey)) issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » cite une sorte d’élément absente de la méthode.` });
   });
