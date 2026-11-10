@@ -71,7 +71,7 @@ describe('CAL-g — phrases', () => {
   it('origine des jours : celle de la personne, de l’équipe, du départ, du calendrier', () => {
     expect(workloadDaysLabel({ origin: 'person', person: 'Claire' })).toBe('jours de Claire');
     expect(workloadDaysLabel({ origin: 'team', person: null })).toBe('jours de l’équipe');
-    expect(workloadDaysLabel({ origin: 'default', person: null })).toBe('lundi à vendredi (jours de départ)');
+    expect(workloadDaysLabel({ origin: 'default', person: null })).toBe('lundi à vendredi hors fériés, jours de départ');
     expect(workloadDaysLabel({ origin: 'calendar', person: null })).toBe('jours du calendrier (jours de travail non lus)');
   });
   it('capacité de la période, avec l’unité', () => {
@@ -94,7 +94,7 @@ describe('CAL-g — onglet « Charge »', () => {
     const html = render(createElement(WorkloadTab, { ctx }));
     expect(rowOf(html, 'Claire')).toContain('jours de Claire');
     expect(rowOf(html, 'Dan')).toContain('jours de l’équipe');
-    expect(rowOf(html, 'Fay')).toContain('lundi à vendredi (jours de départ)');
+    expect(rowOf(html, 'Fay')).toContain('lundi à vendredi hors fériés, jours de départ');
     expect(rowOf(html, 'Gus')).toContain('jours du calendrier (jours de travail non lus)');
     expect(rowOf(html, 'Eve')).not.toMatch(/jours de |lundi à vendredi|jours du calendrier/);
   });

@@ -14,9 +14,10 @@ import { assigneeOf, type ButtonContext } from './automation-run';
 
 export const DUE_SECTION = 'Échéance qui se répète';
 export const DUE_REPEAT_LABEL = 'Répéter l’échéance';
-export const DUE_HELP = 'Quand vous cochez « Terminé » depuis le tableau, cette occurrence est rangée telle quelle (commentaires, cases, informations : vous pouvez la consulter ou la restaurer) et une carte propre la remplace, avec l’échéance suivante. Rien n’est supprimé, et rien ne se fait application fermée.';
+export const DUE_HELP = 'Quand vous cochez « Terminé » depuis le tableau, cette occurrence est rangée telle quelle (commentaires, cases, informations : vous pouvez la consulter ou la restaurer) et une carte propre la remplace, avec l’échéance suivante. Rien n’est supprimé, et rien ne se fait application fermée. Une échéance « tous les N jours de travail » compte les jours de travail de la personne responsable de la carte suivante (sinon ceux de l’équipe), N jours de travail après l’échéance précédente ; « tous les N jours, semaines ou mois » reste en jours du calendrier. « Changer la façon de compter » fait compter la prochaine échéance autrement, à partir de celle de la carte, qui ne bouge pas.';
 export const DUE_EVERY = 'Tous les';
 export const DUE_UNIT_DAY = 'jours';
+export const DUE_UNIT_WORKDAY = 'jours de travail';
 export const DUE_UNIT_WEEK = 'semaines';
 export const DUE_UNIT_MONTH = 'mois';
 export const DUE_SAVE = 'Enregistrer';
@@ -44,10 +45,18 @@ export const DUE_PREVIOUS_ARCHIVED = 'rangée';
 export const previousLink = (unit: RepeatUnit): string => (unit === 'month' ? 'Mois précédents' : DUE_PREVIOUS_TITLE);
 export const previousLinkCount = (unit: RepeatUnit, n: number): string => `${previousLink(unit)} (${n})`;
 
-export const dueEveryText = (unit: RepeatUnit, every: number): string =>
-  unit === 'day' ? `Tous les ${plural(every, 'jour', 'jours')}`.replace('Tous les 1 jour', 'Chaque jour')
-  : unit === 'week' ? (every === 1 ? 'Chaque semaine' : `Toutes les ${every} semaines`)
-  : every === 1 ? 'Chaque mois' : `Tous les ${every} mois`;
+export const dueEveryText = (unit: RepeatUnit, every: number): string => {
+  switch (unit) {
+    case 'day':
+      return `Tous les ${plural(every, 'jour', 'jours')}`.replace('Tous les 1 jour', 'Chaque jour');
+    case 'workday':
+      return every === 1 ? 'Chaque jour de travail' : `Tous les ${every} jours de travail`;
+    case 'week':
+      return every === 1 ? 'Chaque semaine' : `Toutes les ${every} semaines`;
+    case 'month':
+      return every === 1 ? 'Chaque mois' : `Tous les ${every} mois`;
+  }
+};
 
 export const dueSkipped = (n: number): string => (n <= 0 ? '' : ` ${plural(n, 'période passée a été sautée', 'périodes passées ont été sautées')} (la carte était en retard).`);
 
@@ -71,8 +80,13 @@ export function dueOffNote(ctx: Pick<ButtonContext, 'def' | 'dueDays'>, next: It
 }
 
 /** Message après l'avance : où est passée l'occurrence, quelle est la date suivante, « Annuler » reste affiché à côté. */
-export const dueAdvanced = (due: string, skipped: number, archived: boolean, offNote = ''): string =>
-  `${archived ? 'Occurrence rangée telle quelle. ' : ''}Échéance avancée au ${formatDateFr(due)}.${dueSkipped(skipped)}${offNote ? ` ${offNote}` : ''}`;
+export const dueAdvanced = (due: string, skipped: number, archived: boolean, offNote = '', counted?: { every: number; origin: string }): string =>
+  `${archived ? 'Occurrence rangée telle quelle. ' : ''}Échéance avancée au ${formatDateFr(due)}${counted ? ` (${plural(counted.every, 'jour', 'jours')} de travail après la précédente, ${counted.origin})` : ''}.${dueSkipped(skipped)}${offNote ? ` ${offNote}` : ''}`;
+/** Phrases du geste « Changer la façon de compter… » d'une échéance qui se répète (CAL-l, D-184 QL-3). */
+export const dueModeNext = (target: 'workday' | 'calendar', origin: string | null, dueOn: string): string =>
+  `La prochaine échéance comptera en ${target === 'workday' ? `jours de travail${origin ? ` (${origin})` : ''}` : 'jours du calendrier'}, à partir de l’échéance de cette carte, le ${formatDateFr(dueOn)}, qui ne bouge pas.`;
+export const dueModeUnreadPeople = (who: string): string => `Depuis ce compte, l’échéance n’avancera pas : les jours de travail de ${who} ne s’y lisent pas.`;
+export const DUE_MODE_UNREAD_DAYS = 'Depuis ce compte, l’échéance n’avancera pas : les jours de travail n’ont pas pu être lus.';
 
 export const dueRefused = (why: string): string => `L’échéance n’a pas avancé : ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
 export const duePartial = (due: string | null, why: string, archived: boolean, offNote = ''): string =>
