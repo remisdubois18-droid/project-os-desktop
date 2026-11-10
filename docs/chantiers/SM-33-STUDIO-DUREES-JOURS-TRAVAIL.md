@@ -72,3 +72,8 @@ Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, co
 ## Journal
 
 - 2026-11-10 — Fiche écrite avant tout code (cartographie lue à `c6d7dae2`). Rien d'autre.
+- 2026-11-10 — **Essais rouges** (typecheck à 0 ; `npm ci` fait dans le conteneur). Écart dit : le 4e paramètre de `suggestMilestoneDates` et l'export `withDurationUnit` n'existent pas encore ; les essais passent par un type élargi (`as unknown as`) au lieu d'un `import()` dynamique, pour que le typecheck reste à 0.
+  - `sm33-durees-jours` (pur) : **6 rouges** (jours de travail : 1er décembre, 30 novembre sans férié, singulier et chaîne, compteur par étape, date prévue intacte, borne 2999) pour la bonne raison : le compteur est ignoré, la réponse est la date en jours du calendrier (ex. reçu `2026-11-22`, attendu `2026-12-01`). **4 verts à l'écriture, témoins** : le 11 novembre est férié d'office et le 2 est travaillé ; critère (1) sans compteur et avec compteur « calendrier » ou absent ; formules `add_days` et `days_between`.
+  - `sm33-durees-etapes` (API) : **5 rouges** (travail égal `addWorkdays`, fermeture/rythme de l'équipe, jours de Paul, rôle non tenu, date prévue puis suite en jours de travail), même raison ; **3 verts, témoins** : méthode sans unité, unité « calendar » écrite, version publiée inchangée.
+  - `sm33-ecran-unite` (écran) : **3 rouges** (choix absent, libellé, `withDurationUnit` absente) ; 1 vert témoin (aucune clé technique à l'écran).
+  - Mutations des témoins : à noter ci-dessous au moment du vert.
