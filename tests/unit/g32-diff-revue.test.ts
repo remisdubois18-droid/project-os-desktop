@@ -55,13 +55,13 @@ describe('g32 — « Ce qui change » ne compte que ce que l’auteur a changé'
       { key: 'sponsor', label: 'Commanditaire' },
     ];
     const roles = a.projectRoles as { key: string }[];
-    a.phases[0].exit.deciderRole = roles[0].key;
+    a.phases[0].exit.deciderRole = roles[0]!.key;
     const b = clone(a);
-    b.phases[0].exit.deciderRole = roles[1].key;
+    b.phases[0].exit.deciderRole = roles[1]!.key;
     const c = diffMethods(a as MethodDefinition, b as MethodDefinition);
     const p = c.changes.filter((x) => x.kind === 'point');
     expect(p).toHaveLength(1);
-    expect(p[0].details.join(' ')).toMatch(/décide/);
+    expect(p[0]!.details.join(' ')).toMatch(/décide/);
   });
 
   it('témoin : changer le libellé explicite d’une sortie reste un renommage', () => {
