@@ -95,6 +95,15 @@
 
 2026-11-10 — **Étape 0**. Départ `a41e8830` (`origin/claude/scr-integration`, D-193), branche `claude/sm-14-studio-points-validation`. Fiche écrite sur le code réel (cartographie ci-dessus) **avant tout code**. Choix de la session [P] : niveau par défaut d'un point neuf « Obligatoire » ; huit couleurs nommées de départ ; passages sur `entities.ts`, `access/service.ts`, `method-validation.ts` et `DraftEditor.tsx` (Demandes D1 à D4).
 
+2026-11-10 — **Étape 1, essais rouges** (commités avant tout code). Huit fichiers neufs (sept vitest, un e2e). Constatés rouges, chacun pour la bonne raison :
+- `sm14-points-domaine` (7 rouges sur 8), `sm14-edition-points` (13 sur 13) : les fonctions pures existent en **signature seulement** et lèvent « SM-14 : non implémenté » (écart dit comme SM-11 et SM-13 : `typecheck` reste à 0 erreur à ce commit, ce qu'un module absent ne permettrait pas) ; la vérification « document obligatoire sur un point pour information » rend aujourd'hui zéro problème (rouge d'assertion).
+- `sm14-ecrans-points` (10 sur 11) : `StepPoints` existe en signature et rend `null`, `MilestoneEditor` reçoit les deux props neuves sans les lire.
+- `sm14-points` (9 sur 10), `sm14-donner-reprendre` (4 sur 4), `sm14-confidentialite` (1 sur 1) : « Paramètres invalides » (`pointKey` inconnu du schéma strict), `core.0015` absente, `decider` et `points` absents de la vue.
+- `tests/e2e/sm14-points.spec.ts` : écrit ; rouge constaté à l'étape 2 (voir (h)).
+- **Verts à l'écriture, gardés comme témoins** : (a) les 19 méthodes, sorties et clôtures « obligatoires » avec leur réglage (`sm14-points-domaine`) — **mutation annulée** : niveau par défaut d'une sortie changé en « pour information » dans `interpretMethod` : le témoin rougit ; (b) S3 de SM-13, première partie (`sm14-modele-branche`, 19 méthodes de l'espace) — **mutation annulée** : `durationUnit ??= 'calendar'` écrit dans la définition à l'interprétation : les deux essais rougissent ; `git diff` de `method-reader.ts` revenu vide ; (c) « aucun “bloquant” » de `sm14-ecrans-points` (vide tant que l'écran rend `null`) et « sans décideur attendu : ligne d'avant » de `sm14-points` : mutations à écrire avec le code qui les rend non vides.
+- **Limites de SM-13 (L2)** : `sm13-edition-garde-v2` (`it.fails`) et `sm13-ecrans-v2` (`it.fails`) restent en l'état ; ils sont retournés en `it` **dans le commit du correctif** (g)/(h) (un `it.fails` qui passe échoue).
+- **Conséquence relevée avant le code** : `tests/integration/sm13-cycle-v2.test.ts`, `sm13-deux-postes`, `sm13-fichier-projet` et `tests/e2e/sm13-methode-v2.spec.ts` décident la **sortie** d'une étape d'une méthode v2 qui porte un point « obligatoire » non décidé (`pt_revue`) : avec ce lot, ce passage est refusé. Ces assertions seront rendues fausses ; chacune est relevée **ici**, avant sa retouche (décider d'abord le point).
+
 ## Limites prévues
 
 - **Rien ne sera vu par une personne, rien essayé sous Windows.**

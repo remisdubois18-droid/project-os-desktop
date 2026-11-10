@@ -2,11 +2,12 @@
  * Évaluation des prérequis de jalon (UC-20) et de clôture (UC-22), en logique pure.
  * Le résultat explique chaque prérequis et cite les objets qui l'empêchent : jamais de blocage muet.
  */
-import type { CheckResult, FieldValues, Item, PhaseStatus } from '../contracts/entities';
+import type { CheckResult, FieldValues, Item, MilestoneDecisionKind, PhaseStatus } from '../contracts/entities';
 import type { MethodDefinition, MilestoneDef, PhaseCheck } from '../contracts/method';
 import { evaluateCondition, type ConditionSubject } from './conditions';
 import { addDays, formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findType, findWorkflow } from './method-model';
+import type { PointModel } from './method-reader';
 
 export interface CheckContext {
   def: MethodDefinition;
@@ -166,4 +167,41 @@ export function suggestMilestoneDates(def: MethodDefinition, phases: readonly Ph
           : null;
   });
   return out;
+}
+
+/* ------------------------------------------------ Points de validation (SM-14, D-139 Q-VALIDATIONS) */
+
+/** État d'un point d'étape : sa dernière décision, ou « non décidé ». */
+export type PointState = 'undecided' | 'approved' | 'approved_with_reserves' | 'refused' | 'derogated';
+
+/** Ce que l'état d'un point demande d'une décision (seuls `pointKey` et `kind` sont lus). */
+export interface PointDecisionLike {
+  pointKey?: string | null;
+  kind: MilestoneDecisionKind;
+}
+
+/** Dernière décision d'un point (`decisions` : la plus récente d'abord, comme `PhaseService.decisions`). */
+export function pointState(_decisions: readonly PointDecisionLike[], _pointKey: string): PointState {
+  throw new Error('SM-14 : non implémenté');
+}
+
+/** Un point satisfait le passage : validé, validé avec réserves ou passé par exception justifiée (« refusé » ne le satisfait pas). */
+export function isPointSatisfied(_state: PointState): boolean {
+  throw new Error('SM-14 : non implémenté');
+}
+
+/** Points « obligatoires » de l'étape qui s'appliquent et ne sont pas satisfaits : ce qui empêche la sortie. */
+export function missingRequiredPoints(_points: readonly PointModel[], _decisions: readonly PointDecisionLike[]): PointModel[] {
+  throw new Error('SM-14 : non implémenté');
+}
+
+export interface PointEvaluation {
+  checks: CheckResult[];
+  /** « Validé » possible sans exception : toujours vrai pour un point « pour information » (il n'arrête rien). */
+  canApprove: boolean;
+}
+
+/** Prérequis d'un point évalués comme ceux d'une sortie ; seuls ceux d'un point « obligatoire » empêchent de le valider. */
+export function evaluatePoint(_point: PointModel, _ctx: CheckContext): PointEvaluation {
+  throw new Error('SM-14 : non implémenté');
 }
