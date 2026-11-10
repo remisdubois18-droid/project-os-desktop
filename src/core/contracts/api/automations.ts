@@ -61,6 +61,7 @@ export interface DueRepeatRecord {
   /** La carte qui porte la répétition en ce moment (la dernière occurrence, propre). */
   cardId: string;
   viewKey: string;
+  /** `day`, `week`, `month` : jours du calendrier ; `workday` (CAL-l) : tous les N jours de travail, comptés avec les jours de la personne de la carte créée, sinon de l'équipe. */
   unit: RepeatUnit;
   every: number;
   anchorDay: number;
@@ -92,6 +93,7 @@ export interface CardRepeatRecord {
   templateId: string;
   /** Colonne où ranger la carte ; `''` : la colonne qui reçoit les cartes nouvelles. */
   column: string;
+  /** `day`, `week`, `month` : jours du calendrier ; `workday` (CAL-l) : tous les N jours de travail, la date suivante venant N jours de travail après la précédente. */
   unit: RepeatUnit;
   every: number;
   /** Première date (AAAA-MM-JJ). */
@@ -174,8 +176,13 @@ export const automationParams = {
   'automation.setDueRepeat': z.strictObject({
     projectId: idSchema,
     itemId: replayIdSchema,
-    rule: z.strictObject({ unit: z.enum(['day', 'week', 'month']), every: z.number().int().min(1).max(365), anchorDay: z.number().int().min(1).max(31) }).nullable(),
+    rule: z.strictObject({ unit: z.enum(['day', 'workday', 'week', 'month']), every: z.number().int().min(1).max(365), anchorDay: z.number().int().min(1).max(31) }).nullable(),
     paused: z.boolean().optional(),
+    /**
+     * CAL-l (D-184 QL-3) : marque d'un changement explicite de la façon de compter (geste « Changer la façon de compter… »). Absente : opération ordinaire, qui ne
+     * peut pas changer de façon de compter une série en service (refusée à l'origine et au point). L'échéance de la carte ne bouge pas.
+     */
+    modeChange: z.literal(true).optional(),
   }),
   /**
    * T11c : créer ou modifier une carte qui se répète (valeurs absolues). `column` vide : la colonne des cartes nouvelles. Le modèle et la colonne sont
@@ -187,11 +194,16 @@ export const automationParams = {
     viewKey,
     templateId: replayIdSchema,
     column: z.union([z.literal(''), replayIdSchema]),
-    unit: z.enum(['day', 'week', 'month']),
+    unit: z.enum(['day', 'workday', 'week', 'month']),
     every: z.number().int().min(1).max(365),
     firstOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide.'),
     dueOffset: z.number().int().min(0).max(365).nullable(),
     paused: z.boolean().optional(),
+    /**
+     * CAL-l (D-184 QL-3) : jour du geste « Changer la façon de compter… » (AAAA-MM-JJ), marque d'un changement explicite ; `firstOn` est alors la prochaine date
+     * (la dernière carte faite n'est pas touchée). Absent : opération ordinaire, qui ne change pas la façon de compter d'une répétition existante.
+     */
+    modeChangeOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide.').optional(),
   }),
   'automation.archiveRepeat': z.strictObject({ projectId: idSchema, id: replayIdSchema }),
   'automation.restoreRepeat': z.strictObject({ projectId: idSchema, id: replayIdSchema }),

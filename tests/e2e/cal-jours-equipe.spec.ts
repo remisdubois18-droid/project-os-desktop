@@ -47,7 +47,7 @@ test('équipe : l’Administrateur règle la semaine, une fermeture et un féri�
   await open(page);
   const team = page.getByTestId('workdays-team');
   await expect(team.getByTestId('workdays-team-phrase')).toHaveText(
-    'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours » restent comptées en jours du calendrier, en attendant une décision.',
+    'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.',
   );
   await expect(team.getByTestId('workdays-team-default')).toContainText('lundi au vendredi');
   // Au clavier : samedi travaillé (focus rendu, Espace), une fermeture, un férié retiré pour l'année choisie.

@@ -35,6 +35,7 @@ import type {
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
 import { findType, stateCategory } from '../domain/method-model';
+import { DEPARTURE_DAYS } from '../domain/workday-words';
 import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
 import { createWorkCalendar, MAX_DATE, MIN_DATE, workWeightBetween, type WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from './format';
@@ -245,7 +246,7 @@ export function workloadDaysLabel(days: WorkloadDays): string {
     case 'team':
       return 'jours de l’équipe';
     case 'default':
-      return 'lundi à vendredi (jours de départ)';
+      return DEPARTURE_DAYS;
     default:
       return 'jours du calendrier (jours de travail non lus)';
   }
@@ -283,7 +284,9 @@ export function workloadFallbackText(count: number): string | null {
 
 /** Phrases communes aux deux onglets : les jours qui servent, et la capacité de la période. */
 export const WORKLOAD_DAYS_TEXT =
-  'Les jours de travail d’une ressource sont ceux de la personne de même nom, sinon ceux de l’équipe, sinon lundi à vendredi ; les jours fermés de l’équipe et les jours fériés valent pour tous, sauf jour noté travaillé.';
+  'Les jours de travail d’une ressource sont ceux de la personne de même nom, sinon ceux de l’équipe, sinon ' +
+  DEPARTURE_DAYS +
+  ' ; les jours fermés de l’équipe et les jours fériés valent pour tous, sauf jour noté travaillé.';
 export const WORKLOAD_CAPACITY_TEXT =
   'La capacité saisie vaut pour une période pleine : elle est réduite des jours non travaillés de la ressource (jours notés, fermetures de l’équipe, jours fériés), à 0 pour une période sans aucun jour de travail, et jamais au-dessus de la capacité saisie ; le rythme habituel (temps partiel, après-midi) définit la période pleine et ne la réduit pas.';
 

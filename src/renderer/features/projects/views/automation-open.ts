@@ -14,12 +14,14 @@ import type { CardRepeatRecord, RunRecord } from '../../../../core/contracts/api
 import type { Item } from '../../../../core/contracts/entities';
 import { dueKeyOf } from '../../../../core/domain/automation-dates';
 import { OPEN_MAX_CARDS_CREATED } from '../../../../core/domain/automation-limits';
-import { dueOfOccurrence, planOpening, readRepeat, type CardRepeatRule } from '../../../../core/domain/automation-repeat';
+import { dueOfOccurrence, planOpening, planWorkdayOpening, readRepeat, templateAssigneeOf, type CardRepeatRule } from '../../../../core/domain/automation-repeat';
 import { serializeEffects, type EffectCard } from '../../../../core/domain/automation-steps';
+import { dueUnreadFor } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
+import { isWorkday } from '../../../../core/domain/workdays';
 import { LENT_REASON, assigneeOf, type ButtonContext } from './automation-run';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
-import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, BLOCK_RIGHT, REPEAT_NA_COLUMN, REPEAT_NA_MODEL } from './automation-repeat-messages';
+import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, BLOCK_RIGHT, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard, unreadPeopleCard } from './automation-repeat-messages';
 
 export type OpenCall = CopyCall;
 
@@ -48,6 +50,8 @@ export interface OpenCreated {
   dueDays?: { origin: string; nonWorkday: boolean };
   /** Ce qui manque à la carte (étiquette retrouvée par nom, case, échéance) : la carte est créée mais incomplète. */
   incomplete: string | null;
+  /** CAL-l : répétition « tous les N jours de travail » — d'où viennent les jours comptés pour la date, et si elle tombe un jour non travaillé. Facultatif. */
+  counted?: { origin: string; nonWorkday: boolean };
 }
 
 export interface OpenMissed {
@@ -61,6 +65,8 @@ export interface OpenNotApplicable {
   repeatId: string;
   title: string;
   why: string;
+  /** CAL-l : la phrase est entière (elle nomme déjà la carte) ; le bandeau n'y ajoute pas le titre entre parenthèses. */
+  said?: true;
 }
 
 export interface OpenResult {
@@ -92,6 +98,24 @@ export interface PlannedRepeat {
   older: number;
   /** `null` : la répétition est applicable ; sinon la phrase « Pas applicable : … » (rien n'est écrit pour elle). */
   notApplicable: string | null;
+  /** CAL-l : la phrase de `notApplicable` est entière (jours de travail non lus, compte qui ne lit pas les jours de la personne). */
+  notApplicableSaid?: true;
+  /** Relance 2 de CAL-l (Q2) : les jours de travail ne sont pas lus (compte qui ne lit pas ceux de la personne, ou jours illisibles) — QL-4 : rien n'est calculé ni créé. Distinct de `notApplicableSaid` (une raison de calcul du plan relu, bornes ou aucune date due, ne le pose pas). */
+  daysUnread?: true;
+  /** CAL-l : répétition « tous les N jours de travail » — origine des jours et première date un jour non travaillé. */
+  counted?: { origin: string; nonWorkday: boolean };
+}
+
+const isActive = (r: CardRepeatRecord): boolean => r.archivedAt === null && !r.paused && r.readable;
+
+/** Une répétition en service, lisible, « jours de travail » : l'ouverture lit les jours **avant** le plan (le plan en dépend). */
+export function needsDaysBeforePlan(repeats: readonly CardRepeatRecord[]): boolean {
+  return repeats.some((r) => isActive(r) && r.unit === 'workday');
+}
+
+/** « Créer aussi les cartes manquées » lit les jours si l'une des répétitions demandées compte en jours de travail ou pose une échéance « N jours après ». */
+export function needsDaysForMissed(repeats: readonly CardRepeatRecord[], missed: readonly { repeatId: string }[]): boolean {
+  return repeats.some((r) => missed.some((m) => m.repeatId === r.id) && (r.unit === 'workday' || r.dueOffset !== null));
 }
 
 /** Calcul pur de ce que ferait l'ouverture (rien n'est écrit). Les répétitions en pause, mises de côté ou illisibles ne comptent pas. */
@@ -101,12 +125,48 @@ export function planOpenings(ctx: ButtonContext, repeats: readonly CardRepeatRec
     if (repeat.archivedAt !== null || repeat.paused || !repeat.readable || repeat.viewKey !== ctx.viewKey) continue;
     const rule = readRepeat(repeat.unit, repeat.every, repeat.firstOn, repeat.dueOffset);
     if (!rule) continue;
-    const plan = planOpening(rule, repeat.lastOn, today);
-    if (plan.due === null) continue;
     const template = ctx.templates.find((t) => t.id === repeat.templateId);
+    let plan: { due: string | null; missed: string[]; older: number };
+    let counted: PlannedRepeat['counted'];
+    let said: string | null = null;
+    if (rule.unit === 'workday') {
+      // CAL-l : les jours de la personne responsable de la carte créée (modèle, sinon valeur par défaut du champ), sinon l'équipe ; un compte qui ne lit pas ses jours ne calcule rien.
+      if (rule.firstOn > today) continue;
+      const who = template ? templateAssigneeOf(ctx.def, template.typeKey, template.fields) : null;
+      const title = template?.title ?? '';
+      let found: ReturnType<NonNullable<ButtonContext['dueDays']>> | null = null;
+      try {
+        found = ctx.dueDays ? ctx.dueDays(who) : null;
+      } catch {
+        found = null;
+      }
+      let unread = false;
+      if (found === null || !found.ok) {
+        unread = true;
+        said = who !== null && found !== null && !found.ok && found.why === dueUnreadFor(who) ? unreadPeopleCard(title, who) : unreadDaysCard(title);
+        plan = { due: null, missed: [], older: 0 };
+      } else {
+        const wp = planWorkdayOpening(rule, found.calendar, repeat.lastOn, today);
+        if (!wp.ok) {
+          said = cardNotMade(title, wp.why);
+          plan = { due: null, missed: [], older: 0 };
+        } else {
+          plan = wp;
+          if (wp.due === null) continue;
+          counted = { origin: found.origin, nonWorkday: wp.dueOff };
+        }
+      }
+      if (said !== null) {
+        out.push({ repeat, rule, title, due: null, missed: [], older: 0, notApplicable: said, notApplicableSaid: true, ...(unread ? { daysUnread: true as const } : {}) });
+        continue;
+      }
+    } else {
+      plan = planOpening(rule, repeat.lastOn, today);
+      if (plan.due === null) continue;
+    }
     const column = repeat.column === '' ? null : ctx.columns.find((c) => c.id === repeat.column);
     const notApplicable = !template || !template.usable || template.archivedAt !== null ? REPEAT_NA_MODEL : repeat.column !== '' && (!column || column.archived) ? REPEAT_NA_COLUMN : ctx.intakeId === null && repeat.column === '' ? REPEAT_NA_COLUMN : null;
-    out.push({ repeat, rule, title: template?.title ?? '', due: plan.due, missed: plan.missed, older: plan.older, notApplicable });
+    out.push({ repeat, rule, title: template?.title ?? '', due: plan.due, missed: plan.missed, older: plan.older, notApplicable, ...(counted ? { counted } : {}) });
   }
   return out.sort((a, b) => (a.repeat.id < b.repeat.id ? -1 : a.repeat.id > b.repeat.id ? 1 : 0));
 }
@@ -177,7 +237,17 @@ async function createOccurrence(
     fail(f?.message ?? 'La carte n’a pas pu être créée.', f?.reason ?? null);
     return null;
   }
-  return { repeatId: p.repeat.id, date, item, run: finished, due, ...(dueDays ? { dueDays } : {}), incomplete: problems.length > 0 ? problems.join(' ; ') : null };
+  // CAL-l : une carte « jours de travail » dit la date comptée et l'origine des jours (la première date peut tomber un jour non travaillé).
+  let counted: OpenCreated['counted'];
+  if (p.rule.unit === 'workday' && ctx.dueDays) {
+    try {
+      const found = ctx.dueDays(templateAssigneeOf(ctx.def, template.typeKey, template.fields));
+      if (found.ok) counted = { origin: found.origin, nonWorkday: !isWorkday(found.calendar, date) };
+    } catch {
+      counted = undefined;
+    }
+  }
+  return { repeatId: p.repeat.id, date, item, run: finished, due, ...(dueDays ? { dueDays } : {}), ...(counted ? { counted } : {}), incomplete: problems.length > 0 ? problems.join(' ; ') : null };
 }
 
 /**
@@ -220,7 +290,7 @@ export async function runOpening(call: OpenCall, a: OpenArgs): Promise<OpenResul
   const planned = planOpenings(a.ctx, a.repeats, a.today);
   for (const p of planned) {
     if (p.notApplicable) {
-      out.notApplicable.push({ repeatId: p.repeat.id, title: p.title || '—', why: p.notApplicable });
+      out.notApplicable.push({ repeatId: p.repeat.id, title: p.title || '—', why: p.notApplicable, ...(p.notApplicableSaid ? { said: true as const } : {}) });
       continue;
     }
     if (out.stopped) break;
@@ -259,7 +329,15 @@ export async function createMissed(call: OpenCall, a: OpenArgs & { missed: reado
       continue;
     }
     const p: PlannedRepeat = base ?? { repeat, rule, title: template!.title, due: null, missed: [], older: 0, notApplicable: null };
-    for (const date of m.dates) {
+    // CAL-l (RC1-5) : la répétition relue peut avoir une nouvelle première date (façon de compter changée depuis l'ouverture) : aucune date d'avant n'est envoyée.
+    const dates = m.dates.filter((d) => d >= repeat.firstOn);
+    if (dates.length < m.dates.length) out.notApplicable.push({ repeatId: repeat.id, title: template!.title, why: REPEAT_NA_CHANGED });
+    // Une répétition « jours de travail » sans jours lus, ou d'une personne que ce compte ne lit pas : rien n'est envoyé ici non plus, et c'est dit avec la phrase du plan relu (QL-4 : « il ne la crée pas, il le dit »). Une raison de calcul du plan relu (bornes, aucune date due) ne la saute pas : le serveur juge chaque date.
+    if (rule.unit === 'workday' && (base?.daysUnread || !a.ctx.dueDays)) {
+      out.notApplicable.push({ repeatId: repeat.id, title: template!.title, why: base?.daysUnread && base.notApplicable ? base.notApplicable : unreadDaysCard(template!.title), said: true });
+      continue;
+    }
+    for (const date of dates) {
       if (out.stopped) break;
       if (out.created.length >= OPEN_MAX_CARDS_CREATED) {
         out.over += 1;
