@@ -6,7 +6,8 @@
 import { z } from 'zod';
 import type { RiskTypeConfig, RisksConfig, RisksConfigState } from '../contracts/api/risks';
 import type { Issue } from '../contracts/errors';
-import { KEY_PATTERN, MethodDefinitionSchema, type FieldDef, type FieldType, type MethodDefinition } from '../contracts/method';
+import { KEY_PATTERN, type FieldDef, type FieldType, type MethodDefinition } from '../contracts/method';
+import { readDeclared } from '../domain/method-reader';
 import { TRAIT_LABELS } from '../domain/method-model';
 
 export const RISKS_MODULE_ID = 'risks';
@@ -111,9 +112,10 @@ export function validateRisksConfig(block: unknown, def?: MethodDefinition): { c
 /** Variante pour l'API : la définition fournie est d'abord validée structurellement. */
 export function validateRisksBlock(block: unknown, definition?: unknown): Issue[] {
   if (definition === undefined) return validateRisksConfig(block).issues;
-  const parsed = MethodDefinitionSchema.safeParse(definition);
-  if (!parsed.success) return [{ path: 'definition', message: 'La définition de méthode fournie est invalide.' }];
-  return validateRisksConfig(block, parsed.data).issues;
+  // Lecteur (SM-13) : la définition est jugée telle qu'elle se déclare (format 1 ou 2).
+  const read = readDeclared(definition);
+  if (!read.ok) return [{ path: 'definition', message: 'La définition de méthode fournie est invalide.' }];
+  return validateRisksConfig(block, read.definition).issues;
 }
 
 /** Configuration effective pour une méthode. */
