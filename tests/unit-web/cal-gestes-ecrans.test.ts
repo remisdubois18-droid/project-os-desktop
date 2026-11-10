@@ -43,7 +43,7 @@ describe('CAL-f — choix des jours d’une carte (Q1 : la personne, sinon l’�
     expect(paul.ok && paul.calendar.weeks.length).toBeGreaterThan(0);
     for (const who of [null, '', '  ', 'Léa']) {
       const r = days(who);
-      expect(r.ok && r.origin, String(who)).toBe('jours de l’équipe');
+      expect(r.ok && r.origin, String(who)).toBe('lundi à vendredi hors fériés, jours de départ');
     }
   });
   it('le nom se compare comme partout (espaces de bord retirés) ; la personne à compte l’emporte', () => {
@@ -55,13 +55,13 @@ describe('CAL-f — choix des jours d’une carte (Q1 : la personne, sinon l’�
     const own = days('Camille');
     expect(own.ok && own.origin).toBe('jours de Camille');
     const team = days(null);
-    expect(team.ok && team.origin).toBe('jours de l’équipe');
+    expect(team.ok && team.origin).toBe('lundi à vendredi hors fériés, jours de départ');
     expect(days('Paul')).toEqual({ ok: false, why: 'les jours de travail de Paul ne se lisent pas depuis ce compte' });
   });
   it('compte limité sans jours notés pour lui-même : ses jours sont ceux de l’équipe (il se lit lui-même), pas « non lus »', () => {
     const days = dueDaysFrom({ calendars: calendars([]), readsPeople: false, me: 'Camille' }, TODAY);
     const r = days('Camille');
-    expect(r.ok && r.origin).toBe('jours de l’équipe');
+    expect(r.ok && r.origin).toBe('lundi à vendredi hors fériés, jours de départ');
     expect(days('Paul').ok).toBe(false);
   });
   it('jours non lus (refus, échec) : rien n’est deviné, aucune exception', () => {
@@ -114,21 +114,24 @@ describe('CAL-f — les mots (jours de travail) et la phrase de transition', () 
     expect(R.dueText(1)).toBe('Échéance de la carte créée : 1 jour de travail après');
     expect(REPEAT_OFFSET_MESSAGE).toBe('L’échéance de la carte créée va de 0 à 365 jours de travail après la date, ou aucune.');
   });
-  it('la fenêtre des répétitions dit que les dates restent en jours du calendrier', () => {
-    expect(R.REPEATS_HELP).toContain('Les dates des répétitions restent comptées en jours du calendrier ; l’échéance « N jours après » compte les jours de travail.');
+  it('la fenêtre des répétitions dit la cadence en jours de travail, ce qui reste en jours du calendrier, et que l’échéance « N jours après » compte les jours de travail (CAL-l)', () => {
+    expect(R.REPEATS_HELP).toContain('« tous les N jours, semaines ou mois » reste en jours du calendrier.');
+    expect(R.REPEATS_HELP).toContain('L’échéance « N jours après » compte les jours de travail.');
+    expect(R.REPEATS_HELP).not.toContain('Les dates des répétitions restent comptées en jours du calendrier');
   });
   it('les écrans des jours de travail ajoutent les boutons d’échéance', () => {
-    // CAL-j, Demande J2 (à l'intégration) : l'échéance des prêts compte ces jours ; les répétitions « tous les N jours » restent en jours du calendrier (F2 ouverte).
+    // CAL-l (D-183 (1), D-184 QL-3) : les répétitions « tous les N jours de travail » comptent ces jours ; les autres (dont les existantes, tant qu'on ne change pas leur façon de compter) restent en jours du calendrier.
     expect(TEAM_PHRASE).toBe(
-      'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours » restent comptées en jours du calendrier, en attendant une décision.',
+      'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.',
     );
-    expect(ONLY_RECORDED_NOTE).toContain('seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance');
+    expect(ONLY_RECORDED_NOTE).toContain('seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance et les répétitions « tous les N jours de travail » (pour les cartes et les éléments dont vous êtes le responsable)');
     // CAL-h, à l'intégration : le planning compte ces jours (les barres dont la personne est responsable).
     expect(ONLY_RECORDED_NOTE).toContain('la charge (dont vous êtes la ressource) et le planning (les barres dont vous êtes le responsable)');
     expect(ONLY_RECORDED_NOTE).not.toContain('le planning et les autres alertes ne les utilisent pas encore');
     // CAL-j, Demande J2 : plus aucun lot prévu (seule F2 reste ouverte) ; l'échéance d'un prêt ne compte jamais les jours d'une personne (Q1 (1)) : elle n'est pas citée.
     expect(ONLY_RECORDED_NOTE).not.toContain('Les prochaines livraisons');
-    expect(ONLY_RECORDED_NOTE).toContain('les autres alertes ne les utilisent pas, et les répétitions « tous les N jours » restent comptées en jours du calendrier, en attendant une décision.');
+    expect(ONLY_RECORDED_NOTE).toContain('les autres alertes ne les utilisent pas, et les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois » restent comptées en jours du calendrier.');
+    expect(ONLY_RECORDED_NOTE).not.toContain('en attendant une décision');
     expect(ONLY_RECORDED_NOTE).not.toMatch(/prêt/);
   });
 });
@@ -180,7 +183,7 @@ describe('CAL-f relance 1 — point (b) : lecture des jours de travail (`loadDue
     const days = await read({ people: 'no' });
     expect(days('Paul')).toEqual({ ok: false, why: 'les jours de travail de Paul ne se lisent pas depuis ce compte' });
     const team = days(null);
-    expect(team.ok && team.origin).toBe('jours de l’équipe');
+    expect(team.ok && team.origin).toBe('lundi à vendredi hors fériés, jours de départ');
   });
   it('décision « workcal.people » = oui : les jours de Paul', async () => {
     const paul = (await read({ people: 'yes' }))('Paul');

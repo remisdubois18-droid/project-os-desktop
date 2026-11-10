@@ -113,6 +113,8 @@ async function give(page: Page, label: string, name: string, until: string, toda
   await tabUntilFocused(page, page.getByRole('button', { name: 'Voir ce qui voyage' }));
   await page.keyboard.press('Enter');
   await expect(page.locator('#relay-give-preview')).toContainText(`Ce qui voyage avec « ${name} »`);
+  // Le produit pose le focus sur l’aperçu un instant après l’avoir affiché : le parcours au clavier part de l’aperçu, une fois ce focus posé.
+  await expect(page.locator('#relay-give-preview')).toBeFocused();
   await tabUntilFocused(page, page.getByRole('button', { name: 'Donner le projet' }));
   await page.keyboard.press('Enter');
   await confirmNameThenResult(page, '#relay-give-result', `Le projet « ${name} » est donné à Marie jusqu’au ${frDay(until)}`);

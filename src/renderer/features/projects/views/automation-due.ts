@@ -14,8 +14,9 @@
  */
 import type { AutomationState, RunRecord } from '../../../../core/contracts/api/automations';
 import type { Item } from '../../../../core/contracts/entities';
-import { advanceDates, dueKeyOf, startKeyOf, type RepeatRule } from '../../../../core/domain/automation-dates';
-import { serializeEffects, type RunEffects } from '../../../../core/domain/automation-steps';
+import { advanceDates, advanceWorkdayDates, dueKeyOf, startKeyOf, type RepeatRule } from '../../../../core/domain/automation-dates';
+import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
+import { DUE_DAYS_UNREAD, serializeEffects, type RunEffects } from '../../../../core/domain/automation-steps';
 import type { BoardState } from '../../../../core/contracts/api/boards';
 import { findType } from '../../../../core/domain/method-model';
 import { LENT_REASON, type ButtonContext, type RunRights } from './automation-run';
@@ -49,6 +50,8 @@ export interface DueRunResult {
   nextDue: string | null;
   /** Périodes passées sautées (on était en retard de plusieurs périodes). */
   skipped: number;
+  /** CAL-l : échéance « tous les N jours de travail » — d'où viennent les jours comptés. Absent pour les autres cadences. */
+  counted?: { origin: string };
   /** `true` : l'occurrence est rangée dans les mois précédents. */
   archived: boolean;
   failures: DueFailure[];
@@ -74,15 +77,38 @@ export interface DueArgs {
   rights: DueRights;
 }
 
+/** Relance 1, R4 : une raison de refus se termine par un point final (les raisons qui en ont déjà un restent telles quelles). */
+const ended = (why: string): string => (/[.!?…»]$/.test(why) ? why : `${why}.`);
+
 /** Calcul pur de ce que ferait l'avance (sans rien écrire) : la date suivante, ou la phrase qui dit pourquoi pas. */
-export function planDue(ctx: ButtonContext, item: Item, rule: RepeatRule, today: string): { ok: true; due: string; start: string | null; skipped: number; dueKey: string; startKey: string | null } | { ok: false; why: string } {
+export function planDue(
+  ctx: ButtonContext,
+  item: Item,
+  rule: RepeatRule,
+  today: string,
+): { ok: true; due: string; start: string | null; skipped: number; dueKey: string; startKey: string | null; counted?: { origin: string } } | { ok: false; why: string } {
   const type = findType(ctx.def, item.typeKey);
   const dueKey = dueKeyOf(type);
   const startKey = startKeyOf(type);
   const due = dueKey && typeof item.fields[dueKey] === 'string' ? (item.fields[dueKey] as string) : null;
   const start = startKey && typeof item.fields[startKey] === 'string' ? (item.fields[startKey] as string) : null;
-  const next = advanceDates(rule, due, start, today);
   if (!type || type.workflow || !dueKey) return { ok: false, why: DUE_NOT_ON_BOARD };
+  if (rule.unit === 'workday') {
+    // CAL-l (D-184 QL-1) : les jours de la personne responsable de la carte **créée** (valeur de la carte, sinon valeur par défaut du champ), sinon l'équipe ; jamais deviné.
+    if (due === null) return { ok: false, why: DUE_NO_DATE };
+    if (!ctx.dueDays) return { ok: false, why: ended(DUE_DAYS_UNREAD) };
+    let found: ReturnType<NonNullable<ButtonContext['dueDays']>>;
+    try {
+      found = ctx.dueDays(templateAssigneeOf(ctx.def, item.typeKey, item.fields));
+    } catch {
+      return { ok: false, why: ended(DUE_DAYS_UNREAD) };
+    }
+    if (!found.ok) return { ok: false, why: ended(found.why) };
+    const adv = advanceWorkdayDates(found.calendar, rule.every, due, start, today);
+    if (!adv.ok) return { ok: false, why: adv.why };
+    return { ok: true, due: adv.due, start: adv.start, skipped: adv.skipped, dueKey, startKey, counted: { origin: found.origin } };
+  }
+  const next = advanceDates(rule, due, start, today);
   if (!next) return { ok: false, why: DUE_NO_DATE };
   return { ok: true, due: next.due, start: next.start, skipped: next.skipped, dueKey, startKey };
 }
@@ -97,6 +123,7 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
   const result = empty(null);
   result.nextDue = plan.due;
   result.skipped = plan.skipped;
+  if (plan.counted) result.counted = plan.counted;
 
   // (b) Réclamer l'exécution : refusée si la clé existe déjà (« déjà avancé »), si la répétition est en pause, la carte n'est plus cochée…
   let run: RunRecord;
