@@ -60,11 +60,11 @@ describe('CAL-j — chez celui qui prête : les jours de l’équipe de son post
     }
   });
 
-  it('Paul sans réglage : lundi 10 → « En retard de 1 jour de travail (lundi à vendredi, jours de départ) » [rouge attendu]', async () => {
+  it('Paul sans réglage : lundi 10 → « En retard de 1 jour de travail (lundi à vendredi hors fériés, jours de départ) » [rouge attendu]', async () => {
     kit = await relayKit({ start: '2026-08-03T09:00:00.000Z' });
     await lend();
     at('2026-08-10');
-    expect((await dueOf(kit.paul, 'gave')).text).toBe('En retard de 1 jour de travail (lundi à vendredi, jours de départ)');
+    expect((await dueOf(kit.paul, 'gave')).text).toBe('En retard de 1 jour de travail (lundi à vendredi hors fériés, jours de départ)');
   });
 
   it('Alsace-Moselle : fin mardi 2030-12-24, vu le vendredi 27 → 1 chez Paul, 1 chez Marie avec la copie ; 2 avec les seuls jours de Marie [rouge attendu]', async () => {
