@@ -40,14 +40,19 @@ function candidates(check: Extract<PhaseCheck, { typeKeys: string[] }>, ctx: Che
  * (jamais sérialisé, jamais gardé avec une décision, absent des contrats) : la clé est le résultat lui-même.
  */
 export interface CheckCoverage {
-  kind: 'all_items' | 'min_items';
+  /** `deliverables` (SM-17) : documents attendus, comptés par document (`docs`), jamais par élément. */
+  kind: 'all_items' | 'min_items' | 'deliverables';
   /** Tous les éléments concernés, et ceux qui satisfont la condition. */
   ids: string[];
   matchingIds: string[];
   min: number;
+  /** `deliverables` seulement : pour chaque document obligatoire, les éléments qui le fournissent. */
+  docs?: { matchingIds: string[] }[];
 }
 const coverage = new WeakMap<object, CheckCoverage>();
 export const checkCoverage = (result: object): CheckCoverage | undefined => coverage.get(result);
+/** Déclare la couverture d'un résultat calculé hors de ce fichier (SM-17 : documents attendus). */
+export const setCheckCoverage = (result: object, cov: CheckCoverage): void => void coverage.set(result, cov);
 
 export const INCOMPLETE_CHECK = 'Vérification incomplète : votre compte ne lit pas tous les éléments concernés.';
 
@@ -55,13 +60,18 @@ export const INCOMPLETE_CHECK = 'Vérification incomplète : votre compte ne lit
 export function partialCheckDetail(cov: CheckCoverage, readable: ReadonlySet<string>): string {
   const total = cov.ids.filter((id) => readable.has(id)).length;
   if (total === 0) return INCOMPLETE_CHECK;
+  if (cov.kind === 'deliverables') {
+    const docs = cov.docs ?? [];
+    const provided = docs.filter((d) => d.matchingIds.some((id) => readable.has(id))).length;
+    return `${provided} sur ${docs.length} ${docs.length > 1 ? 'fournis' : 'fourni'}. ${INCOMPLETE_CHECK}`;
+  }
   const matching = cov.matchingIds.filter((id) => readable.has(id)).length;
   const text = cov.kind === 'all_items' ? `${matching} sur ${total} conforme(s).` : `${matching} élément(s) pour ${cov.min} attendu(s).`;
   return `${text} ${INCOMPLETE_CHECK}`;
 }
 
 /** Texte enregistré d'un contrôle d'éléments (décision de jalon) : sans la liste couverte, aucun nombre n'est sûr. */
-const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|\d+ sur \d+ conforme\(s\)\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.)$/u;
+const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|\d+ sur \d+ conforme\(s\)\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.|\d+ sur \d+ fournis?\.( Manquants? : .*)?)$/u;
 export const isItemCheckDetail = (detail: string): boolean => ITEM_CHECK_TEXT.test(detail);
 
 const brief = (i: Item) => ({ id: i.id, ref: i.ref, title: i.title });

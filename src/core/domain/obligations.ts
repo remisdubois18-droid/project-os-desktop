@@ -1,13 +1,13 @@
 /**
  * Documents attendus d'une méthode (SM-17, UC-20, UC-22 ; D-139 Q-FOURNI, ARB-I-09) : fonctions pures, sans React ni client d'API.
  * Les obligations se **calculent** depuis le modèle interprété et les éléments du projet ; rien n'en est stocké (ARB-R-05).
- *
- * Étape 1 (essais rouges) : signatures seulement.
  */
 import type { CheckResult, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { Deliverable } from '../contracts/method-v2';
+import { findState, findWorkflow } from './method-model';
 import type { MethodModel } from './method-reader';
+import { setCheckCoverage } from './phases';
 
 /** Où un document est contrôlé : un point de validation, la sortie de l'étape, la clôture, ou un simple rappel (étape sans point). */
 export interface Checkpoint {
@@ -35,23 +35,86 @@ export interface DeliverableStatus {
 
 export const DELIVERABLES_CHECK_MESSAGE = 'Documents obligatoires fournis';
 
-const todo = (): never => {
-  throw new Error('SM-17 : non implémenté');
-};
+/** Où se contrôle un document (ARB-I-08, plan SM-17) : point cité, sinon sortie de l'étape, ou clôture si `phase` vaut `null`. */
+function checkpointOf(model: MethodModel, d: Deliverable): Checkpoint {
+  if (d.phase === null) return { kind: 'closure', phaseKey: null, pointId: null };
+  const step = model.phases.find((p) => p.key === d.phase);
+  if (!step) return { kind: 'reminder', phaseKey: d.phase, pointId: null };
+  if (d.point !== undefined) {
+    if (step.points.some((p) => p.id === d.point)) return { kind: 'point', phaseKey: step.key, pointId: d.point };
+    if (step.exit?.id != null && step.exit.id === d.point) return { kind: 'exit', phaseKey: step.key, pointId: null };
+  }
+  // [P] Une étape sans sortie ni point n'a rien qui contrôle : simple rappel, jamais un refus.
+  return step.exit || step.points.length > 0 ? { kind: 'exit', phaseKey: step.key, pointId: null } : { kind: 'reminder', phaseKey: step.key, pointId: null };
+}
 
-export function deliverableObligations(_model: MethodModel): DeliverableObligation[] {
-  return todo();
+/** Documents attendus qui s'appliquent d'office, avec leur point de contrôle. Une méthode du format 1 n'en a aucun. */
+export function deliverableObligations(model: MethodModel): DeliverableObligation[] {
+  const categories = new Map(model.deliverableCategories.map((c) => [c.id, c.label]));
+  return model.deliverables
+    .filter((d) => d.appliesByDefault !== false)
+    .map((d) => ({ deliverable: d, required: d.obligation === 'required', checkpoint: checkpointOf(model, d), categoryLabel: (d.category && categories.get(d.category)) || null }));
 }
-export function providesDeliverable(_def: MethodDefinition, _deliverable: Deliverable, _item: Item): boolean {
-  return todo();
+
+/**
+ * Un élément fournit un document quand il le porte et que son état est de catégorie « fait » (D-139 Q-FOURNI, ARB-I-09). « Abandonné »
+ * et « Annulé » (catégorie « annulé »), un état en cours, l'absence d'état, un élément supprimé, la coche « Terminé » du Kanban et
+ * l'archivage d'une carte ne comptent jamais : rien d'autre que l'état de l'élément n'est lu.
+ */
+export function providesDeliverable(def: MethodDefinition, deliverable: Deliverable, item: Item): boolean {
+  return isCarrier(deliverable, item) && findState(findWorkflow(def, item.typeKey), item.state)?.category === 'done';
 }
-export function deliverableStatuses(_model: MethodModel, _items: readonly Item[]): DeliverableStatus[] {
-  return todo();
+const isCarrier = (d: Deliverable, item: Item): boolean => !item.deletedAt && item.methodElement === d.id && item.typeKey === d.typeKey;
+
+/** État de chaque document attendu : un seul parcours des éléments, quel que soit le nombre de documents. */
+export function deliverableStatuses(model: MethodModel, items: readonly Item[]): DeliverableStatus[] {
+  const byDocument = new Map<string, Item[]>();
+  for (const item of items) {
+    if (!item.methodElement || item.deletedAt) continue;
+    const list = byDocument.get(item.methodElement);
+    if (list) list.push(item);
+    else byDocument.set(item.methodElement, [item]);
+  }
+  return deliverableObligations(model).map((obligation) => {
+    const carriers = (byDocument.get(obligation.deliverable.id) ?? []).filter((i) => isCarrier(obligation.deliverable, i));
+    const provided = carriers.filter((i) => providesDeliverable(model.definition, obligation.deliverable, i));
+    return { obligation, provided: provided.length > 0, carrierIds: carriers.map((i) => i.id), providedIds: provided.map((i) => i.id) };
+  });
 }
+
 export type CheckpointSelector = { kind: 'point'; phaseKey: string; pointId: string } | { kind: 'exit'; phaseKey: string } | { kind: 'closure' };
-export function statusesAt(_statuses: readonly DeliverableStatus[], _at: CheckpointSelector): DeliverableStatus[] {
-  return todo();
+
+/** Documents (obligatoires ou facultatifs) contrôlés à ce point de contrôle. */
+export function statusesAt(statuses: readonly DeliverableStatus[], at: CheckpointSelector): DeliverableStatus[] {
+  return statuses.filter(({ obligation: { checkpoint: c } }) => {
+    if (at.kind === 'closure') return c.kind === 'closure';
+    if (c.kind !== at.kind || c.phaseKey !== at.phaseKey) return false;
+    return at.kind === 'point' ? c.pointId === at.pointId : true;
+  });
 }
-export function deliverablesCheck(_statuses: readonly DeliverableStatus[]): CheckResult | null {
-  return todo();
+
+/**
+ * Prérequis de plus à un point de contrôle : les documents obligatoires manquants (`null` quand aucun document obligatoire n'y est
+ * contrôlé). Même forme qu'un prérequis de la méthode : refus de passage, exception justifiée si le point la permet, historique.
+ * La couverture déclarée permet de recompter le texte pour un compte à lecture partielle (D-60 (14)).
+ */
+export function deliverablesCheck(statuses: readonly DeliverableStatus[]): CheckResult | null {
+  const required = statuses.filter((s) => s.obligation.required);
+  if (required.length === 0) return null;
+  const missing = required.filter((s) => !s.provided).map((s) => `« ${s.obligation.deliverable.label} »`);
+  const provided = required.length - missing.length;
+  const result: CheckResult = {
+    message: DELIVERABLES_CHECK_MESSAGE,
+    ok: missing.length === 0,
+    detail: `${provided} sur ${required.length} ${required.length > 1 ? 'fournis' : 'fourni'}.${missing.length > 0 ? ` ${missing.length > 1 ? 'Manquants' : 'Manquant'} : ${missing.join(', ')}.` : ''}`,
+    failing: [],
+  };
+  setCheckCoverage(result, {
+    kind: 'deliverables',
+    ids: required.flatMap((s) => s.carrierIds),
+    matchingIds: required.flatMap((s) => s.providedIds),
+    min: 0,
+    docs: required.map((s) => ({ matchingIds: s.providedIds })),
+  });
+  return result;
 }
