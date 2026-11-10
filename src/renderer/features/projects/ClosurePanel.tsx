@@ -12,6 +12,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
+import { ExpectedDocuments } from './ExpectedDocuments';
 import { readOnlyNote } from '../../../core/domain/project-writable';
 
 /** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
@@ -121,6 +122,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
               Décideur attendu de la clôture : {o.decider.label} ({o.decider.person ?? 'non attribué'}) ; une clôture décidée par une autre personne reste possible et est tracée.
             </p>
           )}
+          <ExpectedDocuments ctx={ctx} phaseKey={null} />
           <CheckList checks={o.checks} ctx={ctx} />
           {can?.('projects.close') && (
             <p>
