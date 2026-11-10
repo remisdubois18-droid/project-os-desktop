@@ -44,7 +44,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   const key = 'user.methode_criticite';
   const d = (await api(page, 'methods.get', { key: 'builtin.phases', version: '1.3.0' })).definition as Json;
   Object.assign(d, { key, version: '1.0.0', name: 'Méthode à criticité' });
-  d.projectFields.push({ key: 'niveau', label: 'Niveau d’importance', type: 'enum', options: [{ key: 'n_1', label: 'Standard' }, { key: 'n_2', label: 'Élevée' }, { key: 'n_3', label: 'Critique' }] });
+  d.projectFields.push({ key: 'importance_projet', label: 'Niveau d’importance', type: 'enum', options: [{ key: 'n_1', label: 'Standard' }, { key: 'n_2', label: 'Élevée' }, { key: 'n_3', label: 'Critique' }] });
   const cree = await api(page, 'methods.createDraft', { key, version: '1.0.0', name: d.name, definition: d });
   expect(cree.definition.formatVersion).toBe(1);
 
@@ -74,7 +74,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   await bloc.getByLabel('Voir ce que veut dire « au moins »').selectOption({ label: 'Élevée' });
   await expect(bloc).toContainText('au moins Élevée : Élevée, Critique');
   const texteBloc = await bloc.innerText();
-  for (const mot of ['n_1', 'n_2', 'n_3', 'projectCriticality', 'niveau']) expect(texteBloc, mot).not.toContain(mot);
+  for (const mot of ['n_1', 'n_2', 'n_3', 'projectCriticality', 'importance_projet']) expect(texteBloc, mot).not.toContain(mot);
 
   // Enregistrer au clavier : le format 2 vient en silence, la criticité est dans la définition.
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
@@ -83,7 +83,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   const avec = (await api(page, 'methods.get', { key, version: '1.0.0' })).definition as Json;
   expect(avec.formatVersion).toBe(2);
-  expect(avec.projectCriticality).toEqual({ field: 'niveau' });
+  expect(avec.projectCriticality).toEqual({ field: 'importance_projet' });
 
   // (2) Renommer trois niveaux : libellés seulement, les clés restent.
   const libelles = ['Courant', 'Sensible', 'Vital'];
@@ -93,8 +93,8 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   await page.keyboard.press('Enter');
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   const renomme = (await api(page, 'methods.get', { key, version: '1.0.0' })).definition as Json;
-  expect(renomme.projectFields.find((f: Json) => f.key === 'niveau').options).toEqual([{ key: 'n_1', label: 'Courant' }, { key: 'n_2', label: 'Sensible' }, { key: 'n_3', label: 'Vital' }]);
-  expect(renomme.projectCriticality).toEqual({ field: 'niveau' });
+  expect(renomme.projectFields.find((f: Json) => f.key === 'importance_projet').options).toEqual([{ key: 'n_1', label: 'Courant' }, { key: 'n_2', label: 'Sensible' }, { key: 'n_3', label: 'Vital' }]);
+  expect(renomme.projectCriticality).toEqual({ field: 'importance_projet' });
 
   // Publication, puis projet créé sur la version : la question et ses niveaux renommés sont dans la fiche.
   await page.getByRole('button', { name: 'Publier…' }).click();
@@ -115,7 +115,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   const projet = ((await api<Json[]>(page, 'projects.list')) as Json[]).find((p) => p.name === 'Projet à criticité')!;
-  expect((await api(page, 'projects.get', { id: projet.id })).project.fields.niveau).toBe('n_3');
+  expect((await api(page, 'projects.get', { id: projet.id })).project.fields.importance_projet).toBe('n_3');
 
   // (6) Une nouvelle version : la criticité décochée, au clavier ; le brouillon revient au format 1.
   const suite = await api(page, 'methods.createDraft', { from: { key, version: '1.0.0' } });
@@ -136,7 +136,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   const retire = (await api(page, 'methods.get', { key, version: suite.version })).definition as Json;
   expect(retire.formatVersion).toBe(1);
   expect('projectCriticality' in retire).toBe(false);
-  expect(retire.projectFields.find((f: Json) => f.key === 'niveau')).toBeDefined();
+  expect(retire.projectFields.find((f: Json) => f.key === 'importance_projet')).toBeDefined();
   expect(erreurs).toEqual([]);
   await app.close();
 });
