@@ -103,14 +103,14 @@ test('points de validation : deux niveaux à l’écran, couleur nommée, passag
 
   // Le point d'information se décide sans rien arrêter ; le passage reste refusé tant que le point obligatoire manque.
   const liste = page.getByRole('list', { name: 'Points de validation de l’étape' });
-  await expect(liste.getByRole('listitem')).toHaveCount(2);
-  await expect(liste.getByRole('listitem').nth(0)).toContainText('Pour information');
-  await expect(liste.getByRole('listitem').nth(1)).toContainText('Obligatoire');
-  await expect(liste.getByRole('listitem').nth(1)).toContainText('Non décidé');
+  await expect(liste.locator(':scope > li')).toHaveCount(2);
+  await expect(liste.locator(':scope > li').nth(0)).toContainText('Pour information');
+  await expect(liste.locator(':scope > li').nth(1)).toContainText('Obligatoire');
+  await expect(liste.locator(':scope > li').nth(1)).toContainText('Non décidé');
   await page.getByRole('button', { name: 'Décider le point « Point d’information »…' }).click();
   await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
-  await expect(liste.getByRole('listitem').nth(0)).toContainText('Validé');
+  await expect(liste.locator(':scope > li').nth(0)).toContainText('Validé');
   await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
   await expect(page.locator('[data-phases="missing-points"]')).toContainText('« Revue obligatoire »');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
@@ -122,7 +122,7 @@ test('points de validation : deux niveaux à l’écran, couleur nommée, passag
   await page.getByRole('button', { name: 'Décider le point « Revue obligatoire »…' }).click();
   await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
-  await expect(liste.getByRole('listitem').nth(1)).toContainText('Validé');
+  await expect(liste.locator(':scope > li').nth(1)).toContainText('Validé');
   await expect(page.locator('[data-phases="missing-points"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await dialog.getByRole('radio', { name: 'Passage par exception justifiée' }).check();
