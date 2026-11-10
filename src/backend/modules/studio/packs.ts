@@ -305,7 +305,7 @@ function readPackInner(s: WorkspaceSession, path: string): PackPreview {
     install,
     installMessage: message,
     installedVersions,
-    suggestedKey: install === 'conflict' || install === 'reserved' ? suggestKey(s, def.key) : null,
+    suggestedKey: (install === 'conflict' || install === 'reserved') && collision !== 'other_key' ? suggestKey(s, def.key) : null,
     ...(previewIssues.length === 0 ? { definition: def } : {}),
     envelope: pack.formatVersion,
     collision,
