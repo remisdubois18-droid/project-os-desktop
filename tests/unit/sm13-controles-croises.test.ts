@@ -89,7 +89,7 @@ describe('SM-13 (6) : contrôles croisés v2, chacun bloquant', () => {
   });
 
   it('identifiant en double : dans un genre, et entre deux genres', () => {
-    unSeul((d) => (d.deliverables[1].id = 'doc_note'), /même identifiant.*« Note de cadrage ».*« Bilan »/);
+    unSeul((d) => d.deliverables.push({ ...d.deliverables[0], label: 'Copie de la note' }), /même identifiant.*« Note de cadrage ».*« Copie de la note »/);
     unSeul((d) => (d.deliverableCategories[0].id = 'reu_lancement') && (d.deliverables[0].category = 'reu_lancement'), /même identifiant.*« Études ».*« Réunion de lancement »|même identifiant.*« Réunion de lancement ».*« Études »/);
     unSeul((d) => (d.phases[0].exit.checks[0].id = 'pt_cloture'), /même identifiant/);
     unSeul((d) => (d.phases[0].exit.id = 'pt_demo'), /même identifiant.*« Fin du cadrage ».*« Démonstration »/);
@@ -182,7 +182,7 @@ describe('SM-13 (13) : bornes v2, à l’écriture seulement', () => {
     expect(borne((d) => (d.phases[0].points[0].checks = Array.from({ length: 21 }, (_, i) => check(i))))).toEqual(['Le point de validation « Revue de cadrage » compte 21 prérequis : 20 prérequis au plus par point.']);
     const doc = (i: number) => ({ id: `doc_n${i}`, label: `Document ${i}`, phase: null, typeKey: 'note', obligation: 'optional' });
     expect(borne((d) => (d.deliverables = Array.from({ length: 1000 }, (_, i) => doc(i))))).toEqual([]);
-    expect(borne((d) => (d.deliverables = Array.from({ length: 1001 }, (_, i) => doc(i))))).toEqual(['La méthode compte 1 001 documents attendus : 1 000 documents au plus.']);
+    expect(borne((d) => (d.deliverables = Array.from({ length: 1001 }, (_, i) => doc(i))))).toEqual([`La méthode compte ${(1001).toLocaleString('fr-FR')} documents attendus : ${(1000).toLocaleString('fr-FR')} documents au plus.`]);
     const reu = (i: number) => ({ id: `reu_n${i}`, label: `Réunion ${i}`, phase: null, obligation: 'optional' });
     expect(borne((d) => (d.expectedMeetings = Array.from({ length: 201 }, (_, i) => reu(i))))).toEqual(['La méthode compte 201 réunions attendues : 200 réunions au plus.']);
     const regle = (i: number) => ({ id: `regle_n${i}`, when: { op: 'filled', field: 'budget' }, then: [] });
