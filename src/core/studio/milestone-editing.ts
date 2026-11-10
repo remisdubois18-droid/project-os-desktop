@@ -14,6 +14,8 @@ import type { PointLevel } from '../contracts/method-v2';
 import { CATEGORY_LABELS } from '../domain/conditions';
 import { describeCondition, type DescribeContext } from './condition-builder';
 import { impossibleReasons } from './condition-analysis';
+import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
+import { methodElementIds, newMethodElementId } from './ids';
 
 export type CheckKind = PhaseCheck['kind'];
 
@@ -140,10 +142,13 @@ export function changeCheckKind(check: PhaseCheck, kind: CheckKind, def: MethodD
   if (check.kind === kind) return check;
   const fresh = newCheck(kind, def, phase);
   if (!fresh) return null;
-  if (kind === 'project' || check.kind === 'project' || fresh.kind === 'project') return { ...fresh, message: check.message };
+  // L'identifiant d'un prérequis (format 2) est celui du prérequis, quelle que soit sa nature : il se garde (SM-14, L2 de SM-13).
+  const id = (check as { id?: string }).id;
+  const keep = id === undefined ? {} : { id };
+  if (kind === 'project' || check.kind === 'project' || fresh.kind === 'project') return { ...keep, ...fresh, message: check.message };
   const base = { typeKeys: check.typeKeys, scope: check.scope, message: check.message };
-  if (kind === 'all_items') return { kind, ...base, condition: check.condition ?? CLOSED };
-  return { kind: 'min_items', ...base, min: 1, ...(check.condition ? { condition: check.condition } : {}) };
+  if (kind === 'all_items') return { ...keep, kind, ...base, condition: check.condition ?? CLOSED };
+  return { ...keep, kind: 'min_items', ...base, min: 1, ...(check.condition ? { condition: check.condition } : {}) };
 }
 
 /** Jalon vide (décision humaine, aucun prérequis) ; les propriétés absentes restent absentes. */
@@ -274,44 +279,113 @@ export interface StepColor {
   name: string;
   value: string;
 }
-export const STEP_COLORS: readonly StepColor[] = [];
+export const STEP_COLORS: readonly StepColor[] = [
+  { name: 'Bleu', value: '#1d4ed8' },
+  { name: 'Vert', value: '#15803d' },
+  { name: 'Orange', value: '#c2410c' },
+  { name: 'Rouge', value: '#b91c1c' },
+  { name: 'Violet', value: '#6d28d9' },
+  { name: 'Gris', value: '#4b5563' },
+  { name: 'Turquoise', value: '#0f766e' },
+  { name: 'Rose', value: '#be185d' },
+];
 
 /** Nom écrit d'une couleur d'étape : « Aucune », le nom de la liste, ou « Couleur personnalisée ‹valeur› ». */
-export function colorLabel(_value: string | undefined): string {
-  throw new Error('SM-14 : non implémenté');
+export function colorLabel(value: string | undefined): string {
+  if (value === undefined || value === '') return 'Aucune';
+  return STEP_COLORS.find((c) => c.value.toLowerCase() === value.toLowerCase())?.name ?? `Couleur personnalisée ${value}`;
 }
+
+const mapPhase = (def: MethodDefinition, phaseKey: string, change: (phase: MethodDefinition['phases'][number]) => MethodDefinition['phases'][number]): MethodDefinition => ({
+  ...def,
+  phases: def.phases.map((p) => (p.key === phaseKey ? change(p) : p)),
+});
 
 /** Étape de la méthode avec la couleur donnée (`null` : retirée). */
-export function withStepColor(_def: MethodDefinition, _phaseKey: string, _value: string | null): MethodDefinition {
-  throw new Error('SM-14 : non implémenté');
-}
-
-/** Ajoute un point « obligatoire » à l'étape (identifiant neuf, jamais tiré du libellé) ; refusé au-delà de la borne. */
-export function addPoint(_def: MethodDefinition, _phaseKey: string): { def: MethodDefinition; pointId: string } | { refused: string } {
-  throw new Error('SM-14 : non implémenté');
-}
-
-/** Retire un point ; les documents et réunions attendus qui le citaient ne le citent plus (`released` : leurs libellés). */
-export function removePoint(_def: MethodDefinition, _phaseKey: string, _pointId: string): { def: MethodDefinition; released: string[] } {
-  throw new Error('SM-14 : non implémenté');
-}
-
-/** Déplace un point d'un rang dans son étape (sans effet aux extrémités). */
-export function movePoint(_def: MethodDefinition, _phaseKey: string, _pointId: string, _delta: -1 | 1): MethodDefinition {
-  throw new Error('SM-14 : non implémenté');
+export function withStepColor(def: MethodDefinition, phaseKey: string, value: string | null): MethodDefinition {
+  return mapPhase(def, phaseKey, (phase) => {
+    const { color: _c, ...rest } = phase;
+    return value ? { ...rest, color: value } : rest;
+  });
 }
 
 /** Libellés des documents obligatoires qui demandent ce point. */
-export function documentsDemanding(_def: MethodDefinition, _pointId: string): string[] {
-  throw new Error('SM-14 : non implémenté');
+export function documentsDemanding(def: MethodDefinition, pointId: string): string[] {
+  return (def.deliverables ?? []).filter((d) => d.point === pointId && d.obligation === 'required').map((d) => d.label);
+}
+
+/** Ajoute un point « obligatoire » à l'étape (identifiant neuf, jamais tiré du libellé) ; refusé au-delà de la borne du contrat. */
+export function addPoint(def: MethodDefinition, phaseKey: string): { def: MethodDefinition; pointId: string } | { refused: string } {
+  const phase = def.phases.find((p) => p.key === phaseKey);
+  if (!phase) return { refused: 'Cette étape n’existe plus.' };
+  const existing = phase.points ?? [];
+  if (existing.length >= METHOD_WRITE_LIMITS.pointsPerPhase) {
+    return { refused: `Une étape compte ${METHOD_WRITE_LIMITS.pointsPerPhase} points de validation au plus.` };
+  }
+  const pointId = newMethodElementId('point', methodElementIds(def));
+  let n = existing.length + 1;
+  while (existing.some((p) => p.label === `Point de validation ${n}`)) n += 1;
+  const point = { id: pointId, label: `Point de validation ${n}`, level: 'required' as const, checks: [] };
+  return { def: mapPhase(def, phaseKey, (p) => ({ ...p, points: [...existing, point] })), pointId };
+}
+
+/** Retire un point ; les documents et réunions attendus qui le demandaient ne le demandent plus (`released` : leurs libellés). */
+export function removePoint(def: MethodDefinition, phaseKey: string, pointId: string): { def: MethodDefinition; released: string[] } {
+  const released: string[] = [];
+  const release = <E extends { label: string; point?: string | undefined }>(list: readonly E[] | undefined): E[] | undefined =>
+    list?.map((e) => {
+      if (e.point !== pointId) return e;
+      released.push(e.label);
+      const { point: _p, ...rest } = e;
+      return rest as E;
+    });
+  const next = mapPhase(def, phaseKey, (phase) => {
+    const { points, ...rest } = phase;
+    const kept = (points ?? []).filter((p) => p.id !== pointId);
+    return kept.length > 0 ? { ...rest, points: kept } : rest;
+  });
+  const deliverables = release(next.deliverables);
+  const expectedMeetings = release(next.expectedMeetings);
+  return { def: { ...next, ...(deliverables ? { deliverables } : {}), ...(expectedMeetings ? { expectedMeetings } : {}) }, released };
+}
+
+/** Déplace un point d'un rang dans son étape (sans effet aux extrémités). */
+export function movePoint(def: MethodDefinition, phaseKey: string, pointId: string, delta: -1 | 1): MethodDefinition {
+  return mapPhase(def, phaseKey, (phase) => {
+    const points = [...(phase.points ?? [])];
+    const from = points.findIndex((p) => p.id === pointId);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= points.length) return phase;
+    [points[from], points[to]] = [points[to]!, points[from]!];
+    return { ...phase, points };
+  });
 }
 
 /** Change le niveau d'un point ; « pour information » refusé tant qu'un document obligatoire le demande (ARB-I-08, ARB-I-23). */
-export function setPointLevel(_def: MethodDefinition, _phaseKey: string, _pointId: string, _level: PointLevel): { def: MethodDefinition } | { refused: string } {
-  throw new Error('SM-14 : non implémenté');
+export function setPointLevel(def: MethodDefinition, phaseKey: string, pointId: string, level: PointLevel): { def: MethodDefinition } | { refused: string } {
+  if (level === 'info') {
+    const documents = documentsDemanding(def, pointId);
+    if (documents.length > 0) {
+      const named = documents.map((d) => `« ${d} »`).join(', ');
+      return {
+        refused: `Ce point ne peut pas être « pour information » : ${documents.length > 1 ? `les documents ${named} sont obligatoires et le demandent` : `le document ${named} est obligatoire et le demande`}.`,
+      };
+    }
+  }
+  return { def: mapPhase(def, phaseKey, (phase) => ({ ...phase, points: (phase.points ?? []).map((p) => (p.id === pointId ? { ...p, level } : p)) })) };
 }
 
-/** Un jalon ne se retire que s'il ne porte aucun membre (prérequis, libellé, exception, décideur, mais aussi identifiant, description, niveau). */
-export function milestoneIsEmpty(_m: MilestoneDef): boolean {
-  throw new Error('SM-14 : non implémenté');
+/** Clés d'un jalon qui ne comptent que si elles ont une valeur (jalon du format 1, retiré quand il est vide). */
+const WHEN_SET = new Set(['label', 'derogable', 'deciderRole']);
+
+/** Un jalon ne se retire que s'il ne porte aucun membre : prérequis, libellé, exception, décideur, mais aussi identifiant, description, niveau. */
+export function milestoneIsEmpty(m: MilestoneDef): boolean {
+  for (const [key, value] of Object.entries(m)) {
+    if (key === 'checks') {
+      if ((value as readonly unknown[]).length > 0) return false;
+    } else if (WHEN_SET.has(key)) {
+      if (value) return false;
+    } else if (value !== undefined) return false;
+  }
+  return true;
 }
