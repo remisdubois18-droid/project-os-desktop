@@ -11,6 +11,7 @@ import { initialFormula } from '../../../core/studio/expression-editing';
 import { changeFieldType, move, newField, uniqueKey } from '../../../core/studio/editing';
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
+import { CriticalityEditor } from './CriticalityEditor';
 import { FormulaEditor } from './ExpressionEditor';
 import { FIELD_TYPE_LABELS } from './labels';
 import { fid } from './paths';
@@ -73,10 +74,13 @@ function FieldCard({
   idBase,
   types,
   siblings,
+  criticality,
   onChange,
   onMove,
   onRemove,
 }: {
+  /** SM-15 : seulement pour les champs du projet ; la case n'est offerte que sur une liste à choix unique. */
+  criticality?: { active: boolean; onChange: (on: boolean) => void } | undefined;
   siblings: FieldDef[];
   field: FieldDef;
   index: number;
@@ -202,11 +206,19 @@ function FieldCard({
         <input id={id('description')} value={field.description ?? ''} maxLength={2000} onChange={(e) => set('description', e.target.value || undefined)} />
       </div>
       {(field.type === 'enum' || field.type === 'multienum') && <OptionsEditor field={field} onChange={onChange} idBase={base} />}
+      {criticality && field.type === 'enum' && (
+        <label className="checkbox">
+          <input type="checkbox" id={id('criticality')} checked={criticality.active} onChange={(e) => criticality.onChange(e.target.checked)} />
+          Criticité du projet
+        </label>
+      )}
+      {criticality?.active && field.type === 'enum' && <CriticalityEditor field={field} onStop={() => criticality.onChange(false)} />}
     </fieldset>
   );
 }
 
 export function FieldsEditor({
+  criticality,
   fields,
   idBase,
   types,
@@ -214,6 +226,8 @@ export function FieldsEditor({
   onRemove,
   scopeLabel,
 }: {
+  /** SM-15 : criticité du projet, pour les champs du projet seulement (absente : aucune case, aucun bloc). `fieldKey` : la question désignée. */
+  criticality?: { fieldKey: string | null; onChange: (fieldKey: string | null) => void };
   fields: FieldDef[];
   /** Chemin de la liste dans la définition (ex. ['objectTypes', 0, 'fields']). */
   idBase: (string | number)[];
@@ -244,6 +258,7 @@ export function FieldsEditor({
           idBase={idBase}
           types={types}
           siblings={fields}
+          criticality={criticality ? { active: criticality.fieldKey === f.key, onChange: (on) => criticality.onChange(on ? f.key : null) } : undefined}
           onChange={(next) => onChange(fields.map((x, j) => (j === i ? next : x)))}
           onMove={(delta) => onChange(move(fields, i, delta))}
           onRemove={() => (onRemove ? onRemove(f.key) : onChange(fields.filter((_, j) => j !== i)))}
