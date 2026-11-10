@@ -2,14 +2,15 @@
  * Insertion d'un élément de pack dans un brouillon de méthode (ADR G-2, contrat `StudioDraftContext`) : rend un
  * **brouillon complet modifié**, construit avec les aides du Studio en lecture seule (`workflowFromModel`, `enableForm`,
  * `addSection`, `placeField`, `updateSection`) et la correspondance des champs de `remap.ts` (`planFields`), puis validé
- * par `validateMethodDefinition`. Une insertion
+ * par le juge d'un brouillon (`validateMethodDraft`, SM-13 : un brouillon déclaré au format 1 peut porter un membre du format 2,
+ * l'écran n'ayant pas à connaître le numéro de format). Une insertion
  * qui rendrait le brouillon invalide rend ses problèmes et aucune définition. Rien d'existant n'est modifié, déplacé
  * ni retiré : chaque écart est expliqué dans `notes`.
  */
 import type { Issue } from '../contracts/errors';
 import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef, WorkflowStateDef } from '../contracts/method';
 import { conditionFields } from '../domain/conditions';
-import { validateMethodDefinition } from '../domain/method-validation';
+import { validateMethodDraft } from '../domain/method-validation';
 import { addSection, enableForm, placeField, updateSection } from '../studio/form-layout';
 import { workflowFromModel } from '../studio/workflow-models';
 import type { FormElement, WorkflowElement } from './format';
@@ -25,7 +26,7 @@ export interface InsertResult {
 }
 
 function finish(def: MethodDefinition, notes: string[]): InsertResult {
-  const v = validateMethodDefinition(def);
+  const v = validateMethodDraft(def);
   if (v.issues.length > 0 || !v.definition) return { definition: null, issues: v.issues, notes };
   return { definition: def, issues: [], notes };
 }

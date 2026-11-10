@@ -13,21 +13,29 @@
  *
  * L'empreinte est calculée par l'appelant (fonction injectée) : le noyau pur n'embarque pas
  * de primitive cryptographique. C'est la même empreinte que celle des versions stockées.
+ *
+ * Enveloppe 1 ou 2 (SM-13, ADR-0019) : une méthode au format 1 s'exporte en enveloppe 1, octet pour octet comme avant ; une
+ * méthode au format 2 s'exporte en enveloppe `formatVersion` 2, mêmes membres (SM-18 l'étendra). Une installation plus ancienne
+ * refuse l'enveloppe 2 par son message « version plus récente ». Enveloppe et définition doivent s'accorder (1 avec une
+ * méthode au format 1, 2 avec une méthode au format 2).
  */
 import { z } from 'zod';
 import { PosError, type Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
 import { assertGuardedJson } from '../domain/input-guard';
+import { UNKNOWN_FORMAT_SENTENCE } from '../domain/method-reader';
 import { validateMethodDefinition } from '../domain/method-validation';
 
 export const METHOD_PACK_FORMAT = 'project-os/method-pack' as const;
 export const METHOD_PACK_FORMAT_VERSION = 1 as const;
+/** Plus grande version d'enveloppe lue par cette version du logiciel (SM-13) : l'enveloppe 2 porte une méthode au format 2. */
+export const METHOD_PACK_FORMAT_VERSION_MAX = 2 as const;
 /** Taille maximale acceptée pour un fichier de pack. */
 export const METHOD_PACK_MAX_BYTES = 5 * 1024 * 1024;
 
 export const MethodPackSchema = z.strictObject({
   format: z.literal(METHOD_PACK_FORMAT),
-  formatVersion: z.literal(METHOD_PACK_FORMAT_VERSION),
+  formatVersion: z.union([z.literal(METHOD_PACK_FORMAT_VERSION), z.literal(METHOD_PACK_FORMAT_VERSION_MAX)]),
   exportedAt: z.string().min(1).max(64),
   author: z.string().max(200),
   software: z.strictObject({ name: z.string().max(120), version: z.string().max(64) }),
@@ -45,10 +53,15 @@ export interface PackMeta {
   software: { name: string; version: string };
 }
 
+/** Version d'enveloppe qui porte cette définition : 2 pour une méthode au format 2, sinon 1. */
+function envelopeOf(definition: MethodDefinition): 1 | 2 {
+  return definition.formatVersion === 2 ? METHOD_PACK_FORMAT_VERSION_MAX : METHOD_PACK_FORMAT_VERSION;
+}
+
 export function buildPack(definition: MethodDefinition, meta: PackMeta, checksumOf: ChecksumFn): MethodPack {
   return {
     format: METHOD_PACK_FORMAT,
-    formatVersion: METHOD_PACK_FORMAT_VERSION,
+    formatVersion: envelopeOf(definition),
     exportedAt: meta.exportedAt,
     author: meta.author,
     software: { ...meta.software },
@@ -87,7 +100,7 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
   if (typeof head !== 'object' || head === null || head.format !== METHOD_PACK_FORMAT) {
     throw new PosError('VALIDATION', 'Ce fichier n’est pas un pack de méthode Project OS.');
   }
-  if (typeof head.formatVersion === 'number' && head.formatVersion > METHOD_PACK_FORMAT_VERSION) {
+  if (typeof head.formatVersion === 'number' && head.formatVersion > METHOD_PACK_FORMAT_VERSION_MAX) {
     throw new PosError(
       'VALIDATION',
       `Ce pack a été créé par une version plus récente du logiciel (format ${head.formatVersion}) : mettez à jour Project OS pour l’importer.`,
@@ -115,8 +128,12 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
     );
   }
   const v = validateMethodDefinition(pack.method);
+  // Format de définition inconnu de ce poste (marqueur du lecteur, jamais une comparaison de texte) : la phrase unique, seule.
+  if (!v.ok && v.unknownFormat) throw new PosError('VALIDATION', UNKNOWN_FORMAT_SENTENCE);
   if (!v.definition) {
     throw new PosError('VALIDATION', 'La méthode contenue dans le pack est mal formée.', v.issues);
   }
+  // Enveloppe et définition s'accordent : 1 avec une méthode au format 1, 2 avec une méthode au format 2.
+  if (envelopeOf(v.definition) !== pack.formatVersion) throw new PosError('VALIDATION', 'Le pack de méthode est mal formé.');
   return { pack: { ...pack, method: v.definition }, issues: v.issues };
 }

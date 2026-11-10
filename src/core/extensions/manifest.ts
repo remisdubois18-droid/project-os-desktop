@@ -27,9 +27,9 @@ import {
   type ExtensionManifest,
 } from '../contracts/api/extensions';
 import { PosError } from '../contracts/errors';
-import { METHOD_FORMAT, METHOD_FORMAT_VERSION, SEMVER_PATTERN } from '../contracts/method';
+import { METHOD_FORMAT, METHOD_FORMAT_VERSION_MAX, SEMVER_PATTERN } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
-import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION } from '../studio/pack';
+import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION_MAX } from '../studio/pack';
 import { ELEMENT_PACK_FORMAT, ELEMENT_PACK_FORMAT_VERSION } from '../packs/format';
 import { isSafeArchivePath } from '../domain/archive-paths';
 import { templateExtensions } from '../formats/matrix';
@@ -51,8 +51,8 @@ export const EXTENSION_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 
 /** Formats connus de cette version du logiciel et version maximale lisible. */
 export const KNOWN_FORMATS: Readonly<Record<string, number>> = {
-  [METHOD_PACK_FORMAT]: METHOD_PACK_FORMAT_VERSION,
-  [METHOD_FORMAT]: METHOD_FORMAT_VERSION,
+  [METHOD_PACK_FORMAT]: METHOD_PACK_FORMAT_VERSION_MAX,
+  [METHOD_FORMAT]: METHOD_FORMAT_VERSION_MAX,
   [ELEMENT_PACK_FORMAT]: ELEMENT_PACK_FORMAT_VERSION,
 };
 

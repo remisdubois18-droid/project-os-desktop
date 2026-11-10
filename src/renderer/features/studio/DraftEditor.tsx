@@ -326,12 +326,18 @@ export function DraftEditor({
     setError(null);
     setConflictError(null);
     try {
-      const r = await writeDraft({ key: methodKey, version, definition: def, ...(base ? { baseChecksum: base } : {}) });
+      const sent = def;
+      const r = await writeDraft({ key: methodKey, version, definition: sent, ...(base ? { baseChecksum: base } : {}) });
       if (!r) {
         report(Object.assign(new Error('Enregistrer ce brouillon n’est pas permis à ce compte.'), { code: 'FORBIDDEN' }) as ApiError);
         return false;
       }
-      setSaved(canonicalJson(r.definition));
+      const stored = canonicalJson(r.definition);
+      setSaved(stored);
+      // SM-13 : le service peut enregistrer autre chose que ce qu'il a reçu (la plus ancienne forme qui suffit, un libellé rogné).
+      // L'éditeur prend alors la définition rendue, si celle qu'il affiche est encore celle qu'il a envoyée ; une retouche faite
+      // pendant l'enregistrement est gardée, et reste « non enregistrée ».
+      if (stored !== canonicalJson(sent)) setDef((current) => (current === sent ? r.definition : current));
       setBaseChecksum(r.checksum);
       savedChecksumRef.current = r.checksum;
       setConflict(null);
@@ -720,8 +726,7 @@ export function DraftEditor({
               <textarea id={fid('description')} rows={4} value={def.description} maxLength={5000} onChange={(e) => setDef({ ...def, description: e.target.value })} />
             </div>
             <p className="muted small">
-              Clé <code>{def.key}</code> · version {def.version} · format {def.format} v{def.formatVersion}. La clé et la version sont fixées à la création du
-              brouillon.
+              Clé <code>{def.key}</code> · version {def.version}. La clé et la version sont fixées à la création du brouillon.
             </p>
           </div>
         )}

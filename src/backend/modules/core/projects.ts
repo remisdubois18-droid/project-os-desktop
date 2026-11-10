@@ -1,12 +1,13 @@
 /** Projets : création rattachée à une version de méthode publiée (UC-04, UC-05). */
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { FieldValues, MethodVersionRecord, ModuleColumnValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
-import { MethodDefinitionSchema, type FieldDef, type MethodDefinition } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import type { PartialProjectDocument } from '../../../core/sync';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { stateCategory } from '../../../core/domain/method-model';
+import { readDeclared } from '../../../core/domain/method-reader';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
@@ -58,8 +59,10 @@ export function toProject(r: ProjectRow): Project {
  * le catalogue local — `method_versions` est de portée espace, détenue par tout poste.
  */
 function methodRefOfCopy(doc: PartialProjectDocument): { key: string; version: string | null; definition: MethodDefinition | null } {
-  const embedded = MethodDefinitionSchema.safeParse(doc.methodPart);
-  if (embedded.success) return { key: embedded.data.key, version: embedded.data.version, definition: embedded.data };
+  // Lecteur (SM-13) : la définition embarquée est jugée telle qu'elle se déclare (format 1 ou 2). Une définition que ce poste ne
+  // sait pas lire (mal formée, ou d'un format inconnu) retombe, comme avant, sur le pointeur clé et version.
+  const embedded = readDeclared(doc.methodPart);
+  if (embedded.ok) return { key: embedded.definition.key, version: embedded.definition.version, definition: embedded.definition };
   const part = doc.methodPart;
   if (part !== null && typeof part === 'object') {
     const key = (part as { key?: unknown }).key;

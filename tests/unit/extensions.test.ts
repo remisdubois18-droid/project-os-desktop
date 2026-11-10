@@ -142,8 +142,11 @@ describe('compatibilité', () => {
     expect(checkCompatibility(m, '0.3.0-beta.1')).toEqual([]);
   });
   it('formats inconnus ou trop récents refusés avec explication', () => {
-    const newer = parse(manifest({ compatibility: { minAppVersion: '0.0.0', formats: { 'project-os/method-pack': 2 } } })).manifest;
-    expect(checkCompatibility(newer, '0.3.0')[0]!.message).toMatch(/version 2.*jusqu’à la version 1/);
+    // SM-13 : les formats de méthode sont lus jusqu'à la version 2 ; le refus commence à la version 3.
+    const newer = parse(manifest({ compatibility: { minAppVersion: '0.0.0', formats: { 'project-os/method-pack': 3 } } })).manifest;
+    expect(checkCompatibility(newer, '0.3.0')[0]!.message).toMatch(/version 3.*jusqu’à la version 2/);
+    const read = parse(manifest({ compatibility: { minAppVersion: '0.0.0', formats: { 'project-os/method-pack': 2, 'project-os/method': 2 } } })).manifest;
+    expect(checkCompatibility(read, '0.3.0')).toEqual([]);
     const unknown = parse(manifest({ compatibility: { minAppVersion: '0.0.0', formats: { 'autre/format': 1 } } })).manifest;
     expect(checkCompatibility(unknown, '0.3.0')[0]!.message).toMatch(/inconnu/);
   });

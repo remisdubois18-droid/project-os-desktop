@@ -3,14 +3,8 @@
  * Utilisée à la publication (UC-13), à l'import de pack et par le Studio (UC-12).
  */
 import type { Issue } from '../contracts/errors';
-import {
-  MethodDefinitionSchema,
-  RESERVED_FIELD_KEYS,
-  type FieldDef,
-  type FormLayoutDef,
-  type MethodDefinition,
-  type ObjectTypeDef,
-} from '../contracts/method';
+import { RESERVED_FIELD_KEYS, type FieldDef, type FormLayoutDef, type MethodDefinition, type ObjectTypeDef } from '../contracts/method';
+import type { MethodRuleCondition } from '../contracts/method-v2';
 import { conditionFields } from './conditions';
 import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
 import { normalizeFieldValue } from './fields';
@@ -18,10 +12,16 @@ import { isModuleColumn, moduleColumns } from './view-columns';
 import { checkDashboard } from './dashboard';
 import type { Condition, Expression, LinkedCondition } from '../contracts/method';
 import { jsonByteLength } from '../contracts/api/common';
+import { readDeclared, readDraft, type MethodReading } from './method-reader';
 
 export type MethodValidation =
   | { ok: true; definition: MethodDefinition; issues: [] }
-  | { ok: false; definition: MethodDefinition | null; issues: Issue[] };
+  /**
+   * `unknownFormat` (SM-13) : marqueur stable « format inconnu de ce poste » (numéro de format supérieur au maximum lu, ou clé
+   * inconnue d'une définition au format 2). Le seul problème rendu est alors la phrase unique du lecteur ; les appelants lisent
+   * ce marqueur, jamais le texte.
+   */
+  | { ok: false; definition: MethodDefinition | null; issues: Issue[]; unknownFormat?: true };
 
 export interface ValidationOptions {
   /**
@@ -50,6 +50,17 @@ export const METHOD_WRITE_LIMITS = {
   kinds: 1000,
   /** Définition canonique : 1,75 Mio (le fichier exporté pèse 2,4 à 2,8 fois plus : il reste sous les 5 Mio du pack). */
   definitionBytes: 1.75 * 1024 * 1024,
+  /* Format 2 (SM-13, ARB-I-19) : mêmes bornes ×3, à l'écriture seulement, jamais dans le schéma. */
+  /** Points de validation d'une étape (`points[]`). */
+  pointsPerPhase: 20,
+  /** Prérequis d'un point de validation, comme pour la sortie d'une étape. */
+  checksPerPoint: 20,
+  /** Documents attendus (`deliverables`). */
+  deliverables: 1000,
+  expectedMeetings: 200,
+  /** Règles de la méthode (`conditionalRules`). */
+  conditionalRules: 500,
+  effectsPerRule: 20,
 } as const;
 
 const mio = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2).replace('.', ',');
@@ -86,6 +97,46 @@ export function methodBoundIssues(def: MethodDefinition): Issue[] {
       issues.push({ path: `${path}.options`, message: `Le champ « ${f.label} » propose ${plural(f.options!.length, 'sorte', 'sortes')} : ${L.kinds.toLocaleString('fr-FR')} sortes au plus.` });
     }
   }
+  issues.push(...v2BoundIssues(def));
+  return issues;
+}
+
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const labelOf = (v: unknown): string | null => (typeof v === 'object' && v !== null && typeof (v as { label?: unknown }).label === 'string' ? (v as { label: string }).label : null);
+/** Nom d'une règle de la méthode dans une phrase : son libellé, à défaut son rang. */
+const ruleName = (rule: unknown, index: number): string => (labelOf(rule) ? `« ${labelOf(rule)} »` : `n° ${index + 1}`);
+
+/**
+ * Bornes d'écriture des membres du format 2 (SM-13) : une phrase par genre en trop, le genre nommé. Ne suppose rien de la forme des
+ * membres neufs (une version enregistrée hors bornes, copiée telle quelle, y passe sans avoir été rejugée) : jamais d'exception.
+ */
+function v2BoundIssues(def: MethodDefinition): Issue[] {
+  const L = METHOD_WRITE_LIMITS;
+  const fr = (n: number) => n.toLocaleString('fr-FR');
+  const issues: Issue[] = [];
+  const d = def as unknown as Record<string, unknown>;
+  listOf(d.phases).forEach((ph, i) => {
+    const points = listOf((ph as { points?: unknown } | null)?.points);
+    if (points.length > L.pointsPerPhase) {
+      issues.push({ path: `phases[${i}].points`, message: `L’étape « ${labelOf(ph) ?? ''} » compte ${fr(points.length)} points de validation : ${L.pointsPerPhase} points au plus par étape.` });
+    }
+    points.forEach((pt, j) => {
+      const n = listOf((pt as { checks?: unknown } | null)?.checks).length;
+      if (n > L.checksPerPoint) {
+        issues.push({ path: `phases[${i}].points[${j}].checks`, message: `Le point de validation « ${labelOf(pt) ?? ''} » compte ${fr(n)} prérequis : ${L.checksPerPoint} prérequis au plus par point.` });
+      }
+    });
+  });
+  const deliverables = listOf(d.deliverables).length;
+  if (deliverables > L.deliverables) issues.push({ path: 'deliverables', message: `La méthode compte ${fr(deliverables)} documents attendus : ${fr(L.deliverables)} documents au plus.` });
+  const meetings = listOf(d.expectedMeetings).length;
+  if (meetings > L.expectedMeetings) issues.push({ path: 'expectedMeetings', message: `La méthode compte ${fr(meetings)} réunions attendues : ${fr(L.expectedMeetings)} réunions au plus.` });
+  const rules = listOf(d.conditionalRules);
+  if (rules.length > L.conditionalRules) issues.push({ path: 'conditionalRules', message: `La méthode compte ${fr(rules.length)} règles de la méthode : ${fr(L.conditionalRules)} règles au plus.` });
+  rules.forEach((rule, i) => {
+    const n = listOf((rule as { then?: unknown } | null)?.then).length;
+    if (n > L.effectsPerRule) issues.push({ path: `conditionalRules[${i}].then`, message: `La règle de la méthode ${ruleName(rule, i)} compte ${fr(n)} effets : ${L.effectsPerRule} effets au plus par règle.` });
+  });
   return issues;
 }
 
@@ -103,19 +154,28 @@ export function draftReservedKeyIssues(def: MethodDefinition): Issue[] {
   return issues;
 }
 
+/** Structure admise par le lecteur : cohérence croisée, puis verdict. */
+function judged(read: MethodReading, options: ValidationOptions): MethodValidation {
+  if (!read.ok) return read.unknownFormat ? { ok: false, definition: null, issues: read.issues, unknownFormat: true } : { ok: false, definition: null, issues: read.issues };
+  const issues = crossCheck(read.definition, options);
+  return issues.length === 0 ? { ok: true, definition: read.definition, issues: [] } : { ok: false, definition: read.definition, issues };
+}
+
+/**
+ * Juge « tel que déclaré » (SM-13, ARB-I-14) : seul juge multi-versions — import, bibliothèque, fichier de méthode, fichier du
+ * projet, publication, méthodes fournies. La structure est jugée par le lecteur (schéma du numéro de format déclaré) ; ce module
+ * ne garde que la cohérence croisée et les bornes.
+ */
 export function validateMethodDefinition(input: unknown, options: ValidationOptions = {}): MethodValidation {
-  const parsed = MethodDefinitionSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      definition: null,
-      issues: parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
-    };
-  }
-  const issues = crossCheck(parsed.data, options);
-  return issues.length === 0
-    ? { ok: true, definition: parsed.data, issues: [] }
-    : { ok: false, definition: parsed.data, issues };
+  return judged(readDeclared(input), options);
+}
+
+/**
+ * Juge d'un brouillon (SM-13, fiche point 4) : `methods.validate`, insertion depuis un pack. Un brouillon déclaré 1 peut porter un
+ * membre neuf (un écran n'a pas à connaître le numéro de format) ; la définition rendue a la plus ancienne forme qui suffit.
+ */
+export function validateMethodDraft(input: unknown, options: ValidationOptions = {}): MethodValidation {
+  return judged(readDraft(input), options);
 }
 
 /** Mise en page d'un formulaire (type d'objet ou fiche projet) : sections uniques, champs existants cités une fois. */
@@ -380,7 +440,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
     });
   });
 
-  const checkMilestone = (m: MethodDefinition['closure'], path: string) => {
+  const checkMilestone = (m: Pick<NonNullable<MethodDefinition['closure']>, 'checks'> | undefined, path: string) => {
     (m?.checks ?? []).forEach((c, j) => {
       const cp = `${path}.checks[${j}]`;
       forbidLinked(c.condition ? [c.condition] : [], `le prérequis « ${c.message} »`, cp, issues);
@@ -404,6 +464,8 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
       if (!typeKeys.has(k)) issues.push({ path: `${p}.deliverableTypes`, message: `La phase « ${ph.label} » cite un type inconnu : ${k}.` });
     }
     checkMilestone(ph.exit, `${p}.exit`);
+    // Format 2 (SM-13) : les prérequis d'un point de validation sont contrôlés comme ceux d'une sortie.
+    (ph.points ?? []).forEach((pt, j) => checkMilestone(pt, `${p}.points[${j}]`));
   });
   checkMilestone(def.closure, 'closure');
 
@@ -455,5 +517,166 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   // Tableau de bord composé (UC-08, écart EC-13).
   issues.push(...checkDashboard(def));
 
+  // Membres du format 2 (SM-13) : sans effet sur une méthode qui n'en porte aucun.
+  issues.push(...crossCheckV2(def));
+
+  return issues;
+}
+
+/** Champs lus par le « Si » d'une règle de la méthode, et points de validation qu'il lit. */
+function ruleReads(c: MethodRuleCondition, out: { fields: string[]; atLeast: { field: string; value: string }[]; points: string[] } = { fields: [], atLeast: [], points: [] }) {
+  switch (c.op) {
+    case 'all':
+    case 'any':
+      for (const x of c.conditions) ruleReads(x, out);
+      break;
+    case 'not':
+      ruleReads(c.condition, out);
+      break;
+    case 'point':
+      out.points.push(c.point);
+      break;
+    case 'at_least':
+      out.atLeast.push({ field: c.field, value: c.value });
+      break;
+    default:
+      out.fields.push(c.field);
+      if ('otherField' in c) out.fields.push(c.otherField);
+  }
+  return out;
+}
+
+/**
+ * Contrôles croisés des membres du format 2 (SM-13, fiche point 6), tous bloquants : identifiant en double (tous genres confondus),
+ * référence cassée (étape, point, catégorie, sorte, rôle, question, choix, cible d'un effet). Chaque message nomme l'élément par son
+ * LIBELLÉ, jamais par son identifiant ; le chemin technique reste dans `path`.
+ * Hors de ce contrôle (un seul responsable par contrôle) : point lu par une condition puis visé par un effet (ARB-I-07 : SM-24),
+ * document obligatoire sur un point « pour information » (SM-14), type de réunion absent du bloc des réunions (SM-20), règle sans
+ * effet et toute la liste « à vérifier » (SM-24).
+ */
+function crossCheckV2(def: MethodDefinition): Issue[] {
+  const issues: Issue[] = [];
+  const deliverables = def.deliverables ?? [];
+  const meetings = def.expectedMeetings ?? [];
+  const categories = def.deliverableCategories ?? [];
+  const rules = def.conditionalRules ?? [];
+  const phaseKeys = new Set(def.phases.map((p) => p.key));
+  const typeKeys = new Set(def.objectTypes.map((t) => t.key));
+  const roleKeys = new Set((def.projectRoles ?? []).map((r) => r.key));
+  const projectField = new Map(def.projectFields.map((f) => [f.key, f]));
+  const named = (label: string | undefined, fallback: string) => (label ? `« ${label} »` : fallback);
+
+  // Identifiants : uniques dans toute la méthode, tous genres confondus ; points par identifiant (étape, ou sortie et clôture).
+  const ids: { id: string; name: string; path: string }[] = [];
+  const stepPoints = new Map<string, { label: string; phase: string }>();
+  const fixedPoints = new Map<string, { name: string; kind: 'exit' | 'closure' }>();
+  const checksOf = (checks: readonly { id?: string | undefined; message: string }[], path: string) =>
+    checks.forEach((c, j) => {
+      if (c.id) ids.push({ id: c.id, name: `le prérequis « ${c.message} »`, path: `${path}.checks[${j}]` });
+    });
+  def.phases.forEach((ph, i) => {
+    if (ph.exit) {
+      const name = named(ph.exit.label, `la sortie de l’étape « ${ph.label} »`);
+      if (ph.exit.id) {
+        ids.push({ id: ph.exit.id, name, path: `phases[${i}].exit` });
+        if (!fixedPoints.has(ph.exit.id)) fixedPoints.set(ph.exit.id, { name, kind: 'exit' });
+      }
+      checksOf(ph.exit.checks, `phases[${i}].exit`);
+    }
+    (ph.points ?? []).forEach((pt, j) => {
+      ids.push({ id: pt.id, name: `« ${pt.label} »`, path: `phases[${i}].points[${j}]` });
+      if (!stepPoints.has(pt.id)) stepPoints.set(pt.id, { label: pt.label, phase: ph.key });
+      checksOf(pt.checks, `phases[${i}].points[${j}]`);
+      if (pt.deciderRole && !roleKeys.has(pt.deciderRole)) {
+        issues.push({ path: `phases[${i}].points[${j}].deciderRole`, message: `Le point de validation « ${pt.label} » cite un rôle de projet absent de la méthode.` });
+      }
+    });
+  });
+  if (def.closure) {
+    const name = named(def.closure.label, 'la clôture du projet');
+    if (def.closure.id) {
+      ids.push({ id: def.closure.id, name, path: 'closure' });
+      if (!fixedPoints.has(def.closure.id)) fixedPoints.set(def.closure.id, { name, kind: 'closure' });
+    }
+    checksOf(def.closure.checks, 'closure');
+  }
+  categories.forEach((c, i) => ids.push({ id: c.id, name: `« ${c.label} »`, path: `deliverableCategories[${i}]` }));
+  deliverables.forEach((d, i) => ids.push({ id: d.id, name: `« ${d.label} »`, path: `deliverables[${i}]` }));
+  meetings.forEach((m, i) => ids.push({ id: m.id, name: `« ${m.label} »`, path: `expectedMeetings[${i}]` }));
+  rules.forEach((r, i) => ids.push({ id: r.id, name: `la règle de la méthode ${ruleName(r, i)}`, path: `conditionalRules[${i}]` }));
+  const first = new Map<string, string>();
+  for (const e of ids) {
+    const other = first.get(e.id);
+    if (other === undefined) first.set(e.id, e.name);
+    else issues.push({ path: e.path, message: `Deux éléments de la méthode portent le même identifiant : ${other} et ${e.name}. Chacun doit avoir le sien.` });
+  }
+
+  // Documents et réunions attendus : étape, point de la même étape, catégorie, sorte, rôles.
+  const categoryIds = new Set(categories.map((c) => c.id));
+  const attached = (what: string, e: { label: string; phase: string | null; point?: string | undefined }, path: string) => {
+    const phaseKnown = e.phase === null || phaseKeys.has(e.phase);
+    if (!phaseKnown) issues.push({ path: `${path}.phase`, message: `${what} « ${e.label} » est rattaché${what === 'La réunion' ? 'e' : ''} à une étape absente de la méthode.` });
+    if (e.point === undefined) return;
+    const pt = stepPoints.get(e.point);
+    const fixed = fixedPoints.get(e.point);
+    if (!pt && !fixed) issues.push({ path: `${path}.point`, message: `${what} « ${e.label} » est demandé${what === 'La réunion' ? 'e' : ''} par un point de validation absent de la méthode.` });
+    else if (pt && phaseKnown && pt.phase !== e.phase) {
+      issues.push({ path: `${path}.point`, message: `${what} « ${e.label} » est demandé${what === 'La réunion' ? 'e' : ''} par le point de validation « ${pt.label} », qui appartient à une autre étape.` });
+    }
+  };
+  deliverables.forEach((d, i) => {
+    const p = `deliverables[${i}]`;
+    attached('Le document', d, p);
+    if (d.category !== undefined && !categoryIds.has(d.category)) issues.push({ path: `${p}.category`, message: `Le document « ${d.label} » est rangé dans une catégorie absente de la méthode.` });
+    if (!typeKeys.has(d.typeKey)) issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » cite une sorte d’élément absente de la méthode.` });
+  });
+  meetings.forEach((m, i) => {
+    const p = `expectedMeetings[${i}]`;
+    attached('La réunion', m, p);
+    if ((m.roles ?? []).some((r) => !roleKeys.has(r))) issues.push({ path: `${p}.roles`, message: `La réunion « ${m.label} » cite un rôle de projet absent de la méthode.` });
+  });
+
+  // Criticité du projet : une question de la fiche du projet, en liste à choix unique.
+  if (def.projectCriticality) {
+    const f = projectField.get(def.projectCriticality.field);
+    if (!f) issues.push({ path: 'projectCriticality.field', message: 'La criticité du projet désigne une question absente de la fiche du projet.' });
+    else if (f.type !== 'enum') issues.push({ path: 'projectCriticality.field', message: `La criticité du projet désigne « ${f.label} », qui n’est pas une liste à choix unique.` });
+  }
+
+  // Règles de la méthode : ce que le « Si » lit, ce que le « alors » vise.
+  const deliverableIds = new Set(deliverables.map((d) => d.id));
+  const meetingIds = new Set(meetings.map((m) => m.id));
+  rules.forEach((rule, i) => {
+    const p = `conditionalRules[${i}]`;
+    const name = `La règle de la méthode ${ruleName(rule, i)}`;
+    const reads = ruleReads(rule.when);
+    if (reads.fields.some((f) => f !== 'title' && !projectField.has(f)) || reads.atLeast.some((a) => !projectField.has(a.field))) {
+      issues.push({ path: `${p}.when`, message: `${name} lit une question absente de la fiche du projet.` });
+    }
+    for (const a of reads.atLeast) {
+      const f = projectField.get(a.field);
+      if (!f) continue;
+      if (f.type !== 'enum') issues.push({ path: `${p}.when`, message: `${name} compare « ${f.label} » par « au moins » : cette comparaison est réservée à une liste à choix unique.` });
+      else if (!(f.options ?? []).some((o) => o.key === a.value)) issues.push({ path: `${p}.when`, message: `${name} compare « ${f.label} » à un choix absent de sa liste.` });
+    }
+    if (reads.points.some((id) => !stepPoints.has(id) && !fixedPoints.has(id))) issues.push({ path: `${p}.when`, message: `${name} lit un point de validation absent de la méthode.` });
+    rule.then.forEach((effect, j) => {
+      const { kind, id } = effect.target;
+      const path = `${p}.then[${j}].target`;
+      if (kind === 'deliverable' && !deliverableIds.has(id)) issues.push({ path, message: `${name} vise un document absent de la méthode.` });
+      if (kind === 'meeting' && !meetingIds.has(id)) issues.push({ path, message: `${name} vise une réunion absente de la méthode.` });
+      if (kind === 'projectField' && !projectField.has(id)) issues.push({ path, message: `${name} vise une question absente de la fiche du projet.` });
+      if (kind === 'point' && !stepPoints.has(id)) {
+        const fixed = fixedPoints.get(id);
+        if (!fixed) issues.push({ path, message: `${name} vise un point de validation absent de la méthode.` });
+        else {
+          issues.push({
+            path,
+            message: `${name} vise ${fixed.name}, ${fixed.kind === 'exit' ? 'une sortie d’étape' : 'la clôture du projet'} : seul un point de validation d’une étape peut être ajouté ou retiré.`,
+          });
+        }
+      }
+    });
+  });
   return issues;
 }

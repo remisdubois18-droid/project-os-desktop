@@ -55,7 +55,9 @@ describe('pack de méthode', () => {
     expect(() => parsePack('pas du json', checksumOf)).toThrow(/JSON invalide/);
     expect(() => parsePack(JSON.stringify({ format: 'autre' }), checksumOf)).toThrow(/n’est pas un pack de méthode/);
     const pack = buildPack(def, meta, checksumOf);
-    expect(() => parsePack(JSON.stringify({ ...pack, formatVersion: 2 }), checksumOf)).toThrow(/version plus récente/);
+    // SM-13 : l'enveloppe 2 est lue (elle porte une méthode au format 2) ; « version plus récente » commence à l'enveloppe 3.
+    expect(() => parsePack(JSON.stringify({ ...pack, formatVersion: 3 }), checksumOf)).toThrow(/version plus récente/);
+    expect(() => parsePack(JSON.stringify({ ...pack, formatVersion: 2 }), checksumOf)).toThrow(/mal formé/);
     expect(() => parsePack(JSON.stringify({ ...pack, checksum: 'abc' }), checksumOf)).toThrow(/mal formé/);
     expect(() => parsePack(JSON.stringify({ ...pack, dependencies: [{ kind: 'template' }] }), checksumOf)).toThrow(/dépendances/);
     const broken = { ...def, objectTypes: 'x' };
