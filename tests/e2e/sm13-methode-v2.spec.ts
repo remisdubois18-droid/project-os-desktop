@@ -125,7 +125,10 @@ test('méthode v2 : ouverte et enregistrée par l’éditeur sans rien perdre, p
   const projet = ((await api<Json[]>(page, 'projects.list')) as Json[]).find((p) => p.name === 'Projet sur le format 2')!;
   expect(projet.methodKey).toBe(key);
   expect(projet.currentPhase).toBe('cadrage');
-  await api(page, 'phases.decide', { projectId: projet.id, rev: projet.rev, phaseKey: 'cadrage', kind: 'derogation', comment: 'Sortie décidée pour l’essai' });
+  // SM-14 : le point « obligatoire » de l'étape se décide avant le passage (assertion relevée au journal de la fiche de SM-14, retouchée ici).
+  await api(page, 'phases.decide', { projectId: projet.id, rev: projet.rev, phaseKey: 'cadrage', pointKey: 'pt_revue', kind: 'approved' });
+  const apresPoint = (await api(page, 'projects.get', { id: projet.id })).project;
+  await api(page, 'phases.decide', { projectId: projet.id, rev: apresPoint.rev, phaseKey: 'cadrage', kind: 'derogation', comment: 'Sortie décidée pour l’essai' });
   expect((await api(page, 'projects.get', { id: projet.id })).project.currentPhase).toBe('realisation');
   await rienDeTechnique(page, IDS);
   await app.close();
