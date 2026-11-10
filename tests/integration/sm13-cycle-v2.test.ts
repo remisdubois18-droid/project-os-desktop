@@ -16,7 +16,7 @@ import { suggestMilestoneDates } from '../../src/core/domain/phases';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { INJECTION, expectNoSensitive } from '../unit/sm05-journal-technique.test';
+import { INJECTION, definitionV2Essai, expectNoSensitive } from '../helpers/journal-technique';
 
 const PHRASE = 'Cette méthode a été créée par une version plus récente de Project OS : mettez Project OS à jour pour l’importer. Rien n’a été modifié.';
 type Json = Record<string, any>;
@@ -49,27 +49,8 @@ const compte = (app: BackendApp) => {
 
 /** v1 de l'espace : la méthode fournie « phases », sous une clé de l'espace. */
 const v1 = (key = 'user.sm13'): MethodDefinition => ({ ...structuredClone(phasesMethod), key, version: '1.0.0', name: 'Méthode SM-13' });
-/** v2 : la même, avec chaque membre neuf. */
-function v2(key = 'user.sm13'): Souple {
-  const d: Souple = v1(key);
-  d.formatVersion = 2;
-  d.projectFields.push({ key: 'criticite', label: 'Criticité', type: 'enum', options: [{ key: 'standard', label: 'Standard' }, { key: 'elevee', label: 'Élevée' }] });
-  d.projectRoles = [{ key: 'sponsor', label: 'Sponsor' }];
-  d.projectCriticality = { field: 'criticite' };
-  d.durationUnit = 'work';
-  d.deliverableCategories = [{ id: 'cat_etudes', label: 'Études' }];
-  d.deliverables = [{ id: 'doc_note', label: 'Note de cadrage', phase: 'cadrage', point: 'pt_revue', category: 'cat_etudes', typeKey: 'document', obligation: 'required' }];
-  d.expectedMeetings = [{ id: 'reu_lancement', label: 'Réunion de lancement', phase: 'cadrage', roles: ['sponsor'], obligation: 'optional' }];
-  d.conditionalRules = [{ id: 'regle_critique', label: 'Analyse si critique', when: { op: 'at_least', field: 'criticite', value: 'elevee' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_note' } }] }];
-  d.phases[0].color = 'blue';
-  d.phases[0].suggestedDurationDays = 20;
-  d.phases[0].points = [
-    { id: 'pt_revue', label: 'Revue de cadrage', level: 'required', checks: [], deciderRole: 'sponsor' },
-    { id: 'pt_info', label: 'Point d’information', level: 'info', checks: [] },
-  ];
-  d.phases[0].exit = { ...d.phases[0].exit, id: 'pt_sortie_cadrage' };
-  return d;
-}
+/** v2 : la même, avec chaque membre neuf (définition commune, `tests/helpers/journal-technique.ts`). */
+const v2 = (key = 'user.sm13'): Souple => definitionV2Essai(key);
 const MEMBRES = ['projectCriticality', 'durationUnit', 'deliverableCategories', 'deliverables', 'expectedMeetings', 'conditionalRules'] as const;
 
 describe('SM-13 (8) : cycle v2 complet par l’API', () => {
