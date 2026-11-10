@@ -25,7 +25,7 @@ import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import type { WorkspaceSession } from '../../workspace/session';
 import { PORTFOLIO_READ, readDecider, type GuestPort, type ReadDecider } from './reads';
-import { readCalendars } from '../workcal/read';
+import { carriedStateOf, readCalendars } from '../workcal/read';
 
 interface CapacityRow {
   resource: string;
@@ -707,8 +707,21 @@ export class PortfolioService {
     const cache = new ReadCache(this.s);
     const reads = this.decider();
     const seen = this.seenProjects(cache, this.selected(cache, includeClosed), reads);
-    const projects = seen.map(({ project, items }) => ({ project: project as Project, def: cache.def(project), items }));
+    // CAL-l (D-183 (3), D-184 QL-5) : un projet que ce poste tient par un prêt compte sa charge avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
+    const projects = seen.map(({ project, items }) => ({ project: project as Project, def: cache.def(project), items, carried: this.carriedDays(project.id) }));
     return computeSharedWorkload(projects, period, this.capacities(), includeClosed, this.workDays());
+  }
+
+  /** Jours d'un projet tenu par un prêt (CAL-l) : `undefined` si ce poste ne le tient pas ainsi ; `null` si la copie est illisible (jours du calendrier, jamais ceux de l'espace). */
+  private carriedDays(projectId: string) {
+    try {
+      const state = carriedStateOf(this.s.db, projectId);
+      if (state === null) return undefined;
+      if (state === 'unreadable') return null;
+      return { calendars: readCalendars(this.s.db, { projectId }), asOf: this.s.now().slice(0, 10) };
+    } catch {
+      return null;
+    }
   }
 
   /** Jours de travail de la charge (CAL-g) : lus par le serveur (`workcal/read.ts`), jamais envoyés par l'écran ; illisibles : jours du calendrier (`null`). Lire n'écrit rien. */
