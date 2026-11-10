@@ -46,7 +46,10 @@ test('« Ce qui change » à la publication et sur la page d’une version', asy
 
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
   await cartesCompletes(page);
-  await page.getByRole('button', { name: 'Ouvrir le brouillon 1.1.0 de « Méthode Atelier »' }).click();
+  // Version 1.0.0 : première version, rien à comparer ; le brouillon 1.1.0 s'ouvre depuis la liste « Versions ».
+  await carte(page, 'Méthode Atelier').getByRole('button', { name: 'Ouvrir la version 1.0.0 de « Méthode Atelier »' }).click();
+  await expect(page.getByRole('region', { name: 'Ce qui change' })).toContainText('Première version de cette méthode : il n’y a rien à comparer.');
+  await page.locator('[data-gallery-versions]').getByRole('button', { name: 'Ouvrir le brouillon 1.1.0 de « Méthode Atelier »' }).click();
   await page.getByRole('button', { name: 'Publier…' }).click();
 
   // (i) la fenêtre de publication.
@@ -62,17 +65,15 @@ test('« Ce qui change » à la publication et sur la page d’une version', asy
   await dialog.getByRole('button', { name: /^Publier définitivement la version 1\.1\.0/ }).click();
   await expect(dialog).toBeHidden();
 
-  // (ii) la page de la version 1.1.0, puis celle de la version 1.0.0.
-  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
-  await cartesCompletes(page);
-  await page.getByRole('button', { name: 'Ouvrir la version 1.1.0 de « Méthode Atelier »' }).click();
+  // (ii) la page de la version 1.1.0 dit la même chose, puis celle de la version 1.0.0 dit toujours qu'il n'y a rien à comparer.
+  await expect(page.getByRole('heading', { level: 1, name: /Méthode Atelier v1\.1\.0/ })).toBeVisible();
   const page11 = page.getByRole('region', { name: 'Ce qui change' });
   await expect(page11).toContainText('Par rapport à la version 1.0.0');
   await expect(page11).toContainText('+ 1 nouvelle étape, ~ 1 étape renommée');
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await cartesCompletes(page);
-  await carte(page, 'Méthode Atelier').getByRole('button', { name: 'Ouvrir la version 1.0.0 de « Méthode Atelier »' }).click();
-  await expect(page.getByRole('region', { name: 'Ce qui change' })).toContainText('Première version de cette méthode : il n’y a rien à comparer.');
+  await carte(page, 'Méthode Atelier').getByRole('button', { name: 'Ouvrir la version 1.1.0 de « Méthode Atelier »' }).click();
+  await expect(page.getByRole('region', { name: 'Ce qui change' })).toContainText('+ 1 nouvelle étape, ~ 1 étape renommée');
 
   // (iii) aucune écriture.
   expect((await api<Rec>(page, 'methods.get', { key: 'user.atelier', version: '1.0.0' })).checksum).toBe(avant);
