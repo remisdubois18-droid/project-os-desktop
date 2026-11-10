@@ -24,8 +24,17 @@ const refus = (p: Promise<unknown>): Promise<Refus> => p.then(() => { throw new 
 const journal = (): Record<string, unknown>[] => readTechLog().trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
 
 function fichier(dir: string, nom: string, def: MethodDefinition, envelope?: number): string {
-  const pack = { ...buildPack(def, { exportedAt: '2026-11-10T00:00:00.000Z', author: 'essai', software: { name: 'Project OS', version: '0.0.0' } } as never, checksumOf) };
-  if (envelope !== undefined) (pack as { formatVersion: number }).formatVersion = envelope;
+  const meta = { exportedAt: '2026-11-10T00:00:00.000Z', author: 'essai', software: { name: 'Project OS', version: '0.0.0' } };
+  let pack: Record<string, unknown> = { ...buildPack(def, meta as never, checksumOf) };
+  if (envelope === 2) {
+    // SM-18 : une enveloppe 2 porte tous ses membres, sous l'empreinte de toute l'enveloppe (écrite ici à la main, définition libre).
+    const body = {
+      format: 'project-os/method-pack', formatVersion: 2, exportedAt: meta.exportedAt, author: meta.author, software: meta.software,
+      requires: { methodFormat: 2, modules: [] }, method: def, methodChecksum: checksumOf(def), release: { publishedAt: null, note: '' },
+      about: { appliesTo: '' }, lineage: { uid: null, derivedFrom: null }, dependencies: [],
+    };
+    pack = { ...body, checksum: checksumOf(body) };
+  } else if (envelope !== undefined) pack.formatVersion = envelope;
   const p = join(dir, nom);
   writeFileSync(p, serializePack(pack as never));
   return p;

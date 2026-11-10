@@ -48,11 +48,11 @@ describe('pack de méthode', () => {
   it('détecte un pack altéré après export', () => {
     const pack = JSON.parse(serializePack(buildPack(def, meta, checksumOf)));
     pack.method.name = 'Nom modifié à la main';
-    expect(() => parsePack(JSON.stringify(pack), checksumOf)).toThrow(/modifié après son export/);
+    expect(() => parsePack(JSON.stringify(pack), checksumOf)).toThrow(/Le fichier est abîmé ou a été modifié/);
   });
 
   it('refuse les fichiers inexploitables avec un message explicite', () => {
-    expect(() => parsePack('pas du json', checksumOf)).toThrow(/JSON invalide/);
+    expect(() => parsePack('pas du json', checksumOf)).toThrow(/Le fichier est abîmé ou a été modifié/);
     expect(() => parsePack(JSON.stringify({ format: 'autre' }), checksumOf)).toThrow(/n’est pas un pack de méthode/);
     const pack = buildPack(def, meta, checksumOf);
     // SM-13 : l'enveloppe 2 est lue (elle porte une méthode au format 2) ; « version plus récente » commence à l'enveloppe 3.

@@ -1,10 +1,18 @@
 /**
- * Import d'un fichier de méthode (SM-18, §27) : collisions, dépendances et modules exigés. Logique pure : les faits de l'espace
- * sont lus par le serveur (`backend/modules/studio/packs.ts`) et passés ici. SIGNATURES SEULEMENT à ce commit (essais rouges).
+ * Import d'un fichier de méthode (SM-18, §27) : collisions, dépendances, modules exigés et chemin d'écriture. Logique pure : les
+ * faits de l'espace sont lus par le serveur (`backend/modules/studio/packs.ts`) et passés ici ; aucun module serveur, aucun écran.
  */
 import type { MethodStatus } from '../contracts/method';
 import type { PackDependency } from './pack';
 
+/**
+ * Relation entre le fichier et ce que l'espace contient déjà :
+ * - `none` : méthode nouvelle ;
+ * - `new_version` : même identité, même clé : le fichier est une nouvelle version de la méthode existante ;
+ * - `other_method` : même clé, autre identité : une autre méthode (une autre clé est à choisir) ;
+ * - `other_key` : cette identité est déjà portée par une autre clé de l'espace ;
+ * - `unknown` : une identité manque d'un côté, règle d'avant (par clé et version).
+ */
 export type PackCollision = 'none' | 'new_version' | 'other_method' | 'other_key' | 'unknown';
 
 export interface CollisionFacts {
@@ -21,26 +29,89 @@ export interface CollisionResult {
   message: string;
 }
 
-export function classifyCollision(_file: { key: string; name: string; version: string; checksum: string; uid: string | null }, _facts: CollisionFacts): CollisionResult {
-  throw new Error('SM-18 : non implémenté');
+/** Une collision, une réponse : le fichier ne remplace jamais une version ; une identité commune fait une nouvelle version. */
+export function classifyCollision(file: { key: string; name: string; version: string; checksum: string; uid: string | null }, facts: CollisionFacts): CollisionResult {
+  const { key, name, version } = file;
+  const added = `La version ${version} de « ${key} » sera ajoutée à l’espace, publiée et non modifiable.`;
+  const same = facts.sameKey.find((v) => v.version === version);
+  if (same) {
+    if (same.status === 'draft') {
+      return {
+        install: 'conflict',
+        collision: 'none',
+        message: `Un brouillon ${key} ${version} existe dans cet espace : il n’est pas remplacé. Importez sous une autre clé, ou supprimez ou renumérotez le brouillon.`,
+      };
+    }
+    if (same.checksum === file.checksum) {
+      return { install: 'identical', collision: 'none', message: `La version ${version} de « ${key} » est déjà présente à l’identique : l’import ne changera rien.` };
+    }
+    return {
+      install: 'conflict',
+      collision: 'none',
+      message: `La version ${version} de « ${key} » existe déjà dans cet espace avec un contenu différent : elle ne sera jamais remplacée. Importez sous une autre clé.`,
+    };
+  }
+  if (facts.sameKey.length === 0) {
+    if (file.uid !== null && facts.otherKeyOfUid !== null) {
+      return {
+        install: 'conflict',
+        collision: 'other_key',
+        message: `Cette méthode est déjà dans cet espace, sous la clé « ${facts.otherKeyOfUid} » : elle ne peut pas être importée sous une autre clé.`,
+      };
+    }
+    return { install: 'absent', collision: 'none', message: added };
+  }
+  if (file.uid !== null && facts.uidOfKey !== null) {
+    if (file.uid === facts.uidOfKey) {
+      return {
+        install: 'absent',
+        collision: 'new_version',
+        message: `La version ${version} s’ajoute à la méthode « ${name} », déjà dans cet espace avec la même origine : les versions existantes ne changent pas. Elle sera publiée et non modifiable.`,
+      };
+    }
+    return {
+      install: 'conflict',
+      collision: 'other_method',
+      message: 'Une autre méthode utilise déjà cette clé dans cet espace : elle n’a pas la même origine que ce fichier. Importez le fichier sous une autre clé : la méthode existante ne change pas.',
+    };
+  }
+  return { install: 'absent', collision: 'unknown', message: added };
 }
 
 export interface DependencyReport {
+  /** Modèle présent avec une autre empreinte : corruption de modèle (§22), l'import est refusé. */
   blocking: string[];
+  /** Modèle absent : la méthode s'importe sans lui, « à vérifier ». */
   toCheck: string[];
 }
-/** `lookup` rend les empreintes publiées du modèle de ce type pour la méthode, ou `null` s'il n'y en a aucun. */
+
+/** `lookup` rend les empreintes publiées du modèle de ce type pour la méthode, ou `null` s'il n'y en a aucune. */
 export function checkDependencies(
-  _deps: readonly PackDependency[],
-  _lookup: (typeKey: string) => { published: string[] } | null,
-  _labelOf: (typeKey: string) => string,
+  deps: readonly PackDependency[],
+  lookup: (typeKey: string) => { published: string[] } | null,
+  labelOf: (typeKey: string) => string,
 ): DependencyReport {
-  throw new Error('SM-18 : non implémenté');
+  const report: DependencyReport = { blocking: [], toCheck: [] };
+  for (const dep of deps) {
+    const label = labelOf(dep.typeKey);
+    const found = lookup(dep.typeKey);
+    if (!found) report.toCheck.push(`Le modèle de document « ${label} » n’est pas dans cet espace : la méthode est importée sans lui, à vérifier après l’import.`);
+    else if (!found.published.includes(dep.sha256)) {
+      report.blocking.push(`Le modèle de document « ${label} » de cet espace n’a pas le contenu attendu par cette méthode : le fichier n’est pas importé.`);
+    }
+  }
+  return report;
 }
 
-/** Modules exigés que ce poste ne connaît pas. */
-export function unknownModules(_required: readonly string[], _isKnown: (id: string) => boolean): string[] {
-  throw new Error('SM-18 : non implémenté');
+/** Modules exigés que ce poste ne connaît pas, dans l'ordre du fichier. */
+export function unknownModules(required: readonly string[], isKnown: (id: string) => boolean): string[] {
+  return required.filter((id) => !isKnown(id));
+}
+
+/** Mention « à vérifier » des modules inconnus : leur configuration est gardée telle quelle (règle d'une méthode venue d'une installation plus riche). */
+export function unknownModulesNote(count: number): string {
+  const what = count === 1 ? 'un module que ce poste ne connaît pas' : `${count} modules que ce poste ne connaît pas`;
+  return `Cette méthode configure ${what} : sa configuration est gardée telle quelle, à vérifier après une mise à jour du logiciel.`;
 }
 
 export interface ImportRoute {
@@ -48,6 +119,15 @@ export interface ImportRoute {
   /** Vrai : la méthode reste sur ce poste, non partagée avec l'équipe (dit à l'écran). */
   localOnly: boolean;
 }
-export function importRoute(_input: { canShare: boolean; envelope: 1 | 2; hasIdentity: boolean; hasDefinition: boolean }): ImportRoute {
-  throw new Error('SM-18 : non implémenté');
+
+/**
+ * Chemin d'import de l'écran (droits de SM-12 (3)) : la définition lue est importée au premier niveau, donc partagée en équipe,
+ * pour qui a le droit d'importer une définition ; sinon, ou si le fichier porte ce que la définition seule perdrait (identité,
+ * filiation, note de version, « À quels projets »), le fichier lui-même est importé sur ce poste, et l'écran le dit.
+ * `hasIdentity` : le fichier porte au moins l'un de ces éléments d'origine.
+ */
+export function importRoute(input: { canShare: boolean; envelope: 1 | 2; hasIdentity: boolean; hasDefinition: boolean }): ImportRoute {
+  if (!input.hasDefinition || !input.canShare) return { call: 'studio.importPack', localOnly: true };
+  if (input.envelope === 2 && input.hasIdentity) return { call: 'studio.importPack', localOnly: true };
+  return { call: 'methods.importDefinition', localOnly: false };
 }
