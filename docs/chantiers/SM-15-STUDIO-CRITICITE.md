@@ -120,3 +120,7 @@ Essais rouges d’abord, constatés pour la bonne raison, commités avant le cod
 - **Demandes** : D1 (rang de `DraftEditor.tsx` ; SM-14 y touche aussi, hunks disjoints), D2 (inscrire SM-15 au registre), D3 (sens de « au moins » avant SM-22), D4 (texte proposé : `CONTRACTS.md` — « `criticality.ts` : `criticalityOf`, `levelAtLeast`, `setCriticality`, `reconcileCriticality`, lecteur unique des niveaux ; aucun niveau stocké ; première option = niveau le plus bas » ; `STUDIO_ARCHITECTURE.md` — section « Criticité du projet » dite de même).
 
 - **Tête de preuve** : `177b6eae` (code identique ; les commits suivants ne portent que ce journal) ; `git rev-parse HEAD^{tree}` à cette tête : `9cf23db047efcb819d6758de140d767144cac5be`.
+
+## Clôture (ORCH, 2026-11-10)
+
+Intégré et clos par l'intégration groupée g32 (D-194), avec les deux autres lots ; résultats et points ouverts : D-194 et `docs/chantiers/controle/revue-2026-11-10-g32-sm14-15-16.md`.

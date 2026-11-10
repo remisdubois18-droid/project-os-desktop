@@ -146,3 +146,7 @@
 ## Règles de travail
 
 Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, commités avant le code ; témoins prouvés par une mutation annulée avant le commit, écrite au journal ; `npm run typecheck` à 0 erreur à chaque commit ; aucun essai hors `tests/unit-web` n'importe un module d'écran ni un module qui importe React ou `api/client.ts` ; migrations figées, à sens unique ; **un projet existant ne change pas** ; deux postes de versions différentes : rien de perdu, refus clair ; apostrophe ’ ; aucune clé technique en vue ; jamais « bloquant » comme niveau de point ; aucun « (s) » ; ne commite jamais `.claude/worktrees`. Aucune règle métier inventée : ce qui n'est couvert ni par le plan, ni par ARBITRAGE, ni par une décision du propriétaire reste une proposition réversible, dite telle, ou une Demande. Restitution : critères un par un, fichiers, commandes et résultats, limites, décisions ouvertes.
+
+## Clôture (ORCH, 2026-11-10)
+
+Intégré et clos par l'intégration groupée g32 (D-194), avec les deux autres lots ; résultats et points ouverts : D-194 et `docs/chantiers/controle/revue-2026-11-10-g32-sm14-15-16.md`.
