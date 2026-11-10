@@ -390,6 +390,10 @@ describe('SM-13 (5) : forme minimale', () => {
       expect(() => minimalForm(etrange as never)).not.toThrow();
       expect(minimalForm(etrange as never)).toEqual(etrange);
     }
+    // Définition stockée déclarée 2 qui porte une clé inconnue de ce poste (version d'une révision plus récente du format 2) :
+    // jamais rétrogradée en 1, clé gardée ; un membre vide est retiré comme ailleurs.
+    const future = mut((d) => Object.assign(d, { formatVersion: 2, cleFuture: 1, deliverables: [] }));
+    expect(minimalForm(future as never)).toEqual(mut((d) => Object.assign(d, { formatVersion: 2, cleFuture: 1 })));
   });
 
   it('PROPRIÉTÉ : tout brouillon rendu en 1 est accepté par le schéma v1', () => {

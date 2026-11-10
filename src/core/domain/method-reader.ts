@@ -166,12 +166,15 @@ function strip(def: MethodDefinition): Record<string, unknown> {
  * racine, `points` vide d'une étape, `durationUnit: 'calendar'`), puis écrit `formatVersion` 2 s'il reste un membre v2 à une
  * profondeur quelconque, sinon 1. Rien d'autre n'est touché (`level: 'required'`, `id`, `color`… comptent comme des membres neufs).
  * Pure, idempotente, ne modifie pas son entrée, ne lève jamais : une définition stockée d'une forme inattendue est rendue telle
- * quelle, et `formatVersion` n'est réécrit que s'il vaut déjà 1 ou 2.
+ * quelle ; `formatVersion` n'est réécrit que s'il vaut déjà 1 ou 2, et ne passe de 2 à 1 que si le schéma v1 accepte le résultat.
  */
 export function minimalForm(def: MethodDefinition): MethodDefinition {
   const out = strip(def);
   if (!isRecord(out) || (out.formatVersion !== 1 && out.formatVersion !== 2)) return out as unknown as MethodDefinition;
-  const target = v2Members(out).members ? 2 : 1;
+  // 2 s'il reste un membre neuf ; 1 seulement si le schéma v1 accepte le résultat (une définition déclarée 2 qui porte une clé
+  // inconnue de ce poste n'est jamais rétrogradée en 1) ; sinon le numéro déclaré est gardé.
+  const { v1, members } = v2Members(out);
+  const target = members ? 2 : v1 ? 1 : out.formatVersion;
   return (out.formatVersion === target ? out : { ...out, formatVersion: target }) as unknown as MethodDefinition;
 }
 
