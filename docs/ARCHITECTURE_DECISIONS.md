@@ -358,3 +358,36 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   de la méthode qui ajoutent ou retirent un point (SM-22, `appliesByDefault`), le changement de version d'un projet qui a des points
   (SM-26). Un poste ou un point sans ce lot refuse `pointKey` (schéma strict) et l'espace par ses migrations : mettre à jour le point
   d'abord. `phases.decide` rejoué sur un autre poste enregistre l'heure du rejeu (comportement existant de la table).
+
+## ADR-0021 — Fichier de méthode v2 : enveloppe complète, aperçu « Ce qui change », collisions par identité (Studio, lot SM-18)
+
+- **Contexte** : le fichier de méthode (`project-os/method-pack`) ne portait que la définition. Depuis SM-11, l'identité d'une méthode
+  (`method_uid`), sa filiation, la note de version et « À quels projets » sont des colonnes de la version, hors définition (leur
+  place dans la définition changerait l'empreinte et ferait passer toute copie au format 2). Un export n'en emportait rien et un import
+  n'avait ni aperçu de ce qui change, ni moyen de reconnaître une nouvelle version d'une méthode déjà présente.
+- **Décision** : une méthode au format 2 s'exporte en **enveloppe 2** : `requires` (format de méthode, modules), `methodChecksum`
+  (l'empreinte de la version stockée), `release` (date, note), `about.appliesTo`, `lineage` (identité, filiation), `dependencies`
+  (modèles de documents par empreinte) et `checksum`, **l'empreinte de toute l'enveloppe** : une note ou un nom retouchés à la main sont
+  refusés comme une définition retouchée (« Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié. »).
+  L'enveloppe 1 (méthode au format 1) est **inchangée à l'octet**. Le nom de la personne qui exporte reste `author` dans les deux, vide
+  avec « Exporter sans mon nom » ; aucun texte ne promet « aucun nom ».
+- **Import**, dans l'ordre : taille, JSON, garde d'entrée, version (enveloppe ou format de méthode plus récents : la phrase unique
+  d'ARB-I-24), empreinte, définition par le lecteur, modules exigés (inconnus : « à vérifier », leur configuration est gardée),
+  dépendances (modèle absent : « à vérifier » ; modèle présent avec une autre empreinte : bloquant, §22), collisions, zéro bloquant,
+  aperçu « Ce qui change » (SM-16 : `diffMethods` contre la version précédente de la même méthode), écriture en **une transaction**.
+  Un import refusé n'écrit rien ; il laisse une ligne au journal technique : `METHOD_FORMAT_UNKNOWN` (format plus récent) ou
+  `METHOD_IMPORT_REFUSED` (autre refus de contenu), avec la seule méthode d'API.
+- **Collisions** : même clé, même version, même contenu : rien ; autre contenu ou brouillon : refus, clé de remplacement proposée ;
+  même clé, version absente, **même identité** : nouvelle version de la méthode existante ; **autre identité** : autre méthode, une autre
+  clé est à choisir ; identité absente d'un côté : règle d'avant (par clé et version) ; identité déjà portée par une autre clé de
+  l'espace : refus. `builtin.` et `pret.` : inchangé. Aucune version n'est jamais remplacée.
+- **Écriture** : un fichier v1 (ou sans origine) s'écrit par `methods.importDefinition`, comme avant. Un fichier qui porte l'origine de la
+  méthode s'écrit par un `INSERT` de `studio/packs.ts` qui pose identité, filiation, note et « À quels projets » : le déclencheur
+  d'immuabilité interdit de les poser après l'insertion d'une version publiée, et `methods.importDefinition` ne les reçoit pas.
+  **Locale, non répliquée** : l'écran le dit (« sur ce poste seulement ») ; une provenance facultative de `methods.importDefinition`
+  (Demande D1 de SM-18) la remplacera.
+- **Contrat** : aucune méthode d'API neuve. `PackPreview` reçoit des membres facultatifs (`envelope`, `note`, `appliesTo`,
+  `carriesOrigin`, `collision`, `changes`, `previous`, `warnings`) ; l'identité ne sort jamais du serveur.
+- **Limites** : un poste sans ce lot refuse l'enveloppe 2 par son message « version plus récente » (R-ANCIEN) et lit un fichier v1 comme
+  avant ; un fichier v1 ne porte ni identité, ni note, ni « À quels projets » ; le modèle de document lui-même n'est pas transporté
+  (SM-19) ; une identité portée par une autre clé de l'espace n'est pas renommable ici.
