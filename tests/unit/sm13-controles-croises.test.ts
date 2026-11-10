@@ -107,6 +107,17 @@ describe('SM-13 (6) : contrôles croisés v2, chacun bloquant', () => {
     unSeul((d) => (d.deliverables[0].typeKey = 'rapport'), /document « Note de cadrage ».*sorte d’élément absente/);
   });
 
+  it('[intégration g31, revue] point de SORTIE d’une autre étape ou point de CLÔTURE cité par un document ou une réunion d’une étape : refusé ; témoins : sortie de la même étape, clôture citée hors étape', () => {
+    unSeul((d) => (d.deliverables[0].point = 'pt_cloture'), /document « Note de cadrage ».*« Clôture ».*autre étape/);
+    unSeul((d) => (d.deliverables[1].point = 'pt_sortie_cadrage'), /document « Bilan ».*« Fin du cadrage ».*autre étape/);
+    unSeul((d) => (d.expectedMeetings[0].point = 'pt_cloture'), /réunion « Réunion de lancement ».*« Clôture ».*autre étape/);
+    for (const pose of [(d: Json) => (d.deliverables[0].point = 'pt_sortie_cadrage'), (d: Json) => (d.deliverables[1].point = 'pt_cloture')]) {
+      const d = v2Juste();
+      pose(d);
+      expect(validateMethodDefinition(d).issues).toEqual([]);
+    }
+  });
+
   it('réunion attendue : étape absente, point absent ou d’une autre étape, rôle absent', () => {
     unSeul((d) => (d.expectedMeetings[0].phase = 'recette') && delete d.expectedMeetings[0].point, /réunion « Réunion de lancement ».*étape absente/);
     unSeul((d) => (d.expectedMeetings[0].point = 'id_inconnu'), /réunion « Réunion de lancement ».*point de validation absent/);
