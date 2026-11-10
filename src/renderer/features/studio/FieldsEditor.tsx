@@ -214,6 +214,8 @@ export function FieldsEditor({
   onRemove,
   scopeLabel,
 }: {
+  /** SM-15 (ébauche inerte des essais rouges) : criticité du projet, pour les champs du projet seulement. */
+  criticality?: { fieldKey: string | null; onChange: (fieldKey: string | null) => void };
   fields: FieldDef[];
   /** Chemin de la liste dans la définition (ex. ['objectTypes', 0, 'fields']). */
   idBase: (string | number)[];
