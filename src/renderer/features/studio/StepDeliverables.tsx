@@ -1,10 +1,203 @@
 /**
- * Documents attendus d'une étape (ou de la fin du projet) dans le Studio (SM-17, §7, §17).
- *
- * Étape 1 (essais rouges) : signature seulement, rend `null`.
+ * Documents attendus d'une étape, ou de la fin du projet, dans le Studio (SM-17, §7, §17, D-139 Q-FOURNI). Un document a un nom, une
+ * obligation (« Obligatoire » : le passage est refusé tant qu'il n'est pas fourni ; « Facultatif » : jamais), une catégorie et, s'il y en
+ * a, le point de validation qui le demande ; sans point, il est contrôlé à la sortie de l'étape (à la clôture pour la fin du projet).
+ * Sans droit d'écrire, rien ne s'édite : tout reste écrit. Aucune clé ni aucun identifiant à l'écran.
  */
+import { useState } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import type { Deliverable } from '../../../core/contracts/method-v2';
+import {
+  addCategory,
+  addDeliverable,
+  deliverablesAt,
+  documentTypes,
+  pointChoices,
+  removeCategory,
+  removeDeliverable,
+  renameCategory,
+  updateDeliverable,
+  type DeliverablePatch,
+} from '../../../core/studio/deliverable-editing';
+import { Button } from '../../components/ui';
 
-export function StepDeliverables(_props: { def: MethodDefinition; stepKey: string | null; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
-  return null;
+const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultatif' } as const;
+const EXIT_CHOICE = 'La sortie de l’étape';
+
+export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string | null; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
+  // Dernier refus ou dernière information de l'écran : il disparaît à l'action suivante.
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [newCategory, setNewCategory] = useState('');
+  const documents = deliverablesAt(def, stepKey);
+  const categories = def.deliverableCategories ?? [];
+  const types = documentTypes(def);
+  const choices = stepKey === null ? [] : pointChoices(def, stepKey);
+  const categoryName = (d: Deliverable) => categories.find((c) => c.id === d.category)?.label;
+  const pointName = (d: Deliverable) => choices.find((p) => p.id === d.point)?.label;
+  const apply = (next: MethodDefinition) => {
+    setRefusal(null);
+    setNotice(null);
+    onChange(next);
+  };
+  // Lecture seule et rien à dire : la liste des sortes d'élément attendues de l'étape (`StepPanel`) reste seule.
+  if (!canEdit && documents.length === 0) return null;
+  const patch = (d: Deliverable, change: DeliverablePatch) => {
+    const r = updateDeliverable(def, d.id, change);
+    if ('refused' in r) setRefusal(r.refused);
+    else apply(r.def);
+  };
+
+  return (
+    <div className="studio-step-deliverables" data-step-deliverables>
+      {stepKey === null && <h3>Documents à fournir à la fin du projet</h3>}
+      {refusal && (
+        <p role="alert" className="banner banner-warning">
+          {refusal}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="banner banner-info">
+          {notice}
+        </p>
+      )}
+      {documents.length === 0 && <p className="muted small">{stepKey === null ? 'Aucun document attendu à la fin du projet.' : 'Aucun document nommé : ajoutez-en un ci-dessous.'}</p>}
+      {documents.map((d, j) => {
+        if (!canEdit) {
+          return (
+            <p key={d.id} className="small" data-document={j + 1}>
+              <strong>{d.label}</strong> — {OBLIGATION_LABELS[d.obligation]}
+              {categoryName(d) ? ` — ${categoryName(d)}` : ''}
+              {pointName(d) ? ` — demandé pour « ${pointName(d)} »` : ''}
+            </p>
+          );
+        }
+        return (
+          <fieldset key={d.id} className="studio-card studio-document" data-document={j + 1}>
+            <legend>
+              {d.label || `Document ${j + 1}`} — {OBLIGATION_LABELS[d.obligation]}
+            </legend>
+            <div className="studio-grid">
+              <label className="studio-inline-label">
+                Nom{' '}
+                <input aria-label={`Nom du document « ${d.label} »`} value={d.label} maxLength={200} onChange={(e) => patch(d, { label: e.target.value })} />
+              </label>
+              <label className="studio-inline-label">
+                Obligation{' '}
+                <select aria-label={`Obligation du document « ${d.label} »`} value={d.obligation} onChange={(e) => patch(d, { obligation: e.target.value as Deliverable['obligation'] })}>
+                  <option value="optional">{OBLIGATION_LABELS.optional}</option>
+                  <option value="required">{OBLIGATION_LABELS.required}</option>
+                </select>
+              </label>
+              <label className="studio-inline-label">
+                Catégorie{' '}
+                <select aria-label={`Catégorie du document « ${d.label} »`} value={d.category ?? ''} onChange={(e) => patch(d, { category: e.target.value || null })}>
+                  <option value="">Aucune</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {stepKey !== null && (
+                <label className="studio-inline-label">
+                  Demandé pour{' '}
+                  <select aria-label={`Point de validation qui demande le document « ${d.label} »`} value={d.point ?? ''} onChange={(e) => patch(d, { point: e.target.value || null })}>
+                    <option value="">{EXIT_CHOICE}</option>
+                    {choices.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {types.length > 1 && (
+                <label className="studio-inline-label">
+                  Type d’élément{' '}
+                  <select aria-label={`Type d’élément du document « ${d.label} »`} value={d.typeKey} onChange={(e) => patch(d, { typeKey: e.target.value })}>
+                    {def.objectTypes.map((t) => (
+                      <option key={t.key} value={t.key}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="studio-inline-label">
+                Description{' '}
+                <textarea aria-label={`Description du document « ${d.label} »`} rows={2} maxLength={2000} value={d.description ?? ''} onChange={(e) => patch(d, { description: e.target.value || null })} />
+              </label>
+            </div>
+            <div className="studio-card-actions" role="group" aria-label={`Actions du document « ${d.label} »`}>
+              <Button
+                size="sm"
+                aria-label={`Retirer le document « ${d.label} »`}
+                onClick={() => {
+                  const r = removeDeliverable(def, d.id);
+                  if ('refused' in r) setRefusal(r.refused);
+                  else apply(r.def);
+                }}
+              >
+                Retirer
+              </Button>
+            </div>
+          </fieldset>
+        );
+      })}
+      {canEdit && (
+        <>
+          <p>
+            <Button
+              size="sm"
+              onClick={() => {
+                const r = addDeliverable(def, stepKey);
+                if ('refused' in r) setRefusal(r.refused);
+                else apply(r.def);
+              }}
+            >
+              Ajouter un document
+            </Button>
+          </p>
+          <details className="studio-categories">
+            <summary>Catégories de documents</summary>
+            {categories.length === 0 && <p className="muted small">Aucune catégorie.</p>}
+            {categories.map((c) => (
+              <p key={c.id} className="studio-inline-label">
+                <input aria-label={`Nom de la catégorie « ${c.label} »`} value={c.label} maxLength={200} onChange={(e) => apply(renameCategory(def, c.id, e.target.value))} />{' '}
+                <Button
+                  size="sm"
+                  aria-label={`Retirer la catégorie « ${c.label} »`}
+                  onClick={() => {
+                    const r = removeCategory(def, c.id);
+                    apply(r.def);
+                    if (r.released.length > 0) setNotice(`Catégorie « ${c.label} » retirée : ${r.released.map((x) => `« ${x} »`).join(', ')} n’a plus de catégorie.`);
+                  }}
+                >
+                  Retirer la catégorie
+                </Button>
+              </p>
+            ))}
+            <p className="studio-inline-label">
+              <input aria-label="Nom de la nouvelle catégorie" value={newCategory} maxLength={200} onChange={(e) => setNewCategory(e.target.value)} />{' '}
+              <Button
+                size="sm"
+                onClick={() => {
+                  const r = addCategory(def, newCategory);
+                  if ('refused' in r) setRefusal(r.refused);
+                  else {
+                    setNewCategory('');
+                    apply(r.def);
+                  }
+                }}
+              >
+                Ajouter une catégorie
+              </Button>
+            </p>
+          </details>
+        </>
+      )}
+    </div>
+  );
 }
