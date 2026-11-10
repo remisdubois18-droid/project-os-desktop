@@ -1,1 +1,58 @@
-{}
+{
+  "builtin.simple@1.0.0→1.1.0": {
+    "synthese": "~ 1 statut modifié",
+    "detail": [
+      "~ Statut « Bloquée » modifié (statuts de « Suivi des actions ») : autres réglages modifiés"
+    ]
+  },
+  "builtin.simple@1.1.0→1.2.0": {
+    "synthese": "~ 1 type d’élément modifié, + 1 nouveau champ",
+    "detail": [
+      "~ Type d’élément « Action » modifié : contrôles modifiés",
+      "+ Champ « Durée (jours calendaires) » ajouté (type d’élément « Action »)"
+    ]
+  },
+  "builtin.simple@1.2.0→1.3.0": {
+    "synthese": "~ 1 vue renommée",
+    "detail": [
+      "~ Vue « Registre des réunions » renommée (avant « Réunions »)"
+    ]
+  },
+  "builtin.simple@1.3.0→1.6.0": {
+    "synthese": "+ 1 nouveau type d’élément, + 1 nouveau réglage, ~ 1 réglage modifié",
+    "detail": [
+      "+ Type d’élément « Document » ajouté",
+      "+ Statuts de « Suivi des documents » : ajout",
+      "~ Description de la méthode : modification"
+    ]
+  },
+  "builtin.phases@1.0.0→1.3.0": {
+    "synthese": "+ 1 nouveau type d’élément, + 1 nouveau réglage, ~ 1 réglage modifié",
+    "detail": [
+      "+ Type d’élément « Document » ajouté",
+      "+ Statuts de « Suivi des documents » : ajout",
+      "~ Description de la méthode : modification"
+    ]
+  },
+  "builtin.blank@1.0.0→1.1.0": {
+    "synthese": "+ 1 nouveau type d’élément, + 1 nouveau réglage, ~ 1 réglage modifié",
+    "detail": [
+      "+ Type d’élément « Document » ajouté",
+      "+ Statuts de « Suivi des documents » : ajout",
+      "~ Description de la méthode : modification"
+    ]
+  },
+  "builtin.board@1.0.0→1.2.0": {
+    "synthese": "~ 1 type d’élément modifié, + 3 nouveaux champs, + 2 nouvelles vues, ~ 1 vue modifiée, ~ 1 réglage modifié",
+    "detail": [
+      "~ Type d’élément « Carte » modifié : rôles des champs modifiés",
+      "+ Champ « Responsable » ajouté (type d’élément « Carte »)",
+      "+ Champ « Début » ajouté (type d’élément « Carte »)",
+      "+ Champ « Échéance » ajouté (type d’élément « Carte »)",
+      "+ Vue « Calendrier » ajoutée",
+      "+ Vue « Planning » ajoutée",
+      "~ Vue « Liste » modifiée : colonnes modifiées",
+      "~ Description de la méthode : modification"
+    ]
+  }
+}

@@ -11,6 +11,7 @@ import type { BindingIssue } from '../../../core/contracts/api/documents';
 import type { SimulationReport } from '../../../core/studio/simulation';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { ChangesAgainstPrevious } from './ChangesView';
 import { NO_TRIAL_REMINDER, PUBLISH_PARTS, RELEASE_NOTE_LABEL, TRY_FIRST_LABEL } from './mots-methodes';
 import { FindingsList } from './SimulationPanel';
 
@@ -144,6 +145,7 @@ export function PublishDialog({
       <FormField label={RELEASE_NOTE_LABEL} htmlFor="publish-release-note" hint="Montrée sur la page de la version, avec votre nom et la date.">
         <textarea id="publish-release-note" rows={3} maxLength={2000} value={releaseNote} onChange={(e) => setReleaseNote(e.target.value)} />
       </FormField>
+      <ChangesAgainstPrevious methodKey={def.key} version={def.version} definition={def} level={3} />
       {reminder && (
         <div className="banner banner-info" role="status" data-testid="trial-reminder">
           <p>{NO_TRIAL_REMINDER}</p>
