@@ -11,10 +11,10 @@ import type { AutomationState } from '../../../../core/contracts/api/automations
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { accountOfStatus, call, callFor, toApiError, type AccountPin } from '../../../api/client';
-import { createMissed, isLentFromHere, LENT_PHRASE, openBlocker, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult, type OpenRights } from './automation-open';
+import { createMissed, isLentFromHere, LENT_PHRASE, needsDaysBeforePlan, needsDaysForMissed, openBlocker, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult, type OpenRights } from './automation-open';
 import { readButtonContext, type RunRights } from './automation-run';
 import { undoRun } from './automation-undo';
-import { blockedAtOpening, createdAtOpening, dueSaid, incomplete, missedCreated, missedDates, notApplicable, overCap, undoKept, undoneOpening } from './automation-repeat-messages';
+import { blockedAtOpening, countedDateSaid, createdAtOpening, dueSaid, incomplete, missedCreated, missedDates, notApplicable, overCap, undoKept, undoneOpening } from './automation-repeat-messages';
 import { loadDueDays, STATION } from './use-automations';
 import { readScreenScope } from './use-current-person';
 
@@ -75,6 +75,7 @@ export interface OpenRepeatsUi {
  */
 export function createdDetails(created: readonly OpenCreated[]): string[] {
   const lines: string[] = [];
+  for (const c of created) if (c.counted) lines.push(countedDateSaid(c.item.title, c.date, c.counted.origin, c.counted.nonWorkday));
   for (const c of created) if (c.due !== null && c.dueDays) lines.push(dueSaid(c.item.title, c.due, c.dueDays.origin, c.dueDays.nonWorkday));
   for (const c of created) if (c.incomplete) lines.push(incomplete(c.item.title, c.incomplete));
   return lines;
@@ -90,7 +91,7 @@ export function linesOf(r: OpenResult, titleOf: (id: string) => string): string[
   if (r.created.length > 0) lines.push(createdAtOpening(r.created.map((c) => c.item.title)));
   lines.push(...createdDetails(r.created));
   for (const m of r.missed) lines.push(missedDates(m.dates, m.older));
-  for (const n of r.notApplicable) lines.push(notApplicable(n.title, n.why));
+  for (const n of r.notApplicable) lines.push(n.said ? n.why : notApplicable(n.title, n.why));
   if (r.over > 0) lines.push(overCap(r.over));
   const seen = new Set<string>();
   for (const f of r.failures) {
@@ -124,11 +125,14 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       const today = toIsoDate(new Date());
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
+      // Jours de travail (CAL-l) : lus AVANT le plan quand une répétition compte en jours de travail (le plan en dépend), et seulement alors.
+      const readDays = () => loadDueDays(scope.me ?? '', today, cur.projectId);
+      if (needsDaysBeforePlan(state.cardRepeats)) ctx.dueDays = await readDays();
       const planned = planOpenings(ctx, state.cardRepeats, today);
       if (planned.length === 0) return; // rien n'est dû : aucun bandeau
       const due = planned.filter((p) => p.notApplicable === null).length;
-      // Jours de travail : lus seulement s'il y a une échéance « N jours après » à poser (sans trace, par le crochet unique) ; non lus = échéance non posée, phrase dite.
-      if (planned.some((p) => p.notApplicable === null && p.rule.dueOffset !== null)) ctx.dueDays = await loadDueDays(scope.me ?? '', today, cur.projectId);
+      // Sinon, lus seulement s'il y a une échéance « N jours après » à poser (sans trace, par le crochet unique) ; non lus = échéance non posée, phrase dite.
+      if (!ctx.dueDays && planned.some((p) => p.notApplicable === null && p.rule.dueOffset !== null)) ctx.dueDays = await readDays();
       // Rien n'est écrit, aucune fenêtre n'est montrée, et le bandeau dit pourquoi.
       const blocked = async (): Promise<string | null> => {
         const first = openBlocker({ projectPaused: state.paused, writable: cur.writable, canCreate: r.open.create, canPress: r.open.press });
@@ -199,7 +203,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
       const today = toIsoDate(new Date());
-      if (state.cardRepeats.some((x) => wanted.some((m) => m.repeatId === x.id) && x.dueOffset !== null)) ctx.dueDays = await loadDueDays(scope.me ?? '', today, cur.projectId);
+      if (needsDaysForMissed(state.cardRepeats, wanted)) ctx.dueDays = await loadDueDays(scope.me ?? '', today, cur.projectId);
       const out = await createMissed(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION, rights: r.open, missed: wanted });
       const lines = missedLinesOf(out);
       setNote({ lines: lines.length > 0 ? lines : [missedCreated([])], created: [...(note?.created ?? []), ...out.created], missed: [] });

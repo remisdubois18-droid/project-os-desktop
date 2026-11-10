@@ -31,8 +31,9 @@ import {
   type RunKind,
   type RunStatus,
 } from '../../../core/domain/automation-steps';
-import { dueKeyOf, readRule, validateRule, type RepeatRule } from '../../../core/domain/automation-dates';
-import { isOccurrenceOf, readRepeat, validateRepeat } from '../../../core/domain/automation-repeat';
+import { dueKeyOf, readRule, repeatModeOf, validateRule, WORKDAY_BOUNDS_MESSAGE, type RepeatRule } from '../../../core/domain/automation-dates';
+import { isOccurrenceOf, isWorkdayOccurrence, judgeModeChange, readRepeat, templateAssigneeOf, validateRepeat, type StoredRepeat } from '../../../core/domain/automation-repeat';
+import { readCalendarOf } from '../workcal/read';
 import { isIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -120,13 +121,39 @@ const SUMMARY = {
   repeatSaved: 'Carte qui se répète modifiée',
   repeatArchived: 'Carte qui se répète mise de côté',
   repeatRestored: 'Carte qui se répète remise en service',
+  // CAL-l (D-184 QL-3) : changement explicite de la façon de compter, sans date (la prochaine date peut dire un jour de travail d'une personne).
+  repeatMode: (unit: string) => `Carte qui se répète : compte désormais en jours ${repeatModeOf(unit as never) === 'workday' ? 'de travail' : 'du calendrier'}`,
+  dueMode: (unit: string, ref: string) => `Échéance qui se répète : compte désormais en jours ${repeatModeOf(unit as never) === 'workday' ? 'de travail' : 'du calendrier'} sur ${ref}`,
 } as const;
+const MODE_CLOCK_MESSAGE = 'La date du poste est invalide ou trop éloignée de l’horloge : vérifiez la date de l’ordinateur.';
 
 export class AutomationService {
   constructor(private readonly s: WorkspaceSession) {}
 
   private get replayed(): boolean {
     return this.s.callInfo().replayed;
+  }
+
+  /**
+   * Le point décide, le rejeu reçu applique (règle de `labels/service.ts`, `boards/templates.ts`) : à l'origine et au point on juge ; une opération déjà acceptée
+   * par le point et rejouée sur un autre poste (`'received'`) est appliquée telle quelle.
+   */
+  private get decides(): boolean {
+    const info = this.s.callInfo();
+    return !(info.replayed && info.replaySource === 'received');
+  }
+
+  /** Répétition de cartes lue pour le contrôle de sa façon de compter. */
+  private storedCardRepeat(row: CardRepeatRow | undefined): StoredRepeat {
+    if (!row) return null;
+    const rule = readRepeat(row.unit, row.every, row.first_on, row.due_offset);
+    if (!rule) return 'unreadable';
+    return { unit: rule.unit, state: row.archived_at !== null ? 'aside' : row.paused === 1 ? 'paused' : 'active' };
+  }
+
+  /** Date la plus récente à laquelle une carte de cette répétition a été faite (toute ligne d'exécution) ; `null` : aucune. */
+  private lastDoneOn(repeatId: string): string | null {
+    return this.s.db.get<{ last: string | null }>(`SELECT MAX(occurrence_on) AS last FROM automation_runs WHERE source_kind = 'repeat' AND source_id = ?`, repeatId)?.last ?? null;
   }
 
   /** Projet de l'appel ; copie partielle refusée toujours ; modifiable seulement à l'origine (clos, archivé, prêté sans accord). */
@@ -340,7 +367,7 @@ export class AutomationService {
   }
 
   /** T11b : règle de l'échéance qui se répète d'une carte (valeur absolue). `null` : mise de côté, jamais supprimée. */
-  setDueRepeat(p: { projectId: string; itemId: string; rule: unknown; paused?: boolean | undefined }): AutomationState {
+  setDueRepeat(p: { projectId: string; itemId: string; rule: unknown; paused?: boolean | undefined; modeChange?: true | undefined }): AutomationState {
     return this.s.tx(() => {
       const project = this.project(p.projectId, true);
       const item = this.card(project.id, p.itemId);
@@ -371,7 +398,17 @@ export class AutomationService {
         if (!type || type.workflow) throw new PosError('VALIDATION', 'Une carte à étapes ne se répète pas : son échéance est celle du tableau de bord.');
         const key = dueKeyOf(type);
         if (!key || !isIsoDate(item.fields[key])) throw new PosError('VALIDATION', 'Donnez d’abord une échéance à la carte : la répétition part de cette date.');
+        // En jours de travail, l'échéance de la carte va de 2000-01-01 à 2999-12-31 (CAL-l).
+        if (rule.unit === 'workday' && (String(item.fields[key]) < '2000-01-01' || String(item.fields[key]) > '2999-12-31')) throw new PosError('VALIDATION', WORKDAY_BOUNDS_MESSAGE);
       }
+      // Façon de compter (CAL-l, D-184 QL-3) : changement implicite refusé, explicite contrôlé sans calendrier ; à l'origine et au point.
+      const stored: StoredRepeat = !existing ? null : readRule(existing.unit, existing.every, existing.anchor_day) === null ? 'unreadable' : { unit: readRule(existing.unit, existing.every, existing.anchor_day)!.unit, state: existing.archived_at !== null ? 'aside' : existing.paused === 1 ? 'paused' : 'active' };
+      if (this.decides) {
+        const advanced = p.modeChange === true && (!existing || existing.archived_at !== null) && this.s.db.get('SELECT 1 AS x FROM automation_due_occurrences WHERE project_id = ? AND card = ? AND undone = 0', project.id, item.id) !== undefined;
+        const judged = judgeModeChange({ kind: 'due', stored, unit: rule.unit, modeChange: p.modeChange === true, advancedFromCard: advanced });
+        if (!judged.ok) throw new PosError('VALIDATION', judged.why, [{ path: 'rule', message: judged.why }]);
+      }
+      const modeChanged = p.modeChange === true && stored !== null && stored !== 'unreadable' && repeatModeOf(stored.unit) !== repeatModeOf(rule.unit);
       if (existing) {
         this.s.db.run(
           'UPDATE automation_due_repeats SET unit = ?, every = ?, anchor_day = ?, paused = ?, archived_at = NULL, archived_by = NULL, view_key = ?, updated_at = ?, updated_by = ? WHERE series = ?',
@@ -384,7 +421,7 @@ export class AutomationService {
           this.s.newEntityId(), project.id, view.key, item.id, rule.unit, rule.every, rule.anchorDay, p.paused ? 1 : 0, now, who, now, who,
         );
       }
-      this.record(project.id, item.id, 'automation.due_set', `${SUMMARY.dueSet} sur ${item.ref}`, { ref: item.ref });
+      this.record(project.id, item.id, 'automation.due_set', modeChanged ? SUMMARY.dueMode(rule.unit, item.ref) : `${SUMMARY.dueSet} sur ${item.ref}`, { ref: item.ref });
       return this.state(project.id);
     });
   }
@@ -406,7 +443,29 @@ export class AutomationService {
       if (!rule) throw new PosError('VALIDATION', 'Cette répétition est illisible : mettez-la de côté et recréez-la.');
       // Une date future ou hors de la cadence ne se réclame pas : sinon un compte limité réclamerait d'avance les dates à venir et bloquerait la répétition pour tous.
       if (p.occurrenceOn > p.today) throw new PosError('VALIDATION', 'Cette date n’est pas encore venue : aucune carte n’est créée.');
-      if (!isOccurrenceOf(rule, p.occurrenceOn)) throw new PosError('VALIDATION', 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.');
+      if (rule.unit === 'workday') {
+        // CAL-l (D-184 QL-1) : le serveur résout lui-même le calendrier de la personne responsable de la carte créée (modèle, sinon valeur par défaut du champ), sinon de
+        // l'équipe, et les jours portés pour un projet emprunté ; jamais un calendrier envoyé par l'écran.
+        const done = this.s.db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' AND source_id = ?`, repeat.id).map((r) => r.occurrence_on);
+        const tpl = this.s.db.get<{ type_key: string; fields: string }>('SELECT type_key, fields FROM board_card_templates WHERE id = ? AND project_id = ?', repeat.template_id, project.id);
+        let who: string | null = null;
+        if (tpl) {
+          try {
+            const fields = JSON.parse(tpl.fields) as unknown;
+            who = templateAssigneeOf(this.s.projects.methodOf(project), tpl.type_key, typeof fields === 'object' && fields !== null ? (fields as Record<string, unknown>) : {});
+          } catch {
+            who = null;
+          }
+        }
+        let calendar;
+        try {
+          calendar = readCalendarOf(this.s.db, who, { asOf: p.today, projectId: project.id }).calendar;
+        } catch (e) {
+          if (e instanceof PosError) throw e; // copie illisible : `carried_unreadable`, rien n'est écrit, jamais les jours de l'emprunteur
+          throw new PosError('VALIDATION', 'Les jours de travail n’ont pas pu être lus : aucune carte n’est créée.');
+        }
+        if (!isWorkdayOccurrence(rule, calendar, p.occurrenceOn, done)) throw new PosError('VALIDATION', 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.');
+      } else if (!isOccurrenceOf(rule, p.occurrenceOn)) throw new PosError('VALIDATION', 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.');
       if (!this.s.db.get('SELECT id FROM board_card_templates WHERE id = ? AND project_id = ? AND archived_at IS NULL', repeat.template_id, project.id)) throw new PosError('IMMUTABLE', 'Le modèle de carte de cette répétition n’existe plus ou est mis de côté : aucune carte n’est créée.');
       if (existing) throw new PosError('CONFLICT', 'Cette répétition a déjà été faite pour cette date.');
     }
@@ -416,7 +475,7 @@ export class AutomationService {
   }
 
   /** T11c : créer ou modifier une carte qui se répète (valeurs absolues) ; le modèle et la colonne sont ceux de ce projet. */
-  saveRepeat(p: { projectId: string; id?: string | undefined; viewKey: string; templateId: string; column: string; unit: string; every: number; firstOn: string; dueOffset: number | null; paused?: boolean | undefined }): AutomationState {
+  saveRepeat(p: { projectId: string; id?: string | undefined; viewKey: string; templateId: string; column: string; unit: string; every: number; firstOn: string; dueOffset: number | null; paused?: boolean | undefined; modeChangeOn?: string | undefined }): AutomationState {
     return this.s.tx(() => {
       const project = this.project(p.projectId, true);
       const v = validateRepeat({ unit: p.unit, every: p.every, firstOn: p.firstOn, dueOffset: p.dueOffset });
@@ -433,11 +492,20 @@ export class AutomationService {
         const row = this.s.db.get<CardRepeatRow>('SELECT * FROM automation_card_repeats WHERE id = ? AND project_id = ?', p.id, project.id);
         if (!row) throw new PosError('NOT_FOUND', UNKNOWN_CARD_REPEAT, { id: p.id });
         if (row.view_key !== p.viewKey) throw new PosError('VALIDATION', 'Une répétition garde son tableau : créez-en une autre.');
+        // Façon de compter (CAL-l, D-184 QL-3) : un changement implicite est refusé, un changement explicite (marque) est contrôlé sans calendrier ; à l'origine et au point.
+        const stored = this.storedCardRepeat(row);
+        const marked = p.modeChangeOn !== undefined;
+        if (this.decides) {
+          if (marked && !this.replayed && !isNearDay(p.modeChangeOn!, this.s.now().slice(0, 10), TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', MODE_CLOCK_MESSAGE);
+          const judged = judgeModeChange({ kind: 'card', stored, unit: v.value.unit, firstOn: v.value.firstOn, modeChangeOn: p.modeChangeOn ?? null, lastOn: this.lastDoneOn(row.id) });
+          if (!judged.ok) throw new PosError('VALIDATION', judged.why, [{ path: 'repeat', message: judged.why }]);
+        }
+        const modeChanged = marked && stored !== null && stored !== 'unreadable' && repeatModeOf(stored.unit) !== repeatModeOf(v.value.unit);
         this.s.db.run(
           'UPDATE automation_card_repeats SET template_id = ?, target_column = ?, unit = ?, every = ?, first_on = ?, due_offset = ?, paused = ?, updated_at = ?, updated_by = ? WHERE id = ?',
           p.templateId, p.column, v.value.unit, v.value.every, v.value.firstOn, v.value.dueOffset, (p.paused ?? row.paused === 1) ? 1 : 0, now, who, row.id,
         );
-        this.record(project.id, project.id, 'automation.repeat_saved', SUMMARY.repeatSaved, {});
+        this.record(project.id, project.id, 'automation.repeat_saved', modeChanged ? SUMMARY.repeatMode(v.value.unit) : SUMMARY.repeatSaved, {});
         return this.state(project.id);
       }
       if (!this.replayed) {

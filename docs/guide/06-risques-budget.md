@@ -50,7 +50,7 @@ appliquée. Une capacité saisie dans une autre unité est signalée, jamais con
 
 **La charge se compte en jours de travail.** La charge d’un élément est répartie entre son début et sa fin au prorata des jours de travail de sa ressource
 (une journée compte 1, une demi-journée 0,5, un jour non travaillé 0) : 10 jours du vendredi 7 au lundi 10 août se répartissent 5 et 5 en lundi-vendredi, et non
-7,5 et 2,5. Les jours qui servent sont ceux de la personne du même nom (voir « Mes jours de travail »), sinon ceux de l’équipe, sinon lundi à vendredi. L’écran
+7,5 et 2,5. Les jours qui servent sont ceux de la personne du même nom (voir « Mes jours de travail »), sinon ceux de l’équipe, sinon lundi à vendredi hors fériés, jours de départ. L’écran
 dit, sous le nom de chaque ressource, quels jours ont servi. Les périodes (semaine du lundi au dimanche, mois) restent en jours du calendrier.
 
 **La capacité d’une période est réduite des jours non travaillés.** La capacité que vous saisissez vaut pour une période pleine, selon le rythme habituel de la
