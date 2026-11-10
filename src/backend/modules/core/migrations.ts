@@ -459,6 +459,14 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0015_decision_point_key',
+    description:
+      'Points de validation (SM-14, UC-20, UC-42) : colonne facultative `milestone_decisions.point_key` (identifiant du point d’étape décidé ; nulle pour toute décision de sortie ou de clôture et pour l’existant) ; aucune ligne réécrite, déclencheurs d’immuabilité inchangés ; à sens unique (D-139)',
+    up(db) {
+      db.exec(`ALTER TABLE milestone_decisions ADD COLUMN point_key TEXT;`);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */
