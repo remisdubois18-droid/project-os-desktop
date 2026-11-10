@@ -327,10 +327,10 @@ describe('SM-13 (5) : juge d’un brouillon — les huit lignes du point 4', () 
     ];
     for (const entree of difformes) {
       for (const juge of [readDraft, readDeclared, validateMethodDraft, validateMethodDefinition]) {
-        const r = juge(entree);
+        const r = juge(entree) as { ok: boolean; issues?: { message: string }[] };
         expect(r.ok, JSON.stringify(entree)?.slice(0, 80)).toBe(false);
-        expect(r.issues.length).toBeGreaterThan(0);
-        expect(r.issues.map((i) => i.message)).not.toContain(PHRASE);
+        expect(r.issues!.length).toBeGreaterThan(0);
+        expect(r.issues!.map((i) => i.message)).not.toContain(PHRASE);
       }
     }
   });

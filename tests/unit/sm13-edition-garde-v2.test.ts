@@ -14,6 +14,9 @@ import { duplicateStep, moveStep, removeStep, renameStep, restoreStep } from '..
 import { changeCheckKind, withClosure, withDeliverableTypes, withExit } from '../../src/core/studio/milestone-editing';
 
 type Json = Record<string, any>;
+/** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 /** Méthode source des éléments de pack : une sorte avec formulaire en sections et étapes. */
 function source(): MethodDefinition {
@@ -39,7 +42,7 @@ function source(): MethodDefinition {
   };
 }
 /** Brouillon qui porte des membres v2 à chaque endroit ; `formatVersion` au choix (un écran n'a pas à le connaître). */
-function brouillonV2(formatVersion: 1 | 2): MethodDefinition & Json {
+function brouillonV2(formatVersion: 1 | 2): Souple {
   const d = {
     ...structuredClone(blankMethod),
     key: 'user.cible',
@@ -64,7 +67,7 @@ function brouillonV2(formatVersion: 1 | 2): MethodDefinition & Json {
     durationUnit: 'work',
     deliverables: [{ id: 'doc_note', label: 'Note', phase: 'cadrage', point: 'pt_revue', typeKey: 'action', obligation: 'required' }],
     conditionalRules: [{ id: 'regle_un', when: { op: 'filled', field: 'budget' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_note' } }] }],
-  } as unknown as MethodDefinition & Json;
+  } as Souple;
   d.formatVersion = formatVersion;
   return d;
 }
@@ -107,7 +110,7 @@ describe('SM-13 : TÉMOINS — les fonctions pures d’édition ne perdent aucun
     const dupliquee = duplicateStep(d, 'cadrage');
     expect(membresV2(dupliquee)).toEqual(membresV2(d));
     expect(dupliquee.phases).toHaveLength(3);
-    const copie = dupliquee.phases.find((p) => p.key !== 'cadrage' && p.key !== 'realisation') as Json;
+    const copie = dupliquee.phases.find((p: Json) => p.key !== 'cadrage' && p.key !== 'realisation') as Json;
     // La copie porte les mêmes membres v2 (identifiants compris : le doublon est signalé bloquant à la vérification, fiche « Limites »).
     expect(copie.color).toBe('blue');
     expect(copie.points).toEqual(d.phases[0].points);
@@ -116,7 +119,7 @@ describe('SM-13 : TÉMOINS — les fonctions pures d’édition ne perdent aucun
   it('retirer puis rétablir une étape', () => {
     const d = brouillonV2(2);
     const { def: sans, removed } = removeStep(d, 'cadrage');
-    expect(sans.phases.map((p) => p.key)).toEqual(['realisation']);
+    expect(sans.phases.map((p: Json) => p.key)).toEqual(['realisation']);
     expect((sans as Json).deliverables).toEqual(d.deliverables);
     const retablie = restoreStep(sans, removed);
     expect(membresV2(retablie)).toEqual(membresV2(d));

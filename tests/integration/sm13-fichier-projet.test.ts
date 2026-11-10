@@ -17,6 +17,9 @@ import { demenagementMethod, forge, setForgeSigner } from './f1a-montage';
 import { call, failure, headerOf, signKit, takeFile, type SignKit, type SignStation } from './f1b-montage';
 
 type Json = Record<string, any>;
+/** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Souple = any;
 const PLUS_RECENTE = 'Ce fichier a été fabriqué avec une version plus récente de Project OS que la vôtre : mettez le logiciel à jour ici, puis recommencez. Rien n’a été modifié.';
 
 let kit: SignKit;
@@ -32,8 +35,8 @@ afterAll(() => {
 });
 
 /** v2 : la méthode du montage, avec des membres neufs. */
-function v2(key: string): MethodDefinition & Json {
-  const d = structuredClone(demenagementMethod()) as MethodDefinition & Json;
+function v2(key: string): Souple {
+  const d: Souple = structuredClone(demenagementMethod());
   d.key = key;
   d.version = '1.0.0';
   d.formatVersion = 2;
@@ -139,7 +142,7 @@ describe('SM-13 — TÉMOIN : méthode seulement mal formée → « hostile », 
   ];
   for (const [nom, change] of cas) {
     it(nom, async () => {
-      const def = structuredClone(demenagementMethod()) as MethodDefinition & Json;
+      const def: Souple = structuredClone(demenagementMethod());
       def.key = `user.sm13_malformee_${cas.findIndex(([c]) => c === nom)}`;
       def.version = '1.0.0';
       change(def);

@@ -20,6 +20,9 @@ import { INJECTION, expectNoSensitive } from '../unit/sm05-journal-technique.tes
 
 const PHRASE = 'Cette méthode a été créée par une version plus récente de Project OS : mettez Project OS à jour pour l’importer. Rien n’a été modifié.';
 type Json = Record<string, any>;
+/** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Souple = any;
 type Refus = { code: string; message: string; details?: unknown };
 
 let env: TestEnv | undefined;
@@ -47,8 +50,8 @@ const compte = (app: BackendApp) => {
 /** v1 de l'espace : la méthode fournie « phases », sous une clé de l'espace. */
 const v1 = (key = 'user.sm13'): MethodDefinition => ({ ...structuredClone(phasesMethod), key, version: '1.0.0', name: 'Méthode SM-13' });
 /** v2 : la même, avec chaque membre neuf. */
-function v2(key = 'user.sm13'): MethodDefinition & Json {
-  const d = v1(key) as MethodDefinition & Json;
+function v2(key = 'user.sm13'): Souple {
+  const d: Souple = v1(key);
   d.formatVersion = 2;
   d.projectFields.push({ key: 'criticite', label: 'Criticité', type: 'enum', options: [{ key: 'standard', label: 'Standard' }, { key: 'elevee', label: 'Élevée' }] });
   d.projectRoles = [{ key: 'sponsor', label: 'Sponsor' }];
@@ -146,7 +149,7 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
     // Sauvegarde restaurée dans un dossier vide : même empreinte, même définition.
     const restaure = env!.makeApp({ settingsDir: join(env!.root, 'reglages-restaure') });
     await restaure.call('backup.restore', { path: sauvegarde, directory: join(env!.root, 'restaure') });
-    if (!restaure.session) await restaure.call('workspace.open', { directory: join(env!.root, 'restaure') });
+    await restaure.call('workspace.open', { directory: join(env!.root, 'restaure') });
     const rendue = await restaure.call('methods.get', { key: def.key, version: def.version });
     expect(rendue.checksum).toBe(pub.checksum);
     expect(rendue.definition).toEqual(modifiee);
@@ -160,7 +163,7 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
       const app = await espace(nom);
       await app.call('methods.importDefinition', { definition: v1() });
       const p = await app.call('projects.create', { name: 'Projet', methodKey: 'user.sm13' });
-      const suite = { ...v1(), version: '1.1.0', description: 'Suite' } as MethodDefinition & Json;
+      const suite: Souple = { ...v1(), version: '1.1.0', description: 'Suite' };
       if (neufs) {
         Object.assign(suite, { formatVersion: 2, durationUnit: 'work', deliverables: [{ id: 'doc_bilan', label: 'Bilan', phase: null, typeKey: 'document', obligation: 'optional' }] });
         suite.phases[0].color = 'blue';
@@ -194,7 +197,8 @@ describe('SM-13 (5) : la plus ancienne forme qui suffit', () => {
     expect((avec.definition as Json).durationUnit).toBe('work');
     expect(avec.checksum).toBe(checksumOf({ ...d.definition, formatVersion: 2, durationUnit: 'work' }));
     // L'écran renvoie ce qu'il tient (déclaré 2), membre retiré.
-    const { durationUnit: _u, ...sans } = avec.definition as MethodDefinition & Json;
+    const { durationUnit: _u, ...sans } = avec.definition as Souple;
+    void _u;
     const retour = await app.call('methods.updateDraft', { key: d.key, version: d.version, definition: sans as never });
     expect(retour.definition.formatVersion).toBe(1);
     expect(retour.checksum).toBe(d.checksum);
@@ -447,6 +451,7 @@ describe('SM-13 (13) (14) : jeu ×3 v2 et unité des durées', () => {
   it('(13) le jeu ×3 v2 est créé puis publié par l’API', async () => {
     const app = await espace();
     const def = methodeVolumineuse({ types: 'types', facteur: 3, modulesPlafonnes: true, v2: true });
+    expect(def.key).toBe('user.essai_volumineux_x3p_v2');
     const d = await app.call('methods.createDraft', { key: def.key, version: def.version, name: def.name, definition: def });
     expect(d.definition.formatVersion).toBe(2);
     expect(d.checksum).toBe(checksumOf(def));
