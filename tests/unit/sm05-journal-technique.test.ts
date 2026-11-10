@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { INJECTION, expectNoSensitive } from '../helpers/journal-technique';
 import { TECH_LOG_FIELDS, TECH_LOG_MAX_BYTES, TECH_LOG_MAX_FILES, TechLog, sanitizeTechEvent } from '../../src/backend/app/tech-log';
 
 const dirs: string[] = [];
@@ -19,19 +20,7 @@ afterEach(() => {
   while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
 });
 
-/** Valeurs qui ne doivent JAMAIS atteindre le journal : valeurs de champs, titres, noms de personnes, chemins. */
-export const INJECTION = {
-  valeur: 'Budget prévisionnel confidentiel 125 000 €',
-  titre: 'Refonte du portail des élus',
-  personne: 'Jean-Marc Dupont-Lefèvre',
-  cheminPosix: '/home/jean/Documents/Espace/secret.docx',
-  cheminWindows: 'C:\\Users\\jean\\Documents\\Espace\\secret.docx',
-  message: "ENOENT: no such file or directory, open '/home/jean/Documents/Espace/secret.docx'",
-};
-export function expectNoSensitive(text: string): void {
-  for (const v of Object.values(INJECTION)) expect(text).not.toContain(v);
-  for (const piece of ['Dupont', 'Lefèvre', 'Budget', 'portail', 'secret.docx', 'Users', '/home/']) expect(text).not.toContain(piece);
-}
+export { INJECTION, expectNoSensitive };
 
 describe('SM-05 (1) — liste fermée de champs : aucune valeur, titre, nom ni chemin n’est écrit', () => {
   it('un événement chargé de valeurs, titres, noms et chemins n’en écrit aucun', () => {

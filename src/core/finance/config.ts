@@ -6,7 +6,8 @@
 import { z } from 'zod';
 import { WORKLOAD_PERIODS, type FinanceConfig, type FinanceConfigState } from '../contracts/api/finance';
 import type { Issue } from '../contracts/errors';
-import { KEY_PATTERN, MethodDefinitionSchema, type FieldDef, type FieldType, type MethodDefinition, type ObjectTypeDef } from '../contracts/method';
+import { KEY_PATTERN, type FieldDef, type FieldType, type MethodDefinition, type ObjectTypeDef } from '../contracts/method';
+import { readDeclared } from '../domain/method-reader';
 import { TRAIT_LABELS } from '../domain/method-model';
 
 export const FINANCE_MODULE_ID = 'finance';
@@ -129,9 +130,10 @@ export function validateFinanceConfig(block: unknown, def?: MethodDefinition): {
 
 export function validateFinanceBlock(block: unknown, definition?: unknown): Issue[] {
   if (definition === undefined) return validateFinanceConfig(block).issues;
-  const parsed = MethodDefinitionSchema.safeParse(definition);
-  if (!parsed.success) return [{ path: 'definition', message: 'La définition de méthode fournie est invalide.' }];
-  return validateFinanceConfig(block, parsed.data).issues;
+  // Lecteur (SM-13) : la définition est jugée telle qu'elle se déclare (format 1 ou 2).
+  const read = readDeclared(definition);
+  if (!read.ok) return [{ path: 'definition', message: 'La définition de méthode fournie est invalide.' }];
+  return validateFinanceConfig(block, read.definition).issues;
 }
 
 export function resolveFinanceConfig(def: MethodDefinition): FinanceConfigState {

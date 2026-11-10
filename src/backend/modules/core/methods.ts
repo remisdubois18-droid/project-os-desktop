@@ -9,7 +9,6 @@ import {
   METHOD_FORMAT,
   METHOD_FORMAT_VERSION,
   METHOD_KEY_PATTERN,
-  MethodDefinitionSchema,
   SEMVER_PATTERN,
   STARTER_MODULE_ID,
   type MethodDefinition,
@@ -18,7 +17,8 @@ import {
 } from '../../../core/contracts/method';
 import { assertGuardedJson } from '../../../core/domain/input-guard';
 import { newId, UUID_PATTERN } from '../../../core/domain/ids';
-import { draftReservedKeyIssues, methodBoundIssues, validateMethodDefinition } from '../../../core/domain/method-validation';
+import { interpretMethod, minimalForm, readDraft, storedFormatRefusal, UNKNOWN_FORMAT_SENTENCE, type MethodModel } from '../../../core/domain/method-reader';
+import { draftReservedKeyIssues, methodBoundIssues, validateMethodDefinition, validateMethodDraft } from '../../../core/domain/method-validation';
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { BUILTIN_METHODS } from '../../../core/methods/builtin';
@@ -98,8 +98,15 @@ export function emptyDefinition(key: string, version: string, name: string): Met
   };
 }
 
+/** Clé et version d'une entrée, pour une ligne du journal technique : seulement si ce sont deux textes (le journal contrôle leur forme). */
+function refOf(key: unknown, version: unknown): string | undefined {
+  return typeof key === 'string' && typeof version === 'string' ? `${key}@${version}` : undefined;
+}
+
 export class MethodService {
   private readonly cache = new Map<string, MethodDefinition>();
+  /** Versions enregistrées déjà signalées au journal technique (format inconnu, empreinte invalide) : une ligne par version et par ouverture de l'espace. */
+  private readonly reported = new Set<string>();
 
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -168,13 +175,43 @@ export class MethodService {
       if (cached) return cached;
     }
     const def = JSON.parse(row.definition) as MethodDefinition;
-    if (row.status !== 'draft') {
-      if (checksumOf(def) !== row.checksum) {
-        throw new PosError('WORKSPACE_INVALID', `La méthode ${cacheKey} a été altérée (empreinte invalide).`, { method: cacheKey });
-      }
-      this.cache.set(cacheKey, def);
+    if (row.status !== 'draft' && checksumOf(def) !== row.checksum) {
+      this.reportOnce('METHOD_ALTERED', cacheKey);
+      throw new PosError('WORKSPACE_INVALID', `La méthode ${cacheKey} a été altérée (empreinte invalide).`, { method: cacheKey });
     }
+    // Lecteur (SM-13) : une version enregistrée d'un format plus récent que celui que ce poste lit est refusée par la phrase unique.
+    // Seul le numéro de format est contrôlé : la structure d'une version enregistrée n'est jamais rejugée à la lecture.
+    const refusal = storedFormatRefusal(def);
+    if (refusal !== null) {
+      this.reportOnce('METHOD_FORMAT_UNKNOWN', cacheKey);
+      throw new PosError('VALIDATION', refusal);
+    }
+    if (row.status !== 'draft') this.cache.set(cacheKey, def);
     return def;
+  }
+
+  /** Erreur de chargement d'une version enregistrée : une ligne au journal technique du poste (code, clé et version ; aucun texte). */
+  private reportOnce(code: 'METHOD_FORMAT_UNKNOWN' | 'METHOD_ALTERED', ref: string): void {
+    if (this.reported.has(`${code} ${ref}`)) return;
+    this.reported.add(`${code} ${ref}`);
+    logTech({ code, ref });
+  }
+
+  /**
+   * Refus d'une définition d'un format inconnu de ce poste (SM-13) : la phrase unique, seule, et une ligne au journal technique
+   * (code, méthode d'API, clé et version si elles en ont la forme) — jamais au rejeu, jamais une valeur de la définition.
+   */
+  private unknownFormat(method: string, ref: string | undefined): PosError {
+    if (!this.s.callInfo().replayed) logTech({ code: 'METHOD_FORMAT_UNKNOWN', method, ...(ref ? { ref } : {}) });
+    return new PosError('VALIDATION', UNKNOWN_FORMAT_SENTENCE);
+  }
+
+  /** Lecture de structure d'un brouillon (garde déjà passée) : la définition rendue a la plus ancienne forme qui suffit. */
+  private draftStructure(input: unknown, method: string, ref: string | undefined): MethodDefinition {
+    const read = readDraft(input);
+    if (read.ok) return read.definition;
+    if (read.unknownFormat) throw this.unknownFormat(method, ref);
+    throw new PosError('VALIDATION', 'La définition de méthode est mal formée.', read.issues);
   }
 
   /** Installe les méthodes fournies absentes. Une version déjà présente n'est jamais remplacée. */
@@ -221,6 +258,15 @@ export class MethodService {
     return this.parseDefinition(this.row(key, version));
   }
 
+  /**
+   * Modèle interprété d'une version (SM-13, ARB-R-06) : réservé au moteur — chaque notion du format 2 y a sa valeur par défaut.
+   * Jamais rendu par l'API, ni copié, ni exporté (ceux-là servent la définition stockée). En cache avec la définition d'une
+   * version non brouillon : deux lectures rendent le même modèle.
+   */
+  model(key: string, version: string): MethodModel {
+    return interpretMethod(this.definition(key, version));
+  }
+
   /** Dernière version en vigueur (publiée et non dépréciée) : version par défaut d'un nouveau projet. */
   latestPublished(key: string): string | null {
     const rows = this.s.db.all<{ version: string }>(
@@ -238,7 +284,8 @@ export class MethodService {
 
   validate(definition: unknown): Issue[] {
     assertGuardedJson(definition);
-    const v = validateMethodDefinition(definition);
+    // Juge d'un brouillon (SM-13) : l'écran n'a pas à connaître le numéro de format. Aucune ligne au journal technique ici.
+    const v = validateMethodDraft(definition);
     return v.ok && v.definition ? this.moduleBlockIssues(v.definition) : v.issues;
   }
 
@@ -362,15 +409,7 @@ export class MethodService {
       let initial: MethodDefinition | null = null;
       if (params.definition !== undefined) {
         assertGuardedJson(params.definition);
-        const parsed = MethodDefinitionSchema.safeParse(params.definition);
-        if (!parsed.success) {
-          throw new PosError(
-            'VALIDATION',
-            'La définition de méthode est mal formée.',
-            parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
-          );
-        }
-        initial = parsed.data;
+        initial = this.draftStructure(params.definition, 'methods.createDraft', refOf(params.key, params.version));
       }
 
       // Une méthode fournie ou prête à l'emploi se copie (nouvelle clé) ; seule une méthode de l'espace reçoit une nouvelle version.
@@ -398,7 +437,20 @@ export class MethodService {
             ? { ...structuredClone(source.definition), key, version, name }
             : emptyDefinition(key, version, name);
       }
-      this.assertWritable(definition, { bar: false, draft: true });
+      // La plus ancienne forme qui suffit (SM-13, ARB-R-01), quelle que soit l'origine de la définition construite. Un document reçu
+      // l'a déjà (lecture de structure) ; une copie ou une nouvelle version reprend une définition stockée, jamais rejugée : la mise
+      // en forme s'y applique directement, et une source d'une forme inattendue donne un refus, jamais une erreur interne.
+      if (!initial && source) {
+        definition = minimalForm(definition);
+        try {
+          this.assertWritable(definition, { bar: false, draft: true });
+        } catch (e) {
+          if (PosError.is(e)) throw e;
+          throw new PosError('VALIDATION', 'Cette version ne peut pas être reprise en brouillon : sa définition n’a pas la forme attendue.');
+        }
+      } else {
+        this.assertWritable(definition, { bar: false, draft: true });
+      }
 
       if (this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', key, version)) {
         throw new PosError('CONFLICT', `La version ${version} de la méthode ${key} existe déjà.`);
@@ -476,15 +528,7 @@ export class MethodService {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut plus être modifiée : créez une nouvelle version.');
       assertGuardedJson(input);
-      const parsed = MethodDefinitionSchema.safeParse(input);
-      if (!parsed.success) {
-        throw new PosError(
-          'VALIDATION',
-          'La définition de méthode est mal formée.',
-          parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
-        );
-      }
-      const definition: MethodDefinition = { ...parsed.data, key, version };
+      const definition: MethodDefinition = { ...this.draftStructure(input, 'methods.updateDraft', `${key}@${version}`), key, version };
       this.assertWritable(definition, { bar: false, draft: true });
       const checksum = checksumOf(definition);
       if (checksum === row.checksum) return this.record(row);
@@ -699,6 +743,10 @@ export class MethodService {
     return this.s.tx(() => {
       assertGuardedJson(input);
       const v = validateMethodDefinition(input);
+      if (!v.ok && v.unknownFormat) {
+        const raw = input as { key?: unknown; version?: unknown } | null;
+        throw this.unknownFormat(this.s.callInfo().method ?? 'methods.importDefinition', refOf(raw?.key, raw?.version));
+      }
       if (!v.ok || !v.definition) throw new PosError('VALIDATION', 'La méthode importée contient des erreurs.', v.issues);
       const def = v.definition;
       if (def.key.startsWith('builtin.')) {

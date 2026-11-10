@@ -87,6 +87,12 @@ function crossCheck(header: ProjectFileHeader, body: ProjectFileBody): void {
 
 /* ------------------------------------------------------------------ Compatibilité des versions ------------- */
 
+/**
+ * Fichier fabriqué par un logiciel plus récent que celui de ce poste : versions de la base en avance, ou (SM-13) méthode d'un
+ * format que ce poste ne sait pas lire.
+ */
+const FILE_NEWER_TEXT = 'Ce fichier a été fabriqué avec une version plus récente de Project OS que la vôtre : mettez le logiciel à jour ici, puis recommencez. Rien n’a été modifié.';
+
 function checkCompatibility(session: WorkspaceSession, header: ProjectFileHeader, body: ProjectFileBody, schema: Schema, classes: ReadonlyMap<string, TableClass>): void {
   const side = migrationSides(
     session.db.all<{ id: string }>('SELECT id FROM _migrations').map((m) => m.id),
@@ -96,7 +102,7 @@ function checkCompatibility(session: WorkspaceSession, header: ProjectFileHeader
   const differs = (text: string, withSide?: Exclude<typeof side, 'same'>): never => {
     throw new PosError('VALIDATION', text, withSide ? { reason: 'schema_differs', side: withSide } : { reason: 'schema_differs' });
   };
-  if (side === 'file-newer') differs('Ce fichier a été fabriqué avec une version plus récente de Project OS que la vôtre : mettez le logiciel à jour ici, puis recommencez. Rien n’a été modifié.', side);
+  if (side === 'file-newer') differs(FILE_NEWER_TEXT, side);
   if (side === 'here-newer') differs('Ce fichier a été fabriqué avec une version plus ancienne de Project OS que la vôtre : demandez à son auteur de mettre son logiciel à jour et de refaire le fichier. Rien n’a été modifié.', side);
   if (side === 'both') differs('Ce fichier et votre logiciel ne sont pas à la même version : mettez le logiciel à jour des deux côtés, puis refaites le fichier. Rien n’a été modifié.', side);
   const carried = new Set([...classes].filter(([, c]) => c.kind === 'carried').map(([t]) => t));
@@ -343,6 +349,9 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const { classes } = classifyTables(modules, schema);
   checkCompatibility(session, header, body, schema, classes);
   const checked = validateMethodDefinition(body.method);
+  // Méthode d'un format inconnu de ce poste (SM-13, marqueur du lecteur) : le fichier vient d'un logiciel plus récent, il n'est pas
+  // « hostile ». Une méthode seulement mal formée le reste.
+  if (!checked.ok && checked.unknownFormat) throw new PosError('VALIDATION', FILE_NEWER_TEXT, { reason: 'schema_differs', side: 'file-newer' });
   if (!checked.ok || !checked.definition) throw hostile();
   const definition = body.method;
   const checksum = checksumOf(checked.definition);
