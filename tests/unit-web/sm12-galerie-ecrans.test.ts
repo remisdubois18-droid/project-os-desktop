@@ -262,12 +262,10 @@ describe('« Plus ▾ »', () => {
 
 describe('fenêtre de création', () => {
   const methods = [...BUILTINS, summary()];
-  type Request = Parameters<typeof CreateDialog>[0]['request'];
-  const dialog = (request: Request) => decode(renderToStaticMarkup(createElement(CreateDialog, { request, methods, onClose: noop, onCreated: noop })));
+  const dialog = (request: Parameters<typeof CreateDialog>[0]['request']) => decode(renderToStaticMarkup(createElement(CreateDialog, { request, methods, onClose: noop, onCreated: noop })));
   const more = (html: string) => /<details[^>]*class="[^"]*\bstudio-more\b[^"]*"[^>]*>([\s\S]*?)<\/details>/.exec(html)?.[1] ?? '';
   it('adapter : titre, « Partir de » sans valeur d’office, nom court et numéro sous « Plus d’options »', () => {
-    // Étape 1 (rouge) : la demande « copie sans méthode de départ » n'existe pas encore dans le type ; transtypage retiré au point (e).
-    const html = dialog({ kind: 'copy' } as unknown as Request);
+    const html = dialog({ kind: 'copy' });
     expect(plain(html)).toContain('Adapter une méthode existante');
     expect(html).toMatch(/<label[^>]*for="studio-create-from"[^>]*>[\s\S]*?Partir de/);
     expect(html).toMatch(/<option value="" selected="">/);
