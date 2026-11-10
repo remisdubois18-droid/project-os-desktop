@@ -569,7 +569,7 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
   // Identifiants : uniques dans toute la méthode, tous genres confondus ; points par identifiant (étape, ou sortie et clôture).
   const ids: { id: string; name: string; path: string }[] = [];
   const stepPoints = new Map<string, { label: string; phase: string }>();
-  const fixedPoints = new Map<string, { name: string; kind: 'exit' | 'closure' }>();
+  const fixedPoints = new Map<string, { name: string; kind: 'exit' | 'closure'; phase: string | null }>();
   const checksOf = (checks: readonly { id?: string | undefined; message: string }[], path: string) =>
     checks.forEach((c, j) => {
       if (c.id) ids.push({ id: c.id, name: `le prérequis « ${c.message} »`, path: `${path}.checks[${j}]` });
@@ -579,7 +579,7 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
       const name = named(ph.exit.label, `la sortie de l’étape « ${ph.label} »`);
       if (ph.exit.id) {
         ids.push({ id: ph.exit.id, name, path: `phases[${i}].exit` });
-        if (!fixedPoints.has(ph.exit.id)) fixedPoints.set(ph.exit.id, { name, kind: 'exit' });
+        if (!fixedPoints.has(ph.exit.id)) fixedPoints.set(ph.exit.id, { name, kind: 'exit', phase: ph.key });
       }
       checksOf(ph.exit.checks, `phases[${i}].exit`);
     }
@@ -596,7 +596,7 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     const name = named(def.closure.label, 'la clôture du projet');
     if (def.closure.id) {
       ids.push({ id: def.closure.id, name, path: 'closure' });
-      if (!fixedPoints.has(def.closure.id)) fixedPoints.set(def.closure.id, { name, kind: 'closure' });
+      if (!fixedPoints.has(def.closure.id)) fixedPoints.set(def.closure.id, { name, kind: 'closure', phase: null });
     }
     checksOf(def.closure.checks, 'closure');
   }
@@ -622,6 +622,9 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     if (!pt && !fixed) issues.push({ path: `${path}.point`, message: `${what} « ${e.label} » est demandé${what === 'La réunion' ? 'e' : ''} par un point de validation absent de la méthode.` });
     else if (pt && phaseKnown && pt.phase !== e.phase) {
       issues.push({ path: `${path}.point`, message: `${what} « ${e.label} » est demandé${what === 'La réunion' ? 'e' : ''} par le point de validation « ${pt.label} », qui appartient à une autre étape.` });
+    } else if (fixed && phaseKnown && fixed.phase !== e.phase) {
+      // Sortie d'une étape : de cette étape seulement ; clôture : hors étape seulement (revue de l'intégration g31).
+      issues.push({ path: `${path}.point`, message: `${what} « ${e.label} » est demandé${what === 'La réunion' ? 'e' : ''} par ${fixed.name}, qui appartient à une autre étape.` });
     }
   };
   deliverables.forEach((d, i) => {
