@@ -319,7 +319,7 @@ describe('liste « Versions » (E12)', () => {
   it('titre, lignes des brouillons puis des versions, dans l’ordre', () => {
     const items = [...html.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => plain(m[1]!).trim());
     expect(html).toMatch(/<h2[^>]*>Versions<\/h2>/);
-    expect(items.map((t) => t.split(' Ouvrir')[0]!.trim())).toEqual(['2.2.0 · Brouillon', '2.1.0 · Publiée', '2.0.0 · Publiée', '1.0.0 · Archivée le 3 novembre par Paul : remplacée']);
+    expect(items.map((t) => t.split(' Ouvrir')[0]!.trim())).toEqual(['2.2.0 · Brouillon', '2.1.0 · Publiée (version affichée)', '2.0.0 · Publiée', '1.0.0 · Archivée le 3 novembre par Paul : remplacée']);
   });
   it('noms des boutons ; aucune action sur la version affichée', () => {
     const names = [...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]);
