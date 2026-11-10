@@ -57,7 +57,7 @@ import type {
 import type { PackPreview } from '../../../core/contracts/api/studio';
 import type { PackFilePreview } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
-import { METHOD_FORMAT, METHOD_FORMAT_VERSION, type MethodStatus } from '../../../core/contracts/method';
+import { METHOD_FORMAT, METHOD_FORMAT_VERSION, METHOD_FORMAT_VERSION_MAX, type MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
 import { intersectScope, scopeCovers, scopeText } from '../../../core/access';
@@ -110,7 +110,7 @@ import {
   type PlannedEntry,
   type TemplateFacts,
 } from '../../../core/extensions';
-import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
+import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_FORMAT_VERSION_MAX, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import { METHOD_WRITE_LIMITS } from '../../../core/domain/method-validation';
 import { jsonByteLength } from '../../../core/contracts/api/common';
 import type { BackendApp } from '../../app/backend-app';
@@ -2237,7 +2237,9 @@ export class ExtensionService {
           [...refusals.values()].map(({ name, reasons }) => ({ message: `« ${name} » — ${reasons.join(' ; ')}` })),
         );
       }
-      const methodRecords: { key: string; version: string; name: string; description: string }[] = [];
+      // `v2` (SM-13) : la méthode est au format 2 — l'extension déclare alors les formats 2 ; une extension de méthodes au format 1
+      // déclare les formats 1 et reste installable par une installation plus ancienne.
+      const methodRecords: { key: string; version: string; name: string; description: string; v2: boolean }[] = [];
       const packLimits: string[] = [];
       for (const m of p.methods) {
         const ref = `${m.key}@${m.version}`;
@@ -2245,7 +2247,7 @@ export class ExtensionService {
         seen.add(ref);
         const record = await this.app.call('methods.get', { key: m.key, version: m.version });
         if (record.status === 'draft') throw new PosError('VALIDATION', `« ${record.name} » ${record.version} est un brouillon : seules les versions publiées se partagent.`);
-        methodRecords.push({ key: m.key, version: m.version, name: record.name, description: record.description });
+        methodRecords.push({ key: m.key, version: m.version, name: record.name, description: record.description, v2: record.definition.formatVersion === METHOD_FORMAT_VERSION_MAX });
         // Taille EXACTE du pack, par les fonctions pures du format (celles de `studio.exportPack`, auteur non indiqué) :
         // le pack n'est pas encore exporté (NOUVEAU-R4-1).
         const packBytes = Buffer.byteLength(
@@ -2287,7 +2289,11 @@ export class ExtensionService {
         compatibility: {
           minAppVersion: normalizeAppVersion(this.s.appVersion) ?? '0.0.0',
           formats: {
-            ...(methodRecords.length > 0 ? { [METHOD_PACK_FORMAT]: METHOD_PACK_FORMAT_VERSION, [METHOD_FORMAT]: METHOD_FORMAT_VERSION } : {}),
+            ...(methodRecords.length === 0
+              ? {}
+              : methodRecords.some((m) => m.v2)
+                ? { [METHOD_PACK_FORMAT]: METHOD_PACK_FORMAT_VERSION_MAX, [METHOD_FORMAT]: METHOD_FORMAT_VERSION_MAX }
+                : { [METHOD_PACK_FORMAT]: METHOD_PACK_FORMAT_VERSION, [METHOD_FORMAT]: METHOD_FORMAT_VERSION }),
           },
         },
         permissions: [],
