@@ -10,6 +10,7 @@
  */
 import type { Condition, FieldDef, MethodDefinition, MilestoneDef, PhaseCheck, PhaseDef, StateCategory, WorkflowStateDef } from '../contracts/method';
 import { STATE_CATEGORIES } from '../contracts/method';
+import type { PointLevel } from '../contracts/method-v2';
 import { CATEGORY_LABELS } from '../domain/conditions';
 import { describeCondition, type DescribeContext } from './condition-builder';
 import { impossibleReasons } from './condition-analysis';
@@ -264,4 +265,53 @@ export function milestoneProblems(def: MethodDefinition): MilestoneProblem[] {
   def.phases.forEach((ph, i) => analyse(ph.exit, `phases[${i}].exit`, `jalon de la phase « ${ph.label} »`));
   analyse(def.closure, 'closure', 'jalon de clôture');
   return out;
+}
+
+/* ------------------------------------------------ Points de validation d'une étape (SM-14, D-139 Q-VALIDATIONS) */
+
+/** Couleur d'étape proposée : toujours montrée avec son nom, jamais l'échantillon seul (ARB-R-15, §31). */
+export interface StepColor {
+  name: string;
+  value: string;
+}
+export const STEP_COLORS: readonly StepColor[] = [];
+
+/** Nom écrit d'une couleur d'étape : « Aucune », le nom de la liste, ou « Couleur personnalisée ‹valeur› ». */
+export function colorLabel(_value: string | undefined): string {
+  throw new Error('SM-14 : non implémenté');
+}
+
+/** Étape de la méthode avec la couleur donnée (`null` : retirée). */
+export function withStepColor(_def: MethodDefinition, _phaseKey: string, _value: string | null): MethodDefinition {
+  throw new Error('SM-14 : non implémenté');
+}
+
+/** Ajoute un point « obligatoire » à l'étape (identifiant neuf, jamais tiré du libellé) ; refusé au-delà de la borne. */
+export function addPoint(_def: MethodDefinition, _phaseKey: string): { def: MethodDefinition; pointId: string } | { refused: string } {
+  throw new Error('SM-14 : non implémenté');
+}
+
+/** Retire un point ; les documents et réunions attendus qui le citaient ne le citent plus (`released` : leurs libellés). */
+export function removePoint(_def: MethodDefinition, _phaseKey: string, _pointId: string): { def: MethodDefinition; released: string[] } {
+  throw new Error('SM-14 : non implémenté');
+}
+
+/** Déplace un point d'un rang dans son étape (sans effet aux extrémités). */
+export function movePoint(_def: MethodDefinition, _phaseKey: string, _pointId: string, _delta: -1 | 1): MethodDefinition {
+  throw new Error('SM-14 : non implémenté');
+}
+
+/** Libellés des documents obligatoires qui demandent ce point. */
+export function documentsDemanding(_def: MethodDefinition, _pointId: string): string[] {
+  throw new Error('SM-14 : non implémenté');
+}
+
+/** Change le niveau d'un point ; « pour information » refusé tant qu'un document obligatoire le demande (ARB-I-08, ARB-I-23). */
+export function setPointLevel(_def: MethodDefinition, _phaseKey: string, _pointId: string, _level: PointLevel): { def: MethodDefinition } | { refused: string } {
+  throw new Error('SM-14 : non implémenté');
+}
+
+/** Un jalon ne se retire que s'il ne porte aucun membre (prérequis, libellé, exception, décideur, mais aussi identifiant, description, niveau). */
+export function milestoneIsEmpty(_m: MilestoneDef): boolean {
+  throw new Error('SM-14 : non implémenté');
 }
