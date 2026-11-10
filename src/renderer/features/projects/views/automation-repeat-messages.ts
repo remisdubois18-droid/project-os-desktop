@@ -121,4 +121,7 @@ export const undoneOpening = (n: number): string => `Création annulée : ${plur
 export const undoKept = (n: number, why: string): string => `${plural(n, 'carte n’a pas pu être rangée', 'cartes n’ont pas pu être rangées')} : ${why}`;
 /** Échéance posée à une carte créée : d'où viennent les jours comptés et, le cas échéant, « tombe un jour non travaillé » (CAL-f, Q4 (a)). */
 export const dueSaid = (title: string, due: string, origin: string, nonWorkday: boolean): string => `L’échéance de « ${title} » est le ${formatDateFr(due)} (${origin})${nonWorkday ? ' : elle tombe un jour non travaillé' : ''}.`;
-export const missedCreated = (titles: readonly string[]): string => `${plural(titles.length, 'carte manquée a été créée', 'cartes manquées ont été créées')} : ${titles.join(', ')}.`;
+/** Après « Créer aussi les cartes manquées » : les cartes créées ; sans aucune carte, une phrase entière (jamais « 0 carte manquée a été créée : . »). */
+export const MISSED_NONE = 'Aucune carte manquée n’a été créée.';
+export const missedCreated = (titles: readonly string[]): string =>
+  titles.length === 0 ? MISSED_NONE : `${plural(titles.length, 'carte manquée a été créée', 'cartes manquées ont été créées')} : ${titles.join(', ')}.`;

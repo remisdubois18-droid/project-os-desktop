@@ -137,7 +137,10 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     await m.getByRole('button', { name: 'Reprendre', exact: true }).click();
     await m.getByRole('dialog').getByRole('button', { name: 'Garder ce nom' }).click();
     await expect(m.locator('#sharing-create-result')).toContainText('Le projet « Déménagement » est repris sur ce poste');
+    // Le produit pose le focus sur le résultat un instant après l’avoir affiché : Tab ne part du résultat qu’une fois ce focus posé (avant, il part du haut de la page).
+    await expect(m.locator('#sharing-create-result')).toBeFocused();
     await m.keyboard.press('Tab');
+    await expect(m.getByRole('button', { name: 'Ouvrir le projet', exact: true })).toBeFocused();
     await m.keyboard.press('Enter');
     await expect(m.getByRole('heading', { name: 'Déménagement', level: 1 })).toBeVisible();
 
