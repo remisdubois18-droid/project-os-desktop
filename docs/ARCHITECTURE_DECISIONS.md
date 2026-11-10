@@ -252,3 +252,78 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 - Limites : capture du micro et panneau de réunion hors mission ; moteur local réel (mission 3, revue de licence) ;
   fichier audio supprimé par le système de fichiers (octets non écrasés) ; une sauvegarde déjà faite n'est pas modifiée ;
   méthodes `recordings.*` sous la règle d'accès par défaut jusqu'aux précisions de K (D2-10 révisée).
+
+## ADR-0019 — Contrat de méthode au format 2 : lecteur unique, deux juges, deux accès (Studio, lot SM-13)
+
+- Date : 2026-11-10 · Statut : **Proposée, provisoire jusqu'à SM-34** (ARB-R-11) : le format 2 reste révisable (SM-28) ; aucune
+  version au format 2 n'est publiée dans un espace réel avant la livraison. Décisions du propriétaire appliquées : D-133,
+  D-139 (Q-FORMAT, Q-VALIDATIONS, Q-RELAIS), D-145. Détail et preuves : `docs/chantiers/SM-13-STUDIO-CONTRAT-V2.md`.
+- **Format** : `formatVersion` 2 du format « project-os/method », **facultatif**. `src/core/contracts/method-v2.ts` le bâtit
+  **par extension** des pièces du format 1 (`.extend`, options des unions) : aucune pièce n'est recopiée, les messages des
+  parties communes sont les mêmes. Le format 1 ne change ni de comportement ni de message ; `METHOD_FORMAT_VERSION` reste 1
+  et veut dire « v1 » ; `METHOD_FORMAT_VERSION_MAX` (2) est le plus grand numéro lu. Membres neufs, tous facultatifs, objets
+  stricts, aucune donnée de présentation : `projectCriticality`, `durationUnit` (`calendar` ou `work` ; absent : jours du
+  calendrier), `deliverableCategories`, `deliverables`, `expectedMeetings`, `conditionalRules` ; étape : `color`, `points[]` ;
+  sortie, clôture et point : `id`, `description`, `level`, `appliesByDefault` ; prérequis : `id`. Deux niveaux de point
+  seulement (« pour information », « obligatoire ») ; une sortie et la clôture sont toujours « obligatoires » ; l'exception
+  justifiée (`derogable`) reste un réglage de chaque point. `at_least` (rang de l'option, jamais traduit en `in`, ARB-I-13) et
+  `point` n'existent que dans le « Si » d'une règle de la méthode. Un point n'est visé que par « est ajouté » ou « est retiré »,
+  et jamais s'il est lu par une condition de règle (ARB-I-07 : ce dernier contrôle est celui de SM-24). **Aucune borne de
+  taille dans un schéma** : les bornes vivent à l'écriture (`METHOD_WRITE_LIMITS`), une version enregistrée reste lisible.
+  Le type `MethodDefinition` est un seul type structurel (forme du format 2, `formatVersion` 1 ou 2).
+- **Lecteur unique** (`src/core/domain/method-reader.ts`, ARB-R-06, ARB-I-14) : seul endroit qui choisit le schéma et qui
+  appelle `.safeParse` sur un schéma de méthode. (a) format de méthode et numéro entier supérieur au maximum lu : phrase unique,
+  seule ; (b) numéro 2 : schéma v2 — une clé inconnue, à toute profondeur : phrase unique, seule ; toute autre faute : problèmes
+  ordinaires ; (c) tout le reste (1, absent, 0, texte, autre format, entrée qui n'est pas un objet) : schéma v1, messages
+  inchangés. **Clé inconnue** : clé qu'aucune forme admise à cet endroit ne connaît ; dans une union, une clé connue d'une
+  autre option est une faute ordinaire. La réponse est demandée au schéma (clés signalées par zod, puis formes du schéma à ce
+  chemin), jamais par un parcours de l'entrée. Phrase unique (ARB-I-24) : « Cette méthode a été créée par une version plus
+  récente de Project OS : mettez Project OS à jour pour l’importer. Rien n’a été modifié. » ; elle va avec un marqueur stable
+  (`unknownFormat`) que les appelants lisent, et avec une ligne au journal technique du poste (`METHOD_FORMAT_UNKNOWN` : code,
+  méthode d'API, clé et version ; jamais au rejeu, jamais pour `methods.validate`, jamais pour une définition seulement mal formée).
+- **Deux juges** : « tel que déclaré » (`validateMethodDefinition` : import, bibliothèque, fichier de méthode, fichier du projet,
+  publication, méthodes fournies, configuration des risques et du budget, copie partielle) garde la définition telle qu'elle se
+  déclare ; le juge d'un brouillon (`validateMethodDraft`, `readDraft` : `createDraft`, `updateDraft`, `methods.validate`,
+  insertion depuis un pack) admet qu'un brouillon déclaré 1 porte un membre neuf, car un écran n'a pas à connaître le numéro de
+  format. `method-validation.ts` ne garde que la cohérence croisée (identifiant en double tous genres confondus, références
+  cassées, cibles d'effets ; messages par libellé, jamais par identifiant) et les bornes.
+- **Forme minimale** (ARB-R-01, « la plus ancienne forme qui suffit ») : à l'écriture d'un brouillon et sur toute définition
+  construite (document reçu, copie, nouvelle version), à l'appel local comme au rejeu (fonction pure). **Liste fermée** des
+  membres retirés parce qu'égaux à l'absence : tableaux vides `deliverableCategories`, `deliverables`, `expectedMeetings`,
+  `conditionalRules`, `points` vide d'une étape, `durationUnit: 'calendar'`. Puis `formatVersion` 2 s'il reste un membre neuf à
+  une profondeur quelconque (demandé au schéma), sinon 1. Rien d'autre n'est touché. Une copie de v1 reste v1 ; une v1 importée
+  « déclarée 2 » est gardée telle quelle, sa copie est une v1.
+- **Deux accès** : la **définition stockée** sert l'API, le Studio, la copie, l'export, l'empreinte et la reconnaissance d'un
+  import identique — jamais complétée de valeurs par défaut, jamais réécrite à la lecture ; à la lecture d'une version
+  enregistrée, seul un numéro de format plus récent est refusé (aucune structure rejugée). Le **modèle interprété**
+  (`interpretMethod`, `MethodService.model`) est réservé au moteur : valeurs par défaut du format 2 (une sortie v1 est un point
+  « obligatoire » qui garde son exception et son décideur ; ni document, ni réunion, ni règle, ni criticité ; jours du
+  calendrier) ; il porte la définition sans la copier, n'est jamais rendu par l'API. Aucun service du moteur ne le lit encore.
+- **Identifiants** (`src/core/studio/ids.ts`, ARB-I-12) : opaques, tirés au hasard, jamais d'un libellé ; conformes à
+  `KEY_PATTERN`, 64 signes au plus, préfixe de genre (`doc_`, `reu_`, `pt_`, `regle_`, `cat_`, `pre_`) ; uniques dans toute la
+  méthode, tous genres confondus (le plus strict, relâchable sans casse jusqu'à SM-34).
+- **Fichier de méthode** : enveloppe 1 pour une méthode au format 1 (octet pour octet comme avant), enveloppe 2 pour une méthode
+  au format 2 (mêmes membres ; SM-18 l'étend) ; enveloppe et définition s'accordent ; un poste d'avant le Studio refuse
+  l'enveloppe 2 par son message existant. **Fichier du projet** : reste au format 2 ; une méthode d'un format inconnu de ce
+  poste y est refusée « version plus récente », une méthode seulement mal formée reste refusée comme avant, une méthode v2
+  hors bornes est reprise « à vérifier ». **Aucune migration** : la définition est un texte JSON ; `core.0015` reste libre.
+- **Ajouts réservés** (forme fixée ici, **inscrits par le lot qui les exécute**, un commit de contrat à la fois ; écart au plan
+  §3.4 tranché au lancement, D-188) — tous portent un identifiant d'élément (`MethodElementIdSchema` de `method-v2.ts`) :
+
+  | Ajout | Forme | Lot | Stockage | Inventaires à tenir par ce lot |
+  |---|---|---|---|---|
+  | `phases.decide.pointKey` | identifiant d'un point, facultatif (absent : sortie de l'étape) | SM-14 | `milestone_decisions.point_key` (migration de SM-14) | `api/core.ts` |
+  | `items.create.methodElement`, `items.update.methodElement` | identifiant d'un document attendu, facultatif | SM-17 | `items.method_element` (migration de SM-17) | `api/core.ts`, `entities.ts`, `catalog.ts`, `access.test.ts`, `recovery-fields.ts`, `f3b-garde-inventaire` |
+  | `projects.obligations` | lecture : obligations calculées d'un projet | SM-17 | aucun (calculé à la lecture) | les mêmes que ci-dessus |
+  | `meetings.schedule.methodElement` | identifiant d'une réunion attendue, facultatif | SM-20 | colonne du module Réunions | `api/meetings.ts`, `meetings/index.ts` |
+  | `studio.diff` | lecture : différences entre deux versions, par identifiant | SM-16 | aucun | `api/studio.ts`, `access.test.ts`, `recovery-fields.ts`, `f3b-garde-inventaire` |
+  | champs de `MigrationPlan` pour les membres neufs | à écrire par SM-26 sur ce contrat | SM-26 | aucun | `entities.ts` |
+
+- **R-ANCIEN** (déduite par lecture, non simulée) : mettre à jour le point d'abord, puis tous les postes. Un point ou un poste
+  sans ce lot refuse toute opération qui porte une définition au format 2 (schéma v1 strict) et tient pour invalide un fichier
+  du projet dont la méthode est au format 2 ; un poste d'avant le Studio refuse l'espace et le fichier par ses migrations.
+- Limites : aucune règle d'exécution d'un membre neuf n'est portée ici (points multiples et niveaux : SM-14 ; criticité : SM-15 ;
+  documents attendus : SM-17 ; réunions attendues : SM-20 ; règles de la méthode : SM-22 ; contrôles « à vérifier » : SM-24 ;
+  changement de version : SM-26 ; jours de travail : SM-33) ; « validé avec réserves » n'est pas distingué de « accordé » dans
+  `point.is` (révisable par SM-28) ; une version enregistrée d'un format plus récent bloque l'export complet et l'aperçu
+  d'import d'un fichier de la même méthode (Demande L3 de la fiche).
