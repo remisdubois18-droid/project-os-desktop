@@ -25,7 +25,7 @@ afterEach(() => env.cleanup());
 const monTo = (n: number) => ({ weeks: [Array.from({ length: n }, (_, i) => ({ day: i + 1, part: 'day' as const }))], anchor: null });
 
 /** Publie une méthode à partir des phases fournies, avec ou sans `durationUnit` et un rôle d'étape ; rend le projet créé dessus. */
-async function projectOn(key: string, unit: 'work' | 'calendar' | undefined, opts: { roles?: boolean; person?: string } = {}): Promise<string> {
+async function projectOn(key: string, unit: 'work' | 'calendar' | undefined, opts: { roles?: boolean; person?: string; screen?: boolean } = {}): Promise<string> {
   const base = await app.call('methods.createDraft', { from: { key: 'builtin.phases', version: phasesMethod.version }, key, name: `Durées ${key}` });
   const def = structuredClone(base.definition) as MethodDefinition & { durationUnit?: string; formatVersion?: number };
   def.phases[0]!.suggestedDurationDays = 20;
@@ -35,7 +35,7 @@ async function projectOn(key: string, unit: 'work' | 'calendar' | undefined, opt
     def.phases[0]!.ownerRole = 'chef';
   }
   if (unit) {
-    def.formatVersion = 2;
+    if (!opts.screen) def.formatVersion = 2; // l'écran n'écrit que le choix : le serveur passe la méthode en v2
     def.durationUnit = unit;
   }
   await app.call('methods.updateDraft', { key: base.key, version: base.version, definition: def });
@@ -79,6 +79,17 @@ describe('SM-33 critère (2) : jours de travail, calendrier de l’équipe', () 
     await app.call('workcal.setTeam', { rhythm: monTo(4), closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] });
     const o = await app.call('phases.overview', { projectId: id });
     expect(o.phases[0]!.suggestedEnd).toBe(addWorkdays(await calendarOf(null), start, 20));
+  });
+});
+
+describe('SM-33 : ce que l’écran écrit (le choix seul) est accepté et compté', () => {
+  it('un brouillon qui n’a que durationUnit « work » est accepté, publié en v2, et les dates se comptent en jours de travail', async () => {
+    const id = await projectOn('test.ecran', 'work', { screen: true });
+    const project = (await app.call('projects.get', { id })).project;
+    const published = await app.call('methods.get', { key: project.methodKey, version: project.methodVersion });
+    expect((published.definition as { formatVersion?: number }).formatVersion).toBe(2);
+    const start = await entered(id);
+    expect((await app.call('phases.overview', { projectId: id })).phases[0]!.suggestedEnd).toBe(addWorkdays(await calendarOf(null), start, 20));
   });
 });
 
