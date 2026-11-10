@@ -23,6 +23,7 @@ import { isLibraryKey, libraryEntry } from '../../../core/studio/library';
 import { buildGallery, GALLERY, versionRows, type CardAction, type GalleryCard, type GalleryRights, type PathId, type VersionRow } from '../../../core/studio/gallery';
 import { callIfAllowed } from '../../components/permissions';
 import { cardToken, MethodGallery, useCardContents, useGalleryRights } from './MethodGallery';
+import { ChangesAgainstPrevious } from './ChangesView';
 import { MethodVersions } from './MethodVersions';
 import { ArchivedDraftsSection, ArchiveVersionDialog, useCan } from './ArchiveDialogs';
 import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mots-methodes';
@@ -117,6 +118,7 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
       {summary?.status === 'deprecated' && canRestore && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
       <ErrorBanner error={record.error ?? error} />
       <MethodVersions rows={rows} headerNoteId={headerNote && summary ? `restore-version-note-${summary.key}-${version}` : null} onAction={onRow} />
+      {record.data && <ChangesAgainstPrevious methodKey={methodKey} version={version} definition={record.data.definition} versions={ofKey} level={2} />}
       {record.loading && !record.data && <Spinner />}
       {record.data && <MethodViewer record={record.data} />}
       {canViewArchived && <ArchivedDraftsSection drafts={archivedDrafts.filter((d) => d.key === methodKey)} methods={methods} canRestore={canRestoreDraft} />}
