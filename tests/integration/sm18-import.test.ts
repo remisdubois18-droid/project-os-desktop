@@ -394,6 +394,8 @@ describe('SM-18 (7) — droits d’import de SM-12 (3)', () => {
     await a.call('studio.exportPack', { key: KEY, version: '1.0.0', path: fichier('droits-2.json') });
     const avant = counts(a);
     await refus(a.call('studio.importPack', { path: p, checksum: preview.checksum, targetKey: 'user.sm18_refuse' }));
-    expect(counts(a)).toEqual(avant);
+    // Le refus de droit peut laisser sa propre ligne d'historique ; aucune version n'est écrite.
+    expect(counts(a).versions).toBe(avant.versions);
+    expect(rowOf(a, 'user.sm18_refuse', '1.0.0')).toBeUndefined();
   });
 });

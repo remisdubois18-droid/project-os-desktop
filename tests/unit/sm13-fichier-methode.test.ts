@@ -55,19 +55,29 @@ const refus = (text: string): { message: string; details?: unknown } => {
   }
   throw new Error('fichier accepté');
 };
-const enveloppe = (formatVersion: number, method: unknown): string => JSON.stringify({ format: 'project-os/method-pack', formatVersion, exportedAt: meta.exportedAt, author: '', software: meta.software, checksum: checksumOf(method), method, dependencies: [] });
+/** Enveloppe 1 : les membres d'avant ; enveloppe 2 (SM-18) : tous ses membres, sous l'empreinte de toute l'enveloppe ; autre : celle d'avant. */
+const enveloppe = (formatVersion: number, method: unknown): string => {
+  if (formatVersion !== 2) return JSON.stringify({ format: 'project-os/method-pack', formatVersion, exportedAt: meta.exportedAt, author: '', software: meta.software, checksum: checksumOf(method), method, dependencies: [] });
+  const body = {
+    format: 'project-os/method-pack', formatVersion: 2, exportedAt: meta.exportedAt, author: '', software: meta.software,
+    requires: { methodFormat: 2, modules: [] }, method, methodChecksum: checksumOf(method), release: { publishedAt: null, note: '' },
+    about: { appliesTo: '' }, lineage: { uid: null, derivedFrom: null }, dependencies: [],
+  };
+  return JSON.stringify({ ...body, checksum: checksumOf(body) });
+};
 
 describe('SM-13 (11) : fichier de méthode, enveloppe 1 ou 2', () => {
   it('une v2 s’exporte en enveloppe 2, relue à l’identique', () => {
     expect([METHOD_PACK_FORMAT_VERSION, METHOD_PACK_FORMAT_VERSION_MAX]).toEqual([1, 2]);
     const pack = buildPack(v2(), meta, checksumOf);
     expect(pack.formatVersion).toBe(2);
-    expect(Object.keys(pack)).toEqual(['format', 'formatVersion', 'exportedAt', 'author', 'software', 'checksum', 'method', 'dependencies']);
+    // SM-18 : l'enveloppe 2 porte tous ses membres ; l'enveloppe 1 garde les siens (témoin plus bas).
+    expect(Object.keys(pack)).toEqual(['format', 'formatVersion', 'exportedAt', 'author', 'software', 'requires', 'method', 'methodChecksum', 'release', 'about', 'lineage', 'dependencies', 'checksum']);
     const relu = parsePack(serializePack(pack), checksumOf);
     expect(relu.issues).toEqual([]);
     expect(relu.pack.formatVersion).toBe(2);
     expect(relu.pack.method).toEqual(v2());
-    expect(relu.pack.checksum).toBe(checksumOf(v2()));
+    expect(relu.pack.methodChecksum).toBe(checksumOf(v2()));
   });
 
   it('la règle de lecture d’avant Studio (copie figée, `e70d7d68`) refuse l’enveloppe 2 par son message « …version plus récente… »', () => {
@@ -84,9 +94,10 @@ describe('SM-13 (11) : fichier de méthode, enveloppe 1 ou 2', () => {
     expect(parsePack(enveloppe(2, declaree2), checksumOf).pack.method).toEqual(declaree2);
   });
 
-  it('enveloppe 3 : message existant, texte inchangé', () => {
-    expect(refus(enveloppe(3, v2())).message).toBe('Ce pack a été créé par une version plus récente du logiciel (format 3) : mettez à jour Project OS pour l’importer.');
-    expect(refus(enveloppe(99, v1())).message).toMatch(/version plus récente du logiciel \(format 99\)/);
+  it('enveloppe 3 : la phrase d’ARB-I-24 (SM-18)', () => {
+    // SM-18 (critère (3)) : la phrase d'ARB-I-24, la même que pour un format de méthode inconnu.
+    expect(refus(enveloppe(3, v2())).message).toBe(PHRASE);
+    expect(refus(enveloppe(99, v1())).message).toBe(PHRASE);
   });
 
   it('format de définition inconnu (3, ou clé inconnue) dans une enveloppe lue : phrase unique, seule', () => {

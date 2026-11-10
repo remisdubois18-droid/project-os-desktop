@@ -96,6 +96,8 @@ export interface PackPreview {
   envelope?: 1 | 2;
   note?: string;
   appliesTo?: string;
+  /** Le fichier porte une origine (identité, filiation, note, « À quels projets ») que la définition seule perdrait : import local. */
+  carriesOrigin?: boolean;
   collision?: PackCollision;
   changes?: MethodChanges | null;
   previous?: string | null;

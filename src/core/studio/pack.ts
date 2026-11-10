@@ -15,13 +15,21 @@
  * de primitive cryptographique. C'est la même empreinte que celle des versions stockées.
  *
  * Enveloppe 1 ou 2 (SM-13, ADR-0019) : une méthode au format 1 s'exporte en enveloppe 1, octet pour octet comme avant ; une
- * méthode au format 2 s'exporte en enveloppe `formatVersion` 2, mêmes membres (SM-18 l'étendra). Une installation plus ancienne
- * refuse l'enveloppe 2 par son message « version plus récente ». Enveloppe et définition doivent s'accorder (1 avec une
- * méthode au format 1, 2 avec une méthode au format 2).
+ * méthode au format 2 s'exporte en enveloppe `formatVersion` 2. Une installation plus ancienne refuse l'enveloppe 2 par son
+ * message « version plus récente ». Enveloppe et définition doivent s'accorder (1 avec une méthode au format 1, 2 avec une
+ * méthode au format 2).
+ *
+ * Enveloppe 2 complète (SM-18, §27) : `requires` (format de méthode, modules), `methodChecksum` (empreinte de la méthode, celle de la
+ * version stockée), `release` (date de publication, note), `about.appliesTo`, `lineage` (identité, filiation), `dependencies` (modèles de
+ * documents, par empreinte) ; `checksum` couvre TOUTE l'enveloppe (sans lui-même) : une note, une identité ou un nom retouchés à la
+ * main sont refusés comme une définition retouchée. Le nom de la personne qui exporte reste `author` (un seul membre, comme en
+ * enveloppe 1) ; vide avec « Exporter sans mon nom ».
  */
 import { z } from 'zod';
+import { METHOD_APPLIES_TO_MAX, METHOD_RELEASE_NOTE_MAX } from '../contracts/api/core';
 import { PosError, type Issue } from '../contracts/errors';
-import type { MethodDefinition } from '../contracts/method';
+import { METHOD_FORMAT_VERSION_MAX, type MethodDefinition } from '../contracts/method';
+import { UUID_PATTERN } from '../domain/ids';
 import { assertGuardedJson } from '../domain/input-guard';
 import { UNKNOWN_FORMAT_SENTENCE } from '../domain/method-reader';
 import { validateMethodDefinition } from '../domain/method-validation';
@@ -43,6 +51,31 @@ export const MethodPackSchema = z.strictObject({
   method: z.unknown(),
   dependencies: z.array(z.unknown()),
 });
+const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'Code de contrôle SHA-256 attendu.');
+const PackDependencySchema = z.strictObject({ kind: z.literal('document_template'), typeKey: z.string().min(1).max(120), sha256: sha256Schema });
+/** Enveloppe 2 (SM-18) : tous les membres, dans la forme stricte (un membre inconnu fait un fichier « mal formé »). */
+export const MethodPackV2Schema = z.strictObject({
+  format: z.literal(METHOD_PACK_FORMAT),
+  formatVersion: z.literal(METHOD_PACK_FORMAT_VERSION_MAX),
+  exportedAt: z.string().min(1).max(64),
+  author: z.string().max(200),
+  software: z.strictObject({ name: z.string().max(120), version: z.string().max(64) }),
+  requires: z.strictObject({ methodFormat: z.number().int().min(1).max(1000), modules: z.array(z.string().min(1).max(64)).max(64) }),
+  method: z.unknown(),
+  methodChecksum: sha256Schema,
+  release: z.strictObject({ publishedAt: z.string().min(1).max(64).nullable(), note: z.string().max(METHOD_RELEASE_NOTE_MAX) }),
+  about: z.strictObject({ appliesTo: z.string().max(METHOD_APPLIES_TO_MAX) }),
+  lineage: z.strictObject({
+    uid: z.string().regex(UUID_PATTERN).nullable(),
+    derivedFrom: z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32).nullable() }).nullable(),
+  }),
+  dependencies: z.array(PackDependencySchema).max(200),
+  checksum: sha256Schema,
+});
+
+/** Phrase du fichier abîmé ou modifié (SM-18, critère (2), ARB-I-24) : JSON illisible et empreinte qui ne s'accorde plus. */
+export const PACK_ALTERED_SENTENCE = 'Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié.';
+
 /** Dépendance d'un fichier de méthode (SM-18) : le modèle de document d'un type, par son empreinte. */
 export interface PackDependency {
   kind: 'document_template';
@@ -84,17 +117,44 @@ function envelopeOf(definition: MethodDefinition): 1 | 2 {
   return definition.formatVersion === 2 ? METHOD_PACK_FORMAT_VERSION_MAX : METHOD_PACK_FORMAT_VERSION;
 }
 
+/** Modules dont la méthode porte la configuration (hors éléments de départ, propres au noyau), dans l'ordre alphabétique. */
+function moduleIds(definition: MethodDefinition): string[] {
+  return Object.keys(definition.modules ?? {})
+    .filter((id) => id !== 'starter')
+    .sort();
+}
+
 export function buildPack(definition: MethodDefinition, meta: PackMeta, checksumOf: ChecksumFn): MethodPack {
-  return {
+  if (envelopeOf(definition) === METHOD_PACK_FORMAT_VERSION) {
+    // Enveloppe 1 : inchangée à l'octet (membres, ordre, empreinte de la définition seule) ; un poste « avant Studio » la lit.
+    return {
+      format: METHOD_PACK_FORMAT,
+      formatVersion: METHOD_PACK_FORMAT_VERSION,
+      exportedAt: meta.exportedAt,
+      author: meta.author,
+      software: { ...meta.software },
+      checksum: checksumOf(definition),
+      method: definition,
+      dependencies: [],
+    };
+  }
+  const v2 = meta.v2 ?? {};
+  const body = {
     format: METHOD_PACK_FORMAT,
-    formatVersion: envelopeOf(definition),
+    formatVersion: METHOD_PACK_FORMAT_VERSION_MAX,
     exportedAt: meta.exportedAt,
     author: meta.author,
     software: { ...meta.software },
-    checksum: checksumOf(definition),
+    requires: { methodFormat: METHOD_FORMAT_VERSION_MAX, modules: moduleIds(definition) },
     method: definition,
-    dependencies: [],
+    methodChecksum: checksumOf(definition),
+    release: { publishedAt: v2.publishedAt ?? null, note: v2.note ?? '' },
+    about: { appliesTo: v2.appliesTo ?? '' },
+    lineage: { uid: v2.uid ?? null, derivedFrom: v2.derivedFrom ?? null },
+    dependencies: (v2.dependencies ?? []).map((d) => ({ kind: d.kind, typeKey: d.typeKey, sha256: d.sha256 })),
   };
+  // L'empreinte couvre toute l'enveloppe, sans elle-même.
+  return { ...body, checksum: checksumOf(body) };
 }
 
 /** Texte du fichier : JSON indenté, lisible et comparable ligne à ligne. */
@@ -118,21 +178,25 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
   try {
     raw = JSON.parse(text.replace(/^﻿/, ''));
   } catch {
-    throw new PosError('VALIDATION', 'Le fichier n’est pas un pack de méthode lisible (JSON invalide).');
+    // Un fichier coupé ou abîmé : la même phrase qu'un fichier modifié (SM-18, critère (2)).
+    throw new PosError('VALIDATION', PACK_ALTERED_SENTENCE);
   }
   // Garde d'entrée (SM-04) avant zod : profondeur, clés `__proto__`, `constructor`, `prototype` (phrase française, jamais INTERNAL).
   assertGuardedJson(raw);
-  const head = raw as { format?: unknown; formatVersion?: unknown } | null;
+  const head = raw as { format?: unknown; formatVersion?: unknown; requires?: { methodFormat?: unknown } } | null;
   if (typeof head !== 'object' || head === null || head.format !== METHOD_PACK_FORMAT) {
     throw new PosError('VALIDATION', 'Ce fichier n’est pas un pack de méthode Project OS.');
   }
-  if (typeof head.formatVersion === 'number' && head.formatVersion > METHOD_PACK_FORMAT_VERSION_MAX) {
-    throw new PosError(
-      'VALIDATION',
-      `Ce pack a été créé par une version plus récente du logiciel (format ${head.formatVersion}) : mettez à jour Project OS pour l’importer.`,
-    );
+  // Version : une enveloppe, ou un format de méthode exigé, plus récents que ce poste : la phrase unique d'ARB-I-24 (SM-18, critère (3)).
+  const requiredFormat = head.requires?.methodFormat;
+  if (
+    (typeof head.formatVersion === 'number' && head.formatVersion > METHOD_PACK_FORMAT_VERSION_MAX) ||
+    (typeof requiredFormat === 'number' && requiredFormat > METHOD_FORMAT_VERSION_MAX)
+  ) {
+    throw new PosError('VALIDATION', UNKNOWN_FORMAT_SENTENCE);
   }
-  const parsed = MethodPackSchema.safeParse(raw);
+  const schema = head.formatVersion === METHOD_PACK_FORMAT_VERSION_MAX ? MethodPackV2Schema : MethodPackSchema;
+  const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     throw new PosError(
       'VALIDATION',
@@ -140,18 +204,19 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
       parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
     );
   }
-  const pack = parsed.data;
-  if (checksumOf(pack.method) !== pack.checksum) {
-    throw new PosError(
-      'VALIDATION',
-      'Le pack a été modifié après son export (code de contrôle invalide) : il n’est pas importé. Demandez un nouvel export à son auteur.',
-    );
-  }
-  if (pack.dependencies.length > 0) {
-    throw new PosError(
-      'VALIDATION',
-      'Ce pack déclare des dépendances (modèles documentaires) que cette version du logiciel ne sait pas encore importer.',
-    );
+  const pack = parsed.data as MethodPack;
+  if (pack.formatVersion === METHOD_PACK_FORMAT_VERSION_MAX) {
+    // Enveloppe 2 : l'empreinte couvre tout, la méthode garde la sienne.
+    const { checksum, ...body } = pack as MethodPack & { checksum: string };
+    if (checksumOf(body) !== checksum || checksumOf(pack.method) !== pack.methodChecksum) throw new PosError('VALIDATION', PACK_ALTERED_SENTENCE);
+  } else {
+    if (checksumOf(pack.method) !== pack.checksum) throw new PosError('VALIDATION', PACK_ALTERED_SENTENCE);
+    if (pack.dependencies.length > 0) {
+      throw new PosError(
+        'VALIDATION',
+        'Ce pack déclare des dépendances (modèles documentaires) que cette version du logiciel ne sait pas encore importer.',
+      );
+    }
   }
   const v = validateMethodDefinition(pack.method);
   // Format de définition inconnu de ce poste (marqueur du lecteur, jamais une comparaison de texte) : la phrase unique, seule.
