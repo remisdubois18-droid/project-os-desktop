@@ -3683,6 +3683,13 @@ Même méthode que la relance 1 : un essai rouge, constaté pour la bonne raison
 
 Estimation : 12 à 25 $ [H].
 
+
+## Clôture de CAL-l (D-189, 2026-11-10)
+
+Intégré par ORCH sur `integ-g30` (tête d'intégration + relance 2 + correctifs d'ORCH `d042f005`). Relecture adverse de la relance 2 (17 constats confirmés, dont deux bloquants de même cause : un réglage en attente rejoué après un réalignement sans le juge de la façon de compter), **corrigés par ORCH** : rejeu avec le juge de `automation.saveRepeat` et `automation.setDueRepeat` en attente après un réalignement (mécanisme de la relance 2 retiré : plus de double compte ni de phrase sans condition) ; la répétition sautée faute de jours lus est dite, plus de phrase « 0 carte manquée a été créée : . » ; e2e du prêt qui attendent le focus posé par le produit (cause de l'instabilité de `cal-charge-pret` et `cal-pret-jours`) ; guide 13 conditionnel. Essais rouges prouvés par mutation (T10, T2, T2b, T3 de `cal-l-integration`).
+
+Points ouverts hors lot : (1) au-delà de 10 cartes manquées, le bandeau compte des dates comme des répétitions (T11c) ; (2) le focus différé d'un résultat peut sortir d'une fenêtre modale ouverte entre-temps (`use-sharing`, antérieur) ; (3) tant qu'un réalignement demandé par un refus échoue, les synchronisations suivantes redisent la phrase de portée ; (4) la phrase « Aucune carte manquée n'a été créée. » et la phrase QL-4 reprise au clic sont à ratifier.
+
 ## Journal
 
 (Une ligne par étape.)
