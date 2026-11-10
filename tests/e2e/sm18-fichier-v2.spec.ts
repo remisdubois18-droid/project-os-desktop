@@ -56,6 +56,9 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const lire = async (fichier: string) => {
+    // Après un import, l'écran ouvre la méthode importée : retour à la galerie d'abord.
+    const retour = page.getByRole('button', { name: 'Retour aux méthodes' });
+    if (await retour.isVisible()) await retour.click();
     await page.getByRole('button', { name: 'Importer un fichier' }).click();
     await dialog.getByLabel('Fichier du pack').fill(fichier);
     await dialog.getByRole('button', { name: 'Lire le pack' }).click();
