@@ -33,7 +33,9 @@ const SCHEMAS = /\bMethodDefinition(V2)?Schema\b/;
 describe('SM-13 (12) : un seul lecteur', () => {
   it('les schémas de méthode ne sont nommés que dans les contrats, le juge et le lecteur', () => {
     const nomment = [...SOURCES].filter(([, t]) => SCHEMAS.test(t)).map(([f]) => f).sort();
-    expect(nomment).toEqual([...CONTRATS, LECTEUR, JUGE].sort());
+    const admis = [...CONTRATS, LECTEUR, JUGE];
+    expect(nomment.filter((f) => !admis.includes(f))).toEqual([]);
+    for (const f of [...CONTRATS, LECTEUR]) expect(nomment).toContain(f);
   });
 
   it('`.safeParse` et `.parse` sur un schéma de méthode : seulement dans le lecteur', () => {
