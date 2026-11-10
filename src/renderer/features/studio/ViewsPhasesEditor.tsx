@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from 'react';
 import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
 import { addStep, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
+import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
 import { withClosure, withDeliverableTypes, withExit } from '../../../core/studio/milestone-editing';
@@ -260,6 +261,16 @@ function withPhaseRole(p: PhaseDef, as: 'owner' | 'decider', key: string): Phase
   return { ...p, exit: key ? { ...exitRest, deciderRole: key } : exitRest };
 }
 
+/** SM-33 (D-145) : unité des durées d'étape d'une méthode ; absente de la définition, « jours du calendrier ». */
+type WithUnit = MethodDefinition & { durationUnit?: DurationUnit };
+const unitOf = (def: MethodDefinition): DurationUnit => ((def as WithUnit).durationUnit === 'work' ? 'work' : 'calendar');
+
+/** Choix de l'unité des durées : « jours de travail » l'écrit, « jours du calendrier » le retire (c'est l'état d'une méthode sans réglage). Le reste est identique. */
+export function withDurationUnit(def: MethodDefinition, unit: DurationUnit): MethodDefinition {
+  const { durationUnit: _u, ...rest } = def as WithUnit;
+  return (unit === 'work' ? { ...rest, durationUnit: 'work' } : rest) as MethodDefinition;
+}
+
 /** `avoidKeys` : clés d'étape qu'une phase neuve ne reprend jamais (autres versions, ancêtres, étapes retirées, clés citées ; ARB-I-12), les mêmes que pour la frise. */
 export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void; avoidKeys?: readonly string[] }) {
   const [label, setLabel] = useState('');
@@ -277,6 +288,17 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
         Phases : le déroulement des projets de cette méthode. Chaque projet passe d’une phase à la suivante par une décision de jalon (onglet
         « Phases » du projet) ; les éléments attendus, les prérequis de chaque jalon, l’exception justifiée et le jalon de clôture se règlent ici. La
         durée indicative, facultative, sert seulement à suggérer la date d’un jalon : chaque projet garde sa date libre.
+      </div>
+      <div className="studio-label">
+        <label htmlFor="studio-duration-unit">Les durées des étapes se comptent en</label>
+        <select id="studio-duration-unit" value={unitOf(def)} onChange={(e) => onChange(withDurationUnit(def, e.target.value === 'work' ? 'work' : 'calendar'))}>
+          <option value="calendar">jours du calendrier</option>
+          <option value="work">jours de travail</option>
+        </select>
+        <span className="hint">
+          En jours de travail, la date proposée suit le calendrier de la personne nommée pour l’étape, sinon celui de l’équipe. La date n’est jamais imposée ni
+          déplacée. Les versions déjà publiées gardent leur façon de compter.
+        </span>
       </div>
       {def.phases.length === 0 && <p className="muted">Aucune phase : la méthode n’impose pas de déroulement.</p>}
       <ol className="studio-phases">
@@ -310,7 +332,7 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
               </div>
               <div className="studio-label">
                 <label htmlFor={fid('phases', i, 'suggestedDurationDays')}>
-                  Durée indicative de la phase {i + 1} (jours, facultatif)
+                  Durée indicative de la phase {i + 1} ({unitOf(def) === 'work' ? 'jours de travail' : 'jours du calendrier'}, facultatif)
                 </label>
                 <input
                   id={fid('phases', i, 'suggestedDurationDays')}

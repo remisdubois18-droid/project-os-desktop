@@ -6,8 +6,9 @@ import type { CheckResult, FieldValues, Item, MilestoneDecisionKind, PhaseStatus
 export type { PointState };
 import type { MethodDefinition, MilestoneDef, PhaseCheck } from '../contracts/method';
 import { evaluateCondition, type ConditionSubject } from './conditions';
-import { addDays, formatDateFr, isIsoDate, toIsoDate } from './dates';
+import { formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findType, findWorkflow } from './method-model';
+import { stepDurationWords, stepEnd, type StepCounting } from './step-durations';
 import type { PointModel } from './method-reader';
 
 export interface CheckContext {
@@ -131,8 +132,6 @@ function civilDate(value: string): string | null {
   return Number.isNaN(d.getTime()) ? null : toIsoDate(d);
 }
 
-const days = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
-
 /**
  * Dates suggérées des jalons de sortie, à partir de la durée indicative de chaque phase déclarée par la méthode
  * (`suggestedDurationDays`). Début d'une phase : son entrée si elle a commencé ; sinon, pour la première phase, la
@@ -140,7 +139,13 @@ const days = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
  * suggérée). Une phase passée ou sans durée indicative n'a pas de suggestion. Suggestion seulement : la date prévue
  * du projet n'est jamais modifiée par ce calcul.
  */
-export function suggestMilestoneDates(def: MethodDefinition, phases: readonly PhaseTiming[], projectCreatedAt: string): Map<string, MilestoneSuggestion> {
+export function suggestMilestoneDates(
+  def: MethodDefinition,
+  phases: readonly PhaseTiming[],
+  projectCreatedAt: string,
+  /** SM-33 : comment compter la durée de l'étape (unité et calendrier) ; absent ou `null` : jours du calendrier, comme avant. */
+  counting?: (phaseKey: string) => StepCounting | null,
+): Map<string, MilestoneSuggestion> {
   const out = new Map<string, MilestoneSuggestion>();
   let previousEnd: { date: string; text: string } | null = null;
   def.phases.forEach((phaseDef, i) => {
@@ -155,7 +160,9 @@ export function suggestMilestoneDates(def: MethodDefinition, phases: readonly Ph
     const n = phaseDef.suggestedDurationDays;
     let suggestion: MilestoneSuggestion = { suggestedEnd: null, suggestionBasis: null };
     if (state?.status !== 'passed' && n && start) {
-      suggestion = { suggestedEnd: addDays(start.date, n), suggestionBasis: `${days(n)} après ${start.text}` };
+      const how = counting?.(phaseDef.key) ?? null;
+      const end = stepEnd(start.date, n, how);
+      if (end) suggestion = { suggestedEnd: end, suggestionBasis: `${stepDurationWords(n, how?.unit ?? 'calendar')} après ${start.text}` };
     }
     out.set(phaseDef.key, suggestion);
     const exited = state?.status === 'passed' && state.exitedAt ? civilDate(state.exitedAt) : null;

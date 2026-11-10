@@ -61,7 +61,7 @@ describe('SM-33 critère (2) : jours de travail', () => {
   it('un jour : singulier ; la chaîne continue par la date suggérée de l’étape précédente, comptée aussi en jours de travail', () => {
     const s = suggest(method([1, 3]), [timing('p1'), timing('p2')], '2026-11-06', () => work()); // vendredi
     expect(s.get('p1')).toEqual({ suggestedEnd: '2026-11-09', suggestionBasis: '1 jour de travail après la création du projet (06/11/2026)' });
-    expect(s.get('p2')).toEqual({ suggestedEnd: '2026-11-12', suggestionBasis: '3 jours de travail après la date suggérée du jalon précédent (09/11/2026)' });
+    expect(s.get('p2')).toEqual({ suggestedEnd: '2026-11-13', suggestionBasis: '3 jours de travail après la date suggérée du jalon précédent (09/11/2026)' });
   });
   it('le compteur est demandé étape par étape : une étape en jours de travail, une autre non', () => {
     const s = suggest(method([5, 5]), [timing('p1'), timing('p2')], '2026-11-02', (k) => (k === 'p1' ? work() : null));
