@@ -136,4 +136,17 @@ export const automationsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'automations.0004_barriere_jours_travail',
+    description: 'Répétitions « tous les N jours de travail » (CAL-l) : barrière de version — index sans effet sur les données ; une version sans l’unité refuse l’espace',
+    up(db) {
+      db.exec(`
+        -- Barrière de version (CAL-l, D-185) : une version qui ne connaît pas cette migration refuse d'ouvrir l'espace (WORKSPACE_TOO_NEW), d'en restaurer une
+        -- sauvegarde, de lire un fichier de projet d'un poste à jour ou de rejoindre l'équipe. Elle lirait une répétition « jours de travail » (unité 'workday',
+        -- rangée dans la colonne existante) comme illisible et pourrait la réécrire en « mois » sans le geste « Changer la façon de compter ».
+        -- Index seul, sans table ni colonne : l'empreinte de l'état commun d'un prêt ne change pas.
+        CREATE INDEX IF NOT EXISTS automation_card_repeats_unit ON automation_card_repeats (project_id, unit);
+      `);
+    },
+  },
 ];

@@ -56,7 +56,7 @@ describe('CAL-f — le calendrier change entre deux ouvertures', () => {
     // 1re ouverture, mercredi 18 : jours de départ (lundi à vendredi). Lundi 16 + 3 jours de travail = jeudi 19.
     const first = await open(w, '2026-11-18', await daysOf(w, '2026-11-18'));
     expect(first.out.created).toHaveLength(1);
-    expect(first.out.created[0]).toMatchObject({ date: '2026-11-16', due: '2026-11-19', incomplete: null, dueDays: { origin: 'jours de l’équipe', nonWorkday: false } });
+    expect(first.out.created[0]).toMatchObject({ date: '2026-11-16', due: '2026-11-19', incomplete: null, dueDays: { origin: 'lundi à vendredi hors fériés, jours de départ', nonWorkday: false } });
     expect(first.out.missed[0]!.dates).toEqual(['2026-11-02', '2026-11-09']);
     // Le calendrier change : jeudi 19 et vendredi 20 fermés, puis la semaine suivante aussi (jeudi 26).
     await w.closed([['2026-11-19', '2026-11-20'], ['2026-11-26', '2026-11-26']]);
@@ -169,7 +169,7 @@ describe('CAL-f — bouton « échéance dans N jours » contre le vrai module',
     const card = w.items[0]!;
     const r = await press(w, [{ kind: 'due', days: 0 }], card.id, '2026-11-21', await daysOf(w, '2026-11-21'));
     expect((await w.app.call('items.get', { id: card.id })).fields.echeance).toBe('2026-11-21');
-    expect(r.notes).toEqual(['Échéance comptée avec les jours de l’équipe.', `${card.ref} : l’échéance du 21/11/2026 tombe un jour non travaillé.`]);
+    expect(r.notes).toEqual(['Échéance comptée en jours de travail (lundi à vendredi hors fériés, jours de départ).', `${card.ref} : l’échéance du 21/11/2026 tombe un jour non travaillé.`]);
   }, 300_000);
 
   it('jours non lus : l’échéance n’est pas posée, les autres gestes se font, le bouton ne lève rien, la phrase le dit', async () => {
@@ -189,7 +189,7 @@ describe('CAL-f — bouton « échéance dans N jours » contre le vrai module',
     const days = await daysOf(w, '2026-11-18', { readsPeople: false, people: false });
     const ra = await press(w, [{ kind: 'due', days: 1 }], a.id, '2026-11-18', days);
     expect((await w.app.call('items.get', { id: a.id })).fields.echeance).toBe('2026-11-19');
-    expect(ra.notes).toEqual(['Échéance comptée avec les jours de l’équipe.']);
+    expect(ra.notes).toEqual(['Échéance comptée en jours de travail (lundi à vendredi hors fériés, jours de départ).']);
     const rb = await press(w, [{ kind: 'due', days: 1 }], b.id, '2026-11-18', days);
     expect((await w.app.call('items.get', { id: b.id })).fields.echeance ?? null).toBeNull();
     // L'échéance est le seul geste : rien n'est écrit, aucune exécution, la raison est dite.
@@ -294,7 +294,7 @@ describe('CAL-f relance 1 — constat 2 : « Tableau libre » (rôle `date`, pas
     const o = await otherWorld('board');
     const spec = { target: { kind: 'column', column: o.col, doneOnly: false }, steps: [{ kind: 'due', days: 3 }] };
     const { preview, result } = await pressOther(o, 'board', spec, null);
-    expect(preview.willDo[0]!.lines).toEqual(['a pour échéance le 2026-11-23 (jours de l’équipe)']);
+    expect(preview.willDo[0]!.lines).toEqual(['a pour échéance le 2026-11-23 (lundi à vendredi hors fériés, jours de départ)']);
     expect(result.failures).toEqual([]);
     expect((await o.app.call('items.get', { id: o.card.id })).fields.echeance).toBe('2026-11-23');
   }, 300_000);
@@ -314,7 +314,7 @@ describe('CAL-f relance 1 — constat 2 : « Tableau libre » (rôle `date`, pas
     const tpl = await o.app.call('board.saveTemplate', { projectId: o.projectId, typeKey: o.typeKey, title: 'Modèle', fields: {}, labelNames: [], entries: [] });
     const spec = { target: { kind: 'new', template: tpl.id, column: o.col }, steps: [{ kind: 'due', days: 2 }] };
     const { preview, result } = await pressOther(o, 'board', spec, null);
-    expect(preview.willDo[0]!.lines.at(-1)).toBe('elle a pour échéance le 2026-11-20 (jours de l’équipe)');
+    expect(preview.willDo[0]!.lines.at(-1)).toBe('elle a pour échéance le 2026-11-20 (lundi à vendredi hors fériés, jours de départ)');
     expect(result.created).toBe(1);
     const made = (await o.app.call('items.list', { projectId: o.projectId })).find((i) => i.title === 'Modèle')!;
     expect(made.fields.echeance).toBe('2026-11-20');
@@ -369,13 +369,13 @@ describe('CAL-f relance 1 — constat 4 : un type sans rôle « responsable » �
     const o = await otherWorld('sans-responsable');
     const spec = { target: { kind: 'card' }, steps: [{ kind: 'assignee', who: 'person', name: 'Paul' }, { kind: 'due', days: 2 }, { kind: 'archive' }] };
     const { preview, result } = await pressOther(o, 'card', spec, o.card.id, '2026-11-18', { Paul: ['2026-11-19'] });
-    expect(preview.willDo[0]!.lines).toEqual(['a pour échéance le 2026-11-20 (jours de l’équipe)', 'est archivée (restaurable)']);
+    expect(preview.willDo[0]!.lines).toEqual(['a pour échéance le 2026-11-20 (lundi à vendredi hors fériés, jours de départ)', 'est archivée (restaurable)']);
     expect(preview.willDo[0]!.skippedSteps).toEqual(['responsable : ce type de carte n’en a pas']);
     expect(result.failures).toEqual([]);
     const fresh = await o.app.call('items.get', { id: o.card.id });
     expect(fresh.fields.echeance).toBe('2026-11-20'); // la date de l'équipe (Paul, absent le 19, aurait donné le 23)
     expect(fresh.fields.responsable ?? null).toBeNull();
-    expect(result.notes).toContain('Échéance comptée avec les jours de l’équipe.');
+    expect(result.notes).toContain('Échéance comptée en jours de travail (lundi à vendredi hors fériés, jours de départ).');
     expect(result.notes).toContain(`${o.card.ref} : responsable non posé (ce type de carte n’a pas de responsable).`);
   }, 300_000);
 });
@@ -448,7 +448,7 @@ describe('CAL-f relance 2 — constat 4 : champs de modèle de `planState` pour 
     const tpl = await o.app.call('board.saveTemplate', { projectId: o.projectId, typeKey: o.typeKey, title: 'Modèle', fields: {}, labelNames: [], entries: [] });
     const spec = { target: { kind: 'new', template: tpl.id, column: o.col }, steps: [{ kind: 'assignee', who: 'person', name: 'Paul' }, { kind: 'due', days: 2 }] };
     const { preview, result } = await pressOther(o, 'board', spec, null, '2026-11-18', { Paul: ['2026-11-19'] });
-    expect(preview.willDo[0]!.lines.at(-1)).toBe('elle a pour échéance le 2026-11-20 (jours de l’équipe)');
+    expect(preview.willDo[0]!.lines.at(-1)).toBe('elle a pour échéance le 2026-11-20 (lundi à vendredi hors fériés, jours de départ)');
     expect(preview.willDo[0]!.skippedSteps).toEqual(['responsable : ce type de carte n’en a pas']);
     expect(result.failures).toEqual([]);
     expect((await o.app.call('items.list', { projectId: o.projectId })).find((i) => i.title === 'Modèle')!.fields.echeance).toBe('2026-11-20');

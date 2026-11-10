@@ -6,6 +6,7 @@
  *
  * Ce fichier n'importe que le noyau (`dates`, `automation-limits`).
  */
+import { DEPARTURE_DAYS } from './workday-words';
 import { addDays, formatDateFr, isIsoDate } from './dates';
 import { addWorkdays, isWorkday, type WorkCalendar } from './workdays';
 import {
@@ -306,7 +307,8 @@ export const DUE_DAYS_UNREAD = 'les jours de travail n’ont pas pu être lus';
 export const DUE_NO_WORKDAY = 'aucun jour de travail trouvé avant l’an 2999';
 export const NON_WORKDAY_PHRASE = 'tombe un jour non travaillé';
 export const dueUnreadFor = (who: string): string => `les jours de travail de ${who} ne se lisent pas depuis ce compte`;
-export const dueCountedNote = (origin: string): string => `Échéance comptée avec les ${origin}.`;
+export const dueCountedNote = (origin: string): string =>
+  origin === DEPARTURE_DAYS ? `Échéance comptée en jours de travail (${DEPARTURE_DAYS}).` : `Échéance comptée avec les ${origin}.`;
 export const dueNonWorkdayNote = (ref: string, due: string): string => `${ref} : l’échéance du ${formatDateFr(due)} ${NON_WORKDAY_PHRASE}.`;
 export const dueUnsetNote = (ref: string, why: string): string => `${ref} : échéance non posée (${why}).`;
 /** Le type de la carte n'a pas de champ d'échéance (ni rôle « échéance », ni rôle « date ») : rien n'est écrit, et l'aperçu ne l'annonce jamais. */

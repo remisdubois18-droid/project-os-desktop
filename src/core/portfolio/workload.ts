@@ -18,6 +18,12 @@ export interface WorkloadProjectInput {
   project: Project;
   def: MethodDefinition;
   items: Item[];
+  /**
+   * CAL-l (D-183 (3), D-184 QL-5) : jours d'un projet que ce poste tient par un prêt. Absent : les jours communs (`days`) ; `null` : copie illisible, ce projet seul est
+   * réparti en jours du calendrier ; sinon les jours portés par le prêt, comme l'onglet « Charge » du projet. Ne sert qu'à la charge de ce projet : la capacité et les
+   * jours dits sous chaque nom restent ceux de l'espace.
+   */
+  carried?: WorkloadDaysParam;
 }
 
 /**
@@ -78,6 +84,12 @@ export function nameWarnings(group: SharedWorkloadGroup): SharedNameWarning[] {
   return out;
 }
 
+/** Phrases d'un projet emprunté (CAL-l) : jamais de date, jamais un motif ; apostrophe typographique (U+2019). */
+const carriedText = (name: string): string =>
+  `Projet emprunté « ${name} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans son onglet « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité partagée de chaque période, pas la charge de ce projet.`;
+const carriedUnreadableText = (name: string): string =>
+  `Projet emprunté « ${name} » : les jours de travail portés par le prêt ne se lisent pas ; sa charge est répartie en jours du calendrier, jamais avec les jours de votre espace.`;
+
 /**
  * `days` (CAL-g, D-170) : calendriers lus par le serveur — absent = jours de départ ; `null` = jours du calendrier. La charge de chaque projet et la capacité
  * partagée de la période se comptent avec les jours de la ressource (la personne, sinon l'équipe) : le même nom donne les mêmes jours dans tous les projets.
@@ -91,7 +103,8 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
   const groups = new Map<string, { periodKeys: Set<string>; resources: Map<string | null, Acc>; unscheduled: SharedContribution[] }>();
   let includeDoneProjects = 0;
 
-  for (const { project, def, items } of projects) {
+  const carriedNotes: string[] = [];
+  for (const { project, def, items, carried } of projects) {
     const state = financeStateOf(def);
     const config = state.config?.workload;
     if (!config) {
@@ -107,7 +120,8 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
     if (config.includeDone) includeDoneProjects++;
     status.push({ projectId: project.id, projectName: project.name, configured: true, unit: config.unit, reason: null });
     // Même règle que l'onglet « Charge » du projet, sur la période commune du portefeuille.
-    const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, days);
+    const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, carried === undefined ? days : carried);
+    if (carried !== undefined) carriedNotes.push(carried === null ? carriedUnreadableText(project.name) : carriedText(project.name));
     const w = detailed.summary;
     calendarFallback += detailed.calendarFallback;
     unusableDates += detailed.unusableDates;
@@ -199,6 +213,7 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
       `Charge d’une ressource par ${periodWord} = somme, sur les ${configured} projet(s) dont la méthode configure la charge, de la charge calculée par la règle de l’onglet « Charge » de chaque projet (${days === null ? 'répartition au prorata des jours du calendrier (jours de travail non lus)' : 'répartition au prorata des jours de travail de la ressource'} entre début et fin ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
       // Phrase de la capacité : seulement si une capacité s'applique au tableau rendu (même unité, même période ; D-174), comme le recalcul du filtre d'accès.
       ...(days === null ? [] : [WORKLOAD_DAYS_TEXT, ...(reduced || capacities.some((c) => c.period === period && groups.has(c.unit)) ? [WORKLOAD_CAPACITY_TEXT] : [])]),
+      ...carriedNotes,
       ...(fallbackText ? [fallbackText] : []),
       ...(unusableText ? [unusableText] : []),
       includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
