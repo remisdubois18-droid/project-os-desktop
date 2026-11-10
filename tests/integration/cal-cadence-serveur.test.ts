@@ -24,9 +24,11 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { nextWorkdayOccurrence } from '../../src/core/domain/automation-dates';
 import { DUE_DAYS_UNREAD } from '../../src/core/domain/automation-steps';
 import { DEPARTURE_DAYS } from '../../src/core/domain/workday-words';
 import { calendarsOf } from '../../src/core/domain/workcal-resolve';
+import { createWorkCalendar } from '../../src/core/domain/workdays';
 import { newId } from '../../src/core/domain/ids';
 import { canonicalRows } from '../../src/core/domain/project-relay';
 import { runDueRepeat, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
@@ -711,22 +713,34 @@ describe('CAL-l 2.14 à 2.16 — bornes, lire n’écrit rien, aucune date d’u
     const workdayAnswers: unknown[] = [];
     for (const d of ['2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06', '2026-08-07']) workdayAnswers.push(await w.begin(wd, d));
     workdayAnswers.push(await refusal(w.begin(wd, '2026-08-02')));
-    // Relance 2, Q7 (essais-9) : des dates réclamées des DEUX côtés de l'absence du 13 (avant : le 12, accepté ; le jour même : refusé ; après : le 14, accepté, et un samedi, refusé).
+    // Relance 2, Q7 (essais-9) : des dates réclamées des DEUX côtés de l'absence du 13 (avant : le 12, accepté ; le jour même : refusé ; un samedi, refusé ; après : le 14, accepté).
+    // Revue g30 (textes-essais-2) : le samedi est réclamé AVANT le 14. La dernière carte faite est alors le 12 pour les deux refus : la fenêtre du calcul couvre l'absence
+    // du 13, et la date suivante attendue, recalculée ici avec les jours de Claire, est le vendredi 14. Aucune date ne sort d'un refus, ni dans le message ni dans les
+    // `details` : ni le jour d'absence, ni la date suivante attendue, ni aucune autre (forme AAAA-MM-JJ ou JJ/MM/AAAA).
+    const claire = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: [span('2026-08-13')], holidays: () => [] });
+    const expectedNext = '2026-08-14';
+    expect(nextWorkdayOccurrence(claire, 1, '2026-08-12')).toBe(expectedNext);
+    const ANY_DATE = /\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4}/;
     w.day('2026-08-12');
     workdayAnswers.push(await w.begin(wd, '2026-08-12'));
     w.day('2026-08-13');
     const off = await refusal(w.begin(wd, '2026-08-13'));
     workdayAnswers.push(off);
-    w.day('2026-08-14');
-    workdayAnswers.push(await w.begin(wd, '2026-08-14'));
+    expect(off.message).toBe(NOT_OCCURRENCE);
+    expect(off.json).not.toContain(expectedNext); // la date suivante attendue après le 12 dirait que Claire ne travaille pas le 13
+    expect(off.json).not.toMatch(ANY_DATE);
     w.day('2026-08-15');
     const sat = await refusal(w.begin(wd, '2026-08-15'));
     workdayAnswers.push(sat);
     expect(sat.message).toBe(NOT_OCCURRENCE);
     expect(sat.json).not.toContain('2026-08-13'); // ni le jour d'absence...
-    expect(sat.json).not.toContain('2026-08-14'); // ... ni la date suivante attendue
+    expect(sat.json).not.toContain(expectedNext); // ... ni la date suivante attendue (la dernière carte faite est le 12)
+    expect(sat.json).not.toMatch(ANY_DATE);
+    // Le 14 est bien la date suivante de la répétition : réclamé ensuite (horloge laissée au 15), il est accepté.
+    const fourteen = await w.begin(wd, '2026-08-14');
+    expect(fourteen).toMatchObject({ occurrenceOn: '2026-08-14' });
+    workdayAnswers.push(fourteen);
     expect(JSON.stringify(workdayAnswers)).not.toContain('2026-08-13');
-    expect(off.message).toBe(NOT_OCCURRENCE);
     expect(JSON.stringify(await w.list())).not.toContain('2026-08-13');
   });
 });
@@ -1259,8 +1273,8 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     expect(kept).toHaveLength(1);
   }, 400_000);
 
-  /** Une répétition « tous les 3 jours » avec ses cartes du 03 et du 06, et le changement vers « 2 jours de travail » fait sur A puis reçu au point. */
-  async function changedOnA() {
+  /** Une répétition « tous les 3 jours » avec ses cartes du 03 et du 06, et le changement vers « 2 jours de travail » fait sur A puis reçu au point (`send` faux : fait sur A, pas encore envoyé). */
+  async function changedOnA(send = true) {
     const x = await pair('2026-08-07');
     const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
     await settle(x.w);
@@ -1269,7 +1283,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     for (const on of ['2026-08-03', '2026-08-06']) await call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: on, today: '2026-08-07', station });
     await settle(x.w);
     await call(x.w.a, 'automation.saveRepeat', { ...base, id, unit: 'workday', every: 2, firstOn: '2026-08-10', paused: false, modeChangeOn: '2026-08-07' });
-    await sync(x.w.a);
+    if (send) await sync(x.w.a);
     return { ...x, id, base };
   }
   const text = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT id, method, state, reason, error FROM sync_ops WHERE method LIKE 'automation.%' ORDER BY rowid`));
@@ -1277,9 +1291,11 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
 
   /**
    * Relance 2, Q1 (r1-3) : A fait le geste (refusé par le point, B a créé la carte du 12) ; avant la synchronisation, A fait d'autres écritures dont l'heure d'origine
-   * est en avance de 10 min sur l'horloge du point : le point répond `retry` (CLOCK) et les garde « à envoyer » pendant le réalignement.
+   * est en avance de 10 min sur l'horloge du point : le point répond `retry` (CLOCK) et les garde « à envoyer » pendant le réalignement. Correctif d'ORCH à l'intégration
+   * g30 (`q1-q3-1`, `q1-q3-2`) : après le réalignement, un réglage de répétition en attente est rejoué AVEC le juge (`reapplyAfterRealign`, sans source « reçue ») ;
+   * les autres portes du même défaut (écriture pendant le cycle, réalignement en échec, autre compte, échéance passée sur une autre carte) sont dans `cal-l-integration.test.ts`.
    */
-  async function gestureThenHeld(second: 'same-repeat' | 'other-repeat') {
+  async function gestureThenHeld(second: 'same-repeat' | 'other-repeat', aheadMs = 10 * 60_000) {
     const x = await pair('2026-08-07');
     const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
     await settle(x.w);
@@ -1296,10 +1312,10 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     const preview = previewRepeatModeChange({ repeat, newUnit: 'workday', newEvery: 2, today: '2026-08-12', who: null, days: await readDays(x.w.a, '2026-08-12') });
     if (!preview.ok) throw new Error(preview.sentence);
     await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request });
-    x.clk.t = at('2026-08-12') + 10 * 60_000;
+    x.clk.t = at('2026-08-12') + aheadMs;
     if (second === 'same-repeat') await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request, paused: true, modeChangeOn: undefined });
     else await call(x.w.a, 'automation.saveRepeat', { ...base, id: other, unit: 'week', every: 1, firstOn: '2026-08-03', paused: true });
-    // Horloge du point : 10:00 du jour 12 ; les écritures de 10:10 sont en avance de plus de 5 min.
+    // Horloge du point : 10:00 du jour 12 ; les écritures de 10:10 sont en avance de plus de 5 min (`aheadMs` nul : aucun écart, tout part dans le même lot et reçoit une réponse définitive).
     const spy = vi.spyOn(Date, 'now').mockReturnValue(at('2026-08-12'));
     let run: Awaited<ReturnType<typeof syncRealigned>>;
     try {
@@ -1310,25 +1326,71 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     return { ...x, id, other, run };
   }
 
-  it('2.28 A3 [rouge attendu ; relance 2, Q1] une pause de la MÊME répétition gardée par `retry` CLOCK pendant l’envoi n’est pas rejouée « reçue » après le réalignement : les lignes de A, du point et de B sont égales, la pause est au dossier de récupération', async () => {
+  it('2.28 A3 [rouge attendu ; relance 2, Q1 ; correctif d’ORCH à l’intégration g30] une pause de la MÊME répétition gardée par `retry` CLOCK pendant l’envoi n’est pas réappliquée après le réalignement (rejeu avec le juge) : elle reste « à envoyer », puis le point la refuse ; les lignes de A, du point et de B sont égales, rien d’une seconde cadence, chaque écriture est comptée une fois', async () => {
     const x = await gestureThenHeld('same-repeat');
-    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat').length).toBeGreaterThanOrEqual(1); // la prémisse : le geste est refusé (MOVED)
+    // Les prémisses : le geste seul est refusé par le point (MOVED), la pause est gardée par CLOCK ; le bilan compte chaque écriture une fois.
+    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
+    expect(text(x.w.a)).toContain(MOVED.slice(0, 60));
+    expect(x.run.refused).toBe(1);
+    expect(x.run.waiting).toBe(1);
+    expect(x.run.message).toContain('1 refusée(s) par le point');
+    expect(x.run.message).toContain('1 gardée(s) à envoyer');
     expect(x.run.realigned).toBe(true);
+    expect(x.run.message).toMatch(REALIGN_SAID);
+    expect(x.run.recovered).toBe(1);
+    // Dès la fin de ce cycle, avant tout autre échange : la pause n'est pas appliquée (la copie de A est celle du point) et elle n'est pas perdue (« à envoyer », avec la phrase du juge).
+    const point = cardRows(x.w.p);
+    expect(point.filter((r) => r.unit === 'day')).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03', paused: 0 }]);
+    expect(cardRows(x.w.a)).toEqual(point);
+    expect(x.run.message).not.toContain('écriture(s) en attente réappliquée(s)');
+    const held = x.w.a.requireSession().db.all<{ reason: string | null; error: string }>(`SELECT reason, error FROM sync_ops WHERE method = 'automation.saveRepeat' AND state = 'pending'`);
+    expect(held).toHaveLength(1);
+    expect(held[0]!.reason).toBe('at-return');
+    expect(JSON.parse(held[0]!.error)).toEqual({ code: 'VALIDATION', message: IMPLICIT_CARD });
+    expect((await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat')).toHaveLength(1); // le geste, versé par le réalignement
+    // Synchronisation suivante : la pause part, le point la refuse (changement implicite, sans marque : aucun réalignement de plus).
+    const next = await sync(x.w.a);
+    expect(next.refused).toBe(1);
+    expect(next.sent).toBe(0);
+    const refused = x.w.a.requireSession().db.all<{ error: string }>(`SELECT error FROM sync_ops WHERE method = 'automation.saveRepeat' AND state = 'refused' ORDER BY local_seq`);
+    expect(refused.map((r) => (JSON.parse(r.error) as { message: string }).message)).toEqual([MOVED, IMPLICIT_CARD]);
+    expect(x.w.a.requireSession().db.all(`SELECT 1 FROM sync_ops WHERE method = 'automation.saveRepeat' AND state = 'pending'`)).toEqual([]);
+    await settle(x.w);
+    expect(cardRows(x.w.p)).toEqual(point);
+    expect(cardRows(x.w.a)).toEqual(point);
+    expect(cardRows(x.w.n)).toEqual(point);
+    // A réclame une date de la cadence refusée : refusée à l'origine ; au point, aucune carte d'une seconde cadence.
+    x.set('2026-08-14');
+    await expect(call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: '2026-08-14', today: '2026-08-14', station })).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_OCCURRENCE });
+    await settle(x.w);
+    expect(x.w.p.requireSession().db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' AND source_id = ? ORDER BY occurrence_on`, x.id).map((r) => r.occurrence_on)).toEqual(['2026-08-03', '2026-08-06', '2026-08-12']);
+  }, 400_000);
+
+  it('2.28 même lot [rouge attendu ; revue g30, q1-q3-4] le geste et une pause de la MÊME répétition partent dans le MÊME lot, sans écart d’horloge : le point refuse les deux et le bilan compte chaque écriture UNE fois (« 2 refusée(s) par le point ») ; lignes égales, les deux écritures au dossier de récupération', async () => {
+    const x = await gestureThenHeld('same-repeat', 0);
+    expect(x.run.waiting).toBe(0); // la prémisse : rien n'est gardé, les deux écritures ont reçu une réponse définitive du point
+    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(2);
+    expect(text(x.w.a)).toContain(MOVED.slice(0, 60)); // le geste
+    expect(text(x.w.a)).toContain(IMPLICIT_CARD.slice(0, 60)); // la pause, refusée par le point lui-même
+    expect(x.run.refused).toBe(2);
+    expect(x.run.message).toContain('2 refusée(s) par le point');
+    expect(x.run.realigned).toBe(true);
+    expect(x.run.recovered).toBe(2);
     await settle(x.w);
     const point = cardRows(x.w.p);
     expect(point.filter((r) => r.unit === 'day')).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03', paused: 0 }]);
     expect(cardRows(x.w.a)).toEqual(point);
     expect(cardRows(x.w.n)).toEqual(point);
     const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat');
-    expect(kept).toHaveLength(2); // le geste et la pause, toutes deux au dossier
+    expect(kept).toHaveLength(2);
     for (const k of kept) expect(k).toMatchObject({ kind: 'operation', reason: 'refused' });
-    // Aucun refus « changement implicite » à la synchronisation suivante : la pause n'est plus en attente.
-    expect(x.w.a.requireSession().db.all(`SELECT 1 FROM sync_ops WHERE method = 'automation.saveRepeat' AND state = 'pending'`)).toEqual([]);
   }, 400_000);
 
   it('2.28 A3 témoin neuf : une écriture en attente sur une AUTRE répétition reste réappliquée (jamais envoyée au dossier)', async () => {
     const x = await gestureThenHeld('other-repeat');
     expect(x.run.realigned).toBe(true);
+    expect(x.run.refused).toBe(1); // le geste seul
+    expect(x.run.message).toContain('1 écriture(s) en attente réappliquée(s)');
     const row = x.w.a.requireSession().db.get<{ paused: number }>('SELECT paused FROM automation_card_repeats WHERE id = ?', x.other);
     expect(row?.paused).toBe(1);
     const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat');
@@ -1374,20 +1436,31 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     expect((await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat')).toHaveLength(1);
   }, 400_000);
 
-  it('2.28 A2 témoin : la même pause, gardée par CLOCK, quand le point ACCEPTE le geste (aucun refus) : rien n’est versé au dossier, la pause s’applique', async () => {
-    const x = await changedOnA();
-    await settle(x.w);
+  it('2.28 A2 témoin : le geste (10:00) et la même pause (10:10) partent dans le MÊME envoi ; le point ACCEPTE le geste et garde la pause par `retry` (CLOCK) : aucun réalignement, rien n’est versé au dossier, la pause reste « à envoyer » puis s’applique partout', async () => {
+    const x = await changedOnA(false);
     x.clk.t = at('2026-08-07') + 10 * 60_000;
     await call(x.w.a, 'automation.saveRepeat', { ...x.base, id: x.id, unit: 'workday', every: 2, firstOn: '2026-08-10', paused: true });
     const spy = vi.spyOn(Date, 'now').mockReturnValue(at('2026-08-07'));
+    let run: Awaited<ReturnType<typeof syncRealigned>>;
     try {
-      await x.w.a.call('sync.syncNow');
+      run = await syncRealigned(x.w.a);
     } finally {
       spy.mockRestore();
     }
+    // Revue g30 (textes-essais-3) : la prémisse est assertée. Le geste est accepté dans cet envoi, et la pause y a bien été gardée par CLOCK (réponse `retry`) avant d'être appliquée.
+    const ops = x.w.a.requireSession().db.all<{ state: string; error: string | null }>(`SELECT state, error FROM sync_ops WHERE method = 'automation.saveRepeat' ORDER BY local_seq`);
+    expect(ops.map((o) => o.state)).toEqual(['applied', 'applied', 'pending']); // la création, le geste, la pause
+    expect(JSON.parse(ops[2]!.error ?? '{}')).toMatchObject({ code: 'CLOCK' });
+    expect(run.waiting).toBe(1);
+    expect(run.message).toContain('1 gardée(s) à envoyer');
+    expect(run.refused).toBe(0);
+    expect(run.realigned).toBeUndefined();
+    expect(cardRows(x.w.p)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 0 }]); // au point : le geste, pas encore la pause
+    expect(cardRows(x.w.a)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 1 }]); // sur A : la pause est toujours là
     x.clk.t = at('2026-08-08');
     await settle(x.w);
     expect(cardRows(x.w.a)).toEqual(cardRows(x.w.p));
+    expect(cardRows(x.w.n)).toEqual(cardRows(x.w.p));
     expect(cardRows(x.w.p)[0]).toMatchObject({ unit: 'workday', paused: 1 });
     expect((await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat')).toEqual([]);
   }, 400_000);
