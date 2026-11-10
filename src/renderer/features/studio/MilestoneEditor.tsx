@@ -14,9 +14,11 @@ import {
   conditionToList,
   hasRealCategoryField,
   listToCondition,
+  milestoneIsEmpty,
   newCheck,
   type CheckKind,
 } from '../../../core/studio/milestone-editing';
+import { methodElementIds, newMethodElementId } from '../../../core/studio/ids';
 import { Button } from '../../components/ui';
 import { ConditionsEditor } from './ConditionsEditor';
 import { fid } from './paths';
@@ -50,9 +52,12 @@ export function DeliverableTypesEditor({ def, phase, index, onChange }: { def: M
   );
 }
 
-/** Retire un jalon devenu vide (ni prérequis, ni libellé, ni dérogation, ni décideur) : simple décision humaine. */
+/**
+ * Retire un jalon devenu vide : simple décision humaine. Un jalon qui porte encore un membre du format 2 (identifiant, description,
+ * niveau…) n'est jamais retiré (SM-14, Demande L2 de SM-13).
+ */
 function normalized(m: MilestoneDef): MilestoneDef | undefined {
-  return m.checks.length === 0 && !m.label && !m.derogable && !m.deciderRole ? undefined : m;
+  return milestoneIsEmpty(m) ? undefined : m;
 }
 
 /** Condition proposée quand une condition obligatoire doit être remplacée (condition avancée effacée). */
@@ -249,6 +254,8 @@ export function MilestoneEditor({
   base,
   title,
   onChange,
+  exceptionAllowed = true,
+  withIds = false,
 }: {
   def: MethodDefinition;
   milestone: MilestoneDef | undefined;
@@ -256,19 +263,26 @@ export function MilestoneEditor({
   base: (string | number)[];
   title: string;
   onChange: (milestone: MilestoneDef | undefined) => void;
+  /** Faux : le réglage « Exception justifiée permise » n'est pas proposé (point « pour information »). */
+  exceptionAllowed?: boolean;
+  /** Vrai : un prérequis neuf reçoit un identifiant (point d'étape, ou brouillon déjà au format 2). */
+  withIds?: boolean;
 }) {
   const m: MilestoneDef = milestone ?? { checks: [] };
   const scope = title.toLowerCase();
   const set = (next: MilestoneDef) => onChange(normalized(next));
   const add = (kind: CheckKind) => {
     const check = newCheck(kind, def, phase);
-    if (check) set({ ...m, checks: [...m.checks, check] });
+    // Identifiant neuf seulement là où la méthode est déjà au format 2 (point d'étape, ou brouillon au format 2).
+    if (check) set({ ...m, checks: [...m.checks, withIds ? (Object.assign({}, check, { id: newMethodElementId('check', methodElementIds(def)) }) as PhaseCheck) : check] });
   };
   return (
     <section className="studio-milestone" id={fid(...base)} aria-label={title}>
       <div className="studio-subtitle">{title}</div>
       <p className="muted small">
-        {phase
+        {base.includes('points')
+          ? `Les prérequis du point sont contrôlés avant sa décision ; la décision reste celle d’une personne (validé, avec réserves, refusé${exceptionAllowed && m.derogable ? ', ou passage par exception justifiée' : ''}).${exceptionAllowed ? '' : ' Un point pour information n’arrête rien : ses prérequis sont seulement montrés.'}`
+          : phase
           ? `Les prérequis sont contrôlés automatiquement avant la décision de jalon ; la décision reste celle d’une personne (validé, avec réserves, refusé${m.derogable ? ', ou passage par exception justifiée' : ''}). Sans prérequis, le jalon se franchit par simple décision.`
           : `Les prérequis sont contrôlés avant la clôture du projet, qui reste décidée par une personne (bilan obligatoire${m.derogable ? ', clôture par exception justifiée possible' : ''}). Sans prérequis, la clôture est une simple décision.`}
       </p>
@@ -288,18 +302,20 @@ export function MilestoneEditor({
           />
           {!phase && <span className="hint">Affiché dans la consultation de la méthode.</span>}
         </div>
-        <label className="studio-inline-label studio-check" htmlFor={fid(...base, 'derogable')}>
-          <input
-            id={fid(...base, 'derogable')}
-            type="checkbox"
-            checked={!!m.derogable}
-            onChange={(e) => {
-              const { derogable: _d, ...rest } = m;
-              set(e.target.checked ? { ...rest, derogable: true } : rest);
-            }}
-          />{' '}
-          Exception justifiée permise ({scope}) quand des prérequis ne sont pas remplis (motif obligatoire, tracé)
-        </label>
+        {exceptionAllowed && (
+          <label className="studio-inline-label studio-check" htmlFor={fid(...base, 'derogable')}>
+            <input
+              id={fid(...base, 'derogable')}
+              type="checkbox"
+              checked={!!m.derogable}
+              onChange={(e) => {
+                const { derogable: _d, ...rest } = m;
+                set(e.target.checked ? { ...rest, derogable: true } : rest);
+              }}
+            />{' '}
+            Exception justifiée permise ({scope}) quand des prérequis ne sont pas remplis (motif obligatoire, tracé)
+          </label>
+        )}
       </div>
       {m.checks.length === 0 && <p className="muted">Aucun prérequis.</p>}
       {m.checks.map((c, j) => (

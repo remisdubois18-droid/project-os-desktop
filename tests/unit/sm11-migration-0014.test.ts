@@ -43,9 +43,10 @@ const insert = (db: SqliteDb, version: string, status: string) =>
 const migration = () => coreMigrations.find((m) => m.id === ID);
 
 describe('SM-11 : core.0014_method_draft_archive', () => {
-  it('existe, après core.0013, en dernière position du noyau', () => {
+  it('existe, juste après core.0013 (d’autres migrations du noyau peuvent la suivre : core.0015 de SM-14)', () => {
     expect(migration()).toBeDefined();
-    expect(coreMigrations.map((m) => m.id).slice(-2)).toEqual(['core.0013_project_trash', ID]);
+    const ids = coreMigrations.map((m) => m.id);
+    expect(ids.indexOf(ID)).toBe(ids.indexOf('core.0013_project_trash') + 1);
   });
 
   it('ajoute la table et les colonnes sans réécrire aucune ligne', () => {
