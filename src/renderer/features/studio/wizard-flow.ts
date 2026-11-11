@@ -6,16 +6,32 @@
  * Jamais de publication : le client n'offre que `validate`, `listKeys` et `createDraft` ; un seul `createDraft` écrit le brouillon et
  * sa définition dans la même transaction (SM-11, ARB-I-06 (4)), donc une erreur ne laisse aucun brouillon.
  */
-import { buildWizardDefinition, validateWizard, wizardSteps, type WizardAnswers } from '../../../core/studio/wizard-model';
+import { foldText } from '../../../core/domain/text';
+import { buildWizardDefinition, validateWizard, wizardSteps, type WizardAnswers, type WizardItem } from '../../../core/studio/wizard-model';
 import { PROVISIONAL_METHOD_VERSION } from '../../../core/studio/guided';
 import { GuidedCreateError, isConflict, reasonOf, type GuidedApi } from './guided-flow';
 
 export const WIZARD_PAGE_COUNT = 7;
 
 /**
- * Retire un document attendu ou une réunion attendue. Les règles de la méthode citent un élément par sa position : celles qui
- * visaient cette sorte d'élément sont à rechoisir (jamais une règle qui vise en silence un autre élément).
+ * Retire des documents attendus ou des réunions attendues (positions `gone`). Les règles de la méthode citent un élément par sa
+ * position : celles qui visaient un élément retiré sont à rechoisir, les autres sont décalées (jamais une règle qui vise en
+ * silence un autre élément).
  */
+function removeItems(a: WizardAnswers, list: 'documents' | 'meetings', gone: ReadonlySet<number>): WizardAnswers {
+  const kind = list === 'documents' ? 'deliverable' : 'meeting';
+  const shift = (i: number) => i - [...gone].filter((g) => g < i).length;
+  return {
+    ...a,
+    [list]: a[list].filter((_, i) => !gone.has(i)),
+    rules: a.rules.map((r) => {
+      if (!r.target.startsWith(`${kind}:`)) return r;
+      const i = Number(r.target.slice(kind.length + 1));
+      return gone.has(i) || !Number.isInteger(i) ? { ...r, target: '' } : { ...r, target: `${kind}:${shift(i)}` };
+    }),
+  };
+}
+
 export function removeItem(a: WizardAnswers, list: 'documents' | 'meetings', index: number): WizardAnswers {
   const kind = list === 'documents' ? 'deliverable' : 'meeting';
   return {
@@ -23,6 +39,58 @@ export function removeItem(a: WizardAnswers, list: 'documents' | 'meetings', ind
     [list]: a[list].filter((_, i) => i !== index),
     rules: a.rules.map((r) => (r.target.startsWith(`${kind}:`) ? { ...r, target: '' } : r)),
   };
+}
+
+/**
+ * Nouveau texte des étapes (page 2) : les validations, documents et réunions déjà choisis restent rattachés à LEUR étape.
+ * Les lignes inchangées sont retrouvées par leur texte (même déplacées) ; quand autant de lignes ont changé de texte qu'il y
+ * en a de nouvelles (une étape que l'on renomme), elles se suivent dans l'ordre ; sinon la ligne disparue est retirée avec ce
+ * qui lui était rattaché, et `stepNotice` le dit à l'écran. Les étapes ajoutées n'ont rien de rattaché.
+ */
+export function setStepsText(a: WizardAnswers, stepsText: string): WizardAnswers {
+  const before = wizardSteps(a);
+  const after = wizardSteps({ ...a, stepsText });
+  const newOf = new Map<number, number>(); // ancienne position -> nouvelle position
+  const takenNew = new Set<number>();
+  before.forEach((s, i) => {
+    const j = after.findIndex((t, k) => !takenNew.has(k) && foldText(t) === foldText(s));
+    if (j >= 0) {
+      newOf.set(i, j);
+      takenNew.add(j);
+    }
+  });
+  const lostOld = before.map((_, i) => i).filter((i) => !newOf.has(i));
+  const freshNew = after.map((_, k) => k).filter((k) => !takenNew.has(k));
+  if (lostOld.length > 0 && lostOld.length === freshNew.length) lostOld.forEach((i, n) => newOf.set(i, freshNew[n]!));
+
+  const removed = before.map((_, i) => i).filter((i) => !newOf.has(i));
+  const validations: Record<number, string> = {};
+  for (const [k, label] of Object.entries(a.validations)) {
+    const j = newOf.get(Number(k));
+    if (j !== undefined) validations[j] = label;
+  }
+  const moveItems = (list: WizardItem[]) => list.map((it) => (it.step === null ? it : { ...it, step: newOf.get(it.step) ?? -1 }));
+  const docs = moveItems(a.documents);
+  const meets = moveItems(a.meetings);
+  const goneDocs = new Set(docs.flatMap((d, i) => (d.step === -1 ? [i] : [])));
+  const goneMeets = new Set(meets.flatMap((m, i) => (m.step === -1 ? [i] : [])));
+  let out: WizardAnswers = { ...a, stepsText, validations, documents: docs, meetings: meets, stepNotice: '' };
+  out = removeItems(out, 'documents', goneDocs);
+  out = removeItems(out, 'meetings', goneMeets);
+
+  const notices = removed.map((i) => {
+    const parts: string[] = [];
+    if (a.validations[i] !== undefined) parts.push('sa validation');
+    const nd = a.documents.filter((d) => d.step === i).length;
+    const nm = a.meetings.filter((m) => m.step === i).length;
+    if (nd > 0) parts.push(nd === 1 ? '1 document attendu' : `${nd} documents attendus`);
+    if (nm > 0) parts.push(nm === 1 ? '1 réunion attendue' : `${nm} réunions attendues`);
+    return parts.length === 0 ? '' : `L’étape « ${before[i]} » n’est plus dans la liste : ${parts.join(', ')} ${parts.length > 1 || nd > 1 || nm > 1 ? 'ont été retirés' : 'a été retiré'} avec elle.`;
+  });
+  const lines = notices.filter((n) => n !== '');
+  const rulesBlanked = out.rules.some((r, i) => r.target === '' && a.rules[i]?.target !== '');
+  if (rulesBlanked) lines.push('Une règle de la méthode visait un élément retiré : choisissez-en un autre à la page 7.');
+  return { ...out, stepNotice: lines.join(' ') };
 }
 
 export const WIZARD_PAGE_TITLES: readonly string[] = [

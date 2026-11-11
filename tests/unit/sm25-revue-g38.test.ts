@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateMethodDraft } from '../../src/core/domain/method-validation';
 import { buildWizardDefinition, emptyWizardAnswers, validateWizard, wizardSteps, type WizardAnswers, type WizardRule } from '../../src/core/studio/wizard-model';
-import { removeItem } from '../../src/renderer/features/studio/wizard-flow';
+import { removeItem, setStepsText } from '../../src/renderer/features/studio/wizard-flow';
 
 const base = (o: Partial<WizardAnswers> = {}): WizardAnswers => ({ ...emptyWizardAnswers(), name: 'M', stepsText: 'A\nB\nC', ...o });
 const verdict = (a: WizardAnswers) => {
@@ -79,7 +79,7 @@ describe('SM-25 — définitions saisissables refusées par method-validation', 
   it('Y4 : une étape retirée du texte après choix des validations/documents (positions) : rien de rattaché en silence à une autre étape', () => {
     // La personne a coché la validation de « B » (position 1), un document sur « C » (position 2), puis retire la ligne « B » à la page 2.
     const avant = base({ validations: { 1: 'Valider B' } });
-    const apres: WizardAnswers = { ...avant, stepsText: 'A\nC' }; // = ce que fait WizardPages (onChange direct sur stepsText)
+    const apres: WizardAnswers = setStepsText(avant, 'A\nC'); // = ce que fait WizardPages (relance 1 : réconciliation à chaque changement)
     const def = buildWizardDefinition(apres);
     const pt = def.phases.flatMap((p) => (p.points ?? []).map((x) => ({ step: p.label, label: x.label })));
     // « Valider B » ne doit pas se retrouver sur « C » : soit elle disparaît, soit elle est refusée.
