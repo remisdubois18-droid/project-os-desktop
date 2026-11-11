@@ -562,6 +562,8 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
   const requiredByRule = (kind: 'deliverable' | 'meeting') => new Set(rules.flatMap((r) => r.then.filter((e) => e.do === 'require' && e.target.kind === kind).map((e) => e.target.id)));
   const deliverableRequiredByRule = requiredByRule('deliverable');
   const meetingRequiredByRule = requiredByRule('meeting');
+  // Revue g38 : un document « jamais appliqué » (ni d'office, ni ajouté par une règle) n'a pas à pouvoir être fourni.
+  const deliverableIncludedByRule = new Set(rules.flatMap((r) => r.then.filter((e) => e.do === 'include' && e.target.kind === 'deliverable').map((e) => e.target.id)));
 
   // Identifiants : uniques dans toute la méthode, tous genres confondus ; points par identifiant (étape, ou sortie et clôture).
   const ids: { id: string; name: string; path: string }[] = [];
@@ -640,7 +642,8 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     if (!typeKeys.has(d.typeKey)) issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » cite une sorte d’élément absente de la méthode.` });
     // ARB-I-08 (b) (SM-17, SM-24) : un document n'est « fourni » que par un élément dans un état de catégorie « fait » ; sans cet état il ne le sera jamais.
     const kind = def.objectTypes.find((t) => t.key === d.typeKey);
-    if (kind && mustBeDone) {
+    const neverApplies = d.appliesByDefault === false && !deliverableIncludedByRule.has(d.id);
+    if (kind && mustBeDone && !neverApplies) {
       const workflow = kind.workflow ? def.workflows.find((w) => w.key === kind.workflow) : undefined;
       if (!workflow?.states.some((st) => st.category === 'done')) {
         issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » ${be}, mais la sorte d’élément « ${kind.label} » n’a aucun état « fait » : il ne pourrait jamais être fourni.` });

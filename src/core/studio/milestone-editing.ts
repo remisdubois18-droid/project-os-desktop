@@ -396,7 +396,8 @@ export function methodChecks(def: MethodDefinition): MethodCheck[] {
       const reasons = cond ? impossibleReasons([cond], scope) : [];
       if (reasons.length > 0) add('rule_never_applied', path, `La règle de la méthode ${rn} ne s’applique jamais : ${reasons.join(' ')}`);
     }
-    for (const key of reads.fields) {
+    // Revue g38 : une question lue seulement par « est renseignée » est justement testée sur sa réponse : rien à signaler.
+    for (const key of answerReads(rule.when)) {
       const f = projectField.get(key);
       if (f && !f.required) {
         add('optional_question_read', path, `La question « ${f.label} » est lue par la règle de la méthode ${rn} sans être obligatoire : sans réponse, la règle peut ne pas s’appliquer comme prévu.`);
@@ -532,7 +533,9 @@ export function addPoint(def: MethodDefinition, phaseKey: string): { def: Method
  * n'est pas touchée. Sinon les documents et réunions attendus qui le demandaient ne le demandent plus (`pointDetachments`) : ils
  * restent attendus, contrôlés à la sortie de l'étape ; `documents` et `meetings` les nomment, `released` les réunit (ordre : documents, réunions).
  */
-export function removePoint(def: MethodDefinition, phaseKey: string, pointId: string): { def: MethodDefinition; released: string[]; documents: string[]; meetings: string[] } | { refused: string } {
+/** Après le retrait d'un point : rien d'obligatoire détaché (`none`), contrôlé à la sortie de l'étape (`checked`), ou plus contrôlé du tout (`unchecked`). */
+export type DetachmentAfter = 'none' | 'checked' | 'unchecked';
+export function removePoint(def: MethodDefinition, phaseKey: string, pointId: string): { def: MethodDefinition; released: string[]; documents: string[]; meetings: string[]; after: DetachmentAfter } | { refused: string } {
   const refusal = pointRemovalRefusal(def, pointId);
   if (refusal) return refusal;
   const { deliverables: documents, meetings } = pointDetachments(def, pointId);
@@ -549,15 +552,43 @@ export function removePoint(def: MethodDefinition, phaseKey: string, pointId: st
   });
   const deliverables = release(next.deliverables);
   const expectedMeetings = release(next.expectedMeetings);
-  return { def: { ...next, ...(deliverables ? { deliverables } : {}), ...(expectedMeetings ? { expectedMeetings } : {}) }, released: [...documents, ...meetings], documents, meetings };
+  // Revue g38 : ce que l'écran peut promettre. Obligatoire d'office ou rendu obligatoire par une règle ; contrôlé à la sortie seulement
+  // si l'étape garde une sortie ou un point (sinon simple rappel, `checkpointOf` d'`obligations.ts`).
+  const requiredByRules = new Set((def.conditionalRules ?? []).flatMap((r) => r.then.filter((e) => e.do === 'require').map((e) => `${e.target.kind}:${e.target.id}`)));
+  const attachedRequired = [
+    ...(def.deliverables ?? []).filter((d) => d.point === pointId && (d.obligation === 'required' || requiredByRules.has(`deliverable:${d.id}`))),
+    ...(def.expectedMeetings ?? []).filter((m) => m.point === pointId && (m.obligation === 'required' || requiredByRules.has(`meeting:${m.id}`))),
+  ];
+  const phaseAfter = next.phases.find((p) => p.key === phaseKey);
+  const after: DetachmentAfter = attachedRequired.length === 0 ? 'none' : phaseAfter && (phaseAfter.exit || (phaseAfter.points ?? []).length > 0) ? 'checked' : 'unchecked';
+  return { def: { ...next, ...(deliverables ? { deliverables } : {}), ...(expectedMeetings ? { expectedMeetings } : {}) }, released: [...documents, ...meetings], documents, meetings, after };
+}
+
+/** Questions dont une condition lit la réponse elle-même (« est renseignée » exclue : elle teste l'absence de réponse). */
+function answerReads(cond: MethodRuleCondition): string[] {
+  const out = new Set<string>();
+  const walk = (c: MethodRuleCondition): void => {
+    if (c.op === 'all' || c.op === 'any') c.conditions.forEach(walk);
+    else if (c.op === 'not') walk(c.condition);
+    else if (c.op === 'point' || c.op === 'filled') return;
+    else {
+      out.add(c.field);
+      if ('otherField' in c) out.add(c.otherField);
+    }
+  };
+  walk(cond);
+  return [...out];
 }
 
 /** Ce que dit l'écran après le retrait d'un point : les documents et les réunions qu'il ne demande plus ; `null` s'il n'en demandait aucun. */
-export function detachmentSentence(pointLabel: string, documents: readonly string[], meetings: readonly string[]): string | null {
+export function detachmentSentence(pointLabel: string, documents: readonly string[], meetings: readonly string[], after: DetachmentAfter): string | null {
   const named = (list: readonly string[], one: string, many: string) => (list.length === 0 ? null : `${list.length > 1 ? many : one} ${list.map((x) => `« ${x} »`).join(', ')}`);
   const parts = [named(documents, 'le document', 'les documents'), named(meetings, 'la réunion', 'les réunions')].filter((x): x is string => x !== null);
   if (parts.length === 0) return null;
-  return `Point « ${pointLabel} » retiré. Il ne demande plus ${parts.join(' et ')}. Ce qui reste attendu sera contrôlé à la sortie de l’étape.`;
+  const head = `Point « ${pointLabel} » retiré. Il ne demande plus ${parts.join(' et ')}.`;
+  if (after === 'checked') return `${head} Ce qui reste obligatoire sera contrôlé à la sortie de l’étape.`;
+  if (after === 'unchecked') return `${head} Ce qui reste obligatoire ne sera plus contrôlé : l’étape n’a plus ni sortie ni point de validation.`;
+  return head;
 }
 
 /** Déplace un point d'un rang dans son étape (sans effet aux extrémités). */

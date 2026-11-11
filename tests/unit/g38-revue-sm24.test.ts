@@ -51,7 +51,7 @@ describe('revue SM-24', () => {
     d.deliverables[1].point = 'pt_b';
     const r = removePoint(def(d), 'bilan', 'pt_b');
     if ('refused' in r) throw new Error(r.refused);
-    const s = detachmentSentence('Point bilan', r.documents, r.meetings);
+    const s = detachmentSentence('Point bilan', r.documents, r.meetings, r.after);
     expect(r.def.phases[1]!.exit).toBeUndefined();
     expect(r.def.phases[1]!.points ?? []).toHaveLength(0);
     expect(s).not.toMatch(/contrôlé à la sortie/);
@@ -62,7 +62,10 @@ describe('revue SM-24', () => {
     d.deliverables[0].obligation = 'optional';
     const r = removePoint(def(d), 'etude', 'pt_revue');
     if ('refused' in r) throw new Error(r.refused);
-    expect(detachmentSentence('Revue', r.documents, r.meetings)).not.toMatch(/Ce qui reste attendu/);
+    expect(r.after).toBe('none');
+    const s = detachmentSentence('Revue', r.documents, r.meetings, r.after);
+    expect(s).not.toMatch(/Ce qui reste/);
+    expect(s).toMatch(/^Point « Revue » retiré\. Il ne demande plus /);
   });
 
   it('performance : 120 règles, 600 documents, 30 étapes', () => {
