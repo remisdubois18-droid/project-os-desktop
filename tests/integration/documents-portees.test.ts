@@ -31,7 +31,7 @@ describe('portées des tables du module Documents', () => {
     const documents = BACKEND_MODULES.find((m) => m.id === 'documents')!;
     // DOC-1a : `document_working_copies` (base de la copie de travail) est propre au poste (`stationTables`) : jamais servie,
     // donc sans portée ; toutes les autres tables `document_*` en ont une.
-    expect(documents.replication?.stationTables).toEqual(['document_working_copies']);
+    expect(documents.replication?.stationTables).toEqual(['document_working_copies', 'document_template_links']);
     expect(Object.keys(documents.tableScopes ?? {}).sort()).toEqual(
       db
         .all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'document\\_%' ESCAPE '\\'`)
