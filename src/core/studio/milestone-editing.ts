@@ -527,13 +527,18 @@ export function addPoint(def: MethodDefinition, phaseKey: string): { def: Method
   return { def: mapPhase(def, phaseKey, (p) => ({ ...p, points: [...existing, point] })), pointId };
 }
 
-/** Retire un point ; les documents et réunions attendus qui le demandaient ne le demandent plus (`released` : leurs libellés). */
-export function removePoint(def: MethodDefinition, phaseKey: string, pointId: string): { def: MethodDefinition; released: string[] } {
-  const released: string[] = [];
-  const release = <E extends { label: string; point?: string | undefined }>(list: readonly E[] | undefined): E[] | undefined =>
+/**
+ * Retire un point (D7 de SM-22). Refusé tant qu'une règle de la méthode le lit ou le vise (`pointRemovalRefusal`) : la méthode
+ * n'est pas touchée. Sinon les documents et réunions attendus qui le demandaient ne le demandent plus (`pointDetachments`) : ils
+ * restent attendus, contrôlés à la sortie de l'étape ; `documents` et `meetings` les nomment, `released` les réunit (ordre : documents, réunions).
+ */
+export function removePoint(def: MethodDefinition, phaseKey: string, pointId: string): { def: MethodDefinition; released: string[]; documents: string[]; meetings: string[] } | { refused: string } {
+  const refusal = pointRemovalRefusal(def, pointId);
+  if (refusal) return refusal;
+  const { deliverables: documents, meetings } = pointDetachments(def, pointId);
+  const release = <E extends { point?: string | undefined }>(list: readonly E[] | undefined): E[] | undefined =>
     list?.map((e) => {
       if (e.point !== pointId) return e;
-      released.push(e.label);
       const { point: _p, ...rest } = e;
       return rest as E;
     });
@@ -544,7 +549,15 @@ export function removePoint(def: MethodDefinition, phaseKey: string, pointId: st
   });
   const deliverables = release(next.deliverables);
   const expectedMeetings = release(next.expectedMeetings);
-  return { def: { ...next, ...(deliverables ? { deliverables } : {}), ...(expectedMeetings ? { expectedMeetings } : {}) }, released };
+  return { def: { ...next, ...(deliverables ? { deliverables } : {}), ...(expectedMeetings ? { expectedMeetings } : {}) }, released: [...documents, ...meetings], documents, meetings };
+}
+
+/** Ce que dit l'écran après le retrait d'un point : les documents et les réunions qu'il ne demande plus ; `null` s'il n'en demandait aucun. */
+export function detachmentSentence(pointLabel: string, documents: readonly string[], meetings: readonly string[]): string | null {
+  const named = (list: readonly string[], one: string, many: string) => (list.length === 0 ? null : `${list.length > 1 ? many : one} ${list.map((x) => `« ${x} »`).join(', ')}`);
+  const parts = [named(documents, 'le document', 'les documents'), named(meetings, 'la réunion', 'les réunions')].filter((x): x is string => x !== null);
+  if (parts.length === 0) return null;
+  return `Point « ${pointLabel} » retiré. Il ne demande plus ${parts.join(' et ')}. Ce qui reste attendu sera contrôlé à la sortie de l’étape.`;
 }
 
 /** Déplace un point d'un rang dans son étape (sans effet aux extrémités). */
