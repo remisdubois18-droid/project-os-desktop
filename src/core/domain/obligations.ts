@@ -321,6 +321,8 @@ export interface RuleResolution {
   decidedAt(c: Checkpoint): string | null;
   /** Décisions sur les éléments restés derrière le projet (SM-26) ; vide sans changement de version tranché. */
   leftBehind: ReadonlyMap<string, LeftBehindEffect>;
+  /** Changements de version du projet, du plus ancien au plus récent (SM-26 Z6 : un élément existant devenu obligatoire à un changement). */
+  versionChanges: readonly RuleVersionChange[];
 }
 
 
@@ -656,6 +658,7 @@ export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResoluti
     contradictions,
     decidedAt,
     leftBehind: ctx.leftBehind ?? new Map(),
+    versionChanges: ctx.versionChanges ?? [],
     nextCheckpoint(m) {
       const step = m.phases.find((p) => p.key === ctx.currentPhaseKey);
       if (!step) return { kind: 'closure', phaseKey: null, pointId: null };
@@ -691,6 +694,15 @@ function effectiveObligation(
   if (lb?.decision === 'complete' && rules) {
     return { required, checkpoint: rules.nextCheckpoint(model), rule: { requiredBy: res?.requiredBy ?? [], optionalBy: res?.optionalBy ?? [], since: lb.decidedAt, late: true, contradiction: res?.contradiction ?? false } };
   }
+  // Élément existant devenu obligatoire au changement de version alors que son point de contrôle d'origine est déjà décidé : obligation née après
+  // coup, datée du changement, demandée au prochain point ; rien n'est rouvert (décision d'ORCH, réversible, par analogie avec Q-RETROACTIF).
+  if (rules && required) {
+    const born = becameRequiredByVersion(rules.versionChanges, kind, element.id);
+    const decided = born === null ? null : rules.decidedAt(checkpoint);
+    if (born !== null && decided !== null && decided < born) {
+      return { required, checkpoint: rules.nextCheckpoint(model), rule: { requiredBy: res?.requiredBy ?? [], optionalBy: res?.optionalBy ?? [], since: born, late: true, contradiction: res?.contradiction ?? false } };
+    }
+  }
   if (!rules || !res) return { required, checkpoint };
   // Née après coup (Q-RETROACTIF) : elle devient obligatoire ALORS que son point de contrôle d'origine était déjà décidé. Le passé est gardé,
   // rien n'est rouvert ; elle s'ajoute au prochain point.
@@ -708,6 +720,21 @@ function effectiveObligation(
     }
   }
   return { required, checkpoint, rule: { requiredBy: res.requiredBy, optionalBy: res.optionalBy, since, late, contradiction: res.contradiction } };
+}
+
+/**
+ * Instant du changement de version qui a rendu obligatoire (ou applicable et obligatoire) un élément DÉJÀ présent dans la version précédente
+ * (SM-26, relance 1 Z6, par analogie avec Q-RETROACTIF) ; `null` : aucun, ou l'élément est nouveau (il relève alors des éléments restés derrière).
+ */
+function becameRequiredByVersion(changes: readonly RuleVersionChange[], kind: 'deliverable' | 'meeting', id: string): string | null {
+  for (let i = changes.length - 1; i >= 0; i--) {
+    const previous = changes[i]!.previous;
+    if (previous === null) return null;
+    const before = (kind === 'deliverable' ? previous.deliverables : previous.expectedMeetings).find((e) => e.id === id);
+    if (!before) return null;
+    if (!(before.appliesByDefault !== false && before.obligation === 'required')) return changes[i]!.at;
+  }
+  return null;
 }
 
 /** « (manquant, devenu obligatoire le ‹date›) » pour une obligation née après coup ; rien sinon. */

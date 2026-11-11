@@ -137,6 +137,10 @@ describe('revue SM-26', () => {
     const p = await plan(id, v2);
     const r = p.blocking.length ? 'bloque' : 'ok';
     expect(r).toBe('ok');
+    // « Ce qui change » le dit AVANT le changement : devient obligatoire, demandé au prochain point, rien rouvert.
+    expect(p.impacts.join(' ')).toContain('Doc déplacé');
+    expect(p.impacts.join(' ')).toContain('prochain point');
+    expect(p.leftBehind).toEqual([]); // pas de tranche « non applicable » : il n'est pas nouveau
     await migrer(id, await rev(), v2);
     const o = await vue(id);
     const e = o.expected.documents.find((x: Json) => x.id === 'doc_dep');
