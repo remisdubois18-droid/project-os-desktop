@@ -27,3 +27,9 @@
 .trial-options { display: flex; flex-wrap: wrap; gap: 4px; }
 .trial-passages { display: grid; gap: 4px; }
 .trial-refusal ul { margin: 0; padding-left: 18px; }
+
+/* Assistant en 7 pages (SM-25) — classes « wizard- » partagées avec l'assistant actuel. */
+.wizard-preview { margin: 0; color: var(--text-2); }
+.wizard-item { display: grid; gap: 2px; }
+.wizard textarea { width: 100%; box-sizing: border-box; }
+.wizard select { max-width: 100%; }

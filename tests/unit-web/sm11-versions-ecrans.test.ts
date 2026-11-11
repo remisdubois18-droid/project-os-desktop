@@ -506,7 +506,8 @@ describe('clés réservées par les brouillons archivés', () => {
     expect(uniqueMethodKey('Méthode X', [{ key: 'user.methode_x_2' }], ['user.methode_x'])).toBe('user.methode_x_3');
   });
   it('l’assistant ajoute les clés archivées à celles de methods.list (lecture du source)', async () => {
-    const wizard = (await import('../../src/renderer/features/studio/CreateMethodWizard.tsx?raw')).default;
+    // SM-25 : le client commun des deux assistants vit dans WizardPages.tsx (GUIDED_API).
+    const wizard = (await import('../../src/renderer/features/studio/WizardPages.tsx?raw')).default;
     expect(wizard).toContain("callIfAllowed('methods.archivedDrafts'");
   });
 });

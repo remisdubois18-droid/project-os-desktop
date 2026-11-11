@@ -1,0 +1,343 @@
+/**
+ * Assistant « Créer ma méthode » en 7 pages (SM-25, E03) : l'affichage et les gestes. Les réponses, les contrôles et la création sont
+ * des fonctions pures de `core/studio/wizard-model.ts` et de `wizard-flow.ts`. Jamais de publication : « Créer et essayer ma méthode »
+ * écrit un brouillon (un seul `createDraft`) puis rend la main à l'écran du Studio, qui ouvre le brouillon.
+ */
+import { useRef, useState } from 'react';
+import { EFFECT_LABELS } from '../../../core/studio/rule-editing';
+import { OBLIGATION_EFFECTS, type ObligationEffectKind } from '../../../core/contracts/method-v2';
+import {
+  availableRuleTemplates,
+  ruleTargetChoices,
+  wizardSteps,
+  type WizardAnswers,
+  type WizardItem,
+  type WizardTemplateKey,
+} from '../../../core/studio/wizard-model';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { callIfAllowed } from '../../components/permissions';
+import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { useToast } from '../../components/toast';
+import { uniqueMethodKey } from './CreateDialogs';
+import type { GuidedApi } from './guided-flow';
+import { createWizardMethod, nextPage, pageLabel, pageProblem, previousPage, removeItem, setStepsText, tryProblem, WIZARD_PAGE_COUNT, WIZARD_PAGE_TITLES } from './wizard-flow';
+import { emptyWizardAnswers } from '../../../core/studio/wizard-model';
+import './studio-guided.css';
+
+export interface CreatedWizardMethod {
+  key: string;
+  version: string;
+  name: string;
+  /** « Créer et essayer ma méthode » : l'écran du Studio ouvre l'essai quand il sait le faire (Demande D1 de la fiche SM-25). */
+  tryNow: true;
+}
+
+/** Les appels que la création utilise (les mêmes pour les deux assistants). */
+export const GUIDED_API: GuidedApi = {
+  validate: async (definition) => (await call('methods.validate', { definition })).issues,
+  // Les clés que ne portent plus que des brouillons archivés restent réservées : elles sont sautées (droit lu sans trace, sinon la liste seule).
+  listKeys: async () => [
+    ...(await call('methods.list', { includeDrafts: true })).map((m) => m.key),
+    ...((await callIfAllowed('methods.archivedDrafts', {})) ?? []).map((d) => d.key),
+  ],
+  createDraft: (p) => call('methods.createDraft', p),
+};
+
+type Change = (a: WizardAnswers) => void;
+
+/* ------------------------------------------------------------------------------------------------------ Pages */
+
+function NamePage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
+  return (
+    <>
+      <h3>Comment s’appelle votre méthode ?</h3>
+      <FormField label="Nom de la méthode" htmlFor="wz-name" required>
+        <input id="wz-name" value={a.name} maxLength={120} onChange={(e) => onChange({ ...a, name: e.target.value })} data-autofocus="true" />
+      </FormField>
+      <FormField label="À quels projets s’applique-t-elle ? (facultatif)" htmlFor="wz-applies" hint="Ce texte aide à choisir la bonne méthode ; il ne change rien au fonctionnement des projets.">
+        <textarea id="wz-applies" rows={3} value={a.appliesTo} onChange={(e) => onChange({ ...a, appliesTo: e.target.value })} />
+      </FormField>
+    </>
+  );
+}
+
+function StepsPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
+  const steps = wizardSteps(a);
+  return (
+    <>
+      <h3>Quelles sont vos grandes étapes ?</h3>
+      <FormField label="Vos étapes, une par ligne" htmlFor="wz-steps" hint="Écrivez-les dans l’ordre.">
+        <textarea id="wz-steps" rows={7} value={a.stepsText} onChange={(e) => onChange(setStepsText(a, e.target.value))} data-autofocus="true" />
+      </FormField>
+      {a.stepNotice ? (
+        <p className="wizard-preview" role="status">
+          {a.stepNotice}
+        </p>
+      ) : null}
+      <p className="wizard-preview" aria-live="polite">
+        {steps.length === 0 ? 'Aperçu : aucune étape pour le moment.' : `Aperçu : ${steps.join(' → ')} (${steps.length} ${steps.length > 1 ? 'étapes' : 'étape'})`}
+      </p>
+    </>
+  );
+}
+
+function ValidationsPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
+  const steps = wizardSteps(a);
+  const set = (i: number, label: string | null) => {
+    const validations = { ...a.validations };
+    if (label === null) delete validations[i];
+    else validations[i] = label;
+    onChange({ ...a, validations });
+  };
+  return (
+    <>
+      <h3>Certaines étapes doivent-elles être validées ?</h3>
+      <p className="muted">Cochez les étapes qui s’arrêtent sur un point de validation : une personne décide avant de passer à la suite.</p>
+      {steps.length === 0 && <p className="muted">Écrivez d’abord vos étapes à la page 2.</p>}
+      <ul className="wizard-list">
+        {steps.map((s, i) => {
+          const on = a.validations[i] !== undefined;
+          return (
+            <li key={i} className="wizard-row">
+              <label className="checkbox">
+                <input type="checkbox" checked={on} onChange={(e) => set(i, e.target.checked ? `Validation de l’étape « ${s} »` : null)} />
+                Valider l’étape « {s} »
+              </label>
+              {on && (
+                <>
+                  <label htmlFor={`wz-point-${i}`}>Nom du point</label>
+                  <input id={`wz-point-${i}`} value={a.validations[i]} maxLength={120} onChange={(e) => set(i, e.target.value)} />
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+const END_OF_PROJECT = 'fin';
+
+/** Documents attendus (page 4) et réunions attendues (page 5) : même saisie, deux listes. */
+function ItemsPage({ a, list, onChange }: { a: WizardAnswers; list: 'documents' | 'meetings'; onChange: Change }) {
+  const documents = list === 'documents';
+  const steps = wizardSteps(a);
+  const items = a[list];
+  const noun = documents ? 'document' : 'réunion';
+  const set = (i: number, patch: Partial<WizardItem>) => onChange({ ...a, [list]: items.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  return (
+    <>
+      <h3>{documents ? 'Quels documents sont attendus ?' : 'Quelles réunions sont attendues ?'}</h3>
+      <p className="muted">
+        {documents ? 'Un document obligatoire doit être fourni avant de passer à la suite.' : 'Une réunion obligatoire doit être tenue avant de passer à la suite.'} Si l’étape a une validation, c’est elle qui le demande.
+      </p>
+      <ul className="wizard-list">
+        {items.map((it, i) => {
+          const pointName = it.step !== null ? a.validations[it.step] : undefined;
+          return (
+            <li key={i} className="wizard-item">
+              <div className="wizard-row">
+                <label htmlFor={`wz-${list}-${i}`} className="sr-only">
+                  Nom {documents ? 'du document' : 'de la réunion'} {i + 1}
+                </label>
+                <input id={`wz-${list}-${i}`} value={it.label} maxLength={120} placeholder={documents ? 'Par exemple : Dossier d’étude' : 'Par exemple : Réunion de lancement'} onChange={(e) => set(i, { label: e.target.value })} />
+                <label htmlFor={`wz-${list}-step-${i}`} className="sr-only">
+                  Étape {documents ? 'du document' : 'de la réunion'} {i + 1}
+                </label>
+                <select id={`wz-${list}-step-${i}`} value={it.step === null ? END_OF_PROJECT : String(it.step)} onChange={(e) => set(i, { step: e.target.value === END_OF_PROJECT ? null : Number(e.target.value) })}>
+                  {steps.map((s, j) => (
+                    <option key={j} value={String(j)}>
+                      {s}
+                    </option>
+                  ))}
+                  {it.step !== null && it.step >= steps.length && <option value={String(it.step)}>Une étape qui n’existe plus</option>}
+                  <option value={END_OF_PROJECT}>À la fin du projet</option>
+                </select>
+                <label className="checkbox">
+                  <input type="checkbox" checked={it.required} onChange={(e) => set(i, { required: e.target.checked })} />
+                  Obligatoire
+                </label>
+                <Button size="sm" aria-label={`Retirer ${documents ? 'le document' : 'la réunion'} ${i + 1}`} onClick={() => onChange(removeItem(a, list, i))}>
+                  Retirer
+                </Button>
+              </div>
+              {pointName !== undefined && <p className="hint wizard-indent">Demandé pour « {pointName} ».</p>}
+            </li>
+          );
+        })}
+      </ul>
+      <Button size="sm" className="wizard-add" onClick={() => onChange({ ...a, [list]: [...items, { label: '', step: steps.length > 0 ? 0 : null, required: false }] })}>
+        Ajouter {documents ? 'un document' : 'une réunion'}
+      </Button>
+      {items.length === 0 && <p className="muted">Aucun {noun} attendu pour le moment : vous pourrez en ajouter plus tard.</p>}
+    </>
+  );
+}
+
+function LevelsPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
+  return (
+    <>
+      <h3>Vos projets ont-ils des niveaux de criticité ?</h3>
+      <FormField label="Vos niveaux, un par ligne (facultatif)" htmlFor="wz-levels" hint="Du niveau le plus bas au plus haut. Laissez vide si votre méthode n’en a pas.">
+        <textarea id="wz-levels" rows={5} value={a.levelsText} onChange={(e) => onChange({ ...a, levelsText: e.target.value })} data-autofocus="true" />
+      </FormField>
+    </>
+  );
+}
+
+function RulesPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
+  const offers = availableRuleTemplates(a);
+  const targets = ruleTargetChoices(a);
+  const patch = (key: WizardTemplateKey, p: Partial<(typeof a.rules)[number]> | null) => {
+    const others = a.rules.filter((r) => r.template !== key);
+    const mine = a.rules.find((r) => r.template === key);
+    onChange({ ...a, rules: p === null ? others : [...others, { template: key, target: '', effect: 'require', ...mine, ...p }] });
+  };
+  return (
+    <>
+      <h3>Certaines règles de la méthode changent-elles selon le projet ?</h3>
+      <p className="muted">Choisissez un modèle, puis ce qu’il change. Vous pourrez en ajouter d’autres et les préciser dans l’éditeur.</p>
+      <ul className="wizard-list">
+        {offers.map((o) => {
+          const rule = a.rules.find((r) => r.template === o.key);
+          return (
+            <li key={o.key} className="wizard-item">
+              <label className="checkbox">
+                <input type="checkbox" checked={rule !== undefined} disabled={!o.available} onChange={(e) => patch(o.key, e.target.checked ? {} : null)} />
+                {o.label}
+              </label>
+              <p className="hint wizard-indent">{o.available ? o.help : o.why}</p>
+              {rule && (
+                <div className="wizard-row wizard-indent">
+                  <label htmlFor={`wz-rule-target-${o.key}`}>Élément visé</label>
+                  <select id={`wz-rule-target-${o.key}`} value={rule.target} onChange={(e) => patch(o.key, { target: e.target.value })}>
+                    <option value="">Choisir…</option>
+                    {targets.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                  <label htmlFor={`wz-rule-effect-${o.key}`}>Ce qui change</label>
+                  <select id={`wz-rule-effect-${o.key}`} value={rule.effect} onChange={(e) => patch(o.key, { effect: e.target.value as ObligationEffectKind })}>
+                    {OBLIGATION_EFFECTS.map((k) => (
+                      <option key={k} value={k}>
+                        {EFFECT_LABELS[k]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {targets.length === 0 && <p className="muted">Aucun document ni aucune réunion à viser pour le moment : ajoutez-en aux pages 4 et 5.</p>}
+    </>
+  );
+}
+
+function PageBody({ page, a, onChange }: { page: number; a: WizardAnswers; onChange: Change }) {
+  switch (page) {
+    case 0:
+      return <NamePage a={a} onChange={onChange} />;
+    case 1:
+      return <StepsPage a={a} onChange={onChange} />;
+    case 2:
+      return <ValidationsPage a={a} onChange={onChange} />;
+    case 3:
+      return <ItemsPage a={a} list="documents" onChange={onChange} />;
+    case 4:
+      return <ItemsPage a={a} list="meetings" onChange={onChange} />;
+    case 5:
+      return <LevelsPage a={a} onChange={onChange} />;
+    default:
+      return <RulesPage a={a} onChange={onChange} />;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------------ Fenêtre */
+
+export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => void; onCreated: (m: CreatedWizardMethod) => void; onDetail: (name: string) => void }) {
+  const toast = useToast();
+  const [answers, setAnswers] = useState<WizardAnswers>(emptyWizardAnswers);
+  const [page, setPage] = useState(0);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const snapshot = JSON.stringify(answers);
+  useDirtyGuard(() => snapshot !== JSON.stringify(emptyWizardAnswers()));
+
+  const problem = pageProblem(answers, page);
+  const cannotTry = tryProblem(answers, page);
+  const close = () => {
+    if (!busy && confirmLeaveGuards()) onClose();
+  };
+  const change = (next: WizardAnswers) => {
+    setError(null);
+    setAnswers(next);
+  };
+  // Un seul brouillon, même au double clic : le verrou est posé avant le premier appel.
+  const create = async () => {
+    if (lock.current || cannotTry !== null) return;
+    lock.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await createWizardMethod(GUIDED_API, answers, (name, keys) => uniqueMethodKey(name, keys.map((key) => ({ key }))));
+      toast.success('Brouillon créé : rien n’est publié.');
+      onCreated({ ...made, name: answers.name.trim(), tryNow: true });
+    } catch (e) {
+      setError(toApiError(e));
+      lock.current = false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title="Créer ma méthode"
+      onClose={close}
+      wide
+      footer={
+        <>
+          <Button disabled={busy} onClick={close}>
+            Annuler
+          </Button>
+          <Button disabled={busy || page === 0} onClick={() => setPage(previousPage(page))}>
+            Retour
+          </Button>
+          <Button disabled={busy} onClick={() => onDetail(answers.name)}>
+            Préciser davantage
+          </Button>
+          {page >= 1 && (
+            <Button disabled={busy || cannotTry !== null} {...(page === WIZARD_PAGE_COUNT - 1 ? { variant: 'primary' as const } : {})} onClick={() => void create()}>
+              Créer et essayer ma méthode
+            </Button>
+          )}
+          {page < WIZARD_PAGE_COUNT - 1 && (
+            <Button variant="primary" disabled={busy || problem !== null} onClick={() => setPage(nextPage(page))}>
+              Suivant
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="wizard">
+        <p className="wizard-progress" aria-live="polite">
+          {pageLabel(page)} — {WIZARD_PAGE_TITLES[page]}
+        </p>
+        <ErrorBanner error={error} title={error ? 'Création impossible' : undefined} />
+        <PageBody page={page} a={answers} onChange={change} />
+        {(problem ?? (page >= 1 ? cannotTry : null)) !== null && (
+          <p className="wizard-reason" role="status">
+            {problem ?? cannotTry}
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}
