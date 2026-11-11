@@ -260,6 +260,10 @@ export interface TemplateSummary {
   publishedVersion: number | null;
   /** Brouillon en cours, s'il existe. */
   draftVersion: number | null;
+  /** SM-19 : documents attendus (identifiants) auxquels ce modèle est rattaché ; absent quand il n'en sert aucun. */
+  deliverables?: string[];
+  /** SM-19 : pour un projet (`listTemplates.projectId`), modèle de la méthode d'origine du projet (filiation `derived_from_key`). */
+  inheritedFrom?: { key: string; name: string | null };
   updatedAt: Timestamp;
 }
 
@@ -654,6 +658,8 @@ export const documentsParams = {
       /** Filtre de rattachement : `none` = sans rattachement. */
       association: z.enum(['all', 'none', 'associated']).optional(),
       scope: z.enum(TEMPLATE_SCOPES).optional(),
+      /** SM-19 : les modèles qui servent ce projet (ceux de sa méthode, puis ceux de ses méthodes d'origine) ; remplace `methodKey`. */
+      projectId: idSchema.optional(),
     })
     .optional(),
   'documents.getTemplate': z.strictObject({ templateId: idSchema }),
@@ -830,6 +836,8 @@ export const documentsParams = {
   'documents.associateTemplate': z.strictObject({ templateId: idSchema, methodKey: z.string().min(1), typeKey: z.string().min(1) }),
   /** Retire volontairement le rattachement d'un modèle non publié (correspondances conservées dans la version). */
   'documents.dissociateTemplate': z.strictObject({ templateId: idSchema }),
+  /** SM-19 (ARB-R-16) : rattache un modèle à un document attendu d'une méthode (`null` : retire le lien). Le lien reste au module Documents. */
+  'documents.setDeliverableTemplate': z.strictObject({ methodKey: z.string().min(1), deliverableId: z.string().min(1).max(120), templateId: idSchema.nullable() }),
   /** Nouveau brouillon à partir d'un nouveau fichier ; les correspondances des emplacements conservés sont reprises. */
   'documents.importTemplateVersion': z.strictObject({
     templateId: idSchema,
@@ -1063,6 +1071,7 @@ export interface DocumentsResults {
   'documents.copyTemplate': TemplateDetail;
   'documents.associateTemplate': TemplateDetail;
   'documents.dissociateTemplate': TemplateDetail;
+  'documents.setDeliverableTemplate': { methodKey: string; deliverableId: string; templateId: string | null };
   'documents.importTemplateVersion': TemplateDetail;
   'documents.updateTemplate': TemplateDetail;
   'documents.setBindings': TemplateVersion;

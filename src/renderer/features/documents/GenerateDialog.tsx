@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import type { ReuseLine, ReusePlan } from '../../../core/contracts/api/documents';
 import { typesWithTrait } from '../../../core/domain/method-model';
+import { originLine } from '../../../core/documents/template-serving';
 import { checkGenerationValues, generationFieldGroups, generationStartValues, issuesByField, usedDocFieldKeys } from '../../../core/documents/generation-fields';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -14,7 +15,8 @@ import { MOTS } from './mots-modeles';
 import { ReusePanel, useReusePlan, type ReuseMode } from './ReusePanel';
 
 export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }: { ctx: ProjectContext; documentId?: string; templateId?: string | null; onClose: () => void; onDone: (id: string) => void }) {
-  const templates = useQuery(() => call('documents.listTemplates', { methodKey: ctx.project.methodKey }), [ctx.project.methodKey]);
+  // Modèles qui servent le projet : ceux de sa méthode, puis ceux de sa méthode d'origine s'il a été passé à une copie (SM-19, STU-5 b).
+  const templates = useQuery(() => call('documents.listTemplates', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.methodKey]);
   const docTypes = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
   const usable = (templates.data ?? []).filter((t) => t.publishedVersion !== null && !!t.typeKey && docTypes.includes(t.typeKey));
   const [chosen, setChosen] = useState(templateId ?? '');
@@ -193,6 +195,11 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
               </option>
             ))}
           </select>
+          {template && originLine(template) && (
+            <p className="muted small" data-template-origin>
+              {originLine(template)}
+            </p>
+          )}
         </FormField>
         {published.length > 1 && (
           <FormField label="Version du modèle" htmlFor="documents-generate-version" hint="Une version antérieure reste utilisable, par exemple pour un projet resté sur une ancienne version de méthode.">
