@@ -208,7 +208,7 @@ export class ItemService {
     title: string;
     fields?: FieldValues | undefined;
     phase?: string | null | undefined;
-    /** Document attendu de la méthode du projet que porte l'élément (SM-17, « Créer ce document »). */
+    /** Document ou réunion attendu de la méthode du projet que porte l'élément (SM-17 « Créer ce document », SM-20 « Planifier cette réunion »). */
     methodElement?: string | undefined;
     origin?: Provenance;
     correlationId?: string;
@@ -216,15 +216,19 @@ export class ItemService {
     return this.s.tx(() => {
       const { project, def, type } = this.context(params.projectId, params.typeKey);
       this.s.projects.assertWritable(project);
-      // Document attendu (SM-17) : la méthode du projet doit le demander, avec cette sorte d'élément ; l'étape par défaut est la sienne.
+      // Document attendu (SM-17) ou réunion attendue (SM-20) : la méthode du projet doit le demander, avec une sorte d'élément qui convient ; l'étape par défaut est la sienne.
       let requestedPhase = params.phase;
       if (params.methodElement !== undefined) {
-        const expected = this.s.methods.model(project.methodKey, project.methodVersion).deliverables.find((d) => d.id === params.methodElement);
-        if (!expected) throw new PosError('VALIDATION', 'La méthode de ce projet ne demande pas ce document.');
-        if (expected.typeKey !== type.key) {
+        const model = this.s.methods.model(project.methodKey, project.methodVersion);
+        const expected = model.deliverables.find((d) => d.id === params.methodElement);
+        const meeting = expected ? undefined : model.expectedMeetings.find((m) => m.id === params.methodElement);
+        if (!expected && !meeting) throw new PosError('VALIDATION', 'La méthode de ce projet ne demande pas ce document ni cette réunion.');
+        if (expected && expected.typeKey !== type.key) {
           throw new PosError('VALIDATION', `Ce document se crée avec un élément de type « ${findType(def, expected.typeKey)?.label ?? expected.typeKey} ».`);
         }
-        if (requestedPhase === undefined && expected.phase !== null) requestedPhase = expected.phase;
+        if (meeting && !type.traits.includes('meeting')) throw new PosError('VALIDATION', 'Cette réunion se crée avec un élément de type réunion.');
+        const phase = (expected ?? meeting)!.phase;
+        if (requestedPhase === undefined && phase !== null) requestedPhase = phase;
       }
       const resolved = this.resolvePhase(def, project, requestedPhase);
       const { title, state, values, issues } = decideCreation({

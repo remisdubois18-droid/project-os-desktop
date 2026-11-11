@@ -41,13 +41,13 @@ function candidates(check: Extract<PhaseCheck, { typeKeys: string[] }>, ctx: Che
  * (jamais sérialisé, jamais gardé avec une décision, absent des contrats) : la clé est le résultat lui-même.
  */
 export interface CheckCoverage {
-  /** `deliverables` (SM-17) : documents attendus, comptés par document (`docs`), jamais par élément. */
-  kind: 'all_items' | 'min_items' | 'deliverables';
+  /** `deliverables` (SM-17) et `meetings` (SM-20) : documents ou réunions attendus, comptés un par un (`docs`), jamais par élément. */
+  kind: 'all_items' | 'min_items' | 'deliverables' | 'meetings';
   /** Tous les éléments concernés, et ceux qui satisfont la condition. */
   ids: string[];
   matchingIds: string[];
   min: number;
-  /** `deliverables` seulement : pour chaque document obligatoire, les éléments qui le fournissent. */
+  /** `deliverables` et `meetings` : pour chaque document ou réunion obligatoire, les éléments qui le fournissent ou le tiennent. */
   docs?: { matchingIds: string[] }[];
 }
 const coverage = new WeakMap<object, CheckCoverage>();
@@ -61,10 +61,11 @@ export const INCOMPLETE_CHECK = 'Vérification incomplète : votre compte ne lit
 export function partialCheckDetail(cov: CheckCoverage, readable: ReadonlySet<string>): string {
   const total = cov.ids.filter((id) => readable.has(id)).length;
   if (total === 0) return INCOMPLETE_CHECK;
-  if (cov.kind === 'deliverables') {
+  if (cov.kind === 'deliverables' || cov.kind === 'meetings') {
     const docs = cov.docs ?? [];
-    const provided = docs.filter((d) => d.matchingIds.some((id) => readable.has(id))).length;
-    return `${provided} sur ${docs.length} ${docs.length > 1 ? 'fournis' : 'fourni'}. ${INCOMPLETE_CHECK}`;
+    const done = docs.filter((d) => d.matchingIds.some((id) => readable.has(id))).length;
+    const word = cov.kind === 'meetings' ? 'tenue' : 'fourni';
+    return `${done} sur ${docs.length} ${word}${docs.length > 1 ? 's' : ''}. ${INCOMPLETE_CHECK}`;
   }
   const matching = cov.matchingIds.filter((id) => readable.has(id)).length;
   const text = cov.kind === 'all_items' ? `${matching} sur ${total} conforme(s).` : `${matching} élément(s) pour ${cov.min} attendu(s).`;
@@ -72,7 +73,7 @@ export function partialCheckDetail(cov: CheckCoverage, readable: ReadonlySet<str
 }
 
 /** Texte enregistré d'un contrôle d'éléments (décision de jalon) : sans la liste couverte, aucun nombre n'est sûr. */
-const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|\d+ sur \d+ conforme\(s\)\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.|\d+ sur \d+ fournis?\.( Manquants? : .*)?)$/u;
+const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|\d+ sur \d+ conforme\(s\)\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.|\d+ sur \d+ (fournis?|tenues?)\.( Manquant(e?s?) : .*)?)$/u;
 export const isItemCheckDetail = (detail: string): boolean => ITEM_CHECK_TEXT.test(detail);
 
 const brief = (i: Item) => ({ id: i.id, ref: i.ref, title: i.title });
