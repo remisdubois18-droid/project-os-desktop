@@ -88,7 +88,7 @@ test('réunions attendues : saisie au clavier, « À tenir », « Planifier cett
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet à réunions');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   const projet = ((await api<Json[]>(page, 'projects.list')) as Json[]).find((p) => p.name === 'Projet à réunions')!;
   expect(await api<Json[]>(page, 'items.list', { projectId: projet.id })).toHaveLength(0);
 
@@ -135,7 +135,7 @@ test('réunions attendues : saisie au clavier, « À tenir », « Planifier cett
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
-  await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Réalisation');
+  await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Réalisation');
   await sansDefilementHorizontal(page);
   await app.close();
 

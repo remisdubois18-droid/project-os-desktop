@@ -204,7 +204,7 @@ describe('copier une carte : les deltas exacts (P2, choix 9)', () => {
     expect(after.others).toBe(before.others);
   });
 
-  it('type à étapes daté dans le passé : +1 carte, +1 aux ouvertes, +1 retard au cockpit ; la copie commence à l’étape de départ', async () => {
+  it('type à étapes daté dans le passé : +1 carte, +1 aux ouvertes, +1 retard au cockpit ; la copie commence au statut de départ', async () => {
     const x = await boards();
     const before = await measure(x);
     const original = (await x.app.call('items.list', { projectId: x.fixe.id })).find((i) => i.id === x.stepLate.id)!;

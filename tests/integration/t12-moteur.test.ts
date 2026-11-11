@@ -142,7 +142,7 @@ describe('T12a : garde-fous', () => {
     expect((await fire(w, { kind: 'card.done', itemId: w.items[0]!.id })).outcomes.map((o) => o.status)).toEqual(['done']);
   }, 300_000);
 
-  it('carte à étapes : jamais touchée, exécution sautée « la carte a des étapes », aucune écriture de geste', async () => {
+  it('carte à étapes : jamais touchée, exécution sautée « la carte a des statuts », aucune écriture de geste', async () => {
     w = await setup(1);
     const id = await addRule(w.app, w.projectId, 'R', { when: { kind: 'done' }, only: [], then: [{ kind: 'comment', text: 'x' }] });
     const s = spy(w.app);
@@ -150,7 +150,7 @@ describe('T12a : garde-fous', () => {
     expect(r.outcomes).toEqual([{ ruleId: id, status: 'skipped', reason: 'steps' }]);
     expect(s.count('comment.add')).toBe(0);
     expect(runsOf(w.app)).toMatchObject([{ status: 'skipped', reason: 'steps' }]);
-    expect(eventsOf(w.app, 'rules.skipped').map((e) => JSON.parse(e.data).summary)).toEqual(['Une règle automatique n’a pas pu agir : la carte a des étapes']);
+    expect(eventsOf(w.app, 'rules.skipped').map((e) => JSON.parse(e.data).summary)).toEqual(['Une règle automatique n’a pas pu agir : la carte a des statuts']);
   }, 300_000);
 
   it('droits : une règle ne fait jamais faire ce que la personne ne peut pas faire — sautée, aucun appel refusé, le geste reste', async () => {

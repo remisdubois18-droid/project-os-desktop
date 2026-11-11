@@ -36,7 +36,7 @@ describe('phrases exactes et accords', () => {
   it('promesses vraies : rien application fermée, gestes à votre nom, jamais l’étape, un commentaire ne s’annule pas seul', () => {
     expect(M.AUTOMATIONS_HELP).toContain('Rien ne se fait application fermée.');
     expect(M.AUTOMATIONS_HELP).toContain('Les gestes portent votre nom.');
-    expect(M.AUTOMATIONS_HELP).toContain('ne change jamais l’étape d’une carte');
+    expect(M.AUTOMATIONS_HELP).toContain('ne change jamais le statut d’une carte');
     expect(M.PREVIEW_COMMENT_NOTE).toBe('Un commentaire ajouté ne s’annule pas tout seul.');
     expect(M.undoSentence('B', { restored: 1, kept: [], commentsLeft: 2, status: 'undone', run: null, failure: null })).toContain('2 commentaires restent : un commentaire ne s’annule pas tout seul.');
   });

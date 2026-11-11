@@ -311,7 +311,7 @@ test('ajout rapide : même dans une colonne nommée comme une étape que la mét
   await expect.poll(() => column(page, 'terminee')).toEqual(['A-1']);
   await expect(page.getByRole('alert')).toHaveCount(0); // ni refus, ni « ajoutée dans la première colonne »
   expect(await column(page, 'a_faire')).toEqual([]);
-  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   await shot(page, 'd1a-ajout-refuse');
   // Une autre colonne : la carte y arrive de la même façon.
   await page.keyboard.press('Escape');
@@ -319,7 +319,7 @@ test('ajout rapide : même dans une colonne nommée comme une étape que la mét
   await page.getByLabel('Titre de la carte').fill('Prévue');
   await page.keyboard.press('Enter');
   await expect.poll(() => column(page, 'en_cours')).toEqual(['A-2']);
-  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   await app.close();
 });
 
@@ -361,7 +361,7 @@ test('plus de refus, d’exception justifiée ni de commentaire obligatoire au g
   const { page } = w;
   const [a1, a2, a3] = [await w.create('Une'), await w.create('Deux'), await w.create('Trois')];
   await w.put(a1.id, 'en_cours'); // le seul passage de A-1, fait par l'API : la carte reste dans « À faire », son étape est écrite sur elle
-  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « En cours »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « En cours »');
   const transitions = async (id: string) => (await w.history(id)).filter((e) => e.action === 'transitioned').length;
   const before = await Promise.all([a1, a2, a3].map(async (c) => ({ id: c.id, ...(await api<{ state: string; rev: number }>(page, 'items.get', { id: c.id })) })));
 
@@ -382,8 +382,8 @@ test('plus de refus, d’exception justifiée ni de commentaire obligatoire au g
   expect(await transitions(a1.id)).toBe(1);
   expect(await transitions(a2.id)).toBe(0);
   expect(await transitions(a3.id)).toBe(0);
-  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « En cours »');
-  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « En cours »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   await w.app.close();
 });
 
@@ -410,6 +410,6 @@ test('Alt + → au clavier seul : la carte passe de colonne en colonne sans refu
   await expect(live).toHaveText('A-1 est déjà dans la dernière colonne.');
   expect(await api(page, 'items.get', { id: a1.id })).toMatchObject({ state: before.state, rev: before.rev });
   expect((await w.history(a1.id)).filter((e) => e.action === 'transitioned')).toHaveLength(0);
-  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   await w.app.close();
 });

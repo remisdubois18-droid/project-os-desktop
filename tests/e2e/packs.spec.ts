@@ -183,13 +183,13 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await pilotage.getByLabel('Intitulé de la section').fill('Pilotage interne');
   await expect(page.getByRole('group', { name: 'Section Pilotage interne' })).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Étapes' }).click();
-  await page.getByText('Insérer des étapes depuis un pack d’éléments').click();
+  await page.getByRole('tab', { name: 'Statuts' }).click();
+  await page.getByText('Insérer des statuts depuis un pack d’éléments').click();
   await page.getByLabel('Pack d’éléments').selectOption({ label: 'Suivi des tâches v1.0.0' });
-  await page.getByLabel('Libellé des nouvelles étapes').fill('Suivi importé');
-  await page.getByLabel('Attribuer au type (sans étapes)').selectOption({ label: 'Action' });
+  await page.getByLabel('Libellé des nouveaux statuts').fill('Suivi importé');
+  await page.getByLabel('Attribuer au type (sans statuts)').selectOption({ label: 'Action' });
   await expect(page.getByRole('list', { name: 'Ce que fera l’insertion' })).toContainText('Champs réutilisés dans « Action » : Responsable.');
-  await page.getByRole('button', { name: 'Insérer les étapes dans le brouillon' }).click();
+  await page.getByRole('button', { name: 'Insérer les statuts dans le brouillon' }).click();
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
 
   // 5. Publier.

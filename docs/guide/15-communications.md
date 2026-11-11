@@ -22,13 +22,13 @@ L’application **n’envoie rien** et ne planifie rien : pas d’adresse, pas d
 - **Modèle standard** → **Ajouter ce standard** copie un modèle dans le projet ; vous le modifiez ensuite librement. Les
   **16 standards** fournis sont génériques et **proposés à titre de brouillon** : ils ne sont pas une règle. Ce sont :
   Point d’avancement, Compte rendu de réunion, Demande de décision, Relance d’éléments en retard, Alerte de retard,
-  Alerte de risque, Convocation de réunion, Ordre du jour, Demande d’information, Lancement de projet, Clôture de phase,
+  Alerte de risque, Convocation de réunion, Ordre du jour, Demande d’information, Lancement de projet, Clôture d’étape,
   Clôture de projet, Bilan mensuel, Changement de planning, Escalade, Remerciements et fin de mission.
 - **Nouvelle communication** crée un modèle vide. **Archiver** le retire de la liste (case **Afficher les archivées**).
 - Un modèle = un **titre** (pour le retrouver), un **objet** et un **corps**. Dans le corps, `## ` devant une ligne fait un
   intertitre, `- ` une puce, et `{{nom}}` est remplacé par une valeur du projet. **Insérer une valeur** propose la liste.
 
-Valeurs disponibles : projet, phase, date, auteur, avancement, retards, éléments bloqués, décisions attendues, prochaine
+Valeurs disponibles : projet, étape, date, auteur, avancement, retards, éléments bloqués, décisions attendues, prochaine
 réunion, prochaine action, responsable, retards du responsable, risques ouverts, réunion, version et sections du compte rendu.
 
 ## Valeurs absentes

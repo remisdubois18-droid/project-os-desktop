@@ -56,7 +56,7 @@ describe('phrases', () => {
   });
   it('refus en français', () => {
     expect(DONE_NOT_ON_BOARD).toBe('Cette carte n’est sur aucun tableau de ce projet.');
-    expect(DONE_ON_STEPS).toBe('Cette carte suit les étapes de la méthode : elle se termine en changeant d’étape.');
+    expect(DONE_ON_STEPS).toBe('Cette carte suit les statuts de la méthode : elle se termine en changeant de statut.');
   });
   it('« dont N terminées » et « N cartes terminées sur M », accordés', () => {
     expect(columnDoneNote(0)).toBe('');

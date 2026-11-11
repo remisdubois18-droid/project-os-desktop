@@ -134,10 +134,10 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const projet = ((await api<Json[]>(page, 'projects.list')) as Json[]).find((p) => p.name === 'Projet Atelier')!;
   await api(page, 'projects.update', { id: projet.id, rev: projet.rev, fields: { criticite: 'standard', donnees_perso: 'oui' } });
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByText('Projet Atelier', { exact: true }).first().click();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await expect(page.getByText('Manquants : « Dossier d’étude », « Analyse des données personnelles ».')).toBeVisible();
 
   // Étude validée : l'analyse et le dossier fournis.
@@ -154,7 +154,7 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   await api(page, 'projects.update', { id: projet.id, rev: p2.rev, fields: { criticite: 'critique' } });
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByText('Projet Atelier', { exact: true }).first().click();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await expect(page.getByText(/« Fiche de risques » \(manquant, devenu obligatoire le \d{2}\/\d{2}\/\d{4}\)/)).toBeVisible();
   const vue = (await api(page, 'phases.overview', { projectId: projet.id })) as Json;
   expect(vue.current).toBe('realisation');
