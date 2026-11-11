@@ -144,7 +144,10 @@ describe('SM-26 (2a) — « À compléter » : rattrapé sans retour en arrière
     expect(o.expected.meetings.find((e: Json) => e.id === 'reu_bilan')).toMatchObject({ required: true, late: true, checkpoint: { phaseKey: 'realisation' } });
     // le passage le dit aussi : sans ces documents, « validé » est refusé
     const r = await refus(app.call('phases.decide', { projectId: id, rev: await rev(), phaseKey: 'realisation', kind: 'approved' } as never));
-    expect(JSON.stringify(r)).toContain('Charte du projet');
+    expect(r.code).toBe('VALIDATION');
+    const detail = (await vue(id)).checks.find((c: Json) => c.message === 'Documents obligatoires fournis')?.detail as string;
+    for (const nom of ['Charte du projet', 'Rapport d’étude', 'Dossier de livraison']) expect(detail).toContain(nom);
+    expect((await vue(id)).checks.find((c: Json) => c.message === 'Réunions obligatoires tenues')?.detail).toContain('Réunion de bilan');
   });
   it('à la décision de l’étape en cours, l’étape rattrapée passe à son tour : le projet peut être clôturé', async () => {
     const { id, rev } = await projetApresCadrage();
@@ -194,6 +197,28 @@ describe('SM-26 (2b) — « Non applicable » validé, repris en « À compléte
   });
 });
 
+describe('SM-26 (2b bis) — la décision ne se reprend que par la personne qui l’a validée', () => {
+  it('une autre personne, même avec tous les droits, est refusée ; la personne qui a validé le peut', async () => {
+    const { id, rev } = await projetApresCadrage();
+    const WS = { kind: 'workspace' } as const;
+    const marc = (await app.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
+    const paul = await app.call('access.createAccount', { name: 'Paul' });
+    const role = await app.call('access.createRole', { name: 'Tous droits', permissions: [{ grant: { kind: 'all' }, scope: WS }] });
+    await app.call('access.assign', { accountId: paul.id, roleId: role.id, scope: WS });
+    const v = await publier((d) => AJOUTS_DERRIERE(d));
+    await migrer(id, await rev(), v, TOUT('not_applicable'));
+    expect((await decisions(id))[0]).toMatchObject({ decidedBy: 'Marc', decision: 'not_applicable' });
+    await app.call('access.selectAccount', { accountId: paul.id });
+    const r = await refus(app.call('projects.resolveLeftBehind' as never, { id, rev: await rev(), key: 'deliverable:doc_charte', decision: 'complete' } as never));
+    expect(r.code).toBe('FORBIDDEN');
+    expect(r.message).toMatch(/Marc/);
+    expect((await decisions(id)).filter((x) => x.key === 'deliverable:doc_charte')).toHaveLength(1);
+    await app.call('access.selectAccount', { accountId: marc.id });
+    await app.call('projects.resolveLeftBehind' as never, { id, rev: await rev(), key: 'deliverable:doc_charte', decision: 'complete' } as never);
+    expect((await decisions(id)).filter((x) => x.key === 'deliverable:doc_charte')).toHaveLength(2);
+  });
+});
+
 describe('SM-26 (2c) — aucun élément nouveau : rien à trancher', () => {
   it('un document neuf devant le projet : liste vide, changement accepté sans choix', async () => {
     const { id, rev } = await projetApresCadrage();
@@ -211,7 +236,8 @@ describe('SM-26 (2e) — clôture avec un « non applicable » validé : compte 
     const { id, rev } = await projetApresCadrage();
     const v = await publier((d) => AJOUTS_DERRIERE(d));
     await migrer(id, await rev(), v, TOUT('not_applicable'));
-    await app.call('phases.decide', { projectId: id, rev: await rev(), phaseKey: 'realisation', kind: 'approved' } as never);
+    // le document neuf de la Réalisation (devant le projet) reste attendu : exception justifiée pour passer
+    await app.call('phases.decide', { projectId: id, rev: await rev(), phaseKey: 'realisation', kind: 'derogation', comment: 'x' } as never);
     const c = await app.call('projects.closureOverview', { id });
     expect(c.phasesComplete).toBe(true);
     const lignes = c.checks.map((x: Json) => `${x.message} ${x.detail ?? ''}`).join('\n');

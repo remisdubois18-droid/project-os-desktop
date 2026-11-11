@@ -43,7 +43,8 @@ describe('SM-26 D4 — parité entre l’obligation montrée et celle du passage
       () => ({ details: [] as Json[] }),
       (e: { details: Json[] }) => e,
     )) as { details: Json[] };
-    const detail = (refus.details ?? []).map((x) => String(x.message)).join(' ') || (o.checks.find((c: Json) => c.message === 'Documents obligatoires fournis')?.detail ?? '');
+    expect(refus.details.map((x) => x.message)).toContain('Documents obligatoires fournis'); // le passage réclame des documents…
+    const detail = o.checks.find((c: Json) => c.message === 'Documents obligatoires fournis')?.detail ?? ''; // …et le dit par ce prérequis
     expect(noms(detail).sort()).toEqual([...requisAuPassage].sort());
     expect(requisAuPassage).toContain('Analyse des données personnelles');
   });

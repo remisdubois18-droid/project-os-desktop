@@ -31,6 +31,7 @@ export const ACTION_LABELS: Record<string, string> = {
   reinstated: 'Remise en service',
   migrated: 'Migration de méthode',
   migration_reverted: 'Annulation de migration',
+  left_behind_decided: 'Élément resté derrière le projet tranché',
   'imports.reverted': 'Annulation d’import',
   'imports.mapping_saved': 'Correspondance d’import enregistrée',
   'imports.mapping_updated': 'Correspondance d’import remplacée',
