@@ -45,6 +45,14 @@ export function classifyCollision(file: { key: string; name: string; version: st
     if (same.checksum === file.checksum) {
       return { install: 'identical', collision: 'none', message: `La version ${version} de « ${key} » est déjà présente à l’identique : l’import ne changera rien.` };
     }
+    if (file.uid !== null && facts.uidOfKey === file.uid) {
+      // Même origine : l'identité appartient à cette clé, le fichier ne peut pas non plus être importé sous une autre clé.
+      return {
+        install: 'conflict',
+        collision: 'other_key',
+        message: `La version ${version} de « ${key} » existe déjà dans cet espace avec un contenu différent et la même origine : elle ne sera jamais remplacée, et ce fichier ne peut pas être importé sous une autre clé.`,
+      };
+    }
     return {
       install: 'conflict',
       collision: 'none',
