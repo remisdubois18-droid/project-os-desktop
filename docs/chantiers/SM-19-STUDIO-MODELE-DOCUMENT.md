@@ -133,3 +133,5 @@ Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, co
 **Limites** : lien non répliqué entre postes (D5) ; aperçu d'import sans « modèles à rattacher » ; pas de présélection du modèle à « Créer ce document » ; e2e écrit sans rouge préalable ; rien vu par une personne ; rien essayé sous Windows ; Word non ouvert ; accord D-197 dépassé pour `migrations.ts` et `index.ts` (D1, à ratifier).
 
 **Décisions ouvertes** : D1, D2, D3, D5, D6 ci-dessus.
+
+**E2E complet** (`node scripts/run-e2e.mjs`, 38,9 min) : 520 réussis, 7 ignorés, **1 échec : `documents-one`** (OneNote, connu du conteneur). `sm19-modele-document` et les e2e de documents, Studio et migration verts.
