@@ -113,6 +113,13 @@ export function updateMeeting(def: MethodDefinition, id: string, patch: MeetingP
     else next.point = patch.point;
   }
   if (patch.obligation !== undefined) next.obligation = patch.obligation;
+  // ARB-I-08, étendu aux réunions (D-198) : un point « pour information » n'arrête rien ; il ne peut pas demander une réunion obligatoire.
+  if (next.obligation === 'required' && next.point !== undefined && next.phase !== null) {
+    const asked = pointChoices(def, next.phase).find((p) => p.id === next.point);
+    if (asked?.level === 'info') {
+      return { refused: `La réunion « ${next.label} » ne peut pas être obligatoire pour le point « ${asked.label} » : ce point est seulement pour information et n’arrête rien.` };
+    }
+  }
   return { def: withMeetings(def, (def.expectedMeetings ?? []).map((m) => (m.id === id ? next : m))) };
 }
 
