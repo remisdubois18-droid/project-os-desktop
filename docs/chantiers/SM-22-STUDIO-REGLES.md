@@ -108,6 +108,8 @@ Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, co
 - **Défaut 7, jour local** : `lateWords` affiche `toIsoDate(new Date(since))` (jour local) et non `since.slice(0, 10)`. Essai : `TZ=Europe/Paris`, réponse changée à 23 h 30 UTC le 13/11 → « devenu obligatoire le 14/11/2026 ». Mutation `slice(0, 10)` → rouge, annulée.
 - **ADR renuméroté** ADR-0025 (`docs/ARCHITECTURE_DECISIONS.md`, fiche). Fichiers touchés : `obligations.ts`, `core/phases.ts` (appel de `ruleResolution` et lecture des changements de version), `rule-editing.ts`, `rule-templates.ts`, `RuleSentence.tsx` (deux lignes), `sm22-revue-g37.test.ts`, guide, ADR, fiche. Ni contrats, ni `method-validation.ts`, ni migrations. Typecheck à 0 après l'ensemble.
 
+- **Preuves de la relance 1** (exécutées sous Linux, branche à `86802c8`) : `npm run typecheck` 0 ; `sm22-revue-g37` **13 verts sur 13** (7 rouges sur 10 au départ) ; vitest complet : **1351 fichiers verts, 6 en échec, 19 tests rouges, tous dans les fichiers connus du conteneur** (`documents-one` 4, `formats-pieces` ×2 : 1 + 1, `formats-matrix` 1, `one-wasm-component` 10, `one-wasm-parity` 2) ; `node scripts/build.mjs` 0, puis `node scripts/run-e2e.mjs` : **521 verts, 7 ignorés, 1 échec** (`documents-one`, OneNote, connu du conteneur). Aucun échec nouveau. Rien vu par une personne, rien sous Windows.
+
 ## Restitution
 
 **Critères du plan, un par un** (vérifié sous Linux, par essai exécuté ; rien vu par une personne, rien sous Windows) :
