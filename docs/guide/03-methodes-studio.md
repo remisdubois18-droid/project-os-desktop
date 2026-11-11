@@ -493,6 +493,17 @@ nouveaux projets, ou ceux que vous migrez.
   fichier (`.json`) ; **Importer un fichier** (bandeau « Créer une méthode ») dans un autre espace ouvre la fenêtre « Importer
   un pack de méthode », qui montre un aperçu. Le bouton est offert à un compte qui peut lire un fichier de méthode et
   l’importer, en partage (droit « Importer une définition de méthode ») ou sur ce poste seulement (la fenêtre le dit alors). Une méthode déjà présente n’est jamais remplacée en silence.
+- **Le fichier porte le nom de la personne qui exporte**, avec la date et le nom du logiciel ; **Exporter sans mon nom** le laisse
+  vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
+- **Avant d’importer, l’aperçu dit « Ce qui change »** par rapport à la version précédente de la même méthode, et rien n’est écrit
+  tant que vous n’avez pas validé. Un fichier d’une méthode au format 2 garde aussi son origine (la note de version, « À quels
+  projets », la filiation) : s’il vient de la même méthode que celle de l’espace, il s’ajoute comme **nouvelle version** ; s’il vient
+  d’une autre méthode qui porte la même clé, la fenêtre demande une autre clé. Un modèle de document que la méthode attend et qui
+  n’est pas dans l’espace est signalé « à vérifier » ; un modèle qui n’a pas le contenu attendu bloque l’import.
+- **Fichier refusé** : « Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié. » ; ou, pour un fichier
+  d’une version plus récente de Project OS : « Cette méthode a été créée par une version plus récente de Project OS : mettez Project
+  OS à jour pour l’importer. Rien n’a été modifié. » Une ligne est ajoutée au journal technique du poste (jamais le nom ni le chemin
+  du fichier).
 
 ![Aperçu de l’import d’un pack](images/studio-08-apercu-import.webp)
 

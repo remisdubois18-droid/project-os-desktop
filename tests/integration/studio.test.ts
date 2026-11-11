@@ -147,7 +147,7 @@ describe('packs de méthode (UC-13)', () => {
     const pack = JSON.parse(readFileSync(file, 'utf8'));
     pack.method.objectTypes[0].label = 'Action modifiée';
     writeFileSync(file, JSON.stringify(pack));
-    await expect(app.call('studio.readPack', { path: file })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('modifié après son export') });
+    await expect(app.call('studio.readPack', { path: file })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Le fichier est abîmé ou a été modifié') });
     await expect(app.call('studio.importPack', { path: file, checksum: preview.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });
 
     // Fichier remplacé par un autre pack valide entre l'aperçu et l'import.
@@ -158,7 +158,7 @@ describe('packs de méthode (UC-13)', () => {
     await expect(app.call('studio.readPack', { path: join(env.root, 'absent.json') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(app.call('studio.readPack', { path: 'relatif.json' })).rejects.toMatchObject({ code: 'VALIDATION' });
     writeFileSync(file, '{ pas du json');
-    await expect(app.call('studio.readPack', { path: file })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('JSON invalide') });
+    await expect(app.call('studio.readPack', { path: file })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Le fichier est abîmé ou a été modifié') });
   });
 
   it('export : version publiée uniquement, pas de remplacement de fichier sans confirmation', async () => {

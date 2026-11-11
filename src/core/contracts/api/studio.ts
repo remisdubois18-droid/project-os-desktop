@@ -11,6 +11,8 @@ import { z } from 'zod';
 import type { MethodVersionRecord } from '../entities';
 import type { Issue } from '../errors';
 import type { MethodDefinition, MethodStatus, MethodOrigin } from '../method';
+import type { MethodChanges } from '../../domain/method-diff';
+import type { PackCollision } from '../../studio/pack-import';
 import type { SimulationFinding } from '../../studio/simulation';
 import { type ModuleApi } from './common';
 
@@ -85,6 +87,21 @@ export interface PackPreview {
    * reste sur le poste). Facultative par précaution : l'écran sait s'en passer.
    */
   definition?: MethodDefinition;
+  /**
+   * Fichier de méthode v2 (SM-18, additif, tous facultatifs : un poste ou une extension d'avant ne les lit pas) : version de
+   * l'enveloppe, note de version et « À quels projets » du fichier, relation avec une méthode déjà dans l'espace, ce qui change
+   * par rapport à la version précédente de la même méthode (`null` : rien à comparer), et mentions « à vérifier » (modèle absent,
+   * module inconnu de ce poste). L'identité de la méthode ne sort jamais du serveur.
+   */
+  envelope?: 1 | 2;
+  note?: string;
+  appliesTo?: string;
+  /** Le fichier porte une origine (identité, filiation, note, « À quels projets ») que la définition seule perdrait : import local. */
+  carriesOrigin?: boolean;
+  collision?: PackCollision;
+  changes?: MethodChanges | null;
+  previous?: string | null;
+  warnings?: string[];
 }
 
 export interface StudioResults {

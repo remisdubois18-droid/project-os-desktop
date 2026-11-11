@@ -1,18 +1,32 @@
 /**
- * Échange de méthodes par fichier (UC-13) : export d'une version publiée dans un pack
- * « project-os/method-pack » v1, aperçu et import sans remplacement silencieux.
+ * Échange de méthodes par fichier (UC-13) : export d'une version publiée dans un pack « project-os/method-pack » (enveloppe 1 pour une
+ * méthode au format 1, enveloppe 2 pour le format 2, SM-18), aperçu avec « Ce qui change » et import sans remplacement silencieux.
  * Seuls les fichiers explicitement choisis par l'utilisateur sont lus ou écrits.
+ *
+ * Import (SM-18, §27), dans l'ordre : taille, JSON, garde, version, empreinte, définition, modules exigés, dépendances, collisions,
+ * zéro bloquant, aperçu, écriture en UNE transaction. Un import refusé n'écrit rien et laisse une ligne au journal technique.
  */
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { PackInstallState, PackPreview } from '../../../core/contracts/api/studio';
+import type { MethodChanges } from '../../../core/domain/method-diff';
+import { diffMethods } from '../../../core/domain/method-diff';
+import { previousVersion } from '../../../core/studio/diff';
+import {
+  checkDependencies,
+  classifyCollision,
+  unknownModules,
+  unknownModulesNote,
+  type CollisionFacts,
+  type PackCollision,
+} from '../../../core/studio/pack-import';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
-import { PosError } from '../../../core/contracts/errors';
+import { PosError, type Issue } from '../../../core/contracts/errors';
 import { METHOD_KEY_PATTERN, type MethodDefinition } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
 import { METHOD_WRITE_LIMITS, methodBoundIssues, validateMethodDefinition } from '../../../core/domain/method-validation';
 import { jsonByteLength } from '../../../core/contracts/api/common';
-import { METHOD_PACK_MAX_BYTES, buildPack, parsePack, serializePack, type ParsedPack } from '../../../core/studio/pack';
+import { METHOD_PACK_MAX_BYTES, buildPack, parsePack, serializePack, type PackDependency, type ParsedPack } from '../../../core/studio/pack';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { isLibraryKey, matchesLibrary } from '../../../core/studio/library';
 import { checksumOf } from '../../util/hash';
@@ -52,9 +66,23 @@ export function exportPack(
     if (statSync(path).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.');
     if (!params.overwrite) throw new PosError('CONFLICT', `Le fichier existe déjà : ${path}`, { path });
   }
+  // Enveloppe 2 (SM-18) : identité, filiation, note, « À quels projets » et modèles publiés voyagent avec la méthode ; ignorés pour une v1.
   const pack = buildPack(
     record.definition,
-    { author: params.anonymous ? '' : s.actor.name, exportedAt: s.now(), software: { name: softwareName, version: s.appVersion } },
+    {
+      // Le fichier porte le nom de la personne qui exporte, vide avec « Exporter sans mon nom ».
+      author: params.anonymous ? '' : s.actor.name,
+      exportedAt: s.now(),
+      software: { name: softwareName, version: s.appVersion },
+      v2: {
+        uid: record.methodUid ?? null,
+        derivedFrom: record.derivedFromKey ? { key: record.derivedFromKey, version: record.derivedFromVersion ?? null } : null,
+        note: record.releaseNote ?? '',
+        appliesTo: record.appliesTo ?? '',
+        publishedAt: record.publishedAt,
+        dependencies: record.definition.formatVersion === 2 ? templateDependencies(s, record.key) : [],
+      },
+    },
     checksumOf,
   );
   const text = serializePack(pack);
@@ -83,18 +111,20 @@ export function exportPack(
   return { path, checksum: pack.checksum, bytes: Buffer.byteLength(text, 'utf8') };
 }
 
+/** Refus déjà tracé : une erreur n'a jamais deux lignes au journal technique. */
+const traced = new WeakSet<object>();
+
 /**
- * Lecture d'un fichier de méthode pour l'aperçu ou l'import. Une définition d'un format inconnu de ce poste (phrase unique de `parsePack`, SM-13) laisse
- * UNE ligne `METHOD_FORMAT_UNKNOWN` au journal technique, avec la seule méthode d'API (SM-13, étape 2-T, faite par ORCH à l'intégration g31) : ni chemin,
- * ni nom, ni valeur du fichier.
+ * Une ligne au journal technique pour un fichier refusé d'après son contenu (SM-18, critère (8), §47). Format de méthode plus récent :
+ * `METHOD_FORMAT_UNKNOWN` (SM-13) ; autre refus de contenu (fichier abîmé, dépendance bloquante, collision refusée, méthode non
+ * publiable) : `METHOD_IMPORT_REFUSED`. Seulement la méthode d'API et un nombre : ni chemin, ni nom, ni valeur du fichier. Un fichier
+ * introuvable ou une erreur de lecture du poste n'est pas un refus de contenu.
  */
-function readPackFileFor(method: 'studio.readPack' | 'studio.importPack', path: string): ParsedPack {
-  try {
-    return readPackFile(path);
-  } catch (e) {
-    if (PosError.is(e) && e.message === UNKNOWN_FORMAT_SENTENCE) logTech({ code: 'METHOD_FORMAT_UNKNOWN', method });
-    throw e;
-  }
+function traceRefusal(method: 'studio.readPack' | 'studio.importPack', e: unknown): void {
+  if (!PosError.is(e) || traced.has(e)) return;
+  traced.add(e);
+  if (e.message === UNKNOWN_FORMAT_SENTENCE) logTech({ code: 'METHOD_FORMAT_UNKNOWN', method });
+  else if (e.code === 'VALIDATION' || e.code === 'CONFLICT') logTech({ code: 'METHOD_IMPORT_REFUSED', method, ...(Array.isArray(e.details) ? { count: e.details.length } : {}) });
 }
 
 function readPackFile(path: string): ParsedPack {
@@ -112,40 +142,72 @@ function readPackFile(path: string): ParsedPack {
   return parsePack(text, checksumOf);
 }
 
-function installState(s: WorkspaceSession, def: MethodDefinition): { install: PackInstallState; message: string } {
+/** Modèles de documents publiés de cette méthode dans l'espace, par type : le plus récent de chacun (dépendances de l'enveloppe 2). */
+function templateDependencies(s: WorkspaceSession, key: string): PackDependency[] {
+  const rows = publishedTemplates(s, key);
+  const latest = new Map<string, string>();
+  for (const r of rows) if (!latest.has(r.typeKey)) latest.set(r.typeKey, r.sha256);
+  return [...latest].map(([typeKey, sha256]) => ({ kind: 'document_template' as const, typeKey, sha256 })).sort((a, b) => a.typeKey.localeCompare(b.typeKey));
+}
+
+/** Lecture seule des modèles publiés d'une méthode (le transport d'un modèle est celui du module Documents, SM-19) : plus récent d'abord. */
+function publishedTemplates(s: WorkspaceSession, key: string): { typeKey: string; sha256: string }[] {
+  try {
+    return s.db.all<{ typeKey: string; sha256: string }>(
+      `SELECT t.type_key AS typeKey, v.sha256 AS sha256
+         FROM document_templates t JOIN document_template_versions v ON v.template_id = t.id
+        WHERE t.method_key = ? AND t.archived_at IS NULL AND v.status = 'published'
+        ORDER BY t.type_key, v.version DESC`,
+      key,
+    );
+  } catch {
+    return []; // espace sans module Documents : aucune dépendance
+  }
+}
+
+/** Identité et clés de l'espace utiles aux collisions (lecture seule). */
+function collisionFacts(s: WorkspaceSession, key: string, uid: string | null): CollisionFacts {
+  const all = s.methods.list({ includeDrafts: true });
+  const sameKey = all.filter((m) => m.key === key);
+  return {
+    sameKey: sameKey.map((m) => ({ version: m.version, status: m.status, checksum: s.methods.get(m.key, m.version).checksum })),
+    uidOfKey: sameKey.find((m) => m.methodUid !== undefined)?.methodUid ?? null,
+    otherKeyOfUid: uid === null ? null : (all.find((m) => m.methodUid === uid && m.key !== key)?.key ?? null),
+  };
+}
+
+interface Installation {
+  install: PackInstallState;
+  message: string;
+  collision: PackCollision;
+  facts: CollisionFacts;
+}
+
+function installState(s: WorkspaceSession, def: MethodDefinition, checksum: string, uid: string | null): Installation {
+  const facts = collisionFacts(s, def.key, uid);
   if (isLibraryKey(def.key) && !matchesLibrary(def)) {
     // Méthode prête à l'emploi falsifiée ou inconnue de cette installation : refusée (une extension aussi, par `plan.ts`).
     return {
       install: 'reserved',
+      collision: 'none',
+      facts,
       message: 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi de cette installation : importez la méthode sous une autre clé.',
     };
   }
   if (def.key.startsWith('builtin.')) {
-    const existing = s.methods.list({ includeDrafts: true }).find((m) => m.key === def.key && m.version === def.version);
-    if (existing && s.methods.get(def.key, def.version).checksum === checksumOf(def)) {
-      return { install: 'identical', message: 'Cette méthode fournie est déjà présente à l’identique : l’import ne changera rien.' };
+    const existing = facts.sameKey.find((m) => m.version === def.version);
+    if (existing && existing.checksum === checksum) {
+      return { install: 'identical', collision: 'none', facts, message: 'Cette méthode fournie est déjà présente à l’identique : l’import ne changera rien.' };
     }
     return {
       install: 'reserved',
+      collision: 'none',
+      facts,
       message: 'Le préfixe « builtin. » est réservé aux méthodes fournies avec le logiciel : importez la méthode sous une autre clé.',
     };
   }
-  const existing = s.methods.list({ includeDrafts: true }).find((m) => m.key === def.key && m.version === def.version);
-  if (!existing) return { install: 'absent', message: `La version ${def.version} de « ${def.key} » sera ajoutée à l’espace, publiée et non modifiable.` };
-  const record = s.methods.get(def.key, def.version);
-  if (record.status === 'draft') {
-    return {
-      install: 'conflict',
-      message: `Un brouillon ${def.key} ${def.version} existe dans cet espace : il n’est pas remplacé. Importez sous une autre clé, ou supprimez ou renumérotez le brouillon.`,
-    };
-  }
-  if (record.checksum === checksumOf(def)) {
-    return { install: 'identical', message: `La version ${def.version} de « ${def.key} » est déjà présente à l’identique : l’import ne changera rien.` };
-  }
-  return {
-    install: 'conflict',
-    message: `La version ${def.version} de « ${def.key} » existe déjà dans cet espace avec un contenu différent : elle ne sera jamais remplacée. Importez sous une autre clé.`,
-  };
+  const r = classifyCollision({ key: def.key, name: def.name, version: def.version, checksum, uid }, facts);
+  return { install: r.install, message: r.message, collision: r.collision, facts };
 }
 
 function suggestKey(s: WorkspaceSession, key: string): string {
@@ -156,17 +218,72 @@ function suggestKey(s: WorkspaceSession, key: string): string {
   return candidate;
 }
 
+/** Ce que l'enveloppe 2 porte en plus de la définition : identité, filiation, note, « À quels projets » (vide pour une enveloppe 1). */
+function originOf(pack: ParsedPack['pack']): { uid: string | null; derivedFrom: { key: string; version: string | null } | null; note: string; appliesTo: string } {
+  return {
+    uid: pack.lineage?.uid ?? null,
+    derivedFrom: pack.lineage?.derivedFrom ?? null,
+    note: pack.release?.note ?? '',
+    appliesTo: pack.about?.appliesTo ?? '',
+  };
+}
+const carriesOrigin = (o: ReturnType<typeof originOf>): boolean => o.uid !== null || o.derivedFrom !== null || o.note !== '' || o.appliesTo !== '';
+
+/** Mentions « à vérifier » et problèmes bloquants des dépendances et des modules exigés (enveloppe 2). */
+function packChecks(s: WorkspaceSession, pack: ParsedPack['pack'], def: MethodDefinition): { blocking: Issue[]; warnings: string[] } {
+  if (pack.formatVersion !== 2) return { blocking: [], warnings: [] };
+  const warnings: string[] = [];
+  const unknown = unknownModules(pack.requires?.modules ?? [], (id) => s.methodBlockValidators.has(id));
+  if (unknown.length > 0) warnings.push(unknownModulesNote(unknown.length));
+  const templates = publishedTemplates(s, def.key);
+  const report = checkDependencies(
+    pack.dependencies as PackDependency[],
+    (typeKey) => {
+      const published = templates.filter((t) => t.typeKey === typeKey).map((t) => t.sha256);
+      return published.length === 0 ? null : { published };
+    },
+    (typeKey) => def.objectTypes.find((t) => t.key === typeKey)?.label ?? typeKey,
+  );
+  warnings.push(...report.toCheck);
+  return { blocking: report.blocking.map((message) => ({ path: 'dependencies', message })), warnings };
+}
+
+/** « Ce qui change » (SM-16) contre la version précédente de la même méthode ; `undefined` si la comparaison échoue : rien n'est bloqué. */
+function changesAgainstPrevious(s: WorkspaceSession, def: MethodDefinition): { previous: string | null; changes: MethodChanges | null | undefined } {
+  const versions = s.methods.list({ includeDrafts: true }).filter((m) => m.key === def.key);
+  const previous = previousVersion(versions, def.version);
+  if (previous === null) return { previous: null, changes: null };
+  try {
+    return { previous, changes: diffMethods(s.methods.get(def.key, previous).definition, def) };
+  } catch {
+    return { previous, changes: undefined };
+  }
+}
+
 export function readPack(s: WorkspaceSession, path: string): PackPreview {
-  const { pack, issues } = readPackFileFor('studio.readPack', path);
+  try {
+    return readPackInner(s, path);
+  } catch (e) {
+    traceRefusal('studio.readPack', e);
+    throw e;
+  }
+}
+
+function readPackInner(s: WorkspaceSession, path: string): PackPreview {
+  const { pack, issues } = readPackFile(path);
   const def = pack.method;
-  const { install, message } = installState(s, def);
+  const origin = originOf(pack);
+  const { install, message, collision } = installState(s, def, checksumOf(def), origin.uid);
+  const checks = packChecks(s, pack, def);
   // Mêmes bornes et même barre que l'import (SM-04) : l'aperçu dit ce que l'import refuserait. Une méthode déjà en place à l'identique
   // n'est pas jugée (elle ne s'importe pas).
-  const previewIssues = issues.length > 0 || install === 'identical' ? issues : [...methodBoundIssues(def), ...s.methods.barIssues(def)];
+  const previewIssues =
+    issues.length > 0 || install === 'identical' ? issues : [...methodBoundIssues(def), ...s.methods.barIssues(def), ...checks.blocking];
   const installedVersions = s.methods
     .list({ includeDrafts: true })
     .filter((m) => m.key === def.key)
     .map((m) => ({ version: m.version, status: m.status, origin: m.origin, checksum: s.methods.get(m.key, m.version).checksum }));
+  const compare = install === 'absent' && installedVersions.length > 0 ? changesAgainstPrevious(s, def) : { previous: null, changes: null };
   return {
     path: resolve(path),
     exportedAt: pack.exportedAt,
@@ -188,8 +305,13 @@ export function readPack(s: WorkspaceSession, path: string): PackPreview {
     install,
     installMessage: message,
     installedVersions,
-    suggestedKey: install === 'conflict' || install === 'reserved' ? suggestKey(s, def.key) : null,
+    suggestedKey: (install === 'conflict' || install === 'reserved') && collision !== 'other_key' ? suggestKey(s, def.key) : null,
     ...(previewIssues.length === 0 ? { definition: def } : {}),
+    envelope: pack.formatVersion,
+    collision,
+    ...(pack.formatVersion === 2 ? { note: origin.note, appliesTo: origin.appliesTo, carriesOrigin: carriesOrigin(origin) } : {}),
+    ...(install === 'absent' && installedVersions.length > 0 ? { previous: compare.previous, ...(compare.changes !== undefined ? { changes: compare.changes } : {}) } : { previous: null, changes: null }),
+    warnings: checks.warnings,
   };
 }
 
@@ -197,7 +319,19 @@ export function importPack(
   s: WorkspaceSession,
   params: { path: string; checksum: string; targetKey?: string | undefined },
 ): { record: MethodVersionRecord; created: boolean } {
-  const { pack } = readPackFileFor('studio.importPack', params.path);
+  try {
+    return importPackInner(s, params);
+  } catch (e) {
+    traceRefusal('studio.importPack', e);
+    throw e;
+  }
+}
+
+function importPackInner(
+  s: WorkspaceSession,
+  params: { path: string; checksum: string; targetKey?: string | undefined },
+): { record: MethodVersionRecord; created: boolean } {
+  const { pack } = readPackFile(params.path);
   if (pack.checksum !== params.checksum) {
     throw new PosError('CONFLICT', 'Le fichier a changé depuis son aperçu : relisez-le avant de l’importer.');
   }
@@ -216,6 +350,70 @@ export function importPack(
   }
   const v = validateMethodDefinition(def);
   if (!v.ok) throw new PosError('VALIDATION', 'La méthode contenue dans le pack contient des erreurs : elle ne peut pas être importée.', v.issues);
-  // Le noyau refuse tout remplacement : identique → sans effet ; différent → CONFLICT.
-  return s.methods.importDefinition(def);
+  const origin = originOf(pack);
+  // Collisions (SM-18) : sous la clé choisie, d'après l'identité du fichier. Aucune version n'est jamais remplacée.
+  const state = installState(s, def, checksumOf(def), origin.uid);
+  const checks = packChecks(s, pack, def);
+  if (checks.blocking.length > 0) {
+    throw new PosError('VALIDATION', 'Un modèle de document de cet espace n’a pas le contenu attendu par cette méthode : elle ne peut pas être importée.', checks.blocking);
+  }
+  // Clé réservée : refus de validation, comme avant ; vraie collision : refus de conflit. Rien n'est écrit.
+  if (state.install === 'reserved') throw new PosError('VALIDATION', state.message);
+  if (state.install === 'conflict') throw new PosError('CONFLICT', state.message, { key: def.key, version: def.version });
+  if (!carriesOrigin(origin)) {
+    // Enveloppe 1 (ou enveloppe 2 sans origine) : l'écriture d'avant, par le noyau — le noyau refuse tout remplacement.
+    return s.methods.importDefinition(def);
+  }
+  if (state.install === 'identical') {
+    return { record: s.methods.get(def.key, def.version), created: false };
+  }
+  return writeWithOrigin(s, def, origin, state.facts);
+}
+
+/**
+ * Écriture d'une version importée avec son origine (SM-18) : identité, note de version, « À quels projets », filiation. Le noyau
+ * (`methods.importDefinition`) ne les reçoit pas et le déclencheur d'immuabilité interdit de les poser après l'insertion d'une
+ * version publiée : l'insertion est faite ici, avec les mêmes gardes (bornes, barre unique), en une transaction (Demande D1 de la fiche :
+ * une provenance facultative de `methods.importDefinition` la remplacera). Locale : jamais répliquée.
+ */
+function writeWithOrigin(
+  s: WorkspaceSession,
+  def: MethodDefinition,
+  origin: ReturnType<typeof originOf>,
+  facts: CollisionFacts,
+): { record: MethodVersionRecord; created: boolean } {
+  return s.tx(() => {
+    const issues = [...methodBoundIssues(def), ...s.methods.barIssues(def)];
+    if (issues.length) throw new PosError('VALIDATION', 'Cette méthode contient des erreurs : elle ne peut pas être importée.', issues);
+    const keyPresent = facts.sameKey.length > 0;
+    // Identité : celle de l'espace pour une clé déjà présente (nouvelle version, ou règle d'avant si elle manque d'un côté) ; celle du
+    // fichier pour une clé neuve. Filiation : portée par toutes les versions d'une clé, reprise de la clé existante.
+    const uid = keyPresent ? facts.uidOfKey : origin.uid;
+    const existing = keyPresent ? s.db.get<{ derived_from_key: string | null; derived_from_version: string | null }>('SELECT derived_from_key, derived_from_version FROM method_versions WHERE method_key = ? LIMIT 1', def.key) : undefined;
+    const derivedKey = keyPresent ? (existing?.derived_from_key ?? null) : (origin.derivedFrom?.key ?? null);
+    const derivedVersion = keyPresent ? (existing?.derived_from_version ?? null) : (origin.derivedFrom?.version ?? null);
+    const checksum = checksumOf(def);
+    const now = s.now();
+    s.db.run(
+      `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, published_at, published_by, derived_from_key, derived_from_version, release_note, applies_to, method_uid)
+       VALUES (?, ?, 'published', 'imported', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      def.key,
+      def.version,
+      def.name,
+      def.description,
+      JSON.stringify(def),
+      checksum,
+      now,
+      s.actor.name,
+      now,
+      s.actor.name,
+      derivedKey,
+      derivedVersion,
+      origin.note === '' ? null : origin.note,
+      origin.appliesTo === '' ? null : origin.appliesTo,
+      uid,
+    );
+    s.record({ projectId: null, entityKind: 'method', entityId: `${def.key}@${def.version}`, action: 'imported', data: { checksum } });
+    return { record: s.methods.get(def.key, def.version), created: true };
+  });
 }
