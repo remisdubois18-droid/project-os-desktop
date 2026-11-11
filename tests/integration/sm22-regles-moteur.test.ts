@@ -37,6 +37,8 @@ const REUNIONS = 'Réunions obligatoires tenues';
 function methode(): MethodDefinition {
   const d: Souple = atelier('user.atelier_moteur');
   d.conditionalRules.push({ id: 'regle_critique', label: 'Criticité critique', when: { op: 'at_least', field: 'criticite', value: 'critique' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_risques' } }] });
+  d.expectedMeetings.push({ id: 'reu_revue', label: 'Revue de conception', phase: 'etude', obligation: 'optional' });
+  d.conditionalRules.push({ id: 'regle_reunion', label: 'Revue si fournisseur', when: { op: 'eq', field: 'fournisseur', value: 'oui' }, then: [{ do: 'require', target: { kind: 'meeting', id: 'reu_revue' } }] });
   d.conditionalRules.push({ id: 'regle_revue', label: 'Revue si données personnelles', when: { op: 'eq', field: 'donnees_perso', value: 'oui' }, then: [{ do: 'include', target: { kind: 'point', id: 'pt_revue' } }] });
   return d as MethodDefinition;
 }
@@ -85,6 +87,22 @@ describe('SM-22 (1) — une réponse change l’obligation, calculée à chaque 
     const o = await vue(id);
     expect(check(o.checks)).toBeUndefined();
     expect(check(o.checks, REUNIONS)).toBeUndefined();
+  });
+});
+
+describe('SM-22 (1) — une règle de la méthode rend une réunion obligatoire : « tenue » seulement', () => {
+  it('fournisseur externe Oui : la revue de conception est demandée à la sortie de l’Étude, et une réunion annulée ne compte pas', async () => {
+    const id = await projet();
+    await enEtude(id);
+    expect(check((await vue(id)).checks, REUNIONS)).toBeUndefined();
+    await reglages(id, { fournisseur: 'oui' });
+    expect(check((await vue(id)).checks, REUNIONS)).toMatchObject({ ok: false, detail: '0 sur 1 tenue. Manquante : « Revue de conception ».' });
+    const plan = (await app.call('items.create', { projectId: id, typeKey: 'reunion', title: 'Revue', fields: { date_reunion: '2026-11-20' }, methodElement: 'reu_revue' } as never)) as Json;
+    await app.call('items.transition', { id: plan.id, rev: plan.rev, to: 'annulee' });
+    expect(check((await vue(id)).checks, REUNIONS)?.ok).toBe(false);
+    const autre = (await app.call('items.create', { projectId: id, typeKey: 'reunion', title: 'Revue 2', fields: { date_reunion: '2026-11-21' }, methodElement: 'reu_revue' } as never)) as Json;
+    await app.call('items.transition', { id: autre.id, rev: autre.rev, to: 'tenue' });
+    expect(check((await vue(id)).checks, REUNIONS)).toMatchObject({ ok: true, detail: '1 sur 1 tenue.' });
   });
 });
 
@@ -139,11 +157,15 @@ describe('SM-22 (5) — « Critique » après l’Étude validée : le passé es
     await fournir(id, 'doc_pv', 'Procès-verbal');
     const r = await refus(decider(id, 'realisation', { kind: 'approved' }));
     expect(r.code).toBe('VALIDATION');
-    expect(JSON.stringify(r.details)).toContain('devenu obligatoire le 12/11/2026');
+    expect(JSON.stringify(r.details)).toContain(DOCS);
     expect(r.message).toMatch(/exception justifiée/);
+    expect(check((await vue(id)).checks)?.detail).toContain('devenu obligatoire le 12/11/2026');
     aujourdhui(13);
     const ok = await decider(id, 'realisation', { kind: 'derogation', comment: 'La fiche de risques sera faite avec le bilan' });
     expect(JSON.stringify(ok)).toContain('La fiche de risques sera faite');
+    // L'historique garde le texte du prérequis tel qu'il était, date comprise.
+    const d = (await vue(id)).decisions.find((x: Json) => x.phaseKey === 'realisation');
+    expect(check(d.checks)?.detail).toContain('« Fiche de risques » (manquant, devenu obligatoire le 12/11/2026)');
   });
   it('fournie, la fiche permet « Validé » ; la décision garde le texte du prérequis', async () => {
     const id = await projet();
