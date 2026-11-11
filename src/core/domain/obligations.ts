@@ -2,7 +2,7 @@
  * Documents attendus d'une méthode (SM-17, UC-20, UC-22 ; D-139 Q-FOURNI, ARB-I-09) : fonctions pures, sans React ni client d'API.
  * Les obligations se **calculent** depuis le modèle interprété et les éléments du projet ; rien n'en est stocké (ARB-R-05).
  */
-import type { CheckResult, FieldValues, Item, MilestoneDecisionKind } from '../contracts/entities';
+import type { CheckResult, ExpectedObligationView, FieldValues, Item, LeftBehindDecision, LeftBehindItem, MilestoneDecisionKind } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import type { ConditionalRule, Deliverable, ExpectedMeeting, MethodRuleCondition, PointState } from '../contracts/method-v2';
 import { evaluateCondition } from './conditions';
@@ -272,6 +272,22 @@ export interface RuleContext {
   versionChanges?: readonly RuleVersionChange[] | undefined;
   /** Appelé pour chaque règle impossible à évaluer (la règle n'a alors aucun effet). */
   onUnevaluable?: ((u: UnevaluableRule) => void) | undefined;
+  /** Éléments restés derrière le projet au changement de version et tranchés par une personne (SM-26) ; absent : aucun. */
+  leftBehind?: ReadonlyMap<string, LeftBehindEffect> | undefined;
+}
+
+/** Décision en vigueur sur un élément resté derrière le projet (clé `‹sorte›:‹identifiant›`). */
+export interface LeftBehindEffect {
+  decision: LeftBehindDecision;
+  /** Libellé de l'élément au moment de la décision (le bilan le cite). */
+  label: string;
+  /** Version sous laquelle le projet était géré avant le changement. */
+  version: string;
+  /** Date du changement de version qui l'a fait naître (instant ISO). */
+  at: string;
+  /** Qui a validé la décision, et quand (nom et date à l'historique, D-145). */
+  by: string;
+  decidedAt: string;
 }
 export type RuleTargetKind = 'deliverable' | 'meeting' | 'projectField' | 'point';
 export interface RuleCause {
@@ -303,6 +319,8 @@ export interface RuleResolution {
   nextCheckpoint(model: MethodModel): Checkpoint;
   /** Date de la décision qui a satisfait un point de contrôle ; `null` si pas encore décidé. */
   decidedAt(c: Checkpoint): string | null;
+  /** Décisions sur les éléments restés derrière le projet (SM-26) ; vide sans changement de version tranché. */
+  leftBehind: ReadonlyMap<string, LeftBehindEffect>;
 }
 
 
@@ -637,6 +655,7 @@ export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResoluti
     unevaluable,
     contradictions,
     decidedAt,
+    leftBehind: ctx.leftBehind ?? new Map(),
     nextCheckpoint(m) {
       const step = m.phases.find((p) => p.key === ctx.currentPhaseKey);
       if (!step) return { kind: 'closure', phaseKey: null, pointId: null };
@@ -661,8 +680,17 @@ function effectiveObligation(
   const res = rules?.of(kind, element.id) ?? null;
   const applies = res?.applies ?? baseApplies;
   if (!applies) return null;
+  // Élément resté derrière le projet au changement de version (SM-26, D-145) : l'élément lui-même, ou l'étape qui le porte quand elle est restée derrière.
+  const left = rules?.leftBehind;
+  const lb = left && (left.get(`${kind}:${element.id}`) ?? (element.phase ? left.get(`phase:${element.phase}`) : undefined));
+  // « Non applicable : projet géré sous la version … » : ne s'applique pas à ce projet ; il compte comme fait, le bilan le dit (`notApplicableLines`).
+  if (lb?.decision === 'not_applicable') return null;
   const required = res?.required ?? baseRequired;
   let checkpoint = checkpointOf(model, element);
+  // « À compléter » : attendu au PROCHAIN point (comme une obligation née après coup), rien n'est rouvert.
+  if (lb?.decision === 'complete' && rules) {
+    return { required, checkpoint: rules.nextCheckpoint(model), rule: { requiredBy: res?.requiredBy ?? [], optionalBy: res?.optionalBy ?? [], since: lb.at, late: true, contradiction: res?.contradiction ?? false } };
+  }
   if (!rules || !res) return { required, checkpoint };
   // Née après coup (Q-RETROACTIF) : elle devient obligatoire ALORS que son point de contrôle d'origine était déjà décidé. Le passé est gardé,
   // rien n'est rouvert ; elle s'ajoute au prochain point.
@@ -689,4 +717,120 @@ function lateWords(rule: ObligationRule | undefined, missing: string, became: st
   // Le jour local de la personne (et non le jour UTC de l'instant).
   const dayText = Number.isNaN(when.getTime()) ? rule.since.slice(0, 10) : toIsoDate(when);
   return isIsoDate(dayText) ? ` (${missing}, ${became} obligatoire le ${formatDateFr(dayText)})` : '';
+}
+
+
+/* ------------------------------------------------------------------ Éléments restés derrière le projet (SM-26, D-145) */
+
+/** État du projet utile pour savoir ce qui est resté derrière lui. */
+export interface ProjectProgress {
+  /** Statut de chaque étape du projet (`passed`, `active`, `pending`) ; une étape inconnue est à venir. */
+  statusOf(phaseKey: string): string;
+  /** Étape en cours ; `null` : plus aucune (tout est passé). */
+  currentPhase: string | null;
+}
+
+const ids = (list: readonly { id: string }[]) => new Set(list.map((x) => x.id));
+
+/**
+ * Éléments NOUVEAUX de la version cible restés derrière le projet (Q-MIGRATION, D-145) : une étape non passée placée avant l'étape en cours (ou, quand
+ * plus aucune n'est en cours, à la suite), un document, une réunion ou un point de validation neuf dans une étape déjà passée. Ce qui est devant le
+ * projet n'en fait pas partie : il le rencontrera. Fonction pure, sans lecture ni écriture ; ne décide rien.
+ */
+export function leftBehindOf(from: MethodModel, to: MethodModel, progress: ProjectProgress): Omit<LeftBehindItem, 'decision'>[] {
+  if (from.phases.length === 0 || to.phases.length === 0) return [];
+  const out: Omit<LeftBehindItem, 'decision'>[] = [];
+  const index = progress.currentPhase ? to.phases.findIndex((p) => p.key === progress.currentPhase) : -1;
+  const before = progress.currentPhase ? (index >= 0 ? to.phases.slice(0, index) : []) : to.phases;
+  for (const p of before) {
+    if (progress.statusOf(p.key) === 'passed') continue;
+    const isNew = !from.phases.some((f) => f.key === p.key);
+    const label = p.phase.label;
+    const text = progress.currentPhase
+      ? `1 étape ${isNew ? 'ajoutée' : 'déplacée'} avant l’étape en cours : ${label}`
+      : `1 étape ajoutée après la dernière étape : ${label}`;
+    out.push({ key: `phase:${p.key}`, kind: 'phase', label, phaseLabel: null, text });
+  }
+  const passed = (key: string | null): string | null => {
+    const step = key === null ? undefined : to.phases.find((p) => p.key === key);
+    return step && progress.statusOf(step.key) === 'passed' ? step.phase.label : null;
+  };
+  const knownDocs = ids(from.deliverables);
+  for (const d of to.deliverables) {
+    const where = passed(d.phase);
+    if (where !== null && !knownDocs.has(d.id) && d.appliesByDefault !== false) out.push({ key: `deliverable:${d.id}`, kind: 'deliverable', label: d.label, phaseLabel: where, text: `Document ajouté à l’étape déjà passée « ${where} » : ${d.label}` });
+  }
+  const knownMeetings = ids(from.expectedMeetings);
+  for (const m of to.expectedMeetings) {
+    const where = passed(m.phase);
+    if (where !== null && !knownMeetings.has(m.id) && m.appliesByDefault !== false) out.push({ key: `meeting:${m.id}`, kind: 'meeting', label: m.label, phaseLabel: where, text: `Réunion ajoutée à l’étape déjà passée « ${where} » : ${m.label}` });
+  }
+  const knownPoints = new Set(from.phases.flatMap((p) => p.points.flatMap((x) => (x.id ? [x.id] : []))));
+  for (const step of to.phases) {
+    const where = passed(step.key);
+    if (where === null) continue;
+    for (const pt of step.points) {
+      if (pt.id && !knownPoints.has(pt.id) && pt.appliesByDefault) out.push({ key: `point:${pt.id}`, kind: 'point', label: pt.label ?? pt.id, phaseLabel: where, text: `Point de validation ajouté à l’étape déjà passée « ${where} » : ${pt.label ?? pt.id}` });
+    }
+  }
+  return out;
+}
+
+/**
+ * Décision en vigueur de chaque élément : la dernière ligne de chaque clé. Les lignes d'une migration annulée ne comptent plus (elles restent gardées).
+ * `rows` du plus ancien au plus récent.
+ */
+export function currentLeftBehind<T extends { key: string; migrationReverted?: boolean }>(rows: readonly T[]): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const r of rows) if (!r.migrationReverted) out.set(r.key, r);
+  return out;
+}
+
+/** Jour local d'un instant ISO (AAAA-MM-JJ) ; `null` si illisible. */
+export function dayOfInstant(at: string | null): string | null {
+  if (!at) return null;
+  const when = new Date(at);
+  const day = Number.isNaN(when.getTime()) ? at.slice(0, 10) : toIsoDate(when);
+  return isIsoDate(day) ? day : null;
+}
+
+/** Instant du changement de version qui a fait naître un élément absent de la version précédente ; `null` : présent depuis toujours. */
+function bornAtVersionChange(changes: readonly RuleVersionChange[], present: (m: MethodModel) => boolean): string | null {
+  for (let i = changes.length - 1; i >= 0; i--) {
+    const previous = changes[i]!.previous;
+    if (previous === null || !present(previous)) return changes[i]!.at;
+  }
+  return null;
+}
+
+/**
+ * Obligation effective des documents et réunions attendus, telle que le passage d'étape la lit (SM-26, D4 de SM-22) : un seul calcul, celui des
+ * obligations, que l'écran du projet affiche. Une obligation née d'un changement de version est datée de ce changement (relance 1 de SM-22).
+ */
+export function expectedObligationViews(model: MethodModel, rules: RuleResolution, changes: readonly RuleVersionChange[]): { documents: ExpectedObligationView[]; meetings: ExpectedObligationView[] } {
+  const view = (id: string, label: string, phase: string | null, o: { required: boolean; checkpoint: Checkpoint; rule?: ObligationRule | undefined }, present: (m: MethodModel) => boolean): ExpectedObligationView => ({
+    id,
+    label,
+    phase,
+    required: o.required,
+    checkpoint: { kind: o.checkpoint.kind, phaseKey: o.checkpoint.phaseKey, pointId: o.checkpoint.pointId },
+    becameRequiredOn: o.required ? (o.rule?.since ?? bornAtVersionChange(changes, present)) : null,
+    late: o.rule?.late === true,
+  });
+  return {
+    documents: deliverableObligations(model, rules).map((o) => view(o.deliverable.id, o.deliverable.label, o.deliverable.phase, o, (m) => m.deliverables.some((d) => d.id === o.deliverable.id))),
+    meetings: meetingObligations(model, rules).map((o) => view(o.meeting.id, o.meeting.label, o.meeting.phase, o, (m) => m.expectedMeetings.some((e) => e.id === o.meeting.id))),
+  };
+}
+
+/** Lignes du bilan pour les éléments « non applicables » validés (D-145) : ils comptent comme faits ; la décision en est la preuve, avec la version. */
+export function notApplicableLines(effects: ReadonlyMap<string, LeftBehindEffect>, labelOf: (key: string) => string): CheckResult[] {
+  return [...effects.entries()]
+    .filter(([, e]) => e.decision === 'not_applicable')
+    .map(([key, e]) => ({
+      message: `Non applicable : projet géré sous la version ${e.version}`,
+      ok: true,
+      detail: `${labelOf(key) || e.label} — validé par ${e.by} le ${formatDateFr(dayOfInstant(e.decidedAt) ?? e.decidedAt.slice(0, 10))}.`,
+      failing: [],
+    }));
 }

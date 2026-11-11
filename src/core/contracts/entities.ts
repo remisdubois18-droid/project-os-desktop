@@ -271,6 +271,49 @@ export interface MigrationPlan {
   dataLoss: { itemId: Id | null; ref: string; field: string; value: unknown }[];
   /** Motifs empêchant la migration. */
   blocking: string[];
+  /**
+   * Lignes « à vérifier » du plan (garde provisoire de SM-06, devenue sans objet quand les éléments restés derrière sont tranchés ;
+   * gardée pour une réponse d'un plan sans état d'étapes). Absente d'une réponse d'une version plus ancienne du logiciel.
+   */
+  toVerify?: string[];
+  /**
+   * Éléments NOUVEAUX restés derrière le projet (SM-26, D-145) : étape, document, réunion, point de validation à trancher un par un,
+   * « À compléter » ou « Non applicable : projet géré sous la version ‹x.y.z› ». Absent d'une réponse d'une version plus ancienne.
+   */
+  leftBehind?: LeftBehindItem[];
+}
+
+/** Ce qu'une personne décide d'un élément resté derrière le projet. */
+export type LeftBehindDecision = 'complete' | 'not_applicable';
+export type LeftBehindKind = 'phase' | 'deliverable' | 'meeting' | 'point';
+
+export interface LeftBehindItem {
+  /** `‹sorte›:‹identifiant›` (`phase:etude`, `deliverable:doc_charte`) : la clé de la décision. */
+  key: string;
+  kind: LeftBehindKind;
+  label: string;
+  /** Étape qui porte l'élément (libellé) ; `null` pour une étape. */
+  phaseLabel: string | null;
+  /** Phrase prête à afficher : « 1 étape ajoutée avant l'étape en cours : Étude ». */
+  text: string;
+  /** Décision donnée au plan (`resolutions`) ; `null` : à trancher. */
+  decision: LeftBehindDecision | null;
+}
+
+/** Une décision enregistrée sur un élément resté derrière (table en ajout seul) : la première n'est jamais effacée. */
+export interface LeftBehindRecord {
+  id: Id;
+  migrationId: Id;
+  key: string;
+  kind: LeftBehindKind;
+  label: string;
+  decision: LeftBehindDecision;
+  /** Version de la méthode sous laquelle le projet était géré avant le changement. */
+  version: string;
+  decidedBy: string;
+  decidedAt: Timestamp;
+  /** Vrai pour la décision qui compte aujourd'hui (la dernière, d'une migration non annulée). */
+  active: boolean;
 }
 
 export interface MigrationRecord {
@@ -411,6 +454,8 @@ export interface PhaseState {
   suggestedEnd?: string | null;
   /** Comment la date suggérée est obtenue (ex. « 30 jours après l'entrée dans la phase (01/10/2026) »). */
   suggestionBasis?: string | null;
+  /** Décision prise sur cette étape restée derrière le projet (SM-26) ; absente sinon. */
+  resolution?: { decision: LeftBehindDecision; version: string; decidedBy: string; decidedAt: Timestamp };
 }
 
 /**
@@ -468,6 +513,27 @@ export interface PhaseOverview {
   points?: PointOverview[];
   /** Points « obligatoires » de l'étape courante à décider avant le passage (SM-14) ; leur décision, jamais leur nombre d'éléments. */
   missingPoints?: { key: string; label: string }[];
+  /**
+   * Documents et réunions attendus avec leur obligation EFFECTIVE (SM-26, D4 de SM-22) : calculée par le code même du passage
+   * d'étape (méthode, règles de la méthode, éléments tranchés au changement de version). Les écrans l'affichent sans recalculer.
+   * Absent d'une réponse d'une version plus ancienne.
+   */
+  expected?: { documents: ExpectedObligationView[]; meetings: ExpectedObligationView[] };
+}
+
+/** Obligation effective d'un document ou d'une réunion attendus (jamais de porteur : seuls les éléments que le compte lit en ont). */
+export interface ExpectedObligationView {
+  id: string;
+  label: string;
+  /** Étape de la méthode qui l'attend ; `null` : fin du projet. */
+  phase: string | null;
+  required: boolean;
+  /** Où il est contrôlé aujourd'hui. */
+  checkpoint: { kind: 'point' | 'exit' | 'closure' | 'reminder'; phaseKey: string | null; pointId: string | null };
+  /** Obligatoire depuis… : date du changement de version ou de la réponse qui l'a rendu obligatoire (AAAA-MM-JJ…) ; `null` : depuis toujours ou inconnue. */
+  becameRequiredOn: string | null;
+  /** Attendu au prochain point parce que son point d'origine était déjà décidé. */
+  late: boolean;
 }
 
 export interface ClosureOverview {
