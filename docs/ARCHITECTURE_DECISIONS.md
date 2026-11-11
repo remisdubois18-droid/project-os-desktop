@@ -411,3 +411,25 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 - **Limites** : un poste sans ce lot refuse l'enveloppe 2 par son message « version plus récente » (R-ANCIEN) et lit un fichier v1 comme
   avant ; un fichier v1 ne porte ni identité, ni note, ni « À quels projets » ; le modèle de document lui-même n'est pas transporté
   (SM-19) ; une identité portée par une autre clé de l'espace n'est pas renommable ici.
+
+## ADR-0023 — Réunions attendues : « tenue », contrôle des présences en option (Studio, lot SM-20)
+
+- **Contexte** : le contrat de méthode au format 2 (ADR-0019) porte des réunions attendues (`expectedMeetings`) que aucun service ne
+  lisait. ARB-I-09 (réponse D-139 Q-FOURNI) : une réunion attendue compte quand elle a eu lieu (« tenue »), comme seul un document réussi
+  compte. ARB-R-30 : le contrôle des présences devient une option de la méthode, active par défaut. D-195 : `obligations.ts` est la fonction
+  unique des attendus.
+- **Décision** : `domain/obligations.ts` est **étendu**, sans second parcours : `checkpointOf` (point cité, sortie, clôture, rappel) sert
+  aux documents et aux réunions. Une réunion est **tenue** quand un élément de sorte « réunion » qui la porte (`items.method_element`, colonne
+  de `core.0016` : **aucune migration**) est dans un état de catégorie « fait » ; « annulée », planifiée, supprimée, « Terminé » du Kanban et
+  l'archivage ne comptent jamais. Un seul prérequis de plus, « Réunions obligatoires tenues », de la forme de « Documents obligatoires
+  fournis » : refus, exception justifiée selon le point, historique ; couverture `kind: 'meetings'` pour la lecture partielle.
+  `items.create` accepte l'identifiant d'une réunion attendue (sorte de trait « réunion »). Les versions publiées gardent leur règle.
+- **Option des présences** [P] : `modules.meetings.attendanceCheck` (booléen) ; absente ou vraie : contrôle actif (`meetings/service.ts`
+  `assertClosureAllowed`) ; fausse : une réunion se termine sans qualifier les présences. Bloc invalide : configuration par défaut, donc
+  contrôle actif.
+- **Studio** : `StepMeetings.tsx` sur `studio/meeting-editing.ts` ; case des présences dans le panneau de la première étape ;
+  « Réunions à tenir » (`ExpectedMeetings.tsx`) dans l'étape et la clôture du projet.
+- **Limites** : « Planifier cette réunion » crée l'élément sans l'ordre du jour type (`meetings.schedule` ne reçoit pas `methodElement` : Demande D1) ;
+  une sorte « réunion » sans état « fait » ne peut jamais être tenue (contrôle à la publication : Demande D4) ; règles (SM-22) et changement de
+  version d'un projet (SM-26) restent à faire.
+

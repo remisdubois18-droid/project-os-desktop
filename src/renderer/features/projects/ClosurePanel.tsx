@@ -13,6 +13,7 @@ import type { ProjectContext } from '../types';
 import { CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { ExpectedDocuments } from './ExpectedDocuments';
+import { ExpectedMeetings } from './ExpectedMeetings';
 import { readOnlyNote } from '../../../core/domain/project-writable';
 
 /** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
@@ -123,6 +124,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
             </p>
           )}
           <ExpectedDocuments ctx={ctx} phaseKey={null} />
+          <ExpectedMeetings ctx={ctx} phaseKey={null} />
           <CheckList checks={o.checks} ctx={ctx} />
           {can?.('projects.close') && (
             <p>
