@@ -160,7 +160,11 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
       }
       const r = await app.call('methods.importDefinition', { definition: suite });
       expect(r.record.definition.formatVersion).toBe(neufs ? 2 : 1);
-      plans.push(JSON.parse(JSON.stringify(await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.1.0' })).replaceAll(p.id, 'P')) as Json);
+      const plan = JSON.parse(JSON.stringify(await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.1.0' })).replaceAll(p.id, 'P')) as Json;
+      // SM-26 : `impacts` (ce qui change pour ce projet) nomme désormais le document neuf ; le reste du plan reste identique.
+      if (neufs) expect(plan.impacts).toEqual(['Le document « Bilan » devient facultatif pour ce projet.']);
+      delete plan.impacts;
+      plans.push(plan);
     }
     expect(plans[0]).toEqual(plans[1]);
   }, 60_000);
