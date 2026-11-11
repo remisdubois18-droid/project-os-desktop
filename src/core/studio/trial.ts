@@ -36,6 +36,8 @@ import { computeCockpit, type CockpitEntry, type TypeProgress } from '../domain/
 import { decideCreation, decideTransition } from '../domain/item-decisions';
 import { findType, findWorkflow } from '../domain/method-model';
 import { interpretMethod, type MethodModel, type PointModel } from '../domain/method-reader';
+import { applyFormulas } from '../domain/expressions';
+import { initialFieldValues } from '../domain/fields';
 import { deliverableObligations, meetingObligations, resolveRules, type Checkpoint } from '../domain/obligations';
 import { transitionOptions } from '../domain/workflow';
 
@@ -305,6 +307,8 @@ export interface TrialScenario {
   id: string;
   label: string;
   answers: FieldValues;
+  /** Titre du projet d'essai (proposition réversible) : vide au départ ; une règle de la méthode peut le lire, comme dans le moteur. */
+  title: string;
 }
 
 /** Présence d'un point, d'un document ou d'une réunion dans un scénario. */
@@ -325,7 +329,7 @@ export interface ScenarioItem {
   label: string;
   required: boolean;
   /** Où il se contrôle : `point` (point cité), `exit` (sortie de l'étape), `closure` (clôture), `reminder` (simple rappel, étape sans point). */
-  where: { kind: 'point' | 'exit' | 'closure' | 'reminder'; label: string | null };
+  where: { kind: 'point' | 'exit' | 'closure' | 'reminder' | 'uncontrolled'; label: string | null };
   /** Noms des règles de la méthode qui le rendent obligatoire / facultatif (ceux que donne `obligations.ts`). */
   requiredBy: string[];
   optionalBy: string[];
@@ -389,23 +393,34 @@ export function scenarioQuestions(def: MethodDefinition): FieldDef[] {
   return def.projectFields.filter((f) => !f.formula);
 }
 
-/** Réponses de départ : le premier choix d'une liste, « Non » d'une case, rien pour le reste. */
+/**
+ * Réponses de départ : ce que reçoit un vrai projet à sa création (`initialFieldValues`, comme `projects.create`) : la valeur par
+ * défaut de la méthode quand elle en a une, sinon « non renseigné » (une case jamais cochée n'est pas « Non »).
+ */
 export function defaultAnswers(def: MethodDefinition): FieldValues {
+  const { values } = initialFieldValues(def.projectFields, {});
   const out: FieldValues = {};
-  for (const q of scenarioQuestions(def)) {
-    if (q.type === 'enum' && (q.options ?? []).length > 0) out[q.key] = q.options![0]!.key;
-    else if (q.type === 'boolean') out[q.key] = false;
-  }
+  for (const q of scenarioQuestions(def)) if (q.key in values) out[q.key] = values[q.key]!;
   return out;
 }
 
 export function newScenario(def: MethodDefinition, id: string, label: string, from?: TrialScenario): TrialScenario {
-  return { id, label, answers: from ? { ...from.answers } : defaultAnswers(def) };
+  return { id, label, answers: from ? { ...from.answers } : defaultAnswers(def), title: from?.title ?? '' };
 }
 
-/** Un scénario neuf avec une réponse changée ; le scénario d'origine n'est pas touché. */
+const isCleared = (v: unknown): boolean => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+
+/** Un scénario neuf avec une réponse changée ; le scénario d'origine n'est pas touché. Une réponse effacée retire la clé, comme le moteur. */
 export function setScenarioAnswer(s: TrialScenario, key: string, value: unknown): TrialScenario {
-  return { ...s, answers: { ...s.answers, [key]: value as FieldValues[string] } };
+  const answers: FieldValues = { ...s.answers };
+  if (isCleared(value)) delete answers[key];
+  else answers[key] = value as FieldValues[string];
+  return { ...s, answers };
+}
+
+/** Un scénario neuf avec un autre titre de projet. */
+export function setScenarioTitle(s: TrialScenario, title: string): TrialScenario {
+  return { ...s, title };
 }
 
 const exitFallback = (stepLabel: string) => `Sortie de l’étape ${stepLabel}`;
@@ -416,10 +431,12 @@ const exitFallback = (stepLabel: string) => `Sortie de l’étape ${stepLabel}`;
  * décision et sans date, à sa première étape. Les points ajoutés ou retirés par les règles de la méthode se lisent comme le fait le
  * moteur (`PhaseService.stepPoints`).
  */
-export function evaluateScenario(def: MethodDefinition, answers: FieldValues): ScenarioOutcome {
+export function evaluateScenario(def: MethodDefinition, answers: FieldValues, title = ''): ScenarioOutcome {
   const model = modelOf(def);
   if (!model) return { steps: [], contradictions: [], unevaluable: [] };
-  const rules = resolveRules(model, { fieldDefs: def.projectFields, fields: answers, decisions: [], currentPhaseKey: model.phases[0]?.key ?? null });
+  // Comme le moteur : les champs à formule sont calculés (sur les réponses et le titre) avant que les règles de la méthode se jugent.
+  const fields = applyFormulas(def.projectFields, answers, title);
+  const rules = resolveRules(model, { fieldDefs: def.projectFields, fields, decisions: [], currentPhaseKey: model.phases[0]?.key ?? null, title });
   const documents = deliverableObligations(model, rules);
   const meetings = meetingObligations(model, rules);
 
@@ -439,6 +456,8 @@ export function evaluateScenario(def: MethodDefinition, answers: FieldValues): S
     return p ? pointLabel(p, ph.phase.label) : null;
   };
 
+  // Points de validation qui s'appliquent ici et arrêtent le passage (niveau obligatoire) : seuls eux contrôlent leurs documents et réunions.
+  const controlling = new Set<string>();
   const addPoint = (step: ScenarioStep, p: PointModel, fallbackStepLabel: string): void => {
     const applies = p.id === null ? p.appliesByDefault : rules.pointApplies(p.id, p.appliesByDefault);
     if (!applies) return;
@@ -450,7 +469,10 @@ export function evaluateScenario(def: MethodDefinition, answers: FieldValues): S
       presence: p.level === 'required' ? 'required' : 'info',
       addedByRule: p.id !== null && !p.appliesByDefault,
     });
-    if (p.level === 'required') step.blockers.push(`Valider « ${label} ».`);
+    if (p.level === 'required') {
+      step.blockers.push(`Valider « ${label} ».`);
+      if (p.id !== null) controlling.add(`${p.phaseKey}:${p.id}`);
+    }
   };
   model.phases.forEach((ph, i) => {
     const step = steps[i]!;
@@ -459,11 +481,13 @@ export function evaluateScenario(def: MethodDefinition, answers: FieldValues): S
   });
   if (model.closure) addPoint(closureStep(), model.closure, CLOSURE_LABEL);
 
+  // Comme le moteur : un élément rattaché à un point qui ne s'applique pas dans ce scénario, ou qui n'est que « pour information », n'est pas contrôlé.
+  const uncontrolled = (c: Checkpoint): boolean => c.kind === 'point' && !controlling.has(`${c.phaseKey}:${c.pointId}`);
   const item = (id: string, label: string, required: boolean, c: Checkpoint, rule: { requiredBy: { label: string }[]; optionalBy: { label: string }[] } | undefined): ScenarioItem => ({
     id,
     label,
     required,
-    where: { kind: c.kind, label: labelOfCheckpoint(c) },
+    where: uncontrolled(c) ? { kind: 'uncontrolled', label: labelOfCheckpoint(c) } : { kind: c.kind, label: labelOfCheckpoint(c) },
     requiredBy: rule?.requiredBy.map((r) => r.label) ?? [],
     optionalBy: rule?.optionalBy.map((r) => r.label) ?? [],
   });
@@ -471,12 +495,12 @@ export function evaluateScenario(def: MethodDefinition, answers: FieldValues): S
   for (const o of documents) {
     const step = stepOf(o.checkpoint.phaseKey);
     step.documents.push(item(o.deliverable.id, o.deliverable.label, o.required, o.checkpoint, o.rule));
-    if (o.required && o.checkpoint.kind !== 'reminder') step.blockers.push(`Fournir le document « ${o.deliverable.label} ».`);
+    if (o.required && o.checkpoint.kind !== 'reminder' && !uncontrolled(o.checkpoint)) step.blockers.push(`Fournir le document « ${o.deliverable.label} ».`);
   }
   for (const o of meetings) {
     const step = stepOf(o.checkpoint.phaseKey);
     step.meetings.push(item(o.meeting.id, o.meeting.label, o.required, o.checkpoint, o.rule));
-    if (o.required && o.checkpoint.kind !== 'reminder') step.blockers.push(`Tenir la réunion « ${o.meeting.label} ».`);
+    if (o.required && o.checkpoint.kind !== 'reminder' && !uncontrolled(o.checkpoint)) step.blockers.push(`Tenir la réunion « ${o.meeting.label} ».`);
   }
 
   return {
