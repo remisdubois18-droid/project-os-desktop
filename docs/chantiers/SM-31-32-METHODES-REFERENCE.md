@@ -96,6 +96,18 @@ Une réunion obligatoire n'est attachée qu'à une sortie d'étape (toujours « 
 - **Relecture indépendante** : `SM-31-32-RELECTURE.md` (aucun texte de manuel reconnu ; limites dites).
 - `npm run typecheck` : 0 ; `lint:boundaries` : conforme ; `lint:overlaps` : « aucun chevauchement trouvé ».
 
+## Résultats finaux (conteneur Linux, 2026-11-11) [V exécuté]
+
+- `npx vitest run` complet : **15 135 réussis, 19 échoués, 147 ignorés** ; 1 377 fichiers réussis, 6 échoués : uniquement les échecs connus du conteneur
+  (`documents-one` 4, `formats-pieces` 1 + 1 unit, `one-wasm-component` 10, `one-wasm-parity` 2, `formats-matrix` 1). Aucun échec dans un essai de ce lot ni dans un essai touché.
+  (Avant les mises à jour de comptes : 34 échecs, dont 15 de ce lot, corrigés ensuite ; cause : comptes de 19 méthodes, empreintes à épingler, fichiers de référence SM-02.)
+- `node scripts/build.mjs` : réussi. `node scripts/run-e2e.mjs` complet : **521 réussis, 4 échoués, 7 ignorés** (40,9 min), avant la correction des sélecteurs :
+  `documents-one` (échec connu), `f1b-signature-fichier` (réussi ensuite à la relance seule : intermittent, étranger au lot), `stu-bibliotheque` et `stu-depart` (sélecteurs devenus ambigus :
+  deux entrées par clé dans le dialogue « Méthodes prêtes à l'emploi », 8 → 14). Ces deux essais e2e corrigés (`.first()`, compte 14, « Scrum » proposé une fois de plus) et relancés seuls : 4 réussis.
+  **Limite** : l'e2e complet n'a pas été relancé en entier après cette correction.
+- **Constat produit** : le dialogue liste deux cartes de même nom pour une clé (1.0.0 et 2.0.0), sans mention de version sur le bouton « Ajouter à l'espace » : à traiter avec l'affichage d'office (Demande 1).
+- Rien n'a été vu par une personne ; rien n'a été exécuté sous Windows.
+
 ## Demandes à ORCH
 
 1. **Visibilité d'office (plan SM-31 critère (6), D-145)** : non faite. `gallery.ts:314` décrit la première entrée d'une clé : la 2.0.0 est ajoutable depuis « Méthodes prêtes à l'emploi » (le dialogue
