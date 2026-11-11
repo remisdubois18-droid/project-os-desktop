@@ -40,6 +40,13 @@ describe('l’écran de la maquette (E10)', () => {
     expect(html).toContain('aria-label="Scénario 2"');
     expect(html.match(/<section[^>]*data-scenario=/g)).toHaveLength(2);
   });
+  it('chaque colonne a un titre de projet saisissable, vide au départ', () => {
+    expect(html.match(/id="s\d-titre"/g)).toHaveLength(2);
+    expect(text).toContain('Titre du projet (facultatif)');
+  });
+  it('un attendu non contrôlé est dit en toutes lettres', () => {
+    expect(view.whereWords({ kind: 'uncontrolled', label: 'Revue intermédiaire' })).toBe('non contrôlé : le point « Revue intermédiaire » ne s’applique pas ou n’est que pour information');
+  });
   it('« Aucun projet n’est créé. » et les gestes de la maquette', () => {
     expect(text).toContain('Aucun projet n’est créé.');
     expect(text).toContain('Ajouter un scénario');
