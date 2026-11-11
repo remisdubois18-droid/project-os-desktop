@@ -19,8 +19,8 @@ import type {
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
-import { interpretMethod, type PointModel } from '../../../core/domain/method-reader';
-import { deliverablesCheck, deliverableStatuses, meetingsCheck, meetingStatuses, resolveRules, statusesAt, type CheckpointSelector, type RuleFieldChange, type RuleResolution, type UnevaluableRule } from '../../../core/domain/obligations';
+import { interpretMethod, type MethodModel, type PointModel } from '../../../core/domain/method-reader';
+import { deliverablesCheck, deliverableStatuses, meetingsCheck, meetingStatuses, resolveRules, statusesAt, type CheckpointSelector, type RuleFieldChange, type RuleResolution, type RuleVersionChange, type UnevaluableRule } from '../../../core/domain/obligations';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import type { StepCounting } from '../../../core/domain/step-durations';
 import { logTech, type TechEvent } from '../../app/tech-log';
@@ -204,19 +204,41 @@ export class PhaseService {
   private ruleResolution(project: Project): RuleResolution {
     const model = this.s.methods.model(project.methodKey, project.methodVersion);
     const def = model.definition;
-    if (model.conditionalRules.length === 0) return resolveRules(model, { fieldDefs: def.projectFields, fields: project.fields, decisions: [], currentPhaseKey: project.currentPhase });
+    if (model.conditionalRules.length === 0) return resolveRules(model, { fieldDefs: def.projectFields, fields: project.fields, decisions: [], currentPhaseKey: project.currentPhase, title: project.name });
     const rows = this.rows(project.id);
     const resolution = resolveRules(model, {
       fieldDefs: def.projectFields,
       fields: project.fields,
       decisions: this.decisions(project.id),
       currentPhaseKey: project.currentPhase,
+      title: project.name,
+      versionChanges: this.versionChanges(project),
       createdAt: project.createdAt,
       fieldChanges: this.fieldChanges(project.id),
       phasePassedAt: Object.fromEntries(rows.filter((r) => r.status === 'passed' && r.exited_at).map((r) => [r.phase_key, r.exited_at!])),
     });
     reportUnevaluableRules(project.id, `${project.methodKey}@${project.methodVersion}`, resolution.unevaluable);
     return resolution;
+  }
+
+  /** Changements de version de la méthode du projet (événement « migrated » du projet), du plus ancien au plus récent, avec le modèle d'avant. */
+  private versionChanges(project: Project): RuleVersionChange[] {
+    const rows = this.s.db.all<{ at: string; changes: string }>(
+      `SELECT at, changes FROM events WHERE project_id = ? AND entity_kind = 'project' AND action = 'migrated' ORDER BY seq`,
+      project.id,
+    );
+    return rows.map((r) => {
+      const changes = parseJson<{ field: string; before: unknown; after: unknown }[]>(r.changes, []);
+      const version = changes.find((c) => c.field === 'methodVersion');
+      const key = changes.find((c) => c.field === 'methodKey');
+      let previous: MethodModel | null = null;
+      try {
+        if (typeof version?.before === 'string') previous = this.s.methods.model(typeof key?.before === 'string' ? key.before : project.methodKey, version.before);
+      } catch {
+        previous = null;
+      }
+      return { at: r.at, previous };
+    });
   }
 
   /** Réponses du projet changées au fil du temps, du plus ancien au plus récent, lues à l'historique en ajout seul. */

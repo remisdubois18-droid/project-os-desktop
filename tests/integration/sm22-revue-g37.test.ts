@@ -7,7 +7,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { interpretMethod } from '../../src/core/domain/method-reader';
 import { resolveRules, deliverableObligations } from '../../src/core/domain/obligations';
-import { addRule, ruleProblems, fromFlat, updateRule } from '../../src/core/studio/rule-editing';
+import { addRule, duplicateRule, newFlatCondition, ruleProblems, fromFlat, updateRule } from '../../src/core/studio/rule-editing';
 import { ruleFromTemplate } from '../../src/core/studio/rule-templates';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { atelier } from '../helpers/sm22-atelier';
@@ -101,14 +101,67 @@ describe('revue — document « ajouté » après coup par include', () => {
   });
 });
 
+describe('revue — date « devenu obligatoire le » au jour local', () => {
+  it('une réponse changée à 23 h 30 UTC (00 h 30 à Paris) : la date affichée est le lendemain, jour local', async () => {
+    const ancien = process.env.TZ;
+    process.env.TZ = 'Europe/Paris';
+    try {
+      const d: Souple = atelier('user.zr_tz');
+      d.deliverables.find((x: Souple) => x.id === 'doc_dp').obligation = 'required';
+      d.deliverables.find((x: Souple) => x.id === 'doc_dp').appliesByDefault = false;
+      d.conditionalRules = [{ id: 'regle_dp', label: 'DP', when: { op: 'eq', field: 'donnees_perso', value: 'oui' }, then: [{ do: 'include', target: { kind: 'deliverable', id: 'doc_dp' } }] }];
+      await app.call('methods.importDefinition', { definition: d });
+      const id = (await app.call('projects.create', { name: 'P', methodKey: 'user.zr_tz', fields: { criticite: 'standard', donnees_perso: 'non', fournisseur: 'non' } })).id;
+      aujourdhui(3);
+      await fournir(id, 'doc_demande');
+      await decider(id, 'demande', { kind: 'approved' });
+      aujourdhui(9);
+      await fournir(id, 'doc_etude');
+      await decider(id, 'etude', { kind: 'approved' });
+      horloge.at = Date.parse('2026-11-13T23:30:00.000Z');
+      await reglages(id, { donnees_perso: 'oui' });
+      expect(check((await vue(id)).checks)?.detail ?? '').toContain('devenu obligatoire le 14/11/2026');
+    } finally {
+      if (ancien === undefined) delete process.env.TZ;
+      else process.env.TZ = ancien;
+    }
+  });
+});
+
 describe('revue — éditeur', () => {
   it('« Choisir un modèle » (décision d’un point) peut lire un point déjà ajouté par une autre règle : ARB-I-07 contourné, l’effet de l’autre règle est alors ignoré par le moteur', () => {
     const d: Souple = atelier('user.zr_ed');
     d.conditionalRules.push({ id: 'regle_revue', label: 'Revue si DP', when: { op: 'eq', field: 'donnees_perso', value: 'oui' }, then: [{ do: 'include', target: { kind: 'point', id: 'pt_revue' } }] });
+    // Relance 1 : le modèle ne propose plus un point déjà visé par une autre règle ; la voie « from » reste refusée si on lui en donne un.
     const tpl = ruleFromTemplate(d, 'point', 'regle_modele')!;
-    expect(tpl.when).toMatchObject({ op: 'point', point: 'pt_revue' });
-    const r = addRule(d, 'Modèle point', { when: tpl.when, then: tpl.then });
+    expect(tpl.when).not.toMatchObject({ op: 'point', point: 'pt_revue' });
+    const r = addRule(d, 'Modèle point', { when: { op: 'point', point: 'pt_revue', is: 'refused' }, then: [] });
     expect(r).toHaveProperty('refused');
+    const dup = d.conditionalRules.length;
+    d.conditionalRules.push({ id: 'regle_lit', label: 'Lit', when: { op: 'point', point: 'pt_revue', is: 'refused' }, then: [] });
+    expect(dup).toBeGreaterThan(0);
+    expect(duplicateRule(d, 'regle_lit')).toHaveProperty('refused');
+  });
+  it('« Ajouter une condition » ne produit jamais une règle vraie pour tout projet : sans question ni point, refusé', () => {
+    const d: Souple = atelier('user.zr_vide');
+    d.projectFields = [];
+    d.phases = d.phases.map((p: Souple) => ({ ...p, points: [], exit: undefined }));
+    d.closure = undefined;
+    expect(newFlatCondition(d)).toBeNull();
+    expect(addRule(d, 'Vide')).toHaveProperty('refused');
+    const e: Souple = atelier('user.zr_texte');
+    e.projectFields = [{ key: 'note', label: 'Note', type: 'text' }];
+    expect(newFlatCondition(e)).toMatchObject({ kind: 'answer', field: 'note' });
+  });
+  it('une valeur saisie pour un nombre ou une case est enregistrée au type de la question quand on donne la méthode ; une valeur de mauvais type est signalée', () => {
+    const d: Souple = atelier('user.zr_typ');
+    d.projectFields.push({ key: 'budget', label: 'Budget', type: 'number' }, { key: 'urgent', label: 'Urgent', type: 'boolean' });
+    expect(fromFlat({ combinator: 'all', conditions: [{ kind: 'answer', field: 'budget', op: 'eq', value: '5000' }] }, d)).toEqual({ op: 'eq', field: 'budget', value: 5000 });
+    expect(fromFlat({ combinator: 'all', conditions: [{ kind: 'answer', field: 'urgent', op: 'eq', value: 'true' }] }, d)).toEqual({ op: 'eq', field: 'urgent', value: true });
+    const mauvais = { id: 'r', label: 'R', when: { op: 'eq', field: 'budget', value: 'beaucoup' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_risques' } }] };
+    expect(ruleProblems(d, mauvais as Souple).join(' ')).toContain('est un nombre');
+    const bool = { id: 'r2', label: 'R2', when: { op: 'eq', field: 'urgent', value: 'peut-être' }, then: mauvais.then };
+    expect(ruleProblems(d, bool as Souple).join(' ')).toContain('case à cocher');
   });
   it('une valeur saisie pour une question nombre est enregistrée en texte : la règle ne s’applique jamais et aucun avertissement', () => {
     const d: Souple = atelier('user.zr_num');
@@ -162,12 +215,14 @@ describe('revue — moteur : cas limites de lecture', () => {
     const r = resolveRules(m, { fieldDefs: d.projectFields, fields: { donnees_perso: 'oui' }, decisions: [], currentPhaseKey: 'etude' });
     expect(r.pointApplies('pt_revue', false)).toBe(false);
   });
-  it('une condition « n’est pas » (neq) sur une réponse absente ne déclenche pas la règle', () => {
+  it('décision d’ORCH : une condition « n’est pas » (neq) sur une réponse absente est vraie (même évaluation que les conditions de transition)', () => {
     const d: Souple = atelier('user.zr_neq');
     d.conditionalRules = [{ id: 'r', label: 'R', when: { op: 'neq', field: 'fournisseur', value: 'non' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_risques' } }] }];
     const m = interpretMethod(d);
     const r = resolveRules(m, { fieldDefs: d.projectFields, fields: {}, decisions: [], currentPhaseKey: 'etude' });
-    expect(r.of('deliverable', 'doc_risques')).toBeNull();
+    expect(r.of('deliverable', 'doc_risques')?.required).toBe(true);
+    const repondu = resolveRules(m, { fieldDefs: d.projectFields, fields: { fournisseur: 'non' }, decisions: [], currentPhaseKey: 'etude' });
+    expect(repondu.of('deliverable', 'doc_risques')).toBeNull();
   });
   it('une comparaison « au moins » sur une réponse absente ne déclenche pas la règle', () => {
     const d: Souple = atelier('user.zr_al');
@@ -179,8 +234,13 @@ describe('revue — moteur : cas limites de lecture', () => {
     const d: Souple = atelier('user.zr_titre');
     d.conditionalRules = [{ id: 'r', label: 'R', when: { op: 'not', condition: { op: 'filled', field: 'title' } }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_risques' } }] }];
     const m = interpretMethod(d);
-    const r = resolveRules(m, { fieldDefs: d.projectFields, fields: {}, decisions: [], currentPhaseKey: 'etude' });
-    expect(r.of('deliverable', 'doc_risques')).toBeNull();
+    // Le titre n'est pas donné : la règle est impossible à évaluer (aucun effet), jamais vraie à tort ; avec un titre, « pas renseigné » est faux.
+    const sans = resolveRules(m, { fieldDefs: d.projectFields, fields: {}, decisions: [], currentPhaseKey: 'etude' });
+    expect(sans.of('deliverable', 'doc_risques')).toBeNull();
+    const avec = resolveRules(m, { fieldDefs: d.projectFields, fields: {}, decisions: [], currentPhaseKey: 'etude', title: 'Projet nommé' });
+    expect(avec.of('deliverable', 'doc_risques')).toBeNull();
+    const vide = resolveRules(m, { fieldDefs: d.projectFields, fields: {}, decisions: [], currentPhaseKey: 'etude', title: '' });
+    expect(vide.of('deliverable', 'doc_risques')?.required).toBe(true);
   });
 });
 

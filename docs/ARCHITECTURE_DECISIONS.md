@@ -433,7 +433,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   une sorte « réunion » sans état « fait » ne peut jamais être tenue (contrôle à la publication : Demande D4) ; règles (SM-22) et changement de
   version d'un projet (SM-26) restent à faire.
 
-## ADR-0024 — Règles de la méthode « Si… alors… » : évaluation calculée, contradiction, obligation née après coup (Studio, lot SM-22)
+## ADR-0025 — Règles de la méthode « Si… alors… » : évaluation calculée, contradiction, obligation née après coup (Studio, lot SM-22)
 
 - **Contexte** : le contrat de méthode au format 2 (ADR-0019) porte des règles (`conditionalRules` : condition `when`, effets `then`) qu'aucun
   service n'évaluait. D-139 Q-RETROACTIF (ARB-I-26) : garder le passé, rappeler ensuite. ARB-I-07 : un point lu par une condition n'est jamais
@@ -458,7 +458,17 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   règle et par projet) au journal technique.
 - **Studio** : `RulesEditor.tsx` et `RuleSentence.tsx` sur `studio/rule-editing.ts` et `studio/rule-templates.ts` (six modèles génériques),
   sous « Champs du projet » ; retirer une question lue par une règle est refusé à l'écran (`ProjectFieldsRules`).
+- **Relance 1 (revue d'intégration g37)** : (1) le titre du projet est lu (`RuleContext.title`, passé par `PhaseService.ruleResolution`) ; sans titre
+  donné, la règle qui le lit est impossible à évaluer (aucun effet) ; « Ajouter une condition » ne produit plus `title = ''` : première question
+  à liste, sinon première question avec une valeur d'exemple de son type, sinon un point, sinon refus. (2) « Choisir un modèle » et « Dupliquer »
+  passent par le contrôle d'édition (un point lu n'est jamais visé) ; le modèle « décision d'un point » ne propose pas un point déjà visé.
+  (3) Une valeur de nombre ou de case est lue au type de la question (`coerceAnswer`) et écrite à ce type par l'éditeur ; une valeur de mauvais
+  type est signalée (`ruleProblems`). (4) « Est ajouté » est « né après coup » comme « devient obligatoire » (`appliesSince`). (5) Un changement
+  de version du projet (événement `project migrated`) date la règle ou l'élément absent de la version précédente (`versionChanges`) ; modèle
+  précédent introuvable : l'instant du changement. (6) **Décision d'ORCH (réversible)** : « n'est pas » (`neq`) sur une réponse **absente** est
+  **vrai**, comme pour les conditions de transition (une seule fonction d'évaluation, `evaluateCondition`) ; dit au guide. (7) La date
+  « devenu obligatoire le » est le jour local.
 - **Limites** : les écrans « Documents à fournir » et « Réunions à tenir » d'un projet calculent encore sans règles (Demande D4) ; le contrôle
-  à la vérification d'un point lu puis visé relève de SM-24 ; une obligation devenue vraie par changement de version du projet (SM-26) n'est
-  pas datée ; une question rendue obligatoire est montrée mais ne bloque pas un passage (Demande D6).
+  à la vérification d'un point lu puis visé relève de SM-24 ; une obligation devenue vraie par changement de version est datée de l'instant
+  du changement (pas de la réponse qui l'a fait naître) ; une question rendue obligatoire est montrée mais ne bloque pas un passage (Demande D6).
 

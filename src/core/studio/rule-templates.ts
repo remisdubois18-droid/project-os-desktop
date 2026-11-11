@@ -5,6 +5,7 @@
  */
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import type { ConditionalRule, MethodRuleCondition } from '../contracts/method-v2';
+import { targetedPointIds } from './rule-editing';
 
 export interface RuleTemplate {
   key: 'criticite' | 'type' | 'budget' | 'fournisseur' | 'donnees_personnelles' | 'point';
@@ -62,7 +63,9 @@ export function ruleFromTemplate(def: MethodDefinition, templateKey: string, id:
       return null;
     }
     case 'point': {
-      const p = def.phases.flatMap((s) => [...(s.points ?? []).map((pt) => ({ id: pt.id, label: pt.label })), ...(s.exit?.id ? [{ id: s.exit.id, label: s.exit.label ?? s.label }] : [])])[0];
+      // Un point déjà ajouté ou retiré par une autre règle de la méthode n'est pas proposé : il ne peut pas être lu (ARB-I-07).
+      const targeted = targetedPointIds(def);
+      const p = def.phases.flatMap((s) => [...(s.points ?? []).map((pt) => ({ id: pt.id, label: pt.label })), ...(s.exit?.id ? [{ id: s.exit.id, label: s.exit.label ?? s.label }] : [])]).find((x) => !targeted.has(x.id));
       return p ? rule(`${p.label} refusé`, { op: 'point', point: p.id, is: 'refused' }) : null;
     }
     default:

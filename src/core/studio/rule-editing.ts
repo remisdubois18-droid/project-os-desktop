@@ -10,7 +10,7 @@
  */
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import type { ConditionalRule, MethodRuleCondition, ObligationEffect, ObligationEffectKind, PointState } from '../contracts/method-v2';
-import { conditionReads, contradictionText, foldEffects } from '../domain/obligations';
+import { coerceAnswer, conditionReads, contradictionText, foldEffects } from '../domain/obligations';
 import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
 import { methodElementIds, newMethodElementId } from './ids';
 
@@ -63,7 +63,7 @@ function readablePoints(def: MethodDefinition): { id: string; label: string }[] 
 }
 const readPointIds = (def: MethodDefinition, except?: string): Set<string> =>
   new Set(rulesOf(def).filter((r) => r.id !== except).flatMap((r) => conditionReads(r.when).points));
-const targetedPointIds = (def: MethodDefinition, except?: string): Set<string> =>
+export const targetedPointIds = (def: MethodDefinition, except?: string): Set<string> =>
   new Set(rulesOf(def).filter((r) => r.id !== except).flatMap((r) => r.then.filter((e) => e.target.kind === 'point').map((e) => e.target.id)));
 
 /** Questions de la méthode que la condition peut lire (et qu'une règle peut rendre obligatoires). */
@@ -146,11 +146,11 @@ export interface FlatRule {
   combinator: 'all' | 'any';
   conditions: FlatCondition[];
 }
-const isScalarString = (v: unknown): v is string => typeof v === 'string';
+const isScalar = (v: unknown): v is string | number | boolean => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
 const flatOf = (c: MethodRuleCondition): FlatCondition | null => {
   if (c.op === 'point') return { kind: 'point', point: c.point, is: c.is };
   if (c.op === 'at_least') return { kind: 'answer', field: c.field, op: 'at_least', value: c.value };
-  if (c.op === 'eq' && !('otherField' in c) && isScalarString(c.value)) return { kind: 'answer', field: c.field, op: 'eq', value: c.value };
+  if (c.op === 'eq' && !('otherField' in c) && isScalar(c.value)) return { kind: 'answer', field: c.field, op: 'eq', value: String(c.value) };
   return null;
 };
 /** La condition « à plat » (une ligne par condition, ET ou OU) quand elle tient dans cette forme ; `null` sinon. */
@@ -161,16 +161,24 @@ export function toFlat(c: MethodRuleCondition): FlatRule | null {
   const rows = c.conditions.map(flatOf);
   return rows.every((r): r is FlatCondition => r !== null) ? { combinator: c.op, conditions: rows } : null;
 }
-export function fromFlat(flat: FlatRule): MethodRuleCondition {
-  const rows: MethodRuleCondition[] = flat.conditions.map((r): MethodRuleCondition => (r.kind === 'point' ? { op: 'point', point: r.point, is: r.is } : r.op === 'at_least' ? { op: 'at_least', field: r.field, value: r.value } : { op: 'eq', field: r.field, value: r.value }));
+/** Avec la méthode, la valeur saisie est enregistrée au type de la question (nombre, case à cocher) ; sans elle, en texte (le moteur la lit alors au type de la question). */
+export function fromFlat(flat: FlatRule, def?: MethodDefinition): MethodRuleCondition {
+  const typed = (field: string, value: string): string | number | boolean => coerceAnswer(def?.projectFields.find((f) => f.key === field), value) as string | number | boolean;
+  const rows: MethodRuleCondition[] = flat.conditions.map((r): MethodRuleCondition => (r.kind === 'point' ? { op: 'point', point: r.point, is: r.is } : r.op === 'at_least' ? { op: 'at_least', field: r.field, value: r.value } : { op: 'eq', field: r.field, value: typed(r.field, r.value) }));
   return rows.length === 1 ? rows[0]! : { op: flat.combinator, conditions: rows };
 }
-/** Une condition neuve pour « Ajouter une condition » : la première question à liste, sinon la première question. */
-export function newFlatCondition(def: MethodDefinition): FlatCondition {
+/**
+ * Une condition neuve pour « Ajouter une condition » : la première question à liste égale à son premier choix, sinon la première question
+ * d'une autre sorte avec une valeur d'exemple de son type, sinon un point. `null` : la méthode n'a ni question ni point à lire (jamais
+ * une condition vraie pour tout projet).
+ */
+export function newFlatCondition(def: MethodDefinition): FlatCondition | null {
   const q = def.projectFields.find((f) => f.type === 'enum' && (f.options ?? []).length > 0);
   if (q) return { kind: 'answer', field: q.key, op: 'eq', value: q.options![0]!.key };
+  const other = def.projectFields[0];
+  if (other) return { kind: 'answer', field: other.key, op: 'eq', value: other.type === 'boolean' ? 'true' : other.type === 'number' ? '0' : 'à préciser' };
   const p = readablePoints(def)[0];
-  return p ? { kind: 'point', point: p.id, is: 'refused' } : { kind: 'answer', field: 'title', op: 'eq', value: '' };
+  return p ? { kind: 'point', point: p.id, is: 'refused' } : null;
 }
 
 /* ------------------------------------------------------------------ Problèmes d'une règle */
@@ -192,6 +200,22 @@ export function ruleProblems(def: MethodDefinition, rule: ConditionalRule): stri
     if (!f) continue;
     if (f.type !== 'enum') out.push(`« ${f.label} » n’est pas une liste à choix : « au moins » ne s’applique pas.`);
     else if (!(f.options ?? []).some((o) => o.key === a.value)) out.push(`« ${f.label} » n’a pas de choix « ${a.value} ».`);
+  }
+  const leaves: { field: string; value: unknown }[] = [];
+  const collect = (c: MethodRuleCondition): void => {
+    if (c.op === 'all' || c.op === 'any') c.conditions.forEach(collect);
+    else if (c.op === 'not') collect(c.condition);
+    else if (c.op === 'in') c.values.forEach((value) => leaves.push({ field: c.field, value }));
+    else if (c.op !== 'point' && c.op !== 'at_least' && c.op !== 'filled' && 'value' in c) leaves.push({ field: c.field, value: c.value });
+  };
+  collect(rule.when);
+  for (const l of leaves) {
+    const f = def.projectFields.find((x) => x.key === l.field);
+    if (!f) continue;
+    const v = coerceAnswer(f, l.value);
+    if (f.type === 'number' && typeof v !== 'number') out.push(`« ${f.label} » est un nombre : la valeur « ${String(l.value)} » n’en est pas un.`);
+    else if (f.type === 'boolean' && typeof v !== 'boolean') out.push(`« ${f.label} » est une case à cocher : la valeur « ${String(l.value)} » n’est ni Oui ni Non.`);
+    else if (f.type === 'date' && !(typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v))) out.push(`« ${f.label} » est une date : la valeur « ${String(l.value)} » n’en est pas une.`);
   }
   const known = new Set(readablePoints(def).map((p) => p.id));
   if (reads.points.some((id) => !known.has(id))) out.push('Le point lu par cette règle de la méthode n’existe plus.');
@@ -226,8 +250,9 @@ const takenLabel = (def: MethodDefinition, label: string, exceptId?: string): bo
   rulesOf(def).some((r) => r.id !== exceptId && (r.label ?? '').trim().toLowerCase() === label.trim().toLowerCase());
 
 /** Condition de départ d'une règle neuve : la première question à liste égale à son premier choix, sinon un point, sinon le titre renseigné. */
-function startCondition(def: MethodDefinition): MethodRuleCondition {
-  return fromFlat({ combinator: 'all', conditions: [newFlatCondition(def)] });
+function startCondition(def: MethodDefinition): MethodRuleCondition | null {
+  const first = newFlatCondition(def);
+  return first ? fromFlat({ combinator: 'all', conditions: [first] }, def) : null;
 }
 
 export function addRule(def: MethodDefinition, label: string, from?: Pick<ConditionalRule, 'when' | 'then'>): { def: MethodDefinition; ruleId: string } | Refusal {
@@ -235,8 +260,13 @@ export function addRule(def: MethodDefinition, label: string, from?: Pick<Condit
   if (!name) return { refused: 'Donnez un nom à la règle de la méthode.' };
   if (takenLabel(def, name)) return { refused: `Une règle de la méthode « ${name} » existe déjà.` };
   if (rulesOf(def).length >= METHOD_WRITE_LIMITS.conditionalRules) return { refused: `Une méthode compte ${spaced(METHOD_WRITE_LIMITS.conditionalRules)} règles de la méthode au plus.` };
+  const when = from ? structuredClone(from.when) : startCondition(def);
+  if (!when) return { refused: 'Ajoutez d’abord une question à la fiche du projet : une règle de la méthode a besoin de quelque chose à lire.' };
   const ruleId = newMethodElementId('rule', methodElementIds(def));
-  const rule: ConditionalRule = { id: ruleId, label: name, when: from ? structuredClone(from.when) : startCondition(def), then: from ? structuredClone(from.then) : [] };
+  const rule: ConditionalRule = { id: ruleId, label: name, when, then: from ? structuredClone(from.then) : [] };
+  // Un modèle ou une copie passe par les mêmes contrôles qu'une édition (ARB-I-07 : un point lu n'est jamais visé).
+  const refused = effectRefusal(def, ruleId, rule);
+  if (refused) return { refused };
   return { def: withRules(def, [...rulesOf(def), rule]), ruleId };
 }
 
@@ -265,6 +295,8 @@ export function duplicateRule(def: MethodDefinition, id: string): { def: MethodD
   for (let n = 2; takenLabel(def, label); n++) label = `${base} (copie ${n})`;
   const ruleId = newMethodElementId('rule', methodElementIds(def));
   const copy: ConditionalRule = { id: ruleId, label: label.slice(0, LABEL_MAX), when: structuredClone(source.when), then: structuredClone(source.then) };
+  const refused = effectRefusal(def, ruleId, copy);
+  if (refused) return { refused };
   const rules = rulesOf(def);
   rules.splice(rules.indexOf(source) + 1, 0, copy);
   return { def: withRules(def, rules), ruleId };

@@ -6,7 +6,7 @@ import type { CheckResult, FieldValues, Item, MilestoneDecisionKind } from '../c
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import type { ConditionalRule, Deliverable, ExpectedMeeting, MethodRuleCondition, PointState } from '../contracts/method-v2';
 import { evaluateCondition } from './conditions';
-import { formatDateFr } from './dates';
+import { formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findWorkflow } from './method-model';
 import type { MethodModel } from './method-reader';
 import { setCheckCoverage } from './phases';
@@ -242,6 +242,10 @@ export interface RuleFieldChange {
   before: unknown;
   after: unknown;
 }
+export interface RuleVersionChange {
+  at: string;
+  previous: MethodModel | null;
+}
 export interface UnevaluableRule {
   ruleId: string;
   label: string;
@@ -259,6 +263,13 @@ export interface RuleContext {
   fieldChanges?: readonly RuleFieldChange[] | undefined;
   /** Quand chaque étape passée a été quittée (pour une étape sans sortie ni point, qui n'a aucune décision). */
   phasePassedAt?: Readonly<Record<string, string>> | undefined;
+  /** Titre du projet : lu par une condition sur « title ». Absent : une règle qui le lit est impossible à évaluer (aucun effet). */
+  title?: string | undefined;
+  /**
+   * Changements de version de la méthode du projet, du plus ancien au plus récent : `previous` est le modèle d'avant le changement
+   * (`null` : introuvable). Une règle ou un élément visé absent de la version précédente est né à cet instant (Q-RETROACTIF).
+   */
+  versionChanges?: readonly RuleVersionChange[] | undefined;
   /** Appelé pour chaque règle impossible à évaluer (la règle n'a alors aucun effet). */
   onUnevaluable?: ((u: UnevaluableRule) => void) | undefined;
 }
@@ -275,6 +286,8 @@ export interface TargetResolution {
   required: boolean | null;
   /** Depuis quand l'effet « obligatoire » s'applique (date ISO) ; `null` : inconnue. */
   since: string | null;
+  /** Depuis quand l'effet « est ajouté » s'applique (date ISO) ; `null` : inconnue ou pas d'ajout. */
+  appliesSince: string | null;
   requiredBy: RuleCause[];
   optionalBy: RuleCause[];
   /** Une règle le rend obligatoire et une autre facultatif (ou ajouté et retiré). */
@@ -419,6 +432,21 @@ function buildTimeline(ctx: RuleContext, index: PointIndex): Snapshot[] | null {
 interface RuleEnv {
   defs: Map<string, FieldDef>;
   index: PointIndex;
+  title: string | undefined;
+}
+
+/** Valeur d'une réponse selon le type de la question : « 5000 » pour un nombre, « true » pour une case ; sinon inchangée (ruleProblems le signale). */
+export function coerceAnswer(def: FieldDef | undefined, value: unknown): unknown {
+  if (!def || typeof value !== 'string') return value;
+  if (def.type === 'number') return value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : value;
+  if (def.type === 'boolean') return value === 'true' ? true : value === 'false' ? false : value;
+  return value;
+}
+/** Une condition simple dont la valeur est rendue au type de la question. */
+function coerceLeaf(cond: MethodRuleCondition, defs: ReadonlyMap<string, FieldDef>): MethodRuleCondition {
+  if ('value' in cond && 'field' in cond && cond.op !== 'at_least') return { ...cond, value: coerceAnswer(defs.get(cond.field), cond.value) } as MethodRuleCondition;
+  if (cond.op === 'in') return { ...cond, values: cond.values.map((v) => coerceAnswer(defs.get(cond.field), v)) } as MethodRuleCondition;
+  return cond;
 }
 
 /** Une condition de règle sur un état du projet. Lève `Unevaluable` quand elle ne peut pas se juger (question ou point disparus, choix absent). */
@@ -446,9 +474,11 @@ function holds(cond: MethodRuleCondition, at: { fields: FieldValues; states: Sta
     }
     default: {
       for (const field of conditionReads(cond).fields) {
-        if (field !== 'title' && !env.defs.has(field)) throw new Unevaluable(`La question « ${field} » n’existe plus dans la méthode.`);
+        if (field === 'title') {
+          if (env.title === undefined) throw new Unevaluable('Le titre du projet n’est pas connu : la règle de la méthode qui le lit ne peut pas être évaluée.');
+        } else if (!env.defs.has(field)) throw new Unevaluable(`La question « ${field} » n’existe plus dans la méthode.`);
       }
-      return evaluateCondition(cond as never, { title: '', state: null, fields: at.fields, category: null }).ok;
+      return evaluateCondition(coerceLeaf(cond, env.defs) as never, { title: env.title ?? '', state: null, fields: at.fields, category: null }).ok;
     }
   }
 }
@@ -473,6 +503,7 @@ interface Accumulator {
   includeBy: RuleCause[];
   excludeBy: RuleCause[];
   sinces: (string | null)[];
+  includeSinces: (string | null)[];
 }
 
 /**
@@ -488,10 +519,19 @@ export function foldEffects(a: Pick<Accumulator, 'requiredBy' | 'optionalBy' | '
   return { required, applies, requiredConflict, contradiction: requiredConflict || includeConflict };
 }
 
+/** La règle et l'élément qu'elle vise existaient-ils dans cette version de la méthode ? */
+function existedIn(model: MethodModel, rule: ConditionalRule, target: { kind: RuleTargetKind; id: string }): boolean {
+  if (!model.conditionalRules.some((r) => r.id === rule.id)) return false;
+  if (target.kind === 'deliverable') return model.deliverables.some((d) => d.id === target.id);
+  if (target.kind === 'meeting') return model.expectedMeetings.some((m) => m.id === target.id);
+  if (target.kind === 'projectField') return model.definition.projectFields.some((f) => f.key === target.id);
+  return pointIndex(model).byId.has(target.id);
+}
+
 /** Résout les règles de la méthode sur l'état courant du projet. Pure, en lecture : n'écrit rien (critère 4). */
 export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResolution {
   const index = pointIndex(model);
-  const env: RuleEnv = { defs: new Map(ctx.fieldDefs.map((f) => [f.key, f])), index };
+  const env: RuleEnv = { defs: new Map(ctx.fieldDefs.map((f) => [f.key, f])), index, title: ctx.title };
   const states = latestStates(ctx.decisions, index);
   const now = { fields: ctx.fields, states };
   const unevaluable: UnevaluableRule[] = [];
@@ -518,6 +558,18 @@ export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResoluti
     }
   };
 
+  /** Instant où la règle ou l'élément visé est apparu par un changement de version de la méthode du projet ; `null` : présent depuis toujours. */
+  const introducedAt = (rule: ConditionalRule, target: { kind: RuleTargetKind; id: string }): string | null => {
+    const changes = ctx.versionChanges ?? [];
+    for (let i = changes.length - 1; i >= 0; i--) {
+      const previous = changes[i]!.previous;
+      if (previous === null || !existedIn(previous, rule, target)) return changes[i]!.at;
+    }
+    return null;
+  };
+  /** La date la plus récente entre l'historique des réponses et l'apparition par changement de version. */
+  const later = (a: string | null, b: string | null): string | null => (a === null ? b : b === null ? a : a > b ? a : b);
+
   for (const rule of model.conditionalRules) {
     let fires: boolean;
     try {
@@ -537,12 +589,18 @@ export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResoluti
       if (kind === 'point' && readPoints.has(id)) continue;
       const key = `${kind}:${id}`;
       let a = acc.get(key);
-      if (!a) acc.set(key, (a = { requiredBy: [], optionalBy: [], includeBy: [], excludeBy: [], sinces: [] }));
-      if (effect.do === 'require') {
-        a.requiredBy.push(cause);
-        a.sinces.push((since ??= sinceOf(rule)));
+      if (!a) acc.set(key, (a = { requiredBy: [], optionalBy: [], includeBy: [], excludeBy: [], sinces: [], includeSinces: [] }));
+      if (effect.do === 'require' || effect.do === 'include') {
+        since ??= sinceOf(rule);
+        const born = later(since, introducedAt(rule, effect.target));
+        if (effect.do === 'require') {
+          a.requiredBy.push(cause);
+          a.sinces.push(born);
+        } else {
+          a.includeBy.push(cause);
+          a.includeSinces.push(born);
+        }
       } else if (effect.do === 'make_optional') a.optionalBy.push(cause);
-      else if (effect.do === 'include') a.includeBy.push(cause);
       else a.excludeBy.push(cause);
     }
   }
@@ -553,8 +611,10 @@ export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResoluti
     const [kind, ...rest] = key.split(':') as [RuleTargetKind, ...string[]];
     const id = rest.join(':');
     const { required, applies, requiredConflict, contradiction } = foldEffects(a);
-    const since = a.sinces.length === 0 || a.sinces.some((s) => s === null) ? null : a.sinces.reduce((min, s) => (s! < min! ? s : min))!;
-    resolved.set(key, { applies, required, since, requiredBy: a.requiredBy, optionalBy: a.optionalBy, contradiction });
+    const earliest = (list: (string | null)[]): string | null => (list.length === 0 || list.some((s) => s === null) ? null : list.reduce((min, s) => (s! < min! ? s : min))!);
+    const since = earliest(a.sinces);
+    const appliesSince = earliest(a.includeSinces);
+    resolved.set(key, { applies, required, since, appliesSince, requiredBy: a.requiredBy, optionalBy: a.optionalBy, contradiction });
     if (contradiction) {
       const involved = new Set([...a.requiredBy, ...a.optionalBy, ...a.includeBy, ...a.excludeBy].map((c) => c.ruleId));
       const names = model.conditionalRules.filter((r) => involved.has(r.id)).map((r) => r.label ?? 'sans nom');
@@ -607,18 +667,26 @@ function effectiveObligation(
   // Née après coup (Q-RETROACTIF) : elle devient obligatoire ALORS que son point de contrôle d'origine était déjà décidé. Le passé est gardé,
   // rien n'est rouvert ; elle s'ajoute au prochain point.
   let late = false;
-  const bornLater = res.required === true && !(baseApplies && baseRequired);
-  if (bornLater && res.since !== null) {
+  // Obligatoire par une règle qui la rend obligatoire, ou parce qu'une règle ajoute un élément obligatoire qui ne s'appliquait pas d'office.
+  const byRequire = res.required === true && !(baseApplies && baseRequired);
+  const byInclude = res.applies === true && !baseApplies && required;
+  let since: string | null = res.since;
+  if (byInclude) since = byRequire && res.since !== null && res.appliesSince !== null ? (res.since > res.appliesSince ? res.since : res.appliesSince) : res.appliesSince;
+  if ((byRequire || byInclude) && since !== null) {
     const decided = rules.decidedAt(checkpoint);
-    if (decided !== null && decided < res.since) {
+    if (decided !== null && decided < since) {
       checkpoint = rules.nextCheckpoint(model);
       late = true;
     }
   }
-  return { required, checkpoint, rule: { requiredBy: res.requiredBy, optionalBy: res.optionalBy, since: res.since, late, contradiction: res.contradiction } };
+  return { required, checkpoint, rule: { requiredBy: res.requiredBy, optionalBy: res.optionalBy, since, late, contradiction: res.contradiction } };
 }
 
 /** « (manquant, devenu obligatoire le ‹date›) » pour une obligation née après coup ; rien sinon. */
 function lateWords(rule: ObligationRule | undefined, missing: string, became: string): string {
-  return rule?.late && rule.since ? ` (${missing}, ${became} obligatoire le ${formatDateFr(rule.since.slice(0, 10))})` : '';
+  if (!rule?.late || !rule.since) return '';
+  const when = new Date(rule.since);
+  // Le jour local de la personne (et non le jour UTC de l'instant).
+  const dayText = Number.isNaN(when.getTime()) ? rule.since.slice(0, 10) : toIsoDate(when);
+  return isIsoDate(dayText) ? ` (${missing}, ${became} obligatoire le ${formatDateFr(dayText)})` : '';
 }
