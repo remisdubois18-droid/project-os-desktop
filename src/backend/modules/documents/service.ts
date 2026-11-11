@@ -1241,6 +1241,8 @@ export class DocumentService {
       if (this.templateVersions(t.id).some((v) => v.status === 'published')) {
         throw new PosError('CONFLICT', 'Ce modèle a déjà des versions publiées pour une autre association : copiez-le pour l’associer à une autre méthode (l’original et ses documents restent inchangés).');
       }
+      // Revue g36 : un lien n'est valable que pour la méthode et la sorte du modèle ; changer son rattachement le retire.
+      this.s.db.run('DELETE FROM document_template_links WHERE template_id = ?', t.id);
       this.s.db.run('UPDATE document_templates SET method_key = ?, type_key = ? WHERE id = ?', p.methodKey, p.typeKey, t.id);
       this.touchTemplate(t.id);
       this.record(null, TEMPLATE_ENTITY, t.id, 'template_associated', `Modèle « ${t.name} » associé à la méthode ${p.methodKey} (${typeLabel})`, { methodKey: p.methodKey, typeKey: p.typeKey });
@@ -1256,6 +1258,7 @@ export class DocumentService {
       if (this.templateVersions(t.id).some((v) => v.status === 'published')) {
         throw new PosError('CONFLICT', 'Ce modèle a des versions publiées (des documents peuvent en dépendre) : copiez-le sans rattachement ; l’original reste inchangé.');
       }
+      this.s.db.run('DELETE FROM document_template_links WHERE template_id = ?', t.id);
       this.s.db.run(`UPDATE document_templates SET method_key = '', type_key = '' WHERE id = ?`, t.id);
       this.touchTemplate(t.id);
       this.record(null, TEMPLATE_ENTITY, t.id, 'template_dissociated', `Modèle « ${t.name} » dissocié de la méthode ${t.method_key} (conservé sans rattachement)`, { methodKey: t.method_key, typeKey: t.type_key });
@@ -1412,7 +1415,11 @@ export class DocumentService {
       const t = this.templateRow(v.template_id);
       this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
       const remaining = this.templateVersions(t.id).length;
-      if (remaining === 0) this.s.db.run('DELETE FROM document_templates WHERE id = ?', t.id);
+      if (remaining === 0) {
+        // Revue g36 : le lien à un document attendu suit le modèle abandonné (le modèle n'existe plus).
+        this.s.db.run('DELETE FROM document_template_links WHERE template_id = ?', t.id);
+        this.s.db.run('DELETE FROM document_templates WHERE id = ?', t.id);
+      }
       else this.touchTemplate(t.id);
       this.record(null, TEMPLATE_ENTITY, t.id, 'template_draft_discarded', remaining === 0 ? `Modèle « ${t.name} » abandonné avant publication` : `Modèle « ${t.name} » : brouillon v${v.version} abandonné`, {
         version: Number(v.version),

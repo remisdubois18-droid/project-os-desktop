@@ -80,7 +80,7 @@ export function exportPack(
         note: record.releaseNote ?? '',
         appliesTo: record.appliesTo ?? '',
         publishedAt: record.publishedAt,
-        dependencies: record.definition.formatVersion === 2 ? templateDependencies(s, record.key) : [],
+        dependencies: record.definition.formatVersion === 2 ? templateDependencies(s, record.key, record.definition) : [],
       },
     },
     checksumOf,
@@ -149,13 +149,15 @@ function readPackFile(path: string): ParsedPack {
  * sans `deliverable` de SM-18 : le modèle publié en dernier fait foi (puis l'identifiant du modèle : ordre total). Sans lien, l'export
  * reste identique à celui de SM-18.
  */
-function templateDependencies(s: WorkspaceSession, key: string): PackDependency[] {
+function templateDependencies(s: WorkspaceSession, key: string, definition: MethodDefinition): PackDependency[] {
   const latest = latestByTemplate(publishedTemplates(s, key));
   const out: PackDependency[] = [];
   const linkedTypes = new Set<string>();
+  // Revue g36 : seuls comptent les liens vers un document attendu de la version exportée, de la même sorte (règle de l'import).
+  const expected = new Map((definition.deliverables ?? []).map((d) => [d.id, d.typeKey]));
   for (const link of templateLinks(s, key)) {
     const t = latest.get(link.templateId);
-    if (!t) continue;
+    if (!t || expected.get(link.deliverableId) !== t.typeKey) continue;
     out.push({ kind: 'document_template', typeKey: t.typeKey, sha256: t.sha256, deliverable: link.deliverableId });
     linkedTypes.add(t.typeKey);
   }
