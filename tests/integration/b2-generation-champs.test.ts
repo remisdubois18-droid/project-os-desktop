@@ -132,8 +132,8 @@ describe('marche à suivre affichée par le panneau des champs (gestes exécuté
     await app.call('methods.publish', { key: copy.key, version: copy.version });
     // « Passer les projets à la copie » (projects.migrate avec toKey).
     await app.call('projects.migrate', { id: simple.id, rev: simple.rev, toVersion: copy.version, toKey: copy.key });
-    // Le modèle reste lié à la méthode d’origine : la génération est refusée.
-    await expect(app.call('documents.generate', { projectId: simple.id, templateId: original.id, title: 'Ancien', fields: { redacteur: 'Camille' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // SM-19 (ARB-E-06) : le modèle de la méthode d’origine sert le projet passé à la copie (assertion d’avant : génération refusée).
+    await expect(app.call('documents.generate', { projectId: simple.id, templateId: original.id, title: 'Ancien', fields: { redacteur: 'Camille' } })).resolves.toBeDefined();
     // « Copier les modèles vers la copie » : les liens ne sont pas repris, il faut les refaire.
     const moved = await app.call('documents.copyTemplate', { templateId: original.id, name: 'Document simple (copie)', methodKey: copy.key, typeKey: 'document' });
     expect(moved.versions[0]!.bindings).toEqual([]);

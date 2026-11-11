@@ -178,6 +178,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.previewPdf': (p) => previewPdf(d(), ctx.requireSession().service('documents.previews', () => new PreviewStore()), p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
+    'documents.setDeliverableTemplate': (p) => d().setDeliverableTemplate(p),
     'documents.importTemplateVersion': async (p) => {
       await requirePoint(ctx, 'enregistrer une nouvelle version d’un modèle');
       return withImportableSource(p.sourcePath, (sourcePath, c) => d().importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
@@ -364,7 +365,8 @@ export const documentsModule: BackendModule = {
    */
   replication: {
     replicatedTables: ['document_details', 'document_versions', 'document_templates', 'document_template_versions'],
-    stationTables: ['document_working_copies'],
+    // `document_template_links` (SM-19) : lien propre au poste, comme la copie de travail ; réplication du lien : Demande D5 de SM-19.
+    stationTables: ['document_working_copies', 'document_template_links'],
     managedFiles: [
       {
         table: 'document_versions',

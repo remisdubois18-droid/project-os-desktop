@@ -142,26 +142,72 @@ function readPackFile(path: string): ParsedPack {
   return parsePack(text, checksumOf);
 }
 
-/** Modèles de documents publiés de cette méthode dans l'espace, par type : le plus récent de chacun (dépendances de l'enveloppe 2). */
+/**
+ * Dépendances de modèle de l'enveloppe 2 (SM-18, puis SM-19). L'empreinte qui fait foi d'un modèle est celle de sa **dernière version
+ * publiée** (constat 2 de D-196, proposition réversible : la même règle à l'import, `packChecks`). Un document attendu relié à un modèle
+ * publié porte une dépendance `{ typeKey, sha256, deliverable }` ; une sorte qui a un modèle publié mais aucun lien garde la dépendance
+ * sans `deliverable` de SM-18 : le modèle publié en dernier fait foi (puis l'identifiant du modèle : ordre total). Sans lien, l'export
+ * reste identique à celui de SM-18.
+ */
 function templateDependencies(s: WorkspaceSession, key: string): PackDependency[] {
-  const rows = publishedTemplates(s, key);
-  const latest = new Map<string, string>();
-  for (const r of rows) if (!latest.has(r.typeKey)) latest.set(r.typeKey, r.sha256);
-  return [...latest].map(([typeKey, sha256]) => ({ kind: 'document_template' as const, typeKey, sha256 })).sort((a, b) => a.typeKey.localeCompare(b.typeKey));
+  const latest = latestByTemplate(publishedTemplates(s, key));
+  const out: PackDependency[] = [];
+  const linkedTypes = new Set<string>();
+  for (const link of templateLinks(s, key)) {
+    const t = latest.get(link.templateId);
+    if (!t) continue;
+    out.push({ kind: 'document_template', typeKey: t.typeKey, sha256: t.sha256, deliverable: link.deliverableId });
+    linkedTypes.add(t.typeKey);
+  }
+  const byType = new Map<string, PublishedTemplate>();
+  for (const t of latest.values()) {
+    if (linkedTypes.has(t.typeKey)) continue;
+    const best = byType.get(t.typeKey);
+    if (!best || t.publishedAt > best.publishedAt || (t.publishedAt === best.publishedAt && t.templateId > best.templateId)) byType.set(t.typeKey, t);
+  }
+  for (const t of byType.values()) out.push({ kind: 'document_template', typeKey: t.typeKey, sha256: t.sha256 });
+  return out.sort((a, b) => a.typeKey.localeCompare(b.typeKey) || (a.deliverable ?? '').localeCompare(b.deliverable ?? ''));
 }
 
-/** Lecture seule des modèles publiés d'une méthode (le transport d'un modèle est celui du module Documents, SM-19) : plus récent d'abord. */
-function publishedTemplates(s: WorkspaceSession, key: string): { typeKey: string; sha256: string }[] {
+interface PublishedTemplate {
+  templateId: string;
+  typeKey: string;
+  version: number;
+  sha256: string;
+  publishedAt: string;
+}
+
+/** Lecture seule des versions publiées des modèles d'une méthode (le transport d'un modèle est celui du module Documents) : toutes, sans archivés. */
+function publishedTemplates(s: WorkspaceSession, key: string): PublishedTemplate[] {
   try {
-    return s.db.all<{ typeKey: string; sha256: string }>(
-      `SELECT t.type_key AS typeKey, v.sha256 AS sha256
+    return s.db.all<PublishedTemplate>(
+      `SELECT t.id AS templateId, t.type_key AS typeKey, v.version AS version, v.sha256 AS sha256, COALESCE(v.published_at, '') AS publishedAt
          FROM document_templates t JOIN document_template_versions v ON v.template_id = t.id
         WHERE t.method_key = ? AND t.archived_at IS NULL AND v.status = 'published'
-        ORDER BY t.type_key, v.version DESC`,
+        ORDER BY t.type_key, t.id, v.version DESC`,
       key,
     );
   } catch {
     return []; // espace sans module Documents : aucune dépendance
+  }
+}
+
+/** La dernière version publiée de chaque modèle. */
+function latestByTemplate(rows: readonly PublishedTemplate[]): Map<string, PublishedTemplate> {
+  const latest = new Map<string, PublishedTemplate>();
+  for (const r of rows) {
+    const cur = latest.get(r.templateId);
+    if (!cur || r.version > cur.version) latest.set(r.templateId, r);
+  }
+  return latest;
+}
+
+/** Liens modèle ↔ document attendu de cette méthode (module Documents, SM-19) ; aucun lien si le module est absent. */
+function templateLinks(s: WorkspaceSession, key: string): { deliverableId: string; templateId: string }[] {
+  try {
+    return s.db.all<{ deliverableId: string; templateId: string }>('SELECT deliverable_id AS deliverableId, template_id AS templateId FROM document_template_links WHERE method_key = ? ORDER BY deliverable_id', key);
+  } catch {
+    return [];
   }
 }
 
@@ -245,9 +291,11 @@ function packChecks(s: WorkspaceSession, pack: ParsedPack['pack'], def: MethodDe
     pack.dependencies as PackDependency[],
     (typeKey) => {
       const published = templates.filter((t) => t.typeKey === typeKey).map((t) => t.sha256);
-      return published.length === 0 ? null : { published };
+      const latest = [...latestByTemplate(templates.filter((t) => t.typeKey === typeKey)).values()].map((t) => t.sha256);
+      return published.length === 0 ? null : { published, latest };
     },
     (typeKey) => def.objectTypes.find((t) => t.key === typeKey)?.label ?? typeKey,
+    (id) => (def.deliverables ?? []).find((d) => d.id === id)?.typeKey,
   );
   warnings.push(...report.toCheck);
   return { blocking: report.blocking.map((message) => ({ path: 'dependencies', message })), warnings };
