@@ -57,8 +57,7 @@ function variante(): Souple {
   // Rattachés à un point : obligatoires, ils ne comptent que si le point s'applique et arrête le passage ; sinon « non contrôlés ».
   d.expectedMeetings.push({ id: 'reu_revue', label: 'Réunion de revue', phase: 'etude', point: 'pt_revue', obligation: 'required' });
   d.expectedMeetings.push({ id: 'reu_suivi', label: 'Réunion de suivi', phase: 'etude', point: 'pt_suivi', obligation: 'optional' });
-  // Une règle rend obligatoires un document et une réunion d'un point « pour information » : le moteur ne les contrôle pas.
-  d.conditionalRules.push({ id: 'regle_suivi', label: 'Suivi si critique', when: { op: 'eq', field: 'criticite', value: 'critique' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_suivi' } }, { do: 'require', target: { kind: 'meeting', id: 'reu_suivi' } }] });
+  // Un document et une réunion facultatifs d'un point « pour information » : jamais contrôlés, ni par le moteur ni par l'essai. (Intégration g38 : une règle qui les rendrait obligatoires est refusée à l'import depuis SM-24, ARB-I-08.)
   return d;
 }
 
