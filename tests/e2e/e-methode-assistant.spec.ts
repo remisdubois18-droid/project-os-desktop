@@ -70,7 +70,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   await next.click();
   // Page 3 : étapes fixes « avec blocage ».
   await expect(dialog).toContainText('Comment avancent vos actions ?');
-  await dialog.getByLabel('Modèle d’étapes', { exact: true }).selectOption({ label: 'Suivi avec blocage et abandon' });
+  await dialog.getByLabel('Modèle de statuts', { exact: true }).selectOption({ label: 'Suivi avec blocage et abandon' });
   await expect(dialog).toContainText('À faire → En cours → Bloqué → Terminé → Abandonné');
   await shot(page, 'e-methode-04-etapes');
   await next.click();

@@ -23,20 +23,20 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode à jalons');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
-  await page.getByRole('tab', { name: 'Phases' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   await expect(page.locator('#studio-phases')).not.toContainText('ne se modifient pas encore ici');
   for (const label of ['Cadrage', 'Réalisation']) {
-    await page.getByLabel('Libellé de la nouvelle phase').fill(label);
-    await page.getByRole('button', { name: 'Ajouter la phase' }).click();
+    await page.getByLabel('Libellé de la nouvelle étape').fill(label);
+    await page.getByRole('button', { name: 'Ajouter l’étape' }).click();
   }
 
   // Phase 1 : actions attendues ; prérequis « au moins une action terminée », dérogation permise.
   const phase1 = page.locator('#studio-phases-0');
   await phase1.getByRole('group', { name: /Éléments attendus dans la phase 1/ }).getByLabel('Actions').check();
-  await phase1.getByLabel('Libellé (jalon de sortie de la phase 1)').fill('Validation du cadrage');
-  await phase1.getByRole('group', { name: 'Ajouter un prérequis (jalon de sortie de la phase 1)' }).getByRole('button', { name: '+ Au moins N éléments…' }).click();
-  await expect(phase1.getByLabel('Nature du prérequis 1, jalon de sortie de la phase 1')).toHaveValue('min_items');
-  await phase1.getByLabel('Texte affiché du prérequis 1, jalon de sortie de la phase 1').fill('Au moins une action du cadrage est terminée.');
+  await phase1.getByLabel('Libellé (jalon de sortie de l’étape 1)').fill('Validation du cadrage');
+  await phase1.getByRole('group', { name: 'Ajouter un prérequis (jalon de sortie de l’étape 1)' }).getByRole('button', { name: '+ Au moins N éléments…' }).click();
+  await expect(phase1.getByLabel('Nature du prérequis 1, jalon de sortie de l’étape 1')).toHaveValue('min_items');
+  await phase1.getByLabel('Texte affiché du prérequis 1, jalon de sortie de l’étape 1').fill('Au moins une action du cadrage est terminée.');
   await phase1.getByLabel(/Exception justifiée permise/).check();
 
   // Jalon de clôture : « tous les éléments » sur les décisions. Exiger « En cours » est impossible (les décisions de la
@@ -55,8 +55,8 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await expect(validation).not.toContainText('aucune erreur bloquante');
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.locator('.studio-finding-warning')).toContainText('« Aucune décision ne reste à instruire. » (jalon de clôture) ne peut jamais être rempli');
-  await expect(page.locator('.studio-finding-warning')).toContainText('aucun état de catégorie « En cours »');
-  await page.getByRole('tab', { name: 'Phases' }).click();
+  await expect(page.locator('.studio-finding-warning')).toContainText('aucun statut de catégorie « En cours »');
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   await closure.getByLabel('Opérateur de la condition 1').selectOption('neq');
   await closure.getByLabel('Valeur de la condition 1').selectOption({ label: 'À faire' });
   await page.getByRole('tab', { name: 'Simulation' }).click();
@@ -69,7 +69,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await expect(dialog).toBeHidden();
   const viewer = page.locator('#sv-phases').locator('..');
   await expect(viewer).toContainText('Éléments attendus : Actions');
-  await expect(viewer).toContainText('« Au moins une action du cadrage est terminée. » — Au moins 1 élément(s) (Actions) de la phase tels que Catégorie d’état est égal à « Terminé »');
+  await expect(viewer).toContainText('« Au moins une action du cadrage est terminée. » — Au moins 1 élément(s) (Actions) de l’étape tels que Catégorie d’état est égal à « Terminé »');
   await expect(viewer).toContainText('exception justifiée permise');
   await expect(viewer).toContainText('« Aucune décision ne reste à instruire. » — Tous les éléments (Décisions) du projet : Catégorie d’état est différent de « À faire »');
 
@@ -84,7 +84,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await dialog.getByLabel('Titre').fill('Rédiger la note de cadrage');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await expect(page.locator('.check-ko').first()).toContainText('Au moins une action du cadrage est terminée.');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await expect(dialog.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
@@ -92,7 +92,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await dialog.getByRole('radio', { name: 'Refusé' }).check();
   await dialog.getByLabel('Motif du refus').fill('Note de cadrage à terminer');
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
-  const stepper = page.getByRole('list', { name: 'Phases du projet' });
+  const stepper = page.getByRole('list', { name: 'Étapes du projet' });
   await expect(stepper.locator('[aria-current="step"]')).toContainText('Cadrage');
 
   // L'action est terminée : le prérequis est rempli, validation, passage en réalisation.
@@ -100,7 +100,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await page.getByRole('button', { name: 'Rédiger la note de cadrage' }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await expect(page.locator('.check-ok').first()).toContainText('Au moins une action du cadrage est terminée.');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();

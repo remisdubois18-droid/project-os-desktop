@@ -261,7 +261,7 @@ describe('PIL-V : voir tout ce que cela reprend', () => {
 
   it('décideur attendu du jalon (rôle de projet, information seulement) sans le droit de décider : refusé', async () => {
     const { app } = await setup();
-    const method: MethodDefinition = { ...structuredClone(phasesMethod), key: 'exemple.pilv', version: '1.0.0', name: 'Phases (essai PIL-V)', projectRoles: [{ key: 'sponsor', label: 'Sponsor' }] };
+    const method: MethodDefinition = { ...structuredClone(phasesMethod), key: 'exemple.pilv', version: '1.0.0', name: 'Étapes (essai PIL-V)', projectRoles: [{ key: 'sponsor', label: 'Sponsor' }] };
     method.phases[0] = { ...method.phases[0]!, exit: { ...method.phases[0]!.exit!, deciderRole: 'sponsor' } };
     await app.call('methods.importDefinition', { definition: method });
     const project = await app.call('projects.create', { name: 'Voirie', methodKey: method.key, methodVersion: method.version });

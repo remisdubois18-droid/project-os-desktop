@@ -7,17 +7,17 @@ import { isoToday, launch, sandbox, shot } from './app';
 test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule puis réouverture', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Phases');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Phases'));
+  await page.getByLabel('Nom de l’espace').fill('Étapes');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Étapes'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
-  await expect(page.getByText('Phases : Cadrage → Réalisation → Clôture')).toBeVisible();
+  await expect(page.getByText('Étapes : Cadrage → Réalisation → Clôture')).toBeVisible();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Déploiement messagerie');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
 
-  const stepper = page.getByRole('list', { name: 'Phases du projet' });
+  const stepper = page.getByRole('list', { name: 'Étapes du projet' });
   await expect(stepper.locator('[aria-current="step"]')).toContainText('Cadrage');
   await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('Validation du cadrage');
 
@@ -31,7 +31,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await expect(page.locator('tr[data-item-ref="L-1"]')).toContainText('Cadrage');
 
   // Planning des jalons (F-3) : date prévue dépassée → signalée au tableau de bord.
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   const planned = page.getByLabel('Date prévue du jalon « Validation du cadrage »');
   await planned.fill(addDays(isoToday(), -3));
   await planned.press('Enter');
@@ -40,7 +40,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('date dépassée');
 
   // Jalon non satisfait : prérequis expliqués, seuls refus et dérogation possibles ; refus motivé.
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await expect(page.locator('.check-ko').first()).toContainText('Au moins un livrable du cadrage est validé.');
   await expect(page.locator('.check-failing')).toContainText('L-1');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
@@ -76,7 +76,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
-  await expect(page.getByText('Toutes les phases sont passées')).toBeVisible();
+  await expect(page.getByText('Toutes les étapes sont passées')).toBeVisible();
 
   // Clôture : l'action ouverte bloque ; on la termine puis on clôture avec un bilan.
   await page.getByRole('tab', { name: 'Fiche projet' }).click();
@@ -98,7 +98,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Clôturés' }).click();
   await page.locator('.project-card', { hasText: 'Déploiement messagerie' }).click();
-  await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('.phase-passed')).toHaveCount(3);
+  await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('.phase-passed')).toHaveCount(3);
   await page.getByRole('tab', { name: 'Fiche projet' }).click();
   await expect(page.locator('.closure-panel .decision-history')).toContainText('Messagerie migrée');
   await page.getByRole('button', { name: 'Rouvrir le projet…' }).click();

@@ -92,9 +92,9 @@ describe('colonnes affichées : lues du tableau, jamais des étapes de la métho
 
 describe('étape d’une carte : du texte, jamais un bouton', () => {
   const labels = { a_faire: 'À faire', en_cours: 'En cours' };
-  it('stepMention : « Étape « X » » pour une carte à étapes, rien pour une carte sans étape ou inconnue', () => {
-    expect(stepMention({ state: 'en_cours' }, labels)).toBe('Étape « En cours »');
-    expect(stepMention({ state: 'inconnue' }, labels)).toBe('Étape « inconnue »');
+  it('stepMention : « Statut « X » » pour une carte à étapes, rien pour une carte sans étape ou inconnue', () => {
+    expect(stepMention({ state: 'en_cours' }, labels)).toBe('Statut « En cours »');
+    expect(stepMention({ state: 'inconnue' }, labels)).toBe('Statut « inconnue »');
     expect(stepMention({ state: null }, labels)).toBeNull();
   });
   const props = (state: string | null) => ({
@@ -115,7 +115,7 @@ describe('étape d’une carte : du texte, jamais un bouton', () => {
   it('la carte à étapes montre son étape en texte, liée à la carte, sans « Exception justifiée… » ni bouton d’étape', () => {
     const html = renderToStaticMarkup(createElement(KanbanCard, props('en_cours')));
     expect(html).toContain('data-testid="kanban-card-step"');
-    expect(html).toContain('Étape « En cours »');
+    expect(html).toContain('Statut « En cours »');
     expect(html).toMatch(/aria-describedby="kanban-step-7"/);
     expect(html).toContain('id="kanban-step-7"');
     expect(html).not.toContain('kanban-derogate');
@@ -145,14 +145,14 @@ describe('ligne du tableau et « Pourquoi ? »', () => {
     const open = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, defaultWhyOpen: true }));
     expect(open).toContain('aria-expanded="true"');
     const why = text(open);
-    expect(why).toContain('déplacer une carte ne change ni son étape, ni l’avancement du projet, ni le tableau de bord, ni les rappels');
+    expect(why).toContain('déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels');
     expect(why).toContain('ouvrez-la et utilisez le volet « Statut »');
     noInternal(open);
   });
   it('cartes sans étapes : la même ligne, la phrase de D1B pour « Pourquoi ? » (sans dire que le tableau de bord les compte)', () => {
     const open = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: false, defaultWhyOpen: true }));
     expect(text(open)).toContain('Vos colonnes : à votre idée.');
-    expect(text(open)).toContain('Votre méthode (« Méthode simple ») ne fixe pas d’étapes pour ces cartes');
+    expect(text(open)).toContain('Votre méthode (« Méthode simple ») ne fixe pas de statuts pour ces cartes');
     expect(text(open)).not.toMatch(/tableau de bord (les )?compte/);
     noInternal(open);
   });
@@ -205,9 +205,9 @@ describe('fenêtre « Colonnes » : colonnes libres, sans Masquer ni Regrouper',
 
 describe('invitations d’un tableau sans colonne', () => {
   const add = (extra: Record<string, unknown>) => render(createElement(KanbanAddColumn, { projectId: 'p', viewKey: 'kanban', columns: [], provisional: true, stepNames: null, ...extra }));
-  it('cartes à étapes (au plus 10) : « Commencer avec les étapes de la méthode » et « Commencer avec À faire, En cours, Fait »', () => {
+  it('cartes à étapes (au plus 10) : « Commencer avec les statuts de la méthode » et « Commencer avec À faire, En cours, Fait »', () => {
     const html = add({ stepNames: ['À faire', 'En cours', 'Terminée'] });
-    expect(html).toContain('Commencer avec les étapes de la méthode');
+    expect(html).toContain('Commencer avec les statuts de la méthode');
     expect(html).toContain('Commencer avec À faire, En cours, Fait');
     expect(html).toContain('data-testid="kanban-start-steps"');
     expect(html).toContain('data-testid="kanban-start-columns"');
@@ -215,7 +215,7 @@ describe('invitations d’un tableau sans colonne', () => {
   });
   it('cartes sans étapes : seulement « Commencer avec À faire, En cours, Fait »', () => {
     const html = add({});
-    expect(html).not.toContain('Commencer avec les étapes de la méthode');
+    expect(html).not.toContain('Commencer avec les statuts de la méthode');
     expect(html).toContain('Commencer avec À faire, En cours, Fait');
   });
   it('quand le tableau a des colonnes, aucune invitation', () => {
@@ -317,7 +317,7 @@ describe('textes : aucun mot interne, aucune promesse devenue fausse', () => {
   it('aide du sujet « Kanban » : colonnes à soi, outil facultatif, l’étape se change en ouvrant la carte', () => {
     const kanban = FUNCTION_TOPICS.find((t) => t.id === 'kanban')!;
     expect(kanban.text).toContain('Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez.');
-    expect(kanban.text).toContain('C’est un outil facultatif : déplacer une carte ne change ni son étape ni l’avancement du projet. Pour changer l’étape d’une carte, ouvrez-la.');
+    expect(kanban.text).toContain('C’est un outil facultatif : déplacer une carte ne change ni son statut ni l’avancement du projet. Pour changer le statut d’une carte, ouvrez-la.');
     expect(kanban.text).not.toMatch(/tableau libre|celles de la méthode|quand la méthode n’en fixe pas/);
   });
 });

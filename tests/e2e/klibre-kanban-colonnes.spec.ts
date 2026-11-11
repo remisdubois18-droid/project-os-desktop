@@ -99,7 +99,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await expect(page.locator('.kanban-card')).toHaveCount(3);
   // Colonnes de départ créées avec le projet : une par étape, aux noms de la méthode, étape de chaque carte en texte.
   await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
-  for (const ref of ['A-1', 'A-2', 'A-3']) await expect(step(page, ref)).toHaveText('Étape « À faire »');
+  for (const ref of ['A-1', 'A-2', 'A-3']) await expect(step(page, ref)).toHaveText('Statut « À faire »');
   const t0 = await readout(page);
   expect(t0.retards).toContain('A-1');
   expect(t0.avancement).toContain('0 terminé sur 3');
@@ -146,7 +146,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await expect(live(page)).toHaveText('A-1 est maintenant en position 1 sur 1 dans « Je m’en occupe ».');
   expect(await api(page, 'items.get', { id: a1.id })).toMatchObject({ state: before.state, rev: before.rev });
   expect((await api<{ action: string }[]>(page, 'history.list', { entityId: a1.id })).filter((e) => e.action === 'transitioned')).toHaveLength(0);
-  await expect(step(page, 'A-1')).toHaveText('Étape « À faire »');
+  await expect(step(page, 'A-1')).toHaveText('Statut « À faire »');
   expect(await readout(page)).toEqual(t0);
 
   // 3. Déposer A-1 dans une colonne nommée « Terminée » : sa fiche affiche toujours son étape d'avant, rien d'autre ne change.
@@ -166,7 +166,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect.poll(() => cardsIn(page, 'Terminée')).toEqual(['A-1']);
-  await expect(step(page, 'A-1')).toHaveText('Étape « En cours »');
+  await expect(step(page, 'A-1')).toHaveText('Statut « En cours »');
   await expect(page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open')).toHaveAttribute('aria-describedby', `kanban-step-${a1.id}`);
 
   // 5. Alt + → : colonne voisine, étape inchangée, focus gardé, annonce lue.
@@ -179,7 +179,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await expect(open).toBeFocused();
   await expect(live(page)).toHaveText('A-3 est maintenant en position 1 sur 1 dans « Je m’en occupe ».');
   expect(await api(page, 'items.get', { id: a3.id })).toMatchObject({ state: a3Before.state, rev: a3Before.rev });
-  await expect(step(page, 'A-3')).toHaveText('Étape « À faire »');
+  await expect(step(page, 'A-3')).toHaveText('Statut « À faire »');
   void a2;
 
   // 6. Ajout rapide au bas de « Revue » et de « Je m’en occupe » : cartes créées à l'étape de départ de leur type, rangées dans la colonne.
@@ -193,7 +193,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   const created = (await api<{ title: string; state: string; ref: string }[]>(page, 'items.list', { projectId })).filter((i) => i.title.startsWith('Rapide '));
   expect(created).toHaveLength(2);
   for (const c of created) expect(c.state).toBe('a_faire');
-  await expect(step(page, created.find((c) => c.title === 'Rapide Je m’en occupe')!.ref)).toHaveText('Étape « À faire »');
+  await expect(step(page, created.find((c) => c.title === 'Rapide Je m’en occupe')!.ref)).toHaveText('Statut « À faire »');
   // Rien dans la liste des projets ni le portefeuille n'a lu une colonne : le retard de A-1 est toujours compté (étape « En cours », échéance passée).
   expect((await readout(page)).retards).toContain('A-1');
   await app.close();
@@ -267,7 +267,7 @@ test('clavier seul : les commandes de colonne ont une voie sans glisser, avec le
   await app.close();
 });
 
-test('« Commencer avec les étapes de la méthode » : un tableau à étapes sans colonne reçoit une colonne par étape, le focus va à la première, les cartes gardent leur étape', async () => {
+test('« Commencer avec les statuts de la méthode » : un tableau à étapes sans colonne reçoit une colonne par étape, le focus va à la première, les cartes gardent leur étape', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet sans colonne');
@@ -285,14 +285,14 @@ test('« Commencer avec les étapes de la méthode » : un tableau à étapes sa
   await expect(page.getByTestId('kanban-add-column')).toContainText('Ce tableau n’a pas encore de colonnes.');
   await expect(page.locator('.kanban-col')).toHaveCount(1);
   await expect(page.locator('.kanban-col[data-column-id=""] .kanban-card')).toHaveCount(2);
-  await expect(page.getByTestId('kanban-start-steps')).toHaveText('Commencer avec les étapes de la méthode');
+  await expect(page.getByTestId('kanban-start-steps')).toHaveText('Commencer avec les statuts de la méthode');
   await expect(page.getByTestId('kanban-start-columns')).toHaveText('Commencer avec À faire, En cours, Fait');
   await shot(page, 'klibre-commencer-avec-les-etapes');
   await page.getByTestId('kanban-start-steps').dblclick();
   await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']); // un seul appel : cinq colonnes, pas dix
   await expect(page.locator('.kanban-col').first().locator('.kanban-add')).toBeFocused();
   await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['A-1', 'A-2']);
-  for (const ref of ['A-1', 'A-2']) await expect(step(page, ref)).toHaveText('Étape « À faire »');
+  for (const ref of ['A-1', 'A-2']) await expect(step(page, ref)).toHaveText('Statut « À faire »');
   const history = await api<{ action: string }[]>(page, 'history.list', { projectId, limit: 200 });
   expect(history.filter((e) => e.action === 'board.columnsAdded')).toHaveLength(1);
   await app.close();

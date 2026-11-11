@@ -44,7 +44,7 @@ des **exemples non validés**, que vous pouvez modifier ou ignorer.
 | 2 | [Espace de travail et sauvegarde](02-espace-sauvegarde.md) | UC-02, UC-03 |
 | 3 | [Méthodes et Studio](03-methodes-studio.md) | UC-07 à UC-14 |
 | 4 | [Projets, actions et vues](04-projets-vues.md) | UC-05, UC-08, UC-15, UC-16 |
-| 5 | [Phases, jalons, changements et clôture](05-phases-jalons.md) | UC-09, UC-19, UC-20, UC-22 |
+| 5 | [Étapes, jalons, changements et clôture](05-phases-jalons.md) | UC-09, UC-19, UC-20, UC-22 |
 | 6 | [Risques et budget](06-risques-budget.md) | UC-17, UC-18 |
 | 7 | [Portefeuille](07-portefeuille.md) | UC-21 |
 | 8 | [Documents et modèles](08-documents-modeles.md) | UC-23 à UC-28 |

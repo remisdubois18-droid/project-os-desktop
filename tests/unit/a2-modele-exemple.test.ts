@@ -16,7 +16,7 @@ const docType = (def: MethodDefinition) => findType(def, 'document')!;
 
 describe.each([
   ['simple 1.6.0', simpleMethod_1_6_0],
-  ['par phases 1.3.0', phasesMethod_1_3_0],
+  ['par étapes 1.3.0', phasesMethod_1_3_0],
 ])('%s', (_name, def) => {
   const r = exampleModelBindings(def, docType(def));
 

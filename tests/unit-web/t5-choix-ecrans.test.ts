@@ -95,7 +95,7 @@ describe('fenêtres « Déplacer vers… » et « Étiqueter… »', () => {
     const out = html(createElement(ChooseMoveDialog, { count: 3, destinations, busy: false, addedTo: () => 3, onConfirm: noop, onClose: noop }));
     expect(out).toContain('Déplacer les cartes choisies');
     expect(out).toContain('Colonne d’arrivée');
-    expect(out).toContain('Elles gardent leur étape.');
+    expect(out).toContain('Elles gardent leur statut.');
     expect(out).toContain('La colonne « À faire » aura 7 cartes pour une limite de 5 : le déplacement reste possible.');
     expect(out).toContain('>Déplacer les cartes<');
     expect(html(createElement(ChooseMoveDialog, { count: 1, destinations: [], busy: false, addedTo: () => 0, onConfirm: noop, onClose: noop }))).toContain('Aucune colonne d’arrivée n’est disponible.');

@@ -86,7 +86,7 @@ describe('créer une carte depuis un modèle', () => {
     expect(seen).not.toContain('label.attach');
   });
 
-  it('type à étapes : la carte commence à l’étape de départ de son type ; type retiré de la méthode entre-temps : rien n’est créé, la raison est dite', async () => {
+  it('type à étapes : la carte commence au statut de départ de son type ; type retiré de la méthode entre-temps : rien n’est créé, la raison est dite', async () => {
     m = await montage();
     const { app, libre } = m;
     const fixe = await app.call('projects.create', { name: 'À étapes', methodKey: 'builtin.simple' });

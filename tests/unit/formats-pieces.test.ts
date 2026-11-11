@@ -66,7 +66,7 @@ describe('lecteurs : chaque déclaration a son lecteur (et ses extensions)', () 
 
 describe('texte des formats importés comme pièce', () => {
   it('XML Word 2003 : paragraphes, tabulation, saut de ligne, cellule (formats:wordxml:import, formats:wordxml:preview)', () => {
-    expect(read(c('compte-rendu.xml'))).toEqual(['Compte rendu — comité', 'Décision :\tvalider la phase\nsuite', 'Cellule A']);
+    expect(read(c('compte-rendu.xml'))).toEqual(['Compte rendu — comité', 'Décision :\tvalider l’étape\nsuite', 'Cellule A']);
     const other = join(dir, 'autre.xml');
     writeFileSync(other, '<?xml version="1.0"?><racine><w:p xmlns:w="x"/></racine>');
     expect(errorOf(() => read(other))).toMatchObject({ code: 'VALIDATION', message: 'Ce fichier n’est pas un document XML Word 2003 (.xml) exploitable.', details: { detail: expect.stringContaining('racine « racine »') } });
@@ -81,7 +81,7 @@ describe('texte des formats importés comme pièce', () => {
       '',
       'Bonjour,',
       '',
-      'Le comité a validé la phase 2.',
+      'Le comité a validé l’étape 2.',
       '',
       'Pièces jointes (jamais ouvertes) : compte-rendu.pdf (application/pdf, 15 octets)',
     ]);
@@ -96,7 +96,7 @@ describe('texte des formats importés comme pièce', () => {
       '',
       'Bonjour,',
       '',
-      'Le comité a validé la phase 2.',
+      'Le comité a validé l’étape 2.',
       '',
       'Pièces jointes (jamais ouvertes) : compte-rendu.pdf (application/pdf, 15 octets)',
     ]);

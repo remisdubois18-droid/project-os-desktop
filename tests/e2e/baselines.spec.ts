@@ -29,7 +29,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(dialog).toBeHidden();
 
   // Jalon de sortie du cadrage planifié : sa date prévue est capturée avec la référence (écart EC-27).
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   const milestone = page.getByLabel('Date prévue du jalon « Validation du cadrage »');
   await milestone.fill('2027-01-15');
   await milestone.press('Enter');
@@ -75,7 +75,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await dialog.getByLabel('Échéance').fill('2027-03-15');
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await milestone.fill('2027-01-29');
   await milestone.press('Enter');
   await expect(page.getByText('jalon le 29/01/2027')).toBeVisible();

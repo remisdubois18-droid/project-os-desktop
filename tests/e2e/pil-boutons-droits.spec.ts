@@ -74,7 +74,7 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
 
   // Olga (Observatrice) : tout se consulte, rien ne s'écrit ; une note à la place des boutons.
   await as(olga.id, 'Olga');
-  await open('Travaux', 'Phases et jalons');
+  await open('Travaux', 'Étapes et jalons');
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de le décider' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toHaveCount(0);
   await expect(page.getByLabel(/^Date prévue du jalon/)).toHaveCount(0);
@@ -92,7 +92,7 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
 
   // Dana (Valideuse) : décide le jalon, sans changer sa date ; sur le projet clôturé, ni réouverture ni archivage.
   await as(dana.id, 'Dana');
-  await open('Travaux', 'Phases et jalons');
+  await open('Travaux', 'Étapes et jalons');
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toBeVisible();
   await expect(page.getByLabel(/^Date prévue du jalon/)).toHaveCount(0);
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de les modifier' })).toBeVisible();
@@ -108,12 +108,12 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   // Rita (Responsable de Travaux seulement) : tout sur Travaux ; sur Voirie, droit accordé ailleurs = aucun bouton ; capacité
   // partagée (portée espace) en lecture.
   await as(rita.id, 'Rita');
-  await open('Travaux', 'Phases et jalons');
+  await open('Travaux', 'Étapes et jalons');
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toBeVisible();
   await expect(page.getByLabel(/^Date prévue du jalon/).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /^Utiliser la date suggérée/ }).first()).toBeVisible();
   await expect(notes).toHaveCount(0);
-  await open('Voirie', 'Phases et jalons');
+  await open('Voirie', 'Étapes et jalons');
   // Note d'abord (droits lus), puis l'absence du bouton (sinon l'absence ne prouverait rien).
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de le décider' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toHaveCount(0);

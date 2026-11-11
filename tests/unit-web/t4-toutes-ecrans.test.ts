@@ -60,7 +60,7 @@ describe('fenêtre « Déplacer toutes les cartes »', () => {
     expect(out).toContain('Colonne d’arrivée');
     expect(out).toContain('>En cours<');
     expect(out).not.toContain('>À faire<</option>');
-    expect(text(out)).toContain('Les cartes arrivent à la fin de la colonne choisie, dans l’ordre d’avant. Elles gardent leur étape.');
+    expect(text(out)).toContain('Les cartes arrivent à la fin de la colonne choisie, dans l’ordre d’avant. Elles gardent leur statut.');
     expect(out).toContain('>Déplacer les 3 cartes<');
     expect(out).toContain('Déplacer les cartes de « À faire »');
   });

@@ -696,12 +696,12 @@ describe('relance 4 (CH-11, NOUVEAU-J3-1 à J3-3)', () => {
   });
 
   it('méthode à phases : la phase par défaut écrite vers le fichier est annoncée', async () => {
-    projectId = (await app.call('projects.create', { name: 'Phases', methodKey: 'builtin.phases' })).id;
-    const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Ref', fields: [{ target: 'title', column: 'Titre', master: 'project' }, { target: 'phase', column: 'Phase', master: 'file' }] };
-    writeFileSync(file, 'Ref;Titre;Phase\r\n;Nouvelle;\r\n');
+    projectId = (await app.call('projects.create', { name: 'Étapes', methodKey: 'builtin.phases' })).id;
+    const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Ref', fields: [{ target: 'title', column: 'Titre', master: 'project' }, { target: 'phase', column: 'Étape', master: 'file' }] };
+    writeFileSync(file, 'Ref;Titre;Étape\r\n;Nouvelle;\r\n');
     const c = await connect(cfg);
     const a = await analyse(c.id);
-    expect(a.rows[0]!.warnings.join(' ')).toContain('Phase « Cadrage »');
+    expect(a.rows[0]!.warnings.join(' ')).toContain('Étape « Cadrage »');
     await apply(c.id, a);
     expect(readFileSync(file, 'utf8')).toMatch(/;Nouvelle;Cadrage\r\n$/);
   });

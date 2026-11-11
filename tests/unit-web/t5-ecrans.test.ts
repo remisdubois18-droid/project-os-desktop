@@ -21,11 +21,11 @@ describe('section « Réutiliser cette carte »', () => {
     expect(out).toContain('Les dates sont reprises : changez-les si besoin.');
     expect(out).toContain('>Copier la carte<');
     expect(out).toContain('aria-describedby="card-reuse-help"');
-    expect(out).not.toContain('La nouvelle carte commence à l’étape de départ.');
+    expect(out).not.toContain('La nouvelle carte commence au statut de départ.');
     expect(out).not.toContain('disabled');
   });
-  it('un type à étapes dit en plus que la nouvelle carte commence à l’étape de départ', () => {
-    expect(html({ hasSteps: true })).toContain('La nouvelle carte commence à l’étape de départ.');
+  it('un type à étapes dit en plus que la nouvelle carte commence au statut de départ', () => {
+    expect(html({ hasSteps: true })).toContain('La nouvelle carte commence au statut de départ.');
   });
   it('modifications non enregistrées : bouton inactif, raison écrite et reliée au bouton', () => {
     const out = html({ dirty: true });

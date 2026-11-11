@@ -223,10 +223,10 @@ Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace 
 ## Créer un premier projet
 
 1. **Nouveau projet** (en haut de « Mon travail » ; ou **Créer mon premier projet** tant qu’aucun projet n’existe).
-2. Choisissez une méthode (**Méthode simple** est présélectionnée). Le contenu de chaque méthode est résumé (types d’éléments, phases). Méthodes fournies :
-   - **Méthode simple** : actions, décisions, réunions, sans phase imposée ;
-   - **Méthode par phases** : phases Cadrage → Réalisation → Clôture, livrables et jalons ;
-   - **Méthode vierge** : aucune phase imposée, à compléter ;
+2. Choisissez une méthode (**Méthode simple** est présélectionnée). Le contenu de chaque méthode est résumé (types d’éléments, étapes). Méthodes fournies :
+   - **Méthode simple** : actions, décisions, réunions, sans étape imposée ;
+   - **Méthode par phases** : étapes Cadrage → Réalisation → Clôture, livrables et jalons ;
+   - **Méthode vierge** : aucune étape imposée, à compléter ;
    - **Tableau libre** : un tableau Kanban dont vous créez vous-même les colonnes, sans étapes imposées.
 
    Ces méthodes sont des points de départ, pas des règles : vous pouvez les copier et les modifier (chapitre 3).

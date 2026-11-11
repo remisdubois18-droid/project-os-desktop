@@ -103,9 +103,9 @@ const oRefOf = (e: CockpitEntry): PortfolioItemRef => ({ id: e.id, ref: e.ref, t
 const OPEN_CATEGORIES = ['todo', 'active', null];
 
 function oraclePhase(def: MethodDefinition, phases: PortfolioPhasesView | null): Indicator<PortfolioPhase> {
-  if (def.phases.length === 0 || !phases) return oNa('Sans objet : la méthode n’a pas de phases.');
+  if (def.phases.length === 0 || !phases) return oNa('Sans objet : la méthode n’a pas d’étapes.');
   const index = phases.phases.findIndex((p) => p.key === phases.current);
-  if (index < 0) return oOk({ key: null, label: 'Toutes les phases sont passées', position: null, count: phases.phases.length });
+  if (index < 0) return oOk({ key: null, label: 'Toutes les étapes sont passées', position: null, count: phases.phases.length });
   return oOk({ key: phases.current, label: phases.phases[index]!.label, position: index + 1, count: phases.phases.length });
 }
 

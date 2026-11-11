@@ -192,7 +192,7 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     expect(items.find((i) => i.title === 'Note absente')!.phase).toBeNull();
     expect(items.find((i) => i.title === 'Été 漢字 😀')!.phase).toBe('cadrage');
     expect(items.find((i) => i.title === 'Troisième action')!.phase).toBe('realisation');
-    await app.call('imports.revert', { id: batch.id, reason: 'Restitution des phases importées' });
+    await app.call('imports.revert', { id: batch.id, reason: 'Restitution des étapes importées' });
     expect(await app.call('items.list', { projectId })).toEqual([]);
   });
   it('a mapped NULL state rejects only the created row; exclusion explicitly accepts the initial state', async () => {
@@ -212,7 +212,7 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     await app.call('imports.execute', { ...excluded, fingerprint: accepted.fingerprint });
     expect((await app.call('items.list', { projectId })).find((i) => i.title === 'Note absente')).toMatchObject({ phase: 'cadrage', state: 'a_faire' });
   });
-  it.each(['phase', 'state'] as const)('a mapped NULL %s on update preserves the existing phase and state', async (target) => {
+  it.each(['phase', 'state'] as const)('a mapped NULL %s on update preserves the existing étape and state', async (target) => {
     await projectWithPhases();
     const item = await app.call('items.create', { projectId, typeKey: 'action', title: 'Note absente', phase: 'realisation' });
     await app.call('items.transition', { id: item.id, rev: item.rev, to: 'en_cours' });

@@ -36,7 +36,7 @@ describe('phrases-clés (choix de forme 11)', () => {
       'Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas.',
     );
     expect(copyMessages.COPY_DATES).toBe('Les dates sont reprises : changez-les si besoin.');
-    expect(copyMessages.COPY_STEPS).toBe('La nouvelle carte commence à l’étape de départ.');
+    expect(copyMessages.COPY_STEPS).toBe('La nouvelle carte commence au statut de départ.');
     expect(copyMessages.copied('C-14')).toBe('Carte copiée : C-14');
     expect(copyMessages.OPEN_COPY).toBe('Ouvrir la copie');
     expect(copyMessages.COPY_BUTTON).toBe('Copier la carte');

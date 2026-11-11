@@ -90,7 +90,7 @@ describe('T11a : les boutons ne font pas avancer le projet', () => {
     const ctx = await readButtonContext((m, p) => (w.app.call as (m: string, p: unknown) => Promise<unknown>)(m, p), { projectId: fixed.id, viewKey: view.key, def, me: 'Moi', read: { labels: true, done: true, templates: true } });
     const plan = previewOf(ctx, { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] }, card.id, ALL, TODAY);
     expect(plan.willDo).toEqual([]);
-    expect(plan.notTouched[0]?.why).toBe('la carte suit les étapes de la méthode');
+    expect(plan.notTouched[0]?.why).toBe('la carte suit les statuts de la méthode');
   }, 300_000);
 
   it('créer une carte depuis un modèle : +1 carte et rien d’autre (aucune étape, aucune clôture, aucun autre projet)', async () => {
