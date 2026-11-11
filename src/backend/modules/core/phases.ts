@@ -241,7 +241,11 @@ export class PhaseService {
     const model = this.s.methods.model(project.methodKey, project.methodVersion);
     const def = model.definition;
     const left = this.leftBehind(project);
-    if (model.conditionalRules.length === 0) return resolveRules(model, { fieldDefs: def.projectFields, fields: project.fields, decisions: [], currentPhaseKey: project.currentPhase, title: project.name, leftBehind: left });
+    if (model.conditionalRules.length === 0) {
+      // Sans règle : pas d'historique des réponses, mais les changements de version servent aux obligations (un élément existant devenu obligatoire, SM-26 Z6).
+      const changes = model.deliverables.length + model.expectedMeetings.length > 0 ? this.versionChanges(project) : undefined;
+      return resolveRules(model, { fieldDefs: def.projectFields, fields: project.fields, decisions: changes ? this.decisions(project.id) : [], currentPhaseKey: project.currentPhase, title: project.name, leftBehind: left, versionChanges: changes });
+    }
     const rows = this.rows(project.id);
     const resolution = resolveRules(model, {
       fieldDefs: def.projectFields,
