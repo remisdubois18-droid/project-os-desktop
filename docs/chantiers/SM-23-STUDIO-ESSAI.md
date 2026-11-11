@@ -117,3 +117,7 @@ Rien n'est vu par une personne ni sous Windows. Un scénario n'a ni décision, n
 - **Fichiers modifiés** : `src/core/studio/trial.ts`, `src/renderer/features/studio/{ScenarioCompare.tsx, trial-view.ts}` ; essais `tests/integration/sm23-essai-parite-moteur.test.ts` (neuf), `tests/integration/sm23-revue-g38.test.ts` (verts), `tests/unit/sm23-scenarios.test.ts`, `tests/unit-web/sm23-ecran-scenarios.test.ts` ; cette fiche. Aucun contrat, ni `obligations.ts`, ni `core/phases.ts`, ni fichier de SM-24 / SM-25.
 - **vitest complet** : **19 échecs, 14 912 réussis, 1 échec attendu, 147 ignorés** (6 fichiers en échec sur 1 373, durée 1 723 s). Les 19 échecs sont les échecs connus du conteneur, aucun dans un fichier de ce lot : `documents-one` (4), `formats-pieces` (2, intégration et unité), `formats-matrix` (1), `one-wasm-component` (10) et `one-wasm-parity` (2).
 - **Limites** : la parité n'est jouée qu'aux étapes Demande et Étude (les suivantes demandent de franchir de vraies décisions dans le moteur) ; une règle datée ou « née après coup » ne se joue toujours pas dans l'essai ; rien n'est vu par une personne ni sous Windows ; le contrôle ciblé `check-overlaps --chantier` reste impossible tant que la ligne n'est pas au registre (D1).
+
+## Clôture (ORCH, 2026-11-11)
+
+Intégré et clos par l'intégration g38 (D-204) ; ADR-0026 ; résultats, correctifs d'intégration, réponses aux Demandes et points ouverts : D-204.

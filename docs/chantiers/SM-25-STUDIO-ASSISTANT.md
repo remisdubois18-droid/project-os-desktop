@@ -91,3 +91,7 @@ Rien n'a été vu par une personne, ni sous Windows. D1 (ouverture directe de l'
 - **Vitest complet** (`npx vitest run`, après correction) : 1373 fichiers, 1364 réussis, 3 ignorés, **6 en échec, 19 essais en échec**, tous dans les fichiers connus du conteneur (ONE) : `documents-one` (integration), `formats-pieces` (integration et unit), `formats-matrix`, `one-wasm-component`, `one-wasm-parity`. Aucun essai `sm25` ni `sm11` en échec ; 14912 essais réussis.
 - **e2e complet** (`node scripts/build.mjs` puis `node scripts/run-e2e.mjs --trace off`, 44,4 min) : **524 réussis, 7 ignorés, 1 échec** : `tests/e2e/documents-one.spec.ts:18` (« Le lecteur OneNote facultatif est absent »), échec connu du conteneur, sans rapport avec le lot.
 - **Limite** : l'avis de retrait d'étape affiché à la page 2 n'est couvert que par la logique pure (`stepNotice`), pas par un essai e2e ni de rendu. Rien vu par une personne, ni sous Windows.
+
+## Clôture (ORCH, 2026-11-11)
+
+Intégré et clos par l'intégration g38 (D-204) ; ADR-0027 ; résultats, correctifs d'intégration, réponses aux Demandes et points ouverts : D-204.
