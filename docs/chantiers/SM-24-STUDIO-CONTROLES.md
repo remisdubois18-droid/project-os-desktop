@@ -101,4 +101,26 @@ Légende : **existe (essai)** = écrit et couvert, je ne le double pas ; **à fa
 
 ## Journal
 
-(à compléter par étapes : essais rouges constatés, mutations, vitest, e2e)
+2026-11-11 — **Départ** `e0a336d3`. `npm ci` (dépendances absentes du conteneur) ; typecheck 0.
+- **Essais rouges** (commit `ac9d06de8`, avant le code des contrôles) : `sm24-controles` 23 rouges sur 29, `sm24-e09` 3 rouges sur 4, chacun par assertion sur le comportement absent (stub `methodChecks` rendant `[]`). Verts d'emblée : témoins, B6 (cycle de formules, existe), P4, borne de temps (stub).
+- **Code** : bloquants dans `method-validation.ts` (méthode vide ; ARB-I-07 ; phrase D1 ; sorte sans état « fait » ; point « pour information » étendu aux éléments qu'une règle rend obligatoires) ; `ruleReads` supprimé, `conditionReads` importé ; `methodChecks` + points d'étape dans `milestoneProblems` ; D7 (`removePoint` refuse, `detachmentSentence`). **Écart de méthode dit** : les essais D7 et l'essai d'écran ont été écrits en même temps que leur code ; le rouge a été constaté après coup en remettant à l'écart le code (`git stash`) : 5 rouges sur 5 (D7 pur), 2 sur 3 (écran ; le 3e, `ProblemSummary`, est un témoin de l'existant).
+- **Essais existants rendus faux par un contrôle neuf, témoin rendu valide (aucun affaibli)** : `sm13-controles-croises` (document d'une autre étape : un seul message gardé, corrigé dans le code) ; `sm13-edition-garde-v2` (sorte « Note » avec état « fait » pour le document obligatoire) ; `sm14-edition-points` (témoin « facultatif permis » : la règle de l'essai qui le rend obligatoire est retirée ; `removePoint` : refus possible, narrowing) ; `sm22-edition-regles` (phrase de D1 : l'ancienne en est le début) ; méthode vide (ARB-R-29) : `brouillon()` / `avecSorte()` de `tests/helpers/sm24-non-vide.ts` dans `sm11-versions`, `sm11-forge`, `sm11-deux-postes`, `sm11-espace-avant-studio`, `methods` ; `sm17-documents-attendus` (la « pièce » sans état est écrite directement en base, comme une version d'avant SM-24 : elle n'est plus importable, par construction) ; e2e `sm11-versions` (ajoute un type avant de publier).
+- **Mutations** (chaque mutation constatée rouge, puis annulée par `git checkout`) : méthode vide désactivée (1 rouge) ; ARB-I-07 (3) ; phrase D1 (1) ; sorte sans « fait » (1) ; extension documents (1) ; extension réunions (1) ; porte « objets neufs » retirée (1) ; points d'étape de `milestoneProblems` (1) ; acheminement par `milestoneProblems` (4) ; refus de `removePoint` (3) ; seuil `>` en `>=` (1) ; contrôle ralenti de 150 ms (1, borne de 100 ms) ; **chacun des 11 contrôles « à vérifier » supprimé** : 1 à 4 rouges chacun.
+- **Vitest complet, 1er passage** : 1353 fichiers verts, 14 en échec (51 tests) : connus du conteneur (`documents-one`, `formats-pieces`, `formats-matrix`, `one-wasm-component`, `one-wasm-parity`) ; rendus faux par le lot et corrigés ci-dessus (`sm11-*`, `methods`, `sm17`) ; `sm14-ecrans-points` (faussé par mon `git stash` pendant la suite, vert relancé seul) ; `sm24-controles` borne « structure comprise » (126 ms sous charge de la suite complète, ~60 ms à vide) : **borne retirée**, seules les parts « contrôles » sont bornées.
+- **e2e complet** (`node scripts/build.mjs` puis `node scripts/run-e2e.mjs`) : 521 réussis, 7 ignorés, 2 échecs : `documents-one` (OneNote, connu du conteneur) et `sm11-versions` (méthode vide publiée, corrigé ci-dessus, relancé seul : vert).
+
+## Restitution
+
+**Critères** (Linux, par essai exécuté ; rien vu par une personne, rien sous Windows) :
+1. Un essai par contrôle : `sm24-controles` (B3, B4 (b)/(c), B7, B10, B11, C1 à C11, non compté) ; les « existe » par leurs essais cités à l'inventaire.
+2. 19 méthodes fournies : 0 bloquant et aucun « à vérifier » neuf : `sm24-controles`.
+3. Ni sorte ni étape : bloquant ; sortes sans étape : permis (dont Simple, Vierge, Tableau libre) : `sm24-controles`.
+4. Jeu §33 ×3 v2, contrôles « à vérifier » et `milestoneProblems` ≤ 100 ms : `sm24-controles` (la validation de structure n'est pas bornée, voir ci-dessus).
+5. Chaque problème mène à l'élément : **partiel**. Chemins `phases[i]`, `closure`, `conditionalRules[i]` (essai) ; les étapes mènent à l'étape ; les règles et `closure` tombent sur « Général » ou la carte de clôture (`paths.ts` non attribué : Demande DA).
+6. Situation d'E09 : **6 problèmes, 1 bloquant, 5 à vérifier** ; corrigé **5, 0 bloquant** ; Test A **4 à vérifier** : `sm24-e09` sur les fonctions réelles (hypothèse H1 : questions de l'Atelier obligatoires).
+
+**Fichiers** : `method-validation.ts`, `milestone-editing.ts`, `StepPoints.tsx` ; `ProblemSummary.tsx` **non modifié** (rien à y changer) ; essais `sm24-*` ; aides `sm24-methodes.ts`, `sm24-non-vide.ts` ; ADR-0026 ; huit essais existants retouchés (liste ci-dessus).
+
+**Limites** : point inaccessible = alerte seulement (Demande DB) ; corruption de modèle non contrôlée à la publication (Demande DC) ; réunions non appliquées d'office jamais ajoutées : non contrôlées (P6) ; seuil de complexité 15 = valeur de départ ; texte du bloquant d'E09 non aligné (P7) ; les « à vérifier » neufs sont rangés sous `impossible_condition` (P1/DA) ; l'effet visible pour une personne n'a pas été vu.
+
+**Demandes** : DA, DB, DC, DD, DE ci-dessus.
