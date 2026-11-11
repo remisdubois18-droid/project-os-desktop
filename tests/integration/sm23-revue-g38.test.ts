@@ -31,19 +31,21 @@ async function enEtude(id: string): Promise<void> {
 const vue = async (id: string): Promise<Json> => (await app.call('phases.overview', { projectId: id })) as Json;
 
 describe('revue G38 — essai contre moteur', () => {
-  it('Z2 : document obligatoire rattaché à un point retiré par une règle : l’essai le bloque encore', async () => {
+  it('Z2 : document obligatoire rattaché à un point qui ne s’applique pas : contrôlé à la sortie, par le moteur comme par l’essai (g39)', async () => {
     const d: Souple = atelier('user.z2');
     // pt_revue est ajouté par une règle ; sans la règle il n'existe pas.
     d.deliverables.push({ id: 'doc_revue', label: 'Compte rendu de revue', phase: 'etude', point: 'pt_revue', typeKey: 'livrable', obligation: 'required' });
     const id = await projet(d, { criticite: 'standard', donnees_perso: 'non', fournisseur: 'non' });
     await enEtude(id);
     const o = await vue(id);
-    const moteur = JSON.stringify(o).includes('Compte rendu de revue');
-    expect(moteur).toBe(false); // le moteur ne le demande nulle part
+    // Intégration g39 (ARB-I-08 « point cité, sinon sortie de l'étape ») : le point ne s'applique pas, le document se contrôle à la sortie.
+    const moteur = (o as any).expected.documents.find((x: any) => x.id === 'doc_revue');
+    expect(moteur.checkpoint.kind).toBe('exit');
+    expect(JSON.stringify((o as any).checks)).toContain('Compte rendu de revue');
     const essai = evaluateScenario(d, { criticite: 'standard', donnees_perso: 'non', fournisseur: 'non' });
     const etude = essai.steps.find((s) => s.key === 'etude')!;
     expect(etude.points.some((p) => p.key === 'pt_revue')).toBe(false); // point absent
-    expect(etude.blockers.some((b) => b.includes('Compte rendu de revue'))).toBe(false); // mais blocage affiché
+    expect(etude.blockers.some((b) => b.includes('Compte rendu de revue'))).toBe(true); // contrôlé à la sortie, comme le moteur
   });
 
   it('Z3 : règle qui lit le titre : le moteur l’évalue, l’essai la dit impossible', async () => {
