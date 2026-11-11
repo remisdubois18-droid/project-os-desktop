@@ -130,7 +130,7 @@ describe('SM-19 — import : dépendances vérifiées', () => {
     for (const deliverable of ['inconnu', 'doc_action']) {
       const p = await fichier(app, [{ typeKey: 'note', sha256: A, deliverable }]);
       const preview = await app.call('studio.readPack', { path: p });
-      expect(preview.issues.join(' ')).toContain('Le fichier est incohérent');
+      expect(preview.issues.map((i) => i.message).join(' ')).toContain('Le fichier est incohérent');
       await expect(app.call('studio.importPack', { path: p, checksum: preview.checksum })).rejects.toMatchObject({ code: expect.stringMatching(/VALIDATION|CONFLICT/) });
     }
     expect(comptes(app)).toEqual(avant);
