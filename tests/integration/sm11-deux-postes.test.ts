@@ -14,6 +14,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { brouillon } from '../helpers/sm24-non-vide';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 let env: TestEnv;
@@ -83,7 +84,7 @@ const same = (w: World, f: (x: BackendApp) => unknown) => {
 describe('SM-11 : mêmes lignes sur chaque poste', () => {
   it('archiver un brouillon, le restaurer (version prise), archiver et restaurer une version : A, point et B concordent', async () => {
     const w = await world();
-    const v1 = await w.a.call('methods.createDraft', { name: 'Équipe méthode' });
+    const v1 = await brouillon(w.a, { name: 'Équipe méthode' });
     await w.a.call('methods.publish', { key: v1.key, version: '1.0.0', releaseNote: 'Première' });
     const d11 = await w.a.call('methods.createDraft', { from: { key: v1.key, version: '1.0.0' } });
     const arch = await w.a.call('methods.archiveDraft', { key: v1.key, version: d11.version, checksum: d11.checksum, reason: 'Essai' });
@@ -115,7 +116,7 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
 
   it('methods.deleteDraft (forme d’un poste ancien) archive : même archive, sous l’identifiant de l’opération, partout', async () => {
     const w = await world();
-    const d = await w.a.call('methods.createDraft', { name: 'Ancien appel' });
+    const d = await brouillon(w.a, { name: 'Ancien appel' });
     await settle(w);
     await w.a.call('methods.deleteDraft', { key: d.key, version: d.version });
     const op = all<{ id: string }>(w.a, `SELECT id FROM sync_ops WHERE method = 'methods.deleteDraft'`)[0]!;
@@ -129,7 +130,7 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
 
   it('une ancienne createDraft sans methodUid rejouée donne un uid nul sur le point et sur B', async () => {
     const w = await world();
-    const seed = await w.a.call('methods.createDraft', { name: 'Modèle de forme' });
+    const seed = await brouillon(w.a, { name: 'Modèle de forme' });
     await settle(w);
     const original = all<{ id: string }>(w.a, `SELECT id FROM sync_ops WHERE method = 'methods.createDraft' ORDER BY rowid`)[0]!;
     w.a.requireSession().db.run(
@@ -146,7 +147,7 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
 
   it('A archive pendant que B modifie et se synchronise le premier : aucune archive divergente, refus au point', async () => {
     const w = await world();
-    const d = await w.a.call('methods.createDraft', { name: 'Concurrent' });
+    const d = await brouillon(w.a, { name: 'Concurrent' });
     await settle(w);
     const def = structuredClone(d.definition);
     def.description = 'modifié par B';
@@ -169,11 +170,11 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
   it('restauration refusée quand une création rejouée a repris la clé : jamais deux identités sous une clé (constats 1, 6, 10)', async () => {
     const w = await world();
     // A crée « X » (clé explicite, comme l’écran), l’archive et se synchronise le premier.
-    const x = await w.a.call('methods.createDraft', { name: 'Méthode X', key: 'user.x' });
+    const x = await brouillon(w.a, { name: 'Méthode X', key: 'user.x' });
     const arch = await w.a.call('methods.archiveDraft', { key: 'user.x', version: x.version, checksum: x.checksum });
     await sync(w.a);
     // B n’a rien reçu : il crée lui aussi « X » sous la même clé, avec un autre contenu.
-    const bDef = structuredClone((await w.b.call('methods.createDraft', { name: 'Méthode X de Lou', key: 'user.x' })).definition);
+    const bDef = structuredClone((await brouillon(w.b, { name: 'Méthode X de Lou', key: 'user.x' })).definition);
     expect(bDef.key).toBe('user.x');
     await sync(w.b);
     await sync(w.a);
@@ -197,10 +198,10 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
 
   it('même défaut au rejeu : une restauration envoyée par A avant d’avoir reçu la création de B est refusée au point', async () => {
     const w = await world();
-    const x = await w.a.call('methods.createDraft', { name: 'Méthode X', key: 'user.x', version: '2.0.0' });
+    const x = await brouillon(w.a, { name: 'Méthode X', key: 'user.x', version: '2.0.0' });
     const arch = await w.a.call('methods.archiveDraft', { key: 'user.x', version: x.version, checksum: x.checksum });
     await sync(w.a);
-    await w.b.call('methods.createDraft', { name: 'Méthode X de Lou', key: 'user.x' });
+    await brouillon(w.b, { name: 'Méthode X de Lou', key: 'user.x' });
     await sync(w.b);
     // Version 2.0.0 : libre au point, donc seule l’identité peut justifier le refus.
     // A ne connaît pas encore la création de B : localement, rien ne s’oppose à la restauration.
@@ -218,10 +219,10 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
 
   it('constat 2 — même contenu, autre identité : B n’archive pas son propre brouillon sous l’identifiant d’archive de A', async () => {
     const w = await world();
-    const x = await w.a.call('methods.createDraft', { name: 'Méthode X', key: 'user.x' });
+    const x = await brouillon(w.a, { name: 'Méthode X', key: 'user.x' });
     const arch = await w.a.call('methods.archiveDraft', { key: 'user.x', version: x.version, checksum: x.checksum, methodUid: x.methodUid! });
     await sync(w.a);
-    const bx = await w.b.call('methods.createDraft', { name: 'Méthode X', key: 'user.x' });
+    const bx = await brouillon(w.b, { name: 'Méthode X', key: 'user.x' });
     expect(bx.checksum, 'même définition, donc même empreinte').toBe(x.checksum);
     expect(bx.methodUid).not.toBe(x.methodUid);
     await settle(w);
@@ -238,7 +239,7 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
 
   it('constat 5 — ordre inverse : B modifie un brouillon que l’équipe archive puis restaure et publie ; B ne fige jamais un autre contenu', async () => {
     const w = await world();
-    const k = await w.a.call('methods.createDraft', { name: 'Méthode K' });
+    const k = await brouillon(w.a, { name: 'Méthode K' });
     await settle(w);
     const arch = await w.a.call('methods.archiveDraft', { key: k.key, version: '1.0.0', checksum: k.checksum, methodUid: k.methodUid! });
     await sync(w.a);
@@ -289,7 +290,7 @@ describe('SM-11 : mêmes lignes sur chaque poste', () => {
 
   it('R8 — deux postes restaurent le même brouillon archivé à deux versions différentes : la seconde est refusée au point, jamais déclarée appliquée sans rien écrire', async () => {
     const w = await world();
-    const v1 = await w.a.call('methods.createDraft', { name: 'Méthode K' });
+    const v1 = await brouillon(w.a, { name: 'Méthode K' });
     await w.a.call('methods.publish', { key: v1.key, version: '1.0.0' });
     const d1 = await w.a.call('methods.createDraft', { from: { key: v1.key, version: '1.0.0' } });
     const d1def = structuredClone(d1.definition);

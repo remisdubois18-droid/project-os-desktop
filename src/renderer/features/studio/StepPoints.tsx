@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PointLevel } from '../../../core/contracts/method-v2';
-import { addPoint, colorLabel, movePoint, removePoint, setPointLevel, STEP_COLORS, withStepColor } from '../../../core/studio/milestone-editing';
+import { addPoint, colorLabel, detachmentSentence, movePoint, removePoint, setPointLevel, STEP_COLORS, withStepColor } from '../../../core/studio/milestone-editing';
 import { Button } from '../../components/ui';
 import { MilestoneEditor } from './MilestoneEditor';
 
@@ -131,8 +131,13 @@ export function StepPoints({ def, stepKey, canEdit, onChange }: { def: MethodDef
                 aria-label={`Retirer le point « ${pt.label} »`}
                 onClick={() => {
                   const r = removePoint(def, stepKey, pt.id);
+                  if ('refused' in r) {
+                    setNotice(null);
+                    setRefusal(r.refused);
+                    return;
+                  }
                   apply(r.def);
-                  if (r.released.length > 0) setNotice(`Point « ${pt.label} » retiré : ${r.released.map((d) => `« ${d} »`).join(', ')} ne dépend plus de lui et sera vérifié à la sortie de l’étape.`);
+                  setNotice(detachmentSentence(pt.label, r.documents, r.meetings));
                 }}
               >
                 Retirer
