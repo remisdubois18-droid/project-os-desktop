@@ -10,6 +10,7 @@ Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.m
 | Durée indicative d’une phase et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
 | Décision de jalon : validé, avec réserves, refusé, dérogation — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Documents attendus d’une méthode (documents nommés, catégories, « fourni » seulement si réussi, « Créer ce document ») — UC-20, UC-22, UC-09 (Studio, lot SM-17) | Vérifié sous Linux (essais `sm17-*`, e2e `sm17-documents-attendus.spec.ts`) ; non essayé par une personne ni sous Windows |
+| Réunions attendues d’une méthode (réunions nommées, « tenue » seulement si l’état est « fait », « Planifier cette réunion », contrôle des présences en option) — UC-20, UC-22, UC-09, UC-30 (Studio, lot SM-20) | Vérifié sous Linux (essais `sm20-*`, e2e `sm20-reunions-attendues.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Points de validation d’une étape, à deux niveaux (« Pour information », « Obligatoire »), exception justifiée réglée point par point, couleur de l’étape nommée — UC-20, UC-09 (Studio, lot SM-14) | Vérifié sous Linux (essais `sm14-*`, e2e `sm14-points.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) |
 | Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « coût dans les références intégré (Linux) » (e2e `baselines-cost.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances |
@@ -126,6 +127,27 @@ incomplète… ».
 Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **retirer** des documents, de choisir leur obligation, leur
 catégorie et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. Les méthodes qui
 n’ont aucun document attendu gardent leur forme d’avant, et les projets existants ne changent pas.
+
+## Réunions attendues
+
+Une méthode peut aussi **nommer des réunions attendues**, à une étape ou à la fin du projet, avec un **objectif**, un **type de réunion**,
+des **rôles** attendus et une **obligation** (« Obligatoire » ou « Facultative »). Une réunion est **tenue** quand une réunion du projet
+qui la porte est dans un état « fait » (par exemple « Tenue »). Une réunion « Annulée », une réunion seulement planifiée, la coche
+« Terminé » d’une carte du tableau et l’archivage d’une carte **ne comptent jamais**.
+
+Dans l’onglet **Phases et jalons**, la liste **Réunions à tenir** montre chaque réunion de l’étape : son obligation, où elle est contrôlée
+et si elle est tenue. **Planifier cette réunion** crée la réunion (avec la date, si la méthode en demande une) ; une réunion annulée peut
+être planifiée de nouveau. Rien n’est créé d’office à la création du projet. Une réunion obligatoire est contrôlée au point de
+validation qui la demande, sinon à la sortie de l’étape, et à la clôture pour une réunion de la fin du projet : le passage est refusé
+tant qu’elle n’est pas tenue, sauf **exception justifiée** si le point la permet (motif obligatoire, gardé dans l’historique). La
+vérification se lit à côté de celle des documents : « Réunions obligatoires tenues ». Un compte qui ne lit pas toutes les réunions ne
+voit que le nombre de celles qu’il lit, avec la phrase « Vérification incomplète… ».
+
+Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **retirer** des réunions, de choisir leur obligation, leur type, leurs
+rôles et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. La case **Contrôler les présences
+à la fin d’une réunion**, dans le panneau de la première étape, est cochée par défaut : décochée, une réunion se termine sans que la
+présence de chaque participant soit indiquée. Les méthodes qui n’ont aucune réunion attendue gardent leur forme d’avant, et les projets
+existants ne changent pas.
 
 ## Changements majeurs et références
 
