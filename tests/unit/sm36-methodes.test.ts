@@ -3,7 +3,9 @@
  * (inspirée de SAFe®) », neuves en 1.0.0. Contenu, marques, limite de SAFe, mots interdits, barre de vérification
  * (0 bloquant), format 2 lu sans perte. Fonctions pures, aucun écran.
  */
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { canonicalJson } from '../../src/core/domain/canonical';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { interpretMethod } from '../../src/core/domain/method-reader';
@@ -40,6 +42,20 @@ const MARQUES: Record<(typeof KEYS)[number], { nom: RegExp; phrase: RegExp }> = 
     phrase: /^SAFe® est une marque déposée de Scaled Agile, Inc\. ; cette méthode n’est ni affiliée ni approuvée par Scaled Agile, Inc\. ; aucun texte officiel n’est repris\. /,
   },
 };
+
+/** Empreintes des versions livrées (version figée : une retouche du contenu est une nouvelle version). */
+const FROZEN36: Record<string, string> = {
+  'pret.agilepm': 'f4ecca29127bf1328f19ff41ac62e7a1833e161da6789ded4f07df64bc4bce6b',
+  'pret.safe': '9b214e1863a819eb8bf8bc64cd8e9fccd23d5cd1ff4cc61277db1098e6f889d3',
+};
+
+describe('SM-36 — empreintes épinglées', () => {
+  for (const key of KEYS) {
+    it(`${key}@1.0.0 garde son empreinte`, () => {
+      expect(createHash('sha256').update(canonicalJson(defOf(key))).digest('hex')).toBe(FROZEN36[key]);
+    });
+  }
+});
 
 describe('SM-36 — présence, version et rang dans la bibliothèque', () => {
   it('les deux méthodes sont fournies en 1.0.0, clés `pret.`, une seule entrée chacune, avec une phrase d’idée', () => {
