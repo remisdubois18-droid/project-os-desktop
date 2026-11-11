@@ -9,6 +9,7 @@ import { STARTER_MODULE_ID, type MethodDefinition, type ObjectTypeDef } from '..
 import { Button } from '../../components/ui';
 import { FRISE } from './mots-methodes';
 import { StepDeliverables } from './StepDeliverables';
+import { StepMeetings } from './StepMeetings';
 import { StepPoints } from './StepPoints';
 
 /** Demande de mise au point du panneau : `title` à l'ouverture d'une étape, `name` après l'ajout d'une étape (nom sélectionné). */
@@ -112,6 +113,10 @@ export function StepPanel({
       <StepDeliverables def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
       {def.phases[def.phases.length - 1]?.key === stepKey && (
         <StepDeliverables def={def} stepKey={null} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
+      )}
+      <StepMeetings def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} withAttendanceOption={def.phases[0]?.key === stepKey} />
+      {def.phases[def.phases.length - 1]?.key === stepKey && (
+        <StepMeetings def={def} stepKey={null} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} withAttendanceOption={false} />
       )}
       <h3>Points de validation</h3>
       {exit ? (

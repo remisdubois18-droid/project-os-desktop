@@ -7,7 +7,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { minimalForm } from '../../src/core/domain/method-reader';
 import { validateMethodDraft } from '../../src/core/domain/method-validation';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { addMeeting, meetingKinds, meetingsAt, meetingTypeChoices, removeMeeting, roleChoices, updateMeeting } from '../../src/core/studio/meeting-editing';
+import { addMeeting, attendanceCheckOn, meetingKinds, meetingsAt, meetingTypeChoices, removeMeeting, roleChoices, setAttendanceCheck, updateMeeting } from '../../src/core/studio/meeting-editing';
 
 type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -29,6 +29,29 @@ const refused = (r: object): string => {
   expect(r).toHaveProperty('refused');
   return (r as { refused: string }).refused;
 };
+
+describe('SM-20 (3) — l’option « contrôler les présences » : absente = active', () => {
+  it('méthode d’avant : active ; décochée : « faux » écrit, types de réunion gardés ; recochée : option retirée, rien d’autre ne change', () => {
+    const base = atelier();
+    expect(attendanceCheckOn(base)).toBe(true);
+    const vrai: Souple = structuredClone(base);
+    vrai.modules.meetings.attendanceCheck = true;
+    expect(attendanceCheckOn(vrai as MethodDefinition)).toBe(true);
+    const off = setAttendanceCheck(base, false);
+    expect(attendanceCheckOn(off)).toBe(false);
+    expect((off.modules as Souple).meetings.attendanceCheck).toBe(false);
+    expect((off.modules as Souple).meetings.meetingTypes).toEqual((base.modules as Souple).meetings.meetingTypes);
+    expect(setAttendanceCheck(off, true)).toEqual(base);
+  });
+  it('sans bloc des réunions : le type par défaut est repris (un bloc compte au moins un type), puis la méthode revient à l’état d’avant', () => {
+    const sans: Souple = atelier();
+    delete sans.modules;
+    const off = setAttendanceCheck(sans as MethodDefinition, false);
+    expect((off.modules as Souple).meetings.meetingTypes).toHaveLength(1);
+    expect(attendanceCheckOn(off)).toBe(false);
+    expect(attendanceCheckOn(setAttendanceCheck(off, true))).toBe(true);
+  });
+});
 
 describe('SM-20 (1) — saisir deux réunions de l’Atelier', () => {
   it('deux réunions : étape, objectif, type cité, rôles, obligation, point ; identifiants neufs ; la méthode reste valide', () => {
