@@ -433,3 +433,32 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   une sorte « réunion » sans état « fait » ne peut jamais être tenue (contrôle à la publication : Demande D4) ; règles (SM-22) et changement de
   version d'un projet (SM-26) restent à faire.
 
+## ADR-0024 — Règles de la méthode « Si… alors… » : évaluation calculée, contradiction, obligation née après coup (Studio, lot SM-22)
+
+- **Contexte** : le contrat de méthode au format 2 (ADR-0019) porte des règles (`conditionalRules` : condition `when`, effets `then`) qu'aucun
+  service n'évaluait. D-139 Q-RETROACTIF (ARB-I-26) : garder le passé, rappeler ensuite. ARB-I-07 : un point lu par une condition n'est jamais
+  visé. ARB-I-25 : « obligatoire » l'emporte. D-195 : `obligations.ts` est la fonction unique des attendus ; D-199 : SM-22 la tient seule.
+- **Décision** : `domain/obligations.ts` est étendu, sans second parcours : `resolveRules(model, contexte)` rend, pour chaque élément visé,
+  l'effet cumulé des règles (obligatoire, facultatif, ajouté, retiré, depuis quand, quelles règles, contradiction) ; `deliverableObligations`,
+  `meetingObligations` et leurs `…Statuses` reçoivent ce résultat en paramètre **facultatif** (sans lui, ou sans règle : résultat identique
+  à celui d'avant). L'évaluation est **pure et en lecture** : elle n'écrit rien, ne change ni l'étape ni une décision, et ne lit que des
+  réponses et des décisions enregistrées (aucune cascade). Les obligations ne sont **jamais stockées** : aucune migration.
+- **Contexte de règles** : réponses du projet, décisions enregistrées (la dernière fait foi ; « accordé » = validé ou validé avec réserves),
+  étape courante, et, pour dater, l'historique des réponses lu aux événements `project updated` (`fields.<clé>`) du journal en ajout seul ;
+  la valeur d'origine se reconstruit à rebours depuis la valeur courante.
+- **Contradiction** : « obligatoire » l'emporte sur « facultatif » (ARB-I-25) ; [P] « ajouté » l'emporte sur « retiré », un élément rendu
+  obligatoire par une règle n'est jamais retiré par une autre ; l'écran du Studio le dit (`possibleContradictions`).
+- **Obligation née après coup** : un élément rendu obligatoire par une règle **après** la décision de son point de contrôle d'origine
+  (`décidé < depuis quand`) passe au **prochain point** : le premier point obligatoire de l'étape courante qui s'applique et n'est pas décidé,
+  sinon sa sortie, sinon la clôture [P]. Le prérequis dit « manquant, devenu obligatoire le ‹date› ». Historique inconnu : aucune date,
+  rien n'est déplacé.
+- **Points** : une règle peut ajouter ou retirer un point d'étape (jamais une sortie d'étape ni la clôture, jamais « obligatoire ») ;
+  `stepPoints` du moteur rend les points effectifs ; une décision déjà prise sur un point retiré reste dans l'historique.
+- **(J)** : une règle impossible à évaluer n'a aucun effet et écrit une ligne `RULE_UNEVALUABLE` (méthode et nombre seulement, une fois par
+  règle et par projet) au journal technique.
+- **Studio** : `RulesEditor.tsx` et `RuleSentence.tsx` sur `studio/rule-editing.ts` et `studio/rule-templates.ts` (six modèles génériques),
+  sous « Champs du projet » ; retirer une question lue par une règle est refusé à l'écran (`ProjectFieldsRules`).
+- **Limites** : les écrans « Documents à fournir » et « Réunions à tenir » d'un projet calculent encore sans règles (Demande D4) ; le contrôle
+  à la vérification d'un point lu puis visé relève de SM-24 ; une obligation devenue vraie par changement de version du projet (SM-26) n'est
+  pas datée ; une question rendue obligatoire est montrée mais ne bloque pas un passage (Demande D6).
+
