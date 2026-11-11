@@ -1,0 +1,61 @@
+# SM-25-STUDIO-ASSISTANT — Assistant « Créer ma méthode » en 7 pages (§15, parcours E03)
+
+- **Branche** : `claude/sm-25-studio-assistant`, depuis la tête **`e0a336d3`** (D-202 ; SM-22 clos, D-201).
+- **Identifiant de chantier** : `SM-25-STUDIO-ASSISTANT` (lot SM-25 de `docs/studio/STUDIO_IMPLEMENTATION_PLAN.md`, § SM-25 ; §15 ; parcours E03 et règle de compte (Test A) de `docs/studio/STUDIO_PARCOURS.md` ; ligne SM-25 de `docs/studio/phase0/ARBITRAGE.md` ; ARB-I-03, ARB-I-06 (4), ARB-I-19, ARB-I-23, ARB-R-13).
+- **UC** : UC-07 (créer une méthode), UC-09 (étapes, points, documents et réunions attendus), UC-10 (règles de la méthode). Couverts **seulement sur preuve** (voir « Limites »).
+- **Décisions** : D-133 (une méthode est une donnée) ; D-202 (lancement, fichiers attribués) ; ARB-I-06 (4) (une transaction, une erreur ne laisse ni brouillon ni archive) ; ARB-I-03 (« À quels projets » = `applies_to`, copier une v1 donne une v1).
+- **Dépendances** : SM-22 (clos), SM-11 (`createDraft` avec `definition`, clos). Parallèles : SM-23 (essai : `trial.ts`, `trial-view.ts`, `TrialPanel.tsx`, `ScenarioCompare.tsx`), SM-24 (`method-validation.ts`, `ProblemSummary.tsx`, `milestone-editing.ts`, `StepPoints.tsx`) : **je n'y touche pas**.
+- **Estimation** : 25 à 40 $ [H] (plan).
+
+## Cartographie de départ ([V] lu à `e0a336d3`)
+
+- **Assistant actuel** : `src/renderer/features/studio/CreateMethodWizard.tsx` (632 lignes, exporte `CreateMethodWizard` et `CreatedMethod`), `guided-flow.ts` (246 lignes : pages `nom/genres/etapes/infos/documents/vues/recap`, `positionLabel` « Étape ‹n› sur ‹m› » :100, `createGuidedMethod`), `core/studio/guided.ts` (732 lignes : `buildGuidedDraft`, **`phases: []`** :646). Ses « étapes » sont les **états des cartes** (workflows), pas les étapes de la méthode (`phases`). Monté par `StudioPage.tsx:331`, ouvert par `onPath('assistant')` (:239) ; après création, `openWizardResult` (:217) ouvre l'éditeur du brouillon (`DraftEditor`).
+- **`createDraft`** (`api/core.ts:222-236`) : `definition` (facultative) et `appliesTo` (500 signes) déjà portés (SM-11) ; `createGuidedMethod` l'appelle déjà **en un seul appel** (clé et version imposées par l'appel) ; en cas d'échec rien n'est écrit. Aucun `deleteDraft` (essai `e-methode-assistant.test.ts:317` le garantit).
+- **Fonctions pures à réutiliser (lecture seule)** : `editing.ts` `addStep` (:232), `uniqueStepKey` ; `milestone-editing.ts` `addPoint` (:323), `setPointLevel` ; `deliverable-editing.ts` `addDeliverable`/`updateDeliverable` (:52/:67, refus ARB-I-08), `pointChoices` ; `meeting-editing.ts` `addMeeting`/`updateMeeting` (:76/:90, exige une sorte « réunion », trait `meeting`) ; `criticality.ts` `setCriticality` (:84, désigne une question `enum` de `projectFields`) ; `rule-editing.ts` `addRule`/`updateRule`/`ruleProblems` (:258/:273/:187) ; `rule-templates.ts` `ruleFromTemplate` (:38, `null` si la méthode n'a pas la question ; `then: []`, **aucun effet n'est deviné**) ; `ids.ts` `newMethodElementId` ; `method-reader.ts` `minimalForm` (:171, v1 si aucun membre v2, sinon 2).
+- **Un document attendu exige une sorte d'élément** (`documentTypes`, repli sur toutes les sortes) ; **une réunion attendue exige une sorte au trait `meeting`** : `buildGuidedDraft` les fournit déjà (genres `document`, `reunion` de `guided.ts:563`). Je pars donc de `buildGuidedDraft` plutôt que de réécrire un modèle de méthode.
+- **Essais existants** : `tests/unit-web/e-methode-assistant.test.ts` (319 lignes, fonctions de `guided-flow.ts`) ; `tests/e2e/e-methode-assistant.spec.ts` (252 lignes, ouvre l'assistant actuel : « Étape 1 sur 6 »). La ligne SM-25 d'ARBITRAGE les cite comme fichiers du lot.
+- **Registre** : `check-overlaps.mjs --chantier SM-25-STUDIO-ASSISTANT` répond « chantier inconnu » (aucune ligne au registre) → **Demande D3**.
+- **Branches non intégrées** [V exécuté, `git fetch --all --prune`, 414 branches distantes ; `git grep` de `wizard-`, `WizardPage`, `Page … sur 7`, `Créer et essayer` sur toutes les branches `sm-*`, `*assistant*`, `*guid*`] : aucune fonction « assistant en 7 pages » ni « Créer et essayer ma méthode » ailleurs ; les branches SM-23 et SM-24 ne sont pas encore poussées. Les seuls résultats sont les fichiers actuels (`CreateMethodWizard.tsx`, `guided-flow.ts`).
+
+## Forme proposée (réversible ; [D] décision citée, [P] proposition d'après le plan, [O] point ouvert)
+
+1. **Sept pages** [D plan/E03] : 1 nom et « À quels projets s’applique-t-elle ? (facultatif) » ; 2 étapes (une par ligne) ; 3 validations (case par étape, « Nom du point ») ; 4 documents attendus ; 5 réunions attendues ; 6 niveaux (criticité) ; 7 règles de la méthode par modèles. « Page ‹n› sur 7 » toujours (7 pages, pas de saut). [Retour] garde les réponses. [Annuler].
+2. **« Créer et essayer ma méthode » dès la page 2** [D] : un seul `createDraft` avec `definition` + `appliesTo`, **jamais publié** ; message « Brouillon créé : rien n’est publié. ».
+3. **Construction** [P] : `buildWizardDefinition(answers)` (neuf, `core/studio/wizard-model.ts`) part de `buildGuidedDraft` (une sorte « Action » + « Document » si des documents + « Réunion » si des réunions) puis applique **uniquement** les fonctions d'édition existantes ; `minimalForm` rend la plus ancienne forme (**v1 si l'on n'a écrit aucun objet neuf**, critère 4 : étapes seules = v1).
+4. **Page 3** [P] : un point « obligatoire » par étape cochée ; nom proposé « Validation de l’étape « ‹étape› » » (modifiable) : proposition réversible (le plan donne l'exemple « Validation de l’étude » sans règle de nommage).
+5. **Page 4 et 5** [P] : une ligne par document ou réunion : nom, étape, obligatoire / facultatif ; « demandé pour » = le point de l'étape quand elle en a un, sinon la sortie de l'étape (comme `deliverable-editing`). Un document obligatoire n'est jamais rattaché à un point « pour information » (les points de l'assistant sont tous « obligatoires »).
+6. **Page 6** [P] : niveaux de criticité, du plus bas au plus haut, une ligne chacun ; crée **une** question « Criticité » (liste à choix unique) désignée par `setCriticality`. Aucun niveau n'est imposé ni proposé par défaut (aucune règle métier inventée).
+7. **Page 7** [P] : seuls sont proposés les modèles de `RULE_TEMPLATES` dont la méthode a déjà la matière (« Criticité » si la page 6 a donné des niveaux ; « Décision d’un point » si la page 3 a donné un point). Les autres (type, budget, fournisseur, données personnelles) demandent une question de la fiche du projet que l'assistant ne crée pas : dit à l'écran, à faire dans l'éditeur. Pour chaque modèle coché, la personne **choisit l'élément visé et l'effet** (aucun effet deviné, comme SM-22).
+8. **Erreur d'écriture** [D critère 3] : `createDraft` seul ; échec → phrase claire, réponses gardées, **aucun brouillon** (essayé avec un faux client qui échoue). Pas de `deleteDraft`.
+9. **« Préciser davantage »** [D] : bouton de l'assistant à 7 pages, qui ouvre l'assistant actuel tel quel (même code, `phases: []` inchangé) ; le nom déjà écrit est repris.
+10. **Essai** [O, Demande D1] : « Créer et essayer ma méthode » doit ouvrir l'essai existant (E10). Cela exige que `StudioPage.tsx` transmette un indicateur à `DraftEditor.tsx` (deux fichiers hors de ma liste) ; sans cette retouche l'éditeur du brouillon s'ouvre et « Essayer ma méthode » y est à un clic. `CreatedMethod` reçoit un champ additif `tryNow: true` que la retouche lira.
+
+## Critères du plan, un par un (mot pour mot)
+
+1. **5 étapes, 2 validations, 3 documents, essayés et publiés en moins de 10 actions principales (SM-30).**
+2. **Rien de publié automatiquement.**
+3. **Erreur d'écriture : aucun brouillon.**
+4. **Sans objet neuf : v1.**
+5. **Parcours actuels accessibles.**
+
+## Fichiers attribués (D-202 ; liste FERMÉE ; tout autre fichier = Demande)
+
+- `src/core/studio/guided.ts` (au plus un hunk : voir le journal si touché) ; `src/renderer/features/studio/guided-flow.ts` (type `GuidedApi.createDraft` : champ `appliesTo` additif) ; `src/renderer/features/studio/CreateMethodWizard.tsx` ; `src/renderer/features/studio/studio-guided.css`.
+- **Neufs** : `src/core/studio/wizard-model.ts` ; `src/renderer/features/studio/wizard-flow.ts`, `WizardPages.tsx`.
+- **Essais neufs** : `tests/unit/sm25-*.test.ts`, `tests/unit-web/sm25-*.test.ts`, `tests/e2e/sm25-assistant.spec.ts`.
+- **Essais existants** (cités par la ligne SM-25 d'ARBITRAGE) : `tests/e2e/e-methode-assistant.spec.ts` seulement pour passer par « Préciser davantage » (l'assistant actuel n'est plus l'entrée par défaut) ; `tests/unit-web/e-methode-assistant.test.ts` inchangé s'il reste vert. Chaque retouche est inscrite au journal.
+- **Documentation** : cette fiche ; un ADR neuf de `docs/ARCHITECTURE_DECISIONS.md` (ADR-0026 proposé, ORCH renumérote).
+
+**Lecture seule** : `milestone-editing.ts`, `deliverable-editing.ts`, `meeting-editing.ts`, `criticality.ts`, `rule-editing.ts`, `rule-templates.ts`, `domain/obligations.ts`, `method-validation.ts`, `DraftEditor.tsx`, `core/contracts/**`. **Non touchés** : SM-23 (`trial*.ts`, `TrialPanel.tsx`, `ScenarioCompare.tsx`) et SM-24 (`method-validation.ts`, `ProblemSummary.tsx`, `milestone-editing.ts`, `StepPoints.tsx`).
+
+**Jamais** : publier depuis l'assistant ; écrire un brouillon avant la validation complète des réponses ; appeler `deleteDraft` ; deviner l'effet d'une règle de la méthode ; imposer un niveau de criticité ; changer `phases: []` de l'assistant actuel ; toucher à une version publiée ou à un projet existant ; réintroduire `Expression_Besoin` ; modifier un contrat ; écrire « règle » seul, « (s) », une clé technique à l'écran.
+
+## Demandes au coordinateur
+
+- **D1 — ouvrir l'essai à la création** (`StudioPage.tsx`, `DraftEditor.tsx`, hors liste) : `openWizardResult(m)` lit `m.tryNow` et passe `{ kind: 'edit', …, tryOnOpen: true }` ; `DraftEditor` reçoit `tryOnOpen?: boolean` et appelle `openTrial()` quand la définition est chargée (une fois). Hunks proposés dans « Restitution ».
+- **D2 — guide / glossaire** : mots de l'assistant (« Page ‹n› sur 7 », « Préciser davantage ») à reporter dans `docs/ergonomie/GLOSSAIRE_METHODES.md` et le guide Studio (file `docs/guide/**`).
+- **D3 — registre** : ligne `SM-25-STUDIO-ASSISTANT` à inscrire par ORCH (fonctions : assistant en 7 pages, construction `buildWizardDefinition`) ; sans elle `check-overlaps --chantier` ne peut pas répondre.
+
+## Journal
+
+- 2026-11-11 — Étape 0 : fiche écrite sur le code lu à `e0a336d3`, branches relues (P-8). Le contrôle automatique répond « chantier inconnu » (D3) ; revue indépendante `MOMENT = lancement` **non faite par une session distincte** : verdict de la procédure = **« vérification incomplète »** (P-3, P-4), à compléter par ORCH avec D3. Mon propre relevé (P-8, `git grep` sur les branches) ne trouve aucun recouvrement, ce qui ne vaut pas accord.
