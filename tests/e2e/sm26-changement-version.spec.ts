@@ -84,7 +84,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   await sansDefilementHorizontal(page);
   await page.setViewportSize({ width: 1024, height: 640 });
   await sansDefilementHorizontal(page);
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.getByRole('button', { name: 'Fermer', exact: true }).first().click();
   await page.setViewportSize({ width: 1366, height: 768 });
 
   // E16 : les éléments restés derrière le projet, à trancher un par un.
