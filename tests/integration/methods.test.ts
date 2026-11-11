@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { brouillon } from '../helpers/sm24-non-vide';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -46,7 +47,7 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
 
   it('refuse un projet sur une méthode inconnue ou en brouillon', async () => {
     await expect(app.call('projects.create', { name: 'X', methodKey: 'inexistante' })).rejects.toMatchObject({ code: 'VALIDATION' });
-    const draft = await app.call('methods.createDraft', { name: 'Ma méthode' });
+    const draft = await brouillon(app, { name: 'Ma méthode' });
     await expect(app.call('projects.create', { name: 'X', methodKey: draft.key, methodVersion: draft.version })).rejects.toMatchObject({
       code: 'VALIDATION',
     });
@@ -83,7 +84,7 @@ describe('brouillons et publication versionnée (socle UC-13/UC-14)', () => {
   });
 
   it('refuse de publier une méthode incohérente et explique les erreurs', async () => {
-    const draft = await app.call('methods.createDraft', { name: 'Incohérente' });
+    const draft = await brouillon(app, { name: 'Incohérente' });
     const def = structuredClone(draft.definition);
     def.objectTypes.push({
       key: 'tache',
@@ -103,7 +104,7 @@ describe('brouillons et publication versionnée (socle UC-13/UC-14)', () => {
   });
 
   it('interdit de modifier une version publiée et de réserver le préfixe builtin', async () => {
-    const draft = await app.call('methods.createDraft', { name: 'M' });
+    const draft = await brouillon(app, { name: 'M' });
     await app.call('methods.publish', { key: draft.key, version: draft.version });
     await expect(app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: draft.definition })).rejects.toMatchObject({
       code: 'IMMUTABLE',
@@ -192,7 +193,7 @@ describe('dépréciation d’une version de méthode (demande B-3)', () => {
     expect((await app.call('projects.create', { name: 'Après', methodKey: key })).methodVersion).toBe('1.1.0');
     // La définition n'a jamais changé (empreinte identique).
     expect(back.checksum).toBe((await app.call('methods.get', { key, version: '1.1.0' })).checksum);
-    const draft = await app.call('methods.createDraft', { name: 'Brouillon' });
+    const draft = await brouillon(app, { name: 'Brouillon' });
     await expect(app.call('methods.deprecate', { key: draft.key, version: draft.version, reason: 'x' })).rejects.toMatchObject({ code: 'VALIDATION' });
     const actions = (await app.call('history.list', { entityId: `${key}@1.1.0` })).map((e) => e.action);
     expect(actions.slice(0, 2)).toEqual(['restored', 'archived']);

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
+import { checksumOf } from '../../src/backend/util/hash';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 type Json = Record<string, any>;
@@ -71,8 +72,18 @@ function methodePiece(): MethodDefinition {
   d.deliverables = [{ id: 'doc_piece', label: 'Pièce de livraison', phase: 'cadrage', typeKey: 'piece', obligation: 'required' }];
   return d as MethodDefinition;
 }
-async function projet(def: MethodDefinition = methode()): Promise<string> {
-  await app.call('methods.importDefinition', { definition: def });
+/**
+ * `ecrite` : la version est posée directement, comme une version enregistrée avant SM-24 (ARB-I-08 (b) : une sorte sans état « fait »
+ * pour un document obligatoire est refusée à l'import et à la publication, mais une version déjà enregistrée reste lisible et utilisable).
+ */
+async function projet(def: MethodDefinition = methode(), ecrite = false): Promise<string> {
+  if (ecrite) {
+    app.requireSession().db.run(
+      `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, published_at, published_by)
+       VALUES (?, ?, 'published', 'imported', ?, ?, ?, ?, '2026-10-01T00:00:00.000Z', 'test', '2026-10-01T00:00:00.000Z', 'test')`,
+      def.key, def.version, def.name, def.description, JSON.stringify(def), checksumOf(def),
+    );
+  } else await app.call('methods.importDefinition', { definition: def });
   return (await app.call('projects.create', { name: 'Projet à documents', methodKey: def.key })).id;
 }
 const rev = async (id: string) => (await app.call('projects.get', { id })).project.rev as number;
@@ -212,7 +223,7 @@ describe('SM-17 — sortie d’étape et clôture', () => {
 
 describe('SM-17 (3) — « Terminé », archivage, Règle automatique : sans effet', () => {
   it('cocher « Terminé » une pièce, la ranger : aucun document n’est fourni (une pièce n’a pas d’état) ; le passage reste refusé', async () => {
-    const id = await projet(methodePiece());
+    const id = await projet(methodePiece(), true);
     const avant = JSON.stringify(docCheck((await vue(id)).checks));
     const carte = await fournir(id, 'doc_piece', 'Pièce cochée', undefined, 'piece');
     await app.call('board.setDone', { itemId: carte.id, done: true });

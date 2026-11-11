@@ -10,6 +10,7 @@ import { buildAdminPack } from '../../src/backend/modules/providers/admin-contex
 import { emptyDefinition } from '../../src/backend/modules/core/methods';
 import { UUID_PATTERN } from '../../src/core/domain/ids';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { avecSorte, brouillon } from '../helpers/sm24-non-vide';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -28,7 +29,7 @@ const rows = (key: string) => db().all<Record<string, unknown>>(`SELECT * FROM m
 
 /** Méthode utilisateur : brouillon créé, publié. */
 async function published(name = 'Ma méthode', opts: { releaseNote?: string } = {}) {
-  const d = await app.call('methods.createDraft', { name });
+  const d = await brouillon(app, { name });
   const p = await app.call('methods.publish', { key: d.key, version: d.version, ...(opts.releaseNote ? { releaseNote: opts.releaseNote } : {}) });
   return p;
 }
@@ -54,7 +55,7 @@ describe('(2) même empreinte après archiver puis restaurer', () => {
   });
 
   it('un brouillon gardé à sa version', async () => {
-    const d = await app.call('methods.createDraft', { name: 'Brouillon' });
+    const d = await brouillon(app, { name: 'Brouillon' });
     const before = await app.call('methods.get', { key: d.key, version: d.version });
     const a = await app.call('methods.archiveDraft', { key: d.key, version: d.version, checksum: before.checksum });
     expect(a.restoreAs).toBe('1.0.0');
@@ -76,7 +77,7 @@ describe('(3) place libérée par l’archivage d’un brouillon', () => {
     const again = await app.call('methods.createDraft', { from: { key: v.key, version: '1.0.0' } });
     expect(again.version).toBe('1.1.0');
     await app.call('methods.archiveDraft', { key: v.key, version: '1.1.0', checksum: again.checksum });
-    const def = { ...emptyDefinition(v.key, '1.1.0', 'Ma méthode') };
+    const def = avecSorte(emptyDefinition(v.key, '1.1.0', 'Ma méthode'));
     const imported = await app.call('methods.importDefinition', { definition: def });
     expect(imported.created).toBe(true);
     expect(archives()).toHaveLength(2); // plusieurs archives d’une même clé@version, identifiant propre
@@ -149,7 +150,7 @@ describe('(6) note de version, auteur, motif', () => {
     expect(got.publishedBy).toBeTruthy();
     const list = (await app.call('methods.list')).find((m) => m.key === v.key)!;
     expect(list.releaseNote).toBe('Ce qui change.');
-    const d = await app.call('methods.createDraft', { name: 'Trop' });
+    const d = await brouillon(app, { name: 'Trop' });
     await expect(app.call('methods.publish', { key: d.key, version: d.version, releaseNote: 'x'.repeat(2001) })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('methods.get', { key: d.key, version: d.version })).status).toBe('draft');
     expect(() => db().run(`UPDATE method_versions SET release_note = 'autre' WHERE method_key = ?`, v.key)).toThrow(/IMMUTABLE/);
@@ -159,10 +160,10 @@ describe('(6) note de version, auteur, motif', () => {
     const v = await published();
     await expect(app.call('methods.deprecate', { key: v.key, version: '1.0.0', reason: '' })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('methods.deprecate', { key: v.key, version: '1.0.0', reason: '   ' })).rejects.toMatchObject({ code: 'VALIDATION' });
-    const d = await app.call('methods.createDraft', { name: 'Sans motif' });
+    const d = await brouillon(app, { name: 'Sans motif' });
     const a = await app.call('methods.archiveDraft', { key: d.key, version: d.version, checksum: d.checksum });
     expect(a.reason).toBeNull();
-    const d2 = await app.call('methods.createDraft', { name: 'Avec motif' });
+    const d2 = await brouillon(app, { name: 'Avec motif' });
     const a2 = await app.call('methods.archiveDraft', { key: d2.key, version: d2.version, checksum: d2.checksum, reason: 'Fausse piste' });
     expect(a2.reason).toBe('Fausse piste');
     expect(a2.createdBy).toBeTruthy();
@@ -205,12 +206,12 @@ describe('(8) identité et filiation', () => {
   });
 
   it('méthode vide : uid ; nouvelle version : uid de la clé ; fournie et importée : sans uid', async () => {
-    const empty = await app.call('methods.createDraft', { name: 'Vide' });
+    const empty = await brouillon(app, { name: 'Vide' });
     expect(empty.methodUid).toMatch(UUID_PATTERN);
     await app.call('methods.publish', { key: empty.key, version: empty.version });
     const next = await app.call('methods.createDraft', { from: { key: empty.key, version: '1.0.0' } });
     expect(next.methodUid).toBe(empty.methodUid);
-    const imported = await app.call('methods.importDefinition', { definition: emptyDefinition('import.x', '1.0.0', 'Importée') });
+    const imported = await app.call('methods.importDefinition', { definition: avecSorte(emptyDefinition('import.x', '1.0.0', 'Importée')) });
     expect(imported.record.methodUid).toBeUndefined();
     expect((await app.call('methods.get', { key: 'builtin.board', version: '1.0.0' })).methodUid).toBeUndefined();
   });
@@ -220,12 +221,12 @@ describe('(8) identité et filiation', () => {
   });
 
   it('clé gardée par un brouillon archivé : uniqueKey la saute, la clé explicite est refusée sans clé technique', async () => {
-    const d = await app.call('methods.createDraft', { name: 'Méthode X' });
+    const d = await brouillon(app, { name: 'Méthode X' });
     expect(d.key).toBe('user.methode_x');
     await app.call('methods.archiveDraft', { key: d.key, version: d.version, checksum: d.checksum });
-    const second = await app.call('methods.createDraft', { name: 'Méthode X' });
+    const second = await brouillon(app, { name: 'Méthode X' });
     expect(second.key).toBe('user.methode_x_2');
-    const err = await app.call('methods.createDraft', { name: 'Méthode X', key: 'user.methode_x' }).catch((e) => e as Error & { code: string });
+    const err = await brouillon(app, { name: 'Méthode X', key: 'user.methode_x' }).catch((e) => e as Error & { code: string });
     expect((err as { code: string }).code).toBe('CONFLICT');
     expect((err as Error).message).toBe('Ce nom court est déjà pris par un brouillon archivé : restaurez-le depuis « Brouillons archivés », ou choisissez un autre nom court.');
     expect((err as Error).message).not.toContain('user.methode_x');
@@ -265,7 +266,7 @@ describe('(10) Journal : nouvelles actions, anciennes lignes inchangées', () =>
   });
 
   it('deleteDraft archive (rien n’est supprimé) et écrit draft_archived', async () => {
-    const d = await app.call('methods.createDraft', { name: 'Ancien appel' });
+    const d = await brouillon(app, { name: 'Ancien appel' });
     await app.call('methods.deleteDraft', { key: d.key, version: d.version });
     expect(rows(d.key)).toEqual([]);
     expect(archives()).toHaveLength(1);
@@ -275,7 +276,7 @@ describe('(10) Journal : nouvelles actions, anciennes lignes inchangées', () =>
   });
 
   it('archiveDraft avec une empreinte périmée → CONFLICT, rien d’écrit', async () => {
-    const d = await app.call('methods.createDraft', { name: 'Périmé' });
+    const d = await brouillon(app, { name: 'Périmé' });
     const def = structuredClone(d.definition);
     def.description = 'modifié ailleurs';
     await app.call('methods.updateDraft', { key: d.key, version: d.version, definition: def });
@@ -295,7 +296,7 @@ describe('(10) Journal : nouvelles actions, anciennes lignes inchangées', () =>
 
 describe('droits et pack d’administration', () => {
   it('methods.archivedDrafts : refusé à un compte sans attribution (jamais anyAccount)', async () => {
-    const d = await app.call('methods.createDraft', { name: 'Secret' });
+    const d = await brouillon(app, { name: 'Secret' });
     await app.call('methods.archiveDraft', { key: d.key, version: d.version, checksum: d.checksum });
     const status = await app.call('access.enableTeam', { confirm: true });
     const lou = await app.call('access.createAccount', { name: 'Lou' });
@@ -316,7 +317,7 @@ describe('droits et pack d’administration', () => {
   });
 
   it('methods.restoreDraft rend un brouillon sans projet (projectCount 0)', async () => {
-    const d = await app.call('methods.createDraft', { name: 'Compte' });
+    const d = await brouillon(app, { name: 'Compte' });
     const a = await app.call('methods.archiveDraft', { key: d.key, version: d.version, checksum: d.checksum });
     expect((await app.call('methods.restoreDraft', { id: a.id, version: a.restoreAs })).projectCount).toBe(0);
   });
@@ -328,7 +329,7 @@ describe('droits et pack d’administration', () => {
     await app.call('access.assign', { accountId: bernard.id, roleId: admin.id, scope: { kind: 'workspace' } });
     await app.call('access.selectAccount', { accountId: bernard.id });
     const v = await published('Par Bernard');
-    const d = await app.call('methods.createDraft', { name: 'Brouillon de Bernard' });
+    const d = await brouillon(app, { name: 'Brouillon de Bernard' });
     await app.call('methods.archiveDraft', { key: d.key, version: d.version, checksum: d.checksum });
     await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
     mkdirSync(join(env.root, 'sorties'), { recursive: true });
