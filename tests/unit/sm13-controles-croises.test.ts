@@ -29,7 +29,7 @@ function v2Juste(): Json {
       { key: 'criticite', label: 'Criticité', type: 'enum', options: [{ key: 'standard', label: 'Standard' }, { key: 'elevee', label: 'Élevée' }, { key: 'critique', label: 'Critique' }] },
       { key: 'budget', label: 'Budget', type: 'number' },
     ],
-    objectTypes: [{ key: 'note', label: 'Note', pluralLabel: 'Notes', refPrefix: 'N', traits: ['document'], fields: [], workflow: 'wf' }],
+    objectTypes: [{ key: 'note', label: 'Note', pluralLabel: 'Notes', refPrefix: 'N', traits: ['document'], fields: [], workflow: 'wf' }, { key: 'reunion', label: 'Réunion', pluralLabel: 'Réunions', refPrefix: 'R', traits: ['meeting'], fields: [], workflow: 'wf' }],
     workflows: [{ key: 'wf', label: 'Étapes', initial: 'a_faire', states: [{ key: 'a_faire', label: 'À faire', category: 'todo' }, { key: 'fait', label: 'Fait', category: 'done' }] }],
     phases: [
       {

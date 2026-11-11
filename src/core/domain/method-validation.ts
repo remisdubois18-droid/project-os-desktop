@@ -653,7 +653,8 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     if ((m.roles ?? []).some((r) => !roleKeys.has(r))) issues.push({ path: `${p}.roles`, message: `La réunion « ${m.label} » cite un rôle de projet absent de la méthode.` });
     // ARB-I-08 étendu aux réunions (D-198) : un point « pour information » n'arrête rien ; il ne peut pas demander une réunion obligatoire.
     const asked = m.point === undefined ? undefined : stepPoints.get(m.point);
-    if (asked && asked.level === 'info' && m.obligation === 'required') {
+    // Un point d'une autre étape est déjà refusé plus haut : un seul message suffit.
+    if (asked && asked.phase === m.phase && asked.level === 'info' && m.obligation === 'required') {
       issues.push({ path: `${p}.point`, message: `La réunion « ${m.label} » est obligatoire, mais le point de validation « ${asked.label} » qui la demande est seulement pour information : un point pour information n’arrête rien.` });
     }
     if (m.meetingType !== undefined && !meetingTypeKeys.has(m.meetingType)) {
