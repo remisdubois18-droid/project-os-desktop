@@ -139,7 +139,8 @@ test('Test A : 5 étapes, 2 validations, 3 documents — créés, essayés, publ
     ['Bilan du projet', 'required'],
   ]);
   expect((def.deliverables ?? []).filter((d) => d.point !== undefined)).toHaveLength(2);
-  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+  // Intégration g38 : depuis SM-24, le Test A porte des « à vérifier » (critère 6 de SM-24) ; aucun bloquant.
+  await expect(page.getByRole('region', { name: 'Problèmes de la méthode' })).toContainText(/détectés? : 0 bloquant,/);
   await shot(page, 'sm25-05-brouillon');
 
   // Essai puis publication (« Essayer ma méthode » est à un clic tant que la Demande D1 n'est pas faite).
