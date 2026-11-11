@@ -3,16 +3,23 @@
  * sans React ni appel au noyau. Une règle se lit en phrase : SI [question] [est / au moins] [valeur] ALORS [document, réunion,
  * question ou point] [devient obligatoire, devient facultatif, est ajouté, est retiré]. À l'écran : « règle de la méthode », jamais
  * « règle » seul. Aucune clé technique ne se montre.
+ *
+ * Contrôles tenus ici, comme à la vérification : un point lu par une condition n'est jamais visé (ARB-I-07) et inversement ; un point
+ * ne devient ni obligatoire ni facultatif ; seul un point d'étape se vise (ni une sortie d'étape, ni la clôture) ; retirer une question
+ * ou un point cité par une règle de la méthode est refusé (§40).
  */
-import type { MethodDefinition } from '../contracts/method';
+import type { FieldDef, MethodDefinition } from '../contracts/method';
 import type { ConditionalRule, MethodRuleCondition, ObligationEffect, ObligationEffectKind, PointState } from '../contracts/method-v2';
+import { conditionReads, contradictionText, foldEffects } from '../domain/obligations';
+import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
+import { methodElementIds, newMethodElementId } from './ids';
 
 export type { ConditionalRule, MethodRuleCondition, ObligationEffect, ObligationEffectKind, PointState };
 export type Refusal = { refused: string };
+export type RuleTargetKind = 'deliverable' | 'meeting' | 'projectField' | 'point';
 
-const NOT_YET = (): never => {
-  throw new Error('SM-22 : non implémenté');
-};
+const LABEL_MAX = 200;
+const spaced = (n: number): string => n.toLocaleString('fr-FR').replace(/[  ]/g, ' ');
 
 export const EFFECT_LABELS: Record<ObligationEffectKind, string> = {
   require: 'devient obligatoire',
@@ -29,7 +36,7 @@ export const POINT_STATE_LABELS: Record<PointState, string> = {
 
 /** Un élément que l'effet peut viser. `readByCondition` : un point lu par une condition ne se vise jamais (ARB-I-07). */
 export interface TargetChoice {
-  kind: 'deliverable' | 'meeting' | 'projectField' | 'point';
+  kind: RuleTargetKind;
   id: string;
   label: string;
   /** Effets permis sur cet élément (un point : « est ajouté » ou « est retiré » seulement). */
@@ -38,62 +45,282 @@ export interface TargetChoice {
 }
 
 export const rulesOf = (def: MethodDefinition): ConditionalRule[] => [...(def.conditionalRules ?? [])];
+const withRules = (def: MethodDefinition, rules: ConditionalRule[]): MethodDefinition => ({ ...def, conditionalRules: rules });
+const nameOf = (r: ConditionalRule): string => r.label?.trim() || 'sans nom';
+
+/* ------------------------------------------------------------------ Ce que la méthode offre */
+
+/** Points d'étape (hors sorties et clôture) : les seuls qu'une règle peut ajouter ou retirer. */
+function stepPoints(def: MethodDefinition): { id: string; label: string }[] {
+  return def.phases.flatMap((p) => (p.points ?? []).map((pt) => ({ id: pt.id, label: pt.label })));
+}
+/** Tous les points qu'une condition peut lire : points d'étape, sorties d'étape, clôture. */
+function readablePoints(def: MethodDefinition): { id: string; label: string }[] {
+  return [
+    ...def.phases.flatMap((p) => [...(p.points ?? []).map((pt) => ({ id: pt.id, label: pt.label })), ...(p.exit?.id ? [{ id: p.exit.id, label: p.exit.label ?? `Sortie de l’étape « ${p.label} »` }] : [])]),
+    ...(def.closure?.id ? [{ id: def.closure.id, label: def.closure.label ?? 'Clôture du projet' }] : []),
+  ];
+}
+const readPointIds = (def: MethodDefinition, except?: string): Set<string> =>
+  new Set(rulesOf(def).filter((r) => r.id !== except).flatMap((r) => conditionReads(r.when).points));
+const targetedPointIds = (def: MethodDefinition, except?: string): Set<string> =>
+  new Set(rulesOf(def).filter((r) => r.id !== except).flatMap((r) => r.then.filter((e) => e.target.kind === 'point').map((e) => e.target.id)));
+
+/** Questions de la méthode que la condition peut lire (et qu'une règle peut rendre obligatoires). */
+export function questionChoices(def: MethodDefinition): FieldDef[] {
+  return [...def.projectFields];
+}
+export function pointStateChoices(): { value: PointState; label: string }[] {
+  return (Object.keys(POINT_STATE_LABELS) as PointState[]).map((value) => ({ value, label: POINT_STATE_LABELS[value] }));
+}
+export function readablePointChoices(def: MethodDefinition): { id: string; label: string }[] {
+  return readablePoints(def);
+}
+
+/** Tous les éléments qu'une règle peut viser, dans l'ordre : documents, réunions, questions, points d'étape. */
 export function targetChoices(def: MethodDefinition): TargetChoice[] {
-  void def;
-  return NOT_YET();
+  const read = readPointIds(def);
+  return [
+    ...(def.deliverables ?? []).map((d): TargetChoice => ({ kind: 'deliverable', id: d.id, label: d.label, effects: ['require', 'make_optional', 'include', 'exclude'], readByCondition: false })),
+    ...(def.expectedMeetings ?? []).map((m): TargetChoice => ({ kind: 'meeting', id: m.id, label: m.label, effects: ['require', 'make_optional', 'include', 'exclude'], readByCondition: false })),
+    ...def.projectFields.map((f): TargetChoice => ({ kind: 'projectField', id: f.key, label: f.label, effects: ['require', 'make_optional'], readByCondition: false })),
+    ...stepPoints(def).map((p): TargetChoice => ({ kind: 'point', id: p.id, label: p.label, effects: ['include', 'exclude'], readByCondition: read.has(p.id) })),
+  ];
 }
-export function addRule(def: MethodDefinition, label: string): { def: MethodDefinition; ruleId: string } | Refusal {
-  void def;
-  void label;
-  return NOT_YET();
+
+/* ------------------------------------------------------------------ Phrases */
+
+const labelOfTarget = (def: MethodDefinition, kind: RuleTargetKind, id: string): string | null => {
+  if (kind === 'deliverable') return def.deliverables?.find((d) => d.id === id)?.label ?? null;
+  if (kind === 'meeting') return def.expectedMeetings?.find((m) => m.id === id)?.label ?? null;
+  if (kind === 'projectField') return def.projectFields.find((f) => f.key === id)?.label ?? null;
+  return readablePoints(def).find((p) => p.id === id)?.label ?? null;
+};
+const quoted = (t: string | null, missing: string): string => (t === null ? missing : `« ${t} »`);
+const MISSING_QUESTION = 'une question qui n’existe plus';
+const SIMPLE_OPS: Record<string, string> = { eq: 'est', neq: 'n’est pas', gt: 'est supérieur à', gte: 'est supérieur ou égal à', lt: 'est inférieur à', lte: 'est inférieur ou égal à' };
+
+function valueText(f: FieldDef | undefined, value: unknown): string {
+  if (value === null || value === undefined) return 'vide';
+  const option = f?.options?.find((o) => o.key === value);
+  if (option) return `« ${option.label} »`;
+  if (typeof value === 'boolean') return value ? '« Oui »' : '« Non »';
+  return `« ${String(value)} »`;
 }
-export function updateRule(def: MethodDefinition, id: string, patch: { label?: string; when?: MethodRuleCondition; then?: ObligationEffect[] }): { def: MethodDefinition } | Refusal {
-  void def;
-  void id;
-  void patch;
-  return NOT_YET();
+
+function conditionText(def: MethodDefinition, c: MethodRuleCondition, nested = false): string {
+  const field = (key: string): FieldDef | undefined => def.projectFields.find((f) => f.key === key);
+  const q = (key: string): string => (key === 'title' ? '« Titre »' : quoted(field(key)?.label ?? null, MISSING_QUESTION));
+  switch (c.op) {
+    case 'all':
+    case 'any': {
+      const joined = c.conditions.map((x) => conditionText(def, x, true)).join(c.op === 'all' ? ' et ' : ' ou ');
+      return nested ? `(${joined})` : joined;
+    }
+    case 'not':
+      return `ce n’est pas vrai que ${conditionText(def, c.condition, true)}`;
+    case 'filled':
+      return `${q(c.field)} est renseigné`;
+    case 'in':
+      return `${q(c.field)} est l’un de ${c.values.map((v) => valueText(field(c.field), v)).join(', ')}`;
+    case 'at_least':
+      return `${q(c.field)} est au moins ${valueText(field(c.field), c.value)}`;
+    case 'point':
+      return `${quoted(readablePoints(def).find((p) => p.id === c.point)?.label ?? null, 'un point qui n’existe plus')} ${POINT_STATE_LABELS[c.is]}`;
+    default:
+      return 'otherField' in c ? `${q(c.field)} ${SIMPLE_OPS[c.op]} ${q(c.otherField)}` : `${q(c.field)} ${SIMPLE_OPS[c.op]} ${valueText(field(c.field), c.value)}`;
+  }
 }
-export function duplicateRule(def: MethodDefinition, id: string): { def: MethodDefinition; ruleId: string } | Refusal {
-  void def;
-  void id;
-  return NOT_YET();
-}
-export function removeRule(def: MethodDefinition, id: string): MethodDefinition {
-  void def;
-  void id;
-  return NOT_YET();
-}
-/** La règle de la méthode qui lit cette question, ou `undefined`. */
-export function ruleReadingField(def: MethodDefinition, fieldKey: string): ConditionalRule | undefined {
-  void def;
-  void fieldKey;
-  return NOT_YET();
-}
-/** Retirer une question lue par une règle de la méthode est refusé (§40). `null` : permis. */
-export function fieldRemovalRefusal(def: MethodDefinition, fieldKey: string): Refusal | null {
-  void def;
-  void fieldKey;
-  return NOT_YET();
-}
-/** Retirer un point cité par une règle de la méthode (condition ou effet) est refusé ; dit aussi ce qui sera détaché. `null` : permis. */
-export function pointRemovalRefusal(def: MethodDefinition, pointId: string): Refusal | null {
-  void def;
-  void pointId;
-  return NOT_YET();
-}
+
 /** La règle, en phrase : « Si … alors … », puis « En clair ». */
 export function ruleSentence(def: MethodDefinition, rule: ConditionalRule): { when: string; then: string[]; inClear: string } {
-  void def;
-  void rule;
-  return NOT_YET();
+  const when = conditionText(def, rule.when);
+  const then = rule.then.map((e) => `${quoted(labelOfTarget(def, e.target.kind, e.target.id), 'un élément qui n’existe plus')} ${EFFECT_LABELS[e.do]}`);
+  const effects = then.length > 1 ? `${then.slice(0, -1).join(', ')} et ${then.at(-1)}` : (then[0] ?? 'aucun effet n’est encore choisi');
+  return { when, then, inClear: `Si ${when}, alors ${effects}.` };
 }
+
+/** Une condition simple en trois parties (question, comparaison, valeur) ou « décision d'un point » ; `null` : condition avancée, lisible mais non modifiable ici. */
+export type FlatCondition = { kind: 'answer'; field: string; op: 'eq' | 'at_least'; value: string } | { kind: 'point'; point: string; is: PointState };
+export interface FlatRule {
+  combinator: 'all' | 'any';
+  conditions: FlatCondition[];
+}
+const isScalarString = (v: unknown): v is string => typeof v === 'string';
+const flatOf = (c: MethodRuleCondition): FlatCondition | null => {
+  if (c.op === 'point') return { kind: 'point', point: c.point, is: c.is };
+  if (c.op === 'at_least') return { kind: 'answer', field: c.field, op: 'at_least', value: c.value };
+  if (c.op === 'eq' && !('otherField' in c) && isScalarString(c.value)) return { kind: 'answer', field: c.field, op: 'eq', value: c.value };
+  return null;
+};
+/** La condition « à plat » (une ligne par condition, ET ou OU) quand elle tient dans cette forme ; `null` sinon. */
+export function toFlat(c: MethodRuleCondition): FlatRule | null {
+  const one = flatOf(c);
+  if (one) return { combinator: 'all', conditions: [one] };
+  if (c.op !== 'all' && c.op !== 'any') return null;
+  const rows = c.conditions.map(flatOf);
+  return rows.every((r): r is FlatCondition => r !== null) ? { combinator: c.op, conditions: rows } : null;
+}
+export function fromFlat(flat: FlatRule): MethodRuleCondition {
+  const rows: MethodRuleCondition[] = flat.conditions.map((r): MethodRuleCondition => (r.kind === 'point' ? { op: 'point', point: r.point, is: r.is } : r.op === 'at_least' ? { op: 'at_least', field: r.field, value: r.value } : { op: 'eq', field: r.field, value: r.value }));
+  return rows.length === 1 ? rows[0]! : { op: flat.combinator, conditions: rows };
+}
+/** Une condition neuve pour « Ajouter une condition » : la première question à liste, sinon la première question. */
+export function newFlatCondition(def: MethodDefinition): FlatCondition {
+  const q = def.projectFields.find((f) => f.type === 'enum' && (f.options ?? []).length > 0);
+  if (q) return { kind: 'answer', field: q.key, op: 'eq', value: q.options![0]!.key };
+  const p = readablePoints(def)[0];
+  return p ? { kind: 'point', point: p.id, is: 'refused' } : { kind: 'answer', field: 'title', op: 'eq', value: '' };
+}
+
+/* ------------------------------------------------------------------ Problèmes d'une règle */
+
+/** Ce qui empêcherait d'évaluer la règle, ou de s'en servir : écrit sous la phrase. */
 export function ruleProblems(def: MethodDefinition, rule: ConditionalRule): string[] {
-  void def;
-  void rule;
-  return NOT_YET();
+  const out: string[] = [];
+  const reads = conditionReads(rule.when);
+  for (const key of reads.fields) if (key !== 'title' && !def.projectFields.some((f) => f.key === key)) out.push(`La question « ${key} » n’existe plus dans la méthode.`);
+  const atLeast: { field: string; value: string }[] = [];
+  const walk = (c: MethodRuleCondition): void => {
+    if (c.op === 'all' || c.op === 'any') c.conditions.forEach(walk);
+    else if (c.op === 'not') walk(c.condition);
+    else if (c.op === 'at_least') atLeast.push({ field: c.field, value: c.value });
+  };
+  walk(rule.when);
+  for (const a of atLeast) {
+    const f = def.projectFields.find((x) => x.key === a.field);
+    if (!f) continue;
+    if (f.type !== 'enum') out.push(`« ${f.label} » n’est pas une liste à choix : « au moins » ne s’applique pas.`);
+    else if (!(f.options ?? []).some((o) => o.key === a.value)) out.push(`« ${f.label} » n’a pas de choix « ${a.value} ».`);
+  }
+  const known = new Set(readablePoints(def).map((p) => p.id));
+  if (reads.points.some((id) => !known.has(id))) out.push('Le point lu par cette règle de la méthode n’existe plus.');
+  if (rule.then.some((e) => labelOfTarget(def, e.target.kind, e.target.id) === null)) out.push('Un élément visé par cette règle de la méthode n’existe plus.');
+  if (rule.then.length === 0) out.push('Cette règle de la méthode n’a aucun effet.');
+  return out;
 }
-/** Deux règles de la méthode qui visent le même élément en sens contraire (obligatoire / facultatif, ajouté / retiré) : dit à l'écran, « obligatoire » l'emporte. */
+
+/* ------------------------------------------------------------------ Écriture */
+
+const POINT_TARGET_REFUSAL = 'Ce point est déjà lu par une règle de la méthode : il ne peut pas être ajouté ou retiré par une autre.';
+
+function effectRefusal(def: MethodDefinition, ruleId: string, next: ConditionalRule): string | null {
+  const readHere = new Set(conditionReads(next.when).points);
+  const readElsewhere = readPointIds(def, ruleId);
+  const known = new Set(stepPoints(def).map((p) => p.id));
+  const exits = new Set(readablePoints(def).map((p) => p.id));
+  for (const e of next.then) {
+    if (e.target.kind !== 'point') continue;
+    if (e.do === 'require' || e.do === 'make_optional') return 'Un point ne devient ni obligatoire ni facultatif : il peut seulement être ajouté ou retiré.';
+    if (!known.has(e.target.id)) return exits.has(e.target.id) ? 'Seul un point de validation d’une étape peut être ajouté ou retiré, pas une sortie d’étape ni la clôture.' : 'Ce point n’existe plus.';
+    if (readElsewhere.has(e.target.id)) return POINT_TARGET_REFUSAL;
+    if (readHere.has(e.target.id)) return 'Ce point est lu par cette règle de la méthode : elle ne peut pas aussi l’ajouter ou le retirer.';
+  }
+  const targetedElsewhere = targetedPointIds(def, ruleId);
+  if (readHere.size > 0 && [...readHere].some((id) => targetedElsewhere.has(id))) return 'Ce point est déjà visé par une règle de la méthode : il ne peut pas aussi être lu par une condition.';
+  if (next.then.length > METHOD_WRITE_LIMITS.effectsPerRule) return `Une règle de la méthode compte ${spaced(METHOD_WRITE_LIMITS.effectsPerRule)} effets au plus.`;
+  return null;
+}
+
+const takenLabel = (def: MethodDefinition, label: string, exceptId?: string): boolean =>
+  rulesOf(def).some((r) => r.id !== exceptId && (r.label ?? '').trim().toLowerCase() === label.trim().toLowerCase());
+
+/** Condition de départ d'une règle neuve : la première question à liste égale à son premier choix, sinon un point, sinon le titre renseigné. */
+function startCondition(def: MethodDefinition): MethodRuleCondition {
+  return fromFlat({ combinator: 'all', conditions: [newFlatCondition(def)] });
+}
+
+export function addRule(def: MethodDefinition, label: string, from?: Pick<ConditionalRule, 'when' | 'then'>): { def: MethodDefinition; ruleId: string } | Refusal {
+  const name = label.trim().slice(0, LABEL_MAX);
+  if (!name) return { refused: 'Donnez un nom à la règle de la méthode.' };
+  if (takenLabel(def, name)) return { refused: `Une règle de la méthode « ${name} » existe déjà.` };
+  if (rulesOf(def).length >= METHOD_WRITE_LIMITS.conditionalRules) return { refused: `Une méthode compte ${spaced(METHOD_WRITE_LIMITS.conditionalRules)} règles de la méthode au plus.` };
+  const ruleId = newMethodElementId('rule', methodElementIds(def));
+  const rule: ConditionalRule = { id: ruleId, label: name, when: from ? structuredClone(from.when) : startCondition(def), then: from ? structuredClone(from.then) : [] };
+  return { def: withRules(def, [...rulesOf(def), rule]), ruleId };
+}
+
+export function updateRule(def: MethodDefinition, id: string, patch: { label?: string; when?: MethodRuleCondition; then?: ObligationEffect[] }): { def: MethodDefinition } | Refusal {
+  const current = rulesOf(def).find((r) => r.id === id);
+  if (!current) return { refused: 'Cette règle de la méthode n’existe plus.' };
+  let label = current.label;
+  if (patch.label !== undefined) {
+    label = patch.label.trim().slice(0, LABEL_MAX);
+    if (!label) return { refused: 'Donnez un nom à la règle de la méthode.' };
+    if (takenLabel(def, label, id)) return { refused: `Une règle de la méthode « ${label} » existe déjà.` };
+  }
+  const next: ConditionalRule = { ...current, ...(label !== undefined ? { label } : {}), when: patch.when ?? current.when, then: patch.then ?? current.then };
+  const refused = effectRefusal(def, id, next);
+  if (refused) return { refused };
+  return { def: withRules(def, rulesOf(def).map((r) => (r.id === id ? next : r))) };
+}
+
+/** « Dupliquer » (ARB-I-23) : mêmes condition et effets, identifiant et nom neufs, placée juste après l'originale. */
+export function duplicateRule(def: MethodDefinition, id: string): { def: MethodDefinition; ruleId: string } | Refusal {
+  const source = rulesOf(def).find((r) => r.id === id);
+  if (!source) return { refused: 'Cette règle de la méthode n’existe plus.' };
+  if (rulesOf(def).length >= METHOD_WRITE_LIMITS.conditionalRules) return { refused: `Une méthode compte ${spaced(METHOD_WRITE_LIMITS.conditionalRules)} règles de la méthode au plus.` };
+  const base = nameOf(source);
+  let label = `${base} (copie)`;
+  for (let n = 2; takenLabel(def, label); n++) label = `${base} (copie ${n})`;
+  const ruleId = newMethodElementId('rule', methodElementIds(def));
+  const copy: ConditionalRule = { id: ruleId, label: label.slice(0, LABEL_MAX), when: structuredClone(source.when), then: structuredClone(source.then) };
+  const rules = rulesOf(def);
+  rules.splice(rules.indexOf(source) + 1, 0, copy);
+  return { def: withRules(def, rules), ruleId };
+}
+
+export function removeRule(def: MethodDefinition, id: string): MethodDefinition {
+  return withRules(def, rulesOf(def).filter((r) => r.id !== id));
+}
+
+/* ------------------------------------------------------------------ Retraits refusés (§40) */
+
+/** La règle de la méthode qui lit cette question, ou `undefined`. */
+export function ruleReadingField(def: MethodDefinition, fieldKey: string): ConditionalRule | undefined {
+  return rulesOf(def).find((r) => conditionReads(r.when).fields.includes(fieldKey));
+}
+/** Retirer une question lue ou visée par une règle de la méthode est refusé (§40). `null` : permis. */
+export function fieldRemovalRefusal(def: MethodDefinition, fieldKey: string): Refusal | null {
+  const reading = ruleReadingField(def, fieldKey);
+  if (reading) return { refused: `Cette question est lue par la règle de la méthode « ${nameOf(reading)} » : modifiez-la d’abord.` };
+  const targeting = rulesOf(def).find((r) => r.then.some((e) => e.target.kind === 'projectField' && e.target.id === fieldKey));
+  return targeting ? { refused: `Cette question est visée par la règle de la méthode « ${nameOf(targeting)} » : modifiez-la d’abord.` } : null;
+}
+/** Retirer un point cité (lu ou visé) par une règle de la méthode est refusé. `null` : permis. */
+export function pointRemovalRefusal(def: MethodDefinition, pointId: string): Refusal | null {
+  const citing = rulesOf(def).find((r) => conditionReads(r.when).points.includes(pointId) || r.then.some((e) => e.target.kind === 'point' && e.target.id === pointId));
+  return citing ? { refused: `Ce point est cité par la règle de la méthode « ${nameOf(citing)} » : modifiez-la d’abord.` } : null;
+}
+/** Documents et réunions rattachés à ce point : ce que son retrait détache (ils restent attendus, contrôlés à la sortie de l'étape). */
+export function pointDetachments(def: MethodDefinition, pointId: string): { deliverables: string[]; meetings: string[] } {
+  return {
+    deliverables: (def.deliverables ?? []).filter((d) => d.point === pointId).map((d) => d.label),
+    meetings: (def.expectedMeetings ?? []).filter((m) => m.point === pointId).map((m) => m.label),
+  };
+}
+
+/* ------------------------------------------------------------------ Contradictions possibles */
+
+/** Deux règles de la méthode qui visent le même élément en sens contraire : dit à l'écran, « obligatoire » l'emporte. */
 export function possibleContradictions(def: MethodDefinition): { targetId: string; text: string }[] {
-  void def;
-  return NOT_YET();
+  type Acc = { kind: RuleTargetKind; id: string; requiredBy: ConditionalRule[]; optionalBy: ConditionalRule[]; includeBy: ConditionalRule[]; excludeBy: ConditionalRule[] };
+  const by = new Map<string, Acc>();
+  for (const rule of rulesOf(def)) {
+    for (const e of rule.then) {
+      const key = `${e.target.kind}:${e.target.id}`;
+      let a = by.get(key);
+      if (!a) by.set(key, (a = { kind: e.target.kind, id: e.target.id, requiredBy: [], optionalBy: [], includeBy: [], excludeBy: [] }));
+      (e.do === 'require' ? a.requiredBy : e.do === 'make_optional' ? a.optionalBy : e.do === 'include' ? a.includeBy : a.excludeBy).push(rule);
+    }
+  }
+  const out: { targetId: string; text: string }[] = [];
+  for (const a of by.values()) {
+    const fold = foldEffects({ requiredBy: a.requiredBy.map(() => ({ ruleId: '', label: '' })), optionalBy: a.optionalBy.map(() => ({ ruleId: '', label: '' })), includeBy: a.includeBy.map(() => ({ ruleId: '', label: '' })), excludeBy: a.excludeBy.map(() => ({ ruleId: '', label: '' })) });
+    if (!fold.contradiction) continue;
+    const involved = new Set([...a.requiredBy, ...a.optionalBy, ...a.includeBy, ...a.excludeBy].map((r) => r.id));
+    const names = rulesOf(def).filter((r) => involved.has(r.id)).map(nameOf);
+    out.push({ targetId: a.id, text: contradictionText(names, labelOfTarget(def, a.kind, a.id) ?? 'un élément', fold.requiredConflict ? 'required' : 'include') });
+  }
+  return out;
 }

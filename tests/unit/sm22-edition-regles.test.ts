@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { ConditionalRuleSchema } from '../../src/core/contracts/method-v2';
-import { addRule, duplicateRule, fieldRemovalRefusal, pointRemovalRefusal, possibleContradictions, removeRule, ruleProblems, ruleReadingField, rulesOf, ruleSentence, targetChoices, updateRule } from '../../src/core/studio/rule-editing';
+import { validateMethodDefinition } from '../../src/core/domain/method-validation';
+import { addRule, duplicateRule, fieldRemovalRefusal, fromFlat, newFlatCondition, pointDetachments, toFlat, pointRemovalRefusal, possibleContradictions, removeRule, ruleProblems, ruleReadingField, rulesOf, ruleSentence, targetChoices, updateRule } from '../../src/core/studio/rule-editing';
 import { RULE_TEMPLATES, ruleFromTemplate } from '../../src/core/studio/rule-templates';
 import { atelier } from '../helpers/sm22-atelier';
 
@@ -73,6 +74,11 @@ describe('SM-22 (3) — un point lu par une condition ne peut pas être visé (A
     const oblig = refus(updateRule(DEF, 'regle_dp', { then: [{ do: 'require', target: { kind: 'point', id: 'pt_revue' } }] as Souple }));
     expect(oblig).toMatch(/point/i);
     expect(regleSeule(oblig)).toBe(false);
+  });
+  it('une sortie d’étape et la clôture ne se visent pas : seul un point d’étape s’ajoute ou se retire', () => {
+    expect(refus(updateRule(DEF, 'regle_dp', { then: [{ do: 'include', target: { kind: 'point', id: 'sortie_etude' } }] }))).toMatch(/pas une sortie d’étape ni la clôture/);
+    expect(refus(updateRule(DEF, 'regle_dp', { then: [{ do: 'exclude', target: { kind: 'point', id: 'fin_projet' } }] }))).toMatch(/pas une sortie d’étape ni la clôture/);
+    expect(refus(updateRule(DEF, 'regle_dp', { then: [{ do: 'exclude', target: { kind: 'point', id: 'pt_inconnu' } }] }))).toBe('Ce point n’existe plus.');
   });
   it('la liste des cibles : un point lu est marqué, un point offre « est ajouté » et « est retiré » seulement', () => {
     const points = targetChoices(lit).filter((c) => c.kind === 'point');
@@ -192,5 +198,44 @@ describe('SM-22 (ARB-I-25) — deux règles de la méthode contraires : « oblig
     const d1 = ok(updateRule(b.def, a.ruleId, { then: [{ do: 'include', target: { kind: 'meeting', id: 'reu_bilan' } }] })).def;
     const d2 = ok(updateRule(d1, b.ruleId, { then: [{ do: 'exclude', target: { kind: 'meeting', id: 'reu_bilan' } }] })).def;
     expect(possibleContradictions(d2)[0]!.text).toContain('« Réunion de bilan »');
+  });
+});
+
+describe('SM-22 (8) — bloquant à la vérification : retirer une question lue par une règle de la méthode (§40)', () => {
+  it('l’Atelier est valide ; la même méthode sans la question lue est refusée, la règle de la méthode est nommée', () => {
+    expect(validateMethodDefinition(DEF).ok).toBe(true);
+    const sans: Souple = structuredClone(DEF);
+    sans.projectFields = sans.projectFields.filter((f: Souple) => f.key !== 'donnees_perso');
+    const v = validateMethodDefinition(sans);
+    expect(v.ok).toBe(false);
+    expect(v.issues.map((i) => i.message)).toContain('La règle de la méthode « Données personnelles » lit une question absente de la fiche du projet.');
+  });
+  it('lue dans une condition imbriquée, un « au moins » aussi', () => {
+    const sans: Souple = structuredClone(DEF);
+    sans.projectFields = sans.projectFields.filter((f: Souple) => f.key !== 'criticite');
+    expect(validateMethodDefinition(sans).issues.map((i) => i.message).join(' ')).toContain('« Criticité élevée » lit une question absente');
+  });
+});
+
+describe('SM-22 — la condition à plat (sans syntaxe) et ses limites', () => {
+  it('une condition, ET, OU : aller et retour sans perte', () => {
+    for (const when of [regle(DEF, 'regle_dp').when, regle(DEF, 'regle_crit').when, { op: 'any', conditions: [{ op: 'eq', field: 'fournisseur', value: 'oui' }, { op: 'point', point: 'sortie_etude', is: 'refused' }] }] as Souple[]) {
+      const flat = toFlat(when)!;
+      expect(flat).not.toBeNull();
+      expect(fromFlat(flat)).toEqual(when);
+    }
+    expect(toFlat(regle(DEF, 'regle_dp').when)!.combinator).toBe('all');
+    expect(toFlat({ op: 'any', conditions: [{ op: 'filled', field: 'fournisseur' }] } as Souple)).toBeNull(); // valeur libre : condition avancée, lisible, non modifiable ici
+    expect(toFlat({ op: 'not', condition: { op: 'eq', field: 'fournisseur', value: 'oui' } } as Souple)).toBeNull();
+  });
+  it('« Ajouter une condition » : la première question à liste égale à son premier choix', () => {
+    expect(newFlatCondition(DEF)).toEqual({ kind: 'answer', field: 'criticite', op: 'eq', value: 'standard' });
+  });
+  it('ce que le retrait d’un point détache : ses documents et ses réunions, nommés', () => {
+    const def: Souple = structuredClone(DEF);
+    def.expectedMeetings[0].point = 'pt_suivi';
+    def.deliverables[0].point = 'pt_suivi';
+    expect(pointDetachments(def, 'pt_suivi')).toEqual({ deliverables: ['Fiche de demande'], meetings: ['Réunion de lancement'] });
+    expect(pointDetachments(DEF, 'pt_suivi')).toEqual({ deliverables: [], meetings: [] });
   });
 });
