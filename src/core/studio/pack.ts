@@ -81,6 +81,8 @@ export interface PackDependency {
   kind: 'document_template';
   typeKey: string;
   sha256: string;
+  /** SM-19 : document attendu auquel le modèle est rattaché (lien du module Documents) ; absent = rattaché à la sorte seule. */
+  deliverable?: string;
 }
 /** Membres propres à l'enveloppe 2 (SM-18) ; absents de l'enveloppe 1. */
 export interface PackV2Members {

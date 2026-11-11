@@ -96,8 +96,9 @@ export interface DependencyReport {
 /** `lookup` rend les empreintes publiées du modèle de ce type pour la méthode, ou `null` s'il n'y en a aucune. */
 export function checkDependencies(
   deps: readonly PackDependency[],
-  lookup: (typeKey: string) => { published: string[] } | null,
+  lookup: (typeKey: string) => { published: string[]; latest?: string[] } | null,
   labelOf: (typeKey: string) => string,
+  _deliverableType?: (id: string) => string | undefined,
 ): DependencyReport {
   const report: DependencyReport = { blocking: [], toCheck: [] };
   for (const dep of deps) {
