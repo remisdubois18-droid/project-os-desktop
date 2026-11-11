@@ -144,8 +144,18 @@ export function locateProblems(problems: Problem[]): string[] {
  * Alerte de simulation que la publication REFUSE (barre « zéro bloquant » de SM-04, `MethodService.barIssues`) : prérequis de
  * jalon jamais remplissable (P3) et contrôle « erreur » jamais satisfait. Même critère que la barre, lu sur la définition.
  */
+/**
+ * Chemin d'un prérequis dont l'impossibilité refuse la publication : sortie d'étape, clôture, et (Demande DB de SM-24, intégration g38)
+ * point de validation OBLIGATOIRE d'une étape ; un point « pour information » n'arrête rien (ARB-I-08), il reste « à vérifier ».
+ */
+export function isBarringMilestonePath(path: string, def: MethodDefinition): boolean {
+  if (/^(phases\[\d+\]\.exit|closure)\.checks\[\d+\]/.test(path)) return true;
+  const point = /^phases\[(\d+)\]\.points\[(\d+)\]\.checks\[\d+\]/.exec(path);
+  return !!point && def.phases[Number(point[1])]?.points?.[Number(point[2])]?.level === 'required';
+}
+
 export function isPublicationBar(f: SimulationFinding, def: MethodDefinition): boolean {
-  if (f.rule === 'impossible_condition') return /^(phases\[\d+\]\.exit|closure)\.checks\[\d+\]/.test(f.path);
+  if (f.rule === 'impossible_condition') return isBarringMilestonePath(f.path, def);
   if (f.rule !== 'impossible_rule') return false;
   const rule = /^objectTypes\[(\d+)\]\.rules\[(\d+)\]$/.exec(f.path);
   return !!rule && def.objectTypes[Number(rule[1])]?.rules?.[Number(rule[2])]?.severity === 'error';
