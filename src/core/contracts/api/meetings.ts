@@ -66,6 +66,8 @@ export interface MeetingTypeConfig {
 export interface MeetingsConfig {
   /** Au moins un type ; le premier est le type par défaut. */
   meetingTypes: MeetingTypeConfig[];
+  /** Contrôle des présences à la fin d'une réunion (SM-20, ARB-R-30) : actif quand l'option est absente ou vaut `true`. */
+  attendanceCheck?: boolean | undefined;
 }
 
 export interface MeetingsConfigState {
