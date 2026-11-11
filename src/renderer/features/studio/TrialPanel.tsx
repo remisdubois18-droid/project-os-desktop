@@ -6,9 +6,10 @@
 import { useState } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { addTrialCard, addTrialColumns, moveTrialCard, newTrialProject, placeTrialCard, type TrialMoveResult, type TrialProject } from '../../../core/studio/trial';
+import { addTrialCard, addTrialColumns, moveTrialCard, newTrialProject, placeTrialCard, scenarioFirst, scenarioMaterial, type TrialMoveResult, type TrialProject } from '../../../core/studio/trial';
 import { FieldInput } from '../../components/FieldInput';
-import { Button, FormField, Modal } from '../../components/ui';
+import { Button, FormField, Modal, Tabs } from '../../components/ui';
+import { ScenarioCompare, useScenarios } from './ScenarioCompare';
 import { ABANDON_LABEL, abandonConfirm, TRY_LABEL } from './mots-methodes';
 import {
   cardsOutsideBoards,
@@ -303,6 +304,10 @@ export function TrialPanel({
   const [addIssues, setAddIssues] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const today = toIsoDate(new Date());
+  // SM-23 : les scénarios (E10) à côté des cartes. Une méthode sans étape ni document ni réunion attendus garde l'essai d'avant, sans onglets.
+  const withScenarios = scenarioMaterial(def);
+  const [tab, setTab] = useState<'scenarios' | 'cards'>(() => (scenarioFirst(def) ? 'scenarios' : 'cards'));
+  const scenarios = useScenarios(def);
 
   const actions: TrialActions = {
     addCard: (input) => {
@@ -369,7 +374,25 @@ export function TrialPanel({
         </>
       }
     >
-      <TrialBody project={project} today={today} refusals={refusals} actions={actions} addIssues={addIssues} notice={notice} />
+      {withScenarios ? (
+        <Tabs
+          label="Façons d’essayer la méthode"
+          tabs={[
+            { key: 'scenarios' as const, label: 'Scénarios' },
+            { key: 'cards' as const, label: 'Cartes' },
+          ]}
+          active={tab}
+          onChange={setTab}
+        >
+          {tab === 'scenarios' ? (
+            <ScenarioCompare def={def} scenarios={scenarios.scenarios} actions={scenarios.actions} />
+          ) : (
+            <TrialBody project={project} today={today} refusals={refusals} actions={actions} addIssues={addIssues} notice={notice} />
+          )}
+        </Tabs>
+      ) : (
+        <TrialBody project={project} today={today} refusals={refusals} actions={actions} addIssues={addIssues} notice={notice} />
+      )}
     </Modal>
   );
 }
