@@ -19,7 +19,7 @@ const { ScenarioCompare } = await import('../../src/renderer/features/studio/Sce
 const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
 const plain = (html: string) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
 const noop = () => undefined;
-const actions = { answer: noop, add: noop, remove: noop };
+const actions = { answer: noop, title: noop, add: noop, remove: noop };
 
 function maquette(def: MethodDefinition): TrialScenario[] {
   let s1 = newScenario(def, 's1', 'Scénario 1');
