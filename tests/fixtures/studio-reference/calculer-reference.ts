@@ -30,7 +30,7 @@ export interface MethodeFournie {
   definition: MethodDefinition;
 }
 
-/** Les 19 méthodes fournies : 11 versions `builtin.*` du catalogue et 8 de la bibliothèque `pret.*`. */
+/** Les 21 méthodes fournies : 11 versions `builtin.*` du catalogue et 10 de la bibliothèque `pret.*` (8 + AgilePM et SAFe, SM-36). */
 export function methodesFournies(): MethodeFournie[] {
   return [
     ...BUILTIN_METHODS.map((definition) => ({ origine: 'builtin' as const, definition })),
