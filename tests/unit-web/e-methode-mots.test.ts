@@ -12,7 +12,8 @@
 import { describe, expect, it } from 'vitest';
 import glossaireA1 from '../../docs/ergonomie/GLOSSAIRE.md?raw';
 import glossaire from '../../docs/ergonomie/GLOSSAIRE_METHODES.md?raw';
-import { MOTS } from '../../src/renderer/features/studio/mots-methodes';
+import { FRISE, MOTS } from '../../src/renderer/features/studio/mots-methodes';
+import pageVersions from '../../src/renderer/features/studio/StudioPage.tsx?raw';
 
 const SOURCES = import.meta.glob(
   [
@@ -174,5 +175,131 @@ describe('aucun mot remplacé dans les textes visibles', () => {
     const texte = visible(lire(fichier));
     const trouves = INTERDITS.filter(([mot, re]) => re.test(texte) && !(EXCEPTIONS[fichier] ?? []).includes(mot)).map(([mot]) => mot);
     expect(trouves).toEqual([]);
+  });
+});
+
+/**
+ * SM-27 (Q-MOT [D], ARB-R-07) — les mots de l’écran. « Étape » = grande étape d’une méthode, jamais « Phase » ; « Statut » = les
+ * états d’une carte, jamais « Étape(s) » ; « État » = la colonne des versions. Garde par balayage des **textes affichés** de
+ * `src` (commentaires, SQL, identifiants, classes et jetons `{{…}}` écartés). Hors garde, par décision (D-207) : les contrats, les
+ * méthodes fournies figées (`library/*-N.0.0.ts`, `builtin`, empreintes gelées : Demande D2 de la fiche), les migrations.
+ */
+const TOUT_SRC = import.meta.glob(
+  [
+    '../../src/**/*.{ts,tsx}',
+    '!../../src/core/contracts/**',
+    '!../../src/core/methods/builtin/**',
+    '!../../src/core/methods/library/*-*.0.0.ts',
+    '!../../src/**/migrations.ts',
+    '!../../src/**/*.d.ts',
+  ],
+  { query: '?raw', import: 'default', eager: true },
+) as Record<string, string>;
+
+const SQL = /\b(SELECT|INSERT|UPDATE|ALTER|CREATE|DELETE|PRAGMA)\b.*\b(FROM|INTO|SET|TABLE|WHERE|VALUES)\b/;
+/** Lignes de texte affiché : sans SQL, sans noms de classes (`phase-step`), sans jetons `{{phase}}`, apostrophes normalisées. */
+function affiche(source: string): string[] {
+  return visible(source)
+    .split('\n')
+    .filter((l) => !SQL.test(l) && !/\bphase-|_phase|phase_/.test(l))
+    .map((l) => normaliser(l.replace(/\{\{[^}]*\}\}/g, '')));
+}
+
+/** Exceptions bornées : fichier → lignes tolérées (expression). Une exception inutile fait échouer l’essai. */
+const EXCEPTIONS_SM27: Record<string, RegExp[]> = {
+  // Clés d’un contexte donné à un assistant : « phase : … » est une clé de texte, pas un mot de l’écran.
+  'src/backend/modules/providers/context-pack.ts': [/^phase : /],
+};
+
+/** Mots de la grande étape : jamais « Phase » à l’écran. */
+const PHASE = /\bphases?\b/i;
+/**
+ * Tournures qui disent « étape » pour **l’état d’une carte** (sens des états d’un type) : à dire « statut ». Chaque ligne est un
+ * texte réellement affiché avant SM-27 (inventaire de la fiche). La grande étape (« Frise des étapes », « sortie de l’étape »)
+ * n’est jamais dans cette liste.
+ */
+const ETAPE_DE_CARTE: [string, RegExp][] = [
+  ['étapes du type', /(?<!\p{L})[ée]tapes? (du|des) types?\b/iu],
+  ['carte à étapes / sans étapes', /\bcartes? (à|avec et sans|sans) [ée]tapes?\b|\(sans [ée]tapes\)/iu],
+  ['pas d’étapes', /\b(pas|plus) d’[ée]tapes\b|\bn’a (aucune|d’)[ée]tapes?\b|\bn’ont aucune [ée]tape\b/iu],
+  ['jeu / modèle d’étapes', /\b(jeux?|modèles?) d’[ée]tapes\b|\bjeu d’[ée]tape\b/iu],
+  ['étape de départ, leur étape', /(?<!\p{L})[ée]tape de départ\b|\bleurs? [ée]tape\b|(?<!\p{L})[ée]tape d’une carte\b|\b(changeant|change|changer) d’[ée]tape\b/iu],
+  ['suit les étapes, selon les étapes', /\b(suivent?|suit|selon|par|dans) (les|leurs?) [ée]tapes\b|\bcartes par [ée]tape\b/iu],
+  ['étapes de la méthode (cartes)', /(?<!\p{L})[ée]tapes de la méthode\b/iu],
+  ['Étapes « libellé » (jeu d’états)', /(?<!\p{L})[ée]tapes? (en double|inconnues?|inutilisées?|libres?|proposées?|à compléter|du pack)\b|(?<!\p{L})[ée]tapes « /iu],
+];
+/** Fichiers dont un titre « Étapes » / « Les étapes » dit les états d’un type (jeu d’états) : à dire « Statuts ». Ailleurs, « Étapes » est la grande étape. */
+const TITRES_DE_STATUTS = [
+  'src/core/packs/format.ts',
+  'src/renderer/features/packs/LibraryPage.tsx',
+  'src/renderer/features/studio/WorkflowsEditor.tsx',
+  'src/renderer/features/studio/mots-methodes.ts',
+  'src/renderer/features/studio/guided-flow.ts',
+];
+
+describe('SM-27 : « Étape », « Statut » et « État » à l’écran (garde par balayage des textes affichés)', () => {
+  const fichiers = Object.keys(TOUT_SRC).map((k) => k.slice('../../'.length));
+  const tolere = (fichier: string, ligne: string): boolean => (EXCEPTIONS_SM27[fichier] ?? []).some((re) => re.test(ligne));
+
+  it('le balayage voit bien les fichiers de l’écran et du noyau, et pas les fichiers gelés', () => {
+    expect(fichiers).toContain('src/renderer/features/studio/StudioPage.tsx');
+    expect(fichiers).toContain('src/core/domain/method-validation.ts');
+    expect(fichiers.filter((f) => /^src\/core\/(contracts|methods\/builtin)\//.test(f) || /^src\/core\/methods\/library\/.*-\d+\.0\.0\.ts$/.test(f))).toEqual([]);
+    expect(fichiers.length).toBeGreaterThan(300);
+  });
+
+  it('la règle de recherche trouve « Phase », « étape du type » et ignore SQL, classes et jetons', () => {
+    const exemple = [
+      "const a = 'Toutes les phases sont passées'; const b = 'SELECT title, phase FROM items WHERE id = ?'; const c = 'phase-step phase-active';",
+      "const d = 'Le projet est en phase : {{phase}}'; const e = 'Les étapes du type';",
+    ].join('\n');
+    const lignes = affiche(exemple);
+    expect(lignes.some((l) => PHASE.test(l))).toBe(true);
+    expect(lignes.filter((l) => PHASE.test(l)).length).toBe(2);
+    expect(lignes.some((l) => ETAPE_DE_CARTE[0]![1].test(l))).toBe(true);
+  });
+
+  it('critère 2 : plus de « Phase » à l’écran', () => {
+    const trouves: string[] = [];
+    for (const f of fichiers) for (const l of affiche(TOUT_SRC[`../../${f}`]!)) if (PHASE.test(l) && !tolere(f, l)) trouves.push(`${f} : ${l.slice(0, 110)}`);
+    expect(trouves).toEqual([]);
+  });
+
+  it('critère 1 : plus d’« étape » au sens des états d’une carte (« Statut »)', () => {
+    const trouves: string[] = [];
+    for (const f of fichiers)
+      for (const l of affiche(TOUT_SRC[`../../${f}`]!))
+        for (const [nom, re] of ETAPE_DE_CARTE) if (re.test(l) && !tolere(f, l)) trouves.push(`${nom} — ${f} : ${l.slice(0, 110)}`);
+    expect(trouves).toEqual([]);
+  });
+
+  it('critère 1 : les titres du jeu d’états d’un type disent « Statuts », pas « Étapes »', () => {
+    const trouves: string[] = [];
+    for (const f of TITRES_DE_STATUTS) for (const l of affiche(TOUT_SRC[`../../${f}`]!)) if (/^(les )?[ée]tapes$/i.test(l.trim())) trouves.push(`${f} : ${l}`);
+    expect(trouves).toEqual([]);
+  });
+
+  it('le mot du fichier des mots : les états d’une carte s’appellent « Statuts » ; la grande étape « étape »', () => {
+    expect(MOTS.steps).toBe('Statuts');
+    expect(FRISE.title).toBe('Frise des étapes');
+    expect(FRISE.add).toBe('Ajouter une étape');
+  });
+
+  it('critère 5 : la colonne des versions s’appelle « État »', () => {
+    expect(pageVersions).toContain('<th scope="col">État</th>');
+    expect(pageVersions).not.toMatch(/<th scope="col">(Statut|Étape|Phase)s?<\/th>/);
+  });
+
+  it('aucun « (s) » dans les textes du Studio (les deux libellés anciens « erreur(s) de validation » et « alerte(s) » sont tolérés)', () => {
+    const TOLERES = ['erreur(s) de validation', 'alerte(s)'];
+    const trouves: string[] = [];
+    for (const f of fichiers.filter((x) => /^src\/(renderer\/features|core)\/studio\//.test(x)))
+      for (const l of affiche(TOUT_SRC[`../../${f}`]!)) if (/[a-zé]\(s\)/.test(l) && !TOLERES.some((t) => l.includes(t))) trouves.push(`${f} : ${l.slice(0, 110)}`);
+    expect(trouves).toEqual([]);
+  });
+
+  it('chaque exception de SM-27 est encore nécessaire', () => {
+    for (const [f, res] of Object.entries(EXCEPTIONS_SM27))
+      for (const re of res) expect(affiche(TOUT_SRC[`../../${f}`]!).some((l) => re.test(l)) && affiche(TOUT_SRC[`../../${f}`]!).some((l) => PHASE.test(l) && re.test(l)), `${f} : ${re}`).toBe(true);
   });
 });
