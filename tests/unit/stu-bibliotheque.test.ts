@@ -30,6 +30,13 @@ const FROZEN: Record<string, string> = {
   'pret.agile@1.0.0': '1c6221c87aa3904bf0012a7bafc31233496bc34deb1384765016226cad1a5949',
   'pret.cinq_temps@1.0.0': 'bdcb78efe48a5192ef187d46c546854f68ee4bd2175430fae53cf79a7dc6d9c6',
   'pret.hybride@1.0.0': 'a3ef9a1517d9bf2e1fab3dd0de464f34e055a115ec4da7d8a30a313a861b10eb',
+  // SM-31 et SM-32 : nouvelles versions 2.0.0, gelées à la livraison ; les 1.0.0 ci-dessus restent intactes.
+  'pret.etapes@2.0.0': '0d4dd6b4017ce1689b05238c3e2b904ea86766118afb8e17e13c753c35176c28',
+  'pret.cinq_temps@2.0.0': '90ecdab552beb957b459fc367dfba4f0aef6f4b201ae649982daf45bc4077f9e',
+  'pret.iterations_courtes@2.0.0': '172edbc1eeaf4b854a46301d1925aea2ccb7940147f481c6029ea916fbe637a5',
+  'pret.flux@2.0.0': 'b449783753016b0f4bf42d5bd75208e089da0c01d43da3b595dd91e6569745ee',
+  'pret.cycle_v@2.0.0': 'be39ed3726806bac242ed722e51b61699295d776cac71d28c5ebb4c1c5283c7f',
+  'pret.services@2.0.0': '2cea8f7da77bd4f2d57dab8de23b6f20ea9fca0e129427f731123a9d2874e084',
 };
 
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes';
@@ -38,9 +45,9 @@ const all = METHOD_LIBRARY.map((e) => e.definition);
 const typeWith = (def: MethodDefinition, trait: Trait) => def.objectTypes.find((t) => t.traits.includes(trait));
 
 describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
-  it('huit méthodes (stu-T3a et stu-T3b), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
+  it('quatorze versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
     expect(all.map((d) => `${d.key}@${d.version}`)).toEqual(expect.arrayContaining(Object.keys(FROZEN)));
-    expect(Object.keys(FROZEN)).toHaveLength(8);
+    expect(Object.keys(FROZEN)).toHaveLength(14);
     for (const d of all) expect(d.key.startsWith(METHOD_LIBRARY_PREFIX) && isLibraryKey(d.key)).toBe(true);
     expect(BUILTIN_METHODS.some((m) => isLibraryKey(m.key))).toBe(false);
     const ids = all.map((d) => `${d.key}@${d.version}`);

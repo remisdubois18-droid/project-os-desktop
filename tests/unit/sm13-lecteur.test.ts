@@ -57,8 +57,9 @@ const messages = (r: { ok: boolean; issues?: { message: string }[] }) => (r.ok ?
 
 describe('SM-13 (2) (3) (14) : modèle interprété', () => {
   it('(2) pour chacune des 19 méthodes fournies, le modèle porte la définition stockée telle quelle, sans la copier ni la modifier', () => {
-    expect(FOURNIES).toHaveLength(19);
-    for (const def of FOURNIES) {
+    // Témoin des méthodes d'avant le format 2 : les six 2.0.0 (SM-31, SM-32) sont au format 2, lues par les essais sm31-*.
+    expect(FOURNIES).toHaveLength(25);
+    for (const def of FOURNIES.filter((d) => d.formatVersion === 1)) {
       const avant = canonicalJson(def);
       const model = interpretMethod(def);
       expect(model.definition, def.key).toBe(def);
