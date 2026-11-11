@@ -58,6 +58,13 @@
 
 2026-11-11 — **Étape 0** : tête `312516b5` ; plan SM-31 / SM-36 / SM-37, ARBITRAGE (Q-STU-1, sources, lignes AgilePM et SAFe), étude SM-37, `CLAUDE.md`, modèle SM-22, procédure de contrôle lus ; code relu (voir « Cartographie de départ »). `git fetch --all --prune` fait, 418 branches parcourues : rien en double.
 
+2026-11-11 — **Essais rouges** (commit `SM-36 : essais rouges`) : `sm36-methodes` (20) et `sm36-barre-et-reimport` (6) rouges parce que les méthodes étaient absentes ; comptes 19 → 21 rouges (`sm02-reference`, `sm24-controles`). Constaté : 20 + 6 + 3 rouges pour la bonne raison.
+2026-11-11 — **Code** : `agilepm-1.0.0.ts`, `safe-1.0.0.ts` (format 2), deux lignes d’`index.ts`. Premier vert : 4 écarts de mes essais ou du contenu corrigés (point « pour information » demandé par un document ; rôle non cité ; mot « terminé » ; erreurs de mes propres attentes : prérequis calculé « Documents obligatoires fournis » en plus, `methodChecksum` de l’enveloppe v2).
+2026-11-11 — **Relecture indépendante** (agent Sonnet, copies des deux fichiers, sans cette fiche) : AgilePM « aucun texte de manuel repéré » ; SAFe : paraphrase proche de la définition d’une fonctionnalité, limite à préciser, message trompeur, vocabulaire. **Corrigé**, puis empreintes épinglées (`stu-bibliotheque`, `sm36-methodes`). La version corrigée n’a pas été relue de nouveau. Résultat détaillé : `docs/studio/references/SOURCES_AGILEPM_SAFE.md`.
+2026-11-11 — **Mutations** (chacune constatée rouge sur `sm36-methodes`, puis annulée) : M1 phrase « ni affiliée ni approuvée » retirée (2 rouges) ; M2 phrase « Limite : » retirée de SAFe (2) ; M3 libellé d’une sortie changé (empreinte, 1) ; M4 mot « Dérogation » ajouté (2) ; M5 document rattaché à une étape absente (2).
+2026-11-11 — **Essais existants retouchés** (comptes, aucune empreinte d’une méthode d’avant changée) : `sm02-reference` (ATTENDUES, 19 → 21) et `calculer-reference` (commentaire) ; référence SM-02 : deux fichiers JSON ajoutés + deux lignes d’`ECARTS.md` ; `sm24-controles` (21) ; `stu-bibliotheque` unit (FROZEN, dix méthodes) ; `stu-bibliotheque` integration (prérequis de documents du format 2, points obligatoires de la première étape, « projet vide » réservé au format 1) ; `sm06-changement-version`, `sm13-contrat-v2`, `sm13-lecteur`, `sm14-points-domaine`, `sm15-criticite` (les témoins des « 19 » d’avant ne prennent pas les deux méthodes neuves, qui sont en v2 et ont une criticité) ; e2e `stu-bibliotheque.spec.ts` (fenêtre des méthodes prêtes à l’emploi : 8 → 10).
+2026-11-11 — **Résultats** : `npm run typecheck` 0 ; `lint:boundaries` conformes ; `lint:overlaps` « aucun chevauchement trouvé » ; vitest complet : 15 064 passés, 19 échoués (tous connus du conteneur : `documents-one` 4, `formats-pieces` 2, `formats-matrix` 1, `one-wasm-component` 10, `one-wasm-parity` 2), 6 fichiers échoués sur 1 386 ; e2e complet (`node scripts/build.mjs` puis `node scripts/run-e2e.mjs`) : 524 passés, 2 échoués : `documents-one.spec.ts` (connu) et `stu-bibliotheque.spec.ts` (compte 8 → 10, corrigé ensuite, relancé seul : vert) ; le complet n’a pas été relancé après cette correction.
+
 ## Demandes au coordinateur
 
 1. **Galerie** : `REFERENCE_METHOD_KEYS` (`studio/gallery.ts:169`, six clés) n’a ni `pret.agilepm` ni `pret.safe` ; l’ordre de D-139 les place après `pret.services` (AgilePM) et après ITIL (SAFe). Sans la ligne, elles restent « prêtes à l’emploi, à ajouter » (jamais imposées). À traiter avec le mécanisme d’office de SM-31 (D-148).
@@ -66,7 +73,12 @@
 
 ## Limites
 
-(Mises à jour à la fin du lot.)
+- **Rien n’est vu par une personne ni essayé sous Windows.** Aucune capture de la page d’une méthode : la limite de SAFe est vérifiée dans le texte de la description (essai unitaire), pas à l’écran.
+- **Pas de projet d’essai jusqu’à la clôture** : l’essai d’intégration crée le projet, lit la première étape et refuse sa validation à vide ; le passage de toutes les étapes avec points, documents et réunions n’est pas essayé.
+- **Contenu** : structure publique relevée de mémoire, non vérifiée à la source ; éditions, licence de SAFe et SAFe 6.0 non vérifiées, jamais écrites à l’écran ; « AgilePM® est une marque » sans « déposée » faute de vérification. La relecture indépendante est celle d’un modèle, sans accès aux manuels, et la version corrigée n’a pas eu de seconde relecture.
+- **SAFe** : dans le cadre d’origine, l’équipe d’équipes est le niveau « programme » ; ici, coordination de base seulement. À faire confirmer.
+- **Format 2** : provisoire jusqu’à SM-34 ; si le propriétaire préfère la v1 d’ici là, retirer les membres v2 des deux fichiers.
+- **Galerie** : AgilePM et SAFe ne sont pas montrées d’office (Demande 1) ; elles s’ajoutent par « Méthodes prêtes à l’emploi… ».
 
 ## Règles de travail
 
