@@ -106,6 +106,7 @@ const EXCEPTIONS: Record<string, string> = {
   'documents.syncExternal': 'écriture de fond de version de document (`syncOne`) : fichier non attribué, Demande 3 de la fiche F3B ; limite écrite',
   'documents.setFolder': 'réglage du poste (Dossier des documents), pas une ligne de projet',
   'projects.migrate': 'écriture de fond de version de méthode (`project-migration.ts`, fichier non attribué) : Demande 3 de la fiche F3B ; limite écrite',
+  'projects.resolveLeftBehind': 'écriture de fond de version de méthode (SM-26, `project-migration.ts`) : même classement que `projects.migrate` (garde de copie rendue, droit « Projets », refus sans jeton)',
   'projects.revertMigration': 'écriture de fond de version de méthode (`project-migration.ts`, fichier non attribué) : Demande 3 de la fiche F3B ; limite écrite',
   ...Object.fromEntries(['extensions.install', 'extensions.disable', 'extensions.enable', 'extensions.uninstall', 'extensions.create', 'extensions.setPolicy'].map((m) => [m, 'gestion des extensions du poste, aucun projet'])),
   'extensions.run': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
