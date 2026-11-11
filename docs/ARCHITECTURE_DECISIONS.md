@@ -497,3 +497,10 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   à la vérification d'un point lu puis visé relève de SM-24 ; une obligation devenue vraie par changement de version est datée de l'instant
   du changement (pas de la réponse qui l'a fait naître) ; une question rendue obligatoire est montrée mais ne bloque pas un passage (Demande D6).
 
+
+## ADR-0026 — Assistant « Créer ma méthode » en 7 pages : définition construite par les fonctions d'édition (Studio, lot SM-25)
+
+- **Statut** : proposé (numéro proposé, ORCH renumérote à l'intégration). **Date** : 2026-11-11.
+- **Décision** : (1) `core/studio/wizard-model.ts` transforme les réponses (nom, « À quels projets », étapes, validations, documents, réunions, niveaux, modèles de règles) en `MethodDefinition` **sans nouvelle règle de construction** : il part de `buildGuidedDraft` puis appelle les fonctions d'édition livrées (`addStep`, `addPoint`, `addDeliverable`/`updateDeliverable`, `addMeeting`/`updateMeeting`, `setCriticality`, `ruleFromTemplate`/`addRule`) ; `minimalForm` rend la plus ancienne forme (v1 sans objet neuf, ARB-R-01). (2) La création est un **seul** `createDraft` avec `definition` et `appliesTo` (SM-11) : une erreur ne laisse aucun brouillon ; le client de l'assistant n'offre ni publication ni suppression. (3) L'assistant d'avant reste accessible sous « Préciser davantage », code et `phases: []` inchangés ; le client des deux assistants (`GUIDED_API`) vit dans `WizardPages.tsx`.
+- **Propositions réversibles** : un point « obligatoire » par étape cochée, nom proposé « Validation de l’étape « ‹étape› » » ; un document ou une réunion est demandé pour le point de son étape, sinon pour sa sortie ; aucun niveau de criticité proposé d'office ; seuls les modèles « Criticité » et « Décision d’un point » sont offerts (les autres lisent une question que l'assistant ne crée pas) ; au moins une étape pour « Créer et essayer ma méthode ».
+- **Limites** : l'ouverture directe de l'essai à la création demande une retouche de `StudioPage.tsx` et `DraftEditor.tsx` (Demande D1) ; `CreatedMethod.tryNow` est déjà posé.

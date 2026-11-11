@@ -59,3 +59,25 @@
 ## Journal
 
 - 2026-11-11 — Étape 0 : fiche écrite sur le code lu à `e0a336d3`, branches relues (P-8). Le contrôle automatique répond « chantier inconnu » (D3) ; revue indépendante `MOMENT = lancement` **non faite par une session distincte** : verdict de la procédure = **« vérification incomplète »** (P-3, P-4), à compléter par ORCH avec D3. Mon propre relevé (P-8, `git grep` sur les branches) ne trouve aucun recouvrement, ce qui ne vaut pas accord.
+- 2026-11-11 — Réalisation. Essais rouges commités d'abord (squelettes qui lèvent « non écrit » pour que `typecheck` reste à 0), puis code. **Mutations** (chacune constatée rouge puis annulée) : `minimalForm` retiré ; point non rattaché au document ; doublons sans `foldText` ; plafond 101 ; seuil de niveaux ; niveaux inversés ; élément visé non contrôlé ; modèle « point » toujours offert ; `appliesTo` non envoyé ; bouton avant la page 2 ; `removeItem` sans vidage des règles ; absence de nouvelle tentative sur conflit ; « au moins une étape » retiré ; contrôle `validate` ignoré ; textes « Brouillon créé… » et aide « À quels projets » ; « Créer le brouillon » de l'assistant actuel ; `<DetailedWizard` remplacé. **Deux verts constatés** (modèle choisi deux fois ; bouton « Préciser davantage » masqué par un commentaire) : essais durcis, puis rouges.
+- **Retouches d'essais existants** (annoncées, P-6) : `tests/e2e/e-methode-assistant.spec.ts` (2 parcours passent par « Préciser davantage »), `tests/e2e/sm11-versions.spec.ts` (idem), `tests/e2e/sm12-galerie.spec.ts` (« Page 1 sur 7 »), `tests/unit-web/sm11-versions-ecrans.test.ts` (le client commun est dans `WizardPages.tsx`). Aucune autre assertion changée.
+
+## Résultats exacts ([V] exécutés dans le conteneur, Linux, personne devant l'écran)
+
+- `npm run typecheck` : 0 erreur. `npm run lint:boundaries` : conforme. `npm run lint:overlaps` : aucun chevauchement trouvé.
+- Essais du lot : `tests/unit/sm25-assistant-noyau.test.ts`, `tests/unit-web/sm25-assistant-flux.test.ts`, `sm25-assistant-ecrans.test.ts` : 40 verts.
+- `npx vitest run` complet : 1371 fichiers, 20 essais en échec dans 7 fichiers, dont **6 fichiers d'échecs connus du conteneur** (`documents-one` 4, `formats-pieces` ×2 fichiers, `formats-matrix`, `one-wasm-component` 10, `one-wasm-parity` 2) et **1 de mon fait**, `sm11-versions-ecrans` (1 essai lisait le client dans `CreateMethodWizard.tsx`), corrigé : 28 verts.
+- e2e ciblé (assistant actuel, sm11, sm12, sm25) : 14 verts, dont le Test A : 8 actions principales comptées, publié (v1.0.0), le brouillon créé par l'assistant n'est pas publié avant le geste de publication.
+- e2e complet : voir ci-dessous.
+
+## Critères
+
+1. **Test A** : vert en e2e (5 étapes, 2 validations, 3 documents, créés, essayés, publiés, 8 actions < 10). Le compte automatisé définitif revient à SM-30 ; « Essayer ma méthode » coûte un clic de plus tant que D1 n'est pas faite.
+2. **Rien de publié** : vert (client sans publication ; e2e : statut `draft` après création).
+3. **Erreur d'écriture : aucun brouillon** : vert au niveau du parcours avec un faux client (un seul appel d'écriture, rejeté). Non rejoué en e2e (pas de moyen d'y forcer une erreur d'écriture) ; l'atomicité de `createDraft` relève de SM-11.
+4. **Sans objet neuf : v1** : vert (noyau et e2e).
+5. **Parcours actuels accessibles** : vert (« Préciser davantage », trois specs actuelles vertes).
+
+## Limites
+
+Rien n'a été vu par une personne, ni sous Windows. D1 (ouverture directe de l'essai) non faite. Les modèles de règles autres que « Criticité » et « Décision d’un point » ne sont pas offerts. Réordonner les étapes en réécrivant la page 2 ne déplace pas les validations, documents et réunions déjà choisis (ils gardent leur numéro d'étape) : l'écran signale seulement une étape qui n'existe plus.
