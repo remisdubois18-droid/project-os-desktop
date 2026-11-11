@@ -9,13 +9,18 @@
  * `domain/board.ts`, les compteurs par `computeCockpit`. La parité avec le vrai moteur est prouvée par
  * `tests/integration/e-methode-essai-parite.test.ts`.
  *
- * Ce que l'essai ne joue pas : les phases et jalons, les modules, les références entre éléments, les conditions « objets liés »
+ * **Essai par scénarios (SM-23, §21, E10)** : en plus des cartes, `evaluateScenario` montre, pour des réponses choisies à la fiche du
+ * projet, les étapes, les points de validation, les documents et réunions attendus, les obligations (règles de la méthode comprises)
+ * et ce qui bloquerait le passage ; `compareScenarios` donne les écarts entre deux scénarios. Les attendus viennent de
+ * `domain/obligations.ts` (fonction unique, D-195), jamais recalculés ; rien n'est écrit.
+ *
+ * Ce que l'essai des cartes ne joue pas : les phases et jalons, les modules, les références entre éléments, les conditions « objets liés »
  * (dites non essayées : elles échouent avec la raison du moteur, `linkedNotTried` le signale), les droits, les rappels, les crochets
  * de transition, les vues Planning et Calendrier. Voir « Limites » de la fiche.
  */
 import type { FieldValues, Item } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
-import type { Condition, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
+import type { Condition, FieldDef, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
 import {
   boardMode,
   compareFreeColumns,
@@ -30,6 +35,10 @@ import {
 import { computeCockpit, type CockpitEntry, type TypeProgress } from '../domain/cockpit';
 import { decideCreation, decideTransition } from '../domain/item-decisions';
 import { findType, findWorkflow } from '../domain/method-model';
+import { interpretMethod, type MethodModel, type PointModel } from '../domain/method-reader';
+import { applyFormulas } from '../domain/expressions';
+import { initialFieldValues } from '../domain/fields';
+import { deliverableObligations, meetingObligations, resolveRules, type Checkpoint } from '../domain/obligations';
 import { transitionOptions } from '../domain/workflow';
 
 /* ------------------------------------------------------------------------------------------------------ Projet */
@@ -289,4 +298,253 @@ export function trialSummary(p: TrialProject, today: string): TrialSummary {
     columns: boards.map((b) => ({ boardKey: b.key, label: b.label, columns: trialColumns(p, b).map((c) => ({ id: c.id, label: c.label, count: c.cardIds.length })) })),
     free: boards.length > 0 && boards.every((b) => b.mode === 'free'),
   };
+}
+
+/* ------------------------------------------------------------------------------------------------- Scénarios (SM-23) */
+
+/** Un scénario : un nom court et des réponses à la fiche du projet (clés des questions de la méthode). Rien d'autre, rien n'est écrit. */
+export interface TrialScenario {
+  id: string;
+  label: string;
+  answers: FieldValues;
+  /** Titre du projet d'essai (proposition réversible) : vide au départ ; une règle de la méthode peut le lire, comme dans le moteur. */
+  title: string;
+}
+
+/** Présence d'un point, d'un document ou d'une réunion dans un scénario. */
+export type ScenarioPresence = 'required' | 'optional' | 'absent';
+
+export interface ScenarioPoint {
+  /** Clé stable : identifiant du point, ou `exit:<étape>` / `closure` pour une sortie ou une clôture sans identifiant. */
+  key: string;
+  label: string;
+  kind: 'exit' | 'point' | 'closure';
+  presence: Exclude<ScenarioPresence, 'optional'> | 'info';
+  /** Une règle de la méthode l'ajoute alors que la méthode ne le demande pas d'office. */
+  addedByRule: boolean;
+}
+
+export interface ScenarioItem {
+  id: string;
+  label: string;
+  required: boolean;
+  /** Où il se contrôle : `point` (point cité), `exit` (sortie de l'étape), `closure` (clôture), `reminder` (simple rappel, étape sans point). */
+  where: { kind: 'point' | 'exit' | 'closure' | 'reminder' | 'uncontrolled'; label: string | null };
+  /** Noms des règles de la méthode qui le rendent obligatoire / facultatif (ceux que donne `obligations.ts`). */
+  requiredBy: string[];
+  optionalBy: string[];
+}
+
+export interface ScenarioStep {
+  /** Clé de l'étape ; `null` : la clôture du projet. */
+  key: string | null;
+  label: string;
+  points: ScenarioPoint[];
+  documents: ScenarioItem[];
+  meetings: ScenarioItem[];
+  /** Ce qui empêcherait de passer l'étape (rien n'est fourni, tenu ni décidé dans un essai). Vide : rien ne l'arrête. */
+  blockers: string[];
+}
+
+export interface ScenarioOutcome {
+  steps: ScenarioStep[];
+  /** Textes de `obligations.ts` : « obligatoire » l'emporte. */
+  contradictions: string[];
+  /** Règles de la méthode qui ne peuvent pas se juger : elles n'ont aucun effet. */
+  unevaluable: { label: string; reason: string }[];
+}
+
+export interface ScenarioDiffLine {
+  kind: 'point' | 'document' | 'meeting';
+  key: string;
+  label: string;
+  /** Étape où il se trouve (libellé). */
+  stepLabel: string;
+  /** Présence dans chacun des deux scénarios comparés. */
+  a: ScenarioPresence;
+  b: ScenarioPresence;
+  /** Règles de la méthode qui expliquent l'écart, dans le scénario où il est plus exigeant. */
+  because: string[];
+}
+
+/** Modèle interprété d'une définition, `null` si elle est trop mal formée pour être lue (l'écran le dit, l'essai ne plante pas). */
+function modelOf(def: MethodDefinition): MethodModel | null {
+  try {
+    return interpretMethod(def);
+  } catch {
+    return null;
+  }
+}
+
+/** Vrai si l'essai par scénarios a de quoi montrer : des étapes, des documents ou des réunions attendus. */
+export function scenarioMaterial(def: MethodDefinition): boolean {
+  const m = modelOf(def);
+  return m !== null && (m.phases.length > 0 || m.deliverables.length > 0 || m.expectedMeetings.length > 0);
+}
+
+/** Vrai si les scénarios s'ouvrent d'abord : règles, documents, réunions attendus ou points d'étape. Sinon l'essai des cartes (comportement d'avant). */
+export function scenarioFirst(def: MethodDefinition): boolean {
+  const m = modelOf(def);
+  return m !== null && (m.conditionalRules.length > 0 || m.deliverables.length > 0 || m.expectedMeetings.length > 0 || m.phases.some((p) => p.points.length > 0));
+}
+
+/** Questions de la fiche du projet qu'un scénario peut répondre (les champs calculés n'en sont pas). */
+export function scenarioQuestions(def: MethodDefinition): FieldDef[] {
+  return def.projectFields.filter((f) => !f.formula);
+}
+
+/**
+ * Réponses de départ : ce que reçoit un vrai projet à sa création (`initialFieldValues`, comme `projects.create`) : la valeur par
+ * défaut de la méthode quand elle en a une, sinon « non renseigné » (une case jamais cochée n'est pas « Non »).
+ */
+export function defaultAnswers(def: MethodDefinition): FieldValues {
+  const { values } = initialFieldValues(def.projectFields, {});
+  const out: FieldValues = {};
+  for (const q of scenarioQuestions(def)) if (q.key in values) out[q.key] = values[q.key]!;
+  return out;
+}
+
+export function newScenario(def: MethodDefinition, id: string, label: string, from?: TrialScenario): TrialScenario {
+  return { id, label, answers: from ? { ...from.answers } : defaultAnswers(def), title: from?.title ?? '' };
+}
+
+const isCleared = (v: unknown): boolean => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+
+/** Un scénario neuf avec une réponse changée ; le scénario d'origine n'est pas touché. Une réponse effacée retire la clé, comme le moteur. */
+export function setScenarioAnswer(s: TrialScenario, key: string, value: unknown): TrialScenario {
+  const answers: FieldValues = { ...s.answers };
+  if (isCleared(value)) delete answers[key];
+  else answers[key] = value as FieldValues[string];
+  return { ...s, answers };
+}
+
+/** Un scénario neuf avec un autre titre de projet. */
+export function setScenarioTitle(s: TrialScenario, title: string): TrialScenario {
+  return { ...s, title };
+}
+
+const exitFallback = (stepLabel: string) => `Sortie de l’étape ${stepLabel}`;
+
+/**
+ * Étapes, points, documents, réunions, obligations et blocages d'un scénario. Calcul **pur** : les attendus sont ceux de
+ * `obligations.ts` (`resolveRules`, `deliverableStatuses`, `meetingStatuses`), jamais recalculés ici ; un projet sans élément, sans
+ * décision et sans date, à sa première étape. Les points ajoutés ou retirés par les règles de la méthode se lisent comme le fait le
+ * moteur (`PhaseService.stepPoints`).
+ */
+export function evaluateScenario(def: MethodDefinition, answers: FieldValues, title = ''): ScenarioOutcome {
+  const model = modelOf(def);
+  if (!model) return { steps: [], contradictions: [], unevaluable: [] };
+  // Comme le moteur : les champs à formule sont calculés (sur les réponses et le titre) avant que les règles de la méthode se jugent.
+  const fields = applyFormulas(def.projectFields, answers, title);
+  const rules = resolveRules(model, { fieldDefs: def.projectFields, fields, decisions: [], currentPhaseKey: model.phases[0]?.key ?? null, title });
+  const documents = deliverableObligations(model, rules);
+  const meetings = meetingObligations(model, rules);
+
+  const steps: ScenarioStep[] = model.phases.map((ph) => ({ key: ph.key, label: ph.phase.label, points: [], documents: [], meetings: [], blockers: [] }));
+  let closure: ScenarioStep | null = model.closure ? { key: null, label: CLOSURE_LABEL, points: [], documents: [], meetings: [], blockers: [] } : null;
+  const closureStep = (): ScenarioStep => (closure ??= { key: null, label: CLOSURE_LABEL, points: [], documents: [], meetings: [], blockers: [] });
+  const stepOf = (phaseKey: string | null): ScenarioStep => (phaseKey === null ? closureStep() : (steps.find((s) => s.key === phaseKey) ?? closureStep()));
+
+  // Libellé de chaque point de contrôle, appliqué ou non (pour dire « où » un document est contrôlé).
+  const pointLabel = (p: PointModel, stepLabel: string): string => p.label ?? (p.kind === 'closure' ? CLOSURE_LABEL : exitFallback(stepLabel));
+  const labelOfCheckpoint = (c: Checkpoint): string | null => {
+    if (c.kind === 'closure') return model.closure ? pointLabel(model.closure, CLOSURE_LABEL) : CLOSURE_LABEL;
+    if (c.kind === 'reminder') return null;
+    const ph = model.phases.find((p) => p.key === c.phaseKey);
+    if (!ph) return null;
+    const p = c.kind === 'exit' ? ph.exit : ph.points.find((x) => x.id === c.pointId);
+    return p ? pointLabel(p, ph.phase.label) : null;
+  };
+
+  // Points de validation qui s'appliquent ici et arrêtent le passage (niveau obligatoire) : seuls eux contrôlent leurs documents et réunions.
+  const controlling = new Set<string>();
+  const addPoint = (step: ScenarioStep, p: PointModel, fallbackStepLabel: string): void => {
+    const applies = p.id === null ? p.appliesByDefault : rules.pointApplies(p.id, p.appliesByDefault);
+    if (!applies) return;
+    const label = pointLabel(p, fallbackStepLabel);
+    step.points.push({
+      key: p.id ?? (p.kind === 'closure' ? 'closure' : `exit:${p.phaseKey}`),
+      label,
+      kind: p.kind,
+      presence: p.level === 'required' ? 'required' : 'info',
+      addedByRule: p.id !== null && !p.appliesByDefault,
+    });
+    if (p.level === 'required') {
+      step.blockers.push(`Valider « ${label} ».`);
+      if (p.id !== null) controlling.add(`${p.phaseKey}:${p.id}`);
+    }
+  };
+  model.phases.forEach((ph, i) => {
+    const step = steps[i]!;
+    if (ph.exit) addPoint(step, ph.exit, ph.phase.label);
+    for (const p of ph.points) addPoint(step, p, ph.phase.label);
+  });
+  if (model.closure) addPoint(closureStep(), model.closure, CLOSURE_LABEL);
+
+  // Comme le moteur : un élément rattaché à un point qui ne s'applique pas dans ce scénario, ou qui n'est que « pour information », n'est pas contrôlé.
+  const uncontrolled = (c: Checkpoint): boolean => c.kind === 'point' && !controlling.has(`${c.phaseKey}:${c.pointId}`);
+  const item = (id: string, label: string, required: boolean, c: Checkpoint, rule: { requiredBy: { label: string }[]; optionalBy: { label: string }[] } | undefined): ScenarioItem => ({
+    id,
+    label,
+    required,
+    where: uncontrolled(c) ? { kind: 'uncontrolled', label: labelOfCheckpoint(c) } : { kind: c.kind, label: labelOfCheckpoint(c) },
+    requiredBy: rule?.requiredBy.map((r) => r.label) ?? [],
+    optionalBy: rule?.optionalBy.map((r) => r.label) ?? [],
+  });
+  // Un rappel ne bloque jamais ; un point, une sortie ou la clôture, si.
+  for (const o of documents) {
+    const step = stepOf(o.checkpoint.phaseKey);
+    step.documents.push(item(o.deliverable.id, o.deliverable.label, o.required, o.checkpoint, o.rule));
+    if (o.required && o.checkpoint.kind !== 'reminder' && !uncontrolled(o.checkpoint)) step.blockers.push(`Fournir le document « ${o.deliverable.label} ».`);
+  }
+  for (const o of meetings) {
+    const step = stepOf(o.checkpoint.phaseKey);
+    step.meetings.push(item(o.meeting.id, o.meeting.label, o.required, o.checkpoint, o.rule));
+    if (o.required && o.checkpoint.kind !== 'reminder' && !uncontrolled(o.checkpoint)) step.blockers.push(`Tenir la réunion « ${o.meeting.label} ».`);
+  }
+
+  return {
+    steps: closure ? [...steps, closure] : steps,
+    contradictions: rules.contradictions.map((c) => c.text),
+    unevaluable: rules.unevaluable.map((u) => ({ label: u.label, reason: u.reason })),
+  };
+}
+
+const CLOSURE_LABEL = 'Clôture du projet';
+
+interface Seen {
+  kind: ScenarioDiffLine['kind'];
+  key: string;
+  label: string;
+  stepLabel: string;
+  presence: ScenarioPresence;
+  because: string[];
+}
+function seenIn(o: ScenarioOutcome): Map<string, Seen> {
+  const out = new Map<string, Seen>();
+  for (const step of o.steps) {
+    for (const p of step.points) out.set(`point:${p.key}`, { kind: 'point', key: p.key, label: p.label, stepLabel: step.label, presence: p.presence === 'required' ? 'required' : 'optional', because: [] });
+    for (const d of step.documents) out.set(`document:${d.id}`, { kind: 'document', key: d.id, label: d.label, stepLabel: step.label, presence: d.required ? 'required' : 'optional', because: d.required ? d.requiredBy : d.optionalBy });
+    for (const m of step.meetings) out.set(`meeting:${m.id}`, { kind: 'meeting', key: m.id, label: m.label, stepLabel: step.label, presence: m.required ? 'required' : 'optional', because: m.required ? m.requiredBy : m.optionalBy });
+  }
+  return out;
+}
+
+/** Écarts entre deux scénarios : seulement ce qui change (présence, ou « obligatoire » contre « facultatif »), dans l'ordre des étapes. */
+export function compareScenarios(a: ScenarioOutcome, b: ScenarioOutcome): ScenarioDiffLine[] {
+  const left = seenIn(a);
+  const right = seenIn(b);
+  const out: ScenarioDiffLine[] = [];
+  for (const key of new Set([...left.keys(), ...right.keys()])) {
+    const x = left.get(key);
+    const y = right.get(key);
+    const pa: ScenarioPresence = x?.presence ?? 'absent';
+    const pb: ScenarioPresence = y?.presence ?? 'absent';
+    if (pa === pb) continue;
+    const ref = (x ?? y)!;
+    // Les règles de la méthode qui expliquent l'écart sont celles du scénario où l'élément est le plus exigeant.
+    const demanding = pa === 'required' || (pb !== 'required' && pa !== 'absent') ? x! : y!;
+    out.push({ kind: ref.kind, key: ref.key, label: ref.label, stepLabel: ref.stepLabel, a: pa, b: pb, because: demanding.because });
+  }
+  return out;
 }
