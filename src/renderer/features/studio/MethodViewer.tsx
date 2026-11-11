@@ -214,7 +214,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
               <li key={p.key}>
                 {p.label}
                 {p.description && <span className="muted small"> — {p.description}</span>}
-                {p.suggestedDurationDays && <span className="muted small"> · durée indicative : {p.suggestedDurationDays} jour{p.suggestedDurationDays > 1 ? 's' : ''} (date de jalon suggérée, jamais imposée)</span>}
+                {p.suggestedDurationDays && <span className="muted small"> · durée indicative : {p.suggestedDurationDays} jour{p.suggestedDurationDays > 1 ? 's' : ''}{(def as { durationUnit?: string }).durationUnit === 'work' ? ' de travail' : ''} (date de jalon suggérée, jamais imposée)</span>}
                 {p.deliverableTypes && p.deliverableTypes.length > 0 && (
                   <div className="small" data-deliverables>
                     Éléments attendus : {p.deliverableTypes.map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ')}
