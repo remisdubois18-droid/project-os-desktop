@@ -19,10 +19,12 @@ import type {
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
-import type { PointModel } from '../../../core/domain/method-reader';
+import { interpretMethod, type PointModel } from '../../../core/domain/method-reader';
 import { deliverablesCheck, deliverableStatuses, statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
+import type { StepCounting } from '../../../core/domain/step-durations';
 import { parseJson } from '../../util/json';
+import { readCalendarOf } from '../workcal/read';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from './errors';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
@@ -310,6 +312,32 @@ export class PhaseService {
   }
 
   /**
+   * SM-33 (D-132 (2), D-136 (1), D-145) : comment compter la durée indicative d'une étape. Sans `durationUnit` dans la méthode, ou en jours du
+   * calendrier : `null`, comme avant. En jours de travail : le calendrier de la personne qui tient le rôle de l'étape (`ownerRole`), sinon celui de
+   * l'équipe, lu ici par le lecteur unique (jamais celui de l'écran) ; calendrier illisible (copie portée d'un prêt) : pas de date proposée.
+   */
+  private stepCounting(project: Project, def: MethodDefinition): (phaseKey: string) => StepCounting | null {
+    if (interpretMethod(def).durationUnit !== 'work') return () => null;
+    const assigned = this.assignments(project.id);
+    const byPerson = new Map<string, StepCounting>();
+    return (phaseKey) => {
+      const role = def.phases.find((p) => p.key === phaseKey)?.ownerRole;
+      const person = (role ? assigned[role]?.person : null) ?? null;
+      const cached = byPerson.get(person ?? '');
+      if (cached) return cached;
+      let counting: StepCounting;
+      try {
+        counting = { unit: 'work', calendar: readCalendarOf(this.s.db, person, { projectId: project.id }).calendar };
+      } catch (e) {
+        if (!(e instanceof PosError)) throw e;
+        counting = { unit: 'work', calendar: null };
+      }
+      byPerson.set(person ?? '', counting);
+      return counting;
+    };
+  }
+
+  /**
    * États des phases du projet, avec la date suggérée par la méthode (durée indicative, écart EC-38) : une suggestion
    * n'est jamais enregistrée comme date prévue.
    */
@@ -318,7 +346,7 @@ export class PhaseService {
       const r = rows.find((x) => x.phase_key === p.key);
       return { key: p.key, label: p.label, status: r?.status ?? 'pending', enteredAt: r?.entered_at ?? null, exitedAt: r?.exited_at ?? null, plannedEnd: r?.planned_end ?? null };
     });
-    const suggestions = suggestMilestoneDates(def, phases, project.createdAt);
+    const suggestions = suggestMilestoneDates(def, phases, project.createdAt, this.stepCounting(project, def));
     return phases.map((p) => ({ ...p, suggestedEnd: suggestions.get(p.key)?.suggestedEnd ?? null, suggestionBasis: suggestions.get(p.key)?.suggestionBasis ?? null }));
   }
 
