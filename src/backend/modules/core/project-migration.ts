@@ -10,7 +10,8 @@ import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindK
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
 import { migrateFieldValues, migrateState, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
-import { currentLeftBehind, leftBehindOf } from '../../../core/domain/obligations';
+import { currentLeftBehind, deliverableObligations, leftBehindOf, meetingObligations, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
+import type { MethodModel } from '../../../core/domain/method-reader';
 import { logTech } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -115,6 +116,36 @@ export class ProjectMigrationService {
     return raw.map((i) => ({ ...i, decision: resolutions?.[i.key] ?? null }));
   }
 
+  /**
+   * Ce qui change pour CE projet (E16) : les documents et réunions attendus de chaque version, avec les règles de la méthode lues sur les réponses du
+   * projet et les décisions déjà prises (même fonction que le passage d'étape). Calcul pur sur ce qui est lu ; rien n'est écrit.
+   */
+  private impactsOf(project: Project, from: MethodModel, to: MethodModel): string[] {
+    const decisions = this.s.db
+      .all<{ phase_key: string | null; point_key: string | null; kind: RuleDecisionLike['kind']; decided_at: string }>(
+        'SELECT phase_key, point_key, kind, decided_at FROM milestone_decisions WHERE project_id = ? ORDER BY decided_at DESC, rowid DESC',
+        project.id,
+      )
+      .map((r) => ({ phaseKey: r.phase_key, pointKey: r.point_key, kind: r.kind, decidedAt: r.decided_at }));
+    const rulesOf = (m: MethodModel) => resolveRules(m, { fieldDefs: m.definition.projectFields, fields: project.fields, decisions, currentPhaseKey: project.currentPhase, title: project.name });
+    const fromRules = rulesOf(from);
+    const toRules = rulesOf(to);
+    const out: string[] = [];
+    const compare = <T extends { required: boolean }>(before: T[], after: T[], idOf: (o: T) => string, labelOf: (o: T) => string, words: { article: string; feminine: boolean; gone: string }) => {
+      const level = (required: boolean) => (required ? 'obligatoire' : words.feminine ? 'facultative' : 'facultatif');
+      const was = new Map(before.map((o) => [idOf(o), o]));
+      const is = new Map(after.map((o) => [idOf(o), o]));
+      for (const [id, o] of is) {
+        const old = was.get(id);
+        if (!old || old.required !== o.required) out.push(`${words.article} « ${labelOf(o)} » devient ${level(o.required)} pour ce projet.`);
+      }
+      for (const [id, o] of was) if (!is.has(id)) out.push(`${words.article} « ${labelOf(o)} » ${words.gone} pour ce projet.`);
+    };
+    compare(deliverableObligations(from, fromRules), deliverableObligations(to, toRules), (o) => o.deliverable.id, (o) => o.deliverable.label, { article: 'Le document', feminine: false, gone: 'n’est plus demandé' });
+    compare(meetingObligations(from, fromRules), meetingObligations(to, toRules), (o) => o.meeting.id, (o) => o.meeting.label, { article: 'La réunion', feminine: true, gone: 'n’est plus demandée' });
+    return out;
+  }
+
   plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string, resolutions?: Record<string, LeftBehindDecision>): CheckedMigrationPlan {
     const project = this.s.projects.get(projectId);
     const key = this.targetKey(project, toKey, toVersion);
@@ -138,6 +169,7 @@ export class ProjectMigrationService {
       phaseStates: this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ? ORDER BY position', projectId).map((r) => ({ key: r.phase_key, status: r.status })),
       leftBehind: this.leftBehindItems(project, key, toVersion, resolutions),
     });
+    plan.impacts = this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion));
     if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
     else if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
     else if (this.s.handedBack(project.id)) plan.blocking.push('Le projet a été rendu depuis ce poste : il ne peut pas y changer de version de méthode.');

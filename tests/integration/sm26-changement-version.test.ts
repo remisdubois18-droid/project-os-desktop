@@ -99,6 +99,21 @@ describe('SM-26 (1) — avant « Passer à la version » : les impacts complets 
     expect(p.leftBehind.find((x: Json) => x.key === 'deliverable:doc_charte')).toMatchObject({ kind: 'deliverable', label: 'Charte du projet', phaseLabel: 'Cadrage' });
     expect(p.leftBehind.some((x: Json) => x.key === 'deliverable:doc_futur')).toBe(false); // devant le projet : il le rencontrera
   });
+  it('dit ce qui change pour CE projet : documents et réunions qui deviennent obligatoires, ou ne sont plus demandés', async () => {
+    const { id } = await projetApresCadrage();
+    const v = await publier((d) => {
+      AJOUTS_DERRIERE(d);
+      d.expectedMeetings = d.expectedMeetings.filter((m: Json) => m.id !== 'reu_lancement'); // la réunion de lancement n’est plus demandée
+      d.deliverables.find((x: Json) => x.id === 'doc_note').obligation = 'optional'; // la note de cadrage devient facultative
+    });
+    const p = await plan(id, v);
+    expect(p.impacts).toEqual(expect.arrayContaining([
+      'Le document « Charte du projet » devient obligatoire pour ce projet.',
+      'Le document « Note de cadrage » devient facultatif pour ce projet.',
+      'La réunion « Réunion de bilan » devient obligatoire pour ce projet.',
+      'La réunion « Réunion de lancement » n’est plus demandée pour ce projet.',
+    ]));
+  });
   it('garde les documents, décisions et historique : rien n’est perdu, aucune étape validée rouverte', async () => {
     const { id, rev } = await projetApresCadrage();
     const avant = await vue(id);

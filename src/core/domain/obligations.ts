@@ -86,7 +86,7 @@ export function providesDeliverable(def: MethodDefinition, deliverable: Delivera
 const isCarrier = (d: Deliverable, item: Item): boolean => !item.deletedAt && item.methodElement === d.id && item.typeKey === d.typeKey;
 
 /** État de chaque document attendu : un seul parcours des éléments, quel que soit le nombre de documents. */
-export function deliverableStatuses(model: MethodModel, items: readonly Item[], rules?: RuleResolution): DeliverableStatus[] {
+export function deliverableStatuses(model: MethodModel, items: readonly Item[], rules?: RuleResolution, obligations: readonly DeliverableObligation[] = deliverableObligations(model, rules)): DeliverableStatus[] {
   const byDocument = new Map<string, Item[]>();
   for (const item of items) {
     if (!item.methodElement || item.deletedAt) continue;
@@ -94,7 +94,7 @@ export function deliverableStatuses(model: MethodModel, items: readonly Item[], 
     if (list) list.push(item);
     else byDocument.set(item.methodElement, [item]);
   }
-  return deliverableObligations(model, rules).map((obligation) => {
+  return obligations.map((obligation) => {
     const carriers = (byDocument.get(obligation.deliverable.id) ?? []).filter((i) => isCarrier(obligation.deliverable, i));
     const provided = carriers.filter((i) => providesDeliverable(model.definition, obligation.deliverable, i));
     const open = carriers.filter((i) => findState(findWorkflow(model.definition, i.typeKey), i.state)?.category !== 'cancelled');
@@ -184,7 +184,7 @@ export function heldMeeting(def: MethodDefinition, meeting: ExpectedMeeting, ite
 }
 
 /** État de chaque réunion attendue : un seul parcours des éléments, quel que soit le nombre de réunions. */
-export function meetingStatuses(model: MethodModel, items: readonly Item[], rules?: RuleResolution): MeetingStatus[] {
+export function meetingStatuses(model: MethodModel, items: readonly Item[], rules?: RuleResolution, obligations: readonly MeetingObligation[] = meetingObligations(model, rules)): MeetingStatus[] {
   const byElement = new Map<string, Item[]>();
   for (const item of items) {
     if (!item.methodElement || item.deletedAt) continue;
@@ -192,7 +192,7 @@ export function meetingStatuses(model: MethodModel, items: readonly Item[], rule
     if (list) list.push(item);
     else byElement.set(item.methodElement, [item]);
   }
-  return meetingObligations(model, rules).map((obligation) => {
+  return obligations.map((obligation) => {
     const carriers = (byElement.get(obligation.meeting.id) ?? []).filter((i) => isMeetingCarrier(model.definition, obligation.meeting, i));
     const held = carriers.filter((i) => heldMeeting(model.definition, obligation.meeting, i));
     const open = carriers.filter((i) => findState(findWorkflow(model.definition, i.typeKey), i.state)?.category !== 'cancelled');
@@ -833,4 +833,35 @@ export function notApplicableLines(effects: ReadonlyMap<string, LeftBehindEffect
       detail: `${labelOf(key) || e.label} — validé par ${e.by} le ${formatDateFr(dayOfInstant(e.decidedAt) ?? e.decidedAt.slice(0, 10))}.`,
       failing: [],
     }));
+}
+
+/**
+ * Obligations reconstruites depuis la vue du noyau (`phases.overview.expected`) : l'écran du projet montre ce que le passage d'étape lit, sans
+ * recalculer les règles de la méthode (D4 de SM-22). Un élément que la vue ne cite pas ne s'applique pas à ce projet. Fonctions pures.
+ */
+const ruleOf = (v: ExpectedObligationView): ObligationRule | undefined => (v.becameRequiredOn || v.late ? { requiredBy: [], optionalBy: [], since: v.becameRequiredOn, late: v.late, contradiction: false } : undefined);
+
+export function deliverableObligationsFromViews(model: MethodModel, views: readonly ExpectedObligationView[]): DeliverableObligation[] {
+  const categories = new Map(model.deliverableCategories.map((c) => [c.id, c.label]));
+  return views.flatMap((v) => {
+    const d = model.deliverables.find((x) => x.id === v.id);
+    if (!d) return [];
+    const rule = ruleOf(v);
+    return [{ deliverable: d, required: v.required, checkpoint: { ...v.checkpoint }, categoryLabel: (d.category && categories.get(d.category)) || null, ...(rule ? { rule } : {}) }];
+  });
+}
+
+export function meetingObligationsFromViews(model: MethodModel, views: readonly ExpectedObligationView[]): MeetingObligation[] {
+  return views.flatMap((v) => {
+    const m = model.expectedMeetings.find((x) => x.id === v.id);
+    if (!m) return [];
+    const rule = ruleOf(v);
+    return [{ meeting: m, required: v.required, checkpoint: { ...v.checkpoint }, ...(rule ? { rule } : {}) }];
+  });
+}
+
+/** « devenu obligatoire le ‹date› » (jour local) pour une obligation qui a une date de naissance ; texte vide sinon. */
+export function becameRequiredText(view: Pick<ExpectedObligationView, 'required' | 'becameRequiredOn'>, became: string): string {
+  const day = view.required ? dayOfInstant(view.becameRequiredOn) : null;
+  return day ? `${became} obligatoire le ${formatDateFr(day)}` : '';
 }
