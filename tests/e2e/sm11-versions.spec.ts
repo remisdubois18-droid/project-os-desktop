@@ -163,6 +163,8 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Créer avec un assistant' }).click();
   const wizard = page.getByRole('dialog', { name: 'Créer ma méthode' });
+  // SM-25 : l'assistant s'ouvre en 7 pages ; ce parcours (clés prises, nouvelle tentative) passe par l'assistant actuel.
+  await wizard.getByRole('button', { name: 'Préciser davantage' }).click();
   await wizard.getByLabel('Nom de la méthode').fill('Reprise');
   for (let i = 0; i < 12; i++) {
     const next = wizard.getByRole('button', { name: 'Suivant' });
