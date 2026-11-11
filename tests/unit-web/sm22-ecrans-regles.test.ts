@@ -83,7 +83,7 @@ vi.mock('react', async (orig) => {
   };
   return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext') };
 });
-const { RulesEditor } = await import('../../src/renderer/features/studio/RulesEditor');
+const { RulesEditor, ProjectFieldsRules } = await import('../../src/renderer/features/studio/RulesEditor');
 const { RuleSentence } = await import('../../src/renderer/features/studio/RuleSentence');
 const { Button } = await import('../../src/renderer/components/ui');
 
@@ -125,7 +125,7 @@ const phrase = (over: Partial<Props> = {}, id = 'regle_dp', def: MethodDefinitio
 const editeur = (def: MethodDefinition = DEF, canEdit = true, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(RulesEditor, { def, canEdit, onChange });
 const nom = 'de la règle de la méthode « Données personnelles »';
 const lister = (el: El | undefined) => findAll(el, (e) => e.type === 'option').map((o) => texte(o.props.children));
-const regleSeule = (t: string) => /(?<![a-zé])règles?(?! de la méthode)(?![a-zé])/i.test(t);
+const regleSeule = (t: string) => /(?<![A-Za-zé])[rR]ègles?(?! de la méthode)(?![a-zé])/.test(t);
 
 beforeEach(() => fake.unmount());
 
@@ -209,7 +209,7 @@ describe('SM-22 (1) — une règle de la méthode en phrase : SI … ALORS …, 
     change(champ(arbre, 'select', `Effet 1 ${nom}`), 'make_optional');
     expect(regle(recu.at(-1)!, 'regle_dp').then[0]!.do).toBe('make_optional');
     expect(lister(champ(arbre, 'select', `Effet 1 ${nom}`))).toEqual(['devient obligatoire', 'devient facultatif', 'est ajouté', 'est retiré']);
-    change(champ(arbre, 'select', `Élément visé par l’effet 1 ${nom}`), 'doc_planning');
+    change(champ(arbre, 'select', `Élément visé par l’effet 1 ${nom}`), 'deliverable:doc_planning');
     expect(regle(recu.at(-1)!, 'regle_dp').then[0]!.target).toEqual({ kind: 'deliverable', id: 'doc_planning' });
   });
   it('« Ajouter une condition » : ET apparaît ; on peut le changer en OU', () => {
@@ -255,7 +255,7 @@ describe('SM-22 (3) — un point lu par une condition n’est jamais visé', () 
   it('un fichier qui porte déjà ce défaut : le refus est dit à l’écran, avec sa phrase, et rien n’est enregistré', () => {
     const recu: MethodDefinition[] = [];
     const arbre = phrase({ onChange: (d) => recu.push(d) }, 'regle_crit', lu);
-    change(champ(arbre, 'select', `Élément visé par l’effet 1 de la règle de la méthode « Criticité élevée »`), 'pt_revue');
+    change(champ(arbre, 'select', `Élément visé par l’effet 1 de la règle de la méthode « Criticité élevée »`), 'point:pt_revue');
     expect(recu).toHaveLength(0);
     const apres = phrase({ onChange: (d) => recu.push(d) }, 'regle_crit', lu); // la phrase d’erreur reste dans l’état de l’écran
     expect(texte(apres)).toContain('Ce point est déjà lu par une règle de la méthode : il ne peut pas être ajouté ou retiré par une autre.');
@@ -268,5 +268,34 @@ describe('SM-22 (3) — un point lu par une condition n’est jamais visé', () 
   it('aucun « règle » seul à l’écran de la phrase', () => {
     expect(regleSeule(texte(phrase()))).toBe(false);
     expect(regleSeule(sourcePhrase.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => /['`>]/.test(l) && !/^\s*(import|\/\/)/.test(l)).join('\n').replace(/règles? de la méthode/gi, ''))).toBe(false);
+  });
+});
+
+describe('SM-22 (8) — retirer une question lue par une règle de la méthode : refusé à l’écran (§40)', () => {
+  const monte = (def: MethodDefinition, onChange: (d: MethodDefinition) => void) => {
+    let retirer: (key: string) => void = () => undefined;
+    const arbre = rendre(ProjectFieldsRules, { def, onChange, children: (onRemove: (key: string) => void) => { retirer = onRemove; return null; } } as never);
+    return { arbre, retirer: (key: string) => retirer(key) };
+  };
+  it('une question lue : le refus nomme la règle de la méthode, rien n’est retiré, la phrase reste affichée', () => {
+    const recu: MethodDefinition[] = [];
+    const { retirer } = monte(DEF, (d) => recu.push(d));
+    retirer('donnees_perso');
+    expect(recu).toHaveLength(0);
+    const apres = monte(DEF, (d) => recu.push(d)).arbre;
+    expect(texte(apres)).toContain('Cette question est lue par la règle de la méthode « Données personnelles » : modifiez-la d’abord.');
+    expect(findAll(apres, (e) => e.props?.role === 'alert')).toHaveLength(1);
+    expect(regleSeule(texte(apres))).toBe(false);
+  });
+  it('une question que rien ne lit : retirée, la définition suit', () => {
+    const recu: MethodDefinition[] = [];
+    const { retirer } = monte(DEF, (d) => recu.push(d));
+    retirer('objectif');
+    expect(recu.at(-1)!.projectFields.some((f) => f.key === 'objectif')).toBe(false);
+    expect(recu.at(-1)!.projectFields).toHaveLength(DEF.projectFields.length - 1);
+  });
+  it('les règles de la méthode se montrent sous les champs du projet', () => {
+    const { arbre } = monte(DEF, () => undefined);
+    expect(findAll(arbre, (e) => e.type === RulesEditor)).toHaveLength(1);
   });
 });
