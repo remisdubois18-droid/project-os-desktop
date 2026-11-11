@@ -1,0 +1,118 @@
+/**
+ * SM-23 — écran « Essayer ma méthode » par scénarios (E10) : rendu statique de `ScenarioCompare` et fonctions pures de `trial-view.ts`.
+ * Critères (1) (durée du recalcul et du rendu) et (2) (maquette : textes des écarts). Ni clavier ni gestes (e2e `sm23-essai-scenarios`).
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { newScenario, setScenarioAnswer, type TrialScenario } from '../../src/core/studio/trial';
+import { atelier } from '../helpers/sm22-atelier';
+import scenarioSource from '../../src/renderer/features/studio/ScenarioCompare.tsx?raw';
+
+vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
+(globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
+
+const view = await import('../../src/renderer/features/studio/trial-view');
+const { ScenarioCompare } = await import('../../src/renderer/features/studio/ScenarioCompare');
+
+const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
+const plain = (html: string) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
+const noop = () => undefined;
+const actions = { answer: noop, add: noop, remove: noop };
+
+function maquette(def: MethodDefinition): TrialScenario[] {
+  let s1 = newScenario(def, 's1', 'Scénario 1');
+  let s2 = newScenario(def, 's2', 'Scénario 2', s1);
+  for (const [k, v] of Object.entries({ criticite: 'standard', donnees_perso: 'oui', fournisseur: 'non' })) s1 = setScenarioAnswer(s1, k, v);
+  for (const [k, v] of Object.entries({ criticite: 'critique', donnees_perso: 'non', fournisseur: 'oui' })) s2 = setScenarioAnswer(s2, k, v);
+  return [s1, s2];
+}
+const render = (def: MethodDefinition, scenarios: TrialScenario[]) => renderToStaticMarkup(createElement(ScenarioCompare, { def, scenarios, actions }));
+
+describe('l’écran de la maquette (E10)', () => {
+  const def = atelier();
+  const html = render(def, maquette(def));
+  const text = plain(html);
+
+  it('deux colonnes, chacune une région nommée, côte à côte', () => {
+    expect(html).toContain('aria-label="Scénario 1"');
+    expect(html).toContain('aria-label="Scénario 2"');
+    expect(html.match(/<section[^>]*data-scenario=/g)).toHaveLength(2);
+  });
+  it('« Aucun projet n’est créé. » et les gestes de la maquette', () => {
+    expect(text).toContain('Aucun projet n’est créé.');
+    expect(text).toContain('Ajouter un scénario');
+  });
+  it('chaque question de la fiche du projet est un choix, avec la réponse du scénario', () => {
+    expect(html).toContain('Criticité du projet');
+    expect(html).toContain('Fournisseur externe');
+    expect(html).toMatch(/<option value="critique" selected/);
+  });
+  it('dans chaque colonne : étapes, points, documents, réunions, obligations, blocages', () => {
+    for (const w of ['Demande', 'Étude', 'Réalisation', 'Bilan', 'Points de validation', 'Documents', 'Réunions', 'Pour passer cette étape', 'Valider « Validation de l’étude »', 'Fournir le document « Dossier d’étude »']) expect(text).toContain(w);
+  });
+  it('« obligatoire » est écrit, jamais la couleur seule', () => {
+    expect(text).toContain('Analyse des données personnelles obligatoire');
+    expect(text).toContain('Planning facultatif');
+  });
+  it('les écarts, en phrases', () => {
+    expect(text).toContain('Document « Analyse des données personnelles » : obligatoire seulement dans Scénario 1 (facultatif dans Scénario 2).');
+    expect(text).toContain('Réunion « Réunion de lancement » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
+    expect(text).toContain('Réunion « Réunion de bilan » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
+    expect(text).toContain('Règle de la méthode : « Lancement si fournisseur ».');
+  });
+  it('un seul scénario : pas de comparaison ; deux scénarios identiques : « aucune différence »', () => {
+    const one = plain(render(def, [maquette(def)[0]!]));
+    expect(one).not.toContain('Différences entre');
+    const s = maquette(def)[0]!;
+    expect(plain(render(def, [s, { ...s, id: 's2', label: 'Scénario 2' }]))).toContain('Aucune différence entre les deux scénarios.');
+  });
+  it('aucune clé technique, aucun « (s) », aucun « règle » seul', () => {
+    for (const k of ['criticite', 'donnees_perso', 'doc_dp', 'reu_bilan', 'regle_dp', 'sortie_etude']) expect(text).not.toContain(k);
+    expect(text).not.toMatch(/\(s\)/);
+    expect(text.replace(/règles? de la méthode/gi, '')).not.toMatch(/\brègles?\b/i);
+  });
+  it('méthode sans étape : une phrase claire, pas de colonne vide', () => {
+    const simple = { ...def, phases: [], deliverables: [], expectedMeetings: [], conditionalRules: [] } as MethodDefinition;
+    expect(plain(render(simple, [newScenario(simple, 's1', 'Scénario 1')]))).toContain(view.SCENARIO_NO_STEPS);
+  });
+});
+
+describe('critère (1) — réponse changée : recalcul et rendu ≤ 300 ms', () => {
+  it('changer une réponse puis rendre l’écran entier', () => {
+    const def = atelier();
+    const [s1, s2] = maquette(def);
+    render(def, [s1!, s2!]); // première fois : modules chargés
+    const t0 = performance.now();
+    const html = render(def, [setScenarioAnswer(s1!, 'criticite', 'elevee'), s2!]);
+    const ms = performance.now() - t0;
+    expect(html).toContain('Scénario 1');
+    expect(ms).toBeLessThan(300);
+  });
+});
+
+describe('le fichier de l’écran', () => {
+  it('n’appelle aucune méthode d’API et ne stocke rien', () => {
+    expect(scenarioSource).not.toMatch(/api\/client|window\.projectOs|localStorage|sessionStorage|\.invoke\(/);
+  });
+});
+
+describe('trial-view : fonctions pures', () => {
+  const def = atelier();
+  it('le mot de présence', () => {
+    expect(view.presenceWord('required')).toBe('obligatoire');
+    expect(view.presenceWord('optional')).toBe('facultatif');
+    expect(view.presenceWord('absent')).toBe('absent');
+  });
+  it('limites dites : phases propres à un vrai projet, modules, droits', () => {
+    expect(view.SCENARIO_NOT_SHOWN.join(' ')).toMatch(/décisions|dates/);
+    expect(view.SCENARIO_NOT_SHOWN.join(' ')).toMatch(/droits/);
+  });
+  it('la phrase d’écart d’un point présent d’un seul côté', () => {
+    const s = view.diffSentences([{ kind: 'point', key: 'pt', label: 'Revue intermédiaire', stepLabel: 'Étude', a: 'required', b: 'absent', because: [] }], 'Scénario 1', 'Scénario 2');
+    expect(s).toEqual(['Point « Revue intermédiaire » : obligatoire seulement dans Scénario 1 (absent dans Scénario 2).']);
+    const t = view.diffSentences([{ kind: 'document', key: 'd', label: 'Plan', stepLabel: 'Étude', a: 'absent', b: 'optional', because: ['R'] }], 'A', 'B');
+    expect(t).toEqual(['Document « Plan » : présent seulement dans B. Règle de la méthode : « R ».']);
+  });
+});

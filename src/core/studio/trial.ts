@@ -15,7 +15,7 @@
  */
 import type { FieldValues, Item } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
-import type { Condition, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
+import type { Condition, FieldDef, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
 import {
   boardMode,
   compareFreeColumns,
@@ -289,4 +289,96 @@ export function trialSummary(p: TrialProject, today: string): TrialSummary {
     columns: boards.map((b) => ({ boardKey: b.key, label: b.label, columns: trialColumns(p, b).map((c) => ({ id: c.id, label: c.label, count: c.cardIds.length })) })),
     free: boards.length > 0 && boards.every((b) => b.mode === 'free'),
   };
+}
+
+/* ------------------------------------------------------------------------------------------------- Scénarios (SM-23) */
+
+/** Un scénario : un nom court et des réponses à la fiche du projet (clés des questions de la méthode). Rien d'autre, rien n'est écrit. */
+export interface TrialScenario {
+  id: string;
+  label: string;
+  answers: FieldValues;
+}
+
+/** Présence d'un point, d'un document ou d'une réunion dans un scénario. */
+export type ScenarioPresence = 'required' | 'optional' | 'absent';
+
+export interface ScenarioPoint {
+  /** Clé stable : identifiant du point, ou `exit:<étape>` / `closure` pour une sortie ou une clôture sans identifiant. */
+  key: string;
+  label: string;
+  kind: 'exit' | 'point' | 'closure';
+  presence: Exclude<ScenarioPresence, 'optional'> | 'info';
+  /** Une règle de la méthode l'ajoute alors que la méthode ne le demande pas d'office. */
+  addedByRule: boolean;
+}
+
+export interface ScenarioItem {
+  id: string;
+  label: string;
+  required: boolean;
+  /** Où il se contrôle : `point` (point cité), `exit` (sortie de l'étape), `closure` (clôture), `reminder` (simple rappel, étape sans point). */
+  where: { kind: 'point' | 'exit' | 'closure' | 'reminder'; label: string | null };
+  /** Noms des règles de la méthode qui le rendent obligatoire / facultatif (ceux que donne `obligations.ts`). */
+  requiredBy: string[];
+  optionalBy: string[];
+}
+
+export interface ScenarioStep {
+  /** Clé de l'étape ; `null` : la clôture du projet. */
+  key: string | null;
+  label: string;
+  points: ScenarioPoint[];
+  documents: ScenarioItem[];
+  meetings: ScenarioItem[];
+  /** Ce qui empêcherait de passer l'étape (rien n'est fourni, tenu ni décidé dans un essai). Vide : rien ne l'arrête. */
+  blockers: string[];
+}
+
+export interface ScenarioOutcome {
+  steps: ScenarioStep[];
+  /** Textes de `obligations.ts` : « obligatoire » l'emporte. */
+  contradictions: string[];
+  /** Règles de la méthode qui ne peuvent pas se juger : elles n'ont aucun effet. */
+  unevaluable: { label: string; reason: string }[];
+}
+
+export interface ScenarioDiffLine {
+  kind: 'point' | 'document' | 'meeting';
+  key: string;
+  label: string;
+  /** Étape où il se trouve (libellé). */
+  stepLabel: string;
+  /** Présence dans chacun des deux scénarios comparés. */
+  a: ScenarioPresence;
+  b: ScenarioPresence;
+  /** Règles de la méthode qui expliquent l'écart, dans le scénario où il est plus exigeant. */
+  because: string[];
+}
+
+/** Vrai si l'essai par scénarios a de quoi montrer : des étapes, ou des questions que les règles lisent. */
+export function scenarioMaterial(_def: MethodDefinition): boolean {
+  return false;
+}
+/** Questions de la fiche du projet qu'un scénario peut répondre (les champs calculés n'en sont pas). */
+export function scenarioQuestions(_def: MethodDefinition): FieldDef[] {
+  return [];
+}
+/** Réponses de départ : le premier choix d'une liste, « Non » d'une case, rien pour le reste. */
+export function defaultAnswers(_def: MethodDefinition): FieldValues {
+  return {};
+}
+export function newScenario(_def: MethodDefinition, id: string, label: string, _from?: TrialScenario): TrialScenario {
+  return { id, label, answers: {} };
+}
+export function setScenarioAnswer(s: TrialScenario, _key: string, _value: unknown): TrialScenario {
+  return s;
+}
+/** Étapes, points, documents, réunions, obligations et blocages d'un scénario : calcul pur, rien n'est écrit. */
+export function evaluateScenario(_def: MethodDefinition, _answers: FieldValues): ScenarioOutcome {
+  return { steps: [], contradictions: [], unevaluable: [] };
+}
+/** Écarts entre deux scénarios : seulement ce qui change. */
+export function compareScenarios(_a: ScenarioOutcome, _b: ScenarioOutcome): ScenarioDiffLine[] {
+  return [];
 }

@@ -6,7 +6,7 @@ import type { FieldDef } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
-import { trialBoards, trialColumns, trialOptions, trialSummary, type TrialBoard, type TrialCard, type TrialOption, type TrialProject } from '../../../core/studio/trial';
+import { trialBoards, trialColumns, trialOptions, trialSummary, type ScenarioDiffLine, type ScenarioPresence, type TrialBoard, type TrialCard, type TrialOption, type TrialProject } from '../../../core/studio/trial';
 
 export const TRIAL_INTRO = 'Ceci est un projet d’essai : il n’existe qu’à l’écran. Rien n’est enregistré et aucun projet n’est créé.';
 export const TRIAL_RULES_NOTE =
@@ -99,4 +99,13 @@ export function summaryLines(p: TrialProject, today: string): string[] {
   if (s.blocked.length > 0) lines.push(plural(s.blocked.length, 'carte bloquée', 'cartes bloquées'));
   for (const b of s.columns) for (const c of b.columns) lines.push(`${b.label} — ${c.label} : ${plural(c.count, 'carte', 'cartes')}`);
   return lines;
+}
+
+/* ----------------------------------------------------------------------------------------------- Scénarios (SM-23) */
+
+export const SCENARIO_NO_STEPS = '';
+export const SCENARIO_NOT_SHOWN: readonly string[] = [];
+export const presenceWord = (_p: ScenarioPresence): string => '';
+export function diffSentences(_lines: readonly ScenarioDiffLine[], _a: string, _b: string): string[] {
+  return [];
 }
