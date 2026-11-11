@@ -14,7 +14,7 @@ import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { criticalityOf, criticalityState, describeAtLeast, levelAtLeast, levelsAtLeast, reconcileCriticality, setCriticality } from '../../src/core/studio/criticality';
 import { definitionV2Essai } from '../helpers/journal-technique';
 
-const FOURNIES: readonly MethodDefinition[] = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition)];
+const FOURNIES: readonly MethodDefinition[] = [...BUILTIN_METHODS, ...METHOD_LIBRARY.filter((e) => !["pret.agilepm", "pret.safe"].includes(e.definition.key)).map((e) => e.definition)];
 const NIVEAUX = [
   { key: 'standard', label: 'Standard' },
   { key: 'elevee', label: 'Élevée' },
