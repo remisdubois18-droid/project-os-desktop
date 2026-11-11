@@ -32,8 +32,8 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const CASES = [
-  { format: 'wordxml', file: 'compte-rendu.xml', query: 'valider l’étape', first: 'Compte rendu — comité' },
-  { format: 'msg', file: 'message.eml', query: 'validé l’étape', first: 'De : Camille Martin <camille@exemple.invalid>' },
+  { format: 'wordxml', file: 'compte-rendu.xml', query: 'valider la phase', first: 'Compte rendu — comité' },
+  { format: 'msg', file: 'message.eml', query: 'validé la phase', first: 'De : Camille Martin <camille@exemple.invalid>' },
   { format: 'msg', file: 'message.msg', query: 'Équipe projet', first: 'De : Camille Martin <camille@exemple.invalid>' },
   { format: 'odg', file: 'organisation.odg', query: 'Service projet', first: 'Page « Organisation »' },
   { format: 'odg', file: 'plan.fodg', query: 'Salle A', first: 'Page « Plan »' },

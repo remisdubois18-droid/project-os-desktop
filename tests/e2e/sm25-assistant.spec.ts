@@ -74,7 +74,7 @@ test('Test A : 5 étapes, 2 validations, 3 documents — créés, essayés, publ
   await expect(tryIt).toBeVisible();
   await expect(tryIt).toBeDisabled();
   await dialog.getByLabel('Vos étapes, une par ligne').fill('Demande\nÉtude\nRéalisation\nétude');
-  await expect(dialog).toContainText('Deux statuts portent le même nom : « Étude ».');
+  await expect(dialog).toContainText('Deux étapes portent le même nom : « Étude ».');
   await expect(next).toBeDisabled();
   await dialog.getByLabel('Vos étapes, une par ligne').fill('Demande\nÉtude\nRéalisation\nRecette\nBilan');
   await expect(dialog).toContainText('Aperçu : Demande → Étude → Réalisation → Recette → Bilan (5 étapes)');
