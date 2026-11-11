@@ -68,7 +68,7 @@
 - Essais du lot : `tests/unit/sm25-assistant-noyau.test.ts`, `tests/unit-web/sm25-assistant-flux.test.ts`, `sm25-assistant-ecrans.test.ts` : 40 verts.
 - `npx vitest run` complet : 1371 fichiers, 20 essais en échec dans 7 fichiers, dont **6 fichiers d'échecs connus du conteneur** (`documents-one` 4, `formats-pieces` ×2 fichiers, `formats-matrix`, `one-wasm-component` 10, `one-wasm-parity` 2) et **1 de mon fait**, `sm11-versions-ecrans` (1 essai lisait le client dans `CreateMethodWizard.tsx`), corrigé : 28 verts.
 - e2e ciblé (assistant actuel, sm11, sm12, sm25) : 14 verts, dont le Test A : 8 actions principales comptées, publié (v1.0.0), le brouillon créé par l'assistant n'est pas publié avant le geste de publication.
-- e2e complet : voir ci-dessous.
+- e2e complet (`node scripts/build.mjs` puis `node scripts/run-e2e.mjs --trace off`, 41,3 min) : **524 réussis, 7 ignorés, 1 échec** : `tests/e2e/documents-one.spec.ts:18` (ONE réel), échec connu du conteneur, sans rapport avec le lot. Un premier passage, coupé par son délai de 10 min après 79 essais réussis et aucun échec, est écarté.
 
 ## Critères
 
