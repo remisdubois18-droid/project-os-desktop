@@ -535,7 +535,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 
 ## ADR-0029 — Changer la version d’un projet : éléments restés derrière, décisions en ajout seul, obligation effective, comparaison (Studio, lot SM-26)
 
-*(Numéro proposé ; ORCH le renumérote.)*
+*(Numéro attribué par ORCH à l’intégration : ADR-0028 est pris par SM-24. Relance 1 : précisions ci-dessous, marquées « relance 1 ».)*
 
 - **Contexte** : D-145 et Q-MIGRATION — avant « Passer à la version », les éléments NOUVEAUX restés derrière le projet (étape, document, réunion, point
   de validation) se tranchent un par un : « À compléter » ou « Non applicable : projet géré sous la version ‹x.y.z› », validé par le Responsable de
@@ -563,6 +563,16 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   - *Impacts et comparaison.* `MigrationPlan.impacts` : phrases sur les documents et réunions qui deviennent obligatoires, facultatifs, apparaissent ou
     ne sont plus demandés pour ce projet (règles et réponses lues sur les deux versions) ; `domain/projects-compare.ts` (pur) et `ProjectsCompare.tsx` :
     deux projets, leurs attendus effectifs, et « ce qui change entre leurs versions » (SM-16) quand ils suivent la même méthode.
+  - *Relance 1 (revue d'intégration g39).* [P], réversibles, décisions d'ORCH : (a) un élément déjà tranché (décision en vigueur) n'est jamais redemandé
+    à un changement suivant ; une clé déjà tranchée envoyée dans `resolutions` est refusée (VALIDATION, rien écrit), la décision est reportée telle quelle
+    — « la même personne » (D-145) ne se contourne plus ; (b) une étape « à compléter » rattrapée GARDE l'effet de sa décision pour ses documents et
+    réunions : tout reste attendu jusqu'à fourniture (prochain point, puis clôture) ; (c) un élément EXISTANT qui devient obligatoire (ou applicable et
+    obligatoire) à un changement alors que son point d'origine est déjà décidé est une obligation née après coup (par analogie avec Q-RETROACTIF) :
+    datée du changement, demandée au prochain point, rien rouvert, dite dans « Ce qui change » avant le changement ; il n'a pas de tranche
+    « non applicable » ; (d) « devenu obligatoire le » d'un élément repris en « à compléter » = date de la reprise ; (e) un projet sans ligne d'étape :
+    « aucune ligne » vaut « toutes à venir » (la garde ne saute plus) ; (f) la colonne de compte de la table neuve s'appelle `decided_by_account_id`
+    (comme `created_by_account_id`) et rejoint `ID_NOT_A_ROW` du contrôle du fichier du projet : sinon un fichier portant une décision était refusé ;
+    (g) les décisions d'un même élément ont une date strictement croissante et un tri sans `rowid` (non répliqué).
   - *(J).* Un changement refusé écrit `MIGRATION_REFUSED` au journal technique (méthode d’API, clé@version, nombre) : jamais un libellé d’étape ou de document.
 - **Contrats** : ajouts seulement (`MigrationPlan.leftBehind`, `toVerify`, `impacts` ; `projects.migrate` et `projects.migrationPlan` : `resolutions` ;
   `projects.resolutions`, `projects.resolveLeftBehind` ; `PhaseState.resolution` ; `PhaseOverview.expected`). Un logiciel plus ancien refuse les paramètres

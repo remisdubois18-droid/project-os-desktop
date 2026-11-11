@@ -53,7 +53,7 @@ export interface Verified {
 }
 
 const hostile = (): PosError => fileError('hostile');
-const ID_NOT_A_ROW = new Set(['actor_id', 'author_id', 'account_id', 'source_id', 'correlation_id', 'entity_id', 'decision_ref', 'template_id', 'template_version_id', 'created_by_account_id']);
+const ID_NOT_A_ROW = new Set(['actor_id', 'author_id', 'account_id', 'source_id', 'correlation_id', 'entity_id', 'decision_ref', 'template_id', 'template_version_id', 'created_by_account_id', 'decided_by_account_id']);
 const PATH_COLUMNS = new Set(['relative_path', 'working_path', 'stored_path', 'file_path']);
 const DAY_MS = 86_400_000;
 const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;

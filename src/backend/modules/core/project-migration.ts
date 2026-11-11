@@ -44,7 +44,7 @@ interface ResolutionRow {
   element_label: string;
   decision: LeftBehindDecision;
   from_version: string;
-  decided_by_id: string;
+  decided_by_account_id: string;
   decided_by: string;
   decided_at: string;
   reverted_at: string | null;
@@ -100,18 +100,26 @@ export class ProjectMigrationService {
   private resolutionRows(projectId: string): ResolutionRow[] {
     return this.s.db.all<ResolutionRow>(
       `SELECT r.*, m.reverted_at AS reverted_at, m.at AS migration_at FROM migration_resolutions r
-       JOIN project_migrations m ON m.id = r.migration_id WHERE r.project_id = ? ORDER BY r.decided_at, r.rowid`,
+       JOIN project_migrations m ON m.id = r.migration_id WHERE r.project_id = ? ORDER BY r.decided_at, r.element_key, r.id`,
       projectId,
     );
   }
 
-  /** Éléments nouveaux restés derrière le projet (Q-MIGRATION), chacun avec la décision donnée ; vide si le projet n'a pas encore d'état d'étapes. */
+  /** Clés des éléments déjà tranchés par une décision en vigueur (migrations annulées exclues). */
+  private decidedKeys(projectId: string): Set<string> {
+    return new Set(currentLeftBehind(this.resolutionRows(projectId).map((r) => ({ key: r.element_key, migrationReverted: r.reverted_at !== null }))).keys());
+  }
+
+  /**
+   * Éléments nouveaux restés derrière le projet (Q-MIGRATION), chacun avec la décision donnée. Un élément déjà tranché n'est pas redemandé. Un projet
+   * sans aucune ligne d'étape (ancien, reçu) : « aucune ligne » vaut « toutes à venir », jamais « rien à trancher » (relance 1, Z14).
+   */
   private leftBehindItems(project: Project, key: string, toVersion: string, resolutions: Record<string, LeftBehindDecision> | undefined): LeftBehindItem[] {
     const states = this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ?', project.id);
-    if (states.length === 0) return [];
     const raw = leftBehindOf(this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion), {
       statusOf: (k) => states.find((r) => r.phase_key === k)?.status ?? 'pending',
       currentPhase: project.currentPhase,
+      decided: this.decidedKeys(project.id),
     });
     return raw.map((i) => ({ ...i, decision: resolutions?.[i.key] ?? null }));
   }
@@ -127,17 +135,19 @@ export class ProjectMigrationService {
         project.id,
       )
       .map((r) => ({ phaseKey: r.phase_key, pointKey: r.point_key, kind: r.kind, decidedAt: r.decided_at }));
-    const rulesOf = (m: MethodModel) => resolveRules(m, { fieldDefs: m.definition.projectFields, fields: project.fields, decisions, currentPhaseKey: project.currentPhase, title: project.name });
+    const rulesOf = (m: MethodModel, versionChanges?: { at: string; previous: MethodModel | null }[]) =>
+      resolveRules(m, { fieldDefs: m.definition.projectFields, fields: project.fields, decisions, currentPhaseKey: project.currentPhase, title: project.name, ...(versionChanges ? { versionChanges } : {}) });
     const fromRules = rulesOf(from);
-    const toRules = rulesOf(to);
+    // Le changement lui-même compte : un élément existant qui devient obligatoire alors que son point d'origine est décidé est demandé au prochain point (Z6).
+    const toRules = rulesOf(to, [{ at: this.s.now(), previous: from }]);
     const out: string[] = [];
-    const compare = <T extends { required: boolean }>(before: T[], after: T[], idOf: (o: T) => string, labelOf: (o: T) => string, words: { article: string; feminine: boolean; gone: string }) => {
+    const compare = <T extends { required: boolean; rule?: { late: boolean } | undefined }>(before: T[], after: T[], idOf: (o: T) => string, labelOf: (o: T) => string, words: { article: string; feminine: boolean; gone: string }) => {
       const level = (required: boolean) => (required ? 'obligatoire' : words.feminine ? 'facultative' : 'facultatif');
       const was = new Map(before.map((o) => [idOf(o), o]));
       const is = new Map(after.map((o) => [idOf(o), o]));
       for (const [id, o] of is) {
         const old = was.get(id);
-        if (!old || old.required !== o.required) out.push(`${words.article} « ${labelOf(o)} » devient ${level(o.required)} pour ce projet.`);
+        if (!old || old.required !== o.required) out.push(`${words.article} « ${labelOf(o)} » devient ${level(o.required)} pour ce projet.${o.rule?.late && o.required ? ' Son point de contrôle d’origine est déjà décidé : rien n’est rouvert, il sera demandé au prochain point.' : ''}`);
       }
       for (const [id, o] of was) if (!is.has(id)) out.push(`${words.article} « ${labelOf(o)} » ${words.gone} pour ce projet.`);
     };
@@ -199,6 +209,12 @@ export class ProjectMigrationService {
       const mappings = params.stateMappings ?? {};
       const toKey = this.targetKey(project, params.toKey, params.toVersion);
       const plan = this.plan(project.id, params.toVersion, mappings, toKey, params.resolutions);
+      // Un élément déjà tranché ne se retranche pas ici : seule la même personne peut repasser un « non applicable » en « à compléter » (D-145).
+      const decided = this.decidedKeys(project.id);
+      const already = Object.keys(params.resolutions ?? {}).filter((k) => decided.has(k));
+      if (already.length) {
+        throw new PosError('VALIDATION', 'Une décision porte sur un élément déjà tranché : elle est reportée telle quelle, seule la personne qui l’a validée peut la changer.', already.map((k) => ({ path: `resolutions.${k}`, message: 'Élément déjà tranché.' })));
+      }
       const unknown = Object.keys(params.resolutions ?? {}).filter((k) => !plan.leftBehind.some((i) => i.key === k));
       if (unknown.length) {
         throw new PosError('VALIDATION', 'Une décision porte sur un élément qui n’est pas resté derrière le projet.', unknown.map((k) => ({ path: `resolutions.${k}`, message: 'Élément inconnu.' })));
@@ -372,9 +388,12 @@ export class ProjectMigrationService {
     return this.s.db.all<MigrationRow>('SELECT * FROM project_migrations WHERE project_id = ? ORDER BY at DESC, rowid DESC', projectId).map((r) => this.record(r));
   }
 
-  private insertResolution(project: Project, migrationId: string, item: Pick<LeftBehindItem, 'key' | 'kind' | 'label'>, decision: LeftBehindDecision, version: string, now: string): void {
+  private insertResolution(project: Project, migrationId: string, item: Pick<LeftBehindItem, 'key' | 'kind' | 'label'>, decision: LeftBehindDecision, version: string, nowAt: string): void {
+    // L'ordre des décisions d'un même élément ne dépend que de leur date (le `rowid` n'est pas répliqué) : une date strictement croissante par élément.
+    const last = this.s.db.get<{ at: string | null }>('SELECT MAX(decided_at) AS at FROM migration_resolutions WHERE project_id = ? AND element_key = ?', project.id, item.key)?.at ?? null;
+    const now = last !== null && nowAt <= last ? new Date(Date.parse(last) + 1).toISOString() : nowAt;
     this.s.db.run(
-      `INSERT INTO migration_resolutions (id, project_id, migration_id, element_key, element_kind, element_label, decision, from_version, decided_by_id, decided_by, decided_at)
+      `INSERT INTO migration_resolutions (id, project_id, migration_id, element_key, element_kind, element_label, decision, from_version, decided_by_account_id, decided_by, decided_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       this.s.newEntityId(),
       project.id,
@@ -446,7 +465,7 @@ export class ProjectMigrationService {
       if (current.decision !== 'not_applicable' || params.decision !== 'complete') {
         throw new PosError('VALIDATION', 'Seul un « Non applicable » peut être repassé en « À compléter ».');
       }
-      if (current.decided_by_id !== this.s.actor.id) {
+      if (current.decided_by_account_id !== this.s.actor.id) {
         throw new PosError('FORBIDDEN', `Seule la personne qui a validé ce « Non applicable » peut le repasser en « À compléter » (${current.decided_by}).`);
       }
       this.insertResolution(project, current.migration_id, { key: current.element_key, kind: current.element_kind, label: current.element_label }, 'complete', current.from_version, this.s.now());

@@ -492,7 +492,7 @@ export const coreMigrations: Migration[] = [
           element_label TEXT NOT NULL,
           decision TEXT NOT NULL CHECK (decision IN ('complete', 'not_applicable')),
           from_version TEXT NOT NULL,
-          decided_by_id TEXT NOT NULL,
+          decided_by_account_id TEXT NOT NULL,
           decided_by TEXT NOT NULL,
           decided_at TEXT NOT NULL
         );
