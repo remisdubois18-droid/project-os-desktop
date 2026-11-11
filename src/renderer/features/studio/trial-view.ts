@@ -2,11 +2,28 @@
  * Composition pure de l'écran « Essayer ma méthode » (E1-METHODE-GUIDEE) : textes, colonnes et cartes à montrer, compteurs en phrases.
  * Aucun appel d'API, aucun stockage : ce fichier ne lit que le projet d'essai en mémoire (`core/studio/trial.ts`).
  */
-import type { FieldDef } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
-import { trialBoards, trialColumns, trialOptions, trialSummary, type ScenarioDiffLine, type ScenarioPresence, type TrialBoard, type TrialCard, type TrialOption, type TrialProject } from '../../../core/studio/trial';
+import {
+  compareScenarios,
+  evaluateScenario,
+  scenarioQuestions,
+  trialBoards,
+  trialColumns,
+  trialOptions,
+  trialSummary,
+  type ScenarioDiffLine,
+  type ScenarioItem,
+  type ScenarioOutcome,
+  type ScenarioPresence,
+  type TrialBoard,
+  type TrialCard,
+  type TrialOption,
+  type TrialProject,
+  type TrialScenario,
+} from '../../../core/studio/trial';
 
 export const TRIAL_INTRO = 'Ceci est un projet d’essai : il n’existe qu’à l’écran. Rien n’est enregistré et aucun projet n’est créé.';
 export const TRIAL_RULES_NOTE =
@@ -103,9 +120,67 @@ export function summaryLines(p: TrialProject, today: string): string[] {
 
 /* ----------------------------------------------------------------------------------------------- Scénarios (SM-23) */
 
-export const SCENARIO_NO_STEPS = '';
-export const SCENARIO_NOT_SHOWN: readonly string[] = [];
-export const presenceWord = (_p: ScenarioPresence): string => '';
-export function diffSentences(_lines: readonly ScenarioDiffLine[], _a: string, _b: string): string[] {
-  return [];
+export const SCENARIO_INTRO =
+  'Choisissez des réponses à la fiche du projet : les étapes, les points de validation, les documents, les réunions et ce qui bloquerait le passage s’affichent aussitôt. Aucun projet n’est créé.';
+export const SCENARIO_NO_STEPS = 'Cette méthode n’a pas d’étape à montrer ici. Essayez des cartes dans l’onglet « Cartes ».';
+export const SCENARIO_MAX = 3;
+/** « Ce que cet essai ne montre pas », côté scénarios : chaque limite, dite sans détour. */
+export const SCENARIO_NOT_SHOWN: readonly string[] = [
+  'Les décisions déjà prises, les dates et les éléments d’un vrai projet : un scénario part d’un projet vide, à sa première étape.',
+  'Une obligation qui naît après coup, quand une réponse change en cours de projet.',
+  'Les prérequis propres à une étape, qui lisent de vrais éléments.',
+  'Les droits des personnes et les rappels.',
+  'Un défaut qui n’apparaît que dans un vrai projet peut donc vous échapper.',
+];
+
+export const presenceWord = (p: ScenarioPresence): string => (p === 'required' ? 'obligatoire' : p === 'optional' ? 'facultatif' : 'absent');
+const KIND_WORD: Record<ScenarioDiffLine['kind'], string> = { point: 'Point', document: 'Document', meeting: 'Réunion' };
+
+/** Les écarts entre deux scénarios, en phrases : « obligatoire » est écrit, la couleur ne dit jamais seule. */
+export function diffSentences(lines: readonly ScenarioDiffLine[], nameA: string, nameB: string): string[] {
+  return lines.map((l) => {
+    const head = `${KIND_WORD[l.kind]} « ${l.label} » : `;
+    let body: string;
+    if (l.a === 'required' && l.b !== 'required') body = `obligatoire seulement dans ${nameA} (${presenceWord(l.b)} dans ${nameB}).`;
+    else if (l.b === 'required' && l.a !== 'required') body = `obligatoire seulement dans ${nameB} (${presenceWord(l.a)} dans ${nameA}).`;
+    else body = `présent seulement dans ${l.a === 'absent' ? nameB : nameA}.`;
+    const why = l.because.length === 0 ? '' : ` ${l.because.length > 1 ? 'Règles' : 'Règle'} de la méthode : ${l.because.map((r) => `« ${r} »`).join(', ')}.`;
+    return head + body + why;
+  });
+}
+
+export interface ScenarioColumnView {
+  scenario: TrialScenario;
+  questions: FieldDef[];
+  outcome: ScenarioOutcome;
+}
+
+/** Une colonne par scénario : les questions de la méthode et ce que ses réponses donnent. Calcul pur, rien n'est écrit. */
+export function scenarioColumns(def: MethodDefinition, scenarios: readonly TrialScenario[]): ScenarioColumnView[] {
+  const questions = scenarioQuestions(def);
+  return scenarios.map((scenario) => ({ scenario, questions, outcome: evaluateScenario(def, scenario.answers) }));
+}
+
+export interface ScenarioDiffView {
+  title: string;
+  sentences: string[];
+  /** Phrase quand rien ne change. */
+  none: string | null;
+}
+
+/** Chaque scénario est comparé au premier. Moins de deux scénarios : aucune comparaison. */
+export function scenarioDiffs(columns: readonly ScenarioColumnView[]): ScenarioDiffView[] {
+  const first = columns[0];
+  if (!first) return [];
+  return columns.slice(1).map((col) => {
+    const sentences = diffSentences(compareScenarios(first.outcome, col.outcome), first.scenario.label, col.scenario.label);
+    const both = columns.length === 2 ? 'les deux scénarios' : `${first.scenario.label} et ${col.scenario.label}`;
+    return { title: `Différences entre ${first.scenario.label} et ${col.scenario.label}`, sentences, none: sentences.length === 0 ? `Aucune différence entre ${both}.` : null };
+  });
+}
+
+/** Où un document ou une réunion est contrôlé, en mots. */
+export function whereWords(where: ScenarioItem['where']): string {
+  if (where.kind === 'reminder') return 'simple rappel dans cette étape';
+  return where.label === null ? 'contrôlé à la sortie' : `contrôlé à « ${where.label} »`;
 }
