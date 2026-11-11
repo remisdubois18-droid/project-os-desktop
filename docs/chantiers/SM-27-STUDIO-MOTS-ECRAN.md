@@ -48,13 +48,40 @@ Script : `node scripts/sm27-inventaire.mjs [--detail] [--racine src|tests|docs/g
 - **Jamais** une ancienne ligne du Journal (historique en ajout seul, ARB-R-07) ni le nom propre d’une méthode publiée (« Étapes contrôlées (inspirée de PRINCE2®) », « Méthode par phases » : le nom d’une méthode fournie figée).
 - **Jamais** `Expression_Besoin`, ni une règle métier : un mot douteux = proposition réversible, dite telle, ou Demande.
 
-## Critères du plan, un par un (état au départ)
+## Critères du plan, un par un (état final)
 
-1. Plus aucun « Étape » ni « Étapes » affiché au sens des états d’une carte (« Statut ») — **à faire** ; 52 textes à relire un par un, plus la lecture de ceux de la colonne « grande-étape ? ».
-2. Plus de « Phase » à l’écran, hors Journal ancien et noms propres publiés — **à faire** (108 textes `src`).
-3. e2e et unit-web verts — **à prouver** en fin de lot.
-4. `e-methode-mots.test.ts` vert, étendu : garde par balayage — **à faire** (rouge d’abord).
-5. Colonne des versions : « État » — **à faire** (lecture du code à l’étape suivante).
+1. **Plus aucun « Étape » ni « Étapes » affiché au sens des états d'une carte** — fait pour les textes que la garde sait lire : `MOTS.steps` = « Statuts » ; éditeur de statuts, jeux de statuts des packs, assistant (page 3), Kanban (« Elles gardent leur statut », « Statut ‹x› » sur la carte, « Commencer avec les statuts de la méthode »), essai, simulation, validation de la méthode, importation, synchronisation, fiche document, aide. Garde : `e-methode-mots.test.ts`, « critère 1 » (neuf expressions) et « titres du jeu d'états ». **Limite de la garde** : elle ne voit ni un texte JSX mêlé à une expression sur la même ligne (`<li>Statuts : {…}</li>`), ni une tournure absente de ses neuf expressions ; deux oublis de cette sorte ont été trouvés à la main après coup (`TypesEditor`, `PackDialogs`) et corrigés. D'autres sont possibles.
+2. **Plus de « Phase » à l'écran, hors Journal ancien et noms propres publiés** — fait pour `src` hors méthodes fournies figées (garde « critère 2 » verte, chaînes imbriquées dans `${…}` comprises). **Reste** (Demande D2, gelé par D-207) : 12 textes de 10 fichiers figés (descriptions « sans phase imposée / Aucune phase imposée » de `blank`, `simple`, `phases` (nom propre « Méthode par phases », conservé), `hybride-1.0.0`). Aucune ancienne ligne du Journal touchée. Le script ne trouve plus que quatre « phase » dans `src` hors fichiers figés : une expression, deux identifiants de gabarit, une classe CSS.
+3. **e2e et unit-web verts** — vitest complet : 6 fichiers en échec, **tous connus du conteneur** (`documents-one` 4, `formats-pieces` 2 fichiers, `formats-matrix` 1, `one-wasm-component` 10, `one-wasm-parity` 2 essais) ; 15 273 réussis. e2e complet : 524 réussis, 7 ignorés, **2 échecs** : `documents-one` (connu du conteneur) et `f1b-signature-fichier` (rendu du focus après « Fermer » : échec isolé de la passe complète, **réussi à la relance seule**, aucun fichier de cette spec ni de son écran modifié ; flou, non attribué à ce lot). Les passes intermédiaires avaient trouvé 8 échecs d'essais (libellés d'onglets et d'étiquettes de l'ancien mot) : corrigés à la source du texte lu, puis relus verts.
+4. **`e-methode-mots.test.ts` vert** — 92 essais, dont 8 neufs (balayage de `src`, fichiers gelés exclus et vérifiés absents du balayage, règle de recherche, « Phase », « Statut », titres, « (s) » du Studio, colonne des versions, exceptions). **Rouge d'abord** : 5 essais rouges sur le commit `f2d22b134` avant tout changement de texte. **Mutation constatée** (puis annulée) : « Toutes les phases doivent d'abord » dans `ClosurePanel.tsx` → critère 2 rouge ; « par les étapes du type » dans `workflow.ts` (chaîne imbriquée dans `${…}`) → critère 1 rouge (cette mutation n'était **pas** vue avant l'ajout de la lecture des chaînes imbriquées : trou de la garde trouvé par la mutation, corrigé) ; `<th>Statut</th>` à la place de `<th>État</th>` → critère 5 rouge.
+5. **Colonne des versions : « État »** — déjà vraie au départ (`StudioPage.tsx`, `<th scope="col">État</th>`) ; verrouillée par la garde. « États retenus » (`ModulesEditor.tsx`, `DashboardEditor.tsx`) → « Statuts retenus » et « États qui disparaissent » (`MigrationPanel.tsx`) → « Statuts qui disparaissent » : ce sont les états d'un élément, donc des statuts ; **proposition réversible d'ORCH-SM-27**, pas une décision (D-207 ne tranche pas ces deux libellés).
+
+## Résultats (exécutés, sur le dernier commit de la branche)
+
+| Commande | Résultat |
+|---|---|
+| `npm run typecheck` | 0 erreur |
+| `npm run lint:boundaries` | conformes |
+| `npm run lint:overlaps` | code 0, 0 bloquant nouveau (UC_PARTAGE en information) |
+| `npx vitest run` | 15 273 réussis, 19 en échec dans 6 fichiers, tous du conteneur (liste au critère 3), 147 ignorés |
+| `node scripts/build.mjs` puis `node scripts/run-e2e.mjs --trace off --reporter=line` | 524 réussis, 2 échecs (`documents-one` connu ; `f1b-signature-fichier` flou, réussi seul), 7 ignorés, 38,7 min |
+| `node docs/guide/verifier-guide.mjs` | liens et images valides ; avec le dossier `test-results/screens` d'une passe e2e présent, deux images du guide (`extensions-apply-01-avertissement`, `access-02-refus`) sont dites « plus produites par les e2e » : constat du contrôle, qui ne dépend pas des mots (aucune image ni aucune capture touchée) |
+| `git diff cc4c0a19 --shortstat` | 203 fichiers, 859 ajouts, 599 suppressions |
+
+## Choix de mots (propositions réversibles, dites telles)
+
+- « Statuts » pour le jeu d'états d'un type (anciennement « Étapes », workflow) : « jeu de statuts », « Modèle de statuts », « Statuts retenus ». Un statut = un état d'un élément ; « état » reste dans les phrases de transition et de catégorie (« catégorie d'état », « Libellé de l'état ») : non unifié, hors liste du lot.
+- Deux messages du backend : « Le statut se change depuis la fiche. » à la place de « passage d'étape ».
+- Gabarit de communication « Clôture de phase » → « Clôture d'étape » (modèle livré ; les exemplaires déjà enregistrés d'un espace ne changent pas).
+- Accords : « un statut » (masculin) ; « l'étape » (féminin).
+
+## Limites
+
+- **Rien n'a été vu par une personne ni sous Windows.** Les captures du guide montrent encore l'ancien mot « Phases » (D3). Les essais lisent des textes ; aucun parcours n'a été relu par un humain.
+- Les 163 textes d'essais classés « états d'une carte ? » par le script sont en partie des titres d'essais ou des données (un titre d'essai qui dit « carte à étapes » n'est pas un texte affiché ; laissé).
+- Les mots du Journal ancien (historique en ajout seul) ne changent pas : une ligne d'avant ce lot dira encore « phase ».
+- Clés, identifiants, colonnes SQL, noms de fichiers, jetons `{{phase}}`, en-têtes d'import (`phase`, `etape` comme synonymes) : inchangés.
+- Le contrôle complet `check-overlaps.mjs --chantier …` n'a pas pu s'achever (voir D5).
 
 ## Méthode
 
@@ -74,4 +101,5 @@ Script : `node scripts/sm27-inventaire.mjs [--detail] [--racine src|tests|docs/g
 
 ## Journal
 
-- 2026-11-11 : fiche écrite sur le code réel, inventaire par script, ligne au registre (`actif`). Aucun texte changé.
+- 2026-11-11 : fiche écrite sur le code réel, inventaire par script, ligne au registre (`actif`). Aucun texte changé (commit `52bef4ec9`).
+- 2026-11-11 : garde rouge (`f2d22b134`) ; textes (Phase → Étape ; états d'une carte → Statut) ; essais, glossaire, guide ; correctifs d'essais e2e ; garde étendue aux chaînes imbriquées ; vitest et e2e complets sur le dernier commit (voir « Résultats »). Reste à ORCH : D1, D2, D4, D5 ; à une personne : D3.
