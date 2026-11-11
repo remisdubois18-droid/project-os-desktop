@@ -148,7 +148,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
         ...base,
         pack,
         action: 'add',
-        message: `Pack d’éléments « ${p.pack.name} » ${p.pack.version} ajouté à la bibliothèque des packs (${plural(p.pack.counts.workflows, 'jeu d’étapes', 'jeux d’étapes')}, ${p.pack.counts.forms} formulaire(s)) ; il reste dans la bibliothèque des packs si l’extension est désactivée ou désinstallée.`,
+        message: `Pack d’éléments « ${p.pack.name} » ${p.pack.version} ajouté à la bibliothèque des packs (${plural(p.pack.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, ${p.pack.counts.forms} formulaire(s)) ; il reste dans la bibliothèque des packs si l’extension est désactivée ou désinstallée.`,
       };
     }
     if (c.kind === 'method') {

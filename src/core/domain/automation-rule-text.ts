@@ -31,7 +31,7 @@ export const SKIP_TEXT: Record<SkipReason, string> = {
   cardGone: 'la carte n’existe plus',
   columnGone: 'la colonne n’existe plus',
   labelGone: 'l’étiquette n’existe plus',
-  steps: 'la carte a des étapes',
+  steps: 'la carte a des statuts',
   cap: 'le plafond est atteint',
   lent: 'le projet est prêté (confirmez d’abord)',
 };

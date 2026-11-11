@@ -215,7 +215,7 @@ function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange
     <section id="studio-project-roles" aria-labelledby="studio-project-roles-title">
       <h3 id="studio-project-roles-title">Rôles de projet</h3>
       <p className="muted small">
-        Rôles cités par les phases (pilote) et les jalons (décideur), attribués dans chaque projet à une personne. Information seulement : ils ne donnent
+        Rôles cités par les étapes (pilote) et les jalons (décideur), attribués dans chaque projet à une personne. Information seulement : ils ne donnent
         ni ne retirent aucun droit.
       </p>
       {roles.length === 0 && <p className="muted">Aucun rôle de projet.</p>}
@@ -229,7 +229,7 @@ function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange
               variant="danger"
               aria-label={`Retirer le rôle ${r.label}`}
               disabled={usedBy(r.key)}
-              title={usedBy(r.key) ? 'Rôle cité par une phase ou un jalon : retirez d’abord ces références.' : undefined}
+              title={usedBy(r.key) ? 'Rôle cité par une étape ou un jalon : retirez d’abord ces références.' : undefined}
               onClick={() => setRoles(roles.filter((_, j) => j !== i))}
             >
               Retirer
@@ -285,8 +285,8 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
   return (
     <div id="studio-phases">
       <div className="banner banner-info">
-        Phases : le déroulement des projets de cette méthode. Chaque projet passe d’une phase à la suivante par une décision de jalon (onglet
-        « Phases » du projet) ; les éléments attendus, les prérequis de chaque jalon, l’exception justifiée et le jalon de clôture se règlent ici. La
+        Étapes : le déroulement des projets de cette méthode. Chaque projet passe d’une étape à la suivante par une décision de jalon (onglet
+        « Étapes » du projet) ; les éléments attendus, les prérequis de chaque jalon, l’exception justifiée et le jalon de clôture se règlent ici. La
         durée indicative, facultative, sert seulement à suggérer la date d’un jalon : chaque projet garde sa date libre.
       </div>
       <div className="studio-label">
@@ -300,20 +300,20 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
           déplacée. Les versions déjà publiées gardent leur façon de compter.
         </span>
       </div>
-      {def.phases.length === 0 && <p className="muted">Aucune phase : la méthode n’impose pas de déroulement.</p>}
+      {def.phases.length === 0 && <p className="muted">Aucune étape : la méthode n’impose pas de déroulement.</p>}
       <ol className="studio-phases">
         {def.phases.map((p, i) => (
           <li key={p.key} id={fid('phases', i)} className="studio-card">
             <div className="studio-grid">
               <div className="studio-label">
                 <label htmlFor={fid('phases', i, 'label')}>
-                  Phase {i + 1}
+                  Étape {i + 1}
                 </label>
                 <input id={fid('phases', i, 'label')} value={p.label} maxLength={120} onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
               </div>
               <div className="studio-label">
                 <label htmlFor={fid('phases', i, 'description')}>
-                  Description de la phase {i + 1}
+                  Description de l’étape {i + 1}
                 </label>
                 <input
                   id={fid('phases', i, 'description')}
@@ -332,7 +332,7 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
               </div>
               <div className="studio-label">
                 <label htmlFor={fid('phases', i, 'suggestedDurationDays')}>
-                  Durée indicative de la phase {i + 1} ({unitOf(def) === 'work' ? 'jours de travail' : 'jours'}, facultatif)
+                  Durée indicative de l’étape {i + 1} ({unitOf(def) === 'work' ? 'jours de travail' : 'jours'}, facultatif)
                 </label>
                 <input
                   id={fid('phases', i, 'suggestedDurationDays')}
@@ -358,7 +358,7 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
                 (['owner', 'decider'] as const).map((as) => (
                   <div className="studio-label" key={as}>
                     <label htmlFor={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}>
-                      {as === 'owner' ? `Rôle pilote de la phase ${i + 1}` : `Rôle décideur du jalon de la phase ${i + 1}`}
+                      {as === 'owner' ? `Rôle pilote de l’étape ${i + 1}` : `Rôle décideur du jalon de l’étape ${i + 1}`}
                     </label>
                     <select
                       // Identifiant au chemin du contrat (`phases[i].exit.deciderRole`) : une erreur de validation y mène.
@@ -382,33 +382,33 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
               milestone={p.exit}
               phase={p}
               base={['phases', i, 'exit']}
-              title={`Jalon de sortie de la phase ${i + 1}`}
+              title={`Jalon de sortie de l’étape ${i + 1}`}
               onChange={(exit) => setPhases(def.phases.map((x, j) => (j === i ? withExit(x, exit) : x)))}
             />
             <div className="studio-card-actions">
               <code className="studio-key">{p.key}</code>
-              <Button size="sm" variant="ghost" aria-label={`Monter la phase ${p.label}`} disabled={i === 0} onClick={() => setPhases(move(def.phases, i, -1))}>
+              <Button size="sm" variant="ghost" aria-label={`Monter l’étape ${p.label}`} disabled={i === 0} onClick={() => setPhases(move(def.phases, i, -1))}>
                 ↑
               </Button>
-              <Button size="sm" variant="ghost" aria-label={`Descendre la phase ${p.label}`} disabled={i === def.phases.length - 1} onClick={() => setPhases(move(def.phases, i, 1))}>
+              <Button size="sm" variant="ghost" aria-label={`Descendre l’étape ${p.label}`} disabled={i === def.phases.length - 1} onClick={() => setPhases(move(def.phases, i, 1))}>
                 ↓
               </Button>
-              <Button size="sm" variant="danger" aria-label={`Retirer la phase ${p.label}`} onClick={() => setPhases(def.phases.filter((_, j) => j !== i))}>
+              <Button size="sm" variant="danger" aria-label={`Retirer l’étape ${p.label}`} onClick={() => setPhases(def.phases.filter((_, j) => j !== i))}>
                 Retirer
               </Button>
             </div>
           </li>
         ))}
       </ol>
-      <form className="studio-add" onSubmit={add} aria-label="Ajouter une phase">
+      <form className="studio-add" onSubmit={add} aria-label="Ajouter une étape">
         <div className="studio-label">
           <label htmlFor="studio-new-phase">
-            Libellé de la nouvelle phase
+            Libellé de la nouvelle étape
           </label>
           <input id="studio-new-phase" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
         </div>
         <Button type="submit" disabled={!label.trim()}>
-          Ajouter la phase
+          Ajouter l’étape
         </Button>
       </form>
       <div className="studio-card" id="studio-closure-card">

@@ -528,7 +528,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
             {(
               [
                 ['actions', 'Échéances des actions'],
-                ['milestones', 'Dates prévues des jalons de phase'],
+                ['milestones', 'Dates prévues des jalons d’étape'],
                 ['meetings', 'Réunions'],
               ] as const
             ).map(([k, text]) => (

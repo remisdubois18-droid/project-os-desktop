@@ -342,7 +342,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
               {' '}: {plural(phases.data.checks.filter((c) => c.ok).length, 'prérequis rempli', 'prérequis remplis')} sur {phases.data.checks.length}.
             </p>
           ) : (
-            <p className="muted small">Toutes les phases sont passées : le projet peut être clôturé.</p>
+            <p className="muted small">Toutes les étapes sont passées : le projet peut être clôturé.</p>
           )
         ) : cockpit.noMilestoneType ? (
           <p className="muted small">La méthode du projet ne définit pas de jalons.</p>

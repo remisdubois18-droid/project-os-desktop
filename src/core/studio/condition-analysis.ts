@@ -91,7 +91,7 @@ function valueProblem(field: string, value: Scalar, scope: ConditionScope, order
   const domain = domainOf(field, scope);
   if (domain && typeof value === 'string' && !domain.includes(value)) {
     return field === 'state'
-      ? `L’état « ${value} » n’existe pas dans les étapes.`
+      ? `L’état « ${value} » n’existe pas dans les statuts.`
       : `« ${label} » ne propose pas l’option « ${value} ».`;
   }
   return null;

@@ -164,7 +164,7 @@ function keyLabel(key: string, pointTitles?: ReadonlyMap<string, string>): strin
   if (key === 'unit') return 'unité';
   if (key === 'period') return 'période';
   if (isContextField(key)) return `${keyLabel(key.slice('context.'.length), pointTitles)} (même saisie, au point)`;
-  if (key === 'currentPhase') return 'phase en cours';
+  if (key === 'currentPhase') return 'étape en cours';
   if (key === 'generalNotes') return 'notes de la réunion';
   // Point d'ordre du jour : nommé par son titre, jamais par son identifiant (inconnu de cette copie : libellé seul).
   const agenda = /^agenda\.([^.]+)\.(title|notes|uncertain)$/.exec(key);
@@ -178,7 +178,7 @@ function keyLabel(key: string, pointTitles?: ReadonlyMap<string, string>): strin
   const role = /^roles\.(.+)$/.exec(key);
   if (role) return `rôle « ${role[1]} »`;
   const milestone = /^phases\.(.+)\.plannedEnd$/.exec(key);
-  if (milestone) return `date prévue du jalon (phase « ${milestone[1]} »)`;
+  if (milestone) return `date prévue du jalon (étape « ${milestone[1]} »)`;
   return key.startsWith('fields.') ? key.slice('fields.'.length) : key;
 }
 

@@ -103,7 +103,7 @@ export function buildContextPack(input: PackInput): ContextPack {
           const ref = clean(it.ref, 60);
           const parts = [`[${ref}] ${label}`, clean(it.title, TITLE_MAX) || '(sans titre)'];
           if (it.state) parts.push(`état : ${clean(it.state)}`);
-          if (it.phase) parts.push(`phase : ${clean(it.phase)}`);
+          if (it.phase) parts.push(`étape : ${clean(it.phase)}`);
           for (const d of it.dates ?? []) parts.push(`${clean(d.role, 80)} : ${clean(d.value, 40)}`);
           return { ref, itemId: it.id, line: parts.join(' | ') };
         })
@@ -111,7 +111,7 @@ export function buildContextPack(input: PackInput): ContextPack {
       return { label, entries, chars: entries.reduce((n, e) => n + e.line.length + 1, 0) };
     });
 
-  const head = [...instructions, `Projet : ${clean(input.project.name)}${input.project.phase ? ` | phase en cours : ${clean(input.project.phase)}` : ''}`];
+  const head = [...instructions, `Projet : ${clean(input.project.name)}${input.project.phase ? ` | étape en cours : ${clean(input.project.phase)}` : ''}`];
   const question = flatten(input.question).split(token).join('').trim();
   const render = (kept: typeof readable, partial: boolean) =>
     [

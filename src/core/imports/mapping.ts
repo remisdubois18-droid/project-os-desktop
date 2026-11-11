@@ -33,7 +33,7 @@ export function importTargets(def: MethodDefinition, type: ObjectTypeDef, opts: 
     targets.push({ key: 'state', label: 'Statut', kind: 'state', fieldType: null, required: false, values: workflow.states.map((s) => ({ key: s.key, label: s.label })) });
   }
   if (def.phases.length) {
-    targets.push({ key: 'phase', label: 'Phase', kind: 'phase', fieldType: null, required: false, values: def.phases.map((p) => ({ key: p.key, label: p.label })) });
+    targets.push({ key: 'phase', label: 'Étape', kind: 'phase', fieldType: null, required: false, values: def.phases.map((p) => ({ key: p.key, label: p.label })) });
   }
   for (const f of type.fields) {
     if (f.formula) continue; // champ calculé : jamais importé

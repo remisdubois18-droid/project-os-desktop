@@ -49,7 +49,7 @@ export interface CommunicationVariable {
 /** Variables connues, dans l'ordre proposé à la personne qui rédige un modèle. */
 export const COMMUNICATION_VARIABLES: readonly CommunicationVariable[] = [
   { name: 'projet', label: 'Projet', description: 'Nom du projet (avec son code s’il existe).' },
-  { name: 'phase', label: 'Phase', description: 'Phase courante du projet.' },
+  { name: 'phase', label: 'Étape', description: 'Étape courante du projet.' },
   { name: 'date', label: 'Date', description: 'Date du jour.' },
   { name: 'auteur', label: 'Auteur', description: 'Nom de la personne qui rédige la communication.' },
   { name: 'avancement', label: 'Avancement', description: 'Part des éléments terminés (annulés exclus).' },
