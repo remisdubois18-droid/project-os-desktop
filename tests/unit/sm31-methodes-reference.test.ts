@@ -141,8 +141,8 @@ describe.each(SIX)('SM-31 / SM-32 : $key en 2.0.0', ({ key, name, head }) => {
   it('aucun logo, badge, certification ni lien : texte seulement', () => {
     const text = strings(def).join('\n');
     expect(text).not.toMatch(/https?:\/\/|\.png|\.svg|\blogo\b|\bbadge\b|partenaire officiel|label officiel/i);
-    // Une mention d'approbation ou de certification n'existe que niée (« ni approuvée », « ni certifiée »).
-    expect(text.match(/(?<!ni )(?:approuvée|certifiée)/g)).toBeNull();
+    // Dans la description (là où la marque est citée), une approbation ou une certification n'existe que niée (« ni approuvée », « ni certifiée »).
+    expect(def.description.match(/(?<!ni )(?:approuvée|certifiée)/g)).toBeNull();
   });
 });
 

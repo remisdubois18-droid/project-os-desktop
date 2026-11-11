@@ -169,7 +169,7 @@ describe('SM-06 (4) et (5) — une étape validée n’est jamais rouverte (ARB-
 describe('SM-06 (6) — méthodes fournies : le plan ne change pas', () => {
   it('pour chacune des 19, un projet neuf migré vers une version identique n’a ni ligne bloquante ni ligne « à vérifier » (plan égal à celui sans état d’étapes)', () => {
     const fournies = methodesFournies();
-    expect(fournies).toHaveLength(19);
+    expect(fournies).toHaveLength(25);
     for (const m of fournies) {
       const from = m.definition as MethodDefinition;
       const to = { ...structuredClone(from), version: `${from.version}-x` } as MethodDefinition;
