@@ -14,6 +14,7 @@ import { PersonInput } from '../../components/PersonInput';
 import { choiceNamed, usePeople } from '../../components/people-context';
 import { NoRightNote, usePilotRights, type PilotRights } from '../../components/pilot-rights';
 import type { ProjectContext } from '../types';
+import { ExpectedDocuments } from './ExpectedDocuments';
 import { StateBadge } from './StateBadge';
 import { findWorkflow } from '../../../core/domain/method-model';
 
@@ -422,6 +423,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               )}
             </>
           )}
+          <ExpectedDocuments ctx={ctx} phaseKey={phaseDef.key} />
           {(() => {
             const owner = o.roles?.find((r) => r.key === phaseDef.ownerRole);
             const decider = o.roles?.find((r) => r.key === phaseDef.exit?.deciderRole);

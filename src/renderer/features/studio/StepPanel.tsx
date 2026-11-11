@@ -8,6 +8,7 @@ import { useEffect, useId, useRef } from 'react';
 import { STARTER_MODULE_ID, type MethodDefinition, type ObjectTypeDef } from '../../../core/contracts/method';
 import { Button } from '../../components/ui';
 import { FRISE } from './mots-methodes';
+import { StepDeliverables } from './StepDeliverables';
 import { StepPoints } from './StepPoints';
 
 /** Demande de mise au point du panneau : `title` à l'ouverture d'une étape, `name` après l'ajout d'une étape (nom sélectionné). */
@@ -107,6 +108,10 @@ export function StepPanel({
             <li key={t.key}>{t.pluralLabel}</li>
           ))}
         </ul>
+      )}
+      <StepDeliverables def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
+      {def.phases[def.phases.length - 1]?.key === stepKey && (
+        <StepDeliverables def={def} stepKey={null} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
       )}
       <h3>Points de validation</h3>
       {exit ? (

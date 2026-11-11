@@ -6,6 +6,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type {
   CheckResult,
   ClosureOverview,
+  Item,
   MilestoneDecision,
   MilestoneDecisionKind,
   PhaseOverview,
@@ -19,6 +20,7 @@ import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/met
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import type { PointModel } from '../../../core/domain/method-reader';
+import { deliverablesCheck, deliverableStatuses, statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -146,12 +148,33 @@ export class PhaseService {
   }
 
   private checks(project: Project, def: MethodDefinition, milestone: MilestoneDef | undefined, phaseKey: string | null): CheckResult[] {
-    return evaluateMilestone(milestone, this.checkContext(project, def, phaseKey));
+    const ctx = this.checkContext(project, def, phaseKey);
+    // Documents attendus (SM-17) : un prérequis de plus à la sortie de l'étape, ou à la clôture quand `phaseKey` vaut null.
+    return [...evaluateMilestone(milestone, ctx), ...this.documentChecks(project, ctx.items, phaseKey === null ? { kind: 'closure' } : { kind: 'exit', phaseKey })];
+  }
+
+  /**
+   * Prérequis « Documents obligatoires fournis » à un point de contrôle (SM-17, D-139 Q-FOURNI). Calculé à chaque lecture depuis le modèle
+   * interprété et les éléments du projet : rien n'est stocké. Une méthode sans document attendu (toute v1) : aucun prérequis de plus.
+   */
+  private documentChecks(project: Project, items: readonly Item[], at: CheckpointSelector): CheckResult[] {
+    const model = this.s.methods.model(project.methodKey, project.methodVersion);
+    if (model.deliverables.length === 0) return [];
+    const check = deliverablesCheck(statusesAt(deliverableStatuses(model, items), at));
+    return check ? [check] : [];
   }
 
   /** Points de validation d'une étape selon le modèle interprété (SM-14) : jamais la forme stockée. */
   private stepPoints(project: Project, phaseKey: string): readonly PointModel[] {
     return this.s.methods.model(project.methodKey, project.methodVersion).phases.find((p) => p.key === phaseKey)?.points ?? [];
+  }
+
+  /** Prérequis d'un point (SM-14) et, pour un point « obligatoire », les documents attendus qu'il demande (SM-17) ; un point « pour information » n'arrête rien. */
+  private pointEvaluation(project: Project, point: PointModel, ctx: CheckContext, phaseKey: string): { checks: CheckResult[]; canApprove: boolean } {
+    const ev = evaluatePoint(point, ctx);
+    if (point.level === 'info' || point.id === null) return ev;
+    const documents = this.documentChecks(project, ctx.items, { kind: 'point', phaseKey, pointId: point.id });
+    return { checks: [...ev.checks, ...documents], canApprove: ev.canApprove && documents.every((c) => c.ok) };
   }
 
   /** Points de l'étape courante tels que le projet les voit : ceux qui s'appliquent, avec leur état et leurs prérequis évalués. */
@@ -160,7 +183,7 @@ export class PhaseService {
     if (applying.length === 0) return [];
     const ctx = this.checkContext(project, def, phaseKey);
     return applying.map((p) => {
-      const ev = evaluatePoint(p, ctx);
+      const ev = this.pointEvaluation(project, p, ctx, phaseKey);
       const last = decisions.find((d) => d.pointKey === p.id);
       return {
         key: p.id!,
@@ -488,7 +511,7 @@ export class PhaseService {
     if (!point.appliesByDefault) throw new PosError('VALIDATION', 'Ce point de validation ne s’applique pas à ce projet.');
     const comment = params.comment?.trim() || null;
     const reserves = params.reserves?.trim() || null;
-    const evaluation = evaluatePoint(point, this.checkContext(project, def, phaseKey));
+    const evaluation = this.pointEvaluation(project, point, this.checkContext(project, def, phaseKey), phaseKey);
     if (point.level === 'info' && params.kind === 'derogation') {
       throw new PosError('VALIDATION', 'Un point pour information n’arrête rien : il n’a pas d’exception justifiée.');
     }
