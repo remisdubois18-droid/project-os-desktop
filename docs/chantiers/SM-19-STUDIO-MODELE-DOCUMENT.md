@@ -92,6 +92,8 @@ Un projet passé à une copie de sa méthode génère ses documents avec le mod�
 2026-11-11 — **Étape 3, mutations** (chacune écrite, constatée ROUGE, annulée par `git checkout` ; arbre propre) : (M1) `templateServes` sans héritage → 6 rouges ; (M2) tout modèle accepté sans filiation → 5 rouges ; (M3) `serving` lit les ancêtres du modèle au lieu de ceux du projet (sens inversé) → 4 rouges ; (M4) version plus ancienne non signalée → 2 rouges ; (M5) l'export prend la plus ancienne version → 3 rouges ; (M6) sorte du lien non contrôlée → 1 rouge ; (M7) document cité non contrôlé → 3 rouges.
 2026-11-11 — **Écarts à la fiche, dits** : (a) le point 8 annonçait « l'aperçu dit « modèles à rattacher » » : **non fait** (`PackDialogs.tsx` non touché), l'aperçu garde ses mentions « à vérifier » ; (b) `stationTables` (lien propre au poste) à la place d'une portée `tableScopes` : la table n'est ni reprise par le fichier du projet ni servie à un point ; (c) la présélection du modèle d'un document attendu à « Créer ce document » n'est pas faite [O].
 
+2026-11-11 — **Étape 4, `npm run check`** : typecheck 0, frontières conformes, chevauchements propres ; vitest 1 335 fichiers verts, 11 en échec dont 6 **connus du conteneur** (`formats-matrix`, `formats-pieces` ×2, `documents-one`, `one-wasm-component`, `one-wasm-parity`) et 5 **rendus faux par le lot**, assertions relevées par l'exécution puis retouchées (passage par ORCH, titulaires clos) : (1) `b2-generation-champs.test.ts:135` attendait la génération **refusée** avec le modèle d'origine après le passage à la copie : c'est exactement le comportement qu'ARB-E-06 change, remplacée par « réussit » ; (2) `documents-portees.test.ts:34` et (3) `sync-fichiers-objets.test.ts:136` : liste `stationTables` + `document_template_links` ; (4) `f3b-garde-inventaire.test.ts:72` : `documents.setDeliverableTemplate` classée ; (5) `migrations-frozen.test.ts` : empreinte figée de `documents.0005` (règle 11). Les cinq repassent (194 essais verts).
+
 ## Limites prévues
 
 - **Lien non répliqué entre postes** [O] : `document_template_links` n'est pas écrit par le relais (les modèles le sont, `recordTemplate`) ; un lien posé sur un poste reste sur ce poste et dans sa sauvegarde (SM-21 le restaure). Dit ici ; Demande D5.
@@ -112,3 +114,22 @@ Un projet passé à une copie de sa méthode génère ses documents avec le mod�
 ## Règles de travail
 
 Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, commités avant le code ; chaque vert à l'écriture a sa mutation annulée, notée au journal ; `npm run typecheck` à 0 erreur à chaque commit ; aucun essai hors `tests/unit-web` n'importe un module d'écran ni un module qui importe React ou `api/client.ts`, pas même un type ; apostrophe ’ ; mots simples ; aucune clé technique à l'écran ; aucun « (s) » ; migration à sens unique ; ne commite jamais `.claude/worktrees`. Aucune règle métier inventée : ce que ni le plan, ni ARBITRAGE, ni une décision n'écrit reste une proposition réversible, dite telle, ou une Demande. Restitution : critères un par un, fichiers, commandes et résultats, limites, Demandes ; jamais « terminé » sans preuve sur le produit assemblé.
+
+## Restitution (session SM-19, 2026-11-11)
+
+**UC** : UC-13, UC-14, UC-23 à UC-25 ; couverts sur preuve, dans les limites ci-dessous.
+
+**Critères du plan, un par un** [résultat vérifié]
+1. Projet passé à une copie : génération avec le modèle d'origine, écran « Modèle de la méthode d’origine « ‹nom› » » — `sm19-modele-herite` (aperçu, génération, régénération, reprise, copie de copie ; rouge avant le code), `sm19-heritage`, e2e `sm19-modele-document` (Electron réel). Vert.
+2. Sans filiation : refus comme aujourd'hui — mêmes phrases aux quatre points, copie fille ne sert pas son parent, liste vide (`sm19-modele-herite`, témoins verts avant et après). Vert.
+3. Dépendance vérifiée à l'import — `sm19-dependances`, `sm19-pack-modeles` (document cité, empreinte qui fait foi, export sans lien identique à SM-18). Vert.
+4. Aucun modèle copié ni effacé — comptes de modèles, versions, empreintes, chemins et liens inchangés après génération, aperçu, import (`sm19-modele-herite`, `sm19-lien-modele`, `sm19-pack-modeles`). Vert.
+- Constat 2 de D-196 : règle du point 9, proposée, appliquée à l'export et à l'import ; à ratifier (D6).
+
+**Fichiers modifiés** : `documents/service.ts` (H1 à H7), `documents/migrations.ts`, `documents/index.ts`, `core/access/catalog.ts`, `sync/recovery-fields.ts`, `contracts/api/documents.ts`, `core/studio/pack.ts`, `pack-import.ts`, `studio/packs.ts`, `StepDeliverables.tsx`, `GenerateDialog.tsx` ; neufs `core/documents/template-serving.ts`, sept essais `sm19-*`, `tests/helpers/sm19-modeles.ts` ; retouches d'essais existants au journal ; ADR-0023.
+
+**Commandes et résultats** : voir le journal (étapes 1 à 4). `npm run typecheck` : 0. e2e du lot : `node scripts/run-e2e.mjs tests/e2e/sm19-modele-document.spec.ts` vert. E2E complet : voir la fin de cette restitution.
+
+**Limites** : lien non répliqué entre postes (D5) ; aperçu d'import sans « modèles à rattacher » ; pas de présélection du modèle à « Créer ce document » ; e2e écrit sans rouge préalable ; rien vu par une personne ; rien essayé sous Windows ; Word non ouvert ; accord D-197 dépassé pour `migrations.ts` et `index.ts` (D1, à ratifier).
+
+**Décisions ouvertes** : D1, D2, D3, D5, D6 ci-dessus.
