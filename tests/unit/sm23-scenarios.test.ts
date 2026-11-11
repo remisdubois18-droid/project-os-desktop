@@ -96,6 +96,12 @@ describe('étapes, points, documents, réunions, obligations, blocages', () => {
     const b = evaluateScenario(def, S2);
     expect(b.steps.find((s) => s.key === 'bilan')!.blockers).toEqual([]); // réunion obligatoire en rappel seulement
   });
+  it('la clôture du projet est une dernière rubrique : son point de validation est un blocage', () => {
+    const fin = o.steps.at(-1)!;
+    expect(fin).toMatchObject({ key: null, label: 'Clôture du projet' });
+    expect(fin.points).toEqual([{ key: 'fin_projet', label: 'Clôture du projet', kind: 'closure', presence: 'required', addedByRule: false }]);
+    expect(fin.blockers).toEqual(['Valider « Clôture du projet ».']);
+  });
   it('rien n’est dit bloquant pour un facultatif', () => {
     const joined = o.steps.flatMap((s) => s.blockers).join(' ');
     expect(joined).not.toContain('Planning');
