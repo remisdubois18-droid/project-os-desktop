@@ -86,6 +86,7 @@ describe('SM-36 — un projet d’essai sur chaque méthode', () => {
       expect(apercu.current).toBe(def.phases[0]!.key);
       // Les prérequis écrits dans la méthode, plus le prérequis calculé « Documents obligatoires fournis » (SM-17) : la première étape a un document obligatoire.
       expect(apercu.checks.length).toBe(def.phases[0]!.exit!.checks.length + 1);
+      expect(apercu.canApprove, 'projet vide : la première étape n’est pas validable directement').toBe(false);
       expect(apercu.checks.map((c) => c.message).join(' | ')).toMatch(/Documents obligatoires fournis/);
     });
   }
