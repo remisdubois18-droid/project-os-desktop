@@ -28,7 +28,8 @@ const CRITIQUE_LE = '2026-11-12T09:00:00.000Z';
 /** L’Atelier, plus la règle « Criticité critique : la fiche de risques devient obligatoire » ; l’Étude est validée, le projet est en Réalisation. */
 function methode(modif: (d: Souple) => void = () => undefined): MethodDefinition {
   const d: Souple = atelier();
-  d.conditionalRules.push({ id: 'regle_critique', label: 'Criticité critique', when: { op: 'at_least', field: 'criticite', value: 'critique' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_risques' } }, { do: 'require', target: { kind: 'meeting', id: 'reu_bilan' } }] });
+  d.expectedMeetings.push({ id: 'reu_revue', label: 'Revue de conception', phase: 'etude', obligation: 'optional' });
+  d.conditionalRules.push({ id: 'regle_critique', label: 'Criticité critique', when: { op: 'at_least', field: 'criticite', value: 'critique' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_risques' } }, { do: 'require', target: { kind: 'meeting', id: 'reu_revue' } }, { do: 'require', target: { kind: 'meeting', id: 'reu_bilan' } }] });
   modif(d);
   return d as MethodDefinition;
 }
@@ -74,7 +75,8 @@ describe('SM-22 (5) — « Critique » après l’Étude validée : le passé es
     const { m, r } = etat(methode());
     const check = meetingsCheck(statusesAt(meetingStatuses(m, [], r), { kind: 'exit', phaseKey: 'realisation' }))!;
     expect(check).toBeTruthy();
-    expect(check.detail).toContain('« Réunion de bilan » (manquante, devenue obligatoire le 12/11/2026)');
+    expect(check.detail).toContain('« Revue de conception » (manquante, devenue obligatoire le 12/11/2026)');
+    expect(check.detail).not.toContain('Réunion de bilan'); // celle-là se contrôle à l’étape « Bilan », pas encore commencée : rien n’est en retard
   });
   it('le document fourni lève le manque ; il ne reste que la mention « devenu obligatoire » sur la ligne du document', () => {
     const { m, r } = etat(methode());
@@ -114,6 +116,18 @@ describe('SM-22 — quand une obligation n’est pas « née après coup »', ()
   it('l’étape de contrôle d’origine n’est pas encore décidée : rien n’est en retard', () => {
     const { docs } = etat(methode(), { decisions: [], currentPhaseKey: 'etude' });
     expect(risques(docs)).toMatchObject({ checkpoint: { kind: 'exit', phaseKey: 'etude' }, rule: { late: false } });
+  });
+  it('une étape passée sans sortie ni point (« Demande ») : la réunion devenue obligatoire après son passage s’ajoute au prochain point', () => {
+    const def = methode((d) => d.conditionalRules.push({ id: 'regle_x', label: 'Fournisseur', when: { op: 'eq', field: 'fournisseur', value: 'oui' }, then: [{ do: 'require', target: { kind: 'meeting', id: 'reu_lancement' } }] }));
+    const apres = etat(def, { fields: { criticite: 'critique', fournisseur: 'oui' }, fieldChanges: [{ at: CRITIQUE_LE, field: 'fournisseur', before: 'non', after: 'oui' }], phasePassedAt: { demande: '2026-11-04T09:00:00.000Z' } });
+    expect(apres.reus.find((o) => o.meeting.id === 'reu_lancement')).toMatchObject({ checkpoint: { kind: 'exit', phaseKey: 'realisation' }, rule: { late: true } });
+    const avant = etat(def, { fields: { criticite: 'critique', fournisseur: 'oui' }, fieldChanges: [{ at: '2026-11-03T09:00:00.000Z', field: 'fournisseur', before: 'non', after: 'oui' }], phasePassedAt: { demande: '2026-11-04T09:00:00.000Z' } });
+    expect(avant.reus.find((o) => o.meeting.id === 'reu_lancement')).toMatchObject({ checkpoint: { kind: 'reminder', phaseKey: 'demande' }, rule: { late: false } });
+  });
+  it('déjà obligatoire par la méthode, une règle qui le redit après la décision n’y change rien : le point d’origine le demandait déjà', () => {
+    const def = methode((d) => d.conditionalRules.push({ id: 'regle_redit', label: 'Redit', when: { op: 'at_least', field: 'criticite', value: 'critique' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_etude' } }] }));
+    const o = etat(def).docs.find((x) => x.deliverable.id === 'doc_etude')!;
+    expect(o).toMatchObject({ required: true, checkpoint: { kind: 'exit', phaseKey: 'etude' }, rule: { late: false } });
   });
   it('une obligation de la méthode (sans règle) n’est jamais « née après coup »', () => {
     const { docs } = etat(methode());

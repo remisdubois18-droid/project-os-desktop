@@ -111,7 +111,7 @@ describe('SM-22 — effets : obligatoire, facultatif, ajouté, retiré ; « obli
     expect(r.contradictions[0]!.text).toMatch(/« Allègement »/);
     expect(r.contradictions[0]!.text).toMatch(/« Renfort »/);
     expect(r.contradictions[0]!.text).toMatch(/obligatoire/);
-    expect(r.contradictions[0]!.text).not.toMatch(/(^|\s)règle(\s|$)/); // « règle de la méthode », jamais « règle » seul
+    expect(r.contradictions[0]!.text).not.toMatch(/règle(?!s? de la méthode)/); // « règle de la méthode », jamais « règle » seul
   });
   it('« est ajouté » applique un document qui ne s’appliquait pas d’office ; « est retiré » en enlève un qui s’appliquait', () => {
     const def = avec(
@@ -179,7 +179,7 @@ describe('SM-22 (7) — (J) une règle impossible à évaluer n’a aucun effet 
     expect(doc(m, r)('doc_dp')!.required).toBe(true);
     expect(signalees).toHaveLength(1);
     expect(signalees[0]).toMatchObject({ ruleId: 'regle_cassee', label: 'Cassée' });
-    expect(signalees[0]!.reason).not.toMatch(/(^|\s)règle(\s|$)/);
+    expect(signalees[0]!.reason).not.toMatch(/règle(?!s? de la méthode)/);
     expect(r.unevaluable).toEqual(signalees);
   });
   it('une valeur de question qui n’est plus dans la liste n’est pas une erreur : la comparaison est fausse', () => {
