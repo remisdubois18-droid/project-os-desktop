@@ -83,3 +83,25 @@ Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, co
   - **Frontières** : `npm run lint:boundaries` rouge sur `core/phases.ts → workcal` : attendu tant que la **Demande 1** n'est pas accordée.
 - 2026-11-10 — **Libellé conservé** : l'e2e existant `milestone-suggestion.spec.ts` cherche « Durée indicative de la phase 1 (jours, facultatif) » ; ce libellé reste **identique** pour une méthode sans unité (le mot ne change que pour « jours de travail »). L'essai d'écran a été ajusté en conséquence avant le commit.
   - **E2E** `sm33-durees.spec.ts` (écrit **après** le code, écart dit) : choisir « jours de travail », durée 20, publier, créer un projet : la date suggérée affichée est `addWorkdays` du calendrier de l'équipe (le 10 novembre 2026 : **9 décembre 2026**, contre 30 novembre en jours du calendrier), son calcul dit « 20 jours de travail après l’entrée dans la phase (10/11/2026) », et la date prévue reste vide ; aucun mot technique dans l'écran des étapes ni dans la ligne du jalon. Vert avec `milestone-suggestion` (2/2). **Mutation** (choix `work` ignoré côté serveur, build neuf) : rouge (reçu « 30/11/2026 (20 jours après … »), annulée, build refait.
+
+## Restitution (2026-11-10, session SM-33)
+
+**Critères un par un**
+1. Version d'avant le Studio : 20 jours dès le lundi 2 novembre 2026 → dimanche 22 novembre. **Prouvé** (`sm33-durees-jours`, pur ; témoin, mutation M1 ; API : méthode sans unité = `addDays`).
+2. « Jours de travail » : date = `addWorkdays` ; 20 jours de travail dès le 2 novembre 2026, 11 novembre férié → mardi 1er décembre. **Prouvé** (pur, API, e2e réel : le 10 novembre 2026 → 9 décembre 2026). Calendrier de la personne qui tient le rôle de l'étape, sinon de l'équipe : prouvé par l'API.
+3. Formules existantes inchangées. **Prouvé** par témoin (`add_days`, `days_between`, mutation M5) ; aucune formule neuve (Demande 3).
+4. Aucune date enregistrée ne bouge. **Prouvé** (API : date prévue, entrées, historique identiques ; la suggestion n'est jamais écrite).
+5. Sans `durationUnit`, jours du calendrier. **Prouvé** (pur, API, `milestone-suggestion` pur, intégration et e2e inchangés ; mutation M2 bis).
+
+**Fichiers** : neufs `src/core/domain/step-durations.ts`, 4 fichiers d'essais (`tests/unit/sm33-durees-jours`, `tests/integration/sm33-durees-etapes`, `tests/unit-web/sm33-ecran-unite`, `tests/e2e/sm33-durees.spec.ts`) ; hunks annoncés H1 `domain/phases.ts` (`suggestMilestoneDates`), H2 `backend/modules/core/phases.ts` (`stepCounting`, `phaseStates`) ; écran `ViewsPhasesEditor.tsx`. Rien d'autre (ni `DraftEditor.tsx`, ni contrats, ni noyau des jours de travail).
+
+**Commandes et résultats** (tête de code `687d6a7fe`, ce fichier ensuite)
+- `npm run typecheck` : 0 erreur à chaque commit.
+- `npm run lint:overlaps` : « aucun chevauchement trouvé ». `npm run lint:boundaries` : **1 écart attendu** (`core/phases.ts → workcal`, Demande 1) ; de ce fait `npm run check` (qui enchaîne) s'arrête là : les étapes ont été lancées séparément.
+- vitest complet : 14 481 réussis, 147 ignorés, 1 attendu en échec, **19 échecs** (`documents-one`, `formats-pieces` ×2, `formats-matrix`, `one-wasm-component`, `one-wasm-parity` : ONE/formats, composant absent du conteneur ; aucun fichier du lot).
+- e2e du lot (`sm33-durees`, `milestone-suggestion`) : 2/2.
+- e2e complet : **516 réussis, 7 ignorés, 2 échecs** : `documents-one` (OneNote, connu) et `t12-echeances` (**non connu** ; rejoué seul : 2/2 verts ; le passage a traversé minuit, hypothèse non prouvée).
+
+**Limites** : rien vu par une personne, rien sous Windows ; le visionneur de méthode dit encore « jours » (Demande 2) ; un projet prêté dont les jours portés sont illisibles n'a pas de date proposée pour les étapes en jours de travail (choix [P]) ; aucun essai de l'étape « en cours » d'un projet dont le rôle change de personne en cours de route (la suggestion suit simplement la personne actuelle, à la lecture) ; e2e écrit après le code (mutation faite).
+
+**Demandes ouvertes** : 1 (exception de frontière `core/phases.ts → workcal/read.ts`, à ajouter à `check-boundaries.mjs`), 2 (`MethodViewer.tsx:217`), 3 (formule neuve : décision de fond), 4 (rôle de l'étape comme personne nommée : à confirmer) ; ligne au registre (moment A d'ORCH).
