@@ -139,7 +139,10 @@ describe('stu-T3a : chaque méthode pilote un projet réel', () => {
       // Premier jalon : contrôlé ; s'il n'est pas rempli, pas de validation directe mais dérogation possible.
       const overview = await app.call('phases.overview', { projectId: project.id });
       expect(overview.current).toBe(def.phases[0]!.key);
-      expect(overview.checks.length).toBe(def.phases[0]!.exit!.checks.length);
+      // Une méthode au format 2 ajoute au plus deux contrôles à la sortie (documents obligatoires, réunions obligatoires).
+      const prerequis = def.phases[0]!.exit!.checks.length;
+      if (def.formatVersion === 2) expect(overview.checks.length).toBeGreaterThanOrEqual(prerequis);
+      else expect(overview.checks.length).toBe(prerequis);
       const rev = (await app.call('projects.get', { id: project.id })).project.rev;
       if (!overview.canApprove) {
         await expect(app.call('phases.decide', { projectId: project.id, rev, phaseKey: def.phases[0]!.key, kind: 'approved' })).rejects.toMatchObject({ code: 'VALIDATION' });

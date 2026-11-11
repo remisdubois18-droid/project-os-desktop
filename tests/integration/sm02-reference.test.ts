@@ -20,7 +20,7 @@ import { calculerReference, methodesFournies, nomFichier, serialiser } from '../
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'studio-reference');
 
-/** Les 19 méthodes fournies à ce jour : une entrée de plus ou de moins impose de revoir la référence (et `ECARTS.md`). */
+/** Les 25 méthodes fournies à ce jour : une entrée de plus ou de moins impose de revoir la référence (et `ECARTS.md`). */
 const ATTENDUES = [
   'builtin.simple@1.6.0', 'builtin.simple@1.3.0', 'builtin.simple@1.2.0', 'builtin.simple@1.1.0', 'builtin.simple@1.0.0',
   'builtin.phases@1.3.0', 'builtin.phases@1.0.0',
@@ -28,12 +28,14 @@ const ATTENDUES = [
   'builtin.board@1.0.0', 'builtin.board@1.2.0',
   'pret.etapes@1.0.0', 'pret.iterations_courtes@1.0.0', 'pret.flux@1.0.0', 'pret.cycle_v@1.0.0',
   'pret.services@1.0.0', 'pret.agile@1.0.0', 'pret.cinq_temps@1.0.0', 'pret.hybride@1.0.0',
+  // SM-31 et SM-32 : nouvelles versions 2.0.0, à côté des 1.0.0.
+  'pret.etapes@2.0.0', 'pret.cinq_temps@2.0.0', 'pret.iterations_courtes@2.0.0', 'pret.flux@2.0.0', 'pret.cycle_v@2.0.0', 'pret.services@2.0.0',
 ];
 
 describe('SM-02 — référence des 19 méthodes fournies', () => {
-  it('le catalogue compte exactement les 19 méthodes attendues (clé@version)', () => {
+  it('le catalogue compte exactement les 25 méthodes attendues (clé@version)', () => {
     const vues = methodesFournies().map((m) => `${m.definition.key}@${m.definition.version}`);
-    expect(vues).toHaveLength(19);
+    expect(vues).toHaveLength(25);
     expect([...vues].sort()).toEqual([...ATTENDUES].sort());
   });
 
@@ -41,7 +43,7 @@ describe('SM-02 — référence des 19 méthodes fournies', () => {
     const premiere = await calculerReference();
     const seconde = await calculerReference();
     const noms = Object.keys(premiere).sort();
-    expect(noms).toHaveLength(19);
+    expect(noms).toHaveLength(25);
     // (1) deux calculs successifs : mêmes octets.
     for (const nom of noms) expect(serialiser(seconde[nom]), nom).toBe(serialiser(premiere[nom]));
 

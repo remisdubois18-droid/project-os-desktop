@@ -38,7 +38,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   // Studio : Scrum ajouté puis copié ; ses éléments de départ sont éditables ; un élément ajouté.
   await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' }).click();
+  await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' }).first().click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Copier « Scrum : itérations courtes » v1.0.0' }).click();

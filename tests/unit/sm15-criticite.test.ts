@@ -38,7 +38,7 @@ const champ = (d: MethodDefinition, key: string): FieldDef => d.projectFields.fi
 
 describe('SM-15 (1) : sans criticité, rien de criticité', () => {
   it('les 19 méthodes fournies n’ont aucune criticité', () => {
-    expect(FOURNIES).toHaveLength(19);
+    expect(FOURNIES).toHaveLength(25);
     for (const d of FOURNIES) {
       expect(criticalityState(d), d.key).toBe('none');
       expect(criticalityOf(d), d.key).toBeNull();
