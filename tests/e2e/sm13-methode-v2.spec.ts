@@ -126,7 +126,11 @@ test('méthode v2 : ouverte et enregistrée par l’éditeur sans rien perdre, p
   expect(projet.methodKey).toBe(key);
   expect(projet.currentPhase).toBe('cadrage');
   // SM-14 : le point « obligatoire » de l'étape se décide avant le passage (assertion relevée au journal de la fiche de SM-14, retouchée ici).
-  await api(page, 'phases.decide', { projectId: projet.id, rev: projet.rev, phaseKey: 'cadrage', pointKey: 'pt_revue', kind: 'approved' });
+  // SM-17 : le document obligatoire que demande ce point est fourni (« Terminé » de son cycle : catégorie « fait ») avant la décision du point
+  // (assertion rendue fausse, relevée au journal de la fiche de SM-17 avant cette retouche).
+  const note = await api(page, 'items.create', { projectId: projet.id, typeKey: 'document', title: 'Note signée', methodElement: 'doc_note' });
+  await api(page, 'items.transition', { id: note.id, rev: note.rev, to: 'termine' });
+  await api(page, 'phases.decide', { projectId: projet.id, rev: (await api(page, 'projects.get', { id: projet.id })).project.rev, phaseKey: 'cadrage', pointKey: 'pt_revue', kind: 'approved' });
   const apresPoint = (await api(page, 'projects.get', { id: projet.id })).project;
   await api(page, 'phases.decide', { projectId: projet.id, rev: apresPoint.rev, phaseKey: 'cadrage', kind: 'derogation', comment: 'Sortie décidée pour l’essai' });
   expect((await api(page, 'projects.get', { id: projet.id })).project.currentPhase).toBe('realisation');
