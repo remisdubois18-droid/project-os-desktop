@@ -170,10 +170,10 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.0\.0/ })).toBeVisible();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
 
-  // Créer avec un assistant : la fenêtre « Créer ma méthode », inchangée.
+  // Créer avec un assistant : la fenêtre « Créer ma méthode » (SM-25 : 7 pages ; l'assistant d'avant est sous « Préciser davantage »).
   await bouton(band, 'Créer avec un assistant').click();
   const assistant = page.getByRole('dialog', { name: 'Créer ma méthode' });
-  await expect(assistant).toContainText('Étape 1 sur 6');
+  await expect(assistant).toContainText('Page 1 sur 7');
   await assistant.getByRole('button', { name: 'Annuler' }).click();
   await expect(assistant).toBeHidden();
 
