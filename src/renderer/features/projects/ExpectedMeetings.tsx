@@ -7,14 +7,26 @@
 import { useState } from 'react';
 import { findType, typesWithTrait } from '../../../core/domain/method-model';
 import { interpretMethod } from '../../../core/domain/method-reader';
-import { meetingStatuses, type MeetingStatus } from '../../../core/domain/obligations';
+import type { ExpectedObligationView, Item } from '../../../core/contracts/entities';
+import type { MethodModel } from '../../../core/domain/method-reader';
+import { becameRequiredText, meetingObligationsFromViews, meetingStatuses, type MeetingStatus } from '../../../core/domain/obligations';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultative' } as const;
+
+/** Réunions attendues à montrer pour une étape : l'obligation EFFECTIVE du noyau (SM-26) quand la vue la donne, la méthode seule sinon. */
+export function expectedMeetingRows(model: MethodModel, items: readonly Item[], views: readonly ExpectedObligationView[] | undefined, phaseKey: string | null): MeetingStatus[] {
+  const statuses = views ? meetingStatuses(model, items, undefined, meetingObligationsFromViews(model, views)) : meetingStatuses(model, items);
+  return statuses.filter((s) => s.obligation.meeting.phase === phaseKey);
+}
+
+/** « Obligatoire » ou « Facultative » selon l'obligation effective, jamais la valeur de la méthode seule. */
+export const meetingObligationWord = (required: boolean): string => OBLIGATION_LABELS[required ? 'required' : 'optional'];
 
 /** Où cette réunion est contrôlée, en toutes lettres. */
 function whereChecked(s: MeetingStatus, pointLabel: (id: string) => string): string {
@@ -37,7 +49,9 @@ export function ExpectedMeetings({ ctx, phaseKey }: { ctx: ProjectContext; phase
   const [busy, setBusy] = useState<string | null>(null);
   const [dates, setDates] = useState<Record<string, string>>({});
   const model = interpretMethod(ctx.method.definition);
-  const rows = meetingStatuses(model, ctx.items).filter((s) => s.obligation.meeting.phase === phaseKey);
+  const overview = useQuery(() => call('phases.overview', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.rev], (n) => n.some((x) => x.projectId === ctx.project.id));
+  const views = overview.data?.expected?.meetings;
+  const rows = overview.loading && !overview.data ? [] : expectedMeetingRows(model, ctx.items, views, phaseKey);
   if (rows.length === 0) return null;
   const def = ctx.method.definition;
   const pointLabel = (id: string) => model.phases.flatMap((p) => p.points).find((p) => p.id === id)?.label ?? 'point de validation';
@@ -80,7 +94,10 @@ export function ExpectedMeetings({ ctx, phaseKey }: { ctx: ProjectContext; phase
           return (
             <li key={m.id} className="cockpit-entry" data-expected-meeting={s.held ? 'held' : 'missing'}>
               <span>
-                <strong>{m.label}</strong> <Badge tone={s.obligation.required ? 'warning' : 'neutral'}>{OBLIGATION_LABELS[m.obligation]}</Badge>
+                <strong>{m.label}</strong> <Badge tone={s.obligation.required ? 'warning' : 'neutral'}>{meetingObligationWord(s.obligation.required)}</Badge>
+                {s.obligation.rule?.since && becameRequiredText({ required: s.obligation.required, becameRequiredOn: s.obligation.rule.since }, 'devenue') ? (
+                  <span className="small muted"> — {becameRequiredText({ required: s.obligation.required, becameRequiredOn: s.obligation.rule.since }, 'devenue')}</span>
+                ) : null}
                 <span className="small muted"> — {whereChecked(s, pointLabel)}</span>
                 {m.objective ? <span className="small muted"> — {m.objective}</span> : null}
                 {roles.length > 0 ? <span className="small muted"> — rôles attendus : {roles.join(', ')}</span> : null}
