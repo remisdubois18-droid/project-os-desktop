@@ -213,6 +213,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'projects.migrationPlan': r('Préparer une migration de méthode', 'projects', project('id')),
   'projects.migrate': w('Migrer un projet vers une autre version de méthode', 'projects', project('id')),
   'projects.migrations': r('Lire les migrations d’un projet', 'projects', project('id')),
+  'projects.resolutions': r('Lire les éléments tranchés au changement de version', 'projects', project('id')),
+  'projects.resolveLeftBehind': w('Changer la décision sur un élément resté derrière le projet', 'projects', project('id')),
   'projects.revertMigration': w('Annuler une migration', 'projects', project('id')),
   'projects.closureOverview': r('Préparer la clôture', 'projects', project('id')),
   'projects.close': w('Clôturer un projet', 'projects', project('id')),

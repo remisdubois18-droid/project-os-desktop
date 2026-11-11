@@ -27,8 +27,6 @@ afterEach(() => env.cleanup());
 
 const issue = (p: Promise<unknown>) => p.then(() => 'accepté', (e: { code: string; message: string }) => `${e.code} : ${e.message}`);
 
-const LIGNE_BLOQUANTE = (etape: string) => `Après ce changement, l’étape « ${etape} » ne pourrait plus être validée et le projet ne pourrait plus être clôturé.`;
-const LIGNE_A_VERIFIER = (etape: string) => `Après ce changement, l’étape « ${etape} » ne pourra plus être validée : la clôture demandera une exception justifiée.`;
 
 /** Lignes « à vérifier » du plan (champ `toVerify`, ajouté sans changer le contrat : voir la Demande de la fiche). */
 const aVerifier = (plan: unknown): string[] => (plan as { toVerify?: string[] }).toVerify ?? [];
@@ -61,9 +59,9 @@ async function creerProjet(decisions: number, derogable: boolean) {
   return { p, rev, decider, etat, v2, copy };
 }
 
-const CAS: { nom: string; decisions: number; mutate: (d: MethodDefinition) => void; etape: string }[] = [
-  { nom: 'P1 — étape insérée avant l’étape en cours', decisions: 1, mutate: (d) => void d.phases.splice(1, 0, { key: 'etude', label: 'Étude' }), etape: 'Étude' },
-  { nom: 'R1 — étape ajoutée à la fin quand tout est passé', decisions: 3, mutate: (d) => void d.phases.push({ key: 'bilan', label: 'Bilan' }), etape: 'Bilan' },
+const CAS: { nom: string; decisions: number; mutate: (d: MethodDefinition) => void; etape: string; cle: string }[] = [
+  { nom: 'P1 — étape insérée avant l’étape en cours', decisions: 1, mutate: (d) => void d.phases.splice(1, 0, { key: 'etude', label: 'Étude' }), etape: 'Étude', cle: 'phase:etude' },
+  { nom: 'R1 — étape ajoutée à la fin quand tout est passé', decisions: 3, mutate: (d) => void d.phases.push({ key: 'bilan', label: 'Bilan' }), etape: 'Bilan', cle: 'phase:bilan' },
   {
     nom: 'R2 — étape « à venir » déplacée avant l’étape en cours',
     decisions: 1,
@@ -73,6 +71,7 @@ const CAS: { nom: string; decisions: number; mutate: (d: MethodDefinition) => vo
       d.phases.splice(0, 0, ph!);
     },
     etape: 'Clôture',
+    cle: 'phase:cloture',
   },
 ];
 
@@ -90,17 +89,18 @@ describe('SM-06 (1) M1 — la date prévue survit à un aller-retour de version'
   });
 });
 
-describe('SM-06 (2) P1, R1, R2 — clôture non dérogeable : changement refusé, rien d’écrit', () => {
+describe('SM-06 (2) P1, R1, R2 — clôture non dérogeable : changement refusé tant que l’élément n’est pas tranché, rien d’écrit (garde remplacée par SM-26)', () => {
   for (const c of CAS) {
     it(c.nom, async () => {
       const r = await creerProjet(c.decisions, false);
       const v = await r.v2(c.mutate);
       const plan = await app.call('projects.migrationPlan', { id: r.p.id, toVersion: v });
-      expect(plan.blocking).toContain(LIGNE_BLOQUANTE(c.etape));
+      expect(plan.blocking.join(' ')).toMatch(/1 élément à trancher/);
+      expect((plan as { leftBehind?: { key: string }[] }).leftBehind?.map((x) => x.key)).toEqual([c.cle]);
       const avant = await r.etat();
       const revAvant = await r.rev();
       const seq = (await app.call('history.list', { entityId: r.p.id, limit: 500 })) as unknown;
-      expect(await issue(app.call('projects.migrate', { id: r.p.id, rev: revAvant, toVersion: v }))).toMatch(/^VALIDATION : Après ce changement/);
+      expect(await issue(app.call('projects.migrate', { id: r.p.id, rev: revAvant, toVersion: v }))).toMatch(/^VALIDATION : 1 élément à trancher/);
       expect(await r.etat()).toEqual(avant);
       expect(await r.rev()).toBe(revAvant);
       expect((await app.call('projects.get', { id: r.p.id })).project.methodVersion).toBe(r.copy.version);
@@ -110,15 +110,17 @@ describe('SM-06 (2) P1, R1, R2 — clôture non dérogeable : changement refusé
   }
 });
 
-describe('SM-06 (3) P1, R1, R2 — clôture dérogeable : permis, ligne « à vérifier »', () => {
+describe('SM-06 (3) P1, R1, R2 — clôture dérogeable : tranché, permis, plus de ligne « à vérifier » (garde remplacée par SM-26)', () => {
   for (const c of CAS) {
     it(c.nom, async () => {
       const r = await creerProjet(c.decisions, true);
       const v = await r.v2(c.mutate);
-      const plan = await app.call('projects.migrationPlan', { id: r.p.id, toVersion: v });
+      const resolutions = { [c.cle]: 'not_applicable' };
+      expect((await app.call('projects.migrationPlan', { id: r.p.id, toVersion: v })).blocking.join(' ')).toMatch(/à trancher/);
+      const plan = await app.call('projects.migrationPlan', { id: r.p.id, toVersion: v, resolutions } as never);
       expect(plan.blocking).toEqual([]);
-      expect(aVerifier(plan)).toContain(LIGNE_A_VERIFIER(c.etape));
-      await app.call('projects.migrate', { id: r.p.id, rev: await r.rev(), toVersion: v });
+      expect(aVerifier(plan)).toEqual([]);
+      await app.call('projects.migrate', { id: r.p.id, rev: await r.rev(), toVersion: v, resolutions } as never);
       expect((await app.call('projects.get', { id: r.p.id })).project.methodVersion).toBe(v);
     });
   }
@@ -144,7 +146,7 @@ describe('SM-06 (4) et (5) — une étape validée n’est jamais rouverte (ARB-
   it('(5) P1 : décider l’étape en cours ne rend jamais « active » l’étape placée avant', async () => {
     const r = await creerProjet(1, true);
     const v = await r.v2((d) => void d.phases.splice(1, 0, { key: 'etude', label: 'Étude' }));
-    await app.call('projects.migrate', { id: r.p.id, rev: await r.rev(), toVersion: v });
+    await app.call('projects.migrate', { id: r.p.id, rev: await r.rev(), toVersion: v, resolutions: { 'phase:etude': 'not_applicable' } } as never);
     await r.decider();
     const fin = await r.etat();
     expect(fin.phases).toEqual([['cadrage', 'passed'], ['etude', 'pending'], ['realisation', 'passed'], ['cloture', 'active']]);
@@ -158,7 +160,7 @@ describe('SM-06 (4) et (5) — une étape validée n’est jamais rouverte (ARB-
       const [ph] = d.phases.splice(i, 1);
       d.phases.splice(0, 0, ph!);
     });
-    await app.call('projects.migrate', { id: r.p.id, rev: await r.rev(), toVersion: v });
+    await app.call('projects.migrate', { id: r.p.id, rev: await r.rev(), toVersion: v, resolutions: { 'phase:cloture': 'not_applicable' } } as never);
     await r.decider();
     const fin = await r.etat();
     expect(fin.phases).toEqual([['cloture', 'pending'], ['cadrage', 'passed'], ['realisation', 'passed']]);
@@ -193,7 +195,7 @@ describe('SM-06 (7) — rien d’historique perdu au retour arrière', () => {
     const histAvant = (await app.call('history.list', { entityId: r.p.id, limit: 500 })) as unknown[];
     const etatAvant = await r.etat();
     const v = await r.v2((d) => void d.phases.splice(1, 0, { key: 'etude', label: 'Étude' }));
-    const { migration } = await app.call('projects.migrate', { id: r.p.id, rev: await r.rev(), toVersion: v });
+    const { migration } = await app.call('projects.migrate', { id: r.p.id, rev: await r.rev(), toVersion: v, resolutions: { 'phase:etude': 'complete' } } as never);
     await app.call('projects.revertMigration', { id: r.p.id, rev: await r.rev(), migrationId: migration.id });
     expect(await r.etat()).toEqual(etatAvant);
     const decisionsApres = (await app.call('phases.overview', { projectId: r.p.id })).decisions;

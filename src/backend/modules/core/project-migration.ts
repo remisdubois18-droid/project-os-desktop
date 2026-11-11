@@ -6,10 +6,12 @@
  */
 import { handedBackRefusalText } from '../../../core/domain/relay-text';
 import { PosError } from '../../../core/contracts/errors';
-import type { FieldValues, Item, MigrationPlan, MigrationRecord, Project } from '../../../core/contracts/entities';
+import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindKind, LeftBehindRecord, MigrationRecord, Project } from '../../../core/contracts/entities';
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
 import { migrateFieldValues, migrateState, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
+import { currentLeftBehind, leftBehindOf } from '../../../core/domain/obligations';
+import { logTech } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
@@ -30,6 +32,26 @@ interface MigrationRow {
   from_key: string | null;
   to_key: string | null;
 }
+
+/** Décision sur un élément resté derrière le projet (`migration_resolutions`, core.0017), avec l'état de la migration qui l'a posée. */
+interface ResolutionRow {
+  id: string;
+  project_id: string;
+  migration_id: string;
+  element_key: string;
+  element_kind: LeftBehindKind;
+  element_label: string;
+  decision: LeftBehindDecision;
+  from_version: string;
+  decided_by_id: string;
+  decided_by: string;
+  decided_at: string;
+  reverted_at: string | null;
+  migration_at: string;
+}
+
+const DECISION_WORDS: Record<LeftBehindDecision, string> = { complete: 'à compléter', not_applicable: 'non applicable' };
+const KIND_WORDS: Record<LeftBehindKind, string> = { phase: 'Étape', deliverable: 'Document', meeting: 'Réunion', point: 'Point de validation' };
 
 interface PhaseRowSnapshot {
   phase_key: string;
@@ -73,7 +95,27 @@ export class ProjectMigrationService {
     return toKey;
   }
 
-  plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string): CheckedMigrationPlan {
+  /** Décisions de l'élément restés derrière le projet, de la plus ancienne à la plus récente, migrations annulées marquées. */
+  private resolutionRows(projectId: string): ResolutionRow[] {
+    return this.s.db.all<ResolutionRow>(
+      `SELECT r.*, m.reverted_at AS reverted_at, m.at AS migration_at FROM migration_resolutions r
+       JOIN project_migrations m ON m.id = r.migration_id WHERE r.project_id = ? ORDER BY r.decided_at, r.rowid`,
+      projectId,
+    );
+  }
+
+  /** Éléments nouveaux restés derrière le projet (Q-MIGRATION), chacun avec la décision donnée ; vide si le projet n'a pas encore d'état d'étapes. */
+  private leftBehindItems(project: Project, key: string, toVersion: string, resolutions: Record<string, LeftBehindDecision> | undefined): LeftBehindItem[] {
+    const states = this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ?', project.id);
+    if (states.length === 0) return [];
+    const raw = leftBehindOf(this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion), {
+      statusOf: (k) => states.find((r) => r.phase_key === k)?.status ?? 'pending',
+      currentPhase: project.currentPhase,
+    });
+    return raw.map((i) => ({ ...i, decision: resolutions?.[i.key] ?? null }));
+  }
+
+  plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string, resolutions?: Record<string, LeftBehindDecision>): CheckedMigrationPlan {
     const project = this.s.projects.get(projectId);
     const key = this.targetKey(project, toKey, toVersion);
     if (key === project.methodKey && toVersion === project.methodVersion) throw new PosError('VALIDATION', 'Le projet utilise déjà cette version de la méthode.');
@@ -94,6 +136,7 @@ export class ProjectMigrationService {
       mappings,
       currentPhase: project.currentPhase,
       phaseStates: this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ? ORDER BY position', projectId).map((r) => ({ key: r.phase_key, status: r.status })),
+      leftBehind: this.leftBehindItems(project, key, toVersion, resolutions),
     });
     if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
     else if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
@@ -111,7 +154,7 @@ export class ProjectMigrationService {
     throw new PosError('FORBIDDEN', handedBackRefusalText({ counterpartName: name, handedBackAt: back.at }), { reason: 'handed_back_read_only', projectId, counterpartName: name, handedBackAt: back.at });
   }
 
-  migrate(params: { id: string; rev: number; toVersion: string; toKey?: string | undefined; stateMappings?: StateMappings | undefined; acceptDataLoss?: boolean | undefined }): {
+  migrate(params: { id: string; rev: number; toVersion: string; toKey?: string | undefined; stateMappings?: StateMappings | undefined; acceptDataLoss?: boolean | undefined; resolutions?: Record<string, LeftBehindDecision> | undefined }): {
     project: Project;
     migration: MigrationRecord;
   } {
@@ -123,8 +166,19 @@ export class ProjectMigrationService {
       this.s.authorizeServiceWrite('migrate', 'projects.migrate', { projectId: project.id });
       const mappings = params.stateMappings ?? {};
       const toKey = this.targetKey(project, params.toKey, params.toVersion);
-      const plan = this.plan(project.id, params.toVersion, mappings, toKey);
-      if (plan.blocking.length) throw new PosError('VALIDATION', plan.blocking[0]!, plan.blocking.map((message) => ({ message })));
+      const plan = this.plan(project.id, params.toVersion, mappings, toKey, params.resolutions);
+      const unknown = Object.keys(params.resolutions ?? {}).filter((k) => !plan.leftBehind.some((i) => i.key === k));
+      if (unknown.length) {
+        throw new PosError('VALIDATION', 'Une décision porte sur un élément qui n’est pas resté derrière le projet.', unknown.map((k) => ({ path: `resolutions.${k}`, message: 'Élément inconnu.' })));
+      }
+      if (plan.blocking.length) {
+        // (J) : une ligne au journal technique (méthode d'API, clé@version, nombre) ; ni libellé d'étape ou de document, ni valeur, ni nom (liste fermée du journal).
+        if (!this.s.callInfo().replayed) {
+          const undecided = plan.leftBehind.filter((i) => i.decision === null).length;
+          logTech({ code: 'MIGRATION_REFUSED', method: 'projects.migrate', ref: `${toKey}@${params.toVersion}`, count: undecided > 0 ? undecided : plan.blocking.length });
+        }
+        throw new PosError('VALIDATION', plan.blocking[0]!, plan.blocking.map((message) => ({ message })));
+      }
       const missing = plan.stateMappings.filter((m) => {
         const target = mappings[m.typeKey]?.[m.fromState];
         return !target || !m.candidates.some((c) => c.key === target);
@@ -186,6 +240,11 @@ export class ProjectMigrationService {
           correlationId: migrationId,
         });
       }
+      // Éléments restés derrière le projet (D-145) : une ligne par décision, nom et date ; écrites AVANT l'événement « migré » (le retour arrière
+      // reste possible tant que rien d'autre n'est fait) ; la première décision d'un élément n'est jamais effacée.
+      for (const item of plan.leftBehind) {
+        this.insertResolution(project, migrationId, item, item.decision!, project.methodVersion, now);
+      }
       const projectValues = migrateFieldValues(from.projectFields, to.projectFields, project.fields, project.name);
       const currentPhase = to.phases.length === 0 ? null : project.currentPhase;
       this.s.db.run(
@@ -221,6 +280,14 @@ export class ProjectMigrationService {
       // Méthode cible à phases : état des phases créé ou complété (phase courante inchangée si elle existe).
       // Depuis une méthode sans étapes, la première étape entre au moment de la migration (jamais à la création du projet, D-160).
       this.s.phases.sync(this.s.projects.get(project.id), to, from.phases.length === 0 ? now : undefined);
+      // R1 : tout était passé et une étape neuve se trouve à la suite ; « À compléter » la rend courante (avancer n'est pas rouvrir).
+      if (this.s.projects.get(project.id).currentPhase === null) {
+        const first = to.phases.find((p) => plan.leftBehind.some((i) => i.key === `phase:${p.key}` && i.decision === 'complete'));
+        if (first) {
+          this.s.db.run(`UPDATE project_phases SET status = 'active', entered_at = ? WHERE project_id = ? AND phase_key = ?`, now, project.id, first.key);
+          this.s.db.run('UPDATE projects SET current_phase = ? WHERE id = ?', first.key, project.id);
+        }
+      }
       this.s.db.run(
         `INSERT INTO project_migrations (id, project_id, from_version, to_version, at, by, snapshot, event_seq, from_key, to_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         migrationId,
@@ -271,6 +338,89 @@ export class ProjectMigrationService {
   list(projectId: string): MigrationRecord[] {
     this.s.projects.get(projectId);
     return this.s.db.all<MigrationRow>('SELECT * FROM project_migrations WHERE project_id = ? ORDER BY at DESC, rowid DESC', projectId).map((r) => this.record(r));
+  }
+
+  private insertResolution(project: Project, migrationId: string, item: Pick<LeftBehindItem, 'key' | 'kind' | 'label'>, decision: LeftBehindDecision, version: string, now: string): void {
+    this.s.db.run(
+      `INSERT INTO migration_resolutions (id, project_id, migration_id, element_key, element_kind, element_label, decision, from_version, decided_by_id, decided_by, decided_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      this.s.newEntityId(),
+      project.id,
+      migrationId,
+      item.key,
+      item.kind,
+      item.label,
+      decision,
+      version,
+      this.s.actor.id,
+      this.s.actor.name,
+      now,
+    );
+    this.s.record({
+      projectId: project.id,
+      entityKind: 'project',
+      entityId: project.id,
+      action: 'left_behind_decided',
+      changes: [],
+      data: {
+        migrationId,
+        key: item.key,
+        decision,
+        summary:
+          decision === 'not_applicable'
+            ? `${KIND_WORDS[item.kind]} « ${item.label} » : non applicable — projet géré sous la version ${version} (validé par ${this.s.actor.name})`
+            : `${KIND_WORDS[item.kind]} « ${item.label} » : à compléter (décidé par ${this.s.actor.name})`,
+      },
+      correlationId: migrationId,
+    });
+  }
+
+  /** Toutes les décisions prises sur les éléments restés derrière le projet, la plus récente d'abord ; `active` : celle qui compte aujourd'hui. */
+  resolutions(projectId: string): LeftBehindRecord[] {
+    this.s.projects.get(projectId);
+    const rows = this.resolutionRows(projectId);
+    const live = currentLeftBehind(rows.map((r) => ({ key: r.element_key, id: r.id, migrationReverted: r.reverted_at !== null })));
+    return rows
+      .map((r) => ({
+        id: r.id,
+        migrationId: r.migration_id,
+        key: r.element_key,
+        kind: r.element_kind,
+        label: r.element_label,
+        decision: r.decision,
+        version: r.from_version,
+        decidedBy: r.decided_by,
+        decidedAt: r.decided_at,
+        active: live.get(r.element_key)?.id === r.id,
+      }))
+      .reverse();
+  }
+
+  /**
+   * « Repasser en À compléter » (D-145) : un « non applicable » validé redevient « à compléter » par la même personne ; une ligne de plus,
+   * les deux décisions restent à l'historique. Rien n'est rouvert.
+   */
+  resolveLeftBehind(params: { id: string; rev: number; key: string; decision: LeftBehindDecision }): Project {
+    return this.s.tx(() => {
+      const project = this.s.projects.get(params.id);
+      requireRev(project.rev, params.rev);
+      if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
+      this.refuseHandedBack(project.id);
+      this.s.projects.assertWritable(project);
+      this.s.authorizeServiceWrite('migrate', 'projects.resolveLeftBehind', { projectId: project.id });
+      const rows = this.resolutionRows(project.id).filter((r) => r.element_key === params.key && r.reverted_at === null);
+      const current = rows.at(-1);
+      if (!current) throw new PosError('VALIDATION', 'Cet élément n’a pas été tranché lors d’un changement de version.');
+      if (current.decision !== 'not_applicable' || params.decision !== 'complete') {
+        throw new PosError('VALIDATION', 'Seul un « Non applicable » peut être repassé en « À compléter ».');
+      }
+      if (current.decided_by_id !== this.s.actor.id) {
+        throw new PosError('FORBIDDEN', `Seule la personne qui a validé ce « Non applicable » peut le repasser en « À compléter » (${current.decided_by}).`);
+      }
+      this.insertResolution(project, current.migration_id, { key: current.element_key, kind: current.element_kind, label: current.element_label }, 'complete', current.from_version, this.s.now());
+      this.s.db.run('UPDATE projects SET updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, project.id);
+      return this.s.projects.get(project.id);
+    });
   }
 
   revert(params: { id: string; rev: number; migrationId: string }): Project {

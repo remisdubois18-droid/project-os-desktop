@@ -230,9 +230,11 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'projects.create': (p) => s().projects.create(p),
     'projects.update': (p) => write(() => s().projects.update(p)),
     // `toKey` (stu-C2, stu-T4) : changement de méthode vers une copie descendante de la méthode du projet.
-    'projects.migrationPlan': (p) => s().projectMigrations.plan(p.id, p.toVersion, {}, p.toKey),
+    'projects.migrationPlan': (p) => s().projectMigrations.plan(p.id, p.toVersion, {}, p.toKey, p.resolutions),
     'projects.migrate': (p) => write(() => s().projectMigrations.migrate(p)),
     'projects.migrations': (p) => s().projectMigrations.list(p.id),
+    'projects.resolutions': (p) => s().projectMigrations.resolutions(p.id),
+    'projects.resolveLeftBehind': (p) => write(() => s().projectMigrations.resolveLeftBehind(p)),
     'projects.revertMigration': (p) => write(() => s().projectMigrations.revert(p)),
     'projects.closureOverview': (p) => s().phases.closureOverview(p.id),
     'projects.close': (p) => write(() => s().phases.close(p)),

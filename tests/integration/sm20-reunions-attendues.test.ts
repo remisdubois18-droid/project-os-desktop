@@ -143,8 +143,12 @@ describe('SM-20 (1) — une réunion obligatoire reste signalée tant qu’elle 
   it('une réunion facultative ne bloque jamais ; une réunion « hors application » n’est jamais demandée', async () => {
     const id = await projet();
     const o = await vue(id);
-    expect(JSON.stringify(o)).not.toContain('Point d’équipe');
-    expect(JSON.stringify(o)).not.toContain('hors application');
+    // Adaptation SM-26 : la vue porte désormais `expected` (obligation effective, facultative comprise) ; ce qui ne bloque pas, ce sont les prérequis.
+    const sansAttendus = JSON.stringify({ ...o, expected: undefined });
+    expect(sansAttendus).not.toContain('Point d’équipe');
+    expect(sansAttendus).not.toContain('hors application');
+    expect(o.expected.meetings.find((m: Json) => m.id === 'reu_point')).toMatchObject({ required: false });
+    expect(o.expected.meetings.some((m: Json) => m.id === 'reu_off')).toBe(false); // jamais demandée
   });
 
   it('« Terminé » et l’archivage d’une carte ne comptent pas : les réunions n’ont pas de coche, l’archivage ne change rien', async () => {
