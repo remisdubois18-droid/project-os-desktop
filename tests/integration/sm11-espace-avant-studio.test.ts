@@ -16,6 +16,7 @@ import type { ContenuEspace } from '../fixtures/espace-reference/construire';
 import { NOM_ARCHIVE, NOM_CONTENU } from '../fixtures/espace-reference/construire';
 import { poste, recognizes, signerOf, testEnv, type TestEnv } from './f1a-montage';
 import { readFileSync } from 'node:fs';
+import { avecSorte, brouillon } from '../helpers/sm24-non-vide';
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espace-reference');
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
@@ -89,14 +90,14 @@ describe('(9) un poste « avant Studio » refuse le fichier du projet d’un pos
 describe('(3) fichier du projet bloqué par un brouillon local de même clé et version', () => {
   it('message « publiez-la ou archivez-la », puis accepté après archivage', async () => {
     const a = (await poste(env, 'Auteur')).app;
-    const m = await a.call('methods.createDraft', { name: 'Méthode partagée' });
+    const m = await brouillon(a, { name: 'Méthode partagée' });
     await a.call('methods.publish', { key: m.key, version: '1.0.0' });
     const projet = await a.call('projects.create', { name: 'Projet X', methodKey: m.key });
     const fichier = join(env.root, 'echanges', 'x.posprojet');
     mkdirSync(join(env.root, 'echanges'), { recursive: true });
     await a.call('projectfile.build', { projectId: projet.id, filePath: fichier, plain: true });
     const b = (await poste(env, 'Receveur')).app;
-    const def = emptyDefinition(m.key, '1.0.0', 'Méthode partagée');
+    const def = avecSorte(emptyDefinition(m.key, '1.0.0', 'Méthode partagée'));
     const draft = await b.call('methods.createDraft', { name: 'Méthode partagée', key: m.key, definition: def });
     expect(draft.version).toBe('1.0.0');
     const insp = await call(b, 'projectfile.inspect', { filePath: fichier });

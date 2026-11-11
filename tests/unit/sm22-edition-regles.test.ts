@@ -208,7 +208,10 @@ describe('SM-22 (8) — bloquant à la vérification : retirer une question lue 
     sans.projectFields = sans.projectFields.filter((f: Souple) => f.key !== 'donnees_perso');
     const v = validateMethodDefinition(sans);
     expect(v.ok).toBe(false);
-    expect(v.issues.map((i) => i.message)).toContain('La règle de la méthode « Données personnelles » lit une question absente de la fiche du projet.');
+    // SM-24 (D1 de SM-22) : la phrase s'allonge de « Cette question est lue par la règle de la méthode « ‹nom› » : modifiez-la d’abord. » ; l'ancienne phrase en est le début.
+    expect(v.issues.map((i) => i.message)).toContain(
+      'La règle de la méthode « Données personnelles » lit une question absente de la fiche du projet. Cette question est lue par la règle de la méthode « Données personnelles » : modifiez-la d’abord.',
+    );
   });
   it('lue dans une condition imbriquée, un « au moins » aussi', () => {
     const sans: Souple = structuredClone(DEF);
