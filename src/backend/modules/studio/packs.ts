@@ -165,6 +165,11 @@ function publishedTemplates(s: WorkspaceSession, key: string): { typeKey: string
   }
 }
 
+/** Clé d'un brouillon archivé qui porte cette identité sous une autre clé (même règle que le noyau : versions ou archives). */
+function archivedKeyOfUid(s: WorkspaceSession, uid: string, key: string): string | null {
+  return s.db.get<{ method_key: string }>('SELECT method_key FROM method_draft_archive WHERE method_uid = ? AND method_key <> ? LIMIT 1', uid, key)?.method_key ?? null;
+}
+
 /** Identité et clés de l'espace utiles aux collisions (lecture seule). */
 function collisionFacts(s: WorkspaceSession, key: string, uid: string | null): CollisionFacts {
   const all = s.methods.list({ includeDrafts: true });
@@ -172,7 +177,7 @@ function collisionFacts(s: WorkspaceSession, key: string, uid: string | null): C
   return {
     sameKey: sameKey.map((m) => ({ version: m.version, status: m.status, checksum: s.methods.get(m.key, m.version).checksum })),
     uidOfKey: sameKey.find((m) => m.methodUid !== undefined)?.methodUid ?? null,
-    otherKeyOfUid: uid === null ? null : (all.find((m) => m.methodUid === uid && m.key !== key)?.key ?? null),
+    otherKeyOfUid: uid === null ? null : (all.find((m) => m.methodUid === uid && m.key !== key)?.key ?? archivedKeyOfUid(s, uid, key)),
   };
 }
 
@@ -353,6 +358,10 @@ function importPackInner(
   const origin = originOf(pack);
   // Collisions (SM-18) : sous la clé choisie, d'après l'identité du fichier. Aucune version n'est jamais remplacée.
   const state = installState(s, def, checksumOf(def), origin.uid);
+  // Déjà présente à l'identique : rien n'est écrit, rien n'est jugé (l'aperçu ne la juge pas non plus).
+  if (state.install === 'identical') {
+    return carriesOrigin(origin) ? { record: s.methods.get(def.key, def.version), created: false } : s.methods.importDefinition(def);
+  }
   const checks = packChecks(s, pack, def);
   if (checks.blocking.length > 0) {
     throw new PosError('VALIDATION', 'Un modèle de document de cet espace n’a pas le contenu attendu par cette méthode : elle ne peut pas être importée.', checks.blocking);
@@ -363,9 +372,6 @@ function importPackInner(
   if (!carriesOrigin(origin)) {
     // Enveloppe 1 (ou enveloppe 2 sans origine) : l'écriture d'avant, par le noyau — le noyau refuse tout remplacement.
     return s.methods.importDefinition(def);
-  }
-  if (state.install === 'identical') {
-    return { record: s.methods.get(def.key, def.version), created: false };
   }
   return writeWithOrigin(s, def, origin, state.facts);
 }
