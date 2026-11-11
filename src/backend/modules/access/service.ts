@@ -516,6 +516,7 @@ const FULL_VIEW_WRITES: Readonly<Record<string, string>> = {
   'baselines.capture': 'prendre une référence',
   'projects.migrate': 'changer la méthode du projet',
   'projects.revertMigration': 'annuler le changement de méthode',
+  'projects.resolveLeftBehind': 'repasser un élément resté derrière le projet en « À compléter »',
 };
 
 export class AccessService {

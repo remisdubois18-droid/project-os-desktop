@@ -6,7 +6,10 @@
  * du tableau de bord (rangée par clé de méthode) est reprise pour la copie si aucun projet ne l'utilise encore (stu-T4-c).
  */
 import { useMemo, useState } from 'react';
-import type { MethodVersionSummary, MigrationPlan, Project } from '../../../core/contracts/entities';
+import type { LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, Project } from '../../../core/contracts/entities';
+import { diffMethods } from '../../../core/domain/method-diff';
+import { CHANGES, changeLines, limitNote, summaryLine } from '../../../core/studio/diff';
+import { formatDateFr } from '../../../core/domain/dates';
 import { TRAIT_LABELS } from '../../../core/domain/method-model';
 import { uiScopeSchema } from '../../../core/ui/layout';
 import { compareSemver } from '../../../core/domain/semver';
@@ -16,6 +19,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime }
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { usePrefs } from '../../shell/menu/usePreferences';
+import { ProjectsCompare } from './ProjectsCompare';
 
 const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> = {
   added: 'Nouveau champ',
@@ -26,6 +30,23 @@ const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> =
   became_computed: 'Devient calculé',
   formula_changed: 'Formule modifiée',
 };
+
+/** Mots des deux choix d'un élément resté derrière le projet (D-145) : aucun choix par défaut, aucun automatisme. */
+export const LEFT_BEHIND_WORDS = {
+  complete: 'À compléter',
+  notApplicable: (version: string) => `Non applicable : projet géré sous la version ${version}`,
+};
+
+/** Paramètre `resolutions` : seulement les choix qui portent sur un élément de la liste du plan. */
+export function resolutionsOf(choices: Readonly<Record<string, LeftBehindDecision>>, items: readonly LeftBehindItem[]): Record<string, LeftBehindDecision> {
+  return Object.fromEntries(items.flatMap((i) => (choices[i.key] ? [[i.key, choices[i.key]!] as const] : [])));
+}
+
+/** Une décision enregistrée, en mots : « Non applicable : projet géré sous la version 1.0.0 — validé par Marie le 11/11/2026 ». */
+export function recordWords(r: Pick<LeftBehindRecord, 'decision' | 'version' | 'decidedBy' | 'decidedAt'>): string {
+  const when = formatDateFr(r.decidedAt.slice(0, 10));
+  return r.decision === 'not_applicable' ? `${LEFT_BEHIND_WORDS.notApplicable(r.version)} — validé par ${r.decidedBy} le ${when}` : `${LEFT_BEHIND_WORDS.complete} — décidé par ${r.decidedBy} le ${when}`;
+}
 
 /** Clés qui descendent de `key` par copies successives, d'après la filiation des méthodes de l'espace. */
 export function descendantKeys(methods: readonly MethodVersionSummary[], key: string): Set<string> {
@@ -68,7 +89,20 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
       ? prefs.dashboard(project.methodKey)
       : null;
   const keyParam = switching ? { toKey: target.key } : {};
-  const plan = useQuery(() => call('projects.migrationPlan', { id: project.id, toVersion, ...keyParam }), [project.id, toVersion, target.key]);
+  // Éléments nouveaux restés derrière le projet (D-145) : un choix pour chacun ; le plan relit le blocage à chaque choix.
+  const [choices, setChoices] = useState<Record<string, LeftBehindDecision>>({});
+  const plan = useQuery(
+    () => call('projects.migrationPlan', { id: project.id, toVersion, ...keyParam, ...(Object.keys(choices).length > 0 ? { resolutions: choices } : {}) }),
+    [project.id, toVersion, target.key, JSON.stringify(choices)],
+  );
+  // Ce qui change entre les deux versions (SM-16, ARB-R-14) : calcul pur sur deux définitions déjà lisibles ; une lecture qui échoue ne bloque rien.
+  const changes = useQuery(
+    async () => {
+      const [before, after] = await Promise.all([call('methods.get', { key: project.methodKey, version: project.methodVersion }), call('methods.get', { key: target.key, version: toVersion })]);
+      return diffMethods(before.definition, after.definition);
+    },
+    [project.methodKey, project.methodVersion, target.key, toVersion],
+  );
   // Impact documentaire (demande D-3) : modèles publiés dont une correspondance casse dans la version cible. Après un
   // changement de méthode, les modèles de l'ancienne méthode ne servent plus à ce projet (limite, demande STU-5 b à SD).
   const documents = useQuery(
@@ -91,7 +125,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     setBusy(true);
     setError(null);
     try {
-      await call('projects.migrate', { id: project.id, rev: project.rev, toVersion, ...keyParam, stateMappings: effective, acceptDataLoss: acceptLoss });
+      await call('projects.migrate', { id: project.id, rev: project.rev, toVersion, ...keyParam, stateMappings: effective, acceptDataLoss: acceptLoss, ...(p?.leftBehind?.length ? { resolutions: resolutionsOf(choices, p.leftBehind) } : {}) });
       toast.success(switching ? `Projet passé à « ${target.name} » v${toVersion}` : `Projet migré vers la version ${toVersion}`);
       if (dashboardToCarry && prefs) {
         // Le passage est fait : un échec ici ne l'annule pas, il est seulement signalé.
@@ -140,7 +174,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
                 Le projet passe de la version <strong>{p.fromVersion}</strong> à la version <strong>{p.toVersion}</strong> ({plural(p.itemCount, 'élément', 'éléments')}).
               </>
             )}{' '}
-            Rien n’est modifié tant que vous ne confirmez pas ; un retour arrière reste possible tant que le projet n’a pas été modifié.
+            Rien n’est modifié tant que vous ne confirmez pas. L’état d’avant est gardé : tant que rien d’autre n’est fait dans le projet, vous pourrez revenir à la version {p.fromVersion}.
           </p>
           {switching && (
             <p className="banner banner-warning" role="note" data-migration="modeles">
@@ -161,6 +195,72 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
                 <li key={i}>{b}</li>
               ))}
             </ul>
+          )}
+          {changes.data && (
+            <section className="studio-changes" data-migration="ce-qui-change" aria-labelledby="migration-changes-title">
+              <h3 id="migration-changes-title">{CHANGES.title}</h3>
+              <p data-changes-summary>{summaryLine(changes.data)}</p>
+              {changeLines(changes.data).length > 0 && (
+                <details>
+                  <summary>{CHANGES.detail}</summary>
+                  <ul>
+                    {changeLines(changes.data).map((l, i) => (
+                      <li key={i}>{l}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {limitNote(changes.data) && <p className="muted small">{limitNote(changes.data)}</p>}
+            </section>
+          )}
+          {p.impacts && p.impacts.length > 0 && (
+            <section data-migration="impacts" aria-labelledby="migration-impacts-title">
+              <h3 id="migration-impacts-title">Ce qui change pour ce projet</h3>
+              <ul>
+                {p.impacts.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {p.toVerify && p.toVerify.length > 0 && (
+            <ul className="reasons" data-migration="a-verifier">
+              {p.toVerify.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          )}
+          {p.leftBehind && p.leftBehind.length > 0 && (
+            <section data-migration="restes-derriere" aria-labelledby="migration-left-title">
+              <h3 id="migration-left-title">Éléments nouveaux restés derrière le projet (à trancher un par un)</h3>
+              <p className="small muted">
+                « Non applicable » demande la validation du Responsable de projet : votre nom et la date sont gardés à l’historique du projet. Il pourra être repassé en « À compléter » ensuite, sur
+                la fiche du projet, par la même personne. Un élément « À compléter » devient attendu au prochain point ; rien n’est rouvert.
+              </p>
+              {p.leftBehind.map((item) => (
+                <fieldset key={item.key} className="migration-left-behind" data-left-behind={item.key}>
+                  <legend>{item.text}</legend>
+                  <label className="checkbox">
+                    <input
+                      type="radio"
+                      name={`left-${item.key}`}
+                      checked={choices[item.key] === 'complete'}
+                      onChange={() => setChoices((c) => ({ ...c, [item.key]: 'complete' }))}
+                    />{' '}
+                    {LEFT_BEHIND_WORDS.complete}
+                  </label>{' '}
+                  <label className="checkbox">
+                    <input
+                      type="radio"
+                      name={`left-${item.key}`}
+                      checked={choices[item.key] === 'not_applicable'}
+                      onChange={() => setChoices((c) => ({ ...c, [item.key]: 'not_applicable' }))}
+                    />{' '}
+                    {LEFT_BEHIND_WORDS.notApplicable(p.fromVersion)}
+                  </label>
+                </fieldset>
+              ))}
+            </section>
           )}
           {documents.data && documents.data.length > 0 && (
             <section data-migration="documents" aria-labelledby="migration-documents-title">
@@ -305,7 +405,9 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
   const versions = useQuery(() => call('methods.list', { includeDrafts: true }), [], (n) => n.some((x) => x.entityKind === 'method'));
   const migrations = useQuery(() => call('projects.migrations', { id: project.id }), [project.id], concerns);
   const trashed = useQuery(() => call('projects.list', { deleted: 'only' }), [], (n) => n.some((x) => x.entityKind === 'project'));
+  const resolutions = useQuery(() => call('projects.resolutions', { id: project.id }), [project.id, project.rev], concerns);
   const [target, setTarget] = useState<Target | null>(null);
+  const [comparing, setComparing] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const others = (versions.data ?? [])
     .filter((m) => m.key === project.methodKey && m.status === 'published' && m.version !== project.methodVersion)
@@ -321,6 +423,17 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
     .filter((m): m is MethodVersionSummary => m !== undefined)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const nameOf = (key: string) => (versions.data ?? []).find((m) => m.key === key)?.name ?? key;
+
+  /** « Repasser en À compléter » : la même personne reprend un « Non applicable » ; une ligne de plus, la première décision reste. */
+  const reopen = async (key: string) => {
+    setError(null);
+    try {
+      await call('projects.resolveLeftBehind', { id: project.id, rev: project.rev, key, decision: 'complete' });
+      toast.success('Élément repassé en « À compléter »');
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
 
   const revert = async (migrationId: string, from: string, fromName: string | null) => {
     const what = fromName ? `à « ${fromName} » v${from}` : `à la version ${from} de la méthode`;
@@ -341,6 +454,16 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
       <p>
         {methodName} <Badge>v{project.methodVersion}</Badge>
         {newer.length === 0 && <span className="muted small"> · aucune version plus récente publiée</span>}
+      </p>
+      {project.status === 'active' && newer.length > 0 && (
+        <p className="small muted" data-migration="reste-en-version">
+          Ce projet suit la version {project.methodVersion} de « {methodName} ». La version {newer[0]!.version} existe : rien ne change pour ce projet tant que vous ne changez pas de version.
+        </p>
+      )}
+      <p>
+        <Button size="sm" onClick={() => setComparing(true)}>
+          Comparer avec un autre projet…
+        </Button>
       </p>
       {project.status === 'active' && others.length > 0 && (
         <ul className="migration-targets">
@@ -393,6 +516,39 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           </ul>
         </>
       )}
+      {resolutions.data && resolutions.data.length > 0 && (
+        <section data-migration="tranches" aria-labelledby="migration-resolved-title">
+          <h3 id="migration-resolved-title">Éléments tranchés aux changements de version</h3>
+          <ul className="migration-history">
+            {resolutions.data
+              .filter((r) => r.active)
+              .map((r) => (
+                <li key={r.id} data-resolved={r.key}>
+                  <strong>{r.label}</strong> : {recordWords(r)}
+                  {r.decision === 'not_applicable' && project.status === 'active' && (
+                    <Button size="sm" variant="ghost" onClick={() => void reopen(r.key)}>
+                      Repasser en « À compléter »
+                    </Button>
+                  )}
+                </li>
+              ))}
+          </ul>
+          {resolutions.data.length > resolutions.data.filter((r) => r.active).length && (
+            <details>
+              <summary>Voir toutes les décisions, les premières comprises</summary>
+              <ul>
+                {resolutions.data.map((r) => (
+                  <li key={r.id}>
+                    {r.label} : {recordWords(r)}
+                    {r.active ? '' : ' (plus en vigueur)'}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
+      {comparing && <ProjectsCompare project={project} onClose={() => setComparing(false)} />}
       {target && (
         <MigrationDialog
           project={project}

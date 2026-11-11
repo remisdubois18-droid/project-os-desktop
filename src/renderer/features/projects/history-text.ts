@@ -20,6 +20,7 @@ export const ACTION_LABELS: Record<string, string> = {
   role_assigned: 'rôle de projet (attribution ou retrait)',
   migrated: 'migration de méthode',
   migration_reverted: 'annulation de migration',
+  left_behind_decided: 'élément resté derrière le projet tranché',
   'imports.reverted': 'annulation d’import',
   milestone_decided: 'décision de jalon',
   milestone_planned: 'planification de jalon',

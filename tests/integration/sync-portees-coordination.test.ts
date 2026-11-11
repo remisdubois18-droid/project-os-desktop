@@ -59,6 +59,7 @@ describe('portées des modules de la coordination', () => {
       items: byProject,
       proposals: byProject,
       project_migrations: byProject,
+      migration_resolutions: byProject,
       project_phases: byProject,
       milestone_decisions: byProject,
       project_baselines: byProject,
