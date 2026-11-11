@@ -169,6 +169,18 @@ validée reste validée, rien n’est rouvert, et l’élément devenu obligatoi
 le ‹date› ». Ce point ne passe qu’avec cet élément, ou par exception justifiée si le point la permet. Les méthodes sans règle et les projets
 existants ne changent pas.
 
+Quelques précisions de lecture :
+
+- Une règle peut lire le **titre** du projet (« Titre est renseigné ») ; elle le lit tel qu’il est au moment du calcul.
+- **« n’est pas »** sur une question **sans réponse** est **vrai** : « Fournisseur n’est pas Non » se vérifie tant que la question n’a pas reçu
+  de réponse. C’est la même lecture que celle des conditions de passage d’étape (une seule fonction d’évaluation). Pour exiger une réponse
+  donnée, utilisez « est » ; pour ne rien déclencher sans réponse, ajoutez « est renseigné » avec **et**.
+- Une valeur de nombre ou de case à cocher est enregistrée au type de la question ; une valeur d’un autre type est signalée sous la règle.
+- Un document ou une réunion **ajouté** par une règle après la décision de son point de contrôle est demandé au prochain point, comme un
+  élément devenu obligatoire. Une règle introduite par un **nouveau changement de version** de la méthode du projet compte à partir de
+  l’instant du changement de version.
+- La date « devenu obligatoire le » est le **jour local** (celui de votre poste), pas le jour UTC.
+
 ## Changements majeurs et références
 
 - Onglet **Références**, **Créer une référence…** : enregistre l’état du projet (dates, périmètre, jalons). Une
