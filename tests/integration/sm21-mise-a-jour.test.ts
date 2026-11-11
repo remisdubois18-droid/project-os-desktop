@@ -9,7 +9,7 @@
  *     normalement avec le registre habituel.
  * Postes simulés, jamais deux PC. Aucune importation d'écran ni de module qui importe React ou `api/client.ts`.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { configureTechLog, readTechLog } from '../../src/backend/app/tech-log';
@@ -200,3 +200,27 @@ describe('SM-21 (4) — migration forcée à échouer sur une copie de l’espac
     for (const morceau of ['échec forcé', 'essai_sm21', directory, env.root, 'Projet simple']) expect(readTechLog()).not.toContain(morceau);
   });
 });
+
+// ROUGE CONSTATÉ, POUR UN DÉFAUT DU CODE (Demande D2 de la fiche) : l'échec de la sauvegarde de sécurité est expliqué (VALIDATION), jamais INTERNAL, et aucun appel du journal technique n'existe dans backup/. Ne pas désactiver.
+describe('SM-21 (5) — (J) la sauvegarde de sécurité échouée avant une mise à jour écrit une ligne au journal technique', () => {
+  it('sauvegarde de sécurité impossible : ouverture refusée, base inchangée, une ligne au journal, sans titre, nom ni chemin', async () => {
+    const logDir = join(env.root, 'logs');
+    configureTechLog(logDir);
+    const { app, directory } = await copieAvantStudio('copie');
+    const avant = lireBase(directory);
+    // Un fichier tient la place du dossier « files/backup » : la sauvegarde de sécurité ne peut pas s'y écrire (ENOTDIR).
+    mkdirSync(join(directory, 'files'), { recursive: true });
+    writeFileSync(join(directory, 'files', 'backup'), 'obstacle');
+    const refus = await app.invoke('workspace.open', { directory });
+    expect(refus.ok).toBe(false);
+    expect((refus as { error?: { code?: string } }).error?.code).toBe('VALIDATION'); // expliqué, non INTERNAL
+    app.dispose();
+    const apres = lireBase(directory);
+    expect(apres.migrations).toEqual(avant.migrations); // aucune migration : la sauvegarde précède, son échec arrête tout
+    expect(apres.lignes).toEqual(avant.lignes);
+    const lignes = readTechLog().trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(lignes.filter((l) => /BACKUP/.test(String(l.code)) || l.method === 'workspace.open'), 'ligne (J) de la sauvegarde de sécurité échouée').toHaveLength(1);
+    for (const morceau of ['obstacle', 'Projet simple', directory, env.root]) expect(readTechLog()).not.toContain(morceau);
+  });
+});
+
