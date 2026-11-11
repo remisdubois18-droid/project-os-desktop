@@ -2,9 +2,11 @@
  * Documents attendus d'une méthode (SM-17, UC-20, UC-22 ; D-139 Q-FOURNI, ARB-I-09) : fonctions pures, sans React ni client d'API.
  * Les obligations se **calculent** depuis le modèle interprété et les éléments du projet ; rien n'en est stocké (ARB-R-05).
  */
-import type { CheckResult, Item } from '../contracts/entities';
-import type { MethodDefinition } from '../contracts/method';
-import type { Deliverable, ExpectedMeeting } from '../contracts/method-v2';
+import type { CheckResult, FieldValues, Item, MilestoneDecisionKind } from '../contracts/entities';
+import type { FieldDef, MethodDefinition } from '../contracts/method';
+import type { ConditionalRule, Deliverable, ExpectedMeeting, MethodRuleCondition, PointState } from '../contracts/method-v2';
+import { evaluateCondition } from './conditions';
+import { formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findWorkflow } from './method-model';
 import type { MethodModel } from './method-reader';
 import { setCheckCoverage } from './phases';
@@ -17,10 +19,21 @@ export interface Checkpoint {
   pointId: string | null;
 }
 
+/** Ce que les règles de la méthode changent à une obligation (SM-22) ; absent quand aucune règle ne la vise. */
+export interface ObligationRule {
+  requiredBy: RuleCause[];
+  optionalBy: RuleCause[];
+  since: string | null;
+  /** Née après coup : son point de contrôle d'origine était déjà décidé quand elle est devenue obligatoire (Q-RETROACTIF). */
+  late: boolean;
+  contradiction: boolean;
+}
+
 export interface DeliverableObligation {
   deliverable: Deliverable;
   required: boolean;
   checkpoint: Checkpoint;
+  rule?: ObligationRule | undefined;
   /** Libellé de la catégorie, `null` sans catégorie. */
   categoryLabel: string | null;
 }
@@ -50,12 +63,16 @@ function checkpointOf(model: MethodModel, d: { phase: string | null; point?: str
   return step.exit || step.points.length > 0 ? { kind: 'exit', phaseKey: step.key, pointId: null } : { kind: 'reminder', phaseKey: step.key, pointId: null };
 }
 
-/** Documents attendus qui s'appliquent d'office, avec leur point de contrôle. Une méthode du format 1 n'en a aucun. */
-export function deliverableObligations(model: MethodModel): DeliverableObligation[] {
+/** Documents attendus qui s'appliquent, avec leur point de contrôle. Une méthode du format 1 n'en a aucun. Les règles de la méthode (SM-22), si on les donne, ajoutent, retirent et changent l'obligation. */
+export function deliverableObligations(model: MethodModel, rules?: RuleResolution): DeliverableObligation[] {
   const categories = new Map(model.deliverableCategories.map((c) => [c.id, c.label]));
-  return model.deliverables
-    .filter((d) => d.appliesByDefault !== false)
-    .map((d) => ({ deliverable: d, required: d.obligation === 'required', checkpoint: checkpointOf(model, d), categoryLabel: (d.category && categories.get(d.category)) || null }));
+  const out: DeliverableObligation[] = [];
+  for (const d of model.deliverables) {
+    const effective = effectiveObligation(model, rules, 'deliverable', d, d.obligation === 'required');
+    if (!effective) continue;
+    out.push({ deliverable: d, required: effective.required, checkpoint: effective.checkpoint, categoryLabel: (d.category && categories.get(d.category)) || null, ...(effective.rule ? { rule: effective.rule } : {}) });
+  }
+  return out;
 }
 
 /**
@@ -69,7 +86,7 @@ export function providesDeliverable(def: MethodDefinition, deliverable: Delivera
 const isCarrier = (d: Deliverable, item: Item): boolean => !item.deletedAt && item.methodElement === d.id && item.typeKey === d.typeKey;
 
 /** État de chaque document attendu : un seul parcours des éléments, quel que soit le nombre de documents. */
-export function deliverableStatuses(model: MethodModel, items: readonly Item[]): DeliverableStatus[] {
+export function deliverableStatuses(model: MethodModel, items: readonly Item[], rules?: RuleResolution): DeliverableStatus[] {
   const byDocument = new Map<string, Item[]>();
   for (const item of items) {
     if (!item.methodElement || item.deletedAt) continue;
@@ -77,7 +94,7 @@ export function deliverableStatuses(model: MethodModel, items: readonly Item[]):
     if (list) list.push(item);
     else byDocument.set(item.methodElement, [item]);
   }
-  return deliverableObligations(model).map((obligation) => {
+  return deliverableObligations(model, rules).map((obligation) => {
     const carriers = (byDocument.get(obligation.deliverable.id) ?? []).filter((i) => isCarrier(obligation.deliverable, i));
     const provided = carriers.filter((i) => providesDeliverable(model.definition, obligation.deliverable, i));
     const open = carriers.filter((i) => findState(findWorkflow(model.definition, i.typeKey), i.state)?.category !== 'cancelled');
@@ -104,7 +121,7 @@ export function statusesAt<S extends { obligation: { checkpoint: Checkpoint } }>
 export function deliverablesCheck(statuses: readonly DeliverableStatus[]): CheckResult | null {
   const required = statuses.filter((s) => s.obligation.required);
   if (required.length === 0) return null;
-  const missing = required.filter((s) => !s.provided).map((s) => `« ${s.obligation.deliverable.label} »`);
+  const missing = required.filter((s) => !s.provided).map((s) => `« ${s.obligation.deliverable.label} »${lateWords(s.obligation.rule, 'manquant', 'devenu')}`);
   const provided = required.length - missing.length;
   const result: CheckResult = {
     message: DELIVERABLES_CHECK_MESSAGE,
@@ -128,6 +145,7 @@ export interface MeetingObligation {
   meeting: ExpectedMeeting;
   required: boolean;
   checkpoint: Checkpoint;
+  rule?: ObligationRule | undefined;
 }
 
 export interface MeetingStatus {
@@ -142,11 +160,15 @@ export interface MeetingStatus {
 
 export const MEETINGS_CHECK_MESSAGE = 'Réunions obligatoires tenues';
 
-/** Réunions attendues qui s'appliquent d'office, avec leur point de contrôle (le même que celui d'un document). Une méthode du format 1 n'en a aucune. */
-export function meetingObligations(model: MethodModel): MeetingObligation[] {
-  return model.expectedMeetings
-    .filter((m) => m.appliesByDefault !== false)
-    .map((m) => ({ meeting: m, required: m.obligation === 'required', checkpoint: checkpointOf(model, m) }));
+/** Réunions attendues qui s'appliquent, avec leur point de contrôle (le même que celui d'un document). Une méthode du format 1 n'en a aucune. Les règles de la méthode (SM-22) jouent comme pour les documents. */
+export function meetingObligations(model: MethodModel, rules?: RuleResolution): MeetingObligation[] {
+  const out: MeetingObligation[] = [];
+  for (const m of model.expectedMeetings) {
+    const effective = effectiveObligation(model, rules, 'meeting', m, m.obligation === 'required');
+    if (!effective) continue;
+    out.push({ meeting: m, required: effective.required, checkpoint: effective.checkpoint, ...(effective.rule ? { rule: effective.rule } : {}) });
+  }
+  return out;
 }
 
 const isMeetingCarrier = (def: MethodDefinition, m: ExpectedMeeting, item: Item): boolean =>
@@ -162,7 +184,7 @@ export function heldMeeting(def: MethodDefinition, meeting: ExpectedMeeting, ite
 }
 
 /** État de chaque réunion attendue : un seul parcours des éléments, quel que soit le nombre de réunions. */
-export function meetingStatuses(model: MethodModel, items: readonly Item[]): MeetingStatus[] {
+export function meetingStatuses(model: MethodModel, items: readonly Item[], rules?: RuleResolution): MeetingStatus[] {
   const byElement = new Map<string, Item[]>();
   for (const item of items) {
     if (!item.methodElement || item.deletedAt) continue;
@@ -170,7 +192,7 @@ export function meetingStatuses(model: MethodModel, items: readonly Item[]): Mee
     if (list) list.push(item);
     else byElement.set(item.methodElement, [item]);
   }
-  return meetingObligations(model).map((obligation) => {
+  return meetingObligations(model, rules).map((obligation) => {
     const carriers = (byElement.get(obligation.meeting.id) ?? []).filter((i) => isMeetingCarrier(model.definition, obligation.meeting, i));
     const held = carriers.filter((i) => heldMeeting(model.definition, obligation.meeting, i));
     const open = carriers.filter((i) => findState(findWorkflow(model.definition, i.typeKey), i.state)?.category !== 'cancelled');
@@ -186,7 +208,7 @@ export function meetingStatuses(model: MethodModel, items: readonly Item[]): Mee
 export function meetingsCheck(statuses: readonly MeetingStatus[]): CheckResult | null {
   const required = statuses.filter((s) => s.obligation.required);
   if (required.length === 0) return null;
-  const missing = required.filter((s) => !s.held).map((s) => `« ${s.obligation.meeting.label} »`);
+  const missing = required.filter((s) => !s.held).map((s) => `« ${s.obligation.meeting.label} »${lateWords(s.obligation.rule, 'manquante', 'devenue')}`);
   const held = required.length - missing.length;
   const result: CheckResult = {
     message: MEETINGS_CHECK_MESSAGE,
@@ -202,4 +224,469 @@ export function meetingsCheck(statuses: readonly MeetingStatus[]): CheckResult |
     docs: required.map((s) => ({ matchingIds: s.heldIds })),
   });
   return result;
+}
+
+/* ------------------------------------------------------------------ Règles de la méthode (SM-22) */
+
+/** Décision enregistrée d'une sortie ou d'un point (seuls ces membres sont lus). La plus récente d'abord. */
+export interface RuleDecisionLike {
+  phaseKey: string | null;
+  pointKey?: string | null | undefined;
+  kind: MilestoneDecisionKind;
+  decidedAt: string;
+}
+/** Une valeur de question du projet changée à une date (événement d'historique `fields.<clé>`), du plus ancien au plus récent. */
+export interface RuleFieldChange {
+  at: string;
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+export interface RuleVersionChange {
+  at: string;
+  previous: MethodModel | null;
+}
+export interface UnevaluableRule {
+  ruleId: string;
+  label: string;
+  reason: string;
+}
+/** Tout ce qu'une règle de la méthode peut lire : réponses, décisions enregistrées de points. Rien d'autre (ARB-I-07). */
+export interface RuleContext {
+  fieldDefs: readonly FieldDef[];
+  fields: FieldValues;
+  decisions: readonly RuleDecisionLike[];
+  /** Étape courante du projet ; `null` : projet sans étape courante (clôture). */
+  currentPhaseKey: string | null;
+  /** Dates connues seulement si l'historique des réponses est donné avec la création du projet ; sinon aucune date n'est affichée. */
+  createdAt?: string | undefined;
+  fieldChanges?: readonly RuleFieldChange[] | undefined;
+  /** Quand chaque étape passée a été quittée (pour une étape sans sortie ni point, qui n'a aucune décision). */
+  phasePassedAt?: Readonly<Record<string, string>> | undefined;
+  /** Titre du projet : lu par une condition sur « title ». Absent : une règle qui le lit est impossible à évaluer (aucun effet). */
+  title?: string | undefined;
+  /**
+   * Changements de version de la méthode du projet, du plus ancien au plus récent : `previous` est le modèle d'avant le changement
+   * (`null` : introuvable). Une règle ou un élément visé absent de la version précédente est né à cet instant (Q-RETROACTIF).
+   */
+  versionChanges?: readonly RuleVersionChange[] | undefined;
+  /** Appelé pour chaque règle impossible à évaluer (la règle n'a alors aucun effet). */
+  onUnevaluable?: ((u: UnevaluableRule) => void) | undefined;
+}
+export type RuleTargetKind = 'deliverable' | 'meeting' | 'projectField' | 'point';
+export interface RuleCause {
+  ruleId: string;
+  label: string;
+}
+/** Effet cumulé des règles de la méthode sur un élément visé. */
+export interface TargetResolution {
+  /** `false` : retiré par une règle ; `true` : ajouté par une règle ; `null` : aucune règle d'ajout ni de retrait. */
+  applies: boolean | null;
+  /** `true` : rendu obligatoire ; `false` : rendu facultatif ; `null` : inchangé. « Obligatoire » l'emporte sur « facultatif ». */
+  required: boolean | null;
+  /** Depuis quand l'effet « obligatoire » s'applique (date ISO) ; `null` : inconnue. */
+  since: string | null;
+  /** Depuis quand l'effet « est ajouté » s'applique (date ISO) ; `null` : inconnue ou pas d'ajout. */
+  appliesSince: string | null;
+  requiredBy: RuleCause[];
+  optionalBy: RuleCause[];
+  /** Une règle le rend obligatoire et une autre facultatif (ou ajouté et retiré). */
+  contradiction: boolean;
+}
+export interface RuleResolution {
+  of(kind: RuleTargetKind, id: string): TargetResolution | null;
+  /** Un point s'applique-t-il ? (`base` : réglage de la méthode.) */
+  pointApplies(pointId: string, base: boolean): boolean;
+  unevaluable: UnevaluableRule[];
+  contradictions: { kind: RuleTargetKind; id: string; text: string }[];
+  /** Prochain point de contrôle de l'étape courante pour une obligation née après coup. */
+  nextCheckpoint(model: MethodModel): Checkpoint;
+  /** Date de la décision qui a satisfait un point de contrôle ; `null` si pas encore décidé. */
+  decidedAt(c: Checkpoint): string | null;
+}
+
+
+/* ---- Évaluation des règles (SM-22) : pure, en lecture seule, calculée à chaque lecture ; rien n'en est stocké. */
+
+const SATISFYING: ReadonlySet<MilestoneDecisionKind> = new Set(['approved', 'approved_with_reserves', 'derogation']);
+/** « Accordé » vaut « validé » et « validé avec réserves » (plan SM-22 : « est accordé »). */
+const STATE_OF: Record<MilestoneDecisionKind, PointState> = { approved: 'approved', approved_with_reserves: 'approved', rejected: 'refused', derogation: 'derogated' };
+
+/** Champs et points lus par une condition de règle (un seul parcours, partagé par l'évaluation, l'éditeur et les contrôles). */
+export function conditionReads(cond: MethodRuleCondition): { fields: string[]; points: string[] } {
+  const fields = new Set<string>();
+  const points = new Set<string>();
+  const walk = (c: MethodRuleCondition): void => {
+    switch (c.op) {
+      case 'all':
+      case 'any':
+        c.conditions.forEach(walk);
+        return;
+      case 'not':
+        walk(c.condition);
+        return;
+      case 'point':
+        points.add(c.point);
+        return;
+      default:
+        fields.add(c.field);
+        if ('otherField' in c) fields.add(c.otherField);
+    }
+  };
+  walk(cond);
+  return { fields: [...fields], points: [...points] };
+}
+
+class Unevaluable extends Error {}
+
+interface PointInfo {
+  id: string;
+  phaseKey: string | null;
+  kind: 'point' | 'exit' | 'closure';
+  label: string | null;
+}
+interface PointIndex {
+  byId: Map<string, PointInfo>;
+  exitOfPhase: Map<string, string>;
+  closureId: string | null;
+}
+const indexes = new WeakMap<MethodModel, PointIndex>();
+function pointIndex(model: MethodModel): PointIndex {
+  const cached = indexes.get(model);
+  if (cached) return cached;
+  const byId = new Map<string, PointInfo>();
+  const exitOfPhase = new Map<string, string>();
+  for (const phase of model.phases) {
+    if (phase.exit?.id) {
+      byId.set(phase.exit.id, { id: phase.exit.id, phaseKey: phase.key, kind: 'exit', label: phase.exit.label });
+      exitOfPhase.set(phase.key, phase.exit.id);
+    }
+    for (const p of phase.points) if (p.id) byId.set(p.id, { id: p.id, phaseKey: phase.key, kind: 'point', label: p.label });
+  }
+  const closureId = model.closure?.id ?? null;
+  if (closureId) byId.set(closureId, { id: closureId, phaseKey: null, kind: 'closure', label: model.closure?.label ?? null });
+  const index = { byId, exitOfPhase, closureId };
+  indexes.set(model, index);
+  return index;
+}
+
+/** Clé du point qu'une décision enregistrée concerne : le point d'étape, sinon la sortie de l'étape, sinon la clôture. */
+function decisionKey(d: RuleDecisionLike, index: PointIndex): string | null {
+  if (d.pointKey) return d.pointKey;
+  return d.phaseKey === null ? index.closureId : (index.exitOfPhase.get(d.phaseKey) ?? null);
+}
+
+type States = ReadonlyMap<string, PointState>;
+interface Snapshot {
+  at: string;
+  fields: FieldValues;
+  states: States;
+}
+
+function latestStates(decisions: readonly RuleDecisionLike[], index: PointIndex): Map<string, PointState> {
+  const out = new Map<string, PointState>();
+  for (const d of decisions) {
+    const key = decisionKey(d, index);
+    if (key !== null && !out.has(key)) out.set(key, STATE_OF[d.kind]);
+  }
+  return out;
+}
+
+const fieldKey = (name: string): string => (name.startsWith('fields.') ? name.slice(7) : name);
+const day = (at: string): string => at.slice(0, 10);
+
+/** L'historique du projet, du plus ancien au plus récent : la création, puis chaque réponse changée et chaque décision. `null` : dates inconnues. */
+function buildTimeline(ctx: RuleContext, index: PointIndex): Snapshot[] | null {
+  if (!ctx.createdAt || !ctx.fieldChanges) return null;
+  const changes = ctx.fieldChanges;
+  const initial: Record<string, unknown> = { ...ctx.fields };
+  for (let i = changes.length - 1; i >= 0; i--) {
+    const c = changes[i]!;
+    if (c.before === undefined || c.before === null) delete initial[fieldKey(c.field)];
+    else initial[fieldKey(c.field)] = c.before;
+  }
+  type Event = { at: string; change?: RuleFieldChange; decision?: RuleDecisionLike };
+  const events: Event[] = [
+    ...changes.map((change) => ({ at: change.at, change })),
+    ...[...ctx.decisions].reverse().map((decision) => ({ at: decision.decidedAt, decision })),
+  ];
+  events.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  const out: Snapshot[] = [{ at: ctx.createdAt, fields: initial as FieldValues, states: new Map() }];
+  let fields = initial;
+  let states = new Map<string, PointState>();
+  for (const e of events) {
+    if (e.change) {
+      fields = { ...fields };
+      if (e.change.after === undefined || e.change.after === null) delete fields[fieldKey(e.change.field)];
+      else fields[fieldKey(e.change.field)] = e.change.after;
+    }
+    if (e.decision) {
+      const key = decisionKey(e.decision, index);
+      if (key !== null) states = new Map(states).set(key, STATE_OF[e.decision.kind]);
+    }
+    out.push({ at: e.at, fields: fields as FieldValues, states });
+  }
+  return out;
+}
+
+interface RuleEnv {
+  defs: Map<string, FieldDef>;
+  index: PointIndex;
+  title: string | undefined;
+}
+
+/** Valeur d'une réponse selon le type de la question : « 5000 » pour un nombre, « true » pour une case ; sinon inchangée (ruleProblems le signale). */
+export function coerceAnswer(def: FieldDef | undefined, value: unknown): unknown {
+  if (!def || typeof value !== 'string') return value;
+  if (def.type === 'number') return value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : value;
+  if (def.type === 'boolean') return value === 'true' ? true : value === 'false' ? false : value;
+  return value;
+}
+/** Une condition simple dont la valeur est rendue au type de la question. */
+function coerceLeaf(cond: MethodRuleCondition, defs: ReadonlyMap<string, FieldDef>): MethodRuleCondition {
+  if ('value' in cond && 'field' in cond && cond.op !== 'at_least') return { ...cond, value: coerceAnswer(defs.get(cond.field), cond.value) } as MethodRuleCondition;
+  if (cond.op === 'in') return { ...cond, values: cond.values.map((v) => coerceAnswer(defs.get(cond.field), v)) } as MethodRuleCondition;
+  return cond;
+}
+
+/** Une condition de règle sur un état du projet. Lève `Unevaluable` quand elle ne peut pas se juger (question ou point disparus, choix absent). */
+function holds(cond: MethodRuleCondition, at: { fields: FieldValues; states: States }, env: RuleEnv): boolean {
+  switch (cond.op) {
+    case 'all':
+      return cond.conditions.every((c) => holds(c, at, env));
+    case 'any':
+      return cond.conditions.some((c) => holds(c, at, env));
+    case 'not':
+      return !holds(cond.condition, at, env);
+    case 'point': {
+      if (!env.index.byId.has(cond.point)) throw new Unevaluable('Le point lu par cette règle de la méthode n’existe plus.');
+      return (at.states.get(cond.point) ?? 'undecided') === cond.is;
+    }
+    case 'at_least': {
+      const def = env.defs.get(cond.field);
+      if (!def) throw new Unevaluable(`La question « ${cond.field} » n’existe plus dans la méthode.`);
+      const options = def.type === 'enum' ? (def.options ?? []) : [];
+      const wanted = options.findIndex((o) => o.key === cond.value);
+      if (wanted < 0) throw new Unevaluable(`« ${def.label} » n’a pas de choix « ${cond.value} ».`);
+      const value = at.fields[cond.field];
+      const rank = typeof value === 'string' ? options.findIndex((o) => o.key === value) : -1;
+      return rank >= wanted;
+    }
+    default: {
+      for (const field of conditionReads(cond).fields) {
+        if (field === 'title') {
+          if (env.title === undefined) throw new Unevaluable('Le titre du projet n’est pas connu : la règle de la méthode qui le lit ne peut pas être évaluée.');
+        } else if (!env.defs.has(field)) throw new Unevaluable(`La question « ${field} » n’existe plus dans la méthode.`);
+      }
+      return evaluateCondition(coerceLeaf(cond, env.defs) as never, { title: env.title ?? '', state: null, fields: at.fields, category: null }).ok;
+    }
+  }
+}
+
+const KIND_LABEL = (model: MethodModel, def: readonly FieldDef[], kind: RuleTargetKind, id: string): string => {
+  if (kind === 'deliverable') return model.deliverables.find((d) => d.id === id)?.label ?? id;
+  if (kind === 'meeting') return model.expectedMeetings.find((m) => m.id === id)?.label ?? id;
+  if (kind === 'projectField') return def.find((f) => f.key === id)?.label ?? id;
+  return pointIndex(model).byId.get(id)?.label ?? id;
+};
+
+/** Phrase de contradiction (ARB-I-25) : « obligatoire » l'emporte ; pour « ajouté » contre « retiré », [P] « ajouté » l'emporte. */
+export function contradictionText(ruleLabels: readonly string[], targetLabel: string, winner: 'required' | 'include'): string {
+  const names = ruleLabels.map((l) => `« ${l} »`);
+  const joined = names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : (names[0] ?? '');
+  return `Les règles de la méthode ${joined} se contredisent pour « ${targetLabel} » : « ${winner === 'required' ? 'obligatoire' : 'est ajouté'} » l’emporte.`;
+}
+
+interface Accumulator {
+  requiredBy: RuleCause[];
+  optionalBy: RuleCause[];
+  includeBy: RuleCause[];
+  excludeBy: RuleCause[];
+  sinces: (string | null)[];
+  includeSinces: (string | null)[];
+}
+
+/**
+ * Ce que plusieurs règles de la méthode font ensemble à un même élément (ARB-I-25) : « obligatoire » l'emporte sur « facultatif » ;
+ * [P] « ajouté » l'emporte sur « retiré », et un élément rendu obligatoire par une règle n'est jamais retiré par une autre.
+ * Partagé par l'évaluation et par l'éditeur, qui annonce les contradictions possibles.
+ */
+export function foldEffects(a: Pick<Accumulator, 'requiredBy' | 'optionalBy' | 'includeBy' | 'excludeBy'>): { required: boolean | null; applies: boolean | null; requiredConflict: boolean; contradiction: boolean } {
+  const required = a.requiredBy.length > 0 ? true : a.optionalBy.length > 0 ? false : null;
+  const applies = a.includeBy.length > 0 ? true : a.excludeBy.length > 0 && a.requiredBy.length === 0 ? false : null;
+  const requiredConflict = a.requiredBy.length > 0 && (a.optionalBy.length > 0 || a.excludeBy.length > 0);
+  const includeConflict = a.includeBy.length > 0 && a.excludeBy.length > 0;
+  return { required, applies, requiredConflict, contradiction: requiredConflict || includeConflict };
+}
+
+/** La règle et l'élément qu'elle vise existaient-ils dans cette version de la méthode ? */
+function existedIn(model: MethodModel, rule: ConditionalRule, target: { kind: RuleTargetKind; id: string }): boolean {
+  if (!model.conditionalRules.some((r) => r.id === rule.id)) return false;
+  if (target.kind === 'deliverable') return model.deliverables.some((d) => d.id === target.id);
+  if (target.kind === 'meeting') return model.expectedMeetings.some((m) => m.id === target.id);
+  if (target.kind === 'projectField') return model.definition.projectFields.some((f) => f.key === target.id);
+  return pointIndex(model).byId.has(target.id);
+}
+
+/** Résout les règles de la méthode sur l'état courant du projet. Pure, en lecture : n'écrit rien (critère 4). */
+export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResolution {
+  const index = pointIndex(model);
+  const env: RuleEnv = { defs: new Map(ctx.fieldDefs.map((f) => [f.key, f])), index, title: ctx.title };
+  const states = latestStates(ctx.decisions, index);
+  const now = { fields: ctx.fields, states };
+  const unevaluable: UnevaluableRule[] = [];
+  const acc = new Map<string, Accumulator>();
+  let timeline: Snapshot[] | null | undefined;
+
+  // Un point lu par une condition n'est jamais visé (ARB-I-07) : défense en profondeur si un fichier le porte quand même (aucune cascade).
+  const readPoints = new Set(model.conditionalRules.flatMap((r) => conditionReads(r.when).points));
+
+  /** Depuis quand la condition est vraie sans interruption ; `null` : inconnu. */
+  const sinceOf = (rule: ConditionalRule): string | null => {
+    if (timeline === undefined) timeline = buildTimeline(ctx, index);
+    if (!timeline) return null;
+    try {
+      let at: string | null = null;
+      for (let i = timeline.length - 1; i >= 0; i--) {
+        if (!holds(rule.when, timeline[i]!, env)) break;
+        at = timeline[i]!.at;
+      }
+      // Historique et état courant ne se recoupent pas : on ne devine pas une date.
+      return at !== null && holds(rule.when, timeline.at(-1)!, env) ? at : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /** Instant où la règle ou l'élément visé est apparu par un changement de version de la méthode du projet ; `null` : présent depuis toujours. */
+  const introducedAt = (rule: ConditionalRule, target: { kind: RuleTargetKind; id: string }): string | null => {
+    const changes = ctx.versionChanges ?? [];
+    for (let i = changes.length - 1; i >= 0; i--) {
+      const previous = changes[i]!.previous;
+      if (previous === null || !existedIn(previous, rule, target)) return changes[i]!.at;
+    }
+    return null;
+  };
+  /** La date la plus récente entre l'historique des réponses et l'apparition par changement de version. */
+  const later = (a: string | null, b: string | null): string | null => (a === null ? b : b === null ? a : a > b ? a : b);
+
+  for (const rule of model.conditionalRules) {
+    let fires: boolean;
+    try {
+      fires = holds(rule.when, now, env);
+    } catch (e) {
+      if (!(e instanceof Unevaluable)) throw e;
+      const u: UnevaluableRule = { ruleId: rule.id, label: rule.label ?? 'sans nom', reason: e.message };
+      unevaluable.push(u);
+      ctx.onUnevaluable?.(u);
+      continue;
+    }
+    if (!fires) continue;
+    const cause: RuleCause = { ruleId: rule.id, label: rule.label ?? 'sans nom' };
+    let since: string | null | undefined;
+    for (const effect of rule.then) {
+      const { kind, id } = effect.target;
+      if (kind === 'point' && readPoints.has(id)) continue;
+      const key = `${kind}:${id}`;
+      let a = acc.get(key);
+      if (!a) acc.set(key, (a = { requiredBy: [], optionalBy: [], includeBy: [], excludeBy: [], sinces: [], includeSinces: [] }));
+      if (effect.do === 'require' || effect.do === 'include') {
+        since ??= sinceOf(rule);
+        const born = later(since, introducedAt(rule, effect.target));
+        if (effect.do === 'require') {
+          a.requiredBy.push(cause);
+          a.sinces.push(born);
+        } else {
+          a.includeBy.push(cause);
+          a.includeSinces.push(born);
+        }
+      } else if (effect.do === 'make_optional') a.optionalBy.push(cause);
+      else a.excludeBy.push(cause);
+    }
+  }
+
+  const resolved = new Map<string, TargetResolution>();
+  const contradictions: RuleResolution['contradictions'] = [];
+  for (const [key, a] of acc) {
+    const [kind, ...rest] = key.split(':') as [RuleTargetKind, ...string[]];
+    const id = rest.join(':');
+    const { required, applies, requiredConflict, contradiction } = foldEffects(a);
+    const earliest = (list: (string | null)[]): string | null => (list.length === 0 || list.some((s) => s === null) ? null : list.reduce((min, s) => (s! < min! ? s : min))!);
+    const since = earliest(a.sinces);
+    const appliesSince = earliest(a.includeSinces);
+    resolved.set(key, { applies, required, since, appliesSince, requiredBy: a.requiredBy, optionalBy: a.optionalBy, contradiction });
+    if (contradiction) {
+      const involved = new Set([...a.requiredBy, ...a.optionalBy, ...a.includeBy, ...a.excludeBy].map((c) => c.ruleId));
+      const names = model.conditionalRules.filter((r) => involved.has(r.id)).map((r) => r.label ?? 'sans nom');
+      contradictions.push({ kind, id, text: contradictionText(names, KIND_LABEL(model, ctx.fieldDefs, kind, id), requiredConflict ? 'required' : 'include') });
+    }
+  }
+
+  const decidedAt = (c: Checkpoint): string | null => {
+    if (c.kind === 'closure') return null;
+    if (c.kind === 'reminder') return (c.phaseKey && ctx.phasePassedAt?.[c.phaseKey]) || null;
+    const d = ctx.decisions.find((x) => SATISFYING.has(x.kind) && (c.kind === 'point' ? x.pointKey === c.pointId : x.phaseKey === c.phaseKey && !x.pointKey));
+    return d?.decidedAt ?? null;
+  };
+
+  const pointApplies = (pointId: string, base: boolean): boolean => resolved.get(`point:${pointId}`)?.applies ?? base;
+
+  return {
+    of: (kind, id) => resolved.get(`${kind}:${id}`) ?? null,
+    pointApplies,
+    unevaluable,
+    contradictions,
+    decidedAt,
+    nextCheckpoint(m) {
+      const step = m.phases.find((p) => p.key === ctx.currentPhaseKey);
+      if (!step) return { kind: 'closure', phaseKey: null, pointId: null };
+      for (const p of step.points) {
+        const satisfied = p.id !== null && (states.get(p.id) === 'approved' || states.get(p.id) === 'derogated');
+        if (p.id !== null && p.level === 'required' && pointApplies(p.id, p.appliesByDefault) && !satisfied) return { kind: 'point', phaseKey: step.key, pointId: p.id };
+      }
+      return step.exit || step.points.length > 0 ? { kind: 'exit', phaseKey: step.key, pointId: null } : { kind: 'closure', phaseKey: null, pointId: null };
+    },
+  };
+}
+
+/** Obligation effective d'un document ou d'une réunion attendus : la méthode, puis les règles ; `null` : l'élément ne s'applique pas. */
+function effectiveObligation(
+  model: MethodModel,
+  rules: RuleResolution | undefined,
+  kind: 'deliverable' | 'meeting',
+  element: { id: string; phase: string | null; point?: string | undefined; appliesByDefault?: boolean | undefined },
+  baseRequired: boolean,
+): { required: boolean; checkpoint: Checkpoint; rule?: ObligationRule } | null {
+  const baseApplies = element.appliesByDefault !== false;
+  const res = rules?.of(kind, element.id) ?? null;
+  const applies = res?.applies ?? baseApplies;
+  if (!applies) return null;
+  const required = res?.required ?? baseRequired;
+  let checkpoint = checkpointOf(model, element);
+  if (!rules || !res) return { required, checkpoint };
+  // Née après coup (Q-RETROACTIF) : elle devient obligatoire ALORS que son point de contrôle d'origine était déjà décidé. Le passé est gardé,
+  // rien n'est rouvert ; elle s'ajoute au prochain point.
+  let late = false;
+  // Obligatoire par une règle qui la rend obligatoire, ou parce qu'une règle ajoute un élément obligatoire qui ne s'appliquait pas d'office.
+  const byRequire = res.required === true && !(baseApplies && baseRequired);
+  const byInclude = res.applies === true && !baseApplies && required;
+  let since: string | null = res.since;
+  if (byInclude) since = byRequire && res.since !== null && res.appliesSince !== null ? (res.since > res.appliesSince ? res.since : res.appliesSince) : res.appliesSince;
+  if ((byRequire || byInclude) && since !== null) {
+    const decided = rules.decidedAt(checkpoint);
+    if (decided !== null && decided < since) {
+      checkpoint = rules.nextCheckpoint(model);
+      late = true;
+    }
+  }
+  return { required, checkpoint, rule: { requiredBy: res.requiredBy, optionalBy: res.optionalBy, since, late, contradiction: res.contradiction } };
+}
+
+/** « (manquant, devenu obligatoire le ‹date›) » pour une obligation née après coup ; rien sinon. */
+function lateWords(rule: ObligationRule | undefined, missing: string, became: string): string {
+  if (!rule?.late || !rule.since) return '';
+  const when = new Date(rule.since);
+  // Le jour local de la personne (et non le jour UTC de l'instant).
+  const dayText = Number.isNaN(when.getTime()) ? rule.since.slice(0, 10) : toIsoDate(when);
+  return isIsoDate(dayText) ? ` (${missing}, ${became} obligatoire le ${formatDateFr(dayText)})` : '';
 }

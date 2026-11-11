@@ -40,6 +40,7 @@ import { TypesEditor } from './TypesEditor';
 import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
 import { ADD_STEP_FOCUS, PhaseTimeline } from './PhaseTimeline';
+import { ProjectFieldsRules } from './RulesEditor';
 import { StepPanel, type PanelFocusRequest } from './StepPanel';
 import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage } from './step-messages';
 import { WorkflowsEditor } from './WorkflowsEditor';
@@ -735,14 +736,19 @@ export function DraftEditor({
         {tab === 'projectFields' && (
           <div className="studio-panel">
             <p className="muted">Champs supplémentaires de la fiche projet, en plus du nom, du code et de la description.</p>
-            <FieldsEditor
-              fields={def.projectFields}
-              idBase={['projectFields']}
-              types={def.objectTypes}
-              scopeLabel="fiche projet"
-              criticality={{ fieldKey: def.projectCriticality?.field ?? null, onChange: (fieldKey) => setDef(setCriticality(def, fieldKey)) }}
-              onChange={(projectFields) => setDef(reconcileCriticality(withProjectFields(def, projectFields)))}
-            />
+            <ProjectFieldsRules def={def} onChange={setDef}>
+              {(onRemoveField) => (
+                <FieldsEditor
+                  fields={def.projectFields}
+                  idBase={['projectFields']}
+                  types={def.objectTypes}
+                  scopeLabel="fiche projet"
+                  criticality={{ fieldKey: def.projectCriticality?.field ?? null, onChange: (fieldKey) => setDef(setCriticality(def, fieldKey)) }}
+                  onChange={(projectFields) => setDef(reconcileCriticality(withProjectFields(def, projectFields)))}
+                  onRemove={onRemoveField}
+                />
+              )}
+            </ProjectFieldsRules>
             <section aria-label="Mise en page de la fiche projet">
               <h3>Mise en page de la fiche projet</h3>
               <FormLayoutEditor type={projectLayoutType(def)} ti={-1} idBase={['projectForm']} onChange={(edited) => setDef(withProjectForm(def, edited))} />
