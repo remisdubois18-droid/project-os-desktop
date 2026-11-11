@@ -354,7 +354,8 @@ const REFERENCE_V1: Record<string, [string, string, string][]> = {
 
 describe('SM-13 : TÉMOIN — le schéma v1 juge comme avant ce lot (référence figée)', () => {
   it('les 19 méthodes fournies : acceptées, rendues à l’identique', () => {
-    const toutes = [...BUILTIN_METHODS, ...LIBRARY_METHODS];
+    // Témoin du schéma v1 : les 2.0.0 (SM-31, SM-32) sont au format 2 et jugées par le schéma v2 (essais sm31-*).
+    const toutes = [...BUILTIN_METHODS, ...LIBRARY_METHODS.filter((d) => d.formatVersion === 1)];
     expect(toutes).toHaveLength(19);
     for (const def of toutes) {
       const r = MethodDefinitionSchema.safeParse(def);
