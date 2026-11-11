@@ -177,6 +177,10 @@ describe('SM-25 — règles de la méthode par modèles (SM-22)', () => {
     const a = { ...base(), rules: [{ template: 'criticite' as const, target: '', effect: 'require' as const }] };
     expect(issuesOf(a).join(' ')).toMatch(/élément visé/);
   });
+  it('le même modèle choisi deux fois est refusé', () => {
+    const a = { ...base(), rules: [{ template: 'criticite' as const, target: 'meeting:0', effect: 'require' as const }, { template: 'criticite' as const, target: 'deliverable:0', effect: 'require' as const }] };
+    expect(issuesOf(a)).toContain('Le modèle « Criticité » est choisi deux fois.');
+  });
   it('un modèle sans matière dans la méthode est refusé (modèle « Budget » sans question)', () => {
     const a = { ...base(), rules: [{ template: 'budget' as never, target: 'meeting:0', effect: 'require' as const }] };
     expect(validateWizard(a).some((i) => i.path === 'rules')).toBe(true);
