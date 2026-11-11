@@ -119,7 +119,7 @@ function usesPseudoCategory(t: TransitionDef, element: WorkflowElement): boolean
 export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement, options: { label: string; typeKey?: string | undefined }): InsertResult {
   const { key: _key, label: _label, ...body } = element.workflow;
   let wf = workflowFromModel(draft.workflows, { id: 'pack', label: element.workflow.label, description: '', workflow: body }, options.label || element.workflow.label);
-  const notes = [`Étapes « ${wf.label} » ajoutées (clé ${wf.key}).`];
+  const notes = [`Statuts « ${wf.label} » ajoutés (clé ${wf.key}).`];
   let def: MethodDefinition = { ...draft, workflows: [...draft.workflows, wf] };
   if (options.typeKey) {
     const type = draft.objectTypes.find((t) => t.key === options.typeKey);
@@ -127,7 +127,7 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
     if (type.workflow) {
       return {
         definition: null,
-        issues: [{ message: `Le type « ${type.label} » a déjà des étapes : elles ne sont pas remplacées. Choisissez « Compléter des étapes existantes ».` }],
+        issues: [{ message: `Le type « ${type.label} » a déjà des statuts : ils ne sont pas remplacés. Choisissez « Compléter des statuts existants ».` }],
         notes,
       };
     }
@@ -166,7 +166,7 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
       workflows: def.workflows.map((w) => (w.key === wf.key ? wf : w)),
       objectTypes: def.objectTypes.map((t) => (t.key === type.key ? { ...t, fields: [...t.fields, ...plan.added], workflow: wf.key } : t)),
     };
-    notes.push(`Étapes attribuées au type « ${type.label} ».`);
+    notes.push(`Statuts attribués au type « ${type.label} ».`);
   } else if (workflowFieldKeys(wf).length > 0) {
     notes.push('Ses conditions citent des champs : attribuez-le à un type qui les porte.');
   }
@@ -221,7 +221,7 @@ export function completeWorkflow(
   chosen: { states: string[]; transitions: string[] },
 ): InsertResult {
   const target = draft.workflows.find((w) => w.key === workflowKey);
-  if (!target) return { definition: null, issues: [{ message: `Étapes inconnues : ${workflowKey}.` }], notes: [] };
+  if (!target) return { definition: null, issues: [{ message: `Statuts inconnus : ${workflowKey}.` }], notes: [] };
   const cmp = compareWorkflow(target, element);
   const notes: string[] = [];
   const states = [...target.states, ...cmp.missingStates.filter((s) => chosen.states.includes(s.key)).map((s) => ({ ...s }))];
@@ -235,10 +235,10 @@ export function completeWorkflow(
     const t = m.transition;
     const from = t.from === '*' ? '*' : t.from.filter((k) => known.has(k));
     const ok = known.has(t.to) && (from === '*' || from.length > 0);
-    if (!ok) notes.push(`Transition ${m.description} non ajoutée : ses états ne sont pas dans les étapes.`);
+    if (!ok) notes.push(`Transition ${m.description} non ajoutée : ses statuts ne sont pas dans ce jeu de statuts.`);
     // Pseudo-champ `category` du pack contre vrai champ `category` d'un type : le sens changerait (revue R1-G-4).
     if (ok && usesPseudoCategory(t, element) && users.some((u) => u.fields.some((f) => f.key === 'category'))) {
-      notes.push(`Transition ${m.description} non ajoutée : elle teste la catégorie de l’état, mais un type de ces étapes a un champ « category » qui changerait son sens.`);
+      notes.push(`Transition ${m.description} non ajoutée : elle teste la catégorie de l’état, mais un type de ces statuts a un champ « category » qui changerait son sens.`);
       return false;
     }
     return ok;
@@ -289,8 +289,8 @@ export function completeWorkflow(
     if (keptSet.has(m)) continue;
     notes.push(
       users.length === 0
-        ? `Transition ${m.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ces étapes.`
-        : `Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types de ces étapes.`,
+        ? `Transition ${m.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ces statuts.`
+        : `Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types de ces statuts.`,
     );
   }
   // 3. Plan définitif (vérifié ci-dessus), appliqué une fois.
@@ -314,7 +314,7 @@ export function completeWorkflow(
   });
   const addedStates = states.length - target.states.length;
   if (addedStates) notes.unshift(`États ajoutés : ${states.slice(target.states.length).map((s) => s.label).join(', ')}.`);
-  if (!addedStates && !added.length) notes.push('Aucun ajout fait : les étapes sont inchangées.');
+  if (!addedStates && !added.length) notes.push('Aucun ajout fait : les statuts sont inchangés.');
   const next: WorkflowDef = { ...target, states, ...(target.transitions ? { transitions: [...target.transitions, ...added] } : {}) };
   def = { ...def, workflows: def.workflows.map((w) => (w.key === workflowKey ? next : w)) };
   return finish(def, notes);

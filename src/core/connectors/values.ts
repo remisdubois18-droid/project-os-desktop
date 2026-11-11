@@ -148,6 +148,6 @@ export function showTarget(ctx: ValueContext, target: string, value: TargetValue
 export function targetLabel(type: ObjectTypeDef, target: string): string {
   if (target === 'title') return 'Titre';
   if (target === 'state') return 'Statut';
-  if (target === 'phase') return 'Phase';
+  if (target === 'phase') return 'Étape';
   return fieldOf(type, target)?.label ?? target;
 }

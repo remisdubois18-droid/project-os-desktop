@@ -69,7 +69,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'items', label: 'Objets' },
   { key: 'links', label: 'Liens' },
   { key: 'proposals', label: 'Propositions' },
-  { key: 'milestones', label: 'Phases, jalons et références' },
+  { key: 'milestones', label: 'Étapes, jalons et références' },
   { key: 'history', label: 'Historique et journal' },
   { key: 'backup', label: 'Sauvegardes et exports' },
   { key: 'studio', label: 'Studio (packs de méthodes)' },
@@ -233,7 +233,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'planning.workdays': r('Lire les jours non travaillés des responsables au planning', 'items', project()),
   // Rejeu seul (S3 de `COLLAB_CONFLITS`) : jamais appelable directement ; le droit exigé est exactement celui de « Prendre une référence ».
   'baselines.apply': w('Appliquer une référence reçue d’un autre poste (rejeu de la synchronisation)', 'milestones', project(), { equivalentTo: 'baselines.capture' }),
-  'phases.overview': r('Lire les phases et jalons', 'milestones', project()),
+  'phases.overview': r('Lire les étapes et jalons', 'milestones', project()),
   'phases.decide': w('Décider d’un jalon', 'milestones', project()),
   'phases.plan': w('Planifier un jalon', 'milestones', project()),
   // Rôles de projet (ADR-R7, QA-06) : configuration du projet, écriture sur le projet (même groupe que `projects.update`) :

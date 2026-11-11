@@ -308,7 +308,7 @@ function checkLinked(c: LinkedCondition, def: MethodDefinition, path: string, is
   }
   const workflow = def.workflows.find((w) => w.key === type.workflow);
   if (c.states?.length) {
-    if (!workflow) issues.push({ path, message: `La condition sur les éléments liés cite des états, mais le type « ${type.label} » n’a pas d’étapes.` });
+    if (!workflow) issues.push({ path, message: `La condition sur les éléments liés cite des états, mais le type « ${type.label} » n’a pas de statuts.` });
     else for (const k of c.states) if (!workflow.states.some((s) => s.key === k)) issues.push({ path, message: `La condition sur les éléments liés cite un état inconnu du type « ${type.label} » : ${k}.` });
   }
   if (c.require === 'filled' && !['title', 'state', 'category'].includes(c.field) && !type.fields.some((x) => x.key === c.field)) {
@@ -356,7 +356,7 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
   const p = `objectTypes[${i}]`;
   checkFields(t.fields, `${p}.fields`, typeKeys, issues);
   if (t.workflow && !def.workflows.some((w) => w.key === t.workflow)) {
-    issues.push({ path: `${p}.workflow`, message: `Étapes inconnues pour « ${t.label} » : ${t.workflow}.` });
+    issues.push({ path: `${p}.workflow`, message: `Statuts inconnus pour « ${t.label} » : ${t.workflow}.` });
   }
   for (const [role, fieldKey] of Object.entries(t.roles ?? {})) {
     if (!fieldKey) continue;
@@ -392,14 +392,14 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
 
   for (const d of duplicates(def.objectTypes.map((t) => t.key))) issues.push({ path: 'objectTypes', message: `Type en double : ${d}.` });
   for (const d of duplicates(def.objectTypes.map((t) => t.refPrefix))) issues.push({ path: 'objectTypes', message: `Préfixe de référence en double : ${d}.` });
-  for (const d of duplicates(def.workflows.map((w) => w.key))) issues.push({ path: 'workflows', message: `Étapes en double : ${d}.` });
-  for (const d of duplicates(def.phases.map((x) => x.key))) issues.push({ path: 'phases', message: `Phase en double : ${d}.` });
+  for (const d of duplicates(def.workflows.map((w) => w.key))) issues.push({ path: 'workflows', message: `Statuts en double : ${d}.` });
+  for (const d of duplicates(def.phases.map((x) => x.key))) issues.push({ path: 'phases', message: `Étape en double : ${d}.` });
   // Rôles de projet (ADR-R7, chantier R) : contrôles additifs, sans effet sur une méthode qui n'en déclare pas.
   const projectRoles = def.projectRoles ?? [];
   for (const d of duplicates(projectRoles.map((r) => r.key))) issues.push({ path: 'projectRoles', message: `Rôle de projet en double : ${d}.` });
   const roleKeys = new Set(projectRoles.map((r) => r.key));
   def.phases.forEach((ph, i) => {
-    if (ph.ownerRole && !roleKeys.has(ph.ownerRole)) issues.push({ path: `phases[${i}].ownerRole`, message: `La phase « ${ph.label} » cite un rôle de projet inconnu : ${ph.ownerRole}.` });
+    if (ph.ownerRole && !roleKeys.has(ph.ownerRole)) issues.push({ path: `phases[${i}].ownerRole`, message: `L’étape « ${ph.label} » cite un rôle de projet inconnu : ${ph.ownerRole}.` });
     const decider = ph.exit?.deciderRole;
     if (decider && !roleKeys.has(decider)) issues.push({ path: `phases[${i}].exit.deciderRole`, message: `Le jalon de « ${ph.label} » cite un rôle de projet inconnu : ${decider}.` });
   });
@@ -433,7 +433,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
       for (const d of duplicates(t.typeKeys ?? [])) issues.push({ path: `${tp}.typeKeys`, message: `Type cité deux fois : ${d}.` });
       for (const k of t.typeKeys ?? []) {
         if (!typeKeys.has(k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite un type inconnu : ${k}.` });
-        else if (!users.some((u) => u.key === k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite le type « ${k} », qui n’utilise pas ces étapes.` });
+        else if (!users.some((u) => u.key === k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite le type « ${k} », qui n’utilise pas ces statuts.` });
       }
       const scope = t.typeKeys ? users.filter((u) => t.typeKeys!.includes(u.key)) : users;
       const knownFields = new Set(['title', 'state', 'category', ...scope.flatMap((u) => u.fields.map((f) => f.key))]);
@@ -467,7 +467,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   def.phases.forEach((ph, i) => {
     const p = `phases[${i}]`;
     for (const k of ph.deliverableTypes ?? []) {
-      if (!typeKeys.has(k)) issues.push({ path: `${p}.deliverableTypes`, message: `La phase « ${ph.label} » cite un type inconnu : ${k}.` });
+      if (!typeKeys.has(k)) issues.push({ path: `${p}.deliverableTypes`, message: `L’étape « ${ph.label} » cite un type inconnu : ${k}.` });
     }
     checkMilestone(ph.exit, `${p}.exit`);
     // Format 2 (SM-13) : les prérequis d'un point de validation sont contrôlés comme ceux d'une sortie.
@@ -486,7 +486,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
       // Types partageant un même flux (tableau à étapes) ou aucun flux (tableau libre, D1B) ; le mélange reste refusé.
       const wfs = new Set(known.map((t) => t.workflow ?? ''));
       if (wfs.size > 1) {
-        issues.push({ path: p, message: `La vue Kanban « ${v.label} » exige des types qui ont les mêmes étapes.` });
+        issues.push({ path: p, message: `La vue Kanban « ${v.label} » exige des types qui ont les mêmes statuts.` });
       }
     }
     if (v.kind === 'timeline') {

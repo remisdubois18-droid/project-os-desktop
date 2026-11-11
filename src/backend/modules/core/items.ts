@@ -180,11 +180,11 @@ export class ItemService {
   /** Phase de rattachement : explicite, sinon phase courante du projet ; contrôlée contre la méthode. */
   private resolvePhase(def: MethodDefinition, project: Project, requested: string | null | undefined): { phase: string | null; issues: Issue[] } {
     if (def.phases.length === 0) {
-      return requested ? { phase: null, issues: [{ path: 'phase', message: 'La méthode du projet ne définit pas de phases.' }] } : { phase: null, issues: [] };
+      return requested ? { phase: null, issues: [{ path: 'phase', message: 'La méthode du projet ne définit pas d’étapes.' }] } : { phase: null, issues: [] };
     }
     const phase = requested === undefined ? project.currentPhase : requested;
     if (phase !== null && !def.phases.some((p) => p.key === phase)) {
-      return { phase: null, issues: [{ path: 'phase', message: `Phase inconnue : ${phase}.` }] };
+      return { phase: null, issues: [{ path: 'phase', message: `Étape inconnue : ${phase}.` }] };
     }
     return { phase, issues: [] };
   }
@@ -369,7 +369,7 @@ export class ItemService {
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
       const workflow = findWorkflow(def, type.key);
-      if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas d’étapes.`, { reasons: [] });
+      if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas de statuts.`, { reasons: [] });
       const decision = decideTransition({
         workflow,
         type,

@@ -15,6 +15,7 @@ import { FindingsList } from './SimulationPanel';
 import { DEFAULT_VIEW_CARD_LIMIT, dashboardCardLabel, defaultDashboard } from '../../../core/domain/dashboard';
 import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, VIEW_KIND_LABELS } from './labels';
 import { MOTS } from './mots-methodes';
+import { plural } from '../../components/text';
 
 function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: FieldDef[]): string {
   const parts: string[] = [];
@@ -76,7 +77,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
               {t.label} <span className="muted">({t.pluralLabel})</span> <Badge>{t.refPrefix}-n</Badge>
             </h3>
             <p className="small">
-              Étapes : {def.workflows.find((w) => w.key === t.workflow)?.label ?? 'aucun'}
+              Statuts : {def.workflows.find((w) => w.key === t.workflow)?.label ?? 'aucun'}
               {t.traits.length > 0 && <> · Usages : {t.traits.map((x) => TRAIT_LABELS[x]).join(', ')}</>}
               {t.roles && Object.keys(t.roles).length > 0 && (
                 <>
@@ -128,7 +129,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
           const fields = def.objectTypes.filter((t) => t.workflow === w.key).flatMap((t) => t.fields);
           const stateLabels = Object.fromEntries(w.states.map((s) => [s.key, s.label]));
           return (
-            <article key={w.key} className="studio-card" aria-label={`Étapes ${w.label}`}>
+            <article key={w.key} className="studio-card" aria-label={`Statuts ${w.label}`}>
               <h3>{w.label}</h3>
               <ol className="studio-states">
                 {w.states.map((s) => (
@@ -155,7 +156,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
             </article>
           );
         })}
-        {def.workflows.length === 0 && <p className="muted">Aucune étape.</p>}
+        {def.workflows.length === 0 && <p className="muted">Aucun statut.</p>}
       </section>
 
       <section aria-labelledby="sv-views">
@@ -206,9 +207,9 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
       </section>
 
       <section aria-labelledby="sv-phases">
-        <h2 id="sv-phases">Phases</h2>
+        <h2 id="sv-phases">Étapes</h2>
         {def.phases.length === 0 ? (
-          <p className="muted">Aucune phase imposée.</p>
+          <p className="muted">Aucune étape imposée.</p>
         ) : (
           <ol>
             {def.phases.map((p) => (
@@ -238,7 +239,7 @@ function MilestoneSummary({ def, milestone, inPhase, title }: { def: MethodDefin
   const checks = milestone?.checks ?? [];
   return (
     <div className="small" data-milestone>
-      {title} : {checks.length === 0 ? 'simple décision, sans prérequis' : `${checks.length} prérequis contrôlé(s) avant la décision`}
+      {title} : {checks.length === 0 ? 'simple décision, sans prérequis' : `${plural(checks.length, 'prérequis contrôlé', 'prérequis contrôlés')} avant la décision`}
       {milestone?.derogable ? ', exception justifiée permise' : ''}.
       {checks.length > 0 && (
         <ul>

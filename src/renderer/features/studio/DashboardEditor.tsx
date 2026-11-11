@@ -118,9 +118,9 @@ function ViewCardFields({ def, card, index, onChange }: { def: MethodDefinition;
           }}
         />
       </div>
-      <div className="studio-label" role="group" aria-label={`États retenus dans l’encart ${card.label ?? view?.label ?? card.view}`} id={fid(...base, 'categories')}>
+      <div className="studio-label" role="group" aria-label={`Statuts retenus dans l’encart ${card.label ?? view?.label ?? card.view}`} id={fid(...base, 'categories')}>
         <span>
-          États retenus {categories.length === 0 ? '(par défaut : éléments ouverts)' : ''}
+          Statuts retenus {categories.length === 0 ? '(par défaut : éléments ouverts)' : ''}
           <span className="muted small">
             {' '}
             Un type sans cycle de vie compte comme ouvert : ses éléments figurent dès que « {OPEN_STATE_CATEGORIES.map((c) => CATEGORY_LABELS[c]).join(' » ou « ')} » est retenu.

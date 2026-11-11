@@ -41,7 +41,7 @@ export const NOTHING_TO_CHOOSE = 'Aucune carte affichée dans cette colonne.';
 // ---- Déplacer vers…
 export const moveTitle = (n: number): string => `Déplacer ${chosen(n)}`;
 export const MOVE_FIELD = 'Colonne d’arrivée';
-export const MOVE_HELP = 'Les cartes arrivent à la fin de la colonne, dans l’ordre du tableau. Elles gardent leur étape.';
+export const MOVE_HELP = 'Les cartes arrivent à la fin de la colonne, dans l’ordre du tableau. Elles gardent leur statut.';
 export const MOVE_CANCEL = 'Annuler';
 export const moveConfirm = (n: number): string => `Déplacer ${cardsOf(n)}`;
 export const MOVE_NO_DESTINATION = 'Aucune colonne d’arrivée n’est disponible.';

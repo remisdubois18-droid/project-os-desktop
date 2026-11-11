@@ -160,7 +160,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
   };
   return (
     <details className="packs-insert" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary>Insérer des étapes depuis un pack d’éléments</summary>
+      <summary>Insérer des statuts depuis un pack d’éléments</summary>
       {open && (
         <div className="studio-panel">
           <ErrorBanner error={error} />
@@ -168,7 +168,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
             <PackPicker id="packs-insert-wf-pack" value={value} onChange={(v) => { setValue(v); setWfKey(''); reset(); }} filter={(p) => p.counts.workflows > 0} />
             {detail && (
               <div className="studio-label">
-                <label htmlFor="packs-insert-wf">Étapes du pack</label>
+                <label htmlFor="packs-insert-wf">Statuts du pack</label>
                 <select id="packs-insert-wf" value={element?.workflow.key ?? ''} onChange={(e) => { setWfKey(e.target.value); reset(); }}>
                   {detail.content.workflows.map((w) => (
                     <option key={w.workflow.key} value={w.workflow.key}>
@@ -195,11 +195,11 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
               {mode === 'new' ? (
                 <div className="studio-grid">
                   <div className="studio-label">
-                    <label htmlFor="packs-insert-wf-label">Libellé des nouvelles étapes</label>
+                    <label htmlFor="packs-insert-wf-label">Libellé des nouveaux statuts</label>
                     <input id="packs-insert-wf-label" value={label} placeholder={element.workflow.label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
                   </div>
                   <div className="studio-label">
-                    <label htmlFor="packs-insert-wf-type">Attribuer au type (sans étapes)</label>
+                    <label htmlFor="packs-insert-wf-type">Attribuer au type (sans statuts)</label>
                     <select id="packs-insert-wf-type" value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
                       <option value="">Aucun pour l’instant</option>
                       {freeTypes.map((t) => (
@@ -213,7 +213,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
               ) : (
                 <>
                   <div className="studio-label">
-                    <label htmlFor="packs-insert-wf-target">Étapes à compléter</label>
+                    <label htmlFor="packs-insert-wf-target">Statuts à compléter</label>
                     <select id="packs-insert-wf-target" value={targetKey} onChange={(e) => { setTargetWf(e.target.value); reset(); }}>
                       {draft.workflows.map((w) => (
                         <option key={w.key} value={w.key}>
@@ -223,7 +223,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                     </select>
                   </div>
                   {cmp && (
-                    <div className="packs-compare-box" aria-label="Comparaison avec les étapes du brouillon">
+                    <div className="packs-compare-box" aria-label="Comparaison avec les statuts du brouillon">
                       {cmp.missingStates.length + cmp.missingTransitions.length === 0 && <p className="muted small">Aucun état ni transition à ajouter.</p>}
                       {cmp.missingStates.map((s) => (
                         <label key={s.key} className="checkbox">
@@ -242,7 +242,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                           État « {d.target.label} » : dans le pack « {d.pack.label} » ({CATEGORY_LABELS[d.pack.category]}) — conservé tel quel dans le brouillon.
                         </p>
                       ))}
-                      {cmp.targetIsFree && <p className="small muted">Ces étapes sont libres : des transitions déclarées les restreindraient, elles ne sont pas proposées.</p>}
+                      {cmp.targetIsFree && <p className="small muted">Ces statuts sont libres : des transitions déclarées les restreindraient, elles ne sont pas proposées.</p>}
                     </div>
                   )}
                 </>
@@ -257,7 +257,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
           )}
           <ResultView
             result={result}
-            label={mode === 'new' ? 'Insérer les étapes dans le brouillon' : 'Appliquer les ajouts choisis'}
+            label={mode === 'new' ? 'Insérer les statuts dans le brouillon' : 'Appliquer les ajouts choisis'}
             onApply={() => {
               if (result?.definition) {
                 apply(result.definition);

@@ -346,7 +346,7 @@ export class PhaseService {
     return {
       phases,
       current: current?.key ?? null,
-      milestoneLabel: current ? (current.exit?.label ?? `Fin de la phase « ${current.label} »`) : null,
+      milestoneLabel: current ? (current.exit?.label ?? `Fin de l’étape « ${current.label} »`) : null,
       checks,
       canApprove: !!current && fresh.status === 'active' && checks.every((c) => c.ok) && missing.length === 0,
       derogable: current?.exit?.derogable ?? false,
@@ -492,16 +492,16 @@ export class PhaseService {
       this.s.authorizeServiceWrite('plan', 'phases.plan', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const phase = def.phases.find((p) => p.key === params.phaseKey);
-      if (!phase) throw new PosError('VALIDATION', `Phase inconnue pour la méthode du projet : ${params.phaseKey}.`);
+      if (!phase) throw new PosError('VALIDATION', `Étape inconnue pour la méthode du projet : ${params.phaseKey}.`);
       if (params.plannedEnd !== null && !isIsoDate(params.plannedEnd)) throw new PosError('VALIDATION', 'Date prévue invalide.');
       this.sync(project, def);
       const row = this.rows(project.id).find((r) => r.phase_key === phase.key)!;
-      if (row.status === 'passed') throw new PosError('VALIDATION', `La phase « ${phase.label} » est déjà passée : son jalon n'est plus planifiable.`);
+      if (row.status === 'passed') throw new PosError('VALIDATION', `L’étape « ${phase.label} » est déjà passée : son jalon n'est plus planifiable.`);
       if (row.planned_end === params.plannedEnd) return;
       const suggested = this.phaseStates(project, def).find((p) => p.key === phase.key)?.suggestedEnd ?? null;
       const fromSuggestion = params.plannedEnd !== null && params.plannedEnd === suggested;
       this.s.db.run('UPDATE project_phases SET planned_end = ? WHERE project_id = ? AND phase_key = ?', params.plannedEnd, project.id, phase.key);
-      const milestone = phase.exit?.label ?? `Fin de la phase « ${phase.label} »`;
+      const milestone = phase.exit?.label ?? `Fin de l’étape « ${phase.label} »`;
       this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -585,7 +585,7 @@ export class PhaseService {
       const def = this.s.projects.methodOf(project);
       this.sync(project, def);
       const current = this.s.projects.get(project.id).currentPhase;
-      if (params.phaseKey !== current) throw new PosError('CONFLICT', 'Seul le jalon de la phase courante peut être décidé.');
+      if (params.phaseKey !== current) throw new PosError('CONFLICT', 'Seul le jalon de l’étape courante peut être décidé.');
       const index = def.phases.findIndex((p) => p.key === current);
       const phase = def.phases[index]!;
       if (params.pointKey !== undefined) {
@@ -740,7 +740,7 @@ export class PhaseService {
       const comment = params.comment.trim() || null;
       const reserves = params.reserves?.trim() || null;
       if (!comment) throw new PosError('VALIDATION', 'Le bilan de clôture est obligatoire.');
-      const blocking = overview.phasesComplete ? [] : ['Toutes les phases doivent avoir passé leur jalon.'];
+      const blocking = overview.phasesComplete ? [] : ['Toutes les étapes doivent avoir passé leur jalon.'];
       this.validateDecision(params.kind, overview.checks, def.closure?.derogable ?? false, comment, reserves, blocking);
       this.recordDecision(project, null, params.kind, comment, reserves, overview.checks);
       // Décideur attendu de la clôture (SM-14) : lu pour information, comme celui d'une sortie ; la décision d'une autre personne est acceptée et tracée.

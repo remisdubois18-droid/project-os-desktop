@@ -222,26 +222,26 @@ function checkStages(kind: KindId, plan: StagePlan, a: GuidedAnswers, out: Issue
     return;
   }
   if (plan.kind === 'model') {
-    if (!workflowModel(plan.modelId)) out.push({ path, message: 'Ce modèle d’étapes n’existe pas.' });
+    if (!workflowModel(plan.modelId)) out.push({ path, message: 'Ce modèle de statuts n’existe pas.' });
     return;
   }
   if (plan.kind !== 'custom') return;
   const { stages } = plan;
-  if (stages.length < 2) out.push({ path, message: 'Écrivez au moins deux étapes.' });
-  if (stages.length > MAX_STAGES) out.push({ path, message: 'Douze étapes au plus par sorte d’élément : gardez les plus utiles.' });
+  if (stages.length < 2) out.push({ path, message: 'Écrivez au moins deux statuts.' });
+  if (stages.length > MAX_STAGES) out.push({ path, message: 'Douze statuts au plus par sorte d’élément : gardez les plus utiles.' });
   const seen = new Set<string>();
   for (const s of stages) {
     const name = s.name.trim();
-    if (name === '') out.push({ path, message: 'Une étape n’a pas de nom.' });
-    else if (name.length > MAX_LABEL) out.push({ path, message: `Le nom de l’étape ${quoted(name.slice(0, 30))}… est trop long (120 signes au plus).` });
-    else if (seen.has(sameName(name))) out.push({ path, message: `Deux étapes portent le même nom : ${quoted(name)}.` });
+    if (name === '') out.push({ path, message: 'Un statut n’a pas de nom.' });
+    else if (name.length > MAX_LABEL) out.push({ path, message: `Le nom du statut ${quoted(name.slice(0, 30))}… est trop long (120 signes au plus).` });
+    else if (seen.has(sameName(name))) out.push({ path, message: `Deux statuts portent le même nom : ${quoted(name)}.` });
     seen.add(sameName(name));
   }
   if (!stages.some((s) => s.kind === 'done' || s.kind === 'cancelled')) {
-    out.push({ path, message: 'Une étape doit être « terminée » ou « abandonnée » : sans elle, rien ne peut être clos.' });
+    out.push({ path, message: 'Un statut doit être « terminé » ou « abandonné » : sans elle, rien ne peut être clos.' });
   }
   if (!stages.some((s) => s.kind === 'todo' || s.kind === 'active' || s.kind === 'blocked')) {
-    out.push({ path, message: 'Une étape doit être « pas commencée », « en cours » ou « bloquée » : une carte doit pouvoir démarrer.' });
+    out.push({ path, message: 'Un statut doit être « pas commencé », « en cours » ou « bloqué » : une carte doit pouvoir démarrer.' });
   }
 }
 
@@ -558,7 +558,7 @@ function compute(a: GuidedAnswers): Built {
     for (const e of a.kinds[kind]?.extra ?? []) if (e.name.trim() !== '') fields.push(extraField(fields, e, kind));
     const plan = stagesOf(a, kind);
     const free = isFreeBoard(a, kind);
-    const flow = workflowFor(kind, free ? { kind: 'free' } : plan.kind === 'free' ? defaultStages() : plan, `Étapes : ${plural}`.slice(0, MAX_LABEL), [...workflows, ...reservedWorkflows]);
+    const flow = workflowFor(kind, free ? { kind: 'free' } : plan.kind === 'free' ? defaultStages() : plan, `Statuts : ${plural}`.slice(0, MAX_LABEL), [...workflows, ...reservedWorkflows]);
     if (flow) workflows.push(flow);
     const traits: ObjectTypeDef['traits'] =
       kind === 'decision' ? ['decision'] : kind === 'reunion' ? ['meeting'] : kind === 'document' ? ['document'] : kind === 'action' || (isOther(kind) && kind === main) ? ['action'] : [];
@@ -712,7 +712,7 @@ export function describeAnswers(a: GuidedAnswers): string[] {
       const flow = def.workflows.find((w) => w.key === type.workflow);
       const plan = stagesOf(a, k);
       const how = plan.kind === 'custom' ? (plan.ordered ? ', dans l’ordre' : ', librement') : '';
-      if (flow) lines.push(`Vos ${lower(plural)} avancent par étapes${how} : ${flow.states.map((s) => s.label).join(', ')}.`);
+      if (flow) lines.push(`Vos ${lower(plural)} avancent par statuts${how} : ${flow.states.map((s) => s.label).join(', ')}.`);
     }
     const labels = type.fields.map((f) => f.label);
     if (labels.length > 0) lines.push(`Pour chaque ${lower(kindLabel(a, k))}, vous remplirez : ${labels.join(', ')}.`);
