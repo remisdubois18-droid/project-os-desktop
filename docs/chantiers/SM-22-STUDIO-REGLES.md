@@ -110,7 +110,7 @@ Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, co
 
 **Fichiers** : `domain/obligations.ts`, `core/phases.ts`, `studio/rule-editing.ts`, `studio/rule-templates.ts`, `RulesEditor.tsx`, `RuleSentence.tsx`, `DraftEditor.tsx` (un bloc), 5 essais neufs + aide `sm22-atelier.ts` + e2e, ADR-0024, guide. Non touchés : contrats, `method-validation.ts`, `packs.ts`, `ExpectedDocuments.tsx`, `ExpectedMeetings.tsx`, `paths.ts`, migrations.
 
-**Commandes et résultats** : `npm run typecheck` 0 ; `lint:boundaries` conformes ; `lint:overlaps` aucun chevauchement ; vitest complet **14 789 verts, 19 en échec, tous dans les fichiers connus du conteneur** (`documents-one`, `formats-pieces` ×2, `formats-matrix`, `one-wasm-component`, `one-wasm-parity`) ; e2e du lot vert ; e2e complet : voir la ligne suivante.
+**Commandes et résultats** : `npm run typecheck` 0 ; `lint:boundaries` conformes ; `lint:overlaps` aucun chevauchement ; vitest complet **14 789 verts, 19 en échec, tous dans les fichiers connus du conteneur** (`documents-one`, `formats-pieces` ×2, `formats-matrix`, `one-wasm-component`, `one-wasm-parity`) ; e2e du lot vert ; e2e complet : **521 verts, 7 ignorés, 1 échec** (`documents-one`, OneNote, connu du conteneur).
 
 **Limites** : (a) écrans de projet « Documents à fournir » / « Réunions à tenir » encore sans règles (D4) ; (b) question rendue obligatoire : montrée, jamais bloquante (D6) ; (c) une obligation née d'un changement de version du projet n'est pas datée (SM-26) ; (d) point rattaché à un document mais non appliqué : toujours jamais contrôlé (D8) ; (e) historique des réponses reconstruit depuis les événements `project updated` ; (f) rien vu par une personne ni sous Windows.
 
