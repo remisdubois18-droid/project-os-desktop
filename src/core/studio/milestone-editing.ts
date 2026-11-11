@@ -225,6 +225,37 @@ export interface MilestoneProblem {
   message: string;
 }
 
+/* ------------------------------------------------ Contrôles « à vérifier » des objets neufs (SM-24, §22, TARGET §5.6) */
+
+/** Contrôles de la liste « à vérifier » (une valeur par ligne du plan, SM-24). */
+export type MethodCheckId =
+  | 'empty_step'
+  | 'step_without_point'
+  | 'rule_never_applied'
+  | 'unused_document'
+  | 'complex_step'
+  | 'contradictory_rules'
+  | 'required_document_without_point'
+  | 'rule_without_effect'
+  | 'document_nothing_adds'
+  | 'optional_question_read'
+  | 'document_on_unapplied_point';
+
+export interface MethodCheck {
+  check: MethodCheckId;
+  /** Chemin dans la définition : l'étape (`phases[i]`) qui porte l'élément, `closure`, ou la règle (`conditionalRules[i]`). */
+  path: string;
+  message: string;
+}
+
+/** Éléments attendus (documents, réunions, points) au-delà desquels une étape est « très complexe » : valeur de départ [P], à régler. */
+export const STEP_COMPLEXITY_LIMIT = 15;
+
+/** Stub (essais rouges d'abord) : remplacé par le contrôle. */
+export function methodChecks(_def: MethodDefinition): MethodCheck[] {
+  return [];
+}
+
 /**
  * Prérequis qui ne peuvent jamais être remplis (UC-12, « prérequis impossibles ») : la condition est analysée pour chaque
  * type cité, avec la catégorie d'état limitée à celles que son workflow possède. « Tous les éléments » : un seul type
