@@ -497,3 +497,41 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   à la vérification d'un point lu puis visé relève de SM-24 ; une obligation devenue vraie par changement de version est datée de l'instant
   du changement (pas de la réponse qui l'a fait naître) ; une question rendue obligatoire est montrée mais ne bloque pas un passage (Demande D6).
 
+
+## ADR-0028 — Changer la version d’un projet : éléments restés derrière, décisions en ajout seul, obligation effective, comparaison (Studio, lot SM-26)
+
+*(Numéro proposé ; ORCH le renumérote.)*
+
+- **Contexte** : D-145 et Q-MIGRATION — avant « Passer à la version », les éléments NOUVEAUX restés derrière le projet (étape, document, réunion, point
+  de validation) se tranchent un par un : « À compléter » ou « Non applicable : projet géré sous la version ‹x.y.z› », validé par le Responsable de
+  projet, nom et date à l’historique ; la garde provisoire de SM-06 (ARB-I-05) n’était qu’un refus. D4 de SM-22 : les écrans « Documents à fournir » et
+  « Réunions à tenir » calculaient sans les règles de la méthode, alors que le passage d’étape en tient compte.
+- **Décision** :
+  - *Liste.* `leftBehindOf(from, to, progression)` (pure, `domain/obligations.ts`) : une étape non passée placée avant l’étape en cours (ou à la suite
+    quand plus aucune n’est en cours), un document, une réunion, un point neufs d’une étape déjà passée. Ce qui est devant le projet n’en fait pas partie.
+    Le plan (`planMethodMigration`, quand le service donne la liste) n’est pas proposé tant qu’un élément n’est pas tranché ; il remplace la garde provisoire.
+  - *Stockage.* Table `migration_resolutions` (migration `core.0017`, à sens unique, **ajout seul** : déclencheurs contre `UPDATE` et `DELETE`) : une ligne par
+    décision (élément, décision, version d’origine, personne, date). La décision en vigueur est la dernière ligne d’une migration non annulée ; une reprise
+    ajoute une ligne, la première n’est jamais effacée. La table est répliquée et portée par le fichier du projet (portée projet). **Les obligations ne
+    sont toujours pas stockées** (ARB-R-05) : l’effet d’une décision est calculé à chaque lecture (`RuleResolution.leftBehind`).
+  - *Effets.* « À compléter » : l’élément est attendu au PROCHAIN point (mécanisme « obligation née après coup » de SM-22, `nextCheckpoint`), rien n’est
+    rouvert ; une étape « à compléter » passe à la décision de sortie de l’étape en cours (jamais rouverte ni rendue active, sauf R1 où elle devient
+    l’étape en cours). « Non applicable » : l’élément ne s’applique pas à ce projet ; il compte comme fait à la clôture, dont le bilan porte, en lignes
+    remplies, « Non applicable : projet géré sous la version ‹x.y.z› — validé par ‹nom› le ‹date› ».
+  - *Qui valide.* [P] l’écriture est celle de `projects.migrate` (groupe « Projets » du catalogue : Responsable de projet, Administrateur) ; nom et date sont
+    ceux de l’historique ; « repasser en À compléter » (`projects.resolveLeftBehind`) n’est accepté que de la personne qui a validé (comparaison des comptes).
+  - *Retour arrière.* Les décisions sont écrites AVANT l’événement « migré » : le retour reste possible tant que rien d’autre n’est fait, identique y
+    compris les dates prévues ; les lignes de la migration annulée sont gardées et ne comptent plus.
+  - *Obligation effective (D4).* `phases.overview.expected` rend, pour chaque document et réunion attendus, l’obligation que lit le passage d’étape
+    (`expectedObligationViews`, même fonction que le passage) et la date de naissance (changement de version ou règle) ; les deux écrans l’affichent et ne
+    recalculent plus. Sans cette vue (réponse plus ancienne) : la méthode seule, comme avant.
+  - *Impacts et comparaison.* `MigrationPlan.impacts` : phrases sur les documents et réunions qui deviennent obligatoires, facultatifs, apparaissent ou
+    ne sont plus demandés pour ce projet (règles et réponses lues sur les deux versions) ; `domain/projects-compare.ts` (pur) et `ProjectsCompare.tsx` :
+    deux projets, leurs attendus effectifs, et « ce qui change entre leurs versions » (SM-16) quand ils suivent la même méthode.
+  - *(J).* Un changement refusé écrit `MIGRATION_REFUSED` au journal technique (méthode d’API, clé@version, nombre) : jamais un libellé d’étape ou de document.
+- **Contrats** : ajouts seulement (`MigrationPlan.leftBehind`, `toVerify`, `impacts` ; `projects.migrate` et `projects.migrationPlan` : `resolutions` ;
+  `projects.resolutions`, `projects.resolveLeftBehind` ; `PhaseState.resolution` ; `PhaseOverview.expected`). Un logiciel plus ancien refuse les paramètres
+  neufs (schéma strict) : mettre le point à jour d’abord, comme pour `toKey` (stu-C2).
+- **Conséquences / limites** : les points de validation propres d’une étape rattrapée ne sont pas décidés après coup (Demande 1) ; le bilan montre les
+  « non applicables » par des lignes de vérification, `ClosurePanel.tsx` n’étant pas modifié (Demande 2) ; « la même personne » est lue au compte (Demande 3) ;
+  les essais SM-06 et SM-02 de la garde provisoire sont adaptés (elle est remplacée).
