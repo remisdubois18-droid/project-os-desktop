@@ -36,7 +36,7 @@ test('export d’un pack avec puis sans mon nom', async () => {
   // Fichier existant remplacé, case cochée : toujours sans auteur ; l'aide est reliée à la case.
   await page.getByRole('button', { name: 'Exporter…' }).click();
   await dialog.getByLabel('Exporter sans mon nom').check();
-  await expect(dialog.getByLabel('Exporter sans mon nom')).toHaveAccessibleDescription(/le champ « auteur » du pack reste vide/);
+  await expect(dialog.getByLabel('Exporter sans mon nom')).toHaveAccessibleDescription(/le nom reste vide dans le fichier/);
   await dialog.getByLabel('Fichier de destination').fill(join(s.root, 'avec-nom.json'));
   await dialog.getByRole('button', { name: 'Exporter' }).click();
   await dialog.getByRole('button', { name: 'Remplacer le fichier existant' }).click();
