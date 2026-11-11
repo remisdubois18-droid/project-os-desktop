@@ -105,3 +105,7 @@ Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, co
 **Limites** : rien vu par une personne, rien sous Windows ; le visionneur de méthode dit encore « jours » (Demande 2) ; un projet prêté dont les jours portés sont illisibles n'a pas de date proposée pour les étapes en jours de travail (choix [P]) ; aucun essai de l'étape « en cours » d'un projet dont le rôle change de personne en cours de route (la suggestion suit simplement la personne actuelle, à la lecture) ; e2e écrit après le code (mutation faite).
 
 **Demandes ouvertes** : 1 (exception de frontière `core/phases.ts → workcal/read.ts`, à ajouter à `check-boundaries.mjs`), 2 (`MethodViewer.tsx:217`), 3 (formule neuve : décision de fond), 4 (rôle de l'étape comme personne nommée : à confirmer) ; ligne au registre (moment A d'ORCH).
+
+## Clôture (ORCH, 2026-11-11)
+
+Intégré et clos par l'intégration g33 (D-195) ; résultats, réponses aux Demandes et points ouverts : D-195 et `docs/chantiers/controle/revue-2026-11-11-g33-sm17-sm33.md`.

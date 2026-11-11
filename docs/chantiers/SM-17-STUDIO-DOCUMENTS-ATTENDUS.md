@@ -129,3 +129,7 @@ Faire exécuter les documents attendus d'une méthode v2 par le moteur : un docu
 ## Règles de travail
 
 Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, commités avant le code ; chaque vert à l'écriture a sa mutation annulée, notée au journal ; `npm run typecheck` à 0 erreur à chaque commit ; aucun essai hors `tests/unit-web` n'importe un module d'écran ni un module qui importe React ou `api/client.ts`, pas même un type ; migrations figées, à sens unique ; **un projet existant ne change pas** ; création du projet inchangée (ARB-R-05) ; versions publiées inchangées ; apostrophe ’ ; mots simples ; « fourni », jamais « terminé » ; aucune clé technique à l'écran ; aucun « (s) » dans un texte neuf ; ne commite jamais `.claude/worktrees`. Aucune règle métier inventée : ce qui n'est couvert ni par le plan, ni par ARBITRAGE, ni par une décision du propriétaire reste une proposition réversible, dite telle, ou une Demande. Restitution : critères un par un, fichiers, commandes et résultats, limites, décisions ouvertes.
+
+## Clôture (ORCH, 2026-11-11)
+
+Intégré et clos par l'intégration g33 (D-195) ; résultats, réponses aux Demandes et points ouverts : D-195 et `docs/chantiers/controle/revue-2026-11-11-g33-sm17-sm33.md`.
