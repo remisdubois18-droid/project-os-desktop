@@ -54,6 +54,11 @@ function variante(): Souple {
   d.conditionalRules.push({ id: 'regle_revue', label: 'Revue si critique', when: { op: 'eq', field: 'criticite', value: 'critique' }, then: [{ do: 'include', target: { kind: 'point', id: 'pt_revue' } }] });
   d.deliverables.push({ id: 'doc_revue', label: 'Compte rendu de revue', phase: 'etude', point: 'pt_revue', typeKey: 'livrable', obligation: 'required' });
   d.deliverables.push({ id: 'doc_suivi', label: 'Note de suivi', phase: 'etude', point: 'pt_suivi', typeKey: 'livrable', obligation: 'optional' });
+  // Rattachés à un point : obligatoires, ils ne comptent que si le point s'applique et arrête le passage ; sinon « non contrôlés ».
+  d.expectedMeetings.push({ id: 'reu_revue', label: 'Réunion de revue', phase: 'etude', point: 'pt_revue', obligation: 'required' });
+  d.expectedMeetings.push({ id: 'reu_suivi', label: 'Réunion de suivi', phase: 'etude', point: 'pt_suivi', obligation: 'optional' });
+  // Une règle rend obligatoires un document et une réunion d'un point « pour information » : le moteur ne les contrôle pas.
+  d.conditionalRules.push({ id: 'regle_suivi', label: 'Suivi si critique', when: { op: 'eq', field: 'criticite', value: 'critique' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_suivi' } }, { do: 'require', target: { kind: 'meeting', id: 'reu_suivi' } }] });
   return d;
 }
 
