@@ -17,9 +17,11 @@ import { flux_2_0_0 } from './flux-2.0.0';
 import { iterationsCourtes_1_0_0 } from './iterations-courtes-1.0.0';
 import { iterationsCourtes_2_0_0 } from './iterations-courtes-2.0.0';
 import { agile_1_0_0 } from './agile-1.0.0';
+import { agilepm_1_0_0 } from './agilepm-1.0.0';
 import { cinqTemps_1_0_0 } from './cinq-temps-1.0.0';
 import { cinqTemps_2_0_0 } from './cinq-temps-2.0.0';
 import { hybride_1_0_0 } from './hybride-1.0.0';
+import { safe_1_0_0 } from './safe-1.0.0';
 import { services_1_0_0 } from './services-1.0.0';
 import { services_2_0_0 } from './services-2.0.0';
 
@@ -45,6 +47,8 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: services_1_0_0, idea: 'Mise en service et vie d’un service : engagements de service, changements arbitrés, incidents et problèmes, démarrage accompagné.' },
   { definition: agile_1_0_0, idea: 'Vision partagée, carnet ordonné par la valeur, itérations courtes terminées par une démonstration, versions livrées régulièrement.' },
   { definition: cinqTemps_1_0_0, idea: 'Initialisation, planification, exécution avec maîtrise des écarts, clôture ; lots de travaux, parties prenantes, changements arbitrés.' },
+  { definition: agilepm_1_0_0, idea: 'Date et budget tenus, contenu ajusté : exigences classées par importance, périodes de durée fixe, revue avec le métier, six étapes de l’idée au bilan.' },
+  { definition: safe_1_0_0, idea: 'Plusieurs équipes qui livrent ensemble : cycle de planification commun, dépendances suivies, démonstration commune ; niveau projet et équipes d’équipes seulement.' },
   { definition: hybride_1_0_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
   // SM-31 et SM-32 : nouvelles versions 2.0.0, à côté des 1.0.0 restées intactes.
   { definition: etapes_2_0_0, idea: 'Projet découpé en Étapes ; à chaque fin d’Étape, un comité décide de poursuivre ; documents et réunions attendus aux fins d’Étape.' },
@@ -57,6 +61,7 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
 
 export {
   agile_1_0_0,
+  agilepm_1_0_0,
   cinqTemps_1_0_0,
   cinqTemps_2_0_0,
   cycleV_1_0_0,
@@ -68,6 +73,7 @@ export {
   hybride_1_0_0,
   iterationsCourtes_1_0_0,
   iterationsCourtes_2_0_0,
+  safe_1_0_0,
   services_1_0_0,
   services_2_0_0,
 };

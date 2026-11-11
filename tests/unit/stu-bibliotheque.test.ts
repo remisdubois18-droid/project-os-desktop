@@ -37,6 +37,9 @@ const FROZEN: Record<string, string> = {
   'pret.flux@2.0.0': 'b449783753016b0f4bf42d5bd75208e089da0c01d43da3b595dd91e6569745ee',
   'pret.cycle_v@2.0.0': 'be39ed3726806bac242ed722e51b61699295d776cac71d28c5ebb4c1c5283c7f',
   'pret.services@2.0.0': '2cea8f7da77bd4f2d57dab8de23b6f20ea9fca0e129427f731123a9d2874e084',
+  // SM-36 : méthodes de référence neuves (format 2).
+  'pret.agilepm@1.0.0': 'f4ecca29127bf1328f19ff41ac62e7a1833e161da6789ded4f07df64bc4bce6b',
+  'pret.safe@1.0.0': '9b214e1863a819eb8bf8bc64cd8e9fccd23d5cd1ff4cc61277db1098e6f889d3',
 };
 
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes';
@@ -45,9 +48,9 @@ const all = METHOD_LIBRARY.map((e) => e.definition);
 const typeWith = (def: MethodDefinition, trait: Trait) => def.objectTypes.find((t) => t.traits.includes(trait));
 
 describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
-  it('quatorze versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
+  it('seize versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32, AgilePM et SAFe de SM-36), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
     expect(all.map((d) => `${d.key}@${d.version}`)).toEqual(expect.arrayContaining(Object.keys(FROZEN)));
-    expect(Object.keys(FROZEN)).toHaveLength(14);
+    expect(Object.keys(FROZEN)).toHaveLength(16);
     for (const d of all) expect(d.key.startsWith(METHOD_LIBRARY_PREFIX) && isLibraryKey(d.key)).toBe(true);
     expect(BUILTIN_METHODS.some((m) => isLibraryKey(m.key))).toBe(false);
     const ids = all.map((d) => `${d.key}@${d.version}`);

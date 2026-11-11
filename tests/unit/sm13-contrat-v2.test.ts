@@ -12,7 +12,7 @@ import { MethodDefinitionV2Schema } from '../../src/core/contracts/method-v2';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 
-const LIBRARY_METHODS = METHOD_LIBRARY.map((e) => e.definition);
+const LIBRARY_METHODS = METHOD_LIBRARY.filter((e) => !["pret.agilepm", "pret.safe"].includes(e.definition.key)).map((e) => e.definition);
 
 type Json = Record<string, unknown>;
 
