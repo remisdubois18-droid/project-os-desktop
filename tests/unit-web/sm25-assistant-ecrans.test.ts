@@ -1,0 +1,47 @@
+/**
+ * SM-25 — textes et montage des écrans de l’assistant, lus dans les sources (`?raw`) : aucun écran n’est exécuté ici (le parcours
+ * réel est prouvé par l’e2e `sm25-assistant`). Critères (2), (5) ; mots simples (§4) ; « règle de la méthode », jamais « règle » seul.
+ */
+import { describe, expect, it } from 'vitest';
+import wizard from '../../src/renderer/features/studio/CreateMethodWizard.tsx?raw';
+import pages from '../../src/renderer/features/studio/WizardPages.tsx?raw';
+import flow from '../../src/renderer/features/studio/wizard-flow.ts?raw';
+
+const textes = (src: string): string[] => [...src.matchAll(/(?:>|['"`])([^<>'"`{}\n]*[A-Za-zÀ-ÿ]{3,}[^<>'"`{}\n]*)(?=<|['"`])/g)].map((m) => m[1]!);
+
+describe('SM-25 (5) — les parcours actuels restent accessibles', () => {
+  it('l’assistant actuel est derrière « Préciser davantage » et garde son titre et son code', () => {
+    expect(pages + wizard).toContain('Préciser davantage');
+    expect(wizard).toContain('createGuidedMethod');
+    expect(wizard).toContain('Créer le brouillon');
+    expect(wizard).toContain('title="Créer ma méthode"');
+  });
+});
+
+describe('SM-25 — textes de l’assistant en 7 pages', () => {
+  it('« Créer et essayer ma méthode », « Brouillon créé : rien n’est publié. » et les questions du plan', () => {
+    const tout = pages + wizard + flow;
+    for (const t of [
+      'Créer et essayer ma méthode',
+      'Brouillon créé : rien n’est publié.',
+      'Comment s’appelle votre méthode ?',
+      'À quels projets s’applique-t-elle ? (facultatif)',
+      'Ce texte aide à choisir la bonne méthode ; il ne change rien au fonctionnement des projets.',
+      'Quelles sont vos grandes étapes ?',
+      'Certaines étapes doivent-elles être validées ?',
+      'Certaines règles de la méthode changent-elles selon le projet ?',
+    ]) expect(tout, t).toContain(t);
+  });
+  it('aucune publication n’est appelée depuis l’assistant', () => {
+    for (const src of [pages, wizard, flow]) {
+      expect(src).not.toMatch(/methods\.publish|publishVersion|deleteDraft/);
+    }
+  });
+  it('aucun « (s) », aucun « règle » seul, aucune Expression_Besoin dans les textes neufs', () => {
+    for (const t of textes(pages + flow)) {
+      expect(t, t).not.toContain('(s)');
+      expect(t.replace(/règles? de la méthode/gi, ''), t).not.toMatch(/\brègles?\b/i);
+      expect(t).not.toContain('Expression_Besoin');
+    }
+  });
+});
