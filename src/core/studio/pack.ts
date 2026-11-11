@@ -52,7 +52,7 @@ export const MethodPackSchema = z.strictObject({
   dependencies: z.array(z.unknown()),
 });
 const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'Code de contrôle SHA-256 attendu.');
-const PackDependencySchema = z.strictObject({ kind: z.literal('document_template'), typeKey: z.string().min(1).max(120), sha256: sha256Schema });
+const PackDependencySchema = z.strictObject({ kind: z.literal('document_template'), typeKey: z.string().min(1).max(120), sha256: sha256Schema, deliverable: z.string().min(1).max(120).optional() });
 /** Enveloppe 2 (SM-18) : tous les membres, dans la forme stricte (un membre inconnu fait un fichier « mal formé »). */
 export const MethodPackV2Schema = z.strictObject({
   format: z.literal(METHOD_PACK_FORMAT),
@@ -153,7 +153,7 @@ export function buildPack(definition: MethodDefinition, meta: PackMeta, checksum
     release: { publishedAt: v2.publishedAt ?? null, note: v2.note ?? '' },
     about: { appliesTo: v2.appliesTo ?? '' },
     lineage: { uid: v2.uid ?? null, derivedFrom: v2.derivedFrom ?? null },
-    dependencies: (v2.dependencies ?? []).map((d) => ({ kind: d.kind, typeKey: d.typeKey, sha256: d.sha256 })),
+    dependencies: (v2.dependencies ?? []).map((d) => ({ kind: d.kind, typeKey: d.typeKey, sha256: d.sha256, ...(d.deliverable !== undefined ? { deliverable: d.deliverable } : {}) })),
   };
   // L'empreinte couvre toute l'enveloppe, sans elle-même.
   return { ...body, checksum: checksumOf(body) };

@@ -160,6 +160,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'documents.copyTemplate': create('name'),
   'documents.associateTemplate': none(),
   'documents.dissociateTemplate': none(),
+  'documents.setDeliverableTemplate': none(),
   'documents.importTemplateVersion': create('note', 'sourcePath'),
   'documents.updateTemplate': none(),
   'documents.setBindings': none(),

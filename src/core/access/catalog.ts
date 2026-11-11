@@ -360,6 +360,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.copyTemplate': w('Copier un modèle', 'templates'),
   'documents.associateTemplate': w('Associer un modèle à un type', 'templates'),
   'documents.dissociateTemplate': w('Dissocier un modèle', 'templates'),
+  'documents.setDeliverableTemplate': w('Rattacher un modèle à un document attendu', 'templates'),
   'documents.importTemplateVersion': w('Importer une version de modèle', 'templates', WS, { sources: ['sourcePath'] }),
   'documents.updateTemplate': w('Modifier un modèle', 'templates'),
   'documents.setBindings': w('Modifier les correspondances d’un modèle', 'templates'),

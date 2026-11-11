@@ -138,4 +138,23 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0005_modele_document_attendu',
+    description: 'Documents : lien d’un modèle à un document attendu d’une méthode (SM-19, ARB-R-16) ; le lien n’entre jamais dans la définition',
+    up(db) {
+      // Table neuve, à sens unique : aucune ligne existante n'est lue ni réécrite. Un document attendu a au plus un modèle (clé
+      // primaire) ; un modèle peut servir plusieurs documents. Ni suppression ni copie d'un modèle : le lien seul se pose et se retire.
+      db.exec(`
+        CREATE TABLE document_template_links (
+          method_key TEXT NOT NULL,
+          deliverable_id TEXT NOT NULL,
+          template_id TEXT NOT NULL REFERENCES document_templates (id),
+          linked_at TEXT NOT NULL,
+          linked_by TEXT NOT NULL,
+          PRIMARY KEY (method_key, deliverable_id)
+        );
+        CREATE INDEX document_template_links_template ON document_template_links (template_id);
+      `);
+    },
+  },
 ];
