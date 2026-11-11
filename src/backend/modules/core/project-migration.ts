@@ -135,17 +135,19 @@ export class ProjectMigrationService {
         project.id,
       )
       .map((r) => ({ phaseKey: r.phase_key, pointKey: r.point_key, kind: r.kind, decidedAt: r.decided_at }));
-    const rulesOf = (m: MethodModel) => resolveRules(m, { fieldDefs: m.definition.projectFields, fields: project.fields, decisions, currentPhaseKey: project.currentPhase, title: project.name });
+    const rulesOf = (m: MethodModel, versionChanges?: { at: string; previous: MethodModel | null }[]) =>
+      resolveRules(m, { fieldDefs: m.definition.projectFields, fields: project.fields, decisions, currentPhaseKey: project.currentPhase, title: project.name, ...(versionChanges ? { versionChanges } : {}) });
     const fromRules = rulesOf(from);
-    const toRules = rulesOf(to);
+    // Le changement lui-même compte : un élément existant qui devient obligatoire alors que son point d'origine est décidé est demandé au prochain point (Z6).
+    const toRules = rulesOf(to, [{ at: this.s.now(), previous: from }]);
     const out: string[] = [];
-    const compare = <T extends { required: boolean }>(before: T[], after: T[], idOf: (o: T) => string, labelOf: (o: T) => string, words: { article: string; feminine: boolean; gone: string }) => {
+    const compare = <T extends { required: boolean; rule?: { late: boolean } | undefined }>(before: T[], after: T[], idOf: (o: T) => string, labelOf: (o: T) => string, words: { article: string; feminine: boolean; gone: string }) => {
       const level = (required: boolean) => (required ? 'obligatoire' : words.feminine ? 'facultative' : 'facultatif');
       const was = new Map(before.map((o) => [idOf(o), o]));
       const is = new Map(after.map((o) => [idOf(o), o]));
       for (const [id, o] of is) {
         const old = was.get(id);
-        if (!old || old.required !== o.required) out.push(`${words.article} « ${labelOf(o)} » devient ${level(o.required)} pour ce projet.`);
+        if (!old || old.required !== o.required) out.push(`${words.article} « ${labelOf(o)} » devient ${level(o.required)} pour ce projet.${o.rule?.late && o.required ? ' Son point de contrôle d’origine est déjà décidé : rien n’est rouvert, il sera demandé au prochain point.' : ''}`);
       }
       for (const [id, o] of was) if (!is.has(id)) out.push(`${words.article} « ${labelOf(o)} » ${words.gone} pour ce projet.`);
     };
