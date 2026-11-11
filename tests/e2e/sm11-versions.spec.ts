@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -65,6 +66,12 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   await page.getByRole('dialog').getByRole('textbox', { name: /^Nom de la méthode/ }).fill('Méthode Chantiers');
   await page.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode Chantiers v1\.0\.0/ })).toBeVisible();
+  // SM-24 (ARB-R-29) : une méthode sans étape ni sorte d'élément ne se publie plus ; le témoin lui donne une sorte d'élément.
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Types d’éléments' }).click();
+  await page.getByLabel('Nouveau type d’élément').fill('Tâche');
+  await page.getByRole('button', { name: 'Ajouter le type' }).click();
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await page.getByRole('button', { name: 'Publier…' }).click();
   const publish = page.getByRole('dialog', { name: /Publier « Méthode Chantiers » version 1\.0\.0/ });
   await expect(publish).toContainText('Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer');

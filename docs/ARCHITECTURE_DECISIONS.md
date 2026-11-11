@@ -514,3 +514,21 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 - **Propositions réversibles** : un point « obligatoire » par étape cochée, nom proposé « Validation de l’étape « ‹étape› » » ; un document ou une réunion est demandé pour le point de son étape, sinon pour sa sortie ; aucun niveau de criticité proposé d'office ; seuls les modèles « Criticité » et « Décision d’un point » sont offerts (les autres lisent une question que l'assistant ne crée pas) ; au moins une étape pour « Créer et essayer ma méthode ».
 - **Étapes stables (relance 1)** : les validations, documents et réunions citent une étape par sa position ; `setStepsText` (`wizard-flow.ts`) réconcilie à chaque changement de la page 2 (lignes retrouvées par leur texte, renommage = même nombre de lignes changées, sinon retrait avec ce qui était rattaché, dit à l'écran) et décale les cibles des règles de la méthode.
 - **Limites** : l'ouverture directe de l'essai à la création demande une retouche de `StudioPage.tsx` et `DraftEditor.tsx` (Demande D1) ; `CreatedMethod.tryNow` est déjà posé.
+
+## ADR-0028 — Liste unique des contrôles avant publication : bloquants au noyau, « à vérifier » par la simulation (Studio, lot SM-24)
+
+- **Contexte** : le plan (SM-24), TARGET §5.6 et le parcours E09 veulent une liste **unique** de problèmes, bloquants et « à vérifier ». Avant ce
+  lot, les bloquants étaient les `Issue` de `validateMethodDefinition` / `validateMethodDraft` (+ la barre de publication) et les « à vérifier » les
+  alertes `warning` de `simulateMethod` ; l'écran les réunit par `problemsFromReports`. Aucun contrôle ne regardait les étapes, les points,
+  les documents ou les règles de la méthode comme un ensemble.
+- **Décision** : (1) **Bloquants** : dans `crossCheck` / `crossCheckV2` (`domain/method-validation.ts`), un seul parcours des conditions
+  (`conditionReads`, `domain/obligations.ts`) ; méthode vide (ARB-R-29), point lu puis visé (ARB-I-07, pas de cascade donc pas de cycle de règles),
+  sorte sans état « fait » (ARB-I-08 (b)), point « pour information » qui demande un document ou une réunion qu'une règle peut rendre
+  obligatoire (ARB-I-08 (c)). (2) **« À vérifier »** : `methodChecks` (`core/studio/milestone-editing.ts`), fonction pure en une passe, qui ne
+  s'applique **qu'à une méthode portant au moins un objet neuf** (une v1 garde son comportement) ; elle réutilise `possibleContradictions`
+  (SM-22) et `impossibleReasons` (`condition-analysis.ts`). (3) **Acheminement** : `milestoneProblems` les ajoute à ses résultats et la simulation les
+  range déjà en alertes `warning` ; l'écran n'a rien à apprendre. (4) Un contrôle qui bloque la publication reste dans le noyau ; un contrôle qui
+  ne bloque jamais reste hors de `validate`.
+- **Seuil** : `STEP_COMPLEXITY_LIMIT` = 15 éléments par étape, valeur de départ [P], réglable.
+- **Limites** : « point inaccessible » et « corruption de modèle » ne sont bloquants qu'avec deux correctifs hors du lot (barre de publication ;
+  contrôle du service) : voir la fiche, Demandes DB et DC.

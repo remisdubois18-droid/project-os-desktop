@@ -15,6 +15,7 @@ import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-serve
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { newId } from '../../src/core/domain/ids';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { brouillon } from '../helpers/sm24-non-vide';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 let env: TestEnv;
@@ -102,7 +103,7 @@ const UID_B = '0192f3b0-0000-7000-8000-00000000000b';
 /** Une méthode publiée (1.0.0), un brouillon 1.1.0 archivé, tout synchronisé. */
 async function seeded() {
   const w = await world();
-  const m = await w.a.call('methods.createDraft', { name: 'Base' });
+  const m = await brouillon(w.a, { name: 'Base' });
   await w.a.call('methods.publish', { key: m.key, version: '1.0.0' });
   const d = await w.a.call('methods.createDraft', { from: { key: m.key, version: '1.0.0' } });
   const arch = await w.a.call('methods.archiveDraft', { key: m.key, version: d.version, checksum: d.checksum });
@@ -153,7 +154,7 @@ describe('opérations de versions forgées : refusées en entier au point et che
     expect(r.ok).toBe(false);
     expect(counts(w.n)).toEqual(before.n);
     // La file continue : une opération saine passe ensuite.
-    await w.a.call('methods.createDraft', { name: 'Suite saine' });
+    await brouillon(w.a, { name: 'Suite saine' });
     await settle(w);
     expect(rowsOf(w.p, `SELECT 1 FROM method_versions WHERE name = 'Suite saine'`)).toHaveLength(1);
   }, 300_000);
@@ -176,7 +177,7 @@ describe('opérations de versions forgées : refusées en entier au point et che
     const r = await received(w, 'op-forgee-suppression-n', 'methods.deleteDraft', { key: s.key, version: live.version }, []);
     expect(r.ok).toBe(false);
     expect(counts(w.n)).toEqual(before.n);
-    await w.a.call('methods.createDraft', { name: 'Suite saine' });
+    await brouillon(w.a, { name: 'Suite saine' });
     await settle(w);
     expect(rowsOf(w.p, `SELECT 1 FROM method_versions WHERE name = 'Suite saine'`)).toHaveLength(1);
   }, 300_000);
