@@ -638,10 +638,30 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     if (d.category !== undefined && !categoryIds.has(d.category)) issues.push({ path: `${p}.category`, message: `Le document « ${d.label} » est rangé dans une catégorie absente de la méthode.` });
     if (!typeKeys.has(d.typeKey)) issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » cite une sorte d’élément absente de la méthode.` });
   });
+  // Revue g35 (D-198) : types de réunion du bloc des réunions (lu sans le valider ici : le bloc a son propre contrôle) et sortes « réunion ».
+  const meetingsBlock = (def.modules as Record<string, unknown> | undefined)?.meetings as { meetingTypes?: unknown } | undefined;
+  const meetingTypeKeys = new Set(
+    (Array.isArray(meetingsBlock?.meetingTypes) ? (meetingsBlock.meetingTypes as unknown[]) : []).flatMap((t) => {
+      const key = (t as { key?: unknown } | null)?.key;
+      return typeof key === 'string' ? [key] : [];
+    }),
+  );
+  const hasMeetingKind = def.objectTypes.some((t) => t.traits.includes('meeting'));
   meetings.forEach((m, i) => {
     const p = `expectedMeetings[${i}]`;
     attached('La réunion', m, p);
     if ((m.roles ?? []).some((r) => !roleKeys.has(r))) issues.push({ path: `${p}.roles`, message: `La réunion « ${m.label} » cite un rôle de projet absent de la méthode.` });
+    // ARB-I-08 étendu aux réunions (D-198) : un point « pour information » n'arrête rien ; il ne peut pas demander une réunion obligatoire.
+    const asked = m.point === undefined ? undefined : stepPoints.get(m.point);
+    if (asked && asked.level === 'info' && m.obligation === 'required') {
+      issues.push({ path: `${p}.point`, message: `La réunion « ${m.label} » est obligatoire, mais le point de validation « ${asked.label} » qui la demande est seulement pour information : un point pour information n’arrête rien.` });
+    }
+    if (m.meetingType !== undefined && !meetingTypeKeys.has(m.meetingType)) {
+      issues.push({ path: `${p}.meetingType`, message: `La réunion « ${m.label} » cite un type de réunion absent de la méthode.` });
+    }
+    if (m.obligation === 'required' && !hasMeetingKind) {
+      issues.push({ path: p, message: `La réunion « ${m.label} » est obligatoire, mais aucune sorte d’élément de la méthode n’est une réunion : elle ne pourrait jamais être tenue.` });
+    }
   });
 
   // Criticité du projet : une question de la fiche du projet, en liste à choix unique.
