@@ -7,7 +7,11 @@ import wizard from '../../src/renderer/features/studio/CreateMethodWizard.tsx?ra
 import pages from '../../src/renderer/features/studio/WizardPages.tsx?raw';
 import flow from '../../src/renderer/features/studio/wizard-flow.ts?raw';
 
-const textes = (src: string): string[] => [...src.matchAll(/(?:>|['"`])([^<>'"`{}\n]*[A-Za-zÀ-ÿ]{3,}[^<>'"`{}\n]*)(?=<|['"`])/g)].map((m) => m[1]!);
+/** Textes entre guillemets ou balises, commentaires de code exclus (ils ne sont pas à l’écran). */
+const textes = (code: string): string[] => {
+  const src = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  return [...src.matchAll(/(?:>|['"`])([^<>'"`{}\n]*[A-Za-zÀ-ÿ]{3,}[^<>'"`{}\n]*)(?=<|['"`])/g)].map((m) => m[1]!);
+};
 
 describe('SM-25 (5) — les parcours actuels restent accessibles', () => {
   it('l’assistant actuel est derrière « Préciser davantage » et garde son titre et son code', () => {
@@ -38,6 +42,7 @@ describe('SM-25 — textes de l’assistant en 7 pages', () => {
     }
   });
   it('aucun « (s) », aucun « règle » seul, aucune Expression_Besoin dans les textes neufs', () => {
+    expect(textes(pages + flow).length, 'le relevé des textes ne doit pas être vide').toBeGreaterThan(40);
     for (const t of textes(pages + flow)) {
       expect(t, t).not.toContain('(s)');
       expect(t.replace(/règles? de la méthode/gi, ''), t).not.toMatch(/\brègles?\b/i);
