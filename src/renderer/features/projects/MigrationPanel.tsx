@@ -19,6 +19,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime }
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { usePrefs } from '../../shell/menu/usePreferences';
+import { ProjectsCompare } from './ProjectsCompare';
 
 const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> = {
   added: 'Nouveau champ',
@@ -30,7 +31,7 @@ const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> =
   formula_changed: 'Formule modifiée',
 };
 
-/** Mots des deux choix d'un élément resté derrière le projet (D-145) : jamais « sans objet ». */
+/** Mots des deux choix d'un élément resté derrière le projet (D-145) : aucun choix par défaut, aucun automatisme. */
 export const LEFT_BEHIND_WORDS = {
   complete: 'À compléter',
   notApplicable: (version: string) => `Non applicable : projet géré sous la version ${version}`,
@@ -406,6 +407,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
   const trashed = useQuery(() => call('projects.list', { deleted: 'only' }), [], (n) => n.some((x) => x.entityKind === 'project'));
   const resolutions = useQuery(() => call('projects.resolutions', { id: project.id }), [project.id, project.rev], concerns);
   const [target, setTarget] = useState<Target | null>(null);
+  const [comparing, setComparing] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const others = (versions.data ?? [])
     .filter((m) => m.key === project.methodKey && m.status === 'published' && m.version !== project.methodVersion)
@@ -452,6 +454,16 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
       <p>
         {methodName} <Badge>v{project.methodVersion}</Badge>
         {newer.length === 0 && <span className="muted small"> · aucune version plus récente publiée</span>}
+      </p>
+      {project.status === 'active' && newer.length > 0 && (
+        <p className="small muted" data-migration="reste-en-version">
+          Ce projet suit la version {project.methodVersion} de « {methodName} ». La version {newer[0]!.version} existe : rien ne change pour ce projet tant que vous ne changez pas de version.
+        </p>
+      )}
+      <p>
+        <Button size="sm" onClick={() => setComparing(true)}>
+          Comparer avec un autre projet…
+        </Button>
       </p>
       {project.status === 'active' && others.length > 0 && (
         <ul className="migration-targets">
@@ -536,6 +548,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           )}
         </section>
       )}
+      {comparing && <ProjectsCompare project={project} onClose={() => setComparing(false)} />}
       {target && (
         <MigrationDialog
           project={project}
