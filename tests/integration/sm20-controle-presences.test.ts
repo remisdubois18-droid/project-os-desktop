@@ -65,8 +65,14 @@ describe('SM-20 (3) — fin d’une réunion et présences', () => {
     const detail = await app.call('meetings.get', { meetingId: m.id });
     expect(detail.participants[0]!.attendance).toBe('unknown');
   });
-  it('désactivée : la méthode s’importe sans problème bloquant ; activée, la lecture de la configuration rend l’option', async () => {
-    const cfg = await app.call('methods.importDefinition', { definition: methode('user.sm20_cfg', false) });
-    expect(JSON.stringify(cfg)).not.toMatch(/attendanceCheck.*(invalide|inconnu)/i);
+  it('la lecture de la configuration rend l’option : « faux » quand elle est désactivée, absente sinon ; la source reste « method »', async () => {
+    await app.call('methods.importDefinition', { definition: methode('user.sm20_cfg', false) });
+    await app.call('methods.importDefinition', { definition: methode('user.sm20_cfg2') });
+    const p1 = (await app.call('projects.create', { name: 'P1', methodKey: 'user.sm20_cfg' })).id as string;
+    const p2 = (await app.call('projects.create', { name: 'P2', methodKey: 'user.sm20_cfg2' })).id as string;
+    const off = await app.call('meetings.config', { projectId: p1 });
+    expect(off.source).toBe('method');
+    expect(off.config.attendanceCheck).toBe(false);
+    expect((await app.call('meetings.config', { projectId: p2 })).config).not.toHaveProperty('attendanceCheck');
   });
 });
