@@ -95,7 +95,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Créer un pack…' }).click();
   await dialog.getByLabel('Méthode d’origine').selectOption({ label: 'Méthode source (1.0.0)' });
-  await dialog.getByLabel('Étapes Suivi').check();
+  await dialog.getByLabel('Statuts Suivi').check();
   await dialog.getByLabel('Formulaire Tâche').check();
   await dialog.getByLabel('Nom du pack').fill('Suivi des tâches');
   await expect(dialog.getByLabel('Nom court')).toHaveValue('suivi_des_taches');
@@ -166,7 +166,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await page.getByLabel('Nouveau type d’élément').fill('Action');
-  await page.getByLabel('Créer des étapes dédiées').uncheck();
+  await page.getByLabel('Créer des statuts dédiés').uncheck();
   await page.getByRole('button', { name: 'Ajouter le type' }).click();
   await page.getByLabel('Action suivie').check();
 

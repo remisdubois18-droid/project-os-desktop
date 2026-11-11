@@ -108,12 +108,12 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\) v1\.0\.0/ })).toBeVisible();
-  await expect(page.getByRole('article', { name: 'Étapes Suivi des actions' })).toContainText('En cours → En validation : Responsable est renseigné');
+  await expect(page.getByRole('article', { name: 'Statuts Suivi des actions' })).toContainText('En cours → En validation : Responsable est renseigné');
   // Les propriétés UC-11 et UC-15 de la méthode copiée (formule, contrôles, blocage) sont conservées.
   const actionType = page.getByRole('article', { name: 'Type Action' });
   await expect(actionType).toContainText('calculé : (jours entre Début et Échéance + 1)');
   await expect(actionType).toContainText('L’échéance ne peut pas précéder la date de début.');
-  await expect(page.getByRole('article', { name: 'Étapes Suivi des actions' })).toContainText('signale un blocage');
+  await expect(page.getByRole('article', { name: 'Statuts Suivi des actions' })).toContainText('signale un blocage');
   await shot(page, 'studio-05-publiee');
 
   // 8. Créer un projet avec cette méthode, puis une action avec une charge.
@@ -279,7 +279,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   // Erreur compréhensible immédiate : un texte ne se multiplie pas.
   await cout.getByLabel('Champ — Formule › valeur 2', { exact: true }).selectOption({ label: 'Titre — texte' });
   await expect(cout).toContainText('La valeur 2 de « Multiplication » doit être un nombre : « Titre » est un texte.');
-  await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toContainText('1 erreur(s)');
+  await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toContainText('1 erreur');
   await cout.getByLabel('Champ — Formule › valeur 2', { exact: true }).selectOption({ label: 'Taux journalier — nombre' });
   await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toHaveText('Formule cohérente.');
 

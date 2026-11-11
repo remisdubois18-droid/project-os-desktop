@@ -167,7 +167,7 @@ function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; 
         </div>
         <div className="studio-label">
           <label htmlFor={fid(...base, 'workflow')}>
-            Étapes
+            Statuts
           </label>
           <select id={fid(...base, 'workflow')} value={type.workflow ?? ''} onChange={(e) => setOptional('workflow', e.target.value || undefined)}>
             <option value="">Aucun (pas de statut)</option>
@@ -301,7 +301,7 @@ export function TypesEditor({
           </div>
           <label className="checkbox">
             <input type="checkbox" checked={withWorkflow} onChange={(e) => setWithWorkflow(e.target.checked)} />
-            Créer des étapes dédiées
+            Créer des statuts dédiés
           </label>
           <Button size="sm" type="submit" disabled={!label.trim()}>
             Ajouter le type
