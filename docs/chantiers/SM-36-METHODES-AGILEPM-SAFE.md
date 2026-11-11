@@ -83,3 +83,7 @@
 ## Règles de travail
 
 Applique `CLAUDE.md`. Ne modifie que les « Fichiers attribués ». Aucune décision métier prise à la place du propriétaire : propose, ORCH soumet. Restitution : critères un par un, fichiers, commandes et résultats, limites, Demandes. **Rien n’est vu par une personne ni essayé sous Windows.**
+
+## Clôture (ORCH, 2026-11-11)
+
+SM-36 intégré et clos par l'intégration g39 (D-206) ; résultats, correctifs d'intégration, réponses aux Demandes et points ouverts : D-206.

@@ -130,3 +130,7 @@ Commits : `F1` ; `Z9, Z13` (+ ordre) ; `Z4, Z7, Z14` ; `Z6` ; typecheck à 0 à 
 
 - **Critères** : (1) impacts avant, rien perdu — essai vert ; (2) « À compléter », « Non applicable » validé puis repris (deux décisions gardées, même personne), aucun élément nouveau, non proposé tant qu’un élément n’est pas tranché, clôture avec bilan et version — essais verts ; (3) retour arrière identique, dates prévues comprises — vert ; (4) comparaison A/B et seuil de SM-02 (médiane ≤ 100 ms) — vert ; (5) P1, R1, R2 — verts, essais SM-06/SM-02 adaptés ; (6) (J) `MIGRATION_REFUSED` sans libellé ni nom — vert ; D4 : parité écran / passage — verte.
 - **Limites** : voir Demandes 1 à 3 ; `PhasesTab` affiche « à venir » pour une étape « non applicable » ; pas de revue indépendante des chevauchements ; un seul passage vitest complet (corrections revérifiées par sous-ensembles) ; rien vu par une personne ; Windows non vérifié ; migration `core.0017` à renuméroter par ORCH si besoin.
+
+## Clôture (ORCH, 2026-11-11)
+
+SM-26 (ADR-0029) intégré et clos par l'intégration g39 (D-206) ; résultats, correctifs d'intégration, réponses aux Demandes et points ouverts : D-206.
