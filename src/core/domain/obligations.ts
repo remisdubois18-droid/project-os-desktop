@@ -475,6 +475,19 @@ interface Accumulator {
   sinces: (string | null)[];
 }
 
+/**
+ * Ce que plusieurs règles de la méthode font ensemble à un même élément (ARB-I-25) : « obligatoire » l'emporte sur « facultatif » ;
+ * [P] « ajouté » l'emporte sur « retiré », et un élément rendu obligatoire par une règle n'est jamais retiré par une autre.
+ * Partagé par l'évaluation et par l'éditeur, qui annonce les contradictions possibles.
+ */
+export function foldEffects(a: Pick<Accumulator, 'requiredBy' | 'optionalBy' | 'includeBy' | 'excludeBy'>): { required: boolean | null; applies: boolean | null; requiredConflict: boolean; contradiction: boolean } {
+  const required = a.requiredBy.length > 0 ? true : a.optionalBy.length > 0 ? false : null;
+  const applies = a.includeBy.length > 0 ? true : a.excludeBy.length > 0 && a.requiredBy.length === 0 ? false : null;
+  const requiredConflict = a.requiredBy.length > 0 && (a.optionalBy.length > 0 || a.excludeBy.length > 0);
+  const includeConflict = a.includeBy.length > 0 && a.excludeBy.length > 0;
+  return { required, applies, requiredConflict, contradiction: requiredConflict || includeConflict };
+}
+
 /** Résout les règles de la méthode sur l'état courant du projet. Pure, en lecture : n'écrit rien (critère 4). */
 export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResolution {
   const index = pointIndex(model);
@@ -539,13 +552,8 @@ export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResoluti
   for (const [key, a] of acc) {
     const [kind, ...rest] = key.split(':') as [RuleTargetKind, ...string[]];
     const id = rest.join(':');
-    const required = a.requiredBy.length > 0 ? true : a.optionalBy.length > 0 ? false : null;
-    // [P] « ajouté » l'emporte sur « retiré » ; un élément rendu obligatoire par une règle n'est jamais retiré par une autre.
-    const applies = a.includeBy.length > 0 ? true : a.excludeBy.length > 0 && a.requiredBy.length === 0 ? false : null;
+    const { required, applies, requiredConflict, contradiction } = foldEffects(a);
     const since = a.sinces.length === 0 || a.sinces.some((s) => s === null) ? null : a.sinces.reduce((min, s) => (s! < min! ? s : min))!;
-    const requiredConflict = a.requiredBy.length > 0 && (a.optionalBy.length > 0 || a.excludeBy.length > 0);
-    const includeConflict = a.includeBy.length > 0 && a.excludeBy.length > 0;
-    const contradiction = requiredConflict || includeConflict;
     resolved.set(key, { applies, required, since, requiredBy: a.requiredBy, optionalBy: a.optionalBy, contradiction });
     if (contradiction) {
       const involved = new Set([...a.requiredBy, ...a.optionalBy, ...a.includeBy, ...a.excludeBy].map((c) => c.ruleId));
