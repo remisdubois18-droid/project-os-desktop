@@ -358,3 +358,23 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   de la méthode qui ajoutent ou retirent un point (SM-22, `appliesByDefault`), le changement de version d'un projet qui a des points
   (SM-26). Un poste ou un point sans ce lot refuse `pointKey` (schéma strict) et l'espace par ses migrations : mettre à jour le point
   d'abord. `phases.decide` rejoué sur un autre poste enregistre l'heure du rejeu (comportement existant de la table).
+
+## ADR-0021 — Documents attendus : documents nommés, catégories, « fourni » (Studio, lot SM-17)
+
+- **Contexte** : le contrat de méthode au format 2 (ADR-0019) porte des documents attendus (`deliverables`, `deliverableCategories`),
+  mais aucun service ne les lisait. Réponse du propriétaire (D-139 Q-FOURNI) : « Non, seul un document réussi » ; le Kanban ne fait
+  jamais avancer le projet (D-66, D-69) ; la création du projet garde ses deux temps (ARB-R-05).
+- **Décision** : les obligations se **calculent**, jamais stockées. `domain/obligations.ts` (pur) lit le modèle interprété et les
+  éléments du projet. Un document est **fourni** quand un élément qui le porte (`items.method_element`) est dans un état de catégorie
+  « fait » ; « Abandonné » et « Annulé », « Terminé » du Kanban et l'archivage d'une carte ne comptent jamais. Un document obligatoire
+  est contrôlé **au point qui le demande**, sinon **à la sortie** de l'étape, ou **à la clôture** (`phase` nulle) ; une étape sans sortie
+  ni point : rappel à l'écran seulement [P]. Les versions publiées gardent leur règle : une v1 n'a aucun document attendu.
+- **Mécanisme** : un seul prérequis de plus, « Documents obligatoires fournis », de la forme d'un prérequis de la méthode : refus de
+  passage, exception justifiée selon le réglage du point, historique (`checks` gardés avec la décision). Il déclare sa couverture
+  (`kind: 'deliverables'`) : le filtre existant du service d'accès le recompte sur les éléments lus (phrase unique), sans toucher
+  `access/service.ts`. Migration **`core.0016_item_method_element`** : colonne facultative, à sens unique. `items.create` reçoit
+  `methodElement` (refusé si la méthode du projet ne demande pas ce document, ou avec une autre sorte d'élément) : « Créer ce document ».
+- **Studio** : `StepDeliverables.tsx` (panneau d'étape et fin du projet) sur `studio/deliverable-editing.ts` ; « obligatoire » refusé sur
+  un point « pour information » (ARB-I-08) ; retrait refusé si une règle de la méthode cite le document.
+- **Limites** : une sorte d'élément sans cycle d'états ne peut jamais fournir un document ; rattacher un élément existant, les
+  obligations nées de règles (SM-22), les réunions attendues (SM-20) et le changement de version d'un projet (SM-26) restent à faire.

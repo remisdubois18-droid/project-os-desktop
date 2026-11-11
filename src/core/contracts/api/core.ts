@@ -427,6 +427,8 @@ export const coreParams = {
     fields: fieldValuesSchema.optional(),
     /** Phase de rattachement ; par défaut la phase courante du projet. */
     phase: methodLocalKey.nullable().optional(),
+    /** Document attendu de la méthode que porte l'élément (SM-17) ; refusé si la méthode du projet ne le demande pas. */
+    methodElement: MethodElementIdSchema.optional(),
   }),
   'items.update': z.strictObject({
     id: idSchema,

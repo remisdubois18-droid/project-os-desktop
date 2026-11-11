@@ -39,6 +39,8 @@ interface ItemRow {
   phase: string | null;
   /** Rang d'ordre manuel (D1A) ; vide : sans rang. */
   rank: string;
+  /** Document attendu que porte l'élément (SM-17) ; nul : élément libre. */
+  method_element?: string | null;
 }
 
 export function toItem(r: ItemRow): Item {
@@ -68,6 +70,7 @@ export function toItem(r: ItemRow): Item {
     rev: Number(r.rev),
     deletedAt: r.deleted_at,
     ...(r.rank ? { rank: r.rank } : {}),
+    ...(r.method_element ? { methodElement: r.method_element } : {}),
   };
 }
 
@@ -205,13 +208,25 @@ export class ItemService {
     title: string;
     fields?: FieldValues | undefined;
     phase?: string | null | undefined;
+    /** Document attendu de la méthode du projet que porte l'élément (SM-17, « Créer ce document »). */
+    methodElement?: string | undefined;
     origin?: Provenance;
     correlationId?: string;
   }): Item {
     return this.s.tx(() => {
       const { project, def, type } = this.context(params.projectId, params.typeKey);
       this.s.projects.assertWritable(project);
-      const resolved = this.resolvePhase(def, project, params.phase);
+      // Document attendu (SM-17) : la méthode du projet doit le demander, avec cette sorte d'élément ; l'étape par défaut est la sienne.
+      let requestedPhase = params.phase;
+      if (params.methodElement !== undefined) {
+        const expected = this.s.methods.model(project.methodKey, project.methodVersion).deliverables.find((d) => d.id === params.methodElement);
+        if (!expected) throw new PosError('VALIDATION', 'La méthode de ce projet ne demande pas ce document.');
+        if (expected.typeKey !== type.key) {
+          throw new PosError('VALIDATION', `Ce document se crée avec un élément de type « ${findType(def, expected.typeKey)?.label ?? expected.typeKey} ».`);
+        }
+        if (requestedPhase === undefined && expected.phase !== null) requestedPhase = expected.phase;
+      }
+      const resolved = this.resolvePhase(def, project, requestedPhase);
       const { title, state, values, issues } = decideCreation({
         type,
         workflow: findWorkflow(def, type.key),
@@ -229,8 +244,8 @@ export class ItemService {
       const who = this.s.actor.name;
       const origin: Provenance = params.origin ?? { kind: 'manual' };
       this.s.db.run(
-        `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, phase, origin, created_at, created_by, updated_at, updated_by, rev, rank)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+        `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, phase, origin, created_at, created_by, updated_at, updated_by, rev, rank, method_element)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
         id,
         project.id,
         type.key,
@@ -248,13 +263,14 @@ export class ItemService {
         // Rang de création : instant de l'identifiant (créé par l'origine, imposé au rejeu : identique partout ; l'heure d'écriture
         // d'un rejeu diffère de quelques ms de celle de l'origine) + numéro de séquence, jamais calculé sur l'état du poste.
         rankForNewItem(instantOfId(id) ?? Date.parse(now), seq),
+        params.methodElement ?? null,
       );
       this.s.record({
         projectId: project.id,
         entityKind: 'item',
         entityId: id,
         action: 'created',
-        data: { ref, typeKey: type.key, title, state, fields: values, phase: resolved.phase, origin },
+        data: { ref, typeKey: type.key, title, state, fields: values, phase: resolved.phase, origin, ...(params.methodElement ? { methodElement: params.methodElement } : {}) },
         correlationId: params.correlationId ?? null,
       });
       return this.get(id);
