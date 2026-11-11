@@ -9,7 +9,12 @@
  * `domain/board.ts`, les compteurs par `computeCockpit`. La parité avec le vrai moteur est prouvée par
  * `tests/integration/e-methode-essai-parite.test.ts`.
  *
- * Ce que l'essai ne joue pas : les phases et jalons, les modules, les références entre éléments, les conditions « objets liés »
+ * **Essai par scénarios (SM-23, §21, E10)** : en plus des cartes, `evaluateScenario` montre, pour des réponses choisies à la fiche du
+ * projet, les étapes, les points de validation, les documents et réunions attendus, les obligations (règles de la méthode comprises)
+ * et ce qui bloquerait le passage ; `compareScenarios` donne les écarts entre deux scénarios. Les attendus viennent de
+ * `domain/obligations.ts` (fonction unique, D-195), jamais recalculés ; rien n'est écrit.
+ *
+ * Ce que l'essai des cartes ne joue pas : les phases et jalons, les modules, les références entre éléments, les conditions « objets liés »
  * (dites non essayées : elles échouent avec la raison du moteur, `linkedNotTried` le signale), les droits, les rappels, les crochets
  * de transition, les vues Planning et Calendrier. Voir « Limites » de la fiche.
  */
@@ -30,6 +35,8 @@ import {
 import { computeCockpit, type CockpitEntry, type TypeProgress } from '../domain/cockpit';
 import { decideCreation, decideTransition } from '../domain/item-decisions';
 import { findType, findWorkflow } from '../domain/method-model';
+import { interpretMethod, type MethodModel, type PointModel } from '../domain/method-reader';
+import { deliverableObligations, meetingObligations, resolveRules, type Checkpoint } from '../domain/obligations';
 import { transitionOptions } from '../domain/workflow';
 
 /* ------------------------------------------------------------------------------------------------------ Projet */
@@ -356,33 +363,164 @@ export interface ScenarioDiffLine {
   because: string[];
 }
 
-/** Vrai si l'essai par scénarios a de quoi montrer : des étapes, ou des questions que les règles lisent. */
-export function scenarioMaterial(_def: MethodDefinition): boolean {
-  return false;
+/** Modèle interprété d'une définition, `null` si elle est trop mal formée pour être lue (l'écran le dit, l'essai ne plante pas). */
+function modelOf(def: MethodDefinition): MethodModel | null {
+  try {
+    return interpretMethod(def);
+  } catch {
+    return null;
+  }
 }
-/** Vrai si les scénarios s'ouvrent d'abord : la méthode a des règles, des documents, des réunions attendus ou des points d'étape. Sinon l'essai des cartes (comportement d'avant). */
-export function scenarioFirst(_def: MethodDefinition): boolean {
-  return false;
+
+/** Vrai si l'essai par scénarios a de quoi montrer : des étapes, des documents ou des réunions attendus. */
+export function scenarioMaterial(def: MethodDefinition): boolean {
+  const m = modelOf(def);
+  return m !== null && (m.phases.length > 0 || m.deliverables.length > 0 || m.expectedMeetings.length > 0);
 }
+
+/** Vrai si les scénarios s'ouvrent d'abord : règles, documents, réunions attendus ou points d'étape. Sinon l'essai des cartes (comportement d'avant). */
+export function scenarioFirst(def: MethodDefinition): boolean {
+  const m = modelOf(def);
+  return m !== null && (m.conditionalRules.length > 0 || m.deliverables.length > 0 || m.expectedMeetings.length > 0 || m.phases.some((p) => p.points.length > 0));
+}
+
 /** Questions de la fiche du projet qu'un scénario peut répondre (les champs calculés n'en sont pas). */
-export function scenarioQuestions(_def: MethodDefinition): FieldDef[] {
-  return [];
+export function scenarioQuestions(def: MethodDefinition): FieldDef[] {
+  return def.projectFields.filter((f) => !f.formula);
 }
+
 /** Réponses de départ : le premier choix d'une liste, « Non » d'une case, rien pour le reste. */
-export function defaultAnswers(_def: MethodDefinition): FieldValues {
-  return {};
+export function defaultAnswers(def: MethodDefinition): FieldValues {
+  const out: FieldValues = {};
+  for (const q of scenarioQuestions(def)) {
+    if (q.type === 'enum' && (q.options ?? []).length > 0) out[q.key] = q.options![0]!.key;
+    else if (q.type === 'boolean') out[q.key] = false;
+  }
+  return out;
 }
-export function newScenario(_def: MethodDefinition, id: string, label: string, _from?: TrialScenario): TrialScenario {
-  return { id, label, answers: {} };
+
+export function newScenario(def: MethodDefinition, id: string, label: string, from?: TrialScenario): TrialScenario {
+  return { id, label, answers: from ? { ...from.answers } : defaultAnswers(def) };
 }
-export function setScenarioAnswer(s: TrialScenario, _key: string, _value: unknown): TrialScenario {
-  return s;
+
+/** Un scénario neuf avec une réponse changée ; le scénario d'origine n'est pas touché. */
+export function setScenarioAnswer(s: TrialScenario, key: string, value: unknown): TrialScenario {
+  return { ...s, answers: { ...s.answers, [key]: value as FieldValues[string] } };
 }
-/** Étapes, points, documents, réunions, obligations et blocages d'un scénario : calcul pur, rien n'est écrit. */
-export function evaluateScenario(_def: MethodDefinition, _answers: FieldValues): ScenarioOutcome {
-  return { steps: [], contradictions: [], unevaluable: [] };
+
+const exitFallback = (stepLabel: string) => `Sortie de l’étape ${stepLabel}`;
+
+/**
+ * Étapes, points, documents, réunions, obligations et blocages d'un scénario. Calcul **pur** : les attendus sont ceux de
+ * `obligations.ts` (`resolveRules`, `deliverableStatuses`, `meetingStatuses`), jamais recalculés ici ; un projet sans élément, sans
+ * décision et sans date, à sa première étape. Les points ajoutés ou retirés par les règles de la méthode se lisent comme le fait le
+ * moteur (`PhaseService.stepPoints`).
+ */
+export function evaluateScenario(def: MethodDefinition, answers: FieldValues): ScenarioOutcome {
+  const model = modelOf(def);
+  if (!model) return { steps: [], contradictions: [], unevaluable: [] };
+  const rules = resolveRules(model, { fieldDefs: def.projectFields, fields: answers, decisions: [], currentPhaseKey: model.phases[0]?.key ?? null });
+  const documents = deliverableObligations(model, rules);
+  const meetings = meetingObligations(model, rules);
+
+  const steps: ScenarioStep[] = model.phases.map((ph) => ({ key: ph.key, label: ph.phase.label, points: [], documents: [], meetings: [], blockers: [] }));
+  let closure: ScenarioStep | null = model.closure ? { key: null, label: CLOSURE_LABEL, points: [], documents: [], meetings: [], blockers: [] } : null;
+  const closureStep = (): ScenarioStep => (closure ??= { key: null, label: CLOSURE_LABEL, points: [], documents: [], meetings: [], blockers: [] });
+  const stepOf = (phaseKey: string | null): ScenarioStep => (phaseKey === null ? closureStep() : (steps.find((s) => s.key === phaseKey) ?? closureStep()));
+
+  // Libellé de chaque point de contrôle, appliqué ou non (pour dire « où » un document est contrôlé).
+  const pointLabel = (p: PointModel, stepLabel: string): string => p.label ?? (p.kind === 'closure' ? CLOSURE_LABEL : exitFallback(stepLabel));
+  const labelOfCheckpoint = (c: Checkpoint): string | null => {
+    if (c.kind === 'closure') return model.closure ? pointLabel(model.closure, CLOSURE_LABEL) : CLOSURE_LABEL;
+    if (c.kind === 'reminder') return null;
+    const ph = model.phases.find((p) => p.key === c.phaseKey);
+    if (!ph) return null;
+    const p = c.kind === 'exit' ? ph.exit : ph.points.find((x) => x.id === c.pointId);
+    return p ? pointLabel(p, ph.phase.label) : null;
+  };
+
+  const addPoint = (step: ScenarioStep, p: PointModel, fallbackStepLabel: string): void => {
+    const applies = p.id === null ? p.appliesByDefault : rules.pointApplies(p.id, p.appliesByDefault);
+    if (!applies) return;
+    const label = pointLabel(p, fallbackStepLabel);
+    step.points.push({
+      key: p.id ?? (p.kind === 'closure' ? 'closure' : `exit:${p.phaseKey}`),
+      label,
+      kind: p.kind,
+      presence: p.level === 'required' ? 'required' : 'info',
+      addedByRule: p.id !== null && !p.appliesByDefault,
+    });
+    if (p.level === 'required') step.blockers.push(`Valider « ${label} ».`);
+  };
+  model.phases.forEach((ph, i) => {
+    const step = steps[i]!;
+    if (ph.exit) addPoint(step, ph.exit, ph.phase.label);
+    for (const p of ph.points) addPoint(step, p, ph.phase.label);
+  });
+  if (model.closure) addPoint(closureStep(), model.closure, CLOSURE_LABEL);
+
+  const item = (id: string, label: string, required: boolean, c: Checkpoint, rule: { requiredBy: { label: string }[]; optionalBy: { label: string }[] } | undefined): ScenarioItem => ({
+    id,
+    label,
+    required,
+    where: { kind: c.kind, label: labelOfCheckpoint(c) },
+    requiredBy: rule?.requiredBy.map((r) => r.label) ?? [],
+    optionalBy: rule?.optionalBy.map((r) => r.label) ?? [],
+  });
+  // Un rappel ne bloque jamais ; un point, une sortie ou la clôture, si.
+  for (const o of documents) {
+    const step = stepOf(o.checkpoint.phaseKey);
+    step.documents.push(item(o.deliverable.id, o.deliverable.label, o.required, o.checkpoint, o.rule));
+    if (o.required && o.checkpoint.kind !== 'reminder') step.blockers.push(`Fournir le document « ${o.deliverable.label} ».`);
+  }
+  for (const o of meetings) {
+    const step = stepOf(o.checkpoint.phaseKey);
+    step.meetings.push(item(o.meeting.id, o.meeting.label, o.required, o.checkpoint, o.rule));
+    if (o.required && o.checkpoint.kind !== 'reminder') step.blockers.push(`Tenir la réunion « ${o.meeting.label} ».`);
+  }
+
+  return {
+    steps: closure ? [...steps, closure] : steps,
+    contradictions: rules.contradictions.map((c) => c.text),
+    unevaluable: rules.unevaluable.map((u) => ({ label: u.label, reason: u.reason })),
+  };
 }
-/** Écarts entre deux scénarios : seulement ce qui change. */
-export function compareScenarios(_a: ScenarioOutcome, _b: ScenarioOutcome): ScenarioDiffLine[] {
-  return [];
+
+const CLOSURE_LABEL = 'Clôture du projet';
+
+interface Seen {
+  kind: ScenarioDiffLine['kind'];
+  key: string;
+  label: string;
+  stepLabel: string;
+  presence: ScenarioPresence;
+  because: string[];
+}
+function seenIn(o: ScenarioOutcome): Map<string, Seen> {
+  const out = new Map<string, Seen>();
+  for (const step of o.steps) {
+    for (const p of step.points) out.set(`point:${p.key}`, { kind: 'point', key: p.key, label: p.label, stepLabel: step.label, presence: p.presence === 'required' ? 'required' : 'optional', because: [] });
+    for (const d of step.documents) out.set(`document:${d.id}`, { kind: 'document', key: d.id, label: d.label, stepLabel: step.label, presence: d.required ? 'required' : 'optional', because: d.required ? d.requiredBy : d.optionalBy });
+    for (const m of step.meetings) out.set(`meeting:${m.id}`, { kind: 'meeting', key: m.id, label: m.label, stepLabel: step.label, presence: m.required ? 'required' : 'optional', because: m.required ? m.requiredBy : m.optionalBy });
+  }
+  return out;
+}
+
+/** Écarts entre deux scénarios : seulement ce qui change (présence, ou « obligatoire » contre « facultatif »), dans l'ordre des étapes. */
+export function compareScenarios(a: ScenarioOutcome, b: ScenarioOutcome): ScenarioDiffLine[] {
+  const left = seenIn(a);
+  const right = seenIn(b);
+  const out: ScenarioDiffLine[] = [];
+  for (const key of new Set([...left.keys(), ...right.keys()])) {
+    const x = left.get(key);
+    const y = right.get(key);
+    const pa: ScenarioPresence = x?.presence ?? 'absent';
+    const pb: ScenarioPresence = y?.presence ?? 'absent';
+    if (pa === pb) continue;
+    const ref = (x ?? y)!;
+    // Les règles de la méthode qui expliquent l'écart sont celles du scénario où l'élément est le plus exigeant.
+    const demanding = pa === 'required' || (pb !== 'required' && pa !== 'absent') ? x! : y!;
+    out.push({ kind: ref.kind, key: ref.key, label: ref.label, stepLabel: ref.stepLabel, a: pa, b: pb, because: demanding.because });
+  }
+  return out;
 }
