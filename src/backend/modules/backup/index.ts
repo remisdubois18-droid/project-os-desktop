@@ -11,6 +11,7 @@ import type { BackupApi } from '../../../core/contracts/api';
 import type { AutomaticBackup } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
+import { logTech } from '../../app/tech-log';
 import type { SecretStore } from '../../app/secrets';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
 import { checkNewStationFolder, rangesDocumentsInSharedFolder, storeStationFolder } from '../../workspace/station-folder';
@@ -109,6 +110,19 @@ const cleartextBackupsPending = new Map<string, string>();
  * reste réactive et affiche la progression ; l'annulation (`input.signal`) ou un échec annule l'ouverture, sans
  * rien laisser (sauvegarde partielle et dossier créé supprimés).
  */
+/**
+ * Journal technique (SM-21 (5), acceptation (6) de SM-05) : une sauvegarde qui échoue est expliquée (`VALIDATION`, `CONFLICT`…),
+ * donc jamais vue par le journal des `INTERNAL` du répartiteur ; elle y écrit une ligne, avec au plus le code système (liste fermée
+ * du journal : ni chemin, ni nom, ni message). Une annulation voulue et un coffre verrouillé n'écrivent rien ; une erreur interne
+ * est déjà écrite par le répartiteur.
+ */
+function logBackupFailure(e: unknown, method: string): void {
+  if (!PosError.is(e) || e.code === 'CANCELLED' || e.code === 'INTERNAL' || isVaultLockedError(e)) return;
+  const d = e.details as Record<string, unknown> | undefined;
+  const systemCode = typeof d?.systemCode === 'string' ? d.systemCode : typeof d?.code === 'string' ? d.code : undefined;
+  logTech({ code: 'BACKUP_FAILED', method, ...(systemCode !== undefined ? { systemCode } : {}) });
+}
+
 export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date = new Date()): Promise<string> {
   const dir = autoDir(input.directory);
   let created: string | undefined;
@@ -196,7 +210,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         length > LONG_WORKSPACE_PATH && typeof code === 'string' && PATH_CAUSES.has(code)
           ? `Le chemin du dossier de l’espace est long (${length} caractères) et la sauvegarde écrit plus loin encore, dans « ${AUTO_BACKUP_DIR} » : déplacez l’espace plus près de la racine du disque. `
           : '';
-      throw new PosError(
+      const refused = new PosError(
         'VALIDATION',
         `La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « ${AUTO_BACKUP_DIR} ») n’a pas pu être menée : ouverture annulée, l’espace n’a pas été modifié. ${long}${failure?.reason ?? archived?.message ?? ''}`,
         {
@@ -206,6 +220,8 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
           pending: input.pending,
         },
       );
+      logBackupFailure(refused, 'workspace.open');
+      throw refused;
     }
     throw new PosError(
       'INTERNAL',
@@ -347,6 +363,9 @@ export const backupModule: BackendModule = {
             );
           }
           return info;
+        }).catch((e: unknown) => {
+          logBackupFailure(e, 'backup.create');
+          throw e;
         }),
       'backup.inspect': (p) =>
         ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
