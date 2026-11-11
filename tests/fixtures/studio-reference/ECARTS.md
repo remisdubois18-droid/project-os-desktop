@@ -19,3 +19,5 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-11-11 | pret.flux@2.0.0.json | sha256:6fba5e79cfbb | SM-31/SM-32 | Nouvelle version fournie 2.0.0 (méthodes de référence), ajoutée à côté de la 1.0.0 dont la référence ne change pas. |
 | 2026-11-11 | pret.iterations_courtes@2.0.0.json | sha256:fafb9ffbb472 | SM-31/SM-32 | Nouvelle version fournie 2.0.0 (méthodes de référence), ajoutée à côté de la 1.0.0 dont la référence ne change pas. |
 | 2026-11-11 | pret.services@2.0.0.json | sha256:a6ce255524d6 | SM-31/SM-32 | Nouvelle version fournie 2.0.0 (méthodes de référence), ajoutée à côté de la 1.0.0 dont la référence ne change pas. |
+| 2026-11-11 | pret.agilepm@1.0.0.json | sha256:be4b6567aa0a | SM-36 | méthode fournie neuve (AgilePM, format 2) : fichier ajouté, aucun existant modifié |
+| 2026-11-11 | pret.safe@1.0.0.json | sha256:1c9125e92d0d | SM-36 | méthode fournie neuve (SAFe, niveau projet et équipes d’équipes, format 2) : fichier ajouté, aucun existant modifié |

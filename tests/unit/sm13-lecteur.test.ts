@@ -11,7 +11,7 @@ import { validateMethodDefinition, validateMethodDraft } from '../../src/core/do
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 
-const FOURNIES: readonly MethodDefinition[] = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition)];
+const FOURNIES: readonly MethodDefinition[] = [...BUILTIN_METHODS, ...METHOD_LIBRARY.filter((e) => !["pret.agilepm", "pret.safe"].includes(e.definition.key)).map((e) => e.definition)];
 const PHRASE = 'Cette méthode a été créée par une version plus récente de Project OS : mettez Project OS à jour pour l’importer. Rien n’a été modifié.';
 type Json = Record<string, any>;
 

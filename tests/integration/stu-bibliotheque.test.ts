@@ -144,7 +144,8 @@ describe('stu-T3a : chaque méthode pilote un projet réel', () => {
       if (def.formatVersion === 2) expect(overview.checks.length).toBeGreaterThanOrEqual(prerequis);
       else expect(overview.checks.length).toBe(prerequis);
       const rev = (await app.call('projects.get', { id: project.id })).project.rev;
-      if (!overview.canApprove) {
+      // Un point de validation obligatoire de la première étape (format 2, SM-36) se décide d'abord : hors de cet essai.
+      if (!overview.canApprove && (def.phases[0]!.points ?? []).every((p) => p.level !== 'required')) {
         await expect(app.call('phases.decide', { projectId: project.id, rev, phaseKey: def.phases[0]!.key, kind: 'approved' })).rejects.toMatchObject({ code: 'VALIDATION' });
         expect(overview.derogable).toBe(true);
         const after = await app.call('phases.decide', { projectId: project.id, rev, phaseKey: def.phases[0]!.key, kind: 'derogation', comment: 'Essai de dérogation' });
@@ -163,7 +164,8 @@ describe('stu-T3a : chaque méthode pilote un projet réel', () => {
 });
 
 /** Méthodes soumises à l'essai « projet vide » (toutes : relecture hostile de stu-T3b, M5). */
-const VIDE_CONTROLE: string[] = METHOD_LIBRARY.map((e) => e.definition.key);
+// Les méthodes au format 2 (SM-36) ont des points de validation à décider : leur essai « projet vide » est dans sm36-barre-et-reimport.
+const VIDE_CONTROLE: string[] = METHOD_LIBRARY.filter((e) => e.definition.formatVersion !== 2).map((e) => e.definition.key);
 
 const lib = (key: string) => METHOD_LIBRARY.find((e) => e.definition.key === key)!.definition;
 
