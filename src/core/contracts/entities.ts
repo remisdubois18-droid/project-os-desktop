@@ -344,6 +344,11 @@ export interface Item {
    * Absent ou vide : sans rang (copie partielle, ligne ancienne), rangé après les cartes à rang.
    */
   rank?: string;
+  /**
+   * Document attendu de la méthode que porte cet élément (SM-17, ARB-I-09) : identifiant d'un `deliverables[]` de la version du projet.
+   * Absent : élément libre. Seul l'état de l'élément dit si le document est « fourni » (catégorie « fait ») ; rien d'autre n'y compte.
+   */
+  methodElement?: string;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }
