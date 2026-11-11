@@ -321,6 +321,8 @@ export interface RuleResolution {
   decidedAt(c: Checkpoint): string | null;
   /** Décisions sur les éléments restés derrière le projet (SM-26) ; vide sans changement de version tranché. */
   leftBehind: ReadonlyMap<string, LeftBehindEffect>;
+  /** Changements de version du projet, du plus ancien au plus récent (SM-26 Z6 : un élément existant devenu obligatoire à un changement). */
+  versionChanges: readonly RuleVersionChange[];
 }
 
 
@@ -656,6 +658,7 @@ export function resolveRules(model: MethodModel, ctx: RuleContext): RuleResoluti
     contradictions,
     decidedAt,
     leftBehind: ctx.leftBehind ?? new Map(),
+    versionChanges: ctx.versionChanges ?? [],
     nextCheckpoint(m) {
       const step = m.phases.find((p) => p.key === ctx.currentPhaseKey);
       if (!step) return { kind: 'closure', phaseKey: null, pointId: null };
@@ -695,9 +698,18 @@ function effectiveObligation(
     const ptApplies = pt ? (rules ? rules.pointApplies(checkpoint.pointId, pt.appliesByDefault) : pt.appliesByDefault) : true;
     if (!ptApplies) checkpoint = checkpointOf(model, { phase: element.phase });
   }
-  // « À compléter » : attendu au PROCHAIN point (comme une obligation née après coup), rien n'est rouvert.
+  // « À compléter » : attendu au PROCHAIN point (comme une obligation née après coup), rien n'est rouvert ; daté de la décision en vigueur (la reprise, Z13).
   if (lb?.decision === 'complete' && rules) {
-    return { required, checkpoint: rules.nextCheckpoint(model), rule: { requiredBy: res?.requiredBy ?? [], optionalBy: res?.optionalBy ?? [], since: lb.at, late: true, contradiction: res?.contradiction ?? false } };
+    return { required, checkpoint: rules.nextCheckpoint(model), rule: { requiredBy: res?.requiredBy ?? [], optionalBy: res?.optionalBy ?? [], since: lb.decidedAt, late: true, contradiction: res?.contradiction ?? false } };
+  }
+  // Élément existant devenu obligatoire au changement de version alors que son point de contrôle d'origine est déjà décidé : obligation née après
+  // coup, datée du changement, demandée au prochain point ; rien n'est rouvert (décision d'ORCH, réversible, par analogie avec Q-RETROACTIF).
+  if (rules && required) {
+    const born = becameRequiredByVersion(rules.versionChanges, kind, element.id);
+    const decided = born === null ? null : rules.decidedAt(checkpoint);
+    if (born !== null && decided !== null && decided < born) {
+      return { required, checkpoint: rules.nextCheckpoint(model), rule: { requiredBy: res?.requiredBy ?? [], optionalBy: res?.optionalBy ?? [], since: born, late: true, contradiction: res?.contradiction ?? false } };
+    }
   }
   if (!rules || !res) return { required, checkpoint };
   // Née après coup (Q-RETROACTIF) : elle devient obligatoire ALORS que son point de contrôle d'origine était déjà décidé. Le passé est gardé,
@@ -718,6 +730,21 @@ function effectiveObligation(
   return { required, checkpoint, rule: { requiredBy: res.requiredBy, optionalBy: res.optionalBy, since, late, contradiction: res.contradiction } };
 }
 
+/**
+ * Instant du changement de version qui a rendu obligatoire (ou applicable et obligatoire) un élément DÉJÀ présent dans la version précédente
+ * (SM-26, relance 1 Z6, par analogie avec Q-RETROACTIF) ; `null` : aucun, ou l'élément est nouveau (il relève alors des éléments restés derrière).
+ */
+function becameRequiredByVersion(changes: readonly RuleVersionChange[], kind: 'deliverable' | 'meeting', id: string): string | null {
+  for (let i = changes.length - 1; i >= 0; i--) {
+    const previous = changes[i]!.previous;
+    if (previous === null) return null;
+    const before = (kind === 'deliverable' ? previous.deliverables : previous.expectedMeetings).find((e) => e.id === id);
+    if (!before) return null;
+    if (!(before.appliesByDefault !== false && before.obligation === 'required')) return changes[i]!.at;
+  }
+  return null;
+}
+
 /** « (manquant, devenu obligatoire le ‹date›) » pour une obligation née après coup ; rien sinon. */
 function lateWords(rule: ObligationRule | undefined, missing: string, became: string): string {
   if (!rule?.late || !rule.since) return '';
@@ -736,6 +763,8 @@ export interface ProjectProgress {
   statusOf(phaseKey: string): string;
   /** Étape en cours ; `null` : plus aucune (tout est passé). */
   currentPhase: string | null;
+  /** Clés (`‹sorte›:‹identifiant›`) déjà tranchées par une décision en vigueur : jamais redemandées, la décision est reportée telle quelle (D-145, relance 1 Z4/Z7). */
+  decided?: ReadonlySet<string> | undefined;
 }
 
 const ids = (list: readonly { id: string }[]) => new Set(list.map((x) => x.id));
@@ -743,15 +772,17 @@ const ids = (list: readonly { id: string }[]) => new Set(list.map((x) => x.id));
 /**
  * Éléments NOUVEAUX de la version cible restés derrière le projet (Q-MIGRATION, D-145) : une étape non passée placée avant l'étape en cours (ou, quand
  * plus aucune n'est en cours, à la suite), un document, une réunion ou un point de validation neuf dans une étape déjà passée. Ce qui est devant le
- * projet n'en fait pas partie : il le rencontrera. Fonction pure, sans lecture ni écriture ; ne décide rien.
+ * projet n'en fait pas partie : il le rencontrera. Un élément déjà tranché (décision en vigueur, `progress.decided`) n'est jamais redemandé : sans
+ * cela un « non applicable » serait repris par une autre personne au changement suivant (D-145 « la même personne »). Fonction pure ; ne décide rien.
  */
 export function leftBehindOf(from: MethodModel, to: MethodModel, progress: ProjectProgress): Omit<LeftBehindItem, 'decision'>[] {
   if (from.phases.length === 0 || to.phases.length === 0) return [];
   const out: Omit<LeftBehindItem, 'decision'>[] = [];
+  const decided = progress.decided ?? new Set<string>();
   const index = progress.currentPhase ? to.phases.findIndex((p) => p.key === progress.currentPhase) : -1;
   const before = progress.currentPhase ? (index >= 0 ? to.phases.slice(0, index) : []) : to.phases;
   for (const p of before) {
-    if (progress.statusOf(p.key) === 'passed') continue;
+    if (progress.statusOf(p.key) === 'passed' || decided.has(`phase:${p.key}`)) continue;
     const isNew = !from.phases.some((f) => f.key === p.key);
     const label = p.phase.label;
     const text = progress.currentPhase
@@ -766,19 +797,19 @@ export function leftBehindOf(from: MethodModel, to: MethodModel, progress: Proje
   const knownDocs = ids(from.deliverables);
   for (const d of to.deliverables) {
     const where = passed(d.phase);
-    if (where !== null && !knownDocs.has(d.id) && d.appliesByDefault !== false) out.push({ key: `deliverable:${d.id}`, kind: 'deliverable', label: d.label, phaseLabel: where, text: `Document ajouté à l’étape déjà passée « ${where} » : ${d.label}` });
+    if (where !== null && !knownDocs.has(d.id) && d.appliesByDefault !== false && !decided.has(`deliverable:${d.id}`)) out.push({ key: `deliverable:${d.id}`, kind: 'deliverable', label: d.label, phaseLabel: where, text: `Document ajouté à l’étape déjà passée « ${where} » : ${d.label}` });
   }
   const knownMeetings = ids(from.expectedMeetings);
   for (const m of to.expectedMeetings) {
     const where = passed(m.phase);
-    if (where !== null && !knownMeetings.has(m.id) && m.appliesByDefault !== false) out.push({ key: `meeting:${m.id}`, kind: 'meeting', label: m.label, phaseLabel: where, text: `Réunion ajoutée à l’étape déjà passée « ${where} » : ${m.label}` });
+    if (where !== null && !knownMeetings.has(m.id) && m.appliesByDefault !== false && !decided.has(`meeting:${m.id}`)) out.push({ key: `meeting:${m.id}`, kind: 'meeting', label: m.label, phaseLabel: where, text: `Réunion ajoutée à l’étape déjà passée « ${where} » : ${m.label}` });
   }
   const knownPoints = new Set(from.phases.flatMap((p) => p.points.flatMap((x) => (x.id ? [x.id] : []))));
   for (const step of to.phases) {
     const where = passed(step.key);
     if (where === null) continue;
     for (const pt of step.points) {
-      if (pt.id && !knownPoints.has(pt.id) && pt.appliesByDefault) out.push({ key: `point:${pt.id}`, kind: 'point', label: pt.label ?? pt.id, phaseLabel: where, text: `Point de validation ajouté à l’étape déjà passée « ${where} » : ${pt.label ?? pt.id}` });
+      if (pt.id && !knownPoints.has(pt.id) && pt.appliesByDefault && !decided.has(`point:${pt.id}`)) out.push({ key: `point:${pt.id}`, kind: 'point', label: pt.label ?? pt.id, phaseLabel: where, text: `Point de validation ajouté à l’étape déjà passée « ${where} » : ${pt.label ?? pt.id}` });
     }
   }
   return out;
