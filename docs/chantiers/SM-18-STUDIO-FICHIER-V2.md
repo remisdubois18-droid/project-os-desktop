@@ -95,8 +95,37 @@
 
 - **D1 — `methods.importDefinition`** (file 942, SM-17 / SM-33 ; contrat `api/core.ts`, SM-13 puis SM-28) : paramètre facultatif de provenance (identité, filiation, note de version, « À quels projets ») posé à l'insertion, pour que l'import d'une enveloppe 2 soit répliqué en équipe et ne duplique plus l'`INSERT` de `studio/packs.ts`. À inscrire au registre ; un lot ultérieur remplace alors l'écriture locale.
 - **D2 — `docs/CONTRACTS.md`** : texte proposé en fin de lot.
-- **D3 — `docs/guide/**`** : section « Échanger une méthode », si la file est libre.
+- **D3 — `docs/guide/03-methodes-studio.md`** : section « Partager une méthode » complétée ici (file libre) ; ADR-0021 écrit dans `docs/ARCHITECTURE_DECISIONS.md`.
+- **D4 — mots « alerte(s) »** hors du lot : `MethodViewer.tsx:291`, `AssistantsTab.tsx:140`, messages du serveur (réunions, accès, sauvegarde) ; règle « aucun (s) » non appliquée là, à confier à SM-27 ou SM-29.
+- **D2 — texte proposé pour `docs/CONTRACTS.md`** : « 2026-11-11 | `src/core/studio/pack.ts` (enveloppe 2 complète : `requires`, `methodChecksum`, `release`, `about`, `lineage`, `dependencies`, `checksum` de toute l'enveloppe ; phrases d'ARB-I-24), `src/core/studio/pack-import.ts` (neuf), `src/backend/modules/studio/packs.ts`, `src/core/contracts/api/studio.ts` (`PackPreview` : membres facultatifs `envelope`, `note`, `appliesTo`, `carriesOrigin`, `collision`, `changes`, `previous`, `warnings`) (chantier SM-18 ; ADR-0021) | Additif : aucune méthode d'API neuve, enveloppe 1 inchangée à l'octet. L'empreinte d'un fichier v2 couvre toute l'enveloppe (`methodChecksum` = empreinte de la version). Import d'une enveloppe 2 avec origine : local, non répliqué (Demande D1). R-ANCIEN : un poste sans ce lot refuse l'enveloppe 2. »
 
 ## Règles de travail
 
 Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, commités avant le code ; chaque vert à l'écriture a sa mutation annulée, notée au journal ; `npm run typecheck` à 0 erreur à chaque commit ; aucun essai hors `tests/unit-web` n'importe un module d'écran, ni un module qui importe React ou `api/client.ts`, pas même un type ; apostrophe ’, mots simples, aucune clé technique à l'écran, aucun « (s) » ; le texte d'export dit que le nom est inscrit ; un import invalide n'écrit rien ; ne commite jamais `.claude/worktrees` ; aucune règle métier inventée.
+
+## Restitution (session SM-18, 2026-11-11)
+
+**UC** : UC-13 (échange de méthodes par fichier) ; UC-12 (barre unique à l'import). Couverts sur preuve, dans les limites ci-dessus.
+
+**Critères du plan, un par un** [résultat vérifié sauf mention]
+1. Export importé dans un espace vide : même empreinte (méthode, identité, note, « À quels projets ») — `sm18-import` (deux espaces, aller-retour), `sm18-enveloppe`. Vert.
+2. Fichier abîmé ou modifié : la phrase, rien d'écrit — `sm18-enveloppe` (note, « À quels projets », identité, nom, définition, fichier coupé), `sm18-import` (comptes de lignes inchangés), e2e. Vert.
+3. Version future (enveloppe 3, format de méthode exigé plus récent, définition d'un format inconnu) : phrase d'ARB-I-24 — `sm18-enveloppe`, `sm18-import`, `sm13-2t`. Vert.
+4. Un essai par collision : neuf cas purs (`sm18-collisions`) et cinq sur espaces réels (nouvelle version, autre méthode, identité absente, identité sous une autre clé, même version autre contenu, `builtin.`). Vert.
+5. Aperçu avant toute écriture : comptes de lignes avant et après l'aperçu, « Ce qui change » (`changes`, `previous`) ; écran et e2e. Vert.
+6. Fichier v1 d'avant Studio importé à l'identique : même empreinte, aucune identité inventée, relu = déjà présent — `sm18-import`. Vert. **Limite** : fabriqué par une copie figée de `buildPack` d'avant Studio, jamais par l'exécution d'un logiciel d'avant Studio.
+7. Droits de SM-12 (3) : « Lecture seule » exporte et lit, n'importe pas (`FORBIDDEN`, mutation du catalogue constatée rouge) ; chemin d'import et avertissement « sur ce poste seulement » (`importRoute`, `sm18-collisions`, `sm18-pack-ecrans`) ; e2e `stu-partage-import` (import v1 répliqué) vert.
+8. (J) sur un import refusé : une ligne par refus (`METHOD_FORMAT_UNKNOWN` ou `METHOD_IMPORT_REFUSED`), rien de sensible (injection de SM-05), aucune ligne sur un fichier valide — `sm18-import`. Vert.
+9. Texte d'export : le nom est dit, aucune promesse « aucun nom » — `sm18-pack-ecrans`, e2e `sm18-fichier-v2`, `e-methode-mots`. Vert.
+
+**Fichiers modifiés** : `src/core/studio/pack.ts`, `src/core/studio/pack-import.ts` (neuf), `src/backend/modules/studio/packs.ts`, `src/core/contracts/api/studio.ts`, `src/renderer/features/studio/PackDialogs.tsx` ; essais neufs `sm18-enveloppe`, `sm18-collisions`, `sm18-import`, `sm18-pack-ecrans`, e2e `sm18-fichier-v2` ; retouches relevées au journal : `studio-pack-editing`, `studio.test`, `sm13-fichier-methode`, `sm13-2t-fichier-methode`, `sm13-cycle-v2`, e2e `sm13-methode-v2`, e2e `stu-export-anonyme` ; `docs/ARCHITECTURE_DECISIONS.md` (ADR-0021), `docs/guide/03-methodes-studio.md`. Aucun fichier du noyau, de `access/`, de `DraftEditor.tsx` ni des lots SM-17 et SM-33.
+
+**Commandes et résultats**
+- `npm run typecheck` : 0 erreur à chaque commit de code.
+- `npm run check` : `lint:boundaries` conforme ; `lint:overlaps` passé ; vitest 1 322 fichiers verts, 6 en échec, **tous connus du conteneur** (`formats-matrix`, `formats-pieces` ×2, `documents-one`, `one-wasm-component`, `one-wasm-parity` : `.wasm` absent), 19 essais, aucun du lot.
+- e2e du lot, `node scripts/run-e2e.mjs` : `sm18-fichier-v2`, `sm12-galerie`, `stu-partage-import`, `stu-bibliotheque`, `studio`, `sm13-methode-v2`, `sm16-ce-qui-change`, `packs`, `stu-export-anonyme` : verts.
+- e2e complet : lancé en deux passes (le premier lancement a été interrompu au 309e test par un redémarrage du poste de travail de la session, sans échec du lot) : 1re passe, 2 échecs connus (`documents-one`, `f1b-signature-fichier`) ; 2de passe depuis `sm10-problemes-publication` : 224 verts, 1 échec (`stu-export-anonyme`, assertion relevée et retouchée, puis vert seul). **Pas de passage complet unique sur le build final** : la retouche de `stu-export-anonyme` et le build sont postérieurs à la 1re passe.
+
+**Limites** : voir « Limites prévues » (import d'une enveloppe 2 avec origine local et non répliqué ; modèle de document non transporté ; rien vu par une personne ; rien essayé sous Windows ; extensions : la taille estimée d'un pack v2 par `extensions/service.ts:2254` omet l'identité et la note, quelques centaines d'octets sous la taille réelle).
+
+**Décisions ouvertes** : D1 (provenance de `methods.importDefinition`, file 942) ; renommage d'une identité portée par une autre clé [O] ; mots « alerte(s) » (D4).
