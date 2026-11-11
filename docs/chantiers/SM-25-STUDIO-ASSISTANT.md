@@ -44,7 +44,7 @@
 - **Neufs** : `src/core/studio/wizard-model.ts` ; `src/renderer/features/studio/wizard-flow.ts`, `WizardPages.tsx`.
 - **Essais neufs** : `tests/unit/sm25-*.test.ts`, `tests/unit-web/sm25-*.test.ts`, `tests/e2e/sm25-assistant.spec.ts`.
 - **Essais existants** (cités par la ligne SM-25 d'ARBITRAGE) : `tests/e2e/e-methode-assistant.spec.ts` seulement pour passer par « Préciser davantage » (l'assistant actuel n'est plus l'entrée par défaut) ; `tests/unit-web/e-methode-assistant.test.ts` inchangé s'il reste vert. Chaque retouche est inscrite au journal.
-- **Documentation** : cette fiche ; un ADR neuf de `docs/ARCHITECTURE_DECISIONS.md` (ADR-0026 proposé, ORCH renumérote).
+- **Documentation** : cette fiche ; un ADR neuf de `docs/ARCHITECTURE_DECISIONS.md` (ADR-0027, renuméroté à l’intégration : SM-23 a pris ADR-0026).
 
 **Lecture seule** : `milestone-editing.ts`, `deliverable-editing.ts`, `meeting-editing.ts`, `criticality.ts`, `rule-editing.ts`, `rule-templates.ts`, `domain/obligations.ts`, `method-validation.ts`, `DraftEditor.tsx`, `core/contracts/**`. **Non touchés** : SM-23 (`trial*.ts`, `TrialPanel.tsx`, `ScenarioCompare.tsx`) et SM-24 (`method-validation.ts`, `ProblemSummary.tsx`, `milestone-editing.ts`, `StepPoints.tsx`).
 
@@ -80,4 +80,11 @@
 
 ## Limites
 
-Rien n'a été vu par une personne, ni sous Windows. D1 (ouverture directe de l'essai) non faite. Les modèles de règles autres que « Criticité » et « Décision d’un point » ne sont pas offerts. Réordonner les étapes en réécrivant la page 2 ne déplace pas les validations, documents et réunions déjà choisis (ils gardent leur numéro d'étape) : l'écran signale seulement une étape qui n'existe plus.
+Rien n'a été vu par une personne, ni sous Windows. D1 (ouverture directe de l'essai) non faite. Les modèles de règles autres que « Criticité » et « Décision d’un point » ne sont pas offerts. Relance 1 : une étape que l'on retire à la page 2 emporte sa validation, ses documents et ses réunions (dit à l'écran) ; une ligne vidée puis réécrite compte comme un retrait, et une ligne coupée en deux (Entrée au milieu) aussi : le rattachement est alors à refaire. Le renommage d'une seule ligne à la fois garde ses rattachements.
+
+## Relance 1 (revue adverse ORCH g38, commit `320ed249`)
+
+- **Défaut constaté** (Y4) : `tests/unit/sm25-revue-g38.test.ts` lancé d'abord : 7 verts, **Y4 rouge** pour la bonne raison (`rattacheAilleurs: true` : retirer « B » faisait poser « Valider B » sur « C », sans erreur). Cause : `validations` et `WizardItem.step` indexés par position, `onChange({...a, stepsText})` sans réconciliation. `npm ci` nécessaire d'abord (conteneur sans `node_modules`).
+- **Correction** : `setStepsText` (`wizard-flow.ts`) réconcilie à chaque changement : lignes inchangées retrouvées par leur texte (même déplacées), lignes renommées appariées dans l'ordre si autant de lignes changent qu'il y en a de nouvelles, sinon retrait de l'étape avec sa validation, ses documents et ses réunions ; cibles des règles de la méthode décalées ou à rechoisir ; avis `stepNotice` (champ additif facultatif de `WizardAnswers`) affiché sous la liste, page 2. `removeItem` inchangé. Y4 adapté : il passe par `setStepsText` (le chemin réel de l'écran) ; l'assertion est la même.
+- **Essais** : `tests/unit/sm25-etapes-rattachements.test.ts` (retrait au milieu, au début, à la fin ; réordonnancement ; ajout au milieu ; renommage ; `removeItem`).
+- **Mutation** : `setStepsText` réduit à `{...a, stepsText}` → 7 essais rouges (6 + Y4) ; annulée. `npm run typecheck` : 0 erreur.
