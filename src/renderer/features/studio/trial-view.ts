@@ -158,7 +158,7 @@ export interface ScenarioColumnView {
 /** Une colonne par scénario : les questions de la méthode et ce que ses réponses donnent. Calcul pur, rien n'est écrit. */
 export function scenarioColumns(def: MethodDefinition, scenarios: readonly TrialScenario[]): ScenarioColumnView[] {
   const questions = scenarioQuestions(def);
-  return scenarios.map((scenario) => ({ scenario, questions, outcome: evaluateScenario(def, scenario.answers) }));
+  return scenarios.map((scenario) => ({ scenario, questions, outcome: evaluateScenario(def, scenario.answers, scenario.title) }));
 }
 
 export interface ScenarioDiffView {
@@ -182,5 +182,6 @@ export function scenarioDiffs(columns: readonly ScenarioColumnView[]): ScenarioD
 /** Où un document ou une réunion est contrôlé, en mots. */
 export function whereWords(where: ScenarioItem['where']): string {
   if (where.kind === 'reminder') return 'simple rappel dans cette étape';
+  if (where.kind === 'uncontrolled') return where.label === null ? 'non contrôlé : son point de validation ne s’applique pas ici' : `non contrôlé : le point « ${where.label} » ne s’applique pas ou n’est que pour information`;
   return where.label === null ? 'contrôlé à la sortie' : `contrôlé à « ${where.label} »`;
 }

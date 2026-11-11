@@ -16,6 +16,7 @@ import {
   scenarioMaterial,
   scenarioQuestions,
   setScenarioAnswer,
+  setScenarioTitle,
 } from '../../src/core/studio/trial';
 import { atelier } from '../helpers/sm22-atelier';
 
@@ -162,16 +163,48 @@ describe('questions et réponses d’un scénario', () => {
   it('les questions sont celles de la fiche du projet', () => {
     expect(scenarioQuestions(def).map((q) => q.key)).toEqual(expect.arrayContaining(['criticite', 'donnees_perso', 'fournisseur']));
   });
-  it('réponses de départ : le premier choix de chaque liste', () => {
-    expect(defaultAnswers(def)).toMatchObject({ criticite: 'standard', donnees_perso: 'oui', fournisseur: 'oui' });
+  it('réponses de départ : ce que reçoit un vrai projet (aucune valeur par défaut : non renseigné, jamais le premier choix ni « Non »)', () => {
+    expect(defaultAnswers(def)).toEqual({});
+    const d: any = structuredClone(def);
+    d.projectFields.push({ key: 'accord', label: 'Accord', type: 'boolean' });
+    d.projectFields.find((f: any) => f.key === 'fournisseur').defaultValue = 'non';
+    expect(defaultAnswers(d as MethodDefinition)).toEqual({ fournisseur: 'non' });
   });
   it('changer une réponse rend un scénario neuf, l’ancien est intact', () => {
     const s = newScenario(def, 's1', 'Scénario 1');
     const t = setScenarioAnswer(s, 'criticite', 'critique');
     expect(t).not.toBe(s);
     expect(t.answers.criticite).toBe('critique');
-    expect(s.answers.criticite).toBe('standard');
+    expect(s.answers.criticite).toBeUndefined();
     expect(newScenario(def, 's2', 'Scénario 2', t).answers).toEqual(t.answers);
+  });
+  it('une réponse effacée retire la clé (jamais null), comme le moteur', () => {
+    const t = setScenarioAnswer(setScenarioAnswer(newScenario(def, 's1', 'S'), 'criticite', 'critique'), 'criticite', '');
+    expect('criticite' in t.answers).toBe(false);
+    expect('criticite' in setScenarioAnswer(t, 'criticite', null).answers).toBe(false);
+  });
+  it('le titre du projet est vide au départ, se change sans toucher l’original et suit un scénario copié', () => {
+    const s = newScenario(def, 's1', 'S');
+    expect(s.title).toBe('');
+    const t = setScenarioTitle(s, 'Projet Alpha');
+    expect(s.title).toBe('');
+    expect(newScenario(def, 's2', 'S2', t).title).toBe('Projet Alpha');
+  });
+  it('un élément rattaché à un point absent ou pour information n’est pas un blocage : il est dit non contrôlé', () => {
+    const d: any = atelier('user.nc');
+    d.deliverables.push({ id: 'doc_revue', label: 'Compte rendu de revue', phase: 'etude', point: 'pt_revue', typeKey: 'livrable', obligation: 'required' });
+    const etude = (a: Record<string, string>) => evaluateScenario(d as MethodDefinition, a).steps.find((x) => x.key === 'etude')!;
+    const doc = etude(S1).documents.find((x) => x.label === 'Compte rendu de revue')!;
+    expect(doc.where.kind).toBe('uncontrolled');
+    expect(etude(S1).blockers.some((b) => b.includes('Compte rendu de revue'))).toBe(false);
+  });
+  it('un titre lu par une règle se juge : jamais « impossible »', () => {
+    const d: any = atelier('user.titre');
+    d.conditionalRules.push({ id: 'r_t', label: 'Titre Alpha', when: { op: 'eq', field: 'title', value: 'Projet Alpha' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_risques' } }] });
+    const risques = (o: ReturnType<typeof evaluateScenario>) => o.steps.flatMap((x) => x.documents).find((x) => x.id === 'doc_risques')!.required;
+    expect(evaluateScenario(d, S1).unevaluable).toEqual([]);
+    expect(risques(evaluateScenario(d, S1))).toBe(false);
+    expect(risques(evaluateScenario(d, S1, 'Projet Alpha'))).toBe(true);
   });
 });
 

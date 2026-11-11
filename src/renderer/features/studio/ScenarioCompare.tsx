@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { newScenario, setScenarioAnswer, type ScenarioItem, type ScenarioStep, type TrialScenario } from '../../../core/studio/trial';
+import { newScenario, setScenarioAnswer, setScenarioTitle, type ScenarioItem, type ScenarioStep, type TrialScenario } from '../../../core/studio/trial';
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
 import { presenceWord, SCENARIO_INTRO, SCENARIO_MAX, SCENARIO_NO_STEPS, SCENARIO_NOT_SHOWN, scenarioColumns, scenarioDiffs, whereWords } from './trial-view';
@@ -15,6 +15,7 @@ import './scenario-compare.css';
 
 export interface ScenarioActions {
   answer(id: string, key: string, value: unknown): void;
+  title(id: string, title: string): void;
   add(): void;
   remove(id: string): void;
 }
@@ -24,6 +25,7 @@ export function useScenarios(def: MethodDefinition): { scenarios: TrialScenario[
   const [state, setState] = useState(() => ({ scenarios: [newScenario(def, 's1', 'Scénario 1')], next: 2 }));
   const actions: ScenarioActions = {
     answer: (id, key, value) => setState((s) => ({ ...s, scenarios: s.scenarios.map((x) => (x.id === id ? setScenarioAnswer(x, key, value) : x)) })),
+    title: (id, title) => setState((s) => ({ ...s, scenarios: s.scenarios.map((x) => (x.id === id ? setScenarioTitle(x, title) : x)) })),
     add: () =>
       setState((s) => {
         if (s.scenarios.length >= SCENARIO_MAX) return s;
@@ -120,6 +122,10 @@ export function ScenarioCompare({ def, scenarios, actions }: { def: MethodDefini
               )}
             </div>
             <div className="scenario-questions">
+              <div>
+                <label htmlFor={`${scenario.id}-titre`}>Titre du projet (facultatif)</label>
+                <input id={`${scenario.id}-titre`} type="text" value={scenario.title} onChange={(e) => actions.title(scenario.id, e.target.value)} />
+              </div>
               {questions.map((q) => (
                 <div key={q.key}>
                   <label htmlFor={`${scenario.id}-${q.key}`}>{q.label}</label>
