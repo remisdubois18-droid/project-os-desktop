@@ -23,6 +23,7 @@ import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver
 import { slugify } from '../../../core/domain/text';
 import { BUILTIN_METHODS } from '../../../core/methods/builtin';
 import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
+import { isBarringMilestonePath } from '../../../core/studio/issue-text';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { ARCHIVED_NAME_TAKEN, restoreTarget, RESTORE_OTHER_METHOD, RESTORE_VERSION_CHANGED } from '../../../core/studio/versions';
@@ -319,7 +320,7 @@ export class MethodService {
   barIssues(def: MethodDefinition): Issue[] {
     const issues: Issue[] = [...this.moduleBlockIssues(def)];
     for (const f of simulateMethod(def).findings) {
-      const isMilestone = f.rule === 'impossible_condition' && /^(phases\[\d+\]\.exit|closure)\.checks\[\d+\]/.test(f.path ?? '');
+      const isMilestone = f.rule === 'impossible_condition' && isBarringMilestonePath(f.path ?? '', def);
       const rule = f.rule === 'impossible_rule' ? /^objectTypes\[(\d+)\]\.rules\[(\d+)\]$/.exec(f.path ?? '') : null;
       const isErrorRule = !!rule && def.objectTypes[Number(rule[1])]?.rules?.[Number(rule[2])]?.severity === 'error';
       if (isMilestone || isErrorRule) issues.push({ path: f.path ?? '', message: f.message });
