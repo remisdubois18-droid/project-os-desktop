@@ -139,7 +139,7 @@ describe('SM-24 D7 — StepPoints : retirer un point', () => {
     expect((recu.at(-1)!.phases[0] as Souple).points.map((p: Souple) => p.id)).toEqual(['pt_option']);
     tree = monte(d as MethodDefinition, (x) => recu.push(x));
     const info = findAll(tree, (e) => e.props.role === 'status')[0];
-    expect(texte(info)).toBe('Point « Revue intermédiaire » retiré. Il ne demande plus le document « Dossier d’étude » et la réunion « Réunion de revue ». Ce qui reste attendu sera contrôlé à la sortie de l’étape.');
+    expect(texte(info)).toBe('Point « Revue intermédiaire » retiré. Il ne demande plus le document « Dossier d’étude » et la réunion « Réunion de revue ». Ce qui reste obligatoire sera contrôlé à la sortie de l’étape.');
   });
 });
 

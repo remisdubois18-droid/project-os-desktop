@@ -47,13 +47,13 @@ describe('SM-24 D7 — retrait d’un point', () => {
     const r = removePoint(def(d), 'etude', 'pt_revue');
     if ('refused' in r) throw new Error(r.refused);
     expect([r.documents, r.meetings]).toEqual([[], []]);
-    expect(detachmentSentence('Revue intermédiaire', r.documents, r.meetings)).toBeNull();
+    expect(detachmentSentence('Revue intermédiaire', r.documents, r.meetings, r.after)).toBeNull();
   });
 
   it('la phrase de retrait : un ou plusieurs documents, une ou plusieurs réunions, jamais « (s) »', () => {
-    expect(detachmentSentence('Revue', ['Dossier'], [])).toBe('Point « Revue » retiré. Il ne demande plus le document « Dossier ». Ce qui reste attendu sera contrôlé à la sortie de l’étape.');
-    expect(detachmentSentence('Revue', ['A', 'B'], ['R'])).toBe('Point « Revue » retiré. Il ne demande plus les documents « A », « B » et la réunion « R ». Ce qui reste attendu sera contrôlé à la sortie de l’étape.');
-    expect(detachmentSentence('Revue', [], ['R', 'S'])).toBe('Point « Revue » retiré. Il ne demande plus les réunions « R », « S ». Ce qui reste attendu sera contrôlé à la sortie de l’étape.');
-    expect(detachmentSentence('Revue', ['A'], ['R'])).not.toMatch(/\(s\)/);
+    expect(detachmentSentence('Revue', ['Dossier'], [], 'checked')).toBe('Point « Revue » retiré. Il ne demande plus le document « Dossier ». Ce qui reste obligatoire sera contrôlé à la sortie de l’étape.');
+    expect(detachmentSentence('Revue', ['A', 'B'], ['R'], 'checked')).toBe('Point « Revue » retiré. Il ne demande plus les documents « A », « B » et la réunion « R ». Ce qui reste obligatoire sera contrôlé à la sortie de l’étape.');
+    expect(detachmentSentence('Revue', [], ['R', 'S'], 'checked')).toBe('Point « Revue » retiré. Il ne demande plus les réunions « R », « S ». Ce qui reste obligatoire sera contrôlé à la sortie de l’étape.');
+    expect(detachmentSentence('Revue', ['A'], ['R'], 'checked')).not.toMatch(/\(s\)/);
   });
 });
