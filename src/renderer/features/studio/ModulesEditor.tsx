@@ -511,8 +511,8 @@ function ItemsOptions({ def, section, id, label, onChange }: { def: MethodDefini
     <div className="studio-grid" id={id}>
       <TypeSelect id={`${id}-type`} label={`Type d’élément listé (${label})`} value={opts.typeKey} def={def} onChange={(k) => set({ typeKey: k, states: undefined, fields: undefined })} />
       <fieldset className="studio-label">
-        <legend>États retenus (aucun coché : tous)</legend>
-        {states.length === 0 && <span>Ce type n’a pas d’étapes : tous les éléments sont listés.</span>}
+        <legend>Statuts retenus (aucun coché : tous)</legend>
+        {states.length === 0 && <span>Ce type n’a pas de statuts : tous les éléments sont listés.</span>}
         {states.map((st) => (
           <label key={st.key}>
             <input type="checkbox" checked={opts.states?.includes(st.key) ?? false} onChange={(e) => set({ states: e.target.checked ? [...(opts.states ?? []), st.key] : (opts.states ?? []).filter((k) => k !== st.key) })} />

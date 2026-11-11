@@ -11,7 +11,7 @@ export const COPY_BUTTON = 'Copier la carte';
 export const COPY_HELP =
   'Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas.';
 export const COPY_DATES = 'Les dates sont reprises : changez-les si besoin.';
-export const COPY_STEPS = 'La nouvelle carte commence à l’étape de départ.';
+export const COPY_STEPS = 'La nouvelle carte commence au statut de départ.';
 export const COPY_SAVE_FIRST = 'Enregistrez d’abord la carte : la copie reprend l’état enregistré.';
 export const COPY_ARCHIVED = 'Cette carte est archivée : restaurez-la d’abord pour la copier.';
 export const COPY_BUSY = 'Création en cours…';

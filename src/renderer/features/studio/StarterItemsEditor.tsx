@@ -57,7 +57,7 @@ function StarterItemCard({
         <input id={id('title')} value={item.title} maxLength={200} onChange={(e) => onChange({ ...item, title: e.target.value })} />
       </div>
       <div className="studio-label">
-        <label htmlFor={id('phase')}>Phase</label>
+        <label htmlFor={id('phase')}>Étape</label>
         <select
           id={id('phase')}
           value={typeof item.phase === 'string' ? `p:${item.phase}` : item.phase === null ? 'none' : ''}
@@ -69,8 +69,8 @@ function StarterItemCard({
             onChange(next);
           }}
         >
-          <option value="">Phase courante du projet</option>
-          <option value="none">Hors phase (transverse)</option>
+          <option value="">Étape courante du projet</option>
+          <option value="none">Hors étape (transverse)</option>
           {def.phases.map((p) => (
             <option key={p.key} value={`p:${p.key}`}>
               {p.label}

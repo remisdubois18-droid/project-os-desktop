@@ -18,7 +18,7 @@ export const RULES_NONE = 'Aucune règle automatique pour l’instant. Exemple :
 /** Ce que fait et ne fait pas une règle : chaque phrase est vraie (essai de textes). */
 export const RULES_HELP = [
   'Une règle agit toute seule quand vous faites un geste sur ce tableau : ranger une carte, en ajouter une, poser une étiquette ou cocher « Terminé ». Une règle d’échéance agit, elle, quand vous ouvrez l’application.',
-  'Une règle peut ranger la carte, poser ou enlever une étiquette, la cocher « Terminé », ajouter un commentaire ou l’archiver. Elle ne change jamais l’échéance, le responsable ni l’étape.',
+  'Une règle peut ranger la carte, poser ou enlever une étiquette, la cocher « Terminé », ajouter un commentaire ou l’archiver. Elle ne change jamais l’échéance, le responsable ni le statut.',
   'Ce que fait une règle ne réveille pas une autre règle.',
   'Une règle agit avec vos droits : elle ne fait pas ce que vous ne pouvez pas faire vous-même.',
   'Une règle d’échéance agit une seule fois par carte et par échéance : si l’échéance de la carte change, elle peut agir de nouveau. Elle ne touche jamais l’échéance elle-même.',

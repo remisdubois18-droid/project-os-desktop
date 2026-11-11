@@ -173,7 +173,7 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
         <div className="input-row">
           <input
             aria-label={`Note de décision — ${heading}`}
-            placeholder={noteRequired ? 'Note obligatoire (commentaire exigé par les étapes du type)' : 'Note (facultative)'}
+            placeholder={noteRequired ? 'Note obligatoire (commentaire exigé par les statuts du type)' : 'Note (facultative)'}
             required={noteRequired}
             value={note}
             onChange={(e) => setNote(e.target.value)}

@@ -331,7 +331,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
           )}
           {p.stateMappings.length > 0 && (
             <>
-              <h3>États qui disparaissent</h3>
+              <h3>Statuts qui disparaissent</h3>
               {p.stateMappings.map((m) => (
                 <FormField
                   key={`${m.typeKey}-${m.fromState}`}

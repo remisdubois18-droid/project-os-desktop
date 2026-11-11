@@ -18,7 +18,7 @@ const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   impossible_condition: 'Condition impossible',
   trapped_cycle: 'Cycle sans issue',
   no_final_state: 'Aucun état final',
-  unused_workflow: 'Étapes inutilisées',
+  unused_workflow: 'Statuts inutilisés',
   type_without_view: 'Type sans vue',
   unusable_view: 'Vue inexploitable',
   free_board: 'Tableau libre',
@@ -70,7 +70,7 @@ export function Sandbox({ def }: { def: MethodDefinition }) {
     [def, type, currentState, title, fields],
   );
 
-  if (!type || !workflow) return <p className="muted">Aucun type d’élément n’a d’étapes : rien à simuler.</p>;
+  if (!type || !workflow) return <p className="muted">Aucun type d’élément n’a de statuts : rien à simuler.</p>;
   return (
     <div className="studio-sandbox">
       <div className="studio-grid">

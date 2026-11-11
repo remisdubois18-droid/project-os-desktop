@@ -80,7 +80,7 @@ const ACTION_LABELS: Record<string, string> = {
 const ACTIVE: ProjectStatus[] = ['active'];
 
 /** Phase d'un projet vu sans « Lire un projet » (tranche SEC-2a) : retirée, comme du résumé projeté de la liste des projets. */
-const PHASE_NOT_READ = 'Phase réservée aux lecteurs du projet.';
+const PHASE_NOT_READ = 'Étape réservée aux lecteurs du projet.';
 
 const normalize = foldText;
 
@@ -493,7 +493,7 @@ export class PortfolioService {
       out.set(p.id, {
         phases: def.phases.map((ph) => ({ key: ph.key, label: ph.label, plannedEnd: byKey.get(ph.key)?.planned_end ?? null })),
         current: current?.key ?? null,
-        milestoneLabel: current ? (current.exit?.label ?? `Fin de la phase « ${current.label} »`) : null,
+        milestoneLabel: current ? (current.exit?.label ?? `Fin de l’étape « ${current.label} »`) : null,
       });
     }
     return out;

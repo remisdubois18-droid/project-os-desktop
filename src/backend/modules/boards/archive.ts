@@ -62,7 +62,7 @@ const NOT_WRITABLE_INTAKE = 'Vous ne pouvez pas modifier toutes les cartes sans 
 const ARCHIVE_MAX = 500;
 const NOT_WRITABLE_MOVE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune n’a été déplacée.';
 const ARCHIVED_CARD = 'Une carte de la liste est archivée : restaurez-la d’abord.';
-const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
+const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
 
 const columnLabel = (columns: readonly FreeColumn[], id: string): string => columns.find((c) => c.id === id)?.label ?? '';
 

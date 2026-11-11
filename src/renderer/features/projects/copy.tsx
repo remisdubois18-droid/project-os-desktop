@@ -24,7 +24,7 @@ export function CopyBanner({ projectName }: { projectName: string }) {
   return (
     <div className="banner banner-info" role="note" aria-label="Vue partielle" data-testid="copy-banner">
       <strong>Copie partielle — lecture seule : « {projectName} ».</strong> Vous ne voyez que les éléments que votre compte est
-      autorisé à lire ; l’absence d’un élément ne veut pas dire qu’il n’existe pas. Tableau de bord, phases, documents, réunions
+      autorisé à lire ; l’absence d’un élément ne veut pas dire qu’il n’existe pas. Tableau de bord, étapes, documents, réunions
       et autres rubriques : non disponibles en vue partielle.
     </div>
   );
@@ -177,7 +177,7 @@ export function CopyItemView({ item, method, projectId, onClose }: { item: Item;
           <section>
             <h3>Statut</h3>
             <StateBadge workflow={workflow} state={item.state} />
-            {method.definition.phases.length > 0 && item.phase === null && <p className="muted small">Phase : —</p>}
+            {method.definition.phases.length > 0 && item.phase === null && <p className="muted small">Étape : —</p>}
           </section>
           <section>
             <h3>Provenance</h3>

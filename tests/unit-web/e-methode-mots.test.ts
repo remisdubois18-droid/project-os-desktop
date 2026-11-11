@@ -131,7 +131,7 @@ describe('mots remplacés dans « Méthodes » (liste de l’essai = glossaires)
 
   it('chaque mot affiché par le glossaire figure dans le fichier des mots (le code et le glossaire disent les mêmes mots)', () => {
     const code = JSON.stringify(MOTS);
-    for (const attendu of ['Étapes', 'Types d’éléments', 'Nom court', 'Nom court de la méthode', 'Numéro de version', 'exception justifiée', 'valeur']) {
+    for (const attendu of ['Statuts', 'Types d’éléments', 'Nom court', 'Nom court de la méthode', 'Numéro de version', 'exception justifiée', 'valeur']) {
       expect(code.toLowerCase(), attendu).toContain(attendu.toLowerCase());
     }
   });
@@ -201,15 +201,12 @@ const SQL = /\b(SELECT|INSERT|UPDATE|ALTER|CREATE|DELETE|PRAGMA)\b.*\b(FROM|INTO
 function affiche(source: string): string[] {
   return visible(source)
     .split('\n')
-    .filter((l) => !SQL.test(l) && !/\bphase-|_phase|phase_/.test(l))
+    .filter((l) => !SQL.test(l) && !/\bphase-|_phase|phase_|\.phase\b/.test(l))
     .map((l) => normaliser(l.replace(/\{\{[^}]*\}\}/g, '')));
 }
 
 /** Exceptions bornées : fichier → lignes tolérées (expression). Une exception inutile fait échouer l’essai. */
-const EXCEPTIONS_SM27: Record<string, RegExp[]> = {
-  // Clés d’un contexte donné à un assistant : « phase : … » est une clé de texte, pas un mot de l’écran.
-  'src/backend/modules/providers/context-pack.ts': [/^phase : /],
-};
+const EXCEPTIONS_SM27: Record<string, RegExp[]> = {};
 
 /** Mots de la grande étape : jamais « Phase » à l’écran. */
 const PHASE = /\bphases?\b/i;
@@ -224,9 +221,9 @@ const ETAPE_DE_CARTE: [string, RegExp][] = [
   ['pas d’étapes', /\b(pas|plus) d’[ée]tapes\b|\bn’a (aucune|d’)[ée]tapes?\b|\bn’ont aucune [ée]tape\b/iu],
   ['jeu / modèle d’étapes', /\b(jeux?|modèles?) d’[ée]tapes\b|\bjeu d’[ée]tape\b/iu],
   ['étape de départ, leur étape', /(?<!\p{L})[ée]tape de départ\b|\bleurs? [ée]tape\b|(?<!\p{L})[ée]tape d’une carte\b|\b(changeant|change|changer) d’[ée]tape\b/iu],
-  ['suit les étapes, selon les étapes', /\b(suivent?|suit|selon|par|dans) (les|leurs?) [ée]tapes\b|\bcartes par [ée]tape\b/iu],
+  ['suit les étapes, selon les étapes', /\b(suivent?|suit|selon|dans) (les|leurs?) [ée]tapes\b|\bcartes par [ée]tape\b/iu],
   ['étapes de la méthode (cartes)', /(?<!\p{L})[ée]tapes de la méthode\b/iu],
-  ['Étapes « libellé » (jeu d’états)', /(?<!\p{L})[ée]tapes? (en double|inconnues?|inutilisées?|libres?|proposées?|à compléter|du pack)\b|(?<!\p{L})[ée]tapes « /iu],
+  ['Étapes « libellé » (jeu d’états)', /(?<!\p{L})[ée]tapes (en double|inconnues|inutilisées|libres|proposées|à compléter|du pack)\b|(?<!\p{L})[ée]tapes « /iu],
 ];
 /** Fichiers dont un titre « Étapes » / « Les étapes » dit les états d’un type (jeu d’états) : à dire « Statuts ». Ailleurs, « Étapes » est la grande étape. */
 const TITRES_DE_STATUTS = [

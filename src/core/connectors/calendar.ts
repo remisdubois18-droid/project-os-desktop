@@ -90,7 +90,7 @@ function drafts(input: CalendarInput): Draft[] {
         itemId: null,
         ref: null,
         date: phase.plannedEnd,
-        summary: exit ? `Jalon : ${exit} (fin de la phase « ${phase.label} »)` : `Jalon : fin de la phase « ${phase.label} »`,
+        summary: exit ? `Jalon : ${exit} (fin de l’étape « ${phase.label} »)` : `Jalon : fin de l’étape « ${phase.label} »`,
         description: [`Projet : ${input.projectName}`, `Date prévue du jalon : ${formatDateFr(phase.plannedEnd)}`].join('\n'),
         categories: ['Jalon'],
         lastModified: null,

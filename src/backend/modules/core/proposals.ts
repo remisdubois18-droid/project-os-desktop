@@ -389,9 +389,9 @@ export class ProposalService {
           subject = { title: payload.title, state: target.state, fields: patched.values };
         } else {
           const workflow = findWorkflow(def, type.key);
-          if (!workflow) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas d’étapes.`);
+          if (!workflow) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas de statuts.`);
           if (!this.s.items.availableTransitions(target.id).some((t) => t.to === params.to)) {
-            throw new PosError('VALIDATION', `Aucune transition de « ${target.state ?? '—'} » vers « ${params.to} » dans les étapes du type « ${type.label} ».`);
+            throw new PosError('VALIDATION', `Aucune transition de « ${target.state ?? '—'} » vers « ${params.to} » dans les statuts du type « ${type.label} ».`);
           }
           expected = { state: target.state };
           toState = params.to;

@@ -395,7 +395,7 @@ export class AutomationService {
       if (!view) throw new PosError('VALIDATION', 'Cette carte n’est dans aucun tableau : son échéance ne se répète pas.');
       if (!this.replayed) {
         if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant de régler sa répétition.');
-        if (!type || type.workflow) throw new PosError('VALIDATION', 'Une carte à étapes ne se répète pas : son échéance est celle du tableau de bord.');
+        if (!type || type.workflow) throw new PosError('VALIDATION', 'Une carte à statuts ne se répète pas : son échéance est celle du tableau de bord.');
         const key = dueKeyOf(type);
         if (!key || !isIsoDate(item.fields[key])) throw new PosError('VALIDATION', 'Donnez d’abord une échéance à la carte : la répétition part de cette date.');
         // En jours de travail, l'échéance de la carte va de 2000-01-01 à 2999-12-31 (CAL-l).

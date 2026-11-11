@@ -139,7 +139,7 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   for (const t of viewTabs('travail')) push('travail', t);
 
   if (!copy) {
-    if (def.phases.length > 0) push('pilotage', { key: 'phases', label: 'Phases et jalons' });
+    if (def.phases.length > 0) push('pilotage', { key: 'phases', label: 'Étapes et jalons' });
     if (input.baselines) push('pilotage', { key: 'baselines', label: 'Références' });
   }
 
