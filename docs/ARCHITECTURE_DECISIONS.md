@@ -411,3 +411,28 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 - **Limites** : un poste sans ce lot refuse l'enveloppe 2 par son message « version plus récente » (R-ANCIEN) et lit un fichier v1 comme
   avant ; un fichier v1 ne porte ni identité, ni note, ni « À quels projets » ; le modèle de document lui-même n'est pas transporté
   (SM-19) ; une identité portée par une autre clé de l'espace n'est pas renommable ici.
+
+## ADR-0023 — Modèle de document d'un document attendu, et modèles après copie de la méthode (Studio, lot SM-19)
+
+- **Contexte** : un modèle documentaire est associé à une méthode (`method_key`) et à une sorte ; la génération refusait tout projet dont la
+  méthode n'était pas exactement celle du modèle (`project.methodKey !== t.method_key`). Un projet passé à une copie de sa méthode
+  (stu-T4) perdait donc ses modèles. Par ailleurs rien ne reliait un modèle à un document attendu (SM-17), et l'export (SM-18)
+  prenait « la plus grande version » parmi tous les modèles d'une sorte sans critère entre modèles.
+- **Décision (modèle hérité, ARB-E-06)** : un modèle associé à la méthode K sert aussi les projets dont la méthode descend de K par
+  `derived_from_key` (parent direct ou ancêtre), si la sorte existe avec l'usage « document » dans la version du projet. C'est une
+  **lecture** (`serving` du service, fonction pure `templateServes`) : aucun modèle copié, aucun effacé ; le document généré garde le
+  modèle d'origine. Sans filiation, le refus est celui d'avant, mêmes phrases ; le sens est de l'origine vers la copie. L'écran de
+  génération liste les modèles du projet (`documents.listTemplates { projectId }`) et dit « Modèle de la méthode d’origine « ‹nom› » ».
+- **Décision (lien, ARB-R-16)** : le lien modèle ↔ document attendu est la table `document_template_links` du module Documents
+  (migration `documents.0005`, sens unique, propre au poste) ; il n'entre jamais dans la définition (`method.ts`, `method-v2.ts`
+  inchangés). La clé de méthode et la sorte doivent concorder ; un document attendu a au plus un modèle. Une méthode d'API neuve,
+  `documents.setDeliverableTemplate`, et des membres facultatifs de `TemplateSummary` (`deliverables`, `inheritedFrom`).
+- **Décision (transport, constat 2 de D-196)** : `PackDependency.deliverable` facultatif. **L'empreinte qui fait foi d'un modèle est
+  celle de sa dernière version publiée**, à l'export comme à l'import (proposition réversible, à ratifier). Export : un document relié
+  porte la dernière version du modèle relié ; sans lien, par sorte, le modèle publié en dernier (puis l'identifiant : ordre total).
+  Import : égale à la dernière version d'un modèle de la sorte, rien ; à une version plus ancienne, « à vérifier » ; à aucune version
+  publiée, bloquant ; un `deliverable` absent du fichier ou d'une autre sorte rend le fichier incohérent (bloquant). L'import n'écrit
+  ni modèle ni lien. Un export sans lien reste identique à celui de SM-18.
+- **Limites** : le lien n'est pas écrit par le relais entre postes (table propre au poste, Demande D5) ; l'aperçu d'import ne dit pas
+  encore « modèles à rattacher » ; la présélection du modèle d'un document attendu à « Créer ce document » n'est pas faite ; le contrôle
+  de corruption de modèle à la publication reste à SM-24.
