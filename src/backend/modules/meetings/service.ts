@@ -1379,6 +1379,8 @@ export class MeetingService {
       return; // pas une réunion, ou introuvable : le noyau répond lui-même
     }
     if (stateCategory(c.def, c.meeting.typeKey, to) !== 'done') return;
+    // Option de la méthode (SM-20, ARB-R-30) : désactivée, la fin d'une réunion ne qualifie plus les présences ; absente, le contrôle reste actif.
+    if (c.config.config.attendanceCheck === false) return;
     const reason = unqualifiedAttendanceReason(unqualifiedAttendees(this.participants(itemId)));
     if (!reason) return;
     const derogable = isDerogableTransition(findWorkflow(c.def, c.meeting.typeKey), c.meeting.state ?? '', to);

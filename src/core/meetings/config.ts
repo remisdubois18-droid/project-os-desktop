@@ -62,6 +62,8 @@ export const MeetingTypeConfigSchema = z.strictObject({
 
 export const MeetingsConfigSchema = z.strictObject({
   meetingTypes: z.array(MeetingTypeConfigSchema).min(1, 'Au moins un type de réunion.').max(50),
+  /** Option de la méthode (SM-20, ARB-R-30) : `false` désactive le contrôle des présences ; absente, il reste actif. */
+  attendanceCheck: z.boolean().optional(),
 });
 
 /** Type générique appliqué quand la méthode ne configure pas les réunions. */
