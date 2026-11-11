@@ -728,6 +728,8 @@ export interface ProjectProgress {
   statusOf(phaseKey: string): string;
   /** Étape en cours ; `null` : plus aucune (tout est passé). */
   currentPhase: string | null;
+  /** Clés (`‹sorte›:‹identifiant›`) déjà tranchées par une décision en vigueur : jamais redemandées, la décision est reportée telle quelle (D-145, relance 1 Z4/Z7). */
+  decided?: ReadonlySet<string> | undefined;
 }
 
 const ids = (list: readonly { id: string }[]) => new Set(list.map((x) => x.id));
@@ -735,15 +737,17 @@ const ids = (list: readonly { id: string }[]) => new Set(list.map((x) => x.id));
 /**
  * Éléments NOUVEAUX de la version cible restés derrière le projet (Q-MIGRATION, D-145) : une étape non passée placée avant l'étape en cours (ou, quand
  * plus aucune n'est en cours, à la suite), un document, une réunion ou un point de validation neuf dans une étape déjà passée. Ce qui est devant le
- * projet n'en fait pas partie : il le rencontrera. Fonction pure, sans lecture ni écriture ; ne décide rien.
+ * projet n'en fait pas partie : il le rencontrera. Un élément déjà tranché (décision en vigueur, `progress.decided`) n'est jamais redemandé : sans
+ * cela un « non applicable » serait repris par une autre personne au changement suivant (D-145 « la même personne »). Fonction pure ; ne décide rien.
  */
 export function leftBehindOf(from: MethodModel, to: MethodModel, progress: ProjectProgress): Omit<LeftBehindItem, 'decision'>[] {
   if (from.phases.length === 0 || to.phases.length === 0) return [];
   const out: Omit<LeftBehindItem, 'decision'>[] = [];
+  const decided = progress.decided ?? new Set<string>();
   const index = progress.currentPhase ? to.phases.findIndex((p) => p.key === progress.currentPhase) : -1;
   const before = progress.currentPhase ? (index >= 0 ? to.phases.slice(0, index) : []) : to.phases;
   for (const p of before) {
-    if (progress.statusOf(p.key) === 'passed') continue;
+    if (progress.statusOf(p.key) === 'passed' || decided.has(`phase:${p.key}`)) continue;
     const isNew = !from.phases.some((f) => f.key === p.key);
     const label = p.phase.label;
     const text = progress.currentPhase
@@ -758,19 +762,19 @@ export function leftBehindOf(from: MethodModel, to: MethodModel, progress: Proje
   const knownDocs = ids(from.deliverables);
   for (const d of to.deliverables) {
     const where = passed(d.phase);
-    if (where !== null && !knownDocs.has(d.id) && d.appliesByDefault !== false) out.push({ key: `deliverable:${d.id}`, kind: 'deliverable', label: d.label, phaseLabel: where, text: `Document ajouté à l’étape déjà passée « ${where} » : ${d.label}` });
+    if (where !== null && !knownDocs.has(d.id) && d.appliesByDefault !== false && !decided.has(`deliverable:${d.id}`)) out.push({ key: `deliverable:${d.id}`, kind: 'deliverable', label: d.label, phaseLabel: where, text: `Document ajouté à l’étape déjà passée « ${where} » : ${d.label}` });
   }
   const knownMeetings = ids(from.expectedMeetings);
   for (const m of to.expectedMeetings) {
     const where = passed(m.phase);
-    if (where !== null && !knownMeetings.has(m.id) && m.appliesByDefault !== false) out.push({ key: `meeting:${m.id}`, kind: 'meeting', label: m.label, phaseLabel: where, text: `Réunion ajoutée à l’étape déjà passée « ${where} » : ${m.label}` });
+    if (where !== null && !knownMeetings.has(m.id) && m.appliesByDefault !== false && !decided.has(`meeting:${m.id}`)) out.push({ key: `meeting:${m.id}`, kind: 'meeting', label: m.label, phaseLabel: where, text: `Réunion ajoutée à l’étape déjà passée « ${where} » : ${m.label}` });
   }
   const knownPoints = new Set(from.phases.flatMap((p) => p.points.flatMap((x) => (x.id ? [x.id] : []))));
   for (const step of to.phases) {
     const where = passed(step.key);
     if (where === null) continue;
     for (const pt of step.points) {
-      if (pt.id && !knownPoints.has(pt.id) && pt.appliesByDefault) out.push({ key: `point:${pt.id}`, kind: 'point', label: pt.label ?? pt.id, phaseLabel: where, text: `Point de validation ajouté à l’étape déjà passée « ${where} » : ${pt.label ?? pt.id}` });
+      if (pt.id && !knownPoints.has(pt.id) && pt.appliesByDefault && !decided.has(`point:${pt.id}`)) out.push({ key: `point:${pt.id}`, kind: 'point', label: pt.label ?? pt.id, phaseLabel: where, text: `Point de validation ajouté à l’étape déjà passée « ${where} » : ${pt.label ?? pt.id}` });
     }
   }
   return out;

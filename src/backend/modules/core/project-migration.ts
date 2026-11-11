@@ -105,13 +105,21 @@ export class ProjectMigrationService {
     );
   }
 
-  /** Éléments nouveaux restés derrière le projet (Q-MIGRATION), chacun avec la décision donnée ; vide si le projet n'a pas encore d'état d'étapes. */
+  /** Clés des éléments déjà tranchés par une décision en vigueur (migrations annulées exclues). */
+  private decidedKeys(projectId: string): Set<string> {
+    return new Set(currentLeftBehind(this.resolutionRows(projectId).map((r) => ({ key: r.element_key, migrationReverted: r.reverted_at !== null }))).keys());
+  }
+
+  /**
+   * Éléments nouveaux restés derrière le projet (Q-MIGRATION), chacun avec la décision donnée. Un élément déjà tranché n'est pas redemandé. Un projet
+   * sans aucune ligne d'étape (ancien, reçu) : « aucune ligne » vaut « toutes à venir », jamais « rien à trancher » (relance 1, Z14).
+   */
   private leftBehindItems(project: Project, key: string, toVersion: string, resolutions: Record<string, LeftBehindDecision> | undefined): LeftBehindItem[] {
     const states = this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ?', project.id);
-    if (states.length === 0) return [];
     const raw = leftBehindOf(this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion), {
       statusOf: (k) => states.find((r) => r.phase_key === k)?.status ?? 'pending',
       currentPhase: project.currentPhase,
+      decided: this.decidedKeys(project.id),
     });
     return raw.map((i) => ({ ...i, decision: resolutions?.[i.key] ?? null }));
   }
@@ -199,6 +207,12 @@ export class ProjectMigrationService {
       const mappings = params.stateMappings ?? {};
       const toKey = this.targetKey(project, params.toKey, params.toVersion);
       const plan = this.plan(project.id, params.toVersion, mappings, toKey, params.resolutions);
+      // Un élément déjà tranché ne se retranche pas ici : seule la même personne peut repasser un « non applicable » en « à compléter » (D-145).
+      const decided = this.decidedKeys(project.id);
+      const already = Object.keys(params.resolutions ?? {}).filter((k) => decided.has(k));
+      if (already.length) {
+        throw new PosError('VALIDATION', 'Une décision porte sur un élément déjà tranché : elle est reportée telle quelle, seule la personne qui l’a validée peut la changer.', already.map((k) => ({ path: `resolutions.${k}`, message: 'Élément déjà tranché.' })));
+      }
       const unknown = Object.keys(params.resolutions ?? {}).filter((k) => !plan.leftBehind.some((i) => i.key === k));
       if (unknown.length) {
         throw new PosError('VALIDATION', 'Une décision porte sur un élément qui n’est pas resté derrière le projet.', unknown.map((k) => ({ path: `resolutions.${k}`, message: 'Élément inconnu.' })));
