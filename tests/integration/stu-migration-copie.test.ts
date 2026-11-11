@@ -151,13 +151,14 @@ describe('stu-T4 : changement de méthode vers une copie', () => {
     await app.call('methods.updateDraft', { key: 'user.phases', version: draft.version, definition: def });
     const copy = await app.call('methods.publish', { key: 'user.phases', version: draft.version });
     const p0 = (await app.call('projects.get', { id: project.id })).project;
-    const moved = await app.call('projects.migrate', { id: project.id, rev: p0.rev, toVersion: copy.version, toKey: 'user.phases' });
+    // SM-26 : l'étape ajoutée avant l'étape en cours se tranche avant le changement (« À compléter » : elle reste à venir, rien n'est rouvert).
+    const moved = await app.call('projects.migrate', { id: project.id, rev: p0.rev, toVersion: copy.version, toKey: 'user.phases', resolutions: { 'phase:preambule': 'complete' } });
     expect(moved.project.currentPhase).toBe('cadrage');
     expect((await phasesOf())[0]).toEqual(['preambule', 'pending']);
     const back = await app.call('projects.revertMigration', { id: project.id, rev: moved.project.rev, migrationId: moved.migration.id });
     expect(back.currentPhase).toBe('cadrage');
     expect(await phasesOf()).toEqual(before);
-    const again = await app.call('projects.migrate', { id: project.id, rev: back.rev, toVersion: copy.version, toKey: 'user.phases' });
+    const again = await app.call('projects.migrate', { id: project.id, rev: back.rev, toVersion: copy.version, toKey: 'user.phases', resolutions: { 'phase:preambule': 'complete' } });
     expect(again.project.currentPhase).toBe('cadrage');
     expect((await app.call('phases.overview', { projectId: project.id })).current).toBe('cadrage');
   });

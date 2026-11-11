@@ -475,6 +475,35 @@ export const coreMigrations: Migration[] = [
       db.exec(`ALTER TABLE items ADD COLUMN method_element TEXT;`);
     },
   },
+  {
+    id: 'core.0017_migration_resolutions',
+    description:
+      'Changement de version d’un projet (SM-26, UC-14, D-145) : table `migration_resolutions` en ajout seul (déclencheurs contre la modification et la suppression) qui garde, pour chaque élément nouveau resté derrière le projet (étape, document, réunion, point), la décision « à compléter » ou « non applicable », la personne, la date et la version sous laquelle le projet était géré ; aucune ligne réécrite, aucune obligation stockée ; à sens unique (D-139)',
+    up(db) {
+      // DDL seul, autonome : aucun import, aucune lecture. `migration_id` désigne la migration qui a posé la décision ; une décision reprise
+      // plus tard (« repasser en à compléter ») garde la même migration et ajoute une ligne.
+      db.exec(`
+        CREATE TABLE migration_resolutions (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          migration_id TEXT NOT NULL,
+          element_key TEXT NOT NULL,
+          element_kind TEXT NOT NULL CHECK (element_kind IN ('phase', 'deliverable', 'meeting', 'point')),
+          element_label TEXT NOT NULL,
+          decision TEXT NOT NULL CHECK (decision IN ('complete', 'not_applicable')),
+          from_version TEXT NOT NULL,
+          decided_by_id TEXT NOT NULL,
+          decided_by TEXT NOT NULL,
+          decided_at TEXT NOT NULL
+        );
+        CREATE INDEX migration_resolutions_project ON migration_resolutions (project_id, element_key);
+        CREATE TRIGGER migration_resolutions_no_update BEFORE UPDATE ON migration_resolutions
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: décisions de changement de version en ajout seul'); END;
+        CREATE TRIGGER migration_resolutions_no_delete BEFORE DELETE ON migration_resolutions
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: décisions de changement de version en ajout seul'); END;
+      `);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

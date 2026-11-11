@@ -6,14 +6,30 @@
  */
 import { useState } from 'react';
 import { interpretMethod } from '../../../core/domain/method-reader';
-import { deliverableStatuses, type DeliverableStatus } from '../../../core/domain/obligations';
+import type { Item } from '../../../core/contracts/entities';
+import type { ExpectedObligationView } from '../../../core/contracts/entities';
+import type { MethodModel } from '../../../core/domain/method-reader';
+import { becameRequiredText, deliverableObligationsFromViews, deliverableStatuses, type DeliverableStatus } from '../../../core/domain/obligations';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultatif' } as const;
+
+/**
+ * Documents attendus à montrer pour une étape. Avec la vue du noyau (`phases.overview.expected`, SM-26) : l'obligation EFFECTIVE, celle que lit le passage
+ * d'étape (règles de la méthode, éléments tranchés au changement de version). Sans elle (réponse d'une version plus ancienne) : la méthode seule.
+ */
+export function expectedDocumentRows(model: MethodModel, items: readonly Item[], views: readonly ExpectedObligationView[] | undefined, phaseKey: string | null): DeliverableStatus[] {
+  const statuses = views ? deliverableStatuses(model, items, undefined, deliverableObligationsFromViews(model, views)) : deliverableStatuses(model, items);
+  return statuses.filter((s) => s.obligation.deliverable.phase === phaseKey);
+}
+
+/** « Obligatoire » ou « Facultatif » selon l'obligation effective, jamais la valeur de la méthode seule. */
+export const obligationWord = (required: boolean): string => OBLIGATION_LABELS[required ? 'required' : 'optional'];
 
 /** Où ce document est contrôlé, en toutes lettres. */
 function whereChecked(s: DeliverableStatus, pointLabel: (id: string) => string): string {
@@ -35,7 +51,10 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const model = interpretMethod(ctx.method.definition);
-  const rows = deliverableStatuses(model, ctx.items).filter((s) => s.obligation.deliverable.phase === phaseKey);
+  // L'obligation effective vient du noyau : l'écran et le passage d'étape disent la même chose (D4 de SM-22).
+  const overview = useQuery(() => call('phases.overview', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.rev], (n) => n.some((x) => x.projectId === ctx.project.id));
+  const views = overview.data?.expected?.documents;
+  const rows = overview.loading && !overview.data ? [] : expectedDocumentRows(model, ctx.items, views, phaseKey);
   if (rows.length === 0) return null;
   const pointLabel = (id: string) => model.phases.flatMap((p) => p.points).find((p) => p.id === id)?.label ?? 'point de validation';
   const itemOf = (id: string) => ctx.items.find((i) => i.id === id);
@@ -69,7 +88,10 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
             <li key={d.id} className="cockpit-entry" data-expected-document={s.provided ? 'provided' : 'missing'}>
               <span>
                 <strong>{d.label}</strong>{' '}
-                <Badge tone={s.obligation.required ? 'warning' : 'neutral'}>{OBLIGATION_LABELS[d.obligation]}</Badge>
+                <Badge tone={s.obligation.required ? 'warning' : 'neutral'}>{obligationWord(s.obligation.required)}</Badge>
+                {s.obligation.rule?.since && becameRequiredText({ required: s.obligation.required, becameRequiredOn: s.obligation.rule.since }, 'devenu') ? (
+                  <span className="small muted"> — {becameRequiredText({ required: s.obligation.required, becameRequiredOn: s.obligation.rule.since }, 'devenu')}</span>
+                ) : null}
                 {s.obligation.categoryLabel ? <span className="small muted"> — {s.obligation.categoryLabel}</span> : null}
                 <span className="small muted"> — {whereChecked(s, pointLabel)}</span>
               </span>{' '}

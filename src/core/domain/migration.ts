@@ -2,7 +2,7 @@
  * Migration d'un projet vers une autre version de sa méthode (UC-14) : calcul d'impact et transformation
  * des valeurs, en logique pure. Rien n'est modifié sans acceptation explicite ; toute valeur perdue est listée.
  */
-import type { FieldValue, FieldValues, Item, MigrationPlan } from '../contracts/entities';
+import type { FieldValue, FieldValues, Item, LeftBehindItem, MigrationPlan } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import { jsonEqual } from './canonical';
 import { applyFormulas } from './expressions';
@@ -95,8 +95,8 @@ function targetLabel(from: MethodDefinition, to: MethodDefinition): string {
   return to.key === from.key ? `la version ${to.version}` : `la méthode « ${to.name} » v${to.version}`;
 }
 
-/** Plan de migration enrichi des lignes « à vérifier » (SM-06) ; `toVerify` n'est pas (encore) dans le contrat : voir la fiche. */
-export type CheckedMigrationPlan = MigrationPlan & { toVerify: string[] };
+/** Plan de migration : `toVerify` et `leftBehind` sont toujours remplis par le calcul (facultatifs au contrat pour les anciennes réponses). */
+export type CheckedMigrationPlan = MigrationPlan & { toVerify: string[]; leftBehind: LeftBehindItem[] };
 
 /** État d'une étape du projet avant la migration (ligne de `project_phases`). */
 export interface PhaseStateInput {
@@ -129,6 +129,11 @@ export function planMethodMigration(input: {
   currentPhase?: string | null;
   /** État des étapes du projet (lignes de `project_phases`) ; absent ou vide : aucune détection d'impasse. */
   phaseStates?: PhaseStateInput[];
+  /**
+   * Éléments nouveaux restés derrière le projet, avec la décision donnée à chacun (SM-26) : remplace la garde provisoire de SM-06 (ARB-I-05).
+   * Un élément non tranché empêche le changement ; absent : la garde provisoire de SM-06 reste le seul contrôle (appels sans état de projet).
+   */
+  leftBehind?: LeftBehindItem[];
 }): CheckedMigrationPlan {
   const { from, to, items } = input;
   const mappings = input.mappings ?? {};
@@ -159,11 +164,17 @@ export function planMethodMigration(input: {
     const label = from.phases.find((p) => p.key === input.currentPhase)?.label ?? input.currentPhase;
     blocking.push(`La phase courante « ${label} » n’existe plus dans ${targetLabel(from, to)}.`);
   }
-  // Garde provisoire (ARB-I-05, SM-06 ; remplacée par la conception de SM-26) : une méthode sans bloc `closure` n'est jamais dérogeable.
   const toVerify: string[] = [];
-  for (const stranded of strandedPhases(to, input.phaseStates, input.currentPhase)) {
-    if (to.closure?.derogable === true) toVerify.push(`Après ce changement, l’étape « ${stranded.label} » ne pourra plus être validée : la clôture demandera une exception justifiée.`);
-    else blocking.push(`Après ce changement, l’étape « ${stranded.label} » ne pourrait plus être validée et le projet ne pourrait plus être clôturé.`);
+  if (input.leftBehind) {
+    // Conception de SM-26 (Q-MIGRATION, D-145) : le changement n'est pas proposé tant qu'un élément nouveau resté derrière le projet n'est pas tranché.
+    const undecided = input.leftBehind.filter((i) => i.decision === null).length;
+    if (undecided > 0) blocking.push(`${undecided} ${undecided > 1 ? 'éléments' : 'élément'} à trancher avant de changer de version : « À compléter » ou « Non applicable » pour chacun.`);
+  } else {
+    // Garde provisoire (ARB-I-05, SM-06) : une méthode sans bloc `closure` n'est jamais dérogeable. Gardée pour les appels qui ne donnent pas l'état du projet.
+    for (const stranded of strandedPhases(to, input.phaseStates, input.currentPhase)) {
+      if (to.closure?.derogable === true) toVerify.push(`Après ce changement, l’étape « ${stranded.label} » ne pourra plus être validée : la clôture demandera une exception justifiée.`);
+      else blocking.push(`Après ce changement, l’étape « ${stranded.label} » ne pourrait plus être validée et le projet ne pourrait plus être clôturé.`);
+    }
   }
   for (const item of items) {
     if (item.phase && !to.phases.some((p) => p.key === item.phase)) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'phase', value: item.phase });
@@ -228,5 +239,6 @@ export function planMethodMigration(input: {
     dataLoss,
     blocking,
     toVerify,
+    leftBehind: input.leftBehind ?? [],
   };
 }

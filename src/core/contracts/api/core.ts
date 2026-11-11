@@ -16,6 +16,7 @@ import type {
   MethodVersionRecord,
   MigrationPlan,
   ModuleColumnValues,
+  LeftBehindRecord,
   MigrationRecord,
   PhaseOverview,
   MethodVersionSummary,
@@ -152,6 +153,10 @@ export type BaselineSnapshotParams = z.infer<typeof baselineSnapshotSchema>;
 /** Origine commune d'une proposition (création, modification, transition). */
 /** Clé d'une méthode cible (stu-C2) : même forme qu'une clé de méthode (`METHOD_KEY_PATTERN`), 120 caractères au plus. */
 const methodTargetKey = z.string().max(120).regex(METHOD_KEY_PATTERN);
+/** Décisions sur les éléments restés derrière le projet (SM-26) : clé `‹sorte›:‹identifiant›` bornée, 200 au plus. */
+const leftBehindResolutions = z
+  .record(z.string().min(3).max(240).regex(/^(phase|deliverable|meeting|point):.+$/), z.enum(['complete', 'not_applicable']))
+  .refine((m) => Object.keys(m).length <= 200, 'Trop d’éléments à trancher.');
 
 const proposalSource = {
   projectId: idSchema,
@@ -333,7 +338,7 @@ export const coreParams = {
    * `MethodVersionSummary.derivedFromKey`) ; absent, ou égal à la clé du projet = même méthode, nouvelle version. Une
    * installation plus ancienne refuse ce paramètre (schéma strict) : mettre à jour le point d'abord, puis les postes.
    */
-  'projects.migrationPlan': z.strictObject({ id: idSchema, toVersion: z.string().min(1).max(32), toKey: methodTargetKey.optional() }),
+  'projects.migrationPlan': z.strictObject({ id: idSchema, toVersion: z.string().min(1).max(32), toKey: methodTargetKey.optional(), resolutions: leftBehindResolutions.optional() }),
   /** Migration acceptée explicitement ; `stateMappings[typeKey][ancienÉtat] = nouvelÉtat`. */
   'projects.migrate': z.strictObject({
     id: idSchema,
@@ -353,8 +358,14 @@ export const coreParams = {
       .refine((m) => Object.keys(m).length <= 200, 'Trop de types en correspondance d’états.')
       .optional(),
     acceptDataLoss: z.boolean().optional(),
+    /** SM-26 : décision de chaque élément nouveau resté derrière le projet (`‹sorte›:‹identifiant›` → « complete » ou « not_applicable »). */
+    resolutions: leftBehindResolutions.optional(),
   }),
   'projects.migrations': z.strictObject({ id: idSchema }),
+  /** SM-26 : décisions prises sur les éléments restés derrière le projet, toutes gardées (la première n'est jamais effacée). */
+  'projects.resolutions': z.strictObject({ id: idSchema }),
+  /** SM-26 : changer la décision d'un élément déjà tranché (par la personne qui l'a prise) ; une ligne de plus, rien n'est effacé. */
+  'projects.resolveLeftBehind': z.strictObject({ id: idSchema, rev: revSchema, key: z.string().min(3).max(240), decision: z.enum(['complete', 'not_applicable']) }),
   /** Clôture (UC-22) : prérequis, décision humaine, bilan obligatoire. */
   'projects.closureOverview': z.strictObject({ id: idSchema }),
   'projects.close': z.strictObject({
@@ -572,6 +583,8 @@ export interface CoreResults {
   'projects.migrationPlan': MigrationPlan;
   'projects.migrate': { project: Project; migration: MigrationRecord };
   'projects.migrations': MigrationRecord[];
+  'projects.resolutions': LeftBehindRecord[];
+  'projects.resolveLeftBehind': Project;
   'projects.revertMigration': Project;
   'projects.closureOverview': ClosureOverview;
   'projects.close': Project;

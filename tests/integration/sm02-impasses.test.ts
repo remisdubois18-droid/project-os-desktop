@@ -62,14 +62,13 @@ async function projetMigre(decisions: number, mutate: (d: MethodDefinition) => v
   return { p, plan, migration, etat, decider, rev, v2 };
 }
 
-const bloquante = (etape: string) => `Après ce changement, l’étape « ${etape} » ne pourrait plus être validée et le projet ne pourrait plus être clôturé.`;
 
-describe('SM-02 — impasses de clôture : refusées par la garde provisoire de SM-06 (assertions inversées)', () => {
+describe('SM-02 — impasses de clôture : refusées tant que l’élément n’est pas tranché (SM-26 remplace la garde provisoire de SM-06 ; assertions inversées)', () => {
   it('P1 — étape insérée AVANT l’étape en cours : le plan bloque, le changement est refusé, le projet reste clôturable', async () => {
     const r = await projetMigre(1, (d) => d.phases.splice(1, 0, { key: 'etude', label: 'Étude' }));
     // Inversé : avant, `blocking` était vide et le changement était accepté (étude restait « à venir » pour toujours).
-    expect(r.plan.blocking).toEqual([bloquante('Étude')]);
-    expect(r.migration).toMatch(/^VALIDATION : Après ce changement/);
+    expect(r.plan.blocking.join(' ')).toMatch(/1 élément à trancher/); // SM-26 : la garde provisoire de SM-06 est remplacée par la liste des éléments à trancher
+    expect(r.migration).toMatch(/^VALIDATION : 1 élément à trancher/);
     // Inversé : l'état après changement (étude « à venir », courante inchangée) n'existe plus ; le projet garde sa version.
     const apres = await r.etat();
     expect(apres.phases).toEqual([['cadrage', 'passed'], ['realisation', 'active'], ['cloture', 'pending']]);
@@ -87,8 +86,8 @@ describe('SM-02 — impasses de clôture : refusées par la garde provisoire de 
   it('R1 — toutes les étapes passées, puis une version ajoute une étape À LA FIN : le plan bloque, le changement est refusé', async () => {
     const r = await projetMigre(3, (d) => d.phases.push({ key: 'bilan', label: 'Bilan' }));
     // Inversé : `blocking` portait [] et le changement passait (plus d'étape courante, clôture impossible).
-    expect(r.plan.blocking).toEqual([bloquante('Bilan')]);
-    expect(r.migration).toMatch(/^VALIDATION : Après ce changement/);
+    expect(r.plan.blocking.join(' ')).toMatch(/1 élément à trancher/); // SM-26 : la garde provisoire de SM-06 est remplacée par la liste des éléments à trancher
+    expect(r.migration).toMatch(/^VALIDATION : 1 élément à trancher/);
     // Inversé : le projet garde ses trois étapes passées et reste clôturable (avant : `phasesComplete` et `canClose` faux).
     const apres = await r.etat();
     expect(apres.phases).toEqual([['cadrage', 'passed'], ['realisation', 'passed'], ['cloture', 'passed']]);
@@ -104,8 +103,8 @@ describe('SM-02 — impasses de clôture : refusées par la garde provisoire de 
       d.phases.splice(0, 0, ph!);
     });
     // Inversé : `blocking` portait [] et le changement passait (clôture « à venir » avant l'étape en cours, jamais passée).
-    expect(r.plan.blocking).toEqual([bloquante('Clôture')]);
-    expect(r.migration).toMatch(/^VALIDATION : Après ce changement/);
+    expect(r.plan.blocking.join(' ')).toMatch(/1 élément à trancher/); // SM-26 : la garde provisoire de SM-06 est remplacée par la liste des éléments à trancher
+    expect(r.migration).toMatch(/^VALIDATION : 1 élément à trancher/);
     // Inversé : l'ordre d'origine est conservé ; `phasesComplete` reste atteignable.
     const apres = await r.etat();
     expect(apres.phases).toEqual([['cadrage', 'passed'], ['realisation', 'active'], ['cloture', 'pending']]);
