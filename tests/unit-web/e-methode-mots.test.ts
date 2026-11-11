@@ -199,7 +199,9 @@ const TOUT_SRC = import.meta.glob(
 const SQL = /\b(SELECT|INSERT|UPDATE|ALTER|CREATE|DELETE|PRAGMA)\b.*\b(FROM|INTO|SET|TABLE|WHERE|VALUES)\b/;
 /** Lignes de texte affiché : sans SQL, sans noms de classes (`phase-step`), sans jetons `{{phase}}`, apostrophes normalisées. */
 function affiche(source: string): string[] {
-  return visible(source)
+  // Les chaînes imbriquées dans `${ … ? 'a' : 'b' }` sont des textes affichés aussi : `visible` retire les expressions d’un gabarit.
+  const internes = [...source.matchAll(/\$\{([^}\n]*)\}/g)].map((m) => m[1]!).filter((e) => /['"`]/.test(e)).join('\n');
+  return `${visible(source)}\n${visible(internes)}`
     .split('\n')
     .filter((l) => !SQL.test(l) && !/\bphase-|_phase|phase_|\.phase\b/.test(l))
     .map((l) => normaliser(l.replace(/\{\{[^}]*\}\}/g, '')));
