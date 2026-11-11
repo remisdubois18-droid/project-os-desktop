@@ -75,13 +75,13 @@ describe('CAL-i : fichiers selon leur genre', () => {
     expect(chez(kit.marie)).toHaveLength(2);
   });
 
-  it('la table de copie est la seule différence de tables reprises : 52 au lieu de 51, sur 64 au plus', async () => {
+  it('la table de copie est la seule différence de tables reprises : 53 au lieu de 52, sur 64 au plus', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await setDays();
     const lend = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
     const tables = bodyOf(pathIn(kit, lend)).tables;
     expect(tables.map((t) => t.name)).toContain(COPIES);
-    expect(tables).toHaveLength(52);
+    expect(tables).toHaveLength(53);
     expect(tables.length).toBeLessThanOrEqual(64);
   });
 });
