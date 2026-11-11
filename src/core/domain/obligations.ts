@@ -687,9 +687,9 @@ function effectiveObligation(
   if (lb?.decision === 'not_applicable') return null;
   const required = res?.required ?? baseRequired;
   let checkpoint = checkpointOf(model, element);
-  // « À compléter » : attendu au PROCHAIN point (comme une obligation née après coup), rien n'est rouvert.
+  // « À compléter » : attendu au PROCHAIN point (comme une obligation née après coup), rien n'est rouvert ; daté de la décision en vigueur (la reprise, Z13).
   if (lb?.decision === 'complete' && rules) {
-    return { required, checkpoint: rules.nextCheckpoint(model), rule: { requiredBy: res?.requiredBy ?? [], optionalBy: res?.optionalBy ?? [], since: lb.at, late: true, contradiction: res?.contradiction ?? false } };
+    return { required, checkpoint: rules.nextCheckpoint(model), rule: { requiredBy: res?.requiredBy ?? [], optionalBy: res?.optionalBy ?? [], since: lb.decidedAt, late: true, contradiction: res?.contradiction ?? false } };
   }
   if (!rules || !res) return { required, checkpoint };
   // Née après coup (Q-RETROACTIF) : elle devient obligatoire ALORS que son point de contrôle d'origine était déjà décidé. Le passé est gardé,

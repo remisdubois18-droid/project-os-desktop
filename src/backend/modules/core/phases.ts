@@ -170,29 +170,28 @@ export class PhaseService {
     const lines = [...evaluateMilestone(milestone, ctx), ...this.documentChecks(project, ctx.items, phaseKey === null ? { kind: 'closure' } : { kind: 'exit', phaseKey })];
     // Bilan (D-145) : un « non applicable » validé compte comme fait ; la décision en est la preuve, avec la version sous laquelle le projet était géré.
     if (phaseKey === null) {
-      const effects = this.leftBehind(project).effective;
+      const effects = this.leftBehind(project);
       lines.push(...notApplicableLines(effects, (k) => effects.get(k)?.label ?? ''));
     }
     return lines;
   }
 
   /**
-   * Décisions prises au changement de version sur les éléments restés derrière le projet (SM-26, D-145). `raw` : la dernière décision de chaque
-   * élément, migrations annulées exclues ; `effective` : celles qui jouent sur les attendus (une étape « à compléter » déjà rattrapée n'a plus d'effet).
+   * Décisions prises au changement de version sur les éléments restés derrière le projet (SM-26, D-145) : la dernière décision de chaque élément,
+   * migrations annulées exclues. Une étape « à compléter » déjà rattrapée GARDE son effet pour ses documents et réunions : comme une décision de
+   * document ou de réunion, tout reste attendu jusqu'à fourniture, reporté au prochain point puis à la clôture (décision d'ORCH, relance 1, Z9).
    */
-  private leftBehind(project: Project): { raw: Map<string, LeftBehindEffect>; effective: Map<string, LeftBehindEffect> } {
+  private leftBehind(project: Project): Map<string, LeftBehindEffect> {
     const rows = this.s.db.all<{ id: string; element_key: string; element_label: string; decision: LeftBehindDecision; from_version: string; decided_by: string; decided_at: string; reverted_at: string | null; migration_at: string }>(
       `SELECT r.id, r.element_key, r.element_label, r.decision, r.from_version, r.decided_by, r.decided_at, m.reverted_at AS reverted_at, m.at AS migration_at
-       FROM migration_resolutions r JOIN project_migrations m ON m.id = r.migration_id WHERE r.project_id = ? ORDER BY r.decided_at, r.rowid`,
+       FROM migration_resolutions r JOIN project_migrations m ON m.id = r.migration_id WHERE r.project_id = ? ORDER BY r.decided_at, r.element_key, r.id`,
       project.id,
     );
-    const raw = new Map<string, LeftBehindEffect>();
-    if (rows.length === 0) return { raw, effective: raw };
+    const out = new Map<string, LeftBehindEffect>();
+    if (rows.length === 0) return out;
     const last = currentLeftBehind(rows.map((r) => ({ key: r.element_key, row: r, migrationReverted: r.reverted_at !== null })));
-    for (const [key, { row: r }] of last) raw.set(key, { decision: r.decision, label: r.element_label, version: r.from_version, at: r.migration_at, by: r.decided_by, decidedAt: r.decided_at });
-    const passed = new Set(this.rows(project.id).filter((r) => r.status === 'passed').map((r) => r.phase_key));
-    const effective = new Map([...raw].filter(([key, e]) => !(key.startsWith('phase:') && e.decision === 'complete' && passed.has(key.slice(6)))));
-    return { raw, effective };
+    for (const [key, { row: r }] of last) out.set(key, { decision: r.decision, label: r.element_label, version: r.from_version, at: r.migration_at, by: r.decided_by, decidedAt: r.decided_at });
+    return out;
   }
 
   /**
@@ -228,7 +227,7 @@ export class PhaseService {
 
   /** Points de validation neufs d'une étape déjà passée tranchés « à compléter » (SM-26) : ils s'ajoutent aux points de l'étape en cours. */
   private caughtUpPoints(project: Project): PointModel[] {
-    const effects = this.leftBehind(project).effective;
+    const effects = this.leftBehind(project);
     const wanted = [...effects].filter(([k, e]) => k.startsWith('point:') && e.decision === 'complete').map(([k]) => k.slice(6));
     if (wanted.length === 0) return [];
     return this.s.methods.model(project.methodKey, project.methodVersion).phases.flatMap((p) => p.points).filter((p) => p.id !== null && wanted.includes(p.id));
@@ -241,7 +240,7 @@ export class PhaseService {
   private ruleResolution(project: Project): RuleResolution {
     const model = this.s.methods.model(project.methodKey, project.methodVersion);
     const def = model.definition;
-    const left = this.leftBehind(project).effective;
+    const left = this.leftBehind(project);
     if (model.conditionalRules.length === 0) return resolveRules(model, { fieldDefs: def.projectFields, fields: project.fields, decisions: [], currentPhaseKey: project.currentPhase, title: project.name, leftBehind: left });
     const rows = this.rows(project.id);
     const resolution = resolveRules(model, {
@@ -329,7 +328,7 @@ export class PhaseService {
     const def = this.s.projects.methodOf(project);
     const { rows, current: currentKey } = this.effective(project, def);
     const fresh = currentKey === project.currentPhase ? project : { ...project, currentPhase: currentKey };
-    const left = this.leftBehind(fresh).raw;
+    const left = this.leftBehind(fresh);
     const phases = this.phaseStates(fresh, def, rows).map((p) => {
       const e = left.get(`phase:${p.key}`);
       return e ? { ...p, resolution: { decision: e.decision, version: e.version, decidedBy: e.by, decidedAt: e.decidedAt } } : p;
@@ -611,7 +610,7 @@ export class PhaseService {
       const next = def.phases.slice(index + 1).find((p) => !passed.has(p.key)) ?? null;
       // Étapes restées derrière le projet et tranchées « à compléter » (D-145) : rattrapées à cette décision, sans retour en arrière ; leurs documents
       // et réunions étaient attendus à ce point. Une étape « non applicable » reste à venir et compte comme faite à la clôture.
-      const leftBehind = this.leftBehind(project).effective;
+      const leftBehind = this.leftBehind(project);
       const caughtUp = params.kind === 'rejected' ? [] : def.phases.slice(0, index).filter((p) => !passed.has(p.key) && leftBehind.get(`phase:${p.key}`)?.decision === 'complete');
       for (const p of caughtUp) this.s.db.run(`UPDATE project_phases SET status = 'passed', exited_at = ? WHERE project_id = ? AND phase_key = ?`, now, project.id, p.key);
       if (params.kind !== 'rejected') {
@@ -709,7 +708,7 @@ export class PhaseService {
     const def = this.s.projects.methodOf(project);
     const { rows } = this.effective(project, def);
     // Une étape tranchée « non applicable » au changement de version compte comme faite (D-145) ; la décision en est la preuve, visible au bilan.
-    const notApplicable = this.leftBehind(project).raw;
+    const notApplicable = this.leftBehind(project);
     const phasesComplete = def.phases.length === 0 || def.phases.every((p) => rows.find((r) => r.phase_key === p.key)?.status === 'passed' || notApplicable.get(`phase:${p.key}`)?.decision === 'not_applicable');
     const checks = this.checks(project, def, def.closure, null);
     return {
