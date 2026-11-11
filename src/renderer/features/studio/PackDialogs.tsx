@@ -12,6 +12,8 @@ import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { isAllowed } from '../../components/permissions';
 import { isLibraryKey } from '../../../core/studio/library';
+import { importRoute } from '../../../core/studio/pack-import';
+import { ChangesView, type ChangesState } from './ChangesView';
 import { FindingsList } from './SimulationPanel';
 import { ORIGIN_LABELS, STATUS_LABELS } from './labels';
 
@@ -77,14 +79,14 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
       <form id="studio-export-form" onSubmit={submit}>
         <ErrorBanner error={error} />
         <p className="muted">
-          Le pack contient la définition complète de cette version, son auteur (sauf si vous cochez « Exporter sans mon nom »), sa date et son code de contrôle d’intégrité. Il peut être importé dans un autre espace
-          sans remplacer aucune version existante.
+          Le fichier contient la définition complète de cette version, sa date et son code de contrôle. Il porte le nom de la personne qui exporte, sauf si vous cochez « Exporter sans mon nom ». Il peut être
+          importé dans un autre espace sans remplacer aucune version existante.
         </p>
         <label className="studio-check">
           <input type="checkbox" checked={anonymous} disabled={busy} aria-describedby="studio-export-anon-hint" onChange={(e) => setAnonymous(e.target.checked)} /> Exporter sans mon nom
         </label>
         <p className="hint small" id="studio-export-anon-hint">
-          Coché, le champ « auteur » du pack reste vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
+          Coché, le nom reste vide dans le fichier. Un nom écrit dans la méthode elle-même (description, textes) y reste.
         </p>
         <FormField label="Fichier de destination" htmlFor="studio-export-path" hint={`Chemin complet, par exemple …/${fileName}`}>
           <div className="input-row">
@@ -113,7 +115,21 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
   );
 }
 
+/** Pourquoi une méthode importée reste sur ce poste (SM-18) ; `shared` : elle sera partagée avec l'équipe. */
+export type PackSharing = 'shared' | 'no-right' | 'file-origin' | 'unknown';
+
+const INSTALL_LABELS = { absent: 'Nouvelle version', identical: 'Déjà présente', conflict: 'Conflit', reserved: 'Conflit' } as const;
+
+/** « Ce qui change » (SM-16) pour l'aperçu : rien à dire quand la version n'est pas ajoutée à une méthode déjà présente. */
+function changesState(preview: PackPreview): ChangesState | null {
+  if (preview.install !== 'absent') return null;
+  if (preview.changes) return { kind: 'ready', previous: preview.previous ?? '', changes: preview.changes };
+  if (preview.changes === undefined && preview.previous) return { kind: 'failed' };
+  return preview.installedVersions.length === 0 ? { kind: 'first' } : null;
+}
+
 function Preview({ preview }: { preview: PackPreview }) {
+  const warningCount = preview.findings.filter((f) => f.severity === 'warning').length;
   return (
     <div className="studio-preview" aria-label="Aperçu du pack">
       <h3>
@@ -124,6 +140,8 @@ function Preview({ preview }: { preview: PackPreview }) {
         {preview.software.name} {preview.software.version} · code de contrôle vérifié
       </p>
       {preview.description && <p>{preview.description}</p>}
+      {preview.note && <p className="small">Note de version : {preview.note}</p>}
+      {preview.appliesTo && <p className="small">À quels projets : {preview.appliesTo}</p>}
       <ul className="small">
         <li>Types d’éléments : {preview.summary.objectTypes.join(', ') || 'aucun'}</li>
         <li>Étapes : {preview.summary.workflows.join(', ') || 'aucun'}</li>
@@ -148,11 +166,53 @@ function Preview({ preview }: { preview: PackPreview }) {
       )}
       {preview.issues.length === 0 && (
         <details className="studio-details">
-          <summary>Simulation : {preview.findings.filter((f) => f.severity === 'warning').length} alerte(s)</summary>
+          <summary>Simulation : {warningCount === 0 ? 'aucune alerte' : plural(warningCount, 'alerte', 'alertes')}</summary>
           <FindingsList findings={preview.findings} />
         </details>
       )}
     </div>
+  );
+}
+
+/**
+ * Corps de l'aperçu d'un fichier de méthode (SM-18) : le contenu, ce qui change par rapport à la version précédente de la même
+ * méthode (SM-16, avant toute écriture), les mentions « à vérifier », puis où la méthode sera importée (droits de SM-12 (3)).
+ */
+export function PackPreviewBody({ preview, sharing }: { preview: PackPreview; sharing: PackSharing }) {
+  const changes = changesState(preview);
+  const tone = preview.install === 'absent' ? 'success' : preview.install === 'identical' ? 'info' : 'warning';
+  const label = preview.collision === 'other_method' ? 'Autre méthode' : INSTALL_LABELS[preview.install];
+  const warnings = preview.warnings ?? [];
+  return (
+    <>
+      <Preview preview={preview} />
+      {changes && <ChangesView state={changes} level={3} />}
+      {warnings.length > 0 && (
+        <div className="banner banner-warning" role="note">
+          <strong>À vérifier</strong>
+          <ul>
+            {warnings.map((w, n) => (
+              <li key={n}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {sharing === 'no-right' && (
+        <p className="banner banner-warning" role="note">
+          Votre compte n’a pas le droit « Importer une définition de méthode » : la méthode sera importée sur ce poste seulement,
+          sans être partagée avec l’équipe.
+        </p>
+      )}
+      {sharing === 'file-origin' && (
+        <p className="banner banner-warning" role="note">
+          Ce fichier porte l’origine de la méthode (identité, note de version, À quels projets) : elle sera importée sur ce poste seulement,
+          sans être partagée avec l’équipe.
+        </p>
+      )}
+      <div className={`banner ${tone === 'warning' ? 'banner-warning' : 'studio-banner-info'}`} role="status">
+        <Badge tone={tone}>{label}</Badge> {preview.installMessage}
+      </div>
+    </>
   );
 }
 
@@ -195,21 +255,30 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
 
   const needsOtherKey = preview?.install === 'conflict' || preview?.install === 'reserved';
   const keyInvalid = needsOtherKey && (!METHOD_KEY_PATTERN.test(targetKey) || targetKey.startsWith('builtin.') || isLibraryKey(targetKey) || targetKey === preview?.key);
+  // Cette méthode est déjà dans l'espace sous une autre clé : aucune clé de remplacement ne convient (SM-18).
+  const blocked = preview?.collision === 'other_key';
+  // Chemin d'import et avertissement « sur ce poste seulement » : droits de SM-12 (3), fichier qui porte l'origine de la méthode (SM-18).
+  const route = preview
+    ? importRoute({ canShare: canShare === true, envelope: preview.envelope ?? 1, hasIdentity: preview.carriesOrigin === true, hasDefinition: !!preview.definition })
+    : null;
+  const sharing: PackSharing = canShare === null ? 'unknown' : !canShare ? 'no-right' : preview?.definition && route?.localOnly ? 'file-origin' : 'shared';
 
   const doImport = async () => {
-    if (!preview) return;
+    if (!preview || !route) return;
     setBusy(true);
     setError(null);
     try {
       // stu-T6 (REV-ST-3 d) : la définition lue est importée au premier niveau (`methods.importDefinition`), donc partagée en
-      // équipe ; `studio.importPack` (chemin local, jamais répliqué) ne sert plus qu'à un aperçu d'une version plus ancienne.
-      const r = preview.definition && canShare
-        ? await call('methods.importDefinition', { definition: needsOtherKey ? { ...preview.definition, key: targetKey } : preview.definition })
-        : await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
+      // équipe. `studio.importPack` (chemin local, jamais répliqué) sert à qui n'a pas ce droit et aux fichiers qui portent l'origine
+      // de la méthode (identité, note, À quels projets) que la définition seule perdrait (SM-18, Demande D1).
+      const r =
+        route.call === 'methods.importDefinition' && preview.definition
+          ? await call('methods.importDefinition', { definition: needsOtherKey ? { ...preview.definition, key: targetKey } : preview.definition })
+          : await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
       const warnings = (r as { warnings?: unknown[] }).warnings?.length ?? 0;
       toast.success(
         r.created
-          ? `Méthode importée : ${r.record.name} v${r.record.version}${canShare ? '' : ' (sur ce poste seulement, non partagée avec l’équipe)'}${warnings > 0 ? ` — ${plural(warnings, 'configuration de module à revoir', 'configurations de modules à revoir')} (signalées dans les projets et dans une copie de la méthode)` : ''}`
+          ? `Méthode importée : ${r.record.name} v${r.record.version}${route.localOnly ? ' (sur ce poste seulement, non partagée avec l’équipe)' : ''}${warnings > 0 ? ` — ${plural(warnings, 'configuration de module à revoir', 'configurations de modules à revoir')} (signalées dans les projets et dans une copie de la méthode)` : ''}`
           : 'Méthode déjà présente à l’identique : rien n’a été modifié.',
       );
       onImported(r.record);
@@ -220,8 +289,6 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
     }
   };
 
-  const tone = preview?.install === 'absent' ? 'success' : preview?.install === 'identical' ? 'info' : 'warning';
-
   return (
     <Modal
       title="Importer un pack de méthode"
@@ -230,7 +297,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={busy || canShare === null || !preview || preview.issues.length > 0 || keyInvalid} onClick={() => void doImport()}>
+          <Button variant="primary" disabled={busy || canShare === null || !preview || preview.issues.length > 0 || keyInvalid || blocked} onClick={() => void doImport()}>
             {needsOtherKey ? 'Importer sous la nouvelle clé' : 'Importer'}
           </Button>
         </>
@@ -261,16 +328,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       </form>
       {preview && (
         <>
-          <Preview preview={preview} />
-          {canShare === false && (
-            <p className="banner banner-warning" role="note">
-              Votre compte n’a pas le droit « Importer une définition de méthode » : la méthode sera importée sur ce poste seulement,
-              sans être partagée avec l’équipe.
-            </p>
-          )}
-          <div className={`banner ${tone === 'warning' ? 'banner-warning' : 'studio-banner-info'}`} role="status">
-            <Badge tone={tone}>{preview.install === 'absent' ? 'Nouvelle version' : preview.install === 'identical' ? 'Déjà présente' : 'Conflit'}</Badge> {preview.installMessage}
-          </div>
+          <PackPreviewBody preview={preview} sharing={sharing} />
           {needsOtherKey && (
             <FormField
               label="Importer sous la clé"

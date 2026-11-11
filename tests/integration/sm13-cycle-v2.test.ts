@@ -118,7 +118,9 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
     // Export : enveloppe 2 ; import dans un espace vide : même empreinte.
     const fichier = join(env!.root, 'methode-v2.json');
     const exporte = await app.call('studio.exportPack', { key: def.key, version: def.version, path: fichier });
-    expect(exporte.checksum).toBe(pub.checksum);
+    // SM-18 : l'empreinte du fichier couvre toute l'enveloppe ; celle de la méthode est `methodChecksum`, celle de la version stockée.
+    expect((JSON.parse(readFileSync(fichier, 'utf8')) as Json).methodChecksum).toBe(pub.checksum);
+    expect((JSON.parse(readFileSync(fichier, 'utf8')) as Json).checksum).toBe(exporte.checksum);
     expect((JSON.parse(readFileSync(fichier, 'utf8')) as Json).formatVersion).toBe(2);
     const sauvegarde = join(env!.root, 'sauvegarde.zip');
     await app.call('backup.create', { destination: sauvegarde });
@@ -127,7 +129,7 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
     await autre.call('workspace.create', { directory: join(env!.root, 'autre'), name: 'Autre' });
     const apercu = await autre.call('studio.readPack', { path: fichier });
     expect(apercu.issues).toEqual([]);
-    expect(apercu.checksum).toBe(pub.checksum);
+    expect(apercu.checksum).toBe(exporte.checksum);
     const importe = await autre.call('studio.importPack', { path: fichier, checksum: apercu.checksum });
     expect(importe.created).toBe(true);
     expect(importe.record.checksum).toBe(pub.checksum);
