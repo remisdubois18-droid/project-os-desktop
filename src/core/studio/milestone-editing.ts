@@ -314,6 +314,11 @@ export function documentsDemanding(def: MethodDefinition, pointId: string): stri
   return (def.deliverables ?? []).filter((d) => d.point === pointId && d.obligation === 'required').map((d) => d.label);
 }
 
+/** Libellés des réunions obligatoires qui demandent ce point (D-198). */
+export function meetingsDemanding(def: MethodDefinition, pointId: string): string[] {
+  return (def.expectedMeetings ?? []).filter((m) => m.point === pointId && m.obligation === 'required').map((m) => m.label);
+}
+
 /** Ajoute un point « obligatoire » à l'étape (identifiant neuf, jamais tiré du libellé) ; refusé au-delà de la borne du contrat. */
 export function addPoint(def: MethodDefinition, phaseKey: string): { def: MethodDefinition; pointId: string } | { refused: string } {
   const phase = def.phases.find((p) => p.key === phaseKey);
@@ -361,7 +366,7 @@ export function movePoint(def: MethodDefinition, phaseKey: string, pointId: stri
   });
 }
 
-/** Change le niveau d'un point ; « pour information » refusé tant qu'un document obligatoire le demande (ARB-I-08, ARB-I-23). */
+/** Change le niveau d'un point ; « pour information » refusé tant qu'un document ou une réunion obligatoire le demande (ARB-I-08, ARB-I-23, D-198). */
 export function setPointLevel(def: MethodDefinition, phaseKey: string, pointId: string, level: PointLevel): { def: MethodDefinition } | { refused: string } {
   if (level === 'info') {
     const documents = documentsDemanding(def, pointId);
@@ -369,6 +374,13 @@ export function setPointLevel(def: MethodDefinition, phaseKey: string, pointId: 
       const named = documents.map((d) => `« ${d} »`).join(', ');
       return {
         refused: `Ce point ne peut pas être « pour information » : ${documents.length > 1 ? `les documents ${named} sont obligatoires et le demandent` : `le document ${named} est obligatoire et le demande`}.`,
+      };
+    }
+    const meetings = meetingsDemanding(def, pointId);
+    if (meetings.length > 0) {
+      const named = meetings.map((m) => `« ${m} »`).join(', ');
+      return {
+        refused: `Ce point ne peut pas être « pour information » : ${meetings.length > 1 ? `les réunions ${named} sont obligatoires et le demandent` : `la réunion ${named} est obligatoire et le demande`}.`,
       };
     }
   }
