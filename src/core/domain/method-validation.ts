@@ -8,6 +8,7 @@ import type { MethodRuleCondition } from '../contracts/method-v2';
 import { conditionFields } from './conditions';
 import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
 import { normalizeFieldValue } from './fields';
+import { conditionReads } from './obligations';
 import { isModuleColumn, moduleColumns } from './view-columns';
 import { checkDashboard } from './dashboard';
 import type { Condition, Expression, LinkedCondition } from '../contracts/method';
@@ -382,6 +383,11 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
 
 function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] {
   const issues: Issue[] = [];
+  // ARB-R-29 (SM-24) : « aucun parcours possible ». Ni sorte d'élément ni étape : bloquant ; des sortes sans étape (Méthode simple,
+  // vierge, Tableau libre) restent permises, comme des étapes sans sorte.
+  if (def.objectTypes.length === 0 && def.phases.length === 0) {
+    issues.push({ path: '', message: 'La méthode est vide : elle n’a ni étape ni sorte d’élément. Ajoutez au moins une étape ou une sorte d’élément.' });
+  }
   const typeKeys = new Set(def.objectTypes.map((t) => t.key));
 
   for (const d of duplicates(def.objectTypes.map((t) => t.key))) issues.push({ path: 'objectTypes', message: `Type en double : ${d}.` });
@@ -523,26 +529,11 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   return issues;
 }
 
-/** Champs lus par le « Si » d'une règle de la méthode, et points de validation qu'il lit. */
-function ruleReads(c: MethodRuleCondition, out: { fields: string[]; atLeast: { field: string; value: string }[]; points: string[] } = { fields: [], atLeast: [], points: [] }) {
-  switch (c.op) {
-    case 'all':
-    case 'any':
-      for (const x of c.conditions) ruleReads(x, out);
-      break;
-    case 'not':
-      ruleReads(c.condition, out);
-      break;
-    case 'point':
-      out.points.push(c.point);
-      break;
-    case 'at_least':
-      out.atLeast.push({ field: c.field, value: c.value });
-      break;
-    default:
-      out.fields.push(c.field);
-      if ('otherField' in c) out.fields.push(c.otherField);
-  }
+/** Choix comparés par « au moins » dans le « Si » d'une règle (le seul genre de lecture que `conditionReads` ne détaille pas). */
+function atLeastLeaves(c: MethodRuleCondition, out: { field: string; value: string }[] = []): { field: string; value: string }[] {
+  if (c.op === 'all' || c.op === 'any') for (const x of c.conditions) atLeastLeaves(x, out);
+  else if (c.op === 'not') atLeastLeaves(c.condition, out);
+  else if (c.op === 'at_least') out.push({ field: c.field, value: c.value });
   return out;
 }
 
@@ -550,9 +541,11 @@ function ruleReads(c: MethodRuleCondition, out: { fields: string[]; atLeast: { f
  * Contrôles croisés des membres du format 2 (SM-13, fiche point 6), tous bloquants : identifiant en double (tous genres confondus),
  * référence cassée (étape, point, catégorie, sorte, rôle, question, choix, cible d'un effet). Chaque message nomme l'élément par son
  * LIBELLÉ, jamais par son identifiant ; le chemin technique reste dans `path`.
- * Hors de ce contrôle (un seul responsable par contrôle) : point lu par une condition puis visé par un effet (ARB-I-07 : SM-24),
- * type de réunion absent du bloc des réunions (SM-20), règle sans effet et toute la liste « à vérifier » (SM-24).
- * Écrit par SM-14 : document obligatoire demandé par un point « pour information » (SM-24 le liste, sans le réécrire).
+ * SM-24 y ajoute : point lu par une condition puis visé par un effet (ARB-I-07), sorte d'un document obligatoire sans état « fait »
+ * (ARB-I-08 (b)), point « pour information » demandant un document ou une réunion qu'une règle peut rendre obligatoire (ARB-I-08 (c)).
+ * Type de réunion absent du bloc des réunions : SM-20. La liste « à vérifier » (étape vide, document inutilisé…) n'est PAS ici : elle
+ * est dans `core/studio/milestone-editing.ts` (`methodChecks`), car elle ne bloque jamais.
+ * Écrit par SM-14 : document obligatoire demandé par un point « pour information ».
  */
 function crossCheckV2(def: MethodDefinition): Issue[] {
   const issues: Issue[] = [];
@@ -565,6 +558,10 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
   const roleKeys = new Set((def.projectRoles ?? []).map((r) => r.key));
   const projectField = new Map(def.projectFields.map((f) => [f.key, f]));
   const named = (label: string | undefined, fallback: string) => (label ? `« ${label} »` : fallback);
+  // Éléments qu'une règle de la méthode peut rendre obligatoires (ARB-I-08 s'applique à eux comme aux éléments obligatoires).
+  const requiredByRule = (kind: 'deliverable' | 'meeting') => new Set(rules.flatMap((r) => r.then.filter((e) => e.do === 'require' && e.target.kind === kind).map((e) => e.target.id)));
+  const deliverableRequiredByRule = requiredByRule('deliverable');
+  const meetingRequiredByRule = requiredByRule('meeting');
 
   // Identifiants : uniques dans toute la méthode, tous genres confondus ; points par identifiant (étape, ou sortie et clôture).
   const ids: { id: string; name: string; path: string }[] = [];
@@ -631,12 +628,24 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     const p = `deliverables[${i}]`;
     attached('Le document', d, p);
     // SM-14 (ARB-I-08 (c), D-139 Q-VALIDATIONS) : un point « pour information » n'arrête rien ; il ne peut donc pas demander un document obligatoire.
+    // SM-24 : un document qu'une règle PEUT rendre obligatoire est jugé comme un document obligatoire (TARGET §6).
+    const mustBeDone = d.obligation === 'required' || deliverableRequiredByRule.has(d.id);
+    const be = d.obligation === 'required' ? 'est obligatoire' : 'peut devenir obligatoire';
     const asked = d.point === undefined ? undefined : stepPoints.get(d.point);
-    if (asked && asked.level === 'info' && d.obligation === 'required') {
-      issues.push({ path: `${p}.point`, message: `Le document « ${d.label} » est obligatoire, mais le point de validation « ${asked.label} » qui le demande est seulement pour information : un point pour information n’arrête rien.` });
+    // Un point d'une autre étape est déjà refusé par `attached` : pour un document seulement rendu obligatoire par une règle, un seul message suffit.
+    if (asked && asked.level === 'info' && (d.obligation === 'required' || (mustBeDone && asked.phase === d.phase))) {
+      issues.push({ path: `${p}.point`, message: `Le document « ${d.label} » ${be}, mais le point de validation « ${asked.label} » qui le demande est seulement pour information : un point pour information n’arrête rien.` });
     }
     if (d.category !== undefined && !categoryIds.has(d.category)) issues.push({ path: `${p}.category`, message: `Le document « ${d.label} » est rangé dans une catégorie absente de la méthode.` });
     if (!typeKeys.has(d.typeKey)) issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » cite une sorte d’élément absente de la méthode.` });
+    // ARB-I-08 (b) (SM-17, SM-24) : un document n'est « fourni » que par un élément dans un état de catégorie « fait » ; sans cet état il ne le sera jamais.
+    const kind = def.objectTypes.find((t) => t.key === d.typeKey);
+    if (kind && mustBeDone) {
+      const workflow = kind.workflow ? def.workflows.find((w) => w.key === kind.workflow) : undefined;
+      if (!workflow?.states.some((st) => st.category === 'done')) {
+        issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » ${be}, mais la sorte d’élément « ${kind.label} » n’a aucun état « fait » : il ne pourrait jamais être fourni.` });
+      }
+    }
   });
   // Revue g35 (D-198) : types de réunion du bloc des réunions (lu sans le valider ici : le bloc a son propre contrôle) et sortes « réunion ».
   const meetingsBlock = (def.modules as Record<string, unknown> | undefined)?.meetings as { meetingTypes?: unknown } | undefined;
@@ -654,8 +663,8 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     // ARB-I-08 étendu aux réunions (D-198) : un point « pour information » n'arrête rien ; il ne peut pas demander une réunion obligatoire.
     const asked = m.point === undefined ? undefined : stepPoints.get(m.point);
     // Un point d'une autre étape est déjà refusé plus haut : un seul message suffit.
-    if (asked && asked.phase === m.phase && asked.level === 'info' && m.obligation === 'required') {
-      issues.push({ path: `${p}.point`, message: `La réunion « ${m.label} » est obligatoire, mais le point de validation « ${asked.label} » qui la demande est seulement pour information : un point pour information n’arrête rien.` });
+    if (asked && asked.phase === m.phase && asked.level === 'info' && (m.obligation === 'required' || meetingRequiredByRule.has(m.id))) {
+      issues.push({ path: `${p}.point`, message: `La réunion « ${m.label} » ${m.obligation === 'required' ? 'est obligatoire' : 'peut devenir obligatoire'}, mais le point de validation « ${asked.label} » qui la demande est seulement pour information : un point pour information n’arrête rien.` });
     }
     if (m.meetingType !== undefined && !meetingTypeKeys.has(m.meetingType)) {
       issues.push({ path: `${p}.meetingType`, message: `La réunion « ${m.label} » cite un type de réunion absent de la méthode.` });
@@ -675,14 +684,22 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
   // Règles de la méthode : ce que le « Si » lit, ce que le « alors » vise.
   const deliverableIds = new Set(deliverables.map((d) => d.id));
   const meetingIds = new Set(meetings.map((m) => m.id));
+  // ARB-I-07 : qui lit quel point (un seul parcours des conditions, `conditionReads`).
+  const readers = new Map<string, number[]>();
+  rules.forEach((rule, i) => {
+    for (const id of conditionReads(rule.when).points) readers.set(id, [...(readers.get(id) ?? []), i]);
+  });
   rules.forEach((rule, i) => {
     const p = `conditionalRules[${i}]`;
-    const name = `La règle de la méthode ${ruleName(rule, i)}`;
-    const reads = ruleReads(rule.when);
-    if (reads.fields.some((f) => f !== 'title' && !projectField.has(f)) || reads.atLeast.some((a) => !projectField.has(a.field))) {
-      issues.push({ path: `${p}.when`, message: `${name} lit une question absente de la fiche du projet.` });
+    const rn = ruleName(rule, i);
+    const name = `La règle de la méthode ${rn}`;
+    const reads = conditionReads(rule.when);
+    const atLeast = atLeastLeaves(rule.when);
+    if (reads.fields.some((f) => f !== 'title' && !projectField.has(f))) {
+      // D1 (SM-22) : la phrase dit où est le problème ; la question n'existe plus, on ne peut donc la nommer que par la règle qui la lit.
+      issues.push({ path: `${p}.when`, message: `${name} lit une question absente de la fiche du projet. Cette question est lue par la règle de la méthode ${rn} : modifiez-la d’abord.` });
     }
-    for (const a of reads.atLeast) {
+    for (const a of atLeast) {
       const f = projectField.get(a.field);
       if (!f) continue;
       if (f.type !== 'enum') issues.push({ path: `${p}.when`, message: `${name} compare « ${f.label} » par « au moins » : cette comparaison est réservée à une liste à choix unique.` });
@@ -704,6 +721,18 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
             message: `${name} vise ${fixed.name}, ${fixed.kind === 'exit' ? 'une sortie d’étape' : 'la clôture du projet'} : seul un point de validation d’une étape peut être ajouté ou retiré.`,
           });
         }
+      }
+      // ARB-I-07 : un point lu par la condition d'une règle, quelle qu'elle soit, n'est visé par aucun effet : pas de cascade, donc pas de cycle.
+      const point = kind === 'point' ? stepPoints.get(id) : undefined;
+      const reader = point ? readers.get(id)?.[0] : undefined;
+      if (point && reader !== undefined) {
+        issues.push({
+          path,
+          message:
+            reader === i
+              ? `${name} lit et vise le même point de validation « ${point.label} » : un point lu par une règle ne peut pas être ajouté ou retiré.`
+              : `${name} vise le point de validation « ${point.label} », que la règle de la méthode ${ruleName(rules[reader], reader)} lit : un point lu par une règle ne peut pas être ajouté ou retiré.`,
+        });
       }
     });
   });

@@ -48,8 +48,13 @@ function brouillonV2(formatVersion: 1 | 2): Souple {
     key: 'user.cible',
     version: '1.0.0',
     name: 'Cible',
-    objectTypes: [{ key: 'action', label: 'Action', pluralLabel: 'Actions', refPrefix: 'A', traits: ['action'], fields: [{ key: 'charge', label: 'Charge', type: 'number' }] }],
-    workflows: [],
+    // SM-24 (ARB-I-08 (b)) : la sorte d'un document obligatoire a un état « fait » (sinon le brouillon de départ n'est plus accepté) :
+    // le document porte une sorte « Note » qui a ses étapes ; « Action » reste sans étapes, comme avant, pour l'insertion d'étapes.
+    objectTypes: [
+      { key: 'action', label: 'Action', pluralLabel: 'Actions', refPrefix: 'A', traits: ['action'], fields: [{ key: 'charge', label: 'Charge', type: 'number' }] },
+      { key: 'note', label: 'Note', pluralLabel: 'Notes', refPrefix: 'N', traits: ['document'], fields: [], workflow: 'wf_note' },
+    ],
+    workflows: [{ key: 'wf_note', label: 'Étapes de la note', initial: 'a_faire', states: [{ key: 'a_faire', label: 'À faire', category: 'todo' }, { key: 'fait', label: 'Fait', category: 'done' }] }],
     views: [],
     projectFields: [{ key: 'budget', label: 'Budget', type: 'number' }],
     phases: [
@@ -66,7 +71,7 @@ function brouillonV2(formatVersion: 1 | 2): Souple {
     ],
     closure: { id: 'pt_cloture', checks: [] },
     durationUnit: 'work',
-    deliverables: [{ id: 'doc_note', label: 'Note', phase: 'cadrage', point: 'pt_revue', typeKey: 'action', obligation: 'required' }],
+    deliverables: [{ id: 'doc_note', label: 'Note', phase: 'cadrage', point: 'pt_revue', typeKey: 'note', obligation: 'required' }],
     conditionalRules: [{ id: 'regle_un', when: { op: 'filled', field: 'budget' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_note' } }] }],
   } as Souple;
   d.formatVersion = formatVersion;
