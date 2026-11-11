@@ -190,13 +190,14 @@ describe('questions et réponses d’un scénario', () => {
     expect(s.title).toBe('');
     expect(newScenario(def, 's2', 'S2', t).title).toBe('Projet Alpha');
   });
-  it('un élément rattaché à un point absent ou pour information n’est pas un blocage : il est dit non contrôlé', () => {
+  it('un élément obligatoire rattaché à un point qui ne s’applique pas à ce scénario se contrôle à la sortie de l’étape (intégration g39, ARB-I-08)', () => {
     const d: any = atelier('user.nc');
     d.deliverables.push({ id: 'doc_revue', label: 'Compte rendu de revue', phase: 'etude', point: 'pt_revue', typeKey: 'livrable', obligation: 'required' });
     const etude = (a: Record<string, string>) => evaluateScenario(d as MethodDefinition, a).steps.find((x) => x.key === 'etude')!;
+    expect(etude(S1).points.some((p) => p.key === 'pt_revue')).toBe(false);
     const doc = etude(S1).documents.find((x) => x.label === 'Compte rendu de revue')!;
-    expect(doc.where.kind).toBe('uncontrolled');
-    expect(etude(S1).blockers.some((b) => b.includes('Compte rendu de revue'))).toBe(false);
+    expect(doc.where.kind).toBe('exit');
+    expect(etude(S1).blockers.some((b) => b.includes('Compte rendu de revue'))).toBe(true);
   });
   it('un titre lu par une règle se juge : jamais « impossible »', () => {
     const d: any = atelier('user.titre');

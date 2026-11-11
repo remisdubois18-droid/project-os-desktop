@@ -63,11 +63,14 @@
 - `src/core/contracts/entities.ts` (ajouts de champs facultatifs : `MigrationPlan.leftBehind`, `toVerify`, `PhaseOverview.expected`, `PhaseState.resolution`) ;
 - `src/backend/modules/core/migrations.ts` (migration neuve), `handlers.ts` (une entrée), `src/core/access/catalog.ts` (une entrée : `projects.resolveLeftBehind`, même groupe que `projects.migrate`) ;
 - `tests/unit/migrations-frozen.test.ts` (liste), `tests/integration/sm06-changement-version.test.ts` et `sm02-impasses.test.ts` (assertions de la garde provisoire adaptées : la conception de SM-26 la remplace, SM-06 et SM-02 clos) ;
-- `src/backend/modules/core/index.ts` (la table neuve rejoint `replicatedTables` et `tableScopes` : sans cela, le fichier du projet refuse « table non classée ») ; `src/core/journal/action-labels.ts` et `src/renderer/features/projects/history-text.ts` (un libellé : action `left_behind_decided`) ; `tests/integration/sync-portees-coordination.test.ts` (une ligne : portée de la table) ; `tests/integration/sm20-reunions-attendues.test.ts` (l’essai « une réunion facultative ne bloque jamais » lisait toute la vue : il exclut maintenant `expected`, qui porte les facultatives, et vérifie leur obligation) ;
-- `src/backend/modules/access/service.ts` et `src/backend/modules/sync/recovery-fields.ts` (une ligne chacun : libellé et classement de `projects.resolveLeftBehind`) ; `tests/integration/{cal-pret-fichier,f3b-garde-inventaire,sm13-cycle-v2,stu-migration-copie}.test.ts` (53 tables portées au lieu de 52 ; écriture classée ; le témoin SM-13 retire `impacts` après l’avoir vérifié ; l’étape ajoutée avant l’étape en cours se tranche avant le changement) ;
 - docs : registre (ligne du chantier), `docs/ARCHITECTURE_DECISIONS.md` (ADR-0029).
 
 Lots parallèles non touchés : SM-23 (`trial*`, `TrialPanel`, `ScenarioCompare`), SM-24 (`method-validation`, `ProblemSummary`, `milestone-editing`, `StepPoints`), SM-25 (`guided`, `wizard-*`, `CreateMethodWizard`, `WizardPages`). `phases.ts` est partagé avec SM-24 seulement par le contrat de points (`stepPoints`) : je n’en change que l’ajout des points rattrapés.
+
+## Retouches d’une ligne dans des fichiers d’autres chantiers (annoncées, P-6 ; non attribuées à SM-26 — intégration g39)
+
+- `src/backend/modules/core/index.ts` (la table neuve rejoint `replicatedTables` et `tableScopes` : sans cela, le fichier du projet refuse « table non classée ») ; `src/core/journal/action-labels.ts` et `src/renderer/features/projects/history-text.ts` (un libellé : action `left_behind_decided`) ; `tests/integration/sync-portees-coordination.test.ts` (une ligne : portée de la table) ; `tests/integration/sm20-reunions-attendues.test.ts` (l’essai « une réunion facultative ne bloque jamais » lisait toute la vue : il exclut maintenant `expected`, qui porte les facultatives, et vérifie leur obligation) ;
+- `src/backend/modules/access/service.ts` et `src/backend/modules/sync/recovery-fields.ts` (une ligne chacun : libellé et classement de `projects.resolveLeftBehind`) ; `tests/integration/{cal-pret-fichier,f3b-garde-inventaire,sm13-cycle-v2,stu-migration-copie}.test.ts` (53 tables portées au lieu de 52 ; écriture classée ; le témoin SM-13 retire `impacts` après l’avoir vérifié ; l’étape ajoutée avant l’étape en cours se tranche avant le changement) ;
 
 ## Jamais
 
