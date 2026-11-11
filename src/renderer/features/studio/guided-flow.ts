@@ -191,13 +191,13 @@ export interface GuidedApi {
   /** Clés de toutes les méthodes de l'espace, brouillons compris, et de celles que ne portent plus que des brouillons archivés (pour calculer une clé libre). */
   listKeys(): Promise<string[]>;
   /** Un seul appel (SM-11, ARB-I-06 (4)) : brouillon et définition initiale dans la même transaction ; en cas d'échec, rien n'est écrit. */
-  createDraft(params: { key: string; version: string; name: string; definition: MethodDefinition }): Promise<{ key: string; version: string }>;
+  createDraft(params: { key: string; version: string; name: string; definition: MethodDefinition; appliesTo?: string }): Promise<{ key: string; version: string }>;
 }
 
 export class GuidedCreateError extends Error {}
 
-const isConflict = (e: unknown): boolean => (e as { code?: string } | null)?.code === 'CONFLICT';
-const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+export const isConflict = (e: unknown): boolean => (e as { code?: string } | null)?.code === 'CONFLICT';
+export const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /**
  * Crée le brouillon de l'assistant : contrôle des réponses, contrôle de la définition par `methods.validate` (la même règle

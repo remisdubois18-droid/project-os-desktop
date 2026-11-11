@@ -1,4 +1,7 @@
 /**
+ * SM-25 : « Créer ma méthode » ouvre l'assistant en 7 pages (`WizardPages.tsx`) ; l'assistant ci-dessous, inchangé, reste accessible
+ * par « Préciser davantage » (`DetailedWizard`). Les deux rendent un brouillon, jamais une version publiée.
+ *
  * Assistant « Créer ma méthode » (E1-METHODE-GUIDEE, tranche guidée d'UC-07, sans relations) : une page à la fois, des questions
  * en mots simples, un récapitulatif, puis un brouillon ordinaire que l'éditeur actuel (« réglages détaillés ») ouvre tel quel.
  * Les réponses, la navigation et la création sont des fonctions pures de `guided-flow.ts` et `core/studio/guided.ts` ; ce fichier
@@ -30,9 +33,8 @@ import {
 } from '../../../core/studio/guided';
 import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
 import { WORKFLOW_MODELS } from '../../../core/studio/workflow-models';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { callIfAllowed } from '../../components/permissions';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { uniqueMethodKey } from './CreateDialogs';
 import {
@@ -52,9 +54,9 @@ import {
   withOtherNames,
   withStages,
   withView,
-  type GuidedApi,
   type WizardPosition,
 } from './guided-flow';
+import { GUIDED_API, StepsWizard } from './WizardPages';
 import './studio-guided.css';
 
 const GENRE_CHOICES: { genre: GuidedGenre; label: string; hint?: string }[] = [
@@ -560,28 +562,21 @@ export interface CreatedMethod {
   key: string;
   version: string;
   name: string;
+  /** Assistant en 7 pages, « Créer et essayer ma méthode » : l'écran ouvre l'essai quand il sait le faire (Demande D1 de SM-25). */
+  tryNow?: boolean;
 }
-
-const API: GuidedApi = {
-  validate: async (definition) => (await call('methods.validate', { definition })).issues,
-  // Les clés que ne portent plus que des brouillons archivés restent réservées : elles sont sautées (droit lu sans trace, sinon la liste seule).
-  listKeys: async () => [
-    ...(await call('methods.list', { includeDrafts: true })).map((m) => m.key),
-    ...((await callIfAllowed('methods.archivedDrafts', {})) ?? []).map((d) => d.key),
-  ],
-  createDraft: (p) => call('methods.createDraft', p),
-};
 
 const INITIAL: GuidedAnswers = { ...emptyAnswers(), views: ['list', 'kanban'] };
 
-export function CreateMethodWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (m: CreatedMethod) => void }) {
-  const [answers, setAnswers] = useState<GuidedAnswers>(INITIAL);
+/** L'assistant actuel (questions sur ce que l'on suit), offert par « Préciser davantage » ; le nom déjà écrit est repris. */
+function DetailedWizard({ initialName, onClose, onCreated }: { initialName: string; onClose: () => void; onCreated: (m: CreatedMethod) => void }) {
+  const [answers, setAnswers] = useState<GuidedAnswers>({ ...INITIAL, name: initialName });
   const [position, setPosition] = useState<WizardPosition>(startPosition());
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const snapshot = JSON.stringify(answers);
-  useDirtyGuard(() => snapshot !== JSON.stringify(INITIAL));
+  useDirtyGuard(() => snapshot !== JSON.stringify({ ...INITIAL, name: initialName }));
 
   const pos = normalizePosition(answers, position);
   const problem = pageProblem(answers, pos);
@@ -599,7 +594,7 @@ export function CreateMethodWizard({ onClose, onCreated }: { onClose: () => void
     setBusy(true);
     setError(null);
     try {
-      const made = await createGuidedMethod(API, answers, (name, keys) => uniqueMethodKey(name, keys.map((key) => ({ key }))));
+      const made = await createGuidedMethod(GUIDED_API, answers, (name, keys) => uniqueMethodKey(name, keys.map((key) => ({ key }))));
       onCreated({ ...made, name: answers.name.trim() });
     } catch (e) {
       setError(toApiError(e));
@@ -629,4 +624,11 @@ export function CreateMethodWizard({ onClose, onCreated }: { onClose: () => void
       <WizardContent answers={answers} position={pos} error={error} onChange={change} />
     </Modal>
   );
+}
+
+/** « Créer ma méthode » : l'assistant en 7 pages, ou l'assistant actuel après « Préciser davantage ». */
+export function CreateMethodWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (m: CreatedMethod) => void }) {
+  const [detailed, setDetailed] = useState<string | null>(null);
+  if (detailed !== null) return <DetailedWizard initialName={detailed} onClose={onClose} onCreated={onCreated} />;
+  return <StepsWizard onClose={onClose} onCreated={onCreated} onDetail={setDetailed} />;
 }

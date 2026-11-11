@@ -13,6 +13,7 @@ import {
   pageLabel,
   pageProblem,
   previousPage,
+  removeItem,
   tryProblem,
   WIZARD_PAGE_COUNT,
   WIZARD_PAGE_TITLES,
@@ -150,5 +151,27 @@ describe('SM-25 (2)(3) — un brouillon, jamais publié ; erreur d’écriture :
     const b = fakeApi({ validate: [{ path: 'phases', message: 'Cassé.' }] });
     await expect(createWizardMethod(b.api, ANSWERS, keyOf)).rejects.toThrow(/ne passe pas le contrôle : Cassé\./);
     expect(b.calls.createDraft).toHaveLength(0);
+  });
+});
+
+describe('SM-25 — retirer un document ou une réunion ne fait pas viser un autre élément', () => {
+  const withRules: WizardAnswers = {
+    ...ANSWERS,
+    levelsText: 'Faible\nÉlevée',
+    meetings: [{ label: 'Bilan', step: 4, required: false }],
+    rules: [
+      { template: 'criticite', target: 'deliverable:2', effect: 'require' },
+      { template: 'point', target: 'meeting:0', effect: 'require' },
+    ],
+  };
+  it('les règles de la méthode qui visaient un document sont vidées (à rechoisir), les autres gardées', () => {
+    const next = removeItem(withRules, 'documents', 0);
+    expect(next.documents.map((d) => d.label)).toEqual(['Procès-verbal de recette', 'Bilan du projet']);
+    expect(next.rules.map((r) => r.target)).toEqual(['', 'meeting:0']);
+    expect(removeItem(withRules, 'meetings', 0).rules.map((r) => r.target)).toEqual(['deliverable:2', '']);
+  });
+  it('les réponses d’origine ne sont pas modifiées', () => {
+    removeItem(withRules, 'documents', 1);
+    expect(withRules.documents).toHaveLength(3);
   });
 });
