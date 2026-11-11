@@ -31,6 +31,8 @@ export interface DeliverableStatus {
   /** Éléments qui portent ce document (tous états confondus, hors supprimés) et ceux qui le fournissent. */
   carrierIds: string[];
   providedIds: string[];
+  /** Porteurs encore en cours : ni « Abandonné » ni « Annulé » (catégorie « annulé »). Sans eux, le document peut être recréé. */
+  openCarrierIds: string[];
 }
 
 export const DELIVERABLES_CHECK_MESSAGE = 'Documents obligatoires fournis';
@@ -78,7 +80,8 @@ export function deliverableStatuses(model: MethodModel, items: readonly Item[]):
   return deliverableObligations(model).map((obligation) => {
     const carriers = (byDocument.get(obligation.deliverable.id) ?? []).filter((i) => isCarrier(obligation.deliverable, i));
     const provided = carriers.filter((i) => providesDeliverable(model.definition, obligation.deliverable, i));
-    return { obligation, provided: provided.length > 0, carrierIds: carriers.map((i) => i.id), providedIds: provided.map((i) => i.id) };
+    const open = carriers.filter((i) => findState(findWorkflow(model.definition, i.typeKey), i.state)?.category !== 'cancelled');
+    return { obligation, provided: provided.length > 0, carrierIds: carriers.map((i) => i.id), providedIds: provided.map((i) => i.id), openCarrierIds: open.map((i) => i.id) };
   });
 }
 

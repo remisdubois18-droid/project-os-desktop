@@ -63,7 +63,8 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
       <ul className="cockpit-list">
         {rows.map((s) => {
           const d = s.obligation.deliverable;
-          const carrier = itemOf(s.providedIds[0] ?? s.carrierIds[0] ?? '');
+          // Un porteur « Abandonné » ou « Annulé » ne fournira jamais le document : il n'est pas montré comme en cours, et le document peut être recréé.
+          const carrier = itemOf(s.providedIds[0] ?? s.openCarrierIds[0] ?? '');
           return (
             <li key={d.id} className="cockpit-entry" data-expected-document={s.provided ? 'provided' : 'missing'}>
               <span>
