@@ -86,6 +86,22 @@ Une réunion obligatoire n'est attachée qu'à une sortie d'étape (toujours « 
   Constat avant tout code : `npx vitest run` des deux fichiers → 46 rouges, 19 verts. Raison des rouges : « `pret.x@2.0.0` : expected undefined to be defined » (la 2.0.0 n'existe pas) ;
   les 19 verts sont les contrôles « 1.0.0 intactes » (vrais d'avance : ils protègent contre une régression, mutation notée plus bas). `npm run typecheck` : 0.
 
+- **Code** : six fichiers `*-2.0.0.ts` (formatVersion 2, documents et réunions attendus, points « pour information » ; documents attendus à la place des prérequis par nature de la 1.0.0 ;
+  aucune règle, criticité ni unité de durée), six entrées ajoutées **à la suite** dans `index.ts` (donc `gallery.ts` décrit encore la 1.0.0 : voir Demande 1).
+- **Essais verts à l'écriture, mutation constatée rouge puis annulée** : 1.0.0 de `flux` modifiée (2 rouges) ; nom PRINCE2 sans « 7 » (2 rouges) ; apostrophe droite dans un libellé
+  (1 rouge) ; réunion obligatoire rattachée à un point « pour information » (6 rouges) ; clé `conditionalRules` ajoutée (2 rouges) ; phrase « aucun manuel n'a été lu » retirée (2 rouges).
+- **Essais existants mis à jour** : `stu-bibliotheque` (unit : 14 empreintes ; intégration : une 2.0.0 ajoute des contrôles de sortie), `sm02-reference` (25 méthodes, six fichiers de référence
+  ajoutés à `tests/fixtures/studio-reference/` avec leurs lignes d'`ECARTS.md`, script `regenerer-reference-studio.mjs`), `sm06` et `sm24` et `sm15` (25), `sm13-lecteur`, `sm13-contrat-v2`, `sm14`
+  (témoins « format 1 » : limités aux méthodes au format 1, 19).
+- **Relecture indépendante** : `SM-31-32-RELECTURE.md` (aucun texte de manuel reconnu ; limites dites).
+- `npm run typecheck` : 0 ; `lint:boundaries` : conforme ; `lint:overlaps` : « aucun chevauchement trouvé ».
+
 ## Demandes à ORCH
 
-(Remplies au fil du lot.)
+1. **Visibilité d'office (plan SM-31 critère (6), D-145)** : non faite. `gallery.ts:314` décrit la première entrée d'une clé : la 2.0.0 est ajoutable depuis « Méthodes prêtes à l'emploi » (le dialogue
+   liste toutes les entrées) mais la carte « Fournies » montre la 1.0.0. Afficher la 2.0.0 d'office demande de toucher `gallery.ts` (hors fichiers attribués) : à attribuer.
+2. **Fusion avec SM-36** : `index.ts` (imports, entrées, exports), `stu-bibliotheque` (empreintes, 14 → 16), `sm02-reference` (ATTENDUES, 25 → 27) et ses fichiers de référence, `sm06`, `sm24`, `sm15`, `sm13-lecteur` : comptes à additionner.
+3. **Reformulations facultatives** relevées par la relecture (catégories de changement de `pret.services`, intitulés d'artefacts de `pret.cinq_temps`) : à demander si le propriétaire veut s'éloigner davantage des référentiels.
+4. **Marques et éditions non vérifiées** (propriétaire ou conseil juridique, ARBITRAGE) : mention de marque (n° 20 de `POINTS_A_VALIDER_LICENCE.md`), 7e édition de PRINCE2, 8e édition du PMBOK (novembre 2025), édition d'ITIL, Expansion Pack de Scrum.
+5. **Aucune v2 publiée dans un espace réel** (ARB-R-11, avant SM-34) : les 2.0.0 sont des entrées de la bibliothèque, ajoutées sur demande.
+6. **Proposition réversible** : aucune règle de la méthode, criticité ni unité de durée dans ces méthodes ; à reprendre si le propriétaire en veut.
