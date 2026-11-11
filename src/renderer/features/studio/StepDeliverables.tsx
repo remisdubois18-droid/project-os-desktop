@@ -5,6 +5,7 @@
  * Sans droit d'écrire, rien ne s'édite : tout reste écrit. Aucune clé ni aucun identifiant à l'écran.
  */
 import { useState } from 'react';
+import { linkedTemplate, templateChoices } from '../../../core/documents/template-serving';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { Deliverable } from '../../../core/contracts/method-v2';
 import {
@@ -19,7 +20,10 @@ import {
   updateDeliverable,
   type DeliverablePatch,
 } from '../../../core/studio/deliverable-editing';
+import { call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { Button } from '../../components/ui';
+import { useCan } from './ArchiveDialogs';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultatif' } as const;
 const EXIT_CHOICE = 'La sortie de l’étape';
@@ -29,6 +33,9 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
   const [refusal, setRefusal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [newCategory, setNewCategory] = useState('');
+  // Modèles de document de la méthode (module Documents) : le lien d'un modèle à un document attendu n'est jamais dans la définition.
+  const templates = useQuery(() => call('documents.listTemplates', { methodKey: def.key }), [def.key]);
+  const canLink = useCan('documents.setDeliverableTemplate');
   const documents = deliverablesAt(def, stepKey);
   const categories = def.deliverableCategories ?? [];
   const types = documentTypes(def);
@@ -42,6 +49,14 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
   };
   // Lecture seule et rien à dire : la liste des sortes d'élément attendues de l'étape (`StepPanel`) reste seule.
   if (!canEdit && documents.length === 0) return null;
+  const link = (d: Deliverable, templateId: string) => {
+    setRefusal(null);
+    setNotice(null);
+    call('documents.setDeliverableTemplate', { methodKey: def.key, deliverableId: d.id, templateId: templateId || null }).then(
+      () => templates.reload(),
+      (e: unknown) => setRefusal(`${toApiError(e).message} Un document ajouté à l’instant doit d’abord être enregistré dans le brouillon.`),
+    );
+  };
   const patch = (d: Deliverable, change: DeliverablePatch) => {
     const r = updateDeliverable(def, d.id, change);
     if ('refused' in r) setRefusal(r.refused);
@@ -69,6 +84,7 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
               <strong>{d.label}</strong> — {OBLIGATION_LABELS[d.obligation]}
               {categoryName(d) ? ` — ${categoryName(d)}` : ''}
               {pointName(d) ? ` — demandé pour « ${pointName(d)} »` : ''}
+              {linkedTemplate(templates.data ?? [], d.id) ? ` — modèle « ${linkedTemplate(templates.data ?? [], d.id)!.name} »` : ''}
             </p>
           );
         }
@@ -120,6 +136,19 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
                     {def.objectTypes.map((t) => (
                       <option key={t.key} value={t.key}>
                         {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {canLink && (
+                <label className="studio-inline-label">
+                  Modèle de document{' '}
+                  <select aria-label={`Modèle de document du document « ${d.label} »`} value={linkedTemplate(templates.data ?? [], d.id)?.id ?? ''} onChange={(e) => link(d, e.target.value)}>
+                    <option value="">Aucun</option>
+                    {templateChoices(templates.data ?? [], { methodKey: def.key, typeKey: d.typeKey }).map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
                       </option>
                     ))}
                   </select>

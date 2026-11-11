@@ -93,19 +93,31 @@ export interface DependencyReport {
   toCheck: string[];
 }
 
-/** `lookup` rend les empreintes publiées du modèle de ce type pour la méthode, ou `null` s'il n'y en a aucune. */
+/**
+ * `lookup` rend les empreintes publiées des modèles de ce type pour la méthode, ou `null` s'il n'y en a aucune ; `latest` : la dernière
+ * version publiée de chacun de ces modèles (SM-19, constat 2 de D-196 : l'empreinte qui fait foi est celle de la dernière version
+ * publiée ; absent = toute empreinte publiée est acceptée, comme avant). `deliverableType` rend la sorte d'un document attendu du
+ * fichier, ou `undefined` s'il n'y est pas : une dépendance qui en cite un autre rend le fichier incohérent.
+ */
 export function checkDependencies(
   deps: readonly PackDependency[],
-  lookup: (typeKey: string) => { published: string[] } | null,
+  lookup: (typeKey: string) => { published: string[]; latest?: string[] } | null,
   labelOf: (typeKey: string) => string,
+  deliverableType?: (id: string) => string | undefined,
 ): DependencyReport {
   const report: DependencyReport = { blocking: [], toCheck: [] };
   for (const dep of deps) {
     const label = labelOf(dep.typeKey);
+    if (dep.deliverable !== undefined && deliverableType && deliverableType(dep.deliverable) !== dep.typeKey) {
+      report.blocking.push(`Le fichier est incohérent : le modèle de document « ${label} » est rattaché à un document attendu que la méthode ne contient pas ou qui n’est pas de ce type.`);
+      continue;
+    }
     const found = lookup(dep.typeKey);
     if (!found) report.toCheck.push(`Le modèle de document « ${label} » n’est pas dans cet espace : la méthode est importée sans lui, à vérifier après l’import.`);
     else if (!found.published.includes(dep.sha256)) {
       report.blocking.push(`Le modèle de document « ${label} » de cet espace n’a pas le contenu attendu par cette méthode : le fichier n’est pas importé.`);
+    } else if (found.latest && !found.latest.includes(dep.sha256)) {
+      report.toCheck.push(`Une version plus récente du modèle de document « ${label} » existe dans cet espace : la méthode est importée, à vérifier après l’import.`);
     }
   }
   return report;

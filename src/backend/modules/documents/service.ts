@@ -42,6 +42,7 @@ import type {
 import type { FieldValue, FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
+import { templateServes, type Serving } from '../../../core/documents/template-serving';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import {
   buildRenderModel,
@@ -803,6 +804,15 @@ export class DocumentService {
     return t.method_key && t.type_key ? { methodKey: t.method_key, typeKey: t.type_key } : null;
   }
 
+  /**
+   * SM-19 (STU-5 b, ARB-E-06) : le modèle sert-il ce projet ? Par sa propre méthode, ou, hérité, par une méthode dont celle du projet
+   * descend (`derived_from_key`). `null` : sans filiation, le refus d'avant. Une lecture : rien n'est copié ni effacé.
+   */
+  private serving(t: TemplateRow, project: { methodKey: string }): Serving | null {
+    if (!t.method_key) return null;
+    return templateServes({ templateMethodKey: t.method_key, projectMethodKey: project.methodKey, ancestors: t.method_key === project.methodKey ? [] : this.s.methods.ancestorsOf(project.methodKey) });
+  }
+
   private requireAssociation(t: TemplateRow, action: string): { methodKey: string; typeKey: string } {
     const a = this.association(t);
     if (!a) {
@@ -894,8 +904,15 @@ export class DocumentService {
       archived: r.archived_at !== null,
       publishedVersion: published.length ? Math.max(...published) : null,
       draftVersion: draft ? Number(draft.version) : null,
+      ...this.linkedDeliverables(r.id),
       updatedAt: r.updated_at,
     };
+  }
+
+  /** SM-19 : documents attendus auxquels ce modèle est rattaché (membre absent s'il n'en sert aucun). */
+  private linkedDeliverables(templateId: string): { deliverables?: string[] } {
+    const ids = this.s.db.all<{ deliverable_id: string }>('SELECT deliverable_id FROM document_template_links WHERE template_id = ? ORDER BY deliverable_id', templateId).map((r) => r.deliverable_id);
+    return ids.length ? { deliverables: ids } : {};
   }
 
   /**
@@ -923,14 +940,77 @@ export class DocumentService {
   }
 
   listTemplates(
-    opts: { methodKey?: string | undefined; includeArchived?: boolean | undefined; association?: 'all' | 'none' | 'associated' | undefined; scope?: TemplateScope | undefined } = {},
+    opts: { methodKey?: string | undefined; includeArchived?: boolean | undefined; association?: 'all' | 'none' | 'associated' | undefined; scope?: TemplateScope | undefined; projectId?: string | undefined } = {},
   ): TemplateSummary[] {
+    if (opts.projectId) return this.templatesServing(opts.projectId, opts);
     return this.s.db
       .all<TemplateRow>('SELECT * FROM document_templates ORDER BY name COLLATE NOCASE, created_at')
       .filter((r) => (!opts.methodKey || r.method_key === opts.methodKey) && (opts.includeArchived || r.archived_at === null))
       .filter((r) => !opts.association || opts.association === 'all' || (opts.association === 'none' ? !r.method_key : !!r.method_key))
       .filter((r) => !opts.scope || (r.scope ?? 'private') === opts.scope)
       .map((r) => this.toTemplateSummary(r));
+  }
+
+  /** SM-19 : les modèles qui servent un projet : ceux de sa méthode, puis ceux de ses méthodes d'origine (modèle hérité, ARB-E-06). */
+  private templatesServing(projectId: string, opts: { includeArchived?: boolean | undefined; scope?: TemplateScope | undefined }): TemplateSummary[] {
+    const project = this.s.projects.get(projectId);
+    const own: TemplateSummary[] = [];
+    const inherited: TemplateSummary[] = [];
+    for (const r of this.s.db.all<TemplateRow>('SELECT * FROM document_templates ORDER BY name COLLATE NOCASE, created_at')) {
+      if (!opts.includeArchived && r.archived_at !== null) continue;
+      if (opts.scope && (r.scope ?? 'private') !== opts.scope) continue;
+      const serving = this.serving(r, project);
+      if (!serving) continue;
+      const summary = this.toTemplateSummary(r);
+      if (serving.kind === 'own') own.push(summary);
+      else inherited.push({ ...summary, inheritedFrom: { key: serving.originKey, name: summary.methodName } });
+    }
+    return [...own, ...inherited];
+  }
+
+  /**
+   * SM-19 (ARB-R-16) : rattache un modèle à un document attendu d'une méthode, ou retire le lien (`templateId` nul). Le lien est tenu
+   * ici, jamais dans la définition. La clé de méthode et la sorte doivent concorder. Ni modèle copié, ni modèle effacé.
+   */
+  setDeliverableTemplate(p: { methodKey: string; deliverableId: string; templateId: string | null }): { methodKey: string; deliverableId: string; templateId: string | null } {
+    const typeKey = this.deliverableTypeKey(p.methodKey, p.deliverableId);
+    if (typeKey === null) throw new PosError('VALIDATION', 'Ce document attendu n’existe pas dans cette méthode.');
+    this.inOneInstant(() => {
+      const before = this.s.db.get<{ template_id: string }>('SELECT template_id FROM document_template_links WHERE method_key = ? AND deliverable_id = ?', p.methodKey, p.deliverableId);
+      if (p.templateId === null) {
+        if (!before) return;
+        this.s.db.run('DELETE FROM document_template_links WHERE method_key = ? AND deliverable_id = ?', p.methodKey, p.deliverableId);
+        this.record(null, TEMPLATE_ENTITY, before.template_id, 'template_unlinked', 'Modèle retiré d’un document attendu', { methodKey: p.methodKey, deliverableId: p.deliverableId });
+        return;
+      }
+      const t = this.templateRow(p.templateId);
+      if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
+      const a = this.requireAssociation(t, 'le rattacher à un document attendu');
+      if (a.methodKey !== p.methodKey) throw new PosError('VALIDATION', 'Ce modèle est associé à une autre méthode que ce document attendu.');
+      if (a.typeKey !== typeKey) throw new PosError('VALIDATION', 'Ce modèle est associé à une autre sorte de document que ce document attendu.');
+      if (before?.template_id === t.id) return;
+      this.s.db.run(
+        `INSERT INTO document_template_links (method_key, deliverable_id, template_id, linked_at, linked_by) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (method_key, deliverable_id) DO UPDATE SET template_id = excluded.template_id, linked_at = excluded.linked_at, linked_by = excluded.linked_by`,
+        p.methodKey,
+        p.deliverableId,
+        t.id,
+        this.s.now(),
+        this.s.actor.name,
+      );
+      this.record(null, TEMPLATE_ENTITY, t.id, 'template_linked', `Modèle « ${t.name} » rattaché à un document attendu`, { methodKey: p.methodKey, deliverableId: p.deliverableId });
+    });
+    return { methodKey: p.methodKey, deliverableId: p.deliverableId, templateId: p.templateId };
+  }
+
+  /** Sorte d'un document attendu, lue dans la version la plus récente (brouillon compris) qui le porte ; `null` s'il n'existe nulle part. */
+  private deliverableTypeKey(methodKey: string, deliverableId: string): string | null {
+    const versions = this.s.methods.list({ includeDrafts: true }).filter((m) => m.key === methodKey);
+    for (const v of [...versions].reverse()) {
+      const found = (this.s.methods.get(methodKey, v.version).definition.deliverables ?? []).find((d) => d.id === deliverableId);
+      if (found) return found.typeKey;
+    }
+    return null;
   }
 
   getTemplate(templateId: string): TemplateDetail {
@@ -1405,9 +1485,8 @@ export class DocumentService {
       return { versionId, mode: 'sample', paragraphs: out.paragraphs, report: this.report(t, v, null, out.report, [], {}, []) };
     }
     const project = this.s.projects.get(projectId);
-    if (project.methodKey !== this.requireAssociation(t, 'le prévisualiser avec les données d’un projet').methodKey) {
-      throw new PosError('VALIDATION', 'Ce modèle n’est pas rattaché à la méthode de ce projet.');
-    }
+    this.requireAssociation(t, 'le prévisualiser avec les données d’un projet');
+    if (!this.serving(t, project)) throw new PosError('VALIDATION', 'Ce modèle n’est pas rattaché à la méthode de ce projet.');
     const def = this.s.projects.methodOf(project);
     const type = this.documentType(def, t.type_key);
     const built = buildRenderModel(bindings, this.dataContext(project, def, type, null, null));
@@ -1480,7 +1559,7 @@ export class DocumentService {
       if (!tv) return null;
       const project = this.s.projects.get(p.projectId);
       this.s.projects.assertWritable(project);
-      if (project.methodKey !== t.method_key) return null;
+      if (!this.serving(t, project)) return null;
       const def = this.s.projects.methodOf(project);
       const type = this.documentType(def, t.type_key);
       const c = this.docContext(p.documentId);
@@ -1972,7 +2051,7 @@ export class DocumentService {
         }
         const project = this.s.projects.get(p.projectId);
         this.s.projects.assertWritable(project);
-        if (project.methodKey !== t.method_key) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
+        if (!this.serving(t, project)) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
         const def = this.s.projects.methodOf(project);
         const type = this.documentType(def, t.type_key);
         const adapter = adapterOf(t.format);
@@ -3432,7 +3511,7 @@ export class DocumentService {
       throw new PosError('VALIDATION', p.templateVersion ? `Le modèle « ${t.name} » n’a pas de version publiée ${p.templateVersion}.` : `Le modèle « ${t.name} » n’a aucune version publiée.`);
     }
     const project = this.s.projects.get(p.projectId);
-    if (project.methodKey !== t.method_key) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
+    if (!this.serving(t, project)) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
     const def = this.s.projects.methodOf(project);
     const type = this.documentType(def, t.type_key);
 
