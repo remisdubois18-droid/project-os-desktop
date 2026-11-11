@@ -67,7 +67,7 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
     }
   };
   const flat = toFlat(rule.when);
-  const setFlat = (next: FlatRule) => patch({ when: fromFlat(next) });
+  const setFlat = (next: FlatRule) => patch({ when: fromFlat(next, def) });
   const setRow = (i: number, row: FlatCondition) => flat && setFlat({ ...flat, conditions: flat.conditions.map((c, k) => (k === i ? row : c)) });
 
   const questions = questionChoices(def);
@@ -183,7 +183,7 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
               </select>
             </label>
           )}
-          <Button size="sm" aria-label={`Ajouter une condition ${suffix}`} onClick={() => setFlat({ ...flat, conditions: [...flat.conditions, newFlatCondition(def)] })}>
+          <Button size="sm" aria-label={`Ajouter une condition ${suffix}`} onClick={() => { const next = newFlatCondition(def); if (next) setFlat({ ...flat, conditions: [...flat.conditions, next] }); }}>
             Ajouter une condition
           </Button>
         </div>
