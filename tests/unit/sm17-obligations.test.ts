@@ -199,3 +199,20 @@ describe('SM-17 — mesure (bornes du plan : 1 000 documents)', () => {
     expect(ms).toBeLessThan(100);
   });
 });
+
+describe('g33 (D-195, revue) — éléments encore en cours parmi les porteurs', () => {
+  const pv = (items: Souple[]) => deliverableStatuses(MODEL, items).find((x) => x.obligation.deliverable.id === 'doc_pv')!;
+  it('un porteur « Abandonné » n’est pas en cours : l’écran peut proposer de recréer le document', () => {
+    const a = item({ state: 'abandonne' });
+    const st = pv([a]);
+    expect(st.carrierIds).toEqual([a.id]);
+    expect(st.openCarrierIds).toEqual([]);
+  });
+  it('témoin : un porteur à produire ou en rédaction est en cours ; un porteur réussi aussi (il fournit)', () => {
+    const t = item({ state: 'a_produire' });
+    const r = item({ state: 'en_redaction' });
+    const a = item({ state: 'abandonne' });
+    expect(pv([t, a, r]).openCarrierIds).toEqual([t.id, r.id]);
+  });
+});
+
