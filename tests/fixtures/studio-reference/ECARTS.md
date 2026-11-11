@@ -13,3 +13,9 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 
 | Date | Fichier | Empreinte | Lot | Raison |
 |---|---|---|---|---|
+| 2026-11-11 | pret.cinq_temps@2.0.0.json | sha256:b9425ad7b99d | SM-31/SM-32 | Nouvelle version fournie 2.0.0 (méthodes de référence), ajoutée à côté de la 1.0.0 dont la référence ne change pas. |
+| 2026-11-11 | pret.cycle_v@2.0.0.json | sha256:65db9301fe08 | SM-31/SM-32 | Nouvelle version fournie 2.0.0 (méthodes de référence), ajoutée à côté de la 1.0.0 dont la référence ne change pas. |
+| 2026-11-11 | pret.etapes@2.0.0.json | sha256:1222fd02c55f | SM-31/SM-32 | Nouvelle version fournie 2.0.0 (méthodes de référence), ajoutée à côté de la 1.0.0 dont la référence ne change pas. |
+| 2026-11-11 | pret.flux@2.0.0.json | sha256:6fba5e79cfbb | SM-31/SM-32 | Nouvelle version fournie 2.0.0 (méthodes de référence), ajoutée à côté de la 1.0.0 dont la référence ne change pas. |
+| 2026-11-11 | pret.iterations_courtes@2.0.0.json | sha256:fafb9ffbb472 | SM-31/SM-32 | Nouvelle version fournie 2.0.0 (méthodes de référence), ajoutée à côté de la 1.0.0 dont la référence ne change pas. |
+| 2026-11-11 | pret.services@2.0.0.json | sha256:a6ce255524d6 | SM-31/SM-32 | Nouvelle version fournie 2.0.0 (méthodes de référence), ajoutée à côté de la 1.0.0 dont la référence ne change pas. |
