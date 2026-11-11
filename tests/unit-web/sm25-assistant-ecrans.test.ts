@@ -15,7 +15,10 @@ const textes = (code: string): string[] => {
 
 describe('SM-25 (5) — les parcours actuels restent accessibles', () => {
   it('l’assistant actuel est derrière « Préciser davantage » et garde son titre et son code', () => {
-    expect(pages + wizard).toContain('Préciser davantage');
+    // Le bouton est dans l’assistant à 7 pages (pas seulement dans un commentaire) et le montage ouvre l’assistant actuel.
+    expect(pages).toMatch(/>\s*Préciser davantage\s*</);
+    expect(wizard).toContain('onDetail={setDetailed}');
+    expect(wizard).toContain('<DetailedWizard');
     expect(wizard).toContain('createGuidedMethod');
     expect(wizard).toContain('Créer le brouillon');
     expect(wizard).toContain('title="Créer ma méthode"');
