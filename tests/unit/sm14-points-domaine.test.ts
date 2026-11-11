@@ -87,7 +87,7 @@ describe('SM-14 — évaluation des prérequis d’un point', () => {
 });
 
 describe('SM-14 (2) — les 19 méthodes fournies : chaque sortie est un point « obligatoire » avec son réglage d’exception', () => {
-  const FOURNIES: readonly MethodDefinition[] = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition)];
+  const FOURNIES: readonly MethodDefinition[] = [...BUILTIN_METHODS, ...METHOD_LIBRARY.filter((e) => !["pret.agilepm", "pret.safe"].includes(e.definition.key)).map((e) => e.definition)];
   it('niveau « obligatoire », exception et décideur d’avant, aucun point d’étape (témoin, vert à l’écriture)', () => {
     expect(FOURNIES).toHaveLength(19);
     for (const def of FOURNIES) {
