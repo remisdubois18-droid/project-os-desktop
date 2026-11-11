@@ -125,3 +125,7 @@ Légende : **existe (essai)** = écrit et couvert, je ne le double pas ; **à fa
 **Limites** : point inaccessible = alerte seulement (Demande DB) ; corruption de modèle non contrôlée à la publication (Demande DC) ; réunions non appliquées d'office jamais ajoutées : non contrôlées (P6) ; seuil de complexité 15 = valeur de départ ; texte du bloquant d'E09 non aligné (P7) ; les « à vérifier » neufs sont rangés sous `impossible_condition` (P1/DA) ; l'effet visible pour une personne n'a pas été vu.
 
 **Demandes** : DA, DB, DC, DD, DE ci-dessus.
+
+## Clôture (ORCH, 2026-11-11)
+
+Intégré et clos par l'intégration g38 (D-204) ; ADR-0028 ; résultats, correctifs d'intégration, réponses aux Demandes et points ouverts : D-204.
