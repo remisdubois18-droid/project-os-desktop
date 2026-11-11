@@ -119,8 +119,10 @@ describe('SM-14 (4) — un document obligatoire ne se demande pas à un point «
     expect(hit).toHaveLength(1);
     expect(hit[0]!.message).not.toMatch(/pt_|doc_/);
     expect(hit[0]!.path).toBe('deliverables[0].point');
-    // Document facultatif sur un point « pour information » : permis.
+    // Document facultatif sur un point « pour information » : permis tant qu'aucune règle de la méthode ne peut le rendre obligatoire
+    // (SM-24, TARGET §6 : la règle de l'essai qui le rend obligatoire est retirée pour ce témoin).
     def.deliverables[0].obligation = 'optional';
+    def.conditionalRules = [];
     expect(validateMethodDefinition(def).issues).toEqual([]);
   });
 });
