@@ -208,7 +208,7 @@ describe('g33 (D-195, revue) — éléments encore en cours parmi les porteurs',
     expect(st.carrierIds).toEqual([a.id]);
     expect(st.openCarrierIds).toEqual([]);
   });
-  it('témoin : un porteur à produire ou en rédaction est en cours ; un porteur réussi aussi (il fournit)', () => {
+  it('témoin : un porteur à produire ou en rédaction est en cours', () => {
     const t = item({ state: 'a_produire' });
     const r = item({ state: 'en_redaction' });
     const a = item({ state: 'abandonne' });
