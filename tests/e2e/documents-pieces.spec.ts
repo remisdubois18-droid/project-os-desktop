@@ -42,7 +42,7 @@ test('message .eml importé comme pièce : « Aperçu du texte » de la version 
   await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('.documents-preview')).toContainText('Objet : Compte rendu du comité');
-  await expect(dialog.locator('.documents-preview')).toContainText('Le comité a validé la phase 2.');
+  await expect(dialog.locator('.documents-preview')).toContainText('Le comité a validé l’étape 2.');
   await expect(dialog.locator('.documents-preview')).toContainText('Pièces jointes (jamais ouvertes) : compte-rendu.pdf');
   await dialog.getByRole('button', { name: 'Fermer' }).last().click();
 

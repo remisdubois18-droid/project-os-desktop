@@ -45,10 +45,10 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
-  await page.getByRole('tab', { name: 'Phases' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   await page.getByLabel('Libellé du nouveau rôle de projet').fill('Sponsor');
   await page.getByRole('button', { name: 'Ajouter le rôle' }).click();
-  await page.getByLabel('Rôle décideur du jalon de la phase 1').selectOption({ label: 'Sponsor' });
+  await page.getByLabel('Rôle décideur du jalon de l’étape 1').selectOption({ label: 'Sponsor' });
   // Champ « personne » du Studio (valeur par défaut du « Responsable » d'une action) : saisie simple, aucune liste.
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await page.getByRole('button', { name: /^Action/ }).click();
@@ -123,7 +123,7 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
 
   // Rôle de projet : un nom de compte relie le rôle au compte ; un nom libre ne relie rien ; un rôle déjà attribué au même
   // nom sans compte se relie au compte (bouton « Enregistrer » actif).
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   const roles = page.locator('[data-phases="roles"]');
   await page.getByLabel('Personne du rôle « Sponsor »').fill('Carla');
   await roles.locator('tr[data-role="sponsor"]').getByRole('button', { name: 'Enregistrer' }).click();
@@ -137,7 +137,7 @@ test('champ « personne » : comptes de l’équipe proposés, saisie libre gard
   expect(overview.roles.find((r) => r.key === 'sponsor')).toMatchObject({ person: 'Sophie', accountId: null });
   await api(page, 'phases.assignRole', { projectId: travaux.id, roleKey: 'sponsor', person: 'Bruno' });
   await page.getByRole('tab', { name: 'Tableau de bord' }).click();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await expect(page.getByLabel('Personne du rôle « Sponsor »')).toHaveValue('Bruno');
   await roles.locator('tr[data-role="sponsor"]').getByRole('button', { name: 'Enregistrer' }).click();
   await expect.poll(async () => (await api<typeof overview>(page, 'phases.overview', { projectId: travaux.id })).roles.find((r) => r.key === 'sponsor')?.accountId).toBeTruthy();

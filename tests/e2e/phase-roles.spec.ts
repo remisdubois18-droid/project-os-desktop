@@ -20,7 +20,7 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
-  await page.getByRole('tab', { name: 'Phases' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   await page.getByLabel('Libellé du nouveau rôle de projet').fill('Chef de projet');
   await page.getByRole('button', { name: 'Ajouter le rôle' }).click();
   await page.getByLabel('Libellé du nouveau rôle de projet').fill('Sponsor');
@@ -28,8 +28,8 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
   // Rôle jamais cité : signalé par la simulation, sans bloquer.
   // D-168 : avec des points à vérifier, seule la phrase de comptage parle (0 bloquant).
   await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/0 bloquant, \d+ à vérifier/);
-  await page.getByLabel('Rôle pilote de la phase 1').selectOption({ label: 'Chef de projet' });
-  await page.getByLabel('Rôle décideur du jalon de la phase 1').selectOption({ label: 'Sponsor' });
+  await page.getByLabel('Rôle pilote de l’étape 1').selectOption({ label: 'Chef de projet' });
+  await page.getByLabel('Rôle décideur du jalon de l’étape 1').selectOption({ label: 'Sponsor' });
   await expect(page.getByRole('button', { name: 'Retirer le rôle Sponsor' })).toBeDisabled();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
@@ -44,7 +44,7 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet à rôles');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   const roles = page.locator('[data-phases="roles"]');
   await expect(roles).toContainText('ils ne donnent ni ne retirent aucun droit');
   await expect(roles.locator('tr[data-role="sponsor"]')).toContainText('décide le jalon de');

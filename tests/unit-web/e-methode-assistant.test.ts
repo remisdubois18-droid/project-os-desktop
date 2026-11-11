@@ -87,7 +87,7 @@ describe('« Suivant » désactivé avec la raison', () => {
     expect(flow.pageProblem(answers({ name: ' ' }), { page: 'nom', sub: 0 })).toBe('Donnez un nom à votre méthode.');
     expect(flow.pageProblem(answers({ genres: [] }), { page: 'genres', sub: 0 })).toBe('Choisissez au moins une chose à suivre.');
     expect(flow.pageProblem(answers({ genres: ['autre'], otherNames: [''] }), { page: 'genres', sub: 0 })).toBe('Un des noms de « autre chose » est vide.');
-    expect(flow.pageProblem(answers({ kinds: { action: { stages: { kind: 'custom', ordered: true, stages: [{ name: 'A', kind: 'todo' }] } } } }), { page: 'etapes', sub: 0 })).toBe('Écrivez au moins deux étapes.');
+    expect(flow.pageProblem(answers({ kinds: { action: { stages: { kind: 'custom', ordered: true, stages: [{ name: 'A', kind: 'todo' }] } } } }), { page: 'etapes', sub: 0 })).toBe('Écrivez au moins deux statuts.');
     expect(flow.pageProblem(answers({ kinds: { action: { extra: [{ name: ' ', kind: 'text', required: false, choices: [] }] } } }), { page: 'infos', sub: 0 })).toBe('Une information de « Action » n’a pas de nom.');
     expect(flow.pageProblem(answers({ genres: ['document'], documentNames: ['Rapport', ' '] }), { page: 'documents', sub: 0 })).toBe('Un nom de document est vide.');
     expect(flow.pageProblem(answers({ views: [] }), { page: 'vues', sub: 0 })).toBe('Choisissez au moins une façon de voir vos actions.');
@@ -139,7 +139,7 @@ describe('pages rendues (rendu statique)', () => {
   it('page 3 : étapes fixes ou tableau libre ; le tableau libre dit sa remarque unique', () => {
     const fixed = plain(render(answers(), 'etapes'));
     expect(fixed).toContain('Comment avancent vos actions ?');
-    expect(fixed).toContain('Des étapes fixes');
+    expect(fixed).toContain('Des statuts fixes');
     expect(fixed).toContain('Un tableau libre : je crée mes colonnes dans chaque projet');
     expect(fixed).toContain('Suivi avec blocage et abandon');
     expect(fixed).not.toContain(FREE_BOARD_MESSAGE);
@@ -150,7 +150,7 @@ describe('pages rendues (rendu statique)', () => {
   });
   it('page 3 : étapes écrites, avec les quatre sortes d’étape', () => {
     const html = plain(render(answers({ kinds: { action: { stages: { kind: 'custom', ordered: true, stages: [{ name: 'Idée', kind: 'todo' }, { name: 'Fini', kind: 'done' }] } } } }), 'etapes'));
-    for (const label of ['Pas commencée', 'En cours', 'Bloquée', 'Terminée', 'Abandonnée', 'Dans l’ordre', 'Librement', 'Ajouter une étape']) expect(html).toContain(label);
+    for (const label of ['Pas commencée', 'En cours', 'Bloquée', 'Terminée', 'Abandonnée', 'Dans l’ordre', 'Librement', 'Ajouter un statut']) expect(html).toContain(label);
   });
   it('page 4 : les informations du genre ; un tableau libre ne propose ni Échéance ni Début ; « obligatoire » absent pour un document', () => {
     const html = plain(render(answers(), 'infos'));

@@ -18,7 +18,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Intégré le 2026-10-25 (REP-20261025-POINT-0534) ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) ; **limite** : entre deux PC, aucun choix n’est proposé et les deux PC peuvent garder des versions différentes du brouillon |
 | Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour à la galerie des méthodes) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
 
-> **Mots.** Les écrans de « Méthodes » (l’assistant, l’essai, la publication **et l’éditeur habituel**) disent « étapes »,
+> **Mots.** Les écrans de « Méthodes » (l’assistant, l’essai, la publication **et l’éditeur habituel**) disent « étape » (pour une grande étape de la méthode), « statut » (pour l’état d’une carte),
 > « éléments », « nom court », « usage », « exception justifiée », « code de contrôle » et « valeur 1 », « valeur 2 » (au lieu
 > de « workflow », « objet », « clé technique », « trait », « dérogation », « empreinte » et « opérande »). Les raisons de
 > refus d’un passage rendues par le moteur partagé, les écrans des packs d’éléments, la fiche d’un élément, l’historique et les
@@ -29,7 +29,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 > employés, leur statut et leurs limites sont dans [le glossaire des méthodes](../ergonomie/GLOSSAIRE_METHODES.md).
 
 Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
-formulaires, états et transitions, phases, vues, tableau de bord et modules. Le **Studio** permet de la modifier
+formulaires, états et transitions, étapes, vues, tableau de bord et modules. Le **Studio** permet de la modifier
 **sans programmer**.
 
 ## La galerie des méthodes
@@ -109,9 +109,9 @@ grisé, avec la raison écrite dessous, tant que la page n’est pas complète.
    seul le nom court de la méthode (il ne vous le demande jamais) et la version 1.0.0.
 2. **Ce que vous suivez** : des actions, des décisions, des risques, des documents, des réunions, « autre chose » (jusqu’à
    trois noms). Les risques reprennent l’exemple du module Risques : ses valeurs sont **à relire** avant de vous en servir.
-3. **Les étapes** : « Des étapes fixes » (l’un des cinq modèles, ou « Écrire mes étapes » : pas commencée, en cours,
-   bloquée, terminée, abandonnée, « dans l’ordre » ou « librement ») ou « Un tableau libre : je crée mes colonnes dans
-   chaque projet ». Les autres choses que vous suivez reçoivent des étapes proposées, que **Changer** remplace.
+3. **Les statuts** : « Des statuts fixes » (l’un des cinq modèles, ou « Écrire mes statuts » : pas commencé, en cours,
+   bloqué, terminé, abandonné, « dans l’ordre » ou « librement ») ou « Un tableau libre : je crée mes colonnes dans
+   chaque projet ». Les autres choses que vous suivez reçoivent des statuts proposés, que **Changer** remplace.
 4. **Les informations** : pour chaque sorte d’élément, description, responsable, échéance, début, priorité (cases) et
    **Ajouter une information** (texte, nombre, date, oui ou non, liste de choix, personne, lien ; « obligatoire », sauf pour
    un document, dont l’ajout ne demande aucune valeur). Une décision a toujours un décideur et une date de décision ; une
@@ -127,7 +127,7 @@ l’assistant a préparé s’y modifie, onglet par onglet, et un brouillon reto
 un autre. **Il n’y a pas de retour de l’éditeur vers les questions** : pour refaire l’assistant, archivez le brouillon et
 recommencez.
 
-**Un tableau libre créé par l’assistant** n’a ni étapes, ni échéance, ni début : une carte sans étapes ne peut pas être terminée, elle serait
+**Un tableau libre créé par l’assistant** n’a ni statuts, ni échéance, ni début : une carte sans statuts ne peut pas être terminée, elle serait
 « en retard » pour toujours si elle avait une échéance. Le tableau de bord ne compte donc ni cartes terminées ni cartes en
 retard pour ce tableau, et le calendrier, le planning et le « modèle d’exemple » de tableau de suivi des documents ne lui
 sont pas proposés. Vous pouvez ajouter une échéance en mode expert, en sachant l’effet sur les retards.
@@ -137,7 +137,7 @@ Le « Tableau libre » **fourni avec le logiciel** (version 1.2.0) est une autre
 tableau avec dates et responsable » dans le guide des projets).
 
 **Ce que l’assistant ne règle pas** (mode expert) : les liens entre éléments (le champ « référence à un élément »), les
-phases et jalons, les rôles de projet, les contrôles de cohérence, les formules, le budget et la charge, les éléments de
+étapes et jalons, les rôles de projet, les contrôles de cohérence, les formules, le budget et la charge, les éléments de
 départ, le tableau de bord composé (sauf pour le tableau libre). Il ne pose aucune limite de cartes (réglage du projet).
 La création écrit **une seule** opération (**créer le brouillon** avec sa définition), que le Journal garde comme pour un
 brouillon fait à la main. Si deux postes créent en même temps une méthode du même nom avant de se synchroniser, le point garde
@@ -155,7 +155,7 @@ coordinateur).
 utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itérations courtes**, **Kanban : flux continu**,
 **Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Management de projet (inspirée du
 PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
-budget, charge, phases et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
+budget, charge, étapes et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
 d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée) et partagé avec les autres postes en équipe. Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
 
 **Méthodes de référence dans la galerie** (SM-12). Six de ces méthodes ont d’office une carte dans « Fournies avec Project
@@ -186,7 +186,7 @@ pas être créé (droit manquant, valeur refusée) est signalé avec sa raison, 
 **Réessayer les éléments en échec** le recrée. Une méthode sans éléments de départ garde un assistant en deux étapes.
 
 Au Studio, onglet **Modules**, section **Éléments de départ** : **Type du nouvel élément de départ**, **Titre du nouvel élément
-de départ** et **Ajouter l’élément de départ** ; pour chacun, la phase, le type de réunion, des valeurs d’exemple et
+de départ** et **Ajouter l’élément de départ** ; pour chacun, l’étape, le type de réunion, des valeurs d’exemple et
 **Proposé coché à la création d’un projet**. Un élément de départ ne nomme aucune personne et ne fixe aucune date. Leurs
 problèmes empêchent la publication de la méthode ; une méthode importée qui en contient est ajoutée avec un avertissement. Un
 élément ou une propriété venus d’une version plus récente du logiciel sont conservés tels quels et ignorés.
@@ -232,31 +232,34 @@ ramène à l’étape de la frise.
   rappelle que les projets qui suivent une version publiée ne changent pas. Juste après, **Annuler le retrait** remet l’étape à sa
   place.
 
-Une étape neuve ou dupliquée (ajoutée par la frise ou par l’onglet « Phases ») ne reprend **jamais** la clé interne d’une étape d’une
+Une étape neuve ou dupliquée (ajoutée par la frise ou par l’onglet « Étapes ») ne reprend **jamais** la clé interne d’une étape d’une
 version antérieure de la méthode ni de la méthode dont elle est la copie, ni celle d’une étape retirée pendant votre session, ni une
 clé que le brouillon cite encore : un projet qui suit une ancienne version garde ainsi le sens de ses étapes. Si la clé d’une étape
 retirée a été reprise entre-temps, **Annuler le retrait** la remet quand même, sous une clé neuve, et le dit (ce qui la citait avant
 ne lui est plus rattaché). La clé de la méthode ne se montre que dans les réglages détaillés ; les problèmes de la méthode, eux, sont toujours listés en français en haut de l’éditeur, sans chemin technique (certains messages du noyau citent encore une clé interne ; voir « Vérifier et publier »). « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
 
 Sans le droit d’écrire un brouillon, la frise et le panneau se lisent seulement : aucun bouton d’édition. Les neuf onglets d’avant
-(Général, Champs du projet, Types d’éléments, Étapes, Vues, Tableau de bord, Phases, Modules, Simulation) sont rangés sous
-**Plus d’options**, puis **Réglages détaillés**, avec les mêmes noms et le même contenu. L’onglet « Phases » y règle toujours
-les prérequis des jalons ; le bouton « Ouvrir les réglages de l’étape » y mène directement. Les mots « étape » (frise) et « phase »
-(onglet) désignent la même chose ; leur unification est prévue plus tard. Aucune capture nouvelle n’accompagne cette section.
+(Général, Champs du projet, Types d’éléments, Statuts, Vues, Tableau de bord, Étapes, Modules, Simulation) sont rangés sous
+**Plus d’options**, puis **Réglages détaillés**, avec les mêmes noms et le même contenu. L’onglet « Étapes » y règle toujours
+les prérequis des jalons ; le bouton « Ouvrir les réglages de l’étape » y mène directement. Un seul mot par chose : une **étape**
+est une grande étape de la méthode (la frise, l’onglet « Étapes », le jalon) ; un **statut** est l’état d’une carte ou d’un élément
+(l’onglet « Statuts » en règle la liste). Déplacer une carte dans un tableau ne change jamais son statut ni l’étape du projet.
+Aucune capture nouvelle n’accompagne cette section ; les captures plus anciennes montrent encore l’ancien mot « Étapes »
+(`CAPTURES_A_RELIRE.md`).
 
-## États et transitions (étapes)
+## États et transitions (statuts)
 
-Onglet **Étapes** : ajoutez des états (avec leur catégorie : à faire, en cours, terminé…), réordonnez-les, ajoutez
+Onglet **Statuts** : ajoutez des états (avec leur catégorie : à faire, en cours, terminé…), réordonnez-les, ajoutez
 des transitions (**Depuis**, **Vers**) et, si besoin, des **conditions** (par exemple « Responsable est renseigné »).
 Une transition peut exiger un commentaire ou autoriser une exception justifiée, et peut être **limitée à certains types**
-quand plusieurs types partagent les mêmes étapes.
+quand plusieurs types partagent les mêmes statuts.
 
 ![Transition conditionnée](images/studio-03-transition.webp)
 
-De nouvelles étapes peuvent partir d’un **modèle de départ** (par exemple « Rédaction et relecture ») : il est **copié**
+De nouveaux statuts peuvent partir d’un **modèle de départ** (par exemple « Rédaction et relecture ») : il est **copié**
 dans la méthode puis librement modifiable. Ces modèles sont des propositions, pas des règles validées.
 
-![Modèle d’étapes copié](images/ec37-01-modele-copie.webp)
+![Modèle de statuts copié](images/ec37-01-modele-copie.webp)
 
 ### Conditions sur les éléments liés
 
@@ -302,14 +305,14 @@ Rose) ou « Aucune » ; le nom est toujours écrit à côté de l’échantillon
 connaît pas s’affiche « Couleur personnalisée ».
 
 Poser un point ou une couleur n’oblige à rien : une méthode qui n’en a aucun garde sa forme d’avant, et les projets existants ne
-changent pas. La décision des points, côté projet, est décrite au chapitre 5 (Phases et jalons).
+changent pas. La décision des points, côté projet, est décrite au chapitre 5 (Étapes et jalons).
 
 ## Vues et tableau de bord
 
 Onglet **Vues** : ajoutez des vues (liste, Kanban, planning, calendrier), choisissez les types et les colonnes. Quand une
-vue Kanban n’affiche que des types sans étapes, une remarque rappelle que c’est un **tableau libre** : la méthode ne fixe
-pas d’étapes pour ces cartes. Dans tous les projets, les colonnes du tableau sont à la personne qui l’utilise, et déplacer une
-carte ne change jamais son étape ni ne la termine.
+vue Kanban n’affiche que des types sans statuts, une remarque rappelle que c’est un **tableau libre** : la méthode ne fixe
+pas de statuts pour ces cartes. Dans tous les projets, les colonnes du tableau sont à la personne qui l’utilise, et déplacer une
+carte ne change jamais son statut ni ne la termine.
 Onglet **Tableau de bord** : **Composer le tableau de bord** (encarts à ajouter, retirer, ordonner ; liste d’une vue
 filtrée par état).
 
@@ -359,11 +362,11 @@ est compté).
 
 L’essai joue **les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes
 libres** : un essai automatique rejoue le même scénario dans l’essai et dans le vrai moteur, sur quatre méthodes. **Il ne montre
-pas** : les phases et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (dites « non
+pas** : les étapes et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (dites « non
 essayées »), les droits, les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
 simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par étape pour montrer les passages, alors que dans un vrai
-projet les colonnes sont libres et ne changent jamais l’étape). Les raisons de refus d’un passage
-sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « étapes »). L’onglet
+projet les colonnes sont libres et ne changent jamais le statut). Les raisons de refus d’un passage
+sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « statuts »). L’onglet
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
 
 ## Publier et versionner
@@ -507,9 +510,9 @@ nouveaux projets, ou ceux que vous migrez.
 
 ![Aperçu de l’import d’un pack](images/studio-08-apercu-import.webp)
 
-- **Packs d’éléments** (menu **Packs d’éléments**) : partagez seulement des étapes ou des formulaires. **Créer un
+- **Packs d’éléments** (menu **Packs d’éléments**) : partagez seulement des statuts ou des formulaires. **Créer un
   pack…** depuis une méthode, **Exporter…**, puis **Importer un pack…** ailleurs ; au Studio, « Insérer un formulaire
-  (ou des étapes) depuis un pack d’éléments » montre ce que fera l’insertion avant de l’appliquer.
+  (ou des statuts) depuis un pack d’éléments » montre ce que fera l’insertion avant de l’appliquer.
 
 ![Insertion d’un formulaire depuis un pack](images/packs-03-insertion-formulaire.webp)
 
@@ -533,7 +536,7 @@ Un projet peut passer à une **copie** de sa méthode faite dans l’espace (par
 retouchée pour votre organisation). Dans **Fiche projet**, la section **Changer pour une copie de cette méthode** liste
 les copies qui en descendent, même par copies successives ; **Examiner le passage à « … »** montre le même impact
 qu’une migration, puis **Passer à « … »** l’applique. Les éléments, leurs valeurs et leur historique sont gardés ;
-l’historique des migrations nomme les deux méthodes. **Annuler la migration** rend la méthode, la version et la phase
+l’historique des migrations nomme les deux méthodes. **Annuler la migration** rend la méthode, la version et l’étape
 d’origine tant que rien n’a changé. Si vous aviez personnalisé le tableau de bord de la méthode d’origine et
 qu’aucun projet n’utilise encore la copie, votre disposition est reprise pour la copie (l’examen l’annonce ; vos projets de
 la méthode d’origine gardent la leur) et un bandeau invite à la revoir ; une annulation du passage ne la retire pas

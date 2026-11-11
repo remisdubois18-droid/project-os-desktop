@@ -346,10 +346,10 @@ test('studio-accessibilite : relevé clavier, focus, contraste, zoom 200 % et pe
       },
     },
     {
-      nom: 'Studio — éditeur, onglet « Phases » (étapes et jalons)',
+      nom: 'Studio — éditeur, onglet « Étapes » (étapes et jalons)',
       ouvrir: async () => {
         await ouvrirReglagesDetailles(page); // SM-09 : onglets sous « Réglages détaillés » (SM-12, passage accordé)
-        await page.getByRole('tab', { name: 'Phases' }).click();
+        await page.getByRole('tab', { name: 'Étapes' }).click();
       },
     },
     {

@@ -116,7 +116,7 @@ describe('refus en français, rien d’écrit (b)', () => {
   it('type à étapes : refusé avec la phrase de la méthode', async () => {
     const { app, f1 } = await setup();
     const e = await rejected(setDone(app, f1.id, true), 'VALIDATION');
-    expect(e.message).toBe('Cette carte suit les étapes de la méthode : elle se termine en changeant d’étape.');
+    expect(e.message).toBe('Cette carte suit les statuts de la méthode : elle se termine en changeant de statut.');
     expect(rowsOf(app)).toEqual([]);
   });
   it('type sans vue Kanban dans la méthode : refusé (une marque n’existe que sur un tableau)', async () => {

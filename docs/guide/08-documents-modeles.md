@@ -19,7 +19,7 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Règle des exports de Documents (modèle, vue, PDF, XML de projet) — décision R-41 | `STATUS.md`, UC-23 et UC-25 (MC17-L-2 levé) : jamais dans le dossier de l’espace ; un fichier existant n’est remplacé qu’après confirmation ; dossier de destination absent refusé |
 
 > Les méthodes fournies ont un type « Document » depuis leurs versions **1.6.0** (méthode simple), **1.3.0** (méthode par
-> phases) et **1.1.0** (méthode vierge) : un projet créé avec ces versions a l’onglet **Documents**, sans rien configurer.
+> étapes) et **1.1.0** (méthode vierge) : un projet créé avec ces versions a l’onglet **Documents**, sans rien configurer.
 > Un projet créé **avant** garde sa version, ses données et l’absence de cet onglet jusqu’à ce que vous examiniez puis
 > confirmiez la migration dans **Fiche projet**, **Version de la méthode** (« Examiner la migration vers 1.6.0 ») : rien
 > n’est migré tout seul, et la migration n’enlève aucune donnée du projet.

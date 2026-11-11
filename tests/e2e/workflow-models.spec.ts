@@ -22,13 +22,13 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
 
   // Modèle de départ : « Simple » par défaut ; le modèle choisi est décrit.
-  await page.getByRole('tab', { name: 'Étapes' }).click();
+  await page.getByRole('tab', { name: 'Statuts' }).click();
   const model = page.getByLabel('Modèle de départ');
   await expect(model).toHaveValue('simple');
   await model.selectOption({ label: 'Rédaction et relecture' });
   await expect(page.locator('#studio-new-workflow-model-hint')).toContainText('l’abandon demande un commentaire. Copié dans la méthode, puis librement modifiable.');
-  await page.getByLabel('Nouvelles étapes').fill('Relecture des livrables');
-  await page.getByRole('button', { name: 'Ajouter ces étapes' }).click();
+  await page.getByLabel('Nouveaux statuts').fill('Relecture des livrables');
+  await page.getByRole('button', { name: 'Ajouter ces statuts' }).click();
   const editor = page.getByRole('region', { name: 'Étapes Relecture des livrables' });
   await expect(editor.getByLabel('Libellé de l’état 1')).toHaveValue('Brouillon');
   await expect(editor.getByLabel('Libellé de l’état 5')).toHaveValue('Abandonné');
@@ -40,10 +40,10 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
 
   // Seconde copie du même modèle : indépendante de la première (libellé d'origine, clé distincte).
   await page.getByLabel('Modèle de départ').selectOption({ label: 'Rédaction et relecture' });
-  await page.getByLabel('Nouvelles étapes').fill('Relecture des notes');
-  await page.getByRole('button', { name: 'Ajouter ces étapes' }).click();
+  await page.getByLabel('Nouveaux statuts').fill('Relecture des notes');
+  await page.getByRole('button', { name: 'Ajouter ces statuts' }).click();
   await expect(page.getByRole('region', { name: 'Étapes Relecture des notes' }).getByLabel('Libellé de l’état 1')).toHaveValue('Brouillon');
-  await page.getByRole('navigation', { name: 'Étapes' }).getByRole('button', { name: 'Relecture des livrables' }).click();
+  await page.getByRole('navigation', { name: 'Statuts' }).getByRole('button', { name: 'Relecture des livrables' }).click();
   await expect(editor.getByLabel('Libellé de l’état 1')).toHaveValue('Premier jet');
 
   // Appliquer la copie modifiée au type « Action », enregistrer et publier.

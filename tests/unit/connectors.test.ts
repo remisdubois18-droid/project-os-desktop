@@ -318,7 +318,7 @@ describe('agenda ICS (RFC 5545)', () => {
         'DTEND;VALUE=DATE:20261016',
         `SUMMARY:${a.ref} — Livrer\\, vite \\; bien`,
         'DTSTAMP:20260927T100000Z',
-        'SUMMARY:Jalon : fin de la phase « Cadrage »',
+        'SUMMARY:Jalon : fin de l’étape « Cadrage »',
       ]),
     );
 

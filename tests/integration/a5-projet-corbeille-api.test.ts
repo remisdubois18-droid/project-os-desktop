@@ -205,7 +205,7 @@ describe('réunions et phases (c)', () => {
       ['phases.plan', () => app.call('phases.plan', { projectId: ph.id, phaseKey, plannedEnd: '2026-12-01' })],
       ['phases.assignRole', () => app.call('phases.assignRole', { projectId: ph.id, roleKey: 'sponsor', person: 'Alex' })],
       ['phases.decide', () => app.call('phases.decide', { projectId: ph.id, rev: delP.rev, phaseKey, kind: 'approved', comment: 'ok' } as never)],
-      ['projects.close (phases)', () => app.call('projects.close', { id: ph.id, rev: delP.rev, kind: 'approved', comment: 'Fini' })],
+      ['projects.close (étapes)', () => app.call('projects.close', { id: ph.id, rev: delP.rev, kind: 'approved', comment: 'Fini' })],
     ];
     void delM;
     for (const [name, run] of cases) {

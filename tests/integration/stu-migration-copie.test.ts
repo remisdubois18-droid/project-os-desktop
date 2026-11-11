@@ -145,7 +145,7 @@ describe('stu-T4 : changement de méthode vers une copie', () => {
     const project = await app.call('projects.create', { name: 'Chantier', methodKey: 'builtin.phases' });
     const phasesOf = async () => (await app.call('phases.overview', { projectId: project.id })).phases.map((ph) => [ph.key, ph.status]);
     const before = await phasesOf();
-    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.phases', version: '1.0.0' }, key: 'user.phases', name: 'Phases maison' });
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.phases', version: '1.0.0' }, key: 'user.phases', name: 'Étapes maison' });
     const def = structuredClone(draft.definition) as MethodDefinition;
     def.phases = [{ key: 'preambule', label: 'Préambule' }, ...def.phases];
     await app.call('methods.updateDraft', { key: 'user.phases', version: draft.version, definition: def });

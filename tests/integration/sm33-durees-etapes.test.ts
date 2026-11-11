@@ -52,7 +52,7 @@ describe('SM-33 critères (1) et (5) : sans unité, jours du calendrier, comme a
     const id = await projectOn('test.v1', undefined);
     const o = await app.call('phases.overview', { projectId: id });
     const start = await entered(id);
-    expect(o.phases[0]).toMatchObject({ suggestedEnd: addDays(start, 20), suggestionBasis: `20 jours après l’entrée dans la phase (${formatDateFr(start)})` });
+    expect(o.phases[0]).toMatchObject({ suggestedEnd: addDays(start, 20), suggestionBasis: `20 jours après l’entrée dans l’étape (${formatDateFr(start)})` });
     expect(o.phases[1]).toMatchObject({ suggestedEnd: addDays(addDays(start, 20), 10) });
   });
   it('un durationUnit « calendar » écrit : même résultat', async () => {
@@ -69,7 +69,7 @@ describe('SM-33 critère (2) : jours de travail, calendrier de l’équipe', () 
     const cal = await calendarOf(null);
     const first = addWorkdays(cal, start, 20);
     const o = await app.call('phases.overview', { projectId: id });
-    expect(o.phases[0]).toMatchObject({ suggestedEnd: first, suggestionBasis: `20 jours de travail après l’entrée dans la phase (${formatDateFr(start)})` });
+    expect(o.phases[0]).toMatchObject({ suggestedEnd: first, suggestionBasis: `20 jours de travail après l’entrée dans l’étape (${formatDateFr(start)})` });
     expect(first).not.toBe(addDays(start, 20));
     expect(o.phases[1]).toMatchObject({ suggestedEnd: addWorkdays(cal, first, 10), suggestionBasis: `10 jours de travail après la date suggérée du jalon précédent (${formatDateFr(first)})` });
   });

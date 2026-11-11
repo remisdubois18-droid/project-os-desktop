@@ -43,7 +43,7 @@ const row = (name: string, over: Partial<PortfolioProjectRow> = {}): PortfolioPr
   methodName: 'Méthode simple',
   methodVersion: '1.3.0',
   phase: ok({ key: 'montage', label: 'Montage', position: 1, count: 3 }),
-  nextMilestone: ok({ label: `Fin de la phase « Montage » (${name})`, date: '2026-11-01', late: false, item: null, source: 'phase' }),
+  nextMilestone: ok({ label: `Fin de l’étape « Montage » (${name})`, date: '2026-11-01', late: false, item: null, source: 'phase' }),
   progress: ok({ done: 4, counted: 10, ratio: 0.4, byType: [{ typeKey: 'action', label: 'Actions', done: 4, counted: 10 }] }),
   overdue: ok([]),
   blocked: ok([]),
@@ -89,9 +89,9 @@ describe('synthèse « Priorités par projet » en premier', () => {
     const table = html.slice(html.indexOf('data-portfolio="priorites"'));
     for (const h of ['Projet', 'Avancement', 'En retard', 'Blocages', 'Prochain jalon']) expect(table).toContain(`<th scope="col">${h}</th>`);
     // Le tableau détaillé reste, replié à la demande (« ou » du cahier : second niveau dans un repli ouvert).
-    expect(html).toContain('<summary>Détails par projet — méthode, phase, décisions, risques, budget, dépendances, activité</summary>');
+    expect(html).toContain('<summary>Détails par projet — méthode, étape, décisions, risques, budget, dépendances, activité</summary>');
     expect(html).toContain('data-portfolio="projets"');
-    for (const h of ['Méthode', 'Phase', 'Décisions attendues', 'Risques', 'Budget', 'Dernière activité']) expect(html).toContain(`<th scope="col">${h}</th>`);
+    for (const h of ['Méthode', 'Étape', 'Décisions attendues', 'Risques', 'Budget', 'Dernière activité']) expect(html).toContain(`<th scope="col">${h}</th>`);
     // La synthèse précède les détails dans le rendu.
     expect(html.indexOf('data-portfolio="priorites"')).toBeLessThan(html.indexOf('data-portfolio="projets"'));
   });
