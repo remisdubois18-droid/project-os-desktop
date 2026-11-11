@@ -82,7 +82,9 @@ Une réunion obligatoire n'est attachée qu'à une sortie d'étape (toujours « 
 
 ## Journal
 
-(Rempli au fil du lot : essais rouges, mutations, commandes, résultats.)
+- **Essais rouges d'abord** (commit « essais rouges ») : `tests/unit/sm31-methodes-reference.test.ts` et `tests/integration/sm31-export-import.test.ts`.
+  Constat avant tout code : `npx vitest run` des deux fichiers → 46 rouges, 19 verts. Raison des rouges : « `pret.x@2.0.0` : expected undefined to be defined » (la 2.0.0 n'existe pas) ;
+  les 19 verts sont les contrôles « 1.0.0 intactes » (vrais d'avance : ils protègent contre une régression, mutation notée plus bas). `npm run typecheck` : 0.
 
 ## Demandes à ORCH
 
