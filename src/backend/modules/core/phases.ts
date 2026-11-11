@@ -19,10 +19,11 @@ import type {
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
-import { interpretMethod, type PointModel } from '../../../core/domain/method-reader';
-import { deliverablesCheck, deliverableStatuses, meetingsCheck, meetingStatuses, statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
+import { interpretMethod, type MethodModel, type PointModel } from '../../../core/domain/method-reader';
+import { deliverablesCheck, deliverableStatuses, meetingsCheck, meetingStatuses, resolveRules, statusesAt, type CheckpointSelector, type RuleFieldChange, type RuleResolution, type RuleVersionChange, type UnevaluableRule } from '../../../core/domain/obligations';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import type { StepCounting } from '../../../core/domain/step-durations';
+import { logTech, type TechEvent } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
 import { readCalendarOf } from '../workcal/read';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -51,6 +52,18 @@ interface DecisionRow {
   decided_at: string;
   /** Point d'étape décidé (SM-14, `core.0015`) ; nul pour une décision de sortie ou de clôture et pour l'existant. */
   point_key: string | null;
+}
+
+/**
+ * Règles de la méthode impossibles à évaluer (SM-22, critère (J)) : une ligne au journal technique, jamais le nom de la règle, une valeur
+ * ni un titre (liste fermée du journal : code, version de la méthode, nombre). Une fois par règle et par projet, pas à chaque lecture.
+ */
+const reportedRules = new Set<string>();
+export function reportUnevaluableRules(projectId: string, ref: string, rules: readonly UnevaluableRule[], log: (e: TechEvent) => void = logTech): void {
+  const fresh = rules.filter((r) => !reportedRules.has(`${projectId}|${r.ruleId}`));
+  if (fresh.length === 0) return;
+  for (const r of fresh) reportedRules.add(`${projectId}|${r.ruleId}`);
+  log({ code: 'RULE_UNEVALUABLE', ref, count: fresh.length });
 }
 
 /** Méthode d'API de chaque changement de statut, pour la décision des écritures de service (revue P31-13). */
@@ -161,14 +174,15 @@ export class PhaseService {
    */
   private documentChecks(project: Project, items: readonly Item[], at: CheckpointSelector): CheckResult[] {
     const model = this.s.methods.model(project.methodKey, project.methodVersion);
+    const rules = this.ruleResolution(project);
     const checks: CheckResult[] = [];
     if (model.deliverables.length > 0) {
-      const documents = deliverablesCheck(statusesAt(deliverableStatuses(model, items), at));
+      const documents = deliverablesCheck(statusesAt(deliverableStatuses(model, items, rules), at));
       if (documents) checks.push(documents);
     }
     // Réunions attendues (SM-20, ARB-I-09) : « tenue » seulement ; même point de contrôle, même exception, même historique.
     if (model.expectedMeetings.length > 0) {
-      const meetings = meetingsCheck(statusesAt(meetingStatuses(model, items), at));
+      const meetings = meetingsCheck(statusesAt(meetingStatuses(model, items, rules), at));
       if (meetings) checks.push(meetings);
     }
     return checks;
@@ -176,7 +190,68 @@ export class PhaseService {
 
   /** Points de validation d'une étape selon le modèle interprété (SM-14) : jamais la forme stockée. */
   private stepPoints(project: Project, phaseKey: string): readonly PointModel[] {
-    return this.s.methods.model(project.methodKey, project.methodVersion).phases.find((p) => p.key === phaseKey)?.points ?? [];
+    const points = this.s.methods.model(project.methodKey, project.methodVersion).phases.find((p) => p.key === phaseKey)?.points ?? [];
+    // Règles de la méthode (SM-22, ARB-I-07) : un point peut être ajouté ou retiré ; une méthode sans règle rend les points tels quels.
+    const rules = points.length > 0 ? this.ruleResolution(project) : null;
+    if (!rules) return points;
+    return points.map((p) => (p.id === null || rules.pointApplies(p.id, p.appliesByDefault) === p.appliesByDefault ? p : { ...p, appliesByDefault: !p.appliesByDefault }));
+  }
+
+  /**
+   * Règles de la méthode du projet sur son état courant (SM-22) : calculées à chaque lecture, depuis les réponses, les décisions déjà
+   * enregistrées et l'historique daté des réponses ; n'écrit rien. Une méthode sans règle : aucune lecture de l'historique.
+   */
+  private ruleResolution(project: Project): RuleResolution {
+    const model = this.s.methods.model(project.methodKey, project.methodVersion);
+    const def = model.definition;
+    if (model.conditionalRules.length === 0) return resolveRules(model, { fieldDefs: def.projectFields, fields: project.fields, decisions: [], currentPhaseKey: project.currentPhase, title: project.name });
+    const rows = this.rows(project.id);
+    const resolution = resolveRules(model, {
+      fieldDefs: def.projectFields,
+      fields: project.fields,
+      decisions: this.decisions(project.id),
+      currentPhaseKey: project.currentPhase,
+      title: project.name,
+      versionChanges: this.versionChanges(project),
+      createdAt: project.createdAt,
+      fieldChanges: this.fieldChanges(project.id),
+      phasePassedAt: Object.fromEntries(rows.filter((r) => r.status === 'passed' && r.exited_at).map((r) => [r.phase_key, r.exited_at!])),
+    });
+    reportUnevaluableRules(project.id, `${project.methodKey}@${project.methodVersion}`, resolution.unevaluable);
+    return resolution;
+  }
+
+  /** Changements de version de la méthode du projet (événement « migrated » du projet), du plus ancien au plus récent, avec le modèle d'avant. */
+  private versionChanges(project: Project): RuleVersionChange[] {
+    const rows = this.s.db.all<{ at: string; changes: string }>(
+      `SELECT at, changes FROM events WHERE project_id = ? AND entity_kind = 'project' AND action = 'migrated' ORDER BY seq`,
+      project.id,
+    );
+    return rows.map((r) => {
+      const changes = parseJson<{ field: string; before: unknown; after: unknown }[]>(r.changes, []);
+      const version = changes.find((c) => c.field === 'methodVersion');
+      const key = changes.find((c) => c.field === 'methodKey');
+      let previous: MethodModel | null = null;
+      try {
+        if (typeof version?.before === 'string') previous = this.s.methods.model(typeof key?.before === 'string' ? key.before : project.methodKey, version.before);
+      } catch {
+        previous = null;
+      }
+      return { at: r.at, previous };
+    });
+  }
+
+  /** Réponses du projet changées au fil du temps, du plus ancien au plus récent, lues à l'historique en ajout seul. */
+  private fieldChanges(projectId: string): RuleFieldChange[] {
+    const rows = this.s.db.all<{ at: string; changes: string }>(
+      `SELECT at, changes FROM events WHERE project_id = ? AND entity_kind = 'project' AND action = 'updated' ORDER BY seq`,
+      projectId,
+    );
+    return rows.flatMap((r) =>
+      parseJson<{ field: string; before: unknown; after: unknown }[]>(r.changes, [])
+        .filter((c) => c.field.startsWith('fields.'))
+        .map((c) => ({ at: r.at, field: c.field.slice(7), before: c.before, after: c.after })),
+    );
   }
 
   /** Prérequis d'un point (SM-14) et, pour un point « obligatoire », les documents attendus qu'il demande (SM-17) ; un point « pour information » n'arrête rien. */
