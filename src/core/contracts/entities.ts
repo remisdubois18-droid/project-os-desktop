@@ -281,6 +281,12 @@ export interface MigrationPlan {
    * « À compléter » ou « Non applicable : projet géré sous la version ‹x.y.z› ». Absent d'une réponse d'une version plus ancienne.
    */
   leftBehind?: LeftBehindItem[];
+  /**
+   * Ce qui change POUR CE PROJET (SM-26, E16) : phrases en mots simples sur les documents et réunions attendus qui deviennent obligatoires,
+   * facultatifs, apparaissent ou ne sont plus demandés, les règles de la méthode et les réponses du projet étant lues sur les deux versions.
+   * Absent d'une réponse d'une version plus ancienne.
+   */
+  impacts?: string[];
 }
 
 /** Ce qu'une personne décide d'un élément resté derrière le projet. */
