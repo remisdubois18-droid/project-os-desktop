@@ -67,6 +67,7 @@ describe('SM-14 — ajouter, retirer, déplacer un point', () => {
 
   it('retirer un point : il disparaît, les documents qui le demandaient ne le demandent plus et sont nommés', () => {
     const r = removePoint(base(), 'cadrage', 'pt_revue');
+    if ('refused' in r) throw new Error(r.refused); // SM-24 (D7) : le retrait peut être refusé ; ici aucune règle ne cite le point
     expect(ids(r.def)).toEqual(['pt_info']);
     expect(r.released).toEqual(['Note de cadrage']);
     const docs = (r.def as Souple).deliverables;
