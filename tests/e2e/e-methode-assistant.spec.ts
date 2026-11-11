@@ -49,6 +49,8 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
 
   await create.click();
   const dialog = page.getByRole('dialog', { name: 'Créer ma méthode' });
+  // SM-25 : l'assistant s'ouvre en 7 pages ; l'assistant ci-dessous est celui de « Préciser davantage ».
+  await dialog.getByRole('button', { name: 'Préciser davantage' }).click();
   const next = dialog.getByRole('button', { name: 'Suivant' });
   // Page 1 : le nom ; « Suivant » est désactivé tant qu'il manque, avec la raison.
   await expect(dialog).toContainText('Étape 1 sur 6');
@@ -152,6 +154,7 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
   await openMethods(page);
   await page.getByRole('button', { name: 'Créer avec un assistant' }).click();
   const dialog = page.getByRole('dialog', { name: 'Créer ma méthode' });
+  await dialog.getByRole('button', { name: 'Préciser davantage' }).click();
   const next = dialog.getByRole('button', { name: 'Suivant' });
 
   // Garde de sortie : une saisie en cours n'est jamais perdue sans confirmation.
