@@ -104,7 +104,7 @@ describe('SM-20 (1) — « tenue » : seul l’état de catégorie « fait » co
     expect(statusesAt(all, { kind: 'point', phaseKey: 'cadrage', pointId: 'pt_lancement' }).map((s) => s.obligation.meeting.id)).toEqual(['reu_lancement']);
     expect(statusesAt(all, { kind: 'exit', phaseKey: 'cadrage' }).map((s) => s.obligation.meeting.id)).toEqual(['reu_copil', 'reu_point']);
     expect(statusesAt(all, { kind: 'closure' }).map((s) => s.obligation.meeting.id)).toEqual(['reu_bilan']);
-    expect(statusesAt(deliverableStatuses(MODEL, []), { kind: 'exit', phaseKey: 'cadrage' }).map((s) => s.obligation.deliverable.id)).toEqual([]);
+    expect(statusesAt(deliverableStatuses(MODEL, []), { kind: 'exit', phaseKey: 'cadrage' }).map((s) => s.obligation.deliverable.id)).toEqual(['doc_pv']);
   });
 });
 

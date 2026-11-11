@@ -20,7 +20,7 @@ import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/met
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { interpretMethod, type PointModel } from '../../../core/domain/method-reader';
-import { deliverablesCheck, deliverableStatuses, statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
+import { deliverablesCheck, deliverableStatuses, meetingsCheck, meetingStatuses, statusesAt, type CheckpointSelector } from '../../../core/domain/obligations';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import type { StepCounting } from '../../../core/domain/step-durations';
 import { parseJson } from '../../util/json';
@@ -151,19 +151,27 @@ export class PhaseService {
 
   private checks(project: Project, def: MethodDefinition, milestone: MilestoneDef | undefined, phaseKey: string | null): CheckResult[] {
     const ctx = this.checkContext(project, def, phaseKey);
-    // Documents attendus (SM-17) : un prérequis de plus à la sortie de l'étape, ou à la clôture quand `phaseKey` vaut null.
+    // Documents (SM-17) et réunions (SM-20) attendus : un prérequis de plus de chaque sorte à la sortie de l'étape, ou à la clôture quand `phaseKey` vaut null.
     return [...evaluateMilestone(milestone, ctx), ...this.documentChecks(project, ctx.items, phaseKey === null ? { kind: 'closure' } : { kind: 'exit', phaseKey })];
   }
 
   /**
-   * Prérequis « Documents obligatoires fournis » à un point de contrôle (SM-17, D-139 Q-FOURNI). Calculé à chaque lecture depuis le modèle
-   * interprété et les éléments du projet : rien n'est stocké. Une méthode sans document attendu (toute v1) : aucun prérequis de plus.
+   * Prérequis « Documents obligatoires fournis » (SM-17, D-139 Q-FOURNI) et « Réunions obligatoires tenues » (SM-20) à un point de contrôle. Calculé à chaque lecture depuis le modèle
+   * interprété et les éléments du projet : rien n'est stocké. Une méthode sans document ni réunion attendu (toute v1) : aucun prérequis de plus.
    */
   private documentChecks(project: Project, items: readonly Item[], at: CheckpointSelector): CheckResult[] {
     const model = this.s.methods.model(project.methodKey, project.methodVersion);
-    if (model.deliverables.length === 0) return [];
-    const check = deliverablesCheck(statusesAt(deliverableStatuses(model, items), at));
-    return check ? [check] : [];
+    const checks: CheckResult[] = [];
+    if (model.deliverables.length > 0) {
+      const documents = deliverablesCheck(statusesAt(deliverableStatuses(model, items), at));
+      if (documents) checks.push(documents);
+    }
+    // Réunions attendues (SM-20, ARB-I-09) : « tenue » seulement ; même point de contrôle, même exception, même historique.
+    if (model.expectedMeetings.length > 0) {
+      const meetings = meetingsCheck(statusesAt(meetingStatuses(model, items), at));
+      if (meetings) checks.push(meetings);
+    }
+    return checks;
   }
 
   /** Points de validation d'une étape selon le modèle interprété (SM-14) : jamais la forme stockée. */

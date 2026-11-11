@@ -126,8 +126,8 @@ describe('SM-20 (1) — une réunion obligatoire reste signalée tant qu’elle 
     expect(sans.code).toBe('VALIDATION'); // motif obligatoire
     const ok = await decider(id, 'cadrage', { pointKey: 'pt_lancement', kind: 'derogation', comment: 'Réunion reportée à la semaine prochaine' });
     expect(JSON.stringify(ok)).toContain('Réunion reportée');
-    const stricte = await refus(decider(id, 'cadrage', { pointKey: 'pt_strict', kind: 'derogation', comment: 'On passe' }));
-    expect(stricte.code).toBe('VALIDATION');
+    expect((await refus(decider(id, 'cadrage', { pointKey: 'pt_strict', kind: 'approved' }))).code).toBe('VALIDATION');
+    expect((await refus(decider(id, 'cadrage', { pointKey: 'pt_strict', kind: 'derogation', comment: 'On passe' }))).code).toBe('FORBIDDEN');
   });
 
   it('la sortie de l’étape et la clôture portent leurs réunions : refus, puis passage une fois tenues', async () => {
