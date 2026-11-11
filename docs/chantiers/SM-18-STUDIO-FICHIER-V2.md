@@ -129,3 +129,7 @@ Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, co
 **Limites** : voir « Limites prévues » (import d'une enveloppe 2 avec origine local et non répliqué ; modèle de document non transporté ; rien vu par une personne ; rien essayé sous Windows ; extensions : la taille estimée d'un pack v2 par `extensions/service.ts:2254` omet l'identité et la note, quelques centaines d'octets sous la taille réelle).
 
 **Décisions ouvertes** : D1 (provenance de `methods.importDefinition`, file 942) ; renommage d'une identité portée par une autre clé [O] ; mots « alerte(s) » (D4).
+
+## Clôture (ORCH, 2026-11-11)
+
+Intégré et clos par l'intégration g34 (D-196) ; ADR renuméroté ADR-0022 ; résultats, réponses aux Demandes et points ouverts : D-196 et `docs/chantiers/controle/revue-2026-11-11-g34-sm18.md`.
