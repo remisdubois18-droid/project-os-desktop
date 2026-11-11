@@ -687,6 +687,14 @@ function effectiveObligation(
   if (lb?.decision === 'not_applicable') return null;
   const required = res?.required ?? baseRequired;
   let checkpoint = checkpointOf(model, element);
+  // Intégration g39 (ARB-I-08 « point cité, sinon sortie de l'étape ») : un point cité qui ne s'applique pas à ce projet (pas d'office et
+  // non ajouté, ou retiré par une règle de la méthode) ne contrôle rien ; l'élément se contrôle alors à la sortie de l'étape, comme un
+  // élément détaché d'un point retiré (SM-24). Le moteur, l'écran du projet et l'essai lisent tous ce point de contrôle.
+  if (checkpoint.kind === 'point' && checkpoint.pointId !== null) {
+    const pt = model.phases.find((p) => p.key === checkpoint.phaseKey)?.points.find((p) => p.id === checkpoint.pointId);
+    const ptApplies = pt ? (rules ? rules.pointApplies(checkpoint.pointId, pt.appliesByDefault) : pt.appliesByDefault) : true;
+    if (!ptApplies) checkpoint = checkpointOf(model, { phase: element.phase });
+  }
   // « À compléter » : attendu au PROCHAIN point (comme une obligation née après coup), rien n'est rouvert.
   if (lb?.decision === 'complete' && rules) {
     return { required, checkpoint: rules.nextCheckpoint(model), rule: { requiredBy: res?.requiredBy ?? [], optionalBy: res?.optionalBy ?? [], since: lb.at, late: true, contradiction: res?.contradiction ?? false } };
