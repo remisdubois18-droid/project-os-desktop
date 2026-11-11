@@ -44,14 +44,18 @@ const calls = (app: ElectronApplication): Promise<string[]> => app.evaluate(() =
 async function changerEtMesurer(page: Page, region: string, question: string, valeur: string, attendu: string): Promise<number> {
   return page.evaluate(
     async ({ region, question, valeur, attendu }) => {
+      // Le projet type les essais sans DOM : la page est lue par une valeur globale non typée.
+      const g = globalThis as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const document = g.document;
+      const requestAnimationFrame = g.requestAnimationFrame.bind(g);
       const section = document.querySelector(`section[aria-label="${region}"]`)!;
-      const select = [...section.querySelectorAll('select')].find((s) => s.labels?.[0]?.textContent?.trim() === question)! as HTMLSelectElement;
-      const t0 = performance.now();
-      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!;
+      const select = [...section.querySelectorAll('select')].find((x: any) => x.labels?.[0]?.textContent?.trim() === question)!; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const t0 = g.performance.now();
+      const setter = Object.getOwnPropertyDescriptor(g.HTMLSelectElement.prototype, 'value')!.set!;
       setter.call(select, valeur);
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+      select.dispatchEvent(new g.Event('change', { bubbles: true }));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
-      const ms = performance.now() - t0;
+      const ms = g.performance.now() - t0;
       if (!(document.body.textContent ?? '').replace(/\s+/g, ' ').includes(attendu)) throw new Error(`texte absent après le changement : ${attendu}`);
       return ms;
     },
