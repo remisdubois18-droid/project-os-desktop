@@ -161,9 +161,16 @@ describe('revue SM-26', () => {
     // Paul n'a pas le droit de reprendre le « non applicable » de Marc…
     expect((await refus(app.call('projects.resolveLeftBehind' as never, { id, rev: await rev(), key: 'phase:etude', decision: 'complete' } as never))).code).toBe('FORBIDDEN');
     // …mais le second changement lui redemande de trancher la même étape
-    await migrer(id, await rev(), v2, { 'phase:etude': 'complete', 'deliverable:doc_n2': 'complete' });
+    const avant = await decisions(id);
+    const r = await refus(migrer(id, await rev(), v2, { 'phase:etude': 'complete', 'deliverable:doc_n2': 'complete' }));
+    expect(r.code).toBe('VALIDATION'); // relance 1 : une clé déjà tranchée envoyée est refusée, rien écrit
+    expect(await decisions(id)).toEqual(avant);
+    expect((await app.call('projects.get', { id })).project.methodVersion).toBe(v);
+    // Le changement sans la clé tranchée passe ; la décision de Marc est reportée telle quelle.
+    await migrer(id, await rev(), v2, { 'deliverable:doc_n2': 'complete' });
     const etude = (await decisions(id)).filter((x) => x.key === 'phase:etude' && x.active);
-    expect(etude[0]?.decision).toBe('not_applicable'); // rouge : l'étape est devenue « à compléter » par Paul
+    expect(etude).toHaveLength(1);
+    expect(etude[0]?.decision).toBe('not_applicable');
     void marc;
   });
 
