@@ -4,7 +4,7 @@
  */
 import type { CheckResult, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import type { Deliverable } from '../contracts/method-v2';
+import type { Deliverable, ExpectedMeeting } from '../contracts/method-v2';
 import { findState, findWorkflow } from './method-model';
 import type { MethodModel } from './method-reader';
 import { setCheckCoverage } from './phases';
@@ -88,7 +88,7 @@ export function deliverableStatuses(model: MethodModel, items: readonly Item[]):
 export type CheckpointSelector = { kind: 'point'; phaseKey: string; pointId: string } | { kind: 'exit'; phaseKey: string } | { kind: 'closure' };
 
 /** Documents (obligatoires ou facultatifs) contrôlés à ce point de contrôle. */
-export function statusesAt(statuses: readonly DeliverableStatus[], at: CheckpointSelector): DeliverableStatus[] {
+export function statusesAt<S extends { obligation: { checkpoint: Checkpoint } }>(statuses: readonly S[], at: CheckpointSelector): S[] {
   return statuses.filter(({ obligation: { checkpoint: c } }) => {
     if (at.kind === 'closure') return c.kind === 'closure';
     if (c.kind !== at.kind || c.phaseKey !== at.phaseKey) return false;
@@ -120,4 +120,38 @@ export function deliverablesCheck(statuses: readonly DeliverableStatus[]): Check
     docs: required.map((s) => ({ matchingIds: s.providedIds })),
   });
   return result;
+}
+
+/* ------------------------------------------------------------------ Réunions attendues (SM-20) */
+
+export interface MeetingObligation {
+  meeting: ExpectedMeeting;
+  required: boolean;
+  checkpoint: Checkpoint;
+}
+
+export interface MeetingStatus {
+  obligation: MeetingObligation;
+  /** Au moins une réunion « tenue » (état de catégorie « fait ») la porte. */
+  held: boolean;
+  carrierIds: string[];
+  heldIds: string[];
+  /** Porteuses ni « annulée » (catégorie « annulé ») : sans elles, la réunion peut être planifiée de nouveau. */
+  openCarrierIds: string[];
+}
+
+export const MEETINGS_CHECK_MESSAGE = 'Réunions obligatoires tenues';
+
+const NOT_IMPLEMENTED = 'SM-20 : non implémenté';
+export function meetingObligations(_model: MethodModel): MeetingObligation[] {
+  throw new Error(NOT_IMPLEMENTED);
+}
+export function heldMeeting(_def: MethodDefinition, _meeting: ExpectedMeeting, _item: Item): boolean {
+  throw new Error(NOT_IMPLEMENTED);
+}
+export function meetingStatuses(_model: MethodModel, _items: readonly Item[]): MeetingStatus[] {
+  throw new Error(NOT_IMPLEMENTED);
+}
+export function meetingsCheck(_statuses: readonly MeetingStatus[]): CheckResult | null {
+  throw new Error(NOT_IMPLEMENTED);
 }
