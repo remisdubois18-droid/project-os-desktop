@@ -21,7 +21,7 @@ import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard'
 import { useToast } from '../../components/toast';
 import { uniqueMethodKey } from './CreateDialogs';
 import type { GuidedApi } from './guided-flow';
-import { createWizardMethod, nextPage, pageLabel, pageProblem, previousPage, removeItem, tryProblem, WIZARD_PAGE_COUNT, WIZARD_PAGE_TITLES } from './wizard-flow';
+import { createWizardMethod, nextPage, pageLabel, pageProblem, previousPage, removeItem, setStepsText, tryProblem, WIZARD_PAGE_COUNT, WIZARD_PAGE_TITLES } from './wizard-flow';
 import { emptyWizardAnswers } from '../../../core/studio/wizard-model';
 import './studio-guided.css';
 
@@ -68,8 +68,13 @@ function StepsPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
     <>
       <h3>Quelles sont vos grandes étapes ?</h3>
       <FormField label="Vos étapes, une par ligne" htmlFor="wz-steps" hint="Écrivez-les dans l’ordre.">
-        <textarea id="wz-steps" rows={7} value={a.stepsText} onChange={(e) => onChange({ ...a, stepsText: e.target.value })} data-autofocus="true" />
+        <textarea id="wz-steps" rows={7} value={a.stepsText} onChange={(e) => onChange(setStepsText(a, e.target.value))} data-autofocus="true" />
       </FormField>
+      {a.stepNotice ? (
+        <p className="wizard-preview" role="status">
+          {a.stepNotice}
+        </p>
+      ) : null}
       <p className="wizard-preview" aria-live="polite">
         {steps.length === 0 ? 'Aperçu : aucune étape pour le moment.' : `Aperçu : ${steps.join(' → ')} (${steps.length} ${steps.length > 1 ? 'étapes' : 'étape'})`}
       </p>

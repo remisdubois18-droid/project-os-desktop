@@ -47,6 +47,8 @@ export interface WizardAnswers {
   appliesTo: string;
   /** Page 2 : une étape par ligne, dans l'ordre. */
   stepsText: string;
+  /** Page 2 : ce que le dernier changement des étapes a retiré avec elles (dit à l'écran) ; vide : rien. */
+  stepNotice?: string;
   /** Page 3 : position de l'étape → nom de son point de validation (présent = case cochée). */
   validations: Record<number, string>;
   /** Pages 4 et 5. */
