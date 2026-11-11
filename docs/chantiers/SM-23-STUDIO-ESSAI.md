@@ -1,0 +1,75 @@
+# SM-23-STUDIO-ESSAI — « Essayer ma méthode » : scénarios et comparaison (§21, parcours E10)
+
+- **Branche** : `claude/sm-23-studio-essai`, depuis la tête `e0a336d3` (D-202 ; SM-22 intégré et clos, D-201).
+- **Identifiant de chantier** : `SM-23-STUDIO-ESSAI` (lot SM-23 de `docs/studio/STUDIO_IMPLEMENTATION_PLAN.md`, critères (1) à (4) ; `MISSION_STUDIO.md` §21 ; E10 de `STUDIO_PARCOURS.md` ; ligne SM-23 d'`ARBITRAGE.md` § Lots).
+- **UC** : UC-12 (essai d'une méthode avant publication) ; UC-09, UC-11, UC-20, UC-22 (documents, réunions, obligations, passage) **vus en lecture seule**. Couverts seulement sur preuve (voir « Limites »).
+- **Décisions** : D-133 (une méthode est une donnée) ; D-195 (`obligations.ts` : fonction unique des attendus) ; D-201 (SM-22 clos) ; D-202 (fichiers attribués) ; ARB-I-07, ARB-I-25 (« obligatoire » l'emporte, dit), ARB-I-26/Q-RETROACTIF (non rejoué ici : un essai n'a pas de passé).
+- **Dépendances** : SM-22 (règles de la méthode, clos), SM-14 (points), SM-20/SM-17 (réunions, documents attendus). Parallèles : SM-24 (`method-validation.ts`, `ProblemSummary.tsx`, `milestone-editing.ts`, `StepPoints.tsx`) et SM-25 (`guided.ts`, `guided-flow.ts`, `CreateMethodWizard.tsx`) : **je n'y touche pas**.
+- **Estimation** : 25 à 40 $ [H] (plan).
+
+## Cartographie de départ ([V] lu à `e0a336d3`)
+
+1. `src/core/studio/trial.ts` (292 lignes) : l'essai actuel est un **projet de cartes en mémoire** (`TrialProject`, `addTrialCard`, `moveTrialCard`, tableaux, compteurs). Son en-tête dit lui-même qu'il ne joue ni phases, ni jalons, ni modules. Il n'a **aucune** notion de réponses à la fiche du projet, d'étapes, de points, de documents ni de réunions attendus.
+2. `src/core/domain/obligations.ts` (692 lignes, SM-22, lecture seule pour moi) : `resolveRules(model, ctx)` (pure, n'écrit rien), `deliverableStatuses(model, items, rules)`, `meetingStatuses(model, items, rules)` (documents et réunions attendus **effectifs**, avec leur point de contrôle, `required`, et les règles qui les touchent), `rules.pointApplies(id, base)` (points ajoutés ou retirés), `rules.contradictions`, `rules.unevaluable`, `coerceAnswer`.
+3. `src/core/domain/method-reader.ts` : `interpretMethod(def)` → `MethodModel` (`phases[].exit/points`, `closure`, `deliverables`, `expectedMeetings`, `conditionalRules`). Une méthode du format 1 n'a ni document, ni réunion, ni règle attendus : le modèle les rend vides.
+4. Points effectifs « comme le moteur » : `backend/modules/core/phases.ts:193-198` (`stepPoints`) retourne les points du modèle avec `appliesByDefault` inversé quand `rules.pointApplies` diffère. **Ce code est dans le backend, importable ni par le noyau ni par le rendu** : je reproduis les trois lignes dans `trial.ts` (même résultat, prouvé par l'essai de parité de ce lot).
+5. Prérequis de passage : le moteur ajoute à la sortie de l'étape « Documents obligatoires fournis » et « Réunions obligatoires tenues » (`documentChecks`, `phases.ts:171-189`) et refuse la sortie tant qu'un point obligatoire qui s'applique n'est pas décidé (`missingRequiredPoints`, `core/domain/phases.ts:218`). Dans un essai, rien n'est fourni, tenu ni décidé : **tout ce qui est obligatoire est un blocage**, c'est ce que l'écran doit dire (« Pour passer cette étape »).
+6. Écran : `TrialPanel.tsx` (375 lignes : `TrialBody`, `TrialPanel` = fenêtre) ; `trial-view.ts` (102 lignes, composition pure). Appelé par `DraftEditor.tsx:904` (`openTrial`) et `:461`. **`DraftEditor.tsx` n'a pas besoin d'être touché** : la fenêtre garde ses props (`def`, `onClose`, `onPublish`, `canAbandon`, `onAbandon`).
+7. Essais existants à garder verts : `tests/unit/e-methode-essai.test.ts`, `tests/integration/e-methode-essai-parite.test.ts`, `tests/unit-web/e-methode-essai-ecran.test.ts` (lit `TrialPanel.tsx`, `trial-view.ts`, `trial.ts` par `?raw`), `tests/e2e/e-methode-essai.spec.ts` (espion sur le canal du pont : aucun appel d'API pendant l'essai).
+8. Les « scénarios de la maquette » (E10) : Scénario 1 **Standard · données personnelles Oui · fournisseur Non** ; Scénario 2 **Critique · Non · Oui**. Sur l'Atelier (`tests/helpers/sm22-atelier.ts`, 3 règles de la méthode) : « Analyse des données personnelles » obligatoire **seulement au scénario 1** ; « Réunion de lancement » (fournisseur) et « Réunion de bilan » (criticité au moins élevée) obligatoires **seulement au scénario 2**.
+9. **Recherche de chevauchement (PROCEDURE, moment A)** : `git fetch --all --prune` fait ; recherche de `ScenarioCompare`, `evaluateScenario`, `compareScenarios`, `scénario` dans `src/` et `tests/` de toutes les branches distantes : **aucune fonction existante** ; les seules occurrences sont les textes du plan et d'`ARBITRAGE.md`. Branches SM-24 et SM-25 : pas encore poussées à ce moment. Registre : aucune ligne « scénarios ». Une ligne sera à ajouter par ORCH (Demande D1). `check-overlaps.mjs --chantier SM-23-STUDIO-ESSAI` répond « Chantier inconnu » tant qu'ORCH n'a pas inscrit la ligne au registre (Demande D1) : le contrôle ciblé n'a donc pas pu être lancé ; `npm run lint:overlaps` (statique) est lancé à chaque commit.
+
+## Forme proposée (réversible ; [D] décision citée, [P] proposition d'après le plan, [O] point ouvert)
+
+1. **Un scénario** = un nom court et des réponses (valeurs de `def.projectFields`, clés de choix). Fonctions pures de `trial.ts` : `newScenario`, `setScenarioAnswer`, `evaluateScenario(def, answers)`, `compareScenarios(a, b)`, `scenarioQuestions(def)`. Aucune écriture, aucun appel d'API, aucun import de React.
+2. **Calcul** [P, réutilise sans réécrire] : `interpretMethod` → `resolveRules(model, { fieldDefs, fields, decisions: [], currentPhaseKey: première étape })` → `deliverableStatuses(model, [], rules)`, `meetingStatuses(model, [], rules)`, `rules.pointApplies`. Rien n'est recopié de la logique d'obligation : un document ou une réunion « obligatoire » est ce que `obligations.ts` rend, jamais ce que je recalcule.
+3. **Sortie par étape** : points (obligatoire / pour information ; « ajouté par une règle de la méthode » / « retiré »), documents (obligatoire / facultatif, où il est contrôlé : point, sortie, clôture, rappel), réunions idem, **blocages** (« Pour passer cette étape : valider le point « X », fournir « Y », tenir « Z » »), plus une rubrique « Clôture du projet » ; plus les contradictions (texte de `obligations.ts`) et les règles impossibles à évaluer (dites sans effet).
+4. **Comparaison** [P] : trois listes d'écarts entre le scénario A et le scénario B pour chaque point, document, réunion : « obligatoire seulement dans ‹A›/‹B›», « facultatif dans ‹A›, obligatoire dans ‹B›», « présent seulement dans … », avec le nom de la règle de la méthode qui l'explique. Texte écrit en toutes lettres, **jamais la couleur seule** (E10).
+5. **Écran** : deux colonnes (régions nommées) côte à côte, questions au-dessus de chaque colonne (une liste de choix par question), « Ajouter un scénario » (3 au plus [P] pour tenir sur l'écran), « Retirer ce scénario » (un seul ne se retire pas), « Revenir à la méthode » = fermer. L'essai avec cartes et l'onglet « Simulation » restent : la fenêtre « Essayer ma méthode » reçoit deux onglets, « Scénarios » et « Cartes » ; l'onglet ouvert d'abord est « Scénarios » seulement quand la méthode a des règles de la méthode, des documents ou des réunions attendus ou des points ; sinon « Cartes » (**comportement actuel conservé** pour toute méthode v1).
+6. Recalcul **synchrone** à chaque changement de réponse (`useMemo`) : pas d'attente, pas d'écriture ; mesuré (critère 1).
+
+## Mission
+
+Livrer l'essai par scénarios de l'E10 sur le noyau d'obligations existant, sans rien écrire, avec preuves exécutées.
+
+## Critères du plan, un par un (mot pour mot)
+
+1. **Une réponse changée ≤ 300 ms.**
+2. **Scénarios de la maquette : différences attendues.**
+3. **`total_changes` de la base inchangé** (l'essai n'écrit rien).
+4. **Essais `e-methode-essai` et `e-methode-essai-ecran` verts.**
+
+## Fichiers attribués (liste FERMÉE ; tout autre fichier = Demande)
+
+- `src/core/studio/trial.ts` (file 944).
+- `src/renderer/features/studio/trial-view.ts`, `TrialPanel.tsx`.
+- Neuf : `src/renderer/features/studio/ScenarioCompare.tsx`.
+- Mes essais neufs : `tests/**/sm23-*` (et, si l'écran change un texte déjà asserté, la ligne concernée des essais `e-methode-essai*`, dite au journal).
+- Cette fiche. Lecture seule : `domain/obligations.ts`, `domain/phases.ts`, `domain/method-reader.ts`, `DraftEditor.tsx`, `src/core/contracts/**`.
+
+## Interdits « Jamais »
+
+- Jamais d'écriture : aucun appel d'API, aucun `localStorage`, aucun événement, aucun projet, aucun élément pendant l'essai ou à la fermeture.
+- Jamais de règle d'obligation réécrite : tout attendu vient de `obligations.ts`.
+- Jamais de modification de `obligations.ts`, `phases.ts`, `DraftEditor.tsx`, des contrats, de `method-validation.ts`, `ProblemSummary.tsx`, `milestone-editing.ts`, `StepPoints.tsx`, `guided*.ts`, `CreateMethodWizard.tsx`.
+- Jamais de clé technique, de « (s) », de « règle » seul à l'écran ; jamais `Expression_Besoin`.
+- Jamais de couleur seule pour « obligatoire ».
+- Jamais de règle métier Exempleville dans le noyau.
+
+## Demandes au coordinateur
+
+- **D1 — Registre** : ajouter au registre une ligne `SM-23-STUDIO-ESSAI` (scénarios et comparaison de l'essai) ; la fonction « essai par scénarios » n'a que ce responsable. Aucun fichier hors liste n'est nécessaire.
+- **D2 — `stepPoints` du backend** : la règle « point ajouté/retiré par une règle de la méthode » vit dans `backend/modules/core/phases.ts:193-198` et n'est pas importable par le noyau. Je la reproduis (3 lignes) dans `trial.ts` avec un essai de parité. **Correctif proposé** : à l'occasion d'un lot qui tient `obligations.ts` ou `domain/phases.ts`, la remonter dans le noyau (`effectivePoints(model, rules)`) pour que le moteur et l'essai appellent la même fonction.
+- **D3 — Prérequis de sortie propres à la méthode** (`PhaseCheck` de l'étape) : ils lisent de vrais éléments, l'essai par scénarios ne les joue pas (dit à l'écran, « Ce que cet essai ne montre pas »).
+
+## Règles de travail
+
+Essais rouges d'abord et commités ; mutation constatée rouge puis annulée pour chaque vert, au journal ; `npm run typecheck` à 0 à chaque commit ; `lint:boundaries` et `lint:overlaps` propres ; aucun essai hors `tests/unit-web` n'importe un écran ; mots simples, apostrophe ’.
+
+## Limites prévues
+
+Rien n'est vu par une personne ni sous Windows. Un scénario n'a ni décision, ni élément, ni date : « obligation née après coup » (Q-RETROACTIF) et dates de règle ne se jouent pas ici. Les prérequis propres à une étape (`PhaseCheck`) et les droits ne sont pas joués.
+
+## Journal
+
+- 2026-11-11 — Étape 0 : fiche écrite sur le code réel (cartographie ci-dessus), recherche de chevauchement dans toutes les branches distantes faite.
