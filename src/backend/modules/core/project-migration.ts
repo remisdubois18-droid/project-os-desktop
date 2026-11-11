@@ -100,7 +100,7 @@ export class ProjectMigrationService {
   private resolutionRows(projectId: string): ResolutionRow[] {
     return this.s.db.all<ResolutionRow>(
       `SELECT r.*, m.reverted_at AS reverted_at, m.at AS migration_at FROM migration_resolutions r
-       JOIN project_migrations m ON m.id = r.migration_id WHERE r.project_id = ? ORDER BY r.decided_at, r.rowid`,
+       JOIN project_migrations m ON m.id = r.migration_id WHERE r.project_id = ? ORDER BY r.decided_at, r.element_key, r.id`,
       projectId,
     );
   }
@@ -372,7 +372,10 @@ export class ProjectMigrationService {
     return this.s.db.all<MigrationRow>('SELECT * FROM project_migrations WHERE project_id = ? ORDER BY at DESC, rowid DESC', projectId).map((r) => this.record(r));
   }
 
-  private insertResolution(project: Project, migrationId: string, item: Pick<LeftBehindItem, 'key' | 'kind' | 'label'>, decision: LeftBehindDecision, version: string, now: string): void {
+  private insertResolution(project: Project, migrationId: string, item: Pick<LeftBehindItem, 'key' | 'kind' | 'label'>, decision: LeftBehindDecision, version: string, nowAt: string): void {
+    // L'ordre des décisions d'un même élément ne dépend que de leur date (le `rowid` n'est pas répliqué) : une date strictement croissante par élément.
+    const last = this.s.db.get<{ at: string | null }>('SELECT MAX(decided_at) AS at FROM migration_resolutions WHERE project_id = ? AND element_key = ?', project.id, item.key)?.at ?? null;
+    const now = last !== null && nowAt <= last ? new Date(Date.parse(last) + 1).toISOString() : nowAt;
     this.s.db.run(
       `INSERT INTO migration_resolutions (id, project_id, migration_id, element_key, element_kind, element_label, decision, from_version, decided_by_account_id, decided_by, decided_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
