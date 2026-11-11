@@ -11,6 +11,7 @@ Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.m
 | Décision de jalon : validé, avec réserves, refusé, dérogation — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Documents attendus d’une méthode (documents nommés, catégories, « fourni » seulement si réussi, « Créer ce document ») — UC-20, UC-22, UC-09 (Studio, lot SM-17) | Vérifié sous Linux (essais `sm17-*`, e2e `sm17-documents-attendus.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Réunions attendues d’une méthode (réunions nommées, « tenue » seulement si l’état est « fait », « Planifier cette réunion », contrôle des présences en option) — UC-20, UC-22, UC-09, UC-30 (Studio, lot SM-20) | Vérifié sous Linux (essais `sm20-*`, e2e `sm20-reunions-attendues.spec.ts`) ; non essayé par une personne ni sous Windows |
+| Règles de la méthode « Si… alors… » (obligatoire, facultatif, ajouté, retiré ; obligation née après coup au prochain point) — UC-10, UC-20, UC-22 (Studio, lot SM-22) | Vérifié sous Linux (essais `sm22-*`, e2e `sm22-regles.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Points de validation d’une étape, à deux niveaux (« Pour information », « Obligatoire »), exception justifiée réglée point par point, couleur de l’étape nommée — UC-20, UC-09 (Studio, lot SM-14) | Vérifié sous Linux (essais `sm14-*`, e2e `sm14-points.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) |
 | Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « coût dans les références intégré (Linux) » (e2e `baselines-cost.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances |
@@ -147,6 +148,25 @@ Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **re
 rôles et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. La case **Contrôler les présences
 à la fin d’une réunion**, dans le panneau de la première étape, est cochée par défaut : décochée, une réunion se termine sans que la
 présence de chaque participant soit indiquée. Les méthodes qui n’ont aucune réunion attendue gardent leur forme d’avant, et les projets
+existants ne changent pas.
+
+## Règles de la méthode « Si… alors… »
+
+Une **règle de la méthode** se lit comme une phrase : **Si** une réponse du projet est telle (« Le projet contient des données personnelles » est
+« Oui », ou « Criticité du projet » est **au moins** « Élevée »), **alors** un document, une réunion, une question ou un point **devient
+obligatoire**, **devient facultatif**, **est ajouté** ou **est retiré**. Pour lire la décision d’un point, la règle dit « est accordé », « est
+refusé », « est passé par exception » ou « n’est pas encore décidé ». « Et » et « ou » n’apparaissent qu’après **Ajouter une condition**. Rien ne
+s’écrit avec une syntaxe : tout se choisit dans des listes, et la ligne **En clair** redit la règle de la méthode.
+
+Au Studio, les règles de la méthode se trouvent sous **Champs du projet** : **Ajouter une règle de la méthode**, **Choisir un modèle**
+(criticité, type de projet, budget, fournisseur, données personnelles, décision d’un point), **Dupliquer**, **Retirer**. Un point lu par une
+règle de la méthode ne peut pas être ajouté ou retiré par une autre ; une question lue par une règle de la méthode ne peut pas être retirée
+(« modifiez-la d’abord »). Si deux règles de la méthode se contredisent, **« obligatoire » l’emporte** et l’écran le dit.
+
+Les obligations se **calculent** à chaque lecture depuis les réponses du projet : rien n’est enregistré, et une règle de la méthode ne change
+jamais l’étape d’un projet ni une décision déjà prise. Si une réponse change **après** qu’un point a été décidé, le passé est gardé : l’étape
+validée reste validée, rien n’est rouvert, et l’élément devenu obligatoire s’ajoute au **prochain point**, écrit « manquant, devenu obligatoire
+le ‹date› ». Ce point ne passe qu’avec cet élément, ou par exception justifiée si le point la permet. Les méthodes sans règle et les projets
 existants ne changent pas.
 
 ## Changements majeurs et références
