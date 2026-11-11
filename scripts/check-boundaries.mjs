@@ -56,6 +56,9 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // date ni nom. Passages accordés le 2026-11-08 par ORCH (D-177, P-6).
   { from: 'backend/modules/projectfile/relay.ts', to: 'backend/modules/workcal/lent.ts', names: ['prepareLentCopy', 'previewLentCopy'] },
   { from: 'backend/modules/projectfile/relay.ts', to: 'backend/modules/workcal/read.ts', names: ['carriedStateOf', 'readCalendarOf'] },
+  // SM-33 (D-132 (2), D-136 (1), D-145, D-195) : la date proposée d'une étape d'une méthode « en jours de travail » compte avec le calendrier de la
+  // personne nommée, sinon de l'équipe, que le serveur lit lui-même par le lecteur unique ; jamais celui de l'écran. Passage accordé le 2026-11-11 par ORCH (P-6).
+  { from: 'backend/modules/core/phases.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
 ];
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
 // fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais
