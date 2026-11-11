@@ -360,6 +360,10 @@ export interface ScenarioDiffLine {
 export function scenarioMaterial(_def: MethodDefinition): boolean {
   return false;
 }
+/** Vrai si les scénarios s'ouvrent d'abord : la méthode a des règles, des documents, des réunions attendus ou des points d'étape. Sinon l'essai des cartes (comportement d'avant). */
+export function scenarioFirst(_def: MethodDefinition): boolean {
+  return false;
+}
 /** Questions de la fiche du projet qu'un scénario peut répondre (les champs calculés n'en sont pas). */
 export function scenarioQuestions(_def: MethodDefinition): FieldDef[] {
   return [];

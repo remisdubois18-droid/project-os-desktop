@@ -6,12 +6,13 @@ import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { deliverableStatuses, meetingStatuses, resolveRules } from '../../src/core/domain/obligations';
 import { interpretMethod } from '../../src/core/domain/method-reader';
-import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
+import { phasesMethod, simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import {
   compareScenarios,
   defaultAnswers,
   evaluateScenario,
   newScenario,
+  scenarioFirst,
   scenarioMaterial,
   scenarioQuestions,
   setScenarioAnswer,
@@ -190,8 +191,14 @@ describe('méthodes sans objet neuf : comportement conservé', () => {
     expect(scenarioMaterial(simpleMethod_1_6_0)).toBe(false);
     expect(evaluateScenario(simpleMethod_1_6_0, {}).steps).toEqual([]);
   });
-  it('l’Atelier a de quoi montrer', () => {
+  it('l’Atelier a de quoi montrer, et les scénarios s’ouvrent d’abord', () => {
     expect(scenarioMaterial(atelier())).toBe(true);
+    expect(scenarioFirst(atelier())).toBe(true);
+  });
+  it('une méthode à étapes du format 1 a l’onglet des scénarios, mais l’essai des cartes s’ouvre d’abord', () => {
+    expect(scenarioMaterial(phasesMethod)).toBe(true);
+    expect(scenarioFirst(phasesMethod)).toBe(false);
+    expect(scenarioFirst(simpleMethod_1_6_0)).toBe(false);
   });
 });
 
