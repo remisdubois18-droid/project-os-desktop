@@ -117,3 +117,7 @@ Une réunion obligatoire n'est attachée qu'à une sortie d'étape (toujours « 
 4. **Marques et éditions non vérifiées** (propriétaire ou conseil juridique, ARBITRAGE) : mention de marque (n° 20 de `POINTS_A_VALIDER_LICENCE.md`), 7e édition de PRINCE2, 8e édition du PMBOK (novembre 2025), édition d'ITIL, Expansion Pack de Scrum.
 5. **Aucune v2 publiée dans un espace réel** (ARB-R-11, avant SM-34) : les 2.0.0 sont des entrées de la bibliothèque, ajoutées sur demande.
 6. **Proposition réversible** : aucune règle de la méthode, criticité ni unité de durée dans ces méthodes ; à reprendre si le propriétaire en veut.
+
+## Clôture (ORCH, 2026-11-11)
+
+SM-31 et SM-32 intégré et clos par l'intégration g39 (D-206) ; résultats, correctifs d'intégration, réponses aux Demandes et points ouverts : D-206.
