@@ -3,6 +3,7 @@
  * export puis import dans un espace vide (même empreinte), projet d’essai créé sur chaque méthode.
  * Postes simulés (une application, des espaces), jamais deux PC ; rien n’est vu par une personne.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -57,13 +58,14 @@ describe('SM-36 critère (2) — export puis import dans un espace vide : même 
       const app = await espace('source');
       await app.call('methods.importDefinition', { definition: def });
       const fichier = join(env!.root, `${key}.json`);
-      const exportee = await app.call('studio.exportPack', { key, version: '1.0.0', path: fichier });
-      expect(exportee).toBeDefined();
+      const source = await app.call('methods.get', { key, version: '1.0.0' });
+      expect(source.checksum).toBe(checksumOf(def));
+      await app.call('studio.exportPack', { key, version: '1.0.0', path: fichier });
+      expect(JSON.parse(readFileSync(fichier, 'utf8')).methodChecksum).toBe(source.checksum);
       await app.call('workspace.close');
       await espace('vide', app);
       expect(await app.call('methods.list', {})).not.toEqual(expect.arrayContaining([expect.objectContaining({ key })]));
       const apercu = await app.call('studio.readPack', { path: fichier });
-      expect(apercu.checksum).toBe(checksumOf(def));
       const importee = await app.call('studio.importPack', { path: fichier, checksum: apercu.checksum });
       expect(importee.record.checksum).toBe(checksumOf(def));
       const relue = await app.call('methods.get', { key: importee.record.key, version: '1.0.0' });
@@ -75,14 +77,16 @@ describe('SM-36 critère (2) — export puis import dans un espace vide : même 
 
 describe('SM-36 — un projet d’essai sur chaque méthode', () => {
   for (const key of KEYS) {
-    it(`${key} : le projet se crée, la première étape est active, ses prérequis sont ceux de la méthode`, async () => {
+    it(`${key} : le projet se crée, la première étape est active, ses prérequis sont ceux de la méthode et celui des documents obligatoires`, async () => {
       const def = defOf(key);
       const app = await espace('projet');
       await app.call('methods.importDefinition', { definition: def });
       const projet = await app.call('projects.create', { name: 'Essai SM-36', methodKey: key, fields: { enveloppe_budgetaire: 10000 } });
       const apercu = await app.call('phases.overview', { projectId: projet.id });
       expect(apercu.current).toBe(def.phases[0]!.key);
-      expect(apercu.checks.length).toBe(def.phases[0]!.exit!.checks.length);
+      // Les prérequis écrits dans la méthode, plus le prérequis calculé « Documents obligatoires fournis » (SM-17) : la première étape a un document obligatoire.
+      expect(apercu.checks.length).toBe(def.phases[0]!.exit!.checks.length + 1);
+      expect(apercu.checks.map((c) => c.message).join(' | ')).toMatch(/Documents obligatoires fournis/);
     });
   }
 });
