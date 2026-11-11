@@ -137,7 +137,7 @@ export function StepPoints({ def, stepKey, canEdit, onChange }: { def: MethodDef
                     return;
                   }
                   apply(r.def);
-                  setNotice(detachmentSentence(pt.label, r.documents, r.meetings));
+                  setNotice(detachmentSentence(pt.label, r.documents, r.meetings, r.after));
                 }}
               >
                 Retirer
