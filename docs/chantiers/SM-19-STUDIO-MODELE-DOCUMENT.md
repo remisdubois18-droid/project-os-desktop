@@ -135,3 +135,7 @@ Applique `CLAUDE.md`. Essais rouges d'abord, constatés pour la bonne raison, co
 **Décisions ouvertes** : D1, D2, D3, D5, D6 ci-dessus.
 
 **E2E complet** (`node scripts/run-e2e.mjs`, 38,9 min) : 520 réussis, 7 ignorés, **1 échec : `documents-one`** (OneNote, connu du conteneur). `sm19-modele-document` et les e2e de documents, Studio et migration verts.
+
+## Clôture (ORCH, 2026-11-11)
+
+Intégré et clos par l'intégration g36 (D-200) ; ADR renuméroté ADR-0024 ; résultats, réponses aux Demandes et points ouverts : D-200 et `docs/chantiers/controle/revue-2026-11-11-g36-sm19.md`.
