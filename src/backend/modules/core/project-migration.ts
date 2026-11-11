@@ -44,7 +44,7 @@ interface ResolutionRow {
   element_label: string;
   decision: LeftBehindDecision;
   from_version: string;
-  decided_by_id: string;
+  decided_by_account_id: string;
   decided_by: string;
   decided_at: string;
   reverted_at: string | null;
@@ -374,7 +374,7 @@ export class ProjectMigrationService {
 
   private insertResolution(project: Project, migrationId: string, item: Pick<LeftBehindItem, 'key' | 'kind' | 'label'>, decision: LeftBehindDecision, version: string, now: string): void {
     this.s.db.run(
-      `INSERT INTO migration_resolutions (id, project_id, migration_id, element_key, element_kind, element_label, decision, from_version, decided_by_id, decided_by, decided_at)
+      `INSERT INTO migration_resolutions (id, project_id, migration_id, element_key, element_kind, element_label, decision, from_version, decided_by_account_id, decided_by, decided_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       this.s.newEntityId(),
       project.id,
@@ -446,7 +446,7 @@ export class ProjectMigrationService {
       if (current.decision !== 'not_applicable' || params.decision !== 'complete') {
         throw new PosError('VALIDATION', 'Seul un « Non applicable » peut être repassé en « À compléter ».');
       }
-      if (current.decided_by_id !== this.s.actor.id) {
+      if (current.decided_by_account_id !== this.s.actor.id) {
         throw new PosError('FORBIDDEN', `Seule la personne qui a validé ce « Non applicable » peut le repasser en « À compléter » (${current.decided_by}).`);
       }
       this.insertResolution(project, current.migration_id, { key: current.element_key, kind: current.element_kind, label: current.element_label }, 'complete', current.from_version, this.s.now());
