@@ -234,6 +234,7 @@ const TITRES_DE_STATUTS = [
   'src/renderer/features/studio/WorkflowsEditor.tsx',
   'src/renderer/features/studio/mots-methodes.ts',
   'src/renderer/features/studio/guided-flow.ts',
+  'src/renderer/features/studio/TypesEditor.tsx',
 ];
 
 describe('SM-27 : « Étape », « Statut » et « État » à l’écran (garde par balayage des textes affichés)', () => {

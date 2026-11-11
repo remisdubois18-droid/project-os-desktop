@@ -185,11 +185,11 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                 <legend>Utilisation</legend>
                 <label className="checkbox">
                   <input type="radio" name="packs-insert-wf-mode" checked={mode === 'new'} onChange={() => setMode('new')} />
-                  Nouvelles étapes (copie)
+                  Nouveaux statuts (copie)
                 </label>
                 <label className="checkbox">
                   <input type="radio" name="packs-insert-wf-mode" disabled={draft.workflows.length === 0} checked={mode === 'complete'} onChange={() => setMode('complete')} />
-                  Compléter des étapes existantes (ajouts choisis, rien n’est retiré ni modifié)
+                  Compléter des statuts existants (ajouts choisis, rien n’est retiré ni modifié)
                 </label>
               </fieldset>
               {mode === 'new' ? (

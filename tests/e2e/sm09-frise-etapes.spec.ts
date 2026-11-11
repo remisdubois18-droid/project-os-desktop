@@ -134,7 +134,7 @@ test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages 
   await expect(page.locator('details.studio-more')).toHaveJSProperty('open', false);
   await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  const noms = ['Général', 'Champs du projet', 'Types d’éléments', 'Étapes', 'Vues', 'Tableau de bord', 'Étapes', 'Modules', 'Simulation'];
+  const noms = ['Général', 'Champs du projet', 'Types d’éléments', 'Statuts', 'Vues', 'Tableau de bord', 'Étapes', 'Modules', 'Simulation'];
   const tablist = page.getByRole('tablist', { name: 'Parties de la méthode' });
   await expect(tablist.getByRole('tab')).toHaveText(noms);
   for (const n of noms) {
