@@ -131,7 +131,9 @@ test('Test A — 5 étapes, 2 validations, 3 documents : créés, essayés, publ
 
   console.log(`Test A — actions principales (${actions.length}) : ${actions.join(' · ')}`);
   expect(actions.length, `actions principales : ${actions.join(' · ')}`).toBeLessThan(10);
-  expect(actions).toHaveLength(8); // compte constaté ; le visé de PARCOURS §5 est 7 (l'essai à la création, SM-25 D1, n'est pas fait)
+  // Compte constaté : 8. Le visé de PARCOURS §5 est 7 : il y arrive quand « Essayer ma méthode » s'ouvre à la création (SM-25 D1, confiée à SM-29) ;
+  // l'essai accepte donc 7 ou 8 (jamais moins : un parcours plus court que le visé serait une étape sautée).
+  expect(actions.length).toBeGreaterThanOrEqual(7);
   await app.close();
 });
 

@@ -1,7 +1,8 @@
 /**
  * SM-30 — la recette principale du Studio (STUDIO_PARCOURS §3, « §39 »), rejouée dans l'application assemblée (Electron réel, Linux,
  * personne devant l'écran) sur la Méthode Atelier : de « Créer une méthode » à « Aucune donnée perdue », vingt étapes, dans l'ordre,
- * sur une seule application ; puis le Test A (compte des actions principales, ARB-R-13) et les Tests B à F (§48).
+ * sur une seule application, puis le Test F (nouvelle version, projets intacts). Le Test A (compte des actions principales, ARB-R-13) et
+ * les Tests B à E (§48) sont dans `sm30-tests-a-e.spec.ts` ; la chaîne sans écran dans `tests/integration/sm30-chaine-studio-projet.test.ts`.
  *
  * Chaque étape du §39 est un `test` : un échec dit laquelle. Les étapes se suivent (mode série) : une étape rouge arrête les suivantes.
  * Sélecteurs par rôle et nom accessible. Un défaut du produit est une Demande de la fiche (`docs/chantiers/SM-30-STUDIO-RECETTE.md`),
