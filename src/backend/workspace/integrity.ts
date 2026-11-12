@@ -47,6 +47,19 @@ const invalid = (message: string, details: unknown) => new PosError('WORKSPACE_I
   `${message} Les données originales ont été conservées. Faites une copie du dossier de l’espace pour sa récupération ; cette copie ne constitue pas une sauvegarde validée.`, details);
 const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((r) => r.name));
 
+/**
+ * Chemin absolu d'un chemin relatif à l'espace : `files/documents/…` sous le dossier réglé sur ce poste, tout le reste dans
+ * l'espace. **Fonction unique** (R2 de SM-29 : `methods.ts` en recopiait la règle ; elle est ici parce que le module `core`
+ * ne peut pas importer le module `documents`).
+ */
+export function resolveDocumentPath(db: Db, workspaceDir: string, relative: string): string {
+  const folder = documentsFolderOf(db);
+  if (folder !== null && (relative === DOCUMENTS_FILES_PREFIX.slice(0, -1) || relative.startsWith(DOCUMENTS_FILES_PREFIX))) {
+    return join(folder, ...relative.slice(DOCUMENTS_FILES_PREFIX.length - 1).split('/').filter(Boolean));
+  }
+  return join(workspaceDir, ...relative.split('/'));
+}
+
 /** La validité physique SQLite ne garantit ni les relations ni les valeurs JSON. */
 export function requireDataIntegrity(db: Db): void {
   const foreign = db.all('PRAGMA foreign_key_check');

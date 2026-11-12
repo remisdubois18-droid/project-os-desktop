@@ -31,7 +31,7 @@ import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { ARCHIVED_NAME_TAKEN, restoreTarget, RESTORE_OTHER_METHOD, RESTORE_VERSION_CHANGED } from '../../../core/studio/versions';
 import { CONTENT_MAX_BYTES } from '../../../core/sync';
 import { checksumOf, sha256 } from '../../util/hash';
-import { DOCUMENTS_FILES_PREFIX, documentsFolderOf, POINT_SPACE_KEY } from '../../workspace/integrity';
+import { POINT_SPACE_KEY, resolveDocumentPath } from '../../workspace/integrity';
 import { logTech } from '../../app/tech-log';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -855,13 +855,12 @@ export class MethodService {
     if (rows.length === 0) return [];
     const team = this.readSetting(`SELECT value FROM access_settings WHERE key = 'team'`) === '1';
     const point = team && this.readSetting('SELECT value FROM sync_state WHERE key = ?', POINT_SPACE_KEY) === '1';
-    const folder = documentsFolderOf(this.s.db);
     const issues: Issue[] = [];
     for (const r of rows) {
       const index = deliverables.findIndex((d) => d.id === r.deliverableId && d.typeKey === r.typeKey);
       if (index < 0) continue; // lien vers un document que cette version n'attend plus : rien à contrôler
       const rel = r.relativePath;
-      const path = folder !== null && rel.startsWith(DOCUMENTS_FILES_PREFIX) ? join(folder, ...rel.slice('files/documents'.length).split('/').filter(Boolean)) : join(this.s.info.directory, ...rel.split('/'));
+      const path = resolveDocumentPath(this.s.db, this.s.info.directory, rel);
       const where = `Le modèle « ${r.name} » du document attendu « ${deliverables[index]!.label} »`;
       let bytes: Buffer | null = null;
       try {

@@ -38,14 +38,8 @@ export function documentsRoot(db: Db, workspaceDir: string): string {
   return documentsFolderOf(db) ?? join(workspaceDir, ...DOCUMENTS_DIR.split('/'));
 }
 
-/** Chemin absolu d'un chemin relatif à l'espace : `files/documents/…` sous le dossier réglé, tout le reste dans l'espace. */
-export function resolveDocumentPath(db: Db, workspaceDir: string, relative: string): string {
-  const folder = documentsFolderOf(db);
-  if (folder !== null && (relative === DOCUMENTS_DIR || relative.startsWith(DOCUMENTS_FILES_PREFIX))) {
-    return join(folder, ...relative.slice(DOCUMENTS_DIR.length).split('/').filter(Boolean));
-  }
-  return join(workspaceDir, ...relative.split('/'));
-}
+/** Chemin absolu d'un chemin relatif à l'espace : fonction unique, dans `workspace/integrity.ts` (partagée avec le module `core`). */
+export { resolveDocumentPath } from '../../workspace/integrity';
 
 const unreachable = (folder: string, why: string) => `Le dossier des documents « ${folder} » est injoignable : ${why}`;
 
