@@ -38,6 +38,15 @@ function consigner(nom: string, essais: number[], seuilMs: number): void {
   process.stderr.write(`\n${ligne}\n`);
   expect(mediane, `${nom} : médiane ${mediane.toFixed(0)} ms pour un seuil de ${seuilMs} ms`).toBeLessThanOrEqual(seuilMs);
 }
+/** Ferme la fenêtre ouverte par Échap, en répétant si la fenêtre n'avait pas encore reçu le focus (poste chargé). */
+async function fermerFenetre(page: Page): Promise<void> {
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Escape');
+    if ((await page.getByRole('dialog').count()) === 0) return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
 async function chrono(fn: () => Promise<void>): Promise<number> {
   const t0 = performance.now();
   await fn();
@@ -112,8 +121,7 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
           await expect(page.getByRole('dialog', { name: 'Essayer ma méthode' })).toBeVisible();
         }),
       );
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await fermerFenetre(page);
       // 5. Validation avant publication : la fenêtre de publication montre les problèmes.
       publication.push(
         await chrono(async () => {
@@ -121,8 +129,7 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
           await expect(page.getByRole('dialog', { name: /^Publier « Volumineuse/ })).toBeVisible();
         }),
       );
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await fermerFenetre(page);
       // Abandon des déplacements sans enregistrer : le brouillon n'est pas modifié (retour à la galerie, la garde accepte).
       page.once('dialog', (d) => void d.accept());
       await page.getByRole('button', { name: /^Retour aux méthodes/ }).first().click();
