@@ -3620,7 +3620,7 @@ export class DocumentService {
       const adapter = adapterFor(target.relative_path);
       // Format sans relecture des valeurs générées (mission 2 de L) : dit, jamais des divergences inventées.
       if (!adapter.readsBack) {
-        return unavailable(`La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : comparez le document avec les données dans son éditeur.`);
+        return unavailable(`La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : une présentation ne reçoit aucun repère fiable pour retrouver les valeurs après une modification dans son éditeur, et deviner les valeurs inventerait des écarts. Comparez le document avec les données dans son éditeur, ou régénérez-le depuis le modèle pour reprendre les données actuelles.`);
       }
       const path = this.abs(target.relative_path);
       const check = this.checkFile(path, target, false);
