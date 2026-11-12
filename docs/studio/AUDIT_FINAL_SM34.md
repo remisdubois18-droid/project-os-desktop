@@ -10,7 +10,7 @@
 |---|---|---|---|
 | A-1 | `docs/studio/STUDIO_DEVELOPMENT_STATUS.md` dit « Aucun lot SM livré » et garde 50 « à faire » | ligne 13 ; `STATUS.md` liste SM-04 à SM-36 | **Corrigé** : bandeau « PÉRIMÉ » renvoyant à `STATUS.md`, D-190 à D-211 et la recette |
 | A-2 | `STUDIO_ARCHITECTURE.md:87` et `:94` : numéros de ligne périmés (`catalog.ts:273`, `methods.ts:348-397`) ; « Q-RELAIS pas encore en place » est faux | `studio.exportPack` en `catalog.ts:291` ; `importDefinition` en `methods.ts:747` ; `projectfile/verify.ts:451` appelle `methods.relayIssues` | **Corrigé** (trois phrases). Les autres numéros de ligne de la page datent de la phase 0 : dit dans la page |
-| A-3 | `add_days` rend « NaN-NaN-NaN » pour un nombre de jours démesuré (`expressions.ts:65-69`) | `add_days('2026-01-31', 1e9)` | **Corrigé** : `null` si \|N\| > 100 000 ou si le résultat n’est pas une date. Essai `tests/unit/sm34-add-days-bornes.test.ts` : rouge d’abord (1 sur 3), vert ; l’état de départ tient lieu de mutation |
+| A-3 | `add_days` rend « NaN-NaN-NaN » pour un nombre de jours démesuré (`expressions.ts:65-69`) | `add_days('2026-01-31', 1e9)` | **Corrigé** : `null` si le résultat n’est pas une date (intégration g42, D-212 : la borne de 100 000 jours, d’abord posée, est retirée — elle changeait le résultat de formules existantes). Essai `tests/unit/sm34-add-days-bornes.test.ts` : rouge d’abord (1 sur 3), vert ; l’état de départ tient lieu de mutation |
 
 ## Défauts mineurs — écrits, non corrigés
 

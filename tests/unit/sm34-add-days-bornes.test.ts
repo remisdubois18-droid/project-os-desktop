@@ -16,6 +16,10 @@ describe('SM-34 A-3 — add_days borné', () => {
   it('tout résultat non nul est une date valide', () => {
     for (const n of [0, 1, 365, 36500, -36500]) expect(isIsoDate(ajouter(n) as string)).toBe(true);
   });
+  it('intégration g42 : aucune borne arbitraire — 100 001 jours donnent une date valide, comme avant SM-34 (seule une date invalide rend null)', () => {
+    expect(ajouter(100001)).toBe('2299-11-17');
+    expect(ajouter(-100001)).toBe('1752-04-16');
+  });
   it('témoin : 31 jours après le 31 janvier', () => {
     expect(ajouter(31)).toBe('2026-03-03');
   });
