@@ -77,8 +77,10 @@ export function translateDetails(details: unknown): unknown {
 /** Cible d'un problème déduite du chemin quand l'appelant ne la donne pas. */
 export function targetOfPath(path: string | undefined): ProblemTarget {
   const first = (path ?? '').split(/[.[]/)[0] ?? '';
-  if (first === 'phases') return 'step';
-  if (first === 'documents') return 'document';
+  // Un point de validation d'une étape (`phases[i].points[j]…`) est visé avant l'étape qui le porte.
+  if (first === 'phases') return /^phases(?:\[\d+\]|\.\d+)\.points(?:[.[]|$)/.test(path ?? '') ? 'point' : 'step';
+  if (first === 'documents' || first === 'deliverables' || first === 'expectedMeetings') return 'document';
+  if (first === 'conditionalRules') return 'rule';
   return 'element';
 }
 

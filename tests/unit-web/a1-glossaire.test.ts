@@ -33,7 +33,7 @@ const lire = (chemin: string): string => {
 /** Mots « validés » : [mot ou tournure, remplacement, expression de recherche]. */
 const VALIDES: [string, string, RegExp][] = [
   ['Studio', 'Méthodes', /\bStudio\b/i],
-  ['workflow, workflows', 'étapes', /\bworkflows?\b/i],
+  ['workflow, workflows', 'statuts', /\bworkflows?\b/i],
   ['dérogation', 'exception justifiée', /\bdérogations?\b/i],
   ['clé technique', 'nom court de la méthode', /\bclés? techniques?\b/i],
   ['trait', 'usage', /\btraits?\b/i],
