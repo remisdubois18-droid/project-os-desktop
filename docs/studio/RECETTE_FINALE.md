@@ -64,4 +64,6 @@ Légende : ☑ prouvé par essai exécuté (Linux) · ◐ prouvé en partie (éc
 
 - `npm run typecheck` : 0 erreur. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : sortie 0.
 - vitest complet (`npx vitest run`) : **1 408 fichiers, 1 398 réussis, 3 ignorés, 7 en échec ; 15 507 essais, 15 339 réussis, 147 ignorés, 1 échec attendu, 20 échecs**. Échecs : `documents-one` (4), `formats-pieces` (intégration 1, unité 1), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2) — **fichiers connus du conteneur**, causes lues : module wasm de ONE absent (`build/one/win32-x64/project-os-one.wasm`) — plus `controle-chevauchements-portee` (1), **rendu rouge par SM-34** (Q devenue close n’avait plus de constat), corrigé puis relancé : 4 sur 4 verts.
-- e2e complet : voir la section suivante (rempli à la fin du lot).
+- e2e complet (`node scripts/build.mjs` puis `node scripts/run-e2e.mjs`, 41,9 min) : **557 réussis, 7 ignorés, 2 échecs** : `documents-one` (connu du conteneur) et `f1b-signature-fichier` (nouveau dans ce passage ; **2 sur 2 verts relancé seul** : instable sous la charge de la machine, non attribué au Studio).
+- Spec de qualité `tests/qualite/studio-performance.spec.ts` (R6, relevés communs) : 2 sur 2 réussis.
+- Les parcours cités ci-dessus (sm09 à sm30, sm33) font partie des 557 réussis.
