@@ -93,10 +93,10 @@ export function ensureOwnSigner(secrets: SecretStore, now: () => string): OwnSig
 }
 
 /** Signature de l'en-tête (sans le membre `signature`) : le membre à poser dans l'en-tête. */
-export function signHeader(header: ProjectFileHeader, signer: OwnSigner): SignatureMember {
+export function signHeader(header: ProjectFileHeader, signer: OwnSigner, domain?: string): SignatureMember {
   const { signature: _omitted, ...rest } = header;
   void _omitted;
-  const signature = sign(null, Buffer.from(signedMessage(rest), 'utf8'), signer.privateKey);
+  const signature = sign(null, Buffer.from(signedMessage(rest, domain), 'utf8'), signer.privateKey);
   return { v: PROJECT_SIGNATURE_VERSION, alg: PROJECT_SIGNATURE_ALGORITHM, publicKey: signer.publicKeyDer.toString('base64'), signature: signature.toString('base64') };
 }
 
@@ -104,7 +104,7 @@ export function signHeader(header: ProjectFileHeader, signer: OwnSigner): Signat
  * Ce que l'en-tête dit de sa signature, recalculé à partir de l'en-tête déjà jugé (le message n'est jamais lu dans le fichier) :
  * absente, mauvaise (membre mal formé, clé d'un autre type, point hors courbe, signature fausse ou malléable) ou juste.
  */
-export function verifyHeaderSignature(header: ProjectFileHeader): SignatureEvidence {
+export function verifyHeaderSignature(header: ProjectFileHeader, domain?: string): SignatureEvidence {
   if (header.signature === undefined) return { kind: 'absent' };
   const member = parseSignatureMember(header.signature);
   if (!member) return { kind: 'invalid' };
@@ -112,7 +112,7 @@ export function verifyHeaderSignature(header: ProjectFileHeader): SignatureEvide
     const der = Buffer.from(member.publicKey, 'base64');
     const key = createPublicKey({ key: der, format: 'der', type: 'spki' });
     if (key.asymmetricKeyType !== 'ed25519') return { kind: 'invalid' };
-    const ok = verify(null, Buffer.from(signedMessage(header), 'utf8'), key, Buffer.from(member.signature, 'base64'));
+    const ok = verify(null, Buffer.from(signedMessage(header, domain), 'utf8'), key, Buffer.from(member.signature, 'base64'));
     return ok ? { kind: 'valid', fingerprint: fingerprintOf(der) } : { kind: 'invalid' };
   } catch {
     return { kind: 'invalid' };

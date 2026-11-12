@@ -14,6 +14,7 @@ import { SIGNATURE_PHRASES } from '../../../core/contracts/project-signature';
 import { packSignatureSentence, serializePack, withSignature, type MethodPack } from '../../../core/studio/pack';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
+import { METHOD_PACK_SIGNATURE_DOMAIN } from '../../../core/contracts/project-signature';
 import { makeJudge, signatureView } from '../projectfile/judge';
 import { ensureOwnSigner, signHeader } from '../projectfile/signature';
 
@@ -27,7 +28,7 @@ export function signPack(s: WorkspaceSession, secrets: SecretStore | undefined, 
   const signer = ensureOwnSigner(secrets, () => s.now());
   // La signature porte sur le fichier tel qu'il sera lu : le texte écrit, relu (jamais l'objet en mémoire).
   const written = JSON.parse(serializePack(pack)) as object;
-  return withSignature(pack, signHeader(asSignable(written), signer));
+  return withSignature(pack, signHeader(asSignable(written), signer, METHOD_PACK_SIGNATURE_DOMAIN));
 }
 
 /**
@@ -35,7 +36,7 @@ export function signPack(s: WorkspaceSession, secrets: SecretStore | undefined, 
  * ou personne qu'on ne reconnaît plus : refus, phrase fixe de F1B, rien du fichier cité. Autres états : montrés, importables.
  */
 export function judgePack(s: WorkspaceSession, secrets: SecretStore | undefined, raw: Record<string, unknown>, author: string): PackSignatureView {
-  const judgement = makeJudge(s, secrets)(asSignable(raw));
+  const judgement = makeJudge(s, secrets, METHOD_PACK_SIGNATURE_DOMAIN)(asSignable(raw));
   if (judgement.state === 'invalid') throw new PosError('VALIDATION', SIGNATURE_PHRASES.signature_invalid, { reason: 'signature_invalid' });
   if (judgement.state === 'retired') throw new PosError('VALIDATION', SIGNATURE_PHRASES.signer_retired, { reason: 'signer_retired' });
   const view = signatureView(judgement, { createdBy: { name: author } } as Pick<ProjectFileHeader, 'createdBy'>);
