@@ -2004,6 +2004,10 @@ export class DocumentService {
       try {
         adapter = adapterFor(v.fileName);
       } catch {
+        // `.mpp` binaire : non pris en charge par décision (UC-06) ; la conduite est dite, pas seulement l'absence de lecteur.
+        if (extname(v.fileName).toLowerCase() === '.mpp') {
+          throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format .mpp (Microsoft Project binaire) n’est pas pris en charge. Enregistrez le planning en XML de projet ou en MPX depuis l’outil de planification, puis ajoutez ce fichier (le fichier « ${v.fileName} » est conservé tel quel).`, { fileName: v.fileName });
+        }
         throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format de « ${v.fileName} » n’est pas lu par Project OS (voir « Formats pris en charge »). Ouvrez le fichier dans l’éditeur du poste.`, { fileName: v.fileName });
       }
     }
