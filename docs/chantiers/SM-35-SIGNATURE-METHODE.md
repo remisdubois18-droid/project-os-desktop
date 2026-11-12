@@ -81,3 +81,4 @@ Intégration `tests/integration/sm35-signature-methode.test.ts` : critères 1 (s
 ## Limites (dites d’avance)
 
 Rien n’est vu par une personne ni sous Windows. Le coffre de l’essai est celui des essais (clé de test) ; le déverrouillage réel du coffre n’est pas exercé ici.
+- Étape 1 : essais rouges `tests/integration/sm35-signature-methode.test.ts` (20 essais) constatés : **17 rouges pour la bonne raison** (`sign` refusé « Paramètres invalides » : l’export signé n’existe pas ; `readPack` ne rend pas de `signature`), **3 verts à l’écriture** (compatibilité d’avant le lot : fichier d’avant, enveloppe 1, export non signé) — leur mutation est notée à l’étape 2. `npm run typecheck` à 0.
