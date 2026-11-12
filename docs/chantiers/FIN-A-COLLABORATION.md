@@ -1,0 +1,47 @@
+# FIN-A-COLLABORATION — UC-42 : fichiers par empreinte, partage des enregistrements, file de K remplie par M
+
+- **Branche** : `claude/fin-a-collaboration` (depuis la tête `43fbdd8e`, D-214).
+- **Identifiant de chantier** : `FIN-A-COLLABORATION`. **UC** : UC-42 (collaboration, même espace depuis plusieurs ordinateurs).
+- **Décisions** : D-214 (lancement) ; recadrage du propriétaire du 2026-10-25 (`docs/revue/RECADRAGE_2026-10-25.md` : accès à ses projets depuis n’importe quel PC avec son compte, droits réduits ; équipe complète SD en pause) ; MC30 à MC38, MC37-KF-7 ; ADR-K3, ADR-K7, ADR-K8 ; fiches `K-collaboration.md`, `M-fournisseurs.md`.
+- **Lots parallèles** : FIN-B1, FIN-B2, FIN-D (module Documents : FIN-D).
+
+## État : Étape 0 faite (cartographie sur le code réel, 2026-11-12). Aucun code encore.
+
+## Cartographie ([V] lu dans le code à `43fbdd8e` ; [H] hypothèse ; [P] proposition réversible ; [O] point ouvert)
+
+La ligne UC-42 de `docs/STATUS.md` retarde sur le code : trois de ses constats sont, pour partie, **déjà dépassés**. Constaté :
+
+1. **Fichiers par empreinte (C5)** — [V] la synchronisation des fichiers gérés **existe** : `src/backend/modules/sync/contents.ts` (dépôt `PUT`, lecture `GET`/`HEAD /v1/contents/<sha256>`, magasin, matérialisation au chemin déclaré, compteurs `filesDeposited`, `filesReceived`, `filesMaterialized`, `filesPending`, `filesMissing`, `filesDenied`, `filesAltered`), branchée au cycle de `sync/service.ts` (bilan en texte, lignes « N fichier(s) joint(s) … »). Essais existants : `sync-contenu-espace`, `sync-contenus-point`, `sync-depot-ecrivain-limite`, `meetings-attachments`, `tests/unit/sync-fichiers-geres.test.ts`. **Manque réel** : (a) aucun écran ne montre l’état des fichiers ; les compteurs n’existent que dans le texte du bilan du dernier cycle (`SyncStatus` de `src/core/contracts/api/sync.ts` ne porte rien sur les fichiers ; `SyncPage.tsx` n’en parle pas) ; (b) aucun essai e2e à deux postes qui joue « un fichier joint déposé sur le poste A arrive sur le poste B ».
+2. **Partage des enregistrements (R-35)** — [V] l’écran **existe** : `src/renderer/features/recordings/RecordingShares.tsx` (544 lignes : autorisation, demandes, aperçu, publication, copies reçues, arrêt, purge, retrait), monté par `RecordingsPage.tsx` ; e2e `recordings-shares.spec.ts` (2 essais : parcours jusqu’au refus « aucune transcription » ; hors équipe sans commande) ; publication et réception prouvées par `tests/integration/recordings-shares.test.ts` seulement (un poste ou point simulé). **Manque réel** : aucun essai e2e ni d’intégration **à deux postes avec le vrai point** qui joue publication → réception → lecture → arrêt/retrait de bout en bout par l’écran.
+3. **File de K remplie par M** — [V] `enqueueShareCall` a deux appelants dans `shares.ts` : `sweepRetentionDue` (retrait automatique échu, branché à l’ouverture et sur `onChange`, `index.ts:142-143`) et `retireNow` (`shares.ts:866`, geste explicite) ; la mention « jamais remplie » de MC37-KF-7 date d’avant. **Manque réel** : `recordingShares.flagConsentWithdrawn` est dans `outboxMethods` mais **personne ne l’enfile** : `recordings.recordConsent` (`recordings/service.ts:1006`, décision `withdrawn`) n’appelle pas `enqueueShareCall`. Un accord d’enregistrement retiré ne marque donc jamais les partages de cette réunion « accord retiré » chez l’auteur (le partage reste actif). `recordingShares.purge` est aussi listé dans `outboxMethods` mais n’est pas un appel de file (`purge` est un geste de l’auteur, sans `queueMethod`) : [O] à confirmer avec le contrat de K avant d’y toucher (ne rien enfiler pour `purge` tant que ce n’est pas tranché).
+4. **Accès à ses projets depuis n’importe quel PC avec son compte** — [V] déjà portés par `sync.join` / `sync.movePoint` / réalignement et le partage de projet F1A à F3B ; non rejoué comme parcours unique « mon compte sur un second PC » : à prouver par un essai à deux postes (mêmes compte et projets, droits réduits : modification, lecture).
+
+## Critères vérifiables (un par un)
+
+- **A1** (M, file) : retirer l’accord d’enregistrement d’une réunion dont l’auteur a des partages actifs enfile `recordingShares.flagConsentWithdrawn` (un élément par partage actif de l’auteur, dans la transaction de l’écriture locale, compte attendu = titulaire du jeton) ; l’exécuteur de K le joue au cycle suivant ; le partage passe « accord retiré » sur les deux postes ; un deuxième retrait ne double rien ; un partage déjà arrêté n’est pas enfilé.
+- **A2** (bout en bout) : essai à deux postes avec le vrai point : A publie, B reçoit (copie lisible), A retire l’accord, B ne lit plus.
+- **F1** (C5, écran) : la page Synchronisation montre « Fichiers » (déposés, reçus, posés, en attente, introuvables, refusés, d’un autre contenu) pour le dernier cycle, en phrases, sans « (s) ».
+- **F2** (C5, e2e) : un fichier joint déposé sur le poste A est reçu et posé sur le poste B (deux instances Electron, point réel).
+- **C1** (compte sur un autre PC) : le même compte sur un second poste retrouve ses projets ; compte en lecture : écriture refusée.
+- **P1** : chaque vert à l’écriture a sa mutation rouge notée au journal ; `typecheck`, `lint:boundaries`, `lint:overlaps` propres.
+
+## Fichiers attribués (liste fermée ; tout autre fichier = Demande)
+
+`src/backend/modules/sync/**` ; `src/core/sync/**` ; `src/backend/modules/recordings/shares.ts`, `index.ts` et, **pour la seule ligne d’enfilage de A1**, `recordings/service.ts` (partage des enregistrements ; annoncé ici, P-6) ; `src/renderer/features/sync/**` ; `src/renderer/features/connectors/SyncPanel.tsx` ; `src/renderer/features/recordings/RecordingShares.tsx` ; contrats `src/core/contracts/api/sync.ts` en ajout seulement ; essais `tests/**/fin-a-*` ; la migration éventuelle du module concerné (ajoutée à `tests/unit/migrations-frozen.test.ts`) ; cette fiche.
+
+## Jamais
+
+Ne pas toucher `src/backend/modules/documents/**` (FIN-D ; une ligne annoncée sinon Demande) ; la grille des droits, l’équipe complète (SD), les connecteurs par familles (CF) ; les méthodes figées ; les fichiers des autres lots FIN. Ne pas modifier une migration figée. Ne jamais réintroduire `Expression_Besoin`. Aucune règle métier inventée.
+
+## Demandes
+
+- **D-1 (à ORCH)** : la ligne STATUS d’UC-42 est en retard sur le code (points 1 à 3) ; à corriger à la clôture avec ma proposition.
+- **D-2 (à K/ORCH, [O])** : `recordingShares.purge` figure dans `outboxMethods` sans appel de file ; confirmer l’intention (je ne l’enfile pas).
+
+## Limites prévues
+
+Linux, postes simulés ou deux instances Electron d’une machine ; pas de deuxième PC réel ; pas d’essai Windows ; transcription réelle indisponible (moteur) : les essais de partage partent d’une transcription insérée par le montage.
+
+## Journal
+
+- 2026-11-12 — Étape 0 : cartographie ; fiche ; aucun code.
