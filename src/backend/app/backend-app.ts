@@ -20,6 +20,13 @@ import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
 import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
+
+/**
+ * Exceptions nominatives à l'isolement des secrets par module (revue NOUVEAU-KLMN-10). SM-35 (ADR-0030, Demande D1 de la fiche, à ratifier
+ * par ORCH) : le module du Studio signe un fichier de méthode avec **la même clé du poste** que le fichier de projet, qui vit sous
+ * `projectfile/…` : cette seule clé lui est ouverte, par les fonctions de F1B (`ensureOwnSigner`), sans second mécanisme.
+ */
+export const SHARED_SECRET_KEYS: Readonly<Record<string, readonly string[]>> = { studio: ['projectfile/signing-key'] };
 import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
@@ -168,7 +175,7 @@ export class BackendApp {
         {
           app: this,
           requireSession: () => this.requireSession(),
-          secrets: scopedSecrets(store, m.id),
+          secrets: scopedSecrets(store, m.id, SHARED_SECRET_KEYS[m.id] ?? []),
           media: scopedMediaGate(this.microphone, m.id),
           capture: this.capturePortFor(m.id),
           writes: this.writesPortFor(m.id),
