@@ -38,7 +38,7 @@ import { findType, findWorkflow } from '../domain/method-model';
 import { interpretMethod, type MethodModel, type PointModel } from '../domain/method-reader';
 import { applyFormulas } from '../domain/expressions';
 import { initialFieldValues } from '../domain/fields';
-import { deliverableObligations, meetingObligations, resolveRules, type Checkpoint } from '../domain/obligations';
+import { deliverableObligations, effectivePoint, meetingObligations, resolveRules, type Checkpoint } from '../domain/obligations';
 import { transitionOptions } from '../domain/workflow';
 
 /* ------------------------------------------------------------------------------------------------------ Projet */
@@ -459,7 +459,7 @@ export function evaluateScenario(def: MethodDefinition, answers: FieldValues, ti
   // Points de validation qui s'appliquent ici et arrêtent le passage (niveau obligatoire) : seuls eux contrôlent leurs documents et réunions.
   const controlling = new Set<string>();
   const addPoint = (step: ScenarioStep, p: PointModel, fallbackStepLabel: string): void => {
-    const applies = p.id === null ? p.appliesByDefault : rules.pointApplies(p.id, p.appliesByDefault);
+    const applies = effectivePoint(p, rules).appliesByDefault;
     if (!applies) return;
     const label = pointLabel(p, fallbackStepLabel);
     step.points.push({
