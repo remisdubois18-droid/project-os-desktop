@@ -130,3 +130,7 @@ Contrôle des chevauchements (moment A) : `git fetch --all --prune` fait ; `node
 **Limites** : (a) rien vu par une personne, rien sous Windows ; le compte du Test A est automatisé, sa confirmation par une personne est à SM-34 ; (b) l'état de l'étape 8 est posé par l'API (l'éditeur détache le document au retrait d'un point) ; (c) l'Atelier de la recette est celui que l'assistant produit (points d'étape, question « Criticité ») : les comptes « 6 puis 5 » d'E09 sont prouvés par le Test E sur la définition de PARCOURS ; (d) pas de revue indépendante des chevauchements (moment A : contrôle automatique seulement) ; (e) les dates de PARCOURS (« Demande passée le 4 novembre ») ne sont pas rejouées ; (f) SM-29 change les écrans : sélecteurs par rôle et nom accessible, mais les noms de boutons (ex. « Aller à l’élément ») et deux classes (`button.studio-frise-button`, `details.studio-more`) sont lus ; ORCH résout à la fusion ; (g) l'e2e complet a montré un échec hors lot (`f1b-signature-fichier`, vert seul).
 
 **Demandes** : D0 (registre), D1 (bouton « Aller au document », = SM-24 DA / SM-29), D2 (Test A à 8 au lieu de 7 = SM-25 D1 / SM-29), D3 (mot « devient facultatif » pour un document neuf, proposition), D4 (information : écarts d'assistant).
+
+## Clôture (ORCH, 2026-11-12)
+
+SM-30 intégré et clos par l'intégration g41 (D-210) ; correctifs d'intégration, réponses aux Demandes et points ouverts : D-210.
