@@ -32,14 +32,16 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
   const [busy, setBusy] = useState(false);
   // REV-ST-3 g (stu-T2a) : export sans le nom de la personne comme auteur (paramètre `anonymous` du contrat).
   const [anonymous, setAnonymous] = useState(false);
+  // SM-35 : signature facultative, décochée par défaut (la clé de ce poste, la même que celle des fichiers de projet).
+  const [signed, setSigned] = useState(false);
   const fileName = `${method.key}-${method.version}.json`;
 
   const run = async (overwrite: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite, ...(anonymous ? { anonymous: true } : {}) });
-      toast.success(`Pack exporté : ${r.path}`);
+      const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite, ...(anonymous ? { anonymous: true } : {}), ...(signed ? { sign: true } : {}) });
+      toast.success(`Pack exporté${r.signed ? ' et signé' : ''} : ${r.path}`);
       onClose();
     } catch (e) {
       const err = toApiError(e);
@@ -87,6 +89,12 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
         </label>
         <p className="hint small" id="studio-export-anon-hint">
           Coché, le nom reste vide dans le fichier. Un nom écrit dans la méthode elle-même (description, textes) y reste.
+        </p>
+        <label className="studio-check">
+          <input type="checkbox" checked={signed} disabled={busy} aria-describedby="studio-export-sign-hint" onChange={(e) => setSigned(e.target.checked)} /> Signer avec la clé de ce poste
+        </label>
+        <p className="hint small" id="studio-export-sign-hint">
+          Facultatif. La signature montre quel ordinateur a fait le fichier, et qu’il n’a pas changé depuis. Elle ne cache rien et n’autorise rien. Un fichier non signé reste importable. Une méthode au format 1 ne se signe pas. Même coché « Exporter sans mon nom », l’identifiant de cet ordinateur est dans le fichier.
         </p>
         <FormField label="Fichier de destination" htmlFor="studio-export-path" hint={`Chemin complet, par exemple …/${fileName}`}>
           <div className="input-row">
@@ -186,6 +194,11 @@ export function PackPreviewBody({ preview, sharing }: { preview: PackPreview; sh
   return (
     <>
       <Preview preview={preview} />
+      {preview.signature && (
+        <div className={`banner ${preview.signature.state === 'unknown' ? 'banner-warning' : 'studio-banner-info'}`} role="status" data-testid="pack-signature">
+          <strong>Signature</strong> {preview.signature.sentence}
+        </div>
+      )}
       {changes && <ChangesView state={changes} level={3} />}
       {warnings.length > 0 && (
         <div className="banner banner-warning" role="note">
