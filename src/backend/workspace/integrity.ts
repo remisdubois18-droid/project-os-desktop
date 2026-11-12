@@ -1,7 +1,7 @@
 /** Contrôles non destructifs avant de servir un espace ou déclarer une sauvegarde intègre. */
 import { createHash } from 'node:crypto';
 import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative as pathRelative, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { CONTENT_MAX_BYTES } from '../../core/sync';
@@ -55,9 +55,21 @@ const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`P
 export function resolveDocumentPath(db: Db, workspaceDir: string, relative: string): string {
   const folder = documentsFolderOf(db);
   if (folder !== null && (relative === DOCUMENTS_FILES_PREFIX.slice(0, -1) || relative.startsWith(DOCUMENTS_FILES_PREFIX))) {
-    return join(folder, ...relative.slice(DOCUMENTS_FILES_PREFIX.length - 1).split('/').filter(Boolean));
+    return confined(folder, join(folder, ...relative.slice(DOCUMENTS_FILES_PREFIX.length - 1).split('/').filter(Boolean)), relative);
   }
-  return join(workspaceDir, ...relative.split('/'));
+  return confined(workspaceDir, join(workspaceDir, ...relative.split('/')), relative);
+}
+
+/**
+ * Intégration g43 (revue de SM-34, D-212) : le chemin lu dans la base (réplicable en équipe) ne sort jamais de son dossier. Contrôle
+ * lexical, sans toucher au disque : un « .. » qui remonte au-dessus du dossier est refusé, jamais suivi.
+ */
+function confined(directory: string, target: string, relativeText: string): string {
+  const rel = pathRelative(directory, target);
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new PosError('WORKSPACE_INVALID', 'Le chemin d’un fichier de l’espace sort de son dossier : il n’est pas lu.', { path: relativeText });
+  }
+  return target;
 }
 
 /** La validité physique SQLite ne garantit ni les relations ni les valeurs JSON. */
