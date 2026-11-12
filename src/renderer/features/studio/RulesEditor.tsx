@@ -10,6 +10,7 @@ import { withProjectFields } from '../../../core/studio/form-layout';
 import { addRule, duplicateRule, fieldRemovalRefusal, possibleContradictions, removeRule, rulesOf } from '../../../core/studio/rule-editing';
 import { RULE_TEMPLATES, ruleFromTemplate } from '../../../core/studio/rule-templates';
 import { Button } from '../../components/ui';
+import { fid } from './paths';
 import { RuleSentence } from './RuleSentence';
 
 export interface RulesEditorProps {
@@ -70,9 +71,9 @@ export function RulesEditor({ def, canEdit, onChange }: RulesEditorProps) {
         </p>
       ))}
       {rules.length === 0 && <p className="muted small">{canEdit ? 'Aucune règle de la méthode : ajoutez-en une ci-dessous.' : 'Aucune règle de la méthode.'}</p>}
-      {rules.map((r) => (
+      {rules.map((r, i) => (
+        <div key={r.id} id={fid('conditionalRules', i)} tabIndex={-1}>
         <RuleSentence
-          key={r.id}
           def={def}
           rule={r}
           canEdit={canEdit}
@@ -84,6 +85,7 @@ export function RulesEditor({ def, canEdit, onChange }: RulesEditorProps) {
           }}
           onRemove={() => apply(removeRule(def, r.id))}
         />
+        </div>
       ))}
       {canEdit && (
         <div className="studio-card-actions" role="group" aria-label="Ajouter une règle de la méthode">
@@ -109,7 +111,7 @@ export function RulesEditor({ def, canEdit, onChange }: RulesEditorProps) {
 }
 
 /**
- * Les règles de la méthode sous « Champs du projet » (SM-22, §40) : le retrait d'une question passe par ici. Une question lue (ou visée)
+ * Le retrait d'une question sous « Champs du projet » (SM-22, §40) passe par ici ; l'éditeur des règles a son onglet (SM-29, Demande D2 de SM-22). Une question lue (ou visée)
  * par une règle de la méthode ne se retire pas : le refus nomme la règle de la méthode et reste écrit à l'écran, rien n'est retiré.
  * `children` reçoit le retrait à brancher sur la liste des questions.
  */
@@ -129,7 +131,6 @@ export function ProjectFieldsRules({ def, onChange, children }: { def: MethodDef
           {refusal}
         </p>
       )}
-      <RulesEditor def={def} canEdit onChange={onChange} />
     </>
   );
 }

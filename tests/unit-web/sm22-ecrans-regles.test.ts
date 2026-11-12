@@ -7,6 +7,7 @@ import { isValidElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import source from '../../src/renderer/features/studio/RulesEditor.tsx?raw';
+import editeurSource from '../../src/renderer/features/studio/DraftEditor.tsx?raw';
 import sourcePhrase from '../../src/renderer/features/studio/RuleSentence.tsx?raw';
 import { atelier } from '../helpers/sm22-atelier';
 
@@ -294,8 +295,10 @@ describe('SM-22 (8) — retirer une question lue par une règle de la méthode :
     expect(recu.at(-1)!.projectFields.some((f) => f.key === 'objectif')).toBe(false);
     expect(recu.at(-1)!.projectFields).toHaveLength(DEF.projectFields.length - 1);
   });
-  it('les règles de la méthode se montrent sous les champs du projet', () => {
+  it('les règles de la méthode ont leur onglet (SM-29, Demande D2) : plus montées sous les champs du projet', () => {
     const { arbre } = monte(DEF, () => undefined);
-    expect(findAll(arbre, (e) => e.type === RulesEditor)).toHaveLength(1);
+    expect(findAll(arbre, (e) => e.type === RulesEditor)).toHaveLength(0);
+    expect(editeurSource).toMatch(/\{ key: 'rules', label: 'Règles de la méthode' \}/);
+    expect(editeurSource).toMatch(/tab === 'rules' &&[\s\S]*<RulesEditor def=\{def\} canEdit=\{canEdit\}/);
   });
 });

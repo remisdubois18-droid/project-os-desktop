@@ -1,6 +1,6 @@
 /**
  * SM-22 — règles de la méthode « Si… alors… » dans l'application assemblée (Electron réel ; UC-10, UC-20 ; critères (1), (5), (6) du plan).
- * Parcours : méthode au format 2 copiée par le pont d'API ; à l'écran, onglet « Champs du projet », une règle de la méthode composée avec des listes
+ * Parcours : méthode au format 2 copiée par le pont d'API ; à l'écran, onglet « Règles de la méthode », une règle de la méthode composée avec des listes
  * (sans syntaxe), une autre tirée d'un modèle, « Dupliquer » puis « Retirer » ; enregistrement ; publication ; projet « données
  * personnelles Oui » : l'analyse est demandée à la sortie de l'Étude ; Étude validée, la criticité passe à « Critique » : l'Étude reste
  * validée, la fiche de risques apparaît « manquante, devenue obligatoire le ‹date› » au prochain point, qui ne passe pas sans elle.
@@ -64,7 +64,8 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await expect(page.getByRole('heading', { name: /Méthode à règles v1\.0\.0/ })).toBeVisible();
-  await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
+  // SM-29 (Demande D2 de SM-22) : les règles de la méthode ont leur onglet.
+  await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
   const regles = page.getByRole('region', { name: 'Règles de la méthode' });
   await expect(regles).toContainText('Aucune règle de la méthode');
 
@@ -98,11 +99,13 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   await regles.getByRole('button', { name: 'Retirer la règle de la méthode « Données personnelles (copie) »' }).click();
   await expect(regles.locator('[data-rule]')).toHaveCount(2);
 
-  // Retirer une question lue par une règle de la méthode : refusé à l'écran, la question reste (§40).
+  // Retirer une question lue par une règle de la méthode : refusé à l'écran (sous « Champs du projet »), la question reste (§40).
+  await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
   await page.getByRole('button', { name: 'Retirer le champ Le projet contient des données personnelles' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Cette question est lue par la règle de la méthode « Données personnelles » : modifiez-la d’abord.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retirer le champ Le projet contient des données personnelles' })).toBeVisible();
 
+  await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
   // Aucune clé technique, aucun « règle » seul, aucun défilement horizontal.
   const texte = await regles.innerText();
   expect(texte).not.toMatch(/\bregle_[a-z0-9]{6}|\bdoc_[a-z0-9]{6}|\bat_least|\bdonnees_perso\b|\(s\)/);

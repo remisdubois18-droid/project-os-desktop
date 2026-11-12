@@ -3,6 +3,8 @@
  * publication versionnée et immuable (UC-04, UC-13 ; invariant « publication sans modification
  * silencieuse des projets existants »).
  */
+import { lstatSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import {
@@ -27,7 +29,9 @@ import { isBarringMilestonePath } from '../../../core/studio/issue-text';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { ARCHIVED_NAME_TAKEN, restoreTarget, RESTORE_OTHER_METHOD, RESTORE_VERSION_CHANGED } from '../../../core/studio/versions';
-import { checksumOf } from '../../util/hash';
+import { CONTENT_MAX_BYTES } from '../../../core/sync';
+import { checksumOf, sha256 } from '../../util/hash';
+import { DOCUMENTS_FILES_PREFIX, documentsFolderOf, POINT_SPACE_KEY } from '../../workspace/integrity';
 import { logTech } from '../../app/tech-log';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -823,6 +827,66 @@ export class MethodService {
     );
   }
 
+  /**
+   * Corruption de modèle à la publication (SM-29, Demande DC de SM-24, bloquant). Le lien modèle ↔ document attendu est tenu par le module
+   * Documents (SM-19, ARB-R-16) : il n'est pas dans la définition, donc lu ici, au service. Pour chaque document attendu de la version publiée
+   * qui a un modèle (non archivé) de la même sorte, la dernière version publiée du modèle doit avoir son fichier, au code de contrôle
+   * enregistré. Une première version n'a aucun lien ; un espace sans module Documents n'a rien à contrôler. Dans l'espace du point, ou pour un
+   * fichier trop gros pour être transporté d'un espace d'équipe, l'absence du fichier est normale (même règle que le contrôle de l'espace).
+   */
+  private damagedTemplateIssues(key: string, def: MethodDefinition): Issue[] {
+    const deliverables = def.deliverables ?? [];
+    if (deliverables.length === 0) return [];
+    let rows: { deliverableId: string; name: string; typeKey: string; relativePath: string; size: number; sha256: string }[];
+    try {
+      rows = this.s.db.all(
+        `SELECT l.deliverable_id AS deliverableId, t.name AS name, t.type_key AS typeKey, v.relative_path AS relativePath, v.size AS size, v.sha256 AS sha256
+           FROM document_template_links l
+           JOIN document_templates t ON t.id = l.template_id
+           JOIN document_template_versions v ON v.template_id = t.id AND v.status = 'published'
+          WHERE l.method_key = ? AND t.archived_at IS NULL
+            AND v.version = (SELECT MAX(w.version) FROM document_template_versions w WHERE w.template_id = t.id AND w.status = 'published')
+          ORDER BY l.deliverable_id`,
+        key,
+      );
+    } catch {
+      return []; // espace sans module Documents
+    }
+    if (rows.length === 0) return [];
+    const team = this.readSetting(`SELECT value FROM access_settings WHERE key = 'team'`) === '1';
+    const point = team && this.readSetting('SELECT value FROM sync_state WHERE key = ?', POINT_SPACE_KEY) === '1';
+    const folder = documentsFolderOf(this.s.db);
+    const issues: Issue[] = [];
+    for (const r of rows) {
+      const index = deliverables.findIndex((d) => d.id === r.deliverableId && d.typeKey === r.typeKey);
+      if (index < 0) continue; // lien vers un document que cette version n'attend plus : rien à contrôler
+      const rel = r.relativePath;
+      const path = folder !== null && rel.startsWith(DOCUMENTS_FILES_PREFIX) ? join(folder, ...rel.slice('files/documents'.length).split('/').filter(Boolean)) : join(this.s.info.directory, ...rel.split('/'));
+      const where = `Le modèle « ${r.name} » du document attendu « ${deliverables[index]!.label} »`;
+      let bytes: Buffer | null = null;
+      try {
+        bytes = lstatSync(path).isFile() ? readFileSync(path) : null;
+      } catch {
+        bytes = null;
+      }
+      if (bytes === null) {
+        if (point || (team && Number(r.size) > CONTENT_MAX_BYTES)) continue;
+        issues.push({ path: `deliverables[${index}]`, message: `${where} est introuvable : son fichier a disparu. Importez-le de nouveau dans « Modèles de documents » avant de publier.` });
+      } else if (sha256(bytes) !== r.sha256) {
+        issues.push({ path: `deliverables[${index}]`, message: `${where} est abîmé : son fichier ne correspond plus à son code de contrôle. Importez-le de nouveau dans « Modèles de documents » avant de publier.` });
+      }
+    }
+    return issues;
+  }
+
+  private readSetting(sql: string, ...params: unknown[]): string | null {
+    try {
+      return this.s.db.get<{ value: string }>(sql, ...params)?.value ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   publish(key: string, version: string, releaseNote?: string, checksum?: string): MethodVersionRecord {
     return this.s.tx(() => {
       const row = this.row(key, version);
@@ -857,6 +921,9 @@ export class MethodService {
           moduleIssues,
         );
       }
+      // Corruption de modèle (SM-29, Demande DC de SM-24) : jamais au rejeu (le fichier d'un modèle est propre à ce poste).
+      const damaged = v.definition && !replayed ? this.damagedTemplateIssues(key, v.definition) : [];
+      if (damaged.length) throw refused('Un modèle de document lié à la méthode est abîmé : rien n’a été publié.', damaged);
       const latest = this.latestReleased(key);
       if (latest && compareSemver(version, latest) <= 0) {
         throw new PosError('VALIDATION', `La version doit être supérieure à la dernière version publiée (${latest}).`);

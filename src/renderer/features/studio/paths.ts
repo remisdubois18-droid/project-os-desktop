@@ -2,7 +2,7 @@
  * Chemins dans une définition de méthode (`objectTypes[0].fields[2].key` ou `objectTypes.0.fields.2.key`)
  * → onglet de l'éditeur, élément sélectionné et identifiant HTML du contrôle à mettre au point.
  */
-export type EditorTab = 'general' | 'projectFields' | 'types' | 'workflows' | 'views' | 'dashboard' | 'phases' | 'modules' | 'simulation';
+export type EditorTab = 'general' | 'projectFields' | 'types' | 'workflows' | 'views' | 'dashboard' | 'phases' | 'rules' | 'modules' | 'simulation';
 
 export function pathSegments(path: string | undefined): string[] {
   if (!path) return [];
@@ -46,7 +46,13 @@ export function targetOf(path: string | undefined): PathTarget {
     case 'dashboard':
       return { tab: 'dashboard', ids };
     case 'phases':
+    case 'deliverables':
+    case 'expectedMeetings':
+    case 'deliverableCategories':
       return { tab: 'phases', ids };
+    case 'conditionalRules':
+    case 'projectCriticality':
+      return { tab: 'rules', ids };
     case 'closure':
       return { tab: 'phases', ids: [...ids, 'studio-closure-card'] };
     case 'projectRoles':
@@ -56,4 +62,13 @@ export function targetOf(path: string | undefined): PathTarget {
     default:
       return { tab: 'general', ids };
   }
+}
+
+/**
+ * Rang de l'étape à ouvrir pour un problème : `phases[i]` ou un point de cette étape (`phases[i].points[j]…`) ouvrent l'étape i ;
+ * la sortie, la clôture et tout autre chemin vont par `targetOf` (null).
+ */
+export function stepIndexOf(path: string | undefined): number | null {
+  const m = /^phases(?:\[(\d+)\]|\.(\d+))(?:[.[]points(?:[.[]|$).*)?$/.exec(path ?? '');
+  return m ? Number(m[1] ?? m[2]) : null;
 }

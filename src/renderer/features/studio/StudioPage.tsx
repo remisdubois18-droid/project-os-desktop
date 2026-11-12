@@ -30,7 +30,7 @@ import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mot
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
 
-type Screen = { kind: 'catalog' } | { kind: 'view'; key: string; version: string } | { kind: 'edit'; key: string; version: string };
+type Screen = { kind: 'catalog' } | { kind: 'view'; key: string; version: string } | { kind: 'edit'; key: string; version: string; tryOnOpen?: boolean };
 
 const ORIGIN_ORDER = { builtin: 0, user: 1, imported: 2 } as const;
 
@@ -217,7 +217,8 @@ export function StudioPage() {
   const openWizardResult = (m: CreatedMethod) => {
     setWizard(false);
     toast.success(`Votre méthode « ${m.name} » est prête, en brouillon : essayez-la, puis publiez-la quand elle vous convient.`);
-    setScreen({ kind: 'edit', key: m.key, version: m.version });
+    // « Créer et essayer ma méthode » : l'essai s'ouvre dès l'ouverture du brouillon (SM-29, Demande D1 de SM-25).
+    setScreen({ kind: 'edit', key: m.key, version: m.version, ...(m.tryNow === true ? { tryOnOpen: true } : {}) });
   };
 
   /** Archive un brouillon depuis le catalogue : l'empreinte est relue juste avant, rien n'est effacé. */
@@ -361,6 +362,7 @@ export function StudioPage() {
           key={`${screen.key}@${screen.version}`}
           methodKey={screen.key}
           version={screen.version}
+          {...(screen.tryOnOpen ? { tryOnOpen: true } : {})}
           onBack={backToGallery}
           onPublished={(r) => setScreen({ kind: 'view', key: r.key, version: r.version })}
         />

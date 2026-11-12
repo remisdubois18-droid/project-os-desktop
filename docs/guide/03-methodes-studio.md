@@ -93,6 +93,16 @@ sur **Méthodes** revient à la galerie (non vérifié sous Windows).
 
 La zone « Validation de la méthode » signale les erreurs en continu ; cliquer sur une erreur amène au champ en cause.
 
+## Créer ma méthode en sept pages
+
+> Chantier SM-25 (guide ajouté par SM-29) : essais automatiques sous Linux ; **jamais essayé par une personne**, ni sous Windows.
+
+**Créer ma méthode** ouvre une fenêtre en sept pages. Le fil dit où vous en êtes (« Page 2 sur 7 », avec le titre de la page) :
+**Nom de la méthode**, **Les étapes**, **Les validations**, **Les documents attendus**, **Les réunions attendues**,
+**Les niveaux**, **Les règles de la méthode**. « Retour » garde vos réponses. Une étape retirée à la page 2 emporte sa
+validation, ses documents et ses réunions : l’écran le dit. **Préciser davantage** ouvre l’assistant par questions décrit
+plus bas. **Créer et essayer ma méthode** crée le brouillon et ouvre directement **Essayer ma méthode** ; rien n’est publié.
+
 ## Créer ma méthode par questions
 
 > Chantier E1-METHODE-GUIDEE : intégré sur la branche du chantier, essais automatiques sous Linux
@@ -383,8 +393,8 @@ ne voit pas **Publier…** (le bouton est absent, pas grisé), sauf dans **Essay
 ### Vérifier et publier
 
 > Chantier SM-10 : essais automatiques sous Linux (`sm10-*`, `sm10-problemes-publication`) ; jamais regardé par une personne
-> ni essayé sous Windows. Seuls les contrôles que le logiciel fait aujourd’hui sont listés ; les contrôles des documents, des
-> points de validation et des réunions viendront avec le lot SM-24.
+> ni essayé sous Windows. Les contrôles des documents, des points de validation et des réunions (lot SM-24) sont dans la
+> même liste ; chaque ligne mène à l’élément concerné (lot SM-29).
 
 En haut de l’éditeur, la zone **Validation de la méthode** donne une seule liste, avec un seul comptage : « **6 problèmes
 détectés : 1 bloquant, 5 à vérifier** » (« 1 problème détecté » au singulier). Chaque ligne commence par ⛔ **Bloquant** ou

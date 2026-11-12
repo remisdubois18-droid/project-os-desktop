@@ -16,6 +16,7 @@ const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   unreachable_state: 'État inaccessible',
   dead_end: 'Impasse',
   impossible_condition: 'Condition impossible',
+  method_check: 'À vérifier',
   trapped_cycle: 'Cycle sans issue',
   no_final_state: 'Aucun état final',
   unused_workflow: 'Statuts inutilisés',

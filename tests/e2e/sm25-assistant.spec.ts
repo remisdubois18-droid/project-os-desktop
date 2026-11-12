@@ -122,7 +122,9 @@ test('Test A : 5 étapes, 2 validations, 3 documents — créés, essayés, publ
 
   // Le brouillon est créé, rien n'est publié.
   await expect(page.getByText('Brouillon créé : rien n’est publié.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.0\.0/ })).toBeVisible();
+  // SM-29 (Demande D1 de SM-25) : l'essai s'ouvre dès la création, sans clic de plus.
+  const trial = page.getByRole('dialog', { name: 'Essayer ma méthode' });
+  await expect(trial).toBeVisible();
   const made = await userMethods(page);
   expect(made).toHaveLength(1);
   expect(made[0]).toMatchObject({ key: 'user.methode_atelier', version: '1.0.0', status: 'draft' });
@@ -139,23 +141,20 @@ test('Test A : 5 étapes, 2 validations, 3 documents — créés, essayés, publ
     ['Bilan du projet', 'required'],
   ]);
   expect((def.deliverables ?? []).filter((d) => d.point !== undefined)).toHaveLength(2);
-  // Intégration g38 : depuis SM-24, le Test A porte des « à vérifier » (critère 6 de SM-24) ; aucun bloquant.
-  await expect(page.getByRole('region', { name: 'Problèmes de la méthode' })).toContainText(/détectés? : 0 bloquant,/);
+  // Intégration g38 : depuis SM-24, le Test A porte des « à vérifier » (critère 6 de SM-24) ; aucun bloquant. (L'essai est ouvert devant :
+  // la région est lue dans le document, sans passer par l'arbre d'accessibilité que la fenêtre masque.)
+  await expect(page.locator('[aria-label="Problèmes de la méthode"]')).toContainText(/détectés? : 0 bloquant,/);
   await shot(page, 'sm25-05-brouillon');
 
-  // Essai puis publication (« Essayer ma méthode » est à un clic tant que la Demande D1 n'est pas faite).
-  actions += 1; // 6 [Essayer ma méthode]
-  await page.getByRole('button', { name: 'Essayer ma méthode' }).click();
-  const trial = page.getByRole('dialog', { name: 'Essayer ma méthode' });
-  await expect(trial).toBeVisible();
-  actions += 1; // 7 [Publier…]
+  // Essai (déjà ouvert) puis publication.
+  actions += 1; // 6 [Publier…]
   await trial.getByRole('button', { name: 'Publier…' }).click();
   const publish = page.getByRole('dialog', { name: /Publier « Méthode Atelier » version 1\.0\.0/ });
   await expect(publish).toBeVisible();
   // Les points « à vérifier » sont nommés ; la case qui les reconnaît n'est pas une action principale (cocher).
   const confirm = publish.getByRole('checkbox');
   if ((await confirm.count()) > 0) await confirm.first().check();
-  actions += 1; // 8 [Publier définitivement…]
+  actions += 1; // 7 [Publier définitivement…]
   await publish.getByRole('button', { name: /^Publier définitivement la version 1\.0\.0/ }).click();
   await expect(publish).toBeHidden();
   const published = await userMethods(page);
