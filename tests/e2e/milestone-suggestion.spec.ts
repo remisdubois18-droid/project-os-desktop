@@ -21,11 +21,11 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
-  await page.getByRole('tab', { name: 'Phases' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   await expect(page.locator('#studio-phases')).toContainText('sert seulement à suggérer la date d’un jalon');
-  await page.getByLabel('Durée indicative de la phase 1 (jours, facultatif)').fill('0');
+  await page.getByLabel('Durée indicative de l’étape 1 (jours, facultatif)').fill('0');
   await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/\d+ problèmes? détectés? : [1-9]\d* bloquants?/);
-  await page.getByLabel('Durée indicative de la phase 1 (jours, facultatif)').fill('20');
+  await page.getByLabel('Durée indicative de l’étape 1 (jours, facultatif)').fill('20');
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
@@ -41,12 +41,12 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet jalonné');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   const suggested = addDays(isoToday(), 20);
   const row = page.locator('tr[data-phase="cadrage"]');
   const input = page.getByLabel('Date prévue du jalon « Validation du cadrage »');
   await expect(input).toHaveValue('');
-  await expect(row.locator('[data-suggestion="cadrage"]')).toContainText(`Date suggérée par la méthode : ${formatDateFr(suggested)} (20 jours après l’entrée dans la phase (${formatDateFr(isoToday())}))`);
+  await expect(row.locator('[data-suggestion="cadrage"]')).toContainText(`Date suggérée par la méthode : ${formatDateFr(suggested)} (20 jours après l’entrée dans l’étape (${formatDateFr(isoToday())}))`);
   await expect(page.locator('tr[data-phase="realisation"] [data-suggestion]')).toHaveCount(0);
 
   // Retenue sur action de l'utilisateur.

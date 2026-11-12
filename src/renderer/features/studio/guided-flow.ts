@@ -38,7 +38,7 @@ const ORDER: readonly WizardPage[] = ['nom', 'genres', 'etapes', 'infos', 'docum
 export const PAGE_TITLES: Record<WizardPage, string> = {
   nom: 'Le nom de votre méthode',
   genres: 'Ce que vous suivez',
-  etapes: 'Les étapes',
+  etapes: 'Les statuts',
   infos: 'Les informations',
   documents: 'Les documents',
   vues: 'Les vues',

@@ -31,7 +31,7 @@ describe('menu partagé : appelants actuels', () => {
 describe('menu partagé : options facultatives', () => {
   const entries = [
     { key: 'a', label: 'Renommer', onSelect: () => undefined, testId: 'e-a' },
-    { key: 'b', label: 'Clôturer', onSelect: () => undefined, disabled: 'Toutes les phases doivent d’abord être passées.', separatorBefore: true },
+    { key: 'b', label: 'Clôturer', onSelect: () => undefined, disabled: 'Toutes les étapes doivent d’abord être passées.', separatorBefore: true },
   ];
   const html = renderToStaticMarkup(createElement(MenuButton, { label: 'Menu', ariaLabel: 'Menu du tableau', entries, defaultOpen: true, floating: true, testId: 'b-menu' }));
 
@@ -50,7 +50,7 @@ describe('menu partagé : options facultatives', () => {
     expect(item).not.toContain(' disabled');
     const by = /aria-describedby="([^"]+)"/.exec(item)?.[1];
     expect(by).toBeTruthy();
-    expect(html).toMatch(new RegExp(`id="${by}"[^>]*>Toutes les phases doivent d’abord être passées\\.`));
+    expect(html).toMatch(new RegExp(`id="${by}"[^>]*>Toutes les étapes doivent d’abord être passées\\.`));
   });
 
   it('séparateur et identifiant d’essai', () => {

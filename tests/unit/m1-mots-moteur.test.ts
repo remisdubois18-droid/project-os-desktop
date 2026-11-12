@@ -49,13 +49,13 @@ describe('checkTransition : phrases du moteur', () => {
     sansMot(r.reasons);
   });
 
-  it('passage non déclaré pour aucun type : « … n’est pas prévu par les étapes du type. »', () => {
+  it('passage non déclaré pour aucun type : « … n’est pas prévu par les statuts du type. »', () => {
     const r = checkTransition(WORKFLOW, subject('a_faire'), 'abandonne', [], 'tache');
     expect(r.allowed).toBe(true); // déclaré par « * »
     const undeclared = checkTransition(WORKFLOW, subject('en_cours'), 'a_faire', [], 'tache');
     expect(undeclared).toEqual({
       allowed: false,
-      reasons: ['Le passage de « En cours » à « À faire » n’est pas prévu par les étapes du type.'],
+      reasons: ['Le passage de « En cours » à « À faire » n’est pas prévu par les statuts du type.'],
       transition: null,
       commentRequired: false,
       derogable: false,
@@ -77,7 +77,7 @@ describe('checkTransition : phrases du moteur', () => {
 
   it('état de départ absent : « (aucun) » inchangé', () => {
     const r = checkTransition(WORKFLOW, subject(null), 'termine', [], 'tache');
-    expect(r.reasons).toEqual(['Le passage de « (aucun) » à « Terminé » n’est pas prévu par les étapes du type.']);
+    expect(r.reasons).toEqual(['Le passage de « (aucun) » à « Terminé » n’est pas prévu par les statuts du type.']);
   });
 
   it('condition non remplie : exception possible, raison de la condition inchangée', () => {
@@ -211,7 +211,7 @@ describe('décisions d’éléments (E1) : mêmes décisions, mots du moteur', (
     const move = (state: string | null, to: string, over: Partial<Parameters<typeof decideTransition>[0]> = {}) =>
       decideTransition({ workflow: WORKFLOW, type: TYPE, item: { title: 'T', state, fields: {} }, to, ...over });
     expect(move('a_faire', 'a_faire')).toEqual({ allowed: false, message: 'L’élément est déjà à l’état « À faire ».', reasons: ['L’élément est déjà à l’état « À faire ».'], derogable: false });
-    expect(move('en_cours', 'a_faire')).toMatchObject({ allowed: false, message: 'Le passage de « En cours » à « À faire » n’est pas prévu par les étapes du type.', derogable: false });
+    expect(move('en_cours', 'a_faire')).toMatchObject({ allowed: false, message: 'Le passage de « En cours » à « À faire » n’est pas prévu par les statuts du type.', derogable: false });
     expect(move('en_cours', 'termine')).toMatchObject({ allowed: false, reasons: ['Le responsable est obligatoire.'], derogable: true });
     expect(move('en_cours', 'termine', { derogation: { reason: 'Urgence' } })).toEqual({
       allowed: true,

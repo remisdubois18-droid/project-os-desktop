@@ -70,7 +70,7 @@ function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) 
         <strong>Vues :</strong> {d.views.map((v) => v.label).join(', ') || 'aucune'}
       </div>
       <div>
-        <strong>Phases :</strong> {d.phases.length ? d.phases.map((p) => p.label).join(' → ') : 'aucune phase imposée'}
+        <strong>Étapes :</strong> {d.phases.length ? d.phases.map((p) => p.label).join(' → ') : 'aucune étape imposée'}
       </div>
     </div>
   );
@@ -209,7 +209,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
                 {item.title}{' '}
                 <span className="muted small">
                   · {type?.label ?? item.typeKey}
-                  {phase ? ` · phase « ${phase} »` : item.phase === null ? ' · hors phase' : ''}
+                  {phase ? ` · étape « ${phase} »` : item.phase === null ? ' · hors étape' : ''}
                 </span>
               </label>
               {item.description && <p className="muted small">{item.description}</p>}

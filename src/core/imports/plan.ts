@@ -344,7 +344,7 @@ export function buildPlan(input: PlanInput): Plan {
         if (p === null) {
           errors.push({
             column: null,
-            message: `Le statut « ${findState(workflow, to)?.label ?? to} » n’est pas atteignable depuis « ${findState(workflow, from)?.label ?? from} » selon les étapes du type.`,
+            message: `Le statut « ${findState(workflow, to)?.label ?? to} » n’est pas atteignable depuis « ${findState(workflow, from)?.label ?? from} » selon les statuts du type.`,
           });
         } else {
           path = p;
@@ -367,7 +367,7 @@ export function buildPlan(input: PlanInput): Plan {
       }
       if (path.length) changes.push({ label: 'Statut', before: findState(workflow, current.state)?.label ?? '', after: state?.label ?? '' });
       if (phaseValue !== undefined && phaseValue !== current.phase) {
-        changes.push({ label: 'Phase', before: def.phases.find((p) => p.key === current.phase)?.label ?? '', after: def.phases.find((p) => p.key === phaseValue)?.label ?? '' });
+        changes.push({ label: 'Étape', before: def.phases.find((p) => p.key === current.phase)?.label ?? '', after: def.phases.find((p) => p.key === phaseValue)?.label ?? '' });
       } else if (phaseValue === current.phase) phaseValue = undefined;
     }
 

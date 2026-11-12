@@ -357,13 +357,13 @@ export function ItemEditor({
             <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
           </FormField>
           {method.definition.phases.length > 0 && (
-            <FormField label="Phase" htmlFor="item-phase" hint={target.mode === 'create' ? 'Par défaut : la phase en cours du projet.' : undefined}>
+            <FormField label="Étape" htmlFor="item-phase" hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
               <select
                 id="item-phase"
                 value={phase === undefined ? (item ? item.phase ?? '' : '') : phase ?? ''}
                 onChange={(e) => setPhase(e.target.value || null)}
               >
-                <option value="">{target.mode === 'create' ? '(phase en cours)' : '—'}</option>
+                <option value="">{target.mode === 'create' ? '(étape en cours)' : '—'}</option>
                 {method.definition.phases.map((p) => (
                   <option key={p.key} value={p.key}>
                     {p.label}

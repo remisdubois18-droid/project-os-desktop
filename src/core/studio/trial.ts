@@ -146,7 +146,7 @@ export function moveTrialCard(
   if (!card) return refused('Cette carte n’existe pas dans l’essai.');
   const type = findType(p.def, card.typeKey);
   const workflow = type ? findWorkflow(p.def, type.key) : undefined;
-  if (!type || !workflow) return refused('Ce type d’élément n’a pas d’étapes : une carte se place dans une colonne.');
+  if (!type || !workflow) return refused('Ce type d’élément n’a pas de statuts : une carte se place dans une colonne.');
   const linkedNotTried = linkedOnTransition(workflow, type, card.state, to);
   const decision = decideTransition({ workflow, type, item: card, to, comment: opts.comment, derogation: opts.derogation });
   if (!decision.allowed) return { ok: false, message: decision.message, reasons: decision.reasons, derogable: decision.derogable, linkedNotTried };
@@ -216,7 +216,7 @@ export function trialColumns(p: TrialProject, board: TrialBoard): TrialBoardColu
 /** Ajoute des colonnes à un tableau libre (nom, nombre : règles de `board.ts`) ; tout ou rien. */
 export function addTrialColumns(p: TrialProject, boardKey: string, labels: readonly string[]): { ok: true; project: TrialProject } | TrialFailure {
   const board = trialBoards(p.def).find((b) => b.key === boardKey);
-  if (!board || board.mode !== 'free') return { ok: false, message: 'On ne crée des colonnes que dans un tableau libre : ici, les colonnes sont les étapes de la méthode.' };
+  if (!board || board.mode !== 'free') return { ok: false, message: 'On ne crée des colonnes que dans un tableau libre : ici, les colonnes sont les statuts de la méthode.' };
   const names: string[] = [];
   for (const label of labels) {
     const check = validateColumnLabel(label);
@@ -241,7 +241,7 @@ export function addTrialColumns(p: TrialProject, boardKey: string, labels: reado
 /** Place une carte dans une colonne d'un tableau libre : aucune étape ne change. */
 export function placeTrialCard(p: TrialProject, boardKey: string, cardId: string, columnId: string): { ok: true; project: TrialProject } | TrialFailure {
   const board = trialBoards(p.def).find((b) => b.key === boardKey);
-  if (!board || board.mode !== 'free') return { ok: false, message: 'Ce tableau suit les étapes de la méthode : une carte change de colonne en changeant d’étape.' };
+  if (!board || board.mode !== 'free') return { ok: false, message: 'Ce tableau suit les statuts de la méthode : une carte change de colonne en changeant de statut.' };
   const card = p.cards.find((c) => c.id === cardId);
   if (!card || !board.typeKeys.includes(card.typeKey)) return { ok: false, message: 'Cette carte n’est pas dans ce tableau.' };
   if (columnId === PROVISIONAL_COLUMN_ID || !(p.columns[boardKey] ?? []).some((c) => c.id === columnId)) return { ok: false, message: 'Cette colonne n’existe pas dans l’essai.' };

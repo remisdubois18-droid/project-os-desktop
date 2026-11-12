@@ -76,8 +76,8 @@ describe('stu-C1 : contrat des éléments de départ', () => {
     expect(messages({ items: [ok.items[1], { ...ok.items[1], title: 'Autre' }] })).toContain('Clé d’élément de départ en double : parties_prenantes');
     expect(messages({ items: [ok.items[1], { ...ok.items[1], key: 'autre', title: ' recenser les parties prenantes ' }] })).toContain('Élément de départ en double');
     expect(one({ typeKey: 'inconnu' })).toBe('L’élément de départ « X » cite un type inconnu : inconnu.');
-    expect(one({ typeKey: 'action', phase: 'nulle_part' })).toContain('phase inconnue');
-    expect(one({ typeKey: 'action', phase: 'cadrage' }, blankMethod)).toContain('phase inconnue');
+    expect(one({ typeKey: 'action', phase: 'nulle_part' })).toContain('étape inconnue');
+    expect(one({ typeKey: 'action', phase: 'cadrage' }, blankMethod)).toContain('étape inconnue');
     expect(one({ typeKey: 'action', phase: null }, blankMethod)).toBe('');
     expect(one({ typeKey: 'action', meetingType: 'generique' })).toContain('n’est pas une réunion');
     expect(one({ typeKey: 'reunion', meetingType: 'comite' })).toContain('type de réunion inconnu');

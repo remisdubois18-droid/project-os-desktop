@@ -38,7 +38,7 @@ interface CardRow {
 /** Phrase unique d'une liste de cartes refusée : elle ne dit pas si la carte existe ailleurs (autre projet, autre colonne, supprimée, archivée). */
 export const SORT_STALE_MESSAGE = 'Une carte de la liste n’est plus dans cette colonne : rouvrez le tableau, rien n’a été trié.';
 const NOT_WRITABLE_SORT = 'Vous ne pouvez pas modifier toutes les cartes de la colonne : rien n’a été trié.';
-const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
+const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
 
 interface Board {
   project: Project;

@@ -134,7 +134,7 @@ test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages 
   await expect(page.locator('details.studio-more')).toHaveJSProperty('open', false);
   await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  const noms = ['Général', 'Champs du projet', 'Types d’éléments', 'Étapes', 'Vues', 'Tableau de bord', 'Phases', 'Modules', 'Simulation'];
+  const noms = ['Général', 'Champs du projet', 'Types d’éléments', 'Statuts', 'Vues', 'Tableau de bord', 'Étapes', 'Modules', 'Simulation'];
   const tablist = page.getByRole('tablist', { name: 'Parties de la méthode' });
   await expect(tablist.getByRole('tab')).toHaveText(noms);
   for (const n of noms) {
@@ -201,12 +201,12 @@ test('point 1 — l’onglet « Phases » ne reprend pas la clé d’une étape 
   await page.keyboard.press('Enter');
   await expect.poll(() => ordre(page)).toHaveLength(2);
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Phases', exact: true }).click();
-  await page.getByLabel('Libellé de la nouvelle phase').fill('Clôture');
-  await page.getByRole('button', { name: 'Ajouter la phase' }).click();
+  await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+  await page.getByLabel('Libellé de la nouvelle étape').fill('Clôture');
+  await page.getByRole('button', { name: 'Ajouter l’étape' }).click();
   const k = await cles(page);
   expect(k).toHaveLength(3);
-  expect(k[2], 'la clé de la phase 1.0.0 « cloture » ne doit pas être reprise').not.toBe('cloture');
+  expect(k[2], 'la clé de l’étape 1.0.0 « cloture » ne doit pas être reprise').not.toBe('cloture');
   await app.close();
 });
 
@@ -221,7 +221,7 @@ test('point 4 — une étape neuve ne reprend pas la clé d’une étape retiré
   await activer(page, 'Ajouter une étape');
   await expect(page.getByLabel('Nom de l’étape', { exact: true })).toHaveValue('Étape 4');
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Phases', exact: true }).click();
+  await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
   const k = await cles(page);
   expect(k).toHaveLength(4);
   expect(k[3]).not.toBe('etape_4');
@@ -238,9 +238,9 @@ test('point 2 — « Annuler le retrait » ne ment jamais : clé reprise entre-t
   await expect.poll(() => ordre(page)).toHaveLength(2);
   // Une autre étape reprend la clé « realisation » par l'onglet « Phases » (cas que ARB-I-12 écarte aujourd'hui ; ici on force la clé par le nom).
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Phases', exact: true }).click();
-  await page.getByLabel('Libellé de la nouvelle phase').fill('Réalisation');
-  await page.getByRole('button', { name: 'Ajouter la phase' }).click();
+  await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+  await page.getByLabel('Libellé de la nouvelle étape').fill('Réalisation');
+  await page.getByRole('button', { name: 'Ajouter l’étape' }).click();
   await page.locator('summary', { hasText: /^Réglages détaillés$/ }).click();
   await expect.poll(() => ordre(page)).toHaveLength(3);
   const avant = await ordre(page);

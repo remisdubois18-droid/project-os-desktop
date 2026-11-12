@@ -77,7 +77,7 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
                   )}
                   {c.pack && (
                     <div className="small muted">
-                      Clé <code>{c.pack.key}</code> · {plural(c.pack.counts.workflows, 'jeu d’étapes', 'jeux d’étapes')}, {c.pack.counts.forms} formulaire(s), {c.pack.counts.templates} modèle(s) référencé(s)
+                      Clé <code>{c.pack.key}</code> · {plural(c.pack.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, {c.pack.counts.forms} formulaire(s), {c.pack.counts.templates} modèle(s) référencé(s)
                     </div>
                   )}
                 </td>

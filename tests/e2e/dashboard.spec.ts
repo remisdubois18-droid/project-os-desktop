@@ -46,7 +46,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(list.locator(':scope > li')).toHaveCount(11);
   const added = list.locator('li[data-dashboard-card="view:actions"]');
   await added.getByLabel('Titre de l’encart').fill('Actions en cours');
-  await page.getByRole('group', { name: 'États retenus dans l’encart Actions en cours' }).getByLabel('En cours').check();
+  await page.getByRole('group', { name: 'Statuts retenus dans l’encart Actions en cours' }).getByLabel('En cours').check();
   // Nombre d'éléments hors limites : signalé, la valeur retenue ne change pas en silence (NOUVEAU-C-13).
   await added.getByLabel('Éléments listés (au plus)').fill('25');
   await expect(added.getByRole('alert')).toContainText('la valeur retenue reste 6');

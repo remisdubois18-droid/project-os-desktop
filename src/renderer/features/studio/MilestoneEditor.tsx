@@ -139,7 +139,7 @@ function CheckEditor({
           <div className="studio-label">
             <label htmlFor={id('scope')}>Éléments comptés ({name})</label>
             <select id={id('scope')} value={check.scope} onChange={(e) => onChange({ ...check, scope: e.target.value as 'phase' | 'project' })}>
-              <option value="phase">ceux de la phase</option>
+              <option value="phase">ceux de l’étape</option>
               <option value="project">tous ceux du projet</option>
             </select>
           </div>

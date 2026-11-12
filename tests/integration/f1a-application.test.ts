@@ -226,8 +226,8 @@ describe('F1A — refus : rien n’est écrit', () => {
     const path = join(env.root, 'recus', 'sansdoc.posprojet');
     await call(a, 'projectfile.build', { projectId: kit.extras.phasesProjectId, filePath: path, plain: true });
     const r = await apply(mia, path);
-    expect(r.name).toBe('Projet par phases');
-    expect((await call(mia, 'projects.get', { id: kit.extras.phasesProjectId })).project.name).toBe('Projet par phases');
+    expect(r.name).toBe('Projet par étapes');
+    expect((await call(mia, 'projects.get', { id: kit.extras.phasesProjectId })).project.name).toBe('Projet par étapes');
   });
   it('code de contrôle attendu différent (fichier remplacé entre l’aperçu et l’application)', async () => {
     const nia = (await poste(env, 'Nia')).app;
@@ -354,7 +354,7 @@ describe('F1A — atomicité et receveur averti', () => {
     const path = join(env.root, 'recus', 'phases-ivo.posprojet');
     await call(a, 'projectfile.build', { projectId: kit.extras.phasesProjectId, filePath: path, plain: true });
     await apply(x, path);
-    expect((await call(x, 'projects.list', {})).map((p: any) => p.name).sort()).toEqual(['Déménagement', 'Projet par phases']);
+    expect((await call(x, 'projects.list', {})).map((p: any) => p.name).sort()).toEqual(['Déménagement', 'Projet par étapes']);
   });
   it('les autres projets du receveur ne changent pas (empreinte de leurs tables)', async () => {
     const x = env.makeApp({ settingsDir: join(env.root, 'reglages-Lou'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Lou' });

@@ -87,7 +87,7 @@ statuts de l'outil (« To Do », « In Progress », « Done »… vers les état
 méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la main.
 
 - **C'est une suggestion** : toute destination se corrige ; une colonne non reconnue est listée et n'est pas importée.
-  Seuls le titre, la référence, le statut, la phase et les champs que la méthode possède sont visés.
+  Seuls le titre, la référence, le statut, l’étape et les champs que la méthode possède sont visés.
 - **Langue de l'export.** Redmine et OpenProject écrivent les en-têtes dans la langue de l'interface de l'utilisateur
   qui exporte : les profils reconnaissent le français et l'anglais ; une autre langue donne des colonnes non reconnues,
   à choisir à la main (jamais une valeur fausse). Redmine écrit « ; » en français et « , » en anglais : l'assistant

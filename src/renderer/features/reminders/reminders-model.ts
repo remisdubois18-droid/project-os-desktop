@@ -118,7 +118,7 @@ export function skippedMessages(s: Skipped): string[] {
     ...(s.list ? ['Votre compte ne peut pas lister les projets : aucun rappel n’est calculé.'] : []),
     ...(s.projects > 0 ? [`Votre compte ne lit pas ${plural(s.projects, 'projet', 'projets')} : ${own(s.projects)} rappels ne sont pas comptés.`] : []),
     ...(s.failed > 0 ? [`La lecture de ${plural(s.failed, 'projet', 'projets')} a échoué : ${own(s.failed)} rappels ne sont pas comptés.`] : []),
-    ...(s.phases > 0 ? [`Les sorties de phase de ${plural(s.phases, 'projet', 'projets')} ne sont pas lues.`] : []),
+    ...(s.phases > 0 ? [`Les sorties d’étape de ${plural(s.phases, 'projet', 'projets')} ne sont pas lues.`] : []),
     ...(s.workdaysUnread ? [WORKDAYS_UNREAD] : []),
     ...(s.carried ?? []).map((n) => `Projet « ${n} » : compté avec les jours de travail portés par le prêt.`),
     ...(s.carriedUnread ?? []).map((n) => `Projet « ${n} » : ses jours de travail portés ne se lisent pas ; ses rappels restent en jours du calendrier.`),

@@ -152,10 +152,10 @@ function Comparison({ comparison, ctx, calendar }: { comparison: BaselineCompari
           {milestones.length > 0 && (
             <div className="table-wrap">
               <table className="table baseline-compare" data-baseline="jalons">
-                <caption>Dates prévues des jalons de phase</caption>
+                <caption>Dates prévues des jalons d’étape</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Phase</th>
+                    <th scope="col">Étape</th>
                     <th scope="col">Référence</th>
                     <th scope="col">Actuel</th>
                     <th scope="col">Écart</th>

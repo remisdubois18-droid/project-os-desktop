@@ -117,8 +117,8 @@ describe('la case seule et la fiche', () => {
   it('fiche : section « Terminé » avec la phrase « Repère sur le tableau… » et le même nom accessible', () => {
     const html = renderToStaticMarkup(createElement(ItemDoneView, { itemRef: 'A-3', title: 'Peindre', isDone: false, doneAt: null, box: box() }));
     expect(text(html)).toContain(DONE_NOTE_TITLE);
-    expect(text(html)).toContain('Repère sur le tableau : cela ne change ni l’étape, ni l’avancement du projet.');
-    expect(DONE_NOTE).toBe('Repère sur le tableau : cela ne change ni l’étape, ni l’avancement du projet.');
+    expect(text(html)).toContain('Repère sur le tableau : cela ne change ni le statut, ni l’avancement du projet.');
+    expect(DONE_NOTE).toBe('Repère sur le tableau : cela ne change ni le statut, ni l’avancement du projet.');
     expect(html).toContain('aria-label="Terminé : A-3 — Peindre"');
     expect(html).toContain('data-testid="item-done-section"');
   });

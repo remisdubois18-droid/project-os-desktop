@@ -189,12 +189,12 @@ export const STANDARD_COMMUNICATIONS: readonly StandardCommunication[] = [
   {
     key: 'lancement_projet',
     title: 'Lancement de projet',
-    purpose: 'Annoncer le démarrage du projet : objectif, phase, première réunion et première action.',
+    purpose: 'Annoncer le démarrage du projet : objectif, étape, première réunion et première action.',
     subject: '{{projet}} — Lancement du projet',
     body: [
       'Bonjour,',
       '',
-      'Le projet {{projet}} démarre. Il est actuellement en phase : {{phase}}.',
+      'Le projet {{projet}} démarre. Il est actuellement à l’étape : {{phase}}.',
       '',
       '## Objectif',
       '[à compléter]',
@@ -213,13 +213,13 @@ export const STANDARD_COMMUNICATIONS: readonly StandardCommunication[] = [
   },
   {
     key: 'cloture_phase',
-    title: 'Clôture de phase',
-    purpose: 'Informer qu’une phase se termine : bilan de la phase, ce qui reste ouvert, décisions attendues.',
-    subject: '{{projet}} — Clôture de la phase {{phase}}',
+    title: 'Clôture d’étape',
+    purpose: 'Informer qu’une étape se termine : bilan de l’étape, ce qui reste ouvert, décisions attendues.',
+    subject: '{{projet}} — Clôture de l’étape {{phase}}',
     body: [
       'Bonjour,',
       '',
-      'La phase {{phase}} du projet {{projet}} se termine au {{date}}.',
+      'L’étape {{phase}} du projet {{projet}} se termine au {{date}}.',
       '',
       '## Avancement',
       '{{avancement}}',

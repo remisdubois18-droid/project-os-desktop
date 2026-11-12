@@ -20,7 +20,7 @@ lire douze colonnes. **Chaque valeur ouvre le projet source** sur le bon onglet.
 Au-dessus du tableau, une **recherche** (nom ou code de projet) et des **filtres par signal** — En retard, Éléments
 bloqués, Décisions en attente, Jalon dépassé, Dépassement de budget, Dépendances en conflit, chacun avec le nombre de
 projets concernés — restreignent l’affichage sans rien modifier. Le compteur reste explicite (« 3 projets affichés
-sur 12 ») et **Réinitialiser** rend la liste entière. Le détail complet (méthode, phase, risques, budget,
+sur 12 ») et **Réinitialiser** rend la liste entière. Le détail complet (méthode, étape, risques, budget,
 dépendances, activité — une ligne par projet, douze colonnes) est replié sous **Détails par projet** ; la recherche
 et les filtres s’y appliquent aussi.
 

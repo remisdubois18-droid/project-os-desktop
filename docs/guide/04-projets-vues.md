@@ -16,7 +16,7 @@ Cas d’usage : UC-05, UC-08, UC-15, UC-16. [Retour au sommaire](README.md)
 La création d’un projet est décrite au [chapitre 1](01-installer-demarrer.md).
 
 Dans l’écran d’un projet, les onglets sont rangés sous **six familles nommées** : **Synthèse** (Tableau de bord),
-**Travail** (les vues de la méthode : Liste, Kanban, Planning, Calendrier…), **Pilotage** (Phases et jalons,
+**Travail** (les vues de la méthode : Liste, Kanban, Planning, Calendrier…), **Pilotage** (Étapes et jalons,
 Références, Dépendances, Propositions selon la méthode), **Réunions** (Réunions, Registre des réunions),
 **Documents** (quand la méthode prévoit un type documentaire — famille masquée sinon) et **Projet** (Fiche projet,
 Historique…). Une famille vide n’est pas affichée. L’onglet **Actions** du texte ci-dessous est la vue qui liste les
@@ -208,7 +208,7 @@ barre du tableau et celle de la vue.
   copie reçue et d’un compte qui ne lit pas l’archive), **Historique du projet** (ouvre l’onglet Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
 
 **Clôturer et rouvrir depuis le tableau.** Ces deux entrées ouvrent **les mêmes fenêtres que la fiche du projet**, avec les
-mêmes règles : le bilan de clôture est obligatoire, toutes les phases doivent être passées, les prérequis de la méthode doivent
+mêmes règles : le bilan de clôture est obligatoire, toutes les étapes doivent être passées, les prérequis de la méthode doivent
 être remplis (sinon la fenêtre le dit et propose « Voir les contrôles »), et la réouverture demande un motif. Le libellé dit
 « le projet » parce que clôturer ferme tout le projet, pas seulement le tableau. Déplacer, cocher ou ajouter une carte ne clôture
 jamais rien, et aucun menu ne change l’étape, l’avancement, le tableau de bord ni les rappels. Un projet archivé n’offre ni l’une
@@ -981,7 +981,7 @@ La phrase de tête dit le nombre de lignes de chaque cas. Les nombres sont ceux 
 ## Le tableau de bord
 
 Le **Tableau de bord** du projet est calculé sur les données réelles : avancement, éléments en retard, blocages,
-prochaine action, décisions attendues, prochaine réunion, prochain jalon (méthodes à phases), propositions en
+prochaine action, décisions attendues, prochaine réunion, prochain jalon (méthodes à étapes), propositions en
 attente, activité récente. Chaque élément cité s’ouvre d’un clic.
 
 ![Tableau de bord](images/09-cockpit.webp)
@@ -1129,7 +1129,7 @@ Le bouton **Rappels**, en haut de l’écran de l’espace, affiche le nombre de
 n’est pas affiché) :
 
 - **En retard** : les éléments ouverts dont l’échéance est passée ;
-- **Jalons** : les jalons de la méthode proches ou dépassés, et la sortie de la phase courante quand sa date prévue est
+- **Jalons** : les jalons de la méthode proches ou dépassés, et la sortie de l’étape courante quand sa date prévue est
   dépassée ou proche (sans date prévue, rien) ;
 - **Réunions** : celles d’aujourd’hui et du prochain jour de travail, ni tenues ni annulées ;
 - **Échéances proches** : aujourd’hui et les 3 jours de travail suivants ;
@@ -1138,11 +1138,11 @@ n’est pas affiché) :
 Ces cinq groupes sont ceux **du projet** ; les cartes d’un tableau ont leur propre groupe, sous eux (voir « Rappels des cartes du
 tableau »). Un élément n’apparaît qu’une fois, dans le premier groupe qui le concerne. Chaque ligne donne la référence, le titre, le
 projet et l’échéance en toutes lettres (« en retard de 3 jours de travail », « aujourd’hui », « demain », « dans 3 jours de travail ») ; un clic
-ouvre l’élément (ou l’onglet « Phases et jalons »). Échap ferme le panneau. Un élément supprimé n’est pas compté ; restauré,
+ouvre l’élément (ou l’onglet « Étapes et jalons »). Échap ferme le panneau. Un élément supprimé n’est pas compté ; restauré,
 il l’est de nouveau. Les copies partielles reçues n’ont pas de rappel. Quand votre compte ne lit pas un projet, le panneau
 le dit au lieu d’afficher une liste vide.
 
-**Les nombres de jours sont des jours de travail.** « Dans 3 jours de travail » compte les jours travaillés d’aujourd’hui à l’échéance, les deux compris (échéance le lundi 10, aujourd’hui le jeudi 6 : jeudi, vendredi, lundi) ; « en retard de N jours de travail » compte les jours travaillés après l’échéance jusqu’à aujourd’hui, sans aucun nombre tant qu’aucun jour travaillé n’a suivi l’échéance. « En retard » ne change pas : c’est toujours une échéance passée. Une échéance qui tombe un jour non travaillé le dit (« tombe un jour non travaillé ») et sa date n’est jamais déplacée. Les jours comptés sont ceux de la personne écrite dans « Responsable » si votre compte les lit, sinon ceux de l’équipe ; il en va de même pour les cartes du tableau (« Me prévenir » compte aussi des jours de travail) et pour les retards des communications (« 3 jours de travail de retard »). Si vos jours de travail ne peuvent pas être lus, le panneau le dit et les nombres restent en jours du calendrier. La préparation de réunion et les durées de phase restent en jours du calendrier.
+**Les nombres de jours sont des jours de travail.** « Dans 3 jours de travail » compte les jours travaillés d’aujourd’hui à l’échéance, les deux compris (échéance le lundi 10, aujourd’hui le jeudi 6 : jeudi, vendredi, lundi) ; « en retard de N jours de travail » compte les jours travaillés après l’échéance jusqu’à aujourd’hui, sans aucun nombre tant qu’aucun jour travaillé n’a suivi l’échéance. « En retard » ne change pas : c’est toujours une échéance passée. Une échéance qui tombe un jour non travaillé le dit (« tombe un jour non travaillé ») et sa date n’est jamais déplacée. Les jours comptés sont ceux de la personne écrite dans « Responsable » si votre compte les lit, sinon ceux de l’équipe ; il en va de même pour les cartes du tableau (« Me prévenir » compte aussi des jours de travail) et pour les retards des communications (« 3 jours de travail de retard »). Si vos jours de travail ne peuvent pas être lus, le panneau le dit et les nombres restent en jours du calendrier. La préparation de réunion et les durées d’étape restent en jours du calendrier.
 
 Dans le même panneau, **Réglages des rappels** : la case **Notification de bureau** (l’interrupteur) et deux choix,
 **Au lancement de l’application** (une notification à chaque lancement) et **Une fois par jour** (une par jour et par

@@ -62,7 +62,7 @@ describe('jalons (UC-20)', () => {
   it('date suggérée par la méthode (R-11, EC-38) : calculée, jamais appliquée d’office, retenue sur action, libre, tracée', async () => {
     // Méthode par phases copiée avec des durées indicatives (20 jours pour le cadrage, 60 pour la réalisation).
     const project = (await app.call('projects.get', { id: projectId })).project;
-    const draft = await app.call('methods.createDraft', { from: { key: project.methodKey, version: project.methodVersion }, key: 'test.durees', name: 'Phases avec durées' });
+    const draft = await app.call('methods.createDraft', { from: { key: project.methodKey, version: project.methodVersion }, key: 'test.durees', name: 'Étapes avec durées' });
     const def: MethodDefinition = structuredClone(draft.definition);
     def.phases[0]!.suggestedDurationDays = 20;
     def.phases[1]!.suggestedDurationDays = 60;
@@ -78,7 +78,7 @@ describe('jalons (UC-20)', () => {
       ['realisation', null, addDays(cadrage, 60)],
       ['cloture', null, null], // sans durée indicative : pas de suggestion
     ]);
-    expect(o.phases[0]!.suggestionBasis).toBe(`20 jours après l’entrée dans la phase (${formatDateFr(entered)})`);
+    expect(o.phases[0]!.suggestionBasis).toBe(`20 jours après l’entrée dans l’étape (${formatDateFr(entered)})`);
     expect(o.phases[1]!.suggestionBasis).toBe(`60 jours après la date suggérée du jalon précédent (${formatDateFr(cadrage)})`);
     expect((await app.call('history.list', { projectId: id })).some((e) => e.action === 'milestone_planned')).toBe(false);
 

@@ -37,7 +37,7 @@ describe('règle d’information free_board', () => {
     def.views.push({ key: 'kanban_2', label: 'Second tableau', kind: 'kanban', typeKeys: [def.objectTypes[0]!.key] });
     expect(onlyFree(def).map((f) => f.path)).toEqual(['views[0]', 'views[1]']);
   });
-  it('un tableau mélangé (types avec et sans étapes) n’a pas de constatation : la validation le refuse', () => {
+  it('un tableau mélangé (types avec et sans statuts) n’a pas de constatation : la validation le refuse', () => {
     const def = buildGuidedDraft({ ...emptyAnswers(), name: 'Mixte', genres: ['action', 'decision'], views: ['kanban'], kinds: { action: { stages: { kind: 'free' } } } });
     def.views.push({ key: 'melange', label: 'Mélange', kind: 'kanban', typeKeys: def.objectTypes.map((t) => t.key) });
     expect(onlyFree(def).map((f) => f.path)).toEqual(['views[0]']);

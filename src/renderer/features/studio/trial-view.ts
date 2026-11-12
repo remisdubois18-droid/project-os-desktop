@@ -29,7 +29,7 @@ export const TRIAL_INTRO = 'Ceci est un projet d’essai : il n’existe qu’à
 export const TRIAL_RULES_NOTE =
   'L’essai joue les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes libres (un essai automatique le compare au vrai moteur) ; pour le reste, voyez « Ce que cet essai ne montre pas ».';
 export const TRIAL_BOARD_NOTE =
-  'Le tableau de l’essai n’est pas le vrai tableau : pas de glisser, pas d’ordre manuel. Il range les cartes par étape pour montrer les passages ; dans un vrai projet, les colonnes sont libres et ne changent jamais l’étape d’une carte.';
+  'Le tableau de l’essai n’est pas le vrai tableau : pas de glisser, pas d’ordre manuel. Il range les cartes par statut pour montrer les passages ; dans un vrai projet, les colonnes sont libres et ne changent jamais le statut d’une carte.';
 export const TRIAL_SIMULATION_LINK = 'Pour les alertes de la méthode, voyez l’onglet « Simulation ».';
 /** Dans l'onglet « Simulation » : renvoi vers l'essai. */
 export const SIMULATION_TRIAL_LINK = 'Pour essayer la méthode avec plusieurs cartes et un tableau, utilisez « Essayer ma méthode ».';
@@ -37,13 +37,13 @@ export const LINKED_NOT_TRIED = 'Cette condition sur les éléments liés n’es
 
 /** « Ce que cet essai ne montre pas » : chaque limite, dite sans détour. */
 export const NOT_SHOWN: readonly string[] = [
-  'Les phases et les jalons.',
+  'Les étapes et les jalons.',
   'Les modules (risques, budget, réunions, documents).',
   'Les liens entre éléments et les conditions sur les éléments liés.',
   'Les droits des personnes et les rappels.',
   'Les actions automatiques à la clôture d’un élément (par exemple un brouillon de compte rendu).',
   'Les vues Planning et Calendrier.',
-  'Un tableau simplifié : l’essai range les cartes par étape pour montrer les passages, sans colonnes libres à retirer ni à déplacer, ni étiquettes ni limites ; un vrai projet a des colonnes libres qui ne changent jamais l’étape.',
+  'Un tableau simplifié : l’essai range les cartes par statut pour montrer les passages, sans colonnes libres à retirer ni à déplacer, ni étiquettes ni limites ; un vrai projet a des colonnes libres qui ne changent jamais le statut.',
   'Un défaut qui n’apparaît que dans un vrai projet peut donc vous échapper.',
 ];
 
@@ -122,7 +122,7 @@ export function summaryLines(p: TrialProject, today: string): string[] {
 
 export const SCENARIO_INTRO =
   'Choisissez des réponses à la fiche du projet : les étapes, les points de validation, les documents, les réunions et ce qui bloquerait le passage s’affichent aussitôt. Aucun projet n’est créé.';
-export const SCENARIO_NO_STEPS = 'Cette méthode n’a pas d’étape à montrer ici. Essayez des cartes dans l’onglet « Cartes ».';
+export const SCENARIO_NO_STEPS = 'Cette méthode n’a pas de statut à montrer ici. Essayez des cartes dans l’onglet « Cartes ».';
 export const SCENARIO_MAX = 3;
 /** « Ce que cet essai ne montre pas », côté scénarios : chaque limite, dite sans détour. */
 export const SCENARIO_NOT_SHOWN: readonly string[] = [

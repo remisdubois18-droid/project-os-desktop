@@ -44,7 +44,7 @@ export function pointKinds(p: Pick<PointOverview, 'level' | 'canApprove' | 'dero
 
 export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
   return (
-    <ol className="phase-stepper" aria-label="Phases du projet">
+    <ol className="phase-stepper" aria-label="Étapes du projet">
       {overview.phases.map((p, i) => (
         <li key={p.key} className={`phase-step phase-${p.status}`} aria-current={p.status === 'active' ? 'step' : undefined}>
           <span className="phase-index">{p.status === 'passed' ? '✓' : i + 1}</span>
@@ -236,7 +236,7 @@ function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overvi
         <table className="table milestone-planning">
           <thead>
             <tr>
-              <th scope="col">Phase</th>
+              <th scope="col">Étape</th>
               <th scope="col">Jalon de sortie</th>
               <th scope="col">Date prévue</th>
             </tr>
@@ -244,7 +244,7 @@ function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overvi
           <tbody>
             {overview.phases.map((p) => {
               const phaseDef = def.phases.find((x) => x.key === p.key);
-              const label = phaseDef?.exit?.label ?? `Fin de la phase « ${p.label} »`;
+              const label = phaseDef?.exit?.label ?? `Fin de l’étape « ${p.label} »`;
               return (
                 <tr key={p.key} data-phase={p.key}>
                   <td>{p.label}</td>
@@ -255,7 +255,7 @@ function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overvi
                     ) : (
                       <PlannedDateInput label={`Date prévue du jalon « ${label} »`} value={p.plannedEnd} onCommit={(v) => void plan(p.key, v)} />
                     )}
-                    {p.status === 'passed' && <span className="small muted"> (phase passée)</span>}
+                    {p.status === 'passed' && <span className="small muted"> (étape passée)</span>}
                     {p.status !== 'passed' && p.suggestedEnd && (
                       <div className="milestone-suggestion small" data-suggestion={p.key}>
                         <span className="muted">
@@ -396,14 +396,14 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="phases-tab">
       {!phaseDef ? (
-        <EmptyState title="Toutes les phases sont passées">Le projet peut être clôturé depuis la fiche projet.</EmptyState>
+        <EmptyState title="Toutes les étapes sont passées">Le projet peut être clôturé depuis la fiche projet.</EmptyState>
       ) : (
         <section className="card" aria-labelledby="current-phase-title">
           <h2 id="current-phase-title">Phase en cours : {phaseDef.label}</h2>
           {phaseDef.description && <p className="muted">{phaseDef.description}</p>}
           {(phaseDef.deliverableTypes ?? []).length > 0 && (
             <>
-              <h3>Éléments attendus dans la phase</h3>
+              <h3>Éléments attendus dans l’étape</h3>
               {deliverables.length === 0 ? (
                 <p className="muted small">
                   Aucun élément ({(phaseDef.deliverableTypes ?? []).map((k) => findType(def, k)?.pluralLabel ?? k).join(', ')}) rattaché à cette phase pour l’instant.

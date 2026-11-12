@@ -59,7 +59,7 @@ describe('decideCreation : mêmes problèmes, même ordre que items.create', () 
       title: '   ',
       fields: { total: 3, quantite: -1 },
       references: (values) => [{ path: 'fields.lien', message: `Référence (total vu : ${String(values.total)})` }],
-      phaseIssues: [{ path: 'phase', message: 'Phase inconnue : x.' }],
+      phaseIssues: [{ path: 'phase', message: 'Étape inconnue : x.' }],
     });
     expect(d.issues.map((i) => i.path)).toEqual(['fields.total', 'fields.quantite', 'title', 'fields.requis', 'fields.lien', 'phase']);
     expect(d.issues.find((i) => i.path === 'title')!.message).toBe('Le titre est obligatoire.');

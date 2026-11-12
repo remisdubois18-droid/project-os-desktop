@@ -171,7 +171,7 @@ function parseAction(v: unknown): Check<RuleAction> {
     }
     default:
       // « échéance », « responsable », « étape » et toute action inconnue : refusés (D-66, D-69, D-112).
-      return bad('Cette action n’existe pas : une règle ne change jamais l’échéance, le responsable ni l’étape.');
+      return bad('Cette action n’existe pas : une règle ne change jamais l’échéance, le responsable ni le statut.');
   }
 }
 

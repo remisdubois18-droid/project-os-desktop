@@ -92,7 +92,7 @@ export const archiveAllFailed = (label: string, message: string): string => `Les
 
 export const moveAllTitle = (label: string): string => `Déplacer les cartes de « ${cutColumnName(label)} »`;
 export const MOVE_ALL_FIELD = 'Colonne d’arrivée';
-export const MOVE_ALL_HELP = 'Les cartes arrivent à la fin de la colonne choisie, dans l’ordre d’avant. Elles gardent leur étape.';
+export const MOVE_ALL_HELP = 'Les cartes arrivent à la fin de la colonne choisie, dans l’ordre d’avant. Elles gardent leur statut.';
 export const moveAllConfirm = (n: number): string => (n === 1 ? 'Déplacer la carte' : `Déplacer les ${n} cartes`);
 export const MOVE_ALL_CANCEL = 'Annuler';
 export const MOVE_ALL_NONE = 'Aucune autre colonne visible : créez ou restaurez une colonne pour y déplacer ces cartes.';

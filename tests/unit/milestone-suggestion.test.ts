@@ -9,7 +9,7 @@ import { suggestMilestoneDates, type PhaseTiming } from '../../src/core/domain/p
 
 function method(durations: (number | undefined)[]): MethodDefinition {
   return {
-    phases: durations.map((d, i) => ({ key: `p${i + 1}`, label: `Phase ${i + 1}`, ...(d ? { suggestedDurationDays: d } : {}) })),
+    phases: durations.map((d, i) => ({ key: `p${i + 1}`, label: `Étape ${i + 1}`, ...(d ? { suggestedDurationDays: d } : {}) })),
   } as unknown as MethodDefinition;
 }
 

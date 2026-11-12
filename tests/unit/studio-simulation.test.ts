@@ -234,7 +234,7 @@ describe('règle unusable_view', () => {
       views: [{ key: 'kanban', label: 'Kanban', kind: 'kanban', typeKeys: ['tache'] }],
     });
     const [finding] = only(def, 'unusable_view');
-    expect(finding!.message).toBe('La vue Kanban « Kanban » repose sur des étapes qui n’ont qu’un seul état : les cartes n’ont aucune autre étape où passer. Les colonnes du tableau, elles, restent libres.');
+    expect(finding!.message).toBe('La vue Kanban « Kanban » repose sur des statuts qui n’ont qu’un seul statut : les cartes n’ont aucun autre statut où passer. Les colonnes du tableau, elles, restent libres.');
     expect(finding!.message).not.toContain('aucune carte ne peut être déplacée');
   });
   it('vues exploitables : aucune alerte', () => {
@@ -260,7 +260,7 @@ describe('simulateur interactif', () => {
     expect(r.noWorkflow).toBe(false);
     expect(r.targets).toEqual([
       { to: 'en_cours', label: 'En cours', status: 'blocked', commentRequired: false, reasons: ['Le champ « Responsable » doit être renseigné.'] },
-      { to: 'termine', label: 'Terminé', status: 'undeclared', commentRequired: false, reasons: ['Transition non prévue par les étapes.'] },
+      { to: 'termine', label: 'Terminé', status: 'undeclared', commentRequired: false, reasons: ['Transition non prévue par les statuts.'] },
     ]);
     const ok = runSandbox(def, { typeKey: 'tache', state: 'a_faire', title: 'Exemple', fields: { responsable: 'Alex' } });
     expect(ok.targets[0]!.status).toBe('allowed');

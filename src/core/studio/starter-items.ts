@@ -229,7 +229,7 @@ function itemIssues(def: MethodDefinition, item: StarterItemDef, path: string): 
     issues.push({ path: `${path}.typeKey`, message: `Le type « ${type.label} » exige une référence (« ${blockingRef.label} ») : il ne peut pas servir d’élément de départ.` });
   }
   if (typeof item.phase === 'string' && !def.phases.some((p) => p.key === item.phase)) {
-    issues.push({ path: `${path}.phase`, message: `L’élément de départ « ${item.title} » cite une phase inconnue : ${item.phase}.` });
+    issues.push({ path: `${path}.phase`, message: `L’élément de départ « ${item.title} » cite une étape inconnue : ${item.phase}.` });
   }
   if (item.meetingType !== undefined) {
     if (!type.traits.includes('meeting')) {

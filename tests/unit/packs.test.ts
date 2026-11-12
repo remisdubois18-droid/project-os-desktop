@@ -164,7 +164,7 @@ describe('format project-os/element-pack', () => {
     const cmp = compareContents(a, b);
     expect(cmp.added).toEqual(['formulaire « Tâche »']);
     expect(cmp.removed).toEqual(['référence au modèle « Compte rendu »']);
-    expect(cmp.changed).toEqual(['étapes « Suivi » : états ajoutés : Abandonné']);
+    expect(cmp.changed).toEqual(['statuts « Suivi » : états ajoutés : Abandonné']);
   });
 });
 
@@ -222,7 +222,7 @@ describe('insertion dans un brouillon (sans effacer ni imposer)', () => {
     // Un type qui a déjà un workflow n'est pas modifié.
     const again = insertWorkflow(r.definition!, workflowElement(source(), 'suivi'), { label: 'Encore', typeKey: 'action' });
     expect(again.definition).toBeNull();
-    expect(again.issues[0]!.message).toMatch(/ne sont pas remplacées/);
+    expect(again.issues[0]!.message).toMatch(/ne sont pas remplacés/);
   });
 
   it('nouveau workflow sans type alors que ses conditions citent des champs : refusé, expliqué', () => {
@@ -875,7 +875,7 @@ describe('relance 4 : champs écartés, ordre des retraits, copies orphelines', 
     const el = { workflow: { key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['a'], to: 'b', conditions: [{ op: 'filled' as const, field: 'x' }] }] }, fields: [{ key: 'x', label: 'X', type: 'number' as const }] };
     const def: MethodDefinition = { ...structuredClone(blankMethod), key: 'user.vide', views: [], phases: [], objectTypes: [], workflows: [{ key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: '*', to: 'a' }] }] };
     const r = completeWorkflow(def, 'w', el, { states: [], transitions: [transitionId(el.workflow.transitions[0]!)] });
-    expect(r.notes).toContain('Aucun ajout fait : les étapes sont inchangées.');
+    expect(r.notes).toContain('Aucun ajout fait : les statuts sont inchangés.');
   });
 });
 

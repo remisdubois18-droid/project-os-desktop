@@ -106,7 +106,7 @@ describe('indicateurs par projet', () => {
   });
 
   it('méthode à phases : phase courante et jalon de sortie', () => {
-    const p = project('Phases', phasesMethod.key, phasesMethod.version);
+    const p = project('Étapes', phasesMethod.key, phasesMethod.version);
     const phases: PhaseOverview = {
       phases: phasesMethod.phases.map((ph, i) => ({
         key: ph.key,

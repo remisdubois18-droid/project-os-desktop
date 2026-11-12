@@ -102,7 +102,7 @@ describe('stu-T1 : édition des jalons', () => {
 
   it('textes par défaut neutres (« éléments « Actions » », « terminés ou annulés »)', () => {
     const def = base();
-    expect(newCheck('all_items', def, def.phases[0]!)!.message).toBe('Tous les éléments « Livrables » de la phase sont terminés ou annulés.');
+    expect(newCheck('all_items', def, def.phases[0]!)!.message).toBe('Tous les éléments « Livrables » de l’étape sont terminés ou annulés.');
     expect(newCheck('min_items', def, null)!.message).toBe('Au moins 1 élément « Livrables » du projet est terminé.');
   });
 
@@ -138,7 +138,7 @@ describe('stu-T1 : édition des jalons', () => {
     const def = base();
     const check = newCheck('all_items', def, def.phases[0]!)!;
     expect(checkFields(def, check).map((f) => f.key)).toEqual(['category', 'nature']);
-    expect(describeCheck(def, check, true)).toBe('Tous les éléments (Livrables) de la phase : Catégorie d’état fait partie de « Terminé », « Annulé »');
+    expect(describeCheck(def, check, true)).toBe('Tous les éléments (Livrables) de l’étape : Catégorie d’état fait partie de « Terminé », « Annulé »');
     expect(categoryField(['done']).options).toEqual([{ key: 'done', label: 'Terminé' }]);
     expect(typeCategories(def, 'note')).toEqual([]);
   });
@@ -166,8 +166,8 @@ describe('stu-T1 : simulation des prérequis (règle impossible_condition)', () 
     const mk = (typeKeys: string[], condition: PhaseCheck extends { condition?: infer C } ? C : never): PhaseCheck =>
       ({ kind: 'all_items', typeKeys, scope: 'project', condition, message: 'm' }) as PhaseCheck;
     const msg = (check: PhaseCheck) => sim(withClosure(def, { checks: [check] })).map((x) => x.message).join(' | ');
-    expect(msg(mk(['livrable'], { op: 'eq', field: 'category', value: 'active' }))).toContain('aucun état de catégorie « En cours »');
-    expect(msg(mk(['note'], { op: 'filled', field: 'category' }))).toContain('n’a pas d’étapes');
+    expect(msg(mk(['livrable'], { op: 'eq', field: 'category', value: 'active' }))).toContain('aucun statut de catégorie « En cours »');
+    expect(msg(mk(['note'], { op: 'filled', field: 'category' }))).toContain('n’a pas de statuts');
     const oneCat: MethodDefinition = { ...def, workflows: [{ ...def.workflows[0]!, states: [{ key: 'a_faire', label: 'À faire', category: 'todo' }] }] };
     const neq: PhaseCheck = { kind: 'all_items', typeKeys: ['livrable'], scope: 'project', condition: { op: 'neq', field: 'category', value: 'todo' }, message: 'm' };
     expect(sim(withClosure(oneCat, { checks: [neq] })).map((x) => x.message).join()).toContain('sont de catégorie « À faire »');

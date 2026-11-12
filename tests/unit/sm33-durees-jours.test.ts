@@ -18,7 +18,7 @@ type Suggest = (def: MethodDefinition, phases: readonly PhaseTiming[], createdAt
 const suggest = suggestMilestoneDates as unknown as Suggest;
 
 const method = (durations: (number | undefined)[]): MethodDefinition =>
-  ({ phases: durations.map((d, i) => ({ key: `p${i + 1}`, label: `Phase ${i + 1}`, ...(d ? { suggestedDurationDays: d } : {}) })) }) as unknown as MethodDefinition;
+  ({ phases: durations.map((d, i) => ({ key: `p${i + 1}`, label: `Étape ${i + 1}`, ...(d ? { suggestedDurationDays: d } : {}) })) }) as unknown as MethodDefinition;
 const timing = (key: string, over: Partial<PhaseTiming> = {}): PhaseTiming => ({ key, status: 'pending', enteredAt: null, exitedAt: null, plannedEnd: null, ...over });
 
 const teamOnly: WorkcalCalendars = { team: { rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] }, people: [], project: null };

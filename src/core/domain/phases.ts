@@ -164,7 +164,7 @@ export function suggestMilestoneDates(
     const entered = state?.enteredAt ? civilDate(state.enteredAt) : null;
     const created = i === 0 ? civilDate(projectCreatedAt) : null;
     const start = entered
-      ? { date: entered, text: `l’entrée dans la phase (${formatDateFr(entered)})` }
+      ? { date: entered, text: `l’entrée dans l’étape (${formatDateFr(entered)})` }
       : created
         ? { date: created, text: `la création du projet (${formatDateFr(created)})` }
         : previousEnd;

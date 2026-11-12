@@ -10,10 +10,10 @@ import { findType } from './method-model';
 import { plural } from './text';
 
 export const DONE_NOT_ON_BOARD = 'Cette carte n’est sur aucun tableau de ce projet.';
-export const DONE_ON_STEPS = 'Cette carte suit les étapes de la méthode : elle se termine en changeant d’étape.';
+export const DONE_ON_STEPS = 'Cette carte suit les statuts de la méthode : elle se termine en changeant de statut.';
 export const DONE_DELETED = 'Cet élément est supprimé : restaurez-le avant de le marquer.';
 /** Promesse faite à la personne (fiche de la carte) : vraie parce que l'essai de non-effet la prouve. */
-export const DONE_NOTE = 'Repère sur le tableau : cela ne change ni l’étape, ni l’avancement du projet.';
+export const DONE_NOTE = 'Repère sur le tableau : cela ne change ni le statut, ni l’avancement du projet.';
 
 /** Une marque lue de la table du tableau : la carte et l'instant où elle a été cochée (valeur reçue, jamais lue par un calcul). */
 export interface BoardDoneRecord {

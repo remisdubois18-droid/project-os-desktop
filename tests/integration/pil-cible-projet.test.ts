@@ -15,7 +15,7 @@ let env: TestEnv;
 afterEach(() => env.cleanup());
 
 /** Méthode par phases avec un rôle de projet réel (`sponsor`), pour un appel `phases.assignRole` valide. */
-const method: MethodDefinition = { ...structuredClone(phasesMethod), key: 'exemple.pil', version: '1.0.0', name: 'Phases (essai PIL-B)', projectRoles: [{ key: 'sponsor', label: 'Sponsor' }] };
+const method: MethodDefinition = { ...structuredClone(phasesMethod), key: 'exemple.pil', version: '1.0.0', name: 'Étapes (essai PIL-B)', projectRoles: [{ key: 'sponsor', label: 'Sponsor' }] };
 
 /** Refus du contrôle d'accès (et non un refus métier, qui peut aussi porter le code FORBIDDEN) : il nomme la capacité refusée. */
 const accessDenied = (m: string) => ({ code: 'FORBIDDEN', details: expect.objectContaining({ capability: m }) });

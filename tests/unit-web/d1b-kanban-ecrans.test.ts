@@ -106,7 +106,7 @@ describe('ligne du tableau (ex-bandeau du mode)', () => {
   it('« Pourquoi ? » ouvert : le tableau range, il ne change ni l’étape ni l’avancement', () => {
     const html = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, defaultWhyOpen: true }));
     expect(html).toContain('aria-expanded="true"');
-    expect(html).toContain('déplacer une carte ne change ni son étape');
+    expect(html).toContain('déplacer une carte ne change ni son statut');
     expect(html).not.toContain('nouvelle version de la méthode');
     noInternal(html);
   });
@@ -125,7 +125,7 @@ describe('ligne du tableau (ex-bandeau du mode)', () => {
   });
   it('lecture limitée : la phrase de repli en lecture seule, aucune commande de réglage', () => {
     const steps = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, limited: true }));
-    expect(steps).toContain('Vous voyez ici les cartes rangées selon leurs étapes, en lecture seule');
+    expect(steps).toContain('Vous voyez ici les cartes rangées selon leurs statuts, en lecture seule');
     expect(steps).not.toContain('data-testid="kanban-columns-open"');
     noInternal(steps);
   });
@@ -266,8 +266,8 @@ describe('étape 7 — regrouper n’existe plus (K-LIBRE)', () => {
   });
   it('chaque carte garde son étape visible, en texte seul ; une carte sans étape ne porte aucune mention', () => {
     const r = buildColumns({ mode: 'fixed', workflow, items: cards, board: null, limited: true });
-    expect(stepMention(cards[0]!, r.stateLabels)).toBe('Étape « Terminée »');
-    expect(stepMention(cards[1]!, r.stateLabels)).toBe('Étape « Annulée »');
+    expect(stepMention(cards[0]!, r.stateLabels)).toBe('Statut « Terminée »');
+    expect(stepMention(cards[1]!, r.stateLabels)).toBe('Statut « Annulée »');
     expect(stepMention({ state: null }, r.stateLabels)).toBeNull();
   });
 });

@@ -33,9 +33,9 @@ export const DATA_KIND_LABELS: Readonly<Record<DataKind, string>> = {
   'meeting.text': 'le texte du compte rendu que vous saisissez ou collez',
   'meeting.transcription': 'la transcription d’une réunion que vous choisissez',
   'instructions.fixed': 'des consignes fixes de Project OS, montrées avant l’envoi',
-  'project.summary': 'le nom du projet et sa phase en cours',
-  'project.items': 'les éléments des types choisis à l’envoi : référence, type, titre, état, phase et dates',
-  'methods.published': 'les versions publiées des méthodes de l’espace (types, champs, états, phases)',
+  'project.summary': 'le nom du projet et son étape en cours',
+  'project.items': 'les éléments des types choisis à l’envoi : référence, type, titre, état, étape et dates',
+  'methods.published': 'les versions publiées des méthodes de l’espace (types, champs, états, étapes)',
 };
 
 /**

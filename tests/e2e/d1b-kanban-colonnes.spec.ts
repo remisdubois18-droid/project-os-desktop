@@ -80,7 +80,7 @@ test('projet à étapes : colonnes de départ libres — ligne du tableau, renom
   await expect(note.getByTestId('kanban-mode-line')).toHaveText('Vos colonnes : à votre idée.');
   await expect(page.getByTestId('kanban-mode-why')).toHaveCount(0);
   await note.getByRole('button', { name: 'Pourquoi ?' }).click();
-  await expect(page.getByTestId('kanban-mode-why')).toContainText('déplacer une carte ne change ni son étape, ni l’avancement du projet');
+  await expect(page.getByTestId('kanban-mode-why')).toContainText('déplacer une carte ne change ni son statut, ni l’avancement du projet');
   await shot(page, 'd1b-fixe-bandeau-pourquoi');
   await note.getByRole('button', { name: 'Pourquoi ?' }).click();
   await expect(page.getByTestId('kanban-mode-why')).toHaveCount(0);
@@ -102,7 +102,7 @@ test('projet à étapes : colonnes de départ libres — ligne du tableau, renom
 
   // 3. Une carte rangée dans la colonne renommée garde son étape (écrite en texte sur la carte) ; relance : même disposition.
   await dragCardToColumn(page, 'A-1', { name: 'Je m’en occupe' });
-  await expect(page.locator('.kanban-col[aria-label="Colonne Je m’en occupe"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  await expect(page.locator('.kanban-col[aria-label="Colonne Je m’en occupe"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   ({ app, page } = await reopen(app, s, 'Projet colonnes'));
   await expect.poll(() => freeHeaders(page)).toEqual(['À faire', 'Terminée', 'Je m’en occupe', 'Bloquée', 'Annulée']);
   await expect.poll(() => cards(page, 'Je m’en occupe')).toEqual(['A-1']);
@@ -314,8 +314,8 @@ test('regrouper et masquer n’existent plus : refusés, aucune commande ; chaqu
   await openPanel(page);
   await expect(panel(page).getByRole('button', { name: /Regrouper|regroupement/ })).toHaveCount(0);
   await closePanel(page);
-  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Terminée »');
-  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Annulée »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Terminée »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Annulée »');
 
   // 3. Déposer une carte dans la colonne d'une autre étape la range, sans changer son étape : le tableau ne passe aucune règle.
   const before = await api<{ ref: string; state: string; rev: number }[]>(page, 'items.list', { projectId });
@@ -323,7 +323,7 @@ test('regrouper et masquer n’existent plus : refusés, aucune commande ; chaqu
   await expect.poll(() => cards(page, 'terminee')).toEqual(['A-2', 'A-1']);
   const after = await api<{ ref: string; state: string; rev: number }[]>(page, 'items.list', { projectId });
   expect(after.find((i) => i.ref === 'A-2')).toMatchObject({ state: 'annulee', rev: before.find((i) => i.ref === 'A-2')!.rev });
-  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Annulée »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-2"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Annulée »');
   await dragCardToColumn(page, 'A-3', { name: 'Terminée' });
   await expect.poll(() => cards(page, 'terminee')).toContain('A-3');
   expect((await api<{ ref: string; state: string }[]>(page, 'items.list', { projectId })).find((i) => i.ref === 'A-3')!.state).toBe('a_faire');

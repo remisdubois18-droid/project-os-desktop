@@ -158,7 +158,7 @@ test('case « Terminé » : à la souris et au clavier, barrée avec le mot « T
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId('item-done-section')).toBeVisible();
   await expect(dialog.getByRole('checkbox', { name: 'Terminé : C-3 — Carte 3' })).toBeChecked();
-  await expect(dialog.getByTestId('item-done-section')).toContainText('Repère sur le tableau : cela ne change ni l’étape, ni l’avancement du projet.');
+  await expect(dialog.getByTestId('item-done-section')).toContainText('Repère sur le tableau : cela ne change ni le statut, ni l’avancement du projet.');
   await shot(page, 'd3-fiche-terminee');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

@@ -174,7 +174,7 @@ export function formElementIssues(el: FormElement): Issue[] {
 export function contentIssues(content: ElementPackContent): Issue[] {
   const issues: Issue[] = [];
   content.workflows.forEach((w, i) =>
-    workflowElementIssues(w).forEach((x) => issues.push({ path: `workflows.${i}`, message: `Étapes « ${w.workflow.label} » : ${x.message}` })),
+    workflowElementIssues(w).forEach((x) => issues.push({ path: `workflows.${i}`, message: `Statuts « ${w.workflow.label} » : ${x.message}` })),
   );
   content.forms.forEach((f, i) => formElementIssues(f).forEach((x) => issues.push({ path: `forms.${i}`, message: `Formulaire « ${f.label} » : ${x.message}` })));
   const dup = (keys: string[], what: string, path: string) => {
@@ -184,13 +184,13 @@ export function contentIssues(content: ElementPackContent): Issue[] {
       seen.add(k);
     }
   };
-  dup(content.workflows.map((w) => w.workflow.key), 'Étapes', 'workflows');
+  dup(content.workflows.map((w) => w.workflow.key), 'Statuts', 'workflows');
   dup(content.forms.map((f) => f.key), 'Formulaire', 'forms');
   dup(content.templates.map((t) => t.sha256), 'Référence de modèle', 'templates');
   // Portée d'une transition par types (`typeKeys`) : propre à la méthode d'origine, jamais admise dans un pack (ADR G-2).
   content.workflows.forEach((w, i) => {
     if ((w.workflow.transitions ?? []).some((t) => t.typeKeys !== undefined)) {
-      issues.push({ path: `workflows.${i}`, message: `Étapes « ${w.workflow.label} » : une transition porte un périmètre par types (typeKeys), propre à une méthode : non admis dans un pack.` });
+      issues.push({ path: `workflows.${i}`, message: `Statuts « ${w.workflow.label} » : une transition porte un périmètre par types (typeKeys), propre à une méthode : non admis dans un pack.` });
     }
   });
   return issues;
