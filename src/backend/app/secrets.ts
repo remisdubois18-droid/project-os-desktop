@@ -127,9 +127,19 @@ export function scopedSecrets(store: SecretStore, moduleId: string, sharedKeys: 
   };
   return {
     available: () => store.available(),
-    set: (key, value) => store.set(own(key), value),
+    // Intégration g42 (revue sécurité de SM-35) : une clé partagée se lit et se crée une fois ; elle ne s'écrase ni ne s'efface
+    // jamais depuis un autre module que son propriétaire (l'identité du poste ne dépend que de lui).
+    set: (key, value) => {
+      const k = own(key);
+      if (!k.startsWith(prefix) && store.get(k) !== null) throw new PosError('FORBIDDEN', `Le module « ${moduleId} » n’a accès qu’en lecture à « ${k} », qui existe déjà.`, { key: k });
+      return store.set(k, value);
+    },
     get: (key) => store.get(own(key)),
-    delete: (key) => store.delete(own(key)),
+    delete: (key) => {
+      const k = own(key);
+      if (!k.startsWith(prefix)) throw new PosError('FORBIDDEN', `Le module « ${moduleId} » n’a accès qu’à ses propres secrets (${prefix}…).`, { key: k });
+      return store.delete(k);
+    },
     keys: (sub = '') => store.keys(prefix + sub),
   };
 }

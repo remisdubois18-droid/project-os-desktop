@@ -18,13 +18,13 @@ export type HeaderJudge = (header: ProjectFileHeader) => SignerJudgement;
  * Prend un instantané de la clé du coffre (lecture seule) et des personnes reconnues, puis juge chaque en-tête. `own` vaut `null`
  * si le coffre est verrouillé, inutilisable ou sans clé : ses propres fichiers sont alors `unknown`, sans invite.
  */
-export function makeJudge(session: WorkspaceSession, secrets: SecretStore | undefined): HeaderJudge {
+export function makeJudge(session: WorkspaceSession, secrets: SecretStore | undefined, domain?: string): HeaderJudge {
   const own = secrets ? readOwnSigner(secrets) : ({ state: 'unavailable' } as const);
   const ownFingerprint = own.state === 'ready' ? own.signer.fingerprint : null;
   const rows = listSigners(session);
   const recognized = rows.map((r) => ({ fingerprint: r.fingerprint, retired: r.retiredAt !== null }));
   return (header) => {
-    const evidence = verifyHeaderSignature(header);
+    const evidence = verifyHeaderSignature(header, domain);
     const state = signerState({ formatVersion: header.formatVersion, evidence, recognized, own: ownFingerprint });
     const fingerprint = evidence.kind === 'valid' ? evidence.fingerprint : null;
     const label = fingerprint === null ? null : (rows.find((r) => r.fingerprint === fingerprint)?.label ?? null);
