@@ -23,12 +23,12 @@ describe('check-overlaps --chantier : portée', { timeout: 120_000 }, () => {
 
   it('le contrôle d’un chantier garde ses constats, quelle que soit la casse (MC24-COORD-1)', () => {
     const all = run(['--statique']).findings ?? [];
-    const lower = run(['--chantier', 'q', '--statique']).findings ?? [];
+    const lower = run(['--chantier', 'sd', '--statique']).findings ?? [];
     expect(lower.length).toBeGreaterThan(0);
-    expect(lower).toEqual(run(['--chantier', 'Q', '--statique']).findings);
-    // Ensemble exact, règle écrite ici sans l'outil : les constats du contrôle complet dont Q est l'un des
+    expect(lower).toEqual(run(['--chantier', 'SD', '--statique']).findings);
+    // Ensemble exact, règle écrite ici sans l'outil : les constats du contrôle complet dont SD est l'un des
     // responsables, plus les défauts du registre ; ni plus ni moins (MC25-COORD-1).
-    const expected = all.filter((f: { owners: string[]; code: string }) => f.owners.includes('Q') || f.code.startsWith('REGISTRE_'));
+    const expected = all.filter((f: { owners: string[]; code: string }) => f.owners.includes('SD') || f.code.startsWith('REGISTRE_'));
     expect(expected.length).toBeGreaterThan(16);
     expect(lower).toEqual(expected);
   });
