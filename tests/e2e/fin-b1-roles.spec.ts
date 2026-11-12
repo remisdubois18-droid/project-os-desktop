@@ -109,3 +109,47 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
   expect(detail.project.status).toBe('active');
   await app.close();
 });
+
+test('rôles de projet et droits réduits du recadrage : Lecture lit sans attribuer, Modification attribue', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Rôles et droits');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rôles et droits'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('button', { name: 'Projets', exact: true })).toBeVisible();
+  await api(page, 'methods.importDefinition', { definition: methode('1.0.0', true) });
+  const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Projet partagé', methodKey: 'exemple.fin_b1_roles', methodVersion: '1.0.0' });
+  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
+  const zoe = await api<{ id: string }>(page, 'access.createAccount', { name: 'Zoé' });
+  await api(page, 'access.shareProject', { projectId: projet.id, accountId: lou.id, level: 'read' });
+  await api(page, 'access.shareProject', { projectId: projet.id, accountId: zoe.id, level: 'write' });
+
+  const ouvrir = async () => {
+    await page.locator('.sidebar-sub').getByRole('button', { name: 'Projet partagé' }).click();
+    await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+  };
+
+  // Lecture : les rôles se lisent, aucune saisie, la note dit pourquoi ; l'appel est refusé par le moteur de droits.
+  await api(page, 'access.selectAccount', { accountId: lou.id });
+  await expect(page.getByTestId('current-account')).toContainText('Lou');
+  await ouvrir();
+  await expect(roles(page)).toContainText('Sponsor');
+  await expect(page.getByLabel('Personne du rôle « Sponsor »')).toHaveCount(0);
+  await expect(roles(page)).toContainText('Vous n’avez pas le droit d’attribuer les rôles du projet.');
+  await expect(api(page, 'phases.assignRole', { projectId: projet.id, roleKey: 'sponsor', person: 'X' })).rejects.toThrow();
+
+  // Modification : attribue, l'attribution se lit ensuite sous le compte en Lecture.
+  await api(page, 'access.selectAccount', { accountId: zoe.id });
+  await expect(page.getByTestId('current-account')).toContainText('Zoé');
+  await ouvrir();
+  await page.getByLabel('Personne du rôle « Sponsor »').fill('Dominique Durand');
+  await ligne(page, 'sponsor').getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Décideur attendu du jalon : Sponsor (Dominique Durand)');
+  await api(page, 'access.selectAccount', { accountId: lou.id });
+  await ouvrir();
+  await expect(ligne(page, 'sponsor')).toContainText('Dominique Durand');
+  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
+  await app.close();
+});
