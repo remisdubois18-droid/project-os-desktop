@@ -27,6 +27,8 @@ import { newId } from '../../../core/domain/ids';
 import { METHOD_WRITE_LIMITS, methodBoundIssues, validateMethodDefinition } from '../../../core/domain/method-validation';
 import { jsonByteLength } from '../../../core/contracts/api/common';
 import { METHOD_PACK_MAX_BYTES, buildPack, parsePack, serializePack, type PackDependency, type ParsedPack } from '../../../core/studio/pack';
+import type { SecretStore } from '../../app/secrets';
+import { judgePack, signPack } from './pack-signature';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { isLibraryKey, matchesLibrary } from '../../../core/studio/library';
 import { checksumOf } from '../../util/hash';
@@ -41,8 +43,9 @@ const PACK_PATH_EXAMPLE = 'C:\\Dossier\\methode.json';
 export function exportPack(
   s: WorkspaceSession,
   softwareName: string,
-  params: { key: string; version: string; path: string; overwrite?: boolean | undefined; anonymous?: boolean | undefined; forArchive?: string | undefined },
-): { path: string; checksum: string; bytes: number } {
+  params: { key: string; version: string; path: string; overwrite?: boolean | undefined; anonymous?: boolean | undefined; forArchive?: string | undefined; sign?: boolean | undefined },
+  secrets?: SecretStore,
+): { path: string; checksum: string; bytes: number; signed: boolean } {
   const record = s.methods.get(params.key, params.version);
   if (record.status === 'draft') {
     throw new PosError('VALIDATION', 'Seule une version publiée peut être exportée : publiez d’abord ce brouillon.');
@@ -67,7 +70,7 @@ export function exportPack(
     if (!params.overwrite) throw new PosError('CONFLICT', `Le fichier existe déjà : ${path}`, { path });
   }
   // Enveloppe 2 (SM-18) : identité, filiation, note, « À quels projets » et modèles publiés voyagent avec la méthode ; ignorés pour une v1.
-  const pack = buildPack(
+  const unsigned = buildPack(
     record.definition,
     {
       // Le fichier porte le nom de la personne qui exporte, vide avec « Exporter sans mon nom ».
@@ -85,6 +88,8 @@ export function exportPack(
     },
     checksumOf,
   );
+  // SM-35 : signature facultative, à l'instant où le fichier est prêt (après tous les autres contrôles, avant toute écriture).
+  const pack = params.sign ? signPack(s, secrets, unsigned) : unsigned;
   const text = serializePack(pack);
   if (Buffer.byteLength(text, 'utf8') > METHOD_PACK_MAX_BYTES) {
     throw new PosError('VALIDATION', `Le fichier exporté dépasserait la taille maximale d’un pack (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mio) : cette version ne peut pas être exportée.`);
@@ -108,7 +113,7 @@ export function exportPack(
       data: forArchive ? { checksum: pack.checksum, forArchive: true, summary: `Version ${record.version} exportée pour une archive` } : { checksum: pack.checksum },
     }),
   );
-  return { path, checksum: pack.checksum, bytes: Buffer.byteLength(text, 'utf8') };
+  return { path, checksum: pack.checksum, bytes: Buffer.byteLength(text, 'utf8'), signed: params.sign === true };
 }
 
 /** Refus déjà tracé : une erreur n'a jamais deux lignes au journal technique. */
@@ -315,17 +320,19 @@ function changesAgainstPrevious(s: WorkspaceSession, def: MethodDefinition): { p
   }
 }
 
-export function readPack(s: WorkspaceSession, path: string): PackPreview {
+export function readPack(s: WorkspaceSession, path: string, secrets?: SecretStore): PackPreview {
   try {
-    return readPackInner(s, path);
+    return readPackInner(s, path, secrets);
   } catch (e) {
     traceRefusal('studio.readPack', e);
     throw e;
   }
 }
 
-function readPackInner(s: WorkspaceSession, path: string): PackPreview {
-  const { pack, issues } = readPackFile(path);
+function readPackInner(s: WorkspaceSession, path: string, secrets: SecretStore | undefined): PackPreview {
+  const { pack, issues, raw } = readPackFile(path);
+  // SM-35 : la signature est jugée avant tout le reste de l'aperçu (fausse ou retirée : refus, rien n'est écrit).
+  const signature = judgePack(s, secrets, raw, pack.author);
   const def = pack.method;
   const origin = originOf(pack);
   const { install, message, collision } = installState(s, def, checksumOf(def), origin.uid);
@@ -367,15 +374,17 @@ function readPackInner(s: WorkspaceSession, path: string): PackPreview {
     ...(pack.formatVersion === 2 ? { note: origin.note, appliesTo: origin.appliesTo, carriesOrigin: carriesOrigin(origin) } : {}),
     ...(install === 'absent' && installedVersions.length > 0 ? { previous: compare.previous, ...(compare.changes !== undefined ? { changes: compare.changes } : {}) } : { previous: null, changes: null }),
     warnings: checks.warnings,
+    signature,
   };
 }
 
 export function importPack(
   s: WorkspaceSession,
   params: { path: string; checksum: string; targetKey?: string | undefined },
+  secrets?: SecretStore,
 ): { record: MethodVersionRecord; created: boolean } {
   try {
-    return importPackInner(s, params);
+    return importPackInner(s, params, secrets);
   } catch (e) {
     traceRefusal('studio.importPack', e);
     throw e;
@@ -385,8 +394,11 @@ export function importPack(
 function importPackInner(
   s: WorkspaceSession,
   params: { path: string; checksum: string; targetKey?: string | undefined },
+  secrets: SecretStore | undefined,
 ): { record: MethodVersionRecord; created: boolean } {
-  const { pack } = readPackFile(params.path);
+  const { pack, raw } = readPackFile(params.path);
+  // SM-35 : l'import rejuge la signature (jamais l'aperçu seul) ; fausse ou retirée : refus avant toute écriture.
+  judgePack(s, secrets, raw, pack.author);
   if (pack.checksum !== params.checksum) {
     throw new PosError('CONFLICT', 'Le fichier a changé depuis son aperçu : relisez-le avant de l’importer.');
   }
