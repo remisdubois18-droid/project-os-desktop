@@ -1187,6 +1187,35 @@ export function enqueueShareCall(
 }
 
 /**
+ * Accord d'enregistrement retiré (FIN-A, A1 ; MC37-KF-7) : `recordingShares.flagConsentWithdrawn` est déposé dans la file
+ * du poste pour chaque partage **actif** que le compte attendu (titulaire du jeton, sinon compte choisi) a publié depuis
+ * un enregistrement de cette réunion — un seul élément par partage. À appeler dans la transaction du retrait ; l'exécuteur
+ * de K joue ensuite l'élément sous ce compte (les autres auteurs marquent leurs partages depuis leur propre poste).
+ * Rend le nombre d'éléments déposés.
+ */
+export function enqueueConsentWithdrawn(s: WorkspaceSession, meetingId: string): number {
+  const tokenAccountId = tokenAccountIdOf(s);
+  const author = tokenAccountId ?? s.actor.id;
+  const queued = new Set(
+    s.db
+      .all<{ params: string }>("SELECT params FROM recording_share_outbox WHERE method = 'recordingShares.flagConsentWithdrawn'")
+      .map((e) => (safeJson(e.params) as { shareId?: unknown } | null)?.shareId),
+  );
+  let n = 0;
+  for (const r of s.db.all<{ id: string }>(
+    `SELECT sh.id FROM recording_shares sh JOIN recordings r ON r.id = sh.recording_id
+      WHERE r.meeting_id = ? AND sh.state = 'active' AND sh.author_account_id = ? ORDER BY sh.created_at, sh.id`,
+    meetingId,
+    author,
+  )) {
+    if (queued.has(r.id)) continue;
+    enqueueShareCall(s, { method: 'recordingShares.flagConsentWithdrawn', shareId: r.id }, tokenAccountId);
+    n++;
+  }
+  return n;
+}
+
+/**
  * Lignes `published` des partages devenus non actifs (MC34-M-4, §9.1 point 4) : retirées **hors rejeu**, par un appel
  * de premier niveau non capté (après la réception ou à l'ouverture de l'espace), jamais dans le rejeu. Rend le nombre
  * de lignes retirées.

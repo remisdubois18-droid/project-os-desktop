@@ -53,6 +53,7 @@ import { checksumOf, sha256, sha256File } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { audioPurgePending, retryAudioPurges } from './purge';
+import { enqueueConsentWithdrawn } from './shares';
 import type { TranscriptionSegment } from '../../../core/providers/catalog';
 
 export const RECORDING_ENTITY = 'recording';
@@ -1038,6 +1039,7 @@ export class RecordingService {
         this.s.actor.name,
       );
       const verb = p.decision === 'granted' ? 'accordé' : p.decision === 'refused' ? 'refusé' : 'retiré (l’audio déjà importé est conservé ; sa suppression suit la règle de conservation)';
+      if (p.decision === 'withdrawn') enqueueConsentWithdrawn(this.s, m.id);
       this.record(m.projectId, RECORDING_CONSENT_ENTITY, id, `recording_${p.decision}`, `Enregistrement de la réunion « ${m.title} » ${verb}${p.participantsInformed ? ' — participants informés' : ''}`, { meetingId: m.id });
     });
     if (p.decision !== 'granted') await this.endCapturesOf(m.id, p.decision);
