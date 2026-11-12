@@ -22,7 +22,7 @@ Relevé du **2026-11-12**, branche `claude/sm-34-studio-release`, sur l’arbre 
 | electron 44.7.0 (haute) | 44.10.2 — plus d’alerte |
 | zod 4.6.5 (haute) | 4.6.7 — plus d’alerte |
 | vite (haute) | 8.3.5 — plus d’alerte |
-| undici (haute) | plus dans l’arbre signalé |
+| undici (haute) | 6.29.1 (sous node-gyp) et 7.30.1 (sous @electron/get) — plus d’alerte |
 
 Les quatre failles hautes d’ARB-E-03 sont **levées** (chantier hors Studio MAJ-DEPENDANCES-SECURITE, déjà intégré). Le critère « 0 vulnérabilité critique connue » du §46 est **tenu** au sens de `npm audit`.
 
