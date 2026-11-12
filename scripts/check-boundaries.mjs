@@ -59,6 +59,10 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // SM-33 (D-132 (2), D-136 (1), D-145, D-195) : la date proposée d'une étape d'une méthode « en jours de travail » compte avec le calendrier de la
   // personne nommée, sinon de l'équipe, que le serveur lit lui-même par le lecteur unique ; jamais celui de l'écran. Passage accordé le 2026-11-11 par ORCH (P-6).
   { from: 'backend/modules/core/phases.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // SM-35 (D-211, ADR-0030) : la signature facultative du fichier de méthode se sert de la clé du poste, de la signature et du jugement du
+  // signataire du fichier de projet (F1B), sans les recopier : jamais un second mécanisme. Passage DEMANDÉ à ORCH (P-6, Demande D1 de la fiche), non encore accordé.
+  { from: 'backend/modules/studio/pack-signature.ts', to: 'backend/modules/projectfile/judge.ts', names: ['makeJudge', 'signatureView'] },
+  { from: 'backend/modules/studio/pack-signature.ts', to: 'backend/modules/projectfile/signature.ts', names: ['ensureOwnSigner', 'signHeader'] },
 ];
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
 // fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais
