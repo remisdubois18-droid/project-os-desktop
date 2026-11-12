@@ -318,8 +318,15 @@ export function DraftEditor({
   const goToProblem = (problem: Problem) => {
     const index = stepIndexOf(problem.path);
     const phase = index === null ? undefined : def.phases[index];
-    if (phase) selectStep(phase.key);
-    else navigate(problem.path);
+    if (phase) return selectStep(phase.key);
+    // Intégration g41 (PARCOURS E09, SM-30 D1) : un document ou une réunion attendu ouvre l'étape qui le porte.
+    const element = /^(deliverables|expectedMeetings)\[(\d+)\]/.exec(problem.path ?? '');
+    const owner = element ? (element[1] === 'deliverables' ? def.deliverables : def.expectedMeetings)?.[Number(element[2])]?.phase : undefined;
+    if (owner && def.phases.some((p) => p.key === owner)) {
+      setTab('phases');
+      return selectStep(owner);
+    }
+    navigate(problem.path);
   };
 
   /** Conflit (stu-T5a) : relit la version actuelle (soumise au droit de lecture) et ouvre le choix. */

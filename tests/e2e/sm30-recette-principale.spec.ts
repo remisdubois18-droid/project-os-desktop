@@ -204,6 +204,11 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.0\.0/ })).toBeVisible();
     etat.cle = (await api<Json[]>(page, 'methods.list', { includeDrafts: true })).find((m) => m.name === 'Méthode Atelier')!.key;
 
+    // Intégration g41 (SM-25 D1, fait par SM-29) : l'essai s'ouvre à la création ; on le ferme pour compléter la méthode.
+    const essaiOuvert = page.getByRole('dialog', { name: 'Essayer ma méthode' });
+    await expect(essaiOuvert).toBeVisible();
+    await essaiOuvert.locator('button.btn', { hasText: /^Fermer$/ }).click();
+    await expect(essaiOuvert).toBeHidden();
     // L'éditeur : « Champs du projet » ; deux questions Oui / Non, puis deux règles composées par listes.
     await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
     const champs = page.getByRole('form', { name: /Ajouter un champ/ });
@@ -227,6 +232,8 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
       await expect(libelles.last()).toHaveValue('Non');
     }
 
+    // Intégration g41 (SM-22 D2, fait par SM-29) : les règles de la méthode ont leur onglet.
+    await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
     const regles = page.getByRole('region', { name: 'Règles de la méthode' });
     const composer = async (nom: string, question: string, valeur: string, cible: string, effet: string) => {
       await regles.getByRole('button', { name: 'Ajouter une règle de la méthode' }).click();
@@ -332,7 +339,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     // DEMANDE D1 (= SM-24 DA, confiée à SM-29 par D-209) : le chemin du problème est `deliverables[i].point`, que `targetOfPath` ne connaît pas
     // (il attend `documents`) et que `goToProblem` (DraftEditor.tsx) ne sait pas ouvrir : le bouton s'appelle « Aller à l’élément » et mène à
     // l'onglet « Général ». Attendu (PARCOURS E09) : [Aller au document] ouvre sa fiche, étape « Réalisation ». Rouge le jour du correctif.
-    test.fail();
+    // Intégration g41 : la Demande D1 (SM-24 DA) est faite par SM-29 : l'essai n'est plus marqué « en échec attendu ».
     const problemes = page.getByRole('region', { name: 'Problèmes de la méthode' });
     const bouton = problemes.getByRole('button', { name: /^Aller au document — Le document « Procès-verbal de recette »/ });
     await expect(bouton).toHaveCount(1, { timeout: 2000 });
@@ -448,7 +455,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await expect(bilan.getByLabel('Obligation du document « Guide utilisateur »')).toHaveValue('optional');
 
     // Règles : « Criticité élevée » vise maintenant la fiche de risques (la réunion de bilan est retirée ensuite) ; deux règles gagnent une condition.
-    await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
+    await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click(); // intégration g41 : onglet des règles (SM-22 D2, SM-29)
     const regles = page.getByRole('region', { name: 'Règles de la méthode' });
     const ce = 'de la règle de la méthode « Criticité élevée »';
     await regles.getByLabel(`Élément visé par l’effet 1 ${ce}`).selectOption({ label: 'Fiche de risques' });
