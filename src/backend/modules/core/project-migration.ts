@@ -141,18 +141,20 @@ export class ProjectMigrationService {
     // Le changement lui-même compte : un élément existant qui devient obligatoire alors que son point d'origine est décidé est demandé au prochain point (Z6).
     const toRules = rulesOf(to, [{ at: this.s.now(), previous: from }]);
     const out: string[] = [];
-    const compare = <T extends { required: boolean; rule?: { late: boolean } | undefined }>(before: T[], after: T[], idOf: (o: T) => string, labelOf: (o: T) => string, words: { article: string; feminine: boolean; gone: string }) => {
+    const compare = <T extends { required: boolean; rule?: { late: boolean } | undefined }>(before: T[], after: T[], idOf: (o: T) => string, labelOf: (o: T) => string, words: { article: string; feminine: boolean; gone: string; added: string }) => {
       const level = (required: boolean) => (required ? 'obligatoire' : words.feminine ? 'facultative' : 'facultatif');
       const was = new Map(before.map((o) => [idOf(o), o]));
       const is = new Map(after.map((o) => [idOf(o), o]));
       for (const [id, o] of is) {
         const old = was.get(id);
-        if (!old || old.required !== o.required) out.push(`${words.article} « ${labelOf(o)} » devient ${level(o.required)} pour ce projet.${o.rule?.late && o.required ? ' Son point de contrôle d’origine est déjà décidé : rien n’est rouvert, il sera demandé au prochain point.' : ''}`);
+        // Un élément nouveau et facultatif n'« devient » rien : il est ajouté (SM-30 D3, confié à SM-34).
+        if (!old && !o.required) out.push(`${words.article} « ${labelOf(o)} » ${words.added} (${level(false)}) pour ce projet.`);
+        else if (!old || old.required !== o.required) out.push(`${words.article} « ${labelOf(o)} » devient ${level(o.required)} pour ce projet.${o.rule?.late && o.required ? ' Son point de contrôle d’origine est déjà décidé : rien n’est rouvert, il sera demandé au prochain point.' : ''}`);
       }
       for (const [id, o] of was) if (!is.has(id)) out.push(`${words.article} « ${labelOf(o)} » ${words.gone} pour ce projet.`);
     };
-    compare(deliverableObligations(from, fromRules), deliverableObligations(to, toRules), (o) => o.deliverable.id, (o) => o.deliverable.label, { article: 'Le document', feminine: false, gone: 'n’est plus demandé' });
-    compare(meetingObligations(from, fromRules), meetingObligations(to, toRules), (o) => o.meeting.id, (o) => o.meeting.label, { article: 'La réunion', feminine: true, gone: 'n’est plus demandée' });
+    compare(deliverableObligations(from, fromRules), deliverableObligations(to, toRules), (o) => o.deliverable.id, (o) => o.deliverable.label, { article: 'Le document', feminine: false, gone: 'n’est plus demandé', added: 'est ajouté' });
+    compare(meetingObligations(from, fromRules), meetingObligations(to, toRules), (o) => o.meeting.id, (o) => o.meeting.label, { article: 'La réunion', feminine: true, gone: 'n’est plus demandée', added: 'est ajoutée' });
     return out;
   }
 
