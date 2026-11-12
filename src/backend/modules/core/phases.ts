@@ -22,7 +22,7 @@ import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/met
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { interpretMethod, type MethodModel, type PointModel } from '../../../core/domain/method-reader';
-import { currentLeftBehind, deliverablesCheck, deliverableStatuses, expectedObligationViews, meetingsCheck, meetingStatuses, notApplicableLines, resolveRules, statusesAt, type CheckpointSelector, type LeftBehindEffect, type RuleFieldChange, type RuleResolution, type RuleVersionChange, type UnevaluableRule } from '../../../core/domain/obligations';
+import { currentLeftBehind, deliverablesCheck, effectivePoints, deliverableStatuses, expectedObligationViews, meetingsCheck, meetingStatuses, notApplicableLines, resolveRules, statusesAt, type CheckpointSelector, type LeftBehindEffect, type RuleFieldChange, type RuleResolution, type RuleVersionChange, type UnevaluableRule } from '../../../core/domain/obligations';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import type { StepCounting } from '../../../core/domain/step-durations';
 import { logTech, type TechEvent } from '../../app/tech-log';
@@ -222,7 +222,7 @@ export class PhaseService {
     const all = caughtUp.length > 0 ? [...points, ...caughtUp.filter((c) => !points.some((p) => p.id === c.id))] : points;
     const rules = all.length > 0 ? this.ruleResolution(project) : null;
     if (!rules) return all;
-    return all.map((p) => (p.id === null || rules.pointApplies(p.id, p.appliesByDefault) === p.appliesByDefault ? p : { ...p, appliesByDefault: !p.appliesByDefault }));
+    return effectivePoints(all, rules);
   }
 
   /** Points de validation neufs d'une étape déjà passée tranchés « à compléter » (SM-26) : ils s'ajoutent aux points de l'étape en cours. */
