@@ -233,13 +233,22 @@ describe('SM-35 (4) — un fichier exporté avant ce lot s’importe à l’iden
     expect(r.record.checksum).toBe(checksumOf(def));
   });
 
-  it('l’export non signé est identique, octet pour octet, à celui d’avant le lot', async () => {
+  // Empreintes SHA-256 du texte écrit, relevées avec le code de la tête d'avant le lot (`10a66ffd`) puis avec le code de ce lot : identiques.
+  const AVANT_LOT = { v2: '4c1322fc1c06ed604651f9a5743cca52715d44c10885a0b670dae803fe2812b0', v1: '9f8166c65728c15249be8607cda9e26d12b9275d29592d8d651b6296991011ff' };
+  const sha = (t: string): string => createHash('sha256').update(t).digest('hex');
+
+  it('la fabrication du fichier non signé est celle d’avant le lot, à l’octet (enveloppe 2 et enveloppe 1)', () => {
+    const v2 = serializePack(buildPack({ ...definitionV2Essai('user.sm35_ancien'), name: 'Ancien' }, META, checksumOf));
+    const v1 = serializePack(buildPack({ ...phasesMethod, key: 'user.sm35_v1', version: '1.0.0' }, META, checksumOf));
+    expect(sha(v2)).toBe(AVANT_LOT.v2);
+    expect(sha(v1)).toBe(AVANT_LOT.v1);
+  });
+
+  it('l’export non signé garde les membres et leur ordre d’avant, sans membre signature, et le texte est le JSON indenté + saut de ligne', async () => {
     const p = await exporter(paul, 'non-signe.json');
-    const json = lire(p);
-    const sansDate = { ...json };
-    const attendu = serializePack(buildPack(sansDate.method, { author: json.author, exportedAt: json.exportedAt, software: json.software, v2: { uid: json.lineage.uid, derivedFrom: json.lineage.derivedFrom, note: json.release.note, appliesTo: json.about.appliesTo, publishedAt: json.release.publishedAt, dependencies: json.dependencies } }, checksumOf));
-    expect(readFileSync(p, 'utf8')).toBe(attendu);
-    expect(createHash('sha256').update(readFileSync(p)).digest('hex')).toBe(createHash('sha256').update(attendu).digest('hex'));
+    const texte = readFileSync(p, 'utf8');
+    expect(Object.keys(JSON.parse(texte))).toEqual(['format', 'formatVersion', 'exportedAt', 'author', 'software', 'requires', 'method', 'methodChecksum', 'release', 'about', 'lineage', 'dependencies', 'checksum']);
+    expect(texte).toBe(`${JSON.stringify(JSON.parse(texte), null, 2)}\n`);
   });
 
   it('signer ne change pas le code de contrôle : le même export, signé ou non, a la même empreinte', async () => {
@@ -252,12 +261,10 @@ describe('SM-35 (4) — un fichier exporté avant ce lot s’importe à l’iden
     expect(sansSignature).toEqual(non);
   });
 
-  it('un fichier de l’enveloppe 1 d’avant Studio est inchangé à l’octet', async () => {
-    const p = await exporter(paul, 'v1.json', {}, V1_KEY);
-    const json = lire(p);
-    const attendu = serializePack(buildPack(json.method, { author: json.author, exportedAt: json.exportedAt, software: json.software }, checksumOf));
-    expect(readFileSync(p, 'utf8')).toBe(attendu);
-    void phasesMethod;
+  it('un fichier de l’enveloppe 1 d’avant Studio garde ses membres et son ordre', async () => {
+    const texte = readFileSync(await exporter(paul, 'v1.json', {}, V1_KEY), 'utf8');
+    expect(Object.keys(JSON.parse(texte))).toEqual(['format', 'formatVersion', 'exportedAt', 'author', 'software', 'checksum', 'method', 'dependencies']);
+    expect(texte).toBe(`${JSON.stringify(JSON.parse(texte), null, 2)}\n`);
   });
 });
 

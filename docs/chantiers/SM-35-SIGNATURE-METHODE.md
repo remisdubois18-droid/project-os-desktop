@@ -78,6 +78,10 @@ Intégration `tests/integration/sm35-signature-methode.test.ts` : critères 1 (s
 
 - Étape 0 : fiche écrite sur le code réel (cette fiche).
 
+- Étape 2 : code. **Constat en route** : le coffre est isolé par module (`scopedSecrets`, NOUVEAU-KLMN-10) ; la clé de signature est sous `projectfile/signing-key`, le module `studio` ne la voit pas (« n’a accès qu’à ses propres secrets »). Réutiliser **la même clé** exige un passage ; choix fait, réversible, **à ratifier (Demande D1)** : `SHARED_SECRET_KEYS` (`backend-app.ts`) ouvre au Studio cette seule clé entière, plus l’exception de frontière de modules (`check-boundaries.mjs`). Autres voies écartées parce qu’elles touchent plus de fichiers des autres (deux méthodes d’API `projectfile.*` : `api/projectfile.ts`, `catalog.ts`, `recovery-fields.ts`). Fichiers ajoutés par ce lot : `studio/pack-signature.ts` (neuf, le seul appel aux fonctions de F1B), `backend/app/secrets.ts` (paramètre `sharedKeys`), `backend/app/backend-app.ts` (table), `scripts/check-boundaries.mjs`.
+- Étape 2 (essais) : 20 essais d’intégration + 3 d’isolement verts ; e2e `sm35-signature-methode` vert.
+- **Mutations constatées rouges puis annulées** (`git checkout`) : M1 signature fausse acceptée → 3 rouges ; M2 personne retirée acceptée → 1 rouge ; M3 `checksum` qui couvre la signature → 11 rouges ; M5 format 1 signable → 1 rouge ; M6 isolement élargi → 2 rouges ; M7 membre `signature` posé sur l’export non signé (enveloppe 2) → rouges ; M8 membre posé sur l’enveloppe 1 → 3 rouges ; M9 (e2e) signature fausse acceptée → rouge. **M4 (changer `serializePack`) est resté VERT une première fois** : mes essais d’octets comparaient `serializePack` à lui-même (tautologie). Corrigés : empreintes SHA-256 relevées avec le code de la tête `10a66ffd` (worktree) **et** avec ce lot (identiques : `4c1322fc…` enveloppe 2, `9f8166c6…` enveloppe 1), ordre des membres, texte = JSON indenté + saut de ligne ; M4 refaite : 3 rouges.
+
 ## Limites (dites d’avance)
 
 Rien n’est vu par une personne ni sous Windows. Le coffre de l’essai est celui des essais (clé de test) ; le déverrouillage réel du coffre n’est pas exercé ici.
