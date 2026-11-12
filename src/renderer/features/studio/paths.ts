@@ -51,8 +51,10 @@ export function targetOf(path: string | undefined): PathTarget {
     case 'deliverableCategories':
       return { tab: 'phases', ids };
     case 'conditionalRules':
-    case 'projectCriticality':
       return { tab: 'rules', ids };
+    // Intégration g41 : la criticité se choisit dans « Champs du projet » (FieldsEditor), pas dans l'onglet des règles.
+    case 'projectCriticality':
+      return { tab: 'projectFields', ids };
     case 'closure':
       return { tab: 'phases', ids: [...ids, 'studio-closure-card'] };
     case 'projectRoles':

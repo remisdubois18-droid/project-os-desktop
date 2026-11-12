@@ -31,7 +31,7 @@ describe('SM-29 / DA (3) — onglet d’un chemin', () => {
     ['deliverableCategories', 'phases'],
     ['conditionalRules[0]', 'rules'],
     ['conditionalRules.0.then.0', 'rules'],
-    ['projectCriticality', 'rules'],
+    ['projectCriticality', 'projectFields'],
     ['phases[0].points[1]', 'phases'],
     ['projectFields[0]', 'projectFields'],
     ['name', 'general'],
