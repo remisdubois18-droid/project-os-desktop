@@ -115,12 +115,14 @@ export function safeStorageCipher(
 
 /**
  * Vue d'un coffre limitée aux clés d'un module (`<module>/…`) : un module ne lit ni n'écrit les secrets d'un autre.
+ * `sharedKeys` : clés entières ouvertes en plus, par exception nominative du lanceur (`backend-app.ts`).
  */
-export function scopedSecrets(store: SecretStore, moduleId: string): SecretStore {
+export function scopedSecrets(store: SecretStore, moduleId: string, sharedKeys: readonly string[] = []): SecretStore {
   const prefix = `${moduleId}/`;
   const own = (key: string) => {
     assertSecretKey(key);
-    if (!key.startsWith(prefix)) throw new PosError('FORBIDDEN', `Le module « ${moduleId} » n’a accès qu’à ses propres secrets (${prefix}…).`, { key });
+    // SM-35 (ADR-0030) : seules les clés listées EXACTEMENT par le lanceur sont ouvertes en plus (jamais un préfixe, jamais `keys`).
+    if (!key.startsWith(prefix) && !sharedKeys.includes(key)) throw new PosError('FORBIDDEN', `Le module « ${moduleId} » n’a accès qu’à ses propres secrets (${prefix}…).`, { key });
     return key;
   };
   return {

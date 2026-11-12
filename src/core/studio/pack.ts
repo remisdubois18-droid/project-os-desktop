@@ -71,6 +71,8 @@ export const MethodPackV2Schema = z.strictObject({
   }),
   dependencies: z.array(PackDependencySchema).max(200),
   checksum: sha256Schema,
+  /** SM-35 : membre facultatif, jugé à part (F1B) ; mal formé, il est « invalide » et le fichier est refusé, jamais ignoré. */
+  signature: z.unknown().optional(),
 });
 
 /** Phrase du fichier abîmé ou modifié (SM-18, critère (2), ARB-I-24) : JSON illisible et empreinte qui ne s'accorde plus. */
@@ -91,6 +93,8 @@ export interface PackV2Members {
   release: { publishedAt: string | null; note: string };
   about: { appliesTo: string };
   lineage: { uid: string | null; derivedFrom: { key: string; version: string | null } | null };
+  /** SM-35 : signature facultative de l'enveloppe 2 (membre du fichier de projet, F1B). Absente = fichier non signé. */
+  signature: unknown;
 }
 export type MethodPack = Omit<z.infer<typeof MethodPackSchema>, 'method' | 'dependencies'> & { method: MethodDefinition; dependencies: unknown[] } & Partial<PackV2Members>;
 
@@ -166,6 +170,8 @@ export function serializePack(pack: MethodPack): string {
 
 export interface ParsedPack {
   pack: MethodPack;
+  /** SM-35 : le fichier tel que lu (JSON gardé, avant normalisation de la définition) : ce que la signature couvre. */
+  raw: Record<string, unknown>;
   /** Problèmes de validation de la définition (vide si la méthode est publiable). */
   issues: Issue[];
 }
@@ -209,7 +215,9 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
   const pack = parsed.data as MethodPack;
   if (pack.formatVersion === METHOD_PACK_FORMAT_VERSION_MAX) {
     // Enveloppe 2 : l'empreinte couvre tout, la méthode garde la sienne.
-    const { checksum, ...body } = pack as MethodPack & { checksum: string };
+    // SM-35 : le code de contrôle ne couvre pas le membre `signature` (un fichier signé et le même non signé ont le même code).
+    const { checksum, signature: _signature, ...body } = pack as MethodPack & { checksum: string };
+    void _signature;
     if (checksumOf(body) !== checksum || checksumOf(pack.method) !== pack.methodChecksum) throw new PosError('VALIDATION', PACK_ALTERED_SENTENCE);
   } else {
     if (checksumOf(pack.method) !== pack.checksum) throw new PosError('VALIDATION', PACK_ALTERED_SENTENCE);
@@ -228,5 +236,30 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
   }
   // Enveloppe et définition s'accordent : 1 avec une méthode au format 1, 2 avec une méthode au format 2.
   if (envelopeOf(v.definition) !== pack.formatVersion) throw new PosError('VALIDATION', 'Le pack de méthode est mal formé.');
-  return { pack: { ...pack, method: v.definition }, issues: v.issues };
+  return { pack: { ...pack, method: v.definition }, raw: raw as Record<string, unknown>, issues: v.issues };
+}
+
+/** SM-35 : le fichier avec son membre `signature`, posé en dernier (le code de contrôle, lui, ne change pas). Enveloppe 2 seulement. */
+export function withSignature(pack: MethodPack, member: unknown): MethodPack {
+  if (pack.formatVersion !== METHOD_PACK_FORMAT_VERSION_MAX) throw new PosError('VALIDATION', PACK_V1_NOT_SIGNABLE_SENTENCE);
+  return { ...pack, signature: member };
+}
+
+/** Une méthode au format 1 se garde en enveloppe 1 inchangée : elle ne se signe pas (même règle que le fichier de projet en version 1). */
+export const PACK_V1_NOT_SIGNABLE_SENTENCE = 'Cette méthode est au format 1 : ce format ne se signe pas. Exportez-la sans signature. Rien n’a été écrit.';
+
+/** Phrase de l'aperçu pour un fichier de méthode, d'après le jugement de F1B (états `mine`, `recognized`, `unknown`, `unsigned`). */
+export function packSignatureSentence(view: { state: string; short: string | null; name: string }): string {
+  const who = view.name === '' ? 'une personne qui n’a pas donné son nom' : view.name;
+  const computer = view.short === null ? '' : ` (ordinateur ${view.short})`;
+  switch (view.state) {
+    case 'mine':
+      return `Signé par cet ordinateur${computer}.`;
+    case 'recognized':
+      return `Signé par ${who}, personne reconnue sur ce poste${computer}.`;
+    case 'unknown':
+      return `Signé par ${who} (nom écrit dans le fichier, non vérifié), que ce poste ne connaît pas${computer}. Vérifiez qui l’a fait avant d’importer.`;
+    default:
+      return 'Ce fichier n’est pas signé : personne ne garantit d’où il vient. Il peut être importé.';
+  }
 }
