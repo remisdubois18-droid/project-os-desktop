@@ -146,7 +146,7 @@ function Preview({ preview }: { preview: PackPreview }) {
         <li>Types d’éléments : {preview.summary.objectTypes.join(', ') || 'aucun'}</li>
         <li>Statuts : {preview.summary.workflows.join(', ') || 'aucun'}</li>
         <li>Vues : {preview.summary.views.join(', ') || 'aucune'}</li>
-        <li>Phases : {preview.summary.phases.join(' → ') || 'aucune'}</li>
+        <li>Étapes : {preview.summary.phases.join(' → ') || 'aucune'}</li>
       </ul>
       {preview.installedVersions.length > 0 && (
         <p className="small">

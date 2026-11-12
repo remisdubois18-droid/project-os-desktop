@@ -59,7 +59,7 @@ function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, on
       <p>{entry.idea}</p>
       <ul className="small">
         <li>Éléments : {summary.types.join(', ')}</li>
-        <li>Phases : {summary.phases.join(' → ') || 'aucune'}</li>
+        <li>Étapes : {summary.phases.join(' → ') || 'aucune'}</li>
         <li>Réunions : {summary.meetings.join(', ') || 'type générique'}</li>
         <li>{plural(summary.starters, 'élément de départ proposé, décochable,', 'éléments de départ proposés, décochables,', 'Aucun élément de départ proposé')} à la création d’un projet</li>
       </ul>

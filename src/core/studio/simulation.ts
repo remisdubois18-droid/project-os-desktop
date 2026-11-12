@@ -162,7 +162,7 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
   const suffix = (type: ObjectTypeDef | null) => (type && users.length > 1 ? ` (type « ${type.label} »)` : '');
 
   if (users.length === 0) {
-    findings.push({ rule: 'unused_workflow', severity: 'info', path: p, message: `Les statuts « ${workflow.label} » ne sont utilisées par aucun type d’élément.` });
+    findings.push({ rule: 'unused_workflow', severity: 'info', path: p, message: `Les statuts « ${workflow.label} » ne sont utilisés par aucun type d’élément.` });
   }
   if (!workflow.states.some((s) => FINAL.has(s.category))) {
     findings.push({
