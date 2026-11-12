@@ -406,7 +406,7 @@ function ValueMappingsEditor({ analysis, onSaved, onError }: { analysis: Connect
     <fieldset className="connectors-fieldset connectors-values">
       <legend>Correspondances de valeurs</legend>
       <p className="hint">
-        Libellés lus {fromTool ? 'dans l’outil' : 'dans le fichier'} pour les statuts, phases et options. {unresolved > 0 ? `${unresolved} valeur(s) sans correspondance : les lignes concernées sont en erreur.` : 'Toutes les valeurs sont reconnues.'}{' '}
+        Libellés lus {fromTool ? 'dans l’outil' : 'dans le fichier'} pour les statuts, étapes et options. {unresolved > 0 ? `${unresolved} valeur(s) sans correspondance : les lignes concernées sont en erreur.` : 'Toutes les valeurs sont reconnues.'}{' '}
         Un choix est enregistré dans la connexion et relance l’analyse.
       </p>
       <label className="connectors-check">

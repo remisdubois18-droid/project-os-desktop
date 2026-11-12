@@ -32,7 +32,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
 
   // Phase 1 : actions attendues ; prérequis « au moins une action terminée », dérogation permise.
   const phase1 = page.locator('#studio-phases-0');
-  await phase1.getByRole('group', { name: /Éléments attendus dans la phase 1/ }).getByLabel('Actions').check();
+  await phase1.getByRole('group', { name: /Éléments attendus dans l’étape 1/ }).getByLabel('Actions').check();
   await phase1.getByLabel('Libellé (jalon de sortie de l’étape 1)').fill('Validation du cadrage');
   await phase1.getByRole('group', { name: 'Ajouter un prérequis (jalon de sortie de l’étape 1)' }).getByRole('button', { name: '+ Au moins N éléments…' }).click();
   await expect(phase1.getByLabel('Nature du prérequis 1, jalon de sortie de l’étape 1')).toHaveValue('min_items');

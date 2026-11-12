@@ -31,7 +31,7 @@ export function DeliverableTypesEditor({ def, phase, index, onChange }: { def: M
   const unknown = selected.filter((k) => !def.objectTypes.some((t) => t.key === k));
   return (
     <fieldset className="studio-radios" id={fid('phases', index, 'deliverableTypes')}>
-      <legend>Éléments attendus dans la phase {index + 1} (livrables, activités)</legend>
+      <legend>Éléments attendus dans l’étape {index + 1} (livrables, activités)</legend>
       {def.objectTypes.length === 0 && <p className="muted small">Aucun type d’élément dans la méthode.</p>}
       {def.objectTypes.map((t) => (
         <label key={t.key} className="studio-inline-label">

@@ -399,14 +399,14 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         <EmptyState title="Toutes les étapes sont passées">Le projet peut être clôturé depuis la fiche projet.</EmptyState>
       ) : (
         <section className="card" aria-labelledby="current-phase-title">
-          <h2 id="current-phase-title">Phase en cours : {phaseDef.label}</h2>
+          <h2 id="current-phase-title">Étape en cours : {phaseDef.label}</h2>
           {phaseDef.description && <p className="muted">{phaseDef.description}</p>}
           {(phaseDef.deliverableTypes ?? []).length > 0 && (
             <>
               <h3>Éléments attendus dans l’étape</h3>
               {deliverables.length === 0 ? (
                 <p className="muted small">
-                  Aucun élément ({(phaseDef.deliverableTypes ?? []).map((k) => findType(def, k)?.pluralLabel ?? k).join(', ')}) rattaché à cette phase pour l’instant.
+                  Aucun élément ({(phaseDef.deliverableTypes ?? []).map((k) => findType(def, k)?.pluralLabel ?? k).join(', ')}) rattaché à cette étape pour l’instant.
                 </p>
               ) : (
                 <ul className="cockpit-list">
