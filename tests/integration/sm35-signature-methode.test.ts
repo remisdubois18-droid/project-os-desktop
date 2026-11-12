@@ -54,9 +54,9 @@ const lire = (p: string): Record<string, any> => JSON.parse(readFileSync(p, 'utf
 const ecrire = (p: string, v: unknown): string => (writeFileSync(p, `${JSON.stringify(v, null, 2)}\n`), p);
 /** Recalcule le code de contrôle de l'enveloppe 2, comme le ferait quelqu'un qui retouche le fichier avec soin. */
 const reconteler = (pack: Record<string, any>): Record<string, any> => {
-  const { checksum: _c, ...body } = pack;
+  const { checksum: _c, signature, ...body } = pack;
   void _c;
-  return { ...body, checksum: checksumOf(body) };
+  return { ...body, checksum: checksumOf(body), ...(signature === undefined ? {} : { signature }) };
 };
 const refus = async (p: Promise<unknown>): Promise<{ code: string; message: string }> => {
   const r = await p.then(

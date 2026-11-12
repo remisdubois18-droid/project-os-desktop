@@ -11,8 +11,8 @@ export const studioModule: BackendModule = {
   id: 'studio',
   migrations: [],
   createHandlers: (ctx): Handlers<keyof StudioApi & string> => ({
-    'studio.exportPack': (p) => exportPack(ctx.requireSession(), ctx.app.info().name, p),
-    'studio.readPack': (p) => readPack(ctx.requireSession(), p.path),
-    'studio.importPack': (p) => importPack(ctx.requireSession(), p),
+    'studio.exportPack': (p) => exportPack(ctx.requireSession(), ctx.app.info().name, p, ctx.secrets),
+    'studio.readPack': (p) => readPack(ctx.requireSession(), p.path, ctx.secrets),
+    'studio.importPack': (p) => importPack(ctx.requireSession(), p, ctx.secrets),
   }),
 };
