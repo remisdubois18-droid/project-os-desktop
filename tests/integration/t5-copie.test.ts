@@ -99,7 +99,7 @@ describe('copier une carte : ce qui est copié et ce qui ne l’est pas (P2)', (
     expect(eventsBefore).toBeGreaterThan(0);
   });
 
-  it('carte à étapes : la copie commence à l’étape de départ, l’original garde son étape, son rev et son rang', async () => {
+  it('carte à étapes : la copie commence au statut de départ, l’original garde son étape, son rev et son rang', async () => {
     const { app, project, type } = await setup('builtin.simple');
     const detail = await app.call('projects.get', { id: project.id });
     const original = (await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'À étapes' }))!;

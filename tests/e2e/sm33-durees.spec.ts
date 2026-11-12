@@ -23,15 +23,15 @@ test('choisir « jours de travail » au Studio : la date proposée compte les jo
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
-  await page.getByRole('tab', { name: 'Phases' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
 
   // Choix de l'unité : « jours du calendrier » d'office, clavier compris.
   const unit = page.getByLabel('Les durées des étapes se comptent en');
   await expect(unit).toHaveValue('calendar');
-  await expect(page.getByLabel('Durée indicative de la phase 1 (jours, facultatif)')).toBeVisible();
+  await expect(page.getByLabel('Durée indicative de l’étape 1 (jours, facultatif)')).toBeVisible();
   await unit.selectOption('work');
-  await expect(page.getByLabel('Durée indicative de la phase 1 (jours de travail, facultatif)')).toBeVisible();
-  await page.getByLabel('Durée indicative de la phase 1 (jours de travail, facultatif)').fill('20');
+  await expect(page.getByLabel('Durée indicative de l’étape 1 (jours de travail, facultatif)')).toBeVisible();
+  await page.getByLabel('Durée indicative de l’étape 1 (jours de travail, facultatif)').fill('20');
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   // Aucun mot technique dans l'écran des étapes (le reste de la page n'est pas de ce lot).
   expect(await page.locator('#studio-phases').innerText()).not.toMatch(/durationUnit|\bwork\b|\bcalendar\b|\(s\)/);
@@ -49,13 +49,13 @@ test('choisir « jours de travail » au Studio : la date proposée compte les jo
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet en jours de travail');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   const today = isoToday();
   const cal = calendarFor(null, { team: null, people: [], project: null }, { asOf: today }).calendar;
   const suggested = addWorkdays(cal, today, 20);
   expect(suggested).not.toBe(addDays(today, 20));
   const row = page.locator('tr[data-phase="cadrage"]');
-  await expect(row.locator('[data-suggestion="cadrage"]')).toContainText(`Date suggérée par la méthode : ${formatDateFr(suggested)} (20 jours de travail après l’entrée dans la phase (${formatDateFr(today)}))`);
+  await expect(row.locator('[data-suggestion="cadrage"]')).toContainText(`Date suggérée par la méthode : ${formatDateFr(suggested)} (20 jours de travail après l’entrée dans l’étape (${formatDateFr(today)}))`);
   // Jamais écrite d'office.
   await expect(page.getByLabel('Date prévue du jalon « Validation du cadrage »')).toHaveValue('');
   await shot(page, 'sm33-02-date-proposee');

@@ -49,7 +49,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   const validation = page.getByRole('region', { name: 'Validation de la méthode' });
   await expect(validation).toContainText(/\d+ problèmes? détectés? : [1-9]\d* bloquants?/);
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Étapes' }).click();
+  await page.getByRole('tab', { name: 'Statuts' }).click();
   await validation.getByRole('button', { name: 'Libellé obligatoire.' }).click();
   await expect(page.getByLabel('Nom de la méthode')).toBeFocused();
   await page.getByLabel('Nom de la méthode').fill('Méthode simple (copie)');
@@ -69,7 +69,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
 
   // 5. Workflow des actions : transitions déclarées, état « En validation », transition conditionnée.
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Étapes' }).click();
+  await page.getByRole('tab', { name: 'Statuts' }).click();
   await page.getByRole('radio', { name: /^Déclarées/ }).check();
   await page.getByLabel('Libellé du nouvel état').fill('En validation');
   await page.getByLabel('Catégorie du nouvel état').selectOption('active');
@@ -108,12 +108,12 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\) v1\.0\.0/ })).toBeVisible();
-  await expect(page.getByRole('article', { name: 'Étapes Suivi des actions' })).toContainText('En cours → En validation : Responsable est renseigné');
+  await expect(page.getByRole('article', { name: 'Statuts Suivi des actions' })).toContainText('En cours → En validation : Responsable est renseigné');
   // Les propriétés UC-11 et UC-15 de la méthode copiée (formule, contrôles, blocage) sont conservées.
   const actionType = page.getByRole('article', { name: 'Type Action' });
   await expect(actionType).toContainText('calculé : (jours entre Début et Échéance + 1)');
   await expect(actionType).toContainText('L’échéance ne peut pas précéder la date de début.');
-  await expect(page.getByRole('article', { name: 'Étapes Suivi des actions' })).toContainText('signale un blocage');
+  await expect(page.getByRole('article', { name: 'Statuts Suivi des actions' })).toContainText('signale un blocage');
   await shot(page, 'studio-05-publiee');
 
   // 8. Créer un projet avec cette méthode, puis une action avec une charge.
@@ -143,7 +143,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await dragCardToColumn(page, 'A-1', { name: 'En validation' });
   await expect(page.locator('.kanban-col[aria-label="Colonne En validation"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0); // rien n'est refusé : la carte est seulement rangée
-  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   // Les règles de la méthode se jouent dans la fiche : « À faire » → « En cours » passe, puis « En validation » exige un responsable.
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
   const status = dialog.locator('aside[aria-label="Statut et historique"]');
@@ -154,7 +154,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await shot(page, 'studio-06-kanban-bloque');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(page.locator('.kanban-col[aria-label="Colonne En validation"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « En cours »');
+  await expect(page.locator('.kanban-col[aria-label="Colonne En validation"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « En cours »');
 
   // 10. Nouvelle version 1.1.0 modifiée et publiée ; le projet existant reste en 1.0.0.
   await openMethods(page);
@@ -164,17 +164,17 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /v1\.1\.0/ })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  await page.getByLabel('Description').fill('Version 1.1 : ajout d’une phase de recette.');
+  await page.getByLabel('Description').fill('Version 1.1 : ajout d’une étape de recette.');
   await ouvrirReglagesDetailles(page);
-  await page.getByRole('tab', { name: 'Phases' }).click();
+  await page.getByRole('tab', { name: 'Étapes' }).click();
   // Ajout au clavier : saisie puis Entrée.
-  await page.getByLabel('Libellé de la nouvelle phase').fill('Recette');
-  await page.getByLabel('Libellé de la nouvelle phase').press('Enter');
-  await expect(page.getByLabel('Phase 1', { exact: true })).toHaveValue('Recette');
+  await page.getByLabel('Libellé de la nouvelle étape').fill('Recette');
+  await page.getByLabel('Libellé de la nouvelle étape').press('Enter');
+  await expect(page.getByLabel('Étape 1', { exact: true })).toHaveValue('Recette');
   await page.getByRole('button', { name: 'Publier…' }).click();
   await dialog.getByRole('button', { name: 'Publier définitivement la version 1.1.0' }).click();
   await expect(page.getByRole('heading', { name: /v1\.1\.0/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Phases' })).toContainText('Recette');
+  await expect(page.getByRole('region', { name: 'Étapes' })).toContainText('Recette');
 
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projet personnalisé' }).click();
   await expect(page.getByText('Méthode simple (copie) · v1.0.0')).toBeVisible();
@@ -279,7 +279,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   // Erreur compréhensible immédiate : un texte ne se multiplie pas.
   await cout.getByLabel('Champ — Formule › valeur 2', { exact: true }).selectOption({ label: 'Titre — texte' });
   await expect(cout).toContainText('La valeur 2 de « Multiplication » doit être un nombre : « Titre » est un texte.');
-  await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toContainText('1 erreur(s)');
+  await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toContainText('1 erreur');
   await cout.getByLabel('Champ — Formule › valeur 2', { exact: true }).selectOption({ label: 'Taux journalier — nombre' });
   await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toHaveText('Formule cohérente.');
 

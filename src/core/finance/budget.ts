@@ -250,7 +250,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     key: 'by_state',
     label: 'Ventilation par état',
     value: null,
-    text: 'Sommes par état des étapes du type (cycle d’achat configuré dans la méthode), dans l’ordre des états ; les états « annulé » sont affichés pour information et exclus des totaux.',
+    text: 'Sommes par statut du type (cycle d’achat configuré dans la méthode), dans l’ordre des statuts ; les statuts « annulé » sont affichés pour information et exclus des totaux.',
   });
 
   return {

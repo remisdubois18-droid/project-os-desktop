@@ -207,9 +207,9 @@ const numOf = (values: FieldValues, key: string | undefined): number | null => {
 /* ----------------------------------------------------------- indicateurs */
 
 function phaseIndicator(def: MethodDefinition, phases: PortfolioPhasesView | null): Indicator<PortfolioPhase> {
-  if (def.phases.length === 0 || !phases) return na('Sans objet : la méthode n’a pas de phases.');
+  if (def.phases.length === 0 || !phases) return na('Sans objet : la méthode n’a pas d’étapes.');
   const index = phases.phases.findIndex((p) => p.key === phases.current);
-  if (index < 0) return ok({ key: null, label: 'Toutes les phases sont passées', position: null, count: phases.phases.length });
+  if (index < 0) return ok({ key: null, label: 'Toutes les étapes sont passées', position: null, count: phases.phases.length });
   return ok({ key: phases.current, label: phases.phases[index]!.label, position: index + 1, count: phases.phases.length });
 }
 
@@ -565,9 +565,9 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
   const late = rows.filter((r) => r.nextMilestone.applicable && r.nextMilestone.value?.late);
   totals.push({
     key: 'lateMilestones',
-    label: 'Jalons de phase dépassés',
+    label: 'Jalons d’étape dépassés',
     value: String(late.length),
-    rule: 'Projets actifs dont la date prévue du jalon de la phase en cours est passée (jalon sans date non compté) ; même règle que le tableau de bord.',
+    rule: 'Projets actifs dont la date prévue du jalon de l’étape en cours est passée (jalon sans date non compté) ; même règle que le tableau de bord.',
     projectIds: late.map((r) => r.projectId),
   });
 

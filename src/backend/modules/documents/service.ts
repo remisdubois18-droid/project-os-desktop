@@ -3763,7 +3763,7 @@ export class DocumentService {
         return f ? { kind: 'item', itemId: c.item.id, field: f } : { reason: 'Ce champ n’existe plus dans le type de document.' };
       }
       if (p.attr === 'title') return { kind: 'item', itemId: c.item.id, title: true };
-      return { reason: p.attr === 'state' ? 'Le statut change par un passage d’étape, depuis la fiche.' : 'La référence d’un élément est stable et ne se modifie pas.' };
+      return { reason: p.attr === 'state' ? 'Le statut se change depuis la fiche.' : 'La référence d’un élément est stable et ne se modifie pas.' };
     }
     const col = b.columns.find((x) => x.column === d.column);
     const type = findType(c.def, b.typeKey);
@@ -3775,7 +3775,7 @@ export class DocumentService {
       return f ? { kind: 'item', itemId: d.itemId, field: f } : { reason: 'Ce champ n’existe plus dans la méthode du projet.' };
     }
     if (p.attr === 'title') return { kind: 'item', itemId: d.itemId, title: true };
-    return { reason: p.attr === 'state' ? 'Le statut change par un passage d’étape, depuis la fiche de l’élément.' : 'La référence d’un élément est stable et ne se modifie pas.' };
+    return { reason: p.attr === 'state' ? 'Le statut se change depuis la fiche de l’élément.' : 'La référence d’un élément est stable et ne se modifie pas.' };
   }
 
   private applicability(

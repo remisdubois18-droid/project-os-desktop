@@ -164,7 +164,7 @@ function DetailRow({ row }: { row: PortfolioProjectRow }) {
         <Cell
           ind={row.phase}
           render={(p) => (
-            <SourceLink projectId={row.projectId} tab={row.tabs.phase} label={`Phase : ${p.label} — ouvrir les phases du projet ${row.name}`} testId="phase">
+            <SourceLink projectId={row.projectId} tab={row.tabs.phase} label={`Étape : ${p.label} — ouvrir les étapes du projet ${row.name}`} testId="phase">
               {p.label}
               {p.position !== null && <span className="muted small"> ({p.position}/{p.count})</span>}
             </SourceLink>
@@ -358,7 +358,7 @@ export function IndicatorsPanel({
       </section>
       {shown.length > 0 && (
         <details className="portfolio-details-panel" open>
-          <summary>Détails par projet — méthode, phase, décisions, risques, budget, dépendances, activité</summary>
+          <summary>Détails par projet — méthode, étape, décisions, risques, budget, dépendances, activité</summary>
           <p className="muted small">Les mêmes projets que la synthèse ci-dessus : la recherche et les filtres s’y appliquent aussi.</p>
           <div className="table-wrap">
             <table className="table portfolio-table" data-portfolio="projets">
@@ -367,7 +367,7 @@ export function IndicatorsPanel({
                 <tr>
                   <th scope="col">Projet</th>
                   <th scope="col">Méthode</th>
-                  <th scope="col">Phase</th>
+                  <th scope="col">Étape</th>
                   <th scope="col">Prochain jalon</th>
                   <th scope="col">Avancement</th>
                   <th scope="col">En retard</th>

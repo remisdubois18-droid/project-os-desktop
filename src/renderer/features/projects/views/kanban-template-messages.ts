@@ -65,7 +65,7 @@ export const FROM_TEMPLATE_BUSY = 'Création…';
 export const FROM_TEMPLATE_CLOSE = 'Fermer';
 export const FROM_TEMPLATE_NONE = 'Aucun modèle de carte ne peut servir dans ce tableau.';
 export const FROM_TEMPLATE_BOTTOM = 'La carte arrive en bas de la colonne. Les dates et les champs du modèle sont repris : changez-les dans la fiche si besoin.';
-export const FROM_TEMPLATE_STEPS = 'La nouvelle carte commence à l’étape de départ.';
+export const FROM_TEMPLATE_STEPS = 'La nouvelle carte commence au statut de départ.';
 export const FROM_TEMPLATE_EMPTY_TITLE = 'Le titre de la carte est obligatoire.';
 export const fromTemplateLimit = (column: string, counted: number, limit: number): string =>
   `La colonne « ${cutColumnName(column)} » compte ${plural(counted, 'carte', 'cartes')} sur ${limit} : y ajouter une carte dépasse sa limite. Vous pouvez la créer quand même.`;

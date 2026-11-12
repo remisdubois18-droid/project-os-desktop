@@ -704,7 +704,7 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     const gone = await app.call('items.delete', { id: toDelete.id, rev: toDelete.rev });
     const link = await app.call('links.create', { projectId: project.id, fromId: x.id, toId: y.id, kind: 'depends_on' });
     const proposal = await app.call('proposals.create', { projectId: project.id, sourceKind: 'connector', targetTypeKey: 'action', payload: { title: 'Proposée', fields: {} } });
-    const phased = await app.call('projects.create', { name: 'Par phases', methodKey: 'builtin.phases' });
+    const phased = await app.call('projects.create', { name: 'Par étapes', methodKey: 'builtin.phases' });
     const phase = (await app.call('phases.overview', { projectId: phased.id })).phases[0]!;
     const to = (await app.call('items.availableTransitions', { id: x.id })).find((t) => t.allowed)!.to;
     const seen: ServiceWriteInput[] = [];
@@ -745,7 +745,7 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     expect(seen.every((i) => i.operation.accountId === 'compte-1')).toBe(true);
     // Rien n'a changé.
     contexts.get('access')!.writes.setAuthorizer(null);
-    expect((await app.call('projects.list', {})).map((p) => p.name).sort()).toEqual(['P', 'Par phases']);
+    expect((await app.call('projects.list', {})).map((p) => p.name).sort()).toEqual(['P', 'Par étapes']);
     expect((await app.call('items.get', { id: gone.id })).deletedAt).not.toBeNull();
     expect((await app.call('phases.overview', { projectId: phased.id })).phases[0]!.plannedEnd ?? null).toBeNull();
     expect((await app.call('items.get', { id: x.id })).state).toBe(x.state);

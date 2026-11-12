@@ -470,7 +470,7 @@ describe('SEC-2a reprise — projet du portefeuille ⊆ projet de `projects.list
     const row = ov.rows[0]!;
     expect({ code: row.code, phase: row.phase, nextMilestone: row.nextMilestone, lastActivity: row.lastActivity }).toEqual({
       code: null,
-      phase: { applicable: false, reason: 'Phase réservée aux lecteurs du projet.' },
+      phase: { applicable: false, reason: 'Étape réservée aux lecteurs du projet.' },
       nextMilestone: { applicable: true, value: null },
       lastActivity: null,
     });

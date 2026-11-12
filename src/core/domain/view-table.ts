@@ -71,7 +71,7 @@ export function viewColumn(def: MethodDefinition, view: ViewDef, key: string): V
   if (key === 'ref') return { key, label: 'Réf.' };
   if (key === 'title') return { key, label: types[0]?.titleLabel ?? 'Titre' };
   if (key === 'state') return { key, label: 'Statut' };
-  if (key === 'phase') return { key, label: 'Phase' };
+  if (key === 'phase') return { key, label: 'Étape' };
   if (isModuleColumn(key)) {
     const c = moduleColumnsFor(def, view.typeKeys).find((x) => x.key === key);
     return c ? { key, label: c.label, description: c.description } : { key, label: key };

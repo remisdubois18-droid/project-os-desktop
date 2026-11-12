@@ -31,7 +31,7 @@ describe('SM-33 : choix de l’unité des durées (écran des étapes)', () => {
     expect(text).toContain('Les durées des étapes se comptent en');
     expect(text).toContain('jours du calendrier');
     expect(text).toContain('jours de travail');
-    expect(text).toContain('Durée indicative de la phase 1 (jours, facultatif)');
+    expect(text).toContain('Durée indicative de l’étape 1 (jours, facultatif)');
     expect(render(base())).toMatch(/<option value="calendar" selected/);
   });
   it('méthode en jours de travail : le choix et le libellé du champ le disent, avec l’explication des calendriers', () => {
@@ -39,7 +39,7 @@ describe('SM-33 : choix de l’unité des durées (écran des étapes)', () => {
     const html = render(def);
     expect(html).toMatch(/<option value="work" selected/);
     const text = plain(html);
-    expect(text).toContain('Durée indicative de la phase 1 (jours de travail, facultatif)');
+    expect(text).toContain('Durée indicative de l’étape 1 (jours de travail, facultatif)');
     expect(text).toContain('calendrier de la personne nommée pour l’étape, sinon celui de l’équipe');
   });
   it('aucune clé technique à l’écran, aucun « (s) »', () => {
