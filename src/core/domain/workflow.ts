@@ -58,7 +58,7 @@ export function checkTransition(
     const forOthers = matchingTransitions(workflow, subject.state, to).length > 0;
     return {
       allowed: false,
-      reasons: [`Le passage de « ${from} » à « ${target.label} » n’est pas prévu ${forOthers ? 'pour ce type d’élément' : 'par les étapes du type'}.`],
+      reasons: [`Le passage de « ${from} » à « ${target.label} » n’est pas prévu ${forOthers ? 'pour ce type d’élément' : 'par les statuts du type'}.`],
       transition: null,
       commentRequired: false,
       derogable: false,

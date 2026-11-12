@@ -18,6 +18,7 @@ import { impossibleReasons } from './condition-analysis';
 import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
 import { methodElementIds, newMethodElementId } from './ids';
 import { pointDetachments, pointRemovalRefusal, possibleContradictions } from './rule-editing';
+import { plural } from '../domain/text';
 
 export type CheckKind = PhaseCheck['kind'];
 
@@ -129,7 +130,7 @@ export function newCheck(kind: CheckKind, def: MethodDefinition, phase: PhaseDef
   if (!typeKey) return null;
   const label = def.objectTypes.find((t) => t.key === typeKey)!.pluralLabel;
   const scope = phase ? 'phase' : 'project';
-  const where = phase ? ' de la phase' : ' du projet';
+  const where = phase ? ' de l’étape' : ' du projet';
   if (kind === 'all_items') {
     return { kind, typeKeys: [typeKey], scope, condition: CLOSED, message: `Tous les éléments « ${label} »${where} sont terminés ou annulés.` };
   }
@@ -189,10 +190,10 @@ export function describeCheck(def: MethodDefinition, check: PhaseCheck, inPhase:
   const ctx = describeContext(def, check);
   if (check.kind === 'project') return `Fiche du projet : ${describeCondition(check.condition, ctx)}`;
   const types = check.typeKeys.map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ');
-  const where = check.scope === 'phase' && inPhase ? 'de la phase' : 'du projet';
+  const where = check.scope === 'phase' && inPhase ? 'de l’étape' : 'du projet';
   if (check.kind === 'all_items') return `Tous les éléments (${types}) ${where} : ${describeCondition(check.condition, ctx)}`;
   const cond = check.condition ? ` tels que ${describeCondition(check.condition, ctx)}` : '';
-  return `Au moins ${check.min} élément(s) (${types}) ${where}${cond}`;
+  return `Au moins ${plural(check.min, 'élément', 'éléments')} (${types}) ${where}${cond}`;
 }
 
 const catLabel = (c: string) => `« ${capitalize(CATEGORY_LABELS[c] ?? c)} »`;
@@ -204,19 +205,19 @@ const catLabel = (c: string) => `« ${capitalize(CATEGORY_LABELS[c] ?? c)} »`;
  */
 function categoryReasons(cond: Condition, cats: StateCategory[], typeLabel: string): string[] {
   const parts = cond.op === 'all' ? cond.conditions : [cond];
-  const none = cats.length === 0 ? `le type « ${typeLabel} » n’a pas d’étapes : son élément n’a jamais de catégorie d’état.` : '';
+  const none = cats.length === 0 ? `le type « ${typeLabel} » n’a pas de statuts : son élément n’a jamais de catégorie d’état.` : '';
   const out: string[] = [];
   for (const c of parts) {
     if (!('field' in c) || c.field !== 'category') continue;
     if (c.op === 'filled' || (c.op === 'neq' && 'value' in c && c.value === null)) {
       if (none) out.push(`« Catégorie d’état renseignée » est impossible : ${none}`);
     } else if (c.op === 'eq' && 'value' in c && typeof c.value === 'string') {
-      if (!cats.includes(c.value as StateCategory)) out.push(none ? `Catégorie d’état ${catLabel(c.value)} exigée, mais ${none}` : `Les étapes du type « ${typeLabel} » n’ont aucun état de catégorie ${catLabel(c.value)}.`);
+      if (!cats.includes(c.value as StateCategory)) out.push(none ? `Catégorie d’état ${catLabel(c.value)} exigée, mais ${none}` : `Les statuts du type « ${typeLabel} » n’ont aucun statut de catégorie ${catLabel(c.value)}.`);
     } else if (c.op === 'in') {
       const ok = c.values.filter((v) => typeof v === 'string' && cats.includes(v as StateCategory));
-      if (ok.length === 0) out.push(none ? `Catégories d’état ${c.values.map((v) => catLabel(String(v))).join(', ')} exigées, mais ${none}` : `Les étapes du type « ${typeLabel} » n’ont aucun état de catégorie ${c.values.map((v) => catLabel(String(v))).join(' ou ')}.`);
+      if (ok.length === 0) out.push(none ? `Catégories d’état ${c.values.map((v) => catLabel(String(v))).join(', ')} exigées, mais ${none}` : `Les statuts du type « ${typeLabel} » n’ont aucun statut de catégorie ${c.values.map((v) => catLabel(String(v))).join(' ou ')}.`);
     } else if (c.op === 'neq' && 'value' in c && typeof c.value === 'string' && cats.length > 0 && cats.every((x) => x === c.value)) {
-      out.push(`Tous les états des étapes du type « ${typeLabel} » sont de catégorie ${catLabel(c.value)} : « différent de » est impossible.`);
+      out.push(`Tous les statuts du type « ${typeLabel} » sont de catégorie ${catLabel(c.value)} : « différent de » est impossible.`);
     }
   }
   return out;
@@ -456,7 +457,7 @@ export function milestoneProblems(def: MethodDefinition): MilestoneProblem[] {
     });
   };
   def.phases.forEach((ph, i) => {
-    analyse(ph.exit, `phases[${i}].exit`, `jalon de la phase « ${ph.label} »`);
+    analyse(ph.exit, `phases[${i}].exit`, `jalon de l’étape « ${ph.label} »`);
     // SM-24, « point inaccessible » : les prérequis d'un point d'étape s'analysent comme ceux d'une sortie.
     (ph.points ?? []).forEach((pt, j) => analyse(pt, `phases[${i}].points[${j}]`, `point de validation « ${pt.label} »`));
   });

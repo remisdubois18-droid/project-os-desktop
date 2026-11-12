@@ -57,7 +57,7 @@ test('pilote qui ne voit pas tout le projet : boutons absents avec une note, app
   const notes = page.locator('[data-pilot-note]');
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Voirie' }).click();
-  await page.getByRole('tab', { name: 'Phases et jalons', exact: true }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons', exact: true }).click();
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de le décider' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Références', exact: true }).click();
@@ -74,7 +74,7 @@ test('pilote qui ne voit pas tout le projet : boutons absents avec une note, app
   // Le changement de compte ramène le projet sur son tableau de bord.
   await page.getByRole('tab', { name: 'Références', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Créer une référence…' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Phases et jalons', exact: true }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toBeVisible();
   await app.close();
 });

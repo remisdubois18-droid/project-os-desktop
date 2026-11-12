@@ -97,12 +97,12 @@ describe('validateAnswers : un refus par règle, en français clair', () => {
   });
   it('étapes écrites : au moins deux, une finale, une non finale, noms non vides et distincts', () => {
     const m = (plan: StagePlan) => messages(answers({ kinds: { action: { stages: plan } } }));
-    expect(m(custom(true, ['Seule', 'done']))).toContain('Écrivez au moins deux étapes.');
-    expect(m(custom(true, ['A', 'todo'], ['B', 'active']))).toContain('Une étape doit être « terminée » ou « abandonnée » : sans elle, rien ne peut être clos.');
-    expect(m(custom(true, ['A', 'done'], ['B', 'cancelled']))).toContain('Une étape doit être « pas commencée », « en cours » ou « bloquée » : une carte doit pouvoir démarrer.');
-    expect(m(custom(true, ['A', 'todo'], [' ', 'done']))).toContain('Une étape n’a pas de nom.');
-    expect(m(custom(true, ['A', 'todo'], ['a', 'done']))).toContain('Deux étapes portent le même nom : « a ».');
-    expect(m(custom(true, ...Array.from({ length: 13 }, (_, i) => [`E${i}`, i === 12 ? 'done' : 'todo'] as [string, 'todo' | 'done'])))).toContain('Douze étapes au plus par sorte d’élément : gardez les plus utiles.');
+    expect(m(custom(true, ['Seule', 'done']))).toContain('Écrivez au moins deux statuts.');
+    expect(m(custom(true, ['A', 'todo'], ['B', 'active']))).toContain('Un statut doit être « terminé » ou « abandonné » : sans elle, rien ne peut être clos.');
+    expect(m(custom(true, ['A', 'done'], ['B', 'cancelled']))).toContain('Un statut doit être « pas commencé », « en cours » ou « bloqué » : une carte doit pouvoir démarrer.');
+    expect(m(custom(true, ['A', 'todo'], [' ', 'done']))).toContain('Un statut n’a pas de nom.');
+    expect(m(custom(true, ['A', 'todo'], ['a', 'done']))).toContain('Deux statuts portent le même nom : « a ».');
+    expect(m(custom(true, ...Array.from({ length: 13 }, (_, i) => [`E${i}`, i === 12 ? 'done' : 'todo'] as [string, 'todo' | 'done'])))).toContain('Douze statuts au plus par sorte d’élément : gardez les plus utiles.');
   });
   it('tableau libre : réservé aux actions et à « autre chose » ; ni calendrier ni planning', () => {
     expect(messages(answers({ genres: ['decision'], views: ['list'], kinds: { decision: { stages: FREE } } }))).toContain(

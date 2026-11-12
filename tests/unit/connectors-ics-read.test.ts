@@ -14,7 +14,7 @@ describe('lecture iCalendar (parseIcs)', () => {
       calendarName: 'Refonte, intranet',
       stamp: '2026-10-01T08:00:00Z',
       events: [
-        { uid: 'a1@project-os', date: '2026-10-05', summary, description: 'Ligne 1\nLigne 2', categories: ['Jalon', 'Phase; 2'], sequence: 3, lastModified: '2026-09-30T10:11:12Z' },
+        { uid: 'a1@project-os', date: '2026-10-05', summary, description: 'Ligne 1\nLigne 2', categories: ['Jalon', 'Étape; 2'], sequence: 3, lastModified: '2026-09-30T10:11:12Z' },
         { uid: 'b2@project-os', date: '2026-12-31', summary: 'Fin d’année', description: '', categories: [], sequence: 0, lastModified: null },
       ],
     });
@@ -22,7 +22,7 @@ describe('lecture iCalendar (parseIcs)', () => {
     expect(r.problems).toEqual([]);
     expect(r.calendarName).toBe('Refonte, intranet');
     expect(r.events).toHaveLength(2);
-    expect(r.events[0]).toMatchObject({ uid: 'a1@project-os', date: '2026-10-05', time: null, timeZone: null, endDate: '2026-10-06', summary, description: 'Ligne 1\nLigne 2', categories: ['Jalon', 'Phase; 2'], sequence: 3, lastModified: '2026-09-30T10:11:12.000Z', recurring: false });
+    expect(r.events[0]).toMatchObject({ uid: 'a1@project-os', date: '2026-10-05', time: null, timeZone: null, endDate: '2026-10-06', summary, description: 'Ligne 1\nLigne 2', categories: ['Jalon', 'Étape; 2'], sequence: 3, lastModified: '2026-09-30T10:11:12.000Z', recurring: false });
     expect(r.events[1]).toMatchObject({ uid: 'b2@project-os', date: '2026-12-31', endDate: '2027-01-01', description: '', categories: [] });
   });
 

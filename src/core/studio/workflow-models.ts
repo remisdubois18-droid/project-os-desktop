@@ -53,8 +53,8 @@ export const WORKFLOW_MODELS: readonly WorkflowModel[] = [
   },
   {
     id: 'sequentiel',
-    label: 'Séquentiel : une étape après l’autre',
-    description: 'À faire, en cours, terminé ; on avance ou on revient d’une étape à la fois.',
+    label: 'Séquentiel : un statut après l’autre',
+    description: 'À faire, en cours, terminé ; on avance ou on revient d’un statut à la fois.',
     workflow: {
       initial: 'a_faire',
       states: [

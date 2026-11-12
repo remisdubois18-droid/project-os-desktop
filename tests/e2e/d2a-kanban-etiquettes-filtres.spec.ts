@@ -878,7 +878,7 @@ test('limite : le glisser ne demande plus de commentaire ni ne refuse le passage
   await confirmDialog(page).getByRole('button', { name: 'Placer quand même' }).click();
   await expect.poll(() => shownRefs(page, 'terminee')).toContain('A-7');
   await expect(page.getByText(/A-7 a été ajoutée dans « À faire »/)).toHaveCount(0);
-  await expect(card(page, 'A-7').locator('[data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  await expect(card(page, 'A-7').locator('[data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   await expect(countOf(page, 'terminee')).toHaveText('3 cartes sur 1 : limite dépassée');
   await app.close();
 });

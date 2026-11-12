@@ -26,6 +26,7 @@ import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
 import { ConditionsEditor } from './ConditionsEditor';
 import { FIELD_TYPE_LABELS } from './labels';
+import { plural } from '../../components/text';
 
 /** Saisie numérique tolérante (virgule, saisie en cours) : la valeur n'est transmise que si elle est lisible. */
 function NumberText({ id, label, value, onChange }: { id: string; label: string; value: number | null; onChange: (n: number) => void }) {
@@ -376,8 +377,8 @@ export function FormulaEditor({ field, fields, onChange, idBase }: { field: Fiel
         {errors.length === 0
           ? issues.length === 0
             ? 'Formule cohérente.'
-            : `Formule utilisable, ${issues.length} point(s) d’attention.`
-          : `${errors.length} erreur(s) : le résultat serait vide ou incohérent.`}
+            : `Formule utilisable, ${plural(issues.length, 'point d’attention', 'points d’attention')}.`
+          : `${plural(errors.length, 'erreur', 'erreurs')} : le résultat serait vide ou incohérent.`}
       </div>
       <FormulaPreviewPanel formula={formula} ctx={ctx} idBase={idBase} />
     </div>

@@ -171,7 +171,7 @@ test('copie partielle : bandeau permanent, onglets réduits, aucune écriture, c
     const tablist = pageB.getByRole('tablist', { name: 'Rubriques du projet' });
     await expect(tablist.getByRole('tab', { name: 'Fiche projet' })).toBeVisible();
     await expect(tablist.getByRole('tab', { name: 'Historique' })).toBeVisible();
-    for (const absent of ['Tableau de bord', 'Phases', 'Références', 'Propositions', 'Réunions', 'Documents', 'Risques']) {
+    for (const absent of ['Tableau de bord', 'Étapes', 'Références', 'Propositions', 'Réunions', 'Documents', 'Risques']) {
       await expect(tablist.getByRole('tab', { name: absent, exact: true })).toHaveCount(0);
     }
     // Aucune création proposée (ni bouton d'en-tête, ni ajout de kanban).

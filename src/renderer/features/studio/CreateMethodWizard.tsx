@@ -181,11 +181,11 @@ function StagesEditor({ plan, onChange }: { plan: Extract<StagePlan, { kind: 'cu
         {plan.stages.map((s, i) => (
           <li key={i} className="wizard-row">
             <label htmlFor={`wizard-stage-${i}`} className="sr-only">
-              Nom de l’étape {i + 1}
+              Nom du statut {i + 1}
             </label>
             <input id={`wizard-stage-${i}`} value={s.name} maxLength={120} onChange={(e) => set(plan.stages.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
             <label htmlFor={`wizard-stage-kind-${i}`} className="sr-only">
-              Sorte de l’étape {i + 1}
+              Sorte du statut {i + 1}
             </label>
             <select id={`wizard-stage-kind-${i}`} value={s.kind} onChange={(e) => set(plan.stages.map((x, j) => (j === i ? { ...x, kind: e.target.value as StageKind } : x)))}>
               {STAGE_KIND_CHOICES.map((c) => (
@@ -194,17 +194,17 @@ function StagesEditor({ plan, onChange }: { plan: Extract<StagePlan, { kind: 'cu
                 </option>
               ))}
             </select>
-            <Button size="sm" aria-label={`Retirer l’étape ${i + 1}`} onClick={() => set(plan.stages.filter((_, j) => j !== i))}>
+            <Button size="sm" aria-label={`Retirer le statut ${i + 1}`} onClick={() => set(plan.stages.filter((_, j) => j !== i))}>
               Retirer
             </Button>
           </li>
         ))}
       </ol>
       <Button size="sm" onClick={() => set([...plan.stages, { name: '', kind: 'active' }])}>
-        Ajouter une étape
+        Ajouter un statut
       </Button>
       <fieldset className="wizard-group">
-        <legend>Comment passer d’une étape à l’autre ?</legend>
+        <legend>Comment passer d’un statut à l’autre ?</legend>
         <label className="checkbox">
           <input type="radio" name="wizard-ordered" checked={plan.ordered} onChange={() => onChange({ ...plan, ordered: true })} />
           Dans l’ordre
@@ -240,19 +240,19 @@ function StagesPage({ a, onChange }: { a: GuidedAnswers; onChange: (a: GuidedAns
               <>
                 <label className="checkbox">
                   <input type="radio" name="wizard-way" checked={!free} onChange={() => onChange(withStages(a, main, { kind: 'default' }))} />
-                  Des étapes fixes
+                  Des statuts fixes
                 </label>
                 {!free && (
                   <div className="wizard-indent">
-                    <FormField label="Modèle d’étapes" htmlFor="wizard-model" hint={(stageLabels(a, main) ?? []).join(' → ') || undefined}>
+                    <FormField label="Modèle de statuts" htmlFor="wizard-model" hint={(stageLabels(a, main) ?? []).join(' → ') || undefined}>
                       <select id="wizard-model" value={PLAN_VALUE(plan)} onChange={(e) => onChange(withStages(a, main, PLAN_FROM_VALUE(e.target.value, plan)))}>
-                        <option value="__default">Les étapes proposées</option>
+                        <option value="__default">Les statuts proposés</option>
                         {WORKFLOW_MODELS.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.label}
                           </option>
                         ))}
-                        <option value="__custom">Écrire mes étapes</option>
+                        <option value="__custom">Écrire mes statuts</option>
                       </select>
                     </FormField>
                     {plan.kind === 'custom' && <StagesEditor plan={plan} onChange={(p) => onChange(withStages(a, main, p))} />}
@@ -283,12 +283,12 @@ function StagesPage({ a, onChange }: { a: GuidedAnswers; onChange: (a: GuidedAns
         return (
           <div key={k} className="wizard-other">
             <strong>Vos {pluralLower(a, k)}</strong>
-            <p className="muted">{labels ? `Étapes proposées : ${labels.join(', ')}.` : 'Pas d’étapes.'}</p>
+            <p className="muted">{labels ? `Statuts proposés : ${labels.join(', ')}.` : 'Pas de statuts.'}</p>
             <details>
               <summary>Changer</summary>
-              <FormField label={`Modèle d’étapes pour vos ${pluralLower(a, k)}`} htmlFor={`wizard-model-${k}`}>
+              <FormField label={`Modèle de statuts pour vos ${pluralLower(a, k)}`} htmlFor={`wizard-model-${k}`}>
                 <select id={`wizard-model-${k}`} value={PLAN_VALUE(plan) === '__custom' ? '__default' : PLAN_VALUE(plan)} onChange={(e) => onChange(withStages(a, k, PLAN_FROM_VALUE(e.target.value, { kind: 'default' })))}>
-                  <option value="__default">Les étapes proposées</option>
+                  <option value="__default">Les statuts proposés</option>
                   {WORKFLOW_MODELS.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.label}

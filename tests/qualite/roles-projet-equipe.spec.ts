@@ -90,7 +90,7 @@ test('rôles de projet : attribution faite sur un poste (administrateur), reçue
     // Affiché sur B dans « Phases et jalons ».
     await nav(pb).getByRole('button', { name: 'Projets', exact: true }).click();
     await pb.getByRole('button', { name: 'Projet à rôles' }).first().click();
-    await pb.getByRole('tab', { name: 'Phases et jalons' }).click();
+    await pb.getByRole('tab', { name: 'Étapes et jalons' }).click();
     await expect(pb.locator('[data-phases="roles-phase"]')).toContainText('Décideur attendu du jalon : Sponsor (Dominique Durand)');
 
   });
@@ -103,7 +103,7 @@ test('QA-06 rôles de projet : un responsable du projet attribue un rôle (écra
   await deuxPostes(async ({ pa, pb, project, lou, obs }) => {
     await nav(pb).getByRole('button', { name: 'Projets', exact: true }).click();
     await pb.getByRole('button', { name: 'Projet à rôles' }).first().click();
-    await pb.getByRole('tab', { name: 'Phases et jalons' }).click();
+    await pb.getByRole('tab', { name: 'Étapes et jalons' }).click();
     // 2. B (Lou, responsable du projet) attribue « Chef de projet » par l'écran ; A le reçoit, tracé au nom de Lou.
     await pb.getByLabel('Personne du rôle « Chef de projet »').fill('Lou Martin');
     await pb.locator('[data-phases="roles"] tr[data-role="chef"]').getByRole('button', { name: 'Enregistrer' }).click();

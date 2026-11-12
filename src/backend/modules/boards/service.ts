@@ -63,7 +63,7 @@ interface Board {
   info: BoardModeInfo;
 }
 
-const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
+const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
 const DISPLAY_GONE = 'Les colonnes de ce tableau sont à vous : masquer et regrouper n’existent plus, retirez ou déplacez la colonne.';
 const UNKNOWN_COLUMN = 'Cette colonne n’existe plus : rouvrez la fenêtre et recommencez.';
 const REMOVE_GONE = 'Retirer une colonne n’existe plus : archivez-la depuis le menu de la colonne, vous pourrez la restaurer.';
@@ -115,7 +115,7 @@ export class BoardService {
   /**
    * État à jour d'un tableau. K-LIBRE : les colonnes sont libres sur tous les projets ; `mode` est toujours `free` et `display`
    * toujours vide (les réglages d'affichage de l'ancien mode fixe restent stockés, sans effet). Un tableau qui mélange des
-   * cartes avec et sans étapes n'a pas de colonnes (refus pour tous).
+   * cartes avec et sans statuts n'a pas de colonnes (refus pour tous).
    */
   private state(b: Board): BoardState {
     const base = { projectId: b.project.id, viewKey: b.view.key };
@@ -140,7 +140,7 @@ export class BoardService {
     if (!this.replayed && this.s.db.get('SELECT 1 AS x FROM board_archived_columns WHERE column_id = ?', columnId)) throw new PosError('IMMUTABLE', COLUMN_ARCHIVED);
   }
 
-  /** Un tableau qui mélange des cartes avec et sans étapes n'a pas de colonnes (refus pour tous) ; tous les autres sont libres. */
+  /** Un tableau qui mélange des cartes avec et sans statuts n'a pas de colonnes (refus pour tous) ; tous les autres sont libres. */
   private requireBoard(b: Board): void {
     if (b.info.mode === 'mixed') throw new PosError('VALIDATION', MIXED_MESSAGE);
   }

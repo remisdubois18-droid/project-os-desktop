@@ -72,7 +72,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByLabel('Nom du projet').fill('Portail habitants');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
-  await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Lancement');
+  await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Lancement');
   await page.getByRole('tab', { name: 'Risques', exact: true }).click();
   await expect(page.locator('[data-risks="registre"]')).toContainText('Aucun risque');
   await page.getByRole('tab', { name: 'Budget', exact: true }).click();
@@ -93,7 +93,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Réunions du projet' })).toContainText('Rétrospective');
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await expect(page.locator('.check-ko').first()).toContainText('La vision du produit est écrite.');
 
   // Projet Cycle en V : première phase Exigences, prérequis de la méthode.
@@ -104,8 +104,8 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByLabel('Nom du projet').fill('Refonte de la billetterie');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
-  await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Exigences');
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Exigences');
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await expect(page.locator('.check-ko').first()).toContainText('Au moins une exigence est validée.');
 
   // Projet Hybride (stu-T3b) : cadrage par jalon, prérequis de la méthode.
@@ -116,8 +116,8 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByLabel('Nom du projet').fill('Portail des associations');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
-  await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
   await expect(page.locator('.check-ko').first()).toContainText('Objectifs et périmètre sont écrits.');
 
   // Redémarrage : méthodes et projet conservés.

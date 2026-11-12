@@ -68,7 +68,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(page.locator('.kanban-col[aria-label="Colonne À faire"]')).toContainText('Recenser les besoins');
   await dragCardToColumn(page, 'A-1', { name: 'En cours' });
   await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
-  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « À faire »');
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(listRow).toContainText('À faire');
   await page.getByRole('tab', { name: 'Kanban' }).click();
@@ -77,7 +77,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(page.getByRole('status').filter({ hasText: 'A-1 : En cours' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « En cours »');
+  await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « En cours »');
   await shot(page, '04-kanban');
 
   // 7. Vue Planning et vue Calendrier : même objet, même référence.
@@ -183,7 +183,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
-  await expect(page.getByText('Phases : aucune phase imposée')).toBeVisible();
+  await expect(page.getByText('Étapes : aucune étape imposée')).toBeVisible();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet minimal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
@@ -257,7 +257,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   // 3. Échap ferme la fiche : la carte a changé d'étape (le texte sur la carte le dit), pas de colonne.
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Fait »');
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Fait »');
   await expect(page.locator('.kanban-col[aria-label="Colonne Fait"] .kanban-card')).toHaveCount(0);
 
   // 4. Persistance : après fermeture complète et relance, état et historique sont conservés.
@@ -266,7 +266,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   await applyHostedDisplay(app);
   await page.getByRole('button', { name: 'Projet clavier' }).first().click();
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Étape « Fait »');
+  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Fait »');
   await page.getByRole('tab', { name: 'Historique' }).click();
   await expect(page.locator('.project-history')).toContainText('À faire → Fait');
   await app.close();

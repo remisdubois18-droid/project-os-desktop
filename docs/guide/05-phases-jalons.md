@@ -1,14 +1,14 @@
-# 5. Phases, jalons, changements et clôture
+# 5. Étapes, jalons, changements et clôture
 
 Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
 | Fonction | État (source : `STATUS.md`, commit `dfb816a9`) |
 |---|---|
-| Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
-| Rôles de projet (pilote de phase, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « rôles de projet intégrés (Linux) » ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
-| Éléments attendus, prérequis des jalons, dérogation et clôture réglés au Studio — UC-09, UC-12 (chantier STU, tranche stu-T1) | Sur la branche du chantier STU, non intégré : essai e2e `stu-jalons.spec.ts` (Linux) ; non essayé par une personne ni sous Windows |
-| Durée indicative d’une phase et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
-| Décision de jalon : validé, avec réserves, refusé, dérogation — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
+| Étapes, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
+| Rôles de projet (pilote d’étape, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « rôles de projet intégrés (Linux) » ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
+| Éléments attendus, prérequis des jalons, exception justifiée et clôture réglés au Studio — UC-09, UC-12 (chantier STU, tranche stu-T1) | Sur la branche du chantier STU, non intégré : essai e2e `stu-jalons.spec.ts` (Linux) ; non essayé par une personne ni sous Windows |
+| Durée indicative d’une étape et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
+| Décision de jalon : validé, avec réserves, refusé, exception justifiée — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Documents attendus d’une méthode (documents nommés, catégories, « fourni » seulement si réussi, « Créer ce document ») — UC-20, UC-22, UC-09 (Studio, lot SM-17) | Vérifié sous Linux (essais `sm17-*`, e2e `sm17-documents-attendus.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Réunions attendues d’une méthode (réunions nommées, « tenue » seulement si l’état est « fait », « Planifier cette réunion », contrôle des présences en option) — UC-20, UC-22, UC-09, UC-30 (Studio, lot SM-20) | Vérifié sous Linux (essais `sm20-*`, e2e `sm20-reunions-attendues.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Règles de la méthode « Si… alors… » (obligatoire, facultatif, ajouté, retiré ; obligation née après coup au prochain point) — UC-10, UC-20, UC-22 (Studio, lot SM-22) | Vérifié sous Linux (essais `sm22-*`, e2e `sm22-regles.spec.ts`) ; non essayé par une personne ni sous Windows |
@@ -17,42 +17,42 @@ Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.m
 | Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « coût dans les références intégré (Linux) » (e2e `baselines-cost.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances |
 | Clôture, archivage, réouverture — UC-22 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 
-Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses phases,
+Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses étapes,
 livrables et prérequis sont des exemples : une méthode fournie ne se modifie pas, copiez-la dans le Studio pour les
 changer (voir ci-dessous).
 
 ## Régler les jalons dans le Studio
 
-Dans **Méthodes**, ouvrez un brouillon, onglet **Phases**. Pour chaque phase :
+Dans **Méthodes**, ouvrez un brouillon, onglet **Étapes**. Pour chaque étape :
 
-- **Éléments attendus dans la phase** : cochez les types d’éléments à produire pendant la phase (livrables, actions…).
+- **Éléments attendus dans l’étape** : cochez les types d’éléments à produire pendant l’étape (livrables, actions…).
 - **Jalon de sortie** : un **libellé** facultatif, la case **Exception justifiée permise** (passage motivé quand des prérequis
   manquent), et des **prérequis** ajoutés par **+ Tous les éléments…**, **+ Au moins N éléments…** ou **+ Fiche du
-  projet…**. Pour chaque prérequis, choisissez les types concernés, les éléments comptés (ceux de la phase ou tout le
+  projet…**. Pour chaque prérequis, choisissez les types concernés, les éléments comptés (ceux de l’étape ou tout le
   projet), la condition (par exemple « Catégorie d’état est égal à Terminé ») et le **texte affiché**, que verra la
   personne qui décide.
 
-Après la liste des phases, le **Jalon de clôture du projet** se règle de la même façon (les éléments comptés sont alors
+Après la liste des étapes, le **Jalon de clôture du projet** se règle de la même façon (les éléments comptés sont alors
 tous ceux du projet). Sans prérequis, un jalon se franchit
 par simple décision. L’onglet **Simulation** signale un prérequis qui ne pourra jamais être rempli (par exemple
 « terminé » exigé d’un type dont les étapes n’ont pas d’état terminé). La consultation d’une méthode publiée liste les
 éléments attendus et les prérequis de chaque jalon.
 
 Limites : un problème de validation sur le jalon de clôture ouvre l’onglet **Général** du brouillon, pas l’onglet
-**Phases**. Retirer un type, un champ, un état ou une option ne retire pas les prérequis qui le citent : un type ou un
+**Étapes**. Retirer un type, un champ, un état ou une option ne retire pas les prérequis qui le citent : un type ou un
 champ disparu est signalé par la validation ; un état ou une option disparus ne sont signalés par la **Simulation** que
 si le prérequis ne peut plus du tout être rempli. Relisez les prérequis après un tel retrait.
 
-## Suivre les phases
+## Suivre les étapes
 
-Le bandeau des phases, en haut du projet, montre la phase courante. Les livrables (**+ Livrable**, onglet **Livrables**) et les
-autres éléments sont rattachés à une phase.
+Le bandeau des étapes, en haut du projet, montre l’étape courante. Les livrables (**+ Livrable**, onglet **Livrables**) et les
+autres éléments sont rattachés à une étape.
 
-Onglet **Phases et jalons** : chaque phase se termine par un **jalon**, avec des **prérequis** contrôlés (par exemple
+Onglet **Étapes et jalons** : chaque étape se termine par un **jalon**, avec des **prérequis** contrôlés (par exemple
 « Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités.
 
 **Date prévue** du jalon (colonne de l’onglet) : facultative, modifiable, tracée. Une date dépassée est signalée au tableau de bord et au
-portefeuille. Si la méthode donne une **durée indicative** à la phase, l’application **suggère** une date, sans
+portefeuille. Si la méthode donne une **durée indicative** à l’étape, l’application **suggère** une date, sans
 jamais l’appliquer d’office : **Utiliser cette date** (à côté de la date suggérée), puis modifiez-la librement.
 
 ![Date suggérée retenue](images/ec38-01-date-suggeree.webp)
@@ -62,10 +62,10 @@ jamais l’appliquer d’office : **Utiliser cette date** (à côté de la date 
 > `STATUS.md` : UC-09 « vérifié (Linux) hors rôles ; rôles de projet intégrés (Linux) ». Aucun parcours e2e ne produit
 > de capture pour cette fonction.
 
-Dans le Studio, onglet **Phases** : **Libellé du nouveau rôle de projet**, puis **Ajouter le rôle** (par exemple « Chef
-de projet », « Sponsor »). Chaque phase peut désigner un **Rôle pilote** et un **Rôle décideur du jalon**. Dans le
-projet, onglet **Phases et jalons**, attribuez une personne à chaque rôle (**Personne du rôle …**, **Enregistrer**) :
-la phase rappelle alors le décideur attendu du jalon et le pilote. L’attribution est inscrite à l’historique.
+Dans le Studio, onglet **Étapes** : **Libellé du nouveau rôle de projet**, puis **Ajouter le rôle** (par exemple « Chef
+de projet », « Sponsor »). Chaque étape peut désigner un **Rôle pilote** et un **Rôle décideur du jalon**. Dans le
+projet, onglet **Étapes et jalons**, attribuez une personne à chaque rôle (**Personne du rôle …**, **Enregistrer**) :
+l’étape rappelle alors le décideur attendu du jalon et le pilote. L’attribution est inscrite à l’historique.
 
 Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations. Les droits relèvent des comptes et
 rôles d’espace ([chapitre 13](13-comptes-equipe.md)). En espace d’équipe, l’attribution est une écriture sur le projet : le responsable de projet peut attribuer les rôles
@@ -76,7 +76,7 @@ de son projet (depuis `4a75ee7`), comme un administrateur.
 **Décider le jalon…** ouvre une décision humaine :
 
 - **Validé** et **Validé avec réserves** (réserves à écrire) : proposés seulement si les prérequis sont satisfaits ;
-- **Refusé** (motif obligatoire ; la phase ne change pas) ;
+- **Refusé** (motif obligatoire ; l’étape ne change pas) ;
 - **Passage par exception justifiée** (motif obligatoire) : proposé seulement si les prérequis ne sont pas satisfaits et si la
   méthode l’autorise.
 
@@ -95,7 +95,7 @@ Chaque point a l’un de **deux niveaux** :
   exception justifiée). Pour être validé, ses prérequis doivent être remplis ; l’**exception justifiée** n’est possible que si la
   méthode la permet **pour ce point** (motif obligatoire, tracé). Un point refusé ne permet pas le passage.
 
-Dans l’onglet **Phases et jalons** du projet, la liste **Points de validation de l’étape** montre pour chaque point son niveau,
+Dans l’onglet **Étapes et jalons** du projet, la liste **Points de validation de l’étape** montre pour chaque point son niveau,
 son état (Non décidé, Validé, Validé avec réserves, Refusé, Passé par exception justifiée), la personne et la date de la dernière
 décision, et les prérequis. **Décider le point…** enregistre une décision (jamais modifiable ; la dernière fait l’état, les
 précédentes restent dans l’historique). Une décision de point ne fait pas avancer l’étape. Tant qu’un point obligatoire n’est pas
@@ -117,7 +117,7 @@ Une méthode peut **nommer des documents attendus**, à une étape ou à la fin 
 « Validé »). « Abandonné », « Annulé », un document encore en cours, la coche « Terminé » d’une carte du tableau et l’archivage d’une
 carte **ne comptent jamais**.
 
-Dans l’onglet **Phases et jalons**, la liste **Documents à fournir** montre chaque document de l’étape : son obligation, sa catégorie,
+Dans l’onglet **Étapes et jalons**, la liste **Documents à fournir** montre chaque document de l’étape : son obligation, sa catégorie,
 où il est contrôlé et s’il est fourni. **Créer ce document** crée l’élément qui le porte ; rien n’est créé d’office à la création du
 projet. Un document obligatoire est contrôlé au point de validation qui le demande, sinon à la sortie de l’étape, et à la clôture
 pour un document de la fin du projet : le passage est refusé tant qu’il manque, sauf **exception justifiée** si le point la permet
@@ -136,7 +136,7 @@ des **rôles** attendus et une **obligation** (« Obligatoire » ou « Facultati
 qui la porte est dans un état « fait » (par exemple « Tenue »). Une réunion « Annulée », une réunion seulement planifiée, la coche
 « Terminé » d’une carte du tableau et l’archivage d’une carte **ne comptent jamais**.
 
-Dans l’onglet **Phases et jalons**, la liste **Réunions à tenir** montre chaque réunion de l’étape : son obligation, où elle est contrôlée
+Dans l’onglet **Étapes et jalons**, la liste **Réunions à tenir** montre chaque réunion de l’étape : son obligation, où elle est contrôlée
 et si elle est tenue. **Planifier cette réunion** crée la réunion (avec la date, si la méthode en demande une) ; une réunion annulée peut
 être planifiée de nouveau. Rien n’est créé d’office à la création du projet. Une réunion obligatoire est contrôlée au point de
 validation qui la demande, sinon à la sortie de l’étape, et à la clôture pour une réunion de la fin du projet : le passage est refusé

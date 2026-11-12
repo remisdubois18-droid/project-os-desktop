@@ -95,7 +95,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Créer un pack…' }).click();
   await dialog.getByLabel('Méthode d’origine').selectOption({ label: 'Méthode source (1.0.0)' });
-  await dialog.getByLabel('Étapes Suivi').check();
+  await dialog.getByLabel('Statuts Suivi').check();
   await dialog.getByLabel('Formulaire Tâche').check();
   await dialog.getByLabel('Nom du pack').fill('Suivi des tâches');
   await expect(dialog.getByLabel('Nom court')).toHaveValue('suivi_des_taches');
@@ -166,7 +166,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await page.getByLabel('Nouveau type d’élément').fill('Action');
-  await page.getByLabel('Créer des étapes dédiées').uncheck();
+  await page.getByLabel('Créer des statuts dédiés').uncheck();
   await page.getByRole('button', { name: 'Ajouter le type' }).click();
   await page.getByLabel('Action suivie').check();
 
@@ -183,13 +183,13 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await pilotage.getByLabel('Intitulé de la section').fill('Pilotage interne');
   await expect(page.getByRole('group', { name: 'Section Pilotage interne' })).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Étapes' }).click();
-  await page.getByText('Insérer des étapes depuis un pack d’éléments').click();
+  await page.getByRole('tab', { name: 'Statuts' }).click();
+  await page.getByText('Insérer des statuts depuis un pack d’éléments').click();
   await page.getByLabel('Pack d’éléments').selectOption({ label: 'Suivi des tâches v1.0.0' });
-  await page.getByLabel('Libellé des nouvelles étapes').fill('Suivi importé');
-  await page.getByLabel('Attribuer au type (sans étapes)').selectOption({ label: 'Action' });
+  await page.getByLabel('Libellé des nouveaux statuts').fill('Suivi importé');
+  await page.getByLabel('Attribuer au type (sans statuts)').selectOption({ label: 'Action' });
   await expect(page.getByRole('list', { name: 'Ce que fera l’insertion' })).toContainText('Champs réutilisés dans « Action » : Responsable.');
-  await page.getByRole('button', { name: 'Insérer les étapes dans le brouillon' }).click();
+  await page.getByRole('button', { name: 'Insérer les statuts dans le brouillon' }).click();
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
 
   // 5. Publier.

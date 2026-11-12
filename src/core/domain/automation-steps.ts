@@ -280,7 +280,7 @@ export interface Plan {
 export const WHY = {
   deleted: 'la carte est supprimée',
   archived: 'la carte est archivée',
-  onSteps: 'la carte suit les étapes de la méthode',
+  onSteps: 'la carte suit les statuts de la méthode',
   noRight: 'votre compte ne peut pas la modifier',
   nothing: 'aucun geste ne s’applique',
   alreadyDone: 'déjà dans cet état',

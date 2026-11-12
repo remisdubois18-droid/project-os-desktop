@@ -69,10 +69,10 @@ async function refus(p: Promise<unknown>) {
 }
 
 describe('items.transition : type sans étapes', () => {
-  it('TRANSITION_BLOCKED, « Le type « Note » n’a pas d’étapes. »', async () => {
+  it('TRANSITION_BLOCKED, « Le type « Note » n’a pas de statuts. »', async () => {
     const note = await app.call('items.create', { projectId, typeKey: 'note', title: SECRET });
     const err = await refus(app.call('items.transition', { id: note.id, rev: note.rev, to: 'termine' }));
-    expect(err).toMatchObject({ code: 'TRANSITION_BLOCKED', message: 'Le type « Note » n’a pas d’étapes.' });
+    expect(err).toMatchObject({ code: 'TRANSITION_BLOCKED', message: 'Le type « Note » n’a pas de statuts.' });
   });
 
   it('raison de refus du moteur : « L’élément est déjà à l’état … »', async () => {
@@ -86,13 +86,13 @@ describe('proposals.create / accept : messages', () => {
   it('transition proposée sur un type sans étapes', async () => {
     const note = await app.call('items.create', { projectId, typeKey: 'note', title: SECRET });
     const err = await refus(app.call('proposals.create', { projectId, ...src, kind: 'transition', itemId: note.id, baseRev: note.rev, to: 'termine' }));
-    expect(err).toMatchObject({ code: 'VALIDATION', message: 'Le type « Note » n’a pas d’étapes.' });
+    expect(err).toMatchObject({ code: 'VALIDATION', message: 'Le type « Note » n’a pas de statuts.' });
   });
 
-  it('transition non déclarée dans les étapes du type', async () => {
+  it('transition non déclarée dans les statuts du type', async () => {
     const action = await app.call('items.create', { projectId, typeKey: 'action', title: SECRET });
     const err = await refus(app.call('proposals.create', { projectId, ...src, kind: 'transition', itemId: action.id, baseRev: action.rev, to: 'abandonne' }));
-    expect(err).toMatchObject({ code: 'VALIDATION', message: 'Aucune transition de « a_faire » vers « abandonne » dans les étapes du type « Action ».' });
+    expect(err).toMatchObject({ code: 'VALIDATION', message: 'Aucune transition de « a_faire » vers « abandonne » dans les statuts du type « Action ».' });
   });
 
   it('modification qui ne change rien', async () => {

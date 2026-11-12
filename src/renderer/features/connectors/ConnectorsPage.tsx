@@ -54,7 +54,7 @@ export function ConnectorsPage() {
   const fieldLabel = (target: string): string => {
     if (target === 'title') return 'Titre';
     if (target === 'state') return 'Statut';
-    if (target === 'phase') return 'Phase';
+    if (target === 'phase') return 'Étape';
     const type = selectedProject.data?.method.definition.objectTypes.find((t) => t.key === selected?.typeKey);
     return type?.fields.find((f) => f.key === target.slice(6))?.label ?? target.slice(6);
   };
@@ -201,7 +201,7 @@ export function ConnectorsPage() {
           {selected.calendar && selected.calendar.direction !== 'incoming' && (
             <p>
               Agenda « {selected.calendar.calendarName} » :{' '}
-              {[selected.calendar.include.actions && 'échéances des actions', selected.calendar.include.milestones && 'jalons de phase', selected.calendar.include.meetings && 'réunions']
+              {[selected.calendar.include.actions && 'échéances des actions', selected.calendar.include.milestones && 'jalons d’étape', selected.calendar.include.meetings && 'réunions']
                 .filter(Boolean)
                 .join(', ')}{' '}
               (Project OS maître).

@@ -14,7 +14,7 @@ import { fieldClosure, workflowFieldKeys } from './remap';
  */
 export function workflowElement(def: MethodDefinition, workflowKey: string): WorkflowElement {
   const source = def.workflows.find((w) => w.key === workflowKey);
-  if (!source) throw new PosError('NOT_FOUND', `Étapes inconnues dans la méthode : ${workflowKey}.`);
+  if (!source) throw new PosError('NOT_FOUND', `Statuts inconnus dans la méthode : ${workflowKey}.`);
   const workflow: WorkflowDef = structuredClone(source);
   if (workflow.transitions) {
     workflow.transitions = workflow.transitions.map((t): TransitionDef => {
@@ -70,7 +70,7 @@ export function compareContents(before: ElementPackContent, after: ElementPackCo
     before.workflows,
     after.workflows,
     (w) => w.workflow.key,
-    (w) => `étapes « ${w.workflow.label} »`,
+    (w) => `statuts « ${w.workflow.label} »`,
     (x, y) => {
       const d: string[] = [];
       const newStates = y.workflow.states.filter((s) => !x.workflow.states.some((t) => t.key === s.key)).map((s) => s.label);

@@ -57,7 +57,7 @@ export const RELEASE_NOTE_LABEL = 'Note de version (facultatif)';
  * réécrits à leur source. La liste est celle de `docs/ergonomie/GLOSSAIRE_METHODES.md` et des mots validés d'A1.
  */
 export const MOTS = {
-  steps: 'Étapes',
+  steps: 'Statuts',
   elementTypes: 'Types d’éléments',
   shortName: 'Nom court',
   shortNameStable: 'Nom court, ne change pas',
@@ -70,8 +70,8 @@ export const MOTS = {
 } as const;
 
 /**
- * Mots de la frise des étapes (SM-09, §16 et §17 ; textes d'E05 à E07). Une « étape » est une `phase` du contrat ; l'onglet
- * des réglages garde « Phases » jusqu'à l'unification des mots (SM-27).
+ * Mots de la frise des étapes (SM-09, §16 et §17 ; textes d'E05 à E07). Une « étape » est une `phase` du contrat (SM-27 : « Étape »
+ * partout à l'écran, jamais « Phase » ; les états d'une carte s'appellent « Statuts », voir `MOTS.steps`).
  */
 export const FRISE = {
   title: 'Frise des étapes',

@@ -72,27 +72,27 @@ describe('D1B : textes du tableau', () => {
     it('ligne et « Pourquoi ? » : le tableau range, il ne change ni l’étape ni l’avancement', () => {
       expect(T.MODE_LINE).toBe('Vos colonnes : à votre idée.');
       expect(T.WHY_BUTTON).toBe('Pourquoi ?');
-      expect(T.MODE_STEPS_WHY).toContain('Le tableau est un outil de rangement : déplacer une carte ne change ni son étape, ni l’avancement du projet, ni le tableau de bord, ni les rappels.');
+      expect(T.MODE_STEPS_WHY).toContain('Le tableau est un outil de rangement : déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels.');
       expect(T.MODE_STEPS_WHY).toContain('ouvrez-la et utilisez le volet « Statut »');
     });
     it('étape en texte, position de colonne, mélangé et repli en lecture seule', () => {
-      expect(T.stepNote('En cours')).toBe('Étape « En cours »');
+      expect(T.stepNote('En cours')).toBe('Statut « En cours »');
       expect(T.columnPosition(2, 5)).toBe('2 sur 5');
-      expect(T.MODE_MIXED).toBe('Ce tableau mélange des cartes avec et sans étapes : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).');
-      expect(T.LIMITED_STEPS).toBe('Vous voyez ici les cartes rangées selon leurs étapes, en lecture seule : l’organisation en colonnes du chef de projet ne vous est pas montrée.');
+      expect(T.MODE_MIXED).toBe('Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).');
+      expect(T.LIMITED_STEPS).toBe('Vous voyez ici les cartes rangées selon leurs statuts, en lecture seule : l’organisation en colonnes du chef de projet ne vous est pas montrée.');
     });
   });
 
   describe('tableau sans étapes et colonnes', () => {
     it('ligne et « Pourquoi ? » : la phrase de D1B', () => {
       expect(T.modeFreeWhy('Tableau libre')).toBe(
-        'Votre méthode (« Tableau libre ») ne fixe pas d’étapes pour ces cartes : vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucune étape de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.',
+        'Votre méthode (« Tableau libre ») ne fixe pas de statuts pour ces cartes : vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucun statut de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.',
       );
     });
     it('tableau vide, départ rapide, ajout', () => {
       expect(T.FREE_EMPTY).toBe('Ce tableau n’a pas encore de colonnes.');
       expect(T.FREE_START).toBe('Commencer avec À faire, En cours, Fait');
-      expect(T.FREE_START_STEPS).toBe('Commencer avec les étapes de la méthode');
+      expect(T.FREE_START_STEPS).toBe('Commencer avec les statuts de la méthode');
       expect([...T.FREE_START_COLUMNS]).toEqual(['À faire', 'En cours', 'Fait']);
       expect(T.ADD_COLUMN).toBe('Ajouter une colonne');
       expect(T.PROVISIONAL_COLUMN_LABEL).toBe('Cartes');

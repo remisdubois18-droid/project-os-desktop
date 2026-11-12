@@ -162,7 +162,7 @@ export function planMethodMigration(input: {
 
   if (input.currentPhase && to.phases.length > 0 && !to.phases.some((p) => p.key === input.currentPhase)) {
     const label = from.phases.find((p) => p.key === input.currentPhase)?.label ?? input.currentPhase;
-    blocking.push(`La phase courante « ${label} » n’existe plus dans ${targetLabel(from, to)}.`);
+    blocking.push(`L’étape courante « ${label} » n’existe plus dans ${targetLabel(from, to)}.`);
   }
   const toVerify: string[] = [];
   if (input.leftBehind) {

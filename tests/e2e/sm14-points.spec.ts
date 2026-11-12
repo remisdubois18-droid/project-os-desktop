@@ -99,7 +99,7 @@ test('points de validation : deux niveaux à l’écran, couleur nommée, passag
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet à points');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
 
   // Le point d'information se décide sans rien arrêter ; le passage reste refusé tant que le point obligatoire manque.
   const liste = page.getByRole('list', { name: 'Points de validation de l’étape' });
@@ -111,7 +111,7 @@ test('points de validation : deux niveaux à l’écran, couleur nommée, passag
   await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(liste.locator(':scope > li').nth(0)).toContainText('Validé');
-  await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
+  await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
   await expect(page.locator('[data-phases="missing-points"]')).toContainText('« Revue obligatoire »');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await expect(dialog.getByRole('radio', { name: 'Passage par exception justifiée' })).toHaveCount(0);
@@ -128,7 +128,7 @@ test('points de validation : deux niveaux à l’écran, couleur nommée, passag
   await dialog.getByRole('radio', { name: 'Passage par exception justifiée' }).check();
   await dialog.getByLabel('Motif de l’exception justifiée').fill('Livrables à compléter');
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
-  await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Réalisation');
+  await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Réalisation');
   await expect(page.locator('.decision-history')).toContainText('Point d’information');
   await expect(page.locator('.decision-history')).toContainText('Revue obligatoire');
   await app.close();

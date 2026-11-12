@@ -200,7 +200,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
         projectName: p.name,
         itemId: null,
         ref: null,
-        title: `Sortie de la phase « ${current.label} »`,
+        title: `Sortie de l’étape « ${current.label} »`,
         date: current.plannedEnd,
         days: gap(current.plannedEnd),
         phaseKey: current.key,
