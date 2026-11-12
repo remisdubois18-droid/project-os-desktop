@@ -52,7 +52,7 @@ par le chantier de cet écran ; « poste » reste le mot de l'ordinateur (tablea
 | Mot ou tournure | Remplacement | Où A1 l'applique | Statut |
 |---|---|---|---|
 | Studio | Méthodes | aide, accueil | validé (provisoire) |
-| workflow, workflows | étapes | aide, textes du menu | validé (provisoire) |
+| workflow, workflows | statuts | aide, textes du menu | validé (provisoire) |
 | dérogation | exception justifiée | aide | validé (provisoire) |
 | clé technique | nom court de la méthode | aide | validé (provisoire) |
 | trait | usage | aide | validé (provisoire) |
