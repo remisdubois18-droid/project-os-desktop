@@ -26,7 +26,7 @@ Légende : ☑ prouvé par essai exécuté (Linux) · ◐ prouvé en partie (éc
 |---|---|---|---|
 | Utilisateur débutant | ☐ | Test A en **7 actions** mesuré par `sm30-tests-a-e.spec.ts` (visé : 7, plafond : moins de 10) | **Il faut une personne non informaticienne** (§48, ARB-R-13) : non faite. Le parcours automatique n’est qu’un signal |
 | Utilisateur expert | ☐ | Parcours B à F de `sm30-tests-a-e.spec.ts` | Idem : une personne |
-| Erreurs compréhensibles | ◐ | Messages épinglés par `sm10-problemes-publication.spec.ts`, `tests/unit/sm10-issue-text.test.ts`, `sm24-controles.test.ts` | L’audit §57 écrit onze défauts mineurs de texte (M-1 à M-8, `AUDIT_FINAL_SM34.md`) ; aucun n’efface une information |
+| Erreurs compréhensibles | ◐ | Messages épinglés par `sm10-problemes-publication.spec.ts`, `tests/unit/sm10-issue-text.test.ts`, `sm24-controles.test.ts` | L’audit §57 écrit onze défauts mineurs, dont huit de texte (M-1 à M-8, `AUDIT_FINAL_SM34.md`) ; aucun n’efface une information |
 | Navigation claire | ◐ | `sm29-accessibilite.spec.ts` (focus, contraste), `sm29-petit-ecran.spec.ts` | Aucune relecture humaine ; thème sombre absent (Q1) |
 
 ## Technique
@@ -55,10 +55,10 @@ Légende : ☑ prouvé par essai exécuté (Linux) · ◐ prouvé en partie (éc
 | 0 test critique en échec | ◐ | Voir « Résultats » : les échecs sont ceux, connus, du conteneur (`formats-matrix`, `documents-one`, `formats-pieces`, `one-wasm-*`), tous hors Studio, plus un essai de portée du contrôle des chevauchements que mes fermetures de registre ont rendu rouge, **corrigé** |
 | 0 migration non testée | ☑ | Cinq migrations, essais cités ci-dessus |
 | 0 vulnérabilité critique connue | ☑ | `npm audit` : 0 critique, 0 haute ; 9 alertes moyennes ou basses dans l’outil de construction (`AUDIT_DEPENDANCES_SM34.md`) |
-| 0 erreur bloquante connue | ☑ | `AUDIT_FINAL_SM34.md` : aucun défaut bloquant prouvé |
+| 0 erreur bloquante connue | ◐ | `AUDIT_FINAL_SM34.md` : aucun défaut bloquant prouvé, par **un seul** auditeur en un seul passage, sans suite complète ; revue d'intégration g42 (D-212) : aucune régression trouvée |
 | 0 perte fonctionnelle identifiée | ☑ | Parité SM-02 (`sm02-reference`), `git diff` des méthodes fournies vide |
 
-**Le §46 est tenu sur les preuves exécutables sous Linux. Il n’autorise pas à lui seul une diffusion** : la recette humaine (débutant, expert), l’essai Windows et les questions du propriétaire sont ouverts.
+**Le §46 n’est tenu qu’en partie** : sur les preuves exécutables sous Linux, avec les échecs classés connus du conteneur (ligne « 0 test critique en échec » : ◐) et un seul audit (ligne « 0 erreur bloquante connue » : ◐) — corrigé à l’intégration g42 (D-212). Il n’autorise pas à lui seul une diffusion** : la recette humaine (débutant, expert), l’essai Windows et les questions du propriétaire sont ouverts.
 
 ## Résultats d’ensemble (exécutés le 2026-11-12, conteneur Linux)
 

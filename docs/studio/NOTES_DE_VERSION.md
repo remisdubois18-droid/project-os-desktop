@@ -6,7 +6,7 @@
 
 ## 1. À lire avant de mettre à jour
 
-- **Deux migrations de base sont à sens unique** : un espace ouvert par cette version **ne se rouvre plus avec l’ancienne** (« Cet espace a été créé ou modifié par une version plus récente du logiciel »). Gardez l’ancien installateur et une sauvegarde manuelle : `docs/exploitation/RETOUR_ARRIERE_STUDIO.md`.
+- **Cinq migrations de base sont à sens unique** (quatre du module `core`, une du module Documents ; liste ci-dessous) : un espace ouvert par cette version **ne se rouvre plus avec l’ancienne** (« Cet espace a été créé ou modifié par une version plus récente du logiciel »). Gardez l’ancien installateur et une sauvegarde manuelle : `docs/exploitation/RETOUR_ARRIERE_STUDIO.md`.
 - Une copie de sécurité chiffrée est faite par l’application **avant** la mise à jour de la base (motif « before-migration ») ; elle ne remplace pas la vôtre.
 - Une mise à jour échouée laisse l’espace utilisable (migration défaite, copie présente) : prouvé par essai, sous Linux.
 
