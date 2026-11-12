@@ -136,7 +136,7 @@ export function HistoryEventsTable({
                   d.subject
                 )}
               </td>
-              <td>{isDerogation(ev) ? 'dérogation' : actionLabel(ev)}</td>
+              <td>{isDerogation(ev) ? 'exception justifiée' : actionLabel(ev)}</td>
               <td>{d.detail}</td>
             </tr>
           );
