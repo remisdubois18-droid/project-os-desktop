@@ -8,7 +8,7 @@ import type { ConditionalRule, Deliverable, ExpectedMeeting, MethodRuleCondition
 import { evaluateCondition } from './conditions';
 import { formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findWorkflow } from './method-model';
-import type { MethodModel } from './method-reader';
+import type { MethodModel, PointModel } from './method-reader';
 import { setCheckCoverage } from './phases';
 
 /** Où un document est contrôlé : un point de validation, la sortie de l'étape, la clôture, ou un simple rappel (étape sans point). */
@@ -309,6 +309,21 @@ export interface TargetResolution {
   /** Une règle le rend obligatoire et une autre facultatif (ou ajouté et retiré). */
   contradiction: boolean;
 }
+/**
+ * Point de validation tel que les règles de la méthode le font (SM-29, Demande D2 de SM-23) : un point qu’une règle ajoute (absent par défaut)
+ * ou retire (présent par défaut) a son réglage « s’applique par défaut » inversé ; une sortie ou une clôture sans identifiant n’est jamais changée.
+ * Fonction unique : le moteur (`PhaseService.stepPoints`) et l’essai (`evaluateScenario`) l’appellent toutes les deux.
+ */
+export function effectivePoint(point: PointModel, rules: Pick<RuleResolution, 'pointApplies'> | null): PointModel {
+  if (!rules || point.id === null) return point;
+  return rules.pointApplies(point.id, point.appliesByDefault) === point.appliesByDefault ? point : { ...point, appliesByDefault: !point.appliesByDefault };
+}
+
+/** Les points d’une étape selon les règles de la méthode ; sans règle, le même tableau, intact. */
+export function effectivePoints(points: readonly PointModel[], rules: Pick<RuleResolution, 'pointApplies'> | null): readonly PointModel[] {
+  return rules ? points.map((p) => effectivePoint(p, rules)) : points;
+}
+
 export interface RuleResolution {
   of(kind: RuleTargetKind, id: string): TargetResolution | null;
   /** Un point s'applique-t-il ? (`base` : réglage de la méthode.) */
