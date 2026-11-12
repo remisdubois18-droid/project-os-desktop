@@ -67,6 +67,8 @@
 
 - 2026-11-12 — Étape 2 : `fin-b2-extension-isolee.spec.ts` (UC-38) vert avec bac à sable réel (sous `ubuntu`), quatre mutations rouges puis annulées ; typecheck 0, boundaries conforme, overlaps propre.
 
+- 2026-11-12 — Étape 3 : `fin-b2-fournisseurs.spec.ts` (UC-40, UC-41) vert, quatre mutations rouges puis annulées, une restée verte et expliquée ; typecheck 0, boundaries conforme, overlaps propre.
+
 ## Résultats
 
 ### Étape 1 — UC-36 (2026-11-12)
@@ -83,6 +85,13 @@
 - **Défaut trouvé** : aucun (vert à l’écriture après correction de mes attentes : `calls` compte les seuls appels acceptés). Premières exécutions rouges pour des raisons d’essai, non de produit : lanceur qui ajoutait `--no-sandbox` (Playwright), rubrique « Extensions » rangée sous « Plus » (dépliage recopié dans le lanceur).
 - **Mutations constatées rouges puis annulées** : (MA) `broker.ts` : un accord retiré reste honoré (`AND revoked_at IS NULL` ôté) → rouge (`calls` 1 au lieu de 0 après retrait) ; (MB1) `broker.ts:416` : portée non contrôlée avant la lecture → rouge (refus 2 au lieu de 4) ; (MB2) en plus, filtre de sortie ôté → rouge (refus 3) ; (MC) `permissions.ts` : durée maximale 10 s portée à 60 s → rouge « boucle arrêtée après 60080 ms ». Une première mutation de `broker.ts:389` est restée verte : ligne d’un autre chemin (fonction d’aide), non celle de `items.list`.
 - **Limite** : Linux, un utilisateur non root du conteneur ; **Windows et macOS : code désactivé** (SEC-2d), X4 (poste Linux de recette, R-43) non rejoué ; un seul poste.
+
+### Étape 3 — UC-40 et UC-41 (2026-11-12)
+
+- **Essai** : `tests/e2e/fin-b2-fournisseurs.spec.ts` (+ `tests/e2e/helpers/fin-b2-api.ts`, appels bruts avec refus), 1 parcours de 3 s sur le serveur simulé existant. (a) Poste neuf sans fournisseur : projet, éléments, réunion, onglet « Assistants » absent, aucun envoi possible (`preview` et `run` refusés), **0 requête** ; (b) créer et régler une connexion : 0 requête ; activation sans test réussi refusée (raison en détail) ; (c) le test de connexion est le seul appel (requêtes de lecture des modèles et « Test de connexion » seulement) ; accord `false` ou sans assistant refusé ; (g) accord limité à l’assistant « Projet » : « Réunion — actions » refusé, sans requête ; accord complet : l’aperçu n’envoie rien, l’envoi refuse une empreinte altérée **et** un texte modifié après l’aperçu (0 requête), puis part avec l’empreinte exacte (+1 requête) et ne crée **aucun objet** (propositions seulement) ; (e) changement de modèle : connexion désactivée, plus d’envoi tant qu’elle n’est ni retestée ni reconsentie ; (f) désactivation puis retrait : plus aucun envoi, données du projet intactes, essentiel continu ; relance : aucune connexion activée, aucun envoi.
+- **Défaut trouvé** : aucun. Vert à l’écriture (corrections de mes attentes : `status` est le statut du catalogue, l’état est `enabled` ; la réunion est un objet du projet).
+- **Mutations constatées rouges puis annulées** : (P1) `service.ts:826` : connexion non activée acceptée → rouge ; (P2) `service.ts:919` : empreinte de l’aperçu ignorée → rouge ; (P3) `service.ts:539` : un changement de modèle ne désactive plus → rouge ; (P5) `core/providers/consent.ts:182` : l’assistant non nommé par l’accord accepté → rouge. **(P4) `service.ts:857` (contrôle de l’accord à l’envoi) est resté vert** : à l’aperçu, `checkPreviewConsent` refuse déjà ; le contrôle de l’envoi ne se distingue que pour la source « transcription » (genre de données), jouée à l’étape 5 (UC-31) et par `providers-consent-assistants.test.ts`.
+- **Limite** : fournisseur **simulé** (aucun vrai compte, ni Ollama réel) ; clé au coffre liée à son origine non rejouée ici (Ollama sans clé ; couvert par les essais d’intégration et par l’étape 5 pour la transcription externe) ; assistants « Projet » et « Administration » : leurs essais existants (`providers-assistant-*.spec.ts`) sont rejoués verts à l’étape finale.
 
 ## Demandes
 
