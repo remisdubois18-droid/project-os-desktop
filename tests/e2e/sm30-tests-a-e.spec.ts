@@ -110,7 +110,7 @@ test('Test A — 5 étapes, 2 validations, 3 documents : créés, essayés, publ
   expect(await api<Json[]>(page, 'methods.list', { includeDrafts: true }).then((l) => l.filter((m) => m.key.startsWith('user.')))).toEqual([]); // rien n'est écrit avant
   await agir('Créer et essayer ma méthode', () => dialog.getByRole('button', { name: 'Créer et essayer ma méthode' }).click());
   await expect(page.getByText('Brouillon créé : rien n’est publié.')).toBeVisible();
-  await agir('Essayer ma méthode', () => page.getByRole('button', { name: 'Essayer ma méthode' }).click());
+  // Intégration g41 (SM-25 D1, fait par SM-29) : « Créer et essayer ma méthode » ouvre l'essai à la création : plus d'action « Essayer ma méthode ».
   const essai = page.getByRole('dialog', { name: 'Essayer ma méthode' });
   await expect(essai).toBeVisible();
   await agir('Publier…', () => essai.getByRole('button', { name: 'Publier…' }).click());
@@ -131,9 +131,8 @@ test('Test A — 5 étapes, 2 validations, 3 documents : créés, essayés, publ
 
   console.log(`Test A — actions principales (${actions.length}) : ${actions.join(' · ')}`);
   expect(actions.length, `actions principales : ${actions.join(' · ')}`).toBeLessThan(10);
-  // Compte constaté : 8. Le visé de PARCOURS §5 est 7 : il y arrive quand « Essayer ma méthode » s'ouvre à la création (SM-25 D1, confiée à SM-29) ;
-  // l'essai accepte donc 7 ou 8 (jamais moins : un parcours plus court que le visé serait une étape sautée).
-  expect(actions.length).toBeGreaterThanOrEqual(7);
+  // Le visé de PARCOURS §5 est 7 : atteint depuis que l'essai s'ouvre à la création (SM-25 D1, SM-29 ; intégration g41).
+  expect(actions.length).toBe(7);
   await app.close();
 });
 
@@ -179,7 +178,8 @@ test.describe('Tests B à E — sur l’Atelier, sans ouvrir « Plus d’options
   test('Test C — règle sans syntaxe : les 3 règles de la méthode se lisent en phrases', async () => {
     await page.locator('details.studio-more > summary', { hasText: /^Plus d’options$/ }).click();
     await page.locator('details.studio-reglages > summary', { hasText: /^Réglages détaillés$/ }).click();
-    await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
+    // Intégration g41 (SM-22 D2, fait par SM-29) : les règles de la méthode ont leur onglet.
+    await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
     const regles = page.getByRole('region', { name: 'Règles de la méthode' });
     await expect(regles.locator('[data-rule]')).toHaveCount(3);
     await expect(regles).toContainText('En clair : Si « Le projet contient des données personnelles » est « Oui », alors « Analyse des données personnelles » devient obligatoire.');
