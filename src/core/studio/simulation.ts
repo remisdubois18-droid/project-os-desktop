@@ -4,6 +4,7 @@
  * Règles (chacune testée dans tests/unit/studio-simulation.test.ts) :
  * - `unreachable_state`   état jamais atteint depuis l'état initial ;
  * - `dead_end`            état atteignable sans aucune sortie, hors catégories « terminé » et « annulé » ;
+ * - `method_check` « à vérifier » de la méthode (étape sans point, document jamais demandé, règle sans effet…, SM-24) ;
  * - `impossible_condition` transition dont les conditions ne peuvent jamais être remplies ;
  * - `trapped_cycle`       cycle d'états d'où aucun état final n'est atteignable ;
  * - `no_final_state`      workflow sans état de catégorie « terminé » ou « annulé » ;
@@ -50,6 +51,7 @@ export const SIMULATION_RULES = [
   'formula_problem',
   'form_section',
   'project_role',
+  'method_check',
 ] as const;
 export type SimulationRule = (typeof SIMULATION_RULES)[number];
 
@@ -349,7 +351,8 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
   });
 
   // Prérequis de jalon jamais remplissables (UC-12, stu-T1) : même règle que les conditions de transition impossibles.
-  for (const p of milestoneProblems(def)) findings.push({ rule: 'impossible_condition', severity: 'warning', path: p.path, message: p.message });
+  // Hors prérequis (`…checks[j]`), ce que `milestoneProblems` rend est un « à vérifier » de la méthode (SM-24, SM-29 Demande DA) : règle propre.
+  for (const p of milestoneProblems(def)) findings.push({ rule: /\.checks\[\d+\]/.test(p.path) ? 'impossible_condition' : 'method_check', severity: 'warning', path: p.path, message: p.message });
 
   // Rôles de projet (ADR-R7, chantier R) : rôle jamais référencé, phases sans pilote quand des rôles existent.
   const roles = def.projectRoles ?? [];

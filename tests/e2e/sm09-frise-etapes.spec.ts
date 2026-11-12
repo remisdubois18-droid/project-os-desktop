@@ -1,7 +1,7 @@
 /**
  * SM-09 — Frise des étapes et panneau d'étape (§16, §17 ; UC-09, UC-13), dans l'application assemblée. Au clavier seul :
  * quatre étapes créées, renommées, déplacées (boutons et Alt + flèches), dupliquées, retirées (la confirmation liste ce
- * qui cite l'étape, puis « Annuler le retrait » rend l'état d'avant) ; focus rendu ; les 9 onglets restent atteignables
+ * qui cite l'étape, puis « Annuler le retrait » rend l'état d'avant) ; focus rendu ; les 10 onglets (SM-29 : « Règles de la méthode » s'ajoute) restent atteignables
  * sous « Plus d’options ▸ Réglages détaillés » ; écrans de 1024×640 et de 1366×768.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -126,7 +126,7 @@ test('retrait confirmé avec la liste des citations, focus rendu, annulation du 
   await app.close();
 });
 
-test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages détaillés », écrans 1024×640 et 1366×768', async () => {
+test('les 10 onglets restent atteignables sous « Plus d’options ▸ Réglages détaillés », écrans 1024×640 et 1366×768', async () => {
   // `depliages: false` : le harnais n'ouvre rien seul, le repliement est celui du produit.
   const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier réglages', { depliages: false });
   // Fermés à l'ouverture : la vue simple n'a aucun onglet.
@@ -134,7 +134,7 @@ test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages 
   await expect(page.locator('details.studio-more')).toHaveJSProperty('open', false);
   await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  const noms = ['Général', 'Champs du projet', 'Types d’éléments', 'Statuts', 'Vues', 'Tableau de bord', 'Étapes', 'Modules', 'Simulation'];
+  const noms = ['Général', 'Champs du projet', 'Types d’éléments', 'Statuts', 'Vues', 'Tableau de bord', 'Étapes', 'Règles de la méthode', 'Modules', 'Simulation'];
   const tablist = page.getByRole('tablist', { name: 'Parties de la méthode' });
   await expect(tablist.getByRole('tab')).toHaveText(noms);
   for (const n of noms) {
@@ -146,7 +146,7 @@ test('les 9 onglets restent atteignables sous « Plus d’options ▸ Réglages 
   // Au clavier : Entrée sur le résumé rouvre les réglages.
   await page.locator('summary', { hasText: /^Réglages détaillés$/ }).focus();
   await page.keyboard.press('Enter');
-  await expect(tablist.getByRole('tab')).toHaveCount(9);
+  await expect(tablist.getByRole('tab')).toHaveCount(10);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('tab')).toHaveCount(0);
 
