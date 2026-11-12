@@ -65,6 +65,8 @@
 - 2026-11-12 — Étape 0 : fiche écrite sur le code réel ; environnement préparé (voir « Cartographie de départ »).
 - 2026-11-12 — Étape 1 : `fin-b2-comptes.spec.ts` (UC-36) vert, trois mutations rouges puis annulées ; `npm run typecheck` à 0, `lint:boundaries` conforme, `lint:overlaps` « aucun chevauchement trouvé ».
 
+- 2026-11-12 — Étape 2 : `fin-b2-extension-isolee.spec.ts` (UC-38) vert avec bac à sable réel (sous `ubuntu`), quatre mutations rouges puis annulées ; typecheck 0, boundaries conforme, overlaps propre.
+
 ## Résultats
 
 ### Étape 1 — UC-36 (2026-11-12)
@@ -73,6 +75,14 @@
 - **Défaut trouvé** : aucun. L’essai est vert à l’écriture sur le code d’origine ; la preuve est donc les mutations ci-dessous.
 - **Mutations constatées rouges puis annulées** : (M1) `service.ts:4764` : le niveau « read » donne le rôle Modification → rouge « `items.create` aurait dû être refusé » ; (M2) `selectAccount` ne refuse plus un compte désactivé → rouge « `access.selectAccount` aurait dû être refusé » ; (M3) `service.ts:3104` : le compte désactivé n’est plus signalé → rouge sur la phrase des droits effectifs. Première tentative de M1 sur `sharing.ts` `roleOfLevel` restée verte : cette fonction n’est pas appelée par le partage (le service choisit le rôle lui-même) ; mutation déplacée au vrai point d’appel.
 - **Limite** : un seul poste (compte choisi à la main) ; les écrans de refus ne sont pas regardés par une personne ; la gestion par rôles libres (grille) n’est pas jouée (en pause).
+
+### Étape 2 — UC-38 (2026-11-12)
+
+- **Essai** : `tests/e2e/fin-b2-extension-isolee.spec.ts` + lanceur `tests/e2e/helpers/fin-b2-lancement.ts`. Parcours joué **avec le bac à sable réellement actif** : Electron sous utilisateur non root, `chromiumSandbox: true` (Playwright ajoute sinon `--no-sandbox`) ; l’application elle-même annonce `extensions.isolation.available = true`. Sous root, le premier essai relance ce même fichier sous `POS_E2E_SANDBOX_USER` (`su`, `xvfb-run`) et exige « 1 passed » ; sans la variable il est sauté **en le disant** (le conteneur ORCH doit la poser : `POS_E2E_SANDBOX_USER=ubuntu node scripts/run-e2e.mjs …`).
+- **Parcours** (14 s) : extension signée installée par l’écran (signature affichée, accord de « Lire des données », portée « un type d’objet » d’un projet) ; exécution par l’écran : **résultat rendu** ; 5 appels dont 1 accepté et 4 refusés et tracés (projet voisin, autre type d’objet, écriture, secret) : aucun contenu voisin dans le résultat, aucun objet créé ; boucle infinie : issue `limit`, « Durée maximale dépassée », résultat nul, arrêtée en moins de 30 s (borne réelle 10 s) ; application utilisable ensuite ; accord retiré : l’exécution se termine mais **les cinq appels sont refusés** (0 accepté).
+- **Défaut trouvé** : aucun (vert à l’écriture après correction de mes attentes : `calls` compte les seuls appels acceptés). Premières exécutions rouges pour des raisons d’essai, non de produit : lanceur qui ajoutait `--no-sandbox` (Playwright), rubrique « Extensions » rangée sous « Plus » (dépliage recopié dans le lanceur).
+- **Mutations constatées rouges puis annulées** : (MA) `broker.ts` : un accord retiré reste honoré (`AND revoked_at IS NULL` ôté) → rouge (`calls` 1 au lieu de 0 après retrait) ; (MB1) `broker.ts:416` : portée non contrôlée avant la lecture → rouge (refus 2 au lieu de 4) ; (MB2) en plus, filtre de sortie ôté → rouge (refus 3) ; (MC) `permissions.ts` : durée maximale 10 s portée à 60 s → rouge « boucle arrêtée après 60080 ms ». Une première mutation de `broker.ts:389` est restée verte : ligne d’un autre chemin (fonction d’aide), non celle de `items.list`.
+- **Limite** : Linux, un utilisateur non root du conteneur ; **Windows et macOS : code désactivé** (SEC-2d), X4 (poste Linux de recette, R-43) non rejoué ; un seul poste.
 
 ## Demandes
 
