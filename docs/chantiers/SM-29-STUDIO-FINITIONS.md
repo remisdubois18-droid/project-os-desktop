@@ -122,3 +122,7 @@ Code : `src/backend/modules/core/methods.ts`, `src/backend/modules/core/phases.t
 Rien n'est vu par une personne ni sous Windows. Aucun lecteur d'écran réel (noms accessibles et rôles seulement). Pas de thème sombre (R4). Le parcours du §60 au clavier n'ajoute pas de règle. Les seuils sont des propositions. Les mesures sont celles d'un conteneur Linux à 4 cœurs sous serveur d'affichage virtuel. L'e2e complet n'a pas été rejoué en entier après les deux correctifs d'essais (rejeu des 4 fichiers concernés : 15 réussis). Non couvert : contraste des icônes et bordures ; défilement vertical.
 
 Aucune clôture annoncée : lot **prêt à intégrer**, à confirmer par ORCH (revue indépendante et fusion à blanc non faites ici).
+
+## Clôture (ORCH, 2026-11-12)
+
+SM-29 intégré et clos par l'intégration g41 (D-210) ; correctifs d'intégration, réponses aux Demandes et points ouverts : D-210.
