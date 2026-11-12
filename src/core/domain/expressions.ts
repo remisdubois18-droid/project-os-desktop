@@ -7,6 +7,9 @@ import type { Expression, FieldDef, Scalar } from '../contracts/method';
 import { conditionFields, evaluateCondition } from './conditions';
 import { addDays, dayNumber, isIsoDate } from './dates';
 
+/** Borne de `add_days` : environ 274 ans ; au-delà, le champ calculé reste vide. */
+const ADD_DAYS_MAX = 100_000;
+
 export type ExprValue = string | number | boolean | null;
 
 function scalarOf(v: FieldValue | undefined): ExprValue {
@@ -65,8 +68,9 @@ export function evaluateExpression(expr: Expression, values: FieldValues, title 
     case 'add_days': {
       const d = evaluateExpression(expr.date, values, title);
       const n = num(evaluateExpression(expr.days, values, title));
-      if (!isIsoDate(d) || n === null) return null;
-      return addDays(d, Math.trunc(n));
+      if (!isIsoDate(d) || n === null || Math.abs(n) > ADD_DAYS_MAX) return null;
+      const out = addDays(d, Math.trunc(n));
+      return isIsoDate(out) ? out : null; // jamais une date invalide dans un champ calculé (audit SM-34, A-3)
     }
     case 'if':
       return evaluateCondition(expr.condition, { title, state: null, fields: values }).ok
