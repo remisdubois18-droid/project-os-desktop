@@ -27,7 +27,7 @@
 | Plan de changement de version | `src/core/domain/migration.ts` | `planMethodMigration` (`:120`) |
 | Service des versions | `src/backend/modules/core/methods.ts` | `createDraft` (`:384`), `updateDraft` (`:531`), `publish` (`:889`), `deprecate` (`:944`), `reinstate` (`:971`), `importDefinition` (`:747`) |
 | Service du changement de version | `src/backend/modules/core/project-migration.ts` | `plan` (`:161`), `migrate` (`:201`), `revert` (`:479`) |
-| Décisions d’étape et de point | `src/backend/modules/core/phases.ts` | `decide` (`:571`) |
+| Décisions d’Étape et de point | `src/backend/modules/core/phases.ts` | `decide` (`:571`) |
 | Fichier de méthode (pack) | `src/core/studio/pack.ts`, `src/backend/modules/studio/packs.ts` | `parsePack` (`pack.ts:178`), `exportPack` (`packs.ts:41`), `readPack` (`:318`), `importPack` (`:373`) |
 
 ## 3. De la méthode au projet
