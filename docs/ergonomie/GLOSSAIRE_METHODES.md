@@ -9,7 +9,7 @@
 | Mot interne | Mot à l'écran | Où | Statut |
 |---|---|---|---|
 | Studio | Méthodes | titre de l'assistant, renvois | validé (A1, provisoire) |
-| workflow | **statuts** (SM-27, Q-MOT [D]) ; la ligne d'A1 de `GLOSSAIRE.md` dit encore « étapes » : Demande D1 de la fiche SM-27 | « Les statuts », « Modèle de statuts », récapitulatif | validé (A1, provisoire) pour le remplacement de « workflow » ; mot final décidé par Q-MOT |
+| workflow | **statuts** (SM-27, Q-MOT [D]) ; la ligne d'A1 de `GLOSSAIRE.md` dit aussi « statuts » (SM-29, réponse à la Demande D1 de SM-27) | « Les statuts », « Modèle de statuts », récapitulatif | validé (A1, provisoire) pour le remplacement de « workflow » ; mot final décidé par Q-MOT |
 | clé technique (d'une méthode) | nom court de la méthode : jamais demandé, calculé par le logiciel | page 1 | validé (A1, provisoire) |
 | trait | usage (jamais montré : le genre principal reçoit l'usage « action » sans le dire) | — | validé (A1, provisoire) |
 | dérogation | exception justifiée | essai : « Passer avec une exception justifiée », « Motif de l'exception justifiée » | validé (A1, provisoire) |
@@ -55,6 +55,8 @@ Mots ajoutés par E1-METHODE-GUIDEE à ceux d'A1 (`GLOSSAIRE.md`, lignes « vali
 - « Pack », « jalon », les noms des modules (« Risques », « Budget et charge », « Réunions »), `TRAIT_LABELS`, l'écran de migration, l'aide et les textes figés des méthodes fournies : inchangés (les écrans des packs d'éléments disent « statuts », « nom court », « code de contrôle », « périmètre » depuis M1).
 
 ## Phrases
+
+- Assistant « Créer ma méthode » (SM-25, mots reportés par SM-29) : le fil dit « Page ‹n› sur 7 » suivi du titre de la page (« Nom de la méthode », « Les étapes », « Les validations », « Les documents attendus », « Les réunions attendues », « Les niveaux », « Les règles de la méthode ») ; « Préciser davantage » ouvre l’assistant par questions plus détaillé ; « Créer et essayer ma méthode » crée le brouillon et ouvre l’essai (SM-29, Demande D1 de SM-25). Une étape retirée à la page 2 emporte sa validation, ses documents et ses réunions, et l’écran le dit.
 
 - Publication : « La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas. » (texte d'E11, SM-11 ; relue contre le déclencheur d'immuabilité de `core.0014`).
 - Rappel d'essai, jamais bloquant : « Vous n'avez pas encore essayé cette méthode telle qu'elle est maintenant. » avec « Essayer d'abord ».
