@@ -45,3 +45,8 @@ Linux, postes simulés ou deux instances Electron d’une machine ; pas de deuxi
 ## Journal
 
 - 2026-11-12 — Étape 0 : cartographie ; fiche ; aucun code.
+- 2026-11-12 — Étape 1 (A1, enfilage de `flagConsentWithdrawn`) : essai rouge `tests/integration/fin-a-accord-retire.test.ts` (2 essais, file vide après le retrait : bonne raison) commité avant le code ; `enqueueConsentWithdrawn` (`recordings/shares.ts`) appelé dans la transaction de `recordConsent` (`recordings/service.ts`, une ligne + import, annoncé) ; essais verts (+ `recordings-shares`, `recordings` : 108 réussis) ; **mutation** (filtre `state = 'active'` retiré) constatée rouge puis annulée ; `typecheck`, `lint:boundaries`, `lint:overlaps` propres. **Restent** : exécution par l’exécuteur de K à deux postes (A2), écran des fichiers (F1), e2e à deux postes (F2), compte sur un autre PC (C1) — voir « Étapes suivantes ».
+
+## Étapes suivantes (non faites à ce jour)
+
+A2 (publication → réception → retrait d’accord → lecture refusée, deux postes avec le vrai point, montage de `recordings-shares.test.ts` « bout à bout »), F1 (section « Fichiers » de `SyncPage`, contrat additif), F2 et C1 (e2e deux instances d’après `equipe-deux-instances` et `f3-montage.ts`), vitest et e2e complets. **UC-42 reste « en développement » : rien n’est « vérifié (Linux) » à ce jour.**
