@@ -1,0 +1,73 @@
+# FIN-D-FORMATS — Finir les formats et la divergence documentaire (UC-28, UC-23, UC-06)
+
+- **Branche** : `claude/fin-d-formats` (depuis la tête `43fbdd8e`, D-214).
+- **UC** : UC-28 (divergence documentaire), UC-23 (modèles documentaires, cases « partielles » de `docs/formats/MATRICE.md`), UC-06 (`.mpp` : vérification d’écran seulement).
+- **Décisions** : D-214 (lot lancé) ; R-02 et R-20 (matrice) ; D-57 (ONE sous Windows) ; décision 11A (confinement Linux ONE et ODB) ; consigne historique : `.mpp` binaire non pris en charge.
+- **Statut** : étape 0 (fiche) ; aucun code écrit.
+
+## Cartographie de départ ([V] lu et exécuté à `43fbdd8e`)
+
+**Divergence (UC-28)**
+- [V] Moteur unique : `DocumentsService.divergenceReport` / `compare` (`src/backend/modules/documents/service.ts` ~3604-3740) ; adaptateurs `src/backend/modules/documents/{docx,odt,xlsx,pptx}.ts` ; drapeau `readsBack` de `DocumentFormatAdapter` (`adapters.ts`). `readsBack` est vrai pour DOCX, ODT/ODS (signets `pos:`), XLSX (noms définis `_pos.`), RTF, FODx, DOCM/XLSM ; **faux pour PPTX, PPTM et ODP** (`pptx.ts:138`, `documents.ts:129-135`).
+- [V] Écran : `src/renderer/features/documents/DocumentView.tsx` (`DivergencesPanel`) affiche `report.unavailable` en texte atténué (`<p className="muted">`, sans rôle) ou le tableau des écarts.
+- [V] Preuves existantes : e2e `tests/e2e/documents.spec.ts` (DOCX seulement : écart, report tracé, relance) ; intégration `tests/integration/b2-emplacements-accents-formats.test.ts` (ODT, ODS, XLSX, RTF : écart relu ; PPTX et ODP : message « non prise en charge ») ; `tests/integration/formats-presentations.test.ts`.
+- [V] Limite d’ODP constatée par l’essai existant `formats-libreoffice.test.ts` : LibreOffice Impress 24.2 refuse d’ouvrir une présentation dont un paragraphe porte un signet. [H, non essayé] PPTX : DrawingML n’offre aucun marqueur en ligne vérifié comme conservé par PowerPoint ou Impress.
+- [V] Conséquence actuelle pour les présentations : le message « La relecture des valeurs d’un document .pptx n’est pas prise en charge : comparez… » existe mais **aucun e2e ne le montre à l’écran**, et il n’explique ni pourquoi ni quoi faire.
+
+**Formats (UC-23)** — cases « partielles » de la matrice générée (`src/core/formats/**`) :
+| Case | Où déclarée | Ce qui la rend partielle | Preuve exigée par `formats-matrix` |
+|---|---|---|---|
+| `.xlsb` exporter | `core/formats/conversions.ts:78` | sous-ensemble volontaire : petits XLSX sans formules (SheetJS CE) | `formats:xlsb:export` |
+| `.one` importer, prévisualiser | `core/formats/pieces.ts:32,36` | Linux x64 seulement ; Windows non qualifié (D-57) ; ONEPKG non pris en charge | `formats:one:import`, `formats:one:preview` |
+| `.odb` importer | `core/imports/formats.ts:51` | profil Debian 13 amd64 / LibreOffice Base 25.2 / Bubblewrap 0.12.0 seulement | `formats:odb:import` |
+| `.mpx`/XML de projet : importer, prévisualiser, exporter | `core/imports/formats-extra.ts`, `core/formats/pieces.ts:70-72` | `.mpp` binaire non pris en charge (décision) | `formats:mpp:*` |
+- [V exécuté] `npx vitest run tests/unit/formats-matrix.test.ts` à `43fbdd8e` : 1 échec (`chaque case « couverte » est prouvée`), 3 marques sans preuve : `formats:one:import`, `formats:one:preview` (composant ONE non préparé dans ce conteneur : `COMPONENT_MISSING`), `formats:odb:import` (essais ignorés : `PROJECT_OS_ODB_TEST_RUNTIME` absent).
+- [V exécuté] Le conteneur est Ubuntu 24.04, LibreOffice 24.2.7, Bubblewrap 0.9.0 (installé par `apt` ici), Python 3.13, JDK présent. `src/backend/modules/imports/odb.ts:230` **refuse** tout hôte qui n’est pas Debian 13 (« qualifié uniquement pour Debian 13 amd64 »).
+- [V exécuté] Le lecteur ONE se prépare ici comme `docs/formats/COMPOSANTS_FACULTATIFS.md` le décrit (Rust 1.90.0 via rustup, `node scripts/one/build.mjs` → `build/one/linux-x64`, 148 fichiers, cible qualifiée). `build/` n’est pas versionné : la préparation est une étape de poste, pas du code.
+
+**UC-06** — [V] `.mpp` : `core/imports/formats-extra.ts`, `core/formats/pieces.ts` déclarent « MPP binaire non pris en charge » ; à vérifier à l’écran (étape 4).
+
+**Branches non intégrées (P-8)** [V exécuté `git fetch --all --prune`, 427 branches distantes] : `origin/claude/chantier-l-formats` et `origin/devin/sec-formats` : rien de plus que l’assemblage sur `pptx.ts` (même commentaire à la même ligne) ; `origin/claude/fin-a-collaboration`, `fin-b1-verif-projet` : seulement leur fiche. Aucune branche ne porte une divergence de présentation ou un e2e ODF/classeur.
+
+## Ce qui manque, UC par UC
+
+- **UC-28** : (1) aucun e2e de divergence pour ODT, XLSX, ODS ; (2) présentations : divergence « non prise en charge » jamais montrée ni expliquée à l’écran.
+- **UC-23** : chaque case partielle doit être dite précisément (pourquoi non « couverte ») ; la preuve de ONE manque dans ce conteneur faute de composant préparé ; la preuve ODB ne peut pas être produite sur Ubuntu.
+- **UC-06** : aucun essai ne montre à l’écran que `.mpp` n’est pas pris en charge.
+
+## Choix (propositions réversibles, dites telles)
+
+1. **Présentations — limite technique écrite et montrée, pas de pseudo-relecture** [P]. Une relecture sans repère (comparaison de texte par position) inventerait des écarts : refusée. Le rapport garde `unavailable` mais le message dit la raison (aucun repère ne survit à l’édition d’une présentation) et la conduite (comparer dans l’éditeur, ou régénérer), s’affiche avec le rôle `status`, et un e2e le montre pour `.pptx` et `.odp`. **Écart signalé** : les écarts « donnée de référence modifiée » d’une présentation seraient calculables sans lire le fichier, mais leur type dit « le document n’a pas changé », ce qu’on ne sait pas : il faudrait un type de contrat neuf (`src/core/contracts/api/documents.ts`, hors attribution) → **Demande 1**.
+2. **Preuves de ONE** : le composant est préparé dans le conteneur (commande ci-dessus), pas simulé ; `formats:one:*` passent ou échouent pour leur vraie raison.
+3. **Preuve de ODB** [P] : l’exception du test de la matrice (`LINUX_X64_ONLY`) est étendue **à ce que le produit refuse lui-même** (hôte autre que Debian 13), pour la seule marque `formats:odb:import`. Elle reste exigée sur Debian 13. Un témoin unitaire du prédicat (hôte Debian 13 : exigée ; Ubuntu : écartée et signalée) est ajouté ; mutation notée. Ce n’est pas un affaiblissement si le propriétaire confirme (Demande 2) ; sinon, retour arrière d’un hunk.
+4. **Cases partielles** : aucune n’est « couvertes » par décision (sous-ensemble volontaire, `.mpp` refusé, Windows non qualifié, profil Debian 13) ; la matrice dit pour chacune, en une phrase, pourquoi (`detail`/`partial` du module), sans règle métier.
+
+## Critères vérifiables
+
+1. e2e `fin-d-divergence-formats.spec.ts` : pour `.odt`, `.xlsx`, `.ods` : import du modèle, correspondances, publication, génération, modification hors application, retour : version 2 et écart affiché avec sa provenance, report confirmé, relance conservée. Vert au passage complet.
+2. Même fichier, `.pptx` et `.odp` : après génération puis modification hors application, l’écran dit en `role="status"` que les valeurs ne sont pas relues, pourquoi et quoi faire ; aucune ligne d’écart inventée ; le report est impossible (aucun bouton).
+3. `formats-matrix` : plus aucune marque sans preuve sur le poste, sauf `formats:odb:import` écartée et signalée à part (hôte non Debian 13) ; rouge si la marque ou son essai disparaît.
+4. UC-06 : e2e : l’import d’un `.mpp` affiche « non pris en charge » avec la conduite (enregistrer en XML de projet).
+5. `npm run typecheck` 0 ; `lint:boundaries`, `lint:overlaps` propres ; vitest et e2e complets : résultats exacts ci-dessous.
+
+## Fichiers attribués (D-214)
+
+`src/backend/modules/documents/**`, `src/core/documents/**`, `src/**/formats/**` (`src/core/formats/**`), `docs/formats/MATRICE.md` (générée), `src/renderer/features/documents/**`, essais neufs `tests/**/fin-d-*`, essais de formats existants (témoin exact, jamais affaibli). Aucune migration prévue.
+
+## Jamais
+
+- Réintroduire `Expression_Besoin` ; prendre en charge `.mpp` binaire ; inventer une règle Montluçon.
+- Fabriquer des écarts de présentation par comparaison de position sans repère.
+- Marquer « couvert » une case sans essai passé ; ignorer ou affaiblir un essai de preuve ; simuler un composant pour faire passer une preuve.
+- Toucher `sync/**`, `recordings/**` (FIN-A), modules et écrans de projet (FIN-B1), comptes, extensions, fournisseurs, assistants, transcription (FIN-B2), grille des droits, équipe complète, connecteurs par familles.
+- Dire « Word » (UC-23), OneNote sous Windows ou Access « vérifiés » : non disponibles dans ce conteneur (à essayer par le propriétaire sous Windows).
+
+## Demandes
+
+1. **Contrat** (`src/core/contracts/api/documents.ts`, hors attribution) : si le propriétaire veut des écarts côté données pour les présentations, un type d’écart « donnée modifiée, document non relu ». Non lancé.
+2. **Propriétaire** : confirmer l’exception de preuve `formats:odb:import` pour un hôte qui n’est pas Debian 13 (choix 3).
+3. **Propriétaire, sous Windows** : Word, PowerPoint, Excel réels (conservation des signets, noms `_pos.` après édition, ouverture), OneNote et Access : jamais exercés ici.
+
+## Journal
+
+- 2026-11-12 — étape 0 : fiche écrite sur le code lu ; `npm ci`, Bubblewrap, lecteur ONE préparés dans le conteneur ; e2e `documents.spec.ts` rejoué vert (3/3) comme base.
