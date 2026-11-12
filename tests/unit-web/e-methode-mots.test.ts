@@ -198,10 +198,20 @@ const TOUT_SRC = import.meta.glob(
 
 const SQL = /\b(SELECT|INSERT|UPDATE|ALTER|CREATE|DELETE|PRAGMA)\b.*\b(FROM|INTO|SET|TABLE|WHERE|VALUES)\b/;
 /** Lignes de texte affiché : sans SQL, sans noms de classes (`phase-step`), sans jetons `{{phase}}`, apostrophes normalisées. */
-function affiche(source: string): string[] {
+function affiche(source: string, jsx = false): string[] {
   // Les chaînes imbriquées dans `${ … ? 'a' : 'b' }` sont des textes affichés aussi : `visible` retire les expressions d’un gabarit.
   const internes = [...source.matchAll(/\$\{([^}\n]*)\}/g)].map((m) => m[1]!).filter((e) => /['"`]/.test(e)).join('\n');
-  return `${visible(source)}\n${visible(internes)}`
+  // Revue d'intégration g40 : texte JSX coupé par une expression (`<li>Phases : {…}</li>`, `…</b> rattaché à cette phase`) : les morceaux avant
+  // `{` et après `}` sont affichés aussi (le motif de `visible` exige `>texte<`). Écrans seulement (`jsx`), commentaires retirés, et jamais un
+  // morceau qui ressemble à du code (parenthèses, guillemets, accès `a.b`).
+  const sansCommentaires = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+  const coupes = jsx
+    ? [...sansCommentaires.matchAll(/>([^<>{}=;]*\p{L}[^<>{}=;]*)\{|\}([^<>{}=;]*\p{L}[^<>{}=;]*)</gu)]
+        .map((m) => (m[1] ?? m[2])!)
+        .filter((t) => !/[()`'"|&]|\w\.\w|\?/.test(t))
+        .join('\n')
+    : '';
+  return `${visible(source)}\n${visible(internes)}\n${coupes}`
     .split('\n')
     .filter((l) => !SQL.test(l) && !/\bphase-|_phase|phase_|\.phase\b/.test(l))
     .map((l) => normaliser(l.replace(/\{\{[^}]*\}\}/g, '')));
@@ -261,21 +271,21 @@ describe('SM-27 : « Étape », « Statut » et « État » à l’écran (garde
 
   it('critère 2 : plus de « Phase » à l’écran', () => {
     const trouves: string[] = [];
-    for (const f of fichiers) for (const l of affiche(TOUT_SRC[`../../${f}`]!)) if (PHASE.test(l) && !tolere(f, l)) trouves.push(`${f} : ${l.slice(0, 110)}`);
+    for (const f of fichiers) for (const l of affiche(TOUT_SRC[`../../${f}`]!, f.endsWith(".tsx"))) if (PHASE.test(l) && !tolere(f, l)) trouves.push(`${f} : ${l.slice(0, 110)}`);
     expect(trouves).toEqual([]);
   });
 
   it('critère 1 : plus d’« étape » au sens des états d’une carte (« Statut »)', () => {
     const trouves: string[] = [];
     for (const f of fichiers)
-      for (const l of affiche(TOUT_SRC[`../../${f}`]!))
+      for (const l of affiche(TOUT_SRC[`../../${f}`]!, f.endsWith(".tsx")))
         for (const [nom, re] of ETAPE_DE_CARTE) if (re.test(l) && !tolere(f, l)) trouves.push(`${nom} — ${f} : ${l.slice(0, 110)}`);
     expect(trouves).toEqual([]);
   });
 
   it('critère 1 : les titres du jeu d’états d’un type disent « Statuts », pas « Étapes »', () => {
     const trouves: string[] = [];
-    for (const f of TITRES_DE_STATUTS) for (const l of affiche(TOUT_SRC[`../../${f}`]!)) if (/^(les )?[ée]tapes$/i.test(l.trim())) trouves.push(`${f} : ${l}`);
+    for (const f of TITRES_DE_STATUTS) for (const l of affiche(TOUT_SRC[`../../${f}`]!, f.endsWith(".tsx"))) if (/^(les )?[ée]tapes$/i.test(l.trim())) trouves.push(`${f} : ${l}`);
     expect(trouves).toEqual([]);
   });
 
@@ -294,12 +304,12 @@ describe('SM-27 : « Étape », « Statut » et « État » à l’écran (garde
     const TOLERES = ['erreur(s) de validation', 'alerte(s)'];
     const trouves: string[] = [];
     for (const f of fichiers.filter((x) => /^src\/(renderer\/features|core)\/studio\//.test(x)))
-      for (const l of affiche(TOUT_SRC[`../../${f}`]!)) if (/[a-zé]\(s\)/.test(l) && !TOLERES.some((t) => l.includes(t))) trouves.push(`${f} : ${l.slice(0, 110)}`);
+      for (const l of affiche(TOUT_SRC[`../../${f}`]!, f.endsWith(".tsx"))) if (/[a-zé]\(s\)/.test(l) && !TOLERES.some((t) => l.includes(t))) trouves.push(`${f} : ${l.slice(0, 110)}`);
     expect(trouves).toEqual([]);
   });
 
   it('chaque exception de SM-27 est encore nécessaire', () => {
     for (const [f, res] of Object.entries(EXCEPTIONS_SM27))
-      for (const re of res) expect(affiche(TOUT_SRC[`../../${f}`]!).some((l) => re.test(l)) && affiche(TOUT_SRC[`../../${f}`]!).some((l) => PHASE.test(l) && re.test(l)), `${f} : ${re}`).toBe(true);
+      for (const re of res) expect(affiche(TOUT_SRC[`../../${f}`]!, f.endsWith(".tsx")).some((l) => re.test(l)) && affiche(TOUT_SRC[`../../${f}`]!, f.endsWith(".tsx")).some((l) => PHASE.test(l) && re.test(l)), `${f} : ${re}`).toBe(true);
   });
 });
