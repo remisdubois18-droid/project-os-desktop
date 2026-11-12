@@ -51,7 +51,7 @@ const MOTS_PACKS: Mot[] = [...MOTS_BASE, 'clé technique', 'empreinte', 'portée
 /** Mots du glossaire d'A1 « validé » (mot, remplacement) : lus dans le fichier, comme `e-methode-mots.test.ts`. */
 const VALIDES_A1: [string, string][] = [
   ['Studio', 'Méthodes'],
-  ['workflow, workflows', 'étapes'],
+  ['workflow, workflows', 'statuts'],
   ['dérogation', 'exception justifiée'],
   ['clé technique', 'nom court de la méthode'],
   ['trait', 'usage'],

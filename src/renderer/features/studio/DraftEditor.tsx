@@ -40,7 +40,7 @@ import { TypesEditor } from './TypesEditor';
 import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
 import { ADD_STEP_FOCUS, PhaseTimeline } from './PhaseTimeline';
-import { ProjectFieldsRules } from './RulesEditor';
+import { ProjectFieldsRules, RulesEditor } from './RulesEditor';
 import { StepPanel, type PanelFocusRequest } from './StepPanel';
 import { citationsSentence, defaultStepName, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage } from './step-messages';
 import { WorkflowsEditor } from './WorkflowsEditor';
@@ -48,7 +48,7 @@ import { studioInserts } from '../registry';
 import type { StudioInsertTarget } from '../types';
 import { STATUS_LABELS } from './labels';
 import { focusFirst } from './focus';
-import { fid, targetOf, type EditorTab } from './paths';
+import { fid, stepIndexOf, targetOf, type EditorTab } from './paths';
 
 const TABS: { key: EditorTab; label: string }[] = [
   { key: 'general', label: 'Général' },
@@ -58,6 +58,7 @@ const TABS: { key: EditorTab; label: string }[] = [
   { key: 'views', label: 'Vues' },
   { key: 'dashboard', label: 'Tableau de bord' },
   { key: 'phases', label: 'Étapes' },
+  { key: 'rules', label: 'Règles de la méthode' },
   { key: 'modules', label: 'Modules' },
   { key: 'simulation', label: 'Simulation' },
 ];
@@ -302,8 +303,8 @@ export function DraftEditor({
 
   /** Un problème mène à son élément : l'étape dans la frise, sinon l'onglet et le champ des réglages détaillés. */
   const goToProblem = (problem: Problem) => {
-    const step = /^phases(?:\[(\d+)\]|\.(\d+))$/.exec(problem.path ?? '');
-    const phase = step ? def.phases[Number(step[1] ?? step[2])] : undefined;
+    const index = stepIndexOf(problem.path);
+    const phase = index === null ? undefined : def.phases[index];
     if (phase) selectStep(phase.key);
     else navigate(problem.path);
   };
@@ -762,6 +763,11 @@ export function DraftEditor({
         {tab === 'views' && <ViewsEditor def={def} onChange={setDef} />}
         {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
         {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} />}
+        {tab === 'rules' && (
+          <div className="studio-panel">
+            <RulesEditor def={def} canEdit={canEdit} onChange={setDef} />
+          </div>
+        )}
         {tab === 'modules' && <ModulesEditor def={def} issues={moduleIssues} onChange={setDef} onNavigate={navigate} />}
         {tab === 'simulation' && (
           <div className="studio-panel">
