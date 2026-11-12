@@ -63,10 +63,16 @@
 ## Journal
 
 - 2026-11-12 — Étape 0 : fiche écrite sur le code réel ; environnement préparé (voir « Cartographie de départ »).
+- 2026-11-12 — Étape 1 : `fin-b2-comptes.spec.ts` (UC-36) vert, trois mutations rouges puis annulées ; `npm run typecheck` à 0, `lint:boundaries` conforme, `lint:overlaps` « aucun chevauchement trouvé ».
 
 ## Résultats
 
-(à remplir étape par étape)
+### Étape 1 — UC-36 (2026-11-12)
+
+- **Essai** : `tests/e2e/fin-b2-comptes.spec.ts` (1 parcours, 9 s) : espace d’équipe de 4 comptes ; Pia « lit tout l’espace » ; Nina et Max créent chacun leur projet et ne voient pas ceux des autres (refus `FORBIDDEN` au serveur, `items.list`, `items.create`, `items.update`) ; Nina donne la Lecture à Max (liste vue, **toutes les écritures refusées**, contenu intact, ne gère pas les accès) puis la Modification (Max écrit) ; Pia lit les deux projets, **n’écrit, ne supprime, ne partage et ne crée aucun compte** (refus) ; compte désactivé : `access.selectAccount` refusé, droits effectifs « Compte désactivé : toutes ses opérations sont refusées », réactivation ; relance : compte choisi, relais et lecture complète conservés.
+- **Défaut trouvé** : aucun. L’essai est vert à l’écriture sur le code d’origine ; la preuve est donc les mutations ci-dessous.
+- **Mutations constatées rouges puis annulées** : (M1) `service.ts:4764` : le niveau « read » donne le rôle Modification → rouge « `items.create` aurait dû être refusé » ; (M2) `selectAccount` ne refuse plus un compte désactivé → rouge « `access.selectAccount` aurait dû être refusé » ; (M3) `service.ts:3104` : le compte désactivé n’est plus signalé → rouge sur la phrase des droits effectifs. Première tentative de M1 sur `sharing.ts` `roleOfLevel` restée verte : cette fonction n’est pas appelée par le partage (le service choisit le rôle lui-même) ; mutation déplacée au vrai point d’appel.
+- **Limite** : un seul poste (compte choisi à la main) ; les écrans de refus ne sont pas regardés par une personne ; la gestion par rôles libres (grille) n’est pas jouée (en pause).
 
 ## Demandes
 
