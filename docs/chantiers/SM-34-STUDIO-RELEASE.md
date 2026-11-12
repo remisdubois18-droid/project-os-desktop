@@ -135,3 +135,7 @@ Aucun rapport rangé. À faire : `docs/studio/AUDIT_FINAL_SM34.md` (bugs, incoh�
 **Critères du plan, un par un** : (1) §46 tenu **en partie** sur les preuves exécutables (deux lignes ◐ ; corrigé à l’intégration g42, D-212) ; (2) installation propre et mise à jour : essai exécuté (`sm34-retour-arriere`, `sm21-mise-a-jour`), ancien exécutable non rejoué ; (3) restauration selon la procédure écrite : essayée ; Windows : liste du propriétaire ; (4) `STATUS.md` ne dit pas « TERMINÉ » ; (5) guide 8 pages (images partielles, `CAPTURES_A_RELIRE.md`) et 9 pages techniques ; (6) recette cochée avec preuves, deux cases ☐ (personne) ; (7) audit rangé, défauts corrigés ou écrits ; (8) notes de version : changements, choix d’ORCH, migrations à sens unique.
 
 **D-212 proposée pour ORCH** : « SM-34 : branche prête à intégrer (preuves ci-dessus) ; registre : R, U, S, Q, QA, DATA, FORMATS, N, CAL-JOURS-DE-TRAVAIL clos, K, SD, CF, PIL, SEC, SAV laissées ; galerie format 2 : à décider (Q5) ; neuf questions au propriétaire. Rien vu par une personne ni sous Windows. »
+
+## Clôture (ORCH, 2026-11-12)
+
+SM-34 intégré et clos par l'intégration g42 (D-212) ; correctifs de revue, réponses aux Demandes et points ouverts : D-212.
