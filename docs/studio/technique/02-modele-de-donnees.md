@@ -10,7 +10,7 @@
 - **[Décision]** « Une méthode est une donnée » (D-133, cité dans `docs/studio/STUDIO_DEVELOPMENT_STATUS.md` §4). La définition est un **texte JSON** sans migration propre : le format 2 n’a ajouté aucune migration de définition (ADR-0019 : « Aucune migration : la définition est un texte JSON »).
 - **[Fait vérifié]** Une définition porte `format`, `formatVersion`, `key`, `version`, `name`, `description`, `projectFields`, `objectTypes`, `workflows`, `phases`, `views`, et facultativement `projectForm`, `projectRoles`, `dashboard`, `closure`, `modules` (`src/core/contracts/method.ts:502-531`). Le schéma est strict : une clé inconnue est une faute (`z.strictObject`, `:502`).
 - **[Fait vérifié]** Le format 2 ajoute, tous facultatifs : `projectCriticality`, `durationUnit` (`calendar` ou `work`), `deliverableCategories`, `deliverables`, `expectedMeetings`, `conditionalRules` ; l’Étape reçoit `color` et `points[]` (`src/core/contracts/method-v2.ts:213-224`, `:94`). Il n’y a qu’un type structurel, `MethodDefinition`, de `formatVersion` 1 ou 2 (`method.ts:539`, `method-v2.ts:228`).
-- **[Fait vérifié]** Deux niveaux de point : `info` et `required` (`method-v2.ts:57`) ; quatre états de point : `undecided`, `approved`, `refused`, `derogated` (`:143`) ; quatre effets de règle : `require`, `make_optional`, `include`, `exclude` (`:179`).
+- **[Fait vérifié]** Deux niveaux de point : `info` et `required` (`method-v2.ts:57`) ; quatre États de point : `undecided`, `approved`, `refused`, `derogated` (`:143`) ; quatre effets de règle : `require`, `make_optional`, `include`, `exclude` (`:179`).
 - **[Fait vérifié]** Identifiants des éléments neufs : opaques, tirés au hasard, 64 signes au plus, jamais dérivés d’un libellé (`src/core/studio/ids.ts:2-9`, `:35` ; `method-v2.ts:47`). **[Décision]** ARB-I-12.
 - **[Fait vérifié]** Aucune borne de taille dans le schéma ; les bornes vivent à l’écriture (`METHOD_WRITE_LIMITS`, `src/core/domain/method-validation.ts:43-66`) : 100 Étapes, 1 000 documents attendus, 500 règles, 200 réunions attendues, 20 points par Étape, 1,75 Mio de définition canonique.
 
@@ -31,7 +31,7 @@
 
 ## 3. Invariants posés par déclencheur
 
-- **[Fait vérifié]** `method_versions_immutable` : hors brouillon, toute modification de `definition`, `checksum`, clé, version, nom, description, origine, auteurs, dates, filiation, identité, note de version ou « À quels projets » est refusée, ainsi que le retour au statut `draft` ; seuls `status` et `deprecated_*` bougent (`migrations.ts:444-457`, version courante issue de `core.0014`). Supprimer une version publiée est refusé (`migrations.ts:50-55`).
+- **[Fait vérifié]** `method_versions_immutable` : hors brouillon, toute modification de `definition`, `checksum`, clé, version, nom, description, origine, auteurs, dates, filiation, identité, note de version ou « À quels projets » est refusée, ainsi que le retour à l’État `draft` ; seuls `status` et `deprecated_*` bougent (`migrations.ts:444-457`, version courante issue de `core.0014`). Supprimer une version publiée est refusé (`migrations.ts:50-55`).
 - **[Fait vérifié]** `milestone_decisions_no_update` et `_no_delete` : une décision n’est ni modifiable ni effaçable (`migrations.ts:209-212`).
 - **[Fait vérifié]** `migration_resolutions_no_update` et `_no_delete` (`migrations.ts:500-503`).
 - **[Fait vérifié]** Le journal `events` est en ajout seul (`migrations.ts:149-152`).
@@ -43,7 +43,7 @@
 
 ## 5. Événements du journal
 
-- **[Fait vérifié]** Le service écrit au journal `draft_created` (`methods.ts:524`), `draft_updated` (`:557`), `draft_archived` (`:613`), `restored` (restauration de brouillon, `:734` ; remise en service d’une version, `:984`), `published` (`:939`), `archived` (version archivée, `:963`), `imported` ou `library_added` (`:804`). Le mot « archivée » désigne à l’écran le statut stocké `deprecated` (`src/core/studio/versions.ts:9`).
+- **[Fait vérifié]** Le service écrit au journal `draft_created` (`methods.ts:524`), `draft_updated` (`:557`), `draft_archived` (`:613`), `restored` (restauration de brouillon, `:734` ; remise en service d’une version, `:984`), `published` (`:939`), `archived` (version archivée, `:963`), `imported` ou `library_added` (`:804`). Le mot « archivée » désigne à l’écran l’État stocké `deprecated` (`src/core/studio/versions.ts:9`).
 
 ## 6. Modèle interprété : ce que le moteur lit
 
