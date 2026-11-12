@@ -105,9 +105,12 @@ export function DraftEditor({
   version,
   onBack,
   onPublished,
+  tryOnOpen = false,
 }: {
   methodKey: string;
   version: string;
+  /** Ouvre « Essayer ma méthode » dès que le brouillon est chargé, une seule fois (SM-29, Demande D1 de SM-25). */
+  tryOnOpen?: boolean;
   onBack: () => void;
   onPublished: (record: MethodVersionRecord) => void;
 }) {
@@ -195,6 +198,16 @@ export function DraftEditor({
     }
   }, [record.data, def]);
   const methodUid = record.data?.methodUid ?? null;
+  // « Créer et essayer ma méthode » (SM-29, Demande D1 de SM-25) : l'essai s'ouvre une seule fois, dès que le brouillon est chargé. Placé avant
+  // les retours anticipés de l'écran (même nombre de crochets à chaque rendu) ; mêmes gestes que `openTrial`.
+  const autoTried = useRef(false);
+  useEffect(() => {
+    if (!tryOnOpen || autoTried.current || def === null) return;
+    autoTried.current = true;
+    setTried(triedMark(def));
+    setPublishing(false);
+    setTrying(true);
+  }, [tryOnOpen, def]);
 
   // ARB-I-12 : une étape neuve ou dupliquée ne reprend jamais la clé d'une version antérieure. Clés d'étape de toutes les
   // autres versions de la méthode et de celles de ses ancêtres (copies), lues une fois à l'ouverture.
