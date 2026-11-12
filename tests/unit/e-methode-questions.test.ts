@@ -98,7 +98,7 @@ describe('validateAnswers : un refus par règle, en français clair', () => {
   it('étapes écrites : au moins deux, une finale, une non finale, noms non vides et distincts', () => {
     const m = (plan: StagePlan) => messages(answers({ kinds: { action: { stages: plan } } }));
     expect(m(custom(true, ['Seule', 'done']))).toContain('Écrivez au moins deux statuts.');
-    expect(m(custom(true, ['A', 'todo'], ['B', 'active']))).toContain('Un statut doit être « terminé » ou « abandonné » : sans elle, rien ne peut être clos.');
+    expect(m(custom(true, ['A', 'todo'], ['B', 'active']))).toContain('Un statut doit être « terminé » ou « abandonné » : sans lui, rien ne peut être clos.');
     expect(m(custom(true, ['A', 'done'], ['B', 'cancelled']))).toContain('Un statut doit être « pas commencé », « en cours » ou « bloqué » : une carte doit pouvoir démarrer.');
     expect(m(custom(true, ['A', 'todo'], [' ', 'done']))).toContain('Un statut n’a pas de nom.');
     expect(m(custom(true, ['A', 'todo'], ['a', 'done']))).toContain('Deux statuts portent le même nom : « a ».');

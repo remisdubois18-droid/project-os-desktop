@@ -329,7 +329,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         {hasPhases && phases.data ? (
           phases.data.current ? (
             <p className="small">
-              <strong>{phases.data.milestoneLabel}</strong> (fin de la phase « {phaseLabel(phases.data.current)} »)
+              <strong>{phases.data.milestoneLabel}</strong> (fin de l’étape « {phaseLabel(phases.data.current)} »)
               {milestoneDate ? (
                 <>
                   {' '}
