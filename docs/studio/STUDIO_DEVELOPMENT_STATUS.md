@@ -1,3 +1,5 @@
+> **PÉRIMÉ (SM-34, audit §57 A-1)** : ce suivi date de la phase 0 (2026-11-04) et ne dit plus l'état du produit. L'état réel est `docs/STATUS.md`, les décisions D-190 à D-211 et `docs/studio/RECETTE_FINALE.md`. Les « à faire » et « Aucun lot SM livré » ci-dessous ne valent plus.
+
 > **Version 2 (2026-11-04), après les réponses du propriétaire (D-139, qui priment sur tout) et la passe SM-01.** Verdict de cohérence : `docs/studio/phase0/COHERENCE_V2.md`. Légende et repères : voir ci-dessous.
 > **[D]** décision du propriétaire, citée · **[V]** vérifié (lu ou exécuté) · **[H]** hypothèse réversible (§50), dont tous les montants · **[P]** proposition ou choix/lecture d'ORCH, annoncé, réversible, jamais une décision du propriétaire · **[O]** point ouvert.
 > Repères de l'arbitrage (`docs/studio/phase0/ARBITRAGE.md`) : `ARB-I-xx` (décisions), `ARB-E-xx` (éléments, preuves), `ARB-R-xx` (réponses, règles d'ORCH) ; « R-xx » seul : réponse du propriétaire du registre. « E09 », « E01b » : écrans du parcours.

@@ -75,7 +75,7 @@ function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, on
       )}
       <div className="studio-card-actions">
         {canAdd && state === 'absent' && (
-          <Button variant="primary" disabled={busy} aria-label={`Ajouter à l’espace « ${def.name} »`} onClick={onAdd}>
+          <Button variant="primary" disabled={busy} aria-label={`Ajouter à l’espace « ${def.name} » v${def.version}`} onClick={onAdd}>
             Ajouter à l’espace
           </Button>
         )}
