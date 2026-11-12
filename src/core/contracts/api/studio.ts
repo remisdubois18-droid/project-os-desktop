@@ -12,6 +12,7 @@ import type { MethodVersionRecord } from '../entities';
 import type { Issue } from '../errors';
 import type { MethodDefinition, MethodStatus, MethodOrigin } from '../method';
 import type { MethodChanges } from '../../domain/method-diff';
+import type { SignerState } from '../project-signature';
 import type { PackCollision } from '../../studio/pack-import';
 import type { SimulationFinding } from '../../studio/simulation';
 import { type ModuleApi } from './common';
@@ -34,6 +35,11 @@ export const studioParams = {
      * relance 1 de I, NOUVEAU-R-10). L'appelant trace lui-même la réussite ou l'échec de l'archive.
      */
     forArchive: pathSchema.optional(),
+    /**
+     * SM-35 : signe le fichier avec la clé de ce poste (la même que celle des fichiers de projet). Facultatif ; refusé pour une
+     * méthode au format 1 (enveloppe 1 inchangée). Un logiciel plus ancien refuse ce paramètre (schéma strict).
+     */
+    sign: z.boolean().optional(),
   }),
   /** Lit et vérifie un pack, sans rien modifier : aperçu, validation, simulation, conflits. */
   'studio.readPack': z.strictObject({ path: pathSchema }),
@@ -58,6 +64,19 @@ export type PackInstallState =
   | 'conflict'
   /** Clé réservée aux méthodes fournies : import refusé sous cette clé. */
   | 'reserved';
+
+/** SM-35 : ce que l'aperçu montre de la signature d'un fichier de méthode (états de F1B : `mine`, `recognized`, `unknown`, `unsigned`). */
+export interface PackSignatureView {
+  state: SignerState;
+  /** Identifiant court de l'ordinateur signataire ; `null` si le fichier n'est pas signé. */
+  short: string | null;
+  fingerprint: string | null;
+  /** Nom confirmé sur ce poste (`nameConfirmed`) ou nom écrit dans le fichier, non vérifié. */
+  name: string;
+  nameConfirmed: boolean;
+  /** Phrase prête à afficher. */
+  sentence: string;
+}
 
 export interface PackPreview {
   path: string;
@@ -102,10 +121,12 @@ export interface PackPreview {
   changes?: MethodChanges | null;
   previous?: string | null;
   warnings?: string[];
+  /** SM-35 : signature du fichier (ajout). Toujours présent ; un fichier non signé est `unsigned`. */
+  signature?: PackSignatureView;
 }
 
 export interface StudioResults {
-  'studio.exportPack': { path: string; checksum: string; bytes: number };
+  'studio.exportPack': { path: string; checksum: string; bytes: number; signed?: boolean };
   'studio.readPack': PackPreview;
   'studio.importPack': { record: MethodVersionRecord; created: boolean };
 }
