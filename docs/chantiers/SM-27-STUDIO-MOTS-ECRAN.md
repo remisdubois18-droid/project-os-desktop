@@ -103,3 +103,7 @@ Script : `node scripts/sm27-inventaire.mjs [--detail] [--racine src|tests|docs/g
 
 - 2026-11-11 : fiche écrite sur le code réel, inventaire par script, ligne au registre (`actif`). Aucun texte changé (commit `52bef4ec9`).
 - 2026-11-11 : garde rouge (`f2d22b134`) ; textes (Phase → Étape ; états d'une carte → Statut) ; essais, glossaire, guide ; correctifs d'essais e2e ; garde étendue aux chaînes imbriquées ; vitest et e2e complets sur le dernier commit (voir « Résultats »). Reste à ORCH : D1, D2, D4, D5 ; à une personne : D3.
+
+## Clôture (ORCH, 2026-11-12)
+
+Intégré et clos par l'intégration g40 (D-208) ; correctifs de revue (garde élargie, sept « Phase », deux accords), réponses aux Demandes et points ouverts : D-208.
