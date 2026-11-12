@@ -353,7 +353,7 @@ const CONSERVES: Record<string, Record<string, string>> = {
 /** « sans objet » : fichiers du périmètre où la locution se trouve (elle n'est jamais remplacée). */
 const AVEC_SANS_OBJET = ['src/renderer/features/finance/WorkloadTab.tsx'];
 
-/** Exception bornée (« Demandes » 12) : l'historique d'une copie partielle garde « dérogation » (fichier de U, CH-56). */
+/** Ancienne exception bornée (« Demandes » 12, fichier de U, CH-56), levée par SM-29 : l'historique d'une copie partielle dit « exception justifiée ». */
 const REMOTE_HISTORY = { fichier: 'src/renderer/features/projects/remote-history.tsx', mot: 'dérogation' as Mot };
 
 /* --------------------------------------------------------------------------------------------------------- Essais */
@@ -449,10 +449,11 @@ describe('périmètre : identique à « Fichiers attribués » de la fiche', () 
     for (const f of PERIMETRE.keys()) expect(() => lire(f), f).not.toThrow();
   });
 
-  it('remote-history.tsx n’est pas attribué et garde son seul mot « dérogation »', () => {
+  it('remote-history.tsx n’est pas attribué à M1 ; l’exception est levée (SM-29) : il dit « exception justifiée », plus « dérogation »', () => {
     expect(attribues.has(REMOTE_HISTORY.fichier)).toBe(false);
     const texte = visible(lire(REMOTE_HISTORY.fichier));
-    expect(EXPRESSIONS[REMOTE_HISTORY.mot].test(texte), 'exception devenue inutile').toBe(true);
+    expect(EXPRESSIONS[REMOTE_HISTORY.mot].test(texte), 'le mot est revenu').toBe(false);
+    expect(texte).toContain('exception justifiée');
   });
 
   it('« sans objet » : chaque fichier listé contient encore la locution', () => {
