@@ -70,3 +70,4 @@ Contrats (`src/core/contracts/**`) autrement qu'en **ajout annoncé** ici (aucun
 ## Limites et décisions ouvertes (au départ)
 
 Rien n'est vu par une personne ni sous Windows. Les seuils du critère 3 sont des propositions réversibles. Demande R1 : ligne au registre.
+- 2026-11-12 — **Étape 1 (documents)** : SM-27 D1 (`GLOSSAIRE.md` « workflow → statuts », `e-methode-mots` `VALIDES_A1` aligné) ; mutation : ligne remise à « étapes » → 1 rouge (« identiques aux lignes validé »), annulée. SM-24 DE : phrase « viendront avec SM-24 » réécrite. SM-25 D2 : mots de l'assistant au glossaire (« Phrases ») et section « Créer ma méthode en sept pages » au guide.
