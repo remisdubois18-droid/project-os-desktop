@@ -1,0 +1,77 @@
+# FIN-B2-VERIF-PLATEFORME — Vérifier sous Linux les fonctions de plateforme (UC-36, UC-38, UC-40, UC-41, UC-31)
+
+- **Branche** : `claude/fin-b2-verif-plateforme`, depuis la tête `43fbdd8e` (D-214, 2026-11-12). Créée et poussée à l’étape 0.
+- **Identifiant de chantier** : `FIN-B2-VERIF-PLATEFORME`. Lancé par ORCH, D-214 (consigne du propriétaire : fini pour samedi 2026-11-14).
+- **UC** : UC-36 (périmètre réduit du recadrage du 2026-10-25, RC-4, RC-16), UC-38 (code isolé), UC-40, UC-41, UC-31 (moteur externe sur serveur simulé ; moteur local avec le travailleur factice). Couverts **seulement sur preuve** : un essai e2e qui joue le parcours réel (voir « Limites »).
+- **Fiches d’origine lues** : K (`K-collaboration.md`), `UC36-C1` à `C6`, `CONC-UC36-*`, `P1a-partage`, `P1b-n-plus-un` (UC-36) ; I et N (`I-extensions.md`, `N-extensions-code.md`) (UC-38) ; M (`M-fournisseurs.md`, `M1-MOTS-MOTEUR.md`), `AP-T4-ACCORD`, `AP-T5-PANNEAU` (UC-40, UC-41) ; `C2-TRANSCRIPTION-CHEMIN-COURT` et le chantier M, mission 2 (UC-31).
+- **Mise en garde (CLAUDE.md)** : aucune règle métier inventée ; aucune validation officielle exécutée à la place d’un humain ; la **grille des droits complète, l’équipe complète (SD) et les connecteurs par familles (CF) restent en pause** (recadrage du 2026-10-25) : ce lot n’y touche pas.
+
+## Cartographie de départ ([V] = lu ou exécuté à `43fbdd8e`)
+
+**Environnement** [V] : `npm ci` puis `node scripts/ensure-electron.mjs` réussis ; `node scripts/build.mjs` réussi ; `providers.spec.ts` vert (5,2 s). Le conteneur est **root** (`uid=0`) : Electron y tourne avec `--no-sandbox`, donc **aucun bac à sable d’extension** (échec explicite attendu). Les espaces de noms utilisateur existent (`unshare -Ur` réussi) : l’essai `extensions-host.spec.ts` avec `POS_E2E_SANDBOX_USER=ubuntu` **passe** (suite de sécurité complète du hôte isolé, 39,5 s) [V].
+
+### UC-36 — Comptes, rôles, droits (périmètre réduit)
+
+- **Existe** [V, titres des essais lus] : `access.spec.ts` (rôle personnalisé, attribution, refus expliqué, aperçu, relance), `access-code.spec.ts` (code local), `code-invitation.spec.ts` (créer, invitation, prendre le compte), `code-cle-recuperation.spec.ts`, `code-defaut-rattrapage.spec.ts`, `partage-projet.spec.ts` (création sans rôle, propriétaire, Lecture puis Modification, « Lit tout l’espace », transfert, N+1, désactivation d’un compte et projet sans propriétaire), `access-consequences*.spec.ts`, `team-setup.spec.ts`.
+- **Ce qui manque en e2e** [H à vérifier par l’essai, l’essai est la preuve] : le **parcours des trois cas du recadrage dans un seul espace, avec refus constatés** : (1) un chef de projet modifie ses projets et n’en voit pas d’autres ; (2) il donne à un autre chef de projet la Lecture (le lecteur ne peut **rien écrire** : refus au serveur, pas seulement un bouton absent) puis la Modification (le compte écrit, et la trace dit qui) ; (3) un compte « Lit tout l’espace » (PMO ou DSI) **lit tout et ne modifie rien** ; compte **désactivé** : ne peut plus être pris, perd ses accès, ne sort pas des listes de l’administrateur ; **persistance après relance** de chaque état.
+- **Ne pas toucher** : grille Aucun / Voir / Modifier, rôle « Intervenant », équipe complète.
+
+### UC-38 — Extensions à code isolé
+
+- **Existe** [V] : `extensions-code.spec.ts` (inspection, signature, accord, **échec explicite sans isolation** en root), `extensions-host.spec.ts` (harnais du hôte isolé ; suite de sécurité complète seulement avec `POS_E2E_SANDBOX_USER`, sautée sinon), `-x3`, `-schedule`, `-panel`, `-applied`, `-apply`, `-panels-droit`.
+- **Ce qui manque** [V] : un parcours **dans l’application assemblée**, avec le bac à sable réellement actif : installation d’une extension signée par l’écran, accord avec portée, **exécution qui rend un résultat**, **refus d’un accès non accordé** (tracé, rien ne sort), **exécution bornée** (boucle arrêtée à la durée maximale). Obstacle : `tests/e2e/app.ts` ajoute toujours `--no-sandbox` sous Linux ; il faut un lanceur propre à ce lot, joué sous un utilisateur non root.
+
+### UC-40, UC-41 — Fournisseurs et assistants
+
+- **Existe** [V] : `providers.spec.ts` (catalogue, réglage, test de connexion, activation consentie, assistant, propositions validées, relance), `providers-assistants-accord.spec.ts` (cases d’accord, refus sans case, nombre de requêtes inchangé), `providers-assistant-projet.spec.ts`, `providers-assistant-administration.spec.ts`, `providers-meeting-source.spec.ts`, `vault.spec.ts`. Serveur simulé : `tests/helpers/simulated/assistant-server.ts` (journal `requests`, `uploads`).
+- **Ce qui manque** [H] : un parcours **de bout en bout centré sur la règle** : (a) un poste neuf, **sans aucun fournisseur**, fait tout le travail essentiel (projet, éléments, réunion, relance) sans onglet « Assistants » ni appel ; (b) **aucune requête** n’atteint le serveur tant que le fournisseur n’est pas testé **et** activé après accord (compteur de requêtes à zéro à chaque étape, sauf le test de connexion demandé) ; (c) l’activation **sans test réussi** et **sans accord** est refusée ; (d) **désactivation** : les envois cessent, rien d’autre ne change, les données du projet restent ; (e) la clé ne sort que vers son origine ; (f) un envoi après retrait de l’accord est refusé.
+
+### UC-31 — Transcrire
+
+- **Existe** [V] : `local-stt.spec.ts` et `c2-transcription.spec.ts` (moteur local, travailleur factice, avancement, annulation, rattachement, relance) ; `c2-moteur-reel.spec.ts` (vrai moteur, sauté si `build/engine` absent) ; `recordings.spec.ts` (le moteur externe n’y est que **non activable sans clé**, `server.uploads` vide) ; tests d’intégration `recordings.test.ts`, `providers.test.ts`.
+- **Ce qui manque** [V] : **aucun e2e ne transcrit par le moteur externe** (« aucun coffre en e2e », STATUS). Possible ici : `PROJECT_OS_NO_KEYRING=1` + coffre applicatif créé par l’API, clé posée, point d’accès simulé. Parcours à écrire : accord d’enregistrement, import audio, **accord distinct d’envoi** (jeton à usage unique), transcription, texte affiché, extraction d’actions en propositions, **refus sans accord ou après retrait** (aucun octet envoyé), message d’erreur sans contenu.
+- **Demande au propriétaire (Windows ou matériel)** : mesure du vrai moteur en français, vrai micro, vrai compte externe : **non faisables ici**, dits tels.
+
+## Critères vérifiables
+
+1. **UC-36** : `tests/e2e/fin-b2-comptes.spec.ts` joue les trois cas, les refus au serveur (appel API direct refusé pour le lecteur et pour le PMO), le compte désactivé, la relance ; `tests/integration/fin-b2-*` pour un défaut trouvé.
+2. **UC-38** : `tests/e2e/fin-b2-extension-isolee.spec.ts` joue installation, accord, exécution (résultat), refus non accordé (tracé), boucle bornée, **avec le bac à sable actif** (utilisateur non root) ; sans bac à sable, le même fichier prouve l’échec explicite et le dit (pas de faux vert).
+3. **UC-40, UC-41** : `tests/e2e/fin-b2-fournisseurs.spec.ts` : règles (a) à (f) ci-dessus, compteur de requêtes du serveur simulé.
+4. **UC-31** : `tests/e2e/fin-b2-transcription-externe.spec.ts` ; le moteur local garde `local-stt` et `c2-transcription`, rejoués verts.
+5. Chaque essai : rouge d’abord pour la bonne raison, commité avant le code de correction ; chaque vert à l’écriture a sa **mutation** constatée rouge puis annulée (journal ci-dessous) ; `npm run typecheck` à 0 ; `npm run lint:boundaries` et `npm run lint:overlaps` propres ; `npx vitest run` et `node scripts/run-e2e.mjs` complets, résultats exacts ci-dessous.
+
+## Fichiers attribués (D-214)
+
+- Essais neufs : `tests/e2e/fin-b2-*`, `tests/integration/fin-b2-*` (et `tests/e2e/helpers/fin-b2-*` pour le lanceur sans `--no-sandbox`, **exception justifiée** : fichier neuf, sans effet sur `app.ts`).
+- Correctifs de défauts : `src/backend/modules/access/**`, `src/core/access/**` (hors grille complète), `src/backend/modules/extensions/**`, `src/backend/modules/providers/**`, `src/renderer/features/access/**`, `src/renderer/features/providers/**`, module de transcription (hors file et partage des enregistrements, à FIN-A).
+- Lots parallèles, **non touchés** : FIN-A (`sync/**`, `recordings/**` file et partage, écrans de synchronisation), FIN-B1 (modules et écrans de projet), FIN-D (`documents/**`, formats).
+- Documents : cette fiche. `docs/STATUS.md` n’est **pas** modifié ici : mes lignes d’UC sont proposées plus bas, ORCH les écrit.
+
+## Branches non intégrées (P-8)
+
+[V] `git fetch --all --prune` : 425 branches distantes. Candidates lues par nom : `claude/uc36-c1-noyau`, `c2-ecrans`, `c3-essais`, `c3b-e2e`, `conc-uc36-add`, `conc-uc36-code-defaut`, `chantier-i-extensions`, `chantier-n-extensions-code`, `chantier-m-fournisseurs`, `c2-transcription-chemin-court` : leurs travaux sont **déjà intégrés** (lignes de `STATUS.md`, essais présents à la tête). Aucune branche `fin-*` de ces fonctions autre que les lots parallèles. Aucun doublon : mes essais sont neufs, aucune fonction n’est recopiée.
+
+## Interdits (« Jamais »)
+
+- Jamais la grille des droits complète, l’équipe complète (SD), les connecteurs par familles (CF), les méthodes fournies figées, les fichiers d’un autre lot FIN.
+- Jamais « vérifié (Linux) » sans un essai e2e qui joue le parcours réel et est exécuté.
+- Jamais `Expression_Besoin`. Jamais une règle métier Montluçon dans le noyau.
+- Jamais une dépendance obligatoire à un serveur, à un cloud ou à un modèle IA pour une fonction essentielle. Aucune dépendance neuve ajoutée.
+- Jamais une migration (aucune prévue ; si un défaut l’exigeait : figée, à sens unique, ajoutée à `tests/unit/migrations-frozen.test.ts`).
+- Jamais de validation officielle ni de décision métier à la place d’un humain.
+
+## Journal
+
+- 2026-11-12 — Étape 0 : fiche écrite sur le code réel ; environnement préparé (voir « Cartographie de départ »).
+
+## Résultats
+
+(à remplir étape par étape)
+
+## Demandes
+
+(à remplir)
+
+## Proposition de lignes de `docs/STATUS.md` (ORCH les écrit)
+
+(à remplir à la fin, sur preuve)
