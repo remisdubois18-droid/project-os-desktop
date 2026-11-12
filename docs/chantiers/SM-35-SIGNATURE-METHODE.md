@@ -82,6 +82,12 @@ Intégration `tests/integration/sm35-signature-methode.test.ts` : critères 1 (s
 - Étape 2 (essais) : 20 essais d’intégration + 3 d’isolement verts ; e2e `sm35-signature-methode` vert.
 - **Mutations constatées rouges puis annulées** (`git checkout`) : M1 signature fausse acceptée → 3 rouges ; M2 personne retirée acceptée → 1 rouge ; M3 `checksum` qui couvre la signature → 11 rouges ; M5 format 1 signable → 1 rouge ; M6 isolement élargi → 2 rouges ; M7 membre `signature` posé sur l’export non signé (enveloppe 2) → rouges ; M8 membre posé sur l’enveloppe 1 → 3 rouges ; M9 (e2e) signature fausse acceptée → rouge. **M4 (changer `serializePack`) est resté VERT une première fois** : mes essais d’octets comparaient `serializePack` à lui-même (tautologie). Corrigés : empreintes SHA-256 relevées avec le code de la tête `10a66ffd` (worktree) **et** avec ce lot (identiques : `4c1322fc…` enveloppe 2, `9f8166c6…` enveloppe 1), ordre des membres, texte = JSON indenté + saut de ligne ; M4 refaite : 3 rouges.
 
+## Résultats de fin (exécutés)
+
+- `npm run typecheck` : 0. `lint:boundaries` : conformes. `lint:overlaps` : « aucun chevauchement trouvé » (`check-overlaps --chantier SM-35` : chantier inconnu tant que le registre n’a pas la ligne, Demande D1).
+- **vitest complet** : 6 fichiers en échec, 1 397 réussis, 3 ignorés (1 406) ; 19 essais en échec, 15 347 réussis, 147 ignorés. Tous les échecs sont ceux connus du conteneur : `documents-one` (4), `formats-pieces` (unit 1, intégration 1), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2) ; aucun essai de ce lot ni du Studio.
+- **e2e complet** (`node scripts/build.mjs` puis `node scripts/run-e2e.mjs`, 38,8 min) : 560 réussis, 7 ignorés, 1 échec : `documents-one.spec.ts` (connu du conteneur). `sm35-signature-methode` et `sm18-fichier-v2` réussis.
+
 ## Limites (dites d’avance)
 
 Rien n’est vu par une personne ni sous Windows. Le coffre de l’essai est celui des essais (clé de test) ; le déverrouillage réel du coffre n’est pas exercé ici.
