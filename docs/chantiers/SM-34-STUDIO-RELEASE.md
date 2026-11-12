@@ -1,0 +1,109 @@
+# SM-34-STUDIO-RELEASE — Documentation, notes de version, release, recette finale (§42 à §46, §57)
+
+- **Branche** : `claude/sm-34-studio-release`, depuis la tête `10a66ffd` (D-211 ; tous les lots du Studio clos jusqu’à D-210).
+- **Identifiant de chantier** : `SM-34-STUDIO-RELEASE` (lot SM-34 de `docs/studio/STUDIO_IMPLEMENTATION_PLAN.md`, critères (1) à (8) ; `docs/studio/MISSION_STUDIO.md` §42 à §46, §57 ; ARB-E-03, ARB-R-11 de `docs/studio/phase0/ARBITRAGE.md`).
+- **UC** : aucun UC neuf. Le lot ferme le Studio (UC-07 à UC-14, UC-19, UC-20, UC-22 touchés par la documentation et la recette) sans nouvelle fonction de l’application, sauf trois petits correctifs reçus (R2, R6, SM-30 D3) et, si ARB-R-11 le permet, la visibilité d’office des méthodes de référence au format 2 dans la galerie.
+- **Décisions citées** : D-211 (lancement), D-206 (galerie, ARB-R-11), D-208 (D3 captures, D5 registre), D-210 (R2, R6, SM-30 D3, SM-29 R4), D-139 (réponses du propriétaire), D-145 (jours de travail).
+- **Dépend de** : tous les lots du Studio (clos). **Estimation** : 15 à 30 $ [H] (plan), hors essai Windows et temps du propriétaire.
+- **Rien n’est vu par une personne, rien n’est essayé sous Windows.** Tout ce qui est « vérifié » ici l’est sous Linux, dans le conteneur, par une commande exécutée et citée.
+
+## Légende
+
+**[D]** décision citée · **[V]** vérifié (lu ou exécuté, commande citée) · **[H]** hypothèse · **[P]** proposition, réversible · **[O]** point ouvert.
+
+## Inventaire de départ ([V] lu à `10a66ffd`) : §42 à §46 et §57, un par un
+
+### §42 — Documentation
+
+| Exigence | État réel | À faire |
+|---|---|---|
+| Guide : créer une méthode | `docs/guide/03-methodes-studio.md` (559 lignes, un chapitre pour tout le Studio) : sections « Créer une méthode : quatre chemins », « Créer ma méthode en sept pages ». Pas de page séparée. | Une page courte et visuelle (`docs/guide/studio/`). |
+| Ajouter une étape | Section « Frise des étapes » du chapitre 3. | Une page. |
+| Ajouter un document | Section « Documents attendus » dans `05-phases-jalons.md:113`. | Une page. |
+| Créer une règle | Section « Règles de la méthode « Si… alors… » » dans `05-phases-jalons.md:153`. | Une page. |
+| Essayer sa méthode | Section « Essayer ma méthode » du chapitre 3. | Une page. |
+| Publier | Section « Vérifier et publier » du chapitre 3. | Une page. |
+| Créer une nouvelle version | Section « Publier et versionner » du chapitre 3. | Une page. |
+| Migrer un projet | Section « Migrer un projet vers une nouvelle version » du chapitre 3. | Une page. |
+| Captures | 120 fichiers dans `docs/guide/images` ; `CAPTURES_A_RELIRE.md` ne parle que des captures R-48. Plusieurs captures du Studio montrent encore « Phases » (D-208 D3). | Liste exacte des captures à refaire par une personne (`CAPTURES_A_RELIRE.md`). |
+| Documentation technique, 9 sujets | `docs/studio/STUDIO_ARCHITECTURE.md` (108 lignes, architecture) ; ADR-0019 à ADR-0029 dans `docs/ARCHITECTURE_DECISIONS.md` (contrat, points, documents, fichier, réunions, modèle, règles, essai, assistant, contrôles, changement de version) ; `docs/CONTRACTS.md`. Aucun document ne couvre les 9 sujets de façon rangée (architecture, modèle de données, moteur de règles, versionnement, migrations, format import/export, extension future, tests, sécurité). | Un dossier `docs/studio/technique/` : neuf pages, chacune citant le code et les ADR existants (pas de règle recopiée). |
+
+### §43 — Préparation de la release
+
+| Exigence | État réel | À faire |
+|---|---|---|
+| Versionner le produit | `package.json` : `0.9.0` ; aucune étiquette git (`git tag` vide) ; historique de 170 commits. | Proposer le numéro dans les notes de version ; ne pas fixer à la place d’ORCH. |
+| Vérifier toutes les migrations | Migrations `core.0014` à `core.0017` du Studio (`src/backend/modules/core/migrations.ts:405-479`) ; essais SM-21 (`sm21-mise-a-jour`, `sm21-restauration-studio`). | Rejouer ; liste des migrations à sens unique pour les notes. |
+| Vérifier le packaging | `npm run dist:linux`, `dist:win` (scripts). Rien rejoué pour le Studio. | Essayer `dist:linux` dans le conteneur si le réseau le permet ; sinon le dire. |
+| Installation propre | Espace créé à vide par les essais d’intégration ; rien de nommé « installation propre ». | Essai neuf `tests/integration/sm34-*`. |
+| Mise à jour depuis la version précédente | Espace « avant Studio » de SM-02 (`tests/fixtures/espace-reference/`, fabriqué avant `core.0014`) ; `sm21-mise-a-jour.test.ts`. | Essai de bout en bout avec la procédure écrite ; version installée : aucune désignée (dire). |
+| Sauvegardes et restauration | `backup/index.ts`, `sm21-restauration-studio`. | Procédure écrite + essai de restauration d’une sauvegarde d’avant le Studio. |
+| Toute la suite de tests | vitest et e2e (voir « Fin »). | Exécuter en fin de lot. |
+| Notes de version | Aucun fichier. | `docs/studio/NOTES_DE_VERSION.md`. |
+
+### §44 — Retour arrière
+
+| Exigence | État réel | À faire |
+|---|---|---|
+| Copie de sécurité avant migration | Faite par `backup/index.ts` (« before-migration »), prouvée par SM-21 (2) et (4). | Citer. |
+| Version précédente | Aucune version installée désignée. | Dire ; la procédure explique quoi garder. |
+| Procédure de restauration | Aucune procédure écrite pour le Studio. | `docs/exploitation/RETOUR_ARRIERE_STUDIO.md` **essayée** dans le conteneur ; liste pas à pas Windows pour le propriétaire. |
+| Contrôle d’intégrité | `backup.inspect` (valide, motif, migrations). | Intégré à la procédure. |
+
+### §45 — Recette finale
+
+Liste exhaustive à écrire : `docs/studio/RECETTE_FINALE.md`, une ligne par entrée du §45 (fonctionnel 11, UX 4, technique 5, compatibilité 4), chacune avec preuve (essai, commande, résultat) ou « non vérifié ». Sources de preuves déjà là : SM-30 (parcours), SM-29 (finitions, performances), SM-21, SM-26, SM-23. « Utilisateur débutant / expert » : une personne non informaticienne doit le faire (SM-30, §48) → écrit tel quel.
+
+### §46 — Mise en production (cinq zéros)
+
+| Critère | État | À faire |
+|---|---|---|
+| 0 test critique en échec | Échecs connus du conteneur : `formats-matrix`, `documents-one`, `formats-pieces`, `one-wasm-*` (ENV, hors Studio). | Rejouer et classer. |
+| 0 migration non testée | `core.0014` à `core.0017` | Une ligne par migration avec son essai. |
+| 0 vulnérabilité critique connue | ARB-E-03 : relevé du 2026-11-03, 0 critique, 4 hautes ; MAJ-DEPENDANCES-SECURITE clos. | Audit complet refait, commandes citées. |
+| 0 erreur bloquante connue | — | Rapport d’audit §57. |
+| 0 perte fonctionnelle identifiée | — | Parité SM-02 (essai) citée. |
+
+### §57 — Audit final
+
+Aucun rapport rangé. À faire : `docs/studio/AUDIT_FINAL_SM34.md` (bugs, incohérences, dette, UX, sécurité, migrations, régressions, cas limites, dépendances inutiles, code mort, fonctions partielles), par une **relecture indépendante** (agent en lecture seule, hors de ma production), chaque défaut corrigé ou écrit.
+
+## Reçu de D-211, un par un
+
+| # | Reçu | État réel | Décision de départ |
+|---|---|---|---|
+| 1 | Galerie : méthodes de référence au format 2 d’office | `gallery.ts:169` : `REFERENCE_METHOD_KEYS` ne contient que les six méthodes de version 1 (`pret.etapes`… `pret.services`) ; AgilePM et SAFe (SM-36) et les `2.0.0` ne sont pas listés. ARB-R-11 : « aucune version v2 publiée dans un espace réel avant la livraison ; le format reste révisable jusqu’à SM-34 ». | **[P pour ORCH]** les montrer d’office à la livraison ; **faire** seulement si la recette du §45 est verte (la règle ARB-R-11 vise la publication, pas la visibilité dans une galerie ; une carte « pas encore dans l’espace » n’écrit rien). Voir l’étape 6. |
+| 2 | Dialogue de la bibliothèque : mention de version sur deux cartes de même nom | `LibraryDialog.tsx` à lire à l’étape 6. | À faire avec le point 1. |
+| 3 | Captures qui montrent « Phases » | `CAPTURES_A_RELIRE.md` : captures R-48 seulement. | Liste exacte (fichier, section du guide, ce qu’il faut refaire, commande de régénération). Je ne les refais pas : « à refaire par une personne ». |
+| 4 | Registre : lignes `actif` anciennes | 77 lignes contiennent « actif » ; lignes K, N, R, U, S, SD, DATA, FORMATS, CF, PIL, QA, Q, SEC, SAV, CAL-JOURS-DE-TRAVAIL listées ci-dessus. | Une ligne par ligne : fermer ou transférer (P-5), avec la décision qui la clôt ; aucune fermeture sans preuve que les fichiers sont clos. |
+| 5 | R2 : une seule fonction de chemin d’un document | `methods.ts` recopie `documents/folder.ts` (à relire). | Essai rouge, mutation, un seul responsable. |
+| 6 | R6 : instruments de relevé en double | `tests/e2e/helpers/sm29-releves.ts` et `tests/qualite/studio-performance.spec.ts`. | Une seule aide. |
+| 7 | SM-30 D3 : phrase « devient facultatif » pour un document nouveau | Fichier à retrouver. | « … est ajouté (facultatif) pour ce projet » ; essai rouge d’abord. |
+| 8 | Questions au propriétaire | `docs/QUESTIONS_PROPRIETAIRE_STUDIO.md` absent. | À écrire : thème sombre, marques et éditions, SM-22 D6, points ouverts de D-196 à D-210 qui demandent une décision métier. |
+
+## Fichiers attribués (liste FERMÉE ; tout autre fichier = Demande)
+
+- **Documentation** : `docs/**` : cette fiche, `docs/guide/studio/**` (pages neuves) et les renvois du guide, `docs/guide/CAPTURES_A_RELIRE.md`, `docs/studio/technique/**`, `docs/studio/NOTES_DE_VERSION.md`, `docs/studio/RECETTE_FINALE.md`, `docs/studio/AUDIT_FINAL_SM34.md`, `docs/studio/AUDIT_DEPENDANCES_SM34.md`, `docs/exploitation/RETOUR_ARRIERE_STUDIO.md`, `docs/QUESTIONS_PROPRIETAIRE_STUDIO.md`, `docs/chantiers/controle/REGISTRE_RESPONSABILITES.md` (lignes anciennes et ligne SM-34), `docs/STATUS.md`, `docs/studio/STUDIO_DEVELOPMENT_STATUS.md`, `docs/DECISIONS.md` (proposition pour ORCH, voir « Demandes »).
+- **Code (étroit)** : `src/core/studio/gallery.ts`, `src/renderer/features/studio/LibraryDialog.tsx`, `src/backend/modules/core/methods.ts` et `src/backend/modules/documents/folder.ts` (R2), le fichier qui porte la phrase de SM-30 D3, les aides d’essais (R6).
+- **Essais neufs** : `tests/**/sm34-*`.
+- **Jamais** : contrats (`src/core/contracts/**`), méthodes fournies (`src/core/methods/**`, figées), migrations, `Expression_Besoin`, règle propre à une organisation.
+
+## Demandes au coordinateur (ORCH)
+
+- **D1** — ligne `SM-34-STUDIO-RELEASE` au registre (je l’inscris `actif`, moment A de ce lancement) et au tableau de `docs/chantiers/README.md`.
+- **D2** — numéro de version du produit (0.9.0 aujourd’hui) : proposition dans les notes de version, non appliquée.
+- **D3** — entrée `D-212` pour ce lot : texte proposé en fin de fiche.
+
+## Règles de travail
+
+`CLAUDE.md` ; essai rouge d’abord et mutation constatée pour tout code ; `npm run typecheck` à 0 à chaque commit ; `lint:boundaries` et `lint:overlaps` propres ; apostrophe ’ ; « Étape », « Statut », « État », « exception justifiée », « fourni » / « tenue » ; aucun « (s) ». Pousser après l’étape 0 et après chaque étape.
+
+## Plan des étapes
+
+0. Fiche (ce commit). 1. Audit des dépendances (ARB-E-03). 2. Retour arrière : procédure, essai de restauration, essai installation propre et mise à jour. 3. Corrections de code reçues (R2, R6, SM-30 D3). 4. Documentation technique (9 sujets) et guide (8 pages). 5. Registre, captures à relire, questions au propriétaire. 6. Galerie (après la recette). 7. Recette §45, rapport d’audit §57, notes de version, STATUS. 8. Suites complètes, restitution.
+
+## Journal
+
+(Une ligne par étape : SHA, constats [V], rouges constatés, mutations, écarts à la fiche, preuves.)
+
+2026-11-12 — **Étape 0.** Départ `10a66ffd`, branche `claude/sm-34-studio-release`. `npm ci` fait (375 paquets), `npm run typecheck` : 0 erreur. Contrôle `check-overlaps --chantier SM-34-STUDIO-RELEASE` : « Chantier inconnu » (aucune ligne au registre : D1). Historique git tronqué à 170 commits et sans étiquette : aucune « version installée d’avant le Studio » n’existe comme code à reconstruire ; l’espace « avant Studio » est l’archive de SM-02, fabriquée par le code d’avant `core.0014`.
