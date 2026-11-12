@@ -115,12 +115,12 @@ export function split(bytes: Buffer): { header: Record<string, any>; bodyText: s
  * Resigne un en-tête avec le sceau d'un poste simulé (clé lue dans son coffre mémoire). `header` perd son ancien membre
  * `signature`. Sert aux fichiers forgés des essais : le jugement, lui, reste le vrai.
  */
-export function resign(header: Record<string, any>, station: SignStation): Record<string, any> {
+export function resign(header: Record<string, any>, station: SignStation, domain?: string): Record<string, any> {
   const r = readOwnSigner(station.vault.inner);
   if (r.state !== 'ready') throw new Error('Ce poste simulé n’a pas encore de sceau (createSigner).');
   const { signature: _drop, ...rest } = header;
   void _drop;
-  const sig = sign(null, Buffer.from(signedMessage(rest), 'utf8'), r.signer.privateKey);
+  const sig = sign(null, Buffer.from(signedMessage(rest, domain), 'utf8'), r.signer.privateKey);
   return { ...rest, signature: { v: PROJECT_SIGNATURE_VERSION, alg: PROJECT_SIGNATURE_ALGORITHM, publicKey: r.signer.publicKeyDer.toString('base64'), signature: sig.toString('base64') } };
 }
 

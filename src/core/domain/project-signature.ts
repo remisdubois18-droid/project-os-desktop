@@ -20,11 +20,11 @@ function hasForbiddenKey(value: unknown, depth = 0): boolean {
  * seule définition, partagée par la fabrication et la vérification. Le lecteur la recalcule toujours à partir de l'en-tête déjà
  * jugé. Lève si une clé interdite est présente à une profondeur quelconque.
  */
-export function signedMessage(header: object): string {
+export function signedMessage(header: object, domain: string = PROJECT_SIGNATURE_DOMAIN): string {
   if (hasForbiddenKey(header)) throw new Error('En-tête non signable.');
   const { signature: _omitted, ...rest } = header as Record<string, unknown>;
   void _omitted;
-  return `${PROJECT_SIGNATURE_DOMAIN}${canonicalJson(rest)}`;
+  return `${domain}${canonicalJson(rest)}`;
 }
 
 /** Membre `signature` bien formé, ou `null` (absent, ou mal formé : forme, longueurs, base64 non canonique, algorithme, champ en plus). */

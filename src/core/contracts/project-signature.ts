@@ -8,6 +8,8 @@ import { z } from 'zod';
 
 /** Étiquette de domaine placée devant le message signé : une signature de cette sorte ne vaut dans aucun autre usage. */
 export const PROJECT_SIGNATURE_DOMAIN = 'project-os/project-file-signature/v1\n';
+/** Domaine propre au fichier de méthode (SM-35, intégration g42) : une signature d'en-tête de projet ne vaut jamais pour un fichier de méthode. */
+export const METHOD_PACK_SIGNATURE_DOMAIN = 'project-os/method-pack-signature/v1\n';
 export const PROJECT_SIGNATURE_ALGORITHM = 'ed25519';
 export const PROJECT_SIGNATURE_VERSION = 1;
 /** Octets d'une clé publique Ed25519 en forme SPKI DER, et d'une signature Ed25519. */

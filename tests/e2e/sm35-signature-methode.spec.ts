@@ -9,7 +9,7 @@ import { generateKeyPairSync, createHash, sign } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { PROJECT_SIGNATURE_ALGORITHM, PROJECT_SIGNATURE_VERSION } from '../../src/core/contracts/project-signature';
+import { PROJECT_SIGNATURE_ALGORITHM, PROJECT_SIGNATURE_VERSION, METHOD_PACK_SIGNATURE_DOMAIN } from '../../src/core/contracts/project-signature';
 import { signedMessage } from '../../src/core/domain/project-signature';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { checksumOf } from '../../src/backend/util/hash';
@@ -91,7 +91,7 @@ test('fichier de méthode signé : export par la fenêtre, signataire montré, n
   const base = buildPack({ ...def, key: 'user.atelier_autre', name: 'Atelier de l’autre poste' } as unknown as MethodDefinition, META, checksumOf);
   const texte = JSON.parse(serializePack(base)) as Record<string, unknown>;
   const der = autre.publicKey.export({ format: 'der', type: 'spki' });
-  const membre = { v: PROJECT_SIGNATURE_VERSION, alg: PROJECT_SIGNATURE_ALGORITHM, publicKey: der.toString('base64'), signature: sign(null, Buffer.from(signedMessage(texte), 'utf8'), autre.privateKey).toString('base64') };
+  const membre = { v: PROJECT_SIGNATURE_VERSION, alg: PROJECT_SIGNATURE_ALGORITHM, publicKey: der.toString('base64'), signature: sign(null, Buffer.from(signedMessage(texte, METHOD_PACK_SIGNATURE_DOMAIN), 'utf8'), autre.privateKey).toString('base64') };
   const inconnu = join(s.root, 'inconnu.json');
   writeFileSync(inconnu, `${JSON.stringify({ ...texte, signature: membre }, null, 2)}\n`);
   await lire(inconnu);
