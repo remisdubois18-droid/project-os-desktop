@@ -18,3 +18,21 @@
 
 | N° | Reproduit ? | Essai | Commit | Mutation |
 |---|---|---|---|---|
+| 1 | Non reproduit comme défaut : le correctif `isText` (AUD-13) existe ; c’est l’**essai** qui manquait. | `aud-2-noms-invisibles` « AUD-13 : … textes du contenu » : 7 textes (nom d’étiquette, titre, type et case de modèle de carte, titre de carte, titre et case de liste d’une carte) × 7 chaînes invisibles, `VALIDATION` attendu | `8faefc0` (livré avec la fiche d’étape 0, par erreur de regroupement) | `!isBlankText(v)` retiré de `isText` : rouge (« nom d’étiquette ») ; remis |
+| 2 | Non reproduit comme défaut : essai manquant. | `aud-2-mots` : singulier « (elle reste dans l’historique) » ajouté au cas à 1 valeur ; nouveau cas à 2 valeurs (constructible : deuxième élément avec description) « elles restent » | `0a5ecec` | branche d’accord inversée : les deux essais rouges ; remise |
+| 3 | Reproduit : `handlers.ts:251` apostrophe droite. | `sync-references-portees` ligne 351 mise au texte exact avec ’ (`toMatchObject`, message exact) : rouge | essai rouge `dd5f3a6`, correctif `8661499` | texte d’origine rétabli : rouge (constaté sur la tête sans correctif) |
+| 4 / 7 | **Pas corrigé : Demande 1.** Les colonnes laissent passer les doublons **exacts** par un choix ratifié (« choix 6 i », `d1b-colonnes-api` : « les doublons sont permis »). La règle existante qui plie casse et accents est celle des **étiquettes** (`validateLabelName`, D2A) : objet voisin, mais refuser « doublon » après « Doublon » tout en acceptant « Doublon » deux fois serait incohérent. | — | — | — |
+| 5 | Reproduit pour les dates atteignables par l’API (`workcal.setTeam`) : « hors 2000-01-01 à 2999-12-31 : 1999-12-31 » et « L’ancre du rythme doit être un lundi : 2026-05-05 » (dates ISO). `Rythme donné deux fois : weekdays ou weeks` n’est **pas atteignable** par l’API (le service construit l’entrée lui-même) : laissé. « invalide : <saisie> » laissé (la saisie n’est pas une date). | `aud-2-mots` « AUD-10 (suite) » : rouge | `workdays.ts` : `formatDateFr` (essai rouge `35b4235`, correctif `dbd9aa1`), « hors 2000 à 2999 » | rouge avant correctif (constaté), vert après ; cal-* 755 essais verts |
+| 6 | Reproduit : « conforme(s) », « élément(s) pour N attendu(s) » (`phases.ts`). | `tests/unit/v2-2-controles-passage.test.ts` ; `sm08-integration`, `sm08-confidentialite` et `sm14-confidentialite` mis au **texte exact** (`toEqual` gardés ; singulier et pluriel essayés) | (essai rouge `af3db05`, correctif `1845447`) `phases.ts` : accord (« 1 sur 1 conforme », « 2 sur 3 conformes », « 1 élément pour 1 attendu », « 2 éléments pour 2 attendus ») ; `isItemCheckDetail` reconnaît nouvelles **et** anciennes formes (décisions de jalon déjà enregistrées) ; référence du moteur régénérée (18 fichiers, **seules les phrases `detail` changent**, ligne `ECARTS.md` par fichier) | correctif retiré : 6 échecs ; remis |
+
+**Passe de lecture** (domaine, mêmes méthodes) : « (s) » en chaîne de texte, apostrophes droites dans les textes visibles, « Phase »/« dérogation » à l’écran : aucun autre cas (restes : commentaires de code et descriptions techniques de migrations, non visibles).
+
+## Demandes (hors de mes fichiers, ou décision métier)
+
+1. **Colonnes de même nom à la casse ou aux accents près** (éléments 4 et 7) : décision propriétaire (le « choix 6 i » ratifié permet les doublons ; les étiquettes, elles, les refusent). Correctif prêt à écrire si le propriétaire tranche : `validateColumnLabel` comparée par `foldText` dans `board.createColumn`/`updateColumn` (et cas des postes qui créent la même colonne en même temps, déjà prévu « permis » pour le rejeu).
+2. **Documents à reprendre par ORCH** (je n’y touche pas) : `docs/chantiers/COLLAB-S3-REFERENCES.md:16` cite encore « l'a en entier » avec l’apostrophe droite ; la fiche `docs/chantiers/AUD-2-PROJETS.md` (Demandes 2, 4, 6, 7 traitées ici) ; les décisions de jalon enregistrées avant ce lot gardent leur ancien texte « (s) » (reconnu, non réécrit : aucune migration).
+3. `src/renderer/features/projects/copy-text.ts:15` : le commentaire cite « élément(s) » (la fonction, elle, accorde bien) : sans effet à l’écran.
+
+## Limites
+
+- Rien n’a été vu par une personne, rien essayé sous Windows ; tout est exécuté sous Linux (conteneur).
