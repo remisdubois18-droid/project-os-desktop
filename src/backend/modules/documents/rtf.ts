@@ -13,6 +13,7 @@ import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { writeFileAtomic } from '../../util/files';
 import type { DocumentFormatAdapter } from './adapters';
 import { packageRemarks, readCapacityError, READ_TOOL_MAX_BYTES } from './package';
+import { plural } from '../../../core/domain/text';
 
 const WRITE_FAILURE = 'Écriture du document impossible';
 
@@ -56,7 +57,7 @@ export const rtfAdapter: DocumentFormatAdapter = {
     const identifying = rtfIdentifying(p);
     const remarks = packageRemarks(p.activeContent, identifying, p.images.length);
     const messages = problems.map((x) => x.message);
-    if (p.brokenRows.length) messages.push(`${p.brokenRows.length} ligne(s) de tableau mal délimitée(s) (groupes RTF fermés avant la fin de la ligne) : une liste n’y est jamais répétée.`);
+    if (p.brokenRows.length) messages.push(`${plural(p.brokenRows.length, 'ligne de tableau mal délimitée', 'lignes de tableau mal délimitées')} (groupes RTF fermés avant la fin de la ligne) : une liste n’y est jamais répétée.`);
     return { slots, problems: messages, notices: remarks.map((r) => r.message), remarks, identifying, activeContent: p.activeContent, unreadable: [], review: reviewOf(p) };
   },
 

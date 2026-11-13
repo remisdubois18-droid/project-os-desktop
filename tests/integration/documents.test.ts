@@ -61,7 +61,7 @@ describe('modèles (UC-23, UC-24)', () => {
     writeFileSync(templatePath, 'modifié');
     expect(sha256(readFileSync(v.absolutePath))).toBe(v.sha256);
     const hist = await app.call('history.list', { entityId: t.id });
-    expect(hist[0]).toMatchObject({ action: 'documents.template_imported', data: expect.objectContaining({ summary: expect.stringContaining('8 emplacement(s)') }) });
+    expect(hist[0]).toMatchObject({ action: 'documents.template_imported', data: expect.objectContaining({ summary: expect.stringContaining('8 emplacements') }) });
   });
 
   it('aucune métadonnée à retirer : la copie conservée est identique au fichier choisi, octet pour octet (dates des parties comprises)', async () => {
@@ -198,7 +198,7 @@ describe('modèles (UC-23, UC-24)', () => {
     const draft = t2.versions[1]!;
     await expect(app.call('documents.publishTemplateVersion', { versionId: draft.id })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('3 problème(s) de correspondance avec la méthode test.documents 1.1.0'),
+      message: expect.stringContaining('3 problèmes de correspondance avec la méthode test.documents 1.1.0'),
     });
     // Correction humaine en appliquant les suggestions, puis retrait du champ supprimé du modèle… ici : relié au nom du projet.
     const fixed = draft.bindings.map((b) =>
@@ -243,7 +243,7 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     expect(() => s.db.run('DELETE FROM document_versions WHERE id = ?', g.version.id)).toThrow(/IMMUTABLE/);
     const hist = await app.call('history.list', { entityId: doc.item.id });
     expect(hist.map((h) => h.action)).toEqual(['documents.generated', 'created']);
-    expect((hist[0]!.data as { summary: string }).summary).toContain('2 valeur(s) absente(s) signalée(s)');
+    expect((hist[0]!.data as { summary: string }).summary).toContain('2 valeurs absentes signalées');
 
     // UC-26 : ouverture de la copie de travail ; modification hors application (éditeur) détectée par empreinte.
     const open = await app.call('documents.pathToOpen', { documentId: doc.item.id });
