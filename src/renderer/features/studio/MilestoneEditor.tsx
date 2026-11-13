@@ -214,11 +214,11 @@ function CheckEditor({
       <p className="muted small">
         {check.kind === 'project'
           ? 'Condition sur les champs de la fiche du projet ; ses messages d’explication sont montrés quand elle n’est pas remplie.'
-          : `${check.kind === 'all_items' ? 'Chaque élément concerné doit remplir la condition' : 'Seuls les éléments qui remplissent la condition comptent'} ; « Catégorie d’état » vaut l’avancement de l’élément (à faire, en cours, terminé, annulé). Les messages d’explication des conditions ne sont pas montrés : seul le texte affiché du prérequis l’est, avec les éléments en cause.`}
+          : `${check.kind === 'all_items' ? 'Chaque élément concerné doit remplir la condition' : 'Seuls les éléments qui remplissent la condition comptent'} ; « Catégorie de statut » vaut l’avancement de l’élément (à faire, en cours, terminé, annulé). Les messages d’explication des conditions ne sont pas montrés : seul le texte affiché du prérequis l’est, avec les éléments en cause.`}
       </p>
       {check.kind !== 'project' && hasRealCategoryField(def, check.typeKeys) && (
         <p className="small studio-expr-warning">
-          Un type concerné a un champ nommé « category » : il remplace « Catégorie d’état » quand il est renseigné. Préférez une condition sur le statut.
+          Un type concerné a un champ nommé « category » : il remplace « Catégorie de statut » quand il est renseigné. Préférez une condition sur le statut.
         </p>
       )}
       {conditions === undefined ? (

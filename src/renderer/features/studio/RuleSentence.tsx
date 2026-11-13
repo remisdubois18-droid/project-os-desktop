@@ -127,7 +127,7 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
         </p>
       )}
       <label className="studio-inline-label">
-        Nom <input aria-label={`Nom ${suffix}`} value={rule.label ?? ''} maxLength={200} onChange={(e) => patch({ label: e.target.value })} />
+        Nom <input aria-label={`Nom ${suffix}`} value={rule.label ?? ''} maxLength={120} onChange={(e) => patch({ label: e.target.value })} />
       </label>
 
       {flat ? (

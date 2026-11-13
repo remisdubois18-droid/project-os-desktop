@@ -11,7 +11,7 @@ import { tabUntilFocused } from './helpers/keyboard';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
-async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { depliages?: boolean } = {}) {
+async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { depliages?: boolean; pret?: RegExp } = {}) {
   const s = sandbox();
   const { app, page } = await launch(s, options);
   await page.getByLabel('Nom de l’espace').fill('Frise');
@@ -19,6 +19,12 @@ async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { d
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Frise');
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  if (options.pret) {
+    await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: options.pret }).last().click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
+  }
   // SM-12 : le tableau de toutes les versions est sous « Plus d’options » ; lancé avec `depliages: false`, on l'ouvre d'abord.
   await ouvrirToutesLesVersions(page);
   await page.getByRole('button', { name: copie }).last().click();
@@ -123,6 +129,22 @@ test('retrait confirmé avec la liste des citations, focus rendu, annulation du 
   await expect(frise(page).getByRole('button', { name: /^1\. Réalisation/ })).toBeFocused();
   await activer(page, 'Annuler le retrait');
   expect((await ordre(page)).map((t) => t.replace(/^\d+\.\s*/, ''))).toEqual(avant.map((t) => t.replace(/^\d+\.\s*/, '')));
+  await app.close();
+});
+
+test('V2-1 — retrait d’une étape qui porte des documents et une réunion attendus : la fenêtre les liste', async () => {
+  const { app, page } = await ouvrirBrouillon(/^Copier « Étapes contrôlées[^»]*» v2\.0\.0/, 'Atelier documents attendus', { pret: /^Ajouter à l’espace « Étapes contrôlées/ });
+  await tabUntilFocused(page, frise(page).getByRole('button', { name: /^1\. Lancement/ }), 120);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 2, name: 'Lancement' })).toBeFocused();
+  await page.getByRole('button', { name: 'Retirer l’étape…', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Retirer l’étape « Lancement » ?');
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Document attendu : Lettre de mission' })).toHaveCount(1);
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Document attendu : Dossier de justification' })).toHaveCount(1);
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Réunion attendue : Comité de lancement' })).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await app.close();
 });
 

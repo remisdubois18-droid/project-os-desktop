@@ -276,7 +276,7 @@ function frenchMessage(issue: { code: string; message: string; expected?: unknow
     case 'unrecognized_keys':
       return `Propriété inconnue : ${Array.isArray(issue.keys) ? issue.keys.join(', ') : ''} (faute de frappe ?).`;
     case 'invalid_key':
-      return 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.';
+      return 'Nom court invalide : minuscules, chiffres et « _ », commençant par une lettre.';
     default:
       return /^(Invalid|Too|Unrecognized|Expected)/.test(issue.message) ? 'Valeur invalide.' : issue.message;
   }
@@ -302,7 +302,7 @@ export function starterBlockIssues(def: MethodDefinition): Issue[] {
   const pairs = new Set<string>();
   parsed.data.items.forEach((item, i) => {
     const path = `${PATH}.items[${i}]`;
-    if (keys.has(item.key)) issues.push({ path: `${path}.key`, message: `Clé d’élément de départ en double : ${item.key}.` });
+    if (keys.has(item.key)) issues.push({ path: `${path}.key`, message: `Nom court d’élément de départ en double : ${item.key}.` });
     keys.add(item.key);
     const pair = `${item.typeKey}\u0000${item.title.trim().toLowerCase()}`;
     if (pairs.has(pair)) issues.push({ path: `${path}.title`, message: `Élément de départ en double : « ${item.title} » (même type, même titre).` });

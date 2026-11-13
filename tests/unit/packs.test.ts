@@ -164,7 +164,7 @@ describe('format project-os/element-pack', () => {
     const cmp = compareContents(a, b);
     expect(cmp.added).toEqual(['formulaire « Tâche »']);
     expect(cmp.removed).toEqual(['référence au modèle « Compte rendu »']);
-    expect(cmp.changed).toEqual(['statuts « Suivi » : états ajoutés : Abandonné']);
+    expect(cmp.changed).toEqual(['statuts « Suivi » : statuts ajoutés : Abandonné']);
   });
 });
 
@@ -408,7 +408,7 @@ describe('relance 1 : nature des champs et workflows partagés (M2-G-2, M2-G-5)'
     const t2 = transitionId(el.workflow.transitions![1]!);
     const r = completeWorkflow(def, 'commun', el, { states: [], transitions: [t2] });
     expect(r.issues).toEqual([]);
-    expect(r.notes.join(' ')).toMatch(/n’auraient pas la même clé dans tous les types/);
+    expect(r.notes.join(' ')).toMatch(/n’auraient pas le même nom court dans tous les types/);
     expect(r.definition!.workflows[0]!.transitions).toHaveLength(1);
     // Mêmes clés dans les deux types (aucun conflit) : la transition est ajoutée, les champs apportés aux deux types.
     const clean: MethodDefinition = { ...def, objectTypes: def.objectTypes.map((t) => ({ ...t, fields: [] })) };
@@ -558,7 +558,7 @@ describe('relance 2 : compléter un workflow, accord sur le plan définitif (R1-
     }
     // Ici : les deux transitions sont refusées (la seconde lors de la revérification du plan définitif).
     expect(added).toEqual([]);
-    expect(r.notes.filter((n) => n.includes('n’auraient pas la même clé'))).toHaveLength(2);
+    expect(r.notes.filter((n) => n.includes('n’auraient pas le même nom court'))).toHaveLength(2);
     expect(r.definition!.objectTypes.map((t) => t.fields.length)).toEqual([2, 1]); // aucune copie inutile
   });
 });
@@ -593,7 +593,7 @@ describe('relance 2 : clés gardées telles quelles, pseudo-champ category (R1-G
     expect(r.notes.join(' ')).toMatch(/champ « category » qui changerait son sens/);
     const fresh: MethodDefinition = { ...def, workflows: [], objectTypes: [typeWith([{ key: 'category', label: 'Catégorie', type: 'text' }])] };
     const n = insertWorkflow(fresh, el, { label: 'W', typeKey: 'cible' });
-    expect(n.notes.join(' ')).toMatch(/Attention : des conditions testent la catégorie de l’état/);
+    expect(n.notes.join(' ')).toMatch(/Attention : des conditions testent la catégorie du statut/);
   });
 });
 
