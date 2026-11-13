@@ -87,6 +87,42 @@ function straightApostrophes(dirs: string[]): string[] {
   return hits;
 }
 
+/**
+ * Clé technique entre parenthèses au bout d’un message (« … Debian 13 amd64. (PLATFORM_UNSUPPORTED) », « (PROTOCOL_INVALID) ») :
+ * la clé voyage à part (`details.reason`, `code` de l’état), jamais dans la phrase lue par la personne. Seuls comptent les textes
+ * entre guillemets (hors commentaires) ; les codes système d’un échec réseau (« injoignable (ECONNREFUSED) ») sont un diagnostic voulu.
+ */
+function technicalKeys(dirs: string[], withCode = false): string[] {
+  const hits: string[] = [];
+  for (const d of dirs) {
+    for (const file of walk(join(ROOT, d))) {
+      readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+        const t = line.trim();
+        if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+        for (const m of line.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`([^`\n]*)`/g)) {
+          const text = m[1] ?? m[2] ?? m[3] ?? '';
+          if ((withCode ? /(?<=\s)\(\$\{code\}\)/ : /(?<=[\s.])\([A-Z][A-Z0-9]*_[A-Z0-9_]+\)/).test(text)) hits.push(`${file.slice(ROOT.length + 1)}:${i + 1} ${text.slice(0, 90)}`);
+        }
+      });
+    }
+  }
+  return hits;
+}
+
+describe('AUD-4 — aucune clé technique dans les messages', () => {
+  it('imports, connecteurs et réunions : pas de « (CODE_TECHNIQUE) » dans une phrase affichée', () => {
+    expect(
+      technicalKeys([
+        'src/core/imports', 'src/backend/modules/imports', 'src/renderer/features/imports',
+        'src/core/connectors', 'src/backend/modules/connectors', 'src/renderer/features/connectors',
+        'src/core/meetings', 'src/backend/modules/meetings', 'src/renderer/features/meetings',
+      ]),
+    ).toEqual([]);
+    // Codes d’échec réseau des connecteurs de messagerie (« injoignable (ECONNREFUSED) ») : diagnostic voulu, hors de ce balayage.
+    expect(technicalKeys(['src/core/imports', 'src/backend/modules/imports', 'src/renderer/features/imports'], true)).toEqual([]);
+  });
+});
+
 describe('AUD-4 — apostrophe typographique dans les messages', () => {
   it('imports, connecteurs et réunions : aucune apostrophe droite dans un message', () => {
     expect(
