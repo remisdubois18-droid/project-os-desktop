@@ -22,6 +22,7 @@ import { GUARD_FORBIDDEN_KEYS } from '../domain/input-guard';
 import { DRAFT_RESERVED_FIELD_KEYS } from '../domain/method-validation';
 import { slugify, stripAccents } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
+import { methodElementIds, newMethodElementId } from './ids';
 import { MODULE_DASHBOARD_CARDS, moduleCardsFor } from '../domain/dashboard';
 
 /**
@@ -260,7 +261,31 @@ export function duplicateStep(def: MethodDefinition, key: string, usedKeys: read
   if (!source) return def;
   const label = `${source.label} (copie)`.slice(0, STEP_LABEL_MAX);
   const copy: PhaseDef = { ...structuredClone(source), key: uniqueStepKey(source.key, def.phases, usedKeys), label };
+  renewElementIds(copy, methodElementIds(def));
   return { ...def, phases: [...def.phases.slice(0, index + 1), copy, ...def.phases.slice(index + 1)] };
+}
+
+/**
+ * Identifiants des points et du jalon de sortie d'une étape copiée : neufs (uniques dans toute la méthode, ADR-0019) ; un identifiant
+ * absent le reste. Modifie la copie sur place.
+ */
+function renewElementIds(phase: PhaseDef, taken: readonly string[]): void {
+  const used = new Set(taken);
+  const renew = (node: { id?: string; checks?: { id?: string }[] } | undefined): void => {
+    if (!node) return;
+    if (node.id !== undefined) {
+      node.id = newMethodElementId('point', used);
+      used.add(node.id);
+    }
+    for (const c of node.checks ?? []) {
+      if (c.id === undefined) continue;
+      c.id = newMethodElementId('check', used);
+      used.add(c.id);
+    }
+  };
+  const p = phase as PhaseDef & { exit?: { id?: string; checks?: { id?: string }[] }; points?: { id?: string; checks?: { id?: string }[] }[] };
+  renew(p.exit);
+  for (const point of p.points ?? []) renew(point);
 }
 
 /** Étape retirée, avec sa place : de quoi la remettre (« Annuler le retrait »). */
@@ -352,6 +377,10 @@ export interface StepCitations {
   starterItems: string[];
   /** Mentions de la clé dans les autres blocs de modules (`phase`, `phaseKey`, `phases`). */
   moduleRefs: number;
+  /** Libellés des documents attendus rattachés à l'étape (format 2) ; absent quand il n'y en a aucun. */
+  documents?: string[];
+  /** Libellés des réunions attendues rattachées à l'étape (format 2) ; absent quand il n'y en a aucune. */
+  meetings?: string[];
 }
 
 function countKeyRefs(node: unknown, key: string): number {
@@ -371,10 +400,14 @@ export function stepCitations(def: MethodDefinition, key: string): StepCitations
   const starter = def.modules?.[STARTER_MODULE_ID];
   const items = starter && typeof starter === 'object' && Array.isArray((starter as { items?: unknown }).items) ? ((starter as { items: unknown[] }).items) : [];
   const others = Object.fromEntries(Object.entries(def.modules ?? {}).filter(([id]) => id !== STARTER_MODULE_ID));
+  const documents = (def.deliverables ?? []).filter((d) => d.phase === key).map((d) => d.label);
+  const meetings = (def.expectedMeetings ?? []).filter((m) => m.phase === key).map((m) => m.label);
   return {
     exitPoints: step?.exit ? [step.exit.label ?? 'Passage à l’étape suivante'] : [],
     expectedTypes: (step?.deliverableTypes ?? []).map((k) => ({ key: k, label: def.objectTypes.find((t) => t.key === k)?.label ?? UNKNOWN_TYPE_LABEL })),
     starterItems: items.flatMap((i) => (i && typeof i === 'object' && (i as { phase?: unknown }).phase === key && typeof (i as { title?: unknown }).title === 'string' ? [(i as { title: string }).title] : [])),
     moduleRefs: countKeyRefs(others, key),
+    ...(documents.length > 0 ? { documents } : {}),
+    ...(meetings.length > 0 ? { meetings } : {}),
   };
 }

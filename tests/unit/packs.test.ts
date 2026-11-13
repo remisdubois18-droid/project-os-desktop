@@ -201,7 +201,7 @@ describe('insertion dans un brouillon (sans effacer ni imposer)', () => {
     expect(action.form!.sections.map((s) => s.label)).toEqual(['Informations générales', 'Pilotage', 'Coûts']);
     const couts = action.form!.sections[2]!;
     expect(couts).toMatchObject({ description: 'Estimation', collapsed: true });
-    expect(r.notes.join('\n')).toMatch(/Responsable reste\(nt\) dans sa section actuelle/);
+    expect(r.notes.join('\n')).toMatch(/Responsable reste dans sa section actuelle/);
     expect(r.notes.join('\n')).toMatch(/Champ « Livrable lié » non inséré/);
     expect(r.notes.join('\n')).toMatch(/Champs à renseigner pour les calculs : Charge, Taux/);
     expect(validateMethodDefinition(r.definition!).issues).toEqual([]);

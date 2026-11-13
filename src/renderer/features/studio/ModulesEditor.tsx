@@ -33,6 +33,7 @@ import {
   withOptional,
   type EditableModule,
 } from '../../../core/studio/module-blocks';
+import { plural } from '../../components/text';
 import { Badge, Button } from '../../components/ui';
 import { fid } from './paths';
 import { StarterItemsEditor } from './StarterItemsEditor';
@@ -101,7 +102,7 @@ function ModuleIssues({ issues, onNavigate }: { issues: Issue[]; onNavigate: (pa
   if (issues.length === 0) return <p className="studio-ok small">Configuration valide.</p>;
   return (
     <div className="banner banner-error" role="alert">
-      <strong>{issues.length} problème(s) de configuration :</strong>
+      <strong>{plural(issues.length, 'problème de configuration', 'problèmes de configuration')} :</strong>
       <ul className="studio-issues">
         {issues.map((i, n) => (
           <li key={n}>

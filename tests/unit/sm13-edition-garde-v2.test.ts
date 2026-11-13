@@ -117,9 +117,12 @@ describe('SM-13 : TÉMOINS — les fonctions pures d’édition ne perdent aucun
     expect(membresV2(dupliquee)).toEqual(membresV2(d));
     expect(dupliquee.phases).toHaveLength(3);
     const copie = dupliquee.phases.find((p: Json) => p.key !== 'cadrage' && p.key !== 'realisation') as Json;
-    // La copie porte les mêmes membres v2 (identifiants compris : le doublon est signalé bloquant à la vérification, fiche « Limites »).
+    // La copie porte les mêmes membres v2, à un détail près : ses identifiants sont neufs (AUD-1 ; jamais un doublon, que la publication
+    // refuse sans que la personne puisse le corriger). Tout le reste des points est identique.
     expect(copie.color).toBe('blue');
-    expect(copie.points).toEqual(d.phases[0].points);
+    const sansId = (pts: Json[]) => pts.map(({ id: _id, ...reste }: Json) => reste);
+    expect(sansId(copie.points)).toEqual(sansId(d.phases[0].points));
+    expect(copie.points.map((p: Json) => p.id)).not.toEqual(d.phases[0].points.map((p: Json) => p.id));
   });
 
   it('retirer puis rétablir une étape', () => {

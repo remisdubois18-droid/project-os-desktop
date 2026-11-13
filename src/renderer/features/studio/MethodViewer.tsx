@@ -290,7 +290,7 @@ export function MethodViewer({ record }: { record: MethodVersionRecord }) {
       )}
       {record.definition.description && <p>{record.definition.description}</p>}
       <details className="studio-details">
-        <summary>Simulation : {report.warnings === 0 ? 'aucune alerte' : `${report.warnings} alerte(s)`}</summary>
+        <summary>Simulation : {report.warnings === 0 ? 'aucune alerte' : plural(report.warnings, 'alerte', 'alertes')}</summary>
         <FindingsList findings={report.findings} />
       </details>
       <MethodDefinitionView def={record.definition} />

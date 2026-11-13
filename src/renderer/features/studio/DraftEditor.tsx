@@ -823,13 +823,19 @@ export function DraftEditor({
           }
         >
           <p>{citationsSentence(removingCitations)}</p>
-          {removingCitations.exitPoints.length + removingCitations.expectedTypes.length + removingCitations.starterItems.length > 0 && (
+          {removingCitations.exitPoints.length + removingCitations.expectedTypes.length + removingCitations.starterItems.length + (removingCitations.documents?.length ?? 0) + (removingCitations.meetings?.length ?? 0) > 0 && (
             <ul>
               {removingCitations.exitPoints.map((x, i) => (
                 <li key={`p${i}`}>Point de validation : {x}</li>
               ))}
               {removingCitations.expectedTypes.map((t) => (
                 <li key={`t${t.key}`}>Éléments attendus : {t.label}</li>
+              ))}
+              {(removingCitations.documents ?? []).map((x, i) => (
+                <li key={`dc${i}`}>Document attendu : {x}</li>
+              ))}
+              {(removingCitations.meetings ?? []).map((x, i) => (
+                <li key={`rn${i}`}>Réunion attendue : {x}</li>
               ))}
               {removingCitations.starterItems.map((x, i) => (
                 <li key={`d${i}`}>Élément de départ : {x}</li>

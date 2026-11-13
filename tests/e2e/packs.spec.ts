@@ -175,7 +175,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await expect(page.getByLabel('Type d’élément qui le reçoit')).toHaveValue('action');
   const plan = page.getByRole('list', { name: 'Ce que fera l’insertion' });
   await expect(plan).toContainText('Champs ajoutés à « Action » : Responsable (responsable), Charge (charge), Taux (taux), Coût (cout).');
-  await expect(plan).toContainText('Section « Coûts » ajoutée (3 champ(s)).');
+  await expect(plan).toContainText('Section « Coûts » ajoutée (3 champs).');
   await shot(page, 'packs-03-insertion-formulaire');
   await page.getByRole('button', { name: 'Insérer le formulaire dans le brouillon' }).click();
   // La copie est librement modifiable : la section « Pilotage » est renommée.
