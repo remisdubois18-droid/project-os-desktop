@@ -26,7 +26,7 @@ export interface MeetingPatch {
 }
 type Refusal = { refused: string };
 
-const LABEL_MAX = 200;
+const LABEL_MAX = 120;
 const spaced = (n: number): string => n.toLocaleString('fr-FR').replace(/[  ]/g, ' ');
 
 /** Réunions attendues d'une étape (`null` : fin du projet), dans l'ordre de la méthode. */

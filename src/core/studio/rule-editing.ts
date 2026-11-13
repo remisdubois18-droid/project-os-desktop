@@ -18,7 +18,7 @@ export type { ConditionalRule, MethodRuleCondition, ObligationEffect, Obligation
 export type Refusal = { refused: string };
 export type RuleTargetKind = 'deliverable' | 'meeting' | 'projectField' | 'point';
 
-const LABEL_MAX = 200;
+const LABEL_MAX = 120;
 const spaced = (n: number): string => n.toLocaleString('fr-FR').replace(/[  ]/g, ' ');
 
 export const EFFECT_LABELS: Record<ObligationEffectKind, string> = {

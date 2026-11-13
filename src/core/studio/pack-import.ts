@@ -39,7 +39,7 @@ export function classifyCollision(file: { key: string; name: string; version: st
       return {
         install: 'conflict',
         collision: 'none',
-        message: `Un brouillon ${key} ${version} existe dans cet espace : il n’est pas remplacé. Importez sous une autre clé, ou supprimez ou renumérotez le brouillon.`,
+        message: `Un brouillon ${key} ${version} existe dans cet espace : il n’est pas remplacé. Importez sous une autre clé, ou archivez ou renumérotez le brouillon.`,
       };
     }
     if (same.checksum === file.checksum) {

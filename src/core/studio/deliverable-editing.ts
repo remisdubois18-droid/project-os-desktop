@@ -25,7 +25,7 @@ export interface DeliverablePatch {
 type Refusal = { refused: string };
 
 const spaced = (n: number): string => n.toLocaleString('fr-FR').replace(/[  ]/g, ' ');
-const LABEL_MAX = 200;
+const LABEL_MAX = 120;
 
 /** Sortes d'élément qui portent un document : celles qui ont le trait « document » ou « livrable », sinon toutes. */
 export function documentTypes(def: MethodDefinition): ObjectTypeDef[] {

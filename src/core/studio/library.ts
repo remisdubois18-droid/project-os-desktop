@@ -32,7 +32,9 @@ export function matchesLibrary(def: MethodDefinition): boolean {
  * (Q-STU-1 : la marque ne passe ni dans le nom ni dans la clé d'une copie). Partagé par le noyau et l'écran.
  */
 export function copyName(name: string): string {
-  return `${name.replace(/\s*\(inspirée d[^)]*\)\s*$/, '')} (copie)`;
+  const suffix = ' (copie)';
+  // Le nom d'une méthode compte 120 signes au plus (contrat) : la base est rognée pour que le mot « (copie) » tienne toujours.
+  return `${name.replace(/\s*\(inspirée d[^)]*\)\s*$/, '').slice(0, 120 - suffix.length).trimEnd()}${suffix}`;
 }
 
 /** État d'une entrée de la bibliothèque dans l'espace, pour le dialogue d'ajout. */

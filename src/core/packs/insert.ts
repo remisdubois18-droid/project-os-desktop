@@ -11,6 +11,7 @@ import type { Issue } from '../contracts/errors';
 import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef, WorkflowStateDef } from '../contracts/method';
 import { conditionFields } from '../domain/conditions';
 import { validateMethodDraft } from '../domain/method-validation';
+import { plural } from '../domain/text';
 import { addSection, enableForm, placeField, updateSection } from '../studio/form-layout';
 import { workflowFromModel } from '../studio/workflow-models';
 import type { FormElement, WorkflowElement } from './format';
@@ -82,7 +83,7 @@ export function insertForm(draft: MethodDefinition, element: FormElement, target
     const keys = section.fields.map((k) => plan.map.get(k)).filter((k): k is string => k !== undefined);
     const kept = keys.filter((k) => !alreadyPlaced.has(k));
     const left = keys.filter((k) => alreadyPlaced.has(k));
-    if (left.length) notes.push(`Section « ${section.label} » : ${left.map((k) => type.fields.find((f) => f.key === k)?.label ?? k).join(', ')} reste(nt) dans sa section actuelle.`);
+    if (left.length) notes.push(`Section « ${section.label} » : ${left.map((k) => type.fields.find((f) => f.key === k)?.label ?? k).join(', ')} ${left.length > 1 ? 'restent' : 'reste'} dans sa section actuelle.`);
     if (kept.length === 0) {
       // Message exact même pour une section mixte : champs écartés et champs déjà placés (revue LG4-1).
       notes.push(
@@ -100,7 +101,7 @@ export function insertForm(draft: MethodDefinition, element: FormElement, target
     if (!created) continue;
     for (const k of kept.slice(1)) type = placeField(type, k, created.key);
     type = updateSection(type, created.key, { description: section.description, collapsed: section.collapsed });
-    notes.push(`Section « ${section.label} » ajoutée (${kept.length} champ(s)).`);
+    notes.push(`Section « ${section.label} » ajoutée (${plural(kept.length, 'champ', 'champs')}).`);
   }
   return finish(withType(draft, type), notes);
 }
@@ -313,7 +314,7 @@ export function completeWorkflow(
     return remapTransition({ ...t, from }, map);
   });
   const addedStates = states.length - target.states.length;
-  if (addedStates) notes.unshift(`États ajoutés : ${states.slice(target.states.length).map((s) => s.label).join(', ')}.`);
+  if (addedStates) notes.unshift(`Statuts ajoutés : ${states.slice(target.states.length).map((s) => s.label).join(', ')}.`);
   if (!addedStates && !added.length) notes.push('Aucun ajout fait : les statuts sont inchangés.');
   const next: WorkflowDef = { ...target, states, ...(target.transitions ? { transitions: [...target.transitions, ...added] } : {}) };
   def = { ...def, workflows: def.workflows.map((w) => (w.key === workflowKey ? next : w)) };
