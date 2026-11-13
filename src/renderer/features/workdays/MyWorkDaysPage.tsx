@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toApiError, type ApiError } from '../../api/client';
 import { savePersonDays, useWorkcal, type WorkcalView } from '../../api/workcal';
-import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { PersonDaysEditor } from './PersonDaysEditor';
 import {
@@ -245,11 +245,14 @@ export function MyWorkDaysPage() {
       problem={problem}
       saved={saved}
       onPick={(v) => {
-        if (v !== current && dirty && !confirmLeaveGuards()) return;
-        setPicked(v);
-        setSaved(false);
-        setError(null);
-        setProblem(null);
+        const apply = () => {
+          setPicked(v);
+          setSaved(false);
+          setError(null);
+          setProblem(null);
+        };
+        if (v !== current && dirty) afterLeaveGuards(apply);
+        else apply();
       }}
       onOtherName={(n) => {
         setOtherName(n);
