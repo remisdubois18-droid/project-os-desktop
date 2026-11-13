@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
-import { Button, FormField, Modal } from '../components/ui';
+import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
+import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
 import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { useToast } from '../components/toast';
@@ -41,6 +42,11 @@ import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
+  // Fermeture de la fenêtre (V2-6, D-9 d'AUD-8) : une saisie non enregistrée gardée par `dirtyGuards()` pose la question
+  // (« Continuer la saisie » / « Abandonner les modifications » / « Enregistrer et fermer » si chaque saisie sait s'enregistrer).
+  const [closeAsk, setCloseAsk] = useState(false);
+  const [closeBusy, setCloseBusy] = useState(false);
+  useEffect(() => registerGeneralClosePresenter(() => setCloseAsk(true)), []);
   // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
   // (`DEFAULT_LANDING`, R-50 Q2). Le premier écran monté est celui de `DEFAULT_LANDING` (MC73-UB-11).
   const [route, setRoute] = useState<Route>(() => routeOf(DEFAULT_LANDING));
@@ -371,6 +377,30 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         </div>
       </div>
       {customizing && <MenuCustomizer prefs={prefs} available={available} onClose={() => setCustomizing(false)} />}
+      {closeAsk && (
+        <ConfirmClose
+          busy={closeBusy}
+          onContinue={() => setCloseAsk(false)}
+          onDiscard={() => {
+            setCloseAsk(false);
+            answerClose(true);
+          }}
+          onSave={
+            dirtyGuards().every((g) => g.save)
+              ? () => {
+                  setCloseBusy(true);
+                  void (async () => {
+                    let saved = true;
+                    for (const g of dirtyGuards()) saved = (await g.save!().catch(() => false)) && saved;
+                    setCloseBusy(false);
+                    setCloseAsk(false);
+                    if (saved) answerClose(true);
+                  })();
+                }
+              : undefined
+          }
+        />
+      )}
       </PreferencesContext.Provider>
     </NavigationContext.Provider>
   );
