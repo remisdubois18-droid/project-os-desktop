@@ -54,7 +54,10 @@ async function deverrouillerSiDemande(page: Page, options: { refaire?: () => Pro
     await expect(fenetre).toBeHidden();
     await expect(options.focusDans).toBeVisible();
     // Le focus est dans la fenêtre restée ouverte, pas sur la page.
-    expect(await options.focusDans.evaluate((el) => el.contains(document.activeElement) && document.activeElement !== document.body)).toBe(true);
+    expect(await options.focusDans.evaluate((el) => {
+      const actif = (globalThis as unknown as { document: { activeElement: unknown; body: unknown } }).document;
+      return el.contains(actif.activeElement as never) && actif.activeElement !== actif.body;
+    })).toBe(true);
     await options.refaire();
     await fenetre.waitFor({ state: 'visible', timeout: 5_000 });
   }
