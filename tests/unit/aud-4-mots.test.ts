@@ -118,6 +118,33 @@ function technicalKeys(dirs: string[], withCode = false): string[] {
   return hits;
 }
 
+/** Nom du produit : « Project OS » à l’écran, jamais « ProjectOS » (lignes de code et de texte, commentaires exclus). */
+function productSpelling(dirs: string[]): string[] {
+  const hits: string[] = [];
+  for (const d of dirs) {
+    for (const file of walk(join(ROOT, d))) {
+      readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+        const t = line.trim();
+        if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+        if (/\bProjectOS\b/.test(line)) hits.push(`${file.slice(ROOT.length + 1)}:${i + 1}`);
+      });
+    }
+  }
+  return hits;
+}
+
+describe('AUD-4 — nom du produit', () => {
+  it('imports, connecteurs et réunions : « Project OS » en deux mots', () => {
+    expect(
+      productSpelling([
+        'src/core/imports', 'src/backend/modules/imports', 'src/renderer/features/imports',
+        'src/core/connectors', 'src/backend/modules/connectors', 'src/renderer/features/connectors',
+        'src/core/meetings', 'src/backend/modules/meetings', 'src/renderer/features/meetings',
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe('AUD-4 — aucune clé technique dans les messages', () => {
   it('imports, connecteurs et réunions : pas de « (CODE_TECHNIQUE) » dans une phrase affichée', () => {
     expect(
