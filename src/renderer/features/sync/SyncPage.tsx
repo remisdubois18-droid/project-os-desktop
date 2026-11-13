@@ -19,12 +19,13 @@ import { PointMoveLeave } from './PointMoveLeave';
 import { RecoveryFolder } from './RecoveryFolder';
 import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
 import { plural } from '../../components/text';
+import { useVaultChangeWatcher } from './vault-reload';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
   unavailable: 'coffre du poste indisponible : inscription impossible',
   'not-registered': 'poste non inscrit au point',
-  unreadable: 'coffre du poste illisible : poste traité comme non inscrit (file conservée, non envoyée) ; réinscrivez ce poste',
+  unreadable: 'coffre du poste verrouillé ou illisible : déverrouillez-le (bandeau du coffre) ; poste traité comme non inscrit en attendant (file conservée, non envoyée) ; s’il reste illisible, réinscrivez ce poste',
   registered: 'poste inscrit',
 } as const;
 
@@ -33,7 +34,7 @@ const TOKEN_LABELS = {
   ok: 'jeton enregistré sur ce poste pour cette adresse',
   'other-address': 'jeton saisi pour une autre adresse : jamais envoyé, à ressaisir',
   unavailable: 'coffre du poste indisponible : aucun jeton ne peut être enregistré',
-  unreadable: 'coffre du poste illisible : ressaisissez le jeton de ce poste, puis réinscrivez ce poste',
+  unreadable: 'coffre du poste verrouillé ou illisible : déverrouillez-le (bandeau du coffre) ; s’il reste illisible, ressaisissez le jeton de ce poste puis réinscrivez ce poste',
 } as const;
 
 export function SyncPage() {
@@ -41,6 +42,11 @@ export function SyncPage() {
   const toast = useToast();
   const status = useQuery(() => call('sync.status'), []);
   const journal = useQuery(() => call('sync.journal', { limit: 100 }), []);
+  // Coffre déverrouillé (ou verrouillé) pendant que la page est ouverte : l'état du jeton et du poste est relu (equipe-2).
+  const veilleDuCoffre = useVaultChangeWatcher(() => {
+    status.reload();
+    journal.reload();
+  });
   const [last, setLast] = useState<{ ok: boolean; message: string } | null>(null);
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
   const [url, setUrl] = useState<string | null>(null);
@@ -73,6 +79,7 @@ export function SyncPage() {
   const facts = profiles.data?.find((p) => p.key === currentProfile);
   return (
     <div className="page sync">
+      {veilleDuCoffre}
       <header className="page-header">
         <div>
           <h1>Point de synchronisation de l’équipe</h1>
