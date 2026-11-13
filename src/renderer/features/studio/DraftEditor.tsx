@@ -49,6 +49,7 @@ import type { StudioInsertTarget } from '../types';
 import { STATUS_LABELS } from './labels';
 import { focusFirst } from './focus';
 import { fid, stepIndexOf, targetOf, type EditorTab } from './paths';
+import { askConfirm } from '../../components/confirm-dialog';
 
 const TABS: { key: EditorTab; label: string }[] = [
   { key: 'general', label: 'Général' },
@@ -524,8 +525,10 @@ export function DraftEditor({
   };
 
   const back = () => {
-    if (!confirmLeaveDraft(dirty)) return;
-    onBack();
+    if (!dirty) return onBack();
+    void askConfirm({ title: 'Quitter l’éditeur sans enregistrer ?', message: LEAVE_DRAFT_MESSAGE, confirmLabel: 'Quitter sans enregistrer', cancelLabel: 'Continuer à modifier' }).then((yes) => {
+      if (yes) onBack();
+    });
   };
 
   // Frise des étapes (SM-09). Chaque geste modifie le brouillon local comme toute autre saisie ; rien n'est enregistré seul.

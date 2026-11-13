@@ -20,6 +20,7 @@ import { permissionFor, type Permission } from '../../components/permissions';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { useExtensionOrigins } from './extension-origins';
 import { latestPublishedMethods } from './method-choices';
+import { askConfirm } from '../../components/confirm-dialog';
 
 /** Méthode proposée par défaut pour un nouveau projet (R4). */
 const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
@@ -118,7 +119,12 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   const close = (explicit: boolean) => {
     if (busy) return; // création en cours : l'étape reste ouverte jusqu'à la fin
     const losing = pending.length > 0 && (!explicit || touched);
-    if (losing && !window.confirm('Quitter sans créer les éléments de départ cochés ? Ils ne seront plus proposés pour ce projet.')) return;
+    if (losing) {
+      void askConfirm({ title: 'Quitter sans créer les éléments de départ ?', message: 'Quitter sans créer les éléments de départ cochés ? Ils ne seront plus proposés pour ce projet.', confirmLabel: 'Quitter sans créer', cancelLabel: 'Rester ici' }).then((yes) => {
+        if (yes) onDone();
+      });
+      return;
+    }
     onDone();
   };
 
@@ -372,9 +378,14 @@ export function NewProjectWizard({
   /** Méthode changée à l'étape 1 : les champs que la nouvelle méthode ne connaît pas sont perdus — averti d'abord. */
   const chooseMethod = (key: string) => {
     const filled = Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
-    if (filled && !window.confirm('Changer de méthode : les valeurs saisies dans des champs que la nouvelle méthode ne connaît pas seront perdues. Continuer ?')) return;
-    setMethodKey(key);
-    setVersion(null);
+    const apply = () => {
+      setMethodKey(key);
+      setVersion(null);
+    };
+    if (!filled) return apply();
+    void askConfirm({ title: 'Changer de méthode ?', message: 'Changer de méthode : les valeurs saisies dans des champs que la nouvelle méthode ne connaît pas seront perdues. Continuer ?', confirmLabel: 'Changer de méthode', cancelLabel: 'Garder la méthode' }).then((yes) => {
+      if (yes) apply();
+    });
   };
   // Champs gardés au changement de méthode : seulement ceux que la nouvelle version connaît (les autres, signalés,
   // sont retirés dès que la version choisie est lue).

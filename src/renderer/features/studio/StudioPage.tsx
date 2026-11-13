@@ -29,6 +29,7 @@ import { ArchivedDraftsSection, ArchiveVersionDialog, useCan } from './ArchiveDi
 import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mots-methodes';
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
+import { askConfirm } from '../../components/confirm-dialog';
 
 type Screen = { kind: 'catalog' } | { kind: 'view'; key: string; version: string } | { kind: 'edit'; key: string; version: string; tryOnOpen?: boolean };
 
@@ -223,7 +224,7 @@ export function StudioPage() {
 
   /** Archive un brouillon depuis le catalogue : l'empreinte est relue juste avant, rien n'est effacé. */
   const archiveDraft = async (m: MethodVersionSummary) => {
-    if (!window.confirm(abandonConfirm(m.name, m.version))) return;
+    if (!(await askConfirm({ title: 'Archiver ce brouillon ?', message: abandonConfirm(m.name, m.version), confirmLabel: 'Archiver le brouillon', cancelLabel: 'Garder le brouillon' }))) return;
     try {
       const fresh = await call('methods.get', { key: m.key, version: m.version });
       const done = await callIfAllowed('methods.archiveDraft', { key: m.key, version: m.version, checksum: fresh.checksum, ...(fresh.methodUid ? { methodUid: fresh.methodUid } : {}) });

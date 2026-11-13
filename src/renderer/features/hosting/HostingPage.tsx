@@ -62,6 +62,7 @@ const TOKEN_LABELS: Record<HostingLocalStatus['bootstrapToken'], string> = {
  * pour les essais (`tests/unit-web/hosting-token-oubli.test.ts`). */
 export { HOSTING_TOKEN_DISPLAY_MS, scheduleTokenForget, type TokenForgetTimers } from '../../components/token-forget';
 import { HOSTING_TOKEN_DISPLAY_MS, scheduleTokenForget } from '../../components/token-forget';
+import { askConfirm } from '../../components/confirm-dialog';
 
 /**
  * Jeton d'amorçage rendu par la création ou le renouvellement : gardé en mémoire de l'écran jusqu'à « J'ai noté »
@@ -269,9 +270,13 @@ export function HostingPage() {
                     disabled={busy || !s.available}
                     onClick={async () => {
                       if (
-                        !window.confirm(
-                          'Démarrer le point sur ce poste ? Ce poste hébergera les données de l’équipe sous votre responsabilité ; un poste ou un compte réservé à cet usage est recommandé.',
-                        )
+                        !(await askConfirm({
+                          title: 'Démarrer le point ?',
+                          message: 'Démarrer le point sur ce poste ? Ce poste hébergera les données de l’équipe sous votre responsabilité ; un poste ou un compte réservé à cet usage est recommandé.',
+                          confirmLabel: 'Démarrer le point',
+                          cancelLabel: 'Ne pas démarrer',
+                          danger: false,
+                        }))
                       )
                         return;
                       await run(() => call('hosting.startLocal'));
@@ -282,7 +287,7 @@ export function HostingPage() {
                   <Button
                     disabled={busy || !s.available}
                     onClick={async () => {
-                      if (!window.confirm('Remplacer le jeton d’amorçage ? L’ancien ne vaudra plus ; les jetons des comptes déjà émis restent valables.')) return;
+                      if (!(await askConfirm({ title: 'Remplacer le jeton d’amorçage ?', message: 'Remplacer le jeton d’amorçage ? L’ancien ne vaudra plus ; les jetons des comptes déjà émis restent valables.', confirmLabel: 'Remplacer le jeton', cancelLabel: 'Garder l’ancien jeton' }))) return;
                       const r = await run(() => call('hosting.renewBootstrapToken', { confirm: true }));
                       if (r) setBootstrap(r.bootstrapToken);
                     }}
@@ -293,7 +298,7 @@ export function HostingPage() {
                     variant="danger"
                     disabled={busy}
                     onClick={async () => {
-                      if (!window.confirm('Oublier ce point sur ce poste ? Son dossier est conservé (il peut être repris ou sauvegardé).')) return;
+                      if (!(await askConfirm({ title: 'Oublier ce point ?', message: 'Oublier ce point sur ce poste ? Son dossier est conservé (il peut être repris ou sauvegardé).', confirmLabel: 'Oublier ce point', cancelLabel: 'Garder ce point' }))) return;
                       await run(() => call('hosting.forgetLocal', { confirm: true }));
                     }}
                   >
