@@ -249,7 +249,7 @@ export function ConfirmClose({
   return (
     <Modal
       title="Quitter sans enregistrer ?"
-      onClose={onContinue}
+      onClose={busy ? () => undefined : onContinue}
       footer={
         <>
           {onSave && (
@@ -260,7 +260,7 @@ export function ConfirmClose({
           <Button variant="danger" disabled={busy} onClick={onDiscard}>
             Abandonner les modifications
           </Button>
-          <Button onClick={onContinue} data-autofocus>
+          <Button disabled={busy} onClick={onContinue} data-autofocus>
             Continuer la saisie
           </Button>
         </>
