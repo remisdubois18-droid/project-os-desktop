@@ -15,6 +15,7 @@ import { workspaceSections } from '../registry';
 import { TokenCopyFlow, type CopyOutcome } from './copy-messages';
 import { HOSTING_TOKEN_DISPLAY_MS, scheduleTokenForget } from '../../components/token-forget';
 import { contractProblems } from './validation';
+import { useReloadOnVaultChange } from '../sync/vault-reload';
 
 /** Clé de la section d'hébergement du chantier O (module `hosting`) ; renvoi affiché seulement si elle existe. */
 const HOSTING_SECTION = 'hosting';
@@ -24,14 +25,14 @@ const TOKEN_LABELS = {
   ok: 'jeton enregistré sur ce poste',
   'other-address': 'jeton saisi pour une autre adresse : à ressaisir',
   unavailable: 'coffre du poste indisponible : aucun jeton ne peut être enregistré sur ce poste',
-  unreadable: 'coffre du poste illisible : ressaisissez le jeton',
+  unreadable: 'coffre du poste verrouillé ou illisible : déverrouillez-le (bandeau du coffre) ; s’il reste illisible, ressaisissez le jeton',
 } as const;
 
 const NODE_LABELS = {
   individual: 'espace individuel',
   unavailable: 'coffre du poste indisponible : inscription impossible',
   'not-registered': 'poste non inscrit au point',
-  unreadable: 'coffre du poste illisible : poste à réinscrire',
+  unreadable: 'coffre du poste verrouillé ou illisible : déverrouillez-le (bandeau du coffre) ; s’il reste illisible, réinscrivez ce poste',
   registered: 'poste inscrit',
 } as const;
 
@@ -71,6 +72,8 @@ export function PromoteWizard() {
   const access = useQuery(() => call('access.status'), []);
   const accounts = useQuery(() => call('access.accounts'), []);
   const sync = useQuery(() => call('sync.status'), []);
+  // Coffre déverrouillé pendant que la page est ouverte : l'état du jeton et du poste est relu (equipe-2).
+  useReloadOnVaultChange(() => sync.reload());
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
   const [backup, setBackup] = useState<{ kind: 'done'; path: string } | { kind: 'skipped' } | null>(null);
   // SEC-01 : la sauvegarde avant le passage en équipe est chiffrée par un mot de passe dédié (jamais réutilisé ailleurs).
