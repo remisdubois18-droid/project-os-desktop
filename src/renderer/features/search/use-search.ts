@@ -108,7 +108,8 @@ export class SearchController {
   }
 
   loadMore(): void {
-    if (this.s.status === 'ready' && this.s.more) void this.run(this.s.hits.length);
+    const shown = this.s.status === 'ready' || (this.s.status === 'error' && this.s.hits.length > 0);
+    if (shown && this.s.more) void this.run(this.s.hits.length);
   }
 
   dispose(): void {
@@ -164,6 +165,11 @@ export class SearchController {
     } catch {
       if (mine !== this.seq) return;
       // Jamais la requête ni un détail technique dans le message.
+      // « Voir la suite » en erreur (g46, D-1 d'AUD-3) : les résultats déjà montrés restent, la suite se relance.
+      if (offset > 0) {
+        this.set({ status: 'error', message: SEARCH_ERROR });
+        return;
+      }
       this.set({ status: 'error', hits: [], total: 0, more: false, capped: false, answered: '', message: SEARCH_ERROR });
     }
   }
