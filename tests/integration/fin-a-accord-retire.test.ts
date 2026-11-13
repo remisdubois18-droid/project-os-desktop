@@ -189,3 +189,21 @@ describe('FIN-A A1 : accord retiré, file de K', () => {
     expect(queued(db)).toHaveLength(1);
   }, 60_000);
 });
+
+describe('FIN-A D-2 : purge enfilée (décision d’ORCH : une purge atteint aussi les copies des autres postes)', () => {
+  const queued = (db: { all: <T>(q: string) => T[] }) => db.all<{ method: string; params: string }>('SELECT method, params FROM recording_share_outbox ORDER BY created_at, id');
+
+  it('purger un partage de l’auteur enfile `recordingShares.purge` (un seul élément) ; partage non purgé : rien', async () => {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const { recording } = await space(a);
+    const db = a.requireSession().db;
+    await authorize(a, true, true);
+    const { rec } = await recording();
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    expect(queued(db)).toEqual([]);
+    await a.call('recordingShares.purge', { shareId: share.id });
+    expect(queued(db)).toEqual([{ method: 'recordingShares.purge', params: JSON.stringify({ shareId: share.id }) }]);
+  }, 60_000);
+});
