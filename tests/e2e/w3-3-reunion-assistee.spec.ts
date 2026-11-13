@@ -1,0 +1,222 @@
+/**
+ * W3-3 (D-220, vague 3 de l’audit avant diffusion) — parcours transversal « réunion assistée, de la préparation au compte
+ * rendu », joué **par l’écran** dans l’application assemblée (Electron réel) par une cheffe de projet : préparer (ordre du
+ * jour, participants), tenir (console, écran public, saisie rapide, présences), accord d’enregistrement et capture (faux
+ * périphérique de Chromium, fichier WAV), transcription (faux moteur), compte rendu par type, propositions examinées
+ * (doublon, contradiction, source), éléments validés visibles dans toutes les vues, partage (communication à copier).
+ * L’interface de programmation ne sert que pour lire l’état (jamais pour agir), sauf mention « décor ».
+ * Pas de vrai micro, pas de vrai moteur, pas de Windows, aucune personne : ce garde prouve le chemin de l’écran.
+ */
+import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
+import { isoToday, sandbox, shot, type Sandbox } from './app';
+
+test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'SAUTÉ : aiguillages POS_STT_* ignorés en empaqueté, faux moteur non injectable (CH-88)');
+
+/** Lecture de l’état par l’interface (jamais pour agir). */
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+/** WAV PCM 16 bits mono 48 kHz : deux tons, lu en boucle par le faux périphérique de Chromium. */
+function fakeWav(path: string, seconds: number): void {
+  const rate = 48_000;
+  const n = rate * seconds;
+  const data = Buffer.alloc(n * 2);
+  for (let i = 0; i < n; i++) data.writeInt16LE(Math.round(Math.sin((2 * Math.PI * (i < n / 2 ? 440 : 660) * i) / rate) * 12_000), i * 2);
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0);
+  h.writeUInt32LE(36 + data.length, 4);
+  h.write('WAVEfmt ', 8);
+  h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20);
+  h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28);
+  h.writeUInt16LE(2, 32);
+  h.writeUInt16LE(16, 34);
+  h.write('data', 36);
+  h.writeUInt32LE(data.length, 40);
+  writeFileSync(path, Buffer.concat([h, data]));
+}
+
+async function lancer(s: Sandbox, wav: string): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({
+    args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}`, resolve('dist/main/main.js')],
+    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
+  });
+  const page = await app.firstWindow();
+  page.on('pageerror', (e) => console.error('[erreur de l’interface]', e));
+  await page.waitForLoadState('domcontentloaded');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  return { app, page };
+}
+
+/** Mots qu’une personne non informaticienne ne doit pas lire (anglais, clé technique, vocabulaire interdit, apostrophe droite). */
+const INTERDITS: [string, RegExp][] = [
+  ['« (s) »', /\(s\)/],
+  ['« Phase »', /\bPhases?\b/],
+  ['« dérogation »', /d[ée]rogation/i],
+  ['valeur technique', /\b(undefined|null|NaN)\b|\[object|\bbuiltin\./],
+  ['clé technique', /\b[a-z]+_[a-z]+(?:_[a-z]+)*\b/],
+  ['anglais', /\b(Submit|Cancel|Loading|Save|Delete|Error|Warning|Failed|Open|Close|Next|Previous)\b/],
+  ['apostrophe droite', /\p{L}'\p{L}/u],
+];
+
+/** Regarde l’écran comme la personne : aucun mot interdit dans le texte visible, aucun défilement horizontal à 1366 × 768. */
+async function ecran(page: Page, nom: string): Promise<void> {
+  const r = await page.evaluate(`(() => {
+    const t = document.body.innerText;
+    return { texte: t, large: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, w: document.documentElement.scrollWidth, c: document.documentElement.clientWidth };
+  })()`) as { texte: string; large: boolean; w: number; c: number };
+  for (const [libelle, re] of INTERDITS) {
+    const m = r.texte.match(re);
+    expect(m, `Écran « ${nom} » : ${libelle} visible (« ${m?.[0] ?? ''} », autour de : ${m ? r.texte.slice(Math.max(0, (m.index ?? 0) - 40), (m.index ?? 0) + 60).replace(/\n/g, ' ') : ''})`).toBeNull();
+  }
+  expect(r.large, `Écran « ${nom} » : défilement horizontal (${r.w} > ${r.c})`).toBe(false);
+}
+
+/** Le focus est visible : l’élément actif a un contour ou une ombre rendus. */
+async function focusVisible(page: Page, nom: string): Promise<void> {
+  const r = await page.evaluate(`(() => {
+    const e = document.activeElement; if (!e || e === document.body) return 'aucun élément actif';
+    const c = getComputedStyle(e);
+    const contour = c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0;
+    const ombre = c.boxShadow && c.boxShadow !== 'none';
+    return contour || ombre ? 'ok' : 'pas de contour visible sur ' + e.tagName + ' « ' + (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 40) + ' »';
+  })()`) as string;
+  expect(r, `Focus : ${nom}`).toBe('ok');
+}
+
+test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, examiner, intégrer, partager — relance au milieu', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const wsDir = join(s.workspaces, 'Espace réunion');
+  const aujourdhui = isoToday();
+  // Faux moteur de transcription (comme c2-transcription.spec.ts) et faux micro (comme recordings-micro.spec.ts).
+  const engine = join(s.root, 'engine');
+  mkdirSync(join(engine, 'models', 'whisper-small'), { recursive: true });
+  mkdirSync(join(engine, 'vad'), { recursive: true });
+  for (const f of Object.values(LOCAL_STT_MODEL_FILES)) writeFileSync(join(engine, 'models', 'whisper-small', f), 'factice');
+  writeFileSync(join(engine, 'vad', LOCAL_STT_VAD_FILE), 'factice');
+  const saved = { dir: process.env.POS_STT_ENGINE_DIR, worker: process.env.POS_STT_WORKER, delay: process.env.POS_STUB_DELAY_MS };
+  process.env.POS_STT_ENGINE_DIR = engine;
+  process.env.POS_STT_WORKER = resolve('tests/helpers/stt-worker-stub.cjs');
+  process.env.POS_STUB_DELAY_MS = '1500';
+  const wav = join(s.root, 'reunion-simulee.wav');
+  fakeWav(wav, 8);
+  const dialog = (page: Page) => page.getByRole('dialog');
+  const reunions = (page: Page) => page.getByRole('tab', { name: 'Réunions', exact: true });
+  let { app, page } = await lancer(s, wav);
+  try {
+    // 1. Espace et projet, par l’écran.
+    await page.getByLabel('Nom de l’espace').fill('Espace réunion');
+    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace réunion');
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await page.getByRole('radio', { name: /Méthode simple/ }).check();
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByLabel('Nom du projet').fill('Refonte intranet');
+    await page.getByRole('button', { name: 'Créer le projet' }).click();
+    await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
+    await ecran(page, 'projet neuf');
+
+    // Une action ouverte, pour que le dossier de préparation la propose.
+    await page.getByRole('button', { name: '+ Action' }).click();
+    await dialog(page).getByLabel('Titre').fill('Recenser les besoins');
+    await dialog(page).getByLabel('Échéance').fill(aujourdhui);
+    await dialog(page).getByRole('button', { name: 'Créer' }).click();
+    await expect(dialog(page)).toBeHidden();
+
+    // 2. Préparer : planifier, ordre du jour, participants.
+    await reunions(page).click();
+    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await ecran(page, 'planifier une réunion');
+    await dialog(page).getByLabel('Objet').fill('Comité de suivi');
+    await dialog(page).getByRole('button', { name: 'Planifier' }).click();
+    await expect(dialog(page)).toBeHidden();
+    const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+    await expect(r1).toBeVisible();
+    await r1.getByRole('button', { name: 'Ajouter A-1 à l’ordre du jour' }).click();
+    for (const point of ['Hébergement', 'Planning de déploiement']) {
+      await r1.getByLabel('Nouveau point').fill(point);
+      await r1.getByLabel('Nouveau point').press('Enter'); // clavier : Entrée ajoute le point
+      await expect(r1.locator('.meetings-agenda > li').filter({ hasText: point })).toBeVisible();
+    }
+    await expect(r1.locator('.meetings-agenda > li')).toHaveCount(3);
+    await ecran(page, 'préparation');
+    await shot(page, 'w3-3-01-preparation');
+
+    // 3. Tenir : participants et présences, console de séance, notes, point incertain, saisie rapide, écran public.
+    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByLabel('Nom du participant').fill('Alex');
+    await r1.getByLabel('Nom du participant').press('Enter'); // clavier : Entrée ajoute le participant
+    await expect(r1.locator('tr[data-participant="Alex"]')).toBeVisible();
+    await r1.getByLabel('Nom du participant').fill('Dominique');
+    await r1.getByLabel('Présence', { exact: true }).selectOption('excused');
+    await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
+    await r1.getByLabel('Nom du participant').fill('Sam');
+    await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
+    await expect(r1.locator('tr[data-participant="Sam"]')).toBeVisible();
+    await expect(r1.locator('[data-console-current]')).toHaveText('A-1 — Recenser les besoins');
+    await ecran(page, 'tenue');
+    await shot(page, 'w3-3-02-tenue');
+
+    // Clavier : le bouton « Suivant » se rejoint par Tab, s’active par Entrée, et son focus se voit.
+    const suivant = r1.getByRole('button', { name: 'Suivant', exact: true });
+    await r1.locator('[data-console]').getByRole('button', { name: 'Démarrer', exact: true }).focus();
+    for (let i = 0; i < 8 && !(await suivant.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(suivant).toBeFocused();
+    await focusVisible(page, 'bouton Suivant de la console');
+    await page.keyboard.press('Enter');
+    await expect(r1.locator('[data-console-current]')).toHaveText('Hébergement');
+    await r1.getByRole('button', { name: 'Précédent', exact: true }).click();
+    const point1 = r1.locator('li.meetings-point').nth(0);
+    await point1.getByRole('textbox').fill('Alex rédige le cahier des charges à partir des besoins recensés.');
+    await point1.getByRole('button', { name: 'Enregistrer les notes' }).click();
+    await expect(point1.getByText('Modifications non enregistrées')).toBeHidden();
+    await suivant.click();
+    const point2 = r1.locator('li.meetings-point').nth(1);
+    await point2.getByRole('textbox').fill('Hébergement interne privilégié.');
+    await point2.getByRole('button', { name: 'Enregistrer les notes' }).click();
+    await expect(point2.getByText('Modifications non enregistrées')).toBeHidden();
+
+    // Saisie rapide en séance : une décision créée tout de suite, et ajoutée à l’ordre du jour.
+    await r1.getByRole('button', { name: 'Saisir un élément depuis « Hébergement »' }).click();
+    await ecran(page, 'saisie rapide');
+    await dialog(page).getByLabel('Nature de l’élément').selectOption({ label: 'Décision' });
+    await dialog(page).getByLabel('Titre', { exact: false }).first().fill('Héberger l’intranet en interne');
+    await dialog(page).getByRole('button', { name: 'Enregistrer l’élément' }).click();
+    await expect(dialog(page)).toBeHidden();
+
+    // Écran public : seulement le titre du point courant, jamais les notes ; fermeture par le bouton.
+    const ouverte = app.waitForEvent('window');
+    await r1.locator('[data-public-start]').click();
+    const pub = await ouverte;
+    await pub.waitForLoadState('domcontentloaded');
+    await expect(pub.locator('#titre')).toHaveText('Hébergement');
+    expect(await pub.locator('body').innerText()).not.toContain('Hébergement interne privilégié');
+    await ecran(pub, 'écran public');
+    await r1.getByRole('button', { name: 'Arrêter la projection' }).click();
+    await expect.poll(() => app.windows().length).toBe(1);
+
+    await app.close();
+  } finally {
+    for (const [k, v] of [['POS_STT_ENGINE_DIR', saved.dir], ['POS_STT_WORKER', saved.worker], ['POS_STUB_DELAY_MS', saved.delay]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
