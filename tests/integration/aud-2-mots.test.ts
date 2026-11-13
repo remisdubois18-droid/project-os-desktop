@@ -111,4 +111,13 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
     const refused = (await app.call('phases.plan', { projectId: p.id, phaseKey: 'cadrage', plannedEnd: '2031-01-05' }).catch((e: Error) => e)) as Error;
     expect(refused.message).toBe('L’étape « Cadrage » est déjà passée : son jalon n’est plus planifiable.');
   }, 60_000);
+
+  it('AUD-10 : une période à l’envers dit ses dates en français, avec l’apostrophe typographique', async () => {
+    const base = { rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] };
+    const closed = (await app.call('workcal.setTeam', { ...base, closed: [{ from: '2026-05-10', to: '2026-05-01', part: 'day' }] }).catch((e: Error) => e)) as Error;
+    expect(closed.message).toBe('La fermeture finit avant son début : du 10/05/2026 au 01/05/2026.');
+    const worked = (await app.call('workcal.setTeam', { ...base, worked: [{ from: '2026-05-10', to: '2026-05-01', part: 'day' }] }).catch((e: Error) => e)) as Error;
+    expect(worked.message).toBe('La période travaillée finit avant son début : du 10/05/2026 au 01/05/2026.');
+    for (const m of [closed.message, worked.message]) expect(m).not.toMatch(/'|>/);
+  });
 });
