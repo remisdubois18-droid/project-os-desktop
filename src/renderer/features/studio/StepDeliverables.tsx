@@ -96,7 +96,7 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
             <div className="studio-grid">
               <label className="studio-inline-label">
                 Nom{' '}
-                <input aria-label={`Nom du document « ${d.label} »`} value={d.label} maxLength={200} onChange={(e) => patch(d, { label: e.target.value })} />
+                <input aria-label={`Nom du document « ${d.label} »`} value={d.label} maxLength={120} onChange={(e) => patch(d, { label: e.target.value })} />
               </label>
               <label className="studio-inline-label">
                 Obligation{' '}
@@ -194,7 +194,7 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
             {categories.length === 0 && <p className="muted small">Aucune catégorie.</p>}
             {categories.map((c) => (
               <p key={c.id} className="studio-inline-label">
-                <input aria-label={`Nom de la catégorie « ${c.label} »`} value={c.label} maxLength={200} onChange={(e) => apply(renameCategory(def, c.id, e.target.value))} />{' '}
+                <input aria-label={`Nom de la catégorie « ${c.label} »`} value={c.label} maxLength={120} onChange={(e) => apply(renameCategory(def, c.id, e.target.value))} />{' '}
                 <Button
                   size="sm"
                   aria-label={`Retirer la catégorie « ${c.label} »`}
@@ -209,7 +209,7 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
               </p>
             ))}
             <p className="studio-inline-label">
-              <input aria-label="Nom de la nouvelle catégorie" value={newCategory} maxLength={200} onChange={(e) => setNewCategory(e.target.value)} />{' '}
+              <input aria-label="Nom de la nouvelle catégorie" value={newCategory} maxLength={120} onChange={(e) => setNewCategory(e.target.value)} />{' '}
               <Button
                 size="sm"
                 onClick={() => {

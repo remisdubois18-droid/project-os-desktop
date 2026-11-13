@@ -86,7 +86,7 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
             {m.objective && <p className="muted small">Objectif : {m.objective}</p>}
             <div className="studio-grid">
               <label className="studio-inline-label">
-                Nom <input aria-label={`Nom de la réunion « ${m.label} »`} value={m.label} maxLength={200} onChange={(e) => patch(m, { label: e.target.value })} />
+                Nom <input aria-label={`Nom de la réunion « ${m.label} »`} value={m.label} maxLength={120} onChange={(e) => patch(m, { label: e.target.value })} />
               </label>
               <label className="studio-inline-label">
                 Obligation{' '}

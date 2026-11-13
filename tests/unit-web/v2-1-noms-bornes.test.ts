@@ -2,10 +2,10 @@
  * V2-1 : les champs de nom du Studio portent la borne que le noyau applique (120 signes). Avec `maxLength={200}`, un nom de 150 signes
  * est accepté par le champ puis rogné à 120 en silence par `deliverable-editing`, `meeting-editing` et `rule-editing`.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const read = (f: string): string[] => readFileSync(`src/renderer/features/studio/${f}`, 'utf8').split('\n');
+const SOURCES = import.meta.glob('../../src/renderer/features/studio/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const read = (f: string): string[] => (SOURCES[`../../src/renderer/features/studio/${f}`] ?? '').split('\n');
 const inputLine = (lines: string[], needle: string): string => lines.find((l) => l.includes(needle)) ?? `(aucune ligne : ${needle})`;
 
 const CHAMPS: Array<[string, string]> = [
