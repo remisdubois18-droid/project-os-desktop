@@ -8,6 +8,7 @@ import { EXCHANGE_FULL_SHEET_ROWS, EXCHANGE_MAX_RECORDS, readExchangeBytes, rend
 import { ZipWriter } from '../../src/backend/util/zip';
 import { minimalWorkbook } from '../../src/core/connectors';
 import { allowedUrl } from '../../src/backend/modules/connectors/remote';
+import { CONNECTEUR_FICHIER_ILLISIBLE } from '../helpers/w4-6-textes';
 
 const utf16 = (text: string, be: boolean, bom: boolean) => {
   const le = Buffer.from(text, 'utf16le');
@@ -167,7 +168,7 @@ describe('garde-fous des connecteurs', () => {
 
   it('MC12-M-3 : UTF-16 sans marque au motif ambigu (majorité cyrillique) et fichier à octets nuls refusés', () => {
     const cyr = 'Ссылка;Название\r\nА-1;Собрать требования\r\nА-2;Утвердить техническое задание\r\n'.repeat(20);
-    expect(() => readExchangeBytes(new Uint8Array(Buffer.from(cyr, 'utf16le')), 'csv', false)).toThrow(/octets nuls/);
-    expect(() => readExchangeBytes(new Uint8Array([0x41, 0x3b, 0x42, 0x0d, 0x0a, 0x00, 0x43]), 'csv', false)).toThrow(/octets nuls/);
+    expect(() => readExchangeBytes(new Uint8Array(Buffer.from(cyr, 'utf16le')), 'csv', false)).toThrow(CONNECTEUR_FICHIER_ILLISIBLE);
+    expect(() => readExchangeBytes(new Uint8Array([0x41, 0x3b, 0x42, 0x0d, 0x0a, 0x00, 0x43]), 'csv', false)).toThrow(CONNECTEUR_FICHIER_ILLISIBLE);
   });
 });
