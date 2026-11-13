@@ -29,6 +29,8 @@ Arrêt : deux passes de recherche de suite sans trouvaille neuve.
 
 (un défaut par ligne : preuve, essai, commit, mutation)
 
+- **AUD-1 (constat 1 d’ORCH)** — reproduit : retrait d’accord (élément enfilé) puis arrêt ou purge, ou « accord retiré » reçu, avant le cycle : l’élément restait en file,  rejoué à chaque cycle. Essai rouge  (3 essais, élément resté en file : bonne raison). Correctif :  () retire l’élément sans refus quand le partage n’est plus dans l’état de départ (vaut aussi pour ). Mutation (branche désactivée) : 3 essais rouges, puis annulée.
+
 ## Demandes
 
 (aucune pour l’instant)

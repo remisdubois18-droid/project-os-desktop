@@ -303,6 +303,7 @@ describe('AUD-7 constat 1 : un élément de file devenu sans objet n’est jamai
     // Le même état arrive par le point (opération reçue d’un autre poste de l’auteur) avant que le cycle ne joue l’élément.
     a.requireSession().db.run("UPDATE recording_shares SET state = 'consent_withdrawn' WHERE id = ?", share.id);
     await a.call('sync.syncNow');
+    await a.call('sync.syncNow');
     expect(outboxRows(a)).toEqual([]);
     expect(attempts(a)).toEqual([]);
   }, 120_000);

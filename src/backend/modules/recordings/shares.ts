@@ -769,6 +769,12 @@ export class RecordingShareService {
       const rows = this.s.db.all<{ id: string; method: string; params: string; account_id: string }>('SELECT id, method, params, account_id FROM recording_share_outbox WHERE method = ? ORDER BY created_at, id', opts.queueMethod);
       element = rows.find((e) => outboxCallMatches({ method: e.method, params: safeJson(e.params), accountId: e.account_id }, call))?.id ?? null;
       if (!element) throw shareRefusal('queue_only');
+      // Élément devenu sans objet (AUD-7) : le partage a changé d'état avant le cycle (arrêt, purge, « accord retiré » reçu
+      // d'un autre poste). L'élément est retiré sans refus ; jamais gardé comme anomalie rejouée à chaque cycle.
+      if (!opts.from.includes(r.state)) {
+        this.s.tx(() => this.s.db.run('DELETE FROM recording_share_outbox WHERE id = ?', element));
+        return this.toShare(r, { masked: false, canManage: t.canManage });
+      }
     }
     // Échéance et état de départ : à l'origine et au point ; jamais au rejeu reçu du point (le point fait foi, §9.1
     // point 12, MC34-M-3).
