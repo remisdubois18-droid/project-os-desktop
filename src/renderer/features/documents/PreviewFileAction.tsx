@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { PREVIEW_TRUNCATED_PREFIX } from '../../../core/contracts/api/documents';
 import { ONE_LOSS_LABELS } from '../../../core/documents/one';
 import { call } from '../../api/client';
+import { plural } from '../../components/text';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 
@@ -27,7 +28,7 @@ function PreviewModal({ documentId, versionId, version, onClose }: { documentId:
           {preview.data.one ? (
             <>
               <div role="status" className="notice">
-                <p>Lecture du texte de {preview.data.one.pages.length} page(s) OneNote. Le fichier original entier est conservé dans cette version.</p>
+                <p>Lecture du texte de {plural(preview.data.one.pages.length, 'page', 'pages')} OneNote. Le fichier original entier est conservé dans cette version.</p>
                 {preview.data.one.losses.length > 0 && (
                   <ul aria-label="Limites de la lecture OneNote">
                     {preview.data.one.losses.map((loss, k) => (

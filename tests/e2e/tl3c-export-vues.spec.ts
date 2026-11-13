@@ -135,7 +135,7 @@ test('Kanban : le choix, tout comme avant, seulement les cartes affichées, déf
   // 2a. « Tout » : les 5 cartes, le message de fin dit 5.
   const tout = await doExport(dlg, out('tout.csv'));
   for (const t of TITLES) expect(tout).toContain(t);
-  await expect(page.getByText(/Vue exportée : 5 ligne\(s\)/).last()).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 5 lignes/).last()).toBeVisible();
   await expect(exportButton(page, 'kanban')).toBeFocused();
 
   // 2b. Réouverture : de nouveau « tout » ; on choisit « affiché » : exactement les références des cartes de l'écran.
@@ -144,7 +144,7 @@ test('Kanban : le choix, tout comme avant, seulement les cartes affichées, déf
   await expect(dlg.getByRole('radio', { name: /Toutes les lignes du tableau/ })).toBeChecked();
   await choose(dlg, /Seulement ce qui est affiché/);
   await doExport(dlg, out('affiche.csv'));
-  await expect(page.getByText(/Vue exportée : 2 ligne\(s\)/).last()).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 2 lignes/).last()).toBeVisible();
   const onScreen = await Promise.all((await kanbanIds(page)).map((id) => refOf(page, id)));
   const file = csvTable(out('affiche.csv'));
   expect(file.slice(1).map((r) => r[0]).sort()).toEqual([...onScreen].sort());
@@ -187,7 +187,7 @@ test('Calendrier et Planning : « affiché » = ce que le filtre retient (sans d
   await expect(dlg.getByTestId('export-scope-headline')).toHaveText('Le calendrier compte 5 lignes : toutes seront exportées. 2 éléments sans date sont absents de la grille mais présents dans le fichier.');
   await expect(dlg.getByRole('radio')).toHaveCount(0);
   await doExport(dlg, out('cal-tout-sans-filtre.csv'));
-  await expect(page.getByText(/Vue exportée : 5 ligne\(s\)/).last()).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 5 lignes/).last()).toBeVisible();
   expect(refsInFile(out('cal-tout-sans-filtre.csv'))).toEqual(['C-1', 'C-2', 'C-3', 'C-4', 'C-5']);
 
   // ---- Calendrier avec le filtre « rapport » : C-1 (daté, mois visible) et C-4 (sans date) sont retenus ; C-2 (lointain) et C-3 non.
@@ -210,7 +210,7 @@ test('Calendrier et Planning : « affiché » = ce que le filtre retient (sans d
   await expect(dlg.getByRole('radio', { name: /Toutes les lignes du calendrier/ })).toBeChecked();
   await choose(dlg, /Seulement ce qui est affiché \(2\), avec le filtre/);
   await doExport(dlg, out('cal-affiche.csv'));
-  await expect(page.getByText(/Vue exportée : 2 ligne\(s\)/).last()).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 2 lignes/).last()).toBeVisible();
   expect(refsInFile(out('cal-affiche.csv'))).toEqual(['C-1', 'C-4']);
   expect(readFileSync(out('cal-affiche.csv'), 'utf8').toLowerCase()).not.toContain('rapport;');
 
@@ -229,7 +229,7 @@ test('Calendrier et Planning : « affiché » = ce que le filtre retient (sans d
   await stubSave(app, out('plan-affiche.csv'));
   dlg = await openExport(page, 'planning');
   await choose(dlg, /Seulement ce qui est affiché \(2\)/);
-  const messages = page.getByText(/Vue exportée : 2 ligne\(s\)/);
+  const messages = page.getByText(/Vue exportée : 2 lignes/);
   const messagesBefore = await messages.count();
   await doExport(dlg, out('plan-affiche.csv'));
   await expect(messages).toHaveCount(messagesBefore + 1);
@@ -275,7 +275,7 @@ test('Kanban : cartes archivées (à la main et colonne archivée) — choix off
   dlg = await openExport(page, 'kanban');
   await choose(dlg, /Seulement ce qui est affiché \(3\)/);
   await doExport(dlg, out('affiche.csv'));
-  await expect(page.getByText(/Vue exportée : 3 ligne\(s\)/).last()).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 3 lignes/).last()).toBeVisible();
   const onScreen = await Promise.all((await kanbanIds(page)).map((id) => refOf(page, id)));
   expect(refsInFile(out('affiche.csv'))).toEqual([...onScreen].sort());
   expect(refsInFile(out('affiche.csv'))).not.toContain('C-4');

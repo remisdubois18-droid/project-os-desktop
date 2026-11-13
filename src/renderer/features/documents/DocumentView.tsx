@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import type { Divergence, DocumentDetail, DocumentVersion } from '../../../core/contracts/api/documents';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
+import { plural } from '../../components/text';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
@@ -86,7 +87,7 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
       {r && r.divergences.length > 0 && (
         <>
           <p className="small">
-            {r.divergences.length} écart(s) détecté(s) par rapport à la génération v{r.baseVersion}. Aucune correction n’est faite
+            {plural(r.divergences.length, 'écart détecté', 'écarts détectés')} par rapport à la génération v{r.baseVersion}. Aucune correction n’est faite
             automatiquement : reportez une valeur du document dans la donnée de référence, ou régénérez le document pour reprendre les
             données.
           </p>
@@ -439,14 +440,14 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
           <h3 id="documents-report-title">Compte rendu de génération (version {lastGenerated.version})</h3>
           <p className="small">
             Modèle v{lastGenerated.report.templateVersion}, méthode {ctx.project.methodKey} {lastGenerated.report.methodVersion} ·{' '}
-            {lastGenerated.report.filled.length} emplacement(s) rempli(s)
-            {lastGenerated.report.lists.map((l) => ` · ${l.label} : ${l.rows} ligne(s)`).join('')}
+            {plural(lastGenerated.report.filled.length, 'emplacement rempli', 'emplacements remplis')}
+            {lastGenerated.report.lists.map((l) => ` · ${l.label} : ${plural(l.rows, 'ligne', 'lignes')}`).join('')}
           </p>
           {lastGenerated.report.missing.length === 0 ? (
             <p className="documents-ok">Toutes les valeurs étaient renseignées.</p>
           ) : (
             <>
-              <p>{lastGenerated.report.missing.length} valeur(s) absente(s), signalée(s) dans le document par un marqueur surligné :</p>
+              <p>{plural(lastGenerated.report.missing.length, 'valeur absente signalée', 'valeurs absentes signalées')} dans le document par un marqueur surligné :</p>
               <ul className="documents-missing">
                 {lastGenerated.report.missing.map((m, i) => (
                   <li key={i}>

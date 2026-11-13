@@ -69,7 +69,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await shot(page, 'l03-export-vue');
   await dialog.getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(/Vue exportée : 2 ligne\(s\), 6 colonne\(s\)/)).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 2 lignes, 6 colonnes/)).toBeVisible();
   const text = readFileSync(csv, 'utf8');
   expect(text.startsWith('﻿')).toBe(true);
   expect(text).toContain('Réf.;Titre;Statut;Responsable;Priorité;Échéance');
@@ -108,7 +108,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await page.locator('[data-view-export="actions"]').click();
   await page.getByRole('dialog').getByLabel('Format').selectOption('csv');
   await page.getByRole('dialog').getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
-  await expect(page.getByText(/Vue exportée : 3 ligne\(s\), 6 colonne\(s\) ; fichier existant remplacé/)).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 3 lignes, 6 colonnes ; fichier existant remplacé/)).toBeVisible();
   expect(readFileSync(csv, 'utf8')).toContain('Recenser les besoins');
   await app.close();
 });
