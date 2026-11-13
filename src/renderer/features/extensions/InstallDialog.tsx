@@ -242,7 +242,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
       wide
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={busy} onClick={onClose}>Annuler</Button>
           {inspection ? (
             <Button variant="primary" disabled={busy || !inspection.installable || (inspection.requiresUnsignedConsent && !acceptUnsigned) || Object.entries(choices).some(([permission, c]) => c.granted && !toGrant(permission, c.draft))} onClick={() => void install()}>
               Installer l’extension
