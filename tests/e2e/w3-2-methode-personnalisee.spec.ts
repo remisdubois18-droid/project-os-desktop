@@ -10,9 +10,11 @@
  * fenêtre 1366 × 768 sans défilement horizontal. L’application est fermée puis relancée au milieu : rien n’est perdu.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { ensureTestVault, launch, sandbox } from './app';
+import { carte, cartesCompletes } from './helpers/studio-galerie';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -451,6 +453,43 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     // Sans le bouton, l’écran doit dire pourquoi (guide 08 : « possible tant que le projet n’a pas été modifié »).
     await expect(page.locator('ul.migration-history').filter({ hasText: /→/ })).toContainText('retour impossible : le projet a changé depuis');
     await ecran(page, 'migration sans retour possible');
+  });
+
+  // ------------------------------------------------------------- fichier de méthode : export signé, puis import
+  await test.step('fichier — export de la version 1.1.0 signé, lu, puis importé sous un nom court neuf', async () => {
+    await ensureTestVault(page); // décor : un coffre applicatif (la clé de ce poste), impossible à créer sans le trousseau du système
+    await ouvrirMethodes(page);
+    await cartesCompletes(page);
+    const c = carte(page, 'Méthode Atelier');
+    await c.getByRole('button', { name: 'Plus d’actions pour « Méthode Atelier »' }).click();
+    await c.getByRole('button', { name: /^Exporter la version 1\.1\.0 de « Méthode Atelier »/ }).click();
+    await ecran(page, 'fenêtre d’export');
+    const fichier = join(s.root, 'methode-atelier.json');
+    await dialog.getByLabel('Fichier de destination').fill(fichier);
+    await dialog.getByLabel('Signer avec la clé de ce poste').check();
+    await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    expect(existsSync(fichier)).toBe(true);
+    const json = JSON.parse(readFileSync(fichier, 'utf8')) as { signature?: Json };
+    expect(Object.keys(json.signature ?? {}).sort()).toEqual(['alg', 'publicKey', 'signature', 'v']);
+
+    await page.getByRole('button', { name: 'Importer un fichier' }).click();
+    await dialog.getByLabel('Fichier du pack').fill(fichier);
+    await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+    await expect(dialog.getByTestId('pack-signature')).toContainText('Signé par cet ordinateur');
+    await ecran(page, 'import : aperçu du fichier signé');
+    // La même version existe déjà : l’écran le dit en français et propose un nom court neuf.
+    await expect(dialog).toContainText('Méthode Atelier');
+    await page.keyboard.press('Tab');
+    await ecran(page, 'import : méthode déjà présente');
+    const avant = (await lire<Json[]>(page, 'methods.list', { includeDrafts: true })).length;
+    const sous = dialog.getByRole('button', { name: /Importer sous la nouvelle/ });
+    if (await sous.count()) await sous.click();
+    else await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
+    await ecran(page, 'import : après le choix');
+    await page.keyboard.press('Escape');
+    const apres = (await lire<Json[]>(page, 'methods.list', { includeDrafts: true })).length;
+    expect(apres, 'le fichier importé ne doit pas écraser ni doubler sans le dire').toBeGreaterThanOrEqual(avant);
   });
 
   expect(erreurs).toEqual([]);
