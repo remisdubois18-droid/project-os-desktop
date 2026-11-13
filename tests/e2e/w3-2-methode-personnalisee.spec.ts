@@ -478,18 +478,31 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await dialog.getByRole('button', { name: 'Lire le pack' }).click();
     await expect(dialog.getByTestId('pack-signature')).toContainText('Signé par cet ordinateur');
     await ecran(page, 'import : aperçu du fichier signé');
-    // La même version existe déjà : l’écran le dit en français et propose un nom court neuf.
-    await expect(dialog).toContainText('Méthode Atelier');
-    await page.keyboard.press('Tab');
+    // La même version existe déjà dans cet espace : l’écran le dit en français, sans rien changer.
+    await expect(dialog).toContainText('est déjà présente à l’identique : l’import ne changera rien.');
     await ecran(page, 'import : méthode déjà présente');
-    const avant = (await lire<Json[]>(page, 'methods.list', { includeDrafts: true })).length;
-    const sous = dialog.getByRole('button', { name: /Importer sous la nouvelle/ });
-    if (await sous.count()) await sous.click();
-    else await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
-    await ecran(page, 'import : après le choix');
-    await page.keyboard.press('Escape');
-    const apres = (await lire<Json[]>(page, 'methods.list', { includeDrafts: true })).length;
-    expect(apres, 'le fichier importé ne doit pas écraser ni doubler sans le dire').toBeGreaterThanOrEqual(avant);
+    await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+    const empreinteOrigine = (await lire<Json>(page, 'methods.get', { key: cle, version: '1.1.0' })).checksum;
+    // Un autre espace : le même fichier y entre, signature montrée, méthode ensuite utilisable pour un projet.
+    await page.getByRole('button', { name: 'Changer d’espace' }).click();
+    await page.getByLabel('Nom de l’espace').fill('Autre atelier');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Autre atelier'));
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Autre atelier');
+    await ouvrirMethodes(page);
+    await page.getByRole('button', { name: 'Importer un fichier' }).click();
+    await dialog.getByLabel('Fichier du pack').fill(fichier);
+    await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+    await expect(dialog.getByTestId('pack-signature')).toContainText('Signé par cet ordinateur');
+    await ecran(page, 'import dans un autre espace : aperçu');
+    await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await ecran(page, 'méthode importée');
+    const importee = (await lire<Json[]>(page, 'methods.list', { includeDrafts: true })).find((m) => m.name === 'Méthode Atelier' && m.version === '1.1.0');
+    expect(importee?.status).toBe('published');
+    // Rien n’est perdu à l’aller-retour : même empreinte de la définition que la version d’origine.
+    expect((await lire<Json>(page, 'methods.get', { key: importee!.key, version: '1.1.0' })).checksum).toBe(empreinteOrigine);
   });
 
   expect(erreurs).toEqual([]);
