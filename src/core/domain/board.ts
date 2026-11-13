@@ -11,6 +11,7 @@
  */
 import type { MethodDefinition, StateCategory, ViewDef, WorkflowDef } from '../contracts/method';
 import { compareRank, rankBetween, rankFromIndex } from './rank';
+import { isBlankText } from './text';
 
 /** Bornes partagées par l'écran et le service (décision à ratifier : 30 colonnes, 60 signes, 10 créées d'un coup). */
 export const BOARD_MAX_COLUMNS = 30;
@@ -321,7 +322,7 @@ export type LabelCheck = { ok: true; label: string } | { ok: false; message: str
 /** Nom d'une colonne : espaces autour retirés, obligatoire, 60 signes au plus, sans saut de ligne ni caractère de contrôle ; les doublons sont permis. */
 export function validateColumnLabel(input: string): LabelCheck {
   const label = input.trim();
-  if (label === '') return { ok: false, message: 'Le nom de la colonne est obligatoire.' };
+  if (isBlankText(label)) return { ok: false, message: 'Le nom de la colonne est obligatoire.' };
   if (label.length > BOARD_LABEL_MAX) return { ok: false, message: `Le nom d’une colonne tient en ${BOARD_LABEL_MAX} signes au plus.` };
   if (BOARD_LABEL_CONTROL.test(label)) return { ok: false, message: BOARD_LABEL_CONTROL_MESSAGE };
   return { ok: true, label };

@@ -15,6 +15,7 @@ import {
   snapshotBudget,
   type BaselineBudgetComparison,
 } from '../../../core/finance';
+import { plural } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -107,7 +108,7 @@ export class BaselineService {
       entityKind: 'project',
       entityId: project.id,
       action: 'baseline_captured',
-      data: { baselineId: id, number, label, changeId: changeId ?? null, summary: `Référence n° ${number} « ${label} » enregistrée (${snapshot.items.length} élément(s))` },
+      data: { baselineId: id, number, label, changeId: changeId ?? null, summary: `Référence n° ${number} « ${label} » enregistrée (${plural(snapshot.items.length, 'élément', 'éléments')})` },
     });
     return this.toBaseline(this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ?', id)!);
   }

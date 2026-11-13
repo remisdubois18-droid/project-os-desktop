@@ -9,6 +9,7 @@ import { applyFormulas } from './expressions';
 import { isEmpty, normalizeFieldValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
 import { evaluateRules } from './rules';
+import { plural } from './text';
 
 export type StateMappings = Record<string, Record<string, string>>;
 
@@ -148,7 +149,7 @@ export function planMethodMigration(input: {
     const itemCount = items.filter((i) => i.typeKey === key).length;
     const change = a && b ? 'kept' : b ? 'added' : 'removed';
     if (change === 'removed' && itemCount > 0) {
-      blocking.push(`Le type « ${a!.label} » n’existe plus dans ${targetLabel(from, to)} alors que ${itemCount} élément(s) l’utilisent.`);
+      blocking.push(`Le type « ${a!.label} » n’existe plus dans ${targetLabel(from, to)} alors que ${plural(itemCount, 'élément', 'éléments')} ${itemCount > 1 ? 'l’utilisent' : 'l’utilise'}.`);
     }
     return { typeKey: key, label: (b ?? a)!.label, change, itemCount };
   });
