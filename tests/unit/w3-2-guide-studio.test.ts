@@ -10,10 +10,19 @@ import { describe, expect, it } from 'vitest';
 const guide = (n: string) => readFileSync(`docs/guide/studio/${n}.md`, 'utf8');
 
 describe('W3-2 : guide du Studio fidèle à l’écran', () => {
-  it('01 : dit que le brouillon est déjà enregistré après la création, bouton grisé tant que rien ne change', () => {
-    const t = guide('01-creer-une-methode');
-    expect(t).toMatch(/déjà enregistré/);
-    expect(t).toMatch(/grisé/);
+  it('01, étape 6 : dit que la fenêtre d’essai est ouverte et comment la fermer, puis que le brouillon est déjà enregistré, bouton grisé', () => {
+    const lignes = guide('01-creer-une-methode').split('\n');
+    const etape5 = lignes.find((l) => l.startsWith('5. '))!;
+    const etape6 = lignes.find((l) => l.startsWith('6. '))!;
+    expect(etape5).toMatch(/fenêtre \*\*Essayer ma méthode\*\* s’ouvre/);
+    expect(etape6).toMatch(/Fermez cette fenêtre/);
+    expect(etape6).toMatch(/\*\*Fermer\*\*/);
+    expect(etape6).toMatch(/Échap/);
+    expect(etape6).toMatch(/déjà enregistré/);
+    expect(etape6).toMatch(/\*\*Enregistrer le brouillon\*\* est grisé/);
+    // L’ancienne consigne (cliquer sur le bouton juste après la création) ne revient pas.
+    expect(etape6).not.toMatch(/^6\. (Cliquez|Clique) sur \*\*Enregistrer le brouillon/);
+    expect(etape6).not.toMatch(/Cliquez sur \*\*Enregistrer le brouillon\*\*\s*;/);
   });
   it('03 : « fait » est un statut', () => {
     expect(guide('03-ajouter-un-document')).not.toMatch(/dans un état « fait »/);
