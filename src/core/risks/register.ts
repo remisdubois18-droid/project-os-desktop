@@ -20,6 +20,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/met
 import { evaluateExpression } from '../domain/expressions';
 import { displayValue, isEmpty } from '../domain/fields';
 import { findState, findType, findWorkflow } from '../domain/method-model';
+import { plural } from '../domain/text';
 
 export interface RiskSelection {
   typeKey?: string | undefined;
@@ -179,7 +180,7 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
       const il = impacts.find((i) => i.key === first.impact)!.label;
       issues.push({
         path: `modules.risks.types.${config.types.indexOf(cfg)}.scoreField`,
-        message: `La formule de « ${scoreDef.label} » ne donne aucune valeur pour ${missing.length} case(s) de la matrice (ex. « ${pl} » × « ${il} ») : vérifiez qu’elle couvre toutes les options de « ${fieldOf(type, cfg.probabilityField)?.label ?? cfg.probabilityField} » et « ${fieldOf(type, cfg.impactField)?.label ?? cfg.impactField} ».`,
+        message: `La formule de « ${scoreDef.label} » ne donne aucune valeur pour ${plural(missing.length, 'case', 'cases')} de la matrice (ex. « ${pl} » × « ${il} ») : vérifiez qu’elle couvre toutes les options de « ${fieldOf(type, cfg.probabilityField)?.label ?? cfg.probabilityField} » et « ${fieldOf(type, cfg.impactField)?.label ?? cfg.impactField} ».`,
       });
     }
     for (const r of rows) {
@@ -207,7 +208,7 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
       describeScore(type, cfg),
       `Niveau = le plus élevé dont le seuil est atteint : ${thresholds} (seuils définis par la méthode).`,
       scopeText,
-      `Le registre et la matrice portent sur la même sélection ; ${matrix.unratedIds.length} risque(s) sans cotation complète n’ont pas de case.`,
+      `Le registre et la matrice portent sur la même sélection ; ${plural(matrix.unratedIds.length, 'risque sans cotation complète n’a', 'risques sans cotation complète n’ont')} pas de case.`,
     ],
     treatmentColumns: treatmentDefs.map((f) => ({ key: f.key, label: f.label })),
     ownerLabel: ownerField?.label ?? null,

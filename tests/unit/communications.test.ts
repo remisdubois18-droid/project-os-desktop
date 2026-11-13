@@ -91,7 +91,7 @@ describe('contexte', () => {
     const lines = (ctx.risques as { items: string[] }).items;
     expect(lines[0]).toBe('K-12 — Risque 12 (niveau : Critique)');
     expect(lines).toHaveLength(11);
-    expect(lines[10]).toContain('2 autre(s)');
+    expect(lines[10]).toContain('2 autres risques ouverts');
   });
 });
 
