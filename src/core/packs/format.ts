@@ -45,7 +45,7 @@ export const ELEMENT_PACK_FORMAT_VERSION = 1 as const;
 export const ELEMENT_PACK_MAX_BYTES = 1024 * 1024;
 export const ELEMENT_PACK_LIMITS = { workflows: 50, forms: 50, templates: 100, fields: 200 } as const;
 
-const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
+const keySchema = z.string().regex(KEY_PATTERN, 'Nom court invalide : minuscules, chiffres et « _ », commençant par une lettre.');
 const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'Code de contrôle SHA-256 attendu.');
 
 export const WorkflowElementSchema = z.strictObject({

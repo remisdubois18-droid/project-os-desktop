@@ -365,7 +365,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         </div>
       </div>
       <p className="muted small">
-        Utilisé par : {users.length ? users.map((t) => t.label).join(', ') : 'aucun type d’élément'} · clé <code>{workflow.key}</code>
+        Utilisé par : {users.length ? users.map((t) => t.label).join(', ') : 'aucun type d’élément'} · nom court <code>{workflow.key}</code>
       </p>
 
       <h3>États</h3>
@@ -375,7 +375,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
             <th scope="col">Libellé</th>
             <th scope="col">Catégorie</th>
             <th scope="col">Blocage</th>
-            <th scope="col">Clé</th>
+            <th scope="col">Nom court</th>
             <th scope="col">
               <span className="sr-only">Actions</span>
             </th>

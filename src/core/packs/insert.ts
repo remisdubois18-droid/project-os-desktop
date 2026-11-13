@@ -120,7 +120,7 @@ function usesPseudoCategory(t: TransitionDef, element: WorkflowElement): boolean
 export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement, options: { label: string; typeKey?: string | undefined }): InsertResult {
   const { key: _key, label: _label, ...body } = element.workflow;
   let wf = workflowFromModel(draft.workflows, { id: 'pack', label: element.workflow.label, description: '', workflow: body }, options.label || element.workflow.label);
-  const notes = [`Statuts « ${wf.label} » ajoutés (clé ${wf.key}).`];
+  const notes = [`Statuts « ${wf.label} » ajoutés (nom court ${wf.key}).`];
   let def: MethodDefinition = { ...draft, workflows: [...draft.workflows, wf] };
   if (options.typeKey) {
     const type = draft.objectTypes.find((t) => t.key === options.typeKey);
@@ -291,7 +291,7 @@ export function completeWorkflow(
     notes.push(
       users.length === 0
         ? `Transition ${m.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ces statuts.`
-        : `Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types de ces statuts.`,
+        : `Transition ${m.description} non ajoutée : ses champs n’auraient pas le même nom court dans tous les types de ces statuts.`,
     );
   }
   // 3. Plan définitif (vérifié ci-dessus), appliqué une fois.

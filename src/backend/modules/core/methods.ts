@@ -401,7 +401,7 @@ export class MethodService {
       const source = params.from ? this.get(params.from.key, params.from.version) : null;
 
       if (params.key !== undefined) {
-        if (!METHOD_KEY_PATTERN.test(params.key)) throw new PosError('VALIDATION', 'Clé de méthode invalide.', [{ path: 'key', message: 'Clé invalide.' }]);
+        if (!METHOD_KEY_PATTERN.test(params.key)) throw new PosError('VALIDATION', 'Nom court de méthode invalide.', [{ path: 'key', message: 'Nom court invalide.' }]);
         if (params.key.startsWith('builtin.')) throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies.');
         // Réservation contrôlée à l'appel local seulement : un rejeu reçu d'un poste plus ancien est appliqué tel quel.
         if (isLibraryKey(params.key) && !replayed) throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
@@ -431,7 +431,7 @@ export class MethodService {
         name = params.name ?? initial?.name ?? (source ? copyName(source.name) : 'Nouvelle méthode');
         key = params.key ?? this.uniqueKey(`user.${slugify(name)}`);
         if (params.key !== undefined && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key)) {
-          throw new PosError('CONFLICT', `Une méthode utilise déjà la clé ${key}.`);
+          throw new PosError('CONFLICT', `Une méthode utilise déjà le nom court ${key}.`);
         }
         // Clé gardée par un brouillon archivé : réservée à la création locale (sinon une restauration mêlerait deux méthodes).
         if (params.key !== undefined && !replayed && this.keyArchived(key)) throw new PosError('CONFLICT', ARCHIVED_NAME_TAKEN);
@@ -767,7 +767,7 @@ export class MethodService {
         if (existing.checksum === checksum && existing.status !== 'draft') return { record: this.record(existing), created: false };
         throw new PosError(
           'CONFLICT',
-          `La version ${def.version} de la méthode « ${def.key} » existe déjà dans cet espace avec un contenu différent. Importez-la sous une autre clé ou une autre version.`,
+          `La version ${def.version} de la méthode « ${def.key} » existe déjà dans cet espace avec un contenu différent. Importez-la sous un autre nom court ou une autre version.`,
           { key: def.key, version: def.version, existingChecksum: existing.checksum, importedChecksum: checksum },
         );
       }
@@ -822,8 +822,8 @@ export class MethodService {
     throw new PosError(
       'VALIDATION',
       known
-        ? `La méthode « ${def.key} » ${def.version} ne correspond pas à la méthode prête à l’emploi du même nom : le préfixe « pret. » est réservé, importez-la sous une autre clé.`
-        : `Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi de cette installation : « ${def.key} » ${def.version} n’en fait pas partie. Mettez à jour le logiciel, ou importez la méthode sous une autre clé.`,
+        ? `La méthode « ${def.key} » ${def.version} ne correspond pas à la méthode prête à l’emploi du même nom : le préfixe « pret. » est réservé, importez-la sous un autre nom court.`
+        : `Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi de cette installation : « ${def.key} » ${def.version} n’en fait pas partie. Mettez à jour le logiciel, ou importez la méthode sous un autre nom court.`,
     );
   }
 
