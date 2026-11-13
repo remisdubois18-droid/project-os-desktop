@@ -12,6 +12,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { describeFiles } from '../../../core/sync/files-summary';
 import { CertificateField, certificateParam, displayPin, removePinParams } from './CertificateField';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
@@ -258,6 +259,23 @@ export function SyncPage() {
                     <p className={`banner ${last.ok ? 'banner-info' : 'banner-warning'}`} role="status">
                       {last.message}
                     </p>
+                  )}
+                </section>
+              )}
+              {s.point && s.node.state === 'registered' && (
+                <section className="card" aria-label="Fichiers" data-testid="sync-files">
+                  <h2>Fichiers</h2>
+                  {s.files ? (
+                    <>
+                      <p className="small muted">Fichiers joints du dernier cycle, le {formatDateTime(s.files.at)}.</p>
+                      <ul>
+                        {describeFiles(s.files).map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="small muted">Aucun cycle de synchronisation depuis l’ouverture de cet espace : les fichiers joints sont échangés à la prochaine synchronisation.</p>
                   )}
                 </section>
               )}
