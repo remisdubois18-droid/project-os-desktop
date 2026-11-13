@@ -66,3 +66,21 @@ Aucun essai neuf n'a été constaté rouge avant le code : **aucun défaut produ
 ## Journal
 
 - 2026-11-12 — Étape 0 : fiche écrite sur le code réel ; environnement préparé (`npm ci`, build, lanceur e2e). Rien à restituer encore comme « vérifié ».
+
+## Résultats de fin (2026-11-13, tête de branche avant ce commit : `966135116`)
+
+- `npm run typecheck` : 0 erreur. `npm run lint:boundaries` : conforme. `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+- `npx vitest run` : **6 fichiers en échec, 1405 réussis, 3 ignorés** ; **19 tests en échec, 15 406 réussis, 147 ignorés, 1 échec attendu**. Les six fichiers en échec sont les échecs connus du conteneur, hors de mes fichiers : `tests/unit/formats-matrix.test.ts` (1), `tests/unit/formats-pieces.test.ts` (1), `tests/integration/formats-pieces.test.ts` (1), `tests/integration/documents-one.test.ts` (4), `tests/unit/one-wasm-component.test.ts` (10), `tests/unit/one-wasm-parity.test.ts` (2). Aucun essai de projet n'échoue.
+- `node scripts/run-e2e.mjs` (complet, 40,7 min) : **567 réussis, 1 échec, 7 ignorés**. L'échec : `tests/e2e/documents-one.spec.ts:18` (« ONE réel », échec connu du conteneur). Mes sept essais neufs (`fin-b1-*`, 7 tests dans 5 fichiers) passent dans ce passage complet. Un premier passage complet a été perdu par un redémarrage du conteneur ; celui-ci est le second, complet.
+
+## Lignes de `docs/STATUS.md` proposées (ORCH les écrit ; rien n'est écrit dans STATUS par ce lot)
+
+- **UC-09** : « vérifié (Linux) » **y compris les rôles de projet** (FIN-B1, 2026-11-13) : e2e `fin-b1-roles.spec.ts` (attribuer, retirer, relance, rôle absent de la version après migration, historique ; droits réduits : Lecture lit sans attribuer, Modification attribue). Reste : deux attributions concurrentes sur deux postes (synchronisation, FIN-A), recette humaine Windows 11.
+- **UC-10** : « vérifié (Linux) » **y compris la condition « objets liés »** (e2e `fin-b1-objets-lies.spec.ts` : Studio, dépendance, refus expliqué, relance, passage accordé). Reste : décision du propriétaire sur la règle de droits des objets liés (inchangée) ; recette Windows 11.
+- **UC-19** : « vérifié (Linux) » **y compris le coût dans les références** (e2e `fin-b1-cout-references.spec.ts` : écran, relance, deux références comparées, méthode sans budget sans valeur inventée). Reste : méthode de pilotage d'exemple non validée (décision humaine) ; recette Windows 11.
+- **UC-22** : « vérifié (Linux) » **y compris l'archivage du projet** (e2e `fin-b1-archivage.spec.ts` : archiver, retrouver, lire, relance, désarchiver ; droits réduits Lecture / Modification). Reste : recette Windows 11.
+- **UC-26** : « vérifié (Linux) » **avec ouverture système simulée** (e2e `fin-b1-editeur.spec.ts` : copie de travail ouverte, octets réécrits, version 2 puis 3, retour inchangé sans version, éditeur indisponible, relance). Reste : ouverture réelle par Word et LibreOffice sous Windows 11 (recette humaine) ; décisions du propriétaire déjà listées (borne de 50 Mo, refus répété d'un `.one` modifié).
+
+## Limites et Demandes
+
+Limites : rien sous Windows, aucun vrai Word ni LibreOffice ; `shell.openPath` simulé (UC-26) ; droits essayés avec les rôles système Lecture / Modification posés par l'API (écran de partage : FIN-B2) ; méthode d'exemple de pilotage importée comme fixture (UC-19). **Demandes : aucune** (aucun fichier hors attribution touché, aucun défaut trouvé).
