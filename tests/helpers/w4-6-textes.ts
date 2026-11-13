@@ -9,3 +9,7 @@ export const EXTENSION_ILLISIBLE =
 /** Listes vides quand il n’existe que des projets clôturés ou archivés (demande 1 de W3-1). */
 export const AUCUN_ACTIF = 'Aucun projet actif pour l’instant';
 export const ACTIFS_RESTENT = 'Vos projets clôturés ou archivés restent dans « Projets ».';
+
+/** Même refus pour un fichier d’échange en UTF-16 reconnu (observation 1 de W3-6 : « UTF-16 » est du jargon). */
+export const CONNECTEUR_FICHIER_AUTRE_TEXTE =
+  'Ce fichier est enregistré dans une autre façon d’écrire le texte, que Project OS ne lit pas ici. Ouvrez-le dans votre tableur, puis enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».';
