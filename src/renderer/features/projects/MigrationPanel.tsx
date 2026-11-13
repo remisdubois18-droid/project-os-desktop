@@ -73,6 +73,43 @@ interface Target {
   name: string;
 }
 
+/** Ce qui empêche (encore) de migrer : calculé avant toute écriture, donc pas un échec (W4-5, demande W3-2-D2). */
+export function MigrationBlocking({ blocking }: { blocking: string[] }) {
+  // Éléments à trancher : situation normale d’une première ouverture, dite comme une information.
+  const aFaire = blocking.filter((b) => A_TRANCHER.test(b));
+  const impossibles = blocking.filter((b) => !A_TRANCHER.test(b));
+  const liste = (lignes: string[]) => (
+    <ul className="reasons">
+      {lignes.map((b, i) => (
+        <li key={i}>{b}</li>
+      ))}
+    </ul>
+  );
+  return (
+    <>
+      {impossibles.length > 0 && (
+        <>
+          <p className="banner banner-warning" role="note">
+            <strong>Migration impossible en l’état :</strong>
+          </p>
+          {liste(impossibles)}
+        </>
+      )}
+      {aFaire.length > 0 && (
+        <>
+          <p className="banner banner-info" role="note">
+            <strong>Avant de migrer, il reste à faire :</strong>
+          </p>
+          {liste(aFaire)}
+        </>
+      )}
+    </>
+  );
+}
+
+/** Raison « à trancher » du plan (`src/core/domain/migration.ts`) : des éléments restés derrière, pas une impossibilité. */
+const A_TRANCHER = /à trancher avant de changer de version/;
+
 function MigrationDialog({ project, target, targetInUse, onClose }: { project: Project; target: Target; targetInUse: boolean; onClose: () => void }) {
   const toast = useToast();
   const prefs = usePrefs();
@@ -188,14 +225,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
               méthode actuelle gardent la leur. Une annulation du passage ne la retire pas.
             </p>
           )}
-          {p.blocking.length > 0 && <ErrorBanner error={{ message: 'Migration impossible en l’état :' }} />}
-          {p.blocking.length > 0 && (
-            <ul className="reasons">
-              {p.blocking.map((b, i) => (
-                <li key={i}>{b}</li>
-              ))}
-            </ul>
-          )}
+          <MigrationBlocking blocking={p.blocking} />
           {changes.data && (
             <section className="studio-changes" data-migration="ce-qui-change" aria-labelledby="migration-changes-title">
               <h3 id="migration-changes-title">{CHANGES.title}</h3>
@@ -398,6 +428,46 @@ export function targetInUseOf(methods: readonly { key: string; projectCount: num
   return methods.some((m) => m.key === key && m.projectCount > 0) || trashed.some((p) => p.methodKey === key);
 }
 
+/** Éléments tranchés aux changements de version (fiche projet). */
+export function ResolvedLeftBehind({ resolutions, active: projectActive, onReopen }: { resolutions: readonly LeftBehindRecord[]; active: boolean; onReopen: (key: string) => void }) {
+  const inForce = resolutions.filter((r) => r.active);
+  if (resolutions.length === 0) return null;
+  return (
+    <section data-migration="tranches" aria-labelledby={inForce.length > 0 ? 'migration-resolved-title' : undefined} aria-label={inForce.length > 0 ? undefined : 'Décisions aux changements de version'}>
+      {inForce.length > 0 && (
+        <>
+          <h3 id="migration-resolved-title">Éléments tranchés aux changements de version</h3>
+          <ul className="migration-history">
+            {inForce.map((r) => (
+              <li key={r.id} data-resolved={r.key}>
+                <strong>{r.label}</strong> : {recordWords(r)}
+                {r.decision === 'not_applicable' && projectActive && (
+                  <Button size="sm" variant="ghost" onClick={() => onReopen(r.key)}>
+                    Repasser en « À compléter »
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {resolutions.length > inForce.length && (
+        <details>
+          <summary>Voir toutes les décisions, les premières comprises</summary>
+          <ul>
+            {resolutions.map((r) => (
+              <li key={r.id}>
+                {r.label} : {recordWords(r)}
+                {r.active ? '' : ' (plus en vigueur)'}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
 export function MigrationPanel({ project, methodName }: { project: Project; methodName: string }) {
   const toast = useToast();
   const concerns = (n: { projectId: string | null; entityKind: string }[]) => n.some((x) => x.projectId === project.id || x.entityKind === 'method');
@@ -517,38 +587,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           </ul>
         </>
       )}
-      {resolutions.data && resolutions.data.length > 0 && (
-        <section data-migration="tranches" aria-labelledby="migration-resolved-title">
-          <h3 id="migration-resolved-title">Éléments tranchés aux changements de version</h3>
-          <ul className="migration-history">
-            {resolutions.data
-              .filter((r) => r.active)
-              .map((r) => (
-                <li key={r.id} data-resolved={r.key}>
-                  <strong>{r.label}</strong> : {recordWords(r)}
-                  {r.decision === 'not_applicable' && project.status === 'active' && (
-                    <Button size="sm" variant="ghost" onClick={() => void reopen(r.key)}>
-                      Repasser en « À compléter »
-                    </Button>
-                  )}
-                </li>
-              ))}
-          </ul>
-          {resolutions.data.length > resolutions.data.filter((r) => r.active).length && (
-            <details>
-              <summary>Voir toutes les décisions, les premières comprises</summary>
-              <ul>
-                {resolutions.data.map((r) => (
-                  <li key={r.id}>
-                    {r.label} : {recordWords(r)}
-                    {r.active ? '' : ' (plus en vigueur)'}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </section>
-      )}
+      <ResolvedLeftBehind resolutions={resolutions.data ?? []} active={project.status === 'active'} onReopen={(key) => void reopen(key)} />
       {comparing && <ProjectsCompare project={project} onClose={() => setComparing(false)} />}
       {target && (
         <MigrationDialog
