@@ -11,11 +11,9 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(__dirname, '..', '..');
 
 /**
- * Exceptions motivées (Demandes AUD-4-D1 et AUD-4-D2 de la fiche) : `mspdi.ts` rend « (n élément(s)) » que `tests/unit/formats-pieces.test.ts`
- * (FIN-D, formats) attend tel quel ; la correction exige de modifier cet essai, qui n’est pas de ce domaine.
+ * Exception motivée (Demande AUD-4-D2 de la fiche ; la D1 est corrigée par V2-3) :
  */
 const TOLEREES = [
-  'src/core/imports/mspdi.ts:211',
   // Demande AUD-4-D2 : « malgré n alerte(s) à vérifier » est le vocabulaire fixe relu tel quel par `access/service.ts` (ligne 2644)
   // et `backup/audit.ts` (ligne 846), hors de ce domaine ; le changer seul casserait la réduction du résumé d’historique.
   'src/backend/modules/meetings/service.ts:1106',
