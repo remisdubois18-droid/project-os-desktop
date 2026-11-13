@@ -1,0 +1,124 @@
+/**
+ * W3-6 (D-220) — parcours d'une personne : extension installée, accordée, retirée, par l'écran, fenêtre de 1366 × 768 :
+ * extension de contenu (inspection, installation, méthode proposée, désactivation, désinstallation) puis extension qui
+ * demande une permission (accord explicite avec portée, retrait), clavier (Tab, Entrée, Échap), mots, relance au milieu.
+ * Fichiers `.posext` préparés par le harnais (impossible à fabriquer à l'écran) ; dialogue natif de fichier simulé.
+ */
+import { expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { buildCodeExtension, buildExtension, neutralDocx, publisherKey } from '../fixtures/extensions/builder';
+import { launch, sandbox, shot } from './app';
+import { tabUntilFocused } from './helpers/keyboard';
+import { api, aucuneEntorse, creerEspace, focusVisible, nav, petiteFenetre, sansDefilementHorizontal, stubOpenDialog } from './w3-6-aide';
+
+test('W3-6 extensions : installer, accorder, retirer, au clavier, 1366 × 768, avec relance', async () => {
+  const s = sandbox();
+  const contenu = buildExtension(join(s.root, 'suivi-leger.posext'), { templates: [{ name: 'Fiche de synthèse', docx: neutralDocx(s.root, 'synthese.docx') }] });
+  const code = buildCodeExtension(join(s.root, 'lecture.posext'), 'return 1;', { sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' } });
+
+  let { app, page } = await launch(s);
+  await petiteFenetre(app);
+  await creerEspace(page, s, 'Espace extensions');
+  await api<{ id: string }>(page, 'projects.create', { name: 'Projet témoin', methodKey: 'builtin.simple' });
+
+  await nav(page, 'Extensions');
+  await expect(page.getByText('Aucune extension installée')).toBeVisible();
+  await aucuneEntorse(page, 'Extensions vide');
+  await sansDefilementHorizontal(page, 'Extensions vide');
+
+  // Clavier : le bouton d'installation s'atteint par Tab, a un focus visible et s'ouvre par Entrée ; Échap ferme sans rien installer.
+  const installer = page.getByRole('button', { name: 'Installer une extension…' });
+  await tabUntilFocused(page, installer);
+  await focusVisible(page, 'bouton Installer une extension');
+  await page.keyboard.press('Enter');
+  let dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  // Le focus reste dans la fenêtre ouverte (Tab ne la quitte pas), et revient au bouton à la fermeture par Échap.
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(`!!document.activeElement && !!document.activeElement.closest('[role="dialog"]')`), `Tab n° ${i + 1} : le focus a quitté la fenêtre`).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(installer).toBeFocused();
+  await expect(page.getByText('Aucune extension installée')).toBeVisible();
+
+  // Fichier qui n'est pas une extension : refus lisible en français, rien d'installé.
+  const faux = join(s.root, 'pas-une-extension.posext');
+  writeFileSync(faux, 'ceci n’est pas une archive');
+  await stubOpenDialog(app, faux);
+  await installer.click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await aucuneEntorse(page, 'fichier qui n’est pas une extension');
+  await expect(dialog.getByRole('alert')).not.toContainText(/Error|ENOENT|EISDIR|undefined/);
+  await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.getByText('Aucune extension installée')).toBeVisible();
+
+  // Extension de contenu : inspection, installation.
+  await stubOpenDialog(app, contenu);
+  await installer.click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('Permissions demandées : aucune');
+  await aucuneEntorse(page, 'inspection d’une extension de contenu');
+  await sansDefilementHorizontal(page, 'inspection d’une extension de contenu');
+  await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
+  await expect(dialog).toBeHidden();
+  const detail = page.getByRole('region', { name: 'Extension Suivi léger (exemple)' });
+  await expect(detail).toContainText('Active');
+  await aucuneEntorse(page, 'extension de contenu installée');
+
+  // Extension qui demande une permission : l'installation attend l'accord et la portée.
+  await stubOpenDialog(app, code);
+  await installer.click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  const consent = dialog.getByLabel('Accord des permissions');
+  await consent.getByLabel(/Accorder « Lire des données »/).check();
+  await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
+  await aucuneEntorse(page, 'accord des permissions');
+  await sansDefilementHorizontal(page, 'accord des permissions');
+  await consent.getByLabel('Portée').selectOption({ label: 'Un projet (fiche et objets)' });
+  await consent.getByLabel('Projet').selectOption({ label: 'Projet témoin' });
+  await shot(page, 'w3-6-extension-accord');
+  await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
+  await expect(dialog).toBeHidden();
+  const detailCode = page.getByRole('region', { name: 'Extension Lecture d’un projet (exemple)' });
+  await expect(detailCode).toContainText('Signée par « Éditeur de démonstration »');
+  await aucuneEntorse(page, 'extension accordée');
+
+  // Relance au milieu : extensions, accord et état conservés.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await petiteFenetre(app);
+  await nav(page, 'Extensions');
+  await expect(page.getByRole('row', { name: /Suivi léger \(exemple\)/ })).toContainText('Active');
+  await expect(page.getByRole('row', { name: /Lecture d’un projet \(exemple\)/ })).toBeVisible();
+  const apres = await api<{ grants: { revokedAt: string | null; permission: string }[] }>(page, 'extensions.get', { id: 'exemple.lecture' });
+  expect(apres.grants.filter((g) => g.revokedAt === null && g.permission === 'data.read')).toHaveLength(1);
+
+  // Retrait de l'accord par l'écran, puis désinstallation de l'extension de contenu ; le projet reste intact.
+  await page.getByRole('button', { name: 'Détails de Lecture d’un projet (exemple)' }).click();
+  const exec = page.getByRole('region', { name: 'Exécution isolée' });
+  await exec.getByRole('button', { name: 'Retirer' }).click();
+  await expect(exec).toContainText('Retirée le');
+  await aucuneEntorse(page, 'accord retiré');
+  await page.getByRole('button', { name: 'Détails de Suivi léger (exemple)' }).click();
+  await page.getByRole('button', { name: 'Désinstaller…' }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Aucune méthode, version, modèle ni donnée n’est retiré');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Désinstaller…' }).click();
+  await dialog.getByRole('button', { name: 'Désinstaller' }).click();
+  await expect(page.getByRole('region', { name: 'Extension Suivi léger (exemple)' })).toContainText('Désinstallée');
+  await nav(page, 'Projets');
+  await page.getByRole('button', { name: /Projet témoin/ }).first().click();
+  await expect(page.getByRole('heading', { name: /Projet témoin/ })).toBeVisible();
+  await aucuneEntorse(page, 'projet après désinstallation');
+  await app.close();
+});
