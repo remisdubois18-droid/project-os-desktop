@@ -23,7 +23,9 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-const TITLES = ['Задача первая', 'Задача вторая', '任务一', '任务二', 'Εργασία πρώτη', 'Εργασία δεύτερη', 'المهمة الأولى', 'المهمة الثانية', '!!!', '???'];
+const TITLES = ['Задача первая', 'Задача вторая', '任务一', '任务二', 'Εργασία πρώτη', 'Εργασία δεύτερη', 'المهمة الأولى', 'المهمة الثانية', '!!!', '???',
+  // V2-3 : paires qui ne diffèrent que par la partie non latine et partagent un chiffre ou un mot latin (la classe de lettres Unicode doit être vérifiée)
+  'Задача 1', 'Другая 1', 'Tâche Задача', 'Tâche Другая'];
 
 describe('titres non latins', () => {
   it('chaque titre distinct est créé ; aucun n’est écarté comme doublon', async () => {
