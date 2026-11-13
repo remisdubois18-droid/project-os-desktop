@@ -1,0 +1,19 @@
+# V2-5 — Vague 2 de l’audit avant diffusion : écrans de la plateforme
+
+**Statut** : en cours (lancé le 2026-11-13, décision D-216, tête extraite `cf5921e`, intégration g46). **Branche** : `claude/v2-5-plateforme-ecrans`.
+**Responsable** : une seule session (cette fiche).
+
+## Étape 0 — liste reçue et fichiers attribués
+
+Fichiers corrigeables : `access` (backend hors catalogue et grille des droits ; écrans `src/renderer/features/access/**` hors `PermissionsTable`),
+`team-setup` (hors SD), `extensions`, `providers` (backend, `src/core/**` correspondant, écrans), `src/renderer/features/{help,sharing}/**`, et leurs essais.
+Les lignes de `access/service.ts` qui relisent « malgré n alerte(s) à vérifier » appartiennent à V2-3 : non touchées.
+Hors périmètre : grille des droits (`PermissionsTable`, `permissions.ts`, `pilot-rights.tsx`, catalogue), équipe complète (SD), connecteurs par familles (CF),
+méthodes fournies figées, fichiers des autres lots V2, synchronisation et enregistrements (V2-7), `docs/**` (listés ci-dessous pour ORCH).
+
+Liste : 1 essai AUD-9 (modèle mesuré au-delà de 500) ; 2 D-3 extensions ; 3 D-5 fournisseurs ; 4 D-6 « dérogation » ; 5 D-10 « accordée(s) ».
+
+## Journal
+
+| N° | Élément | Reproduit ? | Essai | Commit | Mutation |
+|----|---------|-------------|-------|--------|----------|
