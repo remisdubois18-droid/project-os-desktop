@@ -59,4 +59,20 @@ describe('AUD-2 : noms sans rien de visible', () => {
     }
     expect((await app.call('label.get', { projectId: p.id })).labels.map((l) => l.name)).toEqual(['Visible']);
   });
+
+  it('AUD-11 : liste à cocher — texte d’une case et titre d’une liste refusés', async () => {
+    const p = await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' });
+    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Visible' });
+    const list = await app.call('checklist.addList', { itemId: a.id, title: 'Visible' });
+    const c = await app.call('checklist.add', { itemId: a.id, text: 'Visible', listId: list.lists[0]!.id });
+    const entry = c.lists[0]!.entries[0]!;
+    for (const b of BLANKS) {
+      expect(await refusal(app.call('checklist.add', { itemId: a.id, text: b })), JSON.stringify(b)).toBe('VALIDATION');
+      expect(await refusal(app.call('checklist.rename', { id: entry.id, text: b })), JSON.stringify(b)).toBe('VALIDATION');
+      expect(await refusal(app.call('checklist.addList', { itemId: a.id, title: b })), JSON.stringify(b)).toBe('VALIDATION');
+      expect(await refusal(app.call('checklist.renameList', { id: list.lists[0]!.id, title: b })), JSON.stringify(b)).toBe('VALIDATION');
+    }
+    const after = await app.call('checklist.list', { itemId: a.id });
+    expect(after.lists.map((l) => [l.title, l.entries.map((e) => e.text)])).toEqual([['Visible', ['Visible']]]);
+  });
 });
