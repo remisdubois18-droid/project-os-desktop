@@ -1,0 +1,203 @@
+/**
+ * W3-4 (vague 3 de l’audit avant diffusion, D-220), moment A — le parcours d’une personne qui sauvegarde puis change de PC :
+ * données saisies à l’écran (projet, action modifiée), deux projets reliés, un document à deux versions → sauvegarde chiffrée
+ * depuis l’écran → vérification (bon mot de passe, mauvais, fichier étranger) → fermeture → installation propre (autre dossier,
+ * autres réglages) → restauration par l’écran → données, relation, versions du document, historique retrouvés → relance.
+ *
+ * Dit : l’API ne sert qu’à préparer le décor impossible à l’écran d’une traite (second projet, relation, document et sa
+ * deuxième version) et à relire ce que l’écran ne montre pas (relation). Les dialogues natifs sont remplacés (`dialog.show*`).
+ * Rien n’est vu par une personne ; ni Windows ni deux vrais ordinateurs.
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { noteMethod } from '../fixtures/documents/method';
+import { p, writeDocx } from '../fixtures/documents/docx-builder';
+import { launch, sandbox, shot } from './app';
+
+async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
+  await app.evaluate(({ dialog }, q) => {
+    const d = dialog as unknown as Record<string, unknown>;
+    if (q.save) d.showSaveDialog = async () => ({ canceled: false, filePath: q.save });
+    if (q.open) d.showOpenDialog = async () => ({ canceled: false, filePaths: [q.open] });
+  }, paths);
+}
+
+async function api<T = any>(page: Page, method: string, params: unknown = {}): Promise<T> {
+  return page.evaluate(
+    async ([m, q]) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      const r = await b.invoke(m as never, q as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as never;
+    },
+    [method, params] as [string, unknown],
+  ) as Promise<T>;
+}
+
+/** Contrôle de langue et de mise en page de l’écran courant (D-220) : fenêtre 1366 × 768, pas de défilement horizontal, mots. */
+export async function controlerEcran(page: Page, nom: string): Promise<void> {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const defilement = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(defilement, `${nom} : défilement horizontal`).toBeLessThanOrEqual(0);
+  const texte = await page.evaluate(() => document.body.innerText);
+  expect(texte, `${nom} : « (s) »`).not.toMatch(/\w\(s\)/);
+  expect(texte, `${nom} : apostrophe droite`).not.toMatch(/\w'\w/);
+  expect(texte, `${nom} : mot interdit`).not.toMatch(/dérogation|\bPhase\b|\bundefined\b|\[object|Error:|ENOENT|EPERM|EACCES/i);
+}
+
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+
+test('sauvegarde chiffrée, installation propre, restauration : données, relation, versions et historique retrouvés', async () => {
+  test.setTimeout(300_000);
+  const poste1 = sandbox();
+  const poste2 = sandbox();
+  const sorties = join(poste1.root, 'sorties');
+  mkdirSync(sorties, { recursive: true });
+  const archive = join(sorties, 'Espace DSI.posbackup');
+  const PW = 'mot-de-passe-w3-4';
+
+  // ---------------------------------------------------------------- Poste 1
+  let { app, page } = await launch(poste1);
+  await page.getByLabel('Nom de l’espace').fill('Espace DSI');
+  await page.getByLabel('Dossier de l’espace').fill(join(poste1.workspaces, 'Espace DSI'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
+  await controlerEcran(page, 'accueil de l’espace');
+
+  // Projet et action par l’écran, puis une modification (version 2 de l’élément, inscrite à l’historique).
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Refonte intranet');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Titre').fill('Recenser les besoins');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  const row = page.locator('.view-list tr[data-item-ref="A-1"]');
+  await row.getByRole('button', { name: 'Recenser les besoins' }).click();
+  await dialog.getByLabel('Titre').fill('Recenser les besoins des services');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(row).toContainText('Recenser les besoins des services');
+
+  // Décor par l’API : un second projet, une relation entre deux éléments, un document à deux versions.
+  const projets = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
+  const refonte = projets.find((x) => x.name === 'Refonte intranet')!;
+  const a1 = (await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId: refonte.id }))[0]!;
+  const a2 = await api<{ id: string }>(page, 'items.create', { projectId: refonte.id, typeKey: 'action', title: 'Former les équipes' });
+  await api(page, 'links.create', { projectId: refonte.id, fromId: a2.id, toId: a1.id, kind: 'depends_on' });
+  await api(page, 'methods.importDefinition', { definition: noteMethod() });
+  const archives = await api<{ id: string }>(page, 'projects.create', { name: 'Archives', code: 'ARC', methodKey: 'test.documents' });
+  const v1 = writeDocx(join(poste1.root, 'note-v1.docx'), p('Première rédaction'));
+  const v2 = writeDocx(join(poste1.root, 'note-v2.docx'), p('Seconde rédaction'));
+  const doc = await api<{ item: { id: string } }>(page, 'documents.importFile', { projectId: archives.id, typeKey: 'note', sourcePath: v1, title: 'Note de cadrage' });
+  await api(page, 'documents.importVersion', { documentId: doc.item.id, sourcePath: v2, note: 'Seconde version' });
+
+  // Sauvegarde par l’écran.
+  await nav(page, 'Sauvegarde et restauration');
+  await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
+  await controlerEcran(page, 'Sauvegarde et restauration');
+  await stubDialogs(app, { save: archive });
+  const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  // Mot de passe trop court puis non confirmé : refus expliqué, aucun fichier.
+  await carte.getByLabel('Mot de passe de la sauvegarde').fill('court');
+  await carte.getByLabel('Confirmation').fill('court');
+  await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
+  await carte.getByLabel('Mot de passe de la sauvegarde').fill(PW);
+  await carte.getByLabel('Confirmation').fill(`${PW}x`);
+  await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
+  expect(existsSync(archive)).toBe(false);
+  await carte.getByLabel('Confirmation').fill(PW);
+  await carte.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
+  await expect(page.getByRole('heading', { name: 'Sauvegarde créée et vérifiée' })).toBeVisible();
+  await expect(page.locator('.backup-result')).toContainText(archive);
+  expect(readdirSync(sorties)).toEqual(['Espace DSI.posbackup']);
+  await controlerEcran(page, 'sauvegarde créée');
+  await shot(page, 'w3-4-a-01-sauvegarde');
+
+  // Vérification : mauvais mot de passe, fichier étranger, puis le bon.
+  await stubDialogs(app, { open: archive });
+  await page.getByRole('button', { name: 'Vérifier une sauvegarde…' }).click();
+  await page.getByLabel('Mot de passe du fichier chiffré').fill('mot-de-passe-faux');
+  await page.getByRole('button', { name: 'Vérifier', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Mot de passe incorrect');
+  await page.getByLabel('Mot de passe du fichier chiffré').fill(PW);
+  await page.getByRole('button', { name: 'Vérifier', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Sauvegarde valide' })).toBeVisible();
+  const etranger = join(sorties, 'facture.posbackup');
+  writeFileSync(etranger, 'pas une sauvegarde');
+  await stubDialogs(app, { open: etranger });
+  await page.getByRole('button', { name: 'Vérifier une sauvegarde…' }).click();
+  await expect(page.getByRole('alert')).toContainText('n’est pas une sauvegarde Project OS');
+  await controlerEcran(page, 'vérification refusée');
+  await app.close();
+
+  // ---------------------------------------------------------------- Poste 2 : installation propre
+  ({ app, page } = await launch(poste2));
+  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
+  const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
+  await controlerEcran(page, 'Restaurer une sauvegarde');
+  await stubDialogs(app, { open: archive });
+  await restore.getByRole('button', { name: 'Parcourir…' }).first().click();
+  // Mauvais mot de passe : refus expliqué, rien de créé.
+  await restore.getByLabel('Mot de passe de la sauvegarde').fill('mot-de-passe-faux');
+  await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
+  await expect(restore.getByRole('alert')).toContainText('Mot de passe incorrect');
+  await restore.getByLabel('Mot de passe de la sauvegarde').fill(PW);
+  await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
+  await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
+  const cible = join(poste2.root, 'restaurations', 'Espace DSI');
+  await restore.getByLabel('Dossier du nouvel espace').fill(cible);
+  await restore.getByRole('radio', { name: 'À l’identique' }).check();
+  await controlerEcran(page, 'Restaurer une sauvegarde (vérifiée)');
+  await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
+  const fait = page.getByRole('dialog', { name: 'Espace restauré' });
+  await expect(fait).toContainText(cible);
+  await fait.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
+
+  // Données retrouvées par l’écran.
+  const verifier = async (): Promise<void> => {
+    await nav(page, 'Projets');
+    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await page.getByRole('tab', { name: 'Actions' }).click();
+    await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
+    await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Former les équipes');
+    // Relation et document relus (l’API sert à relire, dit plus haut).
+    const rp = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).map((x) => x.name).sort();
+    expect(rp).toEqual(['Archives', 'Refonte intranet']);
+    const liens = await api<{ kind: string }[]>(page, 'links.list', { projectId: (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((x) => x.name === 'Refonte intranet')!.id });
+    expect(liens.map((l) => l.kind)).toEqual(['depends_on']);
+    const archivesId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((x) => x.name === 'Archives')!.id;
+    const docs = await api<{ item: { id: string } }[]>(page, 'documents.list', { projectId: archivesId });
+    expect(docs).toHaveLength(1);
+    const detail = await api<{ versions: { intact: boolean }[] }>(page, 'documents.get', { documentId: docs[0]!.item.id });
+    expect(detail.versions).toHaveLength(2);
+    expect(detail.versions.every((v) => v.intact)).toBe(true);
+    await nav(page, 'Projets');
+    await page.getByRole('button', { name: 'Archives' }).first().click();
+    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await expect(page.locator('.documents-row').filter({ hasText: 'Note de cadrage' }).first()).toBeVisible();
+    await controlerEcran(page, 'Documents restaurés');
+    // Historique : l’édition de l’action et la création de l’autre action sont là (la sauvegarde est écrite après l’instantané).
+    await nav(page, 'Journal');
+    const journal = page.locator('.history-audit-table');
+    await expect(journal).toContainText('Recenser les besoins des services');
+    await expect(journal).toContainText('Former les équipes');
+    await controlerEcran(page, 'Journal restauré');
+  };
+  await verifier();
+  await app.close();
+
+  // ---------------------------------------------------------------- Relance de l’application restaurée : rien de perdu.
+  ({ app, page } = await launch(poste2));
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
+  await verifier();
+  await app.close();
+});
