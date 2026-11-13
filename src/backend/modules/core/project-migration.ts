@@ -17,6 +17,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
+import { plural } from '../../../core/domain/text';
 
 interface MigrationRow {
   id: string;
@@ -237,11 +238,11 @@ export class ProjectMigrationService {
         throw new PosError(
           'VALIDATION',
           'Choisissez le nouvel état des éléments dont l’état disparaît.',
-          missing.map((m) => ({ path: `stateMappings.${m.typeKey}.${m.fromState}`, message: `État « ${m.fromLabel} » (${m.itemCount} élément(s)) : correspondance requise.` })),
+          missing.map((m) => ({ path: `stateMappings.${m.typeKey}.${m.fromState}`, message: `État « ${m.fromLabel} » (${plural(m.itemCount, 'élément', 'éléments')}) : correspondance requise.` })),
         );
       }
       if (plan.dataLoss.length > 0 && !params.acceptDataLoss) {
-        throw new PosError('VALIDATION', `Cette migration supprime ${plan.dataLoss.length} valeur(s) : confirmez explicitement la perte (elles restent dans l’historique).`, plan.dataLoss);
+        throw new PosError('VALIDATION', `Cette migration supprime ${plural(plan.dataLoss.length, 'valeur', 'valeurs')} : confirmez explicitement la perte (${plan.dataLoss.length > 1 ? 'elles restent' : 'elle reste'} dans l’historique).`, plan.dataLoss);
       }
 
       const from = this.s.projects.methodOf(project);

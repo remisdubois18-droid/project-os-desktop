@@ -43,3 +43,11 @@ export function plural(n: number, one: string, many: string, zero?: string): str
   if (n === 0 && zero !== undefined) return zero;
   return `${n} ${n > 1 ? many : one}`;
 }
+
+/**
+ * Vrai si le texte n'a rien de visible : vide, espaces de toute sorte, caractères de format (espace sans chasse, liant, BOM, trait d'union
+ * conditionnel) et remplisseurs. Un nom ainsi fait ne se distingue pas d'un nom vide (AUD-2) ; un nom visible entouré de tels signes n'est pas touché.
+ */
+export function isBlankText(value: string): boolean {
+  return /^[\s\p{Cf}\u034f\u115f\u1160\u2800\u3164\uffa0]*$/u.test(value);
+}

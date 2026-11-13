@@ -4,7 +4,7 @@
  * toujours écrit, la couleur ne porte jamais le sens seule. Aucune règle ne se fonde sur une heure de ligne : l'ordre
  * d'affichage est le nom plié puis l'identifiant.
  */
-import { foldText, plural } from './text';
+import { foldText, isBlankText, plural } from './text';
 
 /** Bornes partagées par l'écran et le service (proposées, à ratifier : 30 par projet, 10 par carte, 40 signes). */
 export const LABELS_PER_PROJECT_MAX = 30;
@@ -59,7 +59,7 @@ export type LabelNameCheck = { ok: true; name: string } | { ok: false; message: 
  */
 export function validateLabelName(raw: string, others: readonly { name: string }[]): LabelNameCheck {
   const name = raw.trim();
-  if (name === '') return { ok: false, message: 'Le nom de l’étiquette est obligatoire.' };
+  if (isBlankText(name)) return { ok: false, message: 'Le nom de l’étiquette est obligatoire.' };
   if ([...name].length > LABEL_NAME_MAX) return { ok: false, message: `Le nom d’une étiquette tient en ${LABEL_NAME_MAX} signes au plus.` };
   const same = others.find((o) => foldText(o.name.trim()) === foldText(name));
   if (same) return { ok: false, message: `Une étiquette « ${same.name} » existe déjà : posez-la plutôt.` };

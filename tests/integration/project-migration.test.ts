@@ -123,7 +123,7 @@ describe('migration de méthode (UC-14)', () => {
     await app.call('methods.updateDraft', { key: v2.key, version: v2.version, definition: def });
     await app.call('methods.publish', { key: v2.key, version: v2.version });
     const plan = await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.1.0' });
-    expect(plan.blocking).toEqual(['Le type « Décision » n’existe plus dans la version 1.1.0 alors que 1 élément(s) l’utilisent.']);
+    expect(plan.blocking).toEqual(['Le type « Décision » n’existe plus dans la version 1.1.0 alors que 1 élément l’utilise.']);
     await expect(app.call('projects.migrate', { id: p.id, rev: p.rev, toVersion: '1.1.0', acceptDataLoss: true })).rejects.toMatchObject({
       code: 'VALIDATION',
     });

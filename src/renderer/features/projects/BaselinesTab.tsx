@@ -13,6 +13,7 @@ import { formatAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
@@ -134,7 +135,7 @@ function Comparison({ comparison, ctx, calendar }: { comparison: BaselineCompari
         Écarts avec la référence n° {baseline.number} « {baseline.label} »
       </h2>
       <p className="small muted">
-        {changed.length} élément(s) modifié(s), {added.length} ajouté(s), {removed.length} retiré(s) depuis le {formatDateTime(baseline.capturedAt)}.
+        {plural(changed.length, 'élément modifié', 'éléments modifiés')}, {plural(added.length, 'ajouté', 'ajoutés')}, {plural(removed.length, 'retiré', 'retirés')} depuis le {formatDateTime(baseline.capturedAt)}.
       </p>
       {hasPhases && !milestonesCaptured && (
         <p className="small muted" data-baseline="jalons-non-captures">
@@ -275,7 +276,7 @@ function CaptureDialog({ ctx, baselines, onClose }: { ctx: ProjectContext; basel
     >
       <ErrorBanner error={error} />
       <p className="small muted">
-        La référence fige le périmètre ({ctx.items.length} élément(s)), les dates et les statuts actuels. Elle ne pourra plus être modifiée ni supprimée.
+        La référence fige le périmètre ({plural(ctx.items.length, 'élément', 'éléments')}), les dates et les statuts actuels. Elle ne pourra plus être modifiée ni supprimée.
       </p>
       <FormField
         label="Demande de changement approuvée"

@@ -2,6 +2,7 @@
  * Listes à cocher d'une carte (T7a) : règles pures, sans lecture ni écriture. Une carte porte jusqu'à 20 listes, chacune avec
  * un titre court ; la progression d'une carte additionne toutes ses listes. Cocher n'est jamais une règle de clôture.
  */
+import { isBlankText } from './text';
 
 /** Nombre maximal de listes d'une carte. */
 export const CHECKLIST_MAX_LISTS = 20;
@@ -19,7 +20,7 @@ export type ListTitleCheck = { ok: true; title: string } | { ok: false; message:
 /** Titre normalisé (blancs de bord retirés) ou refus en français : vide, caractère de contrôle, trop long (jamais coupé). */
 export function normalizeListTitle(raw: string): ListTitleCheck {
   const title = raw.trim();
-  if (!title) return { ok: false, message: 'Le titre de la liste est obligatoire.' };
+  if (isBlankText(title)) return { ok: false, message: 'Le titre de la liste est obligatoire.' };
   if (CONTROL.test(title)) return { ok: false, message: 'Le titre de la liste contient un caractère qui ne peut pas s’écrire.' };
   if (title.length > CHECKLIST_LIST_TITLE_MAX) return { ok: false, message: `Le titre d’une liste fait ${CHECKLIST_LIST_TITLE_MAX} signes au plus.` };
   return { ok: true, title };
