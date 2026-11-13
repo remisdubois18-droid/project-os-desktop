@@ -74,7 +74,7 @@ Linux seulement (pas d'essai Windows) ; deux postes simulés sur une machine, po
 
 ## Décisions encore ouvertes
 
-D-3 (texte `statusLabel` « fichiers non synchronisés (C5) », hors de mes fichiers) ; les deux échecs e2e non reproduits ci-dessus (à surveiller par ORCH).
+D-3 (texte `statusLabel` « fichiers non synchronisés (C5) », hors de mes fichiers ; **levée**, voir Clôture) ; les deux échecs e2e non reproduits ci-dessus (à surveiller par ORCH).
 
 ## Proposition de ligne STATUS d'UC-42 (D-1, à poser par ORCH)
 
