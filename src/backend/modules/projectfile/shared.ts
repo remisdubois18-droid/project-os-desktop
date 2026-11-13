@@ -251,7 +251,7 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
       if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', IN_PROGRESS);
       if (PosError.is(e)) throw e;
       const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
-      throw new PosError('INTERNAL', `Le projet n’a pas pu être donné : ${why} ${NOTHING_WRITTEN}`);
+      throw new PosError('INTERNAL', `Le projet n’a pas pu être ${input.relay.kind === 'return' ? 'rendu' : 'donné'} : ${why} ${NOTHING_WRITTEN}`);
     }
     if (PosError.is(e) && e.code === 'CONFLICT') {
       // Un autre dépôt, du même contenu, a publié ce nom entre-temps : relecture. Sinon refus clair, rien n'est écrasé.
