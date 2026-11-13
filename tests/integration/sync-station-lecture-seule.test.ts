@@ -323,7 +323,7 @@ describe('vrai verrou (EBUSY imité) : message gardé, reprises gardées, prépa
     );
     expect(refusal).toMatchObject({ code: 'UNSUPPORTED' });
     const message = (refusal as Error).message;
-    expect(message).toMatch(new RegExp(`^Retrait des données propres au poste impossible : un fichier est verrouillé par un autre programme \\(antivirus ou indexation \\?\\) \\(${orphan}\\)\\. Rien n'a été créé dans le dossier choisi ; réessayez dans un moment\\. `));
+    expect(message).toMatch(new RegExp(`^Retrait des données propres au poste impossible : un fichier est verrouillé par un autre programme \\(antivirus ou indexation \\?\\) \\(${orphan}\\)\\. Rien n’a été créé dans le dossier choisi ; réessayez dans un moment\\. `));
     expect(message).toContain(`Une copie préparée de l’état reste dans ${prep} (retrait impossible) : elle sera retirée au prochain essai, ou supprimez-la.`);
     // Retrait dans la copie (8 essais) puis retrait de la préparation (8 essais) : reprises gardées, chaque échec consigné.
     expect(fault.lock.hits).toBe(2 * ATTEMPTS);
@@ -366,7 +366,7 @@ describe('vrai verrou (EBUSY imité) : message gardé, reprises gardées, prépa
     console.log(`MESURE-GEL nettoyage d’une préparation verrouillée : ${Math.round(ms)} ms d’attente, plus long blocage du processus ${Math.round(gap)} ms`);
     expect(refusal).toMatchObject({ code: 'UNSUPPORTED' });
     expect((refusal as Error).message).toBe(
-      `Nettoyage d’une préparation interrompue impossible : un fichier est verrouillé par un autre programme (antivirus ou indexation ?) (.espace.preparation-pos). Rien n'a été créé dans le dossier choisi ; réessayez dans un moment. Une copie préparée de l’état reste dans ${prep} (retrait impossible) : elle sera retirée au prochain essai, ou supprimez-la.`,
+      `Nettoyage d’une préparation interrompue impossible : un fichier est verrouillé par un autre programme (antivirus ou indexation ?) (.espace.preparation-pos). Rien n’a été créé dans le dossier choisi ; réessayez dans un moment. Une copie préparée de l’état reste dans ${prep} (retrait impossible) : elle sera retirée au prochain essai, ou supprimez-la.`,
     );
     expect(fault.lock.hits).toBe(ATTEMPTS);
     expect(ms).toBeGreaterThanOrEqual(1300); // 50 × (1 + … + 7) ms : reprises gardées

@@ -1494,7 +1494,7 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
         } catch {
           // Repli impossible (revue CTRL nº7, D4) : l'ancienne copie reste dans « .realign-ancien » — le
           // message le nomme pour que l'opérateur la remette à sa place avant de rouvrir l'espace.
-          throw new PosError('INTERNAL', `échange interrompu : la copie précédente est conservée dans le dossier « ${basename(retired)} » à côté de l'espace — remettez-la à sa place avant de le rouvrir`);
+          throw new PosError('INTERNAL', `échange interrompu : la copie précédente est conservée dans le dossier « ${basename(retired)} » à côté de l’espace — remettez-la à sa place avant de le rouvrir`);
         }
         throw e;
       }
