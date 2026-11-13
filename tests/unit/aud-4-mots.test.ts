@@ -10,16 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = join(__dirname, '..', '..');
 
-/**
- * Exceptions motivées (Demandes AUD-4-D1 et AUD-4-D2 de la fiche) : `mspdi.ts` rend « (n élément(s)) » que `tests/unit/formats-pieces.test.ts`
- * (FIN-D, formats) attend tel quel ; la correction exige de modifier cet essai, qui n’est pas de ce domaine.
- */
-const TOLEREES = [
-  'src/core/imports/mspdi.ts:211',
-  // Demande AUD-4-D2 : « malgré n alerte(s) à vérifier » est le vocabulaire fixe relu tel quel par `access/service.ts` (ligne 2644)
-  // et `backup/audit.ts` (ligne 846), hors de ce domaine ; le changer seul casserait la réduction du résumé d’historique.
-  'src/backend/modules/meetings/service.ts:1106',
-];
+const TOLEREES: string[] = []; // V2-3 : les tolérances des Demandes AUD-4-D1 et AUD-4-D2 sont retirées (textes corrigés)
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -57,13 +48,7 @@ function offenders(dirs: string[]): string[] {
  * Messages affichés avec une apostrophe droite (« l'espace » au lieu de « l’espace ») : chaînes entre guillemets doubles ou
  * accents graves, hors requêtes SQL, commentaires et lignes de code. Seule une apostrophe collée à deux lettres compte.
  */
-const APOSTROPHES_TOLEREES = [
-  // Demande AUD-4-D1 : messages lus par le module Documents, attendus tels quels par `tests/unit/formats-pieces.test.ts` (FIN-D).
-  'src/core/imports/mpx.ts:313',
-  'src/core/imports/mpx.ts:326',
-  'src/core/imports/mspdi.ts:120',
-  'src/core/imports/mspdi.ts:145',
-];
+const APOSTROPHES_TOLEREES: string[] = []; // V2-3 : les quatre tolérances de la Demande AUD-4-D1 sont retirées (apostrophes corrigées)
 function straightApostrophes(dirs: string[]): string[] {
   const hits: string[] = [];
   for (const d of dirs) {
@@ -92,15 +77,7 @@ function straightApostrophes(dirs: string[]): string[] {
  * la clé voyage à part (`details.reason`, `code` de l’état), jamais dans la phrase lue par la personne. Seuls comptent les textes
  * entre guillemets (hors commentaires) ; les codes système d’un échec réseau (« injoignable (ECONNREFUSED) ») sont un diagnostic voulu.
  */
-const CLES_TOLEREES = [
-  // Demande AUD-4-D5 : messages d’erreurs levées, dont les clés sont attendues telles quelles par une cinquantaine d’assertions
-  // de `tests/unit/imports-odb.test.ts`, `imports-access.test.ts` et `documents-one.test.ts` (FIN-D) ; seule la phrase d’état
-  // montrée à l’écran d’import est corrigée (`aud-4-odb-message.test.ts`).
-  'src/core/imports/access.ts:19',
-  'src/core/imports/odb.ts:28',
-  'src/backend/modules/imports/access.ts:141',
-  'src/backend/modules/imports/odb.ts:32',
-];
+const CLES_TOLEREES: string[] = []; // V2-3 : les quatre tolérances de la Demande AUD-4-D5 sont retirées (la clé voyage dans `details.reason`)
 function technicalKeys(dirs: string[], withCode = false): string[] {
   const hits: string[] = [];
   for (const d of dirs) {
