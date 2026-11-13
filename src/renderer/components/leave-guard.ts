@@ -109,6 +109,7 @@ export interface ClosePresenter {
 
 const closeBridge = (): CloseBridge | undefined => (globalThis as { projectOsClose?: CloseBridge }).projectOsClose;
 let presenter: ClosePresenter | null = null;
+let general: (() => void) | null = null;
 
 /** Déclare l'écran qui protège sa saisie ; rend sa fonction de retrait. Un seul à la fois : le dernier déclaré. */
 export function registerClosePresenter(p: ClosePresenter): () => void {
@@ -123,8 +124,10 @@ export function registerClosePresenter(p: ClosePresenter): () => void {
  * `dirtyGuards()` (fiche, assistant, formulaires) quand aucun écran propre (`registerClosePresenter`) n'a de saisie à perdre.
  */
 export function registerGeneralClosePresenter(ask: () => void): () => void {
-  void ask;
-  return () => undefined;
+  general = ask;
+  return () => {
+    if (general === ask) general = null;
+  };
 }
 
 /** Réponse à la fermeture demandée : `true` ferme la fenêtre, `false` la garde. */
@@ -135,7 +138,8 @@ export function answerClose(close: boolean): void {
 /** Traitement d'une demande de fermeture (exporté pour l'essai). */
 export function handleCloseRequest(): void {
   // Aucun écran à protéger : on ne touche à rien (ni focus, ni champ actif dont la sortie écrirait pendant l'arrêt).
-  if (!presenter) {
+  // Le dialogue général n'entre en jeu que si un formulaire est déclaré (`guards`) : sans lui, rien n'est à perdre.
+  if (!presenter && !(general && guards.size > 0)) {
     answerClose(true);
     return;
   }
@@ -145,13 +149,15 @@ export function handleCloseRequest(): void {
   const active = (globalThis as { document?: { activeElement?: Active | null } }).document?.activeElement ?? null;
   active?.blur?.();
   setTimeout(() => {
-    const p = presenter;
-    if (p && p.dirty()) {
+    // L'écran propre d'abord (brouillon du Studio) ; sinon toute saisie gardée par `dirtyGuards()` (V2-6, D-9 d'AUD-8).
+    const own = presenter && presenter.dirty() ? presenter : null;
+    const ask = own ? () => own.ask() : general && dirtyGuards().length > 0 ? general : null;
+    if (ask) {
       answerClose(false);
       // Le `blur` a rendu le focus au corps de la page : on le rend au champ juste avant le dialogue, qui mémorise alors
       // ce champ et le lui rend seul à « Annuler » / Échap (relance 3, constat 1).
       if (active?.isConnected) active.focus?.();
-      p.ask();
+      ask();
       return;
     }
     answerClose(true);
