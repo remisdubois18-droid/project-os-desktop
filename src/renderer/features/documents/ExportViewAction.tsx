@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { VIEW_EXPORT_FORMATS, type ViewExportFormat } from '../../../core/contracts/api/documents';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
+import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ViewActionContext, ViewExportScope } from '../types';
 import { useRunner } from './common';
@@ -51,7 +52,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
     if (!target) return;
     const done = await run(
       () => call('documents.exportView', { projectId: ctx.project.project.id, viewKey: ctx.view.key, format, targetPath: target.path, overwrite: target.replaceConfirmed, options: ctx.options, ...(itemIdsFor(choice, snapshot) ? { itemIds: itemIdsFor(choice, snapshot)! } : {}) }),
-      (r) => `Vue exportée : ${r.rows} ligne(s), ${r.columns} colonne(s)${r.truncated ? ` ; ${r.truncated} cellule(s) raccourcie(s) à 32 767 caractères (${format === 'pdf' ? 'limite d’une cellule imprimée' : 'limite d’une cellule de classeur'})` : ''}${r.replaced ? ' ; fichier existant remplacé' : ''} — ${r.path}`,
+      (r) => `Vue exportée : ${plural(r.rows, 'ligne', 'lignes')}, ${plural(r.columns, 'colonne', 'colonnes')}${r.truncated ? ` ; ${plural(r.truncated, 'cellule raccourcie', 'cellules raccourcies')} à 32 767 caractères (${format === 'pdf' ? 'limite d’une cellule imprimée' : 'limite d’une cellule de classeur'})` : ''}${r.replaced ? ' ; fichier existant remplacé' : ''} — ${r.path}`,
     );
     if (done) setOpen(false);
   };

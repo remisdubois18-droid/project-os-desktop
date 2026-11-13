@@ -89,6 +89,7 @@ import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOther
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
+import { plural } from '../../../core/domain/text';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -1381,7 +1382,7 @@ export class DocumentService {
       if (errors.length) {
         throw new PosError(
           'VALIDATION',
-          `Le modèle ne peut pas être publié : ${errors.length} problème(s) de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
+          `Le modèle ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
           errors.map<Issue>((i) => ({ path: i.slot ?? undefined, message: i.message })),
         );
       }
@@ -2149,7 +2150,7 @@ export class DocumentService {
           DOCUMENT_ENTITY,
           item.id,
           'generated',
-          `Version ${version} générée depuis le modèle « ${t.name} » v${tv.version}${missingCount ? ` — ${missingCount} valeur(s) absente(s) signalée(s)` : ''}${carry ? carryOverEventSuffix(carry.trace) : ''}`,
+          `Version ${version} générée depuis le modèle « ${t.name} » v${tv.version}${missingCount ? ` — ${plural(missingCount, 'valeur absente signalée', 'valeurs absentes signalées')}` : ''}${carry ? carryOverEventSuffix(carry.trace) : ''}`,
           { ref: item.ref, version, templateId: t.id, templateVersion: Number(tv.version), missing: missingCount },
         );
         if (this.lastValidatedVersion(item, def, this.versionRows(item.id).filter((r) => r.id !== versionId)) !== null && stateCategory(def, item.typeKey, item.state) === 'done') {
@@ -2541,7 +2542,7 @@ export class DocumentService {
         anonymized: removed,
       });
     } else {
-      this.record(null, TEMPLATE_ENTITY, p.templateId, 'template_imported', `Modèle « ${p.name} » importé (${where}, ${p.version.slots.length} emplacement(s))${removed.length ? ' — métadonnées identifiantes retirées de la copie' : ''}`, {
+      this.record(null, TEMPLATE_ENTITY, p.templateId, 'template_imported', `Modèle « ${p.name} » importé (${where}, ${plural(p.version.slots.length, 'emplacement', 'emplacements')})${removed.length ? ' — métadonnées identifiantes retirées de la copie' : ''}`, {
         name: p.name,
         methodKey: p.methodKey,
         typeKey: p.typeKey,
