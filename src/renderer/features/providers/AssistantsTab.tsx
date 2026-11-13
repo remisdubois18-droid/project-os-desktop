@@ -18,6 +18,7 @@ import { AlertList } from '../projects/AlertList';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import { consentAssistants } from '../../../core/providers/consent';
 import { ProjectAssistantPanel } from './ProjectAssistantPanel';
+import { plural } from '../../components/text';
 
 /** Alertes de doublon et de contradiction du noyau (même fonction que l'écran de la réunion), sans rien écrire. */
 export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pending: Proposal[]): ProposalAlert[] {
@@ -137,7 +138,7 @@ export function ProposalCard({ p, ctx, onDone, pending = [] }: { p: Proposal; ct
         busy={false}
         onValidate={() => setConfirming(true)}
         onConfirm={() =>
-          act(() => call('proposals.accept', { id: p.id, ...(alerts.length > 0 ? { note: `Acceptée après vérification de ${alerts.length} alerte(s)` } : {}) }))
+          act(() => call('proposals.accept', { id: p.id, ...(alerts.length > 0 ? { note: `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` } : {}) }))
         }
         onCancel={() => setConfirming(false)}
         onReject={() => act(() => call('proposals.reject', { id: p.id, note: 'Rejetée depuis l’onglet Assistants' }))}
@@ -331,7 +332,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                   </>
                 ) : (
                   <>
-                    <strong>{result.proposals.length} proposition(s) à valider.</strong> Aucun élément n’a été créé.
+                    <strong>{plural(result.proposals.length, 'proposition à valider', 'propositions à valider')}.</strong> Aucun élément n’a été créé.
                     {result.run.warnings.length > 0 && (
                       <ul className="small">
                         {result.run.warnings.map((w) => (
@@ -401,7 +402,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                   </td>
                   <td>{r.destination}</td>
                   <td>{r.sentChars} caractères</td>
-                  <td>{r.outcome === 'failed' ? <span className="providers-error">Échec : {r.error}</span> : `${r.proposalIds.length} proposition(s)`}</td>
+                  <td>{r.outcome === 'failed' ? <span className="providers-error">Échec : {r.error}</span> : plural(r.proposalIds.length, 'proposition', 'propositions')}</td>
                 </tr>
               ))}
             </tbody>
