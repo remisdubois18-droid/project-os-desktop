@@ -33,7 +33,7 @@ describe('SCR-A1b : validation de la condition « objets liés »', () => {
     expect(messages({ ...LINK, typeKey: 'fantome' } as Condition).join(' ')).toContain('type inconnu : fantome');
     expect(messages({ ...LINK, via: { reference: 'responsable' } } as Condition).join(' ')).toContain('exige un champ de type référence');
     expect(messages({ ...LINK, via: { reference: 'absent' } } as Condition).join(' ')).toContain('champ absent du type « Action » : absent');
-    expect(messages({ ...LINK, states: ['nulle_part'] } as Condition).join(' ')).toContain('état inconnu du type « Action » : nulle_part');
+    expect(messages({ ...LINK, states: ['nulle_part'] } as Condition).join(' ')).toContain('statut inconnu du type « Action » : nulle_part');
     expect(messages({ op: 'linked', typeKey: 'action', via: { link: 'depends_on' }, require: 'filled', field: 'absent' }).join(' ')).toContain('champ absent du type « Action » : absent');
   });
 

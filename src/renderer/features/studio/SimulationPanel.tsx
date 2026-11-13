@@ -13,12 +13,12 @@ import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button } from '../../components/ui';
 
 const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
-  unreachable_state: 'État inaccessible',
+  unreachable_state: 'Statut inaccessible',
   dead_end: 'Impasse',
   impossible_condition: 'Condition impossible',
   method_check: 'À vérifier',
   trapped_cycle: 'Cycle sans issue',
-  no_final_state: 'Aucun état final',
+  no_final_state: 'Aucun statut final',
   unused_workflow: 'Statuts inutilisés',
   type_without_view: 'Type sans vue',
   unusable_view: 'Vue inexploitable',
@@ -36,7 +36,7 @@ function severityWord(f: SimulationFinding, def: MethodDefinition | undefined): 
 }
 
 export function FindingsList({ findings, onNavigate, def }: { findings: SimulationFinding[]; onNavigate?: ((path: string) => void) | undefined; def?: MethodDefinition | undefined }) {
-  if (findings.length === 0) return <p className="studio-ok">Aucune alerte : aucun état inaccessible, impasse, condition impossible ni cycle sans issue détecté.</p>;
+  if (findings.length === 0) return <p className="studio-ok">Aucune alerte : aucun statut inaccessible, impasse, condition impossible ni cycle sans issue détecté.</p>;
   // Deux alertes de même message se distinguent par leur rang (« vue 1 », « étape 2 » ou « 1 sur 2 »), comme dans la liste des problèmes.
   const where = locateProblems(findings.map((f) => ({ severity: 'check' as const, message: f.message, path: f.path })));
   return (
@@ -97,7 +97,7 @@ export function Sandbox({ def }: { def: MethodDefinition }) {
         </div>
         <div className="studio-label">
           <label htmlFor="studio-sb-state">
-            État actuel de l’exemple
+            Statut actuel de l’exemple
           </label>
           <select id="studio-sb-state" value={currentState ?? ''} onChange={(e) => setState(e.target.value)}>
             {workflow.states.map((s) => (

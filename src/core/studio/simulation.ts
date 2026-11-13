@@ -187,7 +187,7 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
       );
       if (perStart.every((r) => r.length > 0)) {
         const reasons = [...new Set(perStart.flat())];
-        const fromText = t.from === '*' ? 'tout état' : t.from.map(label).join(', ');
+        const fromText = t.from === '*' ? 'tout statut' : t.from.map(label).join(', ');
         findings.push({
           rule: 'impossible_condition',
           severity: 'warning',
@@ -217,7 +217,7 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
           rule: 'unreachable_state',
           severity: 'warning',
           path: `${p}.states[${stateIndex(s.key)}]`,
-          message: `L’état « ${s.label} »${suffix(type)} n’est jamais atteint depuis l’état initial « ${label(workflow.initial)} ».`,
+          message: `Le statut « ${s.label} »${suffix(type)} n’est jamais atteint depuis le statut initial « ${label(workflow.initial)} ».`,
         });
       }
     }
@@ -230,7 +230,7 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
           rule: 'dead_end',
           severity: 'warning',
           path: `${p}.states[${stateIndex(s.key)}]`,
-          message: `L’état « ${s.label} »${suffix(type)} est une impasse : aucune transition n’en sort alors qu’il n’est ni terminé ni annulé.`,
+          message: `Le statut « ${s.label} »${suffix(type)} est une impasse : aucune transition n’en sort alors qu’il n’est ni terminé ni annulé.`,
         });
       }
     }
@@ -255,7 +255,7 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
         rule: 'trapped_cycle',
         severity: 'warning',
         path: `${p}.states[${stateIndex(ordered[0]!)}]`,
-        message: `Les états ${ordered.map((k) => `« ${label(k)} »`).join(', ')}${suffix(type)} forment un cycle sans issue : aucun état terminé ou annulé n’est atteignable.`,
+        message: `Les statuts ${ordered.map((k) => `« ${label(k)} »`).join(', ')}${suffix(type)} forment un cycle sans issue : aucun statut terminé ou annulé n’est atteignable.`,
       });
     }
   }

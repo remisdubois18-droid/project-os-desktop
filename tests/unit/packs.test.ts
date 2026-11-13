@@ -164,7 +164,7 @@ describe('format project-os/element-pack', () => {
     const cmp = compareContents(a, b);
     expect(cmp.added).toEqual(['formulaire « Tâche »']);
     expect(cmp.removed).toEqual(['référence au modèle « Compte rendu »']);
-    expect(cmp.changed).toEqual(['statuts « Suivi » : états ajoutés : Abandonné']);
+    expect(cmp.changed).toEqual(['statuts « Suivi » : statuts ajoutés : Abandonné']);
   });
 });
 
@@ -593,7 +593,7 @@ describe('relance 2 : clés gardées telles quelles, pseudo-champ category (R1-G
     expect(r.notes.join(' ')).toMatch(/champ « category » qui changerait son sens/);
     const fresh: MethodDefinition = { ...def, workflows: [], objectTypes: [typeWith([{ key: 'category', label: 'Catégorie', type: 'text' }])] };
     const n = insertWorkflow(fresh, el, { label: 'W', typeKey: 'cible' });
-    expect(n.notes.join(' ')).toMatch(/Attention : des conditions testent la catégorie de l’état/);
+    expect(n.notes.join(' ')).toMatch(/Attention : des conditions testent la catégorie du statut/);
   });
 });
 

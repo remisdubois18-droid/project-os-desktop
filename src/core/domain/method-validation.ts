@@ -308,8 +308,8 @@ function checkLinked(c: LinkedCondition, def: MethodDefinition, path: string, is
   }
   const workflow = def.workflows.find((w) => w.key === type.workflow);
   if (c.states?.length) {
-    if (!workflow) issues.push({ path, message: `La condition sur les éléments liés cite des états, mais le type « ${type.label} » n’a pas de statuts.` });
-    else for (const k of c.states) if (!workflow.states.some((s) => s.key === k)) issues.push({ path, message: `La condition sur les éléments liés cite un état inconnu du type « ${type.label} » : ${k}.` });
+    if (!workflow) issues.push({ path, message: `La condition sur les éléments liés cite des statuts, mais le type « ${type.label} » n’a pas de statuts.` });
+    else for (const k of c.states) if (!workflow.states.some((s) => s.key === k)) issues.push({ path, message: `La condition sur les éléments liés cite un statut inconnu du type « ${type.label} » : ${k}.` });
   }
   if (c.require === 'filled' && !['title', 'state', 'category'].includes(c.field) && !type.fields.some((x) => x.key === c.field)) {
     issues.push({ path, message: `La condition sur les éléments liés cite un champ absent du type « ${type.label} » : ${c.field}.` });
@@ -422,13 +422,13 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   def.workflows.forEach((w, i) => {
     const p = `workflows[${i}]`;
     const states = new Set(w.states.map((s) => s.key));
-    for (const d of duplicates(w.states.map((s) => s.key))) issues.push({ path: `${p}.states`, message: `État en double : ${d}.` });
-    if (!states.has(w.initial)) issues.push({ path: `${p}.initial`, message: `L’état initial « ${w.initial} » n’existe pas.` });
+    for (const d of duplicates(w.states.map((s) => s.key))) issues.push({ path: `${p}.states`, message: `Statut en double : ${d}.` });
+    if (!states.has(w.initial)) issues.push({ path: `${p}.initial`, message: `Le statut initial « ${w.initial} » n’existe pas.` });
     const users = def.objectTypes.filter((t) => t.workflow === w.key);
     (w.transitions ?? []).forEach((t, j) => {
       const tp = `${p}.transitions[${j}]`;
-      if (!states.has(t.to)) issues.push({ path: `${tp}.to`, message: `État cible inconnu : ${t.to}.` });
-      if (t.from !== '*') for (const f of t.from) if (!states.has(f)) issues.push({ path: `${tp}.from`, message: `État source inconnu : ${f}.` });
+      if (!states.has(t.to)) issues.push({ path: `${tp}.to`, message: `Statut cible inconnu : ${t.to}.` });
+      if (t.from !== '*') for (const f of t.from) if (!states.has(f)) issues.push({ path: `${tp}.from`, message: `Statut source inconnu : ${f}.` });
       // Portée limitée à certains types (EC-11) : types existants qui utilisent ce workflow ; conditions sur leurs champs.
       for (const d of duplicates(t.typeKeys ?? [])) issues.push({ path: `${tp}.typeKeys`, message: `Type cité deux fois : ${d}.` });
       for (const k of t.typeKeys ?? []) {
@@ -646,7 +646,7 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     if (kind && mustBeDone && !neverApplies) {
       const workflow = kind.workflow ? def.workflows.find((w) => w.key === kind.workflow) : undefined;
       if (!workflow?.states.some((st) => st.category === 'done')) {
-        issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » ${be}, mais la sorte d’élément « ${kind.label} » n’a aucun état « fait » : il ne pourrait jamais être fourni.` });
+        issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » ${be}, mais la sorte d’élément « ${kind.label} » n’a aucun statut « fait » : il ne pourrait jamais être fourni.` });
       }
     }
   });
