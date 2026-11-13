@@ -86,7 +86,7 @@ test('fichier sur un serveur WebDAV : test, première synchronisation, conflit t
     await expect(r2).toHaveAttribute('data-status', 'update');
     await shot(page, 'm04-webdav-conflit');
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('2 ligne(s) reportée(s) dans le projet');
+    await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('2 lignes reportées dans le projet');
     expect((await api<{ fields: Record<string, unknown> }>(page, 'items.get', { id: a2.id })).fields.echeance).toBe('2026-10-20');
 
     // 5. Politique : modification ordinaire appliquée sans confirmation ; création hors périmètre renvoyée.
