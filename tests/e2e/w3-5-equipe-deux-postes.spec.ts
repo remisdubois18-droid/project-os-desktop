@@ -544,7 +544,6 @@ test('8 · relance du poste B au milieu du parcours : rien n’est perdu ; compt
   await ouvrirProjet(pageB, 'Alpha');
   await expect(pageB.locator('.view-list')).toContainText('Écrite avant la relance');
   await nav(pageB, 'Point de synchronisation');
-  console.log('DEBUG-NODE', await pageB.getByTestId('sync-node-state').innerText(), await pageB.evaluate(async () => JSON.stringify(await (globalThis as unknown as { projectOs: { invoke(m: string): Promise<unknown> } }).projectOs.invoke('sync.node'))));
   await expect(pageB.getByRole('region', { name: 'Journal de ce poste' })).toContainText('à envoyer');
   expect(await synchroniser(pageB)).toMatch(/1 opération envoyée/);
   expect(await synchroniser(pageA)).toMatch(/reçue/);
