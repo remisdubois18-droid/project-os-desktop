@@ -74,6 +74,10 @@ export async function inspectReserved(db: Db): Promise<ReservedState> {
 export const DEPOSIT_MODE = 0o640;
 const DEPOSITED_SUMMARY = 'Projet enregistré dans le dossier partagé';
 const NOTHING_WRITTEN = 'Rien n’a été écrit.';
+const TMP_ADVICE = 'Attendez un moment, puis réessayez ; si cela persiste, demandez à qui gère le dossier partagé de retirer le fichier de même nom qui se termine par « .project-os-tmp ».';
+/** Même refus pour un don ou un retour : l'opération nommée est celle de la personne, pas « un enregistrement ». */
+const inProgressRelay = (kind: 'give' | 'return') =>
+  `Ce projet est déjà en cours d’être ${kind === 'return' ? 'rendu' : 'donné'} ou l’opération a été interrompue : rien n’a été remplacé. ${TMP_ADVICE}`;
 const IN_PROGRESS = 'Un enregistrement de ce projet est déjà en cours ou a été interrompu : rien n’a été remplacé. Attendez un moment, puis réessayez ; si cela persiste, demandez à qui gère le dossier partagé de retirer le fichier de même nom qui se termine par « .project-os-tmp ».';
 
 /**
@@ -248,7 +252,7 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
       // Compensation : la ligne neuve est retirée et l'ancienne rouverte, dans la même transaction.
       input.relay.abort();
       if (created) removeEmptyDir(dir);
-      if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', IN_PROGRESS);
+      if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', inProgressRelay(input.relay.kind));
       if (PosError.is(e)) throw e;
       const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
       throw new PosError('INTERNAL', `Le projet n’a pas pu être ${input.relay.kind === 'return' ? 'rendu' : 'donné'} : ${why} ${NOTHING_WRITTEN}`);
