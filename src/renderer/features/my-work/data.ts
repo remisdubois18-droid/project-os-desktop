@@ -19,7 +19,7 @@ import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import type { ProjectSummary, Proposal } from '../../../core/contracts/entities';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { foldText } from '../../../core/domain/text';
+import { searchFold } from '../../../core/domain/search-text';
 import { call, callFor } from '../../api/client';
 import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
 
@@ -188,9 +188,9 @@ export function workRows(w: MyWork | undefined, kind: MyWorkListKind): MyWorkRow
  * triptyque que l'écran « Réunions ») ; `projectId` vide = tous les projets. La liste passée n'est pas modifiée.
  */
 export function filterWorkRows(rows: readonly MyWorkRow[], query: string, projectId: string): MyWorkRow[] {
-  const q = foldText(query.trim());
+  const q = searchFold(query.trim());
   return rows.filter(
-    ({ p, e }) => (projectId === '' || p.project.id === projectId) && (!q || foldText(`${e.ref} ${e.title} ${p.project.name}`).includes(q)),
+    ({ p, e }) => (projectId === '' || p.project.id === projectId) && (!q || searchFold(`${e.ref} ${e.title} ${p.project.name}`).includes(q)),
   );
 }
 
