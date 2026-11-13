@@ -15,7 +15,7 @@ import { BACKEND_MODULES } from '../modules/registry';
 import { WorkspaceContentStore } from '../content-store/store';
 import type { BackendModule, CaptureHook, CapturePort, FilesPort, HandlerTable, ModuleContext, WriteAuthorizer, WriteAuthorizerPort } from '../modules/types';
 import { MANIFEST_FILE } from '../workspace/layout';
-import { WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
+import { requireFullPath, WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
@@ -396,14 +396,22 @@ export class BackendApp {
     return this.session ? { ...this.session.info } : null;
   }
 
+  /**
+   * Liste des espaces récents du poste. Une écriture des réglages refusée (disque du profil plein, fichier retenu) ne fait
+   * pas échouer l'ouverture d'un espace déjà attaché : la liste n'est qu'une commodité, l'échec est journalisé.
+   */
   private rememberRecent(info: WorkspaceInfo): void {
-    this.settings.update((s) => {
-      s.lastWorkspace = info.directory;
-      s.recent = [
-        { directory: info.directory, name: info.name, lastOpenedAt: new Date().toISOString() },
-        ...s.recent.filter((r) => resolve(r.directory) !== resolve(info.directory)),
-      ].slice(0, MAX_RECENT);
-    });
+    try {
+      this.settings.update((s) => {
+        s.lastWorkspace = info.directory;
+        s.recent = [
+          { directory: info.directory, name: info.name, lastOpenedAt: new Date().toISOString() },
+          ...s.recent.filter((r) => resolve(r.directory) !== resolve(info.directory)),
+        ].slice(0, MAX_RECENT);
+      });
+    } catch (e) {
+      console.error('[app] liste des espaces récents non enregistrée', e instanceof Error ? e.message : e);
+    }
   }
 
   /**
@@ -488,7 +496,8 @@ export class BackendApp {
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
   async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string } = {}): Promise<WorkspaceInfo> {
-    const target = resolve(directory);
+    // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
+    const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
     this.refuseWhileOpening();
     this.closeWorkspace();
@@ -659,7 +668,10 @@ export class BackendApp {
       o.controller.abort();
       await o.settled;
     }
-    this.detach();
-    this.vault?.dispose();
+    try {
+      this.detach();
+    } finally {
+      this.vault?.dispose();
+    }
   }
 }
