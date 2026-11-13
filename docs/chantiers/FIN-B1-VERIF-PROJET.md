@@ -38,6 +38,31 @@
 
 (aucune à ce jour)
 
+## Journal des essais (mutations constatées)
+
+Aucun essai neuf n'a été constaté rouge avant le code : **aucun défaut produit n'a été trouvé** (les cinq parcours passent sur le produit tel quel ; le seul rouge rencontré venait de mes propres sélecteurs, corrigés avant commit). La preuve que chaque vert n'est pas creux est donc la **mutation** : le produit est abîmé, l'essai est constaté rouge pour la bonne raison, puis la mutation est annulée (`git checkout`, produit reconstruit).
+
+| Essai | Mutation du produit (annulée) | Rouge constaté |
+|---|---|---|
+| `fin-b1-archivage` (1) | `ClosurePanel.tsx` : le bouton « Archiver » n'appelle plus `projects.archive` | « Archivé » attendu, « Clôturé » reçu |
+| `fin-b1-archivage` (2) | `ClosurePanel.tsx` : « Sortir des archives » montré sans contrôle du droit | bouton attendu absent (0), reçu 1 |
+| `fin-b1-cout-references` | `baselines.ts` : le budget n'est plus capturé (`budget = null`) | `12 000` attendu, « non configuré » reçu |
+| `fin-b1-roles` (1) | `PhasesTab.tsx` : badge « absent de la version » retiré ; puis vider le champ ne retire plus l'attribution | « absent de la version de la méthode » absent ; « Pilote : … (non attribué) » absent |
+| `fin-b1-roles` (2) | `PhasesTab.tsx` : saisie proposée sans contrôle du droit d'attribuer | champ attendu absent (0), reçu 1 |
+| `fin-b1-objets-lies` | `conditions.ts` : la condition `linked` est toujours satisfaite | « Terminée » attendu désactivé, reçu actif |
+| `fin-b1-editeur` (a) | `shell-handlers.ts` : l'erreur du système à l'ouverture est avalée | message « Impossible d’ouvrir le fichier : … » absent |
+| `fin-b1-editeur` (b) | `DocumentsTab.tsx` : l'écouteur de retour dans la fenêtre (focus) retiré | version 2 « Modifiée hors application » absente |
+
+Écarts d'essai (mes erreurs, pas des défauts produit) : libellé « Objet de la dépense » du titre d'une ligne budgétaire ; l'onglet « Budget » (pas « Tout ») liste les lignes ; ligne de rôle éditable sans mention « non attribué » ; libellé d'historique « Rôle « X » : attribution retirée (Y) » ; décision à instruire demande « Décideur » et « Date de décision » avant « Enregistrer la décision » ; `dialog` de l'ancienne page après relance.
+
+## Ce que chaque essai joue (réel / simulé)
+
+- **UC-09** `fin-b1-roles.spec.ts` (2 essais) : attribuer (deux rôles), retirer (champ vidé), relancer l'application et relire, migrer vers une version sans le rôle « Sponsor » (badge, attribution gardée, saisie retirée, seul « Retirer »), historique des quatre événements ; sous droits réduits (équipe ; `access.shareProject` Lecture / Modification posé par l'API, comptes choisis par `access.selectAccount`) : Lecture lit sans attribuer (note, aucun champ, appel refusé), Modification attribue, Lecture relit. Réel : écrans, base, moteur de droits. Simulé : rien. Déclaration des rôles au Studio : `phase-roles.spec.ts` (inchangé).
+- **UC-10** `fin-b1-objets-lies.spec.ts` : condition déclarée dans le Studio (carte « Éléments liés » de « Tout état → Terminée »), publiée, dépendance posée par l'onglet « Dépendances », refus expliqué avec le message de la méthode (bouton désactivé), autre transition permise, refus tenu après relance, décision prise, passage accordé. Simulé : rien.
+- **UC-19** `fin-b1-cout-references.spec.ts` : ligne budgétaire créée à l'écran (12 000), référence initiale, demande de changement instruite (impact) puis approuvée, coût modifié (14 000), écart +2 000 lu, nouvelle référence liée au changement, relance, comparaison aux références n° 1 (+2 000) et n° 2 (aucun écart) ; méthode sans budget : aucun tableau de coût, jamais 0. La méthode d'exemple de pilotage est importée par l'API (fixture, budget non validé : décision humaine attendue, inchangé).
+- **UC-22** `fin-b1-archivage.spec.ts` (2 essais) : clôture par l'écran, archiver, lecture seule, filtres « Actifs » / « Clôturés » / « Archivés », relance, désarchiver (retour en « Clôturés », « Rouvrir » de nouveau proposé), historique ; sous droits réduits : Lecture retrouve et lit le projet archivé sans pouvoir le sortir des archives, Modification le peut.
+- **UC-26** `fin-b1-editeur.spec.ts` : document ajouté par l'écran « Ajouter un document… », ouverture (le système reçoit la copie de travail, non le fichier de la version 1), fichier réécrit sur le disque, vrai événement de focus, version 2 « Modifiée hors application » dont les octets portent l'ajout, version 1 intacte (empreinte), retour inchangé : aucune version, deuxième modification : version 3 cumulant les deux ajouts, éditeur indisponible : message du système affiché, aucune version, relance : trois versions, octets de la version 3 identiques, copie de travail identique, réouverture. **Simulé** : l'appel `shell.openPath` d'Electron (chemin noté, ou message d'erreur renvoyé) ; tout le reste est réel.
+
 ## Journal
 
 - 2026-11-12 — Étape 0 : fiche écrite sur le code réel ; environnement préparé (`npm ci`, build, lanceur e2e). Rien à restituer encore comme « vérifié ».
