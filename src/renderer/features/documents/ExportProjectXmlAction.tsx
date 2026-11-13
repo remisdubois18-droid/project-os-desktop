@@ -24,7 +24,7 @@ export function ExportProjectXmlAction({ documentId, versionId, version, title, 
     if (!target) return;
     await run(
       () => call('documents.exportProjectXml', { documentId, versionId, targetPath: target.path, overwrite: target.replaceConfirmed }),
-      (r) => `Version ${r.version} exportée en XML de projet (${r.tasks} tâche(s), ${r.resources} ressource(s)${r.replaced ? ', fichier existant remplacé' : ''}) — ${r.path}`,
+      (r) => `Version ${r.version} exportée en XML de projet (${plural(r.tasks, 'tâche', 'tâches')}, ${plural(r.resources, 'ressource', 'ressources')}${r.replaced ? ', fichier existant remplacé' : ''}) — ${r.path}`,
     );
   };
   return (
