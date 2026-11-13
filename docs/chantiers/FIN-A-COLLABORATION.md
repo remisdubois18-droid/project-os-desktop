@@ -5,7 +5,7 @@
 - **Décisions** : D-214 (lancement) ; recadrage du propriétaire du 2026-10-25 (`docs/revue/RECADRAGE_2026-10-25.md` : accès à ses projets depuis n’importe quel PC avec son compte, droits réduits ; équipe complète SD en pause) ; MC30 à MC38, MC37-KF-7 ; ADR-K3, ADR-K7, ADR-K8 ; fiches `K-collaboration.md`, `M-fournisseurs.md`.
 - **Lots parallèles** : FIN-B1, FIN-B2, FIN-D (module Documents : FIN-D).
 
-## État : Étape 0 faite (cartographie sur le code réel, 2026-11-12). Aucun code encore.
+## État : A1, D-2, A2, F1, F2, C1 faits et vérifiés (Linux) le 2026-11-13 ; vitest et e2e complets passés (résultats ci-dessous). Reste à ORCH : ligne STATUS d'UC-42, D-3.
 
 ## Cartographie ([V] lu dans le code à `43fbdd8e` ; [H] hypothèse ; [P] proposition réversible ; [O] point ouvert)
 
@@ -54,6 +54,28 @@ Linux, postes simulés ou deux instances Electron d’une machine ; pas de deuxi
 - 2026-11-13 — Étape 3 (F1) : contrat additif `SyncStatus.files` (`SyncFilesSummary`, `src/core/contracts/api/sync.ts`) ; essais rouges commités avant le code (`tests/unit/fin-a-fichiers-phrases.test.ts`, `tests/integration/fin-a-fichiers-etat.test.ts`) ; compteurs du dernier cycle gardés dans `sync_state` (`last_files`, propre au poste) par `sync/service.ts`, phrases accordées sans « (s) » (`src/core/sync/files-summary.ts`), section « Fichiers » de `SyncPage`. Constaté : `materialized` (« posé ») ne compte que les fichiers posés par la passe de réception ; quand l'opération reçue a déjà posé la pièce, il reste à 0 (l'écran dit « reçu »). **Mutations** : `deposited` forcé à 0 (essai d'intégration rouge), « (s) » réintroduit (2 essais unitaires rouges).
 - 2026-11-13 — Étape 4 (F2, C1) : `tests/e2e/fin-a-collaboration.spec.ts`, **deux applications Electron réelles** + vrai point (processus séparé). Essai 1 : A joint un fichier à une carte, le dépose ; B (même compte, second poste) retrouve Alpha, reçoit la pièce (`available`, `contentHere`, octets identiques sur le disque de B) ; la page Synchronisation de A dit « 1 fichier joint déposé au point. », celle de B « 1 fichier joint reçu du point. » (F1 à l'écran). Essai 2 (C1) : un compte en lecture retrouve Alpha sur un second poste, `items.create` et `cardfile.add` refusés `FORBIDDEN`. **Mutations** constatées rouges puis annulées : réception des fichiers désactivée (`contents.ts`), section « Fichiers » retirée (`SyncPage.tsx`), rôle de Lou élargi en écriture (essai 2). Écart signalé : `SyncStatus.statusLabel` dit encore « fichiers non synchronisés (C5) » (texte de `service.ts`, asserté par `tests/e2e/sync.spec.ts`, hors de mes fichiers) : voir D-3.
 
-## Étapes suivantes (non faites à ce jour)
+- 2026-11-13 — **Clôture : suites complètes** (commit `083c110`).
+  - **vitest complet** : 6 fichiers en échec sur 1 417 ; **19 tests échoués**, 15 416 réussis, 1 échec attendu, 147 ignorés. Les 19 échecs sont les échecs connus du conteneur : `documents-one` (4), `formats-pieces` (1 d'intégration, 1 unitaire), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2). Aucun fichier de FIN-A ni de `recordings`/`sync` en échec. (Une première exécution, coupée à 30 min par la limite du lanceur, n'a produit aucun résultat ; la seconde, avec la limite maximale, a abouti.)
+  - **e2e complet** (`node scripts/build.mjs` puis `node scripts/run-e2e.mjs --trace off`) : **559 réussis, 3 échoués, 7 ignorés, 1 non exécuté** (36,6 min). Échoués : `documents-one.spec.ts` (connu du conteneur) ; `f1b-signature-fichier.spec.ts:88` et `t6-inserer-colonne.spec.ts:60` (hors liste connue). Ces deux derniers, rejoués seuls, **réussissent** (5 essais verts) : échecs observés sous charge d'un passage complet, non reproduits, aucun lien avec les fichiers de FIN-A ; je ne les déclare pas « connus », je les signale. `fin-a-collaboration.spec.ts` : verts dans le passage complet.
 
-A2 (publication → réception → retrait d’accord → lecture refusée, deux postes avec le vrai point, montage de `recordings-shares.test.ts` « bout à bout »), F1 (section « Fichiers » de `SyncPage`, contrat additif), F2 et C1 (e2e deux instances d’après `equipe-deux-instances` et `f3-montage.ts`), vitest et e2e complets. **UC-42 reste « en développement » : rien n’est « vérifié (Linux) » à ce jour.**
+## Restitution critère par critère
+
+- **A1** (file) : vérifié (vitest, `fin-a-accord-retire.test.ts`) ; mutation constatée.
+- **A2** (bout en bout, deux postes, vrai point en processus) : vérifié par essai d'intégration (pas e2e Electron) ; mutations constatées. Limite : le point est en processus, pas séparé.
+- **D-2** (purge enfilée, décision d'ORCH) : vérifié (rouge puis vert, mutation, deux postes : copie de B supprimée).
+- **F1** (écran « Fichiers ») : vérifié (Linux) par l'e2e à deux applications Electron (phrases lues à l'écran de A et de B) ; unitaires et intégration ; mutations constatées.
+- **F2** (fichier joint déposé sur A, reçu et posé sur B) : vérifié (Linux), e2e deux Electron + point réel (processus séparé) ; mutation constatée.
+- **C1** (même compte sur un second poste ; lecture seule refusée) : vérifié (Linux), même e2e ; mutations constatées. Le « compte en lecture » est un rôle de lecture d'espace ; la grille des droits n'a pas été touchée.
+- **P1** : mutation notée pour chaque vert ; `typecheck`, `lint:boundaries`, `lint:overlaps` propres au dernier commit de code.
+
+## Limites
+
+Linux seulement (pas d'essai Windows) ; deux postes simulés sur une machine, point en boucle locale (pas de vrai réseau, pas de deuxième PC) ; coffre d'essai (`ensureTestVault`) à la place du trousseau ; transcription réelle indisponible (moteur) : les essais de partage partent d'une transcription simulée ; « posé » (`materialized`) peut rester à 0 quand l'opération reçue a déjà posé la pièce ; un second retrait d'accord est refusé par le service, donc n'enfile rien ; le partage `purge` enfilé n'est joué qu'au cycle suivant du poste de l'auteur.
+
+## Décisions encore ouvertes
+
+D-3 (texte `statusLabel` « fichiers non synchronisés (C5) », hors de mes fichiers) ; les deux échecs e2e non reproduits ci-dessus (à surveiller par ORCH).
+
+## Proposition de ligne STATUS d'UC-42 (D-1, à poser par ORCH)
+
+« UC-42 — vérifié (Linux), postes simulés : fichiers joints par empreinte déposés/reçus/posés et affichés sur la page Synchronisation (e2e deux Electron + point réel) ; partage des enregistrements de bout en bout à deux postes (publication, réception, retrait d'accord et purge enfilés par la file de K) ; même compte sur un second poste, lecture seule refusée. Reste : Windows, vrai réseau et deuxième PC réel, équipe complète SD (en pause), D-3. »
