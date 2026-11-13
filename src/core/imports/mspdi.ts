@@ -117,7 +117,7 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
   for (const r of resources) {
     if (text(r, 'IsNull') === '1') continue;
     if (out.resources.length >= limits.maxRows) {
-      cut('rows-res', `Plus de ${limits.maxRows} ressources : la lecture des ressources s'arrête là.`);
+      cut('rows-res', `Plus de ${limits.maxRows} ressources : la lecture des ressources s’arrête là.`);
       break;
     }
     const uid = text(r, 'UID');
@@ -142,7 +142,7 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
     if (uid === '0' || text(t, 'IsNull') === '1') continue;
     const at = `Tâche ${quoteShort(text(t, 'ID') || uid)}`;
     if (out.tasks.length >= limits.maxRows) {
-      cut('rows-tasks', `Plus de ${limits.maxRows} tâches : la lecture des tâches s'arrête là.`);
+      cut('rows-tasks', `Plus de ${limits.maxRows} tâches : la lecture des tâches s’arrête là.`);
       break;
     }
     const duration = text(t, 'Duration');
