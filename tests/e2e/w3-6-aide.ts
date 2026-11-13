@@ -1,0 +1,105 @@
+/**
+ * W3-6 — aide commune des parcours « extensions, fournisseurs, assistants, connecteurs, imports » joués par l'écran.
+ * Contrôles faits à chaque écran traversé : mots (pas d'anglais courant, de clé technique, de « (s) », d'apostrophe
+ * droite, de « dérogation »), fenêtre de 1366 × 768 sans défilement horizontal, focus visible au clavier.
+ */
+import { expect, type ElectronApplication, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import type { Sandbox } from './app';
+
+export async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+export async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+
+export async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  }, path);
+}
+
+export const nav = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+
+/** Fenêtre de 1366 × 768 (poste de bureau courant). */
+export async function petiteFenetre(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0]!;
+    w.setContentSize(1366, 768);
+  });
+}
+
+export async function creerEspace(page: Page, s: Sandbox, nom: string): Promise<void> {
+  await page.getByLabel('Nom de l’espace').fill(nom);
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
+}
+
+const MOTS_INTERDITS: [string, RegExp][] = [
+  ['« (s) »', /\w\(s\)/],
+  ['« dérogation »', /dérogation/i],
+  ['apostrophe droite', /\w'\w/],
+  ['anglais courant', /\b(Cancel|Close|Save|Delete|Loading|Submit|Apply|Error|Failed|Success|Settings|Provider|Connector|Extension installed|Enabled|Disabled)\b/],
+  ['clé technique', /\b(undefined|null|NaN|\[object|builtin\.[a-z_]+|[A-Z_]{6,}_[A-Z_]{3,})\b/],
+];
+
+/**
+ * Lit le texte visible de l'écran (hors zones de saisie) et rend les entorses aux consignes de mots. Les apostrophes
+ * droites ne sont cherchées que dans le texte affiché par l'application, jamais dans ce que la personne a saisi.
+ */
+export async function entorsesDeMots(page: Page, portee = 'body'): Promise<string[]> {
+  const texte = await page.locator(portee).first().evaluate((el) => (el as unknown as { innerText: string }).innerText);
+  const out: string[] = [];
+  for (const [nom, re] of MOTS_INTERDITS) {
+    const m = re.exec(texte);
+    if (m) out.push(`${nom} : « ${texte.slice(Math.max(0, m.index - 30), m.index + 40).replace(/\s+/g, ' ')} »`);
+  }
+  return out;
+}
+
+export async function aucuneEntorse(page: Page, ecran: string, portee = 'body'): Promise<void> {
+  expect(await entorsesDeMots(page, portee), `mots de l'écran « ${ecran} »`).toEqual([]);
+}
+
+/** Aucun défilement horizontal de la page ni d'un conteneur principal à 1366 × 768. */
+export async function sansDefilementHorizontal(page: Page, ecran: string): Promise<void> {
+  const exces = await page.evaluate(`(() => {
+    const d = document.documentElement;
+    const out = [];
+    if (d.scrollWidth > d.clientWidth + 1) out.push('page ' + d.scrollWidth + ' > ' + d.clientWidth);
+    for (const el of document.querySelectorAll('main, [role="dialog"], .content, .main')) {
+      if (el.scrollWidth > el.clientWidth + 1) out.push((el.className || el.tagName) + ' ' + el.scrollWidth + ' > ' + el.clientWidth);
+    }
+    return out;
+  })()`);
+  expect(exces, `défilement horizontal sur « ${ecran} »`).toEqual([]);
+}
+
+/** Le contrôle qui a le focus a un contour ou une ombre visibles. */
+export async function focusVisible(page: Page, ecran: string): Promise<void> {
+  const r = await page.evaluate(`(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body) return { ok: false, why: 'aucun élément n’a le focus' };
+    const cs = getComputedStyle(el);
+    const outline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
+    const ombre = cs.boxShadow !== 'none';
+    const bord = false;
+    return { ok: outline || ombre || bord, why: el.tagName + ' ' + (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40) + ' outline=' + cs.outlineStyle + ' ' + cs.outlineWidth + ' shadow=' + cs.boxShadow };
+  })()`);
+  expect((r as { ok: boolean; why: string }).ok, `focus visible sur « ${ecran} » : ${(r as { why: string }).why}`).toBe(true);
+}
