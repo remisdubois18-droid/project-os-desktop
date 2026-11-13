@@ -19,7 +19,7 @@ import { PointMoveLeave } from './PointMoveLeave';
 import { RecoveryFolder } from './RecoveryFolder';
 import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
 import { plural } from '../../components/text';
-import { useReloadOnVaultChange } from './vault-reload';
+import { useVaultChangeWatcher } from './vault-reload';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -43,7 +43,7 @@ export function SyncPage() {
   const status = useQuery(() => call('sync.status'), []);
   const journal = useQuery(() => call('sync.journal', { limit: 100 }), []);
   // Coffre déverrouillé (ou verrouillé) pendant que la page est ouverte : l'état du jeton et du poste est relu (equipe-2).
-  useReloadOnVaultChange(() => {
+  const veilleDuCoffre = useVaultChangeWatcher(() => {
     status.reload();
     journal.reload();
   });
@@ -79,6 +79,7 @@ export function SyncPage() {
   const facts = profiles.data?.find((p) => p.key === currentProfile);
   return (
     <div className="page sync">
+      {veilleDuCoffre}
       <header className="page-header">
         <div>
           <h1>Point de synchronisation de l’équipe</h1>
