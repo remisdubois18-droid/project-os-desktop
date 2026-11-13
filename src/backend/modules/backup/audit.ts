@@ -196,7 +196,9 @@ export class AuditService {
     // Libellés des éléments référencés indirectement (liens, propositions).
     const linkItemIds = new Set<string>();
     const proposalIds: string[] = [];
+    const documentIds = new Set<string>();
     for (const r of rows) {
+      if (r.entity_kind === 'document') documentIds.add(r.entity_id);
       if (r.entity_kind === 'link') {
         const d = parseJson<{ fromId?: string; toId?: string }>(r.data, {});
         if (d.fromId) linkItemIds.add(d.fromId);
@@ -214,6 +216,12 @@ export class AuditService {
       if (missing.length > 0) {
         for (const x of this.db.all<{ item_id: string; ref: string }>(`SELECT item_id, ref FROM link_ends WHERE item_id IN (${missing.map(() => '?').join(', ')})`, ...missing)) refs.set(x.item_id, x.ref);
       }
+    }
+    // Documents (W3-4) : nommés par la référence et le titre de leur élément, jamais par leur identifiant.
+    const documents = new Map<string, { ref: string; title: string }>();
+    if (documentIds.size > 0) {
+      const ids = [...documentIds];
+      for (const x of this.db.all<{ id: string; ref: string; title: string }>(`SELECT id, ref, title FROM items WHERE id IN (${ids.map(() => '?').join(', ')})`, ...ids)) documents.set(x.id, { ref: x.ref, title: x.title });
     }
     const proposals = new Map<string, string>();
     if (proposalIds.length > 0) {
@@ -241,7 +249,19 @@ export class AuditService {
         case 'link': {
           const from = typeof d.fromId === 'string' ? (refs.get(d.fromId) ?? '?') : '?';
           const to = typeof d.toId === 'string' ? (refs.get(d.toId) ?? '?') : '?';
-          subject = `${from} → ${to}${typeof d.kind === 'string' ? ` (${d.kind})` : ''}`;
+          subject = `${from} → ${to}${typeof d.kind === 'string' ? ` (${d.kind === 'depends_on' ? 'dépendance' : 'lien'})` : ''}`;
+          break;
+        }
+        case 'document': {
+          const doc = documents.get(r.entity_id);
+          subject = doc ? `${doc.ref} « ${doc.title} »` : typeof d.ref === 'string' ? d.ref : 'un document';
+          break;
+        }
+        case 'method': {
+          // L'identifiant d'une méthode est `clé@version` : la personne lit le nom de la méthode et sa version.
+          const at = r.entity_id.lastIndexOf('@');
+          const named = at > 0 ? this.db.get<{ name: string }>('SELECT name FROM method_versions WHERE method_key = ? AND version = ?', r.entity_id.slice(0, at), r.entity_id.slice(at + 1)) : undefined;
+          subject = named ? `${named.name} (version ${r.entity_id.slice(at + 1)})` : 'une méthode';
           break;
         }
         case 'proposal': {
