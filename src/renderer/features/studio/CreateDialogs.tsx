@@ -18,7 +18,7 @@ import { GALLERY } from '../../../core/studio/gallery';
 import { compareSemver } from '../../../core/domain/semver';
 import { callIfAllowed } from '../../components/permissions';
 
-import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { MOTS } from './mots-methodes';
 
 /** `archivedKeys` : clés que ne portent plus que des brouillons archivés (SM-11) ; elles restent réservées, la clé calculée les saute. */
@@ -74,7 +74,7 @@ export function CreateDialog({
   const snapshot = JSON.stringify([name, key, version]);
   const savedSnapshot = useRef(snapshot);
   useDirtyGuard(() => snapshot !== savedSnapshot.current);
-  const close = () => { if (!busy && confirmLeaveGuards()) onClose(); };
+  const close = () => { if (!busy) afterLeaveGuards(onClose); };
   const effectiveKey = key ?? uniqueMethodKey(name || 'nouvelle methode', methods, archivedKeys);
   const keyInvalid = request.kind !== 'version' && (!METHOD_KEY_PATTERN.test(effectiveKey) || effectiveKey.startsWith('builtin.') || isLibraryKey(effectiveKey));
   const versionInvalid = !SEMVER_PATTERN.test(version);
