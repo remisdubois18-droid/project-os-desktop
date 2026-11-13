@@ -106,12 +106,12 @@ describe('SM-08 (2) et (3) : contrôles de jalon et de clôture', () => {
     const phase = async () => (await app.call('phases.overview', { projectId: p.id })) as PhaseOverview;
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
     const full = await phase();
-    expect(full.checks.map((c) => c.detail)).toEqual(['2 élément(s) pour 1 attendu(s).', '2 sur 2 conforme(s).']);
+    expect(full.checks.map((c) => c.detail)).toEqual(['2 éléments pour 1 attendu.', '2 sur 2 conformes.']);
     const part = await member(app, owner.id, 'Part', [group('projects'), group('milestones'), readObject(lisible.id)]);
     const seen = await phase();
     expect(JSON.stringify(seen)).not.toContain('secret B');
     expect(JSON.stringify(seen)).not.toContain(secret.id);
-    expect(seen.checks.map((c) => c.detail)).toEqual([`1 élément(s) pour 1 attendu(s). ${PHRASE}`, `1 sur 1 conforme(s). ${PHRASE}`]);
+    expect(seen.checks.map((c) => c.detail)).toEqual([`1 élément pour 1 attendu. ${PHRASE}`, `1 sur 1 conforme. ${PHRASE}`]);
     expect(seen.checks.map((c) => c.ok)).toEqual(full.checks.map((c) => c.ok));
     expect(seen.canApprove).toBe(full.canApprove); // le drapeau de passage reste calculé sur tout
     // Décision prise par l'administrateur : le texte gardé avec la décision ne porte aucun nombre pour ce compte.
@@ -119,7 +119,7 @@ describe('SM-08 (2) et (3) : contrôles de jalon et de clôture', () => {
     const rev = (await app.call('projects.get', { id: p.id })).project.rev;
     await app.call('phases.decide', { projectId: p.id, rev, phaseKey: 'cadrage', kind: 'approved', comment: 'Validation de l’essai' });
     const fullAfter = await phase();
-    expect(fullAfter.decisions[0]!.checks.map((c) => c.detail)).toEqual(['2 élément(s) pour 1 attendu(s).', '2 sur 2 conforme(s).']);
+    expect(fullAfter.decisions[0]!.checks.map((c) => c.detail)).toEqual(['2 éléments pour 1 attendu.', '2 sur 2 conformes.']);
     await app.call('access.selectAccount', { accountId: part.id });
     const after = await phase();
     expect(after.decisions[0]!.checks.map((c) => c.detail)).toEqual([PHRASE, PHRASE]);
