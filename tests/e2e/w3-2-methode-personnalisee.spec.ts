@@ -10,7 +10,7 @@
  * fenêtre 1366 × 768 sans défilement horizontal. L’application est fermée puis relancée au milieu : rien n’est perdu.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox } from './app';
@@ -101,6 +101,31 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
       await expect(page.getByRole('button', { name: chemin })).toBeVisible();
     }
     await ecran(page, 'galerie des méthodes');
+  });
+
+  await test.step('01 — un Échap par erreur ne perd pas les réponses : la fenêtre demande confirmation', async () => {
+    await page.getByRole('button', { name: 'Créer avec un assistant' }).click();
+    const wiz = page.getByRole('dialog', { name: 'Créer ma méthode' });
+    await wiz.getByLabel('Nom de la méthode').fill('Brouillon abandonné');
+    await wiz.getByRole('button', { name: 'Suivant' }).click();
+    await wiz.getByLabel('Vos étapes, une par ligne').fill('Un\nDeux');
+    const boites: string[] = [];
+    const reponse = { accepter: false };
+    page.on('dialog', (d) => {
+      boites.push(d.message());
+      void (reponse.accepter ? d.accept() : d.dismiss());
+    });
+    await page.keyboard.press('Escape');
+    await expect.poll(() => boites.length).toBe(1);
+    expect(boites[0]).toBe('Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?');
+    await expect(wiz).toBeVisible();
+    await expect(wiz.getByLabel('Vos étapes, une par ligne')).toHaveValue('Un\nDeux');
+    reponse.accepter = true;
+    await page.keyboard.press('Escape');
+    await expect(wiz).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Créer avec un assistant' })).toBeFocused(); // le focus revient là d’où l’on est parti
+    page.removeAllListeners('dialog');
+    expect(await lire<Json[]>(page, 'methods.list', { includeDrafts: true }).then((l) => l.filter((m) => m.key.startsWith('user.')))).toEqual([]);
   });
 
   await test.step('01 — l’assistant en sept pages, au clavier', async () => {
@@ -277,6 +302,14 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await expect(essai).toContainText('Document « Analyse des données personnelles » : obligatoire seulement dans Scénario 1 (facultatif dans Scénario 2).');
     await ecran(page, 'essai, onglet Scénarios');
     await essai.getByRole('tab', { name: 'Cartes', exact: true }).click();
+    await essai.getByLabel('Titre', { exact: true }).fill('Carte d’essai');
+    await essai.getByRole('button', { name: 'Ajouter la carte' }).click();
+    const carteEssai = essai.locator('article[data-card]').filter({ hasText: 'Carte d’essai' });
+    await expect(carteEssai).toContainText('Action — À faire');
+    await carteEssai.locator('button[data-passage]').filter({ hasText: /^En cours$/ }).click();
+    await expect(carteEssai).toContainText('Action — En cours');
+    await carteEssai.locator('button[data-passage]').filter({ hasText: /^Terminé$/ }).click();
+    await expect(carteEssai).toContainText('Action — Terminé');
     await ecran(page, 'essai, onglet Cartes');
     await page.keyboard.press('Escape');
     await expect(essai).toBeHidden();
@@ -484,6 +517,21 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await dialog.getByRole('button', { name: 'Annuler' }).click();
 
     const empreinteOrigine = (await lire<Json>(page, 'methods.get', { key: cle, version: '1.1.0' })).checksum;
+    // Fichiers qui ne vont pas : une phrase française, jamais rien d’écrit.
+    for (const [contenu, phrase] of [
+      [null, 'Fichier introuvable'],
+      ['ceci n’est pas un fichier de méthode', 'Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié.'],
+      ['{"a":1}', 'Ce fichier n’est pas un pack de méthode Project OS.'],
+    ] as [string | null, string][]) {
+      const chemin = join(s.root, `essai-${phrase.length}.json`);
+      if (contenu !== null) writeFileSync(chemin, contenu);
+      await page.getByRole('button', { name: 'Importer un fichier' }).click();
+      await dialog.getByLabel('Fichier du pack').fill(chemin);
+      await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+      await expect(dialog).toContainText(phrase);
+      await ecran(page, `import : ${phrase}`);
+      await dialog.getByRole('button', { name: 'Annuler' }).click();
+    }
     // Un autre espace : le même fichier y entre, signature montrée, méthode ensuite utilisable pour un projet.
     await page.getByRole('button', { name: 'Changer d’espace' }).click();
     await page.getByLabel('Nom de l’espace').fill('Autre atelier');
