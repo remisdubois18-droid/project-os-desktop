@@ -386,7 +386,7 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
     // Connexion de Bob sur Beta : ni sa ligne ni ses copies d'échange (marqueur de Beta) ne sont reportées.
     expect(dbB().get('SELECT 1 AS x FROM connector_connections WHERE id = ?', connBetaB)).toBeUndefined();
     expect(existsSync(join(s.wsB, 'files', 'connectors', connBetaB))).toBe(false);
-    expect(res.message).toMatch(/\d+ dossier(?:s|\(s\))?\/fichier(?:s|\(s\))? de projet perdu non reporté(?:s|\(s\))?/);
+    expect(res.message).toMatch(/\d+ dossiers? ou fichiers? de projet perdu non reportés?/);
     // Audit « rien hors portée » (les copies d'échange de Bob sur Alpha sont ses données propres : hors audit — elles
     // reprennent les titres d'Alpha, dont celui de l'action créée par la connexion de A).
     const violations = auditFiles(s.wsB, dbB(), new Set([s.alpha]), [SECRET_BETA, IMPORT_BETA, ECHANGE_A, ECHANGE_BETA_B, PIECE_BETA]).filter((v) => !v.startsWith(`files/connectors/${connB}/`));
@@ -456,7 +456,7 @@ describe('T1 sync-documents — fichiers des objets hors portée (R-48 b)', () =
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
     const res = (await s.b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; message: string };
     expect(res).toMatchObject({ ok: true, realigned: true });
-    expect(res.message).toMatch(/\d+ dossier(?:s|\(s\))?\/fichier(?:s|\(s\))? hors de votre portée ou propre(?:s|\(s\))? à un autre poste retiré(?:s|\(s\))? de l’état reçu du point/);
+    expect(res.message).toMatch(/\d+ dossiers? ou fichiers? hors de votre portée ou propres? à un autre poste retirés? de l’état reçu du point/);
     const violations = auditFiles(s.wsB, s.b.requireSession().db, new Set([s.alpha]), [SECRET_BETA, IMPORT_BETA, ECHANGE_A, PIECE_BETA]).filter((v) => !v.startsWith(`files/connectors/${connB}/`));
     expect(violations).toEqual([]);
     expect(existsSync(join(s.wsB, 'files', 'connectors', s.connA))).toBe(false);

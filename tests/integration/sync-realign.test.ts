@@ -549,7 +549,7 @@ describe('R-48 lot L2-c : réalignement de la copie sur la portée du compte', (
     expect(res.ok).toBe(true);
     expect(res.realigned).toBe(true);
     // L'orpheline (copie sans ligne de partage) a été retirée au cycle — jamais gardée (L2-f, contents.ts).
-    expect(res.message).toContain('copie(s) retirée(s)');
+    expect(res.message).toContain('copie retirée');
 
     // L2-f : la reçue du partage gardé est reportée avec son état « masquée » et sa notice ; la reçue du partage
     // perdu, l'orpheline et leurs suivis `sync_content_copies` sont retirés.
@@ -639,7 +639,7 @@ describe('R-48 lot L2-c : réalignement de la copie sur la portée du compte', (
     inject = true;
     const res = (await b.call('sync.syncNow')) as { ok: boolean; message: string };
     expect(res.ok).toBe(true);
-    expect(res.message).toContain('document(s) de copie du point appliqué(s)');
+    expect(res.message).toContain('documents de copie du point appliqués');
     const kept = db().all<{ kind: string; id: string; seq: number; document: string }>('SELECT kind, id, seq, document FROM sync_copy_documents ORDER BY kind, id');
     expect(kept.map((x) => `${x.kind}:${x.id}`)).toEqual(['item:itm-copie-1', 'project:p-copie']);
     expect(kept[0]!.seq).toBe(500);
