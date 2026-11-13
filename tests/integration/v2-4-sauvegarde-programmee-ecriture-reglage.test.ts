@@ -50,5 +50,9 @@ describe('V2-4 : écriture du réglage échouée après la publication', () => {
     }
     // 25 minutes plus tard : toujours une seule copie (le délai de reprise après échec est de 30 minutes au moins).
     expect(programmed()).toHaveLength(1);
+    // La reprise reste possible une fois le délai passé (30 minutes après la tentative).
+    clock.t += 10 * MIN;
+    await runScheduleTick(app).catch(() => undefined);
+    expect(programmed()).toHaveLength(2);
   });
 });

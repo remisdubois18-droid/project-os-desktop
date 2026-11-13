@@ -743,6 +743,13 @@ export class ScheduleRunner {
     private readonly host?: string,
   ) {}
 
+  /**
+   * Passages dont l'état n'a pas pu être écrit (disque plein, fichier retenu) : sans cette mémoire, la copie déjà publiée
+   * n'étant ni comptée ni notée, le minuteur en referait une toutes les 5 minutes. Tenue en mémoire seulement ; la reprise
+   * suit le délai des échecs (`retryDelay`).
+   */
+  private readonly unsaved = new Map<string, { at: number; streak: number }>();
+
   private now = (): Date => this.ctx.app.opts.clock?.() ?? new Date();
   private store = (): ScheduleStore => new ScheduleStore(this.ctx.app.opts.settingsDir, this.now, this.host);
 
@@ -958,6 +965,8 @@ export class ScheduleRunner {
     const ev = await this.evaluate();
     if (ev.status !== 'ready' || !ev.entry) return 'idle';
     if (!isDue(ev.entry, this.now()).due) return 'idle';
+    const unsaved = this.unsaved.get(unsavedKey(ev.session, ev.entry));
+    if (unsaved && this.now().getTime() - unsaved.at < retryDelay(unsaved.streak)) return 'idle';
     if (!(await this.allowed(ev.entry))) return 'idle';
     try {
       await this.pass(ev.session, ev.entry);
@@ -1008,7 +1017,15 @@ export class ScheduleRunner {
       }
       const fail = (failure: { kind: ScheduleFailureKind; message: string }) => {
         const end = this.now().toISOString();
-        const next = this.writeState(s, entry, (st) => ({ ...st, lastAttemptAt: end, lastError: { ...failure, at: end }, failureStreak: st.failureStreak + 1 }));
+        let next: ScheduleEntry | null;
+        try {
+          next = this.writeState(s, entry, (st) => ({ ...st, lastAttemptAt: end, lastError: { ...failure, at: end }, failureStreak: st.failureStreak + 1 }));
+        } catch (e) {
+          // Le réglage ne s'écrit pas non plus : la tentative est retenue en mémoire (reprise espacée), l'erreur reste dite.
+          const key = unsavedKey(s, entry);
+          this.unsaved.set(key, { at: this.now().getTime(), streak: (this.unsaved.get(key)?.streak ?? 0) + 1 });
+          throw e;
+        }
         if (next) this.record(s, 'backup.schedule_failed', { kind: failure.kind, message: failure.message, destination: entry.destination, streak: next.failureStreak });
       };
       if (password === null) {
@@ -1065,6 +1082,7 @@ export class ScheduleRunner {
           pendingReservation: null,
           files: [...st.files, written],
         }));
+        if (saved) this.unsaved.delete(unsavedKey(s, entry));
         this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, destination: entry.destination });
         if (saved && saved.keep !== null) this.rotate(s, saved, written);
       } catch (e) {
@@ -1105,6 +1123,10 @@ export class ScheduleRunner {
       console.error('[backup] rotation de la sauvegarde programmée', e instanceof Error ? e.message : e);
     }
   }
+}
+
+function unsavedKey(s: WorkspaceSession, entry: ScheduleEntry): string {
+  return `${s.info.id}|${entry.configuredAt}`;
 }
 
 /** Minuteurs par application (une fois) ; l'application n'est tenue que faiblement, comme `hosting/backup-schedule.ts`. */
