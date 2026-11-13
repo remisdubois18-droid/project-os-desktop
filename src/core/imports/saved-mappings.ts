@@ -6,7 +6,7 @@
  * organisation ; `buildPlan` n'est pas modifié (il reçoit le tableau par index, comme avant).
  */
 import type { ImportSettings } from '../contracts/api/imports';
-import { normalizeLabel } from './convert';
+import { legacyLabelKey, normalizeLabel } from './convert';
 
 export interface SavedMappingEntry {
   /** Nom d'en-tête normalisé (sans accents ni casse, espaces réduits). */
@@ -46,6 +46,7 @@ export function applySavedMapping(entries: readonly SavedMappingEntry[], headers
   const valid = new Set(validTargets);
   const used = new Set<string>();
   const seen = new Set<string>();
+  const matched = new Set<string>(); // en-têtes enregistrés retrouvés (clé de l'entrée, selon la règle actuelle ou l'ancienne)
   const mapping: string[] = [];
   const added: string[] = [];
   const duplicates: string[] = [];
@@ -58,7 +59,17 @@ export function applySavedMapping(entries: readonly SavedMappingEntry[], headers
       continue;
     }
     if (key) seen.add(key);
-    const target = key ? byHeader.get(key) : undefined;
+    let entryKey = key;
+    let target = key ? byHeader.get(key) : undefined;
+    if (key && target === undefined) {
+      // Entrée mémorisée avant AUD-4 : en-tête normalisé selon l'ancienne règle (a-z0-9), sans migration.
+      const legacy = legacyLabelKey(raw);
+      if (legacy && byHeader.has(legacy)) {
+        entryKey = legacy;
+        target = byHeader.get(legacy);
+      }
+    }
+    if (target !== undefined) matched.add(entryKey);
     if (target === undefined) {
       added.push(raw);
       mapping.push('');
@@ -74,7 +85,7 @@ export function applySavedMapping(entries: readonly SavedMappingEntry[], headers
       mapping.push(target);
     }
   }
-  const missing = entries.filter((e) => e.target !== '' && !seen.has(e.header)).map((e) => e.header);
+  const missing = entries.filter((e) => e.target !== '' && !seen.has(e.header) && !matched.has(e.header)).map((e) => e.header);
   return { mapping, missing, added, duplicates, invalidTargets };
 }
 

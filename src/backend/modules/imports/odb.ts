@@ -29,7 +29,7 @@ const CONFIG = 'urn:oasis:names:tc:opendocument:xmlns:config:1.0';
 const DB_ELEMENTS = new Set(['data-source', 'connection-data', 'connection-resource', 'login', 'driver-settings',
   'application-connection-settings', 'table-filter', 'table-include-filter', 'table-filter-pattern', 'queries', 'forms', 'reports',
   'data-source-settings', 'data-source-setting', 'data-source-setting-value']);
-const reject = (code: OdbStatusCode, message: string, unsupported = false): never => { throw new PosError(unsupported ? 'UNSUPPORTED' : 'VALIDATION', `${message} (${code})`, { reason: code }); };
+const reject = (code: OdbStatusCode, message: string, unsupported = false): never => { throw new PosError(unsupported ? 'UNSUPPORTED' : 'VALIDATION', message, { reason: code }); };
 const reasonOf = (error: unknown): string | undefined => {
   const detail = error instanceof PosError ? error.details : undefined;
   return detail !== null && typeof detail === 'object' && 'reason' in detail && typeof detail.reason === 'string' ? detail.reason : undefined;

@@ -43,6 +43,7 @@
  */
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import { MANAGE_CAPABILITY, buildRules } from '../../../core/access';
+import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
 import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change, FieldValues } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -844,10 +845,9 @@ class AccountJournal {
       const all = Array.isArray(data.alertsAtDecision) ? (data.alertsAtDecision as { targetId?: unknown }[]) : [];
       const alerts = all.filter((a) => typeof a?.targetId === 'string' && either(a.targetId));
       if (alerts.length === all.length) return r;
-      const suffix = (n: number) => (n > 0 ? ` malgré ${n} alerte(s) à vérifier` : '');
       const summary = typeof data.summary === 'string' ? data.summary : '';
-      const base = summary.endsWith(suffix(all.length)) ? summary.slice(0, -suffix(all.length).length) : `Proposition acceptée : ${String(data.itemRef ?? '')}`;
-      return withData({ ...data, alertsAtDecision: alerts, summary: `${base}${suffix(alerts.length)}` });
+      const base = withoutAcceptedAlertsSuffix(summary, all.length) ?? `Proposition acceptée : ${String(data.itemRef ?? '')}`;
+      return withData({ ...data, alertsAtDecision: alerts, summary: `${base}${acceptedAlertsSuffix(alerts.length)}` });
     }
     if (key === 'document:documents.divergence_applied') {
       if (r.project_id !== null && this.readsEntireProject(r.project_id)) return r;

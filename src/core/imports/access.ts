@@ -16,7 +16,7 @@ const result = z.strictObject({
 });
 export type AccessCell = TypedCell;
 export type AccessResult = z.infer<typeof result>;
-const invalid = (): never => { throw new PosError('VALIDATION', 'Le lecteur Access a fourni un résultat incohérent (PROTOCOL_INVALID). Rien n’est importé.'); };
+const invalid = (): never => { throw new PosError('VALIDATION', 'Le lecteur Access a fourni un résultat incohérent. Rien n’est importé.', { reason: 'PROTOCOL_INVALID' }); };
 const kinds: Record<string, NonNullable<AccessCell>['kind']> = {
   TEXT: 'text', MEMO: 'text', GUID: 'text', BOOLEAN: 'boolean', BYTE: 'integer', INT: 'integer', LONG: 'integer', BIG_INT: 'integer', MONEY: 'decimal', NUMERIC: 'decimal', FLOAT: 'float', DOUBLE: 'float', SHORT_DATE_TIME: 'local-datetime', EXT_DATE_TIME: 'local-datetime',
 };

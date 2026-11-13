@@ -310,7 +310,7 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
           break;
         }
         if (t.table.rows.length >= limits.maxRows) {
-          cut(`rows-${kind}`, rec.line, `Ligne ${rec.line} : plus de ${limits.maxRows} ${kind === '70' ? 'tâches' : 'ressources'} ; la lecture de cette table s'arrête ici (notes suivantes ignorées).`);
+          cut(`rows-${kind}`, rec.line, `Ligne ${rec.line} : plus de ${limits.maxRows} ${kind === '70' ? 'tâches' : 'ressources'} ; la lecture de cette table s’arrête ici (notes suivantes ignorées).`);
           stopped.add(t);
           lastRows.table = null;
           break;
@@ -323,7 +323,7 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
           break;
         }
         if (cells + t.fieldIds.length > limits.maxCells) {
-          cut('cells', rec.line, `Ligne ${rec.line} : plus de ${limits.maxCells} valeurs lues ; la lecture des tables s'arrête ici (notes suivantes ignorées).`);
+          cut('cells', rec.line, `Ligne ${rec.line} : plus de ${limits.maxCells} valeurs lues ; la lecture des tables s’arrête ici (notes suivantes ignorées).`);
           stopped.add(project.tasks).add(project.resources);
           lastRows.table = null;
           break;

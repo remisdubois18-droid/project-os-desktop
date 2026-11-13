@@ -14,6 +14,7 @@
  * Limite écrite : sans point de synchronisation (lot C3), le contrôle est local ; il ne protège pas contre une
  * personne qui accède directement aux fichiers de l'espace. Le code ne protège que l'usage dans l'application.
  */
+import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import type {
   AccessAccount,
@@ -2633,7 +2634,7 @@ export class AccessService {
 
   /**
    * `meetings.proposal_accepted` réduit : alertes dont la cible (objet ou proposition) est lisible — sinon retirée, et
-   * le nombre d'alertes final du résumé (vocabulaire fixe du module, « malgré n alerte(s) à vérifier ») ramené aux
+   * le nombre d'alertes final du résumé (vocabulaire fixe du module, « malgré n alertes à vérifier », `acceptedAlertsSuffix`) ramené aux
    * alertes rendues. Objet produit : rendu tel quel, référence et titre compris (D-UC08-7 (1), troisième tour). Résumé
    * d'une autre forme (sans ce nombre final) : résumé neutre réduit à la référence de l'objet produit.
    */
@@ -2641,10 +2642,9 @@ export class AccessService {
     const all = Array.isArray(data.alertsAtDecision) ? (data.alertsAtDecision as { targetId?: unknown }[]) : [];
     const alerts = all.filter((a) => typeof a?.targetId === 'string' && reads.either(a.targetId));
     if (alerts.length === all.length) return data;
-    const suffix = (n: number) => (n > 0 ? ` malgré ${n} alerte(s) à vérifier` : '');
     const summary = typeof data.summary === 'string' ? data.summary : '';
-    const base = summary.endsWith(suffix(all.length)) ? summary.slice(0, -suffix(all.length).length) : `Proposition acceptée : ${String(data.itemRef ?? '')}`;
-    return { ...data, alertsAtDecision: alerts, summary: `${base}${suffix(alerts.length)}` };
+    const base = withoutAcceptedAlertsSuffix(summary, all.length) ?? `Proposition acceptée : ${String(data.itemRef ?? '')}`;
+    return { ...data, alertsAtDecision: alerts, summary: `${base}${acceptedAlertsSuffix(alerts.length)}` };
   }
 
   /**

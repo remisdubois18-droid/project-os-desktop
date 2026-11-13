@@ -18,14 +18,16 @@ let app: BackendApp;
 let projectId: string;
 let file: string;
 
-const CONFIG: SpreadsheetConfig = {
+const configOf = (id: string, title: string, state: string): SpreadsheetConfig => ({
   typeKey: 'action',
-  idColumn: 'Номер',
+  idColumn: id,
   fields: [
-    { target: 'title', column: 'Название', master: 'project' },
-    { target: 'state', column: 'Статус', master: 'file' },
+    { target: 'title', column: title, master: 'project' },
+    { target: 'state', column: state, master: 'file' },
   ],
-};
+});
+// V2-3 : second jeu dont les noms ne diffèrent que par la partie non latine et partagent un mot latin ou un chiffre.
+const CONFIGS: [string, string, string][] = [['Номер', 'Название', 'Статус'], ['Réf Номер', 'Réf Название', 'Réf Статус'], ['Колонка 1', 'Другая 1', 'Третья 1']];
 
 const readSheet = (): string[][] => {
   const t = readTable(decodeBytes(new Uint8Array(readFileSync(file))).text, ';');
@@ -42,7 +44,8 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-describe('colonnes non latines', () => {
+describe.each(CONFIGS)('colonnes non latines (%s, %s, %s)', (idCol, titleCol, stateCol) => {
+  const CONFIG = configOf(idCol, titleCol, stateCol);
   it('l’export écrit chaque colonne à sa place ; une modification du statut dans le fichier est reprise comme statut', async () => {
     const a = await app.call('items.create', { projectId, typeKey: 'action', title: 'Première', fields: {} });
     await app.call('items.create', { projectId, typeKey: 'action', title: 'Seconde', fields: {} });
@@ -50,7 +53,7 @@ describe('colonnes non latines', () => {
     const first = await app.call('connectors.analyse', { id: c.id });
     await app.call('connectors.apply', { id: c.id, fingerprint: first.fingerprint });
     const rows = readSheet();
-    expect(rows[0]).toEqual(['Номер', 'Название', 'Статус']);
+    expect(rows[0]).toEqual([idCol, titleCol, stateCol]);
     expect(rows.slice(1).map((r) => [r[0], r[1]])).toEqual([[a.ref, 'Première'], ['A-2', 'Seconde']]);
 
     writeFileSync(file, CSV_BOM + csvLines(rows.map((r, i) => (i === 1 ? [r[0]!, r[1]!, 'En cours'] : r))));

@@ -45,7 +45,7 @@ import { buildMinutes, spokenClassification, type MinutesInput } from '../../../
 import { AI_SUMMARY_SECTION_KEY, classifySpoken, effectiveMinutesMode, SPOKEN_SECTION_KEY, spokenTooLong, TEAM_NOTES_ONLY, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
-import { proposalAlerts } from '../../../core/meetings/similarity';
+import { acceptedAlertsSuffix, proposalAlerts } from '../../../core/meetings/similarity';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { assertAcceptance } from '../core/proposals';
@@ -1103,7 +1103,7 @@ export class MeetingService {
       this.record(
         c,
         'proposal_accepted',
-        `Proposition acceptée : ${result.item.ref} « ${result.item.title} »${modified ? ' (modifiée avant validation)' : ''}${alerts.length ? ` malgré ${alerts.length} alerte(s) à vérifier` : ''}`,
+        `Proposition acceptée : ${result.item.ref} « ${result.item.title} »${modified ? ' (modifiée avant validation)' : ''}${acceptedAlertsSuffix(alerts.length)}`,
         { proposalId: proposal.id, itemId: result.item.id, itemRef: result.item.ref, modified, alertsAtDecision: alerts.map((a) => ({ kind: a.kind, targetId: a.targetId, targetRef: a.targetRef, score: a.score })) },
       );
       return result;
