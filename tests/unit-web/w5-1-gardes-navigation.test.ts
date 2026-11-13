@@ -3,8 +3,6 @@
  * plus aucun `window.confirm` dans `src/renderer` ; rien ne change d'écran avant la réponse ; une seule fenêtre même si
  * l'on sollicite deux fois la garde ; « Continuer » laisse l'écran intact.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const askConfirm = vi.fn<(r: unknown) => Promise<boolean>>();
@@ -14,10 +12,17 @@ const { confirmLeaveGuards, registerDirtyGuard, LEAVE_FORM_MESSAGE } = await imp
 const { guardedNavigator, closeWorkspaceGuarded } = await import('../../src/renderer/shell/menu/model');
 const { confirmLeaveDraft, LEAVE_DRAFT_MESSAGE } = await import('../../src/renderer/features/studio/DraftEditor');
 
+// Lecture des sources (le projet web n'a pas les types de Node : import par nom variable, comme `w4-4-confirmations`).
+const nodeFs = 'node:fs';
+const fs = (await import(nodeFs)) as {
+  readdirSync(d: string, o: { withFileTypes: true }): { name: string; isDirectory(): boolean }[];
+  readFileSync(f: string, e: 'utf8'): string;
+};
+const RENDERER = decodeURIComponent(new URL('../../src/renderer', import.meta.url).pathname).replace(/\/$/, '');
 function fichiers(dir: string): string[] {
-  return readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n);
-    return statSync(p).isDirectory() ? fichiers(p) : /\.(ts|tsx)$/.test(n) ? [p] : [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = `${dir}/${e.name}`;
+    return e.isDirectory() ? fichiers(p) : /\.(ts|tsx)$/.test(e.name) ? [p] : [];
   });
 }
 
@@ -25,7 +30,7 @@ afterEach(() => askConfirm.mockReset());
 
 describe('W5-1 — plus aucune boîte du système', () => {
   it('zéro window.confirm dans src/renderer', () => {
-    const trouvees = fichiers('src/renderer').filter((f) => /window\.confirm\(/.test(readFileSync(f, 'utf8')));
+    const trouvees = fichiers(RENDERER).filter((f) => /window\.confirm\(/.test(fs.readFileSync(f, 'utf8')));
     expect(trouvees).toEqual([]);
   });
 });

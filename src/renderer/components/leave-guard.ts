@@ -1,12 +1,13 @@
 /**
  * Gardes de saisie non enregistrée (UI-02) : registre des formulaires « salis » de l'écran courant. La navigation
- * (`setLeaveGuard`, synchrone) reçoit une confirmation unique composée ; l'écran consulte aussi les gardes avant un
+ * (`setLeaveGuard`, asynchrone) reçoit une confirmation unique composée ; l'écran consulte aussi les gardes avant un
  * changement de contexte interne (onglet, autre fiche) pour proposer le dialogue de sortie (`ConfirmClose`).
  */
 import { useContext, useEffect, useRef } from 'react';
 import type { FieldValue } from '../../core/contracts/entities';
 import type { FieldDef } from '../../core/contracts/method';
 import { NavigationContext } from '../shell/navigation';
+import { askConfirm } from './confirm-dialog';
 
 export const LEAVE_FORM_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?';
 
@@ -25,9 +26,30 @@ export function dirtyGuards(): DirtyGuard[] {
   return [...guards.values()].filter((g) => g.dirty());
 }
 
-/** Confirmation synchrone pour la navigation : aucun dialogue quand rien n'est à perdre. */
-export function confirmLeaveGuards(): boolean {
-  return dirtyGuards().length === 0 || window.confirm(LEAVE_FORM_MESSAGE);
+let leaving: Promise<boolean> | null = null;
+
+/**
+ * Confirmation de sortie, dans la fenêtre de l'application (W5-1) : aucune fenêtre quand rien n'est à perdre ; une seule fenêtre
+ * à la fois (une demande de plus pendant qu'elle est ouverte reçoit la même réponse). `true` = quitter, `false` = continuer.
+ */
+export function confirmLeaveGuards(): Promise<boolean> {
+  if (dirtyGuards().length === 0) return Promise.resolve(true);
+  leaving ??= askConfirm({
+    title: 'Quitter sans enregistrer ?',
+    message: LEAVE_FORM_MESSAGE,
+    confirmLabel: 'Quitter sans enregistrer',
+    cancelLabel: 'Continuer la saisie',
+  }).finally(() => {
+    leaving = null;
+  });
+  return leaving;
+}
+
+/** Fait `go` seulement si la personne accepte de quitter (ou si rien n'est à perdre) ; sinon l'écran et la saisie restent intacts. */
+export function afterLeaveGuards(go: () => void): void {
+  void confirmLeaveGuards().then((ok) => {
+    if (ok) go();
+  });
 }
 
 /**

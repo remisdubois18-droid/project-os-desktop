@@ -95,8 +95,8 @@ const PROBLEMS_REGION_ID = 'studio-problems-region';
 export const LEAVE_DRAFT_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?';
 
 /** Vrai si l'on peut quitter l'éditeur : brouillon non modifié (aucun dialogue), ou perte acceptée par la personne. */
-export function confirmLeaveDraft(dirty: boolean): boolean {
-  return !dirty || window.confirm(LEAVE_DRAFT_MESSAGE);
+export async function confirmLeaveDraft(dirty: boolean): Promise<boolean> {
+  return !dirty || askConfirm({ title: 'Quitter l’éditeur sans enregistrer ?', message: LEAVE_DRAFT_MESSAGE, confirmLabel: 'Quitter sans enregistrer', cancelLabel: 'Continuer à modifier' });
 }
 
 export { PublishDialog } from './PublishDialog';
@@ -526,7 +526,7 @@ export function DraftEditor({
 
   const back = () => {
     if (!dirty) return onBack();
-    void askConfirm({ title: 'Quitter l’éditeur sans enregistrer ?', message: LEAVE_DRAFT_MESSAGE, confirmLabel: 'Quitter sans enregistrer', cancelLabel: 'Continuer à modifier' }).then((yes) => {
+    void confirmLeaveDraft(dirty).then((yes) => {
       if (yes) onBack();
     });
   };

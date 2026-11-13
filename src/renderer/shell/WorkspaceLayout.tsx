@@ -82,7 +82,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     setNavOpen(false);
     const next = routeOf(key);
     if (next.kind === 'section' && route.kind === 'section' && route.key === next.key) {
-      if (navigator.current!.reselect()) setReselected((n) => n + 1);
+      void navigator.current!.reselect().then((ok) => {
+        if (ok) setReselected((n) => n + 1);
+      });
       return;
     }
     go(next);

@@ -24,8 +24,11 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
   toApiError: (e: unknown) => e,
 }));
 
+// La confirmation est la fenêtre de l'application (W5-1) : réponse scriptée ; la boîte du système ne doit jamais être appelée.
 const confirm = vi.fn<(message: string) => boolean>();
 (globalThis as unknown as { window: object }).window = { confirm };
+const askConfirm = vi.hoisted(() => vi.fn<(r: { message: string }) => Promise<boolean>>());
+vi.mock('../../src/renderer/components/confirm-dialog', () => ({ askConfirm }));
 
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const { ToastProvider } = await import('../../src/renderer/components/toast');
@@ -42,17 +45,19 @@ function mount(element: ReactElement): (() => void)[] {
 
 beforeEach(() => {
   confirm.mockReset();
+  askConfirm.mockReset();
 });
 
 describe('éditeur de brouillon et garde de sortie', () => {
-  it('pose sa garde au montage et la retire au démontage ; brouillon non modifié : départ sans dialogue', () => {
+  it('pose sa garde au montage et la retire au démontage ; brouillon non modifié : départ sans dialogue', async () => {
     const guards: unknown[] = [];
     const nav = { route: { kind: 'section', key: 'studio' }, navigate: () => undefined, setLeaveGuard: (g: unknown) => void guards.push(g) };
     const cleanups = mount(createElement(NavigationContext.Provider, { value: nav as never }, editor()));
     expect(guards).toHaveLength(1);
     const guard = guards[0];
     expect(typeof guard).toBe('function');
-    expect((guard as () => boolean)()).toBe(true);
+    expect(await (guard as () => Promise<boolean>)()).toBe(true);
+    expect(askConfirm).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
     for (const c of cleanups) c();
     expect(guards).toHaveLength(2);
@@ -66,18 +71,19 @@ describe('éditeur de brouillon et garde de sortie', () => {
 });
 
 describe('confirmation de sortie (critère « brouillon modifié »)', () => {
-  it('brouillon non modifié : on part sans dialogue', () => {
-    expect(confirmLeaveDraft(false)).toBe(true);
-    expect(confirm).not.toHaveBeenCalled();
+  it('brouillon non modifié : on part sans dialogue', async () => {
+    expect(await confirmLeaveDraft(false)).toBe(true);
+    expect(askConfirm).not.toHaveBeenCalled();
   });
 
-  it('brouillon modifié : la confirmation de « Retour au catalogue » ; refus → on reste, accord → on part', () => {
-    confirm.mockReturnValueOnce(false);
-    expect(confirmLeaveDraft(true)).toBe(false);
-    confirm.mockReturnValueOnce(true);
-    expect(confirmLeaveDraft(true)).toBe(true);
-    expect(confirm).toHaveBeenCalledTimes(2);
-    expect(confirm).toHaveBeenNthCalledWith(1, LEAVE_DRAFT_MESSAGE);
+  it('brouillon modifié : la confirmation de « Retour au catalogue » ; refus → on reste, accord → on part', async () => {
+    askConfirm.mockResolvedValueOnce(false);
+    expect(await confirmLeaveDraft(true)).toBe(false);
+    askConfirm.mockResolvedValueOnce(true);
+    expect(await confirmLeaveDraft(true)).toBe(true);
+    expect(askConfirm).toHaveBeenCalledTimes(2);
+    expect(askConfirm.mock.calls[0]![0].message).toBe(LEAVE_DRAFT_MESSAGE);
+    expect(confirm).not.toHaveBeenCalled();
     expect(LEAVE_DRAFT_MESSAGE).toBe('Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?');
   });
 });

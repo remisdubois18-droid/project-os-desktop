@@ -15,10 +15,10 @@ export type Route =
 
 /**
  * Garde de sortie (MC71-UA-5 ; ajout) : appelée avant de quitter l'écran courant (autre rubrique, projet, nouveau clic
- * sur la rubrique ouverte). Rend `false` pour rester (saisie non enregistrée que la personne garde) ; la garde affiche
- * elle-même sa confirmation. Une seule garde à la fois : la plus récente remplace la précédente.
+ * sur la rubrique ouverte). Rend `false` pour rester (saisie non enregistrée que la personne garde), tout de suite ou plus tard
+ * (W5-1) : la garde affiche elle-même sa confirmation, dans la fenêtre de l'application, et le cadre attend sa réponse. Une seule garde à la fois : la plus récente remplace la précédente.
  */
-export type LeaveGuard = () => boolean;
+export type LeaveGuard = () => boolean | Promise<boolean>;
 
 export interface NavigationApi {
   route: Route;

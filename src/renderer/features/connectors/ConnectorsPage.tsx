@@ -9,7 +9,7 @@ import type { ConnectorSummary } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
-import { confirmLeaveGuards } from '../../components/leave-guard';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { ConnectionAccess } from './ConnectionAccess';
 import { ConnectionForm } from './ConnectionForm';
 import { SYNC_FAILURE_LABELS, connectionFacts } from './labels';
@@ -46,7 +46,7 @@ export function StateCell({ c }: { c: ConnectorSummary }) {
 export function ConnectorsPage() {
   const uid = useId();
   const [mode, setModeState] = useState<Mode>({ kind: 'none' });
-  const setMode = (next: Mode) => { if (confirmLeaveGuards()) setModeState(next); };
+  const setMode = (next: Mode) => { afterLeaveGuards(() => setModeState(next)); };
   const [archiving, setArchiving] = useState<ConnectorSummary | null>(null);
   const list = useQuery(() => call('connectors.list'), [], (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync' || x.entityKind === 'project'));
   const selected = 'id' in mode ? list.data?.find((c) => c.id === mode.id) ?? null : null;
