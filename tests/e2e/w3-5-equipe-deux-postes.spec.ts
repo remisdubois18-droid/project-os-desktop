@@ -527,3 +527,55 @@ test.fixme('Demande W3-5-A · le refus d’un compte en lecture ne montre aucun 
   await pageA.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
   await expect(pageA.getByRole('alert').first()).not.toContainText(/\b[a-z]+\.[a-zA-Z]+\b/);
 });
+
+test('8 · relance du poste B au milieu du parcours : rien n’est perdu ; compte créé sur A après l’inscription, son jeton demande une synchronisation', async () => {
+  test.setTimeout(300_000);
+  // B écrit, ferme l’application sans synchroniser, la relance : l’espace, le compte et l’écriture non envoyée sont là.
+  await ouvrirProjet(pageB, 'Alpha');
+  await creerAction(pageB, 'Écrite avant la relance');
+  await appB!.close();
+  const b = await launch(sB);
+  appB = b.app;
+  pageB = b.page;
+  await pageB.setViewportSize({ width: 1366, height: 768 });
+  await deverrouillerLeCoffre(pageB);
+  await nav(pageB, 'Membres et rôles');
+  await expect(pageB.getByTestId('access-current-account')).toHaveText('Dora');
+  await ouvrirProjet(pageB, 'Alpha');
+  await expect(pageB.locator('.view-list')).toContainText('Écrite avant la relance');
+  await nav(pageB, 'Point de synchronisation');
+  console.log('DEBUG-NODE', await pageB.getByTestId('sync-node-state').innerText(), await pageB.evaluate(async () => JSON.stringify(await (globalThis as unknown as { projectOs: { invoke(m: string): Promise<unknown> } }).projectOs.invoke('sync.node'))));
+  await expect(pageB.getByRole('region', { name: 'Journal de ce poste' })).toContainText('à envoyer');
+  expect(await synchroniser(pageB)).toMatch(/1 opération envoyée/);
+  expect(await synchroniser(pageA)).toMatch(/reçue/);
+  await ouvrirProjet(pageA, 'Alpha');
+  await expect(pageA.locator('.view-list')).toContainText('Écrite avant la relance');
+
+  // W3-5-2 : un compte créé sur A après l’inscription n’existe pas encore au point ; le refus doit dire quoi faire.
+  await nav(pageA, 'Membres et rôles');
+  await pageA.getByRole('tab', { name: 'Comptes' }).click();
+  await creerCompte(pageA, 'Eli');
+  await nav(pageA, 'Mise en place de l’équipe');
+  await step(pageA, 4).getByLabel('Jeton d’amorçage du point').fill(jetonAmorcage);
+  await step(pageA, 4).getByRole('button', { name: 'Émettre le jeton de Eli' }).click();
+  const refus = pageA.getByRole('alert').filter({ hasText: /Eli|point/ }).first();
+  await expect(refus).toContainText('synchronis');
+  await expect(refus).not.toContainText('Compte inconnu de l’espace du point.');
+  await synchroniser(pageA);
+  await nav(pageA, 'Mise en place de l’équipe');
+  await step(pageA, 4).getByLabel('Jeton d’amorçage du point').fill(jetonAmorcage);
+  await step(pageA, 4).getByRole('button', { name: 'Émettre le jeton de Eli' }).click();
+  const dialog = pageA.getByRole('dialog', { name: 'Jeton du compte Eli' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'J’ai remis le jeton' }).click();
+});
+
+/** Sans trousseau (Linux), le coffre de l’application est verrouillé à chaque lancement : la personne saisit son mot de passe, à l’écran. */
+async function deverrouillerLeCoffre(page: Page) {
+  const d = page.getByRole('dialog', { name: 'Déverrouiller le coffre' });
+  if (await d.waitFor({ state: 'visible', timeout: 15_000 }).then(() => true, () => false)) {
+    await d.getByLabel('Mot de passe du coffre').fill('mot-de-passe-coffre-fictif-QA-004');
+    await d.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+    await expect(d).toBeHidden();
+  }
+}
