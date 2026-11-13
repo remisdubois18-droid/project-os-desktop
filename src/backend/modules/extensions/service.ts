@@ -332,7 +332,9 @@ export class ExtensionService {
     try {
       zip = ZipReader.open(copy);
     } catch {
-      throw new PosError('VALIDATION', 'Ce fichier n’est pas une extension Project OS lisible (archive ZIP attendue, endommagée ou tronquée).');
+      throw new PosError('VALIDATION', 'Ce fichier n’est pas une extension Project OS que l’on peut lire : il est abîmé, incomplet ou d’un autre format. Demandez-en une nouvelle copie à la personne qui vous l’a remise.', {
+        technique: 'Archive ZIP attendue, endommagée ou tronquée.',
+      });
     }
     try {
       if (zip.entries.length > EXTENSION_MAX_ENTRIES) {
