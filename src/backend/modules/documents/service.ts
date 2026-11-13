@@ -2004,6 +2004,10 @@ export class DocumentService {
       try {
         adapter = adapterFor(v.fileName);
       } catch {
+        // `.mpp` binaire : non pris en charge par décision (UC-06) ; la conduite est dite, pas seulement l'absence de lecteur.
+        if (extname(v.fileName).toLowerCase() === '.mpp') {
+          throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format .mpp (Microsoft Project binaire) n’est pas pris en charge. Enregistrez le planning en XML de projet ou en MPX depuis l’outil de planification, puis ajoutez ce fichier (le fichier « ${v.fileName} » est conservé tel quel).`, { fileName: v.fileName });
+        }
         throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format de « ${v.fileName} » n’est pas lu par Project OS (voir « Formats pris en charge »). Ouvrez le fichier dans l’éditeur du poste.`, { fileName: v.fileName });
       }
     }
@@ -3620,7 +3624,7 @@ export class DocumentService {
       const adapter = adapterFor(target.relative_path);
       // Format sans relecture des valeurs générées (mission 2 de L) : dit, jamais des divergences inventées.
       if (!adapter.readsBack) {
-        return unavailable(`La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : comparez le document avec les données dans son éditeur.`);
+        return unavailable(`La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : une présentation ne reçoit aucun repère fiable pour retrouver les valeurs après une modification dans son éditeur, et deviner les valeurs inventerait des écarts. Comparez le document avec les données dans son éditeur, ou régénérez-le depuis le modèle pour reprendre les données actuelles.`);
       }
       const path = this.abs(target.relative_path);
       const check = this.checkFile(path, target, false);
