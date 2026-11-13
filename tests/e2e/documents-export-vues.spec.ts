@@ -97,7 +97,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await page.locator('[data-view-export="actions_detail"]').click();
   await page.getByRole('dialog').getByLabel('Format').selectOption('xlsx');
   await page.getByRole('dialog').getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
-  await expect(page.getByText(/1 cellule\(s\) raccourcie\(s\) à 32 767 caractères/)).toBeVisible();
+  await expect(page.getByText(/1 cellule raccourcie à 32 767 caractères/)).toBeVisible();
   expect(existsSync(long)).toBe(true);
   await page.getByRole('tab', { name: 'Actions', exact: true }).click();
 
