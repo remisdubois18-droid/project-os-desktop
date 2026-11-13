@@ -84,3 +84,7 @@ Aucun essai neuf n'a été constaté rouge avant le code : **aucun défaut produ
 ## Limites et Demandes
 
 Limites : rien sous Windows, aucun vrai Word ni LibreOffice ; `shell.openPath` simulé (UC-26) ; droits essayés avec les rôles système Lecture / Modification posés par l'API (écran de partage : FIN-B2) ; méthode d'exemple de pilotage importée comme fixture (UC-19). **Demandes : aucune** (aucun fichier hors attribution touché, aucun défaut trouvé).
+
+## Clôture (ORCH, 2026-11-13)
+
+FIN-B1 intégré et clos par l'intégration g44 (D-215) ; correctifs de revue, réponses aux Demandes et limites : D-215.

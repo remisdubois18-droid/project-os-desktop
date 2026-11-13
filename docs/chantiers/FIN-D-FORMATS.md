@@ -110,3 +110,7 @@ Word, PowerPoint et Excel réels (conservation des signets `pos:` et des noms `_
 - **UC-28** — « vérifié (Linux) pour DOCX, ODT, XLSX et ODS (e2e `fin-d-divergence-formats` : écart relu avec provenance, report confirmé, relance) ; présentations (`.pptx`, `.odp`) : limite technique écrite et montrée à l’écran (aucun repère fiable ; l’écran dit la raison et la conduite ; aucun écart inventé), non prise en charge ; Word, Excel, PowerPoint réels non vérifiés (Windows) ».
 - **UC-23** — « formats : preuves de la matrice produites dans le conteneur avec les composants ONE préparés ; ODB non prouvable hors Debian 13 (exception de preuve alignée sur le refus du produit, à confirmer, Demande 2) ; aucune case partielle n’est devenue couverte (limites voulues, détaillées ci-dessus) ; Word, OneNote Windows, Access non vérifiés ici ».
 - **UC-06** — « `.mpp` binaire non pris en charge : dit clairement pour une pièce de projet (vérifié, vitest) ; **assistant d’import : défaut constaté, correctif en Demande 3 (3 lignes), e2e rouge jusqu’à son application** ».
+
+## Clôture (ORCH, 2026-11-13)
+
+FIN-D intégré et clos par l'intégration g44 (D-215) ; correctifs de revue, réponses aux Demandes et limites : D-215.
