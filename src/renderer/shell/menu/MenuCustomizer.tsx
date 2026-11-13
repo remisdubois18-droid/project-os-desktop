@@ -14,7 +14,7 @@ import { call } from '../../api/client';
 import { callIfAllowed } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { focusField } from '../../components/leave-guard';
-import { Button, FormField, Modal } from '../../components/ui';
+import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { canPublishTeamTemplate, type Preferences } from './usePreferences';
 
 interface Draft {
@@ -37,9 +37,15 @@ function toDraft(layout: MenuLayout, available: AvailableEntry[]): Draft {
   return { groups, hidden: new Set(layout.hidden), landing: layout.landing };
 }
 
+/** Empreinte d'un brouillon : sert à savoir s'il y a une saisie non enregistrée (l'ordre des retraits ne compte pas). */
+const signatureOf = (d: Draft): string => JSON.stringify({ groups: d.groups, hidden: [...d.hidden].sort(), landing: d.landing });
+
 export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferences; available: AvailableEntry[]; onClose: () => void }) {
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(() => toDraft(prefs.menu, available));
+  const [initial] = useState(() => signatureOf(draft));
+  /** Demande « Quitter sans enregistrer ? » : ouverte quand on ferme avec une saisie que personne n'a enregistrée. */
+  const [confirmExit, setConfirmExit] = useState(false);
   const [templates, setTemplates] = useState<UiTemplate[]>([]);
   const [canPublish, setCanPublish] = useState(false);
   const [teamName, setTeamName] = useState('');
@@ -99,6 +105,7 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
   };
 
   const disabled = busy || !prefs.canSave;
+  const requestClose = () => (signatureOf(draft) === initial ? onClose() : setConfirmExit(true));
   /** Un groupe sans nom est refusé par le serveur (« Paramètres invalides. ») : il est dit ici, à côté du champ. */
   const saveMenu = () => {
     const blank = draft.groups.find((g) => g.label.trim() === '');
@@ -110,16 +117,17 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
     void run(() => prefs.save('menu', layoutOf(draft)), 'Menu enregistré');
   };
   return (
+    <>
     <Modal
       title="Personnaliser le menu"
-      onClose={onClose}
+      onClose={requestClose}
       wide
       footer={
         <>
           <Button className="footer-left" disabled={disabled} onClick={() => void run(() => prefs.reset('menu'), 'Menu revenu au modèle')}>
             Revenir au modèle
           </Button>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={requestClose}>Annuler</Button>
           <Button variant="primary" disabled={disabled} onClick={saveMenu}>
             Enregistrer le menu
           </Button>
@@ -238,5 +246,21 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
         </section>
       )}
     </Modal>
+    {confirmExit && (
+      <ConfirmClose
+        onContinue={() => setConfirmExit(false)}
+        onDiscard={onClose}
+        onSave={
+          disabled
+            ? undefined
+            : () => {
+                setConfirmExit(false);
+                saveMenu();
+              }
+        }
+        busy={busy}
+      />
+    )}
+    </>
   );
 }
