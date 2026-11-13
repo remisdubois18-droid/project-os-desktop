@@ -55,7 +55,7 @@ const TOKEN_LABELS: Record<HostingLocalStatus['bootstrapToken'], string> = {
   present: 'dans le coffre de ce poste',
   memory: 'en mémoire seulement (coffre de ce poste sans chiffrement) : à renouveler après la fermeture de l’application',
   absent: 'absent : renouvelez-le',
-  unreadable: 'coffre illisible : renouvelez-le',
+  unreadable: 'coffre verrouillé ou illisible : déverrouillez-le, sinon renouvelez le jeton',
 };
 
 /* SEC-C-6 : le minuteur d'oubli vit dans `token-forget.ts` (partagé avec `team-setup/PromoteWizard`) ; réexporté
