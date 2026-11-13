@@ -98,6 +98,14 @@ async function focusVisible(page: Page, nom: string): Promise<void> {
   expect(r, `Focus : ${nom}`).toBe('ok');
 }
 
+/** Rouvre l’écran de la réunion R-1 depuis la liste des projets (après une relance). */
+async function ouvrirReunion(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
+}
+
 test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, examiner, intégrer, partager — relance au milieu', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
@@ -211,6 +219,102 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await ecran(pub, 'écran public');
     await r1.getByRole('button', { name: 'Arrêter la projection' }).click();
     await expect.poll(() => app.windows().length).toBe(1);
+
+    // 4. Accord d’enregistrement et capture (faux périphérique de Chromium) : la notice d’abord, l’accord au premier geste.
+    const meetingId = (await r1.locator('[data-recording-panel]').first().getAttribute('data-recording-panel'))!;
+    const panneau = page.locator(`[data-recording-panel="${meetingId}"]`);
+    await panneau.scrollIntoViewIfNeeded();
+    await expect(panneau).toContainText('Aucun accord d’enregistrement en vigueur');
+    await expect(panneau.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();
+    await expect(panneau).toContainText('À compléter avant d’enregistrer');
+    await panneau.getByLabel('Finalité').fill('Rédiger le compte rendu de la réunion.');
+    await panneau.getByLabel('Responsable').fill('Direction de projet');
+    await panneau.getByLabel('À qui s’adresser').fill('Camille Test');
+    await ecran(page, 'notice aux participants');
+    await panneau.getByRole('button', { name: 'Enregistrer la notice' }).click();
+    await expect(panneau.locator('[data-notice="saved"]')).toBeVisible();
+    await panneau.getByLabel('Les participants ont reçu l’information ci-dessus').check();
+    await panneau.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
+    const direct = panneau.locator('[data-capture]');
+    await expect(direct).toHaveAttribute('data-capture', 'en-cours');
+    await expect(panneau).toContainText('Enregistrement en cours');
+    await expect(panneau).toContainText('Enregistrement accordé le');
+    await page.waitForTimeout(2_000);
+    await panneau.getByRole('button', { name: 'Pause' }).click();
+    await expect(direct).toHaveAttribute('data-capture', 'pause');
+    await panneau.getByRole('button', { name: 'Reprendre' }).click();
+    await expect(direct).toHaveAttribute('data-capture', 'en-cours');
+    await page.waitForTimeout(2_000);
+    await ecran(page, 'enregistrement en cours');
+    await shot(page, 'w3-3-03-capture');
+    await panneau.getByRole('button', { name: 'Arrêter et conserver' }).click();
+    await expect(panneau.locator('[data-capture]')).toHaveCount(0);
+    await expect.poll(async () => (await api<{ status: string }[]>(page, 'recordings.captures', { meetingId }))[0]?.status, { timeout: 15_000 }).toBe('finished');
+
+    // 5. Relance de l’application au milieu du parcours : le son conservé, l’accord et la notice sont retrouvés.
+    await app.close();
+    ({ app, page } = await lancer(s, wav));
+    await ouvrirReunion(page);
+    const panneau2 = page.locator(`[data-recording-panel="${meetingId}"]`);
+    await expect(panneau2).toContainText('Enregistrement accordé le');
+    const carte = panneau2.locator('[data-recording^="capture-"]');
+    await expect(carte).toBeVisible();
+    await ecran(page, 'réunion rouverte après la capture');
+
+    // 6. Transcription par le faux moteur : un geste, avancement, texte rattaché à la réunion.
+    await carte.getByRole('button', { name: 'Transcrire', exact: true }).click();
+    await expect(carte.locator('[data-transcript="1"] [data-transcript-text]')).toContainText('transcription locale simulée', { timeout: 60_000 });
+    await expect(carte.locator('[data-transcript="1"]')).toContainText('Transcription n° 1');
+    await carte.scrollIntoViewIfNeeded();
+    await ecran(page, 'texte transcrit');
+    await shot(page, 'w3-3-04-transcription');
+
+    // La décision D-1 est prise en réunion : la cheffe de projet la passe à « décidée » dans la liste des décisions.
+    await page.getByRole('tab', { name: 'Décisions', exact: true }).click();
+    await page.locator('.view-list tr[data-item-ref="D-1"]').getByRole('button', { name: 'Héberger l’intranet en interne' }).click();
+    await expect(dialog(page).getByLabel('Titre')).toBeVisible();
+    await expect(dialog(page).locator('.transitions')).toContainText('Le champ « Décideur » doit être renseigné.'); // refus lisible, en français
+    await dialog(page).getByLabel('Décideur').fill('Camille Test');
+    await dialog(page).getByLabel('Date de décision').fill(aujourdhui);
+    await dialog(page).getByRole('button', { name: 'Enregistrer la décision' }).click();
+    await expect(dialog(page).locator('.transitions')).not.toContainText('Le champ « Décideur » doit être renseigné.');
+    await dialog(page).getByRole('button', { name: 'Fermer', exact: true }).first().click();
+    await expect(dialog(page)).toBeHidden();
+    await reunions(page).click();
+    await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+
+    // 7. Propositions depuis les notes : une action, un doublon d’une action existante, une décision qui contredit la décision D-1.
+    const r1b = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+    await r1b.getByRole('tab', { name: 'Tenue' }).click();
+    for (let i = 0; i < 2; i++) await expect(r1b.locator('li.meetings-point').nth(0)).toBeVisible();
+    await expect(r1b.locator('li.meetings-point').nth(0).getByRole('textbox')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
+    await r1b.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+    await dialog(page).getByLabel('Nature de l’élément proposé').selectOption('action');
+    await dialog(page).getByLabel('Intitulé').fill('Recenser les besoins');
+    await expect(dialog(page).locator('[data-alert="duplicate_item"]')).toContainText('Doublon possible');
+    await expect(dialog(page).locator('[data-alert="duplicate_item"]')).toContainText('A-1');
+    await ecran(page, 'proposition avec doublon');
+    await dialog(page).getByRole('button', { name: 'Enregistrer la proposition' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await r1b.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+    await dialog(page).getByLabel('Nature de l’élément proposé').selectOption('action');
+    await dialog(page).getByLabel('Intitulé').fill('Rédiger le cahier des charges');
+    await dialog(page).getByLabel('Responsable', { exact: true }).fill('Alex');
+    await dialog(page).getByLabel('Échéance').fill('2099-01-15');
+    await expect(dialog(page).getByLabel('Extrait source (note de réunion)')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
+    await dialog(page).getByRole('button', { name: 'Enregistrer la proposition' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await r1b.getByRole('button', { name: 'Suivant', exact: true }).click();
+    await r1b.locator('li.meetings-point').nth(1).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+    await dialog(page).getByLabel('Nature de l’élément proposé').selectOption('decision');
+    await dialog(page).getByLabel('Intitulé').fill('Héberger l’intranet chez un prestataire');
+    await expect(dialog(page).locator('[data-alert="already_decided"]')).toContainText('Contradiction possible');
+    await expect(dialog(page).locator('[data-alert="already_decided"]')).toContainText('D-1');
+    await ecran(page, 'proposition avec contradiction');
+    await shot(page, 'w3-3-05-contradiction');
+    await dialog(page).getByRole('button', { name: 'Enregistrer la proposition' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(r1b.getByRole('tab', { name: /Propositions \(3 en attente\)/ })).toBeVisible();
 
     await app.close();
   } finally {
