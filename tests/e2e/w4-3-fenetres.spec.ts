@@ -7,6 +7,8 @@
  *  3. À 1366 × 768, des notifications d’erreur restées affichées ne couvrent pas les boutons d’une fenêtre ouverte ensuite : le
  *     bouton « Continuer » de « Nouveau projet » reçoit le clic d’une personne (D-5 de W3-5, observation de W3-1).
  *  4. Bandeau « aucun coffre » (poste sans trousseau) dit en mots simples : ce qui se passe, ce que la personne peut faire.
+ *  5. Champ qui prend le focus dans une fenêtre déjà ouverte (« Renommer » une case d’une liste à cocher, `autoFocus`) : Échap rend
+ *     le focus au bouton « Renommer », puis Échap referme la fenêtre et rend le focus au bouton qui l’a ouverte (D-1 de W3-4).
  * Dit : les notifications d’erreur sont posées dans le conteneur réel des notifications avec les classes réelles (le produit n’offre
  * pas de geste d’écran qui en produise trois à volonté) ; ni Windows ni une personne devant l’écran.
  */
@@ -137,6 +139,44 @@ test('bandeau « aucun coffre » : écrit pour une personne non informaticienne,
     expect(texte).not.toMatch(/applicatif|chiffré en service|secrets du poste/);
     await expect(bandeau.getByRole('button', { name: 'Coffre des secrets…' })).toBeVisible();
     await controlerEcran(page, 'bandeau du coffre');
+  } finally {
+    await app.close();
+  }
+});
+
+test('champ qui prend le focus dans une fenêtre déjà ouverte : Échap rend le focus au bouton, puis referme la fenêtre sur son déclencheur', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await creerEspace(page, join(s.workspaces, 'Cases'), 'Cases');
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await page.getByRole('radio', { name: /Méthode simple/ }).check();
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByLabel('Nom du projet').fill('Projet à cases');
+    await page.getByRole('button', { name: 'Créer le projet' }).click();
+    const fenetre = page.getByRole('dialog');
+    await page.getByRole('button', { name: '+ Action' }).click();
+    await fenetre.getByLabel('Titre').fill('Préparer la recette');
+    await fenetre.getByRole('button', { name: 'Créer' }).click();
+    await expect(fenetre).toBeHidden();
+    await page.getByRole('tab', { name: 'Actions' }).click();
+    const ouvrir = page.getByRole('button', { name: 'Préparer la recette' });
+    await ouvrir.focus();
+    await page.keyboard.press('Enter');
+    const cases = fenetre.getByTestId('checklist-block');
+    await cases.getByLabel('Nouvelle case').fill('Écrire le scénario');
+    await cases.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    const renommer = cases.getByRole('button', { name: /^Renommer la case « Écrire le scénario »/ });
+    await renommer.focus();
+    await page.keyboard.press('Enter');
+    // Le champ prend le focus à son apparition (autoFocus), dans la fenêtre déjà ouverte.
+    await expect(cases.getByLabel('Texte de la case')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(renommer).toBeFocused();
+    await expect(fenetre).toBeVisible(); // ce premier Échap ne referme pas la fenêtre
+    await page.keyboard.press('Escape');
+    await expect(fenetre).toBeHidden();
+    await expect(ouvrir).toBeFocused();
   } finally {
     await app.close();
   }
