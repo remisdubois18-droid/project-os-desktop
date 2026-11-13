@@ -170,7 +170,7 @@ Libellés : `src/renderer/features/team-setup/JoinWizard.tsx`, `src/backend/modu
 - PC A : « Nouveau projet » → « Méthode simple » → « Continuer » → `Recette deux PC` → « Créer le projet » ; « Point de
   synchronisation » → « Synchroniser maintenant ».
 - PC B : « Synchroniser maintenant », puis « Projets ».
-- Attendu : bandeau du type « N opération(s) envoyée(s), 0 refusée(s) par le point, N reçue(s) et appliquée(s) » ;
+- Attendu : bandeau du type « N opérations envoyées, 0 refusée par le point, N reçues et appliquées » (accordé au nombre : « 1 opération envoyée », « 1 reçue et appliquée ») ;
   « Recette deux PC » dans la liste de PC B (reçu par le réseau).
 - ☐ PASS ☐ FAIL
 
@@ -182,7 +182,7 @@ Libellés : `src/renderer/features/team-setup/JoinWizard.tsx`, `src/backend/modu
   puis « Synchroniser maintenant ». PC A : « Synchroniser maintenant ».
 - Attendu : chaque action visible sur l'autre poste. « Journal de ce poste » de PC B : avant la synchronisation, une
   ligne `items.create`, compte Dora, état « à envoyer au point » ; après, la ligne quitte le tableau et le décompte
-  « … synchronisée(s), 0 à envoyer, 0 refusée(s) … » compte une synchronisée de plus. Le tableau ne montre plus une
+  « … synchronisées, 0 à envoyer, 0 refusées … » (« 1 synchronisée » à 1) compte une synchronisée de plus. Le tableau ne montre plus une
   opération synchronisée, sauf si elle a été redatée (« heure d’origine : … ») : `src/backend/modules/sync/service.ts`,
   `journal` ; constaté par essai le 2026-10-17.
 - ☐ PASS ☐ FAIL
@@ -194,14 +194,13 @@ Libellés : `src/renderer/features/sync/ConflictsSection.tsx`, `src/core/sync/co
 - PC A et PC B synchronisés. PC A : ouvrir « Action de A » → « Description » = `Version du poste A` → « Enregistrer ».
   PC B, **sans synchroniser** : même action → « Description » = `Version du poste B` → « Enregistrer ».
 - PC A : « Synchroniser maintenant ». PC B : « Synchroniser maintenant ».
-- Attendu sur PC B : bandeau avec « 1 refusée(s) par le point » ; section « Conflits de synchronisation » : « 1
-  conflit(s) à arbitrer … », « même champ modifié sur deux postes », tableau « Valeurs en conflit » avec les trois
+- Attendu sur PC B : bandeau avec « 1 refusée par le point » ; section « Conflits de synchronisation » : « 1 conflit à arbitrer … », « même champ modifié sur deux postes », tableau « Valeurs en conflit » avec les trois
   valeurs ; boutons « Garder la mienne », « Garder celle du point », « Saisir… ».
 - PC B : « Garder la mienne » → « Aucun conflit à arbitrer pour le compte choisi sur ce poste. » ; « Synchroniser
   maintenant ». PC A : « Synchroniser maintenant ».
 - Attendu : la description de PC B (`Version du poste B`) sur les deux postes ; rien n'est écrasé sans arbitrage.
   « Journal de ce poste » de B : la ligne `items.update` refusée reste (« refusée par le point (conservée ici, non
-  synchronisée) », motif « Conflit : fields.description modifié(s) aussi sur un autre poste depuis votre lecture … ») ;
+  synchronisée) », motif « Conflit : fields.description modifié aussi sur un autre poste depuis votre lecture … ») ;
   l'arbitrage envoie une **nouvelle** opération et l'ancienne reste présentée (`journalResolution`,
   `src/backend/modules/sync/service.ts` ; constaté par essai le 2026-10-17). Ce n'est pas un FAIL.
 - ☐ PASS ☐ FAIL
@@ -259,7 +258,7 @@ Libellés : `src/renderer/features/meetings/SessionPanel.tsx`, `src/backend/modu
   « Parcourir… » → le fichier → « Joindre » → « Synchroniser maintenant ».
 - PC B (espace de Dora : « Changer d’espace » → « Espaces récents ») : « Synchroniser maintenant » → projet → R-1 →
   « Tenue » → « Pièces jointes » → « Ouvrir » sur `ordre-du-jour.txt`.
-- Attendu : bilan avec « … fichier(s) joint(s) reçu(s) » et/ou « … pièce(s) jointe(s) posée(s) dans l’espace » ; la pièce
+- Attendu : bilan avec « … fichiers joints reçus » et/ou « … pièces jointes posées dans l’espace » (« 1 fichier joint reçu », « 1 pièce jointe posée » à 1) ; la pièce
   jointe s'ouvre avec un **contenu identique**.
 - Noter : la copie invitée de Léa montre-t-elle la pièce jointe (cadre « Pièces jointes (n) » de la copie) ?
 - **Point ouvert** : le texte de l'application « Limite de cette version : … les fichiers (documents, pièces jointes,
@@ -278,21 +277,18 @@ défaut : « Participants », « Faits et échanges », « Décisions et actions
 - PC B (Dora) : « Synchroniser maintenant » → R-1 → « Compte rendu » : le brouillon est là.
 - PC A : section « Faits et échanges » = `Faits écrits par A` → « Enregistrer les corrections » → « Synchroniser
   maintenant ».
-- PC B : **d'abord** « Synchroniser maintenant ». Attendu : bilan avec « 0 refusée(s) par le point, 1 reçue(s) et
-  appliquée(s) ».
+- PC B : **d'abord** « Synchroniser maintenant ». Attendu : bilan avec « 0 refusée par le point, 1 reçue et appliquée ».
 - PC B : R-1 → « Compte rendu ». Attendu : « Faits et échanges » montre `Faits écrits par A` ; « dernière
   modification par Camille le … ».
 - PC B : section « Propositions en attente » (texte généré : « Aucun élément. ») = `Attente écrite par B` →
   « Enregistrer les corrections » → « Synchroniser maintenant ». PC A : « Synchroniser maintenant ».
-- Attendu : bilan de B « 1 opération(s) envoyée(s), 0 refusée(s) par le point … » ; bilan de A avec « 1 reçue(s) et
-  appliquée(s) ». Sur A, R-1 → « Compte rendu » : `Faits écrits par A` **et** `Attente écrite par B` ; « dernière
+- Attendu : bilan de B « 1 opération envoyée, 0 refusée par le point … » ; bilan de A avec « 1 reçue et appliquée ». Sur A, R-1 → « Compte rendu » : `Faits écrits par A` **et** `Attente écrite par B` ; « dernière
   modification par Dora le … ». « Journal de ce poste » de B : aucune ligne refusée nouvelle ; le décompte garde
-  « 1 refusée(s) », celle de D8.
+  « 1 refusée », celle de D8.
 - Pourquoi B synchronise d'abord (code et essai) : l'écran enregistre sur la révision affichée (`rev: draft.rev`,
   `MinutesPanel.tsx`). Si B écrit sans avoir reçu la révision de A, le point rejoue l'opération sans jamais fusionner
   et la refuse, **même pour une autre section** (`saveMinutesDraft`, `src/backend/modules/meetings/service.ts`).
-  Essai : bilan de B « 0 opération(s) envoyée(s), 1 refusée(s) par le point, 0 reçue(s) et appliquée(s), 1 reçue(s) non
-  appliquée(s) ici. », motif « Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez. » ; le texte de B
+  Essai : bilan de B « 0 opération envoyée, 1 refusée par le point, 0 reçue et appliquée, 1 reçue non appliquée ici. », motif « Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez. » ; le texte de B
   n'atteint pas A. Ce refus est l'objet de D12, pas de D11.
 - Limite : ce parcours ne passe **pas** par la fusion à trois voies. B enregistre sur la révision qu'il vient de
   recevoir : pose directe (essai : historique « Brouillon du compte rendu corrigé », sans « éditions simultanées
@@ -311,9 +307,8 @@ celle de D8). Résultats constatés par le même essai que D11, refait avec D7 e
 - PC B, **sans synchroniser** : **même** section (elle montre encore `Faits écrits par A`) = `Faits écrits par B en
   concurrence` → « Enregistrer les corrections » (accepté sur B : « Corrections enregistrées ») → « Synchroniser
   maintenant ».
-- Attendu sur PC B (Dora) : bilan « 0 opération(s) envoyée(s), 1 refusée(s) par le point, 0 reçue(s) et
-  appliquée(s), 1 reçue(s) non appliquée(s) ici. » (`src/backend/modules/sync/service.ts`). « Journal de ce poste » :
-  décompte « … 2 refusée(s) … » et **une** ligne refusée de plus, en tête : `meetings.saveMinutesDraft`, compte Dora,
+- Attendu sur PC B (Dora) : bilan « 0 opération envoyée, 1 refusée par le point, 0 reçue et appliquée, 1 reçue non appliquée ici. » (`src/backend/modules/sync/service.ts`). « Journal de ce poste » :
+  décompte « … 2 refusées … » et **une** ligne refusée de plus, en tête : `meetings.saveMinutesDraft`, compte Dora,
   état « refusée par le point (conservée ici, non synchronisée) », motif « Le brouillon a été modifié entre-temps.
   Rechargez-le puis recommencez. » (refus `CONFLICT` du rejeu, `src/backend/modules/meetings/service.ts`). La ligne
   `items.update` de D8 reste en dessous. Le
@@ -323,12 +318,11 @@ celle de D8). Résultats constatés par le même essai que D11, refait avec D7 e
   elle appartient à un autre compte, et le journal ne montre que les opérations du compte choisi (CH-80, constat
   B-17 : `src/backend/modules/sync/service.ts`). Son seul signe sur B est le compteur du bilan.
 - PC A (Camille) : « Synchroniser maintenant ».
-- Attendu sur PC A : bilan « 0 opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s). » ;
+- Attendu sur PC A : bilan « 0 opération envoyée, 0 refusée par le point, 0 reçue et appliquée. » ;
   brouillon : `Faits corrigés par A` et `Attente écrite par B` ; aucune opération refusée au journal de A. Rien ne
   signale la collision sur PC A : l'opération de Camille a été acceptée par le point ; celle de Dora, refusée, ne lui
   parvient pas. Rien n'est écrasé, d'un côté ni de l'autre.
-- PC B : « Synchroniser maintenant » une seconde fois. Attendu (essai) : bilan « 0 opération(s) envoyée(s), 0
-  refusée(s) par le point, 0 reçue(s) et appliquée(s). » ; le brouillon de B ne change pas et les deux lignes
+- PC B : « Synchroniser maintenant » une seconde fois. Attendu (essai) : bilan « 0 opération envoyée, 0 refusée par le point, 0 reçue et appliquée. » ; le brouillon de B ne change pas et les deux lignes
   refusées restent.
   L'opération de A n'est pas rejouée : les deux postes gardent chacun leur texte.
 - Noter : le texte de la section sur chaque poste après ces synchronisations, et ce que l'écran de B propose pour
@@ -378,8 +372,7 @@ Libellés : `src/renderer/features/recordings/RecordingShares.tsx`, `RecordingsP
   « Demandes d’autorisation » → « Accepter », et recommencer.
 - PC B (Dora) : « Synchroniser maintenant » → « Enregistrements » → « Copies reçues sur ce poste » : ligne
   « transcription partagée le … » → « Lire ».
-- Attendu : texte identique à celui de A ; B n'a pas l'audio ; bilan de A avec « … contenu(s) partagé(s) déposé(s) au
-  point », de B avec « … contenu(s) partagé(s) reçu(s) ».
+- Attendu : texte identique à celui de A ; B n'a pas l'audio ; bilan de A avec « … contenus partagés déposés au point » (« 1 contenu partagé déposé » à 1), de B avec « … contenus partagés reçus ».
 - ☐ PASS ☐ FAIL
 
 ### D17. Partage de l'audio

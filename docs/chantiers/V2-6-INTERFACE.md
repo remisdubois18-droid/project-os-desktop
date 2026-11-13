@@ -29,7 +29,7 @@ Comportement de l’élément 5 : le dialogue général n’entre en jeu que si 
 - **R-2 (V2-2, `src/renderer/features/projects/CockpitView.tsx`, `build()` de « Personnaliser le tableau de bord »)** : même défaut que l’élément 4 : `order` et `hidden` ne gardent que les encarts connus. Correctif proposé : à l’enregistrement, rattacher à `order` les clés de l’ancienne surcouche absentes de `cards` (et celles de `hidden`), comme `encartsToSave`.
 - **R-3 (V2-2, `features/projects/history-text.ts`)** : table de libellés de genres propre à l’historique d’un projet ; `checklist` et `mail_account` y sont à vérifier de la même façon que l’élément 2.
 - **R-4 (précision)** : les messages de validation sont français mais génériques (« Au plus 120 caractères sont permis. ») sans nommer le champ quand l’écran n’affiche que la liste (limite déjà notée par AUD-8). Nommer le champ est une décision de formulation : non faite.
-- **R-5 (documents, pour ORCH)** : `docs/chantiers/AUD-8-INTERFACE.md` (D-7, D-9, D-11 : points ouverts devenus traités ici, sauf R-2), `AUD-1-STUDIO.md` (D5, D6), `AUD-5-PLATEFORME.md` (D-4) : statuts à reprendre ; non touchés.
+- **R-5 (documents, pour ORCH ; repris le 2026-11-13 : `AUD-8-INTERFACE.md`, `AUD-1-STUDIO.md`, `AUD-5-PLATEFORME.md`, `docs/guide/03-methodes-studio.md` (paragraphe de la fermeture de la fenêtre) et la ligne H10.8 de `docs/VERIFICATION_WINDOWS.md`, non essayée sous Windows)** : `docs/chantiers/AUD-8-INTERFACE.md` (D-7, D-9, D-11 : points ouverts devenus traités ici, sauf R-2), `AUD-1-STUDIO.md` (D5, D6), `AUD-5-PLATEFORME.md` (D-4) : statuts à reprendre ; non touchés.
 
 ## Limites
 

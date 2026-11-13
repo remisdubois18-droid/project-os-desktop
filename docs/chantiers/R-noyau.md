@@ -819,7 +819,7 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   `blankTail` lu comme complet ; même règle pour un CSV (`csvBlankTail` : texte après le dernier enregistrement lu fait
   seulement de blancs, séparateurs, guillemets ; dernier enregistrement vide sur sa ligne, sinon refus — choix prudent,
   réversible) ; message exact sinon : « … compte plus de 10 002 lignes écrites (lignes vides comprises), avec des
-  valeurs au-delà : la lecture s'arrête là (N lignes de données lues ; limite de 5 000 …). » + conseil ; « plus de
+  valeurs au-delà : la lecture s'arrête là [2026-11-13 : le texte affiché dit maintenant « s’arrête là », apostrophe typographique, V2-3] (N lignes de données lues ; limite de 5 000 …). » + conseil ; « plus de
   5 000 lignes » seulement si les lignes de données lues dépassent la limite. Tests : classeur de 4 000 lignes mis en
   forme jusqu'à 20 000 **importé** (4 000 créées) ; valeur au-delà → message exact ; CSV de 5 000 lignes + 6 001 lignes
   vides désormais **accepté** ; 4 000 lignes + 7 000 vides + une valeur → message exact. Mutations (`blankTail` ignoré ;

@@ -38,6 +38,8 @@ Essais existants mis aux nouveaux textes (rendus exacts gardés, rien affaibli) 
 
 ## Documents à reprendre par ORCH (non touchés)
 
+*Repris le 2026-11-13 : `docs/guide/03-methodes-studio.md` (états, clés, nom court), `docs/guide/05-phases-jalons.md` (« Catégorie de statut », « statut « fait »), `docs/VERIFICATION_WINDOWS.md` (H14.8, H14.11), `docs/ergonomie/GLOSSAIRE_METHODES.md`. Les « clé interne » d’étape du guide (`03-methodes-studio.md`, paragraphe sur les étapes neuves) ne sont pas un écran de ce lot : laissées.*
+
 - `docs/guide/03-methodes-studio.md` : lignes 262 (« ajoutez des états »), 277 (« d’état »), 282 (« ces états »), 288, 345 (« États retenus »), 349, 354 (« états inaccessibles »), 530 ; plus « Catégorie d’état » partout où le guide la cite.
 - `docs/guide/05-phases-jalons.md`, `docs/VERIFICATION_WINDOWS.md` : citations éventuelles de « Libellé de l’état », « Ajouter l’état », « Tout état », « Catégorie d’état », « Nom court / Clé » (à relire).
 - `docs/ergonomie/GLOSSAIRE_METHODES.md` : ajouter une ligne qui dit que « nom court » vaut aussi pour les refus du serveur, et que « état » ne reste que pour la colonne des versions.

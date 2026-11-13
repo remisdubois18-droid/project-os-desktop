@@ -44,8 +44,8 @@ Deux passes de recherche (lecture du code, balayage de mots, mutations) : la sec
 
 ## Demandes
 
-- **D-1 (recherche, `use-search.ts`)** : une erreur au chargement de « plus de résultats » vide la liste déjà affichée (`hits: []`). Correctif proposé : garder les résultats et dire l’erreur. Choix d’ergonomie : non corrigé.
-- **D-2 (Journal, `JournalPage.tsx`)** : l’erreur de `backup.auditIntegrity` n’est pas affichée (seules celles des filtres et de la page le sont). Correctif : ajouter `integrity.error` au bandeau ; non éprouvé en e2e, non corrigé.
+- **D-1 (recherche, `use-search.ts`)** : une erreur au chargement de « plus de résultats » vide la liste déjà affichée (`hits: []`). Correctif proposé : garder les résultats et dire l’erreur. Choix d’ergonomie : non corrigé. **Sort (2026-11-13) : corrigée par ORCH à l’intégration (essai rouge puis correctif, mutation rouge).**
+- **D-2 (Journal, `JournalPage.tsx`)** : l’erreur de `backup.auditIntegrity` n’est pas affichée (seules celles des filtres et de la page le sont). Correctif : ajouter `integrity.error` au bandeau ; non éprouvé en e2e, non corrigé. **Sort : corrigée par ORCH à l’intégration (essai rouge puis correctif, mutation rouge).**
 
 ## Restitution
 

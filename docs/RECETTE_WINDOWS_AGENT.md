@@ -344,7 +344,7 @@ Fichiers d'essai à créer dans `TRAVAIL\fichiers` (par COM ou à la main) : voi
 |---|---|---|
 | B1 | Menu « Méthodes » → « Importer un pack… » (celui du menu « Méthodes ») → `TRAVAIL\depot\docs\exemples\exemple-methode-documentaire.json` → Importer | « Méthode simple — exemple documentaire » v1.0.0 au catalogue (exemple non validé) |
 | B2 | Word : document de deux lignes `Projet : {{projet}}` et `Rédacteur : {{redacteur}}`, enregistré `Modèle recette.docx` | Fichier enregistré |
-| B3 | Menu « Modèles de documents » → « Importer un modèle… » → Parcourir… → `Modèle recette.docx` ; Méthode = « Méthode simple — exemple documentaire (1.0.0) », Type de document = « Document » ; laisser la case « Retirer les métadonnées identifiantes… » telle qu'elle est ; Importer | Avertissement « Retirer les métadonnées ne rend pas le modèle anonyme… Relisez-le avant de le partager… » ; modèle « Modèle recette » : « 2 emplacement(s) détecté(s). » ; métadonnées identifiantes (auteur…) signalées |
+| B3 | Menu « Modèles de documents » → « Importer un modèle… » → Parcourir… → `Modèle recette.docx` ; Méthode = « Méthode simple — exemple documentaire (1.0.0) », Type de document = « Document » ; laisser la case « Retirer les métadonnées identifiantes… » telle qu'elle est ; Importer | Avertissement « Retirer les métadonnées ne rend pas le modèle anonyme… Relisez-le avant de le partager… » ; modèle « Modèle recette » : « 2 champs à remplir détectés. » ; métadonnées identifiantes (auteur…) signalées |
 | B4 | « Donnée pour « projet » » = « Projet — Nom » ; « Donnée pour « redacteur » » = « Document — Rédacteur » ; « Enregistrer les correspondances » puis « Publier la version 1 » | « Publiée v1 » |
 | B5 | « Nouveau projet » → « Méthode simple — exemple documentaire » → « Recette Word » → Créer ; onglet « Documents » → « Générer un document » → Générer | DOC-1, version 1 ; « Rédacteur » signalé comme valeur absente ; la version porte aussi « Aperçu du texte », « Aperçu fidèle (PDF) », « Exporter en PDF… » |
 | B6 | « Ouvrir pour modifier » | **Word s'ouvre** sur le document : « Projet : Recette Word » et un marqueur surligné « [Valeur absente : Document — Rédacteur] » ; aucun message de réparation (indice automatisé + `HUMAIN`) |
@@ -407,17 +407,17 @@ Type = « Document » ; « projet » → « Projet — Nom » ; « redacteur » 
 
 | # | Action | Résultat attendu |
 |---|---|---|
-| F1 | Word → « Modèle Word (*.dotx) » enregistré dans `TRAVAIL\fichiers` : `Modèle recette dotx.dotx` ; l'importer, relier, publier | « 2 emplacement(s) détecté(s). » ; « Publiée v1 » |
+| F1 | Word → « Modèle Word (*.dotx) » enregistré dans `TRAVAIL\fichiers` : `Modèle recette dotx.dotx` ; l'importer, relier, publier | « 2 champs à remplir détectés. » ; « Publiée v1 » |
 | F2 | « Recette Word » → générer avec « Modèle recette dotx (v1, Document) » → « Ouvrir pour modifier » | Word ouvre un **document `.docx`** (barre de titre), pas « Document1 » ; sans réparation ; « Projet : Recette Word » |
-| F3 | Excel : A1 `Projet`, B1 `{{projet}}` ; A2 `Rédacteur`, B2 `{{redacteur}}` ; A3 `Calcul`, B3 `=1+1` ; colonne A en gras ; `Classeur recette.xlsx` ; importer, relier, publier | « 2 emplacement(s) détecté(s). » ; « Publiée v1 » |
+| F3 | Excel : A1 `Projet`, B1 `{{projet}}` ; A2 `Rédacteur`, B2 `{{redacteur}}` ; A3 `Calcul`, B3 `=1+1` ; colonne A en gras ; `Classeur recette.xlsx` ; importer, relier, publier | « 2 champs à remplir détectés. » ; « Publiée v1 » |
 | F4 | Générer avec « Classeur recette (v1, Document) » → « Ouvrir pour modifier » | Excel sans réparation ; B1 = « Recette Word » ; B2 = « [Valeur absente : Document — Rédacteur] » (non surligné) ; B3 affiche 2 ; colonne A en gras |
 | F5 | Excel : B1 → « Recette Word modifiée », enregistrer, fermer ; revenir | Nouvelle version « Modifiée hors application » avec l'écart « projet », **ou** un message disant que la relecture n'est pas possible : noter lequel |
 | F6 | Facultatif : `.odt` (Word → « Texte OpenDocument ») ; importer, relier, publier, générer, ouvrir | Nombre d'emplacements affiché (Word peut couper un emplacement : noter) ; ouverture sans erreur (noter le logiciel) |
-| F7 | Facultatif : PowerPoint, zone de texte `{{projet}}` → `Présentation recette.pptx` ; importer, relier « projet », publier, générer, ouvrir | « 1 emplacement(s) détecté(s). » ; sans réparation ; « Recette Word » sur la diapositive |
+| F7 | Facultatif : PowerPoint, zone de texte `{{projet}}` → `Présentation recette.pptx` ; importer, relier « projet », publier, générer, ouvrir | « 1 champ à remplir détecté. » ; sans réparation ; « Recette Word » sur la diapositive |
 | F8 | Facultatif : Word → « Texte mis en forme (RTF) » → `Modèle recette.rtf` ; importer, relier, générer, ouvrir | Ouverture sans erreur (`HUMAIN`) |
-| F9 | Projet « Essai » → onglet « Actions » → « Exporter… » → « Classeur Excel (.xlsx) » → « Choisir l’emplacement et exporter » → `TRAVAIL\fichiers` ; ouvrir dans Excel | « Vue exportée : … ligne(s), 6 colonne(s) — <chemin> » ; Excel sans réparation ; en-têtes puis A-1 ; aucune formule |
+| F9 | Projet « Essai » → onglet « Actions » → « Exporter… » → « Classeur Excel (.xlsx) » → « Choisir l’emplacement et exporter » → `TRAVAIL\fichiers` ; ouvrir dans Excel | « Vue exportée : N lignes, 6 colonnes — <chemin> » ; Excel sans réparation ; en-têtes puis A-1 ; aucune formule |
 | F10 | Même export en « Classeur ODF (.ods) » puis « Valeurs séparées par « ; » (.csv) » ; ouvrir par double-clic | `.ods` ouvert sans erreur ; `.csv` : une colonne par champ, accents corrects |
-| F11 | Export `.xlsx` vers **le même fichier** qu'en F9 ; Windows demande s'il faut le remplacer → « Oui » | « Vue exportée : 1 ligne(s), 6 colonne(s) ; fichier existant remplacé — <chemin> » ; le fichier contient le nouvel export |
+| F11 | Export `.xlsx` vers **le même fichier** qu'en F9 ; Windows demande s'il faut le remplacer → « Oui » | « Vue exportée : 1 ligne, 6 colonnes ; fichier existant remplacé — <chemin> » ; le fichier contient le nouvel export |
 | F12 | Même export, le fichier étant **ouvert dans Excel** | « Le fichier de la vue n’a pas pu être écrit à cet emplacement. » (hypothèse) ; le fichier ouvert est intact : noter le message réel |
 | F13 | Même export, fichier en lecture seule (Propriétés → Lecture seule) | « Le fichier est protégé en écriture : rien n’a été remplacé. Retirez la protection puis recommencez. » |
 | F14 | Export vers le dossier de l'espace, chemin tapé avec une autre casse (`…\RECETTE 0.8\vue.xlsx`) | « Le fichier de la vue exportée doit être situé(e) en dehors du dossier de l’espace ouvert. » |
@@ -430,7 +430,7 @@ Type = « Document » ; « projet » → « Projet — Nom » ; « redacteur » 
 ### G. Import d'un projet déjà commencé (UC-06)
 
 Accès : « Import » → « Importer un projet déjà commencé » → « Nouveau projet » → « Nom du nouveau projet » →
-« Parcourir… » → « Type d’objet à importer » → « Analyser le fichier » → « Voir l’aperçu » → « Importer N ligne(s) » →
+« Parcourir… » → « Type d’objet à importer » → « Analyser le fichier » → « Voir l’aperçu » → « Importer N lignes » (« Importer 1 ligne » à 1) →
 « Import terminé : … ». Fichiers produits **par Office sur ce PC**, fictifs.
 
 | # | Fichier | Résultat attendu |
@@ -454,7 +454,7 @@ propriétaire.
 | H1 | 0.8.0 installée, profil A : accueil → « Choisir le dossier d’un espace… » → `TRAVAIL\ancien-espaces\Ancien 0.7` | Fenêtre « Mise à jour de l’espace » (peut n'apparaître qu'un instant) : chemin, « Sauvegarde de sécurité avant mise à jour… », pourcentage, « Annuler l’ouverture » ; puis « <N07> évolutions de la structure des données » et « Mise à jour en cours : ne fermez pas l’application. » ; l'espace s'ouvre |
 | H2 | Parcourir l'espace | Projet, action, historique présents |
 | H3 | « Sauvegarde et restauration » → « Sauvegardes automatiques » ; Explorateur : `<espace>\files\backup\auto\` | Une ligne : « Version du logiciel » = « 0.8.0 » ; « Mises à jour prévues » = les `N07` identifiants de la phase 2 ; un fichier `avant-migration-<date>.posbackup` |
-| H4 | « Vérifier » sur cette ligne | « Sauvegarde valide » ; « Compatible : <N07> mise(s) à jour de structure seront appliquées à l’ouverture. » |
+| H4 | « Vérifier » sur cette ligne | « Sauvegarde valide » ; « Compatible : <N07> mises à jour de structure seront appliquées à l’ouverture. » (« 1 mise à jour de structure sera appliquée à l’ouverture. » à 1) |
 | H5 | Fermer, relancer | Espace rouvert **sans** nouvelle fenêtre de mise à jour |
 | H6 | « Restaurer… » sur la sauvegarde automatique → « Comme copie », « Nom de la copie » = « Ancien (copie) » → « Restaurer » → « Ouvrir l’espace restauré » | « Espace restauré » ; à l'ouverture, de nouveau « Mise à jour de l’espace » ; « Journal » : « Restauration comme copie » |
 | H7 | Ancienne version (`TRAVAIL\ancien`) : tenter d'ouvrir l'espace mis à jour | « Cet espace a été créé ou modifié par une version plus récente du logiciel. Mettez le logiciel à jour pour l’ouvrir. » |
@@ -510,15 +510,15 @@ Prérequis : J terminé, point **en marche** sur A. Lance le binaire installé d
 | K4 | B | Jeton révoqué de Bob (J12) | « Le point refuse de fournir son état (HTTP …). » |
 | K5 | B | Adresse de J2, profil « Sur un poste de l’équipe », jeton de Lou, dossier `TRAVAIL\B\espaces\Équipe recette` → « Rejoindre l’équipe » | « Téléchargement de l’espace… » puis espace ouvert ; **noter** s'il apparaît « … ce poste n’est pas inscrit … » (attendu sous Linux sans coffre, pas forcément sous Windows) |
 | K6 | B | Barre latérale → « Membres et rôles » → « Choisir mon compte » = Lou → « Utiliser ce compte » ; « Point de synchronisation » | « poste inscrit depuis le … » et « jeton enregistré sur ce poste pour cette adresse » (sinon inscrire depuis cet écran avec le jeton de Lou) |
-| K7 | A | Créer A-1 dans « Essai » → « Point de synchronisation » → « Synchroniser maintenant » | « N opération(s) envoyée(s), 0 refusée(s) par le point, 0 reçue(s) et appliquée(s). » |
-| K8 | B | « Synchroniser maintenant » | « … N reçue(s) et appliquée(s). » ; A-1 visible dans « Essai » sous la même référence |
+| K7 | A | Créer A-1 dans « Essai » → « Point de synchronisation » → « Synchroniser maintenant » | « N opérations envoyées, 0 refusée par le point, 0 reçue et appliquée. » (« 1 opération envoyée » à 1) |
+| K8 | B | « Synchroniser maintenant » | « … N reçues et appliquées. » (« 1 reçue et appliquée » à 1) ; A-1 visible dans « Essai » sous la même référence |
 | K9 | B puis A | B modifie A-1 ; B puis A synchronisent | Modification reçue sur A ; historique signé « Lou » |
 | K10 | A puis B | A : réunion R-1 et un document dans « Essai » ; synchroniser des deux côtés | **Limites attendues** : réunion absente sur B ; fichier du document absent sur B (non synchronisés dans cette version) |
 | K11 | A, B | A et B modifient le titre de A-1 sans synchroniser ; A synchronise, puis B | Sur B : « Conflits de synchronisation », carte « même champ modifié sur deux postes », « Valeurs en conflit » |
 | K12 | B | Choisir « Garder celle du point » (ou « Garder la mienne », « Saisir… ») puis synchroniser les deux | Titre identique sur A et B ; les deux valeurs dans l'historique |
 | K13 | A puis B | A : « Arrêter le point » ; B : synchroniser, créer une action ; A : « Démarrer le point » ; B : synchroniser | Refus pendant l'arrêt (« Point injoignable : … ») ; rien de perdu ; l'action de B part au redémarrage |
 | K14 | B (Lou) | « Point de synchronisation » | Cadres « Point déménagé à une nouvelle adresse » et « Sortie de ce poste de l’équipe » avec « Réservé aux comptes qui ont la permission « … » : le compte utilisé ici ne l’a pas. … » |
-| K15 | B | Choisir votre compte administrateur sur B (s'il existe sur ce poste ; sinon `NON FAIT`) → « Faire quitter l’équipe à ce poste… » → « Quitter l’équipe » | Liste des conséquences avant ; puis « Ce poste a quitté l’équipe : … ; N opération(s) non envoyée(s) gardée(s) ici, présentée(s) au journal. » |
+| K15 | B | Choisir votre compte administrateur sur B (s'il existe sur ce poste ; sinon `NON FAIT`) → « Faire quitter l’équipe à ce poste… » → « Quitter l’équipe » | Liste des conséquences avant ; puis « Ce poste a quitté l’équipe : … ; N opérations non envoyées gardées ici, présentées au journal (« 1 opération non envoyée gardée ici, présentée au journal » à 1). » |
 
 Après K : arrête le point (A), ferme A et B. Supprime `TRAVAIL\jetons.txt`.
 
@@ -539,7 +539,7 @@ Fabrique `TRAVAIL\fichiers\lecture.posext` avec l'aide d'essai du dépôt (fichi
 
 | # | Action | Résultat attendu |
 |---|---|---|
-| M1 | Projet « Recette Word » → « Dépendances » → dépendance vers une action d'« Essai » → « Exporter le graphe (.vsdx)… » | Nom proposé « Dépendances Recette Word.vsdx » ; « Graphe exporté : N élément(s), M dépendance(s) — <chemin> » ; ouverture dans Visio ou LibreOffice Draw : `HUMAIN` |
+| M1 | Projet « Recette Word » → « Dépendances » → dépendance vers une action d'« Essai » → « Exporter le graphe (.vsdx)… » | Nom proposé « Dépendances Recette Word.vsdx » ; « Graphe exporté : N éléments, M dépendances — <chemin> » (singulier à 1) ; ouverture dans Visio ou LibreOffice Draw : `HUMAIN` |
 | M2 | « Portefeuille » → « Dépendances » → même bouton | Nom « Dépendances du portefeuille.vsdx » |
 | M3 | Projet amont → « Historique » | « Dépendance entrante » : « Un élément <…> dépend désormais de <…> » |
 | M4 | « Méthodes » → copier « Méthode par phases » → brouillon → onglet « Phases » → rôles « Chef de projet » et « Sponsor » (« Ajouter le rôle ») ; « Rôle pilote de la phase 1 » = Chef de projet, « Rôle décideur du jalon de la phase 1 » = Sponsor ; enregistrer, publier | Version publiée |
