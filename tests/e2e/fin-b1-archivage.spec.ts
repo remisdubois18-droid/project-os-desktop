@@ -61,6 +61,10 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Basculer les boîtes');
+  // Intégration g44 (revue) : la lecture seule tient au serveur, pas seulement à l'écran.
+  const projets = await api<{ id: string; name: string }[]>(page, 'projects.list', { status: ['archived'] });
+  const archive = projets.find((p) => p.name === 'Migration messagerie')!;
+  await expect(api(page, 'items.create', { projectId: archive.id, typeKey: 'action', title: 'Écriture refusée' })).rejects.toThrow();
 
   // Retrouver : absent de « Actifs » et de « Clôturés », présent dans « Archivés ».
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
