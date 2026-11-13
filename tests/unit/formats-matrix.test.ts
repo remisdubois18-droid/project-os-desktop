@@ -76,14 +76,6 @@ const hasRun = (t: ProofTest) => t.state === 'passed' && !t.fails && t.mode === 
  *   (`tests/integration/imports-access.test.ts`), sur toute plate-forme.
  */
 const LINUX_X64_ONLY = () => process.platform !== 'linux' || process.arch !== 'x64';
-/**
- * Hôte du profil qualifié du lecteur ODB (FIN-D, proposition réversible : Demande 2 de `docs/chantiers/FIN-D-FORMATS.md`) :
- * même contrôle que le produit (`src/backend/modules/imports/odb.ts`, « qualifié uniquement pour Debian 13 amd64 »), qui
- * refuse tout autre hôte Linux (`PLATFORM_UNSUPPORTED`). Sur Debian 13 amd64 la preuve ODB reste exigée.
- */
-const isDebian13 = (osRelease: string) => /^ID=debian$/m.test(osRelease) && /^VERSION_ID="?13"?$/m.test(osRelease);
-const hostIsDebian13 = () => { try { return isDebian13(readFileSync('/etc/os-release', 'utf8')); } catch { return false; } };
-const ODB_PROFILE_ABSENT = () => LINUX_X64_ONLY() || !hostIsDebian13();
 const ACCESS_ABSENT_HERE = () => {
   if (process.env.PROJECT_OS_REQUIRE_ACCESS === '1') return false;
   const configured = process.env.PROJECT_OS_ACCESS_DIR;
@@ -94,7 +86,7 @@ interface OptionalComponentProof { component: string; absentHere: () => boolean;
 const OPTIONAL_COMPONENT_PROOFS: Readonly<Record<string, OptionalComponentProof>> = {
   [proofTag('one', 'import')]: { component: 'lecteur OneNote, Linux x64 avec Bubblewrap', absentHere: LINUX_X64_ONLY, verdict: 'non éprouvée sur cette plate-forme' },
   [proofTag('one', 'preview')]: { component: 'lecteur OneNote, Linux x64 avec Bubblewrap', absentHere: LINUX_X64_ONLY, verdict: 'non éprouvée sur cette plate-forme' },
-  [proofTag('odb', 'import')]: { component: 'lecteur de bases ODF, profil Debian 13 amd64 (le produit refuse tout autre hôte)', absentHere: ODB_PROFILE_ABSENT, verdict: 'non éprouvée sur cette plate-forme' },
+  [proofTag('odb', 'import')]: { component: 'lecteur de bases ODF, Debian 13 amd64', absentHere: LINUX_X64_ONLY, verdict: 'non éprouvée sur cette plate-forme' },
   [proofTag('accdb', 'import')]: { component: 'lecteur Access non préparé : npm run prepare:access, JDK 21', absentHere: ACCESS_ABSENT_HERE, verdict: 'non éprouvée sur ce poste' },
 };
 
@@ -203,14 +195,7 @@ describe('déclarations et preuves (formats:matrice)', () => {
     const byVerdict = (verdict: NotProvenHere) => Object.keys(OPTIONAL_COMPONENT_PROOFS).filter((tag) => OPTIONAL_COMPONENT_PROOFS[tag]!.verdict === verdict).sort();
     expect(byVerdict('non éprouvée sur cette plate-forme')).toEqual([proofTag('odb', 'import'), proofTag('one', 'import'), proofTag('one', 'preview')].sort());
     expect(byVerdict('non éprouvée sur ce poste')).toEqual([proofTag('accdb', 'import')]);
-    // ONE : Linux x64 strict. ODB : Linux x64 et, de plus, le profil Debian 13 que le produit exige (FIN-D).
-    for (const tag of [proofTag('one', 'import'), proofTag('one', 'preview')]) expect(OPTIONAL_COMPONENT_PROOFS[tag]!.absentHere(), tag).toBe(LINUX_X64_ONLY());
-    expect(OPTIONAL_COMPONENT_PROOFS[proofTag('odb', 'import')]!.absentHere()).toBe(LINUX_X64_ONLY() || !hostIsDebian13());
-    // Témoin du prédicat : seul Debian 13 exige la preuve ODB ; Ubuntu, Debian 12 et un fichier illisible l'écartent.
-    expect(isDebian13('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nNAME="Debian GNU/Linux"\nVERSION_ID="13"\nID=debian\n')).toBe(true);
-    expect(isDebian13('NAME="Ubuntu"\nVERSION_ID="24.04"\nID=ubuntu\nID_LIKE=debian\n')).toBe(false);
-    expect(isDebian13('VERSION_ID="12"\nID=debian\n')).toBe(false);
-    expect(isDebian13('')).toBe(false);
+    for (const tag of byVerdict('non éprouvée sur cette plate-forme')) expect(OPTIONAL_COMPONENT_PROOFS[tag]!.absentHere(), tag).toBe(LINUX_X64_ONLY());
     const access = OPTIONAL_COMPONENT_PROOFS[proofTag('accdb', 'import')]!;
     const empty = mkdtempSync(join(tmp, 'access-absent-')), ready = mkdtempSync(join(tmp, 'access-pret-'));
     writeFileSync(join(ready, 'component.json'), '{}');
