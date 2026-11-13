@@ -49,7 +49,6 @@ import type { Change, FieldValues } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { CSV_BOM, csvLines } from '../../../core/domain/csv';
 import { newId } from '../../../core/domain/ids';
-import { ENTITY_KIND_LABELS } from '../../../core/domain/journal-kinds';
 import { journalActionText } from '../../../core/journal/action-labels';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
@@ -87,7 +86,63 @@ const LINK_KIND_LABELS: Record<string, string> = {
 /** Lecture d'un lien dont le genre n'est pas connu du noyau. */
 const LINK_FALLBACK_LABEL = 'lien';
 
-export { ENTITY_KIND_LABELS };
+/**
+ * Libellés français des genres d'éléments (W4-1, D-219) : écran, liste des types du filtre et colonne « Genre » du CSV, jamais la clé
+ * technique. Les types d'objets d'un projet (`item:<type>`) prennent le libellé de leur méthode. Même table que `KIND_LABELS` de
+ * l'écran du Journal (essai `w4-1-journal-genres`).
+ */
+export const ENTITY_KIND_LABELS: Record<string, string> = {
+  workspace: 'Espace',
+  method: 'Méthode',
+  board: 'Tableau',
+  label: 'Étiquette',
+  comment: 'Commentaire',
+  card_file: 'Pièce jointe',
+  project_file: 'Fichier du projet',
+  project_file_out: 'Fichier du projet déposé',
+  project_relay_out: 'Don ou prêt de projet',
+  project_signer_out: 'Personne reconnue',
+  project_relay: 'Reprise de projet',
+  profile: 'Nom de session',
+  project: 'Projet',
+  item: 'Élément',
+  link: 'Lien',
+  proposal: 'Proposition',
+  meeting: 'Réunion',
+  finance_capacity: 'Capacité',
+  communication: 'Communication',
+  document: 'Document',
+  document_template: 'Modèle de document',
+  portfolio_capacity: 'Capacité partagée',
+  import: 'Import',
+  extension: 'Extension',
+  connector: 'Connecteur',
+  connector_sync: 'Synchronisation de connecteur',
+  access_account: 'Compte',
+  access_role: 'Rôle',
+  access_assignment: 'Attribution',
+  access_denial: 'Refus d’accès',
+  access_invitation: 'Invitation',
+  access_recovery: 'Clé de récupération',
+  provider: 'Fournisseur',
+  provider_run: 'Envoi à un assistant',
+  sync_point: 'Point de synchronisation',
+  recording: 'Enregistrement',
+  recording_consent: 'Accord d’enregistrement',
+  recording_transcript: 'Transcription',
+  recording_retention: 'Conservation des enregistrements',
+  recording_capture: 'Capture du micro',
+  recording_share: 'Partage de transcription',
+  recording_share_grant: 'Demande de partage',
+  recording_share_authorization: 'Autorisation de partage',
+  recording_share_gap: 'Écart avec le point',
+  element_pack: 'Pack d’éléments',
+  ui_template: 'Modèle d’équipe',
+  checklist: 'Liste à cocher',
+  mail_account: 'Compte de messagerie',
+  workcal_team: 'Jours de travail de l’équipe',
+  workcal_person: 'Jours de travail d’une personne',
+};
 
 interface Row {
   seq: number;

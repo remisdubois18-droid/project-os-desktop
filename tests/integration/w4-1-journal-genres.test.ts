@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
-import { ENTITY_KIND_LABELS } from '../../src/core/domain/journal-kinds';
+import { ENTITY_KIND_LABELS } from '../../src/backend/modules/backup/audit';
 
 const PW = 'mot-de-passe-de-test';
 const decryptedText = async (path: string) => (await decryptPayload(path, { password: PW })).plain.toString('utf8');
