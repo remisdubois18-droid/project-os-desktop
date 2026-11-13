@@ -44,14 +44,12 @@ const INTERDITS: [string, RegExp][] = [
 
 /** Balaye le texte visible de la page et des fenêtres ouvertes. */
 async function mots(page: Page, ecran: string): Promise<void> {
-  const texte = await page.evaluate(() => {
-    const garde = (document.body as HTMLElement).innerText;
-    const champs = Array.from(document.querySelectorAll('input,textarea,select,button,[aria-label]')).map((e) => {
-      const el = e as HTMLInputElement;
-      return `${el.getAttribute('aria-label') ?? ''} ${el.placeholder ?? ''} ${el.title ?? ''}`;
-    });
-    return `${garde}\n${champs.join('\n')}`;
-  });
+  // Texte (chaîne évaluée : le projet TypeScript des essais n'a pas la bibliothèque DOM).
+  const texte = await page.evaluate<string>(`(() => {
+    const garde = document.body.innerText;
+    const champs = Array.from(document.querySelectorAll('input,textarea,select,button,[aria-label]')).map((e) => (e.getAttribute('aria-label') || '') + ' ' + (e.placeholder || '') + ' ' + (e.title || ''));
+    return garde + '\\n' + champs.join('\\n');
+  })()`);
   for (const [nom, re] of INTERDITS) {
     const m = re.exec(texte);
     expect(m, `${ecran} : ${nom} à l’écran → « ${m?.[0] ?? ''} » (…${m ? texte.slice(Math.max(0, m.index - 40), m.index + 60).replace(/\n/g, ' ') : ''}…)`).toBeNull();
@@ -60,11 +58,10 @@ async function mots(page: Page, ecran: string): Promise<void> {
 
 /** Fenêtre de 1366 × 768 : aucun défilement horizontal, boîte ouverte comprise. */
 async function tient(page: Page, ecran: string): Promise<void> {
-  const ok = await page.evaluate(() => {
-    const larg = window.innerWidth;
-    if (document.documentElement.scrollWidth > larg) return false;
-    return Array.from(document.querySelectorAll('[role="dialog"]')).every((d) => (d as HTMLElement).scrollWidth <= (d as HTMLElement).clientWidth + 1);
-  });
+  const ok = await page.evaluate<boolean>(`(() => {
+    if (document.documentElement.scrollWidth > window.innerWidth) return false;
+    return Array.from(document.querySelectorAll('[role="dialog"]')).every((d) => d.scrollWidth <= d.clientWidth + 1);
+  })()`);
   expect(ok, `${ecran} : défilement horizontal`).toBe(true);
 }
 
@@ -310,7 +307,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await page.getByRole('button', { name: 'Publier…' }).click();
     const publication = page.getByRole('dialog', { name: 'Publier « Méthode Atelier » version 1.0.0' });
     await expect(publication).toContainText('irréversible');
-    await expect(publication).toContainText('Les projets existants restent sur leur version');
+    await expect(publication).toContainText('Vos projets actuels ne changent pas');
     await ecran(page, 'fenêtre de publication');
     await publication.getByLabel('Note de version (facultatif)').fill('Première version de la méthode de l’atelier.');
     await publication.getByRole('button', { name: /^Publier définitivement la version 1\.0\.0/ }).click();
