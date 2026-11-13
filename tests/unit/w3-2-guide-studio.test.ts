@@ -32,4 +32,10 @@ describe('W3-2 : guide du Studio fidèle à l’écran', () => {
     expect(guide('08-migrer-un-projet')).not.toMatch(/états à faire correspondre/);
     expect(guide('08-migrer-un-projet')).toMatch(/statuts à faire correspondre/);
   });
+  it('08 (W4-5) : le guide cite les deux phrases de l’écran, l’une comme information et non comme échec', () => {
+    const t = guide('08-migrer-un-projet');
+    expect(t).toMatch(/« Avant de migrer, il reste à faire : » \(bandeau bleu\) : ce n’est pas une erreur/);
+    expect(t).toMatch(/« Migration impossible en l’état : » \(bandeau orangé\)/);
+    expect(t).not.toMatch(/> « Migration impossible en l’état : » : l’écran liste ce qui bloque ; corrigez-le/);
+  });
 });
