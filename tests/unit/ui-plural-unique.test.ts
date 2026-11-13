@@ -38,7 +38,7 @@ const U_FILES = [
  * Pluriels « (s) » gardés, avec leur motif : texte attendu tel quel par un essai d'un autre responsable.
  * `portfolio-export-vsdx.spec.ts` (coordination) attend « 2 élément(s), 1 dépendance(s) ».
  */
-const KEPT: Record<string, number> = { 'src/renderer/features/portfolio/ExportDependenciesAction.tsx': 2 };
+const KEPT: Record<string, number> = {};
 
 /**
  * « (s) » collé à un mot qui finit par une minuscule (« élément(s) », « retard (élément(s)) »). Exclus : un mot précédé

@@ -3,6 +3,7 @@
  * emplacement choisi par la fenêtre du système (`shell.chooseSaveTarget`), remplacement d'un fichier existant seulement
  * s'il a été confirmé (R-41) ; diagramme Visio écrit par Project OS, jamais dans le dossier de l'espace.
  */
+import { plural } from '../../components/text';
 import { useState } from 'react';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -30,7 +31,7 @@ export function ExportDependenciesAction({ today, projectId, includeClosed, file
         targetPath: target.path,
         overwrite: target.replaceConfirmed,
       });
-      toast.success(`Graphe exporté : ${r.nodes} élément(s), ${r.edges} dépendance(s)${r.replaced ? ' ; fichier existant remplacé' : ''} — ${r.path}`);
+      toast.success(`Graphe exporté : ${plural(r.nodes, 'élément', 'éléments')}, ${plural(r.edges, 'dépendance', 'dépendances')}${r.replaced ? ' ; fichier existant remplacé' : ''} — ${r.path}`);
     } catch (e) {
       setError(toApiError(e));
     } finally {
