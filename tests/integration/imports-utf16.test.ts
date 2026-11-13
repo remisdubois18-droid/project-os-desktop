@@ -13,6 +13,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ImportPreview, ImportSettings } from '../../src/core/contracts/api/imports';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { IMPORT_FICHIER_ILLISIBLE } from '../helpers/w4-6-textes';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -113,7 +114,7 @@ describe('import UTF-16 de bout en bout (EC-45)', () => {
     const ambiguous = join(env.root, 'ambigu.txt');
     writeFileSync(ambiguous, Buffer.concat([Buffer.from('标题\t负责人\r\n任务\t张三\r\n', 'utf16le'), Buffer.from([0, 0, 0, 1, 2, 0])]));
     const pa = await preview(ambiguous);
-    expect(pa.problems).toEqual([expect.stringContaining('octets nuls')]);
+    expect(pa.problems).toEqual([IMPORT_FICHIER_ILLISIBLE]);
     expect(pa.source).toMatchObject({ encoding: null, encodingDetected: false, dataRows: 0 });
     expect(pa.rows).toEqual([]);
 
@@ -122,7 +123,7 @@ describe('import UTF-16 de bout en bout (EC-45)', () => {
     writeFileSync(cyr, utf16le('Заголовок\tОтветственный\r\nЗадача первая\tИван Петров\r\nЗадача вторая\tМария\r\n', false));
     const pc = await preview(cyr);
     // MC12-R-3 : seul le refus, ni « fichier vide » ni invitation à associer une colonne.
-    expect(pc.problems).toEqual([expect.stringContaining('octets nuls')]);
+    expect(pc.problems).toEqual([IMPORT_FICHIER_ILLISIBLE]);
     expect(pc.source).toMatchObject({ encoding: null, encodingDetected: false, dataRows: 0 });
     expect(pc.rows).toEqual([]);
     await expect(execute(ambiguous, pa)).rejects.toBeDefined();
@@ -134,7 +135,7 @@ describe('import UTF-16 de bout en bout (EC-45)', () => {
     // QA-05 : ni encodage ni lignes affichés à côté du refus.
     expect(forced.source).toMatchObject({ encoding: null, encodingDetected: false, delimiter: null, dataRows: 0 });
     expect(forced.rows).toEqual([]);
-    expect(forced.problems).toContainEqual(expect.stringContaining('octets nuls'));
+    expect(forced.problems).toContainEqual(IMPORT_FICHIER_ILLISIBLE);
     expect(forced.counts.create).toBe(0);
   });
 });

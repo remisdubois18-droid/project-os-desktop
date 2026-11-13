@@ -153,6 +153,7 @@ export function MyWorkPage() {
   const fallback = !!loaded && scope === 'all' && nextMemory?.chosen == null && loaded.activeCount > 0 && !hasMine(loaded, encarts);
   const coverage = loaded ? mineCoverage(loaded) : { rights: false, errors: false };
   const w: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
+  const otherExist = (w?.otherCount ?? 0) > 0;
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
   const render: Record<string, () => ReactNode> = {
@@ -324,14 +325,19 @@ export function MyWorkPage() {
       {data.loading && !w && <Spinner />}
       {w && w.activeCount === 0 && (
         <EmptyState
-          title="Aucun projet pour l’instant"
+          title={otherExist ? 'Aucun projet actif pour l’instant' : 'Aucun projet pour l’instant'}
           action={
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              Créer mon premier projet
-            </Button>
+            <>
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                {otherExist ? 'Créer un projet' : 'Créer mon premier projet'}
+              </Button>
+              {otherExist && <Button onClick={() => navigate({ kind: 'projects' })}>Voir mes projets clôturés ou archivés</Button>}
+            </>
           }
         >
-          Choisissez une méthode fournie ou la méthode vierge, puis donnez un nom au projet.
+          {otherExist
+            ? 'Vos projets clôturés ou archivés restent dans « Projets ».'
+            : 'Choisissez une méthode fournie ou la méthode vierge, puis donnez un nom au projet.'}
         </EmptyState>
       )}
       {w && w.activeCount > 0 && (

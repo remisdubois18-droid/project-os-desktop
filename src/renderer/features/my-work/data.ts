@@ -54,6 +54,8 @@ export interface MyWork {
   projects: ProjectWork[];
   /** Projets actifs listés (avant lecture du détail). */
   activeCount: number;
+  /** Projets clôturés ou archivés (lus seulement s'il n'y a aucun projet actif : message de la liste vide, W4-6). */
+  otherCount?: number;
   /** Personne de l'écran (PIL-M) ; absente ou `null` : rien ne la concerne. */
   me?: Me | null;
 }
@@ -233,7 +235,9 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>): Promise<
   // Projets lus en parallèle (chargement court : moins de temps exposé à un changement de compte, mesuré,
   // LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
   const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd, me)));
-  return { today, weekEnd, projects: rows, activeCount: projects.length, me };
+  // Aucun projet actif : dire s'il en existe de clôturés ou d'archivés (la personne ne doit pas croire avoir perdu son projet).
+  const otherCount = projects.length === 0 ? (await callFor(rights.account, 'projects.list', { status: ['closed', 'archived'] })).filter((p) => p.handedBack === undefined).length : 0;
+  return { today, weekEnd, projects: rows, activeCount: projects.length, otherCount, me };
 }
 
 /**
