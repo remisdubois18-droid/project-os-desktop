@@ -31,8 +31,11 @@ Fichiers corrigeables : `src/backend/modules/sync/**`, `src/backend/sync-server/
 
 ## Demandes
 
-(aucune pour l’instant)
+- Aucune demande de fichier hors domaine. Décision déjà ouverte, non tranchée : D-B d’AUD-7 (voir journal, point 5).
 
 ## Restitution
 
-(à la fin)
+- **Éléments** : 1, 2 (même changement, `registerNode`), 4 corrigés ; 3 corrigé (15 fichiers d’intégration, 2 e2e) avec un défaut réel trouvé et corrigé au passage dans `sync-server/authority.ts` ; 5 vérifié ; 6 déjà corrigé (AUD-4). Passe de lecture : un `not.toMatch` relâché de plus (`sync-depot-ecrivain-limite`, ligne 648) resserré ; `cal-l-integration.test.ts` (`REAPPLIED`, négatifs seulement, hors liste) laissé tel quel.
+- **Documents à reprendre par ORCH** : `docs/chantiers/AUD-7-SYNC-ENREGISTREMENTS.md` (ligne AUD-7.8 : `authority.ts` n’est plus « forme de fil », il est accordé ; D-A déjà corrigée) ; aucun texte cité dans `docs/guide` ni `docs/VERIFICATION_WINDOWS.md` (grep fait).
+- **Vérifié** : `npm run typecheck` à 0 ; `npx vitest run` complet : 15 572 passés, 19 échecs, tous connus du conteneur (`documents-one`, `formats-pieces` x2, `formats-matrix`, `one-wasm-component`, `one-wasm-parity`) ; `node scripts/build.mjs` : 0 ; e2e `sync-move-leave` et `sync-dossier-recuperation` : 2 passés.
+- **Limites** : mutation « (s) » constatée sur les essais d’intégration (15 sur 15) mais non refaite sur les deux e2e (reconstruction nécessaire). Un ancien poste face à un point mis à jour affiche les clés brutes d’un conflit (cosmétique). La phrase du point 1 dit l’assistant « Rejoindre une équipe » d’après le code ; rien n’a été vu par une personne ni sous Windows.
