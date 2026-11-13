@@ -400,3 +400,18 @@ describe('AUD-7 constat 5 : l’enfilage de l’accord retiré, chaque garde pro
     expect(queuedShares(db)).toEqual([share.id]);
   }, 90_000);
 });
+
+describe('AUD-7 : « refusé » après un accord en vigueur retire l’accord comme « retiré »', () => {
+  it('un partage actif est marqué à enfiler quand l’accord en vigueur est refusé', async () => {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const { meetingId, recording } = await space(a);
+    await authorize(a, true, true);
+    const share = await a.call('recordingShares.publish', await prepared(a, (await recording()).rec.id));
+    const db = a.requireSession().db;
+    db.run('DELETE FROM recording_share_outbox');
+    await a.call('recordings.recordConsent', { meetingId, decision: 'refused', participantsInformed: true });
+    expect(db.all<{ params: string }>("SELECT params FROM recording_share_outbox WHERE method = 'recordingShares.flagConsentWithdrawn'").map((r) => r.params)).toEqual([JSON.stringify({ shareId: share.id })]);
+  }, 60_000);
+});
