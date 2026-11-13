@@ -382,11 +382,11 @@ export function SyncPage() {
                 )}
               </section>
               <p className="small muted" role="note" aria-label="Limites de la synchronisation">
-                Limites : chaque poste reçoit une copie complète du contenu synchronisé de l’espace ; en mode équipe, l’audio, les transcriptions
-                et leur conservation restent sur le poste qui a enregistré (données déclarées propres au poste par leur module, retirées de l’état
-                initial du point et de l’espace rejoint ; écart EC-52, choix réversible K-12) ; les réunions elles-mêmes ne sont pas encore
-                synchronisées ; seuls le noyau et les comptes et droits le sont dans cette version (rejoindre une équipe : assistant « Rejoindre une
-                équipe » de « Mise en place de l’équipe ») ; écrans du déménagement et de la sortie vérifiés sous Linux seulement.
+                Limites : chaque poste reçoit une copie complète du contenu synchronisé de l’espace (projets, réunions, documents et pièces jointes
+                par empreinte) ; en mode équipe, l’audio, les transcriptions et leur conservation restent sur le poste qui a enregistré tant qu’ils
+                ne sont pas partagés (données déclarées propres au poste par leur module, retirées de l’état initial du point et de l’espace
+                rejoint ; écart EC-52, choix réversible K-12) ; rejoindre une équipe : assistant « Rejoindre une équipe » de « Mise en place de
+                l’équipe » ; écrans du déménagement et de la sortie vérifiés sous Linux seulement.
               </p>
             </>
           )}
