@@ -125,7 +125,7 @@ test('rapprochement sûr : rien d’écrit par défaut, liaison et création sur
     await page.getByRole('button', { name: 'Détail de « Suivi rapprochement »' }).click();
     await page.getByRole('button', { name: 'Appliquer selon la politique' }).click();
     const refused = page.getByRole('status').filter({ hasText: 'Rien n’a été appliqué par la politique' });
-    await expect(refused).toContainText('1 création(s) avec un identifiant d’un autre outil ou d’une autre méthode, qui serait remplacé dans le fichier : à confirmer.');
+    await expect(refused).toContainText('1 création avec un identifiant d’un autre outil ou d’une autre méthode, qui serait remplacé dans le fichier : à confirmer.');
     await shot(page, 'cf-e1a-03-politique');
     expect(fileText()).toBe(withTicket);
     expect((await items()).length).toBe(3);
