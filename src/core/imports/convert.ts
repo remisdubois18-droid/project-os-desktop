@@ -7,7 +7,7 @@ import type { ImportTargetOption } from '../contracts/api/imports';
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef } from '../contracts/method';
 import { displayValue, normalizeFieldValue } from '../domain/fields';
-import { normalizeLabel } from '../domain/text';
+import { normalizeLabel, plural } from '../domain/text';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 
 // Règles communes placées dans le noyau (CH-06, CH-12) : réexportées pour les appelants de l'import.
@@ -129,7 +129,7 @@ export function readTargetCell(target: Pick<ImportTargetOption, 'kind' | 'label'
       if (!trimmed) return { value: null, display: '', error: null };
       const resolved = resolveChoice(target.values, trimmed, ctx.valueMap);
       if (resolved === undefined) {
-        return { value: null, display: '', error: `${target.label} inconnu(e) : « ${trimmed} » (valeurs : ${target.values.map((v) => v.label).join(', ')}).` };
+        return { value: null, display: '', error: `${target.label} : valeur inconnue « ${trimmed} » (valeurs : ${target.values.map((v) => v.label).join(', ')}).` };
       }
       return { value: resolved, display: target.values.find((v) => v.key === resolved)?.label ?? '', error: null };
     }
@@ -188,7 +188,7 @@ export function convertCell(def: FieldDef, raw: string, ctx: ConvertContext = {}
         else if (key !== null) keys.push(key);
       }
       if (unknown.length) {
-        return ko(`${label} : option(s) inconnue(s) ${unknown.map((u) => `« ${u} »`).join(', ')} (options : ${options.map((o) => o.label).join(', ')}).`, unknown);
+        return ko(`${label} : ${plural(unknown.length, 'option inconnue', 'options inconnues')} ${unknown.map((u) => `« ${u} »`).join(', ')} (options : ${options.map((o) => o.label).join(', ')}).`, unknown);
       }
       return keys.length ? ok(keys) : { value: null, display: '', error: null, unknown: [] };
     }

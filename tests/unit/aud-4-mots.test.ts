@@ -10,6 +10,12 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = join(__dirname, '..', '..');
 
+/**
+ * Exception motivée (Demande AUD-4-D1 de la fiche) : `mspdi.ts` rend « (n élément(s)) » que `tests/unit/formats-pieces.test.ts`
+ * (FIN-D, formats) attend tel quel ; la correction exige de modifier cet essai, qui n’est pas de ce domaine.
+ */
+const TOLEREES = ['src/core/imports/mspdi.ts:211'];
+
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -34,7 +40,8 @@ function offenders(dirs: string[]): string[] {
           if (/^(toapierror|errormessages|messageof|errormessage)$/i.test(word)) continue;
           if (m[2] === 's' && !/(ligne|conflit|destinataire|autre|reconnue|signalée|valeur|colonne|événement|décision|suppression|retrait|création|option|inconnue|illisible|conservée|reportée|coupée|reliée|enregistrement|alerte|adresse|invalide|confirmée|lu|écrit|déjà|ignorée|élément|erreur|champ|objet|fichier|nom|jour|projet|tâche|ressource|pièce)$/.test(word)) continue;
           if (m[2] !== 's' && !/^(inconnu|inconnue)$/.test(word)) continue;
-          hits.push(`${file.slice(ROOT.length + 1)}:${i + 1} « ${m[0]} »`);
+          const where = `${file.slice(ROOT.length + 1)}:${i + 1}`;
+          if (!TOLEREES.includes(where)) hits.push(`${where} « ${m[0]} »`);
         }
       });
     }

@@ -28,7 +28,7 @@ describe('lecture de cellule par cible (CH-31)', () => {
     expect(readTargetCell(t, undefined, first.label.toUpperCase())).toEqual({ value: first.key, display: first.label, error: null });
     expect(readTargetCell(t, undefined, 'En pause', { valueMap: { 'En pause': first.key } })).toMatchObject({ value: first.key, error: null });
     expect(readTargetCell(t, undefined, 'En pause', { valueMap: { 'En pause': '' } })).toMatchObject({ value: null, error: null });
-    expect(readTargetCell(t, undefined, 'En pause').error).toBe(`Statut inconnu(e) : « En pause » (valeurs : ${t.values.map((v) => v.label).join(', ')}).`);
+    expect(readTargetCell(t, undefined, 'En pause').error).toBe(`Statut : valeur inconnue « En pause » (valeurs : ${t.values.map((v) => v.label).join(', ')}).`);
   });
 
   it('phase et champ : mêmes règles que l’import', () => {
