@@ -92,7 +92,7 @@ test('capacité écrite sur deux postes : charge de B sur la valeur du point, co
   // Conflit présenté : capacité visée nommée, projet et saisie dans le message, valeurs des deux postes.
   await nav('Point de synchronisation');
   const section = page.getByRole('region', { name: 'Conflits de synchronisation' });
-  await expect(section).toContainText('1 conflit(s) à arbitrer');
+  await expect(section).toContainText('1 conflit à arbitrer');
   const conflict = section.getByTestId('sync-conflict');
   await expect(conflict).toContainText('même champ modifié sur deux postes');
   await expect(conflict.getByTestId('sync-conflict-entity')).toHaveText('Capacité de la ressource « Claire » dans le projet');

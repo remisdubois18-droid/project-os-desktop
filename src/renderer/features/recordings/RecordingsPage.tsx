@@ -17,6 +17,7 @@ import { DEFAULT_NOTICE, placeholdersSentence } from './NoticeStep';
 import { rubriqueLabel } from './transcription-rubrique';
 import { takeFreshResult, TranscribeStep, type Access } from './TranscribeStep';
 import { EMPTY_RESULT, REVIEW_SENTENCE } from './transcription-text';
+import { plural } from '../../components/text';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -95,7 +96,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
     <fieldset className="recordings-box" data-retention={kind}>
       <legend>Conservation — {RETENTION_TITLES[kind]}</legend>
       <p className="small">
-        Règle en vigueur : <strong>{days === null ? 'aucune (rien n’est supprimé)' : `${days} jour(s)`}</strong>
+        Règle en vigueur : <strong>{days === null ? 'aucune (rien n’est supprimé)' : plural(days, 'jour', 'jours')}</strong>
         {justification ? ` — « ${justification} »` : ''}
       </p>
       <ErrorBanner error={error} />
@@ -131,7 +132,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
               <p className="small">Rien ne serait supprimé maintenant. Les suppressions physiques déjà demandées et en attente peuvent être réessayées.</p>
               {kind === 'audio' && preview.rule.days !== null && <Button disabled={busy} onClick={() => run(async () => {
                 const r = await call('recordings.applyRetention', { kind, fingerprint: preview.fingerprint });
-                setDone(r.pending ? `${r.pending} suppression(s) physique(s) encore en attente sur ce poste.` : 'Aucune suppression physique en attente sur ce poste.');
+                setDone(r.pending ? `${plural(r.pending, 'suppression physique encore en attente', 'suppressions physiques encore en attente')} sur ce poste.` : 'Aucune suppression physique en attente sur ce poste.');
                 setPreview(null);
                 onSaved();
               })}>Réessayer les suppressions en attente</Button>}
@@ -157,13 +158,13 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
                 onClick={() =>
                   run(async () => {
                     const r = await call('recordings.applyRetention', { kind, fingerprint: preview.fingerprint });
-                    setDone(`${r.deleted} élément(s) supprimé(s).${r.pending ? ` ${r.pending} suppression(s) physique(s) encore en attente sur ce poste ; réessayez après avoir rétabli l’accès au fichier.` : ''}`);
+                    setDone(`${plural(r.deleted, 'élément supprimé', 'éléments supprimés')}.${r.pending ? ` ${plural(r.pending, 'suppression physique encore en attente', 'suppressions physiques encore en attente')} sur ce poste ; réessayez après avoir rétabli l’accès au fichier.` : ''}`);
                     setPreview(null);
                     onSaved();
                   })
                 }
               >
-                Appliquer la règle ({preview.candidates.length} élément(s))
+                Appliquer la règle ({plural(preview.candidates.length, 'élément', 'éléments')})
               </Button>
             </>
           )}
@@ -175,7 +176,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
           <>
             <p className="small">
               Application automatique <strong>activée</strong> par {rule.auto.enabledBy} le {formatDateTime(rule.auto.enabledAt)} : la règle s’applique à chaque ouverture de l’espace.
-              {rule.lastAutoRun ? ` Dernière application : ${formatDateTime(rule.lastAutoRun.at)}, ${rule.lastAutoRun.deleted} élément(s) supprimé(s).` : ''}
+              {rule.lastAutoRun ? ` Dernière application : ${formatDateTime(rule.lastAutoRun.at)}, ${plural(rule.lastAutoRun.deleted, 'élément supprimé', 'éléments supprimés')}.` : ''}
             </p>
             <Button size="sm" disabled={busy} onClick={() => run(async () => void (await call('recordings.setAutoRetention', { kind, enabled: false }), onSaved()))}>
               Désactiver l’application automatique
@@ -327,7 +328,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
                   {preview.previous.length > 0 && (
                     <div className="banner banner-warning" role="alert">
                       Des actions ont déjà été extraites de cette version :{' '}
-                      {preview.previous.map((x) => `${formatDateTime(x.at)} par ${x.by} (${x.proposals} proposition(s))`).join(' ; ')}.
+                      {preview.previous.map((x) => `${formatDateTime(x.at)} par ${x.by} (${plural(x.proposals, 'proposition', 'propositions')})`).join(' ; ')}.
                       <label className="recordings-check">
                         <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} /> Recommencer quand même (risque de doublons)
                       </label>
@@ -343,8 +344,8 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
                           r.run.outcome === 'failed'
                             ? `Aucune proposition : ${r.run.error}`
                             : r.run.outcome === 'drafted'
-                              ? `${r.drafts.length} proposition(s) présentée(s) ci-dessous : publiez-les dans l’équipe. Aucun élément ni proposition n’a été créé.`
-                              : `${r.proposals.length} proposition(s) à valider (onglet « Assistants » du projet). Aucun élément n’a été créé.`,
+                              ? `${plural(r.drafts.length, 'proposition présentée', 'propositions présentées')} ci-dessous : publiez-les dans l’équipe. Aucun élément ni proposition n’a été créé.`
+                              : `${plural(r.proposals.length, 'proposition', 'propositions')} à valider (onglet « Assistants » du projet). Aucun élément n’a été créé.`,
                         );
                         setPreview(null);
                         setRepeat(false);
@@ -373,7 +374,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
             .map((x) => (
               <div key={x.id} className="recordings-draft">
                 <p className="small">
-                  Extraction du {formatDateTime(x.at)} par {x.by} — {x.drafts.length} proposition(s) :
+                  Extraction du {formatDateTime(x.at)} par {x.by} — {plural(x.drafts.length, 'proposition', 'propositions')} :
                 </p>
                 <ul className="small">
                   {x.drafts.map((d) => (
@@ -390,7 +391,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
                         projectId,
                         proposals: x.drafts.map((d) => ({ proposalId: d.proposalId, targetTypeKey: d.targetTypeKey, payload: { title: d.title, fields: d.fields } })),
                       });
-                      setResult(`${x.drafts.length} proposition(s) publiée(s) dans l’équipe : à valider dans l’onglet « Assistants » du projet.`);
+                      setResult(`${plural(x.drafts.length, 'proposition publiée', 'propositions publiées')} dans l’équipe : à valider dans l’onglet « Assistants » du projet.`);
                       transcript.reload();
                     })
                   }

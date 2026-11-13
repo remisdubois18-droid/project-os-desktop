@@ -12,11 +12,13 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { describeFiles } from '../../../core/sync/files-summary';
 import { CertificateField, certificateParam, displayPin, removePinParams } from './CertificateField';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
 import { RecoveryFolder } from './RecoveryFolder';
 import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
+import { plural } from '../../components/text';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -261,6 +263,23 @@ export function SyncPage() {
                   )}
                 </section>
               )}
+              {s.point && s.node.state === 'registered' && (
+                <section className="card" aria-label="Fichiers" data-testid="sync-files">
+                  <h2>Fichiers</h2>
+                  {s.files ? (
+                    <>
+                      <p className="small muted">Fichiers joints du dernier cycle, le {formatDateTime(s.files.at)}.</p>
+                      <ul>
+                        {describeFiles(s.files).map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="small muted">Aucun cycle de synchronisation encore enregistré pour cet espace : les fichiers joints sont échangés à la prochaine synchronisation.</p>
+                  )}
+                </section>
+              )}
               {s.available && <ConflictsSection run={run} busy={busy} version={version} />}
               {s.available && <RecoveryFolder version={version} />}
               <PointMoveLeave
@@ -282,15 +301,14 @@ export function SyncPage() {
                     <ReceivedDivergence failed={journal.data.received.failed} />
                     <ContentProblems contents={journal.data.contents} />
                     <p className="small muted">
-                      {journal.data.counts.applied} synchronisée(s), {journal.data.counts.pending} à envoyer, {journal.data.counts.refused} refusée(s),{' '}
-                      {journal.data.counts.local} écrite(s) localement, {journal.data.counts.interrupted} interrompue(s) ; {journal.data.received.applied} reçue(s)
-                      et appliquée(s).
+                      {plural(journal.data.counts.applied, 'synchronisée', 'synchronisées')}, {journal.data.counts.pending} à envoyer, {plural(journal.data.counts.refused, 'refusée', 'refusées')},{' '}
+                      {plural(journal.data.counts.local, 'écrite localement', 'écrites localement')}, {plural(journal.data.counts.interrupted, 'interrompue', 'interrompues')} ; {plural(journal.data.received.applied, 'reçue et appliquée', 'reçues et appliquées')}.
                     </p>
                     {journal.data.realigned && (
                       <p className="small muted">
-                        Copie réalignée le {formatDateTime(journal.data.realigned.at)} sur la portée du compte : {journal.data.realigned.removed} projet(s) retiré(s),{' '}
-                        {journal.data.realigned.added} ajouté(s)
-                        {journal.data.realigned.outOfScope ? ` ; ${journal.data.realigned.outOfScope} écriture(s) hors de votre portée gardée(s) ici` : ''}.
+                        Copie réalignée le {formatDateTime(journal.data.realigned.at)} sur la portée du compte : {plural(journal.data.realigned.removed, 'projet retiré', 'projets retirés')},{' '}
+                        {plural(journal.data.realigned.added, 'ajouté', 'ajoutés')}
+                        {journal.data.realigned.outOfScope ? ` ; ${plural(journal.data.realigned.outOfScope, 'écriture hors de votre portée gardée', 'écritures hors de votre portée gardées')} ici` : ''}.
                       </p>
                     )}
                     {journal.data.entries.length === 0 && journal.data.received.failed.length === 0 ? (
@@ -364,11 +382,11 @@ export function SyncPage() {
                 )}
               </section>
               <p className="small muted" role="note" aria-label="Limites de la synchronisation">
-                Limites : chaque poste reçoit une copie complète du contenu synchronisé de l’espace ; en mode équipe, l’audio, les transcriptions
-                et leur conservation restent sur le poste qui a enregistré (données déclarées propres au poste par leur module, retirées de l’état
-                initial du point et de l’espace rejoint ; écart EC-52, choix réversible K-12) ; les réunions elles-mêmes ne sont pas encore
-                synchronisées ; seuls le noyau et les comptes et droits le sont dans cette version (rejoindre une équipe : assistant « Rejoindre une
-                équipe » de « Mise en place de l’équipe ») ; écrans du déménagement et de la sortie vérifiés sous Linux seulement.
+                Limites : chaque poste reçoit une copie complète du contenu synchronisé de l’espace (projets, réunions, documents et pièces jointes
+                par empreinte) ; en mode équipe, l’audio, les transcriptions et leur conservation restent sur le poste qui a enregistré tant qu’ils
+                ne sont pas partagés (données déclarées propres au poste par leur module, retirées de l’état initial du point et de l’espace
+                rejoint ; écart EC-52, choix réversible K-12) ; rejoindre une équipe : assistant « Rejoindre une équipe » de « Mise en place de
+                l’équipe » ; écrans du déménagement et de la sortie vérifiés sous Linux seulement.
               </p>
             </>
           )}

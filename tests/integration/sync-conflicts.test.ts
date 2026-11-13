@@ -526,7 +526,7 @@ describe('revue du moment C (MC12-K-1 à MC12-K-5)', () => {
     expect(await s.b.call('sync.conflicts')).toEqual([]);
     const accept = (await s.b.call('sync.journal')).entries.find((e) => e.method === 'proposals.accept')!;
     expect(accept.error).toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/^Refusée : droit retiré/) });
-    expect(accept.error!.message).not.toMatch(/modifié\(s\) sur un autre poste|aucun droit/);
+    expect(accept.error!.message).not.toMatch(/modifié(?:s|\(s\))? sur un autre poste|aucun droit/);
     expect(JSON.parse(s.pointItem(s.item.id).fields).description).toBe('Base');
     expect(realignedReport(s.b).conflictsDropped).toBeGreaterThanOrEqual(1);
     expect(JSON.stringify(refusedParams(s.b, 'proposals.create'))).toContain('Acceptée sur B');
@@ -541,7 +541,7 @@ describe('revue du moment C (MC12-K-1 à MC12-K-5)', () => {
     const [c] = await s.b.call('sync.conflicts');
     expect(c).toMatchObject({ kind: 'same-field', fields: [{ key: 'fields.description', mine: 'Acceptée sur B', theirs: 'Base' }] });
     expect(c!.message).not.toMatch(/sur un autre poste/);
-    expect(c!.message).toMatch(/révision dépassée\)\. Valeur\(s\) de ce poste non appliquée\(s\) : fields\.description = « Acceptée sur B » ; valeur\(s\) du point : fields\.description = « Base »/);
+    expect(c!.message).toMatch(/révision dépassée\)\. Valeur(?:s|\(s\))? de ce poste non appliquée(?:s|\(s\))? : fields\.description = « Acceptée sur B » ; valeur(?:s|\(s\))? du point : fields\.description = « Base »/);
   });
 
   it('MC12-K-5 (E16) : proposition de transition acceptée hors ligne, objet changé au point : conflit de statut ; « garder celle du point » réaligne sans rien envoyer', async () => {
@@ -997,17 +997,17 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     const missing = (await s.b.call('sync.conflicts')).find((x) => x.entityId === onA.id)!;
     expect(missing).toMatchObject({ kindLabel: 'objet présent d’un seul côté', choices: ['acknowledge'] });
     await s.b.call('sync.resolveConflict', { id: missing.id, choice: 'acknowledge' });
-    expect((await s.b.call('sync.syncNow')).message).toMatch(/1 objet\(s\) du point absent\(s\) de ce poste/);
+    expect((await s.b.call('sync.syncNow')).message).toMatch(/1 objet(?:s|\(s\))? du point absent(?:s|\(s\))? de ce poste/);
     // Supprimé au point : plus compté absent (MC17-K-4).
     await s.a.call('items.delete', { id: onA.id, rev: (await s.get(s.a, onA.id)).rev });
     await s.a.call('sync.syncNow');
     const afterDelete = await s.b.call('sync.syncNow');
     expect(afterDelete).toMatchObject({ receivedFailed: 0 });
-    expect(afterDelete.message).not.toMatch(/absent\(s\) de ce poste/);
+    expect(afterDelete.message).not.toMatch(/absent(?:s|\(s\))? de ce poste/);
     // Restauré ensuite au point : de nouveau compté absent tant qu'il manque (MC18-K-4).
     await s.a.call('items.restore', { id: onA.id, rev: (await s.get(s.a, onA.id)).rev });
     await s.a.call('sync.syncNow');
-    expect((await s.b.call('sync.syncNow')).message).toMatch(/1 objet\(s\) du point absent\(s\) de ce poste/);
+    expect((await s.b.call('sync.syncNow')).message).toMatch(/1 objet(?:s|\(s\))? du point absent(?:s|\(s\))? de ce poste/);
   });
 
   it('MC15-K-3 (QA07r) : valeur « au point » la plus récente après regroupement', async () => {
@@ -1027,8 +1027,8 @@ describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
     expect(conflicts[0]!.message).toMatch(/aussi sur un autre poste/);
     expect(conflicts[0]!.message).toMatch(/Proposition acceptée au point par Camille/);
     // Carte cohérente (MC16-K-2) : le texte ajouté cite la valeur gardée, jamais la plus ancienne.
-    expect(conflicts[0]!.message).toMatch(/Valeur\(s\) du point : title = « Titre A2 »/);
-    expect(conflicts[0]!.message).not.toMatch(/Valeur\(s\) du point : title = « Titre proposé par Lou »/);
+    expect(conflicts[0]!.message).toMatch(/Valeur(?:s|\(s\))? du point : title = « Titre A2 »/);
+    expect(conflicts[0]!.message).not.toMatch(/Valeur(?:s|\(s\))? du point : title = « Titre proposé par Lou »/);
   });
 
   it('MC15-K-4, MC15-K-5 : décision reçue du point inscrite à l’historique ; textes de la décision', async () => {
@@ -1167,7 +1167,7 @@ describe('revue du moment C (MC17-K-1, MC17-K-3)', () => {
     // Écart de statut non réalignable : dit à chaque synchronisation tant qu'il dure, même après « prendre acte ».
     const next = await s.b.call('sync.syncNow');
     expect(next).toMatchObject({ sent: 0 });
-    expect(next.message).toMatch(/1 objet\(s\) au statut différent de celui du point/);
+    expect(next.message).toMatch(/1 objet(?:s|\(s\))? au statut différent de celui du point/);
   });
 
   it('MC17-K-3 : réponse du point mal formée (conflit d’une sorte connue) : cause dite, jamais « Synchronisation interrompue. » seule', async () => {
@@ -1220,7 +1220,7 @@ describe('revue du moment C (MC18-K-1, MC18-K-2, MC18-K-5)', () => {
     await s.b.call('proposals.accept', { id: p.id });
     const run = await s.b.call('sync.syncNow');
     expect(run).toMatchObject({ refused: 1 });
-    expect(run.message).toMatch(/1 proposition\(s\) acceptée\(s\) ici, refusée\(s\) par le point : remise\(s\) en attente sur ce poste/);
+    expect(run.message).toMatch(/1 proposition(?:s|\(s\))? acceptée(?:s|\(s\))? ici, refusée(?:s|\(s\))? par le point : remise(?:s|\(s\))? en attente sur ce poste/);
     expect(await s.b.call('sync.conflicts')).toEqual([]);
     expect(s.b.requireSession().db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', p.id)!.status).toBe('pending');
     // Les écritures de la remise en attente ne repartent jamais vers le point.
@@ -1293,7 +1293,7 @@ describe('revue du moment C (MC19-K-1 à MC19-K-5)', () => {
     await s.b.call('sync.register', { confirm: true });
     const opId = s.b.requireSession().db.get<{ id: string }>(`SELECT id FROM sync_ops WHERE method = 'proposals.accept'`)!.id;
     const run = await s.b.call('sync.syncNow', { resend: [opId] });
-    expect(run.message).not.toMatch(/remise\(s\) en attente/);
+    expect(run.message).not.toMatch(/remise(?:s|\(s\))? en attente/);
     expect([status(s.a, p.id), status(s.p, p.id), status(s.b, p.id)]).toEqual(['accepted', 'accepted', 'accepted']);
   });
 
@@ -1342,7 +1342,7 @@ describe('revue du moment C (MC19-K-1 à MC19-K-5)', () => {
     await s.b.call('proposals.accept', { id: p.id, note: 'Plus nécessaire' });
     await s.b.call('sync.syncNow');
     for (const c of await s.b.call('sync.conflicts')) await s.b.call('sync.resolveConflict', { id: c.id, choice: 'acknowledge' });
-    expect((await s.b.call('sync.syncNow')).message).toMatch(/1 objet\(s\) au statut différent de celui du point/);
+    expect((await s.b.call('sync.syncNow')).message).toMatch(/1 objet(?:s|\(s\))? au statut différent de celui du point/);
     // Le point rejoint ce poste (rouvert puis abandonné sur A).
     await s.a.call('items.transition', { id: s.decision.id, rev: (await s.get(s.a, s.decision.id)).rev, to: 'a_instruire', comment: 'Rouvert' });
     await s.a.call('items.transition', { id: s.decision.id, rev: (await s.get(s.a, s.decision.id)).rev, to: 'abandonnee', comment: 'Abandonnée finalement' });

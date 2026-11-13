@@ -238,7 +238,7 @@ describe('horloge du poste en avance (LK3-2)', () => {
     const second = await s.b.call('items.update', { id: first.id, rev: first.rev, title: 'En avance, modifiée' });
     const run = await s.b.call('sync.syncNow');
     expect(run).toMatchObject({ ok: true, sent: 0, refused: 0, waiting: 2 });
-    expect(run.message).toMatch(/2 gardée\(s\) à envoyer : horloge de ce poste en avance de 10 min sur le point/);
+    expect(run.message).toMatch(/2 gardée(?:s|\(s\))? à envoyer : horloge de ce poste en avance de 10 min sur le point/);
     const st = await s.b.call('sync.status');
     expect(st.clockOffsetMs).toBeGreaterThan(9 * 60_000);
     const j = await s.b.call('sync.journal');
@@ -410,7 +410,7 @@ describe('retrait atomique avec la restauration (LK4-1, LK4-4, LK4-9 M6)', () =>
     // Déclaration fautive : `projects` propre au poste alors que des objets le référencent.
     const faulty = MODULES.map((m) => (m.id === 'core' ? { ...m, replication: { ...m.replication, stationTables: ['actors', 'projects'] } } : m));
     const bad = app('Point-fautif', { modules: faulty });
-    await expect(openPointWorkspace(bad, pointDir, archive)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/liées à des données de l'espace \(.*→ projects/) });
+    await expect(openPointWorkspace(bad, pointDir, archive)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/liées à des données de l’espace \(.*→ projects/) });
     expect(existsSync(join(pointDir, 'espace'))).toBe(false);
     expect(existsSync(preparationDirOf(join(pointDir, 'espace')))).toBe(false);
     const good = app('Point-corrige', { modules: MODULES });
@@ -506,7 +506,7 @@ describe('robustesse de la réception (LK4-5, LK4-6)', () => {
     try {
       const run = await s.a.call('sync.syncNow');
       expect(run.ok).toBe(false);
-      expect(run.message).toMatch(/Réception interrompue après 15 réponse\(s\) du point : à reprendre/);
+      expect(run.message).toMatch(/Réception interrompue après 15 réponse(?:s|\(s\))? du point : à reprendre/);
       expect(run.lastSeq).toBe(15);
     } finally {
       Object.assign(SYNC_LIMITS, saved);
@@ -737,7 +737,7 @@ describe('messages annoncés (revue MC10-K, mineurs : LK6-b2, LK6-4)', () => {
     await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Sous un autre nœud' });
     s.b.requireSession().db.run(`UPDATE sync_ops SET node = 'noeud-d-une-autre-copie' WHERE state = 'pending'`);
     const run = await s.b.call('sync.syncNow');
-    expect(run.message).toMatch(/1 saisie\(s\) sous un autre nœud, gardée\(s\) ici \(à renvoyer depuis le journal\)/);
+    expect(run.message).toMatch(/1 saisie(?:s|\(s\))? sous un autre nœud, gardée(?:s|\(s\))? ici \(à renvoyer depuis le journal\)/);
     expect((await s.b.call('sync.journal')).entries.find((e) => e.reason === 'old-node')!.reasonLabel).toBe(
       'saisie sous un autre nœud (poste réinscrit, ou copie de cet espace dans un autre dossier) : jamais renvoyée en silence',
     );

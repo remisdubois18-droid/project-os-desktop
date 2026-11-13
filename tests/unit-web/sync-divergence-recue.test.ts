@@ -18,7 +18,7 @@ describe('MC34-M-3 : écart avec le point visible', () => {
     );
     expect(html).toContain('role="alert"');
     expect(html).toContain('Écart avec le point');
-    expect(html).toContain('1 opération(s) acceptée(s) au point n’ont pas pu être appliquées sur ce poste');
+    expect(html).toContain('1 opération acceptée au point n’a pas pu être appliquée sur ce poste');
     expect(html).toContain('items.create — Camille (numéro 7 au point) : Refus du module.');
   });
 });

@@ -22,6 +22,7 @@ import type { SharedContentState, SharedCopyState } from '../../../core/contract
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
+import { plural } from '../../components/text';
 
 export const SHARE_REFUSAL_LABELS: Record<RecordingShareRefusal, string> = {
   individual_mode: 'Le partage n’est disponible qu’en espace d’équipe.',
@@ -185,7 +186,7 @@ function PreviewPanel({ preview, accountId, autoRetention, busy, onPublished, on
       <p className="small">
         {preview.kind === 'audio' ? 'Audio' : `Transcription v${preview.version}`} — {preview.sizeBytes !== null && preview.sizeBytes > 1024 * 1024 ? `${(preview.sizeBytes / 1048576).toFixed(1)} Mo` : `${Math.ceil((preview.sizeBytes ?? 0) / 1024)} Ko`} (limite {Math.round(preview.maxBytes / 1048576)} Mo) — couverte par l’autorisation «{' '}
         {preview.coveringScope ? SCOPE_LABELS[preview.coveringScope] : '?'} »
-        {preview.projectReaderCount !== null ? ` — lue par ${preview.projectReaderCount} compte(s) du projet` : ''}
+        {preview.projectReaderCount !== null ? ` — lue par ${plural(preview.projectReaderCount, 'compte', 'comptes')} du projet` : ''}
         {preview.point.url ? ` — remise par le point ${preview.point.url}` : ' — remise à la prochaine synchronisation'}.
       </p>
       {preview.noticeRecipients && <p className="small">Destinataires déclarés dans la notice : {preview.noticeRecipients}</p>}

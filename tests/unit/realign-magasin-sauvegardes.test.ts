@@ -252,8 +252,8 @@ describe('T1b : report du magasin des contenus au réalignement', () => {
     withDb(prepDir, (db) => {
       const trace = JSON.parse(db.get<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realigned'`)!.data) as { summary: string; contentsDropped: number; recoveredByKind: { contents: number } };
       expect(trace).toMatchObject({ contentsDropped: 4, recoveredByKind: { contents: 5 } });
-      expect(trace.summary).toContain('4 contenu(s) du magasin');
-      expect(trace.summary).toContain('gardé(s) dans le dossier de récupération');
+      expect(trace.summary).toContain('4 contenus du magasin');
+      expect(trace.summary).toContain('gardés dans le dossier de récupération');
       expect(db.all<{ item_key: string }>(`SELECT item_key FROM sync_recovery_items WHERE kind = 'contents' ORDER BY item_key`).map((r) => r.item_key)).toEqual(
         [C.envoiBeta, C.horsPortee, C.perdueAuReport, C.envoiDelta, C.refuseeAlpha].sort(),
       );
@@ -405,7 +405,7 @@ describe('pertes antérieures à ce chantier, dites au bilan (« jamais perdu sa
     withDb(prepDir, (db) => {
       const trace = JSON.parse(db.get<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realigned'`)!.data) as { summary: string; localWritesLost: number };
       expect(trace.localWritesLost).toBe(3);
-      expect(trace.summary).toContain('3 écriture(s) de ce poste jamais acceptée(s) par le point dont l’effet n’est plus dans la copie');
+      expect(trace.summary).toContain('3 écritures de ce poste jamais acceptées par le point dont l’effet n’est plus dans la copie');
       // La ligne du journal reste, inchangée.
       expect(db.get(`SELECT state, reason FROM sync_ops WHERE id = 'op-chemin-local'`)).toEqual({ state: 'local', reason: 'local-path' });
     });
@@ -441,7 +441,7 @@ describe('pertes antérieures à ce chantier, dites au bilan (« jamais perdu sa
     withDb(prepDir, (db) => {
       const trace = JSON.parse(db.get<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realigned'`)!.data) as { summary: string; unservedFilesLost: number };
       expect(trace.unservedFilesLost).toBe(3);
-      expect(trace.summary).toContain('3 fichier(s) de ce poste hors des emplacements déclarés');
+      expect(trace.summary).toContain('3 fichiers de ce poste hors des emplacements déclarés');
     });
   });
 });

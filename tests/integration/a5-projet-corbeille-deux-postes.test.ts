@@ -358,7 +358,7 @@ describe('A5 : deux postes et un point', () => {
     await w.a.call('access.shareProject', { projectId: beta.id, accountId: w.nina.id, level: 'read' });
     await sync(w.a);
     const run = await w.n.call('sync.syncNow');
-    expect(run).toMatchObject({ ok: true, receivedFailed: 1, message: expect.stringContaining('1 reçue(s) non appliquée(s) ici') });
+    expect(run).toMatchObject({ ok: true, receivedFailed: 1, message: expect.stringContaining('1 reçue non appliquée ici') });
     await settle(w);
     expect((await w.n.call('sync.journal')).divergences).toEqual([]);
     expect(PROJECTS(w.n).find((p) => p.id === alpha.id)!.trashed).toBe(0); // constat : un poste ancien ne la connaît pas
