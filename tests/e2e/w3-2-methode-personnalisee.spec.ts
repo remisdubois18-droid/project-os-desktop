@@ -455,14 +455,11 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await ecran(page, 'fiche du projet migré, après relance');
     // Annulation de la migration (guide 08, étape 6) : possible tant que le projet n’a pas été modifié.
     // La confirmation est une boîte du système (window.confirm) : l’essai en lit la phrase et l’accepte (voir Demande W3-2-D1).
-    const phrases: string[] = [];
-    page.once('dialog', (d) => {
-      phrases.push(d.message());
-      void d.accept();
-    });
+    // W4-4 : la confirmation est la fenêtre de l’application ; même phrase, lue mot pour mot.
     await page.getByRole('button', { name: 'Annuler la migration' }).click();
-    await expect.poll(() => phrases.length).toBe(1);
-    expect(phrases[0]).toBe('Revenir à la version 1.0.0 de la méthode ? Les éléments reprendront leurs valeurs d’avant la migration.');
+    const confirmation = page.getByRole('dialog', { name: 'Annuler la migration ?' });
+    await expect(confirmation.getByRole('paragraph')).toHaveText('Revenir à la version 1.0.0 de la méthode ? Les éléments reprendront leurs valeurs d’avant la migration.');
+    await confirmation.getByRole('button', { name: 'Annuler la migration' }).click();
     await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
     await expect(page.locator('ul.migration-history').filter({ hasText: /→/ })).toContainText('annulée le');
     await ecran(page, 'fiche du projet après annulation');
