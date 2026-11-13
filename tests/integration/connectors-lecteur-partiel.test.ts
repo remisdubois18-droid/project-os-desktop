@@ -83,7 +83,7 @@ describe('lecteur partiel : messages du rapprochement sûr (R9)', () => {
     expect(leaks(one, STATES)).toEqual([]);
     expect(one.analysis.rows.map((r) => r.line)).toEqual([2, 3, 4, 5, 7, 8]);
     expect(one.run.applied).toBe(false);
-    expect(one.run.reasons).toEqual(['Rien n’est écrit : 6 ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
+    expect(one.run.reasons).toEqual(['Rien n’est écrit : 6 lignes signalées ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
     expect(one.run.reasons.join(' ')).not.toMatch(/ligne \d/);
 
     // 2. Rien n'est à écrire et aucune ligne n'est en erreur : la raison ne cite pas la ligne 5 (objet illisible A-4,
@@ -94,7 +94,7 @@ describe('lecteur partiel : messages du rapprochement sûr (R9)', () => {
     expect(leaks(two, STATES)).toEqual([]);
     expect(two.analysis.rows.map((r) => r.line)).toEqual([2, 4, 6]);
     expect(two.run.applied).toBe(false);
-    expect(two.run.reasons).toEqual(['Rien n’est écrit : 3 ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
+    expect(two.run.reasons).toEqual(['Rien n’est écrit : 3 lignes signalées ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
     expect(two.run.reasons.join(' ')).not.toMatch(/ligne \d/);
   }, 60_000);
 });

@@ -18,6 +18,7 @@ import { PagesPanel } from './panels/PagesPanel';
 import { remoteKindSlot } from './sources/registry';
 import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
+import { plural } from '../../components/text';
 
 type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
 
@@ -36,8 +37,8 @@ export function StateCell({ c }: { c: ConnectorSummary }) {
         <Badge tone="success">Appliquée</Badge>
       )}
       {c.lastSync.outcome === 'failed' && c.lastSync.error && <span className="connectors-error">{c.lastSync.error}</span>}
-      {c.pendingConflicts > 0 && <Badge tone="warning">{c.pendingConflicts} conflit(s) en attente</Badge>}
-      {c.lastSync.outcome === 'applied' && c.lastSync.counts.errors > 0 && <Badge tone="warning">{c.lastSync.counts.errors} ligne(s) en erreur</Badge>}
+      {c.pendingConflicts > 0 && <Badge tone="warning">{plural(c.pendingConflicts, 'conflit', 'conflits')} en attente</Badge>}
+      {c.lastSync.outcome === 'applied' && c.lastSync.counts.errors > 0 && <Badge tone="warning">{plural(c.lastSync.counts.errors, 'ligne', 'lignes')} en erreur</Badge>}
     </div>
   );
 }

@@ -23,6 +23,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { OUTCOME_UNKNOWN, buildMessage, imapList, imapProbe, mailServerProblems, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
+import { plural } from '../../../core/domain/text';
 
 export const MAIL_ENTITY = 'mail_account';
 /**
@@ -216,7 +217,7 @@ export class MailService {
       const secret = this.secretOf(r);
       if (secret === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
       const { count } = await imapProbe(imap, secret, imap.mailbox);
-      steps.push({ label: 'IMAP', ok: true, detail: `Boîte « ${imap.mailbox} » ouverte en lecture seule (${count} message(s)) ; aucun message lu.` });
+      steps.push({ label: 'IMAP', ok: true, detail: `Boîte « ${imap.mailbox} » ouverte en lecture seule (${plural(count, 'message', 'messages')}) ; aucun message lu.` });
       if (smtp) {
         await smtpProbe(smtp, smtp.username ? secret : null);
         steps.push({ label: 'SMTP', ok: true, detail: 'Serveur d’envoi joint et identification acceptée ; aucun message envoyé.' });
@@ -290,7 +291,7 @@ export class MailService {
     if (!smtp) throw new PosError('VALIDATION', 'Ce compte n’a pas de serveur d’envoi (SMTP).');
     const to = p.to.map((x) => x.trim());
     const bad = to.filter((x) => !validAddress(x));
-    if (bad.length) throw new PosError('VALIDATION', `Adresse(s) invalide(s) : ${bad.join(', ')}. Rien n’a été envoyé.`);
+    if (bad.length) throw new PosError('VALIDATION', `${bad.length > 1 ? 'Adresses invalides' : 'Adresse invalide'} : ${bad.join(', ')}. Rien n’a été envoyé.`);
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
     return { smtp, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId } };
   }
@@ -379,7 +380,7 @@ export class MailService {
       const error = this.scrub(r.id, errorMessages(e).join(' '));
       this.s.tx(() => {
         this.s.db.run('INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...Object.values({ ...base, outcome: 'failed', error }));
-        this.record(r, 'send_failed', `Envoi « ${mail.subject} » à ${mail.to.length} destinataire(s) : échec (${error})`, { sendId: id });
+        this.record(r, 'send_failed', `Envoi « ${mail.subject} » à ${plural(mail.to.length, 'destinataire', 'destinataires')} : échec (${error})`, { sendId: id });
       });
       throw new PosError(PosError.is(e) ? e.code : 'CONFLICT', error);
     }

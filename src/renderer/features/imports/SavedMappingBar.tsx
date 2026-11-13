@@ -8,6 +8,7 @@ import type { ImportPreview, ImportSavedMapping, ImportSettings, ImportTarget } 
 import { appliedWarnings, applySavedMapping, entriesFromColumns, savedSourceSettings, settingsFromSaved } from '../../../core/imports/saved-mappings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
+import { plural } from '../../components/text';
 import { applyToolProfile, TOOL_PROFILES } from '../../../core/imports/profiles';
 
 export function SavedMappingBar({
@@ -179,7 +180,7 @@ export function ToolProfileBar({ preview, settings, busy, onApply }: { preview: 
     const valueMappings = { ...(settings.valueMappings ?? {}) };
     if (applied.valueMappings.state) valueMappings.state = { ...(valueMappings.state ?? {}), ...applied.valueMappings.state };
     setUnrecognized(applied.unrecognized);
-    setNotice(`Profil « ${profile.label} » appliqué : ${applied.mapping.filter(Boolean).length} colonne(s) reconnue(s) sur ${applied.mapping.length}.`);
+    setNotice(`Profil « ${profile.label} » appliqué : ${plural(applied.mapping.filter(Boolean).length, 'colonne reconnue', 'colonnes reconnues')} sur ${applied.mapping.length}.`);
     onApply({ ...settings, mapping: applied.mapping, ...(applied.mapping.includes('externalKey') ? { externalSource: applied.source } : {}), ...(Object.keys(valueMappings).length ? { valueMappings } : {}) });
   };
   return (
@@ -190,7 +191,7 @@ export function ToolProfileBar({ preview, settings, busy, onApply }: { preview: 
         Essayé sur fichier fabriqué : les noms de colonnes sont à confirmer sur un export réel.
       </p>
       <p className="small">
-        Un élément déjà présent est retrouvé d’abord par le numéro de ticket de l’outil (« Clé externe »), puis par la référence ProjectOS, puis par le titre. Le numéro de ticket n’est connu que des
+        Un élément déjà présent est retrouvé d’abord par le numéro de ticket de l’outil (« Clé externe »), puis par la référence Project OS, puis par le titre. Le numéro de ticket n’est connu que des
         éléments importés avec lui, sur ce poste : pour un élément créé avant, ou à la main, un titre modifié crée un doublon, annulable par lot.
       </p>
       <div className="imports-saved-row">
