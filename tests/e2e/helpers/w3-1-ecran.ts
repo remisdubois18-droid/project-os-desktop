@@ -11,11 +11,15 @@ export async function fenetre(app: ElectronApplication, largeur = 1366, hauteur 
 }
 
 /** Mesure faite dans la page (texte : le projet des essais n'a pas la bibliothèque DOM). */
-const MESURE = `(() => {
+const mesure = (ignorer: string) => `(() => {
+  const masques = ${JSON.stringify(ignorer)} ? Array.from(document.querySelectorAll(${JSON.stringify(ignorer)})) : [];
+  const anciens = masques.map((e) => e.style.display);
+  masques.forEach((e) => { e.style.display = 'none'; });
   const d = document.documentElement;
   const c = document.querySelector('.content');
   const texte = (document.body.innerText || '');
   const valeurs = Array.from(document.querySelectorAll('input, textarea')).map((e) => e.value || '').join('\\n');
+  masques.forEach((e, i) => { e.style.display = anciens[i]; });
   return { document: d.scrollWidth - d.clientWidth, contenu: c ? c.scrollWidth - c.clientWidth : 0, texte, valeurs };
 })()`;
 
@@ -29,8 +33,8 @@ const INTERDITS: [string, RegExp][] = [
 ];
 
 /** Vérifie l'écran courant : pas de défilement horizontal, aucun mot interdit. `libelle` nomme l'écran dans le message. */
-export async function controlerEcran(page: Page, libelle: string, options: { tolere?: RegExp[] } = {}): Promise<void> {
-  const m = (await page.evaluate(MESURE)) as { document: number; contenu: number; texte: string; valeurs: string };
+export async function controlerEcran(page: Page, libelle: string, options: { tolere?: RegExp[]; ignorer?: string } = {}): Promise<void> {
+  const m = (await page.evaluate(mesure(options.ignorer ?? ''))) as { document: number; contenu: number; texte: string; valeurs: string };
   expect(m.document, `${libelle} : le document défile horizontalement`).toBeLessThanOrEqual(1);
   expect(m.contenu, `${libelle} : la zone de contenu défile horizontalement`).toBeLessThanOrEqual(1);
   // Les saisies de la personne (champs) ne sont pas du texte du produit : seul le texte affiché est contrôlé.
