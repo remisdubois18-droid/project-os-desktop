@@ -101,7 +101,7 @@ describe('refus d’inscription : le geste dit où est le point (equipe-1)', () 
   it('point sur ce poste : le geste actuel, complété par l’adresse à enregistrer et les jetons à émettre de nouveau', async () => {
     const t = await team();
     const created = await t.a.call('hosting.createLocal', { directory: join(t.root, 'point-local') });
-    await t.a.call('sync.configure', { url: created.status.point!.url, profile: 'poste' });
+    await t.a.call('sync.configure', { url: created.status.point!.url as string, profile: 'poste' });
     await t.a.call('sync.setToken', { token: (await t.a.call('sync.issueAccountToken', { accountId: t.camilleId, bootstrapToken: created.bootstrapToken })).token });
     await t.a.call('items.create', { projectId: t.alphaId, typeKey: 'action', title: 'Après le lancement du point' });
     const r = await refus(t.a);
@@ -121,7 +121,6 @@ describe('refus d’inscription : écritures nommées dans les détails (equipe-
     const t = await team();
     await pointAilleurs(t.a, t.root, t.camilleId);
     await t.a.call('items.create', { projectId: t.alphaId, typeKey: 'action', title: 'Première écriture' });
-    await t.a.call('projects.update', { id: t.alphaId, patch: { name: 'Alpha renommé' } }).catch(() => undefined);
     const r = await refus(t.a);
     expect(r.details?.writesAfterPointState).toBeGreaterThanOrEqual(1);
     expect(Array.isArray(r.details?.writes)).toBe(true);
