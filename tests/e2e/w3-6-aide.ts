@@ -65,6 +65,11 @@ const MOTS_INTERDITS: [string, RegExp][] = [
  */
 export async function entorsesDeMots(page: Page, portee = 'body'): Promise<string[]> {
   const texte = await page.locator(portee).first().evaluate((el) => (el as unknown as { innerText: string }).innerText);
+  return entorsesDeTexte(texte);
+}
+
+/** Entorses aux consignes de mots dans un texte d'écran (fonction pure, essayée sans Electron). */
+export function entorsesDeTexte(texte: string): string[] {
   const out: string[] = [];
   for (const [nom, re] of MOTS_INTERDITS) {
     const m = re.exec(texte);
