@@ -49,7 +49,7 @@ const INTERDITS: [string, RegExp][] = [
 /** Au clavier : Tab jusqu’au contrôle visé (atteignable, au plus 60 appuis), puis le contour du focus est mesuré (comme l’aide de W3-1). */
 async function tabVers(page: Page, cible: Locator, libelle: string): Promise<void> {
   for (let i = 0; i < 60; i++) {
-    if (await cible.evaluate((e) => e === document.activeElement)) return focusVisible(page, libelle);
+    if (await cible.evaluate('(e) => e === document.activeElement')) return focusVisible(page, libelle);
     await page.keyboard.press('Tab');
   }
   throw new Error(`${libelle} : non atteignable par Tab en 60 appuis`);
