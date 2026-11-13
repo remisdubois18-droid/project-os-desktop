@@ -13,17 +13,17 @@ import { FIXED_BOTTOM, OTHER_GROUP } from '../../../core/ui/templates';
 import { call } from '../../api/client';
 import { callIfAllowed } from '../../components/permissions';
 import { useToast } from '../../components/toast';
-import { focusField } from '../../components/leave-guard';
+import { focusField, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { canPublishTeamTemplate, type Preferences } from './usePreferences';
 
-interface Draft {
+export interface Draft {
   groups: { key: string; label: string; entries: string[] }[];
   hidden: Set<string>;
   landing: string;
 }
 
-function toDraft(layout: MenuLayout, available: AvailableEntry[]): Draft {
+export function toDraft(layout: MenuLayout, available: AvailableEntry[]): Draft {
   const fixed = new Set<string>(FIXED_BOTTOM);
   const keys = new Set(available.map((e) => e.key));
   const groups = layout.groups.map((g) => ({ ...g, entries: g.entries.filter((k) => keys.has(k) && !fixed.has(k)) }));
@@ -40,6 +40,23 @@ function toDraft(layout: MenuLayout, available: AvailableEntry[]): Draft {
 /** Empreinte d'un brouillon : sert à savoir s'il y a une saisie non enregistrée (l'ordre des retraits ne compte pas). */
 const signatureOf = (d: Draft): string => JSON.stringify({ groups: d.groups, hidden: [...d.hidden].sort(), landing: d.landing });
 
+/**
+ * Disposition à enregistrer depuis le brouillon. Une rubrique que l'application ne connaît pas (extension retirée) reste dans
+ * son groupe, après les autres (`layout.ts` : une clé inconnue est acceptée et conservée) ; un groupe retiré l'emporte avec lui.
+ */
+export function layoutFromDraft(menu: MenuLayout, d: Draft, available: AvailableEntry[]): MenuLayout {
+  const keys = new Set(available.map((e) => e.key));
+  const fixed = new Set<string>(FIXED_BOTTOM);
+  const unknown = (key: string) => menu.groups.find((g) => g.key === key)?.entries.filter((k) => !keys.has(k) && !fixed.has(k)) ?? [];
+  return {
+    ...menu,
+    groups: d.groups.filter((g) => g.entries.length > 0 || g.key !== OTHER_GROUP.key).map((g) => ({ ...g, entries: [...g.entries, ...unknown(g.key).filter((k) => !g.entries.includes(k))] })),
+    hidden: [...d.hidden],
+    landing: d.landing,
+    known: available.map((e) => e.key),
+  };
+}
+
 export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferences; available: AvailableEntry[]; onClose: () => void }) {
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(() => toDraft(prefs.menu, available));
@@ -52,6 +69,8 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
   const [busy, setBusy] = useState(false);
   /** Groupe sans nom que la personne a tenté d'enregistrer : l'erreur reste à côté du champ jusqu'à ce qu'il soit nommé. */
   const [unnamed, setUnnamed] = useState<string | null>(null);
+  // Fermeture de la fenêtre : la saisie non enregistrée est déclarée aux gardes communes (V2-6, D-9 d'AUD-8).
+  useDirtyGuard(() => signatureOf(draft) !== initial);
   const label = (key: string) => available.find((e) => e.key === key)?.label ?? key;
 
   useEffect(() => {
@@ -59,13 +78,7 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
     void canPublishTeamTemplate().then(setCanPublish, () => setCanPublish(false));
   }, []);
 
-  const layoutOf = (d: Draft): MenuLayout => ({
-    ...prefs.menu,
-    groups: d.groups.filter((g) => g.entries.length > 0 || g.key !== OTHER_GROUP.key),
-    hidden: [...d.hidden],
-    landing: d.landing,
-    known: available.map((e) => e.key),
-  });
+  const layoutOf = (d: Draft): MenuLayout => layoutFromDraft(prefs.menu, d, available);
 
   const run = async (fn: () => Promise<void>, done: string) => {
     setBusy(true);
