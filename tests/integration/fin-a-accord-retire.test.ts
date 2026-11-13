@@ -121,7 +121,19 @@ async function space(a: BackendApp, team = true) {
     const t = await a.call('recordings.transcribe', { recordingId: rec.id, configId: config.id, fingerprint: pv.fingerprint, consent: true });
     return { rec, t };
   };
-  return { projectId, owner, meetingId, recording };
+  /** Réunion de plus du même projet, avec accord, et son enregistrement transcrit. */
+  const otherMeeting = async () => {
+    const id = (await a.call('meetings.schedule', { projectId, title: 'Autre réunion', date: DATE })).meeting.id;
+    await a.call('recordings.recordConsent', { meetingId: id, decision: 'granted', participantsInformed: true });
+    mkdirSync(join(root, 'sources'), { recursive: true });
+    const audio = join(root, 'sources', `autre-${++n}.wav`);
+    writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, n)]));
+    const rec = await a.call('recordings.importAudio', { meetingId: id, sourcePath: audio });
+    const pv = await a.call('recordings.previewSend', { recordingId: rec.id, configId: config.id });
+    await a.call('recordings.transcribe', { recordingId: rec.id, configId: config.id, fingerprint: pv.fingerprint, consent: true });
+    return { meetingId: id, rec };
+  };
+  return { projectId, owner, meetingId, recording, otherMeeting };
 }
 
 const retention = { durationDays: null, justification: '', dueAt: null, automatic: false };
@@ -310,7 +322,7 @@ describe('AUD-7 constat 1 : un élément de file devenu sans objet n’est jamai
 });
 
 describe('AUD-7 constat 6 : l’élément `recordingShares.purge` n’est jamais présenté comme anomalie', () => {
-  const kept = async (x: BackendApp) => (await x.call('sync.journal')).contents.outbox;
+  const kept = async (x: BackendApp) => (await x.call('sync.journal')).contents?.outbox ?? [];
 
   it('sans point : purge enfilée, aucun cycle, rien présenté ; le point inscrit plus tard la joue sans refus', async () => {
     env = testEnv();
@@ -343,4 +355,48 @@ describe('AUD-7 constat 6 : l’élément `recordingShares.purge` n’est jamais
     expect(await kept(a)).toEqual([]);
     expect(a.requireSession().db.all('SELECT method FROM recording_share_outbox')).toEqual([]);
   }, 120_000);
+});
+
+describe('AUD-7 constat 5 : l’enfilage de l’accord retiré, chaque garde prouvée', () => {
+  const queuedShares = (db: { all: <T>(q: string) => T[] }) => db.all<{ params: string }>("SELECT params FROM recording_share_outbox WHERE method = 'recordingShares.flagConsentWithdrawn' ORDER BY created_at, id").map((r) => (JSON.parse(r.params) as { shareId: string }).shareId);
+  async function ready() {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const ctx = await space(a);
+    await authorize(a, true, true);
+    return { a, db: a.requireSession().db, ...ctx };
+  }
+
+  it('filtre de la réunion : le retrait d’accord de la réunion 1 n’enfile pas le partage de la réunion 2', async () => {
+    const { a, db, meetingId, recording, otherMeeting } = await ready();
+    const one = await a.call('recordingShares.publish', await prepared(a, (await recording()).rec.id));
+    const other = await otherMeeting();
+    const two = await a.call('recordingShares.publish', await prepared(a, other.rec.id));
+    db.run('DELETE FROM recording_share_outbox');
+    await a.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    expect(queuedShares(db)).toEqual([one.id]);
+    expect(queuedShares(db)).not.toContain(two.id);
+  }, 90_000);
+
+  it('filtre de l’auteur : le partage publié par un autre compte n’est pas enfilé par ce poste', async () => {
+    const { a, db, meetingId, recording } = await ready();
+    const { rec } = await recording();
+    const mine = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    const theirs = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    db.run("UPDATE recording_shares SET author_account_id = 'un-autre-compte' WHERE id = ?", theirs.id);
+    db.run('DELETE FROM recording_share_outbox');
+    await a.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    expect(queuedShares(db)).toEqual([mine.id]);
+  }, 90_000);
+
+  it('garde de doublon : accord retiré, rendu, retiré de nouveau avant le cycle : un seul élément par partage', async () => {
+    const { a, db, meetingId, recording } = await ready();
+    const share = await a.call('recordingShares.publish', await prepared(a, (await recording()).rec.id));
+    db.run('DELETE FROM recording_share_outbox');
+    await a.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    await a.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    await a.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    expect(queuedShares(db)).toEqual([share.id]);
+  }, 90_000);
 });
