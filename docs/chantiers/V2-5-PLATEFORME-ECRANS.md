@@ -18,3 +18,4 @@ Liste : 1 essai AUD-9 (modèle mesuré au-delà de 500) ; 2 D-3 extensions ; 3 D
 | N° | Élément | Reproduit ? | Essai | Commit | Mutation |
 |----|---------|-------------|-------|--------|----------|
 | 1 | Essai AUD-9 : modèle mesuré au-delà de 500 | Trou d’essai (le correctif existe : l’essai est vert d’emblée, pas de rouge possible sans retirer le correctif) | `tests/unit/aud-5-modeles-bornes.test.ts` (lu en fin de liste ; id inédit) | V2-5 : élément 1 | Tri retiré (`all.slice`) : rouge constaté, rétabli |
+| 4 | D-6 : « dérogation » dans la limite écrite (`access/service.ts` `LIMIT_NOTICE`, page « Membres et rôles »), hors grille | Oui (texte lu à l’écran par `MembersPage.tsx:380`) | `tests/unit/v2-5-plateforme-ecrans.test.ts`, rouge constaté (`contain`) puis vert ; `code-cle-recuperation.test.ts` vert | V2-5 : élément 4 | Texte rétabli : rouge constaté |
