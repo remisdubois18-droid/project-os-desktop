@@ -104,7 +104,7 @@ export interface SyncStatus {
    * poste ancien, lu comme `false`.
    */
   needsRealign?: boolean;
-  /** Fichiers joints du dernier cycle (FIN-A, F1) ; `null` : aucun cycle depuis l'ouverture de l'espace ; absent chez un poste ancien. */
+  /** Fichiers joints du dernier cycle (FIN-A, F1) ; `null` : aucun cycle enregistré pour cet espace auprès de ce point ; absent chez un poste ancien. */
   files?: SyncFilesSummary | null;
 }
 

@@ -571,7 +571,7 @@ export class SyncService {
         // passent « ancien nœud » (renvoyables après inscription de cette copie).
         if (previous) {
           this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
-          this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'served_scope', 'scope_changed', 'needs_realign', 'realign_requested', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported')`);
+          this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'served_scope', 'scope_changed', 'needs_realign', 'realign_requested', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported', 'last_files')`);
         }
       });
     } catch {
@@ -3726,7 +3726,7 @@ export class SyncService {
     }
     const waiting = this.s.tx(() => {
       const n = this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'not-registered', updated_at = ? WHERE state = 'pending'`, new Date().toISOString()).changes;
-      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope', 'scope_changed', 'needs_realign', 'realign_requested', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported')`);
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope', 'scope_changed', 'needs_realign', 'realign_requested', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported', 'last_files')`);
       return n;
     });
     // Copies reçues de contenus partagés retirées du poste (chemin (3) de K14-10, décision R-46 C ; dit avant la
