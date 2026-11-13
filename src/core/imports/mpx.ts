@@ -233,8 +233,8 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
     const line = parsed.records[parsed.records.length - 1]?.line ?? 1;
     const tooLong =
       parsed.records.length >= maxRecords
-        ? `Ligne ${line} : plus de ${maxRecords} enregistrements lus ; la lecture du fichier s'arrête ici (le reste n'est pas lu).`
-        : `Ligne ${line} : plus de ${maxTotalCells} valeurs lues ; la lecture du fichier s'arrête ici (le reste n'est pas lu).`;
+        ? `Ligne ${line} : plus de ${maxRecords} enregistrements lus ; la lecture du fichier s’arrête ici (le reste n’est pas lu).`
+        : `Ligne ${line} : plus de ${maxTotalCells} valeurs lues ; la lecture du fichier s’arrête ici (le reste n’est pas lu).`;
     cut('lecture', line, tooLong);
   }
   const declare = (kind: '41' | '61', raw: string[], line: number): number[] | null => {
