@@ -2044,15 +2044,15 @@ export class SyncService {
    * Concordance du poste d'origine avec l'état initial du point (revues M3-K-6, LK3-3), **fondée sur les écritures
    * répliquées** : le contenu des tables `replicatedTables` déclarées par les modules doit être le même ici et au point
    * (empreintes). Une écriture propre au poste (export, secret, choix du compte…) ne fait donc jamais refuser. Sinon
-   * l'inscription est refusée, les tables différentes et les écritures faites après le dernier événement du point nommées.
+   * l'inscription est refusée, en mots ; les tables différentes et les écritures faites après le dernier événement du point sont nommées dans les détails.
    */
   private assertConcordance(lastEventId: string | null, pointTables: Record<string, string>): void {
     const differing = differingTables(replicatedFingerprints(this.s.db, this.modules), pointTables);
     if (!differing.length) return;
-    const tables = differing.slice(0, 5).join(', ');
     const ref = lastEventId ? this.s.db.get<{ seq: number }>('SELECT seq FROM events WHERE id = ?', lastEventId) : { seq: 0 };
     if (!ref) {
-      throw new PosError('VALIDATION', `Cet espace ne correspond pas à l’état initial du point (contenu différent : ${tables} ; dernier événement du point introuvable ici) : inscription refusée.`, { differingTables: differing });
+      // Message en mots (W4-2, equipe-3) : les tables restent dans les détails, pour l'assistance.
+      throw new PosError('VALIDATION', `Cet espace ne correspond pas à l’état initial du point : le dernier événement du point est introuvable ici (copie plus ancienne de cet espace, ou archive d’une autre copie) : inscription refusée. ${this.refusalGesture()}`, { differingTables: differing });
     }
     const after = this.s.db
       .all<{ action: string; entity_id: string; entity_kind: string }>('SELECT action, entity_id, entity_kind FROM events WHERE seq > ? ORDER BY seq', ref.seq)
@@ -2060,9 +2060,33 @@ export class SyncService {
       .filter((e) => !isStationHistory(e, new Set(stationDataOf(this.modules).eventKinds)));
     throw new PosError(
       'VALIDATION',
-      `${plural(after.length, 'écriture faite', 'écritures faites')} sur ce poste après l’état initial du point ${after.length > 1 ? 'ne sont pas' : 'n’est pas'} au point (comptes, rôles, projets ou autres données créés depuis le lancement du point) : inscription refusée pour ne pas les perdre. Dans « Point sur ce poste », arrêtez le point, choisissez « Oublier ce point », puis créez-le de nouveau avec un dossier neuf : il repartira de l’état actuel de l’espace. Sinon, rejoignez l’espace depuis l’état du point.`,
-      { writesAfterPointState: after.length, differingTables: differing },
+      `${plural(after.length, 'écriture faite', 'écritures faites')} sur ce poste après l’état initial du point ${after.length > 1 ? 'ne sont pas' : 'n’est pas'} au point (comptes, rôles, projets ou autres données créés depuis le lancement du point) : inscription refusée pour ne pas les perdre. ${this.refusalGesture()}`,
+      // Écritures nommées dans les détails (W4-2, equipe-4 ; levée M3-K-6) : action et élément touché, vingt au plus.
+      { writesAfterPointState: after.length, writes: after.slice(0, 20).map((e) => `${e.action} (${e.entity_kind} ${e.entity_id})`), differingTables: differing },
     );
+  }
+
+  /** Le point de ce poste existe-t-il ici (point lancé par « Point sur ce poste ») ? Table propre au poste du module d'hébergement. */
+  private pointIsOnThisStation(): boolean {
+    try {
+      return this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM hosting_local_point')!.n > 0;
+    } catch {
+      return false; // module d'hébergement absent : le point n'est pas sur ce poste
+    }
+  }
+
+  /**
+   * Geste proposé à une personne dont l'inscription est refusée (W4-2, equipe-1) : il dépend d'où est le point. Sur ce
+   * poste : l'oublier puis le recréer, et refaire l'adresse et les jetons (un point recréé reçoit une autre adresse et un
+   * autre jeton d'amorçage). Ailleurs (serveur du réseau, nuage, autre poste) : « Point sur ce poste » n'y peut rien ;
+   * la personne qui l'héberge refait l'état initial. Dans les deux cas, rejoindre l'espace depuis l'état du point reste dit.
+   */
+  private refusalGesture(): string {
+    const general = 'Sinon, rejoignez l’espace depuis l’état du point (les écritures de ce poste ne seront alors pas reprises).';
+    if (this.pointIsOnThisStation()) {
+      return `Dans « Point sur ce poste », arrêtez le point, choisissez « Oublier ce point », puis créez-le de nouveau avec un dossier neuf : il repartira de l’état actuel de l’espace. Ensuite, dans « Mise en place de l’équipe », enregistrez la nouvelle adresse et émettez de nouveau les jetons des comptes, avant d’inscrire ce poste. ${general}`;
+    }
+    return `Le point n’est pas sur ce poste : faites refaire l’état initial du point, à partir d’une sauvegarde actuelle de cet espace, par la personne qui héberge le point ; elle vous donnera la nouvelle adresse et un nouveau jeton. ${general}`;
   }
 
   /**

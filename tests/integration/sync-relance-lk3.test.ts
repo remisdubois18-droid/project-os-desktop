@@ -299,7 +299,8 @@ describe('concordance du poste d’origine (LK3-3, LK3-4)', () => {
     // W3-5 : le message est dit en mots (aucun nom de table ni de méthode), le geste à l'écran est nommé ; les tables restent dans les détails.
     const refus = await s.a.call('sync.register').catch((e: unknown) => e as { code: string; message: string; details?: { differingTables?: string[] } });
     expect(refus).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/1 écriture faite sur ce poste après l’état initial du point n’est pas au point/) });
-    expect((refus as { message: string }).message).toContain('Oublier ce point');
+    // W4-2 : le point de cet essai n'est pas lancé sur ce poste : le geste est « faire refaire l'état initial » (le geste « Oublier ce point » est couvert par w4-2-equipe-refus).
+    expect((refus as { message: string }).message).toContain('faites refaire l’état initial du point');
     expect((refus as { message: string }).message).not.toMatch(/items|[a-z]+_[a-z]+|\w+\.\w+_\w+/);
     expect((refus as { details?: { differingTables?: string[] } }).details?.differingTables).toEqual(expect.arrayContaining([expect.stringMatching(/items/)]));
     // Sortie conseillée : nouvelle archive, nouveau point.
