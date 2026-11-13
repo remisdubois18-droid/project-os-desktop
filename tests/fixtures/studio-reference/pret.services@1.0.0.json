@@ -75,7 +75,7 @@
           {
             "message": "Au moins un engagement de service est convenu.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -142,7 +142,7 @@
           {
             "message": "Au moins un changement est clos après revue.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -154,7 +154,7 @@
           {
             "message": "Au moins une mise en production a réussi.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
@@ -226,7 +226,7 @@
           {
             "message": "Le bilan du démarrage est validé.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
@@ -477,7 +477,7 @@
       {
         "message": "Au moins un engagement de service est convenu.",
         "ok": false,
-        "detail": "0 élément(s) pour 1 attendu(s).",
+        "detail": "0 élément pour 1 attendu.",
         "enDefaut": 0
       },
       {

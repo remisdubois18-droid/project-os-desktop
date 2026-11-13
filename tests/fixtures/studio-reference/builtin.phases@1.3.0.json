@@ -69,7 +69,7 @@
           {
             "message": "Au moins un livrable du cadrage est validé.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -318,7 +318,7 @@
       {
         "message": "Au moins un livrable du cadrage est validé.",
         "ok": false,
-        "detail": "0 élément(s) pour 1 attendu(s).",
+        "detail": "0 élément pour 1 attendu.",
         "enDefaut": 0
       },
       {
