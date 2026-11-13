@@ -210,7 +210,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await expect(r2).toContainText('dernier état « 10/10/2026 » ; Project OS « 12/10/2026 » ; fichier « 20/10/2026 »');
   // Statut inconnu « Suspendue » : ligne en erreur, correspondance de valeur choisie dans l'éditeur (C-J-7).
   await expect(page.locator('tr[data-row="ligne-4"]')).toHaveAttribute('data-status', 'error');
-  await expect(page.locator('tr[data-row="ligne-4"]')).toContainText('Statut inconnu(e) : « Suspendue »');
+  await expect(page.locator('tr[data-row="ligne-4"]')).toContainText('Statut : valeur inconnue « Suspendue »');
   await page.getByLabel('Correspondance de « Suspendue » (Statut)').selectOption('bloquee');
   await expect(page.locator('tr[data-row="ligne-4"]')).toHaveAttribute('data-status', 'create');
   await expect(page.getByLabel('Décision pour « Former les agents »')).toHaveValue('create');

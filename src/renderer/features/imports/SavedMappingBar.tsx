@@ -8,6 +8,7 @@ import type { ImportPreview, ImportSavedMapping, ImportSettings, ImportTarget } 
 import { appliedWarnings, applySavedMapping, entriesFromColumns, savedSourceSettings, settingsFromSaved } from '../../../core/imports/saved-mappings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
+import { plural } from '../../components/text';
 import { applyToolProfile, TOOL_PROFILES } from '../../../core/imports/profiles';
 
 export function SavedMappingBar({
@@ -179,7 +180,7 @@ export function ToolProfileBar({ preview, settings, busy, onApply }: { preview: 
     const valueMappings = { ...(settings.valueMappings ?? {}) };
     if (applied.valueMappings.state) valueMappings.state = { ...(valueMappings.state ?? {}), ...applied.valueMappings.state };
     setUnrecognized(applied.unrecognized);
-    setNotice(`Profil « ${profile.label} » appliqué : ${applied.mapping.filter(Boolean).length} colonne(s) reconnue(s) sur ${applied.mapping.length}.`);
+    setNotice(`Profil « ${profile.label} » appliqué : ${plural(applied.mapping.filter(Boolean).length, 'colonne reconnue', 'colonnes reconnues')} sur ${applied.mapping.length}.`);
     onApply({ ...settings, mapping: applied.mapping, ...(applied.mapping.includes('externalKey') ? { externalSource: applied.source } : {}), ...(Object.keys(valueMappings).length ? { valueMappings } : {}) });
   };
   return (
