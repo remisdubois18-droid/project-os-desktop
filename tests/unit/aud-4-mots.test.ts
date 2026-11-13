@@ -92,6 +92,15 @@ function straightApostrophes(dirs: string[]): string[] {
  * la clé voyage à part (`details.reason`, `code` de l’état), jamais dans la phrase lue par la personne. Seuls comptent les textes
  * entre guillemets (hors commentaires) ; les codes système d’un échec réseau (« injoignable (ECONNREFUSED) ») sont un diagnostic voulu.
  */
+const CLES_TOLEREES = [
+  // Demande AUD-4-D5 : messages d’erreurs levées, dont les clés sont attendues telles quelles par une cinquantaine d’assertions
+  // de `tests/unit/imports-odb.test.ts`, `imports-access.test.ts` et `documents-one.test.ts` (FIN-D) ; seule la phrase d’état
+  // montrée à l’écran d’import est corrigée (`aud-4-odb-message.test.ts`).
+  'src/core/imports/access.ts:19',
+  'src/core/imports/odb.ts:28',
+  'src/backend/modules/imports/access.ts:141',
+  'src/backend/modules/imports/odb.ts:32',
+];
 function technicalKeys(dirs: string[], withCode = false): string[] {
   const hits: string[] = [];
   for (const d of dirs) {
@@ -101,7 +110,7 @@ function technicalKeys(dirs: string[], withCode = false): string[] {
         if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
         for (const m of line.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`([^`\n]*)`/g)) {
           const text = m[1] ?? m[2] ?? m[3] ?? '';
-          if ((withCode ? /(?<=\s)\(\$\{code\}\)/ : /(?<=[\s.])\([A-Z][A-Z0-9]*_[A-Z0-9_]+\)/).test(text)) hits.push(`${file.slice(ROOT.length + 1)}:${i + 1} ${text.slice(0, 90)}`);
+          if ((withCode ? /(?<=\s)\(\$\{code\}\)/ : /(?<=[\s.])\([A-Z][A-Z0-9]*_[A-Z0-9_]+\)/).test(text)) if (!CLES_TOLEREES.includes(`${file.slice(ROOT.length + 1)}:${i + 1}`)) hits.push(`${file.slice(ROOT.length + 1)}:${i + 1} ${text.slice(0, 90)}`);
         }
       });
     }
