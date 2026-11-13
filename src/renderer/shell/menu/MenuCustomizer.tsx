@@ -13,7 +13,7 @@ import { FIXED_BOTTOM, OTHER_GROUP } from '../../../core/ui/templates';
 import { call } from '../../api/client';
 import { callIfAllowed } from '../../components/permissions';
 import { useToast } from '../../components/toast';
-import { focusField } from '../../components/leave-guard';
+import { focusField, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { canPublishTeamTemplate, type Preferences } from './usePreferences';
 
@@ -52,6 +52,8 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
   const [busy, setBusy] = useState(false);
   /** Groupe sans nom que la personne a tenté d'enregistrer : l'erreur reste à côté du champ jusqu'à ce qu'il soit nommé. */
   const [unnamed, setUnnamed] = useState<string | null>(null);
+  // Fermeture de la fenêtre : la saisie non enregistrée est déclarée aux gardes communes (V2-6, D-9 d'AUD-8).
+  useDirtyGuard(() => signatureOf(draft) !== initial);
   const label = (key: string) => available.find((e) => e.key === key)?.label ?? key;
 
   useEffect(() => {
