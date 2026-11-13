@@ -1,0 +1,34 @@
+# AUD-7-SYNC-ENREGISTREMENTS — audit avant diffusion : synchronisation et enregistrements
+
+- **Branche** : `claude/aud-7-sync-enregistrements` (depuis `e496d375`, tête de FIN-A non encore intégrée : tête d’intégration `43fbdd8e` plus FIN-A). **Décision** : D-216 (audit avant diffusion). Aucun UC neuf : UC-42 et les UC de synchronisation et d’enregistrements déjà livrés.
+- **État** : actif (Étape 0 faite le 2026-11-13).
+
+## Périmètre (fichiers que ce lot peut corriger)
+
+`src/backend/modules/sync/**`, `src/backend/sync-server/**`, `src/core/sync/**`, `src/renderer/features/sync/**`, `src/renderer/features/connectors/SyncPanel.tsx`, `src/backend/modules/recordings/**`, `src/core/recordings/**`, `src/renderer/features/recordings/**`, leurs essais (dont `tests/**/fin-a-*`, `tests/integration/sync-k14-contrat.test.ts` : renforcés, jamais affaiblis), essais neufs `tests/**/aud-7-*`.
+
+Hors périmètre (une Demande, jamais un correctif) : autres domaines AUD (AUD-1 à AUD-6, AUD-8), `src/core/contracts/**` (sauf ajout indispensable annoncé), grille des droits, équipe complète (SD), connecteurs par familles (CF), méthodes fournies figées, migrations (sauf indispensable).
+
+## Parcours à éprouver
+
+Espace d’équipe et point (inscription, cycle, départ, changement de point, certificat, dossier de récupération, conflits, divergences reçues) ; fichiers joints par empreinte entre deux postes ; même compte sur un second poste ; compte en lecture ; enregistrement d’une réunion (avis, accord, mesure, arrêt, conservation, purge) ; transcription (moteur simulé) ; partage d’un enregistrement (publication, réception, retrait d’accord, purge).
+
+## Angles (D-216)
+
+1. Lecture du code des parcours et de leurs cas limites (vide, très long, accents, doublons, suppression puis annulation, projet clos ou archivé, lecture seule, coffre verrouillé, espace rouvert, relance).
+2. Essais existants du domaine : trous prouvés par mutation.
+3. Parcours à l’écran en e2e (Electron réel).
+4. Mots à l’écran (anglais, clé technique, « Phase », « (s) », « dérogation », apostrophe droite), erreurs muettes, refus faits à l’écran mais pas au serveur, données perdues.
+Arrêt : deux passes de recherche de suite sans trouvaille neuve.
+
+## Étape 1 — constats de la revue adverse d’ORCH sur FIN-A
+
+1 `flagConsentWithdrawn` resté en file ; 2 « Fichiers » : refusé compté deux fois, modèle refusé mal dit ; 3 `last_files` jamais effacé au départ ou changement de point, phrase « depuis l’ouverture » inexacte ; 4 D-3 `statusLabel` ; 5 essais de FIN-A qui restent verts code cassé ; 6 élément `recordingShares.purge` enfilé : effet et anomalie éventuelle.
+
+## Journal
+
+(un défaut par ligne : preuve, essai, commit, mutation)
+
+## Demandes
+
+(aucune pour l’instant)
