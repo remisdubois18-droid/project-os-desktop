@@ -11,6 +11,7 @@ import { useToast } from '../../components/toast';
 import { journalActionText } from '../projects/action-labels';
 import './history.css';
 import { plural } from '../../components/text';
+import { changeLabel, changeValue, type JournalMethod } from './journal-labels';
 
 const PAGE_SIZE = 25;
 
@@ -77,21 +78,6 @@ export const KIND_LABELS: Record<string, string> = {
   mail_account: 'Compte de messagerie',
 };
 
-function fieldLabel(field: string): string {
-  if (field === 'title') return 'Titre';
-  if (field === 'state') return 'État';
-  if (field === 'name') return 'Nom';
-  if (field === 'id') return 'Identifiant';
-  return field.replace(/^fields\./, '');
-}
-
-function show(v: unknown): string {
-  if (v === null || v === undefined || v === '') return '(vide)';
-  if (Array.isArray(v)) return v.join(', ');
-  if (typeof v === 'object') return JSON.stringify(v);
-  return String(v);
-}
-
 /** Date locale AAAA-MM-JJ → borne ISO (début du jour local ; `end` = début du jour suivant). */
 function dayBound(day: string, end: boolean): string | undefined {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
@@ -135,6 +121,8 @@ export function JournalPage() {
   const facets = useQuery(() => call('backup.auditFacets'), []);
   const integrity = useQuery(() => call('backup.auditIntegrity'), []);
   const page = useQuery(() => call('backup.auditQuery', { ...params, limit: PAGE_SIZE, offset }), [params, offset]);
+  // Méthode de chaque projet (détail libellé comme l'historique du projet) : relue avec la liste des projets.
+  const methods = useQuery(() => loadProjectMethods(), []);
 
   const set = (patch: Partial<Filters>) => {
     setFilters((f) => ({ ...f, ...patch }));
@@ -319,7 +307,7 @@ export function JournalPage() {
                   {open.has(ev.id) && (
                     <tr id={`detail-${ev.id}`} className="history-audit-detail">
                       <td colSpan={7}>
-                        <EventDetail ev={ev} />
+                        <EventDetail ev={ev} method={ev.projectId ? (methods.data?.get(ev.projectId) ?? null) : null} />
                       </td>
                     </tr>
                   )}
@@ -346,7 +334,28 @@ export function JournalPage() {
   );
 }
 
-function EventDetail({ ev }: { ev: AuditEvent }) {
+/** Méthode épinglée de chaque projet de l'espace (corbeille comprise), par identifiant de projet. */
+async function loadProjectMethods(): Promise<Map<string, JournalMethod>> {
+  const projects = await call('projects.list', { deleted: 'include' });
+  const records = new Map<string, Awaited<ReturnType<typeof call<'methods.get'>>>>();
+  await Promise.all(
+    [...new Set(projects.map((p) => `${p.methodKey}\u0000${p.methodVersion}`))].map(async (k) => {
+      const [key, version] = k.split('\u0000') as [string, string];
+      try {
+        records.set(k, await call('methods.get', { key, version }));
+      } catch {
+        /* méthode retirée : libellés génériques */
+      }
+    }),
+  );
+  const names = new Map([...records.values()].map((m) => [m.key, m.name] as const));
+  return new Map(projects.flatMap((p) => {
+    const m = records.get(`${p.methodKey}\u0000${p.methodVersion}`);
+    return m ? [[p.id, { definition: m.definition, names }] as const] : [];
+  }));
+}
+
+function EventDetail({ ev, method }: { ev: AuditEvent; method: JournalMethod | null }) {
   const data = ev.data && typeof ev.data === 'object' && Object.keys(ev.data).length > 0 ? ev.data : null;
   return (
     <div className="history-audit-detail-body">
@@ -363,9 +372,9 @@ function EventDetail({ ev }: { ev: AuditEvent }) {
           <tbody>
             {ev.changes.map((c, i) => (
               <tr key={i}>
-                <td>{fieldLabel(c.field)}</td>
-                <td>{show(c.before)}</td>
-                <td>{show(c.after)}</td>
+                <td>{changeLabel(ev, c.field, method)}</td>
+                <td>{changeValue(ev, c.field, c.before, method)}</td>
+                <td>{changeValue(ev, c.field, c.after, method)}</td>
               </tr>
             ))}
           </tbody>
