@@ -40,11 +40,17 @@ export function toDraft(layout: MenuLayout, available: AvailableEntry[]): Draft 
 /** Empreinte d'un brouillon : sert à savoir s'il y a une saisie non enregistrée (l'ordre des retraits ne compte pas). */
 const signatureOf = (d: Draft): string => JSON.stringify({ groups: d.groups, hidden: [...d.hidden].sort(), landing: d.landing });
 
-/** Disposition à enregistrer depuis le brouillon. */
+/**
+ * Disposition à enregistrer depuis le brouillon. Une rubrique que l'application ne connaît pas (extension retirée) reste dans
+ * son groupe, après les autres (`layout.ts` : une clé inconnue est acceptée et conservée) ; un groupe retiré l'emporte avec lui.
+ */
 export function layoutFromDraft(menu: MenuLayout, d: Draft, available: AvailableEntry[]): MenuLayout {
+  const keys = new Set(available.map((e) => e.key));
+  const fixed = new Set<string>(FIXED_BOTTOM);
+  const unknown = (key: string) => menu.groups.find((g) => g.key === key)?.entries.filter((k) => !keys.has(k) && !fixed.has(k)) ?? [];
   return {
     ...menu,
-    groups: d.groups.filter((g) => g.entries.length > 0 || g.key !== OTHER_GROUP.key),
+    groups: d.groups.filter((g) => g.entries.length > 0 || g.key !== OTHER_GROUP.key).map((g) => ({ ...g, entries: [...g.entries, ...unknown(g.key).filter((k) => !g.entries.includes(k))] })),
     hidden: [...d.hidden],
     landing: d.landing,
     known: available.map((e) => e.key),
