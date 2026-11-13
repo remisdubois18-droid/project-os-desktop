@@ -23,7 +23,7 @@ describe('V2-4 : refus « en cours » d’un don et d’un retour', () => {
     ).then(() => null, (e: unknown) => e);
     expect(PosError.is(erreur)).toBe(true);
     expect((erreur as PosError).code).toBe('CONFLICT');
-    expect((erreur as PosError).message).toMatch(/^Ce projet est déjà en cours d’être donné ou l’opération a été interrompue : rien n’a été remplacé\./);
+    expect((erreur as PosError).message).toMatch(/^Ce projet est déjà en train d’être donné ou l’opération a été interrompue : rien n’a été remplacé\./);
     expect((erreur as PosError).message).not.toContain('enregistrement');
   });
 
@@ -37,7 +37,7 @@ describe('V2-4 : refus « en cours » d’un don et d’un retour', () => {
       { beforeWrite: plantTemp },
     ).then(() => null, (e: unknown) => e);
     expect(PosError.is(erreur)).toBe(true);
-    expect((erreur as PosError).message).toMatch(/^Ce projet est déjà en cours d’être rendu ou l’opération a été interrompue : rien n’a été remplacé\./);
+    expect((erreur as PosError).message).toMatch(/^Ce projet est déjà en train d’être rendu ou l’opération a été interrompue : rien n’a été remplacé\./);
     expect((erreur as PosError).message).not.toContain('enregistrement');
   });
 });
