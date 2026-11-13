@@ -1,0 +1,62 @@
+/**
+ * Confirmation dans l'application (W4-4, D-222) : remplace la boîte native `window.confirm` (titre, boutons et langue du
+ * système, ni le style ni les mots du produit). Une seule fenêtre : titre, phrase, deux boutons en français nommés par le
+ * geste (« Annuler la migration » / « Garder »). Échap, la croix et le fond refusent ; le focus est sur le bouton sûr et
+ * revient au déclencheur à la fermeture (`Modal`). Le bouton du geste a le style « danger » quand le geste détruit quelque chose.
+ */
+import { createRoot } from 'react-dom/client';
+import { Button, Modal } from './ui';
+
+export interface ConfirmRequest {
+  /** Titre de la fenêtre, en une question courte (« Annuler la migration ? »). */
+  title: string;
+  /** La phrase de la confirmation (inchangée par rapport à la boîte native). */
+  message: string;
+  /** Bouton du geste, nommé par le geste (« Annuler la migration »). */
+  confirmLabel: string;
+  /** Bouton qui ne fait rien (« Garder »). */
+  cancelLabel: string;
+  /** Style « danger » pour le bouton du geste ; vrai par défaut. */
+  danger?: boolean;
+}
+
+/** Fenêtre de confirmation (présentation seule) : `onCancel` pour Échap, la croix, le fond et le bouton sûr. */
+export function ConfirmDialog({ request, onConfirm, onCancel }: { request: ConfirmRequest; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Modal
+      title={request.title}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant={request.danger === false ? 'primary' : 'danger'} onClick={onConfirm}>
+            {request.confirmLabel}
+          </Button>
+          <Button onClick={onCancel} data-autofocus>
+            {request.cancelLabel}
+          </Button>
+        </>
+      }
+    >
+      <p style={{ whiteSpace: 'pre-line' }}>{request.message}</p>
+    </Modal>
+  );
+}
+
+/**
+ * Pose la fenêtre et rend la réponse : `true` seulement si la personne a cliqué le bouton du geste. Rien n'est fait avant :
+ * l'appelant attend (`if (!(await askConfirm(...))) return;`). Montée à part dans la page (aucun hôte à déclarer dans l'écran).
+ */
+export function askConfirm(request: ConfirmRequest): Promise<boolean> {
+  return new Promise((resolve) => {
+    const host = document.createElement('div');
+    host.setAttribute('data-confirm-host', '');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const done = (answer: boolean) => {
+      root.unmount();
+      host.remove();
+      resolve(answer);
+    };
+    root.render(<ConfirmDialog request={request} onConfirm={() => done(true)} onCancel={() => done(false)} />);
+  });
+}

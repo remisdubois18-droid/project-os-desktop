@@ -11,6 +11,7 @@ import { Button } from '../../components/ui';
 import { ConditionsEditor } from './ConditionsEditor';
 import { CATEGORY_LABELS } from './labels';
 import { fid } from './paths';
+import { askConfirm } from '../../components/confirm-dialog';
 
 /** Conditions sur les objets liés à l'objet qui change d'état (UC-10, fiche SCR-A1) : une carte par condition. */
 export function LinkedConditionsEditor({
@@ -613,10 +614,11 @@ export function WorkflowsEditor({
             variant="danger"
             onClick={() => {
               const w = def.workflows[index]!;
-              if (window.confirm(`Retirer les statuts « ${w.label} » ? Les types qui les utilisent n’auront plus de statut.`)) {
+              void askConfirm({ title: 'Retirer ces statuts ?', message: `Retirer les statuts « ${w.label} » ? Les types qui les utilisent n’auront plus de statut.`, confirmLabel: 'Retirer ces statuts', cancelLabel: 'Garder ces statuts' }).then((yes) => {
+                if (!yes) return;
                 onChange(removeWorkflow(def, w.key));
                 onSelect(Math.max(0, index - 1));
-              }
+              });
             }}
           >
             Retirer ces statuts
