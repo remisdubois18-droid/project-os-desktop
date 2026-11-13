@@ -73,10 +73,12 @@ export interface AuditFilters {
 }
 
 /**
- * Genres de lien issus d'une réunion, en français pour le Journal (W3-3) : jamais la clé technique. Les autres genres
- * (`relates`, `depends_on`, genres de module) gardent leur clé : `audit.test.ts` la fige ; voir la Demande W3-3-D2.
+ * Genres de lien en français pour le Journal et son export (W3-3, W3-4) : jamais la clé technique ; un genre de module
+ * inconnu se lit « lien ».
  */
-const MEETING_LINK_KIND_LABELS: Record<string, string> = {
+const LINK_KIND_LABELS: Record<string, string> = {
+  relates: 'lien',
+  depends_on: 'dépendance',
   produced_by: 'issu de la réunion',
   decided_in: 'décision prise en réunion',
 };
@@ -205,7 +207,9 @@ export class AuditService {
     // Libellés des éléments référencés indirectement (liens, propositions).
     const linkItemIds = new Set<string>();
     const proposalIds: string[] = [];
+    const documentIds = new Set<string>();
     for (const r of rows) {
+      if (r.entity_kind === 'document') documentIds.add(r.entity_id);
       if (r.entity_kind === 'link') {
         const d = parseJson<{ fromId?: string; toId?: string }>(r.data, {});
         if (d.fromId) linkItemIds.add(d.fromId);
@@ -223,6 +227,12 @@ export class AuditService {
       if (missing.length > 0) {
         for (const x of this.db.all<{ item_id: string; ref: string }>(`SELECT item_id, ref FROM link_ends WHERE item_id IN (${missing.map(() => '?').join(', ')})`, ...missing)) refs.set(x.item_id, x.ref);
       }
+    }
+    // Documents (W3-4) : nommés par la référence et le titre de leur élément, jamais par leur identifiant.
+    const documents = new Map<string, { ref: string; title: string }>();
+    if (documentIds.size > 0) {
+      const ids = [...documentIds];
+      for (const x of this.db.all<{ id: string; ref: string; title: string }>(`SELECT id, ref, title FROM items WHERE id IN (${ids.map(() => '?').join(', ')})`, ...ids)) documents.set(x.id, { ref: x.ref, title: x.title });
     }
     const proposals = new Map<string, string>();
     if (proposalIds.length > 0) {
@@ -250,7 +260,7 @@ export class AuditService {
         case 'link': {
           const from = typeof d.fromId === 'string' ? (refs.get(d.fromId) ?? '?') : '?';
           const to = typeof d.toId === 'string' ? (refs.get(d.toId) ?? '?') : '?';
-          const kind = typeof d.kind === 'string' ? (MEETING_LINK_KIND_LABELS[d.kind] ?? d.kind) : undefined;
+          const kind = typeof d.kind === 'string' ? (LINK_KIND_LABELS[d.kind] ?? 'lien') : undefined;
           subject = `${from} → ${to}${kind ? ` (${kind})` : ''}`;
           break;
         }
@@ -259,6 +269,18 @@ export class AuditService {
           const ref = typeof d.ref === 'string' ? d.ref : null;
           const title = typeof d.title === 'string' ? d.title : null;
           subject = ref ? `${ref}${title ? ` « ${title} »` : ''}` : typeof d.summary === 'string' && d.summary.trim() ? d.summary : r.entity_id;
+          break;
+        }
+        case 'document': {
+          const doc = documents.get(r.entity_id);
+          subject = doc ? `${doc.ref} « ${doc.title} »` : typeof d.ref === 'string' ? d.ref : 'un document';
+          break;
+        }
+        case 'method': {
+          // L'identifiant d'une méthode est `clé@version` : la personne lit le nom de la méthode et sa version.
+          const at = r.entity_id.lastIndexOf('@');
+          const named = at > 0 ? this.db.get<{ name: string }>('SELECT name FROM method_versions WHERE method_key = ? AND version = ?', r.entity_id.slice(0, at), r.entity_id.slice(at + 1)) : undefined;
+          subject = named ? `${named.name} (version ${r.entity_id.slice(at + 1)})` : 'une méthode';
           break;
         }
         case 'proposal': {
