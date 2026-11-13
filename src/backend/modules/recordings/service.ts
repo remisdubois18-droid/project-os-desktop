@@ -42,6 +42,7 @@ import {
   type TranscriptSummary,
 } from '../../../core/contracts/api/recordings';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
+import { plural } from '../../../core/domain/text';
 import { newId, UUID_PATTERN } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
 import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
@@ -310,7 +311,7 @@ export class RecordingService {
         'rule_set',
         p.days === null
           ? `Conservation — ${RETENTION_LABELS[p.kind]} : aucune règle (rien n’est supprimé)`
-          : `Conservation — ${RETENTION_LABELS[p.kind]} : ${p.days} jour(s) — justification : « ${p.justification!.trim()} »`,
+          : `Conservation — ${RETENTION_LABELS[p.kind]} : ${plural(p.days, 'jour', 'jours')} — justification : « ${p.justification!.trim()} »`,
         { days: p.days },
       );
     });
@@ -360,7 +361,7 @@ export class RecordingService {
           RECORDING_RETENTION_ENTITY,
           p.kind,
           'auto_enabled',
-          `Conservation — ${RETENTION_LABELS[p.kind]} : application automatique activée (règle de ${rule.days} jour(s), à chaque ouverture de l’espace ; aperçu vu : ${preview.candidates.length} élément(s))`,
+          `Conservation — ${RETENTION_LABELS[p.kind]} : application automatique activée (règle de ${plural(rule.days ?? 0, 'jour', 'jours')}, à chaque ouverture de l’espace ; aperçu vu : ${plural(preview.candidates.length, 'élément', 'éléments')})`,
           { days: rule.days, previewed: preview.candidates.length },
         );
       });
@@ -429,11 +430,11 @@ export class RecordingService {
       );
       if (kind === 'audio') {
         this.record(null, RECORDING_RETENTION_ENTITY, id, 'purge_requested',
-          `Conservation audio : ${preview.candidates.length} retrait(s) demandé(s) ; suppression physique à vérifier`,
+          `Conservation audio : ${plural(preview.candidates.length, 'retrait demandé', 'retraits demandés')} ; suppression physique à vérifier`,
           { kind, requested: preview.candidates.length, automatic });
       } else {
         this.record(null, RECORDING_RETENTION_ENTITY, id, automatic ? 'applied_auto' : 'applied',
-          `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[kind]} : ${preview.candidates.length} élément(s) supprimé(s) (règle de ${days} jour(s)) ; les sauvegardes déjà faites ne sont pas modifiées`,
+          `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[kind]} : ${plural(preview.candidates.length, 'élément supprimé', 'éléments supprimés')} (règle de ${plural(days, 'jour', 'jours')}) ; les sauvegardes déjà faites ne sont pas modifiées`,
           { kind, deleted: preview.candidates.length, automatic });
         if (automatic) this.putRule(kind, { ...this.rule(kind), lastAutoRun: { at: now, deleted: preview.candidates.length } });
       }
@@ -446,7 +447,7 @@ export class RecordingService {
     const deleted = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_audio_purges WHERE run_id = ? AND completed_at IS NOT NULL', id)!.n);
     this.s.tx(() => {
       this.record(null, RECORDING_RETENTION_ENTITY, id, automatic ? 'applied_auto' : 'applied',
-        `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[kind]} : ${deleted} élément(s) supprimé(s) (règle de ${days} jour(s))${pending ? ` ; ${pending} suppression(s) physique(s) encore en attente sur ce poste` : ''} ; les sauvegardes déjà faites ne sont pas modifiées`,
+        `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[kind]} : ${plural(deleted, 'élément supprimé', 'éléments supprimés')} (règle de ${plural(days, 'jour', 'jours')})${pending ? ` ; ${plural(pending, 'suppression physique encore en attente', 'suppressions physiques encore en attente')} sur ce poste` : ''} ; les sauvegardes déjà faites ne sont pas modifiées`,
         { kind, deleted, pending, automatic });
       if (automatic) this.putRule(kind, { ...this.rule(kind), lastAutoRun: { at: now, deleted } });
     });
@@ -1039,7 +1040,8 @@ export class RecordingService {
         this.s.actor.name,
       );
       const verb = p.decision === 'granted' ? 'accordé' : p.decision === 'refused' ? 'refusé' : 'retiré (l’audio déjà importé est conservé ; sa suppression suit la règle de conservation)';
-      if (p.decision === 'withdrawn') enqueueConsentWithdrawn(this.s, m.id);
+      // « Refusé » après un accord en vigueur lève l'accord comme « retiré » (AUD-7.9) : les partages actifs sont marqués aussi.
+      if (p.decision !== 'granted') enqueueConsentWithdrawn(this.s, m.id);
       this.record(m.projectId, RECORDING_CONSENT_ENTITY, id, `recording_${p.decision}`, `Enregistrement de la réunion « ${m.title} » ${verb}${p.participantsInformed ? ' — participants informés' : ''}`, { meetingId: m.id });
     });
     if (p.decision !== 'granted') await this.endCapturesOf(m.id, p.decision);
@@ -1532,7 +1534,7 @@ export class RecordingService {
     const consentAtStart = this.currentRecordingConsent(t.meeting_id)!;
     const previous = this.toTranscriptSummary(t).extractions;
     if (previous.length && p.confirmRepeat !== true) {
-      throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${x.proposals} proposition(s)`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
+      throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${plural(x.proposals, 'proposition', 'propositions')}`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
     }
     // Mode équipe (EC-54) : cet appel n'est pas capté — les propositions n'y sont pas créées mais présentées
     // (brouillons propres au poste), puis publiées par l'appel capté `recordingShares.publishProposals`.
@@ -1561,8 +1563,8 @@ export class RecordingService {
           t.id,
           'actions_extracted',
           drafted
-            ? `Actions extraites de la transcription v${t.version} : ${result.drafts.length} proposition(s) à publier dans l’équipe${previous.length ? ' (extraction répétée, confirmée)' : ''}`
-            : `Actions extraites de la transcription v${t.version} : ${result.run.proposalIds.length} proposition(s) à valider${previous.length ? ' (extraction répétée, confirmée)' : ''}`,
+            ? `Actions extraites de la transcription v${t.version} : ${plural(result.drafts.length, 'proposition', 'propositions')} à publier dans l’équipe${previous.length ? ' (extraction répétée, confirmée)' : ''}`
+            : `Actions extraites de la transcription v${t.version} : ${plural(result.run.proposalIds.length, 'proposition', 'propositions')} à valider${previous.length ? ' (extraction répétée, confirmée)' : ''}`,
           { runId: result.run.id },
         );
       });

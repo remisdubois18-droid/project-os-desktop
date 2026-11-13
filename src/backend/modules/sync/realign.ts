@@ -97,6 +97,7 @@ import {
 import { checkTableScopes, linkEndStatus, narrowDirName, objectFileDirsOf, rowScopesOf, rowVerdict, scopedLookup, scopedTables, type ObjectFileDir, type ScopeView, type ViaCache } from './scopes';
 import { opFileRefsOf, RecoveryPlanner, runRecoveryCopy, type RecoveryCounts } from './recovery';
 import type { FileRef } from '../../../core/contracts/capture';
+import { plural } from '../../../core/domain/text';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const SHA256_NAME = /^[0-9a-f]{64}$/;
@@ -749,14 +750,14 @@ function planAutoBackups(oldDirectory: string, prepDirectory: string, report: Re
 
 /** Contenus du magasin non reportés, pour la trace et le bilan (T1b) ; `report.contentsDropped` > 0. */
 function contentsDroppedText(report: RealignReport): string {
-  return `${report.contentsDropped} contenu(s) du magasin non reporté(s) (projet retiré de votre portée, ou portée non prouvée)`;
+  return `${plural(report.contentsDropped, 'contenu du magasin non reporté', 'contenus du magasin non reportés')} (projet retiré de votre portée, ou portée non prouvée)`;
 }
 
 /** Travail non retenu gardé au dossier de récupération (T1c, D-SD-9 A), pour la trace et le bilan ; `report.recovered` > 0. */
 function recoveredText(report: RealignReport): string {
   const k = report.recoveredByKind;
-  const why = [k.contents + k.operation ? 'accès au projet retiré ou écriture non acceptée' : '', k.refusedValue ? `${k.refusedValue} valeur(s) du point rétablie(s)` : ''].filter(Boolean).join(' ; ');
-  return `${report.recovered} élément(s) de votre travail non retenu, gardé(s) dans le dossier de récupération (${why})`;
+  const why = [k.contents + k.operation ? 'accès au projet retiré ou écriture non acceptée' : '', k.refusedValue ? `${plural(k.refusedValue, 'valeur du point rétablie', 'valeurs du point rétablies')}` : ''].filter(Boolean).join(' ; ');
+  return `${plural(report.recovered, 'élément de votre travail non retenu, gardé', 'éléments de votre travail non retenus, gardés')} dans le dossier de récupération (${why})`;
 }
 
 /** Écriture de ce poste non acceptée par le point qui désigne un contenu du magasin (T1b, T1c). */
@@ -771,7 +772,7 @@ interface UnacceptedRef {
 
 /** Sauvegardes automatiques du poste gardées, pour la trace et le bilan (R-14) ; `report.autoBackupsCarried` > 0. */
 function autoBackupsText(report: RealignReport): string {
-  return `${report.autoBackupsCarried} élément(s) des sauvegardes automatiques du poste gardé(s)`;
+  return `${plural(report.autoBackupsCarried, 'élément des sauvegardes automatiques du poste gardé', 'éléments des sauvegardes automatiques du poste gardés')}`;
 }
 
 /**
@@ -780,8 +781,8 @@ function autoBackupsText(report: RealignReport): string {
  */
 function lossesTexts(report: RealignReport): string[] {
   const out: string[] = [];
-  if (report.localWritesLost) out.push(`${report.localWritesLost} écriture(s) de ce poste jamais acceptée(s) par le point dont l’effet n’est plus dans la copie (document ou import fait sur ce poste, par exemple), gardée(s) au journal`);
-  if (report.unservedFilesLost) out.push(`${report.unservedFilesLost} fichier(s) de ce poste hors des emplacements déclarés de « files » absent(s) de l’état du point, non reporté(s) (extension installée sur ce poste, fichier déposé à la main…)`);
+  if (report.localWritesLost) out.push(`${plural(report.localWritesLost, 'écriture de ce poste jamais acceptée', 'écritures de ce poste jamais acceptées')} par le point dont l’effet n’est plus dans la copie (document ou import fait sur ce poste, par exemple), ${report.localWritesLost > 1 ? 'gardées' : 'gardée'} au journal`);
+  if (report.unservedFilesLost) out.push(`${plural(report.unservedFilesLost, 'fichier de ce poste hors des emplacements déclarés de « files » absent de l’état du point, non reporté', 'fichiers de ce poste hors des emplacements déclarés de « files » absents de l’état du point, non reportés')} (extension installée sur ce poste, fichier déposé à la main…)`);
   return out;
 }
 
@@ -1201,7 +1202,7 @@ export function reportStationData(opts: {
             .map((t) => ` ; ${t}`)
             .join('');
           const data = {
-            summary: `Copie réalignée sur la portée du compte (état du point n°${seq}) : ${report.removedProjects.length} projet(s) retiré(s), ${report.addedProjects.length} ajouté(s) ; ${report.stationEvents.count} ligne(s) d’historique du poste reportée(s) ; ${report.ops.outOfScope} écriture(s) hors de votre portée gardée(s) au journal${contentsText}${backupsText}${lossText}.`,
+            summary: `Copie réalignée sur la portée du compte (état du point n°${seq}) : ${plural(report.removedProjects.length, 'projet retiré', 'projets retirés')}, ${plural(report.addedProjects.length, 'ajouté', 'ajoutés')} ; ${plural(report.stationEvents.count, 'ligne d’historique du poste reportée', 'lignes d’historique du poste reportées')} ; ${plural(report.ops.outOfScope, 'écriture hors de votre portée gardée', 'écritures hors de votre portée gardées')} au journal${contentsText}${backupsText}${lossText}.`,
             seq,
             accountId,
             kept: report.keptProjects,
@@ -1564,15 +1565,15 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
 }
 
 function realignMessage(report: RealignReport, reapply: { applied: number; atReturn: number; present: number }, measure?: { durationMs: number; archiveBytes: number; preparedBytes: number }): string {
-  const parts = [`réalignement effectué : copie remise à l’état du point n°${report.seq} (${report.removedProjects.length} projet(s) retiré(s), ${report.addedProjects.length} ajouté(s))`];
-  if (reapply.applied || reapply.present) parts.push(`${reapply.applied + reapply.present} écriture(s) en attente réappliquée(s)`);
+  const parts = [`réalignement effectué : copie remise à l’état du point n°${report.seq} (${plural(report.removedProjects.length, 'projet retiré', 'projets retirés')}, ${plural(report.addedProjects.length, 'ajouté', 'ajoutés')})`];
+  if (reapply.applied || reapply.present) parts.push(plural(reapply.applied + reapply.present, 'écriture en attente réappliquée', 'écritures en attente réappliquées'));
   if (reapply.atReturn) parts.push(`${reapply.atReturn} en attente de son retour du point`);
-  if (report.ops.outOfScope) parts.push(`${report.ops.outOfScope} écriture(s) hors de votre portée gardée(s) au journal (jamais envoyées)`);
-  if (report.stationEvents.count) parts.push(`${report.stationEvents.count} ligne(s) d’historique propre au poste reportée(s)`);
-  if (report.conflictsDropped || report.divergencesDropped) parts.push(`${report.conflictsDropped + report.divergencesDropped} conflit(s)/divergence(s) de projet perdu retiré(s)`);
-  if (report.contentCopiesDropped) parts.push(`${report.contentCopiesDropped} copie(s) de contenus partagés retirée(s) (partage disparu)`);
-  if (report.stationFiles.dropped) parts.push(`${report.stationFiles.dropped} dossier(s)/fichier(s) de projet perdu non reporté(s)`);
-  if (report.servedFilesDropped) parts.push(`${report.servedFilesDropped} dossier(s)/fichier(s) hors de votre portée ou propre(s) à un autre poste retiré(s) de l’état reçu du point`);
+  if (report.ops.outOfScope) parts.push(`${plural(report.ops.outOfScope, 'écriture hors de votre portée gardée', 'écritures hors de votre portée gardées')} au journal (jamais envoyées)`);
+  if (report.stationEvents.count) parts.push(plural(report.stationEvents.count, 'ligne d’historique propre au poste reportée', 'lignes d’historique propre au poste reportées'));
+  if (report.conflictsDropped || report.divergencesDropped) parts.push(plural(report.conflictsDropped + report.divergencesDropped, 'conflit ou divergence de projet perdu retiré', 'conflits ou divergences de projet perdu retirés'));
+  if (report.contentCopiesDropped) parts.push(`${plural(report.contentCopiesDropped, 'copie de contenus partagés retirée', 'copies de contenus partagés retirées')} (partage disparu)`);
+  if (report.stationFiles.dropped) parts.push(plural(report.stationFiles.dropped, 'dossier ou fichier de projet perdu non reporté', 'dossiers ou fichiers de projet perdu non reportés'));
+  if (report.servedFilesDropped) parts.push(`${plural(report.servedFilesDropped, 'dossier ou fichier hors de votre portée ou propre à un autre poste retiré', 'dossiers ou fichiers hors de votre portée ou propres à un autre poste retirés')} de l’état reçu du point`);
   if (report.contentsDropped) parts.push(contentsDroppedText(report));
   if (report.recovered) parts.push(recoveredText(report));
   if (report.autoBackupsCarried) parts.push(autoBackupsText(report));

@@ -174,7 +174,7 @@ describe('A2 — équipe (R-ANCIEN) : constats', () => {
     const rb1 = await t.b.call('sync.syncNow');
     constat('(b) poste ancien, projects.create avec methodVersion 1.6.0 : résultat de la synchronisation de B', rb1);
     expect(rb1).toMatchObject({ ok: true, received: 0, receivedFailed: 1 });
-    expect(rb1.message).toContain('1 reçue(s) non appliquée(s) ici');
+    expect(rb1.message).toContain('1 reçue non appliquée ici');
     constat('(b) état de la synchronisation de B', await t.b.call('sync.status'));
     expect(versionOf(t.b, 'Avec version')).toBeUndefined();
     // La synchronisation ne s'arrête pas : une opération suivante arrive.
