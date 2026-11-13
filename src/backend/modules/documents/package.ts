@@ -12,6 +12,7 @@ import { depthError, sizeError } from '../../../core/documents/active-content';
 import { attr, depthExceeds, depthMessage, elements, parseXml, rawElementsExceed, rawNodeCount, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { writeFileAtomic } from '../../util/files';
 import { ZipReader, ZipWriter } from '../../util/zip';
+import { plural } from '../../../core/domain/text';
 
 /**
  * Capacité des outils de lecture du module (paquets ZIP ou XML, lecteurs en lecture seule, ODF à plat, RTF, lecture des
@@ -479,6 +480,6 @@ export function packageRemarks(activeContent: string[], identifying: string[], i
         : `Métadonnées identifiantes présentes (${identifying.join(' ; ')}) : faites une copie qui les retire si le modèle doit rester sans appartenance ; ce retrait ne modifie pas le contenu visible (texte, noms, logos, images), qui reste à relire.`,
     });
   }
-  if (images) remarks.push({ code: 'images', message: `${images} image(s) dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.` });
+  if (images) remarks.push({ code: 'images', message: `${plural(images, 'image', 'images')} dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.` });
   return remarks;
 }
