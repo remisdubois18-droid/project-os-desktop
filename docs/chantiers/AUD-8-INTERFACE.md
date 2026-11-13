@@ -1,6 +1,6 @@
 # AUD-8 — Audit avant diffusion : coque et interface commune
 
-**Statut :** actif. **Décision :** D-216. **Branche :** `claude/aud-8-interface` (depuis la tête `1404b236`).
+**Statut :** terminé sur la branche (Linux seulement ; rien vu par une personne, rien sous Windows). **Décision :** D-216. **Branche :** `claude/aud-8-interface` (depuis la tête `1404b236`).
 
 ## Étape 0 — Périmètre
 
@@ -46,6 +46,20 @@ essai vert, mutation constatée (correctif retiré : rouge), `npm run typecheck`
 | AUD-8-6 | Accueil : un dossier saisi sans chemin complet (« Mon espace ») crée l’espace dans le dossier de travail de l’application (constaté : dossier créé à la racine du dépôt) ; à l’ouverture, message trompeur « Ce dossier ne contient pas d’espace » | `tests/e2e/aud-8-accueil-chemin-relatif.spec.ts` | refus à l’écran avec « Indiquez le chemin complet du dossier… » (`Welcome.tsx`) ; le refus au serveur est une Demande (D-1) | `Welcome.tsx` rétabli : rouge |
 | AUD-8-7 | « Personnaliser le menu » se ferme sans rien demander (Échap, « Annuler », la croix, le fond) alors que des groupes sont renommés ou déplacés : la saisie est perdue (constaté à l’écran) | `tests/e2e/aud-8-menu-garde-sortie.spec.ts` (clavier compris : Échap, focus sur « Continuer la saisie », rendu du focus) | `ConfirmClose` (composant commun, inchangé) : « Continuer la saisie », « Abandonner les modifications », « Enregistrer et fermer » ; sans modification, fermeture immédiate | `MenuCustomizer.tsx` rétabli : rouge |
 
+### Trous d’essais relevés par mutation (aucun défaut du produit)
+
+Chaque mutation a été faite à la main sur le source puis défaite ; seules celles que les essais existants **n’ont pas vues** ont reçu un essai neuf (les essais existants n’ont été ni modifiés ni affaiblis). 24 mutations jouées : 16 vues par un essai existant, 8 sans essai ou non vues.
+
+| Mutation qui passait | Essai neuf | Mutation rejouée |
+|----------------------|------------|------------------|
+| `applyOverlay` : liste des encarts connus vide → tout « nouveau » | `tests/unit/aud-8-trous.test.ts` | rouge |
+| `existedBeforeModule` : borne de 60 s comprise | idem | rouge |
+| `exportResultView` : genre à zéro non emporté | idem | rouge |
+| `boundedCounts` : plafond retiré | idem | rouge |
+| `joinPath` (aucun essai) | `tests/unit-web/aud-8-client.test.ts` | rouge (2 mutations) |
+| `lentRefusalOf` : genre de prêt inconnu accepté | idem | rouge |
+| `accountOfStatus` : `undefined` au lieu de `null` | idem | rouge |
+
 ## Demandes
 
 Chaque Demande vise des fichiers d’un autre lot AUD ; rien n’y a été corrigé.
@@ -68,4 +82,36 @@ Chaque Demande vise des fichiers d’un autre lot AUD ; rien n’y a été corri
 
 ## Restitution
 
-(à compléter en fin de lot)
+**Lot** : AUD-8, coque et interface commune. **UC touchés** : UC-02 (ouverture d’un espace), UC-37 (Journal), UC-15 (tableau de bord personnel, lecture), UC-08 (packs, mots) — aucun UC n’est dit « clos » par un audit.
+
+**Décision confirmée** (D-216) : audit avant diffusion, défauts réels seulement. **Résultats vérifiés** ci-dessous, sur la tête de branche, Linux, conteneur du lot. **Hypothèses / propositions** : les Demandes. **Points ouverts** : D-8, D-9, D-11.
+
+### Défauts corrigés (7) — un commit chacun, essai rouge commité avant le correctif, mutation constatée
+
+AUD-8-1 packs « formulaire(s) / modèle(s) » · AUD-8-2 Journal « communications.created » · AUD-8-3 groupe de menu sans nom · AUD-8-4 messages de validation en anglais · AUD-8-5 recherche des rubriques sensible aux accents · AUD-8-6 dossier sans chemin complet à l’accueil · AUD-8-7 « Personnaliser le menu » sans garde de sortie.
+
+### Fichiers modifiés
+
+`src/renderer/features/packs/LibraryPage.tsx`, `src/core/journal/action-labels.ts`, `src/renderer/shell/menu/MenuCustomizer.tsx` (défauts 3 et 7), `src/renderer/api/issue-text.ts` (neuf) et `src/renderer/api/client.ts`, `src/renderer/shell/menu/AllSectionsPage.tsx`, `src/renderer/shell/Welcome.tsx` ; essais neufs : `tests/unit-web/aud-8-mots.test.ts`, `aud-8-journal-actions.test.ts`, `aud-8-issues-fr.test.ts`, `aud-8-client.test.ts`, `tests/unit/aud-8-trous.test.ts`, `tests/e2e/aud-8-menu-groupe-vide.spec.ts`, `aud-8-menu-garde-sortie.spec.ts`, `aud-8-rubriques-accents.spec.ts`, `aud-8-accueil-chemin-relatif.spec.ts`. Aucun contrat (`src/core/contracts/**`), aucune migration, aucun fichier d’un autre lot, rien de la grille des droits, de SD ni de CF.
+
+### Vérifications exécutées
+
+- `npm run typecheck` : 0 erreur. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+- `npx vitest run` (tête finale) : **15 419 réussis, 19 échecs, 147 ignorés, 1 échec attendu** (1 419 fichiers, 6 en échec). Les 19 échecs sont tous des échecs connus du conteneur : `formats-matrix` (1), `formats-pieces` (unit 1, integration 1), `documents-one` (4), `one-wasm-component` (10), `one-wasm-parity` (2). Aucun autre.
+- `node scripts/run-e2e.mjs` (build de la tête finale) : **564 réussis, 7 ignorés, 1 échec** : `documents-one.spec.ts:18` (échec connu du conteneur). Aucun échec instable relevé (`f1b-signature-fichier` et `t6-inserer-colonne` ont réussi dans ce passage). Les e2e qui emploient les composants communs touchés (menu, `Modal`/`ConfirmClose`, `ErrorBanner`) ont été relancés avant chaque push : `a1-menu-simple`, `ux-personnalisation`, `workspace-lock`, `documents-dossier-accueil`.
+- Un commit intermédiaire (`a67d44a`, essai des trous) a été poussé avec un essai placé au mauvais endroit (typecheck web en échec) ; le commit suivant (`c1bcd56`) le corrige. La tête est à 0 erreur.
+
+### Passes de recherche
+
+1. Lecture du code des parcours (accueil, reprise de verrou, ouverture, menu, personnalisation, modèles, surcouche du tableau de bord, composants communs, visionneuse, export, restaurer, packs, libellés du Journal). 2. Mutations sur 24 points des fonctions pures et du module `ui` (trous : tableau ci-dessus). 3. Parcours à l’écran en Electron réel : sonde de toutes les rubriques à 1366 × 768 en espace individuel et en espace d’équipe (débordement horizontal, mots interdits, indicateur de focus de 20 contrôles par page), fenêtres de 1366 × 768, 1024 × 640 et 800 × 600 pour l’accueil, « Personnaliser le menu », « Votre nom », « Toutes les rubriques », « Packs d’éléments » et « Créer un pack » : **aucun** défilement horizontal, aucun contrôle hors de la fenêtre, aucun contrôle sans indicateur de focus. 4. Mots : « (s) », « Phase », « dérogation », apostrophe droite, anglais, clés techniques, `undefined`, « Invalid Date » dans tout le domaine. Les passes 3 et 4 refaites après le dernier correctif (7) n’ont rien trouvé de neuf dans le domaine ; la passe de lecture des packs, du client d’API et du registre des rubriques (clés uniques, ordre) non plus.
+
+### Limites
+
+- Rien n’a été vu par une personne ; rien n’a été essayé sous Windows. Le refus d’un dossier relatif (AUD-8-6) reconnaît « C:\ », « \\ » et « / » ; un chemin Windows écrit avec des barres obliques « C:/ » est accepté.
+- La liste de mutations n’est pas exhaustive (24 points). La sonde de focus parcourt 20 contrôles par écran, pas tous.
+- Les e2e du domaine ne couvrent toujours pas : la reprise de verrou par un second poste réel, le choix d’un modèle d’équipe publié (aucun écran ne le retire : D-8), et la fermeture de la fenêtre avec une saisie non enregistrée hors Studio (D-9).
+- `ErrorBanner` et les champs montrent maintenant des messages de validation français génériques (« Ce champ ne peut pas rester vide. ») sans nommer le champ : le champ désigné par le chemin porte le message quand l’écran appelant le relie (fiche, projet) ; pour un écran qui n’affiche que la liste, la phrase ne dit pas de quel champ il s’agit. Une phrase par champ est une décision de formulation, non prise ici.
+
+### Décisions encore ouvertes
+
+D-8 (doublons et retrait des modèles d’équipe), D-9 (fermeture de la fenêtre), D-11 (clés inconnues conservées à l’enregistrement) ; Demandes D-1 à D-7 et D-10 à transmettre aux lots AUD-3, AUD-4 et AUD-5.
