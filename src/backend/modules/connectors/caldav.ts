@@ -21,6 +21,7 @@ import { CONNECTOR_MAX_BYTES, type RemoteConfig } from '../../../core/contracts/
 import { ICS_MAX_EVENTS, parseIcs } from '../../../core/connectors/ics';
 import { hostOf } from '../../../core/providers/endpoint';
 import type { RemoteSnapshot } from './remote';
+import { plural } from '../../../core/domain/text';
 
 /** Suffixe des identifiants d'événements écrits par Project OS (`calendar.ts`). */
 export const OWN_UID_SUFFIX = '@project-os';
@@ -154,7 +155,7 @@ export async function caldavGet(remote: RemoteConfig, send: DavSend, problem: Da
   };
   const all = parseMultistatus(decoder.decode(res.body));
   const unreadable = all.filter((e) => decoded(e.href) === null);
-  if (unreadable.length) throw new PosError('CONFLICT', `Réponse du serveur illisible (${unreadable.length} adresse(s) de ressource mal formée(s)) : rien n’a été modifié.`);
+  if (unreadable.length) throw new PosError('CONFLICT', `Réponse du serveur illisible (${plural(unreadable.length, 'adresse de ressource mal formée', 'adresses de ressource mal formées')}) : rien n’a été modifié.`);
   const entries = all.filter((e) => e.ok && !e.collection && decoded(e.href) !== decodeURIComponent(self));
   const ics = entries.filter((e) => /\.ics$/i.test(new URL(e.href, remote.url.trim()).pathname));
   if (ics.length > ICS_MAX_EVENTS) throw new PosError('VALIDATION', `La collection contient plus de ${ICS_MAX_EVENTS} événements : lecture refusée.`);
@@ -236,7 +237,7 @@ export async function caldavPut(remote: RemoteConfig, send: DavSend, problem: Da
   } catch (e) {
     const why = ops.length ? await undo(remote, send, ops) : null;
     if (why) {
-      throw new PosError('CONFLICT', `${e instanceof Error ? e.message : String(e)} ; ${ops.length} événement(s) déjà écrit(s) n’ont pas tous pu être remis en état : ${why}.`);
+      throw new PosError('CONFLICT', `${e instanceof Error ? e.message : String(e)} ; ${plural(ops.length, 'événement déjà écrit n’a pas pu être remis en état', 'événements déjà écrits n’ont pas tous pu être remis en état')} : ${why}.`);
     }
     throw e;
   }

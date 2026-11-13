@@ -5,6 +5,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { SYNC_FAILURE_LABELS, SYNC_STATUS_LABELS } from './labels';
+import { plural } from '../../components/text';
 
 export function CountsList({ counts }: { counts: ConnectorSyncCounts }) {
   const items: [string, number][] = [
@@ -56,8 +57,8 @@ export function SyncHistory({ connectionId }: { connectionId: string }) {
               <p className="connectors-error">Cause : {s.error}</p>
             ) : (
               <p className="muted">
-                {s.counts.toProject} vers le projet, {s.counts.toFile} vers le fichier, {s.counts.conflicts} conflit(s), {s.counts.errors} en erreur
-                {s.decisionConfirmation ? ` — ${s.decisionConfirmation.count} décision(s) confirmée(s) par ${s.decisionConfirmation.confirmedBy}` : ''}
+                {s.counts.toProject} vers le projet, {s.counts.toFile} vers le fichier, {plural(s.counts.conflicts, 'conflit', 'conflits')}, {s.counts.errors} en erreur
+                {s.decisionConfirmation ? ` — ${plural(s.decisionConfirmation.count, 'décision confirmée', 'décisions confirmées')} par ${s.decisionConfirmation.confirmedBy}` : ''}
               </p>
             )}
             {open === s.id && detail.data && (

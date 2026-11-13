@@ -28,6 +28,7 @@ import type { BoundedResponse } from '../../../../core/providers/transport';
 import { sha256 } from '../../../util/hash';
 import { exchange, remoteProblems } from '../remote';
 import type { ProbeStep, SourceModule, SourceReadContext, SourceReading } from './index';
+import { plural } from '../../../../core/domain/text';
 
 const NOTHING = 'rien n’est conclu ni écrit.';
 
@@ -137,7 +138,7 @@ export async function probeRest(ctx: SourceReadContext): Promise<ProbeStep[]> {
   try {
     const page = recordsOfPage(ctx.descriptor, jsonOf(res, host), ctx.linked);
     const left = quota.remaining === null ? 'quota restant inconnu' : `quota restant annoncé : ${quota.remaining}`;
-    steps.push({ label: 'Source', ok: true, detail: `Accès accordé, lecture seule : ${page.rows.length} enregistrement(s) sur la première page (${left}).` });
+    steps.push({ label: 'Source', ok: true, detail: `Accès accordé, lecture seule : ${plural(page.rows.length, 'enregistrement', 'enregistrements')} sur la première page (${left}).` });
   } catch (e) {
     steps.push({ label: 'Source', ok: false, detail: e instanceof Error ? e.message : String(e) });
   }

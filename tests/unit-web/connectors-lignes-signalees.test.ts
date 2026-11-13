@@ -80,7 +80,7 @@ describe('pendingRows', () => {
     expect(p.cited).toEqual(Array.from({ length: 10 }, (_, i) => `ligne ${i + 2}`));
     expect(p.more).toBe(2);
     expect(policyPendingMessage(rows)).toBe(
-      '12 ligne(s) signalée(s) ou en erreur n’ont pas été traitées (ligne 2, ligne 3, ligne 4, ligne 5, ligne 6, ligne 7, ligne 8, ligne 9, ligne 10, ligne 11 et 2 autre(s)) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier.',
+      '12 lignes signalées ou en erreur n’ont pas été traitées (ligne 2, ligne 3, ligne 4, ligne 5, ligne 6, ligne 7, ligne 8, ligne 9, ligne 10, ligne 11 et 2 autres) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier.',
     );
   });
 
@@ -96,7 +96,7 @@ describe('message de l’analyse sans écriture (SyncPanel)', () => {
 
   it('une ligne disparue du fichier : « Rien à écrire » et la ligne citée, jamais « à jour »', () => {
     const t = plain(renderToStaticMarkup(createElement(NothingToDoNotice, { rows: [unchanged, missing] })));
-    expect(t).toBe('Rien à écrire. 1 ligne(s) signalée(s) ci-dessous (A-2) attendent votre choix ou une correction du fichier.');
+    expect(t).toBe('Rien à écrire. 1 ligne signalée ci-dessous (A-2) attend votre choix ou une correction du fichier.');
     expect(t).not.toContain('à jour');
   });
 });
@@ -104,8 +104,8 @@ describe('message de l’analyse sans écriture (SyncPanel)', () => {
 describe('compte rendu de l’application par politique (ConnectionAccess)', () => {
   it('appliquée avec une ligne signalée et une ligne en double : les deux citées, le nombre égal à leur compte', () => {
     const t = plain(renderToStaticMarkup(createElement(PolicyRunReport, { runResult: run({ rows: [unchanged, missing, updated, duplicate] }) })));
-    expect(t).toContain('Synchronisation appliquée selon la politique : 1 ligne(s) reportée(s) dans le projet, 0 dans le fichier.');
-    expect(t).toContain('2 ligne(s) signalée(s) ou en erreur n’ont pas été traitées (A-2, ligne 5) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier.');
+    expect(t).toContain('Synchronisation appliquée selon la politique : 1 ligne reportée dans le projet, 0 dans le fichier.');
+    expect(t).toContain('2 lignes signalées ou en erreur n’ont pas été traitées (A-2, ligne 5) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier.');
   });
 
   it('appliquée sans ligne en attente : aucun compte rendu de lignes', () => {
@@ -119,14 +119,14 @@ describe('compte rendu de l’application par politique (ConnectionAccess)', () 
       renderToStaticMarkup(createElement(PolicyRunReport, { runResult: run({ applied: false, sync: null, reasons: ['Rien à synchroniser.'], rows: [unchanged, missing] }) })),
     );
     expect(t).toContain('Rien n’a été appliqué par la politique : Rien à synchroniser.');
-    expect(t).toContain('1 ligne(s) signalée(s) ou en erreur n’ont pas été traitées (A-2)');
+    expect(t).toContain('1 ligne signalée ou en erreur n’a pas été traitée (A-2)');
   });
 
   it('lecteur partiel : une raison qui cite « ligne 9 » absente des lignes rendues ne fait pas citer « ligne 9 »', () => {
     const rows = [unchanged, row({ line: 4, status: 'signal' })];
     const r = run({ applied: false, sync: null, reasons: ['Rien n’est écrit : 2 ligne(s) signalée(s) attendent votre choix (ligne 4, ligne 9).'], rows });
     const message = policyPendingMessage(r.analysis.rows)!;
-    expect(message).toBe('1 ligne(s) signalée(s) ou en erreur n’ont pas été traitées (ligne 4) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier.');
+    expect(message).toBe('1 ligne signalée ou en erreur n’a pas été traitée (ligne 4) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier.');
     expect(message).not.toContain('ligne 9');
     const html = renderToStaticMarkup(createElement(PolicyRunReport, { runResult: r }));
     const pending = /data-policy-pending="true">([^<]*)</.exec(html)?.[1] ?? '';
