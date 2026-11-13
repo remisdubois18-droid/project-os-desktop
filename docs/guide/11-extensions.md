@@ -89,9 +89,9 @@ Sans environnement isolé, **Exécuter** échoue avec un message clair, tracé d
 ![Exécution refusée sans environnement isolé](images/extensions-code-02-echec-explicite.webp)
 
 Quand une extension a reçu l’accord `data.apply`, ses écritures appliquées sans confirmation sont rendues visibles dans
-son **Activité** (« appliquée(s) sans confirmation »), avec un rappel de son accès au réseau et un lien vers
+son **Activité** (« appliquées sans confirmation » (« appliquée » à 1)), avec un rappel de son accès au réseau et un lien vers
 l’historique du projet. La capture, prise par un parcours de test où l’hôte d’exécution est simulé, montre l’Activité
-d’une extension : « 1 appliquée(s) sans confirmation — accès au réseau », le compte rendu « 1 écriture appliquée sans
+d’une extension : « 1 appliquée sans confirmation — accès au réseau », le compte rendu « 1 écriture appliquée sans
 confirmation » avec l’élément modifié (A-1), le bouton **Voir l’historique du projet** et le rappel de l’accès au réseau.
 
 ![Activité d’une extension : compte rendu d’une écriture appliquée sans confirmation, lien vers l’historique et rappel de l’accès au réseau](images/extensions-applied-01-activite.webp)

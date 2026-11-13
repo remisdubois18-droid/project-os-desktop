@@ -83,7 +83,9 @@ fin de fichier pile sur un bloc. Toute entorse, mauvaise clé ou étiquette inva
 
 - **Mot de passe** : saisi par la personne (8 caractères minimum avec confirmation dans l'interface) ; jamais
   stocké, jamais journalé, jamais dans le fichier. Sans lui le contenu est irrécupérable — aucune récupération
-  n'est possible.
+  n'est possible. Le mot de passe saisi est normalisé en Unicode NFC à l'écriture ; à la lecture, le programme
+  essaie la forme normalisée, puis la saisie d'origine (sauvegardes écrites avant cette normalisation, 2026-11-13,
+  V2-4) : les deux formes Unicode d'un même mot de passe (« é » en un ou en deux signes) ouvrent la même sauvegarde.
 - **Sauvegardes automatiques** : clé d'espace de 32 octets tirée au sort, conservée dans le coffre du poste
   sous `backup/auto-<id d'espace>` ; l'en-tête porte seulement `keyId`. Sur un poste sans coffre chiffré
   **utilisable** (CH-87) : le repli en clair n'existe que sous **acceptation explicite et tracée** du risque

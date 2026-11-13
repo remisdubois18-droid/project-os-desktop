@@ -47,5 +47,5 @@ Rien n’est vu par une personne ni sous Windows. Conteneur : `formats-matrix` (
 
 ## Demandes
 
-1. **Hors domaine (AUD-5 plateforme/extensions)** : `src/core/extensions/plan.ts:252` écrit « emplacement(s) » dans un message à l’écran ; correctif proposé : `plural(f.inspection.slots, 'emplacement', 'emplacements')`.
+1. **Hors domaine (AUD-5 plateforme/extensions)** : `src/core/extensions/plan.ts:252` écrit « emplacement(s) » dans un message à l’écran ; correctif proposé : `plural(f.inspection.slots, 'emplacement', 'emplacements')`. **Sort (2026-11-13) : traitée par AUD-5 (`plan.ts:252` emploie `plural`).**
 2. **Observation, non corrigée** : `AssociationFields.tsx:56` appelle `methods.get` sans `.catch` : un échec laisserait la liste des types vide sans message. Non reproduit (la méthode vient de la liste du même écran) ; pas de correctif sans écran d’erreur neuf.

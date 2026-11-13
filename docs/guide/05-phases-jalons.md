@@ -29,18 +29,18 @@ Dans **Méthodes**, ouvrez un brouillon, onglet **Étapes**. Pour chaque étape 
 - **Jalon de sortie** : un **libellé** facultatif, la case **Exception justifiée permise** (passage motivé quand des prérequis
   manquent), et des **prérequis** ajoutés par **+ Tous les éléments…**, **+ Au moins N éléments…** ou **+ Fiche du
   projet…**. Pour chaque prérequis, choisissez les types concernés, les éléments comptés (ceux de l’étape ou tout le
-  projet), la condition (par exemple « Catégorie d’état est égal à Terminé ») et le **texte affiché**, que verra la
+  projet), la condition (par exemple « Catégorie de statut est égal à Terminé ») et le **texte affiché**, que verra la
   personne qui décide.
 
 Après la liste des étapes, le **Jalon de clôture du projet** se règle de la même façon (les éléments comptés sont alors
 tous ceux du projet). Sans prérequis, un jalon se franchit
 par simple décision. L’onglet **Simulation** signale un prérequis qui ne pourra jamais être rempli (par exemple
-« terminé » exigé d’un type dont les étapes n’ont pas d’état terminé). La consultation d’une méthode publiée liste les
+« terminé » exigé d’un type dont les étapes n’ont pas de statut terminé). La consultation d’une méthode publiée liste les
 éléments attendus et les prérequis de chaque jalon.
 
 Limites : un problème de validation sur le jalon de clôture ouvre l’onglet **Général** du brouillon, pas l’onglet
-**Étapes**. Retirer un type, un champ, un état ou une option ne retire pas les prérequis qui le citent : un type ou un
-champ disparu est signalé par la validation ; un état ou une option disparus ne sont signalés par la **Simulation** que
+**Étapes**. Retirer un type, un champ, un statut ou une option ne retire pas les prérequis qui le citent : un type ou un
+champ disparu est signalé par la validation ; un statut ou une option disparus ne sont signalés par la **Simulation** que
 si le prérequis ne peut plus du tout être rempli. Relisez les prérequis après un tel retrait.
 
 ## Suivre les étapes
@@ -113,7 +113,7 @@ décidée par une autre personne est acceptée et la ligne de l’historique le 
 ## Documents attendus
 
 Une méthode peut **nommer des documents attendus**, à une étape ou à la fin du projet, avec une **catégorie** et une **obligation**
-(« Obligatoire » ou « Facultatif »). Un document est **fourni** quand un élément qui le porte est dans un état « fait » (par exemple
+(« Obligatoire » ou « Facultatif »). Un document est **fourni** quand un élément qui le porte est dans un statut « fait » (par exemple
 « Validé »). « Abandonné », « Annulé », un document encore en cours, la coche « Terminé » d’une carte du tableau et l’archivage d’une
 carte **ne comptent jamais**.
 
@@ -133,7 +133,7 @@ n’ont aucun document attendu gardent leur forme d’avant, et les projets exis
 
 Une méthode peut aussi **nommer des réunions attendues**, à une étape ou à la fin du projet, avec un **objectif**, un **type de réunion**,
 des **rôles** attendus et une **obligation** (« Obligatoire » ou « Facultative »). Une réunion est **tenue** quand une réunion du projet
-qui la porte est dans un état « fait » (par exemple « Tenue »). Une réunion « Annulée », une réunion seulement planifiée, la coche
+qui la porte est dans un statut « fait » (par exemple « Tenue »). Une réunion « Annulée », une réunion seulement planifiée, la coche
 « Terminé » d’une carte du tableau et l’archivage d’une carte **ne comptent jamais**.
 
 Dans l’onglet **Étapes et jalons**, la liste **Réunions à tenir** montre chaque réunion de l’étape : son obligation, où elle est contrôlée

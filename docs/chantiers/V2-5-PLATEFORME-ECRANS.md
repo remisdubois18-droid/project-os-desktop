@@ -20,7 +20,7 @@ Liste : 1 essai AUD-9 (modèle mesuré au-delà de 500) ; 2 D-3 extensions ; 3 D
 | 1 | Essai AUD-9 : modèle mesuré au-delà de 500 | Trou d’essai (le correctif existe : l’essai est vert d’emblée, pas de rouge possible sans retirer le correctif) | `tests/unit/aud-5-modeles-bornes.test.ts` (lu en fin de liste ; id inédit) | V2-5 : élément 1 | Tri retiré (`all.slice`) : rouge constaté, rétabli |
 | 4 | D-6 : « dérogation » dans la limite écrite (`access/service.ts` `LIMIT_NOTICE`, page « Membres et rôles »), hors grille | Oui (texte lu à l’écran par `MembersPage.tsx:380`) | `tests/unit/v2-5-plateforme-ecrans.test.ts`, rouge constaté (`contain`) puis vert ; `code-cle-recuperation.test.ts` vert | V2-5 : élément 4 | Texte rétabli : rouge constaté |
 | 5 (passe de lecture) | « permission(s) » au Journal d’un rôle créé (`access/service.ts`) | Oui | `tests/integration/v2-5-role-cree-pluriel.test.ts`, rouge constaté puis vert | V2-5 : passe de lecture | « (s) » rétabli : rouge constaté |
-| 2 | D-3 : « formulaire(s) », « modèle(s) », « ajout(s) », « appliquée(s) », « méthode(s) », « pack(s) » (extensions) | **Non reproduit** : `grep -rnE "\w\(s\)\|\w\(es\)\|\w\(e\)" src` ne trouve plus aucun accord entre parenthèses ; `InstallDialog.tsx:80,229`, `CodePanel.tsx:487`, `labels.ts:33` passent par `plural()` (corrigé par AUD-5, `5d8d86b`) ; `tests/e2e/extensions.spec.ts:146` attend déjà « 1 méthode, 1 modèle » | essai existant `aud-5-pluriels-plateforme` | — | sans objet |
+| 2 | D-3 : « formulaire(s) », « modèle(s) », « ajout(s) », « appliquée(s) », « méthode(s) », « pack(s) » (extensions) | **Reproduit (correction du 2026-11-13)** : `CodePanel.tsx:449,483` écrivait « accepté(s), refusé(s) » ; la recherche `\w\(s\)` ratait les lettres accentuées (`\w` ne les couvre pas), d’où le « non reproduit » d’origine, faux ; corrigé par ORCH à la revue de V2-5 (« N appels acceptés, M refusés »). Pour le reste, la recherche ne trouvait plus d’accord entre parenthèses ailleurs ; `InstallDialog.tsx:80,229`, `CodePanel.tsx:487`, `labels.ts:33` passent par `plural()` (corrigé par AUD-5, `5d8d86b`) ; `tests/e2e/extensions.spec.ts:146` attend déjà « 1 méthode, 1 modèle » | essai existant `aud-5-pluriels-plateforme` | revue de V2-5 (ORCH) : essai rouge puis correctif | sans objet |
 | 3 | D-5 : « élément(s) », « alerte(s) », etc. côté fournisseurs | **Non reproduit** : même recherche, aucun résultat dans `features/providers/*` ni `modules/providers` (lignes citées : plus de « (s) ») | idem | — | sans objet |
 
 ## Demandes
@@ -29,6 +29,8 @@ Liste : 1 essai AUD-9 (modèle mesuré au-delà de 500) ; 2 D-3 extensions ; 3 D
 - Texte hors de ce lot, vu en passant : `access/service.ts:2644` (« malgré n alerte(s) à vérifier ») est celui que V2-3 reprend.
 
 ## Documents à reprendre par ORCH (non touchés)
+
+*Repris le 2026-11-13 : `AUD-8-INTERFACE.md` (D-3, D-5, D-6, D-10), `AUD-5-PLATEFORME.md` (D-1) ; D-3 corrigé de nouveau (voir la ligne 2 du journal : « accepté(s), refusé(s) » existait bien).*
 
 - `docs/chantiers/AUD-8-INTERFACE.md` (D-3, D-5, D-6 : traités ou non reproduits ci-dessus ; D-10 reste Demande).
 - `docs/guide/13-comptes-equipe.md` : aucune reprise nécessaire (ne cite ni « dérogation du poste » ni « permission(s) »).

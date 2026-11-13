@@ -8,7 +8,7 @@
 
 ## Constats (relus le 2026-11-04 ; rouvre-les avant de coder)
 
-1. `src/core/domain/phases.ts` (vers les lignes 44 à 62) : le texte `detail` d'un contrôle (`all_items` : « N sur M conforme(s) » ; `min_items` : « N élément(s) pour M attendu(s) ») est compté sur **tous** les éléments, lisibles ou non.
+1. `src/core/domain/phases.ts` (vers les lignes 44 à 62) : le texte `detail` d'un contrôle (`all_items` : « N sur M conforme(s) » ; `min_items` : « N élément(s) pour M attendu(s) » ; 2026-11-13 : textes accordés depuis, « N sur M conformes » et « N éléments pour M attendus », V2-2) est compté sur **tous** les éléments, lisibles ou non.
 2. `src/backend/modules/access/service.ts` (vers les lignes 1405 à 1411) : pour `phases.overview`, `projects.closureOverview` et voisins, seul `failing` est filtré par ce que le compte lit ; `detail` reste compté sur tout. Une note vers la ligne 155 (`ACCESS_NOTICES`) l'écrit comme limite.
 3. « Utilisée par » d'une méthode (`projectCount`) compte tous les projets, lus ou non (`src/backend/modules/core/methods.ts` vers la ligne 49). **`methods.ts` est dans la file `core/**`** (SM-04 puis SM-06, SM-07) : SM-08 ne le touche pas ; il filtre le résultat dans le service d'accès (filtre de résultat de la méthode concernée), comme pour les autres lectures.
 
