@@ -1,0 +1,44 @@
+/**
+ * AUD-7 (angle 4, mots à l'écran) : aucun pluriel entre parenthèses « (s) » dans les textes vus par une personne, domaine
+ * synchronisation et enregistrements (`docs/ergonomie/TON.md` : une seule règle de pluriel, `plural()`). Lecture du texte
+ * des sources : lignes de code (commentaires exclus) où un mot français est suivi de « (s) ».
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = join(__dirname, '..', '..');
+const WORD_S = /(?<![A-Za-z0-9_$.])[a-zàâçéèêëîïôûùüœ’']{2,}\(s\)/;
+
+function sources(rel: string): string[] {
+  const p = join(ROOT, rel);
+  if (statSync(p).isFile()) return [rel];
+  return readdirSync(p, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && /\.tsx?$/.test(e.name))
+    .map((e) => join(rel, e.parentPath.slice(p.length + 1), e.name).split('\\').join('/'));
+}
+
+function offenders(rels: string[]): string[] {
+  const out: string[] = [];
+  for (const rel of rels.flatMap(sources)) {
+    readFileSync(join(ROOT, rel), 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        const t = line.trim();
+        if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+        if (WORD_S.test(line)) out.push(`${rel}:${i + 1}: ${t.slice(0, 110)}`);
+      });
+  }
+  return out;
+}
+
+describe('AUD-7 : pas de « (s) » à l’écran', () => {
+  it('interface : synchronisation, panneau de synchronisation des connecteurs, enregistrements', () => {
+    expect(offenders(['src/renderer/features/sync', 'src/renderer/features/connectors/SyncPanel.tsx', 'src/renderer/features/recordings'])).toEqual([]);
+  });
+  it('le détecteur voit un mot suivi de « (s) » et ignore un appel de fonction', () => {
+    expect(WORD_S.test('{n} fichier(s) joint(s)')).toBe(true);
+    expect(WORD_S.test('sweepRetentionDue(s);')).toBe(false);
+    expect(WORD_S.test('x.map(s)')).toBe(false);
+  });
+});
