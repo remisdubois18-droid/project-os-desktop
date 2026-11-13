@@ -445,3 +445,85 @@ test('6 · réunion et compte rendu : écrits sur le poste A, lus puis complét�
   await expect(pageA.locator('.meetings-meeting[data-meeting-ref="R-1"]').getByLabel('Propositions en attente')).toHaveValue('Attente écrite par B');
   await expect(pageA.locator('.meetings-meeting[data-meeting-ref="R-1"]').getByLabel('Faits et échanges')).toHaveValue('Faits écrits par A');
 });
+
+test('7 · compte en lecture (Lou) : il voit tout, ne peut rien écrire, et le dit en français ; compte en modification sur un seul projet (Dora)', async () => {
+  test.setTimeout(300_000);
+  // Poste A : Camille invite Lou (invitation propre à ce poste, remise par l’écran), Lou prend son compte.
+  await nav(pageA, 'Membres et rôles');
+  await pageA.getByRole('tab', { name: 'Comptes' }).click();
+  await pageA.getByRole('button', { name: 'Inviter Lou', exact: true }).click();
+  const emission = pageA.getByRole('dialog', { name: 'Inviter Lou' });
+  await emission.getByLabel('Votre code').fill('code-camille');
+  await emission.getByRole('button', { name: 'Émettre l’invitation' }).click();
+  const remise = pageA.getByRole('dialog', { name: 'Invitation pour Lou' });
+  const invitation = ((await remise.getByTestId('invitation-value').textContent()) ?? '').trim();
+  await remise.getByLabel('J’ai remis le code').check();
+  await remise.locator('button.btn-primary', { hasText: 'Fermer' }).click();
+  await pageA.getByLabel('Choisir mon compte').selectOption({ label: 'Lou' });
+  await pageA.getByRole('button', { name: 'J’ai une invitation' }).click();
+  const prise = pageA.getByRole('dialog', { name: 'Prendre le compte Lou' });
+  await prise.getByLabel('Code d’invitation').fill(invitation);
+  await prise.getByLabel('Choisissez votre code').fill('code-lou');
+  await prise.getByLabel('Confirmez votre code').fill('code-lou');
+  await prise.getByRole('button', { name: 'Prendre le compte' }).click();
+  await expect(pageA.getByTestId('access-current-account')).toHaveText('Lou');
+
+  // Lou lit tout (Alpha et Bravo), ne peut ni créer une action ni gérer le partage.
+  await nav(pageA, 'Projets');
+  await expect(pageA.getByRole('button', { name: /Alpha/ }).first()).toBeVisible();
+  await expect(pageA.getByRole('button', { name: /Bravo/ }).first()).toBeVisible();
+  await ouvrirProjet(pageA, 'Alpha');
+  const creer = pageA.getByRole('button', { name: '+ Action' });
+  if (await creer.count()) {
+    // Si le bouton est proposé, le refus doit être lisible, en français, et ne rien écrire.
+    await creer.click();
+    const d = pageA.getByRole('dialog');
+    await d.getByLabel('Titre').fill('Action de Lou');
+    await d.getByRole('button', { name: 'Créer' }).click();
+    const refus = pageA.getByRole('alert').first();
+    await expect(refus).toContainText('permission');
+    await expect(refus).not.toContainText(/FORBIDDEN|undefined/);
+    await d.getByRole('button', { name: 'Annuler' }).click();
+    await pageA.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click();
+    await expect(pageA.getByRole('dialog')).toHaveCount(0);
+  }
+  await expect(pageA.locator('.view-list')).not.toContainText('Action de Lou');
+  await pageA.getByRole('tab', { name: 'Partage' }).click();
+  await expect(pageA.getByRole('button', { name: 'Donner accès' })).toHaveCount(0);
+  await sansDefilementHorizontal(pageA, 'Projet (compte en lecture)');
+  await motsDeLaPersonne(pageA, 'Projet (compte en lecture)');
+  await shot(pageA, 'w3-5-07-lecture');
+
+  // Camille reprend son compte.
+  await nav(pageA, 'Membres et rôles');
+  await choisirCompte(pageA, 'Camille Test', 'code-camille');
+
+  // Poste B, Dora : modification dans Alpha, pas d’accès à Bravo, pas d’administration de l’équipe.
+  await nav(pageB, 'Membres et rôles');
+  await expect(pageB.getByRole('tab', { name: 'Comptes' })).toHaveCount(0);
+  await motsDeLaPersonne(pageB, 'Membres et rôles (Dora)');
+  await nav(pageB, 'Projets');
+  await expect(pageB.getByRole('button', { name: /Bravo/ })).toHaveCount(0);
+});
+
+async function choisirCompte(page: Page, nom: string, code: string) {
+  const valeur = await page.getByLabel('Choisir mon compte').locator('option', { hasText: nom }).first().getAttribute('value');
+  await page.getByLabel('Choisir mon compte').selectOption(valeur!);
+  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  const d = page.getByRole('dialog');
+  await d.getByLabel(/^Code/).fill(code);
+  await d.getByRole('button', { name: 'Choisir ce compte' }).click();
+  await expect(d).toBeHidden();
+  await expect(page.getByTestId('access-current-account')).toHaveText(nom);
+}
+
+// Demande W3-5-A (voir la fiche) : le refus d’écriture d’un compte en lecture affiche encore le nom de la méthode entre parenthèses,
+// « (items.create) » : un nom technique pour une personne qui ne gère pas les droits. Texte commun à tous les refus de droits
+// (`src/backend/modules/access/service.ts`, repris par une dizaine d’essais) : changement large, relevant de la grille des droits (en pause).
+test.fixme('Demande W3-5-A · le refus d’un compte en lecture ne montre aucun nom de méthode', async () => {
+  await ouvrirProjet(pageA, 'Alpha');
+  await pageA.getByRole('button', { name: '+ Action' }).click();
+  await pageA.getByRole('dialog').getByLabel('Titre').fill('Action refusée');
+  await pageA.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
+  await expect(pageA.getByRole('alert').first()).not.toContainText(/\b[a-z]+\.[a-zA-Z]+\b/);
+});
