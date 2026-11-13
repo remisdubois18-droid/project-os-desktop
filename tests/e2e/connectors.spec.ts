@@ -95,10 +95,10 @@ test('agenda entrant : configuration, import réel, mises à jour, conflit et re
     await expect(page.getByRole('heading', { name: 'Connexion « Agenda entrant fictif »' })).toBeVisible();
     const mtime = statSync(source).mtimeMs;
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
-    await expect(page.getByText('Première synchronisation avec « agenda-fictif.ics » (2 ligne(s) ou événement(s)).')).toBeVisible();
+    await expect(page.getByText('Première synchronisation avec « agenda-fictif.ics » (2 lignes ou événements).')).toBeVisible();
     expect(await api<Item[]>(page, 'items.list', { projectId: project.id })).toEqual([]);
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Agenda entrant fictif » appliquée' })).toContainText('2 ligne(s) reportée(s) dans le projet, 0 dans le fichier');
+    await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Agenda entrant fictif » appliquée' })).toContainText('2 lignes reportées dans le projet, 0 dans le fichier');
     const all = await api<Item[]>(page, 'items.list', { projectId: project.id }); expect(all).toHaveLength(2);
     const item = all.find((i) => i.title === 'Atelier fictif')!; expect(item.fields.debut).toBe('2026-10-20');
     expect(readFileSync(source, 'utf8')).toBe(initial); expect(statSync(source).mtimeMs).toBe(mtime);
@@ -118,7 +118,7 @@ test('agenda entrant : configuration, import réel, mises à jour, conflit et re
     await expect(page.locator(`tr[data-row="${item.ref}"]`)).toHaveAttribute('data-status', 'update');
     await shot(page, 'agenda-entrant-02-conflit');
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('1 ligne(s) reportée(s) dans le projet, 0 dans le fichier');
+    await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('1 ligne reportée dans le projet, 0 dans le fichier');
     expect(await api<Item>(page, 'items.get', { id: item.id })).toMatchObject({ title: 'Titre de l’agenda', fields: { debut: '2026-10-20' } });
     expect(readFileSync(source, 'utf8')).toBe(changed);
     await app.close(); ({ app, page } = await launch(s));
@@ -177,7 +177,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await expect(page.getByText('Première synchronisation avec « suivi-partage.csv » (le fichier sera créé).')).toBeVisible();
   await expect(page.locator(`tr[data-row="${a1.ref}"]`)).toHaveAttribute('data-status', 'create');
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Suivi partagé » appliquée' })).toContainText('0 ligne(s) reportée(s) dans le projet, 2 dans le fichier');
+  await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Suivi partagé » appliquée' })).toContainText('0 ligne reportée dans le projet, 2 dans le fichier');
   expect(readSheet(sheet)).toEqual([
     ['Référence', 'Titre', 'Statut', 'Échéance'],
     [a1.ref, 'Recenser les besoins', 'À faire', '01/10/2026'],
@@ -234,7 +234,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await conflict.getByLabel('Prendre la valeur du fichier').check();
   await expect(r2).toHaveAttribute('data-status', 'update');
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('3 ligne(s) reportée(s) dans le projet, 2 dans le fichier');
+  await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('3 lignes reportées dans le projet, 2 dans le fichier');
   const rows = readSheet(sheet);
   expect(rows[0]).toEqual(['Référence', 'Titre', 'Échéance', 'Statut', 'Remarque']);
   expect(rows[1]).toEqual([a1.ref, 'Recenser tous les besoins', '15/10/2026', 'En cours', 'relancé']);
@@ -350,7 +350,7 @@ test('classeur XLSX : feuille choisie, seules les cellules synchronisées change
   // Analyse puis application : seules les cellules synchronisées de la feuille changent.
   const before = readWorkbook(book, 'Suivi');
   await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
-  await expect(page.getByText('Première synchronisation avec « suivi-partage.xlsx », feuille « Suivi » (1 ligne(s) ou événement(s)).')).toBeVisible();
+  await expect(page.getByText('Première synchronisation avec « suivi-partage.xlsx », feuille « Suivi » (1 ligne ou événement).')).toBeVisible();
   await expect(page.locator('[data-xlsx-note]')).toContainText('Une cellule qui contient une formule n’est jamais remplacée');
   await shot(page, 'ec30-01-analyse');
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();

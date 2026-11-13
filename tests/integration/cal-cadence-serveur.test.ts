@@ -1197,7 +1197,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
   };
   const cardRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on, paused FROM automation_card_repeats');
   const dueRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, target_card FROM automation_due_repeats');
-  const REALIGN_SAID = /changement\(s\) de la façon de compter refusé\(s\) par le point : la copie reprend l’état du point/;
+  const REALIGN_SAID = /changements? de la façon de compter refusés? par le point : la copie reprend l’état du point/;
 
   async function pair(day: string) {
     const clk = { t: at(day) };
@@ -1333,8 +1333,8 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     expect(text(x.w.a)).toContain(MOVED.slice(0, 60));
     expect(x.run.refused).toBe(1);
     expect(x.run.waiting).toBe(1);
-    expect(x.run.message).toContain('1 refusée(s) par le point');
-    expect(x.run.message).toContain('1 gardée(s) à envoyer');
+    expect(x.run.message).toContain('1 refusée par le point');
+    expect(x.run.message).toContain('1 gardée à envoyer');
     expect(x.run.realigned).toBe(true);
     expect(x.run.message).toMatch(REALIGN_SAID);
     expect(x.run.recovered).toBe(1);
@@ -1342,7 +1342,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     const point = cardRows(x.w.p);
     expect(point.filter((r) => r.unit === 'day')).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03', paused: 0 }]);
     expect(cardRows(x.w.a)).toEqual(point);
-    expect(x.run.message).not.toContain('écriture(s) en attente réappliquée(s)');
+    expect(x.run.message).not.toMatch(/écritures? en attente réappliquées?/);
     const held = x.w.a.requireSession().db.all<{ reason: string | null; error: string }>(`SELECT reason, error FROM sync_ops WHERE method = 'automation.saveRepeat' AND state = 'pending'`);
     expect(held).toHaveLength(1);
     expect(held[0]!.reason).toBe('at-return');
@@ -1366,14 +1366,14 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     expect(x.w.p.requireSession().db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' AND source_id = ? ORDER BY occurrence_on`, x.id).map((r) => r.occurrence_on)).toEqual(['2026-08-03', '2026-08-06', '2026-08-12']);
   }, 400_000);
 
-  it('2.28 même lot [rouge attendu ; revue g30, q1-q3-4] le geste et une pause de la MÊME répétition partent dans le MÊME lot, sans écart d’horloge : le point refuse les deux et le bilan compte chaque écriture UNE fois (« 2 refusée(s) par le point ») ; lignes égales, les deux écritures au dossier de récupération', async () => {
+  it('2.28 même lot [rouge attendu ; revue g30, q1-q3-4] le geste et une pause de la MÊME répétition partent dans le MÊME lot, sans écart d’horloge : le point refuse les deux et le bilan compte chaque écriture UNE fois (« 2 refusées par le point ») ; lignes égales, les deux écritures au dossier de récupération', async () => {
     const x = await gestureThenHeld('same-repeat', 0);
     expect(x.run.waiting).toBe(0); // la prémisse : rien n'est gardé, les deux écritures ont reçu une réponse définitive du point
     expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(2);
     expect(text(x.w.a)).toContain(MOVED.slice(0, 60)); // le geste
     expect(text(x.w.a)).toContain(IMPLICIT_CARD.slice(0, 60)); // la pause, refusée par le point lui-même
     expect(x.run.refused).toBe(2);
-    expect(x.run.message).toContain('2 refusée(s) par le point');
+    expect(x.run.message).toContain('2 refusées par le point');
     expect(x.run.realigned).toBe(true);
     expect(x.run.recovered).toBe(2);
     await settle(x.w);
@@ -1390,7 +1390,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     const x = await gestureThenHeld('other-repeat');
     expect(x.run.realigned).toBe(true);
     expect(x.run.refused).toBe(1); // le geste seul
-    expect(x.run.message).toContain('1 écriture(s) en attente réappliquée(s)');
+    expect(x.run.message).toContain('1 écriture en attente réappliquée');
     const row = x.w.a.requireSession().db.get<{ paused: number }>('SELECT paused FROM automation_card_repeats WHERE id = ?', x.other);
     expect(row?.paused).toBe(1);
     const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat');
@@ -1425,7 +1425,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     expect(run.message).not.toMatch(REALIGN_SAID);
     expect(run.message).not.toContain('la copie reprend l’état du point');
     expect(run.message).not.toContain('portée de la copie différente');
-    expect(run.message).toContain('1 changement(s) de la façon de compter refusé(s) par le point : ce poste garde encore le changement refusé');
+    expect(run.message).toContain('1 changement de la façon de compter refusé par le point : ce poste garde encore le changement refusé');
     expect(run.message).toContain('essayé à chaque synchronisation');
     expect(run.message).toContain('dossier de récupération');
     expect(cardRows(x.w.a)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-12', paused: 0 }]); // la copie garde encore le changement : c'est ce que la phrase dit
@@ -1452,7 +1452,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     expect(ops.map((o) => o.state)).toEqual(['applied', 'applied', 'pending']); // la création, le geste, la pause
     expect(JSON.parse(ops[2]!.error ?? '{}')).toMatchObject({ code: 'CLOCK' });
     expect(run.waiting).toBe(1);
-    expect(run.message).toContain('1 gardée(s) à envoyer');
+    expect(run.message).toContain('1 gardée à envoyer');
     expect(run.refused).toBe(0);
     expect(run.realigned).toBeUndefined();
     expect(cardRows(x.w.p)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 0 }]); // au point : le geste, pas encore la pause

@@ -744,7 +744,7 @@ export class RecordingShareService {
   private async changeState(
     shareId: string,
     to: SharedContentState,
-    opts: { from: readonly SharedContentState[]; author?: boolean; queueMethod?: string; deadline?: boolean; notIfRefused?: boolean },
+    opts: { from: readonly SharedContentState[]; author?: boolean; queueMethod?: string; deadline?: boolean; notIfRefused?: boolean; enqueue?: 'recordingShares.purge' },
   ): Promise<RecordingShare> {
     const t = await this.requireTeam();
     // Balayage attendu **avant** de lire le partage (MC46-M-1) : la ligne lue ensuite n'est jamais périmée par une autre
@@ -769,6 +769,12 @@ export class RecordingShareService {
       const rows = this.s.db.all<{ id: string; method: string; params: string; account_id: string }>('SELECT id, method, params, account_id FROM recording_share_outbox WHERE method = ? ORDER BY created_at, id', opts.queueMethod);
       element = rows.find((e) => outboxCallMatches({ method: e.method, params: safeJson(e.params), accountId: e.account_id }, call))?.id ?? null;
       if (!element) throw shareRefusal('queue_only');
+      // Élément devenu sans objet (AUD-7) : le partage a changé d'état avant le cycle (arrêt, purge, « accord retiré » reçu
+      // d'un autre poste). L'élément est retiré sans refus ; jamais gardé comme anomalie rejouée à chaque cycle.
+      if (!opts.from.includes(r.state)) {
+        this.s.tx(() => this.s.db.run('DELETE FROM recording_share_outbox WHERE id = ?', element));
+        return this.toShare(r, { masked: false, canManage: t.canManage });
+      }
     }
     // Échéance et état de départ : à l'origine et au point ; jamais au rejeu reçu du point (le point fait foi, §9.1
     // point 12, MC34-M-3).
@@ -792,6 +798,9 @@ export class RecordingShareService {
       // Contenu publié par ce poste retiré à l'arrêt, à la purge et au retrait (§9.1 point 4) ; jamais au rejeu.
       if (!this.replayed) this.s.db.run("DELETE FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", r.id);
       this.record(r.project_id, RECORDING_SHARE_ENTITY, r.id, to, STATE_SUMMARIES[to], { from: r.state });
+      // Purge de l'auteur (FIN-A, D-2 d'ORCH) : elle doit aussi atteindre les copies des autres postes ; l'élément est déposé
+      // dans la transaction de la purge, un seul par partage (`purge` rejoué par l'exécuteur de K : voir `purge`).
+      if (opts.enqueue && !this.replayed && !queuedCallId(this.s, opts.enqueue, r.id, null)) enqueueShareCall(this.s, { method: opts.enqueue, shareId: r.id }, tokenAccountIdOf(this.s));
       if (lateral) this.recordGap(r.project_id, r.id, `Écart avec le point : partage « ${r.state} » sur ce poste, « ${to} » au point ; l’état du point est appliqué ici.`);
     });
     return this.toShare({ ...r, state: to, state_at: at, state_by_account_id: this.s.actor.id }, { masked: false, canManage: t.canManage });
@@ -805,8 +814,28 @@ export class RecordingShareService {
     return this.changeState(p.shareId, 'stopped', { from: STOPPABLE, notIfRefused: true });
   }
 
-  purge(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, author: true, notIfRefused: true });
+  async purge(p: { shareId: string }): Promise<RecordingShare> {
+    // Rejeu par l'exécuteur de K d'un élément déposé par la purge (FIN-A, D-2) : le partage est déjà purgé ; l'élément est
+    // retiré et rien d'autre n'est écrit (jamais « déjà purgé » gardé comme refus dans la file).
+    if (!this.replayed) {
+      const t = await this.requireTeam();
+      // Ligne du partage disparue avant le cycle (AUD-7 : copie hors portée retirée) : l'élément de file n'a plus d'objet ;
+      // retiré sans refus (jamais gardé comme anomalie rejouée à chaque cycle). L'exécuteur ne lit pas le résultat.
+      if (!this.s.db.get('SELECT 1 AS x FROM recording_shares WHERE id = ?', p.shareId)) {
+        const gone = queuedCallId(this.s, 'recordingShares.purge', p.shareId, this.s.actor.id);
+        if (gone) {
+          this.s.tx(() => this.s.db.run('DELETE FROM recording_share_outbox WHERE id = ?', gone));
+          return null as unknown as RecordingShare;
+        }
+      }
+      const r = this.share(p.shareId);
+      const element = r.state === 'purged' && r.author_account_id === this.s.actor.id ? queuedCallId(this.s, 'recordingShares.purge', r.id, this.s.actor.id) : null;
+      if (element) {
+        this.s.tx(() => this.s.db.run('DELETE FROM recording_share_outbox WHERE id = ?', element));
+        return this.toShare(r, { masked: false, canManage: t.canManage });
+      }
+    }
+    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, author: true, notIfRefused: true, enqueue: 'recordingShares.purge' });
   }
 
   purgeAsManager(p: { shareId: string }): Promise<RecordingShare> {
@@ -1187,6 +1216,35 @@ export function enqueueShareCall(
 }
 
 /**
+ * Accord d'enregistrement retiré (FIN-A, A1 ; MC37-KF-7) : `recordingShares.flagConsentWithdrawn` est déposé dans la file
+ * du poste pour chaque partage **actif** que le compte attendu (titulaire du jeton, sinon compte choisi) a publié depuis
+ * un enregistrement de cette réunion — un seul élément par partage. À appeler dans la transaction du retrait ; l'exécuteur
+ * de K joue ensuite l'élément sous ce compte (les autres auteurs marquent leurs partages depuis leur propre poste).
+ * Rend le nombre d'éléments déposés.
+ */
+export function enqueueConsentWithdrawn(s: WorkspaceSession, meetingId: string): number {
+  const tokenAccountId = tokenAccountIdOf(s);
+  const author = tokenAccountId ?? s.actor.id;
+  const queued = new Set(
+    s.db
+      .all<{ params: string }>("SELECT params FROM recording_share_outbox WHERE method = 'recordingShares.flagConsentWithdrawn'")
+      .map((e) => (safeJson(e.params) as { shareId?: unknown } | null)?.shareId),
+  );
+  let n = 0;
+  for (const r of s.db.all<{ id: string }>(
+    `SELECT sh.id FROM recording_shares sh JOIN recordings r ON r.id = sh.recording_id
+      WHERE r.meeting_id = ? AND sh.state = 'active' AND sh.author_account_id = ? ORDER BY sh.created_at, sh.id`,
+    meetingId,
+    author,
+  )) {
+    if (queued.has(r.id)) continue;
+    enqueueShareCall(s, { method: 'recordingShares.flagConsentWithdrawn', shareId: r.id }, tokenAccountId);
+    n++;
+  }
+  return n;
+}
+
+/**
  * Lignes `published` des partages devenus non actifs (MC34-M-4, §9.1 point 4) : retirées **hors rejeu**, par un appel
  * de premier niveau non capté (après la réception ou à l'ouverture de l'espace), jamais dans le rejeu. Rend le nombre
  * de lignes retirées.
@@ -1233,6 +1291,15 @@ export function tokenAccountIdOf(s: WorkspaceSession): string | null {
 }
 
 /** `retire` déjà dans la file du poste pour ce partage (tout compte attendu confondu) ? Un seul élément par partage. */
+/** Identifiant de l'élément de file `method` du partage (du compte attendu `accountId` si donné), ou `null`. */
+function queuedCallId(s: WorkspaceSession, method: string, shareId: string, accountId: string | null): string | null {
+  return (
+    s.db
+      .all<{ id: string; params: string; account_id: string }>('SELECT id, params, account_id FROM recording_share_outbox WHERE method = ? ORDER BY created_at, id', method)
+      .find((e) => (safeJson(e.params) as { shareId?: unknown } | null)?.shareId === shareId && (accountId === null || e.account_id === accountId))?.id ?? null
+  );
+}
+
 function queuedRetire(s: WorkspaceSession, shareId: string): boolean {
   return s.db
     .all<{ params: string }>("SELECT params FROM recording_share_outbox WHERE method = 'recordingShares.retire'")

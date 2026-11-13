@@ -290,8 +290,8 @@ describe('réalignement : sauvegardes automatiques du poste et magasin des conte
     // d'origine (absent de l'état servi : son écriture n'y est pas).
     const trace = JSON.parse(dbB().get<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realigned' ORDER BY seq DESC LIMIT 1`)!.data) as Record<string, unknown>;
     expect.soft(trace, 'trace sync.realigned').toMatchObject({ contentsCarried: 1, contentsDropped: 1, recoveredByKind: { contents: 1 }, autoBackupsCarried: 2 });
-    expect.soft(res.message, 'bilan').toContain('1 contenu(s) du magasin');
-    expect.soft(res.message, 'bilan').toContain('gardé(s) dans le dossier de récupération');
+    expect.soft(res.message, 'bilan').toContain('1 contenu du magasin');
+    expect.soft(res.message, 'bilan').toMatch(/gardés? dans le dossier de récupération/);
     expect.soft(dbB().all(`SELECT item_key FROM sync_recovery_items WHERE kind = 'contents'`), 'dossier de récupération').toEqual([{ item_key: pendingBeta.sha256 }]);
     expect.soft(auditFiles(s.wsB, dbB(), new Set([s.alpha])), 'audit rien hors portée').toEqual([]);
 
@@ -353,7 +353,7 @@ describe('réalignement : sauvegardes automatiques du poste et magasin des conte
     // Bilan : vivants de Beta et de Delta comptés retirés ; en attente sur Beta et sur Delta (écritures non acceptées) gardés
     // au dossier de récupération (T1c, D-SD-9 A).
     expect.soft(lastRealigned(dbB()), 'trace sync.realigned').toMatchObject({ contentsCarried: 1, contentsDropped: 2, recoveredByKind: { contents: 2 }, autoBackupsCarried: 2 });
-    expect.soft(res.message, 'bilan').toContain('2 contenu(s) du magasin');
+    expect.soft(res.message, 'bilan').toContain('2 contenus du magasin');
     expect.soft(auditFiles(s.wsB, dbB(), new Set([s.alpha])), 'audit rien hors portée').toEqual([]);
     expect.soft(storeTexts(s.wsB).filter((t) => [VIVE_DELTA, ATTENTE_DELTA].includes(t)), 'magasin sans contenu de Delta').toEqual([]);
 
@@ -451,7 +451,7 @@ describe('réalignement : sauvegardes automatiques du poste et magasin des conte
     // Constat de la relecture (S4), inchangé : l'extension n'est plus dans la copie (choix du module des extensions).
     expect(existsSync(join(s.wsB, 'files', 'extensions'))).toBe(false);
     expect.soft(lastRealigned(s.b.requireSession().db), 'trace sync.realigned').toMatchObject({ unservedFilesLost: 1 });
-    expect.soft(res.message, 'bilan').toContain('1 fichier(s) de ce poste');
+    expect.soft(res.message, 'bilan').toContain('1 fichier de ce poste');
   });
 
   it('poste à copie (lecteur d’un seul type) : sauvegardes automatiques gardées à chaque synchronisation, réalignée ou non', async () => {

@@ -201,7 +201,7 @@ describe('D2a : limites de cartes sur deux postes et un point (UC-42)', () => {
     expect(key(w.n)).toEqual(key(w.p));
   }, 300_000);
 
-  it('poste ancien (R-ANCIEN) sans `board.setLimit` : « 1 reçue(s) non appliquée(s) ici », sans arrêt ni divergence signalée', async () => {
+  it('poste ancien (R-ANCIEN) sans `board.setLimit` : « 1 reçue non appliquée ici », sans arrêt ni divergence signalée', async () => {
     const older = BACKEND_MODULES.map((m) =>
       m.id === 'boards'
         ? {
@@ -221,7 +221,7 @@ describe('D2a : limites de cartes sur deux postes et un point (UC-42)', () => {
     const out: unknown[] = [];
     for (let i = 0; i < 3; i++) out.push(await w.a.call('sync.syncNow'), await w.n.call('sync.syncNow'));
     const journalN = await w.n.call('sync.journal');
-    expect(out[1]).toMatchObject({ ok: true, receivedFailed: 1, message: expect.stringContaining('1 reçue(s) non appliquée(s) ici') });
+    expect(out[1]).toMatchObject({ ok: true, receivedFailed: 1, message: expect.stringContaining('1 reçue non appliquée ici') });
     expect(LIMITS(w.a)).toHaveLength(1);
     expect(LIMITS(w.n)).toHaveLength(0);
     expect(w.n.requireSession().db.all(`SELECT id FROM items WHERE id = ?`, later.id)).toHaveLength(1);

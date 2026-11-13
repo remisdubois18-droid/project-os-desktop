@@ -160,7 +160,7 @@ describe('verrou persistant : message exact, rien de créé (E3b, E3c, Q4, LK5-2
     const pointDir = join(root, 'point');
     Object.assign(locks, { rm: 1000, rmMatch: /[\\/]files[\\/]recordings$/ });
     const error = await openPointWorkspace(app('Point'), pointDir, archive).then(() => null, (e: unknown) => e);
-    expect(error).toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/verrouillé par un autre programme .*Rien n'a été créé dans le dossier choisi ; réessayez/) });
+    expect(error).toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/verrouillé par un autre programme .*Rien n’a été créé dans le dossier choisi ; réessayez/) });
     expect(existsSync(join(pointDir, 'espace'))).toBe(false);
     // Le verrou empêche aussi le retrait de la préparation : elle reste, et le message la nomme par son chemin.
     const prep = preparationDirOf(join(pointDir, 'espace'));

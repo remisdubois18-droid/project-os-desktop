@@ -32,7 +32,7 @@ const ADVANCED = 'L’échéance de cette carte a avancé entre-temps : ouvrez l
 const NOT_OCCURRENCE = 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.';
 const REALIGN_SAID = 'la copie reprend l’état du point';
 const KEPT_SAID = 'ce poste garde encore le changement refusé';
-const REAPPLIED = 'écriture(s) en attente réappliquée(s)';
+const REAPPLIED = /écritures? en attente réappliquées?/;
 
 /* ------------------------------------------------------------------------------------------------ Montage */
 
@@ -215,7 +215,7 @@ describe('CAL-l (g30, q1-q3-1) — un réglage de la répétition encore en atte
     // La pause n'est pas appliquée : la copie de A est celle du point, comme le message le dit.
     expect(cardRow(x.w.a, x.id)).toEqual(POINT);
     expect(cardRow(x.w.p, x.id)).toEqual(POINT);
-    expect(run.message).not.toContain(REAPPLIED);
+    expect(run.message).not.toMatch(REAPPLIED);
     // Jamais une perte silencieuse : elle reste « à envoyer », avec la phrase du juge.
     expect(ops[1]).toMatchObject({ state: 'pending', reason: 'at-return', code: 'VALIDATION', message: IMPLICIT_CARD });
     expect(run.refused).toBe(1); // une seule écriture refusée par le point dans ce cycle : le geste
@@ -250,10 +250,10 @@ describe('CAL-l (g30, q1-q3-1) — un réglage de la répétition encore en atte
     const second = await syncAtPointTime(x.w.a, at('2026-08-12'));
     expect(second.ok, JSON.stringify(second)).toBe(true);
     expect(second.waiting).toBe(1); // la prémisse : la pause est gardée par la réponse `retry` (CLOCK)
-    expect(second.message).toContain('1 gardée(s) à envoyer');
+    expect(second.message).toContain('1 gardée à envoyer');
     expect(second.realigned).toBe(true);
     expect(cardRow(x.w.a, x.id)).toEqual(POINT);
-    expect(second.message).not.toContain(REAPPLIED);
+    expect(second.message).not.toMatch(REAPPLIED);
     expect(opsOn(x.w.a, 'automation.saveRepeat', x.id)[1]).toMatchObject({ state: 'pending', reason: 'at-return', paused: true, code: 'VALIDATION', message: IMPLICIT_CARD });
     // Horloge corrigée : le point refuse la pause.
     x.clk.t = at('2026-08-12') + 60 * MIN;
@@ -283,7 +283,7 @@ describe('CAL-l (g30, q1-q3-1) — un réglage de la répétition encore en atte
     expect(second.message).toContain('1 en attente (autre compte ou ancien nœud)'); // la prémisse : l'écriture de Nina n'est pas envoyée sous le jeton de Camille
     expect(cardRow(x.w.a, x.id)).toEqual(POINT);
     expect(cardRow(x.w.p, x.id)).toEqual(POINT);
-    expect(second.message).not.toContain(REAPPLIED);
+    expect(second.message).not.toMatch(REAPPLIED);
     const ops = opsOn(x.w.a, 'automation.saveRepeat', x.id);
     expect(ops[1]).toMatchObject({ state: 'pending', reason: 'at-return', by: 'Nina', paused: true, code: 'VALIDATION', message: IMPLICIT_CARD });
     await settle(x.w);
@@ -318,7 +318,7 @@ describe('CAL-l (g30, q1-q3-1) — un réglage de la répétition encore en atte
     expect(run.ok, JSON.stringify(run)).toBe(true);
     expect(run.waiting).toBe(2); // la prémisse : les deux écritures sont gardées par CLOCK
     expect(run.realigned).toBe(true);
-    expect(run.message).toContain(`2 ${REAPPLIED}`);
+    expect(run.message).toContain("2 écritures en attente réappliquées");
     expect(cardRow(x.w.a, x.id)).toEqual(POINT);
     expect(cardRow(x.w.a, x.other)).toMatchObject({ unit: 'week', paused: 1 });
     expect(x.w.a.requireSession().db.get<{ title: string }>('SELECT title FROM items WHERE id = ?', card.id)?.title).toBe('Carte faite pendant l’attente');
@@ -347,7 +347,7 @@ describe('CAL-l (g30, q1-q3-1) — un réglage de la répétition encore en atte
     expect(run.ok, JSON.stringify(run)).toBe(true);
     expect(run.waiting).toBe(1); // la prémisse : le second geste est gardé par CLOCK
     expect(run.realigned).toBe(true);
-    expect(run.message).toContain(`1 ${REAPPLIED}`);
+    expect(run.message).toContain("1 écriture en attente réappliquée");
     expect(cardRow(x.w.a, x.id)).toEqual(POINT); // le geste refusé n'est pas revenu
     expect(cardRow(x.w.a, x.other)).toEqual(mine); // le geste valable est réappliqué
     expect(opsOn(x.w.a, 'automation.saveRepeat', x.other)).toMatchObject([{ state: 'pending', reason: null, marked: true }]);
@@ -407,7 +407,7 @@ describe('CAL-l (g30, q1-q3-2) — échéance qui se répète : la série a chan
     const point = dueRows(w.p);
     expect(point).toEqual([{ series, unit: 'day', every: 2, target_card: nextA, paused: 0 }]);
     expect(dueRows(w.a)).toEqual(point);
-    expect(run.message).not.toContain(REAPPLIED);
+    expect(run.message).not.toMatch(REAPPLIED);
     expect(opsOn(w.a, 'automation.setDueRepeat', nextA)).toMatchObject([{ state: 'pending', reason: 'at-return', marked: false, paused: true, code: 'VALIDATION', message: IMPLICIT_DUE }]);
     // Horloge corrigée : le point refuse la pause ; les trois copies sont égales.
     clk.t = at('2026-08-07') + 60 * MIN;
@@ -433,7 +433,7 @@ describe('CAL-l (g30, q1-q3-3 et q1-q3-5) — le réalignement du refus n’abou
     expect(run.realigned).toBe(false);
     expect(x.w.a.requireSession()).not.toBe(before); // la prémisse : l'espace a été fermé puis rouvert (échec après la fermeture)
     expect(run.refused).toBe(1);
-    expect(run.message).toContain(`1 changement(s) de la façon de compter refusé(s) par le point : ${KEPT_SAID}`);
+    expect(run.message).toContain(`1 changement de la façon de compter refusé par le point : ${KEPT_SAID}`);
     expect(run.message).toContain('réalignement refusé');
     expect(run.message).not.toContain(REALIGN_SAID);
     expect(run.message).not.toContain('portée de la copie différente');

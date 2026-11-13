@@ -27,6 +27,7 @@ import { SOURCE_MASTER_LABEL, SOURCE_RESOLUTION_LABELS, SYNC_DECISION_LABELS, SY
 import { nothingToDoMessage } from './pending-rows';
 import { CountsList } from './SyncHistory';
 import { TeamNotice } from './TeamNotice';
+import { plural } from '../../components/text';
 
 export function SyncPanel({ connection, onClose }: { connection: ConnectorSummary; onClose: () => void }) {
   const uid = useId();
@@ -98,7 +99,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
       <section className="connectors-card" aria-labelledby={`${uid}-done`}>
         <h3 id={`${uid}-done`}>Synchronisation appliquée</h3>
         <p className="connectors-done" role="status">
-          Synchronisation de « {connection.label} » appliquée : {done.counts.toProject} ligne(s) reportée(s) dans le projet{peer === 'source' ? '.' : `, ${done.counts.toFile} dans le fichier.`}
+          Synchronisation de « {connection.label} » appliquée : {plural(done.counts.toProject, 'ligne reportée', 'lignes reportées')} dans le projet{peer === 'source' ? '.' : `, ${done.counts.toFile} dans le fichier.`}
         </p>
         <CountsList counts={done.counts} />
         {done.previousCopy && <p className="muted">Version précédente du fichier conservée dans l’espace : {done.previousCopy}</p>}
@@ -169,7 +170,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
           {analysis.decisionsTaken > 0 && (
             <label className="connectors-check connectors-decisions">
               <input type="checkbox" checked={confirmDecisions} onChange={(e) => setConfirmDecisions(e.target.checked)} />
-              Je confirme que {analysis.decisionsTaken} décision(s) arrivent dans un état terminé (décisions prises), comme indiqué ci-dessus.
+              Je confirme que {plural(analysis.decisionsTaken, 'décision arrive', 'décisions arrivent')} dans un état terminé (décisions prises), comme indiqué ci-dessus.
             </label>
           )}
           <ErrorBanner error={applyError} title="La synchronisation n’a pas été appliquée" />
@@ -220,9 +221,9 @@ export function syncPeer(connection: Pick<ConnectorSummary, 'transport' | 'remot
 export function analysisLine(analysis: Pick<ConnectorAnalysis, 'first' | 'file'>, peer: SyncPeer): string {
   const head = analysis.first ? 'Première synchronisation' : 'Synchronisation';
   const f = analysis.file;
-  if (peer === 'source') return `${head} avec l’outil « ${f.fileName} » ${f.exists ? `(${f.dataRows} enregistrement(s) lu(s))` : '(lecture de l’outil impossible)'}.`;
+  if (peer === 'source') return `${head} avec l’outil « ${f.fileName} » ${f.exists ? `(${plural(f.dataRows, 'enregistrement lu', 'enregistrements lus')})` : '(lecture de l’outil impossible)'}.`;
   const sheet = f.sheet ? `, feuille « ${f.sheet} »` : '';
-  return `${head} avec « ${f.fileName} »${sheet} ${f.exists ? `(${f.dataRows} ligne(s) ou événement(s))` : peer === 'calendar-incoming' ? '(fichier source indisponible)' : '(le fichier sera créé)'}.`;
+  return `${head} avec « ${f.fileName} »${sheet} ${f.exists ? `(${plural(f.dataRows, 'ligne ou événement', 'lignes ou événements')})` : peer === 'calendar-incoming' ? '(fichier source indisponible)' : '(le fichier sera créé)'}.`;
 }
 
 /** Tableau des lignes analysées ; l'état en face (`syncPeer`) est calculé ici et transmis à chaque ligne (tranche CF-Ta). */
@@ -406,7 +407,7 @@ function ValueMappingsEditor({ analysis, onSaved, onError }: { analysis: Connect
     <fieldset className="connectors-fieldset connectors-values">
       <legend>Correspondances de valeurs</legend>
       <p className="hint">
-        Libellés lus {fromTool ? 'dans l’outil' : 'dans le fichier'} pour les statuts, étapes et options. {unresolved > 0 ? `${unresolved} valeur(s) sans correspondance : les lignes concernées sont en erreur.` : 'Toutes les valeurs sont reconnues.'}{' '}
+        Libellés lus {fromTool ? 'dans l’outil' : 'dans le fichier'} pour les statuts, étapes et options. {unresolved > 0 ? `${plural(unresolved, 'valeur sans correspondance', 'valeurs sans correspondance')} : les lignes concernées sont en erreur.` : 'Toutes les valeurs sont reconnues.'}{' '}
         Un choix est enregistré dans la connexion et relance l’analyse.
       </p>
       <label className="connectors-check">
