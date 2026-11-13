@@ -652,7 +652,7 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
 async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean, opts: VerifyOptions): Promise<VerifiedArchive> {
   const ctl = opts.ctl;
   const checks: string[] = [];
-  checks.push(encrypted ? 'Archive chiffrée (POSENC v1).' : 'Archive non chiffrée (format ZIP hérité) — acceptée pour compatibilité.');
+  checks.push(encrypted ? 'Archive chiffrée.' : 'Archive non chiffrée (format ZIP hérité) — acceptée pour compatibilité.');
   const manifest = await readManifestEntry(reader);
   checks.push('Format de sauvegarde reconnu (project-os/backup v1).');
   const content = checkStructure(reader, manifest);
@@ -739,7 +739,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   if (issues.length > 0) {
     throw invalid(`La sauvegarde a été modifiée ou est endommagée : ${issues[0]!.message}`, { issues });
   }
-  checks.push(`Empreintes SHA-256 conformes (${actual.length} éléments).`);
+  checks.push(`Empreintes des fichiers conformes (${actual.length} éléments).`);
 
   // Manifeste de l'espace.
   let wsManifest;
@@ -768,7 +768,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     } catch (e) {
       throw invalid('La base de données contenue dans la sauvegarde est endommagée.', { message: errMessage(e) });
     }
-    checks.push('Base de données intègre (quick_check).');
+    checks.push('Base de données intègre.');
     requireDataIntegrity(db);
     const shared = excludedDocuments(db);
     sharedDocuments = shared.length;

@@ -2,7 +2,7 @@
  * Réglages du poste (hors espace) : profil local, espaces récents, dernier espace ouvert.
  * Écriture atomique (fichier temporaire puis renommage), privée (0o600, comme le coffre — SEC-D-8).
  */
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { writePrivateFileDurable } from '../util/files';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -67,6 +67,8 @@ export const MAX_RECENT = 10;
 export class AppSettingsStore {
   private data: AppSettings;
   readonly file: string;
+  /** Fichier existant mais illisible (abîmé, écrit par autre chose) : copié avant le premier écrasement. */
+  private unreadable = false;
 
   constructor(private readonly dir: string) {
     this.file = join(dir, 'settings.json');
@@ -77,9 +79,23 @@ export class AppSettingsStore {
     if (!existsSync(this.file)) return structuredClone(DEFAULTS);
     try {
       const parsed = SettingsSchema.safeParse(JSON.parse(readFileSync(this.file, 'utf8')));
+      if (!parsed.success) this.unreadable = true;
       return parsed.success ? parsed.data : structuredClone(DEFAULTS);
     } catch {
+      this.unreadable = true;
       return structuredClone(DEFAULTS);
+    }
+  }
+
+  /** Copie du fichier illisible à côté de lui (`settings.illisible-<date>.json`) avant que les valeurs par défaut ne l'écrasent ; sans effet si elle échoue. */
+  private keepUnreadableCopy(): void {
+    this.unreadable = false;
+    try {
+      if (!lstatSync(this.file).isFile()) return;
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      copyFileSync(this.file, join(this.dir, `settings.illisible-${stamp}.json`));
+    } catch {
+      /* rien à copier ou copie refusée : l'écriture des réglages continue */
     }
   }
 
@@ -92,6 +108,7 @@ export class AppSettingsStore {
     fn(draft);
     this.data = SettingsSchema.parse(draft);
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    if (this.unreadable) this.keepUnreadableCopy();
     // Temporaire recréé en 0600, synchronisé sur le disque avant renommage (SEC-D-8 ; revue zone 1 m-5).
     writePrivateFileDurable(this.file, JSON.stringify(this.data, null, 2));
     return this.get();

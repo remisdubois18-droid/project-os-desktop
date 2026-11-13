@@ -74,7 +74,9 @@ describe('Contrôle d’intégrité : lignes propres au poste d’origine retir�
     expect(ok).toMatchObject({ ok: true, missing: 0, retiredStationEvents: retired, protections: { noUpdate: true, noDelete: true } });
     const text = ok.messages.join(' ');
     expect(text).toContain('Lignes propres au poste d’origine retirées de cette copie (R-35, Q3)');
-    expect(text).toContain(retired > 1 ? `${retired} numéros` : `${retired} numéro`);
+    // Rendu épinglé (jeu de départ : trois numéros retirés, n° 16 à 18), sans recalculer la condition du code.
+    expect(retired).toBe(3);
+    expect(text).toContain('3 numéros (n° 16 à 18), gardés sans contenu');
     expect(text).toContain(`n° ${ranges[0]!.first}`);
     expect(text).not.toMatch(/manquant/);
 
@@ -150,12 +152,15 @@ describe('Contrôle d’intégrité : lignes propres au poste d’origine retir�
     expect(new AuditService(p.requireSession()).integrity()).toMatchObject({ ok: false, missing: 1 });
   });
 
-  it('message : trois plages au plus, puis le nombre des autres (MC36-C-4)', async () => {
+  it.each([
+    [3, 'et 1 autre plage'],
+    [5, 'et 3 autres plages'],
+  ])('message : trois plages au plus, puis le nombre des autres (MC36-C-4) : %i plages', async (count, tail) => {
     const o = await origin();
     const p = await point(o.a);
     const db = p.requireSession().db;
-    // Cinq plages d'une ligne chacune, retirées hors application et relevées comme le ferait K (copie de test).
-    const seqs = db.all<{ seq: number }>('SELECT seq FROM events ORDER BY seq').map((x) => x.seq).filter((x, i) => i % 2 === 1).slice(0, 5);
+    // Trois ou cinq plages d'une ligne chacune (s'ajoutant à la plage déjà relevée par la copie), retirées hors application et relevées comme le ferait K (copie de test).
+    const seqs = db.all<{ seq: number }>('SELECT seq FROM events ORDER BY seq').map((x) => x.seq).filter((x, i) => i % 2 === 1).slice(0, count);
     db.exec('DROP TRIGGER events_no_delete');
     const at = new Date().toISOString();
     for (const seq of seqs) {
@@ -163,8 +168,20 @@ describe('Contrôle d’intégrité : lignes propres au poste d’origine retir�
       db.run('INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, removed_at) VALUES (?, ?, 1, ?, ?)', seq, seq, 'join', at);
     }
     const line = new AuditService(p.requireSession()).integrity().messages.find((m) => m.startsWith('Lignes propres'))!;
-    expect(line).toMatch(/et \d+ autres? plages?/);
+    expect(line).toContain(tail);
+    expect(line).not.toMatch(/\(s\)/);
     expect(line.match(/n° \d+/g)).toHaveLength(3);
+  });
+
+  it('message : une seule plage d’une seule ligne, au singulier (V2-4)', async () => {
+    const o = await origin();
+    const db = o.a.requireSession().db;
+    const seq = db.all<{ seq: number }>('SELECT seq FROM events ORDER BY seq').map((x) => x.seq)[3]!;
+    db.exec('DROP TRIGGER events_no_delete');
+    db.run('DELETE FROM events WHERE seq = ?', seq);
+    db.run('INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, removed_at) VALUES (?, ?, 1, ?, ?)', seq, seq, 'join', new Date().toISOString());
+    const line = new AuditService(o.a.requireSession()).integrity().messages.find((m) => m.startsWith('Lignes propres'))!;
+    expect(line).toContain(`: 1 numéro (n° ${seq}), gardé sans contenu ;`);
   });
 
   it('espace rejoint par un second poste (`sync.join`) : relevé reproduit, contrôle d’intégrité vert', async () => {

@@ -3,7 +3,7 @@
  * récent est refusé sans être modifié.
  */
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
@@ -85,6 +85,13 @@ export function workspaceInfo(db: Db, directory: string): WorkspaceInfo {
   };
 }
 
+/** Même phrase que l'écran d'accueil (`FULL_PATH_NEEDED`) : un dossier relatif se lirait depuis le dossier de travail du processus. */
+const FULL_PATH_NEEDED = 'Indiquez le chemin complet du dossier, depuis la racine du disque (ou utilisez « Parcourir… »).';
+export function requireFullPath(directory: string): string {
+  if (!isAbsolute(directory)) throw new PosError('VALIDATION', FULL_PATH_NEEDED);
+  return directory;
+}
+
 export class WorkspaceManager {
   constructor(private readonly opts: ManagerOptions) {}
 
@@ -136,7 +143,7 @@ export class WorkspaceManager {
   }
 
   create(directoryInput: string, name: string, actor: Actor): WorkspaceSession {
-    const directory = resolve(directoryInput);
+    const directory = resolve(requireFullPath(directoryInput));
     try {
       return this.createIn(directory, name, actor);
     } catch (e) {
@@ -237,7 +244,7 @@ export class WorkspaceManager {
    * `beforeMigrate` (sauvegarde de sécurité) sont attendus avec progression et annulation, avant toute modification.
    */
   async open(directoryInput: string, actor: Actor, opts: OpenOptions = {}): Promise<WorkspaceSession> {
-    const directory = resolve(directoryInput);
+    const directory = resolve(requireFullPath(directoryInput));
     const paths = workspacePaths(directory);
     let manifest: ReturnType<typeof readManifest>;
     let lock: WorkspaceLock;
