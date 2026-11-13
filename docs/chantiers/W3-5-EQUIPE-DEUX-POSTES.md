@@ -1,7 +1,7 @@
 # W3-5 — Équipe sur deux postes (point local) : parcours transversal, vague 3 de l’audit avant diffusion
 
 - **Branche** : `claude/w3-5-equipe-deux-postes` (depuis `claude/scr-integration`, `96d9dddb`). **Décision** : D-220.
-- **Étape** : 0 (parcours écrit), puis jeu par l’écran. **Statut** : en cours.
+- **Étape** : 0 (parcours écrit), puis jeu par l’écran. **Statut** : clos (intégré dans g47, D-221).
 - **UC** : UC-42 (collaboration, deux postes), UC-36 (comptes et droits). Hors périmètre, en pause : grille des droits, équipe complète (SD), connecteurs par familles (CF).
 - **Repères** : `docs/guide/13-comptes-equipe.md`, `docs/guide/16-partage-de-projet.md`, `docs/VERIFICATION_DEUX_PC.md` (ce qui se joue sur une machine), modèle `tests/e2e/fin-a-collaboration.spec.ts`.
 
@@ -49,4 +49,6 @@ Essai durable : `tests/e2e/w3-5-equipe-deux-postes.spec.ts` (10 essais en série
 
 ## Restitution
 
-(à compléter : suites complètes)
+Joué par l’écran : voir « Écrans traversés » et le journal (six défauts corrigés, essais `tests/e2e/w3-5-equipe-deux-postes.spec.ts` et `tests/integration/w3-5-noeud-coffre-verrouille.test.ts`). Non joué : équipe complète (SD) et grille des droits (en pause) ; deux vrais ordinateurs ; Windows (trousseau DPAPI) ; une personne devant l’écran.
+
+Vérification faite par ORCH sur l’assemblage g47 (`integ-g47`, tête `5fe6c80c`, Linux, conteneur), la session du lot s’étant arrêtée avant ses suites complètes : `npm run typecheck`, frontières, chevauchements : 0 ; `npx vitest run` (10 tranches) : 15 743 réussis, 1 échec (`formats-matrix`, preuve ODB, connu), 73 ignorés, 1 échec attendu ; `node scripts/build.mjs` puis `node scripts/run-e2e.mjs` (12 tranches) : **616 réussis, 11 ignorés, 1 échec et 1 non joué** — l’échec est `f1b-signature-fichier` (instable connu : après la fermeture d’une fenêtre, le focus s’est posé sur le message d’état au lieu du bouton d’origine ; rejoué seul trois fois : 2 essais sur 2 réussis à chaque fois ; journaux résumés dans `docs/revue/VERIFICATION_G47_2026-11-13.md`), le non joué est le second essai du même fichier, en série après l’échec (réussi dans les trois reprises). Les essais de ce lot sont verts dans ce passage, sauf l’essai `test.fixme` de la Demande W3-5-A, ignoré (rouge connu). Rien n’est vu par une personne ni sous Windows.
