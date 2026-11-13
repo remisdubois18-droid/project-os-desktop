@@ -73,7 +73,11 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
       <h3 id="documents-divergences-title">Écarts avec les données de référence (version {version.version})</h3>
       <ErrorBanner error={report.error ?? error} />
       {!r && <Spinner />}
-      {r?.unavailable && <p className="muted">{r.unavailable}</p>}
+      {r?.unavailable && (
+        <p className="muted" role="status">
+          {r.unavailable}
+        </p>
+      )}
       {r && !r.unavailable && r.divergences.length === 0 && (
         <p className="documents-ok" role="status">
           Aucun écart : le document correspond aux données de référence (comparaison avec la génération v{r.baseVersion}).
