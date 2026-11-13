@@ -1,0 +1,7 @@
+/** Textes exacts des refus de W4-6 (D-222) : le même libellé est vérifié dans chaque essai qui l’épingle. */
+export const CONNECTEUR_FICHIER_ILLISIBLE =
+  'Ce fichier ne peut pas être lu : son contenu ne ressemble pas à du texte ordinaire. Ouvrez-le dans votre tableur, puis enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».';
+export const IMPORT_FICHIER_ILLISIBLE =
+  'Ce fichier ne peut pas être lu : son contenu ne ressemble pas à du texte ordinaire (peut-être un autre format de fichier). Il n’est pas importé. Ouvrez-le dans votre tableur, puis enregistrez-le en « CSV UTF-8 ».';
+export const EXTENSION_ILLISIBLE =
+  'Ce fichier n’est pas une extension Project OS que l’on peut lire : il est abîmé, incomplet ou d’un autre format. Demandez-en une nouvelle copie à la personne qui vous l’a remise.';
