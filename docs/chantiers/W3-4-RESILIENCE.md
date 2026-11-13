@@ -1,6 +1,6 @@
 # W3-4 — Audit avant diffusion, vague 3 : résilience (sauvegarde, restauration, relance, incidents)
 
-**Statut** : actif (lancé le 2026-11-13, décision D-220, tête extraite `96d9dddb` = `claude/scr-integration`). **Branche** : `claude/w3-4-resilience`.
+**Statut** : restitué (résultats exacts : voir Restitution) (lancé le 2026-11-13, décision D-220, tête extraite `96d9dddb` = `claude/scr-integration`). **Branche** : `claude/w3-4-resilience`.
 **Responsable** : une seule session (cette fiche). Aucun UC neuf : parcours transversal, essais rouges puis correctifs minimaux.
 Repère : parcours 4 de `docs/STATUS.md` ; guide `docs/guide/02-espace-sauvegarde.md` et `16-partage-de-projet.md`.
 
@@ -40,8 +40,23 @@ Chaque ligne : preuve, essai rouge constaté pour la bonne raison (commité avan
 
 ## Demandes (non corrigées : plus de deux fichiers de `src`, décision métier, ou contrat)
 
-_Aucune pour le moment._
+- **D-1 Autres fenêtres avec `autoFocus` (à vérifier)** : le défaut W3-3 vient d’un `autoFocus` sur un champ d’une `Modal` (le focus est pris avant que la fenêtre note son déclencheur, donc Échap ne le rend pas). Le même motif existe dans d’autres écrans hors du parcours (`projects/NewProjectWizard.tsx:460`, `ChecklistPanel.tsx`, `NewBoardField.tsx`, `CardComments.tsx`, `KanbanColumnsPanel.tsx`) : certains sont dans une fenêtre, d’autres en ligne. **Non vérifié ici** (hors parcours, fichiers d’un autre domaine). Correctif proposé : un essai e2e par fenêtre (ouvrir, Échap, le focus revient au bouton), puis `data-autofocus` comme en W3-3.
+- **D-2 Dossier des documents absent : aucun signe hors de la page « Dossier des documents »** : à l’ouverture de l’espace, rien ne prévient la personne (ni bandeau, ni message au tableau de bord) ; elle l’apprend à la première écriture de document ou en ouvrant la page du dossier. Le message de la page est vrai et utile, l’espace reste ouvert, rien n’est écrit dans l’espace. Un bandeau serait une fonction neuve : décision au propriétaire.
+- **D-3 Détail de l’événement du Journal** : « Identifiant de l’élément : <UUID> · Événement <UUID> » reste affiché en bas du détail (`history/JournalPage.tsx:383`). C’est un détail technique volontaire (corrélation) ; à confirmer par le propriétaire pour une diffusion à des non informaticiens.
+- **D-4 Même défaut de niveau d’empilement ailleurs ?** W3-4 corrige le niveau de toutes les fenêtres (`Modal`), mais les fenêtres qui ne passent pas par `Modal` (s’il en existe) ne sont pas couvertes. Non cherché.
 
 ## Restitution
 
-_À écrire en fin de lot._
+**Ce qui a été joué** (essais e2e durables, application assemblée Electron réelle sous xvfb, par l’écran ; l’API sert seulement de décor ou de relecture, dit dans chaque essai) :
+
+- `w3-4-a-sauvegarde-restauration.spec.ts` : projet et action modifiée à l’écran, relation, document à deux versions ; sauvegarde chiffrée (mot de passe court ou non confirmé refusé), vérification (mauvais mot de passe, fichier étranger, bon mot de passe) ; installation propre (autre profil, autre dossier) ; restauration ; données, relation, versions du document (intactes), historique retrouvés ; relance ; fenêtre 1366 × 768 sans défilement horizontal et mots contrôlés à chaque écran.
+- `w3-4-a2-restauration-refus.spec.ts` : Échap rend le focus au bouton ; sauvegarde tronquée refusée en français ; dossier de destination non vide refusé, fichier présent intact ; rien créé.
+- `w3-4-b-incidents-espace.spec.ts` : verrou d’un autre poste (reprise au clavier), espace d’une version plus récente (manifeste inchangé, espace listé, relance puis ouverture après remise), fichier de l’espace en lecture seule (`chattr +i`, valable en root), dossier des documents absent (message, rien écrit dans l’espace, retrouvé après remise) ; la donnée du projet est retrouvée après chaque incident.
+- `w3-4-c-coffre-programmee.spec.ts` : coffre créé à l’écran, sauvegarde programmée réglée et jouée, coffre verrouillé (message vrai, bouton inactif, copies non déclarées illisibles, sauvegarde manuelle possible), relance coffre verrouillé, Échap, faux puis bon mot de passe, reprise de la programmation (second fichier).
+- `w3-4-d-fichier-projet.spec.ts` : deux applications (Paul, Marie) : export du projet au clavier (avertissement lu avant, fichier existant jamais remplacé), projet donné jusqu’à une date (aperçu, confirmation du nom), relance de Paul, reprise par Marie, modification à l’écran, retour, copie en lecture seule, reprise du retour par Paul (modification retrouvée).
+- Essais vitest neufs : `tests/integration/w3-4-journal-sans-cle-technique.test.ts`, `tests/integration/w3-4-coffre-nom-de-la-rubrique.test.ts`.
+
+**Ce qui n’a pas été joué, et pourquoi** : Windows (clé USB, trousseau DPAPI, antivirus, chemins réseau) ; deux vrais ordinateurs ; une personne devant l’écran (aucun avis humain) ; un compte en lecture dans un espace d’équipe (grille des droits hors périmètre) ; sauvegarde d’une version plus récente du logiciel (non fabriquée) ; minuteur réel de la sauvegarde programmée (5 minutes, éprouvé en intégration à horloge injectée, passage forcé ici) ; coffre du trousseau du système (poste sans trousseau simulé par `PROJECT_OS_NO_KEYRING`, aiguillage de développement). Défauts d’autres domaines notés, non traités : voir Demandes.
+
+**Défauts corrigés** : W3-1 à W3-4 (journal ci-dessus). Chaque essai rouge a été commité avant son correctif, chaque correctif tient dans un seul fichier de `src` (W3-2 : deux), `npm run typecheck` est à 0.
+
