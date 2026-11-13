@@ -43,7 +43,7 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
     const def: MethodDefinition = structuredClone(v2.definition);
     const action = def.objectTypes.find((t) => t.key === 'action')!;
     action.fields = action.fields.filter((f) => f.key !== 'description');
-    delete action.roles.description;
+    if (action.roles) delete action.roles.description;
     const wf = def.workflows.find((w) => w.key === 'action')!;
     wf.states = wf.states.filter((s) => s.key !== 'bloquee');
     await app.call('methods.updateDraft', { key: v2.key, version: v2.version, definition: def });
