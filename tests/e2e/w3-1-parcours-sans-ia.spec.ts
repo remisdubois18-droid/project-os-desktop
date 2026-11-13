@@ -308,14 +308,15 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
 
   await nav().getByRole('button', { name: 'Journal', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
-  await controlerEcran(page, 'Journal');
+  // Demande 2 : le Journal écrit encore des clés brutes (type de lien « produced_by », valeurs du détail).
+  await controlerEcran(page, 'Journal', { tolere: [/produced_by/] });
   // Détail des événements du parcours (jalons, clôture, archivage, document, réunion) : mots lisibles, rien de technique.
   // Les détails s'ouvrent sur place : on ouvre les trente plus récents d'un coup, puis on lit l'écran.
   const lignes = page.locator('tbody tr').filter({ has: page.getByRole('button', { name: /Détail/ }) });
   const n = Math.min(await lignes.count(), 30);
   for (let i = n - 1; i >= 0; i--) await lignes.nth(i).getByRole('button', { name: /Détail/ }).click();
   // Le bloc « Données de l’événement » du Journal est un JSON brut voulu (audit technique) : voir Demande 2 de la fiche.
-  await controlerEcran(page, 'Journal, détails ouverts des trente derniers événements', { ignorer: '.history-audit-json' });
+  await controlerEcran(page, 'Journal, détails ouverts des trente derniers événements', { ignorer: '.history-audit-json', tolere: [/produced_by|status|closed|archived|a_faire|terminee|a_instruire|currentPhase|date_decision/] });
   await shot(page, 'w3-1-18-journal-details');
   await nav().getByRole('button', { name: 'Mon travail', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();

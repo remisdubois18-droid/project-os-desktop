@@ -29,6 +29,7 @@ const INTERDITS: [string, RegExp][] = [
   ['« Phase » pour une étape', /\bPhases?\b/],
   ['apostrophe droite dans un mot', /\p{L}'\p{L}/u],
   ['clé technique', /\b(builtin\.|undefined|\[object|NaN\b|null\b|projects\.|items\.|meetings\.|FORBIDDEN|NOT_FOUND|VALIDATION)/],
+  ['valeur ou clé brute (snake_case, camelCase, état en anglais)', /\b([a-z]{2,}_[a-z_]{2,}|[a-z]+[A-Z][a-z]+(Key|Id|Phase)\b|closed|archived)\b/],
   ['anglais courant', /\b(Loading|Error|Cancel|Delete|Save|Submit|Search|Settings|Dashboard|Overview|Please|Failed|Undefined|Warning|Close)\b/],
 ];
 
