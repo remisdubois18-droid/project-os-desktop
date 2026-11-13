@@ -1,0 +1,82 @@
+/**
+ * W3-1 — contrôles d'écran communs au parcours « sans IA » (fichier propre à W3-1) : taille de fenêtre, débordement
+ * horizontal, mots interdits à l'écran (anglais courant, clé technique, « Phase », « (s) », « dérogation », apostrophe droite).
+ */
+import { expect, type ElectronApplication, type Page } from '@playwright/test';
+
+export async function fenetre(app: ElectronApplication, largeur = 1366, hauteur = 768): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, [w, h]) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(w!, h!);
+  }, [largeur, hauteur] as const);
+}
+
+/** Mesure faite dans la page (texte : le projet des essais n'a pas la bibliothèque DOM). */
+const mesure = (ignorer: string) => `(() => {
+  const masques = ${JSON.stringify(ignorer)} ? Array.from(document.querySelectorAll(${JSON.stringify(ignorer)})) : [];
+  const anciens = masques.map((e) => e.style.display);
+  masques.forEach((e) => { e.style.display = 'none'; });
+  const d = document.documentElement;
+  const c = document.querySelector('.content');
+  const texte = (document.body.innerText || '');
+  const valeurs = Array.from(document.querySelectorAll('input, textarea')).map((e) => e.value || '').join('\\n');
+  masques.forEach((e, i) => { e.style.display = anciens[i]; });
+  return { document: d.scrollWidth - d.clientWidth, contenu: c ? c.scrollWidth - c.clientWidth : 0, texte, valeurs };
+})()`;
+
+const INTERDITS: [string, RegExp][] = [
+  ['« (s) »', /\w\(s\)/],
+  ['« dérogation »', /d[ée]rogation/i],
+  ['« Phase » pour une étape', /\bPhases?\b/],
+  ['apostrophe droite dans un mot', /\p{L}'\p{L}/u],
+  ['clé technique', /\b(builtin\.|undefined|\[object|NaN\b|null\b|projects\.|items\.|meetings\.|FORBIDDEN|NOT_FOUND|VALIDATION)/],
+  ['valeur ou clé brute (snake_case, camelCase, état en anglais)', /\b([a-z]{2,}_[a-z_]{2,}|[a-z]+[A-Z][a-z]+(Key|Id|Phase)\b|closed|archived)\b/],
+  ['anglais courant', /\b(Loading|Error|Cancel|Delete|Save|Submit|Search|Settings|Dashboard|Overview|Please|Failed|Undefined|Warning|Close)\b/],
+];
+
+/** Vérifie l'écran courant : pas de défilement horizontal, aucun mot interdit. `libelle` nomme l'écran dans le message. */
+export async function controlerEcran(page: Page, libelle: string, options: { tolere?: RegExp[]; ignorer?: string } = {}): Promise<void> {
+  const m = (await page.evaluate(mesure(options.ignorer ?? ''))) as { document: number; contenu: number; texte: string; valeurs: string };
+  expect(m.document, `${libelle} : le document défile horizontalement`).toBeLessThanOrEqual(1);
+  expect(m.contenu, `${libelle} : la zone de contenu défile horizontalement`).toBeLessThanOrEqual(1);
+  // Les saisies de la personne (champs) ne sont pas du texte du produit : seul le texte affiché est contrôlé.
+  const texte = m.texte;
+  for (const [nom, motif] of INTERDITS) {
+    const trouve = texte.match(motif);
+    if (trouve && !(options.tolere ?? []).some((t) => t.test(trouve[0]))) {
+      const i = trouve.index ?? 0;
+      throw new Error(`${libelle} : ${nom} à l'écran → « ${texte.slice(Math.max(0, i - 40), i + 60).replace(/\n/g, ' ⏎ ')} »`);
+    }
+  }
+}
+
+/** La fenêtre ouverte tient dans la fenêtre de l'application (1366 × 768) : rien de coupé, boutons du bas atteignables. */
+export async function fenetreOuverteVisible(page: Page, libelle: string): Promise<void> {
+  const m = (await page.evaluate(`(() => {
+    const d = document.querySelector('[role="dialog"]');
+    if (!d) return null;
+    const r = d.getBoundingClientRect();
+    const hautes = Array.from(d.querySelectorAll('button')).map((b) => b.getBoundingClientRect());
+    return { gauche: r.left, droite: r.right, haut: r.top, bas: r.bottom, largeur: window.innerWidth, hauteur: window.innerHeight, defile: d.scrollHeight > d.clientHeight + 1 || getComputedStyle(d).overflowY !== 'visible', boutons: hautes.length };
+  })()`)) as { gauche: number; droite: number; haut: number; bas: number; largeur: number; hauteur: number; defile: boolean } | null;
+  expect(m, `${libelle} : aucune fenêtre ouverte`).not.toBeNull();
+  expect(m!.gauche, `${libelle} : fenêtre coupée à gauche`).toBeGreaterThanOrEqual(0);
+  expect(m!.droite, `${libelle} : fenêtre coupée à droite`).toBeLessThanOrEqual(m!.largeur + 1);
+  expect(m!.haut, `${libelle} : fenêtre coupée en haut`).toBeGreaterThanOrEqual(-1);
+  // Plus haute que l'écran : elle doit défiler (sinon des boutons sont hors d'atteinte).
+  if (m!.bas > m!.hauteur + 1) expect(m!.defile, `${libelle} : fenêtre plus haute que l'écran et sans défilement`).toBe(true);
+}
+
+/** Le contrôle qui a le focus est visible : contour ou ombre portée distincts (pas de focus invisible). */
+export async function focusVisible(page: Page, libelle: string): Promise<void> {
+  await page.waitForTimeout(150); // contours dessinés en fondu (`transition: all`)
+  const m = (await page.evaluate(`(() => {
+    const e = document.activeElement;
+    if (!e || e === document.body) return { aucun: true };
+    const c = getComputedStyle(e);
+    const r = e.getBoundingClientRect();
+    return { aucun: false, nom: (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 40), contour: c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0, ombre: c.boxShadow !== 'none', bordure: c.borderColor, visible: r.width > 0 && r.height > 0 };
+  })()`)) as { aucun: boolean; nom?: string; contour?: boolean; ombre?: boolean; visible?: boolean };
+  expect(m.aucun, `${libelle} : aucun contrôle n'a le focus`).toBe(false);
+  expect(m.visible, `${libelle} : le contrôle au focus (« ${m.nom} ») n'est pas affiché`).toBe(true);
+  expect(m.contour || m.ombre, `${libelle} : le focus de « ${m.nom} » n'est pas visible (ni contour ni ombre)`).toBe(true);
+}
