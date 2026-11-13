@@ -3,7 +3,7 @@
 Ce guide explique, en français simple, comment se servir de Project OS Desktop. Il s’adresse à une personne qui n’a
 jamais vu l’application.
 
-> **Version du guide** : états recopiés de `docs/STATUS.md` au commit `094a86e4` de l’assemblage
+> **Version du guide** : états recopiés de `docs/STATUS.md` au commit `bfa9c5f7` de l’assemblage
 > `claude/scr-integration`, le 2026-11-13 ; texte relu et mis à jour sur cet assemblage, qui comprend les lots U1
 > et U3 du chantier U (arrivée sur **Mon travail**, menu rangé et personnalisable, **Toutes les rubriques**, **Aide**)
 > et la charte appliquée au moment C MC86 (barre latérale sombre, icônes du menu). Captures refaites le 2026-10-08
