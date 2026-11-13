@@ -6,6 +6,7 @@
  *     récent, annulée au clavier ; le focus revient au bouton de l’espace récent (et non à la page).
  *  3. À 1366 × 768, des notifications d’erreur restées affichées ne couvrent pas les boutons d’une fenêtre ouverte ensuite : le
  *     bouton « Continuer » de « Nouveau projet » reçoit le clic d’une personne (D-5 de W3-5, observation de W3-1).
+ *  4. Bandeau « aucun coffre » (poste sans trousseau) dit en mots simples : ce qui se passe, ce que la personne peut faire.
  * Dit : les notifications d’erreur sont posées dans le conteneur réel des notifications avec les classes réelles (le produit n’offre
  * pas de geste d’écran qui en produise trois à volonté) ; ni Windows ni une personne devant l’écran.
  */
@@ -14,6 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ensureTestVault, launch, sandbox } from './app';
+import { controlerEcran } from './helpers/w3-4-controles';
 
 async function creerEspace(page: Page, dossier: string, nom: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(nom);
@@ -115,6 +117,27 @@ test('notifications d’erreur restées affichées : elles ne couvrent pas les b
       return g.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === el;
     });
     expect(recu, 'rien ne couvre « Continuer »').toBe(true);
+  } finally {
+    await app.close();
+  }
+});
+
+test('bandeau « aucun coffre » : écrit pour une personne non informaticienne, rien de l’information perdu', async () => {
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage PROJECT_OS_NO_KEYRING ignoré en empaqueté (CH-88)');
+  const s = sandbox();
+  const { app, page } = await launch(s, { noKeyring: true });
+  try {
+    const bandeau = page.locator('.vault-banner');
+    await expect(bandeau).toBeVisible();
+    await expect(bandeau).toContainText('Aucun coffre n’est prêt sur ce poste.');
+    await expect(bandeau).toContainText('Le coffre est l’endroit chiffré où ce logiciel range vos mots de passe et vos accès aux services ; sans lui, il ne peut pas les garder.');
+    // Ce que la personne peut faire : créer un coffre à mot de passe, rouvrir un fichier de coffre existant, ou continuer sans (choix noté).
+    await expect(bandeau).toContainText('Vous pouvez créer un coffre protégé par un mot de passe, rouvrir un coffre déjà créé (fichier dont le nom se termine par « .posvault »), ou continuer sans coffre');
+    await expect(bandeau).toContainText('vos mots de passe seront gardés sans chiffrement, et ce choix est noté dans le journal.');
+    const texte = await bandeau.innerText();
+    expect(texte).not.toMatch(/applicatif|chiffré en service|secrets du poste/);
+    await expect(bandeau.getByRole('button', { name: 'Coffre des secrets…' })).toBeVisible();
+    await controlerEcran(page, 'bandeau du coffre');
   } finally {
     await app.close();
   }
