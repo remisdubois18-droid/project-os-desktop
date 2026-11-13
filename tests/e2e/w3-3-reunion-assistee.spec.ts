@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
-import { isoToday, sandbox, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 
 test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'SAUTÉ : aiguillages POS_STT_* ignorés en empaqueté, faux moteur non injectable (CH-88)');
 
@@ -153,6 +153,10 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await reunions(page).click();
     await page.getByRole('button', { name: 'Planifier une réunion' }).click();
     await ecran(page, 'planifier une réunion');
+    // Sans objet, « Planifier » reste inactif (le champ est marqué obligatoire par une étoile) : rien n’est créé par erreur.
+    await expect(dialog(page).getByRole('button', { name: 'Planifier' })).toBeDisabled();
+    await expect(dialog(page)).toContainText('Objet *');
+    await ecran(page, 'planifier sans objet');
     await dialog(page).getByLabel('Objet').fill('Comité de suivi');
     await dialog(page).getByRole('button', { name: 'Planifier' }).click();
     await expect(dialog(page)).toBeHidden();
@@ -289,7 +293,19 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await r1b.getByRole('tab', { name: 'Tenue' }).click();
     for (let i = 0; i < 2; i++) await expect(r1b.locator('li.meetings-point').nth(0)).toBeVisible();
     await expect(r1b.locator('li.meetings-point').nth(0).getByRole('textbox')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
-    await r1b.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+    // Clavier : Échap referme la fenêtre de proposition et rend le focus au bouton qui l’a ouverte ; Tab reste dans la fenêtre.
+    const proposer = r1b.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ });
+    await proposer.click();
+    await page.keyboard.press('Tab');
+    await focusVisible(page, 'dans la fenêtre de proposition');
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate("!!document.activeElement?.closest('[role=dialog]')"), 'le focus reste dans la fenêtre de proposition').toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(proposer).toBeFocused();
+    await proposer.click();
     await dialog(page).getByLabel('Nature de l’élément proposé').selectOption('action');
     await dialog(page).getByLabel('Intitulé').fill('Recenser les besoins');
     await expect(dialog(page).locator('[data-alert="duplicate_item"]')).toContainText('Doublon possible');
@@ -470,5 +486,38 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
+  }
+});
+
+test('tenue : le formulaire d’ajout d’un participant revient à « Présent » après chaque ajout (pas de présence reportée sur le suivant)', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await page.getByLabel('Nom de l’espace').fill('Espace présences');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace présences'));
+    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await page.getByRole('radio', { name: /Méthode simple/ }).check();
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByLabel('Nom du projet').fill('Refonte intranet');
+    await page.getByRole('button', { name: 'Créer le projet' }).click();
+    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('dialog').getByLabel('Objet').fill('Comité de suivi');
+    await page.getByRole('dialog').getByRole('button', { name: 'Planifier' }).click();
+    const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByLabel('Nom du participant').fill('Dominique');
+    await r1.getByLabel('Présence', { exact: true }).selectOption('excused');
+    await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
+    await expect(r1.locator('tr[data-participant="Dominique"]')).toBeVisible();
+    // Le participant suivant arrive « Présent » : la présence choisie pour Dominique ne se reporte pas sans que la personne le voie.
+    await expect(r1.getByLabel('Présence', { exact: true })).toHaveValue('present');
+    await r1.getByLabel('Nom du participant').fill('Sam');
+    await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
+    await expect(r1.getByLabel('Présence de Sam')).toHaveValue('present');
+  } finally {
+    await app.close();
   }
 });
