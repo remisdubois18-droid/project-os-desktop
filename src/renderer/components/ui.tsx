@@ -226,7 +226,8 @@ export function Modal({
       cible.focus();
       // Déclencheur seulement désactivé (appel en cours) : le focus est placé tout de suite dans la fenêtre restée ouverte, puis
       // rendu au déclencheur dès qu'il redevient actif, tant que la personne n'a pas posé le focus ailleurs.
-      if (!atteignable && prev?.isConnected && prev.matches(':disabled')) restoreFocus(prev, 3000, cible);
+      // Seulement si une fenêtre reste ouverte : sinon la page rend elle-même le focus (résultat affiché, etc.).
+      if (!atteignable && fallback && prev?.isConnected && prev.matches(':disabled')) restoreFocus(prev, 3000, cible);
     };
   }, [me]);
 
