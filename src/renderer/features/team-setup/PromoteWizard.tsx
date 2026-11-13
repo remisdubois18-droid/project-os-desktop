@@ -384,8 +384,8 @@ export function PromoteWizard() {
           </Button>
         </p>
         <p className="banner banner-info" role="note" data-testid="team-files-limit">
-          Limite de cette version : les projets, les réunions, les droits de l’équipe et les pièces jointes sont transmis aux autres postes ; l’audio
-          d’un enregistrement reste sur le poste qui l’a fait tant qu’il n’est pas partagé.
+          Limite de cette version : les projets que chaque compte peut lire, les réunions, les droits de l’équipe et les pièces jointes sont transmis aux
+          autres postes ; l’audio et la transcription d’un enregistrement restent sur le poste qui l’a fait tant qu’ils ne sont pas partagés.
         </p>
       </Step>
 

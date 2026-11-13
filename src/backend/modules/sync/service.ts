@@ -671,7 +671,7 @@ export class SyncService {
       clockOffsetMs: this.clockOffset(),
       pointIdKnown: this.pointIdKnown(),
       status: 'simulated',
-      statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau, droits de l’équipe et conflits (C3, C4) ; fichiers joints synchronisés par empreinte (C5) ; l’audio d’un enregistrement reste sur le poste tant qu’il n’est pas partagé`,
+      statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : projets, réunions, droits de l’équipe, conflits et pièces jointes ; l’audio et la transcription d’un enregistrement restent sur le poste tant qu’ils ne sont pas partagés`,
       needsRealign: this.stateGet('needs_realign') === '1' || this.stateGet('realign_requested') === '1',
       files: (() => {
         const raw = this.stateGet('last_files');
