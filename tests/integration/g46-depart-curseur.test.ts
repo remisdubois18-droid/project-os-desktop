@@ -74,6 +74,24 @@ describe('g46 : départ du point puis inscription', () => {
     await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
     await expect(a.call('sync.register', { confirm: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/autre point/) });
     expect((await a.call('sync.journal')).lastSeq).toBe(seqBefore);
+    // Phrase vraie pour ce cas (contrôle de la clôture g46) : le poste a quitté un point ; sortie à l'écran.
+    const refus = await a.call('sync.register', { confirm: true }).then(() => '', (e: Error) => e.message);
+    expect(refus).toMatch(/a quitté un autre point/);
+    expect(refus).toContain('assistant « Rejoindre une équipe »');
+    expect(refus).not.toMatch(/jeton saisi|synchronisé/);
+  }, 120_000);
+
+  it('quitter le point, saisir l’adresse d’un autre point puis « déménager » : refusé (aucun contournement par movePoint)', async () => {
+    const { a, camille } = await setup();
+    await a.call('sync.syncNow');
+    const seqBefore = (await a.call('sync.journal')).lastSeq;
+    await a.call('sync.leave', { confirm: true });
+    const url2 = await secondPoint();
+    await a.call('sync.configure', { url: url2, profile: 'poste' });
+    await expect(a.call('sync.movePoint', { url: url2 })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/autre point/) });
+    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+    await expect(a.call('sync.register', { confirm: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await a.call('sync.journal')).lastSeq).toBe(seqBefore);
   }, 120_000);
 
   it('quitter le point puis se réinscrire au même point : permis (parcours inchangé)', async () => {
