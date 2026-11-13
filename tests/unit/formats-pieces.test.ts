@@ -278,9 +278,10 @@ describe('texte des formats importés comme pièce', () => {
         'liste des ressources (mspdiTaskTable)',
         `${tasks(1)}<Resources>${[1, 2, 3].map((i) => `<Resource><UID>${i}</UID><ID>${i}</ID><Name>Ressource${i}</Name></Resource>`).join('')}</Resources><Assignments>${[1, 2, 3].map((i) => `<Assignment><TaskUID>1</TaskUID><ResourceUID>${i}</ResourceUID></Assignment>`).join('')}</Assignments>`,
         { maxValueChars: 15 },
-        'lecture : Tâche 1 : liste des ressources (3 élément(s)) coupée à 15 caractères',
+        'lecture : Tâche 1 : liste des ressources (3 éléments) coupée à 15 caractères',
         'Tâches (1 lue)',
       ],
+
     ] as const)('XML de projet, %s', (_k, body, o, notice, count) => {
       expect(announced(xml(body, o), notice)[1]).toBe(count);
     });
