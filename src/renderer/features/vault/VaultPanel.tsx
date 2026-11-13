@@ -180,13 +180,13 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
         <div className="vault-block">
           <h3>Secrets encore dans l’ancien fichier</h3>
           <p className="muted">
-            {status.legacyKeys} secret(s) sont encore gardés dans « secrets.json », l’ancien magasin du poste : le coffre applicatif ne les
-            relit pas. Vous pouvez les basculer maintenant — chacun est copié dans le coffre puis retiré du fichier après vérification ; une
+            {status.legacyKeys > 1 ? `${status.legacyKeys} secrets sont encore gardés` : '1 secret est encore gardé'} dans « secrets.json », l’ancien magasin du poste : le coffre applicatif ne le
+            relit pas. Vous pouvez le basculer maintenant — il est copié dans le coffre puis retiré du fichier après vérification ; une
             copie de sécurité « secrets.json.migrated-*.bak » est produite à côté.
           </p>
           <div className="actions">
             <Button variant="primary" disabled={busy} onClick={() => void run(() => call('vault.migrateSecrets'), 'Secrets basculés vers le coffre applicatif')}>
-              Migrer les {status.legacyKeys} secret(s) vers le coffre
+              {status.legacyKeys > 1 ? `Migrer les ${status.legacyKeys} secrets vers le coffre` : 'Migrer le secret vers le coffre'}
             </Button>
             <Button variant="ghost" onClick={() => setMigrationDismissed(true)}>
               Plus tard
@@ -239,8 +239,8 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
             {status.plaintextKeys > 0 && (
               <FormField label="Secrets gardés en clair" htmlFor="vault-migrate-plaintext">
                 <label className="check">
-                  <input id="vault-migrate-plaintext" type="checkbox" checked={migratePlaintext} onChange={(e) => setMigratePlaintext(e.target.checked)} /> Migrer
-                  les {status.plaintextKeys} secret(s) en clair vers le nouveau coffre puis supprimer leur fichier
+                  <input id="vault-migrate-plaintext" type="checkbox" checked={migratePlaintext} onChange={(e) => setMigratePlaintext(e.target.checked)} /> Migrer{' '}
+                  {status.plaintextKeys > 1 ? `les ${status.plaintextKeys} secrets en clair` : 'le secret en clair'} vers le nouveau coffre puis supprimer leur fichier
                 </label>
               </FormField>
             )}
@@ -290,8 +290,8 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
         <div className="vault-block">
           <h3>Retirer l’acceptation du risque</h3>
           <label className="check">
-            <input type="radio" name="vault-revoke" checked={revokeChoice === 'migrate'} onChange={() => setRevokeChoice('migrate')} disabled={!usableEncrypted} /> Migrer
-            les {status.plaintextKeys >= 0 ? status.plaintextKeys : '?'} secret(s) en clair vers le coffre
+            <input type="radio" name="vault-revoke" checked={revokeChoice === 'migrate'} onChange={() => setRevokeChoice('migrate')} disabled={!usableEncrypted} /> Migrer{' '}
+            {status.plaintextKeys > 1 ? `les ${status.plaintextKeys} secrets en clair` : status.plaintextKeys === 1 ? 'le secret en clair' : 'les secrets en clair'} vers le coffre
             {!usableEncrypted ? ' (demande un coffre déverrouillé)' : ''}
           </label>
           <label className="check">
