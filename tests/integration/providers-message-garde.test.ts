@@ -235,9 +235,9 @@ describe('sonde P10 rejouée : un serveur recopie le texte envoyé dans son mess
     const r = await runMeeting(c.id, long);
     expect(r.run.outcome).toBe('failed');
     expect(r.run.error).toContain('12 345 euros est confidentiel');
-    expect(r.run.error).toMatch(/1 partie\(s\) sur 2 déjà reçue\(s\) avant la panne/);
+    expect(r.run.error).toMatch(/1 partie sur 2 déjà reçue avant la panne/);
     const kept = (await app.call('providers.runs', {}))[0]!;
-    expect(kept.error).toMatch(/Requête refusée par le fournisseur \(400\).*1 partie\(s\) sur 2 déjà reçue\(s\) avant la panne : non conservée\(s\)/);
+    expect(kept.error).toMatch(/Requête refusée par le fournisseur \(400\).*1 partie sur 2 déjà reçue avant la panne : non conservée/);
     expect(leaks(kept)).toEqual([]);
     expect(leaks(await app.call('history.list', { limit: 1000 }))).toEqual([]);
     expect(leaksInWorkspace()).toEqual([]);
@@ -400,7 +400,7 @@ describe('création des propositions : refus et valeurs non reprises gardés san
     const runs = await app.call('providers.runs', {});
     const kept = runs.find((x) => x.id === r.run.id)!;
     expect(kept.warnings).toEqual([
-      'Action 1 sur 1 retenue(s) de la réponse : proposition refusée pour le compte « Noé » (FORBIDDEN) ; titre et détail montrés à l’envoi seulement, non conservés.',
+      'Action 1 sur 1 retenue de la réponse : proposition refusée pour le compte « Noé » (FORBIDDEN) ; titre et détail montrés à l’envoi seulement, non conservés.',
       'Aucune proposition n’a pu être créée pour ce compte (droits).',
     ]);
     expect(leaks(runs)).toEqual([]);
@@ -438,7 +438,7 @@ describe('création des propositions : refus et valeurs non reprises gardés san
     // Sur le moment, l'appelant voit le titre et la valeur refusée.
     expect(r.run.warnings).toEqual(['« Préparer le dossier » : valeurs non reprises (Responsable « Alice, budget révisé de 12 345 euros » refusé (refus simulé).).']);
     const kept = (await app.call('providers.runs', {})).find((x) => x.id === r.run.id)!;
-    expect(kept.warnings).toEqual(['Action 1 sur 1 retenue(s) de la réponse : valeurs non reprises (VALIDATION) ; titre et détail montrés à l’envoi seulement, non conservés.']);
+    expect(kept.warnings).toEqual(['Action 1 sur 1 retenue de la réponse : valeurs non reprises (VALIDATION) ; titre et détail montrés à l’envoi seulement, non conservés.']);
     expect(leaks(kept)).toEqual([]);
     expect(leaks(await app.call('history.list', { limit: 1000 }))).toEqual([]);
     expect(leaksInWorkspace()).toEqual([]);

@@ -85,7 +85,7 @@ describe('propositions de l’assistant sous la décision d’accès (D3-3)', ()
     expect(seen.every((x) => x.operation.kind === 'assistant' && x.operation.accountId === actor && x.operation.operationId === r.run.id)).toBe(true);
     expect((await app.call('proposals.list', { projectId, sourceKind: 'ai' })).map((p) => p.payload.title)).toEqual(['Envoyer le compte rendu aux participants']);
     const events = await app.call('history.list', { projectId, limit: 20 });
-    expect(events.find((e) => e.entityKind === 'provider_run')!.data).toMatchObject({ summary: expect.stringMatching(/1 proposition\(s\) à valider, 1 refusée\(s\) pour le compte « Camille »/) });
+    expect(events.find((e) => e.entityKind === 'provider_run')!.data).toMatchObject({ summary: expect.stringMatching(/1 proposition à valider, 1 refusée pour le compte « Camille »/) });
   });
 });
 
