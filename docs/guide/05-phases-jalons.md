@@ -25,7 +25,7 @@ changer (voir ci-dessous).
 
 Dans **Méthodes**, ouvrez un brouillon, onglet **Étapes**. Pour chaque étape :
 
-- **Éléments attendus dans l’étape** : cochez les types d’éléments à produire pendant l’étape (livrables, actions…).
+- **Éléments attendus dans l’étape** : cochez les types d’éléments à produire pendant l’étape (livrables, activités).
 - **Jalon de sortie** : un **libellé** facultatif, la case **Exception justifiée permise** (passage motivé quand des prérequis
   manquent), et des **prérequis** ajoutés par **+ Tous les éléments…**, **+ Au moins N éléments…** ou **+ Fiche du
   projet…**. Pour chaque prérequis, choisissez les types concernés, les éléments comptés (ceux de l’étape ou tout le
@@ -97,7 +97,7 @@ Chaque point a l’un de **deux niveaux** :
 
 Dans l’onglet **Étapes et jalons** du projet, la liste **Points de validation de l’étape** montre pour chaque point son niveau,
 son état (Non décidé, Validé, Validé avec réserves, Refusé, Passé par exception justifiée), la personne et la date de la dernière
-décision, et les prérequis. **Décider le point…** enregistre une décision (jamais modifiable ; la dernière fait l’état, les
+décision, et les prérequis. **Décider le point « … »…** (le nom du point est repris dans le bouton) enregistre une décision (jamais modifiable ; la dernière fait l’état, les
 précédentes restent dans l’historique). Une décision de point ne fait pas avancer l’étape. Tant qu’un point obligatoire n’est pas
 décidé, le jalon de sortie ne peut ni être validé ni passé par exception justifiée ; il peut seulement être refusé. L’exception
 justifiée du jalon de sortie ne couvre que ses propres prérequis.
