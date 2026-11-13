@@ -21,6 +21,7 @@ const STOPWORDS = new Set([
   'vos', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'the', 'of', 'to', 'and',
 ]);
 
+/** Forme historique (lettres a-z et chiffres seulement), figée par `tests/unit/text-normalisation.test.ts` : la comparaison des réunions utilise `comparisonTokens`. */
 export function tokens(label: string): Set<string> {
   const words = foldText(label)
     .split(/[^a-z0-9]+/)
@@ -29,10 +30,22 @@ export function tokens(label: string): Set<string> {
   return new Set(words);
 }
 
+/**
+ * Mots significatifs d'un libellé pour la comparaison des propositions : comme `tokens`, mais les lettres et chiffres de **toutes** les
+ * écritures sont gardés (cyrillique, grec, arabe…), sans quoi tout libellé non latin devenait vide et ne levait jamais d'alerte (AUD-4-D3).
+ */
+export function comparisonTokens(label: string): Set<string> {
+  const words = foldText(label.normalize('NFC'))
+    .split(/[^\p{L}\p{N}\p{M}]+/u)
+    .filter((w) => w.length > 0 && !STOPWORDS.has(w))
+    .map((w) => (w.length > 3 && /[sx]$/.test(w) ? w.slice(0, -1) : w));
+  return new Set(words);
+}
+
 /** Similarité entre 0 et 1. */
 export function similarity(a: string, b: string): number {
-  const ta = tokens(a);
-  const tb = tokens(b);
+  const ta = comparisonTokens(a);
+  const tb = comparisonTokens(b);
   if (ta.size === 0 || tb.size === 0) return 0;
   let common = 0;
   for (const t of ta) if (tb.has(t)) common++;
