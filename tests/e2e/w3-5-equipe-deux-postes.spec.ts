@@ -114,3 +114,109 @@ test('1 · poste A : espace, projets, passage en équipe, point sur ce poste', a
   await shot(pageA, 'w3-5-01-point');
   await motsDeLaPersonne(pageA, 'Point sur ce poste');
 });
+
+const jetons: Record<string, string> = {};
+
+test('2 · poste A : comptes, droits réduits (lecture ; modification sur un seul projet), mise en place, inscription', async () => {
+  test.setTimeout(300_000);
+  await nav(pageA, 'Membres et rôles');
+  await pageA.getByRole('tab', { name: 'Comptes' }).click();
+  for (const nom of ['Dora', 'Lou']) {
+    await creerCompte(pageA, nom);
+    await expect(pageA.getByRole('table', { name: 'Comptes' })).toContainText(nom);
+  }
+  // Lou : lecture sur tout l’espace (rôle copié du préréglage « Observateur »).
+  await pageA.getByRole('tab', { name: 'Rôles', exact: true }).click();
+  await pageA.getByRole('button', { name: 'Nouveau rôle…' }).click();
+  await pageA.getByRole('dialog').getByLabel('Nom du rôle').fill('Lecture');
+  await pageA.getByRole('dialog').getByLabel('Partir de').selectOption('preset:observateur');
+  await pageA.getByRole('dialog').getByRole('button', { name: 'Créer le rôle' }).click();
+  const roleDialog = pageA.getByRole('dialog', { name: 'Rôle « Lecture »' });
+  await roleDialog.getByRole('button', { name: 'Enregistrer le rôle' }).click();
+  await expect(roleDialog).toBeHidden();
+  await pageA.getByRole('tab', { name: 'Attributions' }).click();
+  await pageA.getByLabel('Compte', { exact: true }).selectOption({ label: 'Lou' });
+  await pageA.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Lecture' });
+  await pageA.getByLabel('Portée', { exact: true }).selectOption({ label: 'Tout l’espace' });
+  await pageA.getByRole('button', { name: 'Attribuer' }).click();
+  await expect(pageA.getByRole('table', { name: 'Attributions' })).toContainText('Lou');
+  await motsDeLaPersonne(pageA, 'Membres et rôles, attributions');
+
+  // Dora : aucun rôle sur l’espace ; accès en Modification au seul projet Alpha (onglet « Partage »).
+  await nav(pageA, 'Projets');
+  await pageA.getByRole('button', { name: /Alpha/ }).first().click();
+  await pageA.getByRole('tab', { name: 'Partage' }).click();
+  await pageA.getByLabel('Personne', { exact: true }).selectOption({ label: 'Dora' });
+  await pageA.getByLabel('Accès', { exact: true }).selectOption('write');
+  await pageA.getByRole('button', { name: 'Donner accès' }).click();
+  await expect(pageA.locator('tr[data-account="Dora"]').getByLabel('Accès de Dora', { exact: true })).toHaveValue('write');
+  await sansDefilementHorizontal(pageA, 'Partage du projet');
+  await motsDeLaPersonne(pageA, 'Partage du projet');
+
+  // Mise en place de l’équipe : adresse, jetons de compte, inscription de ce poste.
+  await nav(pageA, 'Mise en place de l’équipe');
+  await sansDefilementHorizontal(pageA, 'Mise en place de l’équipe');
+  await step(pageA, 3).getByLabel('Profil d’hébergement du point').selectOption('poste');
+  await step(pageA, 3).getByLabel('Adresse du point').fill(urlPoint);
+  await step(pageA, 3).getByRole('button', { name: 'Enregistrer l’adresse du point' }).click();
+  await expect(pageA.getByTestId('team-point')).toContainText(urlPoint);
+  const jetonsCarte = step(pageA, 4);
+  await jetonsCarte.getByLabel('Jeton d’amorçage du point').fill(jetonAmorcage);
+  const emettre = async (nom: string) => {
+    await jetonsCarte.getByRole('button', { name: `Émettre le jeton de ${nom}` }).click();
+    const dialog = pageA.getByRole('dialog', { name: `Jeton du compte ${nom}` });
+    await expect(dialog, `jeton de ${nom}`).toBeVisible();
+    jetons[nom] = ((await pageA.getByTestId('issued-token').textContent()) ?? '').trim();
+    expect(jetons[nom]!.length).toBeGreaterThanOrEqual(24);
+    await dialog.getByRole('button', { name: 'J’ai remis le jeton' }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await emettre('Camille Test');
+  await step(pageA, 5).getByLabel('Jeton du compte de ce poste').fill(jetons['Camille Test']!);
+  await step(pageA, 5).getByRole('button', { name: 'Enregistrer le jeton sur ce poste' }).click();
+  await step(pageA, 5).getByRole('button', { name: 'Inscrire ce poste au point' }).click();
+
+  // W3-5-1 : les comptes et rôles ont été créés après le lancement du point : l’inscription est refusée. Le refus doit parler à
+  // une personne (ni nom de table, ni nom de méthode) et dire quoi faire à l’écran.
+  const refus = pageA.getByRole('alert').filter({ hasText: 'inscription refusée' });
+  await expect(refus).toBeVisible();
+  await expect(refus).not.toContainText(/access[._]/);
+  await expect(refus).toContainText('Oublier ce point');
+
+  // Le remède, joué à l’écran : arrêter, oublier, recréer le point (il repart de l’état actuel de l’espace), puis refaire la mise en place.
+  await nav(pageA, 'Point sur ce poste');
+  await pageA.getByRole('button', { name: 'Arrêter le point' }).click();
+  await expect(pageA.getByText('arrêté', { exact: true })).toBeVisible({ timeout: 20_000 });
+  pageA.once('dialog', (d) => void d.accept());
+  await pageA.getByRole('button', { name: 'Oublier ce point' }).click();
+  await expect(pageA.getByText('aucun point sur ce poste')).toBeVisible();
+  await pageA.getByLabel('Dossier du point').fill(join(sA.root, 'point-2'));
+  await pageA.getByRole('checkbox', { name: /hébergera les données de l’équipe sous ma responsabilité/ }).check();
+  await pageA.getByRole('button', { name: 'Créer et démarrer le point' }).click();
+  const carte2 = pageA.getByRole('region', { name: 'Jeton d’amorçage du point' });
+  await expect(carte2).toBeVisible({ timeout: 60_000 });
+  jetonAmorcage = await carte2.getByLabel('Jeton d’amorçage').inputValue();
+  await carte2.getByRole('button', { name: 'J’ai noté le jeton' }).click();
+  urlPoint = /http:\/\/127\.0\.0\.1:\d+/.exec((await pageA.getByRole('region', { name: 'Point de ce poste' }).textContent()) ?? '')![0];
+
+  await nav(pageA, 'Mise en place de l’équipe');
+  await step(pageA, 3).getByLabel('Adresse du point').fill(urlPoint);
+  await step(pageA, 3).getByRole('button', { name: 'Enregistrer l’adresse du point' }).click();
+  await expect(pageA.getByTestId('team-point')).toContainText(urlPoint);
+  await jetonsCarte.getByLabel('Jeton d’amorçage du point').fill(jetonAmorcage);
+  await emettre('Camille Test');
+  await emettre('Dora');
+  await emettre('Lou');
+  await step(pageA, 5).getByLabel('Jeton du compte de ce poste').fill(jetons['Camille Test']!);
+  await step(pageA, 5).getByRole('button', { name: 'Enregistrer le jeton sur ce poste' }).click();
+  await step(pageA, 5).getByRole('button', { name: 'Inscrire ce poste au point' }).click();
+  await expect(step(pageA, 5)).toContainText('Inscription : poste inscrit');
+  await motsDeLaPersonne(pageA, 'Mise en place de l’équipe');
+  await shot(pageA, 'w3-5-02-mise-en-place');
+
+  await nav(pageA, 'Point de synchronisation');
+  await pageA.getByRole('button', { name: 'Essayer la connexion' }).click();
+  await expect(pageA.getByText('Point joint')).toBeVisible({ timeout: 30_000 });
+  await sansDefilementHorizontal(pageA, 'Point de synchronisation');
+  await motsDeLaPersonne(pageA, 'Point de synchronisation');
+});
