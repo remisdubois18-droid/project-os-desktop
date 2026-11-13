@@ -72,6 +72,9 @@ export const KIND_LABELS: Record<string, string> = {
   element_pack: 'Pack d’éléments',
   // Modèles de disposition partagés avec l'équipe (chantier U, lot U3 ; MC73-UA-10).
   ui_template: 'Modèle d’équipe',
+  // Listes à cocher des fiches et comptes de messagerie (V2-6, D-7 d'AUD-8).
+  checklist: 'Liste à cocher',
+  mail_account: 'Compte de messagerie',
 };
 
 function fieldLabel(field: string): string {
