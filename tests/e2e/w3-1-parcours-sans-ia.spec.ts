@@ -4,7 +4,8 @@
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { isoToday, launch, sandbox, shot } from './app';
+import { isoToday, launch, passerEnEquipe, sandbox, shot } from './app';
+import { appelPont as appel } from './helpers/compte-equipe';
 import { controlerEcran, fenetre } from './helpers/w3-1-ecran';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
@@ -42,7 +43,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Déploiement messagerie/ })).toBeVisible();
   await controlerEcran(page, 'Projet créé');
-  const etapes = page.getByRole('list', { name: 'Étapes du projet' });
+  const etapes = { locator: (sel: string) => page.getByRole('list', { name: 'Étapes du projet' }).locator(sel) };
   await expect(etapes.locator('[aria-current="step"]')).toContainText('Cadrage');
 
   // 3. Éléments : un livrable, deux actions ; cartes du Kanban ; vues.
@@ -131,5 +132,186 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.documents-row')).toHaveCount(1);
   await controlerEcran(page, 'Document généré');
   await shot(page, 'w3-1-08-document-genere');
+
+  // 6. Réunion préparée et tenue (sans enregistrement) : ordre du jour, notes, deux propositions, examen.
+  await onglet('Réunions').click();
+  await expect(page.getByText('Aucune réunion pour l’instant')).toBeVisible();
+  await controlerEcran(page, 'Réunions (vide)');
+  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await dialog().getByLabel('Objet').fill('Comité de bascule');
+  await controlerEcran(page, 'Planifier une réunion');
+  await dialog().getByRole('button', { name: 'Planifier' }).click();
+  await expect(dialog()).toBeHidden();
+  const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+  await expect(r1).toBeVisible();
+  await r1.getByRole('button', { name: 'Ajouter A-1 à l’ordre du jour' }).click();
+  await expect(r1.locator('.meetings-agenda li').first()).toContainText('A-1 — Recenser les boîtes aux lettres');
+  await r1.getByLabel('Nouveau point').fill('Date de bascule');
+  await r1.getByRole('button', { name: 'Ajouter le point' }).click();
+  await controlerEcran(page, 'Réunion préparée');
+  await shot(page, 'w3-1-09-reunion-preparee');
+  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByLabel('Nom du participant').fill('Alex');
+  await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
+  await expect(r1.locator('tr[data-participant="Alex"]')).toBeVisible();
+  const point1 = r1.locator('li.meetings-point').nth(0);
+  await point1.getByRole('textbox').fill('Alex a recensé 120 boîtes ; 12 restent à vérifier.');
+  await point1.getByRole('button', { name: 'Enregistrer les notes' }).click();
+  await expect(point1.getByText('Modifications non enregistrées')).toBeHidden();
+  await controlerEcran(page, 'Réunion tenue (notes)');
+  await shot(page, 'w3-1-10-reunion-tenue');
+  await point1.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+  await dialog().getByLabel('Nature de l’élément proposé').selectOption('decision');
+  await dialog().getByLabel('Intitulé').fill('Basculer le 15 décembre');
+  await dialog().getByRole('button', { name: 'Enregistrer la proposition' }).click();
+  await expect(dialog()).toBeHidden();
+  await point1.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+  await dialog().getByLabel('Nature de l’élément proposé').selectOption('action');
+  await dialog().getByLabel('Intitulé').fill('Vérifier les 12 boîtes restantes');
+  await dialog().getByLabel('Responsable', { exact: true }).fill('Alex');
+  await dialog().getByLabel('Échéance').fill(today);
+  await dialog().getByRole('button', { name: 'Enregistrer la proposition' }).click();
+  await expect(dialog()).toBeHidden();
+  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  await controlerEcran(page, 'Propositions de la réunion');
+  const carteDecision = r1.locator('li.meetings-proposal[data-proposal-title="Basculer le 15 décembre"]');
+  await carteDecision.getByRole('button', { name: /^Accepter/ }).first().click();
+  const carteAction = r1.locator('li.meetings-proposal[data-proposal-title="Vérifier les 12 boîtes restantes"]');
+  await carteAction.getByRole('button', { name: /^Accepter/ }).first().click();
+  await expect(r1.locator('.meetings-produced li[data-item-ref="D-1"]')).toContainText('Basculer le 15 décembre');
+  await expect(r1.locator('.meetings-produced li[data-item-ref="A-3"]')).toContainText('Vérifier les 12 boîtes restantes');
+  await r1.getByRole('tab', { name: 'Compte rendu' }).click();
+  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/120 boîtes/);
+  await controlerEcran(page, 'Compte rendu (brouillon)');
+  await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await expect(r1.locator('details[data-version="1"]')).toContainText('Figée');
+  await controlerEcran(page, 'Compte rendu publié');
+  await shot(page, 'w3-1-11-compte-rendu', { hideNotifications: true });
+
+  // 7. Décision prise (décideur et date), puis relance de l'application au milieu du parcours.
+  await onglet('Décisions').click();
+  await page.getByRole('button', { name: 'Basculer le 15 décembre' }).click();
+  await dialog().getByLabel('Décideur').fill('Direction des systèmes d’information');
+  await dialog().getByLabel('Date de décision').fill(today);
+  await controlerEcran(page, 'Fiche de la décision');
+  await dialog().getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'D-1 : Prise' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog()).toBeHidden();
+
+  // Relance au milieu du parcours : rien n'est perdu.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await fenetre(app);
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Cabinet DSI');
+  await controlerEcran(page, 'Mon travail après la relance');
+  await page.getByRole('button', { name: 'Déploiement messagerie' }).first().click();
+  await expect(etapes.locator('[aria-current="step"]')).toContainText('Réalisation');
+  await onglet('Décisions').click();
+  await expect(page.locator('tr[data-item-ref="D-1"]')).toContainText('Prise');
+  await onglet('Actions').click();
+  await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Recenser les boîtes aux lettres');
+  await expect(page.locator('tr[data-item-ref="A-3"]')).toContainText('Vérifier les 12 boîtes restantes');
+  await onglet('Réunions').click();
+  await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await page.locator('.meetings-meeting[data-meeting-ref="R-1"]').getByRole('tab', { name: 'Compte rendu' }).click();
+  await expect(page.locator('details[data-version="1"]')).toContainText('Figée');
+  await onglet('Documents').click();
+  await expect(page.locator('.documents-row')).toHaveCount(1);
+
+  // 8. Jalon passé par exception justifiée (une action reste ouverte), puis jalon de clôture validé.
+  await onglet('Étapes et jalons').click();
+  await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+  await controlerEcran(page, 'Jalon de Réalisation');
+  await dialog().getByRole('radio', { name: 'Passage par exception justifiée' }).check();
+  await expect(dialog().getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
+  await dialog().getByLabel('Motif de l’exception justifiée').fill('Bascule imposée par la fin du contrat actuel');
+  await dialog().getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(etapes.locator('[aria-current="step"]')).toContainText('Clôture');
+  await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+  await dialog().getByRole('radio', { name: 'Validé', exact: true }).check();
+  await dialog().getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(page.getByText('Toutes les étapes sont passées')).toBeVisible();
+  await controlerEcran(page, 'Toutes les étapes passées');
+  await shot(page, 'w3-1-12-etapes-passees');
+
+  // 9. Clôture : les actions ouvertes bloquent, on les termine, puis bilan.
+  await onglet('Fiche projet').click();
+  const cloture = page.locator('.closure-panel');
+  await controlerEcran(page, 'Fiche projet avant la clôture');
+  await shot(page, 'w3-1-13-cloture-bloquee');
+  for (const ref of ['A-1', 'A-2', 'A-3']) {
+    await cloture.getByRole('button', { name: new RegExp(`^${ref} `) }).click();
+    await dialog().getByRole('button', { name: 'Terminée', exact: true }).click();
+    await dialog().getByRole('button', { name: 'Annuler' }).click();
+    await expect(dialog()).toBeHidden();
+  }
+  await expect(cloture.locator('.check-ko')).toHaveCount(0);
+  await cloture.getByRole('button', { name: 'Clôturer le projet…' }).click();
+  await controlerEcran(page, 'Clôture du projet');
+  await dialog().getByLabel('Bilan de clôture').fill('Messagerie basculée ; 12 boîtes vérifiées après coup.');
+  await dialog().getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(cloture.getByRole('heading', { name: /Clôture du projet/ })).toContainText('Clôturé');
+  await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
+  await controlerEcran(page, 'Projet clôturé');
+  await shot(page, 'w3-1-14-cloture');
+
+  // 10. Archivage, puis recherche globale, Journal et « Mon travail ».
+  await cloture.getByRole('button', { name: 'Archiver' }).click();
+  await expect(cloture.getByRole('heading', { name: /Clôture du projet/ })).toContainText('Archivé');
+  await controlerEcran(page, 'Projet archivé');
+  await nav().getByRole('button', { name: 'Projets', exact: true }).click();
+  await expect(page.locator('.project-card', { hasText: 'Déploiement messagerie' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Archivés', exact: true }).click();
+  await expect(page.locator('.project-card', { hasText: 'Déploiement messagerie' })).toContainText('Archivé');
+  await controlerEcran(page, 'Liste des projets archivés');
+
+  const titre = 'Chercher dans les projets, les cartes et les réunions';
+  await nav().getByRole('button', { name: 'Rechercher', exact: true }).click();
+  const recherche = page.getByRole('dialog', { name: titre });
+  await recherche.getByRole('combobox', { name: titre }).fill('bascule');
+  await expect(recherche.getByRole('listbox').getByRole('option').first()).toBeVisible();
+  await controlerEcran(page, 'Recherche globale');
+  await shot(page, 'w3-1-15-recherche');
+  await page.keyboard.press('Escape');
+
+  await nav().getByRole('button', { name: 'Journal', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
+  await controlerEcran(page, 'Journal');
+  await nav().getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  await controlerEcran(page, 'Mon travail (projet archivé)');
+
+  // 11. Un compte en lecture sur le projet archivé (décor par l'API : la grille des droits est hors périmètre de ce lot ;
+  // le passage en équipe et le changement de compte se font à l'écran).
+  await nav().getByRole('button', { name: 'Membres et rôles', exact: true }).click();
+  await passerEnEquipe(page);
+  const lecteur = await appel<{ id: string }>(page, 'access.createAccount', { name: 'Lou Lecture' });
+  const role = await appel<{ id: string }>(page, 'access.createRole', {
+    name: 'Lecture seule',
+    permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }],
+  });
+  await appel(page, 'access.assign', { accountId: lecteur.id, roleId: role.id, scope: { kind: 'workspace' } });
+  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Lou Lecture' });
+  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Lou Lecture');
+  await nav().getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Archivés', exact: true }).click();
+  await page.locator('.project-card', { hasText: 'Déploiement messagerie' }).click();
+  await expect(page.getByRole('heading', { name: /Déploiement messagerie/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
+  await onglet('Actions').click();
+  await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Recenser les boîtes aux lettres');
+  await controlerEcran(page, 'Projet archivé vu par un compte en lecture');
+  await onglet('Kanban').click();
+  await expect(page.locator('.kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Ajouter une carte' })).toHaveCount(0);
+  await controlerEcran(page, 'Kanban archivé vu par un compte en lecture');
+  await onglet('Fiche projet').click();
+  await expect(page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' })).toHaveCount(0);
+  await expect(page.locator('.closure-panel').getByRole('button', { name: 'Rouvrir le projet…' })).toHaveCount(0);
+  await controlerEcran(page, 'Fiche du projet archivé en lecture');
+  await shot(page, 'w3-1-16-lecture-archive');
   await app.close();
 });
