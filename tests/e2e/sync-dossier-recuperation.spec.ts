@@ -80,7 +80,7 @@ test('travail non retenu présenté, consulté et effacé dans l’application',
   await expect(opened).toContainText('projet dont l’accès a été retiré');
   await shot(page, 'sync-dossier-recuperation-01');
   await folder.getByRole('button', { name: 'Effacer…' }).first().click();
-  await page.getByRole('dialog', { name: 'Effacer ce travail gardé ?' }).getByRole('button', { name: 'Effacer définitivement' }).click();
+  await page.getByRole('dialog', { name: 'Effacer tout le travail gardé ?' }).getByRole('button', { name: 'Tout effacer' }).click();
   await expect(folder).toContainText('1 entrée effacée.');
   await expect(folder).toContainText('Aucun travail non retenu gardé sur ce poste pour le compte choisi.');
   await shot(page, 'sync-dossier-recuperation-02');
