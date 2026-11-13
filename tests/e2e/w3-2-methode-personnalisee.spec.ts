@@ -109,19 +109,22 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await wiz.getByLabel('Nom de la méthode').fill('Brouillon abandonné');
     await wiz.getByRole('button', { name: 'Suivant' }).click();
     await wiz.getByLabel('Vos étapes, une par ligne').fill('Un\nDeux');
-    const boites: string[] = [];
-    const reponse = { accepter: false };
+    // W5-1 : la confirmation est la fenêtre de l'application ; une boîte du système ferait échouer l'essai.
+    const natives: string[] = [];
     page.on('dialog', (d) => {
-      boites.push(d.message());
-      void (reponse.accepter ? d.accept() : d.dismiss());
+      natives.push(d.message());
+      void d.dismiss();
     });
+    const quitter = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
     await page.keyboard.press('Escape');
-    await expect.poll(() => boites.length).toBe(1);
-    expect(boites[0]).toBe('Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?');
+    await expect(quitter.getByRole('paragraph')).toHaveText('Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?');
+    await quitter.getByRole('button', { name: 'Continuer la saisie' }).click();
+    await expect(quitter).toBeHidden();
     await expect(wiz).toBeVisible();
     await expect(wiz.getByLabel('Vos étapes, une par ligne')).toHaveValue('Un\nDeux');
-    reponse.accepter = true;
     await page.keyboard.press('Escape');
+    await quitter.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
+    expect(natives, 'aucune boîte du système').toEqual([]);
     await expect(wiz).toBeHidden();
     await expect(page.getByRole('button', { name: 'Créer avec un assistant' })).toBeFocused(); // le focus revient là d’où l’on est parti
     page.removeAllListeners('dialog');
