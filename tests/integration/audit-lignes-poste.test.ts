@@ -74,7 +74,7 @@ describe('Contrôle d’intégrité : lignes propres au poste d’origine retir�
     expect(ok).toMatchObject({ ok: true, missing: 0, retiredStationEvents: retired, protections: { noUpdate: true, noDelete: true } });
     const text = ok.messages.join(' ');
     expect(text).toContain('Lignes propres au poste d’origine retirées de cette copie (R-35, Q3)');
-    expect(text).toContain(`${retired} numéro(s)`);
+    expect(text).toContain(retired > 1 ? `${retired} numéros` : `${retired} numéro`);
     expect(text).toContain(`n° ${ranges[0]!.first}`);
     expect(text).not.toMatch(/manquant/);
 
@@ -88,7 +88,7 @@ describe('Contrôle d’intégrité : lignes propres au poste d’origine retir�
     db.run('DELETE FROM events WHERE seq = ?', kept);
     const ko = audit.integrity();
     expect(ko).toMatchObject({ ok: false, missing: 1, retiredStationEvents: retired });
-    expect(ko.messages.join(' ')).toMatch(/1 numéro\(s\) d’événement manquant\(s\)/);
+    expect(ko.messages.join(' ')).toMatch(/1 numéro d’événement manquant/);
   });
 
   it('catalogue attendu impossible à produire : protections jamais tenues pour actives, motif dit (revue du 2026-10-14 zone 1 m-14)', async () => {
@@ -163,7 +163,7 @@ describe('Contrôle d’intégrité : lignes propres au poste d’origine retir�
       db.run('INSERT INTO sync_station_event_ranges (first_seq, last_seq, count, context, removed_at) VALUES (?, ?, 1, ?, ?)', seq, seq, 'join', at);
     }
     const line = new AuditService(p.requireSession()).integrity().messages.find((m) => m.startsWith('Lignes propres'))!;
-    expect(line).toMatch(/et \d+ autre\(s\) plage\(s\)/);
+    expect(line).toMatch(/et \d+ autres? plages?/);
     expect(line.match(/n° \d+/g)).toHaveLength(3);
   });
 
