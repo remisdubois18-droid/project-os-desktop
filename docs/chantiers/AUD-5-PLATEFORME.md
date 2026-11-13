@@ -64,4 +64,12 @@ Passe 1 (lecture du code, essais existants, grep des mots) : AUD-1 à AUD-12. Pa
 
 ## Restitution
 
-À compléter : résultats exacts du vitest complet et de l’e2e complet (voir ci-dessous).
+**Défauts corrigés** : AUD-1 à AUD-12 (voir le journal). **Demandes** : D-1 à D-12. Branche `claude/aud-5-plateforme`, poussée ; aucun contrat (`src/core/contracts/**`) modifié ; aucune migration.
+
+**Résultats exacts** (conteneur Linux, Debian, `POS_E2E_SANDBOX_USER=ubuntu`) :
+- `npm run typecheck` : 0 erreur à chaque commit.
+- `npx vitest run` complet (tête avant les derniers ajustements d’essais) : 23 échecs, 15 428 réussis, 147 ignorés, 1 échec attendu sur 15 599. Échecs connus du conteneur : `documents-one` (4), `formats-pieces` (2 : intégration et unitaire), `formats-matrix` (1), `one-wasm-component` et `one-wasm-parity` (12). Quatre échecs venaient de mes changements de texte (essais existants qui attendaient « (s) » : `audit-lignes-poste` ×2, `recordings` unitaire ×1) ou de la migration des secrets (`connectors-valeurs-recues` T-5 e : correctif retiré, voir D-3). Ces fichiers relancés après correction : verts (`audit-lignes-poste`, `recordings`, `connectors-valeurs-recues`, `vault-migration`). **Le vitest complet n’a pas été relancé en entier après ces derniers ajustements.**
+- `node scripts/run-e2e.mjs` complet : 560 réussis, 6 ignorés, 2 échecs : `documents-one` (échec connu du conteneur) et `extensions-host` (bac à sable) ; ce dernier attendait l’ancien texte « requête(s) … coupée(s) » : essai mis au rendu exact puis relancé seul : 2 réussis.
+- Essais neufs de AUD-5 : tous verts avec leurs correctifs, rouges sans (sauf le retiré, D-3).
+
+**Limites** : rien n’a été vu par une personne ; rien n’a été exécuté sous Windows (EPERM, EBUSY, DPAPI, NTFS non éprouvés, simulés par injection de pannes) ; aucun essai de focus (`f1b-signature-fichier`, `t6-inserer-colonne` : réussis dans ce passage). Les constats D-5 à D-12 sont lus dans le code, non rejoués. L’arrêt « deux passes de suite sans rien de neuf » n’est pas atteint.
