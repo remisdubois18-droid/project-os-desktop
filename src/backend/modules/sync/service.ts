@@ -13,7 +13,7 @@ import { isIP } from 'node:net';
 import { dirname, join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 import { Readable } from 'node:stream';
-import type { RemoteHistoryResult, SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncOperationStates, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
+import type { RemoteHistoryResult, SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncOperationStates, SyncFilesSummary, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
 import { fileRefSchema, fileRefsOf, matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
@@ -664,6 +664,15 @@ export class SyncService {
       status: 'simulated',
       statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau, droits de l’équipe et conflits (C3, C4) ; fichiers non synchronisés (C5)`,
       needsRealign: this.stateGet('needs_realign') === '1' || this.stateGet('realign_requested') === '1',
+      files: (() => {
+        const raw = this.stateGet('last_files');
+        if (raw === null) return null;
+        try {
+          return JSON.parse(raw) as SyncFilesSummary;
+        } catch {
+          return null;
+        }
+      })(),
     };
   }
 
@@ -3196,6 +3205,13 @@ export class SyncService {
     if (cycle.spaceUnsupported) parts.push('le point de synchronisation doit être mis à jour pour recevoir les modèles de document : écriture(s) gardée(s) en attente, rien n’est perdu');
     // L4.7b (arbitrage REP-20261009-1920) : contenu définitivement absent des deux côtés — synchronisé sans lui, dit.
     if (cycle.filesMissing.size) parts.push(`${cycle.filesMissing.size} fichier(s) joint(s) introuvable(s) au point et sur ce poste : écriture(s) synchronisée(s) sans le fichier`);
+    // FIN-A, F1 : compteurs des fichiers joints du dernier cycle gardés pour l'écran (`sync.status().files`), propres au poste.
+    this.s.tx(() =>
+      this.stateSet(
+        'last_files',
+        JSON.stringify({ at: new Date().toISOString(), deposited: cycle.filesDeposited, received: cycle.filesReceived, materialized: cycle.filesMaterialized, pending: cycle.filesPending.size, missing: cycle.filesMissing.size, denied: cycle.filesDenied?.size ?? 0, altered: cycle.filesAltered?.size ?? 0 }),
+      ),
+    );
     if (heldContent) parts.push(`${heldContent} opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine synchronisation)`);
     if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
     if (executed) parts.push(`${executed} élément(s) de file exécuté(s)`);

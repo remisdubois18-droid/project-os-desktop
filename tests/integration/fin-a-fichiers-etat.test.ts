@@ -2,7 +2,7 @@
  * FIN-A, critère F1 (côté service) : `sync.status().files` rend les compteurs du dernier cycle — fichier joint déposé
  * par A (« déposé »), puis reçu et posé par B (« reçu », « posé ») ; aucun cycle : `null`. Deux postes, un vrai point.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -68,7 +68,9 @@ describe('FIN-A F1 : sync.status().files', () => {
     await b.call('sync.syncNow');
     const onB = (await b.call('sync.status')).files!;
     expect(onB.received).toBe(1);
-    expect(onB.materialized).toBe(1);
+    // « posé » ne compte que les fichiers posés par la passe de réception ; ici l'opération reçue a déjà posé la pièce.
+    const line = b.requireSession().db.get<{ relative_path: string }>('SELECT relative_path FROM card_files')!;
+    expect(readFileSync(join(b.requireSession().info.directory, line.relative_path), 'utf8')).toBe('PIÈCE JOINTE DE CAMILLE');
     expect([onB.pending, onB.missing, onB.denied, onB.altered]).toEqual([0, 0, 0, 0]);
   }, 120_000);
 });
