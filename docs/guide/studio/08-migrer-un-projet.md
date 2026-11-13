@@ -9,7 +9,7 @@
 1. Ouvrez le projet, onglet **Fiche projet**, section **Version de la méthode**.
 2. Cliquez sur **Examiner la migration vers 1.1.0** : rien n’est écrit à ce stade.
 3. Lisez les impacts : nouveaux champs, statuts à faire correspondre, valeurs perdues à confirmer.
-4. Si l’écran demande des choix, faites-les un par un.
+4. Si des éléments restent à trancher, l’écran le dit dans un bandeau bleu (« Avant de migrer, il reste à faire : ») et le bouton **Migrer** reste grisé : choisissez **À compléter** ou **Non applicable** pour chacun, un par un.
 5. Cliquez sur **Migrer vers la version 1.1.0**. Les décisions, documents fournis et réponses restent.
 6. Pour revenir en arrière, cliquez sur **Annuler la migration** (possible tant que le projet n’a pas été modifié).
 
@@ -21,7 +21,8 @@ Un projet peut aussi passer à une copie de sa méthode : section **Changer pour
 
 ## Si ça ne marche pas
 
-> « Migration impossible en l’état : » : l’écran liste ce qui bloque ; corrigez-le puis recommencez.
+> « Avant de migrer, il reste à faire : » (bandeau bleu) : ce n’est pas une erreur ; tranchez chaque élément listé, puis le bouton **Migrer** se dégrise.
+> « Migration impossible en l’état : » (bandeau orangé) : un type ou une étape de la version actuelle n’existe plus dans la nouvelle ; l’écran liste ce qui bloque, il faut choisir une autre version.
 
 ## Où c’est prouvé
 
