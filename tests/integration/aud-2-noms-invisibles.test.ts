@@ -95,4 +95,24 @@ describe('AUD-2 : noms sans rien de visible', () => {
     for (const b of BLANKS) expect(await refusal(app.call('boardmodel.save', { name: b, content })), JSON.stringify(b)).toBe('VALIDATION');
     expect((await app.call('boardmodel.list', {})).models.map((m) => m.name)).toEqual(['Visible']);
   });
+
+  it('AUD-13 : modèle de tableau — textes du contenu sans rien de visible refusés', async () => {
+    const card = (over: Record<string, unknown>) => ({ column: 0, typeKey: 'action', title: 'Carte', fields: {}, labelNames: [], lists: [], ...over });
+    const template = (over: Record<string, unknown>) => ({ typeKey: 'action', title: 'Modèle', fields: {}, labelNames: [], entries: [], ...over });
+    const content = (over: Record<string, unknown>) => ({ columns: [{ name: 'À faire', limit: null }], intake: 0, labels: [], templates: [], cards: [], ...over });
+    await app.call('boardmodel.save', { name: 'Valide', content: content({ labels: [{ name: 'Bleue', color: 'rouge' }], templates: [template({ entries: ['Case'] })], cards: [card({ lists: [{ title: 'Liste', entries: ['Case'] }] })] }) });
+    for (const b of BLANKS) {
+      const cases: Record<string, unknown> = {
+        'nom d’étiquette': content({ labels: [{ name: b, color: 'rouge' }] }),
+        'titre de modèle de carte': content({ templates: [template({ title: b })] }),
+        'type de modèle de carte': content({ templates: [template({ typeKey: b })] }),
+        'case de modèle de carte': content({ templates: [template({ entries: [b] })] }),
+        'titre de carte': content({ cards: [card({ title: b })] }),
+        'titre de liste d’une carte': content({ cards: [card({ lists: [{ title: b, entries: [] }] })] }),
+        'case de liste d’une carte': content({ cards: [card({ lists: [{ title: 'Liste', entries: [b] }] })] }),
+      };
+      for (const [what, c] of Object.entries(cases)) expect(await refusal(app.call('boardmodel.save', { name: `X ${what}`, content: c })), `${what} ${JSON.stringify(b)}`).toBe('VALIDATION');
+    }
+    expect((await app.call('boardmodel.list', {})).models.map((m) => m.name)).toEqual(['Valide']);
+  });
 });
