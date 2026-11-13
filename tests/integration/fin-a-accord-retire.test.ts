@@ -276,3 +276,34 @@ describe('FIN-A A2 / D-2 : à deux postes avec le vrai point', () => {
     expect(await cause(b.call('recordingShares.content', { shareId: share.id }))).toMatch(/^NOT_FOUND/);
   }, 120_000);
 });
+
+describe('AUD-7 constat 1 : un élément de file devenu sans objet n’est jamais gardé en refus', () => {
+  const outboxRows = (x: BackendApp) => x.requireSession().db.all<{ method: string }>('SELECT method FROM recording_share_outbox').map((r) => r.method);
+  const attempts = (x: BackendApp) => x.requireSession().db.all<{ method: string; refusal: string | null }>('SELECT method, refusal FROM sync_outbox_attempts');
+  const stateOf = (x: BackendApp, id: string) => x.requireSession().db.get<{ state: string }>('SELECT state FROM recording_shares WHERE id = ?', id)?.state;
+
+  it.each([
+    ['stop', 'stopped'],
+    ['purge', 'purged'],
+  ] as const)('retrait d’accord puis « %s » avant le cycle : l’élément est retiré sans refus, l’état du geste est gardé', async (gesture, final) => {
+    const { a, share, meetingId } = await twoStations();
+    await a.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    expect(outboxRows(a)).toContain('recordingShares.flagConsentWithdrawn');
+    await a.call(`recordingShares.${gesture}`, { shareId: share.id });
+    await a.call('sync.syncNow');
+    await a.call('sync.syncNow');
+    expect(outboxRows(a).filter((m) => m === 'recordingShares.flagConsentWithdrawn')).toEqual([]);
+    expect(attempts(a).filter((t) => t.method === 'recordingShares.flagConsentWithdrawn')).toEqual([]);
+    expect(stateOf(a, share.id)).toBe(final);
+  }, 120_000);
+
+  it('« accord retiré » reçu d’un autre poste avant le cycle : l’élément enfilé est retiré sans refus', async () => {
+    const { a, share, meetingId } = await twoStations();
+    await a.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    // Le même état arrive par le point (opération reçue d’un autre poste de l’auteur) avant que le cycle ne joue l’élément.
+    a.requireSession().db.run("UPDATE recording_shares SET state = 'consent_withdrawn' WHERE id = ?", share.id);
+    await a.call('sync.syncNow');
+    expect(outboxRows(a)).toEqual([]);
+    expect(attempts(a)).toEqual([]);
+  }, 120_000);
+});
