@@ -13,6 +13,7 @@ import { FIXED_BOTTOM, OTHER_GROUP } from '../../../core/ui/templates';
 import { call } from '../../api/client';
 import { callIfAllowed } from '../../components/permissions';
 import { useToast } from '../../components/toast';
+import { focusField } from '../../components/leave-guard';
 import { Button, FormField, Modal } from '../../components/ui';
 import { canPublishTeamTemplate, type Preferences } from './usePreferences';
 
@@ -43,6 +44,8 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
   const [canPublish, setCanPublish] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Groupe sans nom que la personne a tenté d'enregistrer : l'erreur reste à côté du champ jusqu'à ce qu'il soit nommé. */
+  const [unnamed, setUnnamed] = useState<string | null>(null);
   const label = (key: string) => available.find((e) => e.key === key)?.label ?? key;
 
   useEffect(() => {
@@ -96,6 +99,16 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
   };
 
   const disabled = busy || !prefs.canSave;
+  /** Un groupe sans nom est refusé par le serveur (« Paramètres invalides. ») : il est dit ici, à côté du champ. */
+  const saveMenu = () => {
+    const blank = draft.groups.find((g) => g.label.trim() === '');
+    if (blank) {
+      setUnnamed(blank.key);
+      focusField(`menu-group-${blank.key}-label`);
+      return;
+    }
+    void run(() => prefs.save('menu', layoutOf(draft)), 'Menu enregistré');
+  };
   return (
     <Modal
       title="Personnaliser le menu"
@@ -107,7 +120,7 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
             Revenir au modèle
           </Button>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={disabled} onClick={() => void run(() => prefs.save('menu', layoutOf(draft)), 'Menu enregistré')}>
+          <Button variant="primary" disabled={disabled} onClick={saveMenu}>
             Enregistrer le menu
           </Button>
         </>
@@ -142,7 +155,7 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
         {draft.groups.map((g, gi) => (
           <fieldset key={g.key} className="menu-group-edit" data-group={g.key}>
             <legend className="sr-only">Groupe {g.label}</legend>
-            <FormField label="Nom du groupe" htmlFor={`menu-group-${g.key}-label`}>
+            <FormField label="Nom du groupe" htmlFor={`menu-group-${g.key}-label`} error={unnamed === g.key && g.label.trim() === '' ? 'Donnez un nom à ce groupe.' : undefined}>
               <input
                 id={`menu-group-${g.key}-label`}
                 value={g.label}
