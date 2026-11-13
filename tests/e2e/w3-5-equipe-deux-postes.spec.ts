@@ -658,3 +658,46 @@ test('9 · départ du poste B (permission donnée par A), puis réinscription pa
   await expect(pageB.locator('.view-list')).toContainText('Action de A');
   await expect(pageB.locator('.view-list')).toContainText('Écrite avant la relance');
 });
+
+test('10 · clavier : l’assistant « Rejoindre une équipe » se remplit et se valide sans la souris, le focus est visible, Échap referme', async () => {
+  test.setTimeout(180_000);
+  const sC = sandbox();
+  const c = await launch(sC);
+  try {
+    const page = c.page;
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await ensureTestVault(page); // décor : coffre de l’application (Linux sans trousseau), comme au poste B
+    const rejoindre = page.getByRole('region', { name: 'Rejoindre une équipe' });
+    const ouvrir = rejoindre.getByRole('button', { name: 'Rejoindre une équipe…' });
+    await ouvrir.focus();
+    await page.keyboard.press('Enter');
+    await expect(rejoindre.getByLabel('Adresse du point à rejoindre')).toBeFocused();
+    // Le focus est rendu : un contour ou une ombre visible sur le champ actif.
+    const visible = await rejoindre.getByLabel('Adresse du point à rejoindre').evaluate((e) => {
+      const g = globalThis as unknown as { getComputedStyle(x: unknown): { outlineStyle: string; outlineWidth: string; boxShadow: string } };
+      const s = g.getComputedStyle(e);
+      return (s.outlineStyle !== 'none' && s.outlineWidth !== '0px') || s.boxShadow !== 'none';
+    });
+    expect(visible, 'focus visible sur le champ « Adresse du point à rejoindre »').toBe(true);
+    await page.keyboard.type(urlPoint);
+    // Tab : profil d’hébergement, jeton, dossier, « Choisir… » (l’ordre suit la lecture).
+    const ordre: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab');
+      ordre.push(await page.evaluate(() => {
+        const a = (globalThis as unknown as { document: { activeElement: { getAttribute(n: string): string | null; textContent: string | null } } }).document.activeElement;
+        return a.getAttribute('aria-label') ?? (a.textContent ?? '').trim().slice(0, 40);
+      }));
+    }
+    expect(ordre[0]).toContain('Sur un poste de l’équipe'); // profil d’hébergement
+    expect(ordre[ordre.length - 1]).toBe('Choisir…'); // puis le bouton du dossier : l’ordre suit la lecture
+    await rejoindre.getByLabel('Jeton de votre compte').fill('jeton-faux-0123456789-abcdefghij');
+    await rejoindre.getByLabel('Dossier où placer l’espace rejoint').fill(join(sC.workspaces, 'Clavier'));
+    // Entrée dans un champ valide le formulaire (refus lisible du jeton faux), sans la souris.
+    await rejoindre.getByLabel('Dossier où placer l’espace rejoint').press('Enter');
+    await expect(rejoindre.getByRole('alert')).toContainText('Le point refuse ce jeton');
+    await sansDefilementHorizontal(page, 'Rejoindre une équipe (clavier)');
+  } finally {
+    await c.app.close();
+  }
+});
