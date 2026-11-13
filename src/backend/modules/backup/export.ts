@@ -17,6 +17,8 @@ import type { Change, HistoryEvent, Item, Link, LinkEnd, MethodVersionRecord, Pr
 import type { StateCategory } from '../../../core/contracts/method';
 import type { WorkspaceSession } from '../../workspace/session';
 import { quoteIdent } from '../../db/sqlite';
+import { fsErrorMessage } from '../../../core/backup/errors';
+import { PosError } from '../../../core/contracts/errors';
 import { streamExportFile, type ExportTarget, type ExportWritten } from '../../util/export-target';
 import { parseJson } from '../../util/json';
 import { buildExportAnonymizer, type ExportAnonymizer } from './anonymize';
@@ -240,6 +242,17 @@ class BufferedEmit {
 }
 
 /**
+ * Une erreur du système de fichiers connue (disque plein, quota, support en lecture seule, accès refusé…) pendant l'écriture
+ * d'un export est dite telle quelle, à la suite du message de l'échec (les sauvegardes font de même) ; autre erreur : inchangée.
+ */
+function explainWriteFailure(e: unknown, failure: string): unknown {
+  if (PosError.is(e)) return e;
+  const code = (e as NodeJS.ErrnoException | undefined)?.code;
+  const known = fsErrorMessage(code);
+  return known ? new PosError('VALIDATION', `${failure} ${known}`, { code, message: e instanceof Error ? e.message : String(e) }) : e;
+}
+
+/**
  * Écrit un export texte chiffré **en flux** (enveloppe POSENC `kind`, jamais de clair sur disque) :
  * puits `PosencSink` sur le temporaire de `streamExportFile`, `produce` émet le contenu par
  * fragments, puis le bloc authentifié terminal et la synchronisation disque concluent. Interrompu
@@ -261,6 +274,8 @@ export async function writePosencExport(
       out.flush();
       sink.finish();
       sink.fsync();
+    } catch (e) {
+      throw explainWriteFailure(e, failure);
     } finally {
       sink.close();
     }
@@ -290,6 +305,8 @@ export async function writePlainExport(
       await produce((s) => out.write(s));
       out.flush();
       fsyncSync(fd);
+    } catch (e) {
+      throw explainWriteFailure(e, failure);
     } finally {
       closeSync(fd);
     }
