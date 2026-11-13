@@ -17,6 +17,9 @@ Fichiers corrigeables : `src/backend/modules/sync/**`, `src/backend/sync-server/
 
 (un élément par ligne : reproduit ou non, essai, commits, mutation)
 
+- **1 (phrase sans écran)** — reproduit (lecture : la phrase citait `sync.join`, « par l’API et les tests seulement » ; l’écran existant est l’assistant « Rejoindre une équipe », section « Mise en place de l’équipe » ou accueil sans espace ouvert, `TeamSetupPage.tsx`, `JoinWizard.tsx`). Essai rouge `tests/integration/v2-7-point-reinstalle.test.ts` (point réinstallé à la même adresse, nouvelle identité : refus VALIDATION, phrase avec « Rejoindre une équipe » et « Mise en place de l’équipe », sans `sync.join`, « saisies non envoyées restent dans cet espace », saisie toujours lisible). Rouge constaté sur la phrase. Correctif : constante `OTHER_POINT_MESSAGE` (`service.ts`). Le `JoinWizard` ouvre l’espace rejoint dans un dossier nouveau ; l’espace actuel reste intact : la phrase le dit. Vert ; commits « V2-7 : refus d’un point réinstallé, essai rouge » puis correctif.
+- **2 (garde après l’inscription)** — reproduit (la garde lisait `r.pointId` après `POST /v1/register`). Même essai : `jetons-des-comptes.json` du nouveau point, `nodes` égal à `[]` après le refus (rouge avant correctif). Correctif : identité lue sans jeton (`identityAt`) avant l’inscription ; la garde d’après reste pour un point qui ne répondrait pas à l’identité, et sa phrase dit le jeton à ressaisir. Mutation constatée : garde d’avant neutralisée, essai rouge (`nodes` non vide).
+
 ## Documents à reprendre par ORCH
 
 (aucun pour l’instant)
