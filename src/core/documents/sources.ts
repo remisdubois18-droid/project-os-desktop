@@ -18,6 +18,7 @@ import type {
 import type { FieldValue, Item, Project } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
+import { xmlLineText } from './xml';
 import { displayValue } from '../domain/fields';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow } from '../domain/method-model';
@@ -440,10 +441,14 @@ export function sampleRenderModel(bindings: Binding[], slots: TemplateSlot[]): R
 
 /* ------------------------------------------------------------------ Comparaison et conversion inverse */
 
-/** Normalisation pour la comparaison : espaces, fins de ligne, espaces insécables. */
+/**
+ * Normalisation pour la comparaison : espaces, fins de ligne, espaces insécables, et caractères que XML 1.0 interdit
+ * (retirés ou changés en fin de ligne à l'écriture du document par `xmlLineText` : la valeur de référence les garde,
+ * le document jamais ; sans cela, un document tout juste généré montrerait un écart que personne n'a fait).
+ */
 export function normalizeForCompare(text: string | null): string | null {
   if (text === null) return null;
-  const t = text.replace(/[  ]/g, ' ').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
+  const t = xmlLineText(text).replace(/[  ]/g, ' ').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
   return t === '' ? null : t;
 }
 
