@@ -371,6 +371,86 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await page.keyboard.press('Escape'); // clavier : Échap ferme la fiche
     await expect(dialog(page)).toBeHidden();
 
+    // 10. Clore la réunion : un refus en français tant qu’une présence est inconnue, puis « Tenue ».
+    await reunions(page).click();
+    await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+    await r1b.getByRole('tab', { name: 'Tenue' }).click();
+    await r1b.getByLabel('Chemin du fichier à joindre').fill(join(s.root, 'absent.txt'));
+    await r1b.getByRole('button', { name: 'Joindre' }).click();
+    await expect(r1b).toContainText('Fichier introuvable ou illisible.');
+    // Constat : le formulaire d’ajout garde la présence choisie pour le participant précédent (Sam arrive « Excusé »).
+    await expect(r1b.getByLabel('Présence de Sam')).toHaveValue('excused');
+    await ecran(page, 'tenue avant clôture');
+    await r1b.getByLabel('Présence de Sam').selectOption('absent');
+    await expect(r1b.getByLabel('Présence de Sam')).toHaveValue('absent');
+    await r1b.getByRole('button', { name: 'Fiche et statut' }).click();
+    await dialog(page).getByRole('button', { name: 'Tenue', exact: true }).click();
+    await expect(dialog(page).locator('[data-state="tenue"]')).toBeVisible();
+    await dialog(page).getByRole('button', { name: 'Annuler' }).click();
+    await expect(r1b.locator('[data-meeting-state="held"]')).toBeVisible();
+
+    // 11. Compte rendu : brouillon du type, puis « Le texte parlé » classé par point.
+    await r1b.getByRole('tab', { name: 'Compte rendu' }).click();
+    await expect(r1b.getByLabel('Participants', { exact: true })).toHaveValue('Présents : Alex\nExcusés : Dominique\nAbsents : Sam');
+    await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Alex rédige le cahier des charges/);
+    await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Action\] Rédiger le cahier des charges/);
+    await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/D-2 \[Décision\] Héberger l’intranet chez un prestataire/);
+    await expect(r1b.getByLabel('Propositions en attente')).toHaveValue('Aucun élément.');
+    await ecran(page, 'compte rendu : brouillon');
+    await shot(page, 'w3-3-08-brouillon');
+    const mode = r1b.locator('[data-minutes-mode]');
+    await mode.getByLabel('Le texte parlé').click();
+    await expect(mode.getByLabel('Le texte parlé')).toBeChecked();
+    const parle = mode.locator('[data-spoken]');
+    await expect(parle).toContainText('transcription locale simulée');
+    await parle.getByRole('button', { name: 'Un point commence ici' }).click();
+    await parle.getByRole('button', { name: /^1\. / }).click();
+    await expect(parle.locator('[data-marks-summary]')).toContainText('1 point sur 4 a un repère.');
+    await expect(r1b.locator('[data-source-changed]')).toBeVisible(); // le brouillon n’est plus à jour : la publication est refusée
+    await expect(r1b.getByRole('button', { name: 'Publier la version 1' })).toBeDisabled();
+    await r1b.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
+    await r1b.getByRole('button', { name: 'Confirmer la régénération' }).click();
+    await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé :\n\s+transcription locale simulée/);
+    await ecran(page, 'compte rendu : texte parlé');
+    await shot(page, 'w3-3-09-texte-parle');
+
+    // 12. Relance au milieu : brouillon, repère et choix du texte parlé retrouvés ; puis publication.
+    await app.close();
+    ({ app, page } = await lancer(s, wav));
+    await ouvrirReunion(page);
+    const r1c = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+    await r1c.getByRole('tab', { name: 'Compte rendu' }).click();
+    await expect(r1c.locator('[data-minutes-mode]').getByLabel('Le texte parlé')).toBeChecked();
+    await expect(r1c.locator('[data-minutes-mode] [data-marks-summary]')).toContainText('1 point sur 4 a un repère.');
+    await expect(r1c.getByLabel('Faits et échanges')).toHaveValue(/transcription locale simulée/);
+    await expect(r1c.locator('[data-source-changed]')).toHaveCount(0);
+    await r1c.getByRole('button', { name: 'Publier la version 1' }).click();
+    const v1 = r1c.locator('details[data-version="1"]');
+    await expect(v1).toContainText('Figée');
+    await expect(v1).toContainText('A-2 [Action] Rédiger le cahier des charges');
+    await expect(r1c.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
+    await ecran(page, 'compte rendu publié');
+    await shot(page, 'w3-3-10-publie', { hideNotifications: true });
+
+    // 13. Partager : communication « Compte rendu de réunion », texte à copier (rien n’est envoyé).
+    await page.getByRole('tab', { name: 'Communications' }).click();
+    await page.getByLabel('Modèle standard').selectOption({ label: 'Compte rendu de réunion' });
+    await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
+    await expect(page.getByLabel('Réunion du compte rendu')).toContainText('Comité de suivi');
+    const apercu = page.locator('[data-comm="apercu"]');
+    await expect(apercu).toContainText('Rédiger le cahier des charges');
+    await expect(apercu).toContainText('Héberger l’intranet chez un prestataire');
+    await expect(apercu).toContainText('transcription locale simulée');
+    await ecran(page, 'communication : compte rendu');
+    await shot(page, 'w3-3-11-communication');
+    await page.getByRole('radio', { name: /Mail/ }).check();
+    await page.getByRole('button', { name: 'Copier', exact: true }).click();
+    await expect(page.getByText('Copié au format « Mail (objet + corps) »')).toBeVisible();
+    const copie = await app.evaluate(({ clipboard }) => clipboard.readText());
+    expect(copie).toMatch(/^Objet : /);
+    expect(copie).toContain('Rédiger le cahier des charges');
+    expect(copie).not.toMatch(/à compléter/i);
+
     await app.close();
   } finally {
     for (const [k, v] of [['POS_STT_ENGINE_DIR', saved.dir], ['POS_STT_WORKER', saved.worker], ['POS_STUB_DELAY_MS', saved.delay]] as const) {
