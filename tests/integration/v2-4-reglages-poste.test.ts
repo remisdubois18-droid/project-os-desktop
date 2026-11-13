@@ -1,5 +1,5 @@
 /** V2-4 (D-10 d'AUD-5) : réglages du poste illisibles (copie gardée) ; réglages qui ne s'écrivent pas pendant l'ouverture d'un espace. */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppSettingsStore } from '../../src/backend/app/settings';
@@ -44,10 +44,12 @@ describe('V2-4 : réglages du poste', () => {
 
   it('les réglages ne s’écrivent pas (disque plein) : l’espace s’ouvre quand même et reste cohérent', async () => {
     env = testEnv();
-    mkdirSync(env.settingsDir, { recursive: true });
-    // Un dossier à la place du fichier : le renommage du réglage échoue à chaque écriture.
-    mkdirSync(join(env.settingsDir, 'settings.json'));
     const app = env.makeApp();
+    // Le profil du poste est déjà écrit (sans lui, l'ouverture est refusée à juste titre : l'identité ne serait pas gardée).
+    app.profile();
+    // Un dossier à la place du fichier : le renommage du réglage échoue ensuite à chaque écriture.
+    rmSync(join(env.settingsDir, 'settings.json'));
+    mkdirSync(join(env.settingsDir, 'settings.json'));
     const dir = join(env.root, 'espaces', 'e');
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const info = await app.call('workspace.create', { directory: dir, name: 'E' });
