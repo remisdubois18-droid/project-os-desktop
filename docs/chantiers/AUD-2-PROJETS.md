@@ -60,4 +60,9 @@ Les règles de nom (`rule.create`) et les modèles de carte refusaient déjà le
 
 ## Vérification finale
 
-(à remplir : `npx vitest run` et `node scripts/run-e2e.mjs`)
+Sur la tête de la branche après annulation d’AUD-4 (Linux, conteneur ; `npm run typecheck` à 0) :
+
+- **`npx vitest run`** : 1 417 fichiers (6 en échec, 1 408 réussis, 3 ignorés) ; 15 585 tests : **19 échecs**, 15 418 réussis, 147 ignorés, 1 échec attendu. Les 19 échecs sont tous des échecs connus du conteneur : `documents-one` (4), `formats-pieces` (1 d’intégration, 1 unitaire), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2). Aucun autre.
+- **`node scripts/run-e2e.mjs`** (après `node scripts/build.mjs`, Electron réel sous `xvfb`, 41,7 min) : **560 réussis, 1 échec, 7 ignorés**. L’échec est `documents-one.spec.ts` (« moteur ONE non disponible » dans le conteneur, échec connu). Aucun instable connu n’a échoué.
+- Un premier vitest complet, avant l’annulation d’AUD-4, avait montré 2 échecs de plus (`sm02-reference`, `sm14-confidentialite`) : causés par AUD-4, annulé (Demande 7).
+- Rien n’a été vu par une personne ; rien essayé sous Windows.
