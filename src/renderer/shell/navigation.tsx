@@ -1,8 +1,12 @@
 /** Navigation interne de l'espace (pas d'URL : application desktop à fenêtre unique). */
 import { createContext, useContext } from 'react';
 
+/** Filtre de la liste « Projets » (W5-1, Demande W4-6-D2). */
+export type ProjectsFilter = 'active' | 'closed' | 'archived' | 'all';
+
 export type Route =
-  | { kind: 'projects' }
+  /** `filter` : filtre sur lequel « Projets » s'ouvre (« Actifs » sans paramètre). */
+  | { kind: 'projects'; filter?: ProjectsFilter | undefined }
   /** `itemId` : fiche d'un objet à ouvrir à l'arrivée (panneaux des modules, P3-7), si l'objet appartient au projet. */
   | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined }
   | { kind: 'section'; key: string }
@@ -38,6 +42,11 @@ export interface NavigationApi {
    * retirer la garde (`sameScreen`, MC73-UB-1, MC74-UC-2). Un écran retire sa garde à son démontage.
    */
   setLeaveGuard?(guard: LeaveGuard | null): void;
+}
+
+/** Filtre demandé par la route (« Actifs » par défaut ou pour toute autre route). */
+export function projectsFilterOf(route: Route): ProjectsFilter {
+  return route.kind === 'projects' ? (route.filter ?? 'active') : 'active';
 }
 
 export const NavigationContext = createContext<NavigationApi | null>(null);
