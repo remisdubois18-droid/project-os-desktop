@@ -11,6 +11,7 @@ import { useToast } from '../../components/toast';
 import { journalActionText } from '../projects/action-labels';
 import './history.css';
 import { plural } from '../../components/text';
+import { ENTITY_KIND_LABELS } from '../../../core/domain/journal-kinds';
 import { changeLabel, changeValue, type JournalMethod } from './journal-labels';
 
 const PAGE_SIZE = 25;
@@ -20,63 +21,7 @@ export function elementTypeLabel(t: { value: string; label: string }): string {
   return t.label === t.value ? (KIND_LABELS[t.value] ?? t.label) : t.label;
 }
 
-export const KIND_LABELS: Record<string, string> = {
-  workspace: 'Espace',
-  method: 'Méthode',
-  // Colonnes du tableau (D1B) et étiquettes (D2a) : sans ces entrées le mot brut s'écrirait devant chaque événement.
-  board: 'Tableau',
-  label: 'Étiquette',
-  comment: 'Commentaire',
-  card_file: 'Pièce jointe',
-  project_file: 'Fichier du projet',
-  project_file_out: 'Fichier du projet déposé',
-  project_relay_out: 'Don ou prêt de projet',
-  project_signer_out: 'Personne reconnue',
-  project_relay: 'Reprise de projet',
-  profile: 'Nom de session',
-  project: 'Projet',
-  item: 'Élément',
-  link: 'Lien',
-  proposal: 'Proposition',
-  meeting: 'Réunion',
-  finance_capacity: 'Capacité',
-  communication: 'Communication',
-  document: 'Document',
-  document_template: 'Modèle de document',
-  portfolio_capacity: 'Capacité partagée',
-  import: 'Import',
-  extension: 'Extension',
-  connector: 'Connecteur',
-  connector_sync: 'Synchronisation de connecteur',
-  // Comptes et droits (demande K-1), fournisseurs et assistants (demande M-1), point de synchronisation (K-8),
-  // enregistrements (M-5).
-  access_account: 'Compte',
-  access_role: 'Rôle',
-  access_assignment: 'Attribution',
-  access_denial: 'Refus d’accès',
-  access_invitation: 'Invitation',
-  access_recovery: 'Clé de récupération',
-  provider: 'Fournisseur',
-  provider_run: 'Envoi à un assistant',
-  sync_point: 'Point de synchronisation',
-  recording: 'Enregistrement',
-  recording_consent: 'Accord d’enregistrement',
-  recording_transcript: 'Transcription',
-  recording_retention: 'Conservation des enregistrements',
-  recording_capture: 'Capture du micro',
-  // Partage des transcriptions entre postes (demande M-17).
-  recording_share: 'Partage de transcription',
-  recording_share_grant: 'Demande de partage',
-  recording_share_authorization: 'Autorisation de partage',
-  recording_share_gap: 'Écart avec le point',
-  // Packs d'éléments (mission 2 du chantier G, demande 4).
-  element_pack: 'Pack d’éléments',
-  // Modèles de disposition partagés avec l'équipe (chantier U, lot U3 ; MC73-UA-10).
-  ui_template: 'Modèle d’équipe',
-  // Listes à cocher des fiches et comptes de messagerie (V2-6, D-7 d'AUD-8).
-  checklist: 'Liste à cocher',
-  mail_account: 'Compte de messagerie',
-};
+export const KIND_LABELS: Record<string, string> = ENTITY_KIND_LABELS;
 
 /** Date locale AAAA-MM-JJ → borne ISO (début du jour local ; `end` = début du jour suivant). */
 function dayBound(day: string, end: boolean): string | undefined {
