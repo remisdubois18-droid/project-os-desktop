@@ -44,4 +44,8 @@ Fichiers modifiés : `tests/e2e/helpers/w3-1-ecran.ts`, `tests/e2e/w3-6-aide.ts`
 Vérifications : voir « Résultats » ci-dessous. Limites : rien n’est vu par une personne ni sous Windows ; points 6, 8 et 10 sans mutation constatée (raison dans le tableau) ; point 5 sans rouge possible.
 
 ### Résultats
-(à compléter avec les passages complets)
+Sur la tête `0518e03` (Linux, conteneur sans Windows, rien vu par une personne) :
+- `npm run typecheck` : 0.
+- `npx vitest run` : 15 651 passés, 19 échoués, 147 ignorés. Les 19 échecs sont tous dans les fichiers connus faute d’outils : `documents-one`, `formats-pieces` (intégration et unité), `formats-matrix`, `one-wasm-*`.
+- `node scripts/build.mjs` puis `node scripts/run-e2e.mjs` complet : 632 passés, 5 échoués, 12 ignorés, 1 non joué (42,6 min). Échecs : `documents-one` et `f1b-signature-fichier` (connus) ; `fin-b1-cout-references`, `sauvegarde-programmee`, `w3-4-a2-restauration-refus` : fichiers que je ne touche pas, **instables sous charge** — rejoués seuls deux fois : une fois 2 passés et 1 échoué (délai de clic de 30 s dépassé), la seconde fois 3 passés. Non attribués à ce lot (aucun `src`, aucun de ces essais modifiés) mais je ne prouve pas leur cause : point ouvert pour ORCH.
+- Les 8 essais de mon lot (W3-1 ×3 + 2 « Demande » ignorés par `test.fixme`, W3-3 ×2, W3-6 réseau ×2, extensions ×1) et les 21 essais purs passent.
