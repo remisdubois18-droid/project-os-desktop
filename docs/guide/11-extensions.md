@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-38. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `bfa9c5f7`) |
+| Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
 |---|---|
 | Extensions de contenu (méthodes, modèles) : inspection, installation, désactivation, désinstallation | Vérifié sous Linux (e2e `extensions.spec.ts`, `extension-origin.spec.ts`) |
 | Créer une extension depuis l’espace | Vérifié sous Linux (e2e `extensions.spec.ts`) |

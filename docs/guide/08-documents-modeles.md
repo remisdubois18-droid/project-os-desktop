@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `bfa9c5f7`) |
+| Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
 |---|---|
 | Importer un modèle, correspondances, aperçu, publication — UC-23, UC-24 | Vérifié sous Linux (e2e `documents.spec.ts`, `formats.spec.ts`) ; **Word non vérifié** |
 | Bibliothèque générique, copie, association facultative — UC-23 | Vérifié sous Linux (e2e `documents.spec.ts`) |
