@@ -15,7 +15,7 @@ import { BACKEND_MODULES } from '../modules/registry';
 import { WorkspaceContentStore } from '../content-store/store';
 import type { BackendModule, CaptureHook, CapturePort, FilesPort, HandlerTable, ModuleContext, WriteAuthorizer, WriteAuthorizerPort } from '../modules/types';
 import { MANIFEST_FILE } from '../workspace/layout';
-import { WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
+import { requireFullPath, WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
@@ -496,7 +496,8 @@ export class BackendApp {
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
   async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string } = {}): Promise<WorkspaceInfo> {
-    const target = resolve(directory);
+    // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
+    const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
     this.refuseWhileOpening();
     this.closeWorkspace();
