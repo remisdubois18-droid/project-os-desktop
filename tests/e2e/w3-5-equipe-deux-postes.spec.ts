@@ -220,3 +220,44 @@ test('2 · poste A : comptes, droits réduits (lecture ; modification sur un seu
   await sansDefilementHorizontal(pageA, 'Point de synchronisation');
   await motsDeLaPersonne(pageA, 'Point de synchronisation');
 });
+
+test('3 · poste B : rejoindre l’équipe par l’assistant, prendre le compte de Dora (modification sur Alpha seulement)', async () => {
+  test.setTimeout(300_000);
+  const b = await launch(sB);
+  appB = b.app;
+  pageB = b.page;
+  await pageB.setViewportSize({ width: 1366, height: 768 });
+  await ensureTestVault(pageB); // décor : pas de trousseau sous Linux (coffre de l’application créé par l’API)
+  const rejoindre = pageB.getByRole('region', { name: 'Rejoindre une équipe' });
+  await rejoindre.getByRole('button', { name: 'Rejoindre une équipe…' }).click();
+  await expect(rejoindre.getByLabel('Adresse du point à rejoindre')).toBeFocused();
+  await sansDefilementHorizontal(pageB, 'Rejoindre une équipe');
+  await motsDeLaPersonne(pageB, 'Rejoindre une équipe');
+  await rejoindre.getByLabel('Adresse du point à rejoindre').fill(urlPoint);
+  await rejoindre.getByLabel('Profil d’hébergement du point à rejoindre').selectOption('poste');
+  await rejoindre.getByLabel('Dossier où placer l’espace rejoint').fill(join(sB.workspaces, 'Equipe rejointe'));
+  // Jeton faux : refus lisible, en français, sans clé technique ; l’accueil reste affiché.
+  await rejoindre.getByLabel('Jeton de votre compte').fill('jeton-faux-0123456789-abcdefghij');
+  await rejoindre.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+  const refus = rejoindre.getByRole('alert');
+  await expect(refus).toContainText('Le point refuse ce jeton');
+  await expect(refus).not.toContainText(/[A-Z_]{5,}|HTTP|token|undefined/);
+  // Bon jeton (celui de Dora) : l’espace est téléchargé et ouvert.
+  await rejoindre.getByLabel('Jeton de votre compte').fill(jetons['Dora']!);
+  await rejoindre.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+  const fin = pageB.getByRole('dialog', { name: 'Choisir mon compte et définir mon code' });
+  await expect(fin).toBeVisible({ timeout: 60_000 });
+  await fin.getByLabel('Mon compte').selectOption({ label: 'Dora' });
+  await fin.getByLabel('Nouveau code').fill('code-dora');
+  await fin.getByLabel('Confirmer le code').fill('code-dora');
+  await fin.getByRole('button', { name: 'Définir le code et choisir' }).click();
+  await expect(pageB.getByTestId('current-account')).toContainText('Compte : Dora');
+  await shot(pageB, 'w3-5-03-poste-b-dora');
+
+  // Dora ne voit qu’Alpha (partagé en modification) ; Bravo reste invisible.
+  await nav(pageB, 'Projets');
+  await expect(pageB.getByRole('button', { name: /Alpha/ }).first()).toBeVisible();
+  await expect(pageB.getByRole('button', { name: /Bravo/ })).toHaveCount(0);
+  await sansDefilementHorizontal(pageB, 'Projets (poste B)');
+  await motsDeLaPersonne(pageB, 'Projets (poste B)');
+});
