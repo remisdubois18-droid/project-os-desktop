@@ -440,7 +440,7 @@ describe('DOC-1a — octets : Dossier des documents partagé, taille, contenu ab
     try {
       const r = await b.call('sync.syncNow');
       expect(r).toMatchObject({ ok: true });
-      expect((r as { message: string }).message).toContain('en attente de leur fichier');
+      expect((r as { message: string }).message).toContain('en attente de son fichier');
       expect(rows(b, 'SELECT id FROM document_versions WHERE document_id = ?', documentId)).toHaveLength(0);
       expect(rows(b, 'SELECT id FROM items WHERE id = ?', documentId)).toHaveLength(0);
     } finally {
@@ -458,7 +458,7 @@ describe('DOC-1a — octets : Dossier des documents partagé, taille, contenu ab
     await sync(a);
     (authority as unknown as { contents: { remove(sha256: string, projectId: string): void } }).contents.remove(v.sha256, projectId);
     const r = await b.call('sync.syncNow');
-    expect((r as { message: string }).message).toContain('introuvable(s) au point');
+    expect((r as { message: string }).message).toContain('introuvable au point');
     const vb = versionsOf(b, documentId);
     expect(vb).toHaveLength(1);
     expect(existsSync(join(dirOf(b), ...vb[0]!.relative_path.split('/')))).toBe(false);

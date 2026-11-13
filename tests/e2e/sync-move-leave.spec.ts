@@ -157,7 +157,7 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await dialog.getByRole('button', { name: 'Quitter l’équipe' }).click();
   const result = page.getByTestId('sync-leave-result');
   await expect(result).toContainText('Ce poste a quitté l’équipe');
-  await expect(result).toContainText('1 opération(s) non envoyée(s) gardée(s) ici');
+  await expect(result).toContainText('1 opération non envoyée gardée ici');
   // MC30-K-2 : coffre indisponible ici : le nœud n'est pas lu ; RW-K-1 : coffre lisible sans ce nœud alors que l'espace a
   // été inscrit : dit tel quel. Jamais « aucun nœud à détacher » : le nœud de B reste attribué au point. Sous l'exigence de code,
   // le poste est inscrit dans le coffre de test de l'application pour prendre son compte (D-G) : nœud lisible, détaché au point.
@@ -177,7 +177,7 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('items.update');
   // Le journal compte aussi les opérations « secret du poste » de la prise des comptes (invitations, prise du compte) : l'écriture
   // non envoyée de ce test y est exactement une, locale.
-  await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText(/\d+ écrite\(s\) localement/);
+  await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText(/\d+ écrites? localement/);
   const ecrites = (await appelPont<{ entries: { method: string; state: string }[] }>(page, 'sync.journal', { limit: 1000 })).entries.filter((e) => e.method === 'items.update');
   expect(ecrites.map((e) => e.state)).toEqual(['local']);
   // MC30-K-3 : motif juste pour une opération écrite pendant l'inscription puis gardée à la sortie.

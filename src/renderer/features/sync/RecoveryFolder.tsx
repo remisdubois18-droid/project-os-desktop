@@ -12,6 +12,7 @@ import type { SyncConflict, SyncRecoveryItem, SyncRecoveryOpened } from '../../.
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, formatDateTime } from '../../components/ui';
+import { plural } from '../../components/text';
 
 /** Groupe d'entrées présenté sur une ligne : même sorte, même méthode, même projet, même jour. */
 export interface RecoveryGroup {
@@ -208,7 +209,7 @@ export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: n
       const destination = await call('shell.chooseDirectory', { title: 'Dossier où exporter le travail non retenu' });
       if (!destination) return;
       const r = await call('sync.recoveryExport', { ids, destination });
-      setNotice(`${r.files.length} fichier(s) exporté(s) dans ${destination}.`);
+      setNotice(`${plural(r.files.length, 'fichier exporté', 'fichiers exportés')} dans ${destination}.`);
     });
   /**
    * Version cédée → version suivante du document. Copie de travail modifiée (cas ordinaire : elle porte le contenu cédé) :
@@ -239,7 +240,7 @@ export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: n
       if (!window.confirm(question)) return;
       const r = await call('sync.recoveryErase', { ids, confirm: true });
       setOpened(null);
-      setNotice(`${r.erased} entrée(s) effacée(s).`);
+      setNotice(`${plural(r.erased, 'entrée effacée', 'entrées effacées')}.`);
       setReload((n) => n + 1);
     });
   const eraseAll = () =>
@@ -247,7 +248,7 @@ export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: n
       if (!window.confirm('Effacer tout votre travail non retenu gardé sur ce poste ? C’est définitif.')) return;
       const r = await call('sync.recoveryErase', { all: true, confirm: true });
       setOpened(null);
-      setNotice(`${r.erased} entrée(s) effacée(s).`);
+      setNotice(`${plural(r.erased, 'entrée effacée', 'entrées effacées')}.`);
       setReload((n) => n + 1);
     });
   const items = list.data?.items ?? [];
@@ -273,7 +274,7 @@ export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: n
       {items.length > 0 && (
         <>
           <p className="small muted">
-            {items.length} entrée(s), {sizeText(list.data!.totalBytes) || '0 o'} sur ce poste.{' '}
+            {plural(items.length, 'entrée', 'entrées')}, {sizeText(list.data!.totalBytes) || '0 o'} sur ce poste.{' '}
             <Button disabled={busy} onClick={() => void eraseAll()}>
               Tout effacer…
             </Button>

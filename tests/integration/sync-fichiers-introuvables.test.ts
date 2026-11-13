@@ -25,7 +25,7 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-const INTROUVABLES = /fichier\(s\) joint\(s\) introuvable\(s\) au point et sur ce poste : écriture\(s\) synchronisée\(s\) sans le fichier/;
+const INTROUVABLES = /fichier(?:s|\(s\))? joint(?:s|\(s\))? introuvable(?:s|\(s\))? au point et sur ce poste : écriture(?:s|\(s\))? synchronisée(?:s|\(s\))? sans le fichier/;
 const EN_ATTENTE_FICHIER = /en attente de leur fichier/;
 
 let env: TestEnv;

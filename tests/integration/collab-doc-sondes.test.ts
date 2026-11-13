@@ -313,9 +313,9 @@ describe('sonde 6 — un poste qui ne connaît pas la méthode reçoit l’opér
     }
     const journalB = await b.call('sync.journal');
     // Résultat réel consigné — **contredit l'attente de la conception** (arrêt explicite) : le poste ancien SAUTE l'opération.
-    // Cycle où elle arrive : « 1 reçue(s) non appliquée(s) ici » ; les cycles suivants ne la mentionnent plus ; le point est
+    // Cycle où elle arrive : « 1 reçue non appliquée ici » ; les cycles suivants ne la mentionnent plus ; le point est
     // rattrapé (`lastSeq` avance) ; l'opération suivante s'applique ; la ligne n'arrive jamais ; aucune divergence signalée.
-    expect(out[1]).toMatchObject({ ok: true, received: 1, receivedFailed: 1, message: expect.stringContaining('1 reçue(s) non appliquée(s) ici') });
+    expect(out[1]).toMatchObject({ ok: true, received: 1, receivedFailed: 1, message: expect.stringContaining('1 reçue non appliquée ici') });
     expect(out.slice(2).every((r) => (r as { receivedFailed: number }).receivedFailed === 0)).toBe(true);
     expect(rows(a, 'SELECT id FROM checklist_items')).toHaveLength(1);
     expect(rows(b, 'SELECT id FROM checklist_items')).toHaveLength(0);

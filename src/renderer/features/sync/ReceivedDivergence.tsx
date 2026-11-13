@@ -4,6 +4,7 @@
  * avertissement en tête du journal, avec chaque opération et son motif. Rien n'est corrigé ni renvoyé automatiquement.
  */
 import type { SyncJournal, SyncNode, SyncReceivedFailure } from '../../../core/contracts/api/sync';
+import { plural } from '../../components/text';
 
 /**
  * Poste plus ancien (DOC-1a, D-51) : une opération sur les documents (`documents.record*`) que ce poste ne connaît pas
@@ -16,8 +17,8 @@ export function ReceivedDivergence({ failed }: { failed: SyncReceivedFailure[] }
   if (failed.length === 0) return null;
   return (
     <div className="banner banner-warning" role="alert" aria-label="Écart avec le point">
-      <strong>Écart avec le point</strong> : {failed.length} opération(s) acceptée(s) au point n’ont pas pu être appliquées sur ce poste. Ce
-      poste ne reflète pas le point pour ces éléments (le point fait foi) ; rien n’est renvoyé au point.
+      <strong>Écart avec le point</strong> : {plural(failed.length, 'opération acceptée', 'opérations acceptées')} au point {failed.length > 1 ? 'n’ont' : 'n’a'} pas pu être {failed.length > 1 ? 'appliquées' : 'appliquée'} sur ce poste. Ce
+      poste ne reflète pas le point pour {failed.length > 1 ? 'ces éléments' : 'cet élément'} (le point fait foi) ; rien n’est renvoyé au point.
       <ul className="small">
         {failed.map((f) => (
           <li key={f.id}>

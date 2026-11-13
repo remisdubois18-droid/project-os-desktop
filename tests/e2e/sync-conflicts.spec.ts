@@ -61,7 +61,7 @@ test('conflit de synchronisation présenté et arbitré dans l’application', a
   await expect(page.getByTestId('access-current-account')).toHaveText(camille.name);
   await nav('Point de synchronisation');
   const section = page.getByRole('region', { name: 'Conflits de synchronisation' });
-  await expect(section).toContainText('1 conflit(s) à arbitrer');
+  await expect(section).toContainText('1 conflit à arbitrer');
   const conflict = section.getByTestId('sync-conflict');
   await expect(conflict).toContainText('même champ modifié sur deux postes');
   const values = conflict.getByRole('table', { name: 'Valeurs en conflit' });
