@@ -3,7 +3,7 @@
 - **Branche** : `claude/fin-d-formats` (depuis la tête `43fbdd8e`, D-214).
 - **UC** : UC-28 (divergence documentaire), UC-23 (modèles documentaires, cases « partielles » de `docs/formats/MATRICE.md`), UC-06 (`.mpp` : vérification d’écran seulement).
 - **Décisions** : D-214 (lot lancé) ; R-02 et R-20 (matrice) ; D-57 (ONE sous Windows) ; décision 11A (confinement Linux ONE et ODB) ; consigne historique : `.mpp` binaire non pris en charge.
-- **Statut** : étape 0 (fiche) ; aucun code écrit.
+- **Statut** : étapes 1 à 3 faites et poussées ; résultats complets ci-dessous (vitest complet, e2e complet) ; 1 e2e rouge attendu tant que la Demande 3 n’est pas appliquée.
 
 ## Cartographie de départ ([V] lu et exécuté à `43fbdd8e`)
 
@@ -71,3 +71,29 @@
 ## Journal
 
 - 2026-11-12 — étape 0 : fiche écrite sur le code lu ; `npm ci`, Bubblewrap, lecteur ONE préparés dans le conteneur ; e2e `documents.spec.ts` rejoué vert (3/3) comme base.
+- 2026-11-13 — **Étape 1 (UC-28)** : e2e `tests/e2e/fin-d-divergence-formats.spec.ts`. `.odt`, `.xlsx`, `.ods` verts à l’écriture (parcours de `documents.spec.ts` rejoué : import par l’écran, correspondances, publication, génération, modification hors application, écart avec provenance, report confirmé, relance). Mutations constatées rouges puis annulées : (A) `controls = []` dans `service.ts` → les 3 rouges ; (B) `readXlsxControls` neutralisé → `.xlsx` seul rouge ; (C) `readOdfControls` neutralisé → `.odt` et `.ods` rouges. Présentations : essai rouge d’abord (aucun élément `status`, message sans raison), commité ; puis `service.ts` (message : raison + conduite) et `DocumentView.tsx` (`role="status"`) → `.pptx` et `.odp` verts ; `formats-presentations` et `b2-emplacements-accents-formats` verts (le début du message est inchangé).
+- 2026-11-13 — **Étape 2 (UC-23)** : `formats-matrix` rouge constaté (`formats:one:import`, `formats:one:preview`, `formats:odb:import`). ONE : composant préparé dans le conteneur (rustup 1.90.0 + `node scripts/one/build.mjs`, puis `prepare-wasm.mjs` et `build.mjs --target wasm`) : `documents-one`, `formats-pieces`, `one-wasm-component`, `one-wasm-parity` passent (ils échouaient faute de composant, pas à cause du produit). ODB : preuve non produisible sur Ubuntu 24.04 (le produit refuse tout hôte hors Debian 13, `imports/odb.ts:230`) ; l’exception du test de la matrice vise désormais ce que le produit refuse (`tests/unit/formats-matrix.test.ts`, prédicat `isDebian13` + témoin) ; la marque reste exigée sur Debian 13. Mutations constatées rouges puis annulées : prédicat affaibli (`||`) → témoin rouge ; `build/one` retiré → `formats:one:*` manquantes, test rouge. `MATRICE.md` inchangé (déclarations non touchées : aucune case n’est passée « couverte » ni « partielle »).
+- 2026-11-13 — **Étape 3 (UC-06)** : `.mpp` binaire. (a) Pièce de projet (`documents.previewFile`) : essai rouge (message générique « n’est pas lu par Project OS »), puis `service.ts` : message dit « .mpp non pris en charge » + conduite (XML de projet ou MPX) ; `tests/integration/fin-d-mpp-piece.test.ts` vert. (b) **Assistant d’import** (`tests/e2e/fin-d-mpp-non-pris-en-charge.spec.ts`) : **défaut constaté** : un `.mpp` passe l’analyse comme du texte et l’écran montre « Associez une colonne au titre… » et « Le fichier ne contient aucune ligne de données » : jamais la raison réelle. Correctif (3 lignes, `src/backend/modules/imports/service.ts`, `readSource`, hors attribution) essayé : e2e vert ; **annulé** (Demande 3). L’e2e reste rouge jusqu’à l’application de la Demande 3.
+
+## Demande 3 — à appliquer par ORCH (fichier hors attribution)
+
+`src/backend/modules/imports/service.ts`, méthode `readSource`, juste avant le test `.mdb`/`.accdb`/`.odb` :
+
+```diff
++    if (ext === '.mpp') {
++      throw new PosError('UNSUPPORTED', 'Le format .mpp (Microsoft Project binaire) n’est pas pris en charge : enregistrez le planning en XML de projet ou en MPX depuis l’outil de planification, puis importez ce fichier.');
++    }
+```
+Preuve : `node scripts/run-e2e.mjs tests/e2e/fin-d-mpp-non-pris-en-charge.spec.ts` rouge sans, vert avec (constaté, hunk annulé).
+
+## Cases partielles de la matrice : pourquoi aucune n’est « couverte » (UC-23)
+
+Chaque case garde sa preuve exigée par `formats-matrix`, qui passe ; le « partiel » est une limite voulue du produit, pas un manque d’essai :
+- `.xlsb` exporter : sous-ensemble volontaire (petits XLSX sans formules, SheetJS CE) ; la lever est une décision de produit.
+- `.one` importer et prévisualiser : Linux x64 avec lecteur préparé ; Windows non qualifié (D-57) ; ONEPKG non pris en charge. Prouvées ici (composant préparé).
+- `.odb` importer : profil Debian 13 amd64 / LibreOffice Base 25.2 / Bubblewrap 0.12.0 ; non produisible dans ce conteneur (Ubuntu 24.04, LibreOffice 24.2, Bubblewrap 0.9.0) : à prouver sur une machine Debian 13.
+- `.mpx` / XML de projet (importer, prévisualiser, exporter) : `.mpp` binaire non pris en charge par décision ; prouvés.
+
+## Ce qui n’est pas dans ce conteneur (à essayer par le propriétaire sous Windows)
+
+Word, PowerPoint et Excel réels (conservation des signets `pos:` et des noms `_pos.` après édition, ouverture) ; OneNote sous Windows (module WebAssembly : essais de parité passés ici seulement sur Linux) ; Access (préparé ici : `build/access`, Jackcess 5.0.3). Rien de cela n’est dit « vérifié ».
