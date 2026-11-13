@@ -112,4 +112,13 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
     expect(worked.message).toBe('La période travaillée finit avant son début : du 10/05/2026 au 01/05/2026.');
     for (const m of [closed.message, worked.message]) expect(m).not.toMatch(/'|>/);
   });
+
+  it('AUD-10 (suite) : une date hors bornes ou une ancre qui n’est pas un lundi disent la date du pays, pas la date ISO', async () => {
+    const base = { rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] };
+    const out = (await app.call('workcal.setTeam', { ...base, closed: [{ from: '1999-12-31', to: '2000-01-02', part: 'day' }] }).catch((e: Error) => e)) as Error;
+    expect(out.message).toBe('Début de fermeture hors 2000 à 2999 : 31/12/1999.');
+    const day = (n: number) => ({ day: n, part: 'day' as const });
+    const anchor = (await app.call('workcal.setTeam', { ...base, rhythm: { weeks: [[day(1)], [day(2)]], anchor: '2026-05-05' } }).catch((e: Error) => e)) as Error;
+    expect(anchor.message).toBe('L’ancre du rythme doit être un lundi : 05/05/2026.');
+  });
 });
