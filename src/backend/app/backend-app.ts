@@ -396,14 +396,22 @@ export class BackendApp {
     return this.session ? { ...this.session.info } : null;
   }
 
+  /**
+   * Liste des espaces récents du poste. Une écriture des réglages refusée (disque du profil plein, fichier retenu) ne fait
+   * pas échouer l'ouverture d'un espace déjà attaché : la liste n'est qu'une commodité, l'échec est journalisé.
+   */
   private rememberRecent(info: WorkspaceInfo): void {
-    this.settings.update((s) => {
-      s.lastWorkspace = info.directory;
-      s.recent = [
-        { directory: info.directory, name: info.name, lastOpenedAt: new Date().toISOString() },
-        ...s.recent.filter((r) => resolve(r.directory) !== resolve(info.directory)),
-      ].slice(0, MAX_RECENT);
-    });
+    try {
+      this.settings.update((s) => {
+        s.lastWorkspace = info.directory;
+        s.recent = [
+          { directory: info.directory, name: info.name, lastOpenedAt: new Date().toISOString() },
+          ...s.recent.filter((r) => resolve(r.directory) !== resolve(info.directory)),
+        ].slice(0, MAX_RECENT);
+      });
+    } catch (e) {
+      console.error('[app] liste des espaces récents non enregistrée', e instanceof Error ? e.message : e);
+    }
   }
 
   /**
