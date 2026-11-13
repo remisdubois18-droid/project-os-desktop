@@ -406,7 +406,7 @@ export function BackupPage() {
               <p className="backup-path">{result.info.path}</p>
               <p>
                 {formatBytes(result.info.size)} · <SummaryLine summary={result.info.summary} />
-                {result.info.encrypted ? ' · chiffrée (POSENC v1)' : ''}
+                {result.info.encrypted ? ' · chiffrée' : ''}
               </p>
             </>
           )}
@@ -424,7 +424,7 @@ export function BackupPage() {
               <h2 id="backup-result-title">Données exportées</h2>
               <p className="backup-path">{result.path}</p>
               <p>
-                {formatBytes(result.size)} · JSON « project-os/export » v1 {result.encrypted ? 'chiffré (POSENC v1)' : 'en clair (JSON non chiffré)'}
+                {formatBytes(result.size)} · JSON « project-os/export » v1 {result.encrypted ? 'chiffré' : 'en clair (JSON non chiffré)'}
                 {result.replaced ? ' · fichier existant remplacé' : ''}
               </p>
             </>
