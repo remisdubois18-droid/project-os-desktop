@@ -249,7 +249,7 @@ function installState(s: WorkspaceSession, def: MethodDefinition, checksum: stri
       install: 'reserved',
       collision: 'none',
       facts,
-      message: 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi de cette installation : importez la méthode sous une autre clé.',
+      message: 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi de cette installation : importez la méthode sous un autre nom court.',
     };
   }
   if (def.key.startsWith('builtin.')) {
@@ -261,7 +261,7 @@ function installState(s: WorkspaceSession, def: MethodDefinition, checksum: stri
       install: 'reserved',
       collision: 'none',
       facts,
-      message: 'Le préfixe « builtin. » est réservé aux méthodes fournies avec le logiciel : importez la méthode sous une autre clé.',
+      message: 'Le préfixe « builtin. » est réservé aux méthodes fournies avec le logiciel : importez la méthode sous un autre nom court.',
     };
   }
   const r = classifyCollision({ key: def.key, name: def.name, version: def.version, checksum, uid }, facts);
@@ -405,7 +405,7 @@ function importPackInner(
   let def: MethodDefinition = pack.method;
   if (params.targetKey !== undefined && params.targetKey !== def.key) {
     if (!METHOD_KEY_PATTERN.test(params.targetKey)) {
-      throw new PosError('VALIDATION', 'Clé de méthode invalide : minuscules, chiffres, « _ » et « . », commençant par une lettre.');
+      throw new PosError('VALIDATION', 'Nom court de méthode invalide : minuscules, chiffres, « _ » et « . », commençant par une lettre.');
     }
     if (params.targetKey.startsWith('builtin.')) {
       throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies avec le logiciel.');
