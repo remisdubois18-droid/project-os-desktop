@@ -96,7 +96,7 @@ export function mergeActions(parts: ParsedActions[]): ParsedActions {
       actions.push(a);
     }
   }
-  if (dropped) warnings.push(`${dropped} action(s) en double entre les parties du texte : non reprise(s).`);
+  if (dropped) warnings.push(`${dropped > 1 ? `${dropped} actions en double entre les parties du texte : non reprises` : '1 action en double entre les parties du texte : non reprise'}.`);
   return { actions, warnings };
 }
 /** Nombre maximal de propositions tirées d'une réponse. */

@@ -300,7 +300,7 @@ export function parseManifest(text: string): ParsedManifest {
       );
       return;
     }
-    if (extra.length > 0) problems.push(`champ(s) inconnu(s) : ${extra.join(', ')}`);
+    if (extra.length > 0) problems.push(`${extra.length > 1 ? 'champs inconnus' : 'champ inconnu'} : ${extra.join(', ')}`);
     seenIds.add(id);
     seenFiles.add(file);
     if (problems.length > 0) {
@@ -360,7 +360,7 @@ function parseNetwork(raw: Record<string, unknown>, findings: ExtensionFinding[]
     const problems = [...(check.ok ? [] : check.problems)];
     if (u && u.protocol !== 'https:') problems.push('HTTPS seulement');
     if (u && u.pathname !== '/') problems.push('origine seulement (sans chemin)');
-    if (unknownKeys.length > 0) problems.push(`champ(s) inconnu(s) : ${unknownKeys.join(', ')}`);
+    if (unknownKeys.length > 0) problems.push(`${unknownKeys.length > 1 ? 'champs inconnus' : 'champ inconnu'} : ${unknownKeys.join(', ')}`);
     if (entry.local !== undefined && typeof entry.local !== 'boolean') problems.push('« local » vaut vrai ou faux');
     const origin = originOf(url);
     if (problems.length > 0 || !origin) {
@@ -376,7 +376,7 @@ function parseNetwork(raw: Record<string, unknown>, findings: ExtensionFinding[]
 function parseExecution(raw: Record<string, unknown>, findings: ExtensionFinding[]): ExtensionExecution | undefined {
   const problems: string[] = [];
   const extra = Object.keys(raw).filter((k) => !['entry', 'sha256', 'api'].includes(k));
-  if (extra.length > 0) problems.push(`champ(s) inconnu(s) : ${extra.join(', ')}`);
+  if (extra.length > 0) problems.push(`${extra.length > 1 ? 'champs inconnus' : 'champ inconnu'} : ${extra.join(', ')}`);
   const entry = typeof raw.entry === 'string' ? raw.entry : '';
   if (!EXECUTION_ENTRY_PATTERN.test(entry) || !isSafeEntryName(entry)) problems.push('fichier de code attendu sous « code/ » avec l’extension .js (nom simple)');
   const sha = typeof raw.sha256 === 'string' ? raw.sha256.toLowerCase() : '';

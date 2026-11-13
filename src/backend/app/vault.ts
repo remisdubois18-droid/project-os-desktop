@@ -34,6 +34,7 @@ import { z } from 'zod';
 import type { VaultApi, VaultStatus, VaultStatusInfo } from '../../core/contracts/api/vault';
 import { PosError } from '../../core/contracts/errors';
 import { encryptPayload, peekPosencHeader, PosencReader } from '../modules/backup/crypto';
+import { plural } from '../../core/domain/text';
 import type { Handlers } from '../modules/types';
 import type { Clock } from '../workspace/session';
 import { assertSecretKey, FileSecretStore, isVaultLockedError, vaultLockedError, type SecretCipher, type SecretStore } from './secrets';
@@ -978,7 +979,7 @@ export class VaultManager {
     if (failed.length > 0) {
       throw new PosError(
         'INTERNAL',
-        `Migration partielle : ${migrated} secret(s) basculé(s) vers le coffre applicatif, ${failed.length} non migré(s) et conservé(s) dans « secrets.json » (copie complète : ${basename(backupFile)}).`,
+        `Migration partielle : ${plural(migrated, 'secret basculé', 'secrets basculés')} vers le coffre applicatif, ${plural(failed.length, 'non migré et conservé', 'non migrés et conservés')} dans « secrets.json » (copie complète : ${basename(backupFile)}).`,
         { migratedKeys: migrated, remainingKeys: failed.length, failedKeys: failed.map(maskSecretKey), backupFile },
       );
     }
@@ -1028,7 +1029,7 @@ export function createVaultHandlers(vault: VaultManager, record: (action: string
           record('security.vault.secrets_migrated', {
             migratedKeys: r.migratedKeys,
             backupFile: r.backupFile === null ? null : basename(r.backupFile),
-            summary: `Migration guidée des secrets du poste : ${r.migratedKeys} secret(s) basculé(s) de « secrets.json » vers le coffre applicatif ; copie de sécurité « ${r.backupFile === null ? '' : basename(r.backupFile)} » conservée à côté.`,
+            summary: `Migration guidée des secrets du poste : ${plural(r.migratedKeys, 'secret basculé', 'secrets basculés')} de « secrets.json » vers le coffre applicatif ; copie de sécurité « ${r.backupFile === null ? '' : basename(r.backupFile)} » conservée à côté.`,
           });
         }
         return r.status;
@@ -1040,7 +1041,7 @@ export function createVaultHandlers(vault: VaultManager, record: (action: string
             migratedKeys: d.migratedKeys,
             remainingKeys: d.remainingKeys,
             failedKeys: d.failedKeys ?? [],
-            summary: `Migration guidée partielle : ${d.migratedKeys} secret(s) basculé(s) vers le coffre applicatif, ${d.remainingKeys} non migré(s) et conservé(s) dans « secrets.json ».`,
+            summary: `Migration guidée partielle : ${plural(d.migratedKeys, 'secret basculé', 'secrets basculés')} vers le coffre applicatif, ${plural(d.remainingKeys, 'non migré et conservé', 'non migrés et conservés')} dans « secrets.json ».`,
           });
         }
         throw e;
@@ -1064,7 +1065,7 @@ export function createVaultHandlers(vault: VaultManager, record: (action: string
         deletedFile: r.deletedFile,
         summary:
           p.plaintext === 'migrate'
-            ? `Retrait de l’acceptation du risque « sans coffre » : ${r.migratedKeys} secret(s) en clair migré(s) vers le coffre, fichier en clair supprimé.`
+            ? `Retrait de l’acceptation du risque « sans coffre » : ${plural(r.migratedKeys, 'secret en clair migré', 'secrets en clair migrés')} vers le coffre, fichier en clair supprimé.`
             : 'Retrait de l’acceptation du risque « sans coffre » : les secrets gardés en clair ont été supprimés.',
       });
       return r.status;

@@ -119,7 +119,7 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   // En-tête, puis la planifiée (la plus récente), celle qui n'a rien appliqué et la manuelle qui a appliqué.
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(2)).not.toContainText('sans confirmation');
-  await expect(rows.nth(3)).toContainText('1 appliquée(s) sans confirmation');
+  await expect(rows.nth(3)).toContainText('1 appliquée sans confirmation');
   // Dans l'activité, conteneur non vivant (LN6-4) : aucune région `status`.
   await expect(activity.getByRole('status')).toHaveCount(0);
   // Exécution planifiée (LN6-2) : compte rendu complet, daté, dans sa ligne.

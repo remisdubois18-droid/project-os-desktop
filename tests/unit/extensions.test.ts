@@ -271,7 +271,7 @@ describe('plan d’installation', () => {
     expect(codes(disabled.findings)).toEqual(['disabled']);
     const back = buildInstallPlan({ manifest: m, installed: { version: '1.0.0', state: 'uninstalled', disabledContributions: 2 }, methods: [meth()], templates: [tpl] });
     expect(codes(back.findings)).toEqual([]);
-    expect(back.findings.find((f) => f.code === 'reinstall_uninstalled')!.message).toMatch(/2 contribution\(s\).*remises en service/);
+    expect(back.findings.find((f) => f.code === 'reinstall_uninstalled')!.message).toMatch(/ses 2 contributions mises hors service.*remises en service/);
     const up = buildInstallPlan({ manifest: parse(manifest({ version: '1.1.0' })).manifest, installed: { version: '1.0.0', state: 'active', disabledContributions: 0 }, methods: [meth()], templates: [tpl] });
     expect(up.mode).toBe('upgrade');
     expect(up.findings[0]!.message).toMatch(/restent sur leur version/);

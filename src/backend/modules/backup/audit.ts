@@ -57,6 +57,7 @@ import { readMigrations } from './archive';
 import { throwIfAborted, type RunControl } from './operation';
 import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from './schema';
 import type { MeetingGuestPorts, ServiceWriteInput, ServiceWriteTarget } from '../types';
+import { plural } from '../../../core/domain/text';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
 const SUMMARY_SUBJECT = /^(access_|provider|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|profile$)/;
@@ -520,13 +521,13 @@ export class AuditService {
     if (retired > 0) {
       // Trois plages au plus dans le message (revue MC36-C-4 : région annoncée en entier par un lecteur d'écran).
       const shown = explainedSpans.slice(0, 3).join(', ');
-      const spans = explainedSpans.length > 3 ? `${shown} et ${explainedSpans.length - 3} autre(s) plage(s)` : shown;
-      messages.push(`Lignes propres au poste d’origine retirées de cette copie (R-35, Q3) : ${retired} numéro(s) (${spans}), gardés sans contenu ; ce n’est pas une lacune.`);
+      const spans = explainedSpans.length > 3 ? `${shown} et ${plural(explainedSpans.length - 3, 'autre plage', 'autres plages')}` : shown;
+      messages.push(`Lignes propres au poste d’origine retirées de cette copie (R-35, Q3) : ${plural(retired, 'numéro', 'numéros')} (${spans}), ${retired > 1 ? 'gardés' : 'gardé'} sans contenu ; ce n’est pas une lacune.`);
     }
     messages.push(
       missing === 0
-        ? `Numérotation continue : ${n} événement(s), sans lacune${retired > 0 ? ' hors des lignes retirées' : ''}.`
-        : `Attention : ${missing} numéro(s) d’événement manquant(s).`,
+        ? `Numérotation continue : ${plural(n, 'événement', 'événements')}, sans lacune${retired > 0 ? ' hors des lignes retirées' : ''}.`
+        : `Attention : ${missing > 1 ? `${missing} numéros d’événement manquants` : '1 numéro d’événement manquant'}.`,
     );
     return {
       ok: protections.noUpdate && protections.noDelete && missing === 0,

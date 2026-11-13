@@ -97,6 +97,7 @@ import { localWavHeaderProblem, LOCAL_STT_MAX_SECONDS } from '../../../core/prov
 import { startTranscriptionRun } from '../../util/transcription-run';
 import { engineTimeoutMs } from '../../../core/recordings/transcription-plan';
 import type { LocalEngineState } from '../../../core/contracts/api/providers';
+import { plural } from '../../../core/domain/text';
 
 export const PROVIDER_ENTITY = 'provider';
 export const PROVIDER_RUN_ENTITY = 'provider_run';
@@ -677,7 +678,7 @@ export class ProviderService {
           try {
             const res = await sendHttp(modelsReq, timeoutMs);
             listed = parseModelsResponse(listProtocol, res.status, res.text);
-            steps.push({ label: 'Liste des modèles', ok: true, detail: `${listed.length} modèle(s) lu(s) auprès du fournisseur.` });
+            steps.push({ label: 'Liste des modèles', ok: true, detail: `${plural(listed.length, 'modèle lu', 'modèles lus')} auprès du fournisseur.` });
           } catch (e) {
             const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
             // Une liste indisponible n'empêche pas la saisie explicite ; une erreur d'accès ou de réseau arrête le test.
@@ -938,7 +939,7 @@ export class ProviderService {
     // Empreinte des parties réellement parties (M2R4-M-4) ; une partie compte dès que son envoi commence (prudent).
     const sentBodies: string[] = [];
     let partsNoted = false;
-    const partsNote = () => (sentParts ? ` (${sentParts} partie(s) sur ${prepared.requests.length} déjà envoyée(s) ; reçu après l’arrêt de l’envoi : non conservé)` : '');
+    const partsNote = () => (sentParts ? ` (${sentParts} ${sentParts > 1 ? 'parties' : 'partie'} sur ${prepared.requests.length} déjà ${sentParts > 1 ? 'envoyées' : 'envoyée'} ; reçu après l’arrêt de l’envoi : non conservé)` : '');
     try {
       for (const [i, request] of prepared.requests.entries()) {
         let stop: string | null;
@@ -965,7 +966,7 @@ export class ProviderService {
       // Panne après des parties déjà reçues : leurs réponses ne sont pas conservées, et le message le dit (M2R4-M-4).
       // La note complète les deux textes : celui rendu à l'appelant et celui gardé (sans message du fournisseur).
       if (sentParts > 1 && !partsNoted) {
-        failure = withAssistantNote(failure, ` (${sentParts - 1} partie(s) sur ${prepared.requests.length} déjà reçue(s) avant la panne : non conservée(s))`);
+        failure = withAssistantNote(failure, ` (${sentParts - 1} ${sentParts - 1 > 1 ? 'parties' : 'partie'} sur ${prepared.requests.length} déjà ${sentParts - 1 > 1 ? 'reçues' : 'reçue'} avant la panne : ${sentParts - 1 > 1 ? 'non conservées' : 'non conservée'})`);
       }
     }
     const sentSha = sha256(sentBodies.join('\n'));
@@ -1042,7 +1043,7 @@ export class ProviderService {
             entityKind: PROVIDER_RUN_ENTITY,
             entityId: runId,
             action: 'created',
-            data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${drafts.length} proposition(s) à publier dans l’équipe — aucun élément ni proposition créée` },
+            data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${plural(drafts.length, 'proposition', 'propositions')} à publier dans l’équipe — aucun élément ni proposition créée` },
           });
         });
       } catch (e) {
@@ -1061,7 +1062,7 @@ export class ProviderService {
     // point ouvert du chantier.
     const warnings = [...parsed.warnings];
     const keptWarnings = [...parsed.warnings];
-    const rank = (i: number) => `Action ${i + 1} sur ${parsed.actions.length} retenue(s) de la réponse`;
+    const rank = (i: number) => `Action ${i + 1} sur ${parsed.actions.length} ${parsed.actions.length > 1 ? 'retenues' : 'retenue'} de la réponse`;
     const notKept = 'titre et détail montrés à l’envoi seulement, non conservés.';
     // Propositions créées au nom du compte qui a lancé l'assistant (décision d'accès des écritures de service, D3-3) ;
     // un refus touche sa seule proposition, signalé dans les avertissements, jamais une annulation de l'ensemble.
@@ -1127,7 +1128,7 @@ export class ProviderService {
           data: {
             ref: 'Assistant',
             title: preview.assistant.label,
-            summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${proposals.length} proposition(s) à valider${refused ? `, ${refused} refusée(s) pour le compte « ${actor.name} »` : ''} — aucun élément créé`,
+            summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${plural(proposals.length, 'proposition', 'propositions')} à valider${refused ? `, ${plural(refused, 'refusée', 'refusées')} pour le compte « ${actor.name} »` : ''} — aucun élément créé`,
           },
         });
       }));

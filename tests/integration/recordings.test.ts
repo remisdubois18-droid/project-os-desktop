@@ -508,7 +508,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     expect(r.run.outcome).toBe('failed');
     const n = preview.assistant.requests.length;
     // Texte exact de l'arrêt entre les parties (M2R3-M-5, M2R4-M-2).
-    expect(r.run.error).toContain(`Envoi arrêté avant la partie 2 sur ${n} (1 partie(s) sur ${n} déjà envoyée(s) ; reçu après l’arrêt de l’envoi : non conservé) : aucune proposition créée.`);
+    expect(r.run.error).toContain(`Envoi arrêté avant la partie 2 sur ${n} (1 partie sur ${n} déjà envoyée ; reçu après l’arrêt de l’envoi : non conservé) : aucune proposition créée.`);
     expect(r.run.error).not.toMatch(/reçu après le retrait/);
     // Trace : seule la première partie comptée comme envoyée (M2R3-M-2).
     expect(r.run.sentChars).toBe(preview.assistant.requests[0]!.body.length);
@@ -867,7 +867,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     const r = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
     (app as unknown as { call: typeof orig }).call = orig;
     expect(chatCount() - before).toBe(1);
-    expect(r.run.error).toBe(`Contrôle de l’accord impossible avant la partie 2 sur ${n} (Droit retiré (simulé).) (1 partie(s) sur ${n} déjà envoyée(s) ; reçu après l’arrêt de l’envoi : non conservé) : aucune proposition créée.`);
+    expect(r.run.error).toBe(`Contrôle de l’accord impossible avant la partie 2 sur ${n} (Droit retiré (simulé).) (1 partie sur ${n} déjà envoyée ; reçu après l’arrêt de l’envoi : non conservé) : aucune proposition créée.`);
     expect(r.run.sentChars).toBe(ex.assistant.requests[0]!.body.length);
   });
 
@@ -932,7 +932,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     const r = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
     server.set({ failAfterReplies: null });
     expect(r.run.outcome).toBe('failed');
-    expect(r.run.error).toContain(`(1 partie(s) sur ${n} déjà reçue(s) avant la panne : non conservée(s))`);
+    expect(r.run.error).toContain(`(1 partie sur ${n} déjà reçue avant la panne : non conservée)`);
     const bodies = ex.assistant.requests.slice(0, 2).map((x) => x.body);
     expect(r.run.sentChars).toBe(bodies[0]!.length + bodies[1]!.length);
     const session = (app as unknown as { requireSession(): { db: { get<T>(sql: string, ...p: unknown[]): T | undefined } } }).requireSession();
