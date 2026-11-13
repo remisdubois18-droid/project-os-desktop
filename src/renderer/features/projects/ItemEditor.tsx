@@ -30,6 +30,7 @@ import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePan
 import { CardReuse } from './CardReuse';
 import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
+import { askConfirm } from '../../components/confirm-dialog';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
@@ -287,7 +288,7 @@ export function ItemEditor({
       .then((links) => links.filter((l) => l.toId === item.id).length)
       .catch(() => 0);
     const warning = incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '';
-    if (!window.confirm(`Supprimer ${item.ref} « ${item.title} » ? Vous pourrez le restaurer depuis l’onglet « Éléments supprimés » du projet.${warning}`)) return;
+    if (!(await askConfirm({ title: 'Supprimer cet élément ?', message: `Supprimer ${item.ref} « ${item.title} » ? Vous pourrez le restaurer depuis l’onglet « Éléments supprimés » du projet.${warning}`, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }))) return;
     try {
       await call('items.delete', { id: item.id, rev: item.rev });
       toast.success(`Suppression enregistrée : ${item.ref}`);

@@ -20,6 +20,7 @@ import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { usePrefs } from '../../shell/menu/usePreferences';
 import { ProjectsCompare } from './ProjectsCompare';
+import { askConfirm } from '../../components/confirm-dialog';
 
 const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> = {
   added: 'Nouveau champ',
@@ -507,7 +508,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
 
   const revert = async (migrationId: string, from: string, fromName: string | null) => {
     const what = fromName ? `à « ${fromName} » v${from}` : `à la version ${from} de la méthode`;
-    if (!window.confirm(`Revenir ${what} ? Les éléments reprendront leurs valeurs d’avant la migration.`)) return;
+    if (!(await askConfirm({ title: 'Annuler la migration ?', message: `Revenir ${what} ? Les éléments reprendront leurs valeurs d’avant la migration.`, confirmLabel: 'Annuler la migration', cancelLabel: 'Garder' }))) return;
     setError(null);
     try {
       await call('projects.revertMigration', { id: project.id, rev: project.rev, migrationId });

@@ -55,12 +55,12 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await api(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Seconde action' });
   await openProject(page, 'Alpha');
 
-  // Supprimer A-1 depuis sa fiche (confirmation native).
+  // Supprimer A-1 depuis sa fiche (confirmation dans la fenêtre de l’application, W4-4).
   await page.getByRole('tab', { name: 'Actions' }).click();
   await page.getByRole('button', { name: 'Première action' }).click();
   const dialog = page.getByRole('dialog');
-  page.once('dialog', (d) => void d.accept());
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
+  await page.getByRole('dialog', { name: 'Supprimer cet élément ?' }).getByRole('button', { name: 'Supprimer l’élément' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toHaveCount(0);
 
@@ -82,8 +82,8 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
 
   // Au clavier seul : supprimer de nouveau, rouvrir la fiche, Tab jusqu'à « Restaurer A-1 », Entrée.
   await page.getByRole('button', { name: 'Première action' }).click();
-  page.once('dialog', (d) => void d.accept());
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
+  await page.getByRole('dialog', { name: 'Supprimer cet élément ?' }).getByRole('button', { name: 'Supprimer l’élément' }).click();
   await expect(dialog).toBeHidden();
   await openDeletedFromHistory(page);
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).focus();

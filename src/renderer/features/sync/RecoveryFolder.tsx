@@ -13,6 +13,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
+import { askConfirm } from '../../components/confirm-dialog';
 
 /** Groupe d'entrées présenté sur une ligne : même sorte, même méthode, même projet, même jour. */
 export interface RecoveryGroup {
@@ -237,7 +238,7 @@ export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: n
       const question = onlyDocuments
         ? `Abandonner ${what} ? C’est définitif : le fichier de la version non retenue sera supprimé de ce poste (les versions du document ne changent pas).`
         : `Effacer ${what} du dossier de récupération ? C’est définitif : le travail gardé ici ne pourra plus être consulté ni exporté.`;
-      if (!window.confirm(question)) return;
+      if (!(await askConfirm({ title: onlyDocuments ? 'Abandonner ce travail gardé ?' : 'Effacer ce travail gardé ?', message: question, confirmLabel: onlyDocuments ? 'Abandonner définitivement' : 'Effacer définitivement', cancelLabel: 'Garder' }))) return;
       const r = await call('sync.recoveryErase', { ids, confirm: true });
       setOpened(null);
       setNotice(`${plural(r.erased, 'entrée effacée', 'entrées effacées')}.`);
@@ -245,7 +246,7 @@ export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: n
     });
   const eraseAll = () =>
     act(async () => {
-      if (!window.confirm('Effacer tout votre travail non retenu gardé sur ce poste ? C’est définitif.')) return;
+      if (!(await askConfirm({ title: 'Effacer tout le travail gardé ?', message: 'Effacer tout votre travail non retenu gardé sur ce poste ? C’est définitif.', confirmLabel: 'Tout effacer', cancelLabel: 'Garder' }))) return;
       const r = await call('sync.recoveryErase', { all: true, confirm: true });
       setOpened(null);
       setNotice(`${plural(r.erased, 'entrée effacée', 'entrées effacées')}.`);

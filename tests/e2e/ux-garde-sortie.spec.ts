@@ -63,14 +63,16 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await WIZARD(page).getByRole('button', { name: 'Continuer' }).click();
   await WIZARD(page).getByLabel('Objectif').fill('Sera perdu avec une méthode vierge');
   await WIZARD(page).getByRole('button', { name: 'Retour' }).click();
-  answers.push(false);
+  // W4-4 : l'avertissement est la fenêtre de l'application (pas une boîte du système).
+  const CHANGER = page.getByRole('dialog', { name: 'Changer de méthode ?' });
   await WIZARD(page).getByRole('radio', { name: /Méthode vierge/ }).click();
-  await expect.poll(() => seen.length).toBe(1);
-  expect(seen[0]).toContain('Changer de méthode');
+  await expect(CHANGER).toContainText('Changer de méthode');
+  await CHANGER.getByRole('button', { name: 'Garder la méthode' }).click();
+  await expect(CHANGER).toBeHidden();
   await expect(WIZARD(page).getByRole('radio', { name: /Méthode simple/ })).toBeChecked();
-  answers.push(true);
   await WIZARD(page).getByRole('radio', { name: /Méthode vierge/ }).click();
-  await expect.poll(() => seen.length).toBe(2);
+  await CHANGER.getByRole('button', { name: 'Changer de méthode' }).click();
+  await expect(CHANGER).toBeHidden();
   await expect(WIZARD(page).getByRole('radio', { name: /Méthode vierge/ })).toBeChecked();
   await WIZARD(page).getByRole('button', { name: 'Continuer' }).click();
   await expect(WIZARD(page).getByLabel('Objectif')).toHaveCount(0);
@@ -173,12 +175,12 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   // Autre onglet refusé : on reste, saisie gardée ; accepté : on part, rien n'est enregistré.
   answers.push(false);
   await page.getByRole('tab', { name: 'Actions' }).click();
-  await expect.poll(() => seen.length).toBe(3);
+  await expect.poll(() => seen.length).toBe(1);
   await expect(page.getByRole('tab', { name: 'Fiche projet' })).toHaveAttribute('aria-selected', 'true');
   await expect(sheetName).toHaveValue('Projet gardé');
   answers.push(true);
   await page.getByRole('tab', { name: 'Actions' }).click();
-  await expect.poll(() => seen.length).toBe(4);
+  await expect.poll(() => seen.length).toBe(2);
   await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
   // La saisie n'a pas été enregistrée au passage (jamais d'enregistrement automatique).
   await page.getByRole('tab', { name: 'Fiche projet' }).click();
@@ -188,8 +190,8 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await page.getByRole('tab', { name: 'Actions' }).click();
-  await expect.poll(() => seen.length).toBe(4);
+  await expect.poll(() => seen.length).toBe(2);
 
-  expect(seen.slice(2).every((m) => m === 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?')).toBe(true);
+  expect(seen.every((m) => m === 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?')).toBe(true);
   await app.close();
 });

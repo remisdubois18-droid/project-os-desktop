@@ -37,6 +37,7 @@ import { plural } from '../../components/text';
 import { Badge, Button } from '../../components/ui';
 import { fid } from './paths';
 import { StarterItemsEditor } from './StarterItemsEditor';
+import { askConfirm } from '../../components/confirm-dialog';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -173,9 +174,9 @@ function ModuleCard({
             size="sm"
             variant="danger"
             onClick={() => {
-              if (window.confirm(`Retirer la configuration du module ${MODULE_LABELS[id]} ? Le module ne sera plus configuré pour cette méthode.`)) {
-                onChange(setModuleBlock(def, id, undefined));
-              }
+              void askConfirm({ title: 'Retirer la configuration du module ?', message: `Retirer la configuration du module ${MODULE_LABELS[id]} ? Le module ne sera plus configuré pour cette méthode.`, confirmLabel: 'Retirer la configuration', cancelLabel: 'Garder la configuration' }).then((yes) => {
+                if (yes) onChange(setModuleBlock(def, id, undefined));
+              });
             }}
           >
             Retirer la configuration

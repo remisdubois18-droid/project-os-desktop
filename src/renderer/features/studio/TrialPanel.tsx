@@ -25,6 +25,7 @@ import {
 } from './trial-view';
 import './studio-guided.css';
 import { toIsoDate } from '../../../core/domain/dates';
+import { askConfirm } from '../../components/confirm-dialog';
 
 export type TrialRefusal = Extract<TrialMoveResult, { ok: false }> & { to?: string };
 
@@ -365,7 +366,9 @@ export function TrialPanel({
             <Button
               variant="danger"
               onClick={() => {
-                if (window.confirm(abandonConfirm(def.name, def.version))) onAbandon();
+                void askConfirm({ title: 'Archiver ce brouillon ?', message: abandonConfirm(def.name, def.version), confirmLabel: 'Archiver le brouillon', cancelLabel: 'Garder le brouillon' }).then((yes) => {
+                  if (yes) onAbandon();
+                });
               }}
             >
               {ABANDON_LABEL}
