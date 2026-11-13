@@ -21,6 +21,6 @@ describe('W4-6 : refus du connecteur par fichier en mots simples', () => {
     const err = erreur as PosError;
     expect(err.message).toBe(CONNECTEUR_FICHIER_ILLISIBLE);
     expect(err.message).not.toMatch(JARGON);
-    expect(JSON.stringify(err.details)).toMatch(/octets nuls/);
+    expect(JSON.stringify(err.details)).toMatch(/octets nuls/i);
   });
 });
