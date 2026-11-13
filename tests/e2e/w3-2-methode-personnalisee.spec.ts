@@ -316,6 +316,143 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     expect(rec.status).toBe('published');
   });
 
+  // ------------------------------------------------------------------------------------------- un projet sur cette méthode
+  const cle = (await lire<Json[]>(page, 'methods.list', { includeDrafts: true })).find((m) => m.name === 'Méthode Atelier')!.key as string;
+  let dialog = page.getByRole('dialog');
+  const documents = page.locator('[data-expected-documents]');
+  await test.step('projet — « Nouveau projet » sur la méthode, document fourni, Demande passée', async () => {
+    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await dialog.getByRole('radio', { name: /Méthode Atelier/ }).check();
+    await ecran(page, 'nouveau projet, choix de la méthode');
+    await dialog.getByRole('button', { name: 'Continuer' }).click();
+    await dialog.getByLabel('Nom du projet').fill('Projet A');
+    await dialog.getByLabel('Le projet contient des données personnelles', { exact: true }).selectOption({ label: 'Oui' });
+    await ecran(page, 'nouveau projet, nom et questions');
+    await dialog.getByRole('button', { name: 'Créer le projet' }).click();
+    await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
+    await page.getByRole('tab', { name: 'Étapes et jalons' }).click();
+    await expect(documents).toContainText('Fiche de demande');
+    await documents.getByRole('button', { name: 'Créer ce document' }).click();
+    await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Terminé', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(documents.locator('[data-expected-document="provided"]')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+    await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();
+    await ecran(page, 'décision du jalon');
+    await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Étude');
+    await ecran(page, 'étapes et jalons du projet');
+  });
+
+  // ------------------------------------------------------------------------------------- guide 07 — nouvelle version
+  await test.step('07 — « Nouvelle version » : 1.1.0 avec un document et une réunion de plus à la Demande', async () => {
+    await ouvrirMethodes(page);
+    await page.getByRole('button', { name: 'Nouvelle version de « Méthode Atelier » v1.0.0' }).click();
+    await expect(dialog.getByLabel('Version')).toHaveValue('1.1.0');
+    await ecran(page, 'fenêtre « Nouvelle version »');
+    await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+    await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.1\.0/ })).toBeVisible();
+    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await frise(page).getByRole('button', { name: /^1\. Demande/ }).click();
+    const demande = page.locator('section.studio-step-panel');
+    await demande.getByRole('button', { name: 'Ajouter un document' }).first().click();
+    await demande.getByLabel(/^Nom du document « Document \d+ »$/).fill('Charte du projet');
+    await demande.getByLabel('Obligation du document « Charte du projet »').selectOption({ label: 'Obligatoire' });
+    await demande.getByRole('button', { name: 'Ajouter une réunion' }).first().click();
+    await demande.getByLabel(/^Nom de la réunion « .+ »$/).last().fill('Réunion de bilan');
+    await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+    await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+    await page.getByRole('button', { name: 'Publier…' }).click();
+    const publication = page.getByRole('dialog', { name: 'Publier « Méthode Atelier » version 1.1.0' });
+    await expect(publication).toContainText('Ce qui change');
+    await ecran(page, 'publication de la version 1.1.0');
+    await publication.getByRole('button', { name: /^Publier définitivement la version 1\.1\.0/ }).click();
+    await expect(publication).toBeHidden();
+    expect((await lire<Json>(page, 'methods.get', { key: cle, version: '1.1.0' })).status).toBe('published');
+    expect((await lire<Json>(page, 'methods.get', { key: cle, version: '1.0.0' })).status).toBe('published');
+  });
+
+  // ---------------------------------------------------------------------------------- guide 08 — migrer un projet
+  await test.step('08 — le projet sait qu’une version existe ; examen sans écriture', async () => {
+    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await page.getByText('Projet A', { exact: true }).first().click();
+    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await expect(page.getByText('Ce projet suit la version 1.0.0 de « Méthode Atelier ». La version 1.1.0 existe : rien ne change pour ce projet tant que vous ne changez pas de version.')).toBeVisible();
+    await ecran(page, 'fiche du projet');
+    const avant = await lire<Json>(page, 'projects.get', { id: (await lire<Json[]>(page, 'projects.list'))[0]!.id });
+    await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+    await expect(dialog).toContainText('Éléments nouveaux restés derrière le projet');
+    await expect(dialog).toContainText('Charte du projet');
+    await expect(dialog).toContainText('Réunion de bilan');
+    await ecran(page, 'examen de la migration');
+    const migrer = dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' });
+    await expect(migrer).toBeDisabled();
+    const choisir = async (cle: string, mot: RegExp) => dialog.locator(`[data-left-behind="${cle}"]`).getByRole('radio', { name: mot }).check();
+    await choisir('deliverable:' + (await dialog.locator('[data-left-behind^="deliverable:"]').first().getAttribute('data-left-behind'))!.split(':')[1]!, /^À compléter$/);
+    await expect(migrer).toBeDisabled();
+    await choisir('meeting:' + (await dialog.locator('[data-left-behind^="meeting:"]').first().getAttribute('data-left-behind'))!.split(':')[1]!, /^Non applicable : projet géré sous la version 1\.0\.0$/);
+    await expect(migrer).toBeEnabled();
+    expect((await lire<Json>(page, 'projects.get', { id: avant.project.id })).project.methodVersion).toBe('1.0.0');
+    await migrer.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Méthode Atelier · v1.1.0')).toBeVisible();
+    await ecran(page, 'fiche du projet migré');
+  });
+
+  // ------------------------------------------------------------------------------------ relance au milieu du parcours (3)
+  await test.step('relance — le projet reste en 1.1.0, les deux décisions et l’annulation sont là', async () => {
+    await app.close();
+    ({ app, page } = await launch(s));
+    surveiller(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    dialog = page.getByRole('dialog');
+    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await page.getByText('Projet A', { exact: true }).first().click();
+    await page.getByRole('tab', { name: 'Fiche projet' }).click();
+    await expect(page.getByText('Méthode Atelier · v1.1.0')).toBeVisible();
+    const tranches = page.locator('[data-migration="tranches"]');
+    await expect(tranches).toContainText('Non applicable : projet géré sous la version 1.0.0 — validé par');
+    await expect(tranches).toContainText('À compléter');
+    await ecran(page, 'fiche du projet migré, après relance');
+    // Annulation de la migration (guide 08, étape 6) : possible tant que le projet n’a pas été modifié.
+    // La confirmation est une boîte du système (window.confirm) : l’essai en lit la phrase et l’accepte (voir Demande W3-2-D1).
+    const phrases: string[] = [];
+    page.once('dialog', (d) => {
+      phrases.push(d.message());
+      void d.accept();
+    });
+    await page.getByRole('button', { name: 'Annuler la migration' }).click();
+    await expect.poll(() => phrases.length).toBe(1);
+    expect(phrases[0]).toBe('Revenir à la version 1.0.0 de la méthode ? Les éléments reprendront leurs valeurs d’avant la migration.');
+    await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
+    await expect(page.locator('ul.migration-history').filter({ hasText: /→/ })).toContainText('annulée le');
+    await ecran(page, 'fiche du projet après annulation');
+  });
+
+  await test.step('08 — nouvelle migration ; une décision reprise ôte l’annulation, et l’écran dit pourquoi', async () => {
+    await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+    const migrer = dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' });
+    for (const radio of await dialog.locator('[data-left-behind]').all()) {
+      if (await radio.getByRole('radio', { checked: true }).count()) continue;
+      const meeting = ((await radio.getAttribute('data-left-behind')) ?? '').startsWith('meeting:');
+      await radio.getByRole('radio', { name: meeting ? /^Non applicable : projet géré sous la version 1\.0\.0$/ : /^À compléter$/ }).check();
+    }
+    await expect(migrer).toBeEnabled();
+    await migrer.click();
+    await expect(dialog).toBeHidden();
+    const tranches = page.locator('[data-migration="tranches"]');
+    await tranches.getByRole('button', { name: 'Repasser en « À compléter »' }).click();
+    await expect(tranches).toContainText('À compléter — décidé par');
+    await expect(page.getByRole('button', { name: 'Annuler la migration' })).toHaveCount(0);
+    // Sans le bouton, l’écran doit dire pourquoi (guide 08 : « possible tant que le projet n’a pas été modifié »).
+    await expect(page.locator('ul.migration-history').filter({ hasText: /→/ })).toContainText('retour impossible : le projet a changé depuis');
+    await ecran(page, 'migration sans retour possible');
+  });
+
   expect(erreurs).toEqual([]);
   await app.close();
 });
