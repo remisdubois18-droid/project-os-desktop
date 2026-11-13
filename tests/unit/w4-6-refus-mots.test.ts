@@ -39,6 +39,6 @@ describe('W4-6 : refus du connecteur par fichier en mots simples', () => {
     const err = erreur as PosError;
     expect(err.message).toBe(CONNECTEUR_FICHIER_AUTRE_TEXTE);
     expect(err.message).not.toMatch(JARGON);
-    expect(JSON.stringify(err.details)).toMatch(/UTF-16/);
+    expect(JSON.stringify(err.details)).toMatch(/UTF-16/i);
   });
 });

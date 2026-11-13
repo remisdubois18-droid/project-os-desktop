@@ -195,7 +195,10 @@ export function readExchangeBytes(bytes: Uint8Array | null, format: ExchangeForm
     });
   const decoded = decodeBytes(bytes, 'auto');
   // Tout UTF-16 (LE, BE, avec ou sans marque) est refusé : le fichier serait réécrit en UTF-8 sans le dire (MC11-R-2).
-  if (String(decoded.encoding).startsWith('utf-16')) throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
+  if (String(decoded.encoding).startsWith('utf-16'))
+    throw new PosError('UNSUPPORTED', 'Ce fichier est enregistré dans une autre façon d’écrire le texte, que Project OS ne lit pas ici. Ouvrez-le dans votre tableur, puis enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».', {
+      technique: `Texte ${decoded.encoding} : réécrit en UTF-8, le fichier serait modifié sans le dire (MC11-R-2).`,
+    });
   const delimiter = decoded.text.trim() ? detectDelimiter(decoded.text).delimiter : ';';
   // Texte brut de chaque enregistrement (`raw` + `end`) : un enregistrement inchangé est réécrit à l'octet près.
   const parsed = parseCsv(decoded.text, delimiter, { raw: true, maxRecords: EXCHANGE_MAX_RECORDS });
