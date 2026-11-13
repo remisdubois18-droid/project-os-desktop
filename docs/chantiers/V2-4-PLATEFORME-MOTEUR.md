@@ -1,0 +1,19 @@
+# V2-4 — Vague 2 de l’audit avant diffusion, domaine « moteur de la plateforme »
+
+**Statut** : en cours (lancé le 2026-11-13, décision D-216). **Branche** : `claude/v2-4-plateforme-moteur`, depuis la tête extraite `claude/orchestration-base` (intégration g46, `cf5921e`).
+**Responsable** : une seule session (cette fiche). Aucun UC neuf.
+
+## Étape 0 — liste reçue et fichiers attribués
+
+Fichiers corrigeables : `src/backend/app/**`, `src/backend/workspace/**`, `src/main/**`, `src/preload/**`, module `backup` (backend, `src/core/backup/**`,
+`src/renderer/features/backup/**`), `hosting`, `shell`, `projectfile`, `vault`, et leurs essais.
+Hors périmètre : grille des droits, équipe complète (SD), connecteurs par familles (CF), méthodes fournies figées, `src/core/contracts/**`, fichiers des autres lots V2-1 à V2-7, synchronisation et enregistrements (V2-7), `docs/**`.
+
+Liste : (1) coffre verrouillé à l’arrêt malgré un détachement en échec, essai ; (2) deux essais relâchés de `audit-lignes-poste` ; (3) D-5 ; (4) D-6 ; (5) D-7 ;
+(6) D-9 ; (7) D-10 ; (8) D-12 (gardes : D-3 jamais changer la valeur gagnante ; NFC sans empêcher de rouvrir ; purge des sauvegardes d’avant migration = fonction neuve = Demande) ;
+(9) D-1 d’AUD-8 (dossier relatif refusé par le serveur) ; (10) D-2 d’AUD-8 (« N événement(s) » dans la ligne d’intégrité du Journal).
+
+## Journal
+
+| N° | Élément | Reproduit ? | Essai rouge | Commit correctif | Mutation |
+|----|---------|-------------|-------------|------------------|----------|
