@@ -451,6 +451,17 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     expect(copie).toContain('Rédiger le cahier des charges');
     expect(copie).not.toMatch(/à compléter/i);
 
+    // 14. Traces : le Journal et la rubrique « Enregistrements » parlent français, sans clé technique.
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    await nav.locator('details.sidebar-more > summary').click(); // rubriques rangées sous « Plus »
+    await nav.getByRole('button', { name: 'Journal', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
+    console.log('JOURNAL', [...new Set(((await page.locator('body').innerText()).match(/\t[^\t\n]*(?:[0-9a-f]{8}-[0-9a-f]{4}-|\([a-z]+_[a-z_]+\))[^\t\n]*\t[^\t\n]*/g)) ?? [])].join('\n'));
+    await ecran(page, 'Journal');
+    await nav.getByRole('button', { name: 'Enregistrements', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Enregistrements' }).first()).toBeVisible();
+    await ecran(page, 'rubrique Enregistrements');
+
     await app.close();
   } finally {
     for (const [k, v] of [['POS_STT_ENGINE_DIR', saved.dir], ['POS_STT_WORKER', saved.worker], ['POS_STUB_DELAY_MS', saved.delay]] as const) {
