@@ -152,6 +152,9 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null);
   const previous = useRef<Element | null>(null);
   const [me] = useState(() => ++modalSeq);
+  // Niveau d'empilement : une fenêtre ouverte alors que d'autres le sont passe au-dessus d'elles, même si elle est montée plus haut dans
+  // le document (la fenêtre du mot de passe du coffre, montée à la racine, s'ouvrait derrière celle qui l'avait demandée).
+  const [level] = useState(() => modalStack.length);
 
   useEffect(() => {
     previous.current = document.activeElement;
@@ -208,7 +211,7 @@ export function Modal({
   }, [me, onClose]);
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && topModalIs(me) && onClose()}>
+    <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && topModalIs(me) && onClose()}>
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-header">
           <h2 id={titleId}>{title}</h2>
