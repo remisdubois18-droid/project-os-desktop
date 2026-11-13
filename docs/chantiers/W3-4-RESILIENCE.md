@@ -60,3 +60,11 @@ Chaque ligne : preuve, essai rouge constaté pour la bonne raison (commité avan
 
 **Défauts corrigés** : W3-1 à W3-4 (journal ci-dessus). Chaque essai rouge a été commité avant son correctif, chaque correctif tient dans un seul fichier de `src` (W3-2 : deux), `npm run typecheck` est à 0.
 
+**Résultats exacts de fin de lot** (tête de la branche avant ce commit de fiche, conteneur Linux, sans Windows) :
+
+- `npm run typecheck` : 0 erreur.
+- `npx vitest run` (complet) : 1499 fichiers, **6 en échec**, 1490 réussis, 3 ignorés ; 15811 essais : **19 en échec**, 15644 réussis, 147 ignorés, 1 échec attendu. Les 6 fichiers en échec sont tous des échecs connus du conteneur (outils absents) : `tests/unit/formats-matrix.test.ts`, `tests/integration/documents-one.test.ts`, `tests/integration/formats-pieces.test.ts`, `tests/unit/formats-pieces.test.ts`, `tests/unit/one-wasm-component.test.ts`, `tests/unit/one-wasm-parity.test.ts`. Aucun essai de ce lot n’y figure.
+- `node scripts/run-e2e.mjs` (complet, après `node scripts/build.mjs`) : **592 réussis, 1 en échec, 9 ignorés** (48,4 min). L’échec est `tests/e2e/documents-one.spec.ts` (ONE réel : le lecteur n’est pas disponible dans ce conteneur, échec connu). Les 5 essais e2e de ce lot (`w3-4-a`, `w3-4-a2`, `w3-4-b`, `w3-4-c`, `w3-4-d`) sont verts ; aucun des instables connus (`f1b-signature-fichier`, `t6-inserer-colonne`) n’a échoué dans ce passage.
+- Essais vitest neufs du lot : 6 essais (journal : 3, rubrique du coffre : 3), verts ; mutation constatée pour chaque défaut (correctif retiré : rouge).
+
+**Dit** : rien de ce lot n’a été vu par une personne ni sous Windows. Les messages jugés « vrais et utiles » l’ont été par lecture de l’écran dans l’essai, pas par un avis humain.
