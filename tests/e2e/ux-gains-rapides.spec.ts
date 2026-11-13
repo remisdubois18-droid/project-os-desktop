@@ -162,12 +162,20 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   // R12 et garde du Studio (U-11 fait par la coordination ; U11-3, U11-1) : dialogue explicite, jamais le refus implicite
   // de Playwright. Brouillon modifié, nouveau clic sur « Méthodes » : confirmation ; refus → saisie gardée.
   // « Changer d'espace » : même confirmation ; refus → espace et saisie gardés. Nouveau clic accepté → catalogue.
-  const dialogs: string[] = [];
-  let accept = false;
+  // W5-1 : la garde est la fenêtre de l'application ; une boîte du système ferait échouer l'essai.
+  const natives: string[] = [];
   page.on('dialog', (d) => {
-    dialogs.push(d.message());
-    void (accept ? d.accept() : d.dismiss());
+    natives.push(d.message());
+    void d.dismiss();
   });
+  const dialogs: string[] = [];
+  const garde = page.getByRole('dialog', { name: 'Quitter l’éditeur sans enregistrer ?' });
+  const repondre = async (bouton: 'Continuer à modifier' | 'Quitter sans enregistrer') => {
+    await expect(garde).toBeVisible();
+    dialogs.push(await garde.getByRole('paragraph').innerText());
+    await garde.getByRole('button', { name: bouton }).click();
+    await expect(garde).toBeHidden();
+  };
   await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -175,16 +183,19 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await page.getByLabel('Nom de la méthode').fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await expect.poll(() => dialogs.length).toBe(1);
+  await repondre('Continuer à modifier');
+  expect(dialogs).toHaveLength(1);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Changer d’espace' }).click();
-  await expect.poll(() => dialogs.length).toBe(2);
+  await repondre('Continuer à modifier');
+  expect(dialogs).toHaveLength(2);
   expect(dialogs[1]).toBe(dialogs[0]);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');
-  accept = true;
   await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await expect.poll(() => dialogs.length).toBe(3);
+  await repondre('Quitter sans enregistrer');
+  expect(dialogs).toHaveLength(3);
+  expect(natives, 'aucune boîte du système').toEqual([]);
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await expect(page.getByLabel('Nom de la méthode')).toHaveCount(0);
   await app.close();

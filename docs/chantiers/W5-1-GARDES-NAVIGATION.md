@@ -1,6 +1,6 @@
 # W5-1-GARDES-NAVIGATION — Gardes de sortie asynchrones, « Projets » ouvert sur un filtre demandé
 
-**Statut** : en cours de vérification (D-222, vague 5). **Branche** : `claude/w5-1-gardes-navigation`, tirée de la tête `claude/w4-4-confirmations` (qui porte `askConfirm`). Demandes traitées : **W4-4-D1** (gardes de sortie encore natives) et **W4-6-D2** (« Projets » s’ouvre sur « Actifs »).
+**Statut** : point 1 fait et vérifié ; point 2 : paramètre fait, bouton à câbler à l’intégration de W4-6 (Demande W5-1-D1) (D-222, vague 5). **Branche** : `claude/w5-1-gardes-navigation`, tirée de la tête `claude/w4-4-confirmations` (qui porte `askConfirm`). Demandes traitées : **W4-4-D1** (gardes de sortie encore natives) et **W4-6-D2** (« Projets » s’ouvre sur « Actifs »).
 
 ## Fichiers attribués
 
@@ -15,7 +15,7 @@
 - **Correctif**, puis vert : vitest 8/8, e2e 1/1.
 - **Mutation constatée** : `leave-guard.ts` remis dans son état d’avant (`window.confirm`) → 3 rouges sur 8 (zéro `window.confirm`, mots de la fenêtre, une seule fenêtre) ; correctif remis → vert.
 - **Tolérance retirée** : `w4-4-confirmations` exige maintenant **zéro** `window.confirm` dans `src/renderer` (la ligne de tolérance et son décompte sont supprimés).
-- **Essais réalignés** (même geste, même vérification, libellés exacts, plus un écouteur `page.on('dialog')` qui relève toute boîte du système et fait échouer l’essai) : e2e `ux-garde-sortie`, `studio-garde-sortie`, `w3-2-methode-personnalisee`, `e-methode-assistant`, `b2-modeles-champs` ; vitest `ux-garde-sortie`, `ux-saisie-fiable`, `studio-garde-sortie`, `cal-personnes-ecrans-relance1` (la garde se lit maintenant par `afterLeaveGuards(`). `tests/e2e/w5-1-gardes-navigation.spec.ts` prouve qu’**aucune boîte du système** n’est ouverte quand on quitte un écran avec une saisie non enregistrée, que deux clics donnent une seule fenêtre, qu’Échap et « Continuer la saisie » laissent l’écran et la saisie intacts.
+- **Essais réalignés** (même geste, même vérification, libellés exacts, plus un écouteur `page.on('dialog')` qui relève toute boîte du système et fait échouer l’essai) : e2e `ux-garde-sortie`, `studio-garde-sortie`, `w3-2-methode-personnalisee`, `e-methode-assistant`, `b2-modeles-champs`, et, relevés par le passage complet, `audit-unsaved-forms`, `cal-jours-personne`, `sm12-galerie`, `sm29-petit-ecran`, `ux-gains-rapides` ; `w3-5-equipe-deux-postes` (« Oublier ce point » : réalignement de W4-4 resté sur la boîte native, échouait déjà sur la tête extraite) ; vitest `ux-garde-sortie`, `ux-saisie-fiable`, `studio-garde-sortie`, `cal-personnes-ecrans-relance1` (la garde se lit maintenant par `afterLeaveGuards(`). `tests/e2e/w5-1-gardes-navigation.spec.ts` prouve qu’**aucune boîte du système** n’est ouverte quand on quitte un écran avec une saisie non enregistrée, que deux clics donnent une seule fenêtre, qu’Échap et « Continuer la saisie » laissent l’écran et la saisie intacts.
 
 ### Point 2 — « Projets » ouvert sur un filtre demandé (W4-6-D2) — **paramètre fait, bouton non câblé : voir Demande W5-1-D1**
 
@@ -30,4 +30,20 @@
 
 ## Restitution
 
-À compléter par les vérifications complètes (ci-dessous).
+**UC touchés** : gardes de saisie non enregistrée (UI-02, UC de tous les formulaires gardés), Studio (U-11), liste « Projets » (UC-04). Aucun contrat `src/core/contracts/**` changé, aucune migration, aucune décision métier.
+
+**Fichiers modifiés** : `shell/navigation.tsx`, `shell/menu/model.ts`, `shell/WorkspaceLayout.tsx` (une consultation de `reselect`), `components/leave-guard.ts`, `features/studio/DraftEditor.tsx`, lignes de garde de `ProjectPage`, `ProviderDialog`, `MyWorkDaysPage`, `ConnectorsPage`, `ConnectionForm`, `CreateDialogs`, `CreateMethodWizard`, `WizardPages`, `ProjectsPage` (filtre initial) ; essais neufs `tests/unit-web/w5-1-gardes-navigation.test.ts`, `w5-1-projets-filtre.test.ts`, `tests/e2e/w5-1-gardes-navigation.spec.ts` ; essais réalignés listés au Journal.
+
+**Vérifications exécutées**
+
+- `npm run typecheck` : **0 erreur**.
+- `npx vitest run` complet (avant le réalignement des essais e2e restants, sans effet sur vitest) : **Test Files 6 failed | 1498 passed | 3 skipped (1507) ; Tests 19 failed | 15681 passed | 1 expected fail | 147 skipped (15848)**. Les 19 échecs sont les échecs connus du conteneur : `documents-one` (4), `formats-pieces` intégration (1), `formats-matrix` (1), `formats-pieces` unitaire (1), `one-wasm-component` (9), `one-wasm-parity` (2) + `one-wasm-component` « chargement par plateforme » (1) ; aucun n’est de ce lot.
+- `node scripts/build.mjs` : réussi. `node scripts/run-e2e.mjs` complet : **605 passed, 12 skipped, 7 failed** (57,6 min) : `documents-one` (connu, outils absents) et **6 essais de ce lot** (`audit-unsaved-forms`, `cal-jours-personne`, `sm12-galerie`, `sm29-petit-ecran`, `ux-gains-rapides`, `w3-5-equipe-deux-postes`), qui acceptaient encore la boîte native ; **réalignés ensuite, puis relancés ciblés avec `w5-1`, `ux-garde-sortie` : 27 passed, 0 failed** (+ `audit-unsaved-forms` seul : 1 passed après correction d’un décompte). Le passage complet n’a **pas** été refait en entier après ces réalignements.
+- Avant le complet : `w5-1`, `ux-garde-sortie`, `studio-garde-sortie`, `w3-2-methode`, `e-methode-assistant`, `b2-modeles` : 11 passed.
+
+**Limites**
+
+- Rien n’a été vu par une personne, ni sous Windows : application assemblée sous Linux (Electron réel), personne devant l’écran ; le rendu « OK / Cancel » du système n’est plus produit par ces gardes, mais cela n’a pas été constaté sous Windows.
+- Point 2 : le bouton « Voir mes projets clôturés ou archivés » n’est pas dans cette tête ; sans essai e2e du parcours complet ; choix « Tous » à confirmer (Demande W5-1-D1).
+- La mutation de l’e2e n’a pas été refaite (rouge constaté avant correctif ; mutation constatée au niveau vitest).
+- Les 7 essais « tolérants » d’une boîte native non touchés par ce lot (autres écrans) n’ont pas été revus au-delà du passage complet.
