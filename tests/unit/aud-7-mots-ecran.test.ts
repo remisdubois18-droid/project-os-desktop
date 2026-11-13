@@ -56,6 +56,6 @@ describe('AUD-7 : note « Limites » de la page Synchronisation, vraie', () => {
   });
   it('dit ce qui est synchronisé et ce qui reste propre au poste', () => {
     expect(page).toMatch(/réunions, documents et pièces jointes/);
-    expect(page).toMatch(/l’audio[^;]*restent sur le poste qui a enregistré tant qu’ils ne sont pas partagés/);
+    expect(page).toMatch(/l’audio[^;]*restent\s+sur le poste qui a enregistré tant qu’ils\s+ne sont pas partagés/);
   });
 });
