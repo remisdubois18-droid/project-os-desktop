@@ -20,6 +20,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { p as paragraphe, writeDocx } from '../fixtures/documents/docx-builder';
+import { noteMethod } from '../fixtures/documents/method';
 import { controlerEcran } from './helpers/w3-4-controles';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -112,9 +114,13 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
   await expect(page.locator('.recent-open', { hasText: 'Espace B' })).toBeVisible();
   expect(readFileSync(manifeste, 'utf8')).toBe(posee);
-  // Le même refus, par le clic sur l’espace récent, est dit au même endroit.
+  // Le même refus, par le clic sur l’espace récent, est dit au même endroit — et c’est bien un second message, pas la bannière
+  // de démarrage déjà affichée (revue g47 `essais-e2e-456-2`).
+  const refus = page.getByRole('alert').filter({ hasText: 'format plus récent' });
+  await expect(refus).toHaveCount(1);
   await page.locator('.recent-open', { hasText: 'Espace B' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'format plus récent' }).first()).toBeVisible();
+  await expect(refus).toHaveCount(2);
+  await expect(refus.nth(1)).toBeVisible();
   await app.close();
   writeFileSync(manifeste, original);
   ({ app, page } = await launch(s));
@@ -122,20 +128,29 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await app.close();
 
   // ---------------------------------------------------------------- 3. Fichier de l’espace en lecture seule
-  const base = join(wsDir, 'workspace.sqlite');
-  execFileSync('chattr', ['+i', base]);
-  try {
+  // Le drapeau « immuable » (`chattr +i`) n’existe que sous Linux et n’est posé que par root : ailleurs l’étape est sautée
+  // et dite, les étapes 1, 2 et 4 restant jouées partout (revue g47 `sauvegarde-coffre-5`, `essais-e2e-456-1`).
+  const immuablePossible = process.platform === 'linux' && process.getuid?.() === 0;
+  if (immuablePossible) {
+    const base = join(wsDir, 'workspace.sqlite');
+    execFileSync('chattr', ['+i', base]);
+    try {
+      ({ app, page } = await launch(s));
+      await expect(page.getByText('Le dernier espace utilisé n’a pas pu être rouvert.')).toBeVisible();
+      await expect(page.getByText(/La base de données de l’espace est en lecture seule/)).toBeVisible();
+      await expect(page.getByText(/droits sur le dossier/)).toBeVisible();
+      await controlerEcran(page, 'espace en lecture seule');
+      await app.close();
+    } finally {
+      execFileSync('chattr', ['-i', base]);
+    }
     ({ app, page } = await launch(s));
-    await expect(page.getByText('Le dernier espace utilisé n’a pas pu être rouvert.')).toBeVisible();
-    await expect(page.getByText(/La base de données de l’espace est en lecture seule/)).toBeVisible();
-    await expect(page.getByText(/droits sur le dossier/)).toBeVisible();
-    await controlerEcran(page, 'espace en lecture seule');
-    await app.close();
-  } finally {
-    execFileSync('chattr', ['-i', base]);
+    await donneesRetrouvees(page);
+  } else {
+    console.log('Étape 3 (fichier de l’espace en lecture seule) sautée : le drapeau « immuable » demande Linux et root.');
+    ({ app, page } = await launch(s));
+    await donneesRetrouvees(page);
   }
-  ({ app, page } = await launch(s));
-  await donneesRetrouvees(page);
 
   // ---------------------------------------------------------------- 4. Dossier des documents absent
   await api(page, 'documents.setFolder', { folderPath: partage });
@@ -149,6 +164,24 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await expect(alerte).toBeVisible();
   await expect(alerte).toContainText('rien n’est écrit dans l’espace à la place');
   await controlerEcran(page, 'dossier des documents absent');
+  // Une écriture de document est réellement tentée pendant que le dossier est absent : elle est refusée en français, et rien
+  // n’est replié dans l’espace (revue g47 `essais-e2e-456-5`). Dit : l’import passe par l’API, le dialogue natif n’étant pas l’objet.
+  await api(page, 'methods.importDefinition', { definition: noteMethod() });
+  const archives = await api<{ id: string }>(page, 'projects.create', { name: 'Archives B', code: 'ARB', methodKey: 'test.documents' });
+  const aImporter = writeDocx(join(s.root, 'note-a-importer.docx'), paragraphe('Compte rendu de la réunion du 12 novembre.'));
+  const refusEcriture = await api<string>(page, 'documents.importFile', {
+    projectId: archives.id,
+    typeKey: 'note',
+    sourcePath: aImporter,
+    title: 'Note importée',
+  }).then(
+    () => 'écriture acceptée',
+    (e: Error) => e.message,
+  );
+  expect(refusEcriture, 'l’import doit être refusé tant que le dossier des documents est injoignable').toContain('injoignable');
+  expect(refusEcriture).toContain('Rien n’a été écrit : les documents ne sont jamais rangés dans l’espace local à la place.');
+  // Message pour une personne : aucun code système (le préfixe « page.evaluate: Error: » vient du harnais, pas du produit).
+  expect(refusEcriture.replace(/^page\.evaluate: Error: /, '')).not.toMatch(/ENOENT|EPERM|EACCES|Error:/);
   await app.close();
   // Rien n’est écrit dans l’espace à la place ; le dossier remis, tout est retrouvé.
   const documentsDeLEspace = join(wsDir, 'files', 'documents');

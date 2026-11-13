@@ -119,6 +119,51 @@ export function FormField({
  */
 const modalStack: { id: number; el: HTMLDivElement }[] = [];
 let modalSeq = 0;
+/**
+ * Dernier élément qui a eu le focus (hors page). Un bouton désactivé pendant l'attente perd son focus au profit de la page
+ * (`BODY`) : la fenêtre ouverte ensuite le prend comme déclencheur au lieu de la page (revue g47 `sauvegarde-coffre-1`).
+ */
+let lastFocused: Element | null = null;
+let trackingFocus = false;
+function trackFocus(): void {
+  if (trackingFocus || typeof document === 'undefined') return;
+  trackingFocus = true;
+  document.addEventListener('focusin', (e) => {
+    if (e.target instanceof Element && e.target !== document.body) lastFocused = e.target;
+  });
+}
+trackFocus();
+
+/** Élément qui a le focus, sinon (page, bouton désactivé) le dernier qui l'a eu : le vrai déclencheur d'une fenêtre qui s'ouvre. */
+export function focusOrigin(): HTMLElement | null {
+  trackFocus();
+  const active = document.activeElement;
+  return ((active === null || active === document.body ? lastFocused : active) as HTMLElement | null) ?? null;
+}
+
+function reachable(el: HTMLElement | null): boolean {
+  return !!el && el.isConnected && !el.matches(':disabled') && !el.closest('[inert]');
+}
+
+/**
+ * Rend le focus à `el` dès qu'il est atteignable (un bouton désactivé pendant l'attente se réactive un instant après la
+ * fermeture de la fenêtre), tant que la personne n'a pas mis le focus ailleurs ; abandon après `ms`.
+ */
+export function restoreFocus(el: HTMLElement | null, ms = 3000): void {
+  if (!el) return;
+  const start = Date.now();
+  const attempt = () => {
+    if (reachable(el)) {
+      el.focus();
+      return;
+    }
+    if (!el.isConnected || Date.now() - start > ms) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return; // la personne a déjà posé le focus ailleurs
+    setTimeout(attempt, 50);
+  };
+  attempt();
+}
 
 /** Vrai si `id` est le dialogue au-dessus de la pile (le seul qui réponde au clavier). */
 export function topModalIs(id: number): boolean {
@@ -157,7 +202,8 @@ export function Modal({
   const [level] = useState(() => modalStack.length);
 
   useEffect(() => {
-    previous.current = document.activeElement;
+    // Focus sur la page : le déclencheur réel est le dernier élément actif (bouton désactivé pendant l'attente, par exemple).
+    previous.current = focusOrigin();
     const el = ref.current!;
     modalStack.push({ id: me, el });
     // Focus initial dans le dialogue : `data-autofocus` visible si l'appelant désigne un contrôle, sinon le premier
@@ -172,9 +218,11 @@ export function Modal({
       const i = modalStack.findIndex((m) => m.id === me);
       if (i >= 0) modalStack.splice(i, 1);
       const prev = previous.current as HTMLElement | null;
-      // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu.
+      // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu ou n'est pas atteignable
+      // (désactivé, masqué, dans un dialogue qui n'est plus au-dessus).
       const fallback = modalStack.length > 0 ? modalStack[modalStack.length - 1]!.el : null;
-      (prev?.isConnected ? prev : ((fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body)).focus();
+      const atteignable = reachable(prev) && (!fallback || fallback.contains(prev));
+      (atteignable ? prev! : ((fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body)).focus();
     };
   }, [me]);
 

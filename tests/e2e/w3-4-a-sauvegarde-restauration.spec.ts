@@ -180,6 +180,8 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
     const journal = page.locator('.history-audit-table');
     await expect(journal).toContainText('Recenser les besoins des services');
     await expect(journal).toContainText('Former les équipes');
+    // Ni clé technique (depends_on) ni identifiant de document dans le Journal restauré (défaut W3-4, revue g47 `sauvegarde-coffre-2`).
+    await expect(journal).not.toContainText(/depends_on|produced_by|[0-9a-f]{8}-[0-9a-f]{4}-/);
     await controlerEcran(page, 'Journal restauré');
   };
   await verifier();

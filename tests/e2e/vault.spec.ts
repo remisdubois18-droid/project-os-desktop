@@ -25,7 +25,7 @@ test('poste sans trousseau : aucun coffre → risque accepté tracé → coffre 
     // Bannière persistante : aucun coffre chiffré, le choix est proposé (jamais de repli silencieux).
     const banner = page.locator('.vault-banner');
     await expect(banner).toBeVisible();
-    await expect(banner).toContainText('Aucun coffre chiffré en service');
+    await expect(banner).toContainText('Aucun coffre n’est prêt sur ce poste.');
     await banner.getByRole('button', { name: 'Coffre des secrets…' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
