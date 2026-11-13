@@ -382,11 +382,11 @@ export function SyncPage() {
                 )}
               </section>
               <p className="small muted" role="note" aria-label="Limites de la synchronisation">
-                Limites : chaque poste reçoit le contenu synchronisé que son compte peut lire : tous les projets pour un compte sans limite, seulement
-                ceux qui lui sont ouverts pour un compte limité à certains projets (projets, réunions, documents et pièces jointes par empreinte) ; en mode équipe, l’audio, les transcriptions et leur conservation restent sur le poste qui a enregistré tant qu’ils
-                ne sont pas partagés (données déclarées propres au poste par leur module, retirées de l’état initial du point et de l’espace
-                rejoint ; écart EC-52, choix réversible K-12) ; rejoindre une équipe : assistant « Rejoindre une équipe » de « Mise en place de
-                l’équipe » ; écrans du déménagement et de la sortie vérifiés sous Linux seulement.
+                Limites : chaque poste reçoit ce que son compte peut lire : tous les projets pour un compte sans limite, seulement ceux qui lui sont
+                ouverts pour un compte limité à certains projets. Les pièces jointes suivent leur projet. En équipe, l’audio, les transcriptions et leur
+                conservation restent sur le poste qui a enregistré tant qu’ils ne sont pas partagés. Pour rejoindre une équipe, utilisez l’assistant
+                « Rejoindre une équipe » de « Mise en place de l’équipe ». Les écrans du déménagement du point et de la sortie d’un poste n’ont été
+                vérifiés que sous Linux.
               </p>
             </>
           )}
