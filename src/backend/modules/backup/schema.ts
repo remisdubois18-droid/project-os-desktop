@@ -58,6 +58,8 @@ export function expectedSchemaObjects(modules: readonly MigrationsModule[], appl
 
 const KIND_LABEL: Record<string, string> = { table: 'Table', index: 'Index', trigger: 'Déclencheur', view: 'Vue' };
 const label = (o: { type: string; name: string }) => `${KIND_LABEL[o.type] ?? 'Objet'} « ${o.name} »`;
+/** Accord au féminin (table, vue) : « inattendue », sinon « inattendu ». */
+const fem = (o: { type: string }, mot: string) => (o.type === 'table' || o.type === 'view' ? `${mot}e` : mot);
 
 /**
  * Écart entre le schéma relu et le catalogue attendu : objet inattendu, corps différent sous un nom
@@ -70,14 +72,14 @@ export function schemaObjectProblems(db: Db, expected: ReadonlyMap<string, Schem
     const key = `${o.type}:${o.name}`;
     const e = expected.get(key);
     if (!e) {
-      problems.push(`${label(o)} inattendu(e)`);
+      problems.push(`${label(o)} ${fem(o, 'inattendu')}`);
       continue;
     }
     seen.add(key);
-    if ((e.sql ?? '') !== (o.sql ?? '')) problems.push(`${label(o)} modifié(e) : définition différente des migrations`);
+    if ((e.sql ?? '') !== (o.sql ?? '')) problems.push(`${label(o)} ${fem(o, 'modifié')} : définition différente des migrations`);
   }
   for (const [key, o] of expected) {
-    if (!seen.has(key)) problems.push(`${label(o)} attendu(e) mais absent(e)`);
+    if (!seen.has(key)) problems.push(`${label(o)} ${fem(o, 'attendu')} mais ${fem(o, 'absent')}`);
   }
   return problems;
 }

@@ -14,6 +14,7 @@ import { APPLY_NETWORK_WARNING, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, gran
 import { AppliedWritesNotice } from './AppliedWrites';
 import { useCodePlatformGate } from './code-platform';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
+import { plural } from '../../components/text';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
 
@@ -444,7 +445,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
       {last && (
         <div aria-label="Résultat de l’exécution">
           <p>
-            <Badge tone={RUN_OUTCOME_TONES[last.run.outcome]}>{RUN_OUTCOME_LABELS[last.run.outcome]}</Badge> {last.run.message} · {last.run.calls} appel(s)
+            <Badge tone={RUN_OUTCOME_TONES[last.run.outcome]}>{RUN_OUTCOME_LABELS[last.run.outcome]}</Badge> {last.run.message} · {plural(last.run.calls, 'appel', 'appels')}
             accepté(s), {last.run.refused} refusé(s)
           </p>
           <AppliedWritesNotice applied={last.run.appliedWrites} />
@@ -484,7 +485,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                       <>
                         <br />
                         <Badge tone="warning">
-                          {r.appliedWrites.count} appliquée(s) sans confirmation{r.appliedWrites.networkOrigins.length ? ' — accès au réseau' : ''}
+                          {r.appliedWrites.count > 1 ? `${r.appliedWrites.count} appliquées` : `${r.appliedWrites.count} appliquée`} sans confirmation{r.appliedWrites.networkOrigins.length ? ' — accès au réseau' : ''}
                         </Badge>
                       </>
                     )}

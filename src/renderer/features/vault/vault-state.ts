@@ -53,3 +53,21 @@ export function useVaultStatus(): { status: VaultStatusInfo | null; error: ApiEr
   const s = useSyncExternalStore(subscribe, snapshot);
   return { status: s.status, error: s.error, loading: !s.loaded, refresh: () => void refreshVaultStatus() };
 }
+
+/**
+ * Demande de déverrouillage en attente. Une seconde demande reçue pendant que la fenêtre est ouverte rejoint la première :
+ * les deux appels sont rejoués ou refusés ensemble (aucune promesse n'est abandonnée).
+ */
+export interface PendingUnlock {
+  resolve: (ok: boolean) => void;
+}
+
+export function chainUnlock(previous: PendingUnlock | null, resolve: (ok: boolean) => void): PendingUnlock {
+  if (previous === null) return { resolve };
+  return {
+    resolve: (ok) => {
+      previous.resolve(ok);
+      resolve(ok);
+    },
+  };
+}

@@ -26,6 +26,7 @@ import { checkCertificatePair } from '../../point-admin/certificate';
 import { defaultPointEntry, LocalPointProcess } from '../../point-admin/process';
 import { MANIFEST_FILE } from '../../workspace/layout';
 import type { ModuleContext } from '../types';
+import { isVaultLockedError } from '../../app/secrets';
 
 interface PointRow {
   id: string;
@@ -213,7 +214,9 @@ export class HostingService {
     if (m) return m;
     try {
       return this.ctx.secrets.get(secretKey(pointId));
-    } catch {
+    } catch (e) {
+      // Coffre verrouillé : l'erreur dédiée remonte (invite de déverrouillage puis nouvel essai), pas un jeton à renouveler.
+      if (isVaultLockedError(e)) throw e;
       throw new PosError('UNSUPPORTED', 'Coffre de ce poste illisible : jeton d’amorçage indisponible. Renouvelez le jeton d’amorçage.');
     }
   }
