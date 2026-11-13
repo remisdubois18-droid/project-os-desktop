@@ -410,7 +410,7 @@ describe('retrait atomique avec la restauration (LK4-1, LK4-4, LK4-9 M6)', () =>
     // Déclaration fautive : `projects` propre au poste alors que des objets le référencent.
     const faulty = MODULES.map((m) => (m.id === 'core' ? { ...m, replication: { ...m.replication, stationTables: ['actors', 'projects'] } } : m));
     const bad = app('Point-fautif', { modules: faulty });
-    await expect(openPointWorkspace(bad, pointDir, archive)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/liées à des données de l'espace \(.*→ projects/) });
+    await expect(openPointWorkspace(bad, pointDir, archive)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/liées à des données de l’espace \(.*→ projects/) });
     expect(existsSync(join(pointDir, 'espace'))).toBe(false);
     expect(existsSync(preparationDirOf(join(pointDir, 'espace')))).toBe(false);
     const good = app('Point-corrige', { modules: MODULES });

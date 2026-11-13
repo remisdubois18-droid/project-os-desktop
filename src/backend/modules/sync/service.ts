@@ -2093,7 +2093,7 @@ export class SyncService {
     if (protocol !== SYNC_PROTOCOL_V2) {
       throw new PosError(
         'UNSUPPORTED',
-        `Protocole du point : « ${String(protocol ?? 'illisible').slice(0, 80)} » ; ce poste exige « ${SYNC_PROTOCOL_V2} ». Le point parle une version ancienne : mettez-le à jour ; la synchronisation est refusée, l'espace reste utilisable.`,
+        `Protocole du point : « ${String(protocol ?? 'illisible').slice(0, 80)} » ; ce poste exige « ${SYNC_PROTOCOL_V2} ». Le point parle une version ancienne : mettez-le à jour ; la synchronisation est refusée, l’espace reste utilisable.`,
       );
     }
   }

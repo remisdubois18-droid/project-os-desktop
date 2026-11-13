@@ -188,7 +188,7 @@ export async function removeStationData(directory: string, modules: readonly Bac
       const broken = db.all<{ table: string; parent: string }>('PRAGMA foreign_key_check');
       if (broken.length) {
         const shown = [...new Set(broken.map((b) => `${b.table} → ${b.parent}`))].slice(0, 5).join(', ');
-        throw new PosError('VALIDATION', `Données propres au poste liées à des données de l'espace (${shown}) : retrait impossible, état initial non chargé. Déclaration de réplication à corriger.`);
+        throw new PosError('VALIDATION', `Données propres au poste liées à des données de l’espace (${shown}) : retrait impossible, état initial non chargé. Déclaration de réplication à corriger.`);
       }
     });
     db.exec('PRAGMA foreign_keys = ON');
@@ -528,7 +528,7 @@ function lockedError(e: unknown, what: string): PosError {
   const detail = (e as { path?: string }).path ? ` (${basename((e as { path: string }).path)})` : '';
   return new PosError(
     'UNSUPPORTED',
-    `${what} impossible : un fichier est verrouillé par un autre programme (antivirus ou indexation ?)${detail}. Rien n'a été créé dans le dossier choisi ; réessayez dans un moment.`,
+    `${what} impossible : un fichier est verrouillé par un autre programme (antivirus ou indexation ?)${detail}. Rien n’a été créé dans le dossier choisi ; réessayez dans un moment.`,
   );
 }
 
@@ -564,7 +564,7 @@ function occupiedTargetError(e: unknown, target: string): PosError | null {
     .join(', ')}${entries.length > 3 ? '…' : ''}`;
   return new PosError(
     'WORKSPACE_EXISTS',
-    `${RENAME_STEP} impossible : le dossier choisi n’est pas vide, il contient ${shown}. Rien n'a été créé dans le dossier choisi ; choisissez un dossier vide ou un nouveau dossier, puis réessayez.`,
+    `${RENAME_STEP} impossible : le dossier choisi n’est pas vide, il contient ${shown}. Rien n’a été créé dans le dossier choisi ; choisissez un dossier vide ou un nouveau dossier, puis réessayez.`,
     { directory: target },
   );
 }
