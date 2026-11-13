@@ -46,11 +46,11 @@ compte ou de droits ; après **Quitter ce compte**, elle se vide.
 
 Sur un poste partagé, choisir un compte peut être protégé par un **code local** — trois modes, au choix :
 
-1. **Aucun code** (par défaut) : la sélection reste libre, comportement inchangé.
+1. **Aucun code** (hors équipe, ou après retrait de l’exigence de code sur ce poste) : la sélection reste libre, comportement inchangé.
 2. **Code par compte, à la demande** : chaque compte pose le sien quand il veut (**Mon code…** près du sélecteur, ou
    **Code…** sur la ligne du compte dans l’onglet **Comptes** — **6 caractères au moins à la première pose** (4 pour changer un
    code déjà posé : les codes existants ne sont pas touchés), saisi deux fois à la pose).
-3. **Code exigé pour tous** : la case **Exiger un code pour choisir un compte sur ce poste** (réglage propre au
+3. **Code exigé pour tous** : l’exigence est active par défaut dans un espace d’équipe ; une personne qui peut gérer les comptes ne la lève que par **Retirer l’exigence de code…** (Membres et rôles, avec une **Raison du retrait** et, si son compte a un code, **Votre code**), et **Remettre l’exigence de code** la rétablit (réglage propre au
    poste). Un compte qui n’a pas encore de code est **invité à le définir à sa sélection** — jamais bloqué ni perdu :
    définir le code puis le compte est choisi. Les codes déjà posés restent exigés même si le réglage est retiré.
 
@@ -143,7 +143,7 @@ d’impression). Pour l’activer : cocher **J’ai rangé cette clé hors de l�
 votre copie. **Tant que ce n’est pas fait, rien n’est activé** : fermer l’écran (**Plus tard**) n’écrit aucune empreinte.
 
 **« Plus tard » est permis**, mais un bandeau **Aucune clé de récupération pour ce poste** reste visible pour qui peut gérer
-les comptes, jusqu’à ce qu’une clé soit créée. Le bandeau n’apparaît pas sur un poste **sans code** (dérogation) : il n’y a
+les comptes, jusqu’à ce qu’une clé soit créée. Le bandeau n’apparaît pas sur un poste **sans code** (exigence de code retirée, bandeau « Sans code sur ce poste ») : il n’y a
 alors rien à récupérer. Ensuite, **Membres et rôles › Compte courant** propose **Créer une clé…** ou **Remplacer la clé…** et
 **Révoquer la clé…** ; créer, remplacer ou révoquer demande **toutes les capacités** sur l’espace et **votre code**. Une
 nouvelle clé n’en remplace une autre **qu’à sa confirmation** : tant qu’elle n’est pas confirmée, l’ancienne reste valable.

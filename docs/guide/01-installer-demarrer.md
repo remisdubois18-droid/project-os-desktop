@@ -114,7 +114,7 @@ chemin que les cartes du tableau de bord est suivi.
 
 ## Le menu latéral
 
-La barre latérale, sombre, donne le nom de l’espace — avec, sur la même ligne, le bouton **Rechercher** ([voir « Chercher partout »](#chercher-partout)) — puis les rubriques rangées par groupes (avec le modèle fourni
+La barre latérale, sombre, donne le nom de l’espace — sous une ligne « Espace » qui porte le bouton **Rechercher** ([voir « Chercher partout »](#chercher-partout)) — puis les rubriques rangées par groupes (avec le modèle fourni
 « Complet » : **Travail**, **Réunions**, **Documents**, **Équipe**, **Réglages** ; avec « Personne seule » : **Travail**,
 **Réunions**, **Documents**, **Réglages**, puis **Plus**). Le groupe **Plus** est replié : cliquez dessus pour voir les
 autres rubriques ; il s’ouvre de lui-même quand la rubrique affichée en fait partie. Chaque entrée principale porte une

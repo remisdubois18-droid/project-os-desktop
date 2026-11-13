@@ -170,8 +170,8 @@ paramètres et les noms de champs sont ceux de ces clients ; ce qu'ils ne disent
    Une seule ligne par élément (dernière révision). Aucune colonne de date : les noms de ces champs n'ont pas été lus dans les
    sources. Les **noms d'état et de type sont ceux de votre processus** : associez-les aux états du projet dans l'analyse.
 
-Réglages facultatifs : « Version de l'API » (7.0 par défaut ; **la correspondance entre votre version d'Azure DevOps Server et la
-version d'API n'est pas établie** : en cas de refus 400, essayez une autre version ; les valeurs 6.0 et 5.0 ne sont pas vérifiées) et « Types d'éléments » (par exemple `Task,Bug`).
+Réglages facultatifs : « Version de l’API » (7.0 par défaut ; **la correspondance entre votre version d'Azure DevOps Server et la
+version d'API n'est pas établie** : en cas de refus 400, essayez une autre version ; les valeurs 6.0 et 5.0 ne sont pas vérifiées) et « Types d’éléments » (par exemple `Task,Bug`).
 Les pages sont lues avec le jeton de reprise rendu par le serveur. Le projet est dans l'adresse : une collection de plusieurs
 projets demande une connexion par projet. Un refus est rendu comme « accès refusé par l'outil (401 ou 403) » : vérifiez le jeton,
 sa durée de validité, ses droits et le nom du projet. Un compte Project OS qui ne voit pas tous les objets du projet ne crée rien
@@ -215,7 +215,7 @@ Si un assistant est activé, le projet affiche un onglet **Assistants**. Collez 
 
 ![Aperçu des données envoyées](images/m02-apercu.webp)
 
-2. **Envoyer à …** : la réponse devient des **propositions**. « Aucun objet n’a été créé » tant qu’une personne n’a
+2. **Envoyer à …** : la réponse devient des **propositions**. « Aucun élément n’a été créé » tant qu’une personne n’a
    pas validé ;
 3. **Valider** ou **Rejeter** chaque proposition.
 

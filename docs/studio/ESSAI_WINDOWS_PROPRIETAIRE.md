@@ -31,8 +31,8 @@ Pour chaque page, faire le geste décrit, puis cocher : ça marche, les mots son
 
 - [ ] **Clavier seul** : tout le parcours 01 à 06 au clavier (Tab, Entrée, Échap), le focus toujours visible.
 - [ ] **Petit écran** : fenêtre à 1366 × 768 et zoom Windows à 150 % : aucun défilement horizontal.
-- [ ] **Signature d'un fichier de méthode** : exporter une méthode signée, l'importer sur un autre poste ; le signataire est montré, « reconnu » ou « inconnu ».
-- [ ] **Fichier de projet** : donner un projet à un autre poste et le reprendre (si l'équipe est utilisée).
+- [ ] **Signature d’un fichier de méthode** : à l’export, cocher « Signer avec la clé de ce poste » (message « Pack exporté et signé : … ») ; importer le fichier sur un autre poste (« Importer un fichier » → « Lire le pack ») : la ligne « Signature » écrit « Signé par <nom>, personne reconnue sur ce poste » ou « … que ce poste ne connaît pas. Vérifiez qui l’a fait avant d’importer. » ; sur le poste exportateur : « Signé par cet ordinateur ». (UC-13)
+- [ ] **Partage de projet (espace individuel, sans équipe)** : menu « Partage de projets » → bloc « Dossier partagé » → « Choisir le dossier partagé » (renvoie au réglage « Dossier des documents ») : un dossier de Documents (variante : partage réseau) → « Donner un projet » : « Projet à donner » = Essai → « Donner le projet » ; sur un second poste, même dossier partagé → « Ouvrir un projet du dossier partagé » → « Reprendre » ; puis « Rendre le projet ». Attendu : fichier rangé dans le dossier partagé, projet visible sur le second poste ; noter ce que l’écran dit du prêt ; en espace d’équipe, ces gestes sont remplacés par la phrase « Dans un espace d’équipe, les projets se partagent par les droits et le point de synchronisation. » (UC-42)
 - [ ] **Antivirus / SmartScreen** : noter tout avertissement à l'installation ou au premier lancement.
 - [ ] **Lenteur** : noter tout geste qui prend plus d'une seconde.
 

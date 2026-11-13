@@ -63,7 +63,7 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
   haut défile de lui-même près du bord (voir « Ordre des cartes et ajout rapide »). **Les colonnes sont à vous** : vous les
   créez, nommez, déplacez et archivez, quelle que soit la méthode du projet (voir « Les colonnes du tableau sont à vous »).
   **Le tableau est facultatif et ne fait jamais avancer le projet** : ranger une carte ne change ni son étape, ni
-  l’avancement, ni le tableau de bord, ni les rappels. Pour changer l’étape d’une carte, ouvrez-la (volet « Statut ») ;
+  l’avancement, ni le tableau de bord, ni les rappels. Pour changer le statut d’une carte, ouvrez-la (volet « Statut ») ;
 
 ![Kanban](images/04-kanban.webp)
 
@@ -102,11 +102,10 @@ obligatoires passe directement par la fiche complète. La carte est créée **à
 règle de la méthode n’est contournée), puis rangée dans la colonne où vous l’avez ajoutée.
 
 **Le tableau ne refuse rien.** Ranger une carte ne passe par aucune règle de la méthode : ni passage à vérifier, ni
-commentaire obligatoire, ni justification. Les règles de passage jouent quand vous **changez l’étape** dans la fiche
-(volet « Statut ») : un passage que la méthode ne prévoit pas est refusé avec « Cette étape n’est pas permise par votre
-méthode » et les étapes proposées ; un passage bloqué par une condition garde ses explications (« Le champ
+commentaire obligatoire, ni justification. Les règles de passage jouent quand vous **changez le statut** dans la fiche
+(volet « Statut ») : un passage que la méthode ne prévoit pas est refusé avec « Le passage de « … » à « … » n’est pas prévu par les statuts du type. » ; un passage bloqué par une condition garde ses explications (« Le champ
 « Responsable » doit être renseigné. ») ; quand la méthode permet de passer outre, **Exception justifiée…** demande un motif,
-tracée dans l’historique ; un passage qui demande un commentaire ouvre une fenêtre « Commentaire obligatoire ».
+tracée dans l’historique ; un passage qui demande un commentaire ouvre, dans le volet « Statut », un champ « Commentaire pour « … » » à remplir puis à valider par **Confirmer**.
 
 **Les droits.** Changer la place d’une carte est une écriture du groupe « Objets » (« Changer la place d’une carte ») :
 le rôle Contributeur l’a ; le rôle Valideur change l’étape par la fiche mais ne range ni ne réordonne les cartes ;
@@ -128,9 +127,9 @@ tableau de bord, ni les rappels, ni les retards** : une colonne nommée « Termi
 trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le rappelle, avec un bouton
 **Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de la colonne »).
 
-**Changer l’étape d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par étape
-permise, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. La carte garde sa colonne et sa place ; son étape
-est écrite en texte sur la carte (« Étape « En cours » »), pour que la colonne ne soit pas prise pour l’étape.
+**Changer le statut d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par statut
+permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. La carte garde sa colonne et sa place ; son statut
+est écrit en texte sur la carte (« Statut « En cours » »), pour que la colonne ne soit pas prise pour le statut.
 
 **Régler les colonnes.** L’entrée **Colonnes…** du **Menu du tableau** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
 glisser) et **Archiver la colonne** ; **+ Ajouter une colonne** est au bout du tableau. Un nom compte 60 signes au plus, sans saut de ligne
@@ -144,7 +143,7 @@ restent — et on peut toujours la **restaurer** ; aucune suppression définitiv
 **Projet neuf.** Un projet dont les cartes ont des étapes naît avec **une colonne par étape**, aux noms de la méthode
 (« À faire », « En cours », « Terminée »…) : ce ne sont que des colonnes, à vous dès le premier jour. Un tableau sans
 colonne (par exemple un fichier du projet reçu d’une version plus ancienne) affiche une colonne « Cartes » et propose
-**Commencer avec les étapes de la méthode** (si les cartes ont des étapes, 10 au plus), **Commencer avec À faire, En cours,
+**Commencer avec les statuts de la méthode** (si les cartes ont des statuts, 10 au plus), **Commencer avec À faire, En cours,
 Fait** ou **Ajouter une colonne**.
 
 **Projet déjà commencé.** À la mise à jour, chaque tableau à étapes a reçu **une colonne par étape, avec le nom et la place
@@ -312,7 +311,7 @@ Planning). On y trouve :
 - des **étiquettes** (et « Sans étiquette ») et des **personnes** (et « Sans responsable ») ; « **Mes cartes** » ne garde que
   celles dont le responsable porte exactement votre nom (le nom du compte choisi en équipe, sinon le nom de session de ce poste) ;
   la case n'est proposée que si ce nom est connu ;
-- l'**échéance**, par plages : « Sans échéance », « En retard », « Aujourd'hui », « 7 jours » (aujourd'hui et les six jours
+- l'**échéance**, par plages : « Sans échéance », « En retard », « Aujourd’hui », « Dans les 7 jours » (aujourd'hui et les six jours
   suivants), « Cette semaine » (du lundi au dimanche) et « Ce mois-ci » (du premier au dernier jour du mois en cours) ;
 - les cartes **terminées** : « Masquer les cartes terminées » ou « Seulement les terminées » (l'un exclut l'autre), proposés quand
   le tableau porte la case « Terminé » ; la Liste, le Calendrier et le Planning ne montrent pas cette case, et la fenêtre le dit.
@@ -777,7 +776,7 @@ existant à copier. Le tableau créé suit la même suite que la copie : mêmes 
 Un **bouton** enchaîne quelques gestes que vous feriez à la main, en un seul appui. Il agit **seulement quand vous l’appuyez, sur ce poste, application ouverte** : rien ne se fait application fermée, rien ne se fait sur un autre poste, et aucun bouton ne tourne seul. Les gestes portent votre nom dans le Journal (« Bouton utilisé » avant, « Bilan du bouton » après).
 
 - **Les gestes (liste fermée, choisis dans un menu, jamais un script).** Déplacer la carte dans une colonne ; cocher « Terminé » ou décocher ; poser ou retirer une étiquette (par son nom exact) ; mettre l’échéance à « dans N jours de travail » (N de 0 à 365 ; aujourd’hui n’est pas compté, 0 donne aujourd’hui tel quel ; les jours sont ceux de la personne nommée responsable de la carte, sinon ceux de l’équipe ; l’aperçu et le message qui suit disent d’où viennent les jours, et « tombe un jour non travaillé » quand la date n’en est pas un, sans jamais la déplacer ; si votre compte ne lit pas les jours de cette personne (compte limité : la carte d’une autre personne) ou s’ils ne se lisent pas, l’échéance n’est pas posée, le reste du bouton se fait et la phrase le dit ; au contraire des rappels, l’équipe ne sert pas de repli) ou la retirer ; mettre le responsable (moi, personne, ou une personne nommée) ; archiver la carte ; ajouter un commentaire de texte fixe (2 000 signes au plus, refusé et jamais coupé). Un bouton fait **10 gestes au plus** ; un tableau porte **30 boutons actifs au plus**.
-- **Ce qu’un bouton ne fait jamais.** Changer l’étape d’une carte, clôturer ou rouvrir le projet, supprimer, toucher un autre projet, changer un nombre du projet (avancement, retards, tableau de bord, portefeuille, rappels du projet). **Il ne s’applique jamais à une carte qui suit les étapes de la méthode** : l’aperçu la range dans « pas touchées » avec la raison. Le Kanban ne fait jamais avancer le projet.
+- **Ce qu’un bouton ne fait jamais.** Changer le statut d’une carte, clôturer ou rouvrir le projet, supprimer, toucher un autre projet, changer un nombre du projet (avancement, retards, tableau de bord, portefeuille, rappels du projet). **Il ne s’applique jamais à une carte qui suit les étapes de la méthode** : l’aperçu la range dans « pas touchées » avec la raison. Le Kanban ne fait jamais avancer le projet.
 - **Un bouton de carte** se trouve dans la **fiche de la carte**, section « Boutons » : « Appuyer » l’applique tout de suite, puis un message reste affiché avec « Annuler ». Un bouton qui **archive** passe par l’aperçu (« Appliquer » vaut confirmation). Rien de nouveau sur la carte du tableau (les colonnes gardent leurs 154 px).
 - **Un bouton de tableau** agit sur « les cartes d’une colonne », « les cartes terminées d’une colonne », ou crée une carte neuve depuis un modèle de carte dans une colonne. Il se trouve dans la fenêtre **Automatisations…** (menu du tableau, une entrée de plus, après Modèles de carte…). « Appuyer » montre d’abord l’**aperçu** (« 7 cartes seront modifiées : … ; 2 cartes ne seront pas touchées : … ») et attend **Appliquer** ou **Ne rien faire**. **20 cartes au plus** sont touchées d’un seul appui ; les autres sont dites et restent pour un second appui.
 - **Annuler.** Juste après l’appui, le message propose « Annuler » ; la fenêtre garde « Annuler cette exécution » pour les exécutions récentes. L’annulation remet les valeurs d’avant, carte par carte, **seulement si la carte est encore dans l’état que le bouton a laissé** : une carte déplacée à la main depuis n’est pas touchée et la phrase le dit. Une carte créée par un bouton s’annule en l’**archivant** (rien n’est supprimé). **Un commentaire ajouté ne s’annule pas tout seul** : il se retire à la main, par son auteur.

@@ -284,7 +284,7 @@ sur les éléments liés** puis :
 - **États des éléments liés** (aucun coché : tous) ;
 - **Message d’explication** (« {n} » est remplacé par le nombre d’éléments concernés).
 
-Quand la condition n’est pas remplie, la transition est refusée avec ce message ; si elle est dérogeable, **Exception justifiée…**
+Quand la condition n’est pas remplie, la transition est refusée avec ce message ; si elle permet une exception justifiée, **Exception justifiée…**
 reste possible avec une justification. Les types, états et genres de lien sont ceux de **votre** méthode : le noyau n’en
 impose aucun.
 
@@ -364,17 +364,16 @@ Les constatations de gravité « Information » (par exemple « Tableau libre »
 
 **Essayer ma méthode** (en haut de l’éditeur d’un brouillon) ouvre un **projet d’essai** : il n’existe qu’à l’écran, rien
 n’est enregistré, aucun projet n’est créé, et fermer la fenêtre fait tout disparaître. Il travaille sur la définition
-affichée, enregistrée ou non, et ne demande que le droit de lecture. Vous y ajoutez des cartes, vous les faites passer d’une
-étape à l’autre, vous voyez les passages refusés avec **la raison que donne le logiciel lui-même** (commentaire obligatoire,
+affichée, enregistrée ou non, et ne demande que le droit de lecture. Vous y ajoutez des cartes, vous les faites passer d’un
+statut à l’autre, vous voyez les passages refusés avec **la raison que donne le logiciel lui-même** (commentaire obligatoire,
 exception justifiée, condition non remplie), les compteurs (terminées, abandonnées, ouvertes, en retard, bloquées, cartes par
 colonne) et, pour un tableau libre, vous créez des colonnes et vous y placez les cartes (seul le nombre de cartes par colonne
 est compté).
 
 L’essai joue **les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes
 libres** : un essai automatique rejoue le même scénario dans l’essai et dans le vrai moteur, sur quatre méthodes. **Il ne montre
-pas** : les étapes et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (dites « non
-essayées »), les droits, les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
-simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par étape pour montrer les passages, alors que dans un vrai
+pas** : les étapes et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (l’écran dit « n’est pas essayée ici »), les droits, les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
+simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statut pour montrer les passages, alors que dans un vrai
 projet les colonnes sont libres et ne changent jamais le statut). Les raisons de refus d’un passage
 sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « statuts »). L’onglet
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
