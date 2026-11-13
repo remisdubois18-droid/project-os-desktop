@@ -80,7 +80,7 @@ const AGENDA_ACTIONS = ['meetings.agenda_added', 'meetings.agenda_updated', 'mee
 /** Résumé d'origine sans le nombre d'alertes final (vocabulaire du module), puis avec le nombre d'alertes rendues. */
 const withAlerts = (summary: unknown, before: number, after: number) => {
   const text = String(summary);
-  const suffix = (n: number) => (n > 0 ? ` malgré ${n} alerte(s) à vérifier` : '');
+  const suffix = (n: number) => (n > 0 ? ` malgré ${n} ${n > 1 ? 'alertes' : 'alerte'} à vérifier` : '');
   return `${text.slice(0, text.length - suffix(before).length)}${suffix(after)}`;
 };
 

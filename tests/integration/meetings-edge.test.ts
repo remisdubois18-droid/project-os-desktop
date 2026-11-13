@@ -191,7 +191,7 @@ describe('propositions proches ou contradictoires', () => {
 
     const accepted = (await meetingEvents(m.meeting.id)).find((e) => e.action === 'meetings.proposal_accepted')!;
     expect(accepted.data).toMatchObject({ itemRef: item.ref, alertsAtDecision: [{ kind: 'duplicate_proposal', targetId: a2.proposal.id }] });
-    expect((accepted.data as { summary: string }).summary).toContain('malgré 1 alerte(s) à vérifier');
+    expect((accepted.data as { summary: string }).summary).toContain('malgré 1 alerte à vérifier');
     const rejected = (await meetingEvents(m.meeting.id)).find((e) => e.action === 'meetings.proposal_rejected')!;
     expect((rejected.data as { summary: string }).summary).toBe(`Proposition rejetée : « Rédiger un cahier des charges » — motif : Doublon de ${item.ref}`);
   });
