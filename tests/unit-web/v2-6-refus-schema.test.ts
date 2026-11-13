@@ -16,7 +16,13 @@ describe('V2-6 — refus réels du schéma d’API', () => {
       refus('methods.publish', { note: ' ' }),
       refus('methods.deprecate', { reason: ' ' }),
     ].map((e) => e.issues.map((i) => i.message));
-    console.log(JSON.stringify(out));
+    // g46 (revue de V2-6) : messages exacts en français, jamais une liste vide qui passerait sans rien vérifier.
+    expect(out).toEqual([
+      ['Ce champ ne peut pas rester vide.'],
+      ['Au plus 120 caractères sont permis.'],
+      ['Une information obligatoire est absente.', 'Une information obligatoire est absente.', 'Un champ inconnu a été envoyé.'],
+      ['Une information obligatoire est absente.', 'Une information obligatoire est absente.', 'Ce champ ne peut pas rester vide.'],
+    ]);
     for (const l of out.flat()) expect(l).not.toMatch(/Too |Invalid |expected|received/);
   });
 });
