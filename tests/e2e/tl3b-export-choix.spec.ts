@@ -140,7 +140,7 @@ test('Liste : le choix, tout comme avant, seulement ce qui est affiché dans le 
   // 2a. « Tout » : toutes les lignes de la Liste, comme avant ; le message de fin dit le même nombre.
   const tout = await doExport(page, dlg, out('tout.csv'));
   for (const t of TITLES) expect(tout).toContain(t);
-  await expect(page.getByText(/Vue exportée : 5 ligne\(s\)/)).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 5 lignes/)).toBeVisible();
   await expect(exportButton(page, 'liste')).toBeFocused();
 
   // 2b. Réouverture : le choix est revenu à « tout » ; on choisit « affiché ».
@@ -149,7 +149,7 @@ test('Liste : le choix, tout comme avant, seulement ce qui est affiché dans le 
   await expect(dlg.getByRole('radio', { name: /Toutes les lignes de la liste/ })).toBeChecked();
   await choose(dlg, /Seulement ce qui est affiché/);
   await doExport(page, dlg, out('affiche.csv'));
-  await expect(page.getByText(/Vue exportée : 2 ligne\(s\)/)).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 2 lignes/)).toBeVisible();
   const headers = await listHeaders(page);
   let file = csvTable(out('affiche.csv'));
   expect(file[0]!.length).toBe(headers.length);
@@ -263,7 +263,7 @@ test('Liste : le choix revient à « tout » après un changement de vue, le foc
   await go.focus();
   await page.keyboard.press('Enter');
   await expect(dlg).toBeHidden();
-  await expect(page.getByText(/Vue exportée : 2 ligne\(s\)/)).toBeVisible();
+  await expect(page.getByText(/Vue exportée : 2 lignes/)).toBeVisible();
   await expect(exportButton(page, 'liste')).toBeFocused();
   expect(csvTable(join(s.root, 'clavier.csv')).length).toBe(3);
   await app.close();
