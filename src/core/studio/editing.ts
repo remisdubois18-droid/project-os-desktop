@@ -377,6 +377,10 @@ export interface StepCitations {
   starterItems: string[];
   /** Mentions de la clé dans les autres blocs de modules (`phase`, `phaseKey`, `phases`). */
   moduleRefs: number;
+  /** Libellés des documents attendus rattachés à l'étape (format 2) ; absent quand il n'y en a aucun. */
+  documents?: string[];
+  /** Libellés des réunions attendues rattachées à l'étape (format 2) ; absent quand il n'y en a aucune. */
+  meetings?: string[];
 }
 
 function countKeyRefs(node: unknown, key: string): number {
@@ -396,10 +400,14 @@ export function stepCitations(def: MethodDefinition, key: string): StepCitations
   const starter = def.modules?.[STARTER_MODULE_ID];
   const items = starter && typeof starter === 'object' && Array.isArray((starter as { items?: unknown }).items) ? ((starter as { items: unknown[] }).items) : [];
   const others = Object.fromEntries(Object.entries(def.modules ?? {}).filter(([id]) => id !== STARTER_MODULE_ID));
+  const documents = (def.deliverables ?? []).filter((d) => d.phase === key).map((d) => d.label);
+  const meetings = (def.expectedMeetings ?? []).filter((m) => m.phase === key).map((m) => m.label);
   return {
     exitPoints: step?.exit ? [step.exit.label ?? 'Passage à l’étape suivante'] : [],
     expectedTypes: (step?.deliverableTypes ?? []).map((k) => ({ key: k, label: def.objectTypes.find((t) => t.key === k)?.label ?? UNKNOWN_TYPE_LABEL })),
     starterItems: items.flatMap((i) => (i && typeof i === 'object' && (i as { phase?: unknown }).phase === key && typeof (i as { title?: unknown }).title === 'string' ? [(i as { title: string }).title] : [])),
     moduleRefs: countKeyRefs(others, key),
+    ...(documents.length > 0 ? { documents } : {}),
+    ...(meetings.length > 0 ? { meetings } : {}),
   };
 }
