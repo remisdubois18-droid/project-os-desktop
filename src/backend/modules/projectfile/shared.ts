@@ -77,7 +77,7 @@ const NOTHING_WRITTEN = 'Rien n’a été écrit.';
 const TMP_ADVICE = 'Attendez un moment, puis réessayez ; si cela persiste, demandez à qui gère le dossier partagé de retirer le fichier de même nom qui se termine par « .project-os-tmp ».';
 /** Même refus pour un don ou un retour : l'opération nommée est celle de la personne, pas « un enregistrement ». */
 const inProgressRelay = (kind: 'give' | 'return') =>
-  `Ce projet est déjà en cours d’être ${kind === 'return' ? 'rendu' : 'donné'} ou l’opération a été interrompue : rien n’a été remplacé. ${TMP_ADVICE}`;
+  `Ce projet est déjà en train d’être ${kind === 'return' ? 'rendu' : 'donné'} ou l’opération a été interrompue : rien n’a été remplacé. ${TMP_ADVICE}`;
 const IN_PROGRESS = 'Un enregistrement de ce projet est déjà en cours ou a été interrompu : rien n’a été remplacé. Attendez un moment, puis réessayez ; si cela persiste, demandez à qui gère le dossier partagé de retirer le fichier de même nom qui se termine par « .project-os-tmp ».';
 
 /**
