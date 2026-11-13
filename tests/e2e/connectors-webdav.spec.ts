@@ -103,7 +103,7 @@ test('fichier sur un serveur WebDAV : test, première synchronisation, conflit t
     dav.put(PATH, CSV_BOM + csvLines([...sheet(), ['', 'Nouvelle ligne du serveur', 'À faire', '']]));
     await page.getByRole('button', { name: 'Appliquer selon la politique' }).click();
     await expect(page.getByText('Rien n’a été appliqué par la politique :')).toBeVisible();
-    await expect(page.getByText(/création\(s\) d’objet : la politique ne les autorise pas/)).toBeVisible();
+    await expect(page.getByText(/création d’objet : la politique ne l’autorise pas/)).toBeVisible();
     const titles = (await api<{ title: string }[]>(page, 'items.list', { projectId: project.id })).map((i) => i.title);
     expect(titles).not.toContain('Nouvelle ligne du serveur');
     await shot(page, 'm05-webdav-politique');
