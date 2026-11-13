@@ -141,7 +141,7 @@ describe('lecture bornée des plannings (MC14-R-1)', () => {
       results.push({ name: `ressources-nombreuses (${runtime})`, ...r });
       expect(r.size).toBeGreaterThan(9_000_000);
       expect(r.chars).toBeLessThanOrEqual(PLANNING_LIMITS.maxTableChars);
-      expect(r.cut.join(' ')).toMatch(/liste des ressources \(200 élément\(s\)\) coupée/);
+      expect(r.cut.join(' ')).toMatch(/liste des ressources \(200 éléments\) coupée/);
       expect(r.maxRssMb).toBeLessThan(450);
     }
     const preds = 400;
@@ -192,7 +192,7 @@ describe('lecture bornée des plannings (MC14-R-1)', () => {
     const t = mspdiTaskTable(p, limits);
     const cut = p.cut.join('\n');
     expect(cut).toMatch(/valeur de 150000 caractères/); // identifiant long : seule valeur que `readProject` ne coupe pas
-    expect(cut).toMatch(/liste des ressources \(30 élément\(s\)\) coupée/);
+    expect(cut).toMatch(/liste des ressources \(30 éléments\) coupée/);
     expect(cut).toMatch(/Table des tâches : plus de 200 caractères/);
     expect(t.rows.length).toBeLessThan(4);
     // MC16-R-4 : identifiant cité coupé dans le message ; MC16-R-5 : un second appel ne double pas les coupures.
@@ -242,7 +242,7 @@ describe('lecture bornée des plannings (MC14-R-1)', () => {
     const r = run('xml', 'predecesseurs-revue.xml', xml, electronBin ? 'electron' : 'node');
     results.push({ name: `predecesseurs-revue (${electronBin ? 'electron' : 'node'})`, ...r });
     expect(r.size).toBeGreaterThan(9_500_000);
-    expect(r.cut.join(' ')).toMatch(/liste des prédécesseurs \(1000 élément\(s\)\) coupée/);
+    expect(r.cut.join(' ')).toMatch(/liste des prédécesseurs \(1000 éléments\) coupée/);
     expect(r.maxRssMb).toBeLessThan(450);
   });
 });
