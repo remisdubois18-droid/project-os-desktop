@@ -256,7 +256,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await expect(dialog).toContainText('Issue d’une synchronisation de connecteur : connexion « Suivi partagé », suivi-partage.csv, ligne 4');
   await dialog.getByRole('button', { name: 'Fermer' }).first().click();
   await page.getByRole('tab', { name: 'Historique' }).click();
-  await expect(page.locator('.project-history')).toContainText('Synchronisation « Suivi partagé » (suivi-partage.csv) : 3 ligne(s) reportée(s) dans le projet');
+  await expect(page.locator('.project-history')).toContainText('Synchronisation « Suivi partagé » (suivi-partage.csv) : 3 lignes reportées dans le projet');
 
   // 7. Agenda : export ICS des échéances, jalons et réunions (Project OS maître).
   await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
@@ -337,7 +337,7 @@ test('classeur XLSX : feuille choisie, seules les cellules synchronisées change
   const sheetField = page.getByLabel('Feuille synchronisée');
   await expect(sheetField).toHaveValue('Notes');
   await sheetField.selectOption('Suivi');
-  await expect(page.getByText('Colonnes lues dans le fichier : Référence, Titre, Responsable, Échéance, Statut, Calcul (1 ligne(s))')).toBeVisible();
+  await expect(page.getByText('Colonnes lues dans le fichier : Référence, Titre, Responsable, Échéance, Statut, Calcul (1 ligne)')).toBeVisible();
   for (const label of ['Description', 'Début', 'Priorité']) {
     const box = page.getByLabel(`Synchroniser « ${label} »`);
     if (await box.isChecked()) await box.uncheck();
