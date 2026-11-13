@@ -17,3 +17,4 @@ Liste : (1) coffre verrouillé à l’arrêt malgré un détachement en échec, 
 
 | N° | Élément | Reproduit ? | Essai rouge | Commit correctif | Mutation |
 |----|---------|-------------|-------------|------------------|----------|
+| 1 | Coffre verrouillé à l’arrêt malgré un détachement qui lève ( , ) |  déjà protégé mais sans essai ;  **non protégé** (reproduit) | , rouge  | voir commit |  retiré de  : rouge ; retiré de  : rouge |
