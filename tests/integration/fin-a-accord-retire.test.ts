@@ -308,3 +308,39 @@ describe('AUD-7 constat 1 : un élément de file devenu sans objet n’est jamai
     expect(attempts(a)).toEqual([]);
   }, 120_000);
 });
+
+describe('AUD-7 constat 6 : l’élément `recordingShares.purge` n’est jamais présenté comme anomalie', () => {
+  const kept = async (x: BackendApp) => (await x.call('sync.journal')).contents.outbox;
+
+  it('sans point : purge enfilée, aucun cycle, rien présenté ; le point inscrit plus tard la joue sans refus', async () => {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const { recording } = await space(a);
+    await authorize(a, true, true);
+    const { rec } = await recording();
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id));
+    await a.call('recordingShares.purge', { shareId: share.id });
+    expect(a.requireSession().db.all('SELECT method FROM recording_share_outbox')).toHaveLength(1);
+    expect(await kept(a)).toEqual([]);
+  }, 60_000);
+
+  it('purge puis cycle : élément joué, rien présenté ; deuxième cycle : toujours rien', async () => {
+    const { a, share } = await twoStations();
+    await a.call('recordingShares.purge', { shareId: share.id });
+    await a.call('sync.syncNow');
+    await a.call('sync.syncNow');
+    expect(await kept(a)).toEqual([]);
+    expect(a.requireSession().db.all('SELECT method FROM recording_share_outbox')).toEqual([]);
+  }, 120_000);
+
+  it('ligne du partage disparue avant le cycle (copie hors portée retirée) : l’élément est retiré, jamais refusé à chaque cycle', async () => {
+    const { a, share } = await twoStations();
+    await a.call('recordingShares.purge', { shareId: share.id });
+    a.requireSession().db.run('DELETE FROM recording_shares WHERE id = ?', share.id);
+    await a.call('sync.syncNow');
+    await a.call('sync.syncNow');
+    expect(await kept(a)).toEqual([]);
+    expect(a.requireSession().db.all('SELECT method FROM recording_share_outbox')).toEqual([]);
+  }, 120_000);
+});
