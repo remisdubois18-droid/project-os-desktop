@@ -172,7 +172,7 @@ describe('état du point abandonné par le poste : temporaire retiré, départ c
     writeFileSync(join(s.pointDir, '.etat-abandonne-2.zip'), 'PK');
     authorities.push(new PointAuthority(s.p, s.pointDir));
     expect(temporaries(s.pointDir)).toEqual([]);
-    expect(pointTraces(errors)).toEqual(['[point] 2 temporaire(s) d’état initial abandonné(s) retiré(s) au démarrage (copies des données de l’équipe jamais servies).']);
+    expect(pointTraces(errors)).toEqual(['[point] 2 temporaires d’état initial abandonnés retirés au démarrage (copies des données de l’équipe jamais servies).']);
     // Rien à retirer : aucune trace.
     errors.mockClear();
     authorities.push(new PointAuthority(s.p, s.pointDir));

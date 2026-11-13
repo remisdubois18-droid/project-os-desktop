@@ -645,7 +645,7 @@ describe('T3a — partage d’une transcription par un éditeur qui a recordingS
     console.info(`(enregistrements) bilan B : « ${syncB.message} »`);
     // Tête : `403 no_write_access` (décision `items.create`), dépôt refusé, partage accepté sans contenu.
     expect(syncB.message).toMatch(/1 contenu partagé déposé au point/);
-    expect(syncB.message).not.toMatch(/dépôt(?:s|\(s\))? de contenu partagé refusé(?:s|\(s\))?/);
+    expect(syncB.message).not.toMatch(/dépôts? de contenu partagé refusés?/);
     expect(b.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.publish'")!.state).toBe('applied');
     expect((await authority.content(c(camille.id, 'Camille'), 'HEAD', pv.contentSha256!, projectId, null)).status).toBe(200);
     // Partage servi : A (Camille, lectrice du projet) reçoit sa copie et lit le texte.

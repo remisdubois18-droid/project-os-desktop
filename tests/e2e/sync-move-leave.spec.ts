@@ -177,7 +177,10 @@ test('point déménagé et sortie de ce poste, depuis l’écran', async () => {
   await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('items.update');
   // Le journal compte aussi les opérations « secret du poste » de la prise des comptes (invitations, prise du compte) : l'écriture
   // non envoyée de ce test y est exactement une, locale.
-  await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText(/\d+ écrites? localement/);
+  // Forme exacte du nombre lu au journal (singulier à 1, sinon pluriel), jamais l'une ou l'autre.
+  const locales = (await appelPont<{ counts: { local: number } }>(page, 'sync.journal', { limit: 1 })).counts.local;
+  expect(locales).toBeGreaterThan(0);
+  await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText(new RegExp(`(?<!\\d)${locales} ${locales > 1 ? 'écrites' : 'écrite'} localement`));
   const ecrites = (await appelPont<{ entries: { method: string; state: string }[] }>(page, 'sync.journal', { limit: 1000 })).entries.filter((e) => e.method === 'items.update');
   expect(ecrites.map((e) => e.state)).toEqual(['local']);
   // MC30-K-3 : motif juste pour une opération écrite pendant l'inscription puis gardée à la sortie.
