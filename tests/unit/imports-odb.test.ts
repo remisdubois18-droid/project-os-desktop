@@ -46,51 +46,51 @@ describe('ODB preinspection before starting Office', () => {
     expect(preflightOdb(renamed)).toBe('hsqldb');
   });
   it('rejects an external JDBC connection even when its host looks local', () => {
-    expect(() => preflightOdb(replaceXml('sdbc:embedded:hsqldb', 'jdbc:hsqldb:file:/tmp/linked'))).toThrow(/EXTERNAL_CONNECTION/);
+    expect(() => preflightOdb(replaceXml('sdbc:embedded:hsqldb', 'jdbc:hsqldb:file:/tmp/linked'))).toThrow(expect.objectContaining({ details: { reason: 'EXTERNAL_CONNECTION' } }));
   });
   it.each(['Basic/Standard/Module1.xml', 'Scripts/python/auto.py', 'basic/a'])('rejects executable content %s before engine creation', (path) => {
-    expect(() => preflightOdb(altered((_n, b) => b, [path, 'fictive executable witness']))).toThrow(/MACRO_CONTENT/);
+    expect(() => preflightOdb(altered((_n, b) => b, [path, 'fictive executable witness']))).toThrow(expect.objectContaining({ details: { reason: 'MACRO_CONTENT' } }));
   });
   it('rejects active events despite alternate XML namespace prefixes', () => {
     const event = '<active:event-listener xmlns:active="urn:oasis:names:tc:opendocument:xmlns:script:1.0"/>';
-    expect(() => preflightOdb(replaceXml('<office:scripts/>', event))).toThrow(/MACRO_CONTENT/);
+    expect(() => preflightOdb(replaceXml('<office:scripts/>', event))).toThrow(expect.objectContaining({ details: { reason: 'MACRO_CONTENT' } }));
   });
   it('rejects driver paths/options and authentication before connection', () => {
-    expect(() => preflightOdb(replaceXml('db:system-driver-settings=""', 'db:system-driver-settings="arbitrary-driver"'))).toThrow(/DRIVER_OPTIONS_UNSUPPORTED/);
-    expect(() => preflightOdb(replaceXml('db:is-password-required="false"', 'db:is-password-required="true"'))).toThrow(/DRIVER_OPTIONS_UNSUPPORTED/);
-    expect(() => preflightOdb(replaceXml('<db:data-source>', '<db:data-source><db:java-driver-class>unqualified.Driver</db:java-driver-class>'))).toThrow(/DRIVER_OPTIONS_UNSUPPORTED/);
-    expect(() => preflightOdb(replaceXml('<db:data-source>', '<db:data-source db:connection-resource="jdbc:arbitrary">'))).toThrow(/DRIVER_OPTIONS_UNSUPPORTED/);
-    expect(() => preflightOdb(altered((n, b) => n === 'settings.xml' ? Buffer.from('<c:config-item xmlns:c="urn:oasis:names:tc:opendocument:xmlns:config:1.0" c:name="JavaDriverClass">unqualified.Driver</c:config-item>') : b))).toThrow(/DRIVER_OPTIONS_UNSUPPORTED/);
+    expect(() => preflightOdb(replaceXml('db:system-driver-settings=""', 'db:system-driver-settings="arbitrary-driver"'))).toThrow(expect.objectContaining({ details: { reason: 'DRIVER_OPTIONS_UNSUPPORTED' } }));
+    expect(() => preflightOdb(replaceXml('db:is-password-required="false"', 'db:is-password-required="true"'))).toThrow(expect.objectContaining({ details: { reason: 'DRIVER_OPTIONS_UNSUPPORTED' } }));
+    expect(() => preflightOdb(replaceXml('<db:data-source>', '<db:data-source><db:java-driver-class>unqualified.Driver</db:java-driver-class>'))).toThrow(expect.objectContaining({ details: { reason: 'DRIVER_OPTIONS_UNSUPPORTED' } }));
+    expect(() => preflightOdb(replaceXml('<db:data-source>', '<db:data-source db:connection-resource="jdbc:arbitrary">'))).toThrow(expect.objectContaining({ details: { reason: 'DRIVER_OPTIONS_UNSUPPORTED' } }));
+    expect(() => preflightOdb(altered((n, b) => n === 'settings.xml' ? Buffer.from('<c:config-item xmlns:c="urn:oasis:names:tc:opendocument:xmlns:config:1.0" c:name="JavaDriverClass">unqualified.Driver</c:config-item>') : b))).toThrow(expect.objectContaining({ details: { reason: 'DRIVER_OPTIONS_UNSUPPORTED' } }));
   });
   it('rejects DTD, malformed XML, missing engine payload and truncated archives', () => {
-    expect(() => preflightOdb(replaceXml('<office:document-content ', '<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><office:document-content '))).toThrow(/CORRUPT_SOURCE/);
-    expect(() => preflightOdb(replaceXml('</office:document-content>', ''))).toThrow(/CORRUPT_SOURCE/);
-    expect(() => preflightOdb(altered((n, b) => n === 'database/script' ? null : b))).toThrow(/CORRUPT_SOURCE/);
-    expect(() => preflightOdb(source.subarray(0, 100))).toThrow(/CORRUPT_SOURCE/);
+    expect(() => preflightOdb(replaceXml('<office:document-content ', '<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><office:document-content '))).toThrow(expect.objectContaining({ details: { reason: 'CORRUPT_SOURCE' } }));
+    expect(() => preflightOdb(replaceXml('</office:document-content>', ''))).toThrow(expect.objectContaining({ details: { reason: 'CORRUPT_SOURCE' } }));
+    expect(() => preflightOdb(altered((n, b) => n === 'database/script' ? null : b))).toThrow(expect.objectContaining({ details: { reason: 'CORRUPT_SOURCE' } }));
+    expect(() => preflightOdb(source.subarray(0, 100))).toThrow(expect.objectContaining({ details: { reason: 'CORRUPT_SOURCE' } }));
   });
   it.each(['../outside', '/absolute', 'database\\other'])('rejects ZIP path %s', (path) => {
-    expect(() => preflightOdb(altered((_n, b) => b, [path, 'fictive']))).toThrow(/CORRUPT_SOURCE/);
+    expect(() => preflightOdb(altered((_n, b) => b, [path, 'fictive']))).toThrow(expect.objectContaining({ details: { reason: 'CORRUPT_SOURCE' } }));
   });
   it('rejects duplicate ZIP members and symlink metadata', () => {
-    expect(() => preflightOdb(altered((_n, b) => b, ['mimetype', 'duplicate']))).toThrow(/CORRUPT_SOURCE/);
+    expect(() => preflightOdb(altered((_n, b) => b, ['mimetype', 'duplicate']))).toThrow(expect.objectContaining({ details: { reason: 'CORRUPT_SOURCE' } }));
     const linked = altered((_n, b) => b);
     const central = linked.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
     linked.writeUInt16LE((3 << 8) | 20, central + 4);
     linked.writeUInt32LE((0o120777 << 16) >>> 0, central + 38);
-    expect(() => preflightOdb(linked)).toThrow(/CORRUPT_SOURCE/);
+    expect(() => preflightOdb(linked)).toThrow(expect.objectContaining({ details: { reason: 'CORRUPT_SOURCE' } }));
   });
   it('bounds XML expansion and total source bytes', () => {
-    expect(() => preflightOdb(altered((n, b) => n === 'content.xml' ? Buffer.alloc(2 * 1024 * 1024 + 1, 65) : b))).toThrow(/LIMIT_EXCEEDED/);
-    expect(() => preflightOdb(new Uint8Array(10 * 1024 * 1024 + 1))).toThrow(/LIMIT_EXCEEDED/);
+    expect(() => preflightOdb(altered((n, b) => n === 'content.xml' ? Buffer.alloc(2 * 1024 * 1024 + 1, 65) : b))).toThrow(expect.objectContaining({ details: { reason: 'LIMIT_EXCEEDED' } }));
+    expect(() => preflightOdb(new Uint8Array(10 * 1024 * 1024 + 1))).toThrow(expect.objectContaining({ details: { reason: 'LIMIT_EXCEEDED' } }));
   });
 });
 
 describe('strict ODB envelope with common typed cells', () => {
   it.each(['2.7.4', '1.8', '1.8.0 arbitrary', '', '5.0.0'])('rejects synthetic unqualified HSQLDB version %s', (databaseVersion) => {
-    expect(() => parseOdbResult({ ...valid(), databaseVersion }, 'export-table')).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult({ ...valid(), databaseVersion }, 'export-table')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
   });
   it.each(['5.0.0', '4.1.0', '4.0', 'LI-V4.0.5', '4.0.5 trailing'])('rejects synthetic unqualified Firebird version %s', (databaseVersion) => {
-    expect(() => parseOdbResult({ ...valid(), engine: 'libreoffice-firebird', fileFormat: 'odb-firebird', databaseVersion }, 'export-table')).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult({ ...valid(), engine: 'libreoffice-firebird', fileFormat: 'odb-firebird', databaseVersion }, 'export-table')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
   });
   it('preserves NULL, empty text and spaces as three different values', () => {
     const value = parseOdbResult(valid(), 'export-table');
@@ -99,33 +99,33 @@ describe('strict ODB envelope with common typed cells', () => {
   it.each([
     ['engine', 'jackcess'], ['fileFormat', 'V2010'], ['libreOfficeVersion', '26.1.0'], ['engineVersion', '5.0.3'],
   ])('does not accept Access or an unqualified envelope %s', (key, value) => {
-    expect(() => parseOdbResult({ ...valid(), [key]: value }, 'export-table')).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult({ ...valid(), [key]: value }, 'export-table')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
   });
   it('rejects inconsistent nullability, physical cell kind, index and table selection', () => {
     const nullable = valid(); nullable.columns[0]!.nullable = false;
-    expect(() => parseOdbResult(nullable, 'export-table')).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult(nullable, 'export-table')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
     const wrongType = valid(); wrongType.columns[0]!.dataType = 'INTEGER';
-    expect(() => parseOdbResult(wrongType, 'export-table')).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult(wrongType, 'export-table')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
     const index = valid(); index.rows[0]!.index = 2;
-    expect(() => parseOdbResult(index, 'export-table')).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult(index, 'export-table')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
     const view = valid(); view.tables[0]!.kind = 'view';
-    expect(() => parseOdbResult(view, 'export-table')).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult(view, 'export-table')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
   });
   it('requires explicit markers for excluded or unsupported columns, never substitutes NULL', () => {
-    expect(() => parseOdbResult(valid(), 'export-table', [0])).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult(valid(), 'export-table', [0])).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
     const unsupported = valid(); unsupported.columns[0]!.dataType = 'SDBC_2004'; unsupported.columns[0]!.supported = false;
-    expect(() => parseOdbResult(unsupported, 'export-table')).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult(unsupported, 'export-table')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
     const excluded = { ...valid(), rows: [{ index: 0, cells: [{ kind: 'excluded', value: '' }] }] };
     expect(parseOdbResult(excluded, 'export-table', [0]).rows).toEqual(excluded.rows);
   });
   it('rejects rows/columns during table discovery', () => {
-    expect(() => parseOdbResult(valid(), 'tables')).toThrow(/PROTOCOL_INVALID/);
+    expect(() => parseOdbResult(valid(), 'tables')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
   });
 });
 
 describe('optional ODB capability', () => {
   it.each([['3.12.9\n', 'openjdk version "21.0.12.1"'], ['3.13.5\n', 'openjdk version "22.0.1"'], ['3.13.x', 'openjdk version "21.0.12.1"']])('rejects synthetic unknown/malformed interpreter versions', (python, java) => {
-    expect(() => validateOdbInterpreterVersions(python, java)).toThrow(/ENGINE_INCOMPLETE/);
+    expect(() => validateOdbInterpreterVersions(python, java)).toThrow(expect.objectContaining({ details: { reason: 'ENGINE_INCOMPLETE' } }));
   });
   it.each(['win32', 'darwin'] as const)('never activates %s even with a reader path present', async (platform) => {
     const reader = createOdbReader({ platform, architecture: 'x64', runtime: async () => { throw new Error('Must not inspect or start runtime'); } });

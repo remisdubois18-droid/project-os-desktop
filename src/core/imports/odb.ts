@@ -25,7 +25,7 @@ export type OdbResult = z.infer<typeof envelope>;
 export function qualifiedOdbDatabaseVersion(engine: 'hsqldb' | 'firebird', version: string): boolean {
   return engine === 'hsqldb' ? version === '1.8.0' : /^4\.0\.\d+$/.test(version);
 }
-const invalid = (): never => { throw new PosError('VALIDATION', 'Le lecteur ODB a fourni un résultat incohérent (PROTOCOL_INVALID). Rien n’est importé.'); };
+const invalid = (): never => { throw new PosError('VALIDATION', 'Le lecteur ODB a fourni un résultat incohérent. Rien n’est importé.', { reason: 'PROTOCOL_INVALID' }); };
 
 export function parseOdbResult(value: unknown, operation: 'tables' | 'export-table', excluded: readonly number[] = []): OdbResult {
   const parsed = envelope.safeParse(value);

@@ -172,16 +172,16 @@ describe.skipIf(!realOdbTests)('real ODB hostile and lossy corpus', () => {
   it.each(['macro', 'external'])('rejects the real active %s document before starting any runtime', async (name) => {
     let launched = false;
     const reader = createOdbReader({ platform: 'linux', architecture: 'x64', runtime: async () => { launched = true; throw new Error('Must not run'); } });
-    await expect(reader.read(readFileSync(`tests/fixtures/imports/odb/${name}.odb`), {})).rejects.toThrow(name === 'macro' ? /MACRO_CONTENT/ : /EXTERNAL_CONNECTION/);
+    await expect(reader.read(readFileSync(`tests/fixtures/imports/odb/${name}.odb`), {})).rejects.toMatchObject({ details: { reason: name === 'macro' ? 'MACRO_CONTENT' : 'EXTERNAL_CONNECTION' } });
     expect(launched).toBe(false);
   });
   it('refuses an actual Firebird external table before selecting any row', async () => {
-    await expect(readerForTest().read(readFileSync('tests/fixtures/imports/odb/linked-firebird.odb'), {})).rejects.toThrow(/EXTERNAL_TABLE/);
+    await expect(readerForTest().read(readFileSync('tests/fixtures/imports/odb/linked-firebird.odb'), {})).rejects.toMatchObject({ details: { reason: 'EXTERNAL_TABLE' } });
   }, 60_000);
   it('refuses an actual HSQLDB TEXT table in the engine catalog', async () => {
     const generated = await confinedWitness(productionLimits + "\nMODE='linked-hsqldb'\nENGINE='hsqldb'\n" + readFileSync('tests/fixtures/imports/odb/generate.py', 'utf8'));
     expect(generated.code, generated.stderr).toBe(0);
-    await expect(readerForTest().read(Buffer.from(generated.output.toString(), 'base64'), {})).rejects.toThrow(/EXTERNAL_TABLE/);
+    await expect(readerForTest().read(Buffer.from(generated.output.toString(), 'base64'), {})).rejects.toMatchObject({ details: { reason: 'EXTERNAL_TABLE' } });
   }, 60_000);
   it.each(['hsqldb', 'firebird'])('%s exposes unsupported/precision losses before mapping, with explicit exclusions', async (engine) => {
     const generated = await confinedWitness(productionLimits + `\nMODE='types'\nENGINE='${engine}'\n` + readFileSync('tests/fixtures/imports/odb/generate.py', 'utf8'));
@@ -205,7 +205,7 @@ describe.skipIf(!realOdbTests)('real ODB hostile and lossy corpus', () => {
     const excluded = await readerForTest().read(content, { sheet: 'TYPES', mapping });
     expect(excluded.result.rows[0]!.cells[1]).toEqual({ kind: 'text', value: 'Fictive échantillon' });
     expect(excluded.result.rows[0]!.cells.every((cell, i) => i === 1 || cell?.kind === 'excluded')).toBe(true);
-    await expect(readerForTest().read(content, { sheet: 'UNSELECTABLE_VIEW' })).rejects.toThrow(/EXTERNAL_TABLE/);
+    await expect(readerForTest().read(content, { sheet: 'UNSELECTABLE_VIEW' })).rejects.toMatchObject({ details: { reason: 'EXTERNAL_TABLE' } });
   }, 60_000);
 });
 
