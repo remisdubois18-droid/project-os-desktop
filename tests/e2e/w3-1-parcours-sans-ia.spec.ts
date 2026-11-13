@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { isoToday, launch, passerEnEquipe, sandbox, shot } from './app';
 import { appelPont as appel } from './helpers/compte-equipe';
-import { controlerEcran, fenetre } from './helpers/w3-1-ecran';
+import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './helpers/w3-1-ecran';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);
@@ -60,6 +60,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await dialog().getByLabel('Responsable', { exact: true }).fill('Alex');
   await dialog().getByLabel('Échéance').fill(today);
   await controlerEcran(page, 'Fenêtre de création d’une action');
+  await fenetreOuverteVisible(page, 'Fenêtre de création d’une action');
   await dialog().getByRole('button', { name: 'Créer' }).click();
   await expect(dialog()).toBeHidden();
   await controlerEcran(page, 'Liste des actions');
@@ -103,6 +104,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.check-ko').first()).toContainText('Au moins un livrable du cadrage est validé.');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await controlerEcran(page, 'Décision du jalon');
+  await fenetreOuverteVisible(page, 'Décision du jalon');
   await dialog().getByRole('radio', { name: 'Refusé' }).check();
   // Un refus sans motif : le bouton reste inactif ; l'écran dit pourquoi.
   await expect(dialog().getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
@@ -220,6 +222,24 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await onglet('Documents').click();
   await expect(page.locator('.documents-row')).toHaveCount(1);
 
+  // Balayage des onglets du projet et des rubriques du menu, à 1366 × 768 : mots, débordement, focus visible.
+  for (const nom of ['Tableau de bord', 'Livrables', 'Changements', 'Références', 'Dépendances', 'Registre des réunions', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Communications']) {
+    await onglet(nom).click();
+    await expect(onglet(nom)).toHaveAttribute('aria-selected', 'true');
+    await controlerEcran(page, `Onglet « ${nom} »`);
+  }
+  await onglet('Tableau de bord').focus();
+  await page.keyboard.press('Tab');
+  await focusVisible(page, 'Onglets du projet');
+  for (const rubrique of ['Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration', 'Portefeuille', 'Formats pris en charge', 'Mes jours de travail', 'Aide']) {
+    await nav().getByRole('button', { name: rubrique, exact: true }).click();
+    await expect(page.getByRole('heading', { name: rubrique, level: 1 }).or(page.getByRole('heading', { name: rubrique }).first())).toBeVisible();
+    // « Méthodes » est l'écran des auteurs de méthodes (audité par AUD-1) : sa colonne « Clé » montre la clé de la méthode.
+    await controlerEcran(page, `Rubrique « ${rubrique} »`, { tolere: rubrique === 'Méthodes' ? [/builtin\./] : [] });
+  }
+  await nav().getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Déploiement messagerie' }).first().click();
+
   // 8. Jalon passé par exception justifiée (une action reste ouverte), puis jalon de clôture validé.
   await onglet('Étapes et jalons').click();
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
@@ -313,5 +333,82 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.closure-panel').getByRole('button', { name: 'Rouvrir le projet…' })).toHaveCount(0);
   await controlerEcran(page, 'Fiche du projet archivé en lecture');
   await shot(page, 'w3-1-16-lecture-archive');
+  await app.close();
+});
+
+test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français et utiles', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await fenetre(app);
+  const dialog = () => page.getByRole('dialog');
+  await page.getByLabel('Nom de l’espace').fill('Erreurs');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Erreurs'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Erreurs');
+  await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  // Nom vide ou blanc : le bouton reste inactif ; le nom est signalé obligatoire.
+  const creer = page.getByRole('button', { name: 'Créer le projet' });
+  await expect(creer).toBeDisabled();
+  await expect(page.getByLabel('Nom du projet')).toHaveAttribute('required', '');
+  await page.getByLabel('Nom du projet').fill('   ');
+  await expect(creer).toBeDisabled();
+  await page.getByLabel('Nom du projet').fill('Projet d’essai');
+  await page.getByRole('button', { name: 'Paramètres avancés' }).click();
+  await page.getByLabel('Code du projet').fill('ES');
+  await creer.click();
+  await expect(page.getByRole('heading', { name: /Projet d’essai/ })).toBeVisible();
+  // Action : échéance avant le début → refus dit en français, la fenêtre reste ouverte avec la saisie.
+  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await dialog().getByLabel('Titre').fill('Essai');
+  await dialog().getByLabel('Début').fill('2026-12-10');
+  await dialog().getByLabel('Échéance').fill('2026-12-01');
+  await dialog().getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog().getByText('L’échéance ne peut pas précéder la date de début.').first()).toBeVisible();
+  await expect(dialog().getByLabel('Titre')).toHaveValue('Essai');
+  await controlerEcran(page, 'Refus d’une échéance avant le début');
+  // Échap sur une saisie non enregistrée : la question « Quitter sans enregistrer ? » protège la saisie.
+  await page.keyboard.press('Escape');
+  const quitter = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+  await expect(quitter).toBeVisible();
+  await expect(quitter).toContainText('Des modifications ne sont pas enregistrées.');
+  await page.keyboard.press('Escape');
+  await expect(quitter).toBeHidden();
+  await expect(dialog().getByLabel('Titre')).toHaveValue('Essai');
+  await dialog().getByRole('button', { name: 'Annuler' }).click();
+  await quitter.getByRole('button', { name: /Quitter|Abandonner|Oui/ }).click();
+  await expect(dialog()).toBeHidden();
+  // Code de projet déjà pris.
+  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Second projet');
+  await page.getByRole('button', { name: 'Paramètres avancés' }).click();
+  await page.getByLabel('Code du projet').fill('ES');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText('Le code projet « ES » est déjà utilisé.').first()).toBeVisible();
+  await controlerEcran(page, 'Refus d’un code de projet déjà pris');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click();
+  // Réunion sans objet ; recherche d'une seule lettre.
+  await page.getByRole('button', { name: 'Projet d’essai' }).first().click();
+  await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await dialog().getByLabel('Objet').fill('');
+  await expect(dialog().getByRole('button', { name: 'Planifier' })).toBeDisabled();
+  await dialog().getByRole('button', { name: 'Annuler' }).click();
+  await expect(dialog()).toBeHidden();
+  const titre = 'Chercher dans les projets, les cartes et les réunions';
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Rechercher', exact: true }).click();
+  const recherche = page.getByRole('dialog', { name: titre });
+  await recherche.getByRole('combobox', { name: titre }).fill('e');
+  await expect(recherche).toContainText('Tapez au moins deux lettres.');
+  await recherche.getByRole('combobox', { name: titre }).fill('zzzzqqqq');
+  await expect(recherche.getByRole('status')).toContainText(/Aucun résultat|Rien/);
+  await controlerEcran(page, 'Recherche sans résultat');
   await app.close();
 });
