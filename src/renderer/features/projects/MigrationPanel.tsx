@@ -75,18 +75,40 @@ interface Target {
 
 /** Ce qui empêche (encore) de migrer : calculé avant toute écriture, donc pas un échec (W4-5, demande W3-2-D2). */
 export function MigrationBlocking({ blocking }: { blocking: string[] }) {
-  if (blocking.length === 0) return null;
+  // Éléments à trancher : situation normale d’une première ouverture, dite comme une information.
+  const aFaire = blocking.filter((b) => A_TRANCHER.test(b));
+  const impossibles = blocking.filter((b) => !A_TRANCHER.test(b));
+  const liste = (lignes: string[]) => (
+    <ul className="reasons">
+      {lignes.map((b, i) => (
+        <li key={i}>{b}</li>
+      ))}
+    </ul>
+  );
   return (
     <>
-      <ErrorBanner error={{ message: 'Migration impossible en l’état :' }} />
-      <ul className="reasons">
-        {blocking.map((b, i) => (
-          <li key={i}>{b}</li>
-        ))}
-      </ul>
+      {impossibles.length > 0 && (
+        <>
+          <p className="banner banner-warning" role="note">
+            <strong>Migration impossible en l’état :</strong>
+          </p>
+          {liste(impossibles)}
+        </>
+      )}
+      {aFaire.length > 0 && (
+        <>
+          <p className="banner banner-info" role="note">
+            <strong>Avant de migrer, il reste à faire :</strong>
+          </p>
+          {liste(aFaire)}
+        </>
+      )}
     </>
   );
 }
+
+/** Raison « à trancher » du plan (`src/core/domain/migration.ts`) : des éléments restés derrière, pas une impossibilité. */
+const A_TRANCHER = /à trancher avant de changer de version/;
 
 function MigrationDialog({ project, target, targetInUse, onClose }: { project: Project; target: Target; targetInUse: boolean; onClose: () => void }) {
   const toast = useToast();
