@@ -15,6 +15,7 @@ import { Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../.
 import { callIfAllowed } from '../../components/permissions';
 import type { ProjectContext } from '../types';
 import { AnswerView } from './AnswerView';
+import { plural } from '../../components/text';
 
 export const PROJECT_WHOLE_TEXT = 'L’assistant Projet demande la lecture du projet entier.';
 export const PICK_ACCOUNT_TEXT = 'Choisissez votre compte pour utiliser l’assistant.';
@@ -82,7 +83,7 @@ export function PreviewView({ preview }: { preview: AskPreview }) {
           <ul className="small">
             {preview.notSent.map((n) => (
               <li key={`${n.label}-${n.reason}`} data-not-sent={n.reason}>
-                {n.reason === 'unreadable' ? `${n.label} — non lisible en entier : rien n’en est envoyé` : `${n.label} — ${n.count} élément(s) lisible(s) au-delà de la limite de taille`}
+                {n.reason === 'unreadable' ? `${n.label} — non lisible en entier : rien n’en est envoyé` : `${n.label} — ${plural(n.count, 'élément lisible', 'éléments lisibles')} au-delà de la limite de taille`}
               </li>
             ))}
           </ul>

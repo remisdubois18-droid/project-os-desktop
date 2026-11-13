@@ -493,7 +493,13 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
   } catch (e) {
     throw explain(e, 'La sauvegarde n’a pas pu être créée', { destination });
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    // Retrait refusé (antivirus, fichier retenu) : la sauvegarde publiée n'est pas déclarée échouée ; le reste est retiré au
+    // prochain passage (`cleanStaleTemps`, préfixe des dossiers de travail).
+    try {
+      rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      /* dossier de travail laissé en place */
+    }
   }
 }
 
@@ -793,7 +799,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     migrationsToApply = compat.pending;
     checks.push(
       compat.pending.length > 0
-        ? `Compatible : ${compat.pending.length} mise(s) à jour de structure seront appliquées à l’ouverture.`
+        ? `Compatible : ${compat.pending.length > 1 ? `${compat.pending.length} mises à jour de structure seront appliquées` : '1 mise à jour de structure sera appliquée'} à l’ouverture.`
         : 'Compatible avec cette version du logiciel.',
     );
     // Objets de schéma (CH-80, constat D-2) : catalogue dérivé des migrations déclarées appliquées —
@@ -826,7 +832,11 @@ export async function inspectArchive(
   } catch (e) {
     throw explain(e, 'La vérification n’a pas pu être menée', { path });
   } finally {
-    rmSync(work, { recursive: true, force: true });
+    try {
+      rmSync(work, { recursive: true, force: true });
+    } catch {
+      /* retrait refusé (antivirus, fichier retenu) : repris au prochain passage par `cleanStaleTemps`, jamais substitué au résultat */
+    }
   }
 }
 

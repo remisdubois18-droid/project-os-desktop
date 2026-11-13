@@ -104,7 +104,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
     findings.push({
       severity: 'info',
       code: 'reinstall_uninstalled',
-      message: `Cette extension avait été désinstallée : elle sera de nouveau active${n > 0 ? ` et ses ${n} contribution(s) mise(s) hors service par sa désactivation seront remises en service` : ''}.`,
+      message: `Cette extension avait été désinstallée : elle sera de nouveau active${n > 0 ? ` et ${n > 1 ? `ses ${n} contributions mises` : 'sa contribution mise'} hors service par sa désactivation ${n > 1 ? 'seront remises' : 'sera remise'} en service` : ''}.`,
     });
   }
   if (input.installed?.state === 'disabled') {
@@ -139,7 +139,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
         findings.push({
           severity: 'info',
           code: 'element_pack_templates',
-          message: `Pack « ${p.pack.name} » : ${p.pack.counts.templates} modèle(s) référencé(s) par empreinte ; ils se rattachent dans la bibliothèque des packs (les modèles eux-mêmes ne sont pas dans le pack).`,
+          message: `Pack « ${p.pack.name} » : ${plural(p.pack.counts.templates, 'modèle référencé', 'modèles référencés')} par empreinte ; ${p.pack.counts.templates > 1 ? 'ils se rattachent' : 'il se rattache'} dans la bibliothèque des packs (les modèles eux-mêmes ne sont pas dans le pack).`,
           contributionId: c.id,
         });
       }
@@ -148,7 +148,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
         ...base,
         pack,
         action: 'add',
-        message: `Pack d’éléments « ${p.pack.name} » ${p.pack.version} ajouté à la bibliothèque des packs (${plural(p.pack.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, ${p.pack.counts.forms} formulaire(s)) ; il reste dans la bibliothèque des packs si l’extension est désactivée ou désinstallée.`,
+        message: `Pack d’éléments « ${p.pack.name} » ${p.pack.version} ajouté à la bibliothèque des packs (${plural(p.pack.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, ${plural(p.pack.counts.forms, 'formulaire', 'formulaires')}) ; il reste dans la bibliothèque des packs si l’extension est désactivée ou désinstallée.`,
       };
     }
     if (c.kind === 'method') {
@@ -166,7 +166,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
         findings.push({ severity: sf.severity, code: 'method_simulation', message: `Méthode « ${p.name} » ${p.version} : ${sf.message}`, contributionId: c.id });
       }
       if (p.issues.length > 0) {
-        const message = `La méthode « ${p.name} » contient ${p.issues.length} erreur(s) de validation : elle ne peut pas être installée.`;
+        const message = `La méthode « ${p.name} » contient ${plural(p.issues.length, 'erreur', 'erreurs')} de validation : elle ne peut pas être installée.`;
         findings.push({ severity: 'blocking', code: 'method_invalid', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
         return { ...base, method, action: 'refused', message };
       }
@@ -180,7 +180,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
         findings.push({
           severity: 'warning',
           code: 'method_key_used',
-          message: `Contribution « ${c.id} » : la clé « ${p.key} » est déjà utilisée dans l’espace par une méthode qui n’est pas issue de cette extension (version(s) ${others
+          message: `Contribution « ${c.id} » : la clé « ${p.key} » est déjà utilisée dans l’espace par une méthode qui n’est pas issue de cette extension (${others.length > 1 ? 'versions' : 'version'} ${others
             .map((v) => v.version)
             .join(', ')}) : la version ${p.version} s’ajoutera à cette méthode et pourra être proposée comme cible de migration de ses projets.`,
           contributionId: c.id,
@@ -216,7 +216,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       findings.push({
         severity: 'warning',
         code: 'template_unreadable',
-        message: `Modèle « ${c.name} » : partie(s) illisible(s), non analysée(s) — ${plain.map((u) => `${u.part} (${u.reason})`).join(' ; ')} ; elles ne portent pas de métadonnées identifiantes.`,
+        message: `Modèle « ${c.name} » : ${plain.length > 1 ? 'parties illisibles, non analysées' : 'partie illisible, non analysée'} — ${plain.map((u) => `${u.part} (${u.reason})`).join(' ; ')} ; ${plain.length > 1 ? 'elles ne portent' : 'elle ne porte'} pas de métadonnées identifiantes.`,
         contributionId: c.id,
       });
     }
@@ -249,7 +249,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       ...base,
       template,
       action: 'add',
-      message: `Modèle « ${c.name} » ajouté à la bibliothèque générique de l’espace (sans association, ${f.inspection.slots} emplacement(s))${stripped}. Relisez son contenu visible (texte, noms, logos, images) : il est copié tel quel.`,
+      message: `Modèle « ${c.name} » ajouté à la bibliothèque générique de l’espace (sans association, ${plural(f.inspection.slots, 'emplacement', 'emplacements')})${stripped}. Relisez son contenu visible (texte, noms, logos, images) : il est copié tel quel.`,
     };
   });
   return { mode, contributions, findings };

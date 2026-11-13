@@ -70,7 +70,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
       wide
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={busy} onClick={onClose}>Annuler</Button>
           <Button variant="primary" type="submit" form="extension-create-form" disabled={busy || nothing || !id.trim() || !name.trim() || !target.trim()}>
             Créer le fichier
           </Button>

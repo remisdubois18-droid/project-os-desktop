@@ -143,7 +143,7 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await nav(page, 'Extensions');
   const row = page.locator('tbody tr', { hasText: 'Suivi léger (exemple)' });
   await expect(row).toContainText('Désinstallée');
-  await expect(row).toContainText('1 méthode(s), 1 modèle(s)');
+  await expect(row).toContainText('1 méthode, 1 modèle');
   await nav(page, 'Projets');
   await page.getByRole('button', { name: /Projet étendu/ }).first().click();
   await expect(page.getByText('Suivi léger · v1.0.0')).toBeVisible();

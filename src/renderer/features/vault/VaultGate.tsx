@@ -12,12 +12,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { call, onAppEvent, onVaultUnlockRequest, toApiError } from '../../api/client';
 import { Button, FormField, Modal } from '../../components/ui';
-import { refreshVaultStatus, useVaultStatus, vaultMutate } from './vault-state';
+import { chainUnlock, refreshVaultStatus, useVaultStatus, vaultMutate, type PendingUnlock } from './vault-state';
 import { VaultPanel } from './VaultPanel';
 
-interface PendingUnlock {
-  resolve: (ok: boolean) => void;
-}
 
 export function VaultGate() {
   const { status, loading } = useVaultStatus();
@@ -42,9 +39,14 @@ export function VaultGate() {
     onVaultUnlockRequest(
       () =>
         new Promise<boolean>((resolve) => {
-          setFailure(null);
-          setPassword('');
-          setPending({ resolve });
+          // Une fenêtre déjà ouverte est rejointe (les deux appels attendent le même mot de passe), jamais remplacée.
+          if (pendingRef.current === null) {
+            setFailure(null);
+            setPassword('');
+          }
+          const next = chainUnlock(pendingRef.current, resolve);
+          pendingRef.current = next;
+          setPending(next);
         }),
     );
     return () => {
@@ -54,6 +56,7 @@ export function VaultGate() {
   }, []);
 
   const finishUnlock = (ok: boolean) => {
+    pendingRef.current = null;
     setPending((p) => {
       p?.resolve(ok);
       return null;

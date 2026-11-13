@@ -146,7 +146,7 @@ describe('providers.runs : avertissements qui citent une action (défaut majeur 
     const cachee = await app.call('proposals.create', { projectId: alpha.id, sourceKind: 'manual', targetTypeKey: 'decision', payload: { title: 'Décision SECRET-MIX' } });
     const homonyme = await app.call('proposals.create', { projectId: alpha.id, sourceKind: 'manual', targetTypeKey: 'decision', payload: { title: 'Action homonyme' } });
     const lueHomonyme = await app.call('proposals.create', { projectId: alpha.id, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Action homonyme' } });
-    const fixed = ['Texte envoyé en 2 parties (20 000 caractères au plus chacune).', 'Action 5 sur 5 retenue(s) de la réponse : proposition refusée pour le compte « Admin » (FORBIDDEN) ; titre et détail montrés à l’envoi seulement, non conservés.'];
+    const fixed = ['Texte envoyé en 2 parties (20 000 caractères au plus chacune).', 'Action 5 sur 5 retenues de la réponse : proposition refusée pour le compte « Admin » (FORBIDDEN) ; titre et détail montrés à l’envoi seulement, non conservés.'];
     const run: AssistantRun = {
       id: 'run-1',
       configId: 'c',

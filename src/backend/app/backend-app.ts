@@ -455,9 +455,11 @@ export class BackendApp {
   private detach(): void {
     this.unsubscribeSession?.();
     this.unsubscribeSession = null;
-    if (this.session) this.contentStores.delete(this.session);
-    this.session?.close();
+    const session = this.session;
+    if (session) this.contentStores.delete(session);
+    // Une fermeture qui échoue (base ou verrou) ne laisse pas une session fermée mais encore attachée.
     this.session = null;
+    session?.close();
   }
 
   private refuseWhileOpening(): void {
@@ -639,9 +641,12 @@ export class BackendApp {
    */
   dispose(): void {
     this.opening?.controller.abort();
-    this.detach();
-    // CH-87 : le mot de passe du coffre applicatif ne survit pas à l'arrêt (verrouillage).
-    this.vault?.dispose();
+    try {
+      this.detach();
+    } finally {
+      // CH-87 : le mot de passe du coffre applicatif ne survit pas à l'arrêt (verrouillage).
+      this.vault?.dispose();
+    }
   }
 
   /**

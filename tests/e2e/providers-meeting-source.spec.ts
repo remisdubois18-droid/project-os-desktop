@@ -61,7 +61,7 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(NOTES);
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     await page.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
-    await expect(page.getByRole('status').filter({ hasText: '2 proposition(s) à valider.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: '2 propositions à valider.' })).toBeVisible();
     await page.locator('[data-proposal="Envoyer le compte rendu aux participants"]').getByRole('button', { name: 'Valider' }).click();
     await expect(page.locator('[data-proposal="Envoyer le compte rendu aux participants"]')).toHaveCount(0);
     await shot(page, 'm08-assistant-reunion-source');

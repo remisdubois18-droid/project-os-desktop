@@ -653,7 +653,7 @@ describe('avertissement au moment des écritures (décision R-36 du propriétair
       networkOrigins: [],
     });
     const ev = app.currentSession!.db.get<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.run_completed' ORDER BY rowid DESC")!;
-    expect(JSON.parse(ev.data)).toMatchObject({ appliedWrites: 2, summary: expect.stringContaining('2 écriture(s) appliquée(s) sans confirmation') });
+    expect(JSON.parse(ev.data)).toMatchObject({ appliedWrites: 2, summary: expect.stringContaining('2 écritures appliquées sans confirmation') });
     // Exécution qui ne fait que proposer (hors politique) : aucun compte rendu.
     host.program = async (ctx) => ({ c: await ctx.call('proposals.create', { projectId: p2, targetTypeKey: 'action', title: 'Hors politique' }) });
     await app.call('extensions.grant', { id: ID, grant: { permission: 'data.write', scope: proj(p2) } });
@@ -705,7 +705,7 @@ describe('avertissement au moment des écritures (décision R-36 du propriétair
       networkOrigins: [],
     });
     const ev = app.currentSession!.db.get<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.run_completed' ORDER BY rowid DESC")!;
-    expect(JSON.parse(ev.data)).toMatchObject({ trigger: 'schedule', appliedWrites: 2, summary: expect.stringMatching(/^Exécution planifiée .*2 écriture\(s\) appliquée\(s\) sans confirmation/) });
+    expect(JSON.parse(ev.data)).toMatchObject({ trigger: 'schedule', appliedWrites: 2, summary: expect.stringMatching(/^Exécution planifiée .*2 écritures appliquées sans confirmation/) });
   });
 
   it('E4 (LN5-2, réaligné CH-86) : accord réseau posé puis retiré — rien d’appliqué tant qu’il est en vigueur', async () => {

@@ -16,6 +16,7 @@ import { PolicyPanel } from './PolicyPanel';
 import { KIND_LABELS, METHOD_STATUS_LABELS, STATE_LABELS, STATE_TONES, capabilitiesText, signatureText } from './labels';
 import { useCodePlatformGate } from './code-platform';
 import './extensions.css';
+import { plural } from '../../components/text';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => ['extension', 'method', 'document_template'].includes(x.entityKind));
 
@@ -52,7 +53,7 @@ function ReasonDialog({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={busy} onClick={onClose}>Annuler</Button>
           <Button
             variant="danger"
             disabled={busy || (required && !reason.trim())}
@@ -179,7 +180,7 @@ export function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: ()
                   <strong>{c.method ? `${c.name} ${c.method.version}` : c.pack ? `${c.name} ${c.pack.version}` : (c.template?.name ?? c.name)}</strong>
                   {c.method && (
                     <div className="small muted">
-                      Clé <code>{c.method.key}</code> · {c.method.projectCount} projet(s)
+                      Clé <code>{c.method.key}</code> · {plural(c.method.projectCount, 'projet', 'projets')}
                     </div>
                   )}
                 </td>

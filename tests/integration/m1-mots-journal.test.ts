@@ -43,7 +43,7 @@ describe('événement d’un assistant : le mot « élément » à la place d’
     const events = await app.call('history.list', { projectId, limit: 1000 });
     const run = events.find((e) => (e.data as { ref?: string } | null)?.ref === 'Assistant')!;
     const summary = String((run.data as { summary: string }).summary);
-    const avant = `Assistant « ${preview.assistant.label} » (${c.label}, ${preview.config.destination}) : ${r.proposals.length} proposition(s) à valider — aucun objet créé`;
+    const avant = `Assistant « ${preview.assistant.label} » (${c.label}, ${preview.config.destination}) : ${r.proposals.length} ${r.proposals.length > 1 ? 'propositions' : 'proposition'} à valider — aucun objet créé`;
     expect(summary).toBe(avant.replace('aucun objet créé', 'aucun élément créé'));
     expect(summary).not.toMatch(/\bobjets?\b/i);
     expect(summary).not.toContain('Alice');
