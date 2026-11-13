@@ -52,6 +52,21 @@ export function TemplateRefs({ resolutions }: { resolutions: TemplateRefResoluti
   );
 }
 
+/** Case « Statuts … » du choix des éléments d’un pack. */
+export function PackWorkflowChoice({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
+  return (
+    <label className="checkbox">
+      <input type="checkbox" checked={checked} onChange={onChange} />
+      Statuts {label}
+    </label>
+  );
+}
+
+/** Ligne « Statuts : … » du détail d’un pack. */
+export function PackWorkflowsLine({ labels }: { labels: string[] }) {
+  return <li>Statuts : {labels.join(', ') || 'aucun'}</li>;
+}
+
 function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () => void }) {
   const toast = useToast();
   const methods = useQuery(() => call('methods.list', { includeDrafts: true }), []);
@@ -148,10 +163,7 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
               <legend>Statuts</legend>
               {def.workflows.length === 0 && <p className="muted small">Aucun jeu de statuts.</p>}
               {def.workflows.map((w) => (
-                <label key={w.key} className="checkbox">
-                  <input type="checkbox" checked={workflows.includes(w.key)} onChange={() => toggle(workflows, setWorkflows, w.key)} />
-                  Statuts {w.label}
-                </label>
+                <PackWorkflowChoice key={w.key} label={w.label} checked={workflows.includes(w.key)} onChange={() => toggle(workflows, setWorkflows, w.key)} />
               ))}
             </fieldset>
             <fieldset>
@@ -344,7 +356,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
           </p>
           {p.description && <p>{p.description}</p>}
           <ul className="small">
-            <li>Statuts : {p.content.workflows.map((w) => w.workflow.label).join(', ') || 'aucun'}</li>
+            <PackWorkflowsLine labels={p.content.workflows.map((w) => w.workflow.label)} />
             <li>Formulaires : {p.content.forms.map((f) => f.label).join(', ') || 'aucun'}</li>
             <li>Modèles référencés : {p.content.templates.map((t) => t.name).join(', ') || 'aucun'} (références seulement, aucun fichier)</li>
           </ul>
