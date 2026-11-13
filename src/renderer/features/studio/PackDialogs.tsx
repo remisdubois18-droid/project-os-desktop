@@ -16,6 +16,7 @@ import { importRoute } from '../../../core/studio/pack-import';
 import { ChangesView, type ChangesState } from './ChangesView';
 import { FindingsList } from './SimulationPanel';
 import { ORIGIN_LABELS, STATUS_LABELS } from './labels';
+import { statutsSansPrefixe } from './mots-methodes';
 
 const FILTERS = [{ name: 'Pack de méthode Project OS', extensions: ['json'] }];
 
@@ -152,7 +153,7 @@ function Preview({ preview }: { preview: PackPreview }) {
       {preview.appliesTo && <p className="small">À quels projets : {preview.appliesTo}</p>}
       <ul className="small">
         <li>Types d’éléments : {preview.summary.objectTypes.join(', ') || 'aucun'}</li>
-        <li>Statuts : {preview.summary.workflows.map((w) => w.replace(/^Statuts : /, '')).join(', ') || 'aucun'}</li>
+        <li>Statuts : {preview.summary.workflows.map((w) => statutsSansPrefixe(w)).join(', ') || 'aucun'}</li>
         <li>Vues : {preview.summary.views.join(', ') || 'aucune'}</li>
         <li>Étapes : {preview.summary.phases.join(' → ') || 'aucune'}</li>
       </ul>

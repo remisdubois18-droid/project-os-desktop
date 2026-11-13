@@ -12,6 +12,7 @@ import { uniqueKey } from '../../../core/studio/editing';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { statutsSansPrefixe } from '../studio/mots-methodes';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 
@@ -57,14 +58,14 @@ export function PackWorkflowChoice({ label, checked, onChange }: { label: string
   return (
     <label className="checkbox">
       <input type="checkbox" checked={checked} onChange={onChange} />
-      Statuts {label}
+      Statuts {statutsSansPrefixe(label)}
     </label>
   );
 }
 
 /** Ligne « Statuts : … » du détail d’un pack. */
 export function PackWorkflowsLine({ labels }: { labels: string[] }) {
-  return <li>Statuts : {labels.join(', ') || 'aucun'}</li>;
+  return <li>Statuts : {labels.map(statutsSansPrefixe).join(', ') || 'aucun'}</li>;
 }
 
 function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () => void }) {
