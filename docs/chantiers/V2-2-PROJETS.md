@@ -36,3 +36,10 @@
 ## Limites
 
 - Rien n’a été vu par une personne, rien essayé sous Windows ; tout est exécuté sous Linux (conteneur).
+
+## Vérification finale (Linux, conteneur ; `npm run typecheck` à 0)
+
+- **`npx vitest run`** : 1 469 fichiers (6 en échec, 1 460 réussis, 3 ignorés) ; 15 742 tests : **19 échecs**, 15 575 réussis, 147 ignorés, 1 échec attendu. Les 19 échecs sont tous des échecs connus du conteneur : `documents-one` (4), `formats-pieces` (1 d’intégration, 1 unitaire), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2). Aucun autre.
+- **`node scripts/build.mjs`** : terminé.
+- **e2e** : aucun fichier `tests/e2e/*.spec.ts` ne cite un texte changé (recherche des formes exactes). Fumée seulement : `sm09-frise-etapes` et `phase-roles` : 12 réussis. Pas d’e2e complet.
+- Rien n’a été vu par une personne ; rien essayé sous Windows.
