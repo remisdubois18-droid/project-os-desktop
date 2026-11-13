@@ -17,4 +17,13 @@ describe('AUD-5 : mergeModels bornée', () => {
       expect((m.label ?? '').length).toBeLessThanOrEqual(200);
     }
   });
+  it('V2-5 : le modèle mesuré survit à la borne de 500, qu’il soit lu en fin de liste ou inédit (absent de la liste lue)', () => {
+    const listed = Array.from({ length: 600 }, (_, i) => ({ id: `modele-${String(i).padStart(4, '0')}`, label: null, capabilities: {} }));
+    const lastListed = mergeModels([], listed, 'modele-0599');
+    expect(lastListed.length).toBeLessThanOrEqual(500);
+    expect(lastListed.find((m) => m.id === 'modele-0599')?.capabilities?.text?.source).toBe('measured');
+    const unseen = mergeModels([], listed, 'modele-inedit');
+    expect(unseen.length).toBeLessThanOrEqual(500);
+    expect(unseen.find((m) => m.id === 'modele-inedit')?.capabilities?.text?.source).toBe('measured');
+  });
 });

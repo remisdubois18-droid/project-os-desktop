@@ -66,7 +66,7 @@ import { computeSharedWorkload } from '../../../core/portfolio';
 import { reducePlanningDays } from '../../../core/domain/workday-spans';
 import type { PlanningDays } from '../../../core/contracts/api/planning';
 import { readCalendars } from '../workcal/read';
-import { normalizeLabel } from '../../../core/domain/text';
+import { normalizeLabel, plural } from '../../../core/domain/text';
 import { countStatuses } from '../../../core/imports/plan';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { checkCoverage, INCOMPLETE_CHECK, isItemCheckDetail, partialCheckDetail } from '../../../core/domain/phases';
@@ -150,7 +150,7 @@ export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_P
 const systemRoleLocked = () => new PosError('FORBIDDEN', 'Ce rôle est un rôle système du partage de projet : il ne se modifie ni ne se supprime.');
 
 export const LIMIT_NOTICE =
-  'Contrôle local : il guide chaque membre et trace les refus, mais il ne protège pas contre une personne qui accède directement aux fichiers de l’espace. Un compte peut être protégé par un code local, conservé comme empreinte dans le coffre du poste (jamais dans l’espace) : choisir ce compte exige alors le code. La protection reste marquée sur ce poste même si le coffre est remplacé ou vidé ; sur un poste d’équipe, un compte sans code ne se prend qu’avec une invitation (sauf dérogation du poste, tracée). Une clé de récupération, si elle a été créée, permet de reprendre un compte administrateur de ce poste ; elle n’est conservée que sous forme d’empreinte. Avec un point de synchronisation, chaque opération envoyée est revalidée par le point pour le compte de son jeton (jeton par compte) ; sans point, le contrôle reste local.';
+  'Contrôle local : il guide chaque membre et trace les refus, mais il ne protège pas contre une personne qui accède directement aux fichiers de l’espace. Un compte peut être protégé par un code local, conservé comme empreinte dans le coffre du poste (jamais dans l’espace) : choisir ce compte exige alors le code. La protection reste marquée sur ce poste même si le coffre est remplacé ou vidé ; sur un poste d’équipe, un compte sans code ne se prend qu’avec une invitation (sauf exception justifiée du poste, tracée). Une clé de récupération, si elle a été créée, permet de reprendre un compte administrateur de ce poste ; elle n’est conservée que sous forme d’empreinte. Avec un point de synchronisation, chaque opération envoyée est revalidée par le point pour le compte de son jeton (jeton par compte) ; sans point, le contrôle reste local.';
 
 /** Règles et limites à lire avec l'aperçu des permissions (relance 1 : élévation, K-4, K-5, fichiers). */
 export const ACCESS_NOTICES: string[] = [
@@ -4434,7 +4434,7 @@ export class AccessService {
         { field: 'name', before: null, after: p.name },
         { field: 'permissions', before: null, after: this.permissionTexts(p.permissions) },
       ],
-      data: { summary: `Rôle « ${p.name} » créé${p.fromPreset ? ` (copie du préréglage « ${findPreset(p.fromPreset)?.name ?? p.fromPreset} »)` : ''} : ${p.permissions.length} permission(s)` },
+      data: { summary: `Rôle « ${p.name} » créé${p.fromPreset ? ` (copie du préréglage « ${findPreset(p.fromPreset)?.name ?? p.fromPreset} »)` : ''} : ${plural(p.permissions.length, 'permission', 'permissions')}` },
     });
     this.invalidate();
     return this.roles().find((r) => r.id === id)!;
