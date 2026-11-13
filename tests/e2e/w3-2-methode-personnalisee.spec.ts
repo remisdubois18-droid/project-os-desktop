@@ -46,10 +46,13 @@ const INTERDITS: [string, RegExp][] = [
 ];
 
 /** Balaye le texte visible de la page et des fenêtres ouvertes. */
+/** Le projet des essais n’a pas la bibliothèque DOM : seule la lecture du focus est déclarée (exécutée dans la page). */
+declare const document: { activeElement: unknown };
+
 /** Au clavier : Tab jusqu’au contrôle visé (atteignable, au plus 60 appuis), puis le contour du focus est mesuré (comme l’aide de W3-1). */
 async function tabVers(page: Page, cible: Locator, libelle: string): Promise<void> {
   for (let i = 0; i < 60; i++) {
-    if (await cible.evaluate('(e) => e === document.activeElement')) return focusVisible(page, libelle);
+    if (await cible.evaluate((e) => e === document.activeElement)) return focusVisible(page, libelle);
     await page.keyboard.press('Tab');
   }
   throw new Error(`${libelle} : non atteignable par Tab en 60 appuis`);
