@@ -13,7 +13,7 @@ describe('AUD-1 : mots des écrans du Studio', () => {
       src.split('\n').forEach((line, i) => {
         const l = line.trim();
         if (l.startsWith('//') || l.startsWith('*') || l.startsWith('/*')) return;
-        if (/[a-zéèêàù]\(s\)/.test(l) && /['"`>}]\s*[^'"`<]*[a-zéèêàù]\(s\)/.test(l) && !/=>\s*[a-z]|\(s\)\s*=>/.test(l)) trouves.push(`${f}:${i + 1} : ${l.slice(0, 100)}`);
+        if (/\b[a-zéèêàù]{3,}\(s\)(?=[\s`'"<.,:;]|$)/.test(l)) trouves.push(`${f}:${i + 1} : ${l.slice(0, 100)}`);
       });
     expect(trouves).toEqual([]);
   });
