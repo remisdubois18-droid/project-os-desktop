@@ -2,15 +2,15 @@
 
 Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `dfb816a9`) |
+| Fonction | État (source : `STATUS.md`, commit `094a86e4`) |
 |---|---|
 | Importer un modèle, correspondances, aperçu, publication — UC-23, UC-24 | Vérifié sous Linux (e2e `documents.spec.ts`, `formats.spec.ts`) ; **Word non vérifié** |
 | Bibliothèque générique, copie, association facultative — UC-23 | Vérifié sous Linux (e2e `documents.spec.ts`) |
 | Contenu actif (macros, ressources externes) signalé, import sur confirmation | Vérifié sous Linux (e2e `document-active-content.spec.ts`, `documents-macros.spec.ts`) |
 | Générer un document, valeur absente signalée — UC-25 | Vérifié sous Linux (e2e `documents.spec.ts`, `documents-exemple.spec.ts`) |
-| Ouvrir avec l’éditeur du poste, modification détectée — UC-26 | **Intégré, non vérifié de bout en bout** : éditeur simulé en test ; ouverture dans Word à vérifier sur Windows |
+| Ouvrir avec l’éditeur du poste, modification détectée — UC-26 | Vérifié sous Linux avec une ouverture système simulée (e2e `fin-b1-editeur.spec.ts`) ; ouverture dans Word et LibreOffice à vérifier sur Windows |
 | Statut, versions, recherche, archivage — UC-27 | Vérifié sous Linux (e2e `documents.spec.ts`) |
-| Divergence entre document et données — UC-28 | Vérifié sous Linux (e2e `documents.spec.ts`) |
+| Divergence entre document et données — UC-28 | Vérifié sous Linux pour DOCX, ODT, XLSX et ODS (e2e `documents.spec.ts`, `fin-d-divergence-formats.spec.ts`) ; présentations : l’écran dit que les valeurs ne sont pas relues, pourquoi et quoi faire |
 | Documents, versions et fichiers partagés entre les postes d’une équipe — UC-42, UC-25, UC-27 (tranche DOC-1a) | **Intégré (Linux), deux postes simulés** (`tests/integration/documents-replication-deux-postes.test.ts`) ; **non prouvé** à deux instances réelles (tranche DOC-4) ni sous Windows. Les **modèles** et les **packs** ne sont pas encore partagés (DOC-2, DOC-3) |
 | Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`) ; la matrice `docs/formats/MATRICE.md` fait foi |
 | Lecture bornée des fichiers lus (pièces, recherche) | Intégré (`STATUS.md`, UC-23 : limite MC16-R-1 levée) : toute coupure de lecture est annoncée dans l’aperçu des pièces et dans le texte rangé pour la recherche |

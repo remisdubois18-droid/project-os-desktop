@@ -2,9 +2,9 @@
 
 Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `dfb816a9`) |
+| Fonction | État (source : `STATUS.md`, commit `094a86e4`) |
 |---|---|
-| Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
+| Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Vérifié sous Linux pour le périmètre réduit (e2e `access.spec.ts`, `access-consequences.spec.ts`, `fin-b2-comptes.spec.ts`) ; grille complète des droits et équipe complète en pause ; Windows non vérifié |
 | Code local d'un compte à la sélection (opt-in ou politique du poste — CH-96, SEC-B-15) | Intégré : empreinte scrypt dans le coffre du poste, épreuve à la sélection, invitation douce sous la politique « code exigé », retrait administrateur tracé ; aucun code par défaut (comportement inchangé) |
 | Clé de récupération d’un compte administrateur (UC-36, C6, D-52 O5) | Intégré (Linux) : génération en deux temps, empreinte seule dans les réglages du poste (hors coffre), usage unique avec nouvelle clé, temporisation persistante, Journal ; e2e `code-cle-recuperation.spec.ts` ; Windows non vérifié |
 | Authentification pleine (annuaire, sessions) | **Conçu, non disponible** : le code local protège l'usage dans l'application, pas les fichiers de l'espace |
