@@ -367,7 +367,8 @@ export class ImportService {
         refused: true,
         table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
         problems: [
-          'Ce fichier contient des octets nuls : texte UTF-16 non reconnu avec certitude, ou fichier qui n’est pas du texte. Il n’est pas lu : enregistrez-le en « Texte Unicode » ou en CSV UTF-8 depuis votre tableur.',
+          // Détail technique : octets nuls, texte UTF-16 non reconnu avec certitude ou fichier qui n’est pas du texte.
+          'Ce fichier ne peut pas être lu : son contenu ne ressemble pas à du texte ordinaire (peut-être un autre format de fichier). Il n’est pas importé. Ouvrez-le dans votre tableur, puis enregistrez-le en « CSV UTF-8 ».',
         ],
         source: { format: 'csv', encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false, sheets: [], sheet: null },
       };

@@ -161,7 +161,7 @@ describe('garde-fous des connecteurs', () => {
   it('MC11-R-2 : fichier d’échange en UTF-16 refusé (LE et BE, avec et sans marque)', () => {
     const text = 'Référence;Titre\r\nA-1;Recenser les besoins\r\nA-2;Valider le cahier des charges\r\n'.repeat(20);
     for (const [be, bom] of [[false, true], [true, true], [false, false], [true, false]] as const) {
-      expect(() => readExchangeBytes(utf16(text, be, bom), 'csv', false), `be=${be} bom=${bom}`).toThrow(/UTF-16/);
+      expect(() => readExchangeBytes(utf16(text, be, bom), 'csv', false), `be=${be} bom=${bom}`).toThrow(CONNECTEUR_FICHIER_ILLISIBLE);
     }
     expect(readExchangeBytes(new TextEncoder().encode(text), 'csv', false)?.encoding).toBe('utf-8');
   });
