@@ -43,7 +43,7 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 describe('colonnes non latines', () => {
-  it('l’export écrit chaque colonne à sa place ; une modification du titre dans le fichier est reprise comme titre', async () => {
+  it('l’export écrit chaque colonne à sa place ; une modification du statut dans le fichier est reprise comme statut', async () => {
     const a = await app.call('items.create', { projectId, typeKey: 'action', title: 'Première', fields: {} });
     await app.call('items.create', { projectId, typeKey: 'action', title: 'Seconde', fields: {} });
     const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi cyrillique', filePath: file, spreadsheet: CONFIG });
@@ -53,13 +53,14 @@ describe('colonnes non latines', () => {
     expect(rows[0]).toEqual(['Номер', 'Название', 'Статус']);
     expect(rows.slice(1).map((r) => [r[0], r[1]])).toEqual([[a.ref, 'Première'], ['A-2', 'Seconde']]);
 
-    writeFileSync(file, CSV_BOM + csvLines(rows.map((r, i) => (i === 1 ? [r[0]!, 'Première, renommée', r[2]!] : r))));
+    writeFileSync(file, CSV_BOM + csvLines(rows.map((r, i) => (i === 1 ? [r[0]!, r[1]!, 'En cours'] : r))));
     const second = await app.call('connectors.analyse', { id: c.id });
     expect(second.problems).toEqual([]);
     const changed = second.rows.filter((r) => r.status === 'update');
     expect(changed).toHaveLength(1);
-    expect(changed[0]!.changes.map((x) => [x.field, x.direction])).toEqual([['title', 'to_project']]);
+    expect(changed[0]!.changes.map((x) => [x.target, x.direction])).toEqual([['state', 'to_project']]);
     await app.call('connectors.apply', { id: c.id, fingerprint: second.fingerprint });
-    expect((await app.call('items.get', { id: a.id })).title).toBe('Première, renommée');
+    const after = await app.call('items.get', { id: a.id });
+    expect([after.title, after.state]).toEqual(['Première', 'en_cours']);
   });
 });

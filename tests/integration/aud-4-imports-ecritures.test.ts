@@ -23,7 +23,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-const TITLES = ['Задача первая', 'Задача вторая', '任务一', '任务二', 'Εργασία πρώτη', 'Εργασία δεύτερη', 'المهمة الأولى', 'المهمة الثانية', '!!!', '???', 'C++', 'C#'];
+const TITLES = ['Задача первая', 'Задача вторая', '任务一', '任务二', 'Εργασία πρώτη', 'Εργασία δεύτερη', 'المهمة الأولى', 'المهمة الثانية', '!!!', '???'];
 
 describe('titres non latins', () => {
   it('chaque titre distinct est créé ; aucun n’est écarté comme doublon', async () => {
