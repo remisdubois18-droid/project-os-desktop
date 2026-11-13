@@ -275,7 +275,7 @@ export function SyncPage() {
                       </ul>
                     </>
                   ) : (
-                    <p className="small muted">Aucun cycle de synchronisation depuis l’ouverture de cet espace : les fichiers joints sont échangés à la prochaine synchronisation.</p>
+                    <p className="small muted">Aucun cycle de synchronisation encore enregistré pour cet espace : les fichiers joints sont échangés à la prochaine synchronisation.</p>
                   )}
                 </section>
               )}
