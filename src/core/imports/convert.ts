@@ -22,6 +22,7 @@ export { parseBoolean, parseDate, parseNumber, type Parsed } from '../domain/val
  */
 export function normalizeLabel(value: string): string {
   const folded = value
+    .normalize('NFC') // « й » précomposé et « и » + U+0306 se comparent égaux (V2-3)
     .replace(/\p{Script=Latin}\p{M}*/gu, (c) => stripAccents(c))
     .replace(/œ/gi, 'oe')
     .replace(/æ/gi, 'ae')
@@ -30,6 +31,15 @@ export function normalizeLabel(value: string): string {
     .trim();
   // Texte fait de ponctuation seule (« !!! », « ? ») : comparé tel quel plutôt que ramené à vide.
   return folded || value.trim().toLowerCase();
+}
+
+/**
+ * Clé de comparaison **de l'ancienne règle** (lettres a-z et chiffres seulement), à laquelle les correspondances enregistrées
+ * avant AUD-4 ont mémorisé leurs en-têtes (« Surface m² » → « surface m », « Prøve » → « pr ve »). Sert uniquement à retrouver
+ * ces entrées (V2-3) ; vide pour un texte sans lettre latine ni chiffre. Aucune migration des données.
+ */
+export function legacyLabelKey(value: string): string {
+  return stripAccents(value).replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 /** Correspondance automatique d'une valeur lue avec une liste (états, phases, options) : libellé ou clé identiques. */
