@@ -37,7 +37,7 @@ const designation = (r: ConnectorAnalysis['rows'][number]) => (r.line !== null ?
 
 /** Lit le compte rendu des lignes en attente : nombre affiché et désignations citées. */
 function parsePending(text: string): { count: number; cited: string[] } {
-  const m = /^(\d+) ligne\(s\) signalée\(s\) ou en erreur n’ont pas été traitées \((.*)\) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier\.$/.exec(text.trim());
+  const m = /^(\d+) lignes? signalées? ou en erreur n’(?:ont|a) pas été traitées? \((.*)\) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier\.$/.exec(text.trim());
   if (!m) throw new Error(`compte rendu inattendu : ${text}`);
   return { count: Number(m[1]), cited: m[2]!.split(', ') };
 }
