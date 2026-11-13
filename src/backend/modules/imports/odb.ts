@@ -245,10 +245,11 @@ async function installedRuntime(configurationDirectory: string): Promise<Verifie
 }
 
 const readJson = (path: string, limit: number): unknown => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(boundedOdbFile(path, limit)));
+/** État montré à l'écran d'import : la clé technique reste dans `code`, jamais dans la phrase (AUD-4). */
 function statusError(e: unknown): OdbReaderStatus {
   const rawReason = reasonOf(e);
   const reason: OdbStatusCode = ODB_STATUS_CODES.includes(rawReason as OdbStatusCode) && rawReason !== 'AVAILABLE' ? rawReason as OdbStatusCode : 'ENGINE_INCOMPLETE';
-  return { state: reason === 'PLATFORM_UNSUPPORTED' ? 'unsupported' : reason === 'ENGINE_MISSING' ? 'missing' : 'incomplete', code: reason, message: e instanceof PosError ? e.message : 'Le composant ODB est incomplet ou son confinement est indisponible.', component: null };
+  return { state: reason === 'PLATFORM_UNSUPPORTED' ? 'unsupported' : reason === 'ENGINE_MISSING' ? 'missing' : 'incomplete', code: reason, message: e instanceof PosError ? e.message.replace(/ \([A-Z][A-Z0-9]*_[A-Z0-9_]+\)$/, '') : 'Le composant ODB est incomplet ou son confinement est indisponible.', component: null };
 }
 
 /** Factory for dependency-injected tests. There are no runtime override environment variables in the product. */

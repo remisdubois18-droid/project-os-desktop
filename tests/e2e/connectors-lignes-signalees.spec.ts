@@ -1,7 +1,7 @@
 /**
  * Tranche CF-E0 (fiche `connecteurs-familles` v11) — lignes signalées et lignes en erreur dans l'application assemblée,
  * en espace individuel (aucun bandeau d'équipe) :
- * 1. une ligne retirée du fichier : l'analyse dit « Rien à écrire. 1 ligne(s) signalée(s) … », jamais « Rien à
+ * 1. une ligne retirée du fichier : l'analyse dit « Rien à écrire. 1 ligne signalée … », jamais « Rien à
  *    synchroniser : Project OS et le fichier sont à jour. » ;
  * 2. application par politique avec une autre ligne modifiée : le compte rendu cite la ligne signalée ;
  * 3. seconde ligne portant une référence « en double » pendant l'application par politique d'une autre ligne modifiée :
@@ -37,7 +37,7 @@ const designation = (r: ConnectorAnalysis['rows'][number]) => (r.line !== null ?
 
 /** Lit le compte rendu des lignes en attente : nombre affiché et désignations citées. */
 function parsePending(text: string): { count: number; cited: string[] } {
-  const m = /^(\d+) ligne\(s\) signalée\(s\) ou en erreur n’ont pas été traitées \((.*)\) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier\.$/.exec(text.trim());
+  const m = /^(\d+) lignes? signalées? ou en erreur n’(?:ont|a) pas été traitées? \((.*)\) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier\.$/.exec(text.trim());
   if (!m) throw new Error(`compte rendu inattendu : ${text}`);
   return { count: Number(m[1]), cited: m[2]!.split(', ') };
 }
@@ -85,7 +85,7 @@ test('lignes signalées et en erreur citées : analyse sans écriture et compte 
     ]);
     await page.getByRole('button', { name: 'Relancer l’analyse' }).click();
     const notice = page.locator('[data-nothing-to-do]');
-    await expect(notice).toHaveText(`Rien à écrire. 1 ligne(s) signalée(s) ci-dessous (${a2.ref}) attendent votre choix ou une correction du fichier.`);
+    await expect(notice).toHaveText(`Rien à écrire. 1 ligne signalée ci-dessous (${a2.ref}) attend votre choix ou une correction du fichier.`);
     await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toHaveCount(0);
     await expect(page.locator(`tr[data-row="${a2.ref}"]`)).toHaveAttribute('data-status', 'signal');
     await shot(page, 'cf-e0-01-rien-a-ecrire');
@@ -99,7 +99,7 @@ test('lignes signalées et en erreur citées : analyse sans écriture et compte 
       const expected = await api<ConnectorAnalysis>(page, 'connectors.analyse', { id: c.id });
       await page.getByRole('button', { name: 'Appliquer selon la politique' }).click();
       const report = page.locator('[data-policy-run="applied"]');
-      await expect(report).toContainText('Synchronisation appliquée selon la politique : 1 ligne(s) reportée(s) dans le projet');
+      await expect(report).toContainText('Synchronisation appliquée selon la politique : 1 ligne reportée dans le projet');
       const pending = expected.rows.filter((r) => r.status === 'signal' || r.status === 'error');
       const shown = parsePending(await report.locator('[data-policy-pending]').innerText());
       return { expected, pending, shown };

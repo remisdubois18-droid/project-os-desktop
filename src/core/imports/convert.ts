@@ -7,12 +7,30 @@ import type { ImportTargetOption } from '../contracts/api/imports';
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef } from '../contracts/method';
 import { displayValue, normalizeFieldValue } from '../domain/fields';
-import { normalizeLabel } from '../domain/text';
+import { plural, stripAccents } from '../domain/text';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 
 // Règles communes placées dans le noyau (CH-06, CH-12) : réexportées pour les appelants de l'import.
-export { normalizeLabel } from '../domain/text';
 export { parseBoolean, parseDate, parseNumber, type Parsed } from '../domain/values';
+
+/**
+ * Forme de comparaison des libellés lus dans un fichier (en-têtes, titres, valeurs, noms de colonnes d'un connecteur) :
+ * sans accents des lettres latines ni casse, ponctuation et espaces réduits. Elle garde les lettres et chiffres de **toutes**
+ * les écritures : `normalizeLabel` du noyau (limitée à a-z et 0-9) ramène « Задача вторая », « 任务一 » ou « !!! » à un texte
+ * vide, et toutes ces lignes passaient pour des doublons les unes des autres (AUD-4). Même résultat que celle du noyau pour
+ * un texte en lettres latines ; un texte fait de ponctuation seule est comparé tel quel.
+ */
+export function normalizeLabel(value: string): string {
+  const folded = value
+    .replace(/\p{Script=Latin}\p{M}*/gu, (c) => stripAccents(c))
+    .replace(/œ/gi, 'oe')
+    .replace(/æ/gi, 'ae')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+    .trim();
+  // Texte fait de ponctuation seule (« !!! », « ? ») : comparé tel quel plutôt que ramené à vide.
+  return folded || value.trim().toLowerCase();
+}
 
 /** Correspondance automatique d'une valeur lue avec une liste (états, phases, options) : libellé ou clé identiques. */
 export function autoMatch(values: { key: string; label: string }[], raw: string): string | null {
@@ -129,7 +147,7 @@ export function readTargetCell(target: Pick<ImportTargetOption, 'kind' | 'label'
       if (!trimmed) return { value: null, display: '', error: null };
       const resolved = resolveChoice(target.values, trimmed, ctx.valueMap);
       if (resolved === undefined) {
-        return { value: null, display: '', error: `${target.label} inconnu(e) : « ${trimmed} » (valeurs : ${target.values.map((v) => v.label).join(', ')}).` };
+        return { value: null, display: '', error: `${target.label} : valeur inconnue « ${trimmed} » (valeurs : ${target.values.map((v) => v.label).join(', ')}).` };
       }
       return { value: resolved, display: target.values.find((v) => v.key === resolved)?.label ?? '', error: null };
     }
@@ -188,7 +206,7 @@ export function convertCell(def: FieldDef, raw: string, ctx: ConvertContext = {}
         else if (key !== null) keys.push(key);
       }
       if (unknown.length) {
-        return ko(`${label} : option(s) inconnue(s) ${unknown.map((u) => `« ${u} »`).join(', ')} (options : ${options.map((o) => o.label).join(', ')}).`, unknown);
+        return ko(`${label} : ${plural(unknown.length, 'option inconnue', 'options inconnues')} ${unknown.map((u) => `« ${u} »`).join(', ')} (options : ${options.map((o) => o.label).join(', ')}).`, unknown);
       }
       return keys.length ? ok(keys) : { value: null, display: '', error: null, unknown: [] };
     }

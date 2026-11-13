@@ -62,7 +62,7 @@ describe('lecture MPX bornée (IMPV-1)', () => {
     // Borne dérivée : `Math.max(4 × maxRows, 20 000)` — ici 20 000 (maxRows réduit pour l'essai).
     const limits = { ...PLANNING_LIMITS, maxRows: 3 };
     const borned = parseMpx(['MPX,O,4.0,ANSI', '61,1', ...Array.from({ length: 20_005 }, (_, i) => `70,t${i}`)].join('\r\n'), limits);
-    expect(borned.cut.join(' ')).toMatch(/plus de 20000 enregistrements lus ; la lecture du fichier s'arrête ici/);
+    expect(borned.cut.join(' ')).toMatch(/plus de 20000 enregistrements lus ; la lecture du fichier s’arrête ici/);
     expect(borned.issues.some((i) => /enregistrements lus/.test(i.message))).toBe(true);
     // Les lignes gardées restent lues (tâches bornées à 3, comme avant).
     expect(borned.tasks.table.rows).toHaveLength(3);
@@ -80,8 +80,8 @@ describe('lecture MPX bornée (IMPV-1)', () => {
     const started = Date.now();
     const p = parseMpx(lines.join('\r\n'));
     expect(Date.now() - started).toBeLessThan(15_000);
-    expect(p.cut.join(' ')).toMatch(/plus de 5000000 valeurs lues ; la lecture du fichier s'arrête ici/);
-    expect(p.issues.some((i) => /lecture du fichier s'arrête ici/.test(i.message))).toBe(true);
+    expect(p.cut.join(' ')).toMatch(/plus de 5000000 valeurs lues ; la lecture du fichier s’arrête ici/);
+    expect(p.issues.some((i) => /lecture du fichier s’arrête ici/.test(i.message))).toBe(true);
   });
 
   it('enregistrement de plus de 100 000 champs : refus de la ligne, pas de la borne cumulée (bornes conservées)', () => {

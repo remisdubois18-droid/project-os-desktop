@@ -118,6 +118,7 @@ import {
   type ExchangeFormat,
 } from './files';
 import type { ServiceWriteTarget } from '../types';
+import { plural } from '../../../core/domain/text';
 
 /**
  * Tableur rendu : octets, changement d'encodage (CSV) ; classeur (XLSX) : cellules calculées bloquantes, lignes à retirer
@@ -134,7 +135,7 @@ interface RenderedSheet {
   appended: number;
 }
 
-const cellList = (cells: string[]) => cells.slice(0, 10).join(', ') + (cells.length > 10 ? ` (et ${cells.length - 10} autre(s))` : '');
+const cellList = (cells: string[]) => cells.slice(0, 10).join(', ') + (cells.length > 10 ? ` (et ${plural(cells.length - 10, 'autre', 'autres')})` : '');
 
 /** Cellules calculées qu'une synchronisation devrait modifier (EC-30) : problème qui bloque avant confirmation. */
 function formulaProblem(sheet: string, cells: string[]): string {
@@ -490,7 +491,7 @@ export class ConnectorService {
         ...r,
         title: uid ? `Identifiant distant « ${uid} »` : '',
         state: null,
-        errors: r.errors.length ? [`${r.errors.length} valeur(s) reçue(s) illisible(s) : non conservée(s).`] : [],
+        errors: r.errors.length ? [`${plural(r.errors.length, 'valeur reçue illisible : non conservée', 'valeurs reçues illisibles : non conservées')}.`] : [],
         warnings: [],
         changes: r.changes.map((c) => ({ ...c, base: null, project: '', file: '', result: '', note: c.direction === 'error' ? 'Valeur reçue illisible : non conservée.' : c.note })),
       };
@@ -690,7 +691,7 @@ export class ConnectorService {
     });
     if (changed.length) {
       out.push(
-        `${changed.length} événement(s) de Project OS modifié(s) dans l’agenda depuis le dernier export (${changed
+        `${plural(changed.length, 'événement de Project OS modifié', 'événements de Project OS modifiés')} dans l’agenda depuis le dernier export (${changed
           .slice(0, 5)
           .map((e) => `« ${e.summary} » le ${e.date}`)
           .join(', ')}${changed.length > 5 ? '…' : ''}) : Project OS reste maître de l’agenda, ces modifications ne sont pas reprises et seront remplacées.`,
@@ -700,8 +701,8 @@ export class ConnectorService {
     if (foreign) {
       out.push(
         this.remoteOf(conn)?.kind === 'caldav'
-          ? `${foreign} événement(s) d’autres sources dans l’agenda : lus, jamais modifiés ni supprimés.`
-          : `${foreign} événement(s) d’autres sources dans le fichier : il est remplacé par l’agenda de Project OS (la version actuelle est conservée dans l’espace).`,
+          ? `${plural(foreign, 'événement d’une autre source', 'événements d’autres sources')} dans l’agenda : lus, jamais modifiés ni supprimés.`
+          : `${plural(foreign, 'événement d’une autre source', 'événements d’autres sources')} dans le fichier : il est remplacé par l’agenda de Project OS (la version actuelle est conservée dans l’espace).`,
       );
     }
     if (parsed.problems.length) out.push(`Lecture de l’agenda : ${parsed.problems.slice(0, 3).join(' ')}`);
@@ -1279,7 +1280,7 @@ export class ConnectorService {
       // Cellules des colonnes reliées coupées à la lecture (relecture 2, défaut 7) : signalées, jamais en silence ; une
       // différence au-delà de la coupure ne se voit pas. L'avertissement reste hors de l'empreinte d'application (relecture
       // 3, défaut 2) : seules les données lues y entrent.
-      const cutWarning = isSrc && reading && reading.cut > 0 ? `Source : ${reading.cut} valeur(s) de plus de ${formatCount(SOURCE_CELL_MAX)} caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.` : null;
+      const cutWarning = isSrc && reading && reading.cut > 0 ? `Source : ${plural(reading.cut, 'valeur de plus de', 'valeurs de plus de')} ${formatCount(SOURCE_CELL_MAX)} caractères ${reading.cut > 1 ? 'coupées' : 'coupée'} à la lecture ; une modification au-delà de cette longueur n’est pas vue.` : null;
       if (cutWarning) warnings.push(cutWarning);
       // Décision d'accès des écritures (D3-3, P31-15) : la simulation des écritures du noyau, au nom du compte de
       // l'opération, présente chaque refus sur sa ligne ; une ligne refusée n'est ni appliquée ni réécrite.
@@ -1603,7 +1604,7 @@ export class ConnectorService {
       const verdict = policyVerdict(pub, stored ?? { mode: 'confirm' }, { network: a.conn.transport === 'webdav', scopeCurrent: !!stored && stored.scope === this.scopeOf(a.conn), ...verdictCounts(a) });
       if (!verdict.allowed) throw new PosError('VALIDATION', 'La politique de la connexion n’autorise pas cette synchronisation : confirmez-la après analyse.', verdict.reasons.map((message) => ({ message })));
     } else if (pub.decisionsTaken > 0 && p.confirmDecisionsTaken !== true) {
-      throw new PosError('VALIDATION', `${pub.decisionsTaken} décision(s) arrivent dans un état terminé : cochez la confirmation distincte avant d’appliquer. Rien n’a été modifié.`);
+      throw new PosError('VALIDATION', `${plural(pub.decisionsTaken, 'décision arrive', 'décisions arrivent')} dans un état terminé : cochez la confirmation distincte avant d’appliquer. Rien n’a été modifié.`);
     }
     const remote = a.conn.transport === 'webdav';
     const stamp = io.stamp ?? this.s.now();
@@ -1699,7 +1700,7 @@ export class ConnectorService {
             title: a.conn.label,
             summary:
               this.summaryText(a, counts, pending) +
-              (decisionConfirmation ? ` — dont ${decisionConfirmation.count} décision(s) arrivant dans un état terminé, confirmation distincte de ${decisionConfirmation.confirmedBy}` : '') +
+              (decisionConfirmation ? ` — dont ${plural(decisionConfirmation.count, 'décision arrivant', 'décisions arrivant')} dans un état terminé, confirmation distincte de ${decisionConfirmation.confirmedBy}` : '') +
               (policyApplied ? ` — appliquée sans confirmation selon la politique configurée par ${policyApplied.configuredBy} le ${policyApplied.configuredAt.slice(0, 10)}` : ''),
             connectionId: a.conn.id,
             counts,
@@ -1735,10 +1736,10 @@ export class ConnectorService {
 
   private summaryText(a: Analysis, c: ConnectorSyncCounts, pending: number): string {
     const file = a.public.file.fileName;
-    if (a.calendar) return `Agenda « ${a.conn.label} » exporté dans « ${file} » : ${a.public.file.dataRows} événement(s), ${c.toFile} changement(s)`;
+    if (a.calendar) return `Agenda « ${a.conn.label} » exporté dans « ${file} » : ${plural(a.public.file.dataRows, 'événement', 'événements')}, ${plural(c.toFile, 'changement', 'changements')}`;
     return (
-      `Synchronisation « ${a.conn.label} » (${file}) : ${c.toProject} ligne(s) reportée(s) dans le projet, ${c.toFile} dans le fichier, ` +
-      `${c.conflicts} conflit(s)${pending ? ` dont ${pending} en attente` : ''}, ${c.errors} en erreur, ${c.signals} signalée(s)`
+      `Synchronisation « ${a.conn.label} » (${file}) : ${plural(c.toProject, 'ligne reportée', 'lignes reportées')} dans le projet, ${c.toFile} dans le fichier, ` +
+      `${plural(c.conflicts, 'conflit', 'conflits')}${pending ? ` dont ${pending} en attente` : ''}, ${c.errors} en erreur, ${plural(c.signals, 'signalée', 'signalées')}`
     );
   }
 

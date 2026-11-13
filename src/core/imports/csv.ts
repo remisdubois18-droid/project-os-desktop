@@ -3,6 +3,7 @@
  * et retours à la ligne dans les champs), fins de ligne Windows, Unix ou Mac, lignes vides ignorées et comptées.
  * Chaque enregistrement garde le numéro de sa première ligne physique, pour des erreurs localisables.
  */
+import { plural } from '../domain/text';
 import type { ImportDelimiter } from '../contracts/api/imports';
 import { PosError } from '../contracts/errors';
 
@@ -375,7 +376,7 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
   for (const r of rows) {
     const extra = r.cells.slice(headers.length).filter((c) => c.trim() !== '');
     if (extra.length) {
-      r.issue = `Ligne ${r.line} : ${r.cells.length} valeurs pour ${headers.length} colonnes ; valeur(s) hors colonne : ${extra.map((c) => `« ${c.trim()} »`).join(', ')}.`;
+      r.issue = `Ligne ${r.line} : ${r.cells.length} valeurs pour ${headers.length} colonnes ; ${plural(extra.length, 'valeur', 'valeurs')} hors colonne : ${extra.map((c) => `« ${c.trim()} »`).join(', ')}.`;
     }
     r.cells = headers.map((_, i) => r.cells[i] ?? '');
   }

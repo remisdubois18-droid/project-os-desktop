@@ -16,6 +16,7 @@
  */
 import type { ConnectorAnalysis, ConnectorPolicyInput } from '../contracts/api/connectors';
 import type { SensitiveOperationCategoryId } from '../contracts/sensitive-operations';
+import { plural } from '../domain/text';
 
 export interface PolicyVerdict {
   allowed: boolean;
@@ -46,13 +47,13 @@ const CONNECTOR_SENSITIVE: Record<SensitiveOperationCategoryId, (a: VerdictAnaly
     if (a.first) return o.network ? 'Première synchronisation : premier envoi de données hors du poste, à confirmer.' : 'Première synchronisation : premier rapprochement du fichier et des objets, à confirmer.';
     // CF-E1a (R3 c) : une ligne sans lien reliée à un objet par sa référence, sur choix, est un premier rapprochement.
     const n = a.rows.filter((r) => r.kind === 'matched' && r.decision === 'link').length;
-    return n ? `${n} ligne(s) sans lien reliée(s) à un objet par leur référence : premier rapprochement, à confirmer.` : null;
+    return n ? `${plural(n, 'ligne sans lien reliée à un objet par sa référence', 'lignes sans lien reliées à un objet par leur référence')} : premier rapprochement, à confirmer.` : null;
   },
-  overwrite_both_sides: (a) => (a.counts.conflicts > 0 ? `${a.counts.conflicts} conflit(s) : une valeur modifiée des deux côtés n’est jamais écrasée sans votre choix.` : null),
-  terminal_state_decision: (a) => (a.decisionsTaken > 0 ? `${a.decisionsTaken} décision(s) arrivant dans un état terminé : confirmation distincte nécessaire.` : null),
+  overwrite_both_sides: (a) => (a.counts.conflicts > 0 ? `${plural(a.counts.conflicts, 'conflit', 'conflits')} : une valeur modifiée des deux côtés n’est jamais écrasée sans votre choix.` : null),
+  terminal_state_decision: (a) => (a.decisionsTaken > 0 ? `${plural(a.decisionsTaken, 'décision arrive', 'décisions arrivent')} dans un état terminé : confirmation distincte nécessaire.` : null),
   deletion: (a) => {
     const n = a.rows.filter((r) => r.status === 'remove' || (r.decision !== null && SENSITIVE_DECISIONS.has(r.decision))).length;
-    return n ? `${n} suppression(s) ou retrait(s) : à confirmer.` : null;
+    return n ? `${plural(n, 'suppression ou retrait', 'suppressions ou retraits')} : à confirmer.` : null;
   },
 };
 
@@ -77,16 +78,16 @@ export function policyVerdict(analysis: VerdictAnalysis, policy: ConnectorPolicy
   const toProject = analysis.rows.filter((r) => r.status === 'update' && r.changes.some((c) => c.direction === 'to_project')).length;
   const creations = analysis.rows.filter((r) => r.status === 'create' && r.kind === 'new_in_file').length;
   const toFile = analysis.counts.toFile;
-  if (!policy.toProject && (toProject > 0 || creations > 0)) reasons.push(`${toProject + creations} ligne(s) modifieraient le projet : la politique ne l’autorise pas.`);
-  if (policy.toProject && !policy.createItems && creations > 0) reasons.push(`${creations} création(s) d’objet : la politique ne les autorise pas.`);
-  if (!policy.toFile && toFile > 0) reasons.push(`${toFile} ligne(s) réécriraient le fichier : la politique ne l’autorise pas.`);
+  if (!policy.toProject && (toProject > 0 || creations > 0)) reasons.push(`${plural(toProject + creations, 'ligne modifierait', 'lignes modifieraient')} le projet : la politique ne l’autorise pas.`);
+  if (policy.toProject && !policy.createItems && creations > 0) reasons.push(`${plural(creations, 'création d’objet', 'créations d’objet')} : la politique ne ${creations > 1 ? 'les autorise' : 'l’autorise'} pas.`);
+  if (!policy.toFile && toFile > 0) reasons.push(`${plural(toFile, 'ligne réécrirait', 'lignes réécriraient')} le fichier : la politique ne l’autorise pas.`);
   // CF-E1a (R3 d, filet) : une création choisie pour une référence inconnue ici, de la forme des références Project OS.
   const foreign = analysis.rows.filter((r) => r.kind === 'new_in_file' && r.decision === 'create' && r.allowed.includes('keep')).length;
-  if (foreign) reasons.push(`${foreign} création(s) pour une référence inconnue ici, de la forme des références Project OS : à confirmer.`);
+  if (foreign) reasons.push(`${plural(foreign, 'création pour une référence inconnue ici', 'créations pour une référence inconnue ici')}, de la forme des références Project OS : à confirmer.`);
   // CF-E1a (R3 h) : une création qui remplacerait un identifiant non vide (autre outil ou autre méthode) n'est jamais
   // appliquée par politique.
   const replacing = opts.replacingCreations ?? 0;
-  if (replacing > 0) reasons.push(`${replacing} création(s) avec un identifiant d’un autre outil ou d’une autre méthode, qui serait remplacé dans le fichier : à confirmer.`);
+  if (replacing > 0) reasons.push(`${plural(replacing, 'création avec un identifiant d’un autre outil ou d’une autre méthode, qui serait remplacé', 'créations avec un identifiant d’un autre outil ou d’une autre méthode, qui seraient remplacés')} dans le fichier : à confirmer.`);
   if (reasons.length) return { allowed: false, reasons };
   if (opts.writes === undefined) return analysis.nothingToDo ? { allowed: false, reasons: ['Rien à synchroniser.'] } : { allowed: true, reasons: [] };
   if (opts.writes > 0) return { allowed: true, reasons: [] };
@@ -94,7 +95,7 @@ export function policyVerdict(analysis: VerdictAnalysis, policy: ConnectorPolicy
   // raison ne cite ni numéro de ligne, ni objet ; l'écran les cite à partir des lignes rendues, filtrées).
   const pending = analysis.rows.filter((r) => r.status === 'signal' || r.status === 'error').length;
   if (!pending) return { allowed: false, reasons: ['Rien à synchroniser.'] };
-  return { allowed: false, reasons: [`Rien n’est écrit : ${pending} ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.`] };
+  return { allowed: false, reasons: [`Rien n’est écrit : ${plural(pending, 'ligne signalée ou en erreur attend', 'lignes signalées ou en erreur attendent')} votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.`] };
 }
 
 /**

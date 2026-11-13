@@ -333,7 +333,7 @@ describe('politique d’écriture (RC-01, RC-04)', () => {
     const itemsBefore = await app.call('items.list', { projectId });
     r = await app.call('connectors.run', { id: c.id });
     expect(r.applied).toBe(false);
-    expect(r.reasons.join(' ')).toMatch(/création\(s\) d’objet : la politique ne les autorise pas/);
+    expect(r.reasons.join(' ')).toMatch(/création d’objet : la politique ne l’autorise pas/);
     expect(await app.call('items.list', { projectId })).toEqual(itemsBefore);
 
     // Conflit (valeur modifiée des deux côtés) : jamais écrasé par la politique.
@@ -365,7 +365,7 @@ describe('politique d’écriture (RC-01, RC-04)', () => {
     await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'A bis' });
     const r = await app.call('connectors.run', { id: c.id });
     expect(r.applied).toBe(false);
-    expect(r.reasons.join(' ')).toMatch(/réécriraient le fichier/);
+    expect(r.reasons.join(' ')).toMatch(/ligne réécrirait le fichier/);
   });
 });
 

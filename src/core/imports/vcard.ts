@@ -216,7 +216,7 @@ export function parseVCards(text: string): VCardParseResult {
       continue;
     }
     if (!current) {
-      issues.push({ line, message: `Ligne ${line} : propriété « ${name} » hors d'une fiche (BEGIN:VCARD), ignorée.` });
+      issues.push({ line, message: `Ligne ${line} : propriété « ${name} » hors d’une fiche (BEGIN:VCARD), ignorée.` });
       continue;
     }
     let value = split.value;
@@ -226,7 +226,7 @@ export function parseVCards(text: string): VCardParseResult {
     current.properties.push({ line, group, name, params, value });
   }
   if (current) {
-    issues.push({ line: current.line, message: `Ligne ${current.line} : fiche non terminée (END:VCARD absent) ; lue jusqu'à la fin du fichier.` });
+    issues.push({ line: current.line, message: `Ligne ${current.line} : fiche non terminée (END:VCARD absent) ; lue jusqu’à la fin du fichier.` });
     cards.push(current);
   }
   return { cards, issues };

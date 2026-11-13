@@ -12,6 +12,7 @@
  * date illisible reste telle quelle et est signalée. Les champs sont analysés par la lecture CSV commune (guillemets
  * doublés, séparateur dans un champ).
  */
+import { plural } from '../domain/text';
 import type { ImportDelimiter } from '../contracts/api/imports';
 import { LONGTEXT_MAX } from '../domain/fields';
 import { CSV_MAX_RECORD_CELLS_WIDE, CSV_MAX_TOTAL_CELLS, parseCsv, type CsvIssue, type CsvTable } from './csv';
@@ -232,8 +233,8 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
     const line = parsed.records[parsed.records.length - 1]?.line ?? 1;
     const tooLong =
       parsed.records.length >= maxRecords
-        ? `Ligne ${line} : plus de ${maxRecords} enregistrements lus ; la lecture du fichier s'arrête ici (le reste n'est pas lu).`
-        : `Ligne ${line} : plus de ${maxTotalCells} valeurs lues ; la lecture du fichier s'arrête ici (le reste n'est pas lu).`;
+        ? `Ligne ${line} : plus de ${maxRecords} enregistrements lus ; la lecture du fichier s’arrête ici (le reste n’est pas lu).`
+        : `Ligne ${line} : plus de ${maxTotalCells} valeurs lues ; la lecture du fichier s’arrête ici (le reste n’est pas lu).`;
     cut('lecture', line, tooLong);
   }
   const declare = (kind: '41' | '61', raw: string[], line: number): number[] | null => {
@@ -344,9 +345,9 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
         // pas `issue` de chaque ligne (pièces de L) ; l'import les montre déjà par ligne.
         const declaredKind = kind === '70' ? '61' : '41';
         if (cells_.slice(Math.max(declaredCount.get(declaredKind) ?? 0, t.fieldIds.length)).some((c) => c.trim())) {
-          cut(`extra-${kind}`, rec.line, `Ligne ${rec.line} : valeur(s) au-delà des champs déclarés ignorée(s) (et dans les ${kind === '70' ? 'tâches' : 'ressources'} suivantes).`);
+          cut(`extra-${kind}`, rec.line, `Ligne ${rec.line} : ${plural(cells_.slice(Math.max(declaredCount.get(declaredKind) ?? 0, t.fieldIds.length)).filter((c) => c.trim()).length, 'valeur ignorée', 'valeurs ignorées')} au-delà des champs déclarés (et dans les ${kind === '70' ? 'tâches' : 'ressources'} suivantes).`);
         }
-        t.table.rows.push({ line: rec.line, cells: out, issue: extra.length ? `Ligne ${rec.line} : ${extra.length} valeur(s) hors des champs déclarés.` : null });
+        t.table.rows.push({ line: rec.line, cells: out, issue: extra.length ? `Ligne ${rec.line} : ${plural(extra.length, 'valeur', 'valeurs')} hors des champs déclarés.` : null });
         lastRows.table = t;
         break;
       }
