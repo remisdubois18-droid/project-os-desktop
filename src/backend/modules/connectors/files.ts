@@ -190,10 +190,15 @@ export function readExchangeBytes(bytes: Uint8Array | null, format: ExchangeForm
   if (bytes.length > CONNECTOR_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
   if (format === 'xlsx') return readWorkbook(bytes, sheet, expected);
   // Octets nuls (UTF-16 sans marque au motif ambigu, fichier binaire) : refus, comme à l'import (MC12-M-3).
-  if (hasNulBytes(bytes)) throw new PosError('UNSUPPORTED', 'Ce fichier contient des octets nuls (UTF-16 sans marque ou fichier binaire) : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
+  if (hasNulBytes(bytes)) throw new PosError('UNSUPPORTED', 'Ce fichier ne peut pas être lu : son contenu ne ressemble pas à du texte ordinaire. Ouvrez-le dans votre tableur, puis enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».', {
+      technique: 'Octets nuls (UTF-16 sans marque au motif ambigu, ou fichier binaire).',
+    });
   const decoded = decodeBytes(bytes, 'auto');
   // Tout UTF-16 (LE, BE, avec ou sans marque) est refusé : le fichier serait réécrit en UTF-8 sans le dire (MC11-R-2).
-  if (String(decoded.encoding).startsWith('utf-16')) throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
+  if (String(decoded.encoding).startsWith('utf-16'))
+    throw new PosError('UNSUPPORTED', 'Ce fichier est enregistré dans une autre façon d’écrire le texte, que Project OS ne lit pas ici. Ouvrez-le dans votre tableur, puis enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».', {
+      technique: `Texte ${decoded.encoding} : réécrit en UTF-8, le fichier serait modifié sans le dire (MC11-R-2).`,
+    });
   const delimiter = decoded.text.trim() ? detectDelimiter(decoded.text).delimiter : ';';
   // Texte brut de chaque enregistrement (`raw` + `end`) : un enregistrement inchangé est réécrit à l'octet près.
   const parsed = parseCsv(decoded.text, delimiter, { raw: true, maxRecords: EXCHANGE_MAX_RECORDS });
