@@ -9,12 +9,13 @@
  * À chaque écran : balayage des mots interdits (anglais, clé technique, « Phase », « (s) », « dérogation », apostrophe droite),
  * fenêtre 1366 × 768 sans défilement horizontal. L’application est fermée puis relancée au milieu : rien n’est perdu.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
+import { focusVisible } from './helpers/w3-1-ecran';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -45,6 +46,15 @@ const INTERDITS: [string, RegExp][] = [
 ];
 
 /** Balaye le texte visible de la page et des fenêtres ouvertes. */
+/** Au clavier : Tab jusqu’au contrôle visé (atteignable, au plus 60 appuis), puis le contour du focus est mesuré (comme l’aide de W3-1). */
+async function tabVers(page: Page, cible: Locator, libelle: string): Promise<void> {
+  for (let i = 0; i < 60; i++) {
+    if (await cible.evaluate((e) => e === document.activeElement)) return focusVisible(page, libelle);
+    await page.keyboard.press('Tab');
+  }
+  throw new Error(`${libelle} : non atteignable par Tab en 60 appuis`);
+}
+
 async function mots(page: Page, ecran: string): Promise<void> {
   // Texte (chaîne évaluée : le projet TypeScript des essais n'a pas la bibliothèque DOM).
   const texte = await page.evaluate<string>(`(() => {
@@ -128,7 +138,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     expect(await lire<Json[]>(page, 'methods.list', { includeDrafts: true }).then((l) => l.filter((m) => m.key.startsWith('user.')))).toEqual([]);
   });
 
-  await test.step('01 — l’assistant en sept pages, au clavier', async () => {
+  await test.step('01 — l’assistant en sept pages, au clavier (Tab, Entrée, Espace, focus mesuré)', async () => {
     await page.getByRole('button', { name: 'Créer avec un assistant' }).click();
     const dialog = page.getByRole('dialog', { name: 'Créer ma méthode' });
     await expect(dialog).toContainText('Page 1 sur 7');
@@ -136,21 +146,31 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await expect(suivant).toBeDisabled();
     await expect(dialog).toContainText('Donnez un nom à votre méthode.');
     await ecran(page, 'assistant page 1');
-    await dialog.getByLabel('Nom de la méthode').fill('Méthode Atelier');
+    await tabVers(page, dialog.getByLabel('Nom de la méthode'), 'page 1, champ du nom');
+    await page.keyboard.type('Méthode Atelier');
     await expect(suivant).toBeEnabled();
-    await suivant.click();
+    await tabVers(page, suivant, 'page 1, Suivant');
+    await page.keyboard.press('Enter');
 
     await expect(dialog).toContainText('Page 2 sur 7');
-    await dialog.getByLabel('Vos étapes, une par ligne').fill('Demande\nÉtude\nRéalisation\nBilan');
+    await tabVers(page, dialog.getByLabel('Vos étapes, une par ligne'), 'page 2, champ des étapes');
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('Demande\nÉtude\nRéalisation\nBilan');
     await expect(dialog).toContainText('Aperçu : Demande → Étude → Réalisation → Bilan (4 étapes)');
     await ecran(page, 'assistant page 2');
-    await suivant.click();
+    await tabVers(page, suivant, 'page 2, Suivant');
+    await page.keyboard.press('Enter');
 
     await expect(dialog).toContainText('Page 3 sur 7');
-    await dialog.getByLabel('Valider l’étape « Étude »').check();
-    await dialog.locator('#wz-point-1').fill('Validation de l’étude');
+    const validerEtude = dialog.getByLabel('Valider l’étape « Étude »');
+    await tabVers(page, validerEtude, 'page 3, case « Valider l’étape « Étude » »');
+    await page.keyboard.press('Space');
+    await expect(validerEtude).toBeChecked();
+    await tabVers(page, dialog.locator('#wz-point-1'), 'page 3, nom du point de validation');
+    await page.keyboard.type('Validation de l’étude');
     await ecran(page, 'assistant page 3');
-    await suivant.click();
+    await tabVers(page, suivant, 'page 3, Suivant');
+    await page.keyboard.press('Enter');
 
     await expect(dialog).toContainText('Page 4 sur 7');
     const docs: [string, string, boolean][] = [
@@ -159,31 +179,51 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
       ['Analyse des données personnelles', 'Étude', false],
     ];
     for (const [i, [nom, etape, obligatoire]] of docs.entries()) {
-      await dialog.getByRole('button', { name: 'Ajouter un document' }).click();
-      await dialog.getByLabel(`Nom du document ${i + 1}`).fill(nom);
-      await dialog.getByLabel(`Étape du document ${i + 1}`).selectOption({ label: etape });
-      if (obligatoire) await dialog.locator('li.wizard-item').nth(i).getByLabel('Obligatoire').check();
+      await tabVers(page, dialog.getByRole('button', { name: 'Ajouter un document' }), `page 4, Ajouter un document (${i + 1})`);
+      await page.keyboard.press('Enter');
+      await tabVers(page, dialog.getByLabel(`Nom du document ${i + 1}`), `page 4, nom du document ${i + 1}`);
+      await page.keyboard.type(nom);
+      const choixEtape = dialog.getByLabel(`Étape du document ${i + 1}`);
+      await tabVers(page, choixEtape, `page 4, étape du document ${i + 1}`);
+      for (let k = 0; k < ['Demande', 'Étude', 'Réalisation', 'Bilan'].indexOf(etape); k++) await page.keyboard.press('ArrowDown'); // choix d’une liste au clavier
+      await expect(choixEtape.locator('option:checked')).toHaveText(etape);
+      const caseObligatoire = dialog.locator('li.wizard-item').nth(i).getByLabel('Obligatoire');
+      if (obligatoire) {
+        await tabVers(page, caseObligatoire, `page 4, Obligatoire (${i + 1})`);
+        await page.keyboard.press('Space');
+        await expect(caseObligatoire).toBeChecked();
+      }
     }
     await ecran(page, 'assistant page 4');
-    await suivant.click();
+    await tabVers(page, suivant, 'page 4, Suivant');
+    await page.keyboard.press('Enter');
 
     await expect(dialog).toContainText('Page 5 sur 7');
-    await dialog.getByRole('button', { name: 'Ajouter une réunion' }).click();
-    await dialog.getByLabel('Nom de la réunion 1').fill('Réunion de lancement');
-    await dialog.getByLabel('Étape de la réunion 1').selectOption({ label: 'Demande' });
+    await tabVers(page, dialog.getByRole('button', { name: 'Ajouter une réunion' }), 'page 5, Ajouter une réunion');
+    await page.keyboard.press('Enter');
+    await tabVers(page, dialog.getByLabel('Nom de la réunion 1'), 'page 5, nom de la réunion');
+    await page.keyboard.type('Réunion de lancement');
+    const etapeReunion = dialog.getByLabel('Étape de la réunion 1');
+    await tabVers(page, etapeReunion, 'page 5, étape de la réunion');
+    await expect(etapeReunion.locator('option:checked')).toHaveText('Demande');
     await ecran(page, 'assistant page 5');
-    await suivant.click();
+    await tabVers(page, suivant, 'page 5, Suivant');
+    await page.keyboard.press('Enter');
 
     await expect(dialog).toContainText('Page 6 sur 7');
-    await dialog.getByLabel('Vos niveaux, un par ligne (facultatif)').fill('Standard\nÉlevée\nCritique');
+    await tabVers(page, dialog.getByLabel('Vos niveaux, un par ligne (facultatif)'), 'page 6, champ des niveaux');
+    await page.keyboard.type('Standard\nÉlevée\nCritique');
     await ecran(page, 'assistant page 6');
-    await suivant.click();
+    await tabVers(page, suivant, 'page 6, Suivant');
+    await page.keyboard.press('Enter');
 
     await expect(dialog).toContainText('Page 7 sur 7');
     await ecran(page, 'assistant page 7');
-    await dialog.getByRole('button', { name: 'Retour' }).click(); // « Retour » garde les réponses
+    await tabVers(page, dialog.getByRole('button', { name: 'Retour' }), 'page 7, Retour');
+    await page.keyboard.press('Enter'); // « Retour » garde les réponses
     await expect(dialog.getByLabel('Vos niveaux, un par ligne (facultatif)')).toHaveValue('Standard\nÉlevée\nCritique');
-    await suivant.click();
+    await tabVers(page, suivant, 'page 6, Suivant (retour)');
+    await page.keyboard.press('Enter');
     await dialog.getByRole('button', { name: 'Créer et essayer ma méthode' }).click();
     await expect(page.getByText('Brouillon créé : rien n’est publié.')).toBeVisible();
     await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.0\.0/ })).toBeVisible();
