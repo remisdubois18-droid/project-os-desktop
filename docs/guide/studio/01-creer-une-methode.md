@@ -11,7 +11,7 @@
 3. Page **Nom de la méthode** : écrivez le nom, puis cliquez sur **Suivant**. Le bouton reste grisé tant que la page est incomplète.
 4. Passez les pages **Les étapes**, **Les validations**, **Les documents attendus**, **Les réunions attendues**, **Les niveaux** et **Les règles de la méthode**. **Retour** garde vos réponses.
 5. Cliquez sur **Créer et essayer ma méthode**. Le message « Brouillon créé : rien n’est publié. » apparaît.
-6. Cliquez sur **Enregistrer le brouillon** ; l’écran écrit « Toutes les modifications sont enregistrées ».
+6. Le brouillon est déjà enregistré par la création : l’écran écrit « Toutes les modifications sont enregistrées » et **Enregistrer le brouillon** est grisé. Dès que vous modifiez quelque chose, il se dégrise : cliquez alors dessus.
 
 Autres chemins du bandeau : **Adapter une méthode existante (recommandé)**, **Créer une méthode vide**, **Importer un fichier**.
 
