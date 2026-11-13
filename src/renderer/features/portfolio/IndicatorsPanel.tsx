@@ -10,6 +10,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Indicator, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow } from '../../../core/contracts/api/portfolio';
 import { formatDateFr } from '../../../core/domain/dates';
+import { foldText } from '../../../core/domain/text';
 import { formatAmount } from '../../../core/finance/format';
 import { Button, formatDateTime } from '../../components/ui';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
@@ -59,13 +60,13 @@ export const PRIORITY_FILTERS: readonly PriorityFilterDef[] = [
 
 /**
  * Recherche par nom ou code de projet, puis filtres de la synthèse : sélection non destructive sur les lignes
- * déjà retournées. Comparaison sans casse (`toLocaleLowerCase`, même convention que la liste de « Mon travail ») ;
+ * déjà retournées. Comparaison sans casse ni accents (`foldText`, comme la recherche globale et la liste de « Mon travail ») ;
  * un critère inconnu est ignoré, jamais destructeur.
  */
 export function filterProjects(rows: readonly PortfolioProjectRow[], query: string, filters: ReadonlySet<PriorityFilter>): PortfolioProjectRow[] {
-  const q = query.trim().toLocaleLowerCase('fr');
+  const q = foldText(query.trim());
   const wanted = PRIORITY_FILTERS.filter((f) => filters.has(f.key));
-  return rows.filter((r) => (!q || `${r.name} ${r.code ?? ''}`.toLocaleLowerCase('fr').includes(q)) && wanted.every((f) => f.active(r)));
+  return rows.filter((r) => (!q || foldText(`${r.name} ${r.code ?? ''}`).includes(q)) && wanted.every((f) => f.active(r)));
 }
 
 /** Ligne de la synthèse : projet, avancement, retards, blocages, prochain jalon. */
