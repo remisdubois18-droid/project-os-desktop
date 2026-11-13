@@ -66,7 +66,7 @@ import { INDIVIDUAL_STATION, grantNodeFor, grantOnStation, stationProblem, type 
 import { withinCeiling } from './ceiling';
 import type { AccessScope } from '../../../core/contracts/api/access';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
-import { slugify } from '../../../core/domain/text';
+import { plural, slugify } from '../../../core/domain/text';
 import {
   EXTENSION_FILE_SUFFIX,
   EXTENSION_FORMAT,
@@ -495,7 +495,7 @@ export class ExtensionService {
         findings.push({
           severity: 'warning',
           code: 'grants_dropped',
-          message: `Cette version n’exécute pas de code : les ${existingGrants.length} accord(s) de permission en vigueur seront retirés. Une version ultérieure avec du code devra les obtenir de nouveau.`,
+          message: `Cette version n’exécute pas de code : ${existingGrants.length > 1 ? `les ${existingGrants.length} accords de permission en vigueur seront retirés` : 'l’accord de permission en vigueur sera retiré'}. Une version ultérieure avec du code devra les obtenir de nouveau.`,
         });
       }
       // Reprise des accords sans reconfirmation (R-29, R2-N-1, R2-N-3) : seulement si le paquet est IDENTIQUE à la version
@@ -680,7 +680,7 @@ export class ExtensionService {
         entityId: 'policy',
         action: 'extensions.policy_changed',
         data: {
-          summary: `Politique des extensions : signature ${p.requireSignature ? 'exigée' : 'non exigée'}, ${approved.length ? `${approved.length} éditeur(s) approuvé(s)` : 'tout éditeur à la signature valide'}`,
+          summary: `Politique des extensions : signature ${p.requireSignature ? 'exigée' : 'non exigée'}, ${approved.length ? `${plural(approved.length, 'éditeur approuvé', 'éditeurs approuvés')}` : 'tout éditeur à la signature valide'}`,
           requireSignature: p.requireSignature,
           approvedPublishers: approved,
           ceiling: ceiling === null ? null : ceiling.map((c) => ({ permission: c.permission, scope: scopeText(c.scope, this.projectName) })),
@@ -890,7 +890,7 @@ export class ExtensionService {
           entityId: manifest.id,
           action: 'extensions.installed',
           data: {
-            summary: `Extension « ${manifest.name} » ${manifest.version} installée (${inspection.mode === 'upgrade' ? `mise à jour depuis ${before?.current_version}` : inspection.mode === 'reinstall' ? 'réinstallation' : 'nouvelle'}) : ${added} contribution(s) ajoutée(s), ${unchanged} déjà présente(s)${reactivated ? `, ${reactivated} remise(s) en service` : ''}`,
+            summary: `Extension « ${manifest.name} » ${manifest.version} installée (${inspection.mode === 'upgrade' ? `mise à jour depuis ${before?.current_version}` : inspection.mode === 'reinstall' ? 'réinstallation' : 'nouvelle'}) : ${plural(added, 'contribution ajoutée', 'contributions ajoutées')}, ${plural(unchanged, 'déjà présente', 'déjà présentes')}${reactivated ? `, ${plural(reactivated, 'remise', 'remises')} en service` : ''}`,
             version: manifest.version,
             checksum: inspection.checksum,
             mode: inspection.mode,
@@ -1142,7 +1142,7 @@ export class ExtensionService {
       }
     } catch (e) {
       // L'extension reste active ; ce qui a déjà été mis hors service est connu (réactivation) ; relancer complète.
-      this.traceInterruption(id, 'extensions.disable_interrupted', `Désactivation de l’extension « ${r.name} » interrompue après ${count} contribution(s) mise(s) hors service : ${message(e)} (l’extension reste active ; relancez la désactivation pour la compléter)`, { count });
+      this.traceInterruption(id, 'extensions.disable_interrupted', `Désactivation de l’extension « ${r.name} » interrompue après ${plural(count, 'contribution mise', 'contributions mises')} hors service : ${message(e)} (l’extension reste active ; relancez la désactivation pour la compléter)`, { count });
       throw e;
     }
     this.s.tx(() => {
@@ -1152,7 +1152,7 @@ export class ExtensionService {
         entityKind: EXTENSION_ENTITY,
         entityId: id,
         action: 'extensions.disabled',
-        data: { summary: `Extension « ${r.name} » désactivée (${reason}) : ${count} contribution(s) mise(s) hors service, rien n’est retiré des projets`, reason, count },
+        data: { summary: `Extension « ${r.name} » désactivée (${reason}) : ${plural(count, 'contribution mise', 'contributions mises')} hors service, rien n’est retiré des projets`, reason, count },
       });
     });
     return this.get(id);
@@ -1212,7 +1212,7 @@ export class ExtensionService {
         entityKind: EXTENSION_ENTITY,
         entityId: id,
         action: 'extensions.enabled',
-        data: { summary: `Extension « ${r.name} » réactivée : ${count} contribution(s) remise(s) en service`, count },
+        data: { summary: `Extension « ${r.name} » réactivée : ${plural(count, 'contribution remise', 'contributions remises')} en service`, count },
       });
     });
     return this.get(id);
@@ -1233,7 +1233,7 @@ export class ExtensionService {
         entityId: id,
         action: 'extensions.uninstalled',
         data: {
-          summary: `Extension « ${r.name} » désinstallée${reason ? ` (${reason})` : ''} : ${kept} contribution(s) conservée(s) avec leur origine, aucune méthode, version, modèle ni donnée retiré`,
+          summary: `Extension « ${r.name} » désinstallée${reason ? ` (${reason})` : ''} : ${plural(kept, 'contribution conservée', 'contributions conservées')} avec leur origine, aucune méthode, version, modèle ni donnée retiré`,
           reason: reason || null,
           kept,
         },
@@ -1387,7 +1387,7 @@ export class ExtensionService {
       }
       if (asked.size === 0) throw new PosError('VALIDATION', 'Choisissez au moins un hôte déclaré par l’extension.');
       const outside = [...asked.keys()].filter((h) => !declared.has(h));
-      if (outside.length > 0) throw new PosError('VALIDATION', `Hôte(s) non déclaré(s) par l’extension : ${outside.join(', ')} — rien n’est accordé au-delà de sa déclaration.`);
+      if (outside.length > 0) throw new PosError('VALIDATION', `${outside.length > 1 ? 'Hôtes non déclarés' : 'Hôte non déclaré'} par l’extension : ${outside.join(', ')} — rien n’est accordé au-delà de sa déclaration.`);
       // Accès au réseau local : seulement pour une origine déclarée « hôte local », et accordé explicitement (M2-N-1).
       const notLocal = [...asked].filter(([o, local]) => local && declared.get(o) !== true).map(([o]) => o);
       if (notLocal.length > 0) throw new PosError('VALIDATION', `Accès au réseau local demandé pour une origine que l’extension ne déclare pas « hôte local » : ${notLocal.join(', ')} — rien n’est accordé.`);
@@ -1823,7 +1823,7 @@ export class ExtensionService {
         entityId: r.id,
         action: 'extensions.panel_published',
         data: {
-          summary: `Panneau de l’extension « ${r.name} » publié (${panel.placement === 'project' ? 'écran du projet' : 'accueil de l’espace'}) : ${panelElementCount(draft)} élément(s), ${Buffer.byteLength(text, 'utf8')} octets`,
+          summary: `Panneau de l’extension « ${r.name} » publié (${panel.placement === 'project' ? 'écran du projet' : 'accueil de l’espace'}) : ${plural(panelElementCount(draft), 'élément', 'éléments')}, ${Buffer.byteLength(text, 'utf8')} octets`,
           runId,
           placement: panel.placement,
           elements: panelElementCount(draft),
@@ -2021,7 +2021,7 @@ export class ExtensionService {
         entityId: r.id,
         action: o.outcome === 'completed' ? 'extensions.run_completed' : 'extensions.run_failed',
         data: {
-          summary: `Exécution ${scheduled ? 'planifiée ' : ''}de l’extension « ${r.name} » ${r.current_version} ${labels[o.outcome]} : ${counts.calls} appel(s) accepté(s), ${counts.refused} refusé(s)${applied ? `, ${applied} écriture(s) appliquée(s) sans confirmation` : ''}${o.outcome === 'completed' ? '' : ` — ${o.message}`}`,
+          summary: `Exécution ${scheduled ? 'planifiée ' : ''}de l’extension « ${r.name} » ${r.current_version} ${labels[o.outcome]} : ${plural(counts.calls, 'appel accepté', 'appels acceptés')}, ${plural(counts.refused, 'refusé', 'refusés')}${applied ? `, ${plural(applied, 'écriture appliquée', 'écritures appliquées')} sans confirmation` : ''}${o.outcome === 'completed' ? '' : ` — ${o.message}`}`,
           runId,
           outcome: o.outcome,
           trigger,
@@ -2233,7 +2233,7 @@ export class ExtensionService {
       if (refusals.size > 0) {
         throw new PosError(
           'VALIDATION',
-          `Extension non créée : ${refusals.size} modèle(s) seraient refusés à l’installation (contenu actif ou problèmes). Retirez-les de la sélection ou corrigez-les.`,
+          `Extension non créée : ${refusals.size > 1 ? `${refusals.size} modèles seraient refusés` : '1 modèle serait refusé'} à l’installation (contenu actif ou problèmes). ${refusals.size > 1 ? 'Retirez-les de la sélection ou corrigez-les' : 'Retirez-le de la sélection ou corrigez-le'}.`,
           [...refusals.values()].map(({ name, reasons }) => ({ message: `« ${name} » — ${reasons.join(' ; ')}` })),
         );
       }
@@ -2368,7 +2368,7 @@ export class ExtensionService {
           entityId: p.id,
           action: 'extensions.created',
           data: {
-            summary: `Extension « ${manifest.name} » ${manifest.version} créée pour partage (${p.methods.length} méthode(s), ${p.templates.length} modèle(s)${stripped ? `, métadonnées identifiantes retirées de ${stripped} modèle(s)` : ''})`,
+            summary: `Extension « ${manifest.name} » ${manifest.version} créée pour partage (${plural(p.methods.length, 'méthode', 'méthodes')}, ${plural(p.templates.length, 'modèle', 'modèles')}${stripped ? `, métadonnées identifiantes retirées de ${plural(stripped, 'modèle', 'modèles')}` : ''})`,
             path: written.path,
             checksum,
             // Remplacement d'un fichier existant confirmé par la personne : tracé (R-41).

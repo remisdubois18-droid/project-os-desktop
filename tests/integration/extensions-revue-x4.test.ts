@@ -100,7 +100,7 @@ describe('relecture indépendante X4 : constats corrigés', () => {
     host.program = async () => null;
     const r = await app.call('extensions.run', { id: ID });
     const calls = (await app.call('extensions.activity', { id: ID })).calls.filter((c) => c.runId === r.run.id);
-    expect(calls).toEqual([expect.objectContaining({ capability: 'isolation', allowed: false, code: 'isolation_blocked', message: expect.stringContaining('3 requête(s) du processus isolé coupée(s)') })]);
+    expect(calls).toEqual([expect.objectContaining({ capability: 'isolation', allowed: false, code: 'isolation_blocked', message: expect.stringContaining('3 requêtes du processus isolé coupées') })]);
     host.blockedRequests = 0;
     const quiet = await app.call('extensions.run', { id: ID });
     expect((await app.call('extensions.activity', { id: ID })).calls.filter((c) => c.runId === quiet.run.id)).toEqual([]);

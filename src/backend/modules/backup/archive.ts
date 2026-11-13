@@ -793,7 +793,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     migrationsToApply = compat.pending;
     checks.push(
       compat.pending.length > 0
-        ? `Compatible : ${compat.pending.length} mise(s) à jour de structure seront appliquées à l’ouverture.`
+        ? `Compatible : ${compat.pending.length > 1 ? `${compat.pending.length} mises à jour de structure seront appliquées` : '1 mise à jour de structure sera appliquée'} à l’ouverture.`
         : 'Compatible avec cette version du logiciel.',
     );
     // Objets de schéma (CH-80, constat D-2) : catalogue dérivé des migrations déclarées appliquées —

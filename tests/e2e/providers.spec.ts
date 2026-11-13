@@ -79,7 +79,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Adresse du point d’accès').fill(server.base.openai);
     await dialog.getByRole('button', { name: 'Tester la connexion' }).click();
-    await expect(dialog.locator('[data-test-ok="non"]')).toContainText('2 modèle(s) lu(s)');
+    await expect(dialog.locator('[data-test-ok="non"]')).toContainText('2 modèles lus');
     await expect(dialog.locator('[data-test-ok="non"]')).toContainText('Choisissez un modèle');
     await dialog.getByLabel('Modèle', { exact: true }).fill('modele-simule-a');
     await dialog.getByRole('button', { name: 'Tester la connexion' }).click();
@@ -118,7 +118,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const sent = server.requests.length;
     await shot(page, 'm02-apercu');
     await preview.getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
-    await expect(page.getByRole('status').filter({ hasText: '2 proposition(s) à valider.' })).toContainText('Aucun élément n’a été créé.');
+    await expect(page.getByRole('status').filter({ hasText: '2 propositions à valider.' })).toContainText('Aucun élément n’a été créé.');
     expect(server.requests.length).toBe(sent + 1);
     const items = await api<{ title: string }[]>(page, 'items.list', { projectId: project.id });
     expect(items.map((i) => i.title)).not.toContain('Envoyer le compte rendu aux participants');
@@ -142,7 +142,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
-    await expect(page.getByRole('table')).toContainText('2 proposition(s)');
+    await expect(page.getByRole('table')).toContainText('2 propositions');
     await app.close();
   } finally {
     await server.close();

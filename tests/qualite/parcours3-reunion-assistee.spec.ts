@@ -62,7 +62,7 @@ async function preparer(
   }
   await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
   await page.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: '2 proposition(s) à valider.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '2 propositions à valider.' })).toBeVisible();
   await page.locator('[data-proposal="Envoyer le compte rendu aux participants"]').getByRole('button', { name: 'Valider' }).click();
   await expect(page.locator('[data-proposal="Envoyer le compte rendu aux participants"]')).toHaveCount(0);
   return { app, page, projectId: project.id };
