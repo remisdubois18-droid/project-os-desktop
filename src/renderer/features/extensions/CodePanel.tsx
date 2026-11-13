@@ -445,8 +445,8 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
       {last && (
         <div aria-label="Résultat de l’exécution">
           <p>
-            <Badge tone={RUN_OUTCOME_TONES[last.run.outcome]}>{RUN_OUTCOME_LABELS[last.run.outcome]}</Badge> {last.run.message} · {plural(last.run.calls, 'appel', 'appels')}
-            accepté(s), {last.run.refused} refusé(s)
+            <Badge tone={RUN_OUTCOME_TONES[last.run.outcome]}>{RUN_OUTCOME_LABELS[last.run.outcome]}</Badge> {last.run.message} · {plural(last.run.calls, 'appel accepté', 'appels acceptés')},{' '}
+            {plural(last.run.refused, 'refusé', 'refusés')}
           </p>
           <AppliedWritesNotice applied={last.run.appliedWrites} />
           {last.run.outcome === 'completed' && <pre className="extension-result">{JSON.stringify(last.result, null, 2)}</pre>}
@@ -480,7 +480,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                     <Badge tone={RUN_OUTCOME_TONES[r.outcome]}>{RUN_OUTCOME_LABELS[r.outcome]}</Badge>
                   </td>
                   <td>
-                    {r.calls} accepté(s), {r.refused} refusé(s)
+                    {plural(r.calls, 'appel accepté', 'appels acceptés')}, {plural(r.refused, 'refusé', 'refusés')}
                     {r.appliedWrites && (
                       <>
                         <br />
