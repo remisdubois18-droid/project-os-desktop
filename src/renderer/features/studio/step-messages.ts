@@ -25,6 +25,8 @@ export function citationsSentence(c: StepCitations): string {
   const parts: string[] = [];
   if (c.exitPoints.length > 0) parts.push(plural(c.exitPoints.length, 'point de validation', 'points de validation'));
   if (c.expectedTypes.length > 0) parts.push(plural(c.expectedTypes.length, 'type d’éléments attendus', 'types d’éléments attendus'));
+  if (c.documents && c.documents.length > 0) parts.push(plural(c.documents.length, 'document attendu', 'documents attendus'));
+  if (c.meetings && c.meetings.length > 0) parts.push(plural(c.meetings.length, 'réunion attendue', 'réunions attendues'));
   if (c.starterItems.length > 0) parts.push(plural(c.starterItems.length, 'élément de départ', 'éléments de départ'));
   if (c.moduleRefs > 0) parts.push(plural(c.moduleRefs, 'autre réglage de modules', 'autres réglages de modules'));
   if (parts.length === 0) return 'Aucun point de validation, élément ni autre réglage de la méthode ne la cite.';
