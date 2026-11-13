@@ -78,7 +78,7 @@
           {
             "message": "La note de cadrage est validée.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
@@ -130,13 +130,13 @@
           {
             "message": "La conception générale est validée.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
             "message": "Au moins un élément du carnet est prêt (ou déjà commencé).",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
@@ -196,7 +196,7 @@
           {
             "message": "Au moins une itération est terminée.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -269,13 +269,13 @@
           {
             "message": "Au moins une version est livrée.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
             "message": "Le procès-verbal de recette est validé.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -321,7 +321,7 @@
           {
             "message": "Le bilan de projet est validé.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
@@ -584,7 +584,7 @@
       {
         "message": "La note de cadrage est validée.",
         "ok": false,
-        "detail": "0 élément(s) pour 1 attendu(s).",
+        "detail": "0 élément pour 1 attendu.",
         "enDefaut": 0
       }
     ],

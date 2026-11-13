@@ -348,7 +348,7 @@ describe('S3 — copie réduite (F5)', () => {
       () => null,
       (e: { code: string; message: string }) => e,
     );
-    expect(error).toMatchObject({ code: "FORBIDDEN", message: "Ce poste ne détient pas tout le projet : la référence de base doit être enregistrée depuis un poste qui l'a en entier." });
+    expect(error).toMatchObject({ code: "FORBIDDEN", message: "Ce poste ne détient pas tout le projet : la référence de base doit être enregistrée depuis un poste qui l’a en entier." });
     expect(journal(t.x)).toEqual([]);
     expect(t.x.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM project_baselines')!.n).toBe(0);
     // Un poste qui détient le projet en entier l'enregistre toujours.
