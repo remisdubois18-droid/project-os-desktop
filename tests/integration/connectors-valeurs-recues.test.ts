@@ -401,10 +401,17 @@ describe('CF-Ta : clé présente mais qui n’est pas celle des liens (VaultMana
     expect(state(id)).toEqual(before);
   }
 
-  it('T-5 e : migration guidée du trousseau vers le coffre applicatif (la clé A remplace B) → refus linkKeyMismatch, rien d’écrit', async () => {
+  it('T-5 e : migration guidée du trousseau vers le coffre applicatif : le coffre l’emporte (D-223), la clé B des liens est gardée → analyse reprise, aucun refus', async () => {
+    // Avant D-223, la migration recopiait A sur B (« la clé A remplace B ») et l’analyse était refusée (linkKeyMismatch) :
+    // le propriétaire a tranché « le coffre l’emporte », la clé des liens n’est plus jamais remplacée par la migration.
     const { id, mgr } = await keyAThenLinksUnderB();
+    const keyB = mgr.store.get(`connectors/${id}.link-key`);
     expect(mgr.migrateSecrets().migratedKeys).toBe(1);
-    await refusedAsForeignKey(id, mgr);
+    expect(mgr.store.get(`connectors/${id}.link-key`)).toBe(keyB);
+    g.rest!.issues[0]!.title = 'Ticket 1 renommé dans l’outil';
+    const a = await g.app.call('connectors.analyse', { id });
+    mgr.dispose();
+    expect([a.problems, a.rows[0]!.status]).toEqual([[], 'update']);
   });
 
   it('T-5 f : retrait de la déclaration du coffre applicatif (retour au trousseau, clé A) → refus linkKeyMismatch, rien d’écrit', async () => {

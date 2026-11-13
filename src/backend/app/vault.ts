@@ -929,7 +929,7 @@ export class VaultManager {
     const backupFile = this.backupLegacyFile(legacy.file);
     const failed: string[] = [];
     let migrated = 0;
-    // Entrées écrites au coffre, à vérifier contre le FICHIER avant tout retrait de secrets.json.
+    // Entrées à vérifier contre le FICHIER avant tout retrait de secrets.json (écrites, ou déjà au coffre : valeur du coffre attendue).
     const copied: Array<[string, string]> = [];
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i]!;
@@ -942,6 +942,17 @@ export class VaultManager {
       }
       if (value === null) {
         failed.push(k); // listée puis absente à la relecture : rien à copier, comptée non migrée.
+        continue;
+      }
+      // Le coffre l'emporte (décision du propriétaire, D-223) : une valeur déjà gardée au coffre n'est jamais remplacée
+      // par celle de « secrets.json » (une clé de sauvegarde automatique régénérée après la création du coffre serait
+      // sinon écrasée, rendant illisibles les copies faites depuis). La lecture passe par le contenu déverrouillé gardé
+      // en mémoire (pas une relecture du fichier) : aucune dérivation scrypt de plus. L'entrée déjà au coffre n'est pas
+      // réécrite ; seul son doublon est retiré du fichier, préservé dans la copie .bak ; la valeur attendue à la
+      // relecture de vérification est celle du coffre.
+      const existing = this.appVault.get(k);
+      if (existing !== null) {
+        copied.push([k, existing]);
         continue;
       }
       try {

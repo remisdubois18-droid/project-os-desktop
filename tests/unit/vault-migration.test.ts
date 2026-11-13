@@ -138,6 +138,26 @@ describe('vault.migrateSecrets', () => {
     expect(again.backupFile).toBeNull();
   });
 
+  it('le coffre l’emporte (décision du propriétaire, D-223) : une valeur déjà gardée au coffre n’est jamais remplacée ; l’entrée d’origine quitte secrets.json et reste dans la copie .bak', () => {
+    const settings = dir();
+    const c = cipher();
+    const legacy = legacyWith(settings, c, ENTRIES);
+    c.on = false;
+    const mgr = withoutKeyring(settings, legacy);
+    mgr.create({ password: PW });
+    // Clé de sauvegarde automatique déjà tirée dans le coffre après sa création : les copies faites depuis en dépendent.
+    mgr.store.set('backup/auto-espace', 'cle-du-coffre');
+    const r = mgr.migrateSecrets();
+    expect(mgr.store.get('backup/auto-espace')).toBe('cle-du-coffre'); // jamais écrasée par l’ancienne valeur
+    expect(mgr.store.get('providers/openai')).toBe('sk-valeur-une'); // les autres entrées basculent comme avant
+    expect(mgr.store.get('connectors/agenda')).toBe('jeton-agenda');
+    expect([r.migratedKeys, r.remainingKeys]).toEqual([3, 0]);
+    expect(legacy.keys()).toEqual([]); // l’entrée d’origine n’attend plus de bascule : plus d’invitation sans fin
+    expect(r.status.legacyKeys).toBe(0);
+    // L’ancienne valeur n’est pas perdue : elle reste dans la copie de sécurité, jamais relue par l’application.
+    expect(Object.keys(JSON.parse(readFileSync(r.backupFile!, 'utf8')).secrets)).toContain('backup/auto-espace');
+  });
+
   it('refus : sans appel à migrateSecrets, secrets.json reste intact', () => {
     const settings = dir();
     const c = cipher();
