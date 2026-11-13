@@ -78,8 +78,10 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   await expect(list.locator('[data-starter="planification"]')).toContainText('Obligatoire.');
   expect(await titles(page, 'Portail des familles')).toEqual([]);
   // Échap après une modification : confirmation demandée ; refusée, l'étape reste ouverte.
-  page.once('dialog', (d) => void d.dismiss());
   await page.keyboard.press('Escape');
+  const quitter = page.getByRole('dialog', { name: 'Quitter sans créer les éléments de départ ?' });
+  await quitter.getByRole('button', { name: 'Rester ici' }).click();
+  await expect(quitter).toBeHidden();
   await expect(page.getByTestId('wizard-step')).toHaveText('Étape 3 sur 3');
   await date.fill('2026-11-09');
   await dialog.getByRole('button', { name: 'Créer les éléments cochés' }).click();
