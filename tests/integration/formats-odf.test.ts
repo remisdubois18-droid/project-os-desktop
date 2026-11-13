@@ -138,7 +138,7 @@ describe('export et métadonnées', () => {
   it('import par défaut : métadonnées identifiantes retirées de la copie (dites) ; export anonymisé d’une version ; source intacte (formats:odt:export, formats:ott:export)', async () => {
     const source = readFileSync(corpus('note.odt'));
     const t = await app.call('documents.importTemplate', { sourcePath: corpus('note.odt'), name: 'Sans appartenance' });
-    expect(t.versions[0]!.notices).toEqual([expect.stringContaining('1 image'), expect.stringMatching(/Métadonnées identifiantes retirées de cette copie : .*Auteur initial : Camille Martin.*Propriété personnalisée : Service/)]);
+    expect(t.versions[0]!.notices).toEqual([expect.stringContaining('1 image dans le modèle'), expect.stringMatching(/Métadonnées identifiantes retirées de cette copie : .*Auteur initial : Camille Martin.*Propriété personnalisée : Service/)]);
     expect(readZipPart(t.versions[0]!.absolutePath, 'meta.xml')).not.toContain('Camille Martin');
     expect(readFileSync(corpus('note.odt')).equals(source)).toBe(true);
 
