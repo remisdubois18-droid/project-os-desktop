@@ -158,6 +158,6 @@ describe('relance 2 : échelle étendue sans mise à jour de la formule', () => 
     expect(reg.configured).toBe(true);
     expect(reg.rows[0]).toMatchObject({ rated: true, score: null, level: null });
     expect(reg.issues.map((i) => i.path)).toEqual(['modules.risks.types.0.scoreField', 'rows.RQ-1']);
-    expect(reg.issues[0]!.message).toContain('4 case(s)');
+    expect(reg.issues[0]!.message).toContain('4 cases');
   });
 });

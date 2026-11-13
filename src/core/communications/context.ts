@@ -4,6 +4,7 @@
  * la dernière version publiée d'un compte rendu. Une donnée absente reste absente (`null`) : jamais inventée.
  */
 import type { Cockpit, CockpitEntry } from '../domain/cockpit';
+import { plural } from '../domain/text';
 import { calendarFor } from '../domain/workcal-resolve';
 import { countWorkdays, MAX_DATE, MIN_DATE, type WorkCalendar } from '../domain/workdays';
 import type { CommunicationContext, ContextSection } from './model';
@@ -118,7 +119,7 @@ export function buildCommunicationContext(input: ContextInput): CommunicationCon
   if (input.risks) {
     const sorted = [...input.risks].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
     risks = sorted.slice(0, MAX_RISKS).map((r) => `${r.ref} — ${oneLine(r.title)}${r.level ? ` (niveau : ${oneLine(r.level)})` : ''}`);
-    if (sorted.length > MAX_RISKS) risks.push(`… et ${sorted.length - MAX_RISKS} autre(s) risque(s) ouvert(s)`);
+    if (sorted.length > MAX_RISKS) risks.push(`… et ${plural(sorted.length - MAX_RISKS, 'autre risque ouvert', 'autres risques ouverts')}`);
   }
 
   return {

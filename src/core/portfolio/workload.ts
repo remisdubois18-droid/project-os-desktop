@@ -11,7 +11,7 @@ import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { FinanceConfigState, WorkloadPeriodKind } from '../contracts/api/finance';
 import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
-import { foldText } from '../domain/text';
+import { foldText, plural } from '../domain/text';
 import { computeWorkloadDetailed, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam } from '../finance';
 
 export interface WorkloadProjectInput {
@@ -176,8 +176,8 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
                 resource: resource!,
                 period: p.key,
                 message: isReduced
-                  ? `Surcharge : ${resource} — ${p.label} : ${formatAmount(load)} ${unit} sur ${projectsCount} projet${projectsCount > 1 ? 's' : ''} pour une capacité partagée de la période de ${formatAmount(judged!)} ${unit} (${formatAmount(capacity!)} ${unit} saisis, réduits des jours non travaillés) (dépassement de ${formatAmount(load - judged!)} ${unit}).`
-                  : `Surcharge : ${resource} — ${p.label} : ${formatAmount(load)} ${unit} sur ${projectsCount} projet(s) pour une capacité partagée de ${formatAmount(judged!)} ${unit} (dépassement de ${formatAmount(load - judged!)} ${unit}).`,
+                  ? `Surcharge : ${resource} — ${p.label} : ${formatAmount(load)} ${unit} sur ${plural(projectsCount, 'projet', 'projets')} pour une capacité partagée de la période de ${formatAmount(judged!)} ${unit} (${formatAmount(capacity!)} ${unit} saisis, réduits des jours non travaillés) (dépassement de ${formatAmount(load - judged!)} ${unit}).`
+                  : `Surcharge : ${resource} — ${p.label} : ${formatAmount(load)} ${unit} sur ${plural(projectsCount, 'projet', 'projets')} pour une capacité partagée de ${formatAmount(judged!)} ${unit} (dépassement de ${formatAmount(load - judged!)} ${unit}).`,
               });
             }
             return { period: p.key, load, overload, contributions, ...(isReduced ? { capacity: periodCapacity! } : {}) };
@@ -210,14 +210,14 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
     alerts,
     nameWarnings: out.flatMap(nameWarnings),
     explanations: [
-      `Charge d’une ressource par ${periodWord} = somme, sur les ${configured} projet(s) dont la méthode configure la charge, de la charge calculée par la règle de l’onglet « Charge » de chaque projet (${days === null ? 'répartition au prorata des jours du calendrier (jours de travail non lus)' : 'répartition au prorata des jours de travail de la ressource'} entre début et fin ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
+      `Charge d’une ressource par ${periodWord} = somme, sur ${plural(configured, 'projet dont la méthode configure', 'projets dont la méthode configure')} la charge, de la charge calculée par la règle de l’onglet « Charge » de chaque projet (${days === null ? 'répartition au prorata des jours du calendrier (jours de travail non lus)' : 'répartition au prorata des jours de travail de la ressource'} entre début et fin ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
       // Phrase de la capacité : seulement si une capacité s'applique au tableau rendu (même unité, même période ; D-174), comme le recalcul du filtre d'accès.
       ...(days === null ? [] : [WORKLOAD_DAYS_TEXT, ...(reduced || capacities.some((c) => c.period === period && groups.has(c.unit)) ? [WORKLOAD_CAPACITY_TEXT] : [])]),
       ...carriedNotes,
       ...(fallbackText ? [fallbackText] : []),
       ...(unusableText ? [unusableText] : []),
       includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
-      `Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus, sauf si la méthode d’un projet demande de compter les objets terminés${includeDoneProjects ? ` (${includeDoneProjects} projet(s) concerné(s))` : ''}.`,
+      `Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus, sauf si la méthode d’un projet demande de compter les objets terminés${includeDoneProjects ? ` (${plural(includeDoneProjects, 'projet concerné', 'projets concernés')})` : ''}.`,
       'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',
       `Surcharge = charge de la période supérieure à la capacité partagée ${days === null ? 'saisie ici pour la ressource' : 'de la période : la capacité saisie ici pour la ressource, réduite de ses jours non travaillés'} (dans l’unité du tableau, par ${periodWord}). Les capacités saisies dans l’onglet « Charge » de chaque projet ne sont pas reprises : elles ne valent que pour ce projet.`,
       'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième).',
