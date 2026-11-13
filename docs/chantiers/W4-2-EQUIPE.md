@@ -41,7 +41,11 @@ Dix points, tous pris : `equipe-1` à `equipe-7`, `essais-e2e-456-3`, `essais-e2
 
 ### Résultats
 
-(à compléter en fin de lot : `npm run typecheck`, `npx vitest run` complet, `node scripts/build.mjs`, `node scripts/run-e2e.mjs` complet.)
+(à compléter : `npx vitest run` complet et `node scripts/run-e2e.mjs` complet, relancés après le dernier correctif.)
+
+- `npm run typecheck` : **0 erreur**.
+- `node scripts/build.mjs` : **Build terminé** (27 paquets regroupés).
+- Passages ciblés, sur le produit assemblé : `tests/e2e/w4-2-equipe-coffre.spec.ts` **3 passages de suite verts** ; `w3-5-equipe-deux-postes.spec.ts` entier **13 verts, 1 ignoré** (le `fixme` de la Demande W3-5-A) avec `team-setup.spec.ts` et `sync.spec.ts` ; `tests/integration/w4-2-equipe-refus.test.ts` **4 verts** ; `sync-relance-lk3.test.ts` **34 verts** ; `sync-k14-contrat.test.ts` **4 verts** ; essais d’écran rendus en entier (`sync-page-empreinte`, `v2-7-limites-portee`, `sync-dossier-recuperation-page`, `sync-point-move-leave`, `w4-2-equipe-coffre-libelles`) **12 verts**.
 
 ### Limites
 
