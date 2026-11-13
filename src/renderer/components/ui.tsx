@@ -119,6 +119,19 @@ export function FormField({
  */
 const modalStack: { id: number; el: HTMLDivElement }[] = [];
 let modalSeq = 0;
+/**
+ * Dernier élément qui a eu le focus (hors page). Un bouton désactivé pendant l'attente perd son focus au profit de la page
+ * (`BODY`) : la fenêtre ouverte ensuite le prend comme déclencheur au lieu de la page (revue g47 `sauvegarde-coffre-1`).
+ */
+let lastFocused: Element | null = null;
+let trackingFocus = false;
+function trackFocus(): void {
+  if (trackingFocus || typeof document === 'undefined') return;
+  trackingFocus = true;
+  document.addEventListener('focusin', (e) => {
+    if (e.target instanceof Element && e.target !== document.body) lastFocused = e.target;
+  });
+}
 
 /** Vrai si `id` est le dialogue au-dessus de la pile (le seul qui réponde au clavier). */
 export function topModalIs(id: number): boolean {
@@ -157,7 +170,10 @@ export function Modal({
   const [level] = useState(() => modalStack.length);
 
   useEffect(() => {
-    previous.current = document.activeElement;
+    trackFocus();
+    const active = document.activeElement;
+    // Focus sur la page : le déclencheur réel est le dernier élément actif (bouton désactivé pendant l'attente, par exemple).
+    previous.current = active === document.body || active === null ? lastFocused : active;
     const el = ref.current!;
     modalStack.push({ id: me, el });
     // Focus initial dans le dialogue : `data-autofocus` visible si l'appelant désigne un contrôle, sinon le premier
@@ -172,9 +188,11 @@ export function Modal({
       const i = modalStack.findIndex((m) => m.id === me);
       if (i >= 0) modalStack.splice(i, 1);
       const prev = previous.current as HTMLElement | null;
-      // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu.
+      // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu ou n'est pas atteignable
+      // (désactivé, masqué, dans un dialogue qui n'est plus au-dessus).
       const fallback = modalStack.length > 0 ? modalStack[modalStack.length - 1]!.el : null;
-      (prev?.isConnected ? prev : ((fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body)).focus();
+      const reachable = prev?.isConnected && !prev.matches(':disabled') && !prev.closest('[inert]') && (!fallback || fallback.contains(prev));
+      (reachable ? prev! : ((fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body)).focus();
     };
   }, [me]);
 
