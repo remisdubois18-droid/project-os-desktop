@@ -83,6 +83,9 @@ const LINK_KIND_LABELS: Record<string, string> = {
   decided_in: 'décision prise en réunion',
 };
 
+/** Lecture d'un lien dont le genre n'est pas connu du noyau. */
+const LINK_FALLBACK_LABEL = 'lien';
+
 /** Libellés neutres des genres d'entité du noyau (les types d'objets prennent le libellé de la méthode). */
 export const ENTITY_KIND_LABELS: Record<string, string> = {
   workspace: 'Espace',
@@ -175,6 +178,37 @@ function whereClause(f: AuditFilters): { sql: string; params: unknown[] } {
     const cols = ['e.action', 'e.actor_name', 'e.entity_id', 'e.changes', 'e.data', 'i.ref', 'i.title', 'p.name'];
     conds.push(`(${cols.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
     params.push(...cols.map(() => likeEscape(f.text!)));
+    // Sujet affiché (W4-1, journal-1) : les colonnes ci-dessus ne portent pas le texte que `enrich` écrit (libellé du genre de
+    // lien, référence et titre d'un document, nom d'une méthode). Ajouts seulement : rien de ce qui était trouvé ne l'est moins.
+    const like = likeEscape(f.text);
+    const wanted = asciiLower(f.text);
+    const shown = (label: string) => asciiLower(label).includes(wanted);
+    const known = Object.keys(LINK_KIND_LABELS);
+    const kinds = known.filter((k) => shown(LINK_KIND_LABELS[k]!));
+    const subject: string[] = [];
+    if (kinds.length > 0) {
+      subject.push(`(e.entity_kind = 'link' AND json_extract(e.data, '$.kind') IN (${kinds.map(() => '?').join(', ')}))`);
+      params.push(...kinds);
+    }
+    if (shown(LINK_FALLBACK_LABEL)) {
+      // Genre de module inconnu : lu « lien ».
+      subject.push(`(e.entity_kind = 'link' AND json_extract(e.data, '$.kind') IS NOT NULL AND json_extract(e.data, '$.kind') NOT IN (${known.map(() => '?').join(', ')}))`);
+      params.push(...known);
+    }
+    // Références des deux extrémités d'un lien (`A-2 → A-1`).
+    subject.push(`(e.entity_kind = 'link' AND (
+      EXISTS (SELECT 1 FROM items x WHERE x.id IN (json_extract(e.data, '$.fromId'), json_extract(e.data, '$.toId')) AND x.ref LIKE ? ESCAPE '\\')
+      OR EXISTS (SELECT 1 FROM link_ends x WHERE x.item_id IN (json_extract(e.data, '$.fromId'), json_extract(e.data, '$.toId')) AND x.ref LIKE ? ESCAPE '\\')))`);
+    params.push(like, like);
+    subject.push(`(e.entity_kind = 'document' AND EXISTS (SELECT 1 FROM items d WHERE d.id = e.entity_id AND (d.ref LIKE ? ESCAPE '\\' OR d.title LIKE ? ESCAPE '\\')))`);
+    params.push(like, like);
+    subject.push(`(e.entity_kind = 'method' AND (
+      EXISTS (SELECT 1 FROM method_versions mv WHERE mv.method_key || '@' || mv.version = e.entity_id AND mv.name LIKE ? ESCAPE '\\')
+      OR EXISTS (SELECT 1 FROM method_draft_archive ma WHERE ma.method_key || '@' || ma.version = e.entity_id AND ma.name LIKE ? ESCAPE '\\')))`);
+    params.push(like, like);
+    // Remplace la condition de colonnes déjà posée par « colonnes OU sujet affiché ».
+    const base = conds.pop()!;
+    conds.push(`(${base} OR ${subject.join(' OR ')})`);
   }
   return { sql: conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '', params };
 }
@@ -200,6 +234,17 @@ export class AuditService {
       ...w.params,
       limit,
       offset,
+    );
+  }
+
+  /**
+   * Nom d'une version de méthode (W4-1, journal-2) : la version installée ou brouillon ; à défaut, la dernière archive de
+   * brouillon (archiver ou supprimer un brouillon retire sa ligne de `method_versions`, pas son nom).
+   */
+  private methodName(key: string, version: string): string | undefined {
+    return (
+      this.db.get<{ name: string }>('SELECT name FROM method_versions WHERE method_key = ? AND version = ?', key, version)?.name ??
+      this.db.get<{ name: string }>('SELECT name FROM method_draft_archive WHERE method_key = ? AND version = ? ORDER BY archived_at DESC LIMIT 1', key, version)?.name
     );
   }
 
@@ -260,7 +305,7 @@ export class AuditService {
         case 'link': {
           const from = typeof d.fromId === 'string' ? (refs.get(d.fromId) ?? '?') : '?';
           const to = typeof d.toId === 'string' ? (refs.get(d.toId) ?? '?') : '?';
-          const kind = typeof d.kind === 'string' ? (LINK_KIND_LABELS[d.kind] ?? 'lien') : undefined;
+          const kind = typeof d.kind === 'string' ? (LINK_KIND_LABELS[d.kind] ?? LINK_FALLBACK_LABEL) : undefined;
           subject = `${from} → ${to}${kind ? ` (${kind})` : ''}`;
           break;
         }
@@ -279,8 +324,9 @@ export class AuditService {
         case 'method': {
           // L'identifiant d'une méthode est `clé@version` : la personne lit le nom de la méthode et sa version.
           const at = r.entity_id.lastIndexOf('@');
-          const named = at > 0 ? this.db.get<{ name: string }>('SELECT name FROM method_versions WHERE method_key = ? AND version = ?', r.entity_id.slice(0, at), r.entity_id.slice(at + 1)) : undefined;
-          subject = named ? `${named.name} (version ${r.entity_id.slice(at + 1)})` : 'une méthode';
+          const version = r.entity_id.slice(at + 1);
+          const named = at > 0 ? this.methodName(r.entity_id.slice(0, at), version) : undefined;
+          subject = named ? `${named} (version ${version})` : at > 0 ? `une méthode (version ${version})` : 'une méthode';
           break;
         }
         case 'proposal': {
