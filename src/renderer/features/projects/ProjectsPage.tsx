@@ -128,6 +128,7 @@ export function ProjectsPage() {
   const searchText = fieldShown ? query : '';
   const searching = searchText.trim() !== '';
   const shown = searching ? listed.filter((p) => matchesProjectSearch(searchText, p)) : listed;
+  const onlyClosedExist = (everyone.data ?? []).some((p) => p.status !== 'active' && p.handedBack === undefined);
   const byId = useMemo(() => new Map((everyone.data ?? []).map((p) => [p.id, p] as const)), [everyone.data]);
   const knownIds = useMemo(() => new Set(byId.keys()), [byId]);
   // Un identifiant qu'aucune liste ne montre (projet supprimé, projet que le compte ne lit plus) est ignoré, sans le dire.
@@ -232,19 +233,22 @@ export function ProjectsPage() {
       {filter !== 'trashed' && projects.loading && !projects.data && <Spinner />}
       {filter !== 'trashed' && projects.data && projects.data.length === 0 && filter !== 'active' && <p className="muted">Aucun projet dans cette catégorie.</p>}
       {filter !== 'trashed' && projects.data && projects.data.length === 0 && filter === 'active' && (
+        // Des projets clôturés ou archivés existent : la personne ne doit pas croire avoir perdu son projet (W4-6, D-222).
         <EmptyState
-          title="Aucun projet pour l’instant"
+          title={onlyClosedExist ? 'Aucun projet actif pour l’instant' : 'Aucun projet pour l’instant'}
           action={
             <>
               <Button variant="primary" onClick={() => setCreating(true)}>
-                Créer mon premier projet
+                {onlyClosedExist ? 'Créer un projet' : 'Créer mon premier projet'}
               </Button>
+              {onlyClosedExist && <Button onClick={() => setFilter('all')}>Voir tous mes projets</Button>}
               <Button onClick={openNewBoard}>{NEW_BOARD}</Button>
             </>
           }
         >
-          Choisissez une méthode fournie ou la méthode vierge : l’assistant explique chaque choix et annonce
-          les champs obligatoires de la méthode retenue. La méthode simple fonctionne sans serveur ni service externe.
+          {onlyClosedExist
+            ? 'Vos projets clôturés ou archivés restent dans « Projets ». Choisissez « Clôturés », « Archivés » ou « Tous » ci-dessus pour les retrouver.'
+            : 'Choisissez une méthode fournie ou la méthode vierge : l’assistant explique chaque choix et annonce les champs obligatoires de la méthode retenue. La méthode simple fonctionne sans serveur ni service externe.'}
         </EmptyState>
       )}
       {showBlocks && (

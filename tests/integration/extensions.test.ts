@@ -16,6 +16,7 @@ import { boundedContributionId } from '../../src/core/extensions';
 import { EXT_ID, EXT_METHOD_KEY, buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { dispatcherOf } from '../helpers/backend-internals';
+import { EXTENSION_ILLISIBLE } from '../helpers/w4-6-textes';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -80,7 +81,7 @@ describe('inspection', () => {
     expect(tooNew.findings.find((f) => f.code === 'compatibility')!.message).toMatch(/99\.0\.0 ou plus récent/);
 
     writeFileSync(file('pas-zip.posext'), 'bonjour');
-    await expect(app.call('extensions.inspect', { path: file('pas-zip.posext') })).rejects.toThrow(/archive ZIP attendue/);
+    await expect(app.call('extensions.inspect', { path: file('pas-zip.posext') })).rejects.toThrow(EXTENSION_ILLISIBLE);
     expect(await app.call('extensions.list')).toEqual([]);
   });
 
