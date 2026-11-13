@@ -155,7 +155,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
       } else if (!v.usable) {
         throw new PosError(
           'VALIDATION',
-          'La sauvegarde automatique de sécurité demande un coffre chiffré : aucun n’est utilisable sur ce poste et le repli en clair n’a pas été accepté. Ouvrez « Coffre et secrets » pour créer ou déclarer un coffre chiffré, ou acceptez explicitement le risque de fonctionner sans coffre.',
+          'La sauvegarde automatique de sécurité demande un coffre chiffré : aucun n’est utilisable sur ce poste et le repli en clair n’a pas été accepté. Ouvrez « Coffre des secrets » pour créer ou déclarer un coffre chiffré, ou acceptez explicitement le risque de fonctionner sans coffre.',
           { vaultRequired: true, pending: input.pending },
         );
       } else {
