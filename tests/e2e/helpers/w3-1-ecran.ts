@@ -29,7 +29,10 @@ const INTERDITS: [string, RegExp][] = [
   ['« Phase » pour une étape', /\bPhases?\b/],
   ['apostrophe droite dans un mot', /\p{L}'\p{L}/u],
   ['clé technique', /\b(builtin\.|undefined|\[object|NaN\b|null\b|projects\.|items\.|meetings\.|FORBIDDEN|NOT_FOUND|VALIDATION)/],
-  ['valeur ou clé brute (snake_case, camelCase, état en anglais)', /\b([a-z]{2,}_[a-z_]{2,}|[a-z]+[A-Z][a-z]+(Key|Id|Phase)\b|closed|archived)\b/],
+  // Identifiant technique : UUID, ou « agenda.<identifiant>.notes » (nom de champ suivi d'un identifiant).
+  ['identifiant', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-|\b[a-z]+\.[0-9a-f]{8,}(?:-[0-9a-f]+)*\b/],
+  // Une lettre avant le tiret bas suffit (a_faire) ; une seule bosse suffit (methodKey, projectId, currentPhase).
+  ['valeur ou clé brute (snake_case, camelCase, état en anglais)', /\b([a-z]+_[a-z_]+|[a-z]{2,}(?:[A-Z][a-z]*)+|closed|archived)\b/],
   ['anglais courant', /\b(Loading|Error|Cancel|Delete|Save|Submit|Search|Settings|Dashboard|Overview|Please|Failed|Undefined|Warning|Close)\b/],
 ];
 
@@ -45,9 +48,17 @@ export async function controlerEcran(page: Page, libelle: string, options: { tol
 
 /** Cherche, dans le texte affiché, un mot interdit non toléré ; rend le message de l'entorse, ou null (fonction pure, essayée sans Electron). */
 export function entorseDeTexte(texte: string, tolere: RegExp[] = []): string | null {
+  // Une tolérance n'excuse que le mot entier qu'elle désigne (jamais un mot plus long qui la contient).
+  const toleree = (mot: string) =>
+    tolere.some((t) => {
+      const r = new RegExp(t.source, t.flags.replace(/[gy]/g, ''));
+      const m = r.exec(mot);
+      return m !== null && m.index === 0 && m[0] === mot;
+    });
   for (const [nom, motif] of INTERDITS) {
-    const trouve = texte.match(motif);
-    if (trouve && !tolere.some((t) => t.test(trouve[0]))) {
+    // Chaque occurrence est examinée : une occurrence tolérée n'empêche pas de voir les suivantes.
+    for (const trouve of texte.matchAll(new RegExp(motif.source, motif.flags.replace('g', '') + 'g'))) {
+      if (toleree(trouve[0])) continue;
       const i = trouve.index ?? 0;
       return `${nom} à l'écran → « ${texte.slice(Math.max(0, i - 40), i + 60).replace(/\n/g, ' ⏎ ')} »`;
     }
