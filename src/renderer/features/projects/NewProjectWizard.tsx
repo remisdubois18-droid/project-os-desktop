@@ -411,7 +411,7 @@ export function NewProjectWizard({
             </span>
             <Button onClick={requestClose}>Annuler</Button>
             <Button onClick={() => setStep(1)}>Retour</Button>
-            <Button variant="primary" type="submit" form="new-project-form" disabled={busy || !name.trim()}>
+            <Button variant="primary" type="submit" form="new-project-form" disabled={busy || !name.trim()} aria-describedby={name.trim() ? undefined : 'np-name-hint'}>
               Créer le projet
             </Button>
           </>
@@ -456,7 +456,7 @@ export function NewProjectWizard({
             Méthode : <strong>{record.data?.name}</strong> v{selectedVersion}
             {requiredFieldsSentence(record.data) ? `. ${requiredFieldsSentence(record.data)}` : '.'}
           </p>
-          <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')}>
+          <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')} hint={name.trim() ? undefined : 'Donnez un nom au projet pour pouvoir le créer.'}>
             <input id="np-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus />
           </FormField>
           {/* R4 (chantier U, constat 16) : champs de la fiche projet (objectif, responsable, dates…) et description

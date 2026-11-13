@@ -126,6 +126,11 @@ export function DecisionDialog({
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const commentRequired = commentAlwaysRequired || kind === 'rejected' || kind === 'derogation';
+  const commentName = commentLabel ?? (kind === 'derogation' ? 'Motif de l’exception justifiée' : kind === 'rejected' ? 'Motif du refus' : 'Commentaire');
+  // Bouton grisé : l'aide du champ manquant le dit et le bouton y est relié (W4-6, D-222).
+  const missingComment = commentRequired && !comment.trim();
+  const missingReserves = kind === 'approved_with_reserves' && !reserves.trim();
+  const whyDisabled = [missingReserves ? 'decision-reserves-hint' : null, missingComment ? 'decision-comment-hint' : null].filter(Boolean).join(' ');
   const submit = async () => {
     setBusy(true);
     setError(null);
@@ -147,7 +152,8 @@ export function DecisionDialog({
           <Button onClick={onClose}>Annuler</Button>
           <Button
             variant="primary"
-            disabled={busy || (commentRequired && !comment.trim()) || (kind === 'approved_with_reserves' && !reserves.trim())}
+            disabled={busy || missingComment || missingReserves}
+            aria-describedby={whyDisabled || undefined}
             onClick={() => void submit()}
           >
             Enregistrer la décision
@@ -166,15 +172,20 @@ export function DecisionDialog({
         ))}
       </fieldset>
       {kind === 'approved_with_reserves' && (
-        <FormField label="Réserves" htmlFor="decision-reserves" required>
+        <FormField
+          label="Réserves"
+          htmlFor="decision-reserves"
+          required
+          hint={missingReserves ? 'Remplissez « Réserves » pour pouvoir enregistrer la décision.' : undefined}
+        >
           <textarea id="decision-reserves" rows={2} value={reserves} onChange={(e) => setReserves(e.target.value)} />
         </FormField>
       )}
       <FormField
-        label={commentLabel ?? (kind === 'derogation' ? 'Motif de l’exception justifiée' : kind === 'rejected' ? 'Motif du refus' : 'Commentaire')}
+        label={commentName}
         htmlFor="decision-comment"
         required={commentRequired}
-        hint="Enregistré avec votre nom et la date ; la décision ne pourra plus être modifiée."
+        hint={`${missingComment ? `Remplissez « ${commentName} » pour pouvoir enregistrer la décision. ` : ''}Enregistré avec votre nom et la date ; la décision ne pourra plus être modifiée.`}
       >
         <textarea id="decision-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
       </FormField>
