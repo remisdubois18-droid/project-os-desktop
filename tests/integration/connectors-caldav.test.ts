@@ -134,7 +134,7 @@ describe('connecteur CalDAV', () => {
     await app.call('items.update', { id: a1.id, rev: a1.rev, fields: { echeance: '2026-10-08' } });
     cal.log.length = 0;
     const a = await analyse(c.id);
-    expect(a.warnings.join('\n')).toMatch(/1 événement\(s\) d’autres sources dans l’agenda : lus, jamais modifiés ni supprimés/);
+    expect(a.warnings.join('\n')).toMatch(/1 événement d’une autre source dans l’agenda : lus, jamais modifiés ni supprimés/);
     await apply(c.id, a);
     expect(writes()).toHaveLength(1);
     expect(writes()[0]).toMatchObject({ method: 'PUT', headers: expect.objectContaining({ 'if-match': expect.any(String) }) });
@@ -158,7 +158,7 @@ describe('connecteur CalDAV', () => {
     const [path] = owned();
     cal.put(path!, cal.text(path!)!.replace('DTSTART;VALUE=DATE:20261001', 'DTSTART;VALUE=DATE:20261003'));
     const a = await analyse(c.id);
-    expect(a.warnings.join('\n')).toMatch(/1 événement\(s\) de Project OS modifié\(s\) dans l’agenda depuis le dernier export \(« A-1 — Recenser les besoins » le 2026-10-03\)[\s\S]*ne sont pas reprises/);
+    expect(a.warnings.join('\n')).toMatch(/1 événement de Project OS modifié dans l’agenda depuis le dernier export \(« A-1 — Recenser les besoins » le 2026-10-03\)[\s\S]*ne sont pas reprises/);
     expect(a.file.changedOutside).toBe(true);
     const items = await app.call('items.list', { projectId });
     expect(items[0]!.fields.echeance).toBe('2026-10-01'); // rien de repris dans Project OS
@@ -217,8 +217,8 @@ describe('import .ics (fichier local) : lecture et rapport, rien de repris', () 
     writeFileSync(file, edited);
     const a = await analyse(c.id);
     const w = a.warnings.join('\n');
-    expect(w).toMatch(/1 événement\(s\) de Project OS modifié\(s\) dans l’agenda[\s\S]*« A-1 — Recenser les besoins » le 2026-10-04/);
-    expect(w).toMatch(/1 événement\(s\) d’autres sources dans le fichier : il est remplacé/);
+    expect(w).toMatch(/1 événement de Project OS modifié dans l’agenda[\s\S]*« A-1 — Recenser les besoins » le 2026-10-04/);
+    expect(w).toMatch(/1 événement d’une autre source dans le fichier : il est remplacé/);
     expect((await app.call('items.list', { projectId }))[0]!.fields.echeance).toBe('2026-10-01');
     await apply(c.id, a);
     const after = parseIcs(readFileSync(file, 'utf8'));
@@ -263,7 +263,7 @@ describe('MC10-M-1 : adresses désignées par le serveur', () => {
     expect(cal.log.filter((l) => l.path.startsWith('/cal/equipe/autre/'))).toEqual([]);
     expect(cal.text('/cal/equipe/autre/y@project-os.ics')).not.toBeNull();
     cal.set({ extraHrefs: ['/cal/equipe/projet/%E0%A4%A.ics'] });
-    expect((await analyse(c.id)).problems.join(' ')).toMatch(/adresse\(s\) de ressource mal formée\(s\)/);
+    expect((await analyse(c.id)).problems.join(' ')).toMatch(/adresse de ressource mal formée/);
     cal.set({ extraHrefs: ['/cal/equipe/projet/&#99999999;.ics'] });
     expect((await analyse(c.id)).problems.join(' ')).not.toMatch(/RangeError|Invalid code point/);
   });
@@ -277,7 +277,7 @@ describe('titre modifié dans l’agenda (MP10)', () => {
     const [path] = owned();
     cal.put(path!, cal.text(path!)!.replace('SUMMARY:A-1 — Recenser les besoins', 'SUMMARY:Titre changé ailleurs'));
     const a = await analyse(c.id);
-    expect(a.warnings.join('\n')).toMatch(/1 événement\(s\) de Project OS modifié\(s\) dans l’agenda[\s\S]*« Titre changé ailleurs »/);
+    expect(a.warnings.join('\n')).toMatch(/1 événement de Project OS modifié dans l’agenda[\s\S]*« Titre changé ailleurs »/);
     await apply(c.id, a);
     expect(eventOf(path!).summary).toBe('A-1 — Recenser les besoins');
   });

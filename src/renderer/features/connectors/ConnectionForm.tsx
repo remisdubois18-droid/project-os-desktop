@@ -34,6 +34,7 @@ import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { SOURCE_MASTER_LABEL, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
 import { descriptorHeaders, type RestSourceDescriptor } from '../../../core/connectors/descriptor';
+import { plural } from '../../components/text';
 
 interface FieldRow {
   target: string;
@@ -459,7 +460,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           )}
           {inspection?.file?.exists && (
             <p className="muted">
-              Colonnes lues dans le fichier : {inspection.file.headers.join(', ') || 'aucune'} ({inspection.file.dataRows} ligne(s)). Correspondances proposées,
+              Colonnes lues dans le fichier : {inspection.file.headers.join(', ') || 'aucune'} ({plural(inspection.file.dataRows, 'ligne', 'lignes')}). Correspondances proposées,
               modifiables.
             </p>
           )}

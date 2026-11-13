@@ -241,7 +241,7 @@ describe('sans réalignement : référence écrite par l’autre poste', () => {
     expect(r3).toMatchObject({ status: 'signal', itemId: cam });
     expect(r3.warnings.some((w) => w.startsWith('Première synchronisation'))).toBe(false);
     expect(run.applied).toBe(false);
-    expect(run.reasons).toEqual(['Rien n’est écrit : 1 ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
+    expect(run.reasons).toEqual(['Rien n’est écrit : 1 ligne signalée ou en erreur attend votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
     expect(readFileSync(t.file).equals(fileBefore)).toBe(true);
     expect(t.actionsOn(t.a, cam)).toEqual(['created']);
   }, 60_000);
@@ -291,7 +291,7 @@ describe('référence inconnue ici, de la forme des références Project OS', ()
   it('U7 : la politique de A ne crée rien ; B ne réécrit rien ; après réception, la ligne de l’objet ordinaire est proposée au rapprochement', async () => {
     const t = await u7();
     expect(t.run.applied).toBe(false);
-    expect(t.run.reasons).toEqual(['Rien n’est écrit : 2 ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
+    expect(t.run.reasons).toEqual(['Rien n’est écrit : 2 lignes signalées ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
     expect([3, 4].map((l) => [at(t.run.analysis, l).kind, at(t.run.analysis, l).status, at(t.run.analysis, l).allowed.join('|')])).toEqual([
       ['new_in_file', 'signal', 'keep|create'],
       ['new_in_file', 'signal', 'keep|create'],
@@ -323,7 +323,7 @@ describe('référence inconnue ici, de la forme des références Project OS', ()
     const run = await t.a.call('connectors.run', { id: t.cA.id });
     expect(run.applied).toBe(false);
     expect(run.sync).toBeNull();
-    expect(run.reasons).toEqual(['Rien n’est écrit : 3 ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
+    expect(run.reasons).toEqual(['Rien n’est écrit : 3 lignes signalées ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.']);
     expect(run.reasons.join(' ')).not.toMatch(/ligne \d/);
     const l5 = at(run.analysis, 5);
     expect(l5).toMatchObject({ status: 'error', itemId: null });

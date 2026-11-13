@@ -15,6 +15,7 @@ import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { policyPendingMessage } from './pending-rows';
 import { TeamNotice } from './TeamNotice';
 import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
+import { plural } from '../../components/text';
 
 export function ConnectionAccess({ connection, onChanged }: { connection: ConnectorSummary; onChanged: () => void }) {
   const uid = useId();
@@ -182,7 +183,7 @@ export function PolicyRunReport({ runResult }: { runResult: ConnectorPolicyRun }
   return runResult.applied ? (
     <div role="status" data-policy-run="applied">
       <p className="connectors-done">
-        Synchronisation appliquée selon la politique : {runResult.sync!.counts.toProject} ligne(s) reportée(s) dans le projet, {runResult.sync!.counts.toFile} dans le fichier.
+        Synchronisation appliquée selon la politique : {plural(runResult.sync!.counts.toProject, 'ligne reportée', 'lignes reportées')} dans le projet, {runResult.sync!.counts.toFile} dans le fichier.
       </p>
       {pending && (
         <p className="connectors-warning" data-policy-pending>
