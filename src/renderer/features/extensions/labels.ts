@@ -10,6 +10,7 @@ import type {
 } from '../../../core/contracts/api/extensions';
 import { formatFingerprint } from '../../../core/extensions/signature';
 import { METHOD_STATUS_LABELS as COMMON_METHOD_STATUS_LABELS } from '../projects/method-choices';
+import { plural } from '../../components/text';
 
 export const STATE_LABELS: Record<ExtensionState, string> = { active: 'Active', disabled: 'Désactivée', uninstalled: 'Désinstallée' };
 export const STATE_TONES: Record<ExtensionState, string> = { active: 'success', disabled: 'warning', uninstalled: 'neutral' };
@@ -30,7 +31,7 @@ export const METHOD_STATUS_LABELS: Record<string, string> = { ...COMMON_METHOD_S
 export const FILE_FILTERS = [{ name: 'Extension Project OS', extensions: ['posext', 'zip'] }];
 
 export function capabilitiesText(c: Record<ExtensionContributionKind, number>): string {
-  const parts = [c.method ? `${c.method} méthode(s)` : '', c.template ? `${c.template} modèle(s)` : '', c.pack ? `${c.pack} pack(s) d’éléments` : ''].filter(Boolean);
+  const parts = [c.method ? plural(c.method, 'méthode', 'méthodes') : '', c.template ? plural(c.template, 'modèle', 'modèles') : '', c.pack ? plural(c.pack, 'pack d’éléments', 'packs d’éléments') : ''].filter(Boolean);
   return parts.join(', ') || 'aucune contribution';
 }
 

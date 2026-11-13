@@ -199,7 +199,7 @@ describe('installation, gestion, désinstallation', () => {
     await app.call('extensions.disable', { id: EXT_ID, reason: 'Pause' });
     await app.call('extensions.uninstall', { id: EXT_ID });
     const { inspection, result } = await install(path);
-    expect(inspection.findings.find((f) => f.code === 'reinstall_uninstalled')!.message).toMatch(/1 contribution\(s\)/);
+    expect(inspection.findings.find((f) => f.code === 'reinstall_uninstalled')!.message).toMatch(/et sa contribution mise hors service par sa désactivation sera remise en service/);
     expect(result.extension.state).toBe('active');
     expect((await app.call('methods.get', { key: EXT_METHOD_KEY, version: '1.0.0' })).status).toBe('published');
   });
@@ -472,7 +472,7 @@ describe('relance 2 du moment C', () => {
       .call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [{ templateId: tpl.id, anonymize: true }] })
       .catch((e: unknown) => e as PosError);
     expect(err).toMatchObject({ code: 'VALIDATION' });
-    expect((err as PosError).message).toMatch(/contenu actif.*Retirez-les de la sélection/);
+    expect((err as PosError).message).toMatch(/contenu actif.*Retirez-le de la sélection/);
     expect(JSON.stringify((err as PosError).details)).toContain('Modèle à macros');
     expect(existsSync(target)).toBe(false);
     expect(existsSync(`${target}.part`)).toBe(false);
@@ -558,7 +558,7 @@ describe('relance 3 du moment C', () => {
       .call('extensions.create', { targetPath: target, id: 'partage.modeles', name: 'Modèles', version: '1.0.0', methods: [], templates: [{ templateId: tpl.id, anonymize: true }] })
       .catch((e: unknown) => e)) as PosError;
     expect(err).toMatchObject({ code: 'VALIDATION' });
-    expect(err.message).toMatch(/refusés à l’installation/);
+    expect(err.message).toMatch(/refusé à l’installation/);
     expect(JSON.stringify(err.details)).toMatch(/Avec lien.*lien hypertexte/);
     expect(existsSync(target)).toBe(false);
     expect(await events()).toBe(before);
@@ -607,7 +607,7 @@ describe('relance 4 du moment C', () => {
     const err = (await app
       .call('extensions.create', { targetPath: file('deux.posext'), id: 'partage.deux', name: 'Deux', version: '1.0.0', methods: [], templates: [{ templateId: tpl.id, anonymize: true }] })
       .catch((e: unknown) => e)) as PosError;
-    expect(err.message).toMatch(/Extension non créée : 1 modèle\(s\) seraient refusés/);
+    expect(err.message).toMatch(/Extension non créée : 1 modèle serait refusé/);
     const details = err.details as { message: string }[];
     expect(details).toHaveLength(1);
     expect(details[0]!.message).toMatch(/Double défaut.*contenu actif.*problèmes/);
@@ -703,7 +703,7 @@ describe('relance 5 du moment C', () => {
     const err = (await app
       .call('extensions.create', { targetPath: file('homonymes.posext'), id: 'partage.homonymes', name: 'H', version: '1.0.0', methods: [], templates: [{ templateId: a.id, anonymize: true }, { templateId: b.id, anonymize: true }] })
       .catch((e: unknown) => e)) as PosError;
-    expect(err.message).toMatch(/2 modèle\(s\) seraient refusés/);
+    expect(err.message).toMatch(/2 modèles seraient refusés/);
     expect(err.details as unknown[]).toHaveLength(2);
   });
 
@@ -792,11 +792,11 @@ describe('relance 5 du moment C', () => {
     expect(actions).toContain('extensions.create_failed');
   });
 
-  it('EC-33 : résumé d’historique « métadonnées identifiantes retirées de N modèle(s) », jamais « anonymisé »', async () => {
+  it('EC-33 : résumé d’historique « métadonnées identifiantes retirées de N modèles », jamais « anonymisé »', async () => {
     const tpl = await app.call('documents.importTemplate', { sourcePath: neutralDocx(env.root, 'meta.docx', true), name: 'Avec métadonnées', metadata: 'keep' });
     await app.call('extensions.create', { targetPath: file('meta.posext'), id: 'partage.meta', name: 'Méta', version: '1.0.0', methods: [], templates: [{ templateId: tpl.id, anonymize: true }] });
     const summary = ((await app.call('history.list', { entityId: 'partage.meta' }))[0]!.data as { summary: string }).summary;
-    expect(summary).toContain('métadonnées identifiantes retirées de 1 modèle(s)');
+    expect(summary).toContain('métadonnées identifiantes retirées de 1 modèle');
     expect(summary).not.toMatch(/anonymis/);
     // À l'installation, le plan invite à relire le contenu visible du modèle ajouté.
     await app.call('workspace.close');

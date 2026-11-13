@@ -18,6 +18,7 @@ import { Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../.
 import { consentAssistants } from '../../../core/providers/consent';
 import { AnswerView } from './AnswerView';
 import { PICK_ACCOUNT_TEXT, failureText } from './ProjectAssistantPanel';
+import { plural } from '../../components/text';
 
 export const ADMIN_ASSISTANT = 'administration' as const;
 export const ADMIN_TASK = 'admin.question' as const;
@@ -71,7 +72,7 @@ export function AdminPreviewView({ preview }: { preview: AskPreview }) {
           <ul className="small">
             {preview.notSent.map((n) => (
               <li key={`${n.label}-${n.reason}`} data-not-sent={n.reason}>
-                {n.reason === 'unreadable' ? `${n.label} — non lisible avec vos droits : rien n’en est envoyé` : `${n.label} — ${n.count} élément(s) lisible(s) au-delà de la limite de taille`}
+                {n.reason === 'unreadable' ? `${n.label} — non lisible avec vos droits : rien n’en est envoyé` : `${n.label} — ${plural(n.count, 'élément lisible', 'éléments lisibles')} au-delà de la limite de taille`}
               </li>
             ))}
           </ul>

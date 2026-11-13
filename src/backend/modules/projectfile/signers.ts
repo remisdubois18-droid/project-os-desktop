@@ -124,7 +124,7 @@ export function retireSigner(session: WorkspaceSession, fingerprint: string): { 
 
 import type { Actor } from '../../../core/contracts/entities';
 import type { ProjectSignerRecognized, ProjectSignerSelf, ProjectSignerView } from '../../../core/contracts/api/projectfile';
-import type { SecretStore } from '../../app/secrets';
+import { vaultLockedError, type SecretStore } from '../../app/secrets';
 import { readProjectFileHeader, fileError } from './read';
 import { ensureOwnSigner, readOwnSigner, verifyHeaderSignature } from './signature';
 import { isTeamSpace } from './service';
@@ -169,6 +169,8 @@ export async function recognizeFromFile(session: WorkspaceSession, secrets: Secr
   if (evidence.kind === 'absent') throw fileError('unsigned');
   if (evidence.kind === 'invalid' || read.header.formatVersion < 2) throw fileError('signature_invalid');
   const own = readOwnSigner(secrets);
+  // Coffre verrouillé : le sceau de ce poste est inconnu, ce fichier pourrait être le sien (jamais de ligne pour sa clé) : invite de déverrouillage.
+  if (own.state === 'locked') throw vaultLockedError();
   if (own.state === 'ready' && own.signer.fingerprint === evidence.fingerprint) {
     const row: SignerRow = { id: '', fingerprint: evidence.fingerprint, publicKey: own.signer.publicKeyDer.toString('base64'), label, recognizedAt: session.now(), retiredAt: null };
     return { signer: signerView(row), alreadyRecognized: true, mine: true };

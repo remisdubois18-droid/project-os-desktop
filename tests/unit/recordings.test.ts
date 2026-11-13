@@ -82,7 +82,7 @@ describe('texte long pour l’assistant (limite de P5 étendue)', () => {
       { actions: [{ title: '  envoyer  le cr ', fields: {}, excerpt: null }, { title: 'Budget', fields: {}, excerpt: null }], warnings: [] },
     ]);
     expect(merged.actions.map((a) => a.title)).toEqual(['Envoyer le CR', 'Budget']);
-    expect(merged.warnings).toEqual(['w1', '1 action(s) en double entre les parties du texte : non reprise(s).']);
+    expect(merged.warnings).toEqual(['w1', '1 action en double entre les parties du texte : non reprise.']);
   });
 });
 

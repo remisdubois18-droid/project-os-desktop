@@ -14,6 +14,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { plural } from '../../../core/domain/text';
 import { intersectScope, scopeCovers, type EffectiveScope } from '../../../core/access';
 import type { AccessScope } from '../../../core/contracts/api/access';
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
@@ -775,7 +776,7 @@ export class RunBroker {
    */
   traceIsolationBlocked(count: number): void {
     if (count <= 0) return;
-    this.journal('isolation', 'requêtes du processus isolé', false, 'isolation_blocked', `${count} requête(s) du processus isolé coupée(s) par l’isolation (session de l’hôte) : rien n’est sorti.`);
+    this.journal('isolation', 'requêtes du processus isolé', false, 'isolation_blocked', `${plural(count, 'requête du processus isolé coupée', 'requêtes du processus isolé coupées')} par l’isolation (session de l’hôte) : rien n’est sorti.`);
   }
 
   /** Trace d'un appel (numérotation propre au journal : un `seq` rejoué ou fabriqué ne peut rien écraser). */
