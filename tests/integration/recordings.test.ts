@@ -1052,7 +1052,7 @@ describe('conservation (R-31) : séparée, justifiée, aperçu, application expl
     expect(st.recordings[0]!.transcripts[0]!.deletedAt).toBeNull();
     expect((await app.call('recordings.previewRetention', { kind: 'transcript' })).candidates).toEqual([]);
     const events = await app.call('history.list', { limit: 50 });
-    expect(events.find((e) => e.entityKind === 'recording_retention' && e.action === 'applied')!.data).toMatchObject({ summary: expect.stringMatching(/1 élément supprimé.*sauvegardes déjà faites ne sont pas modifiées/) });
+    expect(events.find((e) => e.entityKind === 'recording_retention' && e.action === 'applied')!.data).toMatchObject({ summary: expect.stringMatching(/1 élément supprimé(?![\wà-ÿ(]).*sauvegardes déjà faites ne sont pas modifiées/) });
     const engine = (await app.call('providers.list')).find((c) => c.capability === 'transcription')!;
     await expect(app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id })).rejects.toMatchObject({ message: expect.stringMatching(/supprimé/) });
   });

@@ -69,7 +69,7 @@ test('travail non retenu présenté, consulté et effacé dans l’application',
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
   await nav('Point de synchronisation');
   const folder = page.getByRole('region', { name: 'Travail non retenu par l’équipe' });
-  await expect(folder).toContainText('1 entrée');
+  await expect(folder).toContainText(/(?<!\d)1 entrée(?![\wà-ÿ(])/);
   const entry = folder.getByTestId('recovery-entry');
   await expect(entry).toContainText('Créer un objet');
   await expect(entry).toContainText('projet dont l’accès a été retiré');
