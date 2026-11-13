@@ -3,7 +3,7 @@
  * Fiche d'un objet (création et modification) : « Annuler », la croix, Échap ou le fond ouvrent le dialogue
  * « Continuer la saisie / Abandonner les modifications / Enregistrer et fermer » quand la saisie diffère de
  * l'enregistré — Échap sur le dialogue n'annule que lui ; sans modification la fermeture est directe. La fiche
- * projet : un changement d'onglet avec une saisie « salie » demande confirmation (dialogue natif, même règle que la
+ * projet : un changement d'onglet avec une saisie « salie » demande confirmation (fenêtre de l'application, même règle que la
  * garde du Studio) ; enregistrée, le départ est direct. L'assistant « Nouveau projet » : même protection, et un
  * changement de méthode qui perdrait des champs saisis avertit d'abord. Onglets du projet au clavier (UI-04) :
  * flèche droite déplace le focus, Entrée active.
@@ -19,13 +19,20 @@ const WIZARD = (page: Page) => page.getByRole('dialog', { name: /Nouveau projet/
 test('saisie non enregistrée : dialogue de sortie dans les formulaires du projet, onglets au clavier', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  // Dialogues natifs (confirmation de contexte : onglet, méthode) relevés dans l'ordre, réponse prévue par file.
-  const seen: string[] = [];
-  const answers: boolean[] = [];
+  // W5-1 : le changement d'onglet avec une saisie non enregistrée passe par la fenêtre de l'application, jamais par la boîte
+  // du système (`page.on('dialog')` fait échouer l'essai). `fenetre` relève la phrase posée et donne la réponse.
+  const natives: string[] = [];
   page.on('dialog', (d) => {
-    seen.push(d.message());
-    void (answers.shift() ? d.accept() : d.dismiss());
+    natives.push(d.message());
+    void d.dismiss();
   });
+  const seen: string[] = [];
+  const fenetre = async (bouton: 'Continuer la saisie' | 'Quitter sans enregistrer') => {
+    await expect(CONFIRM(page)).toBeVisible();
+    seen.push(await CONFIRM(page).getByRole('paragraph').innerText());
+    await CONFIRM(page).getByRole('button', { name: bouton }).click();
+    await expect(CONFIRM(page)).toBeHidden();
+  };
 
   await page.getByLabel('Nom de l’espace').fill('Sortie');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Sortie'));
@@ -173,14 +180,14 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await sheetName.fill('Projet gardé');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   // Autre onglet refusé : on reste, saisie gardée ; accepté : on part, rien n'est enregistré.
-  answers.push(false);
   await page.getByRole('tab', { name: 'Actions' }).click();
-  await expect.poll(() => seen.length).toBe(1);
+  await fenetre('Continuer la saisie');
+  expect(seen).toHaveLength(1);
   await expect(page.getByRole('tab', { name: 'Fiche projet' })).toHaveAttribute('aria-selected', 'true');
   await expect(sheetName).toHaveValue('Projet gardé');
-  answers.push(true);
   await page.getByRole('tab', { name: 'Actions' }).click();
-  await expect.poll(() => seen.length).toBe(2);
+  await fenetre('Quitter sans enregistrer');
+  expect(seen).toHaveLength(2);
   await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
   // La saisie n'a pas été enregistrée au passage (jamais d'enregistrement automatique).
   await page.getByRole('tab', { name: 'Fiche projet' }).click();
@@ -190,8 +197,11 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await page.getByRole('tab', { name: 'Actions' }).click();
-  await expect.poll(() => seen.length).toBe(2);
+  await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(CONFIRM(page)).toHaveCount(0);
+  expect(seen).toHaveLength(2);
 
+  expect(natives, 'aucune boîte du système').toEqual([]);
   expect(seen.every((m) => m === 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?')).toBe(true);
   await app.close();
 });

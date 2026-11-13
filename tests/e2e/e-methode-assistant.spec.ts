@@ -159,15 +159,19 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
 
   // Garde de sortie : une saisie en cours n'est jamais perdue sans confirmation.
   await dialog.getByLabel('Nom de la méthode').fill('Mon tableau');
-  const asked: string[] = [];
-  page.once('dialog', (d) => {
-    asked.push(d.message());
+  // W5-1 : fenêtre de l'application (« Quitter sans enregistrer ? »), jamais la boîte du système.
+  const natives: string[] = [];
+  page.on('dialog', (d) => {
+    natives.push(d.message());
     void d.dismiss();
   });
+  const quitter = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
   await dialog.getByRole('button', { name: 'Annuler' }).click();
-  await expect.poll(() => asked.length).toBe(1);
+  await expect(quitter.getByRole('paragraph')).toHaveText('Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?');
+  await quitter.getByRole('button', { name: 'Continuer la saisie' }).click();
+  await expect(quitter).toBeHidden();
   await expect(dialog).toBeVisible();
-  expect(asked[0]).toContain('Des modifications ne sont pas enregistrées');
+  expect(natives, 'aucune boîte du système').toEqual([]);
 
   await next.click();
   await dialog.getByLabel('Des actions').check();
