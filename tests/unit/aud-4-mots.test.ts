@@ -57,13 +57,7 @@ function offenders(dirs: string[]): string[] {
  * Messages affichés avec une apostrophe droite (« l'espace » au lieu de « l’espace ») : chaînes entre guillemets doubles ou
  * accents graves, hors requêtes SQL, commentaires et lignes de code. Seule une apostrophe collée à deux lettres compte.
  */
-const APOSTROPHES_TOLEREES = [
-  // Demande AUD-4-D1 : messages lus par le module Documents, attendus tels quels par `tests/unit/formats-pieces.test.ts` (FIN-D).
-  'src/core/imports/mpx.ts:313',
-  'src/core/imports/mpx.ts:326',
-  'src/core/imports/mspdi.ts:120',
-  'src/core/imports/mspdi.ts:145',
-];
+const APOSTROPHES_TOLEREES: string[] = []; // V2-3 : les quatre tolérances de la Demande AUD-4-D1 sont retirées (apostrophes corrigées)
 function straightApostrophes(dirs: string[]): string[] {
   const hits: string[] = [];
   for (const d of dirs) {
