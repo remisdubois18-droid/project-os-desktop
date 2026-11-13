@@ -12,7 +12,7 @@
  *
  * Étapes bornées par construction : toute date est entre 2000-01-01 et 2999-12-31 (au plus 365 243 jours parcourus).
  */
-import { dayNumber, fromDayNumber, isIsoDate } from './dates';
+import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from './dates';
 
 export const MIN_YEAR = 2000;
 export const MAX_YEAR = 2999;
@@ -169,7 +169,7 @@ export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
   const closed = (input.closed ?? []).map((r) => {
     const from = toDay(r.from, 'Début de fermeture');
     const to = toDay(r.to, 'Fin de fermeture');
-    if (to < from) throw new RangeError(`Fermeture à l'envers : ${r.from} > ${r.to}`);
+    if (to < from) throw new RangeError(`La fermeture finit avant son début : du ${formatDateFr(r.from)} au ${formatDateFr(r.to)}`);
     return Object.freeze({ from, to, bits: bitsOf(r.part) });
   });
   const worked = new Map<number, number>();
@@ -180,7 +180,7 @@ export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
   const workedRanges = (input.workedRanges ?? []).map((r) => {
     const from = toDay(r.from, 'Début de période travaillée');
     const to = toDay(r.to, 'Fin de période travaillée');
-    if (to < from) throw new RangeError(`Période travaillée à l'envers : ${r.from} > ${r.to}`);
+    if (to < from) throw new RangeError(`La période travaillée finit avant son début : du ${formatDateFr(r.from)} au ${formatDateFr(r.to)}`);
     return Object.freeze({ from, to, bits: bitsOf(r.part) });
   });
   let holidays: WorkCalendar['holidays'] = null;
