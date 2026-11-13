@@ -7,7 +7,7 @@ Electron réelles sur la même machine, un coffre chacune). **Jamais essayé** :
 réels, un vrai trousseau du système. Les décisions D-87 (4), D-88 et D-94 sont celles du propriétaire ; les points marqués
 « recommandation » ne sont pas confirmés. UC-42 et UC-03 restent **en partie** couverts.
 
-**État (source : `STATUS.md`, commit `094a86e4`)** : livré par le chantier F2-DEPOT-DOSSIER, **intégré sous Linux, postes
+**État (source : `STATUS.md`, commit `bfa9c5f7`)** : livré par le chantier F2-DEPOT-DOSSIER, **intégré sous Linux, postes
 simulés** — deux applications dans un même processus et deux applications Electron réelles sur la même machine, avec un
 dossier local. **Jamais essayé** : Windows, un vrai dossier réseau, deux ordinateurs réels, une personne devant l’écran. Le
 tableau d’état du dépôt n’est pas encore mis à jour pour cette tranche : rien n’est annoncé ici comme terminé. UC-42 et
