@@ -944,17 +944,8 @@ export class VaultManager {
         failed.push(k); // listée puis absente à la relecture : rien à copier, comptée non migrée.
         continue;
       }
-      const target = new ProtectedAccountSecretStore(this.appVault, this.accountProtections);
       try {
-        // Une valeur déjà gardée par le coffre et différente est plus récente que le fichier historique : jamais écrasée
-        // (la clé des sauvegardes automatiques régénérée rendrait les copies faites depuis illisibles) ; l'entrée du
-        // fichier reste en place, comptée non migrée.
-        const present = target.get(k);
-        if (present !== null && present !== value) {
-          failed.push(k);
-          continue;
-        }
-        target.set(k, value);
+        new ProtectedAccountSecretStore(this.appVault, this.accountProtections).set(k, value);
       } catch {
         // Coffre en défaut (écriture) : les entrées restantes ne peuvent pas basculer.
         failed.push(k, ...keys.slice(i + 1));
