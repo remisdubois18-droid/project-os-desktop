@@ -496,7 +496,7 @@ export class PhaseService {
       if (params.plannedEnd !== null && !isIsoDate(params.plannedEnd)) throw new PosError('VALIDATION', 'Date prévue invalide.');
       this.sync(project, def);
       const row = this.rows(project.id).find((r) => r.phase_key === phase.key)!;
-      if (row.status === 'passed') throw new PosError('VALIDATION', `L’étape « ${phase.label} » est déjà passée : son jalon n'est plus planifiable.`);
+      if (row.status === 'passed') throw new PosError('VALIDATION', `L’étape « ${phase.label} » est déjà passée : son jalon n’est plus planifiable.`);
       if (row.planned_end === params.plannedEnd) return;
       const suggested = this.phaseStates(project, def).find((p) => p.key === phase.key)?.suggestedEnd ?? null;
       const fromSuggestion = params.plannedEnd !== null && params.plannedEnd === suggested;
