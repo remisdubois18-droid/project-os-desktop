@@ -1,6 +1,6 @@
 # W3-3 — Réunion assistée, de la préparation au compte rendu
 
-Statut : en cours. Décision d’origine : D-220 (vague 3 de l’audit avant diffusion). Tête extraite : `claude/scr-integration` (`96d9dddb`). Branche : `claude/w3-3-reunion-assistee`.
+Statut : tenue (parcours joué de bout en bout ; deux défauts corrigés ; une Demande). Décision d’origine : D-220 (vague 3 de l’audit avant diffusion). Tête extraite : `claude/scr-integration` (`96d9dddb`). Branche : `claude/w3-3-reunion-assistee`.
 Essai durable : `tests/e2e/w3-3-reunion-assistee.spec.ts` (et, au besoin, `w3-3-*.spec.ts`).
 
 ## Étape 0 — le parcours et les écrans traversés
@@ -32,11 +32,20 @@ Un défaut par ligne : preuve, essai, commits, mutation.
 
 | N° | Défaut | Preuve | Essai rouge | Correctif | Mutation | Commits |
 |---|---|---|---|---|---|---|
+| D1 | Journal : le sujet des événements de réunion, de communication, d’enregistrement, d’accord et de transcription était un identifiant technique (« Réunion · 01a1d41f-… ») ; un lien d’élément produit affichait « (decided_in) » ou « (produced_by) » | Écran Journal en fin de parcours (analyse des mots visibles du parcours e2e) | `tests/integration/w3-3-journal-sujets.test.ts` (rouge : identifiant en sujet) ; `ecran(page, 'Journal')` du parcours | `src/backend/modules/backup/audit.ts` seul : sujet « R-1 « Comité de suivi » », résumé du module pour communication et enregistrements, liens « issu de la réunion » / « décision prise en réunion » | Correctif retiré : essai vitest rouge (« genre meeting : expected 01a1… »), constaté | `9bb9d04` (rouge), `cebbabf` (correctif, poussé) |
+| D2 | Tenue : la présence choisie pour un participant (par exemple « Excusé ») restait dans le formulaire et s’appliquait au suivant sans que la personne le voie | Parcours : Sam arrivait « Excusé » après Dominique | `w3-3-reunion-assistee.spec.ts` › « revient à Présent » (rouge : reçu « excused ») | `src/renderer/features/meetings/Participants.tsx`, une ligne | Rouge constaté sur la même construction avant le correctif, vert après | `ceccd6d` (rouge), `13b2e0f` (correctif, poussé) |
 
 ## Demandes
 
-(aucune pour l’instant)
+- **W3-3-D3 — clés techniques restantes au Journal** : les liens simples et les dépendances s’affichent encore « (relates) » et « (depends_on) » (Journal et export CSV). Hors du parcours de réunion et figé par `tests/integration/audit.test.ts` (trois attentes) : non touché pour ne pas modifier l’essai d’un autre chantier. Correctif proposé : étendre `MEETING_LINK_KIND_LABELS` d’`audit.ts` à `relates` (« lien simple ») et `depends_on` (« dépendance »), et adapter ces trois attentes. À décider par le propriétaire.
+- Observation (pas un défaut tranché) : dans le Journal, la colonne « Action » des événements de réunion ne dit que « Réunion » ; le détail donne le résumé. Un libellé par action serait plus lisible.
 
 ## Restitution
 
-(à écrire en fin de lot)
+**Joué par l’écran** (Electron réel, 1366 × 768, essai `tests/e2e/w3-3-reunion-assistee.spec.ts`, 2 essais) : espace et projet neufs ; planification et ordre du jour (dossier, Entrée au clavier) ; participants et présences ; console de séance (Tab, Entrée, focus visible) ; notes ; saisie rapide d’une décision ; écran public (titre seul, fermeture) ; décision passée à « décidée » par la fiche ; notice aux participants, accord au premier geste, capture avec faux périphérique de Chromium (démarrer, pause, reprise, arrêt) ; relance de l’application ; transcription par le faux moteur ; trois propositions (doublon, contradiction, source) ; Échap et piège du focus dans la fenêtre de proposition ; rejet avec motif, modification puis acceptation, acceptation après vérification d’une alerte ; éléments visibles sous la même référence en Actions, Kanban, Planning, Calendrier, Décisions ; pièce jointe introuvable (message en français) ; réunion tenue ; compte rendu du type, « Le texte parlé » avec repère, régénération ; relance ; publication de la version 1 ; communication « Compte rendu de réunion » copiée au format Mail (presse-papiers lu) ; Journal et rubrique Enregistrements. À chaque écran : aucun mot interdit (anglais, clé technique, identifiant, « Phase », « (s) », « dérogation », apostrophe droite) et aucun défilement horizontal.
+
+**Décor par l’interface** : lecture seule de l’état (liste des projets non utilisée finalement) ; aucune action par l’interface.
+
+**Non joué** : compte en lecture seule (grille des droits et équipe, en pause) ; vrai micro, vrai moteur, Windows, écran secondaire ; export Word du compte rendu (couvert par `c1-compte-rendu-choix`) ; erreur « sans objet » : le bouton « Planifier » reste inactif, sans message. **Rien n’a été vu par une personne ni sous Windows.**
+
+**Résultats** (conteneur Linux) : `npx vitest run` : 1489 fichiers passés, 6 en échec (`documents-one`, `formats-pieces` ×2, `formats-matrix`, `one-wasm-component`, `one-wasm-parity` : outils absents, échecs connus) ; 15 639 essais passés, 19 en échec. `node scripts/run-e2e.mjs` : 586 passés, 3 en échec (`documents-one`, `f1b-signature-fichier`, `t6-inserer-colonne` : connus ou instables), 9 sautés, 1 non joué. `npm run typecheck` à 0.
