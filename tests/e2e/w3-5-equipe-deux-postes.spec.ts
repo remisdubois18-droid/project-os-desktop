@@ -242,6 +242,8 @@ test('3 · poste B : rejoindre l’équipe par l’assistant, prendre le compte 
   const refus = rejoindre.getByRole('alert');
   await expect(refus).toContainText('Le point refuse ce jeton');
   await expect(refus).not.toContainText(/[A-Z_]{5,}|HTTP|token|undefined/);
+  // La personne lit le refus et ferme la notification (une notification d’erreur reste affichée jusqu’à sa fermeture).
+  for (const x of await pageB.getByRole('button', { name: 'Fermer la notification' }).all()) await x.click();
   // Bon jeton (celui de Dora) : l’espace est téléchargé et ouvert.
   await rejoindre.getByLabel('Jeton de votre compte').fill(jetons['Dora']!);
   await rejoindre.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
@@ -260,4 +262,75 @@ test('3 · poste B : rejoindre l’équipe par l’assistant, prendre le compte 
   await expect(pageB.getByRole('button', { name: /Bravo/ })).toHaveCount(0);
   await sansDefilementHorizontal(pageB, 'Projets (poste B)');
   await motsDeLaPersonne(pageB, 'Projets (poste B)');
+});
+
+async function synchroniser(page: Page): Promise<string> {
+  await nav(page, 'Point de synchronisation');
+  await page.getByRole('button', { name: 'Synchroniser maintenant' }).click();
+  const bilan = page.getByRole('status').filter({ hasText: /envoyée|reçue|refusée|Aucune opération|Point joint/ }).first();
+  await expect(bilan).toBeVisible({ timeout: 30_000 });
+  return (await bilan.innerText()).trim();
+}
+
+async function ouvrirProjet(page: Page, nom: string) {
+  await nav(page, 'Projets');
+  await page.getByRole('button', { name: new RegExp(nom) }).first().click();
+  await expect(page.getByRole('heading', { name: new RegExp(nom) })).toBeVisible();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+}
+
+async function creerAction(page: Page, titre: string) {
+  await page.getByRole('button', { name: '+ Action' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Titre').fill(titre);
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.view-list')).toContainText(titre);
+}
+
+async function ecrireDescription(page: Page, titre: string, texte: string) {
+  await page.getByRole('button', { name: titre }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Description' }).fill(texte);
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test('4 · saisies croisées entre les deux postes ; conflit sur un même champ, arbitré à l’écran', async () => {
+  test.setTimeout(300_000);
+  // A crée une action, B la reçoit ; B crée la sienne, A la reçoit.
+  await ouvrirProjet(pageA, 'Alpha');
+  await creerAction(pageA, 'Action de A');
+  expect(await synchroniser(pageA)).toMatch(/1 opération envoyée/);
+  expect(await synchroniser(pageB)).toMatch(/reçue/);
+  await ouvrirProjet(pageB, 'Alpha');
+  await expect(pageB.locator('.view-list')).toContainText('Action de A');
+  await creerAction(pageB, 'Action de B');
+  await synchroniser(pageB);
+  await synchroniser(pageA);
+  await ouvrirProjet(pageA, 'Alpha');
+  await expect(pageA.locator('.view-list')).toContainText('Action de B');
+
+  // Même champ sur les deux postes, sans synchroniser entre les deux.
+  await ecrireDescription(pageA, 'Action de A', 'Version du poste A');
+  await ouvrirProjet(pageB, 'Alpha');
+  await ecrireDescription(pageB, 'Action de A', 'Version du poste B');
+  await synchroniser(pageA);
+  const bilanB = await synchroniser(pageB);
+  expect(bilanB).toMatch(/1 refusée par le point/);
+  const section = pageB.getByRole('region', { name: 'Conflits de synchronisation' });
+  await expect(section).toContainText('1 conflit à arbitrer');
+  const conflit = section.getByTestId('sync-conflict');
+  await expect(conflit).toContainText('même champ modifié sur deux postes');
+  await sansDefilementHorizontal(pageB, 'Conflits de synchronisation');
+  await motsDeLaPersonne(pageB, 'Conflits de synchronisation');
+  await shot(pageB, 'w3-5-04-conflit');
+  await conflit.getByRole('button', { name: 'Garder la mienne' }).click();
+  await expect(section).toContainText('Aucun conflit à arbitrer');
+  await synchroniser(pageB);
+  await synchroniser(pageA);
+  await ouvrirProjet(pageA, 'Alpha');
+  await pageA.getByRole('button', { name: 'Action de A' }).click();
+  await expect(pageA.getByRole('dialog').getByRole('textbox', { name: 'Description' })).toHaveValue('Version du poste B');
+  await pageA.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
 });
