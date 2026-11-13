@@ -33,6 +33,7 @@ Chaque ligne : preuve, essai rouge constaté pour la bonne raison (commité avan
 
 | N° | Défaut (preuve) | Essai | Commit correctif | Mutation |
 |----|-----------------|-------|------------------|----------|
+| W3-1 | Journal : colonne « Élément » montrait `(depends_on)` pour un lien, l’identifiant (UUID) d’un document, `test.documents@1.0.0` pour une méthode (constaté à l’écran dans le Journal de l’espace restauré) | `tests/integration/w3-4-journal-sans-cle-technique.test.ts`, rouge `e8bce86` (3 essais) | voir commit « W3-1 » (`backup/audit.ts` seul ; 3 attentes de `audit.test.ts` mises au rendu exact : `(lien)`, `(dépendance)`) | correctif retiré : 3 rouges ; remis : 3 verts |
 
 ## Demandes (non corrigées : plus de deux fichiers de `src`, décision métier, ou contrat)
 

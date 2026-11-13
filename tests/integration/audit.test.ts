@@ -64,7 +64,7 @@ describe('journal de l’espace (UC-37)', () => {
     expect(page.total).toBe(all.length);
     expect(page.events.map((e) => e.seq)).toEqual(all.slice(0, 50).map((e) => e.seq));
     const link = page.events.find((e) => e.entityKind === 'link')!;
-    expect(link.subject).toMatch(/^A-1 → D-1 \(relates\)$/);
+    expect(link.subject).toMatch(/^A-1 → D-1 \(lien\)$/);
     const upd = page.events.find((e) => e.action === 'updated')!;
     expect(upd).toMatchObject({ actorName: 'Camille', projectName: 'Refonte intranet', itemTypeKey: 'action', subject: 'A-1 « Rédiger la note de cadrage »' });
     expect(upd.changes).toEqual([{ field: 'title', before: 'Rédiger la note', after: 'Rédiger la note de cadrage' }]);
@@ -89,7 +89,7 @@ describe('journal de l’espace (UC-37)', () => {
     );
     const page = await app.call('backup.auditQuery', { elementTypes: ['link'] });
     const posed = page.events.find((e) => e.entityId === 'l-posed')!;
-    expect(posed.subject).toBe(`${from.ref} → B-12 (depends_on)`);
+    expect(posed.subject).toBe(`${from.ref} → B-12 (dépendance)`);
   });
 
   it('filtre par projet, hors projet, type d’élément, auteur, période et texte', async () => {
@@ -167,7 +167,7 @@ describe('journal de l’espace (UC-37)', () => {
     expect(text.startsWith('﻿N°;Date (UTC);Auteur;Projet;')).toBe(true);
     const lines = text.trim().split('\r\n');
     expect(lines).toHaveLength(total + 1);
-    expect(text).toContain('A-1 → D-1 (relates)');
+    expect(text).toContain('A-1 → D-1 (lien)');
     expect(text).toContain('Déménagement');
     await expect(app.call('backup.auditExportCsv', { destination: join(r, 'espaces', 'e', 'x.csv'), password: PW })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
