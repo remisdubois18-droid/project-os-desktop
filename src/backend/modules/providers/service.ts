@@ -83,7 +83,7 @@ import {
   type ModelInfo,
   type ProviderDescriptor,
 } from '../../../core/providers';
-import type { SecretStore } from '../../app/secrets';
+import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -665,6 +665,7 @@ export class ProviderService {
         try {
           secret = this.#secretFor(r, d);
         } catch (e) {
+          if (isVaultLockedError(e)) throw e;
           steps.push({ label: 'Clé', ok: false, detail: errorMessages(e).join(' ') });
           throw new AssistantError('auth', errorMessages(e).join(' '));
         }
@@ -707,6 +708,8 @@ export class ProviderService {
         }
       }
     } catch (e) {
+      // Coffre verrouillé : l'erreur dédiée remonte (invite de déverrouillage puis nouvel essai), aucun test échoué n'est enregistré.
+      if (isVaultLockedError(e)) throw e;
       error = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
     }
     // Aucune clé ni fragment de clé dans ce qui est conservé ni dans ce qui est rendu (un fournisseur peut renvoyer une
