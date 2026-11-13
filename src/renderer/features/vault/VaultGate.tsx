@@ -163,7 +163,7 @@ export function VaultGate() {
               </div>
             )}
             <FormField label="Mot de passe du coffre" htmlFor="vault-gate-password" required>
-              <input id="vault-gate-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required autoFocus />
+              <input id="vault-gate-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required data-autofocus />
             </FormField>
             <div className="actions">
               <Button type="submit" variant="primary" disabled={busy || password === ''}>
