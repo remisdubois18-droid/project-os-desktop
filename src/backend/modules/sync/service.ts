@@ -1957,7 +1957,7 @@ export class SyncService {
     // **sans jeton** avant l'inscription — aucun nœud attribué par l'autre point, jeton jamais présenté. Même garde que
     // plus bas pour un point qui ne répond pas à l'identité.
     const pointBefore = this.point();
-    const knownBefore = this.stateGet('point_id');
+    const knownBefore = this.stateGet('point_id') ?? this.stateGet('left_point_id');
     if (pointBefore && knownBefore !== null && this.stateGet('last_seq') !== null) {
       const seen = await this.identityAt(checkPointEndpoint(pointBefore.url).url ?? pointBefore.url, pointBefore.certificate_sha256);
       if (seen && seen !== knownBefore) throw new PosError('VALIDATION', `${OTHER_POINT_MESSAGE} Rien n’a été envoyé à ce point.`);
@@ -1991,7 +1991,7 @@ export class SyncService {
     }
     // Autre point que celui de ce poste (AUD-7) : le curseur de réception d'un point ne vaut pas pour un autre ; l'inscrire
     // ferait ne jamais recevoir ses premières opérations. Refusé comme `movePoint` ; rejoindre l'espace depuis son état.
-    const knownPoint = this.stateGet('point_id');
+    const knownPoint = this.stateGet('point_id') ?? this.stateGet('left_point_id');
     if (lastSeq !== null && knownPoint !== null && r.pointId && r.pointId !== knownPoint) {
       throw new PosError('VALIDATION', `${OTHER_POINT_MESSAGE} Ce point a déjà attribué un nœud à ce poste avec le jeton saisi (celui de ce point) : au retour sur le point d’origine, ressaisissez le jeton de ce compte.`);
     }
@@ -2006,6 +2006,7 @@ export class SyncService {
     this.nodeCache = null;
     this.s.tx(() => {
       if (r.pointId) this.stateSet('point_id', r.pointId);
+      this.s.db.run(`DELETE FROM sync_state WHERE key = 'left_point_id'`);
       if (lastSeq === null) this.stateSet('last_seq', String(r.seq));
       this.stateSet('token_account', JSON.stringify({ id: r.accountId, name: r.accountName }));
       // Titulaire confirmé par le point (MC31-K14C-1).
@@ -3746,6 +3747,10 @@ export class SyncService {
     }
     const waiting = this.s.tx(() => {
       const n = this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'not-registered', updated_at = ? WHERE state = 'pending'`, new Date().toISOString()).changes;
+      // D-B d'AUD-7 (option 1, ORCH, g46) : l'identité du point quitté est gardée ; le curseur `last_seq` reste celui de ce
+      // point, donc une inscription auprès d'un autre point sera refusée comme pour un point réinstallé.
+      const leftPoint = this.stateGet('point_id');
+      if (leftPoint !== null) this.stateSet('left_point_id', leftPoint);
       this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope', 'scope_changed', 'needs_realign', 'realign_requested', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported', 'last_files')`);
       return n;
     });
