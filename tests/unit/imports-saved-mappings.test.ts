@@ -91,3 +91,34 @@ describe('réglages de lecture et paramètres', () => {
     });
   });
 });
+
+describe('V2-3 : en-têtes enregistrés avant le changement de règle de comparaison', () => {
+  // Entrées telles que l’ancienne règle (a-z0-9 seulement) les a mémorisées.
+  const OLD = [
+    { header: 'surface m', target: 'title' },
+    { header: 'pr ve', target: 'field:montant_prevu' },
+    { header: 'stra e', target: 'field:montant_engage' },
+  ];
+  const HEADERS = ['Surface m²', 'Prøve', 'Straße'];
+
+  it('retrouve une correspondance mémorisée selon l’ancienne règle : aucune colonne signalée absente ni ajoutée', () => {
+    const r = applySavedMapping(OLD, HEADERS, TARGETS);
+    expect(r.mapping).toEqual(['title', 'field:montant_prevu', 'field:montant_engage']);
+    expect(r.missing).toEqual([]);
+    expect(r.added).toEqual([]);
+  });
+  it('une entrée enregistrée avec la règle actuelle reste retrouvée', () => {
+    const r = applySavedMapping(entriesFromColumns(HEADERS.map((header, i) => ({ header, target: TARGETS[i + 1]! }))), HEADERS, TARGETS);
+    expect(r.mapping).toEqual(TARGETS.slice(1));
+    expect(r.missing).toEqual([]);
+    expect(r.added).toEqual([]);
+  });
+  it('un texte non latin composé et décomposé donne la même clé (NFC)', () => {
+    const composed = 'й'; // й précomposé
+    const decomposed = 'й'; // и + U+0306
+    const entries = entriesFromColumns([{ header: `Колонка ${composed}`, target: 'title' }]);
+    const r = applySavedMapping(entries, [`Колонка ${decomposed}`], TARGETS);
+    expect(r.mapping).toEqual(['title']);
+    expect(r.added).toEqual([]);
+  });
+});
