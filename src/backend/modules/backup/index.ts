@@ -266,6 +266,8 @@ async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<A
         encrypted: checked.encrypted,
       });
     } catch (e) {
+      // Coffre verrouillé : l'erreur dédiée remonte (invite de déverrouillage), les copies ne sont pas « illisibles ».
+      if (isVaultLockedError(e)) throw e;
       let encrypted: boolean | undefined;
       try {
         encrypted = peekPosencHeader(path) !== null;
