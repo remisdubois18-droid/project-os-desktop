@@ -61,6 +61,20 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
       .catch((e: { message: string }) => e);
     expect((loss as { message: string }).message).toContain('Cette migration supprime 1 valeur :');
     expect((loss as { message: string }).message).not.toMatch(PARENTHESIS_PLURAL);
+    expect((loss as { message: string }).message).toContain('(elle reste dans l’historique)');
+    expect((loss as { message: string }).message).not.toContain('elles restent');
+  });
+
+  it('AUD-2 : la perte de 2 valeurs dit « elles restent dans l’historique »', async () => {
+    const x = await evolved();
+    await app.call('items.create', { projectId: x.id, typeKey: 'action', title: 'B', fields: { priorite: 'haute', description: 'autre texte' } });
+    const rev = (await app.call('projects.get', { id: x.id })).project.rev;
+    const loss = await app
+      .call('projects.migrate', { id: x.id, rev, toVersion: '1.1.0', stateMappings: { action: { bloquee: 'a_faire' } } })
+      .catch((e: { message: string }) => e);
+    expect((loss as { message: string }).message).toContain('Cette migration supprime 2 valeurs :');
+    expect((loss as { message: string }).message).toContain('(elles restent dans l’historique)');
+    expect((loss as { message: string }).message).not.toContain('elle reste');
   });
 
   it('AUD-3 : le plan qui bloque (type disparu) dit « 1 élément l’utilise » / « 2 éléments l’utilisent »', async () => {
