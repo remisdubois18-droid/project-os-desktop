@@ -439,7 +439,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         <section className="documents-block" aria-labelledby="documents-report-title">
           <h3 id="documents-report-title">Compte rendu de génération (version {lastGenerated.version})</h3>
           <p className="small">
-            Modèle v{lastGenerated.report.templateVersion}, méthode {ctx.project.methodKey} {lastGenerated.report.methodVersion} ·{' '}
+            Modèle v{lastGenerated.report.templateVersion}, méthode « {ctx.method.name} » {lastGenerated.report.methodVersion} ·{' '}
             {plural(lastGenerated.report.filled.length, 'emplacement rempli', 'emplacements remplis')}
             {lastGenerated.report.lists.map((l) => ` · ${l.label} : ${plural(l.rows, 'ligne', 'lignes')}`).join('')}
           </p>
