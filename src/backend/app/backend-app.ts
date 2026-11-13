@@ -659,7 +659,10 @@ export class BackendApp {
       o.controller.abort();
       await o.settled;
     }
-    this.detach();
-    this.vault?.dispose();
+    try {
+      this.detach();
+    } finally {
+      this.vault?.dispose();
+    }
   }
 }
