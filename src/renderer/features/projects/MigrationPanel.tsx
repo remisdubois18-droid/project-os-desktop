@@ -73,6 +73,21 @@ interface Target {
   name: string;
 }
 
+/** Ce qui empêche (encore) de migrer : calculé avant toute écriture, donc pas un échec (W4-5, demande W3-2-D2). */
+export function MigrationBlocking({ blocking }: { blocking: string[] }) {
+  if (blocking.length === 0) return null;
+  return (
+    <>
+      <ErrorBanner error={{ message: 'Migration impossible en l’état :' }} />
+      <ul className="reasons">
+        {blocking.map((b, i) => (
+          <li key={i}>{b}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function MigrationDialog({ project, target, targetInUse, onClose }: { project: Project; target: Target; targetInUse: boolean; onClose: () => void }) {
   const toast = useToast();
   const prefs = usePrefs();
@@ -188,14 +203,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
               méthode actuelle gardent la leur. Une annulation du passage ne la retire pas.
             </p>
           )}
-          {p.blocking.length > 0 && <ErrorBanner error={{ message: 'Migration impossible en l’état :' }} />}
-          {p.blocking.length > 0 && (
-            <ul className="reasons">
-              {p.blocking.map((b, i) => (
-                <li key={i}>{b}</li>
-              ))}
-            </ul>
-          )}
+          <MigrationBlocking blocking={p.blocking} />
           {changes.data && (
             <section className="studio-changes" data-migration="ce-qui-change" aria-labelledby="migration-changes-title">
               <h3 id="migration-changes-title">{CHANGES.title}</h3>
