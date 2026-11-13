@@ -4,7 +4,10 @@
  *     projet » a le focus à l’ouverture, Échap referme et le focus revient au bouton qui a ouvert la fenêtre (D-1 de W3-4).
  *  2. « Mise à jour de l’espace » (écran qui ne passe pas par la fenêtre commune, D-4 de W3-4) : ouverte au clavier depuis l’espace
  *     récent, annulée au clavier ; le focus revient au bouton de l’espace récent (et non à la page).
- * Dit : ni Windows ni une personne devant l’écran.
+ *  3. À 1366 × 768, des notifications d’erreur restées affichées ne couvrent pas les boutons d’une fenêtre ouverte ensuite : le
+ *     bouton « Continuer » de « Nouveau projet » reçoit le clic d’une personne (D-5 de W3-5, observation de W3-1).
+ * Dit : les notifications d’erreur sont posées dans le conteneur réel des notifications avec les classes réelles (le produit n’offre
+ * pas de geste d’écran qui en produise trois à volonté) ; ni Windows ni une personne devant l’écran.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -77,6 +80,41 @@ test('« Mise à jour de l’espace » : le focus entre dans la fenêtre, puis r
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-opening]')).toHaveCount(0);
     await expect(recent).toBeFocused();
+  } finally {
+    await app.close();
+  }
+});
+
+test('notifications d’erreur restées affichées : elles ne couvrent pas les boutons d’une fenêtre ouverte ensuite (1366 × 768)', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await creerEspace(page, join(s.workspaces, 'Notifications'), 'Notifications');
+    // Trois erreurs affichées (le maximum), avec des lignes de détail, comme après trois échecs de suite.
+    await page.evaluate(() => {
+      const g = globalThis as unknown as { document: any };
+      const zone = g.document.querySelector('.toasts');
+      for (let i = 1; i <= 3; i++) {
+        const t = g.document.createElement('div');
+        t.className = 'toast toast-error';
+        t.setAttribute('role', 'alert');
+        t.innerHTML = `<strong>Action impossible ${i}</strong><ul><li>Ce geste n’a pas pu aboutir ; rien n’a été modifié.</li><li>Réessayez dans un instant.</li></ul>`;
+        zone.appendChild(t);
+      }
+    });
+    await expect(page.getByRole('alert').filter({ hasText: 'Action impossible 3' })).toBeVisible();
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    const fenetre = page.getByRole('dialog', { name: /Nouveau projet/ });
+    await expect(fenetre).toBeVisible();
+    const continuer = fenetre.getByRole('button', { name: 'Continuer' });
+    await continuer.scrollIntoViewIfNeeded();
+    const recu = await continuer.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const g = globalThis as unknown as { document: { elementFromPoint(x: number, y: number): { closest(s: string): unknown } | null } };
+      return g.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === el;
+    });
+    expect(recu, 'rien ne couvre « Continuer »').toBe(true);
   } finally {
     await app.close();
   }
