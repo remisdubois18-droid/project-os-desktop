@@ -73,6 +73,8 @@
 
 - 2026-11-13 — Étape 5 : `fin-b2-transcription-locale.spec.ts` (UC-31, moteur local factice) vert, mutation rouge ; deux versions vacuantes écartées.
 
+- 2026-11-13 — Passes complètes : vitest 19 échecs tous connus ; e2e 563 réussis, 3 échecs dont 2 réussissent seuls (voir « Passes complètes finales »).
+
 ## Résultats
 
 ### Étape 1 — UC-36 (2026-11-12)
@@ -113,10 +115,29 @@
 - **Mutation constatée rouge puis annulée** : `recordings/service.ts` : accord d’enregistrement non relu avant l’envoi (`:1165`), à la remise (`:1404`) **et** après réception (`:1247`) → rouge (l’alerte n’apparaît plus). Avec les seuls deux premiers retirés, l’essai reste vert : la troisième couche (résultat jeté après réception) rattrape — défense en profondeur ; pour un moteur **externe**, l’audio serait déjà parti, ce que l’étape 4 constate (compteur d’envois).
 - **Ce qui demande le vrai moteur, un vrai micro ou Windows (au propriétaire, dit tel quel)** : qualité et vitesse de la transcription en français (mesure sous Windows, R-34, M-8) ; transcription hors ligne après une installation propre (CH-V) ; micro réel (UC-30) ; vrai compte de transcription externe ; `c2-moteur-reel.spec.ts` (vrai moteur) saute ici (dossier `build/engine` absent).
 
+### Passes complètes finales (2026-11-13, tête `a30eeafa`, aucune source modifiée depuis `43fbdd8e`)
+
+- **`npx vitest run`** : 1 405 fichiers réussis, 6 en échec, 3 sautés ; **15 406 tests réussis, 19 en échec**, 147 sautés, 1 échec attendu. Les 19 échecs sont **tous des échecs connus du conteneur** : `documents-one` (4), `formats-pieces` intégration (1) et unitaire (1), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2). Aucun échec nouveau, aucun dans mon périmètre.
+- **`node scripts/run-e2e.mjs` complet** (269 fichiers, en quatre tranches ; `POS_E2E_SANDBOX_USER=ubuntu`, donc le parcours isolé d’UC-38 y est **joué**, non sauté) : **563 réussis, 3 en échec, 7 sautés**. Échecs : `documents-one` (connu du conteneur) ; `connectors-lignes-signalees` et `f1b-signature-fichier` (hors de mon périmètre) : **rejoués seuls, ils réussissent** (3 réussis) : instabilité sous charge, non un défaut. Un premier passage complet, interrompu par un redémarrage du conteneur à 259 parcours, avait montré les mêmes trois échecs.
+- Mes sept essais neufs et les essais de mon périmètre (`access*`, `code-*`, `partage-projet`, `team-setup`, `extension*`, `providers*`, `local-stt`, `c2-*`, `recordings`, `vault`, `permissions`) : réussis. Sautés, et dits : `c2-moteur-reel` (vrai moteur absent), `extensions-host` second parcours sans la variable (joué avec), deux parcours `vault` empaquetés, `recordings-micro` selon l’environnement.
+- `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conforme ; `npm run lint:overlaps` : « aucun chevauchement trouvé ».
+
 ## Demandes
+
+- **D1 (ORCH)** : poser `POS_E2E_SANDBOX_USER=ubuntu` (ou tout utilisateur non root) dans le lanceur e2e du conteneur ; sans elle, le parcours isolé réel d’UC-38 saute en le disant et seul l’échec explicite sans isolation est prouvé.
+- **D2 (ORCH, registre)** : inscrire ce lot au registre des responsabilités et au README des chantiers (non fait ici : fichiers hors de mon attribution).
+- **D3 (propriétaire, Windows ou matériel)** : qualité et vitesse du moteur local en français (R-34, M-8) ; transcription hors ligne après installation propre ; micro réel ; vrai compte de transcription externe ; vrai compte d’assistant (OpenAI, Anthropic, Gemini) et Ollama réel ; extensions à code sous Windows et macOS (désactivées, X4) ; recette humaine Windows 11.
+- **D4 (à trancher, non bloquant)** : à l’aperçu comme à l’envoi, le contrôle de l’accord par genre de données n’est atteignable par l’interface que pour les assistants nommés ; le cas « source transcription avec accord incomplet » reste prouvé par intégration seulement.
+- **D5 (instabilité, hors lot)** : `connectors-lignes-signalees` et `f1b-signature-fichier` échouent sous charge dans la passe complète et réussissent seuls ; à regarder par leurs responsables (connecteurs en pause ; `f1b`).
 
 (à remplir)
 
 ## Proposition de lignes de `docs/STATUS.md` (ORCH les écrit)
 
-(à remplir à la fin, sur preuve)
+Proposées, à écrire par ORCH. **Aucune ligne ne passe à « vérifié » au-delà de ce que prouve un essai e2e exécuté ; chaque ligne garde ses limites.**
+
+- **UC-36** : *intégré (Linux)* → **vérifié (Linux) pour le périmètre réduit du recadrage du 2026-10-25** (chef de projet en modification, relais en Lecture puis Modification, PMO ou DSI « lit tout l’espace » en lecture seule, compte désactivé, relance) : e2e `fin-b2-comptes.spec.ts` (refus constatés au serveur) avec `partage-projet`, `access`, `access-code`, `code-invitation`, `code-cle-recuperation`, `code-defaut-rattrapage`, `team-setup` ; trois mutations rouges. **Reste inchangé** : grille des droits complète, équipe complète (SD) en pause ; deux postes réels jamais essayés ; recette Windows 11.
+- **UC-38** : *code isolé intégré (Linux)* → **code isolé vérifié (Linux)** : e2e `fin-b2-extension-isolee.spec.ts` avec bac à sable réel (utilisateur non root) : installation par l’écran, accord et portée, exécution avec résultat, quatre accès non accordés refusés et tracés, boucle arrêtée à 10 s, accord retiré → tout refusé ; quatre mutations rouges. **Reste** : Windows et macOS (code désactivé, X4), poste Linux de recette.
+- **UC-40** : *intégré (Linux)* → **vérifié (Linux) sur serveur simulé** : e2e `fin-b2-fournisseurs.spec.ts` (essentiel intact sans fournisseur, aucune requête sans test, accord et activation, empreinte, changement de modèle, désactivation, retrait) ; quatre mutations rouges. **Reste** : un vrai compte par capacité, coffre système sur un vrai compte standard, Windows.
+- **UC-41** : *intégré (Linux)* → **vérifié (Linux) sur serveur simulé** pour les règles d’accord par assistant et l’absence d’appel (même essai, avec `providers-assistant-*`, `providers-assistants-accord`) ; **reste** : vrai compte, Ollama réel, Windows.
+- **UC-31** : *intégré (Linux)* → **moteur externe vérifié (Linux) sur serveur simulé** (e2e `fin-b2-transcription-externe.spec.ts` : coffre réel, accord d’envoi distinct, un seul envoi, clé liée à son origine, extraction en propositions, aucun envoi après retrait ; trois mutations rouges) ; **moteur local : parcours e2e avec le faux travailleur, vérifié (Linux)** (`local-stt`, `c2-transcription`, `fin-b2-transcription-locale`). **Reste, au propriétaire** : le vrai moteur en français, le vrai micro, un vrai compte externe, Windows (R-34, M-8).
