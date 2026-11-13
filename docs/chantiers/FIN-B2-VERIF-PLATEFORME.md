@@ -71,6 +71,8 @@
 
 - 2026-11-13 — Étape 4 : `fin-b2-transcription-externe.spec.ts` (UC-31) vert, trois mutations rouges puis annulées ; typecheck 0, boundaries conforme, overlaps propre.
 
+- 2026-11-13 — Étape 5 : `fin-b2-transcription-locale.spec.ts` (UC-31, moteur local factice) vert, mutation rouge ; deux versions vacuantes écartées.
+
 ## Résultats
 
 ### Étape 1 — UC-36 (2026-11-12)
@@ -102,6 +104,14 @@
 - **Mutations constatées rouges puis annulées** : (T1) `recordings/service.ts:1164` : empreinte de l’aperçu ignorée → rouge ; (T2) l’accord d’enregistrement n’est plus relu ni à l’envoi (`:1165`) ni à la remise (`:1404`) → rouge ; (T3) la clé suit un changement d’adresse (`providers/service.ts:538` et `secret-binding.ts:38`) → rouge. Remarque : chacune des deux protections de T2 (envoi, remise) et de T3 (effacement, liaison d’origine) est **doublée** par l’autre ; une seule des deux retirée n’est pas détectable de l’extérieur (c’est voulu : défense en profondeur).
 - **Base de référence** : en rejouant les essais de mon périmètre avant toute modification, deux échecs sont apparus (`extensions.spec.ts:29`, `extensions-apply.spec.ts:47`, « Nom de l’espace » introuvable) : **artefact de ma passe** (j’avais reconstruit `dist/` pendant son exécution pour mes mutations). Rejoués seuls : **réussis**. Aucune reconstruction pendant les passes finales.
 - **Limite** : serveur simulé ; **aucun vrai compte externe, aucun vrai micro, aucun vrai moteur** (demande au propriétaire, sous Windows) ; l’écran de la transcription externe est joué par l’interface de programmation (l’écran du moteur local est joué dans `c2-transcription.spec.ts` et `local-stt.spec.ts`) ; le contrôle de l’accord par genre de données à l’envoi (`providers/service.ts:857`) ne se distingue que pour une source « transcription » avec un accord incomplet : non atteignable par l’interface (genres déduits des assistants nommés), reste à `providers-consent-assistants.test.ts`.
+
+### Étape 5 — UC-31, moteur local avec le faux travailleur (2026-11-13)
+
+- **État de départ** [V, exécuté] : `local-stt.spec.ts` et `c2-transcription.spec.ts` (2 parcours) **réussis** dans la passe de référence : catalogue, contrôle du moteur sans réseau, activation consentie, import, transcription en un geste, avancement, annulation, rattachement, relance. Ils prouvent le chemin de l’écran avec le faux travailleur ; **le vrai moteur n’y est pas joué**.
+- **Essai neuf** : `tests/e2e/fin-b2-transcription-locale.spec.ts` (2 s) : la règle d’accord sur le moteur local : connexion locale créée (aucune donnée hors du poste), contrôlée, activée ; accord d’enregistrement retiré → « Transcrire » affiche l’alerte « accord d’enregistrement … retiré » et **aucun texte n’existe** ; accord redonné → transcription faite (texte du faux travailleur affiché).
+- **Défaut trouvé** : aucun. Deux premières versions de l’essai étaient **vacuantes** (constatées par mutation restée verte) : un appel API refusé pour une autre raison (le moteur local exige le son préparé par l’écran) et un compteur lu avant la fin du travail ; remplacées par l’attente de l’alerte exacte.
+- **Mutation constatée rouge puis annulée** : `recordings/service.ts` : accord d’enregistrement non relu avant l’envoi (`:1165`), à la remise (`:1404`) **et** après réception (`:1247`) → rouge (l’alerte n’apparaît plus). Avec les seuls deux premiers retirés, l’essai reste vert : la troisième couche (résultat jeté après réception) rattrape — défense en profondeur ; pour un moteur **externe**, l’audio serait déjà parti, ce que l’étape 4 constate (compteur d’envois).
+- **Ce qui demande le vrai moteur, un vrai micro ou Windows (au propriétaire, dit tel quel)** : qualité et vitesse de la transcription en français (mesure sous Windows, R-34, M-8) ; transcription hors ligne après une installation propre (CH-V) ; micro réel (UC-30) ; vrai compte de transcription externe ; `c2-moteur-reel.spec.ts` (vrai moteur) saute ici (dossier `build/engine` absent).
 
 ## Demandes
 
