@@ -115,6 +115,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await expect(risks.getByLabel('Probabilité (liste)')).toHaveValue('probabilite');
   // Retirer la configuration rend le module non configuré ; l'exemple peut être repris.
   await risks.getByRole('button', { name: 'Retirer la configuration' }).click();
+  await page.getByRole('dialog', { name: 'Retirer la configuration du module ?' }).getByRole('button', { name: 'Retirer la configuration' }).click();
   await expect(risks).toContainText('Non configuré');
   await risks.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
   await expect(risks.getByLabel('Probabilité (liste)')).toHaveValue('probabilite');
