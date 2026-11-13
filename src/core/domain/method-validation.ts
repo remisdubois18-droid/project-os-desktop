@@ -147,7 +147,7 @@ export function draftReservedKeyIssues(def: MethodDefinition): Issue[] {
   const check = (fields: FieldDef[], path: string) =>
     fields.forEach((f, i) => {
       if ((DRAFT_RESERVED_FIELD_KEYS as readonly string[]).includes(f.key)) {
-        issues.push({ path: `${path}[${i}].key`, message: `La clé « ${f.key} » est réservée par le noyau : choisissez une autre clé de champ.` });
+        issues.push({ path: `${path}[${i}].key`, message: `Le nom court « ${f.key} » est réservé par le noyau : choisissez un autre nom court de champ.` });
       }
     });
   check(def.projectFields, 'projectFields');
@@ -202,11 +202,11 @@ function duplicates(keys: string[]): string[] {
 }
 
 function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, issues: Issue[]) {
-  for (const d of duplicates(fields.map((f) => f.key))) issues.push({ path, message: `Clé de champ en double : ${d}.` });
+  for (const d of duplicates(fields.map((f) => f.key))) issues.push({ path, message: `Nom court de champ en double : ${d}.` });
   fields.forEach((f, i) => {
     const p = `${path}[${i}]`;
     if ((RESERVED_FIELD_KEYS as readonly string[]).includes(f.key)) {
-      issues.push({ path: `${p}.key`, message: `La clé « ${f.key} » est réservée par le noyau.` });
+      issues.push({ path: `${p}.key`, message: `Le nom court « ${f.key} » est réservé par le noyau.` });
     }
     const hasOptions = f.type === 'enum' || f.type === 'multienum';
     if (hasOptions) {

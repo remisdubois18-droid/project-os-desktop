@@ -698,7 +698,7 @@ export function DraftEditor({
         focusKey={timelineFocus}
         onFocused={() => setTimelineFocus(null)}
       />
-      {otherKeysError && <p className="muted small">Les clés des autres versions de la méthode n’ont pas pu être relues : une étape neuve ne peut pas être garantie différente de celles-ci.</p>}
+      {otherKeysError && <p className="muted small">Les noms courts des autres versions de la méthode n’ont pas pu être relus : une étape neuve ne peut pas être garantie différente de celles-ci.</p>}
       {canEdit && undo && (
         <div className="banner banner-info studio-undo">
           Étape « {undo.label} » retirée.{' '}
@@ -750,7 +750,7 @@ export function DraftEditor({
               <textarea id={fid('description')} rows={4} value={def.description} maxLength={5000} onChange={(e) => setDef({ ...def, description: e.target.value })} />
             </div>
             <p className="muted small">
-              Clé <code>{def.key}</code> · version {def.version}. La clé et la version sont fixées à la création du brouillon.
+              Nom court <code>{def.key}</code> · version {def.version}. Le nom court et la version sont fixés à la création du brouillon.
             </p>
           </div>
         )}
