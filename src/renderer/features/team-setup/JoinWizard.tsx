@@ -117,6 +117,13 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
           ' L’espace ouvert actuellement est fermé pendant l’opération (il reste intact sur ce poste) ; il est rouvert si le téléchargement, la préparation ou l’ouverture de l’espace rejoint échoue.'}{' '}
         Si l’enregistrement du jeton ou l’inscription de ce poste échoue, l’espace rejoint reste ouvert, non inscrit, et le message le dit.
       </p>
+      {/* W3-5 : un vrai formulaire, pour que la touche Entrée valide depuis un champ. */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy && !(needsDocumentsFolder && !documentsFolder.trim())) void join();
+        }}
+      >
       <ErrorBanner error={error} />
       {problems && (
         <ul className="field-error" role="alert" aria-label="Paramètres refusés">
@@ -166,9 +173,10 @@ export function JoinWizard({ where }: { where: 'welcome' | 'workspace' }) {
           </div>
         </FormField>
       )}
-      <Button variant="primary" disabled={busy || (needsDocumentsFolder && !documentsFolder.trim())} onClick={() => void join()}>
+      <Button variant="primary" type="submit" disabled={busy || (needsDocumentsFolder && !documentsFolder.trim())}>
         {busy ? 'Téléchargement de l’espace…' : 'Rejoindre l’équipe'}
       </Button>
+      </form>
     </section>
   );
 }

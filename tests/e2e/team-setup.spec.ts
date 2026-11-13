@@ -360,7 +360,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     );
     await expect(own).toBeDisabled();
   }
-  await expect(page.getByTestId('team-files-limit')).toContainText('les fichiers (documents, pièces jointes, enregistrements) ne le sont pas encore');
+  await expect(page.getByTestId('team-files-limit')).toContainText('les pièces jointes sont transmis aux autres postes ; l’audio d’un enregistrement reste sur le poste qui l’a fait');
   await step(page, 6).getByRole('button', { name: 'Ouvrir « Point de synchronisation »' }).click();
   await expect(page.getByRole('heading', { name: 'Point de synchronisation de l’équipe' })).toBeVisible();
 

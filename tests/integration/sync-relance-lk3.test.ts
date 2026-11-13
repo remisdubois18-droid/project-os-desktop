@@ -293,10 +293,15 @@ describe('concordance du poste d’origine (LK3-3, LK3-4)', () => {
     expect((await s.a.call('sync.register')).node).toMatchObject({ state: 'registered' });
   });
 
-  it('E19 : écritures après l’archive : inscription refusée (tables nommées) ; nouvelle archive, nouveau point : écritures closes, non renvoyables', async () => {
+  it('E19 : écritures après l’archive : inscription refusée (tables nommées dans les détails, message en mots, W3-5) ; nouvelle archive, nouveau point : écritures closes, non renvoyables', async () => {
     const s = await setup({ registerA: false, withB: false });
     await s.a.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Après l’archive' });
-    await expect(s.a.call('sync.register')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/contenu différent : .*items/) });
+    // W3-5 : le message est dit en mots (aucun nom de table ni de méthode), le geste à l'écran est nommé ; les tables restent dans les détails.
+    const refus = await s.a.call('sync.register').catch((e: unknown) => e as { code: string; message: string; details?: { differingTables?: string[] } });
+    expect(refus).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/1 écriture faite sur ce poste après l’état initial du point n’est pas au point/) });
+    expect((refus as { message: string }).message).toContain('Oublier ce point');
+    expect((refus as { message: string }).message).not.toMatch(/items|[a-z]+_[a-z]+|\w+\.\w+_\w+/);
+    expect((refus as { details?: { differingTables?: string[] } }).details?.differingTables).toEqual(expect.arrayContaining([expect.stringMatching(/items/)]));
     // Sortie conseillée : nouvelle archive, nouveau point.
     const archive2 = join(root, 'etat-initial-2.zip');
     await s.a.call('backup.create', { destination: archive2 });
