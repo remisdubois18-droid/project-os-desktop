@@ -12,7 +12,7 @@ const panne = vi.hoisted(() => ({ active: false, refus: 0 }));
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs')>();
   const rmSync: typeof real.rmSync = (path, options) => {
-    if (panne.active && /\.posbackup-en-cours-/.test(String(path)) && options && (options as { recursive?: boolean }).recursive) {
+    if (panne.active && /\.posbackup-en-cours-|pos-controle-/.test(String(path)) && options && (options as { recursive?: boolean }).recursive) {
       panne.refus++;
       throw Object.assign(new Error(`EPERM, Permission denied: ${String(path)}`), { code: 'EPERM', syscall: 'rm', path: String(path) });
     }
@@ -47,6 +47,20 @@ describe('AUD-5 : retrait refusé du dossier de travail après publication', () 
     expect(existsSync(destination)).toBe(true);
     expect(erreur).toBeNull();
     expect(info).not.toBeNull();
+    // Même refus au retrait du dossier de contrôle : le résultat de la vérification n'est pas remplacé par l'erreur système.
+    panne.refus = 0;
+    panne.active = true;
+    let controle: unknown = null;
+    let verifiee: unknown = null;
+    try {
+      verifiee = await app.call('backup.inspect', { path: destination, password: 'mot-de-passe-de-test' });
+    } catch (e) {
+      controle = e;
+    }
+    panne.active = false;
+    expect(panne.refus).toBeGreaterThan(0);
+    expect(controle).toBeNull();
+    expect(verifiee).not.toBeNull();
     vraiRm(sorties, { recursive: true, force: true });
   });
 });
