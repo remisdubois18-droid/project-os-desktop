@@ -73,3 +73,9 @@ Chacun est une question séparée ; la recommandation [P] est la solution la moi
 - **Constat [V]** : la recette « utilisateur débutant » et « utilisateur expert » demande une personne ; aucune ne l’a faite. Test A en 7 actions mesuré par le parcours e2e (SM-30), pas par une personne.
 - **Options** : (a) organiser une séance de 45 minutes avec le guide `docs/guide/studio/README.md` ; (b) la reporter après la livraison.
 - **Recommandation [P]** : (a) avant la diffusion : c’est la seule preuve d’ergonomie du Studio.
+
+## Q10 — Preuve du format ODB sur Linux (FIN-D Demande 2, D-215)
+
+- **Constat [V]** : l'import ODB n'est accepté par le produit que sur le profil Debian 13 amd64 (LibreOffice Base 25.2, Bubblewrap 0.12.0). Le conteneur de travail (Ubuntu 24.04) ne peut pas produire la preuve : c'est l'échec connu de `formats-matrix`. La décision est déjà ouverte dans `docs/formats/ODB.md` (« Exigence de la preuve sur Linux x64 »).
+- **Options** : (a) écarter la preuve ODB hors du profil Debian 13 que le produit exige lui-même (ce que FIN-D proposait), en le disant dans la matrice ; (b) garder la preuve exigée et la produire sur une machine Debian 13 avant la diffusion ; (c) retirer l'import ODB de la matrice « couverte ».
+- **Recommandation [P]** : (b) si une machine Debian 13 est disponible ; sinon (a), dit dans la matrice et à l'écran. Non appliqué : la décision est au propriétaire.

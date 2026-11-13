@@ -141,3 +141,7 @@ Proposées, à écrire par ORCH. **Aucune ligne ne passe à « vérifié » au-d
 - **UC-40** : *intégré (Linux)* → **vérifié (Linux) sur serveur simulé** : e2e `fin-b2-fournisseurs.spec.ts` (essentiel intact sans fournisseur, aucune requête sans test, accord et activation, empreinte, changement de modèle, désactivation, retrait) ; quatre mutations rouges. **Reste** : un vrai compte par capacité, coffre système sur un vrai compte standard, Windows.
 - **UC-41** : *intégré (Linux)* → **vérifié (Linux) sur serveur simulé** pour les règles d’accord par assistant et l’absence d’appel (même essai, avec `providers-assistant-*`, `providers-assistants-accord`) ; **reste** : vrai compte, Ollama réel, Windows.
 - **UC-31** : *intégré (Linux)* → **moteur externe vérifié (Linux) sur serveur simulé** (e2e `fin-b2-transcription-externe.spec.ts` : coffre réel, accord d’envoi distinct, un seul envoi, clé liée à son origine, extraction en propositions, aucun envoi après retrait ; trois mutations rouges) ; **moteur local : parcours e2e avec le faux travailleur, vérifié (Linux)** (`local-stt`, `c2-transcription`, `fin-b2-transcription-locale`). **Reste, au propriétaire** : le vrai moteur en français, le vrai micro, un vrai compte externe, Windows (R-34, M-8).
+
+## Clôture (ORCH, 2026-11-13)
+
+FIN-B2 intégré et clos par l'intégration g44 (D-215) ; correctifs de revue, réponses aux Demandes et limites : D-215.
