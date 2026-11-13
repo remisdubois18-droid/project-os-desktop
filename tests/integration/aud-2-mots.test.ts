@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import type { PhaseOverview } from '../../src/core/contracts/entities';
+import { isItemCheckDetail, partialCheckDetail } from '../../src/core/domain/phases';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -78,5 +80,25 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
     expect((await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.1.0' })).blocking).toEqual(['Le type « Décision » n’existe plus dans la version 1.1.0 alors que 1 élément l’utilise.']);
     await app.call('items.create', { projectId: p.id, typeKey: 'decision', title: 'E' });
     expect((await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.1.0' })).blocking).toEqual(['Le type « Décision » n’existe plus dans la version 1.1.0 alors que 2 éléments l’utilisent.']);
+  });
+
+  it('AUD-4 : les contrôles d’un passage d’étape accordent « conforme », « élément » et « attendu » (1, puis 2)', async () => {
+    const p = await app.call('projects.create', { name: 'Phasé', methodKey: 'builtin.phases' });
+    const make = async (title: string) => {
+      const it = await app.call('items.create', { projectId: p.id, typeKey: 'livrable', title });
+      for (const state of ['en_redaction', 'a_valider', 'valide']) await app.call('items.transition', { id: it.id, rev: (await app.call('items.get', { id: it.id })).rev, to: state });
+    };
+    await make('A');
+    const rev = (await app.call('projects.get', { id: p.id })).project.rev;
+    await app.call('phases.decide', { projectId: p.id, rev, phaseKey: 'cadrage', kind: 'approved', comment: 'Un seul' });
+    const one = ((await app.call('phases.overview', { projectId: p.id })) as PhaseOverview).decisions[0]!.checks.map((c) => c.detail);
+    expect(one).toEqual(['1 élément pour 1 attendu.', '1 sur 1 conforme.']);
+  }, 60_000);
+
+  it('AUD-4 : les textes déjà enregistrés (anciennes formes « (s) ») restent reconnus comme textes de contrôle', () => {
+    for (const old of ['2 sur 2 conforme(s).', '2 élément(s) pour 1 attendu(s).', '1 sur 1 conforme.', '2 éléments pour 3 attendus.', '0 élément pour 1 attendu.']) expect(isItemCheckDetail(old), old).toBe(true);
+    const cov = { kind: 'all_items', ids: ['a', 'b'], matchingIds: ['a', 'b'], min: 0 } as never;
+    expect(partialCheckDetail(cov, new Set(['a', 'b']))).toMatch(/^2 sur 2 conformes\./);
+    expect(partialCheckDetail(cov, new Set(['a']))).toMatch(/^1 sur 1 conforme\./);
   });
 });
