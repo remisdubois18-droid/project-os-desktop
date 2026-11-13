@@ -22,6 +22,7 @@ import { GUARD_FORBIDDEN_KEYS } from '../domain/input-guard';
 import { DRAFT_RESERVED_FIELD_KEYS } from '../domain/method-validation';
 import { slugify, stripAccents } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
+import { methodElementIds, newMethodElementId } from './ids';
 import { MODULE_DASHBOARD_CARDS, moduleCardsFor } from '../domain/dashboard';
 
 /**
@@ -260,7 +261,31 @@ export function duplicateStep(def: MethodDefinition, key: string, usedKeys: read
   if (!source) return def;
   const label = `${source.label} (copie)`.slice(0, STEP_LABEL_MAX);
   const copy: PhaseDef = { ...structuredClone(source), key: uniqueStepKey(source.key, def.phases, usedKeys), label };
+  renewElementIds(copy, methodElementIds(def));
   return { ...def, phases: [...def.phases.slice(0, index + 1), copy, ...def.phases.slice(index + 1)] };
+}
+
+/**
+ * Identifiants des points et du jalon de sortie d'une étape copiée : neufs (uniques dans toute la méthode, ADR-0019) ; un identifiant
+ * absent le reste. Modifie la copie sur place.
+ */
+function renewElementIds(phase: PhaseDef, taken: readonly string[]): void {
+  const used = new Set(taken);
+  const renew = (node: { id?: string; checks?: { id?: string }[] } | undefined): void => {
+    if (!node) return;
+    if (node.id !== undefined) {
+      node.id = newMethodElementId('point', used);
+      used.add(node.id);
+    }
+    for (const c of node.checks ?? []) {
+      if (c.id === undefined) continue;
+      c.id = newMethodElementId('check', used);
+      used.add(c.id);
+    }
+  };
+  const p = phase as PhaseDef & { exit?: { id?: string; checks?: { id?: string }[] }; points?: { id?: string; checks?: { id?: string }[] }[] };
+  renew(p.exit);
+  for (const point of p.points ?? []) renew(point);
 }
 
 /** Étape retirée, avec sa place : de quoi la remettre (« Annuler le retrait »). */
