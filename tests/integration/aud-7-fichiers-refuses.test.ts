@@ -75,6 +75,7 @@ describe('AUD-7 constat 2 : un fichier refusé n’est compté qu’une fois', (
     const { b } = await denied();
     const files = (await b.call('sync.status')).files!;
     expect(files).toMatchObject({ denied: 1, pending: 0 });
+    expect([files.deposited, files.received, files.materialized, files.missing, files.altered, files.deniedTemplates]).toEqual([0, 0, 0, 0, 0, 0]);
     const lines = describeFiles(files);
     expect(lines).toEqual(['1 fichier joint refusé : le compte de ce poste n’écrit pas dans le projet au point.']);
   }, 120_000);

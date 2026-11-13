@@ -51,6 +51,8 @@ export interface SyncFilesSummary {
   missing: number;
   denied: number;
   altered: number;
+  /** Modèles de document refusés au dépôt (compte sans droit d'écriture dans l'espace) ; comptés à part de `denied` (ajout AUD-7, additif). */
+  deniedTemplates?: number;
 }
 
 export interface SyncStatus {

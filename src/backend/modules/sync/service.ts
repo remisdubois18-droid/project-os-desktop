@@ -85,6 +85,7 @@ import {
   type SyncOperation,
   sameValue,
 } from '../../../core/sync';
+import { summarizeFiles } from '../../../core/sync/files-summary';
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, FilesPort, ReplayRequest } from '../types';
 import { quoteIdent } from '../../db/sqlite';
 import { sha256File } from '../../util/hash';
@@ -3209,7 +3210,12 @@ export class SyncService {
     this.s.tx(() =>
       this.stateSet(
         'last_files',
-        JSON.stringify({ at: new Date().toISOString(), deposited: cycle.filesDeposited, received: cycle.filesReceived, materialized: cycle.filesMaterialized, pending: cycle.filesPending.size, missing: cycle.filesMissing.size, denied: cycle.filesDenied?.size ?? 0, altered: cycle.filesAltered?.size ?? 0 }),
+        JSON.stringify(
+          summarizeFiles(
+            { deposited: cycle.filesDeposited, received: cycle.filesReceived, materialized: cycle.filesMaterialized, pending: cycle.filesPending, missing: cycle.filesMissing, denied: cycle.filesDenied, spaceDenied: cycle.spaceDenied, altered: cycle.filesAltered },
+            new Date().toISOString(),
+          ),
+        ),
       ),
     );
     if (heldContent) parts.push(`${heldContent} opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine synchronisation)`);
