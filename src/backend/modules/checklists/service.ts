@@ -27,6 +27,7 @@ import {
   normalizeListTitle,
 } from '../../../core/domain/checklist-lists';
 import { newId } from '../../../core/domain/ids';
+import { isBlankText } from '../../../core/domain/text';
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -252,7 +253,7 @@ export class ChecklistService {
     return this.s.tx(() => {
       const a = this.writable(itemId);
       const label = text.trim();
-      if (!label) throw new PosError('VALIDATION', 'Le texte de la case est obligatoire.', [{ path: 'text', message: 'Le texte de la case est obligatoire.' }]);
+      if (isBlankText(label)) throw new PosError('VALIDATION', 'Le texte de la case est obligatoire.', [{ path: 'text', message: 'Le texte de la case est obligatoire.' }]);
       const count = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM checklist_items WHERE item_id = ?', itemId)?.n ?? 0);
       if (count >= CHECKLIST_MAX_ENTRIES) throw new PosError('VALIDATION', `Une action porte au plus ${CHECKLIST_MAX_ENTRIES} cases.`);
       let list: ListRow;
@@ -299,7 +300,7 @@ export class ChecklistService {
       const row = this.row(id);
       const a = this.writable(row.item_id);
       const label = text.trim();
-      if (!label) throw new PosError('VALIDATION', 'Le texte de la case est obligatoire.', [{ path: 'text', message: 'Le texte de la case est obligatoire.' }]);
+      if (isBlankText(label)) throw new PosError('VALIDATION', 'Le texte de la case est obligatoire.', [{ path: 'text', message: 'Le texte de la case est obligatoire.' }]);
       if (label === row.text) return this.build(row.item_id);
       this.s.db.run('UPDATE checklist_items SET text = ?, updated_at = ?, updated_by = ? WHERE id = ?', label, this.s.now(), this.s.actor.name, id);
       this.record(a, 'renamed', `Case renommée sur ${a.item.ref}`, id, { [TEXT_BEFORE]: row.text, [TEXT_AFTER]: label });
