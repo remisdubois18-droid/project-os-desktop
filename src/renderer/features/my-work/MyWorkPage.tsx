@@ -57,6 +57,11 @@ export function visibleEncarts(home: HomeLayout): string[] {
   return [...listed, ...missing].filter((e) => !e.hidden).map((e) => e.key);
 }
 
+/** Encarts à enregistrer après la personnalisation : l'ordre et le masquage choisis. */
+export function encartsToSave(_home: HomeLayout, list: { key: string; hidden: boolean }[]): HomeLayout['encarts'] {
+  return list.map((e) => (e.hidden ? { key: e.key, hidden: true } : { key: e.key }));
+}
+
 function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
   const initial = MY_WORK_ENCARTS.map((key) => ({ key, hidden: !!home.encarts.find((e) => e.key === key)?.hidden }));
   const ordered = [...initial].sort((a, b) => {
@@ -92,7 +97,7 @@ function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home:
         ))}
       </ul>
       <div className="my-work-customize-actions">
-        <Button variant="primary" disabled={!canSave} onClick={() => onSave({ ...home, encarts: list.map((e) => (e.hidden ? { key: e.key, hidden: true } : { key: e.key })) })}>
+        <Button variant="primary" disabled={!canSave} onClick={() => onSave({ ...home, encarts: encartsToSave(home, list) })}>
           Enregistrer la disposition
         </Button>
         <Button disabled={!canSave} onClick={onReset}>
