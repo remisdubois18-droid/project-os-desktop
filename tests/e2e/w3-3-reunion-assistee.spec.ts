@@ -69,6 +69,7 @@ const INTERDITS: [string, RegExp][] = [
   ['« dérogation »', /d[ée]rogation/i],
   ['valeur technique', /\b(undefined|null|NaN)\b|\[object|\bbuiltin\./],
   ['clé technique', /\b[a-z]+_[a-z]+(?:_[a-z]+)*\b/],
+  ['identifiant technique', /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/],
   ['anglais', /\b(Submit|Cancel|Loading|Save|Delete|Error|Warning|Failed|Open|Close|Next|Previous)\b/],
   ['apostrophe droite', /\p{L}'\p{L}/u],
 ];
@@ -185,7 +186,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     // Clavier : le bouton « Suivant » se rejoint par Tab, s’active par Entrée, et son focus se voit.
     const suivant = r1.getByRole('button', { name: 'Suivant', exact: true });
     await r1.locator('[data-console]').getByRole('button', { name: 'Démarrer', exact: true }).focus();
-    for (let i = 0; i < 8 && !(await suivant.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
+    for (let i = 0; i < 8 && (await page.evaluate("(document.activeElement?.textContent ?? '').trim()")) !== 'Suivant'; i++) await page.keyboard.press('Tab');
     await expect(suivant).toBeFocused();
     await focusVisible(page, 'bouton Suivant de la console');
     await page.keyboard.press('Enter');
@@ -456,7 +457,8 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await nav.locator('details.sidebar-more > summary').click(); // rubriques rangées sous « Plus »
     await nav.getByRole('button', { name: 'Journal', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
-    console.log('JOURNAL', [...new Set(((await page.locator('body').innerText()).match(/\t[^\t\n]*(?:[0-9a-f]{8}-[0-9a-f]{4}-|\([a-z]+_[a-z_]+\))[^\t\n]*\t[^\t\n]*/g)) ?? [])].join('\n'));
+    await expect(page.getByText('D-2 → R-1 (décision prise en réunion)').first()).toBeVisible();
+    await expect(page.getByText('R-1 « Comité de suivi »').first()).toBeVisible();
     await ecran(page, 'Journal');
     await nav.getByRole('button', { name: 'Enregistrements', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Enregistrements' }).first()).toBeVisible();

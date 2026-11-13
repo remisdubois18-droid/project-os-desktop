@@ -61,7 +61,7 @@ import type { MeetingGuestPorts, ServiceWriteInput, ServiceWriteTarget } from '.
 import { plural } from '../../../core/domain/text';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
-const SUMMARY_SUBJECT = /^(access_|provider|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|profile$)/;
+const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|profile$)/;
 
 export interface AuditFilters {
   projectId?: string | null | undefined;
@@ -71,6 +71,15 @@ export interface AuditFilters {
   to?: string | undefined;
   text?: string | undefined;
 }
+
+/**
+ * Genres de lien issus d'une réunion, en français pour le Journal (W3-3) : jamais la clé technique. Les autres genres
+ * (`relates`, `depends_on`, genres de module) gardent leur clé : `audit.test.ts` la fige ; voir la Demande W3-3-D2.
+ */
+const MEETING_LINK_KIND_LABELS: Record<string, string> = {
+  produced_by: 'issu de la réunion',
+  decided_in: 'décision prise en réunion',
+};
 
 /** Libellés neutres des genres d'entité du noyau (les types d'objets prennent le libellé de la méthode). */
 export const ENTITY_KIND_LABELS: Record<string, string> = {
@@ -241,7 +250,15 @@ export class AuditService {
         case 'link': {
           const from = typeof d.fromId === 'string' ? (refs.get(d.fromId) ?? '?') : '?';
           const to = typeof d.toId === 'string' ? (refs.get(d.toId) ?? '?') : '?';
-          subject = `${from} → ${to}${typeof d.kind === 'string' ? ` (${d.kind})` : ''}`;
+          const kind = typeof d.kind === 'string' ? (MEETING_LINK_KIND_LABELS[d.kind] ?? d.kind) : undefined;
+          subject = `${from} → ${to}${kind ? ` (${kind})` : ''}`;
+          break;
+        }
+        case 'meeting': {
+          // Réunion : « R-1 « Comité de suivi » », jamais l'identifiant ; sans la référence écrite, le résumé du module ou l'identifiant (ancien événement).
+          const ref = typeof d.ref === 'string' ? d.ref : null;
+          const title = typeof d.title === 'string' ? d.title : null;
+          subject = ref ? `${ref}${title ? ` « ${title} »` : ''}` : typeof d.summary === 'string' && d.summary.trim() ? d.summary : r.entity_id;
           break;
         }
         case 'proposal': {

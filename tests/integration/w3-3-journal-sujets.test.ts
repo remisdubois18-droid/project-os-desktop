@@ -34,5 +34,5 @@ it('réunion, communication, lien d’un élément produit : le sujet du Journal
   const liens = sujets('link');
   expect(liens.length).toBeGreaterThan(0);
   for (const s of liens) expect(s).not.toMatch(/[a-z]+_[a-z]+/);
-  for (const s of liens) expect(s).not.toContain('(');
+  expect(liens).toEqual(expect.arrayContaining(['D-1 → R-1 (issu de la réunion)', 'D-1 → R-1 (décision prise en réunion)']));
 });
