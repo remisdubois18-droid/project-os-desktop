@@ -53,7 +53,7 @@ function ReasonDialog({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={busy} onClick={onClose}>Annuler</Button>
           <Button
             variant="danger"
             disabled={busy || (required && !reason.trim())}
