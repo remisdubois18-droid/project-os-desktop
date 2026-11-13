@@ -77,7 +77,7 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
                   )}
                   {c.pack && (
                     <div className="small muted">
-                      Clé <code>{c.pack.key}</code> · {plural(c.pack.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, {c.pack.counts.forms} formulaire(s), {c.pack.counts.templates} modèle(s) référencé(s)
+                      Clé <code>{c.pack.key}</code> · {plural(c.pack.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, {plural(c.pack.counts.forms, 'formulaire', 'formulaires')}, {plural(c.pack.counts.templates, 'modèle référencé', 'modèles référencés')}
                     </div>
                   )}
                 </td>
@@ -226,7 +226,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
         checksum: inspection.checksum,
         ...(inspection.execution ? { grants, acceptUnsigned, ...(inspection.grantsNeedReconfirmation ? { keepGrants: [...keep] } : {}) } : {}),
       });
-      toast.success(`Extension installée : ${r.extension.name} ${inspection.manifest!.version} (${r.added} ajout(s), ${r.unchanged} déjà présent(s))`);
+      toast.success(`Extension installée : ${r.extension.name} ${inspection.manifest!.version} (${plural(r.added, 'ajout', 'ajouts')}, ${plural(r.unchanged, 'déjà présent', 'déjà présents')})`);
       onInstalled(r.extension.id);
     } catch (e) {
       setError(toApiError(e));
