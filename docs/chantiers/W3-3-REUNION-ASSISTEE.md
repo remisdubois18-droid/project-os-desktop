@@ -37,7 +37,7 @@ Un défaut par ligne : preuve, essai, commits, mutation.
 
 ## Demandes
 
-- **W3-3-D3 — clés techniques restantes au Journal** : les liens simples et les dépendances s’affichent encore « (relates) » et « (depends_on) » (Journal et export CSV). Hors du parcours de réunion et figé par `tests/integration/audit.test.ts` (trois attentes) : non touché pour ne pas modifier l’essai d’un autre chantier. Correctif proposé : étendre `MEETING_LINK_KIND_LABELS` d’`audit.ts` à `relates` (« lien simple ») et `depends_on` (« dépendance »), et adapter ces trois attentes. À décider par le propriétaire.
+- **W3-3-D3 — clés techniques restantes au Journal** : les liens simples et les dépendances s’affichent encore « (relates) » et « (depends_on) » (Journal et export CSV). Hors du parcours de réunion et figé par `tests/integration/audit.test.ts` (trois attentes) : non touché pour ne pas modifier l’essai d’un autre chantier. Correctif proposé : étendre `MEETING_LINK_KIND_LABELS` d’`audit.ts` à `relates` (« lien simple ») et `depends_on` (« dépendance »), et adapter ces trois attentes. À décider par le propriétaire. **Levée à l’intégration (D-221)** : W3-4 traduisait déjà `relates` et `depends_on` ; ORCH a gardé les deux correctifs dans `LINK_KIND_LABELS` (« lien », « dépendance », « issu de la réunion », « décision prise en réunion ») ; le libellé « lien » (au lieu de « lien simple ») est un choix d’ORCH soumis au propriétaire (`docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`, partie « Ajoutés par la vague 3 », ligne 8).
 - Observation (pas un défaut tranché) : dans le Journal, la colonne « Action » des événements de réunion ne dit que « Réunion » ; le détail donne le résumé. Un libellé par action serait plus lisible.
 
 ## Restitution
