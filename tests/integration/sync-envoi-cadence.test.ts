@@ -285,7 +285,7 @@ describe('poste : lot renvoyé, réduit de moitié, sur délai dépassé (protoc
     slowCommits(s.p, () => 100);
     const calls = recordPushes(s.authority);
     const run = await s.a.call('sync.syncNow');
-    expect(run).toMatchObject({ ok: false, sent: 0, refused: 0, message: expect.stringMatching(/^Le point n’a pas répondu à temps \(1 dépassement(?:s|\(s\))? du délai de 1 s pendant cet envoi\) : envoi interrompu, à reprendre/) });
+    expect(run).toMatchObject({ ok: false, sent: 0, refused: 0, message: expect.stringMatching(/^Le point n’a pas répondu à temps \(1 dépassement du délai de 1 s pendant cet envoi\) : envoi interrompu, à reprendre/) });
     await Promise.all(calls.map((c) => c.settled));
     expect(calls).toHaveLength(1);
     expect(calls[0]!.outcome).toBe('abandonné');
