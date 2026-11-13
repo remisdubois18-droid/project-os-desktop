@@ -179,7 +179,7 @@ prévues n’existent pas encore et n’ont pas de carte ; ces six méthodes fig
 l’emploi ». « Agile itératif » et « Hybride : jalons et itérations » ne s’ajoutent que par cette fenêtre.
 
 Toutes les valeurs sont des exemples : pour les adapter, **copiez** la méthode (une méthode prête à l’emploi ne reçoit
-pas de nouvelle version dans l’espace, comme une méthode fournie). Les clés commençant par `pret.` sont réservées à ces
+pas de nouvelle version dans l’espace, comme une méthode fournie). Les noms courts commençant par `pret.` sont réservées à ces
 méthodes. ITIL®, PRINCE2® (PeopleCert) et PMBOK® (Project Management Institute) sont des marques de leurs titulaires ; ces méthodes n’en reprennent aucun
 texte et ne sont ni affiliées ni approuvées.
 
@@ -246,7 +246,7 @@ Une étape neuve ou dupliquée (ajoutée par la frise ou par l’onglet « Étap
 version antérieure de la méthode ni de la méthode dont elle est la copie, ni celle d’une étape retirée pendant votre session, ni une
 clé que le brouillon cite encore : un projet qui suit une ancienne version garde ainsi le sens de ses étapes. Si la clé d’une étape
 retirée a été reprise entre-temps, **Annuler le retrait** la remet quand même, sous une clé neuve, et le dit (ce qui la citait avant
-ne lui est plus rattaché). La clé de la méthode ne se montre que dans les réglages détaillés ; les problèmes de la méthode, eux, sont toujours listés en français en haut de l’éditeur, sans chemin technique (certains messages du noyau citent encore une clé interne ; voir « Vérifier et publier »). « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
+ne lui est plus rattaché). Le nom court de la méthode ne se montre que dans les réglages détaillés ; les problèmes de la méthode, eux, sont toujours listés en français en haut de l’éditeur, sans chemin technique (certains messages du noyau citent encore une clé interne ; voir « Vérifier et publier »). « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
 
 Sans le droit d’écrire un brouillon, la frise et le panneau se lisent seulement : aucun bouton d’édition. Les neuf onglets d’avant
 (Général, Champs du projet, Types d’éléments, Statuts, Vues, Tableau de bord, Étapes, Modules, Simulation) sont rangés sous
@@ -259,7 +259,7 @@ Aucune capture nouvelle n’accompagne cette section ; les captures plus ancienn
 
 ## États et transitions (statuts)
 
-Onglet **Statuts** : ajoutez des états (avec leur catégorie : à faire, en cours, terminé…), réordonnez-les, ajoutez
+Onglet **Statuts** : ajoutez des statuts (avec leur catégorie : à faire, en cours, terminé…), réordonnez-les, ajoutez
 des transitions (**Depuis**, **Vers**) et, si besoin, des **conditions** (par exemple « Responsable est renseigné »).
 Une transition peut exiger un commentaire ou autoriser une exception justifiée, et peut être **limitée à certains types**
 quand plusieurs types partagent les mêmes statuts.
@@ -274,18 +274,18 @@ dans la méthode puis librement modifiable. Ces modèles sont des propositions, 
 ### Conditions sur les éléments liés
 
 Sous les conditions d’une transition, le bloc **Éléments liés** pose une règle sur *d’autres* éléments reliés à celui qui change
-d’état. Exemple : pas de clôture d’une réunion tant qu’il reste une réserve bloquante ouverte. **Ajouter une condition
+de statut. Exemple : pas de clôture d’une réunion tant qu’il reste une réserve bloquante ouverte. **Ajouter une condition
 sur les éléments liés** puis :
 
 - **Type d’élément lié** (réserve, action…, selon les types de votre méthode) ;
 - **Relié par** : un lien (genre de lien à indiquer) ou un champ « référence » de l’élément lié ;
-- **Règle** : « aucun élément ne doit être dans ces états », « au moins un nombre d’éléments » (**Nombre minimum**) ou « chaque
+- **Règle** : « aucun élément ne doit être dans ces statuts », « au moins un nombre d’éléments » (**Nombre minimum**) ou « chaque
   élément a un champ renseigné » (**Champ à renseigner**) ;
-- **États des éléments liés** (aucun coché : tous) ;
+- **Statuts des éléments liés** (aucun coché : tous) ;
 - **Message d’explication** (« {n} » est remplacé par le nombre d’éléments concernés).
 
 Quand la condition n’est pas remplie, la transition est refusée avec ce message ; si elle permet une exception justifiée, **Exception justifiée…**
-reste possible avec une justification. Les types, états et genres de lien sont ceux de **votre** méthode : le noyau n’en
+reste possible avec une justification. Les types, statuts et genres de lien sont ceux de **votre** méthode : le noyau n’en
 impose aucun.
 
 ## Contrôles et exceptions justifiées
@@ -342,16 +342,16 @@ Dans le bloc **Réunions**, chaque type de réunion a ses **Sections du compte r
 « Liste d’éléments d’un type » fait lister dans le compte rendu les éléments d’un type de votre méthode. Réglez :
 
 - **Type d’élément listé** ;
-- **États retenus** (aucun coché : tous les états) ;
+- **Statuts retenus** (aucun coché : tous les statuts) ;
 - **Champs affichés dans la ligne du compte rendu** : ceux que vous cochez sont ajoutés à la ligne de chaque élément, avec leur libellé ;
 - **Genre de lien** (facultatif) : vide, la section reprend les éléments de l’ordre du jour de la réunion ; sinon, ceux reliés par ce genre de lien.
 
-Changer le type remet à zéro les états et champs choisis. Une section de cette nature sans type est refusée.
+Changer le type remet à zéro les statuts et champs choisis. Une section de cette nature sans type est refusée.
 Les éléments saisis en séance (chapitre [Réunions](09-reunions-enregistrements.md)) rejoignent l’ordre du jour et donc ces listes.
 
 ## Simuler
 
-Onglet **Simulation** : l’application signale les états inaccessibles, les impasses, les conditions impossibles. Le
+Onglet **Simulation** : l’application signale les statuts inaccessibles, les impasses, les conditions impossibles. Le
 simulateur interactif montre, pour un exemple, quelles transitions sont autorisées ou bloquées et pourquoi.
 Les constatations de gravité « Information » (par exemple « Tableau libre ») n’empêchent jamais la publication.
 
@@ -422,8 +422,10 @@ s’enregistre pas : corrigez-le d’abord.
 une confirmation demande si l’on quitte sans enregistrer. **Fermer la fenêtre** de l’application avec un brouillon modifié
 ouvre un dialogue à trois choix : **Enregistrer** (la fenêtre se ferme seulement si l’enregistrement réussit ; sinon le dialogue se ferme, la fenêtre reste ouverte et l’erreur s’affiche dans l’éditeur), **Quitter sans enregistrer** (le brouillon
 enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’enregistrement, les trois boutons sont grisés et Échap, la croix ou un clic à côté ne ferment pas le dialogue. Après **Annuler** ou Échap, le focus revient au champ que vous aviez quitté. Rien n’est jamais enregistré automatiquement. Sans modification,
-la fenêtre se ferme directement. Limite : cette garde ne protège que l’éditeur de brouillon ; les autres formulaires se
-ferment comme avant.
+la fenêtre se ferme directement. Les autres formulaires gardés (les fiches, l’assistant « Nouveau projet »,
+« Personnaliser le menu »…) posent la même question à la fermeture de la fenêtre, dans un autre dialogue, « Quitter sans enregistrer ? », avec
+d’autres boutons : **Continuer la saisie**, **Abandonner les modifications** et, si chaque saisie sait s’enregistrer, **Enregistrer et fermer**. Les libellés
+diffèrent donc de ceux du Studio (Enregistrer, Quitter sans enregistrer, Annuler). Limite : ce parcours n’a pas été essayé sous Windows.
 
 **Archiver un brouillon** : un seul geste, un seul libellé : **Archiver** dans le tableau « Toutes les versions » (sous « Plus d’options » ; après une confirmation : « Archiver le
 brouillon « … » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons
@@ -510,7 +512,7 @@ nouveaux projets, ou ceux que vous migrez.
 - **Avant d’importer, l’aperçu dit « Ce qui change »** par rapport à la version précédente de la même méthode, et rien n’est écrit
   tant que vous n’avez pas validé. Un fichier d’une méthode au format 2 garde aussi son origine (la note de version, « À quels
   projets », la filiation) : s’il vient de la même méthode que celle de l’espace, il s’ajoute comme **nouvelle version** ; s’il vient
-  d’une autre méthode qui porte la même clé, la fenêtre demande une autre clé. Un modèle de document que la méthode attend et qui
+  d’une autre méthode qui porte le même nom court, la fenêtre demande un autre nom court. Un modèle de document que la méthode attend et qui
   n’est pas dans l’espace est signalé « à vérifier » ; un modèle qui n’a pas le contenu attendu bloque l’import.
 - **Fichier refusé** : « Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié. » ; ou, pour un fichier
   d’une version plus récente de Project OS : « Cette méthode a été créée par une version plus récente de Project OS : mettez Project
@@ -527,7 +529,7 @@ nouveaux projets, ou ceux que vous migrez.
 
 ## Migrer un projet vers une nouvelle version
 
-Dans le projet, onglet **Fiche projet**, **Examiner la migration vers …** présente l’impact : nouveaux champs, états à
+Dans le projet, onglet **Fiche projet**, **Examiner la migration vers …** présente l’impact : nouveaux champs, statuts à
 faire correspondre, valeurs perdues à confirmer, usages retirés (les éléments sont conservés), modèles de documents
 à revoir.
 

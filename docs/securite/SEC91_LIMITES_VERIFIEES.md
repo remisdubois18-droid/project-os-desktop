@@ -24,7 +24,7 @@
 
 - `src/backend/modules/backup/archive.ts:451-466` (`openArchiveSource`) : POSENC reconnu à l'en-tête, sinon ZIP ordinaire `encrypted: false` — jamais refusé pour ce motif.
 - `archive.ts:536-540` (`verifyArchiveContent`) : l'inspection émet le constat « Archive non chiffrée (format ZIP hérité) — acceptée pour compatibilité. » ; restauration par le même chemin (`restoreArchive`) — la compatibilité est réelle de bout en bout.
-- Nuance : l'avertissement n'est **pas** une bannière dédiée — il figure dans la liste des contrôles rendue par `InspectionSummary` (`src/renderer/features/backup/common.tsx`, affichée par `RestoreBackupDialog.tsx`/`BackupPage.tsx` — `info.encrypted ? ' · chiffrée (POSENC v1)' : ''` à côté). La réclamation « avertissement produit » est vraie ; sa forme exacte est « un contrôle listé », pas « une alerte ».
+- Nuance : l'avertissement n'est **pas** une bannière dédiée — il figure dans la liste des contrôles rendue par `InspectionSummary` (`src/renderer/features/backup/common.tsx`, affichée par `RestoreBackupDialog.tsx`/`BackupPage.tsx` — `info.encrypted ? ' · chiffrée (POSENC v1)' : ''` (2026-11-13 : le texte affiché est maintenant `' · chiffrée'`, V2-4) à côté). La réclamation « avertissement produit » est vraie ; sa forme exacte est « un contrôle listé », pas « une alerte ».
 - Contrat : `src/core/contracts/api/backup.ts:35-46` — `.posbackup` réservé au chiffré ; `.zip` en clair réservé aux instantanés internes ; mot de passe ignoré pour l'hérité.
 - Essai ajouté : `tests/integration/sec91-limites.test.ts` — `.zip` en clair → `valid:true`, `encrypted:false`, constat de compatibilité dans `checks`, restauration en copie réussie.
 

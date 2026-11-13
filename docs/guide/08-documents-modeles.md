@@ -92,9 +92,9 @@ par un essai à postes simulés (un point, deux postes) :
 
 - tout est à jour : le projet, ses documents et sa migration arrivent sur l’autre poste ;
 - **un poste pas à jour** reçoit un projet créé avec la version 1.6.0 : l’opération n’est pas appliquée (l’écran de
-  synchronisation dit « 1 reçue(s) non appliquée(s) ici ») sans arrêter la synchronisation ; le projet n’apparaît pas sur
+  synchronisation dit « 1 reçue non appliquée ici ») sans arrêter la synchronisation ; le projet n’apparaît pas sur
   ce poste, et ce message ne dit pas quoi faire : mettez le poste à jour ;
-- **un point pas à jour** refuse l’opération de façon durable (« 1 refusée(s) par le point ») : le projet reste sur le
+- **un point pas à jour** refuse l’opération de façon durable (« 1 refusée par le point ») : le projet reste sur le
   poste qui l’a créé ;
 - un projet créé **sans version précisée** (programme ou extension qui appelle l’interface sans choisir de version, ce
   que l’interface graphique ne fait pas) est créé **sans erreur** en version 1.3.0 chez le poste ou le point pas à jour,
