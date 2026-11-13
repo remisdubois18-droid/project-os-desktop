@@ -66,5 +66,18 @@ describe('Journal : colonne « Élément » sans clé technique', () => {
     const sujets = await decor();
     expect(sujets('method').length).toBeGreaterThan(0);
     for (const s of sujets('method')) expect(s).not.toMatch(/@\d|^[a-z]+\.[a-z]+/);
+    // W4-1 (journal-3) : le NOM est lu, pas seulement l’absence de clé (un sujet constant « une méthode » rougit).
+    expect(sujets('method')).toContain('Méthode de test documentaire (version 1.0.0)');
+    expect(sujets('method')).not.toContain('une méthode');
+  });
+
+  it('une méthode dont le brouillon est archivé garde son nom (W4-1, journal-2)', async () => {
+    await decor();
+    const d = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'perso.chantiers', name: 'Suivi des chantiers' });
+    await app.call('methods.archiveDraft', { key: 'perso.chantiers', version: d.version, checksum: d.checksum });
+    const page = await app.call('backup.auditQuery', { limit: 200, elementTypes: ['method'] });
+    const sujets = page.events.map((e) => e.subject);
+    expect(sujets.filter((s) => s === `Suivi des chantiers (version ${d.version})`)).toHaveLength(2);
+    expect(sujets).not.toContain('une méthode');
   });
 });

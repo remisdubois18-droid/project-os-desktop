@@ -511,10 +511,8 @@ test.fixme('Demande 1 : « Mon travail » ne dit pas « Aucun projet » ni « pr
   await app.close();
 });
 
-test.fixme('Demande 2 : le détail d’un événement du Journal écrit « Statut closed → archived », pas « Clôturé → Archivé »', async () => {
-  // Raison : `JournalPage.tsx` (`fieldLabel`, `show`) affiche les clés et valeurs brutes (status, closed, archived, a_faire, terminee,
-  // currentPhase, date_decision, agenda.<identifiant>.notes). Les libellés dépendent de la méthode du projet (comme l’onglet
-  // Historique du projet, `history-text.ts`) : correctif de plus de deux fichiers (écran, lecture de la méthode par projet).
+test('Demande 2 : le détail d’un événement du Journal écrit « Statut closed → archived », pas « Clôturé → Archivé »', async () => {
+  // Corrigé par W4-1 (D-222) : `JournalPage.tsx` libelle champs et valeurs avec la méthode du projet (`journal-labels.ts`).
   const { app, page } = await espaceAvecProjetArchive('Journal brut');
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Journal', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
