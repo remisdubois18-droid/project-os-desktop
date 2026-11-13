@@ -386,7 +386,7 @@ export class PointAuthority implements SyncAuthority {
 
   private account(accountId: string): AuthorityAccount & { active: boolean } {
     const r = this.db.get<{ id: string; name: string; active: number }>('SELECT id, name, active FROM access_accounts WHERE id = ?', accountId);
-    if (!r) throw new PosError('NOT_FOUND', 'Compte inconnu de l’espace du point.');
+    if (!r) throw new PosError('NOT_FOUND', 'Le point ne connaît pas encore ce compte (créé après son état initial) : dans « Point de synchronisation », cliquez sur « Synchroniser maintenant » depuis un poste inscrit, puis émettez de nouveau le jeton.');
     return { accountId: r.id, accountName: r.name, active: !!r.active };
   }
 
