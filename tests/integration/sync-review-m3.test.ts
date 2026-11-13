@@ -304,7 +304,7 @@ describe('poste non inscrit, coffre illisible, rejoindre', () => {
     await s.a.call('items.create', { projectId: s.alpha.id, typeKey: 'action', title: 'Après l’archive' });
     const j = await s.a.call('sync.journal');
     expect(j.entries).toEqual([expect.objectContaining({ state: 'local', reason: 'not-registered', resendable: true })]);
-    await expect(s.a.call('sync.register')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/1 écriture(?:s|\(s\))? faite(?:s|\(s\))? sur ce poste après l’état initial du point/) });
+    await expect(s.a.call('sync.register')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/1 écriture faite sur ce poste après l’état initial du point/) });
     expect(await s.a.call('sync.node')).toMatchObject({ state: 'not-registered' });
   });
 

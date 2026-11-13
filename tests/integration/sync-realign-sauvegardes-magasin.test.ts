@@ -291,7 +291,7 @@ describe('réalignement : sauvegardes automatiques du poste et magasin des conte
     const trace = JSON.parse(dbB().get<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realigned' ORDER BY seq DESC LIMIT 1`)!.data) as Record<string, unknown>;
     expect.soft(trace, 'trace sync.realigned').toMatchObject({ contentsCarried: 1, contentsDropped: 1, recoveredByKind: { contents: 1 }, autoBackupsCarried: 2 });
     expect.soft(res.message, 'bilan').toContain('1 contenu du magasin');
-    expect.soft(res.message, 'bilan').toMatch(/gardés? dans le dossier de récupération/);
+    expect.soft(res.message, 'bilan').toMatch(/2 éléments de votre travail non retenus, gardés dans le dossier de récupération/);
     expect.soft(dbB().all(`SELECT item_key FROM sync_recovery_items WHERE kind = 'contents'`), 'dossier de récupération').toEqual([{ item_key: pendingBeta.sha256 }]);
     expect.soft(auditFiles(s.wsB, dbB(), new Set([s.alpha])), 'audit rien hors portée').toEqual([]);
 
