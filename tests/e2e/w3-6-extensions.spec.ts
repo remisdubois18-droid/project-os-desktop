@@ -5,6 +5,7 @@
  * Fichiers `.posext` préparés par le harnais (impossible à fabriquer à l'écran) ; dialogue natif de fichier simulé.
  */
 import { expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildCodeExtension, buildExtension, neutralDocx, publisherKey } from '../fixtures/extensions/builder';
 import { launch, sandbox, shot } from './app';
@@ -33,8 +34,28 @@ test('W3-6 extensions : installer, accorder, retirer, au clavier, 1366 × 768, a
   await page.keyboard.press('Enter');
   let dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  // Le focus reste dans la fenêtre ouverte (Tab ne la quitte pas), et revient au bouton à la fermeture par Échap.
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(`!!document.activeElement && !!document.activeElement.closest('[role="dialog"]')`), `Tab n° ${i + 1} : le focus a quitté la fenêtre`).toBe(true);
+  }
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await expect(installer).toBeFocused();
+  await expect(page.getByText('Aucune extension installée')).toBeVisible();
+
+  // Fichier qui n'est pas une extension : refus lisible en français, rien d'installé.
+  const faux = join(s.root, 'pas-une-extension.posext');
+  writeFileSync(faux, 'ceci n’est pas une archive');
+  await stubOpenDialog(app, faux);
+  await installer.click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await aucuneEntorse(page, 'fichier qui n’est pas une extension');
+  await expect(dialog.getByRole('alert')).not.toContainText(/Error|ENOENT|EISDIR|undefined/);
+  await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByText('Aucune extension installée')).toBeVisible();
 
   // Extension de contenu : inspection, installation.

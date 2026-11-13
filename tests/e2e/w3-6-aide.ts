@@ -53,6 +53,7 @@ export async function creerEspace(page: Page, s: Sandbox, nom: string): Promise<
 const MOTS_INTERDITS: [string, RegExp][] = [
   ['« (s) »', /\w\(s\)/],
   ['« dérogation »', /dérogation/i],
+  ['« Phase » pour une étape', /\bPhases?\b/],
   ['apostrophe droite', /\w'\w/],
   ['anglais courant', /\b(Cancel|Close|Save|Delete|Loading|Submit|Apply|Error|Failed|Success|Settings|Provider|Connector|Extension installed|Enabled|Disabled)\b/],
   ['clé technique', /\b(undefined|null|NaN|\[object|builtin\.[a-z_]+|[A-Z_]{6,}_[A-Z_]{3,})\b/],
