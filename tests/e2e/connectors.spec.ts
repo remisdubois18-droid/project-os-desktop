@@ -95,7 +95,7 @@ test('agenda entrant : configuration, import réel, mises à jour, conflit et re
     await expect(page.getByRole('heading', { name: 'Connexion « Agenda entrant fictif »' })).toBeVisible();
     const mtime = statSync(source).mtimeMs;
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
-    await expect(page.getByText('Première synchronisation avec « agenda-fictif.ics » (2 ligne(s) ou événement(s)).')).toBeVisible();
+    await expect(page.getByText('Première synchronisation avec « agenda-fictif.ics » (2 lignes ou événements).')).toBeVisible();
     expect(await api<Item[]>(page, 'items.list', { projectId: project.id })).toEqual([]);
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Agenda entrant fictif » appliquée' })).toContainText('2 lignes reportées dans le projet, 0 dans le fichier');
@@ -350,7 +350,7 @@ test('classeur XLSX : feuille choisie, seules les cellules synchronisées change
   // Analyse puis application : seules les cellules synchronisées de la feuille changent.
   const before = readWorkbook(book, 'Suivi');
   await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
-  await expect(page.getByText('Première synchronisation avec « suivi-partage.xlsx », feuille « Suivi » (1 ligne(s) ou événement(s)).')).toBeVisible();
+  await expect(page.getByText('Première synchronisation avec « suivi-partage.xlsx », feuille « Suivi » (1 ligne ou événement).')).toBeVisible();
   await expect(page.locator('[data-xlsx-note]')).toContainText('Une cellule qui contient une formule n’est jamais remplacée');
   await shot(page, 'ec30-01-analyse');
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
