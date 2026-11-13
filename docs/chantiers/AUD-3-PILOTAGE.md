@@ -31,12 +31,25 @@ Essai rouge commité → correctif minimal → essai vert → mutation (correcti
 
 ## Journal
 
-(un défaut par ligne : preuve, essai, commit, mutation)
+| N° | Défaut | Preuve | Essai | Commit | Mutation |
+|---|---|---|---|---|---|
+| AUD-1 | « (s) » dans des textes rendus : explications du budget, de la charge et des risques, relance des communications, message d’export du graphe | lecture et recherche dans le code du domaine | `tests/unit/aud-3-pluriels.test.ts` (rouge sur 12 lignes) ; exception de `ui-plural-unique` retirée | 1612e5e, 70e87db | pluriel remis dans `communications/context.ts` : rouge |
+| AUD-2 | filtres du Portefeuille et de la liste « Mon travail » sensibles aux accents (« systeme » ne trouve pas « Système ») | essai rouge | `tests/unit-web/aud-3-filtres-accents.test.ts` | voir `git log` (« AUD-2 ») | filtre de « Mon travail » remis : rouge ; filtre du Portefeuille : rouge avant correctif |
+| AUD-3 | trous d’essais (aucun défaut de code) : jalon à la limite, élément supprimé, réalisé égal au prévu, liste vide en phrase, jalon de phase du jour, charge égale à la capacité, départage des risques, copie rendue, réunion annulée | 9 mutations qui laissaient tout vert | `aud-3-trous.test.ts`, `aud-3-trous-pilotage.test.ts`, `aud-3-chargeurs.test.ts` | voir `git log` (« AUD-3 ») | 9 mutations tuées |
+| AUD-4 | brouillon d’une communication perdu en ouvrant une autre communication ; message « Copié (mail (objet + corps)) » | e2e rouge | `tests/e2e/aud-3-communications.spec.ts` | 3236bed, c44ef28 | recherche du brouillon retirée : rouge |
+
+Essais existants mis à jour pour le rendu exact (jamais affaiblis) : finance, risques, portefeuille, communications, `portfolio-export-vsdx`, `budget-import`, `finance`, `communications` (e2e).
+
+Deux passes de recherche (lecture du code, balayage de mots, mutations) : la seconde n’a trouvé que AUD-4 ; une dernière lecture (risques, budget, rappels, journal) n’a rien donné de neuf.
 
 ## Demandes
 
-(aucune pour l’instant)
+- **D-1 (recherche, `use-search.ts`)** : une erreur au chargement de « plus de résultats » vide la liste déjà affichée (`hits: []`). Correctif proposé : garder les résultats et dire l’erreur. Choix d’ergonomie : non corrigé.
+- **D-2 (Journal, `JournalPage.tsx`)** : l’erreur de `backup.auditIntegrity` n’est pas affichée (seules celles des filtres et de la page le sont). Correctif : ajouter `integrity.error` au bandeau ; non éprouvé en e2e, non corrigé.
 
 ## Restitution
 
-(à compléter en fin de lot)
+- UC touchés : UC-15, UC-18, UC-21, UC-23 à UC-25, UC-37.
+- Vitest complet : 19 échecs sur 15 585, tous des échecs connus du conteneur (`documents-one`, `formats-pieces`, `formats-matrix`, `one-wasm-component`, `one-wasm-parity`).
+- E2E complet : 560 réussis, 7 ignorés, 2 échecs : `documents-one` (connu) et `aud-3-communications`, dû à un build resté sur la version mutée ; reconstruit, ce spec et `communications` passent.
+- Limites : rien n’a été vu par une personne ni sous Windows. `npm run typecheck` à 0.
