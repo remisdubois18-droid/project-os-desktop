@@ -69,6 +69,8 @@
 
 - 2026-11-12 — Étape 3 : `fin-b2-fournisseurs.spec.ts` (UC-40, UC-41) vert, quatre mutations rouges puis annulées, une restée verte et expliquée ; typecheck 0, boundaries conforme, overlaps propre.
 
+- 2026-11-13 — Étape 4 : `fin-b2-transcription-externe.spec.ts` (UC-31) vert, trois mutations rouges puis annulées ; typecheck 0, boundaries conforme, overlaps propre.
+
 ## Résultats
 
 ### Étape 1 — UC-36 (2026-11-12)
@@ -92,6 +94,14 @@
 - **Défaut trouvé** : aucun. Vert à l’écriture (corrections de mes attentes : `status` est le statut du catalogue, l’état est `enabled` ; la réunion est un objet du projet).
 - **Mutations constatées rouges puis annulées** : (P1) `service.ts:826` : connexion non activée acceptée → rouge ; (P2) `service.ts:919` : empreinte de l’aperçu ignorée → rouge ; (P3) `service.ts:539` : un changement de modèle ne désactive plus → rouge ; (P5) `core/providers/consent.ts:182` : l’assistant non nommé par l’accord accepté → rouge. **(P4) `service.ts:857` (contrôle de l’accord à l’envoi) est resté vert** : à l’aperçu, `checkPreviewConsent` refuse déjà ; le contrôle de l’envoi ne se distingue que pour la source « transcription » (genre de données), jouée à l’étape 5 (UC-31) et par `providers-consent-assistants.test.ts`.
 - **Limite** : fournisseur **simulé** (aucun vrai compte, ni Ollama réel) ; clé au coffre liée à son origine non rejouée ici (Ollama sans clé ; couvert par les essais d’intégration et par l’étape 5 pour la transcription externe) ; assistants « Projet » et « Administration » : leurs essais existants (`providers-assistant-*.spec.ts`) sont rejoués verts à l’étape finale.
+
+### Étape 4 — UC-31, moteur externe (2026-11-13)
+
+- **Essai** : `tests/e2e/fin-b2-transcription-externe.spec.ts` (1 parcours, 5 s), poste sans trousseau (`PROJECT_OS_NO_KEYRING`), **vrai coffre applicatif** créé, deux serveurs simulés locaux. Import refusé sans accord d’enregistrement ; accord ; import ; connexion « Transcription externe » créée, **clé au coffre** (jamais rendue) ; avant activation, ni aperçu ni envoi ; test de connexion : **0 audio envoyé** ; activation après accord ; aperçu : 0 audio envoyé ; `consent: false` et empreinte altérée refusés (0 envoi) ; envoi confirmé : **un seul envoi**, vers l’origine de la connexion, avec la clé (en-tête), modèle réglé, texte transcrit rendu et **conservé** ; extraction d’actions par un assistant simulé : propositions seulement (aucun objet créé) ; **retrait de l’accord d’enregistrement** : plus de transcription, d’extraction ni d’import, **0 requête de plus** ; changement d’adresse : connexion désactivée, **clé effacée du coffre**, l’autre serveur ne reçoit jamais la clé ; relance : texte conservé, aucun envoi.
+- **Défaut trouvé** : aucun. Une attente de mon essai était fausse (le produit efface la clé quand l’adresse change au lieu de la marquer « à ressaisir » : plus strict) ; essai corrigé sur le comportement réel.
+- **Mutations constatées rouges puis annulées** : (T1) `recordings/service.ts:1164` : empreinte de l’aperçu ignorée → rouge ; (T2) l’accord d’enregistrement n’est plus relu ni à l’envoi (`:1165`) ni à la remise (`:1404`) → rouge ; (T3) la clé suit un changement d’adresse (`providers/service.ts:538` et `secret-binding.ts:38`) → rouge. Remarque : chacune des deux protections de T2 (envoi, remise) et de T3 (effacement, liaison d’origine) est **doublée** par l’autre ; une seule des deux retirée n’est pas détectable de l’extérieur (c’est voulu : défense en profondeur).
+- **Base de référence** : en rejouant les essais de mon périmètre avant toute modification, deux échecs sont apparus (`extensions.spec.ts:29`, `extensions-apply.spec.ts:47`, « Nom de l’espace » introuvable) : **artefact de ma passe** (j’avais reconstruit `dist/` pendant son exécution pour mes mutations). Rejoués seuls : **réussis**. Aucune reconstruction pendant les passes finales.
+- **Limite** : serveur simulé ; **aucun vrai compte externe, aucun vrai micro, aucun vrai moteur** (demande au propriétaire, sous Windows) ; l’écran de la transcription externe est joué par l’interface de programmation (l’écran du moteur local est joué dans `c2-transcription.spec.ts` et `local-stt.spec.ts`) ; le contrôle de l’accord par genre de données à l’envoi (`providers/service.ts:857`) ne se distingue que pour une source « transcription » avec un accord incomplet : non atteignable par l’interface (genres déduits des assistants nommés), reste à `providers-consent-assistants.test.ts`.
 
 ## Demandes
 
