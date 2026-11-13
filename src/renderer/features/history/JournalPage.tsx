@@ -218,7 +218,7 @@ export function JournalPage() {
           {integrity.data.messages.join(' ')}
         </p>
       )}
-      <ErrorBanner error={error ?? facets.error ?? page.error} />
+      <ErrorBanner error={error ?? facets.error ?? page.error ?? integrity.error} />
 
       <form className="history-audit-filters" role="search" aria-label="Filtres du journal" onSubmit={(e) => e.preventDefault()}>
         <div className="form-field">
