@@ -24,6 +24,7 @@ import { dirname, join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
+import { plural } from '../../core/domain/text';
 import { analyzeDelete, analyzeEntityWrite, boundedEntityId, CONTEXT_KEY_PREFIX, isContextKey, pinnedContext, unrecordedWritesOf, type UnrecordedWrite, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, CONTENT_SCOPE_SPACE, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type FieldChange, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation, SYNC_CAP_REALIGN_SIGNAL } from '../../core/sync';
 import { API_PARAM_SCHEMAS } from '../../core/contracts/api';
 import type { ProjectReach } from '../../core/contracts/api/access';
@@ -323,7 +324,7 @@ export class PointAuthority implements SyncAuthority {
           if (code !== 'ENOENT') console.error(`[point] Temporaire d’état initial abandonné non retiré au démarrage (${code}) : ${join(dataDir, name)} — il contient une copie des données de l’équipe ; supprimez-le.`);
         }
       }
-      if (removed) console.error(`[point] ${removed} temporaire(s) d’état initial abandonné(s) retiré(s) au démarrage (copies des données de l’équipe jamais servies).`);
+      if (removed) console.error(`[point] ${plural(removed, 'temporaire d’état initial abandonné retiré', 'temporaires d’état initial abandonnés retirés')} au démarrage (copies des données de l’équipe jamais servies).`);
     } catch {
       /* dossier du point illisible : l'autorité ouverte lèvera plus loin */
     }
@@ -715,7 +716,7 @@ export class PointAuthority implements SyncAuthority {
     // « Origine seule » (jonction absente ou nulle, MC86-K-1) : gardées au point, jamais remises — relevées ici.
     if (removal.originOnly.length) {
       const shown = removal.originOnly.slice(0, 5).map((x) => `${x.table}/${String(x.rowId)}`).join(', ');
-      console.error(`[point] État réduit : ${removal.originOnly.length} ligne(s) « origine seule » non remise(s) (jonction absente) : ${shown}`);
+      console.error(`[point] État réduit : ${plural(removal.originOnly.length, 'ligne « origine seule » non remise', 'lignes « origine seule » non remises')} (jonction absente) : ${shown}`);
     }
     const db = new SqliteDb(workspacePaths(prep).db);
     try {
@@ -749,8 +750,8 @@ export class PointAuthority implements SyncAuthority {
           // Poste parti (connexion fermée avant la réponse, son délai dépassé) : plus personne n'attend ce lot. Arrêt entre
           // deux opérations, jamais au milieu d'une : celles déjà traitées sont au journal du point (rendues en doublons au
           // renvoi, jamais rejouées), les suivantes n'y ont aucune trace et repartent au renvoi.
-          console.error(`[point] Envoi abandonné par le poste avant la réponse : ${results.length} opération(s) traitée(s) sur ${req.ops.length}, les suivantes seront renvoyées.`);
-          throw new PosError('INTERNAL', `Envoi abandonné par le poste avant la réponse : ${results.length} opération(s) traitée(s) sur ${req.ops.length}, nouvel essai possible.`);
+          console.error(`[point] Envoi abandonné par le poste avant la réponse : ${plural(results.length, 'opération traitée', 'opérations traitées')} sur ${req.ops.length}, les suivantes seront renvoyées.`);
+          throw new PosError('INTERNAL', `Envoi abandonné par le poste avant la réponse : ${plural(results.length, 'opération traitée', 'opérations traitées')} sur ${req.ops.length}, nouvel essai possible.`);
         }
         // Idempotence (revue P31-10) : une opération déjà reçue n'est jamais rejouée ; son résultat d'origine est rendu.
         const seen = this.logRow(op.id);
@@ -1241,7 +1242,7 @@ export class PointAuthority implements SyncAuthority {
           return {
             refused: {
               code: 'CONFLICT',
-              message: `Conflit : proposition acceptée sur ce poste, non appliquée au point (objet changé au point depuis la proposition : révision dépassée). Valeur(s) de ce poste non appliquée(s) : ${fields.map((f) => `${f.key} = ${shown(f.mine)}`).join(', ')} ; valeur(s) du point : ${fields.map((f) => `${f.key} = ${shown(f.theirs)}`).join(', ')}. Arbitrage à faire sur ce poste.`,
+              message: `Conflit : proposition acceptée sur ce poste, non appliquée au point (objet changé au point depuis la proposition : révision dépassée). ${fields.length > 1 ? 'Valeurs de ce poste non appliquées' : 'Valeur de ce poste non appliquée'} : ${fields.map((f) => `${f.key} = ${shown(f.mine)}`).join(', ')} ; ${fields.length > 1 ? 'valeurs' : 'valeur'} du point : ${fields.map((f) => `${f.key} = ${shown(f.theirs)}`).join(', ')}. Arbitrage à faire sur ce poste.`,
             },
             conflict: { kind: 'same-field', entityKind: 'item', entityId: itemId, projectId: item.project_id, fields },
           };
@@ -1593,7 +1594,7 @@ export class PointAuthority implements SyncAuthority {
       if (remembered) for (const p of (JSON.parse(remembered.scope) as EntityScopeMemory).projects ?? []) projects.add(p);
     }
     if (!projects.size) return false;
-    this.recordWithheld('mixed_withheld', seq, `Opération n° ${seq} (${op.method}) retenue : une ligne réservée (origine seule ou sans compte) et des lignes de ${projects.size} projet(s) — remise à personne, réalignement demandé aux postes de leurs lecteurs.`);
+    this.recordWithheld('mixed_withheld', seq, `Opération n° ${seq} (${op.method}) retenue : une ligne réservée (origine seule ou sans compte) et des lignes de ${plural(projects.size, 'projet', 'projets')} — remise à personne, réalignement demandé aux postes de leurs lecteurs.`);
     return [...projects].some((p) => readable.has(p));
   }
 
@@ -2040,7 +2041,7 @@ export class PointAuthority implements SyncAuthority {
         served.set(row.id, memory.get(row.id)!);
       }
     }
-    if (missingCharge) console.error(`[point] Extrémités de remplacement non calculables : ${missingCharge} lien(s) non servi(s) en document « link-end » ce tirage.`);
+    if (missingCharge) console.error(`[point] Extrémités de remplacement non calculables : ${plural(missingCharge, 'lien non servi', 'liens non servis')} en document « link-end » ce tirage.`);
     for (const id of [...memory.keys()].sort()) {
       if (!served.has(id)) copies.push({ kind: 'withdraw', copyKind: 'link-end', id, seq });
     }
@@ -2664,7 +2665,7 @@ const reply = (status: number, error: string, message: string): ContentReply => 
 /** Refus d'une décision de proposition déjà prise au point : ce qui reste de son effet sur le poste (MC15-K-5). */
 function decisionRefusalMessage(d: ConflictDetail): string {
   const already = 'Proposition déjà décidée au point (une proposition n’est décidée qu’une fois)';
-  if (d.kind === 'same-field') return `${already} : valeur(s) acceptée(s) sur ce poste non appliquée(s) au point (${d.fields.map((f) => f.key).join(', ')}) ; arbitrage à faire sur ce poste.`;
+  if (d.kind === 'same-field') return `${already} : ${d.fields.length > 1 ? 'valeurs acceptées sur ce poste non appliquées' : 'valeur acceptée sur ce poste non appliquée'} au point (${d.fields.map((f) => f.key).join(', ')}) ; arbitrage à faire sur ce poste.`;
   if (d.kind === 'transition-invalid') return `${already} : changement de statut accepté sur ce poste non appliqué au point ; arbitrage à faire sur ce poste.`;
   if (d.kind === 'deleted-modified') return `${already} : l’objet créé sur ce poste par son acceptation est absent du point ; « garder celle du point » le retire de ce poste.`;
   return `${already}, en sens contraire : la décision de l’équipe est appliquée sur ce poste à la réception.`;
@@ -2681,7 +2682,7 @@ function conflictMessage(d: ConflictDetail): string {
     const what = context.map((f) => `${f.key.slice(CONTEXT_KEY_PREFIX.length)} : ${show(f.mine)} sur votre poste, ${show(f.theirs)} au point`).join(' ; ');
     return `Conflit : rejouée au point, votre saisie y prendrait un autre sens (${what}) — la méthode du projet, ou une autre donnée dont elle dépend, y a changé depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.`;
   }
-  if (d.kind === 'same-field') return `Conflit : ${keys} modifié(s) aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.`;
+  if (d.kind === 'same-field') return `Conflit : ${keys} ${d.fields.length > 1 ? 'modifiés' : 'modifié'} aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.`;
   if (d.kind === 'deleted-modified') return 'Conflit : objet supprimé d’un côté, modifié de l’autre ; rien n’est appliqué au point, arbitrage à faire sur ce poste.';
   return `Conflit : ${CONFLICT_KIND_LABELS[d.kind]}.`;
 }

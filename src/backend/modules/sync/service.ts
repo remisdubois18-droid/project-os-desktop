@@ -407,6 +407,10 @@ export function syncRunningRefusal(change: (typeof LINK_CHANGES)[keyof typeof LI
   return new PosError('CONFLICT', `Synchronisation en cours pour cet espace : attendez la fin du cycle avant ${change} (rien n’est changé).`);
 }
 
+/** Refus d'inscription auprès d'un autre point (AUD-7.11, V2-7) : chemin existant à l'écran, saisies situées. */
+const OTHER_POINT_MESSAGE =
+  'Cette adresse est celle d’un autre point que celui auquel ce poste est synchronisé (point réinstallé ou autre point) : l’inscrire ferait manquer des opérations. Vos saisies non envoyées restent dans cet espace, intact sur ce poste. Pour travailler sur le point de cette adresse : assistant « Rejoindre une équipe » (section « Mise en place de l’équipe », ou accueil sans espace ouvert), dans un dossier nouveau ; ou remettez l’adresse du point d’origine.';
+
 const LINK_CHANGE_RUNNING = 'Changement du lien de ce poste au point en cours (inscription, déménagement ou sortie de l’équipe)';
 
 const LINK_CHANGE_SUFFIX = '\u0000lien-du-poste';
@@ -1949,6 +1953,15 @@ export class SyncService {
       );
     }
     const token = this.tokenFor();
+    // Autre point à cette adresse (point réinstallé sans son fichier d'identité, ou autre point ; V2-7) : identité lue
+    // **sans jeton** avant l'inscription — aucun nœud attribué par l'autre point, jeton jamais présenté. Même garde que
+    // plus bas pour un point qui ne répond pas à l'identité.
+    const pointBefore = this.point();
+    const knownBefore = this.stateGet('point_id');
+    if (pointBefore && knownBefore !== null && this.stateGet('last_seq') !== null) {
+      const seen = await this.identityAt(checkPointEndpoint(pointBefore.url).url ?? pointBefore.url, pointBefore.certificate_sha256);
+      if (seen && seen !== knownBefore) throw new PosError('VALIDATION', `${OTHER_POINT_MESSAGE} Rien n’a été envoyé à ce point.`);
+    }
     // Protocole 2 exigé (L2-a) : santé lue avant l'inscription — un point « project-os-sync/1 » ne sert pas le tirage
     // scopé ; un nœud inscrit auprès de lui ne pourrait pas synchroniser. Même refus que `syncNow`.
     await this.assertPointV2(token);
@@ -1980,7 +1993,7 @@ export class SyncService {
     // ferait ne jamais recevoir ses premières opérations. Refusé comme `movePoint` ; rejoindre l'espace depuis son état.
     const knownPoint = this.stateGet('point_id');
     if (lastSeq !== null && knownPoint !== null && r.pointId && r.pointId !== knownPoint) {
-      throw new PosError('VALIDATION', 'Cette adresse est celle d’un autre point que celui auquel ce poste est synchronisé : l’inscrire ferait manquer des opérations. Rejoignez l’espace d’équipe depuis l’état de ce point, ou remettez l’adresse du point d’origine.');
+      throw new PosError('VALIDATION', `${OTHER_POINT_MESSAGE} Ce point a déjà attribué un nœud à ce poste avec le jeton saisi (celui de ce point) : au retour sur le point d’origine, ressaisissez le jeton de ce compte.`);
     }
     const concordant = lastSeq === null;
     if (concordant) this.assertConcordance(r.lastEventId, r.replicated);
