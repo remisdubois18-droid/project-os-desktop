@@ -1,0 +1,62 @@
+/**
+ * AUD-2 — un nom qui n'a rien de visible (espace sans chasse, caractère de format, remplisseur) n'est pas un nom : refus à
+ * l'origine, comme un nom vide, pour un projet, le titre d'un élément, une étiquette et une colonne. Un nom visible entouré de
+ * tels signes est gardé tel quel (aucune réécriture).
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+});
+afterEach(() => env.cleanup());
+
+const BLANKS = ['​', '⁠', '﻿', '­', 'ㅤ', '⠀', ' ​‍ '];
+const refusal = async (p: Promise<unknown>): Promise<string | null> => {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return `${(e as { code?: string }).code}`;
+  }
+};
+
+describe('AUD-2 : noms sans rien de visible', () => {
+  it('AUD-7 : projet — création et renommage refusés', async () => {
+    const ok = await app.call('projects.create', { name: 'Visible', methodKey: 'builtin.simple' });
+    for (const b of BLANKS) {
+      expect(await refusal(app.call('projects.create', { name: b, methodKey: 'builtin.simple' })), JSON.stringify(b)).toBe('VALIDATION');
+      expect(await refusal(app.call('projects.update', { id: ok.id, rev: ok.rev, name: b })), JSON.stringify(b)).toBe('VALIDATION');
+    }
+    expect((await app.call('projects.list')).map((p) => p.name)).toEqual(['Visible']);
+    const kept = await app.call('projects.create', { name: '​Bon​', methodKey: 'builtin.simple' });
+    expect(kept.name).toBe('​Bon​');
+  });
+
+  it('AUD-8 : élément — titre refusé à la création et à la modification', async () => {
+    const p = await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' });
+    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Visible' });
+    for (const b of BLANKS) {
+      expect(await refusal(app.call('items.create', { projectId: p.id, typeKey: 'action', title: b })), JSON.stringify(b)).toBe('VALIDATION');
+      expect(await refusal(app.call('items.update', { id: a.id, rev: a.rev, title: b })), JSON.stringify(b)).toBe('VALIDATION');
+    }
+    expect((await app.call('items.list', { projectId: p.id })).map((i) => i.title)).toEqual(['Visible']);
+  });
+
+  it('AUD-9 : étiquette et colonne — nom refusé', async () => {
+    const p = await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' });
+    const lab = await app.call('label.create', { projectId: p.id, name: 'Visible', color: 'rouge' });
+    for (const [i, b] of BLANKS.entries()) {
+      expect(await refusal(app.call('label.create', { projectId: p.id, name: b, color: 'rouge' })), JSON.stringify(b)).toBe('VALIDATION');
+      expect(await refusal(app.call('label.update', { projectId: p.id, id: lab.labels[0]!.id, name: b })), JSON.stringify(b)).toBe('VALIDATION');
+      expect(await refusal(app.call('board.createColumn', { projectId: p.id, viewKey: 'kanban', label: b, rank: `0000000${i + 1}V` })), JSON.stringify(b)).toBe('VALIDATION');
+    }
+    expect((await app.call('label.get', { projectId: p.id })).labels.map((l) => l.name)).toEqual(['Visible']);
+  });
+});
