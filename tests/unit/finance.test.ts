@@ -114,9 +114,9 @@ describe('agrégats budgétaires', () => {
   it('explique chaque calcul', () => {
     const planned = b.explanations.find((e) => e.key === 'planned')!;
     expect(planned.text).toBe(
-      'Somme du champ « Montant prévu » des 4 ligne(s) non annulée(s) (Lignes budgétaires) ; 1 ligne(s) sans valeur comptée(s) pour 0 ; 1 ligne(s) annulée(s) exclue(s) = 3 500,1 €.',
+      'Somme du champ « Montant prévu » de 4 lignes non annulées (Lignes budgétaires) ; 1 ligne sans valeur comptée pour 0 ; 1 ligne annulée exclue = 3 500,1 €.',
     );
-    expect(b.explanations.find((e) => e.key === 'actual')!.text).toContain('3 ligne(s) sans valeur comptée(s) pour 0');
+    expect(b.explanations.find((e) => e.key === 'actual')!.text).toContain('3 lignes sans valeur comptées pour 0');
     expect(b.explanations.find((e) => e.key === 'variance_committed')!.text).toBe(
       'Total prévu − total engagé = 3 500,1 € − 2 500,2 € = 999,9 € (marge restante).',
     );
@@ -227,7 +227,7 @@ describe('charge par ressource', () => {
     expect(w.alerts).toEqual([
       { resource: 'Alice', period: '2026-10-05', message: 'Surcharge : Alice — Semaine du 05/10/2026 : 6 j pour une capacité du projet de 5 j (dépassement de 1 j).' },
     ]);
-    expect(w.explanations.join(' ')).toContain('éléments terminés et annulés exclus (1 élément(s) terminé(s) ignoré(s))');
+    expect(w.explanations.join(' ')).toContain('éléments terminés et annulés exclus (1 élément terminé ignoré)');
   });
 
   it('compte les objets terminés si la méthode le demande', () => {
@@ -273,7 +273,7 @@ describe('relance 2 : défauts corrigés', () => {
     const b = computeBudget(multi, multiState, [line({ montant_prevu: 100 }), frais]);
     const planned = b.explanations.find((e) => e.key === 'planned')!.text;
     expect(planned).not.toContain('sans valeur');
-    expect(planned).toContain('1 ligne(s) dont le type ne configure pas ce montant');
+    expect(planned).toContain('1 ligne dont le type ne configure pas ce montant');
   });
 
   it('refuse un seuil d’alerte supérieur à 1 (sans effet : le dépassement est déjà une alerte)', () => {

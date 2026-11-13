@@ -229,7 +229,7 @@ describe('relance 2 : échelle modifiée sans mettre à jour la formule', () => 
       {
         path: 'modules.risks.types.0.scoreField',
         message:
-          'La formule de « Criticité » ne donne aucune valeur pour 4 case(s) de la matrice (ex. « Exceptionnel » × « Faible ») : vérifiez qu’elle couvre toutes les options de « Probabilité » et « Impact ».',
+          'La formule de « Criticité » ne donne aucune valeur pour 4 cases de la matrice (ex. « Exceptionnel » × « Faible ») : vérifiez qu’elle couvre toutes les options de « Probabilité » et « Impact ».',
       },
       { path: 'rows.RQ-99', message: 'RQ-99 est coté mais sa criticité n’est pas calculable : il n’a pas de niveau.' },
     ]);
