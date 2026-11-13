@@ -40,7 +40,7 @@ export function pendingRows(rows: readonly Pick<ConnectorSyncRow, 'status' | 'li
   return { count: pending.length, signals: pending.length - errors, errors, cited, more: pending.length - cited.length };
 }
 
-/** « ligne 3, ligne 4 » ; au-delà de dix : « ligne 3, …, ligne 12 et 2 autre(s) ». */
+/** « ligne 3, ligne 4 » ; au-delà de dix : « ligne 3, …, ligne 12 et 2 autres ». */
 function citation(p: PendingRows): string {
   return p.more > 0 ? `${p.cited.join(', ')} et ${plural(p.more, 'autre', 'autres')}` : p.cited.join(', ');
 }
