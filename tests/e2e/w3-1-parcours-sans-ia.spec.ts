@@ -309,6 +309,14 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await nav().getByRole('button', { name: 'Journal', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
   await controlerEcran(page, 'Journal');
+  // Détail des événements du parcours (jalons, clôture, archivage, document, réunion) : mots lisibles, rien de technique.
+  // Les détails s'ouvrent sur place : on ouvre les trente plus récents d'un coup, puis on lit l'écran.
+  const lignes = page.locator('tbody tr').filter({ has: page.getByRole('button', { name: /Détail/ }) });
+  const n = Math.min(await lignes.count(), 30);
+  for (let i = n - 1; i >= 0; i--) await lignes.nth(i).getByRole('button', { name: /Détail/ }).click();
+  // Le bloc « Données de l’événement » du Journal est un JSON brut voulu (audit technique) : voir Demande 2 de la fiche.
+  await controlerEcran(page, 'Journal, détails ouverts des trente derniers événements', { ignorer: '.history-audit-json' });
+  await shot(page, 'w3-1-18-journal-details');
   await nav().getByRole('button', { name: 'Mon travail', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await controlerEcran(page, 'Mon travail (projet archivé)');
@@ -468,5 +476,52 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
     await page.getByRole('tab', { name: onglet, exact: true }).click();
     await parcourir(`Onglet « ${onglet} »`);
   }
+  await app.close();
+});
+
+/**
+ * Demandes de W3-1 : défauts prouvés, dont le correctif dépasse le cadre du lot (plus de deux fichiers de `src` ou
+ * décision de présentation). Chaque essai est marqué `test.fixme` avec sa raison ; il a été constaté rouge avant d'être marqué.
+ * Décor par l'API (clôture et archivage d'un projet) : il n'est pas ce que l'essai prouve.
+ */
+async function espaceAvecProjetArchive(nom: string) {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await fenetre(app);
+  await page.getByLabel('Nom de l’espace').fill(nom);
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
+  const projet = await appel<{ id: string }>(page, 'projects.create', { name: 'Migration terminée', methodKey: 'builtin.simple', fields: {} });
+  const detail = await appel<{ project: { rev: number } }>(page, 'projects.get', { id: projet.id });
+  const clos = await appel<{ rev: number }>(page, 'projects.close', { id: projet.id, rev: detail.project.rev, kind: 'approved', comment: 'Fini' });
+  await appel(page, 'projects.archive', { id: projet.id, rev: clos.rev });
+  return { app, page };
+}
+
+test.fixme('Demande 1 : « Mon travail » ne dit pas « Aucun projet » ni « premier projet » quand tous les projets sont clôturés ou archivés', async () => {
+  // Raison : le message vient de `MyWorkPage.tsx` (et de `ProjectsPage.tsx`), mais trois essais d’autres lots épinglent le titre
+  // « Aucun projet pour l’instant » (tranche1, ux-personnalisation, w3-*) : le changer ensemble demande une coordination.
+  const { app, page } = await espaceAvecProjetArchive('Un projet archivé');
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  await expect(page.getByText('Aucun projet pour l’instant')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Créer mon premier projet' })).toHaveCount(0);
+  await app.close();
+});
+
+test.fixme('Demande 2 : le détail d’un événement du Journal écrit « Statut closed → archived », pas « Clôturé → Archivé »', async () => {
+  // Raison : `JournalPage.tsx` (`fieldLabel`, `show`) affiche les clés et valeurs brutes (status, closed, archived, a_faire, terminee,
+  // currentPhase, date_decision, agenda.<identifiant>.notes). Les libellés dépendent de la méthode du projet (comme l’onglet
+  // Historique du projet, `history-text.ts`) : correctif de plus de deux fichiers (écran, lecture de la méthode par projet).
+  const { app, page } = await espaceAvecProjetArchive('Journal brut');
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Journal', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
+  const ligne = page.locator('tbody tr').filter({ hasText: 'Archivage' }).first();
+  await ligne.getByRole('button', { name: /Détail/ }).click();
+  const detail = page.locator('.history-audit-detail table').first();
+  await expect(detail).toContainText('Archivé');
+  await expect(detail).not.toContainText('archived');
+  await expect(detail).not.toContainText('status');
   await app.close();
 });
