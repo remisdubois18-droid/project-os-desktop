@@ -53,7 +53,7 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   const projectFile = join(s.root, 'messagerie.vsdx');
   await answerSaveDialog(app, projectFile);
   await page.locator('[data-portfolio="export-vsdx"]').click();
-  await expect(page.getByText(`Graphe exporté : 2 élément(s), 1 dépendance(s) — ${projectFile}`)).toBeVisible();
+  await expect(page.getByText(`Graphe exporté : 2 éléments, 1 dépendance — ${projectFile}`)).toBeVisible();
   expect(readFileSync(projectFile).subarray(0, 2).toString('latin1')).toBe('PK');
   await shot(page, 'l13-export-vsdx-projet');
 
@@ -70,7 +70,7 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   await page.getByRole('tab', { name: 'Dépendances' }).click();
   await answerSaveDialog(app, portfolioFile);
   await page.locator('[data-portfolio="export-vsdx"]').click();
-  await expect(page.getByText(`Graphe exporté : 2 élément(s), 1 dépendance(s) ; fichier existant remplacé — ${portfolioFile}`)).toBeVisible();
+  await expect(page.getByText(`Graphe exporté : 2 éléments, 1 dépendance ; fichier existant remplacé — ${portfolioFile}`)).toBeVisible();
   expect(readFileSync(portfolioFile).subarray(0, 2).toString('latin1')).toBe('PK');
 
   // Fichier dans le dossier de l'espace : refus affiché, rien d'écrit.

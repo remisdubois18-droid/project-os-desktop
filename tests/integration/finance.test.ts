@@ -37,7 +37,7 @@ describe('budget et achats (UC-18)', () => {
     const b2 = await createLine('Licences', { categorie: 'logiciel', montant_prevu: 3000 });
     let s = await budget();
     expect(s.totals).toEqual({ planned: 13000, committed: 0, actual: 0 });
-    expect(s.explanations.find((e) => e.key === 'committed')!.text).toContain('2 ligne(s) sans valeur comptée(s) pour 0');
+    expect(s.explanations.find((e) => e.key === 'committed')!.text).toContain('2 lignes sans valeur comptées pour 0');
 
     // Cycle d'achat : commander exige le montant engagé (condition de la méthode).
     await expect(app.call('items.transition', { id: b1.id, rev: b1.rev, to: 'commandee' })).rejects.toMatchObject({ code: 'TRANSITION_BLOCKED' });
@@ -61,7 +61,7 @@ describe('budget et achats (UC-18)', () => {
     s = await budget();
     expect(s.totals).toEqual({ planned: 10000, committed: 12500, actual: 0 });
     expect(s.alerts[0]!.message).toBe('Dépassement : le total engagé (12 500 €) dépasse le total prévu (10 000 €) de 2 500 €.');
-    expect(s.explanations.find((e) => e.key === 'planned')!.text).toContain('1 ligne(s) annulée(s) exclue(s)');
+    expect(s.explanations.find((e) => e.key === 'planned')!.text).toContain('1 ligne annulée exclue');
     expect(s.lines.find((l) => l.id === b2.id)).toMatchObject({ excluded: true, stateLabel: 'Annulée' });
 
     // Réception puis paiement (montant réalisé exigé).
