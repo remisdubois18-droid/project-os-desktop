@@ -75,4 +75,17 @@ describe('AUD-2 : noms sans rien de visible', () => {
     const after = await app.call('checklist.list', { itemId: a.id });
     expect(after.lists.map((l) => [l.title, l.entries.map((e) => e.text)])).toEqual([['Visible', ['Visible']]]);
   });
+
+  it('AUD-12 : bouton automatique — titre, étiquette ou responsable sans rien de visible refusés', async () => {
+    const p = await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' });
+    const save = (title: string, step: Record<string, unknown> = { kind: 'done', done: true }) =>
+      app.call('automation.saveButton', { projectId: p.id, viewKey: 'kanban', scope: 'card', title, spec: { target: { kind: 'card' }, steps: [step] } });
+    await save('Visible');
+    for (const b of BLANKS) {
+      expect(await refusal(save(b)), JSON.stringify(b)).toBe('VALIDATION');
+      expect(await refusal(save('Autre', { kind: 'label', mode: 'add', name: b })), JSON.stringify(b)).toBe('VALIDATION');
+      expect(await refusal(save('Autre', { kind: 'assignee', who: 'person', name: b })), JSON.stringify(b)).toBe('VALIDATION');
+    }
+    expect((await app.call('automation.list', { projectId: p.id })).buttons.map((x) => x.title)).toEqual(['Visible']);
+  });
 });
