@@ -401,3 +401,47 @@ test('5b · les notes de limites disent ce qui est vrai (les pièces jointes pas
   await expect(note).toBeVisible();
   for (const jargon of ['EC-52', 'K-12', 'empreinte', 'module', 'état initial', 'réversible']) await expect(note, `jargon « ${jargon} »`).not.toContainText(jargon);
 });
+
+test('6 · réunion et compte rendu : écrits sur le poste A, lus puis complétés sur le poste B, visibles sur A', async () => {
+  test.setTimeout(300_000);
+  await ouvrirProjet(pageA, 'Alpha');
+  await pageA.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await pageA.getByRole('button', { name: 'Planifier une réunion' }).click();
+  const dialog = pageA.getByRole('dialog');
+  await dialog.getByLabel('Objet').fill('Comité de suivi');
+  await dialog.getByRole('button', { name: 'Planifier' }).click();
+  await expect(dialog).toBeHidden();
+  const r1A = pageA.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+  await expect(r1A).toBeVisible();
+  await r1A.getByRole('tab', { name: 'Compte rendu' }).click();
+  await r1A.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1A.getByLabel('Faits et échanges').fill('Faits écrits par A');
+  await r1A.getByRole('button', { name: 'Enregistrer les corrections' }).click();
+  await expect(pageA.getByText('Corrections enregistrées').first()).toBeVisible();
+  await synchroniser(pageA);
+
+  // B : reçoit, lit le texte de A, complète une autre section.
+  expect(await synchroniser(pageB)).toMatch(/reçue/);
+  await nav(pageB, 'Projets');
+  await pageB.getByRole('button', { name: /Alpha/ }).first().click();
+  await pageB.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await pageB.locator('.meetings-row', { hasText: 'Comité de suivi' }).click();
+  const r1B = pageB.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+  await expect(r1B).toBeVisible();
+  await r1B.getByRole('tab', { name: 'Compte rendu' }).click();
+  await expect(r1B.getByLabel('Faits et échanges')).toHaveValue('Faits écrits par A');
+  await expect(r1B).toContainText('dernière modification par Camille Test');
+  await r1B.getByLabel('Propositions en attente').fill('Attente écrite par B');
+  await r1B.getByRole('button', { name: 'Enregistrer les corrections' }).click();
+  await expect(pageB.getByText('Corrections enregistrées').first()).toBeVisible();
+  await sansDefilementHorizontal(pageB, 'Compte rendu');
+  await motsDeLaPersonne(pageB, 'Compte rendu');
+  await synchroniser(pageB);
+  await synchroniser(pageA);
+  await ouvrirProjet(pageA, 'Alpha');
+  await pageA.getByRole('tab', { name: 'Réunions', exact: true }).click();
+  await pageA.locator('.meetings-row', { hasText: 'Comité de suivi' }).click();
+  await pageA.locator('.meetings-meeting[data-meeting-ref="R-1"]').getByRole('tab', { name: 'Compte rendu' }).click();
+  await expect(pageA.locator('.meetings-meeting[data-meeting-ref="R-1"]').getByLabel('Propositions en attente')).toHaveValue('Attente écrite par B');
+  await expect(pageA.locator('.meetings-meeting[data-meeting-ref="R-1"]').getByLabel('Faits et échanges')).toHaveValue('Faits écrits par A');
+});
