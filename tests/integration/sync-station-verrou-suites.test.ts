@@ -305,7 +305,7 @@ describe('dossier choisi qui n’est plus vide au renommage : message exact, san
     expect(refusal).toMatchObject({
       code: 'WORKSPACE_EXISTS',
       message:
-        'Renommage de l’espace préparé impossible : le dossier choisi n’est pas vide, il contient « notes.txt ». Rien n\'a été créé dans le dossier choisi ; choisissez un dossier vide ou un nouveau dossier, puis réessayez.',
+        'Renommage de l’espace préparé impossible : le dossier choisi n’est pas vide, il contient « notes.txt ». Rien n’a été créé dans le dossier choisi ; choisissez un dossier vide ou un nouveau dossier, puis réessayez.',
       details: { directory: target },
     });
     // Avant la correction : UNSUPPORTED « … verrouillé par un autre programme (antivirus ou indexation ?) (B) … ».
@@ -371,7 +371,7 @@ describe('dossier choisi qui n’est plus vide au renommage : message exact, san
       () => null,
       (e: unknown) => e,
     );
-    expect(refusal).toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/^Renommage de l’espace préparé impossible : un fichier est verrouillé par un autre programme \(antivirus ou indexation \?\) \(B\)\. Rien n'a été créé dans le dossier choisi ; réessayez dans un moment\.$/) });
+    expect(refusal).toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/^Renommage de l’espace préparé impossible : un fichier est verrouillé par un autre programme \(antivirus ou indexation \?\) \(B\)\. Rien n’a été créé dans le dossier choisi ; réessayez dans un moment\.$/) });
     expect(readdirSync(target)).toEqual([]);
     expect(existsSync(preparationDirOf(target))).toBe(false);
   });

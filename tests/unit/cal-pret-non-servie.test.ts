@@ -159,7 +159,7 @@ describe('CAL-i I1 : tables non servies', () => {
          INSERT INTO temoin_non_servie (id, project_id, data) VALUES ('n1', 'alpha', 'x');
          INSERT INTO temoin_lien (id, non_servie_id) VALUES ('l1', 'n1');`,
     );
-    await expect(removeStationData(dir, [temoin({ replicatedTables: ['temoin_cible', 'temoin_lien'] })], 'join')).rejects.toThrow(/Données propres au poste liées à des données de l'espace/);
+    await expect(removeStationData(dir, [temoin({ replicatedTables: ['temoin_cible', 'temoin_lien'] })], 'join')).rejects.toThrow(/Données propres au poste liées à des données de l’espace/);
     withDb(dir, (db) => expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM temoin_non_servie')!.n).toBe(1));
   });
 
