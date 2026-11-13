@@ -134,11 +134,11 @@ describe('stu-T1 : édition des jalons', () => {
     expect(conditionToList({ op: 'all', conditions: [a, b], message: 'm' })).toHaveLength(1);
   });
 
-  it('champs proposés : catégorie d’état puis champs des types cités ; description lisible', () => {
+  it('champs proposés : catégorie de statut puis champs des types cités ; description lisible', () => {
     const def = base();
     const check = newCheck('all_items', def, def.phases[0]!)!;
     expect(checkFields(def, check).map((f) => f.key)).toEqual(['category', 'nature']);
-    expect(describeCheck(def, check, true)).toBe('Tous les éléments (Livrables) de l’étape : Catégorie d’état fait partie de « Terminé », « Annulé »');
+    expect(describeCheck(def, check, true)).toBe('Tous les éléments (Livrables) de l’étape : Catégorie de statut fait partie de « Terminé », « Annulé »');
     expect(categoryField(['done']).options).toEqual([{ key: 'done', label: 'Terminé' }]);
     expect(typeCategories(def, 'note')).toEqual([]);
   });
@@ -147,7 +147,7 @@ describe('stu-T1 : édition des jalons', () => {
 describe('stu-T1 : simulation des prérequis (règle impossible_condition)', () => {
   const sim = (def: MethodDefinition) => simulateMethod(def).findings.filter((f) => f.rule === 'impossible_condition');
 
-  it('« terminé » exigé d’un type sans état terminé ou sans workflow : alerte au bon chemin', () => {
+  it('« terminé » exigé d’un type sans statut terminé ou sans workflow : alerte au bon chemin', () => {
     const def = base();
     const onNote: PhaseCheck = { kind: 'all_items', typeKeys: ['note'], scope: 'phase', condition: { op: 'eq', field: 'category', value: 'done' }, message: 'Notes closes' };
     const next = { ...def, phases: [withExit(def.phases[0]!, { checks: [onNote] }), def.phases[1]!] };
@@ -157,7 +157,7 @@ describe('stu-T1 : simulation des prérequis (règle impossible_condition)', () 
     expect(f[0]!.message).toContain('« Notes closes »');
     expect(f[0]!.message).toContain('type « Note »');
     // Libellés français, jamais la clé interne de la catégorie.
-    expect(f[0]!.message).toContain('Catégorie d’état « Terminé » exigée');
+    expect(f[0]!.message).toContain('Catégorie de statut « Terminé » exigée');
     expect(f[0]!.message).not.toMatch(/\bdone\b/);
   });
 

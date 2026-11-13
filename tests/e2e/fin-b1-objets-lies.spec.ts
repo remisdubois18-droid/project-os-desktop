@@ -19,19 +19,19 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   const dialog = page.getByRole('dialog');
 
-  // Studio : condition « éléments liés » sur « Tout état → Terminée ».
+  // Studio : condition « éléments liés » sur « Tout statut → Terminée ».
   await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).last().click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
   await page.getByRole('radio', { name: /^Déclarées/ }).check();
-  const transition = page.getByRole('group', { name: 'Transition Tout état → Terminée' });
+  const transition = page.getByRole('group', { name: 'Transition Tout statut → Terminée' });
   await transition.getByRole('button', { name: 'Ajouter une condition sur les éléments liés' }).click();
   const condition = transition.getByRole('group', { name: 'Condition sur les éléments liés 1' });
   await condition.getByLabel('Type d’élément lié').selectOption({ label: 'Décision' });
   await condition.getByLabel('Genre de lien').fill('depends_on');
-  await condition.getByRole('group', { name: 'États des éléments liés' }).getByLabel('À instruire').check();
+  await condition.getByRole('group', { name: 'Statuts des éléments liés' }).getByLabel('À instruire').check();
   await condition.getByLabel(/^Message d’explication/).fill('{n} décision(s) liée(s) restent à instruire.');
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();

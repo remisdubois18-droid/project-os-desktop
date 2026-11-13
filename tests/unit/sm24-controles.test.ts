@@ -130,7 +130,7 @@ describe('SM-24 — bloquants', () => {
   });
 
   describe('B4 — ARB-I-08 : document obligatoire sans étape', () => {
-    it('(b) la sorte du document n’a aucun état « fait » : bloquant (obligatoire, ou rendu obligatoire par une règle) ; témoin : jamais obligatoire', () => {
+    it('(b) la sorte du document n’a aucun statut « fait » : bloquant (obligatoire, ou rendu obligatoire par une règle) ; témoin : jamais obligatoire', () => {
       const sansFait = (d: Souple) => {
         d.objectTypes.push({ key: 'brouillon', label: 'Brouillon', pluralLabel: 'Brouillons', refPrefix: 'B', traits: ['document'], fields: [] }); // sans étapes
         d.workflows.push({ key: 'wf_court', label: 'Court', initial: 'a', states: [{ key: 'a', label: 'À faire', category: 'todo' }, { key: 'b', label: 'En cours', category: 'active' }] });
@@ -141,14 +141,14 @@ describe('SM-24 — bloquants', () => {
       obligatoire.deliverables.push({ id: 'doc_x', label: 'Plan', phase: 'etude', typeKey: 'brouillon', obligation: 'required' });
       obligatoire.deliverables.push({ id: 'doc_y', label: 'Carnet', phase: 'etude', typeKey: 'court', obligation: 'required' });
       const m = bloquants(obligatoire);
-      expect(m).toContain('Le document « Plan » est obligatoire, mais la sorte d’élément « Brouillon » n’a aucun état « fait » : il ne pourrait jamais être fourni.');
-      expect(m).toContain('Le document « Carnet » est obligatoire, mais la sorte d’élément « Court » n’a aucun état « fait » : il ne pourrait jamais être fourni.');
+      expect(m).toContain('Le document « Plan » est obligatoire, mais la sorte d’élément « Brouillon » n’a aucun statut « fait » : il ne pourrait jamais être fourni.');
+      expect(m).toContain('Le document « Carnet » est obligatoire, mais la sorte d’élément « Court » n’a aucun statut « fait » : il ne pourrait jamais être fourni.');
 
       const parRegle = base();
       sansFait(parRegle);
       parRegle.deliverables.push({ id: 'doc_x', label: 'Plan', phase: 'etude', typeKey: 'brouillon', obligation: 'optional' });
       parRegle.conditionalRules.push({ id: 'r_x', label: 'Plan si oui', when: { op: 'eq', field: 'donnees', value: 'oui' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_x' } }] });
-      expect(bloquants(parRegle)).toContain('Le document « Plan » peut devenir obligatoire, mais la sorte d’élément « Brouillon » n’a aucun état « fait » : il ne pourrait jamais être fourni.');
+      expect(bloquants(parRegle)).toContain('Le document « Plan » peut devenir obligatoire, mais la sorte d’élément « Brouillon » n’a aucun statut « fait » : il ne pourrait jamais être fourni.');
 
       const jamais = base();
       sansFait(jamais);

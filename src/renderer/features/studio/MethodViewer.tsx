@@ -134,17 +134,17 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
               <ol className="studio-states">
                 {w.states.map((s) => (
                   <li key={s.key}>
-                    {s.label} <span className="muted small">({CATEGORY_LABELS[s.category]}{s.key === w.initial ? ', état initial' : ''}{s.blocked ? ', signale un blocage' : ''})</span>
+                    {s.label} <span className="muted small">({CATEGORY_LABELS[s.category]}{s.key === w.initial ? ', statut initial' : ''}{s.blocked ? ', signale un blocage' : ''})</span>
                   </li>
                 ))}
               </ol>
               {!w.transitions ? (
-                <p className="small">Transitions libres : tout passage d’un état à un autre est permis.</p>
+                <p className="small">Transitions libres : tout passage d’un statut à un autre est permis.</p>
               ) : (
                 <ul className="small">
                   {w.transitions.map((t, i) => (
                     <li key={i}>
-                      {t.from === '*' ? 'Tout état' : t.from.map((k) => stateLabels[k] ?? k).join(', ')} → {stateLabels[t.to] ?? t.to}
+                      {t.from === '*' ? 'Tout statut' : t.from.map((k) => stateLabels[k] ?? k).join(', ')} → {stateLabels[t.to] ?? t.to}
                       {t.label && <> « {t.label} »</>} : {describeConditions(t.conditions, { fields, stateLabels })}
                       {t.commentRequired && ', commentaire obligatoire'}
                       {t.derogable && ', exception justifiée possible'}

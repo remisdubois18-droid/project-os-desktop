@@ -48,7 +48,7 @@ export function LinkedConditionsEditor({
                     </option>
                   ))}
                 </select>
-                <span className="muted small">Changer de type repart d’une condition neuve : états, champs et référence d’un autre type ne vaudraient plus.</span>
+                <span className="muted small">Changer de type repart d’une condition neuve : statuts, champs et référence d’un autre type ne vaudraient plus.</span>
               </div>
               <div className="studio-label">
                 <label htmlFor={id('via')}>Relié par</label>
@@ -105,8 +105,8 @@ export function LinkedConditionsEditor({
                   </select>
                 </div>
               )}
-              <div className="studio-label" role="group" aria-label="États des éléments liés" id={id('states')}>
-                <span>États des éléments liés (aucun coché : tous)</span>
+              <div className="studio-label" role="group" aria-label="Statuts des éléments liés" id={id('states')}>
+                <span>Statuts des éléments liés (aucun coché : tous)</span>
                 {(workflow?.states ?? []).map((st) => (
                   <label key={st.key} className="checkbox">
                     <input
@@ -172,7 +172,7 @@ function TransitionCard({
 }) {
   const label = (k: string) => workflow.states.find((s) => s.key === k)?.label ?? k;
   const base = ['workflows', wi, 'transitions', ti] as const;
-  const fromText = t.from === '*' ? 'Tout état' : t.from.map(label).join(', ') || '(aucun)';
+  const fromText = t.from === '*' ? 'Tout statut' : t.from.map(label).join(', ') || '(aucun)';
   // Types qui partagent le workflow ; une transition peut n'en viser que certains (EC-11), ses conditions portent
   // alors sur leurs seuls champs.
   const users = def.objectTypes.filter((ty) => ty.workflow === workflow.key);
@@ -202,11 +202,11 @@ function TransitionCard({
         </Button>
       </div>
       <div className="studio-grid">
-        <div className="studio-label" role="group" aria-label="États de départ" id={fid(...base, 'from')}>
-          <span>États de départ</span>
+        <div className="studio-label" role="group" aria-label="Statuts de départ" id={fid(...base, 'from')}>
+          <span>Statuts de départ</span>
           <label className="checkbox">
             <input type="checkbox" checked={t.from === '*'} onChange={(e) => onChange({ ...t, from: e.target.checked ? '*' : workflow.states.filter((s) => s.key !== t.to).slice(0, 1).map((s) => s.key) })} />
-            Tout état
+            Tout statut
           </label>
           {from &&
             workflow.states
@@ -224,7 +224,7 @@ function TransitionCard({
         </div>
         <div className="studio-label">
           <label htmlFor={fid(...base, 'to')}>
-            État cible
+            Statut cible
           </label>
           <select id={fid(...base, 'to')} value={t.to} onChange={(e) => onChange({ ...t, to: e.target.value, ...(from ? { from: from.filter((k) => k !== e.target.value) } : {}) })}>
             {workflow.states.map((s) => (
@@ -352,7 +352,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         </div>
         <div className="studio-label">
           <label htmlFor={fid(...base, 'initial')}>
-            État initial
+            Statut initial
           </label>
           <select id={fid(...base, 'initial')} value={workflow.initial} onChange={(e) => setWf({ ...workflow, initial: e.target.value })}>
             {!workflow.states.some((s) => s.key === workflow.initial) && <option value={workflow.initial}>{workflow.initial} (inconnu)</option>}
@@ -368,7 +368,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         Utilisé par : {users.length ? users.map((t) => t.label).join(', ') : 'aucun type d’élément'} · nom court <code>{workflow.key}</code>
       </p>
 
-      <h3>États</h3>
+      <h3>Statuts</h3>
       <table className="table studio-table" id={fid(...base, 'states')}>
         <thead>
           <tr>
@@ -387,7 +387,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
               <td>
                 <input
                   id={fid(...base, 'states', i, 'label')}
-                  aria-label={`Libellé de l’état ${i + 1}`}
+                  aria-label={`Libellé du statut ${i + 1}`}
                   value={s.label}
                   maxLength={120}
                   onChange={(e) => setWf({ ...workflow, states: workflow.states.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
@@ -396,7 +396,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
               <td>
                 <select
                   id={fid(...base, 'states', i, 'category')}
-                  aria-label={`Catégorie de l’état ${s.label}`}
+                  aria-label={`Catégorie du statut ${s.label}`}
                   value={s.category}
                   onChange={(e) =>
                     setWf({ ...workflow, states: workflow.states.map((x, j) => (j === i ? { ...x, category: e.target.value as StateCategory } : x)) })
@@ -427,7 +427,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
                       })
                     }
                   />
-                  <span className="sr-only">L’état {s.label} </span>signale un blocage
+                  <span className="sr-only">Le statut {s.label} </span>signale un blocage
                 </label>
               </td>
               <td>
@@ -435,19 +435,19 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
                 {s.key === workflow.initial && <span className="muted small"> (initial)</span>}
               </td>
               <td className="nowrap">
-                <Button size="sm" variant="ghost" aria-label={`Monter l’état ${s.label}`} disabled={i === 0} onClick={() => setWf({ ...workflow, states: move(workflow.states, i, -1) })}>
+                <Button size="sm" variant="ghost" aria-label={`Monter le statut ${s.label}`} disabled={i === 0} onClick={() => setWf({ ...workflow, states: move(workflow.states, i, -1) })}>
                   ↑
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Descendre l’état ${s.label}`}
+                  aria-label={`Descendre le statut ${s.label}`}
                   disabled={i === workflow.states.length - 1}
                   onClick={() => setWf({ ...workflow, states: move(workflow.states, i, 1) })}
                 >
                   ↓
                 </Button>
-                <Button size="sm" variant="danger" aria-label={`Retirer l’état ${s.label}`} disabled={workflow.states.length === 1} onClick={() => setWf(removeState(workflow, s.key))}>
+                <Button size="sm" variant="danger" aria-label={`Retirer le statut ${s.label}`} disabled={workflow.states.length === 1} onClick={() => setWf(removeState(workflow, s.key))}>
                   Retirer
                 </Button>
               </td>
@@ -455,16 +455,16 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
           ))}
         </tbody>
       </table>
-      <form className="studio-add" onSubmit={addState} aria-label="Ajouter un état">
+      <form className="studio-add" onSubmit={addState} aria-label="Ajouter un statut">
         <div className="studio-label">
           <label htmlFor={fid(...base, 'new-state-label')}>
-            Libellé du nouvel état
+            Libellé du nouveau statut
           </label>
           <input id={fid(...base, 'new-state-label')} value={stateLabel} maxLength={120} onChange={(e) => setStateLabel(e.target.value)} />
         </div>
         <div className="studio-label">
           <label htmlFor={fid(...base, 'new-state-category')}>
-            Catégorie du nouvel état
+            Catégorie du nouveau statut
           </label>
           <select id={fid(...base, 'new-state-category')} value={stateCategory} onChange={(e) => setStateCategory(e.target.value as StateCategory)}>
             {STATE_CATEGORIES.map((c) => (
@@ -475,7 +475,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
           </select>
         </div>
         <Button type="submit" disabled={!stateLabel.trim()}>
-          Ajouter l’état
+          Ajouter le statut
         </Button>
       </form>
       <p className="muted small">
@@ -487,7 +487,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         <legend>Mode des transitions</legend>
         <label className="checkbox">
           <input type="radio" name={`mode-${workflow.key}`} checked={!transitions} onChange={() => setWf(makeFree(workflow))} />
-          Libre : tout passage d’un état à un autre est permis
+          Libre : tout passage d’un statut à un autre est permis
         </label>
         <label className="checkbox">
           <input type="radio" name={`mode-${workflow.key}`} checked={!!transitions} onChange={() => setWf(declareAllTransitions(workflow))} />
@@ -497,7 +497,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
       {!transitions && <p className="muted">Passez en mode « Déclarées » pour ajouter des conditions ou exiger un commentaire.</p>}
       {transitions && (
         <>
-          {transitions.length === 0 && <p className="muted">Aucune transition : les éléments resteront dans leur état initial.</p>}
+          {transitions.length === 0 && <p className="muted">Aucune transition : les éléments resteront dans leur statut initial.</p>}
           {transitions.map((t, ti) => (
             <TransitionCard
               key={ti}
@@ -518,7 +518,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
                 Depuis
               </label>
               <select id={fid(...base, 'new-from')} value={tFrom} onChange={(e) => setTFrom(e.target.value)}>
-                <option value="*">Tout état</option>
+                <option value="*">Tout statut</option>
                 {workflow.states.map((s) => (
                   <option key={s.key} value={s.key}>
                     {s.label}

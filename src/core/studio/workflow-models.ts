@@ -26,7 +26,7 @@ export const WORKFLOW_MODELS: readonly WorkflowModel[] = [
   {
     id: BLANK_WORKFLOW_MODEL_ID,
     label: 'Simple : à faire, en cours, terminé',
-    description: 'Trois états, toutes les transitions libres.',
+    description: 'Trois statuts, toutes les transitions libres.',
     workflow: {
       initial: 'a_faire',
       states: [
@@ -132,7 +132,7 @@ export function workflowFromModel(existing: readonly WorkflowDef[], model: Workf
 
 /** Libellés de la règle d'une condition `linked`, pour le Studio. */
 export const LINKED_REQUIRE_LABELS: Record<LinkedCondition['require'], string> = {
-  none: 'aucun élément ne doit être dans ces états',
+  none: 'aucun élément ne doit être dans ces statuts',
   min: 'au moins un nombre d’éléments',
   filled: 'chaque élément a un champ renseigné',
 };

@@ -30,21 +30,21 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await page.getByLabel('Nouveaux statuts').fill('Relecture des livrables');
   await page.getByRole('button', { name: 'Ajouter ces statuts' }).click();
   const editor = page.getByRole('region', { name: 'Statuts Relecture des livrables' });
-  await expect(editor.getByLabel('Libellé de l’état 1')).toHaveValue('Brouillon');
-  await expect(editor.getByLabel('Libellé de l’état 5')).toHaveValue('Abandonné');
+  await expect(editor.getByLabel('Libellé du statut 1')).toHaveValue('Brouillon');
+  await expect(editor.getByLabel('Libellé du statut 5')).toHaveValue('Abandonné');
   await expect(editor.getByRole('group', { name: 'Transition Brouillon, À corriger → En relecture' })).toBeVisible();
-  await expect(editor.getByRole('group', { name: 'Transition Tout état → Abandonné' })).toBeVisible();
+  await expect(editor.getByRole('group', { name: 'Transition Tout statut → Abandonné' })).toBeVisible();
   // Copie librement modifiable.
-  await editor.getByLabel('Libellé de l’état 1').fill('Premier jet');
+  await editor.getByLabel('Libellé du statut 1').fill('Premier jet');
   await shot(page, 'ec37-01-modele-copie');
 
   // Seconde copie du même modèle : indépendante de la première (libellé d'origine, clé distincte).
   await page.getByLabel('Modèle de départ').selectOption({ label: 'Rédaction et relecture' });
   await page.getByLabel('Nouveaux statuts').fill('Relecture des notes');
   await page.getByRole('button', { name: 'Ajouter ces statuts' }).click();
-  await expect(page.getByRole('region', { name: 'Statuts Relecture des notes' }).getByLabel('Libellé de l’état 1')).toHaveValue('Brouillon');
+  await expect(page.getByRole('region', { name: 'Statuts Relecture des notes' }).getByLabel('Libellé du statut 1')).toHaveValue('Brouillon');
   await page.getByRole('navigation', { name: 'Statuts' }).getByRole('button', { name: 'Relecture des livrables' }).click();
-  await expect(editor.getByLabel('Libellé de l’état 1')).toHaveValue('Premier jet');
+  await expect(editor.getByLabel('Libellé du statut 1')).toHaveValue('Premier jet');
 
   // Appliquer la copie modifiée au type « Action », enregistrer et publier.
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
