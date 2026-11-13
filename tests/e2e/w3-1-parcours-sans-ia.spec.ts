@@ -291,6 +291,9 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await cloture.getByRole('button', { name: 'Archiver' }).click();
   await expect(cloture.getByRole('heading', { name: /Clôture du projet/ })).toContainText('Archivé');
   await controlerEcran(page, 'Projet archivé');
+  // Témoin de l'étape 11 : sous le compte qui peut écrire, le même écran offre « Sortir des archives » (le compte en lecture ne l'aura pas).
+  await expect(cloture.getByRole('button', { name: 'Sortir des archives' })).toBeVisible();
+  await expect(cloture.getByText('Vous n’avez pas le droit de sortir le projet des archives.')).toHaveCount(0);
   await nav().getByRole('button', { name: 'Projets', exact: true }).click();
   await expect(page.locator('.project-card', { hasText: 'Déploiement messagerie' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Archivés', exact: true }).click();
@@ -308,15 +311,20 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
 
   await nav().getByRole('button', { name: 'Journal', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
-  // Demande 2 : le Journal écrit encore des clés brutes (type de lien « produced_by », valeurs du détail).
-  await controlerEcran(page, 'Journal', { tolere: [/produced_by/] });
+  // Le Journal dit « issu de la réunion » pour le lien de la réunion (g47) : plus aucune tolérance sur l'écran principal.
+  await controlerEcran(page, 'Journal');
   // Détail des événements du parcours (jalons, clôture, archivage, document, réunion) : mots lisibles, rien de technique.
   // Les détails s'ouvrent sur place : on ouvre les trente plus récents d'un coup, puis on lit l'écran.
   const lignes = page.locator('tbody tr').filter({ has: page.getByRole('button', { name: /Détail/ }) });
   const n = Math.min(await lignes.count(), 30);
   for (let i = n - 1; i >= 0; i--) await lignes.nth(i).getByRole('button', { name: /Détail/ }).click();
   // Le bloc « Données de l’événement » du Journal est un JSON brut voulu (audit technique) : voir Demande 2 de la fiche.
-  await controlerEcran(page, 'Journal, détails ouverts des trente derniers événements', { ignorer: '.history-audit-json', tolere: [/produced_by|status|closed|archived|a_faire|terminee|a_instruire|currentPhase|date_decision/] });
+  // Tolérances nommées (W4-7, règle « identifiant » ajoutée au contrôle) :
+  //  - la ligne « Identifiant de l’élément : … · Événement … » en bas de chaque détail est ignorée par son sélecteur : détail
+  //    technique voulu pour la corrélation, à confirmer par le propriétaire (W3-4, Demande D3) ;
+  //  - « agenda.<identifiant>.notes » (nom de champ de la réunion écrit brut dans le détail) : Journal lisible, lot W4-1.
+  expect(n, 'des détails du Journal sont ouverts').toBeGreaterThan(0);
+  await controlerEcran(page, 'Journal, détails ouverts des trente derniers événements', { ignorer: '.history-audit-json, .history-audit-detail-body > p.muted.small:last-child', tolere: [/agenda\.[0-9a-f-]+\.notes/, /status|closed|archived|a_faire|terminee|a_instruire|currentPhase|date_decision/] });
   await shot(page, 'w3-1-18-journal-details');
   await nav().getByRole('button', { name: 'Mon travail', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
@@ -339,6 +347,9 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await page.getByRole('button', { name: 'Archivés', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Déploiement messagerie' }).click();
   await expect(page.getByRole('heading', { name: /Déploiement messagerie/ })).toBeVisible();
+  // Les boutons « + … » et « + Ajouter une carte » manquent à tout compte sur un projet archivé (statut du projet, pas droit du
+  // compte) : ces attentes ne prouvent rien du compte en lecture. Ce qui lui est propre est vérifié sur la fiche : la note du refus
+  // (qui n'apparaît qu'une fois les droits lus) et l'absence de « Sortir des archives », offert à Camille à l'étape 10.
   await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
   await onglet('Actions').click();
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Recenser les boîtes aux lettres');
@@ -348,8 +359,9 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.getByRole('button', { name: '+ Ajouter une carte' })).toHaveCount(0);
   await controlerEcran(page, 'Kanban archivé vu par un compte en lecture');
   await onglet('Fiche projet').click();
+  await expect(page.locator('.closure-panel')).toContainText('Vous n’avez pas le droit de sortir le projet des archives.');
   await expect(page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' })).toHaveCount(0);
-  await expect(page.locator('.closure-panel').getByRole('button', { name: 'Rouvrir le projet…' })).toHaveCount(0);
+  await expect(page.locator('.closure-panel').getByRole('button', { name: 'Rouvrir le projet…' })).toHaveCount(0); // jamais offert sur un projet archivé, quel que soit le compte
   await controlerEcran(page, 'Fiche du projet archivé en lecture');
   await shot(page, 'w3-1-16-lecture-archive');
   await app.close();

@@ -30,9 +30,10 @@ const INTERDITS: [string, RegExp][] = [
   ['apostrophe droite dans un mot', /\p{L}'\p{L}/u],
   ['clé technique', /\b(builtin\.|undefined|\[object|NaN\b|null\b|projects\.|items\.|meetings\.|FORBIDDEN|NOT_FOUND|VALIDATION)/],
   // Identifiant technique : UUID, ou « agenda.<identifiant>.notes » (nom de champ suivi d'un identifiant).
-  ['identifiant', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-|\b[a-z]+\.[0-9a-f]{8,}(?:-[0-9a-f]+)*\b/],
-  // Une lettre avant le tiret bas suffit (a_faire) ; une seule bosse suffit (methodKey, projectId, currentPhase).
-  ['valeur ou clé brute (snake_case, camelCase, état en anglais)', /\b([a-z]+_[a-z_]+|[a-z]{2,}(?:[A-Z][a-z]*)+|closed|archived)\b/],
+  ['identifiant', /\b[0-9a-f]{8}-[0-9a-f]{4}(?:-[0-9a-f]+)+\b|\b[a-z]+\.[0-9a-f]{8,}(?:-[0-9a-f]+)*\.[a-z]+\b|\b[a-z]+\.[0-9a-f]{8,}(?:-[0-9a-f]+)*\b/],
+  // Une lettre avant le tiret bas suffit (a_faire) ; une seule bosse suffit (methodKey, projectId, currentPhase). La bosse doit être un
+  // mot technique (Key, Id, Phase…) : les libellés de boutons collés par `innerText` (« lettresRenommerOuvrir ») sont du français.
+  ['valeur ou clé brute (snake_case, camelCase, état en anglais)', /\b([a-z]+_[a-z_]+|[a-z]{2,}(?:[A-Z][a-z]*)*(?:Key|Ids?|Phase|Kind|Type|Status|State|Ref|At|By|Date|Name|Url|Count|Rev|Index)|closed|archived)\b/],
   ['anglais courant', /\b(Loading|Error|Cancel|Delete|Save|Submit|Search|Settings|Dashboard|Overview|Please|Failed|Undefined|Warning|Close)\b/],
 ];
 

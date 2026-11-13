@@ -34,13 +34,13 @@ test.describe('W4-7 controlerEcran (W3-1) : toutes les occurrences', () => {
 });
 
 test.describe('W4-7 controlerEcran (W3-1) : valeur ou clé brute', () => {
-  for (const brut of ['currentPhase', 'methodKey', 'projectId', 'accountId', 'a_faire', 'a_instruire', 'decided_in', 'due_date']) {
+  for (const brut of ['currentPhase', 'methodKey', 'projectId', 'accountId', 'a_faire', 'a_instruire', 'decided_in', 'due_date', 'createdAt', 'lastKind']) {
     test(`« ${brut} » est refusé`, () => {
       expect(entorseDeTexte(`Champ ${brut} → cloture`), brut).not.toBeNull();
     });
   }
   test('les mots français ne sont pas pris pour des clés', () => {
-    expect(entorseDeTexte('Étape en cours : Clôture. Aujourd’hui, l’équipe a décidé : peut-être, c’est-à-dire oui. Porte-parole, grand-père, week-end.')).toBeNull();
+    expect(entorseDeTexte('Étape en cours : Clôture. Aujourd’hui, l’équipe a décidé : peut-être, c’est-à-dire oui. Porte-parole, grand-père, week-end. A-1 — Recenser les boîtes aux lettresRenommerOuvrir A-1 ↑ ↓ Retirer Date de basculeRenommer')).toBeNull();
     expect(entorseDeTexte('Identifiant du projet, Clé de la méthode, Phase de départ'.replace('Phase de départ', 'Étape de départ'))).toBeNull();
   });
 });

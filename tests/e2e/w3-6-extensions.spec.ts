@@ -107,6 +107,33 @@ test('W3-6 extensions : installer, accorder, retirer, au clavier, 1366 × 768, a
   await exec.getByRole('button', { name: 'Retirer' }).click();
   await expect(exec).toContainText('Retirée le');
   await aucuneEntorse(page, 'accord retiré');
+  // Méthode proposée (l'extension fabriquée apporte « Suivi léger »), puis désactivation : la méthode n'est plus proposée.
+  const assistant = async () => {
+    await nav(page, 'Projets');
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    return page.getByRole('dialog');
+  };
+  let w = await assistant();
+  await expect(w.getByRole('radio', { name: /Suivi léger/ })).toBeVisible();
+  await aucuneEntorse(page, 'assistant de projet avec la méthode de l’extension');
+  await w.getByRole('button', { name: 'Annuler' }).click();
+  await expect(w).toBeHidden();
+  await nav(page, 'Extensions');
+  await page.getByRole('button', { name: 'Détails de Suivi léger (exemple)' }).click();
+  await page.getByRole('button', { name: 'Désactiver…' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Motif').fill('Essai terminé');
+  await aucuneEntorse(page, 'désactivation d’une extension');
+  await dialog.getByRole('button', { name: 'Désactiver' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Extension Suivi léger (exemple)' })).toContainText('Désactivée');
+  await aucuneEntorse(page, 'extension désactivée');
+  w = await assistant();
+  await expect(w.getByRole('radio', { name: /Méthode simple/ })).toBeVisible();
+  await expect(w.getByRole('radio', { name: /Suivi léger/ })).toHaveCount(0);
+  await w.getByRole('button', { name: 'Annuler' }).click();
+  await expect(w).toBeHidden();
+  await nav(page, 'Extensions');
   await page.getByRole('button', { name: 'Détails de Suivi léger (exemple)' }).click();
   await page.getByRole('button', { name: 'Désinstaller…' }).click();
   dialog = page.getByRole('dialog');
