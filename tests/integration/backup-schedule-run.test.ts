@@ -102,7 +102,7 @@ describe('réglage', () => {
 
   it('refuse sans coffre utilisable, avec la marche à suivre ; sous risque accepté aussi', async () => {
     const c = await setup({ vault: 'none' });
-    await expect(set(c)).rejects.toMatchObject({ code: 'VALIDATION', details: { vaultRequired: true }, message: expect.stringContaining('Coffre et secrets') });
+    await expect(set(c)).rejects.toMatchObject({ code: 'VALIDATION', details: { vaultRequired: true }, message: expect.stringContaining('Coffre des secrets') });
     await c.app.call('vault.acceptRisk');
     await expect(set(c)).rejects.toMatchObject({ code: 'VALIDATION', details: { vaultRequired: true } });
     expect(existsSync(c.settingsFile)).toBe(false);
