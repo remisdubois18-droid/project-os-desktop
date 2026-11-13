@@ -17,13 +17,13 @@ import { focusField, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { canPublishTeamTemplate, type Preferences } from './usePreferences';
 
-interface Draft {
+export interface Draft {
   groups: { key: string; label: string; entries: string[] }[];
   hidden: Set<string>;
   landing: string;
 }
 
-function toDraft(layout: MenuLayout, available: AvailableEntry[]): Draft {
+export function toDraft(layout: MenuLayout, available: AvailableEntry[]): Draft {
   const fixed = new Set<string>(FIXED_BOTTOM);
   const keys = new Set(available.map((e) => e.key));
   const groups = layout.groups.map((g) => ({ ...g, entries: g.entries.filter((k) => keys.has(k) && !fixed.has(k)) }));
@@ -39,6 +39,17 @@ function toDraft(layout: MenuLayout, available: AvailableEntry[]): Draft {
 
 /** Empreinte d'un brouillon : sert à savoir s'il y a une saisie non enregistrée (l'ordre des retraits ne compte pas). */
 const signatureOf = (d: Draft): string => JSON.stringify({ groups: d.groups, hidden: [...d.hidden].sort(), landing: d.landing });
+
+/** Disposition à enregistrer depuis le brouillon. */
+export function layoutFromDraft(menu: MenuLayout, d: Draft, available: AvailableEntry[]): MenuLayout {
+  return {
+    ...menu,
+    groups: d.groups.filter((g) => g.entries.length > 0 || g.key !== OTHER_GROUP.key),
+    hidden: [...d.hidden],
+    landing: d.landing,
+    known: available.map((e) => e.key),
+  };
+}
 
 export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferences; available: AvailableEntry[]; onClose: () => void }) {
   const toast = useToast();
@@ -61,13 +72,7 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
     void canPublishTeamTemplate().then(setCanPublish, () => setCanPublish(false));
   }, []);
 
-  const layoutOf = (d: Draft): MenuLayout => ({
-    ...prefs.menu,
-    groups: d.groups.filter((g) => g.entries.length > 0 || g.key !== OTHER_GROUP.key),
-    hidden: [...d.hidden],
-    landing: d.landing,
-    known: available.map((e) => e.key),
-  });
+  const layoutOf = (d: Draft): MenuLayout => layoutFromDraft(prefs.menu, d, available);
 
   const run = async (fn: () => Promise<void>, done: string) => {
     setBusy(true);
