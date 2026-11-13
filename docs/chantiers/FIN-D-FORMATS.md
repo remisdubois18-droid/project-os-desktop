@@ -97,3 +97,16 @@ Chaque case garde sa preuve exigée par `formats-matrix`, qui passe ; le « part
 ## Ce qui n’est pas dans ce conteneur (à essayer par le propriétaire sous Windows)
 
 Word, PowerPoint et Excel réels (conservation des signets `pos:` et des noms `_pos.` après édition, ouverture) ; OneNote sous Windows (module WebAssembly : essais de parité passés ici seulement sur Linux) ; Access (préparé ici : `build/access`, Jackcess 5.0.3). Rien de cela n’est dit « vérifié ».
+
+## Résultats d’intégration (conteneur Ubuntu 24.04, Linux x64, ONE natif et wasm et Access préparés ; ODB non préparable)
+
+- `npm run typecheck` : 0. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : aucun chevauchement trouvé.
+- `PROJECT_OS_REQUIRE_ACCESS=1 npx vitest run` (tête `f5c14c24` sans la fiche finale) : **1412 fichiers réussis, 3 ignorés ; 15 499 essais réussis, 1 échec attendu (`fails`), 74 ignorés, 0 échec**. `formats-matrix` vert (preuve ODB signalée « non éprouvée sur cette plate-forme », jamais comptée prouvée).
+- e2e complet, en deux passages (le conteneur a redémarré au 275e essai) : 1er passage jusqu’à `rappels.spec.ts` : 267 réussis, **2 échecs** ; 2e passage (fichiers suivants + rejeu) : 298 réussis, 1 ignoré, **1 échec**. Les échecs : (1) `fin-d-mpp-non-pris-en-charge.spec.ts` : **rouge attendu**, Demande 3 ; (2) `f1b-signature-fichier.spec.ts:88` (rendu du focus au bouton d’origine, écran de partage de projet, fichiers d’un autre lot) : échoue au passage complet et au rejeu seul ; **non rejoué sur la tête de base**, donc non établi comme préexistant ; aucun lien avec les fichiers de ce lot, à confier à qui tient `sharing`.
+- Preuve des écrans de divergence : `fin-d-divergence-formats.spec.ts` 5/5 vert (`.odt`, `.xlsx`, `.ods`, `.pptx`, `.odp`).
+
+## Lignes de `docs/STATUS.md` proposées (ORCH les écrit)
+
+- **UC-28** — « vérifié (Linux) pour DOCX, ODT, XLSX et ODS (e2e `fin-d-divergence-formats` : écart relu avec provenance, report confirmé, relance) ; présentations (`.pptx`, `.odp`) : limite technique écrite et montrée à l’écran (aucun repère fiable ; l’écran dit la raison et la conduite ; aucun écart inventé), non prise en charge ; Word, Excel, PowerPoint réels non vérifiés (Windows) ».
+- **UC-23** — « formats : preuves de la matrice produites dans le conteneur avec les composants ONE préparés ; ODB non prouvable hors Debian 13 (exception de preuve alignée sur le refus du produit, à confirmer, Demande 2) ; aucune case partielle n’est devenue couverte (limites voulues, détaillées ci-dessus) ; Word, OneNote Windows, Access non vérifiés ici ».
+- **UC-06** — « `.mpp` binaire non pris en charge : dit clairement pour une pièce de projet (vérifié, vitest) ; **assistant d’import : défaut constaté, correctif en Demande 3 (3 lignes), e2e rouge jusqu’à son application** ».
