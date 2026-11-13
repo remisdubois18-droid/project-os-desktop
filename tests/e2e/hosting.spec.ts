@@ -85,8 +85,8 @@ test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sau
   // SEC-C-6 : le jeton renouvelé, affiché une seule fois, est oublié de l'état (et de l'écran) passé le délai borné
   // (60 s, `HOSTING_TOKEN_DISPLAY_MS`) — horloge simulée installée avant l'affichage, puis avancée au-delà du délai.
   await page.clock.install();
-  page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Renouveler le jeton d’amorçage' }).click();
+  await page.getByRole('dialog', { name: 'Remplacer le jeton d’amorçage ?' }).getByRole('button', { name: 'Remplacer le jeton' }).click();
   const renewedCard = page.getByRole('region', { name: 'Jeton d’amorçage du point' });
   await expect(renewedCard).toBeVisible();
   const token2 = await renewedCard.getByLabel('Jeton d’amorçage').inputValue();
@@ -101,8 +101,8 @@ test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sau
   await expect(page.getByText(/Dossier du point sauvegardé/)).toBeVisible();
   expect(existsSync(archive)).toBe(true);
   // L6-a : confirmation explicite exigée avant le lancement (boîte de dialogue de confirmation).
-  page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Démarrer le point' }).click();
+  await page.getByRole('dialog', { name: 'Démarrer le point ?' }).getByRole('button', { name: 'Démarrer le point' }).click();
   await expect(page.getByText('en marche', { exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(point).toContainText(url);
   await shot(page, 'hosting-02-en-marche');

@@ -613,8 +613,8 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
 
     // Retour : le projet revient en 1.0.0, avec la même histoire.
     await page.getByRole('tab', { name: 'Fiche projet' }).click();
-    page.once('dialog', (d) => void d.accept());
     await page.getByRole('button', { name: 'Annuler la migration' }).click();
+    await page.getByRole('dialog', { name: 'Annuler la migration ?' }).getByRole('button', { name: 'Annuler la migration' }).click();
     await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
     await expect(page.locator('.migration-history')).toContainText('annulée le');
     const retour = await instantane(page, a.id);

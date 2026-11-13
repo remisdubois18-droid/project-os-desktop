@@ -22,6 +22,7 @@ import { FormLayoutEditor } from './FormLayoutEditor';
 import { ROLE_FIELD_TYPES, ROLE_LABELS } from './labels';
 import { fid } from './paths';
 import { MOTS } from './mots-methodes';
+import { askConfirm } from '../../components/confirm-dialog';
 
 const ROLE_KEYS = Object.keys(ROLE_LABELS) as RoleKey[];
 
@@ -313,10 +314,11 @@ export function TypesEditor({
             variant="danger"
             onClick={() => {
               const t = def.objectTypes[index]!;
-              if (window.confirm(`Retirer le type « ${t.label} » et ses mentions dans les vues ?`)) {
+              void askConfirm({ title: 'Retirer ce type ?', message: `Retirer le type « ${t.label} » et ses mentions dans les vues ?`, confirmLabel: 'Retirer ce type', cancelLabel: 'Garder ce type' }).then((yes) => {
+                if (!yes) return;
                 onChange(removeObjectType(def, t.key));
                 onSelect(Math.max(0, index - 1));
-              }
+              });
             }}
           >
             Retirer ce type

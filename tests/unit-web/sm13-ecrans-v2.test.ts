@@ -19,6 +19,10 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 const confirm = vi.fn<(message: string) => boolean>(() => false);
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined, confirm };
+// W4-4 : « Retour aux méthodes » demande la fenêtre de l'application (`askConfirm`), jamais la boîte du système. Ces rendus n'ont
+// pas de document : la fenêtre est remplacée par un espion qui refuse — le geste ne doit alors rien faire.
+const askConfirm = vi.hoisted(() => vi.fn(async (_request: Record<string, unknown>) => false));
+vi.mock('../../src/renderer/components/confirm-dialog', () => ({ askConfirm }));
 
 /** Harnais repris de `tests/unit-web/sm11-versions-ecrans.test.ts` (relance 2 de SM-11) : crochets React tenus le temps d'un rendu. */
 const fake = vi.hoisted(() => {
@@ -190,6 +194,7 @@ beforeEach(() => {
   fake.toasts = [];
   leftEditor = 0;
   confirm.mockClear();
+  askConfirm.mockClear();
   stored = v1();
   fake.handlers = {
     'access.status': async () => ({ team: false, currentAccount: null }),
@@ -223,6 +228,7 @@ describe('SM-13 (i) : l’éditeur prend la définition que le service a enregis
     expect(timeline(tree).props.phases).toEqual(stored.phases);
     press(tree, 'Retour aux méthodes');
     expect(confirm).not.toHaveBeenCalled();
+    expect(askConfirm).not.toHaveBeenCalled();
     expect(leftEditor).toBe(1);
     // Un second enregistrement n'a rien à envoyer de différent : le bouton reste inactif.
     const save = findAll(tree, (e) => e.type === Button && texte(e.props.children) === 'Enregistrer le brouillon')[0]!;
@@ -265,8 +271,16 @@ describe('SM-13 (i) : l’éditeur prend la définition que le service a enregis
     expect(stored.phases.length).toBe(avant);
     expect(etat(tree)).toBe('Modifications non enregistrées');
     press(tree, 'Retour aux méthodes');
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(leftEditor).toBe(0);
+    expect(askConfirm).toHaveBeenCalledTimes(1);
+    expect(askConfirm.mock.calls[0]![0]).toEqual({
+      title: 'Quitter l’éditeur sans enregistrer ?',
+      message: 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?',
+      confirmLabel: 'Quitter sans enregistrer',
+      cancelLabel: 'Continuer à modifier',
+    });
+    expect(confirm).not.toHaveBeenCalled(); // aucune boîte du système
+    await Promise.resolve();
+    expect(leftEditor).toBe(0); // refusée : on reste dans l'éditeur
   });
 });
 

@@ -90,17 +90,24 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   await expect(page.locator(DRAFT_ROW)).toContainText('Méthode simple (copie)');
   await expect(page.locator(DRAFT_ROW)).not.toContainText('Méthode de démonstration');
 
-  // « Retour aux méthodes » accepté (même confirmation) : la garde est retirée, la sortie du catalogue est directe.
+  // « Retour aux méthodes » (W4-4) : même phrase, dans la fenêtre de l'application (pas une boîte du système) ; « Continuer à
+  // modifier » garde l'éditeur et la saisie, « Quitter sans enregistrer » retire la garde : la sortie du catalogue est directe.
   await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
   await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
-  answers.push(true);
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
+  const quitter = page.getByRole('dialog', { name: 'Quitter l’éditeur sans enregistrer ?' });
+  await expect(quitter.getByRole('paragraph')).toHaveText(LEAVE);
+  await quitter.getByRole('button', { name: 'Continuer à modifier' }).click();
+  await expect(quitter).toBeHidden();
+  await expect(name).toHaveValue('Méthode de démonstration');
+  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
+  await quitter.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
   await expect(heading(page, 'Méthodes')).toBeVisible();
-  expect(seen).toHaveLength(5);
+  expect(seen).toHaveLength(4);
   await entry(page, 'Mon travail').click();
   await expect(heading(page, 'Mon travail')).toBeVisible();
-  expect(seen).toHaveLength(5);
+  expect(seen).toHaveLength(4);
 
   // Brouillon enregistré : plus rien à perdre, départ direct. Brouillon propre et consultation : le nouveau clic sur
   // « Méthodes » ramène au catalogue sans dialogue.
@@ -122,7 +129,7 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   await entry(page, 'Mon travail').click();
   await expect(heading(page, 'Mon travail')).toBeVisible();
 
-  expect(seen).toHaveLength(5);
+  expect(seen).toHaveLength(4);
   expect(seen.every((m) => m === LEAVE)).toBe(true);
   await app.close();
 });

@@ -20,6 +20,7 @@ import { RecoveryFolder } from './RecoveryFolder';
 import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
 import { plural } from '../../components/text';
 import { useVaultChangeWatcher } from './vault-reload';
+import { askConfirm } from '../../components/confirm-dialog';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -247,9 +248,9 @@ export function SyncPage() {
                       </Button>{' '}
                       <Button
                         disabled={busy || s.token !== 'ok'}
-                        onClick={() => {
+                        onClick={async () => {
                           // Réinscription (revue LK3-9) : nouveau nœud, jamais sans confirmation explicite.
-                          if (!window.confirm('Réinscrire ce poste ? Le point lui attribuera un nouveau nœud ; les opérations en attente passeront « ancien nœud » et ne seront renvoyées que sur demande. Seul le titulaire du jeton de ce poste peut le réinscrire.')) return;
+                          if (!(await askConfirm({ title: 'Réinscrire ce poste ?', message: 'Réinscrire ce poste ? Le point lui attribuera un nouveau nœud ; les opérations en attente passeront « ancien nœud » et ne seront renvoyées que sur demande. Seul le titulaire du jeton de ce poste peut le réinscrire.', confirmLabel: 'Réinscrire ce poste', cancelLabel: 'Ne pas réinscrire' }))) return;
                           run(() => call('sync.register', { confirm: true }));
                         }}
                       >

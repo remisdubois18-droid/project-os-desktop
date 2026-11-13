@@ -169,13 +169,13 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
 test('archivage : seulement après la confirmation (le catalogue, l’essai) ou la fenêtre d’archivage (l’éditeur) ; rien n’est effacé', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  const asked: string[] = [];
-  let answer = false;
+  // W4-4 : la confirmation est la fenêtre de l'application ; une boîte du système serait un défaut (refusée, l'essai échoue).
+  const natives: string[] = [];
   page.on('dialog', (d) => {
-    asked.push(d.message());
-    if (answer) void d.accept();
-    else void d.dismiss();
+    natives.push(d.message());
+    void d.dismiss();
   });
+  const confirmation = page.getByRole('dialog', { name: 'Archiver ce brouillon ?' });
   await createWorkspace(page, join(s.workspaces, 'Abandon'), 'Abandon');
   for (const [name, key] of [['À jeter 1', 'user.a_jeter_1'], ['À jeter 2', 'user.a_jeter_2'], ['À jeter 3', 'user.a_jeter_3']] as const) {
     await draftFromAnswers(page, { ...WORK, name }, key);
@@ -190,16 +190,16 @@ test('archivage : seulement après la confirmation (le catalogue, l’essai) ou 
   // Catalogue : refus de la confirmation → le brouillon reste ; acceptation → il est archivé (jamais supprimé).
   const catalogButton = page.getByRole('button', { name: 'Archiver le brouillon « À jeter 1 » v1.0.0' });
   await catalogButton.click();
-  await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toBe(confirmText('À jeter 1'));
+  await expect(confirmation).toContainText(confirmText('À jeter 1'));
+  await confirmation.getByRole('button', { name: 'Garder le brouillon' }).click();
+  await expect(confirmation).toBeHidden();
   expect(await drafts()).toHaveLength(3);
-  answer = true;
   await catalogButton.click();
+  await confirmation.getByRole('button', { name: 'Archiver le brouillon', exact: true }).click();
   await expect.poll(async () => (await drafts()).length).toBe(2);
   expect(await archived()).toEqual(['user.a_jeter_1']);
 
   // Éditeur : la fenêtre d'archivage (motif facultatif) ; « Annuler » n'archive rien.
-  answer = false;
   await page.getByRole('button', { name: 'Modifier « À jeter 2 » v1.0.0' }).click();
   await page.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
   const archive = page.getByRole('dialog', { name: /Archiver le brouillon « À jeter 2 » v1\.0\.0/ });
@@ -215,20 +215,21 @@ test('archivage : seulement après la confirmation (le catalogue, l’essai) ou 
   expect((await api<{ key: string; reason: string | null }[]>(page, 'methods.archivedDrafts', {})).find((d) => d.key === 'user.a_jeter_2')?.reason).toBe('Essai abandonné');
 
   // Essai : le même geste, la même confirmation.
-  answer = false;
   await page.getByRole('button', { name: 'Modifier « À jeter 3 » v1.0.0' }).click();
   await page.getByRole('button', { name: 'Essayer ma méthode' }).click();
   const dialog = page.getByRole('dialog', { name: 'Essayer ma méthode' });
   await dialog.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
-  await expect.poll(() => asked.length).toBeGreaterThanOrEqual(3);
-  expect(asked.at(-1)).toBe(confirmText('À jeter 3'));
+  await expect(confirmation).toContainText(confirmText('À jeter 3'));
+  await page.keyboard.press('Escape'); // Échap : rien n'est fait
+  await expect(confirmation).toBeHidden();
   expect(await drafts()).toHaveLength(1);
-  answer = true;
   await dialog.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
+  await confirmation.getByRole('button', { name: 'Archiver le brouillon', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await expect.poll(async () => (await drafts()).length).toBe(0);
   // Rien n'a été effacé : les trois brouillons sont archivés, et restaurables.
   expect((await archived()).sort()).toEqual(['user.a_jeter_1', 'user.a_jeter_2', 'user.a_jeter_3']);
+  expect(natives).toEqual([]);
   await app.close();
 });
 
