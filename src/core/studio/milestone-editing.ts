@@ -34,7 +34,7 @@ const capitalize = (s: string) => (s.length ? s[0]!.toUpperCase() + s.slice(1) :
 export function categoryField(categories: readonly StateCategory[] = STATE_CATEGORIES): FieldDef {
   return {
     key: 'category',
-    label: 'Catégorie d’état',
+    label: 'Catégorie de statut',
     type: 'enum',
     options: categories.map((c) => ({ key: c, label: capitalize(CATEGORY_LABELS[c] ?? c) })),
   };
@@ -205,17 +205,17 @@ const catLabel = (c: string) => `« ${capitalize(CATEGORY_LABELS[c] ?? c)} »`;
  */
 function categoryReasons(cond: Condition, cats: StateCategory[], typeLabel: string): string[] {
   const parts = cond.op === 'all' ? cond.conditions : [cond];
-  const none = cats.length === 0 ? `le type « ${typeLabel} » n’a pas de statuts : son élément n’a jamais de catégorie d’état.` : '';
+  const none = cats.length === 0 ? `le type « ${typeLabel} » n’a pas de statuts : son élément n’a jamais de catégorie de statut.` : '';
   const out: string[] = [];
   for (const c of parts) {
     if (!('field' in c) || c.field !== 'category') continue;
     if (c.op === 'filled' || (c.op === 'neq' && 'value' in c && c.value === null)) {
-      if (none) out.push(`« Catégorie d’état renseignée » est impossible : ${none}`);
+      if (none) out.push(`« Catégorie de statut renseignée » est impossible : ${none}`);
     } else if (c.op === 'eq' && 'value' in c && typeof c.value === 'string') {
-      if (!cats.includes(c.value as StateCategory)) out.push(none ? `Catégorie d’état ${catLabel(c.value)} exigée, mais ${none}` : `Les statuts du type « ${typeLabel} » n’ont aucun statut de catégorie ${catLabel(c.value)}.`);
+      if (!cats.includes(c.value as StateCategory)) out.push(none ? `Catégorie de statut ${catLabel(c.value)} exigée, mais ${none}` : `Les statuts du type « ${typeLabel} » n’ont aucun statut de catégorie ${catLabel(c.value)}.`);
     } else if (c.op === 'in') {
       const ok = c.values.filter((v) => typeof v === 'string' && cats.includes(v as StateCategory));
-      if (ok.length === 0) out.push(none ? `Catégories d’état ${c.values.map((v) => catLabel(String(v))).join(', ')} exigées, mais ${none}` : `Les statuts du type « ${typeLabel} » n’ont aucun statut de catégorie ${c.values.map((v) => catLabel(String(v))).join(' ou ')}.`);
+      if (ok.length === 0) out.push(none ? `Catégories de statut ${c.values.map((v) => catLabel(String(v))).join(', ')} exigées, mais ${none}` : `Les statuts du type « ${typeLabel} » n’ont aucun statut de catégorie ${c.values.map((v) => catLabel(String(v))).join(' ou ')}.`);
     } else if (c.op === 'neq' && 'value' in c && typeof c.value === 'string' && cats.length > 0 && cats.every((x) => x === c.value)) {
       out.push(`Tous les statuts du type « ${typeLabel} » sont de catégorie ${catLabel(c.value)} : « différent de » est impossible.`);
     }

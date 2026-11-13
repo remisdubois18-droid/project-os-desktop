@@ -71,12 +71,12 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
   await page.getByRole('radio', { name: /^Déclarées/ }).check();
-  await page.getByLabel('Libellé du nouvel état').fill('En validation');
-  await page.getByLabel('Catégorie du nouvel état').selectOption('active');
-  await page.getByRole('button', { name: 'Ajouter l’état' }).click();
+  await page.getByLabel('Libellé du nouveau statut').fill('En validation');
+  await page.getByLabel('Catégorie du nouveau statut').selectOption('active');
+  await page.getByRole('button', { name: 'Ajouter le statut' }).click();
   // Réordonnancement au clavier : « En validation » juste après « En cours ».
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Monter l’état En validation' }).press('Enter');
-  await expect(page.getByLabel('Libellé de l’état 3')).toHaveValue('En validation');
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Monter le statut En validation' }).press('Enter');
+  await expect(page.getByLabel('Libellé du statut 3')).toHaveValue('En validation');
   await page.getByLabel('Depuis', { exact: true }).selectOption({ label: 'En cours' });
   await page.getByLabel('Vers', { exact: true }).selectOption({ label: 'En validation' });
   await page.getByRole('button', { name: 'Ajouter la transition' }).click();
@@ -90,8 +90,8 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   // 6. Simulation : aucune alerte ; simulateur interactif fondé sur le moteur du noyau.
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
-  await expect(page.getByText(/Aucune alerte : aucun état inaccessible/)).toBeVisible();
-  await page.getByLabel('État actuel de l’exemple').selectOption({ label: 'En cours' });
+  await expect(page.getByText(/Aucune alerte : aucun statut inaccessible/)).toBeVisible();
+  await page.getByLabel('Statut actuel de l’exemple').selectOption({ label: 'En cours' });
   const results = page.getByRole('list', { name: 'Résultat de la simulation interactive' });
   await expect(results.locator('[data-target="en_validation"]')).toContainText('bloquée');
   await expect(results.locator('[data-target="en_validation"]')).toContainText('Le champ « Responsable » doit être renseigné.');

@@ -224,11 +224,11 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                   </div>
                   {cmp && (
                     <div className="packs-compare-box" aria-label="Comparaison avec les statuts du brouillon">
-                      {cmp.missingStates.length + cmp.missingTransitions.length === 0 && <p className="muted small">Aucun état ni transition à ajouter.</p>}
+                      {cmp.missingStates.length + cmp.missingTransitions.length === 0 && <p className="muted small">Aucun statut ni transition à ajouter.</p>}
                       {cmp.missingStates.map((s) => (
                         <label key={s.key} className="checkbox">
                           <input type="checkbox" checked={states.includes(s.key)} onChange={() => toggle(states, setStates, s.key)} />
-                          Ajouter l’état {s.label}
+                          Ajouter le statut {s.label}
                         </label>
                       ))}
                       {cmp.missingTransitions.map((t) => (
@@ -239,7 +239,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                       ))}
                       {cmp.differingStates.map((d) => (
                         <p key={d.key} className="small muted">
-                          État « {d.target.label} » : dans le pack « {d.pack.label} » ({CATEGORY_LABELS[d.pack.category]}) — conservé tel quel dans le brouillon.
+                          Statut « {d.target.label} » : dans le pack « {d.pack.label} » ({CATEGORY_LABELS[d.pack.category]}) — conservé tel quel dans le brouillon.
                         </p>
                       ))}
                       {cmp.targetIsFree && <p className="small muted">Ces statuts sont libres : des transitions déclarées les restreindraient, elles ne sont pas proposées.</p>}

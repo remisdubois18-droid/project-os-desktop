@@ -351,7 +351,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
           <p className={`banner ${preview.state === 'conflict' ? 'banner-warning' : 'banner-info'}`}>{preview.stateMessage}</p>
           {preview.installedVersions.length > 0 && <p className="small">Versions déjà présentes : {preview.installedVersions.join(', ')}.</p>}
           {preview.state === 'conflict' && (
-            <FormField label="Clé de la copie" htmlFor="packs-import-key">
+            <FormField label="Nom court de la copie" htmlFor="packs-import-key">
               <input id="packs-import-key" value={targetKey} onChange={(e) => setTargetKey(e.target.value)} />
             </FormField>
           )}

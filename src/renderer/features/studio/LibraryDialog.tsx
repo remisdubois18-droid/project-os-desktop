@@ -18,7 +18,7 @@ const STATE_LABELS: Record<LibraryEntryState, { text: string; tone: string }> = 
   absent: { text: 'Pas encore dans l’espace', tone: 'neutral' },
   added: { text: 'Déjà dans l’espace', tone: 'success' },
   deprecated: { text: 'Dans l’espace, archivée', tone: 'warning' },
-  key_taken: { text: 'Clé déjà utilisée par une méthode de l’espace', tone: 'warning' },
+  key_taken: { text: 'Nom court déjà utilisé par une méthode de l’espace', tone: 'warning' },
 };
 
 /** État de chaque entrée : catalogue de l'espace, puis contenu comparé quand la même clé et version existent. */
@@ -69,7 +69,7 @@ function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, on
       </details>
       {state === 'key_taken' && (
         <p className="small studio-expr-warning">
-          Une méthode de l’espace porte déjà la clé {def.key} {def.version} avec un autre contenu (créée avant cette bibliothèque, ou importée d’un fichier) : elle
+          Une méthode de l’espace porte déjà le nom court {def.key} {def.version} avec un autre contenu (créée avant cette bibliothèque, ou importée d’un fichier) : elle
           n’est pas remplacée, et cette méthode prête à l’emploi ne peut pas être ajoutée.
         </p>
       )}

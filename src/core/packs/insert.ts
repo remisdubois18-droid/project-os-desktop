@@ -120,7 +120,7 @@ function usesPseudoCategory(t: TransitionDef, element: WorkflowElement): boolean
 export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement, options: { label: string; typeKey?: string | undefined }): InsertResult {
   const { key: _key, label: _label, ...body } = element.workflow;
   let wf = workflowFromModel(draft.workflows, { id: 'pack', label: element.workflow.label, description: '', workflow: body }, options.label || element.workflow.label);
-  const notes = [`Statuts « ${wf.label} » ajoutés (clé ${wf.key}).`];
+  const notes = [`Statuts « ${wf.label} » ajoutés (nom court ${wf.key}).`];
   let def: MethodDefinition = { ...draft, workflows: [...draft.workflows, wf] };
   if (options.typeKey) {
     const type = draft.objectTypes.find((t) => t.key === options.typeKey);
@@ -143,7 +143,7 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
         ...wf,
         transitions: wf.transitions.filter((t) => {
           const cited = (t.conditions ?? []).flatMap(conditionFields).filter((k) => dropped.has(k));
-          if (cited.length) notes.push(`Transition ${t.from === '*' ? 'tout état' : t.from.map(label).join(', ')} → ${label(t.to)} non ajoutée : elle cite un champ non inséré (${cited.join(', ')}).`);
+          if (cited.length) notes.push(`Transition ${t.from === '*' ? 'tout statut' : t.from.map(label).join(', ')} → ${label(t.to)} non ajoutée : elle cite un champ non inséré (${cited.join(', ')}).`);
           return cited.length === 0;
         }),
       };
@@ -160,7 +160,7 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
     }
     wf = remapWorkflow(wf, plan.map);
     if (type.fields.some((f) => f.key === 'category') && (element.workflow.transitions ?? []).some((t) => usesPseudoCategory(t, element))) {
-      notes.push(`Attention : des conditions testent la catégorie de l’état, mais « ${type.label} » a un champ « category » : elles testeront ce champ (règle du noyau). Vérifiez-les.`);
+      notes.push(`Attention : des conditions testent la catégorie du statut, mais « ${type.label} » a un champ « category » : elles testeront ce champ (règle du noyau). Vérifiez-les.`);
     }
     def = {
       ...def,
@@ -204,7 +204,7 @@ export function compareWorkflow(target: WorkflowDef, element: WorkflowElement): 
         .map((t) => ({
           id: transitionId(t),
           transition: t,
-          description: `${t.from === '*' ? 'tout état' : t.from.map(label).join(', ')} → ${label(t.to)}${t.label ? ` (« ${t.label} »)` : ''}${t.conditions?.length ? ', avec conditions' : ''}`,
+          description: `${t.from === '*' ? 'tout statut' : t.from.map(label).join(', ')} → ${label(t.to)}${t.label ? ` (« ${t.label} »)` : ''}${t.conditions?.length ? ', avec conditions' : ''}`,
         }))
     : [];
   return { missingStates, differingStates, missingTransitions, targetIsFree: !target.transitions };
@@ -239,7 +239,7 @@ export function completeWorkflow(
     if (!ok) notes.push(`Transition ${m.description} non ajoutée : ses statuts ne sont pas dans ce jeu de statuts.`);
     // Pseudo-champ `category` du pack contre vrai champ `category` d'un type : le sens changerait (revue R1-G-4).
     if (ok && usesPseudoCategory(t, element) && users.some((u) => u.fields.some((f) => f.key === 'category'))) {
-      notes.push(`Transition ${m.description} non ajoutée : elle teste la catégorie de l’état, mais un type de ces statuts a un champ « category » qui changerait son sens.`);
+      notes.push(`Transition ${m.description} non ajoutée : elle teste la catégorie du statut, mais un type de ces statuts a un champ « category » qui changerait son sens.`);
       return false;
     }
     return ok;
@@ -291,7 +291,7 @@ export function completeWorkflow(
     notes.push(
       users.length === 0
         ? `Transition ${m.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ces statuts.`
-        : `Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types de ces statuts.`,
+        : `Transition ${m.description} non ajoutée : ses champs n’auraient pas le même nom court dans tous les types de ces statuts.`,
     );
   }
   // 3. Plan définitif (vérifié ci-dessus), appliqué une fois.

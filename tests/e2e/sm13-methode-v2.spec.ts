@@ -81,7 +81,7 @@ test('méthode v2 : ouverte et enregistrée par l’éditeur sans rien perdre, p
   await expect(page.getByRole('heading', { name: /Méthode à points v1\.0\.0/ })).toBeVisible();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  await expect(page.getByText('La clé et la version sont fixées à la création du brouillon.')).toBeVisible();
+  await expect(page.getByText('Le nom court et la version sont fixés à la création du brouillon.')).toBeVisible();
   await rienDeTechnique(page, IDS);
   await page.getByLabel('Description', { exact: true }).fill('Décrite à l’écran');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();

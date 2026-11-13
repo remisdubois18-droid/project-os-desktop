@@ -144,7 +144,7 @@ function Preview({ preview }: { preview: PackPreview }) {
         {preview.name} <span className="muted">v{preview.version}</span>
       </h3>
       <p className="small">
-        Clé <code className="studio-key">{preview.key}</code> · exporté le {formatDateTime(preview.exportedAt)} par {preview.author || 'auteur non indiqué'} avec{' '}
+        Nom court <code className="studio-key">{preview.key}</code> · exporté le {formatDateTime(preview.exportedAt)} par {preview.author || 'auteur non indiqué'} avec{' '}
         {preview.software.name} {preview.software.version} · code de contrôle vérifié
       </p>
       {preview.description && <p>{preview.description}</p>}
@@ -158,7 +158,7 @@ function Preview({ preview }: { preview: PackPreview }) {
       </ul>
       {preview.installedVersions.length > 0 && (
         <p className="small">
-          Versions déjà présentes pour cette clé :{' '}
+          Versions déjà présentes pour ce nom court :{' '}
           {preview.installedVersions.map((v) => `${v.version} (${STATUS_LABELS[v.status].toLowerCase()}, ${ORIGIN_LABELS[v.origin].toLowerCase()})`).join(', ')}
         </p>
       )}
@@ -311,7 +311,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
         <>
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" disabled={busy || canShare === null || !preview || preview.issues.length > 0 || keyInvalid || blocked} onClick={() => void doImport()}>
-            {needsOtherKey ? 'Importer sous la nouvelle clé' : 'Importer'}
+            {needsOtherKey ? 'Importer sous le nouveau nom court' : 'Importer'}
           </Button>
         </>
       }
@@ -344,10 +344,10 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
           <PackPreviewBody preview={preview} sharing={sharing} />
           {needsOtherKey && (
             <FormField
-              label="Importer sous la clé"
+              label="Importer sous le nom court"
               htmlFor="studio-import-key"
               hint="La version existante reste intacte ; la méthode importée devient une méthode distincte."
-              error={keyInvalid ? 'Clé invalide ou identique à la clé en conflit.' : undefined}
+              error={keyInvalid ? 'Nom court invalide ou identique au nom court en conflit.' : undefined}
             >
               <input id="studio-import-key" value={targetKey} maxLength={120} onChange={(e) => setTargetKey(e.target.value)} />
             </FormField>

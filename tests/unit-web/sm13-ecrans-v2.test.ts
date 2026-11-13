@@ -282,7 +282,7 @@ describe('SM-13 (ii) : l’onglet « Général » ne montre ni « format » ni n
       const general = findAll(tree, (e) => e.type === 'div' && e.props.id === 'studio-tab-general')[0];
       expect(general, 'onglet « Général » rendu').toBeDefined();
       const lu = texte(general);
-      expect(lu).toContain('La clé et la version sont fixées à la création du brouillon.');
+      expect(lu).toContain('Le nom court et la version sont fixés à la création du brouillon.');
       expect(lu).toContain('user.essai');
       expect(lu).toContain('version 1.0.0');
       expect(lu).not.toMatch(/format/i);

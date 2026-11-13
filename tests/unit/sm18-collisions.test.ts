@@ -34,7 +34,7 @@ describe('SM-18 (4) — collisions', () => {
   it('autre identité, même clé : autre méthode, refus tant qu’une autre clé n’est pas choisie', () => {
     const r = classifyCollision(FILE, facts({ sameKey: [v('1.0.0', 'x')], uidOfKey: 'uid-b' }));
     expect(r).toMatchObject({ install: 'conflict', collision: 'other_method' });
-    expect(r.message).toContain('autre clé');
+    expect(r.message).toContain('autre nom court');
   });
   it('identité absente du fichier : règle actuelle, par clé et version', () => {
     expect(classifyCollision({ ...FILE, uid: null }, facts({ sameKey: [v('1.0.0', 'x')], uidOfKey: 'uid-a' }))).toMatchObject({ install: 'absent', collision: 'unknown' });

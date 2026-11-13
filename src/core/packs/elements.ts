@@ -75,8 +75,8 @@ export function compareContents(before: ElementPackContent, after: ElementPackCo
       const d: string[] = [];
       const newStates = y.workflow.states.filter((s) => !x.workflow.states.some((t) => t.key === s.key)).map((s) => s.label);
       const goneStates = x.workflow.states.filter((s) => !y.workflow.states.some((t) => t.key === s.key)).map((s) => s.label);
-      if (newStates.length) d.push(`états ajoutés : ${newStates.join(', ')}`);
-      if (goneStates.length) d.push(`états retirés : ${goneStates.join(', ')}`);
+      if (newStates.length) d.push(`statuts ajoutés : ${newStates.join(', ')}`);
+      if (goneStates.length) d.push(`statuts retirés : ${goneStates.join(', ')}`);
       if (!same(x.workflow.transitions, y.workflow.transitions)) d.push('transitions modifiées');
       if (!same(x.fields, y.fields)) d.push('champs modifiés');
       return d;
