@@ -199,7 +199,7 @@ describe('point : main rendue entre deux opérations (départ du poste observé,
     expect(statuses).toEqual([...Array<string>(done).fill('duplicate'), ...Array<string>(ops.length - done).fill('applied')]);
     expect(again.body.results.filter((r) => r.status === 'duplicate').every((r) => r.original === 'applied')).toBe(true);
     expect(errors.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[point] Envoi abandonné par le poste'))).toEqual([
-      `[point] Envoi abandonné par le poste avant la réponse : ${done} opération(s) traitée(s) sur 40, les suivantes seront renvoyées.`,
+      `[point] Envoi abandonné par le poste avant la réponse : ${done > 1 ? `${done} opérations traitées` : `${done} opération traitée`} sur 40, les suivantes seront renvoyées.`,
     ]);
     // Aucune perte, aucun doublon appliqué : 40 lignes au journal, 40 objets, numéros d'ordre distincts et croissants.
     expect(logged(s)).toBe(40);
@@ -285,7 +285,7 @@ describe('poste : lot renvoyé, réduit de moitié, sur délai dépassé (protoc
     slowCommits(s.p, () => 100);
     const calls = recordPushes(s.authority);
     const run = await s.a.call('sync.syncNow');
-    expect(run).toMatchObject({ ok: false, sent: 0, refused: 0, message: expect.stringMatching(/^Le point n’a pas répondu à temps \(1 dépassement(?:s|\(s\))? du délai de 1 s pendant cet envoi\) : envoi interrompu, à reprendre/) });
+    expect(run).toMatchObject({ ok: false, sent: 0, refused: 0, message: expect.stringMatching(/^Le point n’a pas répondu à temps \(1 dépassement du délai de 1 s pendant cet envoi\) : envoi interrompu, à reprendre/) });
     await Promise.all(calls.map((c) => c.settled));
     expect(calls).toHaveLength(1);
     expect(calls[0]!.outcome).toBe('abandonné');

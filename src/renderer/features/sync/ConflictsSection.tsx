@@ -184,12 +184,12 @@ function keyLabel(key: string, pointTitles?: ReadonlyMap<string, string>): strin
 }
 
 /**
- * Message du point (QA-13) : « Conflit : <clés> modifié(s) aussi sur un autre poste… » nomme les clés brutes ; elles sont
+ * Message du point (QA-13) : « Conflit : <clés> modifié aussi sur un autre poste… » (pluriel : « modifiés ») nomme les clés brutes ; elles sont
  * remplacées par les libellés du tableau, seulement quand la liste citée est exactement celle des champs du conflit. Le
- * texte du point et le journal ne changent pas.
+ * texte du point et le journal ne changent pas. Forme ancienne « modifié(s) » (conflits déjà gardés dans un espace) toujours reconnue.
  */
 export function conflictMessage(c: Pick<SyncConflict, 'message' | 'fields'>, pointTitles?: ReadonlyMap<string, string>): string {
-  const m = /^(Conflit : )(.+?)( modifié\(s\) aussi sur un autre poste.*)$/s.exec(c.message);
+  const m = /^(Conflit : )(.+?)( modifiés? aussi sur un autre poste.*| modifié\(s\) aussi sur un autre poste.*)$/s.exec(c.message);
   if (!m || m[2] !== c.fields.map((f) => f.key).join(', ')) return c.message;
   return `${m[1]}${c.fields.map((f) => keyLabel(f.key, pointTitles)).join(', ')}${m[3]}`;
 }
