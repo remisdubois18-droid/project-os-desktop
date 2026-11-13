@@ -49,6 +49,7 @@ import type { Change, FieldValues } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { CSV_BOM, csvLines } from '../../../core/domain/csv';
 import { newId } from '../../../core/domain/ids';
+import { ENTITY_KIND_LABELS } from '../../../core/domain/journal-kinds';
 import { journalActionText } from '../../../core/journal/action-labels';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
@@ -86,33 +87,7 @@ const LINK_KIND_LABELS: Record<string, string> = {
 /** Lecture d'un lien dont le genre n'est pas connu du noyau. */
 const LINK_FALLBACK_LABEL = 'lien';
 
-/** Libellés neutres des genres d'entité du noyau (les types d'objets prennent le libellé de la méthode). */
-export const ENTITY_KIND_LABELS: Record<string, string> = {
-  workspace: 'Espace',
-  method: 'Méthode',
-  project: 'Projet',
-  item: 'Élément',
-  link: 'Lien',
-  proposal: 'Proposition',
-  meeting: 'Réunion',
-  finance_capacity: 'Capacité',
-  communication: 'Communication',
-  document: 'Document',
-  document_template: 'Modèle de document',
-  portfolio_capacity: 'Capacité partagée',
-  board: 'Tableau',
-  label: 'Étiquette',
-  comment: 'Commentaire',
-  card_file: 'Pièce jointe',
-  project_file: 'Fichier du projet',
-  project_file_out: 'Fichier du projet déposé',
-  project_relay_out: 'Don ou prêt de projet',
-  project_signer_out: 'Personne reconnue',
-  project_relay: 'Reprise de projet',
-  profile: 'Nom de session',
-  workcal_team: 'Jours de travail de l’équipe',
-  workcal_person: 'Jours de travail d’une personne',
-};
+export { ENTITY_KIND_LABELS };
 
 interface Row {
   seq: number;
