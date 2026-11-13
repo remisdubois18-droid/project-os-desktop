@@ -35,6 +35,24 @@ export interface SyncHostingProfileFacts {
   status: ProviderStatus;
 }
 
+/**
+ * Fichiers joints du dernier cycle de synchronisation de ce poste (FIN-A, F1 ; C5) : compteurs de `ContentCycle`, gardés
+ * dans `sync_state` (propres au poste), jamais répliqués. Champ additif de `SyncStatus.files`.
+ */
+export interface SyncFilesSummary {
+  /** Fin du dernier cycle (ISO UTC). */
+  at: string;
+  /** Fichiers déposés au point, reçus du point, posés dans l'espace. */
+  deposited: number;
+  received: number;
+  materialized: number;
+  /** Fichiers en attente (point injoignable, contenu non confirmé), introuvables (absents des deux côtés), refusés (compte sans droit d'écriture), d'un autre contenu que la version reçue (jamais écrasés). */
+  pending: number;
+  missing: number;
+  denied: number;
+  altered: number;
+}
+
 export interface SyncStatus {
   /** Vrai seulement pour un espace d'équipe (module `access`) ; rien n'est activé pour un espace individuel. */
   available: boolean;
@@ -84,6 +102,8 @@ export interface SyncStatus {
    * poste ancien, lu comme `false`.
    */
   needsRealign?: boolean;
+  /** Fichiers joints du dernier cycle (FIN-A, F1) ; `null` : aucun cycle depuis l'ouverture de l'espace ; absent chez un poste ancien. */
+  files?: SyncFilesSummary | null;
 }
 
 export interface SyncTestResult {
