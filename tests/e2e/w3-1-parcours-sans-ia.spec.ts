@@ -500,9 +500,9 @@ async function espaceAvecProjetArchive(nom: string) {
   return { app, page };
 }
 
-test.fixme('Demande 1 : « Mon travail » ne dit pas « Aucun projet » ni « premier projet » quand tous les projets sont clôturés ou archivés', async () => {
-  // Raison : le message vient de `MyWorkPage.tsx` (et de `ProjectsPage.tsx`), mais trois essais d’autres lots épinglent le titre
-  // « Aucun projet pour l’instant » (tranche1, ux-personnalisation, w3-*) : le changer ensemble demande une coordination.
+test('Demande 1 : « Mon travail » ne dit pas « Aucun projet » ni « premier projet » quand tous les projets sont clôturés ou archivés', async () => {
+  // Corrigé par W4-6 (D-222). Seuls deux essais épinglent le titre « Aucun projet pour l’instant » (tranche1.spec.ts:29 et
+  // ux-personnalisation.spec.ts:45), tous deux sur un espace sans aucun projet : ils restent verts.
   const { app, page } = await espaceAvecProjetArchive('Un projet archivé');
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
