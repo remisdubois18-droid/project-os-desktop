@@ -71,7 +71,7 @@
           {
             "message": "Les règles du flux sont écrites et validées.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -127,7 +127,7 @@
           {
             "message": "Au moins une carte a traversé le flux.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -354,7 +354,7 @@
       {
         "message": "Les règles du flux sont écrites et validées.",
         "ok": false,
-        "detail": "0 élément(s) pour 1 attendu(s).",
+        "detail": "0 élément pour 1 attendu.",
         "enDefaut": 0
       },
       {

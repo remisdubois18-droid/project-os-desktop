@@ -119,7 +119,7 @@
           {
             "message": "Au moins un risque est identifié.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -302,7 +302,7 @@
           {
             "message": "Au moins un enseignement est consigné.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
