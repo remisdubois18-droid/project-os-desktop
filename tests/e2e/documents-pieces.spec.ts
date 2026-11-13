@@ -127,7 +127,7 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
   await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en XML de projet…' }).click();
-  await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâche\(s\), 1 ressource\(s\)\)/)).toBeVisible();
+  await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâches, 1 ressource\)/)).toBeVisible();
   const xml = readFileSync(target, 'utf8');
   expect(xml).toContain('<Project xmlns="http://schemas.microsoft.com/project">');
   expect(xml).toContain('<Name>Étude préalable</Name>');
@@ -135,7 +135,7 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   // Fichier existant choisi dans la fenêtre d'enregistrement : remplacement confirmé (R-41), transmis au module (MC18-L-3).
   writeFileSync(target, 'ancien contenu');
   await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en XML de projet…' }).click();
-  await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâche\(s\), 1 ressource\(s\), fichier existant remplacé\)/)).toBeVisible();
+  await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâches, 1 ressource, fichier existant remplacé\)/)).toBeVisible();
   expect(readFileSync(target, 'utf8')).toContain('<Name>Étude préalable</Name>');
 
   await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
