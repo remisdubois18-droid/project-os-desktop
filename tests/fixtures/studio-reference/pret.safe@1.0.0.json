@@ -88,7 +88,7 @@
           {
             "message": "Au moins une fonctionnalité est notée dans la liste.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
@@ -498,7 +498,7 @@
       {
         "message": "Au moins une fonctionnalité est notée dans la liste.",
         "ok": false,
-        "detail": "0 élément(s) pour 1 attendu(s).",
+        "detail": "0 élément pour 1 attendu.",
         "enDefaut": 0
       },
       {

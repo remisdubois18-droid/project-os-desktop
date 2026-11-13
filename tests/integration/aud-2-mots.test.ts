@@ -61,6 +61,20 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
       .catch((e: { message: string }) => e);
     expect((loss as { message: string }).message).toContain('Cette migration supprime 1 valeur :');
     expect((loss as { message: string }).message).not.toMatch(PARENTHESIS_PLURAL);
+    expect((loss as { message: string }).message).toContain('(elle reste dans l’historique)');
+    expect((loss as { message: string }).message).not.toContain('elles restent');
+  });
+
+  it('AUD-2 : la perte de 2 valeurs dit « elles restent dans l’historique »', async () => {
+    const x = await evolved();
+    await app.call('items.create', { projectId: x.id, typeKey: 'action', title: 'B', fields: { priorite: 'haute', description: 'autre texte' } });
+    const rev = (await app.call('projects.get', { id: x.id })).project.rev;
+    const loss = await app
+      .call('projects.migrate', { id: x.id, rev, toVersion: '1.1.0', stateMappings: { action: { bloquee: 'a_faire' } } })
+      .catch((e: { message: string }) => e);
+    expect((loss as { message: string }).message).toContain('Cette migration supprime 2 valeurs :');
+    expect((loss as { message: string }).message).toContain('(elles restent dans l’historique)');
+    expect((loss as { message: string }).message).not.toContain('elle reste');
   });
 
   it('AUD-3 : le plan qui bloque (type disparu) dit « 1 élément l’utilise » / « 2 éléments l’utilisent »', async () => {
@@ -97,5 +111,14 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
     const worked = (await app.call('workcal.setTeam', { ...base, worked: [{ from: '2026-05-10', to: '2026-05-01', part: 'day' }] }).catch((e: Error) => e)) as Error;
     expect(worked.message).toBe('La période travaillée finit avant son début : du 10/05/2026 au 01/05/2026.');
     for (const m of [closed.message, worked.message]) expect(m).not.toMatch(/'|>/);
+  });
+
+  it('AUD-10 (suite) : une date hors bornes ou une ancre qui n’est pas un lundi disent la date du pays, pas la date ISO', async () => {
+    const base = { rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] };
+    const out = (await app.call('workcal.setTeam', { ...base, closed: [{ from: '1999-12-31', to: '2000-01-02', part: 'day' }] }).catch((e: Error) => e)) as Error;
+    expect(out.message).toBe('Début de fermeture hors 2000 à 2999 : 31/12/1999.');
+    const day = (n: number) => ({ day: n, part: 'day' as const });
+    const anchor = (await app.call('workcal.setTeam', { ...base, rhythm: { weeks: [[day(1)], [day(2)]], anchor: '2026-05-05' } }).catch((e: Error) => e)) as Error;
+    expect(anchor.message).toBe('L’ancre du rythme doit être un lundi : 05/05/2026.');
   });
 });

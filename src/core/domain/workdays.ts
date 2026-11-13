@@ -110,7 +110,7 @@ export interface WorkCalendar {
 function toDay(iso: unknown, what = 'Date'): number {
   if (typeof iso !== 'string' || !isIsoDate(iso)) throw new RangeError(`${what} invalide : ${String(iso)}`);
   const n = dayNumber(iso);
-  if (n < MIN_DAY || n > MAX_DAY) throw new RangeError(`${what} hors ${MIN_DATE} à ${MAX_DATE} : ${iso}`);
+  if (n < MIN_DAY || n > MAX_DAY) throw new RangeError(`${what} hors 2000 à 2999 : ${formatDateFr(iso)}`);
   return n;
 }
 
@@ -143,7 +143,7 @@ function buildRhythm(input: RhythmInput): { weeks: readonly (readonly number[])[
   if (weeks.length === 2) {
     if (input.anchor === undefined) throw new RangeError('Rythme de deux semaines : l’ancre (un lundi) est obligatoire');
     anchor = toDay(input.anchor, 'Ancre du rythme');
-    if (weekdayIndex(anchor) !== 0) throw new RangeError(`L’ancre du rythme doit être un lundi : ${input.anchor}`);
+    if (weekdayIndex(anchor) !== 0) throw new RangeError(`L’ancre du rythme doit être un lundi : ${formatDateFr(input.anchor)}`);
   } else if (input.anchor !== undefined) {
     throw new RangeError('Rythme d’une semaine : pas d’ancre');
   }
