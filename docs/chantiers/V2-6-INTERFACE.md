@@ -1,6 +1,6 @@
 # V2-6 — Vague 2 de l’audit avant diffusion : interface commune
 
-**Statut :** en cours de vérification finale (résultats exacts en bas). **Décision :** D-216. **Branche :** `claude/v2-6-interface` (depuis la tête `0f0f508`, `claude/orchestration-base`).
+**Statut :** terminé sur la branche (Linux seulement). **Décision :** D-216. **Branche :** `claude/v2-6-interface` (depuis la tête `0f0f508`, `claude/orchestration-base`).
 
 ## Étape 0 — Liste reçue et fichiers attribués
 
@@ -34,3 +34,9 @@ Comportement de l’élément 5 : le dialogue général n’entre en jeu que si 
 ## Limites
 
 Rien n’a été vu par une personne ; rien n’a été essayé sous Windows (la fermeture de la fenêtre par la croix, Alt+F4 ou la barre des tâches n’est jouée qu’avec `BrowserWindow.close()` sous Electron Linux). « Mon travail » : le panneau de personnalisation lui-même n’a pas de garde de fermeture (ordre non enregistré perdu si la fenêtre se ferme) : non ajouté, fonction neuve. Les encarts inconnus ne se rencontrent aujourd’hui qu’avec une extension retirée ou une disposition plus récente.
+
+## Vérifications exécutées (tête finale)
+
+- `npm run typecheck` : 0 erreur.
+- `npx vitest run` : **15 580 réussis, 19 échecs, 147 ignorés, 1 échec attendu** (1 474 fichiers, 6 en échec). Les 19 échecs sont tous des échecs connus du conteneur : `documents-one` (4), `formats-pieces` (unit 1, integration 1), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2). Aucun autre.
+- `node scripts/build.mjs` : terminé. `node scripts/run-e2e.mjs` sur les fichiers qui emploient les écrans touchés (`v2-6-fermeture-fenetre`, `aud-8-menu-garde-sortie`, `aud-8-menu-groupe-vide`, `a1-menu-simple`, `ux-personnalisation`, `ux-mon-travail-liste`, `pil-mon-travail`, `ux-garde-sortie`, `sm10-problemes-publication`, `studio-garde-sortie`) : **27 réussis**, aucun échec. L'e2e complet n’a pas été rejoué dans ce lot.
