@@ -8,8 +8,9 @@ let kit: Kit;
 afterEach(() => kit?.env.cleanup());
 
 describe('AUD-5 : reconnaître son propre fichier avec le coffre verrouillé', () => {
-  it('l’erreur « coffre verrouillé » remonte et project_signers reste vide', async () => {
+  it('l’erreur « coffre verrouillé » remonte et project_signers est inchangée', async () => {
     kit = await hostileKit();
+    const avant = kit.a.requireSession().db.all('SELECT * FROM project_signers');
     const secrets = kit.aSecrets as { get: (k: string) => string | null };
     secrets.get = () => {
       throw vaultLockedError();
@@ -22,6 +23,6 @@ describe('AUD-5 : reconnaître son propre fichier avec le coffre verrouillé', (
     }
     expect(PosError.is(erreur)).toBe(true);
     expect((erreur as PosError).details).toMatchObject({ vaultLocked: true });
-    expect(kit.a.requireSession().db.all('SELECT * FROM project_signers')).toEqual([]);
+    expect(kit.a.requireSession().db.all('SELECT * FROM project_signers')).toEqual(avant);
   }, 60_000);
 });
