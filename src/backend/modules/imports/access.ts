@@ -138,7 +138,7 @@ export async function readAccess(content: Uint8Array, extension: string, setting
     const excluded = settings.mapping?.flatMap((target, i) => target === '' ? [i] : []) ?? [];
     const output = join(directory, 'result.json');
     const result = parseAccessResult(await command(java, classpath, directory, ['export-table', source, output, table, excluded.join(',')], output), 'export-table', excluded);
-    if (result.table !== table || JSON.stringify(result.tables) !== JSON.stringify(list.tables) || result.fileFormat !== list.fileFormat) throw new PosError('VALIDATION', 'Le lecteur Access a changé de table ou de schéma pendant la lecture (PROTOCOL_INVALID).');
+    if (result.table !== table || JSON.stringify(result.tables) !== JSON.stringify(list.tables) || result.fileFormat !== list.fileFormat) throw new PosError('VALIDATION', 'Le lecteur Access a changé de table ou de schéma pendant la lecture.', { reason: 'PROTOCOL_INVALID' });
     if (sha256(boundedAccessFile(source, IMPORT_MAX_BYTES)) !== sha256(content)) throw new PosError('VALIDATION', 'La copie de lecture Access a été modifiée ; aucune donnée n’est importée.');
     return { result, identity: component.identity };
   }, readLeftover);
