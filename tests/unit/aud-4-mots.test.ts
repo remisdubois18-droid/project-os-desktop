@@ -11,10 +11,15 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(__dirname, '..', '..');
 
 /**
- * Exception motivée (Demande AUD-4-D1 de la fiche) : `mspdi.ts` rend « (n élément(s)) » que `tests/unit/formats-pieces.test.ts`
+ * Exceptions motivées (Demandes AUD-4-D1 et AUD-4-D2 de la fiche) : `mspdi.ts` rend « (n élément(s)) » que `tests/unit/formats-pieces.test.ts`
  * (FIN-D, formats) attend tel quel ; la correction exige de modifier cet essai, qui n’est pas de ce domaine.
  */
-const TOLEREES = ['src/core/imports/mspdi.ts:211'];
+const TOLEREES = [
+  'src/core/imports/mspdi.ts:211',
+  // Demande AUD-4-D2 : « malgré n alerte(s) à vérifier » est le vocabulaire fixe relu tel quel par `access/service.ts` (ligne 2644)
+  // et `backup/audit.ts` (ligne 846), hors de ce domaine ; le changer seul casserait la réduction du résumé d’historique.
+  'src/backend/modules/meetings/service.ts:1106',
+];
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -37,8 +42,7 @@ function offenders(dirs: string[]): string[] {
         for (const m of line.matchAll(/(?<![\w.])([a-zéèêàùîôçï]{3,})\((s|es?)\)/g)) {
           const word = m[1]!;
           // « toApiError(e) », « setScan(s) » : appels de code ; seuls les mots du français comptent.
-          if (/^(toapierror|errormessages|messageof|errormessage)$/i.test(word)) continue;
-          if (m[2] === 's' && !/(ligne|conflit|destinataire|autre|reconnue|signalée|valeur|colonne|événement|décision|suppression|retrait|création|option|inconnue|illisible|conservée|reportée|coupée|reliée|enregistrement|alerte|adresse|invalide|confirmée|lu|écrit|déjà|ignorée|élément|erreur|champ|objet|fichier|nom|jour|projet|tâche|ressource|pièce)$/.test(word)) continue;
+          if (/^(toapierror|errormessages|messageof|errormessage|analyse)$/i.test(word)) continue;
           if (m[2] !== 's' && !/^(inconnu|inconnue)$/.test(word)) continue;
           const where = `${file.slice(ROOT.length + 1)}:${i + 1}`;
           if (!TOLEREES.includes(where)) hits.push(`${where} « ${m[0]} »`);

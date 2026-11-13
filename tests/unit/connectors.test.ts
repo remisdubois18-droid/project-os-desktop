@@ -128,7 +128,7 @@ describe('valeurs du tableur d’échange : aller-retour fidèle', () => {
   });
   it('une valeur illisible est une erreur expliquée, jamais devinée', () => {
     expect(readTarget(ctx, 'field:echeance', '31/02/2026')).toMatchObject({ ok: false });
-    expect(readTarget(ctx, 'state', 'Suspendue')).toEqual({ ok: false, error: expect.stringContaining('Statut inconnu') });
+    expect(readTarget(ctx, 'state', 'Suspendue')).toEqual({ ok: false, error: expect.stringContaining('Statut : valeur inconnue') });
     expect(readTarget(ctx, 'field:lien', 'A-404')).toMatchObject({ ok: false });
   });
 });

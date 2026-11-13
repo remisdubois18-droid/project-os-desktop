@@ -4,6 +4,7 @@
  * connecteurs : un connecteur non testé n'est jamais choisi.
  */
 import { describe, expect, it } from 'vitest';
+import { plural } from '../../src/core/domain/text';
 import { CONNECTOR_CATALOG, CONNECTOR_SENSITIVE_ORDER, connectorActivatable, connectorStatusLabel, policyVerdict, sensitiveOperationsOf } from '../../src/core/connectors';
 import { MINIMUM_SENSITIVE_OPERATION_CATEGORIES, SENSITIVE_OPERATION_CATEGORY_IDS } from '../../src/core/contracts/sensitive-operations';
 import type { ConnectorAnalysis, ConnectorSyncRow } from '../../src/core/contracts/api/connectors';
@@ -64,7 +65,7 @@ describe('politique d’écriture', () => {
     expect(policyVerdict(creation, policy, ctx).reasons[0]).toMatch(/création/);
     expect(policyVerdict(creation, { ...policy, createItems: true }, ctx).allowed).toBe(true);
     const toProject = analysis({ rows: [row({ changes: [change('to_project')] })] });
-    expect(policyVerdict(toProject, { ...policy, toProject: false }, ctx).reasons[0]).toMatch(/modifieraient le projet/);
+    expect(policyVerdict(toProject, { ...policy, toProject: false }, ctx).reasons[0]).toMatch(/ligne modifierait le projet/);
     expect(policyVerdict(analysis({ counts: { ...counts, toFile: 3 } }), { ...policy, toFile: false }, ctx).reasons[0]).toMatch(/réécriraient le fichier/);
   });
 
@@ -99,16 +100,16 @@ function legacyPolicyVerdict(a: ReturnType<typeof analysis>, p: Parameters<typeo
   if (a.problems.length) return { allowed: false, reasons: a.problems };
   if (!opts.scopeCurrent) reasons.push('Le périmètre de la connexion (fichier, type, correspondances ou serveur) a changé depuis la politique : reconfirmez la politique ou confirmez cette synchronisation.');
   if (a.first) reasons.push(opts.network ? 'Première synchronisation : premier envoi de données hors du poste, à confirmer.' : 'Première synchronisation : premier rapprochement du fichier et des objets, à confirmer.');
-  if (a.counts.conflicts > 0) reasons.push(`${a.counts.conflicts} conflit(s) : une valeur modifiée des deux côtés n’est jamais écrasée sans votre choix.`);
-  if (a.decisionsTaken > 0) reasons.push(`${a.decisionsTaken} décision(s) arrivant dans un état terminé : confirmation distincte nécessaire.`);
+  if (a.counts.conflicts > 0) reasons.push(`${plural(a.counts.conflicts, 'conflit', 'conflits')} : une valeur modifiée des deux côtés n’est jamais écrasée sans votre choix.`);
+  if (a.decisionsTaken > 0) reasons.push(`${plural(a.decisionsTaken, 'décision arrive', 'décisions arrivent')} dans un état terminé : confirmation distincte nécessaire.`);
   const removals = a.rows.filter((r) => r.status === 'remove' || (r.decision !== null && ['delete_item', 'remove_row', 'unlink'].includes(r.decision)));
-  if (removals.length) reasons.push(`${removals.length} suppression(s) ou retrait(s) : à confirmer.`);
+  if (removals.length) reasons.push(`${plural(removals.length, 'suppression ou retrait', 'suppressions ou retraits')} : à confirmer.`);
   const toProject = a.rows.filter((r) => r.status === 'update' && r.changes.some((c) => c.direction === 'to_project')).length;
   const creations = a.rows.filter((r) => r.status === 'create' && r.kind === 'new_in_file').length;
   const toFile = a.counts.toFile;
-  if (!p.toProject && (toProject > 0 || creations > 0)) reasons.push(`${toProject + creations} ligne(s) modifieraient le projet : la politique ne l’autorise pas.`);
-  if (p.toProject && !p.createItems && creations > 0) reasons.push(`${creations} création(s) d’objet : la politique ne les autorise pas.`);
-  if (!p.toFile && toFile > 0) reasons.push(`${toFile} ligne(s) réécriraient le fichier : la politique ne l’autorise pas.`);
+  if (!p.toProject && (toProject > 0 || creations > 0)) reasons.push(`${plural(toProject + creations, 'ligne modifierait', 'lignes modifieraient')} le projet : la politique ne l’autorise pas.`);
+  if (p.toProject && !p.createItems && creations > 0) reasons.push(`${plural(creations, 'création d’objet', 'créations d’objet')} : la politique ne ${creations > 1 ? 'les autorise' : 'l’autorise'} pas.`);
+  if (!p.toFile && toFile > 0) reasons.push(`${plural(toFile, 'ligne réécrirait', 'lignes réécriraient')} le fichier : la politique ne l’autorise pas.`);
   if (!reasons.length && a.nothingToDo) return { allowed: false, reasons: ['Rien à synchroniser.'] };
   return { allowed: reasons.length === 0, reasons };
 }
@@ -171,7 +172,7 @@ describe('politique et rapprochement sûr (CF-E1a)', () => {
   it('Pol : un rapprochement par référence choisi hors première synchronisation est sensible ; « à revoir » ne l’est pas', () => {
     const linked = row({ kind: 'matched', line: 3, decision: 'link', allowed: ['keep', 'link'], changes: [change('to_project')] });
     const v = policyVerdict(analysis({ rows: [linked] }), open, local);
-    expect(v).toEqual({ allowed: false, reasons: ['1 ligne(s) sans lien reliée(s) à un objet par leur référence : premier rapprochement, à confirmer.'] });
+    expect(v).toEqual({ allowed: false, reasons: ['1 ligne sans lien reliée à un objet par sa référence : premier rapprochement, à confirmer.'] });
     expect(sensitiveOperationsOf(analysis({ rows: [linked] }), local).map((x) => x.category)).toEqual(['first_synchronisation']);
     const kept = row({ kind: 'matched', line: 3, status: 'signal', decision: 'keep', allowed: ['keep', 'link'] });
     expect(policyVerdict(analysis({ rows: [kept, row({ changes: [change('to_project')] })] }), open, local)).toEqual({ allowed: true, reasons: [] });
@@ -179,13 +180,13 @@ describe('politique et rapprochement sûr (CF-E1a)', () => {
 
   it('Pol7 : filet de R3 d ; lignes signalées comptées sans être citées ; « Rien à synchroniser. » sans ligne signalée', () => {
     const chosen = policyVerdict(analysis({ rows: [create({ allowed: ['keep', 'create'] })] }), open, { ...local, writes: 1 });
-    expect(chosen).toEqual({ allowed: false, reasons: ['1 création(s) pour une référence inconnue ici, de la forme des références Project OS : à confirmer.'] });
+    expect(chosen).toEqual({ allowed: false, reasons: ['1 création pour une référence inconnue ici, de la forme des références Project OS : à confirmer.'] });
     const pending = policyVerdict(
       analysis({ nothingToDo: true, rows: [create({ status: 'signal', decision: 'keep', allowed: ['keep', 'create'] }), row({ id: 'item:b', kind: 'matched', line: 4, status: 'signal', decision: 'keep', allowed: ['keep', 'link'] })] }),
       open,
       { ...local, writes: 0 },
     );
-    expect(pending).toEqual({ allowed: false, reasons: ['Rien n’est écrit : 2 ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.'] });
+    expect(pending).toEqual({ allowed: false, reasons: ['Rien n’est écrit : 2 lignes signalées ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.'] });
     expect(pending.reasons.join(' ')).not.toMatch(/ligne \d/);
     expect(policyVerdict(analysis({ nothingToDo: true }), open, { ...local, writes: 0 })).toEqual({ allowed: false, reasons: ['Rien à synchroniser.'] });
     expect(policyVerdict(analysis({ rows: [create()] }), open, { ...local, writes: 1 })).toEqual({ allowed: true, reasons: [] });
@@ -194,7 +195,7 @@ describe('politique et rapprochement sûr (CF-E1a)', () => {
   it('Pol8 (R3 h) : une création à identifiant non vide remplacé est « à confirmer » ; une création à cellule vide est permise', () => {
     expect(policyVerdict(analysis({ rows: [create()] }), open, { ...local, replacingCreations: 1, writes: 1 })).toEqual({
       allowed: false,
-      reasons: ['1 création(s) avec un identifiant d’un autre outil ou d’une autre méthode, qui serait remplacé dans le fichier : à confirmer.'],
+      reasons: ['1 création avec un identifiant d’un autre outil ou d’une autre méthode, qui serait remplacé dans le fichier : à confirmer.'],
     });
     expect(policyVerdict(analysis({ rows: [create()] }), open, { ...local, replacingCreations: 0, writes: 1 })).toEqual({ allowed: true, reasons: [] });
     expect(policyVerdict(analysis({ rows: [create()] }), open, local)).toEqual({ allowed: true, reasons: [] });
@@ -204,7 +205,7 @@ describe('politique et rapprochement sûr (CF-E1a)', () => {
     const failed = row({ id: 'line:4', kind: 'new_in_file', line: 4, itemId: null, ref: null, status: 'error', errors: ['…'] });
     expect(policyVerdict(analysis({ rows: [failed] }), open, { ...local, writes: 0 })).toEqual({
       allowed: false,
-      reasons: ['Rien n’est écrit : 1 ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.'],
+      reasons: ['Rien n’est écrit : 1 ligne signalée ou en erreur attend votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.'],
     });
     expect(policyVerdict(analysis({ rows: [failed, row({ changes: [change('to_project')] })] }), open, { ...local, writes: 1 })).toEqual({ allowed: true, reasons: [] });
     for (const nothingToDo of [false, true]) {

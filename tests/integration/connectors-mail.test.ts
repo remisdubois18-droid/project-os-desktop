@@ -103,7 +103,7 @@ describe('messagerie IMAP/SMTP', () => {
     const t = await app.call('connectors.mailTest', { id: a.id });
     expect(t).toMatchObject({ ok: true, error: null });
     expect(t.steps.map((x) => x.label)).toEqual(['IMAP', 'SMTP']);
-    expect(t.steps[0]!.detail).toMatch(/lecture seule \(3 message\(s\)\)/);
+    expect(t.steps[0]!.detail).toMatch(/lecture seule \(3 messages\)/);
     expect(mail.imapLog.some((l) => /FETCH/i.test(l))).toBe(false);
     expect(mail.smtpLog.some((l) => /^(MAIL|RCPT|DATA)/i.test(l))).toBe(false);
     expect(mail.received).toHaveLength(0);

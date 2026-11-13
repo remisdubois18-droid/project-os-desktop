@@ -327,7 +327,7 @@ describe('R-3 : empreinte d’application d’une source', () => {
     rest().issues[0]!.labels = [`${'x'.repeat(9_999)}${'y'.repeat(3_000)}`];
     const b = await analyse(id);
     expect(b.file.sha256, 'même forme canonique').toBe(a.file.sha256);
-    expect(sourceWarnings(b), 'une coupure signalée').toEqual(['Source : 1 valeur(s) de plus de 10\u202f000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.']);
+    expect(sourceWarnings(b), 'une coupure signalée').toEqual(['Source : 1 valeur de plus de 10\u202f000 caractères coupée à la lecture ; une modification au-delà de cette longueur n’est pas vue.']);
     const done = await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint });
     expect(done.outcome).toBe('applied');
     expect((await items()).length).toBe(3);
@@ -473,7 +473,7 @@ describe('R-5 : bornes de la lecture', () => {
   });
 
   it('cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4)', async () => {
-    const cutWarning = (n: number) => `Source : ${n} valeur(s) de plus de 10\u202f000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.`;
+    const cutWarning = (n: number) => `Source : ${n > 1 ? `${n} valeurs de plus de` : `${n} valeur de plus de`} 10\u202f000 caractères ${n > 1 ? 'coupées' : 'coupée'} à la lecture ; une modification au-delà de cette longueur n’est pas vue.`;
     const sourceWarnings = (a: ConnectorAnalysis) => a.warnings.filter((w) => w.startsWith('Source : '));
     const cellOf = (r: Awaited<ReturnType<typeof readRest>>, id: string, col: number) => r.table.rows.find((x) => x.cells[0] === id)!.cells[col]!;
     // « Étiquettes » reliée à la description (champ long, sans borne de titre) ; « Adresse » non reliée. Deux tickets par page.
@@ -503,7 +503,7 @@ describe('R-5 : bornes de la lecture', () => {
     expect(sourceWarnings(a)).toEqual([cutWarning(2)]);
   });
 
-  it('coupure signalée aussi à une seconde synchronisation (relecture 4, M1, témoin T1) : synchronisation appliquée sans coupure, puis cellule reliée de 12 000 caractères → avertissement « 1 valeur(s) » à l’analyse suivante (`first` faux)', async () => {
+  it('coupure signalée aussi à une seconde synchronisation (relecture 4, M1, témoin T1) : synchronisation appliquée sans coupure, puis cellule reliée de 12 000 caractères → avertissement « 1 valeur » à l’analyse suivante (`first` faux)', async () => {
     const sourceWarnings = (a: ConnectorAnalysis) => a.warnings.filter((w) => w.startsWith('Source : '));
     rest().issues.push(...genericIssues(3));
     const id = await createSource({ fields: [...FIELDS, { target: 'field:description', column: 'Étiquettes' }] });
@@ -515,7 +515,7 @@ describe('R-5 : bornes de la lecture', () => {
     const b = await analyse(id);
     expect(b.first, 'seconde synchronisation').toBe(false);
     expect(b.problems).toEqual([]);
-    expect(sourceWarnings(b)).toEqual(['Source : 1 valeur(s) de plus de 10\u202f000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.']);
+    expect(sourceWarnings(b)).toEqual(['Source : 1 valeur de plus de 10\u202f000 caractères coupée à la lecture ; une modification au-delà de cette longueur n’est pas vue.']);
   });
 });
 

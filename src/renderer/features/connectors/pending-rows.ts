@@ -10,6 +10,7 @@
  * ligne retirée par le filtre n'est ni citée ni comptée.
  */
 import type { ConnectorSyncRow } from '../../../core/contracts/api/connectors';
+import { plural } from '../../components/text';
 
 /** Lignes citées au plus ; au-delà, le message dit combien d'autres attendent. */
 export const PENDING_ROWS_CITED = 10;
@@ -41,7 +42,7 @@ export function pendingRows(rows: readonly Pick<ConnectorSyncRow, 'status' | 'li
 
 /** « ligne 3, ligne 4 » ; au-delà de dix : « ligne 3, …, ligne 12 et 2 autre(s) ». */
 function citation(p: PendingRows): string {
-  return p.more > 0 ? `${p.cited.join(', ')} et ${p.more} autre(s)` : p.cited.join(', ');
+  return p.more > 0 ? `${p.cited.join(', ')} et ${plural(p.more, 'autre', 'autres')}` : p.cited.join(', ');
 }
 
 /**
@@ -49,7 +50,8 @@ function citation(p: PendingRows): string {
  * (une ligne en erreur rend `nothingToDo` faux à la tête ; la variante reste vraie si la condition change).
  */
 function what(p: PendingRows): string {
-  return p.errors > 0 ? 'signalée(s) ou en erreur' : 'signalée(s)';
+  const signalled = p.count > 1 ? 'signalées' : 'signalée';
+  return p.errors > 0 ? `${signalled} ou en erreur` : signalled;
 }
 
 /** Message affiché quand l'analyse n'a rien à écrire (`analysis.nothingToDo`). */
@@ -62,7 +64,7 @@ export const NOTHING_TO_SYNC = 'Rien à synchroniser : Project OS et le fichier 
 export function nothingToDoMessage(rows: readonly Pick<ConnectorSyncRow, 'status' | 'line' | 'ref' | 'title'>[]): string {
   const p = pendingRows(rows);
   if (p.count === 0) return NOTHING_TO_SYNC;
-  return `Rien à écrire. ${p.count} ligne(s) ${what(p)} ci-dessous (${citation(p)}) attendent votre choix ou une correction du fichier.`;
+  return `Rien à écrire. ${plural(p.count, 'ligne', 'lignes')} ${what(p)} ci-dessous (${citation(p)}) ${p.count > 1 ? 'attendent' : 'attend'} votre choix ou une correction du fichier.`;
 }
 
 /**
@@ -72,5 +74,5 @@ export function nothingToDoMessage(rows: readonly Pick<ConnectorSyncRow, 'status
 export function policyPendingMessage(rows: readonly Pick<ConnectorSyncRow, 'status' | 'line' | 'ref' | 'title'>[]): string | null {
   const p = pendingRows(rows);
   if (p.count === 0) return null;
-  return `${p.count} ligne(s) signalée(s) ou en erreur n’ont pas été traitées (${citation(p)}) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier.`;
+  return `${plural(p.count, 'ligne signalée ou en erreur n’a pas été traitée', 'lignes signalées ou en erreur n’ont pas été traitées')} (${citation(p)}) : utilisez « Analyser la synchronisation » pour choisir ou corriger le fichier.`;
 }

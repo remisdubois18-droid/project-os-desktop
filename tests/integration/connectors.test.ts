@@ -157,7 +157,7 @@ describe('tableur d’échange', () => {
     ]);
     expect(await app.call('items.list', { projectId })).toEqual(before.items);
     const events = await app.call('history.list', { projectId, limit: 5 });
-    expect(events[0]).toMatchObject({ entityKind: 'connector_sync', correlationId: sync.id, data: { summary: expect.stringContaining('0 ligne(s) reportée(s) dans le projet, 2 dans le fichier') } });
+    expect(events[0]).toMatchObject({ entityKind: 'connector_sync', correlationId: sync.id, data: { summary: expect.stringContaining('0 ligne reportée dans le projet, 2 dans le fichier') } });
     expect(await app.call('connectors.get', { id: c.id })).toMatchObject({ linked: 2, lastSync: { id: sync.id, outcome: 'applied' }, lastAppliedAt: sync.at });
     const again = await analyse(c.id);
     expect(again).toMatchObject({ first: false, nothingToDo: true, counts: { unchanged: 2 } });
@@ -292,7 +292,7 @@ describe('tableur d’échange', () => {
     const [r1, r2] = a.rows;
     expect(r1).toMatchObject({ status: 'error' });
     expect(r1!.errors.join(' ')).toMatch(/chéance/);
-    expect(r2!.errors).toEqual([expect.stringContaining('cette date n’existe pas'), expect.stringContaining('Statut inconnu')]);
+    expect(r2!.errors).toEqual([expect.stringContaining('cette date n’existe pas'), expect.stringContaining('Statut : valeur inconnue')]);
     const fileBefore = readFileSync(file, 'utf8');
     await apply(c.id, a);
     expect((await app.call('items.get', { id: a1.id })).fields.echeance).toBeUndefined();

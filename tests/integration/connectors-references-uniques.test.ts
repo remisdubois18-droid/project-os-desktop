@@ -265,7 +265,7 @@ describe('X7m : deux espaces, méthodes différentes', () => {
       const run = await w2.call('connectors.run', { id: c2.id });
       expect(run.applied).toBe(false);
       expect(run.sync).toBeNull();
-      expect(run.reasons.join(' ')).toMatch(/création\(s\) avec un identifiant d’un autre outil ou d’une autre méthode, qui serait remplacé dans le fichier : à confirmer\./);
+      expect(run.reasons.join(' ')).toMatch(/créations? avec un identifiant d’un autre outil ou d’une autre méthode, qui (serait|seraient) remplacés? dans le fichier : à confirmer\./);
       const foreign = run.analysis.rows.filter((r) => r.kind === 'new_in_file' && r.line !== null && r.line !== 3);
       expect(foreign.length).toBeGreaterThan(0);
       expect(readFileSync(file).equals(fileBefore)).toBe(true);

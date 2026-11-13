@@ -12,6 +12,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { TeamNotice } from './TeamNotice';
+import { plural } from '../../components/text';
 
 type Security = 'tls' | 'starttls' | 'none';
 
@@ -254,7 +255,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
               {preview && (
                 <div aria-label="Message exact" className="connectors-mail-preview">
                   <p className="small">
-                    Destination : {preview.destination} — {preview.to.length} destinataire(s) — {preview.size} octets
+                    Destination : {preview.destination} — {plural(preview.to.length, 'destinataire', 'destinataires')} — {preview.size} octets
                   </p>
                   <pre className="small">{preview.message}</pre>
                   <label className="connectors-check">
