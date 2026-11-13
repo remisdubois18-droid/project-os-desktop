@@ -128,11 +128,15 @@ describe('EC-59 : journal exporté en CSV avec les libellés de l’écran', () 
     const action = header!.indexOf('Action');
     const genre = header!.indexOf('Genre');
     const rowOf = (g: string, a: string) => rows.find((row) => row[genre] === g && row[header!.indexOf('Code de l’action')] === a);
-    // Le genre affiché est la clé technique (ENTITY_KIND_LABELS ne couvre pas ces genres) ; la colonne Action,
-    // elle, porte le libellé du genre — jamais le libellé générique du même code.
-    expect(rowOf('recording_share', 'published')![action]).toBe('Transcription partagée');
-    expect(rowOf('recording_share_grant', 'accepted')![action]).toBe('Demande de partage acceptée');
-    expect(rowOf('recording_share_authorization', 'set')![action]).toBe('Autorisation de partage réglée');
+    // W4-1 : la colonne Genre porte le libellé français du genre (plus la clé technique) ; la colonne Action, le libellé
+    // du genre — jamais le libellé générique du même code.
+    expect(rowOf('Partage de transcription', 'published')).toBeDefined();
+    expect(rowOf('Demande de partage', 'accepted')).toBeDefined();
+    expect(rowOf('Autorisation de partage', 'set')).toBeDefined();
+    expect(rows.map((row) => row[genre])).not.toContain('recording_share');
+    expect(rowOf('Partage de transcription', 'published')![action]).toBe('Transcription partagée');
+    expect(rowOf('Demande de partage', 'accepted')![action]).toBe('Demande de partage acceptée');
+    expect(rowOf('Autorisation de partage', 'set')![action]).toBe('Autorisation de partage réglée');
     const labels = rows.map((row) => row[action]);
     expect(labels).not.toContain('Publication');
     expect(labels).not.toContain('Proposition acceptée');
