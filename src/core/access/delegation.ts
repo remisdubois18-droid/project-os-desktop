@@ -10,6 +10,7 @@ import type { CapabilityRule } from './catalog';
 import { intersectScope, scopeText, selectorCovers, selectorText, type AccessState, type EffectiveScope, type ProjectNames } from './decision';
 import { MANAGER_READ_PERMISSIONS } from './sharing';
 import type { TargetLookup } from './targets';
+import { plural } from '../domain/text';
 
 /** Permission telle qu'elle s'appliquerait (portée effective, après l'éventuelle attribution). */
 export interface GrantedPermission {
@@ -105,7 +106,7 @@ export function canDelegate(
   const missing = covered.filter((r) => !holdsCapability(held, r, wanted.scope, wanted.rule, lookup));
   if (missing.length === 0) return { ok: true, message: '' };
   const sample = missing.slice(0, 3).map((r) => `« ${r.label} » (${r.method})`).join(', ');
-  return { ok: false, message: `vous ne détenez pas vous-même ${what} (manque notamment : ${sample}${missing.length > 3 ? `, et ${missing.length - 3} autre(s)` : ''})` };
+  return { ok: false, message: `vous ne détenez pas vous-même ${what} (manque notamment : ${sample}${missing.length > 3 ? `, et ${plural(missing.length - 3, 'autre', 'autres')}` : ''})` };
 }
 
 /** Permission d'un rôle telle qu'elle s'applique dans une attribution (`null` : sans effet à cette portée). */
