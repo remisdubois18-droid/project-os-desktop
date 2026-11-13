@@ -39,7 +39,7 @@ export function classifyCollision(file: { key: string; name: string; version: st
       return {
         install: 'conflict',
         collision: 'none',
-        message: `Un brouillon ${key} ${version} existe dans cet espace : il n’est pas remplacé. Importez sous une autre clé, ou archivez ou renumérotez le brouillon.`,
+        message: `Un brouillon ${key} ${version} existe dans cet espace : il n’est pas remplacé. Importez sous un autre nom court, ou archivez ou renumérotez le brouillon.`,
       };
     }
     if (same.checksum === file.checksum) {
@@ -50,13 +50,13 @@ export function classifyCollision(file: { key: string; name: string; version: st
       return {
         install: 'conflict',
         collision: 'other_key',
-        message: `La version ${version} de « ${key} » existe déjà dans cet espace avec un contenu différent et la même origine : elle ne sera jamais remplacée, et ce fichier ne peut pas être importé sous une autre clé.`,
+        message: `La version ${version} de « ${key} » existe déjà dans cet espace avec un contenu différent et la même origine : elle ne sera jamais remplacée, et ce fichier ne peut pas être importé sous un autre nom court.`,
       };
     }
     return {
       install: 'conflict',
       collision: 'none',
-      message: `La version ${version} de « ${key} » existe déjà dans cet espace avec un contenu différent : elle ne sera jamais remplacée. Importez sous une autre clé.`,
+      message: `La version ${version} de « ${key} » existe déjà dans cet espace avec un contenu différent : elle ne sera jamais remplacée. Importez sous un autre nom court.`,
     };
   }
   if (facts.sameKey.length === 0) {
@@ -64,7 +64,7 @@ export function classifyCollision(file: { key: string; name: string; version: st
       return {
         install: 'conflict',
         collision: 'other_key',
-        message: `Cette méthode est déjà dans cet espace, sous la clé « ${facts.otherKeyOfUid} » : elle ne peut pas être importée sous une autre clé.`,
+        message: `Cette méthode est déjà dans cet espace, sous le nom court « ${facts.otherKeyOfUid} » : elle ne peut pas être importée sous un autre nom court.`,
       };
     }
     return { install: 'absent', collision: 'none', message: added };
@@ -80,7 +80,7 @@ export function classifyCollision(file: { key: string; name: string; version: st
     return {
       install: 'conflict',
       collision: 'other_method',
-      message: 'Une autre méthode utilise déjà cette clé dans cet espace : elle n’a pas la même origine que ce fichier. Importez le fichier sous une autre clé : la méthode existante ne change pas.',
+      message: 'Une autre méthode utilise déjà ce nom court dans cet espace : elle n’a pas la même origine que ce fichier. Importez le fichier sous un autre nom court : la méthode existante ne change pas.',
     };
   }
   return { install: 'absent', collision: 'unknown', message: added };

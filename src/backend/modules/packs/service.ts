@@ -144,7 +144,7 @@ export class PacksService {
       const existing = this.row(p.key, p.version);
       if (existing) {
         if (existing.checksum === p.checksum) return;
-        throw new PosError('CONFLICT', `La version ${p.version} du pack « ${p.key} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou une autre clé.`);
+        throw new PosError('CONFLICT', `La version ${p.version} du pack « ${p.key} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou un autre nom court.`);
       }
       this.s.db.run(
         `INSERT INTO packs_versions (pack_key, version, name, description, author, created_at, software, checksum, content, origin, added_at, added_by, source)
@@ -275,7 +275,7 @@ export class PacksService {
     if (existing.checksum === pack.checksum) return { state: 'identical', message: 'Cette version est déjà dans la bibliothèque à l’identique : l’import ne changera rien.' };
     return {
       state: 'conflict',
-      message: `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle ne sera jamais remplacée. Importez une copie sous une autre clé.`,
+      message: `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle ne sera jamais remplacée. Importez une copie sous un autre nom court.`,
     };
   }
 
@@ -328,7 +328,7 @@ export class PacksService {
         'CONFLICT',
         p.via
           ? `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : l’extension « ${p.via.extensionId} » ne la remplace pas.`
-          : `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle n’est pas remplacée. Importez une copie sous une autre clé.`,
+          : `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle n’est pas remplacée. Importez une copie sous un autre nom court.`,
       );
     }
     const copyNote = pack.key !== read.key ? ` (copie de « ${read.key} »)` : '';

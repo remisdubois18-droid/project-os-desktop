@@ -61,7 +61,7 @@ describe('stu-C1 : contrat des éléments de départ', () => {
     expect(messages('bloc')).toBe('Valeur attendue : un objet.');
     expect(messages(null)).toBe('Valeur attendue : un objet.');
     expect(messages({ items: [] })).toBe('Au moins un élément de départ.');
-    expect(messages({ items: [{ key: 'x', typeKey: 'action', title: 'X', fields: { 'a.b': 1 } }] })).toContain('Clé invalide');
+    expect(messages({ items: [{ key: 'x', typeKey: 'action', title: 'X', fields: { 'a.b': 1 } }] })).toContain('Nom court invalide');
   });
 
   it('lecture ouverte, élément par élément : propriété future conservée ; un élément illisible n’emporte pas les autres', () => {
@@ -73,7 +73,7 @@ describe('stu-C1 : contrat des éléments de départ', () => {
   });
 
   it('clés et éléments en double ; cohérence avec la méthode : type, phase, type de réunion', () => {
-    expect(messages({ items: [ok.items[1], { ...ok.items[1], title: 'Autre' }] })).toContain('Clé d’élément de départ en double : parties_prenantes');
+    expect(messages({ items: [ok.items[1], { ...ok.items[1], title: 'Autre' }] })).toContain('Nom court d’élément de départ en double : parties_prenantes');
     expect(messages({ items: [ok.items[1], { ...ok.items[1], key: 'autre', title: ' recenser les parties prenantes ' }] })).toContain('Élément de départ en double');
     expect(one({ typeKey: 'inconnu' })).toBe('L’élément de départ « X » cite un type inconnu : inconnu.');
     expect(one({ typeKey: 'action', phase: 'nulle_part' })).toContain('étape inconnue');
