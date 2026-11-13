@@ -146,7 +146,7 @@ describe('constat 1 : changement du lien du poste au point et cycle de synchroni
     expect((await s.a.call('sync.node')).node).toBe(nodeBefore);
     // Garde levée à la fin du cycle : la sortie passe, son bilan est exact (aucune opération non envoyée).
     const left = await s.a.call('sync.leave', { confirm: true });
-    expect(left.message).toMatch(/^Ce poste a quitté l’équipe : nœud détaché au point ; 0 opération(?:s|\(s\))? non envoyée(?:s|\(s\))? gardée(?:s|\(s\))? ici/);
+    expect(left.message).toMatch(/^Ce poste a quitté l’équipe : nœud détaché au point ; 0 opération non envoyée gardée ici/);
   }, 60_000);
 
   it('cycle demandé pendant la sortie (nœud déjà détaché au point, réponse pas encore reçue) : refusé ; les opérations restent gardées ici, aucune n’est refusée au point', async () => {
@@ -236,7 +236,7 @@ describe('constat 2 : échéance de la phase d’envoi armée à la première re
     };
     const calls = recordPushes(s.authority);
     const run = await s.a.call('sync.syncNow');
-    expect(run).toMatchObject({ ok: false, message: expect.stringMatching(/^Envoi interrompu après 2 requête(?:s|\(s\))? au point \(0 min dépassées\) : à reprendre/) });
+    expect(run).toMatchObject({ ok: false, message: expect.stringMatching(/^Envoi interrompu après 2 requêtes au point \(0 min dépassées\) : à reprendre/) });
     expect(calls.map((c) => c.length)).toEqual([2, 2]);
     expect(count(s.a, `SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'applied'`)).toBe(4);
     expect(count(s.a, `SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)).toBe(2);

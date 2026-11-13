@@ -25,7 +25,7 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-const INTROUVABLES = /fichier(?:s|\(s\))? joint(?:s|\(s\))? introuvable(?:s|\(s\))? au point et sur ce poste : écriture(?:s|\(s\))? synchronisée(?:s|\(s\))? sans le fichier/;
+const INTROUVABLES = /1 fichier joint introuvable au point et sur ce poste : écriture synchronisée sans le fichier/;
 const EN_ATTENTE_FICHIER = /en attente de leur fichier/;
 
 let env: TestEnv;
@@ -133,7 +133,7 @@ describe('L4.7b — canal des fichiers gérés sans blocage définitif (REP-2026
     expect((await authority!.content(auth(camille.id, 'Camille'), 'HEAD', sha, alpha.id, null)).status).toBe(200);
   });
 
-  it('T2 (D2) : contenu balayé au point avant le tirage d’un lecteur en retard — rejeu tolérant, bilan « introuvable(s) »', async () => {
+  it('T2 (D2) : contenu balayé au point avant le tirage d’un lecteur en retard — rejeu tolérant, bilan « fichier joint introuvable »', async () => {
     // Horloge pilotée : délai de grâce d'une heure — marqué à `now`, retiré à `now + 1 h` (lot L8).
     let now = Date.parse('2026-10-09T12:00:00Z');
     const { root, a, alpha, camille, auth, b } = await chain({ now: () => now, graceMs: 3_600_000 });
@@ -165,7 +165,7 @@ describe('L4.7b — canal des fichiers gérés sans blocage définitif (REP-2026
     expect(syncB.message).toMatch(INTROUVABLES);
   });
 
-  it('T3 (D3) : contenu absent du magasin local et du point — l’envoi n’attend pas, bilan « introuvable(s) »', async () => {
+  it('T3 (D3) : contenu absent du magasin local et du point — l’envoi n’attend pas, bilan « fichier joint introuvable »', async () => {
     const { root, a, wsA, alpha, p, b } = await chain();
     const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-12' });
     await a.call('sync.syncNow');

@@ -226,7 +226,8 @@ describe('T1c — dossier de récupération : contenus, écritures sans fichier,
     // (12) Bilan juste : le nombre dit est celui des entrées versées par ce réalignement.
     const rows = rowsOf(s.b);
     expect(res.recovered).toBe(rows.length);
-    expect(res.message).toMatch(new RegExp(`${rows.length} éléments? de votre travail non retenus?, gardés? dans le dossier de récupération`));
+    expect(rows.length).toBeGreaterThan(1);
+    expect(res.message).toMatch(new RegExp(`${rows.length} éléments de votre travail non retenus, gardés dans le dossier de récupération`));
     expect(trace).toMatchObject({ recovered: rows.length });
 
     // Écriture sans fichier du même projet perdu : entrée `operation` lisible, la valeur saisie gardée.

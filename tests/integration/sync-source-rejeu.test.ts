@@ -133,7 +133,7 @@ describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit
     await w.a.call('sync.syncNow');
     const run = await w.b.call('sync.syncNow');
     expect(run).toMatchObject({ ok: true, received: 0, receivedFailed: 1, sent: 0 });
-    expect(run.message).toMatch(/1 reçue(?:s|\(s\))? non appliquée(?:s|\(s\))? ici/);
+    expect(run.message).toMatch(/1 reçue non appliquée ici/);
     // Le point l'a acceptée ; la ligne manque sur B : présentée au journal du poste, avec le motif.
     expect(w.p.requireSession().db.get<{ title: string }>('SELECT title FROM items WHERE id = ?', item.id)).toEqual({ title: 'À refuser sur B' });
     expect(w.b.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', item.id)).toBeUndefined();

@@ -495,7 +495,7 @@ describe('K-14, poste : dépôt des contenus publiés (partage actif seulement, 
     await w.a.call('items.create', { projectId: w.alpha, typeKey: 'action', title: 'Après la publication' });
     const run = await w.a.call('sync.syncNow');
     expect(run).toMatchObject({ ok: true, sent: 2 });
-    expect(run.message).toMatch(/1 dépôt(?:s|\(s\))? de contenu partagé refusé(?:s|\(s\))? : motif au journal/);
+    expect(run.message).toMatch(/1 dépôt de contenu partagé refusé : motif au journal/);
     expect(w.a.requireSession().db.get<{ state: string; error: string }>('SELECT state, error FROM sync_content_deposits')).toEqual({ state: 'refused', error: expect.stringMatching(/absent ou altéré/) });
 
     // Projet créé hors ligne puis publication dans ce projet : un seul cycle, création envoyée puis dépôt et publication.
@@ -525,7 +525,7 @@ describe('K-14, poste : réception et état des copies (`receiveContents`)', () 
     const c = await joinAs(w, 'C', w.tokens.zoe, (await w.a.call('access.accounts')).find((x) => x.name === 'Zoé')!.id);
     const s1 = await w.publish(KEY, TEXT.length);
     // Réception dans le cycle (K-20, option (a)) : la copie du lecteur arrive avec la synchronisation.
-    expect((await b.call('sync.syncNow')).message).toMatch(/1 contenu(?:s|\(s\))? partagé(?:s|\(s\))? reçu(?:s|\(s\))?/);
+    expect((await b.call('sync.syncNow')).message).toMatch(/1 contenu partagé reçu(?![\wà-ÿ(])/);
     await c.call('sync.syncNow');
     expect(await svcOf(b).receiveContents()).toMatchObject({ received: 0, tokenRefused: false });
     expect(copies(b)).toEqual([{ share_id: s1, account_id: w.lou.id, state: 'held', notice: null, content: expect.anything() }]);
@@ -542,7 +542,7 @@ describe('K-14, poste : réception et état des copies (`receiveContents`)', () 
     expect(copies(b)).toEqual([expect.objectContaining({ state: 'stopped', notice: NOTICES.stopped, content: expect.anything() })]);
     // Purge : copie supprimée dans le cycle.
     await w.act('recordingShares.purge', { shareId: s1 });
-    expect((await b.call('sync.syncNow')).message).toMatch(/1 copie(?:s|\(s\))? retirée(?:s|\(s\))?/);
+    expect((await b.call('sync.syncNow')).message).toMatch(/1 copie retirée(?![\wà-ÿ(])/);
     expect(copies(b)).toEqual([]);
   });
 
@@ -618,7 +618,7 @@ describe('K-14, poste : réception et état des copies (`receiveContents`)', () 
     // Sortie décidée par un compte qui en a le droit (administratrice choisie sur ce poste).
     await b.call('access.selectAccount', { accountId: w.camille.id });
     const r = await b.call('sync.leave', { confirm: true });
-    expect(r.message).toMatch(/1 copie(?:s|\(s\))? de contenus partagés reçue(?:s|\(s\))? retirée(?:s|\(s\))? de ce poste/);
+    expect(r.message).toMatch(/1 copie de contenus partagés reçue retirée de ce poste/);
     expect(copies(b)).toEqual([]);
     expect(JSON.stringify(b.requireSession().db.all('SELECT * FROM partages_contents'))).not.toContain('Contenu partagé');
   });
@@ -635,7 +635,7 @@ describe('K-14, poste : exécuteur de la file des modules', () => {
     add('e2', 'recordingShares.purge', w.lou.id); // autre compte
     add('e3', 'recordingShares.purge', w.camille.id);
     const run = await w.a.call('sync.syncNow');
-    expect(run.message).toMatch(/1 élément(?:s|\(s\))? de file exécuté(?:s|\(s\))?/);
+    expect(run.message).toMatch(/1 élément de file exécuté(?![\wà-ÿ(])/);
     const attempts = Object.fromEntries(db.all<{ element_id: string; outcome: string; error: string | null }>('SELECT element_id, outcome, error FROM sync_outbox_attempts').map((r) => [r.element_id, [r.outcome, r.error]]));
     expect(attempts.e1).toEqual(['kept', expect.stringMatching(/non admise/)]);
     expect(attempts.e2).toEqual(['kept', expect.stringMatching(/autre compte/)]);
@@ -867,7 +867,7 @@ describe('MC37 : dépôt', () => {
     await w.a.call('sync.syncNow');
     const run = await c.call('sync.syncNow');
     expect(run).toMatchObject({ ok: true, sent: 1, refused: 1 });
-    expect(run.message).toMatch(/1 dépôt(?:s|\(s\))? de contenu partagé refusé(?:s|\(s\))?/);
+    expect(run.message).toMatch(/1 dépôt de contenu partagé refusé(?![\wà-ÿ(])/);
     const journal = await c.call('sync.journal');
     expect(journal.contents!.deposits).toEqual([expect.objectContaining({ state: 'refused', error: expect.stringMatching(/n’écrit pas dans ce projet/) })]);
     expect(w.stored()).toEqual([]);
@@ -942,7 +942,7 @@ describe('MC37 : état des copies', () => {
     expect(copies(b)).toHaveLength(1);
     await b.call('sync.setToken', { token: w.tokens.zoe });
     await w.act('recordingShares.purge', { shareId: s1 });
-    expect((await b.call('sync.syncNow')).message).toMatch(/1 copie(?:s|\(s\))? retirée(?:s|\(s\))?/);
+    expect((await b.call('sync.syncNow')).message).toMatch(/1 copie retirée(?![\wà-ÿ(])/);
     expect(await b.call('sync.node')).toMatchObject({ tokenAccountId: null });
     expect(copies(b)).toEqual([]);
   });
@@ -996,7 +996,7 @@ describe('MC38-K37-5 : jeton refusé dans le cycle réel', () => {
     w.faults.splice(w.faults.indexOf(outage), 1);
     await w.a.call('sync.revokeAccountToken', { accountId: w.lou.id, bootstrapToken: BOOT });
     const run = await b.call('sync.syncNow');
-    expect(run).toMatchObject({ ok: false, message: expect.stringMatching(/1 copie(?:s|\(s\))? de contenus partagés masquée(?:s|\(s\))?/) });
+    expect(run).toMatchObject({ ok: false, message: expect.stringMatching(/1 copie de contenus partagés masquée(?![\wà-ÿ(])/) });
     expect(copies(b)).toEqual([expect.objectContaining({ state: 'masked', notice: NOTICES.masked, content: expect.anything() })]);
     const fresh = (await w.a.call('sync.issueAccountToken', { accountId: w.lou.id, bootstrapToken: BOOT })).token;
     await b.call('sync.setToken', { token: fresh });

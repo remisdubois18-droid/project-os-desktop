@@ -1197,7 +1197,9 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
   };
   const cardRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on, paused FROM automation_card_repeats');
   const dueRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, target_card FROM automation_due_repeats');
-  const REALIGN_SAID = /changements? de la façon de compter refusés? par le point : la copie reprend l’état du point/;
+  // Un seul changement refusé dans chaque scénario : forme exacte au singulier. Les `not.toMatch` gardent les deux nombres.
+  const REALIGN_SAID = /1 changement de la façon de compter refusé par le point : la copie reprend l’état du point/;
+  const REALIGN_SAID_ANY = /changements? de la façon de compter refusés? par le point : la copie reprend l’état du point/;
 
   async function pair(day: string) {
     const clk = { t: at(day) };
@@ -1422,7 +1424,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     }
     expect(run.realigned).toBe(false);
     expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
-    expect(run.message).not.toMatch(REALIGN_SAID);
+    expect(run.message).not.toMatch(REALIGN_SAID_ANY);
     expect(run.message).not.toContain('la copie reprend l’état du point');
     expect(run.message).not.toContain('portée de la copie différente');
     expect(run.message).toContain('1 changement de la façon de compter refusé par le point : ce poste garde encore le changement refusé');
@@ -1472,7 +1474,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     expect(run.ok, JSON.stringify(run)).toBe(true);
     expect(refusedHere(x.w.n).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
     expect(text(x.w.n)).toContain(IMPLICIT_CARD.slice(0, 60));
-    expect(run.message).not.toMatch(REALIGN_SAID);
+    expect(run.message).not.toMatch(REALIGN_SAID_ANY);
     expect(realignEvents(x.w.n)).toEqual([]);
     expect(x.w.n.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key = 'realign_requested'`)).toBeUndefined();
   }, 400_000);
@@ -1490,7 +1492,7 @@ describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de comp
     const run = await x.w.n.call('sync.syncNow');
     expect(run.ok, JSON.stringify(run)).toBe(true);
     expect(text(x.w.n)).toContain('FORBIDDEN');
-    expect(run.message).not.toMatch(REALIGN_SAID);
+    expect(run.message).not.toMatch(REALIGN_SAID_ANY);
     expect(realignEvents(x.w.n)).toEqual([]);
   }, 400_000);
 });
