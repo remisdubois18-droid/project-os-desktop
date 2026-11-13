@@ -47,3 +47,15 @@ describe('AUD-7 : pas de « (s) » à l’écran', () => {
     expect(WORD_S.test('`${fmt(s)} s`')).toBe(false);
   });
 });
+
+describe('AUD-7 : note « Limites » de la page Synchronisation, vraie', () => {
+  const page = readFileSync(join(ROOT, 'src/renderer/features/sync/SyncPage.tsx'), 'utf8');
+  it('ne dit plus que les réunions ne sont pas synchronisées ni que seuls le noyau et les droits le sont', () => {
+    expect(page).not.toMatch(/réunions elles-mêmes ne sont pas/);
+    expect(page).not.toMatch(/seuls le noyau et les comptes et droits/);
+  });
+  it('dit ce qui est synchronisé et ce qui reste propre au poste', () => {
+    expect(page).toMatch(/réunions, documents et pièces jointes/);
+    expect(page).toMatch(/l’audio[^;]*restent sur le poste qui a enregistré tant qu’ils ne sont pas partagés/);
+  });
+});
