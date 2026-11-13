@@ -1,0 +1,119 @@
+/**
+ * W3-4 (vague 3 de l’audit avant diffusion, D-220), moment C — coffre verrouillé puis déverrouillé, sauvegarde programmée, relance.
+ * Poste sans trousseau système (`PROJECT_OS_NO_KEYRING`, aiguillage de développement : le coffre applicatif est créé par l’écran).
+ *  1. coffre créé, sauvegarde programmée réglée, « Sauvegarder maintenant » : un fichier chiffré dans le dossier ;
+ *  2. coffre verrouillé par l’écran : la programmation dit vrai (rubrique « Coffre des secrets » nommée comme dans le menu),
+ *     « Sauvegarder maintenant » est inactif, les copies déjà écrites ne sont pas déclarées « illisibles », une sauvegarde
+ *     manuelle (mot de passe propre) reste possible ;
+ *  3. l’application est relancée coffre verrouillé : la bannière le dit encore ; faux mot de passe refusé, Échap rend le focus,
+ *     bon mot de passe : la bannière disparaît, « Sauvegarder maintenant » reprend et écrit un second fichier.
+ * Dit : ni Windows (clé USB, trousseau, antivirus), ni personne devant l’écran ; le minuteur de 5 minutes est éprouvé en
+ * intégration (horloge injectée), le passage est ici forcé par « Sauvegarder maintenant ».
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, sandbox } from './app';
+import { controlerEcran } from './helpers/w3-4-controles';
+
+const PW = 'mot-de-passe-coffre-w34';
+const PWP = 'mot-de-passe-programme-w34';
+const PWM = 'mot-de-passe-manuel-w34';
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const copiesProgrammees = (dossier: string) => readdirSync(dossier).filter((n) => n.endsWith('(programmée).posbackup'));
+
+test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, reprise au déverrouillage, relance au milieu', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const cle = join(s.root, 'cle-usb');
+  const manuelles = join(s.root, 'manuelles');
+  mkdirSync(cle, { recursive: true });
+  mkdirSync(manuelles, { recursive: true });
+
+  // ---------------------------------------------------------------- 1. Coffre, programmation, premier fichier
+  let { app, page } = await launch(s, { noKeyring: true });
+  await page.getByLabel('Nom de l’espace').fill('Espace C');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace C'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace C');
+  await page.locator('.vault-banner').getByRole('button', { name: 'Coffre des secrets…' }).click();
+  const coffre = page.getByRole('dialog');
+  await coffre.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
+  await coffre.getByRole('button', { name: 'Créer le coffre' }).click();
+  await expect(coffre).toContainText('Coffre applicatif — déverrouillé');
+  await coffre.getByRole('button', { name: 'Fermer le panneau' }).click();
+  await expect(page.locator('.vault-banner')).toHaveCount(0);
+
+  await nav(page, 'Sauvegarde et restauration');
+  const carte = page.getByTestId('backup-schedule');
+  await carte.getByLabel('Dossier des sauvegardes').fill(cle);
+  await carte.getByLabel('Mot de passe de la programmation', { exact: true }).fill(PWP);
+  await carte.getByLabel('Confirmer le mot de passe de la programmation').fill(PWP);
+  await carte.getByRole('button', { name: 'Enregistrer la programmation' }).click();
+  await expect(carte.getByTestId('backup-schedule-state')).toContainText('chaque vendredi à 12:00');
+  await carte.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
+  await expect(carte.getByTestId('backup-schedule-last')).toContainText('(programmée).posbackup');
+  expect(copiesProgrammees(cle)).toHaveLength(1);
+  await controlerEcran(page, 'programmation réglée');
+
+  // ---------------------------------------------------------------- 2. Coffre verrouillé par l’écran
+  await nav(page, 'Coffre des secrets');
+  await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
+  await expect(page.locator('.vault-banner')).toContainText('Coffre applicatif verrouillé');
+  await nav(page, 'Sauvegarde et restauration');
+  const verrouille = page.getByTestId('backup-schedule');
+  await expect(verrouille).toContainText('Le coffre du poste est verrouillé : déverrouillez-le (« Coffre des secrets »).');
+  await expect(verrouille).toContainText('Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.');
+  await expect(verrouille.getByRole('button', { name: 'Sauvegarder maintenant' })).toBeDisabled();
+  // La rubrique citée existe bien dans le menu, sous ce nom.
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Coffre des secrets', exact: true })).toBeVisible();
+  // Les copies déjà écrites ne sont pas dites illisibles parce que le coffre est verrouillé.
+  // Seules les phrases d’avertissement sur le mot de passe (« sans ce mot de passe … illisible ») disent « illisible ».
+  const texte = await page.evaluate<string>('document.body.innerText');
+  for (const ligne of texte.split('\n').filter((l) => /illisible/i.test(l))) expect(ligne).toMatch(/sans ce mot de passe/i);
+  await expect(verrouille.getByTestId('backup-schedule-last')).toContainText('(programmée).posbackup');
+  await controlerEcran(page, 'programmation, coffre verrouillé');
+  // Une sauvegarde manuelle (mot de passe propre) reste possible coffre verrouillé.
+  const manuelle = join(manuelles, 'Espace C.posbackup');
+  await app.evaluate(({ dialog }, f) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: f });
+  }, manuelle);
+  const carteManuelle = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  await carteManuelle.getByLabel('Mot de passe de la sauvegarde').fill(PWM);
+  await carteManuelle.getByLabel('Confirmation').fill(PWM);
+  await carteManuelle.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
+  await expect(page.getByRole('heading', { name: 'Sauvegarde créée et vérifiée' })).toBeVisible();
+  expect(readdirSync(manuelles)).toEqual(['Espace C.posbackup']);
+  await app.close();
+
+  // ---------------------------------------------------------------- 3. Relance coffre verrouillé, puis déverrouillage
+  ({ app, page } = await launch(s, { noKeyring: true }));
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace C');
+  const bandeau = page.locator('.vault-banner');
+  await expect(bandeau).toContainText('Coffre applicatif verrouillé');
+  await bandeau.getByRole('button', { name: 'Déverrouiller…' }).click();
+  const dlg = page.getByRole('dialog');
+  await controlerEcran(page, 'déverrouillage du coffre');
+  // Échap ferme la fenêtre et rend le focus ; on la rouvre.
+  await page.keyboard.press('Escape');
+  await expect(dlg).toBeHidden();
+  await expect(bandeau.getByRole('button', { name: 'Déverrouiller…' })).toBeFocused();
+  await bandeau.getByRole('button', { name: 'Déverrouiller…' }).click();
+  await dlg.getByLabel('Mot de passe du coffre').fill('mot-de-passe-faux');
+  await dlg.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+  await expect(dlg.getByRole('alert')).toBeVisible();
+  await page.waitForTimeout(1200);
+  await dlg.getByLabel('Mot de passe du coffre').fill(PW);
+  await dlg.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+  await expect(bandeau).toHaveCount(0);
+
+  await nav(page, 'Sauvegarde et restauration');
+  const reprise = page.getByTestId('backup-schedule');
+  await expect(reprise).not.toContainText('Le coffre du poste est verrouillé');
+  await expect(reprise.getByRole('button', { name: 'Sauvegarder maintenant' })).toBeEnabled();
+  await reprise.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
+  await expect.poll(() => copiesProgrammees(cle).length).toBe(2);
+  await controlerEcran(page, 'programmation reprise');
+  await app.close();
+});
