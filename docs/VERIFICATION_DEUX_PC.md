@@ -1,5 +1,7 @@
 # Recette à deux postes — synchronisation réelle par le point (UC-42)
 
+Relu le 2026-11-13 contre la tête `e827d538` (ajouts D8b, D8c, D20 et D21 ; la sortie de l’équipe devient D22, jouée en dernier) : rien n’y a encore été joué par une personne.
+
 Mis à jour le 2026-10-17 (chantier CH-V, décision 12B) ; libellés relevés sur `b50cb240`, inchangés à `c1ceb05e`
 et à `cbc6e4e1` (aucun changement de `src/` entre ces deux révisions) ; version `0.9.0`. Objectif : prouver
 sur **deux postes Windows reliés par un vrai réseau** ce que la boucle locale ne peut pas prouver. Chaque étape :
@@ -204,6 +206,32 @@ Libellés : `src/renderer/features/sync/ConflictsSection.tsx`, `src/core/sync/co
   `src/backend/modules/sync/service.ts` ; constaté par essai le 2026-10-17). Ce n'est pas un FAIL.
 - ☐ PASS ☐ FAIL
 
+### D8b. Notes générales d'une réunion modifiées sur les deux postes (UC-42)
+
+Libellés : `src/renderer/features/sync/ConflictsSection.tsx`, `src/renderer/features/meetings/SessionPanel.tsx`.
+
+- PC A et PC B synchronisés, avec une réunion de « Recette deux PC ». PC A : réunion → « Tenue » → notes générales →
+  `Notes du poste A` → « Enregistrer les notes générales ». PC B, **sans synchroniser** : mêmes notes générales →
+  `Notes du poste B` → « Enregistrer les notes générales ».
+- PC A : « Synchroniser maintenant ». PC B : « Synchroniser maintenant ».
+- Attendu sur PC B : section « Conflits de synchronisation » avec une carte « notes de la réunion », sans clé brute ni
+  identifiant technique ; boutons « Garder la mienne », « Garder celle du point », « Saisir… ».
+- PC B : « Saisir… » → écrire une valeur → « Enregistrer et envoyer la valeur choisie » ; « Synchroniser maintenant ».
+  PC A : « Synchroniser maintenant ». Attendu : la valeur choisie sur les deux postes (convergence).
+- Variante : si une carte propose « Prendre acte (reste sur ce poste, non synchronisée) », le choisir sur PC B ; noter ce
+  que l'écran dit ensuite.
+- ☐ PASS ☐ FAIL
+
+### D8c. Dossier de récupération après un travail non retenu (UC-42)
+
+Libellés : `src/renderer/features/sync/RecoveryFolder.tsx`.
+
+- Après un retrait d'attribution, sur le poste concerné : cadre « Travail non retenu par l’équipe ».
+- Attendu : le cadre est affiché ; effacer un travail gardé demande une confirmation qui commence par « Effacer … du
+  dossier de récupération ? C’est définitif : le travail gardé ici ne pourra plus être consulté ni exporté. » ; les autres
+  données de l'espace restent.
+- ☐ PASS ☐ FAIL
+
 ### D9. Réunion et invitée : sa réunion et rien d'autre
 
 Libellés : `src/renderer/features/meetings/MeetingsTab.tsx`, `Participants.tsx`, `AllMeetingsPage.tsx`,
@@ -385,7 +413,34 @@ Libellés : `src/renderer/features/recordings/RecordingShares.tsx`, `RecordingsP
   synchronisation (libellés : `src/renderer/features/recordings/RecordingsPage.tsx`).
 - ☐ PASS ☐ FAIL ☐ NON EXÉCUTÉE
 
-### D20. Sortie de l'équipe (PC B)
+### D20. Proposition de réunion décidée sur les deux postes (UC-33)
+
+Libellés : `src/renderer/features/meetings/ReviewPanel.tsx`.
+
+- Une réunion de « Recette deux PC » avec une proposition en attente (« Proposer une action ou une décision »), visible
+  sur PC A et PC B après synchronisation.
+- PC A : couper le réseau ; onglet « Propositions » → « Accepter ». PC B : même proposition → « Rejeter » → « Motif du
+  rejet » → « Confirmer le rejet » ; « Synchroniser maintenant ».
+- PC A : rétablir le réseau → « Synchroniser maintenant ». PC B : « Synchroniser maintenant ».
+- Attendu : un seul résultat sur les deux postes, aucun élément en double, aucun message technique.
+- ☐ PASS ☐ FAIL
+
+### D21. Partage de projet entre comptes (UC-36)
+
+Libellés : `src/renderer/features/access/SharingTab.tsx`, `MembersPage.tsx`.
+
+- PC A (Camille, propriétaire du projet) : onglet « Partage » → « Donner accès » : « Personne » = Dora, « Accès » =
+  Lecture ; « Synchroniser maintenant ». PC B (Dora) : « Synchroniser maintenant ». Dora a déjà le rôle « Contributeur » sur « Tout l’espace » (D2) : noter si le projet lui était visible **avant** « Donner accès ». Si oui, la visibilité ne prouve pas le partage : ☐ NON CONCLUANT pour cette ligne ; le niveau d’accès (étape suivante) reste à constater.
+- PC A : « Accès de Dora » = Modification ; « Synchroniser maintenant ». PC B : « Synchroniser maintenant » : la
+  modification est possible.
+- PC A : « Membres et rôles » → « Comptes » → « Désactiver » sur Dora ; « Synchroniser maintenant ». PC B :
+  « Synchroniser maintenant ».
+- Attendu : Dora perd l'accès au projet sur PC B.
+- ☐ PASS ☐ FAIL
+
+### D22. Sortie de l'équipe (PC B)
+
+À jouer en dernier : PC B quitte l’équipe et ne se synchronise plus ensuite. Pour rejouer D20 ou D21, reprendre D5 (rejoindre l’équipe).
 
 Libellés : `src/renderer/features/sync/PointMoveLeave.tsx`, `src/core/access/catalog.ts` (capacité « Faire quitter
 l’équipe à ce poste », absente du préréglage « Contributeur »).
@@ -412,5 +467,5 @@ révoquer les jetons (« Mise en place de l’équipe », étape 4, « Révoquer
 si rien ne doit rester, désinstaller et supprimer les espaces et le dossier du point sur chaque poste (ou restaurer
 l'instantané de la machine virtuelle).
 
-Critère de réussite : D1 à D14 et D16 à D18, D20 PASS ; D15 et D19 facultatifs, jamais comptés comme PASS s'ils ne sont
+Critère de réussite : D1 à D14 (D8b et D8c compris) et D16 à D18, D20 à D22 PASS ; D15 et D19 facultatifs, jamais comptés comme PASS s'ils ne sont
 pas faits.

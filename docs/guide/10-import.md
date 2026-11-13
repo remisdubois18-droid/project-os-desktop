@@ -37,7 +37,7 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 
 ![Aperçu](images/h02-apercu.webp)
 
-6. **Importer N ligne(s)** : tout est écrit en une fois. Le compte rendu peut être enregistré (**Exporter le compte
+6. **Importer N lignes** (« Importer 1 ligne » s’il n’y en a qu’une) : tout est écrit en une fois. Le compte rendu peut être enregistré (**Exporter le compte
    rendu…**).
 
 ![Compte rendu](images/h03-compte-rendu.webp)
@@ -78,7 +78,7 @@ plusieurs lignes) et le rapprochement avec les éléments existants se fait par 
 
 ## Importer l'export d'un outil de gestion de projet
 
-À l'étape **Correspondances**, le menu **Profil d'outil** pré-remplit les destinations des colonnes d'après l'export de
+À l'étape **Correspondances**, le menu **Profil d’outil** pré-remplit les destinations des colonnes d'après l'export de
 Jira (Cloud ou Data Center, même export), Microsoft Project (export CSV ou Excel de la liste des tâches ; les fichiers
 XML et MPX sont déjà lus), Smartsheet, Asana ou monday.com, ou d'après l'export d'un outil **sur site** : Redmine,
 OpenProject, GitLab auto-hébergé ou Azure DevOps Server (Jira Data Center et Microsoft Project Server produisent les
@@ -135,7 +135,7 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   décisions importées comme prises) : il a été confirmé à l'aperçu sur le poste de l'auteur et il est rejoué avec **les
   droits de l'auteur**, contrôlés écriture par écriture ; les conditions de transition des étapes du type sont revérifiées.
 - **Droits et taille en équipe.** Importer en équipe ne demande que « Exécuter un import » : le rejeu sur les autres postes
-  s'évalue comme lui (même capacité, même projet) ; « Appliquer un import reçu d'un autre poste » (`imports.apply`) n'est
+  s'évalue comme lui (même capacité, même projet) ; « Appliquer un import reçu d’un autre poste » (`imports.apply`) n'est
   jamais appelable seule et n'est pas à accorder. Une
   ligne dont le numéro de ticket dépasse 500 caractères, ou dont le libellé d'origine dépasse 2 000, est refusée dès l'aperçu.
   Le lot, tel qu'il est enregistré dans le journal, est limité à 4 Mo (refus avant toute écriture : scindez le fichier) ; sans
