@@ -36,6 +36,7 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
     if (r) {
       setName('');
       setRole('');
+      setAttendance('present'); // la présence choisie pour ce participant ne se reporte pas sur le suivant (W3-3)
     }
   };
   const invite = async (e: FormEvent) => {
