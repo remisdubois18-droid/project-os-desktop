@@ -207,3 +207,72 @@ describe('FIN-A D-2 : purge enfilée (décision d’ORCH : une purge atteint aus
     expect(queued(db)).toEqual([{ method: 'recordingShares.purge', params: JSON.stringify({ shareId: share.id }) }]);
   }, 60_000);
 });
+
+/** Deux postes (A : Camille, titulaire ; B : Lou, lectrice) sur un vrai point. */
+async function twoStations() {
+  env = testEnv();
+  root = env.root;
+  const a = app('Camille');
+  const ctx = await space(a);
+  await authorize(a, true, false);
+  const lou = await a.call('access.createAccount', { name: 'Lou' });
+  const role = await a.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+  await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
+  const archive = join(root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const p = app('Point');
+  await openPointWorkspace(p, join(root, 'point'), archive);
+  const server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(p, join(root, 'point')) });
+  server.keepAliveTimeout = 120_000;
+  servers.push(server);
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  await a.call('sync.configure', { url, profile: 'poste' });
+  await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: ctx.owner!.id, bootstrapToken: BOOT })).token });
+  await a.call('sync.register');
+  const b = app('Poste-de-Lou');
+  await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: join(root, 'espaces', 'B') });
+  await b.call('access.selectAccount', { accountId: lou.id });
+  now = new Date(Date.now() + 1000);
+  const { rec } = await ctx.recording();
+  const share = await a.call('recordingShares.publish', await prepared(a, rec.id));
+  await a.call('sync.syncNow');
+  await b.call('sync.syncNow');
+  return { a, b, p, share, ...ctx };
+}
+
+describe('FIN-A A2 / D-2 : à deux postes avec le vrai point', () => {
+  const stateOf = (x: BackendApp, id: string) => x.requireSession().db.get<{ state: string }>('SELECT state FROM recording_shares WHERE id = ?', id)?.state;
+  const outbox = (x: BackendApp) => x.requireSession().db.all<{ method: string }>('SELECT method FROM recording_share_outbox').map((r) => r.method);
+
+  it('A2 : A publie, B lit la copie ; A retire l’accord, l’exécuteur de K marque le partage sur les trois sites, B ne lit plus', async () => {
+    const { a, b, p, share, meetingId } = await twoStations();
+    expect((await b.call('recordingShares.content', { shareId: share.id })).text).toBe(TEXT);
+    await a.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    expect(outbox(a)).toEqual(['recordingShares.flagConsentWithdrawn']);
+    await a.call('sync.syncNow'); // l'exécuteur joue l'élément
+    expect(outbox(a)).toEqual([]);
+    await a.call('sync.syncNow');
+    await b.call('sync.syncNow');
+    for (const [who, x] of [['A', a], ['point', p], ['B', b]] as const) expect(stateOf(x, share.id), who).toBe('consent_withdrawn');
+    expect(await cause(b.call('recordingShares.content', { shareId: share.id }))).toMatch(/^CONFLICT/);
+    // Un deuxième retrait ne double rien.
+    expect(await cause(a.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true }))).not.toBe('OK');
+    expect(outbox(a)).toEqual([]);
+  }, 120_000);
+
+  it('D-2 : A purge, l’élément est rejoué sans refus (file vidée), la copie reçue disparaît de B et de ses tables', async () => {
+    const { a, b, p, share } = await twoStations();
+    expect((await b.call('recordingShares.content', { shareId: share.id })).text).toBe(TEXT);
+    await a.call('recordingShares.purge', { shareId: share.id });
+    expect(outbox(a)).toEqual(['recordingShares.purge']);
+    await a.call('sync.syncNow');
+    await b.call('sync.syncNow');
+    await a.call('sync.syncNow');
+    expect(outbox(a)).toEqual([]); // exécuté une fois, retiré, jamais gardé en refus
+    expect(a.requireSession().db.all('SELECT * FROM sync_outbox_attempts')).toEqual([]);
+    for (const [who, x] of [['A', a], ['point', p], ['B', b]] as const) expect(stateOf(x, share.id), who).toBe('purged');
+    expect(tablesWith(b, TEXT)).toEqual([]);
+    expect(await cause(b.call('recordingShares.content', { shareId: share.id }))).toMatch(/^NOT_FOUND/);
+  }, 120_000);
+});

@@ -744,7 +744,7 @@ export class RecordingShareService {
   private async changeState(
     shareId: string,
     to: SharedContentState,
-    opts: { from: readonly SharedContentState[]; author?: boolean; queueMethod?: string; deadline?: boolean; notIfRefused?: boolean },
+    opts: { from: readonly SharedContentState[]; author?: boolean; queueMethod?: string; deadline?: boolean; notIfRefused?: boolean; enqueue?: 'recordingShares.purge' },
   ): Promise<RecordingShare> {
     const t = await this.requireTeam();
     // Balayage attendu **avant** de lire le partage (MC46-M-1) : la ligne lue ensuite n'est jamais périmée par une autre
@@ -792,6 +792,9 @@ export class RecordingShareService {
       // Contenu publié par ce poste retiré à l'arrêt, à la purge et au retrait (§9.1 point 4) ; jamais au rejeu.
       if (!this.replayed) this.s.db.run("DELETE FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", r.id);
       this.record(r.project_id, RECORDING_SHARE_ENTITY, r.id, to, STATE_SUMMARIES[to], { from: r.state });
+      // Purge de l'auteur (FIN-A, D-2 d'ORCH) : elle doit aussi atteindre les copies des autres postes ; l'élément est déposé
+      // dans la transaction de la purge, un seul par partage (`purge` rejoué par l'exécuteur de K : voir `purge`).
+      if (opts.enqueue && !this.replayed && !queuedCallId(this.s, opts.enqueue, r.id, null)) enqueueShareCall(this.s, { method: opts.enqueue, shareId: r.id }, tokenAccountIdOf(this.s));
       if (lateral) this.recordGap(r.project_id, r.id, `Écart avec le point : partage « ${r.state} » sur ce poste, « ${to} » au point ; l’état du point est appliqué ici.`);
     });
     return this.toShare({ ...r, state: to, state_at: at, state_by_account_id: this.s.actor.id }, { masked: false, canManage: t.canManage });
@@ -805,8 +808,19 @@ export class RecordingShareService {
     return this.changeState(p.shareId, 'stopped', { from: STOPPABLE, notIfRefused: true });
   }
 
-  purge(p: { shareId: string }): Promise<RecordingShare> {
-    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, author: true, notIfRefused: true });
+  async purge(p: { shareId: string }): Promise<RecordingShare> {
+    // Rejeu par l'exécuteur de K d'un élément déposé par la purge (FIN-A, D-2) : le partage est déjà purgé ; l'élément est
+    // retiré et rien d'autre n'est écrit (jamais « déjà purgé » gardé comme refus dans la file).
+    if (!this.replayed) {
+      const t = await this.requireTeam();
+      const r = this.share(p.shareId);
+      const element = r.state === 'purged' && r.author_account_id === this.s.actor.id ? queuedCallId(this.s, 'recordingShares.purge', r.id, this.s.actor.id) : null;
+      if (element) {
+        this.s.tx(() => this.s.db.run('DELETE FROM recording_share_outbox WHERE id = ?', element));
+        return this.toShare(r, { masked: false, canManage: t.canManage });
+      }
+    }
+    return this.changeState(p.shareId, 'purged', { from: PURGEABLE, author: true, notIfRefused: true, enqueue: 'recordingShares.purge' });
   }
 
   purgeAsManager(p: { shareId: string }): Promise<RecordingShare> {
@@ -1262,6 +1276,15 @@ export function tokenAccountIdOf(s: WorkspaceSession): string | null {
 }
 
 /** `retire` déjà dans la file du poste pour ce partage (tout compte attendu confondu) ? Un seul élément par partage. */
+/** Identifiant de l'élément de file `method` du partage (du compte attendu `accountId` si donné), ou `null`. */
+function queuedCallId(s: WorkspaceSession, method: string, shareId: string, accountId: string | null): string | null {
+  return (
+    s.db
+      .all<{ id: string; params: string; account_id: string }>('SELECT id, params, account_id FROM recording_share_outbox WHERE method = ? ORDER BY created_at, id', method)
+      .find((e) => (safeJson(e.params) as { shareId?: unknown } | null)?.shareId === shareId && (accountId === null || e.account_id === accountId))?.id ?? null
+  );
+}
+
 function queuedRetire(s: WorkspaceSession, shareId: string): boolean {
   return s.db
     .all<{ params: string }>("SELECT params FROM recording_share_outbox WHERE method = 'recordingShares.retire'")
