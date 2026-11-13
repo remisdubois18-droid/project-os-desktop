@@ -53,7 +53,11 @@ Même point, suite : le refus voisin d’un fichier d’échange **reconnu** en 
 
 Aucun contrat de `src/core/contracts/**` changé, aucune migration, aucun essai affaibli ni supprimé : les quatre essais réalignés passent d’une attente lâche (`/octets nuls/`, `/UTF-16/`, `/archive ZIP attendue/`, `stringContaining`) au **texte exact**, donc plus stricte.
 
-**Vérifications exécutées** : voir ci-dessous (complétées en fin de lot).
+**Vérifications exécutées** (conteneur Linux, tête `2a4e1e7` + fiche) :
+- `npm run typecheck` : 0 ; `npm run lint:boundaries` : conformes ; `npm run lint:overlaps` : aucun chevauchement.
+- `npx vitest run` complet : 15 657 réussis, 19 échecs, 147 ignorés, 1 échec attendu ; les 19 échecs sont tous des échecs connus de ce conteneur : `formats-matrix` (preuve ODB), `documents-one`, `formats-pieces`, `one-wasm-component`, `one-wasm-parity` (outils absents). Aucun essai de ce lot n’échoue.
+- `node scripts/build.mjs` puis `node scripts/run-e2e.mjs` complet : 621 réussis, 11 ignorés, 2 échecs, 1 non joué : `documents-one.spec.ts` (outils absents, connu) et `f1b-signature-fichier.spec.ts` (instable connu, le second essai du fichier est le non joué). Les essais `w4-6-*`, `tranche1`, `ux-personnalisation`, `imports-refus`, `w3-6-*` et « Demande 1 » de W3-1 sont verts. Le `fixme` de la « Demande 2 » de W3-1 reste en place (hors lot).
+
 
 **Limites** :
 - Rien n’a été vu par une personne : tout est constaté par des essais automatiques, captures comprises.
