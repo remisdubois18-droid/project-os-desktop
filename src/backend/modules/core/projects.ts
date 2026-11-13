@@ -8,6 +8,7 @@ import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { stateCategory } from '../../../core/domain/method-model';
 import { readDeclared } from '../../../core/domain/method-reader';
+import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
@@ -306,6 +307,7 @@ export class ProjectService {
       const values = applyFormulas(method.definition.projectFields, initial.values, params.name);
       issues.push(...missingRequired(method.definition.projectFields, values));
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
+      if (!call.replayed && isBlankText(params.name)) throw new PosError('VALIDATION', 'Le nom du projet est obligatoire.');
       const code = params.code?.trim() || null;
       const taken = code ? this.codeTaken(code) : null;
       if (taken) throw new PosError('CONFLICT', taken);
@@ -354,6 +356,7 @@ export class ProjectService {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
       this.assertWritable(current);
+      if (params.name !== undefined && !this.s.callInfo().replayed && isBlankText(params.name)) throw new PosError('VALIDATION', 'Le nom du projet est obligatoire.');
       const def = this.methodOf(current);
       const patched = params.fields ? applyFieldPatch(def.projectFields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...patched.issues, ...computedPatchIssues(def.projectFields, params.fields)];

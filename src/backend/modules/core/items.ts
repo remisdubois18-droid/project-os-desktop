@@ -14,6 +14,7 @@ import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
 import { transitionOptions } from '../../../core/domain/workflow';
+import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
@@ -239,6 +240,7 @@ export class ItemService {
         references: (v) => this.checkReferences(type, project.id, v),
         phaseIssues: resolved.issues,
       });
+      if (!this.s.callInfo().replayed && isBlankText(params.title) && !issues.some((i) => i.path === 'title')) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
 
       this.s.authorizeServiceWrite('create', 'items.create', { projectId: project.id, typeKey: type.key, subject: { title, state, fields: values } });
@@ -304,7 +306,7 @@ export class ItemService {
       const patched = params.fields ? applyFieldPatch(type.fields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
       const values = applyFormulas(type.fields, patched.values, title);
-      if (!title) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
+      if (!title || (!this.s.callInfo().replayed && isBlankText(title))) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id), ...resolved.issues);
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
