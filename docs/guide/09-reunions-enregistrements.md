@@ -2,14 +2,14 @@
 
 Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `dfb816a9`) |
+| Fonction | État (source : `STATUS.md`, commit `094a86e4`) |
 |---|---|
 | Préparer une réunion (ordre du jour, dossier) — UC-29 | Vérifié sous Linux (e2e `meetings.spec.ts`) |
 | Tenir la réunion : participants, notes, pièces jointes — UC-30 | Vérifié sous Linux, sans audio (e2e `meetings.spec.ts`) |
 | Accord d’enregistrement, notice, import d’un fichier audio — UC-30 | Intégré sous Linux (`STATUS.md` : « vérifié (Linux) sans audio ; enregistrement … intégrés ») ; e2e `recordings.spec.ts` avec un fichier audio fabriqué pour le test |
 | Capture du micro dans l’écran de la réunion — UC-30 | **Simulé seulement** : testé avec une source audio simulée (faux périphérique Chromium, Linux et Windows hébergé) ; micro réel non vérifié (`STATUS.md` : « enregistrement et capture du micro intégrés (Linux et Windows hébergé, faux périphérique Chromium ; micro réel non vérifié) ») |
-| Transcription par un moteur externe — UC-31 | **Simulé seulement** (serveur simulé ; jamais activée dans le parcours à l’écran) |
-| Transcription locale — UC-31 | Intégré (Linux) (`STATUS.md` : « moteur local embarqué (parcours e2e avec travailleur factice ; moteur réel sans essai reproductible) ») ; **jamais exercée avec le vrai moteur ni avec un vrai enregistrement** ; le modèle de reconnaissance n’est pas dans le dépôt |
+| Transcription par un moteur externe — UC-31 | **Simulé seulement** : vérifié sous Linux sur serveur simulé (e2e `fin-b2-transcription-externe.spec.ts` : accord d’envoi distinct, un seul envoi, aucun envoi après retrait) ; jamais avec un vrai service |
+| Transcription locale — UC-31 | Intégré (Linux) (`STATUS.md` : « moteur local : parcours vérifié (Linux) avec travailleur factice ; moteur réel sans essai reproductible ») ; **jamais exercée avec le vrai moteur ni avec un vrai enregistrement** ; le modèle de reconnaissance n’est pas dans le dépôt |
 | Compte rendu par type de réunion — UC-32 | Vérifié sous Linux (rédaction manuelle) |
 | Choisir comment préparer le compte rendu (mes notes, texte parlé classé par point, résumé par une IA) ; corriger un texte transcrit — UC-32, UC-31 | **Intégré (Linux)** : essais d’intégration et unitaires, parcours à l’écran par essai automatisé ; **jamais essayé avec un vrai enregistrement, un vrai moteur de transcription ni un vrai service d’IA** ; espace individuel seulement ; Windows non essayé |
 | Lot « séance et compte rendu » (clôture contrôlée, saisie en séance, console, brouillon à la clôture, export HTML/Word) — UC-30, UC-32 | Intégré à la branche `claude/scr-integration` ; ce chapitre décrit ce que le code de l’écran et du module fait ; **parcours à l’écran non rejoué par l’auteur de ce texte** (voir `CAPTURES_A_RELIRE.md`) |

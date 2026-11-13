@@ -2,10 +2,10 @@
 
 Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `dfb816a9`) |
+| Fonction | État (source : `STATUS.md`, commit `094a86e4`) |
 |---|---|
 | Étapes, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
-| Rôles de projet (pilote d’étape, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « rôles de projet intégrés (Linux) » ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
+| Rôles de projet (pilote d’étape, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « vérifié (Linux), rôles de projet compris » ; e2e `phase-roles.spec.ts` et `fin-b1-roles.spec.ts` (attribuer, retirer, relance, droits réduits ; sans capture) ; aucun droit attaché aux rôles |
 | Éléments attendus, prérequis des jalons, exception justifiée et clôture réglés au Studio — UC-09, UC-12 (chantier STU, tranche stu-T1) | Sur la branche du chantier STU, non intégré : essai e2e `stu-jalons.spec.ts` (Linux) ; non essayé par une personne ni sous Windows |
 | Durée indicative d’une étape et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
 | Décision de jalon : validé, avec réserves, refusé, exception justifiée — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
@@ -14,8 +14,8 @@ Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.m
 | Règles de la méthode « Si… alors… » (obligatoire, facultatif, ajouté, retiré ; obligation née après coup au prochain point) — UC-10, UC-20, UC-22 (Studio, lot SM-22) | Vérifié sous Linux (essais `sm22-*`, e2e `sm22-regles.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Points de validation d’une étape, à deux niveaux (« Pour information », « Obligatoire »), exception justifiée réglée point par point, couleur de l’étape nommée — UC-20, UC-09 (Studio, lot SM-14) | Vérifié sous Linux (essais `sm14-*`, e2e `sm14-points.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) |
-| Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « coût dans les références intégré (Linux) » (e2e `baselines-cost.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances |
-| Clôture, archivage, réouverture — UC-22 | Vérifié sous Linux (e2e `phases.spec.ts`) |
+| Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « vérifié (Linux), coût dans les références compris » (e2e `baselines-cost.spec.ts`, `fin-b1-cout-references.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances |
+| Clôture, archivage, réouverture — UC-22 | Vérifié sous Linux (e2e `phases.spec.ts`, `fin-b1-archivage.spec.ts`) |
 
 Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses étapes,
 livrables et prérequis sont des exemples : une méthode fournie ne se modifie pas, copiez-la dans le Studio pour les
@@ -59,8 +59,8 @@ jamais l’appliquer d’office : **Utiliser cette date** (à côté de la date 
 
 ## Rôles de projet — information seulement
 
-> `STATUS.md` : UC-09 « vérifié (Linux) hors rôles ; rôles de projet intégrés (Linux) ». Aucun parcours e2e ne produit
-> de capture pour cette fonction.
+> `STATUS.md` : UC-09 « vérifié (Linux), rôles de projet compris ». Aucun parcours e2e ne produit de capture pour
+> cette fonction.
 
 Dans le Studio, onglet **Étapes** : **Libellé du nouveau rôle de projet**, puis **Ajouter le rôle** (par exemple « Chef
 de projet », « Sponsor »). Chaque étape peut désigner un **Rôle pilote** et un **Rôle décideur du jalon**. Dans le
