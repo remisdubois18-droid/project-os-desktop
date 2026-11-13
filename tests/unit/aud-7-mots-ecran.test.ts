@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(__dirname, '..', '..');
-const WORD_S = /(?<![A-Za-z0-9_$.{])[a-zàâçéèêëîïôûùüœ’']{2,}\(s\)/;
+const WORD_S = /(?<![A-Za-z0-9_$.{])(?!push\(s\))[a-zàâçéèêëîïôûùüœ’']{2,}\(s\)/;
 
 function sources(rel: string): string[] {
   const p = join(ROOT, rel);
@@ -37,13 +37,14 @@ describe('AUD-7 : pas de « (s) » à l’écran', () => {
     expect(offenders(['src/renderer/features/sync', 'src/renderer/features/connectors/SyncPanel.tsx', 'src/renderer/features/recordings'])).toEqual([]);
   });
   it('messages du service : cycle de synchronisation, réalignement, enregistrements (journal, bilans)', () => {
-    // Hors liste : `src/backend/sync-server/authority.ts` (messages de conflit du point, lus par l'écran et par les anciens points : forme de fil, voir la fiche AUD-7).
-    expect(offenders(['src/backend/modules/sync', 'src/backend/modules/recordings', 'src/core/sync', 'src/core/recordings'])).toEqual([]);
+    // V2-7 : le point (`src/backend/sync-server`, messages de conflit, de refus et sorties d'erreur) y est aussi ; l'écran reconnaît encore l'ancienne forme « modifié(s) » des conflits déjà gardés.
+    expect(offenders(['src/backend/modules/sync', 'src/backend/sync-server', 'src/backend/modules/recordings', 'src/core/sync', 'src/core/recordings'])).toEqual([]);
   });
   it('le détecteur voit un mot suivi de « (s) » et ignore un appel de fonction', () => {
     expect(WORD_S.test('{n} fichier(s) joint(s)')).toBe(true);
     expect(WORD_S.test('sweepRetentionDue(s);')).toBe(false);
     expect(WORD_S.test('x.map(s)')).toBe(false);
+    expect(WORD_S.test('for (const s of rs) push(s);')).toBe(false);
     expect(WORD_S.test('`${fmt(s)} s`')).toBe(false);
   });
 });
