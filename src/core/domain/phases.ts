@@ -57,6 +57,10 @@ export const setCheckCoverage = (result: object, cov: CheckCoverage): void => vo
 
 export const INCOMPLETE_CHECK = 'Vérification incomplète : votre compte ne lit pas tous les éléments concernés.';
 
+/** Phrases d'un contrôle d'éléments (accord au nombre, jamais de pluriel entre parenthèses) ; les anciennes formes enregistrées restent reconnues plus bas. */
+const allItemsText = (ok: number, total: number): string => `${ok} sur ${total} conforme${total > 1 ? 's' : ''}.`;
+const minItemsText = (found: number, min: number): string => `${found} élément${found > 1 ? 's' : ''} pour ${min} attendu${min > 1 ? 's' : ''}.`;
+
 /** Texte d'un contrôle d'éléments quand le compte n'en lit qu'une partie : recompté sur les seuls éléments lus. */
 export function partialCheckDetail(cov: CheckCoverage, readable: ReadonlySet<string>): string {
   const total = cov.ids.filter((id) => readable.has(id)).length;
@@ -68,12 +72,12 @@ export function partialCheckDetail(cov: CheckCoverage, readable: ReadonlySet<str
     return `${done} sur ${docs.length} ${word}${docs.length > 1 ? 's' : ''}. ${INCOMPLETE_CHECK}`;
   }
   const matching = cov.matchingIds.filter((id) => readable.has(id)).length;
-  const text = cov.kind === 'all_items' ? `${matching} sur ${total} conforme(s).` : `${matching} élément(s) pour ${cov.min} attendu(s).`;
+  const text = cov.kind === 'all_items' ? allItemsText(matching, total) : minItemsText(matching, cov.min);
   return `${text} ${INCOMPLETE_CHECK}`;
 }
 
 /** Texte enregistré d'un contrôle d'éléments (décision de jalon) : sans la liste couverte, aucun nombre n'est sûr. */
-const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|\d+ sur \d+ conforme\(s\)\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.|\d+ sur \d+ (fournis?|tenues?)\.( Manquant(e?s?) : .*)?)$/u;
+const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|\d+ sur \d+ conformes?\.|\d+ sur \d+ conforme\(s\)\.|\d+ éléments? pour \d+ attendus?\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.|\d+ sur \d+ (fournis?|tenues?)\.( Manquant(e?s?) : .*)?)$/u;
 export const isItemCheckDetail = (detail: string): boolean => ITEM_CHECK_TEXT.test(detail);
 
 const brief = (i: Item) => ({ id: i.id, ref: i.ref, title: i.title });
@@ -89,7 +93,7 @@ export function evaluatePhaseCheck(check: PhaseCheck, ctx: CheckContext): CheckR
       const result: CheckResult = {
         message: check.message,
         ok: failing.length === 0,
-        detail: list.length === 0 ? 'Aucun élément concerné.' : `${list.length - failing.length} sur ${list.length} conforme(s).`,
+        detail: list.length === 0 ? 'Aucun élément concerné.' : allItemsText(list.length - failing.length, list.length),
         failing: failing.map(brief),
       };
       const failingIds = new Set(failing.map((i) => i.id));
@@ -104,7 +108,7 @@ export function evaluatePhaseCheck(check: PhaseCheck, ctx: CheckContext): CheckR
       const result: CheckResult = {
         message: check.message,
         ok: matching.length >= check.min,
-        detail: `${matching.length} élément(s) pour ${check.min} attendu(s).`,
+        detail: minItemsText(matching.length, check.min),
         failing: [],
       };
       coverage.set(result, { kind: 'min_items', ids: list.map((i) => i.id), matchingIds: matching.map((i) => i.id), min: check.min });

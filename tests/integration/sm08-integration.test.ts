@@ -84,7 +84,7 @@ describe('intégration de SM-08 : texte d’une décision de jalon pour qui lit 
     const rev = (await app.call('projects.get', { id: p.id })).project.rev;
     await app.call('phases.decide', { projectId: p.id, rev, phaseKey: 'cadrage', kind: 'approved', comment: 'Validation' });
     const recorded = ((await app.call('phases.overview', { projectId: p.id })) as PhaseOverview).decisions[0]!.checks.map((c) => c.detail);
-    expect(recorded).toEqual(['2 élément(s) pour 1 attendu(s).', '2 sur 2 conforme(s).']);
+    expect(recorded).toEqual(['2 éléments pour 1 attendu.', '2 sur 2 conformes.']);
     await reader(app, owner.id, 'Chef', [p.id], [{ grant: READ, scope: WS }], []);
     const seen = ((await app.call('phases.overview', { projectId: p.id })) as PhaseOverview).decisions[0]!.checks.map((c) => c.detail);
     expect(seen).toEqual(recorded);
