@@ -149,7 +149,7 @@ function reachable(el: HTMLElement | null): boolean {
  * Rend le focus à `el` dès qu'il est atteignable (un bouton désactivé pendant l'attente se réactive un instant après la
  * fermeture de la fenêtre), tant que la personne n'a pas mis le focus ailleurs ; abandon après `ms`.
  */
-export function restoreFocus(el: HTMLElement | null, ms = 3000): void {
+export function restoreFocus(el: HTMLElement | null, ms = 3000, provisional: Element | null = null): void {
   if (!el) return;
   const start = Date.now();
   const attempt = () => {
@@ -159,7 +159,7 @@ export function restoreFocus(el: HTMLElement | null, ms = 3000): void {
     }
     if (!el.isConnected || Date.now() - start > ms) return;
     const active = document.activeElement;
-    if (active && active !== document.body) return; // la personne a déjà posé le focus ailleurs
+    if (active && active !== document.body && active !== provisional) return; // la personne a déjà posé le focus ailleurs
     setTimeout(attempt, 50);
   };
   attempt();
@@ -222,7 +222,11 @@ export function Modal({
       // (désactivé, masqué, dans un dialogue qui n'est plus au-dessus).
       const fallback = modalStack.length > 0 ? modalStack[modalStack.length - 1]!.el : null;
       const atteignable = reachable(prev) && (!fallback || fallback.contains(prev));
-      (atteignable ? prev! : ((fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body)).focus();
+      const cible = atteignable ? prev! : ((fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body);
+      cible.focus();
+      // Déclencheur seulement désactivé (appel en cours) : le focus est placé tout de suite dans la fenêtre restée ouverte, puis
+      // rendu au déclencheur dès qu'il redevient actif, tant que la personne n'a pas posé le focus ailleurs.
+      if (!atteignable && prev?.isConnected && prev.matches(':disabled')) restoreFocus(prev, 3000, cible);
     };
   }, [me]);
 
