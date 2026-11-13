@@ -57,9 +57,18 @@ export function visibleEncarts(home: HomeLayout): string[] {
   return [...listed, ...missing].filter((e) => !e.hidden).map((e) => e.key);
 }
 
-/** Encarts à enregistrer après la personnalisation : l'ordre et le masquage choisis. */
-export function encartsToSave(_home: HomeLayout, list: { key: string; hidden: boolean }[]): HomeLayout['encarts'] {
-  return list.map((e) => (e.hidden ? { key: e.key, hidden: true } : { key: e.key }));
+/**
+ * Encarts à enregistrer après la personnalisation : l'ordre et le masquage choisis ; les options d'un encart connu et les
+ * encarts que l'application ne connaît pas (extension retirée, version plus récente) sont conservés, après les autres
+ * (`layout.ts` : une clé inconnue est acceptée et conservée).
+ */
+export function encartsToSave(home: HomeLayout, list: { key: string; hidden: boolean }[]): HomeLayout['encarts'] {
+  const known = new Set<string>(MY_WORK_ENCARTS);
+  const kept = list.map((e) => {
+    const options = home.encarts.find((x) => x.key === e.key)?.options;
+    return { key: e.key, ...(e.hidden ? { hidden: true as const } : {}), ...(options ? { options } : {}) };
+  });
+  return [...kept, ...home.encarts.filter((x) => !known.has(x.key))];
 }
 
 function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
