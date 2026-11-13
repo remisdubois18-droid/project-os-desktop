@@ -13,6 +13,7 @@
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureTestVault, launch, passerEnEquipe, sandbox, shot, creerCompte, type Sandbox } from './app';
 
@@ -333,4 +334,70 @@ test('4 · saisies croisées entre les deux postes ; conflit sur un même champ,
   await pageA.getByRole('button', { name: 'Action de A' }).click();
   await expect(pageA.getByRole('dialog').getByRole('textbox', { name: 'Description' })).toHaveValue('Version du poste B');
   await pageA.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+});
+
+/** Remplace la fenêtre de choix de fichier du système (décor : aucune fenêtre native n’est pilotable). */
+async function choisirFichier(app: ElectronApplication, chemin: string) {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, chemin);
+}
+
+test('5 · fichier joint : ajouté sur le poste A par l’écran, reçu et ouvert sur le poste B (octets identiques)', async () => {
+  test.setTimeout(300_000);
+  const contenu = 'ORDRE DU JOUR — poste A — W3-5\nPoint 1 : budget\n';
+  const source = join(sA.root, 'ordre-du-jour.txt');
+  writeFileSync(source, contenu);
+  await ouvrirProjet(pageA, 'Alpha');
+  await creerAction(pageA, 'Préparer le comité');
+  await pageA.getByRole('button', { name: 'Préparer le comité' }).click();
+  const dialogA = pageA.getByRole('dialog');
+  const blocA = dialogA.getByTestId('files-block');
+  await choisirFichier(appA!, source);
+  await blocA.getByRole('button', { name: 'Ajouter un fichier…' }).click();
+  await expect(blocA.locator('[data-file-name="ordre-du-jour.txt"]')).toBeVisible();
+  await dialogA.getByRole('button', { name: 'Annuler' }).click();
+  await synchroniser(pageA);
+  const carteFichiersA = pageA.getByTestId('sync-files');
+  await expect(carteFichiersA).toContainText('1 fichier joint déposé au point.');
+  await motsDeLaPersonne(pageA, 'Point de synchronisation (fichiers)');
+
+  await synchroniser(pageB);
+  await expect(pageB.getByTestId('sync-files')).toContainText('1 fichier joint reçu du point.');
+  await ouvrirProjet(pageB, 'Alpha');
+  await expect(pageB.locator('.view-list')).toContainText('Préparer le comité');
+  await appB!.evaluate(({ shell }) => {
+    const g = globalThis as unknown as { __opened?: string[] };
+    g.__opened = [];
+    (shell as unknown as Record<string, unknown>).openPath = async (p: string) => {
+      g.__opened!.push(p);
+      return '';
+    };
+  });
+  await pageB.getByRole('button', { name: 'Préparer le comité' }).click();
+  const blocB = pageB.getByRole('dialog').getByTestId('files-block');
+  await expect(blocB.locator('[data-file-name="ordre-du-jour.txt"]')).toBeVisible();
+  await blocB.getByRole('button', { name: 'Ouvrir ordre-du-jour.txt' }).click();
+  await expect.poll(() => appB!.evaluate(() => (globalThis as unknown as { __opened?: string[] }).__opened?.length ?? 0)).toBe(1);
+  const chemin = (await appB!.evaluate(() => (globalThis as unknown as { __opened?: string[] }).__opened ?? []))[0]!;
+  expect(chemin.startsWith(join(sB.workspaces, 'Equipe rejointe'))).toBe(true);
+  expect(readFileSync(chemin, 'utf8')).toBe(contenu);
+  await pageB.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+});
+
+test('5b · les notes de limites disent ce qui est vrai (les pièces jointes passent) et sans jargon ni référence interne', async () => {
+  // W3-5-3 : après l’essai 5, une pièce jointe a bien été reçue par B : la note de « Mise en place de l’équipe » ne peut plus
+  // dire que les fichiers ne sont pas synchronisés.
+  await nav(pageA, 'Mise en place de l’équipe');
+  const limite = pageA.getByTestId('team-files-limit');
+  await expect(limite).toBeVisible();
+  await expect(limite).not.toContainText('ne le sont pas encore');
+  await expect(limite).not.toContainText('ne reçoivent pas ces fichiers');
+  await expect(limite).toContainText('pièces jointes');
+  await expect(limite).toContainText('audio');
+  // W3-5-4 : la note « Limites » de « Point de synchronisation » ne parle pas comme un journal de conception.
+  await nav(pageA, 'Point de synchronisation');
+  const note = pageA.getByRole('note', { name: 'Limites de la synchronisation' });
+  await expect(note).toBeVisible();
+  for (const jargon of ['EC-52', 'K-12', 'empreinte', 'module', 'état initial', 'réversible']) await expect(note, `jargon « ${jargon} »`).not.toContainText(jargon);
 });
