@@ -819,6 +819,15 @@ export class RecordingShareService {
     // retiré et rien d'autre n'est écrit (jamais « déjà purgé » gardé comme refus dans la file).
     if (!this.replayed) {
       const t = await this.requireTeam();
+      // Ligne du partage disparue avant le cycle (AUD-7 : copie hors portée retirée) : l'élément de file n'a plus d'objet ;
+      // retiré sans refus (jamais gardé comme anomalie rejouée à chaque cycle). L'exécuteur ne lit pas le résultat.
+      if (!this.s.db.get('SELECT 1 AS x FROM recording_shares WHERE id = ?', p.shareId)) {
+        const gone = queuedCallId(this.s, 'recordingShares.purge', p.shareId, this.s.actor.id);
+        if (gone) {
+          this.s.tx(() => this.s.db.run('DELETE FROM recording_share_outbox WHERE id = ?', gone));
+          return null as unknown as RecordingShare;
+        }
+      }
       const r = this.share(p.shareId);
       const element = r.state === 'purged' && r.author_account_id === this.s.actor.id ? queuedCallId(this.s, 'recordingShares.purge', r.id, this.s.actor.id) : null;
       if (element) {
