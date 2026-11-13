@@ -1,6 +1,6 @@
 # Annexe — états des cas d’usage repris par le guide
 
-Source : `docs/STATUS.md` au commit `bfa9c5f7` (colonne « État », recopiée sans la modifier). La colonne « Mention du
+Source : `docs/STATUS.md` au commit `a7e7ec32` (colonne « État », recopiée sans la modifier). La colonne « Mention du
 guide » traduit cet état selon la légende du [sommaire](README.md). « Windows non vérifié » vaut pour **toutes** les
 lignes, sauf mention datée contraire. Les parcours automatiques (option B de la recette) ont été exécutés **une fois** sur Windows 10 par le propriétaire le 2026-09-30, sur la base `09cba6d` avec des corrections locales depuis intégrées (76 e2e réussis sur les sources et sur l’application installée ; rapport du propriétaire, non rejoué par la coordination). Une **recette d’agent** du 2026-10-07 sur l’assemblage `afef7f9` a exercé sous Windows la suite qualité (36 réussis, 1 ignoré attendu, 0 échec) et les parcours d’équipe avec coffre réel DPAPI — inscription du poste, épinglage HTTPS dans l’assistant Rejoindre une équipe, panneau d’extension avec accord du poste (rapport local `rapports\q-afef7f9e\rapport.txt`, hors dépôt) ; les lignes concernées le précisent. La **recette humaine** (option A : Word, micro réel, coffre de Windows…) n’est **pas faite**, et les autres apports restent non vérifiés sous Windows. `STATUS.md` garde donc la mention « Windows non vérifié ».
 
@@ -47,12 +47,12 @@ lignes, sauf mention datée contraire. Les parcours automatiques (option B de la
 | UC-39 | Connecteurs | vérifié (Linux) | Connecteurs par fichiers vérifiés sous Linux ; connecteurs réseau **simulés seulement** | [12](12-connecteurs-assistants.md) |
 | UC-40 | Fournisseurs | vérifié (Linux) sur serveur simulé | Vérifié sous Linux sur serveur simulé ; coffre réel et fournisseurs réels non vérifiés | [12](12-connecteurs-assistants.md) |
 | UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé | Vérifié sous Linux sur serveur simulé (fournisseurs réels non vérifiés) | [12](12-connecteurs-assistants.md) |
-| UC-42 | Collaboration multi-postes | vérifié (Linux, postes simulés) hors équipe complète (SD, en pause) : fichiers joints par empreinte, partage des enregistrements, même compte sur un second poste, lecture seule refusée ; deux PC réels et Windows non vérifiés | Vérifié sous Linux sur postes simulés (deux applications et un point réel sur une même machine) : fichiers joints, partage des enregistrements, même compte sur un second poste, lecture seule refusée ; **deux PC réels et Windows non vérifiés** ; équipe complète en pause | [13](13-comptes-equipe.md) |
+| UC-42 | Collaboration multi-postes | intégré (Linux, postes simulés) hors équipe complète (SD, en pause) : fichiers joints par empreinte, partage des enregistrements, même compte sur un second poste, lecture seule refusée ; non « vérifié » tant que l’essai à deux vrais PC n’est pas fait (REV-EQ-5) ; Windows non vérifié | Intégré sous Linux sur postes simulés (deux applications et un point réel sur une même machine) : fichiers joints, partage des enregistrements, même compte sur un second poste, lecture seule refusée ; **non vérifié entre deux vrais PC ni sous Windows** ; équipe complète en pause | [13](13-comptes-equipe.md) |
 
 ## Fonctions intégrées le 2026-09-30 au soir
 
 Ces fonctions ont d’abord été signalées absentes de `STATUS.md` (demande S-2) ; la coordination les y a inscrites
-(`2b62bbc`, réponse LIV-20260930-2345-S). États recopiés au commit `bfa9c5f7` :
+(`2b62bbc`, réponse LIV-20260930-2345-S). États recopiés au commit `a7e7ec32` :
 
 | Fonction | Chantier | État dans `STATUS.md` | Preuve à l’écran | Limites écrites | Chapitre |
 |---|---|---|---|---|---|
@@ -78,7 +78,7 @@ Ces fonctions ont d’abord été signalées absentes de `STATUS.md` (demande S-
 ## Contradictions relevées dans `STATUS.md` (demande S-1)
 
 **Réponse de la coordination (LIV-20260930-1845-S)** : les points 1 à 9 ci-dessous sont corrigés dans `STATUS.md` au
-commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis `STATUS.md` (aujourd’hui à `bfa9c5f7`). Le point 10 (UTF-16) :
+commit `09cba6d` (commit `215a029`) ; les états de ce guide sont recopiés depuis `STATUS.md` (aujourd’hui à `a7e7ec32`). Le point 10 (UTF-16) :
 voir le point 10 ci-dessous (rectificatif LIV-20260930-2150-S). Liste conservée pour la traçabilité.
 
 Le guide ne les tranche pas : il retient la mention **la plus prudente** et les signale à la coordination (demande

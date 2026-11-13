@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `bfa9c5f7`) |
+| Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
 |---|---|
 | Étapes, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Rôles de projet (pilote d’étape, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « vérifié (Linux), rôles de projet compris » ; e2e `phase-roles.spec.ts` et `fin-b1-roles.spec.ts` (attribuer, retirer, relance, droits réduits ; sans capture) ; aucun droit attaché aux rôles |
