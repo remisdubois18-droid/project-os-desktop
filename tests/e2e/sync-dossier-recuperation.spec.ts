@@ -69,7 +69,7 @@ test('travail non retenu présenté, consulté et effacé dans l’application',
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
   await nav('Point de synchronisation');
   const folder = page.getByRole('region', { name: 'Travail non retenu par l’équipe' });
-  await expect(folder).toContainText('1 entrée(s)');
+  await expect(folder).toContainText('1 entrée');
   const entry = folder.getByTestId('recovery-entry');
   await expect(entry).toContainText('Créer un objet');
   await expect(entry).toContainText('projet dont l’accès a été retiré');
@@ -81,7 +81,7 @@ test('travail non retenu présenté, consulté et effacé dans l’application',
   await shot(page, 'sync-dossier-recuperation-01');
   page.once('dialog', (d) => void d.accept());
   await folder.getByRole('button', { name: 'Effacer…' }).first().click();
-  await expect(folder).toContainText('1 entrée(s) effacée(s).');
+  await expect(folder).toContainText('1 entrée effacée.');
   await expect(folder).toContainText('Aucun travail non retenu gardé sur ce poste pour le compte choisi.');
   await shot(page, 'sync-dossier-recuperation-02');
   await app.close();

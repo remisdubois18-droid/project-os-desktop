@@ -16,6 +16,7 @@ import type { SyncConflict } from '../../../core/contracts/api/sync';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, formatDateTime } from '../../components/ui';
+import { plural } from '../../components/text';
 
 const CHOICE_LABELS = { mine: 'Garder la mienne', theirs: 'Garder celle du point', manual: 'Saisir…', acknowledge: 'Prendre acte (reste sur ce poste, non synchronisée)' } as const;
 
@@ -230,7 +231,7 @@ export function ConflictsSection({ run, busy, version }: { run: (fn: () => Promi
       ) : (
         <>
           <p className="banner banner-warning" role="status">
-            {list.length} conflit(s) à arbitrer. Sur ce poste, chaque champ garde la valeur indiquée dans la colonne « La vôtre » (votre modification refusée
+            {plural(list.length, 'conflit à arbitrer', 'conflits à arbitrer')}. Sur ce poste, chaque champ garde la valeur indiquée dans la colonne « La vôtre » (votre modification refusée
             par le point y reste jusqu’à l’arbitrage) ou a déjà reçu celle du point ; quand ces choix sont offerts, « Garder celle du point » l’aligne ici,
             « Garder la mienne » envoie votre valeur à la prochaine synchronisation (les deux valeurs restent dans l’historique).
           </p>

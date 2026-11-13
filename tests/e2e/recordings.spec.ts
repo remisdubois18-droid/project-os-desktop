@@ -62,7 +62,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await expect(audioRule.getByRole('alert')).toContainText('incomplète');
     await audioRule.getByLabel('Justification (finalité)').fill('Rédaction du compte rendu');
     await audioRule.getByRole('button', { name: 'Enregistrer la règle' }).click();
-    await expect(page.locator('[data-retention="audio"]')).toContainText('90 jour(s) — « Rédaction du compte rendu »');
+    await expect(page.locator('[data-retention="audio"]')).toContainText('90 jours — « Rédaction du compte rendu »');
     await expect(page.locator('[data-retention="transcript"]')).toContainText('aucune (rien n’est supprimé)');
     await page.locator('[data-retention="audio"]').getByRole('button', { name: 'Aperçu de ce qui serait supprimé' }).click();
     await expect(page.getByLabel('Aperçu de la conservation : Audio des enregistrements')).toContainText('Rien ne serait supprimé maintenant.');

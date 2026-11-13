@@ -78,7 +78,7 @@ test('rapprochement sûr : rien d’écrit par défaut, liaison et création sur
 
     // Par défaut : application confirmée, rien n'est écrit (objet, fichier).
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Suivi rapprochement » appliquée' })).toContainText('0 ligne(s) reportée(s) dans le projet, 0 dans le fichier');
+    await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Suivi rapprochement » appliquée' })).toContainText('0 ligne reportée dans le projet, 0 dans le fichier');
     expect(fileText()).toBe(before);
     expect(await items()).toEqual([
       ['A-1', 'Premier'],
@@ -91,7 +91,7 @@ test('rapprochement sûr : rien d’écrit par défaut, liaison et création sur
     await expect(matched).toHaveAttribute('data-status', 'update');
     await expect(matched).toContainText('La ligne 3 est reliée par votre choix à l’objet « Objet non relié » (A-2)');
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Suivi rapprochement » appliquée' })).toContainText('1 ligne(s) reportée(s) dans le projet');
+    await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Suivi rapprochement » appliquée' })).toContainText('1 ligne reportée dans le projet');
     expect(await items()).toEqual([
       ['A-1', 'Premier'],
       ['A-2', 'Ligne écrite ailleurs'],
