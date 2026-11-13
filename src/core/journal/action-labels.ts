@@ -266,6 +266,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   providers: 'Fournisseurs',
   sync: 'Point de synchronisation',
   recordings: 'Enregistrements',
+  communications: 'Communication',
   checklist: 'Liste à cocher',
   board: 'Tableau',
   label: 'Étiquette',

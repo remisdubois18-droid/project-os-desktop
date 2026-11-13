@@ -481,7 +481,7 @@ export function LibraryPage() {
                     </td>
                     <td>{p.version}</td>
                     <td className="small">
-                      {plural(p.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, {p.counts.forms} formulaire(s), {p.counts.templates} modèle(s)
+                      {plural(p.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, {plural(p.counts.forms, 'formulaire', 'formulaires')}, {plural(p.counts.templates, 'modèle', 'modèles')}
                     </td>
                     <td>{p.origin === 'created' ? 'Créé ici' : p.source ? `Extension « ${p.source.extensionId} »` : 'Importé'}</td>
                   </tr>
