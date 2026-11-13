@@ -5,19 +5,25 @@
  * sûr au focus, bouton dangereux en style « danger »). Le comportement de bout en bout (refuser ne fait rien) est prouvé par
  * l'essai e2e `w4-4-confirmations`.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ConfirmDialog } from '../../src/renderer/components/confirm-dialog';
 
-const RENDERER = join(__dirname, '../../src/renderer');
-const src = (rel: string): string => readFileSync(join(RENDERER, rel), 'utf8');
+// Lecture des sources (le projet web n'a pas les types de Node : import par nom variable, comme les autres essais).
+const nodeFs = 'node:fs';
+const fs = (await import(nodeFs)) as {
+  readFileSync(p: string, e: string): string;
+  readdirSync(p: string): string[];
+  statSync(p: string): { isDirectory(): boolean };
+};
+const RENDERER = decodeURIComponent(new URL('../../src/renderer', import.meta.url).pathname).replace(/\/$/, '');
+const readFileSync = fs.readFileSync;
+const src = (rel: string): string => readFileSync(`${RENDERER}/${rel}`, 'utf8');
 
 function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n);
-    return statSync(p).isDirectory() ? sources(p) : /\.(tsx?|jsx?)$/.test(n) ? [p] : [];
+  return fs.readdirSync(dir).flatMap((n: string) => {
+    const p = `${dir}/${n}`;
+    return fs.statSync(p).isDirectory() ? sources(p) : /\.(tsx?|jsx?)$/.test(n) ? [p] : [];
   });
 }
 
