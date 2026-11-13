@@ -9,11 +9,16 @@ import { launch, sandbox } from './app';
 import { CONNECTEUR_FICHIER_ILLISIBLE, IMPORT_FICHIER_ILLISIBLE } from '../helpers/w4-6-textes';
 import { api, creerEspace, nav, stubOpenDialog } from './w3-6-aide';
 
-test('W4-6 : le refus d’un fichier illisible est une alerte, au connecteur par fichier et à l’import', async () => {
-  const s = sandbox();
-  // UTF-16 sans marque à majorité cyrillique : octets nuls au motif ambigu, refusé par les deux écrans.
-  const fichier = join(s.root, 'cyrillique.csv');
+// UTF-16 sans marque à majorité cyrillique : octets nuls au motif ambigu, refusé par les deux écrans.
+function fichierIllisible(racine: string): string {
+  const fichier = join(racine, 'cyrillique.csv');
   writeFileSync(fichier, Buffer.from('Заголовок\tОтветственный\r\nЗадача первая\tИван Петров\r\nЗадача вторая\tМария\r\n', 'utf16le'));
+  return fichier;
+}
+
+test('W4-6 : le refus d’un fichier illisible est une alerte au connecteur par fichier', async () => {
+  const s = sandbox();
+  const fichier = fichierIllisible(s.root);
   const { app, page } = await launch(s);
   await creerEspace(page, s, 'Espace refus alerte');
   await api(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
@@ -24,7 +29,14 @@ test('W4-6 : le refus d’un fichier illisible est une alerte, au connecteur par
   await stubOpenDialog(app, fichier);
   await page.getByRole('button', { name: 'Fichier existant…' }).click();
   await expect(page.getByRole('alert').filter({ hasText: CONNECTEUR_FICHIER_ILLISIBLE })).toBeVisible();
+  await app.close();
+});
 
+test('W4-6 : le refus d’un fichier illisible est une alerte à l’import', async () => {
+  const s = sandbox();
+  const fichier = fichierIllisible(s.root);
+  const { app, page } = await launch(s);
+  await creerEspace(page, s, 'Espace refus import');
   await nav(page, 'Import');
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
   await page.getByLabel('Nom du nouveau projet').fill('Reprise refusée');

@@ -465,7 +465,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
             </p>
           )}
           {inspection?.problems.map((p, i) => (
-            <p key={i} className="connectors-warning">
+            <p key={i} className="connectors-warning" role="alert">
               {p}
             </p>
           ))}
