@@ -222,7 +222,7 @@ describe('CORR-UC39-ECRAN défauts 1 et 2 : vocabulaire d’un outil', () => {
     const a = (exists: boolean) => ({ first: true, file: { fileName: 'redmine.test', sheet: null, exists, dataRows: 120 } }) as never;
     expect(analysisLine(a(false), 'source')).not.toMatch(FILE_WORDS);
     expect(analysisLine(a(false), 'source')).toContain('l’outil « redmine.test »');
-    expect(analysisLine(a(true), 'source')).toContain('120 enregistrement(s)');
+    expect(analysisLine(a(true), 'source')).toContain('120 enregistrements lus');
     expect(analysisLine(a(false), 'file')).toContain('(le fichier sera créé)');
   });
 

@@ -18,6 +18,7 @@ import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
 import { RecoveryFolder } from './RecoveryFolder';
 import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
+import { plural } from '../../components/text';
 
 const NODE_LABELS = {
   individual: 'espace individuel',
@@ -300,15 +301,14 @@ export function SyncPage() {
                     <ReceivedDivergence failed={journal.data.received.failed} />
                     <ContentProblems contents={journal.data.contents} />
                     <p className="small muted">
-                      {journal.data.counts.applied} synchronisée(s), {journal.data.counts.pending} à envoyer, {journal.data.counts.refused} refusée(s),{' '}
-                      {journal.data.counts.local} écrite(s) localement, {journal.data.counts.interrupted} interrompue(s) ; {journal.data.received.applied} reçue(s)
-                      et appliquée(s).
+                      {plural(journal.data.counts.applied, 'synchronisée', 'synchronisées')}, {journal.data.counts.pending} à envoyer, {plural(journal.data.counts.refused, 'refusée', 'refusées')},{' '}
+                      {plural(journal.data.counts.local, 'écrite localement', 'écrites localement')}, {plural(journal.data.counts.interrupted, 'interrompue', 'interrompues')} ; {plural(journal.data.received.applied, 'reçue et appliquée', 'reçues et appliquées')}.
                     </p>
                     {journal.data.realigned && (
                       <p className="small muted">
-                        Copie réalignée le {formatDateTime(journal.data.realigned.at)} sur la portée du compte : {journal.data.realigned.removed} projet(s) retiré(s),{' '}
-                        {journal.data.realigned.added} ajouté(s)
-                        {journal.data.realigned.outOfScope ? ` ; ${journal.data.realigned.outOfScope} écriture(s) hors de votre portée gardée(s) ici` : ''}.
+                        Copie réalignée le {formatDateTime(journal.data.realigned.at)} sur la portée du compte : {plural(journal.data.realigned.removed, 'projet retiré', 'projets retirés')},{' '}
+                        {plural(journal.data.realigned.added, 'ajouté', 'ajoutés')}
+                        {journal.data.realigned.outOfScope ? ` ; ${plural(journal.data.realigned.outOfScope, 'écriture hors de votre portée gardée', 'écritures hors de votre portée gardées')} ici` : ''}.
                       </p>
                     )}
                     {journal.data.entries.length === 0 && journal.data.received.failed.length === 0 ? (
