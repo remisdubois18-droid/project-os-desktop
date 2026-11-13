@@ -316,6 +316,61 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page)).toBeHidden();
     await expect(r1b.getByRole('tab', { name: /Propositions \(3 en attente\)/ })).toBeVisible();
 
+    // 8. Examen : doublon rejeté avec motif, action modifiée puis acceptée, contradiction acceptée après vérification.
+    await r1b.getByRole('tab', { name: /^Propositions/ }).click();
+    const doublon = r1b.locator('li.meetings-proposal[data-proposal-title="Recenser les besoins"]');
+    await expect(doublon).toContainText('Doublon possible');
+    await expect(doublon).toContainText('depuis le point « A-1 — Recenser les besoins »');
+    await expect(doublon).toContainText('Alex rédige le cahier des charges à partir des besoins recensés.'); // extrait source
+    await ecran(page, 'examen des propositions');
+    await shot(page, 'w3-3-06-examen');
+    await doublon.getByRole('button', { name: 'Rejeter' }).click();
+    await expect(doublon.getByRole('button', { name: 'Confirmer le rejet' })).toBeDisabled(); // motif obligatoire
+    await doublon.getByLabel('Motif du rejet').fill('Déjà suivie sous la référence A-1');
+    await doublon.getByRole('button', { name: 'Confirmer le rejet' }).click();
+    await expect(r1b.locator('li.meetings-proposal[data-proposal-title="Recenser les besoins"]')).toHaveCount(0);
+
+    const action = r1b.locator('li.meetings-proposal[data-proposal-title="Rédiger le cahier des charges"]');
+    await action.getByRole('button', { name: 'Modifier puis accepter' }).click();
+    await expect(dialog(page).getByLabel('Échéance')).toHaveValue('2099-01-15');
+    await dialog(page).getByLabel('Échéance').fill(aujourdhui);
+    await dialog(page).getByRole('button', { name: 'Accepter avec ces modifications' }).click();
+    await expect(dialog(page)).toBeHidden();
+
+    const decision = r1b.locator('li.meetings-proposal[data-proposal-title="Héberger l’intranet chez un prestataire"]');
+    await expect(decision).toContainText('Contradiction possible');
+    await decision.getByRole('button', { name: 'Accepter', exact: true }).click();
+    await expect(decision.getByRole('group', { name: 'Confirmation de l’acceptation' })).toContainText('confirmez que vous les avez vérifiées');
+    await decision.getByRole('button', { name: 'J’ai vérifié : accepter' }).click();
+    await expect(r1b.locator('li.meetings-proposal')).toHaveCount(0);
+    await expect(r1b.locator('tr[data-proposal-title="Recenser les besoins"]')).toContainText('Déjà suivie sous la référence A-1');
+    await expect(r1b.locator('tr[data-proposal-title="Rédiger le cahier des charges"]')).toContainText('Acceptée A-2');
+    await expect(r1b.locator('tr[data-proposal-title="Héberger l’intranet chez un prestataire"]')).toContainText('Acceptée D-2');
+    await ecran(page, 'propositions examinées');
+
+    // 9. L’élément validé est visible, sous la même référence, dans toutes les vues du projet.
+    await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+    const ligne = page.locator('.view-list tr[data-item-ref="A-2"]');
+    await expect(ligne).toContainText('Rédiger le cahier des charges');
+    await expect(ligne).toContainText('Alex');
+    await expect(page.locator('.view-list tr[data-item-ref="A-3"]')).toHaveCount(0); // le doublon rejeté n’a rien créé
+    await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
+    await expect(page.locator('.kanban-card[data-item-ref="A-2"]')).toContainText('Rédiger le cahier des charges');
+    await page.getByRole('tab', { name: 'Planning', exact: true }).click();
+    await expect(page.locator('.timeline-row[data-item-ref="A-2"] .timeline-bar')).toBeVisible();
+    await page.getByRole('tab', { name: 'Calendrier', exact: true }).click();
+    await expect(page.locator(`td[data-date="${aujourdhui}"] [data-item-ref="A-2"]`)).toContainText('Rédiger le cahier des charges');
+    await page.getByRole('tab', { name: 'Décisions', exact: true }).click();
+    await expect(page.locator('.view-list tr[data-item-ref="D-2"]')).toContainText('Héberger l’intranet chez un prestataire');
+    await ecran(page, 'décisions');
+    await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+    await page.locator('.view-list tr[data-item-ref="A-2"]').getByRole('button', { name: 'Rédiger le cahier des charges' }).click();
+    await expect(dialog(page)).toContainText('validée par Camille Test');
+    await expect(dialog(page)).toContainText('modifiée avant validation');
+    await ecran(page, 'fiche de l’action validée');
+    await page.keyboard.press('Escape'); // clavier : Échap ferme la fiche
+    await expect(dialog(page)).toBeHidden();
+
     await app.close();
   } finally {
     for (const [k, v] of [['POS_STT_ENGINE_DIR', saved.dir], ['POS_STT_WORKER', saved.worker], ['POS_STUB_DELAY_MS', saved.delay]] as const) {
