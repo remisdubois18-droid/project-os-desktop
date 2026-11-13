@@ -242,7 +242,7 @@ export function buildPlan(input: PlanInput): Plan {
         refValue = read.value as string | null;
         cells.push({ target: key, label: t.label, raw, display: read.display });
       } else if (t.kind === 'state' || t.kind === 'phase') {
-        if (read.error) errors.push({ column: header, message: `${read.error} Choisissez une correspondance.` });
+        if (read.error) errors.push({ column: header, message: `${read.error.replace(`${t.label} : `, '')} Choisissez une correspondance.` });
         else if (trimmed && t.kind === 'state') stateKey = read.value as string | null;
         else if (trimmed) phaseValue = read.value as string | null;
         cells.push({ target: key, label: t.label, raw, display: read.display });
