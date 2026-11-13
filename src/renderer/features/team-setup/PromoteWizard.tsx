@@ -384,8 +384,8 @@ export function PromoteWizard() {
           </Button>
         </p>
         <p className="banner banner-info" role="note" data-testid="team-files-limit">
-          Limite de cette version : les entités du noyau et les droits de l’équipe sont synchronisés ; les fichiers (documents, pièces jointes, enregistrements)
-          ne le sont pas encore. Les autres postes ne reçoivent pas ces fichiers.
+          Limite de cette version : les projets, les réunions, les droits de l’équipe et les pièces jointes sont transmis aux autres postes ; l’audio
+          d’un enregistrement reste sur le poste qui l’a fait tant qu’il n’est pas partagé.
         </p>
       </Step>
 
