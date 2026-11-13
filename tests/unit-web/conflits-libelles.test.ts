@@ -22,6 +22,20 @@ const conflict = (
   fields: keys.map((key) => ({ key, base: null, mine: "a", theirs: "b" })),
 });
 
+describe("V2-7 : forme du point accordée au nombre, ancienne forme gardée reconnue", () => {
+  const ONE =
+    " modifié aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.";
+  const MANY =
+    " modifiés aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.";
+  it("une clé au singulier, deux clés au pluriel, ancienne forme « modifié(s) » d’un conflit déjà gardé", () => {
+    expect(conflictMessage(conflict(["generalNotes"], `Conflit : generalNotes${ONE}`))).toBe(`Conflit : notes de la réunion${ONE}`);
+    expect(conflictMessage(conflict(["generalNotes", "roles.chef.accountId"], `Conflit : generalNotes, roles.chef.accountId${MANY}`))).toBe(
+      `Conflit : notes de la réunion, compte associé au rôle « chef »${MANY}`,
+    );
+    expect(conflictMessage(conflict(["generalNotes"], `Conflit : generalNotes${SUFFIX}`))).toBe(`Conflit : notes de la réunion${SUFFIX}`);
+  });
+});
+
 describe("QA-13 message de la carte", () => {
   it("remplace la clé d’un point d’ordre du jour par son libellé, sans identifiant", () => {
     const k = `agenda.${POINT}.notes`;

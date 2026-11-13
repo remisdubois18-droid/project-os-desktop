@@ -199,7 +199,7 @@ describe('point : main rendue entre deux opérations (départ du poste observé,
     expect(statuses).toEqual([...Array<string>(done).fill('duplicate'), ...Array<string>(ops.length - done).fill('applied')]);
     expect(again.body.results.filter((r) => r.status === 'duplicate').every((r) => r.original === 'applied')).toBe(true);
     expect(errors.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[point] Envoi abandonné par le poste'))).toEqual([
-      `[point] Envoi abandonné par le poste avant la réponse : ${done} opération(s) traitée(s) sur 40, les suivantes seront renvoyées.`,
+      `[point] Envoi abandonné par le poste avant la réponse : ${done > 1 ? `${done} opérations traitées` : `${done} opération traitée`} sur 40, les suivantes seront renvoyées.`,
     ]);
     // Aucune perte, aucun doublon appliqué : 40 lignes au journal, 40 objets, numéros d'ordre distincts et croissants.
     expect(logged(s)).toBe(40);
