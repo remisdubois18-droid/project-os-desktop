@@ -53,6 +53,52 @@ function offenders(dirs: string[]): string[] {
   return hits;
 }
 
+/**
+ * Messages affichés avec une apostrophe droite (« l'espace » au lieu de « l’espace ») : chaînes entre guillemets doubles ou
+ * accents graves, hors requêtes SQL, commentaires et lignes de code. Seule une apostrophe collée à deux lettres compte.
+ */
+const APOSTROPHES_TOLEREES = [
+  // Demande AUD-4-D1 : messages lus par le module Documents, attendus tels quels par `tests/unit/formats-pieces.test.ts` (FIN-D).
+  'src/core/imports/mpx.ts:313',
+  'src/core/imports/mpx.ts:326',
+  'src/core/imports/mspdi.ts:120',
+  'src/core/imports/mspdi.ts:145',
+];
+function straightApostrophes(dirs: string[]): string[] {
+  const hits: string[] = [];
+  for (const d of dirs) {
+    for (const file of walk(join(ROOT, d))) {
+      if (file.endsWith('SyncPanel.tsx')) continue;
+      readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+        const t = line.trim();
+        if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+        if (/\b(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|PRAGMA|WHERE)\b/.test(line)) return;
+        const code = line.replace(/\s\/\/.*$/, '').replace(/\/\*.*?\*\//g, '');
+        for (const m of code.matchAll(/"([^"\n]*)"|`([^`\n]*)`/g)) {
+          const text = m[1] ?? m[2] ?? '';
+          if (/\p{L}'\p{L}/u.test(text)) {
+            const where = `${file.slice(ROOT.length + 1)}:${i + 1}`;
+            if (!APOSTROPHES_TOLEREES.includes(where)) hits.push(`${where} ${text.slice(0, 80)}`);
+          }
+        }
+      });
+    }
+  }
+  return hits;
+}
+
+describe('AUD-4 — apostrophe typographique dans les messages', () => {
+  it('imports, connecteurs et réunions : aucune apostrophe droite dans un message', () => {
+    expect(
+      straightApostrophes([
+        'src/core/imports', 'src/backend/modules/imports', 'src/renderer/features/imports',
+        'src/core/connectors', 'src/backend/modules/connectors', 'src/renderer/features/connectors',
+        'src/core/meetings', 'src/backend/modules/meetings', 'src/renderer/features/meetings',
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe('AUD-4 — aucun pluriel ni accord entre parenthèses', () => {
   it('imports (noyau, service, écrans)', () => {
     expect(offenders(['src/core/imports', 'src/backend/modules/imports', 'src/renderer/features/imports'])).toEqual([]);
