@@ -267,7 +267,12 @@ test('3 · poste B : rejoindre l’équipe par l’assistant, prendre le compte 
 
 async function synchroniser(page: Page): Promise<string> {
   await nav(page, 'Point de synchronisation');
-  await page.getByRole('button', { name: 'Synchroniser maintenant' }).click();
+  // W4-2 (essais-e2e-456-6) : le bilan précédent reste affiché tant qu’une nouvelle synchronisation ne l’a pas remplacé, et re-cliquer
+  // la rubrique déjà ouverte ne remonte pas la page. On attend donc la **fin de cette synchronisation** (le bouton, désactivé pendant
+  // qu’elle tourne, redevient actif : le bilan est posé juste avant), puis on lit le bilan : jamais celui d’avant. Pas de délai fixe.
+  const bouton = page.getByRole('button', { name: 'Synchroniser maintenant' });
+  await bouton.click();
+  await expect(bouton).toBeEnabled({ timeout: 30_000 });
   const bilan = page.getByRole('status').filter({ hasText: /envoyée|reçue|refusée|Aucune opération|Point joint/ }).first();
   await expect(bilan).toBeVisible({ timeout: 30_000 });
   return (await bilan.innerText()).trim();
@@ -521,11 +526,24 @@ async function choisirCompte(page: Page, nom: string, code: string) {
 // « (items.create) » : un nom technique pour une personne qui ne gère pas les droits. Texte commun à tous les refus de droits
 // (`src/backend/modules/access/service.ts`, repris par une dizaine d’essais) : changement large, relevant de la grille des droits (en pause).
 test.fixme('Demande W3-5-A · le refus d’un compte en lecture ne montre aucun nom de méthode', async () => {
-  await ouvrirProjet(pageA, 'Alpha');
-  await pageA.getByRole('button', { name: '+ Action' }).click();
-  await pageA.getByRole('dialog').getByLabel('Titre').fill('Action refusée');
-  await pageA.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
-  await expect(pageA.getByRole('alert').first()).not.toContainText(/\b[a-z]+\.[a-zA-Z]+\b/);
+  // W4-2 (essais-e2e-456-3) : sous le compte en **lecture** (Lou), comme l’essai 7 ; sous Camille (tous les droits) l’action serait créée
+  // et aucun refus ne s’afficherait. Il reste `fixme` : la grille des droits est en pause (D-219).
+  await nav(pageA, 'Membres et rôles');
+  await choisirCompte(pageA, 'Lou', 'code-lou');
+  try {
+    await ouvrirProjet(pageA, 'Alpha');
+    await pageA.getByRole('button', { name: '+ Action' }).click();
+    await pageA.getByRole('dialog').getByLabel('Titre').fill('Action refusée');
+    await pageA.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
+    const refus = pageA.getByRole('alert').first();
+    await expect(refus).toContainText('permission'); // le refus est bien affiché (attente positive) avant l’attente négative
+    await expect(refus).not.toContainText(/\b[a-z]+\.[a-zA-Z]+\b/);
+  } finally {
+    await pageA.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click().catch(() => undefined);
+    await pageA.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click().catch(() => undefined);
+    await nav(pageA, 'Membres et rôles');
+    await choisirCompte(pageA, 'Camille Test', 'code-camille');
+  }
 });
 
 test('8 · relance du poste B au milieu du parcours : rien n’est perdu ; compte créé sur A après l’inscription, son jeton demande une synchronisation', async () => {
@@ -659,7 +677,10 @@ test('9 · départ du poste B (permission donnée par A), puis réinscription pa
   await expect(pageB.locator('.view-list')).toContainText('Écrite avant la relance');
 });
 
-test('10 · clavier : l’assistant « Rejoindre une équipe » se remplit et se valide sans la souris, le focus est visible, Échap referme', async () => {
+// W4-2 (equipe-7, essais-e2e-456-4, essais-e2e-456-10) : tout est saisi **au clavier** (Tab, frappe), rien par `fill()` ; l’assistant n’a ni
+// fenêtre ni repli à refermer par Échap (JoinWizard : une section en ligne) : « Échap referme » n’est donc plus annoncé, et aucune fonction
+// n’est ajoutée. L’essai est **autonome** : il vise une adresse fermée (`http://127.0.0.1:1`, aucun point) et ne dépend d’aucun essai précédent.
+test('10 · clavier : l’assistant « Rejoindre une équipe » se remplit (Tab, frappe) et se valide (Entrée) sans la souris, le focus est visible', async () => {
   test.setTimeout(180_000);
   const sC = sandbox();
   const c = await launch(sC);
@@ -671,31 +692,44 @@ test('10 · clavier : l’assistant « Rejoindre une équipe » se remplit et se
     const ouvrir = rejoindre.getByRole('button', { name: 'Rejoindre une équipe…' });
     await ouvrir.focus();
     await page.keyboard.press('Enter');
-    await expect(rejoindre.getByLabel('Adresse du point à rejoindre')).toBeFocused();
+    const adresse = rejoindre.getByLabel('Adresse du point à rejoindre');
+    await expect(adresse).toBeFocused();
     // Le focus est rendu : un contour ou une ombre visible sur le champ actif.
-    const visible = await rejoindre.getByLabel('Adresse du point à rejoindre').evaluate((e) => {
+    const visible = await adresse.evaluate((e) => {
       const g = globalThis as unknown as { getComputedStyle(x: unknown): { outlineStyle: string; outlineWidth: string; boxShadow: string } };
       const s = g.getComputedStyle(e);
       return (s.outlineStyle !== 'none' && s.outlineWidth !== '0px') || s.boxShadow !== 'none';
     });
     expect(visible, 'focus visible sur le champ « Adresse du point à rejoindre »').toBe(true);
-    await page.keyboard.type(urlPoint);
-    // Tab : profil d’hébergement, jeton, dossier, « Choisir… » (l’ordre suit la lecture).
+    const ADRESSE_FERMEE = 'http://127.0.0.1:1';
+    const JETON = 'jeton-faux-0123456789-abcdefghij';
+    const DOSSIER = join(sC.workspaces, 'Clavier');
+    await page.keyboard.type(ADRESSE_FERMEE);
+    // Tab : profil d’hébergement, (empreinte facultative), jeton, dossier, « Choisir… » ; la frappe se fait au clavier dans chaque champ.
     const ordre: string[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8 && ordre[ordre.length - 1] !== 'Choisir…'; i++) {
       await page.keyboard.press('Tab');
-      ordre.push(await page.evaluate(() => {
-        const a = (globalThis as unknown as { document: { activeElement: { getAttribute(n: string): string | null; textContent: string | null } } }).document.activeElement;
-        return a.getAttribute('aria-label') ?? (a.textContent ?? '').trim().slice(0, 40);
-      }));
+      const nom = await page.evaluate(() => {
+        const a = (globalThis as unknown as { document: { activeElement: { getAttribute(n: string): string | null; textContent: string | null; labels?: { textContent: string | null }[] } } }).document.activeElement;
+        return (a.labels?.[0]?.textContent ?? a.getAttribute('aria-label') ?? (a.textContent ?? '')).trim().slice(0, 60);
+      });
+      ordre.push(nom);
+      if (nom.startsWith('Jeton de votre compte')) await page.keyboard.type(JETON);
+      if (nom.startsWith('Dossier où placer l’espace rejoint')) await page.keyboard.type(DOSSIER);
     }
-    expect(ordre[0]).toContain('Sur un poste de l’équipe'); // profil d’hébergement
+    expect(ordre[0]).toContain('Profil d’hébergement'); // profil d’hébergement, juste après l’adresse
+    const iJeton = ordre.findIndex((n) => n.startsWith('Jeton de votre compte'));
+    const iDossier = ordre.findIndex((n) => n.startsWith('Dossier où placer l’espace rejoint'));
+    expect(iJeton, 'le jeton est atteint par Tab').toBeGreaterThan(0);
+    expect(iDossier, 'le dossier suit le jeton').toBeGreaterThan(iJeton);
     expect(ordre[ordre.length - 1]).toBe('Choisir…'); // puis le bouton du dossier : l’ordre suit la lecture
-    await rejoindre.getByLabel('Jeton de votre compte').fill('jeton-faux-0123456789-abcdefghij');
-    await rejoindre.getByLabel('Dossier où placer l’espace rejoint').fill(join(sC.workspaces, 'Clavier'));
-    // Entrée dans un champ valide le formulaire (refus lisible du jeton faux), sans la souris.
+    // Ce qui a été tapé au clavier est bien dans les champs.
+    await expect(adresse).toHaveValue(ADRESSE_FERMEE);
+    await expect(rejoindre.getByLabel('Jeton de votre compte')).toHaveValue(JETON);
+    await expect(rejoindre.getByLabel('Dossier où placer l’espace rejoint')).toHaveValue(DOSSIER);
+    // Entrée dans un champ valide le formulaire, sans la souris : refus lisible (aucun point à cette adresse).
     await rejoindre.getByLabel('Dossier où placer l’espace rejoint').press('Enter');
-    await expect(rejoindre.getByRole('alert')).toContainText('Le point refuse ce jeton');
+    await expect(rejoindre.getByRole('alert')).toContainText('Point injoignable');
     await sansDefilementHorizontal(page, 'Rejoindre une équipe (clavier)');
   } finally {
     await c.app.close();

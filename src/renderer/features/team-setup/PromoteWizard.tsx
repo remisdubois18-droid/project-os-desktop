@@ -15,6 +15,7 @@ import { workspaceSections } from '../registry';
 import { TokenCopyFlow, type CopyOutcome } from './copy-messages';
 import { HOSTING_TOKEN_DISPLAY_MS, scheduleTokenForget } from '../../components/token-forget';
 import { contractProblems } from './validation';
+import { useVaultChangeWatcher } from '../sync/vault-reload';
 
 /** Clé de la section d'hébergement du chantier O (module `hosting`) ; renvoi affiché seulement si elle existe. */
 const HOSTING_SECTION = 'hosting';
@@ -24,14 +25,14 @@ const TOKEN_LABELS = {
   ok: 'jeton enregistré sur ce poste',
   'other-address': 'jeton saisi pour une autre adresse : à ressaisir',
   unavailable: 'coffre du poste indisponible : aucun jeton ne peut être enregistré sur ce poste',
-  unreadable: 'coffre du poste illisible : ressaisissez le jeton',
+  unreadable: 'coffre du poste verrouillé ou illisible : déverrouillez-le (bandeau du coffre) ; s’il reste illisible, ressaisissez le jeton',
 } as const;
 
 const NODE_LABELS = {
   individual: 'espace individuel',
   unavailable: 'coffre du poste indisponible : inscription impossible',
   'not-registered': 'poste non inscrit au point',
-  unreadable: 'coffre du poste illisible : poste à réinscrire',
+  unreadable: 'coffre du poste verrouillé ou illisible : déverrouillez-le (bandeau du coffre) ; s’il reste illisible, réinscrivez ce poste',
   registered: 'poste inscrit',
 } as const;
 
@@ -78,6 +79,16 @@ export function PromoteWizard() {
   const [backupPw2, setBackupPw2] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  // Coffre déverrouillé pendant que la page est ouverte : l'état du jeton et du poste est relu (equipe-2).
+  const veilleDuCoffre = useVaultChangeWatcher(() => {
+    // Toutes les lectures de l'assistant : un coffre verrouillé en fait échouer plusieurs (l'alerte de la page le dit).
+    ws.reload();
+    access.reload();
+    accounts.reload();
+    sync.reload();
+    profiles.reload();
+    setError(null);
+  });
   const [problems, setProblems] = useState<string[] | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState<SyncHostingProfile | null>(null);
@@ -138,7 +149,15 @@ export function PromoteWizard() {
 
   const a = access.data;
   const s = sync.data;
-  if (!a || !s) return <>{access.error || sync.error ? <ErrorBanner error={access.error ?? sync.error} /> : <Spinner />}</>;
+  // La veille du coffre est rendue aussi quand la page n'a que l'alerte (lectures refusées, coffre verrouillé) : c'est
+  // justement là qu'un déverrouillage doit la relire (equipe-2).
+  if (!a || !s)
+    return (
+      <>
+        {veilleDuCoffre}
+        {access.error || sync.error ? <ErrorBanner error={access.error ?? sync.error} /> : <Spinner />}
+      </>
+    );
 
   const team = a.team;
   const backupResolved = backup !== null || team;
@@ -203,6 +222,7 @@ export function PromoteWizard() {
 
   return (
     <div className="team-wizard">
+      {veilleDuCoffre}
       <ErrorBanner error={error} />
       <Problems list={problems} />
 
@@ -384,8 +404,8 @@ export function PromoteWizard() {
           </Button>
         </p>
         <p className="banner banner-info" role="note" data-testid="team-files-limit">
-          Limite de cette version : les projets, les réunions, les droits de l’équipe et les pièces jointes sont transmis aux autres postes ; l’audio
-          d’un enregistrement reste sur le poste qui l’a fait tant qu’il n’est pas partagé.
+          Limite de cette version : les projets que chaque compte peut lire, les réunions, les droits de l’équipe et les pièces jointes sont transmis aux
+          autres postes ; l’audio et la transcription d’un enregistrement restent sur le poste qui l’a fait tant qu’ils ne sont pas partagés.
         </p>
       </Step>
 
