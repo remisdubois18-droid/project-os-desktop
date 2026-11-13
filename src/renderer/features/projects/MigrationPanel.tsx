@@ -434,7 +434,7 @@ export function ResolvedLeftBehind({ resolutions, active: projectActive, onReope
   if (resolutions.length === 0) return null;
   return (
     <section data-migration="tranches" aria-labelledby={inForce.length > 0 ? 'migration-resolved-title' : undefined} aria-label={inForce.length > 0 ? undefined : 'Décisions aux changements de version'}>
-      {true && (
+      {inForce.length > 0 && (
         <>
           <h3 id="migration-resolved-title">Éléments tranchés aux changements de version</h3>
           <ul className="migration-history">
