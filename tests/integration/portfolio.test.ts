@@ -165,7 +165,7 @@ describe('charge partagée', () => {
     expect(caps).toMatchObject([{ resource: 'Claire', unit: 'j', period: 'week', capacity: 5, updatedBy: 'Testeur' }]);
     w = await app.call('portfolio.workload', { period: 'week' });
     expect(claire().cells.find((c) => c.period === '2026-10-05')).toMatchObject({ load: 7, overload: true });
-    expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Claire — Semaine du 05/10/2026 : 7 j sur 2 projet(s) pour une capacité partagée de 5 j (dépassement de 2 j).']);
+    expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Claire — Semaine du 05/10/2026 : 7 j sur 2 projets pour une capacité partagée de 5 j (dépassement de 2 j).']);
     const ev = (await app.call('history.list', {})).find((x) => x.action === 'portfolio.capacity_set');
     expect(ev?.data).toMatchObject({ summary: 'Capacité partagée de Claire : 5 j par semaine' });
 

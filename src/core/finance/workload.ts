@@ -35,6 +35,7 @@ import type {
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
 import { findType, stateCategory } from '../domain/method-model';
+import { plural } from '../domain/text';
 import { DEPARTURE_DAYS } from '../domain/workday-words';
 import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
 import { createWorkCalendar, MAX_DATE, MIN_DATE, workWeightBetween, type WorkCalendar } from '../domain/workdays';
@@ -491,7 +492,7 @@ export function computeWorkloadDetailed(
       `${typeTexts.join(' ; ')}.`,
       config.includeDone
         ? 'Éléments annulés exclus ; éléments terminés comptés (réglage de la méthode).'
-        : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : éléments terminés et annulés exclus${skippedDone ? ` (${skippedDone} élément(s) terminé(s) ignoré(s))` : ''}.`,
+        : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : éléments terminés et annulés exclus${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`,
       days === null
         ? `Surcharge = charge de la période supérieure à la capacité du projet, saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}). La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`
         : `Surcharge = charge de la période supérieure à la capacité du projet de cette période : la capacité saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}), réduite de ses jours non travaillés. La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
