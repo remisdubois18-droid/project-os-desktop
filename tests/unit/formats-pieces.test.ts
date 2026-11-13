@@ -260,9 +260,9 @@ describe('texte des formats importés comme pièce', () => {
     };
 
     it.each([
-      ['lignes', ['60,Nom', '61,1', '70,a', '70,b', '70,c', '70,d'], { maxRows: 3 }, "lecture : Ligne 8 : plus de 3 tâches ; la lecture de cette table s'arrête ici (notes suivantes ignorées)", 'Tâches (3 lues)'],
+      ['lignes', ['60,Nom', '61,1', '70,a', '70,b', '70,c', '70,d'], { maxRows: 3 }, "lecture : Ligne 8 : plus de 3 tâches ; la lecture de cette table s’arrête ici (notes suivantes ignorées)", 'Tâches (3 lues)'],
       ['champs', ['60,Nom,Début,Fin', '61,1,50,51', '70,a,1,2'], { maxFields: 2 }, 'lecture : Ligne 4 : 3 champs déclarés ; seuls les 2 premiers sont lus ; lecture : Ligne 5 : date illisible « 1 » (Début), gardée telle quelle', 'Tâches (1 lue)'],
-      ['plafond de valeurs', ['60,Nom,Début', '61,1,50', '70,a,b', '70,c,d', '70,e,f'], { maxCells: 3 }, "lecture : Ligne 6 : plus de 3 valeurs lues ; la lecture des tables s'arrête ici (notes suivantes ignorées) ; lecture : Ligne 5 : date illisible « b » (Début), gardée telle quelle", 'Tâches (1 lue)'],
+      ['plafond de valeurs', ['60,Nom,Début', '61,1,50', '70,a,b', '70,c,d', '70,e,f'], { maxCells: 3 }, "lecture : Ligne 6 : plus de 3 valeurs lues ; la lecture des tables s’arrête ici (notes suivantes ignorées) ; lecture : Ligne 5 : date illisible « b » (Début), gardée telle quelle", 'Tâches (1 lue)'],
       ['texte trop long', ['60,Nom', '61,1', '70,abcdefghijklmnop'], { maxValueChars: 10 }, 'lecture : Ligne 5 : valeur de 16 caractères, au-delà de la limite de 10 caractères d’un texte ; coupée à la lecture', 'Tâches (1 lue)'],
       ['redéfinition', ['60,Nom', '61,1', '70,a', '61,1', '70,b'], {}, 'lecture : Ligne 6 : nouvelle définition des champs (enregistrement 61) ignorée ; la première définition est gardée', 'Tâches (2 lues)'],
       ['ligne vide', ['60,Nom', '61,1', '70,', '70,b'], {}, 'lecture : Ligne 5 : tâche vide ignorée (et les suivantes du même genre)', 'Tâches (1 lue)'],
@@ -271,16 +271,17 @@ describe('texte des formats importés comme pièce', () => {
     });
 
     it.each([
-      ['lignes', tasks(5), { maxRows: 3 }, "lecture : Plus de 3 tâches : la lecture des tâches s'arrête là", 'Tâches (3 lues)'],
+      ['lignes', tasks(5), { maxRows: 3 }, "lecture : Plus de 3 tâches : la lecture des tâches s’arrête là", 'Tâches (3 lues)'],
       ['budget de la table (mspdiTaskTable)', tasks(5), { maxTableChars: 20 }, 'lecture : Table des tâches : plus de 20 caractères ; seules les 2 premières tâches sont lues', 'Tâches (2 lues)'],
       ['texte trop long', '<Tasks><Task><UID>1</UID><ID>1</ID><Name>abcdefghijklmnopqrst</Name></Task></Tasks>', { maxValueChars: 10 }, /^Aperçu tronqué \(lecture : .*valeur de 20 caractères, au-delà de la limite de 10 caractères.*\)\.$/u, 'Tâches (1 lue)'],
       [
         'liste des ressources (mspdiTaskTable)',
         `${tasks(1)}<Resources>${[1, 2, 3].map((i) => `<Resource><UID>${i}</UID><ID>${i}</ID><Name>Ressource${i}</Name></Resource>`).join('')}</Resources><Assignments>${[1, 2, 3].map((i) => `<Assignment><TaskUID>1</TaskUID><ResourceUID>${i}</ResourceUID></Assignment>`).join('')}</Assignments>`,
         { maxValueChars: 15 },
-        'lecture : Tâche 1 : liste des ressources (3 élément(s)) coupée à 15 caractères',
+        'lecture : Tâche 1 : liste des ressources (3 éléments) coupée à 15 caractères',
         'Tâches (1 lue)',
       ],
+
     ] as const)('XML de projet, %s', (_k, body, o, notice, count) => {
       expect(announced(xml(body, o), notice)[1]).toBe(count);
     });

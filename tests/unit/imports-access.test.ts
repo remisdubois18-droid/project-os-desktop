@@ -41,10 +41,10 @@ describe('Access interchange and loss checks', () => {
     (r: AccessResult) => { r.table = 'Other'; },
   ])('rejects malformed or inconsistent output %#', (mutate) => {
     const r = fixture([{ kind: 'text', value: 'value' }]); mutate(r);
-    expect(() => parseAccessResult(r, 'export-table')).toThrow('PROTOCOL_INVALID');
+    expect(() => parseAccessResult(r, 'export-table')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
   });
   it('rejects legacy wrong-protocol and partial JSON shapes', () => {
-    expect(() => parseAccessResult({ protocol: 2 }, 'tables')).toThrow('PROTOCOL_INVALID');
-    expect(() => parseAccessResult({ ...fixture([]), rows: [] }, 'tables')).toThrow('PROTOCOL_INVALID');
+    expect(() => parseAccessResult({ protocol: 2 }, 'tables')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
+    expect(() => parseAccessResult({ ...fixture([]), rows: [] }, 'tables')).toThrow(expect.objectContaining({ details: { reason: 'PROTOCOL_INVALID' } }));
   });
 });

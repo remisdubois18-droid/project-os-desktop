@@ -11,6 +11,7 @@
  * vides (`IsNull`) ne sont pas des lignes. Rien n'est calculé au-delà du fichier (aucun calendrier appliqué).
  */
 import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, XmlError, type XmlElement } from '../documents/xml';
+import { plural } from '../domain/text';
 import type { CsvIssue, CsvTable } from './csv';
 import { clipValue, joinBounded, PLANNING_LIMITS, quoteShort, valueCutMessage, type PlanningLimits } from './mpx';
 
@@ -117,7 +118,7 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
   for (const r of resources) {
     if (text(r, 'IsNull') === '1') continue;
     if (out.resources.length >= limits.maxRows) {
-      cut('rows-res', `Plus de ${limits.maxRows} ressources : la lecture des ressources s'arrête là.`);
+      cut('rows-res', `Plus de ${limits.maxRows} ressources : la lecture des ressources s’arrête là.`);
       break;
     }
     const uid = text(r, 'UID');
@@ -142,7 +143,7 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
     if (uid === '0' || text(t, 'IsNull') === '1') continue;
     const at = `Tâche ${quoteShort(text(t, 'ID') || uid)}`;
     if (out.tasks.length >= limits.maxRows) {
-      cut('rows-tasks', `Plus de ${limits.maxRows} tâches : la lecture des tâches s'arrête là.`);
+      cut('rows-tasks', `Plus de ${limits.maxRows} tâches : la lecture des tâches s’arrête là.`);
       break;
     }
     const duration = text(t, 'Duration');
@@ -208,7 +209,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     const line = i + 1;
     const where = `Tâche ${quoteShort(t.id || t.uid)}`;
     const list = (parts: string[], sep: string, what: string) =>
-      joinBounded(parts, sep, limits.maxValueChars, (n) => cut(`${what}-${line}`, line, `${where} : liste des ${what} (${n} élément(s)) coupée à ${limits.maxValueChars} caractères.`));
+      joinBounded(parts, sep, limits.maxValueChars, (n) => cut(`${what}-${line}`, line, `${where} : liste des ${what} (${plural(n, 'élément', 'éléments')}) coupée à ${limits.maxValueChars} caractères.`));
     const cells = [
       t.uid,
       t.id,
