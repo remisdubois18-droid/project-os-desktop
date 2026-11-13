@@ -506,6 +506,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
                 {formatDateTime(m.at)} ·{' '}
                 {m.fromKey !== m.toKey ? `« ${nameOf(m.fromKey)} » v${m.fromVersion} → « ${nameOf(m.toKey)} » v${m.toVersion}` : `${m.fromVersion} → ${m.toVersion}`} · {m.by}
                 {m.revertedAt && <span className="muted"> · annulée le {formatDateTime(m.revertedAt)} par {m.revertedBy}</span>}
+                {!m.revertible && !m.revertedAt && <span className="muted"> · retour impossible : le projet a changé depuis</span>}
                 {m.revertible && (
                   <Button size="sm" variant="ghost" onClick={() => void revert(m.id, m.fromVersion, m.fromKey !== m.toKey ? nameOf(m.fromKey) : null)}>
                     Annuler la migration
