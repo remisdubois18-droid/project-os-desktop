@@ -88,4 +88,11 @@ describe('AUD-2 : noms sans rien de visible', () => {
     }
     expect((await app.call('automation.list', { projectId: p.id })).buttons.map((x) => x.title)).toEqual(['Visible']);
   });
+
+  it('AUD-13 : modèle de tableau — nom sans rien de visible refusé', async () => {
+    const content = { columns: [{ name: 'À faire', limit: null }], intake: 0, labels: [], templates: [], cards: [] };
+    await app.call('boardmodel.save', { name: 'Visible', content });
+    for (const b of BLANKS) expect(await refusal(app.call('boardmodel.save', { name: b, content })), JSON.stringify(b)).toBe('VALIDATION');
+    expect((await app.call('boardmodel.list', {})).models.map((m) => m.name)).toEqual(['Visible']);
+  });
 });
