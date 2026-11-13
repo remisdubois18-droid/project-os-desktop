@@ -15,7 +15,7 @@ import { workspaceSections } from '../registry';
 import { TokenCopyFlow, type CopyOutcome } from './copy-messages';
 import { HOSTING_TOKEN_DISPLAY_MS, scheduleTokenForget } from '../../components/token-forget';
 import { contractProblems } from './validation';
-import { useReloadOnVaultChange } from '../sync/vault-reload';
+import { useVaultChangeWatcher } from '../sync/vault-reload';
 
 /** Clé de la section d'hébergement du chantier O (module `hosting`) ; renvoi affiché seulement si elle existe. */
 const HOSTING_SECTION = 'hosting';
@@ -72,8 +72,6 @@ export function PromoteWizard() {
   const access = useQuery(() => call('access.status'), []);
   const accounts = useQuery(() => call('access.accounts'), []);
   const sync = useQuery(() => call('sync.status'), []);
-  // Coffre déverrouillé pendant que la page est ouverte : l'état du jeton et du poste est relu (equipe-2).
-  useReloadOnVaultChange(() => sync.reload());
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
   const [backup, setBackup] = useState<{ kind: 'done'; path: string } | { kind: 'skipped' } | null>(null);
   // SEC-01 : la sauvegarde avant le passage en équipe est chiffrée par un mot de passe dédié (jamais réutilisé ailleurs).
@@ -81,6 +79,16 @@ export function PromoteWizard() {
   const [backupPw2, setBackupPw2] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  // Coffre déverrouillé pendant que la page est ouverte : l'état du jeton et du poste est relu (equipe-2).
+  const veilleDuCoffre = useVaultChangeWatcher(() => {
+    // Toutes les lectures de l'assistant : un coffre verrouillé en fait échouer plusieurs (l'alerte de la page le dit).
+    ws.reload();
+    access.reload();
+    accounts.reload();
+    sync.reload();
+    profiles.reload();
+    setError(null);
+  });
   const [problems, setProblems] = useState<string[] | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState<SyncHostingProfile | null>(null);
@@ -141,7 +149,15 @@ export function PromoteWizard() {
 
   const a = access.data;
   const s = sync.data;
-  if (!a || !s) return <>{access.error || sync.error ? <ErrorBanner error={access.error ?? sync.error} /> : <Spinner />}</>;
+  // La veille du coffre est rendue aussi quand la page n'a que l'alerte (lectures refusées, coffre verrouillé) : c'est
+  // justement là qu'un déverrouillage doit la relire (equipe-2).
+  if (!a || !s)
+    return (
+      <>
+        {veilleDuCoffre}
+        {access.error || sync.error ? <ErrorBanner error={access.error ?? sync.error} /> : <Spinner />}
+      </>
+    );
 
   const team = a.team;
   const backupResolved = backup !== null || team;
@@ -206,6 +222,7 @@ export function PromoteWizard() {
 
   return (
     <div className="team-wizard">
+      {veilleDuCoffre}
       <ErrorBanner error={error} />
       <Problems list={problems} />
 

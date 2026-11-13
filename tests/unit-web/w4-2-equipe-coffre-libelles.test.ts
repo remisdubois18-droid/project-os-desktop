@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SyncJournal, SyncStatus } from '../../src/core/contracts/api/sync';
 import { vaultChanged } from '../../src/renderer/features/sync/vault-reload';
 
+
 const status: SyncStatus = {
   available: true,
   reason: null,
@@ -48,8 +49,6 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => unknown) => ({ data: fn(), error: null, loading: false, reload: () => undefined }),
 }));
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ show: () => undefined, push: () => undefined }) }));
-// Rendu statique : le magasin externe du coffre n'a pas d'instantané serveur ; l'état est donné tel quel.
-vi.mock('../../src/renderer/features/vault/vault-state', () => ({ useVaultStatus: () => ({ status: null, error: null, loading: false, refresh: () => undefined }) }));
 vi.mock('../../src/renderer/shell/navigation', () => ({ useNavigation: () => ({ navigate: () => undefined }) }));
 
 const GESTE = 'coffre du poste verrouillé ou illisible : déverrouillez-le (bandeau du coffre)';
