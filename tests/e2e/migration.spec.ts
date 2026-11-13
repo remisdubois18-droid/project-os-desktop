@@ -57,6 +57,8 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   // Retour arrière : le projet revient en 1.0.0, la durée disparaît.
   await page.getByRole('tab', { name: 'Fiche projet' }).click();
   await page.getByRole('button', { name: 'Annuler la migration' }).click();
+  // W4-4 : la confirmation est la fenêtre de l'application (jamais la boîte du système).
+  await page.getByRole('dialog', { name: 'Annuler la migration ?' }).getByRole('button', { name: 'Annuler la migration' }).click();
   await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
   await expect(page.locator('.migration-history')).toContainText('annulée le');
   await page.getByRole('tab', { name: 'Historique' }).click();
