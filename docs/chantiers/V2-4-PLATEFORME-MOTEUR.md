@@ -1,6 +1,6 @@
 # V2-4 — Vague 2 de l’audit avant diffusion, domaine « moteur de la plateforme »
 
-**Statut** : en cours (lancé le 2026-11-13, décision D-216). **Branche** : `claude/v2-4-plateforme-moteur`, depuis la tête extraite `claude/orchestration-base` (intégration g46, `cf5921e`).
+**Statut** : restitué (lancé le 2026-11-13, décision D-216). **Branche** : `claude/v2-4-plateforme-moteur`, depuis la tête extraite `claude/orchestration-base` (intégration g46, `cf5921e`).
 **Responsable** : une seule session (cette fiche). Aucun UC neuf.
 
 ## Étape 0 — liste reçue et fichiers attribués
@@ -33,3 +33,33 @@ Liste : (1) coffre verrouillé à l’arrêt malgré un détachement en échec, 
 | 8g | D-12, mot de passe de sauvegarde non normalisé NFC (`backup/crypto.ts`) | oui : écrit « e + accent », rouvert avec « é » en un signe : refusé | `tests/integration/v2-4-mot-de-passe-nfc.test.ts`, rouge `b250281` | commit « V2-4 : D-12 mot de passe normalisé (NFC)… » | normalisation à l’écriture retirée : rouge ; essai de la forme d’origine retiré : rouge ; essai des deux formes retiré : rouge. Garde tenue : une sauvegarde faite avec la saisie brute (jouée par une clé nommée, `keyId`) se rouvre avec elle ; une clé d’espace (`keyId`) n’est jamais normalisée ; un mauvais mot de passe garde le même message. Coût : une seconde dérivation seulement si la saisie n’est pas déjà en NFC et que la première forme échoue |
 | 9 | D-1 d’AUD-8 : le serveur accepte un dossier relatif (`workspace/manager.ts` `create`) | oui, et `open` aussi (même défaut, message trompeur « ne contient pas d’espace ») | `tests/integration/v2-4-espace-chemin-relatif.test.ts`, rouge `db70965` | commit « V2-4 : D-1 d’AUD-8 … » (`manager.create`, `manager.open`, `backend-app.openWorkspace` : refus avant de fermer l’espace courant) | contrôle retiré de `create` : rouge ; retiré de `openWorkspace` : rouge. Phrase identique à `FULL_PATH_NEEDED` de l’écran |
 | 10 | D-2 d’AUD-8 : « N événement(s) » dans la ligne d’intégrité du Journal (`backup/audit.ts`) | **non reproduit** : le code porte déjà `plural(n, 'événement', 'événements')` depuis `15d2768` (AUD-5, AUD-2) ; `grep "événement(s)"` ne trouve plus que l’essai de détection `cal-cadence-ecrans` | `tests/integration/v2-4-journal-integrite-accords.test.ts` ajouté pour épingler le rendu exact au pluriel (le singulier n’est pas atteignable : un espace garde les événements de sa création, et une suppression laisse des numéros manquants) | essai seul, aucun changement de code | `plural` remis à « événement(s) » : rouge |
+
+## Passe de lecture
+
+Même défaut ailleurs dans le domaine : fermeture protégée par `try/finally` (`shutdown` : trouvé et corrigé, élément 1) ; réglages illisibles écrasés (le coffre garde déjà une copie `.illisible-…` : `settings.ts` fait de même, élément 7) ; planificateur de l’hébergement (`hosting/backup-schedule.ts`) : une archive roulante unique, état en base, pas d’accumulation, rien à corriger ; « (s) », apostrophes droites, « Phase », « dérogation » dans les textes du domaine : aucun reste. Seul « alerte(s) » subsiste dans `backup/audit.ts:847`, relu à l’identique d’un texte écrit par les réunions (D-2 d’AUD-5) : à changer ensemble, hors de ma liste.
+
+## Demandes (non corrigées)
+
+- **D-9 (verrou du même poste, pid réutilisé)** : comportement voulu, épinglé par `tests/unit/workspace-lock.test.ts:82` ; reprise confirmée pour un processus vivant = décision de sûreté.
+- **Secrets en clair migrés sans test d’existence** (`vault.ts` `migratePlaintextInto`) : c’est la décision D-3 (quelle valeur l’emporte), non changée.
+- **Purge des sauvegardes d’avant migration** : fonction neuve.
+- **`backup.cancel` « toujours permis »** : grille des droits, hors périmètre.
+- **`publisher` du manifeste d’extension**, **modèle « mesuré »**, **`ECONNREFUSED`** (`providers/http.ts`), **`ERR_…`** (`extension-host/host.ts`), **`util/export-target.ts`** : fichiers hors de ma liste.
+- **« alerte(s) »** (`meetings/service.ts:1106`, relu par `backup/audit.ts:847`) : à changer ensemble par le responsable des réunions.
+- **`workspace.open` d’un chemin relatif déjà stocké** : refus désormais ; aucun cas connu, à surveiller.
+
+## Documents `docs/**` à reprendre par ORCH
+
+Aucune citation trouvée dans `docs/guide` ni `docs/VERIFICATION_WINDOWS.md` des textes changés (« Archive chiffrée (POSENC v1) », « Empreintes SHA-256 conformes », « quick_check », « coffre illisible : renouvelez-le », « Un enregistrement de ce projet… » pour un don ou un retour). Fiche `AUD-5-PLATEFORME.md` : D-5, D-6, D-7, D-9, D-10, D-12 et `AUD-8-INTERFACE.md` D-1, D-2 sont traitées ici ; à mettre à jour.
+
+## Restitution
+
+**Corrigés** : éléments 1, 2, 3, 4, 5, 7, 8 (a, b, g), 9 ; **non reproduit** : 10 (déjà corrigé) ; **Demande** : 6 et le reste de 8. Aucun contrat modifié, aucune migration.
+
+**Résultats exacts** (conteneur Linux, `POS_E2E_SANDBOX_USER=ubuntu`) :
+- `npm run typecheck` : 0 erreur à chaque commit.
+- `npx vitest run` complet : 7 fichiers en échec, 19 échecs, 15 571 réussis, 147 ignorés, 1 échec attendu. Échecs connus du conteneur : `documents-one` (4), `formats-pieces` (2), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2). Septième fichier : `tl1b-notification` (« Electron failed to install », téléchargement concurrent du binaire pendant l’exécution complète) ; relancé seul : 20 réussis. Un échec passager de `backup-interruptions` pendant une mutation faite en parallèle ; relancé seul : 6 réussis, puis vert dans l’exécution complète.
+- `node scripts/build.mjs` : réussi.
+- e2e (`aud-8-accueil-chemin-relatif`, `export-au-choix`, `f3b-pret-confirmation`, `hosting`, `resilience`) : 6 réussis.
+
+**Limites** : rien n’a été vu par une personne ; rien exécuté sous Windows (EPERM, EBUSY, DPAPI, NTFS non éprouvés ; pannes disque simulées par injection). Le singulier de « 1 événement » n’est pas atteignable par l’application.
