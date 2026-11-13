@@ -7,12 +7,17 @@ import { useEffect, useRef, useState } from 'react';
 import type { WorkspaceOpening } from '../../core/contracts/entities';
 import { formatBytesFr } from '../../core/backup/errors';
 import { call } from '../api/client';
+import { focusOrigin, restoreFocus } from '../components/ui';
 
 export function OpeningOverlay({ opening }: { opening: WorkspaceOpening }) {
   const [asked, setAsked] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // Comme la fenêtre commune : le déclencheur est noté avant de prendre le focus et le reçoit à la fermeture (annulation,
+    // échec) s'il est encore là et atteignable.
+    const declencheur = focusOrigin();
     dialog.current?.focus();
+    return () => restoreFocus(declencheur);
   }, []);
   const pct = opening.totalBytes > 0 ? Math.min(100, Math.round((opening.doneBytes / opening.totalBytes) * 100)) : null;
   const cancelling = asked || opening.cancelling;
