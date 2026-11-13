@@ -41,6 +41,7 @@ async function decor() {
   const a = await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Recenser' });
   const b = await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Former' });
   await app.call('links.create', { projectId: p1, fromId: b.id, toId: a.id, kind: 'depends_on' });
+  await app.call('links.create', { projectId: p1, fromId: a.id, toId: b.id, kind: 'relates' });
   await app.call('methods.importDefinition', { definition: noteMethod() });
   const p2 = (await app.call('projects.create', { name: 'Archives', methodKey: 'test.documents' })).id;
   const v1 = writeDocx(join(r, 'v1.docx'), p('Première'));
@@ -52,7 +53,7 @@ const trouves = async (text: string, extra: Record<string, unknown> = {}) => (aw
 
 async function csvLignes(text: string): Promise<string> {
   const dest = join(r, `journal-${Math.abs([...text].reduce((h, c) => h * 31 + c.charCodeAt(0), 7))}.csv`);
-  await app.call('backup.auditExportCsv', { destination: dest, password: PW, filters: { text } });
+  await app.call('backup.auditExportCsv', { destination: dest, password: PW, text });
   return decryptedText(dest);
 }
 
@@ -64,10 +65,13 @@ describe('W4-1 journal-1 : le filtre « Texte » trouve le sujet affiché', () =
     expect(await csvLignes('dépendance')).toContain('(dépendance)');
   });
 
-  it('« lien » trouve aussi un lien d’un autre genre (genre inconnu : « lien »)', async () => {
+  it('« lien » trouve un lien « relates » et un lien d’un genre de module inconnu, tous deux lus « lien »', async () => {
     await decor();
+    const session = app.requireSession();
+    session.tx(() => session.record({ projectId: null, entityKind: 'link', entityId: 'l-inconnu', action: 'created', data: { kind: 'genre_de_module', fromId: 'x', toId: 'y' } }));
     const ev = await trouves('lien', { elementTypes: ['link'] });
-    expect(ev.length).toBeGreaterThan(0);
+    expect(ev.some((e) => e.subject.endsWith('(lien)') && e.subject.startsWith('A-1'))).toBe(true);
+    expect(ev.some((e) => e.entityId === 'l-inconnu')).toBe(true);
   });
 
   it('le titre d’un document trouve l’événement du document, pas seulement celui de l’élément', async () => {
