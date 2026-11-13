@@ -9,6 +9,7 @@
 import { DEPARTURE_DAYS } from './workday-words';
 import { addDays, formatDateFr, isIsoDate } from './dates';
 import { addWorkdays, isWorkday, type WorkCalendar } from './workdays';
+import { isBlankText } from './text';
 import {
   BUTTON_COMMENT_MAX,
   BUTTON_DUE_DAYS_MAX,
@@ -67,7 +68,7 @@ const bad = (message: string): { ok: false; message: string } => ({ ok: false, m
 export function validateButtonName(raw: unknown): Check<string> {
   if (typeof raw !== 'string') return bad(NAME_EMPTY_MESSAGE);
   const name = raw.replace(/\s+/g, ' ').trim();
-  if (name === '') return bad(NAME_EMPTY_MESSAGE);
+  if (isBlankText(name)) return bad(NAME_EMPTY_MESSAGE);
   if (CONTROL.test(name)) return bad('Le nom d’un bouton ne peut pas contenir de caractère de commande.');
   if (count(name) > BUTTON_NAME_MAX) return bad(nameTooLongMessage());
   return { ok: true, value: name };
@@ -76,7 +77,7 @@ export function validateButtonName(raw: unknown): Check<string> {
 function cleanLine(raw: unknown, max: number, what: string): Check<string> {
   if (typeof raw !== 'string') return bad(`${what} : texte attendu.`);
   const v = raw.replace(/\s+/g, ' ').trim();
-  if (v === '') return bad(`${what} : ce champ est vide.`);
+  if (isBlankText(v)) return bad(`${what} : ce champ est vide.`);
   if (CONTROL.test(v)) return bad(`${what} : caractère non permis.`);
   if (count(v) > max) return bad(`${what} : ${max} signes au plus.`);
   return { ok: true, value: v };
