@@ -58,8 +58,13 @@ Essai : `tests/e2e/w3-2-methode-personnalisee.spec.ts` (un seul fichier, une seu
 - `npm run typecheck` : 0 erreur.
 - Essai du lot : `node scripts/run-e2e.mjs tests/e2e/w3-2-methode-personnalisee.spec.ts` : réussi (environ 15 s).
 - Essais neufs : `w3-2-alerte-doublon`, `w3-2-apercu-statuts`, `w3-2-guide-studio` : réussis ; contrôle du guide (`npx vitest run guide`) : 5 fichiers, 68 essais réussis.
-- vitest complet et e2e complet : voir la section suivante.
+- **vitest complet** (`npx vitest run`, tête `04f237b3` plus le guide) : 1 500 fichiers, 1 491 réussis, 6 en échec, 3 ignorés ; **15 643 essais réussis, 19 en échec**, 147 ignorés, 1 échec attendu. Les 19 échecs sont **tous des échecs connus du conteneur** : `documents-one` (4), `formats-pieces` (1 d’intégration, 1 unitaire), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2). Aucun autre.
+- **e2e complet** (`node scripts/run-e2e.mjs`, build de la tête poussée, 44,0 minutes) : **588 réussis, 9 ignorés, 1 échec** : `documents-one` (connu, outils absents du conteneur). Aucun autre échec ; `f1b-signature-fichier` et `t6-inserer-colonne` ont réussi cette fois.
 
 ## Restitution
 
-À compléter après les passages complets (voir ci-dessous).
+- **Statut** : lot rendu, pas « terminé » au sens de CLAUDE.md (rien vu par une personne, rien sous Windows).
+- **UC couverts** : UC-07 à UC-14, UC-20, UC-22, UC-42 (parcours, pas de UC nouveau).
+- **Fichiers modifiés (src)** : `src/renderer/features/studio/SimulationPanel.tsx`, `src/renderer/features/studio/PackDialogs.tsx`, `src/renderer/features/projects/MigrationPanel.tsx` (une ligne chacun). Guides : `docs/guide/studio/01`, `03`, `08`. Essais neufs : `tests/e2e/w3-2-methode-personnalisee.spec.ts`, `tests/unit-web/w3-2-alerte-doublon.test.ts`, `tests/unit-web/w3-2-apercu-statuts.test.ts`, `tests/unit/w3-2-guide-studio.test.ts`. Aucun essai existant changé, aucun contrat, aucune migration, aucune méthode fournie touchés.
+- **Défauts corrigés** : W3-2-1 à W3-2-4. **Demandes ouvertes** : D1 à D4.
+- **Limites** : voir « Ce qui n’a pas été joué ».
