@@ -191,7 +191,7 @@ export function ToolProfileBar({ preview, settings, busy, onApply }: { preview: 
         Essayé sur fichier fabriqué : les noms de colonnes sont à confirmer sur un export réel.
       </p>
       <p className="small">
-        Un élément déjà présent est retrouvé d’abord par le numéro de ticket de l’outil (« Clé externe »), puis par la référence ProjectOS, puis par le titre. Le numéro de ticket n’est connu que des
+        Un élément déjà présent est retrouvé d’abord par le numéro de ticket de l’outil (« Clé externe »), puis par la référence Project OS, puis par le titre. Le numéro de ticket n’est connu que des
         éléments importés avec lui, sur ce poste : pour un élément créé avant, ou à la main, un titre modifié crée un doublon, annulable par lot.
       </p>
       <div className="imports-saved-row">
