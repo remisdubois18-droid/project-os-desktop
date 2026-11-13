@@ -107,9 +107,10 @@ export function VaultGate() {
           )}
           {s === 'none' && (
             <>
-              <strong>Aucun coffre chiffré en service.</strong> Les secrets du poste ne peuvent pas être gardés : choisissez un coffre
-              chiffré (applicatif à mot de passe, ou fichier « .posvault » existant) ou acceptez explicitement le risque « sans coffre »
-              — choix tracé.{' '}
+              <strong>Aucun coffre n’est prêt sur ce poste.</strong> Le coffre est l’endroit chiffré où ce logiciel range vos mots de
+              passe et vos accès aux services ; sans lui, il ne peut pas les garder. Vous pouvez créer un coffre protégé par un mot de
+              passe, rouvrir un coffre déjà créé (fichier dont le nom se termine par « .posvault »), ou continuer sans coffre : vos mots
+              de passe seront alors gardés sans chiffrement, et ce choix est noté dans le journal.{' '}
               <Button size="sm" variant="secondary" onClick={() => setPanelOpen(true)}>
                 Coffre des secrets…
               </Button>
