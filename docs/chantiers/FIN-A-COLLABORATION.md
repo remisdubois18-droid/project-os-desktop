@@ -79,3 +79,7 @@ D-3 (texte `statusLabel` « fichiers non synchronisés (C5) », hors de mes fich
 ## Proposition de ligne STATUS d'UC-42 (D-1, à poser par ORCH)
 
 « UC-42 — vérifié (Linux), postes simulés : fichiers joints par empreinte déposés/reçus/posés et affichés sur la page Synchronisation (e2e deux Electron + point réel) ; partage des enregistrements de bout en bout à deux postes (publication, réception, retrait d'accord et purge enfilés par la file de K) ; même compte sur un second poste, lecture seule refusée. Reste : Windows, vrai réseau et deuxième PC réel, équipe complète SD (en pause), D-3. »
+
+## Clôture (ORCH, 2026-11-13)
+
+FIN-A intégré avec AUD-7 et V2-7 et clos par l’intégration g46 (D-219) ; constats de la revue adverse (D-217) corrigés par AUD-7 ; D-3 levée (phrase de `statusLabel` vraie) ; ligne STATUS d’UC-42 posée.
