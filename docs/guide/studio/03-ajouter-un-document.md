@@ -14,7 +14,7 @@
 6. Cliquez sur **Enregistrer le brouillon**.
 7. Dans un projet, l’onglet **Étapes et jalons** liste les **Documents à fournir** ; **Créer ce document** crée le document.
 
-Un document est **fourni** seulement quand il est dans un état « fait », par exemple « Validé ». Rien n’est créé d’office.
+Un document est **fourni** seulement quand il est dans un statut « fait », par exemple « Validé ». Rien n’est créé d’office.
 
 ## Capture
 

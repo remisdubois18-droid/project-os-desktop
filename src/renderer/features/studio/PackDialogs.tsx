@@ -152,7 +152,7 @@ function Preview({ preview }: { preview: PackPreview }) {
       {preview.appliesTo && <p className="small">À quels projets : {preview.appliesTo}</p>}
       <ul className="small">
         <li>Types d’éléments : {preview.summary.objectTypes.join(', ') || 'aucun'}</li>
-        <li>Statuts : {preview.summary.workflows.join(', ') || 'aucun'}</li>
+        <li>Statuts : {preview.summary.workflows.map((w) => w.replace(/^Statuts : /, '')).join(', ') || 'aucun'}</li>
         <li>Vues : {preview.summary.views.join(', ') || 'aucune'}</li>
         <li>Étapes : {preview.summary.phases.join(' → ') || 'aucune'}</li>
       </ul>
