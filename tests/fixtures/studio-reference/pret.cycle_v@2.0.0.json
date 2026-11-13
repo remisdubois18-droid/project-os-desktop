@@ -76,7 +76,7 @@
           {
             "message": "Au moins une exigence est validée.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -195,7 +195,7 @@
           {
             "message": "Au moins un test unitaire est réussi.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -251,7 +251,7 @@
           {
             "message": "Au moins un test d’intégration est réussi.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -317,7 +317,7 @@
           {
             "message": "Au moins un test de validation est réussi.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -629,7 +629,7 @@
       {
         "message": "Au moins une exigence est validée.",
         "ok": false,
-        "detail": "0 élément(s) pour 1 attendu(s).",
+        "detail": "0 élément pour 1 attendu.",
         "enDefaut": 0
       },
       {
