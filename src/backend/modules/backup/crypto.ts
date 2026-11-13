@@ -258,6 +258,15 @@ async function deriveKey(password: string, header: PosencHeader): Promise<Buffer
   }
 }
 
+/**
+ * Matières à essayer pour un mot de passe saisi : sa forme normalisée (NFC, celle des sauvegardes récentes) puis, si elle
+ * diffère, la saisie d'origine (sauvegardes faites avant la normalisation : elles ne doivent jamais devenir illisibles).
+ */
+const typedCandidates = (typed: string): string[] => {
+  const nfc = typed.normalize('NFC');
+  return nfc === typed ? [typed] : [nfc, typed];
+};
+
 /** Options d'écriture : `password` est la matière de la clé (mot de passe choisi ou clé d'espace). */
 export interface PosencEncryptOptions {
   kind: PosencKind;
@@ -302,7 +311,9 @@ export class PosencEncryptor {
       documentation: DOC,
     };
     this.headerLine = Buffer.from(`${JSON.stringify(this.header)}\n`, 'utf8');
-    this.key = deriveKeySync(opts.password, this.header);
+    // Mot de passe saisi : forme normalisée (NFC), pour que « é » en un signe ou en deux ouvre la même sauvegarde. Une clé d'espace
+    // (`keyId`) est une matière générée, gardée telle quelle.
+    this.key = deriveKeySync(opts.keyId === undefined ? opts.password.normalize('NFC') : opts.password, this.header);
   }
 
   private aad(index: number, last: boolean): Buffer {
@@ -434,9 +445,18 @@ export class PosencReader {
       } else if (material === null) {
         throw passwordRequired();
       }
-      const key = await deriveKey(material, header);
       const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
-      return new PosencReader(path, fd, header, line, key, blocks, plainSize);
+      const candidates = opts.password !== undefined ? typedCandidates(material) : [material];
+      for (let i = 0; ; i++) {
+        const reader = new PosencReader(path, fd, header, line, await deriveKey(candidates[i]!, header), blocks, plainSize);
+        if (i === candidates.length - 1) return reader;
+        try {
+          reader.plainBlock(0);
+          return reader;
+        } catch {
+          // Autre forme du mot de passe saisi.
+        }
+      }
     } catch (e) {
       try {
         closeSync(fd);
@@ -464,7 +484,7 @@ export class PosencReader {
       const found = readPosencHeader(fd);
       if (!found) throw new PosError('VALIDATION', 'Ce fichier n’est pas un fichier Project OS chiffré.', { path });
       const { header, line } = found;
-      let key: Buffer;
+      let key: Buffer | null;
       if (opts.derivedKey !== undefined) {
         // Clé déjà dérivée par l'écriture de ce fichier : aucune dérivation ; chaque bloc reste authentifié par elle.
         if (opts.derivedKey.length !== 32) throw new PosError('VALIDATION', 'Clé de relecture invalide.');
@@ -477,7 +497,19 @@ export class PosencReader {
         } else if (material === null) {
           throw passwordRequired();
         }
-        key = deriveKeySync(material, header);
+        key = null;
+        const candidates = opts.password !== undefined ? typedCandidates(material) : [material];
+        const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
+        for (let i = 0; ; i++) {
+          const reader = new PosencReader(path, fd, header, line, deriveKeySync(candidates[i]!, header), blocks, plainSize);
+          if (i === candidates.length - 1) return reader;
+          try {
+            reader.plainBlock(0);
+            return reader;
+          } catch {
+            // Autre forme du mot de passe saisi.
+          }
+        }
       }
       const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
       return new PosencReader(path, fd, header, line, key, blocks, plainSize);
