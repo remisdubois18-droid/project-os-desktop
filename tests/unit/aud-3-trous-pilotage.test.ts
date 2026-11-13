@@ -46,7 +46,7 @@ describe('risques : ordre à criticité égale', () => {
   const def: MethodDefinition = withRecommendedRisks({ ...simpleMethod_1_3_0, key: 'test.risques', version: '1.0.0' });
   const riskType = def.objectTypes.find((t) => t.key === 'risque')!;
   const risk = (ref: string): Item =>
-    ({ id: `id-${ref}`, projectId: 'p', typeKey: 'risque', ref, title: `Risque ${ref}`, state: 'identifie', fields: applyFormulas(riskType.fields, { probabilite: 'probable', impact: 'critique' }), provenance: { kind: 'manual' }, rev: 1, createdAt: '', createdBy: 't', updatedAt: '', updatedBy: 't', deletedAt: null }) as Item;
+    ({ id: `id-${ref}`, projectId: 'p', typeKey: 'risque', ref, title: `Risque ${ref}`, state: 'identifie', fields: applyFormulas(riskType.fields, { probabilite: 'probable', impact: 'critique' }), phase: null, origin: { kind: 'manual' }, rev: 1, createdAt: '', createdBy: 't', updatedAt: '', updatedBy: 't', deletedAt: null }) as Item;
   // Mutation : le départage par référence (`a.ref.localeCompare`) retiré du tri du registre.
   it('à criticité égale, les risques sont rangés par référence (ordre naturel), quel que soit l’ordre reçu', () => {
     const r = computeRiskRegister(def, resolveRisksConfig(def), [risk('RQ-10'), risk('RQ-2'), risk('RQ-1')]);

@@ -3,7 +3,7 @@
  * à variables), voir l'aperçu aux valeurs réelles du projet, choisir le format (texte, mail, Teams, Word) et copier.
  * Aucun envoi ni planification. La copie passe par le processus principal (`communications.copy`).
  */
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   COMMUNICATION_FORMAT_LABELS,
   COMMUNICATION_FORMATS,
@@ -42,6 +42,17 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
     (n) => n.some((x) => x.entityKind === 'communication'),
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Textes modifiés et non enregistrés, par communication : ouvrir une autre communication ne les perd pas (AUD-4).
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const keepDraft = (id: string, d: Draft | null) =>
+    setDrafts((all) => {
+      if (d === null) {
+        if (!(id in all)) return all;
+        const { [id]: _gone, ...rest } = all;
+        return rest;
+      }
+      return { ...all, [id]: d };
+    });
   const [standardKey, setStandardKey] = useState(STANDARD_COMMUNICATIONS[0]!.key);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -128,7 +139,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
       </aside>
       <section className="comm-main" aria-label="Communication">
         {selected ? (
-          <Editor key={selected.id} ctx={ctx} record={selected} canWrite={canWrite === true} onChanged={(r) => setSelectedId(r.id)} onError={setError} run={run} />
+          <Editor key={selected.id} ctx={ctx} record={selected} kept={drafts[selected.id]} onKeep={keepDraft} canWrite={canWrite === true} onChanged={(r) => setSelectedId(r.id)} onError={setError} run={run} />
         ) : (
           <EmptyState title="Choisissez une communication">Le texte s’affiche avec les valeurs réelles du projet (retards, décisions, prochaine réunion…), prêt à copier.</EmptyState>
         )}
@@ -140,6 +151,8 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
 function Editor({
   ctx,
   record,
+  kept,
+  onKeep,
   canWrite,
   onChanged,
   onError,
@@ -147,6 +160,9 @@ function Editor({
 }: {
   ctx: ProjectContext;
   record: CommunicationRecord;
+  /** Texte non enregistré gardé par la liste, s'il y en a un. */
+  kept: Draft | undefined;
+  onKeep: (id: string, draft: Draft | null) => void;
   canWrite: boolean;
   onChanged: (r: CommunicationRecord) => void;
   onError: (e: ApiError | null) => void;
@@ -156,12 +172,15 @@ function Editor({
   const toast = useToast();
   const ids = { title: useId(), subject: useId(), body: useId(), assignee: useId(), meeting: useId(), variable: useId() };
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const [draft, setDraft] = useState<Draft>({ title: record.title, subject: record.subject, body: record.body });
+  const [draft, setDraft] = useState<Draft>(kept ?? { title: record.title, subject: record.subject, body: record.body });
   const [format, setFormat] = useState<CommunicationFormat>('text');
   const [assignee, setAssignee] = useState<string | null>(null);
   const [meetingChoice, setMeetingChoice] = useState<string | null>(null);
 
   const dirty = draft.title !== record.title || draft.subject !== record.subject || draft.body !== record.body;
+  useEffect(() => {
+    onKeep(record.id, dirty ? draft : null);
+  }, [dirty, draft, record.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const used = useMemo(() => usedVariables({ title: draft.title, subject: draft.subject, body: draft.body }), [draft]);
   const needs = {
     risks: used.includes('risques'),
@@ -186,7 +205,7 @@ function Editor({
   const copy = async () => {
     onError(null);
     const r = await run(() => call('communications.copy', { projectId, text: rendered.text, ...(rendered.html ? { html: rendered.html } : {}) }));
-    if (r) toast.success(r.withHtml ? 'Copié avec mise en forme : collez dans Word' : `Copié (${COMMUNICATION_FORMAT_LABELS[format].toLowerCase()})`);
+    if (r) toast.success(r.withHtml ? 'Copié avec mise en forme : collez dans Word' : `Copié au format « ${COMMUNICATION_FORMAT_LABELS[format]} »`);
   };
   const insertVariable = (name: string) => {
     const el = bodyRef.current;

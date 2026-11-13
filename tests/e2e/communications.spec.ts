@@ -97,7 +97,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
 
   // Texte brut : le presse-papiers (lu côté principal) contient les retards réels, sans mise en forme riche.
   await page.getByRole('button', { name: 'Copier', exact: true }).click();
-  await expect(page.getByText('Copié (texte brut)')).toBeVisible();
+  await expect(page.getByText('Copié au format « Texte brut »')).toBeVisible();
   let clip = await readClipboard(app);
   expect(clip.text).toContain('A-1 — Relancer le fournisseur (échéance');
   expect(clip.text).toContain('6 jours de travail de retard ; responsable : Alice');
@@ -127,7 +127,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await expect(preview).not.toContainText('A-2');
   await page.getByRole('radio', { name: /Mail/ }).check();
   await page.getByRole('button', { name: 'Copier', exact: true }).click();
-  await expect(page.getByText('Copié (mail (objet + corps))')).toBeVisible();
+  await expect(page.getByText('Copié au format « Mail (objet + corps) »')).toBeVisible();
   clip = await readClipboard(app);
   expect(clip.text).toMatch(/^Objet : Projet en retard — Relance : éléments en retard\n\nBonjour Alice,/);
   expect(clip.text).toContain('A-1 — Relancer le fournisseur');
