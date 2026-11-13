@@ -16,6 +16,10 @@ function missingDocumentsFile(e: ApiError): boolean {
   return e.code === 'WORKSPACE_INVALID' && d?.integrity === 'missing_file' && typeof d.path === 'string' && d.path.startsWith('files/documents/');
 }
 
+/** Chemin complet : lettre de lecteur, chemin réseau ou racine. Un chemin relatif se lirait depuis le dossier de travail de l'application. */
+const ABSOLUTE_PATH = /^([a-zA-Z]:[\\/]|\\\\|\/)/;
+export const FULL_PATH_NEEDED = 'Indiquez le chemin complet du dossier, depuis la racine du disque (ou utilisez « Parcourir… »).';
+
 function sanitize(name: string): string {
   return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon espace';
 }
@@ -74,6 +78,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const create = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
+      if (!ABSOLUTE_PATH.test(directory.trim())) throw new ApiError('VALIDATION', FULL_PATH_NEEDED);
       if (!nameConfirmed && userName.trim()) await call('profile.update', { name: userName.trim() });
       await call('workspace.create', { directory: directory.trim(), name: name.trim() });
     });
@@ -124,7 +129,11 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const openTyped = (e: FormEvent) => {
     e.preventDefault();
-    if (openPath.trim()) void run(() => open(openPath.trim()));
+    if (!openPath.trim()) return;
+    void run(async () => {
+      if (!ABSOLUTE_PATH.test(openPath.trim())) throw new ApiError('VALIDATION', FULL_PATH_NEEDED);
+      await open(openPath.trim());
+    });
   };
 
   const foreignLock = foreignLockOf(error, attempted) ?? (error ? null : foreignLockOf(startupError, startupDirectory));
