@@ -128,6 +128,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   const generer = page.getByRole('dialog', { name: 'Générer un document' });
   await expect(generer).toBeVisible();
   await controlerEcran(page, 'Générer un document');
+  await fenetreOuverteVisible(page, 'Générer un document');
   await generer.getByLabel('Titre du document').fill('Suivi de la bascule');
   await generer.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(generer).toBeHidden();
@@ -142,6 +143,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog().getByLabel('Objet').fill('Comité de bascule');
   await controlerEcran(page, 'Planifier une réunion');
+  await fenetreOuverteVisible(page, 'Planifier une réunion');
   await dialog().getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog()).toBeHidden();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -197,6 +199,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await dialog().getByLabel('Décideur').fill('Direction des systèmes d’information');
   await dialog().getByLabel('Date de décision').fill(today);
   await controlerEcran(page, 'Fiche de la décision');
+  await fenetreOuverteVisible(page, 'Fiche de la décision');
   await dialog().getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'D-1 : Prise' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -237,6 +240,12 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
     // « Méthodes » est l'écran des auteurs de méthodes (audité par AUD-1) : sa colonne « Clé » montre la clé de la méthode.
     await controlerEcran(page, `Rubrique « ${rubrique} »`, { tolere: rubrique === 'Méthodes' ? [/builtin\./] : [] });
   }
+  // « Mon travail » avec un projet actif : la réunion de la semaine y figure (rien n'est attribué à Camille : tous les projets).
+  await nav().getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  await expect(page.getByText('R-1 Comité de bascule')).toBeVisible();
+  await controlerEcran(page, 'Mon travail (projet actif)');
+  await shot(page, 'w3-1-17-mon-travail');
   await nav().getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Déploiement messagerie' }).first().click();
 
@@ -270,6 +279,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(cloture.locator('.check-ko')).toHaveCount(0);
   await cloture.getByRole('button', { name: 'Clôturer le projet…' }).click();
   await controlerEcran(page, 'Clôture du projet');
+  await fenetreOuverteVisible(page, 'Clôture du projet');
   await dialog().getByLabel('Bilan de clôture').fill('Messagerie basculée ; 12 boîtes vérifiées après coup.');
   await dialog().getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(cloture.getByRole('heading', { name: /Clôture du projet/ })).toContainText('Clôturé');
@@ -410,5 +420,53 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await recherche.getByRole('combobox', { name: titre }).fill('zzzzqqqq');
   await expect(recherche.getByRole('status')).toContainText(/Aucun résultat|Rien/);
   await controlerEcran(page, 'Recherche sans résultat');
+  await app.close();
+});
+
+test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écrans du parcours)', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await fenetre(app);
+  const dialog = () => page.getByRole('dialog');
+  await page.getByLabel('Nom de l’espace').fill('Clavier');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Clavier');
+  await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
+  await page.getByRole('radio', { name: /Méthode par phases/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Essai clavier');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await dialog().getByLabel('Titre').fill('Première action');
+  await dialog().getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog()).toBeHidden();
+
+  const parcourir = async (libelle: string, max = 70) => {
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    const sans: string[] = [];
+    for (let i = 0; i < max; i++) {
+      await page.keyboard.press('Tab');
+      // Les contours se dessinent en fondu (`transition: all`) : on laisse la transition finir avant de mesurer.
+      await page.waitForTimeout(150);
+      const m = (await page.evaluate(`(() => {
+        const e = document.activeElement;
+        if (!e || e === document.body) return null;
+        // Un champ de date garde le focus sur ses trois parties (jour, mois, année) : Chromium ne rend « focus-visible » que sur certaines ; non mesurable ici.
+        if (e.tagName === 'INPUT' && e.getAttribute('type') === 'date') return null;
+        const c = getComputedStyle(e);
+        const r = e.getBoundingClientRect();
+        return { nom: (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 40), role: e.getAttribute('role') || e.tagName, ok: (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0) || c.boxShadow !== 'none', vu: r.width > 0 && r.height > 0 };
+      })()`)) as { nom: string; role: string; ok: boolean; vu: boolean } | null;
+      if (m && m.vu && !m.ok) sans.push(`${m.role} « ${m.nom} »`);
+    }
+    expect(sans, `${libelle} : contrôles sans focus visible`).toEqual([]);
+  };
+  for (const onglet of ['Actions', 'Kanban', 'Calendrier', 'Étapes et jalons', 'Réunions', 'Documents', 'Fiche projet']) {
+    await page.getByRole('tab', { name: onglet, exact: true }).click();
+    await parcourir(`Onglet « ${onglet} »`);
+  }
   await app.close();
 });
