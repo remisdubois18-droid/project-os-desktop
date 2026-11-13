@@ -3,7 +3,7 @@
  * Brouillon modifié : passer à une autre rubrique ou cliquer de nouveau sur « Méthodes » demande la confirmation de
  * « Retour aux méthodes » ; refus → on reste et la saisie est gardée, la garde est encore consultée ensuite ; accord → on
  * part, sans enregistrer. Brouillon propre, brouillon enregistré, consultation d'une version : départ direct, sans
- * dialogue. Après un départ de l'éditeur à l'intérieur du Studio (retour au catalogue, nouveau clic accepté), la garde
+ * dialogue (W5-1 : fenêtre de l'application, plus la boîte du système). Après un départ de l'éditeur à l'intérieur du Studio (retour au catalogue, nouveau clic accepté), la garde
  * est retirée : aucune confirmation n'apparaît plus sur le catalogue.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -21,14 +21,21 @@ const heading = (page: Page, name: string | RegExp) => page.getByRole('heading',
 test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouveau clic sur « Méthodes », retour au catalogue)', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  // Dialogues relevés dans l'ordre ; chaque réponse est prévue avant le clic. Un dialogue imprévu est refusé (on reste)
-  // et relevé : l'essai échoue alors sur l'écran attendu ou sur le compte des dialogues.
-  const seen: string[] = [];
-  const answers: boolean[] = [];
+  // W5-1 : la garde de sortie est la fenêtre de l'application (« Quitter l'éditeur sans enregistrer ? »), jamais une boîte du
+  // système : `page.on('dialog')` fait échouer l'essai. `fenetre` relève chaque fenêtre posée et la réponse donnée.
+  const natives: string[] = [];
   page.on('dialog', (d) => {
-    seen.push(d.message());
-    void (answers.shift() ? d.accept() : d.dismiss());
+    natives.push(d.message());
+    void d.dismiss();
   });
+  const quitter = page.getByRole('dialog', { name: 'Quitter l’éditeur sans enregistrer ?' });
+  const seen: string[] = [];
+  const fenetre = async (bouton: 'Continuer à modifier' | 'Quitter sans enregistrer') => {
+    await expect(quitter).toBeVisible();
+    seen.push(await quitter.getByRole('paragraph').innerText());
+    await quitter.getByRole('button', { name: bouton }).click();
+    await expect(quitter).toBeHidden();
+  };
 
   await page.getByLabel('Nom de l’espace').fill('Garde');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Garde'));
@@ -52,23 +59,21 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
-  answers.push(false);
   await entry(page, 'Mon travail').click();
-  await expect.poll(() => seen.length).toBe(1);
+  await fenetre('Continuer à modifier');
   await expect(name).toHaveValue('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await expect(heading(page, 'Mon travail')).toBeHidden();
 
   // Nouveau clic sur « Méthodes » refusé : on reste ; la garde est encore là (MC74-UC-1).
-  answers.push(false);
   await entry(page, 'Méthodes').click();
-  await expect.poll(() => seen.length).toBe(2);
+  await fenetre('Continuer à modifier');
   await expect(name).toHaveValue('Méthode de démonstration');
 
   // Nouveau clic accepté : retour au catalogue, rien n'est enregistré. La garde de l'éditeur est retirée : la sortie du
   // catalogue se fait sans dialogue.
-  answers.push(true);
   await entry(page, 'Méthodes').click();
+  await fenetre('Quitter sans enregistrer');
   await expect(heading(page, 'Méthodes')).toBeVisible();
   expect(seen).toHaveLength(3);
   await expect(page.locator(DRAFT_ROW)).toContainText('Méthode simple (copie)');
@@ -82,8 +87,8 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
-  answers.push(true);
   await entry(page, 'Portefeuille').click();
+  await fenetre('Quitter sans enregistrer');
   await expect(heading(page, 'Portefeuille')).toBeVisible();
   expect(seen).toHaveLength(4);
   await entry(page, 'Méthodes').click();
@@ -96,7 +101,6 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
-  const quitter = page.getByRole('dialog', { name: 'Quitter l’éditeur sans enregistrer ?' });
   await expect(quitter.getByRole('paragraph')).toHaveText(LEAVE);
   await quitter.getByRole('button', { name: 'Continuer à modifier' }).click();
   await expect(quitter).toBeHidden();
@@ -131,5 +135,6 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
 
   expect(seen).toHaveLength(4);
   expect(seen.every((m) => m === LEAVE)).toBe(true);
+  expect(natives, 'aucune boîte du système').toEqual([]);
   await app.close();
 });
