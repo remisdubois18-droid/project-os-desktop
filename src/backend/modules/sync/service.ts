@@ -2057,10 +2057,9 @@ export class SyncService {
       .all<{ action: string; entity_id: string; entity_kind: string }>('SELECT action, entity_id, entity_kind FROM events WHERE seq > ? ORDER BY seq', ref.seq)
       // Historique propre au poste : actions du poste et genres `stationEventKinds` (K14L-16), jamais comptés.
       .filter((e) => !isStationHistory(e, new Set(stationDataOf(this.modules).eventKinds)));
-    const shown = after.slice(0, 5).map((e) => e.action).join(', ');
     throw new PosError(
       'VALIDATION',
-      `${plural(after.length, 'écriture faite', 'écritures faites')} sur ce poste après l’état initial du point ${after.length > 1 ? 'ne sont pas' : 'n’est pas'} au point (contenu différent : ${tables}${after.length ? ` ; ${shown}${after.length > 5 ? '…' : ''}` : ''}) : inscription refusée pour ne pas les perdre. Créez une nouvelle archive d’état initial pour le point, ou rejoignez l’espace depuis l’état du point.`,
+      `${plural(after.length, 'écriture faite', 'écritures faites')} sur ce poste après l’état initial du point ${after.length > 1 ? 'ne sont pas' : 'n’est pas'} au point (comptes, rôles, projets ou autres données créés depuis le lancement du point) : inscription refusée pour ne pas les perdre. Dans « Point sur ce poste », arrêtez le point, choisissez « Oublier ce point », puis créez-le de nouveau avec un dossier neuf : il repartira de l’état actuel de l’espace. Sinon, rejoignez l’espace depuis l’état du point.`,
       { writesAfterPointState: after.length, differingTables: differing },
     );
   }

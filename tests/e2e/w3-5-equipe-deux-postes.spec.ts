@@ -67,8 +67,8 @@ test.beforeAll(() => {
 });
 
 test.afterAll(async () => {
-  await appB?.close().catch(() => undefined);
-  await appA?.close().catch(() => undefined);
+  await (appB as ElectronApplication | null)?.close().catch(() => undefined);
+  await (appA as ElectronApplication | null)?.close().catch(() => undefined);
 });
 
 test('1 · poste A : espace, projets, passage en équipe, point sur ce poste', async () => {
@@ -216,7 +216,7 @@ test('2 · poste A : comptes, droits réduits (lecture ; modification sur un seu
 
   await nav(pageA, 'Point de synchronisation');
   await pageA.getByRole('button', { name: 'Essayer la connexion' }).click();
-  await expect(pageA.getByText('Point joint')).toBeVisible({ timeout: 30_000 });
+  await expect(pageA.getByText('Point joint', { exact: true })).toBeVisible({ timeout: 30_000 });
   await sansDefilementHorizontal(pageA, 'Point de synchronisation');
   await motsDeLaPersonne(pageA, 'Point de synchronisation');
 });
