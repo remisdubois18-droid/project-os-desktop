@@ -49,12 +49,11 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   // Suppression depuis la fiche : la confirmation annonce la corbeille.
   await page.getByRole('tab', { name: 'Actions' }).click();
   await page.getByRole('button', { name: 'Première action' }).click();
-  let message = '';
-  page.once('dialog', (d) => {
-    message = d.message();
-    void d.accept();
-  });
+  // W4-4 : la confirmation est la fenêtre de l'application (titre et boutons en français), pas la boîte du système.
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Supprimer cet élément ?' });
+  const message = await confirmation.innerText();
+  await confirmation.getByRole('button', { name: 'Supprimer l’élément' }).click();
   await expect(dialog).toBeHidden();
   expect(message).toContain('Éléments supprimés');
   expect(message).toContain('A-1');
@@ -89,8 +88,8 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   // Supprimer de nouveau, relancer : la corbeille contient encore A-1 ; bascule « Tous les projets ».
   await page.getByRole('tab', { name: 'Actions' }).click();
   await page.getByRole('button', { name: 'Première action' }).click();
-  page.once('dialog', (d) => void d.accept());
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
+  await page.getByRole('dialog', { name: 'Supprimer cet élément ?' }).getByRole('button', { name: 'Supprimer l’élément' }).click();
   await expect(dialog).toBeHidden();
   await app.close();
   ({ app, page } = await launch(s));
