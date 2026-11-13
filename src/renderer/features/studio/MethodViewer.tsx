@@ -14,7 +14,7 @@ import { useExtensionOrigins } from '../projects/extension-origins';
 import { FindingsList } from './SimulationPanel';
 import { DEFAULT_VIEW_CARD_LIMIT, dashboardCardLabel, defaultDashboard } from '../../../core/domain/dashboard';
 import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, VIEW_KIND_LABELS } from './labels';
-import { MOTS } from './mots-methodes';
+import { MOTS, statutsSansPrefixe } from './mots-methodes';
 import { plural } from '../../components/text';
 
 function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: FieldDef[]): string {
@@ -77,7 +77,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
               {t.label} <span className="muted">({t.pluralLabel})</span> <Badge>{t.refPrefix}-n</Badge>
             </h3>
             <p className="small">
-              Statuts : {def.workflows.find((w) => w.key === t.workflow)?.label ?? 'aucun'}
+              Statuts : {statutsSansPrefixe(def.workflows.find((w) => w.key === t.workflow)?.label ?? 'aucun')}
               {t.traits.length > 0 && <> · Usages : {t.traits.map((x) => TRAIT_LABELS[x]).join(', ')}</>}
               {t.roles && Object.keys(t.roles).length > 0 && (
                 <>
@@ -129,7 +129,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
           const fields = def.objectTypes.filter((t) => t.workflow === w.key).flatMap((t) => t.fields);
           const stateLabels = Object.fromEntries(w.states.map((s) => [s.key, s.label]));
           return (
-            <article key={w.key} className="studio-card" aria-label={`Statuts ${w.label}`}>
+            <article key={w.key} className="studio-card" aria-label={`Statuts ${statutsSansPrefixe(w.label)}`}>
               <h3>{w.label}</h3>
               <ol className="studio-states">
                 {w.states.map((s) => (
