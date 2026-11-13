@@ -9,7 +9,7 @@ import type { ProposalAlert } from '../contracts/api/meetings';
 import type { Item, Proposal } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, stateCategory } from '../domain/method-model';
-import { foldText } from '../domain/text';
+import { foldText, plural } from '../domain/text';
 
 /** Seuil à partir duquel deux libellés sont signalés comme semblables. */
 export const SIMILARITY_THRESHOLD = 0.6;
@@ -126,4 +126,22 @@ export function proposalAlerts(input: AlertInput): ProposalAlert[] {
 
   const order = { already_decided: 0, duplicate_item: 1, duplicate_proposal: 2 } as const;
   return alerts.sort((a, b) => order[a.kind] - order[b.kind] || b.score - a.score);
+}
+
+/**
+ * Fin du résumé « Proposition acceptée … » quand des alertes subsistaient à la décision : texte **unique**, produit par le module des
+ * réunions et relu par l'historique (`access/service.ts`, `backup/audit.ts`) qui ramène le nombre aux alertes lisibles (V2-3).
+ */
+export function acceptedAlertsSuffix(n: number): string {
+  return n > 0 ? ` malgré ${plural(n, 'alerte', 'alertes')} à vérifier` : '';
+}
+
+/** Résumé sans sa fin d'alertes écrite pour `n` alertes (ancien libellé « alerte(s) » compris, déjà inscrit à l'historique) ; `null` si la fin n'y est pas. */
+export function withoutAcceptedAlertsSuffix(summary: string, n: number): string | null {
+  const legacy = n > 0 ? ` malgré ${n} ${'alerte' + '(s)'} à vérifier` : ''; // ancien libellé, relu seulement (jamais produit)
+  for (const suffix of [acceptedAlertsSuffix(n), legacy]) {
+    if (suffix === '') return summary; // aucune alerte : rien à retirer
+    if (summary.endsWith(suffix)) return summary.slice(0, -suffix.length);
+  }
+  return null;
 }

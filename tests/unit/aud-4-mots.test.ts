@@ -10,14 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = join(__dirname, '..', '..');
 
-/**
- * Exception motivée (Demande AUD-4-D2 de la fiche ; la D1 est corrigée par V2-3) :
- */
-const TOLEREES = [
-  // Demande AUD-4-D2 : « malgré n alerte(s) à vérifier » est le vocabulaire fixe relu tel quel par `access/service.ts` (ligne 2644)
-  // et `backup/audit.ts` (ligne 846), hors de ce domaine ; le changer seul casserait la réduction du résumé d’historique.
-  'src/backend/modules/meetings/service.ts:1106',
-];
+const TOLEREES: string[] = []; // V2-3 : les tolérances des Demandes AUD-4-D1 et AUD-4-D2 sont retirées (textes corrigés)
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
