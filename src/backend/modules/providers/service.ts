@@ -1436,6 +1436,10 @@ export function hasAssistantData(s: WorkspaceSession, projectId: string): boolea
   );
 }
 
+/** Bornes du contrat des options (`models`, `id`, `label`). */
+const MODELS_MAX = 500;
+const MODEL_TEXT_MAX = 200;
+
 /**
  * Fusion des modèles : modèles lus (source `listed`, capacités déclarées par le fournisseur), modèles saisis et
  * capacités déclarées par l'utilisateur conservés ; texte **mesuré** pour le modèle qui a répondu au test.
@@ -1443,6 +1447,8 @@ export function hasAssistantData(s: WorkspaceSession, projectId: string): boolea
 export function mergeModels(current: ProviderModelEntry[], listed: ModelInfo[] | null, measuredModel: string | null): ProviderModelEntry[] {
   const byId = new Map(current.map((m) => [m.id, { ...m, capabilities: { ...(m.capabilities ?? {}) } }]));
   for (const m of listed ?? []) {
+    // Bornes du contrat des options (id et libellé de 200 signes) : sans elles, tout enregistrement suivant de la connexion serait refusé.
+    if (m.id.length > MODEL_TEXT_MAX) continue;
     const prev = byId.get(m.id);
     const caps = { ...(prev?.capabilities ?? {}) };
     for (const [k, v] of Object.entries(m.capabilities)) {
@@ -1450,11 +1456,14 @@ export function mergeModels(current: ProviderModelEntry[], listed: ModelInfo[] |
       // Une capacité déclarée par l'utilisateur ou mesurée n'est pas remplacée par la déclaration du fournisseur.
       if (!caps[key] || caps[key]!.source === 'declared-by-provider' || caps[key]!.source === 'unknown') caps[key] = v;
     }
-    byId.set(m.id, { id: m.id, label: m.label ?? prev?.label ?? null, source: prev?.source === 'manual' ? 'manual' : 'listed', capabilities: caps });
+    byId.set(m.id, { id: m.id, label: (m.label ?? prev?.label ?? null)?.slice(0, MODEL_TEXT_MAX) ?? null, source: prev?.source === 'manual' ? 'manual' : 'listed', capabilities: caps });
   }
   if (measuredModel) {
     const prev = byId.get(measuredModel) ?? { id: measuredModel, label: null, source: 'manual' as const, capabilities: {} };
     byId.set(measuredModel, { ...prev, capabilities: { ...(prev.capabilities ?? {}), text: { value: true, source: 'measured' } } });
   }
-  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+  // Au plus MODELS_MAX entrées : les modèles saisis, déclarés et mesurés d'abord, puis les modèles lus dans l'ordre reçu.
+  const all = [...byId.values()];
+  const kept = all.length <= MODELS_MAX ? all : [...all.filter((m) => m.source === 'manual' || m.id === measuredModel), ...all.filter((m) => m.source !== 'manual' && m.id !== measuredModel)].slice(0, MODELS_MAX);
+  return kept.sort((a, b) => a.id.localeCompare(b.id));
 }
