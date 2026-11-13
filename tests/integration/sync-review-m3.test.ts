@@ -247,6 +247,10 @@ describe('gardes et comportements annoncés (M3-K-8)', () => {
     // Compte choisi = titulaire du jeton (sinon le point refuse d'abord pour ce motif, LK4-8).
     await c.call('access.selectAccount', { accountId: s.lou.id });
     await expect(c.call('sync.register')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/a déjà reçu 1 opération/) });
+    // g46 (revue de V2-7) : la sortie dite est un écran qui existe, jamais une méthode d'API.
+    const refus = await c.call('sync.register').then(() => '', (e: Error) => e.message);
+    expect(refus).toContain('assistant « Rejoindre une équipe »');
+    expect(refus).not.toMatch(/sync\.join|par l’API/);
     expect(await c.call('sync.node')).toMatchObject({ state: 'not-registered' });
   });
 });
