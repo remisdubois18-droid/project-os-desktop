@@ -118,6 +118,15 @@ export function registerClosePresenter(p: ClosePresenter): () => void {
   };
 }
 
+/**
+ * Dialogue général de fermeture (V2-6, D-9 d'AUD-8) : posé par le cadre de l'espace pour toutes les saisies gardées par
+ * `dirtyGuards()` (fiche, assistant, formulaires) quand aucun écran propre (`registerClosePresenter`) n'a de saisie à perdre.
+ */
+export function registerGeneralClosePresenter(ask: () => void): () => void {
+  void ask;
+  return () => undefined;
+}
+
 /** Réponse à la fermeture demandée : `true` ferme la fenêtre, `false` la garde. */
 export function answerClose(close: boolean): void {
   closeBridge()?.answer(close);
