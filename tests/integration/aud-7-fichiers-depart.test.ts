@@ -31,7 +31,7 @@ async function setup() {
   root = env.root;
   const a = app('Camille');
   await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
-  await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+  const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
   const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
   const archive = join(root, 'etat-initial.zip');
   await a.call('backup.create', { destination: archive });
@@ -46,7 +46,7 @@ async function setup() {
   await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
   await a.call('sync.register');
   await a.call('sync.syncNow');
-  return { a, camille };
+  return { a, camille, alpha };
 }
 
 describe('AUD-7 constat 3 : « Fichiers » d’un point quitté', () => {
@@ -67,5 +67,26 @@ describe('AUD-7 constat 3 : « Fichiers » d’un point quitté', () => {
     await c.call('workspace.open', { directory: dirC });
     await c.call('access.selectAccount', { accountId: camille.id });
     expect((await c.call('sync.status')).files ?? null).toBeNull();
+  }, 120_000);
+});
+
+describe('AUD-7 : curseur de réception d’un autre point', () => {
+  it('un poste déjà synchronisé ne s’inscrit pas, par « adresse » puis « inscription », auprès d’un autre point (nouvelles opérations jamais reçues)', async () => {
+    const { a, camille, alpha } = await setup();
+    for (const t of ['Une', 'Deux', 'Trois']) await a.call('items.create', { projectId: alpha, typeKey: 'action', title: t });
+    await a.call('sync.syncNow');
+    const seqBefore = (await a.call('sync.journal')).lastSeq;
+    expect(seqBefore).toBeGreaterThan(0);
+    const other = app('Autre-point');
+    await openPointWorkspace(other, join(root, 'autre-point'), join(root, 'etat-initial.zip'));
+    const server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(other, join(root, 'autre-point')) });
+    servers.push(server);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const url2 = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await a.call('sync.configure', { url: url2, profile: 'poste' });
+    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+    // Inscription refusée : jamais le curseur d'un autre point gardé (les opérations du nouveau point ne seraient pas reçues).
+    await expect(a.call('sync.register', { confirm: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/autre point/) });
+    expect((await a.call('sync.journal')).lastSeq).toBe(seqBefore);
   }, 120_000);
 });
