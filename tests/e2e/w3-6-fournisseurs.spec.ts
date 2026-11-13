@@ -1,7 +1,7 @@
 /**
  * W3-6 (D-220) — parcours d'une personne : fournisseur et assistant sur serveur simulé local, par l'écran, fenêtre de
  * 1366 × 768 : adresse inaccessible (message utile), essai de connexion, activation refusée sans accord, accord, assistant
- * d'un projet (aperçu, envoi, panne du serveur dite en français, propositions), retrait (désactivation), relance au
+ * d'un projet (aperçu, envoi, panne du serveur dite en français, propositions), retrait (désactivation : plus d’envoi possible), relance au
  * milieu. Décor préparé par l'API : le projet et son action de départ (rien à l'écran pour les créer ici).
  */
 import { expect, test } from '@playwright/test';
@@ -58,6 +58,10 @@ test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne,
     await expect(row).toContainText('Désactivée');
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(`!!document.activeElement && !!document.activeElement.closest('[role="dialog"]')`), `Tab n° ${i + 1} : le focus a quitté la fenêtre d’accord`).toBe(true);
+    }
     await consent.getByRole('button', { name: 'Activer', exact: true }).click();
     await expect(consent.getByRole('alert')).toContainText('Cochez au moins un assistant');
     await expect(row).toContainText('Désactivée');
@@ -105,7 +109,11 @@ test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne,
     await expect(page.locator('tr[data-provider-config="Ollama (local)"]')).toContainText('Désactivée');
     await nav(page, 'Projets');
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await expect(page.getByRole('tab', { name: 'Assistants', exact: true })).toHaveCount(0);
+    // Le projet a déjà des envois : l'onglet reste (historique), mais n'offre plus d'envoi sans connexion activée.
+    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await expect(page.getByText('Aucun assistant activé')).toBeVisible();
+    await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveCount(0);
+    await aucuneEntorse(page, 'assistants sans connexion activée');
     await app.close();
   } finally {
     await server.close();
