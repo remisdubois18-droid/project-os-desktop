@@ -248,7 +248,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
       // F5 de `COLLAB_CONFLITS` : l'instantané est porté à tous les postes tel que cet espace le voit ; un poste qui ne
       // détient le projet qu'en copie partielle l'enverrait incomplet. Refus avant toute écriture.
       if (copies && (copies.projectCopy(s(), p.projectId) || copies.itemCopies(s(), p.projectId).length > 0)) {
-        throw new PosError('FORBIDDEN', "Ce poste ne détient pas tout le projet : la référence de base doit être enregistrée depuis un poste qui l'a en entier.");
+        throw new PosError('FORBIDDEN', 'Ce poste ne détient pas tout le projet : la référence de base doit être enregistrée depuis un poste qui l’a en entier.');
       }
       return write(() => s().baselines.capture(p));
     },
