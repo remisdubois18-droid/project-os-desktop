@@ -23,6 +23,9 @@ const nav = (page: Page, name: string) => page.getByRole('navigation', { name: '
 const copiesProgrammees = (dossier: string) => readdirSync(dossier).filter((n) => n.endsWith('(programmée).posbackup'));
 
 test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, reprise au déverrouillage, relance au milieu', async () => {
+  // `PROJECT_OS_NO_KEYRING` est un aiguillage de développement ignoré en empaqueté (CH-88) : en empaqueté le trousseau du système
+  // sert de coffre, il n’y a pas de bannière à cliquer (revue g47 `essais-e2e-456-1`).
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage PROJECT_OS_NO_KEYRING ignoré en empaqueté (CH-88)');
   test.setTimeout(300_000);
   const s = sandbox();
   const cle = join(s.root, 'cle-usb');
