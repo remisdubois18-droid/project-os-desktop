@@ -578,3 +578,83 @@ async function deverrouillerLeCoffre(page: Page) {
     await expect(d).toBeHidden();
   }
 }
+
+test('9 · départ du poste B (permission donnée par A), puis réinscription par l’assistant « Rejoindre une équipe »', async () => {
+  test.setTimeout(420_000);
+  // Sans la permission, Dora lit un refus clair et aucun bouton n’est proposé.
+  await nav(pageB, 'Point de synchronisation');
+  const sortie = pageB.getByRole('region', { name: 'Sortie de ce poste' });
+  await expect(sortie).toContainText('Réservé aux comptes qui ont la permission « Faire quitter l’équipe à ce poste »');
+  await expect(sortie.getByRole('button', { name: 'Faire quitter l’équipe à ce poste…' })).toHaveCount(0);
+
+  // Poste A : rôle « Sortie de poste » (une seule capacité) attribué à Dora.
+  await nav(pageA, 'Membres et rôles');
+  await pageA.getByRole('tab', { name: 'Rôles', exact: true }).click();
+  await pageA.getByRole('button', { name: 'Nouveau rôle…' }).click();
+  await pageA.getByRole('dialog').getByLabel('Nom du rôle').fill('Sortie de poste');
+  await pageA.getByRole('dialog').getByLabel('Partir de').selectOption({ label: 'Rôle vide (aucune permission)' });
+  await pageA.getByRole('dialog').getByRole('button', { name: 'Créer le rôle' }).click();
+  const roleDialog = pageA.getByRole('dialog', { name: 'Rôle « Sortie de poste »' });
+  await roleDialog.getByLabel('Capacité', { exact: true }).selectOption('sync.leave');
+  await roleDialog.getByRole('button', { name: 'Ajouter la permission' }).click();
+  await roleDialog.getByRole('button', { name: 'Enregistrer le rôle' }).click();
+  await expect(roleDialog).toBeHidden();
+  await pageA.getByRole('tab', { name: 'Attributions' }).click();
+  await pageA.getByLabel('Compte', { exact: true }).selectOption({ label: 'Dora' });
+  await pageA.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Sortie de poste' });
+  await pageA.getByLabel('Portée', { exact: true }).selectOption({ label: 'Tout l’espace' });
+  await pageA.getByRole('button', { name: 'Attribuer' }).click();
+  await expect(pageA.getByRole('table', { name: 'Attributions' })).toContainText('Sortie de poste');
+  await synchroniser(pageA);
+  await synchroniser(pageB);
+
+  // Poste B : une écriture non envoyée, puis la sortie, conséquences dites avant.
+  await ouvrirProjet(pageB, 'Alpha');
+  await creerAction(pageB, 'Écrite juste avant la sortie');
+  await nav(pageB, 'Point de synchronisation');
+  await sansDefilementHorizontal(pageB, 'Sortie de ce poste');
+  await pageB.getByRole('region', { name: 'Sortie de ce poste' }).getByRole('button', { name: 'Faire quitter l’équipe à ce poste…' }).click();
+  const dialog = pageB.getByRole('dialog', { name: 'Faire quitter l’équipe à ce poste ?' });
+  const consequences = dialog.getByRole('list', { name: 'Conséquences de la sortie' });
+  await expect(consequences).toContainText('aucune autre donnée de l’espace n’est effacée');
+  await motsDeLaPersonne(pageB, 'Sortie de ce poste');
+  // Échap referme la fenêtre sans quitter ; le clavier suffit à la rouvrir et à confirmer.
+  await pageB.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await pageB.getByRole('region', { name: 'Sortie de ce poste' }).getByRole('button', { name: 'Faire quitter l’équipe à ce poste…' }).click();
+  await dialog.getByRole('button', { name: 'Quitter l’équipe' }).click();
+  const resultat = pageB.getByTestId('sync-leave-result');
+  await expect(resultat).toContainText('Ce poste a quitté l’équipe');
+  await expect(resultat).toContainText('aucune adresse de point');
+  await expect(resultat).toBeFocused();
+  await expect(pageB.getByLabel('Adresse', { exact: true })).toHaveValue('');
+  await expect(pageB.getByRole('region', { name: 'Journal de ce poste' })).toContainText('sorti de l’équipe avant l’envoi');
+  await shot(pageB, 'w3-5-09-sortie');
+
+  // Réinscription : A remet un jeton neuf à Dora ; B rejoint de nouveau depuis l’accueil, dans un dossier neuf.
+  await nav(pageA, 'Mise en place de l’équipe');
+  await step(pageA, 4).getByLabel('Jeton d’amorçage du point').fill(jetonAmorcage);
+  await step(pageA, 4).getByRole('button', { name: 'Émettre le jeton de Dora' }).click();
+  const jetonDialog = pageA.getByRole('dialog', { name: 'Jeton du compte Dora' });
+  jetons['Dora'] = ((await pageA.getByTestId('issued-token').textContent()) ?? '').trim();
+  await jetonDialog.getByRole('button', { name: 'J’ai remis le jeton' }).click();
+
+  await pageB.getByRole('button', { name: 'Changer d’espace' }).click();
+  const rejoindre = pageB.getByRole('region', { name: 'Rejoindre une équipe' });
+  await rejoindre.getByRole('button', { name: 'Rejoindre une équipe…' }).click();
+  await rejoindre.getByLabel('Adresse du point à rejoindre').fill(urlPoint);
+  await rejoindre.getByLabel('Profil d’hébergement du point à rejoindre').selectOption('poste');
+  await rejoindre.getByLabel('Jeton de votre compte').fill(jetons['Dora']!);
+  await rejoindre.getByLabel('Dossier où placer l’espace rejoint').fill(join(sB.workspaces, 'Equipe rejointe 2'));
+  await rejoindre.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+  const fin = pageB.getByRole('dialog', { name: 'Choisir mon compte et définir mon code' });
+  await expect(fin).toBeVisible({ timeout: 60_000 });
+  await fin.getByLabel('Mon compte').selectOption({ label: 'Dora' });
+  // Dora a déjà un code sur ce poste : il lui est demandé (pas de nouveau code à inventer).
+  await fin.getByRole('textbox', { name: /^Code/ }).fill('code-dora');
+  await fin.getByRole('button', { name: 'Choisir ce compte' }).click();
+  await expect(pageB.getByTestId('current-account')).toContainText('Compte : Dora');
+  await ouvrirProjet(pageB, 'Alpha');
+  await expect(pageB.locator('.view-list')).toContainText('Action de A');
+  await expect(pageB.locator('.view-list')).toContainText('Écrite avant la relance');
+});
