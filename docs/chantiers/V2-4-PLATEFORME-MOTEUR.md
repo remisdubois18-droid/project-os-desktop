@@ -17,4 +17,5 @@ Liste : (1) coffre verrouillé à l’arrêt malgré un détachement en échec, 
 
 | N° | Élément | Reproduit ? | Essai rouge | Commit correctif | Mutation |
 |----|---------|-------------|-------------|------------------|----------|
-| 1 | Coffre verrouillé à l’arrêt malgré un détachement qui lève ( , ) |  déjà protégé mais sans essai ;  **non protégé** (reproduit) | , rouge  | voir commit |  retiré de  : rouge ; retiré de  : rouge |
+| 1 | Coffre verrouillé à l’arrêt malgré un détachement qui lève (`backend-app.ts` `dispose`, `shutdown`) | `dispose` déjà protégé mais sans essai ; `shutdown` non protégé : reproduit | `tests/integration/aud-5-fermeture.test.ts`, rouge `76f75ac` | `6975011` | `try/finally` retiré de `dispose` : rouge ; retiré de `shutdown` : rouge |
+| 2 | Essai relâché (`audit-lignes-poste`, lignes 77 et 163) | oui (regex acceptant singulier et pluriel ; condition recalculée) | resserré : `3 numéros (n° 16 à 18), gardés sans contenu` ; `et 1 autre plage` (3 ajoutées) et `et 3 autres plages` (5 ajoutées, la copie en porte déjà une) ; un cas au singulier (`1 numéro (n° N), gardé sans contenu`) ajouté | essai seul, aucun changement de code | `autres plages` rendu singulier : rouge ; `numéro` rendu pluriel : rouge ; `numéros` fixe, singulier : rouge |
