@@ -49,7 +49,7 @@ describe('SM-14 — un compte à lecture partielle ne lit rien d’un élément 
     await app.call('items.create', { projectId: projet, typeKey: 'livrable', title: SECRET });
     await app.call('items.create', { projectId: projet, typeKey: 'livrable', title: 'Livrable public' });
     const individuel = (await app.call('phases.overview', { projectId: projet })) as Json;
-    expect(individuel.points[1].checks[1].detail).toMatch(/2 élément\(s\) pour 3 attendu\(s\)\./);
+    expect(individuel.points[1].checks[1].detail).toMatch(/2 éléments pour 3 attendus\./);
 
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
     // Le propriétaire voit tout : réponse inchangée.

@@ -77,7 +77,7 @@
           {
             "message": "Au moins une partie prenante est identifiée.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
@@ -121,7 +121,7 @@
           {
             "message": "Le périmètre est découpé en lots de travaux (non abandonnés).",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
@@ -182,7 +182,7 @@
           {
             "message": "Au moins un livrable est accepté.",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -235,7 +235,7 @@
           {
             "message": "Au moins un enseignement est consigné (noté ou partagé).",
             "ok": false,
-            "detail": "0 élément(s) pour 1 attendu(s).",
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           }
         ],
@@ -508,7 +508,7 @@
       {
         "message": "Au moins une partie prenante est identifiée.",
         "ok": false,
-        "detail": "0 élément(s) pour 1 attendu(s).",
+        "detail": "0 élément pour 1 attendu.",
         "enDefaut": 0
       },
       {
