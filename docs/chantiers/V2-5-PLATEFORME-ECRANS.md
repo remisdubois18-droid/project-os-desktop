@@ -1,6 +1,6 @@
 # V2-5 — Vague 2 de l’audit avant diffusion : écrans de la plateforme
 
-**Statut** : en cours (lancé le 2026-11-13, décision D-216, tête extraite `cf5921e`, intégration g46). **Branche** : `claude/v2-5-plateforme-ecrans`.
+**Statut** : restitué (lancé le 2026-11-13, décision D-216, tête extraite `cf5921e`, intégration g46). **Branche** : `claude/v2-5-plateforme-ecrans`.
 **Responsable** : une seule session (cette fiche).
 
 ## Étape 0 — liste reçue et fichiers attribués
@@ -32,3 +32,10 @@ Liste : 1 essai AUD-9 (modèle mesuré au-delà de 500) ; 2 D-3 extensions ; 3 D
 
 - `docs/chantiers/AUD-8-INTERFACE.md` (D-3, D-5, D-6 : traités ou non reproduits ci-dessus ; D-10 reste Demande).
 - `docs/guide/13-comptes-equipe.md` : aucune reprise nécessaire (ne cite ni « dérogation du poste » ni « permission(s) »).
+
+## Restitution
+
+- UC : aucun UC neuf (corrections de textes et un essai). Fichiers modifiés : `src/backend/modules/access/service.ts` (deux textes), `tests/unit/aud-5-modeles-bornes.test.ts`, `tests/unit/v2-5-plateforme-ecrans.test.ts`, `tests/integration/v2-5-role-cree-pluriel.test.ts`, cette fiche.
+- `npm run typecheck` : 0 erreur. `npx vitest run` complet : 15572 réussis, 147 ignorés, 19 échecs, **tous les échecs connus du conteneur** (`documents-one`, `formats-pieces`, `formats-matrix`, `one-wasm-component`, `one-wasm-parity`) ; aucun autre.
+- `node scripts/build.mjs` : terminé. e2e `tests/e2e/access.spec.ts` (cite la limite écrite, partie inchangée) : 1 réussi. Aucun autre e2e ne cite un texte changé.
+- Limites : rien n’a été vu par une personne ni sous Windows ; D-3 et D-5 non reproduits (déjà corrigés par AUD-5) ; D-10 reste une Demande (grille des droits). Élément 1 : l’essai est vert d’emblée (correctif déjà présent), protégé par mutation.
