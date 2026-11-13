@@ -1069,7 +1069,8 @@ export class SyncService {
         }
       }
     }
-    this.nodeCache = result;
+    // W3-5 : un coffre verrouillé (« illisible ») ou indisponible n'est pas gardé en cache : il se déverrouille ou se prépare ensuite sans que l'adresse change.
+    this.nodeCache = result.state === 'unreadable' || result.state === 'unavailable' ? null : result;
     return result;
   }
 
