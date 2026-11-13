@@ -48,7 +48,7 @@ essai vert, mutation constatée (correctif retiré : rouge), `npm run typecheck`
 
 ### Trous d’essais relevés par mutation (aucun défaut du produit)
 
-Chaque mutation a été faite à la main sur le source puis défaite ; seules celles que les essais existants **n’ont pas vues** ont reçu un essai neuf (les essais existants n’ont été ni modifiés ni affaiblis). 24 mutations jouées : 16 vues par un essai existant, 8 sans essai ou non vues.
+Chaque mutation a été faite à la main sur le source puis défaite ; seules celles que les essais existants **n’ont pas vues** ont reçu un essai neuf (les essais existants n’ont été ni modifiés ni affaiblis). 25 mutations tentées (une sans effet, une interrompue) : 23 jouées jusqu’au verdict, dont 16 vues par un essai existant et 7 non vues ou sans essai.
 
 | Mutation qui passait | Essai neuf | Mutation rejouée |
 |----------------------|------------|------------------|
@@ -103,12 +103,12 @@ AUD-8-1 packs « formulaire(s) / modèle(s) » · AUD-8-2 Journal « communicati
 
 ### Passes de recherche
 
-1. Lecture du code des parcours (accueil, reprise de verrou, ouverture, menu, personnalisation, modèles, surcouche du tableau de bord, composants communs, visionneuse, export, restaurer, packs, libellés du Journal). 2. Mutations sur 24 points des fonctions pures et du module `ui` (trous : tableau ci-dessus). 3. Parcours à l’écran en Electron réel : sonde de toutes les rubriques à 1366 × 768 en espace individuel et en espace d’équipe (débordement horizontal, mots interdits, indicateur de focus de 20 contrôles par page), fenêtres de 1366 × 768, 1024 × 640 et 800 × 600 pour l’accueil, « Personnaliser le menu », « Votre nom », « Toutes les rubriques », « Packs d’éléments » et « Créer un pack » : **aucun** défilement horizontal, aucun contrôle hors de la fenêtre, aucun contrôle sans indicateur de focus. 4. Mots : « (s) », « Phase », « dérogation », apostrophe droite, anglais, clés techniques, `undefined`, « Invalid Date » dans tout le domaine. Les passes 3 et 4 refaites après le dernier correctif (7) n’ont rien trouvé de neuf dans le domaine ; la passe de lecture des packs, du client d’API et du registre des rubriques (clés uniques, ordre) non plus.
+1. Lecture du code des parcours (accueil, reprise de verrou, ouverture, menu, personnalisation, modèles, surcouche du tableau de bord, composants communs, visionneuse, export, restaurer, packs, libellés du Journal). 2. Mutations sur 25 points des fonctions pures et du module `ui` (trous : tableau ci-dessus). 3. Parcours à l’écran en Electron réel : sonde de toutes les rubriques à 1366 × 768 en espace individuel et en espace d’équipe (débordement horizontal, mots interdits, indicateur de focus de 20 contrôles par page), fenêtres de 1366 × 768, 1024 × 640 et 800 × 600 pour l’accueil, « Personnaliser le menu », « Votre nom », « Toutes les rubriques », « Packs d’éléments » et « Créer un pack » : **aucun** défilement horizontal, aucun contrôle hors de la fenêtre, aucun contrôle sans indicateur de focus. 4. Mots : « (s) », « Phase », « dérogation », apostrophe droite, anglais, clés techniques, `undefined`, « Invalid Date » dans tout le domaine. Après le dernier correctif (AUD-8-7), la sonde de fenêtres (3 tailles) et la sonde de toutes les rubriques en espace d’équipe (débordement, mots, focus) n’ont rien trouvé de neuf dans le domaine (les mots à corriger relevés appartiennent aux autres lots : D-3 à D-6, D-10) ; la passe de lecture des packs, du client d’API et du registre des rubriques (clés uniques, ordre) non plus.
 
 ### Limites
 
 - Rien n’a été vu par une personne ; rien n’a été essayé sous Windows. Le refus d’un dossier relatif (AUD-8-6) reconnaît « C:\ », « \\ » et « / » ; un chemin Windows écrit avec des barres obliques « C:/ » est accepté.
-- La liste de mutations n’est pas exhaustive (24 points). La sonde de focus parcourt 20 contrôles par écran, pas tous.
+- La liste de mutations n’est pas exhaustive (25 points). La sonde de focus parcourt 20 contrôles par écran, pas tous.
 - Les e2e du domaine ne couvrent toujours pas : la reprise de verrou par un second poste réel, le choix d’un modèle d’équipe publié (aucun écran ne le retire : D-8), et la fermeture de la fenêtre avec une saisie non enregistrée hors Studio (D-9).
 - `ErrorBanner` et les champs montrent maintenant des messages de validation français génériques (« Ce champ ne peut pas rester vide. ») sans nommer le champ : le champ désigné par le chemin porte le message quand l’écran appelant le relie (fiche, projet) ; pour un écran qui n’affiche que la liste, la phrase ne dit pas de quel champ il s’agit. Une phrase par champ est une décision de formulation, non prise ici.
 
