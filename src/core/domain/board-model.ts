@@ -14,6 +14,7 @@ import { fieldsProblem, TEMPLATE_ENTRIES_MAX, TEMPLATE_ENTRY_MAX, TEMPLATE_LABEL
 import { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS } from './checklist-lists';
 import { isLabelColor, LABEL_NAME_MAX, LABELS_PER_PROJECT_MAX } from './labels';
 import { BOARD_LIMIT_MAX, BOARD_LIMIT_MIN } from './board-limits';
+import { isBlankText } from './text';
 
 /** Bornes [H]. */
 export const MODEL_NAME_MAX = 60;
@@ -75,7 +76,7 @@ const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 const KEYS_CONTENT = ['columns', 'intake', 'labels', 'templates', 'cards'];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const onlyKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(v).every((k) => keys.includes(k)) && keys.every((k) => k in v);
-const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length >= 1 && v.length <= max && v === v.trim() && !CONTROL.test(v);
+const isText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length >= 1 && v.length <= max && v === v.trim() && !isBlankText(v) && !CONTROL.test(v);
 const isTextList = (v: unknown, max: number, itemMax: number): v is string[] => Array.isArray(v) && v.length <= max && v.every((t) => isText(t, itemMax));
 
 export const CONTENT_INVALID = 'Le contenu de ce tableau n’est pas lisible : rien n’est enregistré.';
@@ -144,7 +145,7 @@ export function contentBytes(content: unknown): number {
 
 /** Nom d'un modèle : texte rogné, 60 signes au plus, sans caractère de contrôle ; sinon `null`. */
 export function modelNameProblem(name: unknown): string | null {
-  if (typeof name !== 'string' || name !== name.trim() || name.length < 1) return 'Donnez un nom au modèle.';
+  if (typeof name !== 'string' || name !== name.trim() || isBlankText(name)) return 'Donnez un nom au modèle.';
   if (name.length > MODEL_NAME_MAX) return `Le nom d’un modèle tient en ${MODEL_NAME_MAX} signes au plus.`;
   if (CONTROL.test(name)) return 'Le nom d’un modèle ne peut pas contenir de saut de ligne ni de caractère de contrôle.';
   return null;
