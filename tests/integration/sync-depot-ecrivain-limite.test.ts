@@ -39,9 +39,9 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const JETON = /jeton refusé/;
-const NON_DEPOSE = /fichier\(s\) joint\(s\) non déposé\(s\) : le compte « Lou » n’écrit pas dans ce projet au point ; les écritures qui les portent restent à envoyer/;
+const NON_DEPOSE = /fichier(?:s|\(s\))? joint(?:s|\(s\))? non déposé(?:s|\(s\))? : le compte « Lou » n’écrit pas dans ce projet au point ; les écritures qui les portent restent à envoyer/;
 const ATTENTE_PARTAGE = /en attente du dépôt du contenu partagé/;
-const INTROUVABLES = /introuvable\(s\)/;
+const INTROUVABLES = /introuvable(?:s|\(s\))?/;
 
 let env: TestEnv;
 let now: Date | null = null;
@@ -170,7 +170,7 @@ describe('T3a — dépôt du contenu par un écrivain limité (sync-documents v1
     console.info(`(1) bilan B : « ${syncB.message} »`);
     // Tête : `403 no_write_access` (décision `items.create` sur le projet), opération retenue, bilan « jeton refusé ».
     expect(syncB.message).not.toMatch(JETON);
-    expect(syncB.message).toMatch(/1 fichier\(s\) joint\(s\) déposé\(s\) au point/);
+    expect(syncB.message).toMatch(/1 fichier(?:s|\(s\))? joint(?:s|\(s\))? déposé(?:s|\(s\))? au point/);
     expect(opState(c.b, 'meetings.addAttachment').map((o) => o.state)).toEqual(['applied']);
     expect(c.p.requireSession().db.get('SELECT 1 AS x FROM meeting_attachments WHERE id = ?', att.id)).toBeTruthy();
     expect((await c.authority.content(c.auth(c.camille.id, 'Camille'), 'HEAD', sha, c.alpha.id, null)).status).toBe(200);
@@ -311,7 +311,7 @@ describe('T3a — dépôt du contenu par un écrivain limité (sync-documents v1
     expect(syncB.message).toMatch(NON_DEPOSE);
     // Ordre gardé : l'écriture de Beta, qui suit celle d'Alpha, attend avec elle (dite « suivantes comprises »).
     expect(opState(c.b, 'meetings.addAttachment').map((o) => o.state)).toEqual(['pending', 'pending']);
-    expect(syncB.message).toMatch(/2 écriture\(s\) retenue\(s\), suivantes comprises/);
+    expect(syncB.message).toMatch(/2 écriture(?:s|\(s\))? retenue(?:s|\(s\))?, suivantes comprises/);
   });
 
   it('(6) requête simulée : HEAD 404 puis PUT 403 « forbidden » → jeton refusé (HEAD suivants arrêtés) ; « no_write_access » → refus de dépôt, les autres continuent', async () => {
@@ -399,7 +399,7 @@ describe('T3a — dépôt du contenu par un écrivain limité (sync-documents v1
     const ops = opState(c.b, 'meetings.addAttachment');
     expect(ops.map((o) => o.state)).toEqual(['refused']);
     expect(ops[0]!.error ?? '').toMatch(/règle du rôle « Écriture limitée » non remplie/);
-    expect(syncB.message).toMatch(/1 refusée\(s\) par le point/);
+    expect(syncB.message).toMatch(/1 refusée(?:s|\(s\))? par le point/);
     expect(attachmentRows(c.p)).toBe(0);
     expect(await c.a.call('sync.syncNow')).toMatchObject({ ok: true });
     expect(attachmentRows(c.a)).toBe(0);
@@ -456,7 +456,7 @@ describe('T3a — dépôt du contenu par un écrivain limité (sync-documents v1
     expect(seen).toEqual(['HEAD 404', 'PUT 403']);
     expect(c.b.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)!.n).toBe(0);
     expect(syncB.message).not.toMatch(JETON);
-    expect(syncB.message).toMatch(/1 fichier\(s\) joint\(s\) non déposé\(s\) : le compte « Lou » n’écrit pas dans ce projet au point ; aucune écriture en attente ne les porte/);
+    expect(syncB.message).toMatch(/1 fichier(?:s|\(s\))? joint(?:s|\(s\))? non déposé(?:s|\(s\))? : le compte « Lou » n’écrit pas dans ce projet au point ; aucune écriture en attente ne les porte/);
     expect(syncB.message).not.toMatch(/restent à envoyer/);
   });
 
@@ -557,7 +557,7 @@ describe('T3a-f — dépôt refusé sur un poste à deux comptes (sync-documents
     expect(syncB.message).not.toMatch(JETON);
     // Une écriture en attente d'un autre compte qui ne porte pas le contenu refusé ne change pas la forme : le contenu
     // est perdu au point, rien ne le porte.
-    expect(syncB.message).toMatch(/1 fichier\(s\) joint\(s\) non déposé\(s\) : le compte « Lou » n’écrit pas dans ce projet au point ; aucune écriture en attente ne les porte/);
+    expect(syncB.message).toMatch(/1 fichier(?:s|\(s\))? joint(?:s|\(s\))? non déposé(?:s|\(s\))? : le compte « Lou » n’écrit pas dans ce projet au point ; aucune écriture en attente ne les porte/);
     expect(syncB.message).not.toMatch(/restent à envoyer/);
   });
 });
@@ -644,8 +644,8 @@ describe('T3a — partage d’une transcription par un éditeur qui a recordingS
     const syncB = (await b.call('sync.syncNow')) as Sync;
     console.info(`(enregistrements) bilan B : « ${syncB.message} »`);
     // Tête : `403 no_write_access` (décision `items.create`), dépôt refusé, partage accepté sans contenu.
-    expect(syncB.message).toMatch(/1 contenu\(s\) partagé\(s\) déposé\(s\) au point/);
-    expect(syncB.message).not.toMatch(/dépôt\(s\) de contenu partagé refusé\(s\)/);
+    expect(syncB.message).toMatch(/1 contenu(?:s|\(s\))? partagé(?:s|\(s\))? déposé(?:s|\(s\))? au point/);
+    expect(syncB.message).not.toMatch(/dépôt(?:s|\(s\))? de contenu partagé refusé(?:s|\(s\))?/);
     expect(b.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.publish'")!.state).toBe('applied');
     expect((await authority.content(c(camille.id, 'Camille'), 'HEAD', pv.contentSha256!, projectId, null)).status).toBe(200);
     // Partage servi : A (Camille, lectrice du projet) reçoit sa copie et lit le texte.

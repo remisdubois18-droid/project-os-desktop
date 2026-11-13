@@ -101,7 +101,7 @@ describe('C7 (e) : sortie d’un poste inscrit', () => {
     await s.a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Non envoyée' });
     await expect(s.a.call('access.disableTeam', { reason: 'fin' })).rejects.toMatchObject({ code: 'VALIDATION' });
     const out = await s.a.call('sync.leave', { confirm: true });
-    expect(out.message).toMatch(/nœud détaché au point ; 1 opération\(s\) non envoyée\(s\) gardée\(s\) ici/);
+    expect(out.message).toMatch(/nœud détaché au point ; 1 opération(?:s|\(s\))? non envoyée(?:s|\(s\))? gardée(?:s|\(s\))? ici/);
     expect(out.status).toMatchObject({ point: null, node: { state: 'not-registered' } });
     expect(pointNodes().map((n) => n.node)).not.toContain(node);
     // Détachement réel : la portée servie du nœud est effacée au point (protocole 2 — plus de nœud, plus de suivi).

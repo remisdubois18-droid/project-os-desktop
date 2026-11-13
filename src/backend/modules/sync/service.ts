@@ -85,6 +85,7 @@ import {
   type SyncOperation,
   sameValue,
 } from '../../../core/sync';
+import { plural } from '../../../core/domain/text';
 import { summarizeFiles } from '../../../core/sync/files-summary';
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, FilesPort, ReplayRequest } from '../types';
 import { quoteIdent } from '../../db/sqlite';
@@ -1964,7 +1965,7 @@ export class SyncService {
     if (lastSeq === null && r.seq > 0) {
       throw new PosError(
         'VALIDATION',
-        `Le point a déjà reçu ${r.seq} opération(s) : cet espace ne correspond plus à son état. Rejoignez l’espace d’équipe depuis l’état du point (méthode sync.join, par l’API et les tests seulement dans cette version) au lieu d’inscrire cet espace.`,
+        `Le point a déjà reçu ${plural(r.seq, 'opération', 'opérations')} : cet espace ne correspond plus à son état. Rejoignez l’espace d’équipe depuis l’état du point (méthode sync.join, par l’API et les tests seulement dans cette version) au lieu d’inscrire cet espace.`,
       );
     }
     // Compte choisi sur ce poste ≠ titulaire du jeton (revue LK3-9) : seul le titulaire inscrit le poste. Sans compte
@@ -1974,6 +1975,12 @@ export class SyncService {
         'FORBIDDEN',
         `Le jeton de ce poste appartient au compte « ${r.accountName} » ; le compte choisi sur ce poste est « ${chosen.name} » : seul le titulaire du jeton inscrit ce poste. Choisissez ce compte, ou saisissez votre propre jeton.`,
       );
+    }
+    // Autre point que celui de ce poste (AUD-7) : le curseur de réception d'un point ne vaut pas pour un autre ; l'inscrire
+    // ferait ne jamais recevoir ses premières opérations. Refusé comme `movePoint` ; rejoindre l'espace depuis son état.
+    const knownPoint = this.stateGet('point_id');
+    if (lastSeq !== null && knownPoint !== null && r.pointId && r.pointId !== knownPoint) {
+      throw new PosError('VALIDATION', 'Cette adresse est celle d’un autre point que celui auquel ce poste est synchronisé : l’inscrire ferait manquer des opérations. Rejoignez l’espace d’équipe depuis l’état de ce point, ou remettez l’adresse du point d’origine.');
     }
     const concordant = lastSeq === null;
     if (concordant) this.assertConcordance(r.lastEventId, r.replicated);
@@ -2032,7 +2039,7 @@ export class SyncService {
     const shown = after.slice(0, 5).map((e) => e.action).join(', ');
     throw new PosError(
       'VALIDATION',
-      `${after.length} écriture(s) faite(s) sur ce poste après l’état initial du point ne sont pas au point (contenu différent : ${tables}${after.length ? ` ; ${shown}${after.length > 5 ? '…' : ''}` : ''}) : inscription refusée pour ne pas les perdre. Créez une nouvelle archive d’état initial pour le point, ou rejoignez l’espace depuis l’état du point.`,
+      `${plural(after.length, 'écriture faite', 'écritures faites')} sur ce poste après l’état initial du point ${after.length > 1 ? 'ne sont pas' : 'n’est pas'} au point (contenu différent : ${tables}${after.length ? ` ; ${shown}${after.length > 5 ? '…' : ''}` : ''}) : inscription refusée pour ne pas les perdre. Créez une nouvelle archive d’état initial pour le point, ou rejoignez l’espace depuis l’état du point.`,
       { writesAfterPointState: after.length, differingTables: differing },
     );
   }
@@ -2506,7 +2513,7 @@ export class SyncService {
         entityKind: 'sync_point',
         entityId: 'point',
         action: 'sync.realign_required',
-        data: { summary: `Réalignement demandé par le point : ${seqs.length} opération(s) retenue(s) (une ligne réservée au poste d’origine) écrivai(en)t aussi des données d’un projet lu par ce compte (n° ${seqs.slice(0, 5).join(', ')}${seqs.length > 5 ? '…' : ''}).`, seqs },
+        data: { summary: `Réalignement demandé par le point : ${plural(seqs.length, 'opération retenue', 'opérations retenues')} (une ligne réservée au poste d’origine) ${seqs.length > 1 ? 'écrivaient' : 'écrivait'} aussi des données d’un projet lu par ce compte (n° ${seqs.slice(0, 5).join(', ')}${seqs.length > 5 ? '…' : ''}).`, seqs },
       });
     });
   }
@@ -2524,7 +2531,7 @@ export class SyncService {
         entityKind: 'sync_point',
         entityId: 'point',
         action: 'sync.realign_required',
-        data: { summary: `Réalignement demandé : le point a refusé ${count} changement(s) de la façon de compter de ce poste ; la copie reprend l’état du point.`, modeChangesRefused: count },
+        data: { summary: `Réalignement demandé : le point a refusé ${plural(count, 'changement', 'changements')} de la façon de compter de ce poste ; la copie reprend l’état du point.`, modeChangesRefused: count },
       });
     });
   }
@@ -2603,7 +2610,7 @@ export class SyncService {
       // reçues de contenus partagés sont masquées sur ce poste (décision locale) jusqu'à un jeton valable.
       if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {
         const masked = this.contentFlows(token)?.maskHeld() ?? 0;
-        if (masked) return { ok: false, message: `${message} ${masked} copie(s) de contenus partagés masquée(s) jusqu’à un jeton valable.`, sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
+        if (masked) return { ok: false, message: `${message} ${plural(masked, 'copie de contenus partagés masquée', 'copies de contenus partagés masquées')} jusqu’à un jeton valable.`, sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
       }
       return { ok: false, message, sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
     }
@@ -2805,7 +2812,7 @@ export class SyncService {
           size += next.bytes;
         }
         if (pushing.deadline && Date.now() > pushing.deadline) {
-          throw new PosError('UNSUPPORTED', `Envoi interrompu après ${pushing.requests} requête(s) au point (${Math.round(SYNC_PUSH.phaseMs / 60_000)} min dépassées) : à reprendre (synchronisez de nouveau ; ce qui est envoyé est gardé, le reste reste « à envoyer »).`);
+          throw new PosError('UNSUPPORTED', `Envoi interrompu après ${plural(pushing.requests, 'requête', 'requêtes')} au point (${Math.round(SYNC_PUSH.phaseMs / 60_000)} min dépassées) : à reprendre (synchronisez de nouveau ; ce qui est envoyé est gardé, le reste reste « à envoyer »).`);
         }
         if (!pushing.deadline) pushing.deadline = Date.now() + SYNC_PUSH.phaseMs;
         pushing.requests += 1;
@@ -2824,7 +2831,7 @@ export class SyncService {
             throw new PosError('UNSUPPORTED', `Le point n’a pas répondu à temps, même pour une seule opération (deux fois de suite, ${seconds} s chacune) : point surchargé, arrêté ou disque trop lent. Rien n’est perdu : les opérations non confirmées restent « à envoyer » ; synchronisez de nouveau plus tard.`);
           }
           if (pushing.timeouts > SYNC_PUSH.retries) {
-            throw new PosError('UNSUPPORTED', `Le point n’a pas répondu à temps (${pushing.timeouts} dépassement(s) du délai de ${seconds} s pendant cet envoi) : envoi interrompu, à reprendre (synchronisez de nouveau ; ce qui est envoyé est gardé, le reste reste « à envoyer »).`);
+            throw new PosError('UNSUPPORTED', `Le point n’a pas répondu à temps (${plural(pushing.timeouts, 'dépassement', 'dépassements')} du délai de ${seconds} s pendant cet envoi) : envoi interrompu, à reprendre (synchronisez de nouveau ; ce qui est envoyé est gardé, le reste reste « à envoyer »).`);
           }
           pushing.room = Math.max(1, Math.floor(part.length / 2));
           continue;
@@ -2968,7 +2975,7 @@ export class SyncService {
       let pointSignal: ScopeChanged | null = null;
       for (let rounds = 0; ; rounds++) {
         if (rounds >= SYNC_LIMITS.pullRounds || Date.now() > deadline) {
-          throw new PosError('UNSUPPORTED', `Réception interrompue après ${rounds} réponse(s) du point : à reprendre (synchronisez de nouveau ; ce qui est reçu est gardé).`);
+          throw new PosError('UNSUPPORTED', `Réception interrompue après ${plural(rounds, 'réponse', 'réponses')} du point : à reprendre (synchronisez de nouveau ; ce qui est reçu est gardé).`);
         }
         const after = Number(this.stateGet('last_seq') ?? '0');
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
@@ -3135,15 +3142,15 @@ export class SyncService {
       // jusqu'à une synchronisation sous un jeton valable.
       if (PosError.is(e) && e.code === 'FORBIDDEN' && message !== PIN_MISMATCH_MESSAGE) {
         const masked = this.contentFlows(token)?.maskHeld() ?? 0;
-        if (masked) return { ok: false, message: `${message} ${masked} copie(s) de contenus partagés masquée(s) jusqu’à un jeton valable.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
+        if (masked) return { ok: false, message: `${message} ${plural(masked, 'copie de contenus partagés masquée', 'copies de contenus partagés masquées')} jusqu’à un jeton valable.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
       }
       return { ok: false, message, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0') };
     }
     const pendingOther = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)?.n ?? 0;
-    const parts = [`${sent} opération(s) envoyée(s)`, `${refused} refusée(s) par le point`, `${received} reçue(s) et appliquée(s)`];
-    if (receivedFailed) parts.push(`${receivedFailed} reçue(s) non appliquée(s) ici`);
+    const parts = [plural(sent, 'opération envoyée', 'opérations envoyées'), `${plural(refused, 'refusée', 'refusées')} par le point`, plural(received, 'reçue et appliquée', 'reçues et appliquées')];
+    if (receivedFailed) parts.push(`${plural(receivedFailed, 'reçue non appliquée', 'reçues non appliquées')} ici`);
     if (unknownDocumentOps) parts.push('Ce poste doit être mis à jour : une opération sur les documents n’a pas pu être appliquée');
-    if (cycle.deposited) parts.push(`${cycle.deposited} contenu(s) partagé(s) déposé(s) au point`);
+    if (cycle.deposited) parts.push(`${plural(cycle.deposited, 'contenu partagé déposé', 'contenus partagés déposés')} au point`);
     // T3a (`sync-documents`) : fichiers joints dont le dépôt a reçu `403 no_write_access` — motif vrai, jamais « jeton
     // refusé ». Les écritures retenues derrière le premier qui en porte un (ordre gardé, suivantes comprises) sont
     // dites ici, pas sous « en attente du dépôt du contenu partagé » ; « chaque cycle qui reçoit ce refus le dit ».
@@ -3182,30 +3189,30 @@ export class SyncService {
       // contenu) : rien « à envoyer » — le dépôt est seulement essayé de nouveau à chaque synchronisation.
       const tail =
         carried
-          ? `les écritures qui les portent restent à envoyer${deniedHeld ? ` (${deniedHeld} écriture(s) retenue(s), suivantes comprises)` : ''}`
+          ? `les écritures qui les portent restent à envoyer${deniedHeld ? ` (${plural(deniedHeld, 'écriture retenue', 'écritures retenues')}, suivantes comprises)` : ''}`
           : 'aucune écriture en attente ne les porte (nouvel essai de dépôt à chaque synchronisation)';
       // DOC-2 : refus de dépôt d'un fichier d'espace (modèle de document) — le motif n'est pas un projet.
       const spaceOnly = [...denied].every((sha) => cycle.spaceDenied?.has(sha));
       const account = who ? `le compte « ${who} »` : 'le compte de ce poste';
       parts.push(
         spaceOnly
-          ? `${denied.size} fichier(s) de modèle non déposé(s) : ${account} ne peut pas déposer de modèle dans l’espace de l’équipe au point ; ${tail}`
-          : `${denied.size} fichier(s) joint(s) non déposé(s) : ${account} n’écrit pas dans ce projet au point ; ${tail}`,
+          ? `${plural(denied.size, 'fichier de modèle non déposé', 'fichiers de modèle non déposés')} : ${account} ne peut pas déposer de modèle dans l’espace de l’équipe au point ; ${tail}`
+          : `${plural(denied.size, 'fichier joint non déposé', 'fichiers joints non déposés')} : ${account} n’écrit pas dans ce projet au point ; ${tail}`,
       );
     }
     if (awaitingContent - deniedHeld > 0) parts.push(`${awaitingContent - deniedHeld} en attente du dépôt du contenu partagé (nouvel essai à la prochaine synchronisation)`);
-    if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal`);
-    if (cycle.received) parts.push(`${cycle.received} contenu(s) partagé(s) reçu(s)`);
-    if (cycle.removed) parts.push(`${cycle.removed} copie(s) retirée(s)`);
-    if (cycle.filesDeposited) parts.push(`${cycle.filesDeposited} fichier(s) joint(s) déposé(s) au point`);
-    if (cycle.filesReceived) parts.push(`${cycle.filesReceived} fichier(s) joint(s) reçu(s)`);
-    if (cycle.filesMaterialized) parts.push(`${cycle.filesMaterialized} pièce(s) jointe(s) posée(s) dans l’espace`);
+    if (cycle.depositRefused.size) parts.push(`${plural(cycle.depositRefused.size, 'dépôt de contenu partagé refusé', 'dépôts de contenu partagé refusés')} : motif au journal`);
+    if (cycle.received) parts.push(plural(cycle.received, 'contenu partagé reçu', 'contenus partagés reçus'));
+    if (cycle.removed) parts.push(plural(cycle.removed, 'copie retirée', 'copies retirées'));
+    if (cycle.filesDeposited) parts.push(`${plural(cycle.filesDeposited, 'fichier joint déposé', 'fichiers joints déposés')} au point`);
+    if (cycle.filesReceived) parts.push(plural(cycle.filesReceived, 'fichier joint reçu', 'fichiers joints reçus'));
+    if (cycle.filesMaterialized) parts.push(`${plural(cycle.filesMaterialized, 'pièce jointe posée', 'pièces jointes posées')} dans l’espace`);
     // DOC-1a : fichier déjà présent dans le Dossier des documents partagé mais d'un autre contenu que la version reçue.
-    if (cycle.filesAltered?.size) parts.push(`${cycle.filesAltered.size} fichier(s) du dossier partagé d’un autre contenu que la version reçue : gardé(s) tel(s) quel(s), jamais écrasé(s)`);
+    if (cycle.filesAltered?.size) parts.push(`${plural(cycle.filesAltered.size, 'fichier du dossier partagé d’un autre contenu', 'fichiers du dossier partagé d’un autre contenu')} que la version reçue : ${cycle.filesAltered.size > 1 ? 'gardés tels quels, jamais écrasés' : 'gardé tel quel, jamais écrasé'}`);
     // DOC-2 : le point ne connaît pas encore les fichiers d'espace (modèles de document) : écritures gardées, rien n'est perdu.
-    if (cycle.spaceUnsupported) parts.push('le point de synchronisation doit être mis à jour pour recevoir les modèles de document : écriture(s) gardée(s) en attente, rien n’est perdu');
+    if (cycle.spaceUnsupported) parts.push('le point de synchronisation doit être mis à jour pour recevoir les modèles de document : écritures gardées en attente, rien n’est perdu');
     // L4.7b (arbitrage REP-20261009-1920) : contenu définitivement absent des deux côtés — synchronisé sans lui, dit.
-    if (cycle.filesMissing.size) parts.push(`${cycle.filesMissing.size} fichier(s) joint(s) introuvable(s) au point et sur ce poste : écriture(s) synchronisée(s) sans le fichier`);
+    if (cycle.filesMissing.size) parts.push(`${plural(cycle.filesMissing.size, 'fichier joint introuvable', 'fichiers joints introuvables')} au point et sur ce poste : ${cycle.filesMissing.size > 1 ? 'écritures synchronisées' : 'écriture synchronisée'} sans le fichier`);
     // FIN-A, F1 : compteurs des fichiers joints du dernier cycle gardés pour l'écran (`sync.status().files`), propres au poste.
     this.s.tx(() =>
       this.stateSet(
@@ -3218,32 +3225,32 @@ export class SyncService {
         ),
       ),
     );
-    if (heldContent) parts.push(`${heldContent} opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine synchronisation)`);
+    if (heldContent) parts.push(`${plural(heldContent, 'opération reçue', 'opérations reçues')} en attente de ${heldContent > 1 ? 'leur fichier' : 'son fichier'} (nouvel essai à la prochaine synchronisation)`);
     if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
-    if (executed) parts.push(`${executed} élément(s) de file exécuté(s)`);
+    if (executed) parts.push(plural(executed, 'élément de file exécuté', 'éléments de file exécutés'));
     // R1 de la relance 1 de CAL-l : la phrase est décidée plus bas, après le réalignement (relance 2, Q3) ; sa place est gardée ici.
     const modeSaidAt = modeChangesRefused ? parts.length : -1;
     // Revue LK6-b2 : les opérations passées « ancien nœud » par cette synchronisation sont dites.
-    if (retired) parts.push(`${retired} saisie(s) sous un autre nœud, gardée(s) ici (à renvoyer depuis le journal)`);
+    if (retired) parts.push(`${plural(retired, 'saisie sous un autre nœud, gardée', 'saisies sous un autre nœud, gardées')} ici (à renvoyer depuis le journal)`);
     if (waiting) {
       const offset = this.clockOffset();
-      parts.push(`${waiting} gardée(s) à envoyer : horloge de ce poste${offset !== null ? ` en avance de ${Math.round(offset / 60_000)} min` : ''} sur le point, à corriger`);
+      parts.push(`${plural(waiting, 'gardée', 'gardées')} à envoyer : horloge de ce poste${offset !== null ? ` en avance de ${Math.round(offset / 60_000)} min` : ''} sur le point, à corriger`);
     }
     // Opérations gardées pour l'horloge ou le dépôt d'un contenu : dites une seule fois (revue MC37-KD-10).
     if (pendingOther - waiting - awaitingContent > 0) parts.push(`${pendingOther - waiting - awaitingContent} en attente (autre compte ou ancien nœud)`);
     // Objets du point absents de ce poste (MC16-K-8) : dits à chaque synchronisation tant qu'ils manquent, même après
     // « prendre acte ».
-    if (resetProposals) parts.push(`${resetProposals} proposition(s) acceptée(s) ici, refusée(s) par le point : remise(s) en attente sur ce poste`);
+    if (resetProposals) parts.push(`${plural(resetProposals, 'proposition acceptée', 'propositions acceptées')} ici, ${resetProposals > 1 ? 'refusées' : 'refusée'} par le point : ${resetProposals > 1 ? 'remises' : 'remise'} en attente sur ce poste`);
     // Statut d'un objet que le workflow de ce poste interdit de réaligner (MC16-K-4, MC18-K-1) : dit à chaque
     // synchronisation tant qu'il dure, même après « prendre acte ».
     const statusGaps = this.statusGaps();
-    if (statusGaps) parts.push(`${statusGaps} objet(s) au statut différent de celui du point (conflit pris en acte, statut non réalignable ici)`);
+    if (statusGaps) parts.push(`${plural(statusGaps, 'objet', 'objets')} au statut différent de celui du point (conflit pris en acte, statut non réalignable ici)`);
     const missing = this.missingPointObjects();
-    if (missing) parts.push(`${missing} objet(s) du point absent(s) de ce poste (les opérations reçues sur eux n’y sont pas appliquées ; rejoindre de nouveau l’espace les fait venir)`);
+    if (missing) parts.push(`${plural(missing, 'objet du point absent', 'objets du point absents')} de ce poste (les opérations reçues sur eux n’y sont pas appliquées ; rejoindre de nouveau l’espace les fait venir)`);
     // Portée (L2-b) : opérations retenues hors de la copie et différence de portée consignée — dits, jamais masqués.
-    if (heldScope) parts.push(`${heldScope} opération(s) du point retenue(s) : hors de la portée de cette copie`);
-    if (outOfScopeMarked) parts.push(`${outOfScopeMarked} écriture(s) hors de votre portée gardée(s) au journal (jamais envoyées)`);
-    if (copyDocs) parts.push(`${copyDocs} document(s) de copie du point appliqué(s)`);
+    if (heldScope) parts.push(`${plural(heldScope, 'opération du point retenue', 'opérations du point retenues')} : hors de la portée de cette copie`);
+    if (outOfScopeMarked) parts.push(`${plural(outOfScopeMarked, 'écriture hors de votre portée gardée', 'écritures hors de votre portée gardées')} au journal (jamais envoyées)`);
+    if (copyDocs) parts.push(plural(copyDocs, 'document de copie du point appliqué', 'documents de copie du point appliqués'));
     // Réalignement de la copie sur la portée du compte (R-48, lot L2-c, §B.1) : exécuté ici, après envoi et tirage —
     // le dossier courant est remplacé par la copie préparée (état réduit du point + données propres au poste
     // reportées). `this.s` est fermé par l'échange : tout accès à la session est fait avant ; `lastSeq` et le drapeau
@@ -3275,8 +3282,8 @@ export class SyncService {
         modeSaidAt,
         0,
         realigned === true
-          ? `${modeChangesRefused} changement(s) de la façon de compter refusé(s) par le point : la copie reprend l’état du point, l’écriture refusée est gardée dans le dossier de récupération`
-          : `${modeChangesRefused} changement(s) de la façon de compter refusé(s) par le point : ce poste garde encore le changement refusé ; la copie reprendra l’état du point au prochain réalignement réussi (essayé à chaque synchronisation), et l’écriture refusée ira alors au dossier de récupération`,
+          ? `${plural(modeChangesRefused, 'changement de la façon de compter refusé', 'changements de la façon de compter refusés')} par le point : la copie reprend l’état du point, l’écriture refusée est gardée dans le dossier de récupération`
+          : `${plural(modeChangesRefused, 'changement de la façon de compter refusé', 'changements de la façon de compter refusés')} par le point : ce poste garde encore le changement refusé ; la copie reprendra l’état du point au prochain réalignement réussi (essayé à chaque synchronisation), et l’écriture refusée ira alors au dossier de récupération`,
       );
     }
     // Un réalignement demandé par ce seul refus (aucun signal de portée du point) est déjà dit ci-dessus : pas de seconde phrase, fausse ici, sur la portée.
@@ -3540,7 +3547,7 @@ export class SyncService {
     this.recordConflict(
       op.id,
       null,
-      (fs) => `Proposition ${by}, non appliquée ici (${why}). Valeur(s) du point : ${fs.map((f) => `${f.key} = ${shown(f.theirs)}`).join(', ')} ; valeur(s) ici : ${fs.map((f) => `${f.key} = ${shown(f.mine)}`).join(', ')}. Arbitrage à faire sur ce poste.`,
+      (fs) => `Proposition ${by}, non appliquée ici (${why}). ${fs.length > 1 ? 'Valeurs' : 'Valeur'} du point : ${fs.map((f) => `${f.key} = ${shown(f.theirs)}`).join(', ')} ; ${fs.length > 1 ? 'valeurs' : 'valeur'} ici : ${fs.map((f) => `${f.key} = ${shown(f.mine)}`).join(', ')}. Arbitrage à faire sur ce poste.`,
       { kind: 'same-field', entityKind: 'item', entityId: prop.target_item_id, projectId: prop.project_id, fields },
     );
   }
@@ -3735,7 +3742,7 @@ export class SyncService {
     this.forget();
     return {
       status: this.status(),
-      message: `Ce poste a quitté l’équipe : ${told} ; ${waiting} opération(s) non envoyée(s) gardée(s) ici, présentée(s) au journal ; ${copies} copie(s) de contenus partagés reçue(s) retirée(s) de ce poste.`,
+      message: `Ce poste a quitté l’équipe : ${told} ; ${plural(waiting, 'opération non envoyée gardée', 'opérations non envoyées gardées')} ici, ${waiting > 1 ? 'présentées' : 'présentée'} au journal ; ${plural(copies, 'copie de contenus partagés reçue', 'copies de contenus partagés reçues')} ${copies > 1 ? 'retirées' : 'retirée'} de ce poste.`,
     };
   }
 

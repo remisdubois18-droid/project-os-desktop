@@ -8,7 +8,7 @@
  *   déménagement, sortie) et aucun cycle en même temps, dans les deux sens (cycle puis sortie ; sortie puis cycle) ;
  *   même garde au gestionnaire pendant la fenêtre où la session est remplacée (échange du réalignement) ;
  * - constat 2 (mineur) : l'échéance de la phase d'envoi (`SYNC_PUSH.phaseMs`) comptait les dépôts de contenus faits
- *   avant le premier envoi ; l'envoi pouvait ne jamais être tenté (« après 0 requête(s) »). Correctif : échéance armée à
+ *   avant le premier envoi ; l'envoi pouvait ne jamais être tenté (« après 0 requêtes »). Correctif : échéance armée à
  *   la première requête d'envoi, dépôts d'une seconde passe hors échéance.
  *
  * Point réel (autorité et serveur HTTP) dans le même processus que le poste, comme `sync-envoi-cadence.test.ts` (aides
@@ -146,7 +146,7 @@ describe('constat 1 : changement du lien du poste au point et cycle de synchroni
     expect((await s.a.call('sync.node')).node).toBe(nodeBefore);
     // Garde levée à la fin du cycle : la sortie passe, son bilan est exact (aucune opération non envoyée).
     const left = await s.a.call('sync.leave', { confirm: true });
-    expect(left.message).toMatch(/^Ce poste a quitté l’équipe : nœud détaché au point ; 0 opération\(s\) non envoyée\(s\) gardée\(s\) ici/);
+    expect(left.message).toMatch(/^Ce poste a quitté l’équipe : nœud détaché au point ; 0 opération(?:s|\(s\))? non envoyée(?:s|\(s\))? gardée(?:s|\(s\))? ici/);
   }, 60_000);
 
   it('cycle demandé pendant la sortie (nœud déjà détaché au point, réponse pas encore reçue) : refusé ; les opérations restent gardées ici, aucune n’est refusée au point', async () => {
@@ -174,7 +174,7 @@ describe('constat 1 : changement du lien du poste au point et cycle de synchroni
     const left = await leaving;
     expect(run).toMatchObject({ ok: false, sent: 0, refused: 0, message: expect.stringMatching(/^Changement du lien de ce poste au point en cours/) });
     for (const refused of [register, move]) expect(refused).toMatchObject({ ok: false, code: 'CONFLICT', message: expect.stringMatching(/^Changement du lien de ce poste au point en cours/) });
-    expect(left.message).toContain('nœud détaché au point ; 5 opération(s) non envoyée(s) gardée(s) ici');
+    expect(left.message).toContain('nœud détaché au point ; 5 opérations non envoyées gardées ici');
     expect(opStates(s.a)).toEqual([{ state: 'local', reason: 'not-registered', n: 5 }]);
     expect(count(s.p, 'SELECT COUNT(*) AS n FROM sync_authority_log')).toBe(0);
   }, 60_000);
@@ -236,7 +236,7 @@ describe('constat 2 : échéance de la phase d’envoi armée à la première re
     };
     const calls = recordPushes(s.authority);
     const run = await s.a.call('sync.syncNow');
-    expect(run).toMatchObject({ ok: false, message: expect.stringMatching(/^Envoi interrompu après 2 requête\(s\) au point \(0 min dépassées\) : à reprendre/) });
+    expect(run).toMatchObject({ ok: false, message: expect.stringMatching(/^Envoi interrompu après 2 requête(?:s|\(s\))? au point \(0 min dépassées\) : à reprendre/) });
     expect(calls.map((c) => c.length)).toEqual([2, 2]);
     expect(count(s.a, `SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'applied'`)).toBe(4);
     expect(count(s.a, `SELECT COUNT(*) AS n FROM sync_ops WHERE state = 'pending'`)).toBe(2);

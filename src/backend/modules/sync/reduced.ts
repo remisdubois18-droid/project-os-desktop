@@ -241,7 +241,7 @@ export async function reduceToScope(directory: string, modules: readonly Backend
         if (incomplete.length) {
           throw new PosError(
             'VALIDATION',
-            `État réduit incohérent : lien(s) gardé(s) dont la cible est absente sans extrémité de remplacement (${incomplete
+            `État réduit incohérent : ${incomplete.length > 1 ? 'liens gardés' : 'lien gardé'} dont la cible est absente sans extrémité de remplacement (${incomplete
               .map((r) => r.id)
               .join(', ')}) : état non servi (complétude D1).`,
           );
