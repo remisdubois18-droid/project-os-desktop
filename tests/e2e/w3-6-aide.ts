@@ -50,13 +50,14 @@ export async function creerEspace(page: Page, s: Sandbox, nom: string): Promise<
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 
+// Classes Unicode (drapeau u) : `\w` et `\b` ASCII ne voient pas les lettres accentuées (« créé(s) », « l'équipe »).
 const MOTS_INTERDITS: [string, RegExp][] = [
-  ['« (s) »', /\w\(s\)/],
-  ['« dérogation »', /dérogation/i],
-  ['« Phase » pour une étape', /\bPhases?\b/],
-  ['apostrophe droite', /\w'\w/],
-  ['anglais courant', /\b(Cancel|Close|Save|Delete|Loading|Submit|Apply|Error|Failed|Success|Settings|Provider|Connector|Extension installed|Enabled|Disabled)\b/],
-  ['clé technique', /\b(undefined|null|NaN|\[object|builtin\.[a-z_]+|[A-Z_]{6,}_[A-Z_]{3,})\b/],
+  ['« (s) »', /\p{L}\(s\)/u],
+  ['« dérogation »', /dérogation/iu],
+  ['« Phase » pour une étape', /(?<![\p{L}\d_])Phases?(?![\p{L}\d_])/u],
+  ['apostrophe droite', /[\p{L}\d]'\p{L}/u],
+  ['anglais courant', /(?<![\p{L}\d_])(Cancel|Close|Save|Delete|Loading|Submit|Apply|Error|Failed|Success|Settings|Provider|Connector|Extension installed|Enabled|Disabled)(?![\p{L}\d_])/u],
+  ['clé technique', /(?<![\p{L}\d_])(undefined|null|NaN|FORBIDDEN|VALIDATION|builtin\.[a-z_]+|[A-Z]{3,}(?:_[A-Z]{2,})+)(?![\p{L}\d_])|\[object/u],
 ];
 
 /**
@@ -65,6 +66,11 @@ const MOTS_INTERDITS: [string, RegExp][] = [
  */
 export async function entorsesDeMots(page: Page, portee = 'body'): Promise<string[]> {
   const texte = await page.locator(portee).first().evaluate((el) => (el as unknown as { innerText: string }).innerText);
+  return entorsesDeTexte(texte);
+}
+
+/** Entorses aux consignes de mots dans un texte d'écran (fonction pure, essayée sans Electron). */
+export function entorsesDeTexte(texte: string): string[] {
   const out: string[] = [];
   for (const [nom, re] of MOTS_INTERDITS) {
     const m = re.exec(texte);

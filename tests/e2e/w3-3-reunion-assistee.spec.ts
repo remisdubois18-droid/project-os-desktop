@@ -14,7 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 
-test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'SAUTÉ : aiguillages POS_STT_* ignorés en empaqueté, faux moteur non injectable (CH-88)');
+// Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
 /** Lecture de l’état par l’interface (jamais pour agir). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -108,6 +108,7 @@ async function ouvrirReunion(page: Page): Promise<void> {
 }
 
 test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, examiner, intégrer, partager — relance au milieu', async () => {
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'SAUTÉ : aiguillages POS_STT_* ignorés en empaqueté, faux moteur non injectable (CH-88)');
   test.setTimeout(300_000);
   const s = sandbox();
   const wsDir = join(s.workspaces, 'Espace réunion');
@@ -397,6 +398,18 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(r1b).toContainText('Fichier introuvable ou illisible.');
     await expect(r1b.getByLabel('Présence de Sam')).toHaveValue('present'); // arrivé « Présent » : la présence de Dominique ne s’est pas reportée
     await ecran(page, 'tenue avant clôture');
+    // Refus en français tant qu’une présence est inconnue : Sam repasse à « Non renseignée », « Tenue » est refusée.
+    await r1b.getByLabel('Présence de Sam').selectOption('unknown');
+    await expect(r1b.getByLabel('Présence de Sam')).toHaveValue('unknown');
+    await r1b.getByRole('button', { name: 'Fiche et statut' }).click();
+    await dialog(page).getByRole('button', { name: 'Tenue', exact: true }).click();
+    await expect(dialog(page)).toContainText('La présence de ce participant n’est pas qualifiée : Sam. Indiquez présent, excusé ou absent avant de tenir la réunion.');
+    await expect(dialog(page).locator('[data-state="tenue"]')).toHaveCount(0);
+    await ecran(page, 'clôture refusée (présence inconnue)');
+    await dialog(page).getByRole('button', { name: 'Annuler' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(r1b.locator('[data-meeting-state="held"]')).toHaveCount(0);
+    // Puis la présence est qualifiée, et « Tenue » est acceptée.
     await r1b.getByLabel('Présence de Sam').selectOption('absent');
     await expect(r1b.getByLabel('Présence de Sam')).toHaveValue('absent');
     await r1b.getByRole('button', { name: 'Fiche et statut' }).click();

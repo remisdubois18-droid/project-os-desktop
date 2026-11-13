@@ -42,7 +42,7 @@ test('W3-6 WebDAV : essai en échec puis réussi, première synchronisation, pol
     // Panne du serveur au test de connexion : message en français, rien d'écrit.
     dav.set({ failNext: { PROPFIND: 500, GET: 500, HEAD: 500 } });
     await page.getByRole('button', { name: 'Tester la connexion' }).click();
-    await expect(page.locator('[data-remote-test]')).toBeVisible();
+    await expect(page.locator('[data-remote-test="échec"]')).toBeVisible(); // « ok » pendant la panne ne passerait pas
     await aucuneEntorse(page, 'test de connexion en panne');
     await expect(page.locator('[data-remote-test]')).not.toContainText(/ECONN|TypeError|Error:|stack/);
     expect(dav.log.filter((l) => l.method === 'PUT')).toHaveLength(0);
@@ -70,6 +70,21 @@ test('W3-6 WebDAV : essai en échec puis réussi, première synchronisation, pol
     await expect(page.getByText(/En vigueur : configurée par Camille Test/)).toBeVisible();
     await aucuneEntorse(page, 'politique d’application');
     await sansDefilementHorizontal(page, 'politique d’application');
+
+    // Adresse fermée : personne n'écoute à cette adresse (le serveur simulé n'est pas en cause), le test échoue, dit en français.
+    await nav(page, 'Connecteurs');
+    await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
+    await page.getByLabel('Nom de la connexion').fill('Serveur éteint');
+    await page.getByLabel('Sur un serveur WebDAV (dont Nextcloud)').check();
+    await page.getByLabel('Authentification').selectOption('none');
+    await page.getByLabel('Adresse du fichier d’échange sur le serveur (.csv ou .xlsx)').fill('http://127.0.0.1:1/dav/equipe/suivi.csv');
+    await page.getByRole('button', { name: 'Créer la connexion' }).click();
+    await expect(page.getByRole('heading', { name: 'Connexion « Serveur éteint »' })).toBeVisible();
+    await page.getByRole('button', { name: 'Tester la connexion' }).click();
+    await expect(page.locator('[data-remote-test="échec"]')).toBeVisible();
+    await expect(page.locator('[data-remote-test]')).not.toContainText(/ECONN|TypeError|Error:|stack/);
+    await aucuneEntorse(page, 'test de connexion, adresse fermée');
+    await sansDefilementHorizontal(page, 'test de connexion, adresse fermée');
     await app.close();
   } finally {
     await dav.close();
