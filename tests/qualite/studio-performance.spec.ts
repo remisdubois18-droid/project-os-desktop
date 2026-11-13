@@ -133,7 +133,7 @@ test('studio-performance : mesures du Studio sur le jeu volumineux ×1 et ×3', 
     ecrire(`Studio : chargement de la grosse méthode (Copier → brouillon ouvert, validée et simulée), jeu ${nom}`, [charge]);
     const sim = await chrono(async () => {
       await page.getByRole('tab', { name: 'Simulation' }).click();
-      await expect(page.getByText(/Aucune alerte : aucun état inaccessible/)).toBeVisible({ timeout: GARDE_FOU_MS });
+      await expect(page.getByText(/Aucune alerte : aucun statut inaccessible/)).toBeVisible({ timeout: GARDE_FOU_MS });
     });
     ecrire(`Studio : onglet « Simulation » affiché, jeu ${nom}`, [sim]);
     if (nom === '×1') {
