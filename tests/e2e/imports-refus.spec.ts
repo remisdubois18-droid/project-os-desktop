@@ -8,6 +8,7 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { IMPORT_FICHIER_ILLISIBLE } from '../helpers/w4-6-textes';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -34,7 +35,7 @@ test('aperçu d’un fichier refusé (octets nuls) : seul le refus est affiché'
   const summary = page.locator('.imports-source');
   await expect(summary).toContainText('aucune ligne lue (voir le problème signalé)');
   await expect(summary).not.toContainText(/\d+ lignes? de données/);
-  await expect(page.getByText(/octets nuls/).first()).toBeVisible();
+  await expect(page.getByText(IMPORT_FICHIER_ILLISIBLE, { exact: true })).toBeVisible();
   await expect(page.getByText(/^Détecté :/)).toHaveCount(0);
   await expect(page.getByText('Associez une colonne au titre', { exact: false })).toHaveCount(0);
   await expect(page.getByText('Le fichier est vide', { exact: false })).toHaveCount(0);
