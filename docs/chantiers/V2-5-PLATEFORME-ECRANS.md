@@ -17,3 +17,4 @@ Liste : 1 essai AUD-9 (modèle mesuré au-delà de 500) ; 2 D-3 extensions ; 3 D
 
 | N° | Élément | Reproduit ? | Essai | Commit | Mutation |
 |----|---------|-------------|-------|--------|----------|
+| 1 | Essai AUD-9 : modèle mesuré au-delà de 500 | Trou d’essai (le correctif existe : l’essai est vert d’emblée, pas de rouge possible sans retirer le correctif) | `tests/unit/aud-5-modeles-bornes.test.ts` (lu en fin de liste ; id inédit) | V2-5 : élément 1 | Tri retiré (`all.slice`) : rouge constaté, rétabli |
