@@ -4,6 +4,7 @@
  * noyau contrôle les droits) ; remettre une rubrique dans le menu. Rien n'est retiré de l'application.
  */
 import { useState } from 'react';
+import { foldText } from '../../../core/domain/text';
 import type { AvailableEntry, ResolvedMenu } from '../../../core/ui/resolve';
 import { Button } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -15,8 +16,8 @@ export function AllSectionsPage({ entries, menu, rights, prefs, onOpen }: { entr
   const toast = useToast();
   const out = new Map(menu.outOfMenu.map((e) => [e.key, e.reason]));
   const groupOf = new Map(menu.groups.flatMap((g) => g.entries.map((e) => [e.key, g.label] as const)));
-  const q = query.trim().toLocaleLowerCase('fr');
-  const shown = entries.filter((e) => !q || e.label.toLocaleLowerCase('fr').includes(q)).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  const q = foldText(query.trim());
+  const shown = entries.filter((e) => !q || foldText(e.label).includes(q)).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
 
   const putBack = async (key: string, reason: 'hidden' | 'denied') => {
     const layout = prefs.menu;
