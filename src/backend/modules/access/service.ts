@@ -65,7 +65,7 @@ import { computeSharedWorkload } from '../../../core/portfolio';
 import { reducePlanningDays } from '../../../core/domain/workday-spans';
 import type { PlanningDays } from '../../../core/contracts/api/planning';
 import { readCalendars } from '../workcal/read';
-import { normalizeLabel } from '../../../core/domain/text';
+import { normalizeLabel, plural } from '../../../core/domain/text';
 import { countStatuses } from '../../../core/imports/plan';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { checkCoverage, INCOMPLETE_CHECK, isItemCheckDetail, partialCheckDetail } from '../../../core/domain/phases';
@@ -4434,7 +4434,7 @@ export class AccessService {
         { field: 'name', before: null, after: p.name },
         { field: 'permissions', before: null, after: this.permissionTexts(p.permissions) },
       ],
-      data: { summary: `Rôle « ${p.name} » créé${p.fromPreset ? ` (copie du préréglage « ${findPreset(p.fromPreset)?.name ?? p.fromPreset} »)` : ''} : ${p.permissions.length} permission(s)` },
+      data: { summary: `Rôle « ${p.name} » créé${p.fromPreset ? ` (copie du préréglage « ${findPreset(p.fromPreset)?.name ?? p.fromPreset} »)` : ''} : ${plural(p.permissions.length, 'permission', 'permissions')}` },
     });
     this.invalidate();
     return this.roles().find((r) => r.id === id)!;
