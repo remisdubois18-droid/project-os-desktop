@@ -59,3 +59,25 @@ describe('AUD-7 : note « Limites » de la page Synchronisation, vraie', () => {
     expect(page).toMatch(/l’audio[^;]*restent\s+sur le poste qui a enregistré tant qu’ils\s+ne sont pas partagés/);
   });
 });
+
+describe('AUD-7 : apostrophe typographique dans les phrases vues (messages entre guillemets doubles ou accents graves)', () => {
+  const STRAIGHT = /"[^"]*[A-Za-zàâçéèêëîïôûùüœ]'[A-Za-zàâçéèêëîïôûùüœ][^"]*"|`[^`]*[A-Za-zàâçéèêëîïôûùüœ]'[A-Za-zàâçéèêëîïôûùüœ][^`]*`/;
+  function straight(rels: string[]): string[] {
+    const out: string[] = [];
+    for (const rel of rels.flatMap(sources)) {
+      readFileSync(join(ROOT, rel), 'utf8').split('\n').forEach((line, i) => {
+        const t = line.trim();
+        if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+        if (STRAIGHT.test(line) && /[ée]|à/.test(line)) out.push(`${rel}:${i + 1}: ${t.slice(0, 110)}`);
+      });
+    }
+    return out;
+  }
+  it('service de synchronisation et réalignement : phrases en apostrophe ’', () => {
+    expect(straight(['src/backend/modules/sync/service.ts', 'src/backend/modules/sync/station.ts', 'src/backend/modules/sync/realign.ts'])).toEqual([]);
+  });
+  it('le détecteur voit une apostrophe droite dans une phrase', () => {
+    expect(STRAIGHT.test("x(`l'espace reste`)")).toBe(true);
+    expect(STRAIGHT.test('x(`l’espace reste`)')).toBe(false);
+  });
+});
