@@ -2,6 +2,7 @@
 import type { ApiMethod, ApiParams, ApiResult } from '../../core/contracts/api';
 import type { AppEventMap, AppEventName, ProjectOsBridge } from '../../core/contracts/bridge';
 import type { ErrorCode, Issue } from '../../core/contracts/errors';
+import { translateValidationMessage } from './issue-text';
 
 declare global {
   interface Window {
@@ -20,7 +21,9 @@ export class ApiError extends Error {
 
   /** Problèmes de validation détaillés (champ → message). */
   get issues(): Issue[] {
-    return Array.isArray(this.details) ? (this.details as Issue[]).filter((i) => typeof i?.message === 'string') : [];
+    return Array.isArray(this.details)
+      ? (this.details as Issue[]).filter((i) => typeof i?.message === 'string').map((i) => ({ ...i, message: translateValidationMessage(i.message) }))
+      : [];
   }
 
   /** Raisons d'un blocage de transition. */
