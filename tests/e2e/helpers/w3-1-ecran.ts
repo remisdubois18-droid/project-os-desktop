@@ -39,14 +39,20 @@ export async function controlerEcran(page: Page, libelle: string, options: { tol
   expect(m.document, `${libelle} : le document défile horizontalement`).toBeLessThanOrEqual(1);
   expect(m.contenu, `${libelle} : la zone de contenu défile horizontalement`).toBeLessThanOrEqual(1);
   // Les saisies de la personne (champs) ne sont pas du texte du produit : seul le texte affiché est contrôlé.
-  const texte = m.texte;
+  const entorse = entorseDeTexte(m.texte, options.tolere ?? []);
+  if (entorse) throw new Error(`${libelle} : ${entorse}`);
+}
+
+/** Cherche, dans le texte affiché, un mot interdit non toléré ; rend le message de l'entorse, ou null (fonction pure, essayée sans Electron). */
+export function entorseDeTexte(texte: string, tolere: RegExp[] = []): string | null {
   for (const [nom, motif] of INTERDITS) {
     const trouve = texte.match(motif);
-    if (trouve && !(options.tolere ?? []).some((t) => t.test(trouve[0]))) {
+    if (trouve && !tolere.some((t) => t.test(trouve[0]))) {
       const i = trouve.index ?? 0;
-      throw new Error(`${libelle} : ${nom} à l'écran → « ${texte.slice(Math.max(0, i - 40), i + 60).replace(/\n/g, ' ⏎ ')} »`);
+      return `${nom} à l'écran → « ${texte.slice(Math.max(0, i - 40), i + 60).replace(/\n/g, ' ⏎ ')} »`;
     }
   }
+  return null;
 }
 
 /** La fenêtre ouverte tient dans la fenêtre de l'application (1366 × 768) : rien de coupé, boutons du bas atteignables. */
