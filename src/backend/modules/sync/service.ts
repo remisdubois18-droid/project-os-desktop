@@ -1978,7 +1978,7 @@ export class SyncService {
     if (lastSeq === null && r.seq > 0) {
       throw new PosError(
         'VALIDATION',
-        `Le point a déjà reçu ${plural(r.seq, 'opération', 'opérations')} : cet espace ne correspond plus à son état. Rejoignez l’espace d’équipe depuis l’état du point (méthode sync.join, par l’API et les tests seulement dans cette version) au lieu d’inscrire cet espace.`,
+        `Le point a déjà reçu ${plural(r.seq, 'opération', 'opérations')} : cet espace ne correspond plus à son état. Vos saisies non envoyées restent dans cet espace, intact sur ce poste. Pour reprendre l’état du point : assistant « Rejoindre une équipe » (section « Mise en place de l’équipe », ou accueil sans espace ouvert), dans un dossier nouveau.`,
       );
     }
     // Compte choisi sur ce poste ≠ titulaire du jeton (revue LK3-9) : seul le titulaire inscrit le poste. Sans compte
