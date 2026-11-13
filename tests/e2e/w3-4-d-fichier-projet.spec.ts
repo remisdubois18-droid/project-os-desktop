@@ -9,7 +9,7 @@
  * natif n’étant pas l’objet) ; les éléments d’actions de départ sont créés par l’API. Ni deux ordinateurs, ni Windows, ni une
  * personne devant l’écran ; l’horloge est la vraie (les dates attendues sont lues au moment de l’essai).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
@@ -39,39 +39,60 @@ async function creerEspace(page: Page, s: Sandbox, espace: string, personne: str
   await expect(page.locator('.sidebar-ws-name')).toHaveText(espace);
 }
 
-/** Après une relance le coffre est verrouillé : l’application demande son mot de passe au premier besoin (déverrouillage paresseux). */
-async function deverrouillerSiDemande(page: Page): Promise<void> {
+/**
+ * Après une relance le coffre est verrouillé : l’application demande son mot de passe au premier besoin (déverrouillage paresseux).
+ * Renvoie vrai si la fenêtre « Déverrouiller le coffre » s’est affichée (attente active, pas de décision sur un instant).
+ * `annulerD’abord` : la personne renonce une première fois (Échap) ; le focus doit rester dans la fenêtre qui a fait la demande
+ * (revue g47 `sauvegarde-coffre-1`), puis le geste est refait.
+ */
+async function deverrouillerSiDemande(page: Page, options: { refaire?: () => Promise<void>; focusDans?: Locator } = {}): Promise<boolean> {
   const fenetre = page.getByRole('dialog', { name: 'Déverrouiller le coffre' });
-  if (await fenetre.isVisible().catch(() => false)) {
-    await shot(page, 'w3-4-d-deverrouillage-par-dessus');
-    await controlerEcran(page, 'Déverrouiller le coffre');
-    // La fenêtre du mot de passe doit être au-dessus de celle qui l’a demandée : son bouton reçoit le clic d’une personne.
-    await fenetre.getByLabel('Mot de passe du coffre').fill('mot-de-passe-coffre-fictif-QA-004');
-    await fenetre.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+  const vue = await fenetre.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false);
+  if (!vue) return false;
+  if (options.refaire && options.focusDans) {
+    await page.keyboard.press('Escape');
     await expect(fenetre).toBeHidden();
+    await expect(options.focusDans).toBeVisible();
+    // Le focus est dans la fenêtre restée ouverte, pas sur la page.
+    expect(await options.focusDans.evaluate((el) => {
+      const actif = (globalThis as unknown as { document: { activeElement: unknown; body: unknown } }).document;
+      return el.contains(actif.activeElement as never) && actif.activeElement !== actif.body;
+    })).toBe(true);
+    await options.refaire();
+    await fenetre.waitFor({ state: 'visible', timeout: 5_000 });
   }
+  await shot(page, 'w3-4-d-deverrouillage-par-dessus');
+  await controlerEcran(page, 'Déverrouiller le coffre');
+  // La fenêtre du mot de passe doit être au-dessus de celle qui l’a demandée : son bouton reçoit le clic d’une personne.
+  await fenetre.getByLabel('Mot de passe du coffre').fill('mot-de-passe-coffre-fictif-QA-004');
+  await fenetre.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+  await expect(fenetre).toBeHidden();
+  return true;
 }
 
-/** Reprend le plus récent fichier d’un auteur dans le dossier partagé, par l’écran. */
-async function reprendre(page: Page, auteur: string): Promise<void> {
+/** Reprend le plus récent fichier d’un auteur dans le dossier partagé, par l’écran. `coffreVerrouille` : la fenêtre du coffre doit s’afficher. */
+async function reprendre(page: Page, auteur: string, coffreVerrouille = false): Promise<void> {
   await section(page, 'Partage de projets').click();
   await page.getByRole('button', { name: 'Actualiser' }).click();
   const fichiers = page.getByRole('list', { name: 'Fichiers de projet du dossier partagé' }).getByRole('listitem');
   await fichiers.filter({ hasText: auteur }).first().getByRole('button', { name: /Voir ce que contient/ }).click();
   await expect(page.getByRole('heading', { name: 'Déménagement', level: 2 })).toBeVisible();
+  let vu = false;
   if (await page.getByRole('button', { name: 'Reconnaître cette personne' }).count()) {
     await page.getByRole('button', { name: 'Reconnaître cette personne' }).click();
-    await page.getByRole('dialog', { name: 'Reconnaître cette personne' }).getByRole('button', { name: 'C’est bien cette personne' }).click();
-    await page.waitForTimeout(500);
-    await deverrouillerSiDemande(page);
+    const reconnaitre = page.getByRole('dialog', { name: 'Reconnaître cette personne' });
+    const confirmer = () => reconnaitre.getByRole('button', { name: 'C’est bien cette personne' }).click();
+    await confirmer();
+    vu = await deverrouillerSiDemande(page, coffreVerrouille ? { refaire: confirmer, focusDans: reconnaitre } : {});
     await expect(page.getByRole('dialog')).toBeHidden();
   }
   await page.getByRole('button', { name: 'Reprendre', exact: true }).click();
-  await page.waitForTimeout(500);
-  await deverrouillerSiDemande(page);
+  vu = (await deverrouillerSiDemande(page)) || vu;
   const dialogue = page.getByRole('dialog');
   if (await dialogue.getByRole('button', { name: 'Garder ce nom' }).count()) await dialogue.getByRole('button', { name: 'Garder ce nom' }).click();
   await expect(dialogue).toBeHidden();
+  // Le coffre verrouillé a bien demandé son mot de passe au moins une fois : sans cela, l’essai ne prouverait rien du niveau d’empilement.
+  if (coffreVerrouille) expect(vu, 'la fenêtre « Déverrouiller le coffre » s’est affichée').toBe(true);
 }
 
 async function ouvrirProjet(page: Page, nom: string): Promise<void> {
@@ -92,7 +113,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
   const frAujourdhui = aujourdhui.split('-').reverse().join('/');
   const jusquau = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
 
-  let paul = await launch(paulBox);
+  let paul = await launch(paulBox, { noKeyring: true });
   const marie = await launch(marieBox);
   try {
     let p = paul.page;
@@ -150,7 +171,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     await paul.app.close();
 
     // Relance de Paul au milieu du parcours : le prêt est encore là, rien de perdu.
-    paul = await launch(paulBox);
+    paul = await launch(paulBox, { noKeyring: true });
     p = paul.page;
     await expect(p.locator('.sidebar-ws-name')).toHaveText('Espace de Paul');
     await section(p, 'Partage de projets').click();
@@ -180,7 +201,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     await controlerEcran(m, 'Projet rendu (Marie, lecture)');
 
     // ------------------------------------------------------------ 4. Paul reprend le retour
-    await reprendre(p, 'Marie');
+    await reprendre(p, 'Marie', true);
     await ouvrirProjet(p, 'Déménagement');
     await p.getByRole('tab', { name: 'Actions' }).click();
     await expect(p.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Réserver le camion de 20 m³');
