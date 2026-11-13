@@ -395,8 +395,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await r1b.getByLabel('Chemin du fichier à joindre').fill(join(s.root, 'absent.txt'));
     await r1b.getByRole('button', { name: 'Joindre' }).click();
     await expect(r1b).toContainText('Fichier introuvable ou illisible.');
-    // Constat : le formulaire d’ajout garde la présence choisie pour le participant précédent (Sam arrive « Excusé »).
-    await expect(r1b.getByLabel('Présence de Sam')).toHaveValue('excused');
+    await expect(r1b.getByLabel('Présence de Sam')).toHaveValue('present'); // arrivé « Présent » : la présence de Dominique ne s’est pas reportée
     await ecran(page, 'tenue avant clôture');
     await r1b.getByLabel('Présence de Sam').selectOption('absent');
     await expect(r1b.getByLabel('Présence de Sam')).toHaveValue('absent');
