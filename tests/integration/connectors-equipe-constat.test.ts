@@ -144,7 +144,7 @@ describe('témoin CF-E0 : écritures des connecteurs en espace d’équipe (éta
     // E2 : une modification captée de l'objet créé par le connecteur est refusée par le point (objet inconnu de lui).
     await a.call('items.update', { id: created.id, rev: created.rev, title: 'Créé par le connecteur (renommé)' });
     const s3 = (await a.call('sync.syncNow')) as { message: string };
-    expect(s3.message).toContain('1 refusée(s) par le point');
+    expect(s3.message).toContain('1 refusée par le point');
     const updates = ((await a.call('sync.journal', { limit: 50 })) as Journal).entries.filter((e) => e.method === 'items.update');
     expect(updates.map((e) => [e.state, e.error?.code])).toEqual([['refused', 'NOT_FOUND']]);
   });
@@ -192,7 +192,7 @@ describe('témoin CF-E0 : écritures des connecteurs en espace d’équipe (éta
     expect(copies()).toBe(1);
     // R1 : rien n'est envoyé au point.
     const s0 = (await b.call('sync.syncNow')) as { message: string };
-    expect(s0.message).toContain('0 opération(s) envoyée(s)');
+    expect(s0.message).toContain('0 opération envoyée');
     expect(!!p.requireSession().db.get('SELECT id FROM items WHERE id = ?', created.id)).toBe(false);
     // R2 : B se réaligne.
     const res = await realignB();
