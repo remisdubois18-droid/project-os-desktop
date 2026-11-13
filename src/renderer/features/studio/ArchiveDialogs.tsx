@@ -5,6 +5,7 @@
  * absent (REV-ST-3 (b)), jamais grisé. Les phrases viennent de `core/studio/versions.ts`, le calcul de la version de restauration
  * est celui du serveur.
  */
+import { METHOD_DEPRECATION_REASON_MAX } from '../../../core/contracts/api/core';
 import { useState } from 'react';
 import type { ArchivedDraft, MethodVersionSummary } from '../../../core/contracts/entities';
 import { maxSemver } from '../../../core/domain/semver';
@@ -65,7 +66,7 @@ export function ArchiveVersionDialog({ summary, onClose }: { summary: MethodVers
         pourrez la restaurer.
       </p>
       <FormField label="Motif de l’archivage" htmlFor="archive-reason" required hint="Enregistré avec votre nom et la date dans le journal.">
-        <textarea id="archive-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea id="archive-reason" rows={3} maxLength={METHOD_DEPRECATION_REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormField>
     </Modal>
   );
@@ -122,7 +123,7 @@ export function ArchiveDraftDialog({
         </p>
       )}
       <FormField label="Motif (facultatif)" htmlFor="archive-draft-reason" hint="Enregistré avec votre nom et la date dans le journal.">
-        <textarea id="archive-draft-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea id="archive-draft-reason" rows={3} maxLength={METHOD_DEPRECATION_REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormField>
     </Modal>
   );
