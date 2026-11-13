@@ -15,11 +15,17 @@ import { launch, passerEnEquipe, sandbox } from './app';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 const MOT_DE_PASSE = 'mot-de-passe-coffre-fictif-QA-004';
 
-/** La lecture du coffre verrouillé ouvre la fenêtre du mot de passe : la personne l’annule (« Annuler »), le bandeau reste. */
+/**
+ * La lecture du coffre verrouillé ouvre la fenêtre du mot de passe : la personne l’annule (« Annuler »), le bandeau reste.
+ * Plusieurs lectures de la page peuvent en ouvrir une nouvelle juste après : on annule jusqu’à ce qu’il n’en revienne plus
+ * (attente bornée par Playwright, aucun délai fixe).
+ */
 async function fermerLaFenetreDuMotDePasse(page: Page) {
   const fenetre = page.getByRole('dialog', { name: 'Déverrouiller le coffre' });
-  if (await fenetre.isVisible().catch(() => false)) await fenetre.getByRole('button', { name: 'Annuler' }).click();
-  await expect(fenetre).toBeHidden();
+  await expect(async () => {
+    if (await fenetre.isVisible().catch(() => false)) await fenetre.getByRole('button', { name: 'Annuler' }).click();
+    await expect(fenetre).toBeHidden({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 test('page ouverte : le déverrouillage du coffre par le bandeau met à jour la page (jeton, poste), sans relance', async () => {
