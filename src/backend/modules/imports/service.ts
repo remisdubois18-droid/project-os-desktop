@@ -340,6 +340,10 @@ export class ImportService {
     if (ext === '.xls' || ext === '.ods' || ext === '.xlsm' || ext === '.xlsb') {
       throw new PosError('UNSUPPORTED', 'Ce format de classeur n’est pas lu directement : enregistrez la feuille au format XLSX ou CSV depuis votre tableur, puis importez ce fichier.');
     }
+    // FIN-D, Demande 3 (intégration g44) : .mpp binaire non pris en charge, dit clairement avec la conduite.
+    if (ext === '.mpp') {
+      throw new PosError('UNSUPPORTED', 'Le format .mpp (Microsoft Project binaire) n’est pas pris en charge : enregistrez le planning en XML de projet ou en MPX depuis l’outil de planification, puis importez ce fichier.');
+    }
     if (ext === '.mdb' || ext === '.accdb' || ext === '.odb') {
       const content = readBoundedFile(sourcePath, IMPORT_MAX_BYTES, ext === '.odb' ? 'Le fichier ODB' : 'Le fichier Access');
       return { content, size: content.byteLength };
