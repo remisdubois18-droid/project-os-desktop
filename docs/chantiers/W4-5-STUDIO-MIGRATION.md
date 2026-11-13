@@ -33,4 +33,12 @@ Essais existants réalignés : aucun (le texte « Statuts : Actions, Réunions �
 
 ## Restitution
 
-(à compléter avec les résultats exacts)
+- **UC touchés** : UC-07 à UC-14, UC-20, UC-22, UC-42 (parcours Studio, bibliothèque, migration ; aucun UC nouveau).
+- **Fichiers modifiés** : `src/renderer/features/studio/mots-methodes.ts`, `MethodViewer.tsx`, `PackDialogs.tsx` ; `src/renderer/features/packs/LibraryPage.tsx` ; `src/renderer/features/projects/MigrationPanel.tsx` (hors lignes `window.confirm`, non touchées) ; `docs/guide/studio/01-creer-une-methode.md`, `08-migrer-un-projet.md` ; essais `tests/unit/w3-2-guide-studio.test.ts`, `tests/e2e/w3-2-methode-personnalisee.spec.ts` ; essais neufs `tests/unit-web/w4-5-statuts-libelle.test.ts`, `w4-5-migration-bandeau.test.ts`, `w4-5-migration-tranches.test.ts`. Aucun contrat, aucune migration de base, aucune méthode fournie, aucun fichier hors lot.
+- **Vérifications exécutées** (tête de la branche avant cette fiche) :
+  - `npm run typecheck` : 0 erreur ; `npm run lint:overlaps` : aucun chevauchement ; `node docs/guide/verifier-guide.mjs` : valide.
+  - `npx vitest run` : 1 507 fichiers, 1 498 réussis, 6 en échec, 3 ignorés ; 15 664 essais réussis, 19 en échec, 147 ignorés, 1 échec attendu. Fichiers en échec : `documents-one` (intégration), `formats-pieces` (intégration et unitaire), `formats-matrix`, `one-wasm-component`, `one-wasm-parity` : tous connus (outils absents du conteneur, preuve ODB). Aucun autre.
+  - `node scripts/build.mjs` puis `node scripts/run-e2e.mjs` complet (56,5 min) : 616 réussis, 12 ignorés, 1 échec : `documents-one` (ONE réel indisponible, connu). Aucun autre échec ; `f1b-signature-fichier` et `t6-inserer-colonne` ont réussi.
+  - Essai du lot `w3-2-methode-personnalisee` : réussi (étape au clavier comprise).
+- **Limites** : rien n’a été vu par une personne, rien essayé sous Windows. Le focus visible est lu par le style calculé (contour ou ombre), pas par l’œil ; aucune capture regardée. Les nouveaux bandeaux (bleu, orangé) sont prouvés par le rendu statique et les classes, pas par une capture. Le guide 01 n’a pas de capture de la fenêtre d’essai.
+- **Décisions ouvertes** : W3-2-D4 (au propriétaire) ; robustesse de la distinction « à trancher » / « impossible » (voir Demandes).
