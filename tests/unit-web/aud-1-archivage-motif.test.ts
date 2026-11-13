@@ -22,10 +22,10 @@ const textarea = (html: string, id: string): string => new RegExp(`<textarea[^>]
 describe('AUD-1 : borne du motif d’archivage', () => {
   it('archiver une version : le champ du motif porte la borne du contrat', () => {
     const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(archive.ArchiveVersionDialog, { summary, onClose: () => undefined })));
-    expect(textarea(html, 'archive-reason')).toContain(`maxlength="${METHOD_DEPRECATION_REASON_MAX}"`);
+    expect(textarea(html, 'archive-reason').toLowerCase()).toContain(`maxlength="${METHOD_DEPRECATION_REASON_MAX}"`);
   });
   it('archiver un brouillon : le champ du motif porte la borne du contrat', () => {
     const html = renderToStaticMarkup(createElement(archive.ArchiveDraftDialog, { summary: { ...summary, status: 'draft' }, onClose: () => undefined, onConfirm: () => undefined, busy: false, unsaved: false } as never));
-    expect(textarea(html, 'archive-draft-reason')).toContain(`maxlength="${METHOD_DEPRECATION_REASON_MAX}"`);
+    expect(textarea(html, 'archive-draft-reason').toLowerCase()).toContain(`maxlength="${METHOD_DEPRECATION_REASON_MAX}"`);
   });
 });
