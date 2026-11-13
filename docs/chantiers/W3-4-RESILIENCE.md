@@ -1,0 +1,43 @@
+# W3-4 — Audit avant diffusion, vague 3 : résilience (sauvegarde, restauration, relance, incidents)
+
+**Statut** : actif (lancé le 2026-11-13, décision D-220, tête extraite `96d9dddb` = `claude/scr-integration`). **Branche** : `claude/w3-4-resilience`.
+**Responsable** : une seule session (cette fiche). Aucun UC neuf : parcours transversal, essais rouges puis correctifs minimaux.
+Repère : parcours 4 de `docs/STATUS.md` ; guide `docs/guide/02-espace-sauvegarde.md` et `16-partage-de-projet.md`.
+
+## Étape 0 — parcours et écrans traversés
+
+Vu par une personne non informaticienne (chef de projet), joué **par l’écran** sur l’application assemblée (Electron réel, `node scripts/build.mjs` puis
+`node scripts/run-e2e.mjs`). L’API ne sert qu’à préparer un décor impossible à l’écran ; chaque emploi est dit dans l’essai et ici.
+
+Essais durables (un fichier par moment du parcours, tous à moi) :
+
+| Fichier | Parcours | Écrans |
+|---|---|---|
+| `tests/e2e/w3-4-a-sauvegarde-restauration.spec.ts` | Données, versions d’élément, relations, historique, document → sauvegarde chiffrée → vérification (bon, faux mot de passe, fichier étranger) → fermeture → installation propre (autre dossier, autres réglages) → restauration → tout retrouvé → relance | Accueil, Sauvegarde et restauration, Restaurer une sauvegarde, Projets, Journal, Documents |
+| `tests/e2e/w3-4-b-incidents-espace.spec.ts` | Espace ouvert ailleurs (verrou), espace d’une version plus récente, fichier de l’espace en lecture seule, dossier des documents absent : message vrai, utile, rien de perdu | Accueil, Espaces récents, reprise du verrou |
+| `tests/e2e/w3-4-c-coffre-programmee.spec.ts` | Coffre verrouillé puis déverrouillé (bannière, copie programmée), sauvegarde programmée, relance au milieu | Coffre des secrets, Sauvegarde et restauration (programmation) |
+| `tests/e2e/w3-4-d-fichier-projet.spec.ts` | Export du projet, fichier du projet donné puis rendu, copie en lecture | Partage de projets, menu du tableau |
+
+À chaque écran : mots (pas d’anglais, de clé technique, de « Phase » pour une étape, de « (s) », de « dérogation » ; apostrophe ’), messages d’erreur vrais et utiles,
+clavier (Tab, Entrée, Échap, focus visible et rendu), fenêtre de 1366 × 768 sans défilement horizontal, relance au milieu du parcours.
+
+Fichiers corrigeables (deux fichiers de `src` au plus par défaut) : `src/backend/modules/backup/**`, `src/backend/workspace/**`, `src/backend/app/**`,
+`src/backend/modules/projectfile/**`, `src/renderer/features/{backup,sharing,vault}/**`. Hors périmètre : grille des droits, équipe complète (SD),
+connecteurs par familles (CF), méthodes fournies figées, contrats `src/core/contracts/**` (sauf ajout indispensable annoncé), migrations.
+
+Vérifications existantes déjà connues et rejouées à la base : `resilience.spec.ts` et `workspace-lock.spec.ts` réussis dans ce conteneur (Electron réel sous xvfb).
+
+## Journal des défauts
+
+Chaque ligne : preuve, essai rouge constaté pour la bonne raison (commité avant le correctif), correctif minimal, mutation (correctif retiré : rouge). `typecheck` à 0 à chaque commit.
+
+| N° | Défaut (preuve) | Essai | Commit correctif | Mutation |
+|----|-----------------|-------|------------------|----------|
+
+## Demandes (non corrigées : plus de deux fichiers de `src`, décision métier, ou contrat)
+
+_Aucune pour le moment._
+
+## Restitution
+
+_À écrire en fin de lot._
