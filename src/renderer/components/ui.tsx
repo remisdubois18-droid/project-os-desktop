@@ -149,18 +149,17 @@ function reachable(el: HTMLElement | null): boolean {
  * Rend le focus à `el` dès qu'il est atteignable (un bouton désactivé pendant l'attente se réactive un instant après la
  * fermeture de la fenêtre), tant que la personne n'a pas mis le focus ailleurs ; abandon après `ms`.
  */
-export function restoreFocus(el: HTMLElement | null, ms = 3000, placeholder: Element | null = null): void {
+export function restoreFocus(el: HTMLElement | null, ms = 3000, provisional: Element | null = null): void {
   if (!el) return;
   const start = Date.now();
   const attempt = () => {
-    const active = document.activeElement;
-    // La personne a déjà posé le focus ailleurs (ni sur la page, ni sur le repli provisoire) : on n'y touche plus.
-    if (active && active !== document.body && active !== placeholder) return;
     if (reachable(el)) {
       el.focus();
       return;
     }
     if (!el.isConnected || Date.now() - start > ms) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== provisional) return; // la personne a déjà posé le focus ailleurs
     setTimeout(attempt, 50);
   };
   attempt();
@@ -222,17 +221,13 @@ export function Modal({
       // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu ou n'est pas atteignable
       // (désactivé, masqué, dans un dialogue qui n'est plus au-dessus).
       const fallback = modalStack.length > 0 ? modalStack[modalStack.length - 1]!.el : null;
-      const dansLaFenetreRestee = !!prev && prev.isConnected && (!fallback || fallback.contains(prev));
-      if (dansLaFenetreRestee && reachable(prev)) {
-        prev!.focus();
-      } else {
-        const repli = (fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body;
-        repli.focus();
-        // Déclencheur encore désactivé pendant la fin de l'appel (« Ajouter » d'une fiche, « C'est bien cette personne ») :
-        // le focus lui revient dès qu'il se réactive, tant que la personne ne l'a pas posé ailleurs (intégration g48, D-224 :
-        // sans ce retour différé, le repli immédiat empêchait l'écran appelant de rendre le focus au contrôle d'origine).
-        if (dansLaFenetreRestee) restoreFocus(prev, 3000, repli);
-      }
+      const atteignable = reachable(prev) && (!fallback || fallback.contains(prev));
+      const cible = atteignable ? prev! : ((fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body);
+      cible.focus();
+      // Déclencheur seulement désactivé (appel en cours) : le focus est placé tout de suite dans la fenêtre restée ouverte, puis
+      // rendu au déclencheur dès qu'il redevient actif, tant que la personne n'a pas posé le focus ailleurs.
+      // Seulement si une fenêtre reste ouverte : sinon la page rend elle-même le focus (résultat affiché, etc.).
+      if (!atteignable && fallback && prev?.isConnected && prev.matches(':disabled')) restoreFocus(prev, 3000, cible);
     };
   }, [me]);
 
