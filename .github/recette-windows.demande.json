@@ -1,6 +1,6 @@
 {
   "cost_authorized": true,
   "scope": "tout",
-  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-10-15 : « go pour les github actions ».",
-  "demande": "2026-10-17 : recette complète après la première recette verte (run 38980506888) : droits transmis exigés pour un dossier (ACL), retraits asynchrones du poste, rejeu à 13 fichiers sous le Node d'Electron, portages des PR #11, #13 et #14."
+  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-11-13 (réponse à la question d’ORCH « une seule recette Windows payante, portée « tout », sur la version finale ? ») : « quand tu dis payant c'est que sa consomme mes quota github action ? si c'est sa oui » — une seule exécution.",
+  "demande": "2026-11-14 : recette complète (portée « tout ») de la version finale après les vagues 3 et 4 de l’audit avant diffusion (D-221, D-223, D-224), tête 2713bf9f : une seule exécution, accord du propriétaire du 2026-11-13."
 }
