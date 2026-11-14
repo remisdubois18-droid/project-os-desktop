@@ -198,8 +198,8 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   await dialog.locator('summary', { hasText: 'Plus d’options' }).click();
   await expect(dialog.getByText(/Nom court invalide/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Créer le brouillon' })).toBeDisabled();
-  page.once('dialog', (d) => void d.accept());
   await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Quitter sans enregistrer' }).click();
   await expect(dialog).toBeHidden();
 
   // Importer un fichier : le fichier est lu, puis importé.
