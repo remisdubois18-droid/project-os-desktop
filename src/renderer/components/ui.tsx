@@ -165,6 +165,19 @@ export function restoreFocus(el: HTMLElement | null, ms = 3000, provisional: Ele
   attempt();
 }
 
+/**
+ * Vrai si le point est sur une notification. Tant qu'une fenêtre est ouverte, les notifications restent visibles au-dessus d'elle
+ * mais laissent passer le clic (styles.css) : un appui sur une notification atteint alors le fond de la fenêtre, qui ne doit pas
+ * se fermer pour autant (contrôle de la clôture D-224).
+ */
+function surUneNotification(x: number, y: number): boolean {
+  if (typeof document === 'undefined') return false;
+  return [...document.querySelectorAll('.toasts > *')].some((el) => {
+    const r = el.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+}
+
 /** Vrai si `id` est le dialogue au-dessus de la pile (le seul qui réponde au clavier). */
 export function topModalIs(id: number): boolean {
   return modalStack.length > 0 && modalStack[modalStack.length - 1]!.id === id;
@@ -269,7 +282,7 @@ export function Modal({
   }, [me, onClose]);
 
   return (
-    <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && topModalIs(me) && onClose()}>
+    <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && onClose()}>
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-header">
           <h2 id={titleId}>{title}</h2>

@@ -28,7 +28,7 @@ Essais existants réalignés : aucun (le texte « Statuts : Actions, Réunions �
 ## Demandes
 
 - **À ORCH / propriétaire — W3-2-D4** (hors lot) : migration en arrière proposée à côté de « Annuler la migration » : non touchée.
-- **À ORCH — pour information** : `src/core/domain/migration.ts` produit la raison « … à trancher avant de changer de version … » ; `MigrationBlocking` la reconnaît par cette phrase pour la distinguer d’une impossibilité réelle. Si la phrase change, l’essai `w4-5-migration-bandeau` devient rouge. Un champ de gravité dans `MigrationPlan` serait plus robuste (contrat, hors lot : non fait).
+- **À ORCH — pour information** : `src/core/domain/migration.ts` produit la raison « … à trancher avant de changer de version … » ; `MigrationBlocking` la reconnaît par cette phrase pour la distinguer d’une impossibilité réelle. Correction d’ORCH (D-224, revue g48 `studio-mots-2`) : l’essai `w4-5-migration-bandeau` recopie la phrase dans une constante ; si la phrase du domaine change, il ne devient **pas** rouge — aucun essai ne relie la phrase du domaine et le bandeau. Un champ de gravité dans `MigrationPlan` serait plus robuste (contrat, hors lot : non fait).
 - Le guide 01 renvoie au guide « Essayer sa méthode » sans lien cliquable ; pas de capture de la fenêtre d’essai (guide 01, section « Capture » inchangée).
 
 ## Restitution
