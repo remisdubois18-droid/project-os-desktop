@@ -70,6 +70,9 @@ async function deverrouillerSiDemande(page: Page, options: { refaire?: () => Pro
   return true;
 }
 
+/** Application empaquetée : `PROJECT_OS_NO_KEYRING` y est ignoré (CH-88), comme le dit `w3-4-c`. */
+const SANS_TROUSSEAU_IGNORE = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
+
 /** Reprend le plus récent fichier d’un auteur dans le dossier partagé, par l’écran. `coffreVerrouille` : la fenêtre du coffre doit s’afficher. */
 async function reprendre(page: Page, auteur: string, coffreVerrouille = false): Promise<void> {
   await section(page, 'Partage de projets').click();
@@ -92,7 +95,10 @@ async function reprendre(page: Page, auteur: string, coffreVerrouille = false): 
   if (await dialogue.getByRole('button', { name: 'Garder ce nom' }).count()) await dialogue.getByRole('button', { name: 'Garder ce nom' }).click();
   await expect(dialogue).toBeHidden();
   // Le coffre verrouillé a bien demandé son mot de passe au moins une fois : sans cela, l’essai ne prouverait rien du niveau d’empilement.
-  if (coffreVerrouille) expect(vu, 'la fenêtre « Déverrouiller le coffre » s’est affichée').toBe(true);
+  // En application empaquetée (recette Windows), l’aiguillage « sans trousseau » est ignoré (CH-88) : le trousseau du système
+  // sert le coffre, rien n’est verrouillé après la relance et la fenêtre n’a pas à paraître (revue g48, fenetres-2). Le niveau
+  // d’empilement reste prouvé par la passe sur les sources.
+  if (coffreVerrouille && !SANS_TROUSSEAU_IGNORE) expect(vu, 'la fenêtre « Déverrouiller le coffre » s’est affichée').toBe(true);
 }
 
 async function ouvrirProjet(page: Page, nom: string): Promise<void> {

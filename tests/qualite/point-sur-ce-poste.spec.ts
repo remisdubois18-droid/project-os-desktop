@@ -37,9 +37,11 @@ test('point hébergé par l’application de A : création par l’écran, deux 
     await api(pa, 'access.assign', { accountId: lou.id, roleId: rw.id, scope: { kind: 'project', projectId: project.id } });
 
     // 1. A crée et démarre le point par l'écran « Point sur ce poste » ; jeton d'amorçage affiché une fois.
-    //    Les dialogues natifs `window.confirm` de l'écran (« Démarrer le point », étape 5) sont acceptés : sans
-    //    gestionnaire, Playwright les refuse et l'action n'est jamais envoyée.
-    pa.on('dialog', (d) => void d.accept());
+    //    Les confirmations de l'écran (« Démarrer le point », étape 5) sont la fenêtre de l'application (W4-4) : aucune
+    //    boîte du système ne doit s'ouvrir.
+    pa.on('dialog', (d) => {
+      throw new Error(`boîte du système inattendue : ${d.message()}`);
+    });
     await nav(pa).getByRole('button', { name: 'Point sur ce poste', exact: true }).click();
     await pa.getByLabel('Dossier du point').fill(join(sA.root, 'point'));
     // Confirmation explicite d'hébergement (O-L6) : sans elle « Créer et démarrer le point » reste désactivé.
@@ -79,6 +81,9 @@ test('point hébergé par l’application de A : création par l’écran, deux 
 
     // 5. A redémarre le point (écran) à la même adresse ; B envoie, A reçoit.
     await pa.getByRole('button', { name: 'Démarrer le point' }).click();
+    const demarrer = pa.getByRole('dialog', { name: 'Démarrer le point ?' });
+    await expect(demarrer).toBeVisible();
+    await demarrer.getByRole('button', { name: 'Démarrer le point' }).click();
     await expect(pa.getByText('en marche', { exact: true })).toBeVisible({ timeout: 60_000 });
     expect(JSON.stringify(await api(pa, 'hosting.localStatus', undefined))).toContain(url);
     expect(await api<Run>(pb, 'sync.syncNow', undefined)).toMatchObject({ ok: true, sent: 1 });

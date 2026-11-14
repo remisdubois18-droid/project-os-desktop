@@ -69,13 +69,7 @@ export const MOTS = {
   value: 'valeur',
 } as const;
 
-/**
- * L’assistant nomme ses suites de statuts « Statuts : Actions » ; un écran qui écrit « Statuts » devant le nom (ou après
- * « Statuts : ») retire ce préfixe pour ne pas le répéter. Un nom sans ce préfixe reste tel quel.
- */
-export function statutsSansPrefixe(label: string): string {
-  return label.startsWith('Statuts : ') && label.length > 'Statuts : '.length ? label.slice('Statuts : '.length) : label;
-}
+export { statutsSansPrefixe } from '../../components/text';
 
 /**
  * Mots de la frise des étapes (SM-09, §16 et §17 ; textes d'E05 à E07). Une « étape » est une `phase` du contrat (SM-27 : « Étape »

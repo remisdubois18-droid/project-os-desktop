@@ -188,8 +188,12 @@ test('2 · poste A : comptes, droits réduits (lecture ; modification sur un seu
   await nav(pageA, 'Point sur ce poste');
   await pageA.getByRole('button', { name: 'Arrêter le point' }).click();
   await expect(pageA.getByText('arrêté', { exact: true })).toBeVisible({ timeout: 20_000 });
-  pageA.once('dialog', (d) => void d.accept());
+  // Confirmation dans la fenêtre de l’application (W4-4) : plus de boîte du système.
   await pageA.getByRole('button', { name: 'Oublier ce point' }).click();
+  const oubli = pageA.getByRole('dialog', { name: 'Oublier ce point ?' });
+  await expect(oubli).toBeVisible();
+  await oubli.getByRole('button', { name: 'Oublier ce point' }).click();
+  await expect(oubli).toBeHidden();
   await expect(pageA.getByText('aucun point sur ce poste')).toBeVisible();
   await pageA.getByLabel('Dossier du point').fill(join(sA.root, 'point-2'));
   await pageA.getByRole('checkbox', { name: /hébergera les données de l’équipe sous ma responsabilité/ }).check();
