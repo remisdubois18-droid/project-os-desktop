@@ -83,4 +83,15 @@ Un point par ligne : preuve, essai rouge, commits, mutation.
 
 ## Résultats des vérifications
 
-(renseignés à la fin du lot)
+Exécutées dans le conteneur (Linux, `xvfb`), le 2026-11-13/14, sur le code final (dernier commit de code : « retour différé au déclencheur seulement si une fenêtre reste ouverte »).
+
+- `npm run typecheck` : 0 erreur.
+- `npx vitest run` complet (avant le dernier ajustement de `ui.tsx`, qui ne touche aucun fichier testé par vitest) : 6 fichiers et 19 tests en échec, **tous dans les échecs connus du conteneur** — `documents-one` (4), `formats-pieces` (2 fichiers : intégration et unitaire), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2) ; 15 658 réussis. Les essais neufs (`w4-3-controles-mots`, `w4-3-toast-niveau`) et `toast-*` sont verts.
+- `node scripts/build.mjs` : réussi.
+- `node scripts/run-e2e.mjs` complet, trois passages :
+  1. Premier passage : 618 réussis, 3 en échec — `documents-one` (connu), `t6-inserer-colonne` (instable connu) et **`f3b-pret-confirmation` : régression de mon premier correctif** (le focus allait sur « Fermer » au lieu de « Ajouter » parce que le déclencheur, désactivé, n’était plus repris). Corrigé (repli immédiat dans la fenêtre restée ouverte, puis retour au déclencheur dès qu’il redevient actif).
+  2. Deuxième passage : 617 réussis, 4 en échec — `documents-one` (connu), `f1b-signature-fichier` (instable connu) et **deux régressions de mon deuxième correctif** (`cal-charge-pret`, `cal-pret-jours` : le retour différé volait le focus que la page pose elle-même sur son résultat). Corrigé : le retour différé n’a lieu que si une fenêtre reste ouverte.
+  3. **Passage final** : **616 réussis, 12 sautés, 1 non joué, 5 en échec** — `documents-one` (connu, faute d’outils), `f1b-signature-fichier` (instable connu), et trois essais **qui n’avaient pas échoué aux passages précédents** : `connectors-lignes-signalees`, `w3-2-methode-personnalisee`, `w3-4-a2-restauration-refus`. Relancés seuls sur le même build : **verts** (5 réussis avec `f1b`). Je les range comme instables sous la charge du passage complet, **sans preuve que mon lot n’y est pour rien** : ils ont échoué sur un seul passage des trois ; `w3-4-a2` (bouton « Vérifier la sauvegarde » resté inactif 30 s) mérite un second regard par le propriétaire de W3-4 si l’échec revient.
+  Les essais de mon lot (`w4-3-fenetres` ×5, `w3-4-a`, `a2` hors l’échec ci-dessus, `b`, `c`, `d`, `vault`, `opening-progress`, `f3b-pret-confirmation`, `cal-charge-pret`, `cal-pret-jours`) sont verts sur le code final, relus seuls après le dernier ajustement.
+- Dit : `t6-inserer-colonne` n’a échoué qu’au premier passage (instable connu) ; `formats-matrix`, `one-wasm-*`, `documents-one`, `formats-pieces` échouent faute d’outils du conteneur, comme annoncé par ORCH.
+- Leçon pour la coordination : une correction de `Modal` (ui.tsx) touche toutes les fenêtres de l’application ; ses effets de bord n’ont été vus que par l’e2e **complet** (trois passages de 45 minutes), pas par les essais du lot. Les deux régressions étaient dans des essais d’autres lots (F3B, CAL) que j’ai relus sans les modifier.
