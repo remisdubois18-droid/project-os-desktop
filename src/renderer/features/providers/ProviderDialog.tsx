@@ -8,7 +8,7 @@ import type { ProviderCatalogEntry, ProviderConfig, ProviderModelEntry, Provider
 import { MODEL_CAPABILITY_KEYS, type ModelCapabilityKey } from '../../../core/providers/protocols';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { badgeText, splitTechnical } from './technical';
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {
@@ -70,7 +70,7 @@ export function ProviderDialog({
   const snapshot = JSON.stringify([label, baseUrl, model, apiVersion, allowInsecure, timeoutSeconds, maxTokens, costNote]);
   const savedSnapshot = useRef(snapshot);
   useDirtyGuard(() => snapshot !== savedSnapshot.current || key.length > 0);
-  const close = () => { if (!busy && confirmLeaveGuards()) onClose(); };
+  const close = () => { if (!busy) afterLeaveGuards(onClose); };
   const models = current?.options.models ?? [];
   const selected = models.find((m) => m.id === model) ?? null;
 

@@ -31,7 +31,7 @@ import { offeredSourceKinds, restDescriptorsOffered, sourceAddressHint, sourceCr
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
-import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { SOURCE_MASTER_LABEL, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
 import { descriptorHeaders, type RestSourceDescriptor } from '../../../core/connectors/descriptor';
 import { plural } from '../../components/text';
@@ -163,7 +163,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   // Les suggestions chargées automatiquement ne sont pas une saisie à perdre.
   if (!touched.current) savedSnapshot.current = snapshot;
   useDirtyGuard(() => touched.current && snapshot !== savedSnapshot.current);
-  const cancel = () => { if (!busy && confirmLeaveGuards()) onCancel(); };
+  const cancel = () => { if (!busy) afterLeaveGuards(onCancel); };
 
   const detail = useQuery(() => (projectId ? call('projects.get', { id: projectId }) : Promise.resolve(null)), [projectId]);
   const types = detail.data?.method.definition.objectTypes ?? [];

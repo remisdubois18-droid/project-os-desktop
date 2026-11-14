@@ -56,19 +56,14 @@ describe('W4-4 — chaque geste confirme dans la fenêtre de l’application', (
     });
   }
 
-  it('aucune boîte du système dans l’interface, sauf la garde de sortie de la navigation (contrat synchrone)', () => {
-    // Deux gardes seulement répondent par une valeur immédiate à la navigation du cadre (`LeaveGuard = () => boolean`,
-    // shell/navigation.tsx, hors lot) : la confirmation y reste native tant que ce contrat n'est pas asynchrone (Demande W4-4-D1).
-    const tolerees = new Set(['components/leave-guard.ts', 'features/studio/DraftEditor.tsx']);
+  it('aucune boîte du système dans l’interface : zéro window.confirm (W5-1, gardes de sortie asynchrones)', () => {
     const trouvees: string[] = [];
     for (const f of sources(RENDERER)) {
       const rel = f.slice(RENDERER.length + 1).replace(/\\/g, '/');
       const natives = (readFileSync(f, 'utf8').match(/window\.confirm\(/g) ?? []).length;
-      if (natives > 0 && !tolerees.has(rel)) trouvees.push(`${rel} (${natives})`);
+      if (natives > 0) trouvees.push(`${rel} (${natives})`);
     }
     expect(trouvees).toEqual([]);
-    // Chaque tolérance reste une seule ligne, justifiée par la garde synchrone.
-    for (const rel of tolerees) expect((src(rel).match(/window\.confirm\(/g) ?? []).length, rel).toBe(1);
   });
 });
 

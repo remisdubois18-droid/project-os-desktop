@@ -205,18 +205,22 @@ test('les champs et leur contrôle : panneau, lien vers Méthodes, garde de sort
   const again = page.locator('.documents-template[data-template="Modèle brouillon"]');
   await again.getByLabel('Donnée pour « montant »').selectOption({ label: 'Projet — Nom' });
   await expect(again.getByText('Modifications non enregistrées')).toBeVisible();
-  const asked: string[] = [];
+  // W5-1 : la confirmation est la fenêtre de l'application ; une boîte du système ferait échouer l'essai.
+  const natives: string[] = [];
   page.on('dialog', (d) => {
-    asked.push(d.message());
-    void (asked.length === 1 ? d.dismiss() : d.accept());
+    natives.push(d.message());
+    void d.dismiss();
   });
+  const quitter = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
   await again.getByRole('button', { name: 'Régler ces champs dans Méthodes' }).click();
-  await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toContain('Des modifications ne sont pas enregistrées');
+  await expect(quitter.getByRole('paragraph')).toHaveText('Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?');
+  await quitter.getByRole('button', { name: 'Continuer la saisie' }).click();
+  await expect(quitter).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toHaveCount(0);
   await again.getByRole('button', { name: 'Régler ces champs dans Méthodes' }).click();
+  await quitter.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
-  expect(asked).toHaveLength(2);
+  expect(natives, 'aucune boîte du système').toEqual([]);
 
   // Une fois les liens enregistrés, la sortie ne demande rien.
   await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
@@ -227,7 +231,8 @@ test('les champs et leur contrôle : panneau, lien vers Méthodes, garde de sort
   await expect(saved.getByText('Modifications non enregistrées')).toHaveCount(0);
   await saved.getByRole('button', { name: 'Régler ces champs dans Méthodes' }).click();
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
-  expect(asked).toHaveLength(2);
+  expect(natives, 'aucune boîte du système').toEqual([]);
+  await expect(quitter).toHaveCount(0); // enregistrés : départ direct, sans fenêtre
 });
 
 test('relier automatiquement les champs de même nom : proposition visible, enregistrée au clic seulement, accents compris', async () => {

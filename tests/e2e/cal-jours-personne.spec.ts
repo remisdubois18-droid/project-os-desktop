@@ -102,13 +102,18 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await off.getByLabel('Jours non travaillés : début 1').fill(addDays(today, 40));
   await page.getByLabel('Nom de la personne sans compte').fill('Daniel');
   await expect(off.getByLabel('Jours non travaillés : début 1')).toHaveValue(addDays(today, 40));
-  const dialogs: string[] = [];
-  page.once('dialog', (d) => {
-    dialogs.push(d.message());
+  // W5-1 : la confirmation est la fenêtre de l'application ; une boîte du système ferait échouer l'essai.
+  const natives: string[] = [];
+  page.on('dialog', (d) => {
+    natives.push(d.message());
     void d.dismiss();
   });
+  const garde = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
   await page.getByLabel('Personne', { exact: true }).selectOption({ index: 0 });
-  expect(dialogs).toHaveLength(1);
+  await expect(garde.getByRole('paragraph')).toHaveText('Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?');
+  await garde.getByRole('button', { name: 'Continuer la saisie' }).click();
+  await expect(garde).toBeHidden();
+  expect(natives, 'aucune boîte du système').toEqual([]);
   await expect(page.getByLabel('Nom de la personne sans compte')).toHaveValue('Daniel');
   await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
   await expect(page.getByTestId('workdays-saved')).toBeVisible();
