@@ -1,6 +1,6 @@
 # W4-2-EQUIPE — Équipe : refus, état et écran du point de synchronisation
 
-**Statut** : lot traité (D-222, 2026-11-13), en attente d’intégration par ORCH, squelette écrit par ORCH ; la session du lot complète cette fiche. **Branche** : `claude/w4-2-equipe` (depuis `claude/scr-integration`, `4eb3bae1`).
+**Statut** : clos (intégré dans g48, D-224, 2026-11-14 ; constats de la revue de g48 : `docs/chantiers/revue-2026-11-14-g48-vague4.md`). **Branche** : `claude/w4-2-equipe` (depuis `claude/scr-integration`, `4eb3bae1`).
 
 Points pris : voir `docs/DECISIONS.md` D-222 et `docs/chantiers/revue-2026-11-13-g47-vague3.md` (colonne « Lot »).
 
