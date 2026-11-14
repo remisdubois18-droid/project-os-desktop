@@ -35,7 +35,7 @@ import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
 import { WORKFLOW_MODELS } from '../../../core/studio/workflow-models';
 import { toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { uniqueMethodKey } from './CreateDialogs';
 import {
   createGuidedMethod,
@@ -581,7 +581,7 @@ function DetailedWizard({ initialName, onClose, onCreated }: { initialName: stri
   const pos = normalizePosition(answers, position);
   const problem = pageProblem(answers, pos);
   const close = () => {
-    if (!busy && confirmLeaveGuards()) onClose();
+    if (!busy) afterLeaveGuards(onClose);
   };
   const change = (next: GuidedAnswers) => {
     setError(null);

@@ -12,6 +12,10 @@ import { FieldInput } from '../../src/renderer/components/FieldInput';
 import { confirmLeaveGuards, dirtyGuards, fieldDiffers, fieldsDiffer, issueTargetId, LEAVE_FORM_MESSAGE, registerDirtyGuard } from '../../src/renderer/components/leave-guard';
 import { ConfirmClose, FormField, Modal, nextTabKey, Tabs, TabGroups } from '../../src/renderer/components/ui';
 
+// La confirmation de sortie est la fenêtre de l'application (W5-1) : remplacée ici par une réponse scriptée.
+const askConfirm = vi.hoisted(() => vi.fn<(r: unknown) => Promise<boolean>>());
+vi.mock('../../src/renderer/components/confirm-dialog', () => ({ askConfirm }));
+
 const def = (over: Partial<FieldDef>): FieldDef => ({ key: 'k', label: 'Champ', type: 'text', ...over }) as FieldDef;
 const formula: Expression = { value: 0 };
 
@@ -102,29 +106,28 @@ describe('UI-02 — diff effectif et cible de focus', () => {
 });
 
 describe('UI-02 — confirmation composée des gardes', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => askConfirm.mockReset());
 
-  it('aucune garde sale : départ direct, sans dialogue', () => {
+  it('aucune garde sale : départ direct, sans dialogue', async () => {
     expect(dirtyGuards()).toHaveLength(0);
-    expect(confirmLeaveGuards()).toBe(true);
+    expect(await confirmLeaveGuards()).toBe(true);
   });
 
-  it('une garde sale : une confirmation ; propre puis sale : la composition voit les deux', () => {
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal('window', { confirm });
+  it('une garde sale : une confirmation dans l’application ; propre puis sale : la composition voit les deux', async () => {
+    askConfirm.mockResolvedValue(true);
     let clean = false;
     const releaseA = registerDirtyGuard({ dirty: () => clean });
     expect(dirtyGuards()).toHaveLength(0);
-    expect(confirmLeaveGuards()).toBe(true);
-    expect(confirm).not.toHaveBeenCalled();
+    expect(await confirmLeaveGuards()).toBe(true);
+    expect(askConfirm).not.toHaveBeenCalled();
     clean = true;
     const releaseB = registerDirtyGuard({ dirty: () => true });
     expect(dirtyGuards()).toHaveLength(2);
-    expect(confirmLeaveGuards()).toBe(true);
-    expect(confirm).toHaveBeenCalledWith(LEAVE_FORM_MESSAGE);
+    expect(await confirmLeaveGuards()).toBe(true);
+    expect(askConfirm).toHaveBeenCalledWith(expect.objectContaining({ message: LEAVE_FORM_MESSAGE }));
     // Refus : on reste.
-    confirm.mockReturnValue(false);
-    expect(confirmLeaveGuards()).toBe(false);
+    askConfirm.mockResolvedValue(false);
+    expect(await confirmLeaveGuards()).toBe(false);
     releaseB();
     releaseA();
     expect(dirtyGuards()).toHaveLength(0);

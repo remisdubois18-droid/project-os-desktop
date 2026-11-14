@@ -9,7 +9,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, Spinner } from '../../components/ui';
 import { callIfAllowed, readProjectRights } from '../../components/permissions';
 import { plural } from '../../components/text';
-import { useNavigation } from '../../shell/navigation';
+import { projectsFilterOf, useNavigation } from '../../shell/navigation';
 import { copyScopeCount, isCopy, neutralDateTime } from './copy-text';
 import { ModulePanels } from './module-panels';
 import { NewProjectWizard } from './NewProjectWizard';
@@ -50,8 +50,16 @@ export function TrashedChip({ count, pressed, onClick }: { count: number; presse
 }
 
 export function ProjectsPage() {
-  const { navigate } = useNavigation();
-  const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all' | 'trashed'>('active');
+  const { navigate, route } = useNavigation();
+  const requested = projectsFilterOf(route);
+  const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all' | 'trashed'>(requested);
+  // Ouverture demandée sur un filtre (W5-1) : le filtre suit la demande, y compris si l'écran est déjà affiché.
+  const requestedOnce = useRef(route);
+  useEffect(() => {
+    if (requestedOnce.current === route) return;
+    requestedOnce.current = route;
+    if (route.kind === 'projects' && route.filter) setFilter(route.filter);
+  }, [route]);
   const projects = useQuery(() => (filter === 'trashed' ? Promise.resolve([]) : call('projects.list', filter === 'all' ? {} : { status: [filter] })), [filter]);
   // Favoris, récents et recherche (T9a) : raccourcis de la personne, rien n'est écrit dans un projet. Les blocs lisent la
   // liste sans filtre d'état (un favori clôturé ou archivé s'y montre avec son statut même quand le filtre vaut « Actifs »).

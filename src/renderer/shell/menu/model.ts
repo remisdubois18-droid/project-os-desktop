@@ -4,7 +4,7 @@
  * refusées. Ce tableau ne crée aucun droit ; une rubrique sans témoin (module nouveau, extension) n'est jamais masquée.
  */
 import { SHELL_KEYS } from '../../../core/ui/templates';
-import type { Route } from '../navigation';
+import type { LeaveGuard, Route } from '../navigation';
 
 /** Entrées du cadre de l'espace, avec leur libellé et leur écran. */
 export const SHELL_ENTRIES: { key: string; label: string; route: Route }[] = [
@@ -75,9 +75,9 @@ export function sameScreen(current: Route, next: Route): boolean {
  * Décision d'un changement d'écran avec une garde de sortie (MC71-UA-5, MC73-UB-1) : même écran → aller sans consulter
  * ni retirer la garde ; autre écran → consulter la garde ; refus → rester ; accord → aller et retirer la garde.
  */
-export function leaveDecision(current: Route, next: Route, guard: (() => boolean) | null): { go: boolean; clearGuard: boolean } {
+export async function leaveDecision(current: Route, next: Route, guard: LeaveGuard | null): Promise<{ go: boolean; clearGuard: boolean }> {
   if (sameScreen(current, next)) return { go: true, clearGuard: false };
-  if (guard && !guard()) return { go: false, clearGuard: false };
+  if (guard && !(await guard())) return { go: false, clearGuard: false };
   return { go: true, clearGuard: true };
 }
 
@@ -87,40 +87,62 @@ export function leaveDecision(current: Route, next: Route, guard: (() => boolean
  * essayée telle quelle. `read` rend l'écran affiché, `write` en change. La garde est celle de l'écran courant.
  */
 export interface GuardedNavigator {
-  setGuard(guard: (() => boolean) | null): void;
-  /** Change d'écran ; faux si la garde a refusé. Même écran : ni consultée ni retirée. */
-  go(next: Route): boolean;
+  setGuard(guard: LeaveGuard | null): void;
+  /**
+   * Change d'écran ; faux si la garde a refusé. Même écran : ni consultée ni retirée. La garde peut répondre plus tard
+   * (fenêtre de confirmation, W5-1) : rien ne change avant la réponse, et une demande de plus pendant la consultation est
+   * ignorée (faux) — une seule fenêtre.
+   */
+  go(next: Route): Promise<boolean>;
   /** Nouveau clic sur la rubrique ouverte : vrai si la garde accepte (la garde reste, l'écran ne change pas). */
-  reselect(): boolean;
+  reselect(): Promise<boolean>;
   /**
    * Quitter l'espace (« Changer d'espace ») : vrai si la garde accepte. La garde reste en place : l'appelant la retire
    * (`setGuard(null)`) seulement après une fermeture réussie ; une fermeture refusée garde l'écran gardé (MC86-U-1).
    */
-  leaveWorkspace(): boolean;
+  leaveWorkspace(): Promise<boolean>;
   /** Vrai dès qu'un changement d'écran a été fait (l'arrivée personnelle n'est alors plus appliquée). */
   readonly navigated: boolean;
 }
 
 export function guardedNavigator(read: () => Route, write: (next: Route) => void): GuardedNavigator {
-  let guard: (() => boolean) | null = null;
+  let guard: LeaveGuard | null = null;
   let navigated = false;
+  // Consultation de la garde en cours (fenêtre ouverte) : les demandes qui arrivent entre-temps sont ignorées.
+  let consulting = false;
+  const consult = async <T,>(run: () => Promise<T>, ignored: T): Promise<T> => {
+    if (consulting) return ignored;
+    consulting = true;
+    try {
+      return await run();
+    } finally {
+      consulting = false;
+    }
+  };
   return {
     setGuard(g) {
       guard = g;
     },
     go(next) {
-      const d = leaveDecision(read(), next, guard);
-      if (!d.go) return false;
-      if (d.clearGuard) guard = null;
-      navigated = true;
-      write(next);
-      return true;
+      if (sameScreen(read(), next)) {
+        navigated = true;
+        write(next);
+        return Promise.resolve(true);
+      }
+      return consult(async () => {
+        const d = await leaveDecision(read(), next, guard);
+        if (!d.go) return false;
+        if (d.clearGuard) guard = null;
+        navigated = true;
+        write(next);
+        return true;
+      }, false);
     },
     reselect() {
-      return !guard || guard();
+      return consult(async () => !guard || (await guard()), false);
     },
     leaveWorkspace() {
-      return !guard || guard();
+      return consult(async () => !guard || (await guard()), false);
     },
     get navigated() {
       return navigated;
@@ -136,7 +158,7 @@ export async function closeWorkspaceGuarded(
   nav: Pick<GuardedNavigator, 'leaveWorkspace' | 'setGuard'>,
   close: () => Promise<unknown>,
 ): Promise<{ outcome: 'refused' | 'closed' } | { outcome: 'failed'; error: unknown }> {
-  if (!nav.leaveWorkspace()) return { outcome: 'refused' };
+  if (!(await nav.leaveWorkspace())) return { outcome: 'refused' };
   try {
     await close();
   } catch (error) {

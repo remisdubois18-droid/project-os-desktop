@@ -16,7 +16,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner, TabGroups } from '../../components/ui';
-import { confirmLeaveGuards } from '../../components/leave-guard';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { plural } from '../../components/text';
 import { projectTabs } from '../registry';
@@ -134,21 +134,21 @@ export function ProjectPage({
             moduleData: detail.data.moduleData,
             // Contexte interne (autre fiche, création, onglet) : la saisie non enregistrée demande d'abord (UI-02).
             openItem: (id) => {
-              if (confirmLeaveGuards()) setEditor({ mode: 'edit', itemId: id });
+              afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));
             },
             // Copie partielle : aucune création n'est proposée ; la commande reste sans effet par sécurité.
             createItem:
               detail.data.project.copy === true
                 ? () => {}
                 : (typeKey, preset) => {
-                    if (confirmLeaveGuards()) setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) });
+                    afterLeaveGuards(() => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }));
                   },
             // Onglets propres à l'écran du projet (« Fiche projet », « Historique ») atteints aussi par leur clé (R11).
             showTab: (tabKey) => {
-              if (confirmLeaveGuards()) setTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`);
+              afterLeaveGuards(() => setTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`));
             },
             showView: (viewKey) => {
-              if (confirmLeaveGuards()) setTab(`view:${viewKey}`);
+              afterLeaveGuards(() => setTab(`view:${viewKey}`));
             },
           }
         : null,
@@ -182,10 +182,10 @@ export function ProjectPage({
     // Projet supprimé : l'avis tient lieu de page, ni lecture ni ouverture.
     if (project.deletedAt) return;
     const open = () => {
-      if (confirmLeaveGuards()) {
+      afterLeaveGuards(() => {
         openedByLink.current = true;
         setEditor({ mode: 'edit', itemId: id });
-      }
+      });
     };
     if (items.data.some((i) => i.id === id)) return open();
     const unavailable = () =>
@@ -313,7 +313,7 @@ export function ProjectPage({
         active={active!}
         onChange={(k) => {
           // Onglet changé : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02).
-          if (confirmLeaveGuards()) setTab(k);
+          afterLeaveGuards(() => setTab(k));
         }}
         panelClassName="tab-panel"
       >
@@ -352,7 +352,7 @@ export function ProjectPage({
             projectId={project.id}
             onClose={closeEditor}
             onOpenItem={(id) => {
-              if (confirmLeaveGuards()) setEditor({ mode: 'edit', itemId: id });
+              afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));
             }}
           />
         ))}

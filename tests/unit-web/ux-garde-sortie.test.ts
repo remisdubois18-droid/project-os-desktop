@@ -24,17 +24,17 @@ describe('même écran', () => {
 });
 
 describe('décision avec une garde de sortie', () => {
-  it('même écran : la garde n’est ni consultée ni retirée', () => {
+  it('même écran : la garde n’est ni consultée ni retirée', async () => {
     let calls = 0;
-    const d = leaveDecision({ kind: 'meetings' }, { kind: 'meetings' }, () => (calls++, true));
+    const d = await leaveDecision({ kind: 'meetings' }, { kind: 'meetings' }, () => (calls++, true));
     expect(d).toEqual({ go: true, clearGuard: false });
     expect(calls).toBe(0);
   });
 
-  it('autre écran : refus → on reste et la garde reste ; accord → on part et la garde est retirée', () => {
-    expect(leaveDecision({ kind: 'section', key: 'studio' }, { kind: 'my-work' }, () => false)).toEqual({ go: false, clearGuard: false });
-    expect(leaveDecision({ kind: 'section', key: 'studio' }, { kind: 'my-work' }, () => true)).toEqual({ go: true, clearGuard: true });
-    expect(leaveDecision({ kind: 'section', key: 'studio' }, { kind: 'my-work' }, null)).toEqual({ go: true, clearGuard: true });
+  it('autre écran : refus → on reste et la garde reste ; accord → on part et la garde est retirée', async () => {
+    expect(await leaveDecision({ kind: 'section', key: 'studio' }, { kind: 'my-work' }, () => false)).toEqual({ go: false, clearGuard: false });
+    expect(await leaveDecision({ kind: 'section', key: 'studio' }, { kind: 'my-work' }, () => true)).toEqual({ go: true, clearGuard: true });
+    expect(await leaveDecision({ kind: 'section', key: 'studio' }, { kind: 'my-work' }, null)).toEqual({ go: true, clearGuard: true });
   });
 });
 
@@ -52,58 +52,58 @@ describe('navigation gardée du cadre (guardedNavigator)', () => {
     return { nav, writes, current: () => route };
   };
 
-  it('écran de projet gardé : autre onglet du même projet sans consulter la garde, qui reste pour la sortie suivante', () => {
+  it('écran de projet gardé : autre onglet du même projet sans consulter la garde, qui reste pour la sortie suivante', async () => {
     const { nav, writes, current } = setup({ kind: 'project', projectId: 'p' });
     let asked = 0;
     let answer = false;
     nav.setGuard(() => (asked++, answer));
-    expect(nav.go({ kind: 'project', projectId: 'p', tab: 'tab:meetings' })).toBe(true);
+    expect(await nav.go({ kind: 'project', projectId: 'p', tab: 'tab:meetings' })).toBe(true);
     expect(asked).toBe(0);
     expect(writes).toHaveLength(1);
     // La garde n'a pas disparu : la sortie vers un autre écran la consulte, et le refus garde l'écran.
-    expect(nav.go({ kind: 'my-work' })).toBe(false);
+    expect(await nav.go({ kind: 'my-work' })).toBe(false);
     expect(asked).toBe(1);
     expect(current()).toEqual({ kind: 'project', projectId: 'p', tab: 'tab:meetings' });
     answer = true;
-    expect(nav.go({ kind: 'my-work' })).toBe(true);
+    expect(await nav.go({ kind: 'my-work' })).toBe(true);
     // Accord : garde retirée ; l'écran suivant n'est plus gardé.
-    expect(nav.go({ kind: 'meetings' })).toBe(true);
+    expect(await nav.go({ kind: 'meetings' })).toBe(true);
     expect(asked).toBe(2);
     expect(nav.navigated).toBe(true);
   });
 
-  it('« Changer d’espace » : refus → on reste ; accord → on peut partir ; sans garde → on part', () => {
+  it('« Changer d’espace » : refus → on reste ; accord → on peut partir ; sans garde → on part', async () => {
     const { nav } = setup({ kind: 'section', key: 'studio' });
-    expect(nav.leaveWorkspace()).toBe(true);
+    expect(await nav.leaveWorkspace()).toBe(true);
     let answer = false;
     nav.setGuard(() => answer);
-    expect(nav.leaveWorkspace()).toBe(false);
+    expect(await nav.leaveWorkspace()).toBe(false);
     answer = true;
-    expect(nav.leaveWorkspace()).toBe(true);
+    expect(await nav.leaveWorkspace()).toBe(true);
   });
 
-  it('« Changer d’espace » accepté puis fermeture refusée : la garde reste en place (MC86-U-1)', () => {
+  it('« Changer d’espace » accepté puis fermeture refusée : la garde reste en place (MC86-U-1)', async () => {
     const { nav, current } = setup({ kind: 'section', key: 'studio' });
     let asked = 0;
     let answer = true;
     nav.setGuard(() => (asked++, answer));
-    expect(nav.leaveWorkspace()).toBe(true);
+    expect(await nav.leaveWorkspace()).toBe(true);
     // La fermeture a échoué : l'appelant n'a pas retiré la garde ; la sortie suivante la consulte encore.
     answer = false;
-    expect(nav.go({ kind: 'my-work' })).toBe(false);
+    expect(await nav.go({ kind: 'my-work' })).toBe(false);
     expect(asked).toBe(2);
     expect(current()).toEqual({ kind: 'section', key: 'studio' });
   });
 
-  it('nouveau clic sur la rubrique ouverte : la garde décide et reste en place', () => {
+  it('nouveau clic sur la rubrique ouverte : la garde décide et reste en place', async () => {
     const { nav, writes } = setup({ kind: 'section', key: 'studio' });
     let answer = false;
     nav.setGuard(() => answer);
-    expect(nav.reselect()).toBe(false);
+    expect(await nav.reselect()).toBe(false);
     answer = true;
-    expect(nav.reselect()).toBe(true);
+    expect(await nav.reselect()).toBe(true);
     answer = false;
-    expect(nav.reselect()).toBe(false);
+    expect(await nav.reselect()).toBe(false);
     expect(writes).toEqual([]);
     expect(nav.navigated).toBe(false);
   });
@@ -127,7 +127,7 @@ describe('« Changer d’espace » : fermer, puis retirer la garde (closeWorkspa
     expect(await closeWorkspaceGuarded(nav, async () => void closed++)).toEqual({ outcome: 'closed' });
     expect(closed).toBe(1);
     answer(false);
-    expect(nav.go({ kind: 'my-work' })).toBe(true);
+    expect(await nav.go({ kind: 'my-work' })).toBe(true);
     expect(asked()).toBe(1);
   });
 
@@ -138,7 +138,7 @@ describe('« Changer d’espace » : fermer, puis retirer la garde (closeWorkspa
     });
     expect(r).toMatchObject({ outcome: 'failed', error: { message: 'fermeture impossible' } });
     answer(false);
-    expect(nav.go({ kind: 'my-work' })).toBe(false);
+    expect(await nav.go({ kind: 'my-work' })).toBe(false);
     expect(asked()).toBe(2);
   });
 

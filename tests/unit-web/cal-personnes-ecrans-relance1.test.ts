@@ -106,6 +106,6 @@ describe('point 10 : saisie gardée', () => {
   it('l’écran déclare la garde de sortie (UI-02) et demande confirmation avant de changer de personne', () => {
     const src = pageSource;
     expect(src).toMatch(/useDirtyGuard\(/);
-    expect(src).toMatch(/confirmLeaveGuards\(\)/);
+    expect(src).toMatch(/afterLeaveGuards\(/); // W5-1 : la confirmation passe par la fenêtre de l’application (asynchrone)
   });
 });

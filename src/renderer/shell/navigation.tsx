@@ -1,8 +1,12 @@
 /** Navigation interne de l'espace (pas d'URL : application desktop à fenêtre unique). */
 import { createContext, useContext } from 'react';
 
+/** Filtre de la liste « Projets » (W5-1, Demande W4-6-D2). */
+export type ProjectsFilter = 'active' | 'closed' | 'archived' | 'all';
+
 export type Route =
-  | { kind: 'projects' }
+  /** `filter` : filtre sur lequel « Projets » s'ouvre (« Actifs » sans paramètre). */
+  | { kind: 'projects'; filter?: ProjectsFilter | undefined }
   /** `itemId` : fiche d'un objet à ouvrir à l'arrivée (panneaux des modules, P3-7), si l'objet appartient au projet. */
   | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined }
   | { kind: 'section'; key: string }
@@ -15,10 +19,10 @@ export type Route =
 
 /**
  * Garde de sortie (MC71-UA-5 ; ajout) : appelée avant de quitter l'écran courant (autre rubrique, projet, nouveau clic
- * sur la rubrique ouverte). Rend `false` pour rester (saisie non enregistrée que la personne garde) ; la garde affiche
- * elle-même sa confirmation. Une seule garde à la fois : la plus récente remplace la précédente.
+ * sur la rubrique ouverte). Rend `false` pour rester (saisie non enregistrée que la personne garde), tout de suite ou plus tard
+ * (W5-1) : la garde affiche elle-même sa confirmation, dans la fenêtre de l'application, et le cadre attend sa réponse. Une seule garde à la fois : la plus récente remplace la précédente.
  */
-export type LeaveGuard = () => boolean;
+export type LeaveGuard = () => boolean | Promise<boolean>;
 
 export interface NavigationApi {
   route: Route;
@@ -38,6 +42,11 @@ export interface NavigationApi {
    * retirer la garde (`sameScreen`, MC73-UB-1, MC74-UC-2). Un écran retire sa garde à son démontage.
    */
   setLeaveGuard?(guard: LeaveGuard | null): void;
+}
+
+/** Filtre demandé par la route (« Actifs » par défaut ou pour toute autre route). */
+export function projectsFilterOf(route: Route): ProjectsFilter {
+  return route.kind === 'projects' ? (route.filter ?? 'active') : 'active';
 }
 
 export const NavigationContext = createContext<NavigationApi | null>(null);

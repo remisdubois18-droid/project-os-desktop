@@ -91,15 +91,23 @@ async function parcours(page: Page, taille: string): Promise<void> {
     if (p < 7) await assistant.getByRole('button', { name: 'Suivant' }).click();
   }
   await assistant.getByRole('button', { name: 'Annuler' }).click();
-  // « Annuler » demande une confirmation quand des réponses existent : la fenêtre native est refusée ou acceptée par le harnais.
-  if (await assistant.isVisible()) await page.keyboard.press('Escape');
+  // « Annuler » demande une confirmation quand des réponses existent : fenêtre de l'application (W5-1), « Quitter sans enregistrer ».
+  const quitter = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+  await expect(quitter).toBeVisible();
+  await quitter.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
+  await expect(assistant).toBeHidden();
 }
 
 test('Studio : trois tailles d’écran, puis zoom 200 %, sans défilement horizontal', async () => {
   test.setTimeout(600_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  page.on('dialog', (d) => void d.accept());
+  // Aucune boîte du système n'est attendue (les confirmations sont des fenêtres de l'application) : une boîte fait échouer l'essai.
+  const natives: string[] = [];
+  page.on('dialog', (d) => {
+    natives.push(d.message());
+    void d.dismiss();
+  });
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.getByLabel('Nom de l’espace').fill('Petit écran');
@@ -129,5 +137,6 @@ test('Studio : trois tailles d’écran, puis zoom 200 %, sans défilement horiz
   await fenetre(app as ElectronApplication, 1280, 800, 2);
   await parcours(page, 'zoom 200 %');
   expect(erreurs).toEqual([]);
+  expect(natives, 'aucune boîte du système').toEqual([]);
   await app.close();
 });

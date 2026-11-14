@@ -17,7 +17,7 @@ import {
 import { call, toApiError, type ApiError } from '../../api/client';
 import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { uniqueMethodKey } from './CreateDialogs';
 import type { GuidedApi } from './guided-flow';
@@ -273,7 +273,7 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
   const problem = pageProblem(answers, page);
   const cannotTry = tryProblem(answers, page);
   const close = () => {
-    if (!busy && confirmLeaveGuards()) onClose();
+    if (!busy) afterLeaveGuards(onClose);
   };
   const change = (next: WizardAnswers) => {
     setError(null);
