@@ -21,9 +21,9 @@ describe('niveau des notifications', () => {
     expect(zIndex('.toasts')).toBeGreaterThan(zIndex('.modal-backdrop'));
     expect(zIndex('.toasts')).toBeGreaterThan(zIndex('.opening-overlay'));
   });
-  it('elles laissent passer le clic tant qu’une fenêtre est ouverte, sauf leur croix', () => {
+  it('elles laissent passer le clic tant qu’une fenêtre est ouverte, sauf leur croix et « Tout fermer »', () => {
     expect(/body:has\(\.modal-backdrop, \.opening-overlay\) \.toasts > \* \{ pointer-events: none; \}/.test(styles)).toBe(true);
-    expect(/body:has\(\.modal-backdrop, \.opening-overlay\) \.toasts \.toast-close \{ pointer-events: auto; \}/.test(styles)).toBe(true);
+    expect(/body:has\(\.modal-backdrop, \.opening-overlay\) \.toasts \.toast-close, body:has\(\.modal-backdrop, \.opening-overlay\) \.toasts \.toasts-clear \{ pointer-events: auto; \}/.test(styles)).toBe(true);
   });
   it('au-dessus du menu étroit (45)', () => expect(zIndex('.toasts')).toBeGreaterThan(45));
   it('la pile est bornée à 40 % de la hauteur', () => expect(/\.toasts\s*\{[^}]*max-height:\s*min\(40vh/.test(styles)).toBe(true));
