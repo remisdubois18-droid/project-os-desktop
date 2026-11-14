@@ -26,6 +26,13 @@ describe('W4-1 — détail du Journal : libellés de la méthode du projet', () 
     expect(changeValue(ev('project'), 'methodKey', 'builtin.simple', simple)).toBe('Méthode simple');
   });
 
+  it('élément : étape de l’élément par la méthode, jamais la clé (revue g48, journal-1)', () => {
+    expect(changeLabel(ev('item', 'action'), 'phase', hybride)).toBe('Étape');
+    expect(changeValue(ev('item', 'action'), 'phase', 'cadrage', hybride)).toBe('Cadrage');
+    expect(changeValue(ev('item', 'action'), 'phase', 'realisation', hybride)).not.toBe('realisation');
+    expect(changeValue(ev('item', 'action'), 'phase', 'cadrage', null)).toBe('une étape de la méthode');
+  });
+
   it('action : état par le workflow de la méthode', () => {
     expect(changeLabel(ev('item', 'action'), 'state', simple)).toBe('État');
     expect(changeValue(ev('item', 'action'), 'state', 'a_faire', simple)).toBe('À faire');

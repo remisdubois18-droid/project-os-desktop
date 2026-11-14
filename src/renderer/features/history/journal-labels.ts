@@ -28,6 +28,7 @@ const GENERIC_FIELDS: Record<string, string> = {
   code: 'Code',
   status: 'Statut',
   currentPhase: 'Étape',
+  phase: 'Étape', // étape d'un élément (items.update, migration) — revue g48, journal-1
   methodKey: 'Méthode',
   methodVersion: 'Version de la méthode',
   generalNotes: 'Notes générales',
@@ -71,7 +72,7 @@ export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod
 export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null): string {
   if (v === null || v === undefined || v === '') return '(vide)';
   if (field === 'status') return PROJECT_STATUS_LABELS[String(v)] ?? String(v);
-  if (field === 'currentPhase') return method?.definition.phases.find((p) => p.key === v)?.label ?? 'une étape de la méthode';
+  if (field === 'currentPhase' || field === 'phase') return method?.definition.phases.find((p) => p.key === v)?.label ?? 'une étape de la méthode';
   if (field === 'state') {
     const wf = method && ev.itemTypeKey ? findWorkflow(method.definition, ev.itemTypeKey) : undefined;
     return findState(wf, String(v))?.label ?? String(v);

@@ -12,7 +12,7 @@ import { uniqueKey } from '../../../core/studio/editing';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
-import { statutsSansPrefixe } from '../studio/mots-methodes';
+import { statutsSansPrefixe } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 

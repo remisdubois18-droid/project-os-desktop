@@ -181,3 +181,41 @@ test('champ qui prend le focus dans une fenêtre déjà ouverte : Échap rend le
     await app.close();
   }
 });
+
+test('une notification émise pendant qu’une fenêtre est ouverte reste au-dessus de la fenêtre, et laisse passer le clic (revue g48, fenetres-1)', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await creerEspace(page, join(s.workspaces, 'Notifications dessus'), 'Notifications dessus');
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    const fenetre = page.getByRole('dialog', { name: /Nouveau projet/ });
+    await expect(fenetre).toBeVisible();
+    // Notification émise alors que la fenêtre est déjà ouverte.
+    await page.evaluate(() => {
+      const g = globalThis as unknown as { document: any };
+      const t = g.document.createElement('div');
+      t.className = 'toast toast-error';
+      t.setAttribute('role', 'alert');
+      t.textContent = 'Action impossible pendant la fenêtre';
+      g.document.querySelector('.toasts').appendChild(t);
+    });
+    await expect(page.getByRole('alert').filter({ hasText: 'Action impossible pendant la fenêtre' })).toBeVisible();
+    const niveaux = await page.evaluate(() => {
+      const g = globalThis as unknown as { document: any; getComputedStyle(el: unknown): { zIndex: string } };
+      const z = (sel: string) => Math.max(0, ...[...g.document.querySelectorAll(sel)].map((el: unknown) => Number(g.getComputedStyle(el).zIndex) || 0));
+      return { notifications: z('.toasts'), fenetres: z('.modal-backdrop') };
+    });
+    expect(niveaux.notifications, 'la notification est au-dessus du fond de la fenêtre').toBeGreaterThan(niveaux.fenetres);
+    // Et le bouton de la fenêtre reste atteignable par le clic même si la notification le recouvre.
+    const continuer = fenetre.getByRole('button', { name: 'Continuer' });
+    const recu = await continuer.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const g = globalThis as unknown as { document: { elementFromPoint(x: number, y: number): { closest(s: string): unknown } | null } };
+      return g.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === el;
+    });
+    expect(recu, 'rien n’empêche de cliquer « Continuer »').toBe(true);
+  } finally {
+    await app.close();
+  }
+});

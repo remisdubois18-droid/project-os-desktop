@@ -8,7 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { SyncJournal, SyncStatus } from '../../src/core/contracts/api/sync';
-import { vaultChanged } from '../../src/renderer/features/sync/vault-reload';
+import { vaultChanged } from '../../src/renderer/api/vault-reload';
 
 
 const status: SyncStatus = {

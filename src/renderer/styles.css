@@ -137,9 +137,14 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .opening-progress { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-top: 12px; }
 .opening-progress progress { width: 100%; height: 12px; margin: 8px 0; }
 .opening-progress-head, .opening-progress-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-/* Notifications : au-dessus de la page mais sous les fenêtres (z-index 50 et plus) — une erreur restée affichée ne couvre jamais les boutons d’une fenêtre ouverte ensuite ; la pile est bornée à 40 % de la hauteur. */
-.toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 49; max-width: 420px; max-height: min(40vh, calc(100vh - 32px)); overflow-y: auto; pointer-events: none; }
+/* Notifications : au-dessus de tout (fenêtres, z-index 50 et plus ; ouverture d’espace, 90), pour qu’une notification émise
+   pendant qu’une fenêtre est ouverte reste lisible (revue g48, fenetres-1). Tant qu’une fenêtre est ouverte, elles laissent passer
+   le clic : une erreur restée affichée n’empêche jamais d’atteindre les boutons de la fenêtre (W3-5-D, W4-3) ; seule leur croix
+   reste cliquable. La pile est bornée à 40 % de la hauteur. */
+.toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 100; max-width: 420px; max-height: min(40vh, calc(100vh - 32px)); overflow-y: auto; pointer-events: none; }
 .toasts > * { pointer-events: auto; }
+body:has(.modal-backdrop, .opening-overlay) .toasts > * { pointer-events: none; }
+body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close { pointer-events: auto; }
 .toast { position: relative; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 10px 36px 10px 14px; border-left: 4px solid var(--info); }
 .toast ul { margin: 4px 0 0; padding-left: 18px; }
 .toast-success { border-left-color: var(--success); pointer-events: none; }

@@ -15,7 +15,7 @@ import { workspaceSections } from '../registry';
 import { TokenCopyFlow, type CopyOutcome } from './copy-messages';
 import { HOSTING_TOKEN_DISPLAY_MS, scheduleTokenForget } from '../../components/token-forget';
 import { contractProblems } from './validation';
-import { useVaultChangeWatcher } from '../sync/vault-reload';
+import { useVaultChangeWatcher } from '../../api/vault-reload';
 
 /** Clé de la section d'hébergement du chantier O (module `hosting`) ; renvoi affiché seulement si elle existe. */
 const HOSTING_SECTION = 'hosting';

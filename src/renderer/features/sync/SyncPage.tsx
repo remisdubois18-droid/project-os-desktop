@@ -19,7 +19,7 @@ import { PointMoveLeave } from './PointMoveLeave';
 import { RecoveryFolder } from './RecoveryFolder';
 import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
 import { plural } from '../../components/text';
-import { useVaultChangeWatcher } from './vault-reload';
+import { useVaultChangeWatcher } from '../../api/vault-reload';
 import { askConfirm } from '../../components/confirm-dialog';
 
 const NODE_LABELS = {
