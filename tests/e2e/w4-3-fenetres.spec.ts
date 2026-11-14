@@ -219,3 +219,31 @@ test('une notification émise pendant qu’une fenêtre est ouverte reste au-des
     await app.close();
   }
 });
+
+test('un clic sur une notification affichée au-dessus d’une fenêtre ne ferme pas la fenêtre (revue de la clôture D-224)', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await creerEspace(page, join(s.workspaces, 'Clic sur notification'), 'Clic sur notification');
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    const fenetre = page.getByRole('dialog', { name: /Nouveau projet/ });
+    await expect(fenetre).toBeVisible();
+    await page.evaluate(() => {
+      const g = globalThis as unknown as { document: any };
+      const t = g.document.createElement('div');
+      t.className = 'toast toast-error';
+      t.setAttribute('role', 'alert');
+      t.textContent = 'Notification à lire pendant la fenêtre';
+      g.document.querySelector('.toasts').appendChild(t);
+    });
+    const notif = page.getByRole('alert').filter({ hasText: 'Notification à lire pendant la fenêtre' });
+    await expect(notif).toBeVisible();
+    // La personne clique sur la notification pour la lire : la fenêtre ouverte (et sa saisie) reste là.
+    const r = (await notif.boundingBox())!;
+    await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    await expect(fenetre).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
