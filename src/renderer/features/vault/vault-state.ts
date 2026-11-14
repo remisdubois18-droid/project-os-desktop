@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import type { VaultStatusInfo } from '../../../core/contracts/api/vault';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { announceVaultStatus } from '../../api/vault-reload';
 
 interface VaultState {
   status: VaultStatusInfo | null;
@@ -20,6 +21,7 @@ const listeners = new Set<() => void>();
 function setState(next: Partial<VaultState>): void {
   state = { ...state, ...next };
   for (const l of listeners) l();
+  announceVaultStatus(state.status?.status ?? null); // pages qui se relisent au changement d'état du coffre (api/vault-reload.ts)
 }
 
 function subscribe(l: () => void): () => void {

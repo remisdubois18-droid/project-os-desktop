@@ -4,3 +4,12 @@
  * parenthèses.
  */
 export { plural } from '../../core/domain/text';
+
+/**
+ * Nom d'une suite de statuts sans le préfixe « Statuts : » que l'assistant de méthode y met déjà (W3-2, W4-5) : l'écran qui
+ * écrit « Statuts » devant ne le répète pas. Partagé par le Studio et la bibliothèque d'éléments (aucun module d'interface
+ * n'importe un autre, `check-boundaries.mjs`).
+ */
+export function statutsSansPrefixe(label: string): string {
+  return label.startsWith('Statuts : ') && label.length > 'Statuts : '.length ? label.slice('Statuts : '.length) : label;
+}
