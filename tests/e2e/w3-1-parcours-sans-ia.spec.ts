@@ -520,6 +520,11 @@ test('Demande 1 : « Mon travail » ne dit pas « Aucun projet » ni « premier 
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByText('Aucun projet pour l’instant')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Créer mon premier projet' })).toHaveCount(0);
+  // Le bouton mène à « Projets » ouvert sur « Tous » : le projet archivé est là, sans autre choix (W5-1-D1, intégration g48).
+  await page.getByRole('button', { name: 'Voir mes projets clôturés ou archivés' }).click();
+  const filtres = page.getByRole('group', { name: 'Filtrer les projets' });
+  await expect(filtres.getByRole('button', { name: 'Tous', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Migration terminée').first()).toBeVisible();
   await app.close();
 });
 
