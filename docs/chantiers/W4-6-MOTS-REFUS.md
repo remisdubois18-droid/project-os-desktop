@@ -1,6 +1,6 @@
 # W4-6-MOTS-REFUS — Listes vides et refus d’import en mots simples
 
-**Statut** : points 1 à 5 traités, aucun écarté. **Branche** : `claude/w4-6-mots-refus`, créée depuis la tête extraite `claude/scr-integration` (`4eb3bae1`). **État** : poussée ; vérifications complètes jouées dans le conteneur Linux (résultats en Restitution).
+**Statut** : clos (intégré dans g48, D-224, 2026-11-14 ; constats de la revue de g48 : `docs/chantiers/revue-2026-11-14-g48-vague4.md`). **Branche** : `claude/w4-6-mots-refus`, créée depuis la tête extraite `claude/scr-integration` (`4eb3bae1`). **État** : poussée ; vérifications complètes jouées dans le conteneur Linux (résultats en Restitution).
 
 Points pris : voir `docs/DECISIONS.md` D-222 et `docs/chantiers/revue-2026-11-13-g47-vague3.md` (colonne « Lot »).
 

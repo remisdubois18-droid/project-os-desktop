@@ -1,6 +1,6 @@
 # W4-7-CONTROLES-ECRAN — Contrôles d’écran des parcours de la vague 3 rendus exigeants
 
-**Statut** : lancé (D-222, 2026-11-13), squelette écrit par ORCH ; la session du lot complète cette fiche. **Branche** : `claude/w4-7-controles-ecran`.
+**Statut** : clos (intégré dans g48, D-224, 2026-11-14 ; constats de la revue de g48 : `docs/chantiers/revue-2026-11-14-g48-vague4.md`). **Branche** : `claude/w4-7-controles-ecran`.
 
 Points pris : voir `docs/DECISIONS.md` D-222 et `docs/chantiers/revue-2026-11-13-g47-vague3.md` (colonne « Lot »).
 

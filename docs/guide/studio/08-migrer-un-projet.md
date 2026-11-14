@@ -22,7 +22,7 @@ Un projet peut aussi passer à une copie de sa méthode : section **Changer pour
 ## Si ça ne marche pas
 
 > « Avant de migrer, il reste à faire : » (bandeau bleu) : ce n’est pas une erreur ; tranchez chaque élément listé, puis le bouton **Migrer** se dégrise.
-> « Migration impossible en l’état : » (bandeau orangé) : un type ou une étape de la version actuelle n’existe plus dans la nouvelle ; l’écran liste ce qui bloque, il faut choisir une autre version.
+> « Migration impossible en l’état : » (bandeau orangé) : l’écran liste chaque raison (par exemple un type ou une étape de la version actuelle qui n’existe plus dans la nouvelle, ou un projet rendu depuis ce poste) ; selon la raison, une autre version peut convenir, sinon le changement n’est pas possible depuis ce poste.
 
 ## Où c’est prouvé
 

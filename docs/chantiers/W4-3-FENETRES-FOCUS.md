@@ -1,6 +1,6 @@
 # W4-3-FENETRES-FOCUS — Fenêtres, focus, notifications et coffre ; essais de résilience durcis
 
-**Statut** : traité (D-222, 2026-11-13), à intégrer par la coordination. **Branche** : `claude/w4-3-fenetres-focus`, tête de départ `claude/scr-integration` (`4eb3bae1`).
+**Statut** : clos (intégré dans g48, D-224, 2026-11-14 ; constats de la revue de g48 : `docs/chantiers/revue-2026-11-14-g48-vague4.md`). **Branche** : `claude/w4-3-fenetres-focus`, tête de départ `claude/scr-integration` (`4eb3bae1`).
 
 Points pris : les six points du lot (revue adverse de g47 `docs/chantiers/revue-2026-11-13-g47-vague3.md` : `sauvegarde-coffre-1`, `-2`, `-3`, `-5`, `essais-e2e-456-1`, `-2`, `-5`, `-9` ; Demandes D-1 et D-4 de `W3-4-RESILIENCE.md` ; W3-5-D et observations W3-1 et W3-6).
 

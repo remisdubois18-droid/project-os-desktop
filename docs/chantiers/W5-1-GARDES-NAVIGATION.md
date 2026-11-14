@@ -1,6 +1,6 @@
 # W5-1-GARDES-NAVIGATION — Gardes de sortie asynchrones, « Projets » ouvert sur un filtre demandé
 
-**Statut** : point 1 fait et vérifié ; point 2 : paramètre fait, bouton à câbler à l’intégration de W4-6 (Demande W5-1-D1) (D-222, vague 5). **Branche** : `claude/w5-1-gardes-navigation`, tirée de la tête `claude/w4-4-confirmations` (qui porte `askConfirm`). Demandes traitées : **W4-4-D1** (gardes de sortie encore natives) et **W4-6-D2** (« Projets » s’ouvre sur « Actifs »).
+**Statut** : clos (intégré dans g48, D-224, 2026-11-14 ; constats de la revue de g48 : `docs/chantiers/revue-2026-11-14-g48-vague4.md`). **Branche** : `claude/w5-1-gardes-navigation`, tirée de la tête `claude/w4-4-confirmations` (qui porte `askConfirm`). Demandes traitées : **W4-4-D1** (gardes de sortie encore natives) et **W4-6-D2** (« Projets » s’ouvre sur « Actifs »).
 
 ## Fichiers attribués
 
@@ -47,3 +47,5 @@
 - Point 2 : le bouton « Voir mes projets clôturés ou archivés » n’est pas dans cette tête ; sans essai e2e du parcours complet ; choix « Tous » à confirmer (Demande W5-1-D1).
 - La mutation de l’e2e n’a pas été refaite (rouge constaté avant correctif ; mutation constatée au niveau vitest).
 - Les 7 essais « tolérants » d’une boîte native non touchés par ce lot (autres écrans) n’ont pas été revus au-delà du passage complet.
+
+**Suite d’intégration (ORCH, D-224)** : Demande W5-1-D1 faite — le bouton « Voir mes projets clôturés ou archivés » ouvre « Projets » sur « Tous » ; essai rouge puis vert (bloc « Demande 1 » de `tests/e2e/w3-1-parcours-sans-ia.spec.ts`). Choix du filtre soumis au propriétaire (`docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`, partie vague 4, ligne 2).
