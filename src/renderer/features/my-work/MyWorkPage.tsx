@@ -331,7 +331,7 @@ export function MyWorkPage() {
               <Button variant="primary" onClick={() => setCreating(true)}>
                 {otherExist ? 'Créer un projet' : 'Créer mon premier projet'}
               </Button>
-              {otherExist && <Button onClick={() => navigate({ kind: 'projects' })}>Voir mes projets clôturés ou archivés</Button>}
+              {otherExist && <Button onClick={() => navigate({ kind: 'projects', filter: 'all' })}>Voir mes projets clôturés ou archivés</Button>}
             </>
           }
         >
