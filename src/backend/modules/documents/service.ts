@@ -75,7 +75,7 @@ import { ADAPTERS, adapterFor, adapterOf } from './adapters';
 import { CONVERTED_PIECES } from './conversions';
 import { assertFolderWritable, resolveDocumentPath, whereMissing } from './folder';
 import { writeLibraryPackage } from './docx';
-import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
+import { isToolCapacityError, MAX_DOCUMENT_BYTES, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import type { z } from 'zod';
@@ -686,17 +686,32 @@ function folderLinkRefusal(link: string, documentDir: string, opening = false): 
   );
 }
 
+/** Geste local refusé devant un lien dans les modèles : écrire (import, copie, bibliothèque), publier (pas de `chmod`) ou retirer (abandon). */
+type TemplateGesture = 'write' | 'publish' | 'remove';
+
 /**
  * Dossier ou fichier d'un modèle remplacé par un lien (D231-MODELES-SANS-LIEN, m7 de la revue de D229-COPIES-SANS-LIEN) :
- * rien n'est écrit à travers lui (import d'une version, copie, bibliothèque) ni protégé (publication : pas de `chmod`).
+ * rien n'est écrit à travers lui (import d'une version, copie, bibliothèque), protégé (publication : pas de `chmod`) ni
+ * retiré (abandon d'un brouillon). Ne vaut que pour le geste local : une opération reçue n'est jamais refusée (le point fait foi).
  */
-function templateLinkRefusal(link: string, root: string, publishing = false): PosError {
+function templateLinkRefusal(link: string, root: string, gesture: TemplateGesture = 'write'): PosError {
   const name = relative(root, link).split(sep).join('/');
+  const did = gesture === 'publish' ? 'publié ni changé' : gesture === 'remove' ? 'retiré ni changé' : 'écrit';
+  const put = gesture === 'write' ? 'dossier ou ce fichier' : gesture === 'remove' ? 'dossier' : 'fichier ou ce dossier';
   return new PosError(
     'CONFLICT',
-    `« ${name} », dans les modèles, a été remplacé par un lien : Project OS ne le suit pas et n’y a rien ${publishing ? 'publié ni changé' : 'écrit'}. Remettez ce ${publishing ? 'fichier ou ce dossier' : 'dossier ou ce fichier'} à sa place, puis réessayez.`,
+    `« ${name} », dans les modèles, a été remplacé par un lien : Project OS ne le suit pas et n’y a rien ${did}. Remettez ce ${put} à sa place, puis réessayez.`,
     { path: link },
   );
+}
+
+/** Ferme un descripteur sans erreur (la fermeture d'une précaution ne fait jamais échouer le geste). */
+function closeQuietly(fd: number): void {
+  try {
+    closeSync(fd);
+  } catch {
+    /* déjà fermé */
+  }
 }
 
 /**
@@ -1113,7 +1128,7 @@ export class DocumentService {
     opts: { anonymize?: boolean | undefined; fileName?: string; acceptActiveContent?: boolean | undefined } = {},
   ) {
     const adapter = adapterFor(opts.fileName ?? sourcePath);
-    fileSize(sourcePath);
+    const sourceSize = fileSize(sourcePath);
     const before = adapter.inspect(sourcePath);
     // Écart EC-31 : un contenu actif (jamais exécuté ici) n'entre dans l'espace que sur confirmation explicite.
     if (before.activeContent.length > 0 && !opts.acceptActiveContent) {
@@ -1135,7 +1150,16 @@ export class DocumentService {
       removeQuietly(temp);
       try {
         removed = adapter.anonymizedCopy(sourcePath, temp);
-        writeFileAtomic(target, readFileSync(temp), { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
+        // Relecture sans suivre de lien (D231-MODELES-SANS-LIEN, relance 1) : un lien posé à la place du temporaire depuis son
+        // écriture est refusé (ELOOP), jamais lu ; un autre type que fichier ordinaire est refusé par `readBoundedFile`.
+        let anonymized: Buffer;
+        try {
+          anonymized = readBoundedFile(temp, Math.max(MAX_DOCUMENT_BYTES, sourceSize * 2), 'La copie anonymisée', { noFollow: true });
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code === 'ELOOP') throw templateLinkRefusal(temp, this.abs('files/documents'));
+          throw e;
+        }
+        writeFileAtomic(target, anonymized, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
       } finally {
         removeQuietly(temp);
       }
@@ -1372,7 +1396,7 @@ export class DocumentService {
       this.declareRecord('documents.recordTemplateVersion', params);
       this.inOneInstant(() => this.applyTemplateVersionRecord(params, { verifyIds: false, authoritative: true }));
     } catch (e) {
-      removeQuietly(this.abs(stored.relativePath));
+      this.removeTemplateFile(stored.relativePath);
       throw e;
     }
     return this.getTemplate(t.id);
@@ -1455,59 +1479,106 @@ export class DocumentService {
     return out;
   }
 
+  /**
+   * Publie un brouillon. Geste local : un lien (même sans cible) à la place du fichier ou d'un dossier de son chemin refuse
+   * la publication avant toute inscription ; le descripteur est ouvert sans suivre de lien dans la transaction (ELOOP : refus
+   * clair, rien inscrit) et gardé jusqu'au `fchmod` qui suit : aucun intervalle au dernier élément (D231-MODELES-SANS-LIEN).
+   * Rejeu reçu : jamais refusé (le point fait foi, règle de D229-COPIES-SANS-LIEN, revue B1-a) ; la version est inscrite, rien
+   * n'est protégé à travers un lien (fichier ou dossier du chemin) et l'historique le dit.
+   */
   publishTemplateVersion(versionId: string, methodVersion?: string): TemplateDetail {
-    const templateId = this.inOneInstant(() => {
-      const v = this.versionRow(versionId);
-      if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version du modèle est déjà publiée.');
-      const t = this.templateRow(v.template_id);
-      if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant de publier.');
-      this.requireAssociation(t, 'le publier');
-      // D231-MODELES-SANS-LIEN (2) : lien (même sans cible) à la place du fichier ou d'un dossier : refus avant toute inscription.
-      this.assertTemplatePathInPlace(v.relative_path, true);
-      const validation = this.validateBindingsOf(v.id, methodVersion);
-      const errors = validation.issues.filter((i) => i.severity === 'error');
-      if (errors.length) {
-        throw new PosError(
-          'VALIDATION',
-          `Le modèle ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
-          errors.map<Issue>((i) => ({ path: i.slot ?? undefined, message: i.message })),
-        );
-      }
-      this.s.db.run(
-        `UPDATE document_template_versions SET status = 'published', published_at = ?, published_by = ?, validated_method_version = ? WHERE id = ?`,
-        this.s.now(),
-        this.s.actor.name,
-        validation.methodVersion,
-        v.id,
-      );
-      this.touchTemplate(t.id);
-      this.record(null, TEMPLATE_ENTITY, t.id, 'template_published', `Modèle « ${t.name} » : version ${v.version} publiée (méthode ${t.method_key} ${validation.methodVersion})`, {
-        version: Number(v.version),
-        methodVersion: validation.methodVersion,
-      });
-      return t.id;
-    });
-    const v = this.versionRow(versionId);
+    const received = this.receivedHere();
+    const held: { fd: number | null; linked: boolean } = { fd: null, linked: false };
+    let templateId: string;
     try {
-      // Jamais de `chmod` à travers un lien : descripteur ouvert sans suivre de lien (`openNoFollowSync`), puis `fchmod`
-      // (D231-MODELES-SANS-LIEN (2)). Un lien posé depuis le contrôle ci-dessus est refusé par l'ouverture (ELOOP, ignoré).
-      const fd = openNoFollowSync(this.abs(v.relative_path), READ_NONBLOCK);
+      templateId = this.inOneInstant(() => {
+        const v = this.versionRow(versionId);
+        if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version du modèle est déjà publiée.');
+        const t = this.templateRow(v.template_id);
+        if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant de publier.');
+        this.requireAssociation(t, 'le publier');
+        // D231-MODELES-SANS-LIEN (2) : lien (même sans cible) à la place du fichier ou d'un dossier : refus avant toute inscription
+        // (geste local) ; reçu : jamais refusé, la protection est seulement omise (voir plus bas).
+        if (received) held.linked = this.copyLink(v.relative_path) !== null;
+        else {
+          this.assertTemplatePathInPlace(v.relative_path, 'publish');
+          held.fd = this.openTemplateVersionFile(v.relative_path);
+        }
+        const validation = this.validateBindingsOf(v.id, methodVersion);
+        const errors = validation.issues.filter((i) => i.severity === 'error');
+        if (errors.length) {
+          throw new PosError(
+            'VALIDATION',
+            `Le modèle ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
+            errors.map<Issue>((i) => ({ path: i.slot ?? undefined, message: i.message })),
+          );
+        }
+        this.s.db.run(
+          `UPDATE document_template_versions SET status = 'published', published_at = ?, published_by = ?, validated_method_version = ? WHERE id = ?`,
+          this.s.now(),
+          this.s.actor.name,
+          validation.methodVersion,
+          v.id,
+        );
+        this.touchTemplate(t.id);
+        this.record(
+          null,
+          TEMPLATE_ENTITY,
+          t.id,
+          'template_published',
+          `Modèle « ${t.name} » : version ${v.version} publiée (méthode ${t.method_key} ${validation.methodVersion})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : ''}`,
+          { version: Number(v.version), methodVersion: validation.methodVersion, ...(held.linked ? { notProtected: true } : {}) },
+        );
+        return t.id;
+      });
+    } catch (e) {
+      if (held.fd !== null) closeQuietly(held.fd);
+      throw e;
+    }
+    const v = this.versionRow(versionId);
+    // Jamais de `chmod` à travers un lien : `fchmod` sur le descripteur ouvert sans suivre de lien (D231-MODELES-SANS-LIEN (2)).
+    // Rejeu reçu : ouverture après l'inscription, seulement si rien du chemin n'est un lien ; un refus de l'ouverture est ignoré.
+    if (received && !held.linked) held.fd = this.openTemplateVersionFile(v.relative_path, true);
+    if (held.fd !== null) {
       try {
-        fchmodSync(fd, 0o444);
+        fchmodSync(held.fd, 0o444);
+      } catch {
+        /* la protection du fichier est une précaution ; l'empreinte reste contrôlée à l'usage */
       } finally {
-        closeSync(fd);
+        closeQuietly(held.fd);
       }
-    } catch {
-      /* la protection du fichier est une précaution ; l'empreinte reste contrôlée à l'usage */
     }
     return this.getTemplate(templateId);
   }
 
+  /**
+   * Ouvre le fichier d'une version de modèle sans suivre de lien (`openNoFollowSync`). Lien posé depuis le relevé (ELOOP) :
+   * refus CONFLICT, rien inscrit (geste local) ; `quiet`, ou fichier absent ou illisible : `null` (la protection est une précaution).
+   */
+  private openTemplateVersionFile(relativePath: string, quiet = false): number | null {
+    try {
+      return openNoFollowSync(this.abs(relativePath), READ_NONBLOCK);
+    } catch (e) {
+      if (!quiet && (e as NodeJS.ErrnoException).code === 'ELOOP') throw templateLinkRefusal(this.abs(relativePath), this.abs('files/documents'), 'publish');
+      return null;
+    }
+  }
+
+  /**
+   * Abandonne un brouillon. Geste local : un dossier du chemin remplacé par un lien ou une jonction refuse l'abandon, rien
+   * n'est supprimé (le retirer rendrait inscriptible puis supprimerait le fichier visé, hors de l'espace) ; un lien à la place
+   * du fichier est retiré lui-même. Rejeu reçu : jamais refusé (le point fait foi), la ligne est retirée, le fichier n'est ni
+   * retiré ni rendu inscriptible à travers un lien et l'historique le dit.
+   */
   discardTemplateDraft(versionId: string): null {
     const v = this.versionRow(versionId);
+    const received = this.receivedHere();
+    let linkedDir: string | null = null;
     this.inOneInstant(() => {
       if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut pas être supprimée.');
       const t = this.templateRow(v.template_id);
+      linkedDir = this.copyLink(dirname(v.relative_path));
+      if (linkedDir !== null && !received) throw templateLinkRefusal(linkedDir, this.abs('files/documents'), 'remove');
       this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
       const remaining = this.templateVersions(t.id).length;
       if (remaining === 0) {
@@ -1516,11 +1587,13 @@ export class DocumentService {
         this.s.db.run('DELETE FROM document_templates WHERE id = ?', t.id);
       }
       else this.touchTemplate(t.id);
-      this.record(null, TEMPLATE_ENTITY, t.id, 'template_draft_discarded', remaining === 0 ? `Modèle « ${t.name} » abandonné avant publication` : `Modèle « ${t.name} » : brouillon v${v.version} abandonné`, {
+      const said = remaining === 0 ? `Modèle « ${t.name} » abandonné avant publication` : `Modèle « ${t.name} » : brouillon v${v.version} abandonné`;
+      this.record(null, TEMPLATE_ENTITY, t.id, 'template_draft_discarded', `${said}${linkedDir !== null ? ' ; un dossier de cette version est un lien : Project OS n’y a rien retiré ni changé' : ''}`, {
         version: Number(v.version),
+        ...(linkedDir !== null ? { notRemoved: true } : {}),
       });
     });
-    removeQuietly(this.abs(v.relative_path));
+    if (linkedDir === null) this.removeTemplateFile(v.relative_path);
     return null;
   }
 
@@ -1881,9 +1954,24 @@ export class DocumentService {
    * Chemin `relativePath` d'un modèle (`files/documents/modeles/<id>/…`) : aucun de ses éléments sous la racine des documents
    * n'est un lien ni un dossier hors de sa place (`copyLink`, D231-MODELES-SANS-LIEN) ; sinon refus CONFLICT, rien écrit.
    */
-  private assertTemplatePathInPlace(relativePath: string, publishing = false): void {
+  private assertTemplatePathInPlace(relativePath: string, gesture: TemplateGesture = 'write'): void {
     const link = this.copyLink(relativePath);
-    if (link) throw templateLinkRefusal(link, this.abs('files/documents'), publishing);
+    if (link) throw templateLinkRefusal(link, this.abs('files/documents'), gesture);
+  }
+
+  /**
+   * Retire le fichier d'une version de modèle (échec d'une inscription, abandon) : jamais à travers un dossier du chemin
+   * remplacé par un lien ou une jonction (`removeQuietly` ne relève que le dernier élément : il rendrait inscriptible puis
+   * supprimerait le fichier visé, hors de l'espace). Un lien à la place du fichier lui-même est retiré lui-même.
+   */
+  private removeTemplateFile(relativePath: string): void {
+    if (this.copyLink(dirname(relativePath)) === null) removeQuietly(this.abs(relativePath));
+  }
+
+  /** Opération de modèle rejouée sur un poste qui la reçoit du point : jamais refusée, le point fait foi (règle de D229, revue B1-a). */
+  private receivedHere(): boolean {
+    const info = this.s.callInfo();
+    return info.replayed && info.replaySource === 'received';
   }
 
   /** Dossier `relativeDir` du document (ou l'un de ceux au-dessus) remplacé par un lien : refus (`folderLinkRefusal`). */
@@ -2635,7 +2723,7 @@ export class DocumentService {
       this.declareRecord('documents.recordTemplate', params);
       this.inOneInstant(() => this.applyTemplateRecord(params, { verifyIds: false }));
     } catch (e) {
-      removeQuietly(this.abs(stored.relativePath));
+      this.removeTemplateFile(stored.relativePath);
       throw e;
     }
   }
