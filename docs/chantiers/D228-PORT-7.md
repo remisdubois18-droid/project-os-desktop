@@ -96,3 +96,13 @@ Sous Linux, `node scripts/run-e2e.mjs` :
 - `extensions-host`, `print-port`, `c2-moteur-reel`, `access-consequences-reach`, `connectors-equipe-bandeau`, `copie-partielle`, `fin-a-collaboration`, `uc08-copie-regle` : **9 réussis, 2 sautés** (`c2-moteur-reel` sans `build/engine` ; `extensions-host` second essai sans `POS_E2E_SANDBOX_USER`, sauts d'avant).
 - `team-setup`, `d2a-kanban-etiquettes-filtres` : **14 réussis**.
 Aucun instable connu (`f1b`, `t6-inserer-colonne`, `w3-4-a2`) n'est dans les fichiers modifiés. Les branches Windows / installée ne sont pas jouées ici.
+
+
+## Revue d'intégration (ORCH, D-229)
+
+Revue adverse de la fusion des parts D228-PORT-0 à 7 (tête `06ea1dc3`), à partir du journal Vitest Windows du run 43643654092 (commit `949d7f71`, avant la fusion ; extrait de 4 999 lignes, 280 fichiers). « Réfuté » : l'essai d'origine est vert sous Windows sans la modification. Corrections faites dans l'arbre de correction D-229 ; le reste de cette fiche n'est pas réécrit.
+
+- **C1 : 13 essais sautés, pas 15** (`a4-rappels` 3, `rappels` 3, `tl1-tableau-libre-dates` 1, `tl1b-rappels-cartes` 6). Après la revue, 12 : l'essai « équipe : un compte limité… » de `tl1b` est de nouveau joué sur l'application installée ; seules ses deux lectures du fichier du double de notification sont sous `if (!SANS_DOUBLE_NOTIFICATION)`.
+- **C2 n'agit que sur `tl1b-rappels-cartes` et `sauvegarde-programmee`** : dans `a4-rappels` et `rappels`, `dossierReglages` n'est employé que par des essais que C1 saute.
+- **C3 et C4 : non nécessaires** (libuv cherche aussi `.com` et `.exe` pour un exécutable sans extension ; libuv recopie du parent SYSTEMROOT, TEMP, PATH, USERPROFILE, WINDIR… quand l'environnement fourni ne les contient pas). Code gardé. La raison écrite de C4 (« Winsock perdu sans SystemRoot ») était fausse, et « même liste que le produit » aussi (`src/backend/point-admin/process.ts:74` transmet en plus HOME, USERPROFILE, LANG) : commentaire corrigé dans team-setup et ajouté dans les six autres parcours (« redondant sous Node, libuv les ajoute ; explicite par prudence » : vrai de SystemRoot et TEMP ; TMP n'est pas dans la liste que libuv recopie, sans effet puisque `os.tmpdir()` lit TEMP d'abord). D1 : la sortie d'erreur captée ne porte rien pour l'étape `openssl req`, que le script fait taire ; retirer ce `2>/dev/null` relève de `deploy/` (non fait).
+- **D1 : tranché par ORCH.** `team-setup.spec.ts` reste joué sous Windows, sans saut. L'essai commence par une assertion (pas un saut) que `sh -c "openssl version"` rend 0, avec un message qui dit la cause ; `generer-certificat.sh` est lancé avec `stdio: ['ignore', 'pipe', 'pipe']` et `encoding: 'utf8'`, pour que l'erreur levée porte la sortie d'erreur du script.

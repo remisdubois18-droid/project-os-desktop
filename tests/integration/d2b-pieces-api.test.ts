@@ -105,17 +105,14 @@ describe('bornes (b)', () => {
   it('nom que le contrat de référence refuse (espace de bord, nom réservé, point final) : renommé en nom portable, jamais une erreur interne ; nom de 200 caractères : extension gardée', async () => {
     const { app, a1 } = await setup();
     const names = ['  espace .pdf', 'CON.pdf', 'point-final.pdf.', `${'x'.repeat(196)}.pdf`];
-    // Windows : « CON.pdf » est un nom de périphérique (le fichier ne peut pas exister : l'écriture va à la console), il n'y a donc
-    // pas de source à ajouter ; le renommage d'un nom réservé reste éprouvé par la branche Linux et par les essais unitaires du nom (tests/unit/corr-audit-47-nom-piece.test.ts).
-    const created = process.platform === 'win32' ? names.filter((n) => n !== 'CON.pdf') : names;
-    for (const n of created) {
+    for (const n of names) {
       const path = join(env.root, 'sources', n);
       mkdirSync(join(env.root, 'sources'), { recursive: true });
       writeFileSync(path, `contenu ${n.length}`);
       await app.call('cardfile.add', { itemId: a1.id, sourcePath: path });
     }
     const got = (await app.call('cardfile.list', { itemId: a1.id })).files.map((f) => f.fileName);
-    expect(got).toHaveLength(created.length);
+    expect(got).toHaveLength(4);
     for (const n of got) {
       expect(Array.from(n).length).toBeLessThanOrEqual(80);
       expect(n).not.toMatch(/^[\s.]|[\s.]$/);
