@@ -299,3 +299,12 @@ Voir les lignes **[hypothèse]** de Constats (fuseau `TZ`, noms réservés `aux`
 
 Défauts d'aides (`tests/**` non essais) : aucun relevé par les six sous-parts (lecture limitée à l'usage qu'en font les essais).
 
+## Vérifications
+
+Toutes sous **Linux** (conteneur) ; **rien n'est prouvé sous Windows**.
+
+- `npm ci --ignore-scripts` puis `node scripts/ensure-electron.mjs` : faits (`node_modules` manquait).
+- `npm run typecheck` : exit 0.
+- `npx vitest run` sur les 251 fichiers de la part : **251 fichiers réussis, 2 680 essais réussis, 2 ignorés, 0 échec** (547 s). Les échecs connus du conteneur (`formats-matrix`, `documents-one`, `formats-pieces`, `one-wasm-*`) sont des exclus de cette part : non joués ici.
+- Fichiers modifiés (2), chacun rejoué vert : `access-review-m2.test.ts` 7/7, `d2b-pieces-api.test.ts` 17/17. `git diff` relu : aucune assertion de la branche Linux changée (ajouts gardés par `process.platform === 'win32'`, branche Linux strictement identique).
+- Limites : les deux branches Windows ajoutées ne sont pas exécutées ; les 9 hypothèses et la Demande 1 sont des lectures du code, à confirmer à la prochaine recette Windows (aucune exécution GitHub Actions lancée, `.github/recette-windows.demande.json` intact). La passe a été faite par six sous-parts de lecture : la couverture repose sur les motifs listés en tête, un défaut sans motif connu a pu échapper.
