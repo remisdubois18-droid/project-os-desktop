@@ -33,7 +33,11 @@ import { NOTE_BINDINGS } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { methodeV2, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
 
-const hook = vi.hoisted(() => ({ afterWrite: null as ((target: string) => void) | null }));
+const hook = vi.hoisted(() => ({
+  afterWrite: null as ((target: string) => void) | null,
+  afterLibrary: null as ((path: string) => void) | null,
+  removeFails: false,
+}));
 vi.mock('../../src/backend/util/files', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../src/backend/util/files')>();
   return {
@@ -43,6 +47,24 @@ vi.mock('../../src/backend/util/files', async (importOriginal) => {
       hook.afterWrite?.(target);
     },
   };
+});
+// Paquet de la bibliothèque : crochet juste après sa construction (dossier de travail privé).
+vi.mock('../../src/backend/modules/documents/docx', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('../../src/backend/modules/documents/docx')>();
+  return {
+    ...orig,
+    writeLibraryPackage: (...args: Parameters<typeof orig.writeLibraryPackage>) => {
+      orig.writeLibraryPackage(...args);
+      hook.afterLibrary?.(args[1]);
+    },
+  };
+});
+// Retrait du dossier de travail (`removeWorkDirectory` passe par `fs.promises.rm`) : refus simulé, code non passager (aucune reprise).
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('node:fs/promises')>();
+  const rm = (...args: Parameters<typeof orig.rm>): Promise<void> =>
+    hook.removeFails && String(args[0]).includes('project-os-modele-') ? Promise.reject(Object.assign(new Error('retrait refusé (essai)'), { code: 'EINVAL' })) : orig.rm(...args);
+  return { ...orig, rm, default: { ...orig, rm } };
 });
 
 const REAL_FLAG = (constants.O_NOFOLLOW as number | undefined) ?? 0;
@@ -72,6 +94,9 @@ let env: TestEnv;
 let app: BackendApp;
 let workspace: string;
 let outside: string;
+let privateTmp: string;
+const TMP_VARIABLES = ['TMPDIR', 'TEMP', 'TMP'] as const;
+const savedTmp = new Map<string, string | undefined>();
 const contexts = new Map<string, ModuleContext>();
 function withContexts(): BackendModule[] {
   return BACKEND_MODULES.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => { contexts.set(m.id, ctx); return m.createHandlers!(ctx); } } : m));
@@ -108,6 +133,13 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     env = testEnv();
     contexts.clear();
     app = env.makeApp({ modules: withContexts() });
+    // Dossier temporaire du système propre à cet essai : les dossiers de travail des modèles (`project-os-modele-*`) y sont comptés.
+    privateTmp = join(env.root, 'tmp-systeme');
+    mkdirSync(privateTmp);
+    for (const name of TMP_VARIABLES) {
+      savedTmp.set(name, process.env[name]);
+      process.env[name] = privateTmp;
+    }
     workspace = join(env.workspacesDir, 'ws');
     await app.call('workspace.create', { directory: workspace, name: 'WS' });
     await app.call('methods.importDefinition', { definition: methodeV2() });
@@ -116,10 +148,17 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
   });
   afterEach(() => {
     hook.afterWrite = null;
+    hook.afterLibrary = null;
+    hook.removeFails = false;
     vi.restoreAllMocks();
     NO_FOLLOW_OPEN.flag = REAL_FLAG;
     COPY_PLACE.realpath = REAL_PLACE.realpath;
     COPY_PLACE.platform = REAL_PLACE.platform;
+    for (const name of TMP_VARIABLES) {
+      const before = savedTmp.get(name);
+      if (before === undefined) delete process.env[name];
+      else process.env[name] = before;
+    }
     env.cleanup();
   });
 
@@ -258,7 +297,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
 
   /* ---------- Relance 1 : publication, abandon, course, rejeu reçu ---------- */
 
-  type Probe = { assertTemplatePathInPlace: (...a: unknown[]) => void; versionRow: (id: string) => unknown; applyTemplateVersionRecord: (...a: unknown[]) => unknown };
+  type Probe = { copyLink: (relativePath: string) => string | null; templateFile: (v: unknown) => string; assertTemplatePathInPlace: (...a: unknown[]) => void; versionRow: (id: string) => unknown; applyTemplateVersionRecord: (...a: unknown[]) => unknown };
   const proto = DocumentService.prototype as unknown as Probe;
 
   /** Brouillon prêt à publier + un fichier visé hors de l'espace (mode connu, empreinte). */
@@ -464,7 +503,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(statSync(fichier).mode & 0o777).toBe(mode);
   });
 
-  it.skipIf(linkRefusal !== null)(`copie anonymisée : temporaire « .anon » remplacé par un lien après l'écriture : refus, jamais lu à travers le lien${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`copie anonymisée de travail remplacée par un lien après son écriture : refus, jamais lue à travers le lien${IGNORE}`, async () => {
     const id = await publishedTemplate();
     const adapter = adapterFor('x.docx');
     const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret hors de l’espace');
@@ -475,12 +514,20 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
       symlinkSync(secret, out);
       return removed;
     });
+    // Jamais inspectée à travers le lien : aucune inspection d'un chemin qui est un lien au moment de l'appel.
+    const inspectedLinks: string[] = [];
+    const inspect = adapter.inspect.bind(adapter);
+    vi.spyOn(adapter, 'inspect').mockImplementation((path: string) => {
+      if (lstatSync(path).isSymbolicLink()) inspectedLinks.push(path);
+      return inspect(path);
+    });
     const modeles = join(workspace, 'files', 'documents', 'modeles');
     const fichiers = () => files(modeles).filter((f) => f.includes('.')); // le dossier vide du nouveau modèle reste (comme avant)
     const avant = fichiers();
     const e = await rejected(app.call('documents.copyTemplate', { templateId: id, name: 'Copie', library: true }));
-    expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+    expect(e).toMatchObject({ code: 'CONFLICT', message: 'Un lien a pris la place de la copie anonymisée pendant l’opération : Project OS ne le suit pas et n’a rien écrit. Réessayez.' });
     expect(files(modeles).filter((f) => f.endsWith('.anon'))).toEqual([]);
+    expect(inspectedLinks).toEqual([]);
     expect(fichiers()).toEqual(avant);
     expect(existsSync(secret)).toBe(true);
   });
@@ -502,22 +549,17 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
 
   it.skipIf(linkRefusal !== null)(`bibliothèque : paquet construit hors de l'espace ; remplacé par un lien avant sa relecture : CONFLICT, aucune version qui porte les octets visés${IGNORE}`, async () => {
     const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret hors de l’espace');
-    const adapter = adapterFor('x.docx');
-    const original = adapter.inspect.bind(adapter);
-    const seen: string[] = [];
-    vi.spyOn(adapter, 'inspect').mockImplementation((path: string) => {
-      seen.push(path);
-      if (seen.length === 1) {
-        unlinkSync(path);
-        symlinkSync(secret, path);
-      }
-      return original(path);
-    });
+    const built: string[] = [];
+    hook.afterLibrary = (path) => {
+      built.push(path);
+      unlinkSync(path);
+      symlinkSync(secret, path);
+    };
     const lib = (await app.call('documents.library', {})) as { key: string }[];
     const e = await rejected(app.call('documents.addFromLibrary', { libraryKey: lib[0]!.key }));
-    expect(seen.length).toBeGreaterThan(0);
-    expect(insideWorkspace(seen[0]!)).toBe(false); // le paquet n'est jamais construit dans le dossier des documents
-    expect(e).toMatchObject({ code: 'CONFLICT' });
+    expect(built).toHaveLength(1);
+    expect(insideWorkspace(built[0]!)).toBe(false); // le paquet n'est jamais construit dans le dossier des documents
+    expect(e).toMatchObject({ code: 'CONFLICT', message: 'Un lien a pris la place du paquet du modèle pendant l’opération : Project OS ne le suit pas et n’a rien écrit. Réessayez.' });
     carriesNothingOf(secret);
     expect(versionShas()).toEqual([]);
   });
@@ -530,7 +572,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     const seen: string[] = [];
     vi.spyOn(adapter, 'inspect').mockImplementation((path: string) => {
       seen.push(path);
-      if (!insideWorkspace(path) && seen.filter((x) => !insideWorkspace(x)).length === 1) {
+      if (/[\\/]copie\.[a-z]+$/.test(path) && !insideWorkspace(path)) {
         unlinkSync(path);
         symlinkSync(secret, path);
       }
@@ -544,9 +586,12 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(versionShas()).toEqual(avant);
   });
 
-  it.skipIf(linkRefusal !== null)(`fichier de la version remplacé par un lien juste après son écriture : la ligne ne porte jamais l'empreinte du fichier visé${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`fichier de la version remplacé par un lien juste après son écriture : la ligne ne porte ni l'empreinte, ni la taille, ni les emplacements du fichier visé${IGNORE}`, async () => {
     const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret hors de l’espace');
     const secretSha = sha256(readFileSync(secret));
+    const source = writeDocx(join(env.root, 'Note.docx'));
+    const sourceSize = readFileSync(source).length;
+    const sourceSlots = JSON.stringify(adapterFor('x.docx').inspect(source).slots);
     let swapped = false;
     hook.afterWrite = (target) => {
       if (!swapped && /modeles[\\/][^\\/]+[\\/]v1-/.test(target)) {
@@ -555,26 +600,29 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
         symlinkSync(secret, target);
       }
     };
-    const t = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Note.docx')), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note', metadata: 'keep' });
+    const t = await app.call('documents.importTemplate', { sourcePath: source, name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note', metadata: 'keep' });
     expect(swapped).toBe(true); // le lien a bien été posé
-    const row = app.requireSession().db.get<{ sha256: string }>('SELECT sha256 FROM document_template_versions WHERE template_id = ?', t.id)!;
+    const row = app.requireSession().db.get<{ sha256: string; size: number; slots: string }>('SELECT sha256, size, slots FROM document_template_versions WHERE template_id = ?', t.id)!;
     expect(row.sha256).not.toBe(secretSha);
+    // Taille et emplacements viennent des octets lus de la source, jamais d'une relecture par chemin de la cible (MX8).
+    expect(row.size).toBe(sourceSize);
+    expect(row.slots).toBe(sourceSlots);
   });
 
-  it.skipIf(linkRefusal !== null)(`rejeu reçu : lien posé après l'inscription, avant l'ouverture : la publication réussit (jamais refusée), cible intacte${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`rejeu reçu : lien posé après l'inscription (descripteur déjà ouvert) : la publication réussit (jamais refusée), cible intacte${IGNORE}`, async () => {
     const t = await draftWithTarget();
     const original = proto.versionRow;
     let calls = 0;
     vi.spyOn(proto, 'versionRow').mockImplementation(function (this: unknown, id: string) {
       const row = original.call(this, id);
-      if (++calls === 3) {
+      if (++calls === 2) {
         unlinkSync(t.file);
         symlinkSync(t.target, t.file);
       }
       return row;
     });
     const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
-    expect(calls).toBeGreaterThanOrEqual(3);
+    expect(calls).toBeGreaterThanOrEqual(2);
     expect(r.ok).toBe(true);
     expect(status(t.versionId)).toBe('published');
     intact(t.target, t.modeBefore, t.sha);
@@ -630,6 +678,8 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     await app.call('documents.discardTemplateDraft', { versionId: t.versionId });
     expect(existsSync(fichier)).toBe(true);
     expect(statSync(fichier).mode & 0o200).toBe(0);
+    // Un lien vu seulement au second relevé : l'historique le dit aussi.
+    expect(summaries(t.id).some((m) => m.includes('lien') && m.includes('rien retiré'))).toBe(true);
   });
 
   it("abandon dans le parcours sain : brouillon d'une version, modèle neuf et copie abandonnés, jamais un faux refus (NFD darwin, casse win32, chemin réel illisible)", async () => {
@@ -682,5 +732,318 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     await app.call('documents.discardTemplateDraft', { versionId: t.versions[0]!.id });
     const again = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, `${nom}-2.docx`)), name: 'Long 2', methodKey: NOTE_METHOD_KEY, typeKey: 'note', metadata: 'remove' });
     expect(again.versions).toHaveLength(1);
+  });
+
+  /* ---------- Relance 3 : source lue une fois, dossier de travail du contrat commun, publication ---------- */
+
+  const leftovers = (): string[] => readdirSync(privateTmp).filter((n) => n.startsWith('project-os-modele-'));
+  const storedPathOf = (versionId: string): string => {
+    const row = app.requireSession().db.get<{ relative_path: string }>('SELECT relative_path FROM document_template_versions WHERE id = ?', versionId)!;
+    return join(workspace, ...row.relative_path.split('/'));
+  };
+  const rowOf = (versionId: string) => app.requireSession().db.get<{ slots: string; sha256: string; size: number }>('SELECT slots, sha256, size FROM document_template_versions WHERE id = ?', versionId)!;
+  const slotsOfFile = (path: string): string => JSON.stringify(adapterFor('x.docx').inspect(path).slots);
+
+  it('dossier de travail privé (SONDE-P4) : aucun project-os-modele-* resté après bibliothèque, import, copie anonymisée ou non, version importée et un échec', async () => {
+    const lib = (await app.call('documents.library', {})) as { key: string }[];
+    await app.call('documents.addFromLibrary', { libraryKey: lib[0]!.key });
+    expect(leftovers()).toEqual([]);
+    const id = await publishedTemplate(); // import anonymisé
+    await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Garde.docx')), name: 'Garde', metadata: 'keep' });
+    await app.call('documents.importTemplateVersion', { templateId: id, sourcePath: writeDocx(join(env.root, 'v2.docx'), undefined, 'Deuxième') });
+    await app.call('documents.copyTemplate', { templateId: id, name: 'Anonyme', anonymize: true });
+    await app.call('documents.copyTemplate', { templateId: id, name: 'Simple' });
+    expect(leftovers()).toEqual([]);
+    const adapter = adapterFor('x.docx');
+    const seen: string[] = [];
+    vi.spyOn(adapter, 'inspect').mockImplementation((path: string) => {
+      seen.push(path);
+      throw new Error('échec simulé');
+    });
+    const e = await rejected(app.call('documents.copyTemplate', { templateId: id, name: 'Échec', anonymize: true }));
+    vi.restoreAllMocks();
+    expect(e).toBeTruthy();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((p) => p.startsWith(privateTmp) && /project-os-modele-/.test(p))).toBe(true); // l'inspection se fait dans le dossier de travail privé
+    expect(leftovers()).toEqual([]);
+  });
+
+  it('dossier de travail privé : un retrait impossible après un succès est tracé (console.warn), le modèle est importé ; après un échec, l’avertissement est joint au message', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    hook.removeFails = true;
+    const t = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Note.docx')), name: 'Note' });
+    expect(t.versions).toHaveLength(1);
+    const [dir] = leftovers();
+    expect(dir).toBeDefined();
+    const notice = (d: string) => `[documents:nettoyage] Le dossier de travail temporaire du modèle n’a pas pu être supprimé : il contient une copie du modèle, supprimez-le (${join(privateTmp, d)}).`;
+    expect(warn).toHaveBeenCalledWith(notice(dir!));
+    vi.spyOn(adapterFor('x.docx'), 'inspect').mockImplementation(() => {
+      throw new Error('échec simulé');
+    });
+    const e = await rejected(app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Autre.docx')), name: 'Autre' }));
+    vi.restoreAllMocks();
+    expect(e).toMatchObject({ message: expect.stringContaining('Le dossier de travail temporaire du modèle n’a pas pu être supprimé') });
+    hook.removeFails = false;
+    for (const d of leftovers()) removeTreeSync(join(privateTmp, d));
+  });
+
+  /** Source réécrite (sans emplacement) juste après sa première inspection : la ligne décrit les octets rangés (SONDE-P3, MX8). */
+  const rewritten = (source: string, when: 'before' | 'after' = 'after'): { swapped: () => boolean } => {
+    const adapter = adapterFor('x.docx');
+    const original = adapter.inspect.bind(adapter);
+    let done = false;
+    const swap = () => {
+      done = true;
+      chmodSync(source, 0o644);
+      writeDocx(source, undefined, 'Autre {{champ_inconnu_sonde}}');
+    };
+    vi.spyOn(adapter, 'inspect').mockImplementation((path: string) => {
+      if (!done && when === 'before') swap();
+      const out = original(path);
+      if (!done) swap();
+      return out;
+    });
+    return { swapped: () => done };
+  };
+
+  it('source réécrite après sa première inspection : version importée, emplacements et empreinte de la ligne égaux à ceux du fichier rangé (P3)', async () => {
+    const id = await publishedTemplate();
+    const source = writeDocx(join(env.root, 'v2.docx'), undefined, 'Référence {{reference}}');
+    const probe = rewritten(source);
+    const t = await app.call('documents.importTemplateVersion', { templateId: id, sourcePath: source });
+    vi.restoreAllMocks();
+    expect(probe.swapped()).toBe(true);
+    const stored = storedPathOf(t.versions[1]!.id);
+    const row = rowOf(t.versions[1]!.id);
+    expect(row.slots).toBe(slotsOfFile(stored));
+    expect(row.slots).not.toContain('champ_inconnu_sonde');
+    expect(row.sha256).toBe(sha256(readFileSync(stored)));
+    expect(row.size).toBe(readFileSync(stored).length);
+  });
+
+  it('source réécrite entre sa lecture et sa première inspection : version importée, emplacements de la ligne égaux à ceux du fichier rangé (MX2)', async () => {
+    const id = await publishedTemplate();
+    const source = writeDocx(join(env.root, 'v2.docx'), undefined, 'Référence {{reference}}');
+    const probe = rewritten(source, 'before');
+    const t = await app.call('documents.importTemplateVersion', { templateId: id, sourcePath: source });
+    vi.restoreAllMocks();
+    expect(probe.swapped()).toBe(true);
+    const stored = storedPathOf(t.versions[1]!.id);
+    expect(rowOf(t.versions[1]!.id).slots).toBe(slotsOfFile(stored));
+    expect(rowOf(t.versions[1]!.id).slots).not.toContain('champ_inconnu_sonde');
+  });
+
+  it('source réécrite après sa première inspection : import avec métadonnées conservées, emplacements de la ligne égaux à ceux du fichier rangé (P3)', async () => {
+    const source = writeDocx(join(env.root, 'Note.docx'), undefined, 'Référence {{reference}}');
+    const probe = rewritten(source);
+    const t = await app.call('documents.importTemplate', { sourcePath: source, name: 'Note', metadata: 'keep' });
+    vi.restoreAllMocks();
+    expect(probe.swapped()).toBe(true);
+    const stored = storedPathOf(t.versions[0]!.id);
+    expect(rowOf(t.versions[0]!.id).slots).toBe(slotsOfFile(stored));
+    expect(rowOf(t.versions[0]!.id).slots).not.toContain('champ_inconnu_sonde');
+  });
+
+  it('source de l’espace réécrite après sa première inspection : copie, emplacements de la ligne égaux à ceux du fichier rangé (P3)', async () => {
+    const id = await publishedTemplate();
+    const source = storedPathOf((await app.call('documents.getTemplate', { templateId: id })).versions[0]!.id);
+    const probe = rewritten(source);
+    const copy = await app.call('documents.copyTemplate', { templateId: id, name: 'Copie' });
+    vi.restoreAllMocks();
+    expect(probe.swapped()).toBe(true);
+    const stored = storedPathOf(copy.versions[0]!.id);
+    expect(rowOf(copy.versions[0]!.id).slots).toBe(slotsOfFile(stored));
+    expect(rowOf(copy.versions[0]!.id).sha256).toBe(sha256(readFileSync(stored)));
+  });
+
+  describe.each([[false], [true]])('copie d’un modèle, anonymisation : %s', (anonymize) => {
+    it.skipIf(linkRefusal !== null)(`fichier de la version remplacé par un lien après le contrôle de templateFile : CONFLICT, aucune version ne porte l'empreinte du fichier visé (P5)${IGNORE}`, async () => {
+      const id = await publishedTemplate();
+      const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret {{reference}}');
+      const secretSha = sha256(readFileSync(secret));
+      const original = proto.templateFile;
+      vi.spyOn(proto, 'templateFile').mockImplementation(function (this: unknown, v: unknown) {
+        const path = original.call(this, v);
+        chmodSync(path, 0o644);
+        unlinkSync(path);
+        symlinkSync(secret, path);
+        return path;
+      });
+      const avant = versionShas();
+      const e = await rejected(app.call('documents.copyTemplate', { templateId: id, name: 'Copie', anonymize }));
+      vi.restoreAllMocks();
+      expect(e).toMatchObject({ code: 'CONFLICT', message: 'Un lien a pris la place du fichier du modèle pendant l’opération : Project OS ne le suit pas et n’a rien écrit. Réessayez.' });
+      expect(versionShas()).toEqual(avant);
+      expect(versionShas()).not.toContain(secretSha);
+      carriesNothingOf(secret);
+      expect(leftovers()).toEqual([]);
+    });
+
+    it(`fichier de la version remplacé par un autre fichier après le contrôle de templateFile : CONFLICT (empreinte différente), rien écrit`, async () => {
+      const id = await publishedTemplate();
+      const autre = writeDocx(join(outside, 'autre.docx'), undefined, 'Autre {{champ_inconnu_sonde}}');
+      const autreSha = sha256(readFileSync(autre));
+      const original = proto.templateFile;
+      vi.spyOn(proto, 'templateFile').mockImplementation(function (this: unknown, v: unknown) {
+        const path = original.call(this, v);
+        chmodSync(path, 0o644);
+        writeFileSync(path, readFileSync(autre));
+        return path;
+      });
+      const avant = versionShas();
+      const e = await rejected(app.call('documents.copyTemplate', { templateId: id, name: 'Copie', anonymize }));
+      vi.restoreAllMocks();
+      expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('remplacé pendant la copie') });
+      expect(versionShas()).toEqual(avant);
+      expect(versionShas()).not.toContain(autreSha);
+      expect(leftovers()).toEqual([]);
+    });
+  });
+
+  it('deux imports de version simultanés pour un même modèle : un seul est inscrit, le fichier rangé est celui de sa ligne', async () => {
+    const id = await publishedTemplate();
+    mkdirSync(join(env.root, 'a'));
+    mkdirSync(join(env.root, 'b'));
+    const a = writeDocx(join(env.root, 'a', 'v2.docx'), undefined, 'Première');
+    const b = writeDocx(join(env.root, 'b', 'v2.docx'), undefined, 'Seconde');
+    const results = await Promise.allSettled([a, b].map((sourcePath) => app.call('documents.importTemplateVersion', { templateId: id, sourcePath })));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'CONFLICT' } });
+    const rows = app.requireSession().db.all<{ relative_path: string; sha256: string }>('SELECT relative_path, sha256 FROM document_template_versions WHERE template_id = ? ORDER BY version', id);
+    expect(rows).toHaveLength(2);
+    expect(sha256(readFileSync(join(workspace, ...rows[1]!.relative_path.split('/'))))).toBe(rows[1]!.sha256);
+    expect(leftovers()).toEqual([]);
+  });
+
+  it.skipIf(linkRefusal !== null)(`dossier du modèle remplacé par un lien pendant l'attente du dossier de travail : import d'une version refusé juste avant l'écriture, rien écrit dans le dossier visé${IGNORE}`, async () => {
+    const id = await publishedTemplate();
+    const dir = modelDir(id);
+    const adapter = adapterFor('x.docx');
+    const original = adapter.inspect.bind(adapter);
+    let moved = '';
+    let avant: string[] = [];
+    vi.spyOn(adapter, 'inspect').mockImplementation((path: string) => {
+      if (!moved) {
+        moved = linkDir(dir, join(outside, 'deplace')); // après le premier relevé, pendant le travail hors de l'espace
+        avant = files(moved);
+      }
+      return original(path);
+    });
+    const e = await rejected(app.call('documents.importTemplateVersion', { templateId: id, sourcePath: writeDocx(join(env.root, 'v2.docx'), undefined, 'Deuxième') }));
+    vi.restoreAllMocks();
+    expect(moved).not.toBe('');
+    expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('remplacé par un lien') });
+    expect(files(moved)).toEqual(avant);
+    expect(versionRel(id)).toHaveLength(1);
+    expect(leftovers()).toEqual([]);
+  });
+
+  /* Publication : relevé, ouverture et identité du descripteur (m3, m4) */
+
+  /** Plante `act` juste après le premier relevé (`copyLink`) d'un chemin de modèle. */
+  const afterFirstCopyLink = (act: () => void): void => {
+    const original = proto.copyLink;
+    let done = false;
+    vi.spyOn(proto, 'copyLink').mockImplementation(function (this: unknown, r: string) {
+      const out = original.call(this, r);
+      if (!done && r.includes('modeles')) {
+        done = true;
+        act();
+      }
+      return out;
+    });
+  };
+  /** Dossier du modèle déplacé hors de l'espace, lien posé à sa place vers un dossier « victime » qui contient un fichier de même nom. */
+  const victimDirectory = (t: { id: string; file: string }): { plant: () => void; fichier: string; mode: number } => {
+    const dir = modelDir(t.id);
+    const victime = join(outside, 'victime');
+    mkdirSync(victime);
+    const fichier = writeDocx(join(victime, basename(t.file)), undefined, 'Victime');
+    chmodSync(fichier, 0o644);
+    return {
+      fichier,
+      mode: statSync(fichier).mode & 0o777,
+      plant: () => {
+        renameSync(dir, join(outside, 'deplace'));
+        symlinkSync(victime, dir, 'dir');
+      },
+    };
+  };
+
+  it.skipIf(linkRefusal !== null)(`rejeu reçu : lien posé entre le relevé et l'ouverture (dans la transaction) : publié, cible intacte, l'historique dit « rien protégé »${IGNORE}`, async () => {
+    const t = await draftWithTarget();
+    afterFirstCopyLink(() => {
+      unlinkSync(t.file);
+      symlinkSync(t.target, t.file);
+    });
+    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
+    vi.restoreAllMocks();
+    expect(r.ok).toBe(true);
+    expect(status(t.versionId)).toBe('published');
+    intact(t.target, t.modeBefore, t.sha);
+    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('rien protégé'))).toBe(true);
+  });
+
+  it.skipIf(linkRefusal !== null)(`rejeu reçu : dossier remplacé par un lien entre le relevé et l'ouverture (P2) : publié, fichier visé dans son mode d'origine, l'historique dit « rien protégé »${IGNORE}`, async () => {
+    const t = await draftWithTarget();
+    const v = victimDirectory(t);
+    afterFirstCopyLink(v.plant);
+    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
+    vi.restoreAllMocks();
+    expect(r.ok).toBe(true);
+    expect(status(t.versionId)).toBe('published');
+    expect(statSync(v.fichier).mode & 0o200).not.toBe(0);
+    expect(statSync(v.fichier).mode & 0o777).toBe(v.mode);
+    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('rien protégé'))).toBe(true);
+  });
+
+  it.skipIf(linkRefusal !== null)(`publication locale : dossier remplacé par un lien juste après le relevé (P2b) : refus CONFLICT, fichier visé dans son mode d'origine, version en brouillon${IGNORE}`, async () => {
+    const t = await draftWithTarget();
+    const v = victimDirectory(t);
+    const original = proto.assertTemplatePathInPlace;
+    vi.spyOn(proto, 'assertTemplatePathInPlace').mockImplementation(function (this: unknown, ...args: unknown[]) {
+      original.apply(this, args);
+      v.plant();
+    });
+    const e = await rejected(app.call('documents.publishTemplateVersion', { versionId: t.versionId }));
+    vi.restoreAllMocks();
+    expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+    expect(statSync(v.fichier).mode & 0o200).not.toBe(0);
+    expect(status(t.versionId)).toBe('draft');
+  });
+
+  /** Fichier de la version remplacé par un autre fichier ordinaire (nouveau nœud) au moment du recoupement du descripteur. */
+  const replacedAtRecheck = (t: { file: string }): void => {
+    const original = proto.copyLink;
+    let calls = 0;
+    vi.spyOn(proto, 'copyLink').mockImplementation(function (this: unknown, r: string) {
+      if (r.includes('modeles') && ++calls === 2) {
+        const neuf = `${t.file}.neuf`;
+        writeFileSync(neuf, readFileSync(t.file));
+        renameSync(neuf, t.file);
+      }
+      return original.call(this, r);
+    });
+  };
+
+  it('publication locale : fichier remplacé par un autre nœud entre l’ouverture et le recoupement : refus CONFLICT, version en brouillon, rien protégé', async () => {
+    const t = await draftWithTarget();
+    replacedAtRecheck(t);
+    const e = await rejected(app.call('documents.publishTemplateVersion', { versionId: t.versionId }));
+    vi.restoreAllMocks();
+    expect(e).toMatchObject({ code: 'CONFLICT' });
+    expect(status(t.versionId)).toBe('draft');
+    expect(statSync(t.file).mode & 0o200).not.toBe(0);
+  });
+
+  it('rejeu reçu : fichier remplacé par un autre nœud entre l’ouverture et le recoupement : publié (jamais refusé), rien protégé, l’historique le dit', async () => {
+    const t = await draftWithTarget();
+    replacedAtRecheck(t);
+    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
+    vi.restoreAllMocks();
+    expect(r.ok).toBe(true);
+    expect(status(t.versionId)).toBe('published');
+    expect(statSync(t.file).mode & 0o200).not.toBe(0);
+    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('rien protégé'))).toBe(true);
   });
 });
