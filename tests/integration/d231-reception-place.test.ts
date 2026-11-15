@@ -25,12 +25,24 @@
  *   porte est retenue), jamais « introuvable » ;
  * - (11) lecture seule : remise par descripteur d'une version de même contenu restée inscriptible, et reprise d'un échec de la remise ;
  * - (12) coût : un dossier du chemin n'est relevé qu'une fois par appel de la réception, jamais gardé d'un cycle à l'autre.
+ * Relance 3 (troisième revue adverse) :
+ * - (13) dossier remplacé entre deux lignes d'un même appel (lien, ou autre dossier d'une autre identité) : le `lstat` de chaque
+ *   niveau est refait à chaque marche ; rien n'est écrit, lu, protégé ni rangé au magasin à travers lui, à la pose, à la lecture
+ *   et au dépôt ; verdict de refus gardé pour la seconde version d'un même dossier ;
+ * - (14) tampon de la vérification mémorisée avec identité et date de changement d'état : autre fichier ordinaire de même
+ *   taille et date, lien physique vers un fichier hors de la racine : relus, jamais pris pour la version ni protégés ;
+ * - (15) version déjà vérifiée et en lecture seule : aucune ouverture ; ouverture refusée pour une autre raison qu'un lien
+ *   (EBUSY) : rien n'est signalé, vérifiée au cycle suivant ;
+ * - (16) lecture seule posée par le descripteur seulement : remise échouée sur la version elle-même, ou volume qui refuse chmod :
+ *   la version est posée, reprise à un cycle suivant (les deux jouées sur l'inode de la version, jamais sur un autre fichier) ;
+ * - (17) dépôt, reprise de l'existant : fichier ouvert sans suivi, copié dans un temporaire privé, rangé depuis lui ; lien posé au
+ *   premier accès : cible ni lue ni rangée.
  * Deux contextes comme les essais D-229 : drapeau de la plate-forme, et Windows simulé (`NO_FOLLOW_OPEN.flag = 0`, plate-forme
  * injectée 'win32'). Les réglages passent par `RECEPTION_PLACE` (jamais une variable d'environnement). Même montage que
  * `collab-doc-sondes.test.ts` (deux postes et un point réel).
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import type { Server } from 'node:http';
 import { createRequire } from 'node:module';
@@ -264,6 +276,37 @@ function secretFile(path: string, bytes: Buffer): { before: Stats } {
   return { before: statSync(path) };
 }
 const treeOf = (dir: string): string[] => readdirSync(dir, { recursive: true }).map(String).sort();
+
+/** Seconde version (relance 3) : contenu propre, jamais reçu par B avant le cycle ; date ancienne d'une cible hors de la racine. */
+const V2 = Buffer.from('SECONDE VERSION, CONTENU PROPRE');
+const V2SHA = createHash('sha256').update(V2).digest('hex');
+const OLD = new Date('2001-01-01T00:00:00Z');
+/** Seconde ligne `v2-note` : déposée au point par A, insérée chez B sans son contenu (B la reçoit par `GET`, au même appel que la première). */
+async function secondRow(m: Montage): Promise<void> {
+  const rel2 = rel.replace('v1-note', 'v2-note');
+  const dbA = m.a.requireSession().db;
+  const pid = dbA.all<{ project_id: string }>('SELECT project_id FROM probe_doc_files')[0]!.project_id;
+  writeFileSync(join(env.root, 'espaces', 'A', ...rel2.split('/')), V2);
+  dbA.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', pid, rel2, V2SHA, V2.length);
+  await sync(m.a);
+  m.b.requireSession().db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', pid, rel2, V2SHA, V2.length);
+}
+/**
+ * Course simulée entre deux lignes d'un même appel : au début du `GET` de la seconde ligne (premier temporaire privé), la
+ * première version est déjà posée ; un membre remplace alors le dossier des versions par un lien vers « ailleurs ».
+ */
+function swapWhenSecondRowIsReceived(m: Montage, file: string): () => boolean {
+  const versions = dirname(file);
+  let swapped = false;
+  spyFs(['mkdtempSync'], (_n, args) => {
+    if (!swapped && String(args[0]).includes('pos-') && existsSync(file)) {
+      swapped = true;
+      renameSync(versions, join(env.root, 'versions-mises-de-cote'));
+      dirLink(m.outside, versions);
+    }
+  });
+  return () => swapped;
+}
 
 describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) => {
   beforeEach(() => {
@@ -697,27 +740,6 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       expect(calls.filter((c) => c.fn === 'chmodSync' && c.path === file)).toEqual([]);
     });
 
-    it('(relance 2) remise de la lecture seule échouée à la pose : version posée, remise en lecture seule à un cycle suivant', async () => {
-      const m = await montage();
-      const { file } = await rootOfB(m, kind);
-      await sync(m.a);
-      let failed = false;
-      spyFs(['unlinkSync', 'fchmodSync'], (name, args) => {
-        // libuv sous Windows retire la lecture seule de l'inode commun ; la première remise par descripteur échoue (partage qui refuse).
-        if (name === 'unlinkSync' && String(args[0]).endsWith('.project-os-tmp')) realChmod(String(args[0]), 0o644);
-        if (name === 'fchmodSync' && !failed) {
-          failed = true;
-          throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
-        }
-      });
-      await sync(m.b);
-      stopSpies();
-      expect(failed).toBe(true);
-      expect(readFileSync(file)).toEqual(BYTES);
-      await sync(m.b);
-      expect(ADMITS_WRITE(file)).toBe(false);
-    });
-
     it('(relance 2) lecture seule remise dès la pose, par le descripteur de la vérification : avant toute seconde lecture du fichier', async () => {
       const m = await montage();
       await rootOfB(m, kind);
@@ -778,9 +800,13 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
         const secret = join(m.outside, 'secret.txt');
         if (raced) secretFile(secret, BYTES);
         let swapped = false;
-        spyFs(['createReadStream'], (_name, args) => {
-          // Le contenu posé est lu depuis le descripteur ouvert : un membre remplace alors la version par un lien.
-          if (raced && !swapped && (args[1] as { fd?: number } | undefined)?.fd !== undefined) {
+        let versionIno: bigint | null = null;
+        spyFs(['unlinkSync', 'createReadStream'], (name, args) => {
+          // Inode de la version posée, relevé au retrait de son temporaire (même inode que la version publiée).
+          if (name === 'unlinkSync' && String(args[0]).endsWith('.project-os-tmp') && String(args[0]).includes('v1-note')) versionIno = lstatSync(String(args[0]), { bigint: true }).ino;
+          // Le contenu posé est lu depuis le descripteur ouvert sur la version (et non depuis un autre descripteur) : un membre remplace alors la version par un lien.
+          const fd = name === 'createReadStream' ? (args[1] as { fd?: number } | undefined)?.fd : undefined;
+          if (raced && !swapped && fd !== undefined && versionIno !== null && fstatSync(fd, { bigint: true }).ino === versionIno) {
             swapped = true;
             realUnlink(file);
             symlinkSync(secret, file);
@@ -795,6 +821,308 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
         } else expect(existsSync(file)).toBe(false);
       });
     }
+
+    // ===== Relance 3 (troisième revue adverse) =====
+
+    it.skipIf(dirLinkRefusal !== null)(`(relance 3) dossier des versions remplacé par un lien entre deux lignes d’un même appel (pose) : rien n’est écrit hors de la racine${IGNORE_DIR}`, async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await secondRow(m);
+      const swapped = swapWhenSecondRowIsReceived(m, file);
+      await sync(m.b);
+      stopSpies();
+      expect(swapped()).toBe(true);
+      expect(treeOf(m.outside)).toEqual([]);
+    });
+
+    it.skipIf(dirLinkRefusal !== null)(`(relance 3) dossier remplacé par un lien entre deux lignes d’un même appel, fichier de même contenu déjà là hors de la racine : jamais lu ni protégé${IGNORE_DIR}`, async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await secondRow(m);
+      const target = join(m.outside, 'v2-note.txt');
+      writeFileSync(target, V2);
+      chmodSync(target, 0o644);
+      utimesSync(target, OLD, OLD);
+      const before = statSync(target);
+      const swapped = swapWhenSecondRowIsReceived(m, file);
+      await sync(m.b);
+      stopSpies();
+      expect(swapped()).toBe(true);
+      const after = statSync(target);
+      expect(after.mode & 0o777).toBe(before.mode & 0o777);
+      expect(after.atimeMs).toBe(before.atimeMs);
+    });
+
+    it.skipIf(dirLinkRefusal !== null)(`(relance 3, dépôt) dossier remplacé par un lien après la reprise de la première ligne du même appel : la seconde n’est ni lue hors de la racine ni rangée au magasin${IGNORE_DIR}`, async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      expect(readFileSync(file)).toEqual(BYTES);
+      const versions = dirname(file);
+      const docDir = dirname(versions);
+      // Deux lignes dont le contenu manque au magasin de B, fichiers présents au chemin : reprise de l'existant.
+      dropFromStore(m, SHA);
+      const rel2 = rel.replace('v1-note', 'v2-note');
+      const db = m.b.requireSession().db;
+      const pid = db.all<{ project_id: string }>('SELECT project_id FROM probe_doc_files')[0]!.project_id;
+      db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', pid, rel2, V2SHA, V2.length);
+      writeFileSync(join(versions, 'v2-note.txt'), V2);
+      const secret = Buffer.from('SECRET HORS RACINE, MEME TAILLE ?');
+      const { before } = secretFile(join(m.outside, 'v2-note.txt'), secret);
+      let row1Opened = false;
+      let swapped = false;
+      spyFs(['openSync', 'lstatSync'], (name, args) => {
+        const p = String(args[0]);
+        if (name === 'openSync' && p === file) row1Opened = true;
+        else if (name === 'lstatSync' && row1Opened && !swapped && (p === docDir || p.startsWith(docDir + sep))) {
+          swapped = true;
+          renameSync(versions, join(env.root, 'versions-mises-de-cote'));
+          dirLink(m.outside, versions);
+        }
+      });
+      await sync(m.b);
+      stopSpies();
+      expect(swapped).toBe(true);
+      expect(storeOf(m)).not.toContain(createHash('sha256').update(secret).digest('hex'));
+      expect(statSync(join(m.outside, 'v2-note.txt')).atimeMs).toBe(before.atimeMs);
+    });
+
+    it.skipIf(dirLinkRefusal !== null)(`(relance 3) deux versions sous un dossier remplacé par un lien dans un même appel : aucune n’est écrite hors de la racine${IGNORE_DIR}`, async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      const versions = dirname(file);
+      const db = m.b.requireSession().db;
+      const pid = db.all<{ project_id: string }>('SELECT project_id FROM probe_doc_files')[0]!.project_id;
+      db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', pid, rel.replace('v1-note', 'v2-note'), SHA, BYTES.length);
+      mkdirSync(dirname(versions), { recursive: true });
+      if (existsSync(versions)) removeTreeSync(versions);
+      dirLink(m.outside, versions);
+      await sync(m.b);
+      expect(treeOf(m.outside)).toEqual([]);
+    });
+
+    it('(relance 3) deux versions sous un dossier refusé (jonction simulée) dans un même appel : le verdict de refus gardé vaut pour la seconde, aucune n’est posée', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      const versions = dirname(file);
+      const db = m.b.requireSession().db;
+      const pid = db.all<{ project_id: string }>('SELECT project_id FROM probe_doc_files')[0]!.project_id;
+      db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', pid, rel.replace('v1-note', 'v2-note'), SHA, BYTES.length);
+      mkdirSync(versions, { recursive: true });
+      RECEPTION_PLACE.platform = 'win32';
+      RECEPTION_PLACE.realpath = (p) => (p === versions ? join(m.outside, 'volume') : realpathSync.native(p));
+      await sync(m.b);
+      expect(readdirSync(versions)).toEqual([]);
+      expect(treeOf(m.outside)).toEqual([]);
+      RECEPTION_PLACE.realpath = undefined;
+      await sync(m.b);
+      expect(readdirSync(versions).sort()).toEqual(['v1-note.txt', 'v2-note.txt']);
+    });
+
+    it('(relance 3) dossier des versions remplacé entre deux lignes par un autre dossier (même chemin, autre identité) : revu, la seconde version n’y est pas posée', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await secondRow(m);
+      const versions = dirname(file);
+      // Le dossier remis à la place est, lui, hors de sa place (jonction simulée par le chemin réel injecté) : seule son identité le distingue de l'ancien.
+      let replaced = false;
+      RECEPTION_PLACE.platform = 'win32';
+      RECEPTION_PLACE.realpath = (p) => (replaced && p === versions ? join(m.outside, 'volume') : realpathSync.native(p));
+      spyFs(['mkdtempSync'], (_n, args) => {
+        if (!replaced && String(args[0]).includes('pos-') && existsSync(file)) {
+          replaced = true;
+          renameSync(versions, join(env.root, 'versions-mises-de-cote'));
+          mkdirSync(versions);
+        }
+      });
+      await sync(m.b);
+      stopSpies();
+      expect(replaced).toBe(true);
+      expect(readdirSync(versions)).toEqual([]);
+      expect(treeOf(m.outside)).toEqual([]);
+    });
+
+    it.skipIf(linkRefusal !== null)(`(relance 3, dépôt) lien posé au premier accès du fichier par chemin, contenu absent du magasin : la cible n’est ni lue ni rangée${IGNORE}`, async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      dropFromStore(m, SHA);
+      const secret = Buffer.from('SECRET HORS RACINE');
+      const target = join(m.outside, 'secret.txt');
+      const { before } = secretFile(target, secret);
+      let swapped = false;
+      spyFs(['openSync'], (_n, args) => {
+        if (!swapped && String(args[0]) === file) {
+          swapped = true;
+          realUnlink(file);
+          symlinkSync(target, file);
+        }
+      });
+      await sync(m.b);
+      stopSpies();
+      expect(swapped).toBe(true);
+      expect(storeOf(m)).not.toContain(createHash('sha256').update(secret).digest('hex'));
+      expect(statSync(target).atimeMs).toBe(before.atimeMs);
+      expect(lstatSync(file).isSymbolicLink()).toBe(true);
+    });
+
+    it('(relance 3, dépôt) reprise de l’existant : le contenu du fichier est rangé au magasin depuis un temporaire privé, puis le temporaire est retiré', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      dropFromStore(m, SHA);
+      const staged: string[] = [];
+      const store = join(m.dirB, 'files', '.contents');
+      // Le magasin ne relit jamais le chemin partagé : ce qu'il range est un temporaire du dossier privé du magasin.
+      spyFs(['openSync'], (_n, args) => {
+        if (String(args[0]).startsWith(join(store, '.pos-tmp-recv-'))) staged.push(String(args[0]));
+      });
+      await sync(m.b);
+      stopSpies();
+      expect(storeOf(m)).toContain(SHA);
+      expect(staged.length).toBeGreaterThan(0);
+      expect(storeOf(m).filter((n) => n.startsWith('.pos-tmp-'))).toEqual([]);
+      expect(readFileSync(file)).toEqual(BYTES);
+    });
+
+    it('(relance 3) version vérifiée remplacée par un autre fichier ordinaire de même taille et de même date de modification : relue, signalée comme d’un autre contenu', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      utimesSync(file, STAMP, STAMP);
+      await sync(m.b);
+      await sync(m.b);
+      realUnlink(file);
+      writeFileSync(file, Buffer.alloc(BYTES.length, 0x5a));
+      chmodSync(file, 0o444);
+      utimesSync(file, STAMP, STAMP);
+      const out = await sync(m.b);
+      expect(out[0]!.message).toMatch(/d’un autre contenu/);
+      expect(readFileSync(file)).toEqual(Buffer.alloc(BYTES.length, 0x5a));
+    });
+
+    it('(relance 3) version vérifiée remplacée par un lien physique vers un fichier hors de la racine (même taille, même date) : jamais prise pour la version, cible jamais mise en lecture seule', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      utimesSync(file, STAMP, STAMP);
+      await sync(m.b);
+      await sync(m.b);
+      const target = join(m.outside, 'autre.txt');
+      writeFileSync(target, Buffer.alloc(BYTES.length, 0x5a));
+      chmodSync(target, 0o644);
+      utimesSync(target, STAMP, STAMP);
+      realUnlink(file);
+      linkSync(target, file);
+      const out = await sync(m.b);
+      expect(out[0]!.message).toMatch(/d’un autre contenu/);
+      expect(statSync(target).mode & 0o777).toBe(0o644);
+    });
+
+    it('(relance 3) version déjà vérifiée et en lecture seule : un cycle ne l’ouvre pas, ne la relit pas et ne touche pas à ses droits', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      await sync(m.b);
+      await sync(m.b);
+      const calls = spyFs(['openSync', 'createReadStream', 'fchmodSync', 'chmodSync']);
+      await sync(m.b);
+      stopSpies();
+      expect(calls.filter((c) => c.fn === 'openSync' && c.path === file)).toEqual([]);
+      expect(calls.filter((c) => c.fn === 'createReadStream' && c.path === '')).toEqual([]);
+      expect(calls.filter((c) => c.fn === 'fchmodSync' || (c.fn === 'chmodSync' && c.path === file))).toEqual([]);
+    });
+
+    it('(relance 3) ouverture refusée pour une autre raison qu’un lien (verrou de partage, EBUSY) : rien n’est signalé, vérifiée au cycle suivant', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      // Version restée inscriptible : elle est ouverte à ce cycle (la vérification mémorisée d'un fichier en lecture seule ne l'ouvre pas).
+      chmodSync(file, 0o644);
+      let refused = 0;
+      spyFs(['openSync'], (_n, args) => {
+        if (String(args[0]) === file) {
+          refused += 1;
+          throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${file}'`), { code: 'EBUSY' });
+        }
+      });
+      const busy = await sync(m.b);
+      stopSpies();
+      expect(refused).toBeGreaterThan(0);
+      expect(busy[0]!.message ?? '').not.toMatch(/d’un autre contenu/);
+      expect(ADMITS_WRITE(file)).toBe(true);
+      const next = await sync(m.b);
+      expect(next[0]!.message ?? '').not.toMatch(/d’un autre contenu/);
+      expect(ADMITS_WRITE(file)).toBe(false);
+    });
+
+    it('(relance 3) remise de la lecture seule échouée à la pose sur la version elle-même : version posée inscriptible, en lecture seule au cycle suivant', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      let versionIno: bigint | null = null;
+      let armed = true;
+      let refused = 0;
+      spyFs(['unlinkSync', 'fchmodSync'], (name, args) => {
+        // libuv sous Windows retire la lecture seule de l'inode commun (relevé ici : celui de la version) ; seule la remise sur cet inode échoue.
+        if (name === 'unlinkSync' && String(args[0]).endsWith('.project-os-tmp') && String(args[0]).includes('v1-note')) {
+          versionIno = lstatSync(String(args[0]), { bigint: true }).ino;
+          realChmod(String(args[0]), 0o644);
+        }
+        if (name === 'fchmodSync' && armed && versionIno !== null && fstatSync(args[0] as number, { bigint: true }).ino === versionIno) {
+          refused += 1;
+          throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+        }
+      });
+      await sync(m.b);
+      expect(refused).toBeGreaterThan(0);
+      expect(readFileSync(file)).toEqual(BYTES);
+      expect(ADMITS_WRITE(file)).toBe(true);
+      // Refus encore là au cycle suivant : la version reste posée, inscriptible, ni signalée ni cause de l'abandon des lignes suivantes du même appel.
+      const db = m.b.requireSession().db;
+      const pid = db.all<{ project_id: string }>('SELECT project_id FROM probe_doc_files')[0]!.project_id;
+      const file2 = join(dirname(file), 'v2-note.txt');
+      db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', pid, rel.replace('v1-note', 'v2-note'), SHA, BYTES.length);
+      const again = await sync(m.b);
+      expect(again[0]!.message ?? '').not.toMatch(/d’un autre contenu/);
+      expect(ADMITS_WRITE(file)).toBe(true);
+      expect(readFileSync(file2)).toEqual(BYTES);
+      armed = false;
+      await sync(m.b);
+      stopSpies();
+      expect(ADMITS_WRITE(file)).toBe(false);
+    });
+
+    it('(relance 3) volume qui refuse chmod (par chemin) et fchmod (sur la version) : la version est posée (inscriptible), vérifiée, puis en lecture seule une fois le refus levé', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      let armed = true;
+      let versionIno: bigint | null = null;
+      // Le magasin range ses propres contenus par `fchmod` : seule la remise sur la version (inode relevé au retrait de son temporaire) est refusée par descripteur.
+      spyFs(['unlinkSync', 'chmodSync', 'fchmodSync'], (name, args) => {
+        if (name === 'unlinkSync' && String(args[0]).endsWith('.project-os-tmp') && String(args[0]).includes('v1-note')) versionIno = lstatSync(String(args[0]), { bigint: true }).ino;
+        if (!armed) return;
+        if (name === 'chmodSync' || (name === 'fchmodSync' && versionIno !== null && fstatSync(args[0] as number, { bigint: true }).ino === versionIno)) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+      });
+      await sync(m.b);
+      expect(readFileSync(file)).toEqual(BYTES);
+      expect(ADMITS_WRITE(file)).toBe(true);
+      armed = false;
+      await sync(m.b);
+      stopSpies();
+      expect(readFileSync(file)).toEqual(BYTES);
+      expect(ADMITS_WRITE(file)).toBe(false);
+    });
   });
 
   it.skipIf(dirLinkRefusal !== null)(`(relance 1) « Dossier des documents » réglé qui est lui-même un lien vers un vrai dossier : posé, jamais un faux refus${IGNORE_DIR}`, async () => {
