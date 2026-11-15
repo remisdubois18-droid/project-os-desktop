@@ -3,15 +3,17 @@
  * des parties. Commun à tous les adaptateurs du module Documents (lot FMT-1 : généralisé depuis l'adaptateur DOCX, sans
  * second moteur ZIP — CH-07). Chaque adaptateur fournit son libellé d'erreur et ses parties obligatoires.
  */
-import { randomUUID } from 'node:crypto';
-import { readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
 import { depthError, sizeError } from '../../../core/documents/active-content';
 import { attr, depthExceeds, depthMessage, elements, parseXml, rawElementsExceed, rawNodeCount, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
-import { writeFileAtomic } from '../../util/files';
+import { readBoundedFile } from '../../util/bounded-file';
+import { removeTreeSync, writeFileAtomic } from '../../util/files';
 import { ZipReader, ZipWriter } from '../../util/zip';
 import { plural } from '../../../core/domain/text';
 
@@ -455,31 +457,73 @@ export function anonymizedCopy(
   // D229-COPIES-SANS-LIEN ; même règle que la décision D-226 point 8, option a) : un lien posé à la place de `out`, même
   // sans cible, ou un fichier déjà présent n'est jamais suivi ni remplacé (refus `CONFLICT`, fichier visé intact). La
   // branche « métadonnées retirées » passe par l'écriture `write` de l'adaptateur (atomique : son renommage remplacerait
-  // un lien posé entre-temps) : son résultat est écrit dans un temporaire voisin à nom unique, relu, puis déposé dans
-  // `out` en création exclusive ; le temporaire est toujours retiré.
-  const bytes = removed.length === 0 ? readFileSync(source) : writtenBytes(out, cleaned, write);
+  // un lien posé entre-temps) : son résultat est produit dans un **dossier privé neuf** du système (nom court : la
+  // longueur du nom de `out` n'y compte pas, relance 1), relu sans suivre de lien, puis déposé dans `out` en création
+  // exclusive ; le dossier est retiré dans tous les cas.
+  const metadataRemoved = removed.length > 0;
+  const bytes = metadataRemoved ? writtenBytes(cleaned, write) : readFileSync(source);
+  let fd: number;
   try {
-    writeFileSync(out, bytes, { flag: 'wx' });
+    fd = openSync(out, 'wx');
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'EEXIST') {
       throw new PosError('CONFLICT', 'Un fichier ou un lien existe déjà à l’emplacement de la copie : rien n’a été remplacé ni suivi.', { target: out });
     }
-    throw e;
+    throw metadataRemoved ? writeFailure(e) : e;
+  }
+  try {
+    writeFileSync(fd, bytes);
+  } catch (e) {
+    // `out` vient d'être créé ici, en création exclusive : une copie partielle n'est jamais laissée.
+    try {
+      closeSync(fd);
+    } catch {
+      /* l'échec de l'écriture prime */
+    }
+    fd = -1;
+    try {
+      unlinkSync(out);
+    } catch {
+      /* rien de plus à faire : l'échec de l'écriture prime */
+    }
+    throw metadataRemoved ? writeFailure(e) : e;
+  } finally {
+    if (fd >= 0) closeSync(fd);
   }
   return [...new Set(removed)];
 }
 
-/** Octets qu'écrit `write` pour `entries`, via un temporaire voisin de `out` à nom unique, toujours retiré. */
-function writtenBytes(out: string, entries: Entry[], write: (out: string, entries: Entry[]) => void): Buffer {
-  const temp = `${out}.${randomUUID()}.anon-tmp`;
+/** Échec d'écriture de la copie rendu comme avant par `writeFileAtomic` (texte de l'adaptateur absent ici : écriture finale). */
+function writeFailure(e: unknown): PosError {
+  return new PosError('INTERNAL', 'Le fichier n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });
+}
+
+/**
+ * Octets qu'écrit `write` pour `entries`, produits dans un dossier privé neuf (`mkdtemp`, droits du propriétaire seul) du
+ * système et jamais à côté de `out` : nom court (`c`), donc aucune contrainte de longueur de nom de `out` (relance 1 :
+ * le temporaire voisin allongeait le nom de 61 octets et refusait en ENAMETOOLONG un modèle au nom long non latin) ;
+ * personne d'autre ne peut y poser un lien. Relu **sans suivre de lien** (D-226 point 8, option a) : un lien posé à la
+ * place du résultat est refusé (`CONFLICT`), jamais lu. Dossier retiré dans tous les cas (`removeTreeSync`, sans `rmSync`) ;
+ * un retrait impossible n'efface ni le résultat ni l'erreur d'origine : tracé sur la sortie d'erreur du poste.
+ */
+function writtenBytes(entries: Entry[], write: (out: string, entries: Entry[]) => void): Buffer {
+  const directory = mkdtempSync(join(tmpdir(), 'project-os-anon-'));
+  const temp = join(directory, 'c');
   try {
     write(temp, entries);
-    return readFileSync(temp);
+    try {
+      return readBoundedFile(temp, Number.MAX_SAFE_INTEGER, 'La copie intermédiaire', { noFollow: true });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ELOOP') {
+        throw new PosError('CONFLICT', 'Le résultat intermédiaire a été remplacé par un lien : rien n’a été copié.', { target: temp });
+      }
+      throw e;
+    }
   } finally {
     try {
-      unlinkSync(temp);
-    } catch {
-      // Jamais créé (écriture refusée) : rien à retirer.
+      removeTreeSync(directory);
+    } catch (e) {
+      console.error(`[documents] dossier temporaire de la copie anonymisée non retiré (${directory})`, e);
     }
   }
 }
