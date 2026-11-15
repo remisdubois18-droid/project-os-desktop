@@ -68,6 +68,7 @@ import { copyExportFile, prepareExportTarget } from '../../util/export-target';
 import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
+import { samePlace } from '../../util/place';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { ADAPTERS, adapterFor, adapterOf } from './adapters';
@@ -688,7 +689,8 @@ function folderLinkRefusal(link: string, documentDir: string, opening = false): 
 /**
  * Dossier `dir` sous `root` à sa place (D229-COPIES-SANS-LIEN (5), règle d'`atItsPlace` de `projectfile/shared.ts`) : sous
  * Windows, une jonction vers un chemin de volume (`\\?\Volume{…}\…`) n'est pas vue comme un lien par `lstat` de Node. Son
- * chemin réel doit être celui de `root` suivi du chemin relatif ; à la casse près sous Windows et macOS. Chemin réel qui ne
+ * chemin réel doit être celui de `root` suivi du chemin relatif ; à la casse près sous Windows, à la casse et à la forme
+ * Unicode près sous macOS (`samePlace`, D-231). Chemin réel qui ne
  * se relève pas : à sa place (jamais un faux refus).
  */
 function atItsPlace(root: string, dir: string): boolean {
@@ -700,9 +702,7 @@ function atItsPlace(root: string, dir: string): boolean {
   } catch {
     return true;
   }
-  if (actual === expected) return true;
-  const platform = COPY_PLACE.platform ?? process.platform;
-  return (platform === 'win32' || platform === 'darwin') && actual.toLowerCase() === expected.toLowerCase();
+  return samePlace(actual, expected, COPY_PLACE.platform ?? process.platform);
 }
 
 /** Retire un fichier sans erreur ; un lien (même sans cible) est retiré lui-même, jamais rendu inscriptible (D229-COPIES-SANS-LIEN (1)). */

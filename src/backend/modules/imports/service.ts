@@ -66,6 +66,7 @@ import {
   externalMatchNote,
 } from '../../../core/imports';
 import { removeTreeSync, writeFileAtomic } from '../../util/files';
+import { samePlace } from '../../util/place';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
@@ -1718,8 +1719,8 @@ export const IMPORT_PLACE: { realpath?: (path: string) => string; platform?: Nod
 /**
  * `path` est-il à sa place ? Même volume que son dossier parent (revue des corrections d'ORCH, I1-a : un point de montage
  * sous Linux ou macOS, ou une jonction vers un volume sans lettre de lecteur sous Windows, dont le chemin réel ne se relève
- * pas, change de volume), et chemin réel égal à celui du dossier parent suivi de son nom (à la casse près sous Windows et
- * macOS). Volume ou chemin réel qui ne se relève pas : à sa place (retrait comme avant).
+ * pas, change de volume), et chemin réel égal à celui du dossier parent suivi de son nom (à la casse près sous Windows, à la
+ * casse et à la forme Unicode près sous macOS : `samePlace`, D-231). Volume ou chemin réel qui ne se relève pas : à sa place (retrait comme avant).
  */
 function atItsPlace(path: string): boolean {
   const deviceOf = IMPORT_PLACE.deviceOf ?? ((p: string) => lstatSync(p).dev);
@@ -1737,9 +1738,7 @@ function atItsPlace(path: string): boolean {
   } catch {
     return true;
   }
-  if (actual === expected) return true;
-  const platform = IMPORT_PLACE.platform ?? process.platform;
-  return (platform === 'win32' || platform === 'darwin') && actual.toLowerCase() === expected.toLowerCase();
+  return samePlace(actual, expected, IMPORT_PLACE.platform ?? process.platform);
 }
 
 function removeQuietly(path: string): void {

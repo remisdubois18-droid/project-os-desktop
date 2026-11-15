@@ -433,6 +433,27 @@ describe.each(PLATFORMS)('(3) (4) (5) dossiers du document remplacés par un lie
     expect((await app.call('documents.pathToOpen', { documentId: doc.item.id })).path).toBe(doc.workingPath);
   });
 
+  it('(5) macOS : chemin réel rendu par le disque en forme décomposée (NFD, volume HFS+) : à sa place, jamais un faux refus ; ailleurs, la forme compte (D-231)', async () => {
+    const doc = await importDocx('Compte rendu');
+    const docDir = dirname(doc.workingPath!);
+    // Nom de volume accentué : la forme composée (NFC) est celle des chemins de l'application, la forme décomposée celle
+    // que HFS+ rend pour le dossier du document.
+    const disk = '/Volumes/\u00c9quipe-Donn\u00e9es';
+    COPY_PLACE.realpath = (path) => (path === docDir ? (disk + path).normalize('NFD') : disk + path);
+    const relire = async (n: number) => {
+      writeDocx(doc.workingPath!, p(`Modification NFD ${n}`));
+      return app.call('documents.syncExternal', { documentId: doc.item.id });
+    };
+    COPY_PLACE.platform = 'darwin';
+    expect(await relire(1)).toHaveLength(1);
+    expect((await app.call('documents.pathToOpen', { documentId: doc.item.id })).path).toBe(doc.workingPath);
+    // Sous Linux et Windows, une autre forme est un autre nom : refusé.
+    for (const platform of ['linux', 'win32'] as const) {
+      COPY_PLACE.platform = platform;
+      expect(await rejection(relire(platform === 'linux' ? 2 : 3))).toMatchObject({ code: 'CONFLICT', message: LINK_REFUSAL });
+    }
+  });
+
   // Windows réel seulement (seconde recette ciblée) : vraie jonction vers le chemin de volume du dossier visé
   // (« \\?\Volume{…}\… », que Node ne voit pas comme un lien). Sans chemin de volume ou sans jonction possible sur ce poste :
   // ignoré avec son motif, jamais réussi à vide. Modèle : dernier essai de `tests/unit/d229-dossier-reserve.test.ts`.
