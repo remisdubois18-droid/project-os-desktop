@@ -132,7 +132,10 @@ test('import d’un dossier : bouton absent sans droit, refus sans création, co
   await api(page, 'methods.importDefinition', { definition: documentsSimpleMethod() });
   const projects = [] as { id: string }[];
   for (const name of ['Alpha', 'Beta', 'Gamma']) projects.push(await api<{ id: string }>(page, 'projects.create', { name, methodKey: 'exemple.simple_documents' }));
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount.id;
+  // Compte du propriétaire : son nom est celui de l'utilisateur du système (root dans le conteneur, runneradmin sur l'ouvrier
+  // Windows de la recette, run 43733136882) : lu, jamais écrit en dur (D-231).
+  const ownerAccount = (await api<{ currentAccount: { id: string; name: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  const owner = ownerAccount.id;
   await sansCodeSurCePoste(page);
   const bruno = await api<{ id: string }>(page, 'access.createAccount', { name: 'Bruno' });
   const contributeur = await api<{ id: string }>(page, 'access.createRole', { name: 'Contributeur', fromPreset: 'contributeur' });
@@ -170,7 +173,7 @@ test('import d’un dossier : bouton absent sans droit, refus sans création, co
   await selectAccount(bruno.id, 'Bruno');
   await openImports('Alpha');
   await expect(page.getByRole('button', { name: 'Importer des documents…' })).toHaveCount(0);
-  await selectAccount(owner, 'root');
+  await selectAccount(owner, ownerAccount.name);
   await openImports('Alpha');
   await expect(page.getByRole('button', { name: 'Importer des documents…' })).toBeVisible();
   await selectAccount(rita.id, 'Rita');
@@ -260,7 +263,10 @@ test('import d’un dossier, écran quitté pendant l’import : boucle arrêté
   await api(page, 'methods.importDefinition', { definition: documentsSimpleMethod() });
   const projects = [] as { id: string }[];
   for (const name of ['Delta', 'Epsilon']) projects.push(await api<{ id: string }>(page, 'projects.create', { name, methodKey: 'exemple.simple_documents' }));
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount.id;
+  // Compte du propriétaire : son nom est celui de l'utilisateur du système (root dans le conteneur, runneradmin sur l'ouvrier
+  // Windows de la recette, run 43733136882) : lu, jamais écrit en dur (D-231).
+  const ownerAccount = (await api<{ currentAccount: { id: string; name: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  const owner = ownerAccount.id;
   await sansCodeSurCePoste(page);
   const rita = await api<{ id: string }>(page, 'access.createAccount', { name: 'Rita' });
   const ritaRole = await api<{ id: string }>(page, 'access.createRole', { name: 'Rôle de Rita', permissions: [readAll, write('documents'), write('imports')] });
@@ -336,7 +342,7 @@ test('import d’un dossier, écran quitté pendant l’import : boucle arrêté
   await expect(page.getByTestId('current-account')).toContainText('Rita');
   await expect.poll(() => documentsOf(projects[1]!.id, rita.id), { timeout: 15_000 }).toEqual({ refs: ['DOC-1'], batches: 0 });
   // Rappel à la réouverture, au compte du clic.
-  await selectAccount(owner, 'root');
+  await selectAccount(owner, ownerAccount.name);
   await openImports('Epsilon');
   await openFolderScreen();
   const reminder = page.getByTestId('imports-docs-unrecorded');
@@ -353,7 +359,7 @@ test('import d’un dossier, écran quitté pendant l’import : boucle arrêté
   await expect(page.getByTestId('imports-docs-unrecorded')).toHaveCount(0);
   await leave();
   // Toujours là pour le compte du clic, jusqu'à « J'ai pris note ».
-  await selectAccount(owner, 'root');
+  await selectAccount(owner, ownerAccount.name);
   await openImports('Epsilon');
   await openFolderScreen();
   await page.getByTestId('imports-docs-unrecorded').getByRole('button', { name: 'J’ai pris note' }).click();

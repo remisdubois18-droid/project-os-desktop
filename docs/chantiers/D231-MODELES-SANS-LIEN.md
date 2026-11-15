@@ -7,8 +7,16 @@
 - **Frontière avec `D231-PAQUET-WX`** (revue des chevauchements du 2026-11-15) : cette tranche garde l'appel d'`anonymizedCopy`, le choix et le retrait du temporaire `.anon` dans `storeTemplateFile` ; elle ne réécrit pas l'écriture exclusive de `out` (à `D231-PAQUET-WX`) et rejoue ses essais après l'intégration de celle-ci.
 - **Fonctions appelées, jamais modifiées** : `atItsPlace`, `COPY_PLACE`, `copyLink`, `removeQuietly` (`D229-COPIES-SANS-LIEN`, close), `samePlace` (`src/backend/util/place.ts`).
 - **Partage accepté** avec la branche en pause `claude/chantier-sd-documents` (zone `documents/**`) : ses blocs de `service.ts` sont des fonctions des documents, aucune des modèles (revue des chevauchements) ; annonce P-6 dans sa fiche.
+- **UC-23 et UC-24** : les fonctions restent à leurs titulaires (FORMATS, clos, puis COORD) ; cette tranche ne fait que durcir l'écriture des fichiers (constat `UC_PARTAGE` du contrôle, tranché par écrit, précision (d)).
+- **Ordre d'intégration** : `D231-PAQUET-WX` avant `D231-MODELES-SANS-LIEN`, dont les essais sont rejoués après (précision (e)).
+- **Relance 1 (moment B, 2026-11-15, après la revue adverse)** :
+  - **le point fait foi** (règle de D229-COPIES-SANS-LIEN, revue B1-a) : `publishTemplateVersion` et `discardTemplateDraft` rejoués sur un poste qui les reçoit ne sont **jamais refusés** ; la base est mise à jour ; rien n'est lu, protégé ni retiré à travers un lien ; l'historique le dit ; le refus ne vaut que pour le geste local ;
+  - `discardTemplateDraft` : même marche des dossiers avant `removeQuietly` (fichier hors de l'espace jamais déprotégé ni supprimé) ;
+  - `storeTemplateFile` : relecture du temporaire `.anon` sans suivre de lien (descripteur ouvert sans suivi, type contrôlé) ;
+  - essais : `it.skipIf` là où un lien ne peut pas être créé, attentes de mode portables sous Windows, cas d'un dossier du chemin lié pour la publication.
+- **Fonctions ajoutées** : `discardTemplateDraft`, la relecture de `.anon` dans `storeTemplateFile`.
 
 ## Fichiers attribués
 
-- `src/backend/modules/documents/service.ts` (seulement les fonctions des modèles : `storeTemplateFile`, `addFromLibrary`, import d'une version de modèle, `publishTemplateVersion`, chemins `files/documents/modeles/…`)
+- `src/backend/modules/documents/service.ts` (seulement les fonctions des modèles : `storeTemplateFile`, `addFromLibrary`, import d'une version de modèle, `publishTemplateVersion`, `discardTemplateDraft`, chemins `files/documents/modeles/…`)
 - `tests/integration/d231-modeles-sans-lien.test.ts`
