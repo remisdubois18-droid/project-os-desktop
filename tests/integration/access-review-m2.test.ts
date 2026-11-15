@@ -10,11 +10,12 @@ import { createServer } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { FileSecretStore, type SecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { ZipReader } from '../../src/backend/util/zip';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
@@ -197,7 +198,19 @@ describe('revue M2 K — point de synchronisation', () => {
     // Sauvegarde chiffrée (SEC-01) : le contenu ZIP en clair est reconstitué en mémoire pour le scan.
     const clearZip = join(env.root, 'sauvegarde-claire.zip');
     writeFileSync(clearZip, (await decryptPayload(join(out, 'espace.posbackup'), { password: 'mot-de-passe-de-test' })).plain);
-    execFileSync('unzip', ['-q', '-o', clearZip, '-d', unz]);
+    if (process.platform === 'win32') {
+      // Windows : `unzip` n'est pas fourni (Git pour Windows ne l'embarque pas) ; même extraction par le lecteur ZIP du produit.
+      const reader = ZipReader.open(clearZip);
+      try {
+        for (const entry of reader.entries) {
+          if (entry.name.endsWith('/')) { mkdirSync(join(unz, entry.name), { recursive: true }); continue; }
+          mkdirSync(dirname(join(unz, entry.name)), { recursive: true });
+          writeFileSync(join(unz, entry.name), reader.read(entry));
+        }
+      } finally { reader.close(); }
+    } else {
+      execFileSync('unzip', ['-q', '-o', clearZip, '-d', unz]);
+    }
     const history = JSON.stringify(await app.call('history.list', { limit: 1000 }));
     app.currentSession!.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     // Le coffre garde la forme liée (`bindSecret`) chiffrée puis en base64 : décodée ici pour prouver que l'essai détecte le jeton là où il est.
