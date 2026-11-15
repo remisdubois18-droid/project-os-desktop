@@ -3,7 +3,8 @@
  * des parties. Commun à tous les adaptateurs du module Documents (lot FMT-1 : généralisé depuis l'adaptateur DOCX, sans
  * second moteur ZIP — CH-07). Chaque adaptateur fournit son libellé d'erreur et ses parties obligatoires.
  */
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
@@ -449,9 +450,38 @@ export function anonymizedCopy(
   // - vérifié sous Linux (exécuté, `documents-readonly-real.test.ts`) : le mode 0o444 d'une version publiée était repris ;
   // - hypothèse forte, non exécutée sous Windows : `CopyFileW` copie l'attribut lecture seule (documentation Win32), que
   //   le `rmSync` du processus principal (Node d'Electron, lié à libc++) refuse de retirer (lu dans leurs sources).
-  if (removed.length === 0) writeFileSync(out, readFileSync(source));
-  else write(out, cleaned);
+  //
+  // `out` est créé en **création exclusive** (`'wx'`) dans les deux branches (D231-PAQUET-WX, constat m6 de la revue de
+  // D229-COPIES-SANS-LIEN ; même règle que la décision D-226 point 8, option a) : un lien posé à la place de `out`, même
+  // sans cible, ou un fichier déjà présent n'est jamais suivi ni remplacé (refus `CONFLICT`, fichier visé intact). La
+  // branche « métadonnées retirées » passe par l'écriture `write` de l'adaptateur (atomique : son renommage remplacerait
+  // un lien posé entre-temps) : son résultat est écrit dans un temporaire voisin à nom unique, relu, puis déposé dans
+  // `out` en création exclusive ; le temporaire est toujours retiré.
+  const bytes = removed.length === 0 ? readFileSync(source) : writtenBytes(out, cleaned, write);
+  try {
+    writeFileSync(out, bytes, { flag: 'wx' });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new PosError('CONFLICT', 'Un fichier ou un lien existe déjà à l’emplacement de la copie : rien n’a été remplacé ni suivi.', { target: out });
+    }
+    throw e;
+  }
   return [...new Set(removed)];
+}
+
+/** Octets qu'écrit `write` pour `entries`, via un temporaire voisin de `out` à nom unique, toujours retiré. */
+function writtenBytes(out: string, entries: Entry[], write: (out: string, entries: Entry[]) => void): Buffer {
+  const temp = `${out}.${randomUUID()}.anon-tmp`;
+  try {
+    write(temp, entries);
+    return readFileSync(temp);
+  } finally {
+    try {
+      unlinkSync(temp);
+    } catch {
+      // Jamais créé (écriture refusée) : rien à retirer.
+    }
+  }
 }
 
 /**
