@@ -69,11 +69,17 @@ test('choisir trois cartes de deux colonnes, les déplacer, « Annuler » les re
   await expect.poll(() => colRefs(page, doing)).toEqual(['C-4']);
   const before = await api<{ ref: string; state: string | null; rev: number }[]>(page, 'items.list', { projectId });
   const heightBefore = (await card(page, 'C-1').boundingBox())!.height;
+  const widths = () => page.locator('.view.kanban').evaluate((el) => ({ scroll: (el as unknown as { scrollWidth: number }).scrollWidth, client: (el as unknown as { clientWidth: number }).clientWidth }));
+  const widthBefore = await widths();
 
   await enter(page);
-  // Hors du mode comme dans le mode, la carte garde sa hauteur et le tableau ne déborde pas.
+  // Hors du mode comme dans le mode, la carte garde sa hauteur et le mode n'élargit pas le tableau : pas plus large qu'avant, et
+  // aucun débordement s'il n'y en avait pas (fenêtre d'essai de 1280×813). Dans une fenêtre étroite (1008×663 sous Windows), trois
+  // colonnes d'au moins 200 px et la tuile d'ajout débordent déjà avant le mode : ce débordement n'est pas le fait du mode.
   expect((await card(page, 'C-1').boundingBox())!.height).toBe(heightBefore);
-  expect(await page.locator('.view.kanban').evaluate((el) => (el as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth <= (el as unknown as { clientWidth: number }).clientWidth + 1)).toBe(true);
+  const widthIn = await widths();
+  expect(widthIn.scroll).toBeLessThanOrEqual(widthBefore.scroll + 1);
+  expect(widthIn.scroll <= widthIn.client + 1).toBe(widthBefore.scroll <= widthBefore.client + 1);
   await expect(count(page)).toHaveText('Aucune carte choisie');
   await expect(page.getByTestId('kanban-select-move')).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByTestId('kanban-select-why')).toHaveText('Choisissez au moins une carte.');

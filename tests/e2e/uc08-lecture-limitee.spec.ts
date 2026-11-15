@@ -16,7 +16,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -56,6 +56,7 @@ test('lecture limitée sur le poste détenteur : message au lieu d’un chargeme
     await api(page, 'items.create', { projectId: alpha.id, typeKey: 'decision', title: 'Décision secrète' });
     const copil = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: alpha.id, typeKey: 'reunion', title: 'Copil', date: '2099-01-15' });
     const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+    await sansCodeSurCePoste(page);
     const member = async (name: string, permissions: unknown[] | null) => {
       await api(page, 'access.selectAccount', { accountId: owner.id });
       const acc = await api<{ id: string }>(page, 'access.createAccount', { name });

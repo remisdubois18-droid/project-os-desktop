@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -42,6 +42,7 @@ test('« Mon travail » : ce qui me concerne d’abord, puis « Tous mes projets
   await api(page, 'items.create', { projectId: travaux.id, typeKey: 'action', title: 'Relancer le fournisseur', fields: { responsable: 'Bruno', echeance: '2000-01-10' } });
   await api(page, 'items.create', { projectId: travaux.id, typeKey: 'action', title: 'Chiffrer la reprise', fields: { responsable: 'Carla', echeance: '2000-01-10' } });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const bruno = await api<{ id: string }>(page, 'access.createAccount', { name: 'Bruno' });
   await api(page, 'access.createAccount', { name: 'Carla' });
   const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Contributeur de Travaux', fromPreset: 'contributeur' });

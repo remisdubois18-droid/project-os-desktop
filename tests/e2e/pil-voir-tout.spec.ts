@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 
 async function call(page: Page, method: string, params?: unknown): Promise<{ ok: boolean; data?: unknown; error?: { code: string; message: string } }> {
   return page.evaluate(
@@ -39,6 +39,7 @@ test('pilote qui ne voit pas tout le projet : boutons absents avec une note, app
   await api(page, 'items.create', { projectId: voirie.id, typeKey: 'action', title: 'Commander', fields: { responsable: 'Lou' } });
   const hidden = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: voirie.id, typeKey: 'decision', title: 'Choisir le prestataire' });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const scope = { kind: 'project', projectId: voirie.id };
   const grant = (method: string, sc: unknown = scope) => ({ grant: { kind: 'capability', method }, scope: sc });
   const role = await api<{ id: string }>(page, 'access.createRole', {

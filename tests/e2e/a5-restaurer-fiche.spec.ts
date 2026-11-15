@@ -12,7 +12,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -152,6 +152,7 @@ test('équipe : un Observateur n’a pas le bouton et aucun refus n’est inscri
   const item = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action supprimée' });
   await api(page, 'items.delete', { id: item.id, rev: item.rev });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const accounts: Record<string, string> = {};
   for (const [key, name] of [['observateur', 'Olivia'], ['contributeur', 'Chloé']] as const) {
     const acc = await api<{ id: string }>(page, 'access.createAccount', { name });

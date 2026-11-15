@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -235,6 +235,7 @@ test('équipe : un compte limité à la lecture n’a pas le bouton « Créer ma
   await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
 
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const lecture = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture seule', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
   await api(page, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'workspace' } });

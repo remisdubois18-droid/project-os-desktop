@@ -13,7 +13,7 @@
  * qui ne connaît pas la méthode reçoit l'opération : arrêt, saut ou divergence ?
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -392,6 +392,10 @@ describe('sonde 4 (retournée par DOC-1a) — receive honore le Dossier des docu
     expect(existsSync(localB)).toBe(false);
 
     // Cas 3 : un autre contenu au même emplacement du Dossier. Jamais écrasé ; toujours aucune copie locale.
+    // Le fichier posé par la réception est en lecture seule (contrat) ; la personne lève la protection avant de le
+    // remplacer. Sous Windows, 0o444 est l'attribut READONLY, qui s'impose aussi à l'administrateur (root l'ignore sous Linux).
+    expect(statSync(sharedB).mode & 0o222).toBe(0);
+    chmodSync(sharedB, 0o644);
     writeFileSync(sharedB, Buffer.from('AUTRE CONTENU'));
     await sync(a, b);
     await sync(a, b);

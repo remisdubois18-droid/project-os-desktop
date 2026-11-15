@@ -235,6 +235,15 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
   await app.close();
 });
 
+/**
+ * « Voir » d'un document Word généré : page lisible avec LibreOffice réel ; sans lui (poste Windows de la recette hébergée,
+ * D-226), l'aide de B1 — même convention que l'étape « Voir » plus haut ; l'essai « sans LibreOffice » en vérifie le détail.
+ */
+async function voirWordGenere(page: Page): Promise<void> {
+  if (hasSoffice()) await expect(viewer(page).locator('[data-viewer-number]')).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
+  else await expect(viewer(page)).toContainText('LibreOffice', { timeout: 30_000 });
+}
+
 const closeViewer = async (page: Page) => viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
 const voirV1 = (page: Page) => page.getByRole('button', { name: 'Voir la version 1 dans l’application' });
 
@@ -271,7 +280,7 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await expect(gen).toBeHidden();
   await expect(page.locator('.documents-row')).toHaveCount(2);
   await voirV1(page).click();
-  await expect(viewer(page).locator('[data-viewer-number]')).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
+  await voirWordGenere(page);
   await shot(page, 'a2-08-parcours-complet');
   await app.close();
 
@@ -282,7 +291,7 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await expect(page.locator('.documents-row')).toHaveCount(2);
   await row(page, 'Suivi').click();
   await voirV1(page).click();
-  await expect(viewer(page).locator('[data-viewer-number]')).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
+  await voirWordGenere(page);
   await app.close();
 });
 

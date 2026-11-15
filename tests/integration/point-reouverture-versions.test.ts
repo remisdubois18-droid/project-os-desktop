@@ -5,7 +5,7 @@
  * Montage réel (point + serveur HTTP en boucle locale + postes A et B), comme `documents-replication-deux-postes.test.ts`.
  * Statut maximal de la preuve : « intégré (Linux), postes simulés ».
  */
-import { mkdirSync, readFileSync, statSync, truncateSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -203,7 +203,13 @@ describe('DOC-1d — version au-delà de 128 Mio (withoutContent, D-SD-5) : abse
     // Le poste qui a créé le fichier l'a : s'il le perd, rien n'est tu pour autant sur un fichier PRÉSENT altéré.
     const target = join(dirA, ...versionsOf(a, documentId)[0]!.relative_path.split('/'));
     await a.call('workspace.close');
+    // Fichier de version publié en lecture seule (contrat) : protection levée le temps de l'altération, puis remise, seuls
+    // les octets changent. Sous Windows, 0o444 est l'attribut READONLY, qui s'impose aussi à l'administrateur (root l'ignore
+    // sous Linux).
+    expect(statSync(target).mode & 0o222).toBe(0);
+    chmodSync(target, 0o644);
     truncateSync(target, 10);
+    chmodSync(target, 0o444);
     await expect(a.call('workspace.open', { directory: dirA })).rejects.toThrowError(/ne correspond plus à son empreinte/);
   }, 180_000);
 

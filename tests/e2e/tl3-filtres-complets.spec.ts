@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -224,6 +224,7 @@ test('filtre : posé sous un compte, jamais rendu sous un autre (dès le premier
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const lecture = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture des projets et des éléments',

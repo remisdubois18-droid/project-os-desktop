@@ -151,7 +151,11 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   // (conteneur Linux de test), le passage n'est pas fait en silence : l'écran l'explique et propose la dérogation tracée, prise ici
   // pour garder à ce parcours son poste sans coffre (le coffre indisponible est attendu plus bas).
   const passage = page.getByRole('dialog', { name: 'Passer en espace d’équipe' });
-  if (await passage.getByLabel('Code de votre compte').isVisible({ timeout: 5000 }).catch(() => false)) {
+  // D-226 : attendre que la fenêtre ait choisi son chemin (`isVisible` ne patiente pas : la branche « sans coffre » était prise
+  // à tort quand le champ du code n'était pas encore rendu, observé avec un coffre utilisable).
+  const champCode = passage.getByLabel('Code de votre compte');
+  await expect(champCode.or(passage.getByText('Ce poste ne peut pas conserver de code'))).toBeVisible();
+  if (await champCode.isVisible()) {
     await passage.getByLabel('Code de votre compte').fill('code-camille');
     await passage.getByLabel('Confirmer le code').fill('code-camille');
     await passage.getByRole('button', { name: 'Passer en équipe' }).click();

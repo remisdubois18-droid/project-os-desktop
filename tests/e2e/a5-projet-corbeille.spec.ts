@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
-import { isoToday, launch, sandbox, shot } from './app';
+import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -209,6 +209,7 @@ test('équipe : Observateur et Contributeur n’ont ni la section ni la puce ; l
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
   await api(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Une action' });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const accounts: Record<string, string> = {};
   for (const [key, name] of [['observateur', 'Olivia'], ['contributeur', 'Chloé'], ['responsable-projet', 'Rémi']] as const) {
     const acc = await api<{ id: string }>(page, 'access.createAccount', { name });

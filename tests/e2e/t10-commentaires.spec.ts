@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -43,6 +43,7 @@ test('commentaires et notes de réunion : lus par qui les lit, absents pour qui 
   await api(page, 'meetings.updateNotes', { meetingId: reunion.meeting.id, generalNotes: 'Décision sur le calendrier de bascule.' });
 
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Cartes sans commentaires',

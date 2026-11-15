@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -42,6 +42,7 @@ test('CORR-COURSE-COMPTE : changements de compte pendant les chargements du tabl
   for (const title of ['Rapport', 'Réunion', 'Bilan']) await api(page, 'items.create', { projectId, typeKey: 'carte', title, fields: {} });
 
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture des projets et des éléments',

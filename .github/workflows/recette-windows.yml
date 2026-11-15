@@ -49,6 +49,7 @@ jobs:
     outputs:
       autorise: ${{ steps.lire.outputs.autorise }}
       etendue: ${{ steps.lire.outputs.etendue }}
+      vitest_files: ${{ steps.lire.outputs.vitest_files }}
     steps:
       - name: Checkout the request only
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -73,10 +74,18 @@ jobs:
           else
             autorise=$(jq -r '.cost_authorized // false' .github/recette-windows.demande.json)
             etendue=$(jq -r '.scope // "tests"' .github/recette-windows.demande.json)
+            # D-226 : liste facultative de fichiers Vitest (recette ciblée) ; absente ou vide = toute la suite, comme avant.
+            vitest_files=$(jq -r '(.vitest_files // []) | map(select(test("^tests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts$"))) | join(" ")' .github/recette-windows.demande.json)
+            demandes=$(jq -r '(.vitest_files // []) | length' .github/recette-windows.demande.json)
+            retenus=$(jq -r '(.vitest_files // []) | map(select(test("^tests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts$"))) | length' .github/recette-windows.demande.json)
+            # Une entrée hors du motif refuse toute la demande (jamais de repli silencieux sur toute la suite, plus coûteuse).
+            if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|integration)/<nom>.test.ts"; autorise=false; fi
           fi
           case "$etendue" in tests|e2e-sources|installateur|tout) ;; *) autorise=false ;; esac
           echo "autorise=$autorise" >> "$GITHUB_OUTPUT"
           echo "etendue=$etendue" >> "$GITHUB_OUTPUT"
+          echo "vitest_files=${vitest_files:-}" >> "$GITHUB_OUTPUT"
+          echo "fichiers Vitest demandés : ${vitest_files:-(toute la suite)}"
           echo "demande: autorise=$autorise etendue=$etendue révision=$REF_SHA"
 
   tests:
@@ -156,9 +165,14 @@ jobs:
         # deux plafonds de 10 min d'un délai majoré + marge pour les essais ajoutés depuis (tests/helpers/echelle-delais.mts).
         timeout-minutes: 110
         shell: pwsh
+        env:
+          VITEST_FILES: ${{ needs.demande.outputs.vitest_files }}
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'vitest-windows.log'
-          cmd /c "node node_modules/vitest/vitest.mjs run 2>&1" | Tee-Object -FilePath $log
+          # D-226 : recette ciblée quand la demande liste des fichiers (motif contrôlé par la tâche « demande »).
+          $files = "$env:VITEST_FILES".Trim()
+          if ($files) { Write-Host "[recette] fichiers Vitest demandés : $files" }
+          cmd /c "node node_modules/vitest/vitest.mjs run $files 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           Write-Host "[recette] vitest exit=$code"
           exit $code
@@ -263,7 +277,8 @@ jobs:
     needs: demande
     if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'e2e-sources' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
-    timeout-minutes: 90
+    # D-226 : 668 parcours sur un seul ouvrier ; 527 joués en 60 minutes au run 43643654092 (plafond atteint).
+    timeout-minutes: 180
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -322,11 +337,13 @@ jobs:
           node scripts/build.mjs
           exit $LASTEXITCODE
       - name: End-to-end journeys on the sources
-        timeout-minutes: 60
+        # D-226 : plafond de l'étape 150 min ; Playwright s'arrête de lui-même à 140 min (--global-timeout) et imprime alors
+        # le sort de chaque parcours et les causes des échecs (au run 43643654092, le plafond de 60 min les avait effacées).
+        timeout-minutes: 150
         shell: pwsh
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'e2e-sources.log'
-          cmd /c "node scripts/run-e2e.mjs 2>&1" | Tee-Object -FilePath $log
+          cmd /c "node scripts/run-e2e.mjs --global-timeout=8400000 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           Write-Host "[recette] e2e exit=$code"
           exit $code
@@ -339,7 +356,7 @@ jobs:
           $esc = [string][char]27
           $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
           Write-Host "=== failed journeys ==="
-          $clean | Where-Object { $_ -match '^\s*(✘|\d+\) )' } | Select-Object -Unique -First 80
+          $clean | Where-Object { $_ -match '^\s*(✘|x\s+\d+ |\d+\) )' } | Select-Object -Unique -First 120
           Write-Host "=== causes ==="
           $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|Expected|Received|Timeout|Locator:)' } | Select-Object -First 160
           Write-Host "=== summary ==="
@@ -365,7 +382,8 @@ jobs:
     needs: demande
     if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'installateur' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
-    timeout-minutes: 120
+    # D-226 : même suite que les sources (668 parcours, un seul ouvrier), après construction et installation.
+    timeout-minutes: 210
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -456,11 +474,12 @@ jobs:
           node scripts/check-package.mjs release/win-unpacked
           exit $LASTEXITCODE
       - name: End-to-end journeys on the installed application
-        timeout-minutes: 70
+        # D-226 : même arrêt propre à 140 min que sur les sources (--global-timeout), sous le plafond de 150 min.
+        timeout-minutes: 150
         shell: pwsh
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'e2e-installee.log'
-          cmd /c "node scripts/run-e2e.mjs 2>&1" | Tee-Object -FilePath $log
+          cmd /c "node scripts/run-e2e.mjs --global-timeout=8400000 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           Write-Host "[recette] e2e installed exit=$code"
           exit $code
@@ -473,7 +492,7 @@ jobs:
           $esc = [string][char]27
           $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
           Write-Host "=== failed journeys ==="
-          $clean | Where-Object { $_ -match '^\s*(✘|\d+\) )' } | Select-Object -Unique -First 80
+          $clean | Where-Object { $_ -match '^\s*(✘|x\s+\d+ |\d+\) )' } | Select-Object -Unique -First 120
           Write-Host "=== causes ==="
           $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|Expected|Received|Timeout|Locator:)' } | Select-Object -First 160
           Write-Host "=== summary ==="

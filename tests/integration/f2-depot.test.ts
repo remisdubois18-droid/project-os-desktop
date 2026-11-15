@@ -4,7 +4,7 @@
  * simultanés résolus en relecture ou refus clair, rien d'écrit tant que les contrôles ne sont pas passés. Postes simulés.
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
@@ -160,7 +160,8 @@ describe('F2 — jamais d’écrasement, doublons, dépôts simultanés', () => 
     expect(e?.code).toBe('CONFLICT');
     expect(e.message).toMatch(/enregistrement de ce projet est déjà en cours ou a été interrompu/);
     expect(readFileSync(temp, 'utf8')).toBe('resté d’une fabrication interrompue');
-    expect(kit.files()).toEqual([temp.split('/').pop()]);
+    // Nom seul du temporaire : `target` est un chemin absolu, avec des barres obliques inverses sous Windows.
+    expect(kit.files()).toEqual([basename(temp)]);
     expect(events(kit.paul.app)).toHaveLength(0);
   });
 

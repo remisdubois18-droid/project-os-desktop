@@ -26,7 +26,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -133,6 +133,7 @@ test('import d’un dossier : bouton absent sans droit, refus sans création, co
   const projects = [] as { id: string }[];
   for (const name of ['Alpha', 'Beta', 'Gamma']) projects.push(await api<{ id: string }>(page, 'projects.create', { name, methodKey: 'exemple.simple_documents' }));
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount.id;
+  await sansCodeSurCePoste(page);
   const bruno = await api<{ id: string }>(page, 'access.createAccount', { name: 'Bruno' });
   const contributeur = await api<{ id: string }>(page, 'access.createRole', { name: 'Contributeur', fromPreset: 'contributeur' });
   await api(page, 'access.assign', { accountId: bruno.id, roleId: contributeur.id, scope: WS });
@@ -260,6 +261,7 @@ test('import d’un dossier, écran quitté pendant l’import : boucle arrêté
   const projects = [] as { id: string }[];
   for (const name of ['Delta', 'Epsilon']) projects.push(await api<{ id: string }>(page, 'projects.create', { name, methodKey: 'exemple.simple_documents' }));
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount.id;
+  await sansCodeSurCePoste(page);
   const rita = await api<{ id: string }>(page, 'access.createAccount', { name: 'Rita' });
   const ritaRole = await api<{ id: string }>(page, 'access.createRole', { name: 'Rôle de Rita', permissions: [readAll, write('documents'), write('imports')] });
   await api(page, 'access.assign', { accountId: rita.id, roleId: ritaRole.id, scope: WS });

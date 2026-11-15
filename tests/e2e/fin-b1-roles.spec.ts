@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod_1_0_0 as phasesMethod } from '../../src/core/methods/builtin';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 
 function methode(version: string, avecSponsor: boolean): MethodDefinition {
   const d = structuredClone(phasesMethod);
@@ -121,6 +121,7 @@ test('rôles de projet et droits réduits du recadrage : Lecture lit sans attrib
   await api(page, 'methods.importDefinition', { definition: methode('1.0.0', true) });
   const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Projet partagé', methodKey: 'exemple.fin_b1_roles', methodVersion: '1.0.0' });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const zoe = await api<{ id: string }>(page, 'access.createAccount', { name: 'Zoé' });
   await api(page, 'access.shareProject', { projectId: projet.id, accountId: lou.id, level: 'read' });

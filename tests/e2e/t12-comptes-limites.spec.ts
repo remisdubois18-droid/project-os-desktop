@@ -4,7 +4,7 @@
  * règle », aucun « Modifier », la pause grisée — jamais un bouton qui échoue. Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
  */
 import { expect, test } from '@playwright/test';
-import { sandbox } from './app';
+import { sandbox, sansCodeSurCePoste } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 
 const SECRET = 'Règle secrète 4242';
@@ -15,6 +15,7 @@ test('compte à lecture limitée : ni entrée ni nom de règle ; compte en lectu
   const { app, page, projectId } = await setupFree(s, 'Limité', 2, false);
   await api(page, 'rule.create', { projectId, viewKey: 'kanban', name: SECRET, spec: { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] } });
   await api(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const loRole = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture d’une carte',
@@ -83,6 +84,7 @@ test('la fenêtre rouvre sans l’état de l’ancien compte : changement de com
   const { app, page, projectId } = await setupFree(s, 'Changement', 2, false);
   await api(page, 'rule.create', { projectId, viewKey: 'kanban', name: SECRET, spec: { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] } });
   await api(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Rien', permissions: [{ grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } }] });
   await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });

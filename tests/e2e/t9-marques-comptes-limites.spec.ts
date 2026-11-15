@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -40,6 +40,7 @@ test('comptes limités : favoris propres à chaque compte, aucun nom de projet n
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha confidentiel', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
   const bravo = await api<{ id: string }>(page, 'projects.create', { name: 'Bravo', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const member = async (name: string, permissions: unknown[] | null) => {
     await api(page, 'access.selectAccount', { accountId: owner.id });
     const acc = await api<{ id: string }>(page, 'access.createAccount', { name });

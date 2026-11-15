@@ -180,7 +180,14 @@ describe('entrées sans ligne des dossiers d’objets', () => {
   it('seules les entrées désignées par une ligne présente restent ; dossier plus profond épargné ; comparaison étroite ; lecture seule retirée', async () => {
     const dir = copy();
     const found = strays(dir, [temoin()]).map((s) => s.rel).sort();
-    expect(found).toEqual(['files/Temoin/obj-c', 'files/temoin/modeles/mod-b', 'files/temoin/obj-b', 'files/temoin/orphelin.txt'].sort());
+    // Recette Windows (convention RW2-K-1, tests/integration/sync-historique-poste.test.ts) : sur un disque insensible à la
+    // casse (NTFS), `put('Temoin/obj-c/…')` réutilise le dossier `temoin` déjà créé, aucune entrée « Temoin » n'existe.
+    // Attente stricte là où le disque distingue les deux noms (Linux) ; la fusion n'est admise que si le disque réel ignore
+    // la casse (sonde : « TEMOIN » ouvre l'entrée `temoin`). La comparaison étroite n'est alors pas exercée par ce cas.
+    const fused = !readdirSync(join(dir, 'files')).includes('Temoin');
+    if (fused) expect(existsSync(join(dir, 'files', 'TEMOIN')), 'fusion de « Temoin » admise seulement sur un disque insensible à la casse').toBe(true);
+    const objC = `files/${fused ? 'temoin' : 'Temoin'}/obj-c`;
+    expect(found).toEqual([objC, 'files/temoin/modeles/mod-b', 'files/temoin/obj-b', 'files/temoin/orphelin.txt'].sort());
     expect(await pruneObjectFileStrays(strays(dir, [temoin()]))).toBe(4);
     const files = join(dir, 'files');
     expect(readdirSync(join(files, 'temoin')).sort()).toEqual(['modeles', 'obj-a']);

@@ -17,7 +17,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -198,6 +198,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
 
     // 10. Compte de portée partielle (équipe) : aucune requête au serveur simulé.
     const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+    await sansCodeSurCePoste(page);
     const lea = await api<{ id: string }>(page, 'access.createAccount', { name: 'Léa' });
     const role = await api<{ id: string }>(page, 'access.createRole', {
       name: 'Lecture d’un type',

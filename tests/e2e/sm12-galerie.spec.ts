@@ -14,7 +14,7 @@ import { checksumOf } from '../../src/backend/util/hash';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { phasesMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
-import { launch, sandbox, type Sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { carte, cartesCompletes, ouvrirToutesLesVersions, rubrique } from './helpers/studio-galerie';
 
@@ -404,6 +404,7 @@ test('(v) droits de quatre comptes d’une équipe ; aucun refus inscrit au Jour
   const sharedFile = fichierDeMethode(s, 'user.partagee', 'Méthode Partagée');
 
   const owner = await api<{ currentAccount: Compte }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const compte = async (name: string, grants: unknown[] | null): Promise<Compte> => {
     const account = await api<Compte>(page, 'access.createAccount', { name });
     if (grants) {

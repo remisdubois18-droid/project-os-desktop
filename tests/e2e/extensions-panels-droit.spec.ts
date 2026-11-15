@@ -15,9 +15,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { launchAvecCoffre } from '../qualite/aides';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 
 /** Passage sous trousseau réel (voir l'en-tête) : coffre du poste disponible, panneau exigé en équipe. */
 const withVault = process.env.POS_P_COFFRE === '1';
@@ -35,6 +36,10 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 test('compte limité à un projet : écran Projets et écran du projet sans refus extensions.panels inscrit au Journal', async () => {
+  // D-226 : là où la règle du produit désactive les extensions à code (REV-IA-5 a, SEC-6 ; Windows), l'extension du panneau
+  // ne peut pas être installée : la précondition manque (refus vérifié par extensions-code.spec.ts et extensions-panel.spec.ts).
+  const codeRefusal = codeExtensionsDisabledMessage(process.platform);
+  test.skip(codeRefusal !== null, `Extensions à code désactivées sur ce système (REV-IA-5 a, SEC-6). ${codeRefusal ?? ''}`);
   const s = sandbox();
   const ext = buildCodeExtension(join(s.root, 'panneau.posext'), 'return 1;', { id: 'exemple.panneau', name: 'Panneau d’équipe', permissions: ['ui.panel'] });
   const { page, close } = withVault
@@ -55,6 +60,7 @@ test('compte limité à un projet : écran Projets et écran du projet sans refu
   const i = await api<{ checksum: string }>(page, 'extensions.inspect', { path: ext });
   await api(page, 'extensions.install', { path: ext, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'ui.panel', scope: { kind: 'workspace' } }] });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const bob = await api<{ id: string }>(page, 'access.createAccount', { name: 'Bob' });
   const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Responsable d’Alpha', fromPreset: 'responsable-projet' });
   await api(page, 'access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'project', projectId: alpha.id } });

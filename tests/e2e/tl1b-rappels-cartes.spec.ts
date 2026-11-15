@@ -11,7 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 
@@ -251,6 +251,7 @@ test('équipe : un compte à lecture partielle ne voit ni ligne, ni nombre, ni t
   const lue = await api<{ id: string }>(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte lue de Lou', fields: { echeance: addDays(isoToday(), -2) } });
   await api(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte SECRETE', fields: { echeance: addDays(isoToday(), -2) } });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture partielle',
@@ -468,6 +469,7 @@ test('équipe : un compte limité, relance sans état du jour : ni notification 
   const lue = await api<{ id: string }>(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte lue de Lou', fields: { echeance: addDays(isoToday(), -2) } });
   await api(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte SECRETE', fields: { echeance: addDays(isoToday(), -2) } });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture partielle',

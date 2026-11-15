@@ -5,7 +5,7 @@
  * Aucune date du jour. Essai écrit dans la même passe que le code (écart à « essais d'abord », dit au journal de la fiche).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { sandbox, shot } from './app';
+import { sandbox, sansCodeSurCePoste, shot } from './app';
 import { api, boardMenuButton, chooseBoardEntry, chooseColumnEntry, column, columnMenuButton, setupBoard } from './helpers/tl2-menus';
 
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
@@ -126,6 +126,7 @@ test('un compte sans droit d’enregistrer ne voit pas « Garder comme modèle d
   const items = await api<{ id: string; title: string }[]>(page, 'items.list', { projectId });
   const visible = items.find((i) => i.title === 'Carte 2')!;
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Une carte',

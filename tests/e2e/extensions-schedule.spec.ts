@@ -2,10 +2,15 @@
  * Chantier N, mission 3 (lot X3, partie 2) dans l'application assemblée : accord de la permission « Planification »
  * (intervalle saisi, borné, aucun intervalle par défaut) et affichage de l'accord (intervalle, compte, prochaine
  * échéance). Exécution dans le Cloud : échec explicite (voir `extensions-code.spec.ts`).
+ *
+ * Plateforme (REV-IA-5 a, SEC-6) : là où la règle du produit désactive les extensions à code
+ * (`codeExtensionsDisabledMessage`, `src/core/extensions/platform.ts`), aucune fenêtre d'accord ne s'ouvre : l'essai est
+ * sauté (précondition absente) ; le refus lui-même est vérifié par `extensions-code.spec.ts`.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { launch, sandbox, shot } from './app';
 
@@ -27,6 +32,8 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 test('planification : intervalle saisi et borné, accord affiché avec le compte et la prochaine échéance', async () => {
+  const codeRefusal = codeExtensionsDisabledMessage(process.platform);
+  test.skip(codeRefusal !== null, `Extensions à code désactivées sur ce système (REV-IA-5 a, SEC-6) : aucune fenêtre d’accord, refus vérifié par extensions-code.spec.ts. ${codeRefusal ?? ''}`);
   const s = sandbox();
   const ext = buildCodeExtension(join(s.root, 'planif.posext'), 'return 1;', {
     id: 'exemple.planif',

@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 
 const dayOf = (page: Page, n = 0): Promise<string> =>
@@ -39,6 +39,7 @@ test('compte qui ne peut pas écrire : la règle n’agit pas, aucune ligne de r
   await api(page, 'items.update', { id: c1.id, rev: c1.rev, fields: { echeance: await dayOf(page, 0) } });
   await api(page, 'rule.create', { projectId, viewKey: 'kanban', name: 'Du jour', spec: { when: { kind: 'dueToday' }, only: [], then: [{ kind: 'comment', text: 'Pour aujourd’hui' }] } });
   const team = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const owner = team.currentAccount.id;
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {

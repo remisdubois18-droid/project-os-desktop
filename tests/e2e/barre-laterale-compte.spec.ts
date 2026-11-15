@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -43,6 +43,7 @@ test('barre latérale : projets du compte choisi, relus au changement de compte 
   const alpha = await inv(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
   await inv(page, 'projects.create', { name: 'Bêta confidentiel', methodKey: 'builtin.simple' });
   await inv(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await inv(page, 'access.createAccount', { name: 'Lou' });
   const rw = await inv(page, 'access.createRole', {
     name: 'Lecture et écriture',
