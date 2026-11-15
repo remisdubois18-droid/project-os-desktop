@@ -89,12 +89,37 @@ jobs:
           else
             autorise=$(jq -r '.cost_authorized // false' .github/recette-windows.demande.json)
             etendue=$(jq -r '.scope // "tests"' .github/recette-windows.demande.json)
+            # D-228 : cost_authorized présent doit être un booléen (texte « true », 1, null : refus écrit, jamais lu comme un
+            # accord) ; scope présent doit être l'une des quatre portées, comparée exactement (IN : « tests » suivi d'un retour
+            # à la ligne est refusé, alors que « $ » d'une expression régulière de jq l'admet) ; sinon refus écrit. Valeur
+            # refusée remplacée par une constante avant toute écriture dans GITHUB_OUTPUT (jamais le texte de la demande tel quel).
+            if [ "$(jq -r 'if has("cost_authorized") then (.cost_authorized | type == "boolean") else true end' .github/recette-windows.demande.json)" != "true" ]; then
+              echo "demande refusée : cost_authorized doit être un booléen (true ou false), reçu $(jq -c '.cost_authorized' .github/recette-windows.demande.json | cut -c1-80)"; autorise=false
+            fi
+            if [ "$(jq -r 'if has("scope") then (.scope | type == "string" and IN("tests", "e2e-sources", "installateur", "tout")) else true end' .github/recette-windows.demande.json)" != "true" ]; then
+              echo "demande refusée : portée (scope) inconnue, reçu $(jq -c '.scope' .github/recette-windows.demande.json | cut -c1-80) ; attendu tests, e2e-sources, installateur ou tout"; autorise=false; etendue=inconnue
+            fi
             # D-226 : liste facultative de fichiers Vitest (recette ciblée) ; absente ou vide = toute la suite, comme avant.
-            vitest_files=$(jq -r '(.vitest_files // []) | map(select(test("^tests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts$"))) | join(" ")' .github/recette-windows.demande.json)
+            # D-228 : motif ancré par \A et \z (début et fin exacts du texte) : « $ » admettrait un retour à la ligne final,
+            # qui ouvrirait une ligne dans GITHUB_OUTPUT.
+            vitest_files=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | join(" ")' .github/recette-windows.demande.json)
             demandes=$(jq -r '(.vitest_files // []) | length' .github/recette-windows.demande.json)
-            retenus=$(jq -r '(.vitest_files // []) | map(select(test("^tests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts$"))) | length' .github/recette-windows.demande.json)
-            # Une entrée hors du motif refuse toute la demande (jamais de repli silencieux sur toute la suite, plus coûteuse).
-            if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|integration)/<nom>.test.ts"; autorise=false; fi
+            retenus=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | length' .github/recette-windows.demande.json)
+            # Une entrée hors du motif refuse toute la demande (jamais de repli silencieux sur toute la suite, plus coûteuse) ;
+            # la liste refusée n'est pas recopiée dans les sorties.
+            if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|integration)/<nom>.test.ts"; autorise=false; vitest_files=; fi
+            # D-228 (contre-vérification) : une recette ciblée joue aussi les fichiers témoins des composants que la tâche
+            # « tests » installe et exige (LibreOffice, composant OneNote) : sans eux, la part payée serait rouge par
+            # construction (« aucun fichier témoin joué »). Liste recopiée de TEMOINS_VITEST
+            # (scripts/windows/parcours-libreoffice-plan.mjs), comparée par tests/unit/recette-windows-flux.test.ts ; un témoin
+            # déjà demandé n'est pas doublé ; recette complète (liste vide) ou liste refusée : rien d'ajouté.
+            if [ -n "${vitest_files:-}" ]; then
+              ajoutes=
+              for temoin in tests/integration/b1-visionneuse-api.test.ts tests/integration/documents-xlsb.test.ts tests/integration/formats-office-export.test.ts tests/integration/formats-publisher.test.ts tests/integration/meetings-slide-deck.test.ts tests/unit/formats-conversion.test.ts tests/unit/formats-plat.test.ts tests/unit/one-wasm-component.test.ts; do
+                case " $vitest_files " in *" $temoin "*) ;; *) vitest_files="$vitest_files $temoin"; ajoutes="$ajoutes $temoin" ;; esac
+              done
+              [ -z "$ajoutes" ] || echo "témoins des composants ajoutés à la recette ciblée :$ajoutes"
+            fi
             # D-227 : répartition facultative de la suite unitaire en parts (vitest --shard=i/N), une tâche Windows par part.
             # Absente = 1 (comme avant). Présente : un nombre entier de 1 à 8 écrit tel quel (ni texte, ni 4.0, ni null) ;
             # toute autre valeur refuse la demande (jamais de repli silencieux). Une recette ciblée (vitest_files non vide)
@@ -107,7 +132,7 @@ jobs:
             fi
             if [ -n "${vitest_files:-}" ] && [ "$nb_parts" != "1" ]; then echo "demande refusée : une recette ciblée (vitest_files) tient en une seule part, vitest_shards=$nb_parts"; autorise=false; nb_parts=1; fi
           fi
-          case "$etendue" in tests|e2e-sources|installateur|tout) ;; *) autorise=false ;; esac
+          case "$etendue" in tests|e2e-sources|installateur|tout) ;; *) [ "$etendue" = inconnue ] || echo "demande refusée : portée inconnue"; autorise=false; etendue=inconnue ;; esac
           case "$nb_parts" in [1-8]) ;; *) autorise=false; nb_parts=1 ;; esac
           parts=$(jq -cn --argjson n "$nb_parts" '[range(1; $n + 1)]')
           echo "autorise=$autorise" >> "$GITHUB_OUTPUT"
@@ -246,10 +271,17 @@ jobs:
         if: ${{ always() }}
         # D-227 (point 3) : le produit se sert de LibreOffice quand le poste l'a ; installé sur cette machine jetable, jamais
         # redistribué ni déposé en artefact. Échec (téléchargement, signature, installation, emplacement) = part en échec ;
-        # les essais tournent quand même (if: always()) et ceux de LibreOffice échouent alors sans lui (ils ne s'ignorent pas).
+        # les essais tournent quand même (if: always()) et ceux de LibreOffice s'ignorent alors avec motif (variable non
+        # posée), la part restant rouge par cette étape. D-228 : réussite = PROJECT_OS_REQUIRE_LIBREOFFICE=1 pour la suite de
+        # la part (tests/helpers/exigence-composants.mts) : un essai LibreOffice qui ne le trouverait pas échoue, jamais ignoré.
         timeout-minutes: 15
         shell: pwsh
-        run: ./scripts/windows/installer-libreoffice.ps1
+        run: |
+          ./scripts/windows/installer-libreoffice.ps1
+          # Atteint seulement si le script a réussi (une exception l'arrête avant : $ErrorActionPreference = 'stop' du lanceur pwsh).
+          if (-not $?) { exit 1 }
+          'PROJECT_OS_REQUIRE_LIBREOFFICE=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host '[recette] LibreOffice installé et contrôlé : PROJECT_OS_REQUIRE_LIBREOFFICE=1 pour la suite de la part'
       - name: Optional OneNote component (WebAssembly from the Ubuntu job; an unprepared component is never counted as a success)
         if: ${{ always() }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -266,6 +298,9 @@ jobs:
           node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256
           $code = $LASTEXITCODE
           if ($code -ne 0 -and (Test-Path -LiteralPath 'build/one/win32-x64')) { Remove-Item -LiteralPath 'build/one/win32-x64' -Recurse -Force }
+          # D-228 : composant vérifié = exigé pour la suite de la part (tests/helpers/exigence-composants.mts) : un essai qui ne
+          # le trouverait pas échoue, jamais ignoré.
+          if ($code -eq 0) { 'PROJECT_OS_REQUIRE_ONE_WASM=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
           exit $code
       - name: Unit and integration tests
         if: ${{ always() }}
@@ -280,6 +315,8 @@ jobs:
           VITEST_PARTS: ${{ needs.demande.outputs.nb_parts }}
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'vitest-windows.log'
+          # Revue de D-228 (preuve-D228-R1) : rapport JSON de Vitest, relu après la suite par le contrôle des témoins.
+          $env:VITEST_RAPPORT = Join-Path $env:RUNNER_TEMP 'vitest-windows.json'
           # D-226 : recette ciblée quand la demande liste des fichiers (motif contrôlé par la tâche « demande »).
           $files = "$env:VITEST_FILES".Trim()
           # D-227 : part i/N (contrôlée par la tâche « demande » ; revérifiée ici, une seule part pour une recette ciblée).
@@ -287,9 +324,18 @@ jobs:
           $shard = if ($env:VITEST_PARTS -ne '1') { "--shard=$env:VITEST_PART/$env:VITEST_PARTS" } else { '' }
           if ($files) { Write-Host "[recette] fichiers Vitest demandés : $files" }
           if ($shard) { Write-Host "[recette] part $env:VITEST_PART/$env:VITEST_PARTS de la suite ($shard)" }
-          cmd /c "node node_modules/vitest/vitest.mjs run $shard $files 2>&1" | Tee-Object -FilePath $log
+          # Rapporteurs de Vitest sur GitHub sans option (default et github-actions) écrits ici, plus le rapport JSON.
+          cmd /c "node node_modules/vitest/vitest.mjs run --reporter=default --reporter=github-actions --reporter=json --outputFile.json=$env:VITEST_RAPPORT $shard $files 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           Write-Host "[recette] vitest exit=$code"
+          # Composant exigé (PROJECT_OS_REQUIRE_LIBREOFFICE ou PROJECT_OS_REQUIRE_ONE_WASM, posés plus haut après installation et
+          # contrôle) mais non éprouvé par cette part : refus (fichiers témoins de scripts/windows/parcours-libreoffice-plan.mjs).
+          # Une recette ciblée doit donc contenir un fichier témoin de chaque composant exigé ; une part d'une suite répartie
+          # sans témoin le dit, les témoins étant joués par une autre part. Sortie standard seule recopiée au journal (le
+          # contrôle n'écrit rien sur l'erreur standard ; une erreur de Node y paraît dans la sortie de l'étape).
+          node --input-type=module -e "import { temoinsVitestEnLigne } from './scripts/windows/parcours-libreoffice-plan.mjs'; process.exitCode = temoinsVitestEnLigne();" | Tee-Object -FilePath $log -Append
+          $temoins = $LASTEXITCODE
+          if ($code -eq 0 -and $temoins -ne 0) { $code = $temoins }
           exit $code
       - name: Read-only removals under Electron's Node (real read-only files, root-cause probe)
         # Rejeu d'une liste fixe de fichiers : une seule fois, sur la première part.
@@ -485,7 +531,9 @@ jobs:
         # D-227 (point 3) : parcours des fichiers qui appellent hasSoffice(), LibreOffice installé ; 4 parcours exclus avec
         # motif écrit au journal (scripts/windows/parcours-libreoffice-plan.mjs), jamais comptés comme réussis. 15 parcours
         # dans ces fichiers (3 à 7 s chacun sans LibreOffice au run 43643654092 ; conversions réelles en plus) : arrêt
-        # propre à 25 min (--global-timeout), plafond 30.
+        # propre à 25 min (--global-timeout), plafond 30. D-228 : passe sous PROJECT_OS_REQUIRE_LIBREOFFICE=1 (une garde
+        # hasSoffice() sans LibreOffice échoue) ; rapport JSON de Playwright relu : un parcours du plan ignoré hors de la
+        # liste fermée, ou un nombre joué différent du plan, fait échouer l'étape (11 joués en 80 s sous Linux le 2026-11-15).
         timeout-minutes: 30
         shell: pwsh
         run: |
@@ -506,7 +554,7 @@ jobs:
             if (-not (Test-Path $log)) { Write-Host 'no e2e log'; continue }
             $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
             Write-Host "=== plan of the LibreOffice pass ==="
-            $clean | Where-Object { $_ -match '^\s*\[parcours-libreoffice\] (exclu|plan|REFUSÉ)' } | Select-Object -First 20
+            $clean | Where-Object { $_ -match '^\s*\[parcours-libreoffice\] (exclu|plan|REFUSÉ|ignoré admis|bilan|playwright exit|exit)' } | Select-Object -First 40
             Write-Host "=== failed journeys ==="
             $clean | Where-Object { $_ -match '^\s*(✘|x\s+\d+ |\d+\) )' } | Select-Object -Unique -First 120
             Write-Host "=== causes ==="
@@ -664,7 +712,9 @@ jobs:
         id: parcours-libreoffice
         if: ${{ !cancelled() && steps.libreoffice.outcome == 'success' }}
         # D-227 (point 3) : même seconde passe que sur les sources, sur l'application installée, qui trouve LibreOffice par
-        # le PATH ou par Program Files (converter.ts) ; arrêt propre à 25 min, plafond 30.
+        # le PATH ou par Program Files (converter.ts) ; arrêt propre à 25 min, plafond 30. D-228 : même exigence et même
+        # contrôle du rapport ; seul ignoré admis ici (liste fermée AUTO_IGNORES, motif exact) : « LibreOffice installé
+        # pendant que l'application tourne », qui part d'un PROJECT_OS_CONVERTER que l'application installée ignore.
         timeout-minutes: 30
         shell: pwsh
         run: |
@@ -685,7 +735,7 @@ jobs:
             if (-not (Test-Path $log)) { Write-Host 'no e2e log'; continue }
             $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
             Write-Host "=== plan of the LibreOffice pass ==="
-            $clean | Where-Object { $_ -match '^\s*\[parcours-libreoffice\] (exclu|plan|REFUSÉ)' } | Select-Object -First 20
+            $clean | Where-Object { $_ -match '^\s*\[parcours-libreoffice\] (exclu|plan|REFUSÉ|ignoré admis|bilan|playwright exit|exit)' } | Select-Object -First 40
             Write-Host "=== failed journeys ==="
             $clean | Where-Object { $_ -match '^\s*(✘|x\s+\d+ |\d+\) )' } | Select-Object -Unique -First 120
             Write-Host "=== causes ==="

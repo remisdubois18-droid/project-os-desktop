@@ -15,10 +15,34 @@ import { ZipReader } from '../../src/backend/util/zip';
 import { sha256 } from '../../src/backend/util/hash';
 import { attr, elements, innerText, parseXml, rootElement, walk, type XmlElement } from '../../src/core/documents/xml';
 import { dateStyles, sharedStrings } from '../../src/core/imports/xlsx';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+
+/**
+ * Sonde : sous Windows, créer un lien symbolique demande un droit (mode développeur ou compte administrateur élevé) ; sans
+ * lui, EPERM. Les essais qui posent un lien s'ignorent alors avec ce motif (même sonde que `f2-liste-lien-windows`).
+ */
+const linkRefusal = ((): string | null => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-lien-sonde-'));
+  try {
+    writeFileSync(join(dir, 'cible'), '');
+    symlinkSync(join(dir, 'cible'), join(dir, 'lien'));
+    return null;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'EPERM' || code === 'EACCES') return code;
+    throw e;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+const LIEN_IMPOSSIBLE = `ce poste refuse de créer un lien symbolique (${linkRefusal ?? 'sans objet'} : droit absent sous Windows, ni mode développeur ni administrateur)`;
 
 const converter = process.env.PROJECT_OS_XLSB_TEST_SOFFICE ?? 'soffice';
-const version = spawnSync(converter, ['--version'], { encoding: 'utf8', timeout: 5000 });
-const available = version.status === 0 && /LibreOffice/i.test(version.stdout);
+// Délai de 2 min (5 s avant D-228) : premier lancement de LibreOffice sous Windows (profil créé), même borne que le contrôle
+// de version de l'installation. Exigé par la recette Windows qui l'a installé (PROJECT_OS_REQUIRE_LIBREOFFICE=1) : absent,
+// le fichier échoue.
+const version = spawnSync(converter, ['--version'], { encoding: 'utf8', timeout: 120_000 });
+const available = exigerLibreOffice(version.status === 0 && /LibreOffice/i.test(version.stdout), `${converter} --version : code ${version.status}${version.error ? `, ${version.error.message}` : ''}`);
 const root = mkdtempSync(join(tmpdir(), 'xlsb-independent-')), component = join(root, 'component');
 const port: XlsbPort = { componentDirectory: component, executable: process.execPath, run: runExternal, tempRoot: root };
 beforeAll(() => { execFileSync(process.execPath, ['scripts/sheetjs/prepare.mjs', component]); });
@@ -173,7 +197,7 @@ describe('XLSB real backend API and atomic publication', () => {
     expect(readFileSync(p.targetPath, 'utf8')).toBe('original destination');
     expect(readFileSync(document.versions[0]!.absolutePath)).toEqual(original);
   });
-  it('refuses workspace destinations, wrong extensions and dangling links; replaces an external link without following it', async () => {
+  it.skipIf(linkRefusal !== null)(`refuses workspace destinations, wrong extensions and dangling links; replaces an external link without following it${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const document = await importDocument(), p = params(document.item.id), outside = join(env.root, 'outside');
     writeFileSync(outside, 'unchanged'); const link = join(env.root, 'link.xlsb'); symlinkSync(outside, link);
     const inside = join(env.workspacesDir, 'workspace', 'inside.xlsb'); writeFileSync(inside, 'inside');
@@ -267,7 +291,9 @@ describe('XLSB real backend API and atomic publication', () => {
     expect(vi.mocked(xlsb.exportXlsbValues)).not.toHaveBeenCalled();
     expect(readFileSync(p.targetPath, 'utf8')).toBe('keep destination');
   });
-  it('refuses a destination created during conversion even when overwrite was set for an initially absent file', async () => {
+  it('refuses a destination created during conversion even when overwrite was set for an initially absent file', async (context) => {
+    // Le dernier temps de l'essai pose un lien symbolique : impossible sans le droit (voir la sonde), l'essai le dit.
+    if (linkRefusal !== null) context.skip(LIEN_IMPOSSIBLE);
     const document = await importDocument();
     const result = await heldExport(document.item.id, async () => { writeFileSync(join(env.root, 'result.xlsb'), 'late file'); });
     expect(result.result).toMatchObject({ error: { code: 'CONFLICT' } }); expect(readFileSync(result.path, 'utf8')).toBe('late file');

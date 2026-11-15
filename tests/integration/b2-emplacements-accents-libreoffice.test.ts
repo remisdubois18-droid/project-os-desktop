@@ -14,6 +14,7 @@ import { conversionArgs, CONVERTER_ENV, converterStatus, resetConverterCache } f
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { ACCENT_BINDINGS, ACCENT_FORMATS, writeAccentTemplate } from '../fixtures/modeles-champs/accents';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 const onLinux = process.platform === 'linux';
 const saved = process.env[CONVERTER_ENV];
@@ -22,7 +23,10 @@ const status = onLinux ? await converterStatus(true) : null;
 if (saved !== undefined) process.env[CONVERTER_ENV] = saved;
 resetConverterCache();
 const pdftotext = onLinux ? spawnSync('pdftotext', ['-v'], { encoding: 'utf8' }) : null;
-const available = status?.state === 'available' && pdftotext !== null && !pdftotext.error;
+// Sous Linux, LibreOffice exigé quand PROJECT_OS_REQUIRE_LIBREOFFICE=1 (tests/helpers/exigence-composants.mts) ; hors
+// Linux, ignoré par conception (en-tête : Linux seulement ; texte du PDF lu par pdftotext de poppler-utils, que ni le
+// produit ni la recette Windows n'installent), y compris sous la recette Windows.
+const available = onLinux && exigerLibreOffice(status?.state === 'available', status?.detail ?? 'LibreOffice non cherché') && pdftotext !== null && !pdftotext.error;
 const soffice = status?.path ?? 'soffice';
 
 const dir = mkdtempSync(join(tmpdir(), 'b2-accents-lo-'));
@@ -52,7 +56,7 @@ function pdfText(input: string): string {
   return text.stdout;
 }
 
-describe.skipIf(!available)(`LibreOffice réel : ${available ? status?.path : (onLinux ? 'LibreOffice ou pdftotext absent' : 'hors Linux')}`, () => {
+describe.skipIf(!available)(`LibreOffice réel : ${available ? status?.path : (onLinux ? 'LibreOffice ou pdftotext absent' : 'hors Linux (essai limité à Linux : pdftotext de poppler-utils, absent de la recette Windows)')}`, () => {
   it.each(ACCENT_FORMATS.filter((f) => f.ext === 'docx' || f.ext === 'odt'))('$ext généré depuis un modèle accentué : converti en PDF, le texte rempli y figure', async (f) => {
     const source = writeAccentTemplate(f, env.root);
     const t = await app.call('documents.importTemplate', { sourcePath: source, name: 'Note accentuée', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });

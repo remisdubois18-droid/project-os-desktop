@@ -12,6 +12,7 @@ import { CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/b
 import { GUEST_READ_METHODS } from '../../src/backend/modules/access/reach';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { writePptx } from '../fixtures/formats/pptx-builder';
 
 const DECK = resolve('tests/fixtures/formats/presentation/note.pptx');
@@ -61,10 +62,12 @@ async function withConverter<T>(value: string | undefined, fn: () => Promise<T>)
 const pageCount = (pdf: Buffer) => (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 
 describe('meetings.slideDeck — PDF dérivé', () => {
-  it('LibreOffice réel : PDF de 2 pages dans le dossier temporaire, hors espace, sans pièce jointe nouvelle', async () => {
+  it('LibreOffice réel : PDF de 2 pages dans le dossier temporaire, hors espace, sans pièce jointe nouvelle', async (context) => {
     const { app, wsDir, meetingId, deck } = await setup();
     const status = await withConverter(undefined, () => converterStatus(true));
-    if (!status.path || !status.families.presentation) return; // preuve réelle seulement là où LibreOffice est présent (limite dite)
+    // D-228 : sans LibreOffice, l'essai s'ignore avec motif (avant : `return`, compté comme réussi sans rien prouver) ;
+    // exigé par la recette Windows qui l'a installé (PROJECT_OS_REQUIRE_LIBREOFFICE=1) : absent, l'essai échoue.
+    if (!exigerLibreOffice(!!status.path && status.families.presentation, status.detail)) context.skip(`LibreOffice (Impress) absent : ${status.detail}`);
     const r = await withConverter(undefined, () => app.call('meetings.slideDeck', { id: deck.id }));
     expect(r.attachmentId).toBe(deck.id);
     expect(r.converter).toMatch(/LibreOffice/);
@@ -103,10 +106,10 @@ describe('meetings.slideDeck — PDF dérivé', () => {
 });
 
 describe('meetings.slideDeck — notes par diapositive (E5c)', () => {
-  it('notes dans un fichier au numéro décalé : rendues à la bonne diapositive', async () => {
+  it('notes dans un fichier au numéro décalé : rendues à la bonne diapositive', async (context) => {
     const { app, meetingId } = await setup();
     const status = await withConverter(undefined, () => converterStatus(true));
-    if (!status.path || !status.families.presentation) return;
+    if (!exigerLibreOffice(!!status.path && status.families.presentation, status.detail)) context.skip(`LibreOffice (Impress) absent : ${status.detail}`);
     const src = join(env.root, 'decale.pptx');
     writePptx(src, { notesSlide: { slide: 2, file: 1 } });
     const deck = await app.call('meetings.addAttachment', { meetingId, sourcePath: src });

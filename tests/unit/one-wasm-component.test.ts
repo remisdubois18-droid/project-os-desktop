@@ -9,6 +9,7 @@ import { ONE_ENGINE_REVISION, ONE_LIMITS, ONE_PROTOCOL, oneCapabilitiesSchema, o
 import { oneStatus, oneStatusForTarget, readOneForTarget, type OneSourceSnapshot } from '../../src/backend/modules/documents/one';
 import { ONE_WASM_FILE, inspectWasmModule, oneWasmModuleProblem, runOneWasm } from '../../src/backend/util/one-wasm-host';
 import * as processRunner from '../../src/backend/util/external-process';
+import { exigerComposantOne } from '../helpers/exigence-composants.mjs';
 
 /** Le projet de types Node n'embarque pas les types WebAssembly : interface minimale des seuls appels utilisés. */
 interface WasmApi {
@@ -23,6 +24,9 @@ const fixtures = join(root, 'tests/fixtures/formats/one');
 const sha = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
 const windows = { platform: 'win32', arch: 'x64' } as const;
 const wasmDirectory = process.env.PROJECT_OS_ONE_WASM_COMPONENT ?? join(root, 'build/one/win32-x64');
+// D-228 : recette Windows, composant vérifié (PROJECT_OS_REQUIRE_ONE_WASM=1) : son absence fait échouer le fichier dès le
+// chargement, avec la cause. Sans la variable : comme avant (chaque essai du module réel échoue sur « Module absent »).
+exigerComposantOne(existsSync(join(wasmDirectory, 'manifest.json')) && existsSync(join(wasmDirectory, ONE_WASM_FILE)), `manifest.json ou ${ONE_WASM_FILE} absent de ${wasmDirectory}`);
 const fixtureNames = ['probe', 'multipage', 'page-levels', 'table', 'unsupported-ink', 'unsupported-unknown', 'unsupported-warning'] as const;
 const expectedOf = (name: string) => JSON.parse(readFileSync(join(fixtures, `${name}.expected.json`), 'utf8'));
 const snapshot = (bytes: Buffer): OneSourceSnapshot => ({ bytes, sha256: sha(bytes), sourceName: 'section.one' });

@@ -8,13 +8,16 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
+import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 import { fodpAdapter, fodsAdapter, fodtAdapter, odpAdapter, odsAdapter, odtAdapter } from '../../src/backend/modules/documents/odt';
 import type { RenderModel } from '../../src/core/documents/wordml';
 import { FLAT_BASIC, flatImage, flatOdf, writeFlat } from '../fixtures/formats/flat-builder';
 import { contentXml, IDENTIFYING_META, noteBody, ODP_TYPE, odpContentXml, odpStylesXml, ODS_TYPE, odsContentXml, ODT_TYPE, OTP_TYPE, OTT_TYPE, PNG_1X1, stylesXml, writeOdt } from '../fixtures/formats/odf-builder';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-plat-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -169,15 +172,26 @@ describe('document à plat : contenu actif, images, refus', () => {
 
 // Fichiers produits par LibreOffice lui-même (présent sur la machine) : robustesse, pas une preuve de la matrice.
 // Ignoré quand LibreOffice n'est pas installé ou ne sait pas convertir (paquet « core » seul, sans Writer, Calc ni Impress).
-const SOFFICE = ['/usr/bin/soffice', '/usr/lib/libreoffice/program/soffice'].find((p) => existsSync(p));
+// D-228 : hors Linux, LibreOffice retenu par la recherche du produit (`locateConverter` sans PROJECT_OS_CONVERTER : sous
+// Windows soffice.exe puis soffice.com du PATH, puis Program Files) ; sous Linux, les deux chemins d'avant. Profil désigné
+// par `pathToFileURL(…).href`, comme le produit (`file://${chemin}` donnait `file://C:\…`, adresse mal formée sous
+// Windows ; identique sous Linux pour un chemin sans caractère à échapper).
+const sansVariable = (): string | null => {
+  const saved = process.env[CONVERTER_ENV];
+  delete process.env[CONVERTER_ENV];
+  try { return locateConverter().path; } finally { if (saved !== undefined) process.env[CONVERTER_ENV] = saved; }
+};
+const SOFFICE = process.platform === 'linux' ? ['/usr/bin/soffice', '/usr/lib/libreoffice/program/soffice'].find((p) => existsSync(p)) : sansVariable() ?? undefined;
 const convert = (source: string, ext: string, out: string) =>
-  spawnSync(SOFFICE!, ['--headless', `-env:UserInstallation=file://${join(out, 'profil')}`, '--convert-to', ext, '--outdir', out, source], { encoding: 'utf8', timeout: 120_000 });
-const CONVERTS = (() => {
+  spawnSync(SOFFICE!, ['--headless', `-env:UserInstallation=${pathToFileURL(join(out, 'profil')).href}`, '--convert-to', ext, '--outdir', out, source], { encoding: 'utf8', timeout: 120_000 });
+// Exigé par la recette Windows qui l'a installé (PROJECT_OS_REQUIRE_LIBREOFFICE=1) : introuvable ou sans conversion, le
+// fichier échoue (tests/helpers/exigence-composants.mts).
+const CONVERTS = exigerLibreOffice((() => {
   if (!SOFFICE) return false;
   const out = mkdtempSync(join(dir, 'sonde-'));
   convert(join(CORPUS_DIR, 'texte/note.odt'), 'fodt', out);
   return readdirSync(out).some((n) => n.endsWith('.fodt'));
-})();
+})(), SOFFICE ? `${SOFFICE} : note.odt non converti en .fodt` : 'LibreOffice introuvable');
 describe.skipIf(!CONVERTS)('documents à plat écrits par LibreOffice (présent sur la machine)', () => {
   it.each([
     ['texte/note.odt', 'fodt', fodtAdapter, odtAdapter],

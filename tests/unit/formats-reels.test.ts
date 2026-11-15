@@ -4,13 +4,32 @@
  * Documents sans erreur, et le fichier produit se relit. Contrôle de robustesse, pas une preuve de la matrice (aucune
  * marque `formats:…`) : ignoré quand LibreOffice n'est pas installé.
  */
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
+import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 
-const ROOT = '/usr/lib/libreoffice/share/template/common';
+/**
+ * Dossier des modèles livrés avec LibreOffice : sous Linux, celui d'avant ; ailleurs (D-228), à côté du LibreOffice retenu
+ * par la recherche du produit (`<installation>/program/soffice.exe` → `<installation>/share/template/common` sous
+ * Windows). Fichiers de la machine, robustesse hors matrice : absents, l'essai s'ignore (jamais exigé par la recette :
+ * leur présence dépend de l'installation de LibreOffice, pas d'une fonction du produit).
+ */
+function modelesLibreOffice(): string {
+  if (process.platform === 'linux') return '/usr/lib/libreoffice/share/template/common';
+  const saved = process.env[CONVERTER_ENV];
+  delete process.env[CONVERTER_ENV];
+  try {
+    const exe = locateConverter().path;
+    return exe ? join(dirname(dirname(realpathSync(exe))), 'share', 'template', 'common') : join(tmpdir(), 'pas-de-libreoffice');
+  } finally {
+    if (saved !== undefined) process.env[CONVERTER_ENV] = saved;
+  }
+}
+
+const ROOT = modelesLibreOffice();
 const found = (dir: string, ext: string): string[] => {
   const d = join(ROOT, dir);
   return existsSync(d) ? readdirSync(d).filter((f) => f.endsWith(ext)).map((f) => join(d, f)) : [];

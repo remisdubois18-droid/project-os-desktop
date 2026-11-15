@@ -25,8 +25,12 @@
   (%ProgramFiles%\LibreOffice\program\soffice.exe), signé lui aussi par The Document Foundation, et que la version
   rendue par soffice.com --version est celle demandée (soffice.com absent ou sortie vide : refus, aucun repli). Le
   dossier « program » n'est ajouté au PATH des étapes suivantes qu'après tous ces contrôles
-  (GITHUB_PATH) : les essais détectent LibreOffice par « soffice » du PATH (tests/e2e/*.spec.ts, a2-ajout-document) ;
-  le produit, qui lit le PATH avant les chemins usuels, voit alors le même LibreOffice.
+  (GITHUB_PATH) : les essais détectent LibreOffice par « soffice » du PATH (soffice.com puis soffice.exe, règle de
+  libuv : tests/e2e/*.spec.ts, a2-ajout-document) ou par la recherche du produit (locateConverter : soffice.exe puis
+  soffice.com de chaque dossier du PATH, puis Program Files) ; le produit voit alors le même LibreOffice.
+  D-228 : sur la tâche « tests », l'étape du flux qui lance ce script écrit PROJECT_OS_REQUIRE_LIBREOFFICE=1 dans
+  GITHUB_ENV une fois le script réussi (les essais LibreOffice échouent alors au lieu de s'ignorer) ; ce script n'écrit
+  pas cette variable (les parcours la posent pour leur seule seconde passe, la passe principale devant voir l'absence).
 
 .PARAMETER Version
   Version complète de l'archive de The Document Foundation (quatre nombres), 24.2.7.2 par défaut.
