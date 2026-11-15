@@ -44,7 +44,7 @@ interface Report {
   hitsAfterControl: string[];
 }
 
-const electronBin = resolve('node_modules/electron/dist/electron');
+const electronBin = resolve(`node_modules/electron/dist/electron${process.platform === 'win32' ? '.exe' : ''}`); // Windows : le binaire se nomme electron.exe
 
 // CH-88 : ce test pilote son propre binaire Electron (`node_modules/electron`) et un harnais d'impression
 // dédié — il ne s'exécute jamais contre `PROJECT_OS_E2E_EXECUTABLE`. Ignoré en recette empaquetée.

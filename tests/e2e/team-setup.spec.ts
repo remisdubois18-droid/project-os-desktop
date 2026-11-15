@@ -80,6 +80,8 @@ function startPoint(root: string, archive: string, tls?: { cert: string; key: st
     const child = spawn(process.execPath, [script], {
       env: {
         PATH: process.env.PATH ?? '',
+        // Windows : un processus Node lancé sans SystemRoot (et TEMP/TMP) n'a ni Winsock ni dossier temporaire ; même liste que le produit (point-admin/process.ts).
+        ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot ?? '', TEMP: process.env.TEMP ?? '', TMP: process.env.TMP ?? '' } : {}),
         POS_SYNC_TOKEN: BOOTSTRAP,
         POS_SYNC_DATA: data,
         POS_SYNC_ARCHIVE: archive,
