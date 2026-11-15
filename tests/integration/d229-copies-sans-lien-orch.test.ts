@@ -281,6 +281,18 @@ describe('(I1) imports : dossier d’un lot qui n’est pas à sa place (jonctio
     expect(existsSync(batchDir)).toBe(false);
   });
 
+  it('macOS : chemin réel rendu par le disque en forme décomposée (NFD, volume HFS+) : à sa place, retiré comme avant (D-231)', async () => {
+    let batchDir = '';
+    const disk = '/Volumes/\u00c9quipe-Donn\u00e9es';
+    const e = await failingImport((dir) => {
+      batchDir = dir;
+      IMPORT_PLACE.platform = 'darwin';
+      IMPORT_PLACE.realpath = (p) => (p === dir ? (disk + p).normalize('NFD') : disk + p);
+    });
+    expect(e).toMatchObject({ code: 'CONFLICT', message: 'Échec simulé du lot.' });
+    expect(existsSync(batchDir)).toBe(false);
+  });
+
   it('chemin réel impossible à relever : retiré comme avant (jamais un reliquat de plus pour un dossier sain)', async () => {
     let batchDir = '';
     const e = await failingImport((dir) => {
