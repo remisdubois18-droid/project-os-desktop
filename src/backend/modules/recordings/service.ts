@@ -49,7 +49,7 @@ import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/provider
 import { AUDIO_SIGNATURE_BYTES, audioSignatureProblem, audioStoredName } from '../../../core/recordings/audio';
 import { RECORDING_NOTES, RETENTION_LABELS, retentionCandidates, retentionRuleProblems } from '../../../core/recordings/retention';
 import type { MediaGate } from '../../app/media-gate';
-import { copyFileAtomic, createAppendWriter, publishPartialFile, type AppendWriter } from '../../util/files';
+import { copyFileAtomic, createAppendWriter, PARTIAL_SUFFIX, publishPartialFile, publishWithoutReplace, type AppendWriter } from '../../util/files';
 import { checksumOf, sha256, sha256File } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -207,6 +207,30 @@ interface SendStop {
  */
 function assertMeetingDirId(meetingId: string): void {
   if (!UUID_PATTERN.test(meetingId)) throw new PosError('VALIDATION', 'Identifiant de réunion invalide : rien n’a été enregistré.');
+}
+
+/**
+ * Fichier d'une capture publié sous son nom final alors que la transaction a échoué sans retrait d'accord
+ * (D229-CAPTURE-ARRET) : il reprend son nom de fichier partiel, sans jamais remplacer un fichier existant. Si le partiel
+ * est encore là et que c'est le même fichier (lien physique resté parce que son retrait a échoué, par exemple tenu par un
+ * antivirus sous Windows ; revue, R2 et R3), seul le nom final est retiré : le son reste sous le nom partiel, à reprendre,
+ * ou purgé avec lui si l'accord est retiré. Tout autre échec : le fichier reste sous son nom final, jamais effacé (limite
+ * écrite) ; l'erreur d'origine est rendue par l'appelant.
+ */
+function returnToPartial(abs: string): void {
+  const partial = `${abs}${PARTIAL_SUFFIX}`;
+  try {
+    publishWithoutReplace(abs, partial);
+  } catch {
+    try {
+      const a = statSync(abs);
+      const b = statSync(partial);
+      // Identité inconnue (numéro de nœud nul sur certains volumes) ou tailles différentes : rien n'est effacé.
+      if (a.ino !== 0 && a.ino === b.ino && a.dev === b.dev && a.size === b.size) rmSync(abs, { force: true });
+    } catch {
+      /* le fichier reste sous son nom final */
+    }
+  }
 }
 
 export class RecordingService {
@@ -911,13 +935,24 @@ export class RecordingService {
       const done = await writer.finish();
       const abs = join(this.s.info.directory, c.file_path);
       let recordingId = '';
+      let withdrawn = false;
       try {
         this.s.tx(() => {
-          if (!this.consentStillHolds(c)) throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : rien n’est conservé.');
+          if (!this.consentStillHolds(c)) {
+            withdrawn = true;
+            throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : rien n’est conservé.');
+          }
           recordingId = this.insertCaptured(c, done.size, done.sha256, false);
           this.s.db.run("UPDATE recording_captures SET status = 'finished', bytes = ?, active_ms = ?, active_since = NULL, ended_at = ?, recording_id = ? WHERE id = ?", done.size, this.activeMs(c), this.s.now(), recordingId, c.id);
         });
       } catch (e) {
+        if (!withdrawn) {
+          // Échec sans retrait d'accord (espace fermé pendant l'arrêt, base indisponible ; D229-CAPTURE-ARRET) : le
+          // fichier publié reprend son nom de fichier partiel et la capture reste ouverte en base : elle est présentée
+          // « interrompue », à reprendre ou supprimer (R-31, sans perte).
+          returnToPartial(abs);
+          throw e;
+        }
         rmSync(abs, { force: true });
         const note = errorMessages(e).join(' ');
         this.s.tx(() => {
@@ -959,14 +994,25 @@ export class RecordingService {
       const partial = `${abs}.project-os-partial`;
       if (!existsSync(partial) || statSync(partial).size === 0) throw new PosError('VALIDATION', 'Aucun son n’a été écrit avant l’interruption : rien ne peut être conservé ; supprimez la capture.');
       const done = await publishPartialFile(abs, { failure: 'La capture interrompue ne peut pas être reprise.' });
+      let withdrawn = false;
       try {
         this.s.tx(() => {
           // Accord relu dans la transaction (LM3-1) : un retrait enregistré pendant la publication l'emporte.
-          if (!this.consentStillHolds(c)) throw new PosError('VALIDATION', 'L’accord d’enregistrement de départ n’est plus en vigueur : la partie captée n’est pas conservée.');
+          if (!this.consentStillHolds(c)) {
+            withdrawn = true;
+            throw new PosError('VALIDATION', 'L’accord d’enregistrement de départ n’est plus en vigueur : la partie captée n’est pas conservée.');
+          }
           const recordingId = this.insertCaptured(c, done.size, done.sha256, true);
           this.s.db.run("UPDATE recording_captures SET status = 'recovered', bytes = ?, active_since = NULL, ended_at = ?, recording_id = ? WHERE id = ?", done.size, this.s.now(), recordingId, c.id);
         });
       } catch (e) {
+        // Même règle que l'arrêt (revue de D229-CAPTURE-ARRET, R1) : seul un accord retiré efface ; espace fermé pendant
+        // la reprise (empreinte du partiel en cours de calcul) ou base indisponible : le fichier reprend son nom partiel,
+        // la capture reste « interrompue », à reprendre.
+        if (!withdrawn) {
+          returnToPartial(abs);
+          throw e;
+        }
         rmSync(abs, { force: true });
         const note = errorMessages(e).join(' ');
         this.s.tx(() => {
@@ -990,6 +1036,15 @@ export class RecordingService {
     for (const c of open) if (!this.writers.has(c.id)) this.media?.disarmMicrophone(c.id);
     const purge = open.filter((c) => !this.writers.has(c.id) && !this.consentStillHolds(c));
     for (const c of purge) rmSync(`${join(this.s.info.directory, c.file_path)}.project-os-partial`, { force: true });
+    // Compteur recalé sur la taille réelle du partiel (F5, D229-CAPTURE-ARRET) : un morceau écrit et synchronisé dont la
+    // mise à jour en base n'a pas eu lieu (fermeture pendant un ajout) est compté ; partiel illisible : compteur inchangé.
+    const partialBytes = (c: CaptureRow): number | null => {
+      try {
+        return statSync(`${join(this.s.info.directory, c.file_path)}${PARTIAL_SUFFIX}`).size;
+      } catch {
+        return null;
+      }
+    };
     this.s.tx(() => {
       for (const c of open) {
         if (this.writers.has(c.id)) continue;
@@ -998,7 +1053,7 @@ export class RecordingService {
           this.s.db.run("UPDATE recording_captures SET status = 'discarded', active_since = NULL, ended_at = ?, note = ? WHERE id = ?", this.s.now(), note, c.id);
           this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'discarded', `Capture du micro non conservée : ${note}`, { meetingId: c.meeting_id });
         } else if (c.status !== 'interrupted') {
-          this.s.db.run("UPDATE recording_captures SET status = 'interrupted', active_ms = ?, active_since = NULL, note = ? WHERE id = ?", Number(c.active_ms), 'capture interrompue (fermeture ou arrêt brutal) ; partie synchronisée conservée sur le disque', c.id);
+          this.s.db.run("UPDATE recording_captures SET status = 'interrupted', active_ms = ?, active_since = NULL, bytes = COALESCE(?, bytes), note = ? WHERE id = ?", Number(c.active_ms), partialBytes(c), 'capture interrompue (fermeture ou arrêt brutal) ; partie synchronisée conservée sur le disque', c.id);
           this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'interrupted', 'Capture du micro interrompue : la partie déjà écrite est conservée, à reprendre ou supprimer', { meetingId: c.meeting_id });
         }
       }
