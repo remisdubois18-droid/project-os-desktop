@@ -4125,3 +4125,5 @@ connexion neuve coupée dans les 10 min est reprise une fois — sans effet de b
 jugeait une reprise dans le transport « un changement du produit, pas sans décision » : choix prudent retenu, à
 confirmer ou retirer par le propriétaire (`OPEN_QUESTIONS.md`) ; écritures conditionnelles (`If-Match`) jamais
 reprises ; non exécuté sous Windows (codes de coupure rendus par Windows non vérifiés).
+
+2026-11-15 — **Annonce d’ORCH (P-6) à M** (D-231, tranche d’ORCH `D231-E2E-WINDOWS`) : `tests/e2e/recordings.spec.ts` reçoit une attente selon le mode (« uniquement » l’état du moteur de transcription affiché sur la carte : sur l’application installée, le moteur local est livré dans le paquet, la carte propose « Transcrire » ; sur les sources, phrase « non installé » inchangée) ; constat de la seconde recette Windows (run 43733136882). Aucune session ne tourne pour ce titulaire.

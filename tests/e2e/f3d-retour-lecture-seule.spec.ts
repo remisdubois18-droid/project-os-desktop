@@ -71,6 +71,10 @@ async function openAndTake(page: Page, fromName: string, motive?: string): Promi
   const dialog = page.getByRole('dialog');
   if (await dialog.getByRole('button', { name: 'Garder ce nom' }).count()) await dialog.getByRole('button', { name: 'Garder ce nom' }).click();
   await expect(dialog).toBeHidden();
+  // « Reprendre » est asynchrone : sans fenêtre du nom, l'attente ci-dessus passe aussitôt. Le résultat (création ou mise à
+  // jour) est attendu avant le geste suivant ; sinon un nouveau prêt part avant la reprise (seconde recette Windows, run
+  // 43733136882 : « Ce projet a déjà un don ou un prêt en cours sur ce poste », D-231).
+  await expect(page.locator('#sharing-create-result')).toContainText(/Le projet « Déménagement » est (repris sur ce poste|mis à jour)/);
 }
 
 async function openProject(page: Page, name: string): Promise<void> {
