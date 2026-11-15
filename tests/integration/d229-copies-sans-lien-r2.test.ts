@@ -328,34 +328,47 @@ describe.each(PLATFORMS)('(3) (4) (5) dossiers du document remplacés par un lie
     expect(versionsOf(item.id)).toEqual([]);
   });
 
-  it('(4) réception : « recovered » remplacé par une jonction, ou « versions » : version cédée refusée, rien écrit ni retiré hors de l’espace', async () => {
-    const doc = await importDocx('Compte rendu');
+  // Revue des corrections d'ORCH (B1-a) : la réception ne refuse plus (le point fait foi : une opération reçue refusée n'est
+  // jamais rejouée) ; avec un dossier remplacé par une jonction, la version cède sa place sans être gardée, et rien n'est
+  // écrit ni retiré hors de l'espace.
+  function displaceIn(doc: DocumentDetail, cleanup: string[]): unknown {
     const svc = service() as unknown as {
       docContext(id: string): { project: unknown; item: unknown; details: unknown };
       displaceLocalVersions(project: unknown, item: unknown, details: unknown, fromNumber: number, keepIds: ReadonlySet<string>, cleanup: string[]): void;
     };
-    const displace = (cleanup: string[]) => {
-      const c = svc.docContext(doc.item.id);
-      return thrown(() => svc.displaceLocalVersions(c.project, c.item, c.details, 1, new Set(), cleanup));
-    };
+    const c = svc.docContext(doc.item.id);
+    const session = app.requireSession() as unknown as { tx<T>(fn: () => T): T };
+    try {
+      session.tx(() => svc.displaceLocalVersions(c.project, c.item, c.details, 1, new Set(), cleanup));
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+  it('(4) réception : « recovered » remplacé par une jonction : rien n’y est écrit ; la version cède sa place sans être gardée', async () => {
+    const doc = await importDocx('Compte rendu');
     const recovered = join(dirname(doc.workingPath!), 'recovered');
     const outside = join(env.root, 'recovered-ailleurs');
     mkdirSync(outside);
     symlinkSync(outside, recovered, 'junction');
     const cleanup: string[] = [];
-    expect(displace(cleanup)).toMatchObject({ code: 'CONFLICT', message: subfolderRefusal('recovered') });
+    expect(displaceIn(doc, cleanup)).toBeNull();
     expect(readdirSync(outside)).toEqual([]);
-    expect(cleanup).toEqual([]);
-    unlinkSync(recovered);
-    // Fichiers des versions derrière une jonction : la copie sous « recovered » les lirait, le nettoyage les retirerait.
+    expect(cleanup).toEqual([doc.versions[0]!.absolutePath]);
+    expect(versionsOf(doc.item.id)).toEqual([]);
+  });
+  it('(4) réception : « versions » remplacé par une jonction : rien n’y est lu ni retiré ; la version cède sa place sans être gardée', async () => {
+    const doc = await importDocx('Compte rendu');
+    const recovered = join(dirname(doc.workingPath!), 'recovered');
     const versionsOutside = join(env.root, 'versions-ailleurs');
     linkDirectory(join(dirname(doc.workingPath!), 'versions'), versionsOutside);
     const snapshot = listing(versionsOutside);
-    expect(displace(cleanup)).toMatchObject({ code: 'CONFLICT', message: subfolderRefusal('versions') });
+    const cleanup: string[] = [];
+    expect(displaceIn(doc, cleanup)).toBeNull();
     expect(cleanup).toEqual([]);
     expect(existsSync(recovered)).toBe(false);
     expect(listing(versionsOutside)).toEqual(snapshot);
-    expect(versionsOf(doc.item.id).map((v) => v.version)).toEqual([1]);
+    expect(versionsOf(doc.item.id)).toEqual([]);
   });
 
   it('(5) dossier du document dont le chemin réel est ailleurs (jonction vers un chemin de volume, injectée) : refus (A) au relevé demandé, passé au relevé automatique, ouverture refusée sans rien retirer', async () => {

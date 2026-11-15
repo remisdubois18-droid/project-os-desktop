@@ -3273,24 +3273,33 @@ export class DocumentService {
   private displaceLocalVersions(project: Project, item: Item, details: DetailsRow, fromNumber: number, keepIds: ReadonlySet<string>, cleanup: string[]): void {
     const displaced = this.s.db.all<VersionRow>('SELECT * FROM document_versions WHERE document_id = ? AND version >= ? ORDER BY version', item.id, fromNumber).filter((r) => !keepIds.has(r.id));
     if (displaced.length === 0) return;
+    // Le point fait foi (revue des corrections d'ORCH, B1-a) : la réception ne refuse jamais (une opération reçue refusée
+    // n'est jamais rejouée, le poste resterait divergent). Un fichier de version douteux — remplacé par un lien (même sans
+    // cible), porteur d'autres octets, illisible — ou un dossier du document remplacé par un lien (versions/, recovered/,
+    // jonction comprise, D229-COPIES-SANS-LIEN (4) et (5)), ou une destination déjà occupée par un lien : la version cède
+    // quand même sa place, mais rien n'en est gardé ; rien n'est lu, copié ni retiré à travers un lien, et l'historique le
+    // dit. Le travail du poste reste dans la copie de travail.
+    const notKept: number[] = [];
     for (const r of displaced) {
-      // Dossiers lus, écrits ou vidés ici (versions, `recovered/`, dossier du document) remplacés par un lien : réception
-      // refusée, rien n'est copié ni retiré à travers lui (D229-COPIES-SANS-LIEN (4)).
-      this.assertFolderInPlace(item.id, dirname(r.relative_path));
-      this.assertFolderInPlace(item.id, `files/documents/${item.id}/recovered`);
+      const versionsLinked = this.copyLink(dirname(r.relative_path)) !== null;
+      const recoveredLinked = this.copyLink(`files/documents/${item.id}/recovered`) !== null;
       const from = this.abs(r.relative_path);
-      // Fichier de la version relevé sans suivre de lien (revue de D229-COPIES-SANS-LIEN, B1) : absent, rien à garder ; un
-      // lien (même sans cible) à sa place : réception refusée, rien n'est lu hors de l'espace ni copié sous `recovered/`.
+      if (versionsLinked) {
+        // Fichier derrière un lien de dossier : ni lu, ni retiré (le retirer effacerait la cible hors de l'espace).
+        notKept.push(Number(r.version));
+        continue;
+      }
       const fromStat = lstatSync(from, { throwIfNoEntry: false });
       if (!fromStat) continue;
-      if (fromStat.isSymbolicLink()) {
-        throw new PosError('CONFLICT', `Un lien a pris la place du fichier de la version ${r.version} du document : Project OS ne le suit pas et n’en a rien copié. Retirez ce lien, puis réessayez.`, { path: from });
+      if (fromStat.isSymbolicLink() || recoveredLinked) {
+        // Lien à la place du fichier de la version : retiré lui-même par l'appelant (removeQuietly ne le suit pas).
+        notKept.push(Number(r.version));
+        cleanup.push(from);
+        continue;
       }
       // Un fichier déjà gardé sous ce nom avec d'autres octets (même numéro cédé une seconde fois) n'est jamais remplacé :
       // le nouveau reçoit un nom distinct (début de son empreinte). Destination relevée sans suivre de lien avant la copie
-      // (décision (7)) : un lien, même sans cible (`existsSync` le dit absent), fait refuser la réception, rien n'est
-      // écrit ; la copie reste exclusive (`COPYFILE_EXCL`) contre un lien posé dans l'intervalle (refusé par le système
-      // sous Linux et macOS ; sous Windows, hypothèse non éprouvée).
+      // (décision (7)) : un lien, même sans cible (`existsSync` le dit absent), y fait passer la version sans la garder.
       let name = r.file_name;
       let to = this.absWrite(`files/documents/${item.id}/recovered/${name}`);
       mkdirSync(dirname(to), { recursive: true });
@@ -3300,7 +3309,9 @@ export class DocumentService {
       }
       const kept = lstatSync(to, { throwIfNoEntry: false });
       if (kept?.isSymbolicLink()) {
-        throw new PosError('CONFLICT', `Un lien a pris la place du fichier « ${name} » dans le dossier « recovered » du document : Project OS ne le suit pas et n’y a rien écrit. Retirez ce lien, puis réessayez.`, { path: to });
+        notKept.push(Number(r.version));
+        cleanup.push(from);
+        continue;
       }
       if (!kept) {
         // Copie sans suivre de lien (`openNoFollowSync`, Windows compris), contrôlée contre la taille et l'empreinte de la
@@ -3310,9 +3321,19 @@ export class DocumentService {
         if (copied === 'absent') continue;
         if (copied === 'unreadable' || copied === 'longer' || copied.size !== r.size || copied.sha256 !== r.sha256) {
           if (copied !== 'unreadable') removeTemp(temp);
-          throw new PosError('CONFLICT', `Le fichier de la version ${r.version} du document ne correspond plus à cette version (remplacé, modifié ou illisible) : Project OS n’en a rien gardé. Vérifiez le dossier du document, puis réessayez.`, { path: from });
+          notKept.push(Number(r.version));
+          cleanup.push(from);
+          continue;
         }
-        publishWithoutReplace(temp, to);
+        try {
+          publishWithoutReplace(temp, to);
+        } catch {
+          // Destination occupée entre le relevé et la publication : le temporaire est retiré, la version n'est pas gardée.
+          removeTemp(temp);
+          notKept.push(Number(r.version));
+          cleanup.push(from);
+          continue;
+        }
       }
       cleanup.push(from);
       this.keepInRecoveryFolder(project, item, r, `files/documents/${item.id}/recovered/${name}`);
@@ -3335,8 +3356,10 @@ export class DocumentService {
       DOCUMENT_ENTITY,
       item.id,
       'version_displaced',
-      `Votre version ${numbers.join(', ')} n’a pas été retenue : une autre version est arrivée avant la vôtre. Votre fichier est conservé (copie de travail et dossier « recovered » du document) : enregistrez-le comme nouvelle version.`,
-      { ref: item.ref, versions: numbers },
+      notKept.length === 0
+        ? `Votre version ${numbers.join(', ')} n’a pas été retenue : une autre version est arrivée avant la vôtre. Votre fichier est conservé (copie de travail et dossier « recovered » du document) : enregistrez-le comme nouvelle version.`
+        : `Votre version ${numbers.join(', ')} n’a pas été retenue : une autre version est arrivée avant la vôtre. Le fichier de la version ${notKept.join(', ')} n’a pas été gardé dans le dossier « recovered » : il avait été remplacé (lien) ou modifié, ou un dossier du document est un lien ; Project OS n’a rien lu, copié ni retiré à travers un lien. Votre travail reste dans la copie de travail : enregistrez-le comme nouvelle version.`,
+      { ref: item.ref, versions: numbers, ...(notKept.length ? { notKept } : {}) },
     );
   }
 

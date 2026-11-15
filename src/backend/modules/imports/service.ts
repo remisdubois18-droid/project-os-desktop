@@ -1713,10 +1713,21 @@ function withLeftoverNotice(e: unknown, leftover: readonly TypedImportDiagnostic
  * Chemin réel et plate-forme pour le contrôle de place du retrait d'un lot (`removeQuietly`) : ceux de Node pour le produit ;
  * un essai les remplace pour jouer une jonction que Node ne voit pas comme un lien.
  */
-export const IMPORT_PLACE: { realpath?: (path: string) => string; platform?: NodeJS.Platform } = {};
+export const IMPORT_PLACE: { realpath?: (path: string) => string; platform?: NodeJS.Platform; deviceOf?: (path: string) => number | bigint } = {};
 
-/** Le chemin réel de `path` est-il celui de son dossier parent suivi de son nom (à la casse près sous Windows et macOS) ? */
+/**
+ * `path` est-il à sa place ? Même volume que son dossier parent (revue des corrections d'ORCH, I1-a : un point de montage
+ * sous Linux ou macOS, ou une jonction vers un volume sans lettre de lecteur sous Windows, dont le chemin réel ne se relève
+ * pas, change de volume), et chemin réel égal à celui du dossier parent suivi de son nom (à la casse près sous Windows et
+ * macOS). Volume ou chemin réel qui ne se relève pas : à sa place (retrait comme avant).
+ */
 function atItsPlace(path: string): boolean {
+  const deviceOf = IMPORT_PLACE.deviceOf ?? ((p: string) => lstatSync(p).dev);
+  try {
+    if (deviceOf(path) !== deviceOf(dirname(path))) return false;
+  } catch {
+    /* volume illisible : le chemin réel décide */
+  }
   const real = IMPORT_PLACE.realpath ?? ((p: string) => realpathSync.native(p));
   let expected: string;
   let actual: string;
