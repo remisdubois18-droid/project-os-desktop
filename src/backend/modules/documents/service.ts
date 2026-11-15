@@ -11,9 +11,9 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, copyFileSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
 import type {
   Binding,
   BindingIssue,
@@ -134,6 +134,9 @@ export interface ExternalSyncRefusal { documentId: string; error: PosError }
  *   illisible est passée (verrou d'un éditeur : relevée une fois lisible), une copie trop volumineuse est signalée ;
  * - `refuse` : conservation avant remplacement ou gel (génération, import d'une version, archivage) : octets relus ; une
  *   copie illisible ou trop volumineuse fait refuser l'opération, rien n'est remplacé ni figé.
+ * Copie remplacée par un lien, ou dans un dossier remplacé par un lien (D229-COPIES-SANS-LIEN) : jamais lue ; passée en
+ * `automatic`, refusée en `explicit` et `refuse` (`copyReadRefusal`) ; recréée à l'ouverture si seule la copie est un lien
+ * (`pathToOpen`). Dossier des versions remplacé par un lien : de même passé ou refusé (`folderLinkRefusal`).
  */
 type SyncMode = 'automatic' | 'explicit' | 'refuse';
 
@@ -288,6 +291,14 @@ function fileSize(path: string): number {
  */
 export const DIGEST_REUSE = { recentChangeMs: 10_000 };
 
+/**
+ * Relevés du contrôle de place des dossiers d'un document (`copyLink`, D229-COPIES-SANS-LIEN (5)) : chemin réel de Node et
+ * plate-forme du processus pour le produit ; un essai les remplace pour jouer une jonction que Node ne voit pas comme un
+ * lien (Windows, chemin de volume `\\?\Volume{…}\…`) ou la casse d'un autre système (paramètres, jamais une variable
+ * d'environnement).
+ */
+export const COPY_PLACE: { realpath(path: string): string; platform?: NodeJS.Platform } = { realpath: (path) => realpathSync.native(path) };
+
 /** Morceau de lecture d'une empreinte : un seul tampon, réutilisé (le service est synchrone, aucune lecture imbriquée). */
 const DIGEST_CHUNK_BYTES = 256 * 1024;
 let digestChunk: Buffer | undefined;
@@ -323,7 +334,8 @@ function isAbsent(e: unknown): boolean {
 /**
  * Relit en flux les octets qu'un fichier a **maintenant** et les compare à une taille enregistrée : `'absent'` si le
  * chemin n'existe pas ; `'unreadable'` s'il existe mais ne peut être lu jusqu'au bout (droits, verrou ou partage refusé
- * par un éditeur, autre chose qu'un fichier ordinaire) ; `sha: null` si sa taille diffère (rien n'est lu au-delà : des
+ * par un éditeur, autre chose qu'un fichier ordinaire, lien : jamais suivi, quel que soit le format, `openNoFollowSync`,
+ * D229-COPIES-SANS-LIEN) ; `sha: null` si sa taille diffère (rien n'est lu au-delà : des
  * octets en nombre différent ne peuvent avoir la même empreinte) ; sinon l'empreinte SHA-256 et l'identité réutilisable
  * relevée sur le descripteur, `null` si elle a changé pendant la lecture ou si le fichier vient de changer.
  */
@@ -331,7 +343,7 @@ function readDigest(path: string, size: number): { sha: string | null; stamp: st
   const startedAt = Date.now();
   let fd: number;
   try {
-    fd = openSync(path, READ_NONBLOCK);
+    fd = openNoFollowSync(path, READ_NONBLOCK);
   } catch (e) {
     return isAbsent(e) ? 'absent' : 'unreadable';
   }
@@ -614,13 +626,24 @@ function readOneCopy(path: string): Buffer {
       throw e;
     }
     const code = (e as { code?: unknown } | null)?.code;
-    const known = typeof code === 'string' && code !== '';
-    throw new PosError(
-      'CONFLICT',
-      `La copie OneNote n’a pas pu être lue${known ? ` (${code})` : ''} : vérifiez qu’elle est fermée dans l’éditeur du poste et toujours à sa place, puis relancez la vérification. Aucune version n’a été créée.`,
-      known ? { systemCode: code } : undefined,
-    );
+    throw copyReadRefusal(true, typeof code === 'string' && code !== '' ? code : null);
   }
+}
+
+/**
+ * Refus d'une copie de travail qui n'a pas pu être lue, avec son code système (`ELOOP` pour une copie remplacée par un
+ * lien, D229-COPIES-SANS-LIEN, décision (A) d'ORCH) : texte OneNote d'origine, mot pour mot ; pour les autres formats,
+ * même forme avec un libellé neutre qui dit quoi faire (l'ouverture recrée la copie, `pathToOpen`).
+ */
+function copyReadRefusal(isOne: boolean, code: string | null): PosError {
+  const known = code ? ` (${code})` : '';
+  return new PosError(
+    'CONFLICT',
+    isOne
+      ? `La copie OneNote n’a pas pu être lue${known} : vérifiez qu’elle est fermée dans l’éditeur du poste et toujours à sa place, puis relancez la vérification. Aucune version n’a été créée.`
+      : `La copie de travail n’a pas pu être lue${known} : un lien a pris sa place. Ouvrez le document pour recréer la copie depuis sa dernière version, puis réessayez. Aucune version n’a été créée.`,
+    code ? { systemCode: code } : undefined,
+  );
 }
 
 /**
@@ -637,12 +660,58 @@ function refuseProgramFile(sourcePath: string): void {
   if (isProgramFile(sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
 }
 
+/**
+ * Retire le lien `link` lui-même, posé à la place de la copie de travail (`unlink` ne suit pas un lien, sous Windows
+ * compris ; D229-COPIES-SANS-LIEN). Échec : refus d'écriture commun, rien n'est recréé.
+ */
+function removeLink(link: string): void {
+  try {
+    unlinkSync(link);
+  } catch (e) {
+    throw copyWriteFailure(e, 'la copie de travail n’a pas été recréée');
+  }
+}
+
+/**
+ * Dossier d'un document remplacé par un lien (D229-COPIES-SANS-LIEN, décisions (3) et (4) d'ORCH) : rien n'est écrit à
+ * travers lui (relevé, publication d'une version, réception) ni changé (`opening` : ouverture de la copie de travail).
+ */
+function folderLinkRefusal(link: string, documentDir: string, opening = false): PosError {
+  const own = link === documentDir;
+  return new PosError(
+    'CONFLICT',
+    `${own ? 'Le dossier de ce document' : `Le dossier « ${basename(link)} » de ce document`} a été remplacé par un lien : Project OS ne le suit pas et n’y a rien ${opening ? 'changé' : 'écrit'}. Remettez ${own ? 'le dossier du document' : 'ce dossier'} à sa place, puis réessayez.`,
+    { path: link },
+  );
+}
+
+/**
+ * Dossier `dir` sous `root` à sa place (D229-COPIES-SANS-LIEN (5), règle d'`atItsPlace` de `projectfile/shared.ts`) : sous
+ * Windows, une jonction vers un chemin de volume (`\\?\Volume{…}\…`) n'est pas vue comme un lien par `lstat` de Node. Son
+ * chemin réel doit être celui de `root` suivi du chemin relatif ; à la casse près sous Windows et macOS. Chemin réel qui ne
+ * se relève pas : à sa place (jamais un faux refus).
+ */
+function atItsPlace(root: string, dir: string): boolean {
+  let expected: string;
+  let actual: string;
+  try {
+    expected = join(COPY_PLACE.realpath(root), relative(root, dir));
+    actual = COPY_PLACE.realpath(dir);
+  } catch {
+    return true;
+  }
+  if (actual === expected) return true;
+  const platform = COPY_PLACE.platform ?? process.platform;
+  return (platform === 'win32' || platform === 'darwin') && actual.toLowerCase() === expected.toLowerCase();
+}
+
+/** Retire un fichier sans erreur ; un lien (même sans cible) est retiré lui-même, jamais rendu inscriptible (D229-COPIES-SANS-LIEN (1)). */
 function removeQuietly(path: string): void {
   try {
-    if (existsSync(path)) {
-      makeWritable(path);
-      unlinkSync(path);
-    }
+    const st = lstatSync(path, { throwIfNoEntry: false });
+    if (!st) return;
+    if (!st.isSymbolicLink()) makeWritable(path);
+    unlinkSync(path);
   } catch {
     /* fichier orphelin : sans conséquence sur les données */
   }
@@ -1753,6 +1822,43 @@ export class DocumentService {
   }
 
   /**
+   * Lien (symbolique, ou jonction sous Windows) à la place de la copie de travail ou du dossier `relativePath`, ou de l'un
+   * des dossiers entre la racine des documents (`files/documents` de l'espace, ou le dossier des documents réglé) et lui :
+   * chemin de ce lien, `null` sinon (D229-COPIES-SANS-LIEN, décisions (A), (C) et, relance 2, (4) : dossiers où le relevé,
+   * une version ou la réception écrivent). Marche de `requireConfinedPath` (`util/files.ts`) : `lstat` de chaque élément
+   * sous la racine, arrêt au premier absent, sans la règle POSIX sur les dossiers au-dessus ; chaque dossier doit en plus
+   * être à sa place (`atItsPlace`, décision (5) : jonction que Node ne voit pas comme un lien). La racine elle-même n'est
+   * pas relevée (un dossier des documents réglé peut être une jonction ou un lecteur associé). Aucun fichier de l'espace
+   * n'est légitimement un lien. Limite : un lien posé entre ce relevé et l'usage du chemin est encore traversé pour les
+   * dossiers (Node n'offre pas `openat`) ; au dernier élément, les ouvertures refusent le lien d'elles-mêmes
+   * (`openNoFollowSync`).
+   */
+  private copyLink(relativePath: string): string | null {
+    const root = this.abs('files/documents');
+    const rel = relative(root, this.abs(relativePath));
+    if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
+    let cur = root;
+    for (const part of rel.split(sep)) {
+      cur = join(cur, part);
+      let st: Stats;
+      try {
+        st = lstatSync(cur);
+      } catch {
+        return null; // absent (ou illisible) : rien n'est lu au-delà ; l'usage le dira
+      }
+      if (st.isSymbolicLink() || (st.isDirectory() && !atItsPlace(root, cur))) return cur;
+      if (!st.isDirectory()) return null;
+    }
+    return null;
+  }
+
+  /** Dossier `relativeDir` du document (ou l'un de ceux au-dessus) remplacé par un lien : refus (`folderLinkRefusal`). */
+  private assertFolderInPlace(documentId: string, relativeDir: string, opening = false): void {
+    const link = this.copyLink(relativeDir);
+    if (link) throw folderLinkRefusal(link, this.abs(`files/documents/${documentId}`), opening);
+  }
+
+  /**
    * État de la copie de travail par rapport à la dernière version. `reuse` : empreinte mémorisée admise (voir
    * `checkFile`) — affichage (fiche, liste, recherche) et relevé automatique au retour (`oneExternalSnapshot` en mode
    * `automatic`) ; sans `reuse` : décision prise sur les octets relus (demande de la personne, conservation). Une copie présente mais illisible est montrée absente (le contrat n'a pas d'autre état) : une décision
@@ -1760,6 +1866,9 @@ export class DocumentService {
    */
   private workingStatus(details: DetailsRow | undefined, latest: VersionRow | undefined, reuse: boolean): WorkingCopyStatus {
     if (!details || !latest) return 'unchanged';
+    // Copie remplacée par un lien, ou dans un dossier remplacé par un lien : jamais lue ; recréée à l'ouverture si seule la
+    // copie est un lien (sinon l'ouverture est refusée : bandeau alors inexact, limite dite).
+    if (this.copyLink(details.working_path)) return 'missing';
     const check = this.checkFile(this.abs(details.working_path), this.copyReference(details.document_id, latest), reuse);
     return check === 'same' ? 'unchanged' : check === 'different' ? 'modified' : 'missing';
   }
@@ -1973,17 +2082,35 @@ export class DocumentService {
   /**
    * Texte d'un fichier pour la recherche (formats connus) ; vide sinon, y compris au-delà de la capacité de l'outil de
    * lecture (`READ_TOOL_MAX_BYTES`) : le document est accepté sans texte (D-SD-5), la note de version le dit
-   * (`capacityNote`).
+   * (`capacityNote`). `name` : nom qui choisit le lecteur, quand `path` est une copie sous un nom temporaire (relevé,
+   * D229-COPIES-SANS-LIEN (D)) ; la copie est alors lue sous un double de cette extension (lien physique, sinon copie),
+   * retiré aussitôt : certains lecteurs choisissent leur lecture d'après l'extension du fichier lu (courriel `.msg`,
+   * ODF à plat). Double seulement pour un format qu'un lecteur ou un adaptateur connaît, dans la capacité de lecture
+   * (relance 2, décision (6)) ; sinon, ou double impossible : texte vide, comme avant.
    */
-  private textOf(path: string): string {
-    if (extname(path).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'Le texte OneNote nécessite le lecteur asynchrone. Aucune version sans texte vérifié n’a été créée.');
+  private textOf(path: string, name = path): string {
+    if (extname(name).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'Le texte OneNote nécessite le lecteur asynchrone. Aucune version sans texte vérifié n’a été créée.');
+    let read = path;
     try {
+      if (extname(path).toLowerCase() !== extname(name).toLowerCase()) {
+        if (!readerFor(name)) adapterFor(name); // format inconnu : refusé ici, texte vide
+        if (statSync(path).size > READ_TOOL_MAX_BYTES) return '';
+        const double = `${path}${extname(name)}`;
+        try {
+          linkSync(path, double);
+        } catch {
+          copyFileSync(path, double, constants.COPYFILE_EXCL);
+        }
+        read = double;
+      }
       // Mission 4 de L (FMT-6) : formats importés comme pièce, lus par un lecteur en lecture seule.
-      const reader = readerFor(path);
-      if (reader) return reader.paragraphs(path).filter((t) => t.trim() !== '').join('\n');
-      return adapterFor(path).read(path).text;
+      const reader = readerFor(name);
+      if (reader) return reader.paragraphs(read).filter((t) => t.trim() !== '').join('\n');
+      return adapterFor(name).read(read).text;
     } catch {
       return '';
+    } finally {
+      if (read !== path) removeTemp(read);
     }
   }
 
@@ -2107,6 +2234,8 @@ export class DocumentService {
         // sources n'ont pas été résolues avant la conservation — avant le premier fichier écrit.
         if (!readsChecked) this.assertReadsEveryUsedItem(bindings, ctx);
         const { relativePath, fileName } = this.versionPath(details, version);
+        // Dossier des versions (ou du document) remplacé par un lien : refus avant le temporaire (D229-COPIES-SANS-LIEN (4)).
+        this.assertFolderInPlace(item.id, dirname(relativePath));
         const target = this.absWrite(relativePath);
         mkdirSync(join(target, '..'), { recursive: true });
         const temp = `${target}.gen`;
@@ -2314,6 +2443,8 @@ export class DocumentService {
    * les cas par l'appelant (`discard`).
    */
   private writeVersion(plan: VersionPlan, details: DetailsRow, written: string[], oneUndo?: { undo: (() => void)[]; discard: string[] }): void {
+    // Rien n'est écrit à travers un lien de dossier (version, copie de travail ; D229-COPIES-SANS-LIEN (4)).
+    this.assertFolderInPlace(details.document_id, dirname(plan.relativePath));
     const target = this.absWrite(plan.relativePath);
     const { content, stored } = plan;
     if (Buffer.isBuffer(content)) writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
@@ -2697,20 +2828,36 @@ export class DocumentService {
     // Décision déjà prise à l'instant par le relevé d'un projet (octets relus, `needsRelease`) : la copie à côté, validée
     // par son empreinte ci-dessous, tranche — la copie n'est pas relue une seconde fois.
     const vouched = this.vouched.delete(documentId);
+    const isOne = extname(workingPath).toLowerCase() === '.one';
+    // Lien à la place de la copie ou d'un dossier au-dessus d'elle (D229-COPIES-SANS-LIEN, décisions (A) et (C)) : jamais
+    // lu. Relevé automatique : passé, comme une copie verrouillée ; relevé demandé ou conservation : refusé ; l'ouverture
+    // recrée une copie remplacée par un lien (`pathToOpen`).
+    if (this.copyLink(details.working_path)) {
+      if (mode === 'automatic') return null;
+      throw copyReadRefusal(isOne, 'ELOOP');
+    }
+    // Dossier où le relevé écrit (`versions/`) remplacé par un lien (décision (4)) : rien n'y est écrit, avant même de
+    // relire la copie ; relevé automatique : passé.
+    const folderLink = this.copyLink(`files/documents/${details.document_id}/versions`);
+    if (folderLink) {
+      if (mode === 'automatic') return null;
+      throw folderLinkRefusal(folderLink, this.abs(`files/documents/${details.document_id}`));
+    }
     const check = vouched ? 'different' : this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
     if (check === 'unreadable' && mode === 'refuse') {
       throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
     }
     if (check !== 'different') return null;
-    const isOne = extname(workingPath).toLowerCase() === '.one';
     const oneRefusal = () => new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
     if (isOne && !oneBeyondReader(workingPath)) throw oneRefusal();
     // Copie en flux à côté des versions (même volume : publiée ensuite par lien, sans recopie).
     const temp = this.absWrite(`files/documents/${details.document_id}/versions/.releve-${randomUUID()}${TEMP_SUFFIX}`);
-    const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque', isOne ? { noFollow: true } : {});
+    // Lien jamais suivi, quel que soit le format (D229-COPIES-SANS-LIEN).
+    const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque', { noFollow: true });
     if (typeof copied !== 'object') {
       // Verrou posé entre le contrôle et la lecture (éditeur qui enregistre), copie disparue ou changée pendant la
-      // lecture : le relevé passe la copie, relevée une fois lisible.
+      // lecture, lien posé dans l'intervalle : le relevé passe la copie, relevée une fois lisible (un lien y est alors
+      // refusé, ci-dessus).
       if (mode !== 'refuse') return null;
       throw new PosError('INTERNAL', 'La copie de travail modifiée n’a pas pu être lue (fichier encore verrouillé par l’éditeur ?). Réessayez après l’avoir fermée.', { path: workingPath });
     }
@@ -2724,7 +2871,8 @@ export class DocumentService {
       }
       // Copie OneNote revenue à 16 Mio au plus entre le relevé de sa taille et sa copie : elle relève du lecteur.
       if (isOne && staged.size <= MAX_ONE_INPUT_BYTES) throw oneRefusal();
-      const text = isOne ? '' : this.textOf(workingPath);
+      // Texte lu sur les octets copiés, jamais sur la copie (un lien posé pendant la copie, D229-COPIES-SANS-LIEN (D)).
+      const text = isOne ? '' : this.textOf(staged.path, workingPath);
       const note = isOne ? ONE_TOO_LARGE_NOTE : capacityNote(workingPath, staged.size);
       return { documentId, staged, text, note };
     } catch (e) {
@@ -2787,6 +2935,9 @@ export class DocumentService {
     const rows = this.versionRows(documentId);
     const latest = rows[rows.length - 1];
     if (!details || !latest || details.archived_at) return false;
+    // Copie-lien, ou dossier des versions remplacé par un lien : relevé demandé, le document est relevé pour que son refus
+    // soit dit (`prepareReleve`) ; automatique, passé.
+    if (this.copyLink(details.working_path) || this.copyLink(`files/documents/${documentId}/versions`)) return mode !== 'automatic';
     return this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different';
   }
 
@@ -2887,9 +3038,14 @@ export class DocumentService {
     const rows = this.versionRows(documentId), latest = rows[rows.length - 1];
     // Relevé qui décide de créer une version : octets relus (hors relevé automatique, sur une identité qui n'a pas bougé) ;
     // les octets capturés sont comparés à la dernière version ci-dessous, puis dans la transaction.
-    if (!latest || this.workingStatus(c.details, latest, syncModeOf(p) === 'automatic') !== 'modified') return null;
+    // Copie-lien (D229-COPIES-SANS-LIEN) : passée au relevé automatique ; sur demande, refus d'origine du lecteur borné
+    // (`readOneCopy`, lien jamais suivi : ELOOP), ou le même texte pour un lien de dossier, que l'ouverture suivrait.
+    const link = latest ? this.copyLink(c.details.working_path) : null;
+    if (link && syncModeOf(p) === 'automatic') return null;
+    if (!latest || (!link && this.workingStatus(c.details, latest, syncModeOf(p) === 'automatic') !== 'modified')) return null;
     this.assertDocWritable(c);
     const path = this.abs(c.details.working_path);
+    if (link && link !== path) throw copyReadRefusal(true, 'ELOOP');
     const bytes = readOneCopy(path);
     const sha = sha256(bytes);
     // Décision validée par les octets lus : une copie revenue au contenu de la dernière version n'est pas relue.
@@ -2963,7 +3119,16 @@ export class DocumentService {
       return this.pathToOpen(documentId, rows[rows.length - 1]!.id);
     }
     const latest = rows[rows.length - 1]!;
-    if (!existsSync(path)) {
+    // Dernière version joignable seulement à travers un lien de dossier (dossier du document ou `versions/`,
+    // D229-COPIES-SANS-LIEN, décision (3) d'ORCH) : le retirer rendrait toutes les versions introuvables ; ouverture
+    // refusée, lien gardé. Limite dite : le bandeau de la copie montrée absente (« recréée à la prochaine ouverture ») est
+    // alors inexact.
+    this.assertFolderInPlace(documentId, dirname(latest.relative_path), true);
+    // Copie seule remplacée par un lien (décision (B)) : traitée comme absente ; le lien lui-même est retiré, jamais ce
+    // qu'il vise, puis la copie recréée sans lui : rien n'est lu ni écrit à travers lui.
+    const link = this.copyLink(c.details.working_path);
+    if (link) removeLink(link);
+    if (link || !existsSync(path)) {
       // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue), sur ses
       // octets relus et contrôlés. Des octets altérés recopiés ici deviendraient, au relevé suivant, une version « hors
       // application » en règle.
@@ -3109,10 +3274,23 @@ export class DocumentService {
     const displaced = this.s.db.all<VersionRow>('SELECT * FROM document_versions WHERE document_id = ? AND version >= ? ORDER BY version', item.id, fromNumber).filter((r) => !keepIds.has(r.id));
     if (displaced.length === 0) return;
     for (const r of displaced) {
+      // Dossiers lus, écrits ou vidés ici (versions, `recovered/`, dossier du document) remplacés par un lien : réception
+      // refusée, rien n'est copié ni retiré à travers lui (D229-COPIES-SANS-LIEN (4)).
+      this.assertFolderInPlace(item.id, dirname(r.relative_path));
+      this.assertFolderInPlace(item.id, `files/documents/${item.id}/recovered`);
       const from = this.abs(r.relative_path);
-      if (!existsSync(from)) continue;
+      // Fichier de la version relevé sans suivre de lien (revue de D229-COPIES-SANS-LIEN, B1) : absent, rien à garder ; un
+      // lien (même sans cible) à sa place : réception refusée, rien n'est lu hors de l'espace ni copié sous `recovered/`.
+      const fromStat = lstatSync(from, { throwIfNoEntry: false });
+      if (!fromStat) continue;
+      if (fromStat.isSymbolicLink()) {
+        throw new PosError('CONFLICT', `Un lien a pris la place du fichier de la version ${r.version} du document : Project OS ne le suit pas et n’en a rien copié. Retirez ce lien, puis réessayez.`, { path: from });
+      }
       // Un fichier déjà gardé sous ce nom avec d'autres octets (même numéro cédé une seconde fois) n'est jamais remplacé :
-      // le nouveau reçoit un nom distinct (début de son empreinte).
+      // le nouveau reçoit un nom distinct (début de son empreinte). Destination relevée sans suivre de lien avant la copie
+      // (décision (7)) : un lien, même sans cible (`existsSync` le dit absent), fait refuser la réception, rien n'est
+      // écrit ; la copie reste exclusive (`COPYFILE_EXCL`) contre un lien posé dans l'intervalle (refusé par le système
+      // sous Linux et macOS ; sous Windows, hypothèse non éprouvée).
       let name = r.file_name;
       let to = this.absWrite(`files/documents/${item.id}/recovered/${name}`);
       mkdirSync(dirname(to), { recursive: true });
@@ -3120,9 +3298,21 @@ export class DocumentService {
         name = `${basename(r.file_name, extname(r.file_name))}.${r.sha256.slice(0, 8)}${extname(r.file_name)}`;
         to = this.absWrite(`files/documents/${item.id}/recovered/${name}`);
       }
-      if (!existsSync(to)) {
-        copyFileSync(from, to);
-        makeWritable(to);
+      const kept = lstatSync(to, { throwIfNoEntry: false });
+      if (kept?.isSymbolicLink()) {
+        throw new PosError('CONFLICT', `Un lien a pris la place du fichier « ${name} » dans le dossier « recovered » du document : Project OS ne le suit pas et n’y a rien écrit. Retirez ce lien, puis réessayez.`, { path: to });
+      }
+      if (!kept) {
+        // Copie sans suivre de lien (`openNoFollowSync`, Windows compris), contrôlée contre la taille et l'empreinte de la
+        // version avant d'être publiée sans remplacement : d'autres octets ne sont jamais gardés comme cette version (B1).
+        const temp = tempBeside(to);
+        const copied = copyToNewFile(from, temp, 'la version cédée n’a pas été gardée', { noFollow: true, maxBytes: r.size });
+        if (copied === 'absent') continue;
+        if (copied === 'unreadable' || copied === 'longer' || copied.size !== r.size || copied.sha256 !== r.sha256) {
+          if (copied !== 'unreadable') removeTemp(temp);
+          throw new PosError('CONFLICT', `Le fichier de la version ${r.version} du document ne correspond plus à cette version (remplacé, modifié ou illisible) : Project OS n’en a rien gardé. Vérifiez le dossier du document, puis réessayez.`, { path: from });
+        }
+        publishWithoutReplace(temp, to);
       }
       cleanup.push(from);
       this.keepInRecoveryFolder(project, item, r, `files/documents/${item.id}/recovered/${name}`);

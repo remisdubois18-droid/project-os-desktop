@@ -17,8 +17,8 @@
  *   créé, et la réponse ne dépend jamais d'un objet caché.
  * Les écritures passent toutes par les services du noyau (`session.items`, `session.projects`).
  */
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { basename, extname, join } from 'node:path';
+import { lstatSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync } from 'node:fs';
+import { basename, dirname, extname, join } from 'node:path';
 import type {
   DocumentScan,
   ImportBatch,
@@ -65,7 +65,7 @@ import {
   type PlannedRow,
   externalMatchNote,
 } from '../../../core/imports';
-import { writeFileAtomic } from '../../util/files';
+import { removeTreeSync, writeFileAtomic } from '../../util/files';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
@@ -1702,13 +1702,57 @@ function withLeftoverNotice(e: unknown, leftover: readonly TypedImportDiagnostic
   return Object.assign(new PosError(translated.code, `${translated.message} ${notice}`, translated.details), { cause: e });
 }
 
-/** Supprime un fichier ou un dossier (fichiers en lecture seule compris), sans lever d'erreur. */
+/**
+ * Supprime un fichier ou un dossier (fichiers en lecture seule compris), sans lever d'erreur. Relevé sans suivre de lien
+ * (`lstat`, D229-COPIES-SANS-LIEN (G)) : un lien (symbolique ou jonction) à cet emplacement est retiré lui-même ; un
+ * dossier ou un fichier par `removeTreeSync` (relance 2, décision (2) : retrait sans `rmSync` ni `chmod`, lecture seule
+ * comprise sous le Node d'Electron, D-226 TECH.retrait-lecture-seule), qui retire un lien du dossier lui-même et ne
+ * parcourt jamais un dossier d'un autre volume (jonction de montage que Node ne voit pas comme un lien).
+ */
+/**
+ * Chemin réel et plate-forme pour le contrôle de place du retrait d'un lot (`removeQuietly`) : ceux de Node pour le produit ;
+ * un essai les remplace pour jouer une jonction que Node ne voit pas comme un lien.
+ */
+export const IMPORT_PLACE: { realpath?: (path: string) => string; platform?: NodeJS.Platform } = {};
+
+/** Le chemin réel de `path` est-il celui de son dossier parent suivi de son nom (à la casse près sous Windows et macOS) ? */
+function atItsPlace(path: string): boolean {
+  const real = IMPORT_PLACE.realpath ?? ((p: string) => realpathSync.native(p));
+  let expected: string;
+  let actual: string;
+  try {
+    expected = join(real(dirname(path)), basename(path));
+    actual = real(path);
+  } catch {
+    return true;
+  }
+  if (actual === expected) return true;
+  const platform = IMPORT_PLACE.platform ?? process.platform;
+  return (platform === 'win32' || platform === 'darwin') && actual.toLowerCase() === expected.toLowerCase();
+}
+
 function removeQuietly(path: string): void {
   try {
-    if (!existsSync(path)) return;
-    if (statSync(path).isDirectory()) for (const name of readdirSync(path)) chmodSync(join(path, name), 0o644);
-    else chmodSync(path, 0o644);
-    rmSync(path, { recursive: true, force: true });
+    const st = lstatSync(path, { throwIfNoEntry: false });
+    if (!st) return;
+    if (st.isSymbolicLink()) {
+      unlinkSync(path);
+      return;
+    }
+    // Revue de D229-COPIES-SANS-LIEN (I1) : sous Windows, une jonction vers un chemin de volume (« \\??\\Volume{…}\\… »)
+    // n'est pas vue comme un lien par Node ; son chemin réel n'est alors pas celui du dossier parent suivi de son nom. Une
+    // telle entrée n'est jamais parcourue : seule l'entrée elle-même est retirée (rmdirSync retire une jonction sans
+    // toucher à sa cible ; un vrai dossier non vide refuse et reste, sans conséquence). Chemin réel qui ne se relève pas :
+    // retrait comme avant (jamais un reliquat de plus pour un dossier sain).
+    if (st.isDirectory() && !atItsPlace(path)) {
+      try {
+        rmdirSync(path);
+      } catch {
+        /* l'entrée reste : rien n'est parcouru */
+      }
+      return;
+    }
+    removeTreeSync(path);
   } catch {
     /* sans conséquence : le fichier orphelin n'est référencé par aucun lot */
   }
