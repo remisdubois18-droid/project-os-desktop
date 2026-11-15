@@ -14,7 +14,8 @@
  * Windows simulé par `NO_FOLLOW_OPEN.flag = 0` ; chemin réel des imports injecté par `IMPORT_PLACE` (jamais une variable
  * d'environnement). Les essais qui posent un lien de fichier s'ignorent, avec leur motif, sur un poste qui refuse d'en créer.
  */
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { removeTreeSync } from '../../src/backend/util/files';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,7 +42,7 @@ const linkRefusal = ((): string | null => {
   } catch (e) {
     return (e as NodeJS.ErrnoException).code ?? 'refus';
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeTreeSync(dir);
   }
 })();
 const IGNORE = linkRefusal ? ` — ignoré : ce poste refuse de créer un lien symbolique (${linkRefusal})` : '';
@@ -112,7 +113,7 @@ describe.each(PLATFORMS)('ORCH — %s', (_label, flag) => {
     writeFileSync(secret, 'SECRET DU POSTE');
     const before = fileState(secret);
     const versionFile = doc.versions[0]!.absolutePath;
-    rmSync(versionFile, { force: true });
+    unlinkSync(versionFile);
     symlinkSync(secret, versionFile);
     const { error, cleanup } = displace(doc.item.id);
     expect(error).toBeNull();
@@ -126,7 +127,7 @@ describe.each(PLATFORMS)('ORCH — %s', (_label, flag) => {
     const doc = await importDocx('Compte rendu');
     const absent = join(env.root, 'ailleurs', 'absent.docx');
     const versionFile = doc.versions[0]!.absolutePath;
-    rmSync(versionFile, { force: true });
+    unlinkSync(versionFile);
     symlinkSync(absent, versionFile);
     const { error, cleanup } = displace(doc.item.id);
     expect(error).toBeNull();
@@ -183,7 +184,7 @@ describe.each(PLATFORMS)('ORCH — %s', (_label, flag) => {
     expect(await app.call('documents.syncExternal', { projectId })).toEqual([{ documentId: doc.item.id, ref: doc.item.ref, version: 3 }]);
     const source = writeDocx(join(env.root, 'Nouvelle.docx'), p('Version importée'));
     expect((await app.call('documents.importVersion', { documentId: doc.item.id, sourcePath: source })).versions.map((v) => v.version)).toEqual([1, 2, 3, 4]);
-    rmSync(doc.workingPath!, { force: true });
+    unlinkSync(doc.workingPath!);
     const opened = await app.call('documents.pathToOpen', { documentId: doc.item.id });
     expect(opened.readOnly).toBe(false);
     expect(lstatSync(opened.path).isFile()).toBe(true);

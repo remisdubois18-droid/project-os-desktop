@@ -22,7 +22,7 @@
  * Windows simulé : `NO_FOLLOW_OPEN.flag = 0` (objet de réglage des essais de `bounded-file.ts`), jamais une variable
  * d'environnement. Modes : un fichier en lecture seule est relevé tel qu'il était avant l'essai (0o444 partout).
  */
-import { chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +34,7 @@ import { DocumentService } from '../../src/backend/modules/documents/service';
 import { ImportService } from '../../src/backend/modules/imports/service';
 import * as bounded from '../../src/backend/util/bounded-file';
 import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
-import { TEMP_SUFFIX } from '../../src/backend/util/files';
+import { removeTreeSync, TEMP_SUFFIX } from '../../src/backend/util/files';
 import { sha256 } from '../../src/backend/util/hash';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
@@ -80,7 +80,7 @@ const linkRefusal = ((): string | null => {
     if (code === 'EPERM' || code === 'EACCES') return code;
     throw e;
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeTreeSync(dir);
   }
 })();
 const IGNORE = linkRefusal ? ` — ignoré : ce poste refuse de créer un lien symbolique (${linkRefusal})` : '';
@@ -151,7 +151,7 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
     hook.onOpen = (path) => {
       if (!done && path.includes('.releve-') && path.endsWith(TEMP_SUFFIX)) {
         done = true;
-        rmSync(doc.workingPath!);
+        unlinkSync(doc.workingPath!);
         symlinkSync(target, doc.workingPath!);
       }
     };
@@ -200,7 +200,7 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
 
   it.skipIf(linkRefusal !== null)(`copie OneNote remplacée par un lien, relevé automatique : passée sans version ni refus, lecteur jamais lancé${IGNORE}`, async () => {
     const carnet = importOne('Carnet');
-    rmSync(carnet.workingPath!);
+    unlinkSync(carnet.workingPath!);
     writeFileSync(join(env.root, 'ailleurs', 'Autre.one'), 'autres octets ONE');
     symlinkSync(join(env.root, 'ailleurs', 'Autre.one'), carnet.workingPath!);
     const reader = vi.spyOn(one, 'readOne');
@@ -228,7 +228,7 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
     const same = join(env.root, 'ailleurs', 'meme-version.docx');
     writeFileSync(same, readFileSync(v1.absolutePath));
     chmodSync(v1.absolutePath, 0o644);
-    rmSync(v1.absolutePath);
+    unlinkSync(v1.absolutePath);
     symlinkSync(same, v1.absolutePath);
     expect(await rejection(app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id }))).toMatchObject({ code: 'NOT_FOUND', message: 'Le fichier de la version 1 est illisible dans l’espace.' });
     expect((await app.call('documents.get', { documentId: doc.item.id })).versions[0]!.intact).toBe(false);
@@ -270,7 +270,7 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
   it.skipIf(linkRefusal !== null || !existsSync('/proc/self/fd'))(`R5 descripteurs : 30 relevés et refus sur une copie-lien ne laissent aucun descripteur ouvert (Linux)${IGNORE}`, async () => {
     const fdCount = (): number => readdirSync('/proc/self/fd').length;
     const doc = await importDocx('Compte rendu');
-    rmSync(doc.workingPath!);
+    unlinkSync(doc.workingPath!);
     symlinkSync(target, doc.workingPath!);
     await app.call('documents.syncExternal', { documentId: doc.item.id }).catch(() => undefined);
     const before = fdCount();
@@ -288,7 +288,7 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
 
   it.skipIf(linkRefusal !== null)(`R6 « Ouvrir » une copie remplacée par un lien : copie recréée (fichier ordinaire, octets de la version), fichier visé intact${IGNORE}`, async () => {
     const doc = await importDocx('Compte rendu');
-    rmSync(doc.workingPath!);
+    unlinkSync(doc.workingPath!);
     symlinkSync(target, doc.workingPath!);
     const opened = await app.call('documents.pathToOpen', { documentId: doc.item.id });
     expect(opened).toEqual({ path: doc.workingPath, readOnly: false });
