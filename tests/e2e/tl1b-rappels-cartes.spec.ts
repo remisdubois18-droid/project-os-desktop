@@ -15,6 +15,13 @@ import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } fro
 import { applyHostedDisplay } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 
+// D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
+// le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
+const SANS_DOUBLE_NOTIFICATION = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
+/** Dossier des réglages du poste : `userData` de l'essai sur les sources ; en empaqueté, `PROJECT_OS_USER_DATA` est ignoré et c'est le profil simulé (CH-88). */
+const dossierReglages = (s: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(s.profile, 'AppData', 'Roaming', 'Project OS') : s.userData);
+const MOTIF_SANS_DOUBLE = 'PROJECT_OS_FAKE_NOTIFICATION ignorée par l’application installée : aucun fichier de notifications à lire';
+
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
     async ({ method, params }) => {
@@ -51,7 +58,7 @@ const addDays = (iso: string, n: number) => {
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const settingsOf = (s: Sandbox) => JSON.parse(readFileSync(join(s.userData, 'settings.json'), 'utf8')) as Record<string, unknown>;
+const settingsOf = (s: Sandbox) => JSON.parse(readFileSync(join(dossierReglages(s), 'settings.json'), 'utf8')) as Record<string, unknown>;
 const button = (page: Page) => page.getByTestId('reminders-button');
 const panel = (page: Page) => page.getByTestId('reminders-panel');
 const section = (page: Page) => page.getByTestId('board-cards-section');
@@ -316,6 +323,7 @@ async function prepared(s: Sandbox, withLateAction: boolean) {
 }
 
 test('notification des cartes : deux lignes distinctes au lancement (texte existant inchangé), nombres seulement, une par jour', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   test.setTimeout(300_000);
   const s = sandbox();
   await prepared(s, true);
@@ -350,7 +358,7 @@ test('notification des cartes : deux lignes distinctes au lancement (texte exist
   const days = saved.boardReminderDays ?? {};
   expect(Object.keys(days)).toHaveLength(1);
   const workspace = Object.keys(days)[0]!;
-  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...saved, boardReminderDays: { [workspace]: addDays(isoToday(), -1) } }));
+  writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...saved, boardReminderDays: { [workspace]: addDays(isoToday(), -1) } }));
   ({ app, page } = await launchWithFake(s, file));
   await expect.poll(() => cardLines(file).length, { timeout: 30_000 }).toBe(2);
   expect((settingsOf(s).boardReminderDays as Record<string, string>)[workspace]).toBe(isoToday());
@@ -359,6 +367,7 @@ test('notification des cartes : deux lignes distinctes au lancement (texte exist
 });
 
 test('une carte du tableau seule ne déclenche jamais la notification existante ; cartes toutes cochées : aucune notification', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   test.setTimeout(300_000);
   const s = sandbox();
   const ids = await prepared(s, false);
@@ -374,7 +383,7 @@ test('une carte du tableau seule ne déclenche jamais la notification existante 
   await expect(button(page)).toHaveAccessibleName('Rappels du jour : aucun', { timeout: 20_000 });
   await app.close();
   const saved = settingsOf(s);
-  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...saved, boardReminderDays: {} }));
+  writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...saved, boardReminderDays: {} }));
   const file2 = join(s.root, 'notifications2.jsonl');
   ({ app, page } = await launchWithFake(s, file2));
   await expect(button(page)).toBeVisible({ timeout: 20_000 });
@@ -384,6 +393,7 @@ test('une carte du tableau seule ne déclenche jamais la notification existante 
 });
 
 test('notification des cartes coupée à l’écran (clic puis état, puis clavier) : relance sans ligne des cartes, ligne existante inchangée', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   test.setTimeout(300_000);
   const s = sandbox();
   await prepared(s, true);
@@ -403,7 +413,7 @@ test('notification des cartes coupée à l’écran (clic puis état, puis clavi
   await shot(page, 'tl1b-rappels-06-case', { hideNotifications: true });
   await app.close();
 
-  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...settingsOf(s), boardReminderDays: {} }));
+  writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...settingsOf(s), boardReminderDays: {} }));
   const file2 = join(s.root, 'notifications2.jsonl');
   ({ app, page } = await launchWithFake(s, file2));
   await expect.poll(() => oldLines(file2).length, { timeout: 30_000 }).toBe(1);
@@ -428,10 +438,11 @@ test('notification des cartes coupée à l’écran (clic puis état, puis clavi
 });
 
 test('ancien settings.json avec la notification de bureau coupée : celle des cartes la suit, aucune surprise', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   test.setTimeout(300_000);
   const s = sandbox();
   await prepared(s, true);
-  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...settingsOf(s), desktopReminders: false }));
+  writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...settingsOf(s), desktopReminders: false }));
   const file = join(s.root, 'notifications.jsonl');
   const { app, page } = await launchWithFake(s, file);
   await expect(button(page)).toBeVisible({ timeout: 20_000 });
@@ -444,6 +455,7 @@ test('ancien settings.json avec la notification de bureau coupée : celle des ca
 });
 
 test('système sans notification : phrase propre à l’écran, distincte de celle des rappels du projet', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   test.setTimeout(300_000);
   const s = sandbox();
   await prepared(s, true);
@@ -456,6 +468,7 @@ test('système sans notification : phrase propre à l’écran, distincte de cel
 });
 
 test('équipe : un compte limité, relance sans état du jour : ni notification ni nombre pour la carte qu’il ne lit pas', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -485,7 +498,7 @@ test('équipe : un compte limité, relance sans état du jour : ni notification 
   await app.close();
 
   // Nouveau lancement sous le compte limité, jour non inscrit : aucune notification ni nombre.
-  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...settingsOf(s), boardReminderDays: {}, reminderDays: {} }));
+  writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...settingsOf(s), boardReminderDays: {}, reminderDays: {} }));
   const file = join(s.root, 'notifications.jsonl');
   const next = await launchWithFake(s, file);
   await expect(next.page.getByTestId('reminders-button')).toBeVisible({ timeout: 30_000 });

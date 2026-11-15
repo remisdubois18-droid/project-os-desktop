@@ -8,8 +8,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ensureTestVault, launch, sandbox } from './app';
+import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 
+/** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté `PROJECT_OS_USER_DATA` est ignoré, c'est le profil simulé (CH-88). */
+const reglagesDuPoste = (p: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(p.profile, 'AppData', 'Roaming', 'Project OS') : p.userData);
 const PW = 'mot-de-passe-programme-e2e';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -47,7 +49,7 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
     await expect(state).toContainText('tout est gardé');
     await expect(state.getByTestId('backup-schedule-last')).toHaveText('aucune pour le moment');
     // Le mot de passe n'est ni dans le réglage du poste ni dans le dossier choisi.
-    const reglage = readFileSync(join(poste.userData, 'backup', 'programmation.json'), 'utf8');
+    const reglage = readFileSync(join(reglagesDuPoste(poste), 'backup', 'programmation.json'), 'utf8');
     expect(reglage).not.toContain(PW);
     // Valeur décodée, jamais le texte brut : sous Windows, JSON.stringify double chaque barre oblique inverse du chemin.
     const lu = JSON.parse(reglage) as { workspaces: Record<string, { destination: string }> };
@@ -68,7 +70,7 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
     await expect(page.getByTestId('backup-fresh-banner')).toHaveCount(0);
 
     // La dernière réussite « date » de 10 jours (le réglage du poste est lu à chaque appel) : le bandeau s'affiche.
-    const fichier = join(poste.userData, 'backup', 'programmation.json');
+    const fichier = join(reglagesDuPoste(poste), 'backup', 'programmation.json');
     const data = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { lastSuccessAt: string; configuredAt: string }> };
     const vieux = new Date(Date.now() - 10 * 86_400_000).toISOString();
     for (const e of Object.values(data.workspaces)) {
