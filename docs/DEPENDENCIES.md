@@ -162,6 +162,8 @@ de version repasse par cette revue.
 | Playwright | Apache-2.0 | Tests de bout en bout Electron |
 | electron-builder | MIT | Empaquetage et installateur NSIS |
 | Wine (session Cloud uniquement, paquet Ubuntu) | LGPL-2.1 | Génération du désinstalleur NSIS sous Linux ; non distribué |
+| LibreOffice 24.2.7.2 (MSI officiel, ouvrier jetable de la recette Windows) | MPL-2.0 (parties sous LGPL-3.0 ou ultérieure) | Installé par `scripts/windows/installer-libreoffice.ps1` pour les essais de conversion de la recette (D-227) ; signature et propriétés contrôlées ; ni livré ni redistribué : le produit se sert du LibreOffice déjà installé sur le poste |
+| Rust 1.90.0 (archives officielles du canal, ouvrier Ubuntu de la recette) | MIT ou Apache-2.0 | Construction du composant OneNote WebAssembly pour les essais de la recette (`scripts/windows/installer-chaine-rust.mjs`, empreintes lues dans le manifeste du canal épinglé) ; la chaîne n’est pas livrée |
 
 Paquets transitifs de développement à licence non permissive (signalés par `npm run licenses`) : `lightningcss`
 (MPL-2.0), `truncate-utf8-bytes` (WTFPL) — non distribués.
