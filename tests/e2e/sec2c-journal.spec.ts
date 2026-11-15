@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 const invoke = <T = unknown>(page: Page, method: string, params?: unknown): Promise<T> =>
@@ -39,6 +39,7 @@ test('Journal SEC-2c : motif d’un refus neutre, invité de réunion sans rien 
   const { meeting } = await invoke<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: cache.id, title: 'Copil secret', date: '2026-10-10' });
   await invoke(page, 'meetings.updateNotes', { meetingId: meeting.id, generalNotes: 'Notes confidentielles' });
   await invoke(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const accounts = await invoke<{ id: string; name: string }[]>(page, 'access.accounts');
   const camille = accounts.find((a) => a.name === 'Camille Test')!;
   await invoke(page, 'access.selectAccount', { accountId: camille.id });

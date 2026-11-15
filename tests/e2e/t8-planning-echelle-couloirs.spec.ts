@@ -222,6 +222,8 @@ test('Planning : regrouper par responsable, étiquette, colonne ; un seul décom
 test('Planning : réglages gardés en changeant de vue, remis à zéro en changeant de projet ; la ligne de réglages tient à 1280×813', async () => {
   test.setTimeout(300_000);
   const { page, app } = await start('Reglages');
+  // Taille de page de l'essai (1280×813) imposée, comme cal-planning-references : sous Windows, la fenêtre est ramenée à la zone de travail (1008×663 sur l'ouvrier).
+  await page.setViewportSize({ width: 1280, height: 813 });
   const a = await createBoard(page, 'Projet A');
   await card(page, a, 'Un', { debut: d(0), echeance: d(3), responsable: 'Marie' });
   await tab(page, 'Planning').click();

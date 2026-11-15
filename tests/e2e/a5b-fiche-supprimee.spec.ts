@@ -21,7 +21,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -247,6 +247,7 @@ test('équipe : Observateur (fiche et phrase, sans bouton) ; lecture limitée (n
 
   const made = await seed(page);
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const accounts: Record<string, string> = {};
   for (const [key, name] of [['observateur', 'Olivia'], ['contributeur', 'Chloé']] as const) {
     const acc = await api<{ id: string }>(page, 'access.createAccount', { name });

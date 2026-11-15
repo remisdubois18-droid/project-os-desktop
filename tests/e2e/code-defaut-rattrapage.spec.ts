@@ -25,9 +25,16 @@ async function unlockVault(page: Page): Promise<void> {
   }, VAULT_PASSWORD);
 }
 
+/**
+ * D-226 : l'étape « coffre verrouillé : rien n'est deviné » suppose un coffre applicatif verrouillé à la relance, donc un poste
+ * sans trousseau du système (`noKeyring`, précondition explicite : sous Windows le trousseau DPAPI est toujours là). En
+ * empaqueté cet aiguillage est ignoré (CH-88) : le coffre du système est ouvert dès le lancement, seule cette étape est sautée.
+ */
+const SANS_TROUSSEAU_IGNORE = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
+
 test('poste déjà en équipe sans code : rattrapage non bloquant, retrait avec avertissement tracé, remise', async () => {
   const s = sandbox();
-  let { app, page } = await launch(s);
+  let { app, page } = await launch(s, { noKeyring: !SANS_TROUSSEAU_IGNORE });
   await page.getByLabel('Nom de l’espace').fill('Équipe');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
   await page.getByLabel('Votre nom').fill('Camille Test');
@@ -41,11 +48,13 @@ test('poste déjà en équipe sans code : rattrapage non bloquant, retrait avec 
   await app.close();
 
   // Lancement : le compte déjà choisi continue de travailler (aucun blocage), bandeau persistant et invite modale.
-  ({ app, page } = await launch(s));
+  ({ app, page } = await launch(s, { noKeyring: !SANS_TROUSSEAU_IGNORE }));
   await nav(page, 'Membres et rôles');
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
-  await expect(page.getByTestId('code-catchup-banner')).toHaveCount(0); // coffre verrouillé : rien n'est deviné
-  await unlockVault(page);
+  if (!SANS_TROUSSEAU_IGNORE) {
+    await expect(page.getByTestId('code-catchup-banner')).toHaveCount(0); // coffre verrouillé : rien n'est deviné
+    await unlockVault(page);
+  }
   const banner = page.getByTestId('code-catchup-banner');
   await expect(banner).toContainText('Un code est désormais demandé en équipe sur ce poste. Définissez le vôtre.');
   // L'invite attend que le choix du modèle de menu (ouverture) soit réglé, pour ne jamais empiler deux dialogues.

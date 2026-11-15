@@ -5,7 +5,7 @@
  * n'archive jamais. Les cases et les réglages se **cliquent** puis on **attend l'état** (L4). Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { launch, sandbox, type Sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 
 interface Item {
@@ -102,6 +102,7 @@ test('projet en pause : rien n’est créé, le bandeau dit pourquoi ; compte à
   await expect(banner(run.page)).toContainText('1 carte a été créée à l’ouverture : Point hebdo.');
   // Compte à lecture limitée.
   await api(run.page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(run.page);
   const lou = await api<{ id: string }>(run.page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(run.page, 'access.createRole', {
     name: 'Lecture d’une carte',

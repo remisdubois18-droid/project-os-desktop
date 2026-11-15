@@ -9,6 +9,9 @@
  *   demande N-3) : sonde positive, lecture accordée, et chaque tentative interdite échoue ; rien ne sort (aucune requête
  *   reçue par le serveur témoin, aucun contenu des fichiers témoins) ; appels refusés tracés ; limites et retrait
  *   arrêtent le processus ; l'application reste utilisable.
+ * - Là où la règle du produit désactive les extensions à code (REV-IA-5 a, SEC-6 ; `codeExtensionsDisabledMessage`,
+ *   `src/core/extensions/platform.ts` : Windows, macOS) : refus FERMÉ dès l'inspection et l'installation (`UNSUPPORTED`,
+ *   texte de la règle), rien d'installé ni d'exécuté, aucune requête reçue ; l'application reste utilisable.
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -16,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { expect, test } from '@playwright/test';
+import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 
 interface RunReport {
   error?: string;
@@ -50,6 +54,14 @@ interface Report {
   sessionBlocked: number;
   transmission: { found: boolean; outcome: string; journal: { capability: string; allowed: boolean; code: string | null; message: string }[] };
   blockedTotal: number;
+  /** Plateforme où la règle désactive le code : seul compte rendu produit (avec `uid`, `noSandbox`, `status`, `hits`, `usable`). */
+  platformRefusal?: {
+    rule: string;
+    installable: boolean;
+    findings: { severity: string; message: string }[];
+    install: { code?: string; message?: string; installed?: true };
+    installed: number;
+  };
 }
 
 const electronBin = resolve('node_modules/electron/dist/electron');
@@ -101,7 +113,7 @@ function runHarness(opts: { noSandbox: boolean; user?: string }): Report {
     // Preuves du plan de vérification X4 (facultatif) : compte rendu brut gardé hors du dépôt.
     if (process.env.POS_X4_REPORT) copyFileSync(out, `${process.env.POS_X4_REPORT}.${opts.user ? 'non-root' : opts.noSandbox ? 'no-sandbox' : 'sandbox'}.json`);
   } catch {
-    throw new Error(`Compte rendu absent (statut ${r.status}) :\n${(r.stderr ?? '').slice(-3000)}`);
+    throw new Error(`Compte rendu absent (statut ${r.status}${r.error ? `, ${r.error.message}` : ''}) :\n${(r.stderr ?? '').slice(-3000)}`);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -135,6 +147,24 @@ function expectExplicitFailure(report: Report): void {
   expect(report.panel).toMatchObject({ outcome: 'isolation_unavailable', trigger: 'panel', description: null, lastIssue: { outcome: 'isolation_unavailable' } });
   // Exécution planifiée sans environnement isolé vérifié : même échec explicite, tracé comme planifiée.
   expect(report.scheduled).toMatchObject({ before: [], at: ['essai.planifiee'], runs: [{ trigger: 'schedule', outcome: 'isolation_unavailable' }] });
+}
+
+/** Refus FERMÉ de la règle de plateforme (REV-IA-5 a, SEC-6), mesuré à l'inspection et à l'installation par l'hôte réel. */
+function expectPlatformRefusal(report: Report, refusal: string): void {
+  const message = `Installation refusée : cette extension exécute du code. ${refusal}`;
+  // Aucune dérogation : le harnais ne se déclare pas hôte de qualification (recette X4).
+  expect(report.status).toMatchObject({ available: false, platform: process.platform, mechanism: null, reason: refusal });
+  expect(report.platformRefusal, JSON.stringify(report)).toEqual({
+    rule: refusal,
+    installable: false,
+    findings: [{ severity: 'blocking', message }],
+    install: { code: 'UNSUPPORTED', message },
+    installed: 0,
+  });
+  // Rien n'a été exécuté ; aucune requête reçue ; l'application reste utilisable.
+  expect(report.runs).toBeUndefined();
+  expect(report.hits).toEqual([]);
+  expect(report.usable).toBe(2);
 }
 
 function expectIsolatedSuite(report: Report): void {
@@ -275,16 +305,17 @@ function expectIsolatedSuite(report: Report): void {
 test('hôte isolé : échec explicite sans bac à sable, ou suite de sécurité complète avec bac à sable actif', async () => {
   test.setTimeout(300_000);
   const root = typeof process.getuid === 'function' && process.getuid() === 0;
-  if (root || process.platform !== 'linux') {
+  const refusal = codeExtensionsDisabledMessage(process.platform);
+  if (refusal !== null) {
+    // Windows et macOS (REV-IA-5 a, SEC-6) : code refusé dès l'inspection et l'installation, avant toute exécution.
+    const report = runHarness({ noSandbox: root });
+    expect(report.noSandbox).toBe(root);
+    expectPlatformRefusal(report, refusal);
+  } else if (root) {
     // Electron exige --no-sandbox en root : aucun environnement isolé vérifié, échec explicite attendu.
-    const report = runHarness({ noSandbox: process.platform === 'linux' });
-    if (process.platform === 'linux') {
-      expect(report.noSandbox).toBe(true);
-      expectExplicitFailure(report);
-    } else {
-      // Windows et macOS : plateformes non activées tant que la recette n'est pas faite.
-      expectExplicitFailure(report);
-    }
+    const report = runHarness({ noSandbox: true });
+    expect(report.noSandbox).toBe(true);
+    expectExplicitFailure(report);
   } else {
     expectIsolatedSuite(runHarness({ noSandbox: false }));
   }

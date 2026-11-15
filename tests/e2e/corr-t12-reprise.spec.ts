@@ -18,6 +18,8 @@ const comments = async (page: Page, itemId: string) => (await api<{ comments: { 
 async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void> }, cards: number) {
   await old.close();
   const next = await launch(s);
+  // Taille de page de l'essai (1280×813) imposée, comme cal-cadence-jours et cal-echeances-jours : sous Windows, la fenêtre est ramenée à la zone de travail (1008×663 sur l'ouvrier).
+  await next.page.setViewportSize({ width: 1280, height: 813 });
   await next.page.clock.install();
   await next.page.locator('.sidebar-sub').getByRole('button', { name }).click();
   await next.page.getByRole('tablist', { name: 'Rubriques du projet' }).getByRole('tab', { name: 'Kanban', exact: true }).click();

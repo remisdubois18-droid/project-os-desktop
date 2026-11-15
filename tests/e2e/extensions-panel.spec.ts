@@ -3,12 +3,26 @@
  * (emplacement P3-7). Cadre rendu par l'application (nom, identifiant, « non vérifiée » ou éditeur vérifié, « contenu
  * fourni par l'extension ») ; rien avant « Afficher » ; dans le Cloud (root, `--no-sandbox`) l'exécution échoue
  * explicitement et rien n'est affiché que l'issue (T14). Le parcours positif est dans `extensions-host.spec.ts`.
+ *
+ * Plateforme (REV-IA-5 a, SEC-6) : là où la règle du produit désactive les extensions à code
+ * (`codeExtensionsDisabledMessage`, `src/core/extensions/platform.ts` ; Windows, macOS), l'application refuse de les
+ * installer (vérifié ici par le pont). L'espace est alors préparé AVANT le lancement par le backend réel avec le DOUBLE DE
+ * TEST de l'hôte (`FakeHost`, plateforme « linux », aucune isolation ; motif d'`extensions-applied.spec.ts`), puis
+ * ouvert dans l'application : même cadre, « Afficher » désactivé et refus de la plateforme dit d'emblée, sans aucun clic
+ * ni aucune exécution.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
+
+/** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
+const codeRefusal = codeExtensionsDisabledMessage(process.platform);
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -16,6 +30,17 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
       const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
       if (!r.ok) throw new Error(r.error.message);
       return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+/** Appel au pont dont l'enveloppe est rendue telle quelle (refus attendus). */
+async function invoke(page: Page, method: string, params: unknown): Promise<{ ok: boolean; error?: { code: string; message: string } }> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      return r.ok ? { ok: true } : { ok: false, error: { code: r.error.code, message: r.error.message } };
     },
     [method, params] as const,
   );
@@ -29,12 +54,34 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     permissions: ['ui.panel'],
     sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' },
   });
+  const directory = join(s.workspaces, 'Panneaux');
+  const grants = [{ permission: 'ui.panel', scope: { kind: 'workspace' } }];
+  if (codeRefusal !== null) {
+    // Préparation hors de l'application (le code y est refusé à l'installation) ; réglages dans le bac à sable `s`.
+    const env = testEnv();
+    const backend = env.makeApp({ settingsDir: join(s.root, 'preparation'), defaultWorkspacesDir: s.workspaces, defaultUserName: 'Préparation' });
+    registerExtensionHost(backend, new FakeHost());
+    await backend.call('workspace.create', { directory, name: 'Panneaux' });
+    const prepared = await backend.call('extensions.inspect', { path: ext });
+    await backend.call('extensions.install', { path: ext, checksum: prepared.checksum, grants: [{ permission: 'ui.panel', scope: { kind: 'workspace' } }] });
+    env.cleanup();
+  }
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Panneaux');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Panneaux'));
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  const i = await api<{ checksum: string }>(page, 'extensions.inspect', { path: ext });
-  await api(page, 'extensions.install', { path: ext, checksum: i.checksum, grants: [{ permission: 'ui.panel', scope: { kind: 'workspace' } }] });
+  if (codeRefusal === null) {
+    await page.getByLabel('Nom de l’espace').fill('Panneaux');
+    await page.getByLabel('Dossier de l’espace').fill(directory);
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    const i = await api<{ checksum: string }>(page, 'extensions.inspect', { path: ext });
+    await api(page, 'extensions.install', { path: ext, checksum: i.checksum, grants });
+  } else {
+    await page.getByLabel('Chemin d’un espace existant').fill(directory);
+    await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+    // L'application refuse d'installer une extension de panneau (ici une seconde, distincte) : `UNSUPPORTED`, texte de la règle.
+    const other = buildCodeExtension(join(s.root, 'panneau-b.posext'), 'return 1;', { id: 'exemple.panneau_b', name: 'Panneau B', permissions: ['ui.panel'], sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' } });
+    const ib = await api<{ checksum: string; installable: boolean }>(page, 'extensions.inspect', { path: other });
+    expect(ib.installable).toBe(false);
+    expect(await invoke(page, 'extensions.install', { path: other, checksum: ib.checksum, grants })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED', message: expect.stringContaining(codeRefusal) } });
+  }
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
   const panel = page.getByRole('article', { name: 'Panneau de l’extension exemple.panneau' });
   await expect(panel).toBeVisible();
@@ -44,6 +91,18 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
   await expect(panel).toContainText('contenu fourni par l’extension');
   await expect(panel.locator('b')).toHaveCount(0);
   await expect(panel).not.toContainText('Suivi');
+  if (codeRefusal !== null) {
+    // Aucun clic (bouton désactivé) : le refus de la plateforme est dit d'emblée, sans exécution refusée inscrite.
+    await expect(panel.getByRole('button', { name: 'Afficher' })).toBeDisabled();
+    await expect(panel).toContainText(`Rien n’est affiché : exécution Refusée : aucun environnement isolé vérifié — Exécution impossible : ${codeRefusal}`);
+    await expect(panel).not.toContainText('Suivi');
+    expect(await api(page, 'extensions.isolation', {})).toMatchObject({ available: false, platform: process.platform, mechanism: null, reason: codeRefusal });
+    expect((await api<{ runs: unknown[] }>(page, 'extensions.activity', { id: 'exemple.panneau' })).runs).toEqual([]);
+    await panel.scrollIntoViewIfNeeded();
+    await shot(page, 'extensions-panel-01-accueil');
+    await app.close();
+    return;
+  }
   await panel.getByRole('button', { name: 'Afficher' }).click();
   const isolation = await api<{ available: boolean }>(page, 'extensions.isolation', {});
   if (!isolation.available) {

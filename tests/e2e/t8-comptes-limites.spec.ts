@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { toIsoDate } from '../../src/core/domain/dates';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -68,6 +68,7 @@ test('T8a : la Liste montre les étiquettes à qui les lit, une phrase sinon ; l
   await api(page, 'label.attach', { itemId: first.id, labelId: label });
 
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture des projets et des éléments',
@@ -135,6 +136,7 @@ test('T8b : le Planning d’un compte qui ne lit ni les étiquettes ni les colon
   await api(page, 'board.createColumns', { projectId, viewKey: 'kanban', columns: [{ label: 'Colonne secrète', rank: 'a' }, { label: 'Autre colonne', rank: 'b' }] });
 
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture des projets et des éléments',

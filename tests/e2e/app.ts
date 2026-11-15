@@ -1,5 +1,5 @@
 /** Lancement de l'application Electron réelle avec un profil et des espaces isolés. */
-import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { mkdirSync, mkdtempSync } from 'node:fs';
@@ -165,6 +165,32 @@ export async function ensureTestVault(page: Page): Promise<void> {
   });
 }
 
+/** Vrai si le poste a un coffre chiffré utilisable maintenant (trousseau du système, ou coffre applicatif déverrouillé). */
+export async function coffreUtilisable(page: Page): Promise<boolean> {
+  const status = await page.evaluate(async () => {
+    const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('vault.status', undefined);
+    if (!r.ok) throw new Error(`vault.status : ${r.error.message}`);
+    return (r.data as VaultStatusInfo).status;
+  });
+  return status === 'os-keyring' || status === 'app-vault-unlocked';
+}
+
+/**
+ * Comptes sans code sur ce poste, pour les parcours de droits qui changent de compte sans code (D-226). En équipe, le produit
+ * exige un code par compte dès que le poste a un coffre utilisable (UC-36, D-50) : c'est le cas de tout poste Windows
+ * (trousseau DPAPI). Sur un poste sans coffre (cas Linux des e2e), `access.enableTeam` pose de lui-même la dérogation tracée
+ * (D-52 O4) et cet appel ne change rien (`setStationPolicy` rend l'état sans rien écrire). Ailleurs, la même dérogation est
+ * posée par le chemin du produit : avertissement reconnu, raison écrite au Journal, compte administrateur sans code encore
+ * défini sur ce poste. Aucune règle de sécurité n'est contournée ; les parcours du code lui-même ne l'appellent pas.
+ */
+export async function sansCodeSurCePoste(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const r = await bridge.invoke('access.setStationPolicy', { requireCode: false, acknowledged: true, reason: 'Parcours d’essai : comptes sans code sur ce poste' });
+    if (!r.ok) throw new Error(`access.setStationPolicy : ${r.error.message}`);
+  });
+}
+
 /**
  * Passage en équipe depuis « Membres et rôles » (UC-36, code par défaut en équipe, D-50/D-52). Sans `code` : chemin de la
  * dérogation tracée que le produit prévoit pour un poste sans coffre (cas Linux des e2e) — case obligatoire cochée, bandeau
@@ -173,6 +199,22 @@ export async function ensureTestVault(page: Page): Promise<void> {
  */
 export async function passerEnEquipe(page: Page, options: { code?: string } = {}): Promise<void> {
   if (options.code !== undefined) await ensureTestVault(page);
+  else if (await coffreUtilisable(page)) {
+    // D-226 : poste à coffre utilisable (tout poste Windows : trousseau DPAPI) — l'écran n'y propose pas « Passer sans code »
+    // (un code y est demandé, D-50) ; le parcours prend alors le chemin du produit qui y mène : passage en équipe, puis
+    // retrait tracé de l'exigence sur ce poste (`sansCodeSurCePoste`). Même bandeau attendu que sur un poste sans coffre.
+    // Revue adverse de D-226 : ce passage n'est PAS joué à l'écran sur un tel poste ; l'annotation le dit au rapport, pour
+    // qu'aucun parcours « tout à l'écran » ne soit compté comme prouvé sous Windows sur ce point.
+    test.info().annotations.push({ type: 'D-226', description: 'poste à coffre : passage en équipe sans code fait par le pont (access.enableTeam puis access.setStationPolicy), pas à l’écran' });
+    await page.evaluate(async () => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('access.enableTeam', { confirm: true });
+      if (!r.ok) throw new Error(`access.enableTeam : ${r.error.message}`);
+    });
+    await sansCodeSurCePoste(page);
+    await expect(page.getByTestId('code-waiver-banner')).toContainText('Sans code sur ce poste');
+    await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
+    return;
+  }
   await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
   const dialog = page.getByRole('dialog');
   if (options.code !== undefined) {

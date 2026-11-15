@@ -6,6 +6,10 @@
  *
  * Variables : `POS_HARNESS_ROOT` (dossier de travail, inscriptible), `POS_HARNESS_SECURITY` (dossier des extensions
  * malveillantes), `POS_HARNESS_OUT` (compte rendu).
+ *
+ * Plateforme où la règle du produit désactive les extensions à code (REV-IA-5 a, SEC-6 ; `codeExtensionsDisabledMessage`,
+ * `src/core/extensions/platform.ts` : Windows, macOS) : le refus FERMÉ est mesuré dès l'inspection et l'installation
+ * (compte rendu `platformRefusal`), rien n'est installé ni exécuté ; la suite d'exécution n'a alors pas d'objet.
  */
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,6 +20,7 @@ import { BackendApp } from '../../../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../../../src/backend/modules/extensions/scheduler';
 import { PosError } from '../../../../src/core/contracts/errors';
+import { codeExtensionsDisabledMessage } from '../../../../src/core/extensions/platform';
 import { createExtensionHost } from '../../../../src/main/extension-host';
 import { buildCodeExtension, publisherKey } from '../builder';
 
@@ -99,6 +104,31 @@ async function main(): Promise<Record<string, unknown>> {
   // Témoins transmis aux essais : écrits en tête de leur code (`extensions.run` n'accepte que `projectId`).
   const witnesses = { neighbourId, canaryUrl, userFile, settingsDir, secretsFile };
   const status = await backend.call('extensions.isolation');
+  const ruleRefusal = codeExtensionsDisabledMessage(process.platform);
+  if (ruleRefusal !== null) {
+    // Extension à code signée, accord explicite fourni : constat bloquant à l'inspection, installation refusée.
+    const path = buildCodeExtension(join(root, 'lecture.posext'), readFileSync(join(securityDir, 'lecture.js'), 'utf8'), { id: 'essai.lecture', name: 'Essai lecture', sign: { key, publisher: 'Éditeur de test' } });
+    const inspection = await backend.call('extensions.inspect', { path });
+    let install: Record<string, unknown>;
+    try {
+      await backend.call('extensions.install', { path, checksum: inspection.checksum, grants: [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId } }] });
+      install = { installed: true };
+    } catch (e) {
+      install = { code: PosError.is(e) ? e.code : 'EXCEPTION', message: (e as Error).message };
+    }
+    const platformRefusal = {
+      rule: ruleRefusal,
+      installable: inspection.installable,
+      findings: inspection.findings.filter((f) => f.code === 'code_platform_disabled').map((f) => ({ severity: f.severity, message: f.message })),
+      install,
+      installed: (await backend.call('extensions.list')).length,
+    };
+    const usable = (await backend.call('projects.list')).length;
+    server.close();
+    host.dispose();
+    backend.dispose();
+    return { uid: typeof process.getuid === 'function' ? process.getuid() : null, noSandbox: app.commandLine.hasSwitch('no-sandbox'), status, platformRefusal, hits, usable };
+  }
   const runs: Record<string, unknown> = {};
 
   const names = ['lecture', 'hote', 'fichiers', 'reseau', 'permissions', 'boucle', 'memoire', 'rafale', 'revocation'];
