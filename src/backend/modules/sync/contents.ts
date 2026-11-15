@@ -13,7 +13,7 @@
  * Écrivain unique des lignes `received` (K14-7) ; les lignes `published` ne sont jamais modifiées ici.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, realpathSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, constants, createReadStream, existsSync, fchmodSync, lstatSync, mkdirSync, mkdtempSync, openSync, realpathSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -25,6 +25,7 @@ import type { BackendModule, FilesPort, ManagedFilesDeclaration, SharedContentDe
 import { copyFileAtomic, removeTreeSync } from '../../util/files';
 import { workspacePaths } from '../../workspace/layout';
 import { documentsFolderOf } from '../../workspace/integrity';
+import { NO_FOLLOW_OPEN } from '../../util/bounded-file';
 import { samePlace } from '../../util/place';
 
 /**
@@ -175,8 +176,9 @@ async function sameContentOnce(owner: object, abs: string, ref: FileRef): Promis
 export const RECEPTION_PLACE: { realpath?: (path: string) => string; platform?: NodeJS.Platform } = {};
 
 /** Dossier du chemin d'une version reçue remplacé par un lien ou sorti de sa place : rien n'est écrit, nouvel essai à la passe suivante. */
+class FolderRefusal extends Error {}
 function folderRefusal(dir: string): Error {
-  return new Error(`Dossier « ${dir} » remplacé par un lien ou sorti de sa place : la version reçue n'y est pas posée (nouvel essai à la passe suivante).`);
+  return new FolderRefusal(`Dossier « ${dir} » remplacé par un lien ou sorti de sa place : la version reçue n'y est pas posée (nouvel essai à la passe suivante).`);
 }
 
 /**
@@ -200,10 +202,12 @@ function folderAtItsPlace(parent: string, name: string): boolean {
 /**
  * Dossiers de `dirname(abs)` strictement sous `root` (la racine elle-même est le choix de la personne : « Dossier des
  * documents » réglé, ou dossier de l'espace ; jamais contrôlée), de la racine vers le fichier : un dossier existant est vu
- * par `lstat` (un lien, qui n'est pas un dossier pour `lstat`, est refusé) et doit être à sa place ; un dossier absent est créé un à un (jamais `recursive`), puis
- * relu de la même façon. Refus : l'erreur remonte, rien n'est écrit.
+ * par `lstat` (un lien, qui n'est pas un dossier pour `lstat`, est refusé) et doit être à sa place. Un dossier absent :
+ * avec `create` (la pose), créé un à un (jamais `recursive`), puis relu de la même façon ; sans `create` (le contrôle avant
+ * toute lecture d'un fichier déjà présent), rien n'existe plus loin, la marche s'arrête là. Refus : l'erreur remonte, rien
+ * n'est lu ni écrit.
  */
-function ensureFoldersInPlace(root: string, abs: string): void {
+function foldersInPlace(root: string, abs: string, create: boolean): void {
   const rel = relative(root, dirname(abs));
   if (rel === '') return;
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw folderRefusal(dirname(abs));
@@ -212,6 +216,7 @@ function ensureFoldersInPlace(root: string, abs: string): void {
     const next = join(current, name);
     let st = lstatSync(next, { throwIfNoEntry: false });
     if (!st) {
+      if (!create) return;
       try {
         mkdirSync(next);
       } catch (e) {
@@ -224,6 +229,9 @@ function ensureFoldersInPlace(root: string, abs: string): void {
     current = next;
   }
 }
+
+/** Ce qu'il y a au chemin d'un fichier à `locate`, sans jamais suivre un lien ni lire (`existingAt`). */
+type Existing = 'absent' | 'file' | 'link' | 'other' | 'refused';
 
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const refused = (status: number) => status === 401 || status === 403;
@@ -762,9 +770,14 @@ export class ManagedFiles {
         let presentAtPath = false;
         if (!have) {
           // Reprise de l'existant : fichier hérité encore au chemin déclaré → déposé au magasin (empreinte confirmée).
+          // À `locate` (« Dossier des documents » partagé, où un membre peut poser un lien), le chemin est d'abord relevé sans
+          // suivre de lien ni créer de dossier : un lien (même sans cible) ou un dossier du chemin hors de sa place n'est jamais
+          // lu ni rangé au magasin (D231-RECEPTION-PLACE, D-231) ; la ligne reste en attente, comme un fichier d'un autre contenu.
           try {
             const abs = r.abs;
-            if (statSync(abs).isFile()) {
+            const at: Existing = d.locate ? this.existingAt(abs) : statSync(abs).isFile() ? 'file' : 'other';
+            if (at === 'link' || at === 'refused') presentAtPath = true;
+            else if (at === 'file') {
               presentAtPath = true;
               const staged = await this.files.stage(abs, { maxBytes: CONTENT_MAX_BYTES });
               have = staged.sha256 === ref.sha256 && staged.size === ref.size;
@@ -916,12 +929,47 @@ export class ManagedFiles {
    * la passe suivante réessaie (jamais repliée dans l'espace).
    */
   private async placeLocated(ref: FileRef, abs: string): Promise<void> {
-    ensureFoldersInPlace(this.rootOf(abs), abs);
-    // Lecture seule posée sur le temporaire avant le renommage : jamais un `chmod` après coup, qui suivrait un lien posé entre-temps.
+    foldersInPlace(this.rootOf(abs), abs, true);
+    // Lecture seule posée sur le temporaire avant la publication : jamais un `chmod` de la version par chemin, qui suivrait un lien posé entre-temps.
     await copyFileAtomic(this.files.pathOf(ref), abs, { failure: 'La copie du fichier a échoué.', maxBytes: CONTENT_MAX_BYTES, readOnly: true });
+    // Ce qui vient d'être publié doit être un fichier ordinaire (jamais un lien posé entre-temps : rien n'est lu ni touché).
+    const placed = lstatSync(abs);
+    if (!placed.isFile()) throw new Error('la version posée n’est pas un fichier ordinaire');
     if (!(await sameContent(abs, ref))) {
       unlinkSync(abs);
       throw new Error('contenu posé différent de la référence');
+    }
+    // La lecture seule est un attribut commun aux liens physiques : sous Windows, libuv le retire en supprimant le temporaire si le
+    // volume n'offre pas la suppression POSIX. Remise par descripteur ouvert sans suivre de lien, jamais par chemin.
+    if ((placed.mode & 0o222) !== 0) {
+      const fd = openSync(abs, constants.O_RDONLY | NO_FOLLOW_OPEN.flag);
+      try {
+        fchmodSync(fd, 0o444);
+      } finally {
+        closeSync(fd);
+      }
+    }
+  }
+
+  /**
+   * Ce qu'il y a au chemin `abs` d'un fichier à `locate`, **sans jamais suivre un lien, rien lire ni créer** : les dossiers du
+   * chemin (sous la racine) sont d'abord vus par `lstat` et doivent être à leur place (`refused` sinon : un lien ou une jonction
+   * dans un dossier partagé ne mène jamais la lecture hors de la racine), puis le fichier lui-même est relevé par `lstat`
+   * (`link` : un lien, même sans cible ; `other` : ni fichier ni lien ; `file` : fichier ordinaire). Chemin qui ne se relève
+   * pas : `absent` (la pose tranche, ses contrôles refusent).
+   */
+  private existingAt(abs: string): Existing {
+    try {
+      foldersInPlace(this.rootOf(abs), abs, false);
+    } catch (e) {
+      return e instanceof FolderRefusal ? 'refused' : 'absent';
+    }
+    try {
+      const st = lstatSync(abs, { throwIfNoEntry: false });
+      if (!st) return 'absent';
+      return st.isSymbolicLink() ? 'link' : st.isFile() ? 'file' : 'other';
+    } catch {
+      return 'absent';
     }
   }
 
@@ -962,19 +1010,15 @@ export class ManagedFiles {
           }
         }
         if (!have) continue;
-        // Relevé sans suivre de lien : un lien (même sans cible) n'est jamais lu (D231-RECEPTION-PLACE, D-231).
-        let present: ReturnType<typeof lstatSync> | undefined;
-        if (d.locate) {
-          try {
-            present = lstatSync(r.abs, { throwIfNoEntry: false });
-          } catch {
-            present = undefined; // chemin qui ne se relève pas (dossier parent absent ou fichier) : la pose tranche, ses contrôles refusent
-          }
-        }
-        if (d.locate ? present : existsSync(r.abs)) {
+        // À `locate`, relevé sans suivre de lien ni lire : dossiers du chemin à leur place, puis le fichier lui-même par `lstat`.
+        // Un dossier du chemin devenu lien ou sorti de sa place : rien n'est lu, refus silencieux, nouvel essai au cycle suivant
+        // (un fichier atteint par un lien n'est pas la version ; pas de compteur : le contrat du cycle est inchangé).
+        const at: Existing = d.locate ? this.existingAt(r.abs) : existsSync(r.abs) ? 'file' : 'absent';
+        if (at === 'refused') continue;
+        if (at !== 'absent') {
           // Fichier déjà là (Dossier partagé, poste en retard) : son **empreinte** est vérifiée, jamais seulement son
           // existence ; un autre contenu — un lien en est un — n'est jamais écrasé ni suivi, il est signalé (DOC-1a, conception §3.3).
-          if (d.locate && (present?.isSymbolicLink() || !(await sameContentOnce(this.s, r.abs, ref)))) (cycle.filesAltered ??= new Set()).add(ref.sha256);
+          if (d.locate && (at !== 'file' || !(await sameContentOnce(this.s, r.abs, ref)))) (cycle.filesAltered ??= new Set()).add(ref.sha256);
           continue;
         }
         try {
