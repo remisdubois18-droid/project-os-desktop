@@ -18,12 +18,19 @@
  *   de la racine : rien d'écrit ;
  * - (8) lecture seule : jamais un `chmod` par chemin sur la version, remise par descripteur si elle a disparu (attribut commun
  *   aux liens physiques, retiré par libuv sous Windows sur un volume sans suppression POSIX).
+ * Relance 2 (seconde revue adverse) :
+ * - (9) lien posé pendant la vérification de la version publiée, ou du fichier déjà présent : ouverture unique sans suivi,
+ *   identité (dev, ino) recoupée avec le relevé `lstat` ; cible jamais lue, ni protégée (mode et date d'accès inchangés) ;
+ * - (10) dépôt d'un contenu inconnu du point, lien ou dossier refusé au chemin : la ligne reste « en attente » (l'opération qui la
+ *   porte est retenue), jamais « introuvable » ;
+ * - (11) lecture seule : remise par descripteur d'une version de même contenu restée inscriptible, et reprise d'un échec de la remise ;
+ * - (12) coût : un dossier du chemin n'est relevé qu'une fois par appel de la réception, jamais gardé d'un cycle à l'autre.
  * Deux contextes comme les essais D-229 : drapeau de la plate-forme, et Windows simulé (`NO_FOLLOW_OPEN.flag = 0`, plate-forme
  * injectée 'win32'). Les réglages passent par `RECEPTION_PLACE` (jamais une variable d'environnement). Même montage que
  * `collab-doc-sondes.test.ts` (deux postes et un point réel).
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import type { Server } from 'node:http';
 import { createRequire } from 'node:module';
@@ -571,6 +578,223 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       expect(existsSync(hors)).toBe(false);
       expect(treeOf(env.root)).not.toContain('hors-racine');
     });
+
+    /** Date fixe (secondes entières) posée sur la version et sur la cible du lien : seule l'identité de l'inode les distingue. */
+    const STAMP = new Date('2001-01-01T00:00:00Z');
+    const ADMITS_WRITE = (path: string) => (statSync(path).mode & 0o222) !== 0;
+    for (const [label, twin] of [['cible d’un autre inode, même taille et même date', false], ['cible : un autre nom du même inode (lien physique)', true]] as const) {
+      // Le lien physique n'est refusé que par l'ouverture sans suivi (`O_NOFOLLOW`) : le contexte « Windows simulé » ne le voit pas (limite écrite en D-229).
+      it.skipIf(linkRefusal !== null || (twin && flag === 0))(`(relance 2) lien posé pendant la vérification de la version publiée (${label}) : jamais lu, jamais protégé à travers le lien${IGNORE}`, async () => {
+        const m = await montage();
+        const { file } = await rootOfB(m, kind);
+        await sync(m.a);
+        const target = join(m.outside, twin ? 'jumeau.txt' : 'secret.txt');
+        if (!twin) {
+          writeFileSync(target, BYTES);
+          chmodSync(target, 0o644);
+          utimesSync(target, STAMP, STAMP);
+        }
+        const before = twin ? null : statSync(target);
+        let swapped = false;
+        // Simulation de libuv (version laissée inscriptible, de date connue), puis course : au premier accès à la version, un membre la remplace par un lien.
+        spyFs(['unlinkSync', 'statSync', 'openSync'], (name, args) => {
+          const p = String(args[0]);
+          if (name === 'unlinkSync' && p.endsWith('.project-os-tmp')) {
+            realChmod(p, 0o644);
+            utimesSync(p, STAMP, STAMP);
+            if (twin) linkSync(p, target);
+          } else if (name !== 'unlinkSync' && p === file && !swapped) {
+            swapped = true;
+            realUnlink(file);
+            symlinkSync(target, file);
+          }
+        });
+        await sync(m.b);
+        stopSpies();
+        expect(swapped).toBe(true);
+        expect(lstatSync(file).isSymbolicLink()).toBe(true);
+        expect(ADMITS_WRITE(target)).toBe(true);
+        if (before) expect(statSync(target).atimeMs).toBe(before.atimeMs);
+      });
+
+      it.skipIf(linkRefusal !== null || (twin && flag === 0))(`(relance 2) fichier présent remplacé par un lien pendant sa vérification (${label}) : jamais lu ni protégé, signalé comme différent${IGNORE}`, async () => {
+        const m = await montage();
+        const { file } = await rootOfB(m, kind);
+        await sync(m.a);
+        await sync(m.b);
+        expect(readFileSync(file)).toEqual(BYTES);
+        const target = join(m.outside, twin ? 'jumeau.txt' : 'secret.txt');
+        // Version restée inscriptible et de date connue : la remise de la lecture seule serait tentée, à travers le lien.
+        chmodSync(file, 0o644);
+        utimesSync(file, STAMP, STAMP);
+        if (twin) linkSync(file, target);
+        else {
+          writeFileSync(target, BYTES);
+          chmodSync(target, 0o644);
+          utimesSync(target, STAMP, STAMP);
+        }
+        const before = twin ? null : statSync(target);
+        let swapped = false;
+        spyFs(['statSync', 'openSync'], (_name, args) => {
+          if (String(args[0]) === file && !swapped) {
+            swapped = true;
+            realUnlink(file);
+            symlinkSync(target, file);
+          }
+        });
+        const out = await sync(m.b);
+        stopSpies();
+        expect(swapped).toBe(true);
+        expect(out[0]!.message).toMatch(/d’un autre contenu/);
+        expect(lstatSync(file).isSymbolicLink()).toBe(true);
+        expect(ADMITS_WRITE(target)).toBe(true);
+        if (before) expect(statSync(target).atimeMs).toBe(before.atimeMs);
+      });
+    }
+
+    for (const shape of ['fichier', 'dossier'] as const) {
+      it.skipIf(shape === 'fichier' ? linkRefusal !== null : dirLinkRefusal !== null)(`(relance 2, dépôt) contenu inconnu du point, ${shape} remplacé par un lien à son chemin : la ligne reste en attente, jamais « introuvable »${shape === 'fichier' ? IGNORE : IGNORE_DIR}`, async () => {
+        const m = await montage();
+        const { root } = await rootOfB(m, kind);
+        await sync(m.a);
+        await sync(m.b);
+        // Une ligne dont le contenu manque au point et au magasin de B (comme la sonde ADV-A6 de la revue).
+        const other = Buffer.from('CONTENU INCONNU DU POINT');
+        const otherSha = createHash('sha256').update(other).digest('hex');
+        const rel2 = shape === 'fichier' ? 'files/documents/probe-doc/versions/v2-note.txt' : 'files/documents/probe-doc2/versions/v2-note.txt';
+        const db = m.b.requireSession().db;
+        const pid = db.all<{ project_id: string }>('SELECT project_id FROM probe_doc_files')[0]!.project_id;
+        db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', pid, rel2, otherSha, other.length);
+        const file2 = kind === 'espace' ? join(m.dirB, ...rel2.split('/')) : join(root, ...rel2.split('/').slice(2));
+        if (shape === 'fichier') symlinkSync(join(m.outside, 'absent.txt'), file2);
+        else dirLink(m.outside, dirname(dirname(file2)));
+        // Une opération de B qui porte la référence : « en attente » la retient, « introuvable » l'enverrait sans le fichier.
+        await m.b.call('items.create', { projectId: pid, typeKey: 'action', title: 'Porte la référence', fields: {} });
+        const op = db.get<{ id: string; params: string }>(`SELECT id, params FROM sync_ops WHERE method = 'items.create' AND state = 'pending'`)!;
+        db.run('UPDATE sync_ops SET params = ? WHERE id = ?', JSON.stringify({ ...JSON.parse(op.params), fileRef: { sha256: otherSha, size: other.length, fileName: 'v2-note.txt' } }), op.id);
+        const out = await sync(m.b);
+        expect(out[0]!.message ?? '').not.toMatch(/introuvable/);
+        expect(db.get<{ state: string }>('SELECT state FROM sync_ops WHERE id = ?', op.id)!.state).toBe('pending');
+        expect(treeOf(m.outside)).toEqual([]);
+      });
+    }
+
+    it('(relance 2) version de même contenu restée inscriptible : remise en lecture seule par descripteur, jamais par chemin', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      // Un second cycle mémorise la vérification : la remise doit se faire aussi sur un fichier déjà vérifié (date et taille inchangées).
+      await sync(m.b);
+      chmodSync(file, 0o644);
+      expect(ADMITS_WRITE(file)).toBe(true);
+      const calls = spyFs(['chmodSync', 'fchmodSync']);
+      await sync(m.b);
+      stopSpies();
+      expect(ADMITS_WRITE(file)).toBe(false);
+      expect(readFileSync(file)).toEqual(BYTES);
+      expect(calls.some((c) => c.fn === 'fchmodSync')).toBe(true);
+      expect(calls.filter((c) => c.fn === 'chmodSync' && c.path === file)).toEqual([]);
+    });
+
+    it('(relance 2) remise de la lecture seule échouée à la pose : version posée, remise en lecture seule à un cycle suivant', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      let failed = false;
+      spyFs(['unlinkSync', 'fchmodSync'], (name, args) => {
+        // libuv sous Windows retire la lecture seule de l'inode commun ; la première remise par descripteur échoue (partage qui refuse).
+        if (name === 'unlinkSync' && String(args[0]).endsWith('.project-os-tmp')) realChmod(String(args[0]), 0o644);
+        if (name === 'fchmodSync' && !failed) {
+          failed = true;
+          throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+        }
+      });
+      await sync(m.b);
+      stopSpies();
+      expect(failed).toBe(true);
+      expect(readFileSync(file)).toEqual(BYTES);
+      await sync(m.b);
+      expect(ADMITS_WRITE(file)).toBe(false);
+    });
+
+    it('(relance 2) lecture seule remise dès la pose, par le descripteur de la vérification : avant toute seconde lecture du fichier', async () => {
+      const m = await montage();
+      await rootOfB(m, kind);
+      await sync(m.a);
+      // Empreintes lues depuis un descripteur, comptées à partir de la publication de la version `v1-note` jusqu'à la première remise de la lecture seule.
+      let armed = false;
+      let hashed = 0;
+      let hashedAtFirstFchmod = -1;
+      spyFs(['unlinkSync', 'createReadStream', 'fchmodSync'], (name, args) => {
+        if (name === 'unlinkSync' && String(args[0]).endsWith('.project-os-tmp')) {
+          realChmod(String(args[0]), 0o644);
+          if (String(args[0]).includes('v1-note')) armed = true;
+        }
+        if (armed && name === 'createReadStream' && (args[1] as { fd?: number } | undefined)?.fd !== undefined) hashed += 1;
+        if (armed && name === 'fchmodSync' && hashedAtFirstFchmod < 0) hashedAtFirstFchmod = hashed;
+      });
+      await sync(m.b);
+      stopSpies();
+      // La seule empreinte lue est celle de la pose : la remise se fait à la pose, non à la vérification d'un cycle suivant.
+      expect(hashedAtFirstFchmod).toBe(1);
+    });
+
+    it('(relance 2) marche des dossiers : relevée une fois par appel pour tous les fichiers d’un même dossier, jamais gardée d’un cycle à l’autre', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      let n = 0;
+      RECEPTION_PLACE.realpath = (p) => {
+        n += 1;
+        return realpathSync.native(p);
+      };
+      await sync(m.b);
+      const one = n;
+      // Une seconde version, au même dossier : posée au premier cycle, présente au suivant.
+      const db = m.b.requireSession().db;
+      const pid = db.all<{ project_id: string }>('SELECT project_id FROM probe_doc_files')[0]!.project_id;
+      db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', pid, rel.replace('v1-note', 'v2-note'), SHA, BYTES.length);
+      await sync(m.b);
+      expect(existsSync(join(dirname(file), 'v2-note.txt'))).toBe(true);
+      n = 0;
+      await sync(m.b);
+      expect(one).toBeGreaterThan(0);
+      expect(n).toBe(one);
+    });
+
+    for (const raced of [false, true]) {
+      it.skipIf(raced && linkRefusal !== null)(`(relance 2) contenu posé différent de la référence (magasin altéré) : ${raced ? 'lien posé pendant la vérification, jamais retiré ni suivi' : 'version retirée'}${raced ? IGNORE : ''}`, async () => {
+        const m = await montage();
+        const { file } = await rootOfB(m, kind);
+        await sync(m.a);
+        await sync(m.b);
+        expect(readFileSync(file)).toEqual(BYTES);
+        unlinkSync(file);
+        const stored = join(m.dirB, 'files', '.contents', SHA);
+        chmodSync(stored, 0o644);
+        writeFileSync(stored, Buffer.alloc(BYTES.length, 0x41));
+        const secret = join(m.outside, 'secret.txt');
+        if (raced) secretFile(secret, BYTES);
+        let swapped = false;
+        spyFs(['createReadStream'], (_name, args) => {
+          // Le contenu posé est lu depuis le descripteur ouvert : un membre remplace alors la version par un lien.
+          if (raced && !swapped && (args[1] as { fd?: number } | undefined)?.fd !== undefined) {
+            swapped = true;
+            realUnlink(file);
+            symlinkSync(secret, file);
+          }
+        });
+        await sync(m.b);
+        stopSpies();
+        if (raced) {
+          expect(swapped).toBe(true);
+          expect(lstatSync(file).isSymbolicLink()).toBe(true);
+          expect(readFileSync(secret)).toEqual(BYTES);
+        } else expect(existsSync(file)).toBe(false);
+      });
+    }
   });
 
   it.skipIf(dirLinkRefusal !== null)(`(relance 1) « Dossier des documents » réglé qui est lui-même un lien vers un vrai dossier : posé, jamais un faux refus${IGNORE_DIR}`, async () => {

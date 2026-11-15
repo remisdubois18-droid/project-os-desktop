@@ -13,7 +13,7 @@
  * Écrivain unique des lignes `received` (K14-7) ; les lignes `published` ne sont jamais modifiées ici.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, constants, createReadStream, existsSync, fchmodSync, lstatSync, mkdirSync, mkdtempSync, openSync, realpathSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, createReadStream, existsSync, fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, realpathSync, statSync, unlinkSync, writeSync, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -25,7 +25,7 @@ import type { BackendModule, FilesPort, ManagedFilesDeclaration, SharedContentDe
 import { copyFileAtomic, removeTreeSync } from '../../util/files';
 import { workspacePaths } from '../../workspace/layout';
 import { documentsFolderOf } from '../../workspace/integrity';
-import { NO_FOLLOW_OPEN } from '../../util/bounded-file';
+import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
 import { samePlace } from '../../util/place';
 
 /**
@@ -131,15 +131,64 @@ function declarations(modules: readonly BackendModule[]): SharedContentDeclarati
   return modules.flatMap((m) => (m.replication?.sharedContent ? [m.replication.sharedContent] : []));
 }
 
-/** Le fichier `abs` a-t-il la taille et l'empreinte de `ref` ? (lecture en flux, jamais en mémoire entière) */
-async function sameContent(abs: string, ref: FileRef): Promise<boolean> {
+/**
+ * Ouverture **unique**, sans suivre de lien, d'un fichier que `lstat` vient de relever (`seen`) : `openNoFollowSync`
+ * (`util/bounded-file.ts`, `O_NOFOLLOW` là où il existe, relevé puis recoupement sinon), puis le descripteur doit être un
+ * fichier ordinaire de même `dev` et `ino` que le relevé (D231-RECEPTION-PLACE, relance 2 : un lien posé entre le relevé et
+ * l'ouverture, même sous Windows où le drapeau manque, mène à un autre inode). Tout ce qui suit (empreinte, lecture seule)
+ * se fait sur ce descripteur, jamais par chemin. Rend le descripteur (l'appelant le ferme), ou `null` : lien, fichier
+ * échangé, illisible — rien n'a été lu. Limite : un dossier du chemin remplacé dans l'intervalle n'est pas vu (Node n'offre
+ * pas `openat`), comme en D-229 ; `ino` repose sur le système de fichiers (non éprouvé sous Windows, FAT ou exFAT).
+ */
+function openPlaced(abs: string, seen: Stats): number | null {
+  let fd: number;
   try {
-    if (statSync(abs).size !== ref.size) return false;
+    fd = openNoFollowSync(abs, READ_NONBLOCK);
+  } catch {
+    return null;
+  }
+  try {
+    const st = fstatSync(fd);
+    if (st.isFile() && st.dev === seen.dev && st.ino === seen.ino) return fd;
+  } catch {
+    /* descripteur illisible : refus */
+  }
+  closeSync(fd);
+  return null;
+}
+
+/** Le contenu du descripteur `fd` (fichier ordinaire de taille `size`) a-t-il la taille et l'empreinte de `ref` ? (lecture en flux depuis le début) */
+async function sameContentFd(fd: number, size: number, ref: FileRef): Promise<boolean> {
+  if (size !== ref.size) return false;
+  try {
     const hash = createHash('sha256');
-    for await (const chunk of createReadStream(abs)) hash.update(chunk as Buffer);
+    for await (const chunk of createReadStream('', { fd, autoClose: false, start: 0 })) hash.update(chunk as Buffer);
     return hash.digest('hex') === ref.sha256;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Lecture seule remise **par le descripteur** ouvert sans suivi (jamais par chemin : un lien posé entre-temps ne protège pas sa
+ * cible). Au mieux : un volume ou un partage qui refuse le changement d'attribut n'empêche ni la pose ni la vérification ; la
+ * réception la retente à chaque cycle tant que la version de même contenu reste inscriptible (limite écrite).
+ */
+function readOnlyOf(fd: number): void {
+  try {
+    if ((fstatSync(fd).mode & 0o222) !== 0) fchmodSync(fd, 0o444);
+  } catch {
+    /* refusé : nouvel essai au cycle suivant */
+  }
+}
+
+/** Retire `abs` seulement s'il est encore le fichier relevé (`seen`) : jamais un lien ou un autre fichier posé depuis. */
+function unlinkIfSame(abs: string, seen: Stats): void {
+  try {
+    const now = lstatSync(abs);
+    if (now.isFile() && now.dev === seen.dev && now.ino === seen.ino) unlinkSync(abs);
+  } catch {
+    /* déjà retiré */
   }
 }
 
@@ -149,22 +198,33 @@ async function sameContent(abs: string, ref: FileRef): Promise<boolean> {
  * changé depuis la dernière vérification (jamais une relecture de tous les fichiers à chaque synchronisation).
  */
 const verifiedFiles = new WeakMap<object, Map<string, string>>();
-async function sameContentOnce(owner: object, abs: string, ref: FileRef): Promise<boolean> {
-  let stamp: string;
+
+/**
+ * Le fichier déjà présent à `abs` (relevé `seen` par `lstat`) a-t-il le contenu de `ref` ? Lu par un seul descripteur ouvert sans
+ * suivre de lien (`openPlaced`) ; date et taille du tampon prises sur ce descripteur. Une version de même contenu restée
+ * inscriptible (remise de la lecture seule échouée, ou retirée par libuv sous Windows) est remise en lecture seule par ce
+ * descripteur, y compris quand la vérification est déjà mémorisée.
+ */
+async function presentHasContent(owner: object, abs: string, ref: FileRef, seen: Stats): Promise<boolean> {
+  const fd = openPlaced(abs, seen);
+  if (fd === null) return false;
   try {
-    const st = statSync(abs);
-    stamp = `${st.mtimeMs}:${st.size}:${ref.sha256}`;
-  } catch {
-    return false;
+    const st = fstatSync(fd);
+    const stamp = `${st.mtimeMs}:${st.size}:${ref.sha256}`;
+    const memory = verifiedFiles.get(owner) ?? new Map<string, string>();
+    let same = memory.get(abs) === stamp;
+    if (!same) {
+      same = await sameContentFd(fd, st.size, ref);
+      if (same) {
+        memory.set(abs, stamp);
+        verifiedFiles.set(owner, memory);
+      }
+    }
+    if (same) readOnlyOf(fd);
+    return same;
+  } finally {
+    closeSync(fd);
   }
-  const memory = verifiedFiles.get(owner) ?? new Map<string, string>();
-  if (memory.get(abs) === stamp) return true;
-  const same = await sameContent(abs, ref);
-  if (same) {
-    memory.set(abs, stamp);
-    verifiedFiles.set(owner, memory);
-  }
-  return same;
 }
 
 /**
@@ -205,15 +265,23 @@ function folderAtItsPlace(parent: string, name: string): boolean {
  * par `lstat` (un lien, qui n'est pas un dossier pour `lstat`, est refusé) et doit être à sa place. Un dossier absent :
  * avec `create` (la pose), créé un à un (jamais `recursive`), puis relu de la même façon ; sans `create` (le contrôle avant
  * toute lecture d'un fichier déjà présent), rien n'existe plus loin, la marche s'arrête là. Refus : l'erreur remonte, rien
- * n'est lu ni écrit.
+ * n'est lu ni écrit. `memo` : verdict de chaque dossier relevé (vrai : un dossier à sa place), gardé **le temps d'un appel** de
+ * `receive` ou de `deposit` par l'appelant, jamais d'un cycle à l'autre (toutes les versions d'un document partagent leurs
+ * dossiers : un relevé par dossier et par appel, au lieu d'un `lstat` et de deux chemins réels par niveau et par fichier).
  */
-function foldersInPlace(root: string, abs: string, create: boolean): void {
+function foldersInPlace(root: string, abs: string, create: boolean, memo?: Map<string, boolean>): void {
   const rel = relative(root, dirname(abs));
   if (rel === '') return;
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw folderRefusal(dirname(abs));
   let current = root;
   for (const name of rel.split(sep)) {
     const next = join(current, name);
+    const known = memo?.get(next);
+    if (known !== undefined) {
+      if (!known) throw folderRefusal(next);
+      current = next;
+      continue;
+    }
     let st = lstatSync(next, { throwIfNoEntry: false });
     if (!st) {
       if (!create) return;
@@ -225,7 +293,9 @@ function foldersInPlace(root: string, abs: string, create: boolean): void {
       st = lstatSync(next);
     }
     // `lstat` ne suit pas un lien : un lien (même vers un dossier) n'est pas un dossier, il est refusé.
-    if (!st.isDirectory() || !folderAtItsPlace(current, name)) throw folderRefusal(next);
+    const inPlace = st.isDirectory() && folderAtItsPlace(current, name);
+    memo?.set(next, inPlace);
+    if (!inPlace) throw folderRefusal(next);
     current = next;
   }
 }
@@ -758,6 +828,8 @@ export class ManagedFiles {
     // Couples (projet, empreinte) déjà arbitrés ce cycle : une référence portée à la fois par une ligne
     // présente et par une opération en attente n'est évaluée qu'une fois.
     const seen = new Set<string>();
+    // Verdicts des dossiers relevés pendant cet appel (jamais gardés d'un cycle à l'autre).
+    const folders = new Map<string, boolean>();
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
@@ -775,7 +847,7 @@ export class ManagedFiles {
           // lu ni rangé au magasin (D231-RECEPTION-PLACE, D-231) ; la ligne reste en attente, comme un fichier d'un autre contenu.
           try {
             const abs = r.abs;
-            const at: Existing = d.locate ? this.existingAt(abs) : statSync(abs).isFile() ? 'file' : 'other';
+            const at: Existing = d.locate ? this.existingAt(abs, folders).at : statSync(abs).isFile() ? 'file' : 'other';
             if (at === 'link' || at === 'refused') presentAtPath = true;
             else if (at === 'file') {
               presentAtPath = true;
@@ -926,28 +998,30 @@ export class ManagedFiles {
   /**
    * Pose d'un contenu du magasin à l'emplacement que le module a désigné (`locate`) : copie atomique, empreinte
    * vérifiée, fichier en lecture seule ; jamais par-dessus un fichier existant. Dossier injoignable : l'erreur remonte,
-   * la passe suivante réessaie (jamais repliée dans l'espace).
+   * la passe suivante réessaie (jamais repliée dans l'espace). La version publiée est ouverte **une seule fois**, sans suivre
+   * de lien (`openPlaced`) : fichier ordinaire du même inode que le relevé `lstat`, sinon refus sans rien lire ni toucher ;
+   * l'empreinte est calculée depuis ce descripteur et la lecture seule remise par ce descripteur. Le retrait d'une version
+   * de contenu différent se fait par chemin seulement si ce chemin désigne encore le même inode.
    */
-  private async placeLocated(ref: FileRef, abs: string): Promise<void> {
-    foldersInPlace(this.rootOf(abs), abs, true);
+  private async placeLocated(ref: FileRef, abs: string, folders: Map<string, boolean>): Promise<void> {
+    foldersInPlace(this.rootOf(abs), abs, true, folders);
     // Lecture seule posée sur le temporaire avant la publication : jamais un `chmod` de la version par chemin, qui suivrait un lien posé entre-temps.
     await copyFileAtomic(this.files.pathOf(ref), abs, { failure: 'La copie du fichier a échoué.', maxBytes: CONTENT_MAX_BYTES, readOnly: true });
     // Ce qui vient d'être publié doit être un fichier ordinaire (jamais un lien posé entre-temps : rien n'est lu ni touché).
     const placed = lstatSync(abs);
     if (!placed.isFile()) throw new Error('la version posée n’est pas un fichier ordinaire');
-    if (!(await sameContent(abs, ref))) {
-      unlinkSync(abs);
-      throw new Error('contenu posé différent de la référence');
-    }
-    // La lecture seule est un attribut commun aux liens physiques : sous Windows, libuv le retire en supprimant le temporaire si le
-    // volume n'offre pas la suppression POSIX. Remise par descripteur ouvert sans suivre de lien, jamais par chemin.
-    if ((placed.mode & 0o222) !== 0) {
-      const fd = openSync(abs, constants.O_RDONLY | NO_FOLLOW_OPEN.flag);
-      try {
-        fchmodSync(fd, 0o444);
-      } finally {
-        closeSync(fd);
+    const fd = openPlaced(abs, placed);
+    if (fd === null) throw new Error('la version posée a été remplacée avant sa vérification : rien n’a été lu ni touché');
+    try {
+      if (!(await sameContentFd(fd, fstatSync(fd).size, ref))) {
+        unlinkIfSame(abs, placed);
+        throw new Error('contenu posé différent de la référence');
       }
+      // La lecture seule est un attribut commun aux liens physiques : sous Windows, libuv le retire en supprimant le temporaire si le
+      // volume n'offre pas la suppression POSIX. Remise par le descripteur ouvert sans suivre de lien, jamais par chemin.
+      readOnlyOf(fd);
+    } finally {
+      closeSync(fd);
     }
   }
 
@@ -955,21 +1029,22 @@ export class ManagedFiles {
    * Ce qu'il y a au chemin `abs` d'un fichier à `locate`, **sans jamais suivre un lien, rien lire ni créer** : les dossiers du
    * chemin (sous la racine) sont d'abord vus par `lstat` et doivent être à leur place (`refused` sinon : un lien ou une jonction
    * dans un dossier partagé ne mène jamais la lecture hors de la racine), puis le fichier lui-même est relevé par `lstat`
-   * (`link` : un lien, même sans cible ; `other` : ni fichier ni lien ; `file` : fichier ordinaire). Chemin qui ne se relève
-   * pas : `absent` (la pose tranche, ses contrôles refusent).
+   * (`link` : un lien, même sans cible ; `other` : ni fichier ni lien ; `file` : fichier ordinaire, avec son relevé, que
+   * la lecture suivante recoupe par `dev` et `ino`). Chemin qui ne se relève pas : `absent` (la pose tranche, ses contrôles
+   * refusent). `folders` : verdicts des dossiers de l'appel en cours (`foldersInPlace`).
    */
-  private existingAt(abs: string): Existing {
+  private existingAt(abs: string, folders: Map<string, boolean>): { at: Existing; stat: Stats | null } {
     try {
-      foldersInPlace(this.rootOf(abs), abs, false);
+      foldersInPlace(this.rootOf(abs), abs, false, folders);
     } catch (e) {
-      return e instanceof FolderRefusal ? 'refused' : 'absent';
+      return { at: e instanceof FolderRefusal ? 'refused' : 'absent', stat: null };
     }
     try {
       const st = lstatSync(abs, { throwIfNoEntry: false });
-      if (!st) return 'absent';
-      return st.isSymbolicLink() ? 'link' : st.isFile() ? 'file' : 'other';
+      if (!st) return { at: 'absent', stat: null };
+      return { at: st.isSymbolicLink() ? 'link' : st.isFile() ? 'file' : 'other', stat: st };
     } catch {
-      return 'absent';
+      return { at: 'absent', stat: null };
     }
   }
 
@@ -992,6 +1067,8 @@ export class ManagedFiles {
    * fichier dont le contenu est au magasin et le chemin déclaré absent — passe locale, faite sous tout compte.
    */
   async receive(holder: string | null, chosen: string | null, cycle: ContentCycle): Promise<void> {
+    // Verdicts des dossiers relevés pendant cet appel (jamais gardés d'un cycle à l'autre).
+    const folders = new Map<string, boolean>();
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
@@ -1013,16 +1090,18 @@ export class ManagedFiles {
         // À `locate`, relevé sans suivre de lien ni lire : dossiers du chemin à leur place, puis le fichier lui-même par `lstat`.
         // Un dossier du chemin devenu lien ou sorti de sa place : rien n'est lu, refus silencieux, nouvel essai au cycle suivant
         // (un fichier atteint par un lien n'est pas la version ; pas de compteur : le contrat du cycle est inchangé).
-        const at: Existing = d.locate ? this.existingAt(r.abs) : existsSync(r.abs) ? 'file' : 'absent';
-        if (at === 'refused') continue;
-        if (at !== 'absent') {
+        const found: { at: Existing; stat: Stats | null } = d.locate ? this.existingAt(r.abs, folders) : { at: existsSync(r.abs) ? 'file' : 'absent', stat: null };
+        if (found.at === 'refused') continue;
+        if (found.at !== 'absent') {
           // Fichier déjà là (Dossier partagé, poste en retard) : son **empreinte** est vérifiée, jamais seulement son
-          // existence ; un autre contenu — un lien en est un — n'est jamais écrasé ni suivi, il est signalé (DOC-1a, conception §3.3).
-          if (d.locate && (at !== 'file' || !(await sameContentOnce(this.s, r.abs, ref)))) (cycle.filesAltered ??= new Set()).add(ref.sha256);
+          // existence, par un descripteur ouvert sans suivi de lien et recoupé avec le relevé (`presentHasContent`) ; un autre
+          // contenu — un lien en est un, aussi posé entre le relevé et la lecture — n'est jamais écrasé ni suivi, il est signalé
+          // (DOC-1a, conception §3.3).
+          if (d.locate && (found.at !== 'file' || found.stat === null || !(await presentHasContent(this.s, r.abs, ref, found.stat)))) (cycle.filesAltered ??= new Set()).add(ref.sha256);
           continue;
         }
         try {
-          if (d.locate) await this.placeLocated(ref, r.abs);
+          if (d.locate) await this.placeLocated(ref, r.abs, folders);
           else await this.files.materialize(ref, r.path);
           cycle.filesMaterialized += 1;
         } catch {
