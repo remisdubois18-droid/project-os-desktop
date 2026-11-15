@@ -19,8 +19,16 @@
   - `addFromLibrary` et `storeTemplateFile` : le paquet de la bibliothèque et la copie anonymisée `.anon` sont produits dans un **dossier de travail privé** (`runInWorkDirectory`, comme `exportTemplateFile`), jamais dans `files/documents/modeles/<id>/` ; inspection, taille et empreinte tirées de ce dossier privé ou des octets écrits, jamais d'une relecture par chemin de la cible ;
   - essais : ouverture silencieuse du rejeu reçu (lien posé entre l'inscription et l'ouverture), chemin d'échec de `writeNewTemplate`, second relevé de `discardTemplateDraft`, abandon dans le parcours sain, rejeu de source `point`, import d'un modèle au nom long non latin par l'appelant.
 - **Fonction ajoutée** : le chemin d'échec de `writeNewTemplate` (retrait du fichier, déjà touché en relance 1).
+- **Relance 3 (moment B, 2026-11-15, après la troisième revue adverse)**, dans les mêmes fonctions :
+  - `storeTemplateFile` : la source est lue **une seule fois** ; ces octets sont écrits dans le dossier de travail privé, inspectés là (contrôle du contenu actif compris), anonymisés à partir de cette copie privée ; inspection, taille, empreinte et octets rangés viennent de la même lecture ; source de l'espace (`copyTemplate`) lue sans suivre de lien et refusée si son empreinte diffère de celle de sa ligne ;
+  - dossier de travail privé par le contrat commun `runInWorkDirectory` (reprises du retrait comprises) : `storeTemplateFile`, `addFromLibrary`, `importTemplate`, `copyTemplate` et l'import d'une version deviennent asynchrones (mêmes fonctions des modèles ; les gestionnaires de `documents/index.ts` rendent déjà des promesses) ;
+  - rejeu reçu de `publishTemplateVersion` : descripteur ouvert en silence dans la transaction juste après le relevé ; un lien vu là : « rien protégé » dans l'historique, jamais un refus ;
+  - publication : après l'ouverture sans suivi, dossiers du chemin revus et identité du descripteur recoupée avec le chemin (refus pour un geste local ; « rien protégé » pour un rejeu reçu) ;
+  - essais X3 et X3b de `D229-COPIES-SANS-LIEN` transposés sur le nouvel invariant (aucun temporaire sous `modeles/<id>/`), sans les affaiblir.
+- **Fonctions ajoutées** : `importTemplate` et `copyTemplate` (passage en asynchrone et lecture unique de la source) ; essais X3 et X3b de `tests/integration/d229-copies-sans-lien-r2.test.ts` (attribués par ORCH pour cette relance, le reste du fichier n'est pas touché).
 
 ## Fichiers attribués
 
-- `src/backend/modules/documents/service.ts` (seulement les fonctions des modèles : `storeTemplateFile`, `addFromLibrary`, import d'une version de modèle, `publishTemplateVersion`, `discardTemplateDraft`, le chemin d'échec de `writeNewTemplate`, chemins `files/documents/modeles/…`)
+- `src/backend/modules/documents/service.ts` (seulement les fonctions des modèles : `storeTemplateFile`, `addFromLibrary`, `importTemplate`, `copyTemplate`, import d'une version de modèle, `publishTemplateVersion`, `discardTemplateDraft`, le chemin d'échec de `writeNewTemplate`, chemins `files/documents/modeles/…`)
 - `tests/integration/d231-modeles-sans-lien.test.ts`
+- `tests/integration/d229-copies-sans-lien-r2.test.ts` (essais X3 et X3b seulement, relance 3)
