@@ -90,6 +90,8 @@ describe('REP-IMP : réplication des éléments d’un import sur deux postes', 
     // Rien du poste importateur dans l'opération journalisée.
     const stored = a.requireSession().db.all<{ method: string; params: string | null }>('SELECT method, params FROM sync_ops').map((r) => `${r.method} ${r.params}`).join('\n');
     expect(stored).not.toContain(env.root);
+    // Les paramètres sont du JSON : sous Windows les « \ » du chemin y sont doublés, la forme brute ne les y trouverait jamais.
+    expect(stored).not.toContain(JSON.stringify(env.root).slice(1, -1));
     expect(stored).not.toContain('sourcePath');
     expect(stored).toContain('PRJ-1');
   }, 90_000);
