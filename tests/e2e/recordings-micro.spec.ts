@@ -166,7 +166,16 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
     // connexion reste désactivée, l'aperçu d'envoi est refusé et rien ne part vers le serveur.
     const card = panel.locator('[data-recording^="capture-"]');
     await expect(card).toBeVisible();
-    await expect(card).toContainText('Aucun moteur de transcription activé');
+    // Application installée : le moteur local est livré dans le paquet (fichiers épinglés par empreinte) ; la carte propose la
+    // transcription sur ce poste, jamais « non installé » (seconde recette Windows, run 43733136882, D-231). Sources : le
+    // moteur n'y est pas, la carte dit quoi faire.
+    if (process.env.PROJECT_OS_E2E_EXECUTABLE) {
+      await expect(card).toContainText('La transcription se fait sur ce poste : le son et le texte ne sont envoyés nulle part.');
+      await expect(card.getByRole('button', { name: 'Transcrire', exact: true })).toBeVisible();
+      await expect(card).not.toContainText('non installé');
+    } else {
+      await expect(card).toContainText('Aucun moteur de transcription activé');
+    }
     const cfg = await api<{ id: string; rev: number; vaultAvailable: boolean }>(page, 'providers.create', { providerId: 'transcription-external', baseUrl: server.base.openai, model: 'modele-simule-a' });
     expect(typeof cfg.vaultAvailable).toBe('boolean');
     if (cfg.vaultAvailable) await expect(api(page, 'providers.setKey', { id: cfg.id, key: 'cle-factice' })).resolves.toBeDefined();
