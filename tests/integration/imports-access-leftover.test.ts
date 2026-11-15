@@ -154,6 +154,7 @@ describe('import Access par l’API : dossier de travail resté, empreinte et ex
     const data = history(batch.id);
     expect(JSON.parse(data).access.diagnostics.filter(isLeftover)).toEqual([]);
     expect(data).not.toContain(tmpdir());
+    expect(data).not.toContain(JSON.stringify(tmpdir()).slice(1, -1)); // JSON : les « \ » d'un chemin Windows y sont doublés
   }, 90_000);
 
   it('retrait impossible aux deux étapes : même empreinte, import exécuté ; avertissement montré à l’aperçu, consigné à l’exécution', async () => {
@@ -167,6 +168,7 @@ describe('import Access par l’API : dossier de travail resté, empreinte et ex
     expect(left()).toHaveLength(2);
     expect(journalNotices()).toHaveLength(1);
     expect(history(batch.id)).not.toContain(tmpdir());
+    expect(history(batch.id)).not.toContain(JSON.stringify(tmpdir()).slice(1, -1)); // idem (JSON)
   }, 90_000);
 
   it('refus réel de l’exécution (projet modifié depuis l’aperçu) et retrait impossible : CONFLICT d’origine suivi de l’avertissement', async () => {
