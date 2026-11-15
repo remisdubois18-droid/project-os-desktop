@@ -85,10 +85,14 @@ Poste : Linux (conteneur), sans Windows ; Electron préparé par `scripts/ensure
 - `npm ci --ignore-scripts` + `node scripts/ensure-electron.mjs` : fait.
 - `npm run typecheck` : **0 erreur** (après C1–C5).
 - `node scripts/build.mjs` : build terminé.
-- Parcours modifiés rejoués sous Linux : voir tableau ci-dessous (à compléter par le résultat exact).
+- Parcours modifiés rejoués sous Linux : verts, voir ci-dessous.
 - `POS_E2E_WINDOW=1008x663` : n'est lue que par les aides `helpers/kanban.ts`/`tl2-menus.ts` et quelques parcours ; les fichiers modifiés ne l'utilisent pas, passe non jouée.
 - Rien n'est prouvé sous Windows ni sur l'application installée (`PROJECT_OS_E2E_EXECUTABLE` non jouée ici).
 
 ### Résultats exacts
 
-(à remplir)
+Sous Linux, `node scripts/run-e2e.mjs` :
+- `rappels`, `a4-rappels`, `tl1-tableau-libre-dates`, `tl1b-rappels-cartes`, `sauvegarde-programmee` : **26 réussis**, 0 échec.
+- `extensions-host`, `print-port`, `c2-moteur-reel`, `access-consequences-reach`, `connectors-equipe-bandeau`, `copie-partielle`, `fin-a-collaboration`, `uc08-copie-regle` : **9 réussis, 2 sautés** (`c2-moteur-reel` sans `build/engine` ; `extensions-host` second essai sans `POS_E2E_SANDBOX_USER`, sauts d'avant).
+- `team-setup`, `d2a-kanban-etiquettes-filtres` : **14 réussis**.
+Aucun instable connu (`f1b`, `t6-inserer-colonne`, `w3-4-a2`) n'est dans les fichiers modifiés. Les branches Windows / installée ne sont pas jouées ici.
