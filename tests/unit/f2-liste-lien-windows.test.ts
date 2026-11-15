@@ -2,8 +2,9 @@
  * F2 (UC-42) — la liste du dossier partagé lit chaque en-tête par la **même ouverture sûre** que l'aperçu (`read.ts`
  * `openRegularFile`, D-226) : le fichier lui-même (dernier élément du chemin) n'est pas lu à travers un lien, même sans
  * `O_NOFOLLOW`, **sauf** l'échange vers une cible de même taille et de même date sous Windows (risque résiduel ratifié,
- * D-227 point 1, essai « limite connue » dans son bloc à part). Un dossier du chemin remplacé par un lien n'est pas couvert
- * (limite de `list.ts`, point ouvert au propriétaire) : aucun essai ici ne le prétend. Décision du propriétaire D-227 point 2
+ * D-227 point 1, essai « limite connue » dans son bloc à part). Le dossier réservé remplacé par un lien ou une jonction est
+ * traité par D229-DOSSIER-RESERVE (décision du propriétaire sur D-226 point 7, option (a) ; essais dans
+ * `d229-dossier-reserve.test.ts`) : aucun essai ici ne le prétend. Décision du propriétaire D-227 point 2
  * (« Corriger ») : avant le correctif, sous Windows (`constants.O_NOFOLLOW` absent), un fichier remplacé, entre le parcours
  * du dossier et l'ouverture, par un lien vers un autre fichier faisait afficher dans la liste l'en-tête de la cible.
  * Ce cas est joué ici sous Linux par l'injection `noFollow: 0` de la liste et de son lecteur d'en-tête (jamais par une
