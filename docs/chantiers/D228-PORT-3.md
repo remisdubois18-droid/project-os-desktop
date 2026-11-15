@@ -41,3 +41,7 @@ Aucune demande de correctif du produit : aucun défaut de `src/` n'a été étab
 
 - `npm ci --ignore-scripts` + `node scripts/ensure-electron.mjs` : faits.
 - `npm run typecheck` : 0 erreur (node + web).
+- Rejeu de la part sous Linux (233 fichiers Vitest ; les 18 `tests/qualite` ne sont pas Vitest) : `npx vitest run <fichiers>` → **232 passés, 1 sauté (233)** ; **1 740 essais passés, 1 échec attendu, 9 sautés (1 750)** ; durée 424 s. Aucun échec (les échecs connus du conteneur ne sont pas dans ma part).
+- `git diff` relu : un seul fichier d'essai changé, aucune assertion modifiée (import + constante `ROOT`).
+- Pas de Windows ici : rien n'est prouvé sous Windows ; la correction du constat 1 est un raisonnement sur `URL.pathname` / `path.win32.join`, non rejoué.
+- Limite : la couverture par motifs est large mais la lecture intégrale des ~140 fichiers `t*`/`tl*`/`stu-*`/`sm3*` n'a pas été faite (voir Hypothèses).
