@@ -6,6 +6,9 @@
 - **Résultat attendu** : `out` écrit en création exclusive dans les deux branches d'`anonymizedCopy` (rien à retirer ; métadonnées retirées) ; `EEXIST` (lien, même sans cible, ou fichier) converti en refus clair, le fichier visé intact ; cas sains inchangés ; les deux appelants (`storeTemplateFile`, `exportTemplateFile`) vérifiés ; essais rouges d'abord, mutations.
 - **Frontière avec `D231-MODELES-SANS-LIEN`** : cette tranche possède seule la création exclusive de `out` dans `anonymizedCopy` et la conversion d'`EEXIST` ; elle ne touche pas `service.ts`.
 - **Partage accepté** avec la branche en pause `claude/chantier-sd-documents` (zone `documents/**`) : elle ne touche pas `package.ts` ; annonce P-6 dans sa fiche.
+- **UC-23 et UC-24** : les fonctions restent à leurs titulaires (FORMATS, clos, puis COORD) ; cette tranche ne fait que durcir l'écriture des fichiers (constat `UC_PARTAGE` du contrôle, tranché par écrit, précision (d)).
+- **Ordre d'intégration** : `D231-PAQUET-WX` avant `D231-MODELES-SANS-LIEN`, dont les essais sont rejoués après (précision (e)).
+- **Relance 1 (moment B, 2026-11-15, après la revue adverse)** : régression bloquante de la première version (temporaire voisin au nom allongé de 46 octets : ENAMETOOLONG sur un modèle au nom long non latin, cas sain refusé) : le résultat intermédiaire est produit dans un **dossier privé neuf** (`mkdtemp`, nom court), jamais à côté de `out`, relu par descripteur sans suivre de lien, retiré dans tous les cas ; `out` en création exclusive ; erreurs autres qu'EEXIST rendues comme avant ; essais : nom long non latin (rouge d'abord contre la première version), contenu de la branche « métadonnées retirées » vérifié, course rendue par un espion.
 
 ## Fichiers attribués
 
