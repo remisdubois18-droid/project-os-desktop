@@ -41,6 +41,18 @@ concurrency:
   group: recette-windows
   cancel-in-progress: false
 
+env:
+  # D-227 (point 3) : composant OneNote WebAssembly attendu des essais unitaires sous Windows, préparé par la tâche
+  # « composant-one » (Ubuntu) avec scripts/one/prepare-wasm.mjs puis scripts/one/build.mjs, tels quels. Construction
+  # reproductible constatée le 2026-11-15 (chaîne Rust 1.90.0 neuve, profil minimal) : octets identiques au composant
+  # préparé le 2026-11-13 pour l'intégration. Toute autre empreinte est refusée (sources du composant changées : mettre à
+  # jour ces deux lignes après revue, jamais pour faire passer une recette). L'empreinte du manifeste couvre aussi des
+  # fichiers qui ne changent pas le module : scripts/one/README.md, scripts/components/one/README.md, les licences et la
+  # sonde tests/fixtures/formats/one/probe.* ; tests/unit/recette-windows-flux.test.ts la recalcule sous Linux à partir
+  # du dépôt et échoue au moindre écart, avant toute recette payante.
+  ONE_WASM_MANIFEST_SHA256: dd5c70784eba586196300027c2ff9ae3bf02d5afa35e4916945529a893161386
+  ONE_WASM_MODULE_SHA256: 90341eb0b09f9aaf0ac5bb8de7c13c7c342e1e56698c0a00c241dd14f43e81ba
+
 jobs:
   demande:
     name: Demande de recette
@@ -50,6 +62,8 @@ jobs:
       autorise: ${{ steps.lire.outputs.autorise }}
       etendue: ${{ steps.lire.outputs.etendue }}
       vitest_files: ${{ steps.lire.outputs.vitest_files }}
+      nb_parts: ${{ steps.lire.outputs.nb_parts }}
+      parts: ${{ steps.lire.outputs.parts }}
     steps:
       - name: Checkout the request only
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -68,6 +82,7 @@ jobs:
           IN_SHA: ${{ inputs.source_sha }}
           REF_SHA: ${{ github.sha }}
         run: |
+          nb_parts=1
           if [ "$EVENT" = "workflow_dispatch" ]; then
             autorise="$IN_AUTH"; etendue="$IN_SCOPE"
             [ "$IN_SHA" = "$REF_SHA" ] || autorise=false
@@ -80,22 +95,86 @@ jobs:
             retenus=$(jq -r '(.vitest_files // []) | map(select(test("^tests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts$"))) | length' .github/recette-windows.demande.json)
             # Une entrée hors du motif refuse toute la demande (jamais de repli silencieux sur toute la suite, plus coûteuse).
             if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|integration)/<nom>.test.ts"; autorise=false; fi
+            # D-227 : répartition facultative de la suite unitaire en parts (vitest --shard=i/N), une tâche Windows par part.
+            # Absente = 1 (comme avant). Présente : un nombre entier de 1 à 8 écrit tel quel (ni texte, ni 4.0, ni null) ;
+            # toute autre valeur refuse la demande (jamais de repli silencieux). Une recette ciblée (vitest_files non vide)
+            # tient en une seule part : vitest_shards > 1 avec elle refuse aussi la demande.
+            parts_valide=$(jq -r 'if has("vitest_shards") then (.vitest_shards | type == "number" and (tostring | test("^[1-8]$"))) else true end' .github/recette-windows.demande.json)
+            if [ "$parts_valide" = "true" ]; then
+              nb_parts=$(jq -r 'if has("vitest_shards") then (.vitest_shards | tostring) else "1" end' .github/recette-windows.demande.json)
+            else
+              echo "demande refusée : vitest_shards doit être un nombre entier de 1 à 8"; autorise=false
+            fi
+            if [ -n "${vitest_files:-}" ] && [ "$nb_parts" != "1" ]; then echo "demande refusée : une recette ciblée (vitest_files) tient en une seule part, vitest_shards=$nb_parts"; autorise=false; nb_parts=1; fi
           fi
           case "$etendue" in tests|e2e-sources|installateur|tout) ;; *) autorise=false ;; esac
+          case "$nb_parts" in [1-8]) ;; *) autorise=false; nb_parts=1 ;; esac
+          parts=$(jq -cn --argjson n "$nb_parts" '[range(1; $n + 1)]')
           echo "autorise=$autorise" >> "$GITHUB_OUTPUT"
           echo "etendue=$etendue" >> "$GITHUB_OUTPUT"
           echo "vitest_files=${vitest_files:-}" >> "$GITHUB_OUTPUT"
-          echo "fichiers Vitest demandés : ${vitest_files:-(toute la suite)}"
+          echo "nb_parts=$nb_parts" >> "$GITHUB_OUTPUT"
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+          echo "fichiers Vitest demandés : ${vitest_files:-(toute la suite)} ; parts : $nb_parts"
           echo "demande: autorise=$autorise etendue=$etendue révision=$REF_SHA"
 
-  tests:
-    name: Contrôles et tests unitaires et d'intégration
+  composant-one:
+    name: Composant OneNote WebAssembly pour les essais Windows (préparé sous Ubuntu)
     needs: demande
+    # Même autorisation que les tâches Windows : rien ne tourne si la demande n'est pas autorisée.
     if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'tests' || needs.demande.outputs.etendue == 'tout') }}
+    # D-227 (point 3) : le module wasm32-unknown-unknown est le même pour toutes les plates-formes ; il est construit ici,
+    # sur un ouvrier Ubuntu (minute comptée simple, une minute Windows compte double), puis transmis aux parts Windows.
+    # Il n'entre PAS dans l'installateur (étape W3d, non faite) : le lecteur reste inactif dans le produit sous Windows.
+    runs-on: ubuntu-latest
+    # Rust 1.90.0 de Linux x64 (archives officielles épinglées, ≈ 190 Mo) + rust-std wasm32 épinglé (31 Mo) + construction
+    # hors ligne (≈ 45 s mesurées en tout sur 4 cœurs le 2026-11-15, réseau compris) + dépôt de l'artefact (11 Mo) : 20 min.
+    timeout-minutes: 20
+    steps:
+      - name: Checkout reviewed source without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+          lfs: false
+      - name: Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+          check-latest: false
+      - name: Build the OneNote WebAssembly component (Rust 1.90.0 from pinned archives, no rustup; reproducible, pinned SHA-256)
+        timeout-minutes: 15
+        shell: bash
+        run: bash scripts/windows/preparer-composant-one.sh "$ONE_WASM_MANIFEST_SHA256" "$ONE_WASM_MODULE_SHA256"
+      - name: Hand the component to the Windows unit-test parts (1-day retention; never an installer)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64/
+          if-no-files-found: error
+          retention-days: 1
+          include-hidden-files: false
+
+  tests:
+    name: Contrôles et tests unitaires et d'intégration (part ${{ matrix.part }}/${{ needs.demande.outputs.nb_parts }})
+    needs: [demande, composant-one]
+    # `!cancelled()` : une part tourne même si le composant OneNote n'a pas pu être préparé (diagnostic gardé, comme pour
+    # Access) ; l'étape « Optional OneNote component » fait alors échouer la part, jamais un essai compté comme réussi.
+    if: ${{ !cancelled() && needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'tests' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
-    # Installation (≈ 1 min) + Access (≈ 1 min) + tests (110) + rejeu Electron (25) + extraits : 150 min (relecture
-    # croisée du 2026-10-16 : 90 min ne couvrait plus l'étape des tests portée à 110 min).
-    timeout-minutes: 150
+    # D-227 : la suite complète (≈ 5 à 6 h sur une seule tâche au run 43643654092 : 110 min pour les fichiers les plus
+    # gros, 38 % des octets) dépasse la limite de 6 h d'une tâche hébergée ; elle se répartit en parts (vitest_shards de
+    # la demande, une tâche par part, 1 par défaut). Chaque part garde le plafond de 110 min de l'étape Vitest.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.demande.outputs.parts) }}
+    # Installation et Access (≈ 1 min ensemble au run 43643654092) + LibreOffice (≈ 5 min attendues, non mesurées,
+    # plafond 15) + composant OneNote (≈ 1 min, plafond 5) + tests (110) + rejeu Electron (25, première part seulement) +
+    # extraits : 170 min (150 avant D-227).
+    timeout-minutes: 170
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -121,13 +200,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/install.js
           exit $LASTEXITCODE
+      # Contrôles qui ne dépendent pas de la part : une seule fois, sur la première part.
       - name: Typecheck
+        if: ${{ matrix.part == 1 }}
         shell: pwsh
         run: |
           npm.cmd run typecheck
           exit $LASTEXITCODE
       - name: Architecture boundaries
-        if: ${{ always() }}
+        if: ${{ always() && matrix.part == 1 }}
         shell: pwsh
         run: |
           npm.cmd run lint:boundaries
@@ -156,28 +237,63 @@ jobs:
           }
           # Composant préparé : ses essais deviennent exigés pour la suite de la tâche (absence ou échec = échec, jamais un essai ignoré).
           if ($code -eq 0) { 'PROJECT_OS_REQUIRE_ACCESS=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
-          # ONE (Bubblewrap) et ODB (Debian 13) ne sont actifs que sous Linux x64 à cette révision : rien à préparer ici, jamais présenté comme réussi.
-          Write-Host '[recette] ONE et ODB : composants actifs sous Linux x64 seulement à cette révision, non préparés ici ; essais ignorés avec motif, marques de la matrice des formats non éprouvées sur cette plate-forme.'
+          # ONE natif (Bubblewrap) et ODB (Debian 13) ne sont actifs que sous Linux x64 à cette révision : rien à préparer ici,
+          # jamais présenté comme réussi. Le module ONE WebAssembly (inactif dans le produit sous Windows, W3d) est préparé
+          # pour les essais par l'étape « Optional OneNote component » ci-dessous.
+          Write-Host '[recette] ONE natif et ODB : composants actifs sous Linux x64 seulement à cette révision, non préparés ici ; essais ignorés avec motif, marques de la matrice des formats non éprouvées sur cette plate-forme.'
+          exit $code
+      - name: Optional LibreOffice converter (official MSI, pinned version, Authenticode signature of The Document Foundation)
+        if: ${{ always() }}
+        # D-227 (point 3) : le produit se sert de LibreOffice quand le poste l'a ; installé sur cette machine jetable, jamais
+        # redistribué ni déposé en artefact. Échec (téléchargement, signature, installation, emplacement) = part en échec ;
+        # les essais tournent quand même (if: always()) et ceux de LibreOffice échouent alors sans lui (ils ne s'ignorent pas).
+        timeout-minutes: 15
+        shell: pwsh
+        run: ./scripts/windows/installer-libreoffice.ps1
+      - name: Optional OneNote component (WebAssembly from the Ubuntu job; an unprepared component is never counted as a success)
+        if: ${{ always() }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+      - name: Optional OneNote component check (pinned SHA-256 of the manifest and of the module)
+        if: ${{ always() }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          # Composant absent ou d'une autre empreinte : retiré, pour qu'aucun essai ne le lise (ses essais échouent alors
+          # sur un composant absent, jamais sur un composant non vérifié).
+          node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256
+          $code = $LASTEXITCODE
+          if ($code -ne 0 -and (Test-Path -LiteralPath 'build/one/win32-x64')) { Remove-Item -LiteralPath 'build/one/win32-x64' -Recurse -Force }
           exit $code
       - name: Unit and integration tests
         if: ${{ always() }}
         # Durée de base mesurée sous le profil lent : 57 puis 67 min (runs 38900323237 et 38912913209) ; 110 min = 67 +
         # deux plafonds de 10 min d'un délai majoré + marge pour les essais ajoutés depuis (tests/helpers/echelle-delais.mts).
+        # D-227 : plafond d'une part (le même pour chaque part) ; la suite complète demande assez de parts pour y tenir.
         timeout-minutes: 110
         shell: pwsh
         env:
           VITEST_FILES: ${{ needs.demande.outputs.vitest_files }}
+          VITEST_PART: ${{ matrix.part }}
+          VITEST_PARTS: ${{ needs.demande.outputs.nb_parts }}
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'vitest-windows.log'
           # D-226 : recette ciblée quand la demande liste des fichiers (motif contrôlé par la tâche « demande »).
           $files = "$env:VITEST_FILES".Trim()
+          # D-227 : part i/N (contrôlée par la tâche « demande » ; revérifiée ici, une seule part pour une recette ciblée).
+          if ("$env:VITEST_PART" -notmatch '^[1-8]$' -or "$env:VITEST_PARTS" -notmatch '^[1-8]$' -or [int]$env:VITEST_PART -gt [int]$env:VITEST_PARTS -or ($files -and $env:VITEST_PARTS -ne '1')) { throw "PART_INVALIDE : $env:VITEST_PART/$env:VITEST_PARTS" }
+          $shard = if ($env:VITEST_PARTS -ne '1') { "--shard=$env:VITEST_PART/$env:VITEST_PARTS" } else { '' }
           if ($files) { Write-Host "[recette] fichiers Vitest demandés : $files" }
-          cmd /c "node node_modules/vitest/vitest.mjs run $files 2>&1" | Tee-Object -FilePath $log
+          if ($shard) { Write-Host "[recette] part $env:VITEST_PART/$env:VITEST_PARTS de la suite ($shard)" }
+          cmd /c "node node_modules/vitest/vitest.mjs run $shard $files 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           Write-Host "[recette] vitest exit=$code"
           exit $code
       - name: Read-only removals under Electron's Node (real read-only files, root-cause probe)
-        if: ${{ always() }}
+        # Rejeu d'une liste fixe de fichiers : une seule fois, sur la première part.
+        if: ${{ always() && matrix.part == 1 }}
         timeout-minutes: 25
         shell: pwsh
         run: |
@@ -264,7 +380,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: recette-windows-tests-${{ github.sha }}-${{ github.run_id }}
+          name: recette-windows-tests-${{ github.sha }}-${{ github.run_id }}-part${{ matrix.part }}
           path: |
             ${{ runner.temp }}/vitest-windows.log
             ${{ runner.temp }}/vitest-electron-lecture-seule.log
@@ -278,7 +394,9 @@ jobs:
     if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'e2e-sources' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
     # D-226 : 668 parcours sur un seul ouvrier ; 527 joués en 60 minutes au run 43643654092 (plafond atteint).
-    timeout-minutes: 180
+    # D-227 : + 15 min (plafond de l'étape LibreOffice, ≈ 5 min attendues) + 30 min (plafond de la seconde passe, avec
+    # LibreOffice), même marge qu'avant (180 min auparavant).
+    timeout-minutes: 225
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -337,8 +455,11 @@ jobs:
           node scripts/build.mjs
           exit $LASTEXITCODE
       - name: End-to-end journeys on the sources
+        id: parcours
         # D-226 : plafond de l'étape 150 min ; Playwright s'arrête de lui-même à 140 min (--global-timeout) et imprime alors
         # le sort de chaque parcours et les causes des échecs (au run 43643654092, le plafond de 60 min les avait effacées).
+        # D-227 : passe principale SANS LibreOffice (les parcours « sans LibreOffice » y voient son absence réelle ; ceux
+        # qui l'exigent s'ignorent avec motif et sont joués par la seconde passe ci-dessous).
         timeout-minutes: 150
         shell: pwsh
         run: |
@@ -347,26 +468,60 @@ jobs:
           $code = $LASTEXITCODE
           Write-Host "[recette] e2e exit=$code"
           exit $code
+      - name: Optional LibreOffice converter (official MSI, pinned version, Authenticode signature of The Document Foundation)
+        id: libreoffice
+        # D-227 (point 3) : le produit se sert de LibreOffice quand le poste l'a ; installé sur cette machine jetable, jamais
+        # redistribué ni déposé en artefact, APRÈS la passe principale (qu'elle ait réussi ou non). Facultatif comme
+        # Access : son échec ne fait sauter que la seconde passe ; l'étape « Optional LibreOffice verdict » fait échouer la
+        # tâche à la fin.
+        if: ${{ !cancelled() && (steps.parcours.outcome == 'success' || steps.parcours.outcome == 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: pwsh
+        run: ./scripts/windows/installer-libreoffice.ps1
+      - name: End-to-end journeys with LibreOffice on the sources (second pass; journeys that need its absence excluded with their reason)
+        id: parcours-libreoffice
+        if: ${{ !cancelled() && steps.libreoffice.outcome == 'success' }}
+        # D-227 (point 3) : parcours des fichiers qui appellent hasSoffice(), LibreOffice installé ; 4 parcours exclus avec
+        # motif écrit au journal (scripts/windows/parcours-libreoffice-plan.mjs), jamais comptés comme réussis. 15 parcours
+        # dans ces fichiers (3 à 7 s chacun sans LibreOffice au run 43643654092 ; conversions réelles en plus) : arrêt
+        # propre à 25 min (--global-timeout), plafond 30.
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'e2e-sources-libreoffice.log'
+          cmd /c "node scripts/windows/parcours-libreoffice.mjs --global-timeout=1500000 2>&1" | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Write-Host "[recette] e2e LibreOffice exit=$code"
+          exit $code
       - name: Failed journeys (bounded extract)
         if: ${{ always() }}
         shell: pwsh
         run: |
-          $log = Join-Path $env:RUNNER_TEMP 'e2e-sources.log'
-          if (-not (Test-Path $log)) { Write-Host 'no e2e log'; exit 0 }
+          # Un extrait par passe : sans LibreOffice, puis avec lui (plan et exclusions motivées compris).
           $esc = [string][char]27
-          $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
-          Write-Host "=== failed journeys ==="
-          $clean | Where-Object { $_ -match '^\s*(✘|x\s+\d+ |\d+\) )' } | Select-Object -Unique -First 120
-          Write-Host "=== causes ==="
-          $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|Expected|Received|Timeout|Locator:)' } | Select-Object -First 160
-          Write-Host "=== summary ==="
-          $clean | Where-Object { $_ -match '^\s*\d+ (failed|flaky|passed|skipped)\b' } | Select-Object -Last 6
+          foreach ($nom in @('e2e-sources.log', 'e2e-sources-libreoffice.log')) {
+            $log = Join-Path $env:RUNNER_TEMP $nom
+            Write-Host "##### $nom #####"
+            if (-not (Test-Path $log)) { Write-Host 'no e2e log'; continue }
+            $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
+            Write-Host "=== plan of the LibreOffice pass ==="
+            $clean | Where-Object { $_ -match '^\s*\[parcours-libreoffice\] (exclu|plan|REFUSÉ)' } | Select-Object -First 20
+            Write-Host "=== failed journeys ==="
+            $clean | Where-Object { $_ -match '^\s*(✘|x\s+\d+ |\d+\) )' } | Select-Object -Unique -First 120
+            Write-Host "=== causes ==="
+            $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|Expected|Received|Timeout|Locator:)' } | Select-Object -First 160
+            Write-Host "=== summary ==="
+            $clean | Where-Object { $_ -match '^\s*\d+ (failed|flaky|passed|skipped)\b' } | Select-Object -Last 6
+          }
       - name: Preserve bounded logs
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: recette-windows-e2e-${{ github.sha }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/e2e-sources.log
+          path: |
+            ${{ runner.temp }}/e2e-sources.log
+            ${{ runner.temp }}/e2e-sources-libreoffice.log
           if-no-files-found: warn
           retention-days: 3
           include-hidden-files: false
@@ -376,6 +531,12 @@ jobs:
         run: |
           Write-Host '[recette] Composant Access non préparé sur cette machine (étape « Optional Access reader » en échec) : parcours Access non exécuté, ignoré avec motif ; la recette hébergée doit l''éprouver.'
           exit 1
+      - name: Optional LibreOffice verdict (an unprepared component is never counted as a success)
+        if: ${{ always() && steps.libreoffice.outcome == 'failure' }}
+        shell: pwsh
+        run: |
+          Write-Host '[recette] LibreOffice non installé sur cette machine (étape « Optional LibreOffice converter » en échec) : les parcours qui l''exigent n''ont pas éprouvé la conversion réelle ; la recette hébergée doit l''éprouver.'
+          exit 1
 
   installateur:
     name: Installateur, installation silencieuse et parcours sur l'application installée
@@ -383,7 +544,9 @@ jobs:
     if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'installateur' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
     # D-226 : même suite que les sources (668 parcours, un seul ouvrier), après construction et installation.
-    timeout-minutes: 210
+    # D-227 : + 15 min (plafond de l'étape LibreOffice, ≈ 5 min attendues) + 30 min (plafond de la seconde passe, avec
+    # LibreOffice), même marge qu'avant (210 min auparavant).
+    timeout-minutes: 255
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -474,7 +637,10 @@ jobs:
           node scripts/check-package.mjs release/win-unpacked
           exit $LASTEXITCODE
       - name: End-to-end journeys on the installed application
+        id: parcours
         # D-226 : même arrêt propre à 140 min que sur les sources (--global-timeout), sous le plafond de 150 min.
+        # D-227 : passe principale SANS LibreOffice, comme sur les sources : l'application installée ignore
+        # PROJECT_OS_CONVERTER ; les parcours « sans LibreOffice » ne peuvent voir son absence qu'ici.
         timeout-minutes: 150
         shell: pwsh
         run: |
@@ -483,20 +649,50 @@ jobs:
           $code = $LASTEXITCODE
           Write-Host "[recette] e2e installed exit=$code"
           exit $code
+      - name: Optional LibreOffice converter (official MSI, pinned version, Authenticode signature of The Document Foundation)
+        id: libreoffice
+        # D-227 (point 3) : le produit se sert de LibreOffice quand le poste l'a ; installé sur cette machine jetable, jamais
+        # redistribué ni déposé en artefact, APRÈS la passe principale (qu'elle ait réussi ou non). Facultatif comme
+        # Access : son échec ne fait sauter que la seconde passe ; l'étape « Optional LibreOffice verdict » fait échouer la
+        # tâche à la fin.
+        if: ${{ !cancelled() && (steps.parcours.outcome == 'success' || steps.parcours.outcome == 'failure') }}
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: pwsh
+        run: ./scripts/windows/installer-libreoffice.ps1
+      - name: End-to-end journeys with LibreOffice on the installed application (second pass; journeys that need its absence excluded with their reason)
+        id: parcours-libreoffice
+        if: ${{ !cancelled() && steps.libreoffice.outcome == 'success' }}
+        # D-227 (point 3) : même seconde passe que sur les sources, sur l'application installée, qui trouve LibreOffice par
+        # le PATH ou par Program Files (converter.ts) ; arrêt propre à 25 min, plafond 30.
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'e2e-installee-libreoffice.log'
+          cmd /c "node scripts/windows/parcours-libreoffice.mjs --global-timeout=1500000 2>&1" | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Write-Host "[recette] e2e installed LibreOffice exit=$code"
+          exit $code
       - name: Failed journeys (bounded extract)
         if: ${{ always() }}
         shell: pwsh
         run: |
-          $log = Join-Path $env:RUNNER_TEMP 'e2e-installee.log'
-          if (-not (Test-Path $log)) { Write-Host 'no e2e log'; exit 0 }
+          # Un extrait par passe : sans LibreOffice, puis avec lui (plan et exclusions motivées compris).
           $esc = [string][char]27
-          $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
-          Write-Host "=== failed journeys ==="
-          $clean | Where-Object { $_ -match '^\s*(✘|x\s+\d+ |\d+\) )' } | Select-Object -Unique -First 120
-          Write-Host "=== causes ==="
-          $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|Expected|Received|Timeout|Locator:)' } | Select-Object -First 160
-          Write-Host "=== summary ==="
-          $clean | Where-Object { $_ -match '^\s*\d+ (failed|flaky|passed|skipped)\b' } | Select-Object -Last 6
+          foreach ($nom in @('e2e-installee.log', 'e2e-installee-libreoffice.log')) {
+            $log = Join-Path $env:RUNNER_TEMP $nom
+            Write-Host "##### $nom #####"
+            if (-not (Test-Path $log)) { Write-Host 'no e2e log'; continue }
+            $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
+            Write-Host "=== plan of the LibreOffice pass ==="
+            $clean | Where-Object { $_ -match '^\s*\[parcours-libreoffice\] (exclu|plan|REFUSÉ)' } | Select-Object -First 20
+            Write-Host "=== failed journeys ==="
+            $clean | Where-Object { $_ -match '^\s*(✘|x\s+\d+ |\d+\) )' } | Select-Object -Unique -First 120
+            Write-Host "=== causes ==="
+            $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|Expected|Received|Timeout|Locator:)' } | Select-Object -First 160
+            Write-Host "=== summary ==="
+            $clean | Where-Object { $_ -match '^\s*\d+ (failed|flaky|passed|skipped)\b' } | Select-Object -Last 6
+          }
       - name: Silent uninstall and traces left behind
         if: ${{ always() }}
         shell: pwsh
@@ -516,6 +712,7 @@ jobs:
           path: |
             ${{ runner.temp }}/dist-win.log
             ${{ runner.temp }}/e2e-installee.log
+            ${{ runner.temp }}/e2e-installee-libreoffice.log
           if-no-files-found: warn
           retention-days: 3
           include-hidden-files: false
@@ -524,4 +721,10 @@ jobs:
         shell: pwsh
         run: |
           Write-Host '[recette] Composant Access non préparé sur cette machine (étape « Optional Access reader » en échec) : parcours Access non exécuté, ignoré avec motif ; la recette hébergée doit l''éprouver.'
+          exit 1
+      - name: Optional LibreOffice verdict (an unprepared component is never counted as a success)
+        if: ${{ always() && steps.libreoffice.outcome == 'failure' }}
+        shell: pwsh
+        run: |
+          Write-Host '[recette] LibreOffice non installé sur cette machine (étape « Optional LibreOffice converter » en échec) : les parcours qui l''exigent n''ont pas éprouvé la conversion réelle ; la recette hébergée doit l''éprouver.'
           exit 1

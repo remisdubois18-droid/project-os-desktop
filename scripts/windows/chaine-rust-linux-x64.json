@@ -1,0 +1,35 @@
+{
+  "schema": "project-os-rust-linux-x64/1",
+  "release": "1.90.0",
+  "date": "2025-09-18",
+  "triple": "x86_64-unknown-linux-gnu",
+  "rustc": "rustc 1.90.0 (1159e78c4 2025-09-14)",
+  "cargo": "cargo 1.90.0 (840b83a10 2025-07-30)",
+  "channelSha256": "489c19f20d331765ab2835661eb546de90f6446a107a8db83045e7371e45cae2",
+  "archives": [
+    {
+      "name": "rustc",
+      "url": "https://static.rust-lang.org/dist/2025-09-18/rustc-1.90.0-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "b22d65fd75f50cc036c0cb514500628253aaa815bf2e18ec65620acb8a1ad244",
+      "bytes": 130697487,
+      "archiveRoot": "rustc-1.90.0-x86_64-unknown-linux-gnu",
+      "component": "rustc"
+    },
+    {
+      "name": "cargo",
+      "url": "https://static.rust-lang.org/dist/2025-09-18/cargo-1.90.0-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "dc0f70c6e681776d0c5e01953b50488e8b2f972eed5aece6d094e497ea480ab0",
+      "bytes": 15110842,
+      "archiveRoot": "cargo-1.90.0-x86_64-unknown-linux-gnu",
+      "component": "cargo"
+    },
+    {
+      "name": "rust-std",
+      "url": "https://static.rust-lang.org/dist/2025-09-18/rust-std-1.90.0-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "81d7dad58adaf8a9904771d1aa1ea7e8dc732236fe0a1b148a068ceb502de7fb",
+      "bytes": 51017986,
+      "archiveRoot": "rust-std-1.90.0-x86_64-unknown-linux-gnu",
+      "component": "rust-std-x86_64-unknown-linux-gnu"
+    }
+  ]
+}

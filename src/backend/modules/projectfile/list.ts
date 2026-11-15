@@ -5,10 +5,15 @@
  * portables seulement, fichiers ordinaires seulement (jamais un lien, un dossier ni un tube), ouverture non bloquante, en-tête
  * borné, 200 fichiers lus au plus (les plus récents), délai total (`LIST_TIMEOUT_MS`) ; un dossier qui ne répond pas est dit
  * **injoignable**, jamais vide ; un dossier trop rempli est dit **trop rempli**. Aucune écriture, aucun témoin, aucun programme.
- * Les bornes et le lecteur d'en-tête sont injectés par les essais, jamais lus d'une variable d'environnement.
+ * Chaque en-tête est lu par l'ouverture sûre de l'aperçu (`read.ts` `openRegularFile`, D-227 point 2) : le fichier lui-même
+ * (dernier élément du chemin) n'est pas lu à travers un lien, sur toutes les plates-formes, **sauf sous Windows** un échange,
+ * entre le relevé et l'ouverture, vers une cible de même taille et de même date (risque résiduel ratifié, D-227 point 1).
+ * Limite, antérieure à D-227 et non couverte ici : les dossiers du chemin ne sont pas recoupés. Le dossier réservé n'est
+ * relevé qu'une fois (`inspectReserved`) ; remplacé ensuite par un lien de dossier (jonction sous Windows), il ferait lister
+ * les en-têtes de l'autre dossier (point ouvert au propriétaire). Les bornes, le lecteur d'en-tête et ses crochets
+ * (`noFollow`, `beforeOpen`) sont injectés par les essais, jamais lus d'une variable d'environnement.
  */
-import { constants } from 'node:fs';
-import { lstat, open, opendir } from 'node:fs/promises';
+import { lstat, opendir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { ProjectFileList, ProjectFileListEntry } from '../../../core/contracts/api/projectfile';
 import { LIST_MAX_ENTRIES, LIST_MAX_FILES, LIST_TIMEOUT_MS, PROJECT_FILE_EXTENSION, PROJECT_FILE_LIMITS } from '../../../core/contracts/project-file';
@@ -16,10 +21,10 @@ import { isProgramFile } from '../../../core/documents/program-files';
 import { displayText, isListableName, listEntryState, listFailureState, migrationSides, parseProjectFileHeader } from '../../../core/domain/project-file';
 import type { Actor } from '../../../core/contracts/entities';
 import type { WorkspaceSession } from '../../workspace/session';
-import { READ_NONBLOCK } from '../../util/bounded-file';
 import { inspectReserved } from './shared';
 import { relayInspection } from './relay';
 import { makeJudge, signatureView } from './judge';
+import { openRegularFile, type OpenInternals, type OpenRefusal } from './read';
 import type { SecretStore } from '../../app/secrets';
 
 export interface HeaderRead {
@@ -36,20 +41,37 @@ export interface ListInternals {
   maxEntries?: number;
   maxFiles?: number;
   timeoutMs?: number;
-  /** Lecteur d'en-tête (ouverture, contrôle du type sur le descripteur, lecture bornée). */
+  /** Lecteur d'en-tête (ouverture sûre, contrôle du type sur le descripteur, lecture bornée) ; remplace `readHeaderOf`. */
   readHeader?: (path: string) => Promise<HeaderRead>;
+  /** Lecteur par défaut : drapeau d'ouverture « ne pas suivre de lien » ; 0 joue sous Linux le cas de Windows, où `O_NOFOLLOW` n'existe pas. */
+  noFollow?: number;
+  /** Lecteur par défaut : appelé entre le relevé (`lstat`) et l'ouverture de `path` (essai d'un échange dans l'intervalle). */
+  beforeOpen?: (path: string) => void;
   /** Profil de ce poste : sans lui, aucune offre n'est dite « pour vous » (l'adressage se juge sur lui). */
   profile?: Actor;
   /** Coffre du poste (vue du module), lu **sans rien créer ni déverrouiller** : sert à reconnaître les fichiers de ce poste. Absent : aucun fichier n'est dit « de ce poste » (échec sûr). */
   secrets?: SecretStore;
 }
 
-/** Ouverture non bloquante (un tube nommé sans écrivain ne gèle rien), lien refusé à l'ouverture, type et taille sur le descripteur. */
-export async function readHeaderOf(path: string): Promise<HeaderRead> {
-  const handle = await open(path, READ_NONBLOCK | (constants.O_NOFOLLOW ?? 0));
+/**
+ * Refus de l'ouverture sûre, vu de la liste : une erreur du système passe telle quelle (droits refusés : entrée
+ * « illisible » ; disparu, ou lien refusé à l'ouverture par `O_NOFOLLOW` : ignorée) ; ce qui n'est pas (ou plus) un fichier
+ * ordinaire, ou qui a changé entre le relevé et le descripteur, est **ignoré et compté** (`NotRegularFile`), jamais lu.
+ */
+const asListRefusal = (refusal: OpenRefusal): unknown => (refusal.kind === 'failed' ? refusal.cause : new NotRegularFile());
+
+/**
+ * En-tête d'une entrée, lu par la **même ouverture sûre que l'aperçu** (`read.ts` `openRegularFile`, D-227 point 2) : relevé
+ * sans suivre de lien, ouverture non bloquante (un tube nommé sans écrivain ne gèle rien), type sur le descripteur ; sous
+ * Windows (`O_NOFOLLOW` absent), recoupement du descripteur avec le relevé — un fichier remplacé par un lien entre le
+ * parcours et l'ouverture ne fait pas lister l'en-tête de la cible, **sauf** le risque résiduel ratifié (D-227 point 1) : un
+ * échange vers une cible de même taille et de même date passe. Seul le dernier élément de `path` est gardé (un dossier du
+ * chemin remplacé par un lien est traversé, voir l'en-tête du module). Taille relevée sur le descripteur, 64 Kio + 1 lus au plus.
+ * @param internals essais seulement : `noFollow` (0 joue Windows sous Linux) et `beforeOpen` (échange dans l'intervalle)
+ */
+export async function readHeaderOf(path: string, internals: OpenInternals = {}): Promise<HeaderRead> {
+  const { handle, st } = await openRegularFile(path, internals, asListRefusal);
   try {
-    const st = await handle.stat();
-    if (!st.isFile()) throw new NotRegularFile();
     const buffer = Buffer.alloc(Math.min(st.size, PROJECT_FILE_LIMITS.headerBytes + 1));
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
     return { size: st.size, bytes: buffer.subarray(0, bytesRead) };
@@ -80,7 +102,8 @@ export async function listProjectFiles(session: WorkspaceSession, internals: Lis
   const maxEntries = internals.maxEntries ?? LIST_MAX_ENTRIES;
   const maxFiles = internals.maxFiles ?? LIST_MAX_FILES;
   const timeoutMs = internals.timeoutMs ?? LIST_TIMEOUT_MS;
-  const readHeader = internals.readHeader ?? readHeaderOf;
+  const { noFollow, beforeOpen } = internals;
+  const readHeader = internals.readHeader ?? ((path: string) => readHeaderOf(path, { noFollow, beforeOpen: beforeOpen && (() => beforeOpen(path)) }));
   // L'état de signature se juge sur l'en-tête seul : jamais un corps lu pour la liste, jamais de clé créée ni de déverrouillage.
   const judge = makeJudge(session, internals.secrets);
 
