@@ -19,7 +19,7 @@
  * des jonctions (`'junction'` : lien symbolique sous Linux et macOS), qui ne demandent aucun droit sous Windows ; un essai
  * qui pose un lien symbolique de fichier s'ignore sans ce droit et le dit.
  */
-import { chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,7 +30,7 @@ import { COPY_PLACE, DocumentService } from '../../src/backend/modules/documents
 import { READ_TOOL_MAX_BYTES } from '../../src/backend/modules/documents/package';
 import { ImportService } from '../../src/backend/modules/imports/service';
 import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
-import { TEMP_SUFFIX } from '../../src/backend/util/files';
+import { removeTreeSync, TEMP_SUFFIX } from '../../src/backend/util/files';
 import { sha256 } from '../../src/backend/util/hash';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
@@ -124,7 +124,7 @@ const linkRefusal = ((): string | null => {
     if (code === 'EPERM' || code === 'EACCES') return code;
     throw e;
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeTreeSync(dir);
   }
 })();
 const IGNORE = linkRefusal ? ` — ignoré : ce poste refuse de créer un lien symbolique (${linkRefusal})` : '';
@@ -486,7 +486,7 @@ describe.each(PLATFORMS)('(3) (4) (5) dossiers du document remplacés par un lie
   it.skipIf(linkRefusal !== null)(`(8) copie remplacée par un lien, relevé automatique demandé directement au service : passée sans version ni refus${IGNORE}`, async () => {
     const doc = await importDocx('Compte rendu');
     const target = writeDocx(join(env.root, 'ailleurs', 'Autre.docx'), p('Hors de l’espace'));
-    rmSync(doc.workingPath!);
+    unlinkSync(doc.workingPath!);
     symlinkSync(target, doc.workingPath!);
     // Le gestionnaire passe par `needsRelease` ; l'appel direct du service atteint le relevé lui-même (`prepareReleve`).
     expect(service().syncExternal({ projectId, automatic: true })).toEqual([]);
@@ -580,6 +580,6 @@ it('COPY_PLACE : chemin réel de Node par défaut', () => {
     expect(COPY_PLACE.realpath(dir)).toBe(realpathSync.native(dir));
     expect(COPY_PLACE.platform).toBeUndefined();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeTreeSync(dir);
   }
 });
