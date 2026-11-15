@@ -18,6 +18,12 @@
   - `receive`, fichier déjà présent : même lecture par descripteur sans suivi (variante locale, `sameContentOnce` des autres appelants inchangé) ; une version de même contenu restée inscriptible (remise de la lecture seule échouée) est remise en lecture seule par descripteur au cycle suivant ;
   - marche des dossiers : mémoire **le temps d'un appel** (`receive` ou `deposit`), jamais d'un cycle à l'autre ;
   - essais : dépôt d'un contenu inconnu du point (la ligne reste « en attente », jamais « introuvable ») ; lien posé pendant la vérification de la version (cible intacte : mode et date d'accès) ; journaux rouge et vert du fichier final.
+- **Relance 3 (moment B, 2026-11-15, après la troisième revue adverse)**, dans les mêmes fonctions :
+  - marche des dossiers : le `lstat` de chaque niveau est refait à chaque marche, pour chaque ligne (régression de la relance 2 : un dossier remplacé après la première ligne n'était plus revu) ; seule la comparaison des chemins réels est mémorisée le temps d'un appel, sous la clé « chemin et identité (`dev`, `ino` en `bigint`) » du `lstat` du moment ; un verdict de refus aussi ;
+  - fichier déjà présent : tampon de vérification avec `dev`, `ino` et date de changement d'état ; vérification mémorisée d'un fichier déjà en lecture seule : vrai sans l'ouvrir ; seuls un lien et un écart d'identité comptent comme « autre contenu », toute autre erreur d'ouverture vaut « non vérifiable à ce cycle » (rien n'est signalé, nouvel essai) ;
+  - pose : lecture seule posée seulement par le descripteur après la vérification (au mieux, reprise à chaque cycle), plus par `copyFileAtomic` (volume qui refuse `chmod`) ;
+  - `deposit`, reprise de l'existant : fichier ouvert sans suivi (identité recoupée), copié dans un temporaire privé, puis rangé au magasin depuis ce temporaire : le magasin ne relit jamais le chemin partagé ;
+  - essais : dossier remplacé entre deux lignes (pose, lecture, dépôt), deux versions sous un dossier refusé, fichier remplacé de même taille et date, lien physique, ouverture refusée (`EBUSY`), remise de la lecture seule échouée sur la version elle-même.
 - **Hors de la tranche, inscrit en limite par ORCH** : `changeFolder` (`documents/folder.ts`) et `copyFileAtomic` (`util/files.ts`).
 
 ## Fichiers attribués
