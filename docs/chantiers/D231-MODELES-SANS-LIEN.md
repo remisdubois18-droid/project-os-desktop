@@ -7,6 +7,8 @@
 - **Frontière avec `D231-PAQUET-WX`** (revue des chevauchements du 2026-11-15) : cette tranche garde l'appel d'`anonymizedCopy`, le choix et le retrait du temporaire `.anon` dans `storeTemplateFile` ; elle ne réécrit pas l'écriture exclusive de `out` (à `D231-PAQUET-WX`) et rejoue ses essais après l'intégration de celle-ci.
 - **Fonctions appelées, jamais modifiées** : `atItsPlace`, `COPY_PLACE`, `copyLink`, `removeQuietly` (`D229-COPIES-SANS-LIEN`, close), `samePlace` (`src/backend/util/place.ts`).
 - **Partage accepté** avec la branche en pause `claude/chantier-sd-documents` (zone `documents/**`) : ses blocs de `service.ts` sont des fonctions des documents, aucune des modèles (revue des chevauchements) ; annonce P-6 dans sa fiche.
+- **UC-23 et UC-24** : les fonctions restent à leurs titulaires (FORMATS, clos, puis COORD) ; cette tranche ne fait que durcir l'écriture des fichiers (constat `UC_PARTAGE` du contrôle, tranché par écrit, précision (d)).
+- **Ordre d'intégration** : `D231-PAQUET-WX` avant `D231-MODELES-SANS-LIEN`, dont les essais sont rejoués après (précision (e)).
 
 ## Fichiers attribués
 
