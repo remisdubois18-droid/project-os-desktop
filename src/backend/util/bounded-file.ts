@@ -1,5 +1,6 @@
 /** Lecture par descripteur : allocation bornée et détection d’un changement de taille. */
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, type Stats } from 'node:fs';
+import { getSystemErrorMap } from 'node:util';
 import { PosError } from '../../core/contracts/errors';
 
 /**
@@ -10,8 +11,72 @@ import { PosError } from '../../core/contracts/errors';
  */
 export const READ_NONBLOCK = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
 
+/**
+ * Plate-forme de l'ouverture « sans suivre de lien » (`openNoFollowSync`). Réglable par les essais seulement, comme
+ * `documentCopyIo` (`documents/service.ts`) : `flag` à 0 joue sous Linux le cas de Windows, où `O_NOFOLLOW` n'existe pas ;
+ * `beforeOpen` échange le fichier entre le relevé et l'ouverture. Le produit ne la change jamais et ne la lit d'aucune
+ * variable d'environnement.
+ */
+export interface NoFollowPlatform {
+  /** Drapeau « ne pas suivre de lien » de la plate-forme : `O_NOFOLLOW`, 0 là où il n'existe pas (Windows). */
+  flag: number;
+  /** Appelé entre le relevé (`lstat`) et l'ouverture, sans `O_NOFOLLOW` seulement (il n'y a pas de relevé avec). */
+  beforeOpen?: (path: string) => void;
+}
+
+export const NO_FOLLOW_OPEN: NoFollowPlatform = { flag: constants.O_NOFOLLOW ?? 0 };
+
+/**
+ * Refus d'un lien sans `O_NOFOLLOW` : celui que lève l'ouverture avec ce drapeau sous Linux, code, message (table des
+ * erreurs du système que Node cite lui-même), appel et chemin compris. Les appelants ne voient donc qu'un refus, ELOOP,
+ * quelle que soit la plate-forme.
+ */
+function linkRefused(path: string): NodeJS.ErrnoException {
+  const entry = [...getSystemErrorMap()].find(([, [name]]) => name === 'ELOOP');
+  const text = entry?.[1][1] ?? 'too many symbolic links encountered';
+  return Object.assign(new Error(`ELOOP: ${text}, open '${path}'`), { errno: entry?.[0] ?? -40, code: 'ELOOP', syscall: 'open', path });
+}
+
+/**
+ * Ouverture d'un chemin **sans suivre de lien au dernier élément** (le fichier lui-même), sur toutes les plates-formes :
+ * version synchrone de la règle de `projectfile/read.ts` `openRegularFile` (D-226), pour `readBoundedFile` et la copie en
+ * flux des documents (`documents/service.ts` `copyToNewFile`), D229-LIEN-BORNE. Les dossiers du chemin sont traversés
+ * tels que le système les résout (un lien ou une jonction de dossier n'est pas vu ici, limite).
+ * - Là où `O_NOFOLLOW` existe (Linux, macOS) : `openSync` avec le drapeau, comportement et refus d'avant à l'identique
+ *   (aucun relevé, aucun recoupement).
+ * - Sous Windows (drapeau absent), l'ouverture suivrait un lien : relevé `lstat` d'abord, un lien est refusé sans
+ *   ouverture (ELOOP, même refus que sous Linux) ; puis ouverture et relevé du descripteur, recoupé avec le relevé pour un
+ *   fichier ordinaire (type, taille, date de modification ; pas de numéro de nœud, instable sur FAT32 ou exFAT). Un écart
+ *   est relevé une seconde fois : un fichier sain réécrit dans l'intervalle ou un cache de métadonnées en retard ne fait
+ *   pas refuser, un lien posé dans l'intervalle est vu au second relevé ; un second écart est refusé (ELOOP). Ce qui n'est
+ *   un fichier ordinaire ni au relevé ni sur le descripteur (dossier, tube) est rendu tel quel : l'appelant le refuse par
+ *   son propre contrôle du type, comme sous Linux. Limite connue, la même que celle que D-227 point 1 a ratifiée pour
+ *   `openRegularFile` (sa reprise ici reste à confirmer par le propriétaire) : un échange, dans l'intervalle, vers une
+ *   cible de même taille et de même date passe (essai « limite connue » de `d229-lien-borne-windows`).
+ * Descripteur fermé sur tout refus ; rendu ouvert, l'appelant le ferme.
+ */
+export function openNoFollowSync(path: string, flags: number, platform: NoFollowPlatform = NO_FOLLOW_OPEN): number {
+  if (platform.flag !== 0) return openSync(path, flags | platform.flag);
+  for (let attempt = 1; ; attempt++) {
+    const before = lstatSync(path);
+    if (before.isSymbolicLink()) throw linkRefused(path);
+    platform.beforeOpen?.(path);
+    const fd = openSync(path, flags);
+    let st: Stats;
+    try {
+      st = fstatSync(fd);
+    } catch (e) {
+      closeSync(fd);
+      throw e;
+    }
+    if (st.isFile() ? before.isFile() && st.size === before.size && st.mtimeMs === before.mtimeMs : !before.isFile()) return fd;
+    closeSync(fd);
+    if (attempt >= 2) throw linkRefused(path);
+  }
+}
+
 export function readBoundedFile(path: string, max: number, subject = 'Le fichier', options: { noFollow?: boolean; checkMtime?: boolean } = {}): Buffer {
-  const fd = openSync(path, READ_NONBLOCK | (options.noFollow ? constants.O_NOFOLLOW : 0));
+  const fd = options.noFollow ? openNoFollowSync(path, READ_NONBLOCK) : openSync(path, READ_NONBLOCK);
   try {
     const st = fstatSync(fd);
     if (!st.isFile() || st.size > max) throw new PosError('UNSUPPORTED', `${subject} dépasse la limite autorisée ou n’est pas un fichier ordinaire.`);

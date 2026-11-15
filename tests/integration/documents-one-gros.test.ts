@@ -17,21 +17,23 @@
  * fichier ou copie de travail remplacé par un lien entre ce relevé et sa copie, gardes (c1) et (c2) de la tranche T3a-f ;
  * simulé en doublant `oneBeyondReader` autour de la vraie mesure).
  *
- * Limite : cinq essais sont ignorés sous Windows (`it.skipIf`, convention de `bounded-file.test.ts`) : les trois essais
- * de liens (dont « Windows simulé ») et les deux gardes de course par lien (c1), (c2). Node n'y définit pas
- * `O_NOFOLLOW` : l'ouverture « sans suivre les liens » (`readBoundedFile`, copie en flux du service) y suit le lien. Seule
- * la mesure (`lstat`) reste sans suivre les liens sous Windows. Le troisième essai de liens simule ce cas sous Linux pour
- * la copie de travail (ouverture qui suit le lien) : le refus dit alors « n'est pas un fichier ordinaire », jamais la
- * taille de la cible.
+ * Les trois essais de liens (dont « Windows simulé ») et les deux gardes de course par lien (c1), (c2) tournent aussi sous
+ * Windows (D229-LIEN-BORNE) : Node n'y définit pas `O_NOFOLLOW`, et l'ouverture « sans suivre les liens »
+ * (`readBoundedFile`, copie en flux du service) y relève désormais le chemin d'abord (`openNoFollowSync`) : un lien est
+ * refusé par le même ELOOP que sous Linux. Ils ne s'ignorent que sur un poste qui refuse de créer un lien (EPERM, sonde
+ * `linkRefusal`). Le troisième essai de liens garde la défense de `readOneCopy` si une lecture suivait le lien (ce que
+ * faisait Windows avant D229-LIEN-BORNE) : le refus dit alors « n'est pas un fichier ordinaire », jamais la taille de la
+ * cible.
  *
  * Le lecteur est doublé (`readOne`) : son compteur d'appels prouve qu'il n'est jamais lancé au-delà de 16 Mio. La mesure
  * de la mémoire est celle de T2b (`documents-sans-borne.test.ts`, en-tête) : pic de `arrayBuffers + heapUsed` relevé
  * toutes les 10 ms et à chaque bloc écrit, mémoire résidente relevée par un fil de travail ; mêmes seuils.
  */
-import { chmodSync, closeSync, existsSync, openSync, readdirSync, readSync, rmSync, symlinkSync, truncateSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, symlinkSync, truncateSync, writeFileSync, writeSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import v8 from 'node:v8';
 import vm from 'node:vm';
@@ -62,6 +64,28 @@ const APERCU = 'Aperçu indisponible pour ce fichier (trop gros pour le lecteur)
 /** Texte que le lecteur doublé « lit » : jamais indexé pour un `.one` de plus de 16 Mio. */
 const TEXTE_LU = 'Carnet de chantier';
 const PW = 'phrase de passe de la sauvegarde 2026';
+
+/**
+ * Sonde : sous Windows, créer un lien symbolique demande un droit (mode développeur ou compte administrateur élevé) ; sans
+ * lui, EPERM. Les essais qui posent un lien s'ignorent alors avec ce motif (même sonde que `a2-ajout-document`). Ils ne
+ * sont plus sautés sous Windows pour l'absence d'`O_NOFOLLOW` (D229-LIEN-BORNE : `openNoFollowSync` refuse le lien par le
+ * même ELOOP).
+ */
+const linkRefusal = ((): string | null => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-lien-sonde-'));
+  try {
+    writeFileSync(join(dir, 'cible'), '');
+    symlinkSync(join(dir, 'cible'), join(dir, 'lien'));
+    return null;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'EPERM' || code === 'EACCES') return code;
+    throw e;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+const LIEN_IMPOSSIBLE = `ce poste refuse de créer un lien symbolique (${linkRefusal ?? 'sans objet'} : droit absent sous Windows, ni mode développeur ni administrateur)`;
 
 let env: TestEnv;
 let app: BackendApp;
@@ -449,7 +473,7 @@ describe('(7) appels directs du service', () => {
 });
 
 describe('taille relevée sans suivre les liens', () => {
-  it.skipIf(process.platform === 'win32')('import d’un lien vers un .one de 17 Mio : refusé comme un fichier qui n’est pas ordinaire, aucun document', async () => {
+  it.skipIf(linkRefusal !== null)(`import d’un lien vers un .one de 17 Mio : refusé comme un fichier qui n’est pas ordinaire, aucun document${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const cible = join(env.root, 'Cible.one');
     const sha = writeLarge(cible, GROS, 22);
     const lien = join(env.root, 'Lien.one');
@@ -463,7 +487,7 @@ describe('taille relevée sans suivre les liens', () => {
     expect(leftovers()).toEqual([]);
   }, 60_000);
 
-  it.skipIf(process.platform === 'win32')('copie de travail remplacée par un lien vers un .one de 17 Mio : refus CONFLICT (ELOOP), aucune version', async () => {
+  it.skipIf(linkRefusal !== null)(`copie de travail remplacée par un lien vers un .one de 17 Mio : refus CONFLICT (ELOOP), aucune version${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const doc = await smallOne();
     const cible = join(env.root, 'Cible.one');
     const sha = writeLarge(cible, GROS, 23);
@@ -478,13 +502,13 @@ describe('taille relevée sans suivre les liens', () => {
     expect(leftovers()).toEqual([]);
   }, 60_000);
 
-  it.skipIf(process.platform === 'win32')('copie de travail remplacée par un lien, ouverture qui suit le lien (Windows simulé) : refus « pas un fichier ordinaire », jamais la taille de la cible', async () => {
+  it.skipIf(linkRefusal !== null)(`copie de travail remplacée par un lien, ouverture qui suit le lien (Windows simulé) : refus « pas un fichier ordinaire », jamais la taille de la cible${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const doc = await smallOne();
     const cible = join(env.root, 'Cible.one');
     const sha = writeLarge(cible, GROS, 28);
     rmSync(doc.workingPath!);
     symlinkSync(cible, doc.workingPath!);
-    // Sous Windows, `O_NOFOLLOW` n'existe pas : `noFollow` n'a pas d'effet et l'ouverture suit le lien.
+    // Lecture qui suit le lien : le cas de Windows avant D229-LIEN-BORNE (`O_NOFOLLOW` absent, `noFollow` sans effet).
     const realRead = bounded.readBoundedFile;
     const spy = vi.spyOn(bounded, 'readBoundedFile').mockImplementation((path, max, subject, options = {}) => realRead(path, max, subject, { ...options, noFollow: false }));
     const e = await rejection(app.call('documents.syncExternal', { documentId: doc.item.id }));
@@ -559,15 +583,19 @@ describe('contrôle sur les octets copiés (gardes de course)', () => {
     expect(leftovers()).toEqual([]);
   }, 60_000);
 
-  it.skipIf(process.platform === 'win32')('(c1) T3a-f : fichier remplacé par un lien vers un .one de 18 Mio entre le relevé de sa taille et sa copie (appel direct) : refus NOT_FOUND, aucun document, cible jamais importée', async () => {
+  it.skipIf(linkRefusal !== null)(`(c1) T3a-f : fichier remplacé par un lien vers un .one de 18 Mio entre le relevé de sa taille et sa copie (appel direct) : refus NOT_FOUND, aucun document, cible jamais importée${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const source = join(env.root, 'Carnet lie.one');
     writeLarge(source, GROS, 40);
     const cible = join(env.root, 'Cible18.one');
     const sha = writeLarge(cible, 18 * MIO, 41);
     const spy = linkAfterMeasure(source, cible);
+    // D-229 (revue de D229-LIEN-BORNE) : la copie en flux ouvre par l'ouverture sans lien de bounded-file, qui tient aussi
+    // là où O_NOFOLLOW manque (Windows) ; une ligne ramenée au seul drapeau passerait sous Linux sans cet espion.
+    const ouvre = vi.spyOn(bounded, 'openNoFollowSync');
     const e = syncRejection(() => documents().importFile({ projectId, typeKey: 'note', title: 'Carnet lie', sourcePath: source }));
     console.info(`(c1) refus : ${e.code} « ${e.message} »`);
     expect(spy).toHaveBeenCalledWith(source);
+    expect(ouvre).toHaveBeenCalledWith(source, bounded.READ_NONBLOCK);
     expect(e).toMatchObject({ code: 'NOT_FOUND', message: 'Fichier introuvable ou illisible.' });
     expect(reader).not.toHaveBeenCalled();
     expect(await app.call('documents.list', { projectId })).toEqual([]);
@@ -576,7 +604,7 @@ describe('contrôle sur les octets copiés (gardes de course)', () => {
     expect(fileSha(cible)).toBe(sha);
   }, 60_000);
 
-  it.skipIf(process.platform === 'win32')('(c2) T3a-f : copie de travail remplacée par un lien vers un .one de 18 Mio entre le relevé de sa taille et sa copie : passée sans refus, relevé [], aucune version, cible jamais relevée', async () => {
+  it.skipIf(linkRefusal !== null)(`(c2) T3a-f : copie de travail remplacée par un lien vers un .one de 18 Mio entre le relevé de sa taille et sa copie : passée sans refus, relevé [], aucune version, cible jamais relevée${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const doc = await smallOne();
     const working = doc.workingPath!;
     writeLarge(working, GROS, 42);
@@ -585,9 +613,11 @@ describe('contrôle sur les octets copiés (gardes de course)', () => {
     const spy = linkAfterMeasure(working, cible);
     // Mode `explicit` : la copie illisible sans suivre les liens (ELOOP) est passée en silence, comme une copie
     // verrouillée, et relevée une fois lisible ; seul le mode `refuse` lève une erreur.
+    const ouvre = vi.spyOn(bounded, 'openNoFollowSync');
     const out = documents().syncExternal({ documentId: doc.item.id });
     console.info(`(c2) rendu : ${JSON.stringify(out)}`);
     expect(spy).toHaveBeenCalledWith(working);
+    expect(ouvre).toHaveBeenCalledWith(working, bounded.READ_NONBLOCK);
     expect(out).toEqual([]);
     expect(versionCount()).toBe(1);
     expect((await app.call('documents.get', { documentId: doc.item.id })).versions.map((v) => v.version)).toEqual([1]);
