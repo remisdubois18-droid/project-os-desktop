@@ -3,9 +3,9 @@
  * des parties. Commun à tous les adaptateurs du module Documents (lot FMT-1 : généralisé depuis l'adaptateur DOCX, sans
  * second moteur ZIP — CH-07). Chaque adaptateur fournit son libellé d'erreur et ses parties obligatoires.
  */
-import { closeSync, mkdtempSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
@@ -460,15 +460,30 @@ export function anonymizedCopy(
   // un lien posé entre-temps) : son résultat est produit dans un **dossier privé neuf** du système (nom court : la
   // longueur du nom de `out` n'y compte pas, relance 1), relu sans suivre de lien, puis déposé dans `out` en création
   // exclusive ; le dossier est retiré dans tous les cas.
+  //
+  // Comportement par rapport à l'avant-tranche, dit exactement (relance 2) : le dossier de `out`, s'il manque, est créé
+  // dans les deux branches (`mkdirSync` récursif, comme `writeFileAtomic`) ; les erreurs restantes sont, pour « rien à
+  // retirer », l'erreur système brute (`out` sous un fichier : `ENOTDIR` sous Linux, `ENOENT` sous Windows) et, pour
+  // « métadonnées retirées », un `INTERNAL` « Le fichier n’a pas pu être écrit à cet emplacement. » (texte générique :
+  // l'adaptateur n'écrit plus le fichier final, donc plus de « Écriture du document impossible » pour l'ODT à plat).
+  // Changements voulus de cette branche : `out` sous un fichier donnait une erreur `mkdir` brute, il donne `INTERNAL` ;
+  // le retrait des métadonnées dépend du dossier temporaire du système (voir `writtenBytes`). Aucun appelant réel n'est
+  // touché : `storeTemplateFile` crée le dossier, l'export écrit dans un dossier neuf.
   const metadataRemoved = removed.length > 0;
   const bytes = metadataRemoved ? writtenBytes(cleaned, write) : readFileSync(source);
+  const folder = dirname(out);
+  if (!existsSync(folder)) {
+    try {
+      mkdirSync(folder, { recursive: true });
+    } catch (e) {
+      throw metadataRemoved ? writeFailure(e) : e;
+    }
+  }
   let fd: number;
   try {
-    fd = openSync(out, 'wx');
+    fd = createExclusive(out);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'EEXIST') {
-      throw new PosError('CONFLICT', 'Un fichier ou un lien existe déjà à l’emplacement de la copie : rien n’a été remplacé ni suivi.', { target: out });
-    }
+    if (PosError.is(e)) throw e;
     throw metadataRemoved ? writeFailure(e) : e;
   }
   try {
@@ -493,7 +508,50 @@ export function anonymizedCopy(
   return [...new Set(removed)];
 }
 
-/** Échec d'écriture de la copie rendu comme avant par `writeFileAtomic` (texte de l'adaptateur absent ici : écriture finale). */
+const occupied = (out: string): PosError => new PosError('CONFLICT', 'Un fichier ou un lien existe déjà à l’emplacement de la copie : rien n’a été remplacé ni suivi.', { target: out });
+
+/**
+ * Crée `out` en création exclusive et rend son descripteur ; un fichier, un lien (même sans cible) ou un lien posé à
+ * l'instant de l'ouverture est refusé (`CONFLICT`), jamais suivi.
+ * - Sous Linux, `'wx'` (`O_EXCL`) refuse déjà tout lien au dernier élément ; le relevé de `lstat` qui précède le dit
+ *   avant d'ouvrir et sert surtout à Windows ;
+ * - sous Windows, `'wx'` devient `CREATE_NEW` sans `FILE_FLAG_OPEN_REPARSE_POINT` (libuv, `fs__open`) : doute fort, non
+ *   exécuté, qu'il suive un lien sans cible et crée le fichier à sa cible. D'où : `lstat(out)` juste avant l'ouverture
+ *   (quelque chose existe : refus sans ouvrir), puis, après l'ouverture, `lstat(out)` doit être un fichier ordinaire,
+ *   pas un lien, de même appareil et même numéro que `fstat` du descripteur ; sinon le descripteur est fermé et le refus
+ *   rendu. Limite : un lien posé entre le relevé et l'ouverture peut, sous Windows, faire créer un fichier **vide** à sa
+ *   cible (Node n'a pas d'ouverture sans suivi sous Windows) ; aucun octet de la copie n'y est écrit, et ce fichier vide
+ *   n'est pas retiré (rien ne prouve qu'il soit le nôtre). Non éprouvé sous Windows.
+ */
+function createExclusive(out: string): number {
+  if (lstatSync(out, { throwIfNoEntry: false })) throw occupied(out);
+  let fd: number;
+  try {
+    fd = openSync(out, 'wx');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw occupied(out);
+    throw e;
+  }
+  let ours = false;
+  try {
+    const placed = lstatSync(out);
+    const opened = fstatSync(fd);
+    ours = placed.isFile() && !placed.isSymbolicLink() && placed.dev === opened.dev && placed.ino === opened.ino;
+  } catch {
+    ours = false;
+  }
+  if (!ours) {
+    try {
+      closeSync(fd);
+    } catch {
+      /* le refus prime */
+    }
+    throw occupied(out);
+  }
+  return fd;
+}
+
+/** Échec d'écriture de la copie : texte générique (l'écriture finale n'est plus celle de l'adaptateur). */
 function writeFailure(e: unknown): PosError {
   return new PosError('INTERNAL', 'Le fichier n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });
 }
@@ -504,10 +562,19 @@ function writeFailure(e: unknown): PosError {
  * le temporaire voisin allongeait le nom de 61 octets et refusait en ENAMETOOLONG un modèle au nom long non latin) ;
  * personne d'autre ne peut y poser un lien. Relu **sans suivre de lien** (D-226 point 8, option a) : un lien posé à la
  * place du résultat est refusé (`CONFLICT`), jamais lu. Dossier retiré dans tous les cas (`removeTreeSync`, sans `rmSync`) ;
- * un retrait impossible n'efface ni le résultat ni l'erreur d'origine : tracé sur la sortie d'erreur du poste.
+ * un retrait impossible n'efface ni le résultat ni l'erreur d'origine : il est tracé (`[documents:nettoyage]`, comme
+ * `runInWorkDirectory`) en disant que le dossier contient une copie du modèle. Dépendance (relance 2) : le retrait des
+ * métadonnées exige un dossier temporaire du système utilisable ; sinon `INTERNAL` qui le nomme (rien n'est copié).
  */
 function writtenBytes(entries: Entry[], write: (out: string, entries: Entry[]) => void): Buffer {
-  const directory = mkdtempSync(join(tmpdir(), 'project-os-anon-'));
+  let directory: string;
+  try {
+    directory = mkdtempSync(join(tmpdir(), 'project-os-anon-'));
+  } catch (e) {
+    throw new PosError('INTERNAL', `Le dossier temporaire du système est inutilisable ou plein (${tmpdir()}) : les métadonnées n’ont pas pu être retirées, rien n’a été copié. Libérez de la place ou corrigez ce dossier, ou conservez explicitement les métadonnées.`, {
+      message: e instanceof Error ? e.message : String(e),
+    });
+  }
   const temp = join(directory, 'c');
   try {
     write(temp, entries);
@@ -523,7 +590,7 @@ function writtenBytes(entries: Entry[], write: (out: string, entries: Entry[]) =
     try {
       removeTreeSync(directory);
     } catch (e) {
-      console.error(`[documents] dossier temporaire de la copie anonymisée non retiré (${directory})`, e);
+      console.warn(`[documents:nettoyage] Copie anonymisée faite, mais le dossier temporaire n’a pas pu être supprimé : il contient une copie du modèle, supprimez-le (${directory}).`, e);
     }
   }
 }
