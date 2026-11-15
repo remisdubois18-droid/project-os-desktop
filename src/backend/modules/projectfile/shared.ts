@@ -1,10 +1,11 @@
 /**
  * Dossier réservé aux fichiers du projet dans le dossier partagé (F2, UC-42 partiel) : `projets-partages`, à la racine du
  * Dossier des documents de ce poste. Le chemin est **toujours dérivé** du réglage du poste (jamais saisi, jamais construit par
- * un écran) ; le dossier réservé n'est jamais un lien ni un fichier. Aucune écriture ici pour l'état : `inspectReserved` lit.
+ * un écran) ; le dossier réservé n'est jamais un lien ni un fichier. Aucune écriture ici pour l'état : `inspectReserved` lit,
+ * et relève l'identité du dossier réservé que la liste recoupe après sa lecture (`reservedChanged`, D229-DOSSIER-RESERVE).
  */
-import { chmodSync, mkdirSync, rmdirSync } from 'node:fs';
-import { lstat, stat } from 'node:fs/promises';
+import { chmodSync, mkdirSync, rmdirSync, type BigIntStats } from 'node:fs';
+import { lstat, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ProjectFileDeposited } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
@@ -40,12 +41,92 @@ export type ReservedState =
   | { kind: 'unreachable'; folder: string; path: string; message: string }
   /** Dossier partagé joignable, dossier réservé pas encore créé. */
   | { kind: 'absent'; folder: string; path: string }
-  | { kind: 'ready'; folder: string; path: string };
+  /** Dossier réservé ordinaire, avec son identité relevée au contrôle (recoupée par `reservedChanged` après la lecture). */
+  | { kind: 'ready'; folder: string; path: string; identity: ReservedIdentity };
+
+/**
+ * Identité du dossier réservé, relevée sans suivre de lien (`lstat` en `bigint` : le numéro de fichier de Windows, sur 64
+ * bits, est exact ; en nombre, il serait arrondi au-delà de 2^53). `real` : chemin réel, relevé seulement quand le volume ne
+ * donne pas de numéro (`ino` à 0), `null` sinon ou s'il n'a pas pu être relevé.
+ */
+export interface ReservedIdentity {
+  dev: bigint;
+  ino: bigint;
+  birthtimeNs: bigint;
+  real: string | null;
+}
+
+/** Relevés du dossier réservé : ceux de Node pour le produit ; un essai les remplace (paramètre) pour jouer un volume particulier. */
+export interface ReservedIo {
+  lstat(path: string): Promise<BigIntStats>;
+  realpath(path: string): Promise<string>;
+  /** Chemin réel pour le contrôle de place (`atItsPlace`) ; absent : `realpath` de Node. */
+  placeOf?(path: string): Promise<string>;
+  /** Plate-forme pour la comparaison des chemins (casse) ; absente : celle du processus. */
+  platform?: NodeJS.Platform;
+}
+const RESERVED_IO: ReservedIo = { lstat: (path) => lstat(path, { bigint: true }), realpath: (path) => realpath(path) };
+
+const identityOf = async (path: string, st: BigIntStats, io: ReservedIo): Promise<ReservedIdentity> => ({
+  dev: st.dev,
+  ino: st.ino,
+  birthtimeNs: st.birthtimeNs,
+  real: st.ino === 0n ? await io.realpath(path).catch(() => null) : null,
+});
+
+/**
+ * Le dossier réservé est-il resté le même entre le contrôle (`a`) et le relevé d'après la lecture (`b`) ? Règle, choisie pour
+ * ne jamais dire « injoignable » un dossier sain (le contenu du dossier et ses dates de modification peuvent changer, un dépôt
+ * peut arriver pendant la lecture) :
+ * - même volume (`dev`), toujours ;
+ * - numéro de fichier (`ino`) non nul aux deux relevés : le même numéro. Sous Windows, Node donne le numéro de fichier du
+ *   volume (64 bits) : il reste celui du dossier tant qu'il existe (NTFS) ; sur FAT32 et exFAT, Windows le tire de la place
+ *   de l'entrée dans le dossier parent, stable tant que le dossier n'est ni renommé ni déplacé (hypothèse non éprouvée ici) ;
+ * - numéro nul à l'un des relevés (volume qui n'en donne pas, certains partages réseau) : même date de création et, si le
+ *   chemin réel a pu être relevé les deux fois, même chemin réel. Un chemin réel qui ne se relève pas (refus du volume) n'est
+ *   pas comparé. La date de création d'un dossier ne change pas : sous Windows, Node la prend toujours du volume ; là où un
+ *   volume n'en a pas, Node montre 0 (stable) ou `ctime` (documentation de Node, « Stat time values »).
+ * Limites dites, sur un volume sans numéro seulement : un dossier neuf posé à la même place avec la même date de création
+ * (recopiée, ou reprise par le système quand un nom est réutilisé aussitôt après son retrait) passe ; et si ce volume n'a pas
+ * non plus de date de création et que Node y montre `ctime` (aucun cas connu : sous Windows la date vient du volume, sous
+ * Linux et macOS le numéro n'est en pratique jamais nul), un dépôt pendant la lecture ferait dire le dossier injoignable,
+ * ce que le message dit de réessayer. Autre limite dite (revue, R4) : sur un volume dont le numéro n'est pas persistant (FAT et
+ * exFAT sous Linux quand l'entrée sort du cache, certains montages FUSE comme rclone ou WinFsp), le numéro peut changer entre
+ * les deux relevés : refus passager « injoignable », que le message dit de réessayer.
+ */
+export function sameReserved(a: ReservedIdentity, b: ReservedIdentity): boolean {
+  if (a.dev !== b.dev) return false;
+  if (a.ino !== 0n && b.ino !== 0n) return a.ino === b.ino;
+  if (a.birthtimeNs !== b.birthtimeNs) return false;
+  return a.real === null || b.real === null || a.real === b.real;
+}
 
 const down = (folder: string, why: string): string => `Le dossier partagé « ${folder} » est injoignable : ${why}`;
 
+/**
+ * Le dossier réservé est-il à sa place (revue de D229-DOSSIER-RESERVE, R1) ? Sous Windows, une jonction dont la cible n'est
+ * pas de la forme « lettre de lecteur » (`\\??\\Volume{…}\\…`, `\\??\\GLOBALROOT\\…`) n'est pas vue comme un lien : `lstat` de
+ * Node la suit et rend un dossier. Le chemin réel du dossier réservé doit donc être celui du dossier partagé suivi de son
+ * nom ; à la casse près sous Windows et macOS (systèmes de fichiers insensibles à la casse par défaut). Chemin réel qui ne se
+ * relève pas : pas de refus (jamais un faux « injoignable » ; le recoupement d'identité après la lecture reste).
+ */
+async function atItsPlace(folder: string, path: string, io: ReservedIo): Promise<boolean> {
+  const place = io.placeOf ?? ((p: string) => realpath(p));
+  let expected: string;
+  let actual: string;
+  try {
+    expected = join(await place(folder), PROJECT_FILES_DIR);
+    actual = await place(path);
+  } catch {
+    return true;
+  }
+  if (actual === expected) return true;
+  const platform = io.platform ?? process.platform;
+  return (platform === 'win32' || platform === 'darwin') && actual.toLowerCase() === expected.toLowerCase();
+}
+
 /** Relève l'état du dossier partagé et du dossier réservé sans rien écrire (ni témoin, ni dossier). */
-export async function inspectReserved(db: Db): Promise<ReservedState> {
+export async function inspectReserved(db: Db, io: ReservedIo = RESERVED_IO): Promise<ReservedState> {
   const folder = documentsFolderOf(db);
   if (folder === null) return { kind: 'none' };
   const path = reservedPathOf(folder);
@@ -56,16 +137,38 @@ export async function inspectReserved(db: Db): Promise<ReservedState> {
   }
   let st;
   try {
-    st = await lstat(path);
+    st = await io.lstat(path);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'absent', folder, path };
     return { kind: 'unreachable', folder, path, message: down(folder, `le dossier « ${PROJECT_FILES_DIR} » n’est pas lisible avec vos droits.`) };
   }
-  if (!st.isDirectory()) {
-    // Un lien (même vers un dossier) ou un fichier à cette place n'est jamais suivi.
+  if (!st.isDirectory() || !(await atItsPlace(folder, path, io))) {
+    // Un lien (même vers un dossier, une jonction sous Windows) ou un fichier à cette place n'est jamais suivi ; une
+    // jonction que Node suit est vue par le contrôle de place (`atItsPlace`).
     return { kind: 'unreachable', folder, path, message: down(folder, `« ${PROJECT_FILES_DIR} » n’est pas un dossier ordinaire (c’est un lien ou un fichier) : il n’est pas lu.`) };
   }
-  return { kind: 'ready', folder, path };
+  // Le contrôle ne vaut qu'au moment où il est fait : son identité est gardée pour être recoupée après la lecture
+  // (`reservedChanged`). Ce recoupement ne ferme pas un échange suivi d'une remise en place du même dossier pendant la lecture
+  // (Node n'offre pas `openat`) : risque restant, ratifié par le propriétaire (D-226 point 7, option (a)).
+  return { kind: 'ready', folder, path, identity: await identityOf(path, st, io) };
+}
+
+/**
+ * Relève de nouveau le dossier réservé après la lecture (D229-DOSSIER-RESERVE) : `null` s'il est resté le même dossier
+ * ordinaire (`sameReserved`), sinon le message « injoignable » à montrer à la place de la liste — remplacé par un lien ou
+ * une jonction, par un fichier, par un autre dossier, déplacé ou retiré, ou plus lisible.
+ */
+export async function reservedChanged(state: Extract<ReservedState, { kind: 'ready' }>, io: ReservedIo = RESERVED_IO): Promise<string | null> {
+  try {
+    const st = await io.lstat(state.path);
+    if (st.isDirectory() && sameReserved(state.identity, await identityOf(state.path, st, io))) return null;
+  } catch {
+    /* retiré ou illisible : pas le même */
+  }
+  return down(
+    state.folder,
+    `le dossier « ${PROJECT_FILES_DIR} » a été remplacé, déplacé ou retiré pendant la lecture, la liste n’est donc pas montrée. Réessayez dans un moment ; si cela se reproduit, demandez à qui gère le dossier partagé de vérifier ce dossier.`,
+  );
 }
 
 /* ------------------------------------------------------------------ Dépôt (geste 1) ------------------------- */
