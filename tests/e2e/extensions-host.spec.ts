@@ -64,7 +64,7 @@ interface Report {
   };
 }
 
-const electronBin = resolve('node_modules/electron/dist/electron');
+const electronBin = resolve(`node_modules/electron/dist/electron${process.platform === 'win32' ? '.exe' : ''}`); // Windows : le binaire se nomme electron.exe
 const securityDir = resolve('tests/security/extensions');
 let bundle = '';
 let bundleDir = '';
