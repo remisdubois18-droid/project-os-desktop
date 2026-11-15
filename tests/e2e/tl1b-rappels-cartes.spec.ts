@@ -468,7 +468,6 @@ test('système sans notification : phrase propre à l’écran, distincte de cel
 });
 
 test('équipe : un compte limité, relance sans état du jour : ni notification ni nombre pour la carte qu’il ne lit pas', async () => {
-  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -503,8 +502,11 @@ test('équipe : un compte limité, relance sans état du jour : ni notification 
   const next = await launchWithFake(s, file);
   await expect(next.page.getByTestId('reminders-button')).toBeVisible({ timeout: 30_000 });
   await next.page.waitForTimeout(5_000);
-  expect(cardLines(file)).toEqual([]);
-  expect(JSON.stringify(lines(file))).not.toContain('SECRETE');
+  // Application installée : le double de notification y est ignoré (aucun fichier à lire) ; le reste du parcours y est joué.
+  if (!SANS_DOUBLE_NOTIFICATION) {
+    expect(cardLines(file)).toEqual([]);
+    expect(JSON.stringify(lines(file))).not.toContain('SECRETE');
+  }
   await expect(next.page.getByTestId('reminders-button')).toHaveAccessibleName('Rappels du jour : aucun');
   await expect(next.page.getByTestId('current-account')).toContainText('Lou');
   // Retour au compte complet pour lire le Journal (le compte limité ne le lit pas : l'essai ne l'interroge pas sous son nom).

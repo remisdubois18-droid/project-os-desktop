@@ -109,7 +109,7 @@ describe('publication des exports (export-publication.mjs)', () => {
     const [dir, m] = stage(p); writeFileSync(join(dir, 'extra'), 'x');
     expect(() => publishPreparedCases(dir, join(p, 'out'), m)).toThrow();
   }));
-  // Jonction (sans privilège sous Windows) pour le dossier ; lien de fichier hors Windows seulement.
+  // Jonction (sans privilège sous Windows) pour le dossier ; lien de fichier joué partout, saut motivé sous Windows seulement si le privilège manque (essai suivant).
   it('refuse un dossier parent lié', () => withRoot(p => {
     mkdirSync(join(p, 'actual')); writeFileSync(join(p, 'actual', 'case'), 'x'); symlinkSync(join(p, 'actual'), join(p, 'alias'), 'junction');
     expect(() => assertOrdinaryAncestors(join(p, 'alias', 'case'), true)).toThrow();
