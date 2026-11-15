@@ -38,6 +38,7 @@ import { CORPUS_DIR, NOTE_SLOTS } from '../fixtures/formats/corpus';
 import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { LIBVISIO_SAMPLES, TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 // LibreOffice réel du poste (sans la variable qui désignerait un convertisseur simulé) ; cherché seulement sous Linux :
 // ailleurs, rien n'est lancé au chargement du fichier (MC39-L-2).
@@ -47,7 +48,10 @@ delete process.env[CONVERTER_ENV];
 const status = onLinux ? await converterStatus(true) : null;
 if (saved !== undefined) process.env[CONVERTER_ENV] = saved;
 resetConverterCache();
-const available = status?.state === 'available';
+// Sous Linux, exigé quand PROJECT_OS_REQUIRE_LIBREOFFICE=1 (tests/helpers/exigence-composants.mts) ; hors Linux, ignoré
+// par conception (MC38-L-2, en-tête : groupe de processus POSIX dans l'essai réseau, essais jamais vus ailleurs), même
+// sous la recette Windows, qui éprouve LibreOffice par les autres essais exigés et par la seconde passe des parcours.
+const available = onLinux && exigerLibreOffice(status?.state === 'available', status?.detail ?? 'LibreOffice non cherché');
 const soffice = status?.path ?? 'soffice';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-libreoffice-'));

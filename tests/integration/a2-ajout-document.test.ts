@@ -5,7 +5,8 @@
  * convertis (convertisseur SIMULÉ ; LibreOffice réel seulement si `soffice` est présent), et le constat du risque 9.
  */
 import { spawnSync } from 'node:child_process';
-import { closeSync, copyFileSync, existsSync, ftruncateSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, ftruncateSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -20,13 +21,36 @@ import { ic, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files
 import { makePng } from '../fixtures/visionneuse/image-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+
+/**
+ * Sonde : sous Windows, créer un lien symbolique demande un droit (mode développeur ou compte administrateur élevé) ; sans
+ * lui, EPERM. Les essais qui posent un lien s'ignorent alors avec ce motif (même sonde que `f2-liste-lien-windows`).
+ */
+const linkRefusal = ((): string | null => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-lien-sonde-'));
+  try {
+    writeFileSync(join(dir, 'cible'), '');
+    symlinkSync(join(dir, 'cible'), join(dir, 'lien'));
+    return null;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'EPERM' || code === 'EACCES') return code;
+    throw e;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+const LIEN_IMPOSSIBLE = `ce poste refuse de créer un lien symbolique (${linkRefusal ?? 'sans objet'} : droit absent sous Windows, ni mode développeur ni administrateur)`;
 
 let env: TestEnv;
 let app: BackendApp;
 let projectId: string;
 let src: string;
 const saved = { converter: process.env[CONVERTER_ENV], mode: process.env['FAKE_CONVERTER_MODE'] };
-const hasSoffice = spawnSync('soffice', ['--version'], { encoding: 'utf8' }).status === 0;
+// `soffice` du PATH (soffice.com puis soffice.exe sous Windows, règle de libuv) ; exigé par la recette Windows qui l'a
+// installé (PROJECT_OS_REQUIRE_LIBREOFFICE=1, tests/helpers/exigence-composants.mts) : absent, le fichier échoue.
+const hasSoffice = exigerLibreOffice(spawnSync('soffice', ['--version'], { encoding: 'utf8', timeout: 120_000 }).status === 0, 'soffice --version en échec ou introuvable dans le PATH');
 
 beforeEach(async () => {
   env = testEnv();
@@ -82,9 +106,14 @@ describe('A2 — ajouter un fichier seul : formats non convertis', () => {
   });
 
   it('nom portable pour CON, a:b?.pdf et un titre de 500 signes', async () => {
-    for (const name of ['CON.pdf', 'a_b_.pdf']) copyFileSync(make('plan.pdf'), join(src, name));
-    const con = await add(join(src, 'CON.pdf'), 'CON');
-    expect(con.versions[0]!.fileName).not.toMatch(/^CON(\.|$)/i);
+    copyFileSync(make('plan.pdf'), join(src, 'a_b_.pdf'));
+    // « CON.pdf » ne peut pas exister sous Windows (nom de périphérique réservé, même suivi d'une extension : règle des noms
+    // de fichiers de Windows) : la source est une copie venue d'un autre système ; sous Windows, seul le reste est éprouvé.
+    if (process.platform !== 'win32') {
+      copyFileSync(make('plan.pdf'), join(src, 'CON.pdf'));
+      const con = await add(join(src, 'CON.pdf'), 'CON');
+      expect(con.versions[0]!.fileName).not.toMatch(/^CON(\.|$)/i);
+    }
     const odd = join(src, 'a_b_.pdf');
     const d2 = await add(odd, 'a'.repeat(500));
     expect(d2.item.title).toHaveLength(500);
@@ -97,7 +126,7 @@ describe('A2 — ajouter un fichier seul : formats non convertis', () => {
     }
   });
 
-  it('fichier hostile : lien symbolique suivi (contenu copié, aucun lien conservé) ; chemin avec « .. » résolu', async () => {
+  it.skipIf(linkRefusal !== null)(`fichier hostile : lien symbolique suivi (contenu copié, aucun lien conservé) ; chemin avec « .. » résolu${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const real = make('vrai.pdf');
     const link = join(src, 'lien.pdf');
     symlinkSync(real, link);

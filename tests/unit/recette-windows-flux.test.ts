@@ -14,7 +14,14 @@
  *     exécuté sur des listes fabriquées et sur la liste réelle de Playwright (aucun parcours lancé) ;
  *   - le script PowerShell d'installation de LibreOffice n'est PAS exécuté ici (ni PowerShell, ni réseau vers
  *     documentfoundation.org) : seule sa forme est gardée (ordre signature → propriétés de l'MSI → installation,
- *     emplacement du produit, version exigée).
+ *     emplacement du produit, version exigée, lignes exactes du contrôle de version : aucun repli).
+ * D-228 : composants exigés après leur préparation (PROJECT_OS_REQUIRE_LIBREOFFICE, PROJECT_OS_REQUIRE_ONE_WASM écrits dans
+ * GITHUB_ENV), refus écrits de la demande (portée inconnue, cost_authorized non booléen), contrôle du rapport JSON de la
+ * seconde passe (`controlerRapport`, exécuté sur des rapports fabriqués ; passe réelle jouée à part, sous Linux).
+ * Revue de D-228 : portée comparée exactement et fichiers Vitest ancrés par \A…\z (un retour à la ligne final n'est plus
+ * admis) ; aucune étape tolérée en échec sur la tâche « tests » ; parcours à branche joués avec l'annotation « libreoffice »
+ * (A_BRANCHE) ; témoins de la suite Vitest relus dans son rapport JSON (`controlerTemoinsVitest`) : un composant exigé mais
+ * non éprouvé par la part la fait échouer.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -23,7 +30,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { verifierComposantOne } from '../../scripts/windows/composant-one.mjs';
-import { EXCLUS, fichiersLibreOffice, planParcours } from '../../scripts/windows/parcours-libreoffice-plan.mjs';
+import { A_BRANCHE, ANNOTATION_LIBREOFFICE, AUTO_IGNORES, controlerRapport, controlerTemoinsVitest, EXCLUS, fichiersLibreOffice, planParcours, TEMOINS_VITEST, temoinsVitestEnLigne } from '../../scripts/windows/parcours-libreoffice-plan.mjs';
 
 const RACINE = join(__dirname, '../..');
 const lire = (chemin: string) => readFileSync(join(RACINE, chemin), 'utf8').replace(/\r\n/g, '\n');
@@ -76,7 +83,7 @@ const outils = process.platform !== 'win32' && spawnSync('bash', ['--version']).
 
 describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », exécuté (bash et jq${outils ? '' : ' absents ou poste Windows : non exécuté'})`, () => {
   const lecture = script(etape('demande', 'Read the request'));
-  function lireDemande(demande: unknown, evenement = 'push'): { code: number | null; sorties: Record<string, string>; journal: string } {
+  function lireDemande(demande: unknown, evenement = 'push'): { code: number | null; sorties: Record<string, string>; lignes: string[]; journal: string } {
     const dossier = dossierTemporaire('recette-demande-');
     mkdirSync(join(dossier, '.github'));
     writeFileSync(join(dossier, '.github/recette-windows.demande.json'), typeof demande === 'string' ? demande : JSON.stringify(demande));
@@ -87,8 +94,9 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
       cwd: dossier, encoding: 'utf8',
       env: { PATH: process.env.PATH ?? '', EVENT: evenement, IN_AUTH: 'true', IN_SCOPE: 'tests', IN_SHA: 'a'.repeat(40), REF_SHA: 'a'.repeat(40), GITHUB_OUTPUT: sortie },
     });
-    const sorties = Object.fromEntries(readFileSync(sortie, 'utf8').split('\n').filter(Boolean).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
-    return { code: r.status, sorties, journal: `${r.stdout}${r.stderr}` };
+    const lignes = readFileSync(sortie, 'utf8').split('\n').filter(Boolean);
+    const sorties = Object.fromEntries(lignes.map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    return { code: r.status, sorties, lignes, journal: `${r.stdout}${r.stderr}` };
   }
   const fichiers = ['tests/unit/one-wasm-component.test.ts', 'tests/integration/b1-visionneuse-api.test.ts'];
 
@@ -127,12 +135,27 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
     const r = lireDemande('{"cost_authorized":true,"scope":"tout","vitest_shards":4.0}');
     expect(r.sorties.autorise).toBe('false');
   });
+  const temoins = [...new Set(TEMOINS_VITEST.flatMap((t) => t.fichiers))];
   it('recette ciblée : vitest_files impose une seule part ; vitest_shards > 1 avec elle refuse la demande', () => {
-    expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: fichiers }).sorties).toMatchObject({ autorise: 'true', nb_parts: '1', vitest_files: fichiers.join(' ') });
+    expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: fichiers }).sorties).toMatchObject({ autorise: 'true', nb_parts: '1', vitest_files: [...fichiers, ...temoins.filter((t) => !fichiers.includes(t))].join(' ') });
     expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: fichiers, vitest_shards: 1 }).sorties).toMatchObject({ autorise: 'true', nb_parts: '1' });
     const r = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: fichiers, vitest_shards: 3 });
     expect(r.sorties).toMatchObject({ autorise: 'false', nb_parts: '1', parts: '[1]' });
     expect(r.journal).toContain('une seule part');
+  });
+  it('recette ciblée : les fichiers témoins des composants (TEMOINS_VITEST) sont ajoutés une fois chacun après la liste demandée ; recette complète ou liste refusée : rien d’ajouté (contre-vérification de D-228 : jamais une part payée puis rouge par construction)', () => {
+    const cibles = ['tests/unit/f1a-lecture-lien-windows.test.ts', 'tests/unit/f2-liste-lien-windows.test.ts'];
+    const r = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: cibles });
+    expect(r.code, r.journal).toBe(0);
+    expect(r.sorties.vitest_files!.split(' ')).toEqual([...cibles, ...temoins]);
+    expect(r.journal).toContain(`témoins des composants ajoutés à la recette ciblée : ${temoins.join(' ')}`);
+    const avec = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: [temoins[1]!, ...cibles] });
+    expect(avec.sorties.vitest_files!.split(' ')).toEqual([temoins[1], ...cibles, ...temoins.filter((t) => t !== temoins[1])]);
+    const tous = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: temoins });
+    expect(tous.sorties.vitest_files).toBe(temoins.join(' '));
+    expect(tous.journal).not.toContain('témoins des composants ajoutés');
+    expect(lireDemande({ cost_authorized: true, scope: 'tests' }).sorties.vitest_files).toBe('');
+    expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: [...cibles, 'tests/unit/x.test.ts\n'] }).sorties).toMatchObject({ autorise: 'false', vitest_files: '' });
   });
   it('vitest_files invalide : demande refusée, avec ou sans parts (règle de D-226 inchangée)', () => {
     for (const demande of [{ vitest_files: ['tests/unit/../x.test.ts'] }, { vitest_files: ['x.ts'], vitest_shards: 2 }, { vitest_files: ['tests/unit/a.test.ts;rm'] }]) {
@@ -140,10 +163,50 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
       expect(r.sorties.autorise, JSON.stringify(demande)).toBe('false');
     }
   });
+  it('vitest_files : une entrée terminée par un retour à la ligne est hors du motif (ancrage exact \\A…\\z, jamais « $ » qui l’admet) : demande refusée, aucune ligne injectée dans les sorties (D-228)', () => {
+    for (const liste of [['tests/unit/a.test.ts\n'], ['tests/unit/a.test.ts\n', 'tests/unit/b.test.ts'], ['tests/unit/a.test.ts\nautorise=true']]) {
+      const r = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: liste });
+      expect(r.code, r.journal).toBe(0);
+      expect(r.sorties, JSON.stringify(liste)).toMatchObject({ autorise: 'false', vitest_files: '' });
+      expect(r.journal).toContain('entrée(s) de vitest_files hors du motif');
+      // Chaque ligne écrite dans GITHUB_OUTPUT est une clé connue suivie de « = » : rien de la demande n'y ouvre une ligne.
+      expect(r.lignes, JSON.stringify(liste)).toHaveLength(5);
+      for (const ligne of r.lignes) expect(ligne).toMatch(/^(autorise|etendue|vitest_files|nb_parts|parts)=/);
+    }
+    // Contrôle : les mêmes fichiers bien écrits restent acceptés (témoins des composants ajoutés après eux).
+    expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/unit/a.test.ts', 'tests/unit/b.test.ts'] }).sorties).toMatchObject({ autorise: 'true', vitest_files: ['tests/unit/a.test.ts', 'tests/unit/b.test.ts', ...temoins].join(' ') });
+  });
   it('sans autorisation ou avec une portée inconnue, des parts valides ne lancent rien', () => {
     expect(lireDemande({ scope: 'tests', vitest_shards: 4 }).sorties.autorise).toBe('false');
     expect(lireDemande({ cost_authorized: false, scope: 'tests', vitest_shards: 4 }).sorties.autorise).toBe('false');
     expect(lireDemande({ cost_authorized: true, scope: 'autre', vitest_shards: 4 }).sorties.autorise).toBe('false');
+  });
+  it.each([['texte « true »', 'true'], ['nombre 1', 1], ['null', null], ['tableau', [true]], ['objet', { oui: true }]] as const)('cost_authorized non booléen (%s) : demande refusée, et le journal le dit (D-228)', (_nom, valeur) => {
+    const r = lireDemande({ cost_authorized: valeur, scope: 'tests' });
+    expect(r.code, r.journal).toBe(0);
+    expect(r.sorties).toMatchObject({ autorise: 'false', etendue: 'tests' });
+    expect(r.journal).toContain('demande refusée : cost_authorized doit être un booléen (true ou false), reçu ');
+  });
+  it.each([['autre', 'autre'], ['majuscules', 'TESTS'], ['nombre', 4], ['null', null], ['tableau', ['tests']], ['retour à la ligne', 'tests\nautorise=true'], ['retour à la ligne final (tests)', 'tests\n'], ['retour à la ligne final (tout)', 'tout\n'], ['retour chariot final', 'installateur\r'], ['vide', '']] as const)('portée inconnue (%s) : demande refusée, le journal le dit, la valeur n’est jamais recopiée dans les sorties (D-228)', (_nom, valeur) => {
+    const r = lireDemande({ cost_authorized: true, scope: valeur });
+    expect(r.code, r.journal).toBe(0);
+    expect(r.sorties).toMatchObject({ autorise: 'false', etendue: 'inconnue' });
+    expect(r.journal).toContain('demande refusée : portée (scope) inconnue, reçu ');
+    expect(r.journal).toContain('attendu tests, e2e-sources, installateur ou tout');
+  });
+  it('sans autorisation (cost_authorized absent ou false) : non lancée, sans refus écrit (choix légitime, pas une erreur)', () => {
+    for (const demande of [{ scope: 'tout' }, { cost_authorized: false, scope: 'tout' }]) {
+      const r = lireDemande(demande);
+      expect(r.sorties).toMatchObject({ autorise: 'false', etendue: 'tout' });
+      expect(r.journal).not.toContain('demande refusée');
+    }
+  });
+  it('les quatre portées connues restent acceptées telles quelles', () => {
+    for (const scope of ['tests', 'e2e-sources', 'installateur', 'tout']) {
+      const r = lireDemande({ cost_authorized: true, scope });
+      expect(r.sorties, scope).toMatchObject({ autorise: 'true', etendue: scope });
+      expect(r.journal).not.toContain('demande refusée');
+    }
   });
   it('demande mal formée (vitest_files en texte, racine non objet) : la tâche échoue, aucune sortie autorisée', () => {
     for (const demande of ['{"cost_authorized":true,"vitest_files":"tests/unit/a.test.ts"}', '[1]']) {
@@ -290,10 +353,99 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     expect(vitest).toContain('VITEST_PART: ${{ matrix.part }}');
     expect(vitest).toContain('VITEST_PARTS: ${{ needs.demande.outputs.nb_parts }}');
     expect(script(vitest)).toContain('"--shard=$env:VITEST_PART/$env:VITEST_PARTS"');
-    expect(script(vitest)).toContain('cmd /c "node node_modules/vitest/vitest.mjs run $shard $files 2>&1"');
+    expect(script(vitest)).toContain('cmd /c "node node_modules/vitest/vitest.mjs run --reporter=default --reporter=github-actions --reporter=json --outputFile.json=$env:VITEST_RAPPORT $shard $files 2>&1"');
     // Une recette ciblée ne se répartit jamais, même si une part était mal transmise.
     expect(script(vitest)).toContain("($files -and $env:VITEST_PARTS -ne '1')");
     expect(etape('tests', 'Preserve bounded logs')).toContain('name: recette-windows-tests-${{ github.sha }}-${{ github.run_id }}-part${{ matrix.part }}');
+  });
+
+  it('tests : rapport JSON de Vitest relu après la suite ; un composant exigé mais non éprouvé par la part la fait échouer (revue D-228, preuve-D228-R1)', () => {
+    const vitest = script(etape('tests', 'Unit and integration tests'));
+    const lignes = vitest.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    expect(lignes).toContain("$env:VITEST_RAPPORT = Join-Path $env:RUNNER_TEMP 'vitest-windows.json'");
+    const suite = lignes.findIndex((l) => l.startsWith('cmd /c "node node_modules/vitest/vitest.mjs run '));
+    // Les sept dernières lignes du script, dans cet ordre : suite, code, contrôle des témoins, code retenu.
+    expect(lignes.slice(suite)).toEqual([
+      'cmd /c "node node_modules/vitest/vitest.mjs run --reporter=default --reporter=github-actions --reporter=json --outputFile.json=$env:VITEST_RAPPORT $shard $files 2>&1" | Tee-Object -FilePath $log',
+      '$code = $LASTEXITCODE',
+      'Write-Host "[recette] vitest exit=$code"',
+      `node --input-type=module -e "import { temoinsVitestEnLigne } from './scripts/windows/parcours-libreoffice-plan.mjs'; process.exitCode = temoinsVitestEnLigne();" | Tee-Object -FilePath $log -Append`,
+      '$temoins = $LASTEXITCODE',
+      'if ($code -eq 0 -and $temoins -ne 0) { $code = $temoins }',
+      'exit $code',
+    ]);
+    // Les variables lues par le contrôle sont celles de l'étape et du flux (VITEST_PARTS de l'étape, exigences de GITHUB_ENV).
+    expect(etape('tests', 'Unit and integration tests')).toContain('VITEST_PARTS: ${{ needs.demande.outputs.nb_parts }}');
+  });
+
+  it('témoins Vitest : composant exigé non éprouvé = refus ; part d’une suite répartie sans témoin = dit, pas refusé ; non exigé = dit, jamais une preuve', () => {
+    const racine = join(tmpdir(), 'depot');
+    const fichier = (nom: string, ...statuts: string[]) => ({ name: join(racine, nom), assertionResults: statuts.map((status) => ({ status })) });
+    const rapport = (...fichiers: unknown[]) => ({ testResults: fichiers });
+    const exige = { PROJECT_OS_REQUIRE_LIBREOFFICE: '1', PROJECT_OS_REQUIRE_ONE_WASM: '1' };
+    const temoinLO = TEMOINS_VITEST[0]!.fichiers[0]!;
+    const temoinONE = TEMOINS_VITEST[1]!.fichiers[0]!;
+    // Scénario de la revue : recette ciblée sur des fichiers « Linux seulement », tout ignoré, Vitest en code 0.
+    const cible = rapport(fichier('tests/integration/formats-libreoffice.test.ts', 'skipped', 'passed'), fichier('tests/integration/b2-emplacements-accents-libreoffice.test.ts', 'skipped'));
+    const r1 = controlerTemoinsVitest(cible, { racine, env: exige });
+    expect(r1.refus).toHaveLength(2);
+    expect(r1.refus[0]).toMatch(/^LibreOffice exigé \(PROJECT_OS_REQUIRE_LIBREOFFICE=1 : installé et contrôlé\) mais non éprouvé : aucun fichier témoin joué ; une recette ciblée \(vitest_files\) doit en contenir au moins un : tests\/integration\/b1-visionneuse-api\.test\.ts, /);
+    expect(r1.refus[1]).toMatch(/^le composant OneNote WebAssembly exigé .* tests\/unit\/one-wasm-component\.test\.ts$/);
+    // Contre-vérification de D-228 : a2-ajout-document (essai réel qui accepte une conversion refusée) n'est pas un témoin ;
+    // une part où il est le seul fichier LibreOffice joué n'éprouve pas LibreOffice.
+    const faible = controlerTemoinsVitest(rapport(fichier('tests/integration/a2-ajout-document.test.ts', 'passed', 'passed'), fichier(temoinONE, 'passed')), { racine, env: exige });
+    expect(faible.refus).toHaveLength(1);
+    expect(faible.refus[0]).toMatch(/^LibreOffice exigé .* aucun fichier témoin joué/);
+    // Journal : la ligne « éprouvé » ne nomme que les témoins qui ont réussi au moins un essai (jamais un témoin refusé).
+    const temoinLO2 = TEMOINS_VITEST[0]!.fichiers[1]!;
+    const mele = controlerTemoinsVitest(rapport(fichier(temoinLO, 'skipped'), fichier(temoinLO2, 'passed'), fichier(temoinONE, 'passed')), { racine, env: exige });
+    expect(mele.refus).toEqual([`LibreOffice exigé (PROJECT_OS_REQUIRE_LIBREOFFICE=1) mais non éprouvé par ${temoinLO} : aucun essai réussi (tous ignorés, en échec ou non chargés)`]);
+    expect(mele.lignes.filter((l) => l.includes(temoinLO))).toEqual([]);
+    expect(mele.lignes[0]).toBe(`LibreOffice éprouvé : ${temoinLO2} (1 essai(s) réussi(s))`);
+    // Témoins joués et réussis : accepté, et dit au journal.
+    const bon = controlerTemoinsVitest(rapport(fichier(temoinLO, 'passed', 'skipped'), fichier(temoinONE, 'passed', 'passed')), { racine, env: exige });
+    expect(bon).toEqual({ refus: [], lignes: [`LibreOffice éprouvé : ${temoinLO} (1 essai(s) réussi(s))`, `le composant OneNote WebAssembly éprouvé : ${temoinONE} (2 essai(s) réussi(s))`] });
+    // Témoin joué sans aucun essai réussi (tous ignorés, ou fichier non chargé) : refus, même dans une part.
+    for (const enParts of [false, true]) {
+      expect(controlerTemoinsVitest(rapport(fichier(temoinLO, 'skipped'), fichier(temoinONE, 'passed')), { racine, env: exige, enParts }).refus)
+        .toEqual([`LibreOffice exigé (PROJECT_OS_REQUIRE_LIBREOFFICE=1) mais non éprouvé par ${temoinLO} : aucun essai réussi (tous ignorés, en échec ou non chargés)`]);
+      expect(controlerTemoinsVitest(rapport(fichier(temoinLO), fichier(temoinONE, 'passed')), { racine, env: exige, enParts }).refus).toHaveLength(1);
+    }
+    // Part d'une suite répartie : un témoin absent de la part l'est d'une autre part (Vitest distribue tous les fichiers).
+    const part = controlerTemoinsVitest(rapport(fichier('tests/unit/autre.test.ts', 'passed')), { racine, env: exige, enParts: true });
+    expect(part.refus).toEqual([]);
+    expect(part.lignes[0]).toMatch(/^LibreOffice exigé : aucun fichier témoin dans cette part, éprouvé par une autre part de la suite complète/);
+    // Non exigé (étape d'installation en échec, variable absente) : dit, rien de prouvé, pas de refus ici (l'étape a déjà échoué).
+    const sans = controlerTemoinsVitest(cible, { racine, env: {} });
+    expect(sans.refus).toEqual([]);
+    expect(sans.lignes).toEqual([
+      'LibreOffice non exigé (PROJECT_OS_REQUIRE_LIBREOFFICE absente : composant non préparé ou en échec) : non éprouvé par cette part, jamais compté comme une preuve',
+      'le composant OneNote WebAssembly non exigé (PROJECT_OS_REQUIRE_ONE_WASM absente : composant non préparé ou en échec) : non éprouvé par cette part, jamais compté comme une preuve',
+    ]);
+    // Valeur illisible, rapport absent : refus.
+    expect(controlerTemoinsVitest(cible, { racine, env: { PROJECT_OS_REQUIRE_LIBREOFFICE: 'true' } }).refus[0]).toMatch(/^PROJECT_OS_REQUIRE_LIBREOFFICE vaut « 1 » ou est absente/);
+    expect(controlerTemoinsVitest(undefined, { racine, env: exige }).refus).toEqual([
+      'LibreOffice exigé (PROJECT_OS_REQUIRE_LIBREOFFICE=1) : rapport JSON de Vitest absent ou illisible, rien n’est prouvé',
+      'le composant OneNote WebAssembly exigé (PROJECT_OS_REQUIRE_ONE_WASM=1) : rapport JSON de Vitest absent ou illisible, rien n’est prouvé',
+    ]);
+    // Chemins du rapport écrits avec des barres obliques inverses (Windows) : relus comme ceux du dépôt.
+    if (process.platform === 'win32') expect(controlerTemoinsVitest(rapport({ name: join(racine, temoinLO).replace(/\//g, '\\'), assertionResults: [{ status: 'passed' }] }), { racine, env: { PROJECT_OS_REQUIRE_LIBREOFFICE: '1' } }).refus).toEqual([]);
+  });
+
+  it('témoins Vitest : ligne de commande (rapport réel lu dans un fichier, code 0 ou 1, lignes « [recette] » au journal)', () => {
+    const dossier = dossierTemporaire('recette-temoins-');
+    const chemin = join(dossier, 'vitest.json');
+    const temoin = TEMOINS_VITEST[1]!.fichiers[0]!;
+    writeFileSync(chemin, JSON.stringify({ testResults: [{ name: join(RACINE, temoin), assertionResults: [{ status: 'passed' }] }] }));
+    const journal: string[] = [];
+    expect(temoinsVitestEnLigne({ env: { VITEST_RAPPORT: chemin, VITEST_PARTS: '1', PROJECT_OS_REQUIRE_ONE_WASM: '1' }, racine: RACINE, ecrire: (l) => journal.push(l) })).toBe(0);
+    expect(journal.at(-1)).toBe('[recette] témoins des composants exigés : accepté');
+    journal.length = 0;
+    expect(temoinsVitestEnLigne({ env: { VITEST_RAPPORT: chemin, VITEST_PARTS: '1', PROJECT_OS_REQUIRE_LIBREOFFICE: '1', PROJECT_OS_REQUIRE_ONE_WASM: '1' }, racine: RACINE, ecrire: (l) => journal.push(l) })).toBe(1);
+    expect(journal.filter((l) => l.startsWith('[recette] REFUSÉ : LibreOffice exigé'))).toHaveLength(1);
+    journal.length = 0;
+    expect(temoinsVitestEnLigne({ env: { VITEST_RAPPORT: join(dossier, 'absent.json'), PROJECT_OS_REQUIRE_ONE_WASM: '1' }, racine: RACINE, ecrire: (l) => journal.push(l) })).toBe(1);
+    expect(journal[0]).toMatch(/^\[recette\] rapport JSON de Vitest absent ou illisible \(ENOENT\)/);
   });
 
   it('tests : composant OneNote téléchargé puis vérifié par les empreintes épinglées avant les essais ; retiré s’il est refusé', () => {
@@ -310,18 +462,40 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     expect(verification).toContain('node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256');
     expect(verification).toContain("Remove-Item -LiteralPath 'build/one/win32-x64' -Recurse -Force");
     expect(verification.trim().endsWith('exit $code')).toBe(true);
+    // D-228 : composant vérifié = exigé pour la suite de la part, et seulement alors (après le retrait d'un composant refusé).
+    expect(verification).toContain("if ($code -eq 0) { 'PROJECT_OS_REQUIRE_ONE_WASM=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }");
+    expect(verification.indexOf('PROJECT_OS_REQUIRE_ONE_WASM=1')).toBeGreaterThan(verification.indexOf("Remove-Item -LiteralPath 'build/one/win32-x64'"));
+    expect(FLUX.match(/PROJECT_OS_REQUIRE_ONE_WASM=1' \| Out-File/g)).toHaveLength(1);
     // Le composant n'entre pas dans l'installateur (W3d) : ni téléchargé par la tâche « installateur », ni par les parcours.
     expect(tache('installateur')).not.toContain('composant-one');
     expect(tache('e2e-sources')).not.toContain('composant-one');
   });
 
   it('LibreOffice : installé par le script épinglé sur les trois tâches Windows, plafonné ; verdict d’échec sur les parcours', () => {
-    for (const id of ['tests', 'e2e-sources', 'installateur']) {
-      const bloc = etape(id, 'Optional LibreOffice converter');
-      expect(bloc, id).toContain('run: ./scripts/windows/installer-libreoffice.ps1');
-      expect(bloc, id).toMatch(/timeout-minutes: 15/);
-    }
+    for (const id of ['e2e-sources', 'installateur']) expect(etape(id, 'Optional LibreOffice converter'), id).toContain('run: ./scripts/windows/installer-libreoffice.ps1');
+    for (const id of ['tests', 'e2e-sources', 'installateur']) expect(etape(id, 'Optional LibreOffice converter'), id).toMatch(/timeout-minutes: 15/);
     expect(etape('tests', 'Optional LibreOffice converter')).toContain('if: ${{ always() }}');
+    // D-228 : sur la tâche « tests », LibreOffice installé et contrôlé = exigé pour la suite de la part (Vitest et rejeu
+    // Electron) ; la variable n'est écrite qu'après le script, qui s'arrête à la première exception, et seulement ici (les
+    // parcours la posent pour leur seule seconde passe : la passe principale doit voir l'absence de LibreOffice).
+    const installation = script(etape('tests', 'Optional LibreOffice converter'));
+    expect(installation.split('\n').filter((l) => l && !l.trimStart().startsWith('#'))).toEqual([
+      './scripts/windows/installer-libreoffice.ps1',
+      'if (-not $?) { exit 1 }',
+      "'PROJECT_OS_REQUIRE_LIBREOFFICE=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8",
+      "Write-Host '[recette] LibreOffice installé et contrôlé : PROJECT_OS_REQUIRE_LIBREOFFICE=1 pour la suite de la part'",
+    ]);
+    expect(FLUX.match(/PROJECT_OS_REQUIRE_LIBREOFFICE=1' \| Out-File/g)).toHaveLength(1);
+    // D-228 (revue, flux-FLUX-2) : sur la tâche « tests », aucune étape n'est tolérée en échec. Une installation de LibreOffice
+    // ou une vérification du composant OneNote ratée fait échouer la part : sans cela, la variable d'exigence n'est pas posée
+    // et les essais du composant s'ignorent en silence (aucun verdict ne compense ici, à la différence des parcours).
+    // Même règle pour la tâche qui construit le composant OneNote.
+    for (const id of ['tests', 'composant-one']) expect(tache(id).match(/continue-on-error.*/g) ?? [], id).toEqual([]);
+    for (const prefixe of ['Optional LibreOffice converter', 'Optional OneNote component (WebAssembly', 'Optional OneNote component check', 'Unit and integration tests']) {
+      expect(etape('tests', prefixe), prefixe).not.toContain('continue-on-error');
+    }
+    const noms = etapes('tests').map((e) => e.nom);
+    expect(noms.findIndex((n) => n.startsWith('Optional LibreOffice converter'))).toBeLessThan(noms.indexOf('Unit and integration tests'));
     for (const id of ['e2e-sources', 'installateur']) {
       expect(etape(id, 'Optional LibreOffice converter')).toContain('id: libreoffice');
       expect(etape(id, 'Optional LibreOffice converter')).toContain('continue-on-error: true');
@@ -375,18 +549,113 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
       expect(occurrences, titre).toBe(1);
       expect(motif.length).toBeGreaterThan(40);
     }
+    // D-228 : le parcours « LibreOffice installé pendant que l’application tourne » n'est plus exclu (recherche portable).
+    expect(EXCLUS.map((e) => e.titre).join('\n')).not.toContain('LibreOffice installé pendant que l’application tourne');
+  });
+
+  it('seconde passe : ignorés admis (liste fermée) : titre présent une fois, motif exact écrit dans le test.skip du parcours, situation dite', () => {
+    const textes = fichiersLibreOffice(RACINE).map((f) => lire(`tests/e2e/${f}`));
+    expect(AUTO_IGNORES).toHaveLength(1);
+    for (const regle of AUTO_IGNORES) {
+      const avec = textes.filter((t) => t.split(`test('${regle.titre}',`).length === 2);
+      expect(avec, regle.titre).toHaveLength(1);
+      const corps = avec[0]!.split(`test('${regle.titre}',`)[1]!.split(/\ntest\(/)[0]!;
+      expect(corps).toContain(`test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, '${regle.annotation}');`);
+      expect(regle.situation).toBe('installee');
+      expect(EXCLUS.some((e) => e.titre === regle.titre), 'un ignoré admis n’est pas aussi exclu').toBe(false);
+    }
   });
 
   it('seconde passe : plan fermé (exclusion introuvable ou en double, emplacement inattendu, erreur de chargement, rien à jouer = refus)', () => {
     const spec = (title: string, file: string, line: number) => ({ title, file, line });
     const liste = (specs: Array<{ title: string; file: string; line: number }>, errors: unknown[] = []) => ({ suites: [{ specs: [], suites: [{ specs }] }], errors });
     const exclus = [{ titre: 'sans LibreOffice : a', motif: 'motif a' }];
-    const bon = planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('avec LibreOffice', 'a.spec.ts', 20), spec('autre', 'sous\\b.spec.ts', 5)]), exclus);
-    expect(bon).toEqual({ jouer: ['a.spec.ts:20', 'sous/b.spec.ts:5'], exclus: [{ location: 'a.spec.ts:10', titre: 'sans LibreOffice : a', motif: 'motif a' }], manquants: [], anomalies: [] });
-    expect(planParcours(liste([spec('avec LibreOffice', 'a.spec.ts', 20)]), exclus).manquants).toHaveLength(1);
-    expect(planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('sans LibreOffice : a', 'b.spec.ts', 3), spec('x', 'a.spec.ts', 1)]), exclus).manquants).toHaveLength(1);
-    expect(planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('x', 'a b&c.spec.ts', 1)]), exclus).anomalies).toEqual(['emplacement inattendu : a b&c.spec.ts:1', 'aucun parcours à jouer']);
-    expect(planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('x', 'a.spec.ts', 1)], [{ message: 'SyntaxError\nstack' }]), exclus).anomalies).toEqual(['erreur de chargement : SyntaxError']);
+    const bon = planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('avec LibreOffice', 'a.spec.ts', 20), spec('autre', 'sous\\b.spec.ts', 5)]), exclus, []);
+    expect(bon).toEqual({ jouer: ['a.spec.ts:20', 'sous/b.spec.ts:5'], attendus: [{ location: 'a.spec.ts:20', titre: 'avec LibreOffice' }, { location: 'sous/b.spec.ts:5', titre: 'autre' }],
+      exclus: [{ location: 'a.spec.ts:10', titre: 'sans LibreOffice : a', motif: 'motif a' }], manquants: [], anomalies: [] });
+    // D-228 : un emplacement à jouer qui est aussi celui d'un exclu (deux parcours sur la même ligne) ferait jouer l'exclu.
+    const partage = planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('avec LibreOffice', 'a.spec.ts', 10), spec('autre', 'a.spec.ts', 30)]), exclus, []);
+    expect(partage.anomalies).toEqual(['emplacement à jouer partagé avec un parcours exclu : a.spec.ts:10 (« sans LibreOffice : a » serait joué avec lui)']);
+    // Deux parcours à jouer sur la même ligne : un seul emplacement transmis, deux parcours attendus au rapport.
+    const meme = planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('x', 'a.spec.ts', 20), spec('y', 'a.spec.ts', 20)]), exclus, []);
+    expect(meme).toMatchObject({ jouer: ['a.spec.ts:20'], attendus: [{ location: 'a.spec.ts:20', titre: 'x' }, { location: 'a.spec.ts:20', titre: 'y' }], anomalies: [] });
+    expect(planParcours(liste([spec('avec LibreOffice', 'a.spec.ts', 20)]), exclus, []).manquants).toHaveLength(1);
+    expect(planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('sans LibreOffice : a', 'b.spec.ts', 3), spec('x', 'a.spec.ts', 1)]), exclus, []).manquants).toHaveLength(1);
+    expect(planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('x', 'a b&c.spec.ts', 1)]), exclus, []).anomalies).toEqual(['emplacement inattendu : a b&c.spec.ts:1', 'aucun parcours à jouer']);
+    expect(planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('x', 'a.spec.ts', 1)], [{ message: 'SyntaxError\nstack' }]), exclus, []).anomalies).toEqual(['erreur de chargement : SyntaxError']);
+    // Revue D-228 (preuve-D228-R2) : parcours à branche introuvable ou en double = liste périmée ; aussi exclu = anomalie.
+    const branche = [{ titre: 'avec LibreOffice' }];
+    expect(planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('avec LibreOffice', 'a.spec.ts', 20)]), exclus, branche)).toMatchObject({ manquants: [], anomalies: [] });
+    expect(planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('x', 'a.spec.ts', 20)]), exclus, branche).manquants).toEqual(['parcours à branche avec LibreOffice (0 trouvé(s), 1 attendu)']);
+    expect(planParcours(liste([spec('sans LibreOffice : a', 'a.spec.ts', 10), spec('x', 'a.spec.ts', 20)]), exclus, [{ titre: 'sans LibreOffice : a' }]).anomalies).toEqual(['parcours à branche aussi exclu : sans LibreOffice : a']);
+  });
+
+  it('seconde passe : rapport de Playwright relu (D-228) : ignoré hors liste fermée, parcours manquant, en trop ou en double, nombre joué : refus', () => {
+    type Test = { status: string; annotations?: Array<{ type: string; description?: string }>; results?: Array<{ annotations?: Array<{ type: string; description?: string }> }> };
+    const spec = (title: string, file: string, line: number, ...tests: Test[]) => ({ title, file, line, tests });
+    const rapport = (specs: unknown[], errors: unknown[] = []) => ({ suites: [{ specs: [], suites: [{ specs }] }], errors });
+    const plan = { attendus: [{ location: 'a.spec.ts:20', titre: 'avec LibreOffice' }, { location: 'b.spec.ts:5', titre: 'autre' }, { location: 'b.spec.ts:9', titre: 'admis' }] };
+    const regles = [{ titre: 'admis', annotation: 'motif fermé', situation: 'installee' as const, motif: 'raison écrite' }];
+    const joue = { status: 'expected' };
+    const ignore = (description: string): Test => ({ status: 'skipped', annotations: [{ type: 'skip', description }] });
+    const tous = (admis: Test) => [spec('avec LibreOffice', 'a.spec.ts', 20, joue), spec('autre', 'b.spec.ts', 5, { status: 'unexpected' }), spec('admis', 'b.spec.ts', 9, admis)];
+    // Tout joué (l'échec d'un parcours fait déjà échouer Playwright : il est compté comme joué ici).
+    expect(controlerRapport(rapport(tous(joue)), plan, { autoIgnores: regles })).toMatchObject({ refus: [], admis: [], ignores: [] });
+    // Ignoré admis : motif exact, sur l'application installée seulement.
+    expect(controlerRapport(rapport(tous(ignore('motif fermé'))), plan, { installee: true, autoIgnores: regles })).toMatchObject({ refus: [], admis: [{ location: 'b.spec.ts:9', motif: 'raison écrite' }] });
+    const surSources = controlerRapport(rapport(tous(ignore('motif fermé'))), plan, { installee: false, autoIgnores: regles });
+    expect(surSources.refus).toEqual(['parcours ignoré hors de la liste fermée : b.spec.ts:9 « admis » : motif fermé', 'nombre joué différent du plan : 2 joué(s), 3 attendu(s) (3 au plan, 0 ignoré(s) admis)']);
+    // Même titre, autre motif (LibreOffice absent) : refus ; motif lu aussi dans les annotations du résultat.
+    expect(controlerRapport(rapport(tous(ignore('LibreOffice (soffice) absent : pas de conversion réelle.'))), plan, { installee: true, autoIgnores: regles }).refus[0])
+      .toBe('parcours ignoré hors de la liste fermée : b.spec.ts:9 « admis » : LibreOffice (soffice) absent : pas de conversion réelle.');
+    expect(controlerRapport(rapport(tous({ status: 'skipped', results: [{ annotations: [{ type: 'skip', description: 'motif fermé' }] }] })), plan, { installee: true, autoIgnores: regles }).refus).toEqual([]);
+    // Non lancé (arrêt global) : ignoré sans motif, refus.
+    expect(controlerRapport(rapport(tous({ status: 'skipped' })), plan, { installee: true, autoIgnores: regles }).refus[0]).toMatch(/^parcours ignoré hors de la liste fermée : b\.spec\.ts:9 « admis » : \(aucun motif : parcours non lancé/);
+    // Parcours manquant, en double, hors plan ; erreur globale.
+    expect(controlerRapport(rapport(tous(joue).slice(0, 2)), plan, { autoIgnores: regles }).refus).toEqual(['parcours du plan absent du rapport : b.spec.ts:9 « admis »', 'nombre joué différent du plan : 2 joué(s), 3 attendu(s) (3 au plan, 0 ignoré(s) admis)']);
+    expect(controlerRapport(rapport([...tous(joue), spec('autre', 'b.spec.ts', 5, joue)]), plan, { autoIgnores: regles }).refus).toEqual(['parcours du plan présent 2 fois : b.spec.ts:5 « autre »', 'nombre joué différent du plan : 4 joué(s), 3 attendu(s) (3 au plan, 0 ignoré(s) admis)']);
+    expect(controlerRapport(rapport([...tous(joue), spec('sans LibreOffice : a', 'a.spec.ts', 10, joue)]), plan, { autoIgnores: regles }).refus[0]).toBe('parcours hors du plan dans le rapport : a.spec.ts:10 « sans LibreOffice : a »');
+    expect(controlerRapport(rapport(tous(joue), [{ message: 'Timed out waiting 1500s for the test suite to run\nstack' }]), plan, { autoIgnores: regles }).refus).toEqual(['erreur de la passe : Timed out waiting 1500s for the test suite to run']);
+    // Rapport vide (Playwright n'a rien écrit de lisible) : tout manque.
+    expect(controlerRapport({}, plan, { autoIgnores: regles }).refus).toHaveLength(4);
+    // Revue D-228 (preuve-D228-R2) : un parcours à branche joué n'est admis qu'avec l'annotation « libreoffice » posée par
+    // hasSoffice() (dans les annotations du parcours ou de son résultat) ; sans elle, la branche « sans LibreOffice » a pu
+    // être prise, ce que le statut ne dit pas.
+    const aBranche = [{ titre: 'avec LibreOffice' }];
+    const vu = { type: ANNOTATION_LIBREOFFICE, description: 'LibreOffice trouvé' };
+    const avec = (test: Test) => [spec('avec LibreOffice', 'a.spec.ts', 20, test), spec('autre', 'b.spec.ts', 5, joue), spec('admis', 'b.spec.ts', 9, joue)];
+    expect(controlerRapport(rapport(avec(joue)), plan, { autoIgnores: regles, aBranche }).refus).toEqual(['parcours à branche joué sans l’annotation « libreoffice » (branche « sans LibreOffice » prise, ou hasSoffice() réécrit sans elle) : a.spec.ts:20 « avec LibreOffice »']);
+    expect(controlerRapport(rapport(avec({ status: 'expected', results: [{ annotations: [vu] }] })), plan, { autoIgnores: regles, aBranche }).refus).toEqual([]);
+    expect(controlerRapport(rapport(avec({ status: 'expected', annotations: [vu] })), plan, { autoIgnores: regles, aBranche })).toMatchObject({ refus: [], joues: [{ titre: 'avec LibreOffice', libreoffice: true }, { titre: 'autre', libreoffice: false }, { titre: 'admis', libreoffice: false }] });
+    // Une autre annotation (motif d'un ignoré, autre type) ne vaut pas preuve.
+    expect(controlerRapport(rapport(avec({ status: 'expected', annotations: [{ type: 'skip', description: 'libreoffice' }] })), plan, { autoIgnores: regles, aBranche }).refus).toHaveLength(1);
+    // Hors liste A_BRANCHE, aucune annotation exigée (statut seul, comme avant).
+    expect(controlerRapport(rapport(avec(joue)), plan, { autoIgnores: regles, aBranche: [] }).refus).toEqual([]);
+  });
+
+  it('seconde passe : parcours à branche (liste fermée A_BRANCHE) : chaque titre existe une fois, appelle hasSoffice() en branche, et hasSoffice() pose l’annotation relue', () => {
+    expect(A_BRANCHE).toHaveLength(2);
+    const a2 = lire('tests/e2e/a2-documents-premier-projet.spec.ts');
+    for (const { titre } of A_BRANCHE) {
+      expect(a2.split(`test('${titre}',`).length - 1, titre).toBe(1);
+      expect(EXCLUS.some((e) => e.titre === titre), titre).toBe(false);
+    }
+    // Les deux branches de a2 : « if (hasSoffice()) » dans le corps du premier, dans voirWordGenere() pour le second.
+    expect(a2.match(/if \(hasSoffice\(\)\)/g)).toHaveLength(2);
+    expect(a2).toContain('await voirWordGenere(page);');
+    for (const fichier of fichiersLibreOffice(RACINE)) {
+      expect(lire(`tests/e2e/${fichier}`), fichier).toContain(`test.info().annotations.push({ type: '${ANNOTATION_LIBREOFFICE}', `);
+    }
+  });
+
+  it('seconde passe : lanceur (texte) : exigence posée, rapport JSON écrit dans un fichier puis relu, code 1 sur refus', () => {
+    const lanceur = lire('scripts/windows/parcours-libreoffice.mjs');
+    expect(lanceur).toContain("const env = { ...process.env, PROJECT_OS_REQUIRE_LIBREOFFICE: '1', PLAYWRIGHT_JSON_OUTPUT_FILE: fichierRapport };");
+    expect(lanceur).toContain("[join(racine, 'scripts/run-e2e.mjs'), ...plan.jouer, '--add-reporter=json', `--global-timeout=${delai}`], { cwd: racine, stdio: 'inherit', env }");
+    expect(lanceur).toContain('const bilan = controlerRapport(rapport, plan, { installee });');
+    expect(lanceur).toContain('code = r.status === 0 && bilan.refus.length === 0 ? 0 : 1;');
+    expect(lanceur).toContain('let code = 1;');
+    expect(lanceur).toContain('const installee = !!process.env.PROJECT_OS_E2E_EXECUTABLE;');
   });
 
   it('seconde passe : plan réel de ce dépôt (liste de Playwright, rien n’est lancé) : 4 exclus avec motif, le reste à jouer', () => {
@@ -395,6 +664,11 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     expect(r.stdout.match(/^\[parcours-libreoffice\] exclu /gm)).toHaveLength(4);
     expect(r.stdout).toMatch(/^\[parcours-libreoffice\] plan : \d+ parcours à jouer, 4 exclus avec motif$/m);
     expect(r.stdout).toContain('[parcours-libreoffice] à jouer avec LibreOffice : b1-visionneuse.spec.ts:');
+    expect(r.stdout).not.toMatch(/^\[parcours-libreoffice\] REFUSÉ/m);
+    // D-228 : « LibreOffice installé pendant que l’application tourne » est joué (recherche portable), plus exclu.
+    const ligne = lire('tests/e2e/b1-visionneuse.spec.ts').split('\n').findIndex((l) => l.startsWith('test(\'LibreOffice installé pendant que l’application tourne')) + 1;
+    expect(ligne).toBeGreaterThan(0);
+    expect(r.stdout).toContain(`[parcours-libreoffice] à jouer avec LibreOffice : b1-visionneuse.spec.ts:${ligne}\n`);
     expect(spawnSync(process.execPath, [join(RACINE, 'scripts/windows/parcours-libreoffice.mjs'), '--global-timeout=10;x'], { cwd: RACINE, encoding: 'utf8' }).status).toBe(2);
   }, 120_000);
 });
@@ -467,6 +741,22 @@ describe('installer-libreoffice.ps1 : forme gardée (script non exécuté ici, f
     expect(position("throw \"SOFFICE_COM_MISSING")).toBeGreaterThan(position("System32\\msiexec.exe"));
     expect(position("throw \"SOFFICE_VERSION_UNREAD")).toBeLessThan(position('$programme | Out-File -FilePath $env:GITHUB_PATH'));
     expect(ps).not.toContain('version non lue');
+    // D-228 (CHAINE-1) : lignes exactes du contrôle de version, consécutives, avant l'ajout au PATH ; l'ancien repli
+    // (« if ($lu -and $lu -notmatch … ») et toute condition qui l'imite sont refusés, quel que soit le message.
+    const lignes = ps.replace(/\r\n/g, '\n').split('\n');
+    const controle = [
+      '$lu = (Get-Content -LiteralPath $sortie -Raw -ErrorAction SilentlyContinue)',
+      "$lu = if ($lu) { $lu.Trim() } else { '' }",
+      'Write-Recette "soffice.com --version : « $lu » (code $($sondeVersion.ExitCode))"',
+      'if (-not $lu) { throw "SOFFICE_VERSION_UNREAD : sortie vide de soffice.com --version (code $($sondeVersion.ExitCode))" }',
+      'if ($lu -notmatch "^LibreOffice $([regex]::Escape($Version))(\\s|$)") { throw "SOFFICE_VERSION_MISMATCH : « $lu », attendu LibreOffice $Version" }',
+    ];
+    const debut = lignes.indexOf(controle[0]!);
+    expect(debut, 'contrôle de version introuvable').toBeGreaterThan(0);
+    expect(lignes.slice(debut, debut + controle.length)).toEqual(controle);
+    expect(lignes.findIndex((l) => l.includes('$programme | Out-File -FilePath $env:GITHUB_PATH'))).toBeGreaterThan(debut + controle.length - 1);
+    expect(lignes.filter((l) => /\$lu\b/.test(l) && !l.trimStart().startsWith('#'))).toHaveLength(controle.length);
+    expect(ps).not.toMatch(/\$lu\s+-and\b|-and\s+\$lu\b|-not\s+\$lu\s+-and\b/);
   });
   it('certificat du signataire : émetteur et empreinte écrits au journal ; empreinte exigée quand elle est épinglée (-EmpreinteCertificat)', () => {
     expect(ps).toMatch(/\[ValidatePattern\('\^\(\[0-9a-fA-F\]\{40\}\)\?\$'\)\]\[string\]\$EmpreinteCertificat = ''/);

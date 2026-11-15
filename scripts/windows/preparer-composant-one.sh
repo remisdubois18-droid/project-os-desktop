@@ -5,9 +5,10 @@
 #
 # Outils du dépôt utilisés tels quels (lecture seule) :
 #   1. chaîne Rust 1.90.0 officielle de Linux x64 (rustc, cargo, rust-std), SANS rustup : node
-#      scripts/windows/installer-chaine-rust.mjs, archives contrôlées (taille et SHA-256 relevés dans le manifeste du
-#      canal, lui-même épinglé par channelSha256 de scripts/one/wasm-toolchain.json) avant toute extraction ou exécution ;
-#      versions exactes de rustc et cargo contrôlées ensuite ;
+#      scripts/windows/installer-chaine-rust.mjs, archives contrôlées par taille et SHA-256 avant toute extraction ou
+#      exécution, contre scripts/windows/chaine-rust-linux-x64.json : SHA-256 relevés dans le manifeste du canal (lui-même
+#      épinglé par channelSha256 de scripts/one/wasm-toolchain.json) ; tailles écrites dans ce seul fichier (le manifeste
+#      du canal n'en donne pas) ; versions exactes de rustc et cargo contrôlées ensuite ;
 #   2. node scripts/one/prepare-wasm.mjs --rustc <rustc> : composant rust-std de wasm32-unknown-unknown, épinglé par taille
 #      et SHA-256 (scripts/one/wasm-toolchain.json), seul accès au réseau de la voie WebAssembly ;
 #   3. node scripts/one/build.mjs --target wasm --cargo <cargo> --rustc <rustc> : construction hors ligne, sonde réelle ;

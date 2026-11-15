@@ -12,16 +12,54 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
+import { CONVERTER_ENV, convertFile, locateConverter } from '../../src/backend/modules/documents/converter';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot } from './app';
 
 const repo = resolve('.');
 
+/**
+ * LibreOffice du poste (`soffice` du PATH : soffice.com puis soffice.exe sous Windows). Exigé par la seconde passe de la
+ * recette Windows (PROJECT_OS_REQUIRE_LIBREOFFICE=1, `scripts/windows/parcours-libreoffice.mjs`) : absent, le parcours
+ * échoue au lieu de s'ignorer (`tests/helpers/exigence-composants.mts`).
+ */
 function hasSoffice(): boolean {
+  let present = true;
   try {
-    execFileSync('soffice', ['--version'], { stdio: 'ignore' });
-    return true;
+    // 2 min : même borne que le contrôle de version de l'installation (premier lancement sous Windows, profil créé).
+    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 120_000 });
   } catch {
-    return false;
+    present = false;
+  }
+  return annoterLibreOffice(exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH'));
+}
+
+/**
+ * LibreOffice trouvé pendant un parcours : annotation « libreoffice » relue par la seconde passe (`controlerRapport` de
+ * `scripts/windows/parcours-libreoffice-plan.mjs` : un parcours à branche joué sans elle est refusé, la branche « sans
+ * LibreOffice » ne passant plus pour une preuve). Appelée pendant un parcours seulement (test.info()).
+ */
+function annoterLibreOffice(present: boolean): boolean {
+  if (present) test.info().annotations.push({ type: 'libreoffice', description: 'LibreOffice trouvé par hasSoffice()' });
+  return present;
+}
+
+/**
+ * PDF d'essai produit COMME LE PRODUIT le fait (D-228) : LibreOffice retenu par sa recherche (`locateConverter`, sans
+ * `PROJECT_OS_CONVERTER` : `soffice.exe` puis `soffice.com` de chaque dossier du PATH sous Windows, puis Program Files),
+ * conversion par `convertFile` (copie isolée, profil jetable désigné par `pathToFileURL(…).href`, délai borné, lancement
+ * sans interpréteur de commandes). Avant : `soffice` du PATH (soffice.com sous Windows) et `file://${profil}`, adresse mal
+ * formée sous Windows (`file://C:\…`).
+ */
+async function pdfParLeProduit(source: string): Promise<Buffer> {
+  const saved = process.env[CONVERTER_ENV];
+  delete process.env[CONVERTER_ENV];
+  try {
+    const exe = locateConverter().path;
+    if (!exe) throw new Error('LibreOffice introuvable par la recherche du produit (PATH, chemins usuels) alors que « soffice --version » répond.');
+    return await convertFile(exe, source, 'pdf', 'PDF d’essai de la diapositive');
+  } finally {
+    if (saved !== undefined) process.env[CONVERTER_ENV] = saved;
   }
 }
 
@@ -29,16 +67,18 @@ test('pdf.js rend une page de diapositive en JPEG sous la politique de contenu a
   test.skip(!hasSoffice(), 'LibreOffice (soffice) absent : pas de PDF d’essai produit par le convertisseur facultatif.');
   const s = sandbox();
 
-  // 1. PDF d'essai produit par LibreOffice.
-  const profile = join(s.root, 'lo-profile');
-  execFileSync('soffice', [`-env:UserInstallation=file://${profile}`, '--headless', '--convert-to', 'pdf', '--outdir', s.root, join(repo, 'tests/fixtures/formats/presentation/note.pptx')], { stdio: 'ignore', timeout: 120_000 });
-  const pdf = readFileSync(join(s.root, 'note.pdf'));
+  // 1. PDF d'essai produit par LibreOffice, comme le produit le lance.
+  const pdf = await pdfParLeProduit(join(repo, 'tests/fixtures/formats/presentation/note.pptx'));
+  expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  writeFileSync(join(s.root, 'note.pdf'), pdf);
 
   // 2. Page d'essai : politique de contenu de production copiée de index.html, entrée minimale, construite par Vite.
   const src = join(s.root, 'essai-src');
   const out = join(s.root, 'essai-out');
   mkdirSync(src, { recursive: true });
-  symlinkSync(join(repo, 'node_modules'), join(src, 'node_modules'), 'dir');
+  // Jonction sous Windows (aucun droit requis, contrairement à un lien symbolique « dir » : EPERM sous un compte standard
+  // sans mode développeur) ; le type est ignoré ailleurs (lien symbolique, comme avant).
+  symlinkSync(join(repo, 'node_modules'), join(src, 'node_modules'), 'junction');
   const csp = /content="(default-src[^"]*)"/.exec(readFileSync(join(repo, 'src/renderer/index.html'), 'utf8'))?.[1];
   if (!csp?.includes(' ws://localhost:5173')) throw new Error('Politique de contenu introuvable dans index.html.');
   const prodCsp = csp.replace(' ws://localhost:5173', '');

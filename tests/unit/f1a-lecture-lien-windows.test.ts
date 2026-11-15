@@ -4,6 +4,8 @@
  * correctif, l'ouverture suivait le lien et le fichier visé était lu comme s'il était là (recette Windows unique :
  * `f1a-verification-hostile` « fichier inexistant, dossier, lien symbolique » échouait). Ce cas est joué ici sous Linux par
  * l'injection `noFollow: 0` des deux lecteurs, sans toucher à `node:fs`. Fichiers écrits à la main : aucune base, aucun espace.
+ * Sous Windows sans le droit de créer un lien (EPERM : ni mode développeur, ni administrateur), les essais qui en posent un
+ * sont sautés et le disent (même sonde que `f2-liste-lien-windows.test.ts`).
  */
 import { createHash } from 'node:crypto';
 import { constants, existsSync, lstatSync, lutimesSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
@@ -48,49 +50,103 @@ function projectFileOfSize(size: number): Buffer {
   throw new Error(`Aucun fichier bien formé de ${size} octets.`);
 }
 
+/** Sonde : sous Windows, créer un lien symbolique demande un droit (mode développeur ou administrateur) ; sans lui, EPERM. */
+const linkRefusal = ((): string | null => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-lien-sonde-'));
+  try {
+    writeFileSync(join(dir, 'cible'), '');
+    symlinkSync(join(dir, 'cible'), join(dir, 'lien'));
+    return null;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'EPERM' || code === 'EACCES') return code;
+    throw e;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+const canLink = linkRefusal === null;
+
 let root = '';
 let good = '';
 let link = '';
 const refusal = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => e);
-const both = (path: string, internals: ReadInternals) => [readProjectFileHeader(path, undefined, internals), readProjectFile(path, mine, undefined, internals)];
+/**
+ * Refus des deux lecteurs (en-tête seul, lecture entière) sur le même chemin, attendus ENSEMBLE. Chaque promesse reçoit son
+ * traitement de rejet dès sa création (`map(refusal)` dans `Promise.all`) : avant D-228, `both` rendait les deux promesses
+ * nues et la boucle n'attendait que la première ; la seconde, rejetée pendant ce temps (fichier absent, dossier : refus en
+ * quelques microsecondes), était un rejet non traité que Vitest comptait comme erreur (code 1, 1 fois sur 6 constatée avec
+ * f2-liste-lien-windows sous charge).
+ */
+const refusalsOfBoth = (path: string, internals: ReadInternals) => Promise.all([readProjectFileHeader(path, undefined, internals), readProjectFile(path, mine, undefined, internals)].map(refusal));
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'pos-lien-'));
   good = join(root, 'bon.posprojet');
   writeFileSync(good, projectFile('{"x":1}'));
   link = join(root, 'lien.posprojet');
-  symlinkSync(good, link);
+  if (canLink) symlinkSync(good, link);
   mkdirSync(join(root, 'dossier.posprojet'));
 });
 afterAll(() => {
   if (root) rmSync(root, { recursive: true, force: true });
 });
 
-describe('F1A — un lien n’est jamais suivi, même sans O_NOFOLLOW', () => {
+describe('F1A — sans lien : le fichier visé est lu, un fichier absent ou un dossier est refusé, sans O_NOFOLLOW', () => {
   it('le fichier visé, lu directement sans O_NOFOLLOW, est accepté : le refus qui suit vient du lien', async () => {
     expect((await readProjectFileHeader(good, undefined, WINDOWS)).header.project.name).toBe('Déménagement');
     expect((await readProjectFile(good, mine, undefined, WINDOWS)).bodyValue).toEqual({ x: 1 });
   });
 
+  it('sans O_NOFOLLOW : fichier absent et dossier gardent le même refus', async () => {
+    for (const path of [join(root, 'absent.posprojet'), join(root, 'dossier.posprojet')]) {
+      for (const e of await refusalsOfBoth(path, WINDOWS)) expect(e).toMatchObject(REFUS);
+    }
+  });
+
+  it('sans O_NOFOLLOW : un fichier sain réécrit entre le relevé et l’ouverture est lu au second relevé (pas de faux refus)', async () => {
+    const path = join(root, 'reecrit.posprojet');
+    writeFileSync(path, projectFile('{"x":1}'));
+    let calls = 0;
+    const rewrite = () => {
+      calls++;
+      if (calls === 1) writeFileSync(path, projectFile('{"x":333}'));
+    };
+    expect((await readProjectFile(path, mine, undefined, { ...WINDOWS, beforeOpen: rewrite })).bodyValue).toEqual({ x: 333 });
+    expect(calls).toBe(2);
+  });
+
+  // Linux et macOS par conception : « le drapeau de la plate-forme » est O_NOFOLLOW. Sous Windows il n'existe pas (read.ts :
+  // `constants.O_NOFOLLOW ?? 0`), le produit recoupe alors le relevé par chemin : ce cas y est couvert par l'essai « sans
+  // O_NOFOLLOW : un fichier sain réécrit … est lu au second relevé » ci-dessus (revue D-228, portabilite-W1 ; même garde que
+  // `f2-liste-lien-windows.test.ts` itWithNoFollow).
+  it.skipIf(constants.O_NOFOLLOW === undefined)('avec le drapeau de la plate-forme, là où O_NOFOLLOW existe (Linux, macOS) : aucun recoupement par chemin, un fichier réécrit dans l’intervalle est lu dès la première ouverture', async () => {
+    const path = join(root, 'reecrit-drapeau.posprojet');
+    writeFileSync(path, projectFile('{"x":1}'));
+    let calls = 0;
+    const rewrite = () => {
+      calls++;
+      writeFileSync(path, projectFile('{"x":4444}'));
+    };
+    expect((await readProjectFile(path, mine, undefined, { beforeOpen: rewrite })).bodyValue).toEqual({ x: 4444 });
+    expect(calls).toBe(1);
+  });
+});
+
+describe.skipIf(!canLink)('F1A — un lien n’est jamais suivi, même sans O_NOFOLLOW (hors la limite connue, bloc suivant)', () => {
   it('sans O_NOFOLLOW (cas de Windows) : un lien vers ce fichier valide est refusé, en-tête seul comme lecture entière', async () => {
-    for (const read of both(link, WINDOWS)) expect(await refusal(read)).toMatchObject(REFUS);
+    for (const e of await refusalsOfBoth(link, WINDOWS)) expect(e).toMatchObject(REFUS);
   });
 
   it('avec le drapeau de la plate-forme : le même refus, mot pour mot', async () => {
-    const [header, whole] = await Promise.all(both(link, {}).map(refusal));
-    const [headerW, wholeW] = await Promise.all(both(link, WINDOWS).map(refusal));
+    const [header, whole] = await refusalsOfBoth(link, {});
+    const [headerW, wholeW] = await refusalsOfBoth(link, WINDOWS);
     expect(header).toMatchObject(REFUS);
     expect(whole).toMatchObject(REFUS);
     for (const [a, b] of [[header, headerW], [whole, wholeW]] as const) {
       expect((b as Error).message).toBe((a as Error).message);
       expect((b as { code: string }).code).toBe((a as { code: string }).code);
       expect((b as { details: unknown }).details).toEqual((a as { details: unknown }).details);
-    }
-  });
-
-  it('sans O_NOFOLLOW : fichier absent et dossier gardent le même refus', async () => {
-    for (const path of [join(root, 'absent.posprojet'), join(root, 'dossier.posprojet')]) {
-      for (const read of both(path, WINDOWS)) expect(await refusal(read)).toMatchObject(REFUS);
     }
   });
 
@@ -107,7 +163,7 @@ describe('F1A — un lien n’est jamais suivi, même sans O_NOFOLLOW', () => {
     // le fichier visé, lu directement, serait accepté.
     expect([lstatSync(mimic).isSymbolicLink(), lstatSync(mimic).size, lstatSync(mimic).mtimeMs]).toEqual([true, statSync(target).size, statSync(target).mtimeMs]);
     expect((await readProjectFile(target, mine, undefined, WINDOWS)).bodyValue).toMatchObject({ x: expect.any(String) });
-    for (const read of both(mimic, WINDOWS)) expect(await refusal(read)).toMatchObject(REFUS);
+    for (const e of await refusalsOfBoth(mimic, WINDOWS)) expect(e).toMatchObject(REFUS);
   });
 
   it('un lien posé entre le relevé et l’ouverture est refusé : recoupement du descripteur sans O_NOFOLLOW, refus à l’ouverture avec', async () => {
@@ -129,36 +185,12 @@ describe('F1A — un lien n’est jamais suivi, même sans O_NOFOLLOW', () => {
     }
   });
 
-  /** Échange, entre le relevé et l'ouverture, vers un lien dont la cible a la même taille et la même date que le fichier relevé. */
-  const swapToTwin = (name: string): { path: string; swap: () => void } => {
-    const t = new Date('2026-10-02T08:00:00.000Z');
-    const path = join(root, name);
-    const twin = join(root, `jumeau-${name}`);
-    writeFileSync(path, projectFile('{"x":1}'));
-    writeFileSync(twin, projectFile('{"x":2}'));
-    utimesSync(path, t, t);
-    utimesSync(twin, t, t);
-    return {
-      path,
-      swap: () => {
-        rmSync(path);
-        symlinkSync(twin, path);
-      },
-    };
-  };
-
   // Même convention que `tests/unit/bounded-file.test.ts:23` : le drapeau n'existe pas sous Windows.
   it.skipIf(constants.O_NOFOLLOW === undefined)('là où O_NOFOLLOW existe, il est gardé : un échange vers une cible de même taille et même date est refusé à l’ouverture', async () => {
     const header = swapToTwin('jumeau-entete.posprojet');
     expect(await refusal(readProjectFileHeader(header.path, undefined, { beforeOpen: header.swap }))).toMatchObject(REFUS);
     const whole = swapToTwin('jumeau-entier.posprojet');
     expect(await refusal(readProjectFile(whole.path, mine, undefined, { beforeOpen: whole.swap }))).toMatchObject(REFUS);
-  });
-
-  it('limite connue sans O_NOFOLLOW (Windows) : un échange dans l’intervalle vers une cible de même taille et même date n’est pas vu', async () => {
-    // Risque résiduel écrit dans `read.ts` (`openSource`, proposé à ratifier) : le recoupement n'utilise pas le numéro de nœud.
-    const { path, swap } = swapToTwin('jumeau-windows.posprojet');
-    expect((await readProjectFile(path, mine, undefined, { ...WINDOWS, beforeOpen: swap })).bodyValue).toEqual({ x: 2 });
   });
 
   /**
@@ -190,30 +222,6 @@ describe('F1A — un lien n’est jamais suivi, même sans O_NOFOLLOW', () => {
     expect(await refusal(readProjectFileHeader(path, undefined, { ...WINDOWS, beforeOpen: swap }))).toMatchObject(REFUS);
   });
 
-  it('sans O_NOFOLLOW : un fichier sain réécrit entre le relevé et l’ouverture est lu au second relevé (pas de faux refus)', async () => {
-    const path = join(root, 'reecrit.posprojet');
-    writeFileSync(path, projectFile('{"x":1}'));
-    let calls = 0;
-    const rewrite = () => {
-      calls++;
-      if (calls === 1) writeFileSync(path, projectFile('{"x":333}'));
-    };
-    expect((await readProjectFile(path, mine, undefined, { ...WINDOWS, beforeOpen: rewrite })).bodyValue).toEqual({ x: 333 });
-    expect(calls).toBe(2);
-  });
-
-  it('avec le drapeau de la plate-forme : aucun recoupement par chemin, un fichier réécrit dans l’intervalle est lu dès la première ouverture', async () => {
-    const path = join(root, 'reecrit-drapeau.posprojet');
-    writeFileSync(path, projectFile('{"x":1}'));
-    let calls = 0;
-    const rewrite = () => {
-      calls++;
-      writeFileSync(path, projectFile('{"x":4444}'));
-    };
-    expect((await readProjectFile(path, mine, undefined, { beforeOpen: rewrite })).bodyValue).toEqual({ x: 4444 });
-    expect(calls).toBe(1);
-  });
-
   it.skipIf(!existsSync('/proc/self/fd'))('aucun descripteur ne reste ouvert après un refus du recoupement ou du type', async () => {
     const open = () => readdirSync('/proc/self/fd').length;
     const before = open();
@@ -228,5 +236,38 @@ describe('F1A — un lien n’est jamais suivi, même sans O_NOFOLLOW', () => {
       expect(await refusal(readProjectFileHeader(viaLien, undefined, { ...WINDOWS, beforeOpen: toDir }))).toMatchObject(REFUS);
     }
     expect(open()).toBeLessThanOrEqual(before + 2);
+  });
+});
+
+/** Échange, entre le relevé et l'ouverture, vers un lien dont la cible a la même taille et la même date que le fichier relevé. */
+function swapToTwin(name: string): { path: string; swap: () => void } {
+  const t = new Date('2026-10-02T08:00:00.000Z');
+  const path = join(root, name);
+  const twin = join(root, `jumeau-${name}`);
+  writeFileSync(path, projectFile('{"x":1}'));
+  writeFileSync(twin, projectFile('{"x":2}'));
+  utimesSync(path, t, t);
+  utimesSync(twin, t, t);
+  return {
+    path,
+    swap: () => {
+      rmSync(path);
+      symlinkSync(twin, path);
+    },
+  };
+}
+
+describe.skipIf(!canLink)('F1A — limite connue sans O_NOFOLLOW (risque résiduel ratifié, D-227 point 1) : le jumeau passe', () => {
+  it('limite connue sans O_NOFOLLOW (Windows) : un échange dans l’intervalle vers une cible de même taille et même date n’est pas vu', async () => {
+    // Risque résiduel ratifié par le propriétaire (D-227 point 1), écrit dans `read.ts` (`openSource`) : le recoupement
+    // n'utilise pas le numéro de nœud.
+    const { path, swap } = swapToTwin('jumeau-windows.posprojet');
+    expect((await readProjectFile(path, mine, undefined, { ...WINDOWS, beforeOpen: swap })).bodyValue).toEqual({ x: 2 });
+  });
+});
+
+describe('F1A — essais sautés sur ce poste, dits', () => {
+  it.skipIf(canLink)(`NOTE : les essais qui posent un lien sont sautés ici, ce poste refuse d’en créer (${linkRefusal ?? 'sans objet'} : droit absent sous Windows)`, () => {
+    expect(canLink).toBe(false);
   });
 });
