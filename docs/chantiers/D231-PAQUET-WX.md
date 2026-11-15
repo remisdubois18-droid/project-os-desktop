@@ -14,8 +14,12 @@
   - comportement d'avant rendu : dossier de `out` créé s'il manque (comme `writeFileAtomic`) ; erreurs décrites exactement ;
   - retrait impossible du dossier privé : trace selon la convention (`console.warn`, préfixe `[documents:nettoyage]`, « supprimez-le », le dossier contient une copie du modèle) ; dossier temporaire du système inutilisable : message clair ;
   - essais : codes portables (`ENOTDIR` ou `ENOENT` sous Windows), lien posé à l'instant de l'ouverture (espion), échec de l'écriture finale dans la branche « métadonnées retirées », trace du retrait impossible.
+- **Relance 3 (moment B, 2026-11-15, après la troisième revue adverse)**, dans `anonymizedCopy` et ses aides locales :
+  - Windows : une jonction vers un chemin de volume (`\??\Volume{…}\…`), que `lstat` de Node suit, passait le relevé et le recoupement (hypothèse forte, source libuv) : après l'ouverture, contrôle de place de `out` (même appareil que son dossier ; chemin réel égal à celui du dossier suivi du nom, par `samePlace` ; chemin réel illisible : pas de refus) ; écart : refus `CONFLICT`, limite écrite (fichier vide possible à la cible, jamais retiré) ; objet de réglages exporté pour l'éprouver sous Linux ; essai Windows réel (point de montage et jonction), sauté ailleurs ;
+  - identités comparées en `bigint` ; fermeture du descripteur éprouvée ; double de l'essai armé sur le chemin quel que soit le drapeau ;
+  - textes : trace du retrait impossible juste sur un échec, dossier temporaire du système plein nommé, comportement d'avant décrit exactement.
 
 ## Fichiers attribués
 
-- `src/backend/modules/documents/package.ts` (seulement `anonymizedCopy` et son écriture de `out`)
+- `src/backend/modules/documents/package.ts` (seulement `anonymizedCopy`, son écriture de `out` et ses aides locales `createExclusive`, `writeFailure`, `writtenBytes` ; relance 3 : un objet de réglages exporté pour le contrôle de place)
 - `tests/unit/d231-paquet-wx.test.ts`
