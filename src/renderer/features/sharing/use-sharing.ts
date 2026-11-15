@@ -46,13 +46,24 @@ export function focusId(id: string | null): void {
   const generation = ++focusGeneration;
   const started = Date.now();
   const guard = (el: HTMLElement): void => {
-    for (const delay of [0, 50, 150, 300, 600]) {
+    // Éléments focalisés après `el` (D-229) : s'il en reste un dans le document, la personne l'a choisi ou une fenêtre qui se
+    // ferme va le lui rendre (le focus passe un instant par le corps) ; il n'est jamais volé. Un déclencheur déjà retiré ne compte pas.
+    const later: HTMLElement[] = [];
+    const onFocusIn = (e: FocusEvent): void => {
+      const t = e.target as HTMLElement | null;
+      if (t && t !== el && t !== document.body) later.push(t);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    const delays = [0, 50, 150, 300, 600];
+    delays.forEach((delay, i) => {
       setTimeout(() => {
+        if (i === delays.length - 1) document.removeEventListener('focusin', onFocusIn);
         if (generation !== focusGeneration) return;
+        if (later.some((x) => x.isConnected)) return;
         const now = document.activeElement;
         if ((now === null || now === document.body) && el.isConnected) el.focus();
       }, delay);
-    }
+    });
   };
   const go = (): void => {
     if (generation !== focusGeneration) return;
