@@ -132,6 +132,9 @@ describe('forme sourcePath : dépôt au magasin, ligne FileRef, opération capt�
     expect(inner.params).toEqual({ meetingId: meeting.id, fileRef: { sha256: sha, size: 16, fileName: 'annexe.txt' }, projectId: alpha.id });
     // Jamais de chemin local ni d'octets dans l'opération captée.
     expect(JSON.stringify(inner.params)).not.toContain(env.root.split('\\')[0]!);
+    // Windows : `split('\\')[0]` n'y laisse que « C: » ; le chemin entier, brut et tel qu'il paraît en JSON (antislash doublés), est vérifié aussi.
+    expect(JSON.stringify(inner.params)).not.toContain(env.root);
+    expect(JSON.stringify(inner.params)).not.toContain(JSON.stringify(env.root).slice(1, -1));
     expect(JSON.stringify(inner.params)).not.toContain('PIECE-JOINTE-L47');
     expect(inner.createdIds).toEqual([att.id]);
 

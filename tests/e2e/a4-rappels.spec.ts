@@ -14,6 +14,13 @@ import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
 
+// D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
+// le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
+const SANS_DOUBLE_NOTIFICATION = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
+/** Dossier des réglages du poste : `userData` de l'essai sur les sources ; en empaqueté, `PROJECT_OS_USER_DATA` est ignoré et c'est le profil simulé (CH-88). */
+const dossierReglages = (s: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(s.profile, 'AppData', 'Roaming', 'Project OS') : s.userData);
+const MOTIF_SANS_DOUBLE = 'PROJECT_OS_FAKE_NOTIFICATION ignorée par l’application installée : aucun fichier de notifications à lire';
+
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
     async ({ method, params }) => {
@@ -75,10 +82,11 @@ async function launchWithFake(s: Sandbox, file: string, suffix = '') {
 }
 
 const lines = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { title: string; body: string }) : []);
-const settingsOf = (s: Sandbox) => JSON.parse(readFileSync(join(s.userData, 'settings.json'), 'utf8')) as { desktopReminders?: boolean; reminderFrequency?: string; reminderDays?: Record<string, string>; profile?: unknown };
+const settingsOf = (s: Sandbox) => JSON.parse(readFileSync(join(dossierReglages(s), 'settings.json'), 'utf8')) as { desktopReminders?: boolean; reminderFrequency?: string; reminderDays?: Record<string, string>; profile?: unknown };
 const waitReady = (page: Page) => expect(page.getByTestId('reminders-button')).toBeVisible({ timeout: 20_000 });
 
 test('notification au lancement (nombres seulement), centre « Rappels », une ligne ouvre la fiche', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   const s = sandbox();
   await prepare(s);
   const file = join(s.root, 'notifications.jsonl');
@@ -124,6 +132,7 @@ test('notification au lancement (nombres seulement), centre « Rappels », une l
 });
 
 test('interrupteur et fréquence réglés à l’écran, écrits par l’application dans settings.json', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   const s = sandbox();
   await prepare(s);
   const file = join(s.root, 'notifications.jsonl');
@@ -169,7 +178,7 @@ test('interrupteur et fréquence réglés à l’écran, écrits par l’applica
   const days = saved.reminderDays ?? {};
   expect(Object.keys(days)).toHaveLength(1);
   const workspace = Object.keys(days)[0]!;
-  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...saved, reminderDays: { [workspace]: addDays(isoToday(), -1) } }));
+  writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...saved, reminderDays: { [workspace]: addDays(isoToday(), -1) } }));
   ({ app, page } = await launchWithFake(s, file));
   await expect.poll(() => lines(file), { timeout: 20_000 }).toHaveLength(2);
   expect(lines(file)[1]!.body).toBe('1 élément en retard, 1 échéance proche');
@@ -197,6 +206,7 @@ test('minuit application ouverte : le centre se recalcule', async () => {
 });
 
 test('corbeille × rappels, jalon et réunion par l’API, système sans notification', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   const s = sandbox();
   await prepare(s);
   const file = join(s.root, 'notifications.jsonl');
@@ -237,7 +247,7 @@ test('corbeille × rappels, jalon et réunion par l’API, système sans notific
   await app.close();
   // Le prochain rappel ne compte plus l'action supprimée (le jour n'étant pas inscrit, la notification est refaite).
   const saved = settingsOf(s);
-  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...saved, reminderDays: {} }));
+  writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...saved, reminderDays: {} }));
   const file2 = join(s.root, 'notifications2.jsonl');
   ({ app, page } = await launchWithFake(s, file2));
   await expect.poll(() => lines(file2), { timeout: 20_000 }).toHaveLength(1);
@@ -251,7 +261,7 @@ test('corbeille × rappels, jalon et réunion par l’API, système sans notific
   // Système sans notification : message déjà exigé par `rappels.spec.ts`, conservé.
   mkdirSync(s.root, { recursive: true });
   const file3 = join(s.root, 'notifications3.jsonl');
-  writeFileSync(join(s.userData, 'settings.json'), JSON.stringify({ ...settingsOf(s), reminderDays: {} }));
+  writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...settingsOf(s), reminderDays: {} }));
   ({ app, page } = await launchWithFake(s, file3, ':unsupported'));
   await expect(page.getByText(/rappels de bureau ne sont pas pris en charge/)).toBeVisible({ timeout: 20_000 });
   expect(lines(file3)).toEqual([]);
