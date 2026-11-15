@@ -31,6 +31,7 @@ import { writeNewFile } from './write';
 import { openRelayOf } from './relay';
 import { newId } from '../../../core/domain/ids';
 import { relayFileName } from '../../../core/domain/project-relay';
+import { samePlace } from '../../util/place';
 
 export const reservedPathOf = (folder: string): string => join(folder, PROJECT_FILES_DIR);
 
@@ -120,9 +121,7 @@ async function atItsPlace(folder: string, path: string, io: ReservedIo): Promise
   } catch {
     return true;
   }
-  if (actual === expected) return true;
-  const platform = io.platform ?? process.platform;
-  return (platform === 'win32' || platform === 'darwin') && actual.toLowerCase() === expected.toLowerCase();
+  return samePlace(actual, expected, io.platform ?? process.platform);
 }
 
 /** Relève l'état du dossier partagé et du dossier réservé sans rien écrire (ni témoin, ni dossier). */

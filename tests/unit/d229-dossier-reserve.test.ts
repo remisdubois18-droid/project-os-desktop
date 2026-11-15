@@ -405,6 +405,13 @@ describe('dossier réservé hors de sa place (jonction suivie par Node, revue de
     expect((await inspectReserved(app.requireSession().db, { ...io(), placeOf, platform: 'darwin' })).kind).toBe('ready');
     expect((await inspectReserved(app.requireSession().db, { ...io(), placeOf, platform: 'linux' })).kind).toBe('unreachable');
   });
+  it('macOS : chemin réel rendu par le disque en forme décomposée (NFD, volume HFS+) : prêt sous macOS, injoignable ailleurs (D-231)', async () => {
+    const disk = '/Volumes/\u00c9quipe-Donn\u00e9es';
+    const placeOf = async (p: string) => (p === reserved ? (disk + (await fsp.realpath(p))).normalize('NFD') : disk + (await fsp.realpath(p)));
+    expect((await inspectReserved(app.requireSession().db, { ...io(), placeOf, platform: 'darwin' })).kind).toBe('ready');
+    expect((await inspectReserved(app.requireSession().db, { ...io(), placeOf, platform: 'linux' })).kind).toBe('unreachable');
+    expect((await inspectReserved(app.requireSession().db, { ...io(), placeOf, platform: 'win32' })).kind).toBe('unreachable');
+  });
   it('chemin réel impossible à relever : pas de refus (jamais un faux « injoignable »)', async () => {
     const placeOf = () => Promise.reject(Object.assign(new Error('EIO: i/o error, realpath'), { code: 'EIO' }));
     expect((await inspectReserved(app.requireSession().db, { ...io(), placeOf })).kind).toBe('ready');
