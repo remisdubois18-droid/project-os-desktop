@@ -11,12 +11,12 @@
  * lien symbolique ou une jonction est relevé comme lien par Node). Sous Windows sans le droit de créer un lien (EPERM),
  * les essais qui en posent un s'ignorent et le disent.
  */
-import { chmodSync, constants, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, constants, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
-import { makeWritable, TEMP_SUFFIX, writeFileAtomic } from '../../src/backend/util/files';
+import { makeWritable, removeTreeSync, TEMP_SUFFIX, writeFileAtomic } from '../../src/backend/util/files';
 
 const REAL_FLAG = (constants.O_NOFOLLOW as number | undefined) ?? 0;
 const PLATFORMS: [string, number][] = [
@@ -41,7 +41,7 @@ const linkRefusal = ((): string | null => {
     if (code === 'EPERM' || code === 'EACCES') return code;
     throw e;
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeTreeSync(dir);
   }
 })();
 const IGNORE = linkRefusal ? ` — ignoré : ce poste refuse de créer un lien symbolique (${linkRefusal})` : '';
@@ -71,7 +71,7 @@ beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'pos-d229-inscriptible-'));
 });
 afterAll(() => {
-  if (root) rmSync(root, { recursive: true, force: true });
+  if (root) removeTreeSync(root);
 });
 afterEach(() => {
   NO_FOLLOW_OPEN.flag = REAL_FLAG;
