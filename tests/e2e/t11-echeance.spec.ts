@@ -7,7 +7,7 @@
  * Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 
 interface Item {
@@ -149,6 +149,7 @@ test('pause du projet : cocher « Terminé » n’avance rien, la case se coche 
   expect((await api<{ runs: unknown[] }>(page, 'automation.list', { projectId })).runs).toEqual([]);
   // Compte à lecture limitée : ni la section ni les répétitions (appel à la main refusé en entier).
   await api(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture d’une carte',

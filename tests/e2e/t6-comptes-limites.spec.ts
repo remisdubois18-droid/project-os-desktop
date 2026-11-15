@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 async function raw(page: Page, method: string, params: unknown): Promise<{ ok: boolean; data?: unknown; error?: { code: string; message: string } }> {
@@ -55,6 +55,7 @@ test('lecture limitée : repli sans colonne ni entrée ; board.sortColumn refus�
   test.setTimeout(300_000);
   const { app, page, projectId, columnId, items } = await setup('Lecture limitée');
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture d’une carte',
@@ -102,6 +103,7 @@ test('écriture limitée à un objet : une carte non écrivable dans la liste fa
   test.setTimeout(300_000);
   const { app, page, projectId, columnId, items } = await setup('Écriture limitée');
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Écrit une carte',

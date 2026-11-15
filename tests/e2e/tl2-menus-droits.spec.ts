@@ -7,7 +7,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { api, boardMenuButton, column, columnMenuButton, headers, refsIn } from './helpers/tl2-menus';
 import { applyHostedDisplay } from './helpers/kanban';
 
@@ -32,6 +32,7 @@ test('comptes limités : entrées de menu absentes sans le droit, gestes complet
   for (const t of ['Une', 'Deux']) cards.push(await api<{ id: string }>(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: t }));
   await api(page, 'comment.add', { itemId: cards[0]!.id, text: 'Mot lisible' });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const accounts: Record<string, string> = {};
   const roles: Record<string, unknown[]> = {
     Lise: [read('projects'), read('items')],

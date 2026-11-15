@@ -8,7 +8,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sandbox, shot } from './app';
+import { sandbox, sansCodeSurCePoste, shot } from './app';
 import { api, colId, setupFree } from './helpers/t6-colonnes';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
@@ -182,6 +182,7 @@ test('compte à lecture limitée du tableau (le tableau lui est refusé) : l’�
   const { app, page, projectId } = await setupFree(s, 'Lecture limitée', 3, false);
   const items = await api<{ id: string; title: string }[]>(page, 'items.list', { projectId });
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture des cartes',

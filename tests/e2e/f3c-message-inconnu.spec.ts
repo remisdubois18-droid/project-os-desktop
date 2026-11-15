@@ -16,6 +16,13 @@ const paulBox = sandbox();
 const marieBox = sandbox();
 const share = join(paulBox.root, 'partage');
 const reserved = join(share, 'projets-partages');
+/**
+ * Poste de Marie sans trousseau du système (D-226) : son coffre applicatif est verrouillé à chaque relance, précondition de
+ * l'« échec sûr » vérifié plus bas. Sous Windows le trousseau (DPAPI) est toujours là : sans cette précondition explicite,
+ * le coffre ne serait jamais verrouillé. Aiguillage ignoré en empaqueté (CH-88) : l'assertion qui en dépend y est sautée.
+ */
+const SANS_TROUSSEAU_IGNORE = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
+const MARIE = { noKeyring: !SANS_TROUSSEAU_IGNORE };
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const NEUTRAL = 'Un fichier d’une personne non reconnue est dans le dossier partagé.';
@@ -56,7 +63,7 @@ test('un fichier d’une personne non reconnue : message neutre au lancement, Vo
   test.setTimeout(480_000);
   mkdirSync(share, { recursive: true });
   const paul = await launch(paulBox);
-  let marie = await launch(marieBox);
+  let marie = await launch(marieBox, MARIE);
   try {
     const p = paul.page;
     await createSpace(p, paulBox, 'Espace de Paul', 'Paul');
@@ -73,13 +80,15 @@ test('un fichier d’une personne non reconnue : message neutre au lancement, Vo
 
     /* Lancement : le message neutre apparaît (relance de Marie, qui ne connaît pas Paul). */
     await marie.app.close();
-    marie = await launch(marieBox);
+    marie = await launch(marieBox, MARIE);
     m = marie.page;
     await expect(m.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
     const notice = m.locator('[data-end-notice="unknown-file"]');
     /* Coffre verrouillé au lancement : ce poste ne sait pas reconnaître ses propres fichiers, donc aucune fausse alerte (échec sûr). */
-    await expect.poll(async () => (await invoke(m, 'projectfile.endNotices', {})).unknownFile).toBeUndefined();
-    await expect(notice).toHaveCount(0);
+    if (!SANS_TROUSSEAU_IGNORE) {
+      await expect.poll(async () => (await invoke(m, 'projectfile.endNotices', {})).unknownFile).toBeUndefined();
+      await expect(notice).toHaveCount(0);
+    }
     await ensureTestVault(m); // déverrouille le coffre, puis le message se lit de nouveau au lancement de l'écran
     await m.reload();
     await expect(m.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
@@ -101,7 +110,7 @@ test('un fichier d’une personne non reconnue : message neutre au lancement, Vo
 
     /* Relance : fermé = réglage du poste, il ne revient pas. */
     await marie.app.close();
-    marie = await launch(marieBox);
+    marie = await launch(marieBox, MARIE);
     m = marie.page;
     await expect(m.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
     await ensureTestVault(m);

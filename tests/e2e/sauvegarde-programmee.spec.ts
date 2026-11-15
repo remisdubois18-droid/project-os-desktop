@@ -49,7 +49,9 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
     // Le mot de passe n'est ni dans le réglage du poste ni dans le dossier choisi.
     const reglage = readFileSync(join(poste.userData, 'backup', 'programmation.json'), 'utf8');
     expect(reglage).not.toContain(PW);
-    expect(reglage).toContain(cle);
+    // Valeur décodée, jamais le texte brut : sous Windows, JSON.stringify double chaque barre oblique inverse du chemin.
+    const lu = JSON.parse(reglage) as { workspaces: Record<string, { destination: string }> };
+    expect(Object.values(lu.workspaces).map((e) => e.destination)).toContain(cle);
 
     // Passage forcé : un fichier chiffré apparaît, l'état le dit.
     await card.getByRole('button', { name: 'Sauvegarder maintenant' }).click();

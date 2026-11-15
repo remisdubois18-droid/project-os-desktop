@@ -12,7 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -272,6 +272,7 @@ test('équipe : un compte limité ouvre le centre sans refus inscrit au Journal'
   await api(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Visible de Lou', fields: { echeance: addDays(isoToday(), -2) } });
   await api(page, 'items.create', { projectId: beta.id, typeKey: 'action', title: 'Invisible pour Lou', fields: { echeance: addDays(isoToday(), -2) } });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   // Lou : voit la liste des projets, mais ne lit les éléments que d'Alpha.
   const projets = await api<{ id: string }>(page, 'access.createRole', { name: 'Voir les projets', permissions: [{ grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } }] });

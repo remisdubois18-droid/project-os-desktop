@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { isoToday, launch, sandbox, shot } from './app';
+import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -125,6 +125,7 @@ test('équipe : un compte limité à la lecture ouvre l’onglet sans refus insc
   const item = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action supprimée' });
   await api(page, 'items.delete', { id: item.id, rev: item.rev });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const lecture = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture des projets et des éléments',

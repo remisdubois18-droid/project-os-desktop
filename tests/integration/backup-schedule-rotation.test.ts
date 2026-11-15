@@ -5,8 +5,8 @@
  * issus des deux relectures hostiles du 2026-10-24 (horloge, doublons, noms hostiles, lecture seule, puis remise en place
  * sans écrasement, reprise des mises à l'écart, anomalie qui ne bloque pas, arriéré, clés en alternance).
  */
-import { execFileSync } from 'node:child_process';
-import { appendFileSync, chmodSync, constants, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, chmodSync, constants, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { peekPosencHeader } from '../../src/backend/modules/backup/crypto';
@@ -188,7 +188,20 @@ describe('liste incohérente ou forgée', () => {
     const strict = prune({ files: [files[0]!, upperOther, files[1]!], keep: 1 }, { foldCase: false });
     expect(strict.anomaly).toBeNull();
     expect(names(strict.deleted)).toEqual([files[0]!.name]);
-    expect(strict.kept).toEqual([{ directory: upper.directory, name: upper.name, reason: 'absent' }]);
+    // `foldCase: false` ne rend sensible à la casse que la logique : sur un disque qui ignore la casse (NTFS sous Windows),
+    // le nom en capitales ouvre la sauvegarde qui vient d'être écrite (autre sel : « autre fichier », sortie de la liste).
+    // Combinaison absente en production (foldCase vrai sous win32 et darwin). Sonde du disque réel ; attente stricte là
+    // où il distingue la casse (Linux).
+    const diskIgnoresCase = existsSync(join(dest, upper.name));
+    if (diskIgnoresCase) {
+      expect(strict.kept).toEqual([]);
+      expect(strict.dropped).toEqual([{ directory: upper.directory, name: upper.name, reason: 'other-file' }]);
+    } else {
+      expect(strict.kept).toEqual([{ directory: upper.directory, name: upper.name, reason: 'absent' }]);
+      expect(strict.dropped).toEqual([]);
+    }
+    // Dans les deux cas, la sauvegarde qui vient d'être écrite n'est jamais effacée.
+    expect(existsSync(join(dest, files[1]!.name))).toBe(true);
     expect(prune({ files: [files[0]!, upper, files[1]!], keep: 1 }, { foldCase: false })).toMatchObject({ deleted: [], anomaly: 'duplicate' });
   });
 
@@ -302,10 +315,27 @@ describe('identité non prouvée : jamais effacé', () => {
     expect(readdirSync(dest)).toHaveLength(2);
   });
 
-  it('un tube nommé sous le nom d’une entrée : jamais lu en attente, sorti de la liste', async () => {
+  it('un tube nommé sous le nom d’une entrée : jamais lu en attente, sorti de la liste', async (context) => {
     const { dest, files, prune } = await setup(2);
-    renameSync(join(dest, files[0]!.name), join(env.root, 'mis-de-cote'));
-    execFileSync('mkfifo', [join(dest, files[0]!.name)]);
+    const fifo = join(dest, files[0]!.name);
+    renameSync(fifo, join(env.root, 'mis-de-cote'));
+    // Windows n'a pas de tube nommé dans un dossier : le mkfifo de MSYS2 (Git pour Windows) rend 0 mais pose un raccourci
+    // « <nom>.lnk », jamais un tube sous le nom exact. Sonde du disque réel ; sous Windows seulement, essai ignoré avec son
+    // motif (conventions bounded-file.test.ts, sync-magasin-espace.test.ts) ; ailleurs, un vrai tube est exigé.
+    const made = spawnSync('mkfifo', [fifo], { encoding: 'utf8' });
+    const isFifo = (() => {
+      try {
+        return lstatSync(fifo).isFIFO();
+      } catch {
+        return false;
+      }
+    })();
+    if (!isFifo && process.platform === 'win32') {
+      context.skip(`Tube nommé POSIX impossible sur ce poste (mkfifo : statut ${made.status} ; sous Windows, MSYS2 pose un raccourci « .lnk ») : contrôle non exercé, rien n’est prouvé.`);
+      return;
+    }
+    expect(made.status, `mkfifo : ${made.error?.message ?? made.stderr}`).toBe(0);
+    expect(isFifo, 'un vrai tube nommé sous le nom exact de l’entrée').toBe(true);
     const r = prune({ keep: 1 });
     expect(r).toMatchObject({ deleted: [], dropped: [{ name: files[0]!.name, reason: 'other-file' }] });
     expect(existsSync(join(dest, files[0]!.name))).toBe(true);

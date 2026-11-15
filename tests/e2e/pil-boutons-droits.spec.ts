@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { cycleV_1_0_0 } from '../../src/core/methods/library/cycle-v-1.0.0';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -42,6 +42,7 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   await api(page, 'items.create', { projectId: travaux.id, typeKey: 'action', title: 'Commander les matériaux', fields: { responsable: 'Lou', debut: '2026-11-02', echeance: '2026-11-06', charge: 2 } });
   await api(page, 'projects.close', { id: archives.id, rev: archives.rev, kind: 'derogation', comment: 'Bilan de clôture' });
   const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const role = (name: string, fromPreset: string) => api<{ id: string }>(page, 'access.createRole', { name, fromPreset });
   const observateur = await role('Observateur', 'observateur');
   const valideur = await role('Valideur', 'valideur');

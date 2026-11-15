@@ -4,12 +4,22 @@
  * (hôtes déclarés cochés un à un) ; aucune portée ni aucun hôte par défaut ; accords affichés avec leurs hôtes ;
  * politique : plafond et avertissement sur l'IA pour le réseau. Exécution dans le Cloud : échec explicite (voir
  * `extensions-code.spec.ts`).
+ *
+ * Plateforme (REV-IA-5 a, SEC-6) : là où la règle du produit désactive les extensions à code
+ * (`codeExtensionsDisabledMessage`, `src/core/extensions/platform.ts`), le premier essai vérifie à la place de l'accord le
+ * refus affiché à l'inspection (aucune fenêtre d'accord), puis joue la politique, qui ne dépend pas de la plateforme
+ * (seule couverture de bout en bout du plafond et de l'avertissement réseau) ; le second est sauté (précondition absente :
+ * aucune version n'est installable, donc ni « déjà accordée » ni « Accords à reconduire »).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { launch, sandbox, shot } from './app';
+
+/** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
+const codeRefusal = codeExtensionsDisabledMessage(process.platform);
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -53,49 +63,61 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
   const consent = dialog.getByLabel('Accord des permissions');
   const install = dialog.getByRole('button', { name: 'Installer l’extension' });
 
-  // Propositions d'écriture : portée à choisir (un objet possible depuis P3-6 : modification ou changement d'état).
-  await consent.getByLabel(/Accorder « Proposer des écritures »/).check();
-  await expect(install).toBeDisabled();
-  const kind = consent.locator('#consent-data\\.write-kind');
-  await expect(kind.locator('option[value="object"]')).toHaveCount(1);
-  await kind.selectOption({ label: 'Un projet (fiche et objets)' });
-  await consent.locator('#consent-data\\.write-project').selectOption({ label: 'Projet de démonstration' });
-  // Fichier choisi : aucune portée.
-  await consent.getByLabel(/Accorder « Lire un fichier choisi »/).check();
-  await expect(consent).toContainText('chaque fichier est choisi par vous');
-  // Réseau : aucun hôte coché par défaut ; l'hôte local est signalé.
-  await consent.getByLabel(/Accorder « Réseau : hôtes déclarés »/).check();
-  await expect(install).toBeDisabled();
-  const hosts = consent.getByLabel('Hôtes accordés');
-  await expect(hosts).toContainText('hôte local');
-  await hosts.getByLabel(/https:\/\/api\.exemple\.org/).check();
-  // Accès au réseau local : accord distinct, jamais coché par défaut, possible seulement pour l'hôte déclaré local
-  // et coché (M2-N-1).
-  const localAccess = hosts.getByRole('checkbox', { name: 'Accorder l’accès au réseau local pour https://nas.exemple.lan' });
-  await expect(localAccess).toBeDisabled();
-  await hosts.getByRole('checkbox', { name: /^https:\/\/nas\.exemple\.lan/ }).check();
-  await expect(localAccess).not.toBeChecked();
-  await localAccess.check();
-  await expect(hosts.getByRole('checkbox', { name: /réseau local pour https:\/\/api/ })).toHaveCount(0);
-  await shot(page, 'extensions-x3-01-accord');
-  await install.click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  if (codeRefusal !== null) {
+    // Poste où la règle désactive le code : refus à l'inspection, aucune fenêtre d'accord ; la politique reste jouée.
+    test.info().annotations.push({ type: 'plateforme', description: `Accord et accords enregistrés non joués : ${codeRefusal}` });
+    const refused = dialog.getByRole('alert').filter({ hasText: 'Installation refusée : cette extension exécute du code.' });
+    await expect(refused).toHaveCount(1);
+    await expect(refused).toContainText(codeRefusal);
+    await expect(consent).toHaveCount(0);
+    await expect(install).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  } else {
+    // Propositions d'écriture : portée à choisir (un objet possible depuis P3-6 : modification ou changement d'état).
+    await consent.getByLabel(/Accorder « Proposer des écritures »/).check();
+    await expect(install).toBeDisabled();
+    const kind = consent.locator('#consent-data\\.write-kind');
+    await expect(kind.locator('option[value="object"]')).toHaveCount(1);
+    await kind.selectOption({ label: 'Un projet (fiche et objets)' });
+    await consent.locator('#consent-data\\.write-project').selectOption({ label: 'Projet de démonstration' });
+    // Fichier choisi : aucune portée.
+    await consent.getByLabel(/Accorder « Lire un fichier choisi »/).check();
+    await expect(consent).toContainText('chaque fichier est choisi par vous');
+    // Réseau : aucun hôte coché par défaut ; l'hôte local est signalé.
+    await consent.getByLabel(/Accorder « Réseau : hôtes déclarés »/).check();
+    await expect(install).toBeDisabled();
+    const hosts = consent.getByLabel('Hôtes accordés');
+    await expect(hosts).toContainText('hôte local');
+    await hosts.getByLabel(/https:\/\/api\.exemple\.org/).check();
+    // Accès au réseau local : accord distinct, jamais coché par défaut, possible seulement pour l'hôte déclaré local
+    // et coché (M2-N-1).
+    const localAccess = hosts.getByRole('checkbox', { name: 'Accorder l’accès au réseau local pour https://nas.exemple.lan' });
+    await expect(localAccess).toBeDisabled();
+    await hosts.getByRole('checkbox', { name: /^https:\/\/nas\.exemple\.lan/ }).check();
+    await expect(localAccess).not.toBeChecked();
+    await localAccess.check();
+    await expect(hosts.getByRole('checkbox', { name: /réseau local pour https:\/\/api/ })).toHaveCount(0);
+    await shot(page, 'extensions-x3-01-accord');
+    await install.click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  const detail = await api<{ grants: { permission: string; hosts: { origin: string; local: boolean }[] | null; scopeText: string }[] }>(page, 'extensions.get', { id: 'exemple.x3' });
-  // Ordre stable (M2-N-2) : accords donnés dans la même milliseconde, triés par permission.
-  expect(detail.grants.map((g) => [g.permission, g.hosts])).toEqual([
-    ['data.write', null],
-    ['files.choose', null],
-    [
-      'network.hosts',
+    const detail = await api<{ grants: { permission: string; hosts: { origin: string; local: boolean }[] | null; scopeText: string }[] }>(page, 'extensions.get', { id: 'exemple.x3' });
+    // Ordre stable (M2-N-2) : accords donnés dans la même milliseconde, triés par permission.
+    expect(detail.grants.map((g) => [g.permission, g.hosts])).toEqual([
+      ['data.write', null],
+      ['files.choose', null],
       [
-        { origin: 'https://api.exemple.org', local: false },
-        { origin: 'https://nas.exemple.lan', local: true },
+        'network.hosts',
+        [
+          { origin: 'https://api.exemple.org', local: false },
+          { origin: 'https://nas.exemple.lan', local: true },
+        ],
       ],
-    ],
-  ]);
-  const panel = page.getByRole('region', { name: 'Exécution isolée' });
-  await expect(panel).toContainText('Hôtes : https://api.exemple.org, https://nas.exemple.lan (local)');
+    ]);
+    const panel = page.getByRole('region', { name: 'Exécution isolée' });
+    await expect(panel).toContainText('Hôtes : https://api.exemple.org, https://nas.exemple.lan (local)');
+  }
 
   // Politique : avertissement réseau et plafond.
   await page.getByText('Politique de signature de l’espace').click();
@@ -108,6 +130,7 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
 });
 
 test('M2R1-N-2 : « déjà accordée » et « Reconduire » affichent « origine (local) » (M2R2-N-1, essai du relecteur)', async () => {
+  test.skip(codeRefusal !== null, `Extensions à code désactivées sur ce système (REV-IA-5 a, SEC-6) : ni « déjà accordée » ni « Accords à reconduire ». ${codeRefusal ?? ''}`);
   const s = sandbox();
   const key = publisherKey();
   const network = { hosts: [{ url: 'https://api.exemple.org' }, { url: 'https://nas.exemple.lan', local: true }] };

@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, type Sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -51,6 +51,7 @@ test('compte à lecture partielle : ni « Choisir des cartes », ni case, ni ref
   const items = await api<{ id: string; title: string }[]>(page, 'items.list', { projectId });
   const secret = items.find((i) => i.title === 'Carte A')!;
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Mes cartes',

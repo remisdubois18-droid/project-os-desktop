@@ -9,7 +9,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
@@ -354,6 +354,7 @@ test('compte à lecture limitée : ni case, ni état, ni compteur, ni critère �
   await doneBox(page, 'C-1', 'Carte 1').click();
   await expect(doneBox(page, 'C-1', 'Carte 1')).toBeChecked();
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   const account = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lecteur du type' });
   const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture du type', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'carte' } }] });
   await api(page, 'access.assign', { accountId: account.id, roleId: role.id, scope: { kind: 'workspace' } });

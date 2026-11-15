@@ -5,12 +5,21 @@
  * l'échec explicite est affiché, aucun résultat n'est produit, l'exécution refusée est tracée ; retrait de la
  * permission ; extension non signée : installation impossible sans consentement. Le parcours positif réel est vérifié
  * par `tests/e2e/extensions-host.spec.ts` là où le bac à sable est actif.
+ *
+ * Plateforme (REV-IA-5 a, SEC-6) : là où la règle du produit désactive les extensions à code
+ * (`codeExtensionsDisabledMessage`, `src/core/extensions/platform.ts` ; Windows, macOS), le même parcours vérifie le
+ * refus réel de bout en bout : constat bloquant affiché à l'inspection, aucune fenêtre d'accord, installation impossible
+ * par l'écran comme par le pont (`UNSUPPORTED`, consentement « non signée » compris), rien d'installé.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { launch, sandbox, shot } from './app';
+
+/** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
+const codeRefusal = codeExtensionsDisabledMessage(process.platform);
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -24,6 +33,17 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
       const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
       if (!r.ok) throw new Error(r.error.message);
       return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+/** Appel au pont dont l'enveloppe est rendue telle quelle (refus attendus). */
+async function invoke(page: Page, method: string, params: unknown): Promise<{ ok: boolean; error?: { code: string; message: string } }> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      return r.ok ? { ok: true } : { ok: false, error: { code: r.error.code, message: r.error.message } };
     },
     [method, params] as const,
   );
@@ -54,6 +74,33 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   await expect(report).toContainText('Signée par « Éditeur de démonstration »');
   await expect(report).toContainText('Code : un fichier (code/main.js)');
   await expect(report).toContainText('data.read');
+  if (codeRefusal !== null) {
+    // Poste où la règle désactive le code : refus dès l'inspection, rien n'est installable, aucun accord n'est proposé.
+    const refused = dialog.getByRole('alert').filter({ hasText: 'Installation refusée : cette extension exécute du code.' });
+    await expect(refused).toHaveCount(1);
+    await expect(refused).toContainText(codeRefusal);
+    await expect(dialog.getByLabel('Accord des permissions')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
+    await expect(dialog).toContainText('L’extension ne peut pas être installée tant que les points bloquants ne sont pas corrigés par son auteur.');
+    await shot(page, 'extensions-code-01-refus-plateforme');
+    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Le pont refuse de même, accord et portée explicites fournis ; l'extension non signée aussi, consentement compris.
+    const grants = [{ permission: 'data.read', scope: { kind: 'project', projectId: project.id } }];
+    for (const [path, extra] of [[signed, {}], [unsigned, { acceptUnsigned: true }]] as const) {
+      const inspected = await api<{ checksum: string; installable: boolean; findings: { code: string; severity: string }[] }>(page, 'extensions.inspect', { path });
+      expect(inspected.installable).toBe(false);
+      expect(inspected.findings).toContainEqual(expect.objectContaining({ code: 'code_platform_disabled', severity: 'blocking' }));
+      const reply = await invoke(page, 'extensions.install', { path, checksum: inspected.checksum, grants, ...extra });
+      expect(reply).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED', message: expect.stringContaining(codeRefusal) } });
+    }
+    // Rien n'est installé ; le statut rendu à l'écran porte le texte de la règle.
+    expect(await api<unknown[]>(page, 'extensions.list', {})).toEqual([]);
+    await expect(page.getByRole('row', { name: /Lecture d’un projet \(exemple\)|Non signée \(exemple\)/ })).toHaveCount(0);
+    expect(await api(page, 'extensions.isolation', {})).toMatchObject({ available: false, platform: process.platform, mechanism: null, reason: codeRefusal });
+    await app.close();
+    return;
+  }
   const consent = dialog.getByLabel('Accord des permissions');
   await consent.getByLabel(/Accorder « Lire des données »/).check();
   // Aucune portée par défaut : l'installation attend un choix explicite (modèle de portée de K).

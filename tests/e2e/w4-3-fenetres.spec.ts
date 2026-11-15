@@ -47,10 +47,14 @@ test('« Nouveau projet » depuis une méthode : le champ du nom a le focus, Éc
 });
 
 test('« Mise à jour de l’espace » : le focus entre dans la fenêtre, puis revient au bouton de l’espace récent quand elle est annulée', async () => {
+  // D-226 : l'espace récent n'est proposé à la relance que si le dernier espace n'a pas pu être rouvert — ici parce que le
+  // coffre applicatif est verrouillé (poste sans trousseau du système, précondition explicite). Avec un trousseau (tout poste
+  // Windows : DPAPI), l'application rouvre l'espace d'elle-même et la liste n'apparaît pas. Aiguillage ignoré en empaqueté (CH-88).
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage PROJECT_OS_NO_KEYRING ignoré en empaqueté (CH-88)');
   test.setTimeout(300_000);
   const s = sandbox();
   const dir = join(s.workspaces, 'Ancien espace');
-  let { app, page } = await launch(s);
+  let { app, page } = await launch(s, { noKeyring: true });
   await creerEspace(page, dir, 'Ancien espace');
   await ensureTestVault(page);
   await app.close();
@@ -63,7 +67,7 @@ test('« Mise à jour de l’espace » : le focus entre dans la fenêtre, puis r
   const contenu = Buffer.alloc(1024, 'x');
   for (let i = 0; i < 30_000; i++) writeFileSync(join(pieces, `piece-${i}.txt`), contenu);
 
-  ({ app, page } = await launch(s));
+  ({ app, page } = await launch(s, { noKeyring: true }));
   try {
     await ensureTestVault(page);
     const recent = page.locator('.recent-open', { hasText: 'Ancien espace' });

@@ -3,11 +3,20 @@
  * extension qui déclare « Appliquer sans confirmation » (`data.apply`) ET l'accès au réseau est refusée à l'inspection
  * (constat bloquant `apply_network`) — tout contenu obtenu par le réseau, IA comprise, exige une acceptation humaine
  * consignée. Une extension qui demande le réseau sans `data.apply` reste installable.
+ *
+ * Plateforme (REV-IA-5 a, SEC-6) : là où la règle du produit désactive les extensions à code
+ * (`codeExtensionsDisabledMessage`, `src/core/extensions/platform.ts` ; Windows, macOS), l'inspection porte en plus le
+ * constat bloquant `code_platform_disabled` (deux alertes) et l'installation est refusée : aucune version n'est installée,
+ * donc aucune reconduction ne peut être proposée (deuxième essai sauté, précondition absente).
  */
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { join } from 'node:path';
+import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { launch, sandbox, shot } from './app';
+
+/** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
+const codeRefusal = codeExtensionsDisabledMessage(process.platform);
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -34,8 +43,13 @@ test('extension déclarant « Appliquer sans confirmation » + réseau : constat
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
   // Constat bloquant de l'inspection (apply_network) : la combinaison est refusée, l'extension n'est pas installable.
-  await expect(dialog.getByRole('alert')).toContainText('y compris la réponse d’un assistant (IA)');
-  await expect(dialog.getByRole('alert')).toContainText('ne peut donc pas être déclarée ni accordée avec l’accès au réseau');
+  // Là où le code est désactivé, le refus de la plateforme s'y ajoute (constat distinct, une alerte de plus).
+  const alerts = dialog.getByRole('alert');
+  await expect(alerts).toHaveCount(codeRefusal === null ? 1 : 2);
+  const applyNetwork = alerts.filter({ hasText: 'y compris la réponse d’un assistant (IA)' });
+  await expect(applyNetwork).toHaveCount(1);
+  await expect(applyNetwork).toContainText('ne peut donc pas être déclarée ni accordée avec l’accès au réseau');
+  if (codeRefusal !== null) await expect(alerts.filter({ hasText: codeRefusal })).toHaveCount(1);
   await expect(dialog).toContainText('L’extension ne peut pas être installée tant que les points bloquants ne sont pas corrigés par son auteur.');
   await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
   await shot(page, 'extensions-apply-01-refus');
@@ -45,6 +59,10 @@ test('extension déclarant « Appliquer sans confirmation » + réseau : constat
 });
 
 test('mise à jour non signée vers une version qui relaie une IA : « Reconduire data.apply » désactivé et annoncé retiré (LN4-2)', async () => {
+  // Précondition absente là où la règle désactive le code : v1 n'est pas installable et l'inspection de v2 porte le
+  // constat bloquant `code_platform_disabled`, la section « Accords à reconduire » n'est donc jamais rendue. Le refus
+  // lui-même est vérifié par le premier essai et par `extensions-code.spec.ts`.
+  test.skip(codeRefusal !== null, `Extensions à code désactivées sur ce système (REV-IA-5 a, SEC-6) : aucune reconduction possible. ${codeRefusal ?? ''}`);
   const s = sandbox();
   const all = ['data.write', 'data.apply'];
   const v1 = buildCodeExtension(join(s.root, 'v1.posext'), 'return 1;', { id: 'exemple.ia', name: 'Relais', permissions: all });
@@ -55,14 +73,19 @@ test('mise à jour non signée vers une version qui relaie une IA : « Reconduir
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.evaluate(
     async ([path]) => {
-      const bridge = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<{ ok: boolean; data: { checksum: string } }> } }).projectOs;
+      type Reply = { ok: true; data: { checksum: string } } | { ok: false; error: { code: string; message: string } };
+      const bridge = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<Reply> } }).projectOs;
+      // Enveloppes lues : un refus du pont est une erreur de l'essai, pas un état silencieux (sinon l'échec n'apparaît
+      // que plus loin, faute de section « Accords à reconduire »).
       const i = await bridge.invoke('extensions.inspect', { path });
-      await bridge.invoke('extensions.install', {
+      if (!i.ok) throw new Error(`Inspection de v1 refusée : ${i.error.code} ${i.error.message}`);
+      const installed = await bridge.invoke('extensions.install', {
         path,
         checksum: i.data.checksum,
         acceptUnsigned: true,
         grants: ['data.write', 'data.apply'].map((permission) => ({ permission, scope: { kind: 'workspace' } })),
       });
+      if (!installed.ok) throw new Error(`Installation de v1 refusée : ${installed.error.code} ${installed.error.message}`);
     },
     [v1] as const,
   );

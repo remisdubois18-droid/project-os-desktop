@@ -269,7 +269,9 @@ test('3 · poste B : rejoindre l’équipe par l’assistant, prendre le compte 
 async function synchroniser(page: Page): Promise<string> {
   await nav(page, 'Point de synchronisation');
   await page.getByRole('button', { name: 'Synchroniser maintenant' }).click();
-  const bilan = page.getByRole('status').filter({ hasText: /envoyée|reçue|refusée|Aucune opération|Point joint/ }).first();
+  // D-226 : bilan de « Synchroniser maintenant » seulement — la notification « Point joint » d'une étape précédente, encore
+  // affichée, était parfois lue à sa place (observé avec un coffre utilisable et une fenêtre de 1008×663).
+  const bilan = page.getByRole('status').filter({ hasText: /envoyée|reçue|refusée|Aucune opération/ }).first();
   await expect(bilan).toBeVisible({ timeout: 30_000 });
   return (await bilan.innerText()).trim();
 }

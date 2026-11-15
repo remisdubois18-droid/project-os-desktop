@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { api, boardOf, col, colId, setupFree } from './helpers/t6-colonnes';
 
@@ -126,6 +126,7 @@ test('compte à lecture limitée : ni section « Boutons » ni entrée « Automa
   const { app, page, projectId } = await setupFree(s, 'Limité', 2, false);
   await api(page, 'automation.saveButton', { projectId, viewKey: 'kanban', scope: 'card', title: 'Secret 4242', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } });
   await api(page, 'access.enableTeam', { confirm: true });
+  await sansCodeSurCePoste(page);
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {
     name: 'Lecture d’une carte',

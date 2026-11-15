@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, sansCodeSurCePoste } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -46,6 +46,7 @@ test('compte limité : Liste, Calendrier et Planning filtrent ce qu’il lit ; a
   await api(page, 'board.setDone', { itemId: first.id, done: true });
 
   const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   // Lit le projet et ses éléments, mais ni les étiquettes ni la marque « Terminé » (droits d'un autre groupe).
   const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
   const role = await api<{ id: string }>(page, 'access.createRole', {

@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ensureTestVault, launch, sandbox } from './app';
+import { ensureTestVault, launch, sandbox, sansCodeSurCePoste } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
@@ -121,6 +121,7 @@ test('un autre compte ne voit pas mes modèles ; un compte à lecture partielle 
   const s = sandbox();
   const { app, page, projectId } = await setupFree(s, 'Équipe', 2);
   const camille = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+  await sansCodeSurCePoste(page);
   // Les modèles de l'espace individuel (clé `local`) ne suivent pas le premier compte : on garde celui-ci en tant que Camille.
   await page.locator('.sidebar-sub').getByRole('button', { name: 'Équipe' }).click();
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click();
