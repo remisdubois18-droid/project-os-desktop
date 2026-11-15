@@ -418,7 +418,9 @@ function countLostCreations(oldDb: Db, prepDb: Db, oldLookup: Map<string, { scop
  * Fichiers de `files/` hors des emplacements déclarés absents de la copie préparée (`report.unservedFilesLost`) :
  * premier niveau autre que le magasin, les dossiers propres au poste (`stationFileDirs`) et les dossiers de fichiers
  * d'objets (`objectFileDirs`, pris de la copie servie : le travail local qui s'y perd est compté par écriture), hors
- * sauvegardes automatiques (reportées) et temporaires d'une écriture interrompue (`TEMP_SUFFIX`). Noms comparés comme
+ * sauvegardes automatiques (reportées) et temporaires d'une écriture interrompue (`TEMP_SUFFIX`, et le double du texte
+ * d'un relevé, `.releve-<aléa>.project-os-tmp.<ext>`, reconnu par son préfixe comme dans `documents/folder.ts`,
+ * D229-COPIES-SANS-LIEN). Noms comparés comme
  * le fait le système de fichiers le plus large (`resolvedFilesSegment`). Compte au mieux : un dossier illisible de la
  * copie d'origine est passé, jamais une cause de refus du réalignement.
  */
@@ -444,7 +446,7 @@ function countUnservedFiles(oldFiles: string, prepFiles: string, declaredTop: re
         walk(sub);
         continue;
       }
-      if (name.endsWith(TEMP_SUFFIX)) continue;
+      if (name.endsWith(TEMP_SUFFIX) || name.startsWith('.releve-')) continue;
       if (!lstatSync(join(prepFiles, ...sub), { throwIfNoEntry: false })) lost += 1;
     }
   };
