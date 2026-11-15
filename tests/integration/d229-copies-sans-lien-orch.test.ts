@@ -3,7 +3,8 @@
  * après la revue de la relance 2 :
  * - B1 (réception, `displaceLocalVersions`) : le fichier d'une version cédée est lu SANS suivre de lien et contrôlé contre
  *   la taille et l'empreinte de la version avant d'être gardé sous `recovered/` ; remplacé par un lien (même sans cible) ou
- *   porteur d'autres octets : refus rédigé, rien n'est lu hors de l'espace ni copié dans `recovered/`.
+ *   porteur d'autres octets : la version cède quand même sa place (le point fait foi, B1-a : une réception refusée n'est
+ *   jamais rejouée) mais rien n'en est gardé, rien n'est lu hors de l'espace, et l'historique le dit.
  * - I1 (imports, `removeQuietly`) : un dossier de lot que `lstat` voit comme un dossier mais dont le chemin réel n'est pas à
  *   sa place (jonction vers un chemin de volume sous Windows, que Node ne voit pas comme un lien) n'est jamais parcouru :
  *   seule l'entrée elle-même est retirée, le dossier visé et ses fichiers restent intacts.
@@ -69,6 +70,9 @@ type Displace = {
   docContext(id: string): { project: unknown; item: unknown; details: unknown };
   displaceLocalVersions(project: unknown, item: unknown, details: unknown, fromNumber: number, keepIds: ReadonlySet<string>, cleanup: string[]): void;
 };
+/** Dernière trace de l'historique du document (texte), écrite par la cession. */
+const lastNote = (documentId: string): string =>
+  String((JSON.parse(app.requireSession().db.get<{ data: string }>("SELECT data FROM events WHERE entity_id = ? AND action = 'documents.version_displaced' ORDER BY rowid DESC LIMIT 1", documentId)?.data ?? '{}') as { summary?: string }).summary ?? '');
 function displace(documentId: string): { error: unknown; cleanup: string[] } {
   const svc = service() as unknown as Displace;
   const c = svc.docContext(documentId);
@@ -102,7 +106,7 @@ describe.each(PLATFORMS)('ORCH — %s', (_label, flag) => {
   const recoveredOf = (doc: DocumentDetail) => join(dirname(doc.workingPath!), 'recovered');
   const recoveredEntries = (doc: DocumentDetail) => (existsSync(recoveredOf(doc)) ? readdirSync(recoveredOf(doc)) : []);
 
-  it.skipIf(linkRefusal !== null)(`(B1) fichier de la version cédée remplacé par un lien vers un fichier hors de l’espace : rien n’est lu ni gardé, refus rédigé${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`(B1) fichier de la version cédée remplacé par un lien vers un fichier hors de l’espace : rien n’est lu ni gardé, la version cède sa place${IGNORE}`, async () => {
     const doc = await importDocx('Compte rendu');
     const secret = join(env.root, 'ailleurs', 'secret.docx');
     writeFileSync(secret, 'SECRET DU POSTE');
@@ -111,35 +115,37 @@ describe.each(PLATFORMS)('ORCH — %s', (_label, flag) => {
     rmSync(versionFile, { force: true });
     symlinkSync(secret, versionFile);
     const { error, cleanup } = displace(doc.item.id);
-    expect(error).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/^Un lien a pris la place du fichier de la version 1 du document : Project OS ne le suit pas et n’en a rien copié\./) });
+    expect(error).toBeNull();
     expect(recoveredEntries(doc)).toEqual([]);
-    expect(cleanup).toEqual([]);
+    expect(cleanup).toEqual([versionFile]);
     expect(fileState(secret)).toEqual(before);
-    expect(lstatSync(versionFile).isSymbolicLink()).toBe(true);
+    expect(lastNote(doc.item.id)).toMatch(/Le fichier de la version 1 n’a pas été gardé dans le dossier « recovered »/);
   });
 
-  it.skipIf(linkRefusal !== null)(`(B1) fichier de la version cédée remplacé par un lien sans cible : rien n’est créé, refus rédigé${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`(B1) fichier de la version cédée remplacé par un lien sans cible : rien n’est créé, la version cède sa place${IGNORE}`, async () => {
     const doc = await importDocx('Compte rendu');
     const absent = join(env.root, 'ailleurs', 'absent.docx');
     const versionFile = doc.versions[0]!.absolutePath;
     rmSync(versionFile, { force: true });
     symlinkSync(absent, versionFile);
     const { error, cleanup } = displace(doc.item.id);
-    expect(error).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/^Un lien a pris la place du fichier de la version 1/) });
+    expect(error).toBeNull();
     expect(existsSync(absent)).toBe(false);
     expect(recoveredEntries(doc)).toEqual([]);
-    expect(cleanup).toEqual([]);
+    expect(cleanup).toEqual([versionFile]);
+    expect(lastNote(doc.item.id)).toMatch(/n’a pas été gardé/);
   });
 
-  it('(B1) fichier de la version cédée porteur d’autres octets : jamais gardé sous « recovered », refus rédigé', async () => {
+  it('(B1) fichier de la version cédée porteur d’autres octets : jamais gardé sous « recovered », la version cède sa place, l’historique le dit', async () => {
     const doc = await importDocx('Compte rendu');
     const versionFile = doc.versions[0]!.absolutePath;
     chmodSync(versionFile, 0o644);
     writeFileSync(versionFile, 'autres octets que ceux de la version');
     const { error, cleanup } = displace(doc.item.id);
-    expect(error).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/^Le fichier de la version 1 du document ne correspond plus à cette version/) });
+    expect(error).toBeNull();
     expect(recoveredEntries(doc)).toEqual([]);
-    expect(cleanup).toEqual([]);
+    expect(cleanup).toEqual([versionFile]);
+    expect(lastNote(doc.item.id)).toMatch(/n’a pas été gardé/);
   });
 
   it('(B1) cas sain : la version cédée est gardée sous « recovered », octets identiques, fichier d’origine à retirer par l’appelant', async () => {
@@ -150,6 +156,22 @@ describe.each(PLATFORMS)('ORCH — %s', (_label, flag) => {
     expect(recoveredEntries(doc)).toEqual([v1.fileName]);
     expect(sha256(readFileSync(join(recoveredOf(doc), v1.fileName)))).toBe(v1.sha256);
     expect(cleanup).toEqual([v1.absolutePath]);
+    expect(lastNote(doc.item.id)).not.toMatch(/n’a pas été gardé/);
+  });
+
+  it('(B1) dossier « versions » remplacé par un lien : rien n’est lu ni retiré à travers lui, la version cède sa place', async () => {
+    const doc = await importDocx('Compte rendu');
+    const versions = dirname(doc.versions[0]!.absolutePath);
+    const moved = join(env.root, 'ailleurs', 'versions-visees');
+    renameSync(versions, moved);
+    symlinkSync(moved, versions, 'junction');
+    const before = readdirSync(moved).map((f) => [f, ...fileState(join(moved, f))]);
+    const { error, cleanup } = displace(doc.item.id);
+    expect(error).toBeNull();
+    expect(cleanup).toEqual([]);
+    expect(recoveredEntries(doc)).toEqual([]);
+    expect(readdirSync(moved).map((f) => [f, ...fileState(join(moved, f))])).toEqual(before);
+    expect(lastNote(doc.item.id)).toMatch(/n’a pas été gardé/);
   });
 
   /** Parcours complet sans aucun refus : relevé demandé, relevé du projet, import d'une version, ouverture d'une copie absente, archivage. */
@@ -198,6 +220,7 @@ describe('(I1) imports : dossier d’un lot qui n’est pas à sa place (jonctio
   afterEach(() => {
     IMPORT_PLACE.realpath = undefined;
     IMPORT_PLACE.platform = undefined;
+    IMPORT_PLACE.deviceOf = undefined;
     vi.restoreAllMocks();
     env.cleanup();
   });
@@ -230,6 +253,23 @@ describe('(I1) imports : dossier d’un lot qui n’est pas à sa place (jonctio
     expect(existsSync(batchDir)).toBe(true);
     expect(readdirSync(batchDir).sort()).toEqual(inside);
     expect(statSync(join(batchDir, 'garde.txt')).mode & 0o777).toBe(0o444);
+  });
+
+  it('dossier sur un autre volume que son parent (point de montage, jonction vers un volume sans lettre, joué par injection) : jamais parcouru', async () => {
+    let batchDir = '';
+    let inside: string[] = [];
+    const e = await failingImport((dir) => {
+      batchDir = dir;
+      writeFileSync(join(dir, 'garde.txt'), 'octets du volume monté');
+      inside = readdirSync(dir).sort();
+      IMPORT_PLACE.deviceOf = (p) => (p === dir ? 4242 : 1);
+      // Chemin réel qui ne se relève pas (volume sans lettre de lecteur sous Windows) : le volume décide seul.
+      IMPORT_PLACE.realpath = () => {
+        throw Object.assign(new Error('ENOENT: no such file or directory, realpath'), { code: 'ENOENT' });
+      };
+    });
+    expect(e).toMatchObject({ code: 'CONFLICT', message: 'Échec simulé du lot.' });
+    expect(readdirSync(batchDir).sort()).toEqual(inside);
   });
 
   it('dossier à sa place (cas sain) : retiré comme avant', async () => {
