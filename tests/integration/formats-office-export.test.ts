@@ -11,6 +11,7 @@ import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 const CASES: { format: OfficeExportFormat; source: string; neighbour: string; expected: string; tag: string }[] = [
   ...(['doc', 'dot'] as const).map((format) => ({ format, source: 'texte/note.docx', neighbour: 'docx', expected: '{{objectif}}', tag: 'formats:doc:export' })),
@@ -90,7 +91,8 @@ describe('exports réellement convertis puis relus par LibreOffice sur ce poste'
   it('dix extensions : contenu retrouvé après export et retour vers un format relu', { timeout: 180_000 }, async (context) => {
     delete process.env[CONVERTER_ENV];
     const status = await converterStatus(true);
-    if (status.state !== 'available' || !status.path) context.skip(`LibreOffice complet absent : ${status.detail}`);
+    // Exigé par la recette Windows qui l'a installé (PROJECT_OS_REQUIRE_LIBREOFFICE=1) : absent, l'essai échoue.
+    if (!exigerLibreOffice(status.state === 'available' && !!status.path, status.detail)) context.skip(`LibreOffice complet absent : ${status.detail}`);
     for (const { format, source, neighbour, expected } of CASES) {
     const d = await importDocument(source);
     const targetPath = join(env.root, `export.${format}`);

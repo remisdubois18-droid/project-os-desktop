@@ -15,6 +15,8 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeDeck } from '../fixtures/visionneuse/deck-builder';
 import { makePng, QUADRANTS } from '../fixtures/visionneuse/image-builder';
 import { makePdf, makeTruncatedPdf } from '../fixtures/visionneuse/pdf-builder';
+import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -28,12 +30,47 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   );
 }
 
+/**
+ * LibreOffice du poste (`soffice` du PATH : soffice.com puis soffice.exe sous Windows). Exigé par la seconde passe de la
+ * recette Windows (PROJECT_OS_REQUIRE_LIBREOFFICE=1, `scripts/windows/parcours-libreoffice.mjs`) : absent, le parcours
+ * échoue au lieu de s'ignorer (`tests/helpers/exigence-composants.mts`).
+ */
 function hasSoffice(): boolean {
+  let present = true;
   try {
-    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 30_000 });
-    return true;
+    // 2 min : même borne que le contrôle de version de l'installation (premier lancement sous Windows, profil créé).
+    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 120_000 });
   } catch {
-    return false;
+    present = false;
+  }
+  return annoterLibreOffice(exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH'));
+}
+
+/**
+ * LibreOffice trouvé pendant un parcours : annotation « libreoffice » relue par la seconde passe (`controlerRapport` de
+ * `scripts/windows/parcours-libreoffice-plan.mjs` : un parcours à branche joué sans elle est refusé, la branche « sans
+ * LibreOffice » ne passant plus pour une preuve). Appelée pendant un parcours seulement (test.info()).
+ */
+function annoterLibreOffice(present: boolean): boolean {
+  if (present) test.info().annotations.push({ type: 'libreoffice', description: 'LibreOffice trouvé par hasSoffice()' });
+  return present;
+}
+
+/**
+ * Chemin du LibreOffice que le produit retiendrait sans `PROJECT_OS_CONVERTER` : sa propre recherche (`locateConverter` de
+ * converter.ts : `soffice.exe` puis `soffice.com` de chaque dossier du PATH sous Windows, `soffice` ou `libreoffice`
+ * ailleurs, puis les chemins usuels, Program Files compris). Remplace `sh -c 'command -v soffice'` (D-228) : ni `sh`, ni
+ * chemin MSYS sous Windows, et le même fichier que celui que l'application lancerait.
+ */
+function sofficeDuProduit(): string {
+  const saved = process.env[CONVERTER_ENV];
+  delete process.env[CONVERTER_ENV];
+  try {
+    const found = locateConverter().path;
+    if (!found) throw new Error('LibreOffice introuvable par la recherche du produit (PATH, chemins usuels) alors que « soffice --version » répond.');
+    return found;
+  } finally {
+    if (saved !== undefined) process.env[CONVERTER_ENV] = saved;
   }
 }
 
@@ -412,14 +449,18 @@ test('PDF abîmé, versions et copie de travail : message clair, aucune page de 
 });
 
 test('LibreOffice installé pendant que l’application tourne : « Vérifier de nouveau » et la visionneuse reprend, sans redémarrer', async () => {
+  // L'application installée ignore PROJECT_OS_CONVERTER (converter.ts, SEC-A-2) : elle trouve LibreOffice dès le départ, le
+  // cas « pas encore installé » n'y est pas jouable. Motif fermé, attendu de la seconde passe de la recette sur
+  // l'application installée (scripts/windows/parcours-libreoffice-plan.mjs, AUTO_IGNORES) ; joué sur les sources.
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'application installée : PROJECT_OS_CONVERTER y est ignoré (SEC-A-2), le départ « LibreOffice pas encore installé » ne peut pas y être posé');
   test.skip(!hasSoffice(), 'LibreOffice (soffice) absent : pas de conversion réelle.');
   test.setTimeout(240_000);
+  const real = sofficeDuProduit();
   const saved = process.env['PROJECT_OS_CONVERTER'];
   // Départ : la variable de développement désigne un chemin qui n’existe pas (LibreOffice « pas encore installé »).
   process.env['PROJECT_OS_CONVERTER'] = join(sandbox().root, 'pas-installe', 'soffice');
   const s = sandbox();
   const f = fixtures(s);
-  const real = execFileSync('sh', ['-c', 'command -v soffice']).toString().trim();
   try {
     const { app, page } = await launch(s);
     const { projectId } = await createWorkspace(page, s);

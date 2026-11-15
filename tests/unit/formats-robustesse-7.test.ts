@@ -4,9 +4,10 @@
  * commencent pas par `<` (M2R5-L-2) ; borne du texte et des nœuds réellement produits au rendu, commune aux adaptateurs,
  * sans faux refus des modèles plausibles (M2R5-L-3, M2R5-L-4) ; un essai de la borne par adaptateur (M2R5-L-6).
  */
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 import { afterAll, describe, expect, it } from 'vitest';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { odpAdapter, odtAdapter } from '../../src/backend/modules/documents/odt';
@@ -185,11 +186,29 @@ describe('M2R5-L-3 : modèles plausibles acceptés', () => {
     expect(errorOf(() => xlsxAdapter.inspect(writeXlsxFile(f('cellules-340k.xlsx'), { sheet: sheet(340_000) })))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(PART('xl/worksheets/sheet1.xml')) });
   }, 180_000);
 
-  const CANDY = '/usr/lib/libreoffice/share/template/common/presnt/Candy.otp';
+  const CANDY = join(modelesLibreOffice(), 'presnt', 'Candy.otp');
   it.skipIf(!existsSync(CANDY))('modèle réel `Candy.otp` (LibreOffice), liste de 2 000 lignes dans le modèle de rendu : aperçu fait', () => {
     expect(errorOf(() => odpAdapter.preview(CANDY, model({}, { l: rows(2000) })))).toBeUndefined();
   });
 });
+
+/**
+ * Dossier des modèles livrés avec LibreOffice : sous Linux, celui d'avant ; ailleurs (D-228), à côté du LibreOffice retenu
+ * par la recherche du produit (`<installation>/program/soffice.exe` → `<installation>/share/template/common` sous
+ * Windows). Fichiers de la machine, robustesse hors matrice : absents, l'essai s'ignore (jamais exigé par la recette :
+ * leur présence dépend de l'installation de LibreOffice, pas d'une fonction du produit).
+ */
+function modelesLibreOffice(): string {
+  if (process.platform === 'linux') return '/usr/lib/libreoffice/share/template/common';
+  const saved = process.env[CONVERTER_ENV];
+  delete process.env[CONVERTER_ENV];
+  try {
+    const exe = locateConverter().path;
+    return exe ? join(dirname(dirname(realpathSync(exe))), 'share', 'template', 'common') : join(tmpdir(), 'pas-de-libreoffice');
+  } finally {
+    if (saved !== undefined) process.env[CONVERTER_ENV] = saved;
+  }
+}
 
 /** Lettres de colonne (1 → A). */
 function letters(n: number): string {

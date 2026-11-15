@@ -12,6 +12,7 @@ import { conversionArgs, convertFile, CONVERTER_ENV, converterFamilyOf, converte
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-conversion-'));
 const saved = { converter: process.env[CONVERTER_ENV], mode: process.env['FAKE_CONVERTER_MODE'] };
@@ -207,14 +208,17 @@ delete process.env[CONVERTER_ENV];
 const real = locateConverter().path ? await converterStatus(true) : null;
 if (saved.converter !== undefined) process.env[CONVERTER_ENV] = saved.converter;
 resetConverterCache();
+// Exigé par la recette Windows qui l'a installé (PROJECT_OS_REQUIRE_LIBREOFFICE=1) : introuvable par la recherche du produit
+// ou sans Writer, le fichier échoue (tests/helpers/exigence-composants.mts).
+const texteReel = exigerLibreOffice(real?.families.text === true, real?.detail ?? 'aucun LibreOffice trouvé par la recherche du produit (PATH, chemins usuels)');
 
 describe('convertisseur réel du poste', () => {
-  it.runIf(real !== null)('un LibreOffice trouvé est « disponible » ou « incomplet », jamais « absent » ; version relevée', () => {
+  it.runIf(exigerLibreOffice(real !== null, 'aucun LibreOffice trouvé par la recherche du produit (PATH, chemins usuels)'))('un LibreOffice trouvé est « disponible » ou « incomplet », jamais « absent » ; version relevée', () => {
     expect(['available', 'incomplete']).toContain(real!.state);
     expect(real!.path).toBeTruthy();
   });
 
-  it.runIf(real?.families.text === true)('conversion réelle d’un .docx en PDF', async () => {
+  it.runIf(texteReel)('conversion réelle d’un .docx en PDF', async () => {
     const pdf = await convertFile(real!.path!, join(CORPUS_DIR, 'texte/note.docx'), 'pdf', 'Essai réel');
     expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     expect(existsSync(join(CORPUS_DIR, 'texte/note.pdf'))).toBe(false);

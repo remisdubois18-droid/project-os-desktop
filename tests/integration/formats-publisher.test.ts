@@ -14,14 +14,19 @@ import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 const FIXTURES = join(__dirname, '../fixtures/formats/tiers/apache-poi');
 const ENV = [CONVERTER_ENV, 'FAKE_CONVERTER_MODE', 'FAKE_CONVERTER_OUTPUT_DIR', 'FAKE_CONVERTER_LOG'] as const;
 const initial = ENV.map((key) => [key, process.env[key]] as const);
 delete process.env[CONVERTER_ENV];
-const real = process.platform === 'linux' ? await converterStatus(true) : null;
+// D-228 : LibreOffice du poste sur toute plate-forme (avant : Linux seulement, sans dépendance à Linux dans ces essais ;
+// l'import de Publisher par LibreOffice Draw est offert sous Windows). Sous Linux : même sonde qu'avant. Exigé par la
+// recette Windows qui l'a installé (PROJECT_OS_REQUIRE_LIBREOFFICE=1) : Draw absent, le fichier échoue.
+const real = await converterStatus(true);
 for (const [key, value] of initial) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
 resetConverterCache();
+const drawReel = exigerLibreOffice(real.families.drawing, real.detail);
 
 let env: TestEnv;
 let app: BackendApp;
@@ -150,7 +155,7 @@ describe('Publisher : pipeline, convertisseur simulé avec ODG réellement enreg
   });
 });
 
-describe.skipIf(!real?.families.drawing)('Publisher : conversions réelles LibreOffice Draw sous Linux, aucun simulateur', () => {
+describe.skipIf(!drawReel)('Publisher : conversions réelles par LibreOffice Draw du poste, aucun simulateur', () => {
   it.each([
     { file: 'demonstration', text: ['This is some text on the first page', 'This is the second page', 'P2 table right', 'Bottom Right'], pages: 2 },
     { file: 'texte-simple', text: ['0123456789', '0123456789abcdef0123456789abcdef0123456789abcdef'], pages: 1 },
@@ -159,7 +164,7 @@ describe.skipIf(!real?.families.drawing)('Publisher : conversions réelles Libre
     resetConverterCache();
     const source = join(FIXTURES, `${file}.pub`); const before = sha256(readFileSync(source));
     const doc = await importFile(source);
-    expect(doc.versions[0]).toMatchObject({ sha256: before, note: expect.stringContaining(real!.name!) });
+    expect(doc.versions[0]).toMatchObject({ sha256: before, note: expect.stringContaining(real.name!) });
     expect(doc.versions[0]!.note).not.toContain('simulé');
     const preview = await app.call('documents.previewFile', { documentId: doc.item.id });
     expect(preview.paragraphs.filter((p) => p.startsWith('Page «'))).toHaveLength(pages);

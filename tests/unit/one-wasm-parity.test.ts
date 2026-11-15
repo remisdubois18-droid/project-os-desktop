@@ -1,6 +1,10 @@
 /**
  * Parité du module WebAssembly et du binaire natif Linux qualifié (D-57 : aucun écart accepté) sur un corpus de mutants
  * déterministe (graines fixes, octets recréés à chaque exécution), plus robustesse de l'hôte sur un échantillon.
+ * La référence est le binaire natif Linux x64 (build/one/linux-x64, exécutable ELF) : hors Linux x64, la comparaison est
+ * impossible par conception et le fichier s'ignore avec ce motif (D-228 : recette Windows, composant wasm présent, natif
+ * absent ; le module y est éprouvé par one-wasm-component.test.ts). Sous Linux x64 : inchangé, un natif ou un module
+ * absent fait échouer le fichier.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,7 +36,10 @@ function nativeRun(bytes: Buffer) {
   return { status: r.status, signal: r.signal, stdout: r.stdout.toString() };
 }
 
-describe('parité natif Linux / module wasm', () => {
+const referenceNative = process.platform === 'linux' && process.arch === 'x64';
+const MOTIF = `parité D-57 : la référence est le binaire natif Linux x64 (ELF), non exécutable sur ${process.platform}-${process.arch} ; le module wasm y est éprouvé par one-wasm-component.test.ts`;
+
+describe.skipIf(!referenceNative)(referenceNative ? 'parité natif Linux / module wasm' : `parité natif Linux / module wasm — ignorée : ${MOTIF}`, () => {
   it('sur au moins 10 000 mutants (deux graines), le natif refuse si et seulement si le module refuse, avec le même code', async () => {
     const { mutants, FUZZ_SEEDS } = await import(corpusUrl);
     expect(FUZZ_SEEDS).toEqual([123456789, 987654321]);

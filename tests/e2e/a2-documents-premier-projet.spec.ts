@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { makePng } from '../fixtures/visionneuse/image-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -24,13 +25,30 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   );
 }
 
+/**
+ * LibreOffice du poste (`soffice` du PATH : soffice.com puis soffice.exe sous Windows). Exigé par la seconde passe de la
+ * recette Windows (PROJECT_OS_REQUIRE_LIBREOFFICE=1, `scripts/windows/parcours-libreoffice.mjs`) : absent, le parcours
+ * échoue au lieu de prendre la branche « sans LibreOffice » (`tests/helpers/exigence-composants.mts`).
+ */
 function hasSoffice(): boolean {
+  let present = true;
   try {
-    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 30_000 });
-    return true;
+    // 2 min : même borne que le contrôle de version de l'installation (premier lancement sous Windows, profil créé).
+    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 120_000 });
   } catch {
-    return false;
+    present = false;
   }
+  return annoterLibreOffice(exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH'));
+}
+
+/**
+ * LibreOffice trouvé pendant un parcours : annotation « libreoffice » relue par la seconde passe (`controlerRapport` de
+ * `scripts/windows/parcours-libreoffice-plan.mjs` : un parcours à branche joué sans elle est refusé, la branche « sans
+ * LibreOffice » ne passant plus pour une preuve). Appelée pendant un parcours seulement (test.info()).
+ */
+function annoterLibreOffice(present: boolean): boolean {
+  if (present) test.info().annotations.push({ type: 'libreoffice', description: 'LibreOffice trouvé par hasSoffice()' });
+  return present;
 }
 
 /** Fenêtre « Ouvrir » du système remplacée (modèle : `stubOpenDialog` de `b1-visionneuse.spec.ts`). */
