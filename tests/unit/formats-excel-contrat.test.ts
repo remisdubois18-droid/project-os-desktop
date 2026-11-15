@@ -188,9 +188,14 @@ describe('lectures bornées et JSON strict', () => {
     const p = join(dir, 'p'); writeFileSync(p, ''); expect(() => readEvidence(p)).toThrow();
     writeFileSync(p, '123'); expect(() => readEvidence(p, 2)).toThrow();
   }));
-  // Lien symbolique de fichier : privilège requis sous Windows (hors mode développeur).
-  it.skipIf(WIN)('refuse un lien final sans lire sa cible', () => withTemp(dir => {
-    const file = join(dir, 'target'), link = join(dir, 'link'); writeFileSync(file, 'private'); symlinkSync(file, link);
+  // Lien symbolique de fichier : privilège requis sous Windows (hors mode développeur) ; l'ouvrier hébergé est administrateur
+  // (D-226) : le lien y est créé et le refus éprouvé ; sans privilège, saut motivé (EPERM). Hors Windows : inchangé.
+  it('refuse un lien final sans lire sa cible', ctx => withTemp(dir => {
+    const file = join(dir, 'target'), link = join(dir, 'link'); writeFileSync(file, 'private');
+    try { symlinkSync(file, link); } catch (e) {
+      if (WIN && ['EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) return ctx.skip('Lien symbolique de fichier non permis sur ce poste Windows (privilège absent).');
+      throw e;
+    }
     expect(() => readEvidence(link)).toThrow();
   }));
 });

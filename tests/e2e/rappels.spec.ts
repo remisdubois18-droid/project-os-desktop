@@ -5,6 +5,13 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, type Sandbox } from './app';
 
+// D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
+// le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
+const SANS_DOUBLE_NOTIFICATION = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
+/** Dossier des réglages du poste : `userData` de l'essai sur les sources ; en empaqueté, `PROJECT_OS_USER_DATA` est ignoré et c'est le profil simulé (CH-88). */
+const dossierReglages = (s: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(s.profile, 'AppData', 'Roaming', 'Project OS') : s.userData);
+const MOTIF_SANS_DOUBLE = 'PROJECT_OS_FAKE_NOTIFICATION ignorée par l’application installée : aucun fichier de notifications à lire';
+
 /** Prépare un espace avec une action en retard, puis ferme l'application (les lancements suivants réouvrent cet espace). */
 async function prepareWorkspaceWithOverdue(s: Sandbox): Promise<void> {
   const { app, page } = await launch(s);
@@ -38,6 +45,7 @@ async function launchWithFake(s: Sandbox, file: string, suffix = '') {
 const lines = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { title: string; body: string }) : []);
 
 test('retard au lancement : une seule notification, nombres seulement, une fois par lancement', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   const s = sandbox();
   await prepareWorkspaceWithOverdue(s);
   const file = join(s.root, 'notifications.jsonl');
@@ -53,9 +61,10 @@ test('retard au lancement : une seule notification, nombres seulement, une fois 
 });
 
 test('réglage « Rappels de bureau » coupé : aucune notification, ancien réglage conservé', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   const s = sandbox();
   await prepareWorkspaceWithOverdue(s);
-  const settingsFile = join(s.userData, 'settings.json');
+  const settingsFile = join(dossierReglages(s), 'settings.json');
   const saved = JSON.parse(readFileSync(settingsFile, 'utf8'));
   // Ancien fichier : le réglage est absent tant qu'on ne l'a pas écrit ; ici coupé à la main.
   writeFileSync(settingsFile, JSON.stringify({ ...saved, desktopReminders: false }));
@@ -69,6 +78,7 @@ test('réglage « Rappels de bureau » coupé : aucune notification, ancien rég
 });
 
 test('système sans notification : aucune émission, message à l’écran', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   const s = sandbox();
   await prepareWorkspaceWithOverdue(s);
   mkdirSync(s.root, { recursive: true });
