@@ -20,7 +20,8 @@
  * compté en boîte blanche : `checkFile` enrobé, appels sur un chemin donné ; un appel sans mémoire relit la copie en
  * entier quand elle a la taille de la dernière version.
  */
-import { readFileSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -38,6 +39,28 @@ const MIO = 1024 * 1024;
 /** Date ancienne : une copie dont les deux dates la précèdent peut être mémorisée (avec `recentChangeMs = 0`). */
 const OLD = new Date('2026-03-04T05:06:07.890Z');
 const READER_ABSENT = 'Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.';
+
+/**
+ * Sonde : sous Windows, créer un lien symbolique demande un droit (mode développeur ou compte administrateur élevé) ; sans
+ * lui, EPERM. Les essais qui posent un lien s'ignorent alors avec ce motif (même sonde que `a2-ajout-document`). Ils ne
+ * sont plus sautés sous Windows pour l'absence d'`O_NOFOLLOW` (D229-LIEN-BORNE : `openNoFollowSync` refuse le lien par le
+ * même ELOOP).
+ */
+const linkRefusal = ((): string | null => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-lien-sonde-'));
+  try {
+    writeFileSync(join(dir, 'cible'), '');
+    symlinkSync(join(dir, 'cible'), join(dir, 'lien'));
+    return null;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'EPERM' || code === 'EACCES') return code;
+    throw e;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+const LIEN_IMPOSSIBLE = `ce poste refuse de créer un lien symbolique (${linkRefusal ?? 'sans objet'} : droit absent sous Windows, ni mode développeur ni administrateur)`;
 
 let env: TestEnv;
 let app: BackendApp;
@@ -167,7 +190,7 @@ describe('constat 1 : document OneNote que le lecteur refuse, dans le relevé d�
     expect(versionsOf(a.item.id)).toHaveLength(2);
   });
 
-  it.skipIf(process.platform === 'win32')('copie OneNote illisible à l’ouverture (lien symbolique, ELOOP) : refus propre au document, le suivant est relevé', async () => {
+  it.skipIf(linkRefusal !== null)(`copie OneNote illisible à l’ouverture (lien symbolique, ELOOP) : refus propre au document, le suivant est relevé${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     // Relecture du correctif (2026-10-16) : une erreur système de `readBoundedFile` (EBUSY, ENOENT, ELOOP) n'était pas une
     // `PosError` et arrêtait tout le relevé (« Erreur interne inattendue »), le DOCX suivant n'était pas relevé.
     const a = await importDocx('A');

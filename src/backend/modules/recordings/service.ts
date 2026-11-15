@@ -686,6 +686,21 @@ export class RecordingService {
     return next;
   }
 
+  /**
+   * Fermeture de l'espace (`WorkspaceSession.close` → `disposeServices`, D229-CAPTURE-FERMETURE) : chaque capture en
+   * cours ou en pause perd aussitôt l'armement du micro (R-31) et son écrivain est fermé en gardant le fichier partiel ;
+   * à la réouverture, `markInterruptedCaptures` la présente « interrompue », à reprendre ou supprimer. Synchrone : la
+   * fermeture du descripteur part ici (pas de `closeSync`, le descripteur appartient à l'écrivain).
+   */
+  dispose(): void {
+    for (const [id, writer] of this.writers) {
+      this.media?.disarmMicrophone(id);
+      void writer.abort({ keepPartial: true }).catch(() => undefined);
+    }
+    this.writers.clear();
+    this.pausedAt.clear();
+  }
+
   private requireMedia(): MediaGate {
     if (!this.media) throw new PosError('INTERNAL', 'Micro indisponible pour ce module.');
     return this.media;
