@@ -70,8 +70,9 @@ async function run(respond: (during: () => string[]) => Promise<ContentResponse>
   return { ok, seen, left: receptionTemps(wsDir).filter((p) => !before.has(p)) };
 }
 
-describe.skipIf(windows)('CORR-AUDIT-47 point 4 — temporaire de réception privé', () => {
-  it('pendant la réception : dossier en 0700 et fichier en 0600, aucun élément lisible par le groupe ou les autres comptes', async () => {
+describe('CORR-AUDIT-47 point 4 — temporaire de réception privé', () => {
+  // Modes POSIX (0700/0600) : non vérifiables sous Windows (ACL) ; les essais de reliquat, eux, y sont joués (D228-PORT-5).
+  it.skipIf(windows)('pendant la réception : dossier en 0700 et fichier en 0600, aucun élément lisible par le groupe ou les autres comptes', async () => {
     const r = await run(async () => ({ status: 200, headers: new Headers(), body: new Uint8Array() }));
     expect(r.ok).toBe(true);
     const files = r.seen.filter((s) => !s.dir);

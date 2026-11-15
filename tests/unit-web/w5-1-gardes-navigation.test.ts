@@ -18,7 +18,8 @@ const fs = (await import(nodeFs)) as {
   readdirSync(d: string, o: { withFileTypes: true }): { name: string; isDirectory(): boolean }[];
   readFileSync(f: string, e: 'utf8'): string;
 };
-const RENDERER = decodeURIComponent(new URL('../../src/renderer', import.meta.url).pathname).replace(/\/$/, '');
+// Sous Windows, `pathname` d'une URL `file:` commence par « /D:/… » (Node refuse ce chemin : ENOENT) : on retire la barre initiale devant une lettre de lecteur ; sous Linux, chemin inchangé.
+const RENDERER = decodeURIComponent(new URL('../../src/renderer', import.meta.url).pathname).replace(/^\/(?=[A-Za-z]:)/, '').replace(/\/$/, '');
 function fichiers(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = `${dir}/${e.name}`;
