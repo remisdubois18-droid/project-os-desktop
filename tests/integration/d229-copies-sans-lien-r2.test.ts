@@ -201,49 +201,102 @@ function teardown(): void {
   env.cleanup();
 }
 
-describe('(1) import d’un modèle anonymisé : lien à la place du temporaire « .anon »', () => {
+describe('(1) import d’un modèle anonymisé : lien à la place de la copie de travail privée', () => {
   beforeEach(setup);
   afterEach(teardown);
 
-  it.skipIf(linkRefusal !== null)(`X3 lien vers un fichier hors de l’espace : retiré lui-même, le fichier visé n’est ni écrit ni rendu inscriptible, le modèle est importé${IGNORE}`, async () => {
+  /** Copie de travail de l'import anonymisé : dans un dossier privé du système, jamais sous « modeles/<id>/ » (D-232, transposé de « .anon »). */
+  const WORK_COPY = /project-os-modele-[^\\/]+[\\/]copie\.[a-z]+$/;
+  /** Dossier temporaire du système propre à l'essai : les dossiers « project-os-modele-* » restés s'y comptent sans compter ceux des autres suites. */
+  async function inPrivateTmp<T>(task: (tmp: string, leftovers: () => string[]) => Promise<T>): Promise<T> {
+    const tmp = join(env.root, 'tmp-systeme');
+    mkdirSync(tmp);
+    const names = ['TMPDIR', 'TEMP', 'TMP'] as const;
+    const saved = names.map((n) => process.env[n]);
+    for (const n of names) process.env[n] = tmp;
+    try {
+      return await task(tmp, () => readdirSync(tmp).filter((f) => f.startsWith('project-os-modele-')));
+    } finally {
+      names.forEach((n, i) => {
+        if (saved[i] === undefined) delete process.env[n];
+        else process.env[n] = saved[i];
+      });
+    }
+  }
+  /** Pose un lien à la place de la copie de travail : retirée d'abord si le code l'a déjà écrite (relevé après l'écriture). */
+  function replaceByLink(path: string, target: string): void {
+    try {
+      unlinkSync(path);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    }
+    symlinkSync(target, path);
+  }
+  const modelsFolder = () => join(env.workspacesDir, 'ws', 'files', 'documents', 'modeles');
+  /** Contenu de « modeles/ » : chaque dossier de modèle avec les noms qu'il contient. */
+  const modelsListing = () => (existsSync(modelsFolder()) ? (readdirSync(modelsFolder(), { recursive: true }) as string[]) : []);
+  const importIssue = () =>
+    app
+      .call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Modèle.docx')), name: 'Modèle', methodKey: NOTE_METHOD_KEY, typeKey: 'note' })
+      .then((t) => ({ t }), (e: unknown) => ({ e }));
+  /**
+   * Issue de l'import : la copie de travail privée remplacée par un lien est refusée (CONFLICT, aucun modèle inscrit, rien sous
+   * « modeles/ » hors un dossier vide) ; si le code l'écrit de nouveau lui-même (écriture exclusive de `anonymizedCopy`,
+   * D231-PAQUET-WX), le modèle est importé : son dossier ne contient que le fichier de la version, d'empreinte égale à celle de la ligne.
+   */
+  function expectIssue(issue: Awaited<ReturnType<typeof importIssue>>): void {
+    expect(modelsListing().filter((f) => /\.anon|\.tmp/.test(f))).toEqual([]);
+    if ('e' in issue) {
+      expect(issue.e).toMatchObject({ code: 'CONFLICT' });
+      expect(app.requireSession().db.all('SELECT id FROM document_templates')).toEqual([]);
+      expect(modelsListing().filter((f) => f.includes('.'))).toEqual([]);
+      return;
+    }
+    const names = readdirSync(join(modelsFolder(), issue.t.id));
+    expect(names).toHaveLength(1);
+    expect(names[0]).toMatch(/^v1-/);
+    expect(sha256(readFileSync(join(modelsFolder(), issue.t.id, names[0]!)))).toBe(issue.t.versions[0]!.sha256);
+  }
+
+  it.skipIf(linkRefusal !== null)(`X3 (transposé, D-232) lien vers un fichier hors de l’espace à la place de la copie de travail : le fichier visé n’est ni écrit ni rendu inscriptible, rien sous modeles/<id>/ hors le fichier de la version, aucun dossier de travail resté${IGNORE}`, async () => {
     const target = writeDocx(join(env.root, 'ailleurs', 'Protégé.docx'), p('Fichier hors de l’espace'));
     chmodSync(target, 0o444);
     const before = [sha256(readFileSync(target)), statSync(target).mode & 0o777];
-    let anon = '';
-    hook.plant = {
-      match: (path) => path.endsWith('.anon'),
-      act: (path) => {
-        anon = path;
-        symlinkSync(target, path);
-      },
-    };
-    const t = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Modèle.docx')), name: 'Modèle', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
-    expect(anon).not.toBe('');
-    expect([sha256(readFileSync(target)), statSync(target).mode & 0o777]).toEqual(before);
-    expect(lstatSync(anon, { throwIfNoEntry: false })).toBeUndefined();
-    const stored = anon.slice(0, -'.anon'.length);
-    expect(lstatSync(stored).isFile()).toBe(true);
-    expect(sha256(readFileSync(stored))).toBe(t.versions[0]!.sha256);
-    expect(readdirSync(dirname(anon))).toEqual([basename(stored)]);
+    await inPrivateTmp(async (_tmp, leftovers) => {
+      let planted = '';
+      hook.plant = {
+        match: (path) => WORK_COPY.test(path),
+        act: (path) => {
+          planted = path;
+          replaceByLink(path, target);
+        },
+      };
+      const issue = await importIssue();
+      expect(planted).not.toBe('');
+      expect([sha256(readFileSync(target)), statSync(target).mode & 0o777]).toEqual(before);
+      expectIssue(issue);
+      expect(leftovers()).toEqual([]);
+    });
   });
 
-  it.skipIf(linkRefusal !== null)(`X3b lien sans cible : retiré lui-même, aucun fichier n’est créé à sa cible, le modèle est importé${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`X3b (transposé, D-232) lien sans cible à la place de la copie de travail : aucun fichier n’est créé à sa cible, rien sous modeles/<id>/, aucun dossier de travail resté${IGNORE}`, async () => {
     const target = join(env.root, 'ailleurs', 'créé-par-le-lien.docx');
-    let anon = '';
-    hook.plant = {
-      match: (path) => path.endsWith('.anon'),
-      act: (path) => {
-        anon = path;
-        symlinkSync(target, path);
-      },
-    };
-    const t = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Modèle.docx')), name: 'Modèle', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
-    expect(anon).not.toBe('');
-    expect(existsSync(target)).toBe(false);
-    expect(readdirSync(join(env.root, 'ailleurs'))).toEqual([]);
-    expect(lstatSync(anon, { throwIfNoEntry: false })).toBeUndefined();
-    expect(readdirSync(dirname(anon))).toEqual([basename(anon.slice(0, -'.anon'.length))]);
-    expect(t.versions).toHaveLength(1);
+    await inPrivateTmp(async (_tmp, leftovers) => {
+      let planted = '';
+      hook.plant = {
+        match: (path) => WORK_COPY.test(path),
+        act: (path) => {
+          planted = path;
+          replaceByLink(path, target);
+        },
+      };
+      const issue = await importIssue();
+      expect(planted).not.toBe('');
+      expect(existsSync(target)).toBe(false);
+      expect(readdirSync(join(env.root, 'ailleurs'))).toEqual([]);
+      expectIssue(issue);
+      expect(leftovers()).toEqual([]);
+    });
   });
 });
 
