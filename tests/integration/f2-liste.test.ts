@@ -198,9 +198,18 @@ describe('F2 — la liste : fichiers hostiles, sans empêcher de lister les autr
     }
     // Un nom de 256 signes ne peut pas exister sous Linux : il est refusé par `isListableName` (essai du noyau).
     for (const bad of ['CON.posprojet', 'a:b.posprojet', 'nom .posprojet', 'nom..posprojet.', 'x.posprojet.project-os-tmp', 'notes.txt', 'programme.exe']) {
-      put(bad, good);
-      expected += 1;
+      try {
+        put(bad, good);
+        expected += 1;
+      } catch (e) {
+        // Windows peut refuser le nom réservé « CON » (périphérique) ; sous Linux toute écriture doit réussir.
+        if (process.platform !== 'win32') throw e;
+      }
     }
+    // Windows (NTFS) ne crée pas ces noms tels quels : « CON » est un périphérique (rien n'est créé), « a:b » écrit le flux « b.posprojet »
+    // du fichier « a », « nom..posprojet. » devient « nom..posprojet ». Le décompte attendu est celui des entrées réellement présentes ;
+    // tout ce qui n'est pas « valide.posprojet » doit rester ignoré et compté (la branche Linux garde son décompte exact).
+    if (process.platform === 'win32') expected = readdirSync(reserved).filter((n) => n !== 'valide.posprojet').length;
     const r = await list();
     expect(names(r)).toEqual(['valide.posprojet']);
     expect(r.ignored).toBe(expected);
