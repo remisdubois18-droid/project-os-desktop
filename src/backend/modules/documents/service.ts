@@ -11,7 +11,7 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants as fsConstants, copyFileSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { chmodSync, closeSync, copyFileSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join } from 'node:path';
 import type {
@@ -67,7 +67,7 @@ import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from
 import { copyExportFile, prepareExportTarget } from '../../util/export-target';
 import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
-import { READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
+import { openNoFollowSync, READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { ADAPTERS, adapterFor, adapterOf } from './adapters';
@@ -432,7 +432,7 @@ const tempBeside = (target: string): string => `${target}.${randomUUID()}${TEMP_
 function copyToNewFile(source: string, temp: string, what: string, opts: { noFollow?: boolean; maxBytes?: number } = {}): CopyOutcome {
   let input: number;
   try {
-    input = openSync(source, READ_NONBLOCK | (opts.noFollow ? fsConstants.O_NOFOLLOW : 0));
+    input = opts.noFollow ? openNoFollowSync(source, READ_NONBLOCK) : openSync(source, READ_NONBLOCK);
   } catch (e) {
     return isAbsent(e) ? 'absent' : 'unreadable';
   }
