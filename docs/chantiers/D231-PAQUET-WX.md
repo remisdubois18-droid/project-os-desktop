@@ -9,6 +9,11 @@
 - **UC-23 et UC-24** : les fonctions restent à leurs titulaires (FORMATS, clos, puis COORD) ; cette tranche ne fait que durcir l'écriture des fichiers (constat `UC_PARTAGE` du contrôle, tranché par écrit, précision (d)).
 - **Ordre d'intégration** : `D231-PAQUET-WX` avant `D231-MODELES-SANS-LIEN`, dont les essais sont rejoués après (précision (e)).
 - **Relance 1 (moment B, 2026-11-15, après la revue adverse)** : régression bloquante de la première version (temporaire voisin au nom allongé de 46 octets : ENAMETOOLONG sur un modèle au nom long non latin, cas sain refusé) : le résultat intermédiaire est produit dans un **dossier privé neuf** (`mkdtemp`, nom court), jamais à côté de `out`, relu par descripteur sans suivre de lien, retiré dans tous les cas ; `out` en création exclusive ; erreurs autres qu'EEXIST rendues comme avant ; essais : nom long non latin (rouge d'abord contre la première version), contenu de la branche « métadonnées retirées » vérifié, course rendue par un espion.
+- **Relance 2 (moment B, 2026-11-15, après la seconde revue adverse)**, dans `anonymizedCopy` :
+  - Windows : `CREATE_NEW` sans `FILE_FLAG_OPEN_REPARSE_POINT` suivrait un lien sans cible (doute fort, source libuv) : relevé `lstat(out)` juste avant l'ouverture (quelque chose existe : refus clair), puis recoupement après l'ouverture (`lstat(out)` fichier ordinaire, pas un lien, même `ino` que `fstat` du descripteur ; sinon refus) ;
+  - comportement d'avant rendu : dossier de `out` créé s'il manque (comme `writeFileAtomic`) ; erreurs décrites exactement ;
+  - retrait impossible du dossier privé : trace selon la convention (`console.warn`, préfixe `[documents:nettoyage]`, « supprimez-le », le dossier contient une copie du modèle) ; dossier temporaire du système inutilisable : message clair ;
+  - essais : codes portables (`ENOTDIR` ou `ENOENT` sous Windows), lien posé à l'instant de l'ouverture (espion), échec de l'écriture finale dans la branche « métadonnées retirées », trace du retrait impossible.
 
 ## Fichiers attribués
 

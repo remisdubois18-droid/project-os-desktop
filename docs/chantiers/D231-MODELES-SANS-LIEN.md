@@ -15,8 +15,12 @@
   - `storeTemplateFile` : relecture du temporaire `.anon` sans suivre de lien (descripteur ouvert sans suivi, type contrôlé) ;
   - essais : `it.skipIf` là où un lien ne peut pas être créé, attentes de mode portables sous Windows, cas d'un dossier du chemin lié pour la publication.
 - **Fonctions ajoutées** : `discardTemplateDraft`, la relecture de `.anon` dans `storeTemplateFile`.
+- **Relance 2 (moment B, 2026-11-15, après la seconde revue adverse)**, dans les mêmes fonctions :
+  - `addFromLibrary` et `storeTemplateFile` : le paquet de la bibliothèque et la copie anonymisée `.anon` sont produits dans un **dossier de travail privé** (`runInWorkDirectory`, comme `exportTemplateFile`), jamais dans `files/documents/modeles/<id>/` ; inspection, taille et empreinte tirées de ce dossier privé ou des octets écrits, jamais d'une relecture par chemin de la cible ;
+  - essais : ouverture silencieuse du rejeu reçu (lien posé entre l'inscription et l'ouverture), chemin d'échec de `writeNewTemplate`, second relevé de `discardTemplateDraft`, abandon dans le parcours sain, rejeu de source `point`, import d'un modèle au nom long non latin par l'appelant.
+- **Fonction ajoutée** : le chemin d'échec de `writeNewTemplate` (retrait du fichier, déjà touché en relance 1).
 
 ## Fichiers attribués
 
-- `src/backend/modules/documents/service.ts` (seulement les fonctions des modèles : `storeTemplateFile`, `addFromLibrary`, import d'une version de modèle, `publishTemplateVersion`, `discardTemplateDraft`, chemins `files/documents/modeles/…`)
+- `src/backend/modules/documents/service.ts` (seulement les fonctions des modèles : `storeTemplateFile`, `addFromLibrary`, import d'une version de modèle, `publishTemplateVersion`, `discardTemplateDraft`, le chemin d'échec de `writeNewTemplate`, chemins `files/documents/modeles/…`)
 - `tests/integration/d231-modeles-sans-lien.test.ts`
