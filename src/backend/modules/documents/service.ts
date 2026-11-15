@@ -11,7 +11,7 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { chmodSync, closeSync, constants, copyFileSync, existsSync, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
 import type {
@@ -687,6 +687,19 @@ function folderLinkRefusal(link: string, documentDir: string, opening = false): 
 }
 
 /**
+ * Dossier ou fichier d'un modèle remplacé par un lien (D231-MODELES-SANS-LIEN, m7 de la revue de D229-COPIES-SANS-LIEN) :
+ * rien n'est écrit à travers lui (import d'une version, copie, bibliothèque) ni protégé (publication : pas de `chmod`).
+ */
+function templateLinkRefusal(link: string, root: string, publishing = false): PosError {
+  const name = relative(root, link).split(sep).join('/');
+  return new PosError(
+    'CONFLICT',
+    `« ${name} », dans les modèles, a été remplacé par un lien : Project OS ne le suit pas et n’y a rien ${publishing ? 'publié ni changé' : 'écrit'}. Remettez ce ${publishing ? 'fichier ou ce dossier' : 'dossier ou ce fichier'} à sa place, puis réessayez.`,
+    { path: link },
+  );
+}
+
+/**
  * Dossier `dir` sous `root` à sa place (D229-COPIES-SANS-LIEN (5), règle d'`atItsPlace` de `projectfile/shared.ts`) : sous
  * Windows, une jonction vers un chemin de volume (`\\?\Volume{…}\…`) n'est pas vue comme un lien par `lstat` de Node. Son
  * chemin réel doit être celui de `root` suivi du chemin relatif ; à la casse près sous Windows, à la casse et à la forme
@@ -1113,6 +1126,8 @@ export class DocumentService {
     const fileName = opts.fileName ?? safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
     const relativePath = `files/documents/modeles/${templateId}/v${version}-${fileName}`;
     const target = this.absWrite(relativePath);
+    // D231-MODELES-SANS-LIEN (1) : dossiers du chemin et fichier de la version vus par `lstat` et à leur place, avant toute écriture.
+    this.assertTemplatePathInPlace(relativePath);
     let removed: string[] = [];
     if (opts.anonymize) {
       mkdirSync(join(target, '..'), { recursive: true });
@@ -1237,6 +1252,7 @@ export class DocumentService {
     const versionId = this.s.newEntityId();
     const fileName = safeFileName(`${lib.name}.docx`);
     const dir = this.absWrite(`files/documents/modeles/${id}`);
+    this.assertTemplatePathInPlace(`files/documents/modeles/${id}/.bibliotheque.docx`);
     mkdirSync(dir, { recursive: true });
     const built = join(dir, '.bibliotheque.docx');
     removeQuietly(built);
@@ -1446,6 +1462,8 @@ export class DocumentService {
       const t = this.templateRow(v.template_id);
       if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant de publier.');
       this.requireAssociation(t, 'le publier');
+      // D231-MODELES-SANS-LIEN (2) : lien (même sans cible) à la place du fichier ou d'un dossier : refus avant toute inscription.
+      this.assertTemplatePathInPlace(v.relative_path, true);
       const validation = this.validateBindingsOf(v.id, methodVersion);
       const errors = validation.issues.filter((i) => i.severity === 'error');
       if (errors.length) {
@@ -1471,7 +1489,14 @@ export class DocumentService {
     });
     const v = this.versionRow(versionId);
     try {
-      chmodSync(this.abs(v.relative_path), 0o444);
+      // Jamais de `chmod` à travers un lien : descripteur ouvert sans suivre de lien (`openNoFollowSync`), puis `fchmod`
+      // (D231-MODELES-SANS-LIEN (2)). Un lien posé depuis le contrôle ci-dessus est refusé par l'ouverture (ELOOP, ignoré).
+      const fd = openNoFollowSync(this.abs(v.relative_path), READ_NONBLOCK);
+      try {
+        fchmodSync(fd, 0o444);
+      } finally {
+        closeSync(fd);
+      }
     } catch {
       /* la protection du fichier est une précaution ; l'empreinte reste contrôlée à l'usage */
     }
@@ -1850,6 +1875,15 @@ export class DocumentService {
       if (!st.isDirectory()) return null;
     }
     return null;
+  }
+
+  /**
+   * Chemin `relativePath` d'un modèle (`files/documents/modeles/<id>/…`) : aucun de ses éléments sous la racine des documents
+   * n'est un lien ni un dossier hors de sa place (`copyLink`, D231-MODELES-SANS-LIEN) ; sinon refus CONFLICT, rien écrit.
+   */
+  private assertTemplatePathInPlace(relativePath: string, publishing = false): void {
+    const link = this.copyLink(relativePath);
+    if (link) throw templateLinkRefusal(link, this.abs('files/documents'), publishing);
   }
 
   /** Dossier `relativeDir` du document (ou l'un de ceux au-dessus) remplacé par un lien : refus (`folderLinkRefusal`). */
