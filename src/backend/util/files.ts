@@ -12,7 +12,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open, rm } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { requireTrustedAncestry } from './ancestry';
 import { sha256File } from './hash';
@@ -334,8 +334,22 @@ export function removeQuietly(path: string): void {
   }
 }
 
-/** Rend un fichier modifiable (avant remplacement ou suppression) ; sans effet si c'est impossible. */
+/**
+ * Rend un fichier modifiable (avant remplacement ou suppression) ; sans effet si c'est impossible. Un lien (symbolique ou
+ * jonction) est refusé (D229-COPIES-SANS-LIEN) : `chmod` le suivrait et lèverait la protection en écriture du fichier
+ * visé ; relevé sans le suivre (`lstat`), rien n'est touché. Aucun fichier de l'espace n'est légitimement un lien.
+ * Limite : un lien posé entre ce relevé et `chmod` est encore suivi (pas de `lchmod` hors macOS).
+ */
 export function makeWritable(path: string): void {
+  let link = false;
+  try {
+    link = lstatSync(path).isSymbolicLink();
+  } catch {
+    /* absent ou non relevé : `chmod` ci-dessous, sans effet s'il échoue */
+  }
+  if (link) {
+    throw new PosError('VALIDATION', `Un lien a pris la place du fichier « ${basename(path)} » : Project OS ne le suit pas, ne change pas les droits du fichier visé et n’a rien remplacé. Remettez à cet emplacement le fichier lui-même, puis réessayez.`, { path });
+  }
   try {
     chmodSync(path, 0o644);
   } catch {

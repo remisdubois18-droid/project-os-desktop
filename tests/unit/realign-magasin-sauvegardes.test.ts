@@ -432,6 +432,9 @@ describe('pertes antérieures à ce chantier, dites au bilan (« jamais perdu sa
     write(oldDir, 'files/temoin-station/entree/note.txt');
     write(oldDir, 'files/backup/auto/avant-migration-2026-10-01T08-00-00-000Z.posbackup');
     write(oldDir, 'files/notes/b.txt.0a1b2c.project-os-tmp');
+    // Double du texte d'un relevé interrompu (D229-COPIES-SANS-LIEN, relance 2, décision (9) : `.releve-<aléa>.project-os-tmp.<ext>`,
+    // reconnu par son préfixe comme dans `documents/folder.ts`) : temporaire, non compté.
+    write(oldDir, 'files/notes/.releve-0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.project-os-tmp.docx');
     const modules = [temoin(), { id: 'temoin-poste', migrations: [], replication: { stationFileDirs: ['temoin-station'] } } satisfies BackendModule];
     const report = reportStationData({ oldDirectory: oldDir, prepDirectory: prepDir, modules, accountId: 'acc-1', seq: 5, now: NOW });
     expect(report.unservedFilesLost).toBe(3);
