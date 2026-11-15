@@ -78,3 +78,12 @@ Aucune : aucun défaut du produit constaté sous Windows (`src/` non modifié).
 - Chaque lot rejoué : 58 (474 réussis, 17 ignorés), 67 (964, 4 ignorés), 62 (928), 64 (864).
 - Ma part entière rejouée à la fin (`npx vitest run` des 251 fichiers) : **251 fichiers réussis, 3230 essais réussis, 21 ignorés**, 0 échec.
 - `git diff` relu : aucune assertion Linux modifiée. Aucune exécution GitHub Actions ; `.github/recette-windows.demande.json` intact.
+
+
+## Revue d'intégration (ORCH, D-229)
+
+Revue adverse de la fusion des parts D228-PORT-0 à 7 (tête `06ea1dc3`), à partir du journal Vitest Windows du run 43643654092 (commit `949d7f71`, avant la fusion ; extrait de 4 999 lignes, 280 fichiers). « Réfuté » : l'essai d'origine est vert sous Windows sans la modification. Corrections faites dans l'arbre de correction D-229 ; le reste de cette fiche n'est pas réécrit.
+
+- **`formats-excel-supervision.test.ts:112` : commentaire périmé corrigé.** « lien de fichier hors Windows seulement » devient « lien de fichier joué partout, saut motivé sous Windows seulement si le privilège manque » (ce que fait l'essai suivant depuis cette part).
+- **`corr-audit-47-temporaire-prive.test.ts` : contrôle positif ajouté.** Les deux essais « plus aucun reliquat », seuls joués sous Windows, vérifient d'abord qu'un fichier temporaire a bien été vu pendant la réception : sans ce contrôle, un temporaire écrit ailleurs que là où l'essai regarde les laissait verts à vide (mutation des préfixes cherchés : rouges avec le contrôle, verts sans lui ; annulée). Vrai sous Linux (3/3).
+- **`w4-4-confirmations`, `w5-1-gardes-navigation` : `fileURLToPath`.** L'expression régulière de cette part (barre initiale retirée devant une lettre de lecteur) marchait pour `D:\…` mais pas pour un dossier partagé (`\\serveur\…` : l'hôte est perdu) ; remplacée par `fileURLToPath`, comme `t12-sans-methode-cachee` (part 3) et `t11-balayage` (part 6).

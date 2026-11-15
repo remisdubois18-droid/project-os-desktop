@@ -60,3 +60,10 @@ Toutes sous Linux (Node du conteneur), aucune sous Windows.
 - `git diff` relu : une seule assertion touchée (le calcul de la liste, pas son attendu) ; aucune assertion Linux changée.
 - Limites : jugement de lecture, pas d'exécution Windows ; les 158 fichiers de logique pure n'ont reçu que le balayage par motifs ; le produit n'a pas été modifié.
 - Décisions ouvertes : lever ou non les sauts de H2 ; mesurer H3 au prochain passage.
+
+
+## Revue d'intégration (ORCH, D-229)
+
+Revue adverse de la fusion des parts D228-PORT-0 à 7 (tête `06ea1dc3`), à partir du journal Vitest Windows du run 43643654092 (commit `949d7f71`, avant la fusion ; extrait de 4 999 lignes, 280 fichiers). « Réfuté » : l'essai d'origine est vert sous Windows sans la modification. Corrections faites dans l'arbre de correction D-229 ; le reste de cette fiche n'est pas réécrit.
+
+- **`tests/unit/t11-balayage.test.ts:12` : oubli certain.** Même motif que `t12-sans-methode-cachee` (part 3) : `new URL('../../', import.meta.url).pathname` puis `join` ; sous Windows `\D:\a\…`, résolu en `D:\D:\a\…` (introuvable : le fichier entier tombe à la collecte). Corrigé par `fileURLToPath(new URL('../../', import.meta.url))`. Simulation avec les règles de Windows (`path.win32`, `fileURLToPath(…, { windows: true })`) : forme d'avant `D:\D:\a\…\src\backend\modules\automations`, forme corrigée `D:\a\…\src\backend\modules\automations` ; sous Linux, chaîne identique. Inventaire du motif dans `tests/` : `t11-balayage` (corrigé), `t12-sans-methode-cachee` (déjà corrigé, part 3), `w4-4-confirmations` et `w5-1-gardes-navigation` (contournés par la part 5, rendus à `fileURLToPath`) ; les autres `.pathname` sont des adresses `http` (serveurs simulés, connecteurs), sans objet.

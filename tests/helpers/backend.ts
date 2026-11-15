@@ -56,20 +56,31 @@ export interface OptionsRetrait {
 }
 
 /**
+ * Au-delà de ce nombre d'essais (le maximum d'avant, hors Windows), un retrait réussi est écrit sur la sortie d'erreur : le
+ * journal de la recette Windows montre ainsi si les essais 5 à 8 servent (D-229).
+ */
+const ESSAIS_SANS_JOURNAL = ESSAIS_RETRAIT.autre;
+
+/**
  * Retire le dossier d'un espace d'essai (`removeTreeSync`, qui lève les attributs de lecture seule), avec des reprises
  * bornées : pause de 100 ms × numéro d'essai. Sous Windows, un verrou passager (antivirus, indexation) sur les fichiers
- * SQLite tout juste fermés dure plus longtemps que les 0,6 s d'avant : huit essais ; ailleurs, quatre (comportement d'avant).
+ * SQLite tout juste fermés peut durer plus longtemps que les 0,6 s d'avant : huit essais ; ailleurs, quatre (comportement
+ * d'avant). Un retrait qui n'a réussi qu'après plus de quatre essais laisse une ligne « [essai] retrait de l'espace après N
+ * essais (…) » sur la sortie d'erreur.
  */
 export function retirerAvecReprises(root: string, options: OptionsRetrait = {}): void {
   const max = (options.plateforme ?? process.platform) === 'win32' ? ESSAIS_RETRAIT.win32 : ESSAIS_RETRAIT.autre;
   const retirer = options.retirer ?? removeTreeSync;
   const attendre = options.attendre ?? ((ms: number) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms));
+  let dernierRefus = '';
   for (let attempt = 1; ; attempt++) {
     try {
       retirer(root);
+      if (attempt > ESSAIS_SANS_JOURNAL) process.stderr.write(`[essai] retrait de l'espace après ${attempt} essais (${root} ; dernier refus : ${dernierRefus})\n`);
       return;
     } catch (e) {
       if (attempt >= max) throw e;
+      dernierRefus = (e as NodeJS.ErrnoException).code ?? (e instanceof Error ? e.message : String(e));
       attendre(100 * attempt);
     }
   }

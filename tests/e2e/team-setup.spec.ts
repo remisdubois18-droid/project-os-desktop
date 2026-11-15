@@ -10,7 +10,7 @@
  * la seconde instance : « Rejoindre » complet, compte choisi, poste inscrit.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
@@ -80,7 +80,7 @@ function startPoint(root: string, archive: string, tls?: { cert: string; key: st
     const child = spawn(process.execPath, [script], {
       env: {
         PATH: process.env.PATH ?? '',
-        // Windows : un processus Node lancé sans SystemRoot (et TEMP/TMP) n'a ni Winsock ni dossier temporaire ; même liste que le produit (point-admin/process.ts).
+        // Windows : redondant sous Node (libuv recopie du parent SYSTEMROOT, TEMP, PATH, USERPROFILE, WINDIR… quand l'environnement fourni ne les contient pas) ; explicite par prudence.
         ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot ?? '', TEMP: process.env.TEMP ?? '', TMP: process.env.TMP ?? '' } : {}),
         POS_SYNC_TOKEN: BOOTSTRAP,
         POS_SYNC_DATA: data,
@@ -119,6 +119,14 @@ function issueTokenHttps(port: number, ca: string, accountId: string): Promise<s
 }
 
 test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et rôles », point, jeton de compte rendu une seule fois ; rejoindre : refus lisibles', async () => {
+  // Joué sous Windows aussi (D-229, décision d'ORCH sur D1) : la fin du parcours crée le certificat du point par
+  // `deploy/point/generer-certificat.sh`, qui exige `sh` et `openssl` sur le PATH. Assertion d'entrée, jamais un saut : un poste
+  // sans eux échoue ici, avec la cause, et non au bout du parcours.
+  const sonde = spawnSync('sh', ['-c', 'openssl version'], { encoding: 'utf8' });
+  expect(
+    sonde.status,
+    `« sh -c "openssl version" » doit réussir sur ce poste (certificat autosigné du point, deploy/point/generer-certificat.sh) : code ${sonde.status}, ${sonde.error ? `erreur ${sonde.error.message}` : `sortie d'erreur « ${(sonde.stderr ?? '').trim()} »`}`,
+  ).toBe(0);
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Équipe');
@@ -527,7 +535,10 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   // Empreinte illisible : message exact du contrat, aucun appel ; sans empreinte : certificat refusé ; bonne empreinte
   // (forme d'OpenSSL à deux-points, majuscules, normalisée par la fonction partagée `normalizeCertificateSha256`) : jonction.
   const certDir = join(s.root, 'certificat');
-  execFileSync('sh', [resolve('deploy/point/generer-certificat.sh'), '127.0.0.1', certDir], { stdio: 'ignore' });
+  // Sortie d'erreur gardée : en cas d'échec, l'erreur levée par `execFileSync` la porte (« Command failed: … » suivi du texte du script),
+  // sauf pour l'étape « openssl req » que le script fait taire (2>/dev/null dans deploy/point/generer-certificat.sh) : son échec
+  // n'est dit que par le code de sortie ; la sonde ci-dessus ne couvre que l'absence d'openssl.
+  execFileSync('sh', [resolve('deploy/point/generer-certificat.sh'), '127.0.0.1', certDir], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
   const tls = { cert: join(certDir, 'point.crt'), key: join(certDir, 'point.key') };
   const certPem = readFileSync(tls.cert, 'utf8');
   const fingerprint = new X509Certificate(certPem).fingerprint256; // « AB:CD:… »

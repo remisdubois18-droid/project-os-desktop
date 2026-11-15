@@ -176,10 +176,7 @@ describe('classeur XLSX', () => {
 });
 
 describe('exécution', () => {
-  // Windows : « aux.csv » désigne le périphérique AUX (nom réservé même avec extension) ; le fichier source ne peut pas
-  // y être créé, le cas ne s'y présente pas. L'essai suivant, sans condition, éprouve la même règle avec un nom que
-  // Windows accepte.
-  it.skipIf(process.platform === 'win32')('range la copie du fichier source sous un nom portable : un nom réservé par Windows est évité (NOUVEAU-C-1)', async () => {
+  it('range la copie du fichier source sous un nom portable : un nom réservé par Windows est évité (NOUVEAU-C-1)', async () => {
     const path = writeLegacy('aux.csv');
     const batch = await execute(path, await preview(path));
     expect(batch.fileName).toBe('aux.csv');

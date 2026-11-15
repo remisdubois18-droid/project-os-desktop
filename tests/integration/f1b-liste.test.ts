@@ -52,14 +52,8 @@ describe('F1B — l’état de signature de chaque entrée', () => {
   });
   it('un lien, un dossier, des noms réservés ou de programme : ignorés comme avant, signés ou non', async () => {
     const before = (await listAs(kit.marie)).entries.length;
-    for (const name of ['CON.posprojet', 'a:b.posprojet']) {
-      try {
-        plant(kit, name, readFileSync(paulFile));
-      } catch (e) {
-        // Windows : « CON » est un périphérique (ouverture refusée sans console) et « a:b » désigne un flux de « a » ; sous Linux l'écriture doit réussir.
-        if (process.platform !== 'win32') throw e;
-      }
-    }
+    plant(kit, 'CON.posprojet', readFileSync(paulFile));
+    plant(kit, 'a:b.posprojet', readFileSync(paulFile));
     plant(kit, 'x.posprojet.exe', readFileSync(paulFile));
     symlinkSync(paulFile, join(kit.reserved, 'lien.posprojet'));
     const list = await listAs(kit.marie);

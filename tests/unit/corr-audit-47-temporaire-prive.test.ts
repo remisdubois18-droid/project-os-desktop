@@ -85,12 +85,14 @@ describe('CORR-AUDIT-47 point 4 — temporaire de réception privé', () => {
 
   it('fin de réception : plus aucun reliquat', async () => {
     const r = await run(async () => ({ status: 200, headers: new Headers(), body: new Uint8Array() }));
+    expect(r.seen.filter((x) => !x.dir).length, 'un fichier temporaire a été vu pendant la réception').toBeGreaterThan(0);
     expect(r.left).toEqual([]);
   }, 60_000);
 
   it('échec du point (erreur de transport) : plus aucun reliquat', async () => {
     const r = await run(() => Promise.reject(new Error('point injoignable')));
     expect(r.ok).toBe(false);
+    expect(r.seen.filter((x) => !x.dir).length, 'un fichier temporaire a été vu pendant la réception').toBeGreaterThan(0);
     expect(r.left).toEqual([]);
   }, 60_000);
 });

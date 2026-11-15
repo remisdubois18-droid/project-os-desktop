@@ -16,8 +16,11 @@ const fs = (await import(nodeFs)) as {
   readdirSync(p: string): string[];
   statSync(p: string): { isDirectory(): boolean };
 };
-// Sous Windows, `pathname` d'une URL `file:` commence par « /D:/… » (Node refuse ce chemin : ENOENT) : on retire la barre initiale devant une lettre de lecteur ; sous Linux, chemin inchangé.
-const RENDERER = decodeURIComponent(new URL('../../src/renderer', import.meta.url).pathname).replace(/^\/(?=[A-Za-z]:)/, '').replace(/\/$/, '');
+// `fileURLToPath` (comme t12-sans-methode-cachee) : sous Windows, `pathname` d'une URL `file:` rend « /D:/… », qui n'est pas un chemin
+// du système (lecteur, dossier partagé `\\serveur\…`, caractères encodés) ; sous Linux, même chaîne que `decodeURIComponent(pathname)`.
+const nodeUrl = 'node:url';
+const { fileURLToPath } = (await import(nodeUrl)) as { fileURLToPath(u: URL): string };
+const RENDERER = fileURLToPath(new URL('../../src/renderer', import.meta.url)).replace(/[\\/]$/, '');
 const readFileSync = fs.readFileSync;
 const src = (rel: string): string => readFileSync(`${RENDERER}/${rel}`, 'utf8');
 
