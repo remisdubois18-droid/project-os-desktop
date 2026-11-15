@@ -65,7 +65,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId, UUID_PATTERN } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { copyExportFile, prepareExportTarget } from '../../util/export-target';
-import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
+import { makeWritable, publishWithoutReplace, removeTreeSync, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
 import { samePlace } from '../../util/place';
@@ -1125,7 +1125,7 @@ export class DocumentService {
     sourcePath: string,
     templateId: string,
     version: number,
-    opts: { anonymize?: boolean | undefined; fileName?: string; acceptActiveContent?: boolean | undefined } = {},
+    opts: { anonymize?: boolean | undefined; fileName?: string; acceptActiveContent?: boolean | undefined; privateSource?: boolean } = {},
   ) {
     const adapter = adapterFor(opts.fileName ?? sourcePath);
     const sourceSize = fileSize(sourcePath);
@@ -1143,32 +1143,52 @@ export class DocumentService {
     const target = this.absWrite(relativePath);
     // D231-MODELES-SANS-LIEN (1) : dossiers du chemin et fichier de la version vus par `lstat` et à leur place, avant toute écriture.
     this.assertTemplatePathInPlace(relativePath);
+    // Relance 2 : ni copie anonymisée ni paquet de bibliothèque dans `files/documents/modeles/<id>/` (dossier des documents,
+    // partageable) : tout passe par un dossier de travail privé, et la taille, l'empreinte et l'inspection sont tirées de
+    // ce dossier ou des octets écrits, jamais d'une relecture par chemin de la cible, qu'un lien aurait pu remplacer.
     let removed: string[] = [];
+    let inspection = before;
+    let content: Buffer;
+    const limit = Math.max(MAX_DOCUMENT_BYTES, sourceSize * 2);
     if (opts.anonymize) {
-      mkdirSync(join(target, '..'), { recursive: true });
-      const temp = `${target}.anon`;
-      removeQuietly(temp);
-      try {
-        removed = adapter.anonymizedCopy(sourcePath, temp);
-        // Relecture sans suivre de lien (D231-MODELES-SANS-LIEN, relance 1) : un lien posé à la place du temporaire depuis son
-        // écriture est refusé (ELOOP), jamais lu ; un autre type que fichier ordinaire est refusé par `readBoundedFile`.
-        let anonymized: Buffer;
-        try {
-          anonymized = readBoundedFile(temp, Math.max(MAX_DOCUMENT_BYTES, sourceSize * 2), 'La copie anonymisée', { noFollow: true });
-        } catch (e) {
-          if ((e as NodeJS.ErrnoException).code === 'ELOOP') throw templateLinkRefusal(temp, this.abs('files/documents'));
-          throw e;
-        }
-        writeFileAtomic(target, anonymized, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
-      } finally {
-        removeQuietly(temp);
-      }
+      ({ removed, inspection, content } = this.inPrivateDirectory((dir) => {
+        const temp = join(dir, `copie${extname(fileName)}`);
+        const out = adapter.anonymizedCopy(sourcePath, temp);
+        // Inspection d'abord, relecture ensuite sans suivre de lien : un lien posé à la place de la copie avant la relecture est refusé (CONFLICT), jamais lu.
+        const inspected = adapter.inspect(temp);
+        return { removed: out, inspection: inspected, content: this.readPrivateFile(temp, limit, 'La copie anonymisée') };
+      }));
     } else {
-      writeFileAtomic(target, readFileSync(sourcePath), { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
+      content = opts.privateSource ? this.readPrivateFile(sourcePath, limit, 'Le paquet du modèle') : readFileSync(sourcePath);
     }
-    const content = readFileSync(target);
-    const inspection = adapter.inspect(target);
+    writeFileAtomic(target, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
     return { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content), removed };
+  }
+
+  /** Exécute `task` dans un dossier de travail privé du système (jamais dans l'espace), retiré en sortie par `removeTreeSync` ; un retrait impossible est tracé, jamais levé. */
+  private inPrivateDirectory<T>(task: (directory: string) => T): T {
+    const directory = mkdtempSync(join(tmpdir(), 'project-os-modele-'));
+    try {
+      return task(directory);
+    } finally {
+      try {
+        removeTreeSync(directory);
+      } catch (e) {
+        console.warn(`[documents:nettoyage] Le dossier de travail temporaire n’a pas pu être supprimé (${directory}) : ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  }
+
+  /** Relit un fichier du dossier de travail privé sans suivre de lien : un lien posé à sa place est refusé (CONFLICT), jamais lu. */
+  private readPrivateFile(path: string, max: number, subject: string): Buffer {
+    try {
+      return readBoundedFile(path, max, subject, { noFollow: true });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ELOOP') {
+        throw new PosError('CONFLICT', `${subject} a été remplacé par un lien pendant l’opération : Project OS ne le suit pas et n’a rien écrit.`);
+      }
+      throw e;
+    }
   }
 
   private insertTemplate(p: {
@@ -1275,18 +1295,12 @@ export class DocumentService {
     const id = this.s.newEntityId();
     const versionId = this.s.newEntityId();
     const fileName = safeFileName(`${lib.name}.docx`);
-    const dir = this.absWrite(`files/documents/modeles/${id}`);
-    this.assertTemplatePathInPlace(`files/documents/modeles/${id}/.bibliotheque.docx`);
-    mkdirSync(dir, { recursive: true });
-    const built = join(dir, '.bibliotheque.docx');
-    removeQuietly(built);
-    let stored: ReturnType<DocumentService['storeTemplateFile']>;
-    try {
+    // Paquet construit dans un dossier de travail privé (jamais sous modeles/<id>) et relu sans suivre de lien.
+    const stored = this.inPrivateDirectory((dir) => {
+      const built = join(dir, 'bibliotheque.docx');
       writeLibraryPackage(lib, built);
-      stored = this.storeTemplateFile(built, id, 1, { fileName });
-    } finally {
-      removeQuietly(built);
-    }
+      return this.storeTemplateFile(built, id, 1, { fileName, privateSource: true });
+    });
     const name = p.name ?? lib.name;
     this.writeNewTemplate(
       { templateId: id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}`, scope: 'private', ...this.recordedTemplateVersion(versionId, 1, stored, [], null) },
