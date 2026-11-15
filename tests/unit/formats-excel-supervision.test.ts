@@ -115,8 +115,13 @@ describe('publication des exports (export-publication.mjs)', () => {
     expect(() => assertOrdinaryAncestors(join(p, 'alias', 'case'), true)).toThrow();
     expect(assertOrdinaryAncestors(join(p, 'actual', 'case'), true)).toBe(join(p, 'actual', 'case'));
   }));
-  it.skipIf(WIN)('refuse un lien final', () => withRoot(p => {
-    writeFileSync(join(p, 'case'), 'x'); symlinkSync(join(p, 'case'), join(p, 'link'));
+  it('refuse un lien final', ctx => withRoot(p => {
+    writeFileSync(join(p, 'case'), 'x');
+    try { symlinkSync(join(p, 'case'), join(p, 'link')); } catch (e) {
+      // Sous Windows le lien de fichier exige un privilège (l'ouvrier hébergé est administrateur, D-226) : saut motivé sinon.
+      if (WIN && ['EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) return ctx.skip('Lien symbolique de fichier non permis sur ce poste Windows (privilège absent).');
+      throw e;
+    }
     expect(() => assertOrdinaryAncestors(join(p, 'link'), true)).toThrow();
   }));
   it('refuse une destination dans le dépôt, accepte un dossier voisin', () => withRoot(p => {

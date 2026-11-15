@@ -310,7 +310,8 @@ describe('SEC-2e — invité de réunion hors du journal d’activité ; nom de 
     let thrown = 0;
     port.guestsOf = (session, objectId) => {
       const caller = (new Error().stack ?? '').split('\n')[2] ?? '';
-      if (caller.includes('modules/extensions/')) {
+      // Sous Windows, un cadre de pile peut porter des '\' (chemin natif) : normalisés avant de chercher le dossier.
+      if (caller.replace(/\\/g, '/').includes('modules/extensions/')) {
         thrown++;
         throw new Error('port des invités illisible (essai)');
       }

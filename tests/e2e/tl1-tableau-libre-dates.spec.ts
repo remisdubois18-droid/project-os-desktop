@@ -11,6 +11,11 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 
+// D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
+// le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
+const SANS_DOUBLE_NOTIFICATION = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
+const MOTIF_SANS_DOUBLE = 'PROJECT_OS_FAKE_NOTIFICATION ignorée par l’application installée : aucun fichier de notifications à lire';
+
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
     async ({ method, params }) => {
@@ -156,6 +161,7 @@ test('deux tableaux : aucun filtre ni état de l’un ne subsiste dans l’autre
 });
 
 test('rappels : une carte à échéance dépassée ne déclenche pas la notification des rappels du projet ; la sienne est séparée (D-66, D-69, TL1B)', async () => {
+  test.skip(SANS_DOUBLE_NOTIFICATION, MOTIF_SANS_DOUBLE);
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await start(s);

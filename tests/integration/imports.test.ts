@@ -176,13 +176,26 @@ describe('classeur XLSX', () => {
 });
 
 describe('exécution', () => {
-  it('range la copie du fichier source sous un nom portable : un nom réservé par Windows est évité (NOUVEAU-C-1)', async () => {
+  // Windows : « aux.csv » désigne le périphérique AUX (nom réservé même avec extension) ; le fichier source ne peut pas
+  // y être créé, le cas ne s'y présente pas. L'essai suivant, sans condition, éprouve la même règle avec un nom que
+  // Windows accepte.
+  it.skipIf(process.platform === 'win32')('range la copie du fichier source sous un nom portable : un nom réservé par Windows est évité (NOUVEAU-C-1)', async () => {
     const path = writeLegacy('aux.csv');
     const batch = await execute(path, await preview(path));
     expect(batch.fileName).toBe('aux.csv');
     expect(batch.storedPath).toMatch(/^files\/imports\/[^/]+\/aux_\.csv$/);
     expect(readFileSync(join(wsDir, batch.storedPath!))).toEqual(readFileSync(path));
     // L'espace reste sauvegardable et restaurable sous Windows.
+    mkdirSync(join(env.root, 'sorties'), { recursive: true });
+    await app.call('backup.create', { destination: join(env.root, 'sorties', 'apres-import.posbackup'), password: 'mot-de-passe-de-test' });
+  });
+
+  it('range la copie sous un nom portable (blancs regroupés) : nom d’origine gardé, copie identique, espace sauvegardable (témoin NOUVEAU-C-1, tous systèmes)', async () => {
+    const path = writeLegacy('suivi   projet.csv');
+    const batch = await execute(path, await preview(path));
+    expect(batch.fileName).toBe('suivi   projet.csv');
+    expect(batch.storedPath).toMatch(/^files\/imports\/[^/]+\/suivi projet\.csv$/);
+    expect(readFileSync(join(wsDir, batch.storedPath!))).toEqual(readFileSync(path));
     mkdirSync(join(env.root, 'sorties'), { recursive: true });
     await app.call('backup.create', { destination: join(env.root, 'sorties', 'apres-import.posbackup'), password: 'mot-de-passe-de-test' });
   });

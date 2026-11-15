@@ -137,6 +137,9 @@ describe('F3B partie B — fichiers forgés du dossier', () => {
     const { back } = names(kit);
     const src = `${kit.reserved}/${back}`;
     for (const n of ['CON.posprojet', 'NUL.posprojet', 'a:b.posprojet', 'fin.posprojet.', 'x.posprojet:flux']) {
+      // Windows (NTFS) retire le point final (« fin.posprojet. » devient « fin.posprojet », une vraie copie du retour, nom valide) et
+      // « x.posprojet:flux » crée « x.posprojet » (vide) avec un flux : ces deux noms ne peuvent pas y être éprouvés tels quels.
+      if (process.platform === 'win32' && (n === 'fin.posprojet.' || n === 'x.posprojet:flux')) continue;
       try {
         writeFileSync(`${kit.reserved}/${n}`, readFileSync(src));
       } catch {

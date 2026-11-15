@@ -26,6 +26,9 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espace-reference');
 const contenu = (): ContenuEspace => JSON.parse(readFileSync(join(DOSSIER, NOM_CONTENU), 'utf8')) as ContenuEspace;
 
+/** Le journal est en JSON : sous Windows, un chemin y paraît avec ses antislashs doublés ; sans cette forme, `not.toContain(chemin)` serait toujours vrai. */
+const echappe = (chemin: string): string => JSON.stringify(chemin).slice(1, -1);
+
 let env: TestEnv;
 beforeEach(() => {
   env = testEnv();
@@ -197,7 +200,7 @@ describe('SM-21 (4) — migration forcée à échouer sur une copie de l’espac
     expect(refus.ok).toBe(false);
     const lignes = readTechLog().trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(lignes.filter((l) => l.method === 'workspace.open' || /MIGRAT/.test(String(l.code))), 'ligne de la migration échouée').toHaveLength(1);
-    for (const morceau of ['échec forcé', 'essai_sm21', directory, env.root, 'Projet simple']) expect(readTechLog()).not.toContain(morceau);
+    for (const morceau of ['échec forcé', 'essai_sm21', directory, env.root, echappe(directory), echappe(env.root), 'Projet simple']) expect(readTechLog()).not.toContain(morceau);
   });
 });
 
@@ -220,7 +223,7 @@ describe('SM-21 (5) — (J) la sauvegarde de sécurité échouée avant une mise
     expect(apres.lignes).toEqual(avant.lignes);
     const lignes = readTechLog().trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(lignes.filter((l) => /BACKUP/.test(String(l.code)) || l.method === 'workspace.open'), 'ligne (J) de la sauvegarde de sécurité échouée').toHaveLength(1);
-    for (const morceau of ['obstacle', 'Projet simple', directory, env.root]) expect(readTechLog()).not.toContain(morceau);
+    for (const morceau of ['obstacle', 'Projet simple', directory, env.root, echappe(directory), echappe(env.root)]) expect(readTechLog()).not.toContain(morceau);
   });
 });
 

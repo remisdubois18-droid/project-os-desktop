@@ -2,7 +2,7 @@
  * F3D (UC-42 partiel ; D-132 (4), D-136) — après « Rendre le projet », la copie de Marie se lit mais ne se modifie plus.
  * Postes simulés (Paul, Marie, Léa), horloges injectées : aucun essai ne dépend du jour. Constat rouge avant le code (cités au journal).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { call, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
@@ -50,6 +50,8 @@ describe('F3D — trous hors garde', () => {
     const before = versions();
     const abs = (await call(kit.marie.app, 'documents.pathToOpen', { documentId: doc.id })) as { path: string; readOnly: boolean };
     expect(abs.readOnly).toBe(true);
+    // Fichier de version en 0o444 : sous Windows l'attribut lecture seule refuse l'écriture (EPERM), même à un administrateur ; la protection est levée comme le ferait une modification hors application.
+    chmodSync(abs.path, 0o644);
     writeFileSync(abs.path, `${readFileSync(abs.path, 'utf8')}modifié hors application\n`);
     await call(kit.marie.app, 'documents.syncExternal', { projectId: P() });
     expect(versions()).toBe(before);

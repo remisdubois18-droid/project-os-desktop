@@ -39,7 +39,7 @@ function startPoint(root: string, archive: string): Promise<number> {
   buildSync({ entryPoints: [resolve('src/backend/sync-server/main.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: script, logLevel: 'error' });
   return new Promise((done, fail) => {
     const child = spawn(process.execPath, [script], {
-      env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: BOOTSTRAP, POS_SYNC_DATA: join(root, 'point'), POS_SYNC_ARCHIVE: archive },
+      env: { PATH: process.env.PATH ?? '', ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot ?? '', TEMP: process.env.TEMP ?? '', TMP: process.env.TMP ?? '' } : {}), POS_SYNC_TOKEN: BOOTSTRAP, POS_SYNC_DATA: join(root, 'point'), POS_SYNC_ARCHIVE: archive },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     children.push(child);

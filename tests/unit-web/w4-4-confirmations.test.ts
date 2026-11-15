@@ -16,7 +16,8 @@ const fs = (await import(nodeFs)) as {
   readdirSync(p: string): string[];
   statSync(p: string): { isDirectory(): boolean };
 };
-const RENDERER = decodeURIComponent(new URL('../../src/renderer', import.meta.url).pathname).replace(/\/$/, '');
+// Sous Windows, `pathname` d'une URL `file:` commence par « /D:/… » (Node refuse ce chemin : ENOENT) : on retire la barre initiale devant une lettre de lecteur ; sous Linux, chemin inchangé.
+const RENDERER = decodeURIComponent(new URL('../../src/renderer', import.meta.url).pathname).replace(/^\/(?=[A-Za-z]:)/, '').replace(/\/$/, '');
 const readFileSync = fs.readFileSync;
 const src = (rel: string): string => readFileSync(`${RENDERER}/${rel}`, 'utf8');
 

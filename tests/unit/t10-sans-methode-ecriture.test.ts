@@ -50,7 +50,8 @@ describe('t10 — aucune écriture, aucune table, aucune méthode rejouée', () 
   it('search.run n’est appelé que par le dispatcher : aucune autre source du backend ne le cite', () => {
     const allowed = new Set(['src/backend/modules/access/service.ts', 'src/backend/modules/access/index.ts']);
     const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : n.endsWith('.ts') ? [join(dir, n)] : []));
-    const offenders = walk('src/backend').filter((f) => !allowed.has(f) && !f.startsWith('src/backend/modules/search/') && /search\.run/.test(readFileSync(f, 'utf8')));
+    // Chemins comparés en `/` : `join` rend des `\\` sous Windows (D228-PORT-6).
+    const offenders = walk('src/backend').map((f) => f.replaceAll('\\', '/')).filter((f) => !allowed.has(f) && !f.startsWith('src/backend/modules/search/') && /search\.run/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
     // Dans `index.ts` du module, le gestionnaire est l'unique lieu où le service est construit.
     expect(readFileSync('src/backend/modules/search/index.ts', 'utf8').match(/new SearchService/g)).toHaveLength(1);

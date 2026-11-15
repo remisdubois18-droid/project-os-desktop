@@ -13,7 +13,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
@@ -79,12 +79,12 @@ test('vrai moteur : silence, puis courte phrase en français si une voix de synt
     await page.getByRole('button', { name: 'Méthode simple' }).first().click();
     await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
-    const card = page.locator(`[data-recording-panel="${m}"]`).locator(`[data-recording="${file.split('/').pop()}"]`);
+    const card = page.locator(`[data-recording-panel="${m}"]`).locator(`[data-recording="${basename(file)}"]`);
     await card.getByRole('button', { name: 'Transcrire', exact: true }).click();
     await expect(card.locator('[data-transcript]').last()).toBeVisible({ timeout: 8 * 60_000 });
     const list = await api<{ id: string; transcripts: { id: string }[] }[]>(page, 'recordings.list', { meetingId: m });
     const detail = await api<{ text: string }>(page, 'recordings.transcript', { id: list.find((r) => r.id === rec.id)!.transcripts[0]!.id });
-    results.push(`${file.split('/').pop()} : texte ${JSON.stringify(detail.text)}`);
+    results.push(`${basename(file)} : texte ${JSON.stringify(detail.text)}`);
   }
   const measures = await api<{ rows: unknown[]; medianRatio: number | null }>(page, 'recordings.measures', undefined);
   console.log(`Vrai moteur (Linux, voix de synthèse ou silence — pas l'essai réel) : ${results.join(' | ')} ; mesures : ${JSON.stringify(measures)}`);
