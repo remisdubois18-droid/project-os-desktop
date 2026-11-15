@@ -22,15 +22,25 @@
  * Non éprouvé sous Windows : `CREATE_NEW`, `lstat`/`fstat` (numéro d'un même fichier), `ENOENT` au lieu d'`ENOTDIR`,
  * retrait sous antivirus ; seule la simulation de `'wx'` qui suit un lien est jouée, sous Linux. Les essais à lien
  * exigent le droit d'en créer. À inscrire dans la prochaine demande de recette Windows (hors de cette tranche).
+ *
+ * Relance 3 : contrôle de place de `out` après l'ouverture (`ANON_PLACE`, objet de réglages exporté, jamais une variable
+ * d'environnement) pour une jonction vers un chemin de volume que `lstat` de Node suit sous Windows (le relevé et le
+ * recoupement la passent) : appareil du descripteur égal à celui du dossier, chemin réel de `out` égal à celui du dossier
+ * suivi du nom (`samePlace`) ; joué sous Linux par le double (`lstatFollows`, `folderDev`, `windowsWx`) et par `ANON_PLACE` ;
+ * essai Windows réel (`mountvol`, `mklink /J`), sauté ailleurs, non éprouvé sous Windows. Identités comparées en `bigint`
+ * (`inoSkew`). Le double intercepte toute ouverture de `out`, quel que soit le drapeau ; le descripteur est vérifié fermé
+ * (`outFd === -1`) après chaque appel. Trace du retrait impossible sans « faite » ; dossier du système plein à l'écriture
+ * du résultat intermédiaire nommé ; dossier de `out` impossible à créer (« rien à retirer ») : erreur système brute.
  */
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { fodtAdapter, odtAdapter } from '../../src/backend/modules/documents/odt';
-import { anonymizedCopy, writeEntries } from '../../src/backend/modules/documents/package';
+import { ANON_PLACE, anonymizedCopy, writeEntries } from '../../src/backend/modules/documents/package';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { IDENTIFYING_PROPS, writeDocx } from '../fixtures/documents/docx-builder';
 import { writeFlat } from '../fixtures/formats/flat-builder';
@@ -41,10 +51,18 @@ import { testEnv, type TestEnv } from '../helpers/backend';
  * Crochets d'essai du double de `node:fs` (course et plate-forme rendues déterministes, jamais par une variable
  * d'environnement lue par le produit) :
  * - `afterRead` : appelé après chaque `readFileSync` du module ;
- * - `outPath` : le `out` surveillé. `beforeOpen` est appelé juste AVANT l'ouverture exclusive réelle de `out` (le lien
- *   est posé à l'instant de l'ouverture), `afterOpen` juste APRÈS (échange du fichier ouvert) ;
- * - `windowsWx` : simulation « Windows » de `'wx'` (CREATE_NEW sans FILE_FLAG_OPEN_REPARSE_POINT, libuv `fs__open`) : un
- *   lien est suivi à sa cible, que `'wx'` crée si elle est absente ; non éprouvé sous Windows, c'est l'hypothèse de la revue ;
+ * - `outPath` : le `out` surveillé. TOUTE ouverture de `out`, quel que soit le drapeau (relance 3), appelle `beforeOpen`
+ *   juste AVANT l'ouverture réelle (le lien est posé à l'instant de l'ouverture) et `afterOpen` juste APRÈS (échange du
+ *   fichier ouvert) ; `outFd` est le descripteur relevé, remis à -1 à sa fermeture ;
+ * - `windowsWx` : simulation « Windows » d'une ouverture EXCLUSIVE (`'wx'`, `'wx+'`, `'ax'`, `'ax+'` ou bit `O_EXCL` : CREATE_NEW
+ *   sans FILE_FLAG_OPEN_REPARSE_POINT, libuv `fs__open`) : un lien est suivi à sa cible, que l'ouverture crée si elle est
+ *   absente ; non éprouvé sous Windows, c'est l'hypothèse de la revue ;
+ * - `lstatFollows` : `lstatSync(out)` suit le lien (jonction vers un chemin de volume, que `lstat` de Node suit sous
+ *   Windows : repli sur `stat`) ;
+ * - `folderDev` : `statSync` de ce dossier rend un appareil différent (le dossier est sur un autre volume que le fichier ouvert) ;
+ * - `inoSkew` : `fstatSync(fd, { bigint: true })` de `out` rend un numéro différent de 1, au-delà de 2^53 (arrondi à
+ *   l'identique en nombre JS) ; sans `bigint`, rien n'est changé ;
+ * - `failAnonWrite` : toute ouverture d'un fichier sous un dossier `project-os-anon-*` est refusée (ENOSPC : dossier du système plein) ;
  * - `failOutWrite` : l'écriture par le descripteur de `out` lui-même est refusée (disque plein) ;
  * - `rmdirBusy` : `rmdirSync` d'un dossier `project-os-anon-*` est refusé (EBUSY, antivirus).
  */
@@ -54,6 +72,10 @@ const hook = vi.hoisted(() => ({
   beforeOpen: null as null | (() => void),
   afterOpen: null as null | (() => void),
   windowsWx: false,
+  lstatFollows: false,
+  folderDev: '',
+  inoSkew: false,
+  failAnonWrite: false,
   failOutWrite: false,
   outFd: -1,
   rmdirBusy: false,
@@ -69,15 +91,33 @@ vi.mock('node:fs', async (original) => {
     }) as typeof actual.readFileSync,
     openSync: ((...args: Parameters<typeof actual.openSync>) => {
       const path = String(args[0]);
-      if (path !== hook.outPath || args[1] !== 'wx') return actual.openSync(...args);
+      if (hook.failAnonWrite && path.includes('project-os-anon-')) throw Object.assign(new Error(`ENOSPC: no space left on device, open '${path}'`), { code: 'ENOSPC' });
+      if (path !== hook.outPath) return actual.openSync(...args);
       if (hook.beforeOpen) hook.beforeOpen();
+      const flags = args[1];
+      const exclusive = (typeof flags === 'string' && ['wx', 'wx+', 'ax', 'ax+'].includes(flags)) || (typeof flags === 'number' && (flags & constants.O_EXCL) !== 0);
       let target = path;
-      if (hook.windowsWx && actual.lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) target = actual.readlinkSync(path);
+      if (hook.windowsWx && exclusive && actual.lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) target = actual.readlinkSync(path);
       const fd = actual.openSync(target, args[1], args[2]);
       hook.outFd = fd;
       if (hook.afterOpen) hook.afterOpen();
       return fd;
     }) as typeof actual.openSync,
+    lstatSync: ((...args: Parameters<typeof actual.lstatSync>) => {
+      if (hook.lstatFollows && String(args[0]) === hook.outPath) return (actual.statSync as (...a: unknown[]) => unknown)(...args);
+      return actual.lstatSync(...args);
+    }) as typeof actual.lstatSync,
+    statSync: ((...args: Parameters<typeof actual.statSync>) => {
+      const result = (actual.statSync as (...a: unknown[]) => unknown)(...args) as { dev: bigint | number } | undefined;
+      if (hook.folderDev !== '' && String(args[0]) === hook.folderDev && result) return Object.assign(Object.create(Object.getPrototypeOf(result)), result, { dev: typeof result.dev === 'bigint' ? result.dev + 1n : result.dev + 1 });
+      return result;
+    }) as typeof actual.statSync,
+    fstatSync: ((...args: Parameters<typeof actual.fstatSync>) => {
+      const result = (actual.fstatSync as (...a: unknown[]) => unknown)(...args) as { ino: bigint | number };
+      const options = args[1] as { bigint?: boolean } | undefined;
+      if (hook.inoSkew && args[0] === hook.outFd && options?.bigint === true) return Object.assign(Object.create(Object.getPrototypeOf(result)), result, { ino: (result.ino as bigint) + 1n });
+      return result;
+    }) as typeof actual.fstatSync,
     // Le numéro du descripteur de `out` est oublié à sa fermeture : un autre fichier ouvert ensuite peut le reprendre.
     closeSync: ((fd: number) => {
       if (fd === hook.outFd) hook.outFd = -1;
@@ -97,6 +137,22 @@ vi.mock('node:fs', async (original) => {
 
 const root = mkdtempSync(join(tmpdir(), 'd231-paquet-wx-'));
 afterAll(() => removeTreeSync(root));
+afterEach(() => {
+  hook.afterRead = null;
+  hook.outPath = '';
+  hook.beforeOpen = null;
+  hook.afterOpen = null;
+  hook.windowsWx = false;
+  hook.lstatFollows = false;
+  hook.folderDev = '';
+  hook.inoSkew = false;
+  hook.failAnonWrite = false;
+  hook.failOutWrite = false;
+  hook.outFd = -1;
+  hook.rmdirBusy = false;
+  ANON_PLACE.realpath = REAL_PLACE.realpath;
+  delete ANON_PLACE.platform;
+});
 
 /** Sonde : sous Windows, créer un lien symbolique de fichier demande un droit ; sans lui, EPERM. */
 const linkRefusal = ((): string | null => {
@@ -113,6 +169,7 @@ const linkRefusal = ((): string | null => {
     removeTreeSync(dir);
   }
 })();
+const REAL_PLACE = { realpath: ANON_PLACE.realpath };
 const IGNORE = linkRefusal ? ` — ignoré : ce poste refuse de créer un lien symbolique (${linkRefusal})` : '';
 
 let n = 0;
@@ -136,7 +193,9 @@ describe('anonymizedCopy : out en création exclusive', () => {
   it.each(CASES)('cas sain, %s : copie créée, résultat inchangé, aucun fichier voisin laissé', (_nom, make) => {
     const d = fresh();
     const c = make(d);
+    hook.outPath = c.out;
     const removed = c.adapter.anonymizedCopy(c.source, c.out);
+    expect(hook.outFd).toBe(-1); // descripteur de out fermé après la copie (une fuite tiendrait le fichier ouvert sous Windows)
     expect(removed.length > 0).toBe(c.removed);
     expect(statSync(c.out).isFile()).toBe(true);
     expect(readFileSync(c.out).equals(readFileSync(c.source))).toBe(!c.removed);
@@ -150,6 +209,7 @@ describe('anonymizedCopy : out en création exclusive', () => {
     // Rejouer sur une copie déjà présente : refus, octets de la copie conservés.
     const before = readFileSync(c.out);
     expect(() => c.adapter.anonymizedCopy(c.source, c.out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(hook.outFd).toBe(-1);
     expect(readFileSync(c.out).equals(before)).toBe(true);
   });
 
@@ -214,14 +274,6 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
       if (saved[v] === undefined) delete process.env[v];
       else process.env[v] = saved[v];
     }
-    hook.afterRead = null;
-    hook.outPath = '';
-    hook.beforeOpen = null;
-    hook.afterOpen = null;
-    hook.windowsWx = false;
-    hook.failOutWrite = false;
-    hook.outFd = -1;
-    hook.rmdirBusy = false;
   });
 
   const odtEntries = (source: string) => zipEntries(source).map(({ name, data }) => ({ name, data }));
@@ -334,8 +386,10 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
     hook.failOutWrite = true;
     hook.outPath = join(d, 'a.odt');
     expect(() => odtAdapter.anonymizedCopy(clean, hook.outPath)).toThrowError(expect.objectContaining({ code: 'ENOSPC' }));
+    expect(hook.outFd).toBe(-1);
     hook.outPath = join(d, 'b.odt');
     expect(() => odtAdapter.anonymizedCopy(dirty, hook.outPath)).toThrowError(expect.objectContaining({ code: 'INTERNAL', message: 'Le fichier n’a pas pu être écrit à cet emplacement.' }));
+    expect(hook.outFd).toBe(-1);
     expect(existsSync(join(d, 'a.odt'))).toBe(false);
     expect(existsSync(join(d, 'b.odt'))).toBe(false);
     expect(readdirSync(system)).toEqual([]);
@@ -351,7 +405,7 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
     return 'aucune erreur';
   };
 
-  it('dossier de out absent : créé dans les deux branches (comme writeFileAtomic) ; out sous un fichier : erreur système (code portable) ou INTERNAL, jamais CONFLICT', () => {
+  it('dossier de out absent : créé dans les deux branches (« métadonnées retirées » : comme writeFileAtomic ; « rien à retirer » : il donnait ENOENT, demande d’ORCH) ; out sous un fichier : erreur système brute (« rien à retirer », code portable) ou INTERNAL (« métadonnées retirées »), jamais CONFLICT', () => {
     const d = fresh();
     const clean = writeOdt(join(d, 's.odt'));
     const dirty = writeOdt(join(d, 'm.odt'), { meta: identifyingMeta() });
@@ -365,6 +419,12 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
     const raw = code(() => odtAdapter.anonymizedCopy(clean, join(d, 'fichier', 'copie.odt')));
     expect(['ENOTDIR', 'ENOENT']).toContain(raw);
     expect(raw).not.toBe('CONFLICT');
+    // Rien à retirer, dossier de out impossible à créer (un fichier au milieu du chemin) : l'erreur système brute, ni
+    // INTERNAL ni CONFLICT (le texte générique est réservé à « métadonnées retirées »).
+    const deep = code(() => odtAdapter.anonymizedCopy(clean, join(d, 'fichier', 'sous', 'copie.odt')));
+    expect(deep).toMatch(/^E[A-Z]+$/);
+    expect(deep).not.toBe('INTERNAL');
+    expect(deep).not.toBe('CONFLICT');
     // Métadonnées retirées : INTERNAL qui dit que l'écriture a échoué.
     for (const out of [join(d, 'fichier', 'copie.odt'), join(d, 'fichier', 'sous', 'copie.odt')]) {
       expect(code(() => odtAdapter.anonymizedCopy(dirty, out))).toBe('INTERNAL');
@@ -381,6 +441,7 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
     hook.outPath = c.out;
     hook.beforeOpen = () => symlinkSync(victim, c.out);
     expect(() => c.adapter.anonymizedCopy(c.source, c.out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(hook.outFd).toBe(-1);
     expect(readFileSync(victim, 'utf8')).toBe('ne pas toucher');
     expect(lstatSync(c.out).isSymbolicLink()).toBe(true);
     expect(readdirSync(system)).toEqual([]);
@@ -407,6 +468,7 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
       hook.windowsWx = true;
       hook.beforeOpen = () => symlinkSync(target, c.out);
       expect(() => c.adapter.anonymizedCopy(c.source, c.out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+      expect(hook.outFd).toBe(-1); // descripteur fermé au refus du recoupement
       // Limite dite : l'ouverture simulée a pu créer un fichier VIDE à la cible ; la copie n'y a jamais été écrite.
       expect(existsSync(target) ? statSync(target).size : 0).toBe(0);
       expect(lstatSync(c.out).isSymbolicLink()).toBe(true);
@@ -424,7 +486,111 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
         writeFileSync(out, 'autre fichier');
       };
       expect(() => odtAdapter.anonymizedCopy(source, out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+      expect(hook.outFd).toBe(-1);
       expect(readFileSync(out, 'utf8')).toBe('autre fichier');
+    });
+
+    it('identité comparée en bigint : un numéro de fichier qui ne diffère que de 1 au-delà de 2^53 est vu (en nombre JS, les deux seraient égaux)', () => {
+      expect(Number(2n ** 60n)).toBe(Number(2n ** 60n + 1n));
+      const d = fresh();
+      const source = writeOdt(join(d, 's.odt'));
+      const out = join(d, 'copie.odt');
+      hook.outPath = out;
+      hook.inoSkew = true;
+      expect(() => odtAdapter.anonymizedCopy(source, out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+      expect(hook.outFd).toBe(-1);
+    });
+  });
+
+  describe('contrôle de place de out après l’ouverture (relance 3) : jonction vers un chemin de volume que lstat de Node suit', () => {
+    it.skipIf(linkRefusal !== null).each(CASES)(`jonction sans cible à la place de out (lstat qui la suit : relevé et recoupement passent), %s : chemin réel écarté, CONFLICT, descripteur fermé, aucun octet à la cible${IGNORE}`, (_nom, make) => {
+      const d = fresh();
+      const c = make(d);
+      const target = join(d, 'ailleurs.bin');
+      symlinkSync(target, c.out);
+      hook.outPath = c.out;
+      hook.windowsWx = true;
+      hook.lstatFollows = true;
+      let message = '';
+      try {
+        c.adapter.anonymizedCopy(c.source, c.out);
+      } catch (e) {
+        expect((e as { code?: unknown }).code).toBe('CONFLICT');
+        message = (e as Error).message;
+      }
+      expect(message).not.toBe('');
+      // Le refus après ouverture ne prétend pas que rien n'a été suivi (limite : un fichier vide peut rester à la cible).
+      expect(message).not.toContain('ni suivi');
+      expect(hook.outFd).toBe(-1);
+      // Limite dite : l'ouverture simulée a pu créer un fichier VIDE à la cible, jamais retiré ; aucun octet de la copie.
+      expect(existsSync(target) ? statSync(target).size : 0).toBe(0);
+      hook.lstatFollows = false;
+      expect(lstatSync(c.out).isSymbolicLink()).toBe(true);
+      expect(readdirSync(system)).toEqual([]);
+    });
+
+    it('chemin réel de out écarté par ANON_PLACE (volume sans lettre, autre chemin que son dossier suivi du nom) : refus ; appareil identique', () => {
+      const d = fresh();
+      const source = writeOdt(join(d, 's.odt'));
+      const out = join(d, 'copie.odt');
+      hook.outPath = out;
+      ANON_PLACE.realpath = (path) => (path === out ? '/Volumes/autre/copie.odt' : realpathSync.native(path));
+      expect(() => odtAdapter.anonymizedCopy(source, out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+      expect(hook.outFd).toBe(-1);
+      // Limite dite : le fichier créé (vide) n'est jamais retiré.
+      expect(statSync(out).size).toBe(0);
+    });
+
+    it('appareil de out différent de celui de son dossier (autre volume) : refus même si le chemin réel est conforme', () => {
+      const d = fresh();
+      const source = writeOdt(join(d, 's.odt'));
+      const out = join(d, 'copie.odt');
+      hook.outPath = out;
+      hook.folderDev = d;
+      expect(() => odtAdapter.anonymizedCopy(source, out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+      expect(hook.outFd).toBe(-1);
+      expect(statSync(out).size).toBe(0);
+    });
+
+    it('chemin réel conforme à la casse près : accepté sous Windows (platform simulée), refusé ailleurs ; chemin réel illisible : jamais un faux refus', () => {
+      const d = fresh();
+      const source = writeOdt(join(d, 's.odt'));
+      ANON_PLACE.realpath = (path) => (path.endsWith('copie.odt') ? realpathSync.native(path).toUpperCase() : realpathSync.native(path));
+      ANON_PLACE.platform = 'win32';
+      odtAdapter.anonymizedCopy(source, join(d, 'a', 'copie.odt'));
+      expect(statSync(join(d, 'a', 'copie.odt')).size).toBeGreaterThan(0);
+      ANON_PLACE.platform = 'linux';
+      expect(() => odtAdapter.anonymizedCopy(source, join(d, 'b', 'copie.odt'))).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+      ANON_PLACE.realpath = () => {
+        throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
+      };
+      odtAdapter.anonymizedCopy(source, join(d, 'c', 'copie.odt'));
+      expect(statSync(join(d, 'c', 'copie.odt')).size).toBeGreaterThan(0);
+    });
+
+    // Windows réel seulement (recette ciblée) : vraie jonction vers le chemin de volume d'un fichier absent, posée à la place
+    // de `out` (chemin de volume, que Node suit). Calqué sur le cas (5) de `d229-copies-sans-lien-r2.test.ts`. Sans chemin de
+    // volume ou sans jonction possible : ignoré avec son motif. Non éprouvé sous Windows.
+    it.runIf(process.platform === 'win32')('Windows : jonction vers un chemin de volume à la place de out : CONFLICT, aucun octet écrit hors du dossier', (ctx) => {
+      const d = fresh();
+      const source = writeOdt(join(d, 's.odt'), { meta: identifyingMeta() });
+      const outside = join(d, 'hors-espace');
+      mkdirSync(outside);
+      const lettre = outside.slice(0, 3);
+      const vol = spawnSync('mountvol', [lettre, '/L'], { encoding: 'utf8' }).stdout?.trim() ?? '';
+      if (!/^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$/.test(vol)) ctx.skip(`chemin de volume de ${lettre} introuvable (mountvol : « ${vol.slice(0, 80)} »)`);
+      const out = join(d, 'copie.odt');
+      const target = join(outside, 'absente.bin');
+      const mk = spawnSync('cmd', ['/d', '/c', 'mklink', '/J', out, vol + target.slice(3)], { encoding: 'utf8' });
+      if (mk.status !== 0) ctx.skip(`jonction vers un chemin de volume impossible sur ce poste (mklink : ${`${mk.stdout}${mk.stderr}`.trim().slice(0, 120)})`);
+      try {
+        expect(() => odtAdapter.anonymizedCopy(source, out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+        expect(readdirSync(outside).filter((f) => f !== 'absente.bin')).toEqual([]);
+        expect(existsSync(target) ? statSync(target).size : 0).toBe(0);
+      } finally {
+        // `rmdir` retire la jonction elle-même, jamais le contenu de sa cible.
+        spawnSync('cmd', ['/d', '/c', 'rmdir', out], { encoding: 'utf8' });
+      }
     });
   });
 
@@ -436,7 +602,7 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
       for (const f of leftover()) removeTreeSync(join(system, f));
     });
 
-    it('copie faite et rendue, trace [documents:nettoyage] (dossier, copie du modèle, « supprimez-le »)', () => {
+    it('copie faite et rendue, trace [documents:nettoyage] (dossier, copie du modèle, « supprimez-le ») sans dire « faite »', () => {
       const d = fresh();
       const source = writeOdt(join(d, 's.odt'), { meta: identifyingMeta() });
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -448,10 +614,11 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
         expect(leftover()).toHaveLength(1);
         expect(warn).toHaveBeenCalledTimes(1);
         const message = String(warn.mock.calls[0]![0]);
-        expect(message).toContain('[documents:nettoyage]');
+        expect(message).toContain('[documents:nettoyage] Le dossier temporaire de la copie anonymisée n’a pas pu être supprimé');
         expect(message).toContain(join(system, leftover()[0]!));
         expect(message).toContain('contient une copie du modèle');
         expect(message).toContain('supprimez-le');
+        expect(message).not.toContain('faite');
       } finally {
         warn.mockRestore();
       }
@@ -470,12 +637,48 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
           }),
         ).toThrow(boom);
         expect(warn).toHaveBeenCalledTimes(1);
-        expect(String(warn.mock.calls[0]![0])).toContain('[documents:nettoyage]');
+        const message = String(warn.mock.calls[0]![0]);
+        expect(message).toContain('[documents:nettoyage] Le dossier temporaire de la copie anonymisée n’a pas pu être supprimé');
+        expect(message).toContain('contient une copie du modèle');
+        // La trace est émise aussi sur un échec : elle ne dit jamais que la copie est faite.
+        expect(message).not.toContain('faite');
         expect(existsSync(join(d, 'b.odt'))).toBe(false);
       } finally {
         warn.mockRestore();
       }
     });
+  });
+
+  it.each([
+    ['odt', 'm.odt'],
+    ['fodt', 'm.fodt'],
+  ] as const)('dossier du système plein à l’écriture du résultat intermédiaire (%s) : INTERNAL qui le nomme, rien copié, rien laissé', (kind, name) => {
+    const d = fresh();
+    const dirty = kind === 'odt' ? writeOdt(join(d, name), { meta: identifyingMeta() }) : writeFlat(join(d, name), { meta: identifyingMeta() });
+    const adapter = kind === 'odt' ? odtAdapter : fodtAdapter;
+    hook.failAnonWrite = true;
+    let message = '';
+    try {
+      adapter.anonymizedCopy(dirty, join(d, `copie.${kind}`));
+    } catch (e) {
+      expect((e as { code?: unknown }).code).toBe('INTERNAL');
+      message = (e as Error).message;
+    }
+    expect(message).toContain('Le dossier temporaire du système est inutilisable ou plein');
+    expect(message).toContain(system);
+    expect(existsSync(join(d, `copie.${kind}`))).toBe(false);
+    expect(readdirSync(system)).toEqual([]);
+  });
+
+  it('une erreur d’écriture intermédiaire qui n’est pas un PosError reste intacte (pas renommée en dossier du système plein)', () => {
+    const d = fresh();
+    const source = writeOdt(join(d, 's.odt'), { meta: identifyingMeta() });
+    const boom = new Error('écriture impossible');
+    expect(() =>
+      anonymizedCopy(source, join(d, 'b.odt'), odtEntries(source), () => {
+        throw boom;
+      }),
+    ).toThrow(boom);
   });
 
   it('dossier temporaire du système inutilisable (mkdtemp échoue) : INTERNAL clair qui le nomme, rien copié ; « rien à retirer » n’en dépend pas', () => {
@@ -520,7 +723,7 @@ describe('appelants réels : importTemplate et exportTemplateFile (nom long non 
     expect(readdirSync(join(t.versions[0]!.absolutePath, '..')).filter((f) => f.includes('.anon'))).toEqual([]);
   });
 
-  it('export anonymisé vers un nom de 200 octets : copie sans métadonnées, un export déjà présent est refusé (CONFLICT remonté)', async () => {
+  it('export anonymisé vers un nom de 199 octets : copie sans métadonnées ; cible déjà présente refusée par l’aide d’export (CONFLICT de prepareExportTarget, avant tout appel à l’adaptateur)', async () => {
     const source = writeOdt(join(env.root, 'modele.odt'), { meta: identifyingMeta() });
     const t = await app.call('documents.importTemplate', { sourcePath: source, name: 'À exporter', metadata: 'keep' });
     const target = join(env.root, `${'模'.repeat(65)}.odt`);
