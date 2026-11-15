@@ -73,11 +73,19 @@ describe('F2 — dépôt d’un projet complet', () => {
     }
   });
 
+  it.skipIf(!windows)('témoin Windows du mode 0640 (sauté sous Linux) : pas de droits POSIX, mais le fichier déposé n’est pas en lecture seule', async () => {
+    kit = await depositKit();
+    const r = await kit.deposit();
+    expect(statSync(join(kit.reserved, r.fileName)).mode & 0o222).not.toBe(0);
+  });
+
   it('les anciens fichiers de F1A restent à 0600 : build n’a pas changé', async () => {
     kit = await depositKit();
     const path = join(kit.env.root, 'moi.posprojet');
     await call(kit.paul.app, 'projectfile.build', { projectId: kit.seed.projectId, filePath: path, plain: true });
     if (!windows) expect(statSync(path).mode & 0o777).toBe(0o600);
+    // Windows : seul l'attribut lecture seule existe (mode 0o444 ou 0o666) ; le fichier fabriqué doit rester modifiable.
+    else expect(statSync(path).mode & 0o222).not.toBe(0);
   });
 
   it('second dépôt sans changement : « unchanged », rien d’écrit, l’ancien fichier nommé, aucun nouvel événement', async () => {

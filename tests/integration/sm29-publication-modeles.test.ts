@@ -4,7 +4,7 @@
  * français, au document attendu). Le lien modèle ↔ document attendu est tenu par le module Documents (SM-19) : le contrôle est au service
  * des méthodes, jamais dans la définition. Vrais espaces ; aucun modèle copié ni effacé.
  */
-import { appendFileSync, rmSync } from 'node:fs';
+import { appendFileSync, chmodSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -27,6 +27,14 @@ const fichierDuModele = (templateId: string): string => {
   const r = app.requireSession().db.get<{ relative_path: string }>('SELECT v.relative_path FROM document_template_versions v WHERE v.template_id = ? ORDER BY v.version DESC', templateId)!;
   return join(dossier, ...r.relative_path.split('/'));
 };
+/**
+ * Une version publiée est protégée en écriture (0o444). Windows : cela pose l'attribut « lecture seule » et `appendFileSync` échoue
+ * alors en EPERM (rmSync aussi, selon l'implémentation) ; chmod 0o644 retire l'attribut. Sans effet sur l'assertion testée.
+ */
+const modifiable = (chemin: string): string => {
+  chmodSync(chemin, 0o644);
+  return chemin;
+};
 const nouvelleVersion = async () => (await app.call('methods.createDraft', { from: { key: NOTE_METHOD_KEY, version: '1.0.0' } })).version as string;
 const publier = (version: string) => app.call('methods.publish', { key: NOTE_METHOD_KEY, version });
 async function modeleLie() {
@@ -45,7 +53,7 @@ describe('SM-29 / SM-24 DC — corruption de modèle à la publication', () => {
 
   it('le fichier du modèle a changé : refus bloquant, qui nomme le document attendu et mène à lui ; la version reste un brouillon', async () => {
     const t = await modeleLie();
-    appendFileSync(fichierDuModele(t.id), 'octets ajoutés');
+    appendFileSync(modifiable(fichierDuModele(t.id)), 'octets ajoutés');
     const v = await nouvelleVersion();
     const avant = comptes(app);
     const erreur = await publier(v).then(
@@ -64,7 +72,7 @@ describe('SM-29 / SM-24 DC — corruption de modèle à la publication', () => {
 
   it('le fichier du modèle manque : refus bloquant', async () => {
     const t = await modeleLie();
-    rmSync(fichierDuModele(t.id), { force: true });
+    rmSync(modifiable(fichierDuModele(t.id)), { force: true });
     const v = await nouvelleVersion();
     const erreur = await publier(v).then(
       () => null,
@@ -77,7 +85,7 @@ describe('SM-29 / SM-24 DC — corruption de modèle à la publication', () => {
 
   it('un modèle abîmé qui n’est plus lié à un document attendu de la nouvelle version, ou archivé, n’empêche pas la publication', async () => {
     const t = await modeleLie();
-    appendFileSync(fichierDuModele(t.id), 'octets ajoutés');
+    appendFileSync(modifiable(fichierDuModele(t.id)), 'octets ajoutés');
     const v = await nouvelleVersion();
     const brouillon = await app.call('methods.get', { key: NOTE_METHOD_KEY, version: v });
     const definition = { ...brouillon.definition, deliverables: brouillon.definition.deliverables!.filter((d: { id: string }) => d.id !== 'doc_note') };

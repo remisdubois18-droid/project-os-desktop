@@ -40,6 +40,8 @@ describe('F3 — Donner : fichier, offre, ligne, trace', () => {
     expect(r.fileName).toMatch(/^20261030-D.*-[0-9a-f]{8}-don-[0-9a-f]{8}\.posprojet$/);
     expect(isListableName(r.fileName)).toBe(true);
     if (process.platform !== 'win32') expect(statSync(join(kit.reserved, r.fileName)).mode & 0o777).toBe(0o640);
+    // Windows : pas de droits POSIX (mode 0o444 ou 0o666) ; le fichier donné ne doit pas être en lecture seule.
+    else expect(statSync(join(kit.reserved, r.fileName)).mode & 0o222).not.toBe(0);
     expect(readdirSync(kit.reserved).filter((f) => f.endsWith('.project-os-tmp'))).toEqual([]);
     // L’offre est lue par parseRelayOffer et recoupée avec la tête.
     const header = headerOf(r.fileName);
