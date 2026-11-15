@@ -419,6 +419,20 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     expect(env.sort()).toEqual(expected.sort());
   }, 120_000);
 
+  // Témoin Windows de l'essai ci-dessus : pas de /proc, l'environnement d'un autre processus n'est pas relisible ; la ligne
+  // de commande l'est (WMI, Windows PowerShell présent sur le poste) — le jeton n'y figure jamais (MC10-O-3).
+  it.skipIf(process.platform !== 'win32')('processus du point (Windows) : jeton jamais dans la ligne de commande, lue par WMI (MC10-O-3 ; environnement non relisible sans /proc)', async () => {
+    root = fresh();
+    const { a } = await teamApp();
+    const dir = join(root, 'point');
+    const { bootstrapToken } = await a.call('hosting.createLocal', { directory: dir });
+    const pid = (JSON.parse(readFileSync(join(dir, 'point-admin.lock'), 'utf8')) as { pid: number }).pid;
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`], { encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout, 'ligne de commande du point lue').toContain('point.js');
+    expect(r.stdout).not.toContain(bootstrapToken);
+  }, 120_000);
+
   const hasOpenssl = spawnSync('openssl', ['version']).status === 0;
   it.skipIf(!hasOpenssl)('certificat autosigné : empreinte SHA-256 conforme à openssl, adresse https, clé contrôlée', async () => {
     root = fresh();
