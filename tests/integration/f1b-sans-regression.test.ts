@@ -94,7 +94,14 @@ describe('SEC-REPLAY-NOYAU, SEC-REPLAY-IDENTIFIANTS — la signature n’allège
 describe('SEC-OUVERTURE-PROGRAMMES — un nom de programme n’est jamais ouvert', () => {
   it('un fichier signé nommé comme un programme n’est ni listé ni proposé', async () => {
     const before = (await call(kit.marie.app, 'projectfile.list', {})).entries.length;
-    for (const name of ['setup.exe.posprojet', 'run.bat.posprojet', 'CON.posprojet', 'a:b.posprojet']) plant(kit, name, readFileSync(paulFile));
+    for (const name of ['setup.exe.posprojet', 'run.bat.posprojet', 'CON.posprojet', 'a:b.posprojet']) {
+      try {
+        plant(kit, name, readFileSync(paulFile));
+      } catch (e) {
+        // Windows : « CON » est un périphérique et « a:b » un flux du fichier « a » (le système peut refuser l'écriture) ; sous Linux l'écriture doit réussir.
+        if (process.platform !== 'win32' || !/^(CON|a:b)\./.test(name)) throw e;
+      }
+    }
     const list = await call(kit.marie.app, 'projectfile.list', {});
     expect(list.entries.length).toBe(before);
     expect(list.entries.map((e: any) => e.fileName)).not.toEqual(expect.arrayContaining(['setup.exe.posprojet']));
