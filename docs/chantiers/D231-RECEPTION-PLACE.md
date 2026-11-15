@@ -12,9 +12,15 @@
   - `receive`, fichier déjà présent : même marche sans création avant `sameContentOnce` ; refus : rien n'est lu ;
   - lecture seule de la version posée remise par descripteur après la pose si elle manque (attribut commun aux liens physiques, retiré par libuv sur un volume sans suppression POSIX) ;
   - **refus silencieux** (décision réversible d'ORCH) : aucun nouveau compteur ni message dans le cycle (contrat inchangé) ; nouvel essai au cycle suivant ; limite écrite, signalement à l'écran à proposer au propriétaire.
-- **Partage accepté** étendu à `deposit` (même fichier, zone SD) ; annonce P-6 complétée.
+- **Partage accepté** étendu à `deposit` (même fichier, zone SD) ; annonce P-6 complétée. Titulaires durcis par passage : UC42.replication-documents, UC42.contenu-espace-point et UC42.fichiers-c5 (COORD : reprise de l'existant de `deposit`, écrite par K en L4.7 puis reprise par DOC-1a).
+- **Relance 2 (moment B, 2026-11-15, après la seconde revue adverse)**, dans les mêmes fonctions :
+  - `placeLocated` : la version publiée est ouverte **une seule fois** par `openNoFollowSync` (`util/bounded-file.ts`) ; `fstat` du descripteur : fichier ordinaire de même `dev` et `ino` que le relevé `lstat`, sinon refus sans rien toucher ; empreinte calculée depuis ce descripteur ; lecture seule remise par `fchmodSync` sur ce descripteur ; retrait par chemin seulement si un nouveau `lstat` rend le même `ino` ;
+  - `receive`, fichier déjà présent : même lecture par descripteur sans suivi (variante locale, `sameContentOnce` des autres appelants inchangé) ; une version de même contenu restée inscriptible (remise de la lecture seule échouée) est remise en lecture seule par descripteur au cycle suivant ;
+  - marche des dossiers : mémoire **le temps d'un appel** (`receive` ou `deposit`), jamais d'un cycle à l'autre ;
+  - essais : dépôt d'un contenu inconnu du point (la ligne reste « en attente », jamais « introuvable ») ; lien posé pendant la vérification de la version (cible intacte : mode et date d'accès) ; journaux rouge et vert du fichier final.
+- **Hors de la tranche, inscrit en limite par ORCH** : `changeFolder` (`documents/folder.ts`) et `copyFileAtomic` (`util/files.ts`).
 
 ## Fichiers attribués
 
-- `src/backend/modules/sync/contents.ts` (seulement `placeLocated`, `receive` pour les déclarations à `locate`, la « reprise de l'existant » de `deposit` pour ces déclarations, et une aide locale)
+- `src/backend/modules/sync/contents.ts` (seulement `placeLocated`, `receive` pour les déclarations à `locate`, la « reprise de l'existant » de `deposit` pour ces déclarations, `existingAt` et des aides locales)
 - `tests/integration/d231-reception-place.test.ts`
