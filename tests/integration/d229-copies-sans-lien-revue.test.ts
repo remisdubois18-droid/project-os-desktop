@@ -306,7 +306,7 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
     expect(versionText(doc.item.id, 2)).toContain('Modifiée sur une clé exFAT');
   });
 
-  it.skipIf(linkRefusal !== null)(`(F) version cédée gardée sous « recovered » : un lien sans cible à cet emplacement n’est jamais suivi, refus rédigé, rien n’est créé hors de l’espace${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`(F) version cédée gardée sous « recovered » : un lien sans cible à cet emplacement n’est jamais suivi, rien n’est créé hors de l’espace ; la version cède sa place sans être gardée (le point fait foi)${IGNORE}`, async () => {
     const doc = await importDocx('Compte rendu');
     const svc = service() as unknown as {
       docContext(id: string): { project: unknown; item: unknown; details: unknown };
@@ -319,19 +319,19 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
     symlinkSync(created, join(recovered, doc.versions[0]!.fileName));
     const cleanup: string[] = [];
     let error: unknown = null;
+    // Comme dans le produit (réception d'une opération) : dans une transaction. Revue des corrections d'ORCH (B1-a) : la
+    // réception ne refuse plus (une opération reçue refusée n'est jamais rejouée) ; rien n'est écrit à travers le lien.
+    const session = app.requireSession() as unknown as { tx<T>(fn: () => T): T };
     try {
-      svc.displaceLocalVersions(c.project, c.item, c.details, 1, new Set(), cleanup);
+      session.tx(() => svc.displaceLocalVersions(c.project, c.item, c.details, 1, new Set(), cleanup));
     } catch (e) {
       error = e;
     }
+    expect(error).toBeNull();
     expect(existsSync(created)).toBe(false);
-    expect(error).toMatchObject({
-      code: 'CONFLICT',
-      message: `Un lien a pris la place du fichier « ${doc.versions[0]!.fileName} » dans le dossier « recovered » du document : Project OS ne le suit pas et n’y a rien écrit. Retirez ce lien, puis réessayez.`,
-    });
     expect(lstatSync(join(recovered, doc.versions[0]!.fileName)).isSymbolicLink()).toBe(true);
-    expect(cleanup).toEqual([]);
-    expect(versionsOf(doc.item.id).map((v) => v.version)).toEqual([1]);
+    expect(cleanup).toEqual([doc.versions[0]!.absolutePath]);
+    expect(versionsOf(doc.item.id).map((v) => v.version)).toEqual([]);
   });
 });
 
