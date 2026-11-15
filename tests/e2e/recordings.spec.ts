@@ -100,7 +100,16 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
     const card = page.locator('[data-recording="comite.wav"]');
     await expect(card).toContainText('par Camille Test');
-    await expect(card).toContainText('Moteur de transcription non installé : voici comment faire');
+    // Application installée : le moteur local est livré dans le paquet (fichiers épinglés par empreinte) ; la carte propose la
+    // transcription sur ce poste, jamais « non installé » (seconde recette Windows, run 43733136882, D-231). Sources : le
+    // moteur n'y est pas, la carte dit quoi faire.
+    if (process.env.PROJECT_OS_E2E_EXECUTABLE) {
+      await expect(card).toContainText('La transcription se fait sur ce poste : le son et le texte ne sont envoyés nulle part.');
+      await expect(card.getByRole('button', { name: 'Transcrire', exact: true })).toBeVisible();
+      await expect(card).not.toContainText('non installé');
+    } else {
+      await expect(card).toContainText('Moteur de transcription non installé : voici comment faire');
+    }
     const recs = await api<{ id: string }[]>(page, 'recordings.list', { projectId: project.id });
     expect(recs).toHaveLength(1);
     expect(readFileSync(join(wsDir, 'files', 'recordings', meeting.id, `${recs[0]!.id}-comite.wav`))).toEqual(readFileSync(audio));
