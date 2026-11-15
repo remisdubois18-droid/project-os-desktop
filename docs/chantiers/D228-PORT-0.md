@@ -69,4 +69,4 @@ Limites : le montage `tests/setup-tmpdir.ts` lui-même (appel de `cheminCanoniqu
 
 ### Résultat du Vitest complet
 
-(à compléter : voir ci-dessous)
+`node node_modules/vitest/vitest.mjs run`, suite entière sous Linux, avec les correctifs C1 et C2 (1448 s) : **1515 fichiers réussis, 6 en échec, 3 ignorés (1524) ; 15 764 essais réussis, 19 en échec, 147 ignorés, 1 échec attendu.** Les 6 fichiers en échec sont exactement des échecs connus du conteneur : `integration/documents-one` (4), `integration/formats-pieces` (1), `unit/formats-matrix` (1), `unit/formats-pieces` (1), `unit/one-wasm-component` (10), `unit/one-wasm-parity` (2) ; cause lue pour `one-wasm-parity` : `build/one/win32-x64/project-os-one.wasm` absent. Aucun des instables connus n'a échoué. Je n'ai pas rejoué la suite sans mes correctifs : l'égalité avec l'état d'avant repose sur la liste des échecs connus donnée par la consigne, pas sur une mesure.
