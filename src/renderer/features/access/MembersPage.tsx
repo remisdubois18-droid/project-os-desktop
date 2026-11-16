@@ -959,12 +959,22 @@ function MineTab() {
   );
 }
 
+/**
+ * Clé de relecture du catalogue : l'équipe, le droit de gérer et le compte du statut. Le compte en fait partie : un catalogue
+ * refusé parce que le compte a changé entre les deux lectures (`account_changed`) est relu, épinglé au nouveau compte, dès
+ * que le statut l'a rendu ; sinon l'onglet « Rôles » restait vide (suite de D235-COURSE-DROITS).
+ */
+export function catalogQueryKey(s: { team?: boolean; canManage?: boolean; currentAccount?: { id?: unknown } | null } | undefined): unknown[] {
+  return [s?.team, s?.canManage, s === undefined ? undefined : accountOfStatus(s)];
+}
+
 export function MembersPage() {
   const status = useQuery(() => call('access.status'), []);
-  // Catalogue fixe pendant la session : jamais rechargé par une notification (sinon relu, et refusé, juste après un changement de compte).
+  // Catalogue fixe pendant la session : jamais rechargé par une notification (sinon relu, et refusé, juste après un changement de
+  // compte) ; relu seulement quand la clé change, c'est-à-dire après une relecture du statut.
   const catalog = useQuery(
     () => (status.data?.team && status.data.canManage ? callFor(accountOfStatus(status.data), 'access.catalog') : Promise.resolve(null)),
-    [status.data?.team, status.data?.canManage],
+    catalogQueryKey(status.data),
     () => false,
   );
   const [tab, setTab] = useState<TabKey>('mine');
@@ -998,6 +1008,7 @@ export function MembersPage() {
           <div className="access-tab">
             {active === 'mine' && <MineTab />}
             {active === 'accounts' && <AccountsTab />}
+            {active === 'roles' && <ErrorBanner error={catalog.error} />}
             {active === 'roles' && catalog.data && <RolesTab catalog={catalog.data} />}
             {active === 'assignments' && <AssignmentsTab />}
             {active === 'preview' && <PreviewTab />}

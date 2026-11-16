@@ -97,6 +97,26 @@ describe('rendu des deux listes', () => {
     expect(t).not.toContain('Aucun dossier autorisé');
   });
 
+  it('chaque bouton d’une ligne est décrit par le libellé de son dossier, sans changer son nom (accessibilité, suite de D-235)', () => {
+    // Plusieurs lignes portent le même bouton : un lecteur d'écran doit savoir de quel dossier il s'agit.
+    const html = view({ refused: [share, doc], allowed: [allowedDoc, { ...share, seenIn: undefined }] });
+    const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]!);
+    expect(new Set(ids).size).toBe(ids.length); // aucun identifiant en double, même pour un dossier présent dans les deux listes
+    const described = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)]
+      .map((m) => ({ name: text(m[2]!).trim(), by: /aria-describedby="([^"]+)"/.exec(m[1]!)?.[1] }))
+      .filter((b) => b.name !== 'Actualiser la liste');
+    const labelOf = (id: string | undefined) => {
+      const m = id === undefined ? null : new RegExp(`<strong id="${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}">([^<]*)</strong>`).exec(html);
+      return m ? text(m[1]!).trim() : null;
+    };
+    expect(described.map((b) => [b.name, labelOf(b.by)])).toEqual([
+      ['Autoriser ce dossier sur ce poste…', 'Dossier « projets-partages » du dossier partagé'],
+      ['Autoriser ce dossier sur ce poste…', 'Dossier du document « Plan de charge »'],
+      ['Retirer l’autorisation', 'Dossier du document « Plan de charge »'],
+      ['Retirer l’autorisation', 'Dossier « projets-partages » du dossier partagé'],
+    ]);
+  });
+
   it('un message de geste est dit dans une zone de statut', () => {
     const html = view({ refused: [], allowed: [] }, { status: 'Dossier autorisé sur ce poste.' });
     expect(html).toMatch(/role="status"[^>]*>Dossier autorisé sur ce poste\./);
@@ -118,7 +138,11 @@ describe('tout compte actif peut autoriser et retirer (avenant D-234 : plus d’
     const html = view(full);
     expect(buttons(html).filter(([n]) => n === 'Autoriser ce dossier sur ce poste…')).toEqual([['Autoriser ce dossier sur ce poste…', false]]);
     expect(buttons(html).filter(([n]) => n === 'Retirer l’autorisation')).toEqual([['Retirer l’autorisation', false]]);
-    expect(html).not.toContain('aria-describedby');
+    // Aucune phrase « qui peut » ne décrit un bouton : la seule description admise est le libellé du dossier de la ligne
+    // (suite de D-235 ; avant l'avenant D-234, un bouton inactif renvoyait à la phrase « qui »).
+    const by = [...html.matchAll(/aria-describedby="([^"]+)"/g)].map((m) => m[1]!);
+    expect(by).toHaveLength(2);
+    for (const id of by) expect(html).toContain(`<strong id="${id}">Dossier du document « Plan de charge »</strong>`);
     expect(html).not.toContain('mounts-who');
   });
 

@@ -5,7 +5,7 @@
  * pour le dossier en cause ; la personne le lève pour ce dossier (case à cocher, jamais par défaut).
  * `MountsView` et `AllowDialog` sont sans état d'appel : ils se rendent d'après leurs propriétés.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { StationMount, StationMounts } from '../../../core/contracts/api/core';
 import { ApiError, call, toApiError } from '../../api/client';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
@@ -100,6 +100,9 @@ export function MountsView({
   onForget: (m: StationMount) => void;
   onRefresh: () => void;
 }) {
+  // Chaque bouton d'une ligne est décrit par le libellé de son dossier : plusieurs lignes portent le même bouton, et un
+  // lecteur d'écran doit dire de quel dossier il s'agit. Le nom du bouton reste son texte visible.
+  const rowId = useId();
   return (
     <div className="page mounts-page" data-testid="mounts-page">
       <header className="mounts-header">
@@ -121,16 +124,16 @@ export function MountsView({
           <p>{REFUSED_EMPTY}</p>
         ) : (
           <ul className="mounts-list">
-            {mounts.refused.map((m) => (
+            {mounts.refused.map((m, i) => (
               <li key={mountKey(m)} className="mounts-row" data-place={m.place}>
                 <div className="mounts-row-text">
-                  <strong>{m.label}</strong>
+                  <strong id={`${rowId}-refuse-${i}`}>{m.label}</strong>
                   <span className="muted">
                     {' '}
                     — vu dans : {whereText(m)}, le {formatDateTime(m.at)}
                   </span>
                 </div>
-                <Button size="sm" onClick={() => onAsk(m)} disabled={busy}>
+                <Button size="sm" aria-describedby={`${rowId}-refuse-${i}`} onClick={() => onAsk(m)} disabled={busy}>
                   {ALLOW_BUTTON}
                 </Button>
               </li>
@@ -150,13 +153,13 @@ export function MountsView({
           <p>{ALLOWED_EMPTY}</p>
         ) : (
           <ul className="mounts-list">
-            {mounts.allowed.map((m) => (
+            {mounts.allowed.map((m, i) => (
               <li key={mountKey(m)} className="mounts-row" data-place={m.place}>
                 <div className="mounts-row-text">
-                  <strong>{m.label}</strong>
+                  <strong id={`${rowId}-autorise-${i}`}>{m.label}</strong>
                   <span className="muted"> — autorisé le {formatDateTime(m.at)}</span>
                 </div>
-                <Button size="sm" onClick={() => onForget(m)} disabled={busy}>
+                <Button size="sm" aria-describedby={`${rowId}-autorise-${i}`} onClick={() => onForget(m)} disabled={busy}>
                   {FORGET_BUTTON}
                 </Button>
               </li>
