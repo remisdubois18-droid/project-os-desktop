@@ -13,7 +13,7 @@ import { documentsMigrations } from './migrations';
 import { changeFolder, checkFolderAtOpen, folderState, resolveDocumentPath } from './folder';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
-import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
+import { conversionNote, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
 import { exportOfficeFile } from './office-export';
 import { DocumentService, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service';
@@ -208,25 +208,34 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.importFile': (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
-      if (extname(p.sourcePath).toLowerCase() === '.one') {
+      const ext = extname(p.sourcePath).toLowerCase();
+      if (ext === '.one') {
         // T2c (D-SD-14 A) : taille relevée d'abord, sans suivre les liens ni lire ; au-delà de 16 Mio, chemin « trop gros
-        // pour le lecteur » (copie en flux, sans texte, avec la note de la décision), le lecteur n'est pas lancé.
+        // pour le lecteur » (copie en flux, sans texte, avec la note de la décision), le lecteur n'est pas lancé. Ce relevé de la
+        // taille précède toute marche du chemin (limite écrite de D234-IMPORT-DOCUMENT-SANS-LIEN) : un relevé, jamais une lecture du
+        // contenu ; la copie contrôlée, au service ou ci-dessous, refait tous les contrôles.
         if (oneBeyondReader(p.sourcePath)) return documents.importFile(p);
-        const recheck = afterOneRead(ctx, 'documents.importFile', p), source = snapshotOne(p.sourcePath);
+        // D234-IMPORT-DOCUMENT-SANS-LIEN : sous le dossier des documents ou celui de l'espace, le lecteur ne reçoit que les octets
+        // d'une copie contrôlée (jamais lue à travers un lien ni un second nom) ; ailleurs, le fichier choisi, comme avant.
+        const recheck = afterOneRead(ctx, 'documents.importFile', p), source = documents.withChosenSourceCopy(p.sourcePath, (path) => snapshotOne(path));
         return (async () => {
-          const outcome = await readOneOutcome(source);
+          const outcome = await readOneOutcome(await source);
           await recheck();
           if (!outcome.ok) throw outcome.error;
           const read = outcome.value;
           return documents.importFile(p, read.content);
         })();
       }
-      return withImportableSource(p.sourcePath, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c) } : {}) }, read)));
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c) } : {}) }, read)));
+      // D234-IMPORT-DOCUMENT-SANS-LIEN : un ancien format et une publication sont lus par leur chemin avant le service ; sous le dossier
+      // des documents ou celui de l'espace, toute la chaîne part d'une copie contrôlée. Les autres formats : contrôle au service.
+      return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
     'documents.importVersion': (p) => {
       const documents = d();
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
-      if (extname(p.sourcePath).toLowerCase() === '.one') {
+      const ext = extname(p.sourcePath).toLowerCase();
+      if (ext === '.one') {
         if (oneBeyondReader(p.sourcePath)) {
           // Chemin « trop gros pour le lecteur » (T2c) : la copie de travail modifiée est d'abord conservée, comme ci-dessous.
           const recheck = afterOneRead(ctx, 'documents.importVersion', p);
@@ -236,9 +245,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
             return documents.importVersion(p);
           })();
         }
-        const recheck = afterOneRead(ctx, 'documents.importVersion', p), source = snapshotOne(p.sourcePath);
+        // D234-IMPORT-DOCUMENT-SANS-LIEN : copie contrôlée d'abord, comme pour `documents.importFile`.
+        const recheck = afterOneRead(ctx, 'documents.importVersion', p), source = documents.withChosenSourceCopy(p.sourcePath, (path) => snapshotOne(path));
         return (async () => {
-          const outcome = await readOneOutcome(source);
+          const outcome = await readOneOutcome(await source);
           await recheck();
           if (!outcome.ok) throw outcome.error;
           const read = outcome.value;
@@ -247,7 +257,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           return documents.importVersion(p, read.content);
         })();
       }
-      return withImportableSource(p.sourcePath, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }, read)));
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }, read)));
+      // D234-IMPORT-DOCUMENT-SANS-LIEN : ancien format ou publication sous une racine, la chaîne part d'une copie contrôlée.
+      return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
     'documents.syncExternal': (p) => {
       const documents = d();
