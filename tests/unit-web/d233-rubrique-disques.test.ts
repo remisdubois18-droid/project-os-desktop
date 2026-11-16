@@ -12,7 +12,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StationMount, StationMounts } from '../../src/core/contracts/api/core';
 import { resolveMenu } from '../../src/core/ui/resolve';
 import { OTHER_GROUP, providedMenu } from '../../src/core/ui/templates';
-import mountPort from '../../src/backend/workspace/mount-port.ts?raw';
 import { AllowDialog, MountsView } from '../../src/renderer/features/mounts/MountsPage';
 import {
   allowMount,
@@ -24,10 +23,10 @@ import {
   MOUNTS_INTRO,
   MOUNTS_SECTION_KEY,
   MOUNTS_SECTION_LABEL,
-  MOUNTS_WHO,
   REFUSED_EMPTY,
   whereText,
 } from '../../src/renderer/features/mounts/mounts-model';
+import * as mountsModel from '../../src/renderer/features/mounts/mounts-model';
 import { workspaceSections } from '../../src/renderer/features/registry';
 import { SHELL_ENTRIES } from '../../src/renderer/shell/menu/model';
 import { motsInterdits } from '../e2e/helpers/w4-3-mots';
@@ -51,7 +50,7 @@ const buttons = (html: string): [string, boolean][] => [...html.matchAll(/<butto
 
 describe('rendu des deux listes', () => {
   it('listes vides : la phrase de la fiche, rien d’autre à faire', () => {
-    const html = view({ refused: [], allowed: [], canAllow: true });
+    const html = view({ refused: [], allowed: [] });
     expect(text(html)).toContain('Aucun dossier refusé depuis le lancement de Project OS.');
     expect(REFUSED_EMPTY).toBe('Aucun dossier refusé depuis le lancement de Project OS.');
     expect(text(html)).toContain('Aucun dossier autorisé sur ce poste.');
@@ -64,11 +63,11 @@ describe('rendu des deux listes', () => {
     expect(MOUNTS_INTRO).toBe(
       'Sous Windows, un disque peut être monté dans un dossier sans lettre de lecteur. Project OS ne peut pas vérifier où mène un tel dossier : il refuse de s’en servir quand c’est un dossier qu’il a créé lui-même. Le reste du logiciel continue de fonctionner.',
     );
-    expect(text(view({ refused: [], allowed: [], canAllow: true }))).toContain(MOUNTS_INTRO);
+    expect(text(view({ refused: [], allowed: [] }))).toContain(MOUNTS_INTRO);
   });
 
   it('refusés : un libellé, l’endroit et l’heure par dossier, un bouton « Autoriser ce dossier sur ce poste… » actif', () => {
-    const html = view({ refused: [share, doc, sync], allowed: [], canAllow: true });
+    const html = view({ refused: [share, doc, sync], allowed: [] });
     const t = text(html);
     expect(t).toContain('Dossier « projets-partages » du dossier partagé');
     expect(t).toContain('vu dans : partage de projets');
@@ -82,11 +81,11 @@ describe('rendu des deux listes', () => {
       ['Autoriser ce dossier sur ce poste…', false],
     ]);
     expect(t).not.toContain('Aucun dossier refusé');
-    expect(t).not.toContain(MOUNTS_WHO); // un compte qui peut autoriser n'a pas à lire qui le peut
+    expect(t).not.toContain('peut modifier l’espace'); // tout compte actif peut : aucune phrase « qui »
   });
 
   it('autorisés : un libellé et la date par dossier, un bouton « Retirer l’autorisation »', () => {
-    const html = view({ refused: [], allowed: [allowedDoc, { ...share, seenIn: undefined }], canAllow: true });
+    const html = view({ refused: [], allowed: [allowedDoc, { ...share, seenIn: undefined }] });
     const t = text(html);
     expect(t).toContain('Dossier du document « Plan de charge »');
     expect(t).toMatch(/autorisé le \d{2}\/\d{2}\/\d{4}/);
@@ -99,7 +98,7 @@ describe('rendu des deux listes', () => {
   });
 
   it('un message de geste est dit dans une zone de statut', () => {
-    const html = view({ refused: [], allowed: [], canAllow: true }, { status: 'Dossier autorisé sur ce poste.' });
+    const html = view({ refused: [], allowed: [] }, { status: 'Dossier autorisé sur ce poste.' });
     expect(html).toMatch(/role="status"[^>]*>Dossier autorisé sur ce poste\./);
   });
 
@@ -112,35 +111,33 @@ describe('rendu des deux listes', () => {
   });
 });
 
-describe('compte sans le droit d’écrire dans l’espace (décision 14-b)', () => {
-  const locked: StationMounts = { refused: [doc], allowed: [allowedDoc], canAllow: false };
+describe('tout compte actif peut autoriser et retirer (avenant D-234 : plus d’état inactif lié au droit)', () => {
+  const full: StationMounts = { refused: [doc], allowed: [allowedDoc] };
 
-  it('« Autoriser ce dossier sur ce poste… » est inactif et l’explication est visible', () => {
-    const html = view(locked);
-    expect(buttons(html).filter(([n]) => n === 'Autoriser ce dossier sur ce poste…')).toEqual([['Autoriser ce dossier sur ce poste…', true]]);
-    expect(text(html)).toContain('Un compte qui peut modifier l’espace peut autoriser ce dossier sur ce poste.');
-    expect(html).toContain('aria-describedby="mounts-who"');
-    expect(html).toContain('id="mounts-who"');
+  it('« Autoriser ce dossier sur ce poste… » et « Retirer l’autorisation » sont actifs, sans aucune donnée de droit', () => {
+    const html = view(full);
+    expect(buttons(html).filter(([n]) => n === 'Autoriser ce dossier sur ce poste…')).toEqual([['Autoriser ce dossier sur ce poste…', false]]);
+    expect(buttons(html).filter(([n]) => n === 'Retirer l’autorisation')).toEqual([['Retirer l’autorisation', false]]);
+    expect(html).not.toContain('aria-describedby');
+    expect(html).not.toContain('mounts-who');
   });
 
-  it('« Retirer l’autorisation » est inactif aussi (même droit que le geste)', () => {
-    expect(buttons(view(locked)).filter(([n]) => n === 'Retirer l’autorisation')).toEqual([['Retirer l’autorisation', true]]);
+  it('la rubrique ne dit nulle part qui peut autoriser ; le modèle n’exporte plus de phrase « qui »', () => {
+    for (const mounts of [full, { refused: [], allowed: [] }]) expect(text(view(mounts))).not.toContain('peut modifier l’espace');
+    expect(Object.keys(mountsModel).filter((k) => /WHO/.test(k))).toEqual([]);
   });
 
-  it('la phrase est celle des messages de refus du serveur (`MOUNT_WHO`, lue dans le fichier : le projet de l’interface n’importe pas le backend)', () => {
-    const serveur = /export const MOUNT_WHO = '([^']*)';/.exec(mountPort)?.[1];
-    expect(serveur).toBe('Un compte qui peut modifier l’espace peut autoriser ce dossier sur ce poste.');
-    expect(MOUNTS_WHO).toBe(serveur);
+  it('« Actualiser la liste » reste actif, listes vides', () => {
+    expect(buttons(view({ refused: [], allowed: [] }))).toEqual([['Actualiser la liste', false]]);
   });
 
-  it('sans dossier refusé, la phrase est dite quand même ; « Actualiser la liste » reste actif', () => {
-    const html = view({ refused: [], allowed: [], canAllow: false });
-    expect(text(html)).toContain(MOUNTS_WHO);
-    expect(buttons(html)).toEqual([['Actualiser la liste', false]]);
+  it('un libellé générique est rendu tel quel', () => {
+    const t = text(view({ refused: [sync], allowed: [{ ...sync, seenIn: undefined }] }));
+    expect(t).toContain('Un dossier des documents');
   });
 
   it('pendant un geste, tous les boutons d’action sont inactifs', () => {
-    const html = view({ refused: [doc], allowed: [allowedDoc], canAllow: true }, { busy: true });
+    const html = view({ refused: [doc], allowed: [allowedDoc] }, { busy: true });
     expect(buttons(html).every(([, off]) => off)).toBe(true);
   });
 });
@@ -187,7 +184,7 @@ describe('fenêtre d’autorisation', () => {
 });
 
 describe('appels envoyés au serveur', () => {
-  const result: StationMounts = { refused: [], allowed: [allowedDoc], canAllow: true };
+  const result: StationMounts = { refused: [], allowed: [allowedDoc] };
 
   it('autoriser : `path` du refus tel quel, `acknowledged: true`, et la liste rendue remplace l’ancienne', async () => {
     const api = vi.fn(async () => result);
@@ -224,11 +221,10 @@ describe('appels envoyés au serveur', () => {
 });
 
 describe('aucun mot proscrit, aucun identifiant affiché', () => {
-  const full: StationMounts = { refused: [share, doc, sync], allowed: [allowedDoc, share], canAllow: true };
+  const full: StationMounts = { refused: [share, doc, sync], allowed: [allowedDoc, share] };
   const pages = {
     'listes pleines': view(full),
-    'listes vides': view({ refused: [], allowed: [], canAllow: true }),
-    'compte sans le droit': view({ ...full, canAllow: false }),
+    'listes vides': view({ refused: [], allowed: [] }),
     'fenêtre': dialog(false),
     'fenêtre, case cochée': dialog(true),
   };
@@ -243,7 +239,7 @@ describe('aucun mot proscrit, aucun identifiant affiché', () => {
   });
 
   it('les textes de la rubrique (messages, avertissement) passent aussi le contrôle', () => {
-    for (const phrase of [MOUNTS_INTRO, MOUNTS_WHO, ALLOW_WARNING, ALLOW_CHECKBOX, 'Dossier autorisé sur ce poste.', 'Autorisation retirée. Le refus reviendra au prochain usage de ce dossier.']) {
+    for (const phrase of [MOUNTS_INTRO, ALLOW_WARNING, ALLOW_CHECKBOX, 'Dossier autorisé sur ce poste.', 'Autorisation retirée. Le refus reviendra au prochain usage de ce dossier.']) {
       expect(motsInterdits(phrase).map(([nom]) => nom), phrase).toEqual([]);
     }
   });

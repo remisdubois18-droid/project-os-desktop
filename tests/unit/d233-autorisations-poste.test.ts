@@ -84,7 +84,7 @@ describe('clé, bornes et espaces', () => {
     const m = new MountPermits(s);
     expect(m.permitted('A', key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(true);
     expect(m.permitted('B', key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(false);
-    expect(m.view('B', true).allowed).toEqual([]);
+    expect(m.view('B').allowed).toEqual([]);
   });
   it('la clé est le dossier tel qu’il est : lieu, chemin, volume et numéro ; un dossier remplacé (autre numéro) n’est plus autorisé', () => {
     const s = new AppSettingsStore(dir);
@@ -130,15 +130,15 @@ describe('mémoire des refus récents', () => {
     let n = 0;
     const m = new MountPermits(s, () => `2026-11-16T10:00:${String(n++).padStart(2, '0')}.000Z`);
     for (let i = 0; i < 30; i++) m.permitted('A', key(`files/documents/d${i}`, 1n, BigInt(i)), 'documents', `Dossier ${i}`);
-    expect(m.view('A', true).refused).toHaveLength(MOUNT_REFUSED_MAX);
-    expect(m.view('A', true).refused[0]!.path).toBe('files/documents/d29');
+    expect(m.view('A').refused).toHaveLength(MOUNT_REFUSED_MAX);
+    expect(m.view('A').refused[0]!.path).toBe('files/documents/d29');
     // Même lieu et même chemin, vu de nouveau : une seule ligne, remontée en tête, avec le nouvel endroit.
     m.permitted('A', key('files/documents/d20', 1n, 20n), 'synchronisation', 'Dossier 20');
-    const list = m.view('A', true).refused;
+    const list = m.view('A').refused;
     expect(list.filter((r) => r.path === 'files/documents/d20')).toHaveLength(1);
     expect(list[0]).toMatchObject({ path: 'files/documents/d20', seenIn: 'synchronisation', label: 'Dossier 20' });
     expect(list).toHaveLength(MOUNT_REFUSED_MAX);
-    expect(m.view('B', true).refused).toEqual([]);
+    expect(m.view('B').refused).toEqual([]);
     // Rien n'est écrit : le fichier n'existe pas (aucune écriture de réglage n'a eu lieu).
     expect(() => readFileSync(file())).toThrow();
   });
@@ -146,14 +146,14 @@ describe('mémoire des refus récents', () => {
     const s = new AppSettingsStore(dir);
     const m = new MountPermits(s);
     expect(m.permitted('A', key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(false);
-    expect(m.view('A', true).refused.map((r) => r.path)).toEqual(['files/documents/x']);
+    expect(m.view('A').refused.map((r) => r.path)).toEqual(['files/documents/x']);
     s.update((d) => {
       d.mountPermits.A = [permit('files/documents/x', '1', '2')];
     });
     expect(m.permitted('A', key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(true);
-    expect(m.view('A', true).refused).toEqual([]);
-    expect(m.view('A', false).allowed).toMatchObject([{ place: 'documents', path: 'files/documents/x', label: 'Dossier' }]);
-    expect(m.view('A', false).canAllow).toBe(false);
+    expect(m.view('A').refused).toEqual([]);
+    expect(m.view('A').allowed).toMatchObject([{ place: 'documents', path: 'files/documents/x', label: 'Dossier' }]);
+    expect(Object.keys(m.view('A')).sort()).toEqual(['allowed', 'refused']); // jamais de `canAllow`
   });
 });
 
@@ -168,15 +168,15 @@ describe('consultation sans note (session 1c, avenant D-234 : demande P-9 n° 3 
     expect(m.permitted('A', key('files/documents/x', 1n, 3n), 'documents', 'X', { note: false })).toBe(false); // autre numéro : autre dossier
     expect(m.permitted('A', key('files/documents/y', 1n, 2n), 'documents', 'Y', { note: false })).toBe(false);
     expect(m.permitted('B', key('files/documents/x', 1n, 2n), 'documents', 'X', { note: false })).toBe(false); // autre espace
-    expect(m.view('A', true).refused).toEqual([]);
-    expect(m.view('B', true).refused).toEqual([]);
+    expect(m.view('A').refused).toEqual([]);
+    expect(m.view('B').refused).toEqual([]);
   });
   it('sans l’option (ou avec `note: true`), le refus est noté comme avant', () => {
     const m = new MountPermits(new AppSettingsStore(dir));
     expect(m.permitted('A', key('files/documents/y', 1n, 2n), 'documents', 'Y')).toBe(false);
     expect(m.permitted('A', key('files/documents/z', 1n, 2n), 'synchronisation', 'Z', { note: true })).toBe(false);
     expect(m.permitted('A', key('files/documents/w', 1n, 2n), 'documents', 'W', {})).toBe(false);
-    expect(m.view('A', true).refused.map((r) => r.path)).toEqual(['files/documents/w', 'files/documents/z', 'files/documents/y']);
+    expect(m.view('A').refused.map((r) => r.path)).toEqual(['files/documents/w', 'files/documents/z', 'files/documents/y']);
   });
   it('une consultation sans note ne touche jamais la mémoire : un refus déjà noté y reste, même si un dossier du même chemin est reconnu autorisé', () => {
     const s = new AppSettingsStore(dir);
@@ -187,7 +187,7 @@ describe('consultation sans note (session 1c, avenant D-234 : demande P-9 n° 3 
       d.mountPermits.A = [permit('files/documents/x', '1', '9')];
     });
     expect(m.permitted('A', key('files/documents/x', 1n, 9n), 'documents', 'X', { note: false })).toBe(true);
-    expect(m.view('A', true).refused.map((r) => r.path)).toEqual(['files/documents/x']);
+    expect(m.view('A').refused.map((r) => r.path)).toEqual(['files/documents/x']);
   });
   it('port des modules : `mountPermitted(…, { note: false })` porte l’option jusqu’au magasin ; défaut : la note', () => {
     const s = new AppSettingsStore(dir);
@@ -195,9 +195,9 @@ describe('consultation sans note (session 1c, avenant D-234 : demande P-9 n° 3 
     const db = {} as Db;
     attachMountPort(db, m.portFor('A'));
     expect(mountPermitted(db, key('files/documents/x', 1n, 2n), 'documents', 'X', { note: false })).toBe(false);
-    expect(m.view('A', true).refused).toEqual([]);
+    expect(m.view('A').refused).toEqual([]);
     expect(mountPermitted(db, key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(false);
-    expect(m.view('A', true).refused.map((r) => r.path)).toEqual(['files/documents/x']);
+    expect(m.view('A').refused.map((r) => r.path)).toEqual(['files/documents/x']);
     s.update((d) => {
       d.mountPermits.A = [permit('files/documents/x', '1', '2')];
     });

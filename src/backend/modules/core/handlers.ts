@@ -182,19 +182,6 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     );
   };
 
-  /**
-   * Le compte peut-il autoriser un disque monté sans lettre ? Même droit que « Régler le dossier des documents de ce poste » (écrire
-   * dans l'espace) : décision lue dans l'aperçu des permissions (`access.myPermissions`, qui n'écrit aucune trace de refus). Espace
-   * individuel ou sans module `access` : toujours. Sert à rendre le bouton inactif ; `workspace.allowMount` refuse de toute façon (`FORBIDDEN`).
-   */
-  const canAllowMount = async (): Promise<boolean> => {
-    if (!ctx.app.modules.some((m) => m.id === 'access')) return true;
-    const mine = await ctx.app.call('access.myPermissions');
-    if (!mine.account) return true;
-    const cap = mine.capabilities.find((c) => c.method === 'workspace.allowMount');
-    return !!cap && (cap.decision === 'always' || cap.decision === 'granted');
-  };
-
   return {
     'app.info': () => ctx.app.info(),
     'app.startup': () => ctx.app.startupStatus(),
@@ -216,15 +203,15 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.cancelOpening': () => ctx.app.cancelOpening(),
     'workspace.forgetRecent': (p) => ctx.app.forgetRecent(p.directory),
     'workspace.rename': (p) => ctx.app.renameWorkspace(p.name),
-    // D233-DISQUE-SANS-LETTRE : réglages du poste, jamais captés. `canAllow` : le compte peut-il autoriser (droit d'écrire dans l'espace) ?
-    'workspace.mounts': async () => ctx.app.mounts(await canAllowMount()),
+    // D233-DISQUE-SANS-LETTRE : réglages du poste, jamais captés. Tout compte actif du poste peut voir, autoriser et retirer (D-234).
+    'workspace.mounts': () => ctx.app.mounts(),
     'workspace.allowMount': async (p) => {
       await ctx.app.allowMount(p);
-      return ctx.app.mounts(await canAllowMount());
+      return ctx.app.mounts();
     },
     'workspace.forgetMount': async (p) => {
       ctx.app.forgetMount(p);
-      return ctx.app.mounts(await canAllowMount());
+      return ctx.app.mounts();
     },
 
     'methods.list': (p) => s().methods.list(p ?? {}),

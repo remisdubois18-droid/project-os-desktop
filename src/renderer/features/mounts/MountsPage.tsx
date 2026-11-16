@@ -28,15 +28,12 @@ import {
   mountKey,
   MOUNTS_INTRO,
   MOUNTS_SECTION_LABEL,
-  MOUNTS_WHO,
   REFRESH_BUTTON,
   REFUSED_EMPTY,
   REFUSED_HINT,
   REFUSED_TITLE,
   whereText,
 } from './mounts-model';
-
-const WHO_ID = 'mounts-who';
 
 /** Fenêtre d'autorisation : l'avertissement, la case (jamais cochée d'avance), « Autoriser » inactif tant qu'elle n'est pas cochée. */
 export function AllowDialog({
@@ -85,7 +82,7 @@ export function AllowDialog({
   );
 }
 
-/** Les deux listes, le droit du compte et le message du dernier geste. */
+/** Les deux listes et le message du dernier geste. */
 export function MountsView({
   mounts,
   error,
@@ -103,7 +100,6 @@ export function MountsView({
   onForget: (m: StationMount) => void;
   onRefresh: () => void;
 }) {
-  const locked = !mounts.canAllow;
   return (
     <div className="page mounts-page" data-testid="mounts-page">
       <header className="mounts-header">
@@ -116,11 +112,6 @@ export function MountsView({
       {status && (
         <p role="status" className="mounts-status">
           {status}
-        </p>
-      )}
-      {locked && (
-        <p className="muted" id={WHO_ID} data-testid="mounts-who">
-          {MOUNTS_WHO}
         </p>
       )}
       <section aria-labelledby="mounts-refused-title" data-testid="mounts-refused">
@@ -139,7 +130,7 @@ export function MountsView({
                     — vu dans : {whereText(m)}, le {formatDateTime(m.at)}
                   </span>
                 </div>
-                <Button size="sm" onClick={() => onAsk(m)} disabled={busy || locked} aria-describedby={locked ? WHO_ID : undefined}>
+                <Button size="sm" onClick={() => onAsk(m)} disabled={busy}>
                   {ALLOW_BUTTON}
                 </Button>
               </li>
@@ -165,7 +156,7 @@ export function MountsView({
                   <strong>{m.label}</strong>
                   <span className="muted"> — autorisé le {formatDateTime(m.at)}</span>
                 </div>
-                <Button size="sm" onClick={() => onForget(m)} disabled={busy || locked} aria-describedby={locked ? WHO_ID : undefined}>
+                <Button size="sm" onClick={() => onForget(m)} disabled={busy}>
                   {FORGET_BUTTON}
                 </Button>
               </li>
