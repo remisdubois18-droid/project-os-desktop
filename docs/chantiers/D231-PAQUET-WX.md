@@ -18,6 +18,10 @@
   - Windows : une jonction vers un chemin de volume (`\??\Volume{…}\…`), que `lstat` de Node suit, passait le relevé et le recoupement (hypothèse forte, source libuv) : après l'ouverture, contrôle de place de `out` (même appareil que son dossier ; chemin réel égal à celui du dossier suivi du nom, par `samePlace` ; chemin réel illisible : pas de refus) ; écart : refus `CONFLICT`, limite écrite (fichier vide possible à la cible, jamais retiré) ; objet de réglages exporté pour l'éprouver sous Linux ; essai Windows réel (point de montage et jonction), sauté ailleurs ;
   - identités comparées en `bigint` ; fermeture du descripteur éprouvée ; double de l'essai armé sur le chemin quel que soit le drapeau ;
   - textes : trace du retrait impossible juste sur un échec, dossier temporaire du système plein nommé, comportement d'avant décrit exactement.
+- **Relance 4 (moment B, 2026-11-16, après la quatrième revue adverse)**, dans `anonymizedCopy` et ses aides locales :
+  - contrôle « même volume que le dossier » limité à Windows (réglage `ANON_PLACE.platform`, sinon la plate-forme du processus) : sous overlayfs (Linux), un fichier rend l’appareil de sa couche et son dossier celui de l’overlay, d’où un faux refus de toute copie saine (régression de la relance 3, venue de la consigne d’ORCH) ; contrôle du chemin réel gardé partout ;
+  - essais : réglage Windows (refus) et Linux (copie faite) ; dossier de la copie qui est un vrai lien vers un dossier (copie faite) ; dossier illisible (copie faite) ; écart d’appareil au recoupement (refus, aucun descripteur) ; essai Windows réel qui vérifie sa prémisse (Node suit la jonction) et l’origine du refus ;
+  - texte neutre du refus de place : l’emplacement n’est pas celui attendu (lien, jonction ou autre volume), la copie n’a pas été faite, un fichier vide a pu être créé.
 
 ## Fichiers attribués
 
