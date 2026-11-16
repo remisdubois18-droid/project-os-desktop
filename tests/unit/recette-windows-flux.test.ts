@@ -758,6 +758,19 @@ describe('installer-libreoffice.ps1 : forme gardée (script non exécuté ici, f
     expect(lignes.filter((l) => /\$lu\b/.test(l) && !l.trimStart().startsWith('#'))).toHaveLength(controle.length);
     expect(ps).not.toMatch(/\$lu\s+-and\b|-and\s+\$lu\b|-not\s+\$lu\s+-and\b/);
   });
+  it('installateur épinglé par son SHA-256 (D-233, décision du propriétaire, point 11 b) : la version par défaut a son empreinte ; une version sans empreinte est refusée avant tout téléchargement', () => {
+    expect(ps).toMatch(/\[string\]\$Version = '24\.2\.7\.2'/);
+    // Empreinte relevée au run 43733136882 (365 019 136 octets) ; une seule entrée, celle de la version par défaut.
+    const table = ps.match(/^\$empreintesEpinglees = @\{ (.*) \}$/m);
+    expect(table?.[1]).toBe("'24.2.7.2' = 'cd7cc555ccafcf42d571662fdc29c37c68b49d32d3f8f5b2a113e782145d59e6'");
+    expect(position('throw "MSI_SHA256_NOT_PINNED')).toBeLessThan(position('Invoke-WebRequest'));
+    expect(position('$Sha256Attendu = $empreintesEpinglees[$Version]')).toBeLessThan(position('Invoke-WebRequest'));
+    // Écart refusé avant la signature, les propriétés et msiexec ; plus aucun chemin « non épinglé » pour l'MSI.
+    expect(ps).toContain('if ($empreinte -cne $Sha256Attendu.ToLowerInvariant()) { throw "MSI_SHA256_MISMATCH');
+    expect(position('throw "MSI_SHA256_MISMATCH')).toBeLessThan(position('Assert-SignatureTdf $msi'));
+    expect(ps).not.toContain('empreinte non épinglée à cette révision');
+    expect(ps).not.toMatch(/if \(\$Sha256Attendu -and/);
+  });
   it('certificat du signataire : émetteur et empreinte écrits au journal ; empreinte exigée quand elle est épinglée (-EmpreinteCertificat)', () => {
     expect(ps).toMatch(/\[ValidatePattern\('\^\(\[0-9a-fA-F\]\{40\}\)\?\$'\)\]\[string\]\$EmpreinteCertificat = ''/);
     expect(ps).toContain('$certificat.Issuer');

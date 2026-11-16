@@ -24,6 +24,13 @@
   - pose : lecture seule posée seulement par le descripteur après la vérification (au mieux, reprise à chaque cycle), plus par `copyFileAtomic` (volume qui refuse `chmod`) ;
   - `deposit`, reprise de l'existant : fichier ouvert sans suivi (identité recoupée), copié dans un temporaire privé, puis rangé au magasin depuis ce temporaire : le magasin ne relit jamais le chemin partagé ;
   - essais : dossier remplacé entre deux lignes (pose, lecture, dépôt), deux versions sous un dossier refusé, fichier remplacé de même taille et date, lien physique, ouverture refusée (`EBUSY`), remise de la lecture seule échouée sur la version elle-même.
+- **Relance 4 (moment B, 2026-11-16, après la quatrième revue adverse)**, dans les mêmes fonctions et le même fichier d’essais :
+  - marche des dossiers : quand au moins un niveau vient de la mémoire, la marche finit par **une** comparaison du chemin réel du dossier le plus profond avec celui de la racine suivi du chemin relatif (même règle : chemin réel illisible, à sa place) ; chemin réel de la racine gardé le temps de l’appel. Sous Windows, une jonction vers un chemin de volume qui vise le même dossier déplacé garde l’identité du dossier (`lstat` de libuv la suit) : la mémoire seule la laissait passer (constat important) ;
+  - identités des fichiers relevées et comparées en `bigint` partout (relevé, ouverture, retrait, tampon) ;
+  - fichier déjà présent de même contenu : lecture seule remise seulement s’il n’a qu’un nom (`nlink` égal à 1) : un lien physique vers un fichier hors de la racine n’est jamais rendu en lecture seule ;
+  - reprise de l’existant de `deposit` : taille comparée avant toute lecture, empreinte calculée pendant la copie privée, rangement au magasin seulement si elle est celle attendue ;
+  - un fichier durablement illisible pour ce poste (`EACCES`, `EPERM`) reste « non vérifiable » à chaque cycle : limite écrite, signalée à l’écran par `D233-RECEPTION-SIGNAL` (décision du propriétaire, point 13) ;
+  - essais d’abord rouges : jonction de volume imitée comme libuv (pose, lecture, dépôt), version réécrite en place (même nœud, même taille et même date), date de changement d’état figée (l’identité seule distingue), lien physique de même contenu (cible inchangée), magasin qui ne relit jamais le chemin partagé.
 - **Hors de la tranche, inscrit en limite par ORCH** : `changeFolder` (`documents/folder.ts`) et `copyFileAtomic` (`util/files.ts`).
 
 ## Fichiers attribués
