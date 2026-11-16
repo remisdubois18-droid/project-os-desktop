@@ -110,7 +110,12 @@ export interface PlaceLevel {
  * - parent du **premier** niveau : `stat` en `bigint` (suit les liens : la racine peut être un lien ou une jonction) ;
  * - niveaux suivants : le volume (`lstat`) du niveau précédent, déjà relevé ;
  * - dossier lui-même : `lstat` en `bigint`.
- * Chemin attendu : chemin réel de la racine suivi du chemin relatif ; chemin illisible (racine ou dossier) : `null`.
+ * Chemin attendu d'un niveau (une seule définition ; correctif c2 de la session 1c, demande de l'étape 2 de D233, décision d'ORCH, D-234) :
+ * - racine au chemin réel **lisible** : le chemin réel de la racine suivi du chemin relatif (inchangé) ;
+ * - racine au chemin réel **illisible** : le chemin réel du **niveau précédent** suivi du nom du niveau, si ce chemin réel a été lu ;
+ *   sinon aucune attente (`null`). Le premier niveau sous une telle racine reste donc sans attente (jamais `elsewhere`), mais une
+ *   jonction plus bas qui mène ailleurs est rendue `elsewhere`, comme la réception le refuse déjà (`folderAtItsPlace`).
+ * Chemin réel du dossier illisible : `null` (le niveau suivant, sous une racine illisible, n'a alors pas d'attente non plus).
  */
 export function readPlaceSync(root: string, parts: readonly string[], reads: PlaceReads = NODE_PLACE_READS): PlaceLevel[] {
   const levels: PlaceLevel[] = [];
@@ -129,6 +134,8 @@ export function readPlaceSync(root: string, parts: readonly string[], reads: Pla
   }
   let cur = root;
   const done: string[] = [];
+  // Chemin réel du niveau précédent (`null` : premier niveau, ou chemin réel illisible) : l'attente quand la racine est illisible.
+  let previousActual: string | null = null;
   for (const part of parts) {
     cur = join(cur, part);
     done.push(part);
@@ -153,9 +160,10 @@ export function readPlaceSync(root: string, parts: readonly string[], reads: Pla
     } catch {
       actual = null;
     }
-    const expected = realRoot === null ? null : join(realRoot, ...done);
+    const expected = realRoot !== null ? join(realRoot, ...done) : previousActual !== null ? join(previousActual, part) : null;
     levels.push({ path: cur, rel, kind: 'directory', verdict: placeVerdict({ parentDev, dev: st.dev, expected, actual, platform }), dev: st.dev, ino: st.ino });
     parentDev = st.dev;
+    previousActual = actual;
   }
   return levels;
 }
