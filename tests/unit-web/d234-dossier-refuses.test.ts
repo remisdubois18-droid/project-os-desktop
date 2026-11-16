@@ -29,6 +29,14 @@ const nouveau: DocumentsFolderRefusal = {
   advice: 'Ce fichier a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a pas copié. Retirez l’autre nom, puis recommencez.',
   holdsRecorded: false,
 };
+/** Élément du nouveau dossier tel que le serveur l'écrit : son texte commence déjà par « Dans le nouveau dossier, ». */
+const nouveauPrefixe: DocumentsFolderRefusal = {
+  side: 'new',
+  label: 'Dossier du document « Budget »',
+  cause: 'link',
+  advice: 'Dans le nouveau dossier, dossier du document « Budget » est un lien : Project OS ne le suit pas et n’y a rien écrit. Retirez ce lien et remettez à sa place un dossier ordinaire, puis recommencez.',
+  holdsRecorded: true,
+};
 const refusals = (list: DocumentsFolderRefusal[], refusedCount = list.length): FolderRefusals => ({ refused: list, refusedCount, copied: 3 });
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 
@@ -59,7 +67,9 @@ describe('D234 — liste des éléments refusés', () => {
     const t = text(html);
     // Décision d'ORCH (D-235) : « côté : texte du serveur » ; le texte nomme déjà l'élément, le libellé n'est pas répété devant.
     expect(t).toContain(`Dans l’ancien dossier : ${lien.advice}`);
-    expect(t).toContain(`Dans le nouveau dossier : ${nouveau.advice}`);
+    // Côté nouveau : le texte du serveur seul (il dit déjà « Dans le nouveau dossier, »), jamais le côté écrit deux fois.
+    expect(t).toContain(nouveau.advice);
+    expect(t).not.toContain('Dans le nouveau dossier :');
     expect(t).not.toContain(lien.label);
     expect(t).not.toContain(nouveau.label);
     expect(t).not.toContain('(dans l’ancien dossier)');
@@ -68,6 +78,14 @@ describe('D234 — liste des éléments refusés', () => {
     expect(REFUSED_KEPT).toBe('Le dossier des documents n’a pas été changé : les documents restent lus depuis l’ancien dossier, qui n’a pas été vidé.');
     expect(html).not.toMatch(UUID);
     expect(motsInterdits(t).map(([nom]) => nom)).toEqual([]);
+  });
+
+  it('côté nouveau : « Dans le nouveau dossier » n’est écrit qu’une fois (le texte du serveur le dit déjà) ; côté ancien : préfixe « Dans l’ancien dossier : »', () => {
+    const t = text(renderToStaticMarkup(createElement(RefusedChoice, { refusals: refusals([lien, nouveauPrefixe]), checked: false, busy: false, onCheck: () => undefined, onAccept: () => undefined })));
+    expect(t).toContain(nouveauPrefixe.advice);
+    expect(t.match(/Dans le nouveau dossier/g)).toHaveLength(1);
+    expect(t).toContain(`Dans l’ancien dossier : ${lien.advice}`);
+    expect(t.match(/Dans l’ancien dossier/g)).toHaveLength(1);
   });
 
   it('au-delà des éléments décrits, le nombre restant est dit', () => {
