@@ -3254,14 +3254,14 @@ export class SyncService {
     if (cycle.filesMaterialized) parts.push(`${plural(cycle.filesMaterialized, 'pièce jointe posée', 'pièces jointes posées')} dans l’espace`);
     // DOC-1a : fichier déjà présent dans le Dossier des documents partagé mais d'un autre contenu que la version reçue.
     if (cycle.filesAltered?.size) parts.push(`${plural(cycle.filesAltered.size, 'fichier du dossier partagé d’un autre contenu', 'fichiers du dossier partagé d’un autre contenu')} que la version reçue : ${cycle.filesAltered.size > 1 ? 'gardés tels quels, jamais écrasés' : 'gardé tel quel, jamais écrasé'}`);
-    // D233-RECEPTION-SIGNAL : versions reçues non posées ou non vérifiées à leur place (`locate`) : dites, sans rien refuser ni promettre.
+    // D233-RECEPTION-SIGNAL : versions non posées ou non vérifiées à leur place (`locate`) : dites, sans rien refuser ni promettre.
     if (cycle.filesNotPlaced?.size) {
       const n = cycle.filesNotPlaced.size;
-      parts.push(`${plural(n, 'version reçue non posée à sa place', 'versions reçues non posées à leur place')} : ${n > 1 ? 'modifications reçues gardées' : 'modification reçue gardée'}, détail dans Fichiers`);
+      parts.push(`${plural(n, 'version non posée à sa place', 'versions non posées à leur place')} : ${n > 1 ? 'modifications gardées' : 'modification gardée'}, détail dans Fichiers`);
     }
     if (cycle.filesUnverified?.size) {
       const n = cycle.filesUnverified.size;
-      parts.push(`${plural(n, 'version reçue non vérifiée à sa place', 'versions reçues non vérifiées à leur place')} : rien n’a été écrasé, détail dans Fichiers`);
+      parts.push(`${plural(n, 'version non vérifiée à sa place', 'versions non vérifiées à leur place')} : rien n’a été écrasé, détail dans Fichiers`);
     }
     // DOC-2 : le point ne connaît pas encore les fichiers d'espace (modèles de document) : écritures gardées, rien n'est perdu.
     if (cycle.spaceUnsupported) parts.push('le point de synchronisation doit être mis à jour pour recevoir les modèles de document : écritures gardées en attente, rien n’est perdu');
