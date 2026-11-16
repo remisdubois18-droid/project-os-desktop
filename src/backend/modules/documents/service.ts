@@ -686,6 +686,20 @@ function folderLinkRefusal(link: string, documentDir: string, opening = false): 
   );
 }
 
+/** Descripteur gardé du fichier d'une version à publier, et ce qui a empêché de le protéger (`holdTemplateVersionFile`). */
+interface HeldVersionFile {
+  fd: number | null;
+  /** Lien (fichier ou dossier du chemin) : rien protégé. */
+  linked: boolean;
+  /** Autre nœud à ce chemin, sans lien : rien protégé. */
+  changed: boolean;
+  /** Fichier à plusieurs noms (lien physique) : rien protégé. */
+  named: boolean;
+}
+
+/** Historique d'un fichier de version à plusieurs noms qu'un abandon n'a pas retiré (Windows). */
+const OTHER_NAME_KEPT = 'un autre nom existe : rien retiré ni changé';
+
 /** Geste local refusé devant un lien dans les modèles : écrire (import, copie, bibliothèque), publier (pas de `chmod`) ou retirer (abandon). */
 type TemplateGesture = 'write' | 'publish' | 'remove';
 
@@ -706,6 +720,31 @@ function templateLinkRefusal(link: string, root: string, gesture: TemplateGestur
 }
 
 /**
+ * Fichier de version de modèle qui a plus d'un nom (lien physique, `nlink` supérieur à 1 ; D231-MODELES-SANS-LIEN, relance 5) :
+ * ni un lien symbolique ni un fichier remplacé, un second nom ailleurs sur le disque. Protéger, remplacer ou retirer ce nom
+ * par son chemin atteindrait l'autre nom, hors de l'espace : le geste local est refusé (CONFLICT), rien n'est écrit, protégé ni retiré.
+ */
+function templateOtherNameRefusal(path: string, gesture: 'publish' | 'import' | 'remove'): PosError {
+  const did = gesture === 'remove' ? 'n’a rien retiré ni changé' : `ne l’a ni protégé ni ${gesture === 'publish' ? 'publié' : 'importé'}`;
+  return new PosError('CONFLICT', `Ce fichier a un autre nom ailleurs sur le disque (lien physique) : Project OS ${did}. Retirez l’autre nom, puis réessayez.`, { path });
+}
+
+/** Windows (ou Windows simulé par les essais, `COPY_PLACE.platform`) : un fichier en lecture seule n'y est retiré qu'en perdant l'attribut, commun à tous ses noms. */
+function onWindows(): boolean {
+  return (COPY_PLACE.platform ?? process.platform) === 'win32';
+}
+
+/** Le chemin est un fichier ordinaire qui a plus d'un nom (`lstat` bigint ; ni lien symbolique ni dossier, dont `nlink` ne compte pas les noms). */
+function hasOtherName(path: string): boolean {
+  try {
+    const st = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+    return st !== undefined && st.isFile() && st.nlink > 1n;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Fichier de travail (copie anonymisée, paquet, source de l'espace) remplacé par un lien pendant l'opération : refus CONFLICT,
  * rien n'est lu à travers ni écrit. Tourné sans participe à accorder : « Le paquet… » → « du paquet… », « La copie… » → « de la copie… ».
  */
@@ -718,7 +757,10 @@ function linkTookPlace(subject: string): PosError {
  * Source choisie par la personne, sous la racine des documents ou de l'espace, qui est un lien ou dont un dossier est un lien
  * (D231-MODELES-SANS-LIEN, relance 4, décision du propriétaire D-226 point 8) : jamais lue à travers, rien n'est écrit.
  */
-function chosenSourceLink(link: string): PosError {
+function chosenSourceLink(link: string, why: 'link' | 'names' = 'link'): PosError {
+  if (why === 'names') {
+    return new PosError('CONFLICT', 'Le fichier choisi a un autre nom ailleurs sur le disque (lien physique) : Project OS n’a rien importé. Retirez l’autre nom ou choisissez une copie du fichier, puis réessayez.', { path: link });
+  }
   return new PosError(
     'CONFLICT',
     `Le fichier choisi est un lien, ou se trouve dans un dossier qui est un lien (« ${basename(link)} ») : Project OS ne le suit pas et n’a rien importé. Choisissez le fichier à son emplacement réel.`,
@@ -1166,14 +1208,17 @@ export class DocumentService {
     } = {},
   ) {
     const adapter = adapterFor(opts.fileName ?? sourcePath);
+    // Chemin normalisé une seule fois (`..` résolus sans toucher au disque) : la marche, la taille et la lecture portent sur le même
+    // chemin ; « lien/../x » ne se lit plus à travers le lien, que la marche ne voyait pas.
+    const chosenPath = resolve(sourcePath);
     // Source choisie sous la racine des documents ou de l'espace : un lien (fichier ou dossier) est refusé avant toute lecture, rien n'est écrit.
     const chosen = !opts.privateSource && !opts.expected;
-    const underRoots = chosen && this.isUnderWorkspaceRoots(sourcePath);
+    const underRoots = chosen && this.isUnderWorkspaceRoots(chosenPath);
     if (underRoots) {
-      const link = this.chosenSourceLink(sourcePath);
+      const link = this.chosenSourceLink(chosenPath);
       if (link !== null) throw chosenSourceLink(link);
     }
-    const sourceSize = fileSize(sourcePath);
+    const sourceSize = fileSize(chosenPath);
     const fileName = opts.fileName ?? safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
     const relativePath = `files/documents/modeles/${templateId}/v${version}-${fileName}`;
     const target = this.absWrite(relativePath);
@@ -1182,13 +1227,13 @@ export class DocumentService {
     const limit = Math.max(MAX_DOCUMENT_BYTES, sourceSize * 2);
     // Lecture unique de la source.
     let source: Buffer;
-    if (opts.privateSource) source = this.readNoFollow(sourcePath, limit, 'Le paquet du modèle');
+    if (opts.privateSource) source = this.readNoFollow(chosenPath, limit, 'Le paquet du modèle');
     else if (opts.expected) {
-      source = this.readNoFollow(sourcePath, limit, 'Le fichier du modèle');
+      source = this.readNoFollow(chosenPath, limit, 'Le fichier du modèle');
       if (sha256(source) !== opts.expected.sha256) {
         throw new PosError('CONFLICT', `Le fichier du modèle (version ${opts.expected.version}) a été remplacé pendant la copie : il ne correspond plus à la version enregistrée. Project OS n’a rien écrit. Réessayez.`);
       }
-    } else source = this.readNoFollow(sourcePath, limit, 'Le fichier', underRoots);
+    } else source = underRoots ? this.readChosenSource(chosenPath, limit) : this.readNoFollow(chosenPath, limit, 'Le fichier', false);
     const ext = extname(fileName);
     const { removed, inspection, content } = await this.inPrivateDirectory(async (dir) => {
       // Même nom que la source (les messages d'inspection le citent), dans un sous-dossier : jamais confondue avec la copie de travail.
@@ -1218,8 +1263,7 @@ export class DocumentService {
     opts.beforeWrite?.();
     // Une cible déjà présente qui a plus d'un nom (lien physique) serait remise en écriture par son chemin : le fichier visé, hors
     // de l'espace, changerait de mode. Refus avant toute écriture.
-    const present = lstatSync(target, { bigint: true, throwIfNoEntry: false });
-    if (present && present.nlink > 1n) throw templateLinkRefusal(target, this.abs('files/documents'), 'write');
+    if (hasOtherName(target)) throw templateOtherNameRefusal(target, 'import');
     writeFileAtomic(target, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
     return { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content), removed };
   }
@@ -1253,6 +1297,33 @@ export class DocumentService {
         throw new PosError('UNSUPPORTED', `${subject} a changé pendant la lecture : rien n’a été importé. Réessayez.`);
       }
       throw e;
+    }
+  }
+
+  /**
+   * Lit la source choisie sous la racine des documents ou de l'espace (chemin normalisé), sans suivre de lien, après avoir vérifié
+   * sur le descripteur ouvert qu'elle n'a qu'un nom : un second nom (`nlink` du `fstat`, lien physique) peut viser un fichier hors de
+   * l'espace, que ni la marche des dossiers ni l'ouverture sans suivi ne voient (refus CONFLICT, rien lu). Le descripteur reste ouvert
+   * pendant la lecture (`readBoundedFile`) et le nombre de noms est revu ensuite, par chemin : un second nom posé entre le contrôle et
+   * la fin de la lecture est refusé, les octets lus ne sont pas gardés. Limite : l'ouverture de `readBoundedFile` est une seconde
+   * ouverture (le contrat commun lit par chemin), un échange du fichier entre les deux se voit au relevé final seulement.
+   */
+  private readChosenSource(chosenPath: string, max: number): Buffer {
+    let fd: number;
+    try {
+      fd = openNoFollowSync(chosenPath, READ_NONBLOCK);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ELOOP') throw linkTookPlace('Le fichier');
+      throw e;
+    }
+    try {
+      const held = fstatSync(fd, { bigint: true });
+      if (held.isFile() && held.nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
+      const bytes = this.readNoFollow(chosenPath, max, 'Le fichier');
+      if (hasOtherName(chosenPath)) throw chosenSourceLink(chosenPath, 'names');
+      return bytes;
+    } finally {
+      closeQuietly(fd);
     }
   }
 
@@ -1622,7 +1693,7 @@ export class DocumentService {
    */
   publishTemplateVersion(versionId: string, methodVersion?: string): TemplateDetail {
     const received = this.receivedHere();
-    const held: { fd: number | null; linked: boolean; changed: boolean } = { fd: null, linked: false, changed: false };
+    const held: HeldVersionFile = { fd: null, linked: false, changed: false, named: false };
     let templateId: string;
     try {
       templateId = this.inOneInstant(() => {
@@ -1640,6 +1711,7 @@ export class DocumentService {
           held.fd = opened.fd;
           held.linked = opened.linked;
           held.changed = opened.changed;
+          held.named = opened.named;
         }
         const validation = this.validateBindingsOf(v.id, methodVersion);
         const errors = validation.issues.filter((i) => i.severity === 'error');
@@ -1663,8 +1735,8 @@ export class DocumentService {
           TEMPLATE_ENTITY,
           t.id,
           'template_published',
-          `Modèle « ${t.name} » : version ${v.version} publiée (méthode ${t.method_key} ${validation.methodVersion})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : held.changed ? ' ; le fichier de cette version a changé pendant la publication : rien protégé' : ''}`,
-          { version: Number(v.version), methodVersion: validation.methodVersion, ...(held.linked || held.changed ? { notProtected: true } : {}) },
+          `Modèle « ${t.name} » : version ${v.version} publiée (méthode ${t.method_key} ${validation.methodVersion})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : held.named ? ' ; ce fichier a un autre nom ailleurs sur le disque (lien physique) : rien protégé' : held.changed ? ' ; le fichier de cette version a changé pendant la publication : rien protégé' : ''}`,
+          { version: Number(v.version), methodVersion: validation.methodVersion, ...(held.linked || held.changed || held.named ? { notProtected: true } : {}) },
         );
         return t.id;
       });
@@ -1691,45 +1763,49 @@ export class DocumentService {
    * dossiers du chemin sont revus (`copyLink`, un dossier remplacé par un lien depuis le relevé est traversé par l'ouverture,
    * qui ne refuse que le dernier élément), le fichier ne doit avoir qu'un nom (`nlink` du descripteur : un lien physique est un
    * fichier ordinaire au relevé, mais protéger ce nom protégerait aussi l'autre, hors de l'espace) et l'identité du descripteur
-   * (appareil et numéro de nœud, `fstat`) doit être celle du chemin (`lstat`). Lien, y compris physique : descripteur fermé ;
-   * geste local : refus CONFLICT (rien inscrit) ; rejeu reçu : `linked` (aucun `fchmod`, l'historique le dit), jamais un refus.
-   * Autre nœud à ce chemin sans lien : refus CONFLICT « a changé pendant la publication » ; rejeu reçu : `changed`. Fichier absent
+   * (appareil et numéro de nœud, `fstat`) doit être celle du chemin (`lstat`). Lien : descripteur fermé ; geste local : refus
+   * CONFLICT (rien inscrit) ; rejeu reçu : `linked` (aucun `fchmod`, l'historique le dit), jamais un refus. Fichier à plusieurs
+   * noms : même traitement avec son propre texte (« a un autre nom ailleurs sur le disque (lien physique) », jamais « remplacé par
+   * un lien ») ; rejeu reçu : `named`. Limite : le réalignement (`realign.ts`, hors de la tranche, `carryLinkedTree`) reporte les
+   * fichiers des versions par lien physique et peut laisser un second nom dans « .<nom>.realign-ancien » quand il ne peut pas
+   * retirer la copie précédente : la publication de ce brouillon est alors refusée tant que cet autre nom existe. Autre nœud à ce chemin sans lien : refus CONFLICT « a changé pendant la publication » ; rejeu reçu : `changed`. Fichier absent
    * ou illisible : aucun descripteur (la protection est une précaution). Limite : sans numéro de nœud fiable (zéro, certains
    * systèmes FAT), seuls le relevé des dossiers et le nombre de noms s'appliquent.
    */
-  private holdTemplateVersionFile(relativePath: string, received: boolean): { fd: number | null; linked: boolean; changed: boolean } {
+  private holdTemplateVersionFile(relativePath: string, received: boolean): HeldVersionFile {
     const path = this.abs(relativePath);
     const root = this.abs('files/documents');
     let fd: number;
     try {
       fd = openNoFollowSync(path, READ_NONBLOCK);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ELOOP') return { fd: null, linked: false, changed: false };
+      if ((e as NodeJS.ErrnoException).code !== 'ELOOP') return { fd: null, linked: false, changed: false, named: false };
       if (!received) throw templateLinkRefusal(path, root, 'publish');
-      return { fd: null, linked: true, changed: false };
+      return { fd: null, linked: true, changed: false, named: false };
     }
     const place = this.placeOfHeld(relativePath, fd);
-    if (place === 'in-place') return { fd, linked: false, changed: false };
+    if (place === 'in-place') return { fd, linked: false, changed: false, named: false };
     closeQuietly(fd);
     if (!received) {
       if (place === 'changed') {
         throw new PosError('CONFLICT', 'Le fichier de cette version a changé pendant la publication : Project OS n’y a rien protégé ni publié. Réessayez.', { path });
       }
+      if (place === 'names') throw templateOtherNameRefusal(path, 'publish');
       throw templateLinkRefusal(this.copyLink(relativePath) ?? path, root, 'publish');
     }
-    return { fd: null, linked: place === 'link', changed: place === 'changed' };
+    return { fd: null, linked: place === 'link', changed: place === 'changed', named: place === 'names' };
   }
 
   /**
    * Le descripteur ouvert est bien le fichier de ce chemin (`holdTemplateVersionFile`) : `link` si un dossier du chemin est un
-   * lien ou si le fichier a plus d'un nom (lien physique), `changed` si le chemin désigne un autre nœud (fichier remplacé sans
+   * lien, `names` si le fichier a plus d'un nom (lien physique), `changed` si le chemin désigne un autre nœud (fichier remplacé sans
    * lien), `in-place` sinon. Un relevé impossible ne fait jamais refuser.
    */
-  private placeOfHeld(relativePath: string, fd: number): 'in-place' | 'link' | 'changed' {
+  private placeOfHeld(relativePath: string, fd: number): 'in-place' | 'link' | 'names' | 'changed' {
     if (this.copyLink(relativePath) !== null) return 'link';
     try {
       const held = fstatSync(fd, { bigint: true });
-      if (held.nlink > 1n) return 'link';
+      if (held.nlink > 1n) return 'names';
       const placed = lstatSync(this.abs(relativePath), { bigint: true });
       if (held.ino === 0n || placed.ino === 0n) return 'in-place';
       return held.dev === placed.dev && held.ino === placed.ino ? 'in-place' : 'changed';
@@ -1753,6 +1829,8 @@ export class DocumentService {
       const t = this.templateRow(v.template_id);
       linkedDir = this.copyLink(dirname(v.relative_path));
       if (linkedDir !== null && !received) throw templateLinkRefusal(linkedDir, this.abs('files/documents'), 'remove');
+      // Sous Windows, retirer un fichier à plusieurs noms en retire l'attribut « lecture seule » commun : geste local refusé, rien retiré.
+      if (linkedDir === null && !received && onWindows() && hasOtherName(this.abs(v.relative_path))) throw templateOtherNameRefusal(this.abs(v.relative_path), 'remove');
       this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
       const remaining = this.templateVersions(t.id).length;
       if (remaining === 0) {
@@ -1767,10 +1845,13 @@ export class DocumentService {
         ...(linkedDir !== null ? { notRemoved: true } : {}),
       });
     });
-    if (linkedDir === null && !this.removeTemplateFile(v.relative_path)) {
-      // Un lien vu seulement au second relevé (dossier remplacé depuis l'inscription) : rien retiré, l'historique le dit aussi.
+    const removal = linkedDir === null ? this.removeTemplateFile(v.relative_path) : 'removed';
+    if (removal !== 'removed') {
+      // Rien retiré, vu seulement au second relevé : un dossier remplacé par un lien depuis l'inscription, ou un fichier à plusieurs
+      // noms sous Windows (rejeu reçu, ou autre nom posé depuis le premier relevé) ; l'historique le dit aussi.
+      const why = removal === 'folder-link' ? 'un dossier de cette version est devenu un lien pendant l’abandon : Project OS n’y a rien retiré ni changé' : `fichier de cette version : ${OTHER_NAME_KEPT}`;
       this.inOneInstant(() =>
-        this.record(null, TEMPLATE_ENTITY, v.template_id, 'template_draft_file_kept', `Modèle : brouillon v${v.version} abandonné ; un dossier de cette version est devenu un lien pendant l’abandon : Project OS n’y a rien retiré ni changé`, {
+        this.record(null, TEMPLATE_ENTITY, v.template_id, 'template_draft_file_kept', `Modèle : brouillon v${v.version} abandonné ; ${why}`, {
           version: Number(v.version),
           notRemoved: true,
         }),
@@ -2144,13 +2225,26 @@ export class DocumentService {
   /**
    * Retire le fichier d'une version de modèle (échec d'une inscription, abandon) : jamais à travers un dossier du chemin
    * remplacé par un lien ou une jonction (`removeQuietly` ne relève que le dernier élément : il rendrait inscriptible puis
-   * supprimerait le fichier visé, hors de l'espace). Un lien à la place du fichier lui-même est retiré lui-même. Rend `false`
-   * quand un dossier du chemin est un lien (rien retiré).
+   * supprimerait le fichier visé, hors de l'espace). Un lien à la place du fichier lui-même est retiré lui-même. Un fichier qui a
+   * plus d'un nom (lien physique, `lstat` bigint) n'est jamais remis en écriture (`removeQuietly` le ferait par son chemin : le
+   * mode de l'autre nom, hors de l'espace, changerait) : hors Windows son nom est retiré par `unlink` seul ; sous Windows, où
+   * retirer un fichier en lecture seule en retire l'attribut, commun à tous ses noms, rien n'est retiré. Rend `folder-link` quand un
+   * dossier du chemin est un lien (rien retiré), `other-name` quand rien n'a été retiré à cause d'un autre nom, `removed` sinon.
    */
-  private removeTemplateFile(relativePath: string): boolean {
-    if (this.copyLink(dirname(relativePath)) !== null) return false;
-    removeQuietly(this.abs(relativePath));
-    return true;
+  private removeTemplateFile(relativePath: string): 'removed' | 'folder-link' | 'other-name' {
+    if (this.copyLink(dirname(relativePath)) !== null) return 'folder-link';
+    const path = this.abs(relativePath);
+    if (hasOtherName(path)) {
+      if (onWindows()) return 'other-name';
+      try {
+        unlinkSync(path);
+      } catch {
+        /* fichier orphelin : sans conséquence sur les données */
+      }
+      return 'removed';
+    }
+    removeQuietly(path);
+    return 'removed';
   }
 
   /** Opération de modèle rejouée sur un poste qui la reçoit du point : jamais refusée, le point fait foi (règle de D229, revue B1-a). */
