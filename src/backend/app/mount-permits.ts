@@ -17,7 +17,7 @@ import type { StationMount, StationMounts } from '../../core/contracts/api/core'
 import { PROJECT_FILES_DIR } from '../../core/contracts/project-file';
 import { documentServiceOf } from '../modules/documents/service';
 import { reservedMountCandidate } from '../modules/projectfile/shared';
-import type { MountKey, MountPlace, MountPort, MountSeenIn } from '../workspace/mount-port';
+import type { MountConsultation, MountKey, MountPlace, MountPort, MountSeenIn } from '../workspace/mount-port';
 import type { WorkspaceSession } from '../workspace/session';
 import { MOUNT_PERMITS_MAX, type AppSettingsStore, type MountPermit } from './settings';
 
@@ -51,7 +51,7 @@ export class MountPermits {
 
   /** Port rattaché à la base de l'espace `workspaceId` (`BackendApp.attach`) : lit les réglages à chaque appel. */
   portFor(workspaceId: string): MountPort {
-    return { permitted: (key, seenIn, label) => this.permitted(workspaceId, key, seenIn, label) };
+    return { permitted: (key, seenIn, label, options) => this.permitted(workspaceId, key, seenIn, label, options) };
   }
 
   private static same(permit: MountPermit, key: { place: MountPlace; path: string }): boolean {
@@ -61,10 +61,14 @@ export class MountPermits {
   /**
    * Une autorisation correspond-elle à ce dossier (lieu, chemin, volume **et** numéro) pour cet espace ? Sinon le refus est noté
    * dans la mémoire des refus récents. Une autorisation d'un autre espace ne vaut pas ici.
+   * Consultation sans note (`{ note: false }` ; session 1c, avenant D-234, demande P-9 n° 3 de D234-CHANGEMENT-DOSSIER) : même
+   * réponse, mais la mémoire des refus récents n'est pas touchée (rien noté, rien retiré : le dossier consulté peut ne pas être
+   * celui qui est en usage sous ce chemin).
    */
-  permitted(workspaceId: string, key: MountKey, seenIn: MountSeenIn, label: string): boolean {
+  permitted(workspaceId: string, key: MountKey, seenIn: MountSeenIn, label: string, options: MountConsultation = {}): boolean {
     const permits = this.settings.get().mountPermits[workspaceId] ?? [];
     const found = permits.some((p) => MountPermits.same(p, key) && p.dev === key.dev.toString() && p.ino === key.ino.toString());
+    if (options.note === false) return found;
     if (found) {
       this.dropRefusal(workspaceId, key);
       return true;

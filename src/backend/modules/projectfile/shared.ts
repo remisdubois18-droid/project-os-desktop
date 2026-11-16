@@ -32,7 +32,7 @@ import { openRelayOf } from './relay';
 import { newId } from '../../../core/domain/ids';
 import { relayFileName } from '../../../core/domain/project-relay';
 import { NODE_PLACE_READS, placeVerdict, type PlaceStat, type PlaceVerdict } from '../../util/place';
-import { MOUNT_ADVICE, MOUNT_LABEL_SHARED, MOUNT_WHO, mountPermitted } from '../../workspace/mount-port';
+import { MOUNT_ADVICE, MOUNT_LABEL_SHARED, mountPermitted } from '../../workspace/mount-port';
 
 export const reservedPathOf = (folder: string): string => join(folder, PROJECT_FILES_DIR);
 
@@ -149,7 +149,7 @@ async function reservedVerdict(folder: string, path: string, st: BigIntStats, io
 
 /** Texte de l'état « injoignable » pour un dossier réservé qui est un disque monté sans lettre (partage de projets, pour tous les comptes). */
 const unletteredText = (folder: string): string =>
-  down(folder, `« ${PROJECT_FILES_DIR} » est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) ; Project OS ne peut pas vérifier où il mène et ne le lit pas. ${MOUNT_ADVICE}. ${MOUNT_WHO}`);
+  down(folder, `« ${PROJECT_FILES_DIR} » est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) ; Project OS ne peut pas vérifier où il mène et ne le lit pas. ${MOUNT_ADVICE}.`);
 
 /**
  * Pour `app/mount-permits.ts` (autoriser) : le dossier réservé est-il un disque monté sans lettre (verdict `unletteredMount`) ?

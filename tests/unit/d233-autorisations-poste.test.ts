@@ -157,6 +157,56 @@ describe('mémoire des refus récents', () => {
   });
 });
 
+describe('consultation sans note (session 1c, avenant D-234 : demande P-9 n° 3 de D234-CHANGEMENT-DOSSIER)', () => {
+  it('`permitted(…, { note: false })` : vrai pour un dossier autorisé, faux sinon, et la liste des refusés reste vide', () => {
+    const s = new AppSettingsStore(dir);
+    s.update((d) => {
+      d.mountPermits.A = [permit('files/documents/x', '1', '2')];
+    });
+    const m = new MountPermits(s);
+    expect(m.permitted('A', key('files/documents/x', 1n, 2n), 'documents', 'X', { note: false })).toBe(true);
+    expect(m.permitted('A', key('files/documents/x', 1n, 3n), 'documents', 'X', { note: false })).toBe(false); // autre numéro : autre dossier
+    expect(m.permitted('A', key('files/documents/y', 1n, 2n), 'documents', 'Y', { note: false })).toBe(false);
+    expect(m.permitted('B', key('files/documents/x', 1n, 2n), 'documents', 'X', { note: false })).toBe(false); // autre espace
+    expect(m.view('A', true).refused).toEqual([]);
+    expect(m.view('B', true).refused).toEqual([]);
+  });
+  it('sans l’option (ou avec `note: true`), le refus est noté comme avant', () => {
+    const m = new MountPermits(new AppSettingsStore(dir));
+    expect(m.permitted('A', key('files/documents/y', 1n, 2n), 'documents', 'Y')).toBe(false);
+    expect(m.permitted('A', key('files/documents/z', 1n, 2n), 'synchronisation', 'Z', { note: true })).toBe(false);
+    expect(m.permitted('A', key('files/documents/w', 1n, 2n), 'documents', 'W', {})).toBe(false);
+    expect(m.view('A', true).refused.map((r) => r.path)).toEqual(['files/documents/w', 'files/documents/z', 'files/documents/y']);
+  });
+  it('une consultation sans note ne touche jamais la mémoire : un refus déjà noté y reste, même si un dossier du même chemin est reconnu autorisé', () => {
+    const s = new AppSettingsStore(dir);
+    const m = new MountPermits(s);
+    // Le dossier en usage (numéro 2) est refusé et noté ; un autre dossier du même chemin (numéro 9, une autre racine) est autorisé.
+    expect(m.permitted('A', key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(false);
+    s.update((d) => {
+      d.mountPermits.A = [permit('files/documents/x', '1', '9')];
+    });
+    expect(m.permitted('A', key('files/documents/x', 1n, 9n), 'documents', 'X', { note: false })).toBe(true);
+    expect(m.view('A', true).refused.map((r) => r.path)).toEqual(['files/documents/x']);
+  });
+  it('port des modules : `mountPermitted(…, { note: false })` porte l’option jusqu’au magasin ; défaut : la note', () => {
+    const s = new AppSettingsStore(dir);
+    const m = new MountPermits(s);
+    const db = {} as Db;
+    attachMountPort(db, m.portFor('A'));
+    expect(mountPermitted(db, key('files/documents/x', 1n, 2n), 'documents', 'X', { note: false })).toBe(false);
+    expect(m.view('A', true).refused).toEqual([]);
+    expect(mountPermitted(db, key('files/documents/x', 1n, 2n), 'documents', 'X')).toBe(false);
+    expect(m.view('A', true).refused.map((r) => r.path)).toEqual(['files/documents/x']);
+    s.update((d) => {
+      d.mountPermits.A = [permit('files/documents/x', '1', '2')];
+    });
+    expect(mountPermitted(db, key('files/documents/x', 1n, 2n), 'documents', 'X', { note: false })).toBe(true);
+    attachMountPort(db, null);
+    expect(mountPermitted(db, key('files/documents/x', 1n, 2n), 'documents', 'X', { note: false })).toBe(false); // sans port : jamais autorisé
+  });
+});
+
 describe('port des modules', () => {
   it('sans port rattaché ou si le port échoue : jamais autorisé ; jamais une autorisation tenue pour vraie', () => {
     const db = {} as Db;
