@@ -1322,11 +1322,15 @@ export class DocumentService {
    * sur le descripteur ouvert qu'elle n'a qu'un nom : un second nom (`nlink` du `fstat`, lien physique) peut viser un fichier hors de
    * l'espace, que ni la marche des dossiers ni l'ouverture sans suivi ne voient (refus CONFLICT, rien lu). D-232 (relecture des
    * correctifs d'ORCH) : les octets sont lus **sur ce même descripteur** (`readBoundedFd`), jamais par une seconde ouverture du
-   * chemin : ce qui est lu est le nœud ouvert, quel que soit l'échange du nom pendant la lecture. Le nombre de noms est revu sur le
-   * descripteur après la lecture, puis un relevé final du chemin vérifie qu'il désigne ce même nœud et en est le seul nom (sinon
-   * refus, rien importé) : seul ce relevé dit que le nœud lu est bien celui du chemin choisi, sous la racine. Sous Windows, le volume
-   * n'est pas comparé entre ce relevé et celui du descripteur (deux API, risque de faux refus non éprouvé) ; le numéro, si. Limite :
-   * un échange suivi d'un retour du nœud d'origine avant ce relevé ne change pas ce qui est lu (le nœud ouvert, sous la racine).
+   * chemin : ce qui est lu est le nœud ouvert, quel que soit l'échange du nom pendant la lecture. Après la lecture, dans cet ordre :
+   * nombre de noms revu sur le descripteur ; marche des dossiers refaite (un dossier du chemin devenu un lien entre la première
+   * marche et l'ouverture, encore là au relevé) ; relevé final du chemin (`chosenNodeVerdict`), qui vérifie qu'il désigne ce même
+   * nœud et en est le seul nom : seul ce relevé dit que le nœud lu est bien celui du chemin choisi, sous la racine ; marche refaite
+   * encore (un lien remis après la marche précédente). Tout écart : refus, rien importé. Sous Windows, le volume n'est pas comparé
+   * entre ce relevé et celui du descripteur (deux API, risque de faux refus non éprouvé) ; le numéro, si, ou à défaut (numéro 0) la
+   * taille et la date. Limites : un échange suivi d'un retour du nœud d'origine avant ce relevé ne change pas ce qui est lu (le nœud
+   * ouvert, sous la racine) ; au numéro 0, un relevé en retard (cache d'un volume réseau) peut donner un refus « Réessayez »,
+   * hypothèse non éprouvée.
    */
   private readChosenSource(chosenPath: string, max: number): Buffer {
     let fd: number;
