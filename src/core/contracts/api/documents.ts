@@ -527,6 +527,28 @@ export interface DocumentsFolderChange extends DocumentsFolderState {
   alreadyThere: number;
   /** Documents enregistrés dont le fichier manque encore dans le nouveau dossier. */
   missing: number;
+  /** Éléments refusés (lien, second nom, illisible…), au plus 50 décrits ; absent sans refus (D234-CHANGEMENT-DOSSIER). */
+  refused?: DocumentsFolderRefusal[];
+  /** Nombre total d'éléments refusés (y compris ceux au-delà des 50 décrits) ; absent sans refus. */
+  refusedCount?: number;
+}
+
+/**
+ * Élément refusé lors d'un changement du dossier des documents (D234-CHANGEMENT-DOSSIER) : rien n'a été lu ni écrit à travers
+ * lui. `label` et `advice` sont écrits pour une personne, sans identifiant ni chemin sous le dossier. Le même objet est porté
+ * par `details.refused` d'un refus `CONFLICT` de `documents.setFolder` (avec `refusedCount`, `copied`, `alreadyThere`).
+ */
+export interface DocumentsFolderRefusal {
+  /** `old` : dans le dossier quitté ; `new` : dans le nouveau dossier. */
+  side: 'old' | 'new';
+  /** Libellé sans identifiant (par exemple « Dossier du document « Titre » », suivi au besoin de « , une version »). */
+  label: string;
+  /** `notRegular` couvre aussi un élément qui n'est pas un dossier là où un dossier est attendu. */
+  cause: 'link' | 'elsewhere' | 'unletteredMount' | 'otherName' | 'notRegular' | 'changed' | 'unreadable';
+  /** Ce qui est arrivé et quoi faire, en français. */
+  advice: string;
+  /** Vrai si l'élément contient un fichier enregistré absent du nouveau dossier (ou d'un autre contenu) : il retient le réglage. */
+  holdsRecorded: boolean;
 }
 
 export interface DivergenceReport {
@@ -1019,8 +1041,12 @@ export const documentsParams = {
   'documents.applyDivergence': z.strictObject({ documentId: idSchema, versionId: idSchema, key: z.string().min(1).max(300) }),
   /** « Dossier des documents » de ce poste (P4B) : état du réglage et du dossier. */
   'documents.getFolder': z.strictObject({}),
-  /** Règle (chemin absolu choisi par `shell.chooseDirectory`) ou retire (`null`) le dossier des documents de ce poste. */
-  'documents.setFolder': z.strictObject({ folderPath: z.string().min(1).max(1024).nullable() }),
+  /**
+   * Règle (chemin absolu choisi par `shell.chooseDirectory`) ou retire (`null`) le dossier des documents de ce poste.
+   * `acceptRefused` : « Changer quand même » malgré des éléments refusés qui retiennent le réglage (case cochée à l'écran) ;
+   * sans effet pour le retour dans l'espace.
+   */
+  'documents.setFolder': z.strictObject({ folderPath: z.string().min(1).max(1024).nullable(), acceptRefused: z.boolean().optional() }),
   /** Contrôle un dossier candidat (`folderPath`) ou, sans paramètre, le dossier réglé : joignable, inscriptible. */
   'documents.checkFolder': z.strictObject({ folderPath: z.string().min(1).max(1024).optional() }),
 } as const;
