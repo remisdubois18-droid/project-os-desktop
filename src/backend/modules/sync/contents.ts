@@ -145,7 +145,9 @@ const UNVERIFIABLE: Placed = { kind: 'unverifiable' };
  * Ouverture **unique**, sans suivre de lien, d'un fichier que `lstat` vient de relever (`seen`) : `openNoFollowSync`
  * (`util/bounded-file.ts`, `O_NOFOLLOW` là où il existe, relevé puis recoupement sinon), puis le descripteur doit être un
  * fichier ordinaire de même `dev` et `ino` que le relevé (D231-RECEPTION-PLACE, relance 2 : un lien posé entre le relevé et
- * l'ouverture, même sous Windows où le drapeau manque, mène à un autre inode). Tout ce qui suit (empreinte, lecture seule)
+ * l'ouverture, même sous Windows où le drapeau manque, mène à un autre inode ; sauf, sans le drapeau, un lien vers le fichier
+ * relevé lui-même, déplacé hors de la racine : même inode, lu et protégé comme s'il avait été déplacé juste après, sans autre
+ * effet que sur ce fichier, limite écrite en D-232). Tout ce qui suit (empreinte, lecture seule)
  * se fait sur ce descripteur, jamais par chemin. Rend le descripteur (l'appelant le ferme) ou l'une des deux autres issues
  * (`Placed`) ; seuls un lien (`ELOOP`) et un écart d'identité ou de type sont « autre contenu » (relance 3). Les identités sont
  * relevées et comparées en `bigint` (relance 4 : un `FileId` NTFS tient sur 64 bits, un double en perd les bits bas). Limite : un
@@ -171,12 +173,24 @@ function openPlaced(abs: string, seen: BigIntStats): Placed {
   }
 }
 
-/** Le contenu du descripteur `fd` (fichier ordinaire de taille `size`) a-t-il la taille et l'empreinte de `ref` ? (lecture en flux depuis le début) */
+/**
+ * Le contenu du descripteur `fd` (fichier ordinaire de taille `size`) a-t-il la taille et l'empreinte de `ref` ? Lecture en
+ * flux depuis le début, **bornée à la taille relevée** (D-232, revue de la relance 4 : un fichier agrandi pendant la lecture,
+ * même creux, n'est jamais lu au-delà) ; un nombre d'octets lus ou une taille après lecture différents : jamais « même
+ * contenu ».
+ */
 async function sameContentFd(fd: number, size: number, ref: FileRef): Promise<boolean> {
   if (size !== ref.size) return false;
   try {
     const hash = createHash('sha256');
-    for await (const chunk of createReadStream('', { fd, autoClose: false, start: 0 })) hash.update(chunk as Buffer);
+    let read = 0;
+    if (size > 0) {
+      for await (const chunk of createReadStream('', { fd, autoClose: false, start: 0, end: size - 1 })) {
+        hash.update(chunk as Buffer);
+        read += (chunk as Buffer).length;
+      }
+    }
+    if (read !== size || fstatSync(fd, { bigint: true }).size !== BigInt(size)) return false;
     return hash.digest('hex') === ref.sha256;
   } catch {
     return false;
@@ -344,8 +358,9 @@ function deepFolderInPlace(root: string, dir: string, rel: string, memo: FolderM
  * « \\??\X:\ », refait le relevé en la suivant et rend `dev` et `ino` de la cible, que le déplacement dans un même volume garde.
  * Quand au moins un niveau vient de la mémoire (relance 4), la marche finit donc par **une** comparaison : le chemin réel du
  * dossier le plus profond doit être celui de la racine suivi du chemin relatif (`deepFolderInPlace`, même règle : chemin réel
- * illisible, à sa place), avant toute création d'un dossier sous un niveau venu de la mémoire. Au plus deux `realpath` de plus
- * par fichier, quelle que soit la profondeur (la racine n'est relevée qu'une fois par appel). Limite : sans numéro de nœud stable
+ * illisible, à sa place), avant toute création d'un dossier sous un niveau venu de la mémoire. Coût : un `realpath` de plus par
+ * fichier dont un niveau vient de la mémoire, plus un par dossier créé sous un tel niveau (la racine n'est relevée qu'une fois
+ * par appel ; D-232 : énoncé corrigé). Limite : sans numéro de nœud stable
  * (FAT, exFAT : non éprouvé sous Windows), la clé se réduit au chemin.
  */
 function foldersInPlace(root: string, abs: string, create: boolean, memo?: FolderMemo): void {
