@@ -23,7 +23,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { PosError } from '../../src/core/contracts/errors';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
-import { COPY_PLACE, DocumentService } from '../../src/backend/modules/documents/service';
+import { chosenNodeVerdict, COPY_PLACE, DocumentService } from '../../src/backend/modules/documents/service';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
@@ -54,6 +54,8 @@ const hook = vi.hoisted(() => ({
   afterFdRead: null as (() => void) | null,
   /** Appelé juste après une ouverture sans suivi (course : le nom change entre l'ouverture et le premier relevé). */
   afterOpen: null as ((path: string) => void) | null,
+  /** Appelé juste avant une ouverture sans suivi (course : un dossier du chemin change entre la marche et l'ouverture). */
+  beforeOpen: null as ((path: string) => void) | null,
 }));
 vi.mock('../../src/backend/util/files', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../src/backend/util/files')>();
@@ -102,6 +104,7 @@ vi.mock('../../src/backend/util/bounded-file', async (importOriginal) => {
       return bytes;
     },
     openNoFollowSync: (...args: Parameters<typeof orig.openNoFollowSync>) => {
+      hook.beforeOpen?.(args[0]);
       const fd = orig.openNoFollowSync(...args);
       hook.afterOpen?.(args[0]);
       return fd;
@@ -229,6 +232,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     hook.beforeFdRead = null;
     hook.afterFdRead = null;
     hook.afterOpen = null;
+    hook.beforeOpen = null;
     vi.restoreAllMocks();
     NO_FOLLOW_OPEN.flag = REAL_FLAG;
     COPY_PLACE.realpath = REAL_PLACE.realpath;
@@ -1426,6 +1430,30 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
       });
     }
 
+    // D-232 (troisième relecture des correctifs d'ORCH) : un dossier du chemin remplacé par un lien vers un dossier hors de l'espace
+    // entre la marche des dossiers et l'ouverture (l'ouverture sans suivi ne protège que le dernier élément) : la marche refaite après
+    // la lecture le voit ; refus, aucune version ne porte les octets visés.
+    it.skipIf(linkRefusal !== null)(`(D-232) dossier du chemin remplacé par un lien entre la marche et l’ouverture, laissé en place : refus, aucune version ne porte les octets visés${IGNORE}`, async () => {
+      const id = await publishedTemplate();
+      const s = shared('Commun.docx');
+      writeDocx(s.file, undefined, 'Commun {{reference}}');
+      const faux = join(outside, 'partage-faux');
+      mkdirSync(faux);
+      const secret = writeDocx(join(faux, 'Commun.docx'), undefined, 'Secret {{reference}}');
+      const avantShas = versionShas();
+      hook.beforeOpen = (path) => {
+        if (path === s.file) {
+          hook.beforeOpen = null;
+          renameSync(s.dir, `${s.dir}.vrai`);
+          symlinkSync(faux, s.dir, 'dir');
+        }
+      };
+      const e = await rejected(run(id, s.file));
+      expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+      expect(versionShas()).toEqual(avantShas);
+      nothingCarried(secret);
+    });
+
     // D-232 (seconde relecture des correctifs d'ORCH) : le chemin choisi est un second nom d'un fichier hors de l'espace, et ce nom
     // est retiré (ou remplacé par un fichier sain) entre l'ouverture et le premier relevé : le descripteur n'a plus qu'un nom, mais le
     // relevé final du chemin dit qu'il ne désigne plus ce nœud : refus.
@@ -1640,5 +1668,36 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
       expect(adapterFor('x.docx').inspect(storedPathOf(row!.id)).activeContent).toEqual([]);
     }
     expect(leftovers()).toEqual([]);
+  });
+});
+
+// D-232 (troisième relecture des correctifs d'ORCH) : relevé final de la source choisie, cas par cas (jamais de faux refus d'un cas
+// sain : volume différent sous Windows, numéro 0 de même taille et date).
+describe('chosenNodeVerdict (relevé final de la source choisie, D-232)', () => {
+  const st = (over: Partial<Record<'nlink' | 'dev' | 'ino' | 'size' | 'mtimeNs', bigint>> & { file?: boolean } = {}) =>
+    ({ isFile: () => over.file ?? true, nlink: over.nlink ?? 1n, dev: over.dev ?? 7n, ino: over.ino ?? 42n, size: over.size ?? 100n, mtimeNs: over.mtimeNs ?? 5000n }) as unknown as import('node:fs').BigIntStats;
+  it('même nœud, seul nom : « same », hors Windows comme sous Windows', () => {
+    expect(chosenNodeVerdict(st(), st(), false)).toBe('same');
+    expect(chosenNodeVerdict(st(), st(), true)).toBe('same');
+  });
+  it('chemin absent ou autre chose qu’un fichier : « changed »', () => {
+    expect(chosenNodeVerdict(st(), undefined, false)).toBe('changed');
+    expect(chosenNodeVerdict(st(), st({ file: false }), true)).toBe('changed');
+  });
+  it('second nom au relevé final : « names »', () => {
+    expect(chosenNodeVerdict(st(), st({ nlink: 2n }), false)).toBe('names');
+    expect(chosenNodeVerdict(st(), st({ nlink: 2n }), true)).toBe('names');
+  });
+  it('volume différent : refusé hors Windows, jamais sous Windows (deux API de relevé)', () => {
+    expect(chosenNodeVerdict(st(), st({ dev: 8n }), false)).toBe('changed');
+    expect(chosenNodeVerdict(st(), st({ dev: 8n }), true)).toBe('same');
+  });
+  it('autre numéro : « changed »', () => {
+    expect(chosenNodeVerdict(st(), st({ ino: 43n }), true)).toBe('changed');
+  });
+  it('numéro 0 : même taille et même date acceptées ; autre taille ou autre date : « changed »', () => {
+    expect(chosenNodeVerdict(st({ ino: 0n }), st({ ino: 0n }), true)).toBe('same');
+    expect(chosenNodeVerdict(st({ ino: 0n }), st({ ino: 0n, size: 101n }), true)).toBe('changed');
+    expect(chosenNodeVerdict(st({ ino: 0n }), st({ ino: 0n, mtimeNs: 5001n }), true)).toBe('changed');
   });
 });
