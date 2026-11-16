@@ -24,6 +24,9 @@ export interface CapabilityPrecision {
    * (un compte neuf n'a aucune permission « de n'importe quelle portée » : `anyScope` ne suffit pas). Réservé aux
    * méthodes qui n'ouvrent aucune donnée de projet **par elles-mêmes** : créer un projet, lister les projets (résultat
    * filtré), lister et lire les méthodes, chercher (`search.run` : résultat filtré objet par objet et champ par champ, T10).
+   * Aussi les trois réglages du poste des disques montés sans lettre, `workspace.mounts`, `workspace.allowMount` et
+   * `workspace.forgetMount` (D-234, « tout compte du poste » ; lecture d'ORCH, à confirmer) : leur résultat est filtré (le titre
+   * d'un document ou le nom d'un modèle n'est rendu qu'au compte qui lit ce dossier).
    * Aucune méthode « toujours permise » en plus.
    */
   anyAccount?: boolean;
@@ -150,6 +153,15 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'workspace.cancelOpening': always('Annuler une ouverture', 'workspace', OPENING),
   'workspace.forgetRecent': always('Oublier un espace récent', 'workspace', POSTE, 'write'),
   'workspace.rename': a('Renommer l’espace', 'workspace'),
+  // D233-DISQUE-SANS-LETTRE, réglages du poste. Décision du propriétaire du 2026-11-16 (D-234, point 17 (a)) : « tout compte du poste »
+  // peut lever le refus. Lecture d'ORCH, réversible, à confirmer : tout compte actif choisi sur ce poste, même en lecture seule, limité à
+  // un projet ou sans attribution, par la marque `anyAccount` sur les trois méthodes (voir, autoriser, retirer), **jamais** par une entrée
+  // `always` : un poste sans compte choisi ou un compte désactivé ne lève pas le refus, la trace nomme toujours un compte actif, et le
+  // plafond des méthodes toujours permises (85, `tests/unit/access.test.ts`) n'est pas relevé. Le résultat des trois méthodes est filtré
+  // par `filterResult` du module des droits : le titre d'un document ou le nom d'un modèle n'est rendu qu'au compte qui lit ce dossier.
+  'workspace.mounts': r('Voir les disques montés sans lettre de ce poste', 'documents', WS, { anyAccount: true }),
+  'workspace.allowMount': w('Autoriser sur ce poste un disque monté sans lettre', 'documents', WS, { anyAccount: true }),
+  'workspace.forgetMount': w('Retirer l’autorisation d’un disque monté sans lettre sur ce poste', 'documents', WS, { anyAccount: true }),
   'shell.chooseDirectory': always('Choisir un dossier', 'workspace', POSTE),
   'shell.chooseFile': always('Choisir un fichier', 'workspace', POSTE),
   'shell.chooseSaveFile': always('Choisir un fichier à enregistrer', 'workspace', POSTE),

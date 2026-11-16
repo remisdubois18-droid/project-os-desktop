@@ -72,9 +72,24 @@ async function balayer(page: Page, capabilities: Capability[], ids: Record<strin
 }
 
 /** Méthodes `anyAccount` du catalogue d'accès (`src/core/access/catalog.ts`) : exécutées pour tout compte actif. */
-// Méthodes `anyAccount` du catalogue (`src/core/access/catalog.ts`) : les neuf, dont les modèles de tableau de T9b, propres au compte et au poste
+// Méthodes `anyAccount` du catalogue (`src/core/access/catalog.ts`) : les douze, dont les modèles de tableau de T9b, propres au compte et au poste
 // (un modèle n'ouvre aucune donnée de projet). Liste mise à jour par ORCH le 2026-11-08 (D-178) : elle n'avait pas suivi T9b.
-const ANY_ACCOUNT = ['methods.list', 'methods.get', 'projects.list', 'projects.create', 'search.run', 'boardmodel.list', 'boardmodel.save', 'boardmodel.archive', 'boardmodel.restore'];
+// D-234 (2026-11-16, point 17 (a) du propriétaire, « tout compte du poste » ; lecture d'ORCH, à confirmer) : les trois réglages du poste des
+// disques montés sans lettre (voir, autoriser, retirer), dont le résultat est filtré (titres rendus au seul compte qui lit le dossier).
+const ANY_ACCOUNT = [
+  'methods.list',
+  'methods.get',
+  'projects.list',
+  'projects.create',
+  'search.run',
+  'boardmodel.list',
+  'boardmodel.save',
+  'boardmodel.archive',
+  'boardmodel.restore',
+  'workspace.mounts',
+  'workspace.allowMount',
+  'workspace.forgetMount',
+];
 
 function report(name: string, data: object, results: Result[]): Result[] {
   mkdirSync('test-results/qualite', { recursive: true });
@@ -111,7 +126,7 @@ test('compte sans attribution : toute capacité non « toujours permise » et no
   expect(results.filter((r) => r.leaks).map((r) => `${r.method} : ${r.leaks?.join(', ')}`)).toEqual([]);
   // … et `projects.list`, filtrée, ne rend aucun projet à ce compte (liste vide), contrôle direct hors balayage.
   expect(await apiRaw(page, 'projects.list', undefined)).toEqual({ ok: true, data: [] });
-  // Les neuf méthodes anyAccount figurent au balayage (le balayage n'a pas silencieusement changé de forme).
+  // Les douze méthodes anyAccount figurent au balayage (le balayage n'a pas silencieusement changé de forme).
   expect(anyAccount.map((r) => r.method).sort()).toEqual([...ANY_ACCOUNT].sort());
   await app.close();
   expect(suspects.map((r) => r.method)).toEqual([]);
@@ -147,7 +162,14 @@ test('responsable d’Alpha seulement : paramètres mêlant Alpha et un objet de
   for (const r of results.filter((x) => x.outcome === 'EXÉCUTÉE' && x.nature !== 'read')) console.log(`  écriture exécutée — ${r.method} — ${JSON.stringify(r.params)}`);
   expect(results.filter((x) => x.leaks || x.outcome.startsWith('COMPTE') || x.outcome.startsWith('autre (DÉLAI')).map((x) => x.method)).toEqual([]);
   // Écritures exécutées : seulement sur Alpha (projet permis), examinées au passage du 2026-09-30.
-  expect(results.filter((x) => x.outcome === 'EXÉCUTÉE' && x.nature !== 'read').every((x) => JSON.stringify(x.params).includes(alpha.id))).toBe(true);
+  // D-234 (décision O-15 d'ORCH) : les méthodes de la même liste `ANY_ACCOUNT` sont exemptées, jamais une seconde liste : permises à tout
+  // compte actif, elles ne visent aucun projet (leurs paramètres ne nomment pas Alpha) ; `workspace.forgetMount` s'exécute ainsi pour Bob
+  // sans rien retirer (aucune autorisation n'existe), et ce qu'elles rendent reste contrôlé par l'assertion des fuites ci-dessus.
+  expect(
+    results
+      .filter((x) => x.outcome === 'EXÉCUTÉE' && x.nature !== 'read' && !ANY_ACCOUNT.includes(x.method))
+      .every((x) => JSON.stringify(x.params).includes(alpha.id)),
+  ).toBe(true);
 
   await app.close();
 });

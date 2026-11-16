@@ -171,6 +171,32 @@ export interface NameHistoryEntry {
   at: string;
 }
 /** État du nom de session du poste (F2) : confirmé au premier geste de partage, puis modifiable une seule fois. */
+/**
+ * Disque monté sans lettre de lecteur (D233-DISQUE-SANS-LETTRE, point 14 de D-226, option (c), « en laissant le choix ») : un
+ * dossier créé par Project OS dont le volume diffère de celui de son dossier parent **et** dont le chemin réel ne se relève pas est
+ * refusé (partage de projets, documents) ; la personne peut l'autoriser pour ce dossier, sur ce poste. Réglage du poste : jamais
+ * dans l'espace, jamais sauvegardé ni synchronisé.
+ */
+export type StationMountPlace = 'documents' | 'partage';
+export type StationMountSeenIn = 'partage' | 'documents' | 'synchronisation';
+export interface StationMount {
+  place: StationMountPlace;
+  /** Chemin dans l'espace avec des « / » : sert au geste (`workspace.allowMount`, `workspace.forgetMount`), jamais à l'affichage (il peut porter un identifiant). */
+  path: string;
+  /** Libellé écrit pour une personne, sans identifiant (« Dossier du document « Titre » »). */
+  label: string;
+  /** Refusé : heure du refus (ISO 8601, mémoire de la session) ; autorisé : heure de l'autorisation. */
+  at: string;
+  /** Refusés seulement : où le refus a été vu. */
+  seenIn?: StationMountSeenIn;
+}
+export interface StationMounts {
+  /** Refusés récemment depuis le lancement de Project OS (mémoire de session, 20 au plus), le plus récent en premier. */
+  refused: StationMount[];
+  /** Autorisés sur ce poste, pour l'espace ouvert (50 au plus), le plus récent en premier. */
+  allowed: StationMount[];
+}
+
 export interface NameStatus {
   name: string;
   confirmed: boolean;
@@ -218,6 +244,20 @@ export const coreParams = {
   'workspace.cancelOpening': noParams,
   'workspace.forgetRecent': z.strictObject({ directory: z.string().min(1).max(1024) }),
   'workspace.rename': z.strictObject({ name: shortText(120).min(1) }),
+  /** Disques montés sans lettre de ce poste, pour l'espace ouvert (D233-DISQUE-SANS-LETTRE) : refusés récemment et autorisés. Réglage du poste : jamais capté. */
+  'workspace.mounts': noParams,
+  /**
+   * Autorise sur ce poste le dossier `path` (un dossier créé par Project OS, verdict « disque monté sans lettre »). `acknowledged` :
+   * posé seulement par la fenêtre qui a montré l'avertissement et la case cochée ; sans lui, refus `VALIDATION` et rien n'est écrit.
+   * `path` : `projets-partages` pour `partage`, `files/documents/…` (avec des « / », sous la racine des documents) pour `documents`.
+   */
+  'workspace.allowMount': z.strictObject({
+    place: z.enum(['documents', 'partage']),
+    path: z.string().min(1).max(1024),
+    acknowledged: z.boolean().optional(),
+  }),
+  /** Retire l'autorisation de ce dossier pour l'espace ouvert (le refus revient au prochain usage). */
+  'workspace.forgetMount': z.strictObject({ place: z.enum(['documents', 'partage']), path: z.string().min(1).max(1024) }),
 
   'methods.list': z.strictObject({ includeDrafts: z.boolean().optional() }).optional(),
   'methods.get': methodRef,
@@ -561,6 +601,9 @@ export interface CoreResults {
   'workspace.cancelOpening': { cancelled: boolean };
   'workspace.forgetRecent': RecentWorkspace[];
   'workspace.rename': WorkspaceInfo;
+  'workspace.mounts': StationMounts;
+  'workspace.allowMount': StationMounts;
+  'workspace.forgetMount': StationMounts;
   'methods.list': MethodVersionSummary[];
   'methods.get': MethodVersionRecord;
   'methods.validate': { issues: Issue[] };
