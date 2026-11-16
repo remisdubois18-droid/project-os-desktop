@@ -14,6 +14,7 @@
  * Limite écrite : sans point de synchronisation (lot C3), le contrôle est local ; il ne protège pas contre une
  * personne qui accède directement aux fichiers de l'espace. Le code ne protège que l'usage dans l'application.
  */
+import { join } from 'node:path';
 import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import type {
@@ -48,6 +49,7 @@ import type {
   ProjectSummary,
   Proposal,
 } from '../../../core/contracts/entities';
+import type { StationMount, StationMounts } from '../../../core/contracts/api/core';
 import type { DependencyOverview, DependencyTarget, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow, SharedCapacity, SharedWorkload } from '../../../core/contracts/api/portfolio';
 import type { MeetingDetail, MeetingProposal, MeetingSummary, Preparation, ProposalAlert } from '../../../core/contracts/api/meetings';
 import type { SearchHit as GlobalSearchHit, SearchRawResult, SearchRawRow, SearchResult as GlobalSearchResult } from '../../../core/contracts/api/search';
@@ -112,6 +114,7 @@ import type { BackendModule, MeetingGuestPorts, ServiceWriteDecision, ServiceWri
 import { checksumOf } from '../../util/hash';
 import { relativeWithin } from '../../util/paths';
 import { documentsFolderOf } from '../../workspace/integrity';
+import { MOUNT_LABEL_DOCUMENTS, MOUNT_LABEL_TEMPLATES } from '../../workspace/mount-port';
 import { copyReadGranted, guestReadGranted, projectReach } from './reach';
 import { levelOf, ownerAssignments, projectSystemAssignments, sharesView } from './sharing';
 import { citedItemOf, creationRecordOf, meetingCreations, proposalFor, reducedCreations, type CreationEventRow, type CreationRecord } from './citations';
@@ -974,6 +977,23 @@ export class AccessService {
     return decide({ rule, target, account, state: this.load(), projectName: UNRESOLVED_NAMES });
   }
 
+  /**
+   * Règle des fichiers sources (R2-K-5, R3-K-3, M2-K-1), **une seule définition** (CH-12 ; extraite de `check` par la session 1c de
+   * D233-DISQUE-SANS-LETTRE, avenant D-234, décision O-14 d'ORCH, sans changer son comportement) : le compte lit-il le fichier ou le
+   * dossier `path` (chemin complet, dans l'espace ou dans le dossier des documents réglé) ? Oui si une lecture de l'élément dont il
+   * dépend (`fileReaders`, selon son dossier : document, réunion, lot d'import, connexion) ou « Ouvrir un fichier de l'espace » lui
+   * est accordée sur la cible du chemin (`target` : l'élément et son projet ; l'espace pour un élément connu hors projet ; sinon la
+   * cible prudente). Aucune autre lecture n'en tient lieu. Appelée par `check` (fichiers sources d'une méthode : le cas d'un fichier
+   * hors de l'espace et le message de refus y restent) et par `filterMounts` (titres de la rubrique des disques montés sans lettre).
+   */
+  private fileReading(account: AccessAccount | null, path: string): { readable: boolean; target: CallTarget } {
+    const target = resolveTarget({ kind: 'path', param: 'path', outside: 'workspace' }, { path }, this.lookup);
+    const readable = fileReaders(this.lookup.relativeFile!(path)).some((m) =>
+      decide({ rule: ACCESS_RULES.get(m)!, target, account, state: this.load(), projectName: UNRESOLVED_NAMES }).allowed,
+    );
+    return { readable, target };
+  }
+
   /* ------------------------------------------------------------ Contrôle d'un appel */
 
   /** Contrôle d'un appel d'API en mode équipe : lève `FORBIDDEN` avec une explication, et trace le refus. */
@@ -1072,10 +1092,7 @@ export class AccessService {
     for (const param of decision.allowed ? (rule.sources ?? []) : []) {
       const path = paramAt(params, param);
       if (typeof path !== 'string' || this.lookup.relativeFile!(path) === null) continue;
-      const fileTarget = resolveTarget({ kind: 'path', param: 'path', outside: 'workspace' }, { path }, this.lookup);
-      const readable = fileReaders(this.lookup.relativeFile!(path)).some((m) =>
-        decide({ rule: ACCESS_RULES.get(m)!, target: fileTarget, account, state: this.load(), projectName: UNRESOLVED_NAMES }).allowed,
-      );
+      const { readable, target: fileTarget } = this.fileReading(account, path);
       if (!readable) {
         const where = fileTarget.projectId ? `le projet « ${shownName(fileTarget.projectId)} »` : 'l’espace (fichier sans élément connu : seule une lecture de tout l’espace le couvre)';
         decision = {
@@ -1233,6 +1250,12 @@ export class AccessService {
         case 'connectors.clearSecret':
         case 'connectors.setPolicy':
           return this.neutralSyncCause(result as ConnectorSummary, this.callerAccount(profile.id));
+        // Disques montés sans lettre de ce poste (D233-DISQUE-SANS-LETTRE, session 1c, D-234) : les trois méthodes rendent les deux
+        // listes ; le titre d'un document ou le nom d'un modèle n'y est rendu qu'au compte qui lit ce dossier (`filterMounts`).
+        case 'workspace.mounts':
+        case 'workspace.allowMount':
+        case 'workspace.forgetMount':
+          return this.filterMounts(result as StationMounts, this.callerAccount(profile.id));
         default:
           return MODULE_VIEWS.has(method) ? this.filterModuleView(method, result, this.callerAccount(profile.id)) : result;
       }
@@ -1633,6 +1656,28 @@ export class AccessService {
     if (!cause || this.readsEveryItem(account, row.projectId) || this.readsAllItems(account, row.projectId, true)) return row;
     if (summary) return { ...summary, lastSync: { ...summary.lastSync!, error: NEUTRAL_SYNC_CAUSE } } as T;
     return { ...row, error: NEUTRAL_SYNC_CAUSE };
+  }
+
+  /**
+   * Disques montés sans lettre de ce poste (`workspace.mounts`, `workspace.allowMount`, `workspace.forgetMount` ; D233-DISQUE-SANS-LETTRE,
+   * session 1c, avenant D-234, choix A2 d'ORCH) : ces méthodes sont permises à tout compte actif (`anyAccount`), mais le libellé d'un
+   * dossier porte le titre d'un document ou le nom d'un modèle. Il n'est gardé que si la **règle des fichiers sources** (`fileReading`,
+   * jamais une seconde règle) laisse le compte lire ce dossier, jugé sur son chemin complet (dossier de l'espace suivi de `path`, comme
+   * le paramètre que lit `check`) ; sinon « Un dossier des documents », ou « Un dossier des modèles » sous `files/documents/modeles/`.
+   * Libellé sans titre aussi si le chemin ne se place pas dans l'espace (hypothèse : jamais, par construction). Les deux listes sont
+   * filtrées ; le dossier du partage garde son libellé (aucune donnée de projet). Le chemin (`path`) reste rendu : il sert à autoriser
+   * et à retirer, jamais à l'affichage (limite écrite : il porte l'identifiant aléatoire du dossier, sans titre ni contenu). Les
+   * réglages du poste et la trace gardent le libellé complet (trace sans projet : rendue à un administrateur de l'espace seulement).
+   */
+  private filterMounts(mounts: StationMounts, account: AccessAccount | null): StationMounts {
+    const shown = (mount: StationMount): StationMount => {
+      if (mount.place !== 'documents') return mount;
+      const parts = mount.path.split('/');
+      const path = join(this.s.info.directory, ...parts);
+      if (this.lookup.relativeFile!(path) !== null && this.fileReading(account, path).readable) return mount;
+      return { ...mount, label: parts[2] === 'modeles' ? MOUNT_LABEL_TEMPLATES : MOUNT_LABEL_DOCUMENTS };
+    };
+    return { ...mounts, refused: mounts.refused.map(shown), allowed: mounts.allowed.map(shown) };
   }
 
   /**

@@ -93,17 +93,35 @@ describe('rôles système du partage', () => {
 });
 
 describe('anyAccount : tout compte actif crée ses projets (RC-16)', () => {
-  it('seulement projects.create, projects.list, methods.list, methods.get, search.run (T10)', () => {
+  it('seulement douze méthodes : projects.create, projects.list, methods.list, methods.get, search.run (T10), les quatre boardmodel.* (T9b) et les trois réglages du poste workspace.mounts, workspace.allowMount, workspace.forgetMount (D-234)', () => {
     const flagged = [...RULES.values()].filter((r) => r.anyAccount).map((r) => r.method).sort();
     // T9b : les quatre méthodes `boardmodel.*` (modèles du compte, aucune donnée de projet) sont aussi ouvertes à tout compte actif.
-    expect(flagged).toEqual(['boardmodel.archive', 'boardmodel.list', 'boardmodel.restore', 'boardmodel.save', 'methods.get', 'methods.list', 'projects.create', 'projects.list', 'search.run']);
-    // Aucune méthode « toujours permise » ajoutée : les cinq sont précisées, pas « always ».
+    // D-234 (point 17 (a) du propriétaire, « tout compte du poste » ; lecture d'ORCH, à confirmer : tout compte actif choisi sur ce
+    // poste) : les trois réglages du poste des disques montés sans lettre, `workspace.mounts`, `workspace.allowMount` et
+    // `workspace.forgetMount` (résultat filtré : titres rendus au seul compte qui lit le dossier). Douze méthodes, pas une de plus.
+    expect(flagged).toEqual([
+      'boardmodel.archive',
+      'boardmodel.list',
+      'boardmodel.restore',
+      'boardmodel.save',
+      'methods.get',
+      'methods.list',
+      'projects.create',
+      'projects.list',
+      'search.run',
+      'workspace.allowMount',
+      'workspace.forgetMount',
+      'workspace.mounts',
+    ]);
+    expect(flagged).toHaveLength(12);
+    // Aucune méthode « toujours permise » ajoutée : les douze sont précisées, pas « always » (le plafond de `access.test.ts` reste 85).
     for (const m of flagged) expect(RULES.get(m)!.status).toBe('precise');
   });
 
   it('un compte sans aucun rôle crée un projet et lit les listes, mais rien d’autre ; un compte désactivé, rien', () => {
     const s = state([acc('n', 'Nina'), acc('x', 'Xavier', false)], []);
-    for (const m of ['projects.create', 'projects.list', 'methods.list', 'methods.get', 'search.run']) {
+    // D-234 : les trois réglages du poste des disques montés sans lettre suivent la même règle (compte actif : oui ; désactivé : non).
+    for (const m of ['projects.create', 'projects.list', 'methods.list', 'methods.get', 'search.run', 'workspace.mounts', 'workspace.allowMount', 'workspace.forgetMount']) {
       expect(can(m, s, 'n', null), m).toBe(true);
       expect(can(m, s, 'x', null), `désactivé ${m}`).toBe(false);
     }
