@@ -12,9 +12,6 @@ export const MOUNTS_SECTION_LABEL = 'Disques montés dans un dossier';
 export const MOUNTS_INTRO =
   'Sous Windows, un disque peut être monté dans un dossier sans lettre de lecteur. Project OS ne peut pas vérifier où mène un tel dossier : il refuse de s’en servir quand c’est un dossier qu’il a créé lui-même. Le reste du logiciel continue de fonctionner.';
 
-/** Même phrase que `MOUNT_WHO` (`src/backend/workspace/mount-port.ts`) : celle des messages de refus. */
-export const MOUNTS_WHO = 'Un compte qui peut modifier l’espace peut autoriser ce dossier sur ce poste.';
-
 export const REFUSED_TITLE = 'Refusés récemment sur ce poste';
 export const REFUSED_HINT = 'Cette liste est celle du lancement en cours de Project OS : elle repart de zéro au prochain lancement.';
 export const REFUSED_EMPTY = 'Aucun dossier refusé depuis le lancement de Project OS.';
