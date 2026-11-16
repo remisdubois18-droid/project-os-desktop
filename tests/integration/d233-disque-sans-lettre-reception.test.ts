@@ -37,7 +37,7 @@ import type { BackendModule } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { removeTreeSync } from '../../src/backend/util/files';
-import type { PlaceStat } from '../../src/backend/util/place';
+import { readPlaceSync, walkPlaceSync, type PlaceReads, type PlaceStat } from '../../src/backend/util/place';
 import { attachMountPort, MOUNT_ADVICE, type MountKey, type MountSeenIn } from '../../src/backend/workspace/mount-port';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import type { SyncFilesSummary } from '../../src/core/contracts/api/sync';
@@ -592,5 +592,98 @@ describe('D233-DISQUE-SANS-LETTRE, étape 2 (réception) — niveaux au-dessus d
     const files = await filesOf(m.b);
     expect(files.notPlaced).toBeUndefined();
     expect(files.notPlacedUnlettered).toBeUndefined();
+  });
+});
+
+/**
+ * Décision d'ORCH (D-235) sur la limite relevée par l'étape 2 : `readPlaceSync` (`util/place.ts`) s'arrête après un dossier dont le
+ * chemin réel mène ailleurs (`elsewhere`, refus dur, jamais levable) : ce niveau est rendu, rien n'est relevé au-delà, ni par `lstat`
+ * ni par le chemin réel. Un disque monté sans lettre, lui, peut être admis : le relevé continue sous lui.
+ */
+describe('D233-DISQUE-SANS-LETTRE, étape 2 — rien n’est relevé sous un dossier qui mène ailleurs', () => {
+  /** Jonction imitée à `dir` (son chemin réel rend `target`) ; chaque relevé de la réception et des documents est consigné. */
+  function elsewhereAt(dir: string, target: string): { reception: string[]; documents: string[] } {
+    const calls = { reception: [] as string[], documents: [] as string[] };
+    const reads = (seen: string[]) => ({
+      realpath: (p: string): string => {
+        seen.push(`realpath ${p}`);
+        return p === dir ? target : realpathSync.native(p);
+      },
+      lstat: (p: string): PlaceStat => {
+        seen.push(`lstat ${p}`);
+        return lstatSync(p, { bigint: true });
+      },
+    });
+    Object.assign(RECEPTION_PLACE, reads(calls.reception));
+    Object.assign(COPY_PLACE, reads(calls.documents));
+    return calls;
+  }
+  const below = (calls: string[], dir: string) => calls.filter((c) => c.includes(dir + sep));
+
+  it.each([['dossier de l’espace', 'espace'], ['« Dossier des documents » réglé hors de l’espace', 'dossier']] as const)('(R) réception, racine : %s — le dossier du document mène ailleurs : il est relevé, aucun niveau sous lui ne l’est ; la version n’est pas posée', async (_r, kind) => {
+    const m = await montage(kind);
+    const doc = await documentOnA(m, 'Note sous une jonction');
+    // Le dossier des versions existe déjà sous la jonction : sans l'arrêt, il serait relevé à travers elle.
+    mkdirSync(dirname(doc.versions[0]!.file), { recursive: true });
+    const calls = elsewhereAt(doc.dir, join(m.outside, 'volume'));
+    const out = await sync(m.b);
+    expect(out[0]).toMatchObject({ ok: true });
+    expect(calls.reception).toContain(`lstat ${doc.dir}`);
+    expect(calls.reception).toContain(`realpath ${doc.dir}`);
+    expect(below(calls.reception, doc.dir)).toEqual([]);
+    expect(existsSync(doc.versions[0]!.file)).toBe(false);
+    expect(treeOf(m.outside)).toEqual([]);
+    const files = await filesOf(m.b);
+    expect(files.notPlaced).toBe(1);
+    expect(files.notPlacedUnlettered).toBeUndefined();
+  });
+
+  it('(R) documents (`refusalOf`) — le dossier du document mène ailleurs : le geste est refusé, aucun niveau sous lui n’est relevé', async () => {
+    const m = await montage('espace');
+    const doc = await documentOnA(m, 'Note relevée');
+    const dir = join(m.dirA, 'files', 'documents', doc.id);
+    expect(existsSync(join(dir, 'versions'))).toBe(true);
+    const calls = elsewhereAt(dir, join(m.outside, 'volume'));
+    await expect(m.a.call('documents.importVersion', { documentId: doc.id, sourcePath: writeDocx(join(env.root, 'Suite.docx'), noteBody(), 'Suite') })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(calls.documents).toContain(`lstat ${dir}`);
+    expect(calls.documents).toContain(`realpath ${dir}`);
+    expect(below(calls.documents, dir)).toEqual([]);
+    expect(m.a.requireSession().db.all('SELECT id FROM document_versions WHERE document_id = ?', doc.id)).toHaveLength(1);
+  });
+
+  it('(R) `readPlaceSync` et `walkPlaceSync` : arrêt au niveau `elsewhere`, rendu ; (T) sous un disque monté sans lettre, le relevé continue', () => {
+    const root = join(tmpdir(), 'racine-imitée');
+    const [a, b, c] = [join(root, 'a'), join(root, 'a', 'b'), join(root, 'a', 'b', 'c')];
+    const reads = (over: { real?: Record<string, string>; dev?: Record<string, bigint>; unreadable?: string[] }) => {
+      const calls: string[] = [];
+      const st = (p: string): PlaceStat => ({ dev: over.dev?.[p] ?? 1n, ino: 1n, isDirectory: () => true, isSymbolicLink: () => false });
+      const placed: PlaceReads = {
+        stat: st,
+        lstat: (p) => {
+          calls.push(`lstat ${p}`);
+          return st(p);
+        },
+        realpath: (p) => {
+          calls.push(`realpath ${p}`);
+          if (over.unreadable?.includes(p)) throw new Error('chemin réel illisible');
+          return over.real?.[p] ?? p;
+        },
+        platform: 'linux',
+      };
+      return { calls, placed };
+    };
+    // `b` mène ailleurs : `a` et `b` sont rendus, `c` n'est jamais relevé.
+    const junction = reads({ real: { [b]: join(tmpdir(), 'ailleurs') } });
+    expect(readPlaceSync(root, ['a', 'b', 'c'], junction.placed).map((l) => [l.rel, l.verdict])).toEqual([['a', 'here'], ['a/b', 'elsewhere']]);
+    expect(junction.calls.filter((call) => call.endsWith(c))).toEqual([]);
+    const created: string[] = [];
+    const walked = reads({ real: { [b]: join(tmpdir(), 'ailleurs') } });
+    expect(walkPlaceSync(root, ['a', 'b', 'c'], { reads: walked.placed, create: (p) => void created.push(p) })).toMatchObject({ cause: 'elsewhere', level: { rel: 'a/b' } });
+    expect(created).toEqual([]);
+    expect(walked.calls.filter((call) => call.endsWith(c))).toEqual([]);
+    // Témoin : un disque monté sans lettre à `b` (autre volume, chemin réel illisible) peut être admis : `c` est relevé.
+    const mount = reads({ dev: { [b]: 2n, [c]: 2n }, unreadable: [b, c] });
+    expect(readPlaceSync(root, ['a', 'b', 'c'], mount.placed).map((l) => [l.rel, l.verdict])).toEqual([['a', 'here'], ['a/b', 'unletteredMount'], ['a/b/c', 'here']]);
+    expect(mount.calls).toContain(`lstat ${c}`);
   });
 });
