@@ -13,9 +13,9 @@
  * Écrivain unique des lignes `received` (K14-7) ; les lignes `published` ne sont jamais modifiées ici.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, createReadStream, existsSync, lstatSync, mkdtempSync, openSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, createReadStream, existsSync, fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readSync, realpathSync, statSync, unlinkSync, writeSync, type BigIntStats } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileRefsOf, fileRefSchema, SHARED_CONTENT_STATE_EFFECTS, SHARED_CONTENT_STATES, type FileRef, type SharedContentState } from '../../../core/contracts/capture';
 import { newId } from '../../../core/domain/ids';
@@ -24,6 +24,9 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, FilesPort, ManagedFilesDeclaration, SharedContentDeclaration } from '../types';
 import { copyFileAtomic, removeTreeSync } from '../../util/files';
 import { workspacePaths } from '../../workspace/layout';
+import { documentsFolderOf } from '../../workspace/integrity';
+import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
+import { samePlace } from '../../util/place';
 
 /**
  * Réception branchée dans le cycle de synchronisation : oui (réponse K-20, option (a), choix réversible de la
@@ -128,12 +131,52 @@ function declarations(modules: readonly BackendModule[]): SharedContentDeclarati
   return modules.flatMap((m) => (m.replication?.sharedContent ? [m.replication.sharedContent] : []));
 }
 
-/** Le fichier `abs` a-t-il la taille et l'empreinte de `ref` ? (lecture en flux, jamais en mémoire entière) */
-async function sameContent(abs: string, ref: FileRef): Promise<boolean> {
+/**
+ * Issue de l'ouverture d'un fichier relevé (`openPlaced`) : un descripteur ; « autre contenu » (un lien, un relevé qui n'est pas
+ * un fichier ordinaire, un fichier échangé : rien n'a été lu) ; ou « non vérifiable à ce cycle » (toute autre erreur
+ * d'ouverture : verrou de partage `EBUSY`, `EACCES`, `EPERM`, `EMFILE`, `ENFILE`, `EAGAIN`… — rien n'est signalé, nouvel essai au
+ * cycle suivant).
+ */
+type Placed = { kind: 'fd'; fd: number } | { kind: 'other' } | { kind: 'unverifiable' };
+const OTHER: Placed = { kind: 'other' };
+const UNVERIFIABLE: Placed = { kind: 'unverifiable' };
+
+/**
+ * Ouverture **unique**, sans suivre de lien, d'un fichier que `lstat` vient de relever (`seen`) : `openNoFollowSync`
+ * (`util/bounded-file.ts`, `O_NOFOLLOW` là où il existe, relevé puis recoupement sinon), puis le descripteur doit être un
+ * fichier ordinaire de même `dev` et `ino` que le relevé (D231-RECEPTION-PLACE, relance 2 : un lien posé entre le relevé et
+ * l'ouverture, même sous Windows où le drapeau manque, mène à un autre inode). Tout ce qui suit (empreinte, lecture seule)
+ * se fait sur ce descripteur, jamais par chemin. Rend le descripteur (l'appelant le ferme) ou l'une des deux autres issues
+ * (`Placed`) ; seuls un lien (`ELOOP`) et un écart d'identité ou de type sont « autre contenu » (relance 3). Les identités sont
+ * relevées et comparées en `bigint` (relance 4 : un `FileId` NTFS tient sur 64 bits, un double en perd les bits bas). Limite : un
+ * dossier du chemin remplacé dans l'intervalle n'est pas vu (Node n'offre pas `openat`), comme en D-229 ; `ino` repose sur le
+ * système de fichiers (non éprouvé sous Windows, FAT ou exFAT).
+ */
+function openPlaced(abs: string, seen: BigIntStats): Placed {
+  if (!seen.isFile()) return OTHER;
+  let fd: number;
   try {
-    if (statSync(abs).size !== ref.size) return false;
+    fd = openNoFollowSync(abs, READ_NONBLOCK);
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ELOOP' ? OTHER : UNVERIFIABLE;
+  }
+  try {
+    const st = fstatSync(fd, { bigint: true });
+    if (st.isFile() && st.dev === seen.dev && st.ino === seen.ino) return { kind: 'fd', fd };
+    closeSync(fd);
+    return OTHER;
+  } catch {
+    closeSync(fd);
+    return UNVERIFIABLE;
+  }
+}
+
+/** Le contenu du descripteur `fd` (fichier ordinaire de taille `size`) a-t-il la taille et l'empreinte de `ref` ? (lecture en flux depuis le début) */
+async function sameContentFd(fd: number, size: number, ref: FileRef): Promise<boolean> {
+  if (size !== ref.size) return false;
+  try {
     const hash = createHash('sha256');
-    for await (const chunk of createReadStream(abs)) hash.update(chunk as Buffer);
+    for await (const chunk of createReadStream('', { fd, autoClose: false, start: 0 })) hash.update(chunk as Buffer);
     return hash.digest('hex') === ref.sha256;
   } catch {
     return false;
@@ -141,28 +184,209 @@ async function sameContent(abs: string, ref: FileRef): Promise<boolean> {
 }
 
 /**
- * Fichiers déjà vérifiés par empreinte (par espace) : chemin → « date:taille:empreinte ». La réception repasse sur chaque
- * fichier géré à chaque cycle ; un fichier de version est immuable, il n'est relu en entier que si sa date ou sa taille ont
- * changé depuis la dernière vérification (jamais une relecture de tous les fichiers à chaque synchronisation).
+ * Lecture seule remise **par le descripteur** ouvert sans suivi (jamais par chemin : un lien posé entre-temps ne protège pas sa
+ * cible), et seulement si le fichier n'a **qu'un nom** (`nlink` égal à 1) : le mode est un attribut de l'inode, commun à tous ses
+ * noms, et un lien physique posé au chemin de la version vers un fichier de même contenu hors de la racine ne doit pas faire passer
+ * ce fichier en lecture seule (relance 4). Au mieux : un volume ou un partage qui refuse le changement d'attribut n'empêche ni la
+ * pose ni la vérification ; la réception la retente à chaque cycle tant que la version de même contenu reste inscriptible (limite
+ * écrite).
+ */
+function readOnlyOf(fd: number): void {
+  try {
+    const st = fstatSync(fd, { bigint: true });
+    if (st.nlink === 1n && (st.mode & 0o222n) !== 0n) fchmodSync(fd, 0o444);
+  } catch {
+    /* refusé : nouvel essai au cycle suivant */
+  }
+}
+
+/** Retire `abs` seulement s'il est encore le fichier relevé (`seen`) : jamais un lien ou un autre fichier posé depuis. */
+function unlinkIfSame(abs: string, seen: BigIntStats): void {
+  try {
+    const now = lstatSync(abs, { bigint: true });
+    if (now.isFile() && now.dev === seen.dev && now.ino === seen.ino) unlinkSync(abs);
+  } catch {
+    /* déjà retiré */
+  }
+}
+
+/**
+ * Fichiers déjà vérifiés par empreinte (par espace) : chemin → tampon (`dev`, `ino`, date de changement d'état, date de
+ * modification, taille, empreinte). La réception repasse sur chaque fichier géré à chaque cycle ; un fichier de version est
+ * immuable, il n'est relu en entier que si son tampon a changé depuis la dernière vérification (jamais une relecture de tous
+ * les fichiers à chaque synchronisation).
  */
 const verifiedFiles = new WeakMap<object, Map<string, string>>();
-async function sameContentOnce(owner: object, abs: string, ref: FileRef): Promise<boolean> {
-  let stamp: string;
-  try {
-    const st = statSync(abs);
-    stamp = `${st.mtimeMs}:${st.size}:${ref.sha256}`;
-  } catch {
-    return false;
-  }
+
+/**
+ * Le fichier déjà présent à `abs` (relevé `seen` par `lstat`) a-t-il le contenu de `ref` ? `true` : oui ; `false` : un autre
+ * contenu (un lien, un fichier échangé : jamais lu, jamais écrasé) ; `null` : non vérifiable à ce cycle (ouverture refusée pour
+ * une autre raison qu'un lien : rien n'est signalé, nouvel essai au cycle suivant ; un fichier que ce poste ne peut jamais ouvrir
+ * (`EACCES`, `EPERM` durables) reste ainsi « non vérifiable » à chaque cycle : limite écrite, signalée à l'écran par
+ * `D233-RECEPTION-SIGNAL`). Le tampon de la vérification mémorisée est pris **tout entier sur `seen`**, relevé en `bigint`
+ * (identité `dev` et `ino`, dates en nanosecondes, taille) : même source à l'écriture et à la lecture du tampon. `ctime` ne se
+ * règle pas par `utimes` et change à chaque écriture en place ; l'identité distingue un fichier échangé même si la date de
+ * changement d'état est rétablie (Windows) : un autre fichier de même taille et de même date de modification n'est donc pas pris
+ * pour la version. Vérification mémorisée **et** fichier déjà en lecture seule : vrai sans rien
+ * ouvrir. Sinon un seul descripteur ouvert sans suivi de lien (`openPlaced`, identité recoupée avec `seen`) ; une version de même
+ * contenu restée inscriptible (remise de la lecture seule échouée, ou retirée par libuv sous Windows) est remise en lecture
+ * seule par ce descripteur, y compris quand la vérification est déjà mémorisée (un cycle de plus relit alors le fichier : le
+ * changement d'attribut change `ctime`). Date de changement d'état sous Windows (`ChangeTime`) : non éprouvé.
+ */
+async function presentHasContent(owner: object, abs: string, ref: FileRef, seen: BigIntStats): Promise<boolean | null> {
+  const stamp = `${seen.dev}:${seen.ino}:${seen.ctimeNs}:${seen.mtimeNs}:${seen.size}:${ref.sha256}`;
   const memory = verifiedFiles.get(owner) ?? new Map<string, string>();
-  if (memory.get(abs) === stamp) return true;
-  const same = await sameContent(abs, ref);
-  if (same) {
-    memory.set(abs, stamp);
-    verifiedFiles.set(owner, memory);
+  const memorised = memory.get(abs) === stamp;
+  if (memorised && (seen.mode & 0o222n) === 0n) return true;
+  const opened = openPlaced(abs, seen);
+  if (opened.kind !== 'fd') return opened.kind === 'other' ? false : null;
+  const { fd } = opened;
+  try {
+    let same = memorised;
+    if (!same) {
+      same = await sameContentFd(fd, Number(fstatSync(fd, { bigint: true }).size), ref);
+      if (same) {
+        memory.set(abs, stamp);
+        verifiedFiles.set(owner, memory);
+      }
+    }
+    if (same) readOnlyOf(fd); // un seul nom (`nlink` 1) : un lien physique vers un fichier hors de la racine n'est jamais protégé
+    return same;
+  } finally {
+    closeSync(fd);
   }
-  return same;
 }
+
+/**
+ * Réglages du contrôle de place de la pose à `locate` (D231-RECEPTION-PLACE ; D-231, revue I3 de D229-COPIES-SANS-LIEN) :
+ * chemin réel (`realpathSync.native`) et plate-forme (`process.platform`) pris par défaut. Un essai y met un chemin réel
+ * qui rend un autre chemin (jonction vers un chemin de volume, que `lstat` de Node ne voit pas comme un lien) ou la casse
+ * d'un autre système (paramètres, jamais une variable d'environnement).
+ */
+export const RECEPTION_PLACE: { realpath?: (path: string) => string; platform?: NodeJS.Platform } = {};
+
+/** Dossier du chemin d'une version reçue remplacé par un lien ou sorti de sa place : rien n'est écrit, nouvel essai à la passe suivante. */
+class FolderRefusal extends Error {}
+function folderRefusal(dir: string): Error {
+  return new FolderRefusal(`Dossier « ${dir} » remplacé par un lien ou sorti de sa place : la version reçue n'y est pas posée (nouvel essai à la passe suivante).`);
+}
+
+/** Plate-forme du contrôle de place : celle de l'essai (`RECEPTION_PLACE`), sinon `process.platform`. */
+const placePlatform = (): NodeJS.Platform => RECEPTION_PLACE.platform ?? process.platform;
+const realOf = (path: string): string => (RECEPTION_PLACE.realpath ?? ((p: string) => realpathSync.native(p)))(path);
+
+/**
+ * Le dossier `name` de `parent` est-il à sa place ? Son chemin réel doit être celui du parent suivi de son nom (à la casse près
+ * sous Windows, à la casse et à la forme Unicode près sous macOS : `samePlace`). Chemin réel qui ne se relève pas : à sa
+ * place, jamais un faux refus (même règle que `atItsPlace` de `documents/service.ts`).
+ */
+function folderAtItsPlace(parent: string, name: string): boolean {
+  let expected: string;
+  let actual: string;
+  try {
+    expected = join(realOf(parent), name);
+    actual = realOf(join(parent, name));
+  } catch {
+    return true;
+  }
+  return samePlace(actual, expected, placePlatform());
+}
+
+/**
+ * Mémoire de la marche des dossiers, **le temps d'un appel** de `receive` ou de `deposit` (jamais d'un cycle à l'autre) :
+ * `places` garde le verdict de la comparaison des chemins réels d'un dossier (clé « chemin et identité »), `roots` le chemin réel
+ * de chaque racine (`null` : illisible). Les deux ont la même portée.
+ */
+interface FolderMemo {
+  places: Map<string, boolean>;
+  roots: Map<string, string | null>;
+}
+const newFolderMemo = (): FolderMemo => ({ places: new Map(), roots: new Map() });
+
+/**
+ * Le dossier `dir`, au chemin relatif `rel` sous `root`, est-il, d'après son **chemin réel**, à la place que lui donne le chemin
+ * réel de la racine suivi de `rel` ? Une seule comparaison pour toute la profondeur, quelle que soit la mémoire des niveaux
+ * (D231-RECEPTION-PLACE, relance 4). Chemin réel illisible (racine ou dossier) : à sa place, jamais un faux refus.
+ */
+function deepFolderInPlace(root: string, dir: string, rel: string, memo: FolderMemo): boolean {
+  let base = memo.roots.get(root);
+  if (base === undefined) {
+    try {
+      base = realOf(root);
+    } catch {
+      base = null;
+    }
+    memo.roots.set(root, base);
+  }
+  if (base === null) return true;
+  let actual: string;
+  try {
+    actual = realOf(dir);
+  } catch {
+    return true;
+  }
+  return samePlace(actual, join(base, rel), placePlatform());
+}
+
+/**
+ * Dossiers de `dirname(abs)` strictement sous `root` (la racine elle-même est le choix de la personne : « Dossier des
+ * documents » réglé, ou dossier de l'espace ; jamais contrôlée), de la racine vers le fichier : un dossier existant est vu
+ * par `lstat` (un lien, qui n'est pas un dossier pour `lstat`, est refusé) et doit être à sa place. Un dossier absent :
+ * avec `create` (la pose), créé un à un (jamais `recursive`), puis relu de la même façon ; sans `create` (le contrôle avant
+ * toute lecture d'un fichier déjà présent), rien n'existe plus loin, la marche s'arrête là. Refus : l'erreur remonte, rien
+ * n'est lu ni écrit. Le `lstat` de **chaque** niveau est refait à **chaque** marche, pour chaque fichier (D231-RECEPTION-PLACE,
+ * relance 3 : un dossier remplacé par un lien ou une jonction après le relevé d'un premier fichier d'un même appel est revu pour
+ * les suivants). Seule la comparaison des chemins réels (`folderAtItsPlace`, deux `realpath`) est gardée par `memo`, le temps
+ * d'un appel de `receive` ou de `deposit` (jamais d'un cycle à l'autre), sous la clé « chemin et identité (`dev`, `ino`) » du
+ * `lstat` du moment ; le verdict de refus se garde de la même façon. Un dossier remplacé par un autre dossier change d'identité :
+ * il est revu. Mais un dossier **déplacé** puis remplacé par une jonction vers un chemin de volume (« \\?\Volume{…}\… ») qui vise
+ * ce même dossier ne change **pas forcément** d'identité : `lstat` de libuv, qui ne reconnaît comme lien qu'une jonction de forme
+ * « \\??\X:\ », refait le relevé en la suivant et rend `dev` et `ino` de la cible, que le déplacement dans un même volume garde.
+ * Quand au moins un niveau vient de la mémoire (relance 4), la marche finit donc par **une** comparaison : le chemin réel du
+ * dossier le plus profond doit être celui de la racine suivi du chemin relatif (`deepFolderInPlace`, même règle : chemin réel
+ * illisible, à sa place), avant toute création d'un dossier sous un niveau venu de la mémoire. Au plus deux `realpath` de plus
+ * par fichier, quelle que soit la profondeur (la racine n'est relevée qu'une fois par appel). Limite : sans numéro de nœud stable
+ * (FAT, exFAT : non éprouvé sous Windows), la clé se réduit au chemin.
+ */
+function foldersInPlace(root: string, abs: string, create: boolean, memo?: FolderMemo): void {
+  const rel = relative(root, dirname(abs));
+  if (rel === '') return;
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw folderRefusal(dirname(abs));
+  let current = root;
+  let reused = false;
+  for (const name of rel.split(sep)) {
+    const next = join(current, name);
+    let st = lstatSync(next, { bigint: true, throwIfNoEntry: false });
+    if (!st) {
+      if (!create) return;
+      // Jamais d'écriture sous un niveau venu de la mémoire sans avoir revu son chemin réel.
+      if (reused && memo && !deepFolderInPlace(root, current, relative(root, current), memo)) throw folderRefusal(current);
+      try {
+        mkdirSync(next);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      }
+      st = lstatSync(next, { bigint: true });
+    }
+    // `lstat` ne suit pas un lien : un lien (même vers un dossier) n'est pas un dossier, il est refusé.
+    if (!st.isDirectory()) throw folderRefusal(next);
+    const key = `${next}\0${st.dev}:${st.ino}`;
+    const known = memo?.places.get(key);
+    if (known !== undefined) {
+      if (!known) throw folderRefusal(next);
+      reused = true;
+    } else {
+      const inPlace = folderAtItsPlace(current, name);
+      memo?.places.set(key, inPlace);
+      if (!inPlace) throw folderRefusal(next);
+    }
+    current = next;
+  }
+  if (reused && memo && !deepFolderInPlace(root, current, rel, memo)) throw folderRefusal(current);
+}
+
+/** Ce qu'il y a au chemin d'un fichier à `locate`, sans jamais suivre un lien ni lire (`existingAt`). */
+type Existing = 'absent' | 'file' | 'link' | 'other' | 'refused';
 
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const refused = (status: number) => status === 401 || status === 403;
@@ -667,6 +891,75 @@ export class ManagedFiles {
     return mkdtempSync(join(tmpdir(), 'pos-managed-'));
   }
 
+  /**
+   * Reprise de l'existant au dépôt, pour un fichier à `locate` : le fichier relevé (`seen`) est ouvert sans suivre de lien
+   * (`openPlaced`, identité recoupée), copié depuis ce descripteur dans un temporaire du dossier privé (`privateTempDir`, comme
+   * `getToStore`), puis le magasin range ce temporaire (`files.stage`) : il ne relit jamais le chemin partagé. La taille relevée
+   * est comparée à celle de `ref` **avant toute lecture** (autre taille : faux, rien n'est ouvert) ; l'empreinte est calculée
+   * **pendant la copie** et le temporaire n'est rangé que s'il a la taille et l'empreinte de `ref` : un contenu étranger n'est
+   * jamais rangé au magasin sous sa propre empreinte (relance 4). Le temporaire est retiré dans tous les cas. Vrai si ce qui est
+   * rangé a la taille et l'empreinte de `ref` ; faux pour un autre contenu, un lien, un fichier échangé ou une ouverture refusée
+   * (la ligne reste en attente, rien n'est signalé).
+   */
+  private async stageFromPlace(abs: string, seen: BigIntStats, ref: FileRef): Promise<boolean> {
+    if (Number(seen.size) !== ref.size) return false;
+    const opened = openPlaced(abs, seen);
+    if (opened.kind !== 'fd') return false;
+    const { fd } = opened;
+    let dir: string | null = null;
+    let tmp: string | null = null;
+    let out = -1;
+    try {
+      dir = this.privateTempDir();
+      tmp = join(dir, `pos-managed-${newId()}`);
+      out = openSync(tmp, 'wx', 0o600);
+      const buf = Buffer.allocUnsafe(1 << 20);
+      const hash = createHash('sha256');
+      let total = 0;
+      for (;;) {
+        const n = readSync(fd, buf, 0, buf.length, null);
+        if (n === 0) break;
+        total += n;
+        // Plus gros que la référence (fichier agrandi depuis le relevé) : ni copié plus loin ni rangé.
+        if (total > CONTENT_MAX_BYTES || total > ref.size) return false;
+        hash.update(buf.subarray(0, n));
+        writeSync(out, buf, 0, n);
+      }
+      if (total !== ref.size || hash.digest('hex') !== ref.sha256) return false;
+      closeSync(out);
+      out = -1;
+      const staged = await this.files.stage(tmp, { maxBytes: CONTENT_MAX_BYTES });
+      return staged.sha256 === ref.sha256 && staged.size === ref.size;
+    } finally {
+      try {
+        closeSync(fd);
+      } catch {
+        /* descripteur déjà fermé */
+      }
+      if (out >= 0) {
+        try {
+          closeSync(out);
+        } catch {
+          /* descripteur déjà fermé */
+        }
+      }
+      if (tmp !== null) {
+        try {
+          unlinkSync(tmp);
+        } catch {
+          /* temporaire déjà retiré */
+        }
+      }
+      if (dir !== null) {
+        try {
+          removeTreeSync(dir);
+        } catch {
+          /* dossier déjà retiré, ou retenu : repris au nettoyage du magasin à l'ouverture de l'espace */
+        }
+      }
+    }
+  }
+
   /** Flux de lecture du contenu `path` pour un `PUT` (longueur = taille de la référence, jamais accumulé). */
   private fileBody(path: string, size: number): ManagedBody {
     return { stream: Readable.toWeb(createReadStream(path)) as ReadableStream<Uint8Array>, size };
@@ -689,6 +982,8 @@ export class ManagedFiles {
     // Couples (projet, empreinte) déjà arbitrés ce cycle : une référence portée à la fois par une ligne
     // présente et par une opération en attente n'est évaluée qu'une fois.
     const seen = new Set<string>();
+    // Verdicts des dossiers relevés pendant cet appel (jamais gardés d'un cycle à l'autre).
+    const folders = newFolderMemo();
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
@@ -701,12 +996,24 @@ export class ManagedFiles {
         let presentAtPath = false;
         if (!have) {
           // Reprise de l'existant : fichier hérité encore au chemin déclaré → déposé au magasin (empreinte confirmée).
+          // À `locate` (« Dossier des documents » partagé, où un membre peut poser un lien), le chemin est d'abord relevé sans
+          // suivre de lien ni créer de dossier (`existingAt`) : un lien (même sans cible) ou un dossier du chemin hors de sa place
+          // n'est jamais ouvert (D231-RECEPTION-PLACE, D-231) ; la ligne reste en attente, comme un fichier d'un autre contenu.
+          // Un fichier ordinaire est ouvert sans suivre de lien, identité recoupée avec le relevé (`openPlaced`), puis copié depuis
+          // ce descripteur dans un temporaire du dossier privé, et c'est ce temporaire que le magasin range : il ne relit jamais le
+          // chemin partagé (`stageFromPlace`). Ouverture refusée pour une autre raison qu'un lien : rien n'est rangé ni signalé, la
+          // ligne reste en attente.
           try {
             const abs = r.abs;
-            if (statSync(abs).isFile()) {
+            const found: { at: Existing; stat: BigIntStats | null } = d.locate ? this.existingAt(abs, folders) : { at: statSync(abs).isFile() ? 'file' : 'other', stat: null };
+            if (found.at === 'link' || found.at === 'refused') presentAtPath = true;
+            else if (found.at === 'file') {
               presentAtPath = true;
-              const staged = await this.files.stage(abs, { maxBytes: CONTENT_MAX_BYTES });
-              have = staged.sha256 === ref.sha256 && staged.size === ref.size;
+              if (d.locate) have = found.stat !== null && (await this.stageFromPlace(abs, found.stat, ref));
+              else {
+                const staged = await this.files.stage(abs, { maxBytes: CONTENT_MAX_BYTES });
+                have = staged.sha256 === ref.sha256 && staged.size === ref.size;
+              }
             }
           } catch {
             have = false;
@@ -852,15 +1159,71 @@ export class ManagedFiles {
   /**
    * Pose d'un contenu du magasin à l'emplacement que le module a désigné (`locate`) : copie atomique, empreinte
    * vérifiée, fichier en lecture seule ; jamais par-dessus un fichier existant. Dossier injoignable : l'erreur remonte,
-   * la passe suivante réessaie (jamais repliée dans l'espace).
+   * la passe suivante réessaie (jamais repliée dans l'espace). La version publiée est ouverte **une seule fois**, sans suivre
+   * de lien (`openPlaced`) : fichier ordinaire du même inode que le relevé `lstat`, sinon refus sans rien lire ni toucher ;
+   * l'empreinte est calculée depuis ce descripteur et la lecture seule posée **par ce descripteur seulement**, après la
+   * vérification (`copyFileAtomic` ne la pose plus : un volume qui refuse `chmod` n'empêche pas la pose ; au mieux, reprise à
+   * chaque cycle tant que la version reste inscriptible). Le retrait d'une version de contenu différent se fait par chemin
+   * seulement si ce chemin désigne encore le même inode. Version publiée mais non vérifiable à ce cycle (ouverture refusée pour
+   * une autre raison qu'un lien) : l'erreur remonte sans rien signaler, la réception la vérifie au cycle suivant.
    */
-  private async placeLocated(ref: FileRef, abs: string): Promise<void> {
+  private async placeLocated(ref: FileRef, abs: string, folders: FolderMemo): Promise<void> {
+    foldersInPlace(this.rootOf(abs), abs, true, folders);
     await copyFileAtomic(this.files.pathOf(ref), abs, { failure: 'La copie du fichier a échoué.', maxBytes: CONTENT_MAX_BYTES });
-    if (!(await sameContent(abs, ref))) {
-      unlinkSync(abs);
-      throw new Error('contenu posé différent de la référence');
+    // Ce qui vient d'être publié doit être un fichier ordinaire (jamais un lien posé entre-temps : rien n'est lu ni touché).
+    const placed = lstatSync(abs, { bigint: true });
+    if (!placed.isFile()) throw new Error('la version posée n’est pas un fichier ordinaire');
+    const opened = openPlaced(abs, placed);
+    if (opened.kind === 'other') throw new Error('la version posée a été remplacée avant sa vérification : rien n’a été lu ni touché');
+    if (opened.kind === 'unverifiable') throw new Error('la version posée n’a pas pu être vérifiée à ce cycle : nouvel essai au suivant');
+    const { fd } = opened;
+    try {
+      if (!(await sameContentFd(fd, Number(fstatSync(fd, { bigint: true }).size), ref))) {
+        unlinkIfSame(abs, placed);
+        throw new Error('contenu posé différent de la référence');
+      }
+      // La lecture seule est un attribut commun aux liens physiques : sous Windows, libuv le retire en supprimant le temporaire si le
+      // volume n'offre pas la suppression POSIX. Posée par le descripteur ouvert sans suivi de lien, jamais par chemin.
+      readOnlyOf(fd);
+    } finally {
+      closeSync(fd);
     }
-    chmodSync(abs, 0o444);
+  }
+
+  /**
+   * Ce qu'il y a au chemin `abs` d'un fichier à `locate`, **sans jamais suivre un lien, rien lire ni créer** : les dossiers du
+   * chemin (sous la racine) sont d'abord vus par `lstat` et doivent être à leur place (`refused` sinon : un lien ou une jonction
+   * dans un dossier partagé ne mène jamais la lecture hors de la racine), puis le fichier lui-même est relevé par `lstat`
+   * (`link` : un lien, même sans cible ; `other` : ni fichier ni lien ; `file` : fichier ordinaire, avec son relevé, que
+   * la lecture suivante recoupe par `dev` et `ino`). Chemin qui ne se relève pas : `absent` (la pose tranche, ses contrôles
+   * refusent). `folders` : verdicts des dossiers de l'appel en cours (`foldersInPlace`).
+   */
+  private existingAt(abs: string, folders: FolderMemo): { at: Existing; stat: BigIntStats | null } {
+    try {
+      foldersInPlace(this.rootOf(abs), abs, false, folders);
+    } catch (e) {
+      return { at: e instanceof FolderRefusal ? 'refused' : 'absent', stat: null };
+    }
+    try {
+      const st = lstatSync(abs, { bigint: true, throwIfNoEntry: false });
+      if (!st) return { at: 'absent', stat: null };
+      return { at: st.isSymbolicLink() ? 'link' : st.isFile() ? 'file' : 'other', stat: st };
+    } catch {
+      return { at: 'absent', stat: null };
+    }
+  }
+
+  /**
+   * Racine du chemin `abs` posé à `locate`, sans changer le contrat des déclarations : le « Dossier des documents » réglé
+   * de ce poste s'il contient `abs` (chemins `files/documents/…`), sinon le dossier de l'espace.
+   */
+  private rootOf(abs: string): string {
+    const folder = documentsFolderOf(this.s.db);
+    if (folder !== null) {
+      const rel = relative(folder, abs);
+      if (rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) return folder;
+    }
+    return this.s.info.directory;
   }
 
   /**
@@ -869,6 +1232,8 @@ export class ManagedFiles {
    * fichier dont le contenu est au magasin et le chemin déclaré absent — passe locale, faite sous tout compte.
    */
   async receive(holder: string | null, chosen: string | null, cycle: ContentCycle): Promise<void> {
+    // Verdicts des dossiers relevés pendant cet appel (jamais gardés d'un cycle à l'autre).
+    const folders = newFolderMemo();
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
@@ -887,14 +1252,25 @@ export class ManagedFiles {
           }
         }
         if (!have) continue;
-        if (existsSync(r.abs)) {
+        // À `locate`, relevé sans suivre de lien ni lire : dossiers du chemin à leur place, puis le fichier lui-même par `lstat`.
+        // Un dossier du chemin devenu lien ou sorti de sa place : rien n'est lu, refus silencieux, nouvel essai au cycle suivant
+        // (un fichier atteint par un lien n'est pas la version ; pas de compteur : le contrat du cycle est inchangé).
+        const found: { at: Existing; stat: BigIntStats | null } = d.locate ? this.existingAt(r.abs, folders) : { at: existsSync(r.abs) ? 'file' : 'absent', stat: null };
+        if (found.at === 'refused') continue;
+        if (found.at !== 'absent') {
           // Fichier déjà là (Dossier partagé, poste en retard) : son **empreinte** est vérifiée, jamais seulement son
-          // existence ; un autre contenu n'est jamais écrasé, il est signalé (DOC-1a, conception §3.3).
-          if (d.locate && !(await sameContentOnce(this.s, r.abs, ref))) (cycle.filesAltered ??= new Set()).add(ref.sha256);
+          // existence, par un descripteur ouvert sans suivi de lien et recoupé avec le relevé (`presentHasContent`) ; un autre
+          // contenu — un lien en est un, aussi posé entre le relevé et la lecture — n'est jamais écrasé ni suivi, il est signalé
+          // (DOC-1a, conception §3.3). Ouverture refusée pour une autre raison (verrou de partage…) : non vérifiable à ce cycle,
+          // rien n'est signalé, nouvel essai au suivant.
+          if (d.locate) {
+            const same = found.at === 'file' && found.stat !== null ? await presentHasContent(this.s, r.abs, ref, found.stat) : false;
+            if (same === false) (cycle.filesAltered ??= new Set()).add(ref.sha256);
+          }
           continue;
         }
         try {
-          if (d.locate) await this.placeLocated(ref, r.abs);
+          if (d.locate) await this.placeLocated(ref, r.abs, folders);
           else await this.files.materialize(ref, r.path);
           cycle.filesMaterialized += 1;
         } catch {
