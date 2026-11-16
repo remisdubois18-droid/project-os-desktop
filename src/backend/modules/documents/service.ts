@@ -776,8 +776,9 @@ export type ChosenSourceRefusal = 'tookPlace' | 'link' | 'names' | 'changed';
 
 /**
  * Usage du descripteur contrôlé par `withChosenSource` : `fd` est ouvert en lecture sur la source, `held` est son relevé d'avant
- * l'usage (`fstat` en `bigint`). `verify()` fait les contrôles d'après (voir `withChosenSource`, étape 6) et les marque faits : un
- * usage qui publie lui-même ce qu'il a lu l'appelle juste avant de publier ; ils ne sont alors pas refaits. L'usage ne ferme
+ * l'usage (`fstat` en `bigint`). `verify()` fait les contrôles d'après (voir `withChosenSource`, étape 6) : un usage qui publie
+ * lui-même ce qu'il a lu l'appelle juste avant de publier. Dès son premier appel, qu'elle réussisse ou lève un refus, ces contrôles
+ * sont tenus pour faits et ne sont jamais refaits : un usage qui attrape son refus ne garde ni ne publie rien. L'usage ne ferme
  * jamais `fd`. Il peut rendre une promesse : la suite s'enchaîne sur elle.
  */
 export type ChosenSourceUse<R> = (fd: number, held: BigIntStats, verify: () => void) => R;
@@ -1400,13 +1401,22 @@ export class DocumentService {
    *    l'ouverture), puis relevé du chemin (`chosenNodeVerdict` : il désigne ce même nœud et en est le seul nom ; sinon refus `names`
    *    ou `changed`). Aucun octet du nœud ouvert n'est lu ni écrit nulle part avant ce verdict ;
    * 4. `use(fd, held, verify)` : l'usage lit **sur ce descripteur**, jamais par une seconde ouverture du chemin ; `verify()` fait les
-   *    contrôles de l'étape 6 et les marque faits (usage qui publie lui-même, juste avant de publier) ;
+   *    contrôles de l'étape 6 (usage qui publie lui-même, juste avant de publier). Dès qu'elle a été appelée, **qu'elle ait réussi ou
+   *    levé un refus**, ces contrôles sont tenus pour faits : ils ne sont jamais refaits, ni par un second appel (sans effet), ni à
+   *    la sortie. Un usage qui attrape le refus de `verify()` ne doit donc rien garder ni publier : la valeur qu'il rend est rendue
+   *    telle quelle, sans second refus (décision d'ORCH, D-234 : « faits une fois, jamais refaits ») ;
    * 5. si `opts.afterUse` rend faux pour la valeur rendue, elle est rendue sans les contrôles d'après (rien n'a été gardé) ;
-   * 6. sinon, s'ils n'ont pas déjà été faits par `verify()` : relevé du descripteur (plus d'un nom : refus `names` ; taille ou date de
+   * 6. sinon, si `verify()` n'a pas été appelée par l'usage : relevé du descripteur (plus d'un nom : refus `names` ; taille ou date de
    *    modification autres que `held` : refus `changed`), marche refaite, relevé du chemin (`chosenNodeVerdict`), marche refaite
    *    encore (un lien remis après la marche précédente). Seul le relevé du chemin dit que le nœud lu est celui du chemin choisi ;
    * 7. fermeture du descripteur, dans tous les cas. Si `use` rend une promesse, les étapes 5 à 7 s'enchaînent sur elle : la même
    *    suite, synchrone ou non.
+   * Contrat de l'appelant : les refus et les erreurs des étapes 1 à 3, et toute erreur levée par `use` avant de rendre sa promesse,
+   * sont **levés directement** par l'appel, même quand `use` rend une promesse ; seuls ceux des étapes 4 (après le premier `await`)
+   * à 6 arrivent par la promesse rendue. Un appelant asynchrone écrit donc `try { await this.withChosenSource(…) } catch …`, jamais
+   * `this.withChosenSource(…).catch(…)` seul. `walk` ne rend qu'un chemin (le premier élément lié) ou `null` : la cause précise d'un
+   * refus de marche (lien, dossier hors de sa place, autre règle de l'appelant) reste chez l'appelant, qui peut la garder dans sa
+   * propre fonction de marche ; `refusal` ne reçoit que `link` et ce chemin.
    * Hors de la règle du disque sans lettre (décision du propriétaire, section D-226, point 17 (d)) : la marche par défaut est celle
    * de la source choisie (`chosenSourceLink`, chemin réel illisible = « à sa place »), jamais `copyLink` ni `refusalOf`.
    * Sous Windows, le volume n'est pas comparé entre le relevé du chemin et celui du descripteur (deux API, risque de faux refus non
@@ -1456,16 +1466,17 @@ export class DocumentService {
         if (verdict !== 'same') throw refusal(verdict);
       };
       placed();
+      // Contrôles d'après : tenus pour faits dès leur premier appel, qu'ils passent ou qu'ils lèvent (jamais refaits).
       let verified = false;
       const verify = (): void => {
         if (verified) return;
+        verified = true;
         const now = fstatSync(fd, { bigint: true });
         if (now.nlink > 1n) throw refusal('names');
         if (now.size !== held.size || now.mtimeNs !== held.mtimeNs) throw refusal('changed');
         placed();
         const movedAfter = walk(chosenPath);
         if (movedAfter !== null) throw refusal('link', movedAfter);
-        verified = true;
       };
       const finish = (value: Awaited<R>): Awaited<R> => {
         if (!opts.afterUse || opts.afterUse(value)) verify();
