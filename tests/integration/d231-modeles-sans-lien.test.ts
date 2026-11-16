@@ -56,7 +56,20 @@ const hook = vi.hoisted(() => ({
   afterOpen: null as ((path: string) => void) | null,
   /** Appelé juste avant une ouverture sans suivi (course : un dossier du chemin change entre la marche et l'ouverture). */
   beforeOpen: null as ((path: string) => void) | null,
+  /** Appelé juste après un `lstat` bigint (D-232 : relevé final de la source choisie, entre les deux marches refaites). */
+  afterBigLstat: null as ((path: string) => void) | null,
 }));
+// Relevé final de la source choisie (`lstatSync` bigint de `readChosenSource`) : crochet juste après, pour placer un état entre ce
+// relevé et la seconde marche refaite (D-232, quatrième relecture des correctifs d'ORCH : rôle propre de chaque marche).
+vi.mock('node:fs', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('node:fs')>();
+  const lstatSync = ((path: Parameters<typeof orig.lstatSync>[0], options?: Parameters<typeof orig.lstatSync>[1]) => {
+    const st = orig.lstatSync(path, options);
+    if ((options as { bigint?: boolean } | undefined)?.bigint) hook.afterBigLstat?.(String(path));
+    return st;
+  }) as typeof orig.lstatSync;
+  return { ...orig, lstatSync, default: { ...orig, lstatSync } };
+});
 vi.mock('../../src/backend/util/files', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../src/backend/util/files')>();
   return {
@@ -160,6 +173,9 @@ const OTHER_NAME_IMPORT = 'Ce fichier a un autre nom ailleurs sur le disque (lie
 const OTHER_NAME_HISTORY = 'ce fichier a un autre nom ailleurs sur le disque (lien physique) : rien protégé';
 const OTHER_NAME_DISCARD = 'Ce fichier a un autre nom ailleurs sur le disque (lien physique) : Project OS n’a rien retiré ni changé. Retirez l’autre nom, puis réessayez.';
 const OTHER_NAME_DISCARD_HISTORY = 'un autre nom existe : rien retiré ni changé';
+/** Refus d'une source choisie qui est un lien ou dont un dossier est un lien (`chosenSourceLink` du service), texte exact. */
+const LINK_IN_PATH = (name: string): string =>
+  `Le fichier choisi est un lien, ou se trouve dans un dossier qui est un lien (« ${name} ») : Project OS ne le suit pas et n’a rien importé. Choisissez le fichier à son emplacement réel.`;
 const OTHER_NAME_SOURCE = 'Le fichier choisi a un autre nom ailleurs sur le disque (lien physique) : Project OS n’a rien importé. Retirez l’autre nom ou choisissez une copie du fichier, puis réessayez.';
 const IGNORE_PHYSIQUE = hardLinkRefusal ? ` — ignoré : ce poste refuse de créer un lien physique (${hardLinkRefusal})` : '';
 const IGNORE = linkRefusal ? ` — ignoré : ce poste refuse de créer un lien symbolique (${linkRefusal})` : '';
@@ -233,6 +249,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     hook.afterFdRead = null;
     hook.afterOpen = null;
     hook.beforeOpen = null;
+    hook.afterBigLstat = null;
     vi.restoreAllMocks();
     NO_FOLLOW_OPEN.flag = REAL_FLAG;
     COPY_PLACE.realpath = REAL_PLACE.realpath;
@@ -1449,7 +1466,93 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
         }
       };
       const e = await rejected(run(id, s.file));
-      expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+      expect(e).toMatchObject({ code: 'CONFLICT', message: LINK_IN_PATH('partage') });
+      expect(versionShas()).toEqual(avantShas);
+      nothingCarried(secret);
+    });
+
+    // D-232 (quatrième relecture des correctifs d'ORCH) : rôle propre de chacune des deux marches refaites après la lecture. La
+    // première voit un lien encore présent au relevé final et retiré juste après (à travers le lien, le relevé désigne bien le nœud
+    // ouvert) ; la seconde voit un lien remis après la première. Chaque essai échoue si l'on retire la marche qu'il vise.
+    const linkedPartage = (s: { dir: string }) => {
+      const faux = join(outside, 'partage-faux');
+      mkdirSync(faux);
+      const secret = writeDocx(join(faux, 'Commun.docx'), undefined, 'Secret {{reference}}');
+      const swap = () => {
+        renameSync(s.dir, `${s.dir}.vrai`);
+        symlinkSync(faux, s.dir, 'dir');
+      };
+      const restore = () => {
+        unlinkSync(s.dir);
+        renameSync(`${s.dir}.vrai`, s.dir);
+      };
+      return { secret, swap, restore };
+    };
+
+    it.skipIf(linkRefusal !== null)(`(D-232) dossier du chemin devenu un lien avant l’ouverture, rétabli juste après le relevé final : refus par la marche refaite avant ce relevé, aucune version ne porte les octets visés${IGNORE}`, async () => {
+      const id = await publishedTemplate();
+      const s = shared('Commun.docx');
+      writeDocx(s.file, undefined, 'Commun {{reference}}');
+      const { secret, swap, restore } = linkedPartage(s);
+      const avantShas = versionShas();
+      hook.beforeOpen = (path) => {
+        if (path === s.file) {
+          hook.beforeOpen = null;
+          swap();
+        }
+      };
+      // Armé après la lecture du descripteur : seul le relevé final (`lstat` bigint du chemin choisi) le déclenche.
+      hook.afterFdRead = () => {
+        hook.afterFdRead = null;
+        hook.afterBigLstat = (path) => {
+          if (path === s.file) {
+            hook.afterBigLstat = null;
+            restore();
+          }
+        };
+      };
+      const e = await rejected(run(id, s.file));
+      expect(e).toMatchObject({ code: 'CONFLICT', message: LINK_IN_PATH('partage') });
+      expect(versionShas()).toEqual(avantShas);
+      nothingCarried(secret);
+    });
+
+    it.skipIf(linkRefusal !== null)(`(D-232) dossier du chemin devenu un lien avant l’ouverture, rétabli pendant la première marche refaite puis remis : refus par la marche refaite après le relevé final, aucune version ne porte les octets visés${IGNORE}`, async () => {
+      const id = await publishedTemplate();
+      const s = shared('Commun.docx');
+      writeDocx(s.file, undefined, 'Commun {{reference}}');
+      const { secret, swap, restore } = linkedPartage(s);
+      const avantShas = versionShas();
+      hook.beforeOpen = (path) => {
+        if (path === s.file) {
+          hook.beforeOpen = null;
+          swap();
+        }
+      };
+      const proto = DocumentService.prototype as unknown as { chosenSourceLink: (p: string) => string | null };
+      const original = proto.chosenSourceLink;
+      let armed = false;
+      hook.afterFdRead = () => {
+        hook.afterFdRead = null;
+        armed = true;
+      };
+      vi.spyOn(proto, 'chosenSourceLink').mockImplementation(function (this: unknown, path: string) {
+        if (!armed) return original.call(this, path);
+        armed = false;
+        restore();
+        try {
+          return original.call(this, path);
+        } finally {
+          swap();
+        }
+      });
+      let e: unknown;
+      try {
+        e = await rejected(run(id, s.file));
+      } finally {
+        vi.restoreAllMocks();
+      }
+      expect(e).toMatchObject({ code: 'CONFLICT', message: LINK_IN_PATH('partage') });
       expect(versionShas()).toEqual(avantShas);
       nothingCarried(secret);
     });
