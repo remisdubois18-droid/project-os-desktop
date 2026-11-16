@@ -471,8 +471,10 @@ export function anonymizedCopy(
   //   erreur `mkdir` brute ;
   // - « rien à retirer » : un dossier absent donnait `ENOENT` ; il est maintenant créé (demande d'ORCH) ; les erreurs
   //   restantes sont l'erreur système brute (`out` sous un fichier : `ENOTDIR` sous Linux, `ENOENT` sous Windows).
-  // Limite : `mkdirSync` récursif suit un dossier intermédiaire lié (D231-MODELES-SANS-LIEN) ; les appelants réels
-  // écrivent dans un dossier privé neuf : `storeTemplateFile` crée le dossier, l'export écrit dans un dossier neuf.
+  // Limite (D-232) : l'ouverture exclusive, comme `mkdirSync` récursif, suit le dossier de `out` s'il est un lien (déjà
+  // présent, ou posé entre la création du dossier et l'ouverture) ; le contrôle du chemin réel ne le voit pas (ses deux
+  // côtés suivent le même lien). La protection repose sur l'appelant, qui écrit dans un dossier privé neuf : l'import
+  // (`storeTemplateFile`, D231-MODELES-SANS-LIEN) et l'export.
   const metadataRemoved = removed.length > 0;
   const bytes = metadataRemoved ? writtenBytes(cleaned, write) : readFileSync(source);
   const folder = dirname(out);
@@ -539,8 +541,10 @@ export const ANON_PLACE: { realpath(path: string): string; platform?: NodeJS.Pla
  *   lui-même lié : jamais un faux refus). Règle et raison : sous overlayfs (Linux), un fichier rend l'appareil de sa couche
  *   et un dossier celui de l'overlay (couches sur deux systèmes de fichiers, xino désactivé, réglage par défaut du noyau) :
  *   la comparaison y refuserait à tort toute copie saine (régression de la relance 3, relevée à la relance 4). Sous Linux et
- *   macOS, `O_EXCL` refuse déjà tout lien au dernier élément : le contrôle n'y apporterait rien. Hypothèse non éprouvée
- *   sous Windows : le numéro de série du volume (`st_dev`) est le même pour un fichier et son dossier ;
+ *   macOS, `O_EXCL` refuse déjà tout lien au dernier élément : le contrôle n'y apporterait rien. Hypothèses non éprouvées
+ *   sous Windows : le numéro de série du volume (`st_dev`) est le même pour un fichier et son dossier, et différent pour
+ *   deux volumes ; deux volumes au même numéro de série (clones d'une image disque) ne sont pas distingués, et un volume
+ *   sans lettre rend le chemin réel illisible : la jonction vers un tel clone passerait (limite écrite en D-232) ;
  * - chemin réel (toutes plates-formes) : celui de `out` est celui du dossier de `out` suivi du nom (`samePlace`, casse près sous Windows, forme
  *   Unicode près sous macOS) ; chemin réel qui ne se relève pas : pas de refus (jamais un faux refus).
  */
