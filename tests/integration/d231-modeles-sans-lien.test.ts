@@ -15,12 +15,13 @@
  * Chaque essai est joué deux fois : avec le drapeau `O_NOFOLLOW` de ce poste, puis en Windows simulé (`NO_FOLLOW_OPEN.flag =
  * 0`), sans variable d'environnement. Jonction : `COPY_PLACE` (chemin réel et plate-forme injectés). Non éprouvé sous Windows.
  */
-import { chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, constants, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding } from '../../src/core/contracts/api/documents';
+import { PosError } from '../../src/core/contracts/errors';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import { COPY_PLACE, DocumentService } from '../../src/backend/modules/documents/service';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
@@ -37,6 +38,7 @@ const hook = vi.hoisted(() => ({
   afterWrite: null as ((target: string) => void) | null,
   afterLibrary: null as ((path: string) => void) | null,
   removeFails: false,
+  readChanges: false,
 }));
 vi.mock('../../src/backend/util/files', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../src/backend/util/files')>();
@@ -67,6 +69,18 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...orig, rm, default: { ...orig, rm } };
 });
 
+// Lecture bornée d'une source : changement de taille simulé pendant la lecture (le texte est celui de `bounded-file.ts`, que le produit réécrit).
+vi.mock('../../src/backend/util/bounded-file', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('../../src/backend/util/bounded-file')>();
+  return {
+    ...orig,
+    readBoundedFile: (...args: Parameters<typeof orig.readBoundedFile>) => {
+      if (hook.readChanges) throw new PosError('UNSUPPORTED', `${args[2] ?? 'Le fichier'} a changé pendant la lecture. Relancez l’aperçu.`);
+      return orig.readBoundedFile(...args);
+    },
+  };
+});
+
 const REAL_FLAG = (constants.O_NOFOLLOW as number | undefined) ?? 0;
 const REAL_PLACE = { realpath: COPY_PLACE.realpath, platform: COPY_PLACE.platform };
 const PLATFORMS: [string, number][] = [
@@ -88,6 +102,20 @@ const linkRefusal = ((): string | null => {
     removeTreeSync(dir);
   }
 })();
+/** Un lien physique (`linkSync`) ne se crée pas partout (volumes sans lien physique, droits) : les essais qui en posent un sont alors ignorés. */
+const hardLinkRefusal = ((): string | null => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-lien-physique-sonde-'));
+  try {
+    writeFileSync(join(dir, 'cible'), '');
+    linkSync(join(dir, 'cible'), join(dir, 'lien'));
+    return null;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code ?? 'inconnu';
+  } finally {
+    removeTreeSync(dir);
+  }
+})();
+const IGNORE_PHYSIQUE = hardLinkRefusal ? ` — ignoré : ce poste refuse de créer un lien physique (${hardLinkRefusal})` : '';
 const IGNORE = linkRefusal ? ` — ignoré : ce poste refuse de créer un lien symbolique (${linkRefusal})` : '';
 
 let env: TestEnv;
@@ -609,7 +637,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(row.slots).toBe(sourceSlots);
   });
 
-  it.skipIf(linkRefusal !== null)(`rejeu reçu : lien posé après l'inscription (descripteur déjà ouvert) : la publication réussit (jamais refusée), cible intacte${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`rejeu reçu : lien posé après l'ouverture (descripteur déjà ouvert) : la publication réussit (jamais refusée), cible intacte${IGNORE}`, async () => {
     const t = await draftWithTarget();
     const original = proto.versionRow;
     let calls = 0;
@@ -788,14 +816,14 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
   });
 
   /** Source réécrite (sans emplacement) juste après sa première inspection : la ligne décrit les octets rangés (SONDE-P3, MX8). */
-  const rewritten = (source: string, when: 'before' | 'after' = 'after'): { swapped: () => boolean } => {
+  const rewritten = (source: string, when: 'before' | 'after' = 'after', macros = false): { swapped: () => boolean } => {
     const adapter = adapterFor('x.docx');
     const original = adapter.inspect.bind(adapter);
     let done = false;
     const swap = () => {
       done = true;
       chmodSync(source, 0o644);
-      writeDocx(source, undefined, 'Autre {{champ_inconnu_sonde}}');
+      writeDocx(source, undefined, 'Autre {{champ_inconnu_sonde}}', macros ? [{ name: 'word/vbaProject.bin', text: 'macros (essai)' }] : []);
     };
     vi.spyOn(adapter, 'inspect').mockImplementation((path: string) => {
       if (!done && when === 'before') swap();
@@ -1031,7 +1059,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     replacedAtRecheck(t);
     const e = await rejected(app.call('documents.publishTemplateVersion', { versionId: t.versionId }));
     vi.restoreAllMocks();
-    expect(e).toMatchObject({ code: 'CONFLICT' });
+    expect(e).toMatchObject({ code: 'CONFLICT', message: 'Le fichier de cette version a changé pendant la publication : Project OS n’y a rien protégé ni publié. Réessayez.' });
     expect(status(t.versionId)).toBe('draft');
     expect(statSync(t.file).mode & 0o200).not.toBe(0);
   });
@@ -1044,6 +1072,251 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(r.ok).toBe(true);
     expect(status(t.versionId)).toBe('published');
     expect(statSync(t.file).mode & 0o200).not.toBe(0);
-    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('rien protégé'))).toBe(true);
+    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('le fichier de cette version a changé pendant la publication : rien protégé'))).toBe(true);
+    // Aucun lien n'existe : l'historique ne parle pas d'un lien.
+    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('est un lien'))).toBe(false);
+  });
+
+  /* ---------- Relance 4 : lien physique, source sous la racine des documents, import anonymisé, messages ---------- */
+
+  const hardLinkTo = (file: string, target: string): void => {
+    unlinkSync(file);
+    linkSync(target, file);
+  };
+
+  it.skipIf(hardLinkRefusal !== null)(`publication locale : fichier de la version remplacé par un lien physique vers un fichier hors de l'espace (PH1) : refus CONFLICT, fichier visé dans son mode d'origine, version en brouillon${IGNORE_PHYSIQUE}`, async () => {
+    const t = await draftWithTarget();
+    hardLinkTo(t.file, t.target);
+    const e = await rejected(app.call('documents.publishTemplateVersion', { versionId: t.versionId }));
+    expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('remplacé par un lien') });
+    intact(t.target, t.modeBefore, t.sha);
+    expect(status(t.versionId)).toBe('draft');
+  });
+
+  it.skipIf(hardLinkRefusal !== null)(`rejeu reçu : fichier de la version remplacé par un lien physique (PH2) : publié (jamais refusé), fichier visé dans son mode d'origine, l'historique dit « rien protégé »${IGNORE_PHYSIQUE}`, async () => {
+    const t = await draftWithTarget();
+    hardLinkTo(t.file, t.target);
+    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
+    expect(r.ok).toBe(true);
+    expect(status(t.versionId)).toBe('published');
+    intact(t.target, t.modeBefore, t.sha);
+    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('est un lien') && m.includes('rien protégé'))).toBe(true);
+  });
+
+  it.skipIf(hardLinkRefusal !== null)(`import d'une version : cible déjà présente qui a plus d'un nom (lien physique vers un fichier en lecture seule hors de l'espace, PH3) : refus CONFLICT avant toute écriture, fichier visé intact${IGNORE_PHYSIQUE}`, async () => {
+    const id = await publishedTemplate();
+    const victime = writeDocx(join(outside, 'victime.docx'), undefined, 'Victime');
+    chmodSync(victime, 0o444);
+    const mode = statSync(victime).mode & 0o777;
+    const sha = sha256(readFileSync(victime));
+    linkSync(victime, join(modelDir(id), 'v2-v2.docx')); // nom prévisible de la version suivante
+    const e = await rejected(app.call('documents.importTemplateVersion', { templateId: id, sourcePath: writeDocx(join(env.root, 'v2.docx'), undefined, 'Deuxième') }));
+    expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+    expect(statSync(victime).mode & 0o777).toBe(mode);
+    expect(sha256(readFileSync(victime))).toBe(sha);
+    expect(versionRel(id)).toHaveLength(1);
+    expect(leftovers()).toEqual([]);
+  });
+
+  /** Source choisie sous la racine des documents ou de l'espace : lue sans suivre de lien, dossier lié refusé (PWS). */
+  const documentsRoot = (): string => join(workspace, 'files', 'documents');
+  const shared = (name: string, dir = join(documentsRoot(), 'partage')): { dir: string; file: string } => {
+    mkdirSync(dir, { recursive: true });
+    return { dir, file: join(dir, name) };
+  };
+  const nothingCarried = (secret: string): void => {
+    expect(versionShas()).not.toContain(sha256(readFileSync(secret)));
+    carriesNothingOf(secret);
+    expect(leftovers()).toEqual([]);
+  };
+
+  describe.each([
+    ['Modèle importé', (_id: string, sourcePath: string) => app.call('documents.importTemplate', { sourcePath, name: 'Commun', metadata: 'keep' })],
+    ['Version importée', (id: string, sourcePath: string) => app.call('documents.importTemplateVersion', { templateId: id, sourcePath })],
+  ] as const)('source choisie sous la racine des documents — %s', (what, run) => {
+    it.skipIf(linkRefusal !== null)(`fichier qui est un lien vers un fichier hors de l'espace (PWS) : CONFLICT, rien écrit, aucune version ne porte les octets visés${IGNORE}`, async () => {
+      const id = await publishedTemplate();
+      const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret {{reference}}');
+      const s = shared('Modèle commun.docx');
+      symlinkSync(secret, s.file);
+      const avant = versionShas();
+      const e = await rejected(run(id, s.file));
+      expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+      expect(versionShas()).toEqual(avant);
+      nothingCarried(secret);
+    });
+
+    it.skipIf(linkRefusal !== null)(`dossier qui est un lien vers un dossier hors de l'espace : CONFLICT, rien écrit${IGNORE}`, async () => {
+      const id = await publishedTemplate();
+      const dossier = join(outside, 'dossier-secret');
+      mkdirSync(dossier);
+      const secret = writeDocx(join(dossier, 'secret.docx'), undefined, 'Secret {{reference}}');
+      mkdirSync(documentsRoot(), { recursive: true });
+      symlinkSync(dossier, join(documentsRoot(), 'partage-lien'), 'dir');
+      const avant = versionShas();
+      const e = await rejected(run(id, join(documentsRoot(), 'partage-lien', 'secret.docx')));
+      expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+      expect(versionShas()).toEqual(avant);
+      nothingCarried(secret);
+    });
+
+    it.skipIf(linkRefusal !== null)(`sous le dossier de l'espace (hors des documents) : fichier lié ou dossier lié, CONFLICT, rien écrit${IGNORE}`, async () => {
+      const id = await publishedTemplate();
+      const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret {{reference}}');
+      const depot = join(workspace, 'depot');
+      mkdirSync(depot);
+      symlinkSync(secret, join(depot, 'lien.docx'));
+      symlinkSync(outside, join(depot, 'dossier-lie'), 'dir');
+      const avant = versionShas();
+      for (const source of [join(depot, 'lien.docx'), join(depot, 'dossier-lie', 'secret.docx')]) {
+        const e = await rejected(run(id, source));
+        expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+      }
+      expect(versionShas()).toEqual(avant);
+      nothingCarried(secret);
+    });
+
+    it.skipIf(linkRefusal !== null)(`« Dossier des documents » réglé hors de l'espace : fichier lié dessous refusé (CONFLICT), rien écrit${IGNORE}`, async () => {
+      const racine = join(env.root, 'Partage externe');
+      mkdirSync(racine);
+      await app.call('documents.setFolder', { folderPath: racine });
+      const id = await publishedTemplate();
+      const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret {{reference}}');
+      symlinkSync(secret, join(racine, 'commun.docx'));
+      const avant = versionShas();
+      const e = await rejected(run(id, join(racine, 'commun.docx')));
+      expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+      expect(versionShas()).toEqual(avant);
+      nothingCarried(secret);
+    });
+
+    it('jonction simulée (COPY_PLACE) : dossier de la source qui n’est pas à sa place, refus CONFLICT, rien écrit', async () => {
+      const id = await publishedTemplate();
+      const s = shared('Commun.docx', join(documentsRoot(), 'jonction'));
+      writeDocx(s.file, undefined, 'Commun {{reference}}');
+      COPY_PLACE.platform = 'win32';
+      COPY_PLACE.realpath = (p) => (p === s.dir ? join(outside, 'ailleurs-du-volume') : REAL_PLACE.realpath(p));
+      const avant = versionShas();
+      const e = await rejected(run(id, s.file));
+      expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('lien') });
+      expect(versionShas()).toEqual(avant);
+      expect(leftovers()).toEqual([]);
+    });
+
+    it('fichier ordinaire sous la racine des documents, avec les relevés de macOS (NFD), de Windows (autre casse) et un chemin réel illisible : importé, jamais un faux refus', async () => {
+      const racine = join(env.root, 'Modèles été');
+      mkdirSync(racine);
+      await app.call('documents.setFolder', { folderPath: racine });
+      const id = await publishedTemplate();
+      const source = join(racine, 'partage', 'Modèle commun.docx');
+      mkdirSync(join(racine, 'partage'));
+      const racineReelle = REAL_PLACE.realpath(racine);
+      const relevés: [NodeJS.Platform, (p: string) => string][] = [
+        ['darwin', (p) => (p === racineReelle ? p : REAL_PLACE.realpath(p).normalize('NFD'))],
+        ['win32', (p) => REAL_PLACE.realpath(p).toUpperCase()],
+        ['linux', () => { throw new Error('EACCES'); }],
+      ];
+      let n = 0;
+      for (const [platform, realpath] of relevés) {
+        writeDocx(source, undefined, `Modèle ${++n} {{reference}}`);
+        COPY_PLACE.platform = platform;
+        COPY_PLACE.realpath = realpath;
+        const t = await run(id, source);
+        expect(t.versions.length).toBeGreaterThan(0);
+        COPY_PLACE.platform = REAL_PLACE.platform;
+        COPY_PLACE.realpath = REAL_PLACE.realpath;
+        if (what === 'Version importée') await app.call('documents.discardTemplateDraft', { versionId: t.versions[t.versions.length - 1]!.id });
+      }
+    });
+
+    it.skipIf(linkRefusal !== null)(`« Dossier des documents » réglé par un lien : fichier ordinaire dessous importé, jamais un faux refus${IGNORE}`, async () => {
+      const reel = join(env.root, 'Partage Été');
+      mkdirSync(reel);
+      const viaLien = join(env.root, 'partage-lien');
+      symlinkSync(reel, viaLien, 'dir');
+      await app.call('documents.setFolder', { folderPath: viaLien });
+      const id = await publishedTemplate();
+      const t = await run(id, writeDocx(join(viaLien, 'Commun.docx'), undefined, 'Commun {{reference}}'));
+      expect(t.versions.length).toBeGreaterThan(0);
+    });
+  });
+
+  it.skipIf(linkRefusal !== null)(`source choisie sous la racine des documents remplacée par un lien après le contrôle de sa place : la lecture sans suivre de lien la refuse (CONFLICT), aucune version ne porte les octets visés${IGNORE}`, async () => {
+    const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret {{reference}}');
+    const s = shared('Commun.docx');
+    writeDocx(s.file, undefined, 'Commun {{reference}}');
+    const original = (DocumentService.prototype as unknown as { chosenSourceLink: (p: string) => string | null }).chosenSourceLink;
+    vi.spyOn(DocumentService.prototype as unknown as { chosenSourceLink: (p: string) => string | null }, 'chosenSourceLink').mockImplementation(function (this: unknown, path: string) {
+      const out = original.call(this, path);
+      unlinkSync(s.file);
+      symlinkSync(secret, s.file);
+      return out;
+    });
+    const e = await rejected(app.call('documents.importTemplate', { sourcePath: s.file, name: 'Commun', metadata: 'keep' }));
+    vi.restoreAllMocks();
+    expect(e).toMatchObject({ code: 'CONFLICT', message: 'Un lien a pris la place du fichier pendant l’opération : Project OS ne le suit pas et n’a rien écrit. Réessayez.' });
+    nothingCarried(secret);
+  });
+
+  it.skipIf(linkRefusal !== null)(`source choisie hors de la racine des documents et de l'espace : un lien est suivi comme avant (limite écrite : le choix de la personne)${IGNORE}`, async () => {
+    const vrai = writeDocx(join(outside, 'vrai.docx'), undefined, 'Vrai {{reference}}');
+    const lien = join(env.root, 'lien.docx');
+    symlinkSync(vrai, lien);
+    const t = await app.call('documents.importTemplate', { sourcePath: lien, name: 'Suivi', metadata: 'keep' });
+    expect(t.versions).toHaveLength(1);
+  });
+
+  it('source changée pendant la lecture d’un import : UNSUPPORTED « rien n’a été importé », sans « Relancez l’aperçu », rien écrit', async () => {
+    const source = writeDocx(join(env.root, 'Note.docx'));
+    hook.readChanges = true;
+    const e = await rejected(app.call('documents.importTemplate', { sourcePath: source, name: 'Note' }));
+    hook.readChanges = false;
+    expect(e).toMatchObject({ code: 'UNSUPPORTED', message: 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.' });
+    expect(versionShas()).toEqual([]);
+    expect(leftovers()).toEqual([]);
+  });
+
+  /* Import anonymisé (réglage par défaut) : l'anonymisation part de la copie privée (mutation F) */
+
+  it('import anonymisé par défaut, source réécrite après sa première inspection : emplacements de la ligne égaux à ceux du fichier rangé, aucun champ de la source réécrite (P3)', async () => {
+    const source = writeDocx(join(env.root, 'Note.docx'), undefined, 'Référence {{reference}}');
+    const probe = rewritten(source);
+    const t = await app.call('documents.importTemplate', { sourcePath: source, name: 'Note' });
+    vi.restoreAllMocks();
+    expect(probe.swapped()).toBe(true);
+    const stored = storedPathOf(t.versions[0]!.id);
+    const row = rowOf(t.versions[0]!.id);
+    expect(row.slots).toBe(slotsOfFile(stored));
+    expect(row.slots).not.toContain('champ_inconnu_sonde');
+    expect(slotsOfFile(stored)).not.toContain('champ_inconnu_sonde');
+    expect(row.sha256).toBe(sha256(readFileSync(stored)));
+  });
+
+  it('copie anonymisée d’un modèle, source de l’espace réécrite après sa première inspection : emplacements de la ligne égaux à ceux du fichier rangé, aucun champ de la source réécrite (P3)', async () => {
+    const id = await publishedTemplate();
+    const source = storedPathOf((await app.call('documents.getTemplate', { templateId: id })).versions[0]!.id);
+    const probe = rewritten(source);
+    const copy = await app.call('documents.copyTemplate', { templateId: id, name: 'Copie', anonymize: true });
+    vi.restoreAllMocks();
+    expect(probe.swapped()).toBe(true);
+    const stored = storedPathOf(copy.versions[0]!.id);
+    expect(rowOf(copy.versions[0]!.id).slots).toBe(slotsOfFile(stored));
+    expect(slotsOfFile(stored)).not.toContain('champ_inconnu_sonde');
+  });
+
+  it('import anonymisé par défaut, source réécrite avec des macros juste après sa première inspection (EC-31) : le fichier rangé n’a aucun contenu actif, ou l’import est refusé', async () => {
+    const source = writeDocx(join(env.root, 'Note.docx'), undefined, 'Référence {{reference}}');
+    const probe = rewritten(source, 'after', true);
+    const e = await rejected(app.call('documents.importTemplate', { sourcePath: source, name: 'Note' }));
+    vi.restoreAllMocks();
+    expect(probe.swapped()).toBe(true);
+    if (e) {
+      expect(e).toMatchObject({ code: expect.stringMatching(/VALIDATION|CONFLICT/) });
+      expect(versionShas()).toEqual([]);
+    } else {
+      const [row] = app.requireSession().db.all<{ id: string }>('SELECT id FROM document_template_versions');
+      expect(adapterFor('x.docx').inspect(storedPathOf(row!.id)).activeContent).toEqual([]);
+    }
+    expect(leftovers()).toEqual([]);
   });
 });

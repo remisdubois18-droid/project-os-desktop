@@ -13,7 +13,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, closeSync, constants, copyFileSync, existsSync, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type {
   Binding,
   BindingIssue,
@@ -65,7 +65,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId, UUID_PATTERN } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { copyExportFile, prepareExportTarget } from '../../util/export-target';
-import { makeWritable, publishWithoutReplace, removeTreeSync, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
+import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
 import { samePlace } from '../../util/place';
@@ -714,6 +714,18 @@ function linkTookPlace(subject: string): PosError {
   return new PosError('CONFLICT', `Un lien a pris la place ${owner} pendant l’opération : Project OS ne le suit pas et n’a rien écrit. Réessayez.`);
 }
 
+/**
+ * Source choisie par la personne, sous la racine des documents ou de l'espace, qui est un lien ou dont un dossier est un lien
+ * (D231-MODELES-SANS-LIEN, relance 4, décision du propriétaire D-226 point 8) : jamais lue à travers, rien n'est écrit.
+ */
+function chosenSourceLink(link: string): PosError {
+  return new PosError(
+    'CONFLICT',
+    `Le fichier choisi est un lien, ou se trouve dans un dossier qui est un lien (« ${basename(link)} ») : Project OS ne le suit pas et n’a rien importé. Choisissez le fichier à son emplacement réel.`,
+    { path: link },
+  );
+}
+
 /** Ferme un descripteur sans erreur (la fermeture d'une précaution ne fait jamais échouer le geste). */
 function closeQuietly(fd: number): void {
   try {
@@ -1154,6 +1166,13 @@ export class DocumentService {
     } = {},
   ) {
     const adapter = adapterFor(opts.fileName ?? sourcePath);
+    // Source choisie sous la racine des documents ou de l'espace : un lien (fichier ou dossier) est refusé avant toute lecture, rien n'est écrit.
+    const chosen = !opts.privateSource && !opts.expected;
+    const underRoots = chosen && this.isUnderWorkspaceRoots(sourcePath);
+    if (underRoots) {
+      const link = this.chosenSourceLink(sourcePath);
+      if (link !== null) throw chosenSourceLink(link);
+    }
     const sourceSize = fileSize(sourcePath);
     const fileName = opts.fileName ?? safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
     const relativePath = `files/documents/modeles/${templateId}/v${version}-${fileName}`;
@@ -1169,7 +1188,7 @@ export class DocumentService {
       if (sha256(source) !== opts.expected.sha256) {
         throw new PosError('CONFLICT', `Le fichier du modèle (version ${opts.expected.version}) a été remplacé pendant la copie : il ne correspond plus à la version enregistrée. Project OS n’a rien écrit. Réessayez.`);
       }
-    } else source = readBoundedFile(sourcePath, limit, 'Le fichier');
+    } else source = this.readNoFollow(sourcePath, limit, 'Le fichier', underRoots);
     const ext = extname(fileName);
     const { removed, inspection, content } = await this.inPrivateDirectory(async (dir) => {
       // Même nom que la source (les messages d'inspection le citent), dans un sous-dossier : jamais confondue avec la copie de travail.
@@ -1197,6 +1216,10 @@ export class DocumentService {
     // L'attente du dossier de travail a pu laisser changer le dossier ou l'état du modèle : derniers contrôles, puis écriture sans attente.
     this.assertTemplatePathInPlace(relativePath);
     opts.beforeWrite?.();
+    // Une cible déjà présente qui a plus d'un nom (lien physique) serait remise en écriture par son chemin : le fichier visé, hors
+    // de l'espace, changerait de mode. Refus avant toute écriture.
+    const present = lstatSync(target, { bigint: true, throwIfNoEntry: false });
+    if (present && present.nlink > 1n) throw templateLinkRefusal(target, this.abs('files/documents'), 'write');
     writeFileAtomic(target, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
     return { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content), removed };
   }
@@ -1216,14 +1239,60 @@ export class DocumentService {
     return value;
   }
 
-  /** Relit un fichier sans suivre de lien : un lien posé à sa place est refusé (CONFLICT), jamais lu. */
-  private readNoFollow(path: string, max: number, subject: string): Buffer {
+  /**
+   * Relit un fichier de l'import, par défaut sans suivre de lien : un lien posé à sa place est refusé (CONFLICT), jamais lu
+   * (`noFollow` faux : source choisie hors des racines de l'espace, le chemin choisi est suivi). Un fichier qui change
+   * pendant la lecture est dit comme tel, dans les termes de l'import (le message de `readBoundedFile` parle d'aperçu).
+   */
+  private readNoFollow(path: string, max: number, subject: string, noFollow = true): Buffer {
     try {
-      return readBoundedFile(path, max, subject, { noFollow: true });
+      return readBoundedFile(path, max, subject, noFollow ? { noFollow: true } : {});
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ELOOP') throw linkTookPlace(subject);
+      if (noFollow && (e as NodeJS.ErrnoException).code === 'ELOOP') throw linkTookPlace(subject);
+      if (PosError.is(e) && e.code === 'UNSUPPORTED' && e.message.includes('a changé pendant la lecture')) {
+        throw new PosError('UNSUPPORTED', `${subject} a changé pendant la lecture : rien n’a été importé. Réessayez.`);
+      }
       throw e;
     }
+  }
+
+  /** Racines de l'espace : celle des documents (dossier réglé ou `files/documents`) et le dossier de l'espace lui-même. */
+  private workspaceRoots(): string[] {
+    return [this.abs('files/documents'), this.s.info.directory];
+  }
+
+  /** Le chemin choisi est sous l'une des racines de l'espace (comparaison de chemins, sans toucher au disque). */
+  private isUnderWorkspaceRoots(path: string): boolean {
+    return this.workspaceRoots().some((root) => {
+      const rel = relative(resolve(root), resolve(path));
+      return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+    });
+  }
+
+  /**
+   * Premier lien sur le chemin choisi, du fichier lui-même aux dossiers sous chaque racine de l'espace où il se trouve
+   * (`lstat` de chaque élément, comme `copyLink`, qui ne couvre que la racine des documents ; chaque dossier doit en plus
+   * être à sa place, `atItsPlace`, jonction que Node ne voit pas comme un lien) ; `null` sinon. La racine elle-même n'est pas
+   * relevée (un dossier réglé peut être un lien ou une jonction, choix de la personne).
+   */
+  private chosenSourceLink(path: string): string | null {
+    for (const root of this.workspaceRoots().map((r) => resolve(r))) {
+      const rel = relative(root, resolve(path));
+      if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) continue;
+      let cur = root;
+      for (const part of rel.split(sep)) {
+        cur = join(cur, part);
+        let st: Stats;
+        try {
+          st = lstatSync(cur);
+        } catch {
+          break; // absent ou illisible : la lecture le dira
+        }
+        if (st.isSymbolicLink() || (st.isDirectory() && !atItsPlace(root, cur))) return cur;
+        if (!st.isDirectory()) break;
+      }
+    }
+    return null;
   }
 
   private insertTemplate(p: {
@@ -1544,7 +1613,8 @@ export class DocumentService {
    * la publication avant toute inscription ; le descripteur est ouvert sans suivre de lien dans la transaction (ELOOP : refus
    * clair, rien inscrit) et gardé jusqu'au `fchmod` qui suit : aucun intervalle au dernier élément (D231-MODELES-SANS-LIEN).
    * Après l'ouverture, les dossiers du chemin sont revus et le descripteur est recoupé avec le chemin (`holdTemplateVersionFile`) :
-   * un dossier devenu lien dans l'intervalle, que l'ouverture a traversé, est refusé (CONFLICT, rien inscrit).
+   * un dossier devenu lien dans l'intervalle, que l'ouverture a traversé, est refusé (CONFLICT, rien inscrit) ; un fichier qui a
+   * plus d'un nom (lien physique) compte comme un lien (relance 4), un autre nœud sans lien est refusé comme « changé pendant la publication ».
    * Rejeu reçu : jamais refusé (le point fait foi, règle de D229-COPIES-SANS-LIEN, revue B1-a) ; le descripteur est ouvert en
    * silence dans la transaction, juste après le relevé, et recoupé de même ; la version est inscrite, rien n'est protégé à
    * travers un lien (fichier ou dossier du chemin, vu au relevé, à l'ouverture ou au recoupement) et l'historique le dit.
@@ -1552,7 +1622,7 @@ export class DocumentService {
    */
   publishTemplateVersion(versionId: string, methodVersion?: string): TemplateDetail {
     const received = this.receivedHere();
-    const held: { fd: number | null; linked: boolean } = { fd: null, linked: false };
+    const held: { fd: number | null; linked: boolean; changed: boolean } = { fd: null, linked: false, changed: false };
     let templateId: string;
     try {
       templateId = this.inOneInstant(() => {
@@ -1569,6 +1639,7 @@ export class DocumentService {
           const opened = this.holdTemplateVersionFile(v.relative_path, received);
           held.fd = opened.fd;
           held.linked = opened.linked;
+          held.changed = opened.changed;
         }
         const validation = this.validateBindingsOf(v.id, methodVersion);
         const errors = validation.issues.filter((i) => i.severity === 'error');
@@ -1592,8 +1663,8 @@ export class DocumentService {
           TEMPLATE_ENTITY,
           t.id,
           'template_published',
-          `Modèle « ${t.name} » : version ${v.version} publiée (méthode ${t.method_key} ${validation.methodVersion})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : ''}`,
-          { version: Number(v.version), methodVersion: validation.methodVersion, ...(held.linked ? { notProtected: true } : {}) },
+          `Modèle « ${t.name} » : version ${v.version} publiée (méthode ${t.method_key} ${validation.methodVersion})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : held.changed ? ' ; le fichier de cette version a changé pendant la publication : rien protégé' : ''}`,
+          { version: Number(v.version), methodVersion: validation.methodVersion, ...(held.linked || held.changed ? { notProtected: true } : {}) },
         );
         return t.id;
       });
@@ -1618,38 +1689,52 @@ export class DocumentService {
   /**
    * Ouvre le fichier d'une version de modèle sans suivre de lien (`openNoFollowSync`) puis le recoupe avec son chemin : les
    * dossiers du chemin sont revus (`copyLink`, un dossier remplacé par un lien depuis le relevé est traversé par l'ouverture,
-   * qui ne refuse que le dernier élément) et l'identité du descripteur (appareil et numéro de nœud, `fstat`) doit être celle du
-   * chemin (`lstat`). Écart ou lien : descripteur fermé ; geste local : refus CONFLICT (rien inscrit) ; rejeu reçu : `linked`
-   * (aucun `fchmod`, l'historique le dit), jamais un refus. Fichier absent ou illisible : aucun descripteur (la protection est une
-   * précaution). Limite : sans numéro de nœud fiable (zéro, certains systèmes FAT), seul le relevé des dossiers s'applique.
+   * qui ne refuse que le dernier élément), le fichier ne doit avoir qu'un nom (`nlink` du descripteur : un lien physique est un
+   * fichier ordinaire au relevé, mais protéger ce nom protégerait aussi l'autre, hors de l'espace) et l'identité du descripteur
+   * (appareil et numéro de nœud, `fstat`) doit être celle du chemin (`lstat`). Lien, y compris physique : descripteur fermé ;
+   * geste local : refus CONFLICT (rien inscrit) ; rejeu reçu : `linked` (aucun `fchmod`, l'historique le dit), jamais un refus.
+   * Autre nœud à ce chemin sans lien : refus CONFLICT « a changé pendant la publication » ; rejeu reçu : `changed`. Fichier absent
+   * ou illisible : aucun descripteur (la protection est une précaution). Limite : sans numéro de nœud fiable (zéro, certains
+   * systèmes FAT), seuls le relevé des dossiers et le nombre de noms s'appliquent.
    */
-  private holdTemplateVersionFile(relativePath: string, received: boolean): { fd: number | null; linked: boolean } {
+  private holdTemplateVersionFile(relativePath: string, received: boolean): { fd: number | null; linked: boolean; changed: boolean } {
     const path = this.abs(relativePath);
     const root = this.abs('files/documents');
     let fd: number;
     try {
       fd = openNoFollowSync(path, READ_NONBLOCK);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ELOOP') return { fd: null, linked: false };
+      if ((e as NodeJS.ErrnoException).code !== 'ELOOP') return { fd: null, linked: false, changed: false };
       if (!received) throw templateLinkRefusal(path, root, 'publish');
-      return { fd: null, linked: true };
+      return { fd: null, linked: true, changed: false };
     }
-    if (this.isInItsPlace(relativePath, fd)) return { fd, linked: false };
+    const place = this.placeOfHeld(relativePath, fd);
+    if (place === 'in-place') return { fd, linked: false, changed: false };
     closeQuietly(fd);
-    if (!received) throw templateLinkRefusal(this.copyLink(relativePath) ?? path, root, 'publish');
-    return { fd: null, linked: true };
+    if (!received) {
+      if (place === 'changed') {
+        throw new PosError('CONFLICT', 'Le fichier de cette version a changé pendant la publication : Project OS n’y a rien protégé ni publié. Réessayez.', { path });
+      }
+      throw templateLinkRefusal(this.copyLink(relativePath) ?? path, root, 'publish');
+    }
+    return { fd: null, linked: place === 'link', changed: place === 'changed' };
   }
 
-  /** Le descripteur ouvert est bien le fichier de ce chemin, dont aucun dossier n'est un lien (`holdTemplateVersionFile`). Un relevé impossible ne fait jamais refuser. */
-  private isInItsPlace(relativePath: string, fd: number): boolean {
-    if (this.copyLink(relativePath) !== null) return false;
+  /**
+   * Le descripteur ouvert est bien le fichier de ce chemin (`holdTemplateVersionFile`) : `link` si un dossier du chemin est un
+   * lien ou si le fichier a plus d'un nom (lien physique), `changed` si le chemin désigne un autre nœud (fichier remplacé sans
+   * lien), `in-place` sinon. Un relevé impossible ne fait jamais refuser.
+   */
+  private placeOfHeld(relativePath: string, fd: number): 'in-place' | 'link' | 'changed' {
+    if (this.copyLink(relativePath) !== null) return 'link';
     try {
       const held = fstatSync(fd, { bigint: true });
+      if (held.nlink > 1n) return 'link';
       const placed = lstatSync(this.abs(relativePath), { bigint: true });
-      if (held.ino === 0n || placed.ino === 0n) return true;
-      return held.dev === placed.dev && held.ino === placed.ino;
+      if (held.ino === 0n || placed.ino === 0n) return 'in-place';
+      return held.dev === placed.dev && held.ino === placed.ino ? 'in-place' : 'changed';
     } catch {
-      return true;
+      return 'in-place';
     }
   }
 
