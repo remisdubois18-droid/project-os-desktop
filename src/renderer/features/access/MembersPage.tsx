@@ -6,7 +6,7 @@
 import { useId, useState } from 'react';
 import type { AccessAccount, AccessRole, AccessStatus } from '../../../core/contracts/api/access';
 import { LEVEL_LABELS, SHARING_ROLE_IDS, isSharingRole, scopeText, subordinatesOf } from '../../../core/access';
-import { ApiError, call, toApiError } from '../../api/client';
+import { accountOfStatus, ApiError, call, callFor, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, Tabs, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -963,7 +963,7 @@ export function MembersPage() {
   const status = useQuery(() => call('access.status'), []);
   // Catalogue fixe pendant la session : jamais rechargé par une notification (sinon relu, et refusé, juste après un changement de compte).
   const catalog = useQuery(
-    () => (status.data?.team && status.data.canManage ? call('access.catalog') : Promise.resolve(null)),
+    () => (status.data?.team && status.data.canManage ? callFor(accountOfStatus(status.data), 'access.catalog') : Promise.resolve(null)),
     [status.data?.team, status.data?.canManage],
     () => false,
   );
