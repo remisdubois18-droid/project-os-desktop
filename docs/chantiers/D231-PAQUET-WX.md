@@ -1,6 +1,7 @@
 # D231-PAQUET-WX — copie anonymisée d'un modèle en création exclusive
 
 - **UC** : UC-23, UC-24 (copie anonymisée à l'import et à l'export d'un modèle)
+- **Clos le 2026-11-16 (D-232)** : relance 4 (`b991d7f3`) intégrée en `feee23ce`, correctif d’ORCH `a2cfa1bf` ; vérification complète : `docs/revue/VERIFICATION_D232_2026-11-16.md`. Rien rejoué sous Windows (troisième recette après D-233).
 - **Décision** : constat m6 de la revue de `D229-COPIES-SANS-LIEN` ; même règle que la décision du propriétaire, section D-226 point 8, option (a). Lancement : D-231 (ORCH).
 - **Constat** : `src/backend/modules/documents/package.ts` (~l. 452) : un lien posé entre `removeQuietly(temp)` et `writeFileSync(out, …)` est suivi : l'écriture se fait sans `'wx'`.
 - **Résultat attendu** : `out` écrit en création exclusive dans les deux branches d'`anonymizedCopy` (rien à retirer ; métadonnées retirées) ; `EEXIST` (lien, même sans cible, ou fichier) converti en refus clair, le fichier visé intact ; cas sains inchangés ; les deux appelants (`storeTemplateFile`, `exportTemplateFile`) vérifiés ; essais rouges d'abord, mutations.
