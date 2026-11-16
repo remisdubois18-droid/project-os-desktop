@@ -1,7 +1,7 @@
 # D233-DISQUE-SANS-LETTRE — disque monté sans lettre : refus limité au dossier, levable par la personne
 
 - **UC** : UC-42, UC-26
-- **État** : « actif » (lancement immédiat après le versement du moment A, D-233) ; base `integ-g48` `605b8de2` ; sessions sous Sonnet en arbre isolé ; branche `claude/d233-disque-sans-lettre` (1b-α, puis 1b-β, puis 1c sur la même branche ; 1c : avenant D-234) ; étape 2 : `claude/d233-disque-sans-lettre-2`, annoncée, non attribuée.
+- **État** : « actif » (lancement immédiat après le versement du moment A, D-233) ; base `integ-g48` `605b8de2` ; sessions sous Sonnet en arbre isolé ; branche `claude/d233-disque-sans-lettre` (1b-α, puis 1b-β, puis 1c sur la même branche ; 1c : avenant D-234) ; étape 2 : `claude/d233-disque-sans-lettre-2`, attribuée à son moment A (2026-11-16, lu sur `integ-g48` `8d3602eb` ; section « Étape 2 » des « Fichiers attribués »), lancée après le moment C de l'étape 1 (1b-α, 1b-β et 1c), depuis le commit de cette intégration.
 - **Décision confirmée** (texte exact du propriétaire, 2026-11-15, section D-226, point 14, prise en deux temps ; lancement : D-233 par ORCH) :
   - d'abord : « a juste la 14 explique toi car sa peut être bloquant de refuser directement » (l'option (a) est retirée) ;
   - puis : « 14c, fait comme tu recommandes mais en laissant le choix car on peut pas ce permettre que suite a une erreur tout le logiciel est bloqué ».
@@ -281,7 +281,7 @@ Les textes neutres de la relance 1 de `D233-RECEPTION-SIGNAL` sont intégrés lo
 - pluriel : « 2 versions ne sont pas posées : un dossier de leur chemin est un disque monté sans lettre de lecteur, que Project OS ne peut pas vérifier. Les modifications sont gardées. Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier), puis synchronisez de nouveau. »
 - Aucune phrase « qui peut autoriser » (D-234).
 - `foldersInPlace` passe sur `walkPlaceSync` (création comprise), écrite par 1c (choix A12) ; l'étape 2 ne modifie pas `place.ts`.
-- Hypothèse, à confirmer au moment A de l'étape 2 : ces versions sont un sous-ensemble de `notPlaced` (règle de comptage de l'étape 2) ; la phrase générique ne compte que les autres.
+- Règle de comptage (moment A de l'étape 2, résultat vérifié par lecture de `8d3602eb`) : ces versions sont un **sous-ensemble** de `notPlaced`. La phrase générique ne compte que les autres. Détail : section « Étape 2 » des « Fichiers attribués ».
 
 ### 8. Ordre de départ (même texte dans les trois fiches du moment A ; choix d'ORCH, D-234)
 
@@ -490,14 +490,13 @@ Les méthodes vont dans `src/core/contracts/api/core.ts` (paramètres près des 
 - α, β et 1c sont intégrées au même moment C : jamais un refus livré sans le choix à l'écran, ni avec le droit d'avant D-234. Entre α, β et 1c, la branche n'est pas intégrée.
 
 **Étape 2** : branche `claude/d233-disque-sans-lettre-2`, après l'intégration de l'étape 1 (α, β et 1c) ; `D233-RECEPTION-SIGNAL`, relance 1 comprise, est déjà intégrée localement (`integ-g48` `944221f7`), vérification complète au moment C de D-234. C'est un moment A (P-7).
-- Contrôle de la réception et de la reprise de l'existant de `deposit` dans `sync/contents.ts` :
-  - `RECEPTION_PLACE` porte le relevé du volume (décisions 5 et 16) ;
-  - `folderAtItsPlace` passe par `readPlaceSync` et `placeVerdict` ;
-  - `foldersInPlace` et `deepFolderInPlace` : relevé et verdict de place (étape 2, confirmé à son moment A). `foldersInPlace` garde le relevé du niveau précédent, et la racine est relevée par `stat` ;
-  - `FolderMemo` (`places`, le temps d'un appel) garde le verdict et le résultat de l'autorisation ;
-  - `FolderRefusal` porte sa cause (`link`, `elsewhere` ou `unletteredMount`) ; `existingAt` rend cette cause, rien d'autre.
-- La cause « disque sans lettre » passe dans le signal : un champ facultatif de plus dans `ContentCycle` et dans `SyncFilesSummary`, et une phrase dans `describeNotPlaced`.
-  - **Règle de comptage** : la cause « disque sans lettre » est un **sous-ensemble** de `filesNotPlaced`, compté à part comme `deniedTemplates` l'est dans `denied`. Jamais de double compte, et jamais de second champ concurrent de `notPlaced`.
+- Contrôle de la réception et de la reprise de l'existant de `deposit` dans `sync/contents.ts` (moment A de l'étape 2, choix d'ORCH, réversibles ; détail dans la section « Étape 2 » des « Fichiers attribués ») :
+  - `foldersInPlace` trie ses parties par `isPlacePart` (exportée par `src/backend/util/place.ts` depuis `e75a6c22`), puis appelle `walkPlaceSync` (écrite par 1c), création comprise. Il n'y a plus de seconde marche (CH-12) : `folderAtItsPlace`, `deepFolderInPlace`, `placePlatform` et `realOf` sont retirées. Une partie refusée, ou une erreur `EINVAL`, devient `FolderRefusal` de cause `outside` ;
+  - `RECEPTION_PLACE` porte les relevés injectables, sur le modèle de `COPY_PLACE` : chemin réel, plate-forme, `stat` et `lstat` ;
+  - `FolderMemo` ne garde plus de verdict de place. Il garde seulement le résultat de l'autorisation, par niveau, le temps d'un appel ;
+  - `FolderRefusal` porte sa cause (`link`, `elsewhere`, `unletteredMount`, `other`, ou `outside` pour un chemin hors de la racine) ; `existingAt` rend cette cause, rien d'autre.
+- La cause « disque sans lettre » passe dans le signal : un ensemble facultatif de plus dans `ContentCycle` (`filesNotPlacedUnlettered`) et un champ facultatif de plus dans `SyncFilesSummary` (`notPlacedUnlettered`). `summarizeFiles` les compte. `describeNotPlaced` reçoit une phrase.
+  - **Règle de comptage** : la cause « disque sans lettre » est un sous-ensemble de `filesNotPlaced` au cycle (comme `spaceDenied` dans `filesDenied`) ; au bilan, `notPlaced` garde le total et `notPlacedUnlettered` en est une partie ; jamais de double compte, jamais de second champ concurrent.
 - Reprise de l'existant de `deposit` : la ligne reste en attente, le refus est noté dans la mémoire, et aucun nouveau compteur n'apparaît.
 - L'étape 2 appelle `placeVerdict`, `readPlaceSync` et `walkPlaceSync` (écrite par la session 1c à la demande de `D234-CHANGEMENT-DOSSIER`, avenant D-234, choix A12 ; `foldersInPlace` passe sur elle, création comprise) sans modifier `place.ts` ; si elle doit le modifier, son moment A le dit et l'annonce. `place.ts` revient à ORCH après l'étape 2 (décision 17).
 
@@ -560,16 +559,37 @@ Tous tournent sous Linux, par les paramètres injectables : `COPY_PLACE`, `RECEP
 - Essais du menu adaptés nominativement, sans affaiblissement : `tests/unit-web/a1-menu-defaut.test.ts`, `tests/unit/a1-menu-personne-seule.test.ts`, `tests/e2e/a1-menu-simple.spec.ts` (décision 13).
 - Non-régression, sans les modifier : `a1-glossaire`, `ux-icones`.
 
-**Étape 2**
-- `tests/integration/d233-disque-sans-lettre-reception.test.ts` (deux postes, point réel, `RECEPTION_PLACE` injecté) :
-  - la version de A n'est pas posée, elle est comptée avec sa cause, et la phrase « quoi faire » apparaît ;
-  - la version de B est posée dans le même cycle ;
-  - la ligne de version reçue est appliquée ;
-  - autorisation, puis la version est posée au cycle suivant ; retrait, puis refus au cycle suivant (fichier présent non lu) ;
-  - un niveau venu de la mémoire (`deepFolderInPlace`) suit la même règle ;
-  - reprise de l'existant de `deposit` : la ligne reste en attente ;
-  - lien ou `elsewhere` : jamais levés.
-- Rejouer `d231-reception-place.test.ts` et les essais de `D233-RECEPTION-SIGNAL`.
+**Étape 2** (moment A du 2026-11-16 ; « R » : rouge contre la base de la session, puis vert ; « T » : témoin, vert avant et après ; journaux rouge et vert du fichier final joints)
+
+- `tests/integration/d233-disque-sans-lettre-reception.test.ts` (nouveau). Montage :
+  - deux postes et un point réel, sur le modèle de `d231-reception-place.test.ts` ;
+  - chaque cas est joué pour les deux racines : le dossier de l'espace, et un « Dossier des documents » réglé ;
+  - le disque monté sans lettre est imité par injection, jamais par une variable d'environnement : `RECEPTION_PLACE.lstat` rend, pour le dossier du document A (`files/documents/<id>`), un volume (`dev`) autre que celui de son parent, et `RECEPTION_PLACE.realpath` lève pour ce dossier ;
+  - `COPY_PLACE` reçoit **les mêmes fonctions**, pour que `workspace.allowMount` (`mountCandidate`) relève le même dossier, avec la même clé (section 2) ;
+  - contre la base, `RECEPTION_PLACE` ne lit ni `lstat` ni `stat` : les cas « R » y sont rouges pour cette raison ;
+  - après chaque cas, l'essai remet à zéro `RECEPTION_PLACE.realpath`, `.platform`, `.stat` et `.lstat`, et `COPY_PLACE` (ses relevés injectés retirés, `realpath` rendu à celui de Node), comme le fait `d231-reception-place.test.ts`.
+  - (R) **non autorisé** : la version de A n'est pas posée (fichier absent, aucun dossier créé sous le dossier de A, rien lu ni écrit à travers lui : espion de `fs` sur ce chemin). `sync.status().files` porte `notPlaced: 1` et `notPlacedUnlettered: 1`. Le bandeau rend la phrase exacte de la section 7 de l'avenant (singulier), et la phrase générique est absente. `workspace.mounts` rend ce dossier dans `refused`, avec `seenIn: 'synchronisation'` et le libellé « Dossier du document « Titre » » ;
+  - (R) **le refus ne vise que ce dossier** : dans le même cycle, la version du document B (un autre dossier du même projet) et une version de modèle sont posées. La ligne de version reçue de A est appliquée (`document_versions`). Le cycle va à son terme : bilan `last_files` écrit, aucune erreur rendue par `sync.now`. Ce cas est rouge contre la base par ses attentes sur A ; ses attentes sur B sont des témoins ;
+  - (R) **autorisation, puis retrait** : `workspace.allowMount { place: 'documents', path: 'files/documents/<id>', acknowledged: true }` réussit, et la version de A est posée au cycle suivant (empreinte vérifiée, lecture seule) ; `workspace.forgetMount`, puis au cycle suivant le fichier présent n'est ni ouvert ni lu (espion : aucun `openSync` sur ce chemin) et il est compté `notPlaced: 1`, `notPlacedUnlettered: 1` ;
+  - (T) **autorisé avant le cycle : posé** : l'autorisation est posée d'abord, puis la version est posée au premier cycle, sans compte ni phrase. Ce cas est vert contre la base, où la règle d'avant pose déjà ;
+  - (R) **deux versions sous le même dossier refusé, dans un même appel** : les deux sont comptées, jamais une seule ; la phrase est au pluriel (texte exact) ;
+  - (R) **un seul relevé de l'autorisation par niveau et par appel** : un port d'essai compté (`attachMountPort`) est consulté une fois pour les deux versions d'un même dossier dans un même appel, et de nouveau au cycle suivant (jamais gardé d'un cycle à l'autre) ;
+  - (R) **disque monté entre deux lignes d'un même appel** : l'injection passe au dossier de la seconde version après la pose de la première. La seconde est refusée : aucun verdict de place n'est gardé (il remplace le cas « niveau venu de la mémoire » : `deepFolderInPlace` est retirée) ;
+  - (R) **reprise de l'existant de `deposit`** : fichier hérité au chemin, contenu absent du magasin. La ligne reste en attente et aucun nouveau compteur n'apparaît (`notPlacedUnlettered` absent du bilan, comme pour un lien). Le refus est noté : `workspace.mounts` le rend avec `seenIn: 'synchronisation'`. Rien n'est rangé au magasin ;
+  - (T) **lien ou `elsewhere` : jamais levés**, même avec une autorisation écrite à la main dans `mountPermits` pour ce chemin, ce volume et ce numéro. Le lien (vrai lien symbolique) et la jonction imitée (chemin réel injecté qui mène ailleurs, comme le cas « jonction simulée » de D231) restent refusés. Ils sont comptés dans la phrase générique seulement (`notPlacedUnlettered` absent) ;
+  - (T) **niveaux au-dessus de la racine des documents** (racine : le dossier de l'espace ; `files` ou `files/documents` imité comme disque sans lettre) : la version est posée comme avant l'étape 2, sans consultation ni note (choix d'ORCH, réversible : alignement sur `refusalOf`, qui ne juge jamais sa racine) ;
+  - (T) **partie refusée par `isPlacePart`, sous Linux** : une ligne locale dont le chemin relatif contient « \ » (par exemple `files/documents/<id>/a\b/v1.txt`, nom ordinaire sous Linux) donne une partie refusée. La version est comptée non posée (phrase générique, `notPlacedUnlettered` absent), rien n'est créé ni lu hors de la racine, et le cycle va à son terme (les autres versions sont posées). Au dépôt, la même ligne reste en attente, sans compteur nouveau. Témoin : sur la base, la ligne n'est pas posée non plus. Le cas vérifie qu'une erreur `EINVAL` n'arrête jamais le cycle.
+- `tests/unit/d233-disque-sans-lettre-reception-phrases.test.ts` (nouveau) :
+  - (R) `describeNotPlaced` : texte exact au singulier (`notPlaced: 1, notPlacedUnlettered: 1`) et au pluriel (`2, 2`), une seule ligne, sans la phrase générique ;
+  - (R) mélange `notPlaced: 3, notPlacedUnlettered: 1` : phrase générique « 2 versions (document ou modèle) ne sont pas posées… » puis la phrase « 1 version n’est pas posée : un dossier de son chemin est un disque monté sans lettre… », dans cet ordre (choix d'ORCH, réversible : la phrase générique reste en tête), puis la phrase « non vérifiée » si `unverified` est présent ;
+  - (R) champ incohérent (`notPlacedUnlettered` plus grand que `notPlaced`) : borné à `notPlaced`, jamais un nombre négatif ;
+  - (R) aucune phrase ne contient « (s) », un mot proscrit (`motsInterdits`), « reçue », « qui peut » ni un conseil de donner une lettre au disque ; chacune des deux formes de la phrase du disque finit par `MOUNT_ADVICE` suivi de « , puis synchronisez de nouveau. » ;
+  - (R) **égalité avec `MOUNT_ADVICE`** : l'essai importe la constante de `src/backend/workspace/mount-port.ts` si les frontières des essais l'admettent (`npm run lint:boundaries`), sinon il la lit dans le source. La phrase de `files-summary.ts` contient ce texte exact ; un écart d'un seul caractère rend l'essai rouge ;
+  - (R) `summarizeFiles` : `notPlacedUnlettered` est absent quand rien n'est compté (jamais `0` écrit). Il compte les seuls chemins présents aussi dans `notPlaced` : `notPlaced = {a, b}` et `notPlacedUnlettered = {b, c}` donnent 1 ;
+  - (T) sans `notPlacedUnlettered`, les phrases et les bilans de `tests/unit/d233-reception-signal-phrases.test.ts` sont inchangés (ce fichier n'est pas modifié).
+- Témoins de non-régression du signal, sans les modifier : `tests/integration/d233-reception-signal.test.ts` (sauf le titre seul du cas (7), l. 510), `tests/unit/d233-reception-signal-phrases.test.ts`, `tests/unit-web/d233-reception-signal-bandeau.test.ts`, `tests/e2e/d233-reception-signal.spec.ts`, `tests/unit/fin-a-fichiers-phrases.test.ts`, `tests/integration/aud-7-fichiers-refuses.test.ts`, `tests/integration/fin-a-fichiers-etat.test.ts`.
+- Rejouer `tests/integration/d231-reception-place.test.ts`. Un seul cas change, par passage : « (relance 2) marche des dossiers… » (l. 845-875), dont la borne de coût l. 869-872 suppose la mémoire des chemins réels retirée ici. Ce cas passe à « relevée de nouveau à chaque ligne, jamais gardée d'un cycle à l'autre ». Sa borne devient : chaque ligne d'un même dossier coûte le même nombre de `realpath` que la première (`n` égal à trois fois `one`). Son titre et l'en-tête (18) (l. 41-44, « coût borné… ») sont mis au même sens. Aucun autre contrôle de ce fichier ne change. Les cas des relances 3 et 4 (jonction imitée comme libuv, dossier remplacé entre deux lignes) restent verts sans changement. En particulier, les deux cas « chemin réel de la racine illisible » de la relance 4 restent verts **sans passage** : l. 1284, « (relance 4) chemin réel de la racine illisible, dossier des versions remplacé entre deux lignes par un autre dossier (autre identité) : revu, la seconde version n’y est pas posée », et l. 1310, « (relance 4) chemin réel de la racine illisible, deux versions sous un dossier refusé (jonction simulée) dans un même appel : le verdict de refus gardé vaut pour la seconde ». Ils exigent qu'une jonction plus bas soit refusée quand la racine est illisible. Ils passent grâce au correctif c2 de la session 1c sur `readPlaceSync` (demande P-9 acceptée par ORCH, option (a) ; voir le constat et le point ouvert 4), jamais par une règle locale de la réception.
+- Non-régression de l'étape 1, sans les modifier : `tests/integration/d233-disque-sans-lettre.test.ts`, `tests/unit/d233-marche-place.test.ts`, `tests/unit/d233-place-regle.test.ts`, `tests/unit/d233-autorisations-poste.test.ts`.
 
 **Mutations à tuer** (chacune rend un essai rouge, journal à joindre ; 1 à 13 et 13 b par la session 1b-α, 14 par l'étape 2, 15 à 31, 20 b et 21 b par la session 1c) :
 1. `&&` changé en `||` entre les deux signes ;
@@ -586,7 +606,20 @@ Tous tournent sous Linux, par les paramètres injectables : `COPY_PLACE`, `RECEP
 12. refus qui lève une exception au lieu de rendre l'état : dans la liste du partage (`listProjectFiles` : état « injoignable », jamais une exception) et à l'ouverture de l'espace — pas `endNotices` (section 7) ;
 13. `AppSettingsStore.update` qui ne rétablit pas la valeur en mémoire après un échec du dossier ou de l'écriture (décision 12) ;
 13 b. (dernier tour, 14-d) la ligne de `chosenSourceLink` qui appelle `atItsPlace` (l. 1405) suit le verdict à deux signes (`unletteredMount` tenu pour un lien, ou noté dans la mémoire des refus) : l'essai de garde de la source choisie (témoin vert avant et après) doit la tuer, journal joint ;
-14. (étape 2) refus de réception qui arrête le cycle.
+14. (étape 2) refus de réception qui arrête le cycle : `receive` lève sur le premier `unletteredMount`. Rouge : cas « le refus ne vise que ce dossier ». La différence sûre est l'absence de la version de B (au lieu d'être posée) ; l'erreur éventuelle rendue par `sync.now` n'est pas une attente. Mutations de l'étape 2 ajoutées au moment A (journal rouge joint pour chacune ; entre parenthèses, la différence observée entre l'original et le mutant) :
+   - 14 b. `receive` s'arrête sans erreur (`return`) au premier refus de dossier : cas « le refus ne vise que ce dossier » (version de B absente au lieu de posée) ;
+   - 14 c. admission toujours vraie (l'autorisation n'est plus lue) : cas « non autorisé » (version posée au lieu d'absente ; `notPlacedUnlettered` absent au lieu de 1) ;
+   - 14 d. admission toujours fausse : cas « autorisé avant le cycle » et « autorisation, puis retrait » (version absente au lieu de posée) ;
+   - 14 e. clé de l'autorisation sans le préfixe `files/documents/` quand la racine est le « Dossier des documents » réglé : cas « autorisation, puis retrait », racine réglée (version absente au lieu de posée après l'autorisation) ;
+   - 14 f. consultation sans note (`{ note: false }`) à la réception : cas « non autorisé » et « reprise de l'existant » (`refused` vide au lieu d'un dossier vu en `synchronisation`) ;
+   - 14 g. cause perdue (`existingAt` rend `refused` sans cause) : cas « non autorisé » (`notPlacedUnlettered` absent au lieu de 1 ; phrase générique au lieu de la phrase du disque) ;
+   - 14 h. un lien ou `elsewhere` levé par une autorisation (la réception admet tout niveau dont la clé est autorisée, quelle que soit la cause) : cas « lien ou `elsewhere` : jamais levés » (version posée au lieu d'absente) ;
+   - 14 i. version comptée dans `filesNotPlacedUnlettered` sans l'être dans `filesNotPlaced` : cas « non autorisé » (`notPlaced` absent au lieu de 1) ;
+   - 14 j. la phrase générique compte `notPlaced` au lieu de `notPlaced − notPlacedUnlettered` (double compte) : essai unitaire du mélange (« 3 versions… » au lieu de « 2 versions… ») et du singulier (deux lignes au lieu d'une) ;
+   - 14 k. `summarizeFiles` rend la taille de `notPlacedUnlettered` sans l'intersection avec `notPlaced` : essai unitaire (2 au lieu de 1) ;
+   - 14 l. mémoire de l'autorisation retirée de `FolderMemo` (consultation à chaque marche) : cas « un seul relevé par niveau et par appel » (2 consultations au lieu d'une) ;
+   - 14 m. mémoire du verdict de place remise, gardée par le **seul chemin** le temps d'un appel : cas « disque monté entre deux lignes » (seconde version posée au lieu d'absente). Une mémoire « chemin et `dev:ino` » survit à ce cas, puisque le dossier imité change de volume. Ce sont les cas de la relance 4 de D231 qui la couvrent (jonction imitée comme libuv, qui garde l'identité) ;
+   - 14 n. niveaux au-dessus de la racine des documents consultés et refusés : témoin « niveaux au-dessus de la racine des documents » (version absente au lieu de posée).
 15. à 31. (session 1c, avenant D-234) : `anyAccount` retiré de `workspace.allowMount` ; `always` au lieu d'`anyAccount` ; `anyAccount` posé aussi sur `documents.setFolder` ; phrase de 14-b remise ; cas `workspace.*` retiré de `filterResult` ; cas gardé pour `workspace.mounts` seul (20) ou sans `workspace.forgetMount` (20 b) ; décision `items.get` seule à la place de la règle des fichiers (21) ; modèle toujours générique (21 b) ; trace au nom du profil du poste ; `canAllow` remis ; état inactif remis sur « Retirer l’autorisation » ; `anyAccount` retiré de `workspace.forgetMount` ; `walkPlaceSync` récursive ; admission consultée pour un lien ou `elsewhere` ; relevé non refait après une création ; `refusalOf` qui refuse un niveau `other` ; option `{ note: false }` ignorée ; explication `MOUNTS_WHO` remise. Détail et essais qui les tuent : section 6 de l'avenant.
 
 L'ancienne mutation 13 (`chosenSourceLink` qui laisse passer `unletteredMount`) est retirée (décision 9). La mutation 13 b (14-d) garde le sens inverse : la source choisie ne doit jamais suivre la règle nouvelle.
@@ -602,10 +635,14 @@ L'ancienne mutation 13 (`chosenSourceLink` qui laisse passer `unletteredMount`) 
   - `npm test -- tests/unit-web/d233-rubrique-disques.test.ts tests/unit-web/a1-menu-defaut.test.ts tests/unit/a1-menu-personne-seule.test.ts tests/unit-web/a1-glossaire.test.ts tests/unit-web/ux-icones.test.ts`, puis la commande `npm test` de α, rejouée sur la tête de β ;
   - `npm run typecheck`, puis `npm run lint:boundaries` et `npm run lint:overlaps` ;
   - `npm run test:e2e -- tests/e2e/d233-rubrique-disques.spec.ts tests/e2e/a1-menu-simple.spec.ts tests/e2e/f2-partage-dossier.spec.ts tests/e2e/documents-dossier-partage.spec.ts`.
-- **Étape 2** :
-  - `npm test -- tests/integration/d233-disque-sans-lettre-reception.test.ts tests/integration/d231-reception-place.test.ts tests/integration/d233-reception-signal.test.ts tests/unit/d233-reception-signal-phrases.test.ts tests/integration/d233-disque-sans-lettre.test.ts tests/unit/d233-place-regle.test.ts` ;
+- **Étape 2** (branche `claude/d233-disque-sans-lettre-2`, depuis le commit du moment C de l'étape 1 ; niveau à annoncer par ORCH) :
+  - essais rouges d'abord, sur la base de la session : `npm test -- tests/integration/d233-disque-sans-lettre-reception.test.ts tests/unit/d233-disque-sans-lettre-reception-phrases.test.ts`, journal rouge joint ;
+  - puis, sur la tête : `npm test -- tests/integration/d233-disque-sans-lettre-reception.test.ts tests/unit/d233-disque-sans-lettre-reception-phrases.test.ts tests/integration/d231-reception-place.test.ts tests/integration/d233-reception-signal.test.ts tests/unit/d233-reception-signal-phrases.test.ts tests/unit-web/d233-reception-signal-bandeau.test.ts tests/unit/fin-a-fichiers-phrases.test.ts tests/integration/aud-7-fichiers-refuses.test.ts tests/integration/fin-a-fichiers-etat.test.ts tests/integration/d233-disque-sans-lettre.test.ts tests/unit/d233-marche-place.test.ts tests/unit/d233-place-regle.test.ts tests/unit/d233-autorisations-poste.test.ts`, journal vert joint ;
   - `npm run typecheck`, puis `npm run lint:boundaries` et `npm run lint:overlaps` ;
-  - mutation 14, journal rouge joint ; `npm run test:e2e -- tests/e2e/d233-reception-signal.spec.ts` si `SyncPage.tsx` change.
+  - `npm run test:e2e -- tests/e2e/d233-reception-signal.spec.ts` (témoin : `SyncPage.tsx` ne change pas, mais les lignes du bandeau changent) ;
+  - mutations 14 à 14 n, journal rouge joint pour chacune ;
+  - `git diff <base> -- src/backend/util/place.ts src/backend/workspace/mount-port.ts src/backend/app/mount-permits.ts src/backend/modules/documents/ src/renderer/features/sync/SyncPage.tsx` : vide ;
+  - livraison : fonctions touchées et retirées de `contents.ts` ; nom et signature de l'aide d'admission ; forme finale de `RECEPTION_PLACE`, de `FolderRefusal` et de `FolderMemo` ; champs `filesNotPlacedUnlettered` et `notPlacedUnlettered` ; phrases finales ; nombre de `realpath` par ligne mesuré par le cas de coût de D231 (avant et après).
 - **Session 1c** (depuis `99f011aa`, partie serveur puis partie écran) : section 6 de l'avenant D-234.
 - `npm run verify` sur l'assemblage, par ORCH, au moment C (α, β et 1c ensemble ; puis l'étape 2 à son moment C).
 
@@ -803,18 +840,162 @@ Tranchés au moment A (décisions 1 à 17) : P-1, l'alignement d'`IMPORT_PLACE` 
 - `tests/unit-web/d233-rubrique-disques.test.ts`
 - Essais, mutations et commandes des deux parties : section 6 de l'avenant D-234.
 
-## Étape 2 — fichiers prévus, attribués par ORCH à son moment A (non attribués avant) ; branche `claude/d233-disque-sans-lettre-2`
+### Étape 2 (réception) — branche `claude/d233-disque-sans-lettre-2`, attribuée au moment A de l'étape 2 (2026-11-16)
 
-Numéros relus sur `605b8de2` ; la session les relit sur sa base, après `D233-RECEPTION-SIGNAL`.
+**Base et lancement** (choix d'ORCH, réversibles) : `integ-g48`, au commit du moment C de l'étape 1 (1b-α, 1b-β et 1c intégrées ensemble), après la déclaration des signatures figées (avenant, section 5 bis, demande 1) ; en parallèle de l'étape b de `D234-CHANGEMENT-DOSSIER`, sans fichier commun ; arbre isolé ; niveau à annoncer par ORCH ; statut visé : UC-42 et UC-26, pour cette règle, « intégré (Linux) », jamais « vérifié ». Constat, règle de comptage, résultat attendu, fichiers non touchés, limites et points ouverts : section « Étape 2 (réception) : moment A du 2026-11-16 », ci-dessous.
 
-- `src/backend/modules/sync/contents.ts` : seulement `RECEPTION_PLACE` (l. 280, relevé du volume), `FolderRefusal` et `folderRefusal` (l. 283-286, cause), `folderAtItsPlace` (l. 297-307), `FolderMemo` (l. 313-318, verdict gardé), `deepFolderInPlace` (l. 324-343) et `foldersInPlace` (l. 366-401) pour le relevé et le verdict de place (étape 2, confirmé à son moment A), `existingAt` (l. 1216-1229, seulement la cause rendue), `placeLocated` (l. 1185-1206, seulement la ligne qui lève le refus de place) et, dans `receive` (l. 1249-1296), le seul ajout de la cause au signal (l. 1273-1274).
-- `src/core/contracts/api/sync.ts` : seulement un champ facultatif de `SyncFilesSummary`.
-- `src/core/sync/files-summary.ts` : seulement une phrase de `describeNotPlaced`.
-- `src/backend/modules/sync/service.ts` : seulement l'entrée de `summarizeFiles`, si le signal l'exige.
-- `src/renderer/features/sync/SyncPage.tsx` : seulement si la carte « Fichiers » ne rend pas déjà la liste des phrases (une ligne, passage annoncé).
-- `src/backend/util/place.ts` : appelé, non modifié, sauf annonce à son moment A.
-- `tests/integration/d233-disque-sans-lettre-reception.test.ts`
-- Essais : section « Étape 2 » ; commande : « Commandes à exécuter et à rendre », étape 2.
+Fichiers attribués, seulement pour les fonctions nommées :
+
+- `src/backend/modules/sync/contents.ts` : seulement les éléments suivants :
+  - `RECEPTION_PLACE` (relevés injectables) ;
+  - `FolderRefusal` et `folderRefusal` (cause) ;
+  - `FolderMemo` et `newFolderMemo` (mémoire de l'admission) ;
+  - `foldersInPlace` (tri des parties par `isPlacePart`, appel de `walkPlaceSync`, erreur `EINVAL` traduite en refus de cause `outside`) ;
+  - une aide d'admission privée nouvelle ;
+  - le retrait de `folderAtItsPlace`, de `deepFolderInPlace`, de `placePlatform` et de `realOf` ;
+  - `existingAt` (la cause rendue seulement) ;
+  - `placeLocated` (la seule ligne qui appelle `foldersInPlace`, si sa forme change) ;
+  - `countFailedPlacement` (la seule ligne qui compte « non posée » : ajout de la cause) ;
+  - dans `ManagedFiles.receive`, le seul compte de la cause (branche `refused`) ;
+  - dans `deposit` et `receive`, la ligne de la mémoire, si sa forme change ;
+  - un champ facultatif de `ContentCycle` ;
+  - les importations ;
+  - le texte seul des commentaires devenus inexacts dans ces fonctions (mémoire des verdicts, « remplacé par un lien ou sorti de sa place »).
+- `src/core/contracts/api/sync.ts` : seulement le champ facultatif `notPlacedUnlettered` de `SyncFilesSummary` et son commentaire (la ligne du journal des contrats est écrite par ORCH).
+- `src/core/sync/files-summary.ts` : seulement une entrée et une sortie de `summarizeFiles`, et dans `describeNotPlaced` la phrase du disque et le compte de la phrase générique.
+- `src/backend/modules/sync/service.ts` : seulement l'entrée ajoutée à l'appel de `summarizeFiles` dans `syncNowCycle`.
+- `tests/integration/d231-reception-place.test.ts` : seulement le cas « (relance 2) marche des dossiers… » (l. 845-875 : titre, commentaire et borne) et le texte de l'en-tête (18) (l. 41-44). Fichier d'ORCH, tranche close : passage étroit.
+- `tests/integration/d233-reception-signal.test.ts` : seulement le titre du cas (7) (l. 510, « verdict gardé le temps de l’appel »), aucun contrôle changé. Fichier de `D233-RECEPTION-SIGNAL` : passage étroit annoncé.
+- `tests/integration/d233-disque-sans-lettre-reception.test.ts` (nouveau).
+- `tests/unit/d233-disque-sans-lettre-reception-phrases.test.ts` (nouveau).
+- Essais : section « Essais », « Étape 2 » ; commandes : « Commandes à exécuter et à rendre », « Étape 2 ».
+
+## Étape 2 (réception) : moment A du 2026-11-16 (constat, règle de comptage, résultat attendu, limites, points ouverts)
+
+### Constat (résultat vérifié par lecture de `integ-g48` `8d3602eb` ; non éprouvé sous Windows)
+
+L'étape 1 et la session 1c ne touchent ni `sync/**`, ni `core/sync/**`, ni `api/sync.ts`. Commandes : `git diff --name-only ee7c81c4 e75a6c22`, et la même chose pour `ed244c13` et `79ea4b9c` depuis `8d3602eb`. Les numéros ci-dessous valent donc sur la base de la session, sauf intégration d'une autre tranche entre-temps : la session les relit.
+
+`src/backend/modules/sync/contents.ts` à `8d3602eb` :
+
+- importations : `realpathSync` (l. 16) ; `samePlace` (l. 29), seule importation de `util/place.ts` ;
+- `ContentCycle` (l. 66-144) : `filesNotPlaced?` (l. 119-128, chemins absolus) et `filesUnverified?` (l. 129-135), ajoutés par le signal ;
+- `RECEPTION_PLACE` (l. 290-296) : `{ realpath?, platform? }` seulement, sans `stat` ni `lstat` ;
+- `FolderRefusal` (l. 298-299, classe locale sans cause), `NotVerifiable` (l. 300-301, ajoutée par le signal), `folderRefusal` (l. 302-304) ;
+- `placePlatform` (l. 306-307) et `realOf` (l. 308) ;
+- `folderAtItsPlace` (l. 310-325) : compare les chemins réels du parent et du dossier, et rend « à sa place » si un chemin réel ne se relève pas (l. 321-323) ;
+- `FolderMemo` et `newFolderMemo` (l. 327-336) : `places` (verdicts) et `roots` (chemins réels des racines) ;
+- `deepFolderInPlace` (l. 338-361) ;
+- `foldersInPlace` (l. 363-419) : **seconde marche**, avec son propre `lstat` (l. 392 et 402), sa propre création (`mkdirSync`, l. 397-401, `EEXIST` toléré) et le verdict gardé par `memo` (l. 406-415) ;
+- `Existing` (l. 421-422) ;
+- `deposit` : mémoire l. 1019, `existingAt` l. 1041, `refused` sans compteur l. 1042 ;
+- `placeLocated` (l. 1192-1224) : `foldersInPlace(…, true, folders)` (l. 1204), `NotVerifiable` levée (l. 1211, ajoutée par le signal) ;
+- `existingAt` (l. 1226-1247) : `refused` pour une `FolderRefusal`, `absent` pour toute autre erreur (l. 1235-1239) ;
+- `rootOf` (l. 1249-1260) : le « Dossier des documents » réglé s'il contient le chemin, sinon le dossier de l'espace ;
+- `classifyPresent` (l. 1262-1273, ajoutée par le signal) : jamais appelée pour `absent` ni pour `refused` ;
+- `countFailedPlacement` (l. 1275-1298, ajoutée par le signal) : `NotVerifiable` donne « non vérifiée » (l. 1284-1287). Sinon, second relevé `existingAt` (l. 1289) : `classifyPresent` si le fichier est présent, et « non posée » (l. 1297) si le résultat est absent ou refusé, ou si ce relevé lève ;
+- `ManagedFiles.receive` (l. 1300-1353) : mémoire l. 1307 ; `existingAt` l. 1329 ; `refused` compté « non posée » l. 1330-1333 ; `placeLocated` l. 1344 ; `countFailedPlacement` l. 1349. `ContentFlows.receive` (l. 559) porte les contenus partagés : il n'est pas concerné.
+
+Autres fichiers à `8d3602eb` :
+
+- `src/core/sync/files-summary.ts` : `summarizeFiles` (l. 6-30 ; `notPlaced`, `unverified` l. 27-28) ; `describeNotPlaced` (l. 32-54, phrase générique l. 40-46).
+- `src/core/contracts/api/sync.ts` : `SyncFilesSummary` (l. 42-69 ; `notPlaced?` l. 56-63, `unverified?` l. 64-68).
+- `src/backend/modules/sync/service.ts` : morceau « versions non posées » des `parts` (l. 3258-3261, total, « détail dans Fichiers »), entrée de `summarizeFiles` (l. 3275-3278).
+- `src/renderer/features/sync/SyncPage.tsx` : `NotPlacedNotice` rend toutes les lignes de `describeNotPlaced` (l. 277 et 412-424), la première en gras. **Aucun changement nécessaire.**
+
+`walkPlaceSync` (`e75a6c22`, `src/backend/util/place.ts` l. 233 et suivantes, partie serveur de 1c avec les correctifs des revues ; `db0f5faa` en était la première forme) :
+
+- elle relève par `readPlaceSync` : `stat` de la racine, chemin réel de la racine, puis, pour chaque niveau, `lstat` et chemin réel ;
+- elle rend le premier verdict `link`, `other`, `elsewhere` ou `unletteredMount` non admis ;
+- elle ne consulte `admits` que pour `unletteredMount` ;
+- avec `create`, elle crée un niveau à la fois, puis relève tout de nouveau ;
+- elle ne garde **aucune mémoire** d'un appel à l'autre ;
+- depuis `e75a6c22`, elle vérifie d'abord ses parties : chaque partie doit passer `isPlacePart` (exportée : jamais vide, `.`, `..`, ni avec « / », « \ » ou le caractère nul) et le chemin doit rester sous la racine. Sinon elle lève une erreur de code `EINVAL`, avant tout relevé et toute création ;
+- **écart bloquant relevé par la relecture** : à `e75a6c22`, quand le chemin réel de la racine ne se relève pas, `readPlaceSync` n'a aucun chemin attendu (`expected` vaut `null`) et rend `here` pour une jonction plus bas. `folderAtItsPlace` la refuse aujourd'hui, car il compare au chemin réel du parent, et les deux cas « chemin réel de la racine illisible » de la relance 4 de `d231-reception-place.test.ts` (l. 1284 et l. 1310) l'exigent. **Option (a) retenue par ORCH** : la demande P-9 est acceptée et confiée à la session 1c (correctif c2, sur `claude/d233-1c-serveur`, au-dessus de `e75a6c22` ; commit `ff5f9b09`). Dans `readPlaceSync`, quand la racine est illisible, le chemin attendu d'un niveau est le chemin réel du niveau précédent suivi du nom, s'il a été lu, et sinon il n'y a aucune attente. Quand la racine est lisible, rien ne change. L'étape 2 appelle la marche corrigée, sans modifier `place.ts`.
+
+`refusalOf` (`documents/service.ts`, `e75a6c22`) en est l'exemple d'appel :
+
+- sa racine est `files/documents` de l'espace, ou le dossier réglé, jamais jugée ;
+- sa clé est `files/documents/` suivi de `level.rel` ;
+- l'endroit est `documents` et l'autorisation est consultée avec note ;
+- elle traduit `other` par « aucun refus de place ».
+
+`MountSeenIn` prévoit déjà `synchronisation` (`mount-port.ts`, `e75a6c22`). `wellFormedMountPath` (`mount-permits.ts` l. 37-41) n'accepte pour les documents qu'un chemin sous `files/documents/`.
+
+### Règle de comptage (tranchée par lecture du code ; remplace l'hypothèse de l'avenant, section 7)
+
+**Les versions refusées pour un disque monté sans lettre sont un sous-ensemble de `notPlaced`.** Preuve par lecture de `8d3602eb` :
+
+- toute `FolderRefusal` de la réception devient `refused` dans `existingAt` (l. 1238) ;
+- `refused` n'est compté qu'à deux lignes, toutes deux « non posée » : `receive` l. 1330-1333 et `countFailedPlacement` l. 1297 (second relevé). `classifyPresent` n'est jamais appelée pour `refused` (l. 1290-1291 ; dans `receive`, la branche l. 1330-1333 passe à la ligne suivante avant l. 1334-1340) ;
+- `filesNotPlaced` est un ensemble de chemins absolus : une version n'y est comptée qu'une fois par cycle ;
+- `deposit` ne compte rien pour `refused` (l. 1042).
+
+D'où la règle, à construire :
+
+- **Cycle.** `filesNotPlacedUnlettered?: Set<string>` (chemins absolus) est rempli **aux deux mêmes lignes** que `filesNotPlaced`, et seulement quand la cause du refus rendu par `existingAt` est `unletteredMount`. Pour `countFailedPlacement`, c'est la cause du second relevé, celui qui décide du compte. L'inclusion est donc vraie par construction, comme `spaceDenied` dans `filesDenied`.
+- **Bilan.** `SyncFilesSummary.notPlaced` garde son sens : le total, inchangé pour un lecteur d'avant l'étape 2, ainsi que le morceau des `parts` de `syncNowCycle`. Le champ additif `notPlacedUnlettered?: number` compte les chemins de `filesNotPlacedUnlettered` **présents aussi** dans `filesNotPlaced`. Il est absent quand il vaut 0 et n'est jamais plus grand que `notPlaced`.
+- **Phrases.** La phrase générique compte `notPlaced − notPlacedUnlettered` et n'est écrite que si ce nombre est positif. La phrase du disque compte `notPlacedUnlettered`. Il n'y a jamais de double compte, ni de second champ concurrent de `notPlaced`. Choix d'ORCH, réversible : le bilan garde le total, au lieu de deux champs disjoints comme `denied` et `deniedTemplates`, pour ne changer ni le sens de `notPlaced` ni les bilans déjà écrits.
+
+### Résultat attendu (choix d'ORCH, réversibles, sauf mention)
+
+1. **`foldersInPlace` passe sur `walkPlaceSync`, création comprise (CH-12 : plus de seconde marche).**
+   - Il garde le contrôle « chemin hors de la racine » (l. 386-387 : refus de cause `outside`). `foldersInPlace` trie ses parties par `isPlacePart` (exportée par `src/backend/util/place.ts` depuis `e75a6c22`) ; une partie refusée, ou une erreur `EINVAL`, devient `FolderRefusal` de cause `outside` ; à la réception, la version est comptée non posée (phrase générique), jamais un arrêt du cycle ; au dépôt, la ligne reste en attente.
+   - Il appelle `walkPlaceSync(root, rel.split(sep), { reads, create, admits })` :
+     - `reads` : relevés de `RECEPTION_PLACE`, par `placeReads`, sur le modèle de `copyReads` de `documents/service.ts` ;
+     - `create` : `true` pour la pose, `false` pour le relevé ;
+     - `admits` : l'aide d'admission (point 3).
+   - Tout verdict rendu est un refus (`FolderRefusal` avec sa cause), `other` compris : ce poste ne pose jamais une version sous autre chose qu'un dossier, comme aujourd'hui (l. 405). C'est cet appelant qui décide, conformément au contrat de `walkPlaceSync`.
+   - `folderAtItsPlace`, `deepFolderInPlace`, `placePlatform`, `realOf` et l'importation de `samePlace` sont retirées.
+   - Effet voulu : chaque niveau est rejugé à chaque marche (relances 3 et 4 de D231 couvertes sans mémoire).
+   - Coût : un `realpath` de la racine et un par niveau, pour chaque ligne (limite, point ouvert 1).
+2. **`RECEPTION_PLACE`** : `{ realpath?, platform?, stat?, lstat? }`, mêmes champs que `COPY_PLACE`. Les essais existants, qui ne règlent que `realpath` et `platform`, restent valides.
+3. **Admission** : une aide privée nouvelle du module, nom libre, par exemple `admitsMount(memo, root, level)`.
+   - **Clé.**
+     - Si la racine est le « Dossier des documents » réglé (`documentsFolderOf`) : `files/documents/` suivi de `level.rel`.
+     - Si la racine est le dossier de l'espace et que `level.rel` commence par `files/documents/` : `level.rel`.
+     - Sinon, c'est-à-dire pour les niveaux `files` et `files/documents` au-dessus de la racine des documents : **admis sans consultation ni note**, comme avant l'étape 2 et comme `refusalOf`, qui ne les juge pas. Un lien ou `elsewhere` y reste refusé, car `walkPlaceSync` ne consulte jamais l'admission pour eux.
+     - La même clé que les documents : le même dossier a la même clé pour les documents et pour la réception (section 2).
+   - **Consultation.** `mountPermitted(db, { place: 'documents', path, dev: level.dev, ino: level.ino }, 'synchronisation', mountLabelOf(db, 'documents', path))`, **avec note** : un refus non autorisé est noté pour la rubrique « Disques montés dans un dossier ». La consultation sans note (`{ note: false }`) n'est pas employée ici.
+   - **Mémoire.** `FolderMemo` devient `{ admitted: Map<string, boolean> }`, clé « chemin dans l'espace, `dev:ino` », le temps d'un appel de `receive` ou de `deposit`, jamais d'un cycle à l'autre. Une seule consultation et une seule note par niveau et par appel, même quand `walkPlaceSync` consulte de nouveau après une création. Aucun verdict de place n'y est gardé.
+4. **Disque sans lettre autorisé sur ce poste : version posée** (vérification habituelle de la pose : empreinte, lecture seule). **Non autorisé** : la version n'est pas posée. Elle est comptée « non posée » et « disque sans lettre », et le refus est noté pour la rubrique. **Jamais de refus de l'opération reçue** : la ligne est appliquée, les autres versions du cycle sont posées, le cycle va à son terme (décision du propriétaire, point 13, option (a) : « un signal à l’écran, sans jamais refuser l’opération reçue »). Reprise de l'existant de `deposit` : la ligne reste en attente, le refus est noté, aucun compteur nouveau.
+5. **`FolderRefusal`** porte `cause: 'link' | 'elsewhere' | 'unletteredMount' | 'other' | 'outside'`. `existingAt` rend `{ at, stat, cause? }` : la cause seulement, rien d'autre.
+6. **Signal** :
+   - un ensemble `filesNotPlacedUnlettered?` dans `ContentCycle`, avec son commentaire « parmi `filesNotPlaced` » ;
+   - `notPlacedUnlettered?` dans `SyncFilesSummary`, avec son commentaire et la ligne du journal `docs/CONTRACTS.md` par ORCH au moment C ;
+   - `summarizeFiles` : une entrée et une sortie de plus (règle de comptage) ;
+   - `syncNowCycle` : une seule entrée ajoutée à l'appel de `summarizeFiles` (l. 3276). Le morceau des `parts` (l. 3258-3261) reste le total, inchangé ;
+   - `describeNotPlaced` : la phrase de la section 7 de l'avenant (choix A7), accordée par `plural()`, et la phrase générique réduite aux autres versions.
+     - Singulier : « 1 version n’est pas posée : un dossier de son chemin est un disque monté sans lettre de lecteur, que Project OS ne peut pas vérifier. La modification est gardée. Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier), puis synchronisez de nouveau. »
+     - Pluriel : « 2 versions ne sont pas posées : un dossier de leur chemin est un disque monté sans lettre de lecteur, que Project OS ne peut pas vérifier. Les modifications sont gardées. Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier), puis synchronisez de nouveau. »
+     - La fin reprend le texte de `MOUNT_ADVICE` (`mount-port.ts`), recopié dans `core/sync/files-summary.ts`. Le noyau (`src/core/`) ne peut pas importer `src/backend/`. Un essai unitaire vérifie l'égalité : il importe `MOUNT_ADVICE` si les frontières des essais l'admettent, sinon il lit le source de `mount-port.ts`, comme le faisait l'essai unit-web de 1b-β (choix d'ORCH, réversible : un seul texte de référence, et une copie gardée par un essai).
+     - Aucune phrase « qui peut autoriser » (D-234).
+7. **`SyncPage.tsx`** : non touché. La carte « Fichiers » rend déjà toutes les lignes (`NotPlacedNotice`).
+8. **`place.ts`, `mount-port.ts`, `mount-permits.ts`, `documents/**`** : appelés, jamais modifiés.
+
+### Non touchés par l'étape 2
+
+- `src/backend/util/place.ts`, `src/backend/workspace/mount-port.ts`, `src/backend/app/mount-permits.ts`, `src/backend/modules/documents/**` ;
+- `src/renderer/features/sync/SyncPage.tsx` ;
+- dans `contents.ts` : `classifyPresent`, `NotVerifiable`, `openPlaced`, `presentHasContent`, `rootOf` et le reste de `deposit`, de `receive` et de `placeLocated`.
+
+### Limites (à écrire dans le code et dans `docs/DECISIONS.md` à l'intégration)
+
+- Le disque monté sans lettre n'est imité à la réception que par injection sous Linux. Le comportement réel de libuv n'y est pas éprouvé (hypothèse de la fiche, « Constat »).
+- **Coût** : sans mémoire des chemins réels, chaque ligne à `locate` coûte un `realpath` de la racine et un par niveau, à chaque cycle. Sur un « Dossier des documents » partagé en réseau, le cycle peut ralentir. Ce coût n'est pas mesuré.
+- Les niveaux `files` et `files/documents` sous le dossier de l'espace ne sont jamais jugés comme disque sans lettre, ni par les documents ni par la réception. Un lien ou `elsewhere` y reste refusé à la réception.
+- La reprise de l'existant de `deposit` ne dit rien à l'écran de la synchronisation. Le dossier apparaît dans la rubrique, avec l'endroit « synchronisation ».
+- La fin de la phrase recopie `MOUNT_ADVICE`. Un essai garde l'égalité des deux textes, pas une importation commune.
+- La mémoire des refus se perd au redémarrage (limite de l'étape 1).
+
+### Points ouverts
+
+1. **ORCH, coût** : mesurer à la troisième recette Windows, sur un dossier partagé, le temps d'un cycle à plusieurs centaines de versions. S'il est trop long, une tranche ultérieure ajoute une mémoire **dans `walkPlaceSync`** (`place.ts`, une seule définition), jamais une marche locale. Le passage sur le cas de coût de D231 est accepté ici (choix d'ORCH, réversible).
+2. **ORCH, niveaux au-dessus de la racine des documents** : `files` et `files/documents` admis sans consultation (point 3 du résultat attendu). L'autre choix est de les refuser sans levée possible : la réception serait alors plus stricte que les documents, sans moyen de lever le refus.
+3. **ORCH, Windows réel** : aucun cas de réception sur disque virtuel n'est prévu (`tests/unit/d233-disque-sans-lettre-windows.test.ts` et `avecDisqueVirtuel` sont à l'étape 1, session 1c). Proposition : ajouter ce cas à la troisième recette, par une attribution à part.
+4. **ORCH, signatures et correctif c2** : l'étape 2 dépend de `walkPlaceSync(root: string, parts: readonly string[], options: PlaceWalkOptions = {}): PlaceWalkVerdict | null`, de `isPlacePart(part: string): boolean` et de `mountPermitted(db, key, seenIn, label, options)`, tels qu'à `e75a6c22`, puis du commit `ff5f9b09`, le correctif de `readPlaceSync` pour une racine illisible, demandé par ORCH à la session 1c. Le lancement de l'étape 2 attend l'intégration de `ff5f9b09` dans l'étape 1. Si la relecture ou la partie écran les change avant leur déclaration de signatures figées, ce moment A est relu.
+5. **ORCH, P-8** : `git fetch --all --prune` au versement, puis le même balayage des branches.
+6. **ORCH** : revue indépendante du moment A (P-2), puis versement des blocs du registre et des annonces P-6.
 
 ## Journal
 
@@ -850,3 +1031,15 @@ Numéros relus sur `605b8de2` ; la session les relit sur sa base, après `D233-R
 2026-11-16 — **Annonce d’ORCH (P-6) : D234-IMPORT-DOCUMENT-SANS-LIEN** (D-234 ; point 16, option (a) ; point 17 (d)) partage `src/backend/modules/documents/service.ts` avec l’étape 1 de cette tranche, fonctions disjointes (revue du moment A sur `99f011aa` et sur l’arbre de révision de 1b-α ; 1c touche `folderLinkRefusal`, `templateLinkRefusal` et `refusalOf`). Elle écrit `withChosenSource`, `chosenRootPlace`, `copyFdToNewFile`, `stageChosenSource`, `stageChosenImport`, `withChosenSourceCopy` et passe sur `copyToNewFile`, `readChosenSource`, `isUnderWorkspaceRoots`, `storeTemplateFile` (chemin contrôlé), `inPrivateDirectory` et `importedContent`. Elle **appelle sans les modifier** la méthode `chosenSourceLink` et `atItsPlace`, et compte sur la décision 9 de cette fiche (la source choisie reste hors de la règle à deux signes ; point 17 (d)). L’essai H de `tests/integration/d234-import-document-sans-lien.test.ts` le garde ; sa variante à deux signes H2 est ajoutée par ORCH au moment C de la seconde des deux intégrations. Départ en parallèle de l’étape 1, ordre d’intégration libre ; la seconde intégrée fusionne `integ-g48` avant son moment C. Elle ne touche ni `src/backend/util/place.ts`, ni `mount-port.ts`, ni `mount-permits.ts`, ni l’écran.
 
 2026-11-16 — **Annonce d’ORCH (P-6) et demandes (P-9) de D234-CHANGEMENT-DOSSIER** (D-234 ; point 12, option (a)). L’étape b de cette tranche, après l’intégration de l’étape 1 (1b-α, 1b-β et 1c) et de `D234-IMPORT-DOCUMENT-SANS-LIEN`, **appelle sans les modifier** `walkPlaceSync`, `readPlaceSync`, `placeReads`, `PlaceReads` et `PlaceLevel` (`src/backend/util/place.ts`), `mountPermitted` (avec `{ note: false }`), `mountLabelOf` et `MOUNT_ADVICE` (`src/backend/workspace/mount-port.ts` ; jamais `MOUNT_WHO`), et, par une méthode publique nouvelle `folderChangeGuard` ajoutée à côté de `mountCandidate` dans `src/backend/modules/documents/service.ts`, la marche privée `refusalOf`. Demandes, acceptées par l’avenant D-234 de cette fiche (section 5 bis, choix A12 ; décision O-1 d’ORCH) : (1) signatures figées au commit relu de 1c ; (2) `walkPlaceSync` écrite par 1c dans `place.ts`, `refusalOf` réécrite sur elle sans changer son comportement ; `walkPlaceSync` rend pour le premier niveau qui n’est pas un dossier ordinaire un verdict typé (`link`, `elsewhere`, `unletteredMount`, `other`) et laisse l’appelant décider : `refusalOf` traduit `other` par `null` comme aujourd’hui, `changeFolder` par un refus ; aucun autre appelant ne réinterprète un niveau ; (3) la consultation sans note ; (4) l’aide de disque virtuel dans `tests/helpers/d233-disque-virtuel.ts`. `D234-CHANGEMENT-DOSSIER` ne modifie jamais `place.ts`.
+- 2026-11-16 — **Moment A de l'étape 2 (ORCH), relecture sur `integ-g48` `8d3602eb`** (lecture seule ; `walkPlaceSync` et `isPlacePart` lues dans `e75a6c22`, partie serveur de 1c ; correctif c2 de `readPlaceSync` demandé, commit `ff5f9b09`) :
+  - constat relu : la seconde marche de `foldersInPlace`, ses deux comparaisons (`folderAtItsPlace`, `deepFolderInPlace`) et sa mémoire (`FolderMemo`) ; les ajouts du signal (`NotVerifiable`, `classifyPresent`, `countFailedPlacement`) ; `SyncPage.tsx` rend déjà toutes les phrases ;
+  - choix d'ORCH, réversibles : `foldersInPlace` sur `walkPlaceSync`, création comprise ; les deux comparaisons et la mémoire des verdicts sont retirées ; `FolderMemo` ne garde plus que l'admission ; les niveaux au-dessus de la racine des documents sont admis sans consultation ; la consultation se fait avec note (endroit `synchronisation`) ; le bilan garde le total de `notPlaced` et reçoit `notPlacedUnlettered` (sous-ensemble) ; la phrase générique vient en tête ; la fin de la phrase est recopiée de `MOUNT_ADVICE` et gardée par un essai ; le cas de coût de D231 et le titre du cas (7) du signal changent par passage ;
+  - règle de comptage tranchée par lecture : sous-ensemble de `notPlaced` (deux lignes de compte seulement ; `classifyPresent` jamais appelée pour `refused` ; ensemble de chemins) ;
+  - branches non intégrées (P-8 ; refs locales et `refs/remotes`, sans `git fetch`) : base commune de chaque ref avec `integ-g48`, puis `git diff --name-only <base> <ref>` sur les fichiers de l'étape 2 et du signal. 539 refs lues, dont 133 non intégrées ; 103 touchent l'un de ces fichiers, toutes de l'ancienne lignée (base `a168adf8`). `origin/claude/recette-windows` n'a aucune base commune : c'est une branche orpheline de rapports de recette, sans `src/`. Aucune autre ref ne touche ces fichiers. En particulier, `claude/d233-1c-serveur` (`e75a6c22`), `claude/d233-disque-sans-lettre` (`99f011aa`), `claude/d234-changement-dossier` (`ed244c13`), `claude/d234-import-document-sans-lien` (`79ea4b9c`) et `origin/claude/chantier-sd-documents` (seul `sync/recovery-fields.ts` sous `sync/`) n'en touchent aucun ;
+  - contrôle automatique simulé, qui n'est pas le contrôle au versement. Il est lancé sur une copie des fichiers suivis de `8d3602eb`, où sont insérés cette fiche, les blocs du registre et les quatre annonces P-6, avec `node scripts/controle/check-overlaps.mjs --statique --racine <copie>`. Résultat : code 0, « **Verdict : aucun chevauchement trouvé** », 0 bloquant nouveau, 0 bloquant connu, 123 « à examiner » et 90 informations (copie sans ces textes : 122 et 73) ;
+  - même copie, avec `--chantier D233-DISQUE-SANS-LETTRE` : code 0, « aucun chevauchement trouvé », 0 bloquant ;
+    - 15 « à examiner » : les 14 d'avant, plus un `ATTRIBUTION_DOUBLE` sur `tests/integration/d233-reception-signal.test.ts`, attribué à `D233-RECEPTION-SIGNAL` ; c'est le passage sur le titre du cas (7), annoncé ;
+    - 28 informations : les 11 d'avant, plus 17 attributions conditionnelles partagées sur les fichiers de la synchronisation, dont 12 avec K et SD (CH-113, zone de K tenue par SD) et 5 avec `D233-RECEPTION-SIGNAL` (`contents.ts`, `service.ts`, `api/sync.ts`, `files-summary.ts`, essai D231) ;
+  - relecture indépendante : verdict « à corriger » (un bloquant : racine au chemin réel illisible ; trois importants : `EINVAL`, comptage, essai des phrases ; mineurs), corrigé en r2 ; bloquant levé par l'option (a), correctif c2 de la session 1c ;
+  - `docs/STATUS.md` inchangé ;
+  - à faire par ORCH au versement : `git fetch --all --prune` et le même balayage ; contrôle complet (`--chantier D233-DISQUE-SANS-LETTRE`) et `--statique` ; revue indépendante ; annonces P-6 (SD, CF, `D233-RECEPTION-SIGNAL`, COORD) ; lignes du registre.

@@ -31,7 +31,9 @@ import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 import { storeStationFolder } from '../workspace/station-folder';
-import type { NameStatus } from '../../core/contracts/api/core';
+import type { NameStatus, StationMounts } from '../../core/contracts/api/core';
+import { attachMountPort, type MountPlace } from '../workspace/mount-port';
+import { MountPermits } from './mount-permits';
 import { NAME_MAX, NAME_PHRASES, appendNameHistory, confirmLock, decideNameChange, nameStatusOf } from '../../core/domain/session-name';
 
 export interface BackendAppOptions {
@@ -97,6 +99,8 @@ export function sanitizeFileName(name: string): string {
 
 export class BackendApp {
   readonly settings: AppSettingsStore;
+  /** Disques montés sans lettre autorisés sur ce poste et mémoire des refus récents (D233-DISQUE-SANS-LETTRE). */
+  private readonly mountPermits: MountPermits;
   /**
    * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `checkAccess`, `registerHandlers`,
    * et le module `sync` n'atteint `replay` que par le port de capture ci-dessous. `private` TypeScript (pas `#`) : l'essai
@@ -150,6 +154,7 @@ export class BackendApp {
     this.opts = opts;
     this.vault = vault ?? null;
     this.settings = new AppSettingsStore(opts.settingsDir);
+    this.mountPermits = new MountPermits(this.settings, () => ((opts.clock ? opts.clock() : new Date()).toISOString()));
     this.modules = opts.modules ?? BACKEND_MODULES;
     // Coffre complet gardé dans cette seule fermeture : aucun champ ni aucune API ne l'expose ; chaque module reçoit son
     // propre contexte avec une vue limitée à ses clés `<id>/…` (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
@@ -374,6 +379,23 @@ export class BackendApp {
     }
   }
 
+  /* ------------------------------------------------------------ Disques montés sans lettre (D233) */
+
+  /** Refusés récemment (mémoire de session) et autorisés sur ce poste, pour l'espace ouvert. */
+  mounts(): StationMounts {
+    return this.mountPermits.view(this.requireSession().info.id);
+  }
+
+  /** Autorise sur ce poste un dossier refusé de l'espace ouvert (voir `MountPermits.allow`). */
+  async allowMount(input: { place: MountPlace; path: string; acknowledged?: boolean | undefined }): Promise<void> {
+    await this.mountPermits.allow(this.requireSession(), input);
+  }
+
+  /** Retire l'autorisation d'un dossier de l'espace ouvert. */
+  forgetMount(input: { place: MountPlace; path: string }): void {
+    this.mountPermits.forget(this.requireSession(), input);
+  }
+
   /* ------------------------------------------------------------ Espaces */
 
   get currentSession(): WorkspaceSession | null {
@@ -439,6 +461,8 @@ export class BackendApp {
       /* refus déjà rendu par chaque opération du magasin, avec son message */
     }
     this.contentStores.set(session, store);
+    // Autorisations du poste pour les disques montés sans lettre (D233) : le port lit les réglages à chaque appel ; création et ouverture passent par ici.
+    attachMountPort(session.db, this.mountPermits.portFor(session.info.id));
     this.session = session;
     session.captureHook = this.captureHook;
     session.writeAuthorizer = this.writeAuthorizer;
@@ -465,6 +489,7 @@ export class BackendApp {
     this.unsubscribeSession = null;
     const session = this.session;
     if (session) this.contentStores.delete(session);
+    if (session) attachMountPort(session.db, null);
     // Une fermeture qui échoue (base ou verrou) ne laisse pas une session fermée mais encore attachée.
     this.session = null;
     session?.close();
