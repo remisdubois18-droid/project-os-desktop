@@ -409,6 +409,40 @@ describe('documents : le dossier d’un document', () => {
     expect((await mountsOf()).refused).toEqual([]);
   });
 
+  it('racine des documents au chemin réel illisible : un dossier plus bas qui mène ailleurs est refusé (jamais levable) ; le dossier du document, premier niveau, ne l’est pas', async () => {
+    const doc = await importDocx('Compte rendu sous racine illisible');
+    const docDir = dirname(doc.workingPath!);
+    const versions = join(docDir, 'versions');
+    const elsewhere = join(env.root, 'ailleurs');
+    /** La racine choisie ne se relève pas ; `moved` (et ce qu'il contient) a un chemin réel ailleurs. */
+    const play = (moved: string | null) => {
+      COPY_PLACE.realpath = (p) => {
+        if (p === shared) throw new Error('EINVAL : chemin réel illisible');
+        return moved !== null && under(moved)(p) ? join(elsewhere, p.slice(moved.length)) : REAL_PLACE.realpath(p);
+      };
+    };
+    // Rien ne mène ailleurs : aucun refus sous une racine illisible (comme avant).
+    play(null);
+    await expect(app.call('documents.syncExternal', { documentId: doc.item.id })).resolves.toBeDefined();
+    // Le dossier du document (premier niveau sous la racine) mène ailleurs : sans attente, jamais refusé pour cette cause (comme avant).
+    play(docDir);
+    await expect(app.call('documents.syncExternal', { documentId: doc.item.id })).resolves.toBeDefined();
+    // Le dossier « versions » (second niveau) mène ailleurs : refus dur, celui d'un dossier remplacé par un lien ; rien à autoriser.
+    play(versions);
+    const e = await rejection(app.call('documents.syncExternal', { documentId: doc.item.id }));
+    expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('a été remplacé par un lien') });
+    expect(e.message).not.toContain('disque monté sans lettre');
+    expect(e.details).not.toHaveProperty('mount');
+    expect((await mountsOf()).refused).toEqual([]);
+    expect(await rejection(app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${doc.item.id}/versions`, acknowledged: true }))).toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('rien à autoriser'),
+    });
+    // Le dossier remis à sa place : le geste marche de nouveau.
+    play(null);
+    await expect(app.call('documents.syncExternal', { documentId: doc.item.id })).resolves.toBeDefined();
+  });
+
   it('source choisie (garde, décision 9) : importer un modèle depuis un fichier sous un dossier « disque monté sans lettre » marche comme aujourd’hui, rien noté', async () => {
     const depot = join(shared, 'depot-source');
     mkdirSync(depot);

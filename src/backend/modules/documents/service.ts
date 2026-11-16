@@ -2310,6 +2310,10 @@ export class DocumentService {
    * ni consulté ni noté (`mountCandidate`) ; chaque niveau au-dessus doit être à sa place ou déjà autorisé.
    * C'est cet appelant qui décide du verdict `other` (autre chose qu'un dossier à la place d'un niveau) : ce n'est pas un refus de
    * place, `null` comme avant ; l'usage du chemin le dira.
+   * Racine des documents au chemin réel illisible (dossier choisi par la personne : lecteur associé, jonction) : depuis le correctif c2
+   * de la session 1c (`readPlaceSync`), un dossier **plus bas** dont le chemin réel n'est pas celui du dossier au-dessus suivi de son
+   * nom est refusé (`elsewhere`, refus dur) ; avant, rien n'était comparé sous une telle racine. Ce refus est donc plus fort dans ce
+   * seul cas ; le premier niveau (dossier d'un document, « modeles ») y reste sans attente, et rien ne change sous une racine lisible.
    * La marche refuse (erreur `EINVAL`) une partie qui n'est pas le nom d'un seul niveau (`isPlacePart`). Les chemins que ce service
    * bâtit n'en ont pas (identifiants, noms fixes, `safeFileName`) ; pour un chemin enregistré qui en aurait une (caractère nul, « \ »),
    * seuls les niveaux au-dessus sont jugés, sans jamais lever. Pour le caractère nul, c'est le relevé d'avant, qui s'arrêtait à ce
