@@ -43,6 +43,10 @@ const hook = vi.hoisted(() => ({
   reads: [] as string[],
   /** Appelé juste avant la lecture d'une source (course : un état change entre le contrôle et la lecture). */
   beforeRead: null as ((path: string) => void) | null,
+  /** Appelé juste après la lecture d'une source (D-232, ORCH : retrait ou échange du nom après la lecture). */
+  afterRead: null as ((path: string) => void) | null,
+  /** Chemins remis en écriture par `makeWritable` (D-232, ORCH). */
+  writable: [] as string[],
 }));
 vi.mock('../../src/backend/util/files', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../src/backend/util/files')>();
@@ -51,6 +55,10 @@ vi.mock('../../src/backend/util/files', async (importOriginal) => {
     writeFileAtomic: (target: string, ...rest: unknown[]) => {
       (orig.writeFileAtomic as (...a: unknown[]) => void)(target, ...rest);
       hook.afterWrite?.(target);
+    },
+    makeWritable: (path: string) => {
+      hook.writable.push(path);
+      orig.makeWritable(path);
     },
   };
 });
@@ -82,7 +90,9 @@ vi.mock('../../src/backend/util/bounded-file', async (importOriginal) => {
       hook.reads.push(args[0]);
       hook.beforeRead?.(args[0]);
       if (hook.readChanges) throw new PosError('UNSUPPORTED', `${args[2] ?? 'Le fichier'} a changé pendant la lecture. Relancez l’aperçu.`);
-      return orig.readBoundedFile(...args);
+      const bytes = orig.readBoundedFile(...args);
+      hook.afterRead?.(args[0]);
+      return bytes;
     },
   };
 });
@@ -193,6 +203,8 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     hook.removeFails = false;
     hook.reads = [];
     hook.beforeRead = null;
+    hook.afterRead = null;
+    hook.writable = [];
     vi.restoreAllMocks();
     NO_FOLLOW_OPEN.flag = REAL_FLAG;
     COPY_PLACE.realpath = REAL_PLACE.realpath;
@@ -1171,6 +1183,18 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
       expect(sha256(readFileSync(t.target))).toBe(t.sha);
     };
 
+    // D-232 (ORCH, cinquième revue) : hors Windows, retirer un nom ne demande jamais le droit d'écriture sur le fichier ; le fichier
+    // d'un brouillon n'est donc jamais remis en écriture par chemin (un second nom posé juste avant changerait le mode de l'autre nom).
+    it(`(D-232) hors Windows : un brouillon à un seul nom est retiré sans remise en écriture par chemin`, async () => {
+      const t = await draftWithTarget();
+      hook.writable = [];
+      const r = await discard(t.versionId);
+      if (received) expect((r as { ok: boolean }).ok).toBe(true);
+      expect(status(t.versionId)).toBeUndefined();
+      expect(lstatSync(t.file, { throwIfNoEntry: false })).toBeUndefined();
+      expect(hook.writable.filter((p) => p === t.file)).toEqual([]);
+    });
+
     it.skipIf(hardLinkRefusal !== null)(`hors Windows : le nom du brouillon est retiré, l'autre nom garde son contenu et son mode (jamais remis en écriture)${IGNORE_PHYSIQUE}`, async () => {
       const t = await sharedDraft();
       const r = await discard(t.versionId);
@@ -1356,6 +1380,37 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
       expect(versionShas()).toEqual(avant);
       nothingCarried(secret);
     });
+
+    // D-232 (ORCH, cinquième revue) : le relevé final compare l'identité du chemin à celle du descripteur gardé ; un nom retiré ou
+    // échangé après la lecture ne laisse plus passer les octets d'un fichier hors de l'espace atteint par un second nom.
+    for (const [quoi, apres] of [
+      ['retiré juste après la lecture', (file: string) => unlinkSync(file)],
+      ['remplacé par un autre fichier juste après la lecture', (file: string) => {
+        const autre = writeDocx(join(outside, 'autre.docx'), undefined, 'Autre {{reference}}');
+        renameSync(autre, file);
+      }],
+    ] as const) {
+      it.skipIf(hardLinkRefusal !== null)(`(D-232) second nom posé avant la lecture, puis ${quoi} : refus, aucune version ne porte les octets visés${IGNORE_PHYSIQUE}`, async () => {
+        const id = await publishedTemplate();
+        const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret {{reference}}');
+        const s = shared('Commun.docx');
+        writeDocx(s.file, undefined, 'Commun {{reference}}');
+        hook.beforeRead = (path) => {
+          if (path === s.file) {
+            unlinkSync(s.file);
+            linkSync(secret, s.file);
+          }
+        };
+        hook.afterRead = (path) => {
+          if (path === s.file) apres(s.file);
+        };
+        const avant = versionShas();
+        const e = await rejected(run(id, s.file));
+        expect(['CONFLICT', 'UNSUPPORTED']).toContain((e as PosError).code);
+        expect(versionShas()).toEqual(avant);
+        nothingCarried(secret);
+      });
+    }
 
     it.skipIf(linkRefusal !== null)(`chemin « lien/../x » : normalisé une fois, le fichier hors de la racine atteint par le lien n'est jamais lu (DOTDOT)${IGNORE}`, async () => {
       const id = await publishedTemplate();
