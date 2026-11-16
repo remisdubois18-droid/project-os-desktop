@@ -348,7 +348,9 @@ modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé d
      sont reconnus), ou cochez la case et choisissez **Changer quand même** : ces documents sont alors introuvables depuis
      ce poste jusqu’à ce que leurs fichiers soient remis en place.
    - **Pour les retrouver ensuite** : revenez à l’ancien dossier (**Changer de dossier…**), où leurs fichiers sont restés ;
-     corrigez le nouveau dossier ; puis changez de nouveau vers lui : les fichiers manquants sont copiés.
+     corrigez le nouveau dossier ; puis changez de nouveau vers lui : les fichiers manquants sont copiés. Si l’élément
+     refusé est le dossier d’un document, ProjectOS vous redemande de cocher la case pour revenir : il n’a pas pu lire la
+     copie de travail qui s’y trouve peut-être.
    - **Disque monté sans lettre de lecteur dans le nouveau dossier** : tant que ce dossier n’est pas en usage, il ne peut
      pas y être autorisé. Retirez le point de montage et remettez un dossier ordinaire ; ou changez quand même, autorisez
      ce dossier sur ce poste (**Toutes les rubriques > Disques montés dans un dossier**), revenez à l’ancien dossier, puis
