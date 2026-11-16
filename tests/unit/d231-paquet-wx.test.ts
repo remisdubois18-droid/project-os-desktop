@@ -608,6 +608,29 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
       expect(odtAdapter.inspect(join(d, 'b.odt')).identifying).toEqual([]);
     });
 
+    // D-232 (quatrième revue, ORCH) : sans réglage, c'est la plate-forme du processus qui décide ; processus Windows simulé
+    // le temps de l'essai (propriété du processus, jamais une variable d'environnement) : le contrôle d'appareil est fait.
+    it('plate-forme du processus Windows, sans réglage : appareil du dossier différent : refus, descripteur fermé', () => {
+      const d = fresh();
+      const source = writeOdt(join(d, 's.odt'));
+      const out = join(d, 'copie.odt');
+      hook.folderDev = d;
+      hook.outPath = out;
+      ANON_PLACE.platform = undefined;
+      const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
+      Object.defineProperty(process, 'platform', { ...real, value: 'win32' });
+      let r: ReturnType<typeof refusal>;
+      try {
+        r = refusal(() => odtAdapter.anonymizedCopy(source, out));
+      } finally {
+        Object.defineProperty(process, 'platform', real);
+      }
+      expect(process.platform).not.toBe('win32');
+      expect(r.code).toBe('CONFLICT');
+      expect(r.message).toBe(NEUTRAL);
+      expect(hook.outFd).toBe(-1);
+    });
+
     it('écart d’appareil au recoupement (relevé lstat et descripteur ouvert sur deux appareils) : refus, descripteur fermé', () => {
       const d = fresh();
       const source = writeOdt(join(d, 's.odt'));
@@ -844,6 +867,13 @@ describe.skipIf(process.platform !== 'linux')('anonymizedCopy : vrai overlayfs (
   const lower = existsSync('/dev/shm') ? mkdtempSync(join('/dev/shm', 'd231-wx-lower-')) : '';
   afterAll(() => {
     if (lower) removeTreeSync(lower);
+    // D-232 (quatrième revue, ORCH) : monté par un utilisateur non administrateur (espace de noms utilisateur), le noyau crée
+    // « travail/work » en mode 000 ; droits rendus avant le retrait général du dossier d'essai (sinon EACCES à la lecture).
+    try {
+      chmodSync(join(dir, 'travail', 'work'), 0o700);
+    } catch {
+      /* absent (montage non fait) : rien à rendre */
+    }
   });
 
   type Report = { folderDev: string; files: { name: string; dev: string | null; size: number | null; error: { code: string | null; message: string } | null }[] };
