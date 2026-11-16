@@ -26,6 +26,12 @@
   - publication : après l'ouverture sans suivi, dossiers du chemin revus et identité du descripteur recoupée avec le chemin (refus pour un geste local ; « rien protégé » pour un rejeu reçu) ;
   - essais X3 et X3b de `D229-COPIES-SANS-LIEN` transposés sur le nouvel invariant (aucun temporaire sous `modeles/<id>/`), sans les affaiblir.
 - **Fonctions ajoutées** : `importTemplate` et `copyTemplate` (passage en asynchrone et lecture unique de la source) ; essais X3 et X3b de `tests/integration/d229-copies-sans-lien-r2.test.ts` (attribués par ORCH pour cette relance, le reste du fichier n'est pas touché).
+- **Relance 4 (moment B, 2026-11-16, après la quatrième revue adverse)**, dans les mêmes fonctions et les mêmes fichiers :
+  - lien physique : un fichier de version qui a plus d’un nom (`nlink` supérieur à 1 au `fstat` du descripteur) est traité comme un lien à la publication (refus au geste local, « rien protégé » au rejeu reçu, aucun `fchmod`) ; à l’import d’une version, une cible déjà présente qui a plus d’un nom est refusée avant toute écriture (jamais remise en écriture par chemin) ;
+  - source choisie sous la racine des documents ou de l’espace (import, ajout d’une version) : lue sans suivre de lien, dossier lié refusé, comme `copyTemplate` (consigne m1 de la relance 3, décision du propriétaire, section D-226 point 8) ;
+  - essais de l’import anonymisé (réglage par défaut) : l’anonymisation part de la copie privée (variante P3 et variante EC-31 : source réécrite après la première inspection) ;
+  - messages exacts : identité différente sans lien (« a changé pendant la publication »), source changée pendant la lecture d’un import (« rien n’a été importé ») ; titre d’essai corrigé ; import mort retiré ;
+  - hors de la tranche, corrigés par ORCH à l’intégration (fichiers non attribués) : `tests/integration/access-sources.test.ts` (rejets non traités depuis le passage en asynchrone) et `tests/integration/documents-export-r41.test.ts` (dossier de travail de l’import compté avec ceux des exports).
 
 ## Fichiers attribués
 
