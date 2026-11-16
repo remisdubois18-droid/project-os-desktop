@@ -1589,7 +1589,8 @@ export class DocumentService {
    * sont jamais suivis d'un second essai par le chemin choisi : le convertisseur et le lecteur ne sont pas lancés. Limites : sous
    * une racine, une copie de plus, synchrone, dans le processus principal ; une publication plus grosse que la capacité de sa
    * lecture (`READ_TOOL_MAX_BYTES`) est copiée deux fois (copie privée, puis temporaire du service). Les modèles importés dans un
-   * ancien format ne passent pas par ici (point ouvert à ORCH).
+   * ancien format passent aussi par ici (`documents.importTemplate`, `documents.importTemplateVersion`), ainsi que l'inspection d'un
+   * fichier avant l'import d'un modèle (`documents.inspectFile`, tous formats) : D235-MODELE-ANCIEN-FORMAT.
    */
   async withChosenSourceCopy<T>(sourcePath: string, task: (path: string) => T | Promise<T>): Promise<T> {
     if (!this.isUnderWorkspaceRoots(sourcePath)) return task(sourcePath);
