@@ -68,7 +68,7 @@ import { copyExportFile, prepareExportTarget } from '../../util/export-target';
 import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFd, readBoundedFile } from '../../util/bounded-file';
-import { placeReads, samePlace, walkPlaceSync, type PlaceReads, type PlaceStat } from '../../util/place';
+import { isPlacePart, placeReads, samePlace, walkPlaceSync, type PlaceReads, type PlaceStat } from '../../util/place';
 import { MOUNT_ADVICE, mountLabelOf, mountPermitted, type MountPlace } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -2310,6 +2310,11 @@ export class DocumentService {
    * ni consulté ni noté (`mountCandidate`) ; chaque niveau au-dessus doit être à sa place ou déjà autorisé.
    * C'est cet appelant qui décide du verdict `other` (autre chose qu'un dossier à la place d'un niveau) : ce n'est pas un refus de
    * place, `null` comme avant ; l'usage du chemin le dira.
+   * La marche refuse (erreur `EINVAL`) une partie qui n'est pas le nom d'un seul niveau (`isPlacePart`). Les chemins que ce service
+   * bâtit n'en ont pas (identifiants, noms fixes, `safeFileName`) ; pour un chemin enregistré qui en aurait une (caractère nul, « \ »),
+   * seuls les niveaux au-dessus sont jugés, sans jamais lever. Pour le caractère nul, c'est le relevé d'avant, qui s'arrêtait à ce
+   * niveau illisible. Limite, hors Windows seulement : un niveau dont le nom porte « \ » n'est plus jugé, ni ceux du dessous (le
+   * service n'écrit jamais un tel nom) ; l'usage du chemin le dira.
    */
   private refusalOf(relativePath: string, candidate?: string): PlaceRefusal | null {
     const root = this.abs('files/documents');
@@ -2325,7 +2330,9 @@ export class DocumentService {
       mounts.set(path, mount);
       return mount;
     };
-    const found = walkPlaceSync(root, rel.split(sep), {
+    const parts = rel.split(sep);
+    const unwalkable = parts.findIndex((part) => !isPlacePart(part));
+    const found = walkPlaceSync(root, unwalkable === -1 ? parts : parts.slice(0, unwalkable), {
       reads: copyReads(),
       admits: (level) => {
         const mount = mountOf(level);

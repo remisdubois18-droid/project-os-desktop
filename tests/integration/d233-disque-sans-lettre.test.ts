@@ -355,6 +355,43 @@ describe('documents : le dossier d’un document', () => {
     expect(await rejection(app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${a.id}`, acknowledged: true }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('rien à autoriser') });
   });
 
+  it('niveau demandé à l’autorisation : jugé sans consultation ni note (la mémoire des refus récents ne le reçoit pas) ; un niveau au-dessus, lui, est consulté et noté', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    const versions = join(a.dir, 'versions');
+    mkdirSync(versions);
+    const path = `files/documents/${a.id}`;
+    // Le dossier « versions » seul paraît monté sans lettre ; aucun geste ne l'a encore rencontré.
+    documentsMountAt(versions);
+    const asked = service().mountCandidate(`${path}/versions`);
+    expect(asked).toMatchObject({ label: 'Dossier du document « Compte rendu A »' });
+    expect((await mountsOf()).refused).toEqual([]); // demandé à l'autorisation : ni consulté ni noté
+    // La marche ordinaire d'un geste (`copyLink`) qui le rencontre le consulte, elle, et le note.
+    expect((service() as unknown as { copyLink(p: string): string | null }).copyLink(`${path}/versions/v1.docx`)).toBe(versions);
+    expect((await mountsOf()).refused.map((r) => r.path)).toEqual([`${path}/versions`]);
+    await app.call('workspace.allowMount', { place: 'documents', path: `${path}/versions`, acknowledged: true });
+    expect((await mountsOf()).refused).toEqual([]);
+    // Deux disques l'un sous l'autre : demander celui du dessous consulte et note celui du dessus (non autorisé), jamais le demandé.
+    const b = await pendingDocument('Compte rendu B');
+    const versionsB = join(b.dir, 'versions');
+    mkdirSync(versionsB);
+    const st = lstatSync(versionsB, { bigint: true });
+    COPY_PLACE.realpath = (p) => {
+      if (under(b.dir)(p)) throw new Error('EINVAL : chemin réel illisible');
+      return REAL_PLACE.realpath(p);
+    };
+    COPY_PLACE.lstat = (p) => {
+      const real = lstatSync(p, { bigint: true });
+      const dev = under(versionsB)(p) ? st.dev + 2000n : under(b.dir)(p) ? st.dev + 1000n : real.dev;
+      return Object.assign(Object.create(Object.getPrototypeOf(real) as object) as typeof real, real, { dev }) as typeof real;
+    };
+    expect(service().mountCandidate(`files/documents/${b.id}/versions`)).toBeNull(); // le niveau au-dessus n'est pas autorisé
+    expect((await mountsOf()).refused.map((r) => r.path)).toEqual([`files/documents/${b.id}`]);
+    expect(service().mountCandidate(`files/documents/${b.id}`)).not.toBeNull();
+    await app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${b.id}`, acknowledged: true });
+    expect(service().mountCandidate(`files/documents/${b.id}/versions`)).toMatchObject({ dev: st.dev + 2000n });
+    expect((await mountsOf()).refused).toEqual([]); // le demandé n'est toujours pas noté
+  });
+
   it('le dossier choisi (racine des documents) n’est jamais refusé : un autre volume au chemin réel illisible ne fait rien refuser', async () => {
     const a = await pendingDocument('Compte rendu A');
     COPY_PLACE.realpath = (p) => {
@@ -682,6 +719,25 @@ describe('D-234, « tout compte du poste » : en équipe, tout compte actif choi
     expect((await app.call('documents.getTemplate', { templateId })).name).toBe('Note de lancement'); // elle lit bien le modèle lui-même
     const seen = await app.call('workspace.mounts');
     expect(labelsOf(seen.refused)).toEqual({ [pathOf(a.id)]: LABEL_DOCUMENTS, [templatePath]: LABEL_TEMPLATES });
+  });
+
+  it('compte limité au projet Q avec la seule lecture des fichiers de l’espace : la règle commune des fichiers (« Ouvrir un fichier de l’espace », sur n’importe quelle portée) lui rend le nom du modèle et le titre de Q, jamais celui de P', async () => {
+    const q = await app.call('projects.create', { name: 'Projet Q', code: 'PRQ', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Autre projet' } });
+    const docP = await pendingDocument('Bilan secret de P');
+    const itemQ = await app.call('items.create', { projectId: q.id, typeKey: 'note', title: 'Synthèse de Q' });
+    const dirQ = join(shared, itemQ.id);
+    mkdirSync(dirQ, { recursive: true });
+    documentsMountAt(docP.dir, dirQ, join(shared, 'modeles', templateId));
+    expect(await rejection(generate(docP.id))).toMatchObject({ code: 'CONFLICT' });
+    expect(await rejection(app.call('documents.generate', { projectId: q.id, templateId, documentId: itemQ.id }))).toMatchObject({ code: 'CONFLICT' });
+    expect(await refusedTemplate()).toMatchObject({ code: 'CONFLICT' });
+    const fanny = await account('Fanny', [read('files')], { kind: 'project', projectId: q.id });
+    await select(fanny.id);
+    // Réponse de la règle existante (confirmée par ORCH) : un modèle est un élément connu hors projet, sa cible est l'espace, et
+    // « Ouvrir un fichier de l'espace » y vaut sur n'importe quelle portée ; un document de P reste hors de la portée de Q.
+    const seen = await app.call('workspace.mounts');
+    expect(labelsOf(seen.refused)).toEqual({ [pathOf(docP.id)]: LABEL_DOCUMENTS, [pathOf(itemQ.id)]: 'Dossier du document « Synthèse de Q »', [templatePath]: TEMPLATE_LABEL });
+    expect(JSON.stringify(seen)).not.toContain('Bilan secret de P');
   });
 
   it('compte sans aucune attribution : la liste réussit avec des libellés sans titre, et il autorise', async () => {
