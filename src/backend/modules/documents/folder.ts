@@ -248,6 +248,9 @@ type Read<T> = { value: T } | { refused: Refused };
 /** Ce qui se trouve à la place d'un fichier de la nouvelle racine (relevé sans suivre de lien). */
 type TargetState = 'absent' | 'file' | 'link' | 'notRegular' | 'otherName';
 
+/** Libellé placé après « Dans le nouveau dossier, » : sa première lettre en minuscule (seule aide de mise en forme des refus). */
+const afterComma = (label: string): string => label.charAt(0).toLowerCase() + label.slice(1);
+
 const BACK = 'Remettez à sa place le dossier ou le fichier d’origine, puis recommencez.';
 const REMOVE = 'Retirez cet élément, puis recommencez.';
 
@@ -269,13 +272,14 @@ function adviceOf(r: Refused, x: string): string {
     return `${x} n’a pas pu être lu jusqu’au bout (ouvert dans un éditeur ?). Fermez le document, puis recommencez.`;
   }
   if (r.cause === 'elsewhere') return `${x} ne mène pas à l’endroit attendu : Project OS n’y a rien écrit. ${BACK}`;
+  const y = afterComma(x);
   if (r.cause === 'unletteredMount') {
-    return `Dans le nouveau dossier, ${x} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. Retirez ce point de montage et remettez à sa place un dossier ordinaire, puis recommencez le changement. Vous pouvez aussi changer quand même, puis autoriser ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier) : pour y recopier ensuite ses documents, revenez à l’ancien dossier puis à celui-ci.`;
+    return `Dans le nouveau dossier, ${y} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. Retirez ce point de montage et remettez à sa place un dossier ordinaire, puis recommencez le changement. Vous pouvez aussi changer quand même, puis autoriser ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier) : pour y recopier ensuite ses documents, revenez à l’ancien dossier puis à celui-ci.`;
   }
-  if (r.cause === 'notRegular' && r.directory) return `Dans le nouveau dossier, ${x} n’est pas un dossier : Project OS n’y a rien écrit. ${REMOVE}`;
-  if (r.cause === 'link' || r.cause === 'notRegular') return `Dans le nouveau dossier, ${x} est un lien (ou n’est pas un fichier ordinaire) : Project OS ne l’a ni lu ni remplacé. ${REMOVE}`;
-  if (r.cause === 'unreadable') return `Dans le nouveau dossier, ${x} n’a pas pu être lu : Project OS ne l’a ni lu ni remplacé. Rétablissez l’accès, puis recommencez.`;
-  return `Dans le nouveau dossier, ${x} a changé pendant la copie : Project OS n’y a rien laissé qu’il n’ait vérifié. Vérifiez ce dossier, puis recommencez.`;
+  if (r.cause === 'notRegular' && r.directory) return `Dans le nouveau dossier, ${y} n’est pas un dossier : Project OS n’y a rien écrit. ${REMOVE}`;
+  if (r.cause === 'link' || r.cause === 'notRegular') return `Dans le nouveau dossier, ${y} est un lien (ou n’est pas un fichier ordinaire) : Project OS ne l’a ni lu ni remplacé. ${REMOVE}`;
+  if (r.cause === 'unreadable') return `Dans le nouveau dossier, ${y} n’a pas pu être lu : Project OS ne l’a ni lu ni remplacé. Rétablissez l’accès, puis recommencez.`;
+  return `Dans le nouveau dossier, ${y} a changé pendant la copie : Project OS n’y a rien laissé qu’il n’ait vérifié. Vérifiez ce dossier, puis recommencez.`;
 }
 
 /**
@@ -719,6 +723,11 @@ function sameNode(a: string, b: string): boolean {
  * autres. Il ne retient le réglage que s'il contient un fichier enregistré qui n'est pas déjà présent, au même contenu, dans la
  * nouvelle racine : refus `CONFLICT` avec la liste, sauf `acceptRefused` (« Changer quand même »). Le retour dans l'espace reste
  * strict pour une version enregistrée absente de l'espace : `acceptRefused` n'y change rien. Une écriture impossible arrête tout.
+ *
+ * Limite (point ouvert, D-235) : un disque monté sans lettre refusé dans l'ancienne racine reste noté dans la mémoire des refus
+ * récents après le changement, alors que ce chemin désigne désormais un dossier de la nouvelle racine. La rubrique « Disques
+ * montés dans un dossier » le montre encore : la ligne disparaît au prochain relevé de ce dossier, et « Autoriser » rend un refus
+ * clair (« il n’y a rien à autoriser »), sans rien écrire. Aucun passage sur `mount-permits.ts` dans cette tranche.
  */
 export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsFolderChange> {
   const { db, workspaceDir } = input;

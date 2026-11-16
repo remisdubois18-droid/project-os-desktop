@@ -125,6 +125,8 @@ const REAL_FLAG = NO_FOLLOW_OPEN.flag;
 /* Textes des refus : section 5 de la fiche (texte figé), écrits ici en toutes lettres, jamais repris du produit. `x` : le libellé. */
 const MOUNT_ADVICE_TEXT =
   'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier)';
+/** Un libellé placé après « Dans le nouveau dossier, » commence par une minuscule (décision d'ORCH, D-235). */
+const low = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
 const TEXT = {
   oldLink: (x: string) => `${x} est un lien : Project OS ne le suit pas et ne l’a pas copié. Remettez à sa place le dossier ou le fichier d’origine, puis recommencez.`,
   oldElsewhere: (x: string) => `${x} ne mène pas à l’endroit attendu : Project OS ne l’a pas lu. Remettez à sa place le dossier ou le fichier d’origine, puis recommencez.`,
@@ -132,14 +134,14 @@ const TEXT = {
   oldMount: (x: string) =>
     `${x} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et ne l’a pas copié. ${MOUNT_ADVICE_TEXT}, puis recommencez le changement.`,
   newMount: (x: string) =>
-    `Dans le nouveau dossier, ${x} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. Retirez ce point de montage et remettez à sa place un dossier ordinaire, puis recommencez le changement. Vous pouvez aussi changer quand même, puis autoriser ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier) : pour y recopier ensuite ses documents, revenez à l’ancien dossier puis à celui-ci.`,
-  newNotFolder: (x: string) => `Dans le nouveau dossier, ${x} n’est pas un dossier : Project OS n’y a rien écrit. Retirez cet élément, puis recommencez.`,
+    `Dans le nouveau dossier, ${low(x)} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. Retirez ce point de montage et remettez à sa place un dossier ordinaire, puis recommencez le changement. Vous pouvez aussi changer quand même, puis autoriser ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier) : pour y recopier ensuite ses documents, revenez à l’ancien dossier puis à celui-ci.`,
+  newNotFolder: (x: string) => `Dans le nouveau dossier, ${low(x)} n’est pas un dossier : Project OS n’y a rien écrit. Retirez cet élément, puis recommencez.`,
   otherName: (x: string) => `${x} a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a pas copié. Retirez l’autre nom, puis recommencez.`,
-  newLink: (x: string) => `Dans le nouveau dossier, ${x} est un lien (ou n’est pas un fichier ordinaire) : Project OS ne l’a ni lu ni remplacé. Retirez cet élément, puis recommencez.`,
+  newLink: (x: string) => `Dans le nouveau dossier, ${low(x)} est un lien (ou n’est pas un fichier ordinaire) : Project OS ne l’a ni lu ni remplacé. Retirez cet élément, puis recommencez.`,
   oldFolderUnread: (x: string) => `${x} n’a pas pu être lu (droits du dossier partagé, ou dossier retiré par un autre poste). Rétablissez l’accès, puis recommencez.`,
   oldFileUnread: (x: string) => `${x} n’a pas pu être lu jusqu’au bout (ouvert dans un éditeur ?). Fermez le document, puis recommencez.`,
   /** Hors du tableau de la fiche (section 3, points 3 et 4 : cible apparue pendant la copie, copie publiée qui ne se vérifie pas). */
-  newChanged: (x: string) => `Dans le nouveau dossier, ${x} a changé pendant la copie : Project OS n’y a rien laissé qu’il n’ait vérifié. Vérifiez ce dossier, puis recommencez.`,
+  newChanged: (x: string) => `Dans le nouveau dossier, ${low(x)} a changé pendant la copie : Project OS n’y a rien laissé qu’il n’ait vérifié. Vérifiez ce dossier, puis recommencez.`,
 };
 
 let env: TestEnv;
@@ -419,6 +421,27 @@ describe('D234 — côté ancien dossier (API publique)', () => {
     expectNoSecretIn(join(dir, 'files', 'documents'));
   });
 
+  it.skipIf(NO_LINK)(`(13 bis) retour dans l’espace avec la seule copie de travail refusée : CONFLICT qui laisse le choix ; « Changer quand même » fait le retour${IGNORE}`, async () => {
+    await intoA();
+    const d3 = await generate('Doc trois'); // seulement dans A
+    unlinkSync(d3.working);
+    symlinkSync(join(outside, 'secret.txt'), d3.working);
+    const f = await failureOf(setFolder(null));
+    expect(f?.code).toBe('CONFLICT');
+    const label = `${folderLabel(d3)}, la copie de travail`;
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true, label, advice: TEXT.oldLink(label) });
+    expect(f?.details?.refusedCount).toBe(1);
+    expect(await currentFolder()).toBe(A);
+    const r = await setFolder(null, true);
+    expect(r.folder).toBeNull();
+    expect(r.missing).toBe(0);
+    expectRefused(r.refused, { side: 'old', cause: 'link', holdsRecorded: true, label });
+    expect((await app.call('documents.get', { documentId: d3.id })).versions[0]!.intact).toBe(true);
+    expectNoSecretIn(join(dir, 'files', 'documents'));
+    const events = app.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'documents.folder.changed' ORDER BY seq");
+    expect(JSON.parse(events.at(-1)!.data)).toMatchObject({ refused: 1, accepted: true });
+  });
+
   it.skipIf(NO_RIGHTS)(`(28) le dossier d’un document sans droit de lecture : refusé, listé avec holdsRecorded d’après la base, le reste copié${IGNORE_RIGHTS}`, async () => {
     await intoA();
     withoutRights(join(A, d1.id), 0o300);
@@ -438,6 +461,11 @@ describe('D234 — côté nouveau dossier (API publique)', () => {
     expect(readdirSync(join(outside, 'temoin-dossier'))).toEqual([]);
     expect(f?.code).toBe('CONFLICT');
     expectRefused(f?.details?.refused, { side: 'new', cause: 'link', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.newLink(folderLabel(d1)) });
+    // En toutes lettres : le libellé garde sa majuscule (`label`), et la perd après « Dans le nouveau dossier, ».
+    expectRefused(f?.details?.refused, {
+      label: 'Dossier du document « Doc un »',
+      advice: 'Dans le nouveau dossier, dossier du document « Doc un » est un lien (ou n’est pas un fichier ordinaire) : Project OS ne l’a ni lu ni remplacé. Retirez cet élément, puis recommencez.',
+    });
     expect(existsSync(inRoot(B, d2.version))).toBe(true);
     expect(await currentFolder()).toBe(A);
   });
