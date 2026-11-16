@@ -12,7 +12,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { describeFiles } from '../../../core/sync/files-summary';
+import { describeFiles, describeNotPlaced } from '../../../core/sync/files-summary';
 import { CertificateField, certificateParam, displayPin, removePinParams } from './CertificateField';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
@@ -274,6 +274,7 @@ export function SyncPage() {
               {s.point && s.node.state === 'registered' && (
                 <section className="card" aria-label="Fichiers" data-testid="sync-files">
                   <h2>Fichiers</h2>
+                  {s.files && <NotPlacedNotice lines={describeNotPlaced(s.files)} />}
                   {s.files ? (
                     <>
                       <p className="small muted">Fichiers joints du dernier cycle, le {formatDateTime(s.files.at)}.</p>
@@ -399,6 +400,27 @@ export function SyncPage() {
             </>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Versions reçues non posées ou non vérifiées à leur place (D233-RECEPTION-SIGNAL) : un signal, jamais un refus. La première
+ * ligne est en gras, les suivantes en liste ; rien quand rien n'est compté.
+ */
+function NotPlacedNotice({ lines }: { lines: string[] }) {
+  if (lines.length === 0) return null;
+  const [first, ...rest] = lines;
+  return (
+    <div className="banner banner-warning" role="note" aria-label="Versions reçues non posées ou non vérifiées">
+      <strong>{first}</strong>
+      {rest.length > 0 && (
+        <ul className="small">
+          {rest.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       )}
     </div>
   );

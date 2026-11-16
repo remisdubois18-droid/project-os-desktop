@@ -12,7 +12,7 @@
  * - (5) Windows réel seulement : jonction vers un chemin de volume (`mountvol` + `mklink /J`).
  * Relance 1 (revue adverse) :
  * - (6) fichier déjà présent dont un DOSSIER du chemin est un lien : jamais lu (ni par la réception, ni par la « reprise de
- *   l'existant » du dépôt de `contents.ts`), refus silencieux ; preuve : date d'accès du fichier visé et espion sur `fs` ;
+ *   l'existant » du dépôt de `contents.ts`), refus signalé à l’écran pour la réception (D233-RECEPTION-SIGNAL), silencieux pour la reprise de l’existant du dépôt ; preuve : date d'accès du fichier visé et espion sur `fs` ;
  * - (7) « Dossier des documents » réglé qui est lui-même un lien ou une jonction, chemin réel qui réécrit le début de chaque
  *   chemin (nom court 8.3, lecteur associé) : posé, jamais un faux refus ; dossier créé par la pose puis relu ; chemin hors
  *   de la racine : rien d'écrit ;
@@ -32,7 +32,7 @@
  * - (14) tampon de la vérification mémorisée avec identité et date de changement d'état : autre fichier ordinaire de même
  *   taille et date, lien physique vers un fichier hors de la racine : relus, jamais pris pour la version ni protégés ;
  * - (15) version déjà vérifiée et en lecture seule : aucune ouverture ; ouverture refusée pour une autre raison qu'un lien
- *   (EBUSY) : rien n'est signalé, vérifiée au cycle suivant ;
+ *   (EBUSY) : comptée « non vérifiée » (signal à l’écran, D233-RECEPTION-SIGNAL), jamais « d’un autre contenu », vérifiée au cycle suivant ;
  * - (16) lecture seule posée par le descripteur seulement : remise échouée sur la version elle-même, ou volume qui refuse chmod :
  *   la version est posée, reprise à un cycle suivant (les deux jouées sur l'inode de la version, jamais sur un autre fichier) ;
  * - (17) dépôt, reprise de l'existant : fichier ouvert sans suivi, copié dans un temporaire privé, rangé depuis lui ; lien posé au
@@ -543,7 +543,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
     });
 
     for (const [label, bytes] of [['même contenu', BYTES], ['autre contenu', Buffer.from('AUTRE CONTENU, JAMAIS LU')]] as const) {
-      it.skipIf(dirLinkRefusal !== null)(`(relance 1) fichier déjà présent dont un dossier du chemin est un lien (${label}) : jamais lu, refus silencieux, posé une fois remis${IGNORE_DIR}`, async () => {
+      it.skipIf(dirLinkRefusal !== null)(`(relance 1) fichier déjà présent dont un dossier du chemin est un lien (${label}) : jamais lu, refus signalé à l’écran pour la réception, posé une fois remis${IGNORE_DIR}`, async () => {
         const m = await montage();
         const { root, file } = await rootOfB(m, kind);
         await sync(m.a);
@@ -1131,7 +1131,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       expect(calls.filter((c) => c.fn === 'fchmodSync' || (c.fn === 'chmodSync' && c.path === file))).toEqual([]);
     });
 
-    it('(relance 3) ouverture refusée pour une autre raison qu’un lien (verrou de partage, EBUSY) : rien n’est signalé, vérifiée au cycle suivant', async () => {
+    it('(relance 3) ouverture refusée pour une autre raison qu’un lien (verrou de partage, EBUSY) : signalée « non vérifiée » à l’écran, jamais « d’un autre contenu », vérifiée au cycle suivant', async () => {
       const m = await montage();
       const { file } = await rootOfB(m, kind);
       await sync(m.a);
