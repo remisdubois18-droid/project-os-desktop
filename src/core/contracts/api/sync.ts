@@ -62,6 +62,13 @@ export interface SyncFilesSummary {
    */
   notPlaced?: number;
   /**
+   * Parmi `notPlaced` (qui garde le total), les versions non posées parce qu'un dossier de leur chemin est un disque monté sans
+   * lettre de lecteur que ce poste n'a pas autorisé (D233-DISQUE-SANS-LETTRE, étape 2, additif) : la modification est gardée ;
+   * la personne retire le point de montage ou autorise ce dossier sur ce poste (rubrique « Disques montés dans un dossier »).
+   * Jamais plus grand que `notPlaced`. Absent quand rien n'est compté (lu comme 0).
+   */
+  notPlacedUnlettered?: number;
+  /**
    * Versions (reçues ou nées sur ce poste) que ce poste n'a pas pu vérifier à leur place à ce cycle (fichier occupé ou illisible,
    * présent, posé ou trouvé au chemin après l'échec de la pose) : rien n'est écrasé. Absent quand rien n'est compté (lu comme 0).
    */

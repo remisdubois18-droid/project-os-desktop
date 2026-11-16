@@ -140,8 +140,8 @@ describe('readPlaceSync : le relevé synchrone commun', () => {
 
   /**
    * Correctif c2 de la session 1c (demande P-9 de l'étape 2 de D233, décision d'ORCH, D-234) : sous une racine dont le chemin réel
-   * ne se relève pas, un niveau plus bas est comparé au chemin réel du niveau précédent suivi de son nom (comme la réception,
-   * `folderAtItsPlace`) ; seul le premier niveau reste sans attente. Racine lisible : rien ne change.
+   * ne se relève pas, un niveau plus bas est comparé au chemin réel du niveau précédent suivi de son nom (comme la réception
+   * le faisait avant de passer sur cette marche, étape 2 de D233) ; seul le premier niveau reste sans attente. Racine lisible : rien ne change.
    */
   describe('chemin attendu sous une racine illisible : le chemin réel du niveau précédent suivi du nom', () => {
     const a = join(root, 'a');
@@ -162,7 +162,8 @@ describe('readPlaceSync : le relevé synchrone commun', () => {
 
     it('un niveau plus bas qui mène ailleurs est rendu `elsewhere` ; le premier niveau, jamais', () => {
       // Le premier niveau n'a pas d'attente : où qu'il mène, `here`. Le second doit être le chemin réel du premier suivi de « b ».
-      expect(verdicts(withReal({ [root]: null, [a]: join(R, 'a'), [b]: join(sep, 'autre', 'b'), [c]: join(sep, 'autre', 'b', 'c') }))).toEqual(['here', 'elsewhere', 'here']);
+      // Décision d'ORCH (D-235) : le relevé s'arrête au niveau `elsewhere`, rendu ; le troisième niveau n'est plus relevé (attente d'avant : un troisième `here`).
+      expect(verdicts(withReal({ [root]: null, [a]: join(R, 'a'), [b]: join(sep, 'autre', 'b'), [c]: join(sep, 'autre', 'b', 'c') }))).toEqual(['here', 'elsewhere']);
       expect(verdicts(withReal({ [root]: null, [a]: join(sep, 'nimporte', 'ou'), [b]: join(sep, 'nimporte', 'ou', 'b'), [c]: join(sep, 'nimporte', 'ou', 'b', 'c') }))).toEqual(['here', 'here', 'here']);
       // Troisième niveau seul ailleurs.
       expect(verdicts(withReal({ [root]: null, [a]: join(R, 'a'), [b]: join(R, 'a', 'b'), [c]: join(sep, 'autre', 'c') }))).toEqual(['here', 'here', 'elsewhere']);
@@ -187,8 +188,9 @@ describe('readPlaceSync : le relevé synchrone commun', () => {
     });
 
     it('racine lisible : inchangé, l’attente reste le chemin réel de la racine suivi du chemin relatif, jamais la chaîne', () => {
-      // Premier niveau ailleurs : le second, posé sous lui, est ailleurs aussi (la chaîne le dirait « à sa place »).
-      expect(verdicts(withReal({ [root]: R, [a]: join(sep, 'autre', 'a'), [b]: join(sep, 'autre', 'a', 'b') }), ['a', 'b'])).toEqual(['elsewhere', 'elsewhere']);
+      // Premier niveau ailleurs : rendu `elsewhere`, et le relevé s'arrête là (décision d'ORCH, D-235 ; attente d'avant : le second, posé
+      // sous lui, rendu `elsewhere` aussi, que la chaîne aurait dit « à sa place » : le cas suivant garde ce contrôle contre la racine).
+      expect(verdicts(withReal({ [root]: R, [a]: join(sep, 'autre', 'a'), [b]: join(sep, 'autre', 'a', 'b') }), ['a', 'b'])).toEqual(['elsewhere']);
       // Premier niveau au chemin réel illisible (même volume) : le second est encore jugé contre la racine (la chaîne n'aurait pas d'attente).
       expect(verdicts(withReal({ [root]: R, [a]: null, [b]: join(sep, 'autre', 'b') }), ['a', 'b'])).toEqual(['here', 'elsewhere']);
       expect(verdicts(withReal({ [root]: R, [a]: null, [b]: join(R, 'a', 'b') }), ['a', 'b'])).toEqual(['here', 'here']);

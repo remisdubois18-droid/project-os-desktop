@@ -507,7 +507,7 @@ describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform)
     expect((await filesOf(m.b)).notPlaced).toBeUndefined();
   });
 
-  it('(7) deux versions sous un même dossier refusé (verdict gardé le temps de l’appel) : deux versions non posées', async () => {
+  it('(7) deux versions sous un même dossier refusé (jugé de nouveau à chaque ligne) : deux versions non posées', async () => {
     const m = await montage();
     await sync(m.a);
     const versions = dirname(fileB(m));
