@@ -362,8 +362,9 @@ function freezeChangeTime(): void {
  * tout relevé sans `bigint` perd ses bits bas (même valeur pour tous les fichiers), comme un double.
  */
 function wideInodes(): void {
-  // D-232 (revue de la relance 4, ORCH) : chaque numéro réel distinct reçoit un petit rang (0, 1, 2…) ; 2^62 + rang tombe
-  // toujours dans le même double (écart de 1024 entre deux doubles voisins à cette hauteur), quels que soient les numéros réels.
+  // D-232 (revue de la relance 4, ORCH) : chaque numéro réel distinct reçoit un petit rang (0, 1, 2…) ; 2^62 + rang tombe dans le
+  // même double (écart de 1024 entre deux doubles voisins à cette hauteur) tant qu'au plus 513 numéros distincts sont relevés
+  // pendant l'essai, quels que soient les numéros réels.
   const ranks = new Map<bigint, bigint>();
   const wide = (ino: bigint): bigint => {
     let r = ranks.get(ino);
