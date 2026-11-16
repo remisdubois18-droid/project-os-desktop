@@ -54,12 +54,17 @@ export interface SyncFilesSummary {
   /** Modèles de document refusés au dépôt (compte sans droit d'écriture dans l'espace) ; comptés à part de `denied` (ajout AUD-7, additif). */
   deniedTemplates?: number;
   /**
-   * Versions reçues (documents, modèles) que ce poste n'a pas posées à leur place à ce cycle (un dossier de leur chemin est un lien
-   * ou n'est plus à sa place, ou la pose a échoué) : la modification reçue est gardée, jamais un refus ; nouvelle tentative à chaque
-   * cycle (D233-RECEPTION-SIGNAL, additif). Absent quand rien n'est compté (lu comme 0).
+   * Versions (reçues ou nées sur ce poste ; documents, modèles) que ce poste n'a pas posées à leur place à ce cycle (un dossier de
+   * leur chemin est un lien ou n'est plus à sa place, ou la pose a échoué : dossier, copie, contenu posé différent et retiré ; un
+   * fichier ou un lien trouvé au chemin après l'échec est compté comme au chemin ordinaire, dans `altered`, dans `unverified` ou
+   * nulle part) : la modification est gardée, jamais un refus ; nouvelle tentative à chaque cycle (D233-RECEPTION-SIGNAL, additif).
+   * Absent quand rien n'est compté (lu comme 0).
    */
   notPlaced?: number;
-  /** Versions reçues que ce poste n'a pas pu vérifier à leur place à ce cycle (fichier occupé ou illisible) : rien n'est écrasé. Absent quand rien n'est compté (lu comme 0). */
+  /**
+   * Versions (reçues ou nées sur ce poste) que ce poste n'a pas pu vérifier à leur place à ce cycle (fichier occupé ou illisible,
+   * présent, posé ou trouvé au chemin après l'échec de la pose) : rien n'est écrasé. Absent quand rien n'est compté (lu comme 0).
+   */
   unverified?: number;
 }
 

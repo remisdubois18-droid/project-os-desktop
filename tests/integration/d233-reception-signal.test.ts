@@ -12,6 +12,9 @@
  * Relance 1 : (9) course de deux postes qui partagent le même dossier (la version est posée par l’autre poste pendant la copie : rien
  * n’est compté « non posée » ; autre contenu : « d’un autre contenu ») ; (3 c) un fichier géré sans `locate` n’est jamais compté ;
  * (3 b) et (4 c) comptes par chemin ; (10) version née sur ce poste : texte sans « reçue ».
+ * Correctifs d’ORCH : second relevé de la pose qui échoue pendant la course, (9 c) ouverture refusée (`EBUSY`) : « non vérifiée » ;
+ * (9 d) erreur levée par le second relevé lui-même : « non posée », aucune exception ne sort du cycle ; (9 e) lien posé au chemin :
+ * « d’un autre contenu », comme au chemin ordinaire, jamais « non posée ».
  * Deux contextes comme les essais D231 : drapeau de la plate-forme, et Windows simulé. Les réglages passent par `RECEPTION_PLACE`
  * (jamais une variable d’environnement). Montage recopié de `d231-reception-place.test.ts` (jamais importé).
  */
@@ -521,8 +524,12 @@ describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform)
     expect(readdirSync(versions).sort()).toEqual(['v1-note.txt', 'v2-note.txt']);
   });
 
-  /** Autre poste simulé : juste avant la copie de `copyFileAtomic` (création du dossier de la version), il pose lui-même `bytes` à ce chemin. */
-  async function courseAvecAutrePoste(bytes: Buffer): Promise<{ m: Montage; out: Array<{ message?: string }>; injected: number }> {
+  /**
+   * Autre poste simulé : juste avant la copie de `copyFileAtomic` (création du dossier de la version), il pose lui-même à ce chemin
+   * `pose` (des octets, ou ce que fait la fonction : un lien…). `ensuite` (cas 9 c et 9 d) pose avant le cycle des espions qui
+   * n’agissent qu’une fois la pose faite (`posee()`) : ils visent le second relevé de la pose qui échoue.
+   */
+  async function courseAvecAutrePoste(pose: Buffer | ((file: string, m: Montage) => void), ensuite?: (file: string, posee: () => boolean) => void): Promise<{ m: Montage; out: Array<{ message?: string }>; injected: number }> {
     const m = await montage();
     await sync(m.a);
     const file = fileB(m);
@@ -533,15 +540,43 @@ describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform)
       busy = true;
       try {
         realFs.mkdirSync!(dirname(file), { recursive: true });
-        writeFileSync(file, bytes);
+        if (Buffer.isBuffer(pose)) writeFileSync(file, pose);
+        else pose(file, m);
         injected += 1;
       } finally {
         busy = false;
       }
     });
+    ensuite?.(file, () => injected > 0);
     const out = await sync(m.b);
     stopSpies();
     return { m, out, injected };
+  }
+
+  /**
+   * Refuse (`EIO`) le `rang`-ième `fstat` du premier descripteur ouvert sur `file` une fois la pose faite : une erreur levée par le
+   * second relevé lui-même (`presentHasContent`, au relevé de la taille). `openNoFollowSync` fait déjà un `fstat` sans le drapeau.
+   */
+  function refuseFstat(file: string, posee: () => boolean, rang: number): () => boolean {
+    const open = realFs.openSync!;
+    const fstat = realFs.fstatSync!;
+    let fd = -1;
+    let seen = 0;
+    realFs.openSync = (...args: unknown[]) => {
+      const got = open.apply(realFs, args) as number;
+      if (fd === -1 && posee() && String(args[0]) === file) fd = got;
+      return got;
+    };
+    realFs.fstatSync = (...args: unknown[]) => {
+      if (fd !== -1 && args[0] === fd && ++seen === rang) throw Object.assign(new Error('EIO: i/o error, fstat'), { code: 'EIO' });
+      return fstat.apply(realFs, args);
+    };
+    unspy.push(() => {
+      realFs.openSync = open;
+      realFs.fstatSync = fstat;
+    });
+    nodeModule.syncBuiltinESMExports();
+    return () => seen >= rang;
   }
 
   it('(9) course de deux postes sur le même dossier : l’autre poste pose la même version pendant la copie : rien n’est compté « non posée », ni « non vérifiée »', async () => {
@@ -568,6 +603,78 @@ describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform)
     expect(files.unverified).toBeUndefined();
     expect(out[0]!.message).toMatch(/d’un autre contenu/);
     expect(out[0]!.message ?? '').not.toMatch(FRAGMENT_NON_POSEE);
+  });
+
+  it('(9 c) course de deux postes : l’autre poste pose la même version, puis son ouverture est refusée (EBUSY) au second relevé : une version non vérifiée, jamais « non posée » ni « d’un autre contenu »', async () => {
+    let refused = 0;
+    const { m, out, injected } = await courseAvecAutrePoste(BYTES, (file, posee) => {
+      spyFs(['openSync'], (_n, args) => {
+        if (posee() && String(args[0]) === file) {
+          refused += 1;
+          throw ebusy(file);
+        }
+      });
+    });
+    expect(injected).toBe(1);
+    expect(refused).toBeGreaterThan(0);
+    const files = await filesOf(m.b);
+    expect(files.unverified).toBe(1);
+    expect(files.notPlaced).toBeUndefined();
+    expect(files.altered).toBe(0);
+    expect(out[0]!.message).toMatch(/1 version non vérifiée à sa place : rien n’a été écrasé, détail dans Fichiers/);
+    expect(out[0]!.message ?? '').not.toMatch(FRAGMENT_NON_POSEE);
+    expect(out[0]!.message ?? '').not.toMatch(/d’un autre contenu/);
+    expect(readFileSync(fileB(m))).toEqual(BYTES);
+    await sync(m.b);
+    const next = await filesOf(m.b);
+    expect(next.unverified).toBeUndefined();
+    expect(next.notPlaced).toBeUndefined();
+  });
+
+  it('(9 d) course de deux postes, puis une erreur levée par le second relevé lui-même (fstat refusé) : une version non posée, aucune exception ne sort du cycle', async () => {
+    let refusedAt: () => boolean = () => false;
+    const { m, out, injected } = await courseAvecAutrePoste(BYTES, (file, posee) => {
+      refusedAt = refuseFstat(file, posee, flag !== 0 ? 2 : 3);
+    });
+    expect(injected).toBe(1);
+    expect(refusedAt()).toBe(true);
+    expect(out[0]).toMatchObject({ ok: true });
+    const files = await filesOf(m.b);
+    expect(files.notPlaced).toBe(1);
+    expect(files.unverified).toBeUndefined();
+    expect(files.altered).toBe(0);
+    expect(out[0]!.message).toMatch(/1 version non posée à sa place : modification gardée, détail dans Fichiers/);
+    // La version de l'autre poste reste telle quelle ; au cycle suivant, relevée par le chemin ordinaire : rien n'est compté.
+    expect(readFileSync(fileB(m))).toEqual(BYTES);
+    await sync(m.b);
+    const next = await filesOf(m.b);
+    expect(next.notPlaced).toBeUndefined();
+    expect(next.unverified).toBeUndefined();
+  });
+
+  it.skipIf(linkRefusal !== null)(`(9 e) course de deux postes : un lien est posé au chemin pendant la copie (vers un fichier de même contenu hors de la racine) : « d’un autre contenu » comme au chemin ordinaire, jamais « non posée » ; rien lu ni touché à travers le lien${IGNORE}`, async () => {
+    let target = '';
+    const { m, out, injected } = await courseAvecAutrePoste((file, mm) => {
+      target = join(mm.outside, 'cible.txt');
+      writeFileSync(target, BYTES);
+      chmodSync(target, 0o644);
+      symlinkSync(target, file);
+    });
+    expect(injected).toBe(1);
+    expect(lstatSync(fileB(m)).isSymbolicLink()).toBe(true);
+    const files = await filesOf(m.b);
+    expect(files.altered).toBe(1);
+    expect(files.notPlaced).toBeUndefined();
+    expect(files.unverified).toBeUndefined();
+    expect(out[0]!.message).toMatch(/d’un autre contenu/);
+    expect(out[0]!.message ?? '').not.toMatch(FRAGMENT_NON_POSEE);
+    expect(ADMITS_WRITE(target)).toBe(true);
+    // Cycle suivant : le même lien, relevé cette fois par le chemin ordinaire, est compté de la même façon.
+    await sync(m.b);
+    const next = await filesOf(m.b);
+    expect({ altered: next.altered, notPlaced: next.notPlaced, unverified: next.unverified }).toEqual({ altered: files.altered, notPlaced: files.notPlaced, unverified: files.unverified });
+    expect(ADMITS_WRITE(target)).toBe(true);
+    expect(readFileSync(target)).toEqual(BYTES);
   });
 
   it.skipIf(dirLinkRefusal !== null)(`(10) version née sur ce poste, dossier du document remplacé par un lien : une version non posée, message sans « reçue »${IGNORE_DIR}`, async () => {

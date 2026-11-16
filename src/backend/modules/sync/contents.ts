@@ -118,17 +118,19 @@ export interface ContentCycle {
    */
   filesAltered?: Set<string>;
   /**
-   * Chemins (absolus) des versions reçues dont la pose n'a pas eu lieu à ce cycle (`locate`, D233-RECEPTION-SIGNAL) : un dossier
-   * de leur chemin est un lien ou n'est plus à sa place (rien n'est lu ni écrit à travers lui), ou la pose a échoué (dossier,
-   * copie, fichier posé remplacé ou de contenu différent). Toutes les lignes refusées du cycle sont comptées, jamais les seules
-   * nouvelles ; un cas `altered` n'y est jamais. Signal seulement : l'opération reçue reste appliquée, le cycle continue,
-   * la pose est retentée à la passe suivante. Facultatif : absent, rien de tel n'a été vu.
+   * Chemins (absolus) des versions (reçues ou nées sur ce poste) dont la pose n'a pas eu lieu à ce cycle (`locate`,
+   * D233-RECEPTION-SIGNAL) : un dossier de leur chemin est un lien ou n'est plus à sa place (rien n'est lu ni écrit à travers lui),
+   * ou la pose a échoué (dossier, copie, contenu posé différent et retiré) ; un fichier ou un lien trouvé au chemin après l'échec
+   * est classé comme au chemin ordinaire (`countFailedPlacement`). Toutes les lignes refusées du cycle sont comptées, jamais les
+   * seules nouvelles ; un cas `altered` n'y est jamais. Signal seulement : la modification est gardée, le cycle continue, la pose
+   * est retentée à la passe suivante. Facultatif : absent, rien de tel n'a été vu.
    */
   filesNotPlaced?: Set<string>;
   /**
-   * Chemins (absolus) des versions reçues que ce poste n'a pas pu vérifier à leur place à ce cycle (`locate`) : fichier présent ou
-   * posé dont l'ouverture est refusée pour une autre raison qu'un lien (verrou de partage, droits). Rien n'est écrasé ; nouvel essai
-   * au cycle suivant. Facultatif : absent, rien de tel n'a été vu.
+   * Chemins (absolus) des versions (reçues ou nées sur ce poste) que ce poste n'a pas pu vérifier à leur place à ce cycle
+   * (`locate`) : fichier présent, posé, ou trouvé au chemin après l'échec de la pose (`countFailedPlacement`), dont l'ouverture est
+   * refusée pour une autre raison qu'un lien (verrou de partage, droits). Rien n'est écrasé ; nouvel essai au cycle suivant.
+   * Facultatif : absent, rien de tel n'a été vu.
    */
   filesUnverified?: Set<string>;
   /**
@@ -1258,11 +1260,25 @@ export class ManagedFiles {
   }
 
   /**
+   * Classe, pour le signal du cycle, ce qui est déjà au chemin `abs` d'un fichier à `locate` (relevé `found` par `existingAt`, ni
+   * absent ni refusé) : **seul classement** du fichier présent, au chemin ordinaire de `receive` comme au second relevé d'une pose
+   * qui échoue (`countFailedPlacement`). Fichier ordinaire : son empreinte est vérifiée (`presentHasContent`) ; même contenu,
+   * rien ; non vérifiable à ce cycle, « non vérifié » (`filesUnverified`, par chemin) ; autre contenu, « d'un autre contenu »
+   * (`filesAltered`, par empreinte). Un lien ou ce qui n'est pas un fichier ordinaire : « d'un autre contenu », jamais lu ni suivi.
+   */
+  private async classifyPresent(found: { at: Existing; stat: BigIntStats | null }, abs: string, ref: FileRef, cycle: ContentCycle): Promise<void> {
+    const same = found.at === 'file' && found.stat !== null ? await presentHasContent(this.s, abs, ref, found.stat) : false;
+    if (same === false) (cycle.filesAltered ??= new Set()).add(ref.sha256);
+    else if (same === null) (cycle.filesUnverified ??= new Set()).add(abs);
+  }
+
+  /**
    * Compte, pour le signal du cycle, une pose à `locate` qui a échoué. Deux postes qui partagent le même « Dossier des documents »
    * peuvent poser la même version en même temps : la copie du perdant est refusée alors que la version est bien là. Sauf
-   * `NotVerifiable` (déjà dite « non vérifiée »), le chemin est donc relevé de nouveau (`existingAt`) : un fichier présent est
-   * classé comme au chemin ordinaire (`presentHasContent` : même contenu, rien ; non vérifiable, « non vérifié » ; autre contenu,
-   * « d'un autre contenu ») ; « non posée » seulement s'il n'y a rien. Aucune exception ne sort du cycle.
+   * `NotVerifiable` (déjà dite « non vérifiée »), le chemin est donc relevé de nouveau (`existingAt`) : un fichier ou un lien présent
+   * est classé par la même aide que le chemin ordinaire (`classifyPresent` : même contenu, rien ; non vérifiable, « non vérifié » ;
+   * autre contenu ou lien, « d'un autre contenu ») ; « non posée » seulement s'il n'y a rien, si un dossier est refusé, ou si ce
+   * second relevé lève une erreur. Aucune exception ne sort du cycle.
    */
   private async countFailedPlacement(e: unknown, abs: string, ref: FileRef, folders: FolderMemo, cycle: ContentCycle): Promise<void> {
     if (e instanceof NotVerifiable) {
@@ -1272,9 +1288,7 @@ export class ManagedFiles {
     try {
       const again = this.existingAt(abs, folders);
       if (again.at !== 'absent' && again.at !== 'refused') {
-        const same = again.at === 'file' && again.stat !== null ? await presentHasContent(this.s, abs, ref, again.stat) : false;
-        if (same === false) (cycle.filesAltered ??= new Set()).add(ref.sha256);
-        else if (same === null) (cycle.filesUnverified ??= new Set()).add(abs);
+        await this.classifyPresent(again, abs, ref, cycle);
         return;
       }
     } catch {
@@ -1323,11 +1337,7 @@ export class ManagedFiles {
           // contenu — un lien en est un, aussi posé entre le relevé et la lecture — n'est jamais écrasé ni suivi, il est signalé
           // (DOC-1a, conception §3.3). Ouverture refusée pour une autre raison (verrou de partage…) : non vérifiable à ce cycle,
           // compté « non vérifié » (`filesUnverified`), nouvel essai au suivant.
-          if (d.locate) {
-            const same = found.at === 'file' && found.stat !== null ? await presentHasContent(this.s, r.abs, ref, found.stat) : false;
-            if (same === false) (cycle.filesAltered ??= new Set()).add(ref.sha256);
-            else if (same === null) (cycle.filesUnverified ??= new Set()).add(r.abs);
-          }
+          if (d.locate) await this.classifyPresent(found, r.abs, ref, cycle);
           continue;
         }
         try {
