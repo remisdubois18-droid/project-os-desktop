@@ -31,7 +31,8 @@ import { writeNewFile } from './write';
 import { openRelayOf } from './relay';
 import { newId } from '../../../core/domain/ids';
 import { relayFileName } from '../../../core/domain/project-relay';
-import { samePlace } from '../../util/place';
+import { NODE_PLACE_READS, placeVerdict, type PlaceStat, type PlaceVerdict } from '../../util/place';
+import { MOUNT_ADVICE, MOUNT_LABEL_SHARED, mountPermitted } from '../../workspace/mount-port';
 
 export const reservedPathOf = (folder: string): string => join(folder, PROJECT_FILES_DIR);
 
@@ -65,8 +66,17 @@ export interface ReservedIo {
   placeOf?(path: string): Promise<string>;
   /** Plate-forme pour la comparaison des chemins (casse) ; absente : celle du processus. */
   platform?: NodeJS.Platform;
+  /**
+   * Relevé du dossier partagé en suivant les liens (le volume du parent du dossier réservé, D233-DISQUE-SANS-LETTRE) ; absent :
+   * `NODE_PLACE_READS.stat` de `util/place.ts` (une seule définition du relevé du volume, comparé en `bigint`).
+   */
+  parentStat?(path: string): PlaceStat;
 }
-const RESERVED_IO: ReservedIo = { lstat: (path) => lstat(path, { bigint: true }), realpath: (path) => realpath(path) };
+/**
+ * Relevés par défaut du dossier réservé. Exporté et modifiable pour les essais seulement (réglage d'essai, sur le modèle de
+ * `COPY_PLACE` : un paramètre, jamais une variable d'environnement) : le dépôt et le chemin du dispatcher prennent cet objet.
+ */
+export const RESERVED_IO: ReservedIo = { lstat: (path) => lstat(path, { bigint: true }), realpath: (path) => realpath(path) };
 
 const identityOf = async (path: string, st: BigIntStats, io: ReservedIo): Promise<ReservedIdentity> => ({
   dev: st.dev,
@@ -105,23 +115,59 @@ export function sameReserved(a: ReservedIdentity, b: ReservedIdentity): boolean 
 const down = (folder: string, why: string): string => `Le dossier partagé « ${folder} » est injoignable : ${why}`;
 
 /**
- * Le dossier réservé est-il à sa place (revue de D229-DOSSIER-RESERVE, R1) ? Sous Windows, une jonction dont la cible n'est
- * pas de la forme « lettre de lecteur » (`\\??\\Volume{…}\\…`, `\\??\\GLOBALROOT\\…`) n'est pas vue comme un lien : `lstat` de
- * Node la suit et rend un dossier. Le chemin réel du dossier réservé doit donc être celui du dossier partagé suivi de son
- * nom ; à la casse près sous Windows et macOS (systèmes de fichiers insensibles à la casse par défaut). Chemin réel qui ne se
- * relève pas : pas de refus (jamais un faux « injoignable » ; le recoupement d'identité après la lecture reste).
+ * Verdict de place du dossier réservé (revue de D229-DOSSIER-RESERVE, R1 ; D233-DISQUE-SANS-LETTRE) : règle à deux signes de
+ * `util/place.ts` (`placeVerdict`). Sous Windows, une jonction dont la cible n'est pas de la forme « lettre de lecteur »
+ * (`\\??\\Volume{…}\\…`, `\\??\\GLOBALROOT\\…`) n'est pas vue comme un lien : `lstat` de Node la suit et rend un dossier.
+ * - chemin réel lisible : celui du dossier partagé suivi du nom attendu (à la casse près sous Windows et macOS) ; sinon `elsewhere`,
+ *   refus dur, jamais levable ;
+ * - chemin réel illisible **et** volume différent de celui du dossier partagé : `unletteredMount` (refus que la personne peut lever,
+ *   sur ce poste) ; chemin illisible sur le même volume : `here` (jamais un faux « injoignable » ; le recoupement d'identité
+ *   après la lecture reste). Le dossier partagé lui-même (la racine choisie par la personne) n'est jamais contrôlé.
  */
-async function atItsPlace(folder: string, path: string, io: ReservedIo): Promise<boolean> {
+async function reservedVerdict(folder: string, path: string, st: BigIntStats, io: ReservedIo): Promise<PlaceVerdict> {
   const place = io.placeOf ?? ((p: string) => realpath(p));
-  let expected: string;
-  let actual: string;
+  let expected: string | null = null;
+  let actual: string | null = null;
   try {
     expected = join(await place(folder), PROJECT_FILES_DIR);
+  } catch {
+    expected = null;
+  }
+  try {
     actual = await place(path);
   } catch {
-    return true;
+    actual = null;
   }
-  return samePlace(actual, expected, io.platform ?? process.platform);
+  let parentDev: bigint | null = null;
+  try {
+    parentDev = (io.parentStat ?? NODE_PLACE_READS.stat)(folder).dev;
+  } catch {
+    parentDev = null;
+  }
+  return placeVerdict({ parentDev, dev: st.dev, expected, actual, platform: io.platform ?? process.platform });
+}
+
+/** Texte de l'état « injoignable » pour un dossier réservé qui est un disque monté sans lettre (partage de projets, pour tous les comptes). */
+const unletteredText = (folder: string): string =>
+  down(folder, `« ${PROJECT_FILES_DIR} » est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) ; Project OS ne peut pas vérifier où il mène et ne le lit pas. ${MOUNT_ADVICE}.`);
+
+/**
+ * Pour `app/mount-permits.ts` (autoriser) : le dossier réservé est-il un disque monté sans lettre (verdict `unletteredMount`) ?
+ * Rend son volume et son numéro (`bigint`) et son libellé, sinon `null` (aucun dossier réglé, absent, lien, fichier, dossier ordinaire
+ * ou qui mène ailleurs). Ne crée rien.
+ */
+export async function reservedMountCandidate(db: Db, io: ReservedIo = RESERVED_IO): Promise<{ dev: bigint; ino: bigint; label: string } | null> {
+  const folder = documentsFolderOf(db);
+  if (folder === null) return null;
+  const path = reservedPathOf(folder);
+  try {
+    if (!(await stat(folder)).isDirectory()) return null;
+    const st = await io.lstat(path);
+    if (!st.isDirectory() || (await reservedVerdict(folder, path, st, io)) !== 'unletteredMount') return null;
+    return { dev: st.dev, ino: st.ino, label: MOUNT_LABEL_SHARED };
+  } catch {
+    return null;
+  }
 }
 
 /** Relève l'état du dossier partagé et du dossier réservé sans rien écrire (ni témoin, ni dossier). */
@@ -141,10 +187,16 @@ export async function inspectReserved(db: Db, io: ReservedIo = RESERVED_IO): Pro
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'absent', folder, path };
     return { kind: 'unreachable', folder, path, message: down(folder, `le dossier « ${PROJECT_FILES_DIR} » n’est pas lisible avec vos droits.`) };
   }
-  if (!st.isDirectory() || !(await atItsPlace(folder, path, io))) {
+  const verdict = st.isDirectory() ? await reservedVerdict(folder, path, st, io) : 'elsewhere';
+  if (verdict === 'elsewhere') {
     // Un lien (même vers un dossier, une jonction sous Windows) ou un fichier à cette place n'est jamais suivi ; une
-    // jonction que Node suit est vue par le contrôle de place (`atItsPlace`).
+    // jonction que Node suit est vue par le contrôle de place (`reservedVerdict`).
     return { kind: 'unreachable', folder, path, message: down(folder, `« ${PROJECT_FILES_DIR} » n’est pas un dossier ordinaire (c’est un lien ou un fichier) : il n’est pas lu.`) };
+  }
+  // Disque monté sans lettre (D233-DISQUE-SANS-LETTRE) : refus limité à ce dossier (état « injoignable », jamais une exception), levable
+  // par la personne pour ce dossier, sur ce poste, tant que le dossier est celui qu'elle a autorisé (volume et numéro).
+  if (verdict === 'unletteredMount' && !mountPermitted(db, { place: 'partage', path: PROJECT_FILES_DIR, dev: st.dev, ino: st.ino }, 'partage', MOUNT_LABEL_SHARED)) {
+    return { kind: 'unreachable', folder, path, message: unletteredText(folder) };
   }
   // Le contrôle ne vaut qu'au moment où il est fait : son identité est gardée pour être recoupée après la lecture
   // (`reservedChanged`). Ce recoupement ne ferme pas un échange suivi d'une remise en place du même dossier pendant la lecture
