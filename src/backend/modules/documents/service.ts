@@ -68,7 +68,8 @@ import { copyExportFile, prepareExportTarget } from '../../util/export-target';
 import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFd, readBoundedFile } from '../../util/bounded-file';
-import { samePlace } from '../../util/place';
+import { placeReads, readPlaceSync, samePlace, type PlaceReads, type PlaceStat } from '../../util/place';
+import { MOUNT_ADVICE, MOUNT_WHO, mountLabelOf, mountPermitted, type MountPlace } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { ADAPTERS, adapterFor, adapterOf } from './adapters';
@@ -298,7 +299,34 @@ export const DIGEST_REUSE = { recentChangeMs: 10_000 };
  * lien (Windows, chemin de volume `\\?\Volume{…}\…`) ou la casse d'un autre système (paramètres, jamais une variable
  * d'environnement).
  */
-export const COPY_PLACE: { realpath(path: string): string; platform?: NodeJS.Platform } = { realpath: (path) => realpathSync.native(path) };
+export const COPY_PLACE: { realpath(path: string): string; platform?: NodeJS.Platform; stat?: (path: string) => PlaceStat; lstat?: (path: string) => PlaceStat } = { realpath: (path) => realpathSync.native(path) };
+
+/**
+ * Relevés du contrôle de place des dossiers d'un document (`util/place.ts`, une seule définition du relevé du volume, D233) :
+ * ceux de Node, remplacés par ceux de `COPY_PLACE` quand un essai en injecte (chemin réel, volume du parent suivi et du dossier).
+ */
+const copyReads = (): PlaceReads => placeReads({ realpath: COPY_PLACE.realpath, stat: COPY_PLACE.stat, lstat: COPY_PLACE.lstat, platform: COPY_PLACE.platform });
+
+/**
+ * Dossier d'un document refusé parce que c'est un disque monté sans lettre de lecteur non autorisé sur ce poste (D233-DISQUE-SANS-LETTRE) :
+ * `place` et `path` (dans l'espace, avec des « / ») sont rendus dans `details.mount` des refus ; `label` est écrit pour une personne.
+ */
+interface MountRefusal {
+  place: MountPlace;
+  path: string;
+  label: string;
+}
+
+/** Premier dossier du chemin qui n'est pas à sa place (`placeRefusalOf`) : lien, dossier qui mène ailleurs, ou disque monté sans lettre. */
+interface PlaceRefusal {
+  /** Chemin absolu du dossier refusé. */
+  path: string;
+  cause: 'link' | 'elsewhere' | 'unletteredMount';
+  /** Seulement pour `unletteredMount` : de quoi lever le refus et le dire. */
+  mount: MountRefusal | null;
+  dev: bigint;
+  ino: bigint;
+}
 
 /** Morceau de lecture d'une empreinte : un seul tampon, réutilisé (le service est synchrone, aucune lecture imbriquée). */
 const DIGEST_CHUNK_BYTES = 256 * 1024;
@@ -677,8 +705,15 @@ function removeLink(link: string): void {
  * Dossier d'un document remplacé par un lien (D229-COPIES-SANS-LIEN, décisions (3) et (4) d'ORCH) : rien n'est écrit à
  * travers lui (relevé, publication d'une version, réception) ni changé (`opening` : ouverture de la copie de travail).
  */
-function folderLinkRefusal(link: string, documentDir: string, opening = false): PosError {
+function folderLinkRefusal(link: string, documentDir: string, opening = false, mount: MountRefusal | null = null): PosError {
   const own = link === documentDir;
+  if (mount) {
+    return new PosError(
+      'CONFLICT',
+      `${own ? 'Le dossier de ce document' : `Le dossier « ${basename(link)} » de ce document`} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien ${opening ? 'changé' : 'écrit'}. ${MOUNT_ADVICE}, puis réessayez. ${MOUNT_WHO}`,
+      { path: link, mount: { place: mount.place, path: mount.path } },
+    );
+  }
   return new PosError(
     'CONFLICT',
     `${own ? 'Le dossier de ce document' : `Le dossier « ${basename(link)} » de ce document`} a été remplacé par un lien : Project OS ne le suit pas et n’y a rien ${opening ? 'changé' : 'écrit'}. Remettez ${own ? 'le dossier du document' : 'ce dossier'} à sa place, puis réessayez.`,
@@ -708,9 +743,16 @@ type TemplateGesture = 'write' | 'publish' | 'remove';
  * rien n'est écrit à travers lui (import d'une version, copie, bibliothèque), protégé (publication : pas de `chmod`) ni
  * retiré (abandon d'un brouillon). Ne vaut que pour le geste local : une opération reçue n'est jamais refusée (le point fait foi).
  */
-function templateLinkRefusal(link: string, root: string, gesture: TemplateGesture = 'write'): PosError {
+function templateLinkRefusal(link: string, root: string, gesture: TemplateGesture = 'write', mount: MountRefusal | null = null): PosError {
   const name = relative(root, link).split(sep).join('/');
   const did = gesture === 'publish' ? 'publié ni changé' : gesture === 'remove' ? 'retiré ni changé' : 'écrit';
+  if (mount) {
+    return new PosError(
+      'CONFLICT',
+      `Un dossier des modèles est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien ${did}. ${MOUNT_ADVICE}, puis réessayez. ${MOUNT_WHO}`,
+      { path: link, mount: { place: mount.place, path: mount.path } },
+    );
+  }
   const put = gesture === 'write' ? 'dossier ou ce fichier' : gesture === 'remove' ? 'dossier' : 'fichier ou ce dossier';
   return new PosError(
     'CONFLICT',
@@ -795,6 +837,8 @@ function closeQuietly(fd: number): void {
 }
 
 /**
+ * Source choisie par la personne seulement (`chosenSourceLink`, décision 9 d'ORCH de D233 : hors de la règle à deux signes, lue
+ * comme avant). Les dossiers d'un document passent par `placeRefusalOf` (`util/place.ts`, verdict à deux signes).
  * Dossier `dir` sous `root` à sa place (D229-COPIES-SANS-LIEN (5), règle d'`atItsPlace` de `projectfile/shared.ts`) : sous
  * Windows, une jonction vers un chemin de volume (`\\?\Volume{…}\…`) n'est pas vue comme un lien par `lstat` de Node. Son
  * chemin réel doit être celui de `root` suivi du chemin relatif ; à la casse près sous Windows, à la casse et à la forme
@@ -1834,7 +1878,8 @@ export class DocumentService {
         throw new PosError('CONFLICT', 'Le fichier de cette version a changé pendant la publication : Project OS n’y a rien protégé ni publié. Réessayez.', { path });
       }
       if (place === 'names') throw templateOtherNameRefusal(path, 'publish');
-      throw templateLinkRefusal(this.copyLink(relativePath) ?? path, root, 'publish');
+      const link = this.copyLink(relativePath);
+      throw templateLinkRefusal(link ?? path, root, 'publish', this.placeRefusalOf(link));
     }
     return { fd: null, linked: place === 'link', changed: place === 'changed', named: place === 'names' };
   }
@@ -1871,7 +1916,7 @@ export class DocumentService {
       if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut pas être supprimée.');
       const t = this.templateRow(v.template_id);
       linkedDir = this.copyLink(dirname(v.relative_path));
-      if (linkedDir !== null && !received) throw templateLinkRefusal(linkedDir, this.abs('files/documents'), 'remove');
+      if (linkedDir !== null && !received) throw templateLinkRefusal(linkedDir, this.abs('files/documents'), 'remove', this.placeRefusalOf(linkedDir));
       // Sous Windows, retirer un fichier à plusieurs noms en retire l'attribut « lecture seule » commun : geste local refusé, rien retiré.
       if (linkedDir === null && !received && onWindows() && hasOtherName(this.abs(v.relative_path))) throw templateOtherNameRefusal(this.abs(v.relative_path), 'remove');
       this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
@@ -2238,22 +2283,58 @@ export class DocumentService {
    * (`openNoFollowSync`).
    */
   private copyLink(relativePath: string): string | null {
+    const refusal = this.refusalOf(relativePath);
+    this.lastRefusal = refusal;
+    return refusal?.path ?? null;
+  }
+
+  /** Dernier refus rendu par `copyLink` : les gestes qui refusent lisent sa cause (`placeRefusalOf`) juste après l'appel. */
+  private lastRefusal: PlaceRefusal | null = null;
+
+  /**
+   * Le dossier `link`, que `copyLink` vient de rendre, est-il refusé parce que c'est un disque monté sans lettre non autorisé ?
+   * Rend de quoi dire le refus et lever le choix (`details.mount`, libellé tiré de la base, sans identifiant), sinon `null`
+   * (lien ou dossier qui mène ailleurs : refus d'origine, jamais levable).
+   */
+  private placeRefusalOf(link: string | null): MountRefusal | null {
+    return link !== null && this.lastRefusal?.path === link ? this.lastRefusal.mount : null;
+  }
+
+  /**
+   * Marche de `copyLink`, avec la cause (D233-DISQUE-SANS-LETTRE) : le premier dossier du chemin qui n'est pas à sa place,
+   * jugé par `readPlaceSync` et `placeVerdict` (`util/place.ts`, une seule règle) : lien, dossier qui mène ailleurs (refus dur,
+   * jamais levable) ou disque monté sans lettre de lecteur (`unletteredMount`, refus que la personne peut lever pour ce dossier,
+   * sur ce poste : `mountPermitted`). Un dossier refusé est noté dans la mémoire des refus récents, avec son libellé tiré de la
+   * base (titre du document, sans identifiant). `candidate` : le chemin (dans l'espace) du dossier dont on demande l'autorisation :
+   * il n'est ni consulté ni noté (`mountCandidate`) ; chaque niveau au-dessus doit être à sa place ou déjà autorisé.
+   */
+  private refusalOf(relativePath: string, candidate?: string): PlaceRefusal | null {
     const root = this.abs('files/documents');
     const rel = relative(root, this.abs(relativePath));
     if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
-    let cur = root;
-    for (const part of rel.split(sep)) {
-      cur = join(cur, part);
-      let st: Stats;
-      try {
-        st = lstatSync(cur);
-      } catch {
-        return null; // absent (ou illisible) : rien n'est lu au-delà ; l'usage le dira
-      }
-      if (st.isSymbolicLink() || (st.isDirectory() && !atItsPlace(root, cur))) return cur;
-      if (!st.isDirectory()) return null;
+    for (const level of readPlaceSync(root, rel.split(sep), copyReads())) {
+      if (level.kind === 'link') return { path: level.path, cause: 'link', mount: null, dev: level.dev, ino: level.ino };
+      if (level.kind === 'other') return null;
+      if (level.verdict === 'elsewhere') return { path: level.path, cause: 'elsewhere', mount: null, dev: level.dev, ino: level.ino };
+      if (level.verdict !== 'unletteredMount') continue;
+      const path = `files/documents/${level.rel}`;
+      const label = mountLabelOf(this.s.db, 'documents', path);
+      const refusal: PlaceRefusal = { path: level.path, cause: 'unletteredMount', mount: { place: 'documents', path, label }, dev: level.dev, ino: level.ino };
+      if (path === candidate) return refusal;
+      if (!mountPermitted(this.s.db, { place: 'documents', path, dev: level.dev, ino: level.ino }, 'documents', label)) return refusal;
     }
     return null;
+  }
+
+  /**
+   * Pour `app/mount-permits.ts` (autoriser un disque monté sans lettre) : le dossier `path` (dans l'espace, `files/documents/…`) est-il
+   * un disque monté sans lettre (verdict `unletteredMount`), sans lien ni dossier qui mène ailleurs à aucun niveau, chaque niveau au-dessus
+   * étant à sa place ou déjà autorisé ? Rend son volume et son numéro (`bigint`) et son libellé, sinon `null`. Ne crée rien.
+   */
+  mountCandidate(path: string): { dev: bigint; ino: bigint; label: string } | null {
+    const refusal = this.refusalOf(path, path);
+    if (!refusal || refusal.cause !== 'unletteredMount' || refusal.mount?.path !== path) return null;
+    return { dev: refusal.dev, ino: refusal.ino, label: refusal.mount.label };
   }
 
   /**
@@ -2262,7 +2343,7 @@ export class DocumentService {
    */
   private assertTemplatePathInPlace(relativePath: string, gesture: TemplateGesture = 'write'): void {
     const link = this.copyLink(relativePath);
-    if (link) throw templateLinkRefusal(link, this.abs('files/documents'), gesture);
+    if (link) throw templateLinkRefusal(link, this.abs('files/documents'), gesture, this.placeRefusalOf(link));
   }
 
   /**
@@ -2302,7 +2383,7 @@ export class DocumentService {
   /** Dossier `relativeDir` du document (ou l'un de ceux au-dessus) remplacé par un lien : refus (`folderLinkRefusal`). */
   private assertFolderInPlace(documentId: string, relativeDir: string, opening = false): void {
     const link = this.copyLink(relativeDir);
-    if (link) throw folderLinkRefusal(link, this.abs(`files/documents/${documentId}`), opening);
+    if (link) throw folderLinkRefusal(link, this.abs(`files/documents/${documentId}`), opening, this.placeRefusalOf(link));
   }
 
   /**
@@ -3279,8 +3360,12 @@ export class DocumentService {
     // Lien à la place de la copie ou d'un dossier au-dessus d'elle (D229-COPIES-SANS-LIEN, décisions (A) et (C)) : jamais
     // lu. Relevé automatique : passé, comme une copie verrouillée ; relevé demandé ou conservation : refusé ; l'ouverture
     // recrée une copie remplacée par un lien (`pathToOpen`).
-    if (this.copyLink(details.working_path)) {
+    const workingLink = this.copyLink(details.working_path);
+    if (workingLink) {
       if (mode === 'automatic') return null;
+      // Cause « disque monté sans lettre » : le texte de la règle (quoi faire, où) ; sinon le refus d'origine (`copyReadRefusal` inchangée).
+      const mount = this.placeRefusalOf(workingLink);
+      if (mount) throw folderLinkRefusal(workingLink, this.abs(`files/documents/${details.document_id}`), false, mount);
       throw copyReadRefusal(isOne, 'ELOOP');
     }
     // Dossier où le relevé écrit (`versions/`) remplacé par un lien (décision (4)) : rien n'y est écrit, avant même de
@@ -3288,7 +3373,7 @@ export class DocumentService {
     const folderLink = this.copyLink(`files/documents/${details.document_id}/versions`);
     if (folderLink) {
       if (mode === 'automatic') return null;
-      throw folderLinkRefusal(folderLink, this.abs(`files/documents/${details.document_id}`));
+      throw folderLinkRefusal(folderLink, this.abs(`files/documents/${details.document_id}`), false, this.placeRefusalOf(folderLink));
     }
     const check = vouched ? 'different' : this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
     if (check === 'unreadable' && mode === 'refuse') {
@@ -4655,3 +4740,6 @@ export class DocumentService {
     return { divergences: this.divergences(documentId, versionId), issues: [] };
   }
 }
+
+/** Service des documents de la session (le même que celui du module : clé « documents »), pour `app/mount-permits.ts`. */
+export const documentServiceOf = (session: WorkspaceSession): DocumentService => session.service('documents', (s) => new DocumentService(s));

@@ -10,6 +10,22 @@ import { NAME_HISTORY_MAX } from '../../core/domain/session-name';
 
 /** Messages fermés gardés par espace. */
 export const END_NOTICES_CLOSED_MAX = 100;
+/** Dossiers autorisés (disque monté sans lettre) gardés par espace (D233-DISQUE-SANS-LETTRE). */
+export const MOUNT_PERMITS_MAX = 50;
+
+/**
+ * Autorisation d'un dossier créé par Project OS qui est un disque monté sans lettre de lecteur (D233-DISQUE-SANS-LETTRE) :
+ * le dossier tel qu'il est (`place`, `path` dans l'espace avec des « / », `dev` et `ino` en chiffres décimaux, relevés en `bigint`).
+ */
+export const MountPermitSchema = z.object({
+  place: z.enum(['documents', 'partage']),
+  path: z.string().min(1).max(1024),
+  dev: z.string().regex(/^\d{1,40}$/),
+  ino: z.string().regex(/^\d{1,40}$/),
+  allowedAt: z.string().max(64),
+  label: z.string().max(300),
+});
+export type MountPermit = z.infer<typeof MountPermitSchema>;
 
 const SettingsSchema = z.object({
   version: z.literal(1),
@@ -53,6 +69,15 @@ const SettingsSchema = z.object({
   endNoticesClosed: z
     .record(z.string(), z.array(z.string().max(120)).catch([]).transform((ids) => ids.slice(-END_NOTICES_CLOSED_MAX)))
     .catch({}),
+  /**
+   * Disques montés sans lettre autorisés sur ce poste (D233-DISQUE-SANS-LETTRE) : réglage de ce poste, clé = identifiant d'espace,
+   * jamais dans la base de l'espace, jamais sauvegardé ni synchronisé ; cinquante au plus par espace (les plus anciens sortent).
+   * `.catch` : une valeur illisible (ou une entrée abîmée) ne vaut aucune autorisation et ne fait perdre ni le profil ni les
+   * espaces récents.
+   */
+  mountPermits: z
+    .record(z.string(), z.array(MountPermitSchema).catch([]).transform((permits) => permits.slice(-MOUNT_PERMITS_MAX)))
+    .catch({}),
   /** Noms adoptés depuis la confirmation (le plus ancien en premier), dix au plus ; illisible : vide. */
   nameHistory: z
     .array(z.object({ name: z.string(), at: z.string() }))
@@ -61,7 +86,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'launch', reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [], endNoticesClosed: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'launch', reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 
 export class AppSettingsStore {
@@ -103,14 +128,27 @@ export class AppSettingsStore {
     return structuredClone(this.data);
   }
 
+  /**
+   * Remplace les réglages puis les écrit. Si une étape après le remplacement de la mémoire échoue (dossier ou écriture), la valeur
+   * en mémoire est rétablie et l'erreur rendue, pour tous les réglages (D-233, décision 12 d'ORCH) : une autorisation ou un autre
+   * réglage jamais écrit ne reste pas valable en mémoire jusqu'au redémarrage.
+   */
   update(fn: (draft: AppSettings) => void): AppSettings {
     const draft = structuredClone(this.data);
     fn(draft);
+    const previous = this.data;
+    const wasUnreadable = this.unreadable;
     this.data = SettingsSchema.parse(draft);
-    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    if (this.unreadable) this.keepUnreadableCopy();
-    // Temporaire recréé en 0600, synchronisé sur le disque avant renommage (SEC-D-8 ; revue zone 1 m-5).
-    writePrivateFileDurable(this.file, JSON.stringify(this.data, null, 2));
+    try {
+      mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+      if (this.unreadable) this.keepUnreadableCopy();
+      // Temporaire recréé en 0600, synchronisé sur le disque avant renommage (SEC-D-8 ; revue zone 1 m-5).
+      writePrivateFileDurable(this.file, JSON.stringify(this.data, null, 2));
+    } catch (e) {
+      this.data = previous;
+      this.unreadable = wasUnreadable;
+      throw e;
+    }
     return this.get();
   }
 }
