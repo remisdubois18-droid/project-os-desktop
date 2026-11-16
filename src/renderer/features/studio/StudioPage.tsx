@@ -154,7 +154,7 @@ export function StudioPage() {
   // Brouillons archivés : lus seulement avec le droit de lecture (jamais ouvert à un compte sans attribution) ; restaurés avec le droit d'écriture.
   const canViewArchived = useCan('methods.archivedDrafts');
   const canRestoreDraft = useCan('methods.restoreDraft');
-  const archivedDrafts = useQuery(async () => (canViewArchived ? await call('methods.archivedDrafts', {}) : []), [canViewArchived], (n) => n.some((x) => x.entityKind === 'method')).data ?? [];
+  const archivedDrafts = useQuery(async () => (canViewArchived ? ((await callIfAllowed('methods.archivedDrafts', {})) ?? []) : []), [canViewArchived], (n) => n.some((x) => x.entityKind === 'method')).data ?? [];
   // Ajouter une méthode prête à l'emploi = importer une méthode (administration).
   const canAddLibrary = rights.importDefinition;
   const navigation = useContext(NavigationContext);

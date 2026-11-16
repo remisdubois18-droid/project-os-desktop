@@ -22,7 +22,7 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => (await import
   call: vi.fn(async (method: string, params?: { ids?: string[]; includeDeleted?: boolean }) => {
     bridge.calls.push(method);
     if (method === 'access.status') return { team: bridge.team };
-    if (method === 'access.myPermissions') return { capabilities: [...bridge.granted].map((m) => ({ method: m, decision: 'granted' })) };
+    if (method === 'access.myPermissions') return { account: null, capabilities: [...bridge.granted].map((m) => ({ method: m, decision: 'granted' })) };
     if (method === 'items.list') {
       if (bridge.listError) throw bridge.listError;
       return bridge.items.filter((i) => (params?.includeDeleted || !i.deletedAt) && (!params?.ids || params.ids.includes(i.id)));

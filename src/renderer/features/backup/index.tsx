@@ -4,7 +4,7 @@
  * programmée réussie a plus de 7 jours (REV-DE-1, P8b). `RestoreBackupDialog` est exporté pour une éventuelle entrée
  * « Restaurer une sauvegarde » sur l'accueil (demande au coordinateur).
  */
-import { call } from '../../api/client';
+import { accountOfStatus, call, callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import type { FeatureModule } from '../types';
 import { BackupPage } from './BackupPage';
@@ -19,7 +19,7 @@ export { RestoreBackupDialog } from './RestoreBackupDialog';
 function FreshnessBanner() {
   const access = useQuery(() => call('access.status'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const allowed = access.data ? !access.data.team || access.data.canManage : false;
-  const fresh = useQuery(() => (allowed ? call('backup.freshness') : Promise.resolve(null)), [allowed], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const fresh = useQuery(() => (allowed ? callFor(accountOfStatus(access.data ?? {}), 'backup.freshness') : Promise.resolve(null)), [allowed], (n) => n.some((x) => x.entityKind === 'workspace'));
   const f = fresh.data;
   if (!allowed || !f || !f.configured || !f.stale) return null;
   return (

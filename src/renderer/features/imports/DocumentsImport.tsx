@@ -42,7 +42,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DocumentCandidate, DocumentScan, ImportBatchDetail } from '../../../core/contracts/api/imports';
 import { ApiError, call, isAccountChanged, toApiError } from '../../api/client';
-import { loadGenerations, permissionFor, type Permission } from '../../components/permissions';
+import { capabilitiesFor, loadGenerations, permissionFor, type Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -172,7 +172,7 @@ async function situation(projectId: string): Promise<Situation | null> {
   try {
     const status = await call('access.status');
     if (!status.team) return { accountId: undefined, record: 'yes', create: 'yes', scan: 'yes' };
-    const mine = await call('access.myPermissions', { projectId });
+    const mine = { capabilities: await capabilitiesFor(status.currentAccount?.id ?? null, projectId) };
     const of = (method: string): Permission => {
       const decision = mine.capabilities.find((c) => c.method === method)?.decision;
       return decision === 'always' || decision === 'granted' ? 'yes' : decision === 'partial' ? 'partial' : 'no';

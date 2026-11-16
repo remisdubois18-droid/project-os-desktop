@@ -17,7 +17,7 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
       if (failStatus) throw new Error('lecture impossible');
       return { team };
     }
-    if (method === 'access.myPermissions') return { capabilities: decision ? [{ method: 'portfolio.overview', decision }] : [] };
+    if (method === 'access.myPermissions') return { account: null, capabilities: decision ? [{ method: 'portfolio.overview', decision }] : [] };
     if (method === 'portfolio.overview') return { rows: [] };
     throw new Error(`appel inattendu : ${method}`);
   }),

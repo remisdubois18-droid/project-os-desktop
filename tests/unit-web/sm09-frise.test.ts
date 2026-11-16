@@ -108,7 +108,7 @@ describe('écriture du brouillon : droit lu puis appel (D-121)', () => {
   };
   it('lit le droit avec decisionFor puis appelle par callFor, jamais par call directement', async () => {
     const calls: string[] = [];
-    mockClient(calls, { team: true, currentAccount: { id: 'a1' } }, { capabilities: [{ method: 'methods.updateDraft', decision: 'granted' }] });
+    mockClient(calls, { team: true, currentAccount: { id: 'a1' } }, { account: { id: 'a1', name: 'Compte', active: true }, capabilities: [{ method: 'methods.updateDraft', decision: 'granted' }] });
     const { writeDraft } = await import('../../src/renderer/features/studio/DraftEditor');
     expect(await writeDraft({ key: 'user.m', version: '1.0.0', definition: def() })).not.toBeNull();
     expect(calls).toEqual(['call:access.status', 'call:access.myPermissions', 'callFor:a1:methods.updateDraft']);
@@ -122,7 +122,7 @@ describe('écriture du brouillon : droit lu puis appel (D-121)', () => {
   });
   it('sans droit, rien n’est écrit', async () => {
     const calls: string[] = [];
-    mockClient(calls, { team: true, currentAccount: { id: 'a1' } }, { capabilities: [{ method: 'methods.updateDraft', decision: 'denied' }] });
+    mockClient(calls, { team: true, currentAccount: { id: 'a1' } }, { account: { id: 'a1', name: 'Compte', active: true }, capabilities: [{ method: 'methods.updateDraft', decision: 'denied' }] });
     const { writeDraft } = await import('../../src/renderer/features/studio/DraftEditor');
     expect(await writeDraft({ key: 'user.m', version: '1.0.0', definition: def() })).toBeNull();
     expect(calls.some((c) => c.includes('methods.updateDraft'))).toBe(false);

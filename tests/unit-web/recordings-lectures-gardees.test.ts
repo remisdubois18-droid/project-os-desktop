@@ -31,7 +31,7 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
   call: vi.fn(async (method: string, params?: unknown) => {
     calls.push({ method, params });
     if (method === 'access.status') return { team: true };
-    if (method === 'access.myPermissions') return { capabilities: Object.entries(decisions).map(([m, decision]) => ({ method: m, decision })) };
+    if (method === 'access.myPermissions') return { account: null, capabilities: Object.entries(decisions).map(([m, decision]) => ({ method: m, decision })) };
     if (forbid.includes(method)) throw new FakeApiError('FORBIDDEN', 'Refusé');
     if (GUARDED.includes(method)) return method === 'recordings.meeting' ? { captures: [], recordings: [], consents: [], recordingConsent: null } : [];
     throw new Error(`appel inattendu : ${method}`);
