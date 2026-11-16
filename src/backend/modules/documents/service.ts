@@ -734,6 +734,23 @@ function onWindows(): boolean {
   return (COPY_PLACE.platform ?? process.platform) === 'win32';
 }
 
+/**
+ * Relevé final de la source choisie (`readChosenSource`, D-232) : le chemin (`now`, `lstat` bigint) désigne-t-il encore le nœud ouvert
+ * et lu (`held`, `fstat` bigint du descripteur), et en est-il le seul nom ? `names` : un second nom ; `changed` : absent, autre chose
+ * qu'un fichier ordinaire, ou autre nœud ; `same` sinon. Même nœud : même numéro ; numéro 0 (système de fichiers qui n'en donne pas) :
+ * même taille et même date de modification, le recoupement d'`openNoFollowSync` sous Windows. Volume comparé hors Windows seulement
+ * (sous Windows, deux API de relevé : risque de faux refus non éprouvé). Limite écrite : sous une vraie course entre processus, le
+ * nombre de noms peut se lire 1 pendant le retrait d'un second nom (constaté sous Linux, ext4) ; Node n'offre ni `openat` ni lecture
+ * sûre par descripteur de dossier.
+ */
+export function chosenNodeVerdict(held: BigIntStats, now: BigIntStats | undefined, windows: boolean): 'same' | 'names' | 'changed' {
+  if (now === undefined || !now.isFile()) return 'changed';
+  if (now.nlink > 1n) return 'names';
+  if (!windows && now.dev !== held.dev) return 'changed';
+  const sameNode = held.ino !== 0n ? now.ino === held.ino : now.size === held.size && now.mtimeNs === held.mtimeNs;
+  return sameNode ? 'same' : 'changed';
+}
+
 /** Le chemin est un fichier ordinaire qui a plus d'un nom (`lstat` bigint ; ni lien symbolique ni dossier, dont `nlink` ne compte pas les noms). */
 function hasOtherName(path: string): boolean {
   try {
@@ -1332,15 +1349,17 @@ export class DocumentService {
         throw e;
       }
       if (fstatSync(fd, { bigint: true }).nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
-      // D-232 (seconde relecture des correctifs d'ORCH) : un seul nom sur le descripteur ne prouve pas que ce nom est le chemin choisi
-      // (second nom d'un fichier hors de l'espace dont le nom de l'espace est retiré juste après l'ouverture). Relevé final du chemin, à
-      // un même instant : il désigne ce nœud (même numéro, sauf numéro 0) et en est le seul nom ; volume non comparé sous Windows (deux
-      // API de relevé, risque de faux refus non éprouvé).
-      const now = lstatSync(chosenPath, { bigint: true, throwIfNoEntry: false });
-      if (now !== undefined && now.isFile() && now.nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
-      if (now === undefined || !now.isFile() || (!onWindows() && now.dev !== held.dev) || (held.ino !== 0n && now.ino !== held.ino)) {
-        throw new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
-      }
+      // D-232 (relectures des correctifs d'ORCH) : un seul nom sur le descripteur ne prouve pas que ce nom est le chemin choisi (second
+      // nom d'un fichier hors de l'espace dont le nom de l'espace est retiré juste après l'ouverture), ni que les dossiers du chemin
+      // sont restés à leur place (dossier remplacé par un lien entre la marche et l'ouverture). Après la lecture : marche des dossiers
+      // refaite, relevé final du chemin (`chosenNodeVerdict`), puis marche refaite encore.
+      const moved = this.chosenSourceLink(chosenPath);
+      if (moved !== null) throw chosenSourceLink(moved);
+      const verdict = chosenNodeVerdict(held, lstatSync(chosenPath, { bigint: true, throwIfNoEntry: false }), onWindows());
+      if (verdict === 'names') throw chosenSourceLink(chosenPath, 'names');
+      if (verdict === 'changed') throw new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
+      const movedAfter = this.chosenSourceLink(chosenPath);
+      if (movedAfter !== null) throw chosenSourceLink(movedAfter);
       return bytes;
     } finally {
       closeQuietly(fd);

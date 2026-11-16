@@ -18,10 +18,12 @@ describe('lecture FD bornée partagée', () => {
     const { path } = source(); expect(readBoundedFile(path, 5, 'Source', { noFollow: true, checkMtime: true }).toString()).toBe('exact');
   });
   // D-232 : lecture d'un descripteur déjà ouvert par l'appelant (source choisie lue sur le descripteur contrôlé).
-  it('readBoundedFd : lit tout le fichier depuis le début, même sur un descripteur déjà lu ; l’appelant garde le descripteur', () => {
+  it('readBoundedFd : lit tout le fichier depuis le début, même sur un descripteur déjà lu ; l’appelant garde le descripteur', async () => {
     const { path } = source(); const fd = fs.openSync(path, 'r');
+    // Lecture préalable par le vrai readSync : un espion d'un essai précédent peut survivre à restoreAllMocks (module simulé).
+    const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
     try {
-      const head = Buffer.alloc(3); expect(fs.readSync(fd, head, 0, 3, null)).toBe(3);
+      const head = Buffer.alloc(3); expect(actual.readSync(fd, head, 0, 3, null)).toBe(3);
       expect(readBoundedFd(fd, 5, 'Source').toString()).toBe('exact');
       expect(fs.fstatSync(fd).isFile()).toBe(true);
     } finally { fs.closeSync(fd); }
@@ -49,15 +51,20 @@ describe('lecture FD bornée partagée', () => {
   it('une modification réelle de même taille est détectée seulement quand checkMtime est demandé', async () => {
     const { path } = source(); const original = (await vi.importActual<typeof import('node:fs')>('node:fs')).readSync;
     const initial = fs.statSync(path).mtimeMs;
-    vi.spyOn(fs, 'readSync').mockImplementation(((...args: Parameters<typeof fs.readSync>) => {
-      const n = original(...args); fs.writeFileSync(path, 'other'); fs.utimesSync(path, new Date(initial + 10_000), new Date(initial + 10_000)); return n;
-    }) as typeof fs.readSync);
-    expect(() => readBoundedFile(path, 5, 'Source', { checkMtime: true })).toThrow('Source a changé pendant la lecture');
-    vi.restoreAllMocks(); fs.writeFileSync(path, 'exact');
-    vi.spyOn(fs, 'readSync').mockImplementation(((...args: Parameters<typeof fs.readSync>) => {
-      const n = original(...args); fs.utimesSync(path, new Date(initial + 20_000), new Date(initial + 20_000)); return n;
-    }) as typeof fs.readSync);
-    expect(readBoundedFile(path, 5).toString()).toBe('exact');
+    // D-232 : espions désarmés à la fin (leur implémentation survit à restoreAllMocks sous le module simulé : fuite vers les essais
+    // suivants, vue en ordre aléatoire).
+    let armed = true;
+    try {
+      vi.spyOn(fs, 'readSync').mockImplementation(((...args: Parameters<typeof fs.readSync>) => {
+        const n = original(...args); if (armed) { fs.writeFileSync(path, 'other'); fs.utimesSync(path, new Date(initial + 10_000), new Date(initial + 10_000)); } return n;
+      }) as typeof fs.readSync);
+      expect(() => readBoundedFile(path, 5, 'Source', { checkMtime: true })).toThrow('Source a changé pendant la lecture');
+      armed = false; vi.restoreAllMocks(); fs.writeFileSync(path, 'exact'); armed = true;
+      vi.spyOn(fs, 'readSync').mockImplementation(((...args: Parameters<typeof fs.readSync>) => {
+        const n = original(...args); if (armed) fs.utimesSync(path, new Date(initial + 20_000), new Date(initial + 20_000)); return n;
+      }) as typeof fs.readSync);
+      expect(readBoundedFile(path, 5).toString()).toBe('exact');
+    } finally { armed = false; }
   });
   it.skipIf(process.platform === 'win32')('refuse un FIFO sans bloquer avant le contrôle fstat', () => {
     const { root } = source(); const fifo = join(root, 'fifo');
