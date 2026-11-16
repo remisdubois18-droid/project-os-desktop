@@ -48,8 +48,12 @@ describe('fichier source des 6 méthodes restantes (M2-K-4)', () => {
       'connectors.update': app.call('connectors.update', { id: unknownId, rev: 1, filePath: path } as never),
     });
     const run = async (path: string) => {
+      // Gestionnaire attaché à chaque appel dès sa création (D-232) : les six appels partent ensemble ; attendus un à un,
+      // un refus tombé pendant l'attente d'un autre (importTemplate attend désormais un vrai retrait asynchrone) serait sinon
+      // un rejet non traité.
+      const pending = Object.entries(calls(path)).map(([k, p]) => [k, code(p)] as const);
       const out: Record<string, string> = {};
-      for (const [k, p] of Object.entries(calls(path))) out[k] = await code(p);
+      for (const [k, c] of pending) out[k] = await c;
       return out;
     };
     const fromBeta = await run(betaFile);
