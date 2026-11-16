@@ -195,8 +195,6 @@ export interface StationMounts {
   refused: StationMount[];
   /** Autorisés sur ce poste, pour l'espace ouvert (50 au plus), le plus récent en premier. */
   allowed: StationMount[];
-  /** Le compte peut-il autoriser (droit d'écrire dans l'espace) ? Vrai en espace individuel. Sert à rendre le bouton inactif. */
-  canAllow: boolean;
 }
 
 export interface NameStatus {

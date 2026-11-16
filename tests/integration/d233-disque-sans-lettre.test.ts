@@ -176,7 +176,7 @@ describe('partage de projets : le dossier réservé « projets-partages »', () 
     const m = await mountsOf();
     expect(m.allowed).toEqual([]);
     expect(m.refused).toMatchObject([{ place: 'partage', path: PROJECT_FILES_DIR, label: 'Dossier « projets-partages » du dossier partagé', seenIn: 'partage' }]);
-    expect(m.canAllow).toBe(true);
+    expect(Object.keys(m).sort()).toEqual(['allowed', 'refused']); // contrat : jamais de `canAllow` (tout compte actif peut autoriser)
   });
 
   it('le dépôt est refusé avec le même texte, rien n’est écrit', async () => {
@@ -508,6 +508,25 @@ describe('contrat : workspace.mounts, allowMount, forgetMount', () => {
       ['partage', 'projets-partages/sous'],
     ] as const) {
       expect(await rejection(app.call('workspace.allowMount', { place, path, acknowledged: true })), `${place} ${path}`).toMatchObject({ code: 'VALIDATION' });
+    }
+    expect(settings().mountPermits).toEqual({});
+    expect(traces()).toEqual([]);
+  });
+
+  it('retrait d’un chemin mal formé : même refus VALIDATION (BAD_PATH) que l’autorisation, rien d’écrit ni de tracé', async () => {
+    for (const [place, path] of [
+      ['documents', '/etc'],
+      ['documents', 'files/documents/../../x'],
+      ['documents', 'files/documents'],
+      ['documents', 'files\\documents\\x'],
+      ['documents', 'ailleurs/x'],
+      ['partage', 'files/documents/x'],
+      ['partage', 'projets-partages/sous'],
+    ] as const) {
+      const allowed = await rejection(app.call('workspace.allowMount', { place, path, acknowledged: true }));
+      const forgotten = await rejection(app.call('workspace.forgetMount', { place, path }));
+      expect(forgotten, `${place} ${path}`).toMatchObject({ code: 'VALIDATION', details: { reason: 'bad_path' } });
+      expect(forgotten.message, `${place} ${path}`).toBe(allowed.message);
     }
     expect(settings().mountPermits).toEqual({});
     expect(traces()).toEqual([]);

@@ -89,12 +89,12 @@ export class MountPermits {
   }
 
   /** Les deux listes de l'espace : refusés récemment (le plus récent d'abord) et autorisés (le plus récent d'abord). */
-  view(workspaceId: string, canAllow: boolean): StationMounts {
+  view(workspaceId: string): StationMounts {
     const refused = [...(this.refusals.get(workspaceId) ?? [])].reverse();
     const allowed = [...(this.settings.get().mountPermits[workspaceId] ?? [])]
       .reverse()
       .map((p): StationMount => ({ place: p.place, path: p.path, label: p.label, at: p.allowedAt }));
-    return { refused, allowed, canAllow };
+    return { refused, allowed };
   }
 
   private writePermits(workspaceId: string, change: (list: MountPermit[]) => MountPermit[]): void {
@@ -138,8 +138,9 @@ export class MountPermits {
     this.dropRefusal(workspaceId, input);
   }
 
-  /** Retire toute autorisation de ce dossier pour l'espace ouvert et le trace (s'il y en avait une). Trace impossible : rétabli, erreur rendue. */
+  /** Retire toute autorisation de ce dossier pour l'espace ouvert et le trace (s'il y en avait une). Chemin mal formé : refus `VALIDATION`, comme `allow`. Trace impossible : rétabli, erreur rendue. */
   forget(session: WorkspaceSession, input: { place: MountPlace; path: string }): void {
+    if (!wellFormedMountPath(input.place, input.path)) throw new PosError('VALIDATION', BAD_PATH, { reason: 'bad_path' });
     const workspaceId = session.info.id;
     const previous = this.settings.get().mountPermits[workspaceId] ?? [];
     const removed = previous.filter((p) => MountPermits.same(p, input));

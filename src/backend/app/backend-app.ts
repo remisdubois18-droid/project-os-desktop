@@ -381,9 +381,9 @@ export class BackendApp {
 
   /* ------------------------------------------------------------ Disques montés sans lettre (D233) */
 
-  /** Refusés récemment (mémoire de session) et autorisés sur ce poste, pour l'espace ouvert. `canAllow` : décidé par l'appelant (droit d'écrire dans l'espace). */
-  mounts(canAllow: boolean): StationMounts {
-    return this.mountPermits.view(this.requireSession().info.id, canAllow);
+  /** Refusés récemment (mémoire de session) et autorisés sur ce poste, pour l'espace ouvert. */
+  mounts(): StationMounts {
+    return this.mountPermits.view(this.requireSession().info.id);
   }
 
   /** Autorise sur ce poste un dossier refusé de l'espace ouvert (voir `MountPermits.allow`). */

@@ -9,7 +9,7 @@
  * Non éprouvé ici : Windows, disque virtuel, jonction vers un disque sans lettre.
  */
 import { expect, test, type ElectronApplication } from '@playwright/test';
-import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
@@ -96,6 +96,99 @@ test('rubrique « Disques montés dans un dossier » : s’ouvre depuis « Plus 
     await nav2.getByRole('button', { name: 'Disques montés dans un dossier', exact: true }).click();
     await expect(page.getByTestId('mounts-refused')).toContainText('Aucun dossier refusé depuis le lancement de Project OS.');
     await expect(page.getByTestId('mounts-allowed')).toContainText('Aucun dossier autorisé sur ce poste.');
+  } finally {
+    await app.close().catch(() => undefined);
+  }
+});
+
+/**
+ * Les gestes de la rubrique (avenant D-234, session 1c, partie écran) : « Autoriser ce dossier sur ce poste… » (fenêtre, case,
+ * « Autoriser ») puis « Retirer l’autorisation », cliqués dans l'application assemblée. Un disque monté sans lettre n'existe pas
+ * sous Linux : le serveur réel ne peut donc pas produire de dossier refusé ici. Le harnais remplace, côté processus principal et
+ * pour ces trois méthodes seulement, la réponse du canal d'appels (le reste passe au serveur réel) ; il garde les paramètres reçus.
+ * Prouvé ici : l'écran réel, sans aucune donnée de droit, laisse les deux boutons actifs et envoie les paramètres exacts.
+ * Non prouvé ici : le serveur (essais d'intégration `d233-disque-sans-lettre.test.ts`) et Windows.
+ */
+test('rubrique « Disques montés dans un dossier » : « Autoriser » puis « Retirer » sont cliquables, jamais inactifs pour un compte actif', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await page.getByLabel('Nom de l’espace').fill('Espace gestes');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace gestes'));
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace gestes');
+
+    await app.evaluate(({ ipcMain }, channel) => {
+      type Mount = { place: string; path: string; label: string; at: string; seenIn?: string };
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (event: unknown, payload: unknown) => Promise<unknown>> })._invokeHandlers;
+      const real = handlers.get(channel)!;
+      const refused: Mount[] = [
+        { place: 'documents', path: 'files/documents/aaaaaaaa-0000-4000-8000-000000000001/versions', label: 'Dossier du document « Plan de charge »', at: '2026-11-16T09:30:00.000Z', seenIn: 'documents' },
+      ];
+      let allowed: Mount[] = [];
+      const calls: { method: string; params: unknown }[] = [];
+      (globalThis as unknown as { __mountCalls: typeof calls }).__mountCalls = calls;
+      const lists = () => ({ ok: true, data: { refused: [...refused], allowed: [...allowed] } });
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, async (event, payload: { method?: string; params?: { place: string; path: string } }) => {
+        const m = payload?.method ?? '';
+        if (m === 'workspace.mounts') return lists();
+        if (m === 'workspace.allowMount') {
+          calls.push({ method: m, params: payload.params });
+          const i = refused.findIndex((r) => r.path === payload.params!.path);
+          if (i >= 0) allowed = [{ ...refused.splice(i, 1)[0]!, seenIn: undefined }, ...allowed];
+          return lists();
+        }
+        if (m === 'workspace.forgetMount') {
+          calls.push({ method: m, params: payload.params });
+          allowed = allowed.filter((a) => a.path !== payload.params!.path);
+          return lists();
+        }
+        return real(event, payload);
+      });
+    }, IPC_INVOKE_CHANNEL);
+
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    await nav.getByRole('button', { name: 'Disques montés dans un dossier', exact: true }).click();
+    const ecran = page.getByTestId('mounts-page');
+    const refuses = page.getByTestId('mounts-refused');
+    const autorises = page.getByTestId('mounts-allowed');
+
+    // Aucune explication de droit, bouton actif.
+    await expect(page.getByTestId('mounts-who')).toHaveCount(0);
+    await expect(refuses).toContainText('Dossier du document « Plan de charge »');
+    const autoriser = refuses.getByRole('button', { name: 'Autoriser ce dossier sur ce poste…' });
+    await expect(autoriser).toBeEnabled();
+    await autoriser.click();
+
+    // Fenêtre : « Autoriser » inactif tant que la case n'est pas cochée.
+    const dialog = page.getByRole('dialog');
+    const confirmer = dialog.getByRole('button', { name: 'Autoriser', exact: true });
+    await expect(confirmer).toBeDisabled();
+    await dialog.getByRole('checkbox').check();
+    await expect(confirmer).toBeEnabled();
+    await confirmer.click();
+    await expect(dialog).toBeHidden();
+    await expect(ecran.getByRole('status')).toContainText('Dossier autorisé sur ce poste.');
+    await expect(refuses).toContainText('Aucun dossier refusé depuis le lancement de Project OS.');
+    await expect(autorises).toContainText('Dossier du document « Plan de charge »');
+
+    // Retirer : actif lui aussi, sans explication de droit.
+    const retirer = autorises.getByRole('button', { name: 'Retirer l’autorisation' });
+    await expect(retirer).toBeEnabled();
+    await expect(page.getByTestId('mounts-who')).toHaveCount(0);
+    await retirer.click();
+    await expect(ecran.getByRole('status')).toContainText('Autorisation retirée.');
+    await expect(autorises).toContainText('Aucun dossier autorisé sur ce poste.');
+
+    // Paramètres exacts reçus par le serveur, dans l'ordre des gestes.
+    const path = 'files/documents/aaaaaaaa-0000-4000-8000-000000000001/versions';
+    const calls = await app.evaluate(() => (globalThis as unknown as { __mountCalls: unknown }).__mountCalls);
+    expect(calls).toEqual([
+      { method: 'workspace.allowMount', params: { place: 'documents', path, acknowledged: true } },
+      { method: 'workspace.forgetMount', params: { place: 'documents', path } },
+    ]);
+    expect(motsInterdits(await ecran.innerText()).map(([nom]) => nom)).toEqual([]);
   } finally {
     await app.close().catch(() => undefined);
   }

@@ -64,8 +64,6 @@ export function mountPermitted(db: Db, key: MountKey, seenIn: MountSeenIn, label
 /** Fin des messages de refus : ce qu'il faut faire, et où (chemin valable dans les trois modèles de menu). Ne conseille jamais la lettre seule. */
 export const MOUNT_ADVICE =
   'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier)';
-/** Qui peut le faire (un compte sans le droit d'écrire dans l'espace ne peut pas lever le refus sur son poste). */
-export const MOUNT_WHO = 'Un compte qui peut modifier l’espace peut autoriser ce dossier sur ce poste.';
 
 /** Libellé d'un dossier de document à défaut de titre. */
 export const MOUNT_LABEL_DOCUMENTS = 'Un dossier des documents';
