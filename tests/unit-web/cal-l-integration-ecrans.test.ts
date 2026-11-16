@@ -309,7 +309,7 @@ const answer = (method: string, p: Record<string, unknown>): Reply => {
     case 'access.status':
       return ok(world.team ? { team: true, currentAccount: { id: 'acc-basile', name: 'Basile' } } : { team: false });
     case 'access.myPermissions':
-      return ok({ capabilities: [...GRANTED.map((m) => ({ method: m, decision: 'granted' })), { method: 'workcal.people', decision: world.readsPeople ? 'granted' : 'denied' }] });
+      return ok({ account: { id: 'acc-basile', name: 'Basile', active: true }, capabilities: [...GRANTED.map((m) => ({ method: m, decision: 'granted' })), { method: 'workcal.people', decision: world.readsPeople ? 'granted' : 'denied' }] });
     case 'profile.get':
       return ok({ name: 'Basile' });
     case 'automation.list':

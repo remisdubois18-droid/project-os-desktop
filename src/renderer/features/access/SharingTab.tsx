@@ -10,7 +10,7 @@ import { LEVEL_LABELS } from '../../../core/access';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { permissionFor } from '../../components/permissions';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import './access.css';
@@ -40,7 +40,7 @@ function SharingManager({ ctx }: { ctx: ProjectContext }) {
   const id = useId();
   const toast = useToast();
   const projectId = ctx.project.id;
-  const shares = useQuery(() => call('access.projectShares', { projectId }), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.projectId === projectId));
+  const shares = useQuery(() => callIfAllowed('access.projectShares', { projectId }, projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.projectId === projectId));
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [accountId, setAccountId] = useState('');

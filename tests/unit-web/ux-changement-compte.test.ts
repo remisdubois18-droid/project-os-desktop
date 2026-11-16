@@ -40,7 +40,7 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
       if (method === 'access.myPermissions') {
         if (params?.projectId && params.projectId === rightsFailFor) throw new Error('lecture impossible');
         const ok = !params?.projectId ? current.readable === null : current.readable === null || current.readable.includes(params.projectId);
-        return { capabilities: READS.map((m) => ({ method: m, decision: ok ? 'granted' : 'denied' })) };
+        return { account: current.id ? { id: current.id, name: current.id, active: true } : null, capabilities: READS.map((m) => ({ method: m, decision: ok ? 'granted' : 'denied' })) };
       }
       if (method === 'projects.list') return ['alpha', 'beta', 'gamma'].map((id) => ({ id, name: id }));
       // Lecture d'un projet : le noyau refuse (et inscrit le refus) si le compte courant ne lit pas ce projet.
