@@ -31,12 +31,20 @@
  * (`inoSkew`). Le double intercepte toute ouverture de `out`, quel que soit le drapeau ; le descripteur est vérifié fermé
  * (`outFd === -1`) après chaque appel. Trace du retrait impossible sans « faite » ; dossier du système plein à l'écriture
  * du résultat intermédiaire nommé ; dossier de `out` impossible à créer (« rien à retirer ») : erreur système brute.
+ *
+ * Relance 4 : le contrôle « même appareil que le dossier » n'a lieu que sous Windows (`ANON_PLACE.platform`, sinon la plate-forme
+ * du processus) : sous overlayfs (Linux), un fichier rend l'appareil de sa couche et son dossier celui de l'overlay, d'où un
+ * faux refus de toute copie saine (essai réel dans un espace de noms de montage privé, sauté avec son motif sans droit de
+ * montage) ; le contrôle du chemin réel reste sur toutes les plates-formes. Essais ajoutés : écart d'appareil au recoupement
+ * (`outDevSkew`), dossier de `out` qui est un vrai lien vers un dossier, dossier de `out` illisible (`folderUnreadable`), refus
+ * de place au texte neutre mot pour mot, essai Windows réel qui vérifie sa prémisse et l'origine du refus.
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { join, resolve } from 'node:path';
+import { buildSync } from 'esbuild';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { fodtAdapter, odtAdapter } from '../../src/backend/modules/documents/odt';
@@ -60,6 +68,8 @@ import { testEnv, type TestEnv } from '../helpers/backend';
  * - `lstatFollows` : `lstatSync(out)` suit le lien (jonction vers un chemin de volume, que `lstat` de Node suit sous
  *   Windows : repli sur `stat`) ;
  * - `folderDev` : `statSync` de ce dossier rend un appareil différent (le dossier est sur un autre volume que le fichier ouvert) ;
+ * - `folderUnreadable` : `statSync` de ce dossier échoue (EACCES : appareil du dossier illisible) ;
+ * - `outDevSkew` : `lstatSync(out, { bigint: true })` (le recoupement) rend un appareil différent de 1 de celui du descripteur ;
  * - `inoSkew` : `fstatSync(fd, { bigint: true })` de `out` rend un numéro différent de 1, au-delà de 2^53 (arrondi à
  *   l'identique en nombre JS) ; sans `bigint`, rien n'est changé ;
  * - `failAnonWrite` : toute ouverture d'un fichier sous un dossier `project-os-anon-*` est refusée (ENOSPC : dossier du système plein) ;
@@ -74,6 +84,8 @@ const hook = vi.hoisted(() => ({
   windowsWx: false,
   lstatFollows: false,
   folderDev: '',
+  folderUnreadable: '',
+  outDevSkew: false,
   inoSkew: false,
   failAnonWrite: false,
   failOutWrite: false,
@@ -105,9 +117,13 @@ vi.mock('node:fs', async (original) => {
     }) as typeof actual.openSync,
     lstatSync: ((...args: Parameters<typeof actual.lstatSync>) => {
       if (hook.lstatFollows && String(args[0]) === hook.outPath) return (actual.statSync as (...a: unknown[]) => unknown)(...args);
-      return actual.lstatSync(...args);
+      const result = (actual.lstatSync as (...a: unknown[]) => unknown)(...args) as { dev: bigint } | undefined;
+      const options = args[1] as { bigint?: boolean } | undefined;
+      if (hook.outDevSkew && String(args[0]) === hook.outPath && options?.bigint === true && result) return Object.assign(Object.create(Object.getPrototypeOf(result)), result, { dev: result.dev + 1n });
+      return result;
     }) as typeof actual.lstatSync,
     statSync: ((...args: Parameters<typeof actual.statSync>) => {
+      if (hook.folderUnreadable !== '' && String(args[0]) === hook.folderUnreadable) throw Object.assign(new Error(`EACCES: permission denied, stat '${String(args[0])}'`), { code: 'EACCES' });
       const result = (actual.statSync as (...a: unknown[]) => unknown)(...args) as { dev: bigint | number } | undefined;
       if (hook.folderDev !== '' && String(args[0]) === hook.folderDev && result) return Object.assign(Object.create(Object.getPrototypeOf(result)), result, { dev: typeof result.dev === 'bigint' ? result.dev + 1n : result.dev + 1 });
       return result;
@@ -145,6 +161,8 @@ afterEach(() => {
   hook.windowsWx = false;
   hook.lstatFollows = false;
   hook.folderDev = '';
+  hook.folderUnreadable = '';
+  hook.outDevSkew = false;
   hook.inoSkew = false;
   hook.failAnonWrite = false;
   hook.failOutWrite = false;
@@ -186,6 +204,18 @@ const CASES = [
   ['odt, métadonnées retirées', (d: string) => ({ adapter: odtAdapter, ext: 'odt', source: writeOdt(join(d, 's.odt'), { meta: identifyingMeta() }), out: join(d, 'copie.odt'), removed: true })],
   ['odt, rien à retirer', (d: string) => ({ adapter: odtAdapter, ext: 'odt', source: writeOdt(join(d, 's.odt')), out: join(d, 'copie.odt'), removed: false })],
 ] as const;
+
+/** Texte du refus de place (relance 4, neutre : ni « a changé », ni « ni suivi »), mot pour mot. */
+const NEUTRAL = 'L’emplacement de la copie n’est pas celui attendu (lien, jonction ou autre volume) : la copie n’a pas été faite. Un fichier vide a pu être créé à la cible.';
+const refusal = (run: () => unknown): { code: unknown; message: string; details: unknown } => {
+  try {
+    run();
+  } catch (e) {
+    const p = e as { code?: unknown; message?: string; details?: unknown };
+    return { code: p.code, message: String(p.message), details: p.details };
+  }
+  return { code: 'aucune erreur', message: '', details: undefined };
+};
 
 const leftovers = (d: string): string[] => readdirSync(d).filter((f) => f.includes('.anon') || f.includes('tmp'));
 
@@ -497,7 +527,7 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
       const out = join(d, 'copie.odt');
       hook.outPath = out;
       hook.inoSkew = true;
-      expect(() => odtAdapter.anonymizedCopy(source, out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+      expect(refusal(() => odtAdapter.anonymizedCopy(source, out))).toMatchObject({ code: 'CONFLICT', message: NEUTRAL });
       expect(hook.outFd).toBe(-1);
     });
   });
@@ -511,16 +541,12 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
       hook.outPath = c.out;
       hook.windowsWx = true;
       hook.lstatFollows = true;
-      let message = '';
-      try {
-        c.adapter.anonymizedCopy(c.source, c.out);
-      } catch (e) {
-        expect((e as { code?: unknown }).code).toBe('CONFLICT');
-        message = (e as Error).message;
-      }
-      expect(message).not.toBe('');
-      // Le refus après ouverture ne prétend pas que rien n'a été suivi (limite : un fichier vide peut rester à la cible).
-      expect(message).not.toContain('ni suivi');
+      const r = refusal(() => c.adapter.anonymizedCopy(c.source, c.out));
+      expect(r.code).toBe('CONFLICT');
+      // Le refus après ouverture ne prétend pas que rien n'a été suivi (limite : un fichier vide peut rester à la cible) et ne
+      // dit pas que l'emplacement « a changé » (la jonction était là avant l'appel) : texte neutre, chemin dans details.
+      expect(r.message).toBe(NEUTRAL);
+      expect(r.details).toEqual({ target: c.out, emptyFileMayRemain: true });
       expect(hook.outFd).toBe(-1);
       // Limite dite : l'ouverture simulée a pu créer un fichier VIDE à la cible, jamais retiré ; aucun octet de la copie.
       expect(existsSync(target) ? statSync(target).size : 0).toBe(0);
@@ -535,21 +561,110 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
       const out = join(d, 'copie.odt');
       hook.outPath = out;
       ANON_PLACE.realpath = (path) => (path === out ? '/Volumes/autre/copie.odt' : realpathSync.native(path));
-      expect(() => odtAdapter.anonymizedCopy(source, out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+      const r = refusal(() => odtAdapter.anonymizedCopy(source, out));
+      expect(r.code).toBe('CONFLICT');
+      expect(r.message).toBe(NEUTRAL);
+      expect(r.details).toEqual({ target: out, emptyFileMayRemain: true });
       expect(hook.outFd).toBe(-1);
       // Limite dite : le fichier créé (vide) n'est jamais retiré.
       expect(statSync(out).size).toBe(0);
     });
 
-    it('appareil de out différent de celui de son dossier (autre volume) : refus même si le chemin réel est conforme', () => {
+    it('Windows (plate-forme simulée) : appareil de out différent de celui de son dossier (autre volume) : refus même si le chemin réel est conforme', () => {
       const d = fresh();
       const source = writeOdt(join(d, 's.odt'));
       const out = join(d, 'copie.odt');
       hook.outPath = out;
       hook.folderDev = d;
-      expect(() => odtAdapter.anonymizedCopy(source, out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
+      ANON_PLACE.platform = 'win32';
+      const r = refusal(() => odtAdapter.anonymizedCopy(source, out));
+      expect(r.code).toBe('CONFLICT');
+      expect(r.message).toBe(NEUTRAL);
+      expect(r.details).toEqual({ target: out, emptyFileMayRemain: true });
       expect(hook.outFd).toBe(-1);
       expect(statSync(out).size).toBe(0);
+    });
+
+    // Relance 4 : sous overlayfs (Linux), un fichier rend l'appareil de sa couche et son dossier celui de l'overlay ; sous Linux
+    // et macOS, `O_EXCL` refuse déjà tout lien au dernier élément : le contrôle d'appareil n'y est pas fait (faux refus sinon).
+    it.each([
+      ['linux', 'linux' as NodeJS.Platform | undefined],
+      ['darwin', 'darwin' as NodeJS.Platform | undefined],
+      ['plate-forme du processus (Linux ici)', undefined],
+    ])('hors Windows (%s) : appareil du dossier différent de celui du fichier (overlayfs) : copie faite, aucun refus, descripteur fermé', (_nom, platform) => {
+      if (platform === undefined && process.platform === 'win32') return;
+      const d = fresh();
+      const dirty = writeOdt(join(d, 'm.odt'), { meta: identifyingMeta() });
+      const clean = writeOdt(join(d, 's.odt'));
+      hook.folderDev = d;
+      if (platform !== undefined) ANON_PLACE.platform = platform;
+      for (const [source, name] of [[clean, 'a.odt'], [dirty, 'b.odt']] as const) {
+        const out = join(d, name);
+        hook.outPath = out;
+        odtAdapter.anonymizedCopy(source, out);
+        expect(hook.outFd).toBe(-1);
+        expect(statSync(out).size).toBeGreaterThan(0);
+      }
+      expect(odtAdapter.inspect(join(d, 'b.odt')).identifying).toEqual([]);
+    });
+
+    it('écart d’appareil au recoupement (relevé lstat et descripteur ouvert sur deux appareils) : refus, descripteur fermé', () => {
+      const d = fresh();
+      const source = writeOdt(join(d, 's.odt'));
+      const out = join(d, 'copie.odt');
+      hook.outPath = out;
+      hook.outDevSkew = true;
+      const r = refusal(() => odtAdapter.anonymizedCopy(source, out));
+      expect(r.code).toBe('CONFLICT');
+      expect(r.message).toBe(NEUTRAL);
+      expect(hook.outFd).toBe(-1);
+    });
+
+    describe('dossier de out lui-même lié ou illisible : jamais un faux refus (Windows simulé : seul cas où l’appareil du dossier est relevé)', () => {
+      const shm = '/dev/shm';
+      const otherDevice = process.platform === 'linux' && existsSync(shm) && statSync(shm).dev !== statSync(root).dev;
+      const where = otherDevice ? `/dev/shm (appareil ${statSync(shm).dev}, différent de celui du dossier de travail)` : 'un dossier du même appareil (aucun autre appareil accessible ici : l’essai ne départage pas stat de lstat)';
+
+      it.skipIf(linkRefusal !== null).each([
+        ['plate-forme du processus', undefined],
+        ['Windows simulé', 'win32' as NodeJS.Platform],
+      ])(`dossier de out = lien symbolique vers ${where} (%s) : copie faite dans les deux branches${IGNORE}`, (_nom, platform) => {
+        const d = fresh();
+        const real = otherDevice ? mkdtempSync(join(shm, 'd231-wx-')) : fresh();
+        const link = join(d, 'lien');
+        symlinkSync(real, link, 'dir');
+        try {
+          if (platform !== undefined) ANON_PLACE.platform = platform;
+          const clean = writeOdt(join(d, 's.odt'));
+          const dirty = writeOdt(join(d, 'm.odt'), { meta: identifyingMeta() });
+          for (const [source, name] of [[clean, 'a.odt'], [dirty, 'b.odt']] as const) {
+            const out = join(link, name);
+            hook.outPath = out;
+            odtAdapter.anonymizedCopy(source, out);
+            expect(hook.outFd).toBe(-1);
+            expect(statSync(join(real, name)).size).toBeGreaterThan(0);
+          }
+          expect(odtAdapter.inspect(join(real, 'b.odt')).identifying).toEqual([]);
+        } finally {
+          unlinkSync(link);
+          if (otherDevice) removeTreeSync(real);
+        }
+      });
+
+      it('dossier de out illisible (statSync lève EACCES) : le chemin réel décide, copie faite dans les deux branches', () => {
+        const d = fresh();
+        const clean = writeOdt(join(d, 's.odt'));
+        const dirty = writeOdt(join(d, 'm.odt'), { meta: identifyingMeta() });
+        ANON_PLACE.platform = 'win32';
+        hook.folderUnreadable = d;
+        for (const [source, name] of [[clean, 'a.odt'], [dirty, 'b.odt']] as const) {
+          const out = join(d, name);
+          hook.outPath = out;
+          odtAdapter.anonymizedCopy(source, out);
+          expect(hook.outFd).toBe(-1);
+          expect(statSync(out).size).toBeGreaterThan(0);
+        }
+      });
     });
 
     it('chemin réel conforme à la casse près : accepté sous Windows (platform simulée), refusé ailleurs ; chemin réel illisible : jamais un faux refus', () => {
@@ -584,9 +699,20 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
       const mk = spawnSync('cmd', ['/d', '/c', 'mklink', '/J', out, vol + target.slice(3)], { encoding: 'utf8' });
       if (mk.status !== 0) ctx.skip(`jonction vers un chemin de volume impossible sur ce poste (mklink : ${`${mk.stdout}${mk.stderr}`.trim().slice(0, 120)})`);
       try {
-        expect(() => odtAdapter.anonymizedCopy(source, out)).toThrowError(expect.objectContaining({ code: 'CONFLICT' }));
-        expect(readdirSync(outside).filter((f) => f !== 'absente.bin')).toEqual([]);
-        expect(existsSync(target) ? statSync(target).size : 0).toBe(0);
+        // Prémisse : Node suit la jonction (comme le cas (5) de d229-copies-sans-lien-r2) ; si `lstat` la voyait comme un lien,
+        // le relevé préalable la refuserait avant l'ouverture et l'essai n'éprouverait pas le contrôle de place.
+        expect(lstatSync(out, { throwIfNoEntry: false })?.isSymbolicLink(), 'prémisse fausse : lstat de Node voit la jonction comme un lien symbolique : le refus viendrait du relevé préalable, non du contrôle de place ; l’essai n’éprouve pas ce qu’il annonce').not.toBe(true);
+        const r = refusal(() => odtAdapter.anonymizedCopy(source, out));
+        const created = existsSync(target);
+        // Hypothèse CREATE_NEW à confirmer par la recette : le fichier vide à la cible de la jonction a-t-il été créé ?
+        const note = created ? 'absente.bin a été créé (CREATE_NEW a suivi la jonction : fichier vide à la cible)' : 'absente.bin n’a pas été créé (CREATE_NEW n’a pas suivi la jonction)';
+        console.info(`[d231-paquet-wx Windows réel] ${note}`);
+        expect(r.code, `${note} ; message : ${r.message}`).toBe('CONFLICT');
+        // Le refus vient du contrôle de place (refus après ouverture), non du relevé préalable ni d'EEXIST (`occupied`).
+        expect(r.details, `refus venu d’ailleurs que du contrôle de place (texte : « ${r.message} ») ; ${note}`).toMatchObject({ emptyFileMayRemain: true });
+        expect(r.message, note).toBe(NEUTRAL);
+        expect(readdirSync(outside).filter((f) => f !== 'absente.bin'), note).toEqual([]);
+        expect(created ? statSync(target).size : 0, note).toBe(0);
       } finally {
         // `rmdir` retire la jonction elle-même, jamais le contenu de sa cible.
         spawnSync('cmd', ['/d', '/c', 'rmdir', out], { encoding: 'utf8' });
@@ -700,6 +826,85 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
     expect(existsSync(join(d, 'copie.odt'))).toBe(false);
     odtAdapter.anonymizedCopy(clean, join(d, 'propre.odt'));
     expect(existsSync(join(d, 'propre.odt'))).toBe(true);
+  });
+});
+
+/**
+ * Relance 4 : VRAI overlayfs (Linux). Couche basse sur /dev/shm (tmpfs), couche haute sur le disque du dossier d'essai, options par
+ * défaut (xino désactivé) : un dossier rend l'appareil de l'overlay, un fichier créé dedans celui de sa couche. Avant la
+ * relance 4, la comparaison d'appareil refusait toute copie saine (CONFLICT, fichier vide laissé). Le montage est fait dans un
+ * espace de noms de montage privé (`unshare --mount`, ou `--user --map-root-user` sans droits d'administrateur), comme
+ * tests/integration/files-remove-tree-montage-reel.test.ts : il disparaît avec le processus enfant. L'enfant exécute le vrai
+ * `anonymizedCopy` (regroupé par esbuild). Poste sans `unshare`, sans droit de montage ou dont l'overlay ne rend pas d'écart
+ * d'appareil : essai ignoré avec son motif, rien n'est prouvé.
+ */
+describe.skipIf(process.platform !== 'linux')('anonymizedCopy : vrai overlayfs (Linux, espace de noms de montage privé)', () => {
+  const dir = mkdtempSync(join(root, 'overlay-'));
+  const script = join(dir, 'essai.cjs');
+  const lower = existsSync('/dev/shm') ? mkdtempSync(join('/dev/shm', 'd231-wx-lower-')) : '';
+  afterAll(() => {
+    if (lower) removeTreeSync(lower);
+  });
+
+  type Report = { folderDev: string; files: { name: string; dev: string | null; size: number | null; error: { code: string | null; message: string } | null }[] };
+
+  beforeAll(() => {
+    const entry = join(dir, 'entree.ts');
+    writeFileSync(
+      entry,
+      `import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { odtAdapter } from ${JSON.stringify(resolve('src/backend/modules/documents/odt.ts'))};
+const [clean, dirty, mount] = process.argv.slice(2);
+const folder = join(mount, 'dossier');
+mkdirSync(folder);
+const report = { folderDev: String(statSync(folder).dev), files: [] };
+for (const [source, name] of [[clean, 'a.odt'], [dirty, 'b.odt']]) {
+  const out = join(folder, name);
+  let error = null;
+  try { odtAdapter.anonymizedCopy(source, out); } catch (e) { error = { code: e.code ?? null, message: String(e.message) }; }
+  report.files.push({ name, dev: existsSync(out) ? String(statSync(out).dev) : null, size: existsSync(out) ? statSync(out).size : null, error });
+}
+console.log(JSON.stringify(report));
+`,
+    );
+    buildSync({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', outfile: script, logLevel: 'error', external: ['electron'] });
+  });
+
+  /** Overlay monté dans un espace de noms privé, puis la copie ; `null` si le poste refuse le montage (motif en second). */
+  function inOverlay(clean: string, dirty: string): [Report | null, string] {
+    if (!lower) return [null, '/dev/shm absent (aucune couche basse sur un autre système de fichiers)'];
+    const upper = join(dir, 'haute');
+    const work = join(dir, 'travail');
+    const mount = join(dir, 'overlay');
+    for (const p of [upper, work, mount]) mkdirSync(p, { recursive: true });
+    const asRoot = process.getuid?.() === 0;
+    const mountCmd = 'mount -t overlay overlay -o "lowerdir=$2,upperdir=$3,workdir=$4" "$1" || mount -t overlay overlay -o "lowerdir=$2,upperdir=$3,workdir=$4,userxattr" "$1" || exit 77';
+    const args = [...(asRoot ? [] : ['--user', '--map-root-user']), '--mount', '--propagation', 'private', '--', 'sh', '-c', `${mountCmd}; echo MONTAGE_PRET; exec "$5" "$6" "$7" "$8" "$1"`, 'sh', mount, lower, upper, work, process.execPath, script, clean, dirty];
+    const r = spawnSync('unshare', args, { encoding: 'utf8', timeout: 60_000, killSignal: 'SIGKILL' });
+    if (r.error) return [null, `unshare indisponible (${(r.error as NodeJS.ErrnoException).code ?? r.error.message})`];
+    const lines = (r.stdout ?? '').trim().split('\n');
+    if (lines[0] !== 'MONTAGE_PRET') return [null, `montage overlay refusé par le poste (statut ${r.status}) : ${(r.stderr ?? '').trim().slice(0, 300)}`];
+    expect(r.status, `essai enfant : ${r.stderr}`).toBe(0);
+    return [JSON.parse(lines.at(-1)!) as Report, ''];
+  }
+
+  it('dossier sur l’overlay (appareil de l’overlay), fichier créé dedans (appareil de sa couche) : copie faite dans les deux branches, aucun refus', (context) => {
+    const d = fresh();
+    const clean = writeOdt(join(d, 's.odt'));
+    const dirty = writeOdt(join(d, 'm.odt'), { meta: identifyingMeta() });
+    const [report, reason] = inOverlay(clean, dirty);
+    if (!report) {
+      context.skip(`Montage overlay impossible sur ce poste (${reason}) : essai réel non exécuté, rien n’est prouvé`);
+      return;
+    }
+    const skew = report.files.some((f) => f.dev !== null && f.dev !== report.folderDev);
+    if (!skew) {
+      context.skip(`Cet overlay ne rend pas d’écart d’appareil entre le dossier (${report.folderDev}) et ses fichiers (${report.files.map((f) => f.dev).join(', ')}) : rien n’est prouvé`);
+      return;
+    }
+    expect(report.files.map((f) => f.error)).toEqual([null, null]);
+    expect(report.files.every((f) => (f.size ?? 0) > 0)).toBe(true);
   });
 });
 
