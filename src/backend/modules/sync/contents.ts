@@ -176,8 +176,8 @@ function openPlaced(abs: string, seen: BigIntStats): Placed {
 /**
  * Le contenu du descripteur `fd` (fichier ordinaire de taille `size`) a-t-il la taille et l'empreinte de `ref` ? Lecture en
  * flux depuis le début, **bornée à la taille relevée** (D-232, revue de la relance 4 : un fichier agrandi pendant la lecture,
- * même creux, n'est jamais lu au-delà) ; un nombre d'octets lus ou une taille après lecture différents : jamais « même
- * contenu ».
+ * même creux, n'est jamais lu au-delà) ; une taille après lecture différente : jamais « même contenu » (éprouvé) ; un nombre
+ * d'octets lus différent aussi (défense en profondeur, aucun essai ne l'isole : une lecture courte change déjà l'empreinte).
  */
 async function sameContentFd(fd: number, size: number, ref: FileRef): Promise<boolean> {
   if (size !== ref.size) return false;
