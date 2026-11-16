@@ -10,7 +10,7 @@
  * remet, que l'essai exécute lui-même au moment voulu ; le Journal est celui de l'espace.
  *
  * Écrans : boutons du tableau (`useAutomations`), bandeau « sauvegarde ancienne » (`backupFeature`), catalogue de
- * « Membres et rôles » (`MembersPage`), onglet « Partage » (`SharingTab`).
+ * « Membres et rôles » (`MembersPage`), brouillons archivés du Studio (`StudioPage`), onglet « Partage » (`SharingTab`).
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,6 +42,7 @@ const RUNTIME = {
   buttons: '../../src/renderer/features/projects/views/use-automations',
   backup: '../../src/renderer/features/backup/index',
   members: '../../src/renderer/features/access/MembersPage',
+  studio: '../../src/renderer/features/studio/StudioPage',
   sharing: '../../src/renderer/features/access/SharingTab',
 };
 type Pin = string | null | undefined;
@@ -53,6 +54,7 @@ let resetExpectedAccount: () => void;
 let useAutomations: (a: { projectId: string; viewKey: string; def: unknown; skip: boolean; writable: boolean }) => unknown;
 let backupFeature: { modulePanels: { render: () => unknown }[] };
 let MembersPage: Component;
+let StudioPage: Component;
 let SharingTab: Component;
 
 /** Pont d'essai : `after` agit après la réponse du noyau à un appel, avant que l'interface ne la reçoive. */
@@ -129,6 +131,7 @@ describe('D235-COURSE-DROITS — un chargement décidé par un droit lu part ép
     ({ useAutomations } = (await import(RUNTIME.buttons)) as { useAutomations: typeof useAutomations });
     ({ backupFeature } = (await import(RUNTIME.backup)) as { backupFeature: typeof backupFeature });
     ({ MembersPage } = (await import(RUNTIME.members)) as { MembersPage: Component });
+    ({ StudioPage } = (await import(RUNTIME.studio)) as { StudioPage: Component });
     ({ SharingTab } = (await import(RUNTIME.sharing)) as { SharingTab: Component });
     env = testEnv();
     app = env.makeApp({ modules: [...BACKEND_MODULES] });
@@ -211,6 +214,23 @@ describe('D235-COURSE-DROITS — un chargement décidé par un droit lu part ép
       await openAsOwner();
       expect((await outcome(loaderOf(method, component))).value, method).toBeTruthy();
     }
+  }, 60_000);
+
+  it('brouillons archivés du Studio : droit lu sous la propriétaire, compte changé — le droit est relu, aucun appel, aucun refus', async () => {
+    await openAsOwner();
+    dataFor = (source) => (source.includes('isAllowed') ? true : undefined);
+    const loader = loaderOf('methods.archivedDrafts', StudioPage);
+    const d0 = denials();
+    sent.length = 0;
+    await switchNotified(louId);
+    expect(await outcome(loader)).toEqual({ value: [] });
+    expect(sent.map((s) => s.method)).toEqual(['access.status', 'access.myPermissions']);
+    expect(denials()).toEqual(d0);
+    // Sans changement de compte : la propriétaire lit la liste (vide), par un appel épinglé à son compte.
+    await openAsOwner();
+    sent.length = 0;
+    expect(await outcome(loaderOf('methods.archivedDrafts', StudioPage))).toEqual({ value: [] });
+    expect(sent.at(-1)).toEqual({ method: 'methods.archivedDrafts', expected: ownerId });
   }, 60_000);
 
   it('onglet « Partage » : droit lu sous la propriétaire, compte changé — le droit est relu, aucun appel, aucun refus', async () => {

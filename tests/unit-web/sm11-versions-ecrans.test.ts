@@ -271,7 +271,7 @@ describe('brouillons archivés', () => {
     expect(plain(inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [], methods: [], canRestore: true })))).not.toContain('Brouillons archivés');
   });
   it('sans droit de lecture, l’écran n’appelle pas methods.archivedDrafts et ne montre pas la section (lecture du source)', () => {
-    expect(studioPageSource).toMatch(/canViewArchived \? await call\('methods\.archivedDrafts'/);
+    expect(studioPageSource).toMatch(/canViewArchived \? \(\(await callIfAllowed\('methods\.archivedDrafts'/);
     expect(studioPageSource).toMatch(/canViewArchived && <ArchivedDraftsSection/);
     expect(studioPageSource).toContain("useCan('methods.archivedDrafts')");
   });
