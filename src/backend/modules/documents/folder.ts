@@ -160,8 +160,6 @@ export async function folderState(db: Db, candidate?: string): Promise<Documents
 
 const isTemporary = (name: string) => name.endsWith(TEMP_SUFFIX) || name.endsWith('.gen') || name.endsWith('.anon') || /^\.(import|releve)-/.test(name);
 
-const copyFailure = 'Le fichier n’a pas pu être copié vers le nouveau dossier des documents : rien n’a été remplacé.';
-
 /**
  * Réglage d'essai du changement de dossier (D234-CHANGEMENT-DOSSIER, étape b) : un point d'injection, comme `COPY_PLACE` du
  * service. Le produit ne le change jamais et ne lit aucune variable d'environnement. `reads` et `platform` : relevés de la marche
@@ -226,15 +224,24 @@ interface Refused {
   rel: string;
   cause: Cause;
   directory: boolean | undefined;
-  /** La copie publiée n'a pas pu être rouverte pour sa relecture : elle est laissée en place, non vérifiée. */
-  reread?: boolean | undefined;
+  /**
+   * La copie publiée n'a pas pu être rouverte pour sa relecture : elle est laissée en place, non vérifiée ; l'empreinte attendue
+   * (celle de la copie) sert à la vérifier de nouveau à la fin de la copie (`settle`).
+   */
+  reread?: string | undefined;
 }
 
 /** Ce que le texte d'un élément refusé dit en plus de sa cause. */
 interface AdviceNote {
-  /** L'élément est une copie de travail de l'ancien dossier qui retient le réglage. */
-  workingKept: boolean;
+  /**
+   * L'élément de l'ancien dossier retient le réglage et est une copie de travail (`itself`), ou un dossier qui en contient une
+   * selon la base (`inside`) : son contenu n'a pas été lu, la copie peut avoir été modifiée.
+   */
+  working: 'itself' | 'inside' | null;
 }
+
+const copyFailure = 'Le fichier n’a pas pu être copié vers le nouveau dossier des documents : rien n’a été remplacé.';
+const folderFailure = 'Le dossier n’a pas pu être créé dans le nouveau dossier des documents : rien n’a été remplacé.';
 
 /** Premier dossier d'un chemin qui n'est pas à sa place, d'après la marche de sa racine. */
 interface Misplaced {
@@ -271,7 +278,11 @@ const REMOVE = 'Retirez cet élément, puis recommencez.';
  * copie publiée qui ne se rouvre pas ont leur texte propre ; une copie de travail de l'ancien dossier qui retient le réglage le dit.
  */
 function adviceOf(r: Refused, x: string, note: AdviceNote): string {
-  if (r.side === 'old') return `${oldAdviceOf(r, x)}${note.workingKept ? ' Si vous changez quand même, la copie de travail modifiée reste dans l’ancien dossier.' : ''}`;
+  if (r.side === 'old') {
+    // La modification n'est jamais connue (le contenu n'est pas lu) : « peut avoir été modifiée », jamais « modifiée ».
+    const kept = ' peut avoir été modifiée ; si vous changez quand même, elle reste dans l’ancien dossier.';
+    return `${oldAdviceOf(r, x)}${note.working === 'itself' ? ` Cette copie de travail${kept}` : note.working === 'inside' ? ` La copie de travail de ce document${kept}` : ''}`;
+  }
   const y = afterComma(x);
   if (r.cause === 'otherName') return `Dans le nouveau dossier, ${y} a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a ni lu ni remplacé. Retirez l’autre nom, puis recommencez.`;
   if (r.cause === 'elsewhere') return `Dans le nouveau dossier, ${y} ne mène pas à l’endroit attendu : Project OS n’y a rien écrit. ${BACK}`;
@@ -281,8 +292,9 @@ function adviceOf(r: Refused, x: string, note: AdviceNote): string {
   if (r.cause === 'notRegular' && r.directory) return `Dans le nouveau dossier, ${y} n’est pas un dossier : Project OS n’y a rien écrit. ${REMOVE}`;
   if (r.cause === 'link' && r.directory) return `Dans le nouveau dossier, ${y} est un lien : Project OS ne le suit pas et n’y a rien écrit. Retirez ce lien et remettez à sa place un dossier ordinaire, puis recommencez.`;
   if (r.cause === 'link' || r.cause === 'notRegular') return `Dans le nouveau dossier, ${y} est un lien (ou n’est pas un fichier ordinaire) : Project OS ne l’a ni lu ni remplacé. ${REMOVE}`;
-  if (r.cause === 'unreadable' && r.reread) {
-    return `Dans le nouveau dossier, ${y} n’a pas pu être relu après sa copie (fichier occupé par un autre programme ?) : Project OS n’a pas pu vérifier cette copie et l’a laissée en place. Recommencez le changement.`;
+  if (r.cause === 'unreadable' && r.reread !== undefined) {
+    // Tourné sans accord avec le libellé (« une version », « la copie de travail », « un autre fichier »).
+    return `Dans le nouveau dossier, ${y} : la copie n’a pas pu être relue (fichier occupé par un autre programme ?) ; Project OS n’a pas pu la vérifier et l’a laissée en place. Recommencez le changement.`;
   }
   if (r.cause === 'unreadable') return `Dans le nouveau dossier, ${y} n’a pas pu être lu : Project OS ne l’a ni lu ni remplacé. Rétablissez l’accès, puis recommencez.`;
   return `Dans le nouveau dossier, ${y} a changé pendant la copie : Project OS n’y a rien laissé qu’il n’ait vérifié. Vérifiez ce dossier, puis recommencez.`;
@@ -328,20 +340,18 @@ function oldAdviceOf(r: Refused, x: string): string {
  * - un dossier dont le nom n'est pas celui d'un seul niveau (« \ » hors Windows) est refusé sans être lu ;
  * - les dossiers de la cible sont créés avant l'ouverture de la source : si la source est ensuite refusée, des dossiers vides
  *   restent dans le nouveau dossier (aucun fichier n'y est écrit) ;
- * - une copie de travail n'a pas d'empreinte propre en base : refusée elle-même dans l'ancien dossier, elle retient toujours le
- *   réglage (son contenu n'est pas lu) ; sous un dossier refusé, elle ne le retient pas si le nouveau dossier en a une copie au
- *   contenu de sa référence en base (copie non modifiée), ce que l'ancien dossier, non lu, ne permet pas de vérifier ;
+ * - une copie de travail n'a pas d'empreinte propre en base, et un élément refusé n'est jamais lu : un élément refusé qui est une
+ *   copie de travail, ou un dossier qui en contient une selon la base, retient donc toujours le réglage, même si le nouveau
+ *   dossier en a déjà une copie (rien ne dit que c'est la même). Conséquence : après un « Changer quand même », le retour à
+ *   l'ancien dossier demande de nouveau le choix si le dossier refusé du dossier quitté est celui d'un document ;
  * - rien de cela n'est éprouvé sous Windows avant la troisième recette.
  */
 class FolderCopy {
   private readonly refused = new Map<string, Refused>();
   /** Versions enregistrées de documents et de modèles : chemin sous la racine → empreinte de la base. */
   private readonly versions = new Map<string, string | null>();
-  /**
-   * Copies de travail enregistrées : chemin sous la racine → empreinte de leur référence en base (la base de la copie, sinon la
-   * dernière version du document : le contenu d'une copie non modifiée), `null` sans référence.
-   */
-  private readonly working = new Map<string, string | null>();
+  /** Copies de travail enregistrées : chemins sous la racine. */
+  private readonly working = new Set<string>();
   private readonly sameContent = new Map<string, boolean>();
   /** Empreintes de fichiers de la nouvelle racine lues pendant ce changement (plan, copie vérifiée) : jamais relues pour rien. */
   private readonly contents = new Map<string, string>();
@@ -355,17 +365,12 @@ class FolderCopy {
     for (const f of requiredFiles(db)) {
       if (f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')) this.versions.set(f.path.slice(DOCUMENTS_FILES_PREFIX.length), f.sha256);
     }
-    const copies = db.all<{ path: string | null; sha256: string | null }>(
-      `SELECT d.working_path AS path,
-              COALESCE(w.base_sha256, (SELECT v.sha256 FROM document_versions v WHERE v.document_id = d.document_id ORDER BY v.version DESC LIMIT 1)) AS sha256
-         FROM document_details d LEFT JOIN document_working_copies w ON w.document_id = d.document_id`,
-    );
-    for (const row of copies) {
-      if (row.path?.startsWith(DOCUMENTS_FILES_PREFIX)) this.working.set(row.path.slice(DOCUMENTS_FILES_PREFIX.length), row.sha256);
+    for (const row of db.all<{ path: string | null }>('SELECT working_path AS path FROM document_details')) {
+      if (row.path?.startsWith(DOCUMENTS_FILES_PREFIX)) this.working.add(row.path.slice(DOCUMENTS_FILES_PREFIX.length));
     }
   }
 
-  private refuse(side: Side, rel: string, cause: Cause, directory?: boolean, reread?: boolean): Refused {
+  private refuse(side: Side, rel: string, cause: Cause, directory?: boolean, reread?: string): Refused {
     const key = `${side}:${rel}`;
     const known = this.refused.get(key);
     if (known) return known;
@@ -579,7 +584,7 @@ class FolderCopy {
     try {
       created = this.inTarget(directories, true);
     } catch (e) {
-      throw this.stopped(rel, e);
+      throw this.stopped(rel, e, folderFailure);
     }
     if (blockedBy(created)) return false;
     FOLDER_CHANGE.afterCreate?.(join(dst, '..'));
@@ -618,7 +623,7 @@ class FolderCopy {
             this.refuse('new', rel, 'changed', false);
             return null;
           }
-          throw this.stopped(rel, e); // tout autre échec de `copyFileAtomic` arrête le changement, sans chemin dans le refus
+          throw this.stopped(rel, e, copyFailure); // tout autre échec de `copyFileAtomic` arrête le changement, sans chemin dans le refus
         }
         if (after.refused !== null) throw after.refused;
         return done;
@@ -638,11 +643,11 @@ class FolderCopy {
    * son libellé et garde le seul code de l'erreur du système : jamais un chemin ni un identifiant, ni dans le message ni dans les
    * détails (le message d'une erreur du système cite le chemin, qui porte l'identifiant du document).
    */
-  private stopped(rel: string, e: unknown): PosError {
+  private stopped(rel: string, e: unknown, failure: string): PosError {
     const label = this.describe(rel);
     const raw = PosError.is(e) ? String((e.details as { message?: unknown } | undefined)?.message ?? '') : '';
     const code = PosError.is(e) ? /^(E[A-Z0-9]+):/.exec(raw)?.[1] : (e as NodeJS.ErrnoException | null)?.code;
-    return new PosError('INTERNAL', `${copyFailure} Élément en cause : ${afterComma(label)}.`, { element: label, ...(typeof code === 'string' && /^E[A-Z0-9]+$/.test(code) ? { systemCode: code } : {}) });
+    return new PosError('INTERNAL', `${failure} Élément en cause : ${afterComma(label)}.`, { element: label, ...(typeof code === 'string' && /^E[A-Z0-9]+$/.test(code) ? { systemCode: code } : {}) });
   }
 
   /** Libellé d'un fichier, pour un message : le dossier de son document ou de son modèle, puis ce que c'est ; jamais son chemin. */
@@ -654,8 +659,9 @@ class FolderCopy {
    * Après la publication : la cible est relue par la suite commune (un seul nom, même empreinte que la copie). Un second nom qui
    * est le temporaire de cette copie, resté parce que son retrait a échoué (hypothèse Windows, partage réseau), est retiré de
    * nouveau et la copie est bonne. Une copie qui ne se rouvre pas ou ne se relit pas (fichier occupé : antivirus, indexation) est
-   * laissée en place et signalée « n'a pas pu être relu », jamais « a changé » : rien ne dit qu'elle est fausse, et un nouvel
-   * essai la comparera. Tout autre écart : la copie publiée est retirée après la marche refaite, l'élément est signalé.
+   * laissée en place et signalée « n'a pas pu être relue », jamais « a changé » : rien ne dit qu'elle est fausse ; elle est
+   * vérifiée de nouveau à la fin de la copie (`settle`), et un nouvel essai la comparera. Tout autre écart : la copie publiée est
+   * retirée après la marche refaite, l'élément est signalé (`discard`).
    */
   private async published(rel: string, sha256: string, temp: string | null): Promise<boolean> {
     const dst = join(this.to, ...rel.split('/'));
@@ -670,7 +676,7 @@ class FolderCopy {
       return true;
     }
     if ('refused' in read && read.refused.cause === 'unreadable') {
-      this.refuse('new', rel, 'unreadable', false, true);
+      this.refuse('new', rel, 'unreadable', false, sha256);
       return false;
     }
     if ('refused' in read && read.refused.directory) {
@@ -678,13 +684,38 @@ class FolderCopy {
       this.refuse('new', read.refused.rel, read.refused.cause, true);
       return false;
     }
+    this.discard(rel);
+    return false;
+  }
+
+  /** Copie publiée reconnue fausse : retirée par son chemin après la marche refaite (jamais à travers un dossier déplacé), et signalée. */
+  private discard(rel: string): void {
     const moved = this.inTarget(rel.split('/').slice(0, -1));
     if (moved) this.refuse('new', moved.rel, moved.cause, true);
     else {
-      removeQuietly(dst);
+      removeQuietly(join(this.to, ...rel.split('/')));
       this.refuse('new', rel, 'changed', false);
     }
-    return false;
+  }
+
+  /**
+   * Fin de la copie : chaque copie publiée dont la relecture avait échoué (fichier occupé un instant) est relue une fois de plus.
+   * Relue au contenu de la copie : elle est vérifiée, comptée, et l'élément n'est plus signalé. Relue d'un autre contenu : c'est un
+   * écart (`discard`). Toujours pas relue : l'élément reste signalé « n'a pas pu être relue ». Rend le nombre de copies vérifiées.
+   */
+  async settle(): Promise<number> {
+    let verified = 0;
+    for (const [key, r] of [...this.refused]) {
+      if (r.reread === undefined) continue;
+      const read = await this.hashed('new', r.rel);
+      if ('refused' in read) continue;
+      this.refused.delete(key);
+      if (read.value === r.reread) {
+        this.contents.set(r.rel, read.value);
+        verified += 1;
+      } else this.discard(r.rel);
+    }
+    return verified;
   }
 
   /* ---------------------------------------------------------------- Présence dans la nouvelle racine, réglage */
@@ -739,26 +770,16 @@ class FolderCopy {
   }
 
   /**
-   * La copie de travail `rel`, refusée dans l'ancien dossier ou placée sous un dossier refusé, retient-elle le réglage ? Oui si le
-   * nouveau dossier n'en a pas la même copie : absente ; ou refusée elle-même (`itself` : son contenu n'a pas été lu, rien ne dit
-   * que la copie du nouveau dossier est la même) ; ou, sous un dossier refusé, d'un autre contenu que sa référence en base.
-   */
-  private async workingHeld(rel: string, itself: boolean): Promise<boolean> {
-    if (!this.present(rel) || itself) return true;
-    const reference = this.working.get(rel) ?? null;
-    return reference !== null && (await this.contentOf(rel)) !== reference;
-  }
-
-  /**
-   * L'élément refusé retient-il le réglage ? Oui s'il contient un fichier enregistré selon la base (version, ou copie de travail)
-   * qui n'est pas déjà présent à sa place dans la nouvelle racine au même contenu : celui de la base pour une version
-   * (`versionThere`) ; pour une copie de travail, `workingHeld` (décision d'ORCH, D-235 : une copie de travail refusée retient le
-   * réglage comme une version).
+   * L'élément refusé retient-il le réglage ? Oui s'il contient, selon la base :
+   * - une version qui n'est pas déjà présente à sa place dans la nouvelle racine au contenu de la base (`versionThere`) ;
+   * - ou une copie de travail (décisions d'ORCH, D-235) : qu'il soit cette copie ou un dossier, refusé ou illisible, qui la
+   *   contient, son contenu n'a pas pu être lu et la base n'en garde pas d'empreinte ; même si la nouvelle racine en a une copie,
+   *   rien ne dit que c'est la même. Refus levable par « Changer quand même », au retour dans l'espace aussi.
    */
   private async holds(r: Refused): Promise<boolean> {
     const under = (rel: string): boolean => rel === r.rel || rel.startsWith(`${r.rel}/`);
+    for (const rel of this.working) if (under(rel)) return true;
     for (const rel of this.versions.keys()) if (under(rel) && !(await this.versionThere(rel))) return true;
-    for (const rel of this.working.keys()) if (under(rel) && (await this.workingHeld(rel, r.side === 'old' && rel === r.rel))) return true;
     return false;
   }
 
@@ -770,7 +791,7 @@ class FolderCopy {
     if (parts.length <= (parts[0] === 'modeles' ? 2 : 1)) return base;
     if (this.versions.has(r.rel)) return `${base}, une version`;
     if (this.working.has(r.rel)) return `${base}, la copie de travail`;
-    const directory = r.directory ?? [...this.versions.keys(), ...this.working.keys()].some((rel) => rel.startsWith(`${r.rel}/`));
+    const directory = r.directory ?? [...this.versions.keys(), ...this.working].some((rel) => rel.startsWith(`${r.rel}/`));
     return directory ? `${base}, un de ses dossiers` : `${base}, un autre fichier`;
   }
 
@@ -778,16 +799,19 @@ class FolderCopy {
    * Éléments refusés, écrits pour une personne : ceux qui retiennent le réglage d'abord (décision O-17 d'ORCH : l'écran montre
    * ainsi le choix même au-delà des éléments décrits), `REFUSED_MAX` au plus, et leur nombre total.
    */
-  async refusals(): Promise<{ refused: DocumentsFolderRefusal[]; refusedCount: number; holds: boolean }> {
+  async refusals(): Promise<{ refused: DocumentsFolderRefusal[]; refusedCount: number; holds: boolean; unverified: number }> {
     const all: DocumentsFolderRefusal[] = [];
+    let unverified = 0;
     for (const r of this.refused.values()) {
       const label = this.labelOf(r);
       const holdsRecorded = await this.holds(r);
-      const workingKept = holdsRecorded && r.side === 'old' && this.working.has(r.rel);
-      all.push({ side: r.side, label, cause: r.cause, advice: adviceOf(r, label, { workingKept }), holdsRecorded });
+      const inside = (): boolean => [...this.working].some((rel) => rel.startsWith(`${r.rel}/`));
+      const working = r.side !== 'old' ? null : this.working.has(r.rel) ? 'itself' : inside() ? 'inside' : null;
+      if (r.reread !== undefined) unverified += 1;
+      all.push({ side: r.side, label, cause: r.cause, advice: adviceOf(r, label, { working }), holdsRecorded });
     }
     const holding = all.filter((r) => r.holdsRecorded);
-    return { refused: [...holding, ...all.filter((r) => !r.holdsRecorded)].slice(0, REFUSED_MAX), refusedCount: all.length, holds: holding.length > 0 };
+    return { refused: [...holding, ...all.filter((r) => !r.holdsRecorded)].slice(0, REFUSED_MAX), refusedCount: all.length, holds: holding.length > 0, unverified };
   }
 
   /**
@@ -877,11 +901,12 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     // Retour dans l'espace : la racine seule est créée si elle manque, sans contrôle, comme avant ; rien d'autre n'est créé en bloc.
     if (target === null && plan.todo.length > 0) await mkdir(to, { recursive: true });
     copied = await change.copy(plan.todo);
+    copied += await change.settle();
   }
 
   // Fichiers enregistrés (versions de documents et de modèles) qui manquent encore dans la nouvelle racine.
   const missing = change.missing();
-  const { refused, refusedCount, holds } = await change.refusals();
+  const { refused, refusedCount, holds, unverified } = await change.refusals();
   const listed = refusedCount > 0 ? { refused, refusedCount } : {};
   // Retour dans l'espace : strict pour une version absente de l'espace ou d'un autre contenu que celui de la base (par empreinte),
   // quel que soit `acceptRefused`. Déjà dans l'espace (`same`) : rien ne change, le relevé de présence d'avant suffit.
@@ -896,11 +921,20 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     );
   }
   if (holds && input.acceptRefused !== true) {
+    // Un élément copié mais non vérifié (relecture impossible) n'est pas dit « ni lu ni copié ».
+    const many = refusedCount > 1;
+    const depends = many ? 'des documents enregistrés en dépendent' : 'un document enregistré en dépend';
+    const what =
+      unverified === refusedCount
+        ? `${many ? `${refusedCount} éléments n’ont pas pu être vérifiés` : 'Un élément n’a pas pu être vérifié'}, et ${depends} : le réglage n’a pas été modifié. Recommencez, ou choisissez « Changer quand même ».`
+        : unverified > 0
+          ? `${refusedCount} éléments n’ont pas pu être copiés ou vérifiés, et ${depends} : le réglage n’a pas été modifié. Corrigez-les puis recommencez, ou choisissez « Changer quand même ».`
+          : many
+            ? `${refusedCount} éléments n’ont été ni lus ni copiés, et ${depends} : le réglage n’a pas été modifié. Corrigez-les puis recommencez, ou choisissez « Changer quand même ».`
+            : `Un élément n’a été ni lu ni copié, et ${depends} : le réglage n’a pas été modifié. Corrigez-le puis recommencez, ou choisissez « Changer quand même ».`;
     throw new PosError(
       'CONFLICT',
-      refusedCount > 1
-        ? `${refusedCount} éléments n’ont été ni lus ni copiés, et des documents enregistrés en dépendent : le réglage n’a pas été modifié. Corrigez-les puis recommencez, ou choisissez « Changer quand même ».`
-        : 'Un élément n’a été ni lu ni copié, et un document enregistré en dépend : le réglage n’a pas été modifié. Corrigez-le puis recommencez, ou choisissez « Changer quand même ».',
+      what,
       { ...listed, copied, alreadyThere },
     );
   }
