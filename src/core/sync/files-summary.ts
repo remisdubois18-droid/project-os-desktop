@@ -1,4 +1,5 @@
 import type { SyncFilesSummary } from '../contracts/api/sync';
+import { plural } from '../domain/text';
 
 const fichiers = (n: number, forms: [string, string]): string => `${n} ${n === 1 ? forms[0] : forms[1]}`;
 
@@ -7,7 +8,7 @@ const fichiers = (n: number, forms: [string, string]): string => `${n} ${n === 1
  * les modèles de document refusés sont comptés à part des fichiers joints d'un projet.
  */
 export function summarizeFiles(
-  c: { deposited: number; received: number; materialized: number; pending: ReadonlySet<string>; missing: ReadonlySet<string>; denied?: ReadonlySet<string>; spaceDenied?: ReadonlySet<string>; altered?: ReadonlySet<string> },
+  c: { deposited: number; received: number; materialized: number; pending: ReadonlySet<string>; missing: ReadonlySet<string>; denied?: ReadonlySet<string>; spaceDenied?: ReadonlySet<string>; altered?: ReadonlySet<string>; notPlaced?: ReadonlySet<string>; unverified?: ReadonlySet<string> },
   at: string,
 ): SyncFilesSummary {
   const denied = c.denied ?? new Set<string>();
@@ -22,7 +23,34 @@ export function summarizeFiles(
     denied: denied.size - templates,
     altered: c.altered?.size ?? 0,
     deniedTemplates: templates,
+    // Absents quand rien n'est compté (jamais `0` écrit : D233-RECEPTION-SIGNAL).
+    ...(c.notPlaced?.size ? { notPlaced: c.notPlaced.size } : {}),
+    ...(c.unverified?.size ? { unverified: c.unverified.size } : {}),
   };
+}
+
+/**
+ * Lignes du bandeau « versions non posées ou non vérifiées » de la carte Fichiers (D233-RECEPTION-SIGNAL) : aucune ligne
+ * quand rien n'est compté. Signal seulement : la modification est gardée, aucune phrase ne promet la pose. Textes neutres,
+ * vrais pour une version reçue comme pour une version née sur ce poste.
+ */
+export function describeNotPlaced(s: SyncFilesSummary): string[] {
+  const out: string[] = [];
+  const n = s.notPlaced ?? 0;
+  const u = s.unverified ?? 0;
+  if (n > 0) {
+    const one = n === 1;
+    out.push(
+      `${plural(n, 'version', 'versions')} (document ou modèle) ${one ? 'n’est pas posée à sa place : un dossier de son chemin' : 'ne sont pas posées à leur place : un dossier de leur chemin'} est un lien ou n’est plus à sa place, ou la pose a échoué (dossier ou disque inaccessible). Si un dossier a été remplacé, remettez-le à sa place ; une nouvelle tentative a lieu à chaque synchronisation. Project OS n’a rien lu, écrit ni retiré à travers un lien, et ${one ? 'la modification est gardée' : 'les modifications sont gardées'} : le point fait foi.`,
+    );
+  }
+  if (u > 0) {
+    const one = u === 1;
+    out.push(
+      `${plural(u, 'version', 'versions')} ${one ? 'n’a pas pu être vérifiée à sa place (fichier occupé ou illisible' : 'n’ont pas pu être vérifiées à leur place (fichiers occupés ou illisibles'} pour ce poste, par exemple ${one ? 'ouvert' : 'ouverts'} dans une autre application) : rien n’a été écrasé ; nouvel essai à la prochaine synchronisation.`,
+    );
+  }
+  return out;
 }
 
 /**

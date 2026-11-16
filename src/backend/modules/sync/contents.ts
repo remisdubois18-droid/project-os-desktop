@@ -118,6 +118,22 @@ export interface ContentCycle {
    */
   filesAltered?: Set<string>;
   /**
+   * Chemins (absolus) des versions (reçues ou nées sur ce poste) dont la pose n'a pas eu lieu à ce cycle (`locate`,
+   * D233-RECEPTION-SIGNAL) : un dossier de leur chemin est un lien ou n'est plus à sa place (rien n'est lu ni écrit à travers lui),
+   * ou la pose a échoué (dossier, copie, contenu posé différent et retiré) ; un fichier ou un lien trouvé au chemin après l'échec
+   * est classé comme au chemin ordinaire (`countFailedPlacement`). Toutes les lignes refusées du cycle sont comptées, jamais les
+   * seules nouvelles ; un cas `altered` n'y est jamais. Signal seulement : la modification est gardée, le cycle continue, la pose
+   * est retentée à la passe suivante. Facultatif : absent, rien de tel n'a été vu.
+   */
+  filesNotPlaced?: Set<string>;
+  /**
+   * Chemins (absolus) des versions (reçues ou nées sur ce poste) que ce poste n'a pas pu vérifier à leur place à ce cycle
+   * (`locate`) : fichier présent, posé, ou trouvé au chemin après l'échec de la pose (`countFailedPlacement`), dont l'ouverture est
+   * refusée pour une autre raison qu'un lien (verrou de partage, droits). Rien n'est écrasé ; nouvel essai au cycle suivant.
+   * Facultatif : absent, rien de tel n'a été vu.
+   */
+  filesUnverified?: Set<string>;
+  /**
    * Un fichier d'espace (modèle de document) n'a pas pu être déposé parce que le point ne connaît pas encore la portée
    * d'espace (DOC-2 : point d'avant la mise à jour) : l'écriture qui le porte reste en attente, le cycle continue.
    * Facultatif : absent, rien de tel n'a été vu.
@@ -134,8 +150,8 @@ function declarations(modules: readonly BackendModule[]): SharedContentDeclarati
 /**
  * Issue de l'ouverture d'un fichier relevé (`openPlaced`) : un descripteur ; « autre contenu » (un lien, un relevé qui n'est pas
  * un fichier ordinaire, un fichier échangé : rien n'a été lu) ; ou « non vérifiable à ce cycle » (toute autre erreur
- * d'ouverture : verrou de partage `EBUSY`, `EACCES`, `EPERM`, `EMFILE`, `ENFILE`, `EAGAIN`… — rien n'est signalé, nouvel essai au
- * cycle suivant).
+ * d'ouverture : verrou de partage `EBUSY`, `EACCES`, `EPERM`, `EMFILE`, `ENFILE`, `EAGAIN`… — comptée « non vérifiée » au signal
+ * du cycle, nouvel essai au cycle suivant).
  */
 type Placed = { kind: 'fd'; fd: number } | { kind: 'other' } | { kind: 'unverifiable' };
 const OTHER: Placed = { kind: 'other' };
@@ -235,9 +251,9 @@ const verifiedFiles = new WeakMap<object, Map<string, string>>();
 /**
  * Le fichier déjà présent à `abs` (relevé `seen` par `lstat`) a-t-il le contenu de `ref` ? `true` : oui ; `false` : un autre
  * contenu (un lien, un fichier échangé : jamais lu, jamais écrasé) ; `null` : non vérifiable à ce cycle (ouverture refusée pour
- * une autre raison qu'un lien : rien n'est signalé, nouvel essai au cycle suivant ; un fichier que ce poste ne peut jamais ouvrir
- * (`EACCES`, `EPERM` durables) reste ainsi « non vérifiable » à chaque cycle : limite écrite, signalée à l'écran par
- * `D233-RECEPTION-SIGNAL`). Le tampon de la vérification mémorisée est pris **tout entier sur `seen`**, relevé en `bigint`
+ * une autre raison qu'un lien : comptée « non vérifiée » (`filesUnverified`, signal à l'écran de D233-RECEPTION-SIGNAL), nouvel
+ * essai au cycle suivant ; un fichier que ce poste ne peut jamais ouvrir (`EACCES`, `EPERM` durables) reste ainsi « non vérifiable »
+ * et signalé à chaque cycle). Le tampon de la vérification mémorisée est pris **tout entier sur `seen`**, relevé en `bigint`
  * (identité `dev` et `ino`, dates en nanosecondes, taille) : même source à l'écriture et à la lecture du tampon. `ctime` ne se
  * règle pas par `utimes` et change à chaque écriture en place ; l'identité distingue un fichier échangé même si la date de
  * changement d'état est rétablie (Windows) : un autre fichier de même taille et de même date de modification n'est donc pas pris
@@ -281,6 +297,8 @@ export const RECEPTION_PLACE: { realpath?: (path: string) => string; platform?: 
 
 /** Dossier du chemin d'une version reçue remplacé par un lien ou sorti de sa place : rien n'est écrit, nouvel essai à la passe suivante. */
 class FolderRefusal extends Error {}
+/** Version posée mais non vérifiable à ce cycle (ouverture refusée pour une autre raison qu'un lien) : comptée « non vérifiée », pas « non posée ». */
+class NotVerifiable extends Error {}
 function folderRefusal(dir: string): Error {
   return new FolderRefusal(`Dossier « ${dir} » remplacé par un lien ou sorti de sa place : la version reçue n'y est pas posée (nouvel essai à la passe suivante).`);
 }
@@ -1180,7 +1198,7 @@ export class ManagedFiles {
    * vérification (`copyFileAtomic` ne la pose plus : un volume qui refuse `chmod` n'empêche pas la pose ; au mieux, reprise à
    * chaque cycle tant que la version reste inscriptible). Le retrait d'une version de contenu différent se fait par chemin
    * seulement si ce chemin désigne encore le même inode. Version publiée mais non vérifiable à ce cycle (ouverture refusée pour
-   * une autre raison qu'un lien) : l'erreur remonte sans rien signaler, la réception la vérifie au cycle suivant.
+   * une autre raison qu'un lien) : l'erreur remonte (type local `NotVerifiable`, comptée « non vérifiée » par la réception), la réception la vérifie au cycle suivant.
    */
   private async placeLocated(ref: FileRef, abs: string, folders: FolderMemo): Promise<void> {
     foldersInPlace(this.rootOf(abs), abs, true, folders);
@@ -1190,7 +1208,7 @@ export class ManagedFiles {
     if (!placed.isFile()) throw new Error('la version posée n’est pas un fichier ordinaire');
     const opened = openPlaced(abs, placed);
     if (opened.kind === 'other') throw new Error('la version posée a été remplacée avant sa vérification : rien n’a été lu ni touché');
-    if (opened.kind === 'unverifiable') throw new Error('la version posée n’a pas pu être vérifiée à ce cycle : nouvel essai au suivant');
+    if (opened.kind === 'unverifiable') throw new NotVerifiable('la version posée n’a pas pu être vérifiée à ce cycle : nouvel essai au suivant');
     const { fd } = opened;
     try {
       if (!(await sameContentFd(fd, Number(fstatSync(fd, { bigint: true }).size), ref))) {
@@ -1242,6 +1260,44 @@ export class ManagedFiles {
   }
 
   /**
+   * Classe, pour le signal du cycle, ce qui est déjà au chemin `abs` d'un fichier à `locate` (relevé `found` par `existingAt`, ni
+   * absent ni refusé) : **seul classement** du fichier présent, au chemin ordinaire de `receive` comme au second relevé d'une pose
+   * qui échoue (`countFailedPlacement`). Fichier ordinaire : son empreinte est vérifiée (`presentHasContent`) ; même contenu,
+   * rien ; non vérifiable à ce cycle, « non vérifié » (`filesUnverified`, par chemin) ; autre contenu, « d'un autre contenu »
+   * (`filesAltered`, par empreinte). Un lien ou ce qui n'est pas un fichier ordinaire : « d'un autre contenu », jamais lu ni suivi.
+   */
+  private async classifyPresent(found: { at: Existing; stat: BigIntStats | null }, abs: string, ref: FileRef, cycle: ContentCycle): Promise<void> {
+    const same = found.at === 'file' && found.stat !== null ? await presentHasContent(this.s, abs, ref, found.stat) : false;
+    if (same === false) (cycle.filesAltered ??= new Set()).add(ref.sha256);
+    else if (same === null) (cycle.filesUnverified ??= new Set()).add(abs);
+  }
+
+  /**
+   * Compte, pour le signal du cycle, une pose à `locate` qui a échoué. Deux postes qui partagent le même « Dossier des documents »
+   * peuvent poser la même version en même temps : la copie du perdant est refusée alors que la version est bien là. Sauf
+   * `NotVerifiable` (déjà dite « non vérifiée »), le chemin est donc relevé de nouveau (`existingAt`) : un fichier ou un lien présent
+   * est classé par la même aide que le chemin ordinaire (`classifyPresent` : même contenu, rien ; non vérifiable, « non vérifié » ;
+   * autre contenu ou lien, « d'un autre contenu ») ; « non posée » seulement s'il n'y a rien, si un dossier est refusé, ou si ce
+   * second relevé lève une erreur. Aucune exception ne sort du cycle.
+   */
+  private async countFailedPlacement(e: unknown, abs: string, ref: FileRef, folders: FolderMemo, cycle: ContentCycle): Promise<void> {
+    if (e instanceof NotVerifiable) {
+      (cycle.filesUnverified ??= new Set()).add(abs);
+      return;
+    }
+    try {
+      const again = this.existingAt(abs, folders);
+      if (again.at !== 'absent' && again.at !== 'refused') {
+        await this.classifyPresent(again, abs, ref, cycle);
+        return;
+      }
+    } catch {
+      /* second relevé impossible : la version reste comptée « non posée » */
+    }
+    (cycle.filesNotPlaced ??= new Set()).add(abs);
+  }
+
+  /**
    * Réception et pose des fichiers gérés : `GET` des contenus absents du magasin (sous le titulaire confirmé du
    * jeton, comme les copies — jamais une demande pour les droits d'un autre compte), puis matérialisation de tout
    * fichier dont le contenu est au magasin et le chemin déclaré absent — passe locale, faite sous tout compte.
@@ -1268,28 +1324,29 @@ export class ManagedFiles {
         }
         if (!have) continue;
         // À `locate`, relevé sans suivre de lien ni lire : dossiers du chemin à leur place, puis le fichier lui-même par `lstat`.
-        // Un dossier du chemin devenu lien ou sorti de sa place : rien n'est lu, refus silencieux, nouvel essai au cycle suivant
-        // (un fichier atteint par un lien n'est pas la version ; pas de compteur : le contrat du cycle est inchangé).
+        // Un dossier du chemin devenu lien ou sorti de sa place : rien n'est lu, la version n’est pas posée (comptée « non posée » au signal du cycle, jamais un refus de l’opération reçue), nouvel essai au cycle suivant
+        // (un fichier atteint par un lien n'est pas la version).
         const found: { at: Existing; stat: BigIntStats | null } = d.locate ? this.existingAt(r.abs, folders) : { at: existsSync(r.abs) ? 'file' : 'absent', stat: null };
-        if (found.at === 'refused') continue;
+        if (found.at === 'refused') {
+          (cycle.filesNotPlaced ??= new Set()).add(r.abs);
+          continue;
+        }
         if (found.at !== 'absent') {
           // Fichier déjà là (Dossier partagé, poste en retard) : son **empreinte** est vérifiée, jamais seulement son
           // existence, par un descripteur ouvert sans suivi de lien et recoupé avec le relevé (`presentHasContent`) ; un autre
           // contenu — un lien en est un, aussi posé entre le relevé et la lecture — n'est jamais écrasé ni suivi, il est signalé
           // (DOC-1a, conception §3.3). Ouverture refusée pour une autre raison (verrou de partage…) : non vérifiable à ce cycle,
-          // rien n'est signalé, nouvel essai au suivant.
-          if (d.locate) {
-            const same = found.at === 'file' && found.stat !== null ? await presentHasContent(this.s, r.abs, ref, found.stat) : false;
-            if (same === false) (cycle.filesAltered ??= new Set()).add(ref.sha256);
-          }
+          // compté « non vérifié » (`filesUnverified`), nouvel essai au suivant.
+          if (d.locate) await this.classifyPresent(found, r.abs, ref, cycle);
           continue;
         }
         try {
           if (d.locate) await this.placeLocated(ref, r.abs, folders);
           else await this.files.materialize(ref, r.path);
           cycle.filesMaterialized += 1;
-        } catch {
-          /* nouvel essai à la passe suivante */
+        } catch (e) {
+          // Nouvel essai à la passe suivante ; à `locate`, la version non posée (ou posée mais non vérifiée) est comptée pour le signal.
+          if (d.locate) await this.countFailedPlacement(e, r.abs, ref, folders, cycle);
         }
       }
     }
