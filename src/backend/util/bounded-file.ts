@@ -78,17 +78,27 @@ export function openNoFollowSync(path: string, flags: number, platform: NoFollow
 export function readBoundedFile(path: string, max: number, subject = 'Le fichier', options: { noFollow?: boolean; checkMtime?: boolean } = {}): Buffer {
   const fd = options.noFollow ? openNoFollowSync(path, READ_NONBLOCK) : openSync(path, READ_NONBLOCK);
   try {
-    const st = fstatSync(fd);
-    if (!st.isFile() || st.size > max) throw new PosError('UNSUPPORTED', `${subject} dépasse la limite autorisée ou n’est pas un fichier ordinaire.`);
-    const bytes = Buffer.alloc(Math.min(st.size + 1, max + 1));
-    let count = 0;
-    while (count < bytes.length) {
-      const n = readSync(fd, bytes, count, bytes.length - count, null);
-      if (n === 0) break;
-      count += n;
-    }
-    const after = fstatSync(fd);
-    if (count !== st.size || after.size !== st.size || (options.checkMtime && after.mtimeMs !== st.mtimeMs)) throw new PosError('UNSUPPORTED', `${subject} a changé pendant la lecture. Relancez l’aperçu.`);
-    return bytes.subarray(0, count);
+    return readBoundedFd(fd, max, subject, options);
   } finally { closeSync(fd); }
+}
+
+/**
+ * Lecture bornée d'un descripteur déjà ouvert (et contrôlé) par l'appelant, qui le ferme : mêmes règles et mêmes textes que
+ * `readBoundedFile` (fichier ordinaire, au plus `max` octets, taille et date inchangées pendant la lecture). D-232 : un appelant
+ * qui a recoupé ce descripteur (identité, nombre de noms) lit ainsi ce qu'il a contrôlé, sans rouvrir le chemin.
+ */
+export function readBoundedFd(fd: number, max: number, subject = 'Le fichier', options: { checkMtime?: boolean } = {}): Buffer {
+  const st = fstatSync(fd);
+  if (!st.isFile() || st.size > max) throw new PosError('UNSUPPORTED', `${subject} dépasse la limite autorisée ou n’est pas un fichier ordinaire.`);
+  const bytes = Buffer.alloc(Math.min(st.size + 1, max + 1));
+  let count = 0;
+  while (count < bytes.length) {
+    // Position explicite depuis le début (D-232) : identique pour un descripteur neuf, juste pour un descripteur déjà relevé.
+    const n = readSync(fd, bytes, count, bytes.length - count, count);
+    if (n === 0) break;
+    count += n;
+  }
+  const after = fstatSync(fd);
+  if (count !== st.size || after.size !== st.size || (options.checkMtime && after.mtimeMs !== st.mtimeMs)) throw new PosError('UNSUPPORTED', `${subject} a changé pendant la lecture. Relancez l’aperçu.`);
+  return bytes.subarray(0, count);
 }

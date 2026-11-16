@@ -625,7 +625,7 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
       } finally {
         Object.defineProperty(process, 'platform', real);
       }
-      expect(process.platform).not.toBe('win32');
+      expect(Object.getOwnPropertyDescriptor(process, 'platform')).toEqual(real);
       expect(r.code).toBe('CONFLICT');
       expect(r.message).toBe(NEUTRAL);
       expect(hook.outFd).toBe(-1);
@@ -864,11 +864,16 @@ describe('anonymizedCopy : résultat intermédiaire dans un dossier privé du sy
 describe.skipIf(process.platform !== 'linux')('anonymizedCopy : vrai overlayfs (Linux, espace de noms de montage privé)', () => {
   const dir = mkdtempSync(join(root, 'overlay-'));
   const script = join(dir, 'essai.cjs');
-  const lower = existsSync('/dev/shm') ? mkdtempSync(join('/dev/shm', 'd231-wx-lower-')) : '';
+  // Couche basse créée au début du bloc, jamais à la collecte (D-232 : une exécution filtrée qui ne joue aucun essai du bloc ne
+  // lance pas son afterAll et laissait un dossier dans /dev/shm).
+  let lower = '';
+  beforeAll(() => {
+    lower = existsSync('/dev/shm') ? mkdtempSync(join('/dev/shm', 'd231-wx-lower-')) : '';
+  });
   afterAll(() => {
     if (lower) removeTreeSync(lower);
-    // D-232 (quatrième revue, ORCH) : monté par un utilisateur non administrateur (espace de noms utilisateur), le noyau crée
-    // « travail/work » en mode 000 ; droits rendus avant le retrait général du dossier d'essai (sinon EACCES à la lecture).
+    // D-232 (quatrième revue, ORCH) : le noyau crée « travail/work » en mode 000 ; sans droits d'administrateur (espace de noms
+    // utilisateur), sa lecture est refusée : droits rendus avant le retrait général du dossier d'essai (sinon EACCES).
     try {
       chmodSync(join(dir, 'travail', 'work'), 0o700);
     } catch {
