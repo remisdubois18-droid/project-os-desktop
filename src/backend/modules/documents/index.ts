@@ -158,9 +158,25 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.listTemplates': (p) => d().listTemplates(p ?? {}),
     'documents.getTemplate': (p) => d().getTemplate(p.templateId),
     // FMT-5 : un format binaire ancien est d'abord converti (convertisseur facultatif), puis suit le chemin ordinaire.
-    'documents.importTemplate': (p) =>
-      withImportableSource(p.sourcePath, (sourcePath, c) => d().importTemplate({ ...p, sourcePath, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) })),
-    'documents.inspectFile': (p) => withImportableSource(p.sourcePath, (sourcePath, c) => (c ? { ...d().inspectFile(sourcePath), convertedFrom: conversionNote(c) } : d().inspectFile(sourcePath))),
+    'documents.importTemplate': (p) => {
+      const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplate({ ...p, sourcePath, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+      // D235-MODELE-ANCIEN-FORMAT : un ancien format est lu par son chemin avant le service (conversion) ; sous le dossier des documents
+      // ou celui de l'espace, toute la chaîne part de la copie contrôlée de `withChosenSourceCopy` (jamais lue à travers un lien, une
+      // jonction hors de sa place ni un second nom ; jamais une seconde copie), comme pour `documents.importFile`. Ailleurs, et pour les
+      // autres formats (contrôle au service, `storeTemplateFile`), rien ne change. Limites : celles de `withChosenSourceCopy` ; sans
+      // convertisseur, la copie est faite avant le message « faute de convertisseur », inchangé.
+      return LEGACY_FORMATS[extname(p.sourcePath).toLowerCase()] !== undefined ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
+    },
+    // D235-MODELE-ANCIEN-FORMAT (choix d'ORCH, réversible) : sous le dossier des documents ou celui de l'espace, l'inspection et la
+    // conversion qui la précède ne lisent que la copie contrôlée, pour tous les formats ; un lien, un dossier lié ou un second nom sont
+    // refusés avant toute inspection, avec les textes de l'import. Ailleurs, le fichier choisi, comme avant. Limites : sous une racine,
+    // une copie par inspection (l'écran inspecte puis importe : une copie par geste) ; un fichier trop gros ou d'un format inconnu est
+    // copié en entier avant son refus, qui garde le même texte ; un reste du dossier de travail est dit « copie du fichier importé ».
+    'documents.inspectFile': (p) => {
+      const documents = d();
+      return documents.withChosenSourceCopy(p.sourcePath, (path) => withImportableSource(path, (sourcePath, c) => (c ? { ...documents.inspectFile(sourcePath), convertedFrom: conversionNote(c) } : documents.inspectFile(sourcePath))));
+    },
     'documents.reviewTemplate': (p) => d().reviewTemplate(p),
     'documents.library': () => d().library(),
     'documents.addFromLibrary': (p) => d().addFromLibrary(p),
@@ -180,8 +196,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
     'documents.setDeliverableTemplate': (p) => d().setDeliverableTemplate(p),
     'documents.importTemplateVersion': async (p) => {
+      // La connexion au point d'abord, avant toute lecture de la source (D235-MODELE-ANCIEN-FORMAT : copie contrôlée comprise).
       await requirePoint(ctx, 'enregistrer une nouvelle version d’un modèle');
-      return withImportableSource(p.sourcePath, (sourcePath, c) => d().importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+      const documents = d();
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+      // D235-MODELE-ANCIEN-FORMAT : ancien format sous une racine, copie contrôlée d'abord, comme pour `documents.importTemplate`.
+      return LEGACY_FORMATS[extname(p.sourcePath).toLowerCase()] !== undefined ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
     'documents.updateTemplate': (p) => d().updateTemplate(p),
     'documents.setBindings': (p) => d().setBindings(p.versionId, p.bindings),
