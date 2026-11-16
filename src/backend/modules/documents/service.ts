@@ -449,6 +449,22 @@ function copyToNewFile(source: string, temp: string, what: string, opts: { noFol
   } catch (e) {
     return isAbsent(e) ? 'absent' : 'unreadable';
   }
+  try {
+    return copyFdToNewFile(input, temp, what, opts.maxBytes === undefined ? {} : { maxBytes: opts.maxBytes });
+  } finally {
+    closeSync(input);
+  }
+}
+
+/**
+ * Corps de la copie en flux, à partir du descripteur `input` déjà ouvert sur la source (D234-IMPORT-DOCUMENT-SANS-LIEN : découpage
+ * de `copyToNewFile`, qui garde l'ouverture et la fermeture ; la source choisie sous une racine est copiée sur le descripteur
+ * contrôlé par `withChosenSource`). Ne ferme jamais `input` : l'appelant l'a ouvert, il le ferme. Copie **synchrone**, temporaire
+ * créé en exclusif, sans borne (D-SD-5) ; `mode` : droits du temporaire créé, là où la plate-forme les applique (défaut : ceux du
+ * processus, comme avant). Mêmes résultats que `copyToNewFile` ; hors d'une copie réussie, `temp` est retiré s'il a été créé ici.
+ * Une copie par genre (CH-12) : la copie asynchrone est `copyFileAtomic` (`util/files.ts`) ; aucune des deux n'appelle l'autre.
+ */
+function copyFdToNewFile(input: number, temp: string, what: string, opts: { maxBytes?: number; mode?: number } = {}): CopyOutcome {
   let output: number | null = null;
   let created = false;
   let complete = false;
@@ -462,7 +478,7 @@ function copyToNewFile(source: string, temp: string, what: string, opts: { noFol
     if (!before.isFile()) return 'unreadable';
     try {
       mkdirSync(dirname(temp), { recursive: true });
-      output = openSync(temp, 'wx');
+      output = opts.mode === undefined ? openSync(temp, 'wx') : openSync(temp, 'wx', opts.mode);
       created = true;
     } catch (e) {
       throw copyWriteFailure(e, what);
@@ -505,7 +521,6 @@ function copyToNewFile(source: string, temp: string, what: string, opts: { noFol
     complete = true;
     return { size: total, sha256: hash.digest('hex') };
   } finally {
-    closeSync(input);
     if (output !== null) {
       try {
         closeSync(output);
@@ -749,6 +764,34 @@ export function chosenNodeVerdict(held: BigIntStats, now: BigIntStats | undefine
   if (!windows && now.dev !== held.dev) return 'changed';
   const sameNode = held.ino !== 0n ? now.ino === held.ino : now.size === held.size && now.mtimeNs === held.mtimeNs;
   return sameNode ? 'same' : 'changed';
+}
+
+/**
+ * Raison d'un refus de la lecture contrôlée d'une source choisie (`withChosenSource`) : `tookPlace`, un lien a pris la place du
+ * fichier entre la marche et l'ouverture ; `link`, le fichier est un lien ou l'un de ses dossiers est un lien ou n'est pas à sa
+ * place ; `names`, le fichier a plus d'un nom ; `changed`, le chemin ne désigne plus le nœud ouvert, ou sa taille ou sa date ont
+ * changé pendant l'usage.
+ */
+export type ChosenSourceRefusal = 'tookPlace' | 'link' | 'names' | 'changed';
+
+/**
+ * Usage du descripteur contrôlé par `withChosenSource` : `fd` est ouvert en lecture sur la source, `held` est son relevé d'avant
+ * l'usage (`fstat` en `bigint`). `verify()` fait les contrôles d'après (voir `withChosenSource`, étape 6) et les marque faits : un
+ * usage qui publie lui-même ce qu'il a lu l'appelle juste avant de publier ; ils ne sont alors pas refaits. L'usage ne ferme
+ * jamais `fd`. Il peut rendre une promesse : la suite s'enchaîne sur elle.
+ */
+export type ChosenSourceUse<R> = (fd: number, held: BigIntStats, verify: () => void) => R;
+
+/** Réglages de `withChosenSource`, tous facultatifs ; sans eux, le comportement de la lecture d'un modèle (D-232). */
+export interface ChosenSourceOptions<R> {
+  /** Erreur de l'ouverture (autre qu'un lien) ou du premier relevé : valeur rendue à la place ; absent, l'erreur est relancée. */
+  openFailure?: (e: unknown) => R;
+  /** Faux pour une valeur dont rien n'a été gardé (copie qui n'a pas abouti) : elle est rendue sans les contrôles d'après. */
+  afterUse?: (value: Awaited<R>) => boolean;
+  /** Marche à refaire : premier élément lié du chemin, ou `null`. Défaut : la marche de la source choisie (`chosenSourceLink`). */
+  walk?: (path: string) => string | null;
+  /** Erreur à lever pour un refus ; `path` est l'élément lié pour `link`, le chemin lu sinon. Défaut : les textes des modèles. */
+  refusal?: (why: ChosenSourceRefusal, path: string) => unknown;
 }
 
 /** Le chemin est un fichier ordinaire qui a plus d'un nom (`lstat` bigint ; ni lien symbolique ni dossier, dont `nlink` ne compte pas les noms). */
@@ -1229,10 +1272,12 @@ export class DocumentService {
     // chemin ; « lien/../x » ne se lit plus à travers le lien, que la marche ne voyait pas.
     const chosenPath = resolve(sourcePath);
     // Source choisie sous la racine des documents ou de l'espace : un lien (fichier ou dossier) est refusé avant toute lecture, rien n'est écrit.
+    // D234-IMPORT-DOCUMENT-SANS-LIEN : « sous une racine » par le texte ou par le chemin réel du dossier parent (`chosenRootPlace`) ;
+    // la marche et la lecture portent sur le chemin contrôlé.
     const chosen = !opts.privateSource && !opts.expected;
-    const underRoots = chosen && this.isUnderWorkspaceRoots(chosenPath);
-    if (underRoots) {
-      const link = this.chosenSourceLink(chosenPath);
+    const place = chosen ? this.chosenRootPlace(chosenPath) : null;
+    if (place) {
+      const link = this.chosenSourceLink(place.controlled);
       if (link !== null) throw chosenSourceLink(link);
     }
     const sourceSize = fileSize(chosenPath);
@@ -1250,7 +1295,7 @@ export class DocumentService {
       if (sha256(source) !== opts.expected.sha256) {
         throw new PosError('CONFLICT', `Le fichier du modèle (version ${opts.expected.version}) a été remplacé pendant la copie : il ne correspond plus à la version enregistrée. Project OS n’a rien écrit. Réessayez.`);
       }
-    } else source = underRoots ? this.readChosenSource(chosenPath, limit) : this.readNoFollow(chosenPath, limit, 'Le fichier', false);
+    } else source = place ? this.readChosenSource(place.controlled, limit) : this.readNoFollow(chosenPath, limit, 'Le fichier', false);
     const ext = extname(fileName);
     const { removed, inspection, content } = await this.inPrivateDirectory(async (dir) => {
       // Même nom que la source (les messages d'inspection le citent), dans un sous-dossier : jamais confondue avec la copie de travail.
@@ -1289,12 +1334,17 @@ export class DocumentService {
    * Exécute `task` dans un dossier de travail privé du système (jamais dans l'espace) : créé ici, retiré par le contrat
    * commun (`runInWorkDirectory` de `util/files.ts`, reprises bornées sur les refus passagers). Un reste après un succès est
    * tracé au journal du poste (un import n'a aucun canal vers l'écran) ; après une erreur, le contrat joint l'avertissement au message.
+   * `work` : genre du travail, qui choisit le préfixe du dossier et le texte de l'avertissement ; `'import'` pour la copie contrôlée
+   * d'un document importé (`withChosenSourceCopy`, D234-IMPORT-DOCUMENT-SANS-LIEN), sinon un modèle, comme avant.
    */
-  private async inPrivateDirectory<T>(task: (directory: string) => Promise<T>): Promise<T> {
+  private async inPrivateDirectory<T>(task: (directory: string) => Promise<T>, work: 'modele' | 'import' = 'modele'): Promise<T> {
     const { value, leftover } = await runInWorkDirectory(
-      mkdtempSync(join(tmpdir(), 'project-os-modele-')),
+      mkdtempSync(join(tmpdir(), work === 'import' ? 'project-os-import-document-' : 'project-os-modele-')),
       task,
-      (directory) => `[documents:nettoyage] Le dossier de travail temporaire du modèle n’a pas pu être supprimé : il contient une copie du modèle, supprimez-le (${directory}).`,
+      (directory) =>
+        work === 'import'
+          ? `[documents:nettoyage] Le dossier de travail temporaire de l’import n’a pas pu être supprimé : il contient une copie du fichier importé, supprimez-le (${directory}).`
+          : `[documents:nettoyage] Le dossier de travail temporaire du modèle n’a pas pu être supprimé : il contient une copie du modèle, supprimez-le (${directory}).`,
     );
     if (leftover) console.warn(leftover);
     return value;
@@ -1318,56 +1368,182 @@ export class DocumentService {
   }
 
   /**
-   * Lit la source choisie sous la racine des documents ou de l'espace (chemin normalisé), sans suivre de lien, après avoir vérifié
-   * sur le descripteur ouvert qu'elle n'a qu'un nom : un second nom (`nlink` du `fstat`, lien physique) peut viser un fichier hors de
-   * l'espace, que ni la marche des dossiers ni l'ouverture sans suivi ne voient (refus CONFLICT, rien lu). D-232 (relecture des
-   * correctifs d'ORCH) : les octets sont lus **sur ce même descripteur** (`readBoundedFd`), jamais par une seconde ouverture du
-   * chemin : ce qui est lu est le nœud ouvert, quel que soit l'échange du nom pendant la lecture. Après la lecture, dans cet ordre :
-   * nombre de noms revu sur le descripteur ; marche des dossiers refaite (un dossier du chemin devenu un lien entre la première
-   * marche et l'ouverture, encore là au relevé) ; relevé final du chemin (`chosenNodeVerdict`), qui vérifie qu'il désigne ce même
-   * nœud et en est le seul nom : seul ce relevé dit que le nœud lu est bien celui du chemin choisi, sous la racine ; marche refaite
-   * encore (un lien remis après la marche précédente). Tout écart : refus, rien importé. Sous Windows, le volume n'est pas comparé
-   * entre ce relevé et celui du descripteur (deux API, risque de faux refus non éprouvé) ; le numéro, si, ou à défaut (numéro 0) la
-   * taille et la date. Limites : un échange suivi d'un retour du nœud d'origine avant ce relevé ne change pas ce qui est lu (le nœud
-   * ouvert, sous la racine) ; au numéro 0, un relevé en retard (cache d'un volume réseau) peut donner un refus « Réessayez »,
-   * hypothèse non éprouvée.
+   * Lit la source choisie d'un modèle sous la racine des documents ou de l'espace (chemin contrôlé, `chosenRootPlace`), dans la limite
+   * de `max` octets : toute la suite de contrôles est celle de `withChosenSource` (ouverture sans suivre de lien, nombre de noms,
+   * marche et relevé avant la lecture, puis après) ; les octets sont lus **sur le descripteur contrôlé** (`readBoundedFd`), jamais
+   * par une seconde ouverture du chemin (D-232). Mêmes refus et mêmes textes qu'avant ; depuis D234-IMPORT-DOCUMENT-SANS-LIEN,
+   * certains arrivent avant la lecture au lieu d'après. Une erreur d'ouverture autre qu'un lien reste relancée telle quelle.
    */
   private readChosenSource(chosenPath: string, max: number): Buffer {
-    let fd: number;
-    try {
-      fd = openNoFollowSync(chosenPath, READ_NONBLOCK);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ELOOP') throw linkTookPlace('Le fichier');
-      throw e;
-    }
-    try {
-      const held = fstatSync(fd, { bigint: true });
-      if (held.isFile() && held.nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
-      let bytes: Buffer;
+    return this.withChosenSource(chosenPath, (fd) => {
       try {
-        bytes = readBoundedFd(fd, max, 'Le fichier');
+        return readBoundedFd(fd, max, 'Le fichier');
       } catch (e) {
         if (PosError.is(e) && e.code === 'UNSUPPORTED' && e.message.includes('a changé pendant la lecture')) {
           throw new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
         }
         throw e;
       }
-      if (fstatSync(fd, { bigint: true }).nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
-      // D-232 (relectures des correctifs d'ORCH) : un seul nom sur le descripteur ne prouve pas que ce nom est le chemin choisi (second
-      // nom d'un fichier hors de l'espace dont le nom de l'espace est retiré juste après l'ouverture), ni que les dossiers du chemin
-      // sont restés à leur place (dossier remplacé par un lien entre la marche et l'ouverture). Après la lecture : marche des dossiers
-      // refaite, relevé final du chemin (`chosenNodeVerdict`), puis marche refaite encore.
-      const moved = this.chosenSourceLink(chosenPath);
-      if (moved !== null) throw chosenSourceLink(moved);
-      const verdict = chosenNodeVerdict(held, lstatSync(chosenPath, { bigint: true, throwIfNoEntry: false }), onWindows());
-      if (verdict === 'names') throw chosenSourceLink(chosenPath, 'names');
-      if (verdict === 'changed') throw new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
-      const movedAfter = this.chosenSourceLink(chosenPath);
-      if (movedAfter !== null) throw chosenSourceLink(movedAfter);
-      return bytes;
-    } finally {
-      closeQuietly(fd);
+    });
+  }
+
+  /**
+   * **La seule suite de lecture contrôlée d'une source choisie** sous la racine des documents ou le dossier de l'espace (CH-12, ligne
+   * `TECH.lecture-source-choisie` ; D-232, D234-IMPORT-DOCUMENT-SANS-LIEN) : un modèle (`readChosenSource`), un document
+   * (`stageChosenSource`), le changement du dossier des documents (`D234-CHANGEMENT-DOSSIER`, étape b). `chosenPath` est le chemin
+   * contrôlé (normalisé ; `chosenRootPlace`). La **première marche** reste chez l'appelant, avant toute ouverture. Dans cet ordre :
+   * 1. ouverture sans suivre de lien (`openNoFollowSync`) ; un lien posé à la place du fichier : refus `tookPlace` ; autre erreur à
+   *    l'ouverture ou au premier relevé : `opts.openFailure(e)` s'il est donné, sinon relancée ;
+   * 2. `held`, relevé du descripteur (`fstat` en `bigint`) ; fichier à plus d'un nom : refus `names` (un second nom peut viser un
+   *    fichier hors de l'espace, que ni la marche ni l'ouverture sans suivi ne voient) ;
+   * 3. **avant tout usage** : marche refaite (refus `link` : un dossier du chemin devenu un lien entre la première marche et
+   *    l'ouverture), puis relevé du chemin (`chosenNodeVerdict` : il désigne ce même nœud et en est le seul nom ; sinon refus `names`
+   *    ou `changed`). Aucun octet du nœud ouvert n'est lu ni écrit nulle part avant ce verdict ;
+   * 4. `use(fd, held, verify)` : l'usage lit **sur ce descripteur**, jamais par une seconde ouverture du chemin ; `verify()` fait les
+   *    contrôles de l'étape 6 et les marque faits (usage qui publie lui-même, juste avant de publier) ;
+   * 5. si `opts.afterUse` rend faux pour la valeur rendue, elle est rendue sans les contrôles d'après (rien n'a été gardé) ;
+   * 6. sinon, s'ils n'ont pas déjà été faits par `verify()` : relevé du descripteur (plus d'un nom : refus `names` ; taille ou date de
+   *    modification autres que `held` : refus `changed`), marche refaite, relevé du chemin (`chosenNodeVerdict`), marche refaite
+   *    encore (un lien remis après la marche précédente). Seul le relevé du chemin dit que le nœud lu est celui du chemin choisi ;
+   * 7. fermeture du descripteur, dans tous les cas. Si `use` rend une promesse, les étapes 5 à 7 s'enchaînent sur elle : la même
+   *    suite, synchrone ou non.
+   * Hors de la règle du disque sans lettre (décision du propriétaire, section D-226, point 17 (d)) : la marche par défaut est celle
+   * de la source choisie (`chosenSourceLink`, chemin réel illisible = « à sa place »), jamais `copyLink` ni `refusalOf`.
+   * Sous Windows, le volume n'est pas comparé entre le relevé du chemin et celui du descripteur (deux API, risque de faux refus non
+   * éprouvé) ; le numéro, si, ou à défaut (numéro 0) la taille et la date. Limites : sous une vraie course entre processus, le nombre
+   * de noms peut se lire 1 pendant le retrait d'un second nom (constaté sous Linux, ext4, D-232), et un autre programme du poste peut
+   * échanger très vite un dossier du chemin entre la marche d'avant l'usage et l'usage : Node n'offre ni `openat` ni lecture par
+   * descripteur de dossier, ces courses sont fermées par les relevés, pas supprimées ; un échange suivi d'un retour du nœud
+   * d'origine avant le relevé final ne change pas ce qui est lu (le nœud ouvert, sous la racine) ; au numéro 0, un relevé en retard
+   * (cache d'un volume réseau) peut donner un refus « Réessayez », hypothèse non éprouvée. Faux refus possibles d'un cas sain : un
+   * nom court 8.3 dans le chemin contrôlé (`atItsPlace` compare la forme longue à la forme courte) ; sous Windows, un fichier en
+   * cours d'enregistrement, où l'ouverture émulée lève le refus `tookPlace` après deux écarts de taille ou de date. Rien de cela
+   * n'est éprouvé sous Windows avant la troisième recette.
+   */
+  private withChosenSource<R>(chosenPath: string, use: ChosenSourceUse<R>, opts: ChosenSourceOptions<R> = {}): R {
+    const walk = opts.walk ?? ((path: string): string | null => this.chosenSourceLink(path));
+    const refusal = (why: ChosenSourceRefusal, path = chosenPath): unknown => {
+      if (opts.refusal) return opts.refusal(why, path);
+      if (why === 'tookPlace') return linkTookPlace('Le fichier');
+      if (why === 'changed') return new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
+      return chosenSourceLink(path, why);
+    };
+    let fd: number;
+    try {
+      fd = openNoFollowSync(chosenPath, READ_NONBLOCK);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ELOOP') throw refusal('tookPlace');
+      if (opts.openFailure) return opts.openFailure(e);
+      throw e;
     }
+    let pending = false;
+    try {
+      let held: BigIntStats;
+      try {
+        held = fstatSync(fd, { bigint: true });
+      } catch (e) {
+        if (opts.openFailure) return opts.openFailure(e);
+        throw e;
+      }
+      if (held.isFile() && held.nlink > 1n) throw refusal('names');
+      // Un seul nom sur le descripteur ne prouve pas que ce nom est le chemin choisi (second nom d'un fichier hors de l'espace dont le
+      // nom de l'espace est retiré juste après l'ouverture), ni que les dossiers du chemin sont restés à leur place (dossier remplacé
+      // par un lien entre la marche de l'appelant et l'ouverture) : marche refaite, puis relevé du chemin.
+      const placed = (): void => {
+        const moved = walk(chosenPath);
+        if (moved !== null) throw refusal('link', moved);
+        const verdict = chosenNodeVerdict(held, lstatSync(chosenPath, { bigint: true, throwIfNoEntry: false }), onWindows());
+        if (verdict !== 'same') throw refusal(verdict);
+      };
+      placed();
+      let verified = false;
+      const verify = (): void => {
+        if (verified) return;
+        const now = fstatSync(fd, { bigint: true });
+        if (now.nlink > 1n) throw refusal('names');
+        if (now.size !== held.size || now.mtimeNs !== held.mtimeNs) throw refusal('changed');
+        placed();
+        const movedAfter = walk(chosenPath);
+        if (movedAfter !== null) throw refusal('link', movedAfter);
+        verified = true;
+      };
+      const finish = (value: Awaited<R>): Awaited<R> => {
+        if (!opts.afterUse || opts.afterUse(value)) verify();
+        return value;
+      };
+      const result = use(fd, held, verify);
+      if (typeof (result as { then?: unknown } | null | undefined)?.then === 'function') {
+        pending = true;
+        return Promise.resolve(result).then(finish).finally(() => closeQuietly(fd)) as R;
+      }
+      return finish(result as Awaited<R>) as R;
+    } finally {
+      if (!pending) closeQuietly(fd);
+    }
+  }
+
+  /**
+   * Copie contrôlée d'un document choisi sous une racine (ligne `UC26.import-document-sans-lien`) : `withChosenSource` sur le chemin
+   * contrôlé, puis copie **en flux sur le descripteur contrôlé** vers le fichier neuf `temp` (`copyFdToNewFile`, sans borne, D-SD-5 ;
+   * temporaire créé en exclusif, droits 0o600 là où la plate-forme les applique). Aucun octet n'est écrit avant le verdict d'avant
+   * l'usage. Ouverture impossible (absent, droits, verrou) : `absent` ou `unreadable`, comme `copyToNewFile`, jamais une erreur
+   * brute. Un refus d'après la copie (second nom, fichier changé, dossier devenu un lien) retire le temporaire avant d'être levé.
+   */
+  private stageChosenSource(controlled: string, temp: string, what: string): CopyOutcome {
+    let staged = false;
+    try {
+      return this.withChosenSource<CopyOutcome>(
+        controlled,
+        (fd) => {
+          const copied = copyFdToNewFile(fd, temp, what, { mode: 0o600 });
+          staged = typeof copied === 'object';
+          return copied;
+        },
+        { openFailure: (e) => (isAbsent(e) ? 'absent' : 'unreadable'), afterUse: (copied) => typeof copied === 'object' },
+      );
+    } catch (e) {
+      if (staged) removeTemp(temp);
+      throw e;
+    }
+  }
+
+  /**
+   * **La seule suite de l'import d'un document choisi sous une racine** (`importedContent`, `withChosenSourceCopy`) : chemin normalisé
+   * une fois ; hors des racines (`chosenRootPlace`), `null` : l'appelant garde le chemin d'avant, rien ne change ; sinon marche du
+   * chemin contrôlé (un lien : refus avant toute ouverture), taille relevée si `sized` (`fileSize` : absent ou autre chose qu'un
+   * fichier), puis copie contrôlée vers `temp()` (`stageChosenSource`). `temp` n'est calculé que sous une racine. Copie qui n'aboutit
+   * pas (absent, ouverture impossible, taille changée pendant la copie) : `NOT_FOUND` « Fichier introuvable ou illisible. ».
+   */
+  private stageChosenImport(sourcePath: string, temp: () => string, sized: boolean): StagedFile | null {
+    const place = this.chosenRootPlace(resolve(sourcePath));
+    if (place === null) return null;
+    const link = this.chosenSourceLink(place.controlled);
+    if (link !== null) throw chosenSourceLink(link);
+    if (sized) fileSize(place.controlled);
+    const path = temp();
+    const copied = this.stageChosenSource(place.controlled, path, 'le document n’a pas été importé');
+    if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
+    return { path, ...copied };
+  }
+
+  /**
+   * Chaînes qui lisent la source d'un document **avant** le service (ancien format converti, publication, OneNote de 16 Mio au
+   * plus ; gestionnaires `documents.importFile` et `documents.importVersion`) : hors des racines, `task(sourcePath)`, comme avant ;
+   * sous une racine, la source est d'abord copiée, contrôlée (`stageChosenImport`), dans un dossier de travail privé du système, sous
+   * le même nom, et `task` ne reçoit que cette copie, retirée ensuite avec son dossier. Un refus ou une copie qui n'aboutit pas ne
+   * sont jamais suivis d'un second essai par le chemin choisi : le convertisseur et le lecteur ne sont pas lancés. Limites : sous
+   * une racine, une copie de plus, synchrone, dans le processus principal ; une publication plus grosse que la capacité de sa
+   * lecture (`READ_TOOL_MAX_BYTES`) est copiée deux fois (copie privée, puis temporaire du service). Les modèles importés dans un
+   * ancien format ne passent pas par ici (point ouvert à ORCH).
+   */
+  async withChosenSourceCopy<T>(sourcePath: string, task: (path: string) => T | Promise<T>): Promise<T> {
+    if (!this.isUnderWorkspaceRoots(sourcePath)) return task(sourcePath);
+    return this.inPrivateDirectory(async (directory) => {
+      const copy = join(directory, basename(sourcePath));
+      // La source n'est plus sous une racine (dossier déplacé entre les deux relevés) : rien n'a été copié, rien n'est lu.
+      if (this.stageChosenImport(sourcePath, () => copy, true) === null) throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
+      return task(copy);
+    }, 'import');
   }
 
   /** Racines de l'espace : celle des documents (dossier réglé ou `files/documents`) et le dossier de l'espace lui-même. */
@@ -1375,12 +1551,61 @@ export class DocumentService {
     return [this.abs('files/documents'), this.s.info.directory];
   }
 
-  /** Le chemin choisi est sous l'une des racines de l'espace (comparaison de chemins, sans toucher au disque). */
+  /** Le chemin choisi est sous l'une des racines de l'espace, par le texte ou par le chemin réel (`chosenRootPlace`). */
   private isUnderWorkspaceRoots(path: string): boolean {
-    return this.workspaceRoots().some((root) => {
-      const rel = relative(resolve(root), resolve(path));
-      return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-    });
+    return this.chosenRootPlace(path) !== null;
+  }
+
+  /**
+   * Place d'un fichier choisi sous une racine de l'espace (ligne `TECH.lecture-source-choisie`, D234-IMPORT-DOCUMENT-SANS-LIEN) :
+   * la racine, et le chemin **contrôlé**, celui que l'appelant marche, ouvre et relève ; `null` hors des racines.
+   * - Par le texte d'abord (chemins normalisés, sans toucher au disque) : le chemin contrôlé est le chemin choisi.
+   * - Sinon par le chemin réel (`COPY_PLACE.realpath`) du dossier parent, comparé au chemin réel de chaque racine, à la casse près
+   *   sous Windows, à la casse et à la forme Unicode près sous macOS (`samePlace`) : le même dossier atteint par une autre écriture
+   *   (dossier réglé par un lien et fichier choisi par le chemin réel, lien hors de la racine qui mène sous elle, nom court) est
+   *   tenu pour « sous la racine ». Le chemin contrôlé est alors la racine suivie du chemin relatif réel et du nom du fichier.
+   * - Si le dossier parent ne se relève pas sous une racine, la même comparaison est refaite pour chaque dossier au-dessus de lui :
+   *   le premier dont le chemin réel est sous une racine donne le chemin contrôlé, suivi des éléments restants du chemin choisi,
+   *   tels qu'écrits. Un dossier lié vers l'extérieur, sous une racine atteinte par son chemin réel, reste ainsi dans le chemin
+   *   contrôlé, où la marche le refuse.
+   * Le dernier élément (le fichier lui-même) n'est jamais résolu : un lien final reste refusé par la marche. Chemin réel illisible :
+   * seul le texte compte pour ce dossier. Les liens situés hors des racines restent hors de la règle (le choix de la personne).
+   * Limite : ce que le chemin réel n'unifie pas reste « hors de la racine » (sous Windows, peut-être une lettre de lecteur contre
+   * un chemin de partage `\\serveur\partage`, ou un lien DFS : non éprouvé).
+   */
+  private chosenRootPlace(path: string): { root: string; controlled: string } | null {
+    const chosen = resolve(path);
+    const roots = this.workspaceRoots().map((root) => resolve(root));
+    for (const root of roots) {
+      const rel = relative(root, chosen);
+      if (rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) return { root, controlled: chosen };
+    }
+    const platform = COPY_PLACE.platform ?? process.platform;
+    /** Éléments du chemin réel de `dir`, ou `null` s'il ne se relève pas. */
+    const realParts = (dir: string): string[] | null => {
+      try {
+        const real = COPY_PLACE.realpath(dir);
+        return (real.length > 1 && real.endsWith(sep) ? real.slice(0, -1) : real).split(sep);
+      } catch {
+        return null;
+      }
+    };
+    const realRoots = roots.map((root) => ({ root, parts: realParts(root) }));
+    const rest = [basename(chosen)];
+    for (let dir = dirname(chosen); ; ) {
+      const parts = realParts(dir);
+      if (parts) {
+        for (const { root, parts: base } of realRoots) {
+          if (base && base.length <= parts.length && base.every((part, i) => samePlace(parts[i]!, part, platform))) {
+            return { root, controlled: join(root, ...parts.slice(base.length), ...rest) };
+          }
+        }
+      }
+      const above = dirname(dir);
+      if (above === dir) return null;
+      rest.unshift(basename(dir));
+      dir = above;
+    }
   }
 
   /**
@@ -2758,6 +2983,10 @@ export class DocumentService {
    * que la taille relevée avant la copie **et** celle des octets copiés dépassent 16 Mio. Des octets préparés de plus de
    * 16 Mio restent refusés : le lecteur ne peut pas les avoir lus. L'appelant retire le fichier copié s'il n'est pas
    * publié (`removeTemp`).
+   * D234-IMPORT-DOCUMENT-SANS-LIEN (décision du propriétaire, section D-226, point 16, option (a)) : un fichier choisi sous le
+   * dossier des documents ou celui de l'espace, par son chemin ou son chemin réel, est copié sur le descripteur contrôlé, jamais
+   * à travers un lien, une jonction hors de sa place ni un second nom (`stageChosenImport`), et son texte de recherche est tiré de
+   * la copie écrite. Un fichier choisi ailleurs est copié et lu comme avant, lien compris (point 17 (d) : le choix de la personne).
    */
   private importedContent(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent): { content: Buffer | StagedFile; text: string; note: string | null } {
     if (converted && 'bytes' in converted) {
@@ -2776,26 +3005,42 @@ export class DocumentService {
     const isOne = extname(sourcePath).toLowerCase() === '.one';
     const oneRefusal = () => new PosError('UNSUPPORTED', 'L’import OneNote nécessite le lecteur asynchrone. Aucun document n’a été créé.');
     if (isOne && (converted || !oneBeyondReader(sourcePath))) throw oneRefusal();
+    // D234-IMPORT-DOCUMENT-SANS-LIEN : source choisie sous une racine (par le texte ou le chemin réel), copiée sur le descripteur
+    // contrôlé, jamais lue à travers un lien ni un second nom (`stageChosenImport`) ; hors des racines (`null`), rien ne change.
+    const newTemp = (): string => join(this.absWrite('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
+    const notRead = () => new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
     if (isOne) {
-      const temp = join(this.absWrite('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
-      const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé', { noFollow: true });
-      if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
+      let staged = this.stageChosenImport(sourcePath, newTemp, false);
+      if (staged === null) {
+        const temp = newTemp();
+        const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé', { noFollow: true });
+        if (typeof copied !== 'object') throw notRead();
+        staged = { path: temp, ...copied };
+      }
       // Fichier remplacé par un plus petit entre le relevé et la copie : il relève du lecteur, refus comme avant.
-      if (copied.size <= MAX_ONE_INPUT_BYTES) {
-        removeTemp(temp);
+      if (staged.size <= MAX_ONE_INPUT_BYTES) {
+        removeTemp(staged.path);
         throw oneRefusal();
       }
-      return { content: { path: temp, ...copied }, text: '', note: ONE_TOO_LARGE_NOTE };
+      return { content: staged, text: '', note: ONE_TOO_LARGE_NOTE };
     }
-    fileSize(sourcePath);
-    const temp = join(this.absWrite('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
-    const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé');
-    if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
-    const staged: StagedFile = { path: temp, ...copied };
+    const controlled = this.stageChosenImport(sourcePath, newTemp, true);
+    let staged: StagedFile;
+    if (controlled !== null) staged = controlled;
+    else {
+      fileSize(sourcePath);
+      const temp = newTemp();
+      const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé');
+      if (typeof copied !== 'object') throw notRead();
+      staged = { path: temp, ...copied };
+    }
     try {
-      return { content: staged, text: converted?.text ?? this.textOf(sourcePath), note: converted ? converted.note : capacityNote(sourcePath, staged.size) };
+      // Sous une racine, le texte de recherche est tiré de la copie écrite, jamais d'une relecture du chemin choisi (même forme que
+      // le relevé d'une copie de travail, `prepareReleve`).
+      const text = converted?.text ?? (controlled !== null ? this.textOf(staged.path, sourcePath) : this.textOf(sourcePath));
+      return { content: staged, text, note: converted ? converted.note : capacityNote(sourcePath, staged.size) };
     } catch (e) {
-      removeTemp(temp);
+      removeTemp(staged.path);
       throw e;
     }
   }
