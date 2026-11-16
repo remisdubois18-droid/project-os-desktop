@@ -49,11 +49,10 @@ export function changeAnyway(folder: string | null): Promise<DocumentsFolderChan
   return call('documents.setFolder', { folderPath: folder, acceptRefused: true });
 }
 
-const sideText = (side: DocumentsFolderRefusal['side']) => (side === 'old' ? 'Dans l’ancien dossier' : 'Dans le nouveau dossier');
-
 /**
- * Liste des éléments refusés : côté, puis ce qui est arrivé et quoi faire (texte du serveur, qui nomme déjà l'élément : le libellé
- * n'est pas répété devant ; décision d'ORCH, D-235). Sans identifiant ni chemin.
+ * Liste des éléments refusés : ce qui est arrivé et quoi faire (texte du serveur, qui nomme déjà l'élément : le libellé n'est pas
+ * répété devant ; décision d'ORCH, D-235). Le côté n'est écrit devant que pour l'ancien dossier : le texte d'un élément du
+ * nouveau dossier commence déjà par « Dans le nouveau dossier, ». Sans identifiant ni chemin.
  */
 export function RefusedList({ refused, refusedCount }: { refused: DocumentsFolderRefusal[]; refusedCount: number }) {
   const more = refusedCount - refused.length;
@@ -63,7 +62,12 @@ export function RefusedList({ refused, refusedCount }: { refused: DocumentsFolde
       <ul>
         {refused.map((r, i) => (
           <li key={i}>
-            <strong>{sideText(r.side)}</strong> : {r.advice}
+            {r.side === 'old' && (
+              <>
+                <strong>Dans l’ancien dossier</strong> :{' '}
+              </>
+            )}
+            {r.advice}
           </li>
         ))}
       </ul>
