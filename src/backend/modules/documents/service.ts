@@ -1306,7 +1306,9 @@ export class DocumentService {
    * l'espace, que ni la marche des dossiers ni l'ouverture sans suivi ne voient (refus CONFLICT, rien lu). Le descripteur reste ouvert
    * pendant la lecture (`readBoundedFile`) et le nombre de noms est revu ensuite, par chemin : un second nom posé entre le contrôle et
    * la fin de la lecture est refusé, les octets lus ne sont pas gardés. Limite : l'ouverture de `readBoundedFile` est une seconde
-   * ouverture (le contrat commun lit par chemin), un échange du fichier entre les deux se voit au relevé final seulement.
+   * ouverture (le contrat commun lit par chemin) : un échange du fichier entre les deux se voit au relevé final, qui recoupe l'identité
+   * du chemin avec celle du descripteur gardé (D-232) ; seul un échange suivi d'un retour du nœud d'origine avant ce relevé passe
+   * encore (limite écrite).
    */
   private readChosenSource(chosenPath: string, max: number): Buffer {
     let fd: number;
@@ -1320,7 +1322,14 @@ export class DocumentService {
       const held = fstatSync(fd, { bigint: true });
       if (held.isFile() && held.nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
       const bytes = this.readNoFollow(chosenPath, max, 'Le fichier');
-      if (hasOtherName(chosenPath)) throw chosenSourceLink(chosenPath, 'names');
+      // D-232 (ORCH, cinquième revue) : relevé final par chemin, recoupé avec le descripteur gardé : chemin absent, autre nœud ou
+      // second nom après la lecture : les octets lus ne sont pas gardés (un nom retiré ou échangé après la lecture laissait passer
+      // un fichier hors de l'espace atteint par un second nom posé avant la seconde ouverture).
+      const now = lstatSync(chosenPath, { bigint: true, throwIfNoEntry: false });
+      if (now !== undefined && now.isFile() && now.nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
+      if (now === undefined || !now.isFile() || now.dev !== held.dev || (held.ino !== 0n && now.ino !== held.ino)) {
+        throw new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
+      }
       return bytes;
     } finally {
       closeQuietly(fd);
@@ -2225,24 +2234,27 @@ export class DocumentService {
   /**
    * Retire le fichier d'une version de modèle (échec d'une inscription, abandon) : jamais à travers un dossier du chemin
    * remplacé par un lien ou une jonction (`removeQuietly` ne relève que le dernier élément : il rendrait inscriptible puis
-   * supprimerait le fichier visé, hors de l'espace). Un lien à la place du fichier lui-même est retiré lui-même. Un fichier qui a
-   * plus d'un nom (lien physique, `lstat` bigint) n'est jamais remis en écriture (`removeQuietly` le ferait par son chemin : le
-   * mode de l'autre nom, hors de l'espace, changerait) : hors Windows son nom est retiré par `unlink` seul ; sous Windows, où
-   * retirer un fichier en lecture seule en retire l'attribut, commun à tous ses noms, rien n'est retiré. Rend `folder-link` quand un
+   * supprimerait le fichier visé, hors de l'espace). Un lien à la place du fichier lui-même est retiré lui-même. Hors Windows,
+   * le nom est toujours retiré par `unlink` seul, sans remise en écriture (D-232 : retirer un nom n'en demande pas le droit ; un
+   * second nom posé entre un relevé et une remise en écriture par chemin changerait le mode de l'autre nom, hors de l'espace).
+   * Sous Windows, où retirer un fichier en lecture seule en retire l'attribut, commun à tous ses noms, un fichier qui a plus d'un
+   * nom (`lstat` bigint) n'est pas retiré (course entre ce relevé et le retrait : limite écrite). Rend `folder-link` quand un
    * dossier du chemin est un lien (rien retiré), `other-name` quand rien n'a été retiré à cause d'un autre nom, `removed` sinon.
    */
   private removeTemplateFile(relativePath: string): 'removed' | 'folder-link' | 'other-name' {
     if (this.copyLink(dirname(relativePath)) !== null) return 'folder-link';
     const path = this.abs(relativePath);
-    if (hasOtherName(path)) {
-      if (onWindows()) return 'other-name';
+    if (!onWindows()) {
+      // D-232 (ORCH, cinquième revue) : hors Windows, retirer un nom ne demande jamais le droit d'écriture sur le fichier : jamais
+      // de remise en écriture par chemin (un second nom posé juste avant changerait le mode de l'autre nom, hors de l'espace).
       try {
         unlinkSync(path);
       } catch {
-        /* fichier orphelin : sans conséquence sur les données */
+        /* absent, ou fichier orphelin : sans conséquence sur les données */
       }
       return 'removed';
     }
+    if (hasOtherName(path)) return 'other-name';
     removeQuietly(path);
     return 'removed';
   }
