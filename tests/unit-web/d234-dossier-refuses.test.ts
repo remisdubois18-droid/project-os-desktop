@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentsFolderChange, DocumentsFolderRefusal } from '../../src/core/contracts/api/documents';
 import { ApiError } from '../../src/renderer/api/client';
-import { CHANGE_ANYWAY, ChangeDone, REFUSED_FIND_AGAIN, REFUSED_KEPT, REFUSED_UNDERSTAND, RefusedChoice, changeAnyway, refusalsOf, type FolderRefusals } from '../../src/renderer/features/documents/FolderSettings';
+import { CHANGE_ANYWAY, ChangeDone, REFUSED_FIND_AGAIN, REFUSED_KEPT, REFUSED_UNDERSTAND, RefusedChoice, changeAnyway, choiceOf, refusalsOf, type FolderRefusals } from '../../src/renderer/features/documents/FolderSettings';
 import { motsInterdits } from '../e2e/helpers/w4-3-mots';
 
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
@@ -57,9 +57,12 @@ describe('D234 — liste des éléments refusés', () => {
   it('libellé, côté et quoi faire ; fichiers déjà copiés ; réglage gardé ; aucun identifiant ni mot proscrit', () => {
     const html = renderToStaticMarkup(createElement(RefusedChoice, { refusals: refusals([lien, nouveau]), checked: false, busy: false, onCheck: () => undefined, onAccept: () => undefined }));
     const t = text(html);
-    expect(t).toContain('Dossier du document « Note de cadrage » (dans l’ancien dossier)');
-    expect(t).toContain('Dossier du document « Budget », une version (dans le nouveau dossier)');
-    expect(t).toContain(lien.advice);
+    // Décision d'ORCH (D-235) : « côté : texte du serveur » ; le texte nomme déjà l'élément, le libellé n'est pas répété devant.
+    expect(t).toContain(`Dans l’ancien dossier : ${lien.advice}`);
+    expect(t).toContain(`Dans le nouveau dossier : ${nouveau.advice}`);
+    expect(t).not.toContain(lien.label);
+    expect(t).not.toContain(nouveau.label);
+    expect(t).not.toContain('(dans l’ancien dossier)');
     expect(t).toContain('3 fichiers ont déjà été copiés dans le nouveau dossier.');
     expect(t).toContain(REFUSED_KEPT);
     expect(REFUSED_KEPT).toBe('Le dossier des documents n’a pas été changé : les documents restent lus depuis l’ancien dossier, qui n’a pas été vidé.');
@@ -111,6 +114,25 @@ describe('D234 — « Changer quand même »', () => {
     expect(sent).toEqual([{ method: 'documents.setFolder', params: { folderPath: '/partage/B', acceptRefused: true } }]);
   });
 
+  it('retour dans l’espace : le rappel envoie folderPath null et acceptRefused: true', async () => {
+    const sent: Array<{ method: string; params: unknown }> = [];
+    const change: DocumentsFolderChange = { folder: null, status: 'none', message: null, notInBackups: 0, copied: 1, alreadyThere: 1, missing: 0, refused: [lien], refusedCount: 1 };
+    const invoke = vi.fn(async (method: string, params: unknown) => (sent.push({ method, params }), { ok: true, data: change }));
+    (globalThis as unknown as { window: object }).window = { projectOs: { invoke, on: () => () => undefined } };
+    await expect(changeAnyway(null)).resolves.toEqual(change);
+    expect(sent).toEqual([{ method: 'documents.setFolder', params: { folderPath: null, acceptRefused: true } }]);
+  });
+
+  it('le choix n’est laissé que pour un refus CONFLICT qui porte la liste ; un refus VALIDATION avec la liste montre la liste seule', () => {
+    const details = { refused: [lien], refusedCount: 1, copied: 2, alreadyThere: 0 };
+    expect(choiceOf(new ApiError('CONFLICT', 'Un élément n’a été ni lu ni copié.', details))).toEqual({ refused: [lien], refusedCount: 1, copied: 2 });
+    const strict = new ApiError('VALIDATION', '1 fichier de document est introuvable.', { missing: 1, ...details });
+    expect(choiceOf(strict)).toBeNull();
+    expect(refusalsOf(strict)).toEqual({ refused: [lien], refusedCount: 1, copied: 2 });
+    expect(choiceOf(new ApiError('CONFLICT', 'Conflit.', { conflicts: ['x'] }))).toBeNull();
+    expect(choiceOf(null)).toBeNull();
+  });
+
   it('sans élément qui retient un document enregistré : ni case ni bouton', () => {
     const c = choice(refusals([nouveau]), true);
     expect(button(c.tree)).toBeUndefined();
@@ -132,7 +154,7 @@ describe('D234 — accessibilité du refus (suite de la relecture de l’étape 
     const status = html.slice(html.indexOf('role="status"'), html.indexOf('role="group"'));
     const group = html.slice(html.indexOf('role="group"'));
     expect(text(status)).toContain(REFUSED_KEPT);
-    expect(text(status)).toContain(lien.label);
+    expect(text(status)).toContain(lien.advice);
     expect(status).not.toContain('<input');
     expect(status).not.toContain('<button');
     expect(group).toContain('type="checkbox"');
@@ -155,7 +177,7 @@ describe('D234 — après un changement qui a laissé des éléments refusés', 
     const t = text(renderToStaticMarkup(createElement(ChangeDone, { done })));
     const status = t.indexOf('Réglage enregistré : 2 fichiers copiés (empreinte vérifiée), 1 déjà présent à l’identique, 1 fichier enregistré manquant. Rien n’a été écrasé ni supprimé');
     expect(status).toBeGreaterThan(-1);
-    expect(t.indexOf('Dossier du document « Note de cadrage »')).toBeGreaterThan(status);
+    expect(t.indexOf(`Dans l’ancien dossier : ${lien.advice}`)).toBeGreaterThan(status);
     expect(t).not.toMatch(UUID);
   });
 

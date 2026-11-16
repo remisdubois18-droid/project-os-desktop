@@ -356,8 +356,9 @@ modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé d
 2. Les documents générés, importés ou versionnés sont ensuite écrits dans ce dossier, et lus depuis lui.
 3. **Ranger de nouveau les documents dans l’espace** : les fichiers sont recopiés dans l’espace, avec les mêmes contrôles.
    Le retour est **refusé s’il manque dans l’espace une version enregistrée**, par exemple parce que son fichier a été
-   refusé : la liste le dit, et « Changer quand même » n’y change rien. Après un « Changer quand même » depuis l’espace,
-   le retour réussit sans rien demander : les fichiers étaient restés dans l’espace.
+   refusé : la liste le dit, et « Changer quand même » n’y change rien. Si seule une copie de travail est refusée, la case
+   et « Changer quand même » sont proposés. Après un « Changer quand même » depuis l’espace, le retour réussit sans rien
+   demander : les fichiers étaient restés dans l’espace.
 
 Seuls les documents et les modèles sont concernés : les pièces jointes de réunion, les fichiers d’import et les
 enregistrements restent dans l’espace. ProjectOS ne synchronise aucun fichier.

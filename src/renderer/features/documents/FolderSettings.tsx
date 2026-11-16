@@ -32,14 +32,29 @@ export function refusalsOf(error: ApiError | null): FolderRefusals | null {
   return { refused, refusedCount: typeof d.refusedCount === 'number' ? d.refusedCount : refused.length, copied: typeof d.copied === 'number' ? d.copied : 0 };
 }
 
-/** Rappelle `documents.setFolder` avec le même dossier, en acceptant les éléments refusés (« Changer quand même »). */
-export function changeAnyway(folder: string): Promise<DocumentsFolderChange> {
+/**
+ * Refus qui laisse le choix (« Changer quand même ») : seulement un `CONFLICT` qui porte la liste, pour un dossier partagé comme
+ * pour le retour dans l'espace (décision d'ORCH, D-235). Un `VALIDATION` qui porte la liste (retour dans l'espace auquel il manque
+ * une version enregistrée) ne laisse pas le choix : la liste seule est montrée.
+ */
+export function choiceOf(error: ApiError | null): FolderRefusals | null {
+  return error?.code === 'CONFLICT' ? refusalsOf(error) : null;
+}
+
+/**
+ * Rappelle `documents.setFolder` avec la même demande (le même dossier, ou `null` : retour dans l'espace), en acceptant les
+ * éléments refusés (« Changer quand même »).
+ */
+export function changeAnyway(folder: string | null): Promise<DocumentsFolderChange> {
   return call('documents.setFolder', { folderPath: folder, acceptRefused: true });
 }
 
-const sideText = (side: DocumentsFolderRefusal['side']) => (side === 'old' ? 'dans l’ancien dossier' : 'dans le nouveau dossier');
+const sideText = (side: DocumentsFolderRefusal['side']) => (side === 'old' ? 'Dans l’ancien dossier' : 'Dans le nouveau dossier');
 
-/** Liste des éléments refusés : libellé, côté, quoi faire (textes du serveur, sans identifiant ni chemin). */
+/**
+ * Liste des éléments refusés : côté, puis ce qui est arrivé et quoi faire (texte du serveur, qui nomme déjà l'élément : le libellé
+ * n'est pas répété devant ; décision d'ORCH, D-235). Sans identifiant ni chemin.
+ */
 export function RefusedList({ refused, refusedCount }: { refused: DocumentsFolderRefusal[]; refusedCount: number }) {
   const more = refusedCount - refused.length;
   return (
@@ -48,7 +63,7 @@ export function RefusedList({ refused, refusedCount }: { refused: DocumentsFolde
       <ul>
         {refused.map((r, i) => (
           <li key={i}>
-            <strong>{r.label}</strong> ({sideText(r.side)}) : {r.advice}
+            <strong>{sideText(r.side)}</strong> : {r.advice}
           </li>
         ))}
       </ul>
@@ -114,8 +129,8 @@ export function FolderSettings() {
   const [done, setDone] = useState<DocumentsFolderChange | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  /** Refus bloquant du dernier changement, avec le dossier demandé (rappelé par « Changer quand même »). */
-  const [pending, setPending] = useState<{ folder: string; refusals: FolderRefusals } | null>(null);
+  /** Refus du dernier changement qui laisse le choix, avec la demande faite (dossier, ou `null` : retour dans l'espace). */
+  const [pending, setPending] = useState<{ folder: string | null; refusals: FolderRefusals } | null>(null);
   const [understood, setUnderstood] = useState(false);
 
   const refresh = async () => {
@@ -136,14 +151,14 @@ export function FolderSettings() {
     setPending(null);
     setUnderstood(false);
     try {
-      const r = folder !== null && acceptRefused ? await changeAnyway(folder) : await call('documents.setFolder', { folderPath: folder });
+      const r = acceptRefused ? await changeAnyway(folder) : await call('documents.setFolder', { folderPath: folder });
       setDone(r);
       setState(r);
     } catch (e) {
       const err = toApiError(e);
       setError(err);
-      const refusals = refusalsOf(err);
-      if (refusals && folder !== null) setPending({ folder, refusals });
+      const refusals = choiceOf(err);
+      if (refusals) setPending({ folder, refusals });
     } finally {
       setBusy(false);
     }
@@ -160,7 +175,7 @@ export function FolderSettings() {
   };
 
   if (!state && !error) return <Spinner />;
-  // Retour dans l'espace refusé avec une liste : la liste seule, jamais « Changer quand même » (le retour reste strict).
+  // Refus `VALIDATION` avec une liste (retour dans l'espace auquel il manque une version) : la liste seule, jamais le choix.
   const errorRefusals = refusalsOf(error);
   return (
     <div className="page documents-folder">
