@@ -331,6 +331,42 @@ describe('walkPlaceSync, sans création', () => {
   });
 });
 
+describe('walkPlaceSync sous une racine au chemin réel illisible (correctif c2, demande de l’étape 2 de D233)', () => {
+  /** Relevés du dossier temporaire ; le chemin réel de la racine ne se relève pas ; `elsewhere` : dossiers qui mènent ailleurs. */
+  const unreadableRoot = (elsewhere: string[] = []): PlaceReads =>
+    placeReads({
+      realpath: (p) => {
+        if (p === root) throw new Error('EINVAL : chemin réel illisible');
+        const moved = elsewhere.find((e) => under(e)(p));
+        return moved ? join(realpathSync.native(root), 'ailleurs', p.slice(moved.length)) : realpathSync.native(p);
+      },
+    });
+  beforeEach(() => mkdirSync(at('a', 'b', 'c'), { recursive: true }));
+
+  it('une jonction plus bas qui mène ailleurs est refusée (`elsewhere`), rien n’est créé dessous ; le premier niveau n’est jamais refusé pour cette cause', () => {
+    const calls: string[] = [];
+    const create = (p: string) => void calls.push(p);
+    expect(walkPlaceSync(root, ['a', 'b', 'c', 'neuf'], { reads: unreadableRoot([at('a', 'b')]), create })).toMatchObject({ cause: 'elsewhere', level: { rel: 'a/b', path: at('a', 'b') } });
+    expect(walkPlaceSync(root, ['a', 'b', 'c', 'neuf'], { reads: unreadableRoot([at('a', 'b', 'c')]), create })).toMatchObject({ cause: 'elsewhere', level: { rel: 'a/b/c' } });
+    expect(calls).toEqual([]);
+    // Premier niveau : sans attente sous une racine illisible ; ce qu'il contient est jugé contre son chemin réel à lui.
+    expect(walkPlaceSync(root, ['a', 'b', 'c'], { reads: unreadableRoot([at('a')]) })).toBeNull();
+  });
+
+  it('dossiers ordinaires : aucun verdict, et la création marche comme sous une racine lisible', () => {
+    expect(walkPlaceSync(root, ['a', 'b', 'c'], { reads: unreadableRoot() })).toBeNull();
+    expect(walkPlaceSync(root, ['a', 'b', 'c', 'neuf', 'plus'], { reads: unreadableRoot(), create: true })).toBeNull();
+    expect(lstatSync(at('a', 'b', 'c', 'neuf', 'plus')).isDirectory()).toBe(true);
+  });
+
+  it('l’admission n’est pas consultée pour ce refus (jamais levable)', () => {
+    let consulted = 0;
+    const verdict = walkPlaceSync(root, ['a', 'b', 'c'], { reads: unreadableRoot([at('a', 'b')]), admits: () => (consulted++, true) });
+    expect(verdict?.cause).toBe('elsewhere');
+    expect(consulted).toBe(0);
+  });
+});
+
 describe('walkPlaceSync, admission d’un disque monté sans lettre : consultée pour ce seul verdict', () => {
   const consulted = (answer: boolean, levels: PlaceLevel[]) => (level: PlaceLevel) => {
     levels.push(level);
