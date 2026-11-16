@@ -1,6 +1,7 @@
 # D231-MODELES-SANS-LIEN — modèles de documents jamais écrits ni protégés à travers un lien
 
 - **UC** : UC-23 (import d'un modèle et d'une version), UC-24 (publication)
+- **Clos le 2026-11-16 (D-232)** : relance 5 (`d70f52a6`) intégrée en `b70e5008`, correctifs d’ORCH `1ea03ffb`, `7cbc13af`, `6bac8d62`, `bfbd5fb7` et `a83ba773` (source choisie sous la racine : `readChosenSource`, `chosenNodeVerdict`, `readBoundedFd`) ; vérification complète : `docs/revue/VERIFICATION_D232_2026-11-16.md`. Points 15 et 16 au propriétaire. Rien rejoué sous Windows (troisième recette après D-233).
 - **Décision** : décision du propriétaire du 2026-11-15, section D-226 point 8, option (a). Lancement : D-231 (ORCH).
 - **Constat** : m7 de la revue de `D229-COPIES-SANS-LIEN` : le dossier d'un modèle (`files/documents/modeles/<id>`) n'est pas parcouru ; l'import d'une nouvelle version écrit à travers un lien de dossier ; la publication fait un `chmodSync(…, 0o444)` qui suit un lien posé à la place du fichier.
 - **Résultat attendu** : `storeTemplateFile`, `addFromLibrary`, l'import d'une version de modèle et `publishTemplateVersion` : chaque dossier du chemin sous la racine des documents vu par `lstat` et à sa place avant d'écrire ; jamais de `chmod` à travers un lien (relevé `lstat` d'abord, ou descripteur ouvert sans suivre de lien) ; essais rouges d'abord, mutations.
