@@ -31,12 +31,23 @@ export interface Decision {
  * Droit du compte courant pour `method` (pour le projet donné, sinon pour l'espace), avec le compte que `access.status` a
  * rendu dans cette même lecture (D-116). Un appel préparé sous ce compte, qui arrive après un changement de compte, est
  * refusé par le noyau sans rien lire ni écrire et sans inscription au Journal.
+ *
+ * Même compte aux deux lectures (D-235) : `access.myPermissions` est exemptée de la garde par compte attendu (elle sert
+ * à relire le compte), donc l'épingler ne la ferait pas refuser ; son aperçu nomme en revanche le compte pour lequel il
+ * a été calculé. Si ce compte n'est pas celui du statut, le compte du poste a changé entre les deux lectures : aucun
+ * droit n'est lu pour le compte qui épingle l'appel, la décision est « non » (pas d'appel, donc aucun refus inscrit pour
+ * un compte qui n'a rien tenté ; sans cela, un changement de compte suivi d'un retour faisait partir l'appel sous le
+ * premier compte avec le droit du second). Aucun appel de plus. Les vrais refus restent inscrits : le noyau contrôle
+ * chaque appel.
+ * Un aperçu qui ne nomme pas son compte (réponse incomplète : le contrat rend toujours `account`) n'est pas comparé.
  */
 export async function decisionFor(method: string, projectId?: string | null): Promise<Decision> {
   const status = await call('access.status');
   const account = accountOfStatus(status);
   if (!status.team) return { permission: 'yes', account };
   const mine = await call('access.myPermissions', projectId ? { projectId } : {});
+  const read = (mine as { account?: { id: string } | null }).account;
+  if (read !== undefined && (read?.id ?? null) !== account) return { permission: 'no', account };
   const decision = mine.capabilities.find((c) => c.method === method)?.decision;
   if (decision === 'always' || decision === 'granted') return { permission: 'yes', account };
   if (decision === 'partial') return { permission: 'partial', account };
