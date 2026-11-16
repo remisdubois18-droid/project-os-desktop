@@ -30,8 +30,9 @@ export function summarizeFiles(
 }
 
 /**
- * Lignes du bandeau « versions reçues non posées ou non vérifiées » de la carte Fichiers (D233-RECEPTION-SIGNAL) : aucune ligne
- * quand rien n'est compté. Signal seulement : la modification reçue est gardée, aucune phrase ne promet la pose.
+ * Lignes du bandeau « versions non posées ou non vérifiées » de la carte Fichiers (D233-RECEPTION-SIGNAL) : aucune ligne
+ * quand rien n'est compté. Signal seulement : la modification est gardée, aucune phrase ne promet la pose. Textes neutres,
+ * vrais pour une version reçue comme pour une version née sur ce poste.
  */
 export function describeNotPlaced(s: SyncFilesSummary): string[] {
   const out: string[] = [];
@@ -40,13 +41,13 @@ export function describeNotPlaced(s: SyncFilesSummary): string[] {
   if (n > 0) {
     const one = n === 1;
     out.push(
-      `${plural(n, 'version reçue', 'versions reçues')} (document ou modèle) ${one ? 'n’est pas posée à sa place : un dossier de son chemin' : 'ne sont pas posées à leur place : un dossier de leur chemin'} est un lien ou n’est plus à sa place, ou la pose a échoué (dossier ou disque inaccessible). Si un dossier a été remplacé, remettez-le à sa place ; une nouvelle tentative a lieu à chaque synchronisation. Project OS n’a rien lu, écrit ni retiré à travers un lien, et ${one ? 'la modification reçue est gardée' : 'les modifications reçues sont gardées'} : le point fait foi.`,
+      `${plural(n, 'version', 'versions')} (document ou modèle) ${one ? 'n’est pas posée à sa place : un dossier de son chemin' : 'ne sont pas posées à leur place : un dossier de leur chemin'} est un lien ou n’est plus à sa place, ou la pose a échoué (dossier ou disque inaccessible). Si un dossier a été remplacé, remettez-le à sa place ; une nouvelle tentative a lieu à chaque synchronisation. Project OS n’a rien lu, écrit ni retiré à travers un lien, et ${one ? 'la modification est gardée' : 'les modifications sont gardées'} : le point fait foi.`,
     );
   }
   if (u > 0) {
     const one = u === 1;
     out.push(
-      `${plural(u, 'version reçue', 'versions reçues')} ${one ? 'n’a pas pu être vérifiée à sa place (fichier occupé ou illisible' : 'n’ont pas pu être vérifiées à leur place (fichiers occupés ou illisibles'} pour ce poste, par exemple ${one ? 'ouvert' : 'ouverts'} dans une autre application) : rien n’a été écrasé ; nouvel essai à la prochaine synchronisation.`,
+      `${plural(u, 'version', 'versions')} ${one ? 'n’a pas pu être vérifiée à sa place (fichier occupé ou illisible' : 'n’ont pas pu être vérifiées à leur place (fichiers occupés ou illisibles'} pour ce poste, par exemple ${one ? 'ouvert' : 'ouverts'} dans une autre application) : rien n’a été écrasé ; nouvel essai à la prochaine synchronisation.`,
     );
   }
   return out;

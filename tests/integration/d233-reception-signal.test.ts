@@ -9,6 +9,9 @@
  * seules nouvelles ; (2) jonction simulée ; (3) pose qui échoue sans lien ; (4) fichier présent non vérifiable (`EBUSY`) ;
  * (4 b) version posée dont l’ouverture juste après la copie est refusée ; (5) fichier présent remplacé par un lien : « d’un autre
  * contenu », jamais les nouveaux champs ; (6) version de modèle ; (7) deux versions sous un même dossier refusé ; (8) cas sain.
+ * Relance 1 : (9) course de deux postes qui partagent le même dossier (la version est posée par l’autre poste pendant la copie : rien
+ * n’est compté « non posée » ; autre contenu : « d’un autre contenu ») ; (3 c) un fichier géré sans `locate` n’est jamais compté ;
+ * (3 b) et (4 c) comptes par chemin ; (10) version née sur ce poste : texte sans « reçue ».
  * Deux contextes comme les essais D231 : drapeau de la plate-forme, et Windows simulé. Les réglages passent par `RECEPTION_PLACE`
  * (jamais une variable d’environnement). Montage recopié de `d231-reception-place.test.ts` (jamais importé).
  */
@@ -138,9 +141,28 @@ const PROBE_MODULE: BackendModule = {
   tableScopes: { probe_doc_files: { kind: 'project', project: { column: 'project_id' } } },
 };
 
+/** Module d'essai sans `locate` : fichier géré rangé sous `files/plain/` (matérialisé par le magasin, hors périmètre du signal). */
+const PLAIN_MODULE: BackendModule = {
+  id: 'probeplain',
+  migrations: [
+    {
+      id: 'probeplain.0001_init',
+      description: 'Essai D233-RECEPTION-SIGNAL : fichier géré sans locate',
+      up(db) {
+        db.exec('CREATE TABLE probe_plain_files (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, relative_path TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL);');
+      },
+    },
+  ],
+  replication: {
+    replicatedTables: ['probe_plain_files'],
+    managedFiles: [{ table: 'probe_plain_files', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
+  },
+  tableScopes: { probe_plain_files: { kind: 'project', project: { column: 'project_id' } } },
+};
+
 function app(name: string): BackendApp {
   if (!stores.has(name)) stores.set(name, new MemorySecretStore());
-  const a = env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: stores.get(name)!, modules: [...BACKEND_MODULES, PROBE_MODULE] });
+  const a = env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: stores.get(name)!, modules: [...BACKEND_MODULES, PROBE_MODULE, PLAIN_MODULE] });
   apps.push(a);
   return a;
 }
@@ -219,7 +241,7 @@ async function secondRow(m: Montage): Promise<void> {
   m.b.requireSession().db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', m.projectId, rel2, V2SHA, V2.length);
 }
 const ADMITS_WRITE = (path: string) => (statSync(path).mode & 0o222) !== 0;
-const FRAGMENT_NON_POSEE = /version reçue non posée à sa place|versions reçues non posées à leur place/;
+const FRAGMENT_NON_POSEE = /version non posée à sa place|versions non posées à leur place/;
 
 describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform) => {
   beforeEach(() => {
@@ -236,7 +258,7 @@ describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform)
     expect(files.notPlaced).toBe(1);
     expect(files.unverified).toBeUndefined();
     expect(out[0]!.message).toMatch(FRAGMENT_NON_POSEE);
-    expect(out[0]!.message).toMatch(/1 version reçue non posée à sa place : modification reçue gardée, détail dans Fichiers/);
+    expect(out[0]!.message).toMatch(/1 version non posée à sa place : modification gardée, détail dans Fichiers/);
     expect(out[0]!.message ?? '').not.toMatch(/d’un autre contenu/);
     // L'opération reçue n'est pas refusée : la ligne est là, le dossier visé reste vide.
     expect(rowsOfB(m).map((r) => r.id)).toEqual(['f1']);
@@ -270,7 +292,7 @@ describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform)
     await secondRow(m);
     const second = await sync(m.b);
     expect((await filesOf(m.b)).notPlaced).toBe(2);
-    expect(second[0]!.message).toMatch(/2 versions reçues non posées à leur place : modifications reçues gardées, détail dans Fichiers/);
+    expect(second[0]!.message).toMatch(/2 versions non posées à leur place : modifications gardées, détail dans Fichiers/);
     expect(treeOf(m.outside)).toEqual([]);
   });
 
@@ -313,6 +335,53 @@ describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform)
     expect(readFileSync(fileB(m))).toEqual(BYTES);
   });
 
+
+  it('(3 b) deux versions de même empreinte sous un dossier refusé (création refusée, espion de fs) : comptées par chemin, deux versions non posées', async () => {
+    const m = await montage();
+    await sync(m.a);
+    m.b.requireSession().db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', m.projectId, REL.replace('v1-note', 'v2-note'), SHA, BYTES.length);
+    let refused = 0;
+    spyFs(['mkdirSync'], (_n, args) => {
+      if (String(args[0]).endsWith('probe-doc')) {
+        refused += 1;
+        throw Object.assign(new Error(`EACCES: permission denied, mkdir '${String(args[0])}'`), { code: 'EACCES' });
+      }
+    });
+    const out = await sync(m.b);
+    stopSpies();
+    expect(refused).toBeGreaterThan(0);
+    expect((await filesOf(m.b)).notPlaced).toBe(2);
+    expect(out[0]!.message).toMatch(/2 versions non posées à leur place : modifications gardées, détail dans Fichiers/);
+    await sync(m.b);
+    expect((await filesOf(m.b)).notPlaced).toBeUndefined();
+  });
+
+  it('(3 c) fichier géré sans `locate` dont la pose échoue (espion sur la création du dossier) : ni « non posée » ni « non vérifiée » (hors périmètre du signal)', async () => {
+    const m = await montage();
+    const rel = 'files/plain/probe/note.txt';
+    mkdirSync(join(env.root, 'espaces', 'A', 'files', 'plain', 'probe'), { recursive: true });
+    writeFileSync(join(env.root, 'espaces', 'A', ...rel.split('/')), BYTES);
+    m.a.requireSession().db.run('INSERT INTO probe_plain_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'p1', m.projectId, rel, SHA, BYTES.length);
+    await sync(m.a);
+    // Ligne insérée chez B sans son contenu (comme `secondRow`) : B la reçoit par `GET`, puis tente de la matérialiser.
+    m.b.requireSession().db.run('INSERT INTO probe_plain_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'p1', m.projectId, rel, SHA, BYTES.length);
+    let refused = 0;
+    spyFs(['mkdirSync'], (_n, args) => {
+      if (String(args[0]).endsWith('probe')) {
+        refused += 1;
+        throw Object.assign(new Error(`EACCES: permission denied, mkdir '${String(args[0])}'`), { code: 'EACCES' });
+      }
+    });
+    const out = await sync(m.b);
+    stopSpies();
+    expect(refused).toBeGreaterThan(0);
+    expect(existsSync(join(m.dirB, ...rel.split('/')))).toBe(false);
+    const files = await filesOf(m.b);
+    expect(files.notPlaced).toBeUndefined();
+    expect(files.unverified).toBeUndefined();
+    expect(out[0]!.message ?? '').not.toMatch(/non posée|non vérifiée/);
+  });
+
   it('(4) fichier présent non vérifiable (EBUSY à l’ouverture) : une version non vérifiée, jamais non posée ni « d’un autre contenu » ; rien au cycle suivant', async () => {
     const m = await montage();
     await sync(m.a);
@@ -334,13 +403,40 @@ describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform)
     expect(files.unverified).toBe(1);
     expect(files.notPlaced).toBeUndefined();
     expect(files.altered).toBe(0);
-    expect(busy[0]!.message).toMatch(/1 version reçue non vérifiée à sa place : rien n’a été écrasé, détail dans Fichiers/);
+    expect(busy[0]!.message).toMatch(/1 version non vérifiée à sa place : rien n’a été écrasé, détail dans Fichiers/);
     expect(busy[0]!.message ?? '').not.toMatch(/d’un autre contenu/);
     expect(busy[0]!.message ?? '').not.toMatch(FRAGMENT_NON_POSEE);
     await sync(m.b);
     const next = await filesOf(m.b);
     expect(next.unverified).toBeUndefined();
     expect(next.notPlaced).toBeUndefined();
+  });
+
+
+  it('(4 c) deux fichiers présents de même contenu, EBUSY à l’ouverture : comptés par chemin, deux versions non vérifiées', async () => {
+    const m = await montage();
+    await sync(m.a);
+    const rel2 = REL.replace('v1-note', 'v2-note');
+    m.b.requireSession().db.run('INSERT INTO probe_doc_files (id, project_id, relative_path, sha256, size) VALUES (?, ?, ?, ?, ?)', 'f2', m.projectId, rel2, SHA, BYTES.length);
+    await sync(m.b);
+    const file2 = join(m.dirB, ...rel2.split('/'));
+    expect(readFileSync(file2)).toEqual(BYTES);
+    const files = [fileB(m), file2];
+    for (const f of files) chmodSync(f, 0o644);
+    let refused = 0;
+    spyFs(['openSync'], (_n, args) => {
+      if (files.includes(String(args[0]))) {
+        refused += 1;
+        throw ebusy(String(args[0]));
+      }
+    });
+    const busy = await sync(m.b);
+    stopSpies();
+    expect(refused).toBeGreaterThanOrEqual(2);
+    const got = await filesOf(m.b);
+    expect(got.unverified).toBe(2);
+    expect(got.notPlaced).toBeUndefined();
+    expect(busy[0]!.message).toMatch(/2 versions non vérifiées à leur place : rien n’a été écrasé, détail dans Fichiers/);
   });
 
   it('(4 b) version posée dont l’ouverture juste après la copie est refusée (EBUSY) : une version non vérifiée, jamais non posée ; vérifiée au cycle suivant', async () => {
@@ -423,6 +519,68 @@ describe.each(CONTEXTS)('D233-RECEPTION-SIGNAL — %s', (_label, flag, platform)
     await sync(m.b);
     expect((await filesOf(m.b)).notPlaced).toBeUndefined();
     expect(readdirSync(versions).sort()).toEqual(['v1-note.txt', 'v2-note.txt']);
+  });
+
+  /** Autre poste simulé : juste avant la copie de `copyFileAtomic` (création du dossier de la version), il pose lui-même `bytes` à ce chemin. */
+  async function courseAvecAutrePoste(bytes: Buffer): Promise<{ m: Montage; out: Array<{ message?: string }>; injected: number }> {
+    const m = await montage();
+    await sync(m.a);
+    const file = fileB(m);
+    let injected = 0;
+    let busy = false;
+    spyFs(['mkdirSync'], (_n, args) => {
+      if (busy || injected > 0 || !String(args[0]).endsWith('versions')) return;
+      busy = true;
+      try {
+        realFs.mkdirSync!(dirname(file), { recursive: true });
+        writeFileSync(file, bytes);
+        injected += 1;
+      } finally {
+        busy = false;
+      }
+    });
+    const out = await sync(m.b);
+    stopSpies();
+    return { m, out, injected };
+  }
+
+  it('(9) course de deux postes sur le même dossier : l’autre poste pose la même version pendant la copie : rien n’est compté « non posée », ni « non vérifiée »', async () => {
+    const { m, out, injected } = await courseAvecAutrePoste(BYTES);
+    expect(injected).toBe(1);
+    expect(readFileSync(fileB(m))).toEqual(BYTES);
+    const files = await filesOf(m.b);
+    expect(files.notPlaced).toBeUndefined();
+    expect(files.unverified).toBeUndefined();
+    expect(files.altered).toBe(0);
+    expect(out[0]!.message ?? '').not.toMatch(/non posée|non vérifiée|d’un autre contenu/);
+    await sync(m.b);
+    expect(Object.keys(await filesOf(m.b))).not.toContain('notPlaced');
+  });
+
+  it('(9 b) course de deux postes : l’autre poste pose un AUTRE contenu pendant la copie : « d’un autre contenu », jamais « non posée »', async () => {
+    const other = Buffer.from('CONTENU D’UN AUTRE POSTE');
+    const { m, out, injected } = await courseAvecAutrePoste(other);
+    expect(injected).toBe(1);
+    expect(readFileSync(fileB(m))).toEqual(other);
+    const files = await filesOf(m.b);
+    expect(files.altered).toBe(1);
+    expect(files.notPlaced).toBeUndefined();
+    expect(files.unverified).toBeUndefined();
+    expect(out[0]!.message).toMatch(/d’un autre contenu/);
+    expect(out[0]!.message ?? '').not.toMatch(FRAGMENT_NON_POSEE);
+  });
+
+  it.skipIf(dirLinkRefusal !== null)(`(10) version née sur ce poste, dossier du document remplacé par un lien : une version non posée, message sans « reçue »${IGNORE_DIR}`, async () => {
+    const m = await montage();
+    await sync(m.a);
+    const dirA = join(env.root, 'espaces', 'A', 'files', 'documents', 'probe-doc');
+    renameSync(dirA, join(env.root, 'mis-de-cote-auteur'));
+    dirLink(m.outside, dirA);
+    const out = await sync(m.a);
+    expect((await filesOf(m.a)).notPlaced).toBe(1);
+    expect(out[0]!.message).toMatch(/1 version non posée à sa place : modification gardée, détail dans Fichiers/);
+    expect(out[0]!.message ?? '').not.toMatch(/version reçue|modification reçue/);
+    expect(treeOf(m.outside)).toEqual([]);
   });
 
   it('(8) cas sain : une version de document et une version de modèle posées, puis un second cycle sur des fichiers déjà présents et vérifiés : aucun des deux champs', async () => {
