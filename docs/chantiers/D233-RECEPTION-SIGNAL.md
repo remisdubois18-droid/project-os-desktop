@@ -141,6 +141,10 @@
 - La carte peut dire à la fois « Aucun fichier joint échangé au dernier cycle. » (`describeFiles` inchangée) et le bandeau : c'est vrai (rien d'échangé à ce cycle), mais à relire à l'écran.
 - `receiveContents()` (`service.ts` l. 804-812) n'écrit pas `last_files` : seul `syncNowCycle` (par `syncNow`) alimente l'écran.
 - `materialize` (hors `locate`) reste silencieux.
+- **Relevées à l'intégration (2026-11-16, revues de la relance 1 et des correctifs d'ORCH ; lues dans le code, non éprouvées)** :
+  - `files/` remplacé par un lien vers sa propre copie (même contenu au bout du lien) : rien n'est signalé, la version est vue comme déjà posée ;
+  - course entre `foldersInPlace` et `copyFileAtomic` (un dossier remplacé par un lien entre le relevé des dossiers et la copie) : la pose échoue et la version est comptée par le second relevé (`countFailedPlacement`), mais l'écart de quelques instants n'est pas fermé par cette tranche (même limite que `D231-RECEPTION-PLACE`) ;
+  - sous Windows, sur un partage SMB, le cache négatif du client peut faire voir un fichier absent juste après sa pose : un faux « non posée » reste possible pendant un cycle ; il disparaît au cycle suivant. À regarder à la troisième recette Windows.
 
 ## Décisions d'ORCH du second tour (appliquées ici ; aucune n'est une décision du propriétaire)
 
@@ -208,6 +212,7 @@
 - `tests/integration/d233-reception-signal.test.ts` (nouveau)
 - `tests/unit/d233-reception-signal-phrases.test.ts` (nouveau)
 - `tests/e2e/d233-reception-signal.spec.ts` (nouveau)
+- `tests/unit-web/d233-reception-signal-bandeau.test.ts` (nouveau ; ajouté par la session, attribué par ORCH à l'intégration : la configuration des essais d'écran n'exécute que les fichiers `.test.ts`)
 
 ## Non touchés (hors attribution)
 
@@ -220,5 +225,9 @@
 - `src/renderer/shell/**`, `src/renderer/components/toast.tsx`, `src/renderer/components/ui.tsx` ;
 - `src/renderer/features/projects/history-text.ts`, `src/core/journal/action-labels.ts` ;
 - la zone propre de CF (`src/core/connectors/**`, `src/backend/modules/connectors/**`, `src/renderer/features/connectors/**`), les fichiers de la grille des droits.
+
+## Intégration (2026-11-16, D-234)
+
+Intégrée localement dans `integ-g48` en `944221f7` : livraison `35ccab1b`, relance 1 `7f750822`, correctifs d'ORCH `c0ee9a66` (relecture « conforme », sans constat). Fonctions nouvelles de `contents.ts` : la classe locale `NotVerifiable`, l'aide unique `classifyPresent` (classement d'un fichier présent, posé ou trouvé au chemin) et `countFailedPlacement` (second relevé `existingAt` après l'échec d'une pose). Contrôles faits après la fusion : `npm run typecheck` sans erreur ; `npx vitest run` sur les cinq fichiers d'essais de la tranche et voisins : 328 réussis, 5 ignorés, aucun échec. La vérification complète de l'assemblage (`verif-shard.sh`, e2e) suit au moment C de D-234 ; jusque-là, statut « intégré localement », jamais « vérifié ».
 
 À ORCH, à l'intégration : registre (état et commit, ligne `UC42.signal-reception-non-posee`), journaux des annonces P-6 (fiches de SD et de CF), `docs/CONTRACTS.md`, `docs/DECISIONS.md` (D-233), `docs/STATUS.md` (UC-26, UC-42), README des chantiers.
