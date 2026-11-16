@@ -23,9 +23,19 @@ export interface MountKey {
   ino: bigint;
 }
 
+/**
+ * Façon de consulter les autorisations (session 1c, avenant D-234 ; demande P-9 n° 3 de D234-CHANGEMENT-DOSSIER). `note: false` :
+ * consultation **sans note** : la mémoire des refus récents n'est pas touchée (rien noté, rien retiré). Elle sert à reconnaître une
+ * autorisation déjà donnée pour un dossier qui n'est pas encore en usage : la rubrique ne doit pas proposer un geste qui échouerait.
+ * Défaut (`note` absent ou vrai) : un refus est noté, comme avant.
+ */
+export interface MountConsultation {
+  note?: boolean | undefined;
+}
+
 export interface MountPort {
-  /** Une autorisation correspond-elle à ce dossier ? Sinon le refus est noté dans la mémoire des refus récents. */
-  permitted(key: MountKey, seenIn: MountSeenIn, label: string): boolean;
+  /** Une autorisation correspond-elle à ce dossier ? Sinon le refus est noté dans la mémoire des refus récents, sauf `{ note: false }`. */
+  permitted(key: MountKey, seenIn: MountSeenIn, label: string, options?: MountConsultation): boolean;
 }
 
 const ports = new WeakMap<Db, MountPort>();
@@ -38,13 +48,14 @@ export function attachMountPort(db: Db, port: MountPort | null): void {
 
 /**
  * Ce dossier est-il autorisé sur ce poste ? Faux sans port, et faux si le port échoue (autorisation illisible : jamais
- * tenue pour vraie). Si faux, le refus est noté dans la mémoire des refus récents de la session du backend.
+ * tenue pour vraie). Si faux, le refus est noté dans la mémoire des refus récents de la session du backend ; avec
+ * `{ note: false }` (consultation sans note, `MountConsultation`), cette mémoire n'est pas touchée.
  */
-export function mountPermitted(db: Db, key: MountKey, seenIn: MountSeenIn, label: string): boolean {
+export function mountPermitted(db: Db, key: MountKey, seenIn: MountSeenIn, label: string, options: MountConsultation = {}): boolean {
   const port = ports.get(db);
   if (!port) return false;
   try {
-    return port.permitted(key, seenIn, label);
+    return port.permitted(key, seenIn, label, options);
   } catch {
     return false;
   }
@@ -58,7 +69,8 @@ export const MOUNT_WHO = 'Un compte qui peut modifier l’espace peut autoriser 
 
 /** Libellé d'un dossier de document à défaut de titre. */
 export const MOUNT_LABEL_DOCUMENTS = 'Un dossier des documents';
-const MOUNT_LABEL_TEMPLATES = 'Un dossier des modèles';
+/** Libellé d'un dossier de modèle à défaut de nom (exporté pour le filtre des résultats du module des droits, session 1c, D-234). */
+export const MOUNT_LABEL_TEMPLATES = 'Un dossier des modèles';
 /** Libellé du dossier réservé du partage (jamais le chemin, jamais un identifiant). */
 export const MOUNT_LABEL_SHARED = 'Dossier « projets-partages » du dossier partagé';
 

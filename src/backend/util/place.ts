@@ -1,4 +1,4 @@
-import { lstatSync, realpathSync, statSync, type BigIntStats } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, statSync, type BigIntStats } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -158,4 +158,89 @@ export function readPlaceSync(root: string, parts: readonly string[], reads: Pla
     parentDev = st.dev;
   }
   return levels;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Marche commune « relever, créer un niveau, relever de nouveau » (D233-DISQUE-SANS-LETTRE, session 1c, avenant D-234 ;  */
+/* demande P-9 n° 2 de D234-CHANGEMENT-DOSSIER) : une seule définition, ici (CH-12). Aucune variable d'environnement.      */
+/* ------------------------------------------------------------------------------------------------------------------ */
+
+/**
+ * Pourquoi un niveau n'est pas un dossier ordinaire à sa place :
+ * - `link` : un lien (vu par `lstat`) ;
+ * - `elsewhere` : un dossier dont le chemin réel se relève et mène ailleurs (jonction hors de sa place) ;
+ * - `unletteredMount` : un disque monté sans lettre de lecteur (règle à deux signes de `placeVerdict`) que l'appelant n'admet pas ;
+ * - `other` : autre chose qu'un dossier (un fichier, par exemple).
+ */
+export type PlaceWalkCause = 'link' | 'elsewhere' | 'unletteredMount' | 'other';
+
+/** Verdict de `walkPlaceSync` : le premier niveau qui n'est pas un dossier ordinaire à sa place, et pourquoi. */
+export interface PlaceWalkVerdict {
+  cause: PlaceWalkCause;
+  /** Le niveau en cause, tel que relevé (chemin absolu, chemin relatif à la racine, volume et numéro en `bigint`). */
+  level: PlaceLevel;
+}
+
+export interface PlaceWalkOptions {
+  /** Relevés : ceux de Node par défaut ; un essai les remplace (`placeReads`). */
+  reads?: PlaceReads | undefined;
+  /**
+   * Admission d'un disque monté sans lettre : l'appelant dit si ce niveau est admis (autorisation du poste, par exemple). Elle
+   * n'est consultée **que** pour le verdict `unletteredMount`, jamais pour un lien, un dossier qui mène ailleurs ni autre chose
+   * qu'un dossier. Elle peut l'être plus d'une fois pour un même niveau (chaque relevé refait après une création la consulte de
+   * nouveau). Absente : rien n'est admis.
+   */
+  admits?: ((level: PlaceLevel) => boolean) | undefined;
+  /**
+   * Création demandée : `true`, celle de Node (`mkdirSync(path)`, jamais `recursive`) ; une fonction, celle de l'appelant ou d'un
+   * essai, appelée avec le seul chemin du niveau à créer (elle crée **un** dossier dont le parent existe). Absente ou `false` :
+   * rien n'est créé.
+   */
+  create?: boolean | ((path: string) => void) | undefined;
+}
+
+/**
+ * Marche des niveaux `parts` sous `root`, par `readPlaceSync` (relevés et règle de place : une seule définition). Elle rend, pour
+ * le **premier niveau qui n'est pas un dossier ordinaire à sa place**, un verdict typé (`PlaceWalkCause`) ; sinon `null`.
+ * **C'est l'appelant qui décide** de ce qu'un verdict veut dire pour lui (refus, message, ou rien : `refusalOf` du service des
+ * documents tient `other` pour « aucun refus de place ») ; aucun appelant ne réinterprète un niveau lui-même.
+ *
+ * - La racine n'est jamais jugée (dossier choisi par la personne) ; aucun niveau : `null`.
+ * - Sans création : rien n'est créé ; le premier niveau absent (ou illisible) arrête la marche, sans verdict.
+ * - Avec la création (`create`) : le premier niveau absent est créé seul, sans `recursive` (`EEXIST` toléré : quelqu'un d'autre
+ *   vient de le créer) ; puis **tous** les niveaux sont relevés de nouveau, depuis le premier, et ainsi de suite jusqu'au dernier.
+ *   Ce qui a pris la place d'un niveau juste créé (un lien, par exemple) est donc jugé avant toute création dessous. Un verdict
+ *   arrête la marche : rien n'est créé sous un niveau refusé.
+ * - Une erreur de création autre qu'`EEXIST` remonte telle quelle. Si un niveau reste absent après sa création (création sans
+ *   effet, dossier retiré aussitôt, relevé refusé), l'erreur de son relevé remonte : jamais une boucle sans fin.
+ *
+ * Limite (celle de D-229 et D-231) : un échange du dossier entre ce relevé et l'usage du chemin reste traversé (Node n'offre pas
+ * `openat`).
+ */
+export function walkPlaceSync(root: string, parts: readonly string[], options: PlaceWalkOptions = {}): PlaceWalkVerdict | null {
+  const reads = options.reads ?? NODE_PLACE_READS;
+  const create = options.create === true ? (path: string): void => void mkdirSync(path) : options.create || null;
+  let created = -1;
+  for (;;) {
+    const levels = readPlaceSync(root, parts, reads);
+    for (const level of levels) {
+      if (level.kind === 'link') return { cause: 'link', level };
+      if (level.kind === 'other') return { cause: 'other', level };
+      if (level.verdict === 'elsewhere') return { cause: 'elsewhere', level };
+      if (level.verdict === 'unletteredMount' && !(options.admits?.(level) ?? false)) return { cause: 'unletteredMount', level };
+    }
+    if (levels.length >= parts.length || create === null) return null;
+    const missing = join(root, ...parts.slice(0, levels.length + 1));
+    if (levels.length <= created) {
+      // Le niveau créé au tour précédent n'est toujours pas relevé : son relevé dit pourquoi (il lève), jamais un tour de plus.
+      reads.lstat(missing);
+      throw Object.assign(new Error(`Dossier créé puis introuvable : ${missing}`), { code: 'ENOENT' });
+    }
+    created = levels.length;
+    try {
+      create(missing);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    }
+  }
 }

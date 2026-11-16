@@ -68,8 +68,8 @@ import { copyExportFile, prepareExportTarget } from '../../util/export-target';
 import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFd, readBoundedFile } from '../../util/bounded-file';
-import { placeReads, readPlaceSync, samePlace, type PlaceReads, type PlaceStat } from '../../util/place';
-import { MOUNT_ADVICE, MOUNT_WHO, mountLabelOf, mountPermitted, type MountPlace } from '../../workspace/mount-port';
+import { placeReads, samePlace, walkPlaceSync, type PlaceReads, type PlaceStat } from '../../util/place';
+import { MOUNT_ADVICE, mountLabelOf, mountPermitted, type MountPlace } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { ADAPTERS, adapterFor, adapterOf } from './adapters';
@@ -710,7 +710,7 @@ function folderLinkRefusal(link: string, documentDir: string, opening = false, m
   if (mount) {
     return new PosError(
       'CONFLICT',
-      `${own ? 'Le dossier de ce document' : `Le dossier « ${basename(link)} » de ce document`} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien ${opening ? 'changé' : 'écrit'}. ${MOUNT_ADVICE}, puis réessayez. ${MOUNT_WHO}`,
+      `${own ? 'Le dossier de ce document' : `Le dossier « ${basename(link)} » de ce document`} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien ${opening ? 'changé' : 'écrit'}. ${MOUNT_ADVICE}, puis réessayez.`,
       { path: link, mount: { place: mount.place, path: mount.path } },
     );
   }
@@ -749,7 +749,7 @@ function templateLinkRefusal(link: string, root: string, gesture: TemplateGestur
   if (mount) {
     return new PosError(
       'CONFLICT',
-      `Un dossier des modèles est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien ${did}. ${MOUNT_ADVICE}, puis réessayez. ${MOUNT_WHO}`,
+      `Un dossier des modèles est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien ${did}. ${MOUNT_ADVICE}, puis réessayez.`,
       { path: link, mount: { place: mount.place, path: mount.path } },
     );
   }
@@ -2302,28 +2302,41 @@ export class DocumentService {
 
   /**
    * Marche de `copyLink`, avec la cause (D233-DISQUE-SANS-LETTRE) : le premier dossier du chemin qui n'est pas à sa place,
-   * jugé par `readPlaceSync` et `placeVerdict` (`util/place.ts`, une seule règle) : lien, dossier qui mène ailleurs (refus dur,
-   * jamais levable) ou disque monté sans lettre de lecteur (`unletteredMount`, refus que la personne peut lever pour ce dossier,
-   * sur ce poste : `mountPermitted`). Un dossier refusé est noté dans la mémoire des refus récents, avec son libellé tiré de la
-   * base (titre du document, sans identifiant). `candidate` : le chemin (dans l'espace) du dossier dont on demande l'autorisation :
-   * il n'est ni consulté ni noté (`mountCandidate`) ; chaque niveau au-dessus doit être à sa place ou déjà autorisé.
+   * jugé par la marche commune `walkPlaceSync` (`util/place.ts` : relevés et règle de place, une seule définition ; ici sans
+   * création) : lien, dossier qui mène ailleurs (refus dur, jamais levable) ou disque monté sans lettre de lecteur
+   * (`unletteredMount`, refus que la personne peut lever pour ce dossier, sur ce poste : `mountPermitted`, consulté par la marche
+   * pour ce seul verdict). Un dossier refusé est noté dans la mémoire des refus récents, avec son libellé tiré de la base (titre
+   * du document, sans identifiant). `candidate` : le chemin (dans l'espace) du dossier dont on demande l'autorisation : il n'est
+   * ni consulté ni noté (`mountCandidate`) ; chaque niveau au-dessus doit être à sa place ou déjà autorisé.
+   * C'est cet appelant qui décide du verdict `other` (autre chose qu'un dossier à la place d'un niveau) : ce n'est pas un refus de
+   * place, `null` comme avant ; l'usage du chemin le dira.
    */
   private refusalOf(relativePath: string, candidate?: string): PlaceRefusal | null {
     const root = this.abs('files/documents');
     const rel = relative(root, this.abs(relativePath));
     if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
-    for (const level of readPlaceSync(root, rel.split(sep), copyReads())) {
-      if (level.kind === 'link') return { path: level.path, cause: 'link', mount: null, dev: level.dev, ino: level.ino };
-      if (level.kind === 'other') return null;
-      if (level.verdict === 'elsewhere') return { path: level.path, cause: 'elsewhere', mount: null, dev: level.dev, ino: level.ino };
-      if (level.verdict !== 'unletteredMount') continue;
+    // Libellé d'un disque monté sans lettre : lu une fois dans la base par niveau, pour la consultation puis pour le refus rendu.
+    const mounts = new Map<string, MountRefusal>();
+    const mountOf = (level: { rel: string }): MountRefusal => {
       const path = `files/documents/${level.rel}`;
-      const label = mountLabelOf(this.s.db, 'documents', path);
-      const refusal: PlaceRefusal = { path: level.path, cause: 'unletteredMount', mount: { place: 'documents', path, label }, dev: level.dev, ino: level.ino };
-      if (path === candidate) return refusal;
-      if (!mountPermitted(this.s.db, { place: 'documents', path, dev: level.dev, ino: level.ino }, 'documents', label)) return refusal;
-    }
-    return null;
+      const known = mounts.get(path);
+      if (known) return known;
+      const mount: MountRefusal = { place: 'documents', path, label: mountLabelOf(this.s.db, 'documents', path) };
+      mounts.set(path, mount);
+      return mount;
+    };
+    const found = walkPlaceSync(root, rel.split(sep), {
+      reads: copyReads(),
+      admits: (level) => {
+        const mount = mountOf(level);
+        if (mount.path === candidate) return false; // niveau demandé à l'autorisation : rendu sans consultation ni note
+        return mountPermitted(this.s.db, { place: 'documents', path: mount.path, dev: level.dev, ino: level.ino }, 'documents', mount.label);
+      },
+    });
+    if (found === null || found.cause === 'other') return null;
+    const { level } = found;
+    if (found.cause !== 'unletteredMount') return { path: level.path, cause: found.cause, mount: null, dev: level.dev, ino: level.ino };
+    return { path: level.path, cause: 'unletteredMount', mount: mountOf(level), dev: level.dev, ino: level.ino };
   }
 
   /**
