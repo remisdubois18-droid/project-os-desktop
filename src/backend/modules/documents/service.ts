@@ -1305,9 +1305,11 @@ export class DocumentService {
    * sur le descripteur ouvert qu'elle n'a qu'un nom : un second nom (`nlink` du `fstat`, lien physique) peut viser un fichier hors de
    * l'espace, que ni la marche des dossiers ni l'ouverture sans suivi ne voient (refus CONFLICT, rien lu). D-232 (relecture des
    * correctifs d'ORCH) : les octets sont lus **sur ce même descripteur** (`readBoundedFd`), jamais par une seconde ouverture du
-   * chemin : ce qui est lu est le fichier contrôlé, quel que soit l'échange du nom pendant la lecture (plus de relevé final par
-   * chemin : il comparait deux relevés d'API différentes sous Windows, risque de faux refus). Le nombre de noms est revu sur le
-   * descripteur après la lecture (même API) : un second nom posé pendant la lecture est refusé.
+   * chemin : ce qui est lu est le nœud ouvert, quel que soit l'échange du nom pendant la lecture. Le nombre de noms est revu sur le
+   * descripteur après la lecture, puis un relevé final du chemin vérifie qu'il désigne ce même nœud et en est le seul nom (sinon
+   * refus, rien importé) : seul ce relevé dit que le nœud lu est bien celui du chemin choisi, sous la racine. Sous Windows, le volume
+   * n'est pas comparé entre ce relevé et celui du descripteur (deux API, risque de faux refus non éprouvé) ; le numéro, si. Limite :
+   * un échange suivi d'un retour du nœud d'origine avant ce relevé ne change pas ce qui est lu (le nœud ouvert, sous la racine).
    */
   private readChosenSource(chosenPath: string, max: number): Buffer {
     let fd: number;
@@ -1330,6 +1332,15 @@ export class DocumentService {
         throw e;
       }
       if (fstatSync(fd, { bigint: true }).nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
+      // D-232 (seconde relecture des correctifs d'ORCH) : un seul nom sur le descripteur ne prouve pas que ce nom est le chemin choisi
+      // (second nom d'un fichier hors de l'espace dont le nom de l'espace est retiré juste après l'ouverture). Relevé final du chemin, à
+      // un même instant : il désigne ce nœud (même numéro, sauf numéro 0) et en est le seul nom ; volume non comparé sous Windows (deux
+      // API de relevé, risque de faux refus non éprouvé).
+      const now = lstatSync(chosenPath, { bigint: true, throwIfNoEntry: false });
+      if (now !== undefined && now.isFile() && now.nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
+      if (now === undefined || !now.isFile() || (!onWindows() && now.dev !== held.dev) || (held.ino !== 0n && now.ino !== held.ino)) {
+        throw new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
+      }
       return bytes;
     } finally {
       closeQuietly(fd);

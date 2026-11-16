@@ -93,7 +93,7 @@ export function readBoundedFd(fd: number, max: number, subject = 'Le fichier', o
   const bytes = Buffer.alloc(Math.min(st.size + 1, max + 1));
   let count = 0;
   while (count < bytes.length) {
-    // Position explicite depuis le début (D-232) : identique pour un descripteur neuf, juste pour un descripteur déjà relevé.
+    // Position explicite depuis le début (D-232) : identique pour un descripteur neuf, juste aussi pour un descripteur déjà lu.
     const n = readSync(fd, bytes, count, bytes.length - count, count);
     if (n === 0) break;
     count += n;

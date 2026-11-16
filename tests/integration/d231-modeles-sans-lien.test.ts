@@ -52,6 +52,8 @@ const hook = vi.hoisted(() => ({
   /** Appelés juste avant et juste après la lecture d'un descripteur (course : le nom change pendant la lecture). */
   beforeFdRead: null as (() => void) | null,
   afterFdRead: null as (() => void) | null,
+  /** Appelé juste après une ouverture sans suivi (course : le nom change entre l'ouverture et le premier relevé). */
+  afterOpen: null as ((path: string) => void) | null,
 }));
 vi.mock('../../src/backend/util/files', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../src/backend/util/files')>();
@@ -98,6 +100,11 @@ vi.mock('../../src/backend/util/bounded-file', async (importOriginal) => {
       const bytes = orig.readBoundedFile(...args);
       hook.afterRead?.(args[0]);
       return bytes;
+    },
+    openNoFollowSync: (...args: Parameters<typeof orig.openNoFollowSync>) => {
+      const fd = orig.openNoFollowSync(...args);
+      hook.afterOpen?.(args[0]);
+      return fd;
     },
     readBoundedFd: (...args: Parameters<typeof orig.readBoundedFd>) => {
       hook.fdReads += 1;
@@ -221,6 +228,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     hook.fdReads = 0;
     hook.beforeFdRead = null;
     hook.afterFdRead = null;
+    hook.afterOpen = null;
     vi.restoreAllMocks();
     NO_FOLLOW_OPEN.flag = REAL_FLAG;
     COPY_PLACE.realpath = REAL_PLACE.realpath;
@@ -1385,19 +1393,19 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     // D-232 (relecture des correctifs d'ORCH) : la source est lue sur le descripteur contrôlé (`readBoundedFd`) ; un échange du nom
     // pendant la lecture (second nom d'un fichier hors de l'espace posé au chemin, nom retiré ou remplacé, échange puis retour du nœud
     // d'origine) ne change pas ce qui est lu : le fichier contrôlé ; aucune version ne porte jamais les octets visés.
-    for (const [quoi, avant, apres] of [
-      ['second nom posé au chemin pendant la lecture', (file: string, secret: string) => { unlinkSync(file); linkSync(secret, file); }, null],
-      ['second nom posé avant la lecture, nom retiré juste après', (file: string, secret: string) => { unlinkSync(file); linkSync(secret, file); }, (file: string) => unlinkSync(file)],
+    for (const [quoi, avant, apres, refus] of [
+      ['second nom posé au chemin pendant la lecture', (file: string, secret: string) => { unlinkSync(file); linkSync(secret, file); }, null, true],
+      ['second nom posé avant la lecture, nom retiré juste après', (file: string, secret: string) => { unlinkSync(file); linkSync(secret, file); }, (file: string) => unlinkSync(file), true],
       ['second nom posé avant la lecture, nom remplacé par un autre fichier juste après', (file: string, secret: string) => { unlinkSync(file); linkSync(secret, file); }, (file: string) => {
         const autre = writeDocx(join(outside, 'autre.docx'), undefined, 'Autre {{reference}}');
         renameSync(autre, file);
-      }],
+      }, true],
       ['nœud d’origine écarté, second nom posé, puis nœud d’origine remis avant la fin', (file: string, secret: string) => { renameSync(file, `${file}.ecarte`); linkSync(secret, file); }, (file: string) => {
         unlinkSync(file);
         renameSync(`${file}.ecarte`, file);
-      }],
+      }, false],
     ] as const) {
-      it.skipIf(hardLinkRefusal !== null)(`(D-232) ${quoi} : le fichier contrôlé est lu, aucune version ne porte les octets visés${IGNORE_PHYSIQUE}`, async () => {
+      it.skipIf(hardLinkRefusal !== null)(`(D-232) ${quoi} : ${refus ? 'refus' : 'le fichier contrôlé est lu'}, aucune version ne porte les octets visés${IGNORE_PHYSIQUE}`, async () => {
         const id = await publishedTemplate();
         const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret {{reference}}');
         const s = shared('Commun.docx');
@@ -1405,9 +1413,45 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
         const avantShas = versionShas();
         hook.beforeFdRead = () => avant(s.file, secret);
         if (apres) hook.afterFdRead = () => apres(s.file);
-        await run(id, s.file);
+        const e = await rejected(run(id, s.file));
         expect(hook.fdReads).toBe(1);
-        expect(versionShas().length).toBe(avantShas.length + 1);
+        if (refus) {
+          expect(['CONFLICT', 'UNSUPPORTED']).toContain((e as PosError | null)?.code);
+          expect(versionShas()).toEqual(avantShas);
+        } else {
+          expect(e).toBeNull();
+          expect(versionShas().length).toBe(avantShas.length + 1);
+        }
+        nothingCarried(secret);
+      });
+    }
+
+    // D-232 (seconde relecture des correctifs d'ORCH) : le chemin choisi est un second nom d'un fichier hors de l'espace, et ce nom
+    // est retiré (ou remplacé par un fichier sain) entre l'ouverture et le premier relevé : le descripteur n'a plus qu'un nom, mais le
+    // relevé final du chemin dit qu'il ne désigne plus ce nœud : refus.
+    for (const [quoi, apresOuverture] of [
+      ['nom de l’espace retiré juste après l’ouverture', (file: string) => unlinkSync(file)],
+      ['nom de l’espace retiré juste après l’ouverture, puis fichier sain remis', (file: string) => {
+        unlinkSync(file);
+        writeDocx(file, undefined, 'Sain {{reference}}');
+      }],
+    ] as const) {
+      it.skipIf(hardLinkRefusal !== null)(`(D-232) second nom d’un fichier hors de l’espace à l’ouverture, ${quoi} : refus, aucune version ne porte les octets visés${IGNORE_PHYSIQUE}`, async () => {
+        const id = await publishedTemplate();
+        const secret = writeDocx(join(outside, 'secret.docx'), undefined, 'Secret {{reference}}');
+        const s = shared('Commun.docx');
+        linkSync(secret, s.file);
+        const avantShas = versionShas();
+        // Le contrôle du nombre de noms juste après l'ouverture voit déjà 2 noms : le crochet retire le nom de l'espace avant ce relevé.
+        hook.afterOpen = (path) => {
+          if (path === s.file) {
+            hook.afterOpen = null;
+            apresOuverture(s.file);
+          }
+        };
+        const e = await rejected(run(id, s.file));
+        expect(['CONFLICT', 'UNSUPPORTED']).toContain((e as PosError | null)?.code);
+        expect(versionShas()).toEqual(avantShas);
         nothingCarried(secret);
       });
     }

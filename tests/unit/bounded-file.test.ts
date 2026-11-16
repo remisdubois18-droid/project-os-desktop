@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildSync } from 'esbuild';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readBoundedFile } from '../../src/backend/util/bounded-file';
+import { readBoundedFd, readBoundedFile } from '../../src/backend/util/bounded-file';
 
 vi.mock('node:fs', { spy: true });
 const roots: string[] = [];
@@ -16,6 +16,27 @@ afterEach(() => { vi.restoreAllMocks(); for (const root of roots.splice(0)) fs.r
 describe('lecture FD bornée partagée', () => {
   it('lit les octets inchangés avec les deux contrôles activés', () => {
     const { path } = source(); expect(readBoundedFile(path, 5, 'Source', { noFollow: true, checkMtime: true }).toString()).toBe('exact');
+  });
+  // D-232 : lecture d'un descripteur déjà ouvert par l'appelant (source choisie lue sur le descripteur contrôlé).
+  it('readBoundedFd : lit tout le fichier depuis le début, même sur un descripteur déjà lu ; l’appelant garde le descripteur', () => {
+    const { path } = source(); const fd = fs.openSync(path, 'r');
+    try {
+      const head = Buffer.alloc(3); expect(fs.readSync(fd, head, 0, 3, null)).toBe(3);
+      expect(readBoundedFd(fd, 5, 'Source').toString()).toBe('exact');
+      expect(fs.fstatSync(fd).isFile()).toBe(true);
+    } finally { fs.closeSync(fd); }
+  });
+  it('readBoundedFd : taille changée pendant la lecture : le vrai texte « a changé pendant la lecture »', async () => {
+    const { path } = source(); const original = (await vi.importActual<typeof import('node:fs')>('node:fs')).readSync;
+    const fd = fs.openSync(path, 'r');
+    // Espion désarmé à la fin de l'essai (une implémentation d'espion du module simulé survit à restoreAllMocks).
+    let armed = true;
+    try {
+      vi.spyOn(fs, 'readSync').mockImplementation(((...args: Parameters<typeof fs.readSync>) => {
+        const n = original(...args); if (armed) fs.appendFileSync(path, '+'); return n;
+      }) as typeof fs.readSync);
+      expect(() => readBoundedFd(fd, 10, 'Source')).toThrow('Source a changé pendant la lecture');
+    } finally { armed = false; vi.restoreAllMocks(); fs.closeSync(fd); }
   });
   it('refuse la limite et conserve le code et message de validation', () => {
     const { path } = source(); expect(() => readBoundedFile(path, 4, 'Source')).toThrow('Source dépasse la limite autorisée');
