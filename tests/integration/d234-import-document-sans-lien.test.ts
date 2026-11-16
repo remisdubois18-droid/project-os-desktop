@@ -659,6 +659,23 @@ describe.each(PLATFORMS)('import d’un document sans lien — %s', (_label, fla
       await nothingImported(avant, { path: secret, word: 'motsecret' }, [reel]);
     });
 
+    // S7 (revue adverse A, M2) : le lien final vise un autre fichier **sous la racine**. Résoudre le dernier élément en gardant l'ancre
+    // (chemin réel du fichier, lui-même sous la racine) suivrait le lien : le fichier lui-même n'est jamais résolu, la marche le refuse.
+    it.skipIf(linkRefusal !== null)(`(S7) dossier réglé par un lien, fichier choisi par le chemin réel, lien final vers un autre fichier sous la racine : refus (CONFLICT), rien n’entre, aucun des deux chemins ouvert${IGNORE}`, async () => {
+      const { reel, depot } = await folderByLink();
+      const autre = make(join(depot, 'autre.docx'), 'motautre');
+      const file = join(depot, 'piece.docx');
+      symlinkSync(autre, file);
+      const viaLien = join(env.root, 'partage-lien', 'depot');
+      const avant = await snapshot();
+      arm(file, autre, join(viaLien, 'piece.docx'), join(viaLien, 'autre.docx'));
+      const e = await rejected(add(file));
+      expect(e).toMatchObject({ code: 'CONFLICT', message: LINK_IN_PATH('piece.docx') });
+      expect(hook.opens).toBe(0);
+      nothingWritten();
+      await nothingImported(avant, { path: autre, word: 'motautre' }, [reel]);
+    });
+
     it.skipIf(linkRefusal !== null)(`dossier réglé par un lien, fichier sain choisi par le chemin réel : importé${IGNORE}`, async () => {
       const { reel, depot } = await folderByLink();
       const file = make(join(depot, 'piece.docx'), 'motsain');
@@ -1311,6 +1328,56 @@ describe('réglages de la lecture contrôlée (withChosenSource)', () => {
     expect(run).toThrow(Refus);
     expect(published).toBe(false);
   });
+
+  // Décision d'ORCH (revue adverse B, m3) : dès que l'usage a appelé verify(), qu'elle ait réussi ou levé, les contrôles d'après sont
+  // tenus pour faits. Un usage qui attrape le refus et rend une valeur (rien publié) n'essuie pas un second refus à la sortie.
+  for (const [quoi, afterUse] of [['sans afterUse', undefined], ['afterUse vrai', () => true], ['afterUse faux', () => false]] as const) {
+    it(`verify() qui lève dans l’usage, refus attrapé, valeur rendue (${quoi}) : aucun second relevé, la valeur est rendue telle quelle`, () => {
+      const file = make(join(depotDocuments(), 'piece.txt'), 'motsain');
+      const linked = join(depotDocuments(), 'element-lie');
+      const walks: string[] = [];
+      const refusals: Why[] = [];
+      let caught: unknown = null;
+      let again: unknown = 'non rappelée';
+      const value = controlled().withChosenSource(
+        file,
+        (_fd, _held, verify) => {
+          expect(walks).toHaveLength(1);
+          try {
+            verify();
+          } catch (error) {
+            caught = error;
+          }
+          // Un second appel ne refait rien non plus : ni relevé, ni refus.
+          try {
+            verify();
+            again = 'sans effet';
+          } catch (error) {
+            again = error;
+          }
+          return 'rien publié';
+        },
+        {
+          // La marche trouve un élément lié à partir de son deuxième appel (le premier des contrôles d'après), et le trouverait encore.
+          walk: (path) => {
+            walks.push(path);
+            return walks.length >= 2 ? linked : null;
+          },
+          refusal: (why, path) => {
+            refusals.push(why);
+            return new Refus(why, path);
+          },
+          ...(afterUse ? { afterUse } : {}),
+        },
+      );
+      expect(value).toBe('rien publié');
+      expect(caught).toMatchObject({ why: 'link', path: linked });
+      expect(again).toBe('sans effet');
+      // Une marche avant l'usage, une dans verify() : aucune de plus à la sortie ; un seul refus fabriqué.
+      expect(walks).toEqual([file, file]);
+      expect(refusals).toEqual(['link']);
+    });
+  }
 
   it('walk : marche du réglage appelée avant l’usage puis deux fois après ; un élément lié rendu : refus « link » sur cet élément, usage jamais appelé', () => {
     const file = make(join(depotDocuments(), 'piece.txt'), 'motsain');
