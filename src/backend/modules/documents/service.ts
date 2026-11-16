@@ -67,7 +67,7 @@ import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from
 import { copyExportFile, prepareExportTarget } from '../../util/export-target';
 import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
-import { openNoFollowSync, READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
+import { openNoFollowSync, READ_NONBLOCK, readBoundedFd, readBoundedFile } from '../../util/bounded-file';
 import { samePlace } from '../../util/place';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -1303,12 +1303,11 @@ export class DocumentService {
   /**
    * Lit la source choisie sous la racine des documents ou de l'espace (chemin normalisé), sans suivre de lien, après avoir vérifié
    * sur le descripteur ouvert qu'elle n'a qu'un nom : un second nom (`nlink` du `fstat`, lien physique) peut viser un fichier hors de
-   * l'espace, que ni la marche des dossiers ni l'ouverture sans suivi ne voient (refus CONFLICT, rien lu). Le descripteur reste ouvert
-   * pendant la lecture (`readBoundedFile`) et le nombre de noms est revu ensuite, par chemin : un second nom posé entre le contrôle et
-   * la fin de la lecture est refusé, les octets lus ne sont pas gardés. Limite : l'ouverture de `readBoundedFile` est une seconde
-   * ouverture (le contrat commun lit par chemin) : un échange du fichier entre les deux se voit au relevé final, qui recoupe l'identité
-   * du chemin avec celle du descripteur gardé (D-232) ; seul un échange suivi d'un retour du nœud d'origine avant ce relevé passe
-   * encore (limite écrite).
+   * l'espace, que ni la marche des dossiers ni l'ouverture sans suivi ne voient (refus CONFLICT, rien lu). D-232 (relecture des
+   * correctifs d'ORCH) : les octets sont lus **sur ce même descripteur** (`readBoundedFd`), jamais par une seconde ouverture du
+   * chemin : ce qui est lu est le fichier contrôlé, quel que soit l'échange du nom pendant la lecture (plus de relevé final par
+   * chemin : il comparait deux relevés d'API différentes sous Windows, risque de faux refus). Le nombre de noms est revu sur le
+   * descripteur après la lecture (même API) : un second nom posé pendant la lecture est refusé.
    */
   private readChosenSource(chosenPath: string, max: number): Buffer {
     let fd: number;
@@ -1321,15 +1320,16 @@ export class DocumentService {
     try {
       const held = fstatSync(fd, { bigint: true });
       if (held.isFile() && held.nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
-      const bytes = this.readNoFollow(chosenPath, max, 'Le fichier');
-      // D-232 (ORCH, cinquième revue) : relevé final par chemin, recoupé avec le descripteur gardé : chemin absent, autre nœud ou
-      // second nom après la lecture : les octets lus ne sont pas gardés (un nom retiré ou échangé après la lecture laissait passer
-      // un fichier hors de l'espace atteint par un second nom posé avant la seconde ouverture).
-      const now = lstatSync(chosenPath, { bigint: true, throwIfNoEntry: false });
-      if (now !== undefined && now.isFile() && now.nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
-      if (now === undefined || !now.isFile() || now.dev !== held.dev || (held.ino !== 0n && now.ino !== held.ino)) {
-        throw new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
+      let bytes: Buffer;
+      try {
+        bytes = readBoundedFd(fd, max, 'Le fichier');
+      } catch (e) {
+        if (PosError.is(e) && e.code === 'UNSUPPORTED' && e.message.includes('a changé pendant la lecture')) {
+          throw new PosError('UNSUPPORTED', 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.');
+        }
+        throw e;
       }
+      if (fstatSync(fd, { bigint: true }).nlink > 1n) throw chosenSourceLink(chosenPath, 'names');
       return bytes;
     } finally {
       closeQuietly(fd);
