@@ -1258,6 +1258,32 @@ export class ManagedFiles {
   }
 
   /**
+   * Compte, pour le signal du cycle, une pose à `locate` qui a échoué. Deux postes qui partagent le même « Dossier des documents »
+   * peuvent poser la même version en même temps : la copie du perdant est refusée alors que la version est bien là. Sauf
+   * `NotVerifiable` (déjà dite « non vérifiée »), le chemin est donc relevé de nouveau (`existingAt`) : un fichier présent est
+   * classé comme au chemin ordinaire (`presentHasContent` : même contenu, rien ; non vérifiable, « non vérifié » ; autre contenu,
+   * « d'un autre contenu ») ; « non posée » seulement s'il n'y a rien. Aucune exception ne sort du cycle.
+   */
+  private async countFailedPlacement(e: unknown, abs: string, ref: FileRef, folders: FolderMemo, cycle: ContentCycle): Promise<void> {
+    if (e instanceof NotVerifiable) {
+      (cycle.filesUnverified ??= new Set()).add(abs);
+      return;
+    }
+    try {
+      const again = this.existingAt(abs, folders);
+      if (again.at !== 'absent' && again.at !== 'refused') {
+        const same = again.at === 'file' && again.stat !== null ? await presentHasContent(this.s, abs, ref, again.stat) : false;
+        if (same === false) (cycle.filesAltered ??= new Set()).add(ref.sha256);
+        else if (same === null) (cycle.filesUnverified ??= new Set()).add(abs);
+        return;
+      }
+    } catch {
+      /* second relevé impossible : la version reste comptée « non posée » */
+    }
+    (cycle.filesNotPlaced ??= new Set()).add(abs);
+  }
+
+  /**
    * Réception et pose des fichiers gérés : `GET` des contenus absents du magasin (sous le titulaire confirmé du
    * jeton, comme les copies — jamais une demande pour les droits d'un autre compte), puis matérialisation de tout
    * fichier dont le contenu est au magasin et le chemin déclaré absent — passe locale, faite sous tout compte.
@@ -1284,8 +1310,8 @@ export class ManagedFiles {
         }
         if (!have) continue;
         // À `locate`, relevé sans suivre de lien ni lire : dossiers du chemin à leur place, puis le fichier lui-même par `lstat`.
-        // Un dossier du chemin devenu lien ou sorti de sa place : rien n'est lu, refus silencieux, nouvel essai au cycle suivant
-        // (un fichier atteint par un lien n'est pas la version ; compté « non posé » au signal du cycle : jamais un refus de l'opération reçue).
+        // Un dossier du chemin devenu lien ou sorti de sa place : rien n'est lu, la version n’est pas posée (comptée « non posée » au signal du cycle, jamais un refus de l’opération reçue), nouvel essai au cycle suivant
+        // (un fichier atteint par un lien n'est pas la version).
         const found: { at: Existing; stat: BigIntStats | null } = d.locate ? this.existingAt(r.abs, folders) : { at: existsSync(r.abs) ? 'file' : 'absent', stat: null };
         if (found.at === 'refused') {
           (cycle.filesNotPlaced ??= new Set()).add(r.abs);
@@ -1310,7 +1336,7 @@ export class ManagedFiles {
           cycle.filesMaterialized += 1;
         } catch (e) {
           // Nouvel essai à la passe suivante ; à `locate`, la version non posée (ou posée mais non vérifiée) est comptée pour le signal.
-          if (d.locate) (e instanceof NotVerifiable ? (cycle.filesUnverified ??= new Set()) : (cycle.filesNotPlaced ??= new Set())).add(r.abs);
+          if (d.locate) await this.countFailedPlacement(e, r.abs, ref, folders, cycle);
         }
       }
     }

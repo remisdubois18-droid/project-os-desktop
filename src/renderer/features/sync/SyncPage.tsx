@@ -406,14 +406,14 @@ export function SyncPage() {
 }
 
 /**
- * Versions reçues non posées ou non vérifiées à leur place (D233-RECEPTION-SIGNAL) : un signal, jamais un refus. La première
+ * Versions non posées ou non vérifiées à leur place (D233-RECEPTION-SIGNAL) : un signal, jamais un refus. La première
  * ligne est en gras, les suivantes en liste ; rien quand rien n'est compté.
  */
 function NotPlacedNotice({ lines }: { lines: string[] }) {
   if (lines.length === 0) return null;
   const [first, ...rest] = lines;
   return (
-    <div className="banner banner-warning" role="note" aria-label="Versions reçues non posées ou non vérifiées">
+    <div className="banner banner-warning" role="note" aria-label="Versions non posées ou non vérifiées">
       <strong>{first}</strong>
       {rest.length > 0 && (
         <ul className="small">

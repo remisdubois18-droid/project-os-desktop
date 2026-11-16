@@ -4,8 +4,8 @@
  * bacs à sable, deux espaces) et un **vrai point** (processus séparé, boucle locale).
  * 1. A dépose une version de document (v1) ; B la reçoit et la pose.
  * 2. Sur B, le dossier du document est remplacé par un lien ; A dépose une version v2.
- * 3. « Synchroniser maintenant » sur B : B liste les deux versions (rien n'est refusé), le bandeau « Versions reçues non posées ou
- *    non vérifiées » dit « 2 versions reçues (document ou modèle) ne sont pas posées à leur place », aucun mot proscrit, le dossier
+ * 3. « Synchroniser maintenant » sur B : B liste les deux versions (rien n'est refusé), le bandeau « Versions non posées ou
+ *    non vérifiées » dit « 2 versions (document ou modèle) ne sont pas posées à leur place », aucun mot proscrit, le dossier
  *    visé par le lien reste vide.
  * 4. Lien retiré, nouveau clic : le bandeau disparaît, les deux fichiers sont posés.
  * Limites dites : Linux, une seule machine, point en boucle locale, pas de Windows ; l'écran après un redémarrage n'est pas rejoué
@@ -88,7 +88,7 @@ async function posteA(s: Sandbox) {
 
 type Detail = { item: { id: string }; versions: { version: number; absolutePath: string; relativePath: string }[] };
 
-test('D233 : un dossier du chemin remplacé par un lien — le bandeau dit 2 versions reçues non posées, rien n’est refusé ; lien retiré, le bandeau disparaît et tout est posé', async () => {
+test('D233 : un dossier du chemin remplacé par un lien — le bandeau dit 2 versions non posées, rien n’est refusé ; lien retiré, le bandeau disparaît et tout est posé', async () => {
   test.setTimeout(300_000);
   const sA = sandbox();
   const sB = sandbox();
@@ -126,10 +126,10 @@ test('D233 : un dossier du chemin remplacé par un lien — le bandeau dit 2 ver
     await nav(b.page, 'Point de synchronisation');
     await b.page.getByRole('button', { name: 'Synchroniser maintenant' }).click();
     const card = b.page.getByTestId('sync-files');
-    const banner = card.getByRole('note', { name: 'Versions reçues non posées ou non vérifiées' });
+    const banner = card.getByRole('note', { name: 'Versions non posées ou non vérifiées' });
     await expect(banner).toBeVisible({ timeout: 60_000 });
-    await expect(banner).toContainText('2 versions reçues (document ou modèle) ne sont pas posées à leur place');
-    expect((await banner.innerText()).trim().startsWith('2 versions reçues (document ou modèle) ne sont pas posées à leur place')).toBe(true);
+    await expect(banner).toContainText('2 versions (document ou modèle) ne sont pas posées à leur place');
+    expect((await banner.innerText()).trim().startsWith('2 versions (document ou modèle) ne sont pas posées à leur place')).toBe(true);
     expect(motsInterdits(await card.innerText())).toEqual([]);
     // Rien n'est refusé : B liste les deux versions (la modification reçue est gardée) ; rien n'est écrit à travers le lien.
     await expect.poll(async () => (await versionsOnB()).map((v) => v.version), { timeout: 30_000 }).toEqual([1, 2]);
