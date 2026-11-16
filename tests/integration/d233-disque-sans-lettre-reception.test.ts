@@ -439,6 +439,45 @@ describe.each([['dossier de l’espace', 'espace'], ['« Dossier des documents �
     expect(files.notPlacedUnlettered).toBe(1);
   });
 
+  // Relecture de l'étape 2 (mineur m1) : la mémoire de l'admission a pour clé le chemin ET l'identité du dossier, jamais le chemin seul.
+  it('disque autorisé remplacé, au même chemin, par un autre disque sans lettre entre deux lignes d’un même appel : l’admission gardée ne vaut pas pour lui, la seconde version n’est pas posée et elle est comptée', async () => {
+    const m = await montage(kind);
+    const first = (await documentOnA(m, 'Note voisine, hors du disque')).versions[0]!;
+    const two = await documentOnA(m, 'Note à deux versions sous un disque remplacé', 2);
+    const [v1, v2] = [two.versions[0]!, two.versions[1]!];
+    mkdirSync(two.dir, { recursive: true });
+    // Disque monté sans lettre au dossier du document ; une fois la première version posée, un AUTRE disque le remplace au même
+    // chemin : autre volume encore, donc autre identité (`dev:ino`), chemin réel toujours illisible.
+    const inside = (p: string) => p === two.dir || p.startsWith(two.dir + sep);
+    const moved = <T extends { dev: bigint }>(st: T): T => Object.assign(Object.create(Object.getPrototypeOf(st) as object) as T, st, { dev: st.dev + (existsSync(v1.file) ? 2000n : 1000n) });
+    const reads = {
+      realpath: (p: string): string => {
+        if (inside(p)) throw new Error('chemin réel illisible (disque monté sans lettre de lecteur, imité)');
+        return realpathSync.native(p);
+      },
+      lstat: (p: string): PlaceStat => (inside(p) ? moved(lstatSync(p, { bigint: true })) : lstatSync(p, { bigint: true })),
+      stat: (p: string): PlaceStat => (inside(p) ? moved(statSync(p, { bigint: true })) : statSync(p, { bigint: true })),
+    };
+    Object.assign(RECEPTION_PLACE, reads);
+    Object.assign(COPY_PLACE, reads);
+    // Le premier disque est autorisé sur ce poste (pour ce chemin, ce volume et ce numéro).
+    const allowed = await m.b.call('workspace.allowMount', { place: 'documents', path: two.key, acknowledged: true });
+    expect(allowed.allowed).toMatchObject([{ place: 'documents', path: two.key }]);
+    const out = await sync(m.b);
+    expect(out[0]).toMatchObject({ ok: true });
+    // La première version est posée sous le disque autorisé ; l'autre document, hors du disque, aussi.
+    expect(readFileSync(v1.file)).toEqual(v1.bytes);
+    expect(readFileSync(first.file)).toEqual(first.bytes);
+    // La seconde ne l'est pas : le disque qui a pris la place n'est pas celui que la personne a autorisé.
+    expect(existsSync(v2.file)).toBe(false);
+    expect(treeOf(dirname(v1.file))).toHaveLength(1);
+    const files = await filesOf(m.b);
+    expect(files.notPlaced).toBe(1);
+    expect(files.notPlacedUnlettered).toBe(1);
+    expect(describeNotPlaced(files)).toEqual([SINGULIER]);
+    expect((await m.b.call('workspace.mounts')).refused).toMatchObject([{ place: 'documents', path: two.key, seenIn: 'synchronisation' }]);
+  });
+
   it('(R) disque monté entre le relevé et la pose d’une même ligne : rien n’est créé dessous, la version est comptée par le second relevé (« non posée » et « disque sans lettre »)', async () => {
     const m = await montage(kind);
     const doc = await documentOnA(m, 'Note montée pendant la pose');
