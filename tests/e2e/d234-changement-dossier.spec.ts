@@ -142,7 +142,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
     await expect(refused).toContainText('1 élément n’a pas été lu ni copié :');
     await expect(refused.locator('li')).toHaveCount(1);
     // « côté : texte du serveur » : le libellé n'est écrit qu'une fois, dans le texte (décision d'ORCH, D-235).
-    await expect(refused.locator('li')).toHaveText(/^Dans l’ancien dossier : Dossier du document « [^»]+ » est un lien : Project OS ne le suit pas et ne l’a pas copié\. Remettez à sa place le dossier ou le fichier d’origine, puis recommencez\.$/);
+    await expect(refused.locator('li')).toHaveText(/^Dans l’ancien dossier : Dossier du document « [^»]+ » est un lien : Project OS ne le suit pas et ne l’a pas copié\. Remettez à sa place le dossier ou le fichier d’origine, puis recommencez\. La copie de travail de ce document peut avoir été modifiée ; si vous changez quand même, elle reste dans l’ancien dossier\.$/);
     expect((await refused.locator('li').innerText()).match(/Dossier du document/g)).toHaveLength(1);
     await expect(screen.getByRole('status')).toContainText('1 fichier a déjà été copié dans le nouveau dossier.');
     await expect(screen.getByRole('status')).toContainText('Le dossier des documents n’a pas été changé : les documents restent lus depuis l’ancien dossier, qui n’a pas été vidé.');
