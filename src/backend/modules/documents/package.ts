@@ -516,16 +516,17 @@ export function anonymizedCopy(
 const occupied = (out: string): PosError => new PosError('CONFLICT', 'Un fichier ou un lien existe déjà à l’emplacement de la copie : rien n’a été remplacé ni suivi.', { target: out });
 
 /**
- * Refus **après** l'ouverture (recoupement ou contrôle de place) : l'emplacement n'est pas celui qu'on a ouvert. Le texte ne
- * dit pas « ni suivi » : un fichier vide a pu être créé à la cible d'un lien (limite de `createExclusive`).
+ * Refus **après** l'ouverture (recoupement ou contrôle de place) : l'emplacement n'est pas celui qu'on a ouvert. Le texte est
+ * neutre (relance 4) : le lien ou la jonction peut être là avant l'appel, sans rien qui ait « changé » ; il ne dit pas « ni
+ * suivi » : un fichier vide a pu être créé à la cible d'un lien (limite de `createExclusive`). Le chemin est dans `details`.
  */
 const displaced = (out: string): PosError =>
-  new PosError('CONFLICT', 'L’emplacement de la copie a changé pendant sa création (lien ou autre fichier) : la copie n’a pas été faite. Un fichier vide a pu rester à la cible d’un lien ; vérifiez le dossier.', { target: out, emptyFileMayRemain: true });
+  new PosError('CONFLICT', 'L’emplacement de la copie n’est pas celui attendu (lien, jonction ou autre volume) : la copie n’a pas été faite. Un fichier vide a pu être créé à la cible.', { target: out, emptyFileMayRemain: true });
 
 /**
  * Relevés du contrôle de place de `out` (D231-PAQUET-WX relance 3, sur le modèle de `COPY_PLACE` de `documents/service.ts`) :
  * chemin réel de Node et plate-forme du processus pour le produit ; un essai les remplace pour jouer une jonction vers un
- * chemin de volume (Windows) ou la casse d'un autre système (paramètres, jamais une variable d'environnement).
+ * chemin de volume (Windows), la casse d'un autre système ou la plate-forme (qui décide du contrôle d'appareil, relance 4) ; paramètres, jamais une variable d'environnement.
  */
 export const ANON_PLACE: { realpath(path: string): string; platform?: NodeJS.Platform } = { realpath: (path) => realpathSync.native(path) };
 
@@ -533,17 +534,24 @@ export const ANON_PLACE: { realpath(path: string): string; platform?: NodeJS.Pla
  * `out`, ouvert sous le descripteur `fd` de l'appareil `dev`, est-il à sa place ? Sous Windows, une jonction vers un chemin
  * de volume (`\\?\Volume{…}\…`) n'est pas vue comme un lien par `lstat` de Node (repli sur `stat`, qui la suit) : relevé et
  * recoupement la passent. Deux contrôles, sans lien à reconnaître :
- * - appareil : celui du descripteur est celui du dossier de `out` (un autre volume est refusé) ; dossier illisible : pas de
- *   refus (`stat`, qui suit un dossier lui-même lié : jamais un faux refus) ;
- * - chemin réel : celui de `out` est celui du dossier de `out` suivi du nom (`samePlace`, casse près sous Windows, forme
+ * - appareil, **sous Windows seulement** (`ANON_PLACE.platform`, sinon la plate-forme du processus) : celui du descripteur est
+ *   celui du dossier de `out` (un autre volume est refusé) ; dossier illisible : pas de refus (`stat`, qui suit un dossier
+ *   lui-même lié : jamais un faux refus). Règle et raison : sous overlayfs (Linux), un fichier rend l'appareil de sa couche
+ *   et un dossier celui de l'overlay (couches sur deux systèmes de fichiers, xino désactivé, réglage par défaut du noyau) :
+ *   la comparaison y refuserait à tort toute copie saine (régression de la relance 3, relevée à la relance 4). Sous Linux et
+ *   macOS, `O_EXCL` refuse déjà tout lien au dernier élément : le contrôle n'y apporterait rien. Hypothèse non éprouvée
+ *   sous Windows : le numéro de série du volume (`st_dev`) est le même pour un fichier et son dossier ;
+ * - chemin réel (toutes plates-formes) : celui de `out` est celui du dossier de `out` suivi du nom (`samePlace`, casse près sous Windows, forme
  *   Unicode près sous macOS) ; chemin réel qui ne se relève pas : pas de refus (jamais un faux refus).
  */
 function atItsPlace(out: string, dev: bigint): boolean {
   const folder = dirname(out);
-  try {
-    if (statSync(folder, { bigint: true }).dev !== dev) return false;
-  } catch {
-    /* appareil du dossier illisible : le chemin réel décide */
+  if ((ANON_PLACE.platform ?? process.platform) === 'win32') {
+    try {
+      if (statSync(folder, { bigint: true }).dev !== dev) return false;
+    } catch {
+      /* appareil du dossier illisible : le chemin réel décide */
+    }
   }
   let expected: string;
   let actual: string;
@@ -567,7 +575,7 @@ function atItsPlace(out: string, dev: bigint): boolean {
  *   pas un lien, de même appareil et même numéro que `fstat` du descripteur ; les identités sont lues en `bigint`
  *   (valeur exacte : le numéro de fichier NTFS tient sur 64 bits, au-delà de 2^53) ; sinon le descripteur est fermé et le
  *   refus rendu. Puis le **contrôle de place** (`atItsPlace`) : une jonction vers un chemin de volume, que `lstat` de Node
- *   suit, passe le relevé et le recoupement (même fichier vu des deux côtés) ; l'appareil et le chemin réel la trahissent.
+ *   suit, passe le relevé et le recoupement (même fichier vu des deux côtés) ; le chemin réel la trahit partout, l'appareil sous Windows seulement (voir `atItsPlace`).
  *   Écart : descripteur fermé, refus (`displaced`).
  *   Limite : un lien posé entre le relevé et l'ouverture, ou une jonction de ce genre, peut, sous Windows, faire créer un
  *   fichier **vide** à sa cible (Node n'a pas d'ouverture sans suivi sous Windows) ; aucun octet de la copie n'y est écrit,
