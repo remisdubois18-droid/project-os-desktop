@@ -52,7 +52,7 @@
  * `collab-doc-sondes.test.ts` (deux postes et un point réel).
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, symlinkSync, truncateSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import type { Server } from 'node:http';
 import { createRequire } from 'node:module';
@@ -362,11 +362,22 @@ function freezeChangeTime(): void {
  * tout relevé sans `bigint` perd ses bits bas (même valeur pour tous les fichiers), comme un double.
  */
 function wideInodes(): void {
+  // D-232 (revue de la relance 4, ORCH) : chaque numéro réel distinct reçoit un petit rang (0, 1, 2…) ; 2^62 + rang tombe
+  // toujours dans le même double (écart de 1024 entre deux doubles voisins à cette hauteur), quels que soient les numéros réels.
+  const ranks = new Map<bigint, bigint>();
+  const wide = (ino: bigint): bigint => {
+    let r = ranks.get(ino);
+    if (r === undefined) {
+      r = BigInt(ranks.size);
+      ranks.set(ino, r);
+    }
+    return (1n << 62n) + r;
+  };
   for (const name of ['lstatSync', 'fstatSync'] as const) {
     const original = realFs[name]!;
     realFs[name] = (...args: unknown[]) => {
       const st = original.apply(realFs, args) as Record<string, unknown> | undefined;
-      if (st && typeof st === 'object' && 'ino' in st) st.ino = (args[1] as { bigint?: boolean } | undefined)?.bigint ? (st.ino as bigint) + (1n << 62n) : Number(1n << 62n);
+      if (st && typeof st === 'object' && 'ino' in st) st.ino = (args[1] as { bigint?: boolean } | undefined)?.bigint ? wide(st.ino as bigint) : Number(1n << 62n);
       return st;
     };
     unspy.push(() => {
@@ -1433,6 +1444,61 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       renameSync(other, file);
       expect(lstatSync(file).ino).not.toBe(inoBefore);
       const out = await sync(m.b);
+      expect(out[0]!.message).toMatch(/d’un autre contenu/);
+    });
+
+    // D-232 (ORCH) : même échange, numéros de nœud au-delà de 2^53 (égaux en double, distincts en bigint) : le tampon de la
+    // vérification mémorisée doit garder l'identité en bigint (sinon la version échangée, en lecture seule, passe sans être rouverte).
+    it('(D-232) version vérifiée échangée, date de changement d’état figée, numéros de nœud au-delà de 2^53 : signalé (tampon en bigint)', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      freezeChangeTime();
+      wideInodes();
+      await sync(m.a);
+      await sync(m.b);
+      utimesSync(file, STAMP, STAMP);
+      await sync(m.b);
+      await sync(m.b);
+      const other = join(m.outside, 'autre.txt');
+      writeFileSync(other, Buffer.alloc(BYTES.length, 0x5a));
+      chmodSync(other, 0o444);
+      utimesSync(other, STAMP, STAMP);
+      renameSync(other, file);
+      const out = await sync(m.b);
+      expect(out[0]!.message).toMatch(/d’un autre contenu/);
+    });
+
+    // D-232 (ORCH) : lecture d'une version déjà présente bornée à la taille relevée (un fichier agrandi pendant le cycle, même
+    // creux, n'est jamais lu au-delà) ; agrandi : jamais « même contenu ».
+    it('(D-232) version déjà présente agrandie à l’ouverture : lecture bornée à la taille relevée, jamais « même contenu »', async () => {
+      const m = await montage();
+      const { file } = await rootOfB(m, kind);
+      await sync(m.a);
+      await sync(m.b);
+      chmodSync(file, 0o644);
+      const size = statSync(file).size;
+      const ends: unknown[] = [];
+      let grown = false;
+      spyFs(['createReadStream'], (_n, args) => {
+        const opts = args[1] as { fd?: number; end?: number } | undefined;
+        if (opts?.fd === undefined) return;
+        // Seulement la lecture du fichier de la version (d'autres fichiers gérés sont lus de la même façon).
+        try {
+          if (fstatSync(opts.fd).ino !== lstatSync(file).ino) return;
+        } catch {
+          return;
+        }
+        ends.push(opts.end);
+        if (!grown) {
+          grown = true;
+          truncateSync(file, size + 64 * 1024 * 1024);
+        }
+      });
+      const out = await sync(m.b);
+      stopSpies();
+      expect(grown).toBe(true);
+      expect(ends).toContain(size - 1);
+      expect(ends.every((e) => typeof e === 'number' && e <= size - 1)).toBe(true);
       expect(out[0]!.message).toMatch(/d’un autre contenu/);
     });
 
