@@ -18,7 +18,7 @@
  * Aucune variable d'environnement n'est lue côté produit.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -29,6 +29,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { avecDisqueVirtuel } from '../helpers/d233-disque-virtuel';
 
 const ON_WINDOWS = process.platform === 'win32';
 const sh = (command: string, args: string[]) => spawnSync(command, args, { encoding: 'utf8' });
@@ -106,28 +107,11 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : disque monté sans lettre (non ép
   });
 
   it('disque virtuel sans lettre monté dans le dossier : unletteredMount, autorisation, accès, retrait, refus ; puis disque avec lettre encore monté : elsewhere', async (ctx) => {
-    if (sh('fltmc', []).status !== 0) ctx.skip('droits d’administrateur absents (fltmc) : disque virtuel impossible');
-    if (sh('where', ['diskpart']).status !== 0) ctx.skip('diskpart absent');
-    const work = mkdtempSync(join(tmpdir(), 'pos-d233-vhd-'));
-    const vhd = join(work, 'disque.vhd');
-    const script = (name: string, lines: string[]) => {
-      const file = join(work, `${name}.txt`);
-      writeFileSync(file, `${lines.join('\r\n')}\r\n`);
-      return sh('diskpart', ['/s', file]);
-    };
     const a = await newDocument('Compte rendu disque virtuel');
     mkdirSync(a.dir);
-    let attached = false;
-    let mounted = false;
-    try {
-      const created = script('creer', [`create vdisk file="${vhd}" maximum=64 type=expandable`, `select vdisk file="${vhd}"`, 'attach vdisk', 'create partition primary', 'automount disable', 'format fs=ntfs quick label=D233SANSLETTRE']);
-      attached = /attach/i.test(created.stdout ?? '') || created.status === 0;
-      if (created.status !== 0) ctx.skip(`création du disque virtuel impossible (diskpart : ${(created.stdout ?? '').trim().slice(-160)})`);
-      const volume = sh('powershell', ['-NoProfile', '-Command', "(Get-Volume -FileSystemLabel D233SANSLETTRE | Select-Object -First 1).UniqueId"]).stdout?.trim() ?? '';
-      if (!/^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$/.test(volume)) ctx.skip(`identifiant du volume introuvable (PowerShell : « ${volume.slice(0, 80)} »)`);
-      const mount = sh('mountvol', [a.dir, volume]);
-      if (mount.status !== 0) ctx.skip(`point de montage impossible (mountvol : ${`${mount.stdout}${mount.stderr}`.trim().slice(0, 120)})`);
-      mounted = true;
+    // Disque virtuel créé, attaché sans lettre et monté dans le dossier du document, puis toujours démonté et détaché : aide commune
+    // (`tests/helpers/d233-disque-virtuel.ts`, session 1c), qui saute l'essai avec sa raison si le poste ne le permet pas.
+    await avecDisqueVirtuel(ctx, a.dir, async (disque) => {
       const path = `files/documents/${a.id}`;
       // L'hypothèse de libuv : un point de montage vers un volume sans lettre est refusé comme « disque monté sans lettre ».
       const refused = await rejection(generate(a.id));
@@ -139,17 +123,11 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : disque monté sans lettre (non ép
       await app.call('workspace.forgetMount', { place: 'documents', path });
       expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT', details: { mount: { place: 'documents', path } } });
       // Le même disque reçoit une lettre et reste monté au même point : verdict elsewhere, jamais levable (point 3 des points ouverts).
-      const free = 'RSTUVWXYZ'.split('').find((l) => sh('cmd', ['/d', '/c', `if exist ${l}:\\ (exit 1)`]).status === 0);
-      if (!free) ctx.skip('aucune lettre libre pour le disque virtuel');
-      script('lettre', [`select vdisk file="${vhd}"`, 'select partition 1', `assign letter=${free}`]);
+      await disque.donnerLettre();
       const lettered = await rejection(generate(a.id));
       expect(lettered).toMatchObject({ code: 'CONFLICT' });
       expect(lettered.message).not.toContain('est un disque monté sans lettre de lecteur');
       expect(await rejection(app.call('workspace.allowMount', { place: 'documents', path, acknowledged: true }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('rien à autoriser') });
-    } finally {
-      if (mounted) sh('mountvol', [a.dir, '/D']);
-      if (attached) script('detacher', [`select vdisk file="${vhd}"`, 'detach vdisk']);
-      removeTreeSync(work);
-    }
+    });
   }, 120_000);
 });

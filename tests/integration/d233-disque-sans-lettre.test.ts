@@ -6,6 +6,11 @@
  * l'autoriser sur ce poste (lecture d'ORCH, à confirmer par le propriétaire). Les relevés sont injectés (`COPY_PLACE`, `RESERVED_IO` :
  * paramètres d'essai, jamais une variable d'environnement) : le volume et le chemin réel d'un dossier ordinaire sont joués.
  * Non éprouvé sous Windows (voir `d233-disque-sans-lettre-windows.test.ts`).
+ *
+ * Session 1c, partie serveur (avenant D-234 ; décision du propriétaire du 2026-11-16, point 17 (a) : « tout compte du poste ») :
+ * lecture d'ORCH, à confirmer : tout compte actif choisi sur ce poste voit la liste, autorise et retire (marque `anyAccount`, jamais
+ * `always`) ; le titre d'un document ou le nom d'un modèle n'est rendu qu'au compte que la règle des fichiers sources du module des
+ * droits laisse lire ce dossier ; les messages de refus ne disent plus « qui peut autoriser ».
  */
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,6 +30,7 @@ import type { Binding, DocumentDetail } from '../../src/core/contracts/api/docum
 import { PosError } from '../../src/core/contracts/errors';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { motsInterdits } from '../e2e/helpers/w4-3-mots';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const REAL_PLACE = { realpath: COPY_PLACE.realpath };
@@ -57,12 +63,15 @@ let reserved: string;
 
 const ADVICE =
   'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier)';
-const WHO = 'Un compte qui peut modifier l’espace peut autoriser ce dossier sur ce poste.';
+/** Phrase de la décision 14-b, retirée des messages par la session 1c (D-234 : tout compte du poste peut autoriser). */
+const WHO_BEFORE_D234 = 'peut modifier l’espace';
 /** Texte du partage (fiche, section 6), pour tous les comptes. */
 const sharedRefusal = () =>
-  `Le dossier partagé « ${shared} » est injoignable : « ${PROJECT_FILES_DIR} » est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) ; Project OS ne peut pas vérifier où il mène et ne le lit pas. ${ADVICE}. ${WHO}`;
+  `Le dossier partagé « ${shared} » est injoignable : « ${PROJECT_FILES_DIR} » est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) ; Project OS ne peut pas vérifier où il mène et ne le lit pas. ${ADVICE}.`;
 /** Texte des documents (fiche, section 6), geste d'écriture. */
-const documentRefusal = `Le dossier de ce document est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. ${ADVICE}, puis réessayez. ${WHO}`;
+const documentRefusal = `Le dossier de ce document est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. ${ADVICE}, puis réessayez.`;
+/** Texte des modèles (fiche, section 6), geste d'écriture : sans nom ni identifiant. */
+const templateRefusal = `Un dossier des modèles est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. ${ADVICE}, puis réessayez.`;
 const documentLinkRefusal = 'Le dossier de ce document a été remplacé par un lien : Project OS ne le suit pas et n’y a rien écrit. Remettez le dossier du document à sa place, puis réessayez.';
 
 async function rejection(p: Promise<unknown>): Promise<PosError> {
@@ -82,9 +91,9 @@ function thrown(fn: () => unknown): unknown {
   return null;
 }
 const under = (target: string) => (p: string) => p === target || p.startsWith(`${target}${sep}`);
-/** Joue un disque monté sans lettre à `target` (et dessous) pour les dossiers des documents : autre volume, chemin réel illisible. */
-function documentsMountAt(target: string): void {
-  const inside = under(target);
+/** Joue un disque monté sans lettre à chaque `targets` (et dessous) pour les dossiers des documents : autre volume, chemin réel illisible. */
+function documentsMountAt(...targets: string[]): void {
+  const inside = (p: string) => targets.some((target) => under(target)(p));
   COPY_PLACE.realpath = (p) => {
     if (inside(p)) throw new Error('EINVAL : chemin réel illisible');
     return REAL_PLACE.realpath(p);
@@ -107,7 +116,10 @@ function reservedMountAt(target: string): void {
 }
 const settings = () => new AppSettingsStore(env.settingsDir).get();
 const mountsOf = () => app.call('workspace.mounts');
-const traces = () => app.requireSession().db.all<{ action: string; data: string; entity_kind: string }>("SELECT action, data, entity_kind FROM events WHERE action LIKE 'workspace.mount_%' ORDER BY seq");
+const traces = () =>
+  app.requireSession().db.all<{ action: string; data: string; entity_kind: string; actor_id: string; actor_name: string }>(
+    "SELECT action, data, entity_kind, actor_id, actor_name FROM events WHERE action LIKE 'workspace.mount_%' ORDER BY seq",
+  );
 const settingsFile = () => join(env.settingsDir, 'settings.json');
 function service(): DocumentService {
   return (app as unknown as { session: WorkspaceSession }).session.service('documents', (s) => new DocumentService(s));
@@ -512,42 +524,268 @@ describe('contrat : workspace.mounts, allowMount, forgetMount', () => {
     expect(app.settings.get().lastWorkspace).toEqual(before.lastWorkspace);
   });
 
-  it('la lecture seule : un compte sans le droit d’écrire dans l’espace reçoit FORBIDDEN, rien n’est écrit, et canAllow est faux ; le propriétaire, lui, peut', async () => {
-    // Le partage de projets par fichier est pour les espaces individuels : en équipe, le refus se joue sur les documents.
-    const a = await pendingDocument('Compte rendu A');
-    documentsMountAt(a.dir);
-    const path = `files/documents/${a.id}`;
-    const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const lecteur = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', {
-      name: 'Lecture seule',
-      permissions: [
-        { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'group', group: 'documents', nature: 'read' }, scope: { kind: 'workspace' } },
-      ],
-    });
-    await app.call('access.assign', { accountId: lecteur.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: lecteur.id });
-    const seen = await app.call('workspace.mounts');
-    expect(seen.canAllow).toBe(false);
-    const e = await rejection(app.call('workspace.allowMount', { place: 'documents', path, acknowledged: true }));
-    expect(e).toMatchObject({ code: 'FORBIDDEN' });
-    expect(e.message).not.toContain(WHO); // le texte du contrôle d'accès, inchangé
-    expect(settings().mountPermits).toEqual({});
-    expect(traces()).toEqual([]);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    // Le message de refus de place dit qui peut autoriser (pour tous les comptes).
-    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT', message: documentRefusal });
-    expect(documentRefusal).toContain(WHO);
-    expect((await app.call('workspace.mounts')).canAllow).toBe(true);
-    expect((await app.call('workspace.allowMount', { place: 'documents', path, acknowledged: true })).allowed).toHaveLength(1);
-  });
-
   it('les trois méthodes sont propres au poste : jamais captées', async () => {
     const { STATION_METHOD_PATTERNS } = await import('../../src/core/contracts/capture');
     for (const method of ['workspace.mounts', 'workspace.allowMount', 'workspace.forgetMount']) {
       expect(STATION_METHOD_PATTERNS.some((p) => p === method || (p.endsWith('.*') && method.startsWith(p.slice(0, -1)))), method).toBe(true);
     }
     expect(readFileSync(join(__dirname, '..', '..', 'src/core/contracts/capture.ts'), 'utf8')).toContain("'workspace.*'");
+  });
+});
+
+/**
+ * Session 1c (avenant D-234). Décision du propriétaire du 2026-11-16, point 17 (a) : « tout compte du poste » peut lever le refus.
+ * Lecture d'ORCH, à confirmer : tout compte actif choisi sur ce poste (marque `anyAccount` sur les trois méthodes, jamais `always`),
+ * même en lecture seule, limité à un projet ou sans attribution ; un poste sans compte choisi ou un compte désactivé ne le peut pas.
+ * Le titre d'un document ou le nom d'un modèle n'est rendu qu'au compte que la règle des fichiers sources du module des droits
+ * laisse lire ce dossier (choix A2) ; le chemin (`path`) reste rendu (il sert au geste, jamais à l'affichage).
+ * Le partage de projets par fichier est pour les espaces individuels : en équipe, tout se joue sur les documents et les modèles.
+ */
+describe('D-234, « tout compte du poste » : en équipe, tout compte actif choisi voit la liste, autorise et retire', () => {
+  type Scope = { kind: 'workspace' } | { kind: 'project'; projectId: string };
+  const WS: Scope = { kind: 'workspace' };
+  const read = (group: string) => ({ grant: { kind: 'group' as const, group, nature: 'read' as const }, scope: { kind: 'workspace' as const } });
+  const LABEL_DOCUMENTS = 'Un dossier des documents';
+  const LABEL_TEMPLATES = 'Un dossier des modèles';
+  const TEMPLATE_LABEL = 'Dossier du modèle « Note de lancement »';
+  const ACCESS_NO_ACCOUNT = /^Opération refusée : aucun compte n’est choisi sur ce poste pour cet espace d’équipe\./;
+
+  let owner: { id: string; name: string };
+  let templatePath: string;
+  const select = (accountId: string) => app.call('access.selectAccount', { accountId });
+  const pathOf = (documentId: string) => `files/documents/${documentId}`;
+  const workspaceId = () => app.requireSession().info.id;
+  const permits = () => settings().mountPermits[workspaceId()] ?? [];
+  const labelsOf = (list: readonly { path: string; label: string }[]) => Object.fromEntries(list.map((m) => [m.path, m.label]));
+  /** Un compte de plus, avec un rôle fait de `permissions` attribué sur `scope` (sans permission : aucune attribution). Le compte choisi ne change pas. */
+  async function account(name: string, permissions: ReturnType<typeof read>[], scope: Scope = WS): Promise<{ id: string; name: string }> {
+    const acc = await app.call('access.createAccount', { name });
+    if (permissions.length > 0) {
+      const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
+      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
+    }
+    return acc;
+  }
+  /** Geste local sur le modèle (import d'une version) : refusé quand son dossier paraît monté sans lettre, et noté. */
+  async function refusedTemplate(): Promise<PosError> {
+    return rejection(app.call('documents.importTemplateVersion', { templateId, sourcePath: writeDocx(join(env.root, 'Nouvelle version.docx')) }));
+  }
+
+  beforeEach(async () => {
+    templatePath = `files/documents/modeles/${templateId}`;
+    owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+  });
+
+  it('compte en lecture seule : il voit le dossier refusé d’un document avec son titre et celui d’un modèle avec son nom, autorise, et la trace le nomme ; l’autorisation vaut pour tout le poste', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir, join(shared, 'modeles', templateId));
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT', message: documentRefusal });
+    expect(await refusedTemplate()).toMatchObject({ code: 'CONFLICT', details: { mount: { place: 'documents', path: templatePath } } });
+    const lou = await account('Lou', [read('projects'), read('documents')]);
+    await select(lou.id);
+    // Voir : le rôle lit les documents de tout l'espace, la règle des fichiers sources lui laisse lire ces deux dossiers.
+    const seen = await app.call('workspace.mounts');
+    expect(labelsOf(seen.refused)).toEqual({ [pathOf(a.id)]: 'Dossier du document « Compte rendu A »', [templatePath]: TEMPLATE_LABEL });
+    expect(seen.allowed).toEqual([]);
+    // Autoriser : réussi, écrit dans les réglages du poste, tracé au nom de ce compte, avec le libellé gardé.
+    const m = await app.call('workspace.allowMount', { place: 'documents', path: pathOf(a.id), acknowledged: true });
+    expect(labelsOf(m.allowed)).toEqual({ [pathOf(a.id)]: 'Dossier du document « Compte rendu A »' });
+    expect(labelsOf(m.refused)).toEqual({ [templatePath]: TEMPLATE_LABEL });
+    expect(permits()).toMatchObject([{ place: 'documents', path: pathOf(a.id), label: 'Dossier du document « Compte rendu A »' }]);
+    const t = traces();
+    expect(t).toHaveLength(1);
+    expect(t[0]).toMatchObject({ action: 'workspace.mount_allowed', actor_id: lou.id, actor_name: 'Lou' });
+    expect((JSON.parse(t[0]!.data) as { summary: string }).summary).toBe('Disque monté sans lettre autorisé sur ce poste : Dossier du document « Compte rendu A »');
+    // L'autorisation est un réglage du poste : le compte propriétaire génère le document sans nouvelle autorisation.
+    await select(owner.id);
+    expect((await generate(a.id)).document.item.id).toBe(a.id);
+    expect(permits()).toHaveLength(1);
+    expect(traces()).toHaveLength(1);
+  });
+
+  it('compte en lecture seule qui retire une autorisation posée par un autre compte : réussi, tracé à son nom, le refus revient au geste suivant', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir);
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT' });
+    await app.call('workspace.allowMount', { place: 'documents', path: pathOf(a.id), acknowledged: true });
+    expect(permits()).toHaveLength(1);
+    const lou = await account('Lou', [read('projects'), read('documents')]);
+    await select(lou.id);
+    const after = await app.call('workspace.forgetMount', { place: 'documents', path: pathOf(a.id) });
+    expect(after.allowed).toEqual([]);
+    expect(permits()).toEqual([]);
+    expect(traces().map((x) => [x.action, x.actor_name])).toEqual([
+      ['workspace.mount_allowed', 'Camille'],
+      ['workspace.mount_forgotten', 'Lou'],
+    ]);
+    expect(traces()[1]!.actor_id).toBe(lou.id);
+    // Le refus revient au geste suivant, pour tout le poste.
+    await select(owner.id);
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT', message: documentRefusal });
+  });
+
+  it('compte limité au projet Q : titre du document de Q seulement ; le document de P et le modèle gardent un libellé sans titre, dans les deux listes et dans le résultat des trois méthodes', async () => {
+    const q = await app.call('projects.create', { name: 'Projet Q', code: 'PRQ', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Autre projet' } });
+    const docP = await pendingDocument('Bilan secret de P');
+    const itemQ = await app.call('items.create', { projectId: q.id, typeKey: 'note', title: 'Synthèse de Q' });
+    const dirQ = join(shared, itemQ.id);
+    mkdirSync(dirQ, { recursive: true });
+    documentsMountAt(docP.dir, dirQ, join(shared, 'modeles', templateId));
+    expect(await rejection(generate(docP.id))).toMatchObject({ code: 'CONFLICT' });
+    expect(await rejection(app.call('documents.generate', { projectId: q.id, templateId, documentId: itemQ.id }))).toMatchObject({ code: 'CONFLICT' });
+    expect(await refusedTemplate()).toMatchObject({ code: 'CONFLICT' });
+    const quentin = await account('Quentin', [read('documents')], { kind: 'project', projectId: q.id });
+    await select(quentin.id);
+    const secret = (value: unknown) => {
+      const json = JSON.stringify(value);
+      expect(json).not.toContain('Bilan secret de P');
+      expect(json).not.toContain('Note de lancement');
+    };
+    // Voir.
+    const seen = await app.call('workspace.mounts');
+    expect(labelsOf(seen.refused)).toEqual({ [pathOf(docP.id)]: LABEL_DOCUMENTS, [pathOf(itemQ.id)]: 'Dossier du document « Synthèse de Q »', [templatePath]: LABEL_TEMPLATES });
+    secret(seen);
+    // Autoriser le dossier du document de P : réussi (tout compte du poste), résultat filtré de même.
+    const allowedP = await app.call('workspace.allowMount', { place: 'documents', path: pathOf(docP.id), acknowledged: true });
+    expect(labelsOf(allowedP.allowed)).toEqual({ [pathOf(docP.id)]: LABEL_DOCUMENTS });
+    expect(labelsOf(allowedP.refused)).toEqual({ [pathOf(itemQ.id)]: 'Dossier du document « Synthèse de Q »', [templatePath]: LABEL_TEMPLATES });
+    secret(allowedP);
+    const allowedQ = await app.call('workspace.allowMount', { place: 'documents', path: pathOf(itemQ.id), acknowledged: true });
+    expect(labelsOf(allowedQ.allowed)).toEqual({ [pathOf(docP.id)]: LABEL_DOCUMENTS, [pathOf(itemQ.id)]: 'Dossier du document « Synthèse de Q »' });
+    secret(allowedQ);
+    // Retirer celle de Q, P restant autorisé : « Autorisés » rend encore le libellé sans titre pour P.
+    const forgotten = await app.call('workspace.forgetMount', { place: 'documents', path: pathOf(itemQ.id) });
+    expect(labelsOf(forgotten.allowed)).toEqual({ [pathOf(docP.id)]: LABEL_DOCUMENTS });
+    expect(labelsOf(forgotten.refused)).toEqual({ [templatePath]: LABEL_TEMPLATES });
+    secret(forgotten);
+    // La trace nomme ce compte ; elle garde le libellé (sans projet : rendue à un administrateur seul).
+    expect(traces().map((x) => [x.action, x.actor_name])).toEqual([
+      ['workspace.mount_allowed', 'Quentin'],
+      ['workspace.mount_allowed', 'Quentin'],
+      ['workspace.mount_forgotten', 'Quentin'],
+    ]);
+    expect(await rejection(app.call('history.list', { limit: 50 }))).toMatchObject({ code: 'FORBIDDEN' });
+    // Le compte propriétaire, lui, voit le titre de P dans « Autorisés » et le nom du modèle dans « Refusés ».
+    await select(owner.id);
+    const full = await app.call('workspace.mounts');
+    expect(labelsOf(full.allowed)).toEqual({ [pathOf(docP.id)]: 'Dossier du document « Bilan secret de P »' });
+    expect(labelsOf(full.refused)).toEqual({ [templatePath]: TEMPLATE_LABEL });
+  });
+
+  it('compte qui n’a que la lecture des modèles : « Un dossier des modèles » (la règle des fichiers ne lit pas « Lire un modèle de document »)', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir, join(shared, 'modeles', templateId));
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT' });
+    expect(await refusedTemplate()).toMatchObject({ code: 'CONFLICT' });
+    const maud = await account('Maud', [read('templates')]);
+    await select(maud.id);
+    expect((await app.call('documents.getTemplate', { templateId })).name).toBe('Note de lancement'); // elle lit bien le modèle lui-même
+    const seen = await app.call('workspace.mounts');
+    expect(labelsOf(seen.refused)).toEqual({ [pathOf(a.id)]: LABEL_DOCUMENTS, [templatePath]: LABEL_TEMPLATES });
+  });
+
+  it('compte sans aucune attribution : la liste réussit avec des libellés sans titre, et il autorise', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir, join(shared, 'modeles', templateId));
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT' });
+    expect(await refusedTemplate()).toMatchObject({ code: 'CONFLICT' });
+    const eve = await account('Ève', []);
+    await select(eve.id);
+    const seen = await app.call('workspace.mounts');
+    expect(labelsOf(seen.refused)).toEqual({ [pathOf(a.id)]: LABEL_DOCUMENTS, [templatePath]: LABEL_TEMPLATES });
+    expect(JSON.stringify(seen)).not.toContain('Compte rendu A');
+    expect(JSON.stringify(seen)).not.toContain('Note de lancement');
+    const m = await app.call('workspace.allowMount', { place: 'documents', path: pathOf(a.id), acknowledged: true });
+    expect(labelsOf(m.allowed)).toEqual({ [pathOf(a.id)]: LABEL_DOCUMENTS });
+    expect(JSON.stringify(m)).not.toContain('Compte rendu A');
+    expect(traces().map((x) => [x.action, x.actor_id, x.actor_name])).toEqual([['workspace.mount_allowed', eve.id, 'Ève']]);
+    // Le réglage du poste garde le libellé avec le titre (limite écrite : fichier du poste ; la trace aussi, rendue à un administrateur seul).
+    expect(permits()).toMatchObject([{ path: pathOf(a.id), label: 'Dossier du document « Compte rendu A »' }]);
+    await select(owner.id);
+    expect((await generate(a.id)).document.item.id).toBe(a.id);
+  });
+
+  it('aucun compte choisi sur ce poste : les trois méthodes rendent FORBIDDEN avec le texte du contrôle d’accès, rien n’est écrit', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir);
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT' });
+    await app.call('access.leaveAccount');
+    for (const call of [
+      () => app.call('workspace.mounts'),
+      () => app.call('workspace.allowMount', { place: 'documents', path: pathOf(a.id), acknowledged: true }),
+      () => app.call('workspace.forgetMount', { place: 'documents', path: pathOf(a.id) }),
+    ]) {
+      const e = await rejection(call());
+      expect(e).toMatchObject({ code: 'FORBIDDEN' });
+      expect(e.message).toMatch(ACCESS_NO_ACCOUNT);
+    }
+    expect(settings().mountPermits).toEqual({});
+    expect(traces()).toEqual([]);
+  });
+
+  it('compte désactivé resté choisi sur ce poste : les trois méthodes rendent FORBIDDEN (« est désactivé »), rien n’est écrit', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir);
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT' });
+    // Un second administrateur se désactive lui-même (le premier reste actif) : son compte reste le compte choisi du poste.
+    const adminRole = (await app.call('access.roles'))[0]!;
+    const dan = await app.call('access.createAccount', { name: 'Dan' });
+    await app.call('access.assign', { accountId: dan.id, roleId: adminRole.id, scope: WS });
+    await select(dan.id);
+    expect((await app.call('workspace.mounts')).refused).toHaveLength(1); // actif : il voit la liste
+    const rev = (await app.call('access.accounts')).find((x) => x.id === dan.id)!.rev;
+    await app.call('access.updateAccount', { id: dan.id, rev, active: false });
+    // Le choix du poste reste sur ce compte, désormais inactif (l'état affiché ne montre plus de compte courant).
+    const db = app.requireSession().db;
+    expect(db.all<{ account_id: string }>('SELECT account_id FROM access_local_choices').map((c) => c.account_id)).toEqual([dan.id]);
+    expect(db.get<{ active: number }>('SELECT active FROM access_accounts WHERE id = ?', dan.id)).toEqual({ active: 0 });
+    expect((await app.call('access.status')).currentAccount).toBeNull();
+    for (const call of [
+      () => app.call('workspace.mounts'),
+      () => app.call('workspace.allowMount', { place: 'documents', path: pathOf(a.id), acknowledged: true }),
+      () => app.call('workspace.forgetMount', { place: 'documents', path: pathOf(a.id) }),
+    ]) {
+      const e = await rejection(call());
+      expect(e).toMatchObject({ code: 'FORBIDDEN' });
+      expect(e.message).toBe('Opération refusée : le compte « Dan » est désactivé.');
+    }
+    expect(settings().mountPermits).toEqual({});
+    expect(traces()).toEqual([]);
+  });
+});
+
+describe('D-234 : les messages de refus ne disent plus « qui peut autoriser » (tout compte du poste le peut)', () => {
+  it('textes exacts du partage, d’un document et d’un modèle, sans la phrase de la décision 14-b ni identifiant', async () => {
+    reservedMountAt(reserved);
+    const partage = (await app.call('projectfile.list', {})).folder as { state: string; message: string };
+    expect(partage).toMatchObject({ state: 'unreachable', message: sharedRefusal() });
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir, join(shared, 'modeles', templateId));
+    const document = await rejection(generate(a.id));
+    expect(document).toMatchObject({ code: 'CONFLICT', message: documentRefusal });
+    const modele = await rejection(app.call('documents.importTemplateVersion', { templateId, sourcePath: writeDocx(join(env.root, 'Nouvelle version.docx')) }));
+    expect(modele).toMatchObject({ code: 'CONFLICT', message: templateRefusal, details: { mount: { place: 'documents', path: `files/documents/modeles/${templateId}` } } });
+    for (const text of [partage.message, document.message, modele.message]) {
+      expect(text).not.toContain(WHO_BEFORE_D234);
+      expect(text).not.toContain('Un compte qui');
+      expect(text).toContain(ADVICE);
+    }
+    for (const text of [document.message, modele.message]) expect(text).not.toMatch(UUID);
+    // Français simple, aucun mot proscrit (le chemin du dossier partagé, choisi par la personne, est mis de côté pour ce contrôle).
+    for (const text of [document.message, modele.message, partage.message.replace(shared, 'X')]) expect(motsInterdits(text).map(([nom]) => nom)).toEqual([]);
+    expect(document.message.endsWith(`${ADVICE}, puis réessayez.`)).toBe(true);
+    expect(modele.message.endsWith(`${ADVICE}, puis réessayez.`)).toBe(true);
+    expect(partage.message.endsWith(`${ADVICE}.`)).toBe(true);
+  });
+
+  it('mode « Personne seule » (témoin) : les titres et les noms sont rendus, rien n’est filtré', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir, join(shared, 'modeles', templateId));
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT' });
+    expect(await rejection(app.call('documents.importTemplateVersion', { templateId, sourcePath: writeDocx(join(env.root, 'Nouvelle version.docx')) }))).toMatchObject({ code: 'CONFLICT' });
+    expect(Object.fromEntries((await mountsOf()).refused.map((m) => [m.path, m.label]))).toEqual({
+      [`files/documents/${a.id}`]: 'Dossier du document « Compte rendu A »',
+      [`files/documents/modeles/${templateId}`]: 'Dossier du modèle « Note de lancement »',
+    });
   });
 });
