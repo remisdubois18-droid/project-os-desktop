@@ -10,8 +10,9 @@
  * `readOnly` : version figée, mise en lecture seule, jamais écrite par-dessus une version existante.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, read, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open, rm } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { requireTrustedAncestry } from './ancestry';
@@ -112,6 +113,8 @@ export function writeFileAtomic(target: string, content: Uint8Array | string, op
 
 /** Taille des morceaux lus et écrits par `copyFileAtomic`. */
 const COPY_CHUNK = 1024 * 1024;
+/** Lecture asynchrone d'un descripteur reçu, à une position explicite (`copyFileAtomic`, option `sourceFd`). */
+const readFdAt = promisify(read);
 
 const conflict = (target: string) => new PosError('CONFLICT', 'Un fichier existe déjà à cet emplacement : rien n’a été remplacé.', { target });
 
@@ -123,14 +126,41 @@ const conflict = (target: string) => new PosError('CONFLICT', 'Un fichier existe
  * (lien physique, `CONFLICT` si la cible existe ou apparaît pendant la copie) : deux copies simultanées vers la même
  * cible ne se mélangent pas (vérification de levée des missions 2, A2c-1). `maxBytes` : copie abandonnée dès que la
  * taille lue le dépasse (`VALIDATION`, `details.maxBytes`). En cas d'échec, aucun fichier n'est créé.
+ *
+ * Options de D234-CHANGEMENT-DOSSIER (étape a ; sans elles, rien ne change) :
+ * - `sourceFd` : descripteur **déjà ouvert et contrôlé** par l'appelant ; `source` n'est alors pas ouvert (il ne sert qu'aux
+ *   messages) ; le descripteur est lu à des positions explicites **depuis 0** (une lecture déjà faite ne décale rien) et
+ *   n'est **jamais fermé** ici : ce qui est copié est le nœud vérifié, même si le chemin a été remplacé depuis ;
+ * - `beforePublish` : contrôle appelé **après** la copie dans le temporaire (synchronisé et fermé), **avant** la
+ *   publication, avec la taille, l'empreinte et le chemin du temporaire ; s'il rend faux, le temporaire est retiré et rien
+ *   n'est publié (résultat `null`) ; une exception y est une erreur comme une autre (temporaire retiré, erreur rendue).
+ * Ordre gardé dans tous les cas : `mkdirSync` du dossier de la cible → `existsSync` de la cible → ouverture de la source
+ * (sauf `sourceFd`) → temporaire exclusif (`'wx'`, droits par défaut : il devient le fichier publié) → `beforePublish` →
+ * `publishWithoutReplace`.
  */
-export async function copyFileAtomic(
+export interface CopyFileAtomicOptions {
+  failure: string;
+  maxBytes?: number;
+  readOnly?: boolean;
+  within?: string;
+  /** Descripteur déjà ouvert à lire à la place de `source` (lu depuis 0, jamais fermé par `copyFileAtomic`). */
+  sourceFd?: number;
+  /** Contrôle avant la publication ; faux : temporaire retiré, rien publié, résultat `null`. */
+  beforePublish?: (copy: { size: number; sha256: string; temp: string }) => Promise<boolean>;
+}
+
+export function copyFileAtomic(
   source: string,
   target: string,
-  opts: { failure: string; maxBytes?: number; readOnly?: boolean; within?: string },
-): Promise<{ size: number; sha256: string }> {
+  opts: CopyFileAtomicOptions & { beforePublish: NonNullable<CopyFileAtomicOptions['beforePublish']> },
+): Promise<{ size: number; sha256: string } | null>;
+export function copyFileAtomic(source: string, target: string, opts: Omit<CopyFileAtomicOptions, 'beforePublish'> & { beforePublish?: undefined }): Promise<{ size: number; sha256: string }>;
+export async function copyFileAtomic(source: string, target: string, opts: CopyFileAtomicOptions): Promise<{ size: number; sha256: string } | null> {
   if (opts.maxBytes !== undefined && !(Number.isFinite(opts.maxBytes) && opts.maxBytes >= 0)) {
     throw new PosError('INTERNAL', 'Taille maximale de copie invalide.', { maxBytes: opts.maxBytes });
+  }
+  if (opts.sourceFd !== undefined && !(Number.isInteger(opts.sourceFd) && opts.sourceFd >= 0)) {
+    throw new PosError('INTERNAL', 'Descripteur de copie invalide.', { sourceFd: opts.sourceFd });
   }
   if (opts.within !== undefined) requireConfinedPath(target, opts.within);
   mkdirSync(dirname(target), { recursive: true });
@@ -140,14 +170,17 @@ export async function copyFileAtomic(
     if (existsSync(target)) throw conflict(target);
     const hash = createHash('sha256');
     let size = 0;
-    const input = await open(source, 'r');
+    const sourceFd = opts.sourceFd;
+    // Source ouverte ici seulement sans `sourceFd` (et fermée ici) ; un descripteur reçu est lu depuis 0 et laissé ouvert.
+    const input = sourceFd === undefined ? await open(source, 'r') : null;
+    const readChunk = (buf: Buffer, position: number) => (input ? input.read(buf, 0, buf.length, null) : readFdAt(sourceFd!, buf, 0, buf.length, position));
     try {
       const output = await open(temp, 'wx');
       created = true;
       try {
         const buf = Buffer.allocUnsafe(COPY_CHUNK);
         for (;;) {
-          const { bytesRead } = await input.read(buf, 0, buf.length, null);
+          const { bytesRead } = await readChunk(buf, size);
           if (bytesRead === 0) break;
           size += bytesRead;
           if (opts.maxBytes !== undefined && size > opts.maxBytes) {
@@ -162,11 +195,17 @@ export async function copyFileAtomic(
         await output.close();
       }
     } finally {
-      await input.close();
+      await input?.close();
+    }
+    const sha256 = hash.digest('hex');
+    if (opts.beforePublish && !(await opts.beforePublish({ size, sha256, temp }))) {
+      removeQuietly(temp);
+      created = false;
+      return null;
     }
     if (opts.readOnly) chmodSync(temp, 0o444);
     publishWithoutReplace(temp, target, { within: opts.within });
-    return { size, sha256: hash.digest('hex') };
+    return { size, sha256 };
   } catch (e) {
     if (created) removeQuietly(temp);
     if (PosError.is(e)) throw e;

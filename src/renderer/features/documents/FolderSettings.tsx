@@ -5,16 +5,111 @@
  * sauvegardé par l'entreprise, droits du partage.
  */
 import { useEffect, useState } from 'react';
-import type { DocumentsFolderChange, DocumentsFolderState } from '../../../core/contracts/api/documents';
+import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderState } from '../../../core/contracts/api/documents';
 import { ApiError, call, toApiError } from '../../api/client';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
+
+/* ------------------------------------------------------------------ Éléments refusés (D234-CHANGEMENT-DOSSIER) */
+
+/** Refus bloquant d'un changement de dossier : ce que porte `details` d'un `CONFLICT` de `documents.setFolder`. */
+export interface FolderRefusals {
+  refused: DocumentsFolderRefusal[];
+  refusedCount: number;
+  copied: number;
+}
+
+export const REFUSED_KEPT = 'Le dossier des documents n’a pas été changé : les documents restent lus depuis l’ancien dossier, qui n’a pas été vidé.';
+export const REFUSED_UNDERSTAND = 'Je comprends que ces documents seront introuvables depuis ce poste jusqu’à ce que leurs fichiers soient remis en place.';
+export const REFUSED_FIND_AGAIN = 'Pour les retrouver ensuite, revenez à l’ancien dossier : leurs fichiers y sont restés.';
+export const CHANGE_ANYWAY = 'Changer quand même';
+
+/** Liste des refus portée par une erreur de `documents.setFolder`, sinon `null` (autre erreur). */
+export function refusalsOf(error: ApiError | null): FolderRefusals | null {
+  const d = error?.details as { refused?: unknown; refusedCount?: unknown; copied?: unknown } | undefined;
+  if (!d || !Array.isArray(d.refused)) return null;
+  const refused = d.refused as DocumentsFolderRefusal[];
+  return { refused, refusedCount: typeof d.refusedCount === 'number' ? d.refusedCount : refused.length, copied: typeof d.copied === 'number' ? d.copied : 0 };
+}
+
+/** Rappelle `documents.setFolder` avec le même dossier, en acceptant les éléments refusés (« Changer quand même »). */
+export function changeAnyway(folder: string): Promise<DocumentsFolderChange> {
+  return call('documents.setFolder', { folderPath: folder, acceptRefused: true });
+}
+
+const sideText = (side: DocumentsFolderRefusal['side']) => (side === 'old' ? 'dans l’ancien dossier' : 'dans le nouveau dossier');
+
+/** Liste des éléments refusés : libellé, côté, quoi faire (textes du serveur, sans identifiant ni chemin). */
+export function RefusedList({ refused, refusedCount }: { refused: DocumentsFolderRefusal[]; refusedCount: number }) {
+  const more = refusedCount - refused.length;
+  return (
+    <div className="documents-folder-refused">
+      <p>{plural(refusedCount, 'élément n’a pas été lu ni copié :', 'éléments n’ont pas été lus ni copiés :')}</p>
+      <ul>
+        {refused.map((r, i) => (
+          <li key={i}>
+            <strong>{r.label}</strong> ({sideText(r.side)}) : {r.advice}
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p className="muted">Et {plural(more, 'autre élément refusé', 'autres éléments refusés')}, non détaillés ici.</p>}
+    </div>
+  );
+}
+
+/**
+ * Refus bloquant : liste, fichiers déjà copiés, réglage gardé ; si un élément retient un document enregistré, la case et
+ * « Changer quand même » (inactif tant que la case n'est pas cochée). Sans état propre : la case est tenue par l'écran.
+ */
+export function RefusedChoice(props: { refusals: FolderRefusals; checked: boolean; busy: boolean; onCheck: (checked: boolean) => void; onAccept: () => void }) {
+  const { refusals, checked, busy } = props;
+  const holds = refusals.refused.some((r) => r.holdsRecorded);
+  return (
+    <div className="banner banner-warning" role="status">
+      <RefusedList refused={refusals.refused} refusedCount={refusals.refusedCount} />
+      <p>
+        {plural(refusals.copied, 'fichier a déjà été copié', 'fichiers ont déjà été copiés', 'Aucun fichier n’a encore été copié')} dans le nouveau dossier. {REFUSED_KEPT}
+      </p>
+      {holds && (
+        <>
+          <p>
+            <label>
+              <input type="checkbox" checked={checked} disabled={busy} onChange={(e) => props.onCheck(e.target.checked)} /> {REFUSED_UNDERSTAND}
+            </label>
+          </p>
+          <p className="muted">{REFUSED_FIND_AGAIN}</p>
+          <p>
+            <Button variant="danger" disabled={!checked || busy} onClick={() => props.onAccept()}>
+              {CHANGE_ANYWAY}
+            </Button>
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Réglage enregistré (texte d'avant, inchangé), suivi de la liste des éléments refusés s'il y en a. */
+export function ChangeDone({ done }: { done: DocumentsFolderChange }) {
+  return (
+    <>
+      <p role="status">
+        Réglage enregistré : {plural(done.copied, 'fichier copié', 'fichiers copiés')} (empreinte vérifiée), {plural(done.alreadyThere, 'déjà présent à l’identique', 'déjà présents à l’identique')}
+        {done.missing > 0 ? `, ${plural(done.missing, 'fichier enregistré manquant', 'fichiers enregistrés manquants')}` : ''}. Rien n’a été écrasé ni supprimé : les anciennes copies restent où elles étaient.
+      </p>
+      {done.refused && done.refused.length > 0 && <RefusedList refused={done.refused} refusedCount={done.refusedCount ?? done.refused.length} />}
+    </>
+  );
+}
 
 export function FolderSettings() {
   const [state, setState] = useState<DocumentsFolderState | null>(null);
   const [done, setDone] = useState<DocumentsFolderChange | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Refus bloquant du dernier changement, avec le dossier demandé (rappelé par « Changer quand même »). */
+  const [pending, setPending] = useState<{ folder: string; refusals: FolderRefusals } | null>(null);
+  const [understood, setUnderstood] = useState(false);
 
   const refresh = async () => {
     try {
@@ -27,16 +122,21 @@ export function FolderSettings() {
     void refresh();
   }, []);
 
-  const change = async (folder: string | null) => {
+  const change = async (folder: string | null, acceptRefused = false) => {
     setBusy(true);
     setError(null);
     setDone(null);
+    setPending(null);
+    setUnderstood(false);
     try {
-      const r = await call('documents.setFolder', { folderPath: folder });
+      const r = folder !== null && acceptRefused ? await changeAnyway(folder) : await call('documents.setFolder', { folderPath: folder });
       setDone(r);
       setState(r);
     } catch (e) {
-      setError(toApiError(e));
+      const err = toApiError(e);
+      setError(err);
+      const refusals = refusalsOf(err);
+      if (refusals && folder !== null) setPending({ folder, refusals });
     } finally {
       setBusy(false);
     }
@@ -53,6 +153,8 @@ export function FolderSettings() {
   };
 
   if (!state && !error) return <Spinner />;
+  // Retour dans l'espace refusé avec une liste : la liste seule, jamais « Changer quand même » (le retour reste strict).
+  const errorRefusals = refusalsOf(error);
   return (
     <div className="page documents-folder">
       <header className="documents-header">
@@ -65,6 +167,11 @@ export function FolderSettings() {
         </div>
       </header>
       <ErrorBanner error={error} />
+      {pending ? (
+        <RefusedChoice refusals={pending.refusals} checked={understood} busy={busy} onCheck={setUnderstood} onAccept={() => void change(pending.folder, true)} />
+      ) : (
+        errorRefusals && <RefusedList refused={errorRefusals.refused} refusedCount={errorRefusals.refusedCount} />
+      )}
       {state && (
         <section>
           <p>
@@ -102,12 +209,7 @@ export function FolderSettings() {
             )}
           </p>
           {busy && <Spinner label="Copie vérifiée des documents en cours…" />}
-          {done && (
-            <p role="status">
-              Réglage enregistré : {plural(done.copied, 'fichier copié', 'fichiers copiés')} (empreinte vérifiée), {plural(done.alreadyThere, 'déjà présent à l’identique', 'déjà présents à l’identique')}
-              {done.missing > 0 ? `, ${plural(done.missing, 'fichier enregistré manquant', 'fichiers enregistrés manquants')}` : ''}. Rien n’a été écrasé ni supprimé : les anciennes copies restent où elles étaient.
-            </p>
-          )}
+          {done && <ChangeDone done={done} />}
         </section>
       )}
       <section>
