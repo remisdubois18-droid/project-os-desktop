@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, realpathSync, statSync, type BigIntStats } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 
 /**
  * Comparaison du contrôle de place (D229-COPIES-SANS-LIEN, D229-DOSSIER-RESERVE ; D-231) : le chemin réel relevé d'un dossier
@@ -200,12 +200,25 @@ export interface PlaceWalkOptions {
 }
 
 /**
+ * Une partie que `walkPlaceSync` accepte : le **nom d'un seul niveau**. Jamais vide, ni `.`, ni `..`, ni avec « / », « \ » ou le
+ * caractère nul, sur toute plate-forme (une telle partie ferait sortir la marche de la racine, ou en désignerait un autre niveau).
+ * Pour un appelant qui trie ses parties avant la marche.
+ */
+export function isPlacePart(part: string): boolean {
+  return typeof part === 'string' && part !== '' && part !== '.' && part !== '..' && !/[/\\\u0000]/.test(part);
+}
+
+/**
  * Marche des niveaux `parts` sous `root`, par `readPlaceSync` (relevés et règle de place : une seule définition). Elle rend, pour
  * le **premier niveau qui n'est pas un dossier ordinaire à sa place**, un verdict typé (`PlaceWalkCause`) ; sinon `null`.
  * **C'est l'appelant qui décide** de ce qu'un verdict veut dire pour lui (refus, message, ou rien : `refusalOf` du service des
  * documents tient `other` pour « aucun refus de place ») ; aucun appelant ne réinterprète un niveau lui-même.
  *
- * - La racine n'est jamais jugée (dossier choisi par la personne) ; aucun niveau : `null`.
+ * - **Condition sur les parties** (correctif de la revue de la session 1c, décision d'ORCH) : chaque partie est le nom d'un seul
+ *   niveau (`isPlacePart` : jamais vide, `.`, `..`, ni avec « / », « \ » ou le caractère nul), et le chemin `root` suivi des parties
+ *   est strictement sous `root`. Sinon la marche **lève une erreur de code `EINVAL`, avant tout relevé et toute création** : jamais
+ *   un verdict, jamais `null`, rien de créé hors de la racine. Le message nomme la partie fautive, jamais le chemin complet.
+ * - La racine n'est jamais jugée (dossier choisi par la personne) ; aucun niveau (`parts` vide) : `null`, rien relevé ni créé.
  * - Sans création : rien n'est créé ; le premier niveau absent (ou illisible) arrête la marche, sans verdict.
  * - Avec la création (`create`) : le premier niveau absent est créé seul, sans `recursive` (`EEXIST` toléré : quelqu'un d'autre
  *   vient de le créer) ; puis **tous** les niveaux sont relevés de nouveau, depuis le premier, et ainsi de suite jusqu'au dernier.
@@ -218,6 +231,16 @@ export interface PlaceWalkOptions {
  * `openat`).
  */
 export function walkPlaceSync(root: string, parts: readonly string[], options: PlaceWalkOptions = {}): PlaceWalkVerdict | null {
+  for (const part of parts) {
+    if (!isPlacePart(part)) throw Object.assign(new Error(`Partie de chemin refusée par la marche des dossiers : ${JSON.stringify(part)}`), { code: 'EINVAL' });
+  }
+  if (parts.length > 0) {
+    // Filet : aucune partie acceptée ci-dessus ne fait sortir de la racine ; si le chemin n'était pas dessous, rien ne serait relevé ni créé.
+    const rel = relative(root, join(root, ...parts));
+    if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+      throw Object.assign(new Error('Chemin refusé par la marche des dossiers : il n’est pas sous la racine.'), { code: 'EINVAL' });
+    }
+  }
   const reads = options.reads ?? NODE_PLACE_READS;
   const create = options.create === true ? (path: string): void => void mkdirSync(path) : options.create || null;
   let created = -1;
