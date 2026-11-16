@@ -74,7 +74,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { ADAPTERS, adapterFor, adapterOf } from './adapters';
 import { CONVERTED_PIECES } from './conversions';
-import { assertFolderWritable, resolveDocumentPath, whereMissing } from './folder';
+import { assertFolderWritable, resolveDocumentPath, whereMissing, type FolderChangeGuard } from './folder';
 import { writeLibraryPackage } from './docx';
 import { isToolCapacityError, MAX_DOCUMENT_BYTES, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import { readerFor } from './readers';
@@ -2596,6 +2596,24 @@ export class DocumentService {
     const refusal = this.refusalOf(path, path);
     if (!refusal || refusal.cause !== 'unletteredMount' || refusal.mount?.path !== path) return null;
     return { dev: refusal.dev, ino: refusal.ino, label: refusal.mount.label };
+  }
+
+  /**
+   * Pour `changeFolder` (`folder.ts`, D234-CHANGEMENT-DOSSIER) : ce que le changement du dossier des documents appelle ici, sans
+   * rien recopier. `placeInUse` : `refusalOf` réduit à la cause, au chemin et au libellé (sans volume ni numéro) ; elle juge la
+   * racine **en usage au moment de l'appel** (l'ancienne pendant le plan et la copie, la nouvelle juste après le changement) et
+   * note un disque monté sans lettre refusé. `withSource` : la suite commune `withChosenSource`, avec la marche de l'appelant.
+   */
+  folderChangeGuard(): FolderChangeGuard {
+    return {
+      placeInUse: (relativePath) => {
+        const refusal = this.refusalOf(relativePath);
+        if (refusal === null) return null;
+        const path = `files/documents/${relative(this.abs('files/documents'), refusal.path).split(sep).join('/')}`;
+        return { cause: refusal.cause, path: refusal.path, label: refusal.mount?.label ?? mountLabelOf(this.s.db, 'documents', path) };
+      },
+      withSource: (path, walk, use, options = {}) => this.withChosenSource(path, use, { ...options, walk }),
+    };
   }
 
   /**
