@@ -32,6 +32,11 @@
   - essais de l’import anonymisé (réglage par défaut) : l’anonymisation part de la copie privée (variante P3 et variante EC-31 : source réécrite après la première inspection) ;
   - messages exacts : identité différente sans lien (« a changé pendant la publication »), source changée pendant la lecture d’un import (« rien n’a été importé ») ; titre d’essai corrigé ; import mort retiré ;
   - hors de la tranche, corrigés par ORCH à l’intégration (fichiers non attribués) : `tests/integration/access-sources.test.ts` (rejets non traités depuis le passage en asynchrone) et `tests/integration/documents-export-r41.test.ts` (dossier de travail de l’import compté avec ceux des exports).
+- **Relance 5 (moment B, 2026-11-16, après la cinquième revue adverse ; base : integ-g48 avec D231-PAQUET-WX intégrée)**, dans les mêmes fonctions et les mêmes fichiers :
+  - fichier de version à plusieurs noms : texte propre (« ce fichier a un autre nom ailleurs sur le disque (lien physique) »), jamais « remplacé par un lien » ni « remettez-le à sa place » ; limite écrite : la copie précédente d’un réalignement peut garder un second nom et faire refuser la publication de ce brouillon (`realign.ts`, hors de la tranche) ;
+  - abandon d’un brouillon et chemin d’échec de l’inscription (`discardTemplateDraft`, `removeTemplateFile` des modèles) : un fichier à plusieurs noms n’est jamais remis en écriture ; sous Windows (le retrait d’un fichier en lecture seule en retire l’attribut, commun aux deux noms), rien n’est retiré et l’historique le dit ;
+  - source choisie sous la racine des documents ou de l’espace : ouverte sans suivre de lien, refusée si elle a plusieurs noms ; chemin normalisé une fois (`resolve`) pour le contrôle, la taille et la lecture (`…/lien/../x` ne contourne plus la marche) ;
+  - comptes exacts du rendu.
 
 ## Fichiers attribués
 
