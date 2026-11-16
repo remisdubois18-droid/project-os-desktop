@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import type { Item } from '../../../../core/contracts/entities';
 import { accountOfStatus, call, callFor, toApiError, type AccountPin } from '../../../api/client';
+import { capabilitiesFor } from '../../../components/permissions';
 import { subscribeCardEvents } from './automation-events';
 import { runDueRepeat, undoDueRun, type DueCall, type DueRights } from './automation-due';
 import { readButtonContext, LENT_REASON, type RunRights } from './automation-run';
@@ -36,7 +37,7 @@ interface Rights {
 export async function readDueRights(projectId: string): Promise<Rights> {
   const status = await call('access.status');
   const account = accountOfStatus(status);
-  const decisions = status.team ? (await call('access.myPermissions', { projectId })).capabilities : [];
+  const decisions = status.team ? await capabilitiesFor(account, projectId) : [];
   const ok = (m: string): boolean => {
     if (!status.team) return true;
     const d = decisions.find((c) => c.method === m)?.decision;

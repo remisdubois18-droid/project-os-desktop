@@ -185,7 +185,7 @@ describe('PIL-B — références', () => {
 describe('PIL-B — lecture réelle des droits (`usePilotRights`)', () => {
   const load = async (decisions: Record<string, string>, team = true) => {
     handlers['access.status'] = () => ({ team });
-    handlers['access.myPermissions'] = () => ({ capabilities: Object.entries(decisions).map(([method, decision]) => ({ method, decision })) });
+    handlers['access.myPermissions'] = () => ({ account: null, capabilities: Object.entries(decisions).map(([method, decision]) => ({ method, decision })) });
     captured = null;
     renderToStaticMarkup(
       createElement(() => {

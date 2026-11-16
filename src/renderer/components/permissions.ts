@@ -28,27 +28,39 @@ export interface Decision {
 }
 
 /**
+ * Capacités de l'aperçu des droits (`access.myPermissions`, pour le projet donné, sinon pour l'espace) **du compte
+ * attendu** (D-235) : l'aide unique de toute lecture « statut, puis aperçu, puis appel » de l'interface. `account` est
+ * le compte que `access.status` a rendu dans la même lecture (`accountOfStatus`), celui qui épingle l'appel fait ensuite.
+ *
+ * `access.myPermissions` est exemptée de la garde par compte attendu (elle sert à relire le compte), donc l'épingler ne
+ * la ferait pas refuser ; son aperçu nomme en revanche le compte pour lequel il a été calculé. Si ce compte n'est pas
+ * le compte attendu, le compte du poste a changé entre les deux lectures : aucune capacité n'est rendue, donc aucun
+ * droit, pas d'appel, et aucun refus inscrit pour un compte qui n'a rien tenté (sans cela, un changement de compte suivi
+ * d'un retour faisait partir l'appel sous le premier compte avec le droit du second). Aucun appel de plus. Les vrais
+ * refus restent inscrits : le noyau contrôle chaque appel.
+ *
+ * Contrôle strict : en équipe, un aperçu qui ne nomme pas son compte ne donne aucun droit (`account: null` nomme
+ * « aucun compte choisi » et vaut pour le compte attendu `null`). Hors équipe (`account` vaut `undefined`) : aucun
+ * compte à comparer, l'aperçu est rendu tel quel.
+ */
+export async function capabilitiesFor(account: AccountPin, projectId?: string | null): Promise<ApiResult<'access.myPermissions'>['capabilities']> {
+  const mine = await call('access.myPermissions', projectId ? { projectId } : {});
+  if (account === undefined) return mine.capabilities;
+  const read = (mine as { account?: { id: string } | null }).account;
+  return read !== undefined && (read?.id ?? null) === account ? mine.capabilities : [];
+}
+
+/**
  * Droit du compte courant pour `method` (pour le projet donné, sinon pour l'espace), avec le compte que `access.status` a
  * rendu dans cette même lecture (D-116). Un appel préparé sous ce compte, qui arrive après un changement de compte, est
- * refusé par le noyau sans rien lire ni écrire et sans inscription au Journal.
- *
- * Même compte aux deux lectures (D-235) : `access.myPermissions` est exemptée de la garde par compte attendu (elle sert
- * à relire le compte), donc l'épingler ne la ferait pas refuser ; son aperçu nomme en revanche le compte pour lequel il
- * a été calculé. Si ce compte n'est pas celui du statut, le compte du poste a changé entre les deux lectures : aucun
- * droit n'est lu pour le compte qui épingle l'appel, la décision est « non » (pas d'appel, donc aucun refus inscrit pour
- * un compte qui n'a rien tenté ; sans cela, un changement de compte suivi d'un retour faisait partir l'appel sous le
- * premier compte avec le droit du second). Aucun appel de plus. Les vrais refus restent inscrits : le noyau contrôle
- * chaque appel.
- * Un aperçu qui ne nomme pas son compte (réponse incomplète : le contrat rend toujours `account`) n'est pas comparé.
+ * refusé par le noyau sans rien lire ni écrire et sans inscription au Journal. Le droit est lu pour ce même compte
+ * (`capabilitiesFor`, D-235) : l'aperçu d'un autre compte donne « non ».
  */
 export async function decisionFor(method: string, projectId?: string | null): Promise<Decision> {
   const status = await call('access.status');
   const account = accountOfStatus(status);
   if (!status.team) return { permission: 'yes', account };
-  const mine = await call('access.myPermissions', projectId ? { projectId } : {});
-  const read = (mine as { account?: { id: string } | null }).account;
-  if (read !== undefined && (read?.id ?? null) !== account) return { permission: 'no', account };
-  const decision = mine.capabilities.find((c) => c.method === method)?.decision;
+  const decision = (await capabilitiesFor(account, projectId)).find((c) => c.method === method)?.decision;
   if (decision === 'always' || decision === 'granted') return { permission: 'yes', account };
   if (decision === 'partial') return { permission: 'partial', account };
   return { permission: 'no', account };
@@ -129,6 +141,8 @@ export interface ProjectRights {
  * chaque projet, sans autre appel. `access.myPermissions` n'est relu par projet que si une méthode de la liste reste
  * à établir. Hors équipe : tout permis. Mêmes limites que `permissionFor` (`partial` traité comme refus). Réservé aux
  * méthodes dont la portée est le projet (pas `anyScope`). `ensureCurrent` arrête un chargement dépassé (`isLatest`).
+ * Chaque aperçu est lu pour le compte de la lecture de l'espace (`capabilitiesFor`, D-235) : celui d'un autre compte ne
+ * donne aucun droit.
  * Limite : voir l'en-tête (fenêtre entre la demande de changement de compte et sa notification).
  */
 export async function readProjectRights(methods: readonly string[], isLatest: () => boolean = () => true): Promise<ProjectRights> {
@@ -137,15 +151,15 @@ export async function readProjectRights(methods: readonly string[], isLatest: ()
   };
   const status = await call('access.status');
   const account = accountOfStatus(status);
-  const granted = (mine: ApiResult<'access.myPermissions'>) =>
-    new Set(mine.capabilities.filter((c) => methods.includes(c.method) && (c.decision === 'always' || c.decision === 'granted')).map((c) => c.method));
-  const workspace = status.team ? granted(await call('access.myPermissions', {})) : new Set(methods);
+  const granted = (capabilities: ApiResult<'access.myPermissions'>['capabilities']) =>
+    new Set(capabilities.filter((c) => methods.includes(c.method) && (c.decision === 'always' || c.decision === 'granted')).map((c) => c.method));
+  const workspace = status.team ? granted(await capabilitiesFor(account)) : new Set(methods);
   return {
     forProject: async (projectId, copy = false) => {
       ensureCurrent();
       // Une copie ne reçoit jamais les droits globaux d'écriture ou de lecture hors de sa surface.
       if (!copy && methods.every((m) => workspace.has(m))) return (m) => workspace.has(m);
-      const own = granted(await call('access.myPermissions', { projectId }));
+      const own = granted(await capabilitiesFor(account, projectId));
       return (m) => (!copy && workspace.has(m)) || own.has(m);
     },
     account,

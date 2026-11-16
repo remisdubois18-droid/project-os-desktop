@@ -36,9 +36,9 @@ function world(w: World): Fn {
       case 'access.status':
         return { team: !!w.team };
       case 'access.myPermissions': {
-        if (!p) return { capabilities: [{ method: 'projects.list', decision: 'always' }] }; // droits de l'espace : rien d'accordé pour tout l'espace, chaque projet est relu
+        if (!p) return { account: null, capabilities: [{ method: 'projects.list', decision: 'always' }] }; // droits de l'espace : rien d'accordé pour tout l'espace, chaque projet est relu
         const caps = (ok: boolean, m: string) => (ok ? [{ method: m, decision: 'always' }] : []);
-        return { capabilities: [{ method: 'projects.get', decision: 'always' }, ...caps(p?.mayItems !== false, 'items.list'), ...caps(p?.mayDone !== false, 'board.getDone'), { method: 'phases.overview', decision: 'always' }] };
+        return { account: null, capabilities: [{ method: 'projects.get', decision: 'always' }, ...caps(p?.mayItems !== false, 'items.list'), ...caps(p?.mayDone !== false, 'board.getDone'), { method: 'phases.overview', decision: 'always' }] };
       }
       case 'projects.list':
         return w.projects.map((x) => summary(x.id, x.copy ? { copy: true } : {}));
@@ -154,7 +154,7 @@ describe('chargements', () => {
   });
 
   it('liste des projets illisible : aucun projet de tableau', async () => {
-    impl = (m) => (m === 'access.status' ? { team: true } : m === 'access.myPermissions' ? { capabilities: [] } : null);
+    impl = (m) => (m === 'access.status' ? { team: true } : m === 'access.myPermissions' ? { account: null, capabilities: [] } : null);
     const r = await load();
     expect(r.boardProjects).toEqual([]);
     expect(r.skipped.list).toBe(true);

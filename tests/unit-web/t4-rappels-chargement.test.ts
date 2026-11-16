@@ -35,9 +35,9 @@ function world(w: World): Fn {
       case 'access.status':
         return { team: !!w.team };
       case 'access.myPermissions': {
-        if (!p) return { capabilities: [{ method: 'projects.list', decision: 'always' }] };
+        if (!p) return { account: null, capabilities: [{ method: 'projects.list', decision: 'always' }] };
         const caps = (ok: boolean, m: string) => (ok ? [{ method: m, decision: 'always' }] : []);
-        return { capabilities: [{ method: 'projects.get', decision: 'always' }, { method: 'items.list', decision: 'always' }, { method: 'board.getDone', decision: 'always' }, { method: 'phases.overview', decision: 'always' }, ...caps(p.mayArchive !== false, 'board.getArchive')] };
+        return { account: null, capabilities: [{ method: 'projects.get', decision: 'always' }, { method: 'items.list', decision: 'always' }, { method: 'board.getDone', decision: 'always' }, { method: 'phases.overview', decision: 'always' }, ...caps(p.mayArchive !== false, 'board.getArchive')] };
       }
       case 'projects.list':
         return w.projects.map((x) => ({ id: x.id, name: `Projet ${x.id}` }));

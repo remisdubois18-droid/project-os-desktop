@@ -58,7 +58,7 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => {
       if (method === 'access.status') return { team: true, currentAccount: { id: 'acc', name: 'Compte' } };
       if (method === 'access.myPermissions') {
         const table = params?.projectId ? profile.project : profile.workspace;
-        return { capabilities: Object.entries(table).map(([m, decision]) => ({ method: m, decision })), reach: [] };
+        return { account: { id: 'acc', name: 'Compte', active: true }, capabilities: Object.entries(table).map(([m, decision]) => ({ method: m, decision })), reach: [] };
       }
       if (method === 'projects.list') {
         if (!profile.listed) throw forbidden();
