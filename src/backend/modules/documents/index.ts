@@ -341,20 +341,26 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
         db: s.db,
         workspaceDir: s.info.directory,
         folder: p.folderPath,
+        acceptRefused: p.acceptRefused === true,
+        guard: d().folderChangeGuard(),
         store: (folder) =>
           ctx.app.settings.update((draft) => {
             if (folder === null) delete draft.documentsFolders[s.info.id];
             else draft.documentsFolders[s.info.id] = folder;
           }),
       });
-      // Le chemin est propre au poste : la trace n'en porte pas (le journal de l'espace peut être partagé).
+      // Le chemin est propre au poste : la trace n'en porte pas (le journal de l'espace peut être partagé). Elle dit qui et quand
+      // (portés par la trace elle-même), le nombre d'éléments refusés, et si le réglage a été changé malgré des éléments qui
+      // retiennent un document (« Changer quand même » ; ceux-là sont rendus en tête de liste) : des nombres, jamais un titre, un
+      // identifiant ni un chemin. Limite : si cette trace échoue, le réglage et le rattachement restent faits sans trace.
+      const accepted = p.acceptRefused === true && (change.refused ?? []).some((r) => r.holdsRecorded);
       s.tx(() =>
         s.record({
           projectId: null,
           entityKind: 'workspace',
           entityId: s.info.id,
           action: 'documents.folder.changed',
-          data: { summary: p.folderPath === null ? 'Dossier des documents retiré sur un poste : les documents sont dans l’espace' : 'Dossier des documents réglé sur un poste : les documents sont rangés hors de l’espace', copied: change.copied },
+          data: { summary: p.folderPath === null ? 'Dossier des documents retiré sur un poste : les documents sont dans l’espace' : 'Dossier des documents réglé sur un poste : les documents sont rangés hors de l’espace', copied: change.copied, refused: change.refusedCount ?? 0, accepted },
         }),
       );
       return change;
