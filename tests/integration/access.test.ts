@@ -155,9 +155,24 @@ describe('espace d’équipe', () => {
     await app.call('app.info');
     await app.call('access.status');
     const mine = await app.call('access.myPermissions');
-    // Seules les cinq méthodes `anyAccount` (RC-16, T10) sont accordées sans attribution : créer et lister les projets
-    // (résultat filtré), lister et lire les méthodes, chercher (résultat filtré). Rien d'autre.
-    expect(mine.capabilities.filter((c) => c.decision === 'granted').map((c) => c.method).sort()).toEqual(['boardmodel.archive', 'boardmodel.list', 'boardmodel.restore', 'boardmodel.save', 'methods.get', 'methods.list', 'projects.create', 'projects.list', 'search.run']);
+    // Seules les douze méthodes `anyAccount` sont accordées sans attribution : créer et lister les projets (résultat filtré), lister
+    // et lire les méthodes, chercher (résultat filtré) (RC-16, T10) ; les quatre modèles de tableau du compte (T9b) ; et, depuis
+    // D-234 (point 17 (a) du propriétaire, « tout compte du poste » ; lecture d'ORCH, à confirmer), les trois réglages du poste des
+    // disques montés sans lettre (voir, autoriser, retirer ; titres rendus au seul compte qui lit le dossier). Rien d'autre.
+    expect(mine.capabilities.filter((c) => c.decision === 'granted').map((c) => c.method).sort()).toEqual([
+      'boardmodel.archive',
+      'boardmodel.list',
+      'boardmodel.restore',
+      'boardmodel.save',
+      'methods.get',
+      'methods.list',
+      'projects.create',
+      'projects.list',
+      'search.run',
+      'workspace.allowMount',
+      'workspace.forgetMount',
+      'workspace.mounts',
+    ]);
     expect(mine.counts.always).toBeGreaterThan(0);
     // Aucun compte choisi : refus avec la marche à suivre.
     await app.call('access.leaveAccount');
