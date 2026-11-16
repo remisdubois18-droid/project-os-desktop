@@ -82,9 +82,11 @@ describe('exports du module Documents : remplacement confirmé seulement (R-41, 
 describe('export de modèle : dossier temporaire privé toujours supprimé (MC18-L-4)', () => {
   it('après un succès comme après un refus survenu une fois le dossier créé (fichier protégé en écriture), aucun « project-os-modele-* » ne reste', async () => {
     // Dossier temporaire privé (TMPDIR, TEMP, TMP : toute plateforme, MC36-L-2) ; création observée (non-vacuité).
+    // Import fait avant (D-232) : depuis D231-MODELES-SANS-LIEN, l'import lit sa source dans son propre dossier de travail
+    // « project-os-modele-* » ; seuls les dossiers des exports sont comptés ici.
+    const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte/note.odt'), name: 'Note', metadata: 'keep' });
+    const versionId = t.versions[0]!.id;
     const { tmp, created } = await withPrivateTmp(env.root, async (tmp) => {
-      const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte/note.odt'), name: 'Note', metadata: 'keep' });
-      const versionId = t.versions[0]!.id;
       for (const anonymize of [false, true]) {
         await app.call('documents.exportTemplateFile', { versionId, targetPath: join(env.root, `modele-${anonymize}.odt`), anonymize });
         expect(readdirSync(tmp).filter((n) => n.startsWith('project-os-modele-'))).toEqual([]);
