@@ -11,13 +11,13 @@
   Licence : LibreOffice (MPL-2.0) est installé ici sur une machine de test jetable (GitHub Actions, windows-2022),
   détruite après la tâche ; il n'est ni redistribué, ni déposé en artefact, ni embarqué dans Project OS.
 
-  Confiance, sans empreinte inventée : l'environnement qui a préparé ce script ne pouvait pas joindre
-  documentfoundation.org, l'empreinte de l'installateur n'a donc pas pu être relevée d'avance. Avant toute installation,
-  le script exige une signature Authenticode « Valid » dont le certificat du signataire est au nom de The Document
-  Foundation (CN et O), et échoue fermé sinon. Le SHA-256 de l'installateur et l'empreinte du certificat du signataire
-  sont écrits au journal pour un épinglage ultérieur après revue humaine (-Sha256Attendu, -EmpreinteCertificat : alors
-  exigés). Tant qu'ils ne sont pas épinglés, un certificat valide émis à une autre entité du même nom passerait : limite
-  connue, levée par le premier épinglage. Avant toute installation encore, la base de l'MSI est ouverte en lecture seule
+  Confiance : l'installateur est épinglé par son SHA-256 (D-233, décision du propriétaire du 2026-11-15, point 11 b de
+  la section D-226 : empreinte relevée au run 43733136882, jamais devinée) ; une version sans empreinte écrite ici est
+  refusée avant tout téléchargement. Avant toute installation, le script exige aussi une signature Authenticode
+  « Valid » dont le certificat du signataire est au nom de The Document Foundation (CN et O), et échoue fermé sinon.
+  L'empreinte du certificat du signataire est écrite au journal mais n'est pas épinglée (même décision : la version
+  étant fixée par l'empreinte de l'MSI, un certificat renouvelé ne casserait rien) ; -EmpreinteCertificat l'exige quand
+  elle est donnée. Avant toute installation encore, la base de l'MSI est ouverte en lecture seule
   (WindowsInstaller.Installer) : ProductVersion doit être la version demandée et Manufacturer The Document Foundation ;
   un autre MSI signé (autre version, publiée ou non) est refusé sans être installé.
 
@@ -36,7 +36,8 @@
   Version complète de l'archive de The Document Foundation (quatre nombres), 24.2.7.2 par défaut.
 
 .PARAMETER Sha256Attendu
-  Empreinte SHA-256 attendue de l'installateur (facultative) : quand elle est donnée, toute différence est un refus.
+  Empreinte SHA-256 attendue de l'installateur, à donner pour une version qui n'a pas la sienne dans $empreintesEpinglees
+  (sinon refus avant tout téléchargement) ; par défaut, celle de la table. Toute différence est un refus.
 
 .PARAMETER EmpreinteCertificat
   Empreinte (Thumbprint, SHA-1, 40 caractères hexadécimaux) attendue du certificat du signataire de l'MSI (facultative) :
@@ -54,6 +55,16 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+
+# D-233 (décision du propriétaire du 2026-11-15, point 11 b) : SHA-256 de l'installateur officiel par version, relevé au
+# run 43733136882 (365 019 136 octets, archive de The Document Foundation). Une autre version n'a pas d'empreinte ici :
+# refus avant tout téléchargement, jusqu'à ce qu'une personne relève puis écrive la sienne après revue (jamais pour faire
+# passer une recette).
+$empreintesEpinglees = @{ '24.2.7.2' = 'cd7cc555ccafcf42d571662fdc29c37c68b49d32d3f8f5b2a113e782145d59e6' }
+if (-not $Sha256Attendu) {
+  if (-not $empreintesEpinglees.ContainsKey($Version)) { throw "MSI_SHA256_NOT_PINNED : aucune empreinte épinglée pour LibreOffice $Version (à relever puis écrire après revue, ou -Sha256Attendu)" }
+  $Sha256Attendu = $empreintesEpinglees[$Version]
+}
 
 $signataire = 'The Document Foundation'
 $nom = "LibreOffice_$($Version)_Win_x86-64.msi"
@@ -151,13 +162,12 @@ for ($essai = 1; $essai -le 3; $essai++) {
 
 $taille = (Get-Item -LiteralPath $msi).Length
 $empreinte = (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash.ToLowerInvariant()
-# Ligne à recopier pour l'épinglage (revue humaine avant de l'écrire dans le flux) : nom, taille, SHA-256.
-Write-Recette "installateur $nom ; $taille octets ; sha256=$empreinte (à épingler après revue : -Sha256Attendu)"
+# Nom, taille et SHA-256 au journal (relevé d'une nouvelle version avant revue) ; l'empreinte épinglée est exigée ci-dessous.
+Write-Recette "installateur $nom ; $taille octets ; sha256=$empreinte ; attendu $($Sha256Attendu.ToLowerInvariant())"
 if ($taille -lt 100MB -or $taille -gt 1GB) { throw "MSI_SIZE_UNEXPECTED : $taille octets" }
-if ($Sha256Attendu -and $empreinte -cne $Sha256Attendu.ToLowerInvariant()) { throw "MSI_SHA256_MISMATCH : $empreinte, attendu $($Sha256Attendu.ToLowerInvariant())" }
-if (-not $Sha256Attendu) { Write-Recette 'empreinte non épinglée à cette révision : la confiance repose sur la signature Authenticode et les propriétés de l''MSI vérifiées ci-dessous.' }
+if ($empreinte -cne $Sha256Attendu.ToLowerInvariant()) { throw "MSI_SHA256_MISMATCH : $empreinte, attendu $($Sha256Attendu.ToLowerInvariant())" }
 Assert-SignatureTdf $msi -Epingle
-if (-not $EmpreinteCertificat) { Write-Recette 'empreinte du certificat du signataire non épinglée à cette révision (relevée ci-dessus, à épingler après revue : -EmpreinteCertificat).' }
+if (-not $EmpreinteCertificat) { Write-Recette 'empreinte du certificat du signataire relevée ci-dessus, non épinglée (D-233, point 11 b : l''MSI seul est épinglé).' }
 Assert-ProprietesMsi $msi
 
 # Installation silencieuse pour toute la machine (compte administrateur de l'ouvrier) : ni raccourci, ni association des
