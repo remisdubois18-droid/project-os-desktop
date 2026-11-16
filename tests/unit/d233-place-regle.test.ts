@@ -128,7 +128,7 @@ describe('readPlaceSync : le relevé synchrone commun', () => {
     expect(readPlaceSync(root, ['lien', 'z'], link)).toMatchObject([{ rel: 'lien', kind: 'link' }]);
     expect(readPlaceSync(root, ['fichier', 'z'], link)).toMatchObject([{ rel: 'fichier', kind: 'other' }]);
   });
-  it('chemin attendu : chemin réel de la racine suivi du chemin relatif ; racine illisible : jamais de refus « ailleurs »', () => {
+  it('chemin attendu : chemin réel de la racine suivi du chemin relatif ; racine illisible : jamais de refus « ailleurs » pour le premier niveau', () => {
     const a = join(root, 'a');
     const real = { ...fakeReads({ [root]: 1n, [a]: 1n }).reads, realpath: (p: string) => (p === root ? join(sep, 'reel', 'documents') : join(sep, 'reel', 'documents', 'a')) };
     expect(readPlaceSync(root, ['a'], real).map((l) => l.verdict)).toEqual(['here']);
@@ -136,6 +136,63 @@ describe('readPlaceSync : le relevé synchrone commun', () => {
     expect(readPlaceSync(root, ['a'], moved).map((l) => l.verdict)).toEqual(['elsewhere']);
     const rootUnreadable = { ...real, realpath: (p: string) => { if (p === root) throw new Error('EINVAL'); return join(sep, 'autre', 'a'); } };
     expect(readPlaceSync(root, ['a'], rootUnreadable).map((l) => l.verdict)).toEqual(['here']);
+  });
+
+  /**
+   * Correctif c2 de la session 1c (demande P-9 de l'étape 2 de D233, décision d'ORCH, D-234) : sous une racine dont le chemin réel
+   * ne se relève pas, un niveau plus bas est comparé au chemin réel du niveau précédent suivi de son nom (comme la réception,
+   * `folderAtItsPlace`) ; seul le premier niveau reste sans attente. Racine lisible : rien ne change.
+   */
+  describe('chemin attendu sous une racine illisible : le chemin réel du niveau précédent suivi du nom', () => {
+    const a = join(root, 'a');
+    const b = join(a, 'b');
+    const c = join(b, 'c');
+    const devs = { [root]: 1n, [a]: 1n, [b]: 1n, [c]: 1n };
+    /** Chemins réels joués : `null` = illisible (lève) ; absent de la table = le chemin lui-même. */
+    const withReal = (table: Record<string, string | null>): PlaceReads => ({
+      ...fakeReads(devs).reads,
+      realpath: (p: string) => {
+        const real = p in table ? table[p]! : p;
+        if (real === null) throw new Error('EINVAL');
+        return real;
+      },
+    });
+    const verdicts = (reads: PlaceReads, parts = ['a', 'b', 'c']) => readPlaceSync(root, parts, reads).map((l) => l.verdict);
+    const R = join(sep, 'reel', 'documents');
+
+    it('un niveau plus bas qui mène ailleurs est rendu `elsewhere` ; le premier niveau, jamais', () => {
+      // Le premier niveau n'a pas d'attente : où qu'il mène, `here`. Le second doit être le chemin réel du premier suivi de « b ».
+      expect(verdicts(withReal({ [root]: null, [a]: join(R, 'a'), [b]: join(sep, 'autre', 'b'), [c]: join(sep, 'autre', 'b', 'c') }))).toEqual(['here', 'elsewhere', 'here']);
+      expect(verdicts(withReal({ [root]: null, [a]: join(sep, 'nimporte', 'ou'), [b]: join(sep, 'nimporte', 'ou', 'b'), [c]: join(sep, 'nimporte', 'ou', 'b', 'c') }))).toEqual(['here', 'here', 'here']);
+      // Troisième niveau seul ailleurs.
+      expect(verdicts(withReal({ [root]: null, [a]: join(R, 'a'), [b]: join(R, 'a', 'b'), [c]: join(sep, 'autre', 'c') }))).toEqual(['here', 'here', 'elsewhere']);
+    });
+
+    it('dossiers ordinaires sous une racine illisible : tous à leur place (aucun faux refus)', () => {
+      expect(verdicts(withReal({ [root]: null }))).toEqual(['here', 'here', 'here']);
+      expect(verdicts(withReal({ [root]: null, [a]: join(R, 'a'), [b]: join(R, 'a', 'b'), [c]: join(R, 'a', 'b', 'c') }))).toEqual(['here', 'here', 'here']);
+    });
+
+    it('niveau précédent au chemin réel illisible : le suivant reste sans attente (jamais `elsewhere`), puis la chaîne reprend', () => {
+      expect(verdicts(withReal({ [root]: null, [a]: null, [b]: join(sep, 'autre', 'b'), [c]: join(sep, 'autre', 'b', 'c') }))).toEqual(['here', 'here', 'here']);
+      expect(verdicts(withReal({ [root]: null, [a]: null, [b]: join(sep, 'autre', 'b'), [c]: join(sep, 'encore', 'c') }))).toEqual(['here', 'here', 'elsewhere']);
+      // Niveau du milieu illisible : le suivant n'est jamais comparé à un chemin réel plus ancien (celui du premier niveau).
+      expect(verdicts(withReal({ [root]: null, [a]: join(R, 'a'), [b]: null, [c]: join(sep, 'autre', 'c') }))).toEqual(['here', 'here', 'here']);
+    });
+
+    it('la casse sous Windows et la forme sous macOS suivent `samePlace`, comme pour une racine lisible', () => {
+      const reads = withReal({ [root]: null, [a]: join(R, 'Été'), [b]: join(R, 'été', 'B') });
+      expect(verdicts({ ...reads, platform: 'win32' }, ['a', 'b'])).toEqual(['here', 'here']);
+      expect(verdicts({ ...reads, platform: 'linux' }, ['a', 'b'])).toEqual(['here', 'elsewhere']);
+    });
+
+    it('racine lisible : inchangé, l’attente reste le chemin réel de la racine suivi du chemin relatif, jamais la chaîne', () => {
+      // Premier niveau ailleurs : le second, posé sous lui, est ailleurs aussi (la chaîne le dirait « à sa place »).
+      expect(verdicts(withReal({ [root]: R, [a]: join(sep, 'autre', 'a'), [b]: join(sep, 'autre', 'a', 'b') }), ['a', 'b'])).toEqual(['elsewhere', 'elsewhere']);
+      // Premier niveau au chemin réel illisible (même volume) : le second est encore jugé contre la racine (la chaîne n'aurait pas d'attente).
+      expect(verdicts(withReal({ [root]: R, [a]: null, [b]: join(sep, 'autre', 'b') }), ['a', 'b'])).toEqual(['here', 'elsewhere']);
+      expect(verdicts(withReal({ [root]: R, [a]: null, [b]: join(R, 'a', 'b') }), ['a', 'b'])).toEqual(['here', 'here']);
+    });
   });
   it('placeReads complète les relevés de Node : seuls les relevés donnés sont remplacés', () => {
     const own = placeReads({ platform: 'win32' });
