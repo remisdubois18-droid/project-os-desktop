@@ -104,8 +104,11 @@ export interface PlaceLevel {
 
 /**
  * Relève, sans rien créer, les niveaux `parts` sous `root` (marche de `requireConfinedPath`, sans la règle POSIX sur les
- * dossiers au-dessus) : `lstat` de chaque élément, arrêt au premier absent ou illisible, au premier lien et au premier élément
- * qui n'est pas un dossier (ces deux derniers sont rendus). **La racine elle-même n'est jamais contrôlée** : c'est le dossier
+ * dossiers au-dessus) : `lstat` de chaque élément, arrêt au premier absent ou illisible, au premier lien, au premier élément
+ * qui n'est pas un dossier, et au premier dossier dont le chemin réel mène ailleurs (verdict `elsewhere` ; décision d'ORCH, D-235,
+ * étape 2 de D233 : rien n'est relevé, ni par `lstat` ni par le chemin réel, à travers une jonction hors de sa place). Ces trois
+ * derniers sont rendus. Un disque monté sans lettre (`unletteredMount`) n'arrête pas le relevé : l'appelant peut l'admettre.
+ * **La racine elle-même n'est jamais contrôlée** : c'est le dossier
  * choisi par la personne. Volumes (décision 16 d'ORCH, une seule définition) :
  * - parent du **premier** niveau : `stat` en `bigint` (suit les liens : la racine peut être un lien ou une jonction) ;
  * - niveaux suivants : le volume (`lstat`) du niveau précédent, déjà relevé ;
@@ -114,7 +117,8 @@ export interface PlaceLevel {
  * - racine au chemin réel **lisible** : le chemin réel de la racine suivi du chemin relatif (inchangé) ;
  * - racine au chemin réel **illisible** : le chemin réel du **niveau précédent** suivi du nom du niveau, si ce chemin réel a été lu ;
  *   sinon aucune attente (`null`). Le premier niveau sous une telle racine reste donc sans attente (jamais `elsewhere`), mais une
- *   jonction plus bas qui mène ailleurs est rendue `elsewhere`, comme la réception le refuse déjà (`folderAtItsPlace`).
+ *   jonction plus bas qui mène ailleurs est rendue `elsewhere` (la réception la refusait déjà avant de passer sur cette marche,
+ *   étape 2 de D233 : `foldersInPlace` de `sync/contents.ts`).
  * Chemin réel du dossier illisible : `null` (le niveau suivant, sous une racine illisible, n'a alors pas d'attente non plus).
  */
 export function readPlaceSync(root: string, parts: readonly string[], reads: PlaceReads = NODE_PLACE_READS): PlaceLevel[] {
@@ -161,7 +165,11 @@ export function readPlaceSync(root: string, parts: readonly string[], reads: Pla
       actual = null;
     }
     const expected = realRoot !== null ? join(realRoot, ...done) : previousActual !== null ? join(previousActual, part) : null;
-    levels.push({ path: cur, rel, kind: 'directory', verdict: placeVerdict({ parentDev, dev: st.dev, expected, actual, platform }), dev: st.dev, ino: st.ino });
+    const verdict = placeVerdict({ parentDev, dev: st.dev, expected, actual, platform });
+    levels.push({ path: cur, rel, kind: 'directory', verdict, dev: st.dev, ino: st.ino });
+    // Dossier qui mène ailleurs (refus dur, jamais levable) : rendu, et rien n'est relevé à travers lui. Un disque monté sans lettre
+    // (`unletteredMount`) peut être admis par l'appelant : le relevé continue sous lui.
+    if (verdict === 'elsewhere') return levels;
     parentDev = st.dev;
     previousActual = actual;
   }

@@ -361,9 +361,12 @@ const newFolderMemo = (): FolderMemo => ({ admitted: new Map() });
  * pour les suivantes (D231-RECEPTION-PLACE, relances 3 et 4, sans mémoire des verdicts).
  * Limite (coût, non mesuré) : un `realpath` de la racine et un par niveau, pour chaque marche ; sur un « Dossier des documents »
  * partagé en réseau, le cycle peut ralentir. Limite : le disque monté sans lettre n'est imité que par injection sous Linux ; le
- * comportement réel de libuv sous Windows n'est pas éprouvé. Limite : la marche commune relève (`lstat`, chemin réel) tous les
- * niveaux présents avant de rendre son verdict ; les niveaux sous un dossier refusé qui n'est pas un lien (jonction qui mène
- * ailleurs, disque monté sans lettre) sont donc relevés à travers lui, sans rien créer ni lire d'aucun fichier.
+ * comportement réel de libuv sous Windows n'est pas éprouvé. Le relevé s'arrête au lien et au dossier qui mène ailleurs : rien
+ * n'est relevé à travers eux (`readPlaceSync`). Limite : sous un disque monté sans lettre, que la personne peut autoriser, les
+ * niveaux présents sont relevés (`lstat`, chemin réel) avant le verdict, même quand il n'est pas autorisé ; rien n'y est créé, aucun
+ * fichier n'y est lu. Limite (décision d'ORCH, D-235) : une ligne locale ancienne dont un dossier porte « \ » sous Linux reste en
+ * attente au dépôt et non posée à la réception (avant l'étape 2, ce dossier était créé et la version posée ; le service n'écrit
+ * jamais un tel nom de dossier).
  */
 function foldersInPlace(root: string, abs: string, create: boolean, admits?: (level: PlaceLevel) => boolean): void {
   const dir = dirname(abs);
