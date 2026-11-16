@@ -93,7 +93,7 @@ describe('rôles système du partage', () => {
 });
 
 describe('anyAccount : tout compte actif crée ses projets (RC-16)', () => {
-  it('seulement projects.create, projects.list, methods.list, methods.get, search.run (T10)', () => {
+  it('seulement douze méthodes : projects.create, projects.list, methods.list, methods.get, search.run (T10), les quatre boardmodel.* (T9b) et les trois réglages du poste workspace.mounts, workspace.allowMount, workspace.forgetMount (D-234)', () => {
     const flagged = [...RULES.values()].filter((r) => r.anyAccount).map((r) => r.method).sort();
     // T9b : les quatre méthodes `boardmodel.*` (modèles du compte, aucune donnée de projet) sont aussi ouvertes à tout compte actif.
     // D-234 (point 17 (a) du propriétaire, « tout compte du poste » ; lecture d'ORCH, à confirmer : tout compte actif choisi sur ce

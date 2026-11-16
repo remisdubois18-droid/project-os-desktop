@@ -8,14 +8,14 @@
  * Essais portables : dossier temporaire réel, relevés injectés (`placeReads`) pour jouer un lien, une jonction qui mène ailleurs ou
  * un disque monté sans lettre ; aucune variable d'environnement. Le seul essai à lien réel est sauté si le poste refuse d'en créer.
  */
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { DocumentService } from '../../src/backend/modules/documents/service';
+import { COPY_PLACE, DocumentService } from '../../src/backend/modules/documents/service';
 import { removeTreeSync } from '../../src/backend/util/files';
-import { placeReads, walkPlaceSync, type PlaceLevel, type PlaceReads, type PlaceStat } from '../../src/backend/util/place';
+import { isPlacePart, placeReads, walkPlaceSync, type PlaceLevel, type PlaceReads, type PlaceStat } from '../../src/backend/util/place';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { PosError } from '../../src/core/contracts/errors';
@@ -212,6 +212,85 @@ describe('walkPlaceSync, création demandée : un niveau à la fois, puis tous l
   });
 });
 
+/**
+ * Correctif de la revue de la session 1c (décision d'ORCH) : une partie qui n'est pas un simple nom de niveau ferait sortir la marche
+ * de la racine (`['..', 'evade']` avec création créait un dossier hors de la racine). Avant tout relevé et toute création, la marche
+ * lève une erreur `EINVAL` : jamais un verdict silencieux.
+ */
+describe('walkPlaceSync, parties du chemin : seulement des noms de niveau, sinon erreur EINVAL avant tout relevé et toute création', () => {
+  const NUL = String.fromCharCode(0);
+  const FORMS: [string, string][] = [
+    ['vide', ''],
+    ['« . »', '.'],
+    ['« .. »', '..'],
+    ['avec « / »', 'a/b'],
+    ['avec « \\ »', 'a\\b'],
+    ['avec le caractère nul', `a${NUL}b`],
+    ['« ../evade » en une partie', '../evade'],
+    ['« ..\\evade » en une partie', '..\\evade'],
+  ];
+  /** La racine de ces essais est un dossier du dossier temporaire : ce qui en sortirait resterait sous lui, retiré après l'essai. */
+  const inner = () => at('racine');
+  const listing = () => readdirSync(root).sort();
+  beforeEach(() => mkdirSync(join(inner(), 'la'), { recursive: true }));
+
+  for (const [name, bad] of FORMS) {
+    it(`partie ${name} : erreur EINVAL en tête, au milieu et en fin de chemin, avec et sans création ; rien relevé, rien créé`, () => {
+      for (const parts of [[bad, 'evade'], ['la', bad, 'evade'], ['la', 'neuf', bad]]) {
+        for (const create of [undefined, true, 'espion'] as const) {
+          const seen: string[] = [];
+          const calls: string[] = [];
+          const e = thrown(() =>
+            walkPlaceSync(inner(), parts, { reads: played({}, seen), admits: () => true, ...(create === undefined ? {} : { create: create === true ? true : (p: string) => void calls.push(p) }) }),
+          ) as NodeJS.ErrnoException | null;
+          const cas = `${JSON.stringify(parts)} création=${String(create)}`;
+          expect(e, cas).toBeInstanceOf(Error);
+          expect(e!.code, cas).toBe('EINVAL');
+          // Le message nomme la partie fautive, jamais le chemin de la racine ni les autres parties.
+          expect(e!.message, cas).not.toContain(root);
+          expect(e!.message, cas).not.toContain('neuf');
+          expect(seen, cas).toEqual([]); // avant tout relevé
+          expect(calls, cas).toEqual([]); // avant toute création
+          expect(listing(), cas).toEqual(['racine']); // rien hors de la racine
+          expect(readdirSync(inner()), cas).toEqual(['la']);
+          expect(readdirSync(join(inner(), 'la')), cas).toEqual([]); // même le niveau valable d'avant n'est pas créé
+        }
+      }
+    });
+  }
+
+  it('la preuve de la revue : « .. » puis « evade », avec création : rien n’est créé hors de la racine, aucun verdict n’est rendu', () => {
+    let verdict: unknown = 'jamais rendu';
+    const e = thrown(() => {
+      verdict = walkPlaceSync(inner(), ['..', 'evade'], { create: true });
+    });
+    expect(e).toMatchObject({ code: 'EINVAL' });
+    expect(verdict).toBe('jamais rendu');
+    expect(existsSync(at('evade'))).toBe(false);
+    expect(listing()).toEqual(['racine']);
+  });
+
+  it('`isPlacePart` dit la même condition, pour un appelant qui trie ses parties avant la marche', () => {
+    for (const [, bad] of FORMS) expect(isPlacePart(bad), JSON.stringify(bad)).toBe(false);
+    for (const good of ['a', 'versions', 'Compte rendu.docx', '..x', 'x..', '...', 'é', ' ', '01a1e561-e9d5-7f76-86ba-53b9d2fb1991']) expect(isPlacePart(good), good).toBe(true);
+  });
+
+  // Filet « strictement sous la racine » : aucune partie acceptée n'en fait sortir hors Windows ; sous Windows, une partie « D: »
+  // (lettre de lecteur) donne un chemin relatif absolu. Essai Windows réel, sauté ailleurs : non éprouvé avant la recette Windows.
+  it.skipIf(process.platform !== 'win32')('Windows : une partie qui est une lettre de lecteur (« D: ») : erreur EINVAL, rien relevé ni créé — ignoré hors Windows : sans objet', () => {
+    const seen: string[] = [];
+    expect(thrown(() => walkPlaceSync(inner(), ['D:', 'evade'], { reads: played({}, seen), create: true }))).toMatchObject({ code: 'EINVAL' });
+    expect(seen).toEqual([]);
+    expect(readdirSync(inner())).toEqual(['la']);
+  });
+
+  it('des noms qui ressemblent à « .. » sans l’être restent des niveaux ordinaires, créés sous la racine', () => {
+    expect(walkPlaceSync(inner(), ['..x', 'x..', '...'], { create: true })).toBeNull();
+    expect(lstatSync(join(inner(), '..x', 'x..', '...')).isDirectory()).toBe(true);
+    expect(listing()).toEqual(['racine']);
+  });
+});
+
 describe('walkPlaceSync, sans création', () => {
   it('rien n’est créé et le premier niveau absent arrête la marche (aucun verdict, rien relevé au-delà)', () => {
     mkdirSync(at('a'));
@@ -369,6 +448,38 @@ describe('témoin : `refusalOf` du service des documents (réécrite sur `walkPl
     expect((e.details ?? {}) as object).not.toHaveProperty('mount');
     expect((await app.call('workspace.mounts')).refused).toEqual([]);
     expect(await rejection(app.call('workspace.allowMount', { place: 'documents', path, acknowledged: true }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('rien à autoriser') });
+  });
+
+  it('un chemin dont une partie n’est pas un nom de niveau (caractère nul, « \\ ») : jamais une exception, comme avant ; les niveaux au-dessus restent jugés', async () => {
+    const NUL = String.fromCharCode(0);
+    const item = await app.call('items.create', { projectId, typeKey: 'note', title: 'Compte rendu C' });
+    const dir = join(shared, item.id);
+    mkdirSync(dir);
+    const path = `files/documents/${item.id}`;
+    // Dossier ordinaire au-dessus : aucun refus, aucune exception (la marche s'arrête avant cette partie, comme le relevé d'avant).
+    for (const bad of [`a${NUL}b`, 'a\\b']) {
+      expect(thrown(() => copyLink(`${path}/${bad}/x`)), JSON.stringify(bad)).toBeNull();
+      expect(copyLink(`${path}/${bad}/x`), JSON.stringify(bad)).toBeNull();
+      expect(copyLink(`${path}/${bad}`), JSON.stringify(bad)).toBeNull();
+    }
+    // Dossier du document joué comme un disque monté sans lettre : il reste refusé (et noté), la partie fautive n'y change rien.
+    const inside = (p: string) => p === dir || p.startsWith(`${dir}${sep}`);
+    const realpath = COPY_PLACE.realpath;
+    COPY_PLACE.realpath = (p) => {
+      if (inside(p)) throw new Error('EINVAL : chemin réel illisible');
+      return realpath(p);
+    };
+    COPY_PLACE.lstat = (p) => {
+      const st = lstatSync(p, { bigint: true });
+      return inside(p) ? (Object.assign(Object.create(Object.getPrototypeOf(st) as object) as typeof st, st, { dev: st.dev + 1000n }) as typeof st) : st;
+    };
+    try {
+      for (const bad of [`a${NUL}b`, 'a\\b']) expect(copyLink(`${path}/${bad}/x`), JSON.stringify(bad)).toBe(dir);
+      expect((await app.call('workspace.mounts')).refused.map((r) => r.path)).toEqual([path]);
+    } finally {
+      COPY_PLACE.realpath = realpath;
+      delete COPY_PLACE.lstat;
+    }
   });
 
   it('un dossier ordinaire : aucun refus ; un niveau absent : aucun refus (rien n’est créé par la marche)', async () => {
