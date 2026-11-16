@@ -2,17 +2,24 @@
  * D234-CHANGEMENT-DOSSIER (UC-02, UC-42 ; fonction touchée : réglage « Dossier des documents » de P4B, UC-25 et UC-27) —
  * changer le « Dossier des documents » sans jamais lire ni écrire à travers un lien.
  *
- * Étape a : seulement les cas qui passent par l'API publique (application réelle, `documents.setFolder`, liens réels,
- * aucun import de `FOLDER_CHANGE`). Les cas marqués « [attend l’étape b] » sont **rouges** tant que `changeFolder`
- * n'a pas été réécrit (étape b de la fiche) : ils ne sont rouges que par leurs assertions, jamais rendus verts
- * artificiellement. Les témoins de la conduite d'aujourd'hui (14, 15, 16, 25, 27) sont verts avant et après.
- * Les cas qui passent par `FOLDER_CHANGE`, `COPY_PLACE` ou `NO_FOLLOW_OPEN` (9, 10 b, 18 à 23) sont écrits à l'étape b.
+ * Étape a : les cas qui passent par l'API publique (application réelle, `documents.setFolder`, liens réels) : 1 à 8, 10 a, 11 à
+ * 13, 17, 24, 26 et 28, rouges contre la base jusqu'à la réécriture de `changeFolder` (étape b), verts depuis ; les témoins de la
+ * conduite d'avant (14, 15, 16, 25, 27) sont verts avant et après.
+ * Étape b : les cas qui passent par les réglages d'essai, jamais lus d'une variable d'environnement : `FOLDER_CHANGE` (`folder.ts` :
+ * relevés de la nouvelle racine, crochets entre un contrôle et un usage), `COPY_PLACE` (racine en usage), `NO_FOLLOW_OPEN.flag`
+ * (ouverture sans `O_NOFOLLOW`) et `vi.mock` de `node:fs` (`openSync` : entre la marche et l'ouverture, ouverture refusée ;
+ * `readdirSync` : lecture d'un dossier refusée) : 9 a à f, 10 b, 18 à 20 et 23, rouges contre la base munie de `FOLDER_CHANGE`
+ * sans changement de conduite ; témoins 21 et 22 ; ordre de la liste des refus (décision O-17 d'ORCH) ; textes des refus, comparés
+ * mot pour mot à la section 5 de la fiche.
  *
  * Un fichier ou un dossier témoin **hors** des deux racines n'est jamais lu ni écrit : son contenu n'apparaît nulle part
  * dans le nouveau dossier, et un dossier témoin reste vide. Liens réels sous Linux ; ignorés avec la raison dans le titre
- * là où ce poste refuse un lien, ou sous le superutilisateur pour les cas de droits.
+ * là où ce poste refuse un lien, ou sous le superutilisateur pour les cas de droits. Les disques montés sans lettre sont joués
+ * (volume et chemin réel d'un dossier ordinaire) : non éprouvé sous Windows (voir `d234-changement-dossier-windows.test.ts`).
  */
+import { createHash } from 'node:crypto';
 import {
+  appendFileSync,
   chmodSync,
   cpSync,
   existsSync,
@@ -30,16 +37,65 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { basename, dirname, join, relative, sep } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { AppSettingsStore } from '../../src/backend/app/settings';
+import { FOLDER_CHANGE } from '../../src/backend/modules/documents/folder';
+import { COPY_PLACE } from '../../src/backend/modules/documents/service';
+import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
+import { placeReads, type PlaceStat } from '../../src/backend/util/place';
 import type { Binding, DocumentsFolderRefusal } from '../../src/core/contracts/api/documents';
 import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { motsInterdits } from '../e2e/helpers/w4-3-mots';
 import { testEnv, type TestEnv } from '../helpers/backend';
+
+/** Crochets de `node:fs` (essai seulement) : chemins surveillés, geste joué juste avant leur première ouverture, erreurs jouées. */
+const hook = vi.hoisted(() => ({
+  /** Chemins dont l'ouverture synchrone en lecture (drapeaux numériques : celle de la suite commune) est surveillée. */
+  watch: [] as string[],
+  /** Appelé une fois, juste avant la première ouverture d'un chemin surveillé (entre la marche et l'ouverture). */
+  beforeOpen: null as (() => void) | null,
+  /** Code de l'erreur levée à l'ouverture d'un chemin surveillé (droit de lecture retiré, fichier verrouillé). */
+  openError: null as string | null,
+  /** Lecture d'un dossier refusée : son chemin et le code de l'erreur (droits, dossier retiré par un autre poste). */
+  listError: null as { path: string; code: string } | null,
+  /** Lecture des octets d'un descripteur contrôlé interrompue (support, partage coupé) : empreinte impossible. */
+  hashError: false,
+}));
+
+vi.mock('../../src/backend/util/hash', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('../../src/backend/util/hash')>();
+  return {
+    ...orig,
+    sha256Fd: (fd: number) => (hook.hashError ? Promise.reject(Object.assign(new Error('EIO: lecture interrompue (essai), read'), { code: 'EIO', syscall: 'read' })) : orig.sha256Fd(fd)),
+  };
+});
+
+vi.mock('node:fs', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('node:fs')>();
+  const openSync = ((path: Parameters<typeof orig.openSync>[0], flags: Parameters<typeof orig.openSync>[1], mode?: Parameters<typeof orig.openSync>[2]) => {
+    const text = String(path);
+    if (typeof flags === 'number' && hook.watch.includes(text)) {
+      const before = hook.beforeOpen;
+      hook.beforeOpen = null;
+      before?.();
+      if (hook.openError !== null) throw Object.assign(new Error(`${hook.openError}: ouverture refusée (essai), open '${text}'`), { code: hook.openError, syscall: 'open', path: text });
+    }
+    return orig.openSync(path, flags, mode);
+  }) as typeof orig.openSync;
+  const readdirSync = ((path: Parameters<typeof orig.readdirSync>[0], options?: unknown) => {
+    const text = String(path);
+    if (hook.listError !== null && hook.listError.path === text) {
+      throw Object.assign(new Error(`${hook.listError.code}: lecture du dossier refusée (essai), scandir '${text}'`), { code: hook.listError.code, syscall: 'scandir', path: text });
+    }
+    return (orig.readdirSync as (p: unknown, o?: unknown) => unknown)(path, options);
+  }) as typeof orig.readdirSync;
+  return { ...orig, openSync, readdirSync, default: { ...orig, openSync, readdirSync } };
+});
 
 const linkRefusal = ((): string | null => {
   const probe = mkdtempSync(join(tmpdir(), 'pos-lien-sonde-'));
@@ -60,9 +116,31 @@ const IGNORE = linkRefusal ? ` — ignoré : ce poste refuse de créer un lien s
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
 const NO_RIGHTS = isRoot || process.platform === 'win32';
 const IGNORE_RIGHTS = isRoot ? ' — ignoré : superutilisateur (les droits ne bloquent rien)' : process.platform === 'win32' ? ' — ignoré sous Windows (droits POSIX)' : '';
-const RED = '[attend l’étape b] ';
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 const SECRET = 'CONTENU-TEMOIN-HORS-DES-RACINES';
+const REAL_PLACE = { realpath: COPY_PLACE.realpath };
+const REAL_READS = FOLDER_CHANGE.reads;
+const REAL_FLAG = NO_FOLLOW_OPEN.flag;
+
+/* Textes des refus : section 5 de la fiche (texte figé), écrits ici en toutes lettres, jamais repris du produit. `x` : le libellé. */
+const MOUNT_ADVICE_TEXT =
+  'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier)';
+const TEXT = {
+  oldLink: (x: string) => `${x} est un lien : Project OS ne le suit pas et ne l’a pas copié. Remettez à sa place le dossier ou le fichier d’origine, puis recommencez.`,
+  oldElsewhere: (x: string) => `${x} ne mène pas à l’endroit attendu : Project OS ne l’a pas lu. Remettez à sa place le dossier ou le fichier d’origine, puis recommencez.`,
+  newElsewhere: (x: string) => `${x} ne mène pas à l’endroit attendu : Project OS n’y a rien écrit. Remettez à sa place le dossier ou le fichier d’origine, puis recommencez.`,
+  oldMount: (x: string) =>
+    `${x} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et ne l’a pas copié. ${MOUNT_ADVICE_TEXT}, puis recommencez le changement.`,
+  newMount: (x: string) =>
+    `Dans le nouveau dossier, ${x} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. Retirez ce point de montage et remettez à sa place un dossier ordinaire, puis recommencez le changement. Vous pouvez aussi changer quand même, puis autoriser ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier) : pour y recopier ensuite ses documents, revenez à l’ancien dossier puis à celui-ci.`,
+  newNotFolder: (x: string) => `Dans le nouveau dossier, ${x} n’est pas un dossier : Project OS n’y a rien écrit. Retirez cet élément, puis recommencez.`,
+  otherName: (x: string) => `${x} a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a pas copié. Retirez l’autre nom, puis recommencez.`,
+  newLink: (x: string) => `Dans le nouveau dossier, ${x} est un lien (ou n’est pas un fichier ordinaire) : Project OS ne l’a ni lu ni remplacé. Retirez cet élément, puis recommencez.`,
+  oldFolderUnread: (x: string) => `${x} n’a pas pu être lu (droits du dossier partagé, ou dossier retiré par un autre poste). Rétablissez l’accès, puis recommencez.`,
+  oldFileUnread: (x: string) => `${x} n’a pas pu être lu jusqu’au bout (ouvert dans un éditeur ?). Fermez le document, puis recommencez.`,
+  /** Hors du tableau de la fiche (section 3, points 3 et 4 : cible apparue pendant la copie, copie publiée qui ne se vérifie pas). */
+  newChanged: (x: string) => `Dans le nouveau dossier, ${x} a changé pendant la copie : Project OS n’y a rien laissé qu’il n’ait vérifié. Vérifiez ce dossier, puis recommencez.`,
+};
 
 let env: TestEnv;
 let app: BackendApp;
@@ -142,6 +220,7 @@ function expectRefused(refused: DocumentsFolderRefusal[] | undefined, match: Par
     expect(r.advice.length).toBeGreaterThan(0);
     for (const t of [r.label, r.advice]) {
       expect(t).not.toMatch(UUID);
+      expect(motsInterdits(t).map(([nom]) => nom), t).toEqual([]);
       for (const root of [A, B, dir, outside]) expect(t.includes(root)).toBe(false);
     }
   }
@@ -150,6 +229,9 @@ const generate = async (title: string) => {
   const g = await app.call('documents.generate', { projectId, templateId, title });
   return { id: g.document.item.id, version: g.version.relativePath, working: g.document.workingPath!, title };
 };
+/** Libellés attendus : le dossier du document, puis ce que c'est (jamais un identifiant ni un nom de fichier). */
+const folderLabel = (d: { title: string }) => `Dossier du document « ${d.title} »`;
+const versionLabel = (d: { title: string }) => `${folderLabel(d)}, une version`;
 /** Rend un chemin inaccessible (droits) jusqu'à la fin de l'essai. */
 const withoutRights = (path: string, mode: number) => {
   chmodSync(path, mode);
@@ -178,6 +260,14 @@ beforeEach(async () => {
   d2 = await generate('Doc deux');
 });
 afterEach(() => {
+  COPY_PLACE.realpath = REAL_PLACE.realpath;
+  delete COPY_PLACE.lstat;
+  delete COPY_PLACE.stat;
+  delete COPY_PLACE.platform;
+  FOLDER_CHANGE.reads = REAL_READS;
+  for (const key of ['platform', 'beforeSource', 'beforeCopy', 'beforeRecheck', 'afterCreate', 'betweenFiles'] as const) delete FOLDER_CHANGE[key];
+  NO_FOLLOW_OPEN.flag = REAL_FLAG;
+  Object.assign(hook, { watch: [], beforeOpen: null, openError: null, listError: null, hashError: false });
   for (const f of restoreRights.splice(0).reverse()) {
     try {
       f();
@@ -195,14 +285,14 @@ async function intoA(): Promise<void> {
 }
 
 describe('D234 — côté ancien dossier (API publique)', () => {
-  it.skipIf(NO_LINK)(`${RED}(1) une version remplacée par un lien de fichier : rien n’en est lu, listée, réglage gardé, le reste copié${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(1) une version remplacée par un lien de fichier : rien n’en est lu, listée, réglage gardé, le reste copié${IGNORE}`, async () => {
     await intoA();
     const v1 = inRoot(A, d1.version);
     unlinkSync(v1);
     symlinkSync(join(outside, 'secret.txt'), v1);
     const f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.oldLink(versionLabel(d1)) });
     expect(f?.details?.refusedCount).toBeGreaterThanOrEqual(1);
     expect(await currentFolder()).toBe(A);
     expect(existsSync(inRoot(B, d1.version))).toBe(false);
@@ -210,7 +300,7 @@ describe('D234 — côté ancien dossier (API publique)', () => {
     expectNoSecretIn(B);
   });
 
-  it.skipIf(NO_LINK)(`${RED}(2) même cas, puis « Changer quand même » : changement fait, refus et manquants dits, trace sans chemin ni titre${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(2) même cas, puis « Changer quand même » : changement fait, refus et manquants dits, trace sans chemin ni titre${IGNORE}`, async () => {
     await intoA();
     const v1 = inRoot(A, d1.version);
     unlinkSync(v1);
@@ -232,7 +322,7 @@ describe('D234 — côté ancien dossier (API publique)', () => {
     expectNoSecretIn(B);
   });
 
-  it.skipIf(NO_LINK)(`${RED}(3) le dossier d’un document remplacé par un lien vers un dossier hors des racines : rien lu au-delà, listé, le reste copié${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(3) le dossier d’un document remplacé par un lien vers un dossier hors des racines : rien lu au-delà, listé, le reste copié${IGNORE}`, async () => {
     await intoA();
     const folder = join(A, d1.id);
     const away = join(outside, 'dossier-du-document');
@@ -241,47 +331,47 @@ describe('D234 — côté ancien dossier (API publique)', () => {
     symlinkSync(away, folder, 'dir');
     const f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.oldLink(folderLabel(d1)) });
     expect(existsSync(join(B, d1.id))).toBe(false);
     expect(existsSync(inRoot(B, d2.version))).toBe(true);
     expectNoSecretIn(B);
   });
 
-  it.skipIf(NO_LINK)(`${RED}(4) « modeles » remplacé par un lien : les modèles listés, rien lu${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(4) « modeles » remplacé par un lien : les modèles listés, rien lu${IGNORE}`, async () => {
     await intoA();
     const away = join(outside, 'modeles-ailleurs');
     renameSync(join(A, 'modeles'), away);
     symlinkSync(away, join(A, 'modeles'), 'dir');
     const f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true, label: 'Un dossier des modèles', advice: TEXT.oldLink('Un dossier des modèles') });
     expect(existsSync(inRoot(B, templateRel))).toBe(false);
     expect(existsSync(join(B, 'modeles'))).toBe(false);
     expect(existsSync(inRoot(B, d1.version))).toBe(true);
   });
 
-  it(`${RED}(5) un fichier à second nom (lien physique hors des racines) : « otherName », rien copié`, async () => {
+  it(`(5) un fichier à second nom (lien physique hors des racines) : « otherName », rien copié`, async () => {
     await intoA();
     linkSync(inRoot(A, d1.version), join(outside, 'second-nom.docx'));
     const f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'old', cause: 'otherName', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'otherName', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.otherName(versionLabel(d1)) });
     expect(existsSync(inRoot(B, d1.version))).toBe(false);
     expect(existsSync(inRoot(B, d2.version))).toBe(true);
   });
 
-  it.skipIf(NO_RIGHTS)(`${RED}(10 a) un fichier sans droit de lecture dès le départ : listé « illisible », les autres copiés${IGNORE_RIGHTS}`, async () => {
+  it.skipIf(NO_RIGHTS)(`(10 a) un fichier sans droit de lecture dès le départ : listé « illisible », les autres copiés${IGNORE_RIGHTS}`, async () => {
     await intoA();
     const v1 = inRoot(A, d1.version);
     withoutRights(v1, 0o000);
     const f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'old', cause: 'unreadable', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'unreadable', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.oldFileUnread(versionLabel(d1)) });
     expect(existsSync(inRoot(B, d2.version))).toBe(true);
     expect(await currentFolder()).toBe(A);
   });
 
-  it.skipIf(NO_LINK)(`${RED}(11) un élément refusé qui ne contient rien d’enregistré : changement sans confirmation, élément listé${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(11) un élément refusé qui ne contient rien d’enregistré : changement sans confirmation, élément listé${IGNORE}`, async () => {
     await intoA();
     symlinkSync(join(outside, 'secret.txt'), join(A, d1.id, 'versions', 'piece-jointe.docx'));
     const r = await setFolder(B);
@@ -292,7 +382,7 @@ describe('D234 — côté ancien dossier (API publique)', () => {
     expectNoSecretIn(B);
   });
 
-  it.skipIf(NO_LINK)(`${RED}(12) recommencer après correction : déjà copiés « déjà présents à l’identique », le reste copié, le réglage change${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(12) recommencer après correction : déjà copiés « déjà présents à l’identique », le reste copié, le réglage change${IGNORE}`, async () => {
     await intoA();
     const v1 = inRoot(A, d1.version);
     const original = readFileSync(v1);
@@ -313,7 +403,7 @@ describe('D234 — côté ancien dossier (API publique)', () => {
     expect((await app.call('documents.get', { documentId: d1.id })).versions[0]!.intact).toBe(true);
   });
 
-  it.skipIf(NO_LINK)(`${RED}(13) retour dans l’espace avec une version refusée absente de l’espace : VALIDATION avec la liste ; acceptRefused sans effet${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(13) retour dans l’espace avec une version refusée absente de l’espace : VALIDATION avec la liste ; acceptRefused sans effet${IGNORE}`, async () => {
     await intoA();
     const d3 = await generate('Doc trois'); // seulement dans A
     const v3 = inRoot(A, d3.version);
@@ -329,30 +419,30 @@ describe('D234 — côté ancien dossier (API publique)', () => {
     expectNoSecretIn(join(dir, 'files', 'documents'));
   });
 
-  it.skipIf(NO_RIGHTS)(`${RED}(28) le dossier d’un document sans droit de lecture : refusé, listé avec holdsRecorded d’après la base, le reste copié${IGNORE_RIGHTS}`, async () => {
+  it.skipIf(NO_RIGHTS)(`(28) le dossier d’un document sans droit de lecture : refusé, listé avec holdsRecorded d’après la base, le reste copié${IGNORE_RIGHTS}`, async () => {
     await intoA();
     withoutRights(join(A, d1.id), 0o300);
     const f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'old', cause: 'unreadable', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'unreadable', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.oldFolderUnread(folderLabel(d1)) });
     expect(existsSync(inRoot(B, d2.version))).toBe(true);
     expect(await currentFolder()).toBe(A);
   });
 });
 
 describe('D234 — côté nouveau dossier (API publique)', () => {
-  it.skipIf(NO_LINK)(`${RED}(6) le dossier d’un document connu est un lien vers un dossier témoin : rien n’est créé ni écrit à travers${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(6) le dossier d’un document connu est un lien vers un dossier témoin : rien n’est créé ni écrit à travers${IGNORE}`, async () => {
     await intoA();
     symlinkSync(join(outside, 'temoin-dossier'), join(B, d1.id), 'dir');
     const f = await failureOf(setFolder(B));
     expect(readdirSync(join(outside, 'temoin-dossier'))).toEqual([]);
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'new', cause: 'link', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'link', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.newLink(folderLabel(d1)) });
     expect(existsSync(inRoot(B, d2.version))).toBe(true);
     expect(await currentFolder()).toBe(A);
   });
 
-  it.skipIf(NO_LINK)(`${RED}(7) la cible est un lien de fichier (mort, puis vers un fichier témoin) : jamais « déjà présente », jamais lue ni remplacée, listée${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(7) la cible est un lien de fichier (mort, puis vers un fichier témoin) : jamais « déjà présente », jamais lue ni remplacée, listée${IGNORE}`, async () => {
     await intoA();
     const target = inRoot(B, d1.version);
     mkdirSync(join(target, '..'), { recursive: true });
@@ -360,7 +450,7 @@ describe('D234 — côté nouveau dossier (API publique)', () => {
     symlinkSync(join(outside, 'absent.docx'), target);
     let f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'new', cause: 'link', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'link', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.newLink(versionLabel(d1)) });
     expect(existsSync(join(outside, 'absent.docx'))).toBe(false);
     // Lien vers un fichier témoin qui porte les octets de la version : jamais compté « déjà présent ».
     unlinkSync(target);
@@ -376,7 +466,7 @@ describe('D234 — côté nouveau dossier (API publique)', () => {
     expect(await currentFolder()).toBe(A);
   });
 
-  it(`${RED}(8) la cible a un second nom : refusée, jamais « déjà présente »`, async () => {
+  it(`(8) la cible a un second nom : refusée, jamais « déjà présente »`, async () => {
     await intoA();
     const target = inRoot(B, d1.version);
     mkdirSync(join(target, '..'), { recursive: true });
@@ -384,22 +474,22 @@ describe('D234 — côté nouveau dossier (API publique)', () => {
     linkSync(target, join(outside, 'second-nom-cible.docx'));
     const f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'new', cause: 'otherName', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'otherName', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.otherName(versionLabel(d1)) });
     expect(await currentFolder()).toBe(A);
   });
 
-  it(`${RED}(26) le dossier d’un document est un fichier ordinaire là où un dossier est attendu : refusé, listé, le reste copié`, async () => {
+  it(`(26) le dossier d’un document est un fichier ordinaire là où un dossier est attendu : refusé, listé, le reste copié`, async () => {
     await intoA();
     writeFileSync(join(B, d1.id), 'pas un dossier');
     const f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
-    expectRefused(f?.details?.refused, { side: 'new', cause: 'notRegular', holdsRecorded: true });
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'notRegular', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.newNotFolder(folderLabel(d1)) });
     expect(existsSync(inRoot(B, d2.version))).toBe(true);
     expect(readFileSync(join(B, d1.id), 'utf8')).toBe('pas un dossier');
     expect(await currentFolder()).toBe(A);
   });
 
-  it.skipIf(NO_LINK)(`${RED}(17) après « Changer quand même » avec un lien de dossier côté nouveau : même dossier sans copie ; retour à l’ancien lisible ; après correction, les manquants copiés${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(17) après « Changer quand même » avec un lien de dossier côté nouveau : même dossier sans copie ; retour à l’ancien lisible ; après correction, les manquants copiés${IGNORE}`, async () => {
     await intoA();
     const link = join(B, d1.id);
     symlinkSync(join(outside, 'temoin-dossier'), link, 'dir');
@@ -426,7 +516,7 @@ describe('D234 — côté nouveau dossier (API publique)', () => {
 });
 
 describe('D234 — critère du choix 2 (décision O-4, API publique)', () => {
-  it.skipIf(NO_LINK)(`${RED}(24 a) espace → B avec « Changer quand même » (B/<id> est un lien), puis retour dans l’espace : sans confirmation${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(24 a) espace → B avec « Changer quand même » (B/<id> est un lien), puis retour dans l’espace : sans confirmation${IGNORE}`, async () => {
     symlinkSync(join(outside, 'temoin-dossier'), join(B, d1.id), 'dir');
     const r = await setFolder(B, true);
     expect(r.folder).toBe(B);
@@ -446,14 +536,14 @@ describe('D234 — critère du choix 2 (décision O-4, API publique)', () => {
     symlinkSync(away, join(B, d1.id), 'dir');
   }
 
-  it.skipIf(NO_LINK)(`${RED}(24 b) B → A, A contient déjà au même contenu les fichiers de l’élément refusé : changement sans acceptRefused${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(24 b) B → A, A contient déjà au même contenu les fichiers de l’élément refusé : changement sans acceptRefused${IGNORE}`, async () => {
     await bWithLinkAndAFilled();
     const r = await setFolder(A);
     expect(r.folder).toBe(A);
     expectRefused(r.refused, { side: 'old', cause: 'link', holdsRecorded: false });
   });
 
-  it.skipIf(NO_LINK)(`${RED}(24 c) même cas, une version de A d’un autre contenu que la base : CONFLICT, holdsRecorded${IGNORE}`, async () => {
+  it.skipIf(NO_LINK)(`(24 c) même cas, une version de A d’un autre contenu que la base : CONFLICT, holdsRecorded${IGNORE}`, async () => {
     await bWithLinkAndAFilled();
     const inA = inRoot(A, d1.version);
     chmodSync(inA, 0o644);
@@ -533,5 +623,528 @@ describe('D234 — témoins de la conduite d’aujourd’hui (verts avant et apr
     const v = (await app2.call('documents.get', { documentId: doc.item.id })).versions[0]!;
     expect(v.absolutePath.startsWith(join(dir2, 'files', 'documents'))).toBe(true);
     expect(v.intact).toBe(true);
+  });
+});
+
+/* ====================================================================================================================== */
+/* Étape b : réglages d'essai (`FOLDER_CHANGE`, `COPY_PLACE`, `NO_FOLLOW_OPEN`, `vi.mock` de `node:fs`)                     */
+/* ====================================================================================================================== */
+
+const sha256Of = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
+const under = (target: string) => (p: string) => p === target || p.startsWith(`${target}${sep}`);
+/** Relevé d'un nœud comme s'il était sur un autre volume que son dossier parent. */
+function onOtherVolume(p: string): PlaceStat {
+  const st = lstatSync(p, { bigint: true });
+  return Object.assign(Object.create(Object.getPrototypeOf(st) as object) as typeof st, st, { dev: st.dev + 1000n });
+}
+/**
+ * Relevés joués pour `targets` (et dessous) : `mount`, les deux signes (autre volume, chemin réel illisible : disque monté sans
+ * lettre) ; `elsewhere`, chemin réel lisible qui mène ailleurs (même volume joué que `mount` : une autorisation donnée au disque
+ * désigne encore ce dossier) ; `otherVolume` et `unreadable`, un seul signe chacun.
+ */
+function played(kind: 'mount' | 'elsewhere' | 'otherVolume' | 'unreadable', ...targets: string[]): { realpath(p: string): string; lstat(p: string): PlaceStat } {
+  const inside = (p: string) => targets.some((target) => under(target)(p));
+  return {
+    realpath: (p) => {
+      if (inside(p) && (kind === 'mount' || kind === 'unreadable')) throw new Error('EINVAL : chemin réel illisible');
+      if (inside(p) && kind === 'elsewhere') return join(outside, 'ailleurs', basename(p));
+      return REAL_PLACE.realpath(p);
+    },
+    lstat: (p) => (inside(p) && kind !== 'unreadable' ? onOtherVolume(p) : lstatSync(p, { bigint: true })),
+  };
+}
+/** Racine en usage (`COPY_PLACE`, règle à deux signes du service). */
+function inUsePlayed(kind: Parameters<typeof played>[0], ...targets: string[]): void {
+  const reads = played(kind, ...targets);
+  COPY_PLACE.realpath = reads.realpath;
+  COPY_PLACE.lstat = reads.lstat;
+}
+/** Nouvelle racine (`FOLDER_CHANGE.reads`, marche de `changeFolder`). */
+function newPlayed(kind: Parameters<typeof played>[0], ...targets: string[]): void {
+  FOLDER_CHANGE.reads = placeReads(played(kind, ...targets));
+}
+const mounts = () => app.call('workspace.mounts');
+const allowMount = (id: string) => app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${id}`, acknowledged: true });
+const tempsIn = (root: string) => regularFiles(root).filter((f) => f.endsWith('.project-os-tmp'));
+
+describe('D234 — remplacements entre contrôle et usage (étape b, crochets de FOLDER_CHANGE)', () => {
+  it.skipIf(NO_LINK)(`(9 a) le fichier remplacé par un lien après la liste, avant la suite commune : refusé « link », rien du témoin publié${IGNORE}`, async () => {
+    await intoA();
+    const v1 = inRoot(A, d1.version);
+    let swaps = 0;
+    FOLDER_CHANGE.beforeSource = (source) => {
+      if (source !== v1 || swaps > 0) return;
+      swaps += 1;
+      unlinkSync(v1);
+      symlinkSync(join(outside, 'secret.txt'), v1);
+    };
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(swaps).toBe(1);
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.oldLink(versionLabel(d1)) });
+    expect(existsSync(inRoot(B, d1.version))).toBe(false);
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expectNoSecretIn(B);
+    expect(tempsIn(B)).toEqual([]);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it('(9 b) le fichier remplacé par un autre contenu après le premier verdict : l’empreinte copiée est celle de l’original, rien publié, « a changé »', async () => {
+    await intoA();
+    const v1 = inRoot(A, d1.version);
+    const original = readFileSync(v1);
+    let seen: string | null = null;
+    FOLDER_CHANGE.beforeCopy = (source) => {
+      if (source !== v1) return;
+      unlinkSync(v1);
+      writeFileSync(v1, 'AUTRE CONTENU, posé après le premier verdict');
+    };
+    FOLDER_CHANGE.beforeRecheck = (copy, source) => {
+      if (source === v1) seen = copy.sha256;
+    };
+    const f = await failureOf(setFolder(B));
+    expect(seen).toBe(sha256Of(original));
+    expect(f?.code).toBe('CONFLICT');
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'changed', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.oldFileUnread(versionLabel(d1)) });
+    expect(existsSync(inRoot(B, d1.version))).toBe(false);
+    expect(tempsIn(B)).toEqual([]);
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it.skipIf(NO_LINK)(`(9 c) un dossier échangé contre un lien entre la marche et l’ouverture, puis remis : refusé au premier verdict, rien du témoin écrit nulle part${IGNORE}`, async () => {
+    await intoA();
+    const v1 = inRoot(A, d1.version);
+    const folder = join(A, d1.id);
+    // Dossier témoin, hors des racines : même arborescence, le fichier du même nom porte le contenu témoin.
+    const decoy = join(outside, 'dossier-echange');
+    const decoyFile = join(decoy, relative(folder, v1));
+    mkdirSync(dirname(decoyFile), { recursive: true });
+    writeFileSync(decoyFile, SECRET);
+    const kept = join(outside, 'dossier-garde');
+    let restored = 0;
+    let rechecks = 0;
+    hook.watch = [v1];
+    hook.beforeOpen = () => {
+      renameSync(folder, kept);
+      symlinkSync(decoy, folder, 'dir');
+    };
+    // Si le premier verdict manquait, le dossier d'origine serait remis ici et les contrôles d'après ne verraient rien.
+    FOLDER_CHANGE.beforeCopy = (source) => {
+      if (source !== v1) return;
+      restored += 1;
+      unlinkSync(folder);
+      renameSync(kept, folder);
+    };
+    FOLDER_CHANGE.beforeRecheck = (_copy, source) => {
+      if (source === v1) rechecks += 1;
+    };
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(hook.beforeOpen, 'le crochet d’avant l’ouverture a joué').toBeNull();
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.oldLink(folderLabel(d1)) });
+    expect(restored).toBe(0);
+    expect(rechecks).toBe(0);
+    expect(existsSync(inRoot(B, d1.version))).toBe(false);
+    expectNoSecretIn(B);
+    expect(tempsIn(B)).toEqual([]);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it.skipIf(NO_LINK)(`(9 d) un niveau créé du nouveau dossier échangé contre un lien : vu par la marche d’avant la copie, rien écrit, témoin vide${IGNORE}`, async () => {
+    await intoA();
+    const witness = join(outside, 'temoin-dossier');
+    const target = join(B, d1.id);
+    let swaps = 0;
+    let rechecks = 0;
+    FOLDER_CHANGE.afterCreate = (directory) => {
+      if (swaps > 0 || !under(target)(directory)) return;
+      swaps += 1;
+      renameSync(target, join(outside, 'niveau-cree'));
+      symlinkSync(witness, target, 'dir');
+    };
+    FOLDER_CHANGE.beforeRecheck = (_copy, _source, to) => {
+      if (under(target)(to)) rechecks += 1;
+    };
+    const f = await failureOf(setFolder(B));
+    expect(readdirSync(witness)).toEqual([]);
+    expect(f?.code).toBe('CONFLICT');
+    expect(swaps).toBe(1);
+    expect(rechecks).toBe(0);
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'link', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.newLink(folderLabel(d1)) });
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it.skipIf(NO_LINK)(`(9 e) le dossier de la cible échangé contre un lien après la marche d’avant la copie : rien publié, temporaire retiré, élément signalé (limite connue : le temporaire passe un instant par le lien)${IGNORE}`, async () => {
+    await intoA();
+    const witness = join(outside, 'temoin-dossier');
+    const target = join(B, d1.id);
+    let swaps = 0;
+    const atRecheck: string[] = [];
+    FOLDER_CHANGE.beforeCopy = (_source, to) => {
+      if (swaps > 0 || !under(target)(to)) return;
+      swaps += 1;
+      renameSync(target, join(outside, 'cible-gardee'));
+      symlinkSync(witness, target, 'dir');
+    };
+    FOLDER_CHANGE.beforeRecheck = (copy, _source, to) => {
+      if (under(target)(to)) atRecheck.push(`temporaire présent : ${existsSync(copy.temp)} ; fichiers du témoin : ${regularFiles(witness).length}`);
+    };
+    const f = await failureOf(setFolder(B));
+    expect(regularFiles(witness)).toEqual([]);
+    expect(f?.code).toBe('CONFLICT');
+    expect(swaps).toBe(1);
+    // Limite connue : la copie du nœud vérifié (jamais un fichier lu hors des racines) a été écrite à travers le lien, puis retirée.
+    expect(atRecheck).toEqual(['temporaire présent : true ; fichiers du témoin : 1']);
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'link', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.newLink(folderLabel(d1)) });
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it('(9 f) la source agrandie après la copie, avant la publication : rien publié, « a changé »', async () => {
+    await intoA();
+    const v1 = inRoot(A, d1.version);
+    let grown = 0;
+    FOLDER_CHANGE.beforeRecheck = (_copy, source) => {
+      if (source !== v1 || grown > 0) return;
+      grown += 1;
+      chmodSync(v1, 0o644);
+      appendFileSync(v1, 'quelques octets de plus');
+    };
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(grown).toBe(1);
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'changed', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.oldFileUnread(versionLabel(d1)) });
+    expect(existsSync(inRoot(B, d1.version))).toBe(false);
+    expect(tempsIn(B)).toEqual([]);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it('(10 b) le droit de lecture du fichier suivant retiré entre deux fichiers, après son plan : listé « illisible », les autres copiés', async () => {
+    await intoA();
+    const v1 = inRoot(A, d1.version);
+    let refusedOpen = 0;
+    FOLDER_CHANGE.betweenFiles = (next) => {
+      if (next !== v1) return;
+      refusedOpen += 1;
+      // Droit retiré pour de bon là où il bloque ; ouverture refusée jouée partout (superutilisateur, Windows).
+      if (!NO_RIGHTS) withoutRights(v1, 0o000);
+      hook.watch = [v1];
+      hook.openError = 'EACCES';
+    };
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(refusedOpen).toBe(1);
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'unreadable', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.oldFileUnread(versionLabel(d1)) });
+    expect(f?.details?.refusedCount).toBe(1);
+    expect(existsSync(inRoot(B, d1.version))).toBe(false);
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expect(f?.details?.copied).toBeGreaterThan(0);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it.each([
+    ['EACCES', 'droits du dossier partagé'],
+    ['ENOENT', 'dossier retiré par un autre poste pendant la liste'],
+  ])('(28, joué) la lecture du dossier d’un document refusée (%s : %s) : listé avec holdsRecorded d’après la base, le reste copié', async (code) => {
+    await intoA();
+    hook.listError = { path: join(A, d1.id), code };
+    const f = await failureOf(setFolder(B));
+    hook.listError = null;
+    expect(f?.code).toBe('CONFLICT');
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'unreadable', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.oldFolderUnread(folderLabel(d1)) });
+    expect(f?.details?.refusedCount).toBe(1);
+    expect(existsSync(join(B, d1.id))).toBe(false);
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it('(lecture interrompue) l’empreinte d’un fichier déjà présent ne peut pas être lue jusqu’au bout : listé « illisible », jamais un arrêt du changement', async () => {
+    await intoA();
+    expect((await setFolder(B)).folder).toBe(B);
+    expect((await setFolder(A)).folder).toBe(A); // les fichiers sont maintenant des deux côtés : le plan compare leurs empreintes
+    hook.hashError = true;
+    const f = await failureOf(setFolder(B));
+    hook.hashError = false;
+    expect(f?.code).toBe('CONFLICT');
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'unreadable', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.oldFileUnread(versionLabel(d1)) });
+    expect(f?.details?.refused?.every((r) => r.side === 'old' && r.cause === 'unreadable')).toBe(true);
+    expect(f?.details).toMatchObject({ copied: 0, alreadyThere: 0 });
+    expect(await currentFolder()).toBe(A);
+    // La lecture rétablie : tout est reconnu « déjà présent à l'identique ».
+    const r = await setFolder(B);
+    expect(r).toMatchObject({ folder: B, copied: 0, missing: 0 });
+    expect(r.alreadyThere).toBeGreaterThanOrEqual(5);
+    expect(r.refused).toBeUndefined();
+  });
+
+  it('(cible apparue pendant la copie) un fichier posé à la place de la cible après le plan : jamais remplacé, listé, le reste copié', async () => {
+    await intoA();
+    const target = inRoot(B, d1.version);
+    let planted = 0;
+    FOLDER_CHANGE.beforeCopy = (_source, to) => {
+      if (to !== target || planted > 0) return;
+      planted += 1;
+      writeFileSync(target, 'posé par un autre poste');
+    };
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(planted).toBe(1);
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'changed', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.newChanged(versionLabel(d1)) });
+    expect(readFileSync(target, 'utf8')).toBe('posé par un autre poste');
+    expect(tempsIn(B)).toEqual([]);
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expect(await currentFolder()).toBe(A);
+  });
+});
+
+describe('D234 — après la publication : la cible est relue (étape b)', () => {
+  it('le temporaire de la copie resté comme second nom (retrait échoué) est retiré de nouveau : la copie est bonne', async () => {
+    await intoA();
+    const target = inRoot(B, d1.version);
+    let temp = '';
+    FOLDER_CHANGE.beforeRecheck = (copy, _source, to) => {
+      if (to === target) temp = copy.temp;
+    };
+    hook.watch = [target];
+    hook.beforeOpen = () => linkSync(target, temp); // première ouverture de la cible : sa relecture, juste après la publication
+    const r = await setFolder(B);
+    expect(hook.beforeOpen, 'le crochet d’avant la relecture a joué').toBeNull();
+    expect(r.folder).toBe(B);
+    expect(r.refused).toBeUndefined();
+    expect(r.missing).toBe(0);
+    expect(existsSync(temp)).toBe(false);
+    expect(lstatSync(target).nlink).toBe(1);
+    expect(readFileSync(target).equals(readFileSync(inRoot(A, d1.version)))).toBe(true);
+  });
+
+  it('un autre second nom sur la copie publiée : la copie est retirée, l’élément signalé, l’autre nom jamais touché', async () => {
+    await intoA();
+    const target = inRoot(B, d1.version);
+    const other = join(outside, 'second-nom-de-la-copie.docx');
+    hook.watch = [target];
+    hook.beforeOpen = () => linkSync(target, other);
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(hook.beforeOpen, 'le crochet d’avant la relecture a joué').toBeNull();
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'changed', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.newChanged(versionLabel(d1)) });
+    expect(existsSync(target)).toBe(false);
+    expect(existsSync(other)).toBe(true);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it('la copie publiée altérée avant sa relecture : elle est retirée, l’élément signalé, le reste copié', async () => {
+    await intoA();
+    const target = inRoot(B, d1.version);
+    hook.watch = [target];
+    hook.beforeOpen = () => {
+      chmodSync(target, 0o644);
+      writeFileSync(target, 'contenu altéré après la publication');
+    };
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(hook.beforeOpen, 'le crochet d’avant la relecture a joué').toBeNull();
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'changed', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.newChanged(versionLabel(d1)) });
+    expect(existsSync(target)).toBe(false);
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expect(await currentFolder()).toBe(A);
+  });
+});
+
+describe('D234 — ordre de la liste des refus (décision O-17 d’ORCH, étape b)', () => {
+  it.skipIf(NO_LINK)(`plus de 50 éléments refusés dont un seul retient un document : il est rendu en tête, l’écran peut montrer le choix${IGNORE}`, async () => {
+    await intoA();
+    // 55 liens sans rien d'enregistré, listés avant le dossier de tout document (leur nom précède tout identifiant).
+    for (let i = 0; i < 55; i += 1) symlinkSync(join(outside, 'secret.txt'), join(A, `000-lien-${String(i).padStart(2, '0')}`));
+    const v1 = inRoot(A, d1.version);
+    unlinkSync(v1);
+    symlinkSync(join(outside, 'secret.txt'), v1);
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(f?.details?.refusedCount).toBe(56);
+    expect(f?.details?.refused).toHaveLength(50);
+    expect(f?.details?.refused?.[0]).toMatchObject({ side: 'old', cause: 'link', holdsRecorded: true, label: versionLabel(d1) });
+    expect(f?.details?.refused?.filter((r) => r.holdsRecorded)).toHaveLength(1);
+    expectNoSecretIn(B);
+    // « Changer quand même » : même ordre dans le résultat, et la trace dit que le choix a été fait.
+    const r = await setFolder(B, true);
+    expect(r.folder).toBe(B);
+    expect(r.refusedCount).toBe(56);
+    expect(r.refused).toHaveLength(50);
+    expect(r.refused?.[0]).toMatchObject({ holdsRecorded: true, label: versionLabel(d1) });
+    const events = app.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'documents.folder.changed' ORDER BY seq");
+    expect(JSON.parse(events.at(-1)!.data)).toMatchObject({ refused: 56, accepted: true });
+  });
+
+  it.skipIf(NO_LINK)(`sans élément qui retient un document, la trace ne dit pas « accepté », même si le choix était envoyé${IGNORE}`, async () => {
+    await intoA();
+    symlinkSync(join(outside, 'secret.txt'), join(A, d1.id, 'versions', 'piece-jointe.docx'));
+    const r = await setFolder(B, true);
+    expect(r.folder).toBe(B);
+    expect(r.refusedCount).toBe(1);
+    expect(r.refused?.[0]).toMatchObject({ side: 'old', cause: 'link', holdsRecorded: false, label: `${folderLabel(d1)}, un autre fichier` });
+    const events = app.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'documents.folder.changed' ORDER BY seq");
+    expect(JSON.parse(events.at(-1)!.data)).toMatchObject({ refused: 1, accepted: false });
+    expect(JSON.parse(events.at(0)!.data)).toMatchObject({ refused: 0, accepted: false });
+  });
+});
+
+describe('D234 — cas Windows simulés sous Linux (étape b : relevés joués, jamais une variable d’environnement)', () => {
+  it('(18) ancien dossier : un dossier de document est un disque monté sans lettre : refusé et noté ; autorisé, le changement le copie', async () => {
+    await intoA();
+    inUsePlayed('mount', join(A, d1.id));
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'unletteredMount', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.oldMount(folderLabel(d1)) });
+    expect(f?.details?.refusedCount).toBe(1);
+    expect(existsSync(join(B, d1.id))).toBe(false);
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expect(await currentFolder()).toBe(A);
+    expect((await mounts()).refused).toEqual([expect.objectContaining({ place: 'documents', path: `files/documents/${d1.id}`, label: folderLabel(d1) })]);
+    const allowed = await allowMount(d1.id);
+    expect(allowed.refused).toEqual([]);
+    expect(allowed.allowed).toEqual([expect.objectContaining({ place: 'documents', path: `files/documents/${d1.id}` })]);
+    const r = await setFolder(B);
+    expect(r.folder).toBe(B);
+    expect(r.refused).toBeUndefined();
+    expect(r.copied).toBeGreaterThanOrEqual(2);
+    expect(r.missing).toBe(0);
+    expect(readFileSync(inRoot(B, d1.version)).equals(readFileSync(inRoot(A, d1.version)))).toBe(true);
+  });
+
+  it('(18, entre la marche et l’ouverture) un disque monté sans lettre apparu sous un dossier déjà relevé : refusé au premier verdict par la marche de la racine en usage', async () => {
+    await intoA();
+    const v1 = inRoot(A, d1.version);
+    hook.watch = [v1];
+    hook.beforeOpen = () => inUsePlayed('mount', join(A, d1.id));
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(hook.beforeOpen, 'le crochet d’avant l’ouverture a joué').toBeNull();
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'unletteredMount', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.oldMount(folderLabel(d1)) });
+    expect(existsSync(inRoot(B, d1.version))).toBe(false);
+    expect(tempsIn(B)).toEqual([]);
+    expect((await mounts()).refused).toEqual([expect.objectContaining({ place: 'documents', path: `files/documents/${d1.id}` })]);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it('(19) nouveau dossier : disque monté sans lettre : a. refusé seul, sans note ; b. « Changer quand même » : noté, autorisable ; c. ancien puis nouveau : reconnu sans note, manquants copiés', async () => {
+    await intoA();
+    const mount = join(B, d1.id);
+    mkdirSync(mount);
+    newPlayed('mount', mount);
+    inUsePlayed('mount', mount); // le même disque, vu par le service dès que B est en usage
+    // a. Avant le changement : refusé seul, rien écrit, le reste copié ; la rubrique ne le montre pas (le geste échouerait).
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'unletteredMount', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.newMount(folderLabel(d1)) });
+    expect(f?.details?.refusedCount).toBe(1);
+    expect(readdirSync(mount)).toEqual([]);
+    expect(existsSync(inRoot(B, d2.version))).toBe(true);
+    expect((await mounts()).refused).toEqual([]);
+    expect(await currentFolder()).toBe(A);
+    // b. « Changer quand même » : la rubrique le montre aussitôt, et l'autorisation réussit.
+    const accepted = await setFolder(B, true);
+    expect(accepted.folder).toBe(B);
+    expectRefused(accepted.refused, { side: 'new', cause: 'unletteredMount', holdsRecorded: true });
+    expect(readdirSync(mount)).toEqual([]);
+    expect((await mounts()).refused).toEqual([expect.objectContaining({ place: 'documents', path: `files/documents/${d1.id}`, label: folderLabel(d1) })]);
+    const allowed = await allowMount(d1.id);
+    expect(allowed.refused).toEqual([]);
+    expect(allowed.allowed).toEqual([expect.objectContaining({ place: 'documents', path: `files/documents/${d1.id}` })]);
+    // c. Retour à l'ancien dossier, puis au nouveau : autorisation reconnue sans note, fichiers manquants copiés dans le disque.
+    expect((await setFolder(A)).folder).toBe(A);
+    const r = await setFolder(B);
+    expect(r.folder).toBe(B);
+    expect(r.refused).toBeUndefined();
+    expect(r.copied).toBeGreaterThanOrEqual(2);
+    expect(r.missing).toBe(0);
+    expect(readFileSync(inRoot(B, d1.version)).equals(readFileSync(inRoot(A, d1.version)))).toBe(true);
+    expect((await mounts()).refused).toEqual([]);
+    expect((await app.call('documents.get', { documentId: d1.id })).versions[0]!.intact).toBe(true);
+  });
+
+  it('(20, ancien) un dossier qui mène ailleurs : refus dur, jamais levé par une autorisation donnée à ce dossier', async () => {
+    await intoA();
+    const folder = join(A, d1.id);
+    inUsePlayed('mount', folder);
+    expect((await failureOf(setFolder(B)))?.code).toBe('CONFLICT');
+    await allowMount(d1.id); // autorisation de ce dossier (même chemin, même volume, même numéro)
+    inUsePlayed('elsewhere', folder);
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'elsewhere', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.oldElsewhere(folderLabel(d1)) });
+    expect(existsSync(join(B, d1.id))).toBe(false);
+    expect(await currentFolder()).toBe(A);
+    expect((await failureOf(allowMount(d1.id)))?.code).toBe('VALIDATION');
+  });
+
+  it('(20, nouveau) un dossier qui mène ailleurs : refus dur, jamais levé par une autorisation donnée à ce dossier', async () => {
+    await intoA();
+    const folder = join(B, d1.id);
+    mkdirSync(folder);
+    newPlayed('mount', folder);
+    inUsePlayed('mount', folder);
+    expect((await setFolder(B, true)).folder).toBe(B);
+    await allowMount(d1.id);
+    expect((await setFolder(A)).folder).toBe(A);
+    newPlayed('elsewhere', folder);
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expectRefused(f?.details?.refused, { side: 'new', cause: 'elsewhere', holdsRecorded: true, label: folderLabel(d1), advice: TEXT.newElsewhere(folderLabel(d1)) });
+    expect(readdirSync(folder)).toEqual([]);
+    expect(await currentFolder()).toBe(A);
+  });
+
+  it.each([
+    ['otherVolume', 'autre volume, chemin réel lisible et juste'],
+    ['unreadable', 'chemin réel illisible sur le même volume'],
+  ] as const)('(21, témoin) un seul signe côté ancien (%s : %s) : copié, jamais un faux refus', async (...args) => {
+    const kind = args[0];
+    await intoA();
+    inUsePlayed(kind, join(A, d1.id));
+    const r = await setFolder(B);
+    expect(r.folder).toBe(B);
+    expect(r.refusedCount ?? 0).toBe(0);
+    expect(r.missing).toBe(0);
+    expect(readFileSync(inRoot(B, d1.version)).equals(readFileSync(inRoot(A, d1.version)))).toBe(true);
+  });
+
+  it('(22, témoin) casse différente du chemin réel sous « win32 », côté ancien : copié', async () => {
+    await intoA();
+    const folder = join(A, d1.id);
+    COPY_PLACE.platform = 'win32';
+    COPY_PLACE.realpath = (p) => (under(folder)(p) ? REAL_PLACE.realpath(p).toUpperCase() : REAL_PLACE.realpath(p));
+    const r = await setFolder(B);
+    expect(r.folder).toBe(B);
+    expect(r.refusedCount ?? 0).toBe(0);
+    expect(r.missing).toBe(0);
+    expect(readFileSync(inRoot(B, d1.version)).equals(readFileSync(inRoot(A, d1.version)))).toBe(true);
+  });
+
+  it.skipIf(NO_LINK)(`(23) ouverture sans O_NOFOLLOW : un lien de fichier est refusé ; un échange entre la liste et l’ouverture est refusé${IGNORE}`, async () => {
+    await intoA();
+    NO_FOLLOW_OPEN.flag = 0;
+    const v1 = inRoot(A, d1.version);
+    const v2 = inRoot(A, d2.version);
+    unlinkSync(v1);
+    symlinkSync(join(outside, 'secret.txt'), v1);
+    let swaps = 0;
+    FOLDER_CHANGE.beforeSource = (source) => {
+      if (source !== v2 || swaps > 0) return;
+      swaps += 1;
+      unlinkSync(v2);
+      symlinkSync(join(outside, 'secret.txt'), v2);
+    };
+    const f = await failureOf(setFolder(B));
+    expect(f?.code).toBe('CONFLICT');
+    expect(swaps).toBe(1);
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true, label: versionLabel(d1), advice: TEXT.oldLink(versionLabel(d1)) });
+    expectRefused(f?.details?.refused, { side: 'old', cause: 'link', holdsRecorded: true, label: versionLabel(d2), advice: TEXT.oldLink(versionLabel(d2)) });
+    expect(f?.details?.refusedCount).toBe(2);
+    expect(existsSync(inRoot(B, d1.version))).toBe(false);
+    expect(existsSync(inRoot(B, d2.version))).toBe(false);
+    expectNoSecretIn(B);
+    expect(await currentFolder()).toBe(A);
   });
 });

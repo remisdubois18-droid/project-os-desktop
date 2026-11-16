@@ -57,21 +57,28 @@ export function RefusedList({ refused, refusedCount }: { refused: DocumentsFolde
   );
 }
 
+/** Identifiant du bouton « Changer quand même » : il nomme le groupe qui réunit la case et le bouton. */
+const CHANGE_ANYWAY_ID = 'documents-folder-change-anyway';
+
 /**
  * Refus bloquant : liste, fichiers déjà copiés, réglage gardé ; si un élément retient un document enregistré, la case et
  * « Changer quand même » (inactif tant que la case n'est pas cochée). Sans état propre : la case est tenue par l'écran.
+ * Ce qui est annoncé (`role="status"`) ne contient que la liste et la phrase d'état ; la case et le bouton sont dans un groupe à
+ * part (`role="group"`, nommé par le bouton) : une zone d'état ne porte pas de commande.
  */
 export function RefusedChoice(props: { refusals: FolderRefusals; checked: boolean; busy: boolean; onCheck: (checked: boolean) => void; onAccept: () => void }) {
   const { refusals, checked, busy } = props;
   const holds = refusals.refused.some((r) => r.holdsRecorded);
   return (
-    <div className="banner banner-warning" role="status">
-      <RefusedList refused={refusals.refused} refusedCount={refusals.refusedCount} />
-      <p>
-        {plural(refusals.copied, 'fichier a déjà été copié', 'fichiers ont déjà été copiés', 'Aucun fichier n’a encore été copié')} dans le nouveau dossier. {REFUSED_KEPT}
-      </p>
+    <div className="banner banner-warning">
+      <div role="status">
+        <RefusedList refused={refusals.refused} refusedCount={refusals.refusedCount} />
+        <p>
+          {plural(refusals.copied, 'fichier a déjà été copié', 'fichiers ont déjà été copiés', 'Aucun fichier n’a encore été copié')} dans le nouveau dossier. {REFUSED_KEPT}
+        </p>
+      </div>
       {holds && (
-        <>
+        <div role="group" aria-labelledby={CHANGE_ANYWAY_ID}>
           <p>
             <label>
               <input type="checkbox" checked={checked} disabled={busy} onChange={(e) => props.onCheck(e.target.checked)} /> {REFUSED_UNDERSTAND}
@@ -79,11 +86,11 @@ export function RefusedChoice(props: { refusals: FolderRefusals; checked: boolea
           </p>
           <p className="muted">{REFUSED_FIND_AGAIN}</p>
           <p>
-            <Button variant="danger" disabled={!checked || busy} onClick={() => props.onAccept()}>
+            <Button id={CHANGE_ANYWAY_ID} variant="danger" disabled={!checked || busy} onClick={() => props.onAccept()}>
               {CHANGE_ANYWAY}
             </Button>
           </p>
-        </>
+        </div>
       )}
     </div>
   );

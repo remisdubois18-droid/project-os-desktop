@@ -121,6 +121,34 @@ describe('D234 — « Changer quand même »', () => {
   });
 });
 
+describe('D234 — accessibilité du refus (suite de la relecture de l’étape a)', () => {
+  const render = (list: DocumentsFolderRefusal[]) =>
+    renderToStaticMarkup(createElement(RefusedChoice, { refusals: refusals(list), checked: false, busy: false, onCheck: () => undefined, onAccept: () => undefined }));
+
+  it('la zone d’état ne porte ni case ni bouton ; la case et le bouton sont dans un groupe à part, nommé par le bouton', () => {
+    const html = render([lien]);
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(html.match(/role="group"/g)).toHaveLength(1);
+    const status = html.slice(html.indexOf('role="status"'), html.indexOf('role="group"'));
+    const group = html.slice(html.indexOf('role="group"'));
+    expect(text(status)).toContain(REFUSED_KEPT);
+    expect(text(status)).toContain(lien.label);
+    expect(status).not.toContain('<input');
+    expect(status).not.toContain('<button');
+    expect(group).toContain('type="checkbox"');
+    expect(text(group)).toContain(REFUSED_FIND_AGAIN);
+    const name = /role="group" aria-labelledby="([^"]+)"/.exec(html)?.[1];
+    expect(name).toBeTruthy();
+    expect(new RegExp(`<button[^>]* id="${name}"[^>]*>${CHANGE_ANYWAY}</button>`).test(group)).toBe(true);
+  });
+
+  it('sans élément qui retient un document : la zone d’état seule, aucun groupe', () => {
+    const html = render([nouveau]);
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(html).not.toContain('role="group"');
+  });
+});
+
 describe('D234 — après un changement qui a laissé des éléments refusés', () => {
   it('« Réglage enregistré : … » (texte d’avant) suivi de la liste', () => {
     const done: DocumentsFolderChange = { folder: '/partage/B', status: 'reachable', message: null, notInBackups: 2, copied: 2, alreadyThere: 1, missing: 1, refused: [lien], refusedCount: 1 };
