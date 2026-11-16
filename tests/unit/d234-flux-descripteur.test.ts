@@ -8,7 +8,7 @@
  */
 import { createRequire } from 'node:module';
 import * as nodeModule from 'node:module';
-import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -193,6 +193,38 @@ describe('copyFileAtomic — option beforePublish', () => {
     expect(existsSync(target)).toBe(false);
     expect(temporaries(dir)).toEqual([]);
     expect(isOpen(fd)).toBe(true);
+  });
+
+  it('avec readOnly : le temporaire est encore inscriptible dans le rappel (contrôle avant la mise en lecture seule) ; faux : il est retiré', async () => {
+    // Suite de la relecture de l'étape a (décision d'ORCH) : un temporaire refusé doit rester retirable, sous Windows aussi.
+    const source = join(dir, 'source.bin');
+    writeFileSync(source, bytes(2048));
+    const target = join(dir, 'cible.bin');
+    const writable: boolean[] = [];
+    const r = await copyFileAtomic(source, target, {
+      failure: 'échec',
+      readOnly: true,
+      beforePublish: async (copy) => {
+        writable.push((statSync(copy.temp).mode & 0o200) !== 0);
+        return true;
+      },
+    });
+    expect(writable).toEqual([true]);
+    expect(r).toMatchObject({ size: 2048 });
+    expect(statSync(target).mode & 0o222).toBe(0);
+    const refusedTarget = join(dir, 'refusee.bin');
+    const refused = await copyFileAtomic(source, refusedTarget, {
+      failure: 'échec',
+      readOnly: true,
+      beforePublish: async (copy) => {
+        writable.push((statSync(copy.temp).mode & 0o200) !== 0);
+        return false;
+      },
+    });
+    expect(writable).toEqual([true, true]);
+    expect(refused).toBeNull();
+    expect(existsSync(refusedTarget)).toBe(false);
+    expect(temporaries(dir)).toEqual([]);
   });
 
   it('exception : erreur INTERNAL avec le message demandé, rien publié, temporaire retiré', async () => {

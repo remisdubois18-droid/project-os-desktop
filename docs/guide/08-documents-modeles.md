@@ -339,8 +339,25 @@ modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé d
    dossier de l’espace. ProjectOS le contrôle (joignable, droit d’écrire) puis **copie** les documents existants en
    vérifiant leur empreinte. Il n’écrase rien et ne supprime rien : en cas de fichier différent déjà présent, la copie est
    refusée et le réglage reste inchangé. Les anciennes copies restent dans l’espace, inutilisées.
+   - **Éléments refusés.** ProjectOS ne lit ni n’écrit jamais à travers un lien, un dossier qui mène ailleurs, un fichier
+     qui a un autre nom sur le disque (lien physique) ou un disque monté sans lettre de lecteur qui n’est pas autorisé sur
+     ce poste. Un tel élément, dans l’ancien dossier ou dans le nouveau, n’est pas copié : il est **listé à l’écran**, avec
+     ce qu’il faut faire. Les autres fichiers sont copiés et vérifiés, et l’ancien dossier n’est jamais vidé.
+   - **Si un élément refusé contient un document enregistré** qui n’est pas déjà, à l’identique, dans le nouveau dossier,
+     le dossier des documents **n’est pas changé**. Corrigez ce qui est indiqué puis recommencez (les fichiers déjà copiés
+     sont reconnus), ou cochez la case et choisissez **Changer quand même** : ces documents sont alors introuvables depuis
+     ce poste jusqu’à ce que leurs fichiers soient remis en place.
+   - **Pour les retrouver ensuite** : revenez à l’ancien dossier (**Changer de dossier…**), où leurs fichiers sont restés ;
+     corrigez le nouveau dossier ; puis changez de nouveau vers lui : les fichiers manquants sont copiés.
+   - **Disque monté sans lettre de lecteur dans le nouveau dossier** : tant que ce dossier n’est pas en usage, il ne peut
+     pas y être autorisé. Retirez le point de montage et remettez un dossier ordinaire ; ou changez quand même, autorisez
+     ce dossier sur ce poste (**Toutes les rubriques > Disques montés dans un dossier**), revenez à l’ancien dossier, puis
+     au nouveau : ses documents y sont alors copiés.
 2. Les documents générés, importés ou versionnés sont ensuite écrits dans ce dossier, et lus depuis lui.
-3. **Ranger de nouveau les documents dans l’espace** : les fichiers sont recopiés dans l’espace (refusé s’il en manque).
+3. **Ranger de nouveau les documents dans l’espace** : les fichiers sont recopiés dans l’espace, avec les mêmes contrôles.
+   Le retour est **refusé s’il manque dans l’espace une version enregistrée**, par exemple parce que son fichier a été
+   refusé : la liste le dit, et « Changer quand même » n’y change rien. Après un « Changer quand même » depuis l’espace,
+   le retour réussit sans rien demander : les fichiers étaient restés dans l’espace.
 
 Seuls les documents et les modèles sont concernés : les pièces jointes de réunion, les fichiers d’import et les
 enregistrements restent dans l’espace. ProjectOS ne synchronise aucun fichier.
