@@ -21,6 +21,7 @@ import type { DocumentsFolderChange, DocumentsFolderState } from '../../../core/
 import type { Db } from '../../db/sqlite';
 import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles } from '../../workspace/integrity';
 import { TEMP_SUFFIX, copyFileAtomic } from '../../util/files';
+import { placeReads, type PlaceReads } from '../../util/place';
 import { isWithinDirectory } from '../../util/paths';
 import { PROJECT_FILES_DIR } from '../../../core/contracts/project-file';
 import { UUID_PATTERN } from '../../../core/domain/ids';
@@ -187,6 +188,27 @@ function hashFile(path: string): Promise<string> {
 
 const copyFailure = 'Le fichier n’a pas pu être copié vers le nouveau dossier des documents : rien n’a été remplacé.';
 
+/**
+ * Réglage d'essai du changement de dossier (D234-CHANGEMENT-DOSSIER, étape b) : un point d'injection, comme `COPY_PLACE` du
+ * service. Le produit ne le change jamais et ne lit aucune variable d'environnement. `reads` et `platform` : relevés de la marche
+ * de la **nouvelle** racine (la racine en usage se règle par `COPY_PLACE`). Les crochets sont appelés entre un contrôle et un usage.
+ */
+export interface FolderChangeSettings {
+  reads: PlaceReads;
+  platform?: NodeJS.Platform | undefined;
+  /** Après la marche de l'appelant, juste avant l'appel de la suite commune pour un fichier de l'ancien dossier. */
+  beforeSource?: ((source: string) => void) | undefined;
+  /** Dans l'usage du descripteur, après le premier verdict, juste avant la copie. */
+  beforeCopy?: ((source: string, target: string) => void) | undefined;
+  /** Après la copie dans le temporaire, juste avant les contrôles d'avant la publication. */
+  beforeRecheck?: ((copy: { size: number; sha256: string; temp: string }, source: string, target: string) => void) | undefined;
+  /** Après la création des dossiers de la cible, juste avant la marche d'avant la copie. */
+  afterCreate?: ((directory: string) => void) | undefined;
+  /** Entre deux fichiers de la phase de copie : chemin du fichier qui suit, dans l'ancien dossier. */
+  betweenFiles?: ((next: string) => void) | undefined;
+}
+export const FOLDER_CHANGE: FolderChangeSettings = { reads: placeReads() };
+
 export interface ChangeFolderInput {
   db: Db;
   workspaceDir: string;
@@ -242,8 +264,11 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     for (const rel of listFiles(from)) {
       const dst = join(to, ...rel.split('/'));
       if (!existsSync(dst)) todo.push(rel);
-      else if ((await hashFile(join(from, ...rel.split('/')))) === (await hashFile(dst))) alreadyThere += 1;
-      else conflicts.push(rel);
+      else {
+        FOLDER_CHANGE.beforeSource?.(join(from, ...rel.split('/')));
+        if ((await hashFile(join(from, ...rel.split('/')))) === (await hashFile(dst))) alreadyThere += 1;
+        else conflicts.push(rel);
+      }
     }
     if (conflicts.length > 0) {
       throw new PosError(
@@ -255,9 +280,19 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     for (const rel of todo) {
       const src = join(from, ...rel.split('/'));
       const dst = join(to, ...rel.split('/'));
+      FOLDER_CHANGE.betweenFiles?.(src);
       await mkdir(join(dst, '..'), { recursive: true });
-      const done = await copyFileAtomic(src, dst, { failure: copyFailure });
-      if ((await hashFile(dst)) !== done.sha256) {
+      FOLDER_CHANGE.afterCreate?.(join(dst, '..'));
+      FOLDER_CHANGE.beforeSource?.(src);
+      FOLDER_CHANGE.beforeCopy?.(src, dst);
+      const done = await copyFileAtomic(src, dst, {
+        failure: copyFailure,
+        beforePublish: (copy) => {
+          FOLDER_CHANGE.beforeRecheck?.(copy, src, dst);
+          return Promise.resolve(true);
+        },
+      });
+      if (done === null || (await hashFile(dst)) !== done.sha256) {
         await rm(dst, { force: true });
         throw new PosError('INTERNAL', `La copie de « ${rel} » ne correspond pas à l’original (support défaillant ?) : elle a été retirée et le réglage n’a pas été modifié.`, { path: rel });
       }
