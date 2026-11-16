@@ -3273,7 +3273,7 @@ export class SyncService {
         'last_files',
         JSON.stringify(
           summarizeFiles(
-            { deposited: cycle.filesDeposited, received: cycle.filesReceived, materialized: cycle.filesMaterialized, pending: cycle.filesPending, missing: cycle.filesMissing, denied: cycle.filesDenied, spaceDenied: cycle.spaceDenied, altered: cycle.filesAltered, notPlaced: cycle.filesNotPlaced, unverified: cycle.filesUnverified },
+            { deposited: cycle.filesDeposited, received: cycle.filesReceived, materialized: cycle.filesMaterialized, pending: cycle.filesPending, missing: cycle.filesMissing, denied: cycle.filesDenied, spaceDenied: cycle.spaceDenied, altered: cycle.filesAltered, notPlaced: cycle.filesNotPlaced, notPlacedUnlettered: cycle.filesNotPlacedUnlettered, unverified: cycle.filesUnverified },
             new Date().toISOString(),
           ),
         ),

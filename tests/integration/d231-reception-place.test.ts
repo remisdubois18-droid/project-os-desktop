@@ -24,7 +24,8 @@
  * - (10) dépôt d'un contenu inconnu du point, lien ou dossier refusé au chemin : la ligne reste « en attente » (l'opération qui la
  *   porte est retenue), jamais « introuvable » ;
  * - (11) lecture seule : remise par descripteur d'une version de même contenu restée inscriptible, et reprise d'un échec de la remise ;
- * - (12) coût : un dossier du chemin n'est relevé qu'une fois par appel de la réception, jamais gardé d'un cycle à l'autre.
+ * - (12) coût : chaque dossier du chemin est relevé de nouveau à chaque ligne (D233-DISQUE-SANS-LETTRE, étape 2), jamais gardé d'un
+ *   cycle à l'autre.
  * Relance 3 (troisième revue adverse) :
  * - (13) dossier remplacé entre deux lignes d'un même appel (lien, ou autre dossier d'une autre identité) : le `lstat` de chaque
  *   niveau est refait à chaque marche ; rien n'est écrit, lu, protégé ni rangé au magasin à travers lui, à la pose, à la lecture
@@ -41,7 +42,8 @@
  * - (18) jonction vers un chemin de volume imitée comme libuv (`lstat` qui suit la jonction : le dossier déplacé puis remplacé garde son
  *   identité) entre deux lignes d'un même appel : pose (deux niveaux, et sous-dossier à créer), lecture (mode et date d'accès de la cible
  *   inchangés) et dépôt (rien au magasin) ; témoin : la même jonction posée avant le cycle ; chemin réel illisible : jamais un faux refus ;
- *   coût borné (au plus un `realpath` par ligne et un de la racine par appel) ;
+ *   coût : chaque ligne relève de nouveau la racine et chaque dossier de son chemin, un `realpath` chacun (D233-DISQUE-SANS-LETTRE,
+ *   étape 2 : la marche commune ne garde aucun chemin réel) ;
  * - (19) identités en bigint (numéros de nœud au-delà de 2^53) ; tampon de la vérification mémorisée : version réécrite en place (même
  *   nœud, même taille, même date), puis fichier échangé avec la date de changement d'état figée (l'identité seule le distingue) ;
  * - (20) lien physique de même contenu vers un fichier hors de la racine : jamais rendu en lecture seule (version absente, ou déjà vérifiée) ;
@@ -842,7 +844,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       expect(hashedAtFirstFchmod).toBe(1);
     });
 
-    it('(relance 2) marche des dossiers : relevée une fois par appel pour tous les fichiers d’un même dossier, jamais gardée d’un cycle à l’autre', async () => {
+    it('(relance 2) marche des dossiers : relevée de nouveau à chaque ligne, jamais gardée d’un cycle à l’autre', async () => {
       const m = await montage();
       const { file } = await rootOfB(m, kind);
       await sync(m.a);
@@ -865,11 +867,12 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       n = 0;
       await sync(m.b);
       expect(one).toBeGreaterThan(0);
-      // Relance 4 : une ligne dont un niveau vient de la mémoire ajoute au plus deux `realpath` (le dossier le plus profond et, la
-      // première fois de l'appel, la racine), quelle que soit la profondeur ; sans mémoire, deux par niveau ; sans la racine gardée,
-      // deux à chaque ligne. Deux lignes de plus que la première : un `realpath` par ligne et un seul de la racine, soit trois au plus.
-      expect(n).toBeGreaterThanOrEqual(one);
-      expect(n).toBeLessThanOrEqual(one + 3);
+      // D233-DISQUE-SANS-LETTRE, étape 2 : la marche commune (`walkPlaceSync`) ne garde aucun chemin réel, ni d'une ligne à l'autre ni
+      // d'un cycle à l'autre. Chaque ligne d'un même dossier coûte donc autant que la première : un `realpath` de la racine, plus un
+      // par dossier de son chemin sous elle. Deux lignes de plus que la première : deux fois ce coût, ni plus ni moins. (`one` compte
+      // aussi la version du modèle du montage, relevée de la même façon à chaque cycle.)
+      const per = 1 + rel.split('/').length - (kind === 'espace' ? 1 : 3);
+      expect(n).toBe(one + 2 * per);
     });
 
     for (const raced of [false, true]) {
@@ -989,7 +992,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       expect(treeOf(m.outside)).toEqual([]);
     });
 
-    it('(relance 3) deux versions sous un dossier refusé (jonction simulée) dans un même appel : le verdict de refus gardé vaut pour la seconde, aucune n’est posée', async () => {
+    it('(relance 3) deux versions sous un dossier refusé (jonction simulée) dans un même appel : le dossier est jugé de nouveau pour la seconde, aucune n’est posée', async () => {
       const m = await montage();
       const { file } = await rootOfB(m, kind);
       await sync(m.a);
@@ -1218,7 +1221,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
 
     // Jonction vers un chemin de volume (consigne I) : le dossier du chemin, déplacé hors de la racine, est remplacé par une jonction qui
     // vise ce même dossier déplacé ; `lstat` de libuv la suit (`volumeJunction`) et rend donc la même identité (`dev`, `ino`) : seule la
-    // comparaison finale des chemins réels (`foldersInPlace`) la refuse quand un niveau vient de la mémoire de l'appel.
+    // comparaison des chemins réels la refuse ; la marche commune la refait à chaque ligne (étape 2 de D233 : plus de mémoire de l'appel).
     for (const level of ['versions', 'probe-doc'] as const) {
       it.skipIf(dirLinkRefusal !== null)(`(relance 4) pose : dossier (${level}) déplacé hors de la racine puis jonction de volume vers lui entre deux lignes d’un même appel : rien n’est écrit hors de la racine${IGNORE_DIR}`, async () => {
         const m = await montage();
@@ -1263,7 +1266,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
 
     // Même règle qu'à la première ligne : chemin réel illisible (du dossier ou de la racine), à sa place, jamais un faux refus.
     for (const unreadable of ['dossier', 'racine'] as const) {
-      it(`(relance 4) deux versions d’un même dossier (la seconde passe par la mémoire de l’appel), chemin réel illisible (${unreadable}) : les deux sont posées, jamais un faux refus`, async () => {
+      it(`(relance 4) deux versions d’un même dossier (le dossier est relevé de nouveau pour la seconde), chemin réel illisible (${unreadable}) : les deux sont posées, jamais un faux refus`, async () => {
         const m = await montage();
         const { root, file } = await rootOfB(m, kind);
         await secondRow(m);
@@ -1279,8 +1282,8 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       });
     }
 
-    // La mémoire par niveau (clé « chemin et identité », verdict de refus) garde seule quand le chemin réel de la racine ne se relève pas
-    // (la comparaison finale de la relance 4 est alors sans effet : même règle, à sa place) : elle ne doit pas être affaiblie.
+    // Chemin réel de la racine illisible : chaque niveau est relevé de nouveau à chaque ligne, et un niveau plus bas est comparé au chemin
+    // réel du niveau précédent suivi de son nom (`readPlaceSync`, étape 2 de D233 : plus de mémoire par niveau) ; à ne pas affaiblir.
     it('(relance 4) chemin réel de la racine illisible, dossier des versions remplacé entre deux lignes par un autre dossier (autre identité) : revu, la seconde version n’y est pas posée', async () => {
       const m = await montage();
       const { root, file } = await rootOfB(m, kind);
@@ -1307,7 +1310,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       expect(treeOf(m.outside)).toEqual([]);
     });
 
-    it('(relance 4) chemin réel de la racine illisible, deux versions sous un dossier refusé (jonction simulée) dans un même appel : le verdict de refus gardé vaut pour la seconde', async () => {
+    it('(relance 4) chemin réel de la racine illisible, deux versions sous un dossier refusé (jonction simulée) dans un même appel : le dossier est jugé de nouveau pour la seconde, aucune n’est posée', async () => {
       const m = await montage();
       const { root, file } = await rootOfB(m, kind);
       await sync(m.a);
