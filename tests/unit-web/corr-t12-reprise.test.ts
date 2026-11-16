@@ -25,7 +25,7 @@ vi.mock('../../src/renderer/api/client', () => {
   const answer = (m: string, p: Record<string, unknown>): unknown => {
     switch (m) {
       case 'access.status': return S.team ? { team: true, currentAccount: { id: S.accountId } } : { team: false };
-      case 'access.myPermissions': return { capabilities: ['rule.list', 'rule.listFired', 'rule.claimFired', 'rule.begin', 'rule.finish', 'rule.skip', 'board.get', 'board.getArchive', 'items.list', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'board.archiveCards', 'comment.add', 'label.get', 'board.getDone'].map((method) => ({ method, decision: 'always' })) };
+      case 'access.myPermissions': return { account: { id: S.accountId, name: 'Compte', active: true }, capabilities: ['rule.list', 'rule.listFired', 'rule.claimFired', 'rule.begin', 'rule.finish', 'rule.skip', 'board.get', 'board.getArchive', 'items.list', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'board.archiveCards', 'comment.add', 'label.get', 'board.getDone'].map((method) => ({ method, decision: 'always' })) };
       case 'projectfile.relays': return S.lent ? [{ projectId: 'p', role: 'gave', state: 'open' }] : [];
       case 'rule.list': return { projectId: 'p', paused: S.paused, capPerHour: 100, usedInHour: S.used, skippedInHour: 0, asOf: '', runs: [], rules: [{ id: R1, viewKey: 'kanban', name: 'R', spec: { when: { kind: 'overdue' }, only: [], then: [{ kind: 'comment', text: 'x' }] }, enabled: true, position: 1, archivedAt: null, problem: null }] };
       case 'rule.listFired': return { projectId: 'p', fired: S.fired };

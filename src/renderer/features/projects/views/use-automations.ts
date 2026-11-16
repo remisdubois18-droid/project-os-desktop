@@ -11,9 +11,9 @@ import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type DueDaysOf, type Plan } from '../../../../core/domain/automation-steps';
-import { call } from '../../../api/client';
+import { accountOfStatus, call } from '../../../api/client';
 import { loadCalendarsFor } from '../../../api/workcal';
-import { decisionFor } from '../../../components/permissions';
+import { capabilitiesFor, decisionFor } from '../../../components/permissions';
 import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
 import { dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
@@ -42,7 +42,7 @@ export async function readRights(projectId: string): Promise<{ list: boolean; ma
   const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates', 'automation.setDueRepeat'];
   // Deux lectures sans trace pour toute la liste (même règle que `permissionFor` : hors équipe tout est permis ; « selon l'élément » compte pour « non »).
   const status = await call('access.status');
-  const decisions = status.team ? (await call('access.myPermissions', { projectId })).capabilities : [];
+  const decisions = status.team ? await capabilitiesFor(accountOfStatus(status), projectId) : [];
   const ok = (m: string): boolean => {
     if (!status.team) return true;
     const d = decisions.find((c) => c.method === m)?.decision;

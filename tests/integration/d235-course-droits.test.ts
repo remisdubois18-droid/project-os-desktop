@@ -15,19 +15,40 @@
  * - sans changement : l'appel permis part épinglé au compte de la lecture ; l'appel non permis ne part pas ;
  * - mode équipe sans compte choisi : la lecture du droit reste rendue (compte `null` des deux côtés) ;
  * - un vrai refus (droit lu puis retiré au même compte avant l'appel) reste inscrit au Journal.
+ *
+ * Même règle partout où l'interface lit le statut, puis l'aperçu des droits, puis appelle (décision d'ORCH, D-235) :
+ * - `readProjectRights` (chargeur des rappels : `checklist.counts` par `callFor(rights.account, …)`), que l'aperçu d'un
+ *   autre compte soit celui de l'espace ou celui du projet : aucun droit, aucun appel, aucun refus inscrit ;
+ * - droits des répétitions à l'ouverture, des répétitions à l'échéance et des boutons du tableau (`readOpenRights`,
+ *   `readDueRights`, `readRights`) : l'aperçu d'un autre compte ne donne aucun droit ;
+ * - import d'un dossier (`importFolder`) : refusé avant toute lecture du dossier.
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ChecklistCounts } from '../../src/core/contracts/api/checklists';
+import type { DocumentScan } from '../../src/core/contracts/api/imports';
 import type { InvokeOptions, ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 /* Code de l'interface chargé à l'exécution (comme `sec2b-ecran-import-dossier`) : `tsconfig.node.json` n'a pas les
  * types du DOM ; ces signatures recopient celles de `permissions.ts` et de `client.ts`. */
-const RUNTIME = { client: '../../src/renderer/api/client', permissions: '../../src/renderer/components/permissions' };
+const RUNTIME = {
+  client: '../../src/renderer/api/client',
+  permissions: '../../src/renderer/components/permissions',
+  open: '../../src/renderer/features/projects/views/use-open-repeats',
+  due: '../../src/renderer/features/projects/views/use-due-repeat',
+  buttons: '../../src/renderer/features/projects/views/use-automations',
+  imports: '../../src/renderer/features/imports/DocumentsImport',
+};
 type Pin = string | null | undefined;
+let callFor: (account: Pin, method: 'checklist.counts', params: { projectId: string }) => Promise<ChecklistCounts>;
+let readProjectRights: (methods: readonly string[]) => Promise<{ account: Pin; forProject(projectId: string): Promise<(method: string) => boolean> }>;
+let readOpenRights: (projectId: string) => Promise<{ account: Pin; list: boolean; open: { create: boolean } }>;
+let readDueRights: (projectId: string) => Promise<{ account: Pin; list: boolean }>;
+let readRights: (projectId: string) => Promise<{ list: boolean; manage: boolean }>;
+let importFolder: (projectId: string, scan: DocumentScan, typeKey: string, selected: ReadonlySet<string>) => Promise<{ refused: string | null; accountId: Pin }>;
 let callIfAllowed: (method: 'checklist.counts', params: { projectId: string }, projectId?: string | null) => Promise<ChecklistCounts | null>;
 let decisionFor: (method: string, projectId?: string | null) => Promise<{ permission: 'yes' | 'no' | 'partial'; account: Pin }>;
 let resetExpectedAccount: () => void;
@@ -85,8 +106,16 @@ describe('D235-COURSE-DROITS — le droit lu vaut pour le compte qui épingle l�
   const sentMethods = () => sent.map((s) => s.method);
 
   beforeAll(async () => {
-    ({ resetExpectedAccount } = (await import(RUNTIME.client)) as { resetExpectedAccount: typeof resetExpectedAccount });
-    ({ callIfAllowed, decisionFor } = (await import(RUNTIME.permissions)) as { callIfAllowed: typeof callIfAllowed; decisionFor: typeof decisionFor });
+    ({ resetExpectedAccount, callFor } = (await import(RUNTIME.client)) as { resetExpectedAccount: typeof resetExpectedAccount; callFor: typeof callFor });
+    ({ callIfAllowed, decisionFor, readProjectRights } = (await import(RUNTIME.permissions)) as {
+      callIfAllowed: typeof callIfAllowed;
+      decisionFor: typeof decisionFor;
+      readProjectRights: typeof readProjectRights;
+    });
+    ({ readOpenRights } = (await import(RUNTIME.open)) as { readOpenRights: typeof readOpenRights });
+    ({ readDueRights } = (await import(RUNTIME.due)) as { readDueRights: typeof readDueRights });
+    ({ readRights } = (await import(RUNTIME.buttons)) as { readRights: typeof readRights });
+    ({ importFolder } = (await import(RUNTIME.imports)) as { importFolder: typeof importFolder });
     env = testEnv();
     app = env.makeApp({ modules: [...BACKEND_MODULES] });
     current = app;
@@ -217,5 +246,88 @@ describe('D235-COURSE-DROITS — le droit lu vaut pour le compte qui épingle l�
     expect(sent.at(-1)).toEqual({ method: METHOD, expected: louId });
     expect((result as { code?: string }).code).toBe('FORBIDDEN');
     expect(denials()).toEqual([...d0, METHOD]);
+  }, 60_000);
+
+  /** Ce que le chargeur des rappels fait (`reminders/data.ts`) : droit du projet, puis appel épinglé au compte de la lecture. */
+  const reminders = async (projectId: string) => {
+    const rights = await readProjectRights([METHOD]);
+    const can = await rights.forProject(projectId);
+    if (can(METHOD)) await callFor(rights.account, METHOD, { projectId }).catch(() => undefined);
+    return { account: rights.account, can: can(METHOD) };
+  };
+
+  it('readProjectRights, aperçu de l’espace lu sous un autre compte (Lou → propriétaire → Lou) : aucun droit, aucun appel, aucun refus', async () => {
+    const projectId = await newProject();
+    await select(louId);
+    const d0 = denials();
+    switchBefore({ 'access.myPermissions': ownerId, [METHOD]: louId });
+    expect(await reminders(projectId)).toEqual({ account: louId, can: false });
+    expect(sentMethods()).not.toContain(METHOD);
+    expect(denials()).toEqual(d0);
+  }, 60_000);
+
+  it('readProjectRights, aperçu du projet lu sous un autre compte : aucun droit, aucun appel, aucun refus', async () => {
+    const projectId = await newProject();
+    await select(louId);
+    const d0 = denials();
+    // Aperçu de l'espace sous Lou (droit non acquis pour l'espace) ; aperçu du projet sous la propriétaire ; retour à Lou avant l'appel.
+    let previews = 0;
+    before = async (method) => {
+      if (method === 'access.myPermissions' && ++previews === 2) await select(ownerId);
+      if (method === METHOD) await select(louId);
+    };
+    expect(await reminders(projectId)).toEqual({ account: louId, can: false });
+    expect(previews).toBe(2);
+    expect(sentMethods()).not.toContain(METHOD);
+    expect(denials()).toEqual(d0);
+  }, 60_000);
+
+  it('readProjectRights sans changement de compte : la propriétaire lit, l’appel part épinglé à son compte ; Lou ne lit pas', async () => {
+    const projectId = await newProject();
+    const d0 = denials();
+    expect(await reminders(projectId)).toEqual({ account: ownerId, can: true });
+    expect(sent.at(-1)).toEqual({ method: METHOD, expected: ownerId });
+    await select(louId);
+    resetExpectedAccount();
+    sent.length = 0;
+    expect(await reminders(projectId)).toEqual({ account: louId, can: false });
+    expect(sentMethods()).not.toContain(METHOD);
+    expect(denials()).toEqual(d0);
+  }, 60_000);
+
+  it('répétitions à l’ouverture, à l’échéance et boutons du tableau : l’aperçu d’un autre compte ne donne aucun droit', async () => {
+    const projectId = await newProject();
+    // Sans changement : la propriétaire a ces droits (sinon l'essai ne prouverait rien).
+    expect(await readOpenRights(projectId)).toMatchObject({ account: ownerId, list: true, open: { create: true } });
+    expect(await readDueRights(projectId)).toMatchObject({ account: ownerId, list: true });
+    expect(await readRights(projectId)).toMatchObject({ list: true, manage: true });
+    // Statut lu sous Lou, aperçu lu sous la propriétaire.
+    for (const read of [readOpenRights, readDueRights]) {
+      await select(louId);
+      resetExpectedAccount();
+      switchBefore({ 'access.myPermissions': ownerId });
+      expect(await read(projectId)).toMatchObject({ account: louId, list: false });
+    }
+    await select(louId);
+    resetExpectedAccount();
+    switchBefore({ 'access.myPermissions': ownerId });
+    expect(await readOpenRights(projectId)).toMatchObject({ open: { create: false } });
+    await select(louId);
+    resetExpectedAccount();
+    switchBefore({ 'access.myPermissions': ownerId });
+    expect(await readRights(projectId)).toMatchObject({ list: false, manage: false });
+  }, 60_000);
+
+  it('import d’un dossier : statut lu sous Lou, aperçu lu sous la propriétaire — refusé avant toute lecture du dossier', async () => {
+    const projectId = await newProject();
+    const scan: DocumentScan = { batchId: 'lot-fictif', directory: join(env.root, 'dossier-fictif'), types: [], typeKey: null, files: [] };
+    await select(louId);
+    const d0 = denials();
+    switchBefore({ 'access.myPermissions': ownerId, 'imports.scanDocuments': louId });
+    const report = await importFolder(projectId, scan, 'document', new Set());
+    expect(report.refused).toMatch(/^Import refusé : votre compte n’a pas la permission « Enregistrer des documents importés »/);
+    expect(report.accountId).toBe(louId);
+    expect(sentMethods()).toEqual(['access.status', 'access.myPermissions']);
+    expect(denials()).toEqual(d0);
   }, 60_000);
 });

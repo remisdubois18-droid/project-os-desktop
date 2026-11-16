@@ -52,6 +52,7 @@ function setup(opts: { team: boolean; account?: { id: string; name: string } | n
   handlers = {
     'access.status': () => ({ team: opts.team, currentAccount: opts.team ? (opts.account ?? null) : null, selectableAccounts: [] }),
     'access.myPermissions': () => ({
+      account: opts.team && opts.account ? { ...opts.account, active: true } : null,
       capabilities: [...granted.map((method) => ({ method, decision: 'granted' })), { method: 'items.list', decision: opts.itemsList ?? 'granted' }],
     }),
     'profile.get': () => ({ name: opts.profile ?? '' }),

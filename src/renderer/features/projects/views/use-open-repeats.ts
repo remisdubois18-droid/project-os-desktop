@@ -11,6 +11,7 @@ import type { AutomationState } from '../../../../core/contracts/api/automations
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { accountOfStatus, call, callFor, toApiError, type AccountPin } from '../../../api/client';
+import { capabilitiesFor } from '../../../components/permissions';
 import { createMissed, isLentFromHere, LENT_PHRASE, needsDaysBeforePlan, needsDaysForMissed, openBlocker, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult, type OpenRights } from './automation-open';
 import { readButtonContext, type RunRights } from './automation-run';
 import { undoRun } from './automation-undo';
@@ -43,7 +44,7 @@ interface Rights {
 export async function readOpenRights(projectId: string): Promise<Rights> {
   const status = await call('access.status');
   const account = accountOfStatus(status);
-  const decisions = status.team ? (await call('access.myPermissions', { projectId })).capabilities : [];
+  const decisions = status.team ? await capabilitiesFor(account, projectId) : [];
   const ok = (m: string): boolean => {
     if (!status.team) return true;
     const d = decisions.find((c) => c.method === m)?.decision;
