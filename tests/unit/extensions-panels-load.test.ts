@@ -14,7 +14,9 @@ function bridge(team: boolean, decision: string | null): Call[] {
   const calls: Call[] = [];
   const answers: Record<string, unknown> = {
     'access.status': { team },
-    'access.myPermissions': { capabilities: decision === null ? [] : [{ method: 'extensions.panels', decision }] },
+    // Le noyau réel nomme toujours le compte de l'aperçu (D235-COURSE-DROITS : `capabilitiesFor` le compare au compte du statut) ;
+    // ici aucun compte n'est choisi, des deux côtés.
+    'access.myPermissions': { account: null, capabilities: decision === null ? [] : [{ method: 'extensions.panels', decision }] },
     'extensions.panels': [PANEL],
   };
   (globalThis as unknown as { window: unknown }).window = {
