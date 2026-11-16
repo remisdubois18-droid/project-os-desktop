@@ -150,6 +150,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'workspace.cancelOpening': always('Annuler une ouverture', 'workspace', OPENING),
   'workspace.forgetRecent': always('Oublier un espace récent', 'workspace', POSTE, 'write'),
   'workspace.rename': a('Renommer l’espace', 'workspace'),
+  // D233-DISQUE-SANS-LETTRE (lecture d'ORCH de « fait comme tu recommandes », à confirmer) : réglage du poste ; autoriser demande le
+  // même droit que « Régler le dossier des documents de ce poste » (écrire dans l'espace). Aucune entrée `always` (plafond de access.test.ts).
+  'workspace.mounts': r('Voir les disques montés sans lettre de ce poste', 'documents', WS),
+  'workspace.allowMount': w('Autoriser sur ce poste un disque monté sans lettre', 'documents', WS),
+  'workspace.forgetMount': w('Retirer l’autorisation d’un disque monté sans lettre sur ce poste', 'documents', WS),
   'shell.chooseDirectory': always('Choisir un dossier', 'workspace', POSTE),
   'shell.chooseFile': always('Choisir un fichier', 'workspace', POSTE),
   'shell.chooseSaveFile': always('Choisir un fichier à enregistrer', 'workspace', POSTE),

@@ -94,6 +94,9 @@ export const ACTION_LABELS: Record<string, string> = {
   actions_extracted: 'Actions extraites',
   // Partage des transcriptions : écart avec le point appliqué au rejeu reçu (demande M-17, MC38-M-1).
   gap: 'Écart avec le point',
+  // Disque monté sans lettre autorisé ou retiré sur ce poste (D233-DISQUE-SANS-LETTRE) : propre au poste (`workspace.`, jamais dans la concordance).
+  'workspace.mount_allowed': 'Disque monté sans lettre autorisé sur ce poste',
+  'workspace.mount_forgotten': 'Autorisation d’un disque monté sans lettre retirée sur ce poste',
   // Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : acceptation tracée du risque
   // « sans coffre chiffré », son retrait, et le repli en clair qu'il autorise sur les sauvegardes automatiques.
   'security.vault.risk_accepted': 'Risque « sans coffre chiffré » accepté',

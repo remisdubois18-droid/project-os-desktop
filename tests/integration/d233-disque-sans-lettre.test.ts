@@ -1,0 +1,553 @@
+/**
+ * D233-DISQUE-SANS-LETTRE (UC-42, UC-26), étape 1, session 1b-α : application réelle par le dispatcher, espace réel, dossier des
+ * documents réglé. Point 14 de D-226, option (c), « en laissant le choix » : un dossier créé par Project OS dont le volume diffère de
+ * celui de son dossier parent **et** dont le chemin réel ne se relève pas (sous Windows : une jonction vers un disque monté sans
+ * lettre de lecteur ; hypothèse lue dans libuv, non éprouvée sous Windows) est refusé, pour ce dossier seulement ; la personne peut
+ * l'autoriser sur ce poste (lecture d'ORCH, à confirmer par le propriétaire). Les relevés sont injectés (`COPY_PLACE`, `RESERVED_IO` :
+ * paramètres d'essai, jamais une variable d'environnement) : le volume et le chemin réel d'un dossier ordinaire sont joués.
+ * Non éprouvé sous Windows (voir `d233-disque-sans-lettre-windows.test.ts`).
+ */
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as fsp from 'node:fs/promises';
+import { dirname, join, sep } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { AppSettingsStore } from '../../src/backend/app/settings';
+import { COPY_PLACE, DocumentService } from '../../src/backend/modules/documents/service';
+import { RESERVED_IO, reservedPathOf } from '../../src/backend/modules/projectfile/shared';
+import { removeTreeSync } from '../../src/backend/util/files';
+import type { WorkspaceSession } from '../../src/backend/workspace/session';
+import { journalActionText } from '../../src/core/journal/action-labels';
+import { isStationEvent } from '../../src/core/sync/journal';
+import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
+import type { Binding, DocumentDetail } from '../../src/core/contracts/api/documents';
+import { PosError } from '../../src/core/contracts/errors';
+import { writeDocx } from '../fixtures/documents/docx-builder';
+import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const REAL_PLACE = { realpath: COPY_PLACE.realpath };
+const REAL_RESERVED = { lstat: RESERVED_IO.lstat, realpath: RESERVED_IO.realpath };
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/** Sonde : sous Windows, une jonction se crée sans droit ; ailleurs un lien symbolique. Sans ce droit, les essais à lien sont sautés. */
+const linkRefusal = ((): string | null => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-d233-sonde-'));
+  try {
+    mkdirSync(join(dir, 'cible'));
+    symlinkSync(join(dir, 'cible'), join(dir, 'lien'), 'junction');
+    return null;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'EPERM' || code === 'EACCES') return code;
+    throw e;
+  } finally {
+    removeTreeSync(dir);
+  }
+})();
+const IGNORE = linkRefusal ? ` — ignoré : ce poste refuse de créer un lien (${linkRefusal})` : '';
+
+let env: TestEnv;
+let app: BackendApp;
+let projectId: string;
+let templateId: string;
+let shared: string;
+let reserved: string;
+
+const ADVICE =
+  'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier)';
+const WHO = 'Un compte qui peut modifier l’espace peut autoriser ce dossier sur ce poste.';
+/** Texte du partage (fiche, section 6), pour tous les comptes. */
+const sharedRefusal = () =>
+  `Le dossier partagé « ${shared} » est injoignable : « ${PROJECT_FILES_DIR} » est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) ; Project OS ne peut pas vérifier où il mène et ne le lit pas. ${ADVICE}. ${WHO}`;
+/** Texte des documents (fiche, section 6), geste d'écriture. */
+const documentRefusal = `Le dossier de ce document est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. ${ADVICE}, puis réessayez. ${WHO}`;
+const documentLinkRefusal = 'Le dossier de ce document a été remplacé par un lien : Project OS ne le suit pas et n’y a rien écrit. Remettez le dossier du document à sa place, puis réessayez.';
+
+async function rejection(p: Promise<unknown>): Promise<PosError> {
+  try {
+    await p;
+  } catch (e) {
+    return e as PosError;
+  }
+  throw new Error('L’appel devait être refusé.');
+}
+function thrown(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+  return null;
+}
+const under = (target: string) => (p: string) => p === target || p.startsWith(`${target}${sep}`);
+/** Joue un disque monté sans lettre à `target` (et dessous) pour les dossiers des documents : autre volume, chemin réel illisible. */
+function documentsMountAt(target: string): void {
+  const inside = under(target);
+  COPY_PLACE.realpath = (p) => {
+    if (inside(p)) throw new Error('EINVAL : chemin réel illisible');
+    return REAL_PLACE.realpath(p);
+  };
+  COPY_PLACE.lstat = (p) => {
+    const st = lstatSync(p, { bigint: true });
+    return inside(p) ? (Object.assign(Object.create(Object.getPrototypeOf(st) as object) as typeof st, st, { dev: st.dev + 1000n }) as typeof st) : st;
+  };
+}
+/** Joue un disque monté sans lettre au dossier réservé du partage. */
+function reservedMountAt(target: string): void {
+  RESERVED_IO.lstat = async (p) => {
+    const st = await fsp.lstat(p, { bigint: true });
+    return p === target ? (Object.assign(Object.create(Object.getPrototypeOf(st) as object) as typeof st, st, { dev: st.dev + 1000n }) as typeof st) : st;
+  };
+  RESERVED_IO.placeOf = async (p) => {
+    if (p === target) throw new Error('EINVAL : chemin réel illisible');
+    return fsp.realpath(p);
+  };
+}
+const settings = () => new AppSettingsStore(env.settingsDir).get();
+const mountsOf = () => app.call('workspace.mounts');
+const traces = () => app.requireSession().db.all<{ action: string; data: string; entity_kind: string }>("SELECT action, data, entity_kind FROM events WHERE action LIKE 'workspace.mount_%' ORDER BY seq");
+const settingsFile = () => join(env.settingsDir, 'settings.json');
+function service(): DocumentService {
+  return (app as unknown as { session: WorkspaceSession }).session.service('documents', (s) => new DocumentService(s));
+}
+async function publishedTemplate(): Promise<string> {
+  const t = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Note de lancement.docx')), name: 'Note de lancement', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+  await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
+  await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+  return t.id;
+}
+/** Un document à générer (créé hors du module) dont le dossier existe déjà sous la racine des documents. */
+async function pendingDocument(title: string): Promise<{ id: string; dir: string }> {
+  const item = await app.call('items.create', { projectId, typeKey: 'note', title });
+  const dir = join(shared, item.id);
+  mkdirSync(dir, { recursive: true });
+  return { id: item.id, dir };
+}
+const generate = (documentId: string) => app.call('documents.generate', { projectId, templateId, documentId });
+const importDocx = (title: string): Promise<DocumentDetail> => app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: writeDocx(join(env.root, `${title}.docx`)), title });
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  await app.call('methods.importDefinition', { definition: noteMethod() });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Moderniser l’intranet' } })).id;
+  templateId = await publishedTemplate();
+  shared = join(env.root, 'partage');
+  mkdirSync(shared, { recursive: true });
+  await app.call('documents.setFolder', { folderPath: shared });
+  reserved = reservedPathOf(shared);
+  mkdirSync(reserved);
+});
+afterEach(() => {
+  COPY_PLACE.realpath = REAL_PLACE.realpath;
+  delete COPY_PLACE.platform;
+  delete COPY_PLACE.lstat;
+  delete COPY_PLACE.stat;
+  RESERVED_IO.lstat = REAL_RESERVED.lstat;
+  RESERVED_IO.realpath = REAL_RESERVED.realpath;
+  delete RESERVED_IO.placeOf;
+  delete RESERVED_IO.parentStat;
+  vi.restoreAllMocks();
+  env.cleanup();
+});
+
+describe('partage de projets : le dossier réservé « projets-partages »', () => {
+  it('disque monté sans lettre : état « injoignable » avec le nouveau texte (jamais une exception), noté dans les refus récents', async () => {
+    reservedMountAt(reserved);
+    const r = await app.call('projectfile.list', {});
+    expect(r.folder).toEqual({ state: 'unreachable', path: reserved, message: sharedRefusal() });
+    expect(r.entries).toEqual([]);
+    expect(sharedRefusal()).not.toMatch(UUID);
+    const m = await mountsOf();
+    expect(m.allowed).toEqual([]);
+    expect(m.refused).toMatchObject([{ place: 'partage', path: PROJECT_FILES_DIR, label: 'Dossier « projets-partages » du dossier partagé', seenIn: 'partage' }]);
+    expect(m.canAllow).toBe(true);
+  });
+
+  it('le dépôt est refusé avec le même texte, rien n’est écrit', async () => {
+    reservedMountAt(reserved);
+    const e = await rejection(app.call('projectfile.deposit', { projectId, plain: true }));
+    expect(e).toMatchObject({ code: 'VALIDATION' });
+    expect(e.message).toContain(sharedRefusal());
+    expect(readdirSync(reserved)).toEqual([]);
+  });
+
+  it('autorisation (case cochée) : l’état redevient prêt ; trace sans chemin absolu ; dossier remplacé : le refus revient ; oublier : le refus revient', async () => {
+    reservedMountAt(reserved);
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('unreachable');
+    const m = await app.call('workspace.allowMount', { place: 'partage', path: PROJECT_FILES_DIR, acknowledged: true });
+    expect(m.refused).toEqual([]);
+    expect(m.allowed).toMatchObject([{ place: 'partage', path: PROJECT_FILES_DIR, label: 'Dossier « projets-partages » du dossier partagé' }]);
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('ready');
+    // Réglage du poste : dans settings.json, clé = identifiant de l'espace, volume et numéro en chiffres décimaux ; jamais dans l'espace.
+    const id = app.requireSession().info.id;
+    const permits = settings().mountPermits[id]!;
+    expect(permits).toHaveLength(1);
+    expect(permits[0]).toMatchObject({ place: 'partage', path: PROJECT_FILES_DIR });
+    expect(permits[0]!.dev).toMatch(/^\d+$/);
+    expect(permits[0]!.ino).toMatch(/^\d+$/);
+    expect(JSON.stringify(permits)).not.toContain(env.root);
+    // Trace : chemin dans l'espace seulement, propre au poste, résumé sans identifiant, jamais affiché.
+    const t = traces();
+    expect(t).toHaveLength(1);
+    expect(t[0]).toMatchObject({ action: 'workspace.mount_allowed', entity_kind: 'workspace' });
+    expect(t[0]!.data).not.toContain(env.root);
+    expect(JSON.parse(t[0]!.data)).toMatchObject({ place: 'partage', path: PROJECT_FILES_DIR });
+    expect(isStationEvent(t[0]!.action)).toBe(true);
+    // Dossier remplacé par un autre dossier (autre numéro) : l'autorisation ne vaut plus.
+    renameSync(reserved, join(env.root, 'mis-de-cote'));
+    mkdirSync(reserved);
+    expect((await app.call('projectfile.list', {})).folder).toMatchObject({ state: 'unreachable', message: sharedRefusal() });
+    expect((await mountsOf()).refused).toHaveLength(1);
+    // Retrait de l'autorisation (dossier remis tel qu'il était : le refus revient quand même, il n'y a plus d'autorisation).
+    removeTreeSync(reserved);
+    renameSync(join(env.root, 'mis-de-cote'), reserved);
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('ready');
+    const after = await app.call('workspace.forgetMount', { place: 'partage', path: PROJECT_FILES_DIR });
+    expect(after.allowed).toEqual([]);
+    expect(settings().mountPermits[id] ?? []).toEqual([]);
+    expect((await app.call('projectfile.list', {})).folder).toMatchObject({ state: 'unreachable', message: sharedRefusal() });
+    expect(traces().map((x) => x.action)).toEqual(['workspace.mount_allowed', 'workspace.mount_forgotten']);
+    // Oublier ce qui n'est pas autorisé : rien, pas de trace de plus.
+    await app.call('workspace.forgetMount', { place: 'partage', path: PROJECT_FILES_DIR });
+    expect(traces()).toHaveLength(2);
+  });
+
+  it('l’autorisation tient après la fermeture et la réouverture de l’espace, et ne vaut pas pour un autre espace', async () => {
+    reservedMountAt(reserved);
+    await app.call('workspace.allowMount', { place: 'partage', path: PROJECT_FILES_DIR, acknowledged: true });
+    const directory = app.requireSession().info.directory;
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory });
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('ready');
+    expect((await mountsOf()).allowed).toHaveLength(1);
+    // Un autre espace : aucune autorisation (celle de A ne vaut pas pour B).
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre' });
+    expect((await mountsOf()).allowed).toEqual([]);
+  });
+
+  it('le dossier choisi par la personne (dossier partagé) n’est jamais contrôlé, même sur un autre volume au chemin réel illisible', async () => {
+    // Seul le dossier partagé lui-même paraît monté sans lettre : le dossier réservé, lui, est ordinaire.
+    RESERVED_IO.parentStat = () => {
+      throw new Error('EINVAL');
+    };
+    RESERVED_IO.placeOf = async (p) => {
+      if (p === shared) throw new Error('EINVAL : chemin réel illisible');
+      return fsp.realpath(p);
+    };
+    const r = await app.call('projectfile.list', {});
+    expect(r.folder.state).toBe('ready');
+    expect((await mountsOf()).refused).toEqual([]);
+  });
+
+  it('autre volume et chemin réel lisible et juste (disque ou NAS monté dans le dossier) : jamais refusé', async () => {
+    RESERVED_IO.lstat = async (p) => {
+      const st = await fsp.lstat(p, { bigint: true });
+      return p === reserved ? (Object.assign(Object.create(Object.getPrototypeOf(st) as object) as typeof st, st, { dev: st.dev + 1000n }) as typeof st) : st;
+    };
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('ready');
+    expect((await mountsOf()).refused).toEqual([]);
+  });
+
+  it.skipIf(linkRefusal !== null)(`une autorisation n’aide ni un lien ni un dossier qui mène ailleurs : refus d’origine, jamais levable${IGNORE}`, async () => {
+    reservedMountAt(reserved);
+    await app.call('workspace.allowMount', { place: 'partage', path: PROJECT_FILES_DIR, acknowledged: true });
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('ready');
+    // Lien (jonction) à la place du dossier réservé : vu par lstat, refusé comme avant.
+    const ailleurs = join(env.root, 'ailleurs');
+    mkdirSync(ailleurs);
+    renameSync(reserved, join(env.root, 'mis-de-cote'));
+    symlinkSync(ailleurs, reserved, 'junction');
+    const linked = await app.call('projectfile.list', {});
+    expect(linked.folder).toMatchObject({ state: 'unreachable' });
+    expect((linked.folder as { message: string }).message).toContain('n’est pas un dossier ordinaire');
+    expect(await rejection(app.call('workspace.allowMount', { place: 'partage', path: PROJECT_FILES_DIR, acknowledged: true }))).toMatchObject({ code: 'VALIDATION' });
+    unlinkSync(reserved);
+    renameSync(join(env.root, 'mis-de-cote'), reserved);
+    // Dossier lisible qui mène ailleurs (jonction que Node suit) : `elsewhere`, refus dur.
+    RESERVED_IO.placeOf = async (p) => (p === reserved ? join(env.root, 'ailleurs') : fsp.realpath(p));
+    const elsewhere = await app.call('projectfile.list', {});
+    expect((elsewhere.folder as { message: string }).message).toContain('n’est pas un dossier ordinaire');
+    expect(await rejection(app.call('workspace.allowMount', { place: 'partage', path: PROJECT_FILES_DIR, acknowledged: true }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('rien à autoriser') });
+  });
+});
+
+describe('documents : le dossier d’un document', () => {
+  it('refus CONFLICT pour ce document seulement, avec details.mount et un libellé tiré du titre, sans identifiant ; le document B marche', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    const b = await pendingDocument('Compte rendu B');
+    documentsMountAt(a.dir);
+    const e = await rejection(generate(a.id));
+    expect(e).toMatchObject({ code: 'CONFLICT', message: documentRefusal, details: { path: a.dir, mount: { place: 'documents', path: `files/documents/${a.id}` } } });
+    expect(documentRefusal).not.toMatch(UUID);
+    expect(readdirSync(a.dir)).toEqual([]); // rien n'y a été écrit
+    expect((await generate(b.id)).document.item.id).toBe(b.id);
+    const m = await mountsOf();
+    expect(m.refused).toEqual([expect.objectContaining({ place: 'documents', path: `files/documents/${a.id}`, label: 'Dossier du document « Compte rendu A »', seenIn: 'documents' })]);
+    expect(m.refused[0]!.label).not.toMatch(UUID);
+  });
+
+  it('autorisation : le document A marche ; dossier remplacé (autre numéro) : refus de nouveau', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir);
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT' });
+    const m = await app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${a.id}`, acknowledged: true });
+    expect(m.refused).toEqual([]);
+    expect(m.allowed).toEqual([expect.objectContaining({ place: 'documents', path: `files/documents/${a.id}`, label: 'Dossier du document « Compte rendu A »' })]);
+    expect((await generate(a.id)).document.item.id).toBe(a.id);
+    // Dossier remplacé : on met l'ancien de côté et on en pose un neuf (autre numéro) qui paraît monté sans lettre, lui aussi.
+    const b = await pendingDocument('Compte rendu B');
+    renameSync(b.dir, join(env.root, 'mis-de-cote'));
+    mkdirSync(b.dir);
+    documentsMountAt(b.dir);
+    expect(await rejection(generate(b.id))).toMatchObject({ code: 'CONFLICT', message: documentRefusal });
+    // L'autorisation de A ne vaut pas pour B, ni pour un autre dossier du même nom sur un autre numéro.
+    const id = app.requireSession().info.id;
+    expect(settings().mountPermits[id]).toHaveLength(1);
+    // Retrait : le refus revient pour A.
+    documentsMountAt(a.dir);
+    await app.call('workspace.forgetMount', { place: 'documents', path: `files/documents/${a.id}` });
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT', message: documentRefusal });
+  });
+
+  it.skipIf(linkRefusal !== null)(`une autorisation présente n’aide pas un dossier remplacé par un lien${IGNORE}`, async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir);
+    await app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${a.id}`, acknowledged: true });
+    expect((await generate(a.id)).document.item.id).toBe(a.id);
+    // Le dossier du document est remplacé par un lien (jonction) : refus d'origine, jamais levable.
+    const outside = join(env.root, 'dossier-ailleurs');
+    mkdirSync(outside);
+    removeTreeSync(a.dir);
+    symlinkSync(outside, a.dir, 'junction');
+    const refused = await rejection(app.call('documents.generate', { projectId, templateId, documentId: a.id }));
+    expect(refused).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('un lien') });
+    expect(refused.message).not.toContain('disque monté sans lettre');
+    expect(refused.details).not.toHaveProperty('mount');
+    expect(readdirSync(outside)).toEqual([]);
+    expect(await rejection(app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${a.id}`, acknowledged: true }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('rien à autoriser') });
+  });
+
+  it('une autorisation présente n’aide pas un dossier dont le chemin réel se relève et mène ailleurs (elsewhere)', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir);
+    await app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${a.id}`, acknowledged: true });
+    // Le chemin réel se relève désormais, et ce n'est pas celui du dossier : refus dur.
+    COPY_PLACE.realpath = (p) => (p === a.dir ? join(env.root, 'ailleurs') : REAL_PLACE.realpath(p));
+    const e = await rejection(generate(a.id));
+    expect(e).toMatchObject({ code: 'CONFLICT', message: documentLinkRefusal });
+    expect(e.details).not.toHaveProperty('mount');
+    expect(await rejection(app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${a.id}`, acknowledged: true }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('rien à autoriser') });
+  });
+
+  it('le dossier choisi (racine des documents) n’est jamais refusé : un autre volume au chemin réel illisible ne fait rien refuser', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    COPY_PLACE.realpath = (p) => {
+      if (p === shared) throw new Error('EINVAL : chemin réel illisible');
+      return REAL_PLACE.realpath(p);
+    };
+    COPY_PLACE.lstat = (p) => {
+      const st = lstatSync(p, { bigint: true });
+      return p === shared ? (Object.assign(Object.create(Object.getPrototypeOf(st) as object) as typeof st, st, { dev: st.dev + 1000n }) as typeof st) : st;
+    };
+    COPY_PLACE.stat = () => {
+      throw new Error('EINVAL');
+    };
+    expect((await generate(a.id)).document.item.id).toBe(a.id);
+    expect((await mountsOf()).refused).toEqual([]);
+  });
+
+  it('source choisie (garde, décision 9) : importer un modèle depuis un fichier sous un dossier « disque monté sans lettre » marche comme aujourd’hui, rien noté', async () => {
+    const depot = join(shared, 'depot-source');
+    mkdirSync(depot);
+    const source = writeDocx(join(depot, 'Source.docx'));
+    documentsMountAt(depot);
+    const t = await app.call('documents.importTemplate', { sourcePath: source, name: 'Importé depuis le dépôt', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    expect(t.versions).toHaveLength(1);
+    expect((await mountsOf()).refused).toEqual([]);
+    expect(settings().mountPermits).toEqual({});
+  });
+
+  it('lectures : un dossier refusé n’est jamais lu, sans exception (état de la copie, relevé automatique faux et demandé vrai)', async () => {
+    const doc = await importDocx('Compte rendu lu');
+    const docDir = dirname(doc.workingPath!);
+    documentsMountAt(docDir);
+    const listed = await app.call('documents.list', { projectId });
+    expect(listed.find((d) => d.item.id === doc.item.id)!.workingCopy).toBe('missing'); // copie montrée absente, jamais lue
+    expect(service().needsRelease(doc.item.id, 'automatic')).toBe(false);
+    expect(service().needsRelease(doc.item.id, 'explicit')).toBe(true); // demandé : le refus doit être dit
+    // Relevé demandé : refusé avec le texte « disque sans lettre » ; relevé automatique du projet : passé, sans exception.
+    expect(await rejection(app.call('documents.syncExternal', { documentId: doc.item.id }))).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('est un disque monté sans lettre de lecteur') });
+    await expect(app.call('documents.syncExternal', { projectId, automatic: true })).resolves.toBeDefined();
+    const m = await mountsOf();
+    expect(m.refused.map((r) => r.path)).toContain(`files/documents/${doc.item.id}`);
+  });
+
+  it('réception d’une version cédée : jamais refusée, rien n’est lu ni retiré à travers le dossier refusé', async () => {
+    const doc = await importDocx('Compte rendu reçu');
+    const versions = join(dirname(doc.workingPath!), 'versions');
+    documentsMountAt(versions);
+    const svc = service() as unknown as {
+      docContext(id: string): { project: unknown; item: unknown; details: unknown };
+      displaceLocalVersions(project: unknown, item: unknown, details: unknown, fromNumber: number, keepIds: ReadonlySet<string>, cleanup: string[]): void;
+    };
+    const c = svc.docContext(doc.item.id);
+    const session = app.requireSession() as unknown as { tx<T>(fn: () => T): T };
+    const cleanup: string[] = [];
+    expect(thrown(() => session.tx(() => svc.displaceLocalVersions(c.project, c.item, c.details, 1, new Set(), cleanup)))).toBeNull();
+    expect(cleanup).toEqual([]); // le fichier de la version n'est pas retiré à travers le dossier refusé
+    expect(existsSync(doc.versions[0]!.absolutePath)).toBe(true);
+  });
+});
+
+describe('le reste du logiciel pendant le refus', () => {
+  it('ouverture et fermeture de l’espace, un geste d’un autre module, la liste du partage et les messages au lancement restent sans erreur', async () => {
+    reservedMountAt(reserved);
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir);
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT' });
+    // Un geste d'un autre module marche.
+    expect((await app.call('items.create', { projectId, typeKey: 'note', title: 'Autre geste' })).title).toBe('Autre geste');
+    // La liste du partage dit « injoignable » sans lever.
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('unreachable');
+    // Messages de fin de prêt au lancement : silencieux.
+    expect(await app.call('projectfile.endNotices', {})).toMatchObject({ notices: [] });
+    // Fermeture et ouverture de l'espace.
+    const directory = app.requireSession().info.directory;
+    await app.call('workspace.close');
+    expect((await app.call('workspace.open', { directory })).directory).toBe(directory);
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('unreachable');
+  });
+});
+
+describe('contrat : workspace.mounts, allowMount, forgetMount', () => {
+  it('sans acknowledged : refus VALIDATION, rien n’est écrit ni tracé', async () => {
+    reservedMountAt(reserved);
+    const e = await rejection(app.call('workspace.allowMount', { place: 'partage', path: PROJECT_FILES_DIR }));
+    expect(e).toMatchObject({ code: 'VALIDATION', message: 'Cochez la case pour confirmer que vous avez monté ce disque vous-même.' });
+    expect(await rejection(app.call('workspace.allowMount', { place: 'partage', path: PROJECT_FILES_DIR, acknowledged: false }))).toMatchObject({ code: 'VALIDATION' });
+    expect(settings().mountPermits).toEqual({});
+    expect(traces()).toEqual([]);
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('unreachable');
+  });
+
+  it('dossier non refusé (ordinaire) : refus VALIDATION et rien d’écrit', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    const e = await rejection(app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${a.id}`, acknowledged: true }));
+    expect(e).toMatchObject({
+      code: 'VALIDATION',
+      message: 'Ce dossier n’est pas un disque monté sans lettre de lecteur : il n’y a rien à autoriser. Un lien, ou un dossier qui mène ailleurs, n’est jamais autorisé.',
+    });
+    expect(await rejection(app.call('workspace.allowMount', { place: 'partage', path: PROJECT_FILES_DIR, acknowledged: true }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('rien à autoriser') });
+    // Dossier absent : rien à autoriser.
+    expect(await rejection(app.call('workspace.allowMount', { place: 'documents', path: 'files/documents/absent', acknowledged: true }))).toMatchObject({ code: 'VALIDATION' });
+    expect(settings().mountPermits).toEqual({});
+    expect(traces()).toEqual([]);
+  });
+
+  it('chemin mal formé : refus VALIDATION, jamais de lecture hors de l’espace', async () => {
+    for (const [place, path] of [
+      ['documents', '/etc'],
+      ['documents', 'files/documents/../../x'],
+      ['documents', 'files/documents'],
+      ['documents', 'files\\documents\\x'],
+      ['documents', 'ailleurs/x'],
+      ['partage', 'files/documents/x'],
+      ['partage', 'projets-partages/sous'],
+    ] as const) {
+      expect(await rejection(app.call('workspace.allowMount', { place, path, acknowledged: true })), `${place} ${path}`).toMatchObject({ code: 'VALIDATION' });
+    }
+    expect(settings().mountPermits).toEqual({});
+    expect(traces()).toEqual([]);
+  });
+
+  it('la trace est écrite sans chemin absolu, avec un résumé sans identifiant ; le chemin n’est jamais affiché dans l’historique rendu', async () => {
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir);
+    await app.call('workspace.allowMount', { place: 'documents', path: `files/documents/${a.id}`, acknowledged: true });
+    const t = traces()[0]!;
+    expect(t.data).not.toContain(env.root);
+    const data = JSON.parse(t.data) as { place: string; path: string; summary: string };
+    expect(data.path).toBe(`files/documents/${a.id}`);
+    expect(data.summary).not.toMatch(UUID);
+    expect(data.summary).not.toContain(data.path);
+    expect(data.summary).toContain('Dossier du document « Compte rendu A »');
+    const events = await app.call('history.list', { limit: 50 });
+    const e = events.find((x) => x.action === 'workspace.mount_allowed')!;
+    const shown = `${journalActionText(e.action, e.entityKind, e.changes)} ${(e.data as { summary: string }).summary}`;
+    expect(shown).toContain('Disque monté sans lettre autorisé sur ce poste');
+    expect(shown).not.toContain(a.id);
+    expect(shown).not.toContain('files/documents');
+  });
+
+  it('échec d’écriture de settings.json par allowMount : l’erreur est rendue, sans trace ni autre effet, et le dossier reste refusé au geste suivant', async () => {
+    reservedMountAt(reserved);
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('unreachable');
+    // Après la première écriture réussie (déjà faite à la création), settings.json devient un dossier non vide : le renommage échoue.
+    removeTreeSync(settingsFile());
+    mkdirSync(settingsFile());
+    writeFileSync(join(settingsFile(), 'occupe.txt'), 'x');
+    const before = app.settings.get();
+    await expect(app.call('workspace.allowMount', { place: 'partage', path: PROJECT_FILES_DIR, acknowledged: true })).rejects.toBeDefined();
+    expect(traces()).toEqual([]);
+    expect(app.settings.get()).toEqual(before);
+    expect((await mountsOf()).allowed).toEqual([]);
+    expect((await app.call('projectfile.list', {})).folder.state).toBe('unreachable'); // rien n'a été autorisé, même en mémoire
+  });
+
+  it('ouverture d’un espace avec des réglages non inscriptibles : l’ouverture réussit, la liste des espaces récents reste celle d’avant', async () => {
+    const directory = app.requireSession().info.directory;
+    await app.call('workspace.close');
+    const before = app.settings.get();
+    removeTreeSync(settingsFile());
+    mkdirSync(settingsFile());
+    writeFileSync(join(settingsFile(), 'occupe.txt'), 'x');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await new Promise((r) => setTimeout(r, 5));
+    expect((await app.call('workspace.open', { directory })).directory).toBe(directory);
+    expect(app.settings.get().recent).toEqual(before.recent);
+    expect(app.settings.get().lastWorkspace).toEqual(before.lastWorkspace);
+  });
+
+  it('la lecture seule : un compte sans le droit d’écrire dans l’espace reçoit FORBIDDEN, rien n’est écrit, et canAllow est faux ; le propriétaire, lui, peut', async () => {
+    // Le partage de projets par fichier est pour les espaces individuels : en équipe, le refus se joue sur les documents.
+    const a = await pendingDocument('Compte rendu A');
+    documentsMountAt(a.dir);
+    const path = `files/documents/${a.id}`;
+    const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+    const lecteur = await app.call('access.createAccount', { name: 'Lou' });
+    const role = await app.call('access.createRole', {
+      name: 'Lecture seule',
+      permissions: [
+        { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
+        { grant: { kind: 'group', group: 'documents', nature: 'read' }, scope: { kind: 'workspace' } },
+      ],
+    });
+    await app.call('access.assign', { accountId: lecteur.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: lecteur.id });
+    const seen = await app.call('workspace.mounts');
+    expect(seen.canAllow).toBe(false);
+    const e = await rejection(app.call('workspace.allowMount', { place: 'documents', path, acknowledged: true }));
+    expect(e).toMatchObject({ code: 'FORBIDDEN' });
+    expect(e.message).not.toContain(WHO); // le texte du contrôle d'accès, inchangé
+    expect(settings().mountPermits).toEqual({});
+    expect(traces()).toEqual([]);
+    await app.call('access.selectAccount', { accountId: owner.id });
+    // Le message de refus de place dit qui peut autoriser (pour tous les comptes).
+    expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT', message: documentRefusal });
+    expect(documentRefusal).toContain(WHO);
+    expect((await app.call('workspace.mounts')).canAllow).toBe(true);
+    expect((await app.call('workspace.allowMount', { place: 'documents', path, acknowledged: true })).allowed).toHaveLength(1);
+  });
+
+  it('les trois méthodes sont propres au poste : jamais captées', async () => {
+    const { STATION_METHOD_PATTERNS } = await import('../../src/core/contracts/capture');
+    for (const method of ['workspace.mounts', 'workspace.allowMount', 'workspace.forgetMount']) {
+      expect(STATION_METHOD_PATTERNS.some((p) => p === method || (p.endsWith('.*') && method.startsWith(p.slice(0, -1)))), method).toBe(true);
+    }
+    expect(readFileSync(join(__dirname, '..', '..', 'src/core/contracts/capture.ts'), 'utf8')).toContain("'workspace.*'");
+  });
+});
