@@ -41,7 +41,8 @@
  * - (18) jonction vers un chemin de volume imitée comme libuv (`lstat` qui suit la jonction : le dossier déplacé puis remplacé garde son
  *   identité) entre deux lignes d'un même appel : pose (deux niveaux, et sous-dossier à créer), lecture (mode et date d'accès de la cible
  *   inchangés) et dépôt (rien au magasin) ; témoin : la même jonction posée avant le cycle ; chemin réel illisible : jamais un faux refus ;
- *   coût borné (au plus un `realpath` par ligne et un de la racine par appel) ;
+ *   coût : chaque ligne relève de nouveau la racine et chaque dossier de son chemin, un `realpath` chacun (D233-DISQUE-SANS-LETTRE,
+ *   étape 2 : la marche commune ne garde aucun chemin réel) ;
  * - (19) identités en bigint (numéros de nœud au-delà de 2^53) ; tampon de la vérification mémorisée : version réécrite en place (même
  *   nœud, même taille, même date), puis fichier échangé avec la date de changement d'état figée (l'identité seule le distingue) ;
  * - (20) lien physique de même contenu vers un fichier hors de la racine : jamais rendu en lecture seule (version absente, ou déjà vérifiée) ;
@@ -842,7 +843,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       expect(hashedAtFirstFchmod).toBe(1);
     });
 
-    it('(relance 2) marche des dossiers : relevée une fois par appel pour tous les fichiers d’un même dossier, jamais gardée d’un cycle à l’autre', async () => {
+    it('(relance 2) marche des dossiers : relevée de nouveau à chaque ligne, jamais gardée d’un cycle à l’autre', async () => {
       const m = await montage();
       const { file } = await rootOfB(m, kind);
       await sync(m.a);
@@ -865,11 +866,12 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       n = 0;
       await sync(m.b);
       expect(one).toBeGreaterThan(0);
-      // Relance 4 : une ligne dont un niveau vient de la mémoire ajoute au plus deux `realpath` (le dossier le plus profond et, la
-      // première fois de l'appel, la racine), quelle que soit la profondeur ; sans mémoire, deux par niveau ; sans la racine gardée,
-      // deux à chaque ligne. Deux lignes de plus que la première : un `realpath` par ligne et un seul de la racine, soit trois au plus.
-      expect(n).toBeGreaterThanOrEqual(one);
-      expect(n).toBeLessThanOrEqual(one + 3);
+      // D233-DISQUE-SANS-LETTRE, étape 2 : la marche commune (`walkPlaceSync`) ne garde aucun chemin réel, ni d'une ligne à l'autre ni
+      // d'un cycle à l'autre. Chaque ligne d'un même dossier coûte donc autant que la première : un `realpath` de la racine, plus un
+      // par dossier de son chemin sous elle. Deux lignes de plus que la première : deux fois ce coût, ni plus ni moins. (`one` compte
+      // aussi la version du modèle du montage, relevée de la même façon à chaque cycle.)
+      const per = 1 + rel.split('/').length - (kind === 'espace' ? 1 : 3);
+      expect(n).toBe(one + 2 * per);
     });
 
     for (const raced of [false, true]) {

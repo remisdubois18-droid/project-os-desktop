@@ -13,7 +13,7 @@
  * Écrivain unique des lignes `received` (K14-7) ; les lignes `published` ne sont jamais modifiées ici.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, createReadStream, existsSync, fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readSync, realpathSync, statSync, unlinkSync, writeSync, type BigIntStats } from 'node:fs';
+import { closeSync, createReadStream, existsSync, fchmodSync, fstatSync, lstatSync, mkdtempSync, openSync, readSync, statSync, unlinkSync, writeSync, type BigIntStats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -24,9 +24,10 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, FilesPort, ManagedFilesDeclaration, SharedContentDeclaration } from '../types';
 import { copyFileAtomic, removeTreeSync } from '../../util/files';
 import { workspacePaths } from '../../workspace/layout';
-import { documentsFolderOf } from '../../workspace/integrity';
+import { DOCUMENTS_FILES_PREFIX, documentsFolderOf } from '../../workspace/integrity';
+import { mountLabelOf, mountPermitted } from '../../workspace/mount-port';
 import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
-import { samePlace } from '../../util/place';
+import { isPlacePart, placeReads, walkPlaceSync, type PlaceLevel, type PlaceReads, type PlaceStat, type PlaceWalkCause, type PlaceWalkVerdict } from '../../util/place';
 
 /**
  * Réception branchée dans le cycle de synchronisation : oui (réponse K-20, option (a), choix réversible de la
@@ -126,6 +127,13 @@ export interface ContentCycle {
    * est retentée à la passe suivante. Facultatif : absent, rien de tel n'a été vu.
    */
   filesNotPlaced?: Set<string>;
+  /**
+   * Parmi `filesNotPlaced`, les chemins (absolus) des versions non posées parce qu'un dossier de leur chemin est un disque monté
+   * sans lettre de lecteur que ce poste n'a pas autorisé (D233-DISQUE-SANS-LETTRE, étape 2) : rempli aux deux mêmes lignes que
+   * `filesNotPlaced`, jamais ailleurs (inclusion vraie par construction, comme `spaceDenied` dans `filesDenied`). Facultatif :
+   * absent, rien de tel n'a été vu.
+   */
+  filesNotPlacedUnlettered?: Set<string>;
   /**
    * Chemins (absolus) des versions (reçues ou nées sur ce poste) que ce poste n'a pas pu vérifier à leur place à ce cycle
    * (`locate`) : fichier présent, posé, ou trouvé au chemin après l'échec de la pose (`countFailedPlacement`), dont l'ouverture est
@@ -288,134 +296,90 @@ async function presentHasContent(owner: object, abs: string, ref: FileRef, seen:
 }
 
 /**
- * Réglages du contrôle de place de la pose à `locate` (D231-RECEPTION-PLACE ; D-231, revue I3 de D229-COPIES-SANS-LIEN) :
- * chemin réel (`realpathSync.native`) et plate-forme (`process.platform`) pris par défaut. Un essai y met un chemin réel
- * qui rend un autre chemin (jonction vers un chemin de volume, que `lstat` de Node ne voit pas comme un lien) ou la casse
- * d'un autre système (paramètres, jamais une variable d'environnement).
+ * Réglages du contrôle de place de la pose à `locate` (D231-RECEPTION-PLACE ; D-231, revue I3 de D229-COPIES-SANS-LIEN ;
+ * D233-DISQUE-SANS-LETTRE, étape 2) : relevés de Node (`util/place.ts`) et plate-forme du processus par défaut. Un essai y met un
+ * chemin réel qui rend un autre chemin (jonction vers un chemin de volume, que `lstat` de Node ne voit pas comme un lien), la casse
+ * d'un autre système, ou les relevés d'un dossier (`stat` du parent du premier niveau, `lstat` de chaque niveau) pour jouer un
+ * disque monté sans lettre de lecteur : mêmes champs que `COPY_PLACE` de `documents/service.ts` (paramètres, jamais une variable
+ * d'environnement).
  */
-export const RECEPTION_PLACE: { realpath?: (path: string) => string; platform?: NodeJS.Platform } = {};
+export const RECEPTION_PLACE: { realpath?: (path: string) => string; platform?: NodeJS.Platform; stat?: (path: string) => PlaceStat; lstat?: (path: string) => PlaceStat } = {};
 
-/** Dossier du chemin d'une version reçue remplacé par un lien ou sorti de sa place : rien n'est écrit, nouvel essai à la passe suivante. */
-class FolderRefusal extends Error {}
+/** Relevés de la marche des dossiers (`util/place.ts`, une seule définition) : ceux de Node, remplacés par ceux de `RECEPTION_PLACE` quand un essai en injecte. */
+const receptionReads = (): PlaceReads => placeReads({ realpath: RECEPTION_PLACE.realpath, stat: RECEPTION_PLACE.stat, lstat: RECEPTION_PLACE.lstat, platform: RECEPTION_PLACE.platform });
+
+/**
+ * Pourquoi un dossier du chemin d'une version est refusé : le verdict de la marche commune (`walkPlaceSync` : lien, dossier qui mène
+ * ailleurs, disque monté sans lettre de lecteur non autorisé sur ce poste, autre chose qu'un dossier), ou `outside` : chemin hors de
+ * la racine, ou partie qui n'est pas le nom d'un seul niveau (`isPlacePart`).
+ */
+type FolderRefusalCause = PlaceWalkCause | 'outside';
+/**
+ * Dossier du chemin d'une version refusé (lien, dossier sorti de sa place, disque monté sans lettre de lecteur non autorisé, autre
+ * chose qu'un dossier, chemin hors de la racine) : rien n'est lu ni écrit à travers lui, nouvel essai à la passe suivante.
+ */
+class FolderRefusal extends Error {
+  constructor(
+    message: string,
+    override readonly cause: FolderRefusalCause,
+  ) {
+    super(message);
+  }
+}
 /** Version posée mais non vérifiable à ce cycle (ouverture refusée pour une autre raison qu'un lien) : comptée « non vérifiée », pas « non posée ». */
 class NotVerifiable extends Error {}
-function folderRefusal(dir: string): Error {
-  return new FolderRefusal(`Dossier « ${dir} » remplacé par un lien ou sorti de sa place : la version reçue n'y est pas posée (nouvel essai à la passe suivante).`);
-}
-
-/** Plate-forme du contrôle de place : celle de l'essai (`RECEPTION_PLACE`), sinon `process.platform`. */
-const placePlatform = (): NodeJS.Platform => RECEPTION_PLACE.platform ?? process.platform;
-const realOf = (path: string): string => (RECEPTION_PLACE.realpath ?? ((p: string) => realpathSync.native(p)))(path);
-
-/**
- * Le dossier `name` de `parent` est-il à sa place ? Son chemin réel doit être celui du parent suivi de son nom (à la casse près
- * sous Windows, à la casse et à la forme Unicode près sous macOS : `samePlace`). Chemin réel qui ne se relève pas : à sa
- * place, jamais un faux refus (même règle que `atItsPlace` de `documents/service.ts`).
- */
-function folderAtItsPlace(parent: string, name: string): boolean {
-  let expected: string;
-  let actual: string;
-  try {
-    expected = join(realOf(parent), name);
-    actual = realOf(join(parent, name));
-  } catch {
-    return true;
-  }
-  return samePlace(actual, expected, placePlatform());
+function folderRefusal(dir: string, cause: FolderRefusalCause): Error {
+  return new FolderRefusal(`Dossier « ${dir} » refusé (${cause}) : lien, dossier sorti de sa place, disque monté sans lettre de lecteur non autorisé, ou chemin hors de la racine ; la version n'y est pas posée (nouvel essai à la passe suivante).`, cause);
 }
 
 /**
- * Mémoire de la marche des dossiers, **le temps d'un appel** de `receive` ou de `deposit` (jamais d'un cycle à l'autre) :
- * `places` garde le verdict de la comparaison des chemins réels d'un dossier (clé « chemin et identité »), `roots` le chemin réel
- * de chaque racine (`null` : illisible). Les deux ont la même portée.
+ * Mémoire de l'**admission** des disques montés sans lettre de lecteur, **le temps d'un appel** de `receive` ou de `deposit` (jamais
+ * d'un cycle à l'autre) : `admitted` garde la réponse des autorisations du poste pour un niveau, sous la clé « chemin dans l'espace
+ * et identité (`dev`, `ino`) ». Une seule consultation, donc une seule note, par niveau et par appel, même quand la marche consulte
+ * de nouveau après une création. **Aucun verdict de place n'y est gardé** : chaque niveau est relevé et jugé de nouveau à chaque
+ * marche (`walkPlaceSync`).
  */
 interface FolderMemo {
-  places: Map<string, boolean>;
-  roots: Map<string, string | null>;
+  admitted: Map<string, boolean>;
 }
-const newFolderMemo = (): FolderMemo => ({ places: new Map(), roots: new Map() });
-
-/**
- * Le dossier `dir`, au chemin relatif `rel` sous `root`, est-il, d'après son **chemin réel**, à la place que lui donne le chemin
- * réel de la racine suivi de `rel` ? Une seule comparaison pour toute la profondeur, quelle que soit la mémoire des niveaux
- * (D231-RECEPTION-PLACE, relance 4). Chemin réel illisible (racine ou dossier) : à sa place, jamais un faux refus.
- */
-function deepFolderInPlace(root: string, dir: string, rel: string, memo: FolderMemo): boolean {
-  let base = memo.roots.get(root);
-  if (base === undefined) {
-    try {
-      base = realOf(root);
-    } catch {
-      base = null;
-    }
-    memo.roots.set(root, base);
-  }
-  if (base === null) return true;
-  let actual: string;
-  try {
-    actual = realOf(dir);
-  } catch {
-    return true;
-  }
-  return samePlace(actual, join(base, rel), placePlatform());
-}
+const newFolderMemo = (): FolderMemo => ({ admitted: new Map() });
 
 /**
  * Dossiers de `dirname(abs)` strictement sous `root` (la racine elle-même est le choix de la personne : « Dossier des
- * documents » réglé, ou dossier de l'espace ; jamais contrôlée), de la racine vers le fichier : un dossier existant est vu
- * par `lstat` (un lien, qui n'est pas un dossier pour `lstat`, est refusé) et doit être à sa place. Un dossier absent :
- * avec `create` (la pose), créé un à un (jamais `recursive`), puis relu de la même façon ; sans `create` (le contrôle avant
- * toute lecture d'un fichier déjà présent), rien n'existe plus loin, la marche s'arrête là. Refus : l'erreur remonte, rien
- * n'est lu ni écrit. Le `lstat` de **chaque** niveau est refait à **chaque** marche, pour chaque fichier (D231-RECEPTION-PLACE,
- * relance 3 : un dossier remplacé par un lien ou une jonction après le relevé d'un premier fichier d'un même appel est revu pour
- * les suivants). Seule la comparaison des chemins réels (`folderAtItsPlace`, deux `realpath`) est gardée par `memo`, le temps
- * d'un appel de `receive` ou de `deposit` (jamais d'un cycle à l'autre), sous la clé « chemin et identité (`dev`, `ino`) » du
- * `lstat` du moment ; le verdict de refus se garde de la même façon. Un dossier remplacé par un autre dossier change d'identité :
- * il est revu. Mais un dossier **déplacé** puis remplacé par une jonction vers un chemin de volume (« \\?\Volume{…}\… ») qui vise
- * ce même dossier ne change **pas forcément** d'identité : `lstat` de libuv, qui ne reconnaît comme lien qu'une jonction de forme
- * « \\??\X:\ », refait le relevé en la suivant et rend `dev` et `ino` de la cible, que le déplacement dans un même volume garde.
- * Quand au moins un niveau vient de la mémoire (relance 4), la marche finit donc par **une** comparaison : le chemin réel du
- * dossier le plus profond doit être celui de la racine suivi du chemin relatif (`deepFolderInPlace`, même règle : chemin réel
- * illisible, à sa place), avant toute création d'un dossier sous un niveau venu de la mémoire. Coût : un `realpath` de plus par
- * fichier dont un niveau vient de la mémoire, plus un par dossier créé sous un tel niveau (la racine n'est relevée qu'une fois
- * par appel ; D-232 : énoncé corrigé). Limite : sans numéro de nœud stable
- * (FAT, exFAT : non éprouvé sous Windows), la clé se réduit au chemin.
+ * documents » réglé, ou dossier de l'espace ; jamais contrôlée), de la racine vers le fichier, jugés par la **marche commune**
+ * `walkPlaceSync` (`util/place.ts` : relevés et règle de place, une seule définition, CH-12 ; D233-DISQUE-SANS-LETTRE, étape 2 :
+ * plus aucune marche locale). Tout verdict rendu est un refus, avec sa cause : un lien, un dossier dont le chemin réel mène
+ * ailleurs, un disque monté sans lettre de lecteur que `admits` n'admet pas (seul verdict pour lequel `admits` est consultée), et
+ * autre chose qu'un dossier (ce poste ne pose jamais une version sous autre chose qu'un dossier : c'est cet appelant qui en décide).
+ * Un dossier absent : avec `create` (la pose), créé un à un (jamais `recursive`), puis tous les niveaux sont relevés de nouveau ;
+ * sans `create` (le contrôle avant toute lecture d'un fichier déjà présent), rien n'existe plus loin, la marche s'arrête là.
+ * Chemin hors de la racine, partie qui n'est pas le nom d'un seul niveau (`isPlacePart` : sous Linux, un nom avec « \ »), ou erreur
+ * `EINVAL` de la marche : refus de cause `outside`, jamais une autre erreur (à la réception la version est comptée « non posée »,
+ * au dépôt la ligne reste en attente ; le cycle continue). Refus : l'erreur remonte, aucun contenu n'est lu, rien n'est créé ni écrit.
+ * **Chaque niveau est relevé et jugé de nouveau à chaque marche**, pour chaque fichier : un dossier remplacé entre deux lignes d'un
+ * même appel (lien, autre dossier, jonction vers un chemin de volume qui garde l'identité du dossier déplacé, disque monté) est revu
+ * pour les suivantes (D231-RECEPTION-PLACE, relances 3 et 4, sans mémoire des verdicts).
+ * Limite (coût, non mesuré) : un `realpath` de la racine et un par niveau, pour chaque marche ; sur un « Dossier des documents »
+ * partagé en réseau, le cycle peut ralentir. Limite : le disque monté sans lettre n'est imité que par injection sous Linux ; le
+ * comportement réel de libuv sous Windows n'est pas éprouvé. Limite : la marche commune relève (`lstat`, chemin réel) tous les
+ * niveaux présents avant de rendre son verdict ; les niveaux sous un dossier refusé qui n'est pas un lien (jonction qui mène
+ * ailleurs, disque monté sans lettre) sont donc relevés à travers lui, sans rien créer ni lire d'aucun fichier.
  */
-function foldersInPlace(root: string, abs: string, create: boolean, memo?: FolderMemo): void {
-  const rel = relative(root, dirname(abs));
+function foldersInPlace(root: string, abs: string, create: boolean, admits?: (level: PlaceLevel) => boolean): void {
+  const dir = dirname(abs);
+  const rel = relative(root, dir);
   if (rel === '') return;
-  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw folderRefusal(dirname(abs));
-  let current = root;
-  let reused = false;
-  for (const name of rel.split(sep)) {
-    const next = join(current, name);
-    let st = lstatSync(next, { bigint: true, throwIfNoEntry: false });
-    if (!st) {
-      if (!create) return;
-      // Jamais d'écriture sous un niveau venu de la mémoire sans avoir revu son chemin réel.
-      if (reused && memo && !deepFolderInPlace(root, current, relative(root, current), memo)) throw folderRefusal(current);
-      try {
-        mkdirSync(next);
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      }
-      st = lstatSync(next, { bigint: true });
-    }
-    // `lstat` ne suit pas un lien : un lien (même vers un dossier) n'est pas un dossier, il est refusé.
-    if (!st.isDirectory()) throw folderRefusal(next);
-    const key = `${next}\0${st.dev}:${st.ino}`;
-    const known = memo?.places.get(key);
-    if (known !== undefined) {
-      if (!known) throw folderRefusal(next);
-      reused = true;
-    } else {
-      const inPlace = folderAtItsPlace(current, name);
-      memo?.places.set(key, inPlace);
-      if (!inPlace) throw folderRefusal(next);
-    }
-    current = next;
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw folderRefusal(dir, 'outside');
+  const parts = rel.split(sep);
+  if (!parts.every(isPlacePart)) throw folderRefusal(dir, 'outside');
+  let found: PlaceWalkVerdict | null;
+  try {
+    found = walkPlaceSync(root, parts, { reads: receptionReads(), create, admits });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EINVAL') throw folderRefusal(dir, 'outside');
+    throw e;
   }
-  if (reused && memo && !deepFolderInPlace(root, current, rel, memo)) throw folderRefusal(current);
+  if (found !== null) throw folderRefusal(found.level.path, found.cause);
 }
 
 /** Ce qu'il y a au chemin d'un fichier à `locate`, sans jamais suivre un lien ni lire (`existingAt`). */
@@ -1015,7 +979,7 @@ export class ManagedFiles {
     // Couples (projet, empreinte) déjà arbitrés ce cycle : une référence portée à la fois par une ligne
     // présente et par une opération en attente n'est évaluée qu'une fois.
     const seen = new Set<string>();
-    // Verdicts des dossiers relevés pendant cet appel (jamais gardés d'un cycle à l'autre).
+    // Admissions des disques montés sans lettre consultées pendant cet appel (jamais gardées d'un cycle à l'autre).
     const folders = newFolderMemo();
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
@@ -1201,7 +1165,8 @@ export class ManagedFiles {
    * une autre raison qu'un lien) : l'erreur remonte (type local `NotVerifiable`, comptée « non vérifiée » par la réception), la réception la vérifie au cycle suivant.
    */
   private async placeLocated(ref: FileRef, abs: string, folders: FolderMemo): Promise<void> {
-    foldersInPlace(this.rootOf(abs), abs, true, folders);
+    const root = this.rootOf(abs);
+    foldersInPlace(root, abs, true, (level) => this.admitsMount(folders, root, level));
     await copyFileAtomic(this.files.pathOf(ref), abs, { failure: 'La copie du fichier a échoué.', maxBytes: CONTENT_MAX_BYTES });
     // Ce qui vient d'être publié doit être un fichier ordinaire (jamais un lien posé entre-temps : rien n'est lu ni touché).
     const placed = lstatSync(abs, { bigint: true });
@@ -1225,17 +1190,19 @@ export class ManagedFiles {
 
   /**
    * Ce qu'il y a au chemin `abs` d'un fichier à `locate`, **sans jamais suivre un lien, rien lire ni créer** : les dossiers du
-   * chemin (sous la racine) sont d'abord vus par `lstat` et doivent être à leur place (`refused` sinon : un lien ou une jonction
-   * dans un dossier partagé ne mène jamais la lecture hors de la racine), puis le fichier lui-même est relevé par `lstat`
+   * chemin (sous la racine) sont d'abord vus par `lstat` et doivent être à leur place (`refused` sinon, avec la cause du refus :
+   * un lien, une jonction ou un disque monté sans lettre non autorisé dans un dossier partagé ne mène jamais la lecture d'un fichier
+   * hors de la racine), puis le fichier lui-même est relevé par `lstat`
    * (`link` : un lien, même sans cible ; `other` : ni fichier ni lien ; `file` : fichier ordinaire, avec son relevé, que
    * la lecture suivante recoupe par `dev` et `ino`). Chemin qui ne se relève pas : `absent` (la pose tranche, ses contrôles
-   * refusent). `folders` : verdicts des dossiers de l'appel en cours (`foldersInPlace`).
+   * refusent). `folders` : admissions des disques montés sans lettre de l'appel en cours (`admitsMount`).
    */
-  private existingAt(abs: string, folders: FolderMemo): { at: Existing; stat: BigIntStats | null } {
+  private existingAt(abs: string, folders: FolderMemo): { at: Existing; stat: BigIntStats | null; cause?: FolderRefusalCause } {
+    const root = this.rootOf(abs);
     try {
-      foldersInPlace(this.rootOf(abs), abs, false, folders);
+      foldersInPlace(root, abs, false, (level) => this.admitsMount(folders, root, level));
     } catch (e) {
-      return { at: e instanceof FolderRefusal ? 'refused' : 'absent', stat: null };
+      return e instanceof FolderRefusal ? { at: 'refused', stat: null, cause: e.cause } : { at: 'absent', stat: null };
     }
     try {
       const st = lstatSync(abs, { bigint: true, throwIfNoEntry: false });
@@ -1244,6 +1211,30 @@ export class ManagedFiles {
     } catch {
       return { at: 'absent', stat: null };
     }
+  }
+
+  /**
+   * Admission d'un disque monté sans lettre de lecteur (verdict `unletteredMount` de la marche, seul verdict pour lequel elle est
+   * consultée) au niveau `level` sous `root` (D233-DISQUE-SANS-LETTRE, étape 2) : la personne l'a-t-elle autorisé sur ce poste ?
+   * - **Clé** : la même que celle des documents (`refusalOf` de `documents/service.ts`), le chemin dans l'espace : sous le « Dossier
+   *   des documents » réglé, `files/documents/` suivi du chemin relatif ; sous le dossier de l'espace, le chemin relatif s'il est sous
+   *   `files/documents/`. Tout autre niveau (`files` et `files/documents`, au-dessus de la racine des documents) est **admis sans
+   *   consultation ni note**, comme avant l'étape 2 et comme les documents, qui ne jugent jamais leur racine (limite : ces niveaux ne
+   *   sont jamais jugés comme disque sans lettre ; un lien ou un dossier qui mène ailleurs y reste refusé par la marche).
+   * - **Consultation avec note** (`mountPermitted`, endroit `synchronisation`) : un refus est noté pour la rubrique « Disques montés
+   *   dans un dossier », avec le libellé tiré de la base (jamais un identifiant).
+   * - **Mémoire** (`memo`) : une seule consultation par niveau (chemin et identité) et par appel de `receive` ou de `deposit`.
+   */
+  private admitsMount(memo: FolderMemo, root: string, level: PlaceLevel): boolean {
+    const path = root === documentsFolderOf(this.s.db) ? `${DOCUMENTS_FILES_PREFIX}${level.rel}` : level.rel.startsWith(DOCUMENTS_FILES_PREFIX) ? level.rel : null;
+    if (path === null) return true;
+    const key = `${path}\0${level.dev}:${level.ino}`;
+    let admitted = memo.admitted.get(key);
+    if (admitted === undefined) {
+      admitted = mountPermitted(this.s.db, { place: 'documents', path, dev: level.dev, ino: level.ino }, 'synchronisation', mountLabelOf(this.s.db, 'documents', path));
+      memo.admitted.set(key, admitted);
+    }
+    return admitted;
   }
 
   /**
@@ -1278,23 +1269,27 @@ export class ManagedFiles {
    * `NotVerifiable` (déjà dite « non vérifiée »), le chemin est donc relevé de nouveau (`existingAt`) : un fichier ou un lien présent
    * est classé par la même aide que le chemin ordinaire (`classifyPresent` : même contenu, rien ; non vérifiable, « non vérifié » ;
    * autre contenu ou lien, « d'un autre contenu ») ; « non posée » seulement s'il n'y a rien, si un dossier est refusé, ou si ce
-   * second relevé lève une erreur. Aucune exception ne sort du cycle.
+   * second relevé lève une erreur. Dossier refusé parce que c'est un disque monté sans lettre non autorisé (cause de ce second relevé,
+   * celui qui décide du compte) : la version est aussi comptée dans `filesNotPlacedUnlettered`. Aucune exception ne sort du cycle.
    */
   private async countFailedPlacement(e: unknown, abs: string, ref: FileRef, folders: FolderMemo, cycle: ContentCycle): Promise<void> {
     if (e instanceof NotVerifiable) {
       (cycle.filesUnverified ??= new Set()).add(abs);
       return;
     }
+    let unlettered = false;
     try {
       const again = this.existingAt(abs, folders);
       if (again.at !== 'absent' && again.at !== 'refused') {
         await this.classifyPresent(again, abs, ref, cycle);
         return;
       }
+      unlettered = again.cause === 'unletteredMount';
     } catch {
       /* second relevé impossible : la version reste comptée « non posée » */
     }
     (cycle.filesNotPlaced ??= new Set()).add(abs);
+    if (unlettered) (cycle.filesNotPlacedUnlettered ??= new Set()).add(abs);
   }
 
   /**
@@ -1303,7 +1298,7 @@ export class ManagedFiles {
    * fichier dont le contenu est au magasin et le chemin déclaré absent — passe locale, faite sous tout compte.
    */
   async receive(holder: string | null, chosen: string | null, cycle: ContentCycle): Promise<void> {
-    // Verdicts des dossiers relevés pendant cet appel (jamais gardés d'un cycle à l'autre).
+    // Admissions des disques montés sans lettre consultées pendant cet appel (jamais gardées d'un cycle à l'autre).
     const folders = newFolderMemo();
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
@@ -1324,11 +1319,12 @@ export class ManagedFiles {
         }
         if (!have) continue;
         // À `locate`, relevé sans suivre de lien ni lire : dossiers du chemin à leur place, puis le fichier lui-même par `lstat`.
-        // Un dossier du chemin devenu lien ou sorti de sa place : rien n'est lu, la version n’est pas posée (comptée « non posée » au signal du cycle, jamais un refus de l’opération reçue), nouvel essai au cycle suivant
+        // Un dossier du chemin devenu lien, sorti de sa place ou disque monté sans lettre non autorisé : rien n'est lu, la version n’est pas posée (comptée « non posée » au signal du cycle, jamais un refus de l’opération reçue), nouvel essai au cycle suivant
         // (un fichier atteint par un lien n'est pas la version).
-        const found: { at: Existing; stat: BigIntStats | null } = d.locate ? this.existingAt(r.abs, folders) : { at: existsSync(r.abs) ? 'file' : 'absent', stat: null };
+        const found: { at: Existing; stat: BigIntStats | null; cause?: FolderRefusalCause } = d.locate ? this.existingAt(r.abs, folders) : { at: existsSync(r.abs) ? 'file' : 'absent', stat: null };
         if (found.at === 'refused') {
           (cycle.filesNotPlaced ??= new Set()).add(r.abs);
+          if (found.cause === 'unletteredMount') (cycle.filesNotPlacedUnlettered ??= new Set()).add(r.abs);
           continue;
         }
         if (found.at !== 'absent') {
