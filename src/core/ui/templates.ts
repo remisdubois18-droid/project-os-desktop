@@ -58,6 +58,7 @@ const PERSONNE_SEULE: GroupDef[] = [
       'portfolio',
       'documents-formats',
       'documents-folder',
+      'disques-montes',
       'sharing',
       'workdays',
       'team-setup',

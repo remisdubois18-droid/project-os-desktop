@@ -18,7 +18,8 @@ const SOUS_PLUS = [
   'Portefeuille',
   'Formats pris en charge',
   'Dossier des documents',
-  'Partage de projets', // F2 : rubrique rangée sous « Plus », juste après « Dossier des documents »
+  'Disques montés dans un dossier', // D233 : rubrique rangée sous « Plus », juste après « Dossier des documents »
+  'Partage de projets', // F2 : rubrique rangée sous « Plus », juste après « Disques montés dans un dossier »
   'Mes jours de travail', // CAL-c : rubrique rangée sous « Plus », juste après « Partage de projets »
   'Mise en place de l’équipe',
   'Membres et rôles',
@@ -85,7 +86,7 @@ test('menu « Personne seule », « Plus » replié, accueil replié, menu gard�
   await entry(page, 'Journal').click();
   await expect(page.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
 
-  // « Toutes les rubriques » les liste toutes (sauf elle-même) : 7 + 15 + Aide.
+  // « Toutes les rubriques » les liste toutes (sauf elle-même) : 7 + 17 + Aide.
   await entry(page, 'Toutes les rubriques').click();
   await expect(page.getByTestId('all-sections').locator('.all-sections-row')).toHaveCount(DIRECTES.length + SOUS_PLUS.length + 1);
   await expect(page.locator('.all-sections-row[data-section="vault"]')).toBeVisible();
