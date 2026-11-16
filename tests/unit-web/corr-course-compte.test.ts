@@ -15,8 +15,10 @@ function fakeBridge(state: { current: string }, gate?: { hold: Promise<void> }) 
     sent.push({ method, expected: options?.expectedAccountId });
     if (method === 'access.status') return { ok: true, data: { team: true, currentAccount: { id: state.current } } };
     if (method === 'access.myPermissions') {
+      // L'aperçu nomme le compte du poste au moment où la demande arrive (D-235), avant l'attente.
+      const account = { id: state.current, name: state.current, active: true };
       await gate?.hold;
-      return { ok: true, data: { capabilities: [{ method: 'board.get', decision: 'granted' }] } };
+      return { ok: true, data: { account, capabilities: [{ method: 'board.get', decision: 'granted' }] } };
     }
     return { ok: true, data: { done: true } };
   });
