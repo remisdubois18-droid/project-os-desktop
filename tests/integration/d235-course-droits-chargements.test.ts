@@ -52,7 +52,7 @@ let renderToStaticMarkup: (element: unknown) => string;
 let call: (method: string, params?: unknown) => Promise<unknown>;
 let resetExpectedAccount: () => void;
 let useAutomations: (a: { projectId: string; viewKey: string; def: unknown; skip: boolean; writable: boolean }) => unknown;
-let backupFeature: { modulePanels: { render: () => unknown }[] };
+let backupFeature: { moduleBanners: { render: () => unknown }[] };
 let MembersPage: Component;
 let StudioPage: Component;
 let SharingTab: Component;
@@ -197,12 +197,13 @@ describe('D235-COURSE-DROITS — un chargement décidé par un droit lu part ép
 
   it('bandeau « sauvegarde ancienne » et catalogue de « Membres et rôles » : statut lu sous la propriétaire, compte changé — appels épinglés, aucun refus', async () => {
     for (const [method, component] of [
-      ['backup.freshness', () => backupFeature.modulePanels[0]!.render()],
+      // Bandeau en tête d'écran (emplacement `moduleBanners`, D-3) ; droit lu méthode par méthode (`decisionFor`, D-250).
+      ['backup.freshness', () => backupFeature.moduleBanners[0]!.render()],
       ['access.catalog', MembersPage],
     ] as [string, Component][]) {
       const status = await openAsOwner();
       expect(status).toMatchObject({ team: true, canManage: true });
-      dataFor = (source) => (source.includes('access.status') ? status : undefined);
+      dataFor = (source) => (source.includes('access.status') ? status : source.includes('decisionFor') ? { permission: 'yes', account: status.currentAccount.id } : undefined);
       const loader = loaderOf(method, component);
       const d0 = denials();
       sent.length = 0;

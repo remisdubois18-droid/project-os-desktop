@@ -6,7 +6,8 @@
  * méthode `backup.*` soit inscrit au Journal (l'écran n'appelle pas ce que le compte n'a pas le droit de lire, § 4.D).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
@@ -165,6 +166,8 @@ test('droit lu méthode par méthode (§ 4.D) : un rôle « sauvegarde » sans g
       await enTete(page, bandeau);
     }
     await expect(page.getByTestId('backup-schedule')).toBeVisible();
+    // La lecture du réglage a réussi sous Sam (épinglée à son compte) : l'état réglé est affiché.
+    await expect(page.getByTestId('backup-schedule-state')).toBeVisible();
     await expect(page.getByTestId('backup-schedule-reserved')).toHaveCount(0);
 
     await api(page, 'access.selectAccount', { accountId: gil.id });
@@ -182,6 +185,55 @@ test('droit lu méthode par méthode (§ 4.D) : un rôle « sauvegarde » sans g
     const news = (await api<{ seq: number; action: string; data: { capability?: string } }[]>(page, 'history.list', { limit: 200 })).filter((e) => e.seq > seq0);
     const denied = news.filter((e) => e.action === 'access.denied').map((e) => e.data.capability ?? '');
     expect(denied.filter((c) => c.startsWith('backup.'))).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Observateur : « Annuler » pendant une sauvegarde programmée — refus affiché, bouton de nouveau actif, la sauvegarde continue', async () => {
+  test.setTimeout(300_000);
+  const poste = sandbox();
+  const cle = join(poste.root, 'cle-usb');
+  mkdirSync(cle, { recursive: true });
+  const { app, page } = await launch(poste, { noKeyring: true });
+  try {
+    await creerEspace(page, poste, 'Equipe annulation');
+    await ensureTestVault(page);
+    await api(page, 'access.enableTeam', { confirm: true });
+    await sansCodeSurCePoste(page);
+    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
+    // Lest non compressible dans les fichiers gérés de l'espace : le passage dure le temps du geste (aucune attente simulée).
+    const lest = openSync(join(poste.workspaces, 'Equipe annulation', 'files', 'lest.bin'), 'w');
+    try {
+      for (let i = 0; i < 300; i++) writeSync(lest, randomBytes(1024 * 1024));
+    } finally {
+      closeSync(lest);
+    }
+    const eve = await api<{ id: string }>(page, 'access.createAccount', { name: 'Ève' });
+    const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
+    await api(page, 'access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
+
+    // Passage programmé lancé sous la propriétaire (« Lancer maintenant »), sans l'attendre ; puis Ève prend le poste.
+    await page.evaluate(() => {
+      void (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('backup.scheduleRunNow' as never, undefined as never);
+    });
+    await api(page, 'access.selectAccount', { accountId: eve.id });
+    await expect(page.getByTestId('current-account')).toContainText('Ève');
+    await nav(page, 'Sauvegarde et restauration');
+    const barre = page.getByRole('group', { name: 'Opération en cours' });
+    await expect(barre).toBeVisible();
+    const annuler = barre.getByRole('button', { name: 'Annuler', exact: true });
+    await expect(annuler).toBeEnabled();
+    await annuler.click();
+    const refus = page.getByTestId('backup-cancel-refused');
+    await expect(refus).toContainText('ne peut être annulée que par un compte qui a le droit de sauvegarder');
+    await expect(page.getByRole('alert').filter({ hasText: 'ne peut être annulée' })).toHaveCount(1);
+    // Le bouton est de nouveau actif tant que le passage dure (il n'est pas resté sur « Annulation… »).
+    await expect(annuler).toBeEnabled();
+    await expect(barre.getByRole('button', { name: 'Annulation…' })).toHaveCount(0);
+    // Le passage n'est pas annulé : il aboutit et écrit sa sauvegarde.
+    await expect(barre).toHaveCount(0, { timeout: 180_000 });
+    expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toHaveLength(1);
   } finally {
     await app.close();
   }

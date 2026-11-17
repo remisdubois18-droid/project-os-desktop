@@ -29,7 +29,9 @@ describe('check-overlaps --chantier : portée', { timeout: 120_000 }, () => {
     // Ensemble exact, règle écrite ici sans l'outil : les constats du contrôle complet dont SD est l'un des
     // responsables, plus les défauts du registre ; ni plus ni moins (MC25-COORD-1).
     const expected = all.filter((f: { owners: string[]; code: string }) => f.owners.includes('SD') || f.code.startsWith('REGISTRE_'));
-    expect(expected.length).toBeGreaterThan(16);
+    // Garde contre une comparaison vide. Le nombre suit le registre : 74 constats au 2026-11-17 avant D-247, 7 après
+    // la clôture de sept chantiers (D-248, doubles attributions retirées avec leurs chantiers clos).
+    expect(expected.length).toBeGreaterThan(4);
     expect(lower).toEqual(expected);
   });
 
