@@ -115,11 +115,14 @@ coffre de ce PC. Les fichiers déjà écrits restent dans le dossier : gardez le
 l’espace, y compris celles des autres comptes, et le journal des opérations du poste. Il n’y a jamais de secret de
 coffre. Les documents rangés dans le « Dossier des documents » partagé de l’entreprise n’y sont pas : l’écran le
 signale, ils sont à sauvegarder avec ce dossier. Les sauvegardes automatiques de mise à jour (dossier
-`files/backup/auto` de l’espace) sont exclues. Pour le rappel ci-dessous, une sauvegarde faite à la main avec
-**Créer une sauvegarde…** compte aussi.
+`files/backup/auto` de l’espace) sont exclues. Pour le rappel ci-dessous, une sauvegarde chiffrée faite à la main
+(par exemple avec **Créer une sauvegarde…**) compte aussi. Elle ne remplace pas la sauvegarde programmée suivante, qui
+est faite comme prévu.
 
 **Rappel « Sauvegarde ancienne ».** Quand une programmation est réglée et que la dernière sauvegarde réussie
-(programmée ou faite à la main) date de plus de 7 jours (ou qu’aucune n’a réussi 7 jours après le réglage), un cadre jaune **Sauvegarde ancienne.** apparaît.
+(programmée ou faite à la main) date de plus de 7 jours, un cadre jaune **Sauvegarde ancienne.** apparaît, dès le
+réglage si la dernière sauvegarde faite à la main est déjà ancienne. Sans aucune sauvegarde réussie, il apparaît 7 jours
+après le réglage.
 Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. En équipe, seuls les
 comptes dont le rôle permet de voir la fraîcheur de la sauvegarde le voient (c’est le cas d’un rôle qui administre la
 sauvegarde). Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**.
