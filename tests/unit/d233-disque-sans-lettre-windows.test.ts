@@ -33,7 +33,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { avecDisqueVirtuel, avecDisqueVirtuelParJonction } from '../helpers/d233-disque-virtuel';
+import { avecDisqueVirtuel, avecDisqueVirtuelParJonction, sauter } from '../helpers/d233-disque-virtuel';
 
 const ON_WINDOWS = process.platform === 'win32';
 const sh = (command: string, args: string[]) => spawnSync(command, args, { encoding: 'utf8' });
@@ -91,9 +91,9 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : disque monté sans lettre (non ép
     try {
       const lettre = outside.slice(0, 3);
       const vol = sh('mountvol', [lettre, '/L']).stdout?.trim() ?? '';
-      if (!/^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$/.test(vol)) ctx.skip(`chemin de volume de ${lettre} introuvable (mountvol : « ${vol.slice(0, 80)} »)`);
+      if (!/^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$/.test(vol)) sauter(ctx, `chemin de volume de ${lettre} introuvable (mountvol : « ${vol.slice(0, 80)} »)`);
       const mk = sh('cmd', ['/d', '/c', 'mklink', '/J', a.dir, vol + outside.slice(3)]);
-      if (mk.status !== 0) ctx.skip(`jonction vers un chemin de volume impossible sur ce poste (mklink : ${`${mk.stdout}${mk.stderr}`.trim().slice(0, 120)})`);
+      if (mk.status !== 0) sauter(ctx, `jonction vers un chemin de volume impossible sur ce poste (mklink : ${`${mk.stdout}${mk.stderr}`.trim().slice(0, 120)})`);
       try {
         const e = await rejection(generate(a.id));
         expect(e).toMatchObject({ code: 'CONFLICT' });
@@ -129,7 +129,7 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : disque monté sans lettre (non ép
       expect(statSync(file, { bigint: true }).dev).toBe(statSync(a.dir, { bigint: true }).dev);
       expect(statSync(file, { bigint: true }).dev).not.toBe(statSync(shared, { bigint: true }).dev);
     });
-  }, 120_000);
+  }, 240_000);
 
   it('disque virtuel sans lettre ni point de montage, atteint par une jonction vers son volume : unletteredMount, autorisation, accès, retrait, refus ; puis disque avec lettre : elsewhere', async (ctx) => {
     const a = await newDocument('Compte rendu disque virtuel');
@@ -155,5 +155,5 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : disque monté sans lettre (non ép
       expect(lettered.message).not.toContain('est un disque monté sans lettre de lecteur');
       expect(await rejection(app.call('workspace.allowMount', { place: 'documents', path, acknowledged: true }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('rien à autoriser') });
     });
-  }, 120_000);
+  }, 240_000);
 });

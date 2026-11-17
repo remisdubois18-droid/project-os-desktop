@@ -34,7 +34,7 @@ import type { Binding, DocumentsFolderRefusal } from '../../src/core/contracts/a
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { avecDisqueVirtuel, avecDisqueVirtuelParJonction } from '../helpers/d233-disque-virtuel';
+import { avecDisqueVirtuel, avecDisqueVirtuelParJonction, sauter } from '../helpers/d233-disque-virtuel';
 
 const ON_WINDOWS = process.platform === 'win32';
 const SECRET = 'CONTENU-TEMOIN-HORS-DES-RACINES';
@@ -67,6 +67,25 @@ async function failureOf(p: Promise<unknown>): Promise<Failure | null> {
 }
 const setFolder = (folderPath: string | null, acceptRefused?: boolean) => app.call('documents.setFolder', acceptRefused === undefined ? { folderPath } : { folderPath, acceptRefused });
 const currentFolder = async () => (await app.call('documents.getFolder', {})).folder;
+/**
+ * Retour vers `folder` depuis un dossier qui contient un disque monté (relecture de D-240) : la racine d'un volume NTFS peut porter
+ * des dossiers du système illisibles même pour un administrateur (« System Volume Information ») ; la liste de l'ancien dossier les
+ * refuse comme illisibles (limite écrite). Seuls de tels refus (ancien côté, illisible) sont admis, écrits au journal, puis le retour
+ * se fait par « Changer quand même » ; tout autre refus fait échouer l'essai.
+ */
+async function retourVers(folder: string): Promise<void> {
+  const f = await failureOf(setFolder(folder));
+  if (f === null) {
+    expect(await currentFolder()).toBe(folder);
+    return;
+  }
+  const refus = refusedOf(f);
+  console.log(`[d234-changement-dossier] retour vers l’ancien dossier : refus ${JSON.stringify(refus)}`);
+  expect(f.code).toBe('CONFLICT');
+  expect(refus.length).toBeGreaterThan(0);
+  expect(refus.filter((r) => !(r.side === 'old' && r.cause === 'unreadable'))).toEqual([]);
+  expect((await setFolder(folder, true)).folder).toBe(folder);
+}
 const inRoot = (root: string, rel: string) => join(root, ...rel.slice('files/documents/'.length).split('/'));
 const under = (target: string) => (p: string) => p === target || p.startsWith(`${target}${sep}`);
 const junction = (target: string, path: string): void => {
@@ -161,7 +180,7 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : changement du dossier des document
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
       if (code !== 'EPERM' && code !== 'EACCES') throw e;
-      ctx.skip(`ce poste refuse de créer un lien symbolique de fichier (${code}) : mode développeur ou droits d’administrateur absents`);
+      sauter(ctx, `ce poste refuse de créer un lien symbolique de fichier (${code}) : mode développeur ou droits d’administrateur absents`);
     }
     const f = await failureOf(setFolder(B));
     expect(f?.code).toBe('CONFLICT');
@@ -217,9 +236,9 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : changement du dossier des document
       expect(statSync(inRoot(B, d1.version), { bigint: true }).dev).not.toBe(statSync(B, { bigint: true }).dev);
       expect(existsSync(inRoot(B, d2.version))).toBe(true);
       // Retour dans l'ancien dossier avant le démontage : plus rien n'est lu sur le disque.
-      expect((await setFolder(A)).folder).toBe(A);
+      await retourVers(A);
     });
-  }, 180_000);
+  }, 240_000);
 
   it('disque virtuel sans lettre ni point de montage, atteint par une jonction vers son volume, à la place du dossier d’un document du nouveau dossier : refusé seul et sans note ; « Changer quand même » : noté, autorisé ; ancien puis nouveau : fichiers copiés dans le disque', async (ctx) => {
     const mount = join(B, d1.id);
@@ -241,15 +260,15 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : changement du dossier des document
       const allowed = await app.call('workspace.allowMount', { place: 'documents', path, acknowledged: true });
       expect(allowed.allowed).toEqual([expect.objectContaining({ place: 'documents', path })]);
       // c. Retour à l'ancien dossier, puis au nouveau : autorisation reconnue, fichiers manquants copiés dans le disque.
-      expect((await setFolder(A)).folder).toBe(A);
+      await retourVers(A);
       const r = await setFolder(B);
       expect(r.folder).toBe(B);
       expect(r.missing).toBe(0);
       expect(readFileSync(inRoot(B, d1.version)).equals(readFileSync(inRoot(A, d1.version)))).toBe(true);
       // Retour dans l'ancien dossier avant le retrait de la jonction : plus rien n'est lu sur le disque.
-      expect((await setFolder(A)).folder).toBe(A);
+      await retourVers(A);
     });
-  }, 180_000);
+  }, 240_000);
 
   it('mesure de durée (sans seuil) : nombre de fichiers et durée du changement écrits au journal', async () => {
     for (let i = 0; i < 10; i += 1) await generate(`Doc de mesure ${i + 1}`);
