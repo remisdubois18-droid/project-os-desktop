@@ -8,6 +8,8 @@ Cas d’usage : UC-02, UC-03. [Retour au sommaire](README.md)
 | Espace ouvert sur un autre poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `workspace-lock.spec.ts`) |
 | Mise à jour d’un ancien espace avec sauvegarde de sécurité — UC-03 | Vérifié sous Linux (e2e `opening-progress.spec.ts`) |
 | Sauvegarder, vérifier, restaurer à l’identique ou comme copie — UC-03 | Vérifié sous Linux (e2e `resilience.spec.ts`) |
+| Sauvegarde programmée : réglage, passage, fichier chiffré relisible, rappel « Sauvegarde ancienne » — UC-03 | Vérifié sous Linux selon `STATUS.md` (e2e `sauvegarde-programmee.spec.ts`) ; **Windows non vérifié** (clé USB, OneDrive, antivirus, coffre du système) |
+| Export des données chiffré ou en clair — UC-03 | Essai e2e écrit (`export-au-choix.spec.ts`), non rejoué pour cette mise à jour du guide ; texte relu sur le code de l’écran ; **Windows non vérifié** |
 | Nom de fichier réservé par Windows dans une sauvegarde | Refus expliqué sous Windows : **Windows non vérifié** |
 
 ## L’espace de travail
@@ -62,6 +64,63 @@ clair (versions antérieures) restent vérifiables et restaurables sans mot de p
 > pas son origine — une sauvegarde peut être fabriquée de toutes pièces. Ne restaurez que des fichiers dont vous
 > connaissez la provenance.
 
+## Sauvegarde programmée
+
+La carte **Sauvegarde programmée** est en haut de l’écran **Sauvegarde et restauration**, au-dessus des quatre cartes
+(sauvegarder, vérifier, restaurer, exporter). Elle écrit d’elle-même une copie chiffrée de l’espace dans le dossier
+choisi (clé USB, disque externe), **tant que l’application est ouverte**. Hors de l’application de bureau, rien ne se
+lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
+
+**Régler**
+
+1. **Dossier des sauvegardes** : saisissez le chemin ou cliquez sur **Parcourir…**.
+2. **Rythme** : **Chaque jour** ou **Chaque semaine** (avec le jour), puis l’heure. C’est l’heure de ce PC. Au premier
+   réglage, l’écran propose chaque vendredi à 12:00.
+3. **Anciennes sauvegardes** : **Tout garder (rien n’est jamais effacé)**, ou **Garder seulement les … dernières**
+   (de 1 à 99). Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos sauvegardes
+   manuelles et les autres fichiers du dossier ne sont jamais touchés.
+4. **Mot de passe de la programmation** (8 caractères minimum, confirmé), puis **Enregistrer la programmation**. Le mot
+   de passe est gardé dans le coffre de ce PC. Sans lui, les fichiers sont illisibles : aucune récupération n’est
+   possible. Notez-le ailleurs.
+
+Le réglage et le mot de passe restent sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports, ni dans
+la synchronisation. Si le dossier est synchronisé par un service en ligne, l’écran le signale : le fichier chiffré
+reste utilisable, mais il est envoyé dans le nuage.
+
+**Échéance.** L’écran montre **Programmée**, **Dernière réussite** et **Prochaine échéance**. Si le PC était éteint
+ou l’espace fermé à l’heure prévue, **une seule** sauvegarde est faite à la reprise, même si plusieurs échéances ont
+été manquées. Un changement de fuseau horaire du PC ne compte qu’après le redémarrage de l’application.
+
+**Sauvegarder maintenant** lance une sauvegarde tout de suite ; le bouton n’est actif que si la programmation est
+prête. Le message de réussite est « Sauvegarde programmée créée et vérifiée ».
+
+**Si elle échoue.** Un cadre rouge donne la cause (par exemple « Le dossier des sauvegardes est inaccessible », « Le
+support est plein ou refuse l’écriture », « Le mot de passe est introuvable dans le coffre »), l’heure et le nombre de
+tentatives. L’application réessaie d’elle-même, tant qu’elle est ouverte : après 30 minutes, puis 1 heure, 2 heures,
+4 heures, et ensuite toutes les 4 heures. **Sauvegarder maintenant** réessaie tout de suite. D’autres états suspendent
+la programmation, avec un message : coffre du poste verrouillé, réglage fait par un autre compte ou sur un autre
+poste, espace déplacé, droit de sauvegarder retiré, réglage écrit par une version plus récente.
+
+**Annuler.** Pendant une sauvegarde, la barre de progression a un bouton **Annuler** ; aucun fichier partiel n’est
+conservé. Une sauvegarde annulée par vous n’est pas retentée avant l’échéance suivante. Une fermeture brutale de
+l’application n’écrit rien : la sauvegarde reste due à la réouverture.
+
+**Retirer la programmation…** (avec confirmation) arrête les sauvegardes d’elles-mêmes et retire le mot de passe du
+coffre de ce PC. Les fichiers déjà écrits restent dans le dossier : gardez le mot de passe pour les relire.
+
+**Ce qui est sauvegardé, ou non.** Le fichier a le même contenu qu’une sauvegarde manuelle : toutes les données de
+l’espace, y compris celles des autres comptes, et le journal des opérations du poste. Il n’y a jamais de secret de
+coffre. Les documents rangés dans le « Dossier des documents » partagé de l’entreprise n’y sont pas : l’écran le
+signale, ils sont à sauvegarder avec ce dossier. Les sauvegardes automatiques de mise à jour (dossier
+`files/backup/auto` de l’espace) sont exclues. Seules les sauvegardes programmées comptent pour le rappel
+ci-dessous ; une sauvegarde manuelle n’y compte pas.
+
+**Rappel « Sauvegarde ancienne ».** Quand une programmation est réglée et que la dernière réussite date de plus de
+7 jours (ou qu’aucune n’a réussi 7 jours après le réglage), un cadre jaune **Sauvegarde ancienne.** apparaît.
+**Limite actuelle :** ce n’est pas un bandeau en haut de l’écran. Il s’affiche **en bas** des pages **Projets** et
+**Mon travail**, sous le contenu. En équipe, seuls les comptes qui gèrent les droits le voient. Il invite à brancher le
+support puis à ouvrir **Sauvegarde et restauration**.
+
 ## Restaurer
 
 Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restauration** : **Restaurer une sauvegarde…**,
@@ -80,13 +139,23 @@ le **Dossier du nouvel espace** et le mode :
 
 ## Exporter
 
-Menu **Sauvegarde et restauration**, choisissez un **mot de passe de l’export** (8 caractères minimum, confirmé),
-**Exporter les données (chiffré)…** : fichier JSON reprenant tout l’espace (méthodes, projets, éléments,
-liens, propositions, historique et tables des modules) **ainsi que les journaux du poste** (opérations de
-synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d’extensions — aucun secret
-de coffre n’y figure jamais). À ne pas confondre avec la sauvegarde `.posbackup`, qui est toujours complète et
-sert à restaurer l’espace. Le fichier exporté est **chiffré** (même enveloppe POSENC) : sans son mot de passe il
-est illisible, aucune récupération possible.
+Menu **Sauvegarde et restauration**, carte **Exporter les données** : fichier JSON reprenant tout l’espace (méthodes,
+projets, éléments, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste**
+(opérations de synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
+aucun secret de coffre n’y figure jamais). À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et
+toujours chiffrée, qui sert à restaurer l’espace. Deux formes au choix (**Forme de l’export**) :
+
+- **Chiffré par un mot de passe (recommandé, choisi au départ)** : choisissez un **mot de passe de l’export**
+  (8 caractères minimum, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport` (enveloppe
+  POSENC) est illisible sans son mot de passe : aucune récupération possible.
+- **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l’avertissement
+  « Exporter en clair ? » avec **Exporter en clair**. Le fichier `.json` est lisible par quiconque l’obtient : aucun
+  mot de passe ne le protège. Il contient les données de tous les comptes (cochez l’anonymisation pour remplacer leurs
+  noms) et des données propres à ce PC. Un nom en `.posexport` ou `.posbackup` est refusé pour un export en clair :
+  il paraîtrait protégé. Si l’application s’arrête pendant l’écriture, supprimez le fichier temporaire dont le nom
+  finit par « .project-os-tmp », resté dans le dossier choisi. Le Journal note l’export sans dire où il a été rangé.
+
+Les deux formes suivent la même règle sur les autres comptes :
 
 - **Export complet** (par défaut) : contient les noms et identifiants de tous les comptes — comme la sauvegarde,
   à remettre seulement à une personne ayant le droit de tout lire.

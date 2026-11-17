@@ -16,6 +16,7 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 | Assistant appliqué à une réunion source | UC-41 « vérifié (Linux) sur serveur simulé » dans `STATUS.md` ; **simulé seulement** (e2e `providers-meeting-source.spec.ts`, serveur d’assistant simulé)|
 | Catalogue des fournisseurs, test de connexion, activation après accord | Intégré sous Linux (e2e `providers.spec.ts`) ; coffre réel du poste et fournisseurs réels non vérifiés |
 | Assistant « Réunion — actions » | **Simulé seulement** (fournisseurs simulés) |
+| Assistants « Projet — questions et point », « Administration — configuration » et « Réunion — résumé » | **Simulé seulement** : essais sur serveur simulé (e2e `providers-assistant-projet.spec.ts`, `providers-assistant-administration.spec.ts` ; essais d’intégration) ; aucun fournisseur réel essayé |
 
 **Aucune IA n’est nécessaire** : les assistants sont facultatifs et désactivés par défaut.
 
@@ -205,7 +206,10 @@ réel ».
 
 Pour en utiliser un : **Configurer…**, renseignez l’adresse et, si besoin, la clé, **Tester la connexion**, choisissez
 le **Modèle**. Les clés sont gardées dans le **coffre du poste**, jamais dans l’espace. **Activer…** n’est possible
-qu’après un test réussi et un accord explicite (« J’accepte que ces données soient envoyées à cette destination »).
+qu’après un test réussi et un accord explicite. Pour une connexion d’assistant, l’accord se donne **assistant par
+assistant** : le dialogue « Activer … » propose une case par assistant, aucune cochée d’avance, et refuse d’activer si
+aucune n’est cochée. Pour la transcription, il faut cocher « J’accepte que ces données soient envoyées à cette
+destination ».
 
 ## Assistant « Réunion — actions » — simulé seulement
 
@@ -229,3 +233,54 @@ cette réunion »).
 
 > Parcours testé avec un **serveur d’assistant simulé**. Aucun fournisseur réel (OpenAI, Anthropic, Gemini, Azure
 > OpenAI, Ollama) n’a été essayé avec un vrai compte.
+
+## Assistants de projet, d’administration et « Réunion — résumé »
+
+Trois assistants s’ajoutent à « Réunion — actions ». Tous sont facultatifs, **simulés seulement** (voir les limites
+plus bas) et sans aucun effet sur vos données : leur réponse n’est jamais officielle et ne modifie rien.
+
+| Assistant | Où le trouver | Ce qu’il fait |
+|---|---|---|
+| **Projet — questions et point** | Onglet **Assistants** du projet | **Question sur le projet** ou **Point sur le projet**, à partir des éléments listés à l’aperçu |
+| **Administration — configuration** | Section **Fournisseurs** | Répond sur la configuration des méthodes publiées de l’espace : ni comptes, ni rôles, ni journal |
+| **Réunion — résumé** | Compte rendu d’une réunion, choix « Un résumé rédigé par une IA » | Rédige un résumé de la transcription de la réunion |
+
+**Pour commencer.** Dans **Fournisseurs**, configurez une connexion, testez-la, puis **Activer…** en cochant les
+assistants autorisés. Un assistant n’apparaît que si une connexion activée lui est accordée. Une connexion déjà
+activée sans l’accord voulu se désactive, puis se réactive en cochant l’assistant. Quand un genre de données est
+ajouté après l’accord, **Renouveler l’accord** apparaît.
+
+**Chaque envoi suit les mêmes pas.** Saisissez votre question (ou, pour le résumé, ouvrez la réunion), puis **Voir les
+données envoyées** (pour le résumé : **Voir ce qui serait envoyé**). L’aperçu montre la destination, le modèle, si les
+données quittent ce poste, les éléments qui partent et ceux qui ne partent pas, les coûts et limites saisis (sinon
+« inconnu ») et le contenu exact de la requête. Rien ne part avant **Envoyer à …** (pour le résumé : **Envoyer**).
+Pour Projet et Administration, un aperçu ne sert qu’une fois : un nouvel envoi demande un nouvel aperçu.
+
+**La réponse.** Elle s’affiche en texte brut. Les sources citées n’ouvrent une fiche que si l’application les reconnaît
+dans le projet affiché ; une réponse sans aucune source reconnue porte un avertissement. Une source reconnue prouve que
+la référence a été envoyée, pas que l’affirmation est exacte : relisez toujours. Pour Projet et Administration, la
+question et la réponse sont gardées **sur ce poste, pour vous seul** (liste « Réponses gardées pour vous sur ce
+poste ») ; **Effacer cette réponse** les efface après confirmation, la trace de l’envoi reste, sans contenu. Elles se
+retrouvent dans les sauvegardes de ce poste. Le résumé n’est **pas gardé** tant que vous ne cliquez pas sur **Reprendre
+dans le compte rendu** : il est alors écrit dans la section « Résumé proposé par une IA », avec le nom de l’assistant,
+le modèle, la destination, qui l’a repris et la date.
+
+**Limites.**
+
+- **Réglages et clés par poste.** La connexion, sa clé et l’accord ne valent que pour ce poste ; ils ne suivent pas le
+  compte sur un autre poste, y compris dans une équipe. L’écran le rappelle pour Projet et Administration.
+- **Données minimales envoyées, selon l’assistant.** Projet : le nom du projet et son étape, et les éléments des types
+  du projet (référence, type, titre, état, étape, dates). Administration : les versions publiées des méthodes (types,
+  champs, états, étapes) ; les textes de configuration partent **tels que saisis** et peuvent nommer un projet.
+  Résumé : des consignes fixes et la transcription de la réunion, en une seule demande. Les éléments non lisibles avec
+  vos droits ne partent pas. L’aperçu liste les « classes de données autorisées ». Ces classes sont fixées par
+  l’assistant : cette version ne propose pas d’écran pour les changer.
+- **Droits.** L’assistant Projet demande de pouvoir lire le projet entier : pas d’assistant sur une copie partielle.
+  En équipe, il faut avoir choisi son compte (« Choisissez votre compte pour utiliser l’assistant. »). Le résumé n’est
+  proposé qu’en espace individuel et si la réunion a une transcription sur ce poste.
+- **Essais sur serveur simulé seulement.** Aucun fournisseur réel n’a été essayé avec un vrai compte. Le catalogue
+  affiche « testé sur serveur simulé » ; la qualité et le format de la réponse dépendent du modèle choisi.
+- **Un accord distinct.** L’accord est donné assistant par assistant : accorder « Projet » n’autorise ni
+  « Administration » ni « Réunion — résumé ». Il ne couvre pas la transcription audio, qui a son propre accord.
+- **Sans assistant, rien ne change.** Aucune IA n’est nécessaire ; tout le reste de l’application fonctionne sans
+  connexion.
