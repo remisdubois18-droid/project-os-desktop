@@ -1,6 +1,6 @@
 # Décisions encore ouvertes au propriétaire
 
-Une réponse par ligne suffit ; ORCH applique. État relu sur la tête e827d538 (2026-11-13). « Recommandation » = celle écrite dans la source, jamais celle de ce document ; quand la source n’en écrit pas, la ligne dit « aucune écrite ».
+Une réponse par ligne suffit ; ORCH applique. État relu sur la tête e827d538 (2026-11-13). **Mise à jour du 2026-11-17 (D-247)** : sections ajoutées en fin de document jusqu’à D-246 ; les recettes Windows hébergées y sont dépouillées ; plus aucune recette n’est demandée. « Recommandation » = celle écrite dans la source, jamais celle de ce document ; quand la source n’en écrit pas, la ligne dit « aucune écrite ».
 
 ## (a) À trancher avant la diffusion
 
@@ -55,7 +55,7 @@ Une réponse par ligne suffit ; ORCH applique. État relu sur la tête e827d538 
 Aucune option à choisir ici : ces points demandent votre poste, vos comptes ou votre accord.
 
 - **Recette humaine sous Windows 11, compte standard (12B)**, tous les UC : parcours H1 à H13 et ajouts de `docs/VERIFICATION_WINDOWS.md` ; installateur non signé (SmartScreen) ; désinstallation et traces restantes. Essai du Studio : `docs/studio/ESSAI_WINDOWS_PROPRIETAIRE.md` (environ 1 h 30).
-- **Facturation du compte GitHub** à régulariser avant toute nouvelle recette hébergée — `docs/VERIFICATION_WINDOWS.md` §2.
+- ~~**Facturation du compte GitHub** à régulariser avant toute nouvelle recette hébergée~~ — **réglé de fait** (mise à jour du 2026-11-17) : sept recettes hébergées ont tourné du 2026-11-14 au 2026-11-17 (runs 12 à 18, D-225 à D-246), chacune lancée avec votre accord.
 - **Applications réelles** : Word, Excel, PowerPoint, Calc, Visio ; Outlook et Teams ; dialogues natifs de Windows ; LibreOffice sous Windows ; lecteur OneNote sous Windows ; Access sous Windows vu par une personne.
 - **Audio** : vrai micro (H6) ; moteur de transcription local réel, mesuré en français sur un poste de 8 Go sans AVX-512, puis choix du modèle (H7.10, REV-RE-3, R-34, M-8) ; transcription externe avec un vrai compte ; notification de bureau réelle.
 - **Comptes réels** : fournisseurs d’IA, Ollama, WebDAV ou Nextcloud, CalDAV, IMAP et SMTP, Redmine, GitLab, OpenProject, Azure DevOps Server ; trousseau DPAPI sur compte standard.
