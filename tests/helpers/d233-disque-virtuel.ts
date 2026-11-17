@@ -164,10 +164,13 @@ async function avecDisqueVirtuelVerrouille(ctx: Pick<TestContext, 'skip'>, dossi
     // au journal et son disque détaché avant la suivante ; après la dernière, l'essai est sauté avec la raison.
     for (let tentative = 1; ; tentative += 1) {
       vhd = join(work, `disque-${tentative}.vhd`);
-      const created = script(`creer-${tentative}`, [`create vdisk file="${vhd}" maximum=64 type=expandable`, `select vdisk file="${vhd}"`, 'attach vdisk', 'create partition primary', 'automount disable', `format fs=ntfs quick label=${label}`]);
+      // `automount enable` d'abord (sixième recette, D-244) : `automount disable` vaut pour tout le poste ; seul le premier disque
+      // d'une recette créait sa partition avec le montage automatique encore actif, les suivants avaient un volume non monté et le
+      // formatage échouait (« The device is not ready »). Chaque création suit maintenant l'ordre qui a réussi pour le premier.
+      const created = script(`creer-${tentative}`, ['automount enable', `create vdisk file="${vhd}" maximum=64 type=expandable`, `select vdisk file="${vhd}"`, 'attach vdisk', 'create partition primary', 'automount disable', `format fs=ntfs quick label=${label}`]);
       attached = /attach/i.test(created.stdout ?? '') || created.status === 0;
       if (created.status === 0) break;
-      const raison = `création du disque virtuel impossible, tentative ${tentative} sur ${MAX_ESSAIS_CREATION} (diskpart : ${(created.stdout ?? '').trim().slice(-160)})`;
+      const raison = `création du disque virtuel impossible, tentative ${tentative} sur ${MAX_ESSAIS_CREATION} (diskpart : ${(created.stdout ?? '').trim().slice(-400)})`;
       if (attached) script(`detacher-${tentative}`, [`select vdisk file="${vhd}"`, 'detach vdisk']);
       attached = false;
       if (tentative >= MAX_ESSAIS_CREATION) sauter(ctx, raison);
