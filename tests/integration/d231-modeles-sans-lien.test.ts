@@ -33,6 +33,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { methodeV2, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
+import { replaceFile } from '../helpers/remplacer-fichier';
 
 const hook = vi.hoisted(() => ({
   afterWrite: null as ((target: string) => void) | null,
@@ -1113,34 +1114,40 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
   });
 
   /** Fichier de la version remplacé par un autre fichier ordinaire (nouveau nœud) au moment du recoupement du descripteur. */
-  const replacedAtRecheck = (t: { file: string }): void => {
+  // Sous Windows, le fichier ouvert est d'abord retiré (un renommage par-dessus est refusé, troisième recette, D-238) ; si Windows
+  // refuse encore, la raison est rendue par `refus()` et l'essai se saute avec elle.
+  const replacedAtRecheck = (t: { file: string }): { refus: () => string | null } => {
     const original = proto.copyLink;
     let calls = 0;
+    let refus: string | null = null;
     vi.spyOn(proto, 'copyLink').mockImplementation(function (this: unknown, r: string) {
       if (r.includes('modeles') && ++calls === 2) {
         const neuf = `${t.file}.neuf`;
         writeFileSync(neuf, readFileSync(t.file));
-        renameSync(neuf, t.file);
+        refus = replaceFile(neuf, t.file);
       }
       return original.call(this, r);
     });
+    return { refus: () => refus };
   };
 
-  it('publication locale : fichier remplacé par un autre nœud entre l’ouverture et le recoupement : refus CONFLICT, version en brouillon, rien protégé', async () => {
+  it('publication locale : fichier remplacé par un autre nœud entre l’ouverture et le recoupement : refus CONFLICT, version en brouillon, rien protégé', async (ctx) => {
     const t = await draftWithTarget();
-    replacedAtRecheck(t);
+    const swap = replacedAtRecheck(t);
     const e = await rejected(app.call('documents.publishTemplateVersion', { versionId: t.versionId }));
     vi.restoreAllMocks();
+    if (swap.refus() !== null) ctx.skip(swap.refus()!);
     expect(e).toMatchObject({ code: 'CONFLICT', message: 'Le fichier de cette version a changé pendant la publication : Project OS n’y a rien protégé ni publié. Réessayez.' });
     expect(status(t.versionId)).toBe('draft');
     expect(statSync(t.file).mode & 0o200).not.toBe(0);
   });
 
-  it('rejeu reçu : fichier remplacé par un autre nœud entre l’ouverture et le recoupement : publié (jamais refusé), rien protégé, l’historique le dit', async () => {
+  it('rejeu reçu : fichier remplacé par un autre nœud entre l’ouverture et le recoupement : publié (jamais refusé), rien protégé, l’historique le dit', async (ctx) => {
     const t = await draftWithTarget();
-    replacedAtRecheck(t);
+    const swap = replacedAtRecheck(t);
     const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
     vi.restoreAllMocks();
+    if (swap.refus() !== null) ctx.skip(swap.refus()!);
     expect(r.ok).toBe(true);
     expect(status(t.versionId)).toBe('published');
     expect(statSync(t.file).mode & 0o200).not.toBe(0);

@@ -44,3 +44,5 @@
 - `src/backend/modules/documents/service.ts` (seulement les fonctions des modèles : `storeTemplateFile`, `addFromLibrary`, `importTemplate`, `copyTemplate`, import d'une version de modèle, `publishTemplateVersion`, `discardTemplateDraft`, le chemin d'échec de `writeNewTemplate`, chemins `files/documents/modeles/…`)
 - `tests/integration/d231-modeles-sans-lien.test.ts`
 - `tests/integration/d229-copies-sans-lien-r2.test.ts` (essais X3 et X3b seulement, relance 3)
+
+2026-11-17 — **Annonce d’ORCH (P-6), passage étroit sur les essais, troisième recette Windows (run 43980723481, tête 6b90a053, D-238)** : `tests/integration/d231-modeles-sans-lien.test.ts`, « fichier remplacé par un autre nœud entre l’ouverture et le recoupement » (publication locale et rejeu reçu) : sous Windows, le renommage par-dessus le fichier ouvert levait EPERM dans le crochet de l’essai (le produit le rendait en erreur interne) ; l’échange passe maintenant par l’aide `tests/helpers/remplacer-fichier.ts` (retrait puis renommage sous Windows ; si Windows refuse encore, essai sauté avec la raison observée). Même aide pour `tests/unit/d234-flux-descripteur.test.ts`. Aucun défaut du produit trouvé.

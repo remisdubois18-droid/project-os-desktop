@@ -38,3 +38,5 @@
 
 - `src/backend/modules/sync/contents.ts` (seulement `placeLocated`, `receive` pour les déclarations à `locate`, la « reprise de l'existant » de `deposit` pour ces déclarations, `existingAt` et des aides locales)
 - `tests/integration/d231-reception-place.test.ts`
+
+2026-11-17 — **Annonce d’ORCH (P-6), passage étroit sur les essais, troisième recette Windows (run 43980723481, tête 6b90a053, D-238)** : `tests/integration/d231-reception-place.test.ts` : (a) le bloc « Windows réel » remet le chemin du document (sans cela il gardait celui de l’essai NFD qui le précède, « résumé-é » : la jonction posée sur « probe-doc » ne visait pas le document, l’essai n’éprouvait rien ; le cas réel reste **non éprouvé sous Windows**) ; (b) mode d’un fichier inscriptible propre à la plate-forme (`0o666` sous Windows au lieu de `0o644`) ; (c) séparateur de chemin par `join` ; (d) avant l’échange par renommage d’une version en lecture seule, l’attribut est retiré sous Windows (renommage par-dessus refusé, EPERM). Aucune attente du produit changée ; aucun défaut du produit trouvé dans ces 25 échecs.

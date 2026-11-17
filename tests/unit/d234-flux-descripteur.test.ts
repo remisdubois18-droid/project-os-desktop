@@ -12,6 +12,7 @@ import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { replaceFile } from '../helpers/remplacer-fichier';
 import { TEMP_SUFFIX, copyFileAtomic } from '../../src/backend/util/files';
 import * as hash from '../../src/backend/util/hash';
 
@@ -113,14 +114,16 @@ describe('sha256Fd — empreinte d’un descripteur, lue depuis 0, jamais fermé
 });
 
 describe('copyFileAtomic — option sourceFd', () => {
-  it('copie le nœud ouvert même si le chemin source a été remplacé après l’ouverture ; descripteur laissé ouvert', async () => {
+  it('copie le nœud ouvert même si le chemin source a été remplacé après l’ouverture ; descripteur laissé ouvert', async (ctx) => {
     const source = join(dir, 'source.bin');
     const original = bytes(1024 * 1024 + 77, 3);
     const remplacant = bytes(4096, 99);
     writeFileSync(source, original);
     const fd = openFd(source);
     writeFileSync(join(dir, 'autre.bin'), remplacant);
-    renameSync(join(dir, 'autre.bin'), source); // le chemin désigne désormais un autre nœud
+    // Le chemin désigne désormais un autre nœud (sous Windows, l'ancien est retiré d'abord ; refus de Windows : sauté avec sa raison).
+    const refus = replaceFile(join(dir, 'autre.bin'), source);
+    if (refus !== null) ctx.skip(refus);
     const target = join(dir, 'cible', 'copie.bin');
     const r = await copyFileAtomic(source, target, { failure: 'échec', sourceFd: fd });
     expect(r).toEqual({ size: original.length, sha256: hash.sha256(original) });

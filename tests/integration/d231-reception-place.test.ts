@@ -158,6 +158,11 @@ afterEach(async () => {
   env?.cleanup();
 });
 
+/**
+ * Mode d'un fichier inscriptible posé en 0o644 par l'essai : Windows n'a que l'attribut « lecture seule », que Node rend en
+ * 0o666 (inscriptible) ou 0o444 (troisième recette Windows, D-238).
+ */
+const WRITABLE_MODE = process.platform === 'win32' ? 0o666 : 0o644;
 const BYTES = Buffer.from('CONTENU DE LA VERSION REÇUE');
 const SHA = createHash('sha256').update(BYTES).digest('hex');
 let rel = 'files/documents/probe-doc/versions/v1-note.txt';
@@ -1116,7 +1121,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       linkSync(target, file);
       const out = await sync(m.b);
       expect(out[0]!.message).toMatch(/d’un autre contenu/);
-      expect(statSync(target).mode & 0o777).toBe(0o644);
+      expect(statSync(target).mode & 0o777).toBe(WRITABLE_MODE);
     });
 
     it('(relance 3) version déjà vérifiée et en lecture seule : un cycle ne l’ouvre pas, ne la relit pas et ne touche pas à ses droits', async () => {
@@ -1261,7 +1266,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       await sync(m.b);
       stopSpies();
       expect(swapped).toBe(true);
-      expect(treeOf(m.outside)).toEqual(['deplace', 'deplace/v1-note.txt']);
+      expect(treeOf(m.outside)).toEqual(['deplace', join('deplace', 'v1-note.txt')]);
     });
 
     // Même règle qu'à la première ligne : chemin réel illisible (du dossier ou de la racine), à sa place, jamais un faux refus.
@@ -1445,6 +1450,9 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       chmodSync(other, 0o444);
       utimesSync(other, STAMP, STAMP);
       const inoBefore = lstatSync(file).ino;
+      // Windows refuse de renommer par-dessus un fichier en lecture seule (EPERM, troisième recette, D-238) : l'attribut est
+      // d'abord retiré, comme le ferait quelqu'un qui échange la version ; l'échange reste un renommage (autre nœud).
+      if (process.platform === 'win32') realChmod(file, 0o644);
       renameSync(other, file);
       expect(lstatSync(file).ino).not.toBe(inoBefore);
       const out = await sync(m.b);
@@ -1467,6 +1475,9 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       writeFileSync(other, Buffer.alloc(BYTES.length, 0x5a));
       chmodSync(other, 0o444);
       utimesSync(other, STAMP, STAMP);
+      // Windows refuse de renommer par-dessus un fichier en lecture seule (EPERM, troisième recette, D-238) : l'attribut est
+      // d'abord retiré, comme le ferait quelqu'un qui échange la version ; l'échange reste un renommage (autre nœud).
+      if (process.platform === 'win32') realChmod(file, 0o644);
       renameSync(other, file);
       const out = await sync(m.b);
       expect(out[0]!.message).toMatch(/d’un autre contenu/);
@@ -1519,7 +1530,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       const out = await sync(m.b);
       await sync(m.b);
       expect(statSync(target).nlink).toBe(2);
-      expect(statSync(target).mode & 0o777).toBe(0o644);
+      expect(statSync(target).mode & 0o777).toBe(WRITABLE_MODE);
       expect(out[0]!.message ?? '').not.toMatch(/d’un autre contenu/);
     });
 
@@ -1537,7 +1548,7 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
       const out = await sync(m.b);
       await sync(m.b);
       expect(statSync(target).nlink).toBe(2);
-      expect(statSync(target).mode & 0o777).toBe(0o644);
+      expect(statSync(target).mode & 0o777).toBe(WRITABLE_MODE);
       expect(out[0]!.message ?? '').not.toMatch(/d’un autre contenu/);
     });
 
@@ -1662,6 +1673,11 @@ describe.each(CONTEXTS)('D231-RECEPTION-PLACE — %s', (_label, flag, platform) 
 });
 
 describe('D231-RECEPTION-PLACE — Windows réel', () => {
+  // Le chemin du document est remis ici aussi : sans cela, il restait celui de l'essai NFD précédent (« résumé-é ») et la
+  // jonction, posée sur « probe-doc », ne visait pas le document (troisième recette Windows, D-238 : l'essai n'éprouvait rien).
+  beforeEach(() => {
+    rel = 'files/documents/probe-doc/versions/v1-note.txt';
+  });
   // Jonction vers un chemin de volume (« \\?\Volume{…}\… », que `lstat` de Node ne voit pas comme un lien). Sans chemin de
   // volume ou sans jonction possible sur ce poste : ignoré avec son motif (sonde), jamais réussi à vide. Non éprouvé hors Windows.
   it.runIf(process.platform === 'win32')('jonction vers un chemin de volume à la place du dossier du document : rien d’écrit dans le dossier visé', async (ctx) => {

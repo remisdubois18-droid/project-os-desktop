@@ -425,14 +425,25 @@ describe.each(PLATFORMS)('import d’un document sans lien — %s', (_label, fla
 
     // Le dossier devient un lien vers lui-même déplacé : le chemin désigne toujours le nœud ouvert (le relevé final dirait « même
     // nœud »). Seule la marche refaite avant ce relevé voit le lien ; il est retiré juste après le relevé final du chemin.
-    it.skipIf(linkRefusal !== null)(`(2) dossier remplacé par un lien pendant la copie, rétabli juste après le relevé final : refus par la marche refaite avant ce relevé, temporaire retiré${IGNORE}`, async () => {
+    it.skipIf(linkRefusal !== null)(`(2) dossier remplacé par un lien pendant la copie, rétabli juste après le relevé final : refus par la marche refaite avant ce relevé, temporaire retiré${IGNORE}`, async (ctx) => {
       const depot = depotDocuments();
       const dossier = mk(join(depot, 'sous'));
       const file = make(join(dossier, 'piece.docx'), 'motsain');
       const avant = await snapshot();
       arm(file);
+      // Sous Windows, renommer un dossier qui contient un fichier ouvert peut être refusé (troisième recette, D-238 : le produit
+      // rendait alors « Fichier introuvable ou illisible », le refus venant de ce geste de l'essai) : la course ne se joue pas
+      // ici, l'essai se saute avec la raison observée ; ailleurs, toute erreur du geste reste une erreur.
+      let refusWindows: string | null = null;
       io.beforeRead = () => {
-        renameSync(dossier, `${dossier}.vrai`);
+        try {
+          renameSync(dossier, `${dossier}.vrai`);
+        } catch (err) {
+          const code = (err as NodeJS.ErrnoException).code;
+          if (process.platform !== 'win32' || (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')) throw err;
+          refusWindows = `Windows refuse de renommer un dossier qui contient un fichier ouvert (${code}) : la course ne peut pas être jouée ici`;
+          throw err;
+        }
         symlinkSync(`${dossier}.vrai`, dossier, 'dir');
         hook.afterBigLstat = () => {
           unlinkSync(dossier);
@@ -440,6 +451,7 @@ describe.each(PLATFORMS)('import d’un document sans lien — %s', (_label, fla
         };
       };
       const e = await rejected(add(file));
+      if (refusWindows !== null) ctx.skip(refusWindows);
       expect(e).toMatchObject({ code: 'CONFLICT', message: LINK_IN_PATH('sous') });
       expect(hook.opens).toBe(1);
       await nothingImported(avant);
