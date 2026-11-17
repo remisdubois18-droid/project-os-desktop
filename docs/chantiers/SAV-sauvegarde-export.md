@@ -10,6 +10,7 @@ C'est l'état de reprise si la session s'arrête.
 > - **Livrées, intégrées, non branchées** : SAV-2 (`schedule-store.ts`), SAV-3 (`schedule.ts`, `publishOnReservedName` dans
 >   `archive.ts`), SAV-5 (rotation, recette Windows O-10 à faire), SAV-6 (`synced-folder.ts`).
 > - **Non commencées** : branchement de SAV-2 à SAV-6 (D-23, P8b), SAV-1b (D-19 à D-21), SAV-4, SAV-7 (D-4), SAV-8, SAV-9, SAV-10 (D-28).
+> - **Mise à jour du 2026-11-17 (D-250)** : branchement P8b fait ; **SAV-4** faite (refus qui nomme la sauvegarde programmée, annulation réservée à qui a le droit, une ligne de journal par série d’échecs, sans chemin ni cause ; essai `tests/integration/backup-schedule-sav4.test.ts`) ; **D-3** livrée (emplacement `moduleBanners` en tête de tout écran, rappel de fraîcheur déplacé, e2e `sav4-bandeau`) : **[O-7] levé** ; **SAV-9** faite (guide ch. 2). Restent SAV-1b, SAV-7, SAV-8 (après la grille), SAV-10 (après l’hébergement). Écarts notés, non tranchés : la fraîcheur sans programmation (§ 4.A 8 contre le contrat `BackupFreshness`), les dates futures ignorées, le champ `scheduled` de `BackupProgress`, le nom `backup.scheduled_failed` (le code dit `backup.schedule_failed`).
 > - Décisions du propriétaire O-8, O-9, O-11 (2026-10-25) à reporter dans `DECISIONS.md` en D-30 (D-29 existe déjà).
 > - Historique de la pause du 2026-10-25 : dernier commit de code `bf9b55de`.
 
