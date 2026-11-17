@@ -4,9 +4,8 @@
   "vitest_shards": 1,
   "vitest_files": [
     "tests/unit/d233-disque-sans-lettre-windows.test.ts",
-    "tests/unit/d233-place-regle.test.ts",
     "tests/unit/d234-changement-dossier-windows.test.ts"
   ],
-  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-11-17 (réponse au point 1 de la section D-242 des décisions ouvertes, « Fait la recette comme ta recommandation », option (a)) : une seule sixième exécution, portée « tests », sur les essais Windows des disques sans lettre et de la règle de place.",
-  "demande": "2026-11-17 : sixième recette (D-243), ciblée, après D-242 : essais unitaires seulement (ni parcours ni installateur) ; les essais Windows des disques sans lettre (parcours « Autoriser » par une jonction vers un disque sans lettre ni point de montage, création du disque en trois tentatives) et l’essai de la règle de place ; les témoins des composants sont ajoutés par la recette ; une seule exécution."
+  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-11-17 (réponse au point 1 de la section D-244 des décisions ouvertes, « Fait la recette comme ta recommandation », option (a)) : une seule septième exécution, portée « tests », sur les essais Windows des disques sans lettre ; dernière tentative pour le parcours « Autoriser ».",
+  "demande": "2026-11-17 : septième recette (D-245), ciblée, après D-244 : essais unitaires seulement (ni parcours ni installateur) ; les deux essais Windows des disques sans lettre (parcours « Autoriser » par une jonction vers un disque sans lettre ni point de montage ; chaque disque créé après `automount enable`) ; les témoins des composants sont ajoutés par la recette ; une seule exécution."
 }
