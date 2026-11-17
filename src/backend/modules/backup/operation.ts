@@ -49,19 +49,48 @@ interface Current extends Progress {
   operation: BackupOperationKind;
   startedAt: string;
   controller: AbortController;
+  /** Passage de la sauvegarde programmée (SAV-4) : nommé dans le refus des autres opérations, annulation réservée. */
+  scheduled: boolean;
+}
+
+/** Avancement en pour cent, entier ; 0 tant que le volume total n'est pas connu. */
+function percent(c: Progress): number {
+  return c.totalBytes > 0 ? Math.min(100, Math.floor((c.doneBytes / c.totalBytes) * 100)) : 0;
 }
 
 export class OperationTracker {
   private current: Current | null = null;
 
-  async run<T>(operation: BackupOperationKind, phase: string, fn: (ctl: RunControl) => Promise<T>): Promise<T> {
-    if (this.current) {
+  /**
+   * Une seule opération à la fois, sans préemption. Le refus est rendu tel quel par les appelants (`hosting.createLocal`,
+   * passage en équipe, export du journal) : pendant un passage de la sauvegarde programmée il la nomme et dit quoi faire
+   * (fiche SAV, § 4.A 6).
+   */
+  async run<T>(operation: BackupOperationKind, phase: string, fn: (ctl: RunControl) => Promise<T>, opts: { scheduled?: boolean } = {}): Promise<T> {
+    const busy = this.current;
+    if (busy) {
+      if (busy.scheduled) {
+        throw new PosError(
+          'CONFLICT',
+          `Une sauvegarde programmée est en cours (${percent(busy)} %) : annulez-la depuis « Sauvegarde et restauration » ou attendez sa fin.`,
+          { running: busy.operation, scheduled: true },
+        );
+      }
       throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est déjà en cours. Attendez sa fin ou annulez-la.', {
-        running: this.current.operation,
+        running: busy.operation,
       });
     }
     const controller = new AbortController();
-    const cur: Current = { operation, phase, doneBytes: 0, totalBytes: 0, currentEntry: null, startedAt: new Date().toISOString(), controller };
+    const cur: Current = {
+      operation,
+      phase,
+      doneBytes: 0,
+      totalBytes: 0,
+      currentEntry: null,
+      startedAt: new Date().toISOString(),
+      controller,
+      scheduled: opts.scheduled === true,
+    };
     this.current = cur;
     try {
       return await fn({
@@ -85,6 +114,11 @@ export class OperationTracker {
       startedAt: c.startedAt,
       cancelling: c.controller.signal.aborted,
     };
+  }
+
+  /** Vrai pendant un passage de la sauvegarde programmée. */
+  scheduledRunning(): boolean {
+    return this.current?.scheduled === true;
   }
 
   cancel(): boolean {
