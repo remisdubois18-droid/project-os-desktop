@@ -13,6 +13,7 @@ import { VaultManager } from '../../src/backend/app/vault';
 import { stopAllLocalPoints } from '../../src/backend/modules/hosting';
 import { runScheduleTick } from '../../src/backend/modules/backup/schedule';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { motsInterdits } from '../e2e/helpers/w4-3-mots';
 
 /** Barrière : un passage programmé (nom « (programmée) ») attend `release()` ; une annulation le termine. */
 const gate = vi.hoisted(() => {
@@ -152,6 +153,9 @@ describe('une opération longue à la fois (SAV-4, § 4.A 6)', () => {
     const said = /sauvegarde programmée est en cours \(\d+ %\).*annulez-la depuis « Sauvegarde et restauration » ou attendez sa fin/i;
     await expect(c.app.call('backup.create', { destination: join(c.dest, 'Manuelle.posbackup'), password: PW })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
     await expect(c.app.call('hosting.createLocal', { directory: join(env.root, 'point-local') })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
+    const refus = await c.app.call('backup.exportData', { destination: join(env.root, 'export.posexport'), password: PW } as never).catch((e: Error) => e);
+    expect(refus).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
+    expect(motsInterdits((refus as Error).message)).toEqual([]);
     gate.release();
     await running;
     expect(programmed(c.dest)).toHaveLength(1);
@@ -206,7 +210,9 @@ describe('annulation d’une sauvegarde programmée (SAV-4, § 4.A 6)', () => {
     running.catch(() => {});
     await gate.entered;
     await c.app.call('access.selectAccount', { accountId: bob.id });
-    await expect(c.app.call('backup.cancel')).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/sauvegarde programmée/) });
+    const refus = await c.app.call('backup.cancel').catch((e: Error) => e);
+    expect(refus).toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/sauvegarde programmée/) });
+    expect(motsInterdits((refus as Error).message)).toEqual([]);
     expect(await c.app.call('backup.progress')).toMatchObject({ cancelling: false });
     await c.app.call('access.selectAccount', { accountId: owner.id });
     expect(await c.app.call('backup.cancel')).toEqual({ cancelled: true });

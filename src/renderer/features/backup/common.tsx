@@ -3,9 +3,22 @@ import { useEffect, useState } from 'react';
 import type { BackupInspection, BackupProgress } from '../../../core/contracts/api/backup';
 import type { BackupSummary } from '../../../core/backup/format';
 import { formatBytesFr } from '../../../core/backup/errors';
-import { call } from '../../api/client';
+import { accountOfStatus, call, type AccountPin } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { Button, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
+
+/**
+ * Droit de lire la sauvegarde programmée et sa fraîcheur (`backup.scheduleGet`, `backup.freshness` : méthodes réservées à
+ * l'administrateur, fiche SAV § 4.D), lu par `access.status` (toujours permise) **avant** tout appel : un compte sans ce droit
+ * (Observateur…) ne déclenche aucun refus, donc aucun `access.denied` au Journal en parcourant les écrans. `account` : compte de
+ * la décision, auquel l'appel est épinglé (D-116). `known` : statut lu.
+ */
+export function useScheduleAccess(): { known: boolean; allowed: boolean; account: AccountPin } {
+  const access = useQuery(() => call('access.status'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
+  const st = access.data;
+  return { known: !!st, allowed: st ? !st.team || st.canManage : false, account: accountOfStatus(st ?? {}) };
+}
 
 export const BACKUP_FILTERS = [{ name: 'Sauvegarde Project OS', extensions: ['posbackup'] }];
 

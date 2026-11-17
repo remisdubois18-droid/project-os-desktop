@@ -6,7 +6,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
-import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, useBackupProgress } from './common';
+import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, useBackupProgress, useScheduleAccess } from './common';
 import './backup.css';
 
 type Result =
@@ -280,6 +280,7 @@ function ScheduleState({ data }: { data: ScheduleView }) {
 }
 
 export function BackupPage() {
+  const schedule = useScheduleAccess();
   const ws = useQuery(() => call('workspace.current'), []);
   const autos = useQuery(() => call('backup.listAutomatic'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   const toast = useToast();
@@ -465,7 +466,14 @@ export function BackupPage() {
         </section>
       )}
 
-      <ScheduleCard busy={running} onRunning={setBusy} />
+      {/* Réglage réservé à l'administrateur (§ 4.D) : sans le droit, aucun appel (aucun refus au Journal), une phrase. */}
+      {schedule.allowed ? (
+        <ScheduleCard busy={running} onRunning={setBusy} />
+      ) : schedule.known ? (
+        <p className="muted small" data-testid="backup-schedule-reserved">
+          La sauvegarde programmée est réservée à l’administrateur de l’espace.
+        </p>
+      ) : null}
 
       <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-save">
