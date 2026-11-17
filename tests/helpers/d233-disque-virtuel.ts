@@ -79,6 +79,10 @@ const tmpCommun = (): string => {
 };
 const VERROU = join(tmpCommun(), 'pos-d233-vhd.verrou');
 const MAX_ATTENTE_MS = 90_000;
+/** Création d'un disque : tentatives au plus, et pause entre deux tentatives et après un détachement (cinquième recette, D-242). */
+const MAX_ESSAIS_CREATION = 3;
+const PAUSE_DISQUE_MS = 5_000;
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 async function prendreVerrou(ctx: Pick<TestContext, 'skip'>): Promise<void> {
   const debut = Date.now();
   for (;;) {
@@ -146,7 +150,7 @@ async function avecDisqueVirtuelVerrouille(ctx: Pick<TestContext, 'skip'>, dossi
   const work = mkdtempSync(join(tmpdir(), 'pos-d233-vhd-'));
   // Nom de volume propre à cet appel (32 caractères au plus en NTFS) : jamais le volume d'un autre essai.
   const label = `D233${process.pid.toString(36)}${Date.now().toString(36)}`.slice(0, 32).toUpperCase();
-  const vhd = join(work, 'disque.vhd');
+  let vhd = join(work, 'disque-1.vhd');
   const script = (name: string, lines: string[]) => {
     const file = join(work, `${name}.txt`);
     writeFileSync(file, `${lines.join('\r\n')}\r\n`);
@@ -155,9 +159,21 @@ async function avecDisqueVirtuelVerrouille(ctx: Pick<TestContext, 'skip'>, dossi
   let attached = false;
   let mounted = false;
   try {
-    const created = script('creer', [`create vdisk file="${vhd}" maximum=64 type=expandable`, `select vdisk file="${vhd}"`, 'attach vdisk', 'create partition primary', 'automount disable', `format fs=ntfs quick label=${label}`]);
-    attached = /attach/i.test(created.stdout ?? '') || created.status === 0;
-    if (created.status !== 0) sauter(ctx, `création du disque virtuel impossible (diskpart : ${(created.stdout ?? '').trim().slice(-160)})`);
+    // Création en `MAX_ESSAIS_CREATION` tentatives au plus, chacune sur un fichier neuf (cinquième recette, D-242 : juste après le
+    // détachement d'un disque, `diskpart` a refusé trois créations, « The device is not ready »). Une tentative refusée est écrite
+    // au journal et son disque détaché avant la suivante ; après la dernière, l'essai est sauté avec la raison.
+    for (let tentative = 1; ; tentative += 1) {
+      vhd = join(work, `disque-${tentative}.vhd`);
+      const created = script(`creer-${tentative}`, [`create vdisk file="${vhd}" maximum=64 type=expandable`, `select vdisk file="${vhd}"`, 'attach vdisk', 'create partition primary', 'automount disable', `format fs=ntfs quick label=${label}`]);
+      attached = /attach/i.test(created.stdout ?? '') || created.status === 0;
+      if (created.status === 0) break;
+      const raison = `création du disque virtuel impossible, tentative ${tentative} sur ${MAX_ESSAIS_CREATION} (diskpart : ${(created.stdout ?? '').trim().slice(-160)})`;
+      if (attached) script(`detacher-${tentative}`, [`select vdisk file="${vhd}"`, 'detach vdisk']);
+      attached = false;
+      if (tentative >= MAX_ESSAIS_CREATION) sauter(ctx, raison);
+      console.log(`[d233-disque-virtuel] ${raison} ; nouvelle tentative dans ${PAUSE_DISQUE_MS / 1000} s`);
+      await pause(PAUSE_DISQUE_MS);
+    }
     const volume = sh('powershell', ['-NoProfile', '-Command', `(Get-Volume -FileSystemLabel ${label} | Select-Object -First 1).UniqueId`]).stdout?.trim() ?? '';
     if (!/^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$/.test(volume)) sauter(ctx, `identifiant du volume introuvable (PowerShell : « ${volume.slice(0, 80)} »)`);
     if (pose === 'jonction') {
@@ -190,7 +206,10 @@ async function avecDisqueVirtuelVerrouille(ctx: Pick<TestContext, 'skip'>, dossi
       const retrait = pose === 'jonction' ? sh('cmd', ['/d', '/c', 'rmdir', dossier]) : sh('mountvol', [dossier, '/D']);
       if (retrait.status !== 0) console.log(`[d233-disque-virtuel] retrait impossible (${pose}) : ${`${retrait.stdout}${retrait.stderr}`.trim().slice(0, 120)}`);
     }
-    if (attached) script('detacher', [`select vdisk file="${vhd}"`, 'detach vdisk']);
+    if (attached) {
+      script('detacher', [`select vdisk file="${vhd}"`, 'detach vdisk']);
+      await pause(PAUSE_DISQUE_MS); // le disque suivant n'est créé qu'une fois celui-ci tout à fait détaché (D-242)
+    }
     removeTreeSync(work);
   }
 }

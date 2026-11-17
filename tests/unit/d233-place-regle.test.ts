@@ -172,13 +172,16 @@ describe('avenant D-240 : barre finale et chemin par lequel le dossier a été a
     const verdicts = (reads: PlaceReads) => readPlaceSync(root, ['a', 'b'], reads).map((l) => [l.rel, l.verdict]);
 
     for (const platform of ['win32', 'linux'] as const) {
+      // Barre finale de la plate-forme simulée (cinquième recette, D-242 : sous un hôte Windows, la simulation de Linux ajoutait « \ »,
+      // qui n'est pas un séparateur sous Linux).
+      const bar = platform === 'win32' ? '\\' : '/';
       it(`${platform} : un point de montage au premier niveau (chemin réel = chemin relevé, barre finale) est à sa place, et le relevé continue sous lui`, () => {
-        expect(verdicts(withReal({ [root]: R, [a]: `${a}${sep}`, [b]: b }, platform))).toEqual([
+        expect(verdicts(withReal({ [root]: R, [a]: `${a}${bar}`, [b]: b }, platform))).toEqual([
           ['a', 'here'],
           ['a/b', 'here'],
         ]);
         // Sous le point de montage, un dossier qui mène ailleurs reste refusé.
-        expect(verdicts(withReal({ [root]: R, [a]: `${a}${sep}`, [b]: join(sep, 'autre', 'b') }, platform))).toEqual([
+        expect(verdicts(withReal({ [root]: R, [a]: `${a}${bar}`, [b]: join(sep, 'autre', 'b') }, platform))).toEqual([
           ['a', 'here'],
           ['a/b', 'elsewhere'],
         ]);
