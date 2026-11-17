@@ -3,18 +3,10 @@
   "scope": "tests",
   "vitest_shards": 1,
   "vitest_files": [
-    "tests/integration/d229-copies-sans-lien-r2.test.ts",
-    "tests/integration/d231-modeles-sans-lien.test.ts",
-    "tests/integration/d231-reception-place.test.ts",
-    "tests/integration/d234-changement-dossier.test.ts",
-    "tests/integration/d234-import-document-sans-lien.test.ts",
-    "tests/unit/d229-dossier-reserve.test.ts",
     "tests/unit/d233-disque-sans-lettre-windows.test.ts",
-    "tests/unit/d233-marche-place.test.ts",
     "tests/unit/d233-place-regle.test.ts",
-    "tests/unit/d234-changement-dossier-windows.test.ts",
-    "tests/unit/d234-flux-descripteur.test.ts"
+    "tests/unit/d234-changement-dossier-windows.test.ts"
   ],
-  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-11-17 (réponse au point 1 de la section D-240 des décisions ouvertes, « Fait la recette comme ta recommandation », option (a)) : une seule cinquième exécution, portée « tests », après l’intégration et la vérification complète de l’étape 3 du disque sans lettre.",
-  "demande": "2026-11-17 : cinquième recette (D-241), ciblée, après la vérification complète de D-240 : essais unitaires et d’intégration seulement (ni parcours ni installateur) ; les essais Windows des disques sans lettre, les essais de la règle de place et les fichiers voisins qui passent par cette règle (réception, copies de travail, dossier réservé, import, modèles, changement de dossier, descripteur) ; les témoins des composants sont ajoutés par la recette ; une seule exécution."
+  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-11-17 (réponse au point 1 de la section D-242 des décisions ouvertes, « Fait la recette comme ta recommandation », option (a)) : une seule sixième exécution, portée « tests », sur les essais Windows des disques sans lettre et de la règle de place.",
+  "demande": "2026-11-17 : sixième recette (D-243), ciblée, après D-242 : essais unitaires seulement (ni parcours ni installateur) ; les essais Windows des disques sans lettre (parcours « Autoriser » par une jonction vers un disque sans lettre ni point de montage, création du disque en trois tentatives) et l’essai de la règle de place ; les témoins des composants sont ajoutés par la recette ; une seule exécution."
 }
