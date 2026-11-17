@@ -27,6 +27,7 @@ import { inspectReserved, sameReserved, type ReservedIdentity, type ReservedIo }
 import { PROJECT_FILES_DIR, PROJECT_FILE_FORMAT, PROJECT_FILE_FORMAT_VERSION } from '../../src/core/contracts/project-file';
 import { listView } from '../../src/renderer/features/sharing/sharing-messages';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { onFakeDisk } from '../helpers/remplacer-fichier';
 
 /** Cas de Windows : pas de drapeau « ne pas suivre de lien » à l'ouverture des en-têtes. */
 const WINDOWS = { noFollow: 0 } as const;
@@ -407,7 +408,7 @@ describe('dossier réservé hors de sa place (jonction suivie par Node, revue de
   });
   it('macOS : chemin réel rendu par le disque en forme décomposée (NFD, volume HFS+) : prêt sous macOS, injoignable ailleurs (D-231)', async () => {
     const disk = '/Volumes/\u00c9quipe-Donn\u00e9es';
-    const placeOf = async (p: string) => (p === reserved ? (disk + (await fsp.realpath(p))).normalize('NFD') : disk + (await fsp.realpath(p)));
+    const placeOf = async (p: string) => (p === reserved ? onFakeDisk(disk, await fsp.realpath(p)).normalize('NFD') : onFakeDisk(disk, await fsp.realpath(p)));
     expect((await inspectReserved(app.requireSession().db, { ...io(), placeOf, platform: 'darwin' })).kind).toBe('ready');
     expect((await inspectReserved(app.requireSession().db, { ...io(), placeOf, platform: 'linux' })).kind).toBe('unreachable');
     expect((await inspectReserved(app.requireSession().db, { ...io(), placeOf, platform: 'win32' })).kind).toBe('unreachable');

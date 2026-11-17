@@ -37,6 +37,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { onFakeDisk } from '../helpers/remplacer-fichier';
 
 /**
  * Enrobages de `node:fs` : `plant` agit au premier relevé (`existsSync` ou `lstatSync`) d'un chemin qu'il admet, avant la
@@ -492,7 +493,7 @@ describe.each(PLATFORMS)('(3) (4) (5) dossiers du document remplacés par un lie
     // Nom de volume accentué : la forme composée (NFC) est celle des chemins de l'application, la forme décomposée celle
     // que HFS+ rend pour le dossier du document.
     const disk = '/Volumes/\u00c9quipe-Donn\u00e9es';
-    COPY_PLACE.realpath = (path) => (path === docDir ? (disk + path).normalize('NFD') : disk + path);
+    COPY_PLACE.realpath = (path) => (path === docDir ? onFakeDisk(disk, path).normalize('NFD') : onFakeDisk(disk, path));
     const relire = async (n: number) => {
       writeDocx(doc.workingPath!, p(`Modification NFD ${n}`));
       return app.call('documents.syncExternal', { documentId: doc.item.id });
