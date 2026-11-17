@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { removeTreeSync } from '../../src/backend/util/files';
-import { NODE_PLACE_READS, placeReads, placeVerdict, readPlaceSync, type PlaceReads, type PlaceStat } from '../../src/backend/util/place';
+import { NODE_PLACE_READS, placeReads, placeVerdict, readPlaceSync, samePlace, type PlaceReads, type PlaceStat } from '../../src/backend/util/place';
 
 const v = (over: Partial<Parameters<typeof placeVerdict>[0]> = {}) =>
   placeVerdict({ parentDev: 1n, dev: 1n, expected: '/r/a', actual: '/r/a', platform: 'linux', ...over });
@@ -65,6 +65,136 @@ describe('placeVerdict : la table de la fiche', () => {
     for (const f of ['src/backend/util/place.ts', 'src/backend/workspace/mount-port.ts', 'src/backend/app/mount-permits.ts']) {
       expect(readFileSync(join(__dirname, '..', '..', f), 'utf8'), f).not.toMatch(/process\.env/);
     }
+  });
+});
+
+/**
+ * Avenant D-240 (étape 3, quatrième recette Windows) : un disque attaché sans lettre et monté par `mountvol` dans un dossier a un
+ * chemin réel **lisible** : le point de montage tel qu'il a été donné (ici en forme courte `RUNNER~1`), suivi d'une barre ; son
+ * parent rend sa forme longue. Chemins du journal de la recette, rejoués par injection (jamais un disque réel sous Linux).
+ */
+describe('avenant D-240 : barre finale et chemin par lequel le dossier a été atteint', () => {
+  const COURT = 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\pos-test\\partage-B\\01a1e77f';
+  const LONG = 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\pos-test\\partage-B\\01a1e77f';
+  const w = (over: Partial<Parameters<typeof placeVerdict>[0]> = {}) => placeVerdict({ parentDev: 1n, dev: 2n, expected: LONG, actual: LONG, platform: 'win32', ...over });
+
+  it('une barre finale ne compte pas, d’aucun côté (Windows : « \\ » ou « / » ; ailleurs : « / »)', () => {
+    expect(samePlace('C:\\Espace\\Doc\\', 'C:\\Espace\\Doc', 'win32')).toBe(true);
+    expect(samePlace('C:\\Espace\\Doc', 'C:\\Espace\\Doc\\', 'win32')).toBe(true);
+    expect(samePlace('C:\\Espace\\Doc/', 'c:\\espace\\doc', 'win32')).toBe(true);
+    expect(samePlace('/r/a/', '/r/a', 'linux')).toBe(true);
+    expect(samePlace('/r/a', '/r/a/', 'linux')).toBe(true);
+    expect(samePlace('/V/Doc/', '/v/doc', 'darwin')).toBe(true);
+    expect(w({ actual: `${LONG}\\` })).toBe('here');
+    expect(v({ actual: '/r/a/' })).toBe('here');
+    // Sans la barre, un autre dossier reste un autre dossier ; hors Windows, « \ » est un caractère de nom, jamais une barre.
+    expect(samePlace('C:\\Espace\\Autre\\', 'C:\\Espace\\Doc', 'win32')).toBe(false);
+    expect(samePlace('/r/a\\', '/r/a', 'linux')).toBe(false);
+    expect(samePlace('/r/a/', '/r/A', 'linux')).toBe(false);
+  });
+
+  it('la racine d’un volume garde sa barre : « C:\\ » n’est pas « C: », « / » n’est pas le chemin vide', () => {
+    expect(samePlace('C:\\', 'C:', 'win32')).toBe(false);
+    expect(samePlace('C:', 'C:\\', 'win32')).toBe(false);
+    expect(samePlace('/', '', 'linux')).toBe(false);
+    expect(samePlace('', '/', 'linux')).toBe(false);
+    expect(samePlace('\\\\?\\Volume{01a1e77f-607d}\\', '\\\\?\\Volume{01a1e77f-607d}', 'win32')).toBe(false);
+    expect(samePlace('C:\\', 'D:\\Espace', 'win32', 'C:')).toBe(false); // ni par le chemin relevé
+    // La racine reste égale à elle-même, à la casse près sous Windows.
+    expect(samePlace('C:\\', 'c:\\', 'win32')).toBe(true);
+    expect(samePlace('/', '/', 'linux')).toBe(true);
+  });
+
+  it('le point de montage de la recette : chemin réel = chemin relevé (forme courte, barre finale), parent en forme longue : here', () => {
+    // Fait observé : sans le chemin relevé, la comparaison conclut « ailleurs » (c'était le refus de la quatrième recette).
+    expect(samePlace(`${COURT}\\`, LONG, 'win32')).toBe(false);
+    expect(samePlace(`${COURT}\\`, LONG, 'win32', COURT)).toBe(true);
+    expect(w({ actual: `${COURT}\\`, reached: COURT })).toBe('here');
+    expect(w({ actual: COURT, reached: COURT })).toBe('here');
+    expect(w({ actual: `${COURT}\\`, reached: `${COURT}\\` })).toBe('here');
+    // À la casse près sous Windows.
+    expect(w({ actual: `${COURT}\\`, reached: COURT.toLowerCase() })).toBe('here');
+    // Même volume ou non : le chemin lisible décide seul.
+    expect(w({ actual: `${COURT}\\`, reached: COURT, parentDev: 1n, dev: 1n })).toBe('here');
+    // Sans chemin relevé (`null` ou absent) : comme avant, seule l'attente compte.
+    expect(w({ actual: `${COURT}\\` })).toBe('elsewhere');
+    expect(w({ actual: `${COURT}\\`, reached: null })).toBe('elsewhere');
+  });
+
+  it('hors Windows, le chemin relevé se compare tel quel : une autre casse est un autre dossier (macOS : casse et forme près)', () => {
+    const l = (over: Partial<Parameters<typeof placeVerdict>[0]>) => v({ expected: '/reel/documents/a', ...over });
+    expect(l({ actual: '/espace/documents/a/', reached: '/espace/documents/a' })).toBe('here');
+    expect(l({ actual: '/espace/documents/a', reached: '/espace/documents/a' })).toBe('here');
+    expect(l({ actual: '/espace/documents/a', reached: '/espace/documents/A' })).toBe('elsewhere');
+    expect(l({ actual: '/espace/documents/a', reached: '/espace/documents/A', platform: 'darwin' })).toBe('here');
+    expect(l({ actual: '/espace/documents/a' })).toBe('elsewhere');
+  });
+
+  it('rien d’autre ne change : jonction vers un autre dossier, disque avec lettre, forme tierce : elsewhere ; illisible + autre volume : unletteredMount', () => {
+    // Jonction vers un autre dossier : le chemin réel est celui de la cible, jamais celui par lequel on l'atteint.
+    expect(w({ actual: 'C:\\Users\\runneradmin\\Autre\\cible', reached: COURT })).toBe('elsewhere');
+    expect(w({ actual: 'C:\\Users\\runneradmin\\Autre\\cible\\', reached: COURT, parentDev: 1n, dev: 1n })).toBe('elsewhere');
+    // Disque avec lettre encore monté dans le dossier : le chemin réel est la racine du volume (`X:\`).
+    expect(w({ actual: 'X:\\', reached: COURT })).toBe('elsewhere');
+    expect(w({ actual: 'X:\\', reached: LONG })).toBe('elsewhere');
+    // Jonction vers le chemin d'un volume, lisible : ailleurs aussi.
+    expect(w({ actual: '\\\\?\\Volume{01a1e77f-607d}\\', reached: COURT })).toBe('elsewhere');
+    // Limite écrite de l'avenant : un point de montage rendu sous une forme qui n'est ni le chemin relevé ni l'attente reste refusé.
+    expect(w({ actual: `${COURT}\\`, reached: LONG.replace('runneradmin', 'RUNNER~2') })).toBe('elsewhere');
+    // Les deux signes réunis : inchangé, avec ou sans chemin relevé.
+    expect(w({ actual: null, reached: COURT })).toBe('unletteredMount');
+    expect(w({ actual: null, expected: null, reached: COURT })).toBe('unletteredMount');
+    expect(w({ actual: null, reached: COURT, parentDev: 1n, dev: 1n })).toBe('here');
+  });
+
+  describe('readPlaceSync passe le chemin relevé de chaque niveau', () => {
+    const root = join(sep, 'espace', 'documents');
+    const R = join(sep, 'reel', 'documents'); // le chemin réel de la racine, écrit autrement que le chemin relevé
+    const a = join(root, 'a');
+    const b = join(a, 'b');
+    const stat = (dev: bigint): PlaceStat => ({ dev, ino: 1n, isDirectory: () => true, isSymbolicLink: () => false });
+    const devs: Record<string, bigint> = { [root]: 1n, [a]: 2n, [b]: 2n };
+    const withReal = (table: Record<string, string | null>, platform: NodeJS.Platform): PlaceReads => ({
+      stat: (p) => stat(devs[p]!),
+      lstat: (p) => stat(devs[p]!),
+      realpath: (p) => {
+        const real = table[p];
+        if (real === null || real === undefined) throw new Error('EINVAL');
+        return real;
+      },
+      platform,
+    });
+    const verdicts = (reads: PlaceReads) => readPlaceSync(root, ['a', 'b'], reads).map((l) => [l.rel, l.verdict]);
+
+    for (const platform of ['win32', 'linux'] as const) {
+      it(`${platform} : un point de montage au premier niveau (chemin réel = chemin relevé, barre finale) est à sa place, et le relevé continue sous lui`, () => {
+        expect(verdicts(withReal({ [root]: R, [a]: `${a}${sep}`, [b]: b }, platform))).toEqual([
+          ['a', 'here'],
+          ['a/b', 'here'],
+        ]);
+        // Sous le point de montage, un dossier qui mène ailleurs reste refusé.
+        expect(verdicts(withReal({ [root]: R, [a]: `${a}${sep}`, [b]: join(sep, 'autre', 'b') }, platform))).toEqual([
+          ['a', 'here'],
+          ['a/b', 'elsewhere'],
+        ]);
+      });
+      it(`${platform} : témoins inchangés (dossier ordinaire sous la forme du parent ; jonction ailleurs ; illisible + autre volume)`, () => {
+        expect(verdicts(withReal({ [root]: R, [a]: join(R, 'a'), [b]: join(R, 'a', 'b') }, platform))).toEqual([
+          ['a', 'here'],
+          ['a/b', 'here'],
+        ]);
+        expect(verdicts(withReal({ [root]: R, [a]: join(sep, 'autre', 'a') }, platform))).toEqual([['a', 'elsewhere']]);
+        expect(verdicts(withReal({ [root]: R, [a]: null, [b]: join(R, 'a', 'b') }, platform))).toEqual([
+          ['a', 'unletteredMount'],
+          ['a/b', 'here'],
+        ]);
+      });
+    }
+    it('win32 : le chemin relevé est comparé à la casse près ; linux : tel quel', () => {
+      const table = { [root]: R, [a]: `${a.toUpperCase()}${sep}` };
+      expect(verdicts(withReal(table, 'win32'))[0]).toEqual(['a', 'here']);
+      expect(verdicts(withReal(table, 'linux'))).toEqual([['a', 'elsewhere']]);
+    });
   });
 });
 

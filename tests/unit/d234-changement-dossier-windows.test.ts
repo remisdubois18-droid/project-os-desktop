@@ -12,15 +12,20 @@
  * - lien symbolique de fichier à la place d'une version : refusé ; sauté avec sa raison si ce poste refuse de le créer (`EPERM`) ;
  * - lien physique NTFS (second nom hors des racines) : « otherName », rien copié ;
  * - jonction posée à la place d'un dossier déjà relevé, entre la liste et la lecture (`FOLDER_CHANGE.beforeSource`) : refusée ;
- * - disque virtuel monté sans lettre dans le dossier d'un document du nouveau dossier (`tests/helpers/d233-disque-virtuel.ts`,
- *   aide de la session 1c de D233, jamais recopiée) : refusé seul et sans note avant le changement ; noté et autorisable après
- *   « Changer quand même » ; reconnu au retour, fichiers manquants copiés dans le disque. Sauté avec sa raison si le poste ne le
- *   permet pas. Cet essai modifie la machine de la recette (disque virtuel, point de montage) ;
+ * - disque virtuel attaché sans lettre (`tests/helpers/d233-disque-virtuel.ts`, aide de la session 1c de D233, jamais recopiée ;
+ *   avenant D-240 de D233, d'après la quatrième recette : un point de montage a un chemin réel lisible) :
+ *   - monté par `mountvol` dans le dossier d'un document du nouveau dossier : **à sa place**, le changement réussit sans refus, les
+ *     fichiers du document sont copiés dans le disque ;
+ *   - sans point de montage, atteint par une **jonction** vers son volume à la place de ce dossier : refusé seul et sans note avant
+ *     le changement ; noté et autorisable après « Changer quand même » ; reconnu au retour, fichiers manquants copiés dans le
+ *     disque ; si Windows rend un chemin réel lisible pour cette jonction, l'essai échoue avec le fait observé (jamais sauté).
+ *   Sautés avec leur raison (écrite au journal) si le poste ne le permet pas. Ces essais modifient la machine de la recette
+ *   (disque virtuel, point de montage, jonction) ;
  * - mesure de durée (choix 17 de la fiche) : nombre de fichiers et durée écrits au journal, sans seuil.
  * Aucune variable d'environnement n'est lue côté produit : `FOLDER_CHANGE` est un réglage d'essai exporté.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -29,7 +34,7 @@ import type { Binding, DocumentsFolderRefusal } from '../../src/core/contracts/a
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { avecDisqueVirtuel } from '../helpers/d233-disque-virtuel';
+import { avecDisqueVirtuel, avecDisqueVirtuelParJonction } from '../helpers/d233-disque-virtuel';
 
 const ON_WINDOWS = process.platform === 'win32';
 const SECRET = 'CONTENU-TEMOIN-HORS-DES-RACINES';
@@ -197,11 +202,32 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : changement du dossier des document
     expect(await currentFolder()).toBe(A);
   });
 
-  it('disque virtuel sans lettre monté dans le dossier d’un document du nouveau dossier : refusé seul et sans note ; « Changer quand même » : noté, autorisé ; ancien puis nouveau : fichiers copiés dans le disque', async (ctx) => {
+  it('disque virtuel sans lettre monté par mountvol dans le dossier d’un document du nouveau dossier (chemin réel lisible) : à sa place, aucun refus, fichiers copiés dans le disque', async (ctx) => {
+    const mount = join(B, d1.id);
+    mkdirSync(mount);
+    await avecDisqueVirtuel(ctx, mount, async (disque) => {
+      // Avenant D-240 : le point de montage est à sa place ; le changement réussit sans « Changer quand même », rien n'est à autoriser.
+      const f = await failureOf(setFolder(B));
+      expect(f, `fait observé : ${disque.releve}`).toBeNull();
+      expect(await currentFolder()).toBe(B);
+      expect((await app.call('workspace.mounts')).refused).toEqual([]);
+      // Les fichiers du document sont copiés dans le disque (volume du disque, pas celui du nouveau dossier), les autres à côté.
+      expect(readFileSync(inRoot(B, d1.version)).equals(readFileSync(inRoot(A, d1.version)))).toBe(true);
+      expect(statSync(inRoot(B, d1.version), { bigint: true }).dev).toBe(statSync(mount, { bigint: true }).dev);
+      expect(statSync(inRoot(B, d1.version), { bigint: true }).dev).not.toBe(statSync(B, { bigint: true }).dev);
+      expect(existsSync(inRoot(B, d2.version))).toBe(true);
+      // Retour dans l'ancien dossier avant le démontage : plus rien n'est lu sur le disque.
+      expect((await setFolder(A)).folder).toBe(A);
+    });
+  }, 180_000);
+
+  it('disque virtuel sans lettre ni point de montage, atteint par une jonction vers son volume, à la place du dossier d’un document du nouveau dossier : refusé seul et sans note ; « Changer quand même » : noté, autorisé ; ancien puis nouveau : fichiers copiés dans le disque', async (ctx) => {
     const mount = join(B, d1.id);
     const path = `files/documents/${d1.id}`;
-    mkdirSync(mount);
-    await avecDisqueVirtuel(ctx, mount, async () => {
+    // Variante sans point de montage de l'aide commune (avenant D-240) : la jonction crée le dossier ; retirée par `rmdir`, toujours.
+    await avecDisqueVirtuelParJonction(ctx, mount, async (disque) => {
+      // L'hypothèse de libuv, à éprouver ici : si Windows rend un chemin réel lisible, l'essai échoue avec le fait observé (jamais sauté).
+      expect(disque.cheminReel, `fait observé, contraire à l’hypothèse « chemin réel illisible » : ${disque.releve}`).toBeNull();
       // a. Avant le changement : refusé seul, rien écrit dans le disque, le reste copié ; la rubrique ne le propose pas.
       const f = await failureOf(setFolder(B));
       expect(f?.code).toBe('CONFLICT');
@@ -220,7 +246,7 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : changement du dossier des document
       expect(r.folder).toBe(B);
       expect(r.missing).toBe(0);
       expect(readFileSync(inRoot(B, d1.version)).equals(readFileSync(inRoot(A, d1.version)))).toBe(true);
-      // Retour dans l'ancien dossier avant le démontage : plus rien n'est lu sur le disque.
+      // Retour dans l'ancien dossier avant le retrait de la jonction : plus rien n'est lu sur le disque.
       expect((await setFolder(A)).folder).toBe(A);
     });
   }, 180_000);

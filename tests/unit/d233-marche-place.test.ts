@@ -367,6 +367,58 @@ describe('walkPlaceSync sous une racine au chemin réel illisible (correctif c2,
   });
 });
 
+describe('walkPlaceSync, point de montage au chemin réel lisible (avenant D-240, quatrième recette Windows)', () => {
+  /**
+   * Relevés du dossier temporaire, joués comme à la recette : le chemin réel de la racine est écrit sous une autre forme que le chemin
+   * par lequel on l'atteint ; `mount` et son contenu rendent le chemin relevé lui-même (le point de montage avec une barre finale),
+   * sur un autre volume ; les autres dossiers suivent la forme de la racine ; `elsewhere` : dossiers qui mènent ailleurs.
+   */
+  const AUTRE_FORME = '-forme-longue';
+  const mounted = (mount: string, elsewhere: string[] = [], consulted: string[] = []): { reads: PlaceReads; admits: (level: PlaceLevel) => boolean } => ({
+    reads: placeReads({
+      stat: (p) => statSync(p, { bigint: true }),
+      lstat: (p) => {
+        const st = realLstat(p);
+        return under(mount)(p) ? statWith(st, { dev: st.dev + 1000n }) : st;
+      },
+      realpath: (p) => {
+        if (elsewhere.includes(p)) return join(`${root}${AUTRE_FORME}`, 'ailleurs');
+        if (p === mount) return `${p}${sep}`;
+        if (under(mount)(p)) return p;
+        return `${root}${AUTRE_FORME}${p.slice(root.length)}`;
+      },
+    }),
+    admits: (level) => {
+      consulted.push(level.rel);
+      return false;
+    },
+  });
+
+  it('le point de montage est à sa place : aucun verdict, l’admission n’est jamais consultée, et la création continue sous lui', () => {
+    mkdirSync(at('a', 'disque'), { recursive: true });
+    const consulted: string[] = [];
+    const { reads, admits } = mounted(at('a', 'disque'), [], consulted);
+    expect(walkPlaceSync(root, ['a', 'disque'], { reads, admits })).toBeNull();
+    expect(walkPlaceSync(root, ['a', 'disque', 'b', 'c'], { reads, admits, create: true })).toBeNull();
+    expect(statSync(at('a', 'disque', 'b', 'c')).isDirectory()).toBe(true);
+    expect(consulted).toEqual([]);
+  });
+
+  it('sous le point de montage, un dossier qui mène ailleurs reste refusé (`elsewhere`), rien n’est créé dessous', () => {
+    mkdirSync(at('a', 'disque', 'b'), { recursive: true });
+    const { reads, admits } = mounted(at('a', 'disque'), [at('a', 'disque', 'b')]);
+    expect(walkPlaceSync(root, ['a', 'disque', 'b', 'c'], { reads, admits, create: true })).toMatchObject({ cause: 'elsewhere', level: { rel: 'a/disque/b' } });
+    expect(existsSync(at('a', 'disque', 'b', 'c'))).toBe(false);
+  });
+
+  it('témoin : le même dossier dont le chemin réel mène ailleurs (jonction, disque avec lettre) reste refusé `elsewhere`', () => {
+    mkdirSync(at('a', 'disque'), { recursive: true });
+    const { reads, admits } = mounted(at('a', 'autre'), [at('a', 'disque')]);
+    expect(walkPlaceSync(root, ['a', 'disque', 'b'], { reads, admits, create: true })).toMatchObject({ cause: 'elsewhere', level: { rel: 'a/disque' } });
+    expect(existsSync(at('a', 'disque', 'b'))).toBe(false);
+  });
+});
+
 describe('walkPlaceSync, admission d’un disque monté sans lettre : consultée pour ce seul verdict', () => {
   const consulted = (answer: boolean, levels: PlaceLevel[]) => (level: PlaceLevel) => {
     levels.push(level);

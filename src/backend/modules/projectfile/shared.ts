@@ -144,7 +144,7 @@ async function reservedVerdict(folder: string, path: string, st: BigIntStats, io
   } catch {
     parentDev = null;
   }
-  return placeVerdict({ parentDev, dev: st.dev, expected, actual, platform: io.platform ?? process.platform });
+  return placeVerdict({ parentDev, dev: st.dev, expected, actual, platform: io.platform ?? process.platform, reached: path });
 }
 
 /** Texte de l'état « injoignable » pour un dossier réservé qui est un disque monté sans lettre (partage de projets, pour tous les comptes). */
