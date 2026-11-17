@@ -30,6 +30,7 @@ import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { onFakeDisk } from '../helpers/remplacer-fichier';
 
 const REAL_FLAG = NO_FOLLOW_OPEN.flag;
 const PLATFORMS = [['drapeau de la plate-forme', REAL_FLAG], ['Windows simulé (sans O_NOFOLLOW)', 0]] as const;
@@ -288,7 +289,7 @@ describe('(I1) imports : dossier d’un lot qui n’est pas à sa place (jonctio
     const e = await failingImport((dir) => {
       batchDir = dir;
       IMPORT_PLACE.platform = 'darwin';
-      IMPORT_PLACE.realpath = (p) => (p === dir ? (disk + p).normalize('NFD') : disk + p);
+      IMPORT_PLACE.realpath = (p) => (p === dir ? onFakeDisk(disk, p).normalize('NFD') : onFakeDisk(disk, p));
     });
     expect(e).toMatchObject({ code: 'CONFLICT', message: 'Échec simulé du lot.' });
     expect(existsSync(batchDir)).toBe(false);
