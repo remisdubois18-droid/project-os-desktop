@@ -137,6 +137,25 @@ function stateTime(value: string | null, now: Date): number | null {
 }
 
 /**
+ * Dernière sauvegarde chiffrée faite à la main de l'espace ouvert (§ 4.A 8, décision D-251) : ligne `backup.created` du
+ * journal avec `data.encrypted = true` et l'identifiant de cet espace (lecture SQL simple, index `events_entity`, sans
+ * `audit.ts`). Ne comptent pas : l'instantané interne en clair, les lignes de l'espace d'origine d'une copie restaurée
+ * (autre identifiant), une date illisible ou au-delà de l'heure du poste (marge `FUTURE_SLACK_MS`).
+ */
+function lastManualEncryptedBackup(s: WorkspaceSession, now: Date): { at: string; t: number } | null {
+  const rows = s.db.all<{ at: string }>(
+    "SELECT at FROM events WHERE entity_id = ? AND entity_kind = 'workspace' AND action = 'backup.created' AND json_extract(data, '$.encrypted') = 1",
+    s.info.id,
+  );
+  let best: { at: string; t: number } | null = null;
+  for (const row of rows) {
+    const t = stateTime(row.at, now);
+    if (t !== null && (best === null || t > best.t)) best = { at: new Date(t).toISOString(), t };
+  }
+  return best;
+}
+
+/**
  * Une sauvegarde est-elle due maintenant ? Voir l'en-tête : dernière échéance passée, postérieure au réglage (ou laissée
  * non couverte par un échec), sans réussite ni tentative depuis — ou dernière tentative en échec depuis au moins le délai
  * de la série. Une tentative sans erreur ni réussite (annulée par la personne) attend l'échéance suivante.
@@ -864,13 +883,21 @@ export class ScheduleRunner {
     }
   }
 
+  /**
+   * Rappel « Sauvegarde ancienne » (§ 4.A 8) : seulement si une programmation est réglée ; dernière réussite = la plus
+   * récente de la sauvegarde programmée et d'une sauvegarde chiffrée faite à la main (décision du propriétaire D-251,
+   * option (b)) ; sans aucune, l'âge se compte depuis le réglage.
+   */
   freshness(): BackupFreshness {
     const session = this.ctx.requireSession();
     const entry = this.store().get(session.info.id, session.info.createdAt).entry;
     if (!entry) return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false };
-    const reference = Date.parse(entry.lastSuccessAt ?? entry.configuredAt);
-    const days = Math.max(0, Math.floor((this.now().getTime() - reference) / 86_400_000));
-    return { configured: true, lastSuccessAt: entry.lastSuccessAt, daysSince: days, thresholdDays: FRESHNESS_DAYS, stale: this.now().getTime() - reference > FRESHNESS_DAYS * 86_400_000 };
+    const now = this.now();
+    const manual = lastManualEncryptedBackup(session, now);
+    const lastSuccessAt = manual !== null && (entry.lastSuccessAt === null || manual.t > Date.parse(entry.lastSuccessAt)) ? manual.at : entry.lastSuccessAt;
+    const reference = Date.parse(lastSuccessAt ?? entry.configuredAt);
+    const days = Math.max(0, Math.floor((now.getTime() - reference) / 86_400_000));
+    return { configured: true, lastSuccessAt, daysSince: days, thresholdDays: FRESHNESS_DAYS, stale: now.getTime() - reference > FRESHNESS_DAYS * 86_400_000 };
   }
 
   /* ---------------------------------------------------------------- réglage */
