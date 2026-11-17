@@ -321,6 +321,27 @@ describe('fraîcheur (SAV-4, § 4.A 8 et § 4.D)', () => {
     expect(await c.app.call('backup.freshness')).toMatchObject({ configured: true, lastSuccessAt: null, daysSince: 8, stale: true });
   });
 
+  it('sauvegarde programmée datée au-delà de l’heure du poste : ignorée comme celle faite à la main', async () => {
+    const c = await setup();
+    await set(c);
+    c.clock.t += 30 * DAY;
+    await c.app.call('backup.scheduleRunNow');
+    c.clock.t -= 22 * DAY;
+    expect(await c.app.call('backup.freshness')).toMatchObject({ configured: true, lastSuccessAt: null, daysSince: 8, stale: true });
+    // Elle ne masque pas non plus une sauvegarde faite à la main ensuite.
+    await c.app.call('backup.create', { destination: join(env.root, 'main.posbackup'), password: PW });
+    expect(await c.app.call('backup.freshness')).toMatchObject({ lastSuccessAt: new Date(c.clock.t).toISOString(), daysSince: 0, stale: false });
+  });
+
+  it('export chiffré : ce n’est pas une sauvegarde, il ne compte pas pour le rappel', async () => {
+    const c = await setup();
+    await set(c);
+    c.clock.t += 8 * DAY;
+    await c.app.call('backup.exportData', { destination: join(env.root, 'export.posexport'), password: PW } as never);
+    expect((await events(c)).some((e) => e.action === 'data.exported')).toBe(true);
+    expect(await c.app.call('backup.freshness')).toMatchObject({ lastSuccessAt: null, daysSince: 8, stale: true });
+  });
+
   it('copie restaurée : rien hérité de l’espace d’origine, l’âge se compte depuis la restauration', async () => {
     const c = await setup();
     await set(c);

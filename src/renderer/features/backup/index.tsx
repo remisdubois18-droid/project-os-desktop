@@ -29,7 +29,7 @@ function FreshnessBanner() {
       {f.lastSuccessAt
         ? `La dernière sauvegarde réussie date de plus de ${f.thresholdDays} jours (${f.daysSince} jours).`
         : `Aucune sauvegarde n’a réussi depuis le réglage de la programmation, il y a ${f.daysSince} jours.`}{' '}
-      Branchez le support, ouvrez « Sauvegarde et restauration » pour voir la cause ou lancer « Sauvegarder maintenant ».
+      Ouvrez « Sauvegarde et restauration » pour lancer « Sauvegarder maintenant » (support branché) ou voir la cause d’un échec.
     </div>
   );
 }

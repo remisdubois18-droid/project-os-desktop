@@ -18,7 +18,8 @@
  * avec son issue — réussite : `lastSuccessAt` et `lastAttemptAt` à l'heure de fin, `lastError` à `null`, série remise à
  * zéro ; échec : `lastError`, `lastAttemptAt` à l'heure de fin, série + 1 ; annulation **demandée par la personne** :
  * `lastAttemptAt` à l'heure de fin, `lastError` à `null`. Un arrêt brutal, une fermeture de l'application ou un abandon non
- * demandé n'écrit rien : la sauvegarde reste due. Une sauvegarde manuelle ne compte pas (sa destination diffère).
+ * demandé n'écrit rien : la sauvegarde reste due. Une sauvegarde manuelle ne compte pas pour l'échéance (sa destination
+ * diffère) ; elle compte pour le rappel « Sauvegarde ancienne » (`freshness`, décision D-251).
  *
  * Dates de l'état dans le futur (horloge du poste avancée puis corrigée) : au-delà de `now` + `FUTURE_SLACK_MS`, elles sont
  * ignorées (jamais une programmation coupée en silence) ; une date illisible aussi. Un rythme invalide lève.
@@ -886,16 +887,20 @@ export class ScheduleRunner {
   /**
    * Rappel « Sauvegarde ancienne » (§ 4.A 8) : seulement si une programmation est réglée ; dernière réussite = la plus
    * récente de la sauvegarde programmée et d'une sauvegarde chiffrée faite à la main (décision du propriétaire D-251,
-   * option (b)) ; sans aucune, l'âge se compte depuis le réglage.
+   * option (b)) ; sans aucune, l'âge se compte depuis le réglage. Une date au-delà de l'heure du poste est ignorée pour les
+   * deux sources (`stateTime`, comme `isDue`) ; un réglage daté dans le futur compte comme fait maintenant.
    */
   freshness(): BackupFreshness {
     const session = this.ctx.requireSession();
     const entry = this.store().get(session.info.id, session.info.createdAt).entry;
     if (!entry) return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false };
     const now = this.now();
+    const scheduledAt = stateTime(entry.lastSuccessAt, now);
+    const scheduled = scheduledAt === null ? null : { at: new Date(scheduledAt).toISOString(), t: scheduledAt };
     const manual = lastManualEncryptedBackup(session, now);
-    const lastSuccessAt = manual !== null && (entry.lastSuccessAt === null || manual.t > Date.parse(entry.lastSuccessAt)) ? manual.at : entry.lastSuccessAt;
-    const reference = Date.parse(lastSuccessAt ?? entry.configuredAt);
+    const last = manual !== null && (scheduled === null || manual.t > scheduled.t) ? manual : scheduled;
+    const lastSuccessAt = last?.at ?? null;
+    const reference = last?.t ?? Math.min(Date.parse(entry.configuredAt), now.getTime());
     const days = Math.max(0, Math.floor((now.getTime() - reference) / 86_400_000));
     return { configured: true, lastSuccessAt, daysSince: days, thresholdDays: FRESHNESS_DAYS, stale: now.getTime() - reference > FRESHNESS_DAYS * 86_400_000 };
   }
