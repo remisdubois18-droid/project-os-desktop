@@ -85,22 +85,23 @@ function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: 
       const dir = await call('shell.chooseDirectory', { title: 'Dossier des sauvegardes programmées (clé USB, disque externe…)', defaultPath: destination || '' });
       if (dir) setDestination(dir);
     });
+  // Gestes épinglés au compte dont le droit a été lu (D-116) : après un changement de compte, refusés sans trace.
   const save = () =>
     act('Enregistrement de la programmation…', async () => {
-      await call('backup.scheduleSet', { destination: destination.trim(), rhythm, keep: keepAll ? null : keepN, ...(pw ? { password: pw } : {}) });
+      await callFor(account, 'backup.scheduleSet', { destination: destination.trim(), rhythm, keep: keepAll ? null : keepN, ...(pw ? { password: pw } : {}) });
       setPw('');
       setPw2('');
       toast.success('Sauvegarde programmée enregistrée');
     });
   const runNow = () =>
     act('Sauvegarde programmée en cours…', async () => {
-      const v = await call('backup.scheduleRunNow');
+      const v = await callFor(account, 'backup.scheduleRunNow');
       if (v.lastError) toast.error('La sauvegarde a échoué : voir le détail dans la carte');
       else toast.success('Sauvegarde programmée créée et vérifiée');
     });
   const clear = () =>
     act('Retrait de la programmation…', async () => {
-      await call('backup.scheduleClear');
+      await callFor(account, 'backup.scheduleClear');
       setConfirmClear(false);
       toast.success('Programmation retirée ; les sauvegardes déjà écrites sont conservées');
     });
