@@ -187,6 +187,8 @@ seul à la faire évoluer, est inscrit au registre des responsabilités
 
 ## Points bloquants et actions attendues de vous
 
+**État au 2026-11-17 (D-247)** : aucune question technique n’attend ORCH. Les décisions qui attendent le propriétaire sont tenues dans `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md` : (a) à trancher avant la diffusion, (b) peut attendre, (c) en pause par sa décision du 2026-11-12, (d) ce que lui seul peut faire (recette humaine sous Windows 11, applications et comptes réels, deux PC réels, audio réel, signature et licences). Recettes Windows hébergées jouées du 2026-11-14 au 2026-11-17 (runs 12 à 18, D-225 à D-246, chacune avec son accord) : parcours e2e verts sur les sources et sur l’application installée à la troisième (`6b90a053`) ; règle de place et disque sans lettre éprouvés aux suivantes. Le paragraphe qui suit est l’état du 2026-09-30, gardé pour l’historique.
+
 Décisions du 2026-09-27 au soir consignées (R-01 à R-19, CTRL-5 : `docs/coordination/REGISTRE_DECISIONS.md`) ; version
 diffusée redéfinie (application finie avec droits d'équipe, `DELIVERY_PLAN.md`). Réponses du 2026-09-28 consignées
 (R-20, R-21, R-23 partielle, R-26 à R-30 ; `reponses/REP-20260928-0615-*`) : **définition de la version diffusable
