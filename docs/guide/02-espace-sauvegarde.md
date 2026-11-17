@@ -102,7 +102,9 @@ la programmation, avec un message : coffre du poste verrouillé, réglage fait p
 poste, espace déplacé, droit de sauvegarder retiré, réglage écrit par une version plus récente.
 
 **Annuler.** Pendant une sauvegarde, la barre de progression a un bouton **Annuler** ; aucun fichier partiel n’est
-conservé. Une sauvegarde annulée par vous n’est pas retentée avant l’échéance suivante. Une fermeture brutale de
+conservé. Une sauvegarde annulée par vous n’est pas retentée avant l’échéance suivante. En équipe, une sauvegarde
+programmée ne peut être annulée que par un compte qui a le droit de sauvegarder l’espace : pour les autres, un message
+le dit et la sauvegarde continue. Une fermeture brutale de
 l’application n’écrit rien : la sauvegarde reste due à la réouverture.
 
 **Retirer la programmation…** (avec confirmation) arrête les sauvegardes d’elles-mêmes et retire le mot de passe du
@@ -118,7 +120,8 @@ ci-dessous ; une sauvegarde manuelle n’y compte pas.
 **Rappel « Sauvegarde ancienne ».** Quand une programmation est réglée et que la dernière réussite date de plus de
 7 jours (ou qu’aucune n’a réussi 7 jours après le réglage), un cadre jaune **Sauvegarde ancienne.** apparaît.
 Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. En équipe, seuls les
-comptes qui gèrent les droits le voient. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**.
+comptes dont le rôle permet d’administrer la sauvegarde le voient (comme le réglage de la programmation). Il invite à
+brancher le support puis à ouvrir **Sauvegarde et restauration**.
 
 ## Restaurer
 

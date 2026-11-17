@@ -1,7 +1,7 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
 import { useEffect, useState } from 'react';
 import type { BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -32,9 +32,10 @@ const FAILURE_TITLES = {
 
 const describeRhythm = (r: ScheduleRhythmView) => (r.kind === 'daily' ? `chaque jour à ${r.time}` : `chaque ${DAY_NAMES[r.day - 1]} à ${r.time}`);
 
-function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (label: string | null) => void }) {
+function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: (label: string | null) => void; account: AccountPin }) {
   const toast = useToast();
-  const view = useQuery(() => call('backup.scheduleGet'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
+  // Lecture épinglée au compte dont le droit a été lu (D-116) : après un changement de compte, refusée sans trace.
+  const view = useQuery(() => callFor(account, 'backup.scheduleGet'), [account], (n) => n.some((x) => x.entityKind === 'workspace'));
   const [error, setError] = useState<ApiError | null>(null);
   const [destination, setDestination] = useState('');
   const [rhythm, setRhythm] = useState<ScheduleRhythmView>(DEFAULT_RHYTHM);
@@ -280,7 +281,7 @@ function ScheduleState({ data }: { data: ScheduleView }) {
 }
 
 export function BackupPage() {
-  const schedule = useScheduleAccess();
+  const schedule = useScheduleAccess('backup.scheduleGet');
   const ws = useQuery(() => call('workspace.current'), []);
   const autos = useQuery(() => call('backup.listAutomatic'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   const toast = useToast();
@@ -468,7 +469,7 @@ export function BackupPage() {
 
       {/* Réglage réservé à l'administrateur (§ 4.D) : sans le droit, aucun appel (aucun refus au Journal), une phrase. */}
       {schedule.allowed ? (
-        <ScheduleCard busy={running} onRunning={setBusy} />
+        <ScheduleCard busy={running} onRunning={setBusy} account={schedule.account} />
       ) : schedule.known ? (
         <p className="muted small" data-testid="backup-schedule-reserved">
           La sauvegarde programmée est réservée à l’administrateur de l’espace.

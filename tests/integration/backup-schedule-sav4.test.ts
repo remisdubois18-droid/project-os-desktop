@@ -19,11 +19,17 @@ import { motsInterdits } from '../e2e/helpers/w4-3-mots';
 const gate = vi.hoisted(() => {
   const g = {
     armed: false,
+    /** Retient la prochaine vérification (`backup.inspect`, opération non programmée). */
+    inspectArmed: false,
     entered: null as Promise<void> | null,
     onEnter: (() => {}) as () => void,
     release: (() => {}) as () => void,
     arm() {
       g.armed = true;
+      g.entered = new Promise<void>((r) => (g.onEnter = r));
+    },
+    armInspect() {
+      g.inspectArmed = true;
       g.entered = new Promise<void>((r) => (g.onEnter = r));
     },
   };
@@ -46,6 +52,17 @@ vi.mock('../../src/backend/modules/backup/archive', async (importOriginal) => {
       }
       return real.createArchive(input, ctl);
     },
+    inspectArchive: async (...args: Parameters<typeof real.inspectArchive>) => {
+      if (gate.inspectArmed) {
+        gate.inspectArmed = false;
+        await new Promise<void>((resolve, reject) => {
+          gate.release = resolve;
+          args[3]?.signal?.addEventListener('abort', () => reject(cancelledError()), { once: true });
+          gate.onEnter();
+        });
+      }
+      return real.inspectArchive(...args);
+    },
   };
 });
 
@@ -57,6 +74,7 @@ const DAY = 24 * 60 * MIN;
 let env: TestEnv;
 afterEach(() => {
   gate.armed = false;
+  gate.inspectArmed = false;
   gate.release();
   stopAllLocalPoints();
   vi.unstubAllEnvs();
@@ -224,6 +242,28 @@ describe('annulation d’une sauvegarde programmée (SAV-4, § 4.A 6)', () => {
     const c = await setup();
     await set(c);
     expect(await c.app.call('backup.cancel')).toEqual({ cancelled: false });
+  });
+
+  it('en équipe, un Observateur annule sa propre vérification (opération non programmée) sans le droit de sauvegarder', async () => {
+    const c = await setup();
+    await c.app.call('access.enableTeam', { confirm: true });
+    await set(c);
+    await c.app.call('backup.scheduleRunNow');
+    const archive = join(c.dest, programmed(c.dest)[0]!);
+    const eve = await c.app.call('access.createAccount', { name: 'Ève' });
+    const role = await c.app.call('access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
+    await c.app.call('access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await c.app.call('access.selectAccount', { accountId: eve.id });
+    const seq0 = (await events(c))[0]?.seq ?? 0;
+    gate.armInspect();
+    const verification = c.app.call('backup.inspect', { path: archive, password: PW }).catch((e: unknown) => e);
+    await gate.entered;
+    expect(await c.app.call('backup.cancel')).toEqual({ cancelled: true });
+    expect(await verification).toMatchObject({ code: 'CANCELLED' });
+    expect(await c.app.call('backup.progress')).toBeNull();
+    // Aucun refus inscrit pour l'annulation de sa propre opération.
+    const denied = (await events(c)).filter((e) => e.seq > seq0 && e.action === 'access.denied');
+    expect(denied).toEqual([]);
   });
 });
 
