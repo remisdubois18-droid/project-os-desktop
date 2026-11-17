@@ -55,7 +55,7 @@ export interface DisqueVirtuel {
 type Pose = 'mountvol' | 'jonction';
 
 /** Saut d'un essai : la raison est écrite au journal de la recette avant `ctx.skip` (qui lève : rien n'est joué après). */
-function sauter(ctx: Pick<TestContext, 'skip'>, raison: string): never {
+export function sauter(ctx: Pick<TestContext, 'skip'>, raison: string): never {
   console.log(`[d233-disque-virtuel] essai sauté : ${raison}`);
   ctx.skip(raison);
   throw new Error(`essai sauté : ${raison}`); // jamais atteint : `ctx.skip` lève
@@ -70,7 +70,7 @@ function sauter(ctx: Pick<TestContext, 'skip'>, raison: string): never {
  * deux essais ont pu créer leur disque en même temps, sous le même nom de volume ; l'un a été sauté). Verrou : un dossier créé de
  * façon exclusive dans le dossier temporaire **commun** du système. `tests/setup-tmpdir.ts` donne à chaque fichier d'essai son propre
  * dossier temporaire (`pos-vitest-<n>-…`, sous celui du système) : le verrou est posé dans son parent, sinon chaque fichier aurait
- * le sien (relecture de D-238). Attente bornée à `MAX_ATTENTE_MS`, sous le délai d'un essai sous Windows (120 s) : au-delà, l'essai
+ * le sien (relecture de D-238). Attente bornée à `MAX_ATTENTE_MS`, sous le délai des essais qui l'appellent (240 s, relecture de D-240) : au-delà, l'essai
  * est sauté avec sa raison.
  */
 const tmpCommun = (): string => {
@@ -78,7 +78,7 @@ const tmpCommun = (): string => {
   return basename(t).startsWith('pos-vitest-') ? dirname(t) : t;
 };
 const VERROU = join(tmpCommun(), 'pos-d233-vhd.verrou');
-const MAX_ATTENTE_MS = 60_000;
+const MAX_ATTENTE_MS = 90_000;
 async function prendreVerrou(ctx: Pick<TestContext, 'skip'>): Promise<void> {
   const debut = Date.now();
   for (;;) {
@@ -178,7 +178,8 @@ async function avecDisqueVirtuelVerrouille(ctx: Pick<TestContext, 'skip'>, dossi
       donnerLettre: async () => {
         const free = 'RSTUVWXYZ'.split('').find((l) => sh('cmd', ['/d', '/c', `if exist ${l}:\\ (exit 1)`]).status === 0);
         if (!free) sauter(ctx, 'aucune lettre libre pour le disque virtuel');
-        script('lettre', [`select vdisk file="${vhd}"`, 'select partition 1', `assign letter=${free}`]);
+        const lettre = script('lettre', [`select vdisk file="${vhd}"`, 'select partition 1', `assign letter=${free}`]);
+        if (lettre.status !== 0) sauter(ctx, `lettre ${free}: refusée par diskpart (${(lettre.stdout ?? '').trim().slice(-160)})`);
         console.log(`[d233-disque-virtuel] après la lettre ${free}: : ${releve(dossier, pose).texte}`);
         return free;
       },
