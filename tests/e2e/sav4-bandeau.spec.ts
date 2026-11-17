@@ -1,0 +1,127 @@
+/**
+ * SAV-4 et D-3 (UC-03, REV-DE-1 ; fiche `docs/chantiers/SAV-sauvegarde-export.md`, [O-7]) — application de bureau assemblée :
+ * le bandeau « sauvegarde ancienne » est posé **en tête de tout écran de l'espace** (emplacement `moduleBanners`), au-dessus
+ * du titre de l'écran, annoncé sans prendre le focus (`role="status"`), et non plus en bas de la liste des projets.
+ * Un Observateur parcourt « Mon travail », la liste des projets et « Sauvegarde et restauration » sans qu'aucun refus d'une
+ * méthode `backup.*` soit inscrit au Journal (l'écran n'appelle pas ce que le compte n'a pas le droit de lire, § 4.D).
+ */
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
+
+const PW = 'mot-de-passe-programme-e2e';
+/** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté, le profil simulé (CH-88). */
+const reglagesDuPoste = (p: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(p.profile, 'AppData', 'Roaming', 'Project OS') : p.userData);
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+const nav = (page: Page, name: string) => menu(page).getByRole('button', { name, exact: true }).click();
+
+async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
+  return page.evaluate(
+    async ({ method, params }) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      const r = await b.invoke(method as never, params as never);
+      if (!r.ok) throw new Error(`${method} : ${r.error.message}`);
+      return r.data as unknown;
+    },
+    { method, params },
+  ) as Promise<T>;
+}
+
+async function creerEspace(page: Page, s: Sandbox, nom: string): Promise<void> {
+  await page.getByLabel('Nom de l’espace').fill(nom);
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
+}
+
+/** Le bandeau est au-dessus du titre de l'écran (h1) et du contenu, dans l'emplacement de tête. */
+async function enTete(page: Page, bandeau: Locator): Promise<void> {
+  await expect(bandeau).toBeVisible();
+  const titre = page.locator('.content h1').first();
+  await expect(titre).toBeVisible();
+  const b = (await bandeau.boundingBox())!;
+  const t = (await titre.boundingBox())!;
+  expect(b.y + b.height).toBeLessThanOrEqual(t.y);
+  await expect(page.locator('[data-module-banners]').getByTestId('backup-fresh-banner')).toHaveCount(1);
+  await expect(page.locator('[data-module-panels]').getByTestId('backup-fresh-banner')).toHaveCount(0);
+}
+
+test('bandeau « sauvegarde ancienne » en tête de chaque écran, annoncé sans prendre le focus', async () => {
+  const poste = sandbox();
+  const cle = join(poste.root, 'cle-usb');
+  mkdirSync(cle, { recursive: true });
+  const { app, page } = await launch(poste, { noKeyring: true });
+  try {
+    await creerEspace(page, poste, 'Espace bandeau');
+    await ensureTestVault(page);
+    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
+    // Réglage « fait » il y a 7 jours et 1 heure, jamais réussi : le bandeau est dû (lu à chaque appel).
+    const fichier = join(reglagesDuPoste(poste), 'backup', 'programmation.json');
+    const data = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { configuredAt: string }> };
+    for (const e of Object.values(data.workspaces)) e.configuredAt = new Date(Date.now() - 7 * 86_400_000 - 3_600_000).toISOString();
+    writeFileSync(fichier, JSON.stringify(data));
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace bandeau');
+
+    const bandeau = page.getByTestId('backup-fresh-banner');
+    for (const ecran of ['Mon travail', 'Projets', 'Sauvegarde et restauration']) {
+      await nav(page, ecran);
+      await enTete(page, bandeau);
+      await expect(bandeau).toContainText('Sauvegarde ancienne');
+      await expect(bandeau).toContainText('7 jours');
+    }
+    // Annonce polie, sans voler le focus : rôle « status », focus resté sur l'entrée du menu cliquée.
+    await expect(page.getByRole('status').filter({ hasText: 'Sauvegarde ancienne' })).toHaveCount(1);
+    expect(await bandeau.evaluate((el) => el.contains(el.ownerDocument.activeElement))).toBe(false);
+    await expect(menu(page).getByRole('button', { name: 'Sauvegarde et restauration', exact: true })).toBeFocused();
+
+    // Sauvegarde réussie : le bandeau disparaît de la tête de l'écran.
+    await page.getByTestId('backup-schedule').getByRole('button', { name: 'Sauvegarder maintenant' }).click();
+    await expect(page.getByTestId('backup-schedule-state').getByTestId('backup-schedule-last')).toContainText('(programmée).posbackup');
+    await nav(page, 'Projets');
+    await expect(bandeau).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Observateur : aucun refus `backup.*` au Journal en parcourant les écrans', async () => {
+  test.setTimeout(180_000);
+  const poste = sandbox();
+  const cle = join(poste.root, 'cle-usb');
+  mkdirSync(cle, { recursive: true });
+  const { app, page } = await launch(poste, { noKeyring: true });
+  try {
+    await creerEspace(page, poste, 'Equipe observée');
+    await ensureTestVault(page);
+    const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+    await sansCodeSurCePoste(page);
+    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
+    const eve = await api<{ id: string }>(page, 'access.createAccount', { name: 'Ève' });
+    const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
+    await api(page, 'access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
+    const seq0 = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
+
+    await api(page, 'access.selectAccount', { accountId: eve.id });
+    await expect(page.getByTestId('current-account')).toContainText('Ève');
+    for (const ecran of ['Mon travail', 'Projets', 'Sauvegarde et restauration']) {
+      await nav(page, ecran);
+      await expect(page.locator('.content h1').first()).toBeVisible();
+    }
+    await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('backup-fresh-banner')).toHaveCount(0);
+    // Laisse aux lectures de l'écran le temps de partir (un refus serait inscrit au Journal dès l'appel).
+    await page.waitForTimeout(1500);
+
+    await api(page, 'access.selectAccount', { accountId: owner.id });
+    const news = (await api<{ seq: number; action: string; data: { capability?: string } }[]>(page, 'history.list', { limit: 200 })).filter((e) => e.seq > seq0);
+    const denied = news.filter((e) => e.action === 'access.denied').map((e) => e.data.capability ?? '');
+    expect(denied.filter((c) => c.startsWith('backup.'))).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

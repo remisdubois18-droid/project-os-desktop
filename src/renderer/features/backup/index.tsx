@@ -1,13 +1,14 @@
 /**
  * Module d'interface « backup » — responsable : chantier SAV (UC-03) ; auparavant Chantier A — Résilience de l'espace.
- * Section d'espace « Sauvegarde et restauration » ; bandeau de l'accueil de l'espace quand la dernière sauvegarde
- * programmée réussie a plus de 7 jours (REV-DE-1, P8b). `RestoreBackupDialog` est exporté pour une éventuelle entrée
+ * Section d'espace « Sauvegarde et restauration » ; bandeau **en tête de tout écran de l'espace** (emplacement
+ * `moduleBanners`, D-3) quand la dernière sauvegarde programmée réussie a plus de 7 jours (REV-DE-1, P8b, SAV-4). `RestoreBackupDialog` est exporté pour une éventuelle entrée
  * « Restaurer une sauvegarde » sur l'accueil (demande au coordinateur).
  */
-import { accountOfStatus, call, callFor } from '../../api/client';
+import { callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import type { FeatureModule } from '../types';
 import { BackupPage } from './BackupPage';
+import { useScheduleAccess } from './common';
 import './backup.css';
 
 export { RestoreBackupDialog } from './RestoreBackupDialog';
@@ -17,9 +18,8 @@ export { RestoreBackupDialog } from './RestoreBackupDialog';
  * droits la voient (les autres ne peuvent pas lire l'état de la sauvegarde : pas d'appel refusé, donc pas de refus tracé).
  */
 function FreshnessBanner() {
-  const access = useQuery(() => call('access.status'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
-  const allowed = access.data ? !access.data.team || access.data.canManage : false;
-  const fresh = useQuery(() => (allowed ? callFor(accountOfStatus(access.data ?? {}), 'backup.freshness') : Promise.resolve(null)), [allowed], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const { allowed, account } = useScheduleAccess();
+  const fresh = useQuery(() => (allowed ? callFor(account, 'backup.freshness') : Promise.resolve(null)), [allowed], (n) => n.some((x) => x.entityKind === 'workspace'));
   const f = fresh.data;
   if (!allowed || !f || !f.configured || !f.stale) return null;
   return (
@@ -37,5 +37,5 @@ export const backupFeature: FeatureModule = {
   id: 'backup',
   sections: [{ key: 'backup', label: 'Sauvegarde et restauration', order: 90, render: () => <BackupPage /> }],
   projectTabs: [],
-  modulePanels: [{ key: 'backup-freshness', order: 10, placements: ['workspace'], render: () => <FreshnessBanner /> }],
+  moduleBanners: [{ key: 'backup-freshness', order: 10, render: () => <FreshnessBanner /> }],
 };
