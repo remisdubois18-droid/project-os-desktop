@@ -916,7 +916,8 @@ export class ScheduleRunner {
       }
       throw e;
     }
-    this.record(s, 'backup.schedule_set', { destination, rhythm: p.rhythm, keep: p.keep, passwordChanged: p.password !== undefined });
+    // Ni dossier ni chemin au journal (fiche SAV, § 4.A 13) : le dossier reste dans le réglage, lisible par `scheduleGet` seulement.
+    this.record(s, 'backup.schedule_set', { rhythm: p.rhythm, keep: p.keep, passwordChanged: p.password !== undefined });
     return this.view();
   }
 
@@ -1026,7 +1027,9 @@ export class ScheduleRunner {
           this.unsaved.set(key, { at: this.now().getTime(), streak: (this.unsaved.get(key)?.streak ?? 0) + 1 });
           throw e;
         }
-        if (next) this.record(s, 'backup.schedule_failed', { kind: failure.kind, message: failure.message, destination: entry.destination, streak: next.failureStreak });
+        // Une ligne par série d'échecs (la première après une réussite), sans dossier ni cause : le Journal est lisible par
+        // tout compte qui lit l'espace ; la cause reste dans l'état réservé (`scheduleGet`) (fiche SAV, § 4.A 12 et 13).
+        if (next && next.failureStreak === 1) this.record(s, 'backup.schedule_failed', { kind: failure.kind });
       };
       if (password === null) {
         return fail({ kind: 'vault', message: 'Le mot de passe de la sauvegarde programmée est introuvable dans le coffre de ce poste : refaites le réglage en le saisissant de nouveau.' });
@@ -1083,7 +1086,7 @@ export class ScheduleRunner {
           files: [...st.files, written],
         }));
         if (saved) this.unsaved.delete(unsavedKey(s, entry));
-        this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, destination: entry.destination });
+        this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size });
         if (saved && saved.keep !== null) this.rotate(s, saved, written);
       } catch (e) {
         if (isVaultLockedError(e)) return;
@@ -1097,7 +1100,7 @@ export class ScheduleRunner {
         }
         fail(classifyFailure(e));
       }
-    });
+    }, { scheduled: true });
   }
 
   /** Réservation vide laissée par un arrêt brutal (nom noté dans l'état) : retirée si c'est encore un fichier vide, jamais autre chose. */

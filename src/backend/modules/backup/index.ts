@@ -438,7 +438,21 @@ export const backupModule: BackendModule = {
         }),
       'backup.listAutomatic': () => listAutomatic(ctx.requireSession(), ctx),
       'backup.progress': () => ops.progress(),
-      'backup.cancel': () => ({ cancelled: ops.cancel() }),
+      // `backup.cancel` reste toujours permise pour une opération lancée par la personne ; un passage de la sauvegarde
+      // programmée ne s'annule qu'avec le droit de sauvegarder l'espace (contrôle ici, catalogue inchangé ; fiche SAV, § 4.A 6).
+      'backup.cancel': async () => {
+        if (ops.scheduledRunning()) {
+          try {
+            await ctx.app.checkAccess('backup.create', { destination: ctx.requireSession().info.directory });
+          } catch (e) {
+            if (PosError.is(e) && e.code === 'FORBIDDEN') {
+              throw new PosError('FORBIDDEN', 'La sauvegarde programmée en cours ne peut être annulée que par un compte qui a le droit de sauvegarder l’espace : attendez sa fin ou demandez à l’administrateur.');
+            }
+            throw e;
+          }
+        }
+        return { cancelled: ops.cancel() };
+      },
 
       // Sauvegarde programmée (P8b) : logique dans `schedule.ts` (`ScheduleRunner`) ; le mot de passe va au coffre seulement.
       'backup.scheduleGet': () => schedule.view(),

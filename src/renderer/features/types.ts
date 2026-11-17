@@ -169,6 +169,19 @@ export interface ModulePanel {
   render(ctx: ModulePanelContext): ReactNode;
 }
 
+/**
+ * Bandeau d'un module **en tête de tout écran de l'espace** (demande D-3 de la fiche SAV ; REV-DE-1 : bandeau « sauvegarde
+ * ancienne ») : posé par le cadre de l'espace au-dessus de l'écran courant, quel qu'il soit (« Mon travail », projets, rubriques).
+ * Aucun contexte : le module lit ce qu'il affiche par l'API, sous le contrôle d'accès du compte actif, et ne rend rien quand il
+ * n'a rien à dire. Accessibilité : `role="status"` (avertissement) ou `role="alert"` (urgence) porté par le bandeau lui-même,
+ * jamais de prise du focus. Chaque bandeau est isolé par une barrière d'erreur et remonté à chaque changement de compte.
+ */
+export interface ModuleBanner {
+  key: string;
+  order: number;
+  render(): ReactNode;
+}
+
 export interface FeatureModule {
   id: string;
   sections?: WorkspaceSection[];
@@ -182,6 +195,8 @@ export interface FeatureModule {
   meetingPanels?: MeetingPanel[];
   /** Panneaux dans l'écran d'un projet ou à l'accueil de l'espace (`ui.panel` des extensions, P3-7). */
   modulePanels?: ModulePanel[];
+  /** Bandeaux en tête de tout écran de l'espace (D-3, fiche SAV). */
+  moduleBanners?: ModuleBanner[];
   /** Actions sur l'accueil sans espace ouvert (« Rejoindre une équipe », chantier P ; pré-câblage P-2, NOUVEAU-V7-04). */
   welcomeActions?: WelcomeAction[];
 }

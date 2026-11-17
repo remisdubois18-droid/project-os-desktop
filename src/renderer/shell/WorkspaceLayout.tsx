@@ -14,7 +14,8 @@ import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { useToast } from '../components/toast';
 import { PeopleContext, peopleFrom } from '../components/people-context';
-import { workspaceSections } from '../features/registry';
+import { FEATURES, workspaceSections } from '../features/registry';
+import { PanelBoundary } from '../features/projects/module-panel-list';
 import { ProjectPage } from '../features/projects/ProjectPage';
 import { ProjectsPage } from '../features/projects/ProjectsPage';
 import { AllMeetingsPage } from '../features/meetings/AllMeetingsPage';
@@ -145,6 +146,10 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
   const accountId = access.data?.currentAccount?.id ?? null;
+  // Bandeaux des modules en tête de tout écran (D-3, fiche SAV) : rien tant que le compte actif est inconnu ; remontés à
+  // chaque changement de compte (rien de ce qu'un bandeau a lu sous un compte ne reste affiché pour un autre).
+  const banners = useMemo(() => FEATURES.flatMap((f) => f.moduleBanners ?? []).sort((a, b) => a.order - b.order), []);
+  const bannerAccount = access.data ? (access.data.team ? `account:${accountId ?? 'none'}` : 'local') : null;
   useEffect(() => setSearchOpen(false), [accountId]);
   const [editingName, setEditingName] = useState<string | null>(null);
   // Rappel de bureau au lancement (P3a) : une fois après l'ouverture d'un espace, quel que soit l'écran d'arrivée.
@@ -349,6 +354,15 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           >
             Menu ▾
           </button>
+          {bannerAccount !== null && banners.length > 0 && (
+            <div className="module-banners" data-module-banners="">
+              {banners.map((b) => (
+                <PanelBoundary key={`${bannerAccount}:${b.key}`} panelKey={b.key}>
+                  {b.render()}
+                </PanelBoundary>
+              ))}
+            </div>
+          )}
           {workspace.networkShare && <NetworkShareNotice />}
           <ReminderCenter />
           <RelayEndNotices />
