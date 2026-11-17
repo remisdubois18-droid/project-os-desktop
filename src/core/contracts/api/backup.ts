@@ -125,7 +125,7 @@ export const backupParams = {
    * rotation seulement si N est choisi. Un échec de la sauvegarde elle-même est rendu dans l'état (`lastError`), pas en erreur.
    */
   'backup.scheduleRunNow': noParams,
-  /** Fraîcheur de la dernière sauvegarde programmée réussie (bandeau « sauvegarde ancienne »). */
+  /** Fraîcheur de la dernière sauvegarde réussie, programmée ou chiffrée faite à la main (bandeau « sauvegarde ancienne », D-251). */
   'backup.freshness': noParams,
 
   /** Journal de l'espace, filtré et paginé (plus récents d'abord). */
@@ -287,6 +287,7 @@ export interface ScheduleView {
 export interface BackupFreshness {
   /** Une sauvegarde programmée est réglée pour cet espace sur ce poste. */
   configured: boolean;
+  /** La plus récente des réussites : sauvegarde programmée, ou sauvegarde chiffrée faite à la main de cet espace (D-251). */
   lastSuccessAt: string | null;
   /** Jours entiers écoulés depuis la dernière réussite (ou depuis le réglage s'il n'y en a pas) ; `null` sans réglage. */
   daysSince: number | null;

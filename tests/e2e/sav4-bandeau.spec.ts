@@ -11,6 +11,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSyn
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
+import { stubSaveDialog } from './w3-6-aide';
 
 const PW = 'mot-de-passe-programme-e2e';
 /** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté, le profil simulé (CH-88). */
@@ -234,6 +235,53 @@ test('Observateur : « Annuler » pendant une sauvegarde programmée — refus a
     // Le passage n'est pas annulé : il aboutit et écrit sa sauvegarde.
     await expect(barre).toHaveCount(0, { timeout: 180_000 });
     expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toHaveLength(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('sauvegarde faite à la main (« Créer une sauvegarde… ») : le bandeau s’éteint sans recharger, rien de programmé n’est lancé (D-251)', async () => {
+  const poste = sandbox();
+  const cle = join(poste.root, 'cle-usb');
+  const sorties = join(poste.root, 'sorties');
+  mkdirSync(cle, { recursive: true });
+  mkdirSync(sorties, { recursive: true });
+  const { app, page } = await launch(poste, { noKeyring: true });
+  try {
+    await creerEspace(page, poste, 'Espace main');
+    await ensureTestVault(page);
+    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
+    // Réglage « fait » il y a 7 jours et 1 heure, jamais réussi : bandeau dû. Une tentative sans erreur vient d'avoir lieu :
+    // aucun passage programmé n'est dû avant l'échéance suivante (le minuteur ne peut pas éteindre le bandeau à notre place).
+    const fichier = join(reglagesDuPoste(poste), 'backup', 'programmation.json');
+    const data = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { configuredAt: string; lastAttemptAt: string | null }> };
+    for (const e of Object.values(data.workspaces)) {
+      e.configuredAt = new Date(Date.now() - 7 * 86_400_000 - 3_600_000).toISOString();
+      e.lastAttemptAt = new Date().toISOString();
+    }
+    writeFileSync(fichier, JSON.stringify(data));
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace main');
+
+    const bandeau = page.getByTestId('backup-fresh-banner');
+    await nav(page, 'Sauvegarde et restauration');
+    await enTete(page, bandeau);
+    await expect(bandeau).toContainText('Aucune sauvegarde n’a réussi');
+
+    await stubSaveDialog(app, join(sorties, 'a-la-main.posbackup'));
+    const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+    await carte.getByLabel('Mot de passe de la sauvegarde').fill(PW);
+    await carte.getByLabel('Confirmation').fill(PW);
+    await carte.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
+    await expect(page.getByRole('heading', { name: 'Sauvegarde créée et vérifiée' })).toBeVisible();
+    // Sans recharger l'écran : la ligne « Sauvegarde » du journal relance la lecture, le bandeau s'éteint partout.
+    await expect(bandeau).toHaveCount(0);
+    await nav(page, 'Projets');
+    await expect(bandeau).toHaveCount(0);
+    expect(readdirSync(sorties)).toEqual(['a-la-main.posbackup']);
+    // Aucun passage programmé : c'est bien la sauvegarde faite à la main qui compte.
+    expect(readdirSync(cle)).toEqual([]);
   } finally {
     await app.close();
   }
