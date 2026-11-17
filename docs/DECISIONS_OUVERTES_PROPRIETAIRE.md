@@ -1,6 +1,6 @@
 # Décisions encore ouvertes au propriétaire
 
-Une réponse par ligne suffit ; ORCH applique. État relu sur la tête e827d538 (2026-11-13). **Mise à jour du 2026-11-17 (D-247)** : sections ajoutées en fin de document jusqu’à D-246 ; les recettes Windows hébergées y sont dépouillées ; plus aucune recette n’est demandée. « Recommandation » = celle écrite dans la source, jamais celle de ce document ; quand la source n’en écrit pas, la ligne dit « aucune écrite ».
+Une réponse par ligne suffit ; ORCH applique. État relu sur la tête e827d538 (2026-11-13). **Mise à jour du 2026-11-17 (D-247)** : sections ajoutées en fin de document jusqu’à D-246, puis D-250 (deux questions de rang (b) sur la sauvegarde programmée) ; les recettes Windows hébergées y sont dépouillées ; plus aucune recette n’est demandée. « Recommandation » = celle écrite dans la source, jamais celle de ce document ; quand la source n’en écrit pas, la ligne dit « aucune écrite ».
 
 ## (a) À trancher avant la diffusion
 
@@ -182,3 +182,10 @@ La sixième recette a tourné une fois et s’est terminée sans échec, mais le
 ## Résultat de la septième recette Windows (run 44087969949, 2026-11-17, D-246) — **pour information**
 
 1. **« Autoriser » un disque monté sans lettre : éprouvé sous Windows réel** (D-246 ; **pour information**, rien à décider) — UC-26, UC-42 — votre choix 14 (c) fonctionne sous Windows dans ses trois cas : un disque monté comme dossier est accepté (installation normale) ; un dossier dont Windows ne sait pas dire où il mène (jonction vers un disque sans lettre ni point de montage) est refusé seul, et vous pouvez l’autoriser, puis retirer l’autorisation ; un dossier qui mène ailleurs (le même disque une fois doté d’une lettre) reste refusé sans possibilité de le lever. Plus aucune recette n’est demandée pour ce point.
+
+## Ajoutés par la fin de la sauvegarde programmée (SAV-4, 2026-11-17, D-250)
+
+Deux questions, **pour décision quand vous voulez** (rang (b), peut attendre). Rien n’est bloqué en attendant.
+
+1. **Rappel « Sauvegarde ancienne » : quand s’affiche-t-il, et une sauvegarde faite à la main compte-t-elle ?** (D-250 ; **décision demandée**) — UC-03 — la fiche SAV (§ 4.A 8) prévoit le rappel même sans programmation (« Cet espace n’a jamais été sauvegardé » après 7 jours) et y compte une sauvegarde chiffrée faite à la main ; le produit ne l’affiche que si une programmation est réglée, et ne compte que les sauvegardes programmées (le guide, ch. 2, dit ce comportement). Options : (a) garder le produit tel quel ; (b) compter aussi une sauvegarde chiffrée faite à la main, rappel toujours lié à une programmation ; (c) appliquer la fiche entière (rappel pour tout espace jamais sauvegardé depuis 7 jours, même sans programmation). Recommandation d’ORCH : (b) : une sauvegarde faite à la main est une vraie sauvegarde, et le rappel reste lié à l’option que la personne a choisie ; (c) afficherait un rappel à chaque espace d’essai.
+2. **« Annuler » une opération lancée par un autre compte sur le même poste** (D-250 ; **décision demandée**) — UC-03, UC-36 — en équipe, après un changement de compte sur le même poste, un compte sans le droit de sauvegarder peut annuler une sauvegarde, une restauration ou un export faits à la main par un autre compte (le catalogue dit « opération lancée sur ce poste » ; seule la sauvegarde programmée est réservée). Rien n’est perdu : aucun fichier partiel n’est gardé, l’opération est à refaire. Options : (a) garder ; (b) réserver l’annulation au compte qui a lancé l’opération ou à qui a le droit de la lancer. Recommandation d’ORCH : (a) : le poste est partagé physiquement, l’annulation ne détruit rien, et (b) ajoute un suivi du compte lanceur dans le noyau.
