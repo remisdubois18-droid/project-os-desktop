@@ -964,8 +964,8 @@ function MineTab() {
  * refusé parce que le compte a changé entre les deux lectures (`account_changed`) est relu, épinglé au nouveau compte, dès
  * que le statut l'a rendu ; sinon l'onglet « Rôles » restait vide (suite de D235-COURSE-DROITS).
  */
-export function catalogQueryKey(s: { team?: boolean; canManage?: boolean; currentAccount?: { id?: unknown } | null } | undefined): unknown[] {
-  return [s?.team, s?.canManage, s === undefined ? undefined : accountOfStatus(s)];
+export function catalogQueryKey(statut: { team?: boolean; canManage?: boolean; currentAccount?: { id?: unknown } | null } | undefined): unknown[] {
+  return [statut?.team, statut?.canManage, statut === undefined ? undefined : accountOfStatus(statut)];
 }
 
 export function MembersPage() {
