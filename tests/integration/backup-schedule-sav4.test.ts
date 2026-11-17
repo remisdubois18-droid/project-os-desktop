@@ -287,9 +287,45 @@ describe('fraîcheur (SAV-4, § 4.A 8 et § 4.D)', () => {
     expect(await c.app.call('backup.freshness')).toMatchObject({ stale: true, lastSuccessAt: null, daysSince: 8 });
   });
 
+  it('sauvegarde chiffrée faite à la main : compte pour le rappel, sans décaler la programmation (décision D-251)', async () => {
+    const c = await setup();
+    // Sans programmation, une sauvegarde à la main n'allume ni n'éteint rien : le rappel reste lié au réglage.
+    await c.app.call('backup.create', { destination: join(env.root, 'avant-reglage.posbackup'), password: PW });
+    expect(await c.app.call('backup.freshness')).toMatchObject({ configured: false, lastSuccessAt: null, stale: false });
+    c.clock.t += 2 * DAY;
+    await set(c);
+    // Réglage fait : la sauvegarde à la main d'il y a deux jours compte.
+    expect(await c.app.call('backup.freshness')).toMatchObject({ configured: true, lastSuccessAt: new Date(c.clock.t - 2 * DAY).toISOString(), daysSince: 2, stale: false });
+    c.clock.t += 6 * DAY;
+    expect(await c.app.call('backup.freshness')).toMatchObject({ stale: true, daysSince: 8 });
+    await c.app.call('backup.create', { destination: join(env.root, 'main.posbackup'), password: PW });
+    const manual = new Date(c.clock.t).toISOString();
+    expect(await c.app.call('backup.freshness')).toEqual({ configured: true, lastSuccessAt: manual, daysSince: 0, thresholdDays: 7, stale: false });
+    // La programmation n'est pas décalée : l'échéance manquée est faite au passage suivant.
+    c.clock.t += 5 * MIN;
+    expect(await runScheduleTick(c.app)).toBe('ran');
+    expect(programmed(c.dest)).toHaveLength(1);
+    // La plus récente des deux l'emporte : ici la programmée (5 minutes après) ; puis une nouvelle à la main.
+    c.clock.t += DAY;
+    expect((await c.app.call('backup.freshness')).lastSuccessAt).toBe(new Date(c.clock.t - DAY).toISOString());
+    await c.app.call('backup.create', { destination: join(env.root, 'main-2.posbackup'), password: PW });
+    expect((await c.app.call('backup.freshness')).lastSuccessAt).toBe(new Date(c.clock.t).toISOString());
+  });
+
+  it('sauvegarde à la main datée au-delà de l’heure du poste : ignorée, le rappel n’est pas éteint', async () => {
+    const c = await setup();
+    await set(c);
+    c.clock.t += 30 * DAY;
+    await c.app.call('backup.create', { destination: join(env.root, 'horloge-avancee.posbackup'), password: PW });
+    c.clock.t -= 22 * DAY; // horloge du poste remise à l'heure : 8 jours après le réglage
+    expect(await c.app.call('backup.freshness')).toMatchObject({ configured: true, lastSuccessAt: null, daysSince: 8, stale: true });
+  });
+
   it('copie restaurée : rien hérité de l’espace d’origine, l’âge se compte depuis la restauration', async () => {
     const c = await setup();
     await set(c);
+    // Une sauvegarde chiffrée à la main de l'origine figure dans l'archive : elle ne compte pas pour la copie.
+    await c.app.call('backup.create', { destination: join(env.root, 'origine.posbackup'), password: PW });
     await c.app.call('backup.scheduleRunNow');
     const archive = join(c.dest, programmed(c.dest)[0]!);
     c.clock.t += 6 * DAY;

@@ -1,7 +1,7 @@
 /**
  * Module d'interface « backup » — responsable : chantier SAV (UC-03) ; auparavant Chantier A — Résilience de l'espace.
  * Section d'espace « Sauvegarde et restauration » ; bandeau **en tête de tout écran de l'espace** (emplacement
- * `moduleBanners`, D-3) quand la dernière sauvegarde programmée réussie a plus de 7 jours (REV-DE-1, P8b, SAV-4). `RestoreBackupDialog` est exporté pour une éventuelle entrée
+ * `moduleBanners`, D-3) quand la dernière sauvegarde réussie (programmée, ou chiffrée faite à la main : D-251) a plus de 7 jours (REV-DE-1, P8b, SAV-4). `RestoreBackupDialog` est exporté pour une éventuelle entrée
  * « Restaurer une sauvegarde » sur l'accueil (demande au coordinateur).
  */
 import { callFor } from '../../api/client';
@@ -27,8 +27,8 @@ function FreshnessBanner() {
     <div className="banner banner-warning backup-fresh-banner" role="status" data-testid="backup-fresh-banner">
       <strong>Sauvegarde ancienne.</strong>{' '}
       {f.lastSuccessAt
-        ? `La dernière sauvegarde programmée réussie date de plus de ${f.thresholdDays} jours (${f.daysSince} jours).`
-        : `Aucune sauvegarde programmée n’a réussi depuis le réglage, il y a ${f.daysSince} jours.`}{' '}
+        ? `La dernière sauvegarde réussie date de plus de ${f.thresholdDays} jours (${f.daysSince} jours).`
+        : `Aucune sauvegarde n’a réussi depuis le réglage de la programmation, il y a ${f.daysSince} jours.`}{' '}
       Branchez le support, ouvrez « Sauvegarde et restauration » pour voir la cause ou lancer « Sauvegarder maintenant ».
     </div>
   );
