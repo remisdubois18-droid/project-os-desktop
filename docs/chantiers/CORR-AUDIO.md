@@ -59,3 +59,5 @@ Preuves hors dépôt : `/workspace/corrections-project-os-2026-10-12/preuves/aud
 Les premiers passages et leurs échecs de mise au point sont conservés. `EACCES` est réellement produit par permissions POSIX et `EPERM` est injecté ; aucun verrou NTFS ni débranchement physique de micro Windows n’a été testé. Linux Electron utilise le faux périphérique Chromium et le lancement de test `--no-sandbox` : aucune preuve d’isolation OS n’est déduite. Captures visuelles : `preuves/audio-captures/`.
 
 L’assemblage final, la revue indépendante du moment C et la campagne complète sont à la coordination ; ces preuves ne déclarent pas UC-30 ou UC-31 entièrement vérifiés.
+
+2026-11-17 — **Clos (D-248)** : corrections présentes dans la tête et couvertes par la vérification complète de D-240 (essai `audit-audio-purge`) ; l’en-tête « livré localement ; revue et intégration de l’assemblage en attente » est périmé.
