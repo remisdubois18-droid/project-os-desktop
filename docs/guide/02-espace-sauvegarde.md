@@ -117,9 +117,8 @@ ci-dessous ; une sauvegarde manuelle n’y compte pas.
 
 **Rappel « Sauvegarde ancienne ».** Quand une programmation est réglée et que la dernière réussite date de plus de
 7 jours (ou qu’aucune n’a réussi 7 jours après le réglage), un cadre jaune **Sauvegarde ancienne.** apparaît.
-**Limite actuelle :** ce n’est pas un bandeau en haut de l’écran. Il s’affiche **en bas** des pages **Projets** et
-**Mon travail**, sous le contenu. En équipe, seuls les comptes qui gèrent les droits le voient. Il invite à brancher le
-support puis à ouvrir **Sauvegarde et restauration**.
+Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. En équipe, seuls les
+comptes qui gèrent les droits le voient. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**.
 
 ## Restaurer
 
