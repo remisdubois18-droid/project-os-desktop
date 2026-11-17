@@ -34,7 +34,11 @@ function sameWriting(a: string, b: string, platform: NodeJS.Platform): boolean {
   return false;
 }
 
-/** Le chemin sans sa barre finale ; la racine d'un volume garde la sienne (`C:` seul désignerait un autre dossier que `C:\`). */
+/**
+ * Le chemin sans sa barre finale ; une racine au sens de `path.parse` garde la sienne (`C:\`, `/`, `\\server\share\`, `\\?\Volume{…}\` :
+ * `C:` seul désignerait un autre dossier que `C:\`). Pour `\\?\UNC\…` et `\\?\GLOBALROOT\…`, la racine que rend `parse` est plus
+ * courte : la barre de la racine du partage ou du volume est retirée, ce qui désigne le même lieu (relecture de D-240).
+ */
 function withoutEndBar(path: string, platform: NodeJS.Platform): string {
   const bar = platform === 'win32' ? /[\\/]$/ : /\/$/;
   if (!bar.test(path)) return path;

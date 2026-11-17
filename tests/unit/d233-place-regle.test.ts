@@ -127,6 +127,11 @@ describe('avenant D-240 : barre finale et chemin par lequel le dossier a été a
     expect(l({ actual: '/espace/documents/a', reached: '/espace/documents/a' })).toBe('here');
     expect(l({ actual: '/espace/documents/a', reached: '/espace/documents/A' })).toBe('elsewhere');
     expect(l({ actual: '/espace/documents/a', reached: '/espace/documents/A', platform: 'darwin' })).toBe('here');
+    // macOS : le disque rend la forme décomposée (NFD) d'un nom accentué que le chemin relevé écrit composé (NFC) ; ailleurs,
+    // une autre forme est un autre nom (relecture de D-240).
+    const nfc = '/espace/documents/résumé';
+    expect(l({ actual: `${nfc.normalize('NFD')}/`, reached: nfc, platform: 'darwin' })).toBe('here');
+    expect(l({ actual: nfc.normalize('NFD'), reached: nfc, platform: 'linux' })).toBe('elsewhere');
     expect(l({ actual: '/espace/documents/a' })).toBe('elsewhere');
   });
 
