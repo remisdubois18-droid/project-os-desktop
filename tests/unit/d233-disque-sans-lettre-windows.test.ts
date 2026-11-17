@@ -10,17 +10,21 @@
  * - jonction vers le chemin de volume `\\?\Volume{…}\` **du même disque** : le chemin réel se relève, le verdict est `elsewhere`
  *   (refus dur, comme avant), jamais `unletteredMount`, et `workspace.allowMount` est refusé : **aucun faux refus « sans lettre »** ;
  * - dossier ordinaire : aucun refus ;
- * - si possible (droits d'administrateur, `diskpart` présent) : disque virtuel de 64 Mo attaché sans lettre, puis point de montage
- *   (`mountvol`) dans le dossier d'un document. On attend `unletteredMount`, ce qui éprouve l'hypothèse libuv ; puis autorisation,
- *   accès, retrait, refus ; puis **disque avec lettre encore monté dans le dossier** : verdict `elsewhere`, `allowMount` refusé
- *   (décision 11 d'ORCH). Le disque est détaché dans un `finally`. Sinon `skip`, avec la raison écrite : le saut ne fait pas
- *   échouer la recette. Cet essai modifie la machine de la recette (disque virtuel, point de montage, lettre).
+ * - si possible (droits d'administrateur, `diskpart` présent), disque virtuel de 64 Mo attaché sans lettre (avenant D-240, d'après
+ *   la quatrième recette : un point de montage a un chemin réel **lisible**, l'hypothèse libuv est fausse pour lui) :
+ *   - point de montage (`mountvol`) dans le dossier d'un document : **à sa place**, aucun refus, le document est écrit sur le disque ;
+ *   - sans point de montage, **jonction** vers `\\?\Volume{…}\` à la place du dossier d'un document : on attend `unletteredMount`
+ *     (l'hypothèse libuv, à éprouver pour ce cas : si le chemin réel se relève, l'essai échoue avec le fait observé, jamais sauté) ;
+ *     puis autorisation, accès, retrait, refus ; puis **disque avec lettre**, la jonction en place : verdict `elsewhere`,
+ *     `allowMount` refusé (décision 11 d'ORCH).
+ *   Le disque est détaché dans un `finally`. Sinon `skip`, avec la raison écrite au journal : le saut ne fait pas échouer la
+ *   recette. Ces essais modifient la machine de la recette (disque virtuel, point de montage, jonction, lettre).
  * Aucune variable d'environnement n'est lue côté produit.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { removeTreeSync } from '../../src/backend/util/files';
@@ -29,7 +33,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { avecDisqueVirtuel } from '../helpers/d233-disque-virtuel';
+import { avecDisqueVirtuel, avecDisqueVirtuelParJonction } from '../helpers/d233-disque-virtuel';
 
 const ON_WINDOWS = process.platform === 'win32';
 const sh = (command: string, args: string[]) => spawnSync(command, args, { encoding: 'utf8' });
@@ -106,14 +110,36 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : disque monté sans lettre (non ép
     }
   });
 
-  it('disque virtuel sans lettre monté dans le dossier : unletteredMount, autorisation, accès, retrait, refus ; puis disque avec lettre encore monté : elsewhere', async (ctx) => {
-    const a = await newDocument('Compte rendu disque virtuel');
+  it('disque virtuel sans lettre monté par mountvol dans le dossier (chemin réel lisible : fait de la quatrième recette) : à sa place, aucun refus, le document est écrit sur le disque', async (ctx) => {
+    const a = await newDocument('Compte rendu disque monté');
     mkdirSync(a.dir);
     // Disque virtuel créé, attaché sans lettre et monté dans le dossier du document, puis toujours démonté et détaché : aide commune
-    // (`tests/helpers/d233-disque-virtuel.ts`, session 1c), qui saute l'essai avec sa raison si le poste ne le permet pas.
+    // (`tests/helpers/d233-disque-virtuel.ts`, session 1c), qui saute l'essai avec sa raison (écrite au journal) si le poste ne le permet pas.
     await avecDisqueVirtuel(ctx, a.dir, async (disque) => {
       const path = `files/documents/${a.id}`;
-      // L'hypothèse de libuv : un point de montage vers un volume sans lettre est refusé comme « disque monté sans lettre ».
+      // Avenant D-240 : un point de montage dont le chemin réel est le chemin même par lequel on l'atteint est à sa place.
+      const done = await generate(a.id);
+      expect(done.document.item.id, `fait observé : ${disque.releve}`).toBe(a.id);
+      expect((await app.call('workspace.mounts')).refused).toEqual([]);
+      expect(await rejection(app.call('workspace.allowMount', { place: 'documents', path, acknowledged: true }))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('rien à autoriser') });
+      // Le document est écrit sur le disque : son fichier est sous le point de montage, sur le volume du disque, pas sur celui du partage.
+      const file = join(shared, ...done.version.relativePath.slice('files/documents/'.length).split('/'));
+      expect(file.startsWith(join(a.dir, sep))).toBe(true);
+      expect(existsSync(file)).toBe(true);
+      expect(statSync(file, { bigint: true }).dev).toBe(statSync(a.dir, { bigint: true }).dev);
+      expect(statSync(file, { bigint: true }).dev).not.toBe(statSync(shared, { bigint: true }).dev);
+    });
+  }, 120_000);
+
+  it('disque virtuel sans lettre ni point de montage, atteint par une jonction vers son volume : unletteredMount, autorisation, accès, retrait, refus ; puis disque avec lettre : elsewhere', async (ctx) => {
+    const a = await newDocument('Compte rendu disque virtuel');
+    // Variante sans point de montage de l'aide commune (avenant D-240) : la jonction crée le dossier du document ; elle est retirée
+    // par `rmdir` et le disque détaché, toujours.
+    await avecDisqueVirtuelParJonction(ctx, a.dir, async (disque) => {
+      const path = `files/documents/${a.id}`;
+      // L'hypothèse de libuv, à éprouver ici : le chemin réel d'une jonction vers un volume sans lettre ni point de montage ne se
+      // relève pas. Si Windows rend un chemin lisible, l'essai échoue avec le fait observé (jamais sauté pour cette raison).
+      expect(disque.cheminReel, `fait observé, contraire à l’hypothèse « chemin réel illisible » : ${disque.releve}`).toBeNull();
       const refused = await rejection(generate(a.id));
       expect(refused).toMatchObject({ code: 'CONFLICT', details: { mount: { place: 'documents', path } } });
       expect(refused.message).toContain('est un disque monté sans lettre de lecteur');
@@ -122,7 +148,7 @@ describe.skipIf(!ON_WINDOWS)('Windows réel : disque monté sans lettre (non ép
       expect((await generate(a.id)).document.item.id).toBe(a.id); // accès : le disque est écrit
       await app.call('workspace.forgetMount', { place: 'documents', path });
       expect(await rejection(generate(a.id))).toMatchObject({ code: 'CONFLICT', details: { mount: { place: 'documents', path } } });
-      // Le même disque reçoit une lettre et reste monté au même point : verdict elsewhere, jamais levable (point 3 des points ouverts).
+      // Le même disque reçoit une lettre, la jonction reste : verdict elsewhere, jamais levable (point 3 des points ouverts).
       await disque.donnerLettre();
       const lettered = await rejection(generate(a.id));
       expect(lettered).toMatchObject({ code: 'CONFLICT' });
