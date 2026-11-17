@@ -3,21 +3,25 @@ import { useEffect, useState } from 'react';
 import type { BackupInspection, BackupProgress } from '../../../core/contracts/api/backup';
 import type { BackupSummary } from '../../../core/backup/format';
 import { formatBytesFr } from '../../../core/backup/errors';
-import { accountOfStatus, call, type AccountPin } from '../../api/client';
+import { call, toApiError, type AccountPin } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { decisionFor } from '../../components/permissions';
 import { Button, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
 
 /**
- * Droit de lire la sauvegarde programmée et sa fraîcheur (`backup.scheduleGet`, `backup.freshness` : méthodes réservées à
- * l'administrateur, fiche SAV § 4.D), lu par `access.status` (toujours permise) **avant** tout appel : un compte sans ce droit
- * (Observateur…) ne déclenche aucun refus, donc aucun `access.denied` au Journal en parcourant les écrans. `account` : compte de
- * la décision, auquel l'appel est épinglé (D-116). `known` : statut lu.
+ * Droit de lire la sauvegarde programmée (`backup.scheduleGet`) ou sa fraîcheur (`backup.freshness`) : méthodes
+ * d'administration du groupe « backup » (fiche SAV § 4.D). Lu **méthode par méthode** dans l'aperçu des droits du compte
+ * (`decisionFor` : `access.status` puis `access.myPermissions`, toujours permises et sans trace) **avant** tout appel :
+ * un compte sans ce droit (Observateur, ou rôle qui gère les comptes sans le groupe « backup ») ne déclenche aucun refus,
+ * donc aucun `access.denied` au Journal ; un rôle qui a le groupe « backup » sans gérer les comptes voit le réglage et le
+ * bandeau (revue D-250 : le droit de gérer les comptes, `access.assign`, n'est pas celui de la sauvegarde). « Selon
+ * l'élément » compte pour « non ». `account` : compte de la décision, auquel l'appel est épinglé (D-116). `known` : droit lu.
  */
-export function useScheduleAccess(): { known: boolean; allowed: boolean; account: AccountPin } {
-  const access = useQuery(() => call('access.status'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
-  const st = access.data;
-  return { known: !!st, allowed: st ? !st.team || st.canManage : false, account: accountOfStatus(st ?? {}) };
+export function useScheduleAccess(method: 'backup.scheduleGet' | 'backup.freshness'): { known: boolean; allowed: boolean; account: AccountPin } {
+  const access = useQuery(() => decisionFor(method), [method], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
+  const d = access.data;
+  return { known: !!d, allowed: d?.permission === 'yes', account: d?.account };
 }
 
 export const BACKUP_FILTERS = [{ name: 'Sauvegarde Project OS', extensions: ['posbackup'] }];
@@ -122,9 +126,24 @@ export function cancelledMessage(e: unknown): string {
   return 'Opération annulée : aucun fichier partiel n’a été conservé.';
 }
 
-/** Barre de progression accessible et bouton d'annulation. */
+/**
+ * Demande l'annulation de l'opération en cours. Rend le message du refus, sinon `null` : un passage de la sauvegarde
+ * programmée ne s'annule qu'avec le droit de sauvegarder l'espace (fiche SAV § 4.A 6) ; le refus est dit à la personne,
+ * jamais avalé (revue D-250).
+ */
+export async function askCancel(): Promise<string | null> {
+  try {
+    await call('backup.cancel');
+    return null;
+  } catch (e) {
+    return toApiError(e).message;
+  }
+}
+
+/** Barre de progression accessible et bouton d'annulation ; un refus d'annuler est affiché et le bouton redevient actif. */
 export function OperationProgress({ label, progress }: { label: string; progress: BackupProgress | null }) {
   const [asked, setAsked] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const pct = progress && progress.totalBytes > 0 ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100)) : null;
   return (
     <div className="backup-progress" role="group" aria-label="Opération en cours">
@@ -143,12 +162,22 @@ export function OperationProgress({ label, progress }: { label: string; progress
           disabled={asked || progress?.cancelling || !progress}
           onClick={() => {
             setAsked(true);
-            void call('backup.cancel');
+            setRefusal(null);
+            void askCancel().then((refus) => {
+              if (refus === null) return;
+              setAsked(false);
+              setRefusal(refus);
+            });
           }}
         >
           {asked || progress?.cancelling ? 'Annulation…' : 'Annuler'}
         </Button>
       </div>
+      {refusal && (
+        <p className="banner banner-error small" role="alert" data-testid="backup-cancel-refused">
+          {refusal}
+        </p>
+      )}
     </div>
   );
 }

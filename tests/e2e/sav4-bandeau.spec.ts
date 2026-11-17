@@ -125,3 +125,64 @@ test('Observateur : aucun refus `backup.*` au Journal en parcourant les écrans'
     await app.close();
   }
 });
+
+test('droit lu méthode par méthode (§ 4.D) : un rôle « sauvegarde » sans gestion des comptes voit réglage et bandeau ; la gestion des comptes seule ne lit rien', async () => {
+  test.setTimeout(240_000);
+  const poste = sandbox();
+  const cle = join(poste.root, 'cle-usb');
+  mkdirSync(cle, { recursive: true });
+  const { app, page } = await launch(poste, { noKeyring: true });
+  try {
+    await creerEspace(page, poste, 'Equipe des droits');
+    await ensureTestVault(page);
+    const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
+    await sansCodeSurCePoste(page);
+    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
+    const fichier = join(reglagesDuPoste(poste), 'backup', 'programmation.json');
+    const data = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { configuredAt: string }> };
+    for (const e of Object.values(data.workspaces)) e.configuredAt = new Date(Date.now() - 7 * 86_400_000 - 3_600_000).toISOString();
+    writeFileSync(fichier, JSON.stringify(data));
+    const espace = { kind: 'workspace' } as const;
+    const lecture = { grant: { kind: 'nature', nature: 'read' }, scope: espace };
+    // Rôle « Sauvegarde » : administration du groupe backup, sans `access.assign`.
+    const sauvegarde = await api<{ id: string }>(page, 'access.createRole', { name: 'Sauvegarde', permissions: [lecture, { grant: { kind: 'group', group: 'backup', nature: 'admin' }, scope: espace }] });
+    // Rôle « Gestion des comptes » : `access.assign`, sans le groupe backup.
+    const gestion = await api<{ id: string }>(page, 'access.createRole', { name: 'Gestion des comptes', permissions: [lecture, { grant: { kind: 'capability', method: 'access.assign' }, scope: espace }] });
+    const sam = await api<{ id: string }>(page, 'access.createAccount', { name: 'Sam' });
+    const gil = await api<{ id: string }>(page, 'access.createAccount', { name: 'Gil' });
+    await api(page, 'access.assign', { accountId: sam.id, roleId: sauvegarde.id, scope: espace });
+    await api(page, 'access.assign', { accountId: gil.id, roleId: gestion.id, scope: espace });
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Equipe des droits');
+    const seq0 = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
+
+    await api(page, 'access.selectAccount', { accountId: sam.id });
+    await expect(page.getByTestId('current-account')).toContainText('Sam');
+    const bandeau = page.getByTestId('backup-fresh-banner');
+    for (const ecran of ['Projets', 'Sauvegarde et restauration']) {
+      await nav(page, ecran);
+      await enTete(page, bandeau);
+    }
+    await expect(page.getByTestId('backup-schedule')).toBeVisible();
+    await expect(page.getByTestId('backup-schedule-reserved')).toHaveCount(0);
+
+    await api(page, 'access.selectAccount', { accountId: gil.id });
+    await expect(page.getByTestId('current-account')).toContainText('Gil');
+    for (const ecran of ['Projets', 'Sauvegarde et restauration']) {
+      await nav(page, ecran);
+      await expect(page.locator('.content h1').first()).toBeVisible();
+    }
+    await expect(page.getByTestId('backup-schedule-reserved')).toBeVisible();
+    await expect(page.getByTestId('backup-schedule')).toHaveCount(0);
+    await expect(bandeau).toHaveCount(0);
+    await page.waitForTimeout(1500);
+
+    await api(page, 'access.selectAccount', { accountId: owner.id });
+    const news = (await api<{ seq: number; action: string; data: { capability?: string } }[]>(page, 'history.list', { limit: 200 })).filter((e) => e.seq > seq0);
+    const denied = news.filter((e) => e.action === 'access.denied').map((e) => e.data.capability ?? '');
+    expect(denied.filter((c) => c.startsWith('backup.'))).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

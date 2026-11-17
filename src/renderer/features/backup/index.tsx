@@ -14,12 +14,13 @@ import './backup.css';
 export { RestoreBackupDialog } from './RestoreBackupDialog';
 
 /**
- * Bandeau « sauvegarde ancienne » : rien tant qu'aucune programmation n'est réglée. En équipe, seuls les comptes qui gèrent les
- * droits la voient (les autres ne peuvent pas lire l'état de la sauvegarde : pas d'appel refusé, donc pas de refus tracé).
+ * Bandeau « sauvegarde ancienne » : rien tant qu'aucune programmation n'est réglée. En équipe, seuls les comptes qui ont le
+ * droit `backup.freshness` le voient (les autres ne peuvent pas lire l'état de la sauvegarde : pas d'appel refusé, donc pas de
+ * refus tracé).
  */
 function FreshnessBanner() {
-  const { allowed, account } = useScheduleAccess();
-  const fresh = useQuery(() => (allowed ? callFor(account, 'backup.freshness') : Promise.resolve(null)), [allowed], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const { allowed, account } = useScheduleAccess('backup.freshness');
+  const fresh = useQuery(() => (allowed ? callFor(account, 'backup.freshness') : Promise.resolve(null)), [allowed, account], (n) => n.some((x) => x.entityKind === 'workspace'));
   const f = fresh.data;
   if (!allowed || !f || !f.configured || !f.stale) return null;
   return (
