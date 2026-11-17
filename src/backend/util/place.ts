@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, realpathSync, statSync, type BigIntStats } from 'node:fs';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { isAbsolute, join, posix, relative, sep, win32 } from 'node:path';
 
 /**
  * Comparaison du contrôle de place (D229-COPIES-SANS-LIEN, D229-DOSSIER-RESERVE ; D-231) : le chemin réel relevé d'un dossier
@@ -9,12 +9,37 @@ import { isAbsolute, join, relative, sep } from 'node:path';
  * - macOS (APFS et HFS+, insensibles à la casse et à la forme Unicode ; HFS+ rend les noms en forme décomposée, NFD) : à la
  *   casse et à la forme près (comparaison en forme composée, NFC), jamais un faux refus d'un dossier accentué ;
  * - ailleurs (Linux) : une autre casse ou une autre forme est un autre nom, donc un autre dossier.
+ *
+ * Avenant D-240 de D233-DISQUE-SANS-LETTRE (quatrième recette Windows : un disque monté par `mountvol` dans un dossier rend pour
+ * chemin réel le point de montage tel qu'il a été donné, suivi d'une barre) :
+ * - une barre finale ne compte pas, d'aucun côté, sauf celle de la racine d'un volume (`/`, `C:\`, `\\?\Volume{…}\`) ;
+ * - `reached`, s'il est donné, est le chemin par lequel le dossier a été atteint (le chemin relevé) : un dossier dont le chemin
+ *   réel est ce chemin même (même comparaison : barre finale, casse, forme) est à sa place, même si le chemin réel de son parent
+ *   est écrit sous une autre forme (nom court ou long sous Windows). C'est le cas d'un point de montage posé à cet endroit ; une
+ *   jonction vers un autre dossier ou vers un disque avec lettre rend le chemin de sa cible, jamais celui par lequel on l'atteint.
+ * Limite : un point de montage donné sous une forme qui n'est ni celle du chemin relevé ni celle du chemin réel du parent reste
+ * « ailleurs ». Non éprouvé sous Windows réel avant la cinquième recette.
  */
-export function samePlace(actual: string, expected: string, platform: NodeJS.Platform): boolean {
-  if (actual === expected) return true;
-  if (platform === 'win32') return actual.toLowerCase() === expected.toLowerCase();
-  if (platform === 'darwin') return actual.normalize('NFC').toLowerCase() === expected.normalize('NFC').toLowerCase();
+export function samePlace(actual: string, expected: string, platform: NodeJS.Platform, reached?: string | null): boolean {
+  const a = withoutEndBar(actual, platform);
+  if (sameWriting(a, withoutEndBar(expected, platform), platform)) return true;
+  return typeof reached === 'string' && sameWriting(a, withoutEndBar(reached, platform), platform);
+}
+
+/** Deux écritures du même chemin, selon la plate-forme (casse sous Windows ; casse et forme Unicode sous macOS). */
+function sameWriting(a: string, b: string, platform: NodeJS.Platform): boolean {
+  if (a === b) return true;
+  if (platform === 'win32') return a.toLowerCase() === b.toLowerCase();
+  if (platform === 'darwin') return a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase();
   return false;
+}
+
+/** Le chemin sans sa barre finale ; la racine d'un volume garde la sienne (`C:` seul désignerait un autre dossier que `C:\`). */
+function withoutEndBar(path: string, platform: NodeJS.Platform): string {
+  const bar = platform === 'win32' ? /[\\/]$/ : /\/$/;
+  if (!bar.test(path)) return path;
+  if (path === (platform === 'win32' ? win32 : posix).parse(path).root) return path;
+  return path.slice(0, -1);
 }
 
 /* ------------------------------------------------------------------------------------------------------------------ */
@@ -44,15 +69,17 @@ export interface PlaceVerdictInput {
   /** Chemin réel du dossier, `null` s'il ne se relève pas. */
   actual: string | null;
   platform: NodeJS.Platform;
+  /** Chemin par lequel le dossier a été atteint (chemin relevé) ; absent : seule l'attente compte (`samePlace`, avenant D-240). */
+  reached?: string | null | undefined;
 }
 
 /** Table de la fiche D233-DISQUE-SANS-LETTRE (section 1) ; fonction pure. Les volumes sont comparés en `bigint`. */
 export function placeVerdict(input: PlaceVerdictInput): PlaceVerdict {
-  const { parentDev, dev, expected, actual, platform } = input;
+  const { parentDev, dev, expected, actual, platform, reached } = input;
   const unreadable = actual === null;
   const otherVolume = parentDev !== null && dev !== null && parentDev !== dev;
   if (unreadable && otherVolume) return 'unletteredMount';
-  if (!unreadable && expected !== null && !samePlace(actual, expected, platform)) return 'elsewhere';
+  if (!unreadable && expected !== null && !samePlace(actual, expected, platform, reached)) return 'elsewhere';
   return 'here';
 }
 
@@ -165,7 +192,7 @@ export function readPlaceSync(root: string, parts: readonly string[], reads: Pla
       actual = null;
     }
     const expected = realRoot !== null ? join(realRoot, ...done) : previousActual !== null ? join(previousActual, part) : null;
-    const verdict = placeVerdict({ parentDev, dev: st.dev, expected, actual, platform });
+    const verdict = placeVerdict({ parentDev, dev: st.dev, expected, actual, platform, reached: cur });
     levels.push({ path: cur, rel, kind: 'directory', verdict, dev: st.dev, ino: st.ino });
     // Dossier qui mène ailleurs (refus dur, jamais levable) : rendu, et rien n'est relevé à travers lui. Un disque monté sans lettre
     // (`unletteredMount`) peut être admis par l'appelant : le relevé continue sous lui.

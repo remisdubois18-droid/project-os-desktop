@@ -898,7 +898,7 @@ function atItsPlace(root: string, dir: string): boolean {
   } catch {
     return true;
   }
-  return samePlace(actual, expected, COPY_PLACE.platform ?? process.platform);
+  return samePlace(actual, expected, COPY_PLACE.platform ?? process.platform, dir);
 }
 
 /** Retire un fichier sans erreur ; un lien (même sans cible) est retiré lui-même, jamais rendu inscriptible (D229-COPIES-SANS-LIEN (1)). */

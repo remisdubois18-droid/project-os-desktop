@@ -16,6 +16,16 @@
  * Cette aide modifie la machine de la recette (disque virtuel, point de montage, lettre). Les gestes du produit restent dans la
  * fonction passée ; aucune variable d'environnement n'est lue côté produit. Limite : sous Linux, elle n'est prouvée que par la
  * vérification des types et par le saut de l'essai ; elle ne tourne qu'à la troisième recette Windows.
+ *
+ * Avenant D-240 (étape 3, d'après la quatrième recette Windows) :
+ * - la raison de chaque saut est écrite au journal (`[d233-disque-virtuel] essai sauté : …`) avant `ctx.skip` : la quatrième
+ *   recette a sauté un essai sans que le journal dise pourquoi ;
+ * - variante **sans point de montage** (`avecDisqueVirtuelParJonction`) : le disque est attaché sans lettre, puis une jonction
+ *   `mklink /J <dossier> \\?\Volume{…}\` est posée (le dossier, absent, est créé par la jonction) ; elle est retirée par `rmdir`
+ *   (la jonction elle-même, jamais le contenu du disque). Même verrou, même relevé au journal. Fait établi à la quatrième recette :
+ *   un point de montage (`mountvol`) a un chemin réel lisible ; l'hypothèse « chemin réel illisible » reste à éprouver pour cette
+ *   jonction (cinquième recette) ;
+ * - le relevé (`cheminReel`, `releve`) est rendu à l'essai, qui peut échouer avec le fait observé.
  */
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmdirSync, writeFileSync } from 'node:fs';
@@ -30,11 +40,25 @@ const sh = (command: string, args: string[]): SpawnSyncReturns<string> => spawnS
 export interface DisqueVirtuel {
   /** Identifiant du volume (`\\?\Volume{…}\`). */
   readonly volume: string;
+  /** Chemin réel du dossier, tel que Node le relève une fois le disque en place ; `null` s'il ne se relève pas. */
+  readonly cheminReel: string | null;
+  /** Le relevé écrit au journal (dossier, son chemin réel, celui de son parent) : le fait observé, pour le message d'un échec. */
+  readonly releve: string;
   /**
    * Donne une lettre libre à ce même disque, qui reste monté au même point (« disque avec lettre encore monté dans le dossier »).
-   * Rend la lettre. Sans lettre libre, l'essai est sauté.
+   * Rend la lettre ; le relevé refait est écrit au journal. Sans lettre libre, l'essai est sauté.
    */
   donnerLettre(): Promise<string>;
+}
+
+/** Comment le disque est posé dans le dossier : point de montage (`mountvol`) ou jonction vers le chemin du volume (`mklink /J`). */
+type Pose = 'mountvol' | 'jonction';
+
+/** Saut d'un essai : la raison est écrite au journal de la recette avant `ctx.skip` (qui lève : rien n'est joué après). */
+function sauter(ctx: Pick<TestContext, 'skip'>, raison: string): never {
+  console.log(`[d233-disque-virtuel] essai sauté : ${raison}`);
+  ctx.skip(raison);
+  throw new Error(`essai sauté : ${raison}`); // jamais atteint : `ctx.skip` lève
 }
 
 /**
@@ -63,30 +87,52 @@ async function prendreVerrou(ctx: Pick<TestContext, 'skip'>): Promise<void> {
       return;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      if (Date.now() - debut > MAX_ATTENTE_MS) return ctx.skip(`un autre disque virtuel d’essai est encore attaché après ${MAX_ATTENTE_MS / 1000} s`);
+      if (Date.now() - debut > MAX_ATTENTE_MS) sauter(ctx, `un autre disque virtuel d’essai est encore attaché après ${MAX_ATTENTE_MS / 1000} s`);
       await new Promise((r) => setTimeout(r, 500));
     }
   }
 }
 
-/** Relevé écrit au journal avant l'essai : ce que Node voit du point de montage et de son parent (hypothèse libuv, D-238). */
-function releve(dossier: string): string {
-  const real = (p: string): string => {
+/** Relevé écrit au journal avant l'essai : ce que Node voit du dossier et de son parent (hypothèse libuv, D-238 ; avenant D-240). */
+function releve(dossier: string, pose: Pose): { cheminReel: string | null; texte: string } {
+  let cheminReel: string | null = null;
+  const real = (p: string, garder: boolean): string => {
     try {
-      return realpathSync.native(p);
+      const r = realpathSync.native(p);
+      if (garder) cheminReel = r;
+      return r;
     } catch (e) {
       return `illisible (${(e as NodeJS.ErrnoException).code ?? 'erreur'})`;
     }
   };
-  return `point de montage « ${dossier} » → chemin réel « ${real(dossier)} » ; parent → « ${real(dirname(dossier))} »`;
+  const nom = pose === 'jonction' ? 'jonction vers le volume' : 'point de montage';
+  const texte = `${nom} « ${dossier} » → chemin réel « ${real(dossier, true)} » ; parent → « ${real(dirname(dossier), false)} »`;
+  return { cheminReel, texte };
 }
 
+/**
+ * Point de montage (`mountvol`) : `dossier` est un dossier vide, déjà créé. Fait établi à la quatrième recette Windows : son chemin
+ * réel se relève (le point de montage tel qu'il a été donné, suivi d'une barre) ; le produit le tient pour à sa place (avenant D-240).
+ */
 export async function avecDisqueVirtuel(ctx: Pick<TestContext, 'skip'>, dossier: string, essai: (disque: DisqueVirtuel) => Promise<void>): Promise<void> {
-  if (sh('fltmc', []).status !== 0) ctx.skip('droits d’administrateur absents (fltmc) : disque virtuel impossible');
-  if (sh('where', ['diskpart']).status !== 0) ctx.skip('diskpart absent');
+  await avecDisqueVirtuelPose(ctx, dossier, 'mountvol', essai);
+}
+
+/**
+ * Variante sans point de montage (avenant D-240) : le disque est attaché sans lettre, puis `dossier` (**absent** : la jonction le
+ * crée ; son parent existe) devient une jonction vers le chemin du volume (`\\?\Volume{…}\`). La jonction est toujours retirée par
+ * `rmdir` (elle seule, jamais le contenu du disque), puis le disque détaché. Même verrou, même relevé au journal.
+ */
+export async function avecDisqueVirtuelParJonction(ctx: Pick<TestContext, 'skip'>, dossier: string, essai: (disque: DisqueVirtuel) => Promise<void>): Promise<void> {
+  await avecDisqueVirtuelPose(ctx, dossier, 'jonction', essai);
+}
+
+async function avecDisqueVirtuelPose(ctx: Pick<TestContext, 'skip'>, dossier: string, pose: Pose, essai: (disque: DisqueVirtuel) => Promise<void>): Promise<void> {
+  if (sh('fltmc', []).status !== 0) sauter(ctx, 'droits d’administrateur absents (fltmc) : disque virtuel impossible');
+  if (sh('where', ['diskpart']).status !== 0) sauter(ctx, 'diskpart absent');
   await prendreVerrou(ctx);
   try {
-    await avecDisqueVirtuelVerrouille(ctx, dossier, essai);
+    await avecDisqueVirtuelVerrouille(ctx, dossier, pose, essai);
   } finally {
     try {
       rmdirSync(VERROU);
@@ -96,7 +142,7 @@ export async function avecDisqueVirtuel(ctx: Pick<TestContext, 'skip'>, dossier:
   }
 }
 
-async function avecDisqueVirtuelVerrouille(ctx: Pick<TestContext, 'skip'>, dossier: string, essai: (disque: DisqueVirtuel) => Promise<void>): Promise<void> {
+async function avecDisqueVirtuelVerrouille(ctx: Pick<TestContext, 'skip'>, dossier: string, pose: Pose, essai: (disque: DisqueVirtuel) => Promise<void>): Promise<void> {
   const work = mkdtempSync(join(tmpdir(), 'pos-d233-vhd-'));
   // Nom de volume propre à cet appel (32 caractères au plus en NTFS) : jamais le volume d'un autre essai.
   const label = `D233${process.pid.toString(36)}${Date.now().toString(36)}`.slice(0, 32).toUpperCase();
@@ -111,24 +157,38 @@ async function avecDisqueVirtuelVerrouille(ctx: Pick<TestContext, 'skip'>, dossi
   try {
     const created = script('creer', [`create vdisk file="${vhd}" maximum=64 type=expandable`, `select vdisk file="${vhd}"`, 'attach vdisk', 'create partition primary', 'automount disable', `format fs=ntfs quick label=${label}`]);
     attached = /attach/i.test(created.stdout ?? '') || created.status === 0;
-    if (created.status !== 0) ctx.skip(`création du disque virtuel impossible (diskpart : ${(created.stdout ?? '').trim().slice(-160)})`);
+    if (created.status !== 0) sauter(ctx, `création du disque virtuel impossible (diskpart : ${(created.stdout ?? '').trim().slice(-160)})`);
     const volume = sh('powershell', ['-NoProfile', '-Command', `(Get-Volume -FileSystemLabel ${label} | Select-Object -First 1).UniqueId`]).stdout?.trim() ?? '';
-    if (!/^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$/.test(volume)) ctx.skip(`identifiant du volume introuvable (PowerShell : « ${volume.slice(0, 80)} »)`);
-    const mount = sh('mountvol', [dossier, volume]);
-    if (mount.status !== 0) ctx.skip(`point de montage impossible (mountvol : ${`${mount.stdout}${mount.stderr}`.trim().slice(0, 120)})`);
+    if (!/^\\\\\?\\Volume\{[0-9a-fA-F-]+\}\\$/.test(volume)) sauter(ctx, `identifiant du volume introuvable (PowerShell : « ${volume.slice(0, 80)} »)`);
+    if (pose === 'jonction') {
+      // Sans point de montage ni lettre : une jonction vers le chemin du volume ; `mklink /J` crée le dossier.
+      const mk = sh('cmd', ['/d', '/c', 'mklink', '/J', dossier, volume]);
+      if (mk.status !== 0) sauter(ctx, `jonction vers le volume impossible (mklink : ${`${mk.stdout}${mk.stderr}`.trim().slice(0, 120)})`);
+    } else {
+      const mount = sh('mountvol', [dossier, volume]);
+      if (mount.status !== 0) sauter(ctx, `point de montage impossible (mountvol : ${`${mount.stdout}${mount.stderr}`.trim().slice(0, 120)})`);
+    }
     mounted = true;
-    console.log(`[d233-disque-virtuel] ${releve(dossier)}`);
+    const vu = releve(dossier, pose);
+    console.log(`[d233-disque-virtuel] ${vu.texte}`);
     await essai({
       volume,
+      cheminReel: vu.cheminReel,
+      releve: vu.texte,
       donnerLettre: async () => {
         const free = 'RSTUVWXYZ'.split('').find((l) => sh('cmd', ['/d', '/c', `if exist ${l}:\\ (exit 1)`]).status === 0);
-        if (!free) return ctx.skip('aucune lettre libre pour le disque virtuel');
+        if (!free) sauter(ctx, 'aucune lettre libre pour le disque virtuel');
         script('lettre', [`select vdisk file="${vhd}"`, 'select partition 1', `assign letter=${free}`]);
+        console.log(`[d233-disque-virtuel] après la lettre ${free}: : ${releve(dossier, pose).texte}`);
         return free;
       },
     });
   } finally {
-    if (mounted) sh('mountvol', [dossier, '/D']);
+    // Point de montage : démonté. Jonction : retirée elle-même par `rmdir` (sans `/s` : jamais le contenu du disque).
+    if (mounted) {
+      const retrait = pose === 'jonction' ? sh('cmd', ['/d', '/c', 'rmdir', dossier]) : sh('mountvol', [dossier, '/D']);
+      if (retrait.status !== 0) console.log(`[d233-disque-virtuel] retrait impossible (${pose}) : ${`${retrait.stdout}${retrait.stderr}`.trim().slice(0, 120)}`);
+    }
     if (attached) script('detacher', [`select vdisk file="${vhd}"`, 'detach vdisk']);
     removeTreeSync(work);
   }
