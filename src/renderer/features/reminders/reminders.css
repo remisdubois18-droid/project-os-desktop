@@ -2,7 +2,7 @@
 .reminders { position: relative; display: flex; justify-content: flex-end; margin-bottom: var(--space-2); }
 .reminders-button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 28px; min-width: 24px; }
 .reminders-count { display: inline-block; min-width: 1.6em; padding: 0 var(--space-2); text-align: center; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-weight: 700; }
-.reminders-panel { position: absolute; top: calc(100% + var(--space-1)); right: 0; z-index: 30; width: min(560px, 100%); max-height: min(70vh, 640px); overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-4); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); display: grid; gap: var(--space-3); }
+.reminders-panel { position: absolute; top: calc(100% + var(--space-1)); right: 0; z-index: 30; width: min(560px, 100%); max-height: min(70vh, 640px); overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-4); box-shadow: var(--shadow-pop); display: grid; gap: var(--space-3); }
 .reminders-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
 .reminders-head h2 { font-size: 1.05rem; margin: 0; }
 .reminders-date { margin: 0; }
