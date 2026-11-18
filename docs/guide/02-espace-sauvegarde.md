@@ -8,7 +8,7 @@ Cas d’usage : UC-02, UC-03. [Retour au sommaire](README.md)
 | Espace ouvert sur un autre poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `workspace-lock.spec.ts`) |
 | Mise à jour d’un ancien espace avec sauvegarde de sécurité — UC-03 | Vérifié sous Linux (e2e `opening-progress.spec.ts`) |
 | Sauvegarder, vérifier, restaurer à l’identique ou comme copie — UC-03 | Vérifié sous Linux (e2e `resilience.spec.ts`) |
-| Sauvegarde programmée : réglage, passage, fichier chiffré relisible, rappel « Sauvegarde ancienne » — UC-03 | Vérifié sous Linux selon `STATUS.md` (e2e `sauvegarde-programmee.spec.ts`) ; **Windows non vérifié** (clé USB, OneDrive, antivirus, coffre du système) |
+| Sauvegarde programmée : réglage, passage, fichier chiffré relisible, rappel de sauvegarde ancienne — UC-03 | Vérifié sous Linux selon `STATUS.md` (e2e `sauvegarde-programmee.spec.ts`) ; **Windows non vérifié** (clé USB, OneDrive, antivirus, coffre du système) |
 | Export des données chiffré ou en clair — UC-03 | Essai e2e écrit (`export-au-choix.spec.ts`), non rejoué pour cette mise à jour du guide ; texte relu sur le code de l’écran ; **Windows non vérifié** |
 | Nom de fichier réservé par Windows dans une sauvegarde | Refus expliqué sous Windows : **Windows non vérifié** |
 
