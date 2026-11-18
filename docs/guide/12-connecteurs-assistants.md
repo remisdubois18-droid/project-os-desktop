@@ -273,8 +273,12 @@ de cocher ce qui peut partir **en plus** — aucune case n’est cochée d’ava
 | Donnée | Ce qui part quand elle est cochée |
 |---|---|
 | **Textes longs** | Le contenu des champs de texte long des éléments envoyés (description, commentaire…), coupé à 1 500 caractères par champ |
-| **Personnes** | Les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…) |
+| **Personnes** | Les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…). Décochée, cette case ne retire que ces champs : voir la mise en garde sous le tableau |
 | **Montants** | Les montants prévu, engagé et réalisé des lignes budgétaires que la méthode du projet désigne ; aucun autre nombre |
+
+**Un nom peut partir sans la case « Personnes ».** Un nom écrit dans le titre d’un élément part toujours : le titre
+fait partie du minimum. Un nom écrit dans un texte long part si « Textes longs » est coché. Il en va de même d’un
+montant écrit dans un titre ou dans un texte long.
 
 1. Cochez les données voulues, puis **Enregistrer le réglage**. Le choix vaut pour tous les comptes.
 2. Sous « Accord de chaque connexion pour ces données », cochez la phrase d’accord de chaque connexion concernée, puis
@@ -287,15 +291,22 @@ Décocher une donnée la retire aussi des accords déjà donnés : la recocher r
 si la destination de la connexion change ou si son accord général est retiré ou renouvelé. Si le réglage ou l’accord
 change pendant un envoi, la réponse reçue n’est ni affichée ni gardée. Chaque changement est inscrit au journal.
 
-Ne partent **jamais**, quel que soit le réglage : transcriptions, enregistrements, fichiers et contenu des documents,
-historique, éléments supprimés, autres projets, secrets, cotation des risques, et tout nombre qui n’est pas un montant
-de ligne budgétaire. Si trop de données sont cochées pour une seule demande, une donnée entière est retirée (la plus
-volumineuse d’abord) et l’aperçu le dit.
+L’assistant « Projet » n’envoie **jamais**, quel que soit ce réglage : transcriptions, enregistrements, fichiers et
+contenu des documents, historique, éléments supprimés, autres projets, secrets, cotation des risques, et tout nombre qui
+n’est pas un montant de ligne budgétaire. Si trop de données sont cochées pour une seule demande, une donnée entière est
+retirée (la plus volumineuse d’abord) : l’aperçu le dit, et le texte envoyé prévient l’assistant que certains éléments
+ne lui ont pas été transmis.
+
+**Ce réglage ne concerne que l’assistant « Projet » ; il ne retire rien des autres envois.** « Réunion — résumé » et
+« Réunion — actions » envoient la transcription entière (ou le texte) que vous leur donnez, noms et propos compris ; la
+transcription par un service extérieur envoie l’enregistrement audio. Chacun de ces envois a son propre accord, montré
+avant l’envoi.
 
 **En espace d’équipe, ce réglage n’est pas encore partagé entre les postes** : il vaut pour le poste où il a été fait.
 Sur un poste où il n’a pas été fait — un poste qui vient de rejoindre l’équipe, par exemple — **aucune** de ces trois
-données n’est envoyée. Le panneau le rappelle. Ce réglage concerne l’assistant « Projet » ; les autres assistants
-envoient ce que décrit leur accord, montré avant chaque envoi.
+données n’est envoyée. Le panneau le rappelle. En équipe, seul un compte qui a le droit « Lire le
+réglage des données envoyées à l’IA » (groupe « Utilisation de l’IA ») voit ce réglage et le nom de qui l’a fait ; les
+préréglages Contributeur, Valideur et Observateur ne l’ont pas.
 
 **Limites.**
 
@@ -305,8 +316,10 @@ envoient ce que décrit leur accord, montré avant chaque envoi.
   du projet (référence, type, titre, état, étape, dates). Administration : les versions publiées des méthodes (types,
   champs, états, étapes) ; les textes de configuration partent **tels que saisis** et peuvent nommer un projet.
   Résumé : des consignes fixes et la transcription de la réunion, en une seule demande. Les éléments non lisibles avec
-  vos droits ne partent pas. L’aperçu liste les « classes de données autorisées ». Pour l’assistant « Projet », un
-  administrateur peut y ajouter textes longs, personnes et montants (« Choisir les données envoyées à l’IA », plus haut).
+  vos droits ne partent pas. L’aperçu liste les « classes de données autorisées » par l’accord de la connexion. Les
+  textes longs, personnes et montants qu’un administrateur a cochés pour l’assistant « Projet » ne figurent pas dans cette
+  liste : l’aperçu les dit dans ses mentions (« Données ajoutées par le réglage de l’espace », « Données retirées avant
+  l’envoi ») et dans « Contenu exact de la requête » (« Choisir les données envoyées à l’IA », plus haut).
 - **Droits.** L’assistant Projet demande de pouvoir lire le projet entier : pas d’assistant sur une copie partielle.
   En équipe, il faut avoir choisi son compte (« Choisissez votre compte pour utiliser l’assistant. »). Le résumé n’est
   proposé qu’en espace individuel et si la réunion a une transcription sur ce poste.
