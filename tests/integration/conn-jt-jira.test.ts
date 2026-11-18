@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CONNECTOR_CATALOG, connectorActivatable, connectorStatusLabel } from '../../src/core/connectors/catalog';
-import { parseDescriptor } from '../../src/core/connectors/descriptor';
+import { descriptorHeaders, parseDescriptor } from '../../src/core/connectors/descriptor';
 import { JIRA_DESCRIPTOR } from '../../src/core/connectors/descriptors/jira';
 import { PROVIDED_DESCRIPTORS } from '../../src/core/connectors/descriptors/index';
 import { availableDescriptors } from '../../src/backend/modules/connectors/descriptor-source';
@@ -69,7 +69,7 @@ describe('descripteur et catalogue fournis', () => {
     const text = JSON.stringify(JIRA_DESCRIPTOR);
     for (const name of ['To Do', 'In Progress', 'Done', 'À faire', 'En cours', 'Terminé', 'Highest', 'High', 'Medium', 'Low', 'Lowest', 'Bug', 'Task', 'Story']) expect(text, name).not.toContain(`"${name}"`);
     expect(text).not.toMatch(/atlassian\.net"/);
-    expect(JIRA_DESCRIPTOR.records.columns.map((c) => c.label)).toEqual(['Clé', 'Titre', 'Statut', 'Catégorie de statut', 'Type', 'Priorité', 'Auteur', 'Responsable', 'Projet', 'Étiquettes', 'Échéance', 'Mis à jour']);
+    expect(JIRA_DESCRIPTOR.records.columns.map((c) => c.label)).toEqual(['Clé', 'Titre', 'Statut', 'Catégorie de statut', 'Type', 'Priorité Jira', 'Auteur', 'Responsable', 'Projet', 'Étiquettes', 'Échéance', 'Mis à jour']);
     // Les champs demandés à Jira sont exactement ceux que lisent les colonnes (rien de plus n'est rapatrié).
     const asked = JIRA_DESCRIPTOR.resource.query.fields!.split(',').sort();
     const read = [...new Set(JIRA_DESCRIPTOR.records.columns.map((c) => c.pointer.split('/')[2]).filter((f): f is string => !!f))].sort();
@@ -119,6 +119,55 @@ describe('Jira Cloud de bout en bout', () => {
     expect(a.rows.map((r) => r.title).sort()).toEqual(['Ticket 1', 'Ticket 2', 'Ticket 3']);
   });
 
+  it('aperçu exact, cellule par cellule (relance 1, I1) : ticket 1 = INTRA-1, new, web; urgent, 2026-11-15, Bruno Petit ; ticket 2 sans étiquette ni responsable : cellules vides', async () => {
+    jira.issues.push(...jiraIssues(3));
+    // Seules les colonnes reliées sont lues : chaque colonne est reliée tour à tour à un champ de l'action, sur une connexion
+    // distincte (une source n'appartient qu'à une connexion : la JQL, bornée sur une date propre, les distingue), et l'aperçu
+    // (valeur « fichier » de la ligne nouvelle) est relu. Rien n'est appliqué.
+    let n = 0;
+    const cells = async (column: string, target: string): Promise<Record<string, string>> => {
+      const jql = `created >= "2000-01-0${++n}" ORDER BY created ASC`;
+      const id = await createSource(JIRA_TOKEN, { label: `Jira ${column}`, source: { ...SOURCE, filters: { jql } }, fields: [...FIELDS, { target, column }] });
+      const a = await analyse(id);
+      expect(a.problems, column).toEqual([]);
+      expect(a.rows.flatMap((r) => r.errors), column).toEqual([]);
+      // Cellule vide : aucune valeur à écrire, donc aucun changement de ce champ sur la ligne (rendu ici par « »).
+      return Object.fromEntries(a.rows.map((r) => [r.title, r.changes.find((c) => c.target === target)?.file ?? '']));
+    };
+    const key = await cells('Clé', 'field:description');
+    const category = await cells('Catégorie de statut', 'field:description');
+    const labels = await cells('Étiquettes', 'field:description');
+    const due = await cells('Échéance', 'field:echeance');
+    const owner = await cells('Responsable', 'field:responsable');
+    expect(key).toEqual({ 'Ticket 1': 'INTRA-1', 'Ticket 2': 'INTRA-2', 'Ticket 3': 'INTRA-3' });
+    expect(category).toEqual({ 'Ticket 1': 'new', 'Ticket 2': 'new', 'Ticket 3': 'new' });
+    // Liste jointe par « ; » ; le ticket 2 (et le 3) n'a aucune étiquette.
+    expect(labels).toEqual({ 'Ticket 1': 'web; urgent', 'Ticket 2': '', 'Ticket 3': '' });
+    // Échéance lue « 2026-11-15 » (date Jira), montrée à l'aperçu sous la forme française.
+    expect(due).toEqual({ 'Ticket 1': '15/11/2026', 'Ticket 2': '15/11/2026', 'Ticket 3': '15/11/2026' });
+    // Le ticket 2 n'a pas de responsable (`assignee: null`) : cellule vide, sans erreur.
+    expect(owner).toEqual({ 'Ticket 1': 'Bruno Petit', 'Ticket 2': '', 'Ticket 3': 'Bruno Petit' });
+    expect(await items()).toHaveLength(0);
+  });
+
+  it('correspondances proposées d’office (relance 1, I2) : « Priorité Jira » n’est pas reliée à la priorité de l’action ; avec les seules cases cochées d’office, aucune ligne refusée', async () => {
+    jira.issues.push(...jiraIssues(3));
+    // Règle du formulaire (`rowsFrom` de `ConnectionForm.tsx`, non importable ici : rendu typé pour le navigateur) : un champ
+    // est coché d'office quand une colonne lue porte son libellé, sauf le statut (D-50). Les priorités d'un site Jira
+    // (« Moyenne »…) ne sont jamais des valeurs de la méthode : la colonne ne porte pas le nom du champ et n'est donc pas
+    // reliée d'office (décision réversible de l'orchestrateur, relance 1 de CONN-JT). L'e2e vérifie la case à l'écran.
+    const inspection = await g.app.call('connectors.inspect', { projectId: g.projectId, typeKey: 'action' });
+    const headers = descriptorHeaders(JIRA_DESCRIPTOR);
+    expect(inspection.targets.find((t) => t.key === 'field:priorite')?.label).toBe('Priorité');
+    const offered = inspection.targets.filter((t) => t.key !== 'state' && headers.includes(t.label));
+    expect(offered.map((t) => [t.key, t.label])).toEqual([['title', 'Titre'], ['field:responsable', 'Responsable'], ['field:echeance', 'Échéance']]);
+    const id = await createSource(JIRA_TOKEN, { fields: offered.map((t) => ({ target: t.key, column: t.label })), valueMappings: {} });
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.rows.flatMap((r) => r.errors)).toEqual([]);
+    expect(a.rows.map((r) => r.status)).toEqual(['create', 'create', 'create']);
+  });
+
   it('filtre JQL saisi : seuls les tickets du projet choisi sont lus', async () => {
     jira.issues.push(...jiraIssues(2), ...jiraIssues(3, 1, undefined, 'AUTRE'));
     const id = await createSource(JIRA_TOKEN, { source: { ...SOURCE, filters: { jql: 'project = AUTRE ORDER BY created ASC' } } });
@@ -147,16 +196,27 @@ describe('jeton absent, refusé, mauvaise authentification, quota', () => {
     expect(await items()).toHaveLength(0);
   });
 
-  it('jeton refusé par Jira (401) : message clair, le jeton n’apparaît pas', async () => {
+  it('jeton refusé par Jira (401) : test de connexion et analyse en échec, message clair ; ni le jeton ni la forme Base64 « adresse:jeton » n’apparaissent', async () => {
     jira.issues.push(...jiraIssues(2));
-    const id = await createSource('ATATT-mauvais-jeton-FAUX');
+    const wrong = 'ATATT-mauvais-jeton-FAUX';
+    const id = await createSource(wrong);
+    const sent = Buffer.from(`${JIRA_EMAIL}:${wrong}`, 'utf8').toString('base64');
+    const test = JSON.stringify(await g.app.call('connectors.testRemote', { id }).catch((e: Error) => ({ thrown: e.message })));
+    expect(test).toContain('"ok":false');
+    expect(test).toContain('401');
     const out = await refusal(id);
     expect(out).toContain('accès refusé par l’outil (401). Vérifiez le jeton');
-    expect(out).not.toContain('ATATT-mauvais-jeton-FAUX');
+    // Le serveur a bien reçu la forme Base64 (précondition) ; elle ne ressort dans aucun message.
+    expect(jira.log.every((l) => l.headers.authorization === `Basic ${sent}`)).toBe(true);
+    for (const text of [test, out]) {
+      expect(text).not.toContain(wrong);
+      expect(text).not.toContain(sent);
+      expect(text).not.toContain(sent.slice(0, 24));
+    }
     expect(await items()).toHaveLength(0);
   });
 
-  it('jeton seul (« Bearer ») : Jira le refuse (401), message clair, rien n’est créé', async () => {
+  it('DÉFAUT FIGÉ, à inverser quand D-JT-3 sera traité : jeton seul (« Bearer ») accepté par le service puis refusé par Jira (401), rien n’est créé', async () => {
     // Le formulaire n'offre que Basic (`auth` du descripteur) ; le service, lui, ne vérifie pas encore que l'authentification
     // rangée est l'une de celles du descripteur (demande au coordinateur, fiche CONN-JT) : l'essai fixe l'issue d'aujourd'hui.
     jira.issues.push(...jiraIssues(1));
