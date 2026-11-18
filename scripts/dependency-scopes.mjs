@@ -24,4 +24,6 @@ export const SCOPED_EXTERNAL = [
   { pkg: 'imapflow', re: /^imapflow$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
   { pkg: 'nodemailer', re: /^nodemailer$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
   { pkg: 'pdfjs-dist', re: /^pdfjs-dist(\/build\/pdf(\.worker)?\.min\.mjs(\?url)?)?$/, where: 'renderer/components/viewer/', allows: (f) => f.startsWith('renderer/components/viewer/') },
+  // @svar-ui/react-gantt : vue Gantt du Planning (BAO-3), composant `Gantt` et sa feuille sans police (`style.css`), dans `renderer/features/projects/gantt/` seulement.
+  { pkg: '@svar-ui/react-gantt', re: /^@svar-ui\/react-gantt(\/style\.css)?$/, where: 'renderer/features/projects/gantt/', allows: (f) => f.startsWith('renderer/features/projects/gantt/') },
 ];
