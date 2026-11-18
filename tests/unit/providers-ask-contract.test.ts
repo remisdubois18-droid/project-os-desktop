@@ -14,6 +14,7 @@ import { ProviderService } from '../../src/backend/modules/providers/service';
 import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { providersParams, type AskPreview } from '../../src/core/contracts/api/providers';
+import { assistantSettingsParams } from '../../src/core/contracts/api/assistantSettings';
 import { ASK_ASSISTANTS, ASK_QUESTION_MAX } from '../../src/core/providers';
 
 const ok = (method: keyof typeof providersParams, value: unknown) => providersParams[method].safeParse(value).success;
@@ -111,7 +112,8 @@ describe('catalogue, gestionnaires et précisions d’accès', () => {
 
   it('un gestionnaire par méthode du contrat (le dispatcher l’exige)', () => {
     const handlers = providersModule.createHandlers!({ requireSession: () => { throw new Error('non appelé'); }, secrets: new MemorySecretStore(), app: { call: () => Promise.reject(new Error('non appelé')) } } as never);
-    expect(Object.keys(handlers).sort()).toEqual(Object.keys(providersParams).sort());
+    // Le module sert aussi les méthodes `assistantSettings.*` (AP-T15, contrat nouveau).
+    expect(Object.keys(handlers).sort()).toEqual([...Object.keys(providersParams), ...Object.keys(assistantSettingsParams)].sort());
     for (const m of ['providers.askPreview', 'providers.ask', 'providers.askRuns']) expect(typeof (handlers as Record<string, unknown>)[m], m).toBe('function');
   });
 
