@@ -52,6 +52,18 @@
   --hatch: rgba(0, 0, 0, 0.32);
   --timeline-todo: #5b7fc7;
   --timeline-cancelled: #9aa3b0;
+  /* Graphiques (BAO-6) : séries validées (bande de clarté, chroma, daltonismes, contraste 3:1 sur la surface), axes et textes. */
+  --chart-planned: #2b5797;
+  --chart-committed: #c2620a;
+  --chart-actual: #7a4fc4;
+  --chart-envelope: #4a5465;
+  --chart-progress: #2b5797;
+  --chart-text: #4a5465;
+  --chart-axis: #7a8492;
+  --chart-grid: #e3e6eb;
+  --chart-surface: #ffffff;
+  --chart-border: #d9dde3;
+  --chart-decal: rgba(255, 255, 255, 0.55);
   /* Pages et images de document : restent claires en thème sombre (c'est la page, pas l'interface). */
   --paper: #ffffff;
   --paper-text: #1c2330;
@@ -146,6 +158,17 @@
   --hatch: rgba(255, 255, 255, 0.3);
   --timeline-todo: #7ea2e6;
   --timeline-cancelled: #9aa6b8;
+  --chart-planned: #5b8ee0;
+  --chart-committed: #c97a1e;
+  --chart-actual: #9370d8;
+  --chart-envelope: #c3cad6;
+  --chart-progress: #5b8ee0;
+  --chart-text: #c3cad6;
+  --chart-axis: #8794a8;
+  --chart-grid: #2c3441;
+  --chart-surface: #242c38;
+  --chart-border: #36404f;
+  --chart-decal: rgba(0, 0, 0, 0.45);
   --label-gris-bg: #2c3441; --label-gris-fg: #d5dae3; --label-gris-border: #8794a8;
   --label-bleu-bg: #1c3358; --label-bleu-fg: #c9dcfb; --label-bleu-border: #8ab4f8;
   --label-vert-bg: #173a24; --label-vert-fg: #bfe8cc; --label-vert-border: #74cc90;

@@ -9,6 +9,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { plural } from '../../components/text';
+import { BudgetCockpitChart } from './BudgetCockpitChart';
 
 const MAX_ALERTS = 4;
 
@@ -50,6 +51,7 @@ export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </dl>
+      <BudgetCockpitChart summary={s} />
       {alerts.length === 0 ? (
         <p className="muted small">Aucun dépassement ni seuil d’alerte atteint.</p>
       ) : (

@@ -41,6 +41,19 @@ et c’est écrit.
 
 ![Budget](images/e03-budget.webp)
 
+### Graphiques du budget
+
+Sous les alertes, un graphique en barres montre le prévu, l’engagé et le réalisé **par catégorie** (par état si les
+lignes n’ont pas de catégorie), avec l’enveloppe de la fiche projet en trait pointillé quand elle est saisie ; seules
+les mesures configurées par la méthode y figurent et ce sont les totaux de l’onglet, sans autre calcul (une ligne
+annulée reste exclue). L’encart **Budget** du tableau de bord montre les mêmes totaux et l’enveloppe en petites barres,
+sous la liste des montants, qui reste. Les tableaux ne changent pas : le graphique s’ajoute. **Voir les données du
+graphique** ouvre un tableau des mêmes valeurs ; un lecteur d’écran lit une phrase de synthèse en français (« Budget
+par catégorie : 2 catégories. Matériel : … ; dépassement. »). Les barres portent aussi des motifs, pour ne pas dépendre
+de la couleur seule. Le graphique suit le thème clair ou sombre sans recharger ; à l’impression, il garde une largeur
+fixe et le tableau des données est imprimé ouvert. Si le graphique ne peut pas s’afficher, un message le dit et le
+tableau des données reste. Vérifié sous Linux (e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
+
 ## Charge et capacité
 
 Onglet **Charge** : charge par ressource et par période (semaine ou mois, selon la méthode), à partir des éléments (responsable, dates, charge). Saisissez
