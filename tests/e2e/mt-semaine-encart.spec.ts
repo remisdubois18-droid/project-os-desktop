@@ -1,0 +1,67 @@
+/**
+ * MT-SEMAINE (UC-15) sur le produit assemblé : l'encart « À faire cette semaine » de « Mon travail » compte les éléments non
+ * terminés dont l'échéance tombe entre aujourd'hui et les six jours suivants, sans reprendre un élément déjà « En retard »,
+ * et ouvre la fiche au clic. « Tous mes projets » montre aussi les éléments des autres ; « Ce qui me concerne » ne garde que les miens.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { addDays } from '../../src/core/domain/dates';
+import { isoToday, launch, sandbox } from './app';
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(`${m as string} : ${r.error.message}`);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+test('« À faire cette semaine » : compté, borné à la semaine, sans doublon avec « En retard », ouvre la fiche', async () => {
+  const s = sandbox();
+  const today = isoToday();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Semaine');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Semaine'));
+  await page.getByLabel('Votre nom').fill('Léa Martin');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  const choice = page.getByTestId('menu-model-choice');
+  if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+
+  const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier semaine', methodKey: 'builtin.simple' });
+  const mk = (title: string, responsable: string, echeance: string | null) =>
+    api<{ id: string; rev: number }>(page, 'items.create', { projectId: projet.id, typeKey: 'action', title, fields: { responsable, ...(echeance ? { echeance } : {}) } });
+  await mk('Échéance aujourd’hui', 'Léa Martin', today);
+  await mk('Échéance dans six jours', 'Léa Martin', addDays(today, 6));
+  await mk('Échéance dans sept jours', 'Léa Martin', addDays(today, 7));
+  await mk('Déjà en retard', 'Léa Martin', addDays(today, -1));
+  await mk('Pour Carla cette semaine', 'Carla', addDays(today, 3));
+  const fait = await mk('Terminée cette semaine', 'Léa Martin', addDays(today, 2));
+  await api(page, 'items.transition', { id: fait.id, rev: fait.rev, to: 'terminee' });
+
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail', exact: true }).click();
+
+  const week = page.locator('[data-cockpit="my-work-week"]');
+  await page.getByRole('button', { name: 'Tous mes projets' }).click();
+  await expect(week).toContainText('Échéance aujourd’hui');
+  await expect(week).toContainText('Échéance dans six jours');
+  await expect(week).toContainText('Pour Carla cette semaine');
+  await expect(week).not.toContainText('Échéance dans sept jours');
+  await expect(week).not.toContainText('Déjà en retard');
+  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toContainText('Déjà en retard');
+
+  // « Ce qui me concerne » : seulement les éléments désignés au nom du profil.
+  await page.getByRole('button', { name: 'Ce qui me concerne' }).click();
+  await expect(week).toContainText('Échéance aujourd’hui');
+  await expect(week).not.toContainText('Pour Carla cette semaine');
+
+  // Ouverture de la fiche au clic.
+  await week.getByRole('button', { name: /Échéance dans six jours/ }).click();
+  await expect(page.getByRole('dialog', { name: /Échéance dans six jours/ })).toBeVisible();
+  await app.close();
+});

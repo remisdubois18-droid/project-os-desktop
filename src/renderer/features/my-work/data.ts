@@ -19,9 +19,21 @@ import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import type { ProjectSummary, Proposal } from '../../../core/contracts/entities';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { dueThisWeek } from '../../../core/domain/my-work-week';
 import { searchFold } from '../../../core/domain/search-text';
 import { call, callFor } from '../../api/client';
 import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
+
+/**
+ * Encart « À faire cette semaine » (MT-SEMAINE) : clé ajoutée ici, après les encarts du modèle (`MY_WORK_ENCARTS`, contrat d'un
+ * autre chantier — voir la demande au coordinateur de la fiche) ; une disposition enregistrée sans cette clé la reçoit à la fin.
+ */
+export const MY_WORK_WEEK = 'this-week';
+
+/** Tous les encarts connus de l'écran : ceux du modèle, puis « À faire cette semaine ». */
+export function myWorkEncarts(): readonly string[] {
+  return [...MY_WORK_ENCARTS, MY_WORK_WEEK];
+}
 
 /** Lectures faites par projet. */
 const READS = ['projects.get', 'items.list', 'meetings.list', 'proposals.list'] as const;
@@ -38,6 +50,8 @@ export interface ProjectWork {
   project: ProjectSummary;
   overdue: CockpitEntry[];
   decisions: CockpitEntry[];
+  /** À faire cette semaine : éléments ouverts à échéance entre aujourd'hui et `weekEnd` (MT-SEMAINE) ; absent = rien. */
+  week?: CockpitEntry[];
   meetings: MeetingSummary[];
   proposals: Proposal[];
   /** Méthodes non lues faute de droit (aucun appel fait). */
@@ -82,6 +96,7 @@ export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
         ...p,
         overdue: p.overdue.filter((e) => items.has(e.id)),
         decisions: p.decisions.filter((e) => items.has(e.id)),
+        week: (p.week ?? []).filter((e) => items.has(e.id)),
         meetings: p.meetings.filter((m) => meetings.has(m.item.id)),
         proposals: p.proposals.filter((x) => proposalIsMine(p, x)),
       };
@@ -93,12 +108,13 @@ export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
  * Vrai si au moins une ligne d'un encart **affiché** me concerne (sinon l'écran montre « Tous mes projets » au premier affichage) ;
  * `encarts` : clés des encarts visibles (disposition R-51), tous par défaut.
  */
-export function hasMine(w: MyWork, encarts: readonly string[] = MY_WORK_ENCARTS): boolean {
+export function hasMine(w: MyWork, encarts: readonly string[] = myWorkEncarts()): boolean {
   const shown = new Set(encarts);
   return scopeWork(w, 'mine').projects.some(
     (p) =>
       (shown.has('overdue') && p.overdue.length > 0) ||
       (shown.has('decisions') && p.decisions.length > 0) ||
+      (shown.has(MY_WORK_WEEK) && (p.week ?? []).length > 0) ||
       (shown.has('meetings-week') && p.meetings.length > 0) ||
       (shown.has('proposals') && p.proposals.length > 0),
   );
@@ -163,7 +179,7 @@ export function scopeOf(mem: ScopeMemory | null, w: MyWork | undefined, encarts:
  */
 
 /** Catégories dont la liste peut être ouverte en entier (les deux encarts tronqués à douze lignes). */
-export type MyWorkListKind = 'overdue' | 'decisions';
+export type MyWorkListKind = 'overdue' | 'decisions' | 'week';
 
 /** Élément d'une liste complète : l'entrée du cockpit et son projet d'origine (avec son état de lecture). */
 export interface MyWorkRow {
@@ -178,11 +194,12 @@ export interface MyWorkRow {
 export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
   overdue: ['projects.get', 'items.list'],
   decisions: ['projects.get', 'items.list'],
+  week: ['projects.get', 'items.list'],
 };
 
 /** Tous les éléments d'une catégorie, dans le même ordre que l'encart (projets puis ordre du noyau), sans limite. */
 export function workRows(w: MyWork | undefined, kind: MyWorkListKind): MyWorkRow[] {
-  return (w?.projects ?? []).flatMap((p) => p[kind].map((e) => ({ p, e })));
+  return (w?.projects ?? []).flatMap((p) => (p[kind] ?? []).map((e) => ({ p, e })));
 }
 
 /**
@@ -207,7 +224,7 @@ export function listCoverage(w: MyWork, kind: MyWorkListKind): { partial: number
 
 /** Ligne secondaire d'un élément (projet, puis assignée et échéance ou état) — identique dans l'encart et la liste. */
 export function rowMeta(kind: MyWorkListKind, { p, e }: MyWorkRow): string {
-  const parts = kind === 'overdue' ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null] : [p.project.name, e.stateLabel];
+  const parts = kind === 'overdue' || kind === 'week' ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null] : [p.project.name, e.stateLabel];
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -262,7 +279,7 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
   } catch (e) {
     if (e instanceof SupersededLoadError) throw e;
     // Un projet devenu illisible ne masque pas les autres projets de l'espace ; signaler les lectures manquantes.
-    return { project, overdue: [], decisions: [], meetings: [], proposals: [], skipped: [], failed: [...READS], mine: { itemIds: [], meetingIds: [] } };
+    return { project, overdue: [], decisions: [], week: [], meetings: [], proposals: [], skipped: [], failed: [...READS], mine: { itemIds: [], meetingIds: [] } };
   }
   const skipped: string[] = [];
   const failed: string[] = [];
@@ -309,6 +326,7 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
   return {
     project,
     overdue: cockpit?.overdue ?? [],
+    week: detail ? dueThisWeek(detail.method.definition, items, today, weekEnd) : [],
     decisions: cockpit?.pendingDecisions ?? [],
     meetings: week,
     proposals,
