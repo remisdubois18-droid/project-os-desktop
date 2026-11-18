@@ -1,14 +1,15 @@
 /**
- * Panneau « Outlook » de l'écran d'une réunion (chantier CONN-M365 ; UC-29, UC-32 ; point d'extension `meetingPanels`) :
- * inviter les participants par Outlook et envoyer un courriel (par exemple le compte rendu) depuis le compte Microsoft 365
- * de la personne. Toujours en deux temps : **aperçu exact**, puis envoi avec **accord explicite** ; un accord ne sert
+ * Panneau « Outlook » de l'écran d'une réunion (chantiers CONN-M365 et CONN-M365-2 ; UC-29, UC-32 ; point d'extension
+ * `meetingPanels`) : inviter les participants par Outlook et envoyer un courriel depuis le compte Microsoft 365 de la
+ * personne, avec, si elle le veut, une version **publiée** du compte rendu en pièce jointe (Word ou page web). Toujours en deux temps : **aperçu exact**, puis envoi avec **accord explicite** ; un accord ne sert
  * qu'une fois ; la trace garde les destinataires et l'objet, jamais le texte.
  *
  * Le panneau ne rend rien tant qu'aucun compte Microsoft 365 n'est connecté sur ce poste (aucun bruit dans l'écran).
  */
 import { useId, useState } from 'react';
-import type { M365Account, M365InvitePreview, MailSendPreview } from '../../../../core/contracts/api/connectors';
+import { M365_MINUTES_FORMATS, type M365Account, type M365InvitePreview, type M365MailPreview } from '../../../../core/contracts/api/connectors';
 import { invitationDefaults } from '../../../../core/connectors/microsoft/invitation';
+import { mimeForDisplay } from '../../../../core/connectors/microsoft/mime';
 import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -16,6 +17,8 @@ import { Button, ErrorBanner, FormField, formatDateTime } from '../../../compone
 import { plural } from '../../../components/text';
 import type { MeetingPanelContext } from '../../types';
 import { splitAddresses, useRun } from './shared';
+
+type M365MinutesFormat = (typeof M365_MINUTES_FORMATS)[number];
 
 function Invite({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M365Account; onSent: () => void }) {
   const uid = useId();
@@ -115,22 +118,42 @@ function Invite({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M
   );
 }
 
+const FORMAT_LABELS: Record<M365MinutesFormat, string> = { docx: 'Document Word (.docx)', html: 'Page web (.html)' };
+const FORMAT_NAMES: Record<M365MinutesFormat, string> = { docx: 'document Word', html: 'page web' };
+
 function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M365Account; onSent: () => void }) {
   const uid = useId();
   const meeting = ctx.project.items.find((i) => i.id === ctx.meetingId);
+  // Versions publiées du compte rendu de cette réunion : seules elles se joignent (jamais le brouillon).
+  const detail = useQuery(() => call('meetings.get', { meetingId: ctx.meetingId }), [ctx.meetingId]);
+  const versions = [...(detail.data?.minutesVersions ?? [])].sort((x, y) => y.version - x.version);
+  const latest = versions[0]?.version ?? null;
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState(meeting ? `Compte rendu — ${meeting.title}` : '');
   const [body, setBody] = useState('');
-  const [preview, setPreview] = useState<MailSendPreview | null>(null);
+  // `null` : la dernière version publiée (choix par défaut) ; 0 : ne rien joindre.
+  const [picked, setPicked] = useState<number | null>(null);
+  const [format, setFormat] = useState<M365MinutesFormat>('docx');
+  const [preview, setPreview] = useState<M365MailPreview | null>(null);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, error, run] = useRun();
-  const input = { id: account.id, projectId: ctx.project.project.id, meetingId: ctx.meetingId, to: splitAddresses(to), subject: subject.trim(), body };
-  const edit = (set: (v: string) => void) => (v: string) => {
+  const version = picked === null ? latest : picked === 0 ? null : picked;
+  const input = {
+    id: account.id,
+    projectId: ctx.project.project.id,
+    meetingId: ctx.meetingId,
+    to: splitAddresses(to),
+    subject: subject.trim(),
+    body,
+    ...(version !== null ? { minutes: { version, format } } : {}),
+  };
+  const edit = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
     setPreview(null);
     setConsent(false);
   };
+  const piece = preview?.attachment ?? null;
   return (
     <fieldset className="connectors-fieldset" data-m365-mail>
       <legend>Envoyer un courriel depuis mon compte</legend>
@@ -140,20 +163,62 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
       <FormField label="Objet" htmlFor={`${uid}-subject`}>
         <input id={`${uid}-subject`} value={subject} onChange={(e) => edit(setSubject)(e.target.value)} />
       </FormField>
-      <FormField label="Texte" htmlFor={`${uid}-body`} hint="Collez ici le compte rendu ou le texte à envoyer : il est envoyé tel quel, en texte brut.">
+      <FormField label="Texte" htmlFor={`${uid}-body`} hint="Texte du message, envoyé tel quel, en texte brut. Le compte rendu publié se joint ci-dessous.">
         <textarea id={`${uid}-body`} rows={6} value={body} onChange={(e) => edit(setBody)(e.target.value)} />
       </FormField>
-      <Button disabled={busy || !to.trim() || !subject.trim() || !body.trim()} onClick={() => void run(async () => { setConsent(false); setNotice(null); setPreview(await call('connectors.m365MailPreview', input)); })}>
+      {versions.length > 0 ? (
+        <>
+          <FormField label="Compte rendu à joindre" htmlFor={`${uid}-version`} hint="Seule une version publiée se joint, jamais le brouillon.">
+            <select id={`${uid}-version`} value={version ?? 0} onChange={(e) => edit(setPicked)(Number(e.target.value))}>
+              {versions.map((v) => (
+                <option key={v.version} value={v.version}>
+                  Version {v.version}, publiée le {formatDateTime(v.publishedAt)}
+                  {v.version === latest ? ' (la dernière)' : ''}
+                </option>
+              ))}
+              <option value={0}>Ne rien joindre</option>
+            </select>
+          </FormField>
+          {version !== null && (
+            <FormField label="Format de la pièce jointe" htmlFor={`${uid}-format`}>
+              <select id={`${uid}-format`} value={format} onChange={(e) => edit(setFormat)(e.target.value as M365MinutesFormat)}>
+                {M365_MINUTES_FORMATS.map((f) => (
+                  <option key={f} value={f}>
+                    {FORMAT_LABELS[f]}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
+        </>
+      ) : (
+        <div className="connectors-actions" data-m365-no-minutes>
+          <span className="small" role="status">
+            {detail.error ? 'Le compte rendu de cette réunion n’a pas pu être lu : aucune pièce ne sera jointe.' : 'Aucune version publiée du compte rendu. Publiez le compte rendu avant de l’envoyer en pièce jointe ; d’ici là, le courriel part sans pièce.'}
+          </span>
+          <Button disabled={busy} onClick={detail.reload}>
+            Relire les versions publiées
+          </Button>
+        </div>
+      )}
+      <Button disabled={busy || !to.trim() || !subject.trim() || !body.trim()} onClick={() => void run(async () => { setConsent(false); setNotice(null); setPreview(null); setPreview(await call('connectors.m365MailPreview', input)); })}>
         Voir le message exact
       </Button>
       {preview && (
         <div aria-label="Message exact" className="connectors-mail-preview">
           <p className="small">
-            Envoyé depuis {preview.from} par {preview.destination} — {plural(preview.to.length, 'destinataire', 'destinataires')} — {preview.size} octets
+            Envoyé depuis {preview.from} par {preview.destination} — {plural(preview.to.length, 'destinataire', 'destinataires')} : {preview.to.join(', ')} — {preview.size.toLocaleString('fr-FR')} octets
+            {piece ? ', pièce jointe comprise' : ', sans pièce jointe'}
           </p>
-          <pre className="small">{preview.message}</pre>
+          {piece && (
+            <p className="small" data-m365-piece>
+              <strong>Pièce jointe</strong> : {piece.fileName} — {FORMAT_NAMES[piece.format]}, version {piece.version} du compte rendu publié, {piece.size.toLocaleString('fr-FR')} octets, empreinte SHA-256 {piece.sha256}.
+              {piece.latestVersion > piece.version ? ` Attention : une version plus récente (version ${piece.latestVersion}) est publiée.` : ''}
+            </p>
+          )}
+          <pre className="small">{mimeForDisplay(preview.message)}</pre>
           <label className="connectors-check">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> J’accepte que ce message soit envoyé à ces destinataires depuis mon compte.
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> {piece ? 'J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires depuis mon compte.' : 'J’accepte que ce message soit envoyé à ces destinataires depuis mon compte.'}
           </label>
           <Button
             variant="primary"
@@ -163,7 +228,7 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
                 await call('connectors.m365MailSend', { ...input, fingerprint: preview.fingerprint, consent: true });
                 setPreview(null);
                 setConsent(false);
-                setNotice(`Message « ${preview.subject} » envoyé.`);
+                setNotice(piece ? `Message « ${preview.subject} » envoyé avec la pièce jointe ${piece.fileName}.` : `Message « ${preview.subject} » envoyé.`);
                 onSent();
               })
             }
@@ -217,7 +282,7 @@ export function MicrosoftMeetingPanel({ ctx }: { ctx: MeetingPanelContext }) {
           <ul className="small">
             {mine.map((s) => (
               <li key={s.id}>
-                {formatDateTime(s.at)} par {s.by} — {s.kind === 'invitation' ? 'invitation' : 'courriel'} « {s.subject} » à {s.recipients.join(', ')} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
+                {formatDateTime(s.at)} par {s.by} — {s.kind === 'invitation' ? 'invitation' : 'courriel'} « {s.subject} » à {s.recipients.join(', ')}{s.attachment ? `, pièce jointe ${s.attachment.fileName}` : ''} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
               </li>
             ))}
           </ul>

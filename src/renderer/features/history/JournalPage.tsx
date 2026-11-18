@@ -76,6 +76,8 @@ export const KIND_LABELS: Record<string, string> = {
   // Listes à cocher des fiches et comptes de messagerie (V2-6, D-7 d'AUD-8).
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
+  m365_account: 'Compte Microsoft 365',
+  m365_send: 'Envoi par Microsoft 365',
   // Jours de travail (calendrier de l'équipe et des personnes) : même libellés que le serveur (`journal-kinds.ts`).
   workcal_team: 'Jours de travail de l’équipe',
   workcal_person: 'Jours de travail d’une personne',

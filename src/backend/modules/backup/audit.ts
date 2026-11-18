@@ -140,6 +140,8 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   ui_template: 'Modèle d’équipe',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
+  m365_account: 'Compte Microsoft 365',
+  m365_send: 'Envoi par Microsoft 365',
   workcal_team: 'Jours de travail de l’équipe',
   workcal_person: 'Jours de travail d’une personne',
 };

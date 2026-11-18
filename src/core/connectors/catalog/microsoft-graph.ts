@@ -6,11 +6,10 @@
  * et un faux serveur Graph (`tests/integration/conn-m365-outlook.test.ts`). Fichiers OneDrive et SharePoint, Planner :
  * hors de ce chantier, retirés des capacités déclarées.
  *
- * **État laissé « conçu » jusqu'à l'intégration** (demande M365-D4 de la fiche du chantier) : le passage à « testé sur
- * serveur simulé » (`status: 'simulated'`, `evidence` = l'essai ci-dessus) exige d'adapter deux essais du catalogue que
- * ce chantier ne possède pas (`tests/unit/connectors-policy.test.ts` : préfixe imposé du fichier de preuve ;
- * `tests/unit/connectors-verification.test.ts` : libellés entrée par entrée). Jamais « vérifié » : aucun compte réel,
- * aucune exécution hébergée consignée (pas de `verification`).
+ * Chantier CONN-M365-2 (2026-11-18, D-256 ; demande M365-D4) : état **« testé sur serveur simulé »**
+ * (`status: 'simulated'`, preuve = l'essai ci-dessus). Jamais « vérifié » : aucun compte Microsoft réel, aucune
+ * exécution hébergée consignée (pas d'attribut `verification`). Compte rendu publié joint au courriel et comptes reliés
+ * par les responsables de projet : même chantier.
  */
 import type { ConnectorCatalogDescriptor } from '../catalog';
 
@@ -24,10 +23,10 @@ export const microsoftGraphEntries: readonly ConnectorCatalogDescriptor[] = [
     transport: 'network',
     capabilities: [
       'agenda Outlook : événements d’une période, proposés comme réunions (lecture seule, à confirmer)',
-      'invitation Outlook et courriel depuis le compte de la personne (aperçu exact, accord, trace)',
+      'invitation Outlook et courriel depuis le compte de la personne, compte rendu publié joint (aperçu exact, accord, trace)',
       'OAuth 2.0 avec PKCE ; identifiant d’application saisi par l’organisation ; jetons dans le coffre du poste',
     ],
-    status: 'designed',
-    evidence: null,
+    status: 'simulated',
+    evidence: 'tests/integration/conn-m365-outlook.test.ts',
   },
 ];

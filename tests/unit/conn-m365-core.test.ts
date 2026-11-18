@@ -3,6 +3,7 @@
  * contrôle de la configuration saisie, traduction des événements Graph en agenda iCalendar relu par le lecteur ICS
  * existant (aucun second lecteur), corps exact d'une invitation.
  */
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseIcs } from '../../src/core/connectors/ics';
 import { CONNECTOR_CATALOG, connectorStatusLabel } from '../../src/core/connectors/catalog';
@@ -51,15 +52,15 @@ describe('Microsoft 365 : configuration et permissions', () => {
     });
   });
 
-  it('catalogue : capacités du chantier seulement ; état laissé « conçu » jusqu’à l’intégration (demande M365-D4), jamais « vérifié »', () => {
+  it('catalogue : capacités du chantier seulement ; état « testé sur serveur simulé », preuve citée, jamais « vérifié » (CONN-M365-2, M365-D4)', () => {
     const d = CONNECTOR_CATALOG.find((c) => c.id === 'microsoft-graph')!;
     expect(d.verification).toBeUndefined();
     expect(d.status).not.toBe('verified');
     expect(d.capabilities.join(' ')).toMatch(/agenda Outlook.*invitation Outlook et courriel.*PKCE/);
     expect(d.capabilities.join(' ')).not.toMatch(/Planner|OneDrive|SharePoint/);
     expect(d.alsoFamilies).toEqual(['Messagerie']);
-    // À l'intégration (M365-D4) : `simulated`, preuve `tests/integration/conn-m365-outlook.test.ts`, libellé « testé sur serveur simulé ».
-    expect([d.status, d.evidence, connectorStatusLabel(d)]).toEqual(['designed', null, 'conçu']);
+    expect([d.status, d.evidence, connectorStatusLabel(d)]).toEqual(['simulated', 'tests/integration/conn-m365-outlook.test.ts', 'testé sur serveur simulé']);
+    expect(existsSync(d.evidence!)).toBe(true);
   });
 });
 
