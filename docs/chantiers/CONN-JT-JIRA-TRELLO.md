@@ -8,7 +8,8 @@
 
 ## Résultats attendus
 
-Jira et Trello passent de « conçus » à « essayés sur serveur simulé » au catalogue ; parcours e2e de connexion, aperçu, accord et lecture ; guide ch. 12 complété.
+Jira passe de « conçu » à « essayé sur serveur simulé » au catalogue ; Trello reste « conçu » (étape de faisabilité seulement,
+demande D-JT-1 ; voir les Précisions du moment A) ; parcours e2e Jira de connexion, aperçu, accord et lecture ; guide ch. 12 complété.
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -167,3 +168,55 @@ Jira et Trello passent de « conçus » à « essayés sur serveur simulé » au
     correspondance ; description non lue (ADF) ; pas de date de début (champ personnalisé selon le site) ; un seul descripteur
     (tickets), pas de liste des projets ; Trello non lisible (D-JT-1).
   - **Décisions ouvertes** : Q-JT-1 à Q-JT-4 ; demandes D-JT-1 à D-JT-6.
+- 2026-11-18 — CONN-JT, **Relance 1** (relecture adverse « à corriger »). **Contrôle** : `check-overlaps --statique --chantier CONN-JT`
+  au début et à la fin : « aucun chevauchement trouvé ». Dépendances installées par `npm ci` (conteneur neuf).
+  - **I1 (fait)** : `tests/integration/conn-jt-jira.test.ts:122` — nouvel essai « aperçu exact, cellule par cellule » : chaque
+    colonne est reliée tour à tour à un champ de l’action (connexions distinctes par une JQL bornée sur une date propre, une
+    source n’appartenant qu’à une connexion) et la valeur de la ligne nouvelle est relue : Clé `INTRA-1/2/3`, Catégorie `new`,
+    Étiquettes `web; urgent` puis vides (tickets 2 et 3), Échéance `2026-11-15` (montrée `15/11/2026` à l’aperçu), Responsable
+    `Bruno Petit` puis vide (ticket 2) ; aucune erreur de ligne, rien appliqué. L’ancien essai (l. 113) est gardé.
+    **Rouge d’abord** : première exécution en échec (cellules vides attendues `''`, reçues absentes ; date attendue sous forme
+    ISO), puis assertions ajustées à la forme réelle. **Mutations tuées 4/4** sur `descriptors/jira.ts` (remis à l’identique,
+    `cmp`) ; chacune **survivait** à l’ancien essai (« 1 passed ») et fait échouer le nouveau (« 1 failed | 10 passed ») :
+    `/key` → `/id` (reçu `20001`) ; `statusCategory/key` → `statusCategory/name` (reçu `To Do`) ; `as: 'list'` → `'text'` des
+    étiquettes (reçu `["web","urgent"]`) ; `assignee/displayName` → `assignee/accountId` (reçu `a-2`).
+  - **I2 (fait, décision réversible de l’orchestrateur)** : colonne renommée « Priorité Jira » (`src/core/connectors/descriptors/jira.ts:62`,
+    commentaire l. 23-26) ; elle n’est plus reliée d’office à « Priorité ». Essai `conn-jt-jira.test.ts:153` : les champs
+    proposés d’office (même règle que `rowsFrom` : libellé égal à une colonne lue, sauf le statut) sont exactement Titre,
+    Responsable, Échéance ; une connexion avec ces seuls champs s’analyse sans aucune ligne refusée. `rowsFrom` n’est pas
+    importé : `ConnectionForm.tsx` est typé pour le navigateur et fait échouer `tsc -p tsconfig.node.json` (131 erreurs constatées
+    puis retirées) ; l’e2e vérifie la case à l’écran. **Rouge** (libellé « Priorité » remis temporairement) : « Tests 2 failed |
+    10 passed (12) » (liste des colonnes l. 72, et champs proposés : 4 au lieu de 3) ; vert ensuite. E2E : la case n’est plus
+    décochée à la main (`tests/e2e/conn-jt-jira.spec.ts:57` : « Synchroniser « Priorité » » non cochée d’office ; l. 58-59 :
+    Responsable et Échéance cochées) ; 120 tickets appliqués sans refus. Guide l. 205-209 aligné.
+  - **m4 (fait)** : `conn-jt-jira.test.ts:199` — en 401, `connectors.testRemote` est vérifié (`"ok":false`, `401`) ; ni le jeton,
+    ni la forme Base64 `adresse:jeton` (entière ou ses 24 premiers caractères) n’apparaissent dans le résultat du test ni dans
+    le refus de l’analyse ; précondition : le serveur a reçu cette forme. **Mutations tuées 2/2** (fuite Base64 ajoutée
+    temporairement à `sources/rest.ts`, hors de mes fichiers, remis à l’identique, `cmp`) : au refus de l’analyse (« 1 failed »)
+    et au détail du test de connexion (« 1 failed »).
+  - **m5 (fait)** : `.check().catch(() => undefined)` retiré. Sans lui, l’e2e **échouait** (la case n’existe pas : le site simulé
+    est en `http://127.0.0.1`, liaison locale admise sans case, `remoteInsecure` de `ConnectionForm.tsx`) : l’étape ne cochait
+    rien. Remplacée par la vérification de son absence (`tests/e2e/conn-jt-jira.spec.ts:50-53`).
+  - **m7 (fait)** : guide ch. 12, étape 3 (`docs/guide/12-connecteurs-assistants.md:198-200`) : refus d’une JQL sans
+    restriction marqué « Hypothèse, à confirmer sur un site réel ». (Section « Jira et Trello » : mes propres lignes.)
+  - **m8 (fait)** : « Résultats attendus » de cette fiche : Jira seul « essayé sur serveur simulé », Trello reste « conçu ».
+  - **Essai « Bearer » (fait)** : gardé, titre `conn-jt-jira.test.ts:219` : « DÉFAUT FIGÉ, à inverser quand D-JT-3 sera traité ».
+  - **Non faits (consigne)** : D-JT-2, D-JT-6 (orchestrateur à l’intégration) ; Q-JT-1 à Q-JT-4 (propriétaire). `.github/` non touché.
+  - **Commandes et décomptes (recopiés de la sortie)** :
+    - `npx vitest run tests/integration/conn-jt-jira.test.ts` → « Test Files 1 passed (1) ; Tests 12 passed (12) ».
+    - `npx vitest run tests/unit/conn-jt-trello-faisabilite.test.ts` → « Tests 5 passed | 1 expected fail (6) ».
+    - `npm run typecheck` → code 0 (avant correction de l’import : code 1, 131 erreurs) ; `npm run lint:boundaries` → « Frontières
+      d’architecture : conformes ».
+    - `node scripts/build.mjs` → code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/conn-jt-jira.spec.ts`
+      → première passe après m5 : « 1 failed » (case absente) ; après correction : « 1 passed (5.8s) ».
+    - Suite voisine, un seul vitest (`tests/unit/connectors-*` (11), `tests/unit-web/connectors-source-form.test.ts`,
+      `tests/integration/connectors-rest.test.ts`, `connectors-redmine.test.ts`, `conn-jt-jira.test.ts`,
+      `tests/unit/conn-jt-trello-faisabilite.test.ts`) → « Test Files 3 failed | 13 passed (16) ; Tests 4 failed | 288 passed |
+      1 expected fail (293) » ; ignorés : 0. Les 4 échecs sont ceux de D-JT-2, inchangés (`connectors-policy`,
+      `connectors-verification`, deux dans `connectors-source-form`).
+  - **Fichiers modifiés** : `src/core/connectors/descriptors/jira.ts`, `tests/integration/conn-jt-jira.test.ts`,
+    `tests/e2e/conn-jt-jira.spec.ts`, cette fiche ; partagé : `docs/guide/12-connecteurs-assistants.md` (section « Jira et
+    Trello » seulement, mes lignes).
+  - **Limites** : l’aperçu ne rend que les colonnes reliées, d’où une connexion par colonne vérifiée ; Type, Auteur, Projet,
+    Statut et Mis à jour ne sont pas vérifiés cellule par cellule ; renommer la colonne ne relie pas les priorités (aucune
+    correspondance de valeurs proposée) ; aucun Jira réel essayé.
