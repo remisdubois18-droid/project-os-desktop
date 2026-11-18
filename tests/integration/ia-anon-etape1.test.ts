@@ -270,7 +270,9 @@ describe('assistant « Administration » : clés de méthode seulement, aucun ma
       // La forme exacte de la demande d'administration est relue ci-dessous : un refus de forme ferait échouer l'essai.
       throw new Error(`Aperçu de l’assistant Administration refusé : ${(e as Error).message}`);
     }
-    const strip = (body: string) => body.replace(/donnees-[0-9a-f]+/g, 'donnees-X');
+    // Seule différence permise : la demande « ne rien conserver » de l'étape 2 (service OpenAI en ligne).
+    const strip = (body: string) => body.replace(/donnees-[0-9a-f]+/g, 'donnees-X').replace(',"store":false}', '}');
+    expect(a.request.body).toContain(',"store":false}');
     expect(strip(a.request.body)).toBe(strip(b.request.body));
     expect(a.notices.join(' ')).not.toContain('étiquettes');
   });
