@@ -145,18 +145,22 @@ export function OperationProgress({ label, progress }: { label: string; progress
   const [asked, setAsked] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const pct = progress && progress.totalBytes > 0 ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100)) : null;
+  const phase = progress?.phase ?? label;
   return (
     <div className="backup-progress" role="group" aria-label="Opération en cours">
       <div className="backup-progress-head">
-        <strong aria-live="polite">{progress?.phase ?? label}</strong>
-        {progress?.scheduled && (
-          <span className="badge badge-info" data-testid="backup-progress-scheduled">
-            Sauvegarde programmée
-          </span>
-        )}
+        {/* Étape et mention groupées : la mention ne change pas de place quand le pourcentage paraît (D-252). */}
+        <span className="backup-progress-title">
+          <strong aria-live="polite">{phase}</strong>
+          {progress?.scheduled && (
+            <span className="badge badge-info" data-testid="backup-progress-scheduled">
+              Sauvegarde programmée
+            </span>
+          )}
+        </span>
         {pct !== null && <span>{pct} %</span>}
       </div>
-      <progress max={100} value={pct ?? undefined} aria-label={progress?.phase ?? label} />
+      <progress max={100} value={pct ?? undefined} aria-label={progress?.scheduled ? `${phase} (sauvegarde programmée)` : phase} />
       <div className="backup-progress-foot">
         <span className="muted small">
           {progress && progress.totalBytes > 0 ? `${formatBytes(progress.doneBytes)} sur ${formatBytes(progress.totalBytes)}` : 'Préparation…'}
