@@ -6,6 +6,8 @@
  * `providers.answers` et effaçables. Un compte qui ne lit pas le projet en entier, ou qui n'a pas choisi son compte en
  * équipe, voit un message **à la place du formulaire** et aucune requête n'est faite. Rien ici ne modifie le projet.
  * Statut des fournisseurs : « testé sur serveur simulé », jamais « vérifié » ; réglages et clés restent par poste (D-48).
+ * Tranche T15 : le panneau dit le réglage des données choisies par l'administrateur (minimum seul, ou textes longs,
+ * personnes, montants en plus) ; l'aperçu liste ce qui a été retiré avant l'envoi.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import type { AskPreview, AskResult, ProviderConfig } from '../../../core/contracts/api/providers';
@@ -16,6 +18,7 @@ import { callIfAllowed } from '../../components/permissions';
 import type { ProjectContext } from '../types';
 import { AnswerView } from './AnswerView';
 import { plural } from '../../components/text';
+import { dataClassesSummary } from './DataSettingsPanel';
 
 export const PROJECT_WHOLE_TEXT = 'L’assistant Projet demande la lecture du projet entier.';
 export const PICK_ACCOUNT_TEXT = 'Choisissez votre compte pour utiliser l’assistant.';
@@ -146,6 +149,8 @@ function ProjectAssistantBody({ ctx, connections, readiness }: { ctx: ProjectCon
   const projectId = ctx.project.id;
   // Aucune notice de changement n'accompagne l'écriture d'une réponse gardée (table propre au poste) : rechargée à la main.
   const kept = useQuery(() => call('providers.answers', { projectId }).catch(() => []), [projectId], () => false);
+  // Réglage des données envoyées (T15), lu seulement avec le droit ; relu à chaque aperçu (aucune notice de changement).
+  const dataClasses = useQuery(() => callIfAllowed('assistantSettings.dataClasses', undefined), [projectId], () => false);
   const [configId, setConfigId] = useState('');
   const [task, setTask] = useState<TaskKey>('project.question');
   const [question, setQuestion] = useState('');
@@ -204,6 +209,11 @@ function ProjectAssistantBody({ ctx, connections, readiness }: { ctx: ProjectCon
       <p className="muted small" data-device-limit>
         {DEVICE_LIMIT_TEXT}
       </p>
+      {dataClasses.data && (
+        <p className="small" data-data-classes>
+          {dataClassesSummary(dataClasses.data)} {dataClasses.data.stationOnly ? 'Ce réglage est celui de ce poste. ' : ''}L’aperçu de chaque demande montre ce qui part et ce qui est retiré.
+        </p>
+      )}
       {block !== null ? (
         <PanelNotice title="Assistant Projet indisponible pour ce compte">{block}</PanelNotice>
       ) : (
@@ -262,6 +272,7 @@ function ProjectAssistantBody({ ctx, connections, readiness }: { ctx: ProjectCon
                 guarded(async () => {
                   setResult(null);
                   setPreview(await call('providers.askPreview', input!));
+                  dataClasses.reload();
                 })
               }
             >

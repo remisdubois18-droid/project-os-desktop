@@ -8,6 +8,9 @@
  * la portée couvre le projet ou ce type. Un type lu seulement par règle (« @moi ») ou par objet, ou dont le droit ne
  * se lit pas avec certitude, est nommé « non lisible en entier » et rien n'en part (par défaut : non). Chaque lecture
  * réussie est notée sans contenu (`{ method, params }`) pour être rejouée après la réponse.
+ *
+ * Tranche T15 : les textes longs, les personnes et les montants des éléments ne partent que pour les classes cochées par
+ * l'administrateur (`options.classes`) ; sinon ils sont comptés et dits « retirés » à l'aperçu (`contexts/classes.ts`).
  */
 import { PosError } from '../../../../core/contracts/errors';
 import type { Item, ProjectDetail } from '../../../../core/contracts/entities';
@@ -16,7 +19,9 @@ import type { AskInput } from '../../../../core/contracts/api/providers';
 import { isIsoDate } from '../../../../core/domain/dates';
 import { findState, findType, findWorkflow, roleValue } from '../../../../core/domain/method-model';
 import type { RoleKey } from '../../../../core/contracts/method';
+import type { DataClassKey } from '../../../../core/providers/data-classes';
 import { buildContextPack, type PackItem, type PackType } from '../context-pack';
+import { applyDataClasses, classValuesOf, type ClassValue } from './classes';
 import type { AskContext, ContextBuilder, ContextCall, ContextRead } from './types';
 
 /** Refus du Projet quand le compte ne lit pas le projet entier (aucune requête n'est faite). */
@@ -53,7 +58,7 @@ async function entireReader(call: ContextCall, projectId: string): Promise<(type
 
 export const projectContext: ContextBuilder = {
   assistant: 'project',
-  async build(input: AskInput, call: ContextCall, options?: { token?: string }): Promise<AskContext> {
+  async build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[] }): Promise<AskContext> {
     if (input.assistant !== 'project') throw new PosError('VALIDATION', 'Ce constructeur de contexte est celui de l’assistant Projet.');
     const reads: ContextRead[] = [];
     const read = async <T>(method: string, params: unknown): Promise<T> => {
@@ -75,6 +80,9 @@ export const projectContext: ContextBuilder = {
     const entire = await entireReader(call, input.projectId);
 
     const types: PackType[] = [];
+    // Valeurs de classe (textes longs, personnes, montants) des éléments lus en entier, par liste blanche (T15) : elles ne
+    // partent que pour les classes cochées par l'administrateur ; sinon elles sont seulement comptées (« retirées »).
+    const classValues = new Map<string, ClassValue[]>();
     for (const key of input.perimeter.typeKeys) {
       const def = findType(method, key);
       if (!def) throw new PosError('VALIDATION', `Le type « ${key} » n’existe pas dans la méthode du projet.`);
@@ -85,6 +93,7 @@ export const projectContext: ContextBuilder = {
         if (!isForbidden(e)) throw e;
       }
       const whole = listed !== null && entire(key);
+      if (whole) for (const it of listed!) classValues.set(it.id, classValuesOf(method, key, it.fields));
       const items: PackItem[] = whole
         ? listed!.map((it) => ({
             id: it.id,
@@ -102,12 +111,17 @@ export const projectContext: ContextBuilder = {
     }
 
     const phase = method.phases.find((p) => p.key === detail.project.currentPhase)?.label ?? detail.project.currentPhase;
-    const pack = buildContextPack({
-      project: { name: detail.project.name, phase },
-      types,
-      question: input.question,
-      ...(options?.token ? { token: options.token } : {}),
-    });
+    const classes = [...(options?.classes ?? [])];
+    const { pack } = applyDataClasses(
+      buildContextPack({
+        project: { name: detail.project.name, phase },
+        types,
+        question: input.question,
+        ...(options?.token ? { token: options.token } : {}),
+      }),
+      classValues,
+      classes,
+    );
     return {
       assistant: 'project',
       projectId: input.projectId,
@@ -119,6 +133,7 @@ export const projectContext: ContextBuilder = {
       sent: pack.sent,
       notSent: pack.notSent,
       reads,
+      classes,
     };
   },
 };

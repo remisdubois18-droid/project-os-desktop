@@ -10,6 +10,7 @@
  */
 import type { AskInput } from '../../../../core/contracts/api/providers';
 import type { AskAssistantKind, DataKind } from '../../../../core/providers';
+import type { DataClassKey } from '../../../../core/providers/data-classes';
 
 /** Lecture faite pour assembler le contexte, notée sans contenu (relue par `ctx.app.checkAccess`). */
 export interface ContextRead {
@@ -46,6 +47,12 @@ export interface AskContext {
   notSent: ({ label: string; reason: 'limit'; count: number } | { label: string; reason: 'unreadable'; count: null })[];
   reads: ContextRead[];
   /**
+   * Classes de données du réglage de l'espace appliquées à ce contexte (T15 ; assistant Projet seulement) : relues après
+   * la réponse — une classe qui n'est plus cochée, ou dont l'accord de la connexion a disparu, et la réponse n'est pas
+   * conservée. Absent ou vide : le minimum seul.
+   */
+  classes?: DataClassKey[];
+  /**
    * Garde d'envoi facultative (C1 : accord d'enregistrement de la réunion) : rend la raison d'un envoi qui n'est plus
    * permis, `null` si l'envoi reste permis. Appelée avant l'envoi puis après la réponse (réponse alors non conservée).
    */
@@ -58,6 +65,10 @@ export type ContextCall = (method: string, params: unknown) => Promise<unknown>;
 /** Constructeur de contexte d'un assistant. */
 export interface ContextBuilder {
   assistant: AskAssistantKind;
-  /** `options.token` : jeton du délimiteur d'un aperçu, repris à l'envoi pour que le corps envoyé soit celui de l'aperçu. */
-  build(input: AskInput, call: ContextCall, options?: { token?: string }): Promise<AskContext>;
+  /**
+   * `options.token` : jeton du délimiteur d'un aperçu, repris à l'envoi pour que le corps envoyé soit celui de l'aperçu.
+   * `options.classes` (T15) : classes de données cochées par l'administrateur et couvertes par l'accord de la connexion ;
+   * absent : aucune (le minimum seul). Un constructeur qui ne lit pas de champs d'éléments l'ignore.
+   */
+  build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[] }): Promise<AskContext>;
 }

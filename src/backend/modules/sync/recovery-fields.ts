@@ -296,6 +296,9 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'providers.transcribe': station(STATION_RECORDING),
   'providers.ask': station(STATION_PROVIDER),
   'providers.deleteAnswer': station(STATION_PROVIDER),
+  // AP-T15 : réglage des données envoyées à l'IA et accord par classe, propres au poste tant que le réglage n'est pas répliqué.
+  'assistantSettings.setDataClasses': station('n’écrit que le réglage des données envoyées à l’IA de ce poste (`provider_data_settings`, `provider_data_consents`), propre au poste tant qu’il n’est pas répliqué'),
+  'assistantSettings.acceptDataClasses': station('n’écrit que l’accord par classe d’une connexion de ce poste (`provider_data_consents`), propre au poste'),
   /* ------------------------------------------------------------ Enregistrements */
   'recordings.setNotice': station(STATION_RECORDING),
   'recordings.setRetention': station(STATION_RECORDING),
