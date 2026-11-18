@@ -609,6 +609,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'assistantFill.fill': w('Remplir un champ avec l’assistant (annulable)', 'providers', item('itemId')),
   'assistantFill.marks': r('Lister les champs remplis par l’assistant (sans valeur)', 'providers', project()),
   'assistantFill.undo': w('Annuler un remplissage fait par l’assistant', 'providers', item('itemId')),
+  // Étape 5 : demande de formule pour un brouillon de méthode (structure seulement) — acte d'administration, rien n'est écrit.
+  'assistantFill.formulaPreview': a('Préparer une demande de formule à l’assistant (structure de la méthode seulement)', 'providers'),
+  'assistantFill.formula': a('Demander une formule à l’assistant pour un brouillon de méthode', 'providers'),
   // --- Fin du bloc IA-ANON. ---
   'providers.transcribe': always(
     'Transcrire un enregistrement (jeton d’accord)',

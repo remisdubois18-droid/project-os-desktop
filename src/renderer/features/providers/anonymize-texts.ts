@@ -57,3 +57,11 @@ export function fillMarkText(m: { fieldLabel: string; byName: string; configLabe
 export function fillableFields(fields: readonly { key: string; label: string; type: string; formula?: unknown }[]): { key: string; label: string }[] {
   return fields.filter((f) => (f.type === 'text' || f.type === 'longtext') && f.formula === undefined).map((f) => ({ key: f.key, label: f.label }));
 }
+
+/* ------------------------------------------------- Étape 5 : formule proposée par l'assistant */
+
+export const FORMULA_TITLE = 'Formule proposée par l’assistant';
+export const FORMULA_INTRO =
+  'Facultatif. L’assistant ne reçoit que la structure du type choisi — la clé, le libellé et le type de chaque champ — et votre consigne : aucune valeur, aucun élément. La formule qu’il rend est vérifiée par les règles de la méthode et calculée sur ce poste. Rien n’est publié : vous l’appliquez au brouillon, puis vous enregistrez et publiez comme d’habitude.';
+export const FORMULA_APPLIED_NOTE = 'Un champ calculé n’est ni obligatoire ni doté d’une valeur par défaut : l’application au brouillon retire ces deux réglages du champ.';
+export const FORMULA_NO_SAMPLE = 'Aucun élément de ce type lisible sur ce poste pour montrer un exemple de résultat.';

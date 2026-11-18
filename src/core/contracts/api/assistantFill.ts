@@ -16,6 +16,8 @@
  */
 import { z } from 'zod';
 import type { Item } from '../entities';
+import type { Expression } from '../method';
+import { FORMULA_FIELDS_MAX, FORMULA_INSTRUCTION_MAX } from '../../providers/formula-request';
 import { idSchema, type ModuleApi } from './common';
 
 /** Consigne facultative de la personne, jointe à la demande (elle part avec le texte, masquée comme lui). */
@@ -28,7 +30,23 @@ const fillInput = {
   instruction: z.string().trim().max(FILL_INSTRUCTION_MAX).optional(),
 };
 
+/**
+ * Étape 5 — formule proposée par l'assistant : l'écran n'envoie que la **structure** du type du brouillon (clé, libellé,
+ * type de chaque champ), le champ à calculer et la consigne ; le schéma n'a aucune place pour une valeur ou un élément.
+ */
+const formulaInput = {
+  configId: idSchema,
+  typeLabel: z.string().trim().min(1).max(200),
+  fields: z.array(z.strictObject({ key: z.string().min(1).max(100), label: z.string().max(200), type: z.string().min(1).max(40) })).min(1).max(FORMULA_FIELDS_MAX),
+  targetKey: z.string().min(1).max(100),
+  instruction: z.string().trim().min(1).max(FORMULA_INSTRUCTION_MAX),
+};
+
 export const assistantFillParams = {
+  /** Aperçu de la demande de formule : rien n'est envoyé. */
+  'assistantFill.formulaPreview': z.strictObject(formulaInput),
+  /** Envoi sur confirmation de l'aperçu ; rend une expression lue par le schéma des expressions, ou un échec. Rien n'est écrit. */
+  'assistantFill.formula': z.strictObject({ ...formulaInput, fingerprint: z.string().min(1).max(128) }),
   'assistantFill.preview': z.strictObject(fillInput),
   'assistantFill.fill': z.strictObject({ ...fillInput, fingerprint: z.string().min(1).max(128) }),
   'assistantFill.marks': z.strictObject({ projectId: idSchema, itemId: idSchema.optional() }),
@@ -74,7 +92,24 @@ export interface FillResult {
   error: string | null;
 }
 
+export interface FormulaPreview {
+  config: FillPreview['config'];
+  request: FillPreview['request'];
+  notices: string[];
+  size: number;
+  fingerprint: string;
+}
+
+/** Proposition de formule : à valider et à appliquer au brouillon par l'écran ; jamais publiée par cet appel. */
+export interface FormulaProposal {
+  expression: Expression | null;
+  /** Texte fixe de l'échec ; `null` si une expression lisible a été rendue. */
+  error: string | null;
+}
+
 interface AssistantFillResults {
+  'assistantFill.formulaPreview': FormulaPreview;
+  'assistantFill.formula': FormulaProposal;
   'assistantFill.preview': FillPreview;
   'assistantFill.fill': FillResult;
   'assistantFill.marks': FillMark[];
