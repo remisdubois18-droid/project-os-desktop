@@ -16,6 +16,7 @@ import { useToast } from '../../components/toast';
 import { focusField, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { canPublishTeamTemplate, type Preferences } from './usePreferences';
+import { ThemeChoicePanel } from '../theme-panel';
 
 export interface Draft {
   groups: { key: string; label: string; entries: string[] }[];
@@ -151,6 +152,8 @@ export function MenuCustomizer({ prefs, available, onClose }: { prefs: Preferenc
       {prefs.savedOn === 'station' && (
         <p className="muted small">Ce poste est synchronisé avec un autre compte : vos réglages d’affichage sont gardés sur ce poste seulement. Ceux de l’espace individuel n’y sont pas repris.</p>
       )}
+      {/* UI-SOMBRE (D-253) : réglage du thème, gardé sur ce poste et appliqué tout de suite (hors « Enregistrer le menu »). */}
+      <ThemeChoicePanel />
       <section aria-labelledby="menu-templates-h">
         <h3 id="menu-templates-h">Partir d’un modèle</h3>
         <p className="muted small">Un modèle remplace votre menu et votre page « Mon travail ». Vous pouvez ensuite tout modifier.</p>
