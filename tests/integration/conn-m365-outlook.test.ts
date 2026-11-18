@@ -383,6 +383,29 @@ describe('Microsoft 365 : jetons renouvelés', () => {
     expect(await account(a.id)).toMatchObject({ state: 'connected' });
   });
 
+  it('aperçu ou relevé demandé pendant un renouvellement : il attend sa fin au lieu de refuser « Reconnexion nécessaire »', async () => {
+    sim.options.expiresIn = 30;
+    const a = await connected();
+    sim.options.expiresIn = 3600;
+    sim.options.tokenDelayMs = 150;
+    const running = app.call('connectors.m365Test', { id: a.id });
+    await new Promise((r) => setTimeout(r, 40));
+    // Le renouvellement est parti (compte marqué « à reconnecter » dans l'espace le temps de l'échange).
+    const preview = await app.call('connectors.m365MailPreview', { id: a.id, projectId, to: ['a@exemple.test'], subject: 's', body: 'b' });
+    expect(preview.from).toBe('camille.essai@exemple.test');
+    const reading = app.call('connectors.m365Agenda', { id: a.id, projectId, from: '2026-11-01', to: '2026-11-30', filePath: join(env.root, 'pendant.ics') });
+    expect((await running).ok).toBe(true);
+    expect(await reading).toMatchObject({ events: 0 });
+    expect(sim.idpLog.filter((l) => l.params.grant_type === 'refresh_token')).toHaveLength(1);
+    // Renouvellement qui échoue pour de bon : l'appel qui attendait reçoit le refus, sans rien envoyer.
+    sim.validAccess.clear();
+    sim.options.tokenError = { status: 400, body: { error: 'invalid_grant' } };
+    const failing = app.call('connectors.m365Test', { id: a.id });
+    await new Promise((r) => setTimeout(r, 40));
+    await expect(app.call('connectors.m365MailPreview', { id: a.id, projectId, to: ['a@exemple.test'], subject: 's', body: 'b' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Reconnexion nécessaire/) });
+    expect((await failing).ok).toBe(false);
+  });
+
   it('renouvellement non abouti (erreur du service de connexion) : le compte reste connecté, l’appel suivant aboutit', async () => {
     sim.options.expiresIn = 30;
     const a = await connected();
@@ -413,7 +436,7 @@ describe('Microsoft 365 : agenda d’une période → réunions proposées', () 
     const file = join(env.root, 'agenda-outlook.ics');
     sim.graphLog.length = 0;
     const r = await app.call('connectors.m365Agenda', { id: a.id, projectId, from: '2026-11-01', to: '2026-11-30', filePath: file });
-    expect(r).toMatchObject({ filePath: file, from: '2026-11-01', to: '2026-11-30', events: 3, skipped: 0, problems: [], created: true });
+    expect(r).toMatchObject({ filePath: file, from: '2026-11-01', to: '2026-11-30', events: 3, skipped: 0, withheld: 0, alreadyInProject: 0, problems: [], created: true });
     const views = graphCalls('GET', '/v1.0/me/calendarView');
     expect(views).toHaveLength(2);
     const q = new URL(`http://x${views[0]!.path}`).searchParams;
@@ -432,12 +455,26 @@ describe('Microsoft 365 : agenda d’une période → réunions proposées', () 
     const conn = await app.call('connectors.get', { id: r.connectionId });
     expect(conn).toMatchObject({ kind: 'calendar', transport: 'file', filePath: file, typeKey: 'reunion', calendar: { direction: 'incoming' } });
     expect(r.analysis.problems).toEqual([]);
-    expect(r.analysis.counts).toMatchObject({ toProject: 2, toFile: 0, signals: 1, errors: 0 });
+    // Par défaut **aucun** événement n'est retenu : chaque ligne nouvelle est proposée « ne pas ajouter » (choix ligne à ligne).
+    // (L'agenda entrant compte en « signalés » l'événement annulé et les deux lignes laissées de côté.)
+    expect(r.analysis.counts).toMatchObject({ toProject: 0, toFile: 0, signals: 3, errors: 0 });
+    const proposed = r.entries.filter((e) => e.rowId && r.choices.rows?.[e.rowId] === 'skip');
+    expect(proposed.map((e) => [e.subject, e.start, e.end, e.allDay])).toEqual([
+      ['Réunion fictive 1', '2026-11-20T09:30:00', '2026-11-20T10:30:00', false],
+      ['Réunion fictive 2', '2026-11-21T09:30:00', '2026-11-21T10:30:00', false],
+    ]);
+    expect(r.entries.find((e) => e.subject === 'Réunion fictive 3')).toMatchObject({ cancelled: true });
     expect(await app.call('items.list', { projectId })).toEqual([]);
     // Accord : l'application confirmée de l'agenda entrant, inchangée.
     await expect(app.call('connectors.apply', { id: r.connectionId, fingerprint: 'autre' })).rejects.toMatchObject({ code: 'CONFLICT' });
+    // L'empreinte du relevé ne vaut qu'avec ses choix (rien de retenu) : sans eux, refus ; avec eux, rien n'entre.
+    await expect(app.call('connectors.apply', { id: r.connectionId, fingerprint: r.analysis.fingerprint })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(await app.call('items.list', { projectId })).toEqual([]);
-    await app.call('connectors.apply', { id: r.connectionId, fingerprint: r.analysis.fingerprint });
+    // La personne retient les deux lignes, une à une ; l'analyse refaite donne l'empreinte de son choix.
+    const all = { rows: Object.fromEntries(proposed.map((e) => [e.rowId!, 'create' as const])) };
+    const chosen = await app.call('connectors.analyse', { id: r.connectionId, choices: all });
+    expect(chosen.counts).toMatchObject({ toProject: 2 });
+    await app.call('connectors.apply', { id: r.connectionId, fingerprint: chosen.fingerprint, choices: all });
     const items = await app.call('items.list', { projectId });
     expect(items.map((i) => ({ type: i.typeKey, title: i.title, date: i.fields.date_reunion, origin: i.origin.kind })).sort((x, y) => x.title.localeCompare(y.title))).toEqual([
       { type: 'reunion', title: 'Réunion fictive 1', date: '2026-11-20', origin: 'connector' },
@@ -450,6 +487,79 @@ describe('Microsoft 365 : agenda d’une période → réunions proposées', () 
     expect(again).toMatchObject({ connectionId: r.connectionId, created: false, analysis: { problems: [], counts: { toProject: 0, toFile: 0, unchanged: 2, signals: 1, errors: 0 } } });
     expect(await app.call('items.list', { projectId })).toHaveLength(items.length);
     expectNoTokenIn(readFileSync(file, 'utf8'), JSON.stringify(r));
+  });
+
+  it('I1 — événements privés, personnels ou confidentiels écartés par défaut et dits ; date et heure rendues ; une seule ligne retenue n’ajoute qu’elle', async () => {
+    sim.events.push(
+      event(1),
+      event(2, { subject: 'Rendez-vous médical', bodyPreview: 'Cabinet du docteur', sensitivity: 'private' }),
+      event(3, { subject: 'Anniversaire', sensitivity: 'personal' }),
+      event(4, { subject: 'Entretien annuel', sensitivity: 'confidential' }),
+      event(5, { subject: 'Point budget', sensitivity: 'normal' }),
+      event(6, { subject: 'Valeur inconnue', sensitivity: 'autreChose' }),
+    );
+    const a = await connected();
+    const file = join(env.root, 'agenda.ics');
+    sim.graphLog.length = 0;
+    const r = await app.call('connectors.m365Agenda', { id: a.id, projectId, from: '2026-11-01', to: '2026-11-30', filePath: file });
+    // La confidentialité est demandée à Graph.
+    expect(new URL(`http://x${graphCalls('GET', '/v1.0/me/calendarView')[0]!.path}`).searchParams.get('$select')!.split(',')).toContain('sensitivity');
+    // Écartés : ni dans le fichier, ni dans la réponse, ni dans l'analyse ; leur nombre est dit, jamais leur objet.
+    expect(r).toMatchObject({ events: 2, withheld: 4, skipped: 0 });
+    const ics = readFileSync(file, 'utf8');
+    const answer = JSON.stringify(r);
+    for (const secret of ['Rendez-vous médical', 'Cabinet du docteur', 'Anniversaire', 'Entretien annuel', 'Valeur inconnue']) {
+      expect(ics).not.toContain(secret);
+      expect(answer).not.toContain(secret);
+    }
+    expect(r.entries.map((e) => [e.subject, e.start, e.end, e.sensitivity])).toEqual([
+      ['Réunion fictive 1', '2026-11-20T09:30:00', '2026-11-20T10:30:00', 'normal'],
+      ['Point budget', '2026-11-24T09:30:00', '2026-11-24T10:30:00', 'normal'],
+    ]);
+    expect(r.analysis.rows.map((x) => x.title).sort()).toEqual(['Point budget', 'Réunion fictive 1']);
+    // Rien n'est retenu d'office ; la personne ne retient que « Point budget ».
+    expect(r.analysis.counts.toProject).toBe(0);
+    const row = r.entries.find((e) => e.subject === 'Point budget')!.rowId!;
+    const choices = { rows: { ...r.choices.rows, [row]: 'create' as const } };
+    const chosen = await app.call('connectors.analyse', { id: r.connectionId, choices });
+    await app.call('connectors.apply', { id: r.connectionId, fingerprint: chosen.fingerprint, choices });
+    expect((await app.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Point budget']);
+    // Sur demande explicite, les événements marqués sont lus — toujours sans être retenus d'office — et leur marque est rendue.
+    const file2 = join(env.root, 'agenda-complet.ics');
+    const full = await app.call('connectors.m365Agenda', { id: a.id, projectId, from: '2026-11-01', to: '2026-11-30', filePath: file2, includeSensitive: true });
+    expect(full).toMatchObject({ events: 6, withheld: 0 });
+    expect(full.entries.map((e) => e.sensitivity)).toEqual(['normal', 'private', 'personal', 'confidential', 'normal', 'private']);
+    expect(full.analysis.counts.toProject).toBe(0);
+    expect(await app.call('items.list', { projectId })).toHaveLength(1);
+  });
+
+  it('I2 — invitation envoyée depuis une réunion du projet : identifiants de l’événement gardés dans la trace ; au relevé, cet événement n’est pas proposé en doublon', async () => {
+    const a = await connected();
+    const meeting = await app.call('items.create', { projectId, typeKey: 'reunion', title: 'Comité de pilotage', fields: { date_reunion: '2026-11-20' } });
+    const input = { id: a.id, projectId, meetingId: meeting.id, subject: 'Comité de pilotage', body: 'Ordre du jour.', start: '2026-11-20T09:30', end: '2026-11-20T10:30', timeZone: 'Europe/Paris', attendees: ['alice@exemple.test'] };
+    const preview = await app.call('connectors.m365InvitePreview', input);
+    const trace = await app.call('connectors.m365InviteSend', { ...input, fingerprint: preview.fingerprint, consent: true });
+    expect(trace).toMatchObject({ outcome: 'sent', eventId: 'evenement-1', eventICalUId: 'uid-cree-1' });
+    // Une invitation hors de toute réunion du projet : son événement, lui, reste proposable.
+    const free = { ...input, meetingId: undefined, subject: 'Atelier libre', start: '2026-11-21T14:00', end: '2026-11-21T15:00' };
+    const freeTrace = await app.call('connectors.m365InviteSend', { ...free, fingerprint: (await app.call('connectors.m365InvitePreview', free)).fingerprint, consent: true });
+    expect(freeTrace).toMatchObject({ meetingId: null, eventICalUId: 'uid-cree-2' });
+    sim.events.push(event(7));
+    const r = await app.call('connectors.m365Agenda', { id: a.id, projectId, from: '2026-11-01', to: '2026-11-30', filePath: join(env.root, 'agenda.ics') });
+    expect(r).toMatchObject({ events: 2, alreadyInProject: 1 });
+    expect(r.entries.map((e) => e.subject).sort()).toEqual(['Atelier libre', 'Réunion fictive 7']);
+    expect(r.analysis.rows.map((x) => x.title)).not.toContain('Comité de pilotage');
+    expect(readFileSync(join(env.root, 'agenda.ics'), 'utf8')).not.toContain('uid-cree-1');
+    // Même en retenant tout ce qui est proposé, la réunion du projet n'est pas doublée.
+    const all = { rows: Object.fromEntries(r.entries.filter((e) => e.rowId).map((e) => [e.rowId!, 'create' as const])) };
+    const chosen = await app.call('connectors.analyse', { id: r.connectionId, choices: all });
+    await app.call('connectors.apply', { id: r.connectionId, fingerprint: chosen.fingerprint, choices: all });
+    expect((await app.call('items.list', { projectId })).filter((i) => i.title === 'Comité de pilotage')).toHaveLength(1);
+    // Réponse de Graph sans identifiants : la trace le dit (aucun lien), l'envoi reste tracé comme abouti.
+    sim.options.omitEventIds = true;
+    const other = { ...input, subject: 'Sans identifiants', start: '2026-11-25T09:00', end: '2026-11-25T10:00' };
+    const noIds = await app.call('connectors.m365InviteSend', { ...other, fingerprint: (await app.call('connectors.m365InvitePreview', other)).fingerprint, consent: true });
+    expect(noIds).toMatchObject({ outcome: 'sent', eventId: null, eventICalUId: null });
   });
 
   it('refus avant tout réseau : période, fichier dans l’espace, fichier étranger existant, projet sans type réunion', async () => {
