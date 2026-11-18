@@ -1132,7 +1132,7 @@ export class ScheduleRunner {
         }
         fail(classifyFailure(e));
       }
-    }, { scheduled: true });
+    }, { scheduled: true, workspaceId: s.info.id });
   }
 
   /** Réservation vide laissée par un arrêt brutal (nom noté dans l'état) : retirée si c'est encore un fichier vide, jamais autre chose. */

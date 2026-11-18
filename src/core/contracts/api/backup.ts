@@ -162,6 +162,11 @@ export interface BackupProgress {
   cancelling: boolean;
   /** Passage de la sauvegarde programmée (fiche SAV § 4.A 6) : l'écran le signale, quelle que soit l'étape en cours. */
   scheduled: boolean;
+  /**
+   * Espace dont l'opération est en cours, pris à son lancement (D-253) : un passage programmé peut se poursuivre après
+   * l'ouverture d'un autre espace ; l'écran ne le montre qu'à son espace. `null` pour une opération hors programmation.
+   */
+  workspaceId: string | null;
 }
 
 export interface BackupInfo {

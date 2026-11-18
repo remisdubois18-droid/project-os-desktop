@@ -23,10 +23,11 @@ const progress = (scheduled: boolean, over: Partial<BackupProgress> = {}): Backu
   startedAt: '2026-11-18T01:00:00.000Z',
   cancelling: false,
   scheduled,
+  workspaceId: scheduled ? 'ws-courant' : null,
   ...over,
 });
 
-const bar = (p: BackupProgress | null) => renderToStaticMarkup(createElement(ScheduledProgressBar, { progress: p }));
+const bar = (p: BackupProgress | null, workspaceId: string | null = 'ws-courant') => renderToStaticMarkup(createElement(ScheduledProgressBar, { progress: p, workspaceId }));
 
 describe('barre de tête d’un passage programmé', () => {
   it('passage programmé : barre, mention « Sauvegarde programmée » et « Annuler », dans un groupe nommé pour les lecteurs d’écran', () => {
@@ -92,5 +93,13 @@ describe('inscription dans l’emplacement de tête', () => {
 
   it('au montage, avant toute lecture : rien', () => {
     expect(renderToStaticMarkup(createElement(ScheduledProgressBanner))).toBe('');
+  });
+});
+
+describe('passage d’un autre espace (D-253)', () => {
+  it('un passage programmé d’un autre espace, resté en cours après l’ouverture de celui-ci, n’est pas montré', () => {
+    expect(bar(progress(true, { workspaceId: 'ws-autre' }))).toBe('');
+    expect(bar(progress(true), null)).toBe('');
+    expect(bar(progress(true))).toContain('data-testid="backup-scheduled-banner"');
   });
 });
