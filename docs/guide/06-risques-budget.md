@@ -138,7 +138,8 @@ calculée sur les seuls éléments qu’il lit.
 
 Limites : seul l’Administrateur retire une personne de la liste ; la liste n’a pas d’entrée au menu ; la liste et les « personnes distinctes » sont **gardées sur ce poste** et ne sont pas encore copiées
 sur les autres postes de l’équipe ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes
-différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille).
+différentes » ne vaut que pour les deux noms écrits ainsi ; pour un compte qui ne lit qu’une partie d’un projet, la phrase qui dit sous quelle autre
+écriture une capacité est saisie n’est pas affichée (la capacité, elle, est appliquée) ; deux homonymes restent une seule ressource (signalé au portefeuille).
 
 ## Au tableau de bord
 
