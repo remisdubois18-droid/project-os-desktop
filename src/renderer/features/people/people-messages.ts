@@ -9,14 +9,31 @@ export const PEOPLE_INTRO =
 export const PEOPLE_STATION_NOTE =
   'Cette liste est gardée sur ce poste : elle n’est pas encore copiée sur les autres postes de l’équipe.';
 export const PEOPLE_MERGE_RULE =
-  'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Les éléments des projets gardent le nom saisi ; la charge du projet et la charge partagée les comptent avec la personne. Une fusion se défait à tout moment.';
+  'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Les éléments des projets gardent le nom saisi ; la charge du projet et la charge partagée les comptent avec la personne. Une fusion ne déplace qu’une écriture à la fois, celle que la fenêtre de confirmation cite, et se défait ici : l’écriture redevient un nom à part.';
 export const PEOPLE_NO_RIGHT = 'Vous pouvez consulter la liste des personnes ; seul l’Administrateur l’écrit et confirme une fusion.';
+/** Compte sans le droit de lire la liste : l'écran s'abstient d'appeler (aucun refus inscrit au Journal) et le dit. */
+export const PEOPLE_LIST_NO_RIGHT = 'Vous n’avez pas le droit de consulter la liste des personnes.';
+/** Dit sous le champ de renommage : renommer ne pose aucun alias. */
+export const RENAME_NOTE = 'Renommer ne fusionne rien : les éléments qui portent l’ancien nom ne sont plus comptés avec la personne, sauf fusion confirmée ensuite.';
 
 export const proposalText = (p: MergeProposal): string => `« ${p.names[0]} » et « ${p.names[1]} » : écritures voisines (${closeReasonText(p.reason)}).`;
 
-/** Phrase de la fenêtre de confirmation : ce que la fusion fait, et ce qu'elle ne fait pas. */
-export const mergeConfirmText = (keep: string, absorb: string): string =>
-  `« ${absorb} » deviendra une autre écriture de « ${keep} ». Les éléments des projets ne sont pas modifiés : ceux qui portent « ${absorb} » seront comptés avec « ${keep} » dans la charge du projet et la charge partagée, et les jours de travail notés sous « ${absorb} » vaudront pour « ${keep} » si cette personne n’en a pas sous son nom. Vous pourrez défaire cette fusion dans la liste des personnes.`;
+/** Ce que la fenêtre sait des deux écritures : sont-elles des personnes inscrites dans la liste ? */
+export interface MergeContext {
+  keepListed: boolean;
+  absorbListed: boolean;
+}
+
+/**
+ * Phrase de la fenêtre de confirmation : **tout** ce que la fusion fait (une seule écriture déplacée ; la personne gardée inscrite si
+ * elle ne l'était pas ; la personne absorbée qui quitte la liste), ce qu'elle ne fait pas, et ce que la défaire rend.
+ */
+export const mergeConfirmText = (keep: string, absorb: string, ctx: MergeContext = { keepListed: true, absorbListed: false }): string =>
+  `Seule l’écriture « ${absorb} » est déplacée : elle deviendra une autre écriture de « ${keep} ».${ctx.keepListed ? '' : ` « ${keep} » sera inscrite dans la liste des personnes.`}${ctx.absorbListed ? ` « ${absorb} » quittera la liste des personnes.` : ''} Les éléments des projets ne sont pas modifiés : ceux qui portent « ${absorb} » seront comptés avec « ${keep} » dans la charge du projet et la charge partagée, et les jours de travail notés sous « ${absorb} » vaudront pour « ${keep} » si cette personne n’en a pas sous son nom. Vous pourrez défaire cette fusion dans la liste des personnes : « ${absorb} » redeviendra un nom à part${ctx.absorbListed ? ', hors liste : défaire la fusion ne la réinscrit pas' : ''}.`;
+
+/** Fenêtre de confirmation du lien à un compte d'un autre nom : c'est une fusion (B2). */
+export const linkConfirmText = (person: string, account: string): string =>
+  `« ${person} » prendra le nom du compte, « ${account} », et « ${person} » deviendra une autre écriture de ce compte : c’est une fusion de deux écritures. Les éléments des projets ne sont pas modifiés : ceux qui portent « ${person} » seront comptés avec « ${account} ». Pour la défaire : « Aucun compte », en reprenant le nom « ${person} ».`;
 
 export const mergedToast = (keep: string, absorb: string): string => `« ${absorb} » est maintenant comptée avec « ${keep} »`;
 export const unmergedToast = (name: string, alias: string): string => `« ${alias} » n’est plus comptée avec « ${name} »`;

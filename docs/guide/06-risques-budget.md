@@ -85,19 +85,35 @@ de les fusionner : au-dessus de la charge du projet, de la charge partagée du p
 d’office** : cliquez « Fusionner… », choisissez le nom gardé, puis confirmez ; « Ne rien fusionner » ne change rien. Une initiale ambiguë (« J. Martin »
 devant « Jean Martin » et « Jacques Martin ») propose chaque paire : c’est vous qui savez.
 
+Une fusion ne déplace **qu’une écriture à la fois**, celle que la fenêtre de confirmation cite : la fenêtre dit aussi si la personne gardée sera inscrite
+dans la liste et si l’écriture absorbée, quand c’était une personne inscrite, quitte la liste. Une « autre écriture » ne peut être ni gardée ni absorbée
+(gardez le nom de la personne, ou défaites d’abord la fusion) ; une personne qui a elle-même d’autres écritures, ou un compte lié, n’est pas absorbée d’un
+bloc : chaque écriture se fusionne et se confirme une à une.
+
 Après une fusion confirmée :
 
 - les éléments des projets **ne sont pas modifiés** : ils gardent le nom saisi ; l’autre écriture devient une « autre écriture » de la personne, avec le nom
   de qui a confirmé et la date ;
 - la **charge du projet** et la **charge partagée** comptent les deux écritures avec la personne, sur une seule ligne ; une phrase le dit sous « Comment la
   charge est calculée » ;
-- la **capacité** saisie sous le nom de la personne vaut pour toute sa charge ; une capacité saisie seulement sous une autre écriture vaut pour la personne ;
-  si des capacités existent sous plusieurs écritures, celle du nom de la personne s’applique et les autres sont dites non appliquées (jamais additionnées) ;
-- les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ;
+- la **capacité** saisie sous le nom de la personne vaut pour toute sa charge ; une capacité saisie seulement sous une autre écriture vaut pour la personne,
+  et une phrase dit sous quelle écriture elle est saisie (l’effacer sur la ligne de la personne est alors sans effet : saisissez-en une sous son nom, ou
+  défaites la fusion) ; si des capacités existent sous plusieurs écritures, celle du nom de la personne s’applique et les autres sont dites non appliquées
+  (jamais additionnées) — *règle provisoire, en attente de la décision du propriétaire* ;
+- les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ; s’il y en a sous les deux, ceux
+  de l’autre écriture ne sont pas comptés — *règle provisoire, en attente de la décision du propriétaire* ;
 - dans un champ « personne », taper une autre écriture le signale et propose le nom de la personne.
 
-Une fusion se **défait** dans la liste des personnes (« Défaire la fusion ») : l’écriture redevient une ressource à part, sans rien perdre. Renommer une
-personne garde son ancien nom comme autre écriture. En équipe, le nom d’un compte fait foi : gardez-le lors d’une fusion ; deux comptes ne se fusionnent pas.
+Une fusion se **défait** dans la liste des personnes (« Défaire la fusion ») : l’écriture redevient un nom à part et une ressource à part dans la charge.
+Si cette écriture était une personne inscrite avant la fusion, défaire ne la réinscrit pas : réinscrivez-la au besoin.
+
+**Renommer** une personne ne fusionne rien : son ancien nom n’est plus compté avec elle (pour le garder, fusionnez-le ensuite, avec confirmation). En
+équipe, **le nom d’un compte fait foi** : gardez-le lors d’une fusion ; deux comptes ne se fusionnent pas ; une personne inscrite sous le nom d’un compte lui
+est liée ; une personne liée ne prend pas un autre nom que celui de son compte. **Lier** une personne à un compte d’un autre nom est une fusion (elle prend
+le nom du compte, son ancien nom devient une autre écriture) : une fenêtre demande de la confirmer, et rien n’est lié sans cela. « Aucun compte » retire le
+lien et propose de reprendre l’ancien nom, ce qui défait cette fusion.
+
+L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures et le nom de qui a confirmé une fusion.
 
 Limites : seul l’Administrateur écrit la liste et confirme une fusion (tout compte qui lit un projet la lit) ; la liste n’a pas d’entrée au menu ; la liste est **gardée sur ce poste** et n’est pas encore copiée
 sur les autres postes de l’équipe ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; un compte qui ne lit

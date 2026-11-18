@@ -103,7 +103,7 @@ describe('fusion : textes et nom gardé proposé', () => {
   });
   it('la confirmation dit ce qui change et ce qui ne change pas ; la proposition dit pourquoi', () => {
     const text = mergeConfirmText('Jean Martin', 'J. Martin');
-    expect(text).toContain('« J. Martin » deviendra une autre écriture de « Jean Martin ».');
+    expect(text).toContain('Seule l’écriture « J. Martin » est déplacée : elle deviendra une autre écriture de « Jean Martin ».');
     expect(text).toContain('Les éléments des projets ne sont pas modifiés');
     expect(text).toContain('Vous pourrez défaire cette fusion');
     expect(proposalText({ names: ['J. Martin', 'Jean Martin'], reason: 'initial' })).toBe('« J. Martin » et « Jean Martin » : écritures voisines (une initiale à la place d’un prénom).');

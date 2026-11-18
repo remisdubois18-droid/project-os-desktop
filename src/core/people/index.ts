@@ -2,7 +2,7 @@
  * Liste des personnes de l'espace (chantier RES-PERS ; UC-18, UC-16, UC-20, UC-36) — noyau pur, sans base ni horloge.
  *
  * Une **personne** a un nom, un compte lié facultatif, et des **alias** : d'autres écritures de son nom, posées par une fusion
- * **confirmée par une personne** (jamais par un calcul). Les éléments ne sont jamais réécrits : ils gardent le nom saisi, et toute
+ * **confirmée par une personne** (jamais par un calcul ; renommer ne pose aucun alias, lier un compte d'un autre nom se confirme). Les éléments ne sont jamais réécrits : ils gardent le nom saisi, et toute
  * lecture qui regroupe par personne (charge du projet, charge partagée) passe par `personResolver`.
  *
  * Comparaison des noms — aucune règle nouvelle, les trois règles existantes seulement :
@@ -161,51 +161,57 @@ export function validatePersonName(raw: string, dir: PeopleDirectory, selfId?: s
   return { ok: true, name };
 }
 
-/** Ce qu'une fusion confirmée écrit : la personne gardée (créée si elle n'est pas dans la liste), ses alias nouveaux, la personne absorbée. */
+/** Ce qu'une fusion confirmée écrit : la personne gardée (créée si elle n'est pas dans la liste), **une** écriture de plus, la personne absorbée. */
 export type MergePlan =
   | {
       ok: true;
       keep: { id: string | null; name: string };
       create: boolean;
-      /** Écritures qui deviennent des alias de la personne gardée, dans l'ordre : le nom absorbé, puis les alias de la personne absorbée. */
-      aliases: string[];
-      /** Personne absorbée, retirée de la liste ; `null` si l'écriture absorbée n'était pas une personne. */
+      /** La seule écriture qui devient un alias de la personne gardée : celle que la fenêtre de confirmation a citée. */
+      alias: string;
+      /** Personne absorbée (inscrite, sans autre écriture ni compte lié), retirée de la liste ; `null` si l'écriture absorbée n'était pas une personne. */
       removePersonId: string | null;
-      /** Compte que la personne gardée reçoit de la personne absorbée ; `null` : rien ne change. */
-      accountId: string | null;
     }
   | { ok: false; message: string };
 
 /**
- * Règles d'une fusion, sans rien écrire : `keep` et `absorb` sont des écritures (nom d'une personne, alias, ou nom hors liste). Un
- * alias désigne la personne qui le porte. Refus : écriture vide, même personne, deux personnes liées à deux comptes différents.
- * Le compte lié suit : si seule la personne absorbée en a un, la personne gardée le reçoit.
+ * Règles d'une fusion, sans rien écrire. **Une fusion ne déplace que l'écriture confirmée** : `keep` est le nom d'une personne ou un nom
+ * hors liste (la personne est alors créée), `absorb` un nom hors liste ou le nom d'une personne inscrite **sans autre écriture ni compte
+ * lié**. Refus : écriture vide, même écriture, un alias en `keep` ou en `absorb` (il désigne une autre personne que celle que la fenêtre
+ * cite), une personne absorbée qui a elle-même des alias (ils suivraient sans avoir été cités) ou un compte lié (le nom du compte fait foi).
  */
 export function planMerge(dir: PeopleDirectory, keepRaw: string, absorbRaw: string): MergePlan {
   const keepName = normalizeName(keepRaw);
   const absorbName = normalizeName(absorbRaw);
   if (keepName === '' || absorbName === '') return { ok: false, message: 'Indiquez les deux écritures à fusionner.' };
   if (keepName.length > PERSON_NAME_MAX || absorbName.length > PERSON_NAME_MAX) return { ok: false, message: `Le nom d’une personne tient en ${PERSON_NAME_MAX} signes au plus.` };
-  const find = (name: string) => dir.people.find((p) => sameName(p.name, name)) ?? dir.people.find((p) => p.aliases.some((a) => sameName(a, name))) ?? null;
-  const keep = find(keepName);
-  const absorb = find(absorbName);
   if (keepName === absorbName) return { ok: false, message: `« ${keepName} » : c’est la même écriture, il n’y a rien à fusionner.` };
-  if (keep && absorb && keep.id === absorb.id) {
-    const alias = sameName(keep.name, absorbName) ? keepName : absorbName;
-    return { ok: false, message: `« ${alias} » est déjà une autre écriture de « ${keep.name} ».` };
+  const named = (name: string) => dir.people.find((p) => sameName(p.name, name)) ?? null;
+  const bearer = (name: string) => dir.people.find((p) => p.aliases.some((a) => sameName(a, name))) ?? null;
+  const keep = named(keepName);
+  const absorb = named(absorbName);
+  const keepBearer = keep ? null : bearer(keepName);
+  const absorbBearer = absorb ? null : bearer(absorbName);
+  if (absorbBearer && keep && absorbBearer.id === keep.id) return { ok: false, message: `« ${absorbName} » est déjà une autre écriture de « ${keep.name} ».` };
+  if (keepBearer && absorb && keepBearer.id === absorb.id) return { ok: false, message: `« ${keepName} » est déjà une autre écriture de « ${absorb.name} ».` };
+  if (keepBearer) return { ok: false, message: `« ${keepName} » est une autre écriture de « ${keepBearer.name} » : pour fusionner avec cette personne, gardez le nom « ${keepBearer.name} ».` };
+  if (absorbBearer) return { ok: false, message: `« ${absorbName} » est déjà une autre écriture de « ${absorbBearer.name} » : défaites d’abord cette fusion dans la liste des personnes.` };
+  if (absorb?.accountId) {
+    return { ok: false, message: `« ${absorb.name} » est liée à un compte de l’équipe : le nom du compte fait foi, gardez ce nom et fusionnez l’autre écriture avec lui.` };
   }
-  if (keep?.accountId && absorb?.accountId && keep.accountId !== absorb.accountId) {
-    return { ok: false, message: `« ${keep.name} » et « ${absorb.name} » sont liées à deux comptes différents : deux comptes ne se fusionnent pas.` };
+  if (absorb && absorb.aliases.length > 0) {
+    return {
+      ok: false,
+      message: `« ${absorb.name} » a elle-même d’autres écritures (${absorb.aliases.map((a) => `« ${normalizeName(a)} »`).join(', ')}) : une fusion ne déplace qu’une écriture à la fois. Défaites d’abord ces fusions dans la liste des personnes, puis fusionnez chaque écriture avec « ${keep ? keep.name : keepName} », une à une.`,
+    };
   }
-  const aliases = absorb ? [normalizeName(absorb.name), ...absorb.aliases.map(normalizeName)] : [absorbName];
-  if ((keep?.aliases.length ?? 0) + aliases.length > PERSON_ALIASES_MAX) return { ok: false, message: `Une personne garde ${PERSON_ALIASES_MAX} écritures au plus.` };
+  if ((keep?.aliases.length ?? 0) + 1 > PERSON_ALIASES_MAX) return { ok: false, message: `Une personne garde ${PERSON_ALIASES_MAX} écritures au plus.` };
   return {
     ok: true,
     keep: { id: keep?.id ?? null, name: keep ? normalizeName(keep.name) : keepName },
     create: !keep,
-    aliases: aliases.filter((a, i) => a !== '' && aliases.indexOf(a) === i),
+    alias: absorbName,
     removePersonId: absorb?.id ?? null,
-    accountId: !keep?.accountId && absorb?.accountId ? absorb.accountId : null,
   };
 }
 
@@ -230,7 +236,7 @@ export interface CapacityChoice {
 /**
  * Capacités saisies sous plusieurs écritures d'une même personne — aucune n'est jamais additionnée ni convertie :
  *   1. celle saisie sous le **nom** de la personne s'applique ; celles des alias sont dites non appliquées ;
- *   2. sinon, saisie sous **un seul** alias : elle vaut pour la personne ;
+ *   2. sinon, saisie sous **un seul** alias : elle vaut pour la personne, et l'écran dit sous quelle écriture elle est saisie ;
  *   3. sinon (plusieurs alias, aucune sous le nom) : aucune n'est appliquée, et c'est dit.
  * `entries` : (écriture, capacité) d'une même personne, de même unité et de même période.
  */
@@ -244,7 +250,16 @@ export function chooseCapacity(name: string, entries: readonly { resource: strin
       notes: others.map((o) => `Liste des personnes : la capacité saisie sous « ${o.resource} » n’est pas appliquée, celle saisie sous « ${name} » vaut pour la personne.`),
     };
   }
-  if (others.length === 1) return { capacity: others[0]!.capacity, notes: [] };
+  if (others.length === 1) {
+    const source = others[0]!.resource;
+    return {
+      capacity: others[0]!.capacity,
+      // I2 (relance 1) : la ligne de la personne affiche une capacité qui n'est pas saisie sous son nom — l'effacer là est sans effet ; dit à l'écran.
+      notes: [
+        `Liste des personnes : la capacité appliquée à « ${name} » est celle saisie sous son autre écriture « ${source} ». L’effacer sur la ligne de « ${name} » est sans effet : saisissez une capacité sous « ${name} » (elle la remplace), ou défaites la fusion pour modifier ou effacer celle de « ${source} ».`,
+      ],
+    };
+  }
   return {
     capacity: null,
     notes: [

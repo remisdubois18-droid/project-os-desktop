@@ -100,9 +100,10 @@ Liste des personnes, choix dans les champs, fusion confirmée, charge regroupée
    écritures ; le contexte des personnes (`usePeople()`) porte `aliases` pour chaque personne proposée. Proposition : `designatedOn` accepte la liste des
    écritures du compte (nom du compte + alias) au lieu du seul nom, et `my-work/data.ts` la lui passe. **Non fait** : aujourd'hui une action dont le
    responsable est « J. Martin » n'apparaît pas dans « Mon travail » du compte « Jean Martin », même après fusion.
-4. **Export anonymisé** — `src/backend/modules/backup/anonymize.ts` : déclarer les positions de noms des deux tables nouvelles (`people.name`,
-   `people_aliases.alias`, `people_aliases.confirmed_by`), et `people.account_id` comme identifiant de compte. À vérifier par son responsable : je n'ai pas
-   établi si ces tables entrent dans l'export JSON ni si le remplacement générique les couvre déjà.
+4. **Export anonymisé** — **fait à la relance 1** par passage borné accordé par l'orchestrateur (zone SAV) : `src/backend/modules/backup/anonymize.ts`,
+   ajouts seuls dans `PERSON_NAME_TABLE_COLUMNS` (`people.name`, `people_aliases.alias`, `people_aliases.confirmed_by`) ; `people.account_id` était déjà
+   reconnu comme identifiant de compte par `PERSON_ID_COLUMN`. `export.ts` n'est pas touché. Établi par l'essai rouge : les deux tables entrent bien dans
+   l'export JSON (section « tables ») et le remplacement générique ne les couvrait pas. Reste à son responsable : relire ces trois lignes.
 5. **Entrée de menu** — la « Liste des personnes » s'ouvre aujourd'hui en fenêtre depuis la charge du projet et la charge partagée. Une rubrique nouvelle
    tombe dans « Autres rubriques » du modèle « Personne seule » et casse `tests/unit-web/a1-menu-defaut.test.ts` et `tests/e2e/a1-menu-simple.spec.ts`
    (constaté, puis retiré). Pour en faire une rubrique : la ranger dans `src/core/ui/templates.ts` (groupe « Équipe », après `access`), mettre à jour ces deux
@@ -124,8 +125,8 @@ Liste des personnes, choix dans les champs, fusion confirmée, charge regroupée
    deux ressources » : devenu partiel (vrai tant qu'aucune fusion n'est confirmée). Je n'ai modifié aucune ligne existante ; à ajuster par l'orchestrateur.
    Même remarque pour deux phrases du noyau gardées telles quelles parce que des essais d'autres chantiers les lisent : « Ressource = valeur libre du champ,
    faute de comptes utilisateurs » (`core/finance/workload.ts`, `core/portfolio/workload.ts`).
-8. **Journal des contrats** (§ 8 de `docs/CONTRACTS.md`), texte de la ligne à verser :
-   `| 2026-11-18 | src/core/contracts/api/people.ts (neuf : people.list, people.add { name }, people.rename { id, name }, people.setAccount { id, accountId | null }, people.remove { id }, people.merge { keep, absorb, confirmed: true }, people.unmerge { id, alias } ; PeopleState, PersonRecord, PersonAliasRecord) ; src/core/contracts/api/index.ts (assemblage) ; signatures élargies sans rupture : computeWorkload, computeWorkloadDetailed (résultat + grouped), computeSharedWorkload, workloadDaysResolver reçoivent un dernier paramètre facultatif « liste des personnes » (chantier RES-PERS ; UC-18, UC-16 ; D-253) | **Liste des personnes.** Une personne : un nom, un compte lié facultatif, ses autres écritures. Une fusion pose un alias et n'est écrite que confirmée (confirmed: true) ; aucun élément n'est réécrit ; la charge du projet et la charge partagée regroupent par personne. Module propre au poste tant que le partage en équipe est en pause : ni réplication, ni capture, ni événement. |`
+8. **Journal des contrats** (§ 8 de `docs/CONTRACTS.md`), texte de la ligne à verser (**mis à jour à la relance 1** : `rename`, `setAccount`, `merge`) :
+   `| 2026-11-18 | src/core/contracts/api/people.ts (neuf : people.list, people.add { name }, people.rename { id, name }, people.setAccount { id, accountId | null, confirmed?: true, restoreName? }, people.remove { id }, people.merge { keep, absorb, confirmed: true }, people.unmerge { id, alias } ; PeopleState, PersonRecord, PersonAliasRecord) ; src/core/contracts/api/index.ts (assemblage) ; signatures élargies sans rupture : computeWorkload, computeWorkloadDetailed (résultat + grouped), computeSharedWorkload, workloadDaysResolver reçoivent un dernier paramètre facultatif « liste des personnes » (chantier RES-PERS ; UC-18, UC-16 ; D-253) | **Liste des personnes.** Une personne : un nom, un compte lié facultatif, ses autres écritures. **Aucun alias sans confirmation** : seuls people.merge et people.setAccount vers un compte d'un autre nom en posent, tous deux avec confirmed: true. people.rename ne pose aucun alias (l'ancien nom redevient libre ; reprendre une écriture déjà fusionnée échange les deux en gardant la confirmation d'origine). people.setAccount : compte du même nom, simple lien ; compte d'un autre nom, fusion confirmée (la personne prend le nom du compte, l'ancien nom devient un alias signé) ; null délie, et restoreName fait reprendre à la personne une de ses autres écritures comme nom (défait le lien). people.merge ne déplace qu'une écriture : ni alias gardé ou absorbé, ni personne absorbée avec ses propres alias ou un compte lié. En équipe le nom d'un compte fait foi (add, rename, setAccount, merge). Aucun élément n'est réécrit ; la charge du projet et la charge partagée regroupent par personne. Module propre au poste tant que le partage en équipe est en pause : ni réplication, ni capture, ni événement. |`
 9. **Registre, STATUS, MATRICE** : non touchés (tenus par l'orchestrateur). Pour le registre : `UC18.personnes-charge` et `UC16.personne-comptes` portent aussi
    les fichiers partagés listés au journal ci-dessous.
 
@@ -158,15 +159,16 @@ Liste des personnes, choix dans les champs, fusion confirmée, charge regroupée
 
   **Ce qui est fait (résultats vérifiés sur cette branche)**
   - *Liste des personnes* : module serveur `people` (deux tables propres au poste, sept méthodes `people.*`), fenêtre « Liste des personnes » (inscrire une
-    personne sans compte, renommer — l'ancien nom reste une autre écriture —, lier ou délier un compte en équipe, retirer, fusionner, défaire une fusion).
+    personne sans compte, renommer — *sans alias depuis la relance 1* —, lier ou délier un compte en équipe, retirer, fusionner, défaire une fusion).
     Minimisation : un nom, un compte lié facultatif, les autres écritures avec qui a confirmé et quand ; rien d'autre.
   - *Choix dans les champs* : tout champ « personne » sous le contexte du cadre de l'espace propose les comptes actifs (ou le profil) **plus** les personnes de
     la liste, sans doublon ; une autre écriture reconnue est dite et le nom de la personne proposé ; une initiale non fusionnée est seulement proposée
     (« Vouliez-vous dire »). La saisie libre reste permise (question 2). Le Studio ne reçoit toujours rien (D-PIL-13).
   - *Fusion proposée et confirmée* : écritures voisines détectées (casse, accents, ponctuation, espaces ; initiale à la place d'un prénom), proposées par
     paires au-dessus de la charge du projet, de la charge partagée et dans la liste ; fenêtre de confirmation (nom gardé au choix, « Ne rien fusionner » a le
-    focus) ; `people.merge` refuse à la frontière tout appel sans `confirmed: true`. Fusion **par alias** : aucun élément réécrit (`core/**` intact), fusion
-    défaite sans perte. En équipe le nom d'un compte fait foi ; deux comptes ne se fusionnent pas.
+    focus) ; `people.merge` refuse à la frontière tout appel sans `confirmed: true`. Fusion **par alias** : aucun élément réécrit (`core/**` intact) ;
+    défaire rend l'écriture à elle-même (*phrase corrigée à la relance 1 : voir B2 et B3 ci-dessous pour ce qui était faux dans cette tranche*).
+    En équipe le nom d'un compte fait foi ; deux comptes ne se fusionnent pas.
   - *Charge regroupée* : charge du projet et charge partagée comptent un alias avec sa personne (charge, capacité, surcharge) ; les jours de travail notés sous
     un alias suivent la personne ; une phrase le dit sous « Comment la charge est calculée ». Sans liste, résultat inchangé.
 
@@ -235,7 +237,7 @@ Liste des personnes, choix dans les champs, fusion confirmée, charge regroupée
   - La liste est **propre au poste** : en équipe, chaque poste a la sienne (demande 6). Aucun essai e2e en équipe : les droits et le nom du compte sont prouvés
     en intégration seulement.
   - « Mon travail » et la désignation ne lisent pas encore l'alias (demande 3). Le recalcul de la charge en lecture partielle ne regroupe pas (demande 2).
-  - Export anonymisé non traité (demande 4). Pas d'entrée de menu (demande 5).
+  - Export anonymisé : traité à la relance 1 (demande 4). Pas d'entrée de menu (demande 5).
   - Capacités : le portefeuille rappelle encore les capacités des projets par écriture exacte (`useProjectCapacities`, non touché) ; effacer la capacité saisie
     sous le nom fait réapparaître celle d'un alias, s'il en a une.
   - Compte renommé après la liaison : la liste le dit et propose de renommer la personne ; rien n'est renommé d'office.
@@ -243,3 +245,97 @@ Liste des personnes, choix dans les champs, fusion confirmée, charge regroupée
   - Vérifié sous Linux seulement ; rien sous Windows.
 
   **Décisions ouvertes** : les questions 1 à 7 ci-dessus.
+
+- 2026-11-18 (session RES-PERS) — **Relance 1** : suites de la relecture adverse indépendante (« à corriger », trois bloquants). **Rien n'est intégré** :
+  tout est sur `claude/res-pers`, à intégrer et à vérifier sur le produit assemblé par l'orchestrateur. Les sept questions au propriétaire restent
+  ouvertes ; les choix prudents par défaut sont gardés. Aucun UC n'est clos.
+
+  **Constats, un à un**
+  - **B1 — export « anonymisé »** : *fait*. Passage borné accordé par l'orchestrateur (zone SAV, demande 4), **annoncé ici** :
+    `src/backend/modules/backup/anonymize.ts:91-94`, ajouts seuls dans `PERSON_NAME_TABLE_COLUMNS` (`people.name`, `people_aliases.alias`,
+    `people_aliases.confirmed_by`) ; aucune ligne existante modifiée ; `export.ts` non touché (l'anonymisation traite ces positions, l'exclusion n'a pas été
+    nécessaire). Essai : `tests/integration/res-pers-relance1.test.ts` (« B1 ») — « Ana Prestataire », inscrite et citée dans aucun élément, son autre
+    écriture et le nom de qui a confirmé n'apparaissent plus en clair avec `privacy.anonymizeOthers` ; l'espace n'est pas modifié.
+  - **B2 — fusion sans confirmation par « lier un compte » et « renommer »** : *fait*, par le choix le plus strict.
+    - `rename` **ne pose plus aucun alias** (`src/backend/modules/people/service.ts:85-110`) : l'ancien nom redevient un nom libre ; l'écran le dit sous
+      le champ (`PeopleList.tsx:132-134`, `RENAME_NOTE`). Seul cas gardé, qui ne fusionne rien de nouveau : reprendre comme nom une écriture **déjà
+      fusionnée** échange les deux, la ligne de l'alias gardant sa confirmation d'origine (`swapWithAlias`, `service.ts:113-116`).
+    - `setAccount` vers un compte **d'un autre nom** est une fusion : refusée sans `confirmed: true`, rien d'écrit (`service.ts:163-165` ; contrat
+      `src/core/contracts/api/people.ts:68-73`). À l'écran, le choix dans la liste déroulante n'écrit plus rien lui-même : fenêtre de confirmation
+      (`linkConfirmText`), puis appel (`PeopleList.tsx:76-90`). Compte du même nom : simple lien, aucun alias, aucune confirmation.
+    - **« Aucun compte » défait le lien** : `setAccount { accountId: null, restoreName }` rend à la personne une de ses autres écritures comme nom, retire
+      cet alias et ne garde pas le nom quitté (`service.ts:131-144`) ; fenêtre « Délier… » avec ce choix quand la personne a d'autres écritures
+      (`UnlinkDialog`, `PeopleList.tsx:31-64`). Essai : après lien confirmé puis « Aucun compte » en reprenant l'ancien nom, les deux tables sont
+      identiques à l'état d'avant le lien.
+    - **Le nom d'un compte fait foi** aussi à `add` (inscrite sous le nom d'un compte actif, la personne lui est liée ; refus si ce compte est déjà lié
+      ailleurs — `service.ts:64-76`) et à `rename` (une personne liée ne prend que le nom de son compte ; une personne ne prend pas le nom d'un compte
+      auquel elle n'est pas liée ; le nom d'un compte ne devient pas l'autre écriture d'un autre nom — `service.ts:92-103`) ; au lien, deux comptes ne se
+      fusionnent pas (`service.ts:153-154`).
+  - **B3 — la fusion faisait plus que ce qui était confirmé** : *fait*, par la voie « le serveur refuse », étendue.
+    - `planMerge` (`src/core/people/index.ts:183-216`) : **une seule écriture est déplacée**, celle que la fenêtre cite. Refus : un alias en `keep`
+      (l. 197) ou en `absorb` (l. 198) ; une personne absorbée qui a ses propres alias (l. 202-207 : ils auraient suivi sans être cités) ; une personne
+      absorbée liée à un compte (l. 199-201). Le plan ne porte plus qu'un `alias` (plus de liste, plus de compte déplacé).
+    - La fenêtre dit **tout** ce qui est écrit (`people-messages.ts:31-32`, `merge-dialog.tsx:61`) : l'écriture déplacée, la personne gardée inscrite si
+      elle ne l'était pas, la personne absorbée qui quitte la liste, et ce que défaire rend.
+    - **`confirmed_at` / `confirmed_by` d'origine** : plus aucun alias n'est déplacé ni réécrit par une fusion (`service.ts:216-217` : une suppression de
+      personne sans alias, une insertion) ; essai : la confirmation d'un alias déjà posé reste intacte après une autre fusion et après l'avoir défaite.
+    - **`unmerge`** (`service.ts:227-235`) rend l'écriture, qui est désormais tout ce qu'une fusion déplace. **Ce qui n'est pas rendu** : l'inscription
+      dans la liste d'une personne absorbée (elle redevient un nom hors liste, à réinscrire) et la personne gardée créée par la fusion (elle reste
+      inscrite). C'est dit dans la fenêtre de confirmation, dans celle de « Défaire la fusion » et dans le guide ; **« sans rien perdre » est retiré**
+      du contrat, du journal de la tranche et du guide. Le rendre exactement demanderait de garder la provenance (colonne nouvelle, donc migration) :
+      *proposition*, non faite.
+    - Conséquence d'usage, à connaître : réunir deux personnes qui ont chacune d'autres écritures demande une confirmation par écriture (défaire, puis
+      fusionner une à une). C'est voulu (le plus strict) ; le serveur l'explique dans son refus.
+  - **I1 — `people.list` appelée sans vérifier le droit** : *fait*. Les trois lectures passent par `callIfAllowed('people.list', undefined)`
+    (`PeopleListProvider.tsx:15`, `merge.tsx:25`, `PeopleList.tsx:218`) : sans le droit, aucun appel, donc aucun `access.denied` inscrit ni répliqué ; le
+    cadre garde la liste d'avant, le bloc au-dessus de la charge ne rend rien, la fenêtre le dit (`PEOPLE_LIST_NO_RIGHT`, `PeopleList.tsx:273`).
+    **Limite** : prouvé par garde de source (`tests/unit-web/res-pers-relance1.test.ts`), pas par un parcours e2e en équipe qui compterait les refus
+    inscrits au Journal.
+  - **I2 — capacité héritée d'un alias, non effaçable sur la ligne de la personne** : *fait par la première voie* (« dis à l'écran »). Quand la capacité
+    appliquée vient d'une seule autre écriture, une phrase le dit sous « Comment la charge est calculée », au projet et au portefeuille : sous quelle
+    écriture elle est saisie, que l'effacer sur la ligne de la personne est sans effet, et quoi faire (`src/core/people/index.ts:253-262`). **Non fait** :
+    l'effacement sous l'alias source — il demanderait de modifier des lignes existantes de `finance/service.ts` (`setCapacity`, zone SEC, hors de mes
+    ajouts permis). Règle des capacités toujours **provisoire** (question 3).
+  - **M1 — garde du second commit et alias de la personne absorbée** : *sans objet désormais*, par construction : une personne absorbée n'a plus ni alias
+    ni compte lié (`planMerge`, l. 199-207) ; la garde regarde l'écriture absorbée elle-même contre **tous** les comptes actifs de ce nom
+    (`service.ts:200-201`, `accountsNamed` au lieu du seul compte non ambigu).
+  - **Essais manquants** : *ajoutés* — `rename` et `setAccount` qui posaient un alias (B2, cinq essais), effacement de capacité (I2), export anonymisé
+    (B1), jours « nom + alias » au projet **et au portefeuille** (ceux du nom valent, ceux de l'alias ne sont ni comptés ni réécrits ; comportement
+    existant, essai vert dès l'écriture). L'e2e `res-pers-personnes.spec.ts` vérifie en plus le texte complet de la fenêtre et le renommage sans alias.
+  - **Journal et guide** : « fusion défaite sans perte » retiré (ligne de la tranche corrigée, renvoi ici) ; « une fusion n'est jamais automatique »
+    remplacé dans le contrat par « aucun alias sans confirmation », vrai désormais pour les sept méthodes. Guide (`docs/guide/06-risques-budget.md`,
+    section des personnes, mes paragraphes seulement) : une écriture à la fois, renommer sans alias, lien confirmé, « Aucun compte », export, et
+    **les règles des questions 3 (capacités) et 4 (jours de travail) y sont dites provisoires**.
+  - **Non faits, comme demandé** (l'orchestrateur les fait à l'intégration) : empreinte `people.0001_init` (demande 1 — **la migration n'a pas changé**,
+    l'empreinte écrite reste valable) ; sixième argument dans `access/service.ts` (demande 2) ; ligne du § 8 (demande 8 — **texte mis à jour** pour
+    `rename`, `setAccount`, `merge`) ; registre et STATUS (demande 9). `.github/` non touché, aucune exécution GitHub Actions.
+
+  **Fichiers modifiés à la relance 1** — attribués : `src/core/people/index.ts`, `src/core/contracts/api/people.ts`,
+  `src/backend/modules/people/{index,service}.ts`, `src/renderer/features/people/{PeopleList.tsx,PeopleListProvider.tsx,merge.tsx,merge-dialog.tsx,people-messages.ts}`,
+  `tests/unit/res-pers-personnes.test.ts`, `tests/integration/res-pers-personnes.test.ts`, `tests/integration/res-pers-relance1.test.ts` (neuf),
+  `tests/unit-web/res-pers-champ-personne.test.ts`, `tests/unit-web/res-pers-relance1.test.ts` (neuf), `tests/e2e/res-pers-personnes.spec.ts`, cette
+  fiche. Partagés, mes ajouts : `src/backend/modules/backup/anonymize.ts` (quatre lignes ajoutées, B1) ; `docs/guide/06-risques-budget.md` (mes
+  paragraphes). Aucun autre fichier.
+
+  **Essais rouges d'abord** (sorties gardées pendant la session, recopiées ici)
+  - `npx vitest run tests/integration/res-pers-relance1.test.ts`, avant toute correction : **8 échoués, 3 réussis (11)**. Échecs : B1 (« expected
+    '{ "format": "project-os/export"…' not to contain 'Ana Prestataire' ») ; renommer (« expected [['Jean Martin-Dupont', …(1)]] to deeply equal
+    [['Jean Martin-Dupont', []]] ») ; échange d'écritures ; lien sans confirmation (« promise resolved … instead of rejecting ») ; nom du compte à
+    l'inscription ; alias gardé ou absorbé (« promise resolved … instead of rejecting ») ; personne liée absorbée ; phrase de la capacité
+    (« expected { capacity: 4, notes: [] } … »). Les 3 réussis d'emblée décrivent un comportement déjà juste (lien à un compte du même nom, personne
+    sans alias absorbée seule, jours « nom + alias »).
+  - `npx vitest run tests/unit-web/res-pers-relance1.test.ts`, avant de toucher les écrans : **6 échoués (6)**.
+  - **Écart à la règle** : les essais unitaires de `planMerge` (`tests/unit/res-pers-personnes.test.ts`) ont été réécrits *après* la correction du
+    noyau ; leur valeur est prouvée par les mutations M4 et M5, et le rouge de B3 par l'essai d'intégration ci-dessus.
+
+  **Vérifications exécutées (2026-11-18, conteneur Linux neuf, `npm ci` d'abord) et décomptes recopiés des sorties**
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier RES-PERS`, au début : 0 bloquant, 7 « à examiner » (les mêmes qu'à la tranche),
+    verdict « aucun chevauchement trouvé ». À la fin : voir la dernière ligne de cette section.
+  - `npm run typecheck` : passe (aucune sortie d'erreur). `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - Essais du chantier, après corrections — `npx vitest run` sur les six fichiers `res-pers-*` (unitaires ×2, intégration ×2, écran ×2) :
+    **6 fichiers réussis ; 71 essais réussis, 0 échoué, 0 ignoré**.
+  - Mutations, une à la fois, fichier restauré après chacune : **9 sur 9 tuées** — positions d'anonymisation retirées ; lien accepté sans
+    confirmation ; renommer qui repose un alias ; alias accepté comme nom gardé ; personne absorbée avec ses alias ; garde du nom de compte au
+    renommage retirée ; « Aucun compte » qui ne rend plus le nom ; liste lue sans vérifier le droit ; phrase de la capacité retirée.
+  - `node scripts/build.mjs` : « Build terminé ». Puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/res-pers-personnes.spec.ts
+    tests/e2e/pil-champ-personne.spec.ts --trace off` : **2 réussis, 0 échoué** (14,6 s).

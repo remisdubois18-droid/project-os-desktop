@@ -1,5 +1,5 @@
 /**
- * RES-PERS (UC-18, UC-16, UC-36) — la liste des personnes contre le vrai serveur : inscription, renommage (l'ancien nom reste un alias),
+ * RES-PERS (UC-18, UC-16, UC-36) — la liste des personnes contre le vrai serveur : inscription, renommage (aucun alias posé, relance 1),
  * fusion **confirmée** seulement, fusion défaite, aucun élément réécrit, aucun événement au Journal ; la charge du projet et la charge
  * partagée regroupent par personne, capacité et jours de travail compris ; en équipe, lecture pour tout compte, écriture pour
  * l'Administrateur, et le nom d'un compte fait foi. Dates écrites en dur (semaine du lundi 5 octobre 2026).
@@ -38,7 +38,7 @@ const counts = (a: BackendApp) => ({
 });
 
 describe('RES-PERS : la liste des personnes', () => {
-  it('départ vide ; inscrire, refuser un doublon, renommer (l’ancien nom reste une autre écriture), retirer', async () => {
+  it('départ vide ; inscrire, refuser un doublon, renommer (aucun alias posé : l’ancien nom redevient libre), retirer', async () => {
     const { a } = await world();
     expect(await a.call('people.list')).toEqual({ people: [] });
     expect(names(await a.call('people.add', { name: '  Jean Martin ' }))).toEqual([['Jean Martin', []]]);
@@ -46,11 +46,15 @@ describe('RES-PERS : la liste des personnes', () => {
     await expect(a.call('people.add', { name: '   ' })).rejects.toMatchObject({ code: 'VALIDATION' });
     const [jean] = (await a.call('people.list')).people;
     expect(jean).toMatchObject({ accountId: null, aliases: [] });
-    expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin-Dupont' }))).toEqual([['Jean Martin-Dupont', ['Jean Martin']]]);
-    // L'ancien nom désigne toujours la personne : il ne peut pas devenir une autre personne.
+    // Renommer ne fusionne rien (relance 1, B2) : aucun alias, aucune ligne signée.
+    expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin-Dupont' }))).toEqual([['Jean Martin-Dupont', []]]);
+    expect(counts(a)).toMatchObject({ people: 1, aliases: 0 });
+    // Garder l'ancien nom compté avec la personne : une fusion confirmée ; il ne peut alors plus devenir une autre personne.
+    expect(names(await a.call('people.merge', { keep: 'Jean Martin-Dupont', absorb: 'Jean Martin', confirmed: true }))).toEqual([['Jean Martin-Dupont', ['Jean Martin']]]);
     await expect(a.call('people.add', { name: 'Jean Martin' })).rejects.toMatchObject({ message: '« Jean Martin » est déjà une autre écriture de « Jean Martin-Dupont ».' });
-    // Reprendre l'ancien nom : il cesse d'être un alias, le nom quitté le devient.
+    // Reprendre comme nom cette écriture déjà fusionnée : les deux s'échangent, sans alias nouveau.
     expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin' }))).toEqual([['Jean Martin', ['Jean Martin-Dupont']]]);
+    expect(counts(a)).toMatchObject({ people: 1, aliases: 1 });
     expect(await a.call('people.remove', { id: jean!.id })).toEqual({ people: [] });
     expect(counts(a)).toMatchObject({ people: 0, aliases: 0 });
     await expect(a.call('people.remove', { id: jean!.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -81,11 +85,16 @@ describe('RES-PERS : la liste des personnes', () => {
     expect(counts(a)).toEqual({ events: before.events, people: 1, aliases: 1 });
   });
 
-  it('fusion de deux personnes inscrites : les alias suivent, la personne absorbée quitte la liste ; défaire une fusion rend l’écriture à elle-même', async () => {
+  it('fusion de deux personnes inscrites : une écriture à la fois (relance 1, B3), la personne absorbée quitte la liste ; défaire une fusion rend l’écriture à elle-même', async () => {
     const { a } = await world();
     await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
     await a.call('people.merge', { keep: 'Martin Jean', absorb: 'M. Jean', confirmed: true });
-    const merged = await a.call('people.merge', { keep: 'J. Martin', absorb: 'M. Jean', confirmed: true });
+    // « Martin Jean » a sa propre autre écriture : elle n'est pas absorbée d'un bloc ; chaque écriture se confirme.
+    await expect(a.call('people.merge', { keep: 'Jean Martin', absorb: 'Martin Jean', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const [martin] = (await a.call('people.list')).people.filter((p) => p.name === 'Martin Jean');
+    await a.call('people.unmerge', { id: martin!.id, alias: 'M. Jean' });
+    await a.call('people.merge', { keep: 'Jean Martin', absorb: 'Martin Jean', confirmed: true });
+    const merged = await a.call('people.merge', { keep: 'Jean Martin', absorb: 'M. Jean', confirmed: true });
     expect(names(merged)).toEqual([['Jean Martin', ['J. Martin', 'Martin Jean', 'M. Jean']]]);
     const jean = merged.people[0]!;
     expect(names(await a.call('people.unmerge', { id: jean.id, alias: 'Martin Jean' }))).toEqual([['Jean Martin', ['J. Martin', 'M. Jean']]]);
@@ -203,14 +212,15 @@ describe('RES-PERS : en équipe', () => {
     // Une personne déjà liée à un compte ne devient pas l'alias d'un nom sans compte, ni du nom d'un autre compte : rien n'est écrit.
     await expect(a.call('people.merge', { keep: 'Sophie R.', absorb: 'Sophie Roy', confirmed: true })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: '« Sophie Roy » est le nom d’un compte de l’équipe : gardez ce nom (le nom du compte fait foi), et fusionnez l’autre écriture avec lui.',
+      message: '« Sophie Roy » est liée à un compte de l’équipe : le nom du compte fait foi, gardez ce nom et fusionnez l’autre écriture avec lui.',
     });
-    await expect(a.call('people.merge', { keep: 'Marc Petit', absorb: 'S. Roy', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION', message: '« Marc Petit » et « Sophie Roy » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.' });
+    await expect(a.call('people.merge', { keep: 'Marc Petit', absorb: 'S. Roy', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION', message: '« S. Roy » est déjà une autre écriture de « Sophie Roy » : défaites d’abord cette fusion dans la liste des personnes.' });
     expect(names(await a.call('people.list'))).toEqual([['Sophie Roy', ['S. Roy']]]);
     expect((await a.call('people.list')).people[0]!.accountId).toBe(other.id);
-    // Lier une personne sans compte à un compte : elle prend le nom du compte, son ancien nom devient un alias.
+    // Lier une personne sans compte à un compte d'un autre nom : c'est une fusion, confirmée (relance 1, B2) ; elle prend le nom du compte, son ancien nom devient un alias.
     const [mp] = (await a.call('people.add', { name: 'M. Petit' })).people.filter((p) => p.name === 'M. Petit');
-    const set = await a.call('people.setAccount', { id: mp!.id, accountId: admin.id });
+    await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const set = await a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: true });
     expect(names(set)).toEqual([['Marc Petit', ['M. Petit']], ['Sophie Roy', ['S. Roy']]]);
     expect(set.people[0]!.accountId).toBe(admin.id);
     // Un compte n'est lié qu'à une personne ; un compte inconnu est refusé.

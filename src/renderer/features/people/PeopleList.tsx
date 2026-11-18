@@ -6,7 +6,7 @@
  * Minimisation : un nom, un compte lié facultatif, les autres écritures ; rien d'autre. Chaque écriture relit la liste et prévient les
  * champs « personne » et la charge (`notifyPeopleChanged`), le module n'écrivant aucun événement.
  */
-import { useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import type { PeopleState, PersonRecord } from '../../../core/contracts/api/people';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { mergeProposals, PERSON_NAME_MAX, type MergeProposal } from '../../../core/people';
@@ -15,18 +15,82 @@ import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { notifyPeopleChanged, usePeopleChanged } from '../../components/people-context';
 import { MergeDialog, useCanMerge } from './merge-dialog';
+import { callIfAllowed } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
-import { PEOPLE_INTRO, PEOPLE_MERGE_RULE, PEOPLE_NO_RIGHT, PEOPLE_SECTION_LABEL, PEOPLE_STATION_NOTE, proposalText, unmergedToast } from './people-messages';
+import { linkConfirmText, PEOPLE_INTRO, PEOPLE_LIST_NO_RIGHT, PEOPLE_MERGE_RULE, PEOPLE_NO_RIGHT, PEOPLE_SECTION_LABEL, PEOPLE_STATION_NOTE, proposalText, RENAME_NOTE, unmergedToast } from './people-messages';
 import './people.css';
 
 type Accounts = readonly { id: string; name: string }[];
 
+/**
+ * « Aucun compte » pour une personne qui a d'autres écritures : retirer le lien seul, ou reprendre une de ces écritures comme nom — ce
+ * qui défait ce qu'un lien confirmé avait fait (nom pris au compte, ancien nom devenu une autre écriture). « Garder le lien » a le focus.
+ */
+function UnlinkDialog({ p, busy, onUnlink, onClose }: { p: PersonRecord; busy: boolean; onUnlink: (restoreName: string | null) => void; onClose: () => void }) {
+  const group = useId();
+  const [restore, setRestore] = useState<string | null>(null);
+  return (
+    <Modal
+      title={`Délier « ${p.name} » de son compte ?`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="primary" onClick={() => onUnlink(restore)} disabled={busy} data-people="confirmer-deliaison">
+            Délier
+          </Button>
+          <Button onClick={onClose} disabled={busy} data-autofocus>
+            Garder le lien
+          </Button>
+        </>
+      }
+    >
+      <fieldset className="people-keep">
+        <legend>Nom de la personne une fois déliée</legend>
+        <label className="checkbox">
+          <input type="radio" name={group} checked={restore === null} disabled={busy} onChange={() => setRestore(null)} /> Garder « {p.name} » : seul le lien est retiré, ses autres écritures restent comptées avec elle.
+        </label>
+        {p.aliases.map((a) => (
+          <label key={a.name} className="checkbox">
+            <input type="radio" name={group} checked={restore === a.name} disabled={busy} onChange={() => setRestore(a.name)} /> Reprendre « {a.name} » : cette écriture redevient son nom, et « {p.name} » n’est plus
+            comptée avec elle (défait un lien confirmé à un compte d’un autre nom).
+          </label>
+        ))}
+      </fieldset>
+      <p className="small muted">Les éléments des projets, les capacités et les jours de travail ne sont pas modifiés.</p>
+    </Modal>
+  );
+}
+
 function PersonRow({ p, accounts, team, canEdit, busy, run }: { p: PersonRecord; accounts: Accounts; team: boolean; canEdit: boolean; busy: boolean; run: (work: () => Promise<PeopleState>, done?: string) => Promise<boolean> }) {
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [unlinking, setUnlinking] = useState(false);
   const account = p.accountId ? accounts.find((a) => a.id === p.accountId) : undefined;
   const free = accounts.filter((a) => a.id !== p.accountId);
+  /**
+   * Choix dans la liste des comptes (B2) : le choix seul n'écrit rien quand il fusionnerait. Compte du même nom (ou d'une écriture déjà
+   * fusionnée) : simple lien. Compte d'un autre nom : fenêtre de confirmation, puis appel avec la marque de confirmation. « Aucun
+   * compte » : lien retiré, avec le choix de reprendre un ancien nom si la personne a d'autres écritures.
+   */
+  const changeAccount = async (value: string) => {
+    if (value === '') {
+      if (p.aliases.length === 0) await run(() => call('people.setAccount', { id: p.id, accountId: null }));
+      else setUnlinking(true);
+      return;
+    }
+    const account = accounts.find((a) => a.id === value);
+    if (!account) return;
+    if (sameName(account.name, p.name) || p.aliases.some((a) => sameName(a.name, account.name))) {
+      await run(() => call('people.setAccount', { id: p.id, accountId: account.id }));
+      return;
+    }
+    if (!(await askConfirm({ title: 'Lier à ce compte et fusionner les deux écritures ?', message: linkConfirmText(p.name, account.name.trim()), confirmLabel: 'Lier et fusionner', cancelLabel: 'Ne rien lier', danger: false }))) return;
+    await run(() => call('people.setAccount', { id: p.id, accountId: account.id, confirmed: true }));
+  };
+  const unlink = async (restoreName: string | null) => {
+    if (await run(() => call('people.setAccount', restoreName === null ? { id: p.id, accountId: null } : { id: p.id, accountId: null, restoreName }))) setUnlinking(false);
+  };
   const submitRename = async (e: FormEvent) => {
     e.preventDefault();
     if (renaming === null) return;
@@ -44,7 +108,7 @@ function PersonRow({ p, accounts, team, canEdit, busy, run }: { p: PersonRecord;
   const unmerge = async (alias: string) => {
     const ok = await askConfirm({
       title: 'Défaire cette fusion ?',
-      message: `« ${alias} » ne sera plus comptée avec « ${p.name} » : elle redeviendra une ressource à part dans la charge. Aucun élément n’est modifié.`,
+      message: `« ${alias} » ne sera plus comptée avec « ${p.name} » : elle redeviendra un nom à part, hors liste, et une ressource à part dans la charge. Aucun élément n’est modifié.`,
       confirmLabel: 'Défaire la fusion',
       cancelLabel: 'Garder la fusion',
       danger: false,
@@ -65,6 +129,9 @@ function PersonRow({ p, accounts, team, canEdit, busy, run }: { p: PersonRecord;
             <Button size="sm" onClick={() => setRenaming(null)} disabled={busy}>
               Annuler
             </Button>
+            <span className="small muted" data-people="note-renommer">
+              {RENAME_NOTE}
+            </span>
           </form>
         )}
       </th>
@@ -85,7 +152,7 @@ function PersonRow({ p, accounts, team, canEdit, busy, run }: { p: PersonRecord;
               aria-label={`Compte lié à ${p.name}`}
               value={p.accountId ?? ''}
               disabled={busy}
-              onChange={(e) => void run(() => call('people.setAccount', { id: p.id, accountId: e.target.value === '' ? null : e.target.value }))}
+              onChange={(e) => void changeAccount(e.target.value)}
             >
               <option value="">Aucun compte</option>
               {p.accountId !== null && <option value={p.accountId}>{account?.name ?? 'Compte lié'}</option>}
@@ -97,6 +164,7 @@ function PersonRow({ p, accounts, team, canEdit, busy, run }: { p: PersonRecord;
             </select>
           </label>
         )}
+        {unlinking && <UnlinkDialog p={p} busy={busy} onUnlink={(restoreName) => void unlink(restoreName)} onClose={() => setUnlinking(false)} />}
       </td>
       <td data-people="ecritures">
         {p.aliases.length === 0 ? (
@@ -146,7 +214,8 @@ export function PeopleListDialog({ onClose }: { onClose: () => void }) {
 
 export function PeopleList() {
   const toast = useToast();
-  const list = useQuery(() => call('people.list'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
+  // I1 (relance 1) : lue seulement avec le droit (`null` : pas le droit — l'écran le dit, aucun refus inscrit au Journal).
+  const list = useQuery(() => callIfAllowed('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
   const access = useQuery(() => call('access.status'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const canMerge = useCanMerge();
@@ -201,9 +270,9 @@ export function PeopleList() {
         {PEOPLE_STATION_NOTE}
       </p>
       <ErrorBanner error={list.error ?? error} />
-      {canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
+      {list.data === null ? <NoRightNote>{PEOPLE_LIST_NO_RIGHT}</NoRightNote> : canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
       {!list.data ? (
-        !list.error && <Spinner />
+        list.data !== null && !list.error && <Spinner />
       ) : (
         <>
           <section aria-labelledby="people-list-title" data-people="liste">
@@ -293,6 +362,7 @@ export function PeopleList() {
       {merging && (
         <MergeDialog
           names={merging}
+          listed={people.map((p) => p.name)}
           known={known}
           onClose={() => setMerging(null)}
           onDone={() => {
