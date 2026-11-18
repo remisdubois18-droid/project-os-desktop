@@ -19,6 +19,7 @@ const progress = (scheduled: boolean): BackupProgress => ({
   startedAt: '2026-11-18T01:00:00.000Z',
   cancelling: false,
   scheduled,
+  workspaceId: scheduled ? 'ws-courant' : null,
 });
 
 const html = (p: BackupProgress | null) => renderToStaticMarkup(createElement(OperationProgress, { label: 'Sauvegarde', progress: p }));

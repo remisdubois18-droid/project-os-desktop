@@ -247,6 +247,29 @@ describe('annulation d’une sauvegarde programmée (SAV-4, § 4.A 6)', () => {
     expect(await c.app.call('backup.cancel')).toEqual({ cancelled: false });
   });
 
+  it('passage d’un espace resté en cours après l’ouverture d’un autre : rattaché à son espace, annulation refusée depuis l’autre (D-253)', async () => {
+    const c = await setup();
+    await set(c);
+    const wsA = (await c.app.call('workspace.current'))!.id;
+    gate.arm();
+    const running = c.app.call('backup.scheduleRunNow');
+    running.catch(() => {});
+    await gate.entered;
+    expect(await c.app.call('backup.progress')).toMatchObject({ scheduled: true, workspaceId: wsA });
+    // Un autre espace est ouvert pendant le passage : l'avancement reste celui de l'espace A.
+    await c.app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre espace' });
+    expect((await c.app.call('workspace.current'))!.id).not.toBe(wsA);
+    expect(await c.app.call('backup.progress')).toMatchObject({ scheduled: true, workspaceId: wsA });
+    // Le droit de l'espace B ne vaut pas pour l'espace A : refus explicite, rien n'est annulé.
+    const refus = await c.app.call('backup.cancel').catch((e: Error) => e);
+    expect(refus).toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/autre espace/) });
+    expect(motsInterdits((refus as Error).message)).toEqual([]);
+    expect(await c.app.call('backup.progress')).toMatchObject({ cancelling: false });
+    gate.release();
+    await running.catch(() => undefined);
+    expect(await c.app.call('backup.progress')).toBeNull();
+  });
+
   it('en équipe, un Observateur annule sa propre vérification (opération non programmée) sans le droit de sauvegarder', async () => {
     const c = await setup();
     await c.app.call('access.enableTeam', { confirm: true });

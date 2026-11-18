@@ -39,6 +39,7 @@ const progress = (scheduled: boolean, doneBytes = 10): BackupProgress => ({
   startedAt: '2026-11-18T01:00:00.000Z',
   cancelling: false,
   scheduled,
+  workspaceId: scheduled ? 'ws-courant' : null,
 });
 
 const reads = () => S.calls.length;

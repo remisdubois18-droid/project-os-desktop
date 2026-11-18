@@ -442,6 +442,11 @@ export const backupModule: BackendModule = {
       // programmée ne s'annule qu'avec le droit de sauvegarder l'espace (contrôle ici, catalogue inchangé ; fiche SAV, § 4.A 6).
       'backup.cancel': async () => {
         if (ops.scheduledRunning()) {
+          // Passage d'un espace resté en cours après l'ouverture d'un autre (D-253) : le droit de l'espace ouvert ne vaut pas
+          // pour lui ; il s'annule depuis son espace.
+          if (ctx.app.currentSession?.info.id !== ops.scheduledWorkspaceId()) {
+            throw new PosError('FORBIDDEN', 'La sauvegarde programmée en cours concerne un autre espace : ouvrez cet espace pour l’annuler, ou attendez sa fin.');
+          }
           try {
             await ctx.app.checkAccess('backup.create', { destination: ctx.requireSession().info.directory });
           } catch (e) {

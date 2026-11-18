@@ -51,6 +51,8 @@ interface Current extends Progress {
   controller: AbortController;
   /** Passage de la sauvegarde programmée (SAV-4) : nommé dans le refus des autres opérations, annulation réservée. */
   scheduled: boolean;
+  /** Espace du passage programmé, pris à son lancement (D-253) ; `null` hors programmation. */
+  workspaceId: string | null;
 }
 
 /** Avancement en pour cent, entier ; 0 tant que le volume total n'est pas connu. */
@@ -66,7 +68,7 @@ export class OperationTracker {
    * passage en équipe, export du journal) : pendant un passage de la sauvegarde programmée il la nomme et dit quoi faire
    * (fiche SAV, § 4.A 6).
    */
-  async run<T>(operation: BackupOperationKind, phase: string, fn: (ctl: RunControl) => Promise<T>, opts: { scheduled?: boolean } = {}): Promise<T> {
+  async run<T>(operation: BackupOperationKind, phase: string, fn: (ctl: RunControl) => Promise<T>, opts: { scheduled?: boolean; workspaceId?: string } = {}): Promise<T> {
     const busy = this.current;
     if (busy) {
       if (busy.scheduled) {
@@ -90,6 +92,7 @@ export class OperationTracker {
       startedAt: new Date().toISOString(),
       controller,
       scheduled: opts.scheduled === true,
+      workspaceId: opts.scheduled === true ? (opts.workspaceId ?? null) : null,
     };
     this.current = cur;
     try {
@@ -114,12 +117,18 @@ export class OperationTracker {
       startedAt: c.startedAt,
       cancelling: c.controller.signal.aborted,
       scheduled: c.scheduled,
+      workspaceId: c.workspaceId,
     };
   }
 
   /** Vrai pendant un passage de la sauvegarde programmée. */
   scheduledRunning(): boolean {
     return this.current?.scheduled === true;
+  }
+
+  /** Espace du passage programmé en cours, ou `null` (D-253). */
+  scheduledWorkspaceId(): string | null {
+    return this.current?.scheduled === true ? this.current.workspaceId : null;
   }
 
   cancel(): boolean {
