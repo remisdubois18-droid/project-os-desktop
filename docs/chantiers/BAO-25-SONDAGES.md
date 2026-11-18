@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/bao-25-sondages`
 - **UC** : UC-32, UC-37 (à préciser)
-- **État** : prévu — moment A du 2026-11-18 (D-256) ; passe à « actif » au lancement de la session
+- **État** : actif — étude écrite le 2026-11-18, à relire par l'orchestrateur avant toute construction
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : **Chantier d'étude seulement : aucun code produit.** Le propriétaire a répondu le 2026-11-18 (D-255) :
   sondages « Construire nous-mêmes » (pas SurveyJS). Étudier comment construire des sondages et questionnaires dans le
@@ -129,12 +129,49 @@ Aucun code, aucun essai, aucun paquet ajouté. La fiche et le document suffisent
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **UC du chantier** (proposition, `docs/USE_CASES.md` non modifié) : remplacer « UC-32, UC-37 » par **UC-29, UC-30,
+   UC-32, UC-22**, avec UC-36 et UC-42 pour qui crée et qui répond. UC-37 n'est concerné que par la limite de l'anonymat
+   (§ 4.2 de l'étude) ; le retirer lèverait le cas « à examiner » `UC_PARTAGE` (UC-37 partagé avec SEC) du contrôle des
+   chevauchements.
+2. **À prévoir avant les tranches** (aucune action demandée maintenant) : emplacements d'ajout dans `registry.ts`,
+   `catalog.ts` et `recovery-fields.ts` (tranche 2) ; accord du responsable des réunions (tranche 5) ; ligne dans
+   `PRINCIPLE_EXCLUSIONS` de `projectfile/select.ts` par son responsable (tranche 6) ; association de fichier et écran
+   public dans `src/main` (tranche 4 et « plus tard »). Détail : § 7 de l'étude.
 
 ## Questions au propriétaire
 
-(aucune pour l'instant ; l'étude rassemble les siennes dans le document d'étude)
+Douze questions (Q1 à Q12), chacune avec sa proposition prudente : § 9 de `docs/conception/SONDAGES_2026-11-18.md`
+(priorité des usages, promesse de l'anonymat, seuil des petits groupes, valeur d'un vote, personnes sans l'application,
+réponses dans le fichier du projet, conservation, qui crée un sondage, compte rendu, commentaires libres en anonyme,
+modèles fournis, répondants extérieurs).
 
 ## Journal
 
 - 2026-11-18 — fiche écrite au moment A (D-256).
+- 2026-11-18 — **Étude écrite** (session BAO-25). Livrable : `docs/conception/SONDAGES_2026-11-18.md`.
+  - **UC visés (proposition)** : UC-29, UC-30, UC-32, UC-22 ; UC-36 et UC-42 pour les comptes et les autres postes ;
+    UC-37 seulement comme limite (demande 1).
+  - **Fichiers modifiés** : cette fiche ; `docs/conception/SONDAGES_2026-11-18.md` (nouveau). Aucun fichier partagé,
+    aucun code, aucune dépendance.
+  - **Vérifications exécutées** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-25` avant le premier
+    changement (0 bloquant ; 1 « à examiner » : UC-37 partagé avec SEC sans découpage au registre) et à la fin, après
+    écriture de l'étude et de la fiche : mêmes résultats (0 bloquant, le même « à examiner »), verdict « aucun chevauchement
+    trouvé ». Aucun `npm run`, aucun vitest, aucun e2e (étude seule, précisions du moment A).
+  - **Sources lues** : `CLAUDE.md`, `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` § 7, `docs/USE_CASES.md`
+    (UC-20 à UC-42), `docs/DECISIONS.md` D-255 et D-256, `docs/STATUS.md` (UC-30, UC-36, UC-42),
+    `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md` (question 5), `docs/conception/BRIQUES_LIBRES_2026-11-18.md` § 2.5 ; code
+    de `claude/scr-integration` à `558fa07` : `method.ts`, `fields.ts`, `FieldInput.tsx`, `method-model.ts`,
+    `editing.ts`, `guided.ts`, `FieldsEditor.tsx`, `FormLayoutEditor.tsx`, `meetings.ts`, `guest.ts`, `guests.ts`,
+    `GuestCopyPanel.tsx`, `minutes.ts`, `checklists.ts` et module `checklists`, `registry.ts`, `catalog.ts`,
+    `people.ts`, `workcal.ts`, `workcal-resolve.ts`, `project-file.ts`, `project-relay.ts`, `projectfile/select.ts`,
+    `communications/model.ts`, `backup.ts`, `anonymize.ts`, `csv.ts`, `ods-write.ts`, `xlsx-template.ts`,
+    `entities.ts` (historique), `sync/index.ts` (`sync_ops`), `recovery-fields.ts`.
+  - **CTRL-5** : aucun sondage dans `src/` ni dans les branches distantes (noms parcourus ; `claude/doc-0-sondes` lue :
+    « sondage » y désigne l'interrogation d'un serveur).
+  - **Constats marquants** : une réponse écrite par le compte du répondant garde son auteur dans l'historique et dans
+    `sync_ops` (l'anonymat ne tient donc pas dans ce cas) ; toute table de portée projet voyage dans le fichier du projet
+    sauf exclusion de principe ; la remise d'un document à un compte (copie invitée) passe par le partage, en pause.
+  - **Limites** : aucun essai ; les points [H] sont à vérifier à la tranche correspondante ; le nombre d'essais d'autres
+    chantiers rendus rouges par un module nouveau n'est pas mesuré.
+  - **Décisions ouvertes** : Q1 à Q12 (§ 9 de l'étude) ; demandes 1 et 2 ci-dessus. Étude à relire par l'orchestrateur
+    avant toute construction.
