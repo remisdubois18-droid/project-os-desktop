@@ -166,4 +166,32 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0005_data_settings',
+    description:
+      'UC-41 (tranche T15) : réglage des données envoyées à l’IA (classes cochées par l’administrateur, une ligne) et accords par classe des connexions — tables propres au poste tant que le réglage n’est pas répliqué, sans clé étrangère',
+    up(db) {
+      // `provider_data_settings` : une seule ligne (`id = 'space'`) ; absente : aucune classe (le plus strict). `classes` :
+      // JSON d'une liste de clés stables. `provider_data_consents` : accord par classe d'une connexion, lié à sa destination
+      // et à la date de son accord général (`config_consent_at`) ; aucune clé étrangère (retrait générique des tables du poste).
+      db.exec(`
+        CREATE TABLE provider_data_settings (
+          id TEXT PRIMARY KEY CHECK (id = 'space'),
+          classes TEXT NOT NULL,
+          set_at TEXT NOT NULL,
+          set_by TEXT NOT NULL,
+          set_by_account_id TEXT
+        );
+        CREATE TABLE provider_data_consents (
+          config_id TEXT PRIMARY KEY,
+          classes TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          config_consent_at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          account_id TEXT,
+          at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
