@@ -14,7 +14,7 @@ import type { CsvTable } from './csv';
 import { joinBounded, PLANNING_LIMITS, type PlanningLimits } from './mpx';
 import { mspdiResourceTable, mspdiTaskTable, type MspdiProject } from './mspdi';
 
-/** Borne du fichier de résultat lu (la passerelle s'arrête à 48 Mio de texte). */
+/** Borne du fichier de résultat lu, en octets ; la passerelle applique la même borne en octets UTF-8 (relance 1). */
 export const MPP_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 export const MPP_ENGINE_VERSION = '16.11.0';
 export const MPP_FILE_FORMATS = ['MPP8', 'MPP9', 'MPP12', 'MPP14'] as const;
@@ -44,7 +44,7 @@ export const MPP_REFUSALS: Readonly<Record<string, string>> = {
   PASSWORD_PROTECTED: 'Ce planning .mpp est protégé par un mot de passe : Project OS ne lit pas un fichier protégé et ne contourne jamais la protection. Enregistrez une copie sans mot de passe depuis l’outil de planification, ou enregistrez-le en XML de projet.',
   UNKNOWN_VERSION: 'Version de fichier .mpp inconnue du lecteur (formats lus : Project 98 à Project 2019 et suivants, MPP8, MPP9, MPP12, MPP14) : enregistrez le planning en XML de projet depuis l’outil de planification, puis importez ce fichier.',
   NOT_MPP: 'Ce fichier .mpp n’est pas pris en charge : ce n’est pas un planning Microsoft Project lisible. Vérifiez le fichier, ou enregistrez le planning en XML de projet ou en MPX depuis l’outil de planification.',
-  TOO_LARGE: 'Ce planning .mpp produit trop de données pour un import (plus de 48 Mio de texte) : enregistrez une partie du planning, ou exportez-le en XML de projet.',
+  TOO_LARGE: 'Ce planning .mpp produit trop de données pour un import (résultat de plus de 64 Mio) : enregistrez une partie du planning, ou exportez-le en XML de projet.',
   MEMORY: 'Mémoire insuffisante pour lire ce planning .mpp (lecteur limité à 256 Mio). Aucune donnée n’est importée.',
   READ_FAILED: 'Le planning .mpp n’a pas pu être lu (fichier endommagé ou contenu non pris en charge). Aucune donnée n’est importée ; enregistrez-le en XML de projet depuis l’outil de planification.',
 };

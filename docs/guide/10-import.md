@@ -93,8 +93,9 @@ fichier les donne), dans l'ordre de la colonne **Prédécesseurs** : associez-le
 - Lus : Project 98 à 2019 et suivants (formats MPP8, MPP9, MPP12, MPP14), vérifiés sous Linux sur les fichiers d'essai
   du projet MPXJ ; ni Microsoft Project ni Windows qualifiés. Non importés : calendriers, coûts, champs personnalisés,
   sous-projets. Durées en heures selon les heures par jour du projet ; aucun calendrier appliqué aux dates.
-- L'application installée ne contient pas encore ce lecteur (empaquetage et diffusion du composant LGPL : décision
-  ouverte, `docs/formats/MPP.md`).
+- L'application installée ne contient pas ce lecteur (empaquetage et diffusion du composant LGPL : décision
+  ouverte, `docs/formats/MPP.md`) : l'import d'un `.mpp` y répond que le lecteur n'est pas fourni avec cette
+  installation, et qu'il faut enregistrer le planning en XML depuis Microsoft Project.
 
 ## Importer l'export d'un outil de gestion de projet
 

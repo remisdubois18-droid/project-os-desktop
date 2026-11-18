@@ -53,10 +53,19 @@ Aucune dépendance sous GPL ou AGPL. Seul MPXJ est sous copyleft faible (LGPL).
   (§ 4 à 6) ne s'appliquent pas au produit. Le produit et MPXJ ne sont pas liés : le produit lance un processus Java
   séparé et lit un fichier JSON ; seule la passerelle (`ProjectOsMpp.java`, écrite dans `scripts/prepare-mpp.mjs`,
   source livrée à côté dans `build/mpp/src/`) emploie les classes de MPXJ, sans les modifier.
-- [P] Précautions déjà prises pour une distribution éventuelle : JAR officiel non modifié et remplaçable ; source
+- [P] Précautions déjà prises pour une distribution éventuelle : JAR officiel non modifié ; source
   correspondante de MPXJ (`sources/mpxj-16.11.0-sources.jar`, SHA-256 épinglé) ; texte LGPL, texte Apache-2.0 et
   avis de POI (`LICENSE-LGPL-2.1.txt`, `LICENSE-APACHE-2.0-POI.txt`, `NOTICE-POI.txt`) et `THIRD_PARTY_NOTICES.txt` dans
   le composant.
+- [V] **Remplaçabilité non assurée** (relance 1, constat I1) : le lecteur fige dans son code les empreintes SHA-256 des
+  neuf JAR (`MPP_LIBRARY_HASHES`, `src/backend/modules/imports/mpp.ts`) et refuse tout composant dont une empreinte
+  diffère ; un JAR de MPXJ **modifié** par l'utilisateur est donc refusé (« L’empreinte du lecteur .mpp ne correspond pas à
+  son manifeste »). Ce contrôle protège le poste contre un composant altéré, mais il **empêche la remplaçabilité** que la
+  LGPL 2.1 § 6 exige de qui distribue la bibliothèque (pouvoir faire tourner l'œuvre avec une version modifiée de la
+  bibliothèque). Sans conséquence dans le mode retenu (aucune distribution) ; **en cas de livraison**, il faudrait un
+  moyen documenté d'employer un MPXJ modifié (par exemple un composant désigné par l'utilisateur, hors empreintes
+  figées), à arbitrer avec la sécurité du composant : point ajouté à la question IMP-MPP-Q1. L'avis de tiers du composant
+  (`THIRD_PARTY_NOTICES.txt`) ne prétend plus que le JAR « peut être remplacé ».
 - [O] **Doute juridique restant, limité à la diffusion dans l'installateur** : livrer MPXJ dans `resources/mpp`
   ferait de Project OS un distributeur d'une bibliothèque LGPL. La LGPL 2.1 § 6 demande alors notamment que les
   conditions de l'« œuvre qui utilise la bibliothèque » permettent sa modification pour usage propre et
@@ -70,8 +79,8 @@ Aucune dépendance sous GPL ou AGPL. Seul MPXJ est sous copyleft faible (LGPL).
 | Élément | Fichier | Rôle |
 |---|---|---|
 | Préparation | `scripts/prepare-mpp.mjs` (`npm run prepare:mpp`) | JDK 21 exigé ; 9 JAR officiels épinglés (Maven Central), source de MPXJ, texte LGPL (dépôt MPXJ, révision épinglée) ; compilation de la passerelle ; témoin réel ; remplacement atomique de `build/mpp`. `--echantillons` : fichiers d'essai dans `build/mpp-echantillons` |
-| Passerelle Java | source dans `scripts/prepare-mpp.mjs`, compilée en `project-os-mpp.jar` | `probe` et `read` ; protection par mot de passe **respectée** (`setRespectPasswordProtection(true)`) ; formats MPP8, MPP9, MPP12, MPP14 seulement ; sortie bornée (5 001 lignes par table demandées, 48 Mio de texte, notes coupées au-delà de 100 001 caractères) |
-| Lecteur (processus principal) | `src/backend/modules/imports/mpp.ts` | composant cherché dans `resources/mpp` (installé) ou `build/mpp` ; manifeste et 9 empreintes figées dans le code ; copies privées en lecture seule dans un dossier de travail retiré ; Java 21 vérifié ; JVM 256 Mio, 60 s ; aucune variable d'environnement d'essai lue (les essais passent `MppReaderOptions`) |
+| Passerelle Java | source dans `scripts/prepare-mpp.mjs`, compilée en `project-os-mpp.jar` | `probe` et `read` ; protection par mot de passe **respectée** (`setRespectPasswordProtection(true)`) ; formats MPP8, MPP9, MPP12, MPP14 seulement ; sortie bornée (5 001 lignes par table demandées, résultat de 64 Mio en octets UTF-8, la même borne que le lecteur Node, notes coupées au-delà de 100 001 caractères) |
+| Lecteur (processus principal) | `src/backend/modules/imports/mpp.ts` | composant cherché dans `build/mpp` ; application installée : `resources/mpp` n'est jamais livré (Q1), refus « le lecteur des fichiers .mpp n’est pas fourni avec cette installation ; enregistrez le planning en XML depuis Microsoft Project » (`MPP_NOT_SHIPPED`), avant même la recherche de Java ; manifeste et 9 empreintes figées dans le code ; copies privées en lecture seule dans un dossier de travail retiré ; Java 21 vérifié ; JVM 256 Mio, 60 s ; aucune variable d'environnement d'essai lue (les essais passent `MppReaderOptions`) |
 | Enveloppe et table | `src/core/imports/mpp.ts` | schéma strict (zod) du résultat ; refus traduits (textes de Project OS, jamais ceux du composant) ; table des tâches **reprise** du XML de projet (`mspdiTaskTable`) plus « Types des liens » et « Décalages des liens » |
 | Assistant d'import | `src/backend/modules/imports/service.ts` (passage borné, branche `.mpp`) | lecture asynchrone avant l'analyse, rangée par appel ; même empreinte, mêmes contrôles, mêmes lots que `.xml` et `.mpx` |
 | Déclaration | `src/core/imports/formats-extra.ts` | case `mpp` (import, aperçu) : partiel, lecteur facultatif |
@@ -116,4 +125,7 @@ volumineux (`TOO_LARGE`) ; mémoire (`MEMORY`) ; autre échec (`READ_FAILED`) ; 
 - Recette Linux seulement, sur fichiers d'essai du projet MPXJ ; ni Microsoft Project ni Windows qualifiés ; fichiers
   au-delà de Project 2019 non éprouvés (le format MPP14 est celui annoncé par MPXJ jusqu'à Project 2021) [H].
 - Format déclaré `mspdi` dans `ImportSource.format` en attendant la valeur `mpp` du contrat (demande IMP-MPP-1).
-- Dossier de travail resté : écrit au journal du poste seulement (pas d'avertissement à l'écran pour ce format).
+- Dossier de travail resté (copie du planning, si sa suppression échoue) : signalé seulement au journal du poste
+  (`console.error`, `src/backend/modules/imports/service.ts`, `prepareMpp`), **pas à l'écran** ; la remontée à
+  l'utilisateur demande un champ d'avertissement dans le résultat de l'aperçu, donc le contrat des imports : liée à
+  la demande IMP-MPP-1 (relance 1, constat I4).
