@@ -8,10 +8,21 @@
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { viewCardEntries, type CockpitEntry } from './cockpit';
+import { findType, roleDate } from './method-model';
 
-/** Éléments ouverts à échéance dans `[today, weekEnd]` (inclus), triés par échéance puis référence. */
+/**
+ * Éléments ouverts à échéance dans `[today, weekEnd]` (inclus), triés par échéance puis référence. `viewCardEntries` donne les
+ * éléments ouverts triés, mais sa date d'affichage retombe sur le début quand l'échéance manque : la fenêtre est donc lue sur le
+ * seul rôle « échéance » (comme « En retard », `computeCockpit`). Pour un élément retenu, la date d'affichage EST l'échéance (le
+ * rôle « échéance » passe en premier), donc l'ordre reçu reste juste.
+ */
 export function dueThisWeek(def: MethodDefinition, items: Item[], today: string, weekEnd: string): CockpitEntry[] {
   const typeKeys = def.objectTypes.filter((t) => t.roles?.due).map((t) => t.key);
   if (typeKeys.length === 0) return [];
-  return viewCardEntries(def, typeKeys, items, { limit: items.length }).entries.filter((e) => e.date !== null && e.date >= today && e.date <= weekEnd);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return viewCardEntries(def, typeKeys, items, { limit: items.length }).entries.filter((e) => {
+    const item = byId.get(e.id);
+    const due = item ? roleDate(findType(def, item.typeKey), item.fields, 'due') : null;
+    return due !== null && due >= today && due <= weekEnd;
+  });
 }
