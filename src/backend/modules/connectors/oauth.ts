@@ -102,7 +102,7 @@ function assertEndpoint(url: string, what: string): void {
 }
 
 /** Code d'erreur OAuth rendu par le fournisseur, réduit à des caractères sûrs. */
-const safeCode = (v: unknown) => (typeof v === 'string' ? v.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60) : '');
+const safeCode = (v: unknown, secrets: readonly string[] = []) => (typeof v === 'string' ? scrubSecrets(v.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60), secrets) : '');
 /** Description rendue par le fournisseur : une ligne, bornée, sans rien qui ressemble à une clé ni aucun secret connu. */
 function safeDescription(v: unknown, secrets: readonly string[]): string {
   if (typeof v !== 'string') return '';
@@ -130,7 +130,7 @@ async function tokenRequest(p: OAuthProvider, form: Record<string, string>, secr
     body = {};
   }
   if (res.status < 200 || res.status > 299) {
-    const code = safeCode(body.error) || `réponse ${res.status}`;
+    const code = safeCode(body.error, secrets) || `réponse ${res.status}`;
     const description = safeDescription(body.error_description, secrets);
     throw new OAuthError(code === 'invalid_grant' ? 'invalid_grant' : 'protocol', `Le service de connexion a refusé la demande (${code})${description ? ` : ${description}` : ''}.`);
   }
@@ -225,7 +225,12 @@ export async function startAuthorization(p: OAuthProvider, deps: OAuthDeps = {})
 
   server.on('request', (req: IncomingMessage, res: ServerResponse) => {
     void (async () => {
-      const u = new URL(req.url ?? '/', 'http://x');
+      let u: URL;
+      try {
+        u = new URL(req.url ?? '/', 'http://x');
+      } catch {
+        return reply(res, 400, 'Demande refusée', 'Adresse illisible.');
+      }
       if (!hosts.has(String(req.headers.host ?? '').toLowerCase())) return reply(res, 400, 'Demande refusée', 'Cette adresse ne répond qu’au navigateur de ce poste.');
       if (u.pathname !== path) return reply(res, 404, 'Introuvable', 'Rien à cette adresse.');
       if (req.method !== 'GET') return reply(res, 405, 'Demande refusée', 'Méthode refusée.');
@@ -241,7 +246,7 @@ export async function startAuthorization(p: OAuthProvider, deps: OAuthDeps = {})
       const code = u.searchParams.get('code');
       if (error || !code) {
         const description = safeDescription(u.searchParams.get('error_description'), [verifier, state]);
-        return failed(new OAuthError(error ? 'denied' : 'protocol', error ? `La connexion a été refusée (${safeCode(error)})${description ? ` : ${description}` : ''}.` : 'Réponse sans code d’autorisation.'));
+        return failed(new OAuthError(error ? 'denied' : 'protocol', error ? `La connexion a été refusée (${safeCode(error, [verifier, state])})${description ? ` : ${description}` : ''}.` : 'Réponse sans code d’autorisation.'));
       }
       try {
         const t = await tokenRequest(p, { grant_type: 'authorization_code', client_id: p.clientId, code, redirect_uri: redirectUri, code_verifier: verifier }, [code, verifier, state], now);
@@ -250,7 +255,7 @@ export async function startAuthorization(p: OAuthProvider, deps: OAuthDeps = {})
       } catch (e) {
         failed(e instanceof OAuthError ? e : new OAuthError('protocol', 'Échange du code refusé.'));
       }
-    })();
+    })().catch(() => res.destroy());
   });
 
   return {

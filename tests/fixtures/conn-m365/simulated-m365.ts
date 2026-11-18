@@ -67,6 +67,8 @@ export interface SimulatedM365 {
     grantedScope: string | null;
     /** Jeton de rafraîchissement absent de la réponse. */
     omitRefresh: boolean;
+    /** Délai de réponse du point de jetons, en millisecondes. */
+    tokenDelayMs: number;
   };
   /** Jetons d'accès acceptés par Graph. */
   validAccess: Set<string>;
@@ -82,10 +84,10 @@ export interface SimulatedM365 {
 }
 
 /** Requête GET brute sur la boucle locale, avec un en-tête `Host` choisi (le `fetch` de Node ne le permet pas). */
-export function rawGet(url: string, host?: string): Promise<{ status: number; text: string }> {
+export function rawGet(url: string, host?: string, rawPath?: string): Promise<{ status: number; text: string }> {
   const u = new URL(url);
   return new Promise((resolve, reject) => {
-    const req = request({ host: '127.0.0.1', port: Number(u.port), path: `${u.pathname}${u.search}`, method: 'GET', headers: { host: host ?? u.host, connection: 'close' } }, (res) => {
+    const req = request({ host: '127.0.0.1', port: Number(u.port), path: rawPath ?? `${u.pathname}${u.search}`, method: 'GET', headers: { host: host ?? u.host, connection: 'close' } }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (c: Buffer) => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }));
@@ -119,7 +121,7 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
   const codes = new Map<string, { challenge: string; redirectUri: string; scope: string }>();
   const refreshTokens = new Map<string, string>();
   let counter = 0;
-  const defaults = (): SimulatedM365['options'] => ({ expiresIn: 3600, tokenError: null, graphRespond: [], graphCut: null, pageSize: 100, nextLink: null, grantedScope: null, omitRefresh: false });
+  const defaults = (): SimulatedM365['options'] => ({ expiresIn: 3600, tokenError: null, graphRespond: [], graphCut: null, pageSize: 100, nextLink: null, grantedScope: null, omitRefresh: false, tokenDelayMs: 0 });
 
   const sim = {
     tenant,
@@ -180,6 +182,7 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
       return;
     }
     if (req.method === 'POST' && u.pathname === `/${tenant}/oauth2/v2.0/token`) {
+      if (sim.options.tokenDelayMs) await new Promise((r) => setTimeout(r, sim.options.tokenDelayMs));
       if (sim.options.tokenError) {
         const e = sim.options.tokenError;
         sim.options.tokenError = null;
