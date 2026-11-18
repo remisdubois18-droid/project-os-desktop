@@ -267,7 +267,93 @@ fichier commun attendu.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+**D1 — Cinq fichiers d’essais hors de ma zone figent une liste et sont rouges du seul fait de mes ajouts (7 essais ; je n’y ai pas touché).**
+
+1. `tests/unit/migrations-frozen.test.ts`, liste `INTEGRATED` : ajouter
+   `'providers.0006_fills': '423c69d67f71a52309cc52e740bd5cf499a506ae596d93ddde3caa04579a107d',`
+   (empreinte relevée par l’essai lui-même, `MIGRATIONS_FINGERPRINTS_OUT`). **Numéro pris : `0006`**, libre au lancement ; la
+   `0006` qu’AP-T15 D10 proposait devra prendre le numéro suivant.
+2. `tests/integration/providers-migration-0003.test.ts` (liste des migrations `providers`) : ajouter `'providers.0006_fills'` à la fin.
+3. `tests/integration/connectors-portees.test.ts` (déclaration du module `providers`) : `stationTables` reçoit `'provider_fills'`,
+   `uncapturedMethods` reçoit `'assistantFill.*'`.
+4. `tests/unit/providers-ask-contract.test.ts` (« un gestionnaire par méthode du contrat ») : le module `providers` sert aussi les six
+   méthodes `assistantFill.*` ; comparer aux clés de `providersParams`, `assistantSettingsParams` **et** `assistantFillParams`.
+5. `tests/unit/presets-sans-assistant.test.ts`, liste `ASSISTANT_READS` (3 essais) : ajouter `'assistantFill.preview'` et
+   `'assistantFill.marks'` (lectures du groupe « Utilisation de l’IA » ; Contributeur, Valideur et Observateur ne les ont pas — même
+   règle que D9 d’AP-T15), ou les accorder à ces préréglages selon la réponse du propriétaire.
+
+Les deux inventaires des écritures (`recovery-fields-inventory`, `f3b-garde-inventaire`) passent : mes quatre entrées sont dans
+`src/backend/modules/sync/recovery-fields.ts`, juste après le bloc `providers.*` / AP-T15.
+
+**D2 — Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md` § 8).**
+
+> | 2026-11-18 | `src/core/contracts/api/assistantFill.ts` (neuf : `assistantFill.preview { configId, itemId, fieldKey, instruction? }`, `assistantFill.fill { …, fingerprint }`, `assistantFill.marks { projectId, itemId? }`, `assistantFill.undo { id, itemId }`, `assistantFill.formulaPreview { configId, typeLabel, fields[{ key, label, type }], targetKey, instruction }`, `assistantFill.formula { …, fingerprint }` ; `FillPreview`, `FillMark`, `FillResult`, `FormulaPreview`, `FormulaProposal`) ; inscription dans `api/index.ts` ; gestionnaires : module `providers` (chantier IA-ANON ; UC-41 ; D-256) | **Remplissage annulable et formule proposée.** Un champ de texte est rempli par l’assistant après aperçu, par une écriture ordinaire de l’élément ; une marque sans valeur permet d’annuler tant que le champ n’a pas changé ; aucune réponse gardée ; espace individuel seulement. Une formule est demandée à partir de la seule structure d’un type (aucune valeur dans le schéma) ; l’appel ne valide, n’écrit ni ne publie rien. | Additif |
+
+Aucun autre contrat modifié : `providers.ts` n’est pas touché (les mentions du masquage passent par `AskPreview.notices` et, pour
+« Réunion — actions », par `AssistantPreview.dataSent`, deux listes de phrases existantes).
+
+**D3 — Passages faits autrement que la fiche, ou élargis : à valider ou à défaire.**
+
+- `src/renderer/features/meetings/MinutesAiSummary.tsx` (zone COORD) : en plus de la l. 65, `summaryConnections` (l. 23-27) transmet
+  `sendsOutside` quand il est connu, et le type de `connections` l’accepte. Sans cela la liste ne dit pas quelle connexion est locale et
+  le choix « local d’abord » du résumé est impossible. L’essai existant `c1-compte-rendu-choix` passe inchangé.
+- `src/backend/modules/providers/service.ts` (zone AP) : `preview()` est devenue **asynchrone** (elle rend une promesse) et `#prepare`
+  reçoit le masquage déjà calculé, parce que les noms connus se lisent par le dispatcher (lectures filtrées par compte). Les deux
+  appelants (`providers/index.ts`, `recordings/service.ts:1590`) l’attendaient déjà. Les mentions du masquage et de la demande « ne rien
+  conserver » sont ajoutées à `preview.dataSent` (seule liste de phrases de l’aperçu de « Réunion — actions »), **seulement pour une
+  connexion hors du poste**.
+- `src/backend/modules/providers/contexts/meeting.ts` : **non modifié**. Le résumé est masqué par le chemin commun d’`ask-service.ts`
+  (texte entier du contexte, balises protégées), ce qui évite un second point de masquage (CH-12).
+- `src/core/providers/ask.ts` et `contexts/index.ts` : **non modifiés** (aucune tâche ajoutée à `ASK_TASKS`, voir D6 ; le remplissage et
+  la formule ont leurs propres services et ne passent pas par `contextBuilder`).
+- `src/backend/modules/providers/ask-service.ts` : outre les trois points de la fiche, le champ `masked` de `Prepared` et l’ajout des
+  mentions à `preview.notices`.
+- `src/renderer/features/providers/index.tsx` (partagé) : deux inscriptions au lieu d’une — `studioInserts` (étape 5) **et**
+  `itemFieldMarks` (étape 3, le point d’extension nouveau a besoin d’un inscrit).
+- `src/core/contracts/api/index.ts` (partagé) : trois lignes existantes prolongées (`ApiSpec`, les deux exports), comme AP-T15 D8.
+- `src/renderer/features/providers/MeetingProposalsPanel.tsx` : **non touché** — l’aperçu de « Réunion — actions » (`AssistantsTab`)
+  montre déjà le texte masqué venu du serveur (prouvé par `tests/e2e/ia-anon-etape4.spec.ts`).
+- Liste des personnes : lue par l’API `people.list` et non par `session.service(PEOPLE_DIRECTORY_SERVICE)` comme la fiche le
+  proposait, car `tests/unit/providers-secret-confinement.test.ts` interdit à tout fichier du module autre que son service propriétaire
+  de nommer le registre de la session. Même contenu, lecture soumise aux droits du compte.
+
+**D4 — Équipe : le remplissage est refusé, l’essai du « piège équipe » n’a pas été fait.** `assistantFill.preview`, `fill` et `undo`
+refusent en espace d’équipe (`VALIDATION`, « espace individuel seulement »), avant toute lecture. Je n’ai **pas** éprouvé ce que devient
+un `items.update` imbriqué depuis une méthode non captée : cela demande un espace d’équipe à deux postes et la zone `sync/**` (en pause).
+À instruire avec cette zone avant d’ouvrir le remplissage en équipe ; la marque (`provider_fills`) resterait propre au poste.
+
+**D5 — Phrases d’AP-T15 devenues inexactes pour une connexion en ligne (fichiers non attribués, non modifiés).**
+
+- `src/core/providers/data-classes.ts` (l. 158-161, montrées par `DataSettingsPanel`) et `docs/guide/12-connecteurs-assistants.md`
+  (paragraphe « Ce réglage ne concerne que l’assistant « Projet » ») disent que « Réunion — résumé » et « Réunion — actions » envoient
+  la transcription entière, « noms et propos compris ». Vers une connexion hors du poste, les noms connus partent désormais sous
+  étiquettes. Proposition : « …envoient la transcription entière ; vers une IA en ligne, les noms connus de ce poste y sont remplacés
+  par des étiquettes (voir « Ce qui part vers l’IA en ligne ») ».
+- Même guide, « Un nom écrit dans le titre d’un élément part toujours » : vrai pour une connexion de ce poste ; en ligne, un nom
+  **connu** écrit en entier part sous étiquette.
+
+Mes paragraphes du guide le disent ; les phrases d’origine restent à corriger par leur responsable.
+
+**D6 — Accord et trace des deux gestes nouveaux.** Aucune tâche n’a été ajoutée à `ASK_TASKS` (cela touche
+`tests/unit/providers-consent.test.ts` et l’écran `AssistantConsentChoices.tsx`, non attribués). En attendant : le remplissage exige
+l’accord de la connexion pour l’assistant **« Projet »** (il n’envoie qu’un sous-ensemble de ses données : un élément) et la demande de
+formule celui de l’assistant **« Administration »** (structure d’une méthode). Si chaque geste doit avoir sa case d’accord
+(question 8), il faut ouvrir `ask.ts`, `consent.ts`, l’écran de l’accord et leurs essais. **Trace** : le remplissage est tracé dans
+`provider_fills` (réussite et échec, sans contenu) ; la **demande de formule n’écrit aucune trace d’envoi** (pas de table à moi qui s’y
+prête, et `provider_runs` exige une tâche connue) — à ajouter avec la même ouverture.
+
+**D7 — « Ne rien conserver » : Gemini et Azure OpenAI à vérifier par lecture directe.** Les sites `platform.openai.com`,
+`ai.google.dev` et `learn.microsoft.com` ne sont pas joignables depuis cette session ; seul `platform.claude.com` a été lu directement.
+D’après des extraits de recherche (non vérifiés mot pour mot) : `generateContent` de Gemini aurait un champ `store`, et Azure OpenAI un
+paramètre `store` selon la version d’API. Rien n’a été ajouté pour eux ; l’aperçu dit « Aucune demande « ne rien conserver » n’est
+envoyée à ce service ». À vérifier puis à ajouter dans `src/core/providers/retention.ts` (une ligne par service) et `protocols.ts`.
+Pour OpenAI, `store: false` est lui aussi relevé d’extraits de recherche de la documentation officielle, cohérents avec la fiche.
+
+**D8 — Avertissement de la transcription en ligne à l’écran.** L’écran de la transcription (`recordings/TranscribeStep.tsx`) n’est pas
+dans mes fichiers : la limite (la voix part, rien n’est masquable) est écrite au guide seulement.
+
+**D9 — Captures et documents générés.** `docs/formats/MATRICE.md`, `docs/STATUS.md`, `docs/DECISIONS.md`, le registre et le journal des
+contrats ne sont pas touchés. Les captures des parcours (`ia-anon-01` à `ia-anon-11`) ne sont pas versées au guide.
 
 ## Questions au propriétaire
 
@@ -286,6 +372,13 @@ fichier commun attendu.
    autres postes voient une modification ordinaire). Cela vous convient-il ?
 7. **Transcription en ligne** : elle envoie la voix, donc les noms prononcés, sans masquage possible. Faut-il la réserver au
    moteur du PC, ou seulement le dire avant l'envoi ? Sans réponse : rien ne change, la limite est écrite au guide.
+8. **Accord du remplissage et de la formule** : aujourd’hui le remplissage d’un champ passe sous l’accord « Projet » de la connexion et
+   la demande de formule sous l’accord « Administration ». Voulez-vous une case d’accord propre à chacun de ces deux gestes ?
+9. **Prénom ou nom de famille seul** : seuls les noms connus écrits en entier sont masqués (« Jean Martin », pas « Martin » seul).
+   Masquer aussi chaque mot d’un nom connu protégerait plus, mais remplacerait des mots ordinaires (« Rose », « Blanc »). Lequel
+   préférez-vous ?
+10. **Montant connu écrit sans devise** : tout nombre égal à un montant d’une ligne budgétaire du projet est masqué, même hors
+    budget (« 50 » dans « 50 jours » si une ligne vaut 50). C’est le choix le plus prudent ; faut-il le restreindre ?
 
 ## Journal
 
@@ -294,3 +387,147 @@ fichier commun attendu.
 - 2026-11-18 — **Étape 2 livrée** (IA du PC en priorité, demande « ne rien conserver ») : détail au compte rendu de fin de session.
 - 2026-11-18 — **Étape 4 livrée** (réunions : résumé et actions masqués en ligne, retraduits sur le poste) : détail au compte rendu de fin de session.
 - 2026-11-18 — **Étape 3 livrée en espace individuel** (remplissage annulable ; refusé en espace d'équipe) : détail au compte rendu de fin de session.
+- 2026-11-18 — **Session IA-ANON — cinq étapes construites dans l’ordre 1, 2, 4, 3, 5, poussées une à une ; à intégrer et à vérifier
+  par l’orchestrateur sur le produit assemblé.** (Les quatre lignes « Étape N livrée » ci-dessus sont les jalons poussés en cours de
+  session ; ce compte rendu les détaille.)
+
+  **UC visés** : UC-41 (assistants : ce qui part vers une IA), UC-31 et UC-32 pour les réunions (résumé, actions). Aucun UC n’est clos
+  par cette session. Statut le plus haut atteint : essais sur **serveur simulé** et application assemblée sous Linux ; aucun
+  fournisseur réel, aucune recette Windows.
+
+  **Résultat vérifié, par étape**
+  - *Étape 1 — étiquettes et aperçu exact (assistant « Projet »).* Vers une connexion hors du poste, noms connus (liste des personnes
+    et alias, comptes, profil du poste, champs « personne » du projet et de ses éléments, auteurs), courriels, téléphones, montants
+    (avec devise, ou égaux à un montant d’une ligne budgétaire) et adresses postales de forme courante partent sous étiquettes
+    stables ; même personne, même étiquette ; références citées, balises et dates intactes. Le corps reçu par le serveur simulé est
+    celui de l’aperçu ; la réponse affichée et la réponse gardée portent les vrais noms ; la source citée reste vérifiée ; aucune
+    étiquette n’est écrite dans la base ni dans un fichier du dossier d’essai (donc aucune correspondance) ; liste des personnes
+    changée depuis l’aperçu : `CONFLICT`, rien ne part. Connexion de ce poste et assistant « Administration » : rien n’est masqué, et
+    l’écran le dit. S’ajoute à AP-T15 : une classe non cochée ne part toujours pas.
+  - *Étape 2 — IA du PC en priorité, « ne rien conserver ».* Les quatre écrans choisissent par défaut une connexion de ce poste
+    (`localFirst`, aide unique). `store: false` est envoyé au seul fournisseur `openai` du catalogue, hors du poste ; sans l’option le
+    corps est identique octet pour octet ; l’aperçu dit, **d’après le corps qui part**, que la demande est envoyée (« ce n’est pas une
+    garantie ») ou qu’aucune ne l’est. **Écart voulu avec la fiche** : la phrase « Ce service ne propose pas de réglage… » n’est pas
+    employée, car pour Gemini et Azure un réglage semble exister sans que j’aie pu le vérifier (D7) ; la phrase retenue ne dit que ce
+    qui est sûr : « Aucune demande « ne rien conserver » n’est envoyée à ce service : cette version ne connaît pas de réglage vérifié
+    pour lui ; ses conditions de conservation s’appliquent. »
+  - *Étape 4 — réunions.* « Réunion — actions » : texte masqué avant le découpage, réponses retraduites avant la lecture des actions,
+    citations comparées au texte retraduit ; titres, responsables et citations des propositions portent les vrais noms ; aucune
+    étiquette en base. « Réunion — résumé » : transcription masquée par le chemin commun, résumé retraduit, toujours non gardé.
+  - *Étape 3 — remplissage annulable (espace individuel).* Aperçu du texte exact, puis écriture par `items.update` (dispatcher) :
+    événement ordinaire à l’historique avec avant et après ; marque dans `provider_fills` **sans valeur** ; « Annuler » remet la valeur
+    d’avant relue dans l’historique, par une écriture ordinaire ; champ modifié depuis : `CONFLICT`, rien n’est écrasé ; un autre champ
+    modifié n’empêche pas l’annulation ; aucune ligne dans `provider_answers` ; champs « personne », date, nombre, calculé : refusés ;
+    échec du service : rien n’est écrit, trace sans contenu ; espace d’équipe : refus.
+  - *Étape 5 — formule.* Le serveur simulé ne reçoit que clés, libellés et types (aucune valeur, aucun titre, aucun nom de projet ;
+    le schéma du contrat refuse un champ de plus) ; la réponse est lue par `ExpressionSchema` (opération inconnue ou texte libre :
+    refus) ; la formule est jugée par `validateMethodDefinition` et son résultat calculé par `applyFormulas` ; rien n’est écrit ni
+    publié par l’appel ; le Studio l’applique au brouillon par `apply`.
+
+  **Moyen d’essai « en ligne » (piège de la fiche)** — aucun code du produit n’est écrit pour l’essai et le produit ne lit aucune
+  variable d’essai. *Intégration* : la connexion est saisie sous le nom `ia-en-ligne.localhost` (hors du poste pour `endpoint.ts`), et
+  l’essai remplace `fetch` par une fonction qui résout ce nom vers le serveur simulé local (`vi.stubGlobal`). *E2E* : un petit serveur
+  compatible OpenAI, propre à chaque parcours, écoute sur toutes les interfaces ; la connexion vise l’**adresse réseau** de la machine
+  (ici `192.0.2.2`) ; sans interface réseau le parcours est ignoré et le dit (aucun ignoré dans cette session).
+
+  **Repris de l’existant (CH-12)** : `normalizeLabel` (recherche d’un nom dans un texte, casse et accents) et `personResolver`
+  (regroupement par personne) — aucune règle de comparaison de noms nouvelle ; `classValuesOf` (champs « personne » et montants) ;
+  `extractJsonObject` ; le registre des envois (`RunLedger`) et ses relectures ; `checkConsent` ; `items.update` et `history.list` pour
+  écrire et annuler ; `ExpressionSchema`, `validateMethodDefinition`, `applyFormulas`, `COMPUTABLE_TYPES` ; le modèle `studioInserts` ;
+  les classes de style `providers-*` (aucune feuille de style touchée, aucune couleur nouvelle). Lu sans le réutiliser :
+  `backup/anonymize.ts` (cas limites : variante de casse, noms orphelins). La neutralisation des données (six lignes) est recopiée
+  dans `contexts/fill.ts` et `core/providers/formula-request.ts`, comme AP-T15 D6 (`neutralize` reste privée dans `context-pack.ts`).
+
+  **Fichiers attribués** — neufs : `src/core/providers/{anonymize,retention,local-first,formula-request}.ts`,
+  `src/backend/modules/providers/{anonymize,fill,formula}.ts`, `src/backend/modules/providers/contexts/fill.ts`,
+  `src/core/contracts/api/assistantFill.ts`, `src/renderer/features/providers/{AnonymizedPreview,AssistantFillPanel,FormulaByAssistant}.tsx`,
+  `src/renderer/features/providers/anonymize-texts.ts`, `tests/unit/ia-anon-{masquage,etape2,formule}.test.ts`,
+  `tests/integration/ia-anon-etape{1,2,3,4,5}.test.ts`, `tests/unit-web/ia-anon-{apercu,remplissage,formule}.test.ts`,
+  `tests/e2e/ia-anon-etape{1,2,3,4,5}.spec.ts` ; modifié : cette fiche.
+
+  **Fichiers partagés, mes ajouts** : `src/core/access/catalog.ts` (bloc « Chantier IA-ANON », six entrées, groupe `providers`, aucun
+  groupe nouveau) ; `src/core/contracts/api/index.ts` (D3) ; `src/backend/modules/sync/recovery-fields.ts` (quatre entrées après le bloc
+  `providers.*`) ; `src/renderer/features/providers/index.tsx` (D3) ; `docs/guide/12-connecteurs-assistants.md` (cinq paragraphes
+  ajoutés dans la section des assistants, avant « Limites » : « Ce qui part vers l’IA en ligne », « Réunions : le même masquage » — avec
+  la limite de la transcription en ligne —, « Remplir un champ avec l’assistant », « Formule proposée par l’assistant », « IA de ce poste
+  d’abord, et demande « ne rien conserver » » ; aucune ligne existante modifiée).
+
+  **Passages bornés faits** : `ask-service.ts`, `service.ts`, `providers/index.ts` (gestionnaires, `provider_fills` dans `stationTables`,
+  `'assistantFill.*'` dans `uncapturedMethods`), `migrations.ts` (`providers.0006_fills`, à la fin), `protocols.ts` (option `noRetention`),
+  `ProjectAssistantPanel.tsx`, `AdminAssistantPanel.tsx`, `AssistantsTab.tsx`, `MinutesAiSummary.tsx`, `features/types.ts`
+  (`ItemFieldMarks`, `ItemFieldMarksContext`, `itemFieldMarks`), `features/registry.ts` (`itemFieldMarks()`), `projects/ItemEditor.tsx`
+  (montage près de l’historique). **Non faits** : `contexts/meeting.ts`, `contexts/index.ts`, `core/providers/ask.ts`,
+  `MeetingProposalsPanel.tsx` (raisons en D3).
+
+  **Rouge d’abord — ce qui a été fait et ce qui ne l’a pas été**
+  - Étape 1, intégration, avant le câblage : `Tests 8 failed | 4 passed (12)` (les quatre réussis sont des témoins). L’essai unitaire
+    du masquage a été écrit avant le code mais lancé après : pas de sortie rouge gardée pour lui.
+  - Étape 2, unitaire : rouge par module absent (`Cannot find module …/local-first`, aucun essai compté). L’essai d’intégration a été
+    écrit après le code.
+  - Étape 4 : les essais ont été écrits juste après le câblage et sont passés d’emblée ; leur pouvoir est prouvé par mutations seulement.
+  - Étape 3, intégration, avant le code : 11 échoués sur 11 (méthodes `assistantFill.*` absentes).
+  - Étape 5, unitaire : rouge par module absent ; l’essai d’intégration a été écrit avec le service.
+
+  **Mutations** (chacune posée puis retirée, sur les essais du chantier)
+  - Étape 1 : 7 posées, 7 tuées — sans masquage (7 échecs) ; masquage aussi en local (1) ; réponse non retraduite (3) ; alias non
+    regroupés (3) ; champs « personne » ignorés (5) ; étiquettes déjà présentes ignorées (1) ; zones protégées ignorées : **survivante
+    au premier passage**, tuée après l’ajout d’un essai (1).
+  - Étape 2 : 6 posées, 6 tuées — paramètre aussi en local (3) ; pour tout service compatible (3) ; pour Azure (2) ; première
+    connexion de la liste (2) ; mention toujours « envoyée » (4) ; option non passée au registre (1).
+  - Étape 4 : 5 posées, 5 tuées — actions non masquées (3) ; réponse non retraduite (1) ; citation comparée au texte masqué (1) ;
+    résumé non masqué (1, après une première pose sur la mauvaise ligne) ; mentions absentes de l’aperçu (1).
+  - Étape 3 : 6 posées, 4 tuées — annuler sans contrôle de la valeur (1) ; réponse non retraduite (2) ; tout type de champ (1) ; accord
+    non contrôlé (1). **Deux survivantes, équivalentes sur ces essais** : empreinte sans la révision de l’élément (le corps porte déjà la
+    valeur du champ) ; annulation deux fois (le contrôle de la valeur refuse déjà).
+  - Étape 5 : 5 posées, 4 tuées — réponse non lue par le schéma (2) ; brouillon non validé (1) ; accord non contrôlé (1) ; envoi sans
+    aperçu (1). **Une survivante, équivalente** : chevron non remplacé (le retrait du jeton suffit à garder le bloc fermé).
+
+  **Commandes exécutées et décomptes recopiés des sorties**
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier IA-ANON`, avant le premier changement et à la fin : « Verdict : aucun
+    chevauchement trouvé » ; bloquants nouveaux 0, connus 0, à examiner 0, informations 13 (attributions doubles AP / IA-ANON).
+  - `npm ci` (conteneur sans dépendances) : code de sortie 0.
+  - Essais du chantier, `npx vitest run ia-anon` (onze fichiers) : voir la ligne de la suite complète ci-dessous pour le dernier passage ;
+    dernier passage isolé avant l’étape 3 : `Test Files 5 passed (5)`, `Tests 62 passed (62)`.
+  - `npm run typecheck` : code de sortie 0 (dernier passage après l’étape 5). `npm run lint:boundaries` : « Frontières d’architecture :
+    conformes. »
+  - Essais voisins après l’étape 3, un seul vitest (`npx vitest run providers acces access preset connectors migrations-frozen inventaire
+    inventory ap-t15 guide assistant catalog ia-anon contract registry item-editor`) : `Test Files 5 failed | 165 passed (170)` ;
+    `Tests 7 failed | 2072 passed | 55 skipped (2134)`. Les 7 échoués sont ceux de D1, rien d’autre.
+  - `node scripts/build.mjs` : code de sortie 0 (relancé avant chaque passage e2e).
+  - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`, dernier passage, sur les cinq parcours du chantier et treize essais voisins
+    (`providers`, `providers-assistant-projet`, `providers-assistant-administration`, `providers-assistants-accord`,
+    `providers-meeting-source`, `ap-t15-donnees-ia`, `packs`, `a4-corbeille` ×2, `tranche1` ×4) : `18 passed`, 0 échoué, 0 ignoré. Un
+    premier passage avait cassé `providers-assistant-projet` (mon second bloc `pre` dans l’aperçu) : corrigé dans mon composant, le
+    parcours voisin n’a pas été touché.
+  - Suite complète `npx vitest run`, une fois, à la fin : lancée après l’étape 5, **encore en cours au moment de ce commit** — ses décomptes sont ajoutés par la ligne suivante du journal dès qu’elle se termine.
+
+  **Défauts de ma session, dits ici** : l’étape 2 a été poussée avec un de mes essais de l’étape 1 devenu rouge (corps en ligne
+  portant `store: false`) ; corrigé au commit suivant (`0e49ec7`). Deux de mes fichiers (`contexts/fill.ts`, `formula-request.ts`) ont d’abord porté des séparateurs de ligne
+  Unicode réels dans une expression régulière (erreur d’écriture) : corrigés, et vérifiés absents.
+
+  **Limites**
+  - Le masquage **réduit** ce qui part ; il ne garantit pas qu’aucune donnée personnelle ne parte. Non reconnus : un prénom ou un nom
+    de famille seul, un nom inconnu du poste, un nom d’une ou deux lettres, une adresse de forme inhabituelle, un téléphone d’une forme
+    non prévue. L’écran et le guide le disent et demandent de relire l’aperçu.
+  - Sur-masquage assumé : un montant connu écrit sans devise est masqué partout (question 10) ; un compte ou une personne dont le nom
+    est un mot courant le fait masquer partout.
+  - Texte long découpé en parties de 20 000 caractères (« Réunion — actions ») : une coupure peut tomber dans une étiquette
+    (« Personne » / « 1 ») ; elle n’est alors pas retraduite dans cette partie. Rien ne part en clair pour autant.
+  - Une étiquette inconnue dans la réponse d’actions de réunion reste telle quelle sans mention (la mention n’existe que pour les
+    réponses des assistants Projet et résumé).
+  - Les noms connus sont lus avec les droits du compte appelant : un champ « personne » d’un élément qu’il ne lit pas n’est pas connu.
+  - Remplissage : espace individuel seulement (D4) ; textes courts et longs seulement ; la fiche ouverte avec des modifications non
+    enregistrées doit être enregistrée avant (l’écran le dit, il ne le vérifie pas) ; un échec d’envoi n’apparaît pas dans la liste
+    des demandes aux assistants (trace dans `provider_fills` seulement).
+  - Formule : aucune trace de l’envoi (D6) ; l’exemple de résultat demande un projet de la méthode du brouillon, donc aucun exemple
+    sur une copie de méthode (l’écran le dit) ; l’application retire « obligatoire » et la valeur par défaut du champ (dit à l’écran).
+  - « Ne rien conserver » : OpenAI seulement, non vérifié par lecture directe de la documentation (D7) ; jamais présenté comme une
+    garantie.
+  - Transcription en ligne : la voix part, rien n’est masquable ; limite écrite au guide, pas à l’écran (D8).
+  - Aucun essai en espace d’équipe à deux postes ; en équipe, seuls le refus du remplissage et le masquage du nom d’un compte sont
+    prouvés (côté serveur).
+  - Parcours d’écran sous Linux seulement ; aucun essai avec un service réel.
+
+  **Décisions ouvertes** : questions 1 à 10 au propriétaire (en vigueur en attendant : étiquette seule pour les montants ; pas de
+  masquage vers une connexion de ce poste ; adresses postales masquées ; textes seulement pour le remplissage ; formule posée dans le
+  brouillon du Studio) ; D3 (passages élargis à valider), D4 (équipe), D6 (accord et trace), D7 (Gemini, Azure).
