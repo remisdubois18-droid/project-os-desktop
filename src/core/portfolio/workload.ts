@@ -12,6 +12,7 @@ import type { MethodDefinition } from '../contracts/method';
 import type { FinanceConfigState, WorkloadPeriodKind } from '../contracts/api/finance';
 import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
 import { foldText, plural } from '../domain/text';
+import { chooseCapacity, closeReasonText, groupedText, mergeProposals, personResolver, type PeopleDirectory } from '../people';
 import { computeWorkloadDetailed, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam } from '../finance';
 
 export interface WorkloadProjectInput {
@@ -81,6 +82,17 @@ export function nameWarnings(group: SharedWorkloadGroup): SharedNameWarning[] {
       message: `Écritures voisines comptées comme des ressources distinctes : ${names.map((n) => `« ${n} »`).join(', ')}. Si c’est la même personne, harmonisez le nom dans les projets : la charge et la capacité ne s’appliquent aujourd’hui qu’à l’écriture exacte.`,
     });
   }
+  // RES-PERS : les autres écritures voisines (ponctuation, initiale à la place d'un prénom — `mergeProposals`, liste des personnes), par paires ; celles que le
+  // signalement ci-dessus couvre déjà (même forme sans accents ni casse) ne sont pas redites. Proposer n'est jamais fusionner.
+  for (const proposal of mergeProposals(named.map((r) => r.resource), null)) {
+    if (nameKey(proposal.names[0]) === nameKey(proposal.names[1])) continue;
+    out.push({
+      unit: group.unit,
+      kind: 'variants',
+      names: [...proposal.names],
+      message: `Écritures voisines comptées comme des ressources distinctes : ${proposal.names.map((n) => `« ${n} »`).join(', ')} (${closeReasonText(proposal.reason)}). Si c’est la même personne, fusionnez-les dans la liste des personnes : rien n’est fusionné sans votre confirmation.`,
+    });
+  }
   return out;
 }
 
@@ -94,8 +106,37 @@ const carriedUnreadableText = (name: string): string =>
  * `days` (CAL-g, D-170) : calendriers lus par le serveur — absent = jours de départ ; `null` = jours du calendrier. La charge de chaque projet et la capacité
  * partagée de la période se comptent avec les jours de la ressource (la personne, sinon l'équipe) : le même nom donne les mêmes jours dans tous les projets.
  */
-export function computeSharedWorkload(projects: WorkloadProjectInput[], period: WorkloadPeriodKind, capacities: SharedCapacity[], includeClosed = false, days?: WorkloadDaysParam): SharedWorkload {
-  const daysOf = workloadDaysResolver(days);
+export function computeSharedWorkload(projects: WorkloadProjectInput[], period: WorkloadPeriodKind, capacities: SharedCapacity[], includeClosed = false, days?: WorkloadDaysParam, people?: PeopleDirectory | null): SharedWorkload {
+  // RES-PERS (`people`, facultatif) : avec la liste des personnes, un alias est compté avec sa personne dans chaque projet (même règle que l'onglet « Charge »),
+  // donc entre projets ; la capacité partagée saisie sous un alias vaut pour la personne (`chooseCapacity`, par unité et par période, jamais additionnée).
+  const resolver = personResolver(people);
+  const grouped = new Map<string, string>();
+  const personNotes: string[] = [];
+  if (resolver.hasAliases) {
+    const byPerson = new Map<string, SharedCapacity[]>();
+    for (const c of capacities) {
+      const key = `${c.unit}\u0000${c.period}\u0000${resolver.canonical(c.resource)}`;
+      byPerson.set(key, [...(byPerson.get(key) ?? []), c]);
+    }
+    const chosen: SharedCapacity[] = [];
+    for (const entries of byPerson.values()) {
+      const first = entries[0]!;
+      const name = resolver.canonical(first.resource);
+      if (entries.length === 1 && first.resource.trim() === name) {
+        chosen.push(first);
+        continue;
+      }
+      const choice = chooseCapacity(name, entries);
+      const source = entries.find((e) => e.capacity === choice.capacity) ?? first;
+      if (choice.capacity !== null) chosen.push({ ...source, resource: name, capacity: choice.capacity });
+      if (first.period === period) {
+        personNotes.push(...choice.notes);
+        for (const e of entries) if (e.resource.trim() !== name) grouped.set(e.resource.trim(), name);
+      }
+    }
+    capacities = chosen;
+  }
+  const daysOf = workloadDaysResolver(days, resolver);
   let calendarFallback = 0;
   let unusableDates = 0;
   let reduced = false;
@@ -120,7 +161,8 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
     if (config.includeDone) includeDoneProjects++;
     status.push({ projectId: project.id, projectName: project.name, configured: true, unit: config.unit, reason: null });
     // Même règle que l'onglet « Charge » du projet, sur la période commune du portefeuille.
-    const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, carried === undefined ? days : carried);
+    const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, carried === undefined ? days : carried, people);
+    for (const [alias, name] of detailed.grouped) grouped.set(alias, name);
     if (carried !== undefined) carriedNotes.push(carried === null ? carriedUnreadableText(project.name) : carriedText(project.name));
     const w = detailed.summary;
     calendarFallback += detailed.calendarFallback;
@@ -216,6 +258,8 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
       ...carriedNotes,
       ...(fallbackText ? [fallbackText] : []),
       ...(unusableText ? [unusableText] : []),
+      ...[...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([alias, name]) => groupedText(alias, name)),
+      ...personNotes,
       includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
       `Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus, sauf si la méthode d’un projet demande de compter les objets terminés${includeDoneProjects ? ` (${plural(includeDoneProjects, 'projet concerné', 'projets concernés')})` : ''}.`,
       'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',

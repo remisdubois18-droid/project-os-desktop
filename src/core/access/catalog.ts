@@ -1041,6 +1041,22 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // `comment.list`, `meetings.get`) ; un compte à lecture partielle ne voit ni titre, ni extrait, ni nom de projet, ni nombre
   // d'un objet qu'il ne lit pas. Aucune écriture.
   'search.run': r('Chercher dans les projets, les cartes et les réunions', 'items', WS, { anyScope: true, anyAccount: true }),
+
+  /* ---------------------------------------------------------------- RES-PERS — Liste des personnes (module `people`), début du bloc du chantier */
+  // Lecture ordinaire, accordée dès que le compte la tient sur au moins une portée (`anyScope`, comme la liste des projets) : tout compte qui lit
+  // un projet reçoit ainsi, dans ses champs « personne », les personnes sans compte et les autres écritures ; un compte sans aucune attribution
+  // ne la reçoit pas (ni `anyAccount` ni « toujours permise »). Elle ne rend que des noms, le compte lié et les autres écritures : aucune
+  // donnée de projet, aucune date, aucune charge. Écritures : nature « administration », groupe « Comptes et droits » (aucun groupe nouveau) —
+  // comme les jours d'une personne sans compte (`workcal.setPerson` : l'Administrateur seul). Qui d'autre peut tenir la liste ou confirmer une
+  // fusion reste une question au propriétaire (fiche RES-PERS).
+  'people.list': r('Lire la liste des personnes', 'access', WS, { anyScope: true }),
+  'people.add': a('Inscrire une personne sans compte dans la liste des personnes', 'access'),
+  'people.rename': a('Renommer une personne de la liste', 'access'),
+  'people.setAccount': a('Lier une personne de la liste à un compte, ou la délier', 'access'),
+  'people.remove': a('Retirer une personne de la liste', 'access'),
+  'people.merge': a('Fusionner deux écritures d’une même personne (après confirmation)', 'access'),
+  'people.unmerge': a('Défaire la fusion de deux écritures', 'access'),
+  /* ---------------------------------------------------------------- RES-PERS — fin du bloc du chantier */
 };
 
 /** Capacité qui gère les droits : au moins un compte actif doit la garder sur l'espace (anti-blocage). */
