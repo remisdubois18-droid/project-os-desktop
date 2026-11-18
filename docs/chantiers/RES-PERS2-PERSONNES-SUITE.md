@@ -232,7 +232,7 @@ entrée de menu (demande 5) ; capacités sous plusieurs écritures (règle prude
   - Rouges d'abord : `tests/unit/res-pers2-refus.test.ts` et `tests/integration/res-pers2-suite.test.ts` avant tout code — 27 échoués, 3 réussis
     (les trois qui décrivent l'état d'avant). Les essais d'écran ont été écrits après le code de l'écran : prouvés par l'e2e, pas par un rouge.
   - `npm run typecheck` : réussi. `npm run lint:boundaries` : « conformes ».
-  - Essais du chantier (`res-pers*`, unité, intégration, écran) : 9 fichiers, tous réussis ; `res-pers2-suite` 17, `res-pers2-ecran` 9, `res-pers2-refus` 16.
+  - Essais du chantier (`res-pers*`, unité, intégration, écran) : 9 fichiers, tous réussis ; `res-pers2-suite` 17, `res-pers2-ecran` 9, `res-pers2-refus` 15 (113 essais sur les 9 fichiers).
   - **Suite vitest complète** (une seule exécution, 1 942 s) : 17 852 réussis, 20 échoués, 202 ignorés, 2 échecs attendus. Les 20 échecs :
     **1** attendu (`migrations-frozen`, complétude : demande 1) ; **19** hors chantier, tous dus au lecteur OneNote facultatif absent de ce
     conteneur (« Le lecteur OneNote facultatif est absent ») : `one-wasm-component` 10, `documents-one` 4, `one-wasm-parity` 2,
