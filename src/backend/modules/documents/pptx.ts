@@ -5,9 +5,11 @@
  * pour l'import, la génération (seuls les paragraphes à emplacement changent), l'aperçu (texte des diapositives) et
  * l'export (copie sans métadonnées identifiantes). Relecture des valeurs d'une présentation `.pptx` modifiée (FMT-PPTX,
  * UC-28) : chaque valeur générée est encadrée de repères invisibles (`core/documents/pptx-divergence.ts`), relus ensuite ;
- * un repère abîmé fait refuser la relecture (jamais de valeur devinée). Les présentations avec macros (`.pptm`) ne sont pas
- * relues (aucun repère posé).
+ * un repère abîmé fait refuser la relecture (jamais de valeur devinée), comme une présentation sans aucun repère (produite
+ * avant FMT-PPTX, ou repères retirés) ou une valeur collée depuis une autre présentation (sceau tiré à chaque génération).
+ * Les présentations avec macros (`.pptm`) ne sont pas relues (aucun repère posé).
  */
+import { randomBytes } from 'node:crypto';
 import type { ContentReview } from '../../../core/contracts/api/documents';
 import { findActiveContent } from '../../../core/documents/active-content';
 import { reviewParagraphs } from '../../../core/documents/content-review';
@@ -15,7 +17,7 @@ import { summarizeInspection, type PartInspection, type RenderModel, type Render
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
-import { readDrawingMarkers, stripMarkers, stripPartMarkers } from '../../../core/documents/pptx-divergence';
+import { readPresentationMarkers, stripMarkers, stripPartMarkers } from '../../../core/documents/pptx-divergence';
 import type { ReadControl } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
 import { anonymizedCopy, checkMainType, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
@@ -67,7 +69,8 @@ function textParts(entries: Entry[]): { entry: Entry; kind: string; n: number }[
 function render(entries: Entry[], model: RenderModel, v: SlidesVariant, invalid: ReturnType<typeof invalidPackage>, mark = false): { entries: Entry[]; report: RenderReport; slides: { n: number; paragraphs: string[] }[] } {
   const renderer = new DrawingRenderer(model);
   // Repères seulement dans la présentation produite d'une variante relue, jamais dans l'aperçu (FMT-PPTX).
-  renderer.markers = mark && v.readsBack;
+  // Sceau de cette génération (I2) : une valeur repérée collée depuis une autre présentation porte un autre sceau.
+  renderer.markers = mark && v.readsBack ? randomBytes(6).toString('hex') : null;
   const slides: { n: number; paragraphs: string[] }[] = [];
   const rendered = new Map<string, Buffer>();
   for (const { entry, kind, n } of textParts(entries)) {
@@ -148,13 +151,18 @@ function slidesAdapter(v: SlidesVariant): DocumentFormatAdapter {
         .filter((p) => p.kind === 'slides/slide' || p.kind === 'notesSlides/notesSlide')
         .flatMap(({ doc }) => drawingParagraphTexts(doc).map(stripMarkers))
         .filter((t) => t.trim() !== '');
-      // Valeurs repérées (FMT-PPTX) ; une variante sans repère (`.pptm`) n'en rend aucune (`readsBack` faux).
-      const controls: ReadControl[] = [];
-      if (v.readsBack) {
-        const order = slideOrder(entries);
-        for (const p of parts) controls.push(...readDrawingMarkers(p.doc, partLabel(p.kind, p.n, p.entry.name, order)));
-      }
-      return { controls, text: texts.join('\n') };
+      // Valeurs repérées (FMT-PPTX) ; une variante sans repère (`.pptm`) n'en rend aucune (`readsBack` faux). Une variante
+      // relue sans aucun repère, à repère abîmé, ou avec une valeur collée d'une autre présentation, est refusée (`PosError`,
+      // relance 1) **à la lecture des valeurs seulement** : le texte (recherche, relecture de contrôle) reste rendu.
+      const text = texts.join('\n');
+      if (!v.readsBack) return { controls: [] as ReadControl[], text };
+      const order = slideOrder(entries);
+      return {
+        text,
+        get controls(): ReadControl[] {
+          return readPresentationMarkers(parts.map((p) => ({ doc: p.doc, where: partLabel(p.kind, p.n, p.entry.name, order) })));
+        },
+      };
     },
 
     anonymizedCopy(source, out) {

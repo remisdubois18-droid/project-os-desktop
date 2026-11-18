@@ -13,7 +13,7 @@
 import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, missingMarker, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
 import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 // FMT-PPTX (UC-28) : pose des repères de relecture autour des valeurs insérées (`core/documents/pptx-divergence.ts`).
-import { markValueRuns } from '../documents/pptx-divergence';
+import { MARKER_PLAN_NODES, markerTagOf, markValueRuns, valueMarkers } from '../documents/pptx-divergence';
 
 type Atom = { t: 'c'; ch: string; run: XmlElement } | { t: 'n'; node: XmlNode; transparent: boolean };
 
@@ -193,8 +193,11 @@ const DRAWING_PLAN: RenderPlanEngine = {
 
 export class DrawingRenderer {
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
-  /** FMT-PPTX : vrai pour la présentation produite (jamais l'aperçu) : chaque valeur insérée est encadrée de ses repères. */
-  markers = false;
+  /**
+   * FMT-PPTX : sceau de la génération pour la présentation produite (jamais l'aperçu) : chaque valeur insérée est
+   * encadrée de ses repères ; `null` : aucun repère.
+   */
+  markers: string | null = null;
   private readonly plan: RenderBudget;
 
   constructor(
@@ -209,7 +212,8 @@ export class DrawingRenderer {
     else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
     const text = cell.text === null ? missingMarker(cell.label) : cell.text;
     const out = textRuns(text, rPr);
-    if (this.markers) markValueRuns(out, where);
+    // FMT-PPTX, relance 1 (m1) : les caractères des repères comptent dans le budget du rendu.
+    if (this.markers !== null) this.budget.spend(markValueRuns(out, where, this.markers));
     this.budget.spend(text.length, out.reduce((n, x) => n + (x.type === 'element' ? elementNodeCount(x) : 1), 0));
     return out;
   }
@@ -270,10 +274,43 @@ export class DrawingRenderer {
     container.children = out;
   }
 
+  /**
+   * FMT-PPTX, relance 1 (m1) : plan d'une présentation repérée : chaque valeur compte aussi les nœuds de ses deux repères,
+   * et le texte exact des repères (étiquette de chaque ligne de liste comprise) est dépensé dans le budget du plan.
+   */
+  private markedPlan(seal: string): RenderPlanEngine {
+    let row: { slot: string; keys: (string | null)[] } | null = null;
+    const markerChars = (n: PlaceholderName, rowKey: string | null) => {
+      const tag = markerTagOf({ slot: n.slot, rowKey: n.column && row && n.slot === row.slot ? rowKey : null, column: n.column ?? null });
+      if (tag === null) return 0;
+      const [open, close] = valueMarkers(tag, seal);
+      return open.length + close.length;
+    };
+    return {
+      ...DRAWING_PLAN,
+      valueNodes: DRAWING_PLAN.valueNodes + MARKER_PLAN_NODES,
+      rowListSlots: (e) => {
+        row = null;
+        return DRAWING_PLAN.rowListSlots(e);
+      },
+      rowParagraphs: (tr) => {
+        const slot = DRAWING_PLAN.rowListSlots(tr)?.[0];
+        const list = slot === undefined ? undefined : this.model.lists[slot];
+        row = slot === undefined ? null : { slot, keys: list && list.rows.length > 0 ? list.rows.map((r) => r.key) : [null] };
+        return DRAWING_PLAN.rowParagraphs(tr);
+      },
+      names: (p) => {
+        const names = DRAWING_PLAN.names(p);
+        for (const n of names) for (const k of row ? row.keys : [null]) this.plan.spend(markerChars(n, k));
+        return names;
+      },
+    };
+  }
+
   /** Remplit une partie DrawingML (modifiée en place). */
   renderPart(doc: XmlDocument): void {
     const root = rootElement(doc);
-    planRender(root, this.model, DRAWING_PLAN, this.plan);
+    planRender(root, this.model, this.markers === null ? DRAWING_PLAN : this.markedPlan(this.markers), this.plan);
     this.renderContainer(root);
     for (const p of paragraphsOf(root)) for (const x of placeholdersIn(drawingParagraphText(p))) if (!this.report.leftover.includes(x)) this.report.leftover.push(x);
   }

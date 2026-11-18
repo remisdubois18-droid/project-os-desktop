@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/fmt-pptx`
 - **UC** : UC-28
-- **État** : actif — étapes faites et poussées sur `claude/fmt-pptx` le 2026-11-18 ; à intégrer (demandes ci-dessous)
+- **État** : actif — étapes faites et poussées sur `claude/fmt-pptx` le 2026-11-18 ; relance 1 (relecture adverse « à corriger ») traitée et poussée le 2026-11-18 ; à intégrer (demandes ci-dessous)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Lever la limite « présentations : non prises en charge » de la relecture des écarts (Demande 1 de `docs/chantiers/FIN-D-FORMATS.md`) : relire les données d'un projet reportées dans une présentation générée (`.pptx`) et signaler les écarts avec leur provenance, **sans pseudo-relecture** (règle de FIN-D : une comparaison sans repère inventerait des écarts — il faut des repères posés à la génération). Le contrat `src/core/contracts/api/documents.ts` n'est **pas** attribué à ce chantier (il l'est à PLAN-PDF) : écris le type d'échange voulu en demande, construis le reste derrière des types du domaine (`src/core/documents/`).
 
@@ -84,16 +84,21 @@
    export interface DivergenceReading {
      /** `controls` : contrôles, signets, noms définis ; `markers` : repères invisibles d'une présentation ; `none` : non relue. */
      method: 'controls' | 'markers' | 'none';
-     /** Repères coupés dans l'éditeur (type du domaine `DamagedMarker`, `core/documents/pptx-divergence.ts`). */
-     damaged: { where: string; slot: string | null }[];
+     /** Repères refusés (type du domaine `DamagedMarker`, `core/documents/pptx-divergence.ts`) : coupés (`cut`),
+      *  valeur collée d'une autre présentation (`foreign`), présentation sans aucun repère (`none`). */
+     damaged: { where: string; slot: string | null; cause: 'cut' | 'foreign' | 'none' }[];
    }
    // DivergenceReport : + reading?: DivergenceReading   (facultatif : compatibilité ascendante)
    // DivergenceKind : + 'data_changed_unread'  — donnée de référence modifiée depuis la génération, document non relu
    //   (`.odp`, `.pptm`, `.pptx` à repère coupé) : la Demande 1 de FIN-D, jamais « document inchangé ».
    ```
    Ligne de journal § 8 proposée : « 2026-11-18 — FMT-PPTX : demande `DivergenceReading` (facultatif) et
-   `DivergenceKind` `data_changed_unread` ; non appliquée par FMT-PPTX (contrat de PLAN-PDF). » Aujourd'hui, le repère
-   abîmé passe par `PosError.details` (`DamagedMarker`) et le rapport dit `unavailable` avec la valeur et la conduite.
+   `DivergenceKind` `data_changed_unread` ; non appliquée par FMT-PPTX (contrat de PLAN-PDF). » Aujourd'hui, le refus de
+   relecture est une `PosError` dont les détails (`DamagedMarker` : partie, emplacement, cause) **ne parviennent pas** au
+   rapport : `service.ts` (`divergenceReport`, bloc `catch` de la lecture, ligne 4686 sur la base de la branche) ne garde
+   que `e.message` ; le rapport dit `unavailable` avec la partie, la valeur et la conduite **écrites dans le message**.
+   Les détails ne servent qu'aux essais du domaine ; `reading.damaged` les ferait parvenir à l'écran (correction I3,
+   relance 1).
 2. **Essais d'autres chantiers qui affirment « .pptx non relu » (à appliquer avec l'intégration, sinon rouges).** Diff
    exact ci-dessous, **essayé ici puis retiré** : avec lui, les 31 fichiers d'essais touchant aux présentations passent
    (545 réussis, 2 ignorés) et l'e2e `fin-d-divergence-formats.spec.ts` passe 5/5 avec `.pptx` dans les formats relus.
@@ -257,6 +262,11 @@
    cet effet pour les présentations envoyées à des tiers ? Choix possibles : (a) garder (état poussé) ; (b) retirer les
    repères à l'export PDF et à l'export « copie » (fichiers d'autres chantiers : demande à écrire) ; (c) rendre la pose
    des repères réglable par modèle. Aucun choix n'est fait à votre place : l'état poussé est (a), réversible.
+   **Précision (relance 1)** : les étiquettes voyagent invisibles dans toute copie de la présentation (fichier recopié,
+   copier-coller vers un courriel ou un autre document) et dans la couche de texte des PDF exportés ; elles y révèlent le
+   nom des emplacements (`objectif`, `actions[A-1].titre`) et le sceau de la génération (12 chiffres hexadécimaux tirés
+   au hasard, sans donnée du projet). Une valeur collée dans **une autre présentation générée** y est désormais refusée
+   à la relecture (I2), jamais retenue.
 2. **PowerPoint** : la conservation des repères n'est pas éprouvée (absent du poste). À essayer sous Windows : générer,
    ouvrir dans PowerPoint, modifier une valeur, enregistrer, revenir : l'écart doit s'afficher ; sinon le message de
    repère coupé doit s'afficher (jamais un écart deviné).
@@ -325,3 +335,94 @@
   (B3) lit désormais une `.pptx` (essai « effet voisin »), écran de reprise non essayé.
 - **UC couverts** : UC-28 (écarts d'une présentation `.pptx` : relus avec provenance, report confirmé, repère abîmé dit).
 - **Décisions ouvertes** : Questions 1 à 3 ; Demandes 1 à 5.
+
+### Relance 1 (2026-11-18) — relecture adverse « à corriger »
+
+Branche `claude/fmt-pptx` (reprise telle quelle, pas de `claude/scr-integration`). `check-overlaps --statique --chantier
+FMT-PPTX` au début : **aucun chevauchement** (verdict « aucun chevauchement trouvé »). Dépendances absentes du conteneur
+neuf : `npm ci` d'abord (aucune dépendance nouvelle). Essais rouges commités seuls (`d24099f`), puis le code.
+
+**Constats** (fichier:ligne de l'état poussé) :
+
+- **B1 (bloquant), fait.** `src/core/documents/pptx-divergence.ts:278-292` `readPresentationMarkers` : toutes les parties
+  de texte lues ensemble ; **aucun repère dans toute la présentation** → `PosError` (`:192` `noMarkers`, « Aucun repère
+  dans cette présentation : elle a été produite avant la relecture des présentations, ou l'éditeur a retiré les repères ;
+  … Régénérez-la depuis le modèle… », détails `cause: 'none'`). `src/backend/modules/documents/pptx.ts:154-165` :
+  `read()` l'appelle pour les variantes relues. **Effet trouvé en chemin et corrigé** : `read()` sert aussi au texte de
+  recherche (`service.ts`, `textOf`, `catch` → `''`) et à la relecture de contrôle après génération (`.text`
+  seulement) ; un refus dans `read()` effaçait le texte cherchable d'une version sans repère **et déjà, depuis la première
+  passe, d'une version à repère coupé**. `controls` est donc un accesseur (`pptx.ts:162`) : le refus n'a lieu qu'à la
+  lecture des valeurs, le texte reste rendu. Essais : intégration « B1 : version sans aucun repère » (tous les repères
+  retirés de la version, comme une version générée avant FMT-PPTX : `unavailable` dit, aucun écart, report refusé,
+  reprise B3 sans « n'a plus de valeur », texte toujours cherchable) ; « repère abîmé » complété (texte gardé) ;
+  unitaire : l'affirmation « une présentation sans repère ne rend aucune valeur » suit la nouvelle règle (une **partie**
+  sans repère ne rend rien ; une **présentation entière** sans repère est refusée).
+- **I1, fait.** `pptx-divergence.ts:245` : un début rencontré alors qu'une valeur est ouverte lève `damaged(...)` (une
+  seule valeur ouverte, texte accumulé en tableau) : coût linéaire. Rouge constaté : 40 000 débuts non fermés ont fait
+  tomber le processus d'essai (**« JavaScript heap out of memory »**, sortie gardée) ; vert : refus immédiat (< 1,5 s
+  exigé, mesuré dans l'essai).
+- **I2, fait (refus).** **Sceau de génération** : 12 chiffres hexadécimaux tirés au hasard à chaque génération
+  (`pptx.ts:73`, `randomBytes(6)`), écrits dans chaque repère après l'étiquette (`pptx-divergence.ts:64`
+  `valueMarkers(tag, seal)`) ; fin de sceau différent du début → repère abîmé (`:249`) ; repère sans sceau → abîmé ;
+  **valeurs de sceaux différents dans la présentation** → `PosError` « … porte les repères d'une autre présentation
+  générée (collée depuis un autre document) … » (`:287`, `foreign`, partie et emplacement de la valeur du sceau le moins
+  représenté). Une valeur recopiée **dans la même présentation** (même sceau) reste relue comme un emplacement placé deux
+  fois (règle commune : la valeur différente de la valeur générée est retenue). Essais : unitaire (sceau étranger,
+  sceau de fin différent, sans sceau) et intégration (triple de runs copié d'une seconde génération réelle et collé).
+- **I3, fait.** Demande 1 corrigée : les détails de la `PosError` ne parviennent pas au rapport (`service.ts` ne garde
+  que `e.message`) ; le type demandé porte aussi `cause`.
+- **m1, fait.** `src/core/presentations/drawingml.ts:216` : la longueur des deux repères (rendue par `markValueRuns`) est
+  dépensée dans le budget du rendu ; `:281-307` `markedPlan` : le plan d'une présentation repérée compte
+  `valueNodes + MARKER_PLAN_NODES` (3 + 6 = 9 nœuds par valeur) et dépense le texte exact des repères (étiquette de
+  chaque ligne de liste comprise) ; `:313` choisit ce plan quand des repères sont posés. Essai : budget espion (longueur
+  exacte : valeur + repères ; plan qui refuse avant tout rendu à 8 nœuds).
+- **m2, fait, avec un écart à la consigne.** `pptx-divergence.ts:81-95` : à la pose, les repères complets ou partiels
+  (U+E007B, U+E007D et leur charge jusqu'à U+E007F) sont retirés du texte de la valeur (`stripMarkers`). **Un U+E007F
+  isolé est gardé** : il termine les drapeaux emoji (essai existant « drapeau emoji ») et ne peut ni ouvrir ni casser un
+  repère (la lecture ne s'arrête sur U+E007F qu'après U+E007B/U+E007D) ; le retirer abîmerait des valeurs légitimes.
+  Essais : unitaire (repère forgé et débuts isolés dans une valeur : aucun repère `statut`, valeur nettoyée relue) et
+  intégration. **Limite constatée** (essai m2 d'intégration) : la donnée de référence garde les caractères retirés, la
+  valeur relue non : un écart `document_changed` (« Objectif forgé copié ») est montré, jamais caché ; son report
+  nettoie la donnée. Le neutraliser demanderait de retirer ces caractères dans `normalizeForCompare`
+  (`core/documents/sources.ts`, commun à tous les formats, non attribué).
+- **Limites écrites** (demandées) :
+  - les autres caractères invisibles (U+200B, U+FEFF, U+00AD, U+2060…) ne sont pas neutralisés par `sameText`
+    (`core/documents/sources.ts`, commun à tous les formats) : une valeur qui en reçoit un dans l'éditeur montre un écart ;
+  - les étiquettes voyagent invisibles dans les copies et les PDF (ajouté à la Question 1) ;
+  - un `.pptx` généré depuis un modèle `.ppt` converti (D-235) est désormais relu aussi (même adaptateur, repères posés à
+    la génération) : non essayé de bout en bout dans cette relance ;
+  - la génération d'une `.pptx` n'est plus identique octet pour octet d'une fois sur l'autre (sceau tiré au hasard) ;
+  - un modèle sans aucun emplacement produit une présentation sans repère : sa relecture est refusée (« Aucun repère »)
+    au lieu d'un rapport vide ;
+  - le décompte des caractères des repères dans le **plan** n'a pas de mutation tuée à part (le budget du rendu, tué par
+    M5, refuse au même seuil).
+- **Fichiers modifiés** : `src/core/documents/pptx-divergence.ts`, `src/backend/modules/documents/pptx.ts`,
+  `tests/unit/fmt-pptx-reperes.test.ts`, `tests/integration/fmt-pptx-ecarts.test.ts`, cette fiche ; **partagés** :
+  `src/core/presentations/drawingml.ts` (mes lignes de la première passe changées — champ `markers` devenu le sceau,
+  appel de la pose avec dépense au budget — ; ajout de `markedPlan` ; **une ligne existante modifiée** : l'appel
+  `planRender` de `renderPart`, `:313`, pour choisir le plan repéré, adaptation demandée par la relance) ;
+  `docs/guide/08-documents-modeles.md` (mon paragraphe seulement : présentation sans repère, valeur collée).
+- **Commandes exécutées et décomptes** (sorties recopiées) :
+  - Rouge, `npx vitest run tests/unit/fmt-pptx-reperes.test.ts tests/integration/fmt-pptx-ecarts.test.ts` :
+    « Test Files 1 failed (2) ; Tests 3 failed | 8 passed (27) » — le fichier unitaire n'a pas rendu de décompte :
+    processus arrêté par « JavaScript heap out of memory » (I1).
+  - Rouge, unitaire sans l'essai de coût (`-t '^(?!.*coût linéaire)'`) : « Tests 7 failed | 8 passed | 1 skipped (16) ».
+  - Rouge, texte cherchable (après le refus global, avant l'accesseur) : « Tests 3 failed | 8 passed (11) ».
+  - Vert, les deux fichiers : « Test Files 2 passed (2) ; Tests 27 passed (27) » (dernier passage, état commité).
+  - Mutations (constatées puis annulées, script au bloc-notes), sur les deux fichiers : M1 imbrication tolérée → 1 échoué ;
+    M2 présentation sans repère acceptée → 2 ; M3 sceaux différents acceptés → 2 ; M4 repères des valeurs gardés → 2 ;
+    M5 repères hors budget → 1 ; M6 refus global dans `read()` → 2 ; M7 plan sans nœuds des repères → 1 ; M8 sceau de
+    fin non comparé → 1. **8 tuées sur 8** (M5, M7, M8 survivaient au premier passage : essais renforcés — budget espion,
+    sceau de fin — puis tuées).
+  - `npx vitest run tests/integration/fmt-pptx-libreoffice.test.ts` (LibreOffice Impress réel) : « Tests 2 passed |
+    1 skipped (3) » (témoin d'absence ignoré par conception).
+  - Essais voisins (35 fichiers d'essais nommant `pptx`, `drawingml` ou `presentation`, et reprise B3) : « Test Files
+    3 failed | 34 passed (37) ; Tests 5 failed | 619 passed | 2 skipped (626) » ; les 5 échecs sont ceux de la Demande 2
+    (`formats-presentations` 1, `b2-emplacements-accents-formats` 1, `formats-bench` 3). Avec le diff de la Demande 2
+    appliqué provisoirement puis retiré : ces 3 fichiers « Tests 94 passed (94) ».
+  - `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d'architecture : conformes. »
+  - `node scripts/build.mjs` : code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/fmt-pptx-ecarts.spec.ts` :
+    « 1 passed » ; avec la Demande 2 appliquée provisoirement, `tests/e2e/fin-d-divergence-formats.spec.ts` : « 5 passed ».
+  - Non faits (consigne) : régénération de `docs/formats/MATRICE.md`, Demandes 2 et 4. Vitest complet non lancé.
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier FMT-PPTX` à la fin : « Verdict : aucun chevauchement
+    trouvé ».
