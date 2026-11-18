@@ -325,7 +325,9 @@ générée y est encadrée de repères invisibles (des caractères qui ne s’af
 diapositive, des notes de l’orateur ou d’une cellule de tableau). Modifiez la valeur dans l’éditeur : l’écart apparaît
 avec sa provenance et se reporte comme pour un document Word. Si une saisie a effacé le début ou la fin d’une valeur
 (par exemple en retapant la valeur et la suite de la phrase d’un seul geste), l’application ne devine pas la valeur :
-elle dit quelle valeur est concernée et propose de régénérer le document ou de le comparer dans son éditeur. Les repères
+elle dit quelle valeur est concernée et propose de régénérer le document ou de le comparer dans son éditeur. Il en va de
+même d’une présentation qui n’a plus aucun repère (produite avant cette relecture, ou repères retirés par l’éditeur) et
+d’une valeur collée depuis une autre présentation générée : rien n’est comparé, l’écran dit pourquoi. Les repères
 suivent le texte copié (un copier-coller de la diapositive ou la couche de texte d’un PDF exporté les emporte, sans les
 afficher). Éprouvé avec LibreOffice Impress sous Linux ; **pas essayé avec PowerPoint**. Les présentations `.pptm` et
 `.odp` ne sont pas relues : l’écran le dit.
