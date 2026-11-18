@@ -316,7 +316,7 @@ endroits distincts.
   - Essais voisins (vitest) : `licences-lib`, `bundle-net`, `paquet-sans-dependance-execution`, `migrations-frozen`,
     `b1-portee-pdfjs`, `ui-sombre-couleurs`, `ux-portefeuille-priorites`, `aud-3-filtres-accents`, `g46-filtres-ligatures`
     (+ BAO-6) : 12 fichiers, 518 réussis, 1 ignoré (préexistant), 0 échec. Essais lisant le guide : 15 fichiers, 204 réussis.
-    `tests/unit-web` complet : **313 fichiers, 3 270 réussis**, 0 échec. `tests/unit` complet : en cours au premier commit, résultat ajouté par le commit suivant.
+    `tests/unit-web` complet : **313 fichiers, 3 270 réussis**, 0 échec. `tests/unit` complet : 824 fichiers, **10 071 réussis**, 14 échecs, 1 échec attendu, 72 ignorés. Les 14 échecs ne viennent pas de BAO-6 : `one-wasm-component` (11), `one-wasm-parity` (2), `formats-pieces` (1) tombent sur `build/one/win32-x64/manifest.json` absent (composant ONE facultatif non préparé dans cette session) — **mêmes 13 échecs rejoués sur la base `558fa07` sans les changements de BAO-6** ; `formats-matrix` (1) en découle (cases ONE non prouvées, échec connu de la matrice).
   - `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes ; `npm run licenses` : vert.
   - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-6-graphiques.spec.ts` :
     **1 réussi** — ECharts absent au démarrage, chargé une fois depuis `file://…/renderer/assets/echarts-setup-*.js` au
