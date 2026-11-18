@@ -102,7 +102,7 @@ la programmation, avec un message : coffre du poste verrouillé, réglage fait p
 poste, espace déplacé, droit de sauvegarder retiré, réglage écrit par une version plus récente.
 
 **Annuler.** Pendant une sauvegarde, la barre de progression a un bouton **Annuler** ; aucun fichier partiel n’est
-conservé. Une sauvegarde annulée par vous n’est pas retentée avant l’échéance suivante. En équipe, une sauvegarde
+conservé. Pendant une sauvegarde programmée, la barre porte la mention **Sauvegarde programmée**. Une sauvegarde annulée par vous n’est pas retentée avant l’échéance suivante. En équipe, une sauvegarde
 programmée ne peut être annulée que par un compte qui a le droit de sauvegarder l’espace : pour les autres, un message
 le dit, la sauvegarde continue, et le refus est inscrit au journal comme un refus de « Créer une sauvegarde de
 l’espace ». Une fermeture brutale de

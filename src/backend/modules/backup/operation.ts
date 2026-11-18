@@ -113,6 +113,7 @@ export class OperationTracker {
       currentEntry: c.currentEntry,
       startedAt: c.startedAt,
       cancelling: c.controller.signal.aborted,
+      scheduled: c.scheduled,
     };
   }
 
