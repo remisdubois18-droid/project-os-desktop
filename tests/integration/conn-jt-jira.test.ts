@@ -238,6 +238,23 @@ describe('projet exigé ; requête saisie contrôlée : refus avant toute requê
     expect(await items()).toHaveLength(0);
   });
 
+  it('connexion réglée en version 1 : réglée de nouveau par une modification qui donne le projet ; un ancien filtre « jql » gardé la fait refuser', async () => {
+    jira.issues.push(...jiraIssues(2), ...jiraIssues(3, 1, undefined, 'AUTRE'));
+    const id = await createSource();
+    const remoteOf = async () => (await g.app.call('connectors.get', { id })).remote!;
+    const update = async (source: Record<string, unknown>) => g.app.call('connectors.update', { id, rev: (await g.app.call('connectors.get', { id })).rev, remote: { ...(await remoteOf()), source } as never });
+    storeForm(g, id, { remote: (r) => ({ ...r, source: { descriptor: 'jira-cloud-issues', version: 1, params: {}, filters: { jql: 'project = AUTRE ORDER BY created ASC' } } }) });
+    // Ce qu'envoie le formulaire d'aujourd'hui pour une telle connexion : le projet ajouté, l'ancien filtre gardé.
+    expect(await thrown(update({ ...SOURCE, filters: { jql: 'project = AUTRE ORDER BY created ASC' } }))).toContain('Filtre « jql » inconnu de ce connecteur');
+    expect(jira.log).toHaveLength(0);
+    // Sans l'ancien filtre : acceptée, et la lecture reste dans le projet donné.
+    await update(SOURCE);
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.source).toMatchObject({ descriptor: { id: 'jira-cloud-issues', version: 2 }, records: 2 });
+    expect(new Set(jira.log.map((l) => jqlOf(l.path)))).toEqual(new Set(['project = "INTRA" ORDER BY created ASC']));
+  });
+
   it('requête saisie avec ORDER BY, parenthèses non équilibrées ou qui tenterait de sortir du projet : refus lisible, rien de créé, aucune requête', async () => {
     jira.issues.push(...jiraIssues(2), ...jiraIssues(3, 1, undefined, 'AUTRE'));
     for (const requete of ['status = "Livré" ORDER BY created DESC', 'status = "Livré") OR (project = AUTRE', '(status = "Livré"', 'summary ~ "a(" ) OR project = AUTRE OR ( summary ~ ")b"']) {
