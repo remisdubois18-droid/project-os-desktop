@@ -117,4 +117,17 @@ describe('titre, date et numéros de page', () => {
     expect(out).not.toContain('<script>');
     expect(out.match(/<\/style>/g)).toHaveLength(1);
   });
+  it("un nom avec « $' » ou « $$ » est posé tel quel (aucun motif de remplacement interprété)", () => {
+    const html = '<html><head></head><body>CORPS</body></html>';
+    const out = withRunningHeads(html, "Lot $' et $$ et $`", 'f');
+    expect(out).toContain('content: "Lot $\' et $$ et $`"');
+    expect(out.match(/CORPS/g)).toHaveLength(1);
+  });
+  it('un nom long n’est jamais coupé au milieu d’un échappement (la chaîne CSS reste fermée)', () => {
+    const name = 'a'.repeat(199) + '"' + 'b'.repeat(20);
+    const css = cssString(name);
+    expect(css).not.toMatch(/\\[0-9a-f]*$/);
+    const out = withRunningHeads('<head></head>', name, 'f');
+    expect(out).toMatch(/@top-left \{ content: "[^"]*"; font/);
+  });
 });
