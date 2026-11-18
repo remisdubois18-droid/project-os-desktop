@@ -305,15 +305,28 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
   mkdirSync(cle, { recursive: true });
   mkdirSync(sorties, { recursive: true });
   const { app, page } = await launch(poste, { noKeyring: true });
+  const lancerPassage = () =>
+    page.evaluate(() => {
+      void (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('backup.scheduleRunNow' as never, undefined as never);
+    });
   try {
     await creerEspace(page, poste, 'Espace barre');
     await ensureTestVault(page);
     await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
-    // 800 Mo (une douzaine de secondes) : le passage doit durer plus qu'une lecture au rythme lent de la détection (5 s),
-    // puis le temps du parcours ; 300 Mo (environ 4,6 s) n'y suffiraient pas.
-    poserLest(poste, 'Espace barre', 800);
+    // 1 Go (une dizaine de secondes de passage sur le poste d'essai) : la dernière étape attend une lecture au rythme lent
+    // de la détection (5 s au plus) ; 300 Mo (environ 4,6 s) n'y suffiraient pas.
+    poserLest(poste, 'Espace barre', 1000);
     const contenu = page.locator('.content');
+    const propre = page.getByRole('group', { name: 'Opération en cours' });
     const barre = page.locator('[data-module-banners]').getByRole('group', { name: 'Sauvegarde programmée en cours' });
+    /** Sur « Sauvegarde et restauration » : sa propre barre seulement (mention comprise), jamais deux, un seul « Annuler ». */
+    const seuleSurLEcranDeSauvegarde = async () => {
+      await expect(propre).toHaveCount(1);
+      await expect(propre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
+      await expect(barre).toHaveCount(0);
+      await expect(contenu.locator('.backup-progress')).toHaveCount(1);
+      await expect(contenu.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(1);
+    };
     await nav(page, 'Mon travail');
     await expect(page.locator('.content h1').first()).toBeVisible();
     await expect(barre).toHaveCount(0);
@@ -328,7 +341,7 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
       },
       { destination: join(sorties, 'a-la-main.posbackup'), password: PW },
     );
-    await expect(page.getByRole('group', { name: 'Opération en cours' })).toBeVisible();
+    await expect(propre).toBeVisible();
     await nav(page, 'Projets');
     const debut = Date.now();
     while (Date.now() - debut < 1_500) {
@@ -339,19 +352,16 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
     expect((await api<BackupProgress | null>(page, 'backup.progress'))?.scheduled).toBe(false);
     await api(page, 'backup.cancel');
     const fin = await page.evaluate(async () => {
-      const r = (await (globalThis as unknown as { manuelle: Promise<{ ok: boolean; error?: { code: string } }> }).manuelle);
+      const r = await (globalThis as unknown as { manuelle: Promise<{ ok: boolean; error?: { code: string } }> }).manuelle;
       return r.ok ? 'ok' : r.error!.code;
     });
     expect(fin).toBe('CANCELLED');
     expect(readdirSync(sorties)).toEqual([]);
 
-    // Passage programmé (« Lancer maintenant »), sans l'attendre, « Mon travail » affiché : vu au rythme lent, sans recharger
-    // ni changer d'écran.
-    await nav(page, 'Mon travail');
-    await page.evaluate(() => {
-      void (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('backup.scheduleRunNow' as never, undefined as never);
-    });
-    await expect(barre).toBeVisible({ timeout: 15_000 });
+    // Passage programmé (« Sauvegarder maintenant », ici par l'API), sans l'attendre, lancé depuis l'écran de sauvegarde.
+    await nav(page, 'Sauvegarde et restauration');
+    await lancerPassage();
+    await seuleSurLEcranDeSauvegarde();
     for (const ecran of ['Mon travail', 'Projets']) {
       await nav(page, ecran);
       await expect(barre).toBeVisible();
@@ -366,22 +376,24 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
       await expect(contenu.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(1);
       expect(await barre.evaluate((el) => el.contains(el.ownerDocument.activeElement))).toBe(false);
     }
-
-    // « Sauvegarde et restauration » : sa propre barre seulement, jamais deux.
+    // De retour sur l'écran de sauvegarde : la barre de tête, déjà affichée, se retire.
     await nav(page, 'Sauvegarde et restauration');
-    const propre = page.getByRole('group', { name: 'Opération en cours' });
-    await expect(propre).toHaveCount(1);
-    await expect(propre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
-    await expect(barre).toHaveCount(0);
-    await expect(contenu.locator('.backup-progress')).toHaveCount(1);
-    await expect(contenu.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(1);
+    await seuleSurLEcranDeSauvegarde();
 
-    // De retour sur « Projets », la barre de tête reprend ; son « Annuler » annule le passage (compte qui a le droit).
+    // Sur « Projets », la barre de tête reprend ; son « Annuler » annule le passage (compte qui a le droit) et elle disparaît.
     await nav(page, 'Projets');
     await expect(barre).toBeVisible();
     await barre.getByRole('button', { name: 'Annuler', exact: true }).click();
     await expect(barre).toHaveCount(0, { timeout: 60_000 });
     expect(await api<BackupProgress | null>(page, 'backup.progress')).toBeNull();
+    expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toEqual([]);
+
+    // Passage lancé pendant que « Projets » est affiché : vu au rythme lent, sans recharger ni changer d'écran.
+    await lancerPassage();
+    await expect(barre).toBeVisible({ timeout: 15_000 });
+    await expect(barre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
+    await api(page, 'backup.cancel');
+    await expect(barre).toHaveCount(0, { timeout: 60_000 });
     expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toEqual([]);
   } finally {
     await app.close();
