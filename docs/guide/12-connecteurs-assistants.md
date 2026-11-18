@@ -239,12 +239,13 @@ tests d’intégration : ces écrans ne sont pas montrés ici.
 
 ## Outlook et Microsoft 365 — simulé seulement
 
-**État (chantier CONN-M365, 2026-11-18)** : connexion, lecture de l’agenda, invitation et courriel sont construits et
-essayés par des tests d’intégration contre un faux service de connexion et un faux serveur Microsoft Graph
-(`tests/integration/conn-m365-outlook.test.ts`). **Aucun compte Microsoft réel n’a été essayé**, aucun parcours à l’écran
-n’a été joué, et les écrans décrits ici ne sont visibles qu’une fois inscrits dans l’application assemblée (demandes
-M365-D1, M365-D2 et M365-D4 de la fiche `docs/chantiers/CONN-M365-OUTLOOK.md`). Tant que l’ouverture du navigateur n’est pas
-branchée (M365-D1), l’adresse de connexion est affichée pour être copiée.
+**État (chantiers CONN-M365 et CONN-M365-2, 2026-11-18)** : connexion, lecture de l’agenda, invitation, courriel et
+compte rendu joint sont construits et essayés contre un faux service de connexion et un faux serveur Microsoft Graph,
+par des tests d’intégration (`tests/integration/conn-m365-*.test.ts`) et par un parcours à l’écran dans l’application
+construite (`tests/e2e/conn-m365-ecrans.spec.ts`). Le catalogue des connecteurs dit « testé sur serveur simulé ».
+**Aucun compte Microsoft réel n’a été essayé** : le service de Microsoft lui-même n’est pas prouvé. Project OS n’ouvre
+pas encore votre navigateur (demande M365-D1 de la fiche `docs/chantiers/CONN-M365-2-ECRANS.md`) : l’adresse de connexion
+est affichée pour être ouverte ou copiée.
 
 Ce connecteur relie **votre** compte Microsoft 365 à ce poste, pour trois gestes : proposer à un projet les réunions de
 votre agenda Outlook, inviter à une réunion par Outlook, envoyer un courriel depuis votre compte. Rien n’est lu sans
@@ -252,8 +253,20 @@ connexion, rien n’entre dans un projet et rien n’est envoyé sans votre acco
 restent sur ce poste : ils ne sont pas partagés avec l’équipe. L’historique de la vie du compte (création, connexion,
 déconnexion, retrait — il cite l’application, l’annuaire et votre adresse) reste lui aussi sur ce poste ; seul le résumé
 d’un envoi fait pour un projet entre dans l’historique de ce projet.
-Sur un poste utilisé par plusieurs comptes Project OS, seul le compte qui a relié le compte Microsoft 365 peut s’en
-servir (se connecter, lire l’agenda, envoyer) ; un autre administrateur peut seulement le déconnecter ou le retirer.
+
+### Qui peut relier un compte et envoyer
+
+- Un **Administrateur** et un **Responsable de projet** peuvent relier **leur propre** compte Microsoft 365 (réponse du
+  propriétaire du 2026-11-18). Dans le préréglage, ce sont les modifications du groupe « Connecteurs ». Un Contributeur,
+  un Valideur ou un Observateur ne le peuvent pas.
+- **Un compte Microsoft 365 ne sert qu’à la personne qui l’a relié** : elle seule se connecte, lit l’agenda et envoie
+  avec lui. Personne d’autre, même administrateur, n’agit en son nom chez Microsoft.
+- Un Responsable de projet lit l’agenda et envoie **pour ses projets seulement** : pas pour un projet où il n’a pas ce
+  rôle, et pas le compte rendu d’une réunion d’un autre projet.
+- Dans la liste, chacun ne voit que **ses propres** comptes. Seule une personne qui administre les connecteurs sur tout
+  l’espace (le rôle Administrateur) voit ceux des autres ; elle peut les **déconnecter** ou les **retirer**, jamais s’en
+  servir. Un Responsable de projet ne déconnecte ni ne retire le compte d’un autre.
+- Dans un espace individuel (sans équipe), ces distinctions n’existent pas : il n’y a qu’une personne.
 
 ### Ce que le service informatique doit déclarer
 
@@ -279,9 +292,10 @@ organisation sur un nuage national saisit en plus ses deux adresses (connexion e
 1. Section **Connecteurs**, région **Outlook et Microsoft 365** : **Ajouter un compte Microsoft 365**. Saisissez le **Nom du
    compte**, l’**Identifiant d’application (client)** et l’**Annuaire (locataire)** reçus du service informatique, puis cochez
    les usages voulus (**Inviter à une réunion par Outlook**, **Envoyer un courriel depuis mon compte**). La liste à déclarer
-   se met à jour sous le formulaire. **Créer le compte**.
-2. **Se connecter** : Project OS affiche l’adresse de connexion **avant** de l’ouvrir. Vérifiez qu’elle commence par
-   l’adresse de connexion de votre organisation, ouvrez-la (ou copiez-la) dans votre navigateur, identifiez-vous chez
+   se met à jour sous le formulaire. Une organisation sur un nuage national ouvre **Adresses (nuage national ou
+   souverain)** pour saisir ses deux adresses. **Créer le compte**.
+2. **Se connecter** : Project OS affiche l’adresse de connexion sous **Connexion en cours**. Vérifiez qu’elle commence
+   par l’adresse de connexion de votre organisation, copiez-la et ouvrez-la dans votre navigateur, identifiez-vous chez
    Microsoft et acceptez les permissions. Votre mot de passe n’est jamais saisi dans Project OS. Vous avez 5 minutes.
    Limite connue : le retour se fait sur l’adresse locale `127.0.0.1` de ce poste ; si votre navigateur affiche « connexion
    refusée » au retour (il a joint `localhost` par l’adresse `::1` seulement), rien n’a fuité : recommencez avec un autre
@@ -328,14 +342,39 @@ Dans l’écran d’une réunion, le panneau **Outlook** n’apparaît que si un
   n’a pas d’heure dans Project OS, les heures sont donc à saisir (aucune n’est proposée d’office). **Voir l’invitation exacte** montre la demande
   telle qu’elle sera remise à Microsoft ; cochez l’accord, puis **Envoyer l’invitation**. Outlook crée l’événement dans
   votre agenda et envoie lui-même l’invitation aux invités.
-- **Envoyer un courriel depuis mon compte** : destinataires, objet, texte (par exemple le compte rendu, collé en texte
-  brut). **Voir le message exact**, cochez l’accord, puis **Envoyer**.
+- **Envoyer un courriel depuis mon compte** : destinataires, objet, texte (en texte brut). **Compte rendu à joindre**
+  propose les **versions publiées** du compte rendu de cette réunion, la dernière d’abord, ou **Ne rien joindre** ;
+  **Format de la pièce jointe** : **Document Word (.docx)**, proposé d’abord, ou **Page web (.html)**. Il n’y a pas de
+  PDF. Le fichier joint est exactement celui du bouton d’export de l’onglet « Compte rendu » (`CR-<référence>-v<n>`).
+  **Voir le message exact** montre le message et, pour la pièce, son nom, son format, la version, sa taille et son
+  empreinte ; le contenu encodé de la pièce n’est pas affiché. La case d’accord vient après cet aperçu et couvre le
+  message **et** sa pièce ; puis **Envoyer**.
+
+Seule une version **publiée** se joint, jamais le brouillon. Sans version publiée, le panneau l’écrit (« Publiez le
+compte rendu avant de l’envoyer en pièce jointe ») et le courriel part sans pièce ; **Relire les versions publiées**
+actualise la liste après une publication. Si le compte rendu est republié entre l’aperçu et l’envoi, l’accord ne vaut
+plus : l’envoi est refusé et l’aperçu, à revoir, signale qu’une version plus récente existe.
+
+**Taille** : une pièce de plus de **3 Mo** est refusée (« Rien n’a été envoyé ») ; Project OS n’envoie pas en plusieurs
+morceaux. Source : documentation de Microsoft Graph, « Attach large files to Outlook messages or events » (fichier de
+moins de 3 Mo : envoi direct ; de 3 à 150 Mo : session d’envoi en morceaux), lue le 2026-11-18 dans le dépôt public de
+cette documentation (`microsoftgraph/microsoft-graph-docs-contrib`, page datée du 2024-11-07 ; le site
+learn.microsoft.com n’était pas joignable depuis le poste de construction). Les pages « Send emails with MIME content
+using the Outlook mail API » (2024-11-07) et « user: sendMail » (2024-06-21) ne donnent pas de limite propre à l’envoi MIME et renvoient aux limites d’Exchange
+Online : la borne de 3 Mo est donc un choix prudent, à confirmer sur un compte réel.
 
 Un accord ne sert qu’une fois : le même envoi ne peut pas partir deux fois, et si l’issue d’un envoi est inconnue
 (liaison coupée), Project OS vous demande de vérifier dans Outlook avant de recommencer. Chaque envoi laisse une trace
-dans l’historique du projet et sous **Envois pour cette réunion** : date, auteur, destinataires, objet, issue — **jamais
-le texte**. Une réunion annulée ne propose aucun envoi. Limites : texte brut seulement, pas de pièce jointe ; la réponse
-des invités se lit dans Outlook, pas dans Project OS.
+dans l’historique du projet et sous **Envois pour cette réunion** : date, auteur, destinataires, objet, nom de la pièce
+jointe, issue — **jamais le texte ni le contenu de la pièce** (la trace du poste garde aussi la taille et l’empreinte de
+la pièce). Une réunion annulée ne propose aucun envoi. Limites : texte brut seulement ; une seule pièce, le compte rendu
+publié de la réunion ; la réponse des invités se lit dans Outlook, pas dans Project OS.
+
+Dans le **Journal**, ces événements se filtrent sous les genres **Compte Microsoft 365** (vie du compte, sur ce poste)
+et **Envoi par Microsoft 365** (résumé d’un envoi, dans le projet). L’**export anonymisé** remplace l’adresse, le nom et
+le libellé du compte Microsoft 365 d’une autre personne, ainsi que la liste des destinataires de la trace. Limite
+connue : les adresses des destinataires citées dans le résumé d’un envoi (historique du projet) y restent en clair
+(demande M365-2-D2 de la fiche du chantier).
 
 ## Fournisseurs
 
