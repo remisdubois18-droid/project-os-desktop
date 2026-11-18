@@ -39,7 +39,8 @@ describe('réglage : lecture stricte', () => {
     expect(readClasses('{"project.people":true}')).toEqual([]);
     expect(readClasses('["project.people", 3]')).toEqual([]);
     expect(readClasses('["*"]')).toEqual([]);
-    expect(readClasses('["project.inconnue","project.amounts"]')).toEqual(['project.amounts']);
+    // Relance 1 (M2) : une clé inconnue dans la liste et la liste entière ne vaut rien, clés connues comprises.
+    expect(readClasses('["project.inconnue","project.amounts"]')).toEqual([]);
     expect(readClasses('["project.amounts","project.long-text","project.amounts"]')).toEqual(['project.long-text', 'project.amounts']);
   });
 

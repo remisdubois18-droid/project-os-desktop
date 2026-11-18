@@ -81,6 +81,13 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     await expect(settings.locator('[data-setting-state]')).toContainText('Jamais réglé');
     await expect(settings.getByRole('button', { name: 'Enregistrer le réglage' })).toBeDisabled();
     await expect(settings.locator('[data-station-only]')).toHaveCount(0);
+    // Relance 1 (I1, M4) : la portée est dite sans phrase fausse — ce que l'assistant Projet n'envoie jamais, les trois
+    // autres chemins d'envoi nommés, et par où un nom peut partir sans la case « Personnes ».
+    await expect(settings).toContainText('L’assistant « Projet » n’envoie jamais, quel que soit ce réglage');
+    await expect(settings).not.toContainText('Ne partent jamais');
+    await expect(settings).toContainText('« Réunion — résumé » et « Réunion — actions » envoient la transcription entière');
+    await expect(settings).toContainText('envoie l’enregistrement audio');
+    await expect(settings).toContainText('un nom écrit dans le titre d’un élément part toujours');
     await shot(page, 'ap-t15-01-reglage-par-defaut');
 
     // 2. Aperçu au minimum : ni texte long, ni personne, ni montant ; ce qui est retiré est dit.
