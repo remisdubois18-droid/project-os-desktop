@@ -1,0 +1,148 @@
+/**
+ * Classes de données que l'administrateur peut laisser partir vers un service d'IA (UC-41, tranche T15 ; décision D3 du
+ * propriétaire : « par défaut, le minimum ; textes longs, personnes et montants seulement s'ils sont cochés » ; Q-AP-2 :
+ * le réglage est celui de l'espace). Données et fonctions pures, sans base ni réseau.
+ *
+ * - Trois classes à **clé stable** (jamais réutilisée), **décochées par défaut** : `project.long-text`,
+ *   `project.people`, `project.amounts`. Le minimum (nom et étape du projet ; référence, type, titre, état, étape et
+ *   dates des éléments) n'en dépend pas.
+ * - **Refus par défaut** : une valeur enregistrée illisible, ou une clé inconnue de cette version, ne donne aucune
+ *   classe (`readClasses`). Un réglage absent vaut le plus strict.
+ * - **Accord par classe et par connexion** (D6 : « une donnée ajoutée demande un nouvel accord ») : une classe cochée
+ *   ne part vers une connexion que si un accord donné pour cette connexion la nomme, pour la même destination et sous
+ *   le même accord général de la connexion (`classAccordCovers`). Fonction pure, appelée avant toute lecture de donnée
+ *   et relue après la réponse.
+ *
+ * Portée : seul l'assistant « Projet — questions et point » lit des champs d'éléments ; les autres assistants ne sont
+ * pas concernés par ces classes (leur accord décrit ce qu'ils envoient).
+ */
+import { PosError } from '../contracts/errors';
+
+/** Clés des classes, dans l'ordre d'affichage. */
+export const DATA_CLASS_KEYS = ['project.long-text', 'project.people', 'project.amounts'] as const;
+export type DataClassKey = (typeof DATA_CLASS_KEYS)[number];
+
+export interface DataClassDefinition {
+  key: DataClassKey;
+  /** Libellé court (écran, aperçu). */
+  label: string;
+  /** Nom en minuscules pour une phrase (« textes longs »). */
+  noun: string;
+  /** Ce qui part exactement quand la classe est cochée. */
+  description: string;
+}
+
+/** Taille maximale d'un texte long envoyé, par champ (caractères ; hypothèse à mesurer, comme les bornes du contexte). */
+export const LONG_TEXT_MAX = 1500;
+/** Taille maximale d'un nom de personne envoyé (caractères). */
+export const PERSON_MAX = 120;
+
+export const DATA_CLASSES: readonly DataClassDefinition[] = [
+  {
+    key: 'project.long-text',
+    label: 'Textes longs',
+    noun: 'textes longs',
+    description: `le contenu des champs de texte long des éléments envoyés (description, compte rendu, commentaire…), coupé à ${LONG_TEXT_MAX} caractères par champ`,
+  },
+  {
+    key: 'project.people',
+    label: 'Personnes',
+    noun: 'personnes',
+    description: 'les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…)',
+  },
+  {
+    key: 'project.amounts',
+    label: 'Montants',
+    noun: 'montants',
+    description: 'les montants prévu, engagé et réalisé des lignes budgétaires que la méthode du projet désigne ; aucun autre nombre',
+  },
+];
+
+const KNOWN = new Set<string>(DATA_CLASS_KEYS);
+
+export function dataClass(key: DataClassKey): DataClassDefinition {
+  return DATA_CLASSES.find((c) => c.key === key)!;
+}
+
+/** Noms des classes pour une phrase, dans l'ordre fixe : « textes longs, personnes ». */
+export function classNouns(keys: readonly DataClassKey[]): string {
+  return DATA_CLASS_KEYS.filter((k) => keys.includes(k))
+    .map((k) => dataClass(k).noun)
+    .join(', ');
+}
+
+/**
+ * Classes demandées par un appel, dans l'ordre fixe et sans doublon. Une clé inconnue de cette version est **refusée**
+ * (`VALIDATION`) : on n'enregistre jamais un choix qu'on ne sait pas appliquer.
+ */
+export function normalizeClasses(input: readonly string[]): DataClassKey[] {
+  const unknown = input.filter((k) => !KNOWN.has(k));
+  if (unknown.length) throw new PosError('VALIDATION', `Classe de données inconnue de cette version : ${unknown.join(', ')}.`, unknown.map((k) => ({ path: 'classes', message: `Classe inconnue : ${k}` })));
+  return DATA_CLASS_KEYS.filter((k) => input.includes(k));
+}
+
+/**
+ * Classes lues d'une valeur enregistrée (JSON d'une liste de clés). **Refus par défaut** : texte illisible, forme
+ * inattendue ou clé inconnue → la valeur douteuse ne donne rien (une clé inconnue est ignorée, les autres gardées
+ * seulement si toute la liste est une liste de chaînes).
+ */
+export function readClasses(stored: unknown): DataClassKey[] {
+  let value: unknown = stored;
+  if (typeof stored === 'string') {
+    try {
+      value = JSON.parse(stored);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(value) || !value.every((x) => typeof x === 'string')) return [];
+  return DATA_CLASS_KEYS.filter((k) => (value as string[]).includes(k));
+}
+
+/** Vrai si les deux listes nomment les mêmes classes. */
+export function sameClasses(a: readonly DataClassKey[], b: readonly DataClassKey[]): boolean {
+  return DATA_CLASS_KEYS.every((k) => a.includes(k) === b.includes(k));
+}
+
+/** Accord par classe enregistré pour une connexion. */
+export interface ClassAccord {
+  classes: readonly DataClassKey[];
+  /** Destination pour laquelle l'accord a été donné. */
+  destination: string;
+  /** Date de l'accord général de la connexion sous lequel cet accord a été donné. */
+  configConsentAt: string;
+}
+
+/** Connexion telle que l'accord par classe la regarde. */
+export interface ClassAccordConnection {
+  destination: string;
+  /** Date de l'accord général actuel de la connexion ; `null` sans accord. */
+  consentAt: string | null;
+}
+
+/**
+ * Classes, parmi `wanted`, que l'accord de cette connexion ne couvre **pas**. Tout est manquant sans accord par classe,
+ * sans accord général, si la destination a changé, ou si l'accord général a été retiré ou renouvelé depuis (l'accord par
+ * classe est alors à redonner).
+ */
+export function classAccordMissing(accord: ClassAccord | null | undefined, conn: ClassAccordConnection, wanted: readonly DataClassKey[]): DataClassKey[] {
+  const order = DATA_CLASS_KEYS.filter((k) => wanted.includes(k));
+  if (!accord || conn.consentAt === null || accord.destination !== conn.destination || accord.configConsentAt !== conn.consentAt) return order;
+  return order.filter((k) => !accord.classes.includes(k));
+}
+
+export function classAccordCovers(accord: ClassAccord | null | undefined, conn: ClassAccordConnection, wanted: readonly DataClassKey[]): boolean {
+  return classAccordMissing(accord, conn, wanted).length === 0;
+}
+
+/** Début fixe du refus d'un envoi dont une classe cochée n'a pas l'accord de la connexion. */
+export const CLASS_ACCORD_NOT_COVERED = 'L’accord donné pour cette connexion ne couvre pas les données cochées par l’administrateur : rien n’a été envoyé.';
+/** Fin fixe : ce que la personne peut faire. */
+export const CLASS_ACCORD_HOW = 'Un administrateur donne cet accord dans « Fournisseurs », « Données envoyées à l’IA ».';
+
+/** Refus (`VALIDATION`, raison `consent`) si une classe voulue n'est pas couverte ; ne lit rien et n'envoie rien. */
+export function checkClassAccord(accord: ClassAccord | null | undefined, conn: ClassAccordConnection, wanted: readonly DataClassKey[]): void {
+  const missing = classAccordMissing(accord, conn, wanted);
+  if (!missing.length) return;
+  throw new PosError('VALIDATION', `${CLASS_ACCORD_NOT_COVERED} Données non couvertes : ${classNouns(missing)}. ${CLASS_ACCORD_HOW}`, { reason: 'consent', missing });
+}

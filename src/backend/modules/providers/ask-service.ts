@@ -15,6 +15,12 @@
  * compte et connexion ; connexion, accord, compte et lectures relus après la réponse (sinon trace seule) ; la clé ne
  * sort jamais du registre (`spec` va tel quel à `send`) ; une trace ne garde que le texte fixe `kept`, jamais le message
  * du fournisseur, la question ni la réponse.
+ *
+ * Données choisies par l'administrateur (tranche T15) : pour l'assistant Projet, les classes cochées dans le réglage
+ * (`data-classes.ts`) sont lues à chaque aperçu et à chaque envoi ; une classe cochée que l'accord de la connexion ne
+ * couvre pas refuse la demande avant toute lecture de donnée et avant tout réseau ; les classes entrent dans l'empreinte
+ * (un réglage changé depuis l'aperçu refuse l'envoi) ; le réglage et l'accord par classe sont relus après la réponse
+ * (sinon trace seule). Sans réglage : aucune classe, le minimum seul.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AskInput, AskPreview, AskResult, AskRun, AskSendInput } from '../../../core/contracts/api/providers';
@@ -30,6 +36,7 @@ import { MEETING_SUMMARY_SYSTEM } from './contexts/meeting';
 import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service';
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
+import { DATA_CLASS_ASSISTANT, DataClassStore, SETTING_CHANGED_DURING_SEND, type AccordTarget } from './data-classes';
 
 /** Message du bouchon de la tranche T0 : plus levé depuis T2 (les deux assistants répondent) ; conservé pour les essais qui le citent. */
 export const ASK_UNAVAILABLE = 'Les assistants « Projet » et « Administration » ne sont pas encore disponibles dans cette version : rien n’a été lu ni envoyé.';
@@ -68,6 +75,9 @@ interface AskRunRow {
   warnings: string;
 }
 
+/** Connexion vue par l'accord par classe : destination et date de son accord général. */
+const accordTarget = (conn: LedgerConnection): AccordTarget => ({ configId: conn.configId, destination: conn.destination, consentAt: conn.consent?.at ?? null });
+
 interface Actor {
   /** Compte choisi (mode équipe) ; `null` hors équipe. */
   accountId: string | null;
@@ -87,6 +97,8 @@ export class AskService {
   /** Jetons de délimiteur des aperçus faits, par empreinte (usage unique) : le corps envoyé est celui de l'aperçu. */
   /** Réponses gardées (T6) : seule l'écriture sert ici, la relecture des droits est celle de `providers.answers` (index.ts). */
   readonly answers: AnswerStore;
+  /** Réglage des données envoyées à l'IA et accords par classe (T15) : lus ici, jamais écrits. */
+  readonly dataClasses: DataClassStore;
   readonly #previews = new Map<string, { token: string; accountId: string | null; at: number }>();
 
   constructor(
@@ -97,6 +109,7 @@ export class AskService {
     readonly call: <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>,
   ) {
     this.answers = new AnswerStore(session, call as never, () => Promise.reject(new PosError('INTERNAL', 'Contrôle d’accès indisponible.')));
+    this.dataClasses = new DataClassStore(session);
   }
 
   /** Compte qui interroge : en équipe, le compte choisi sur ce poste (sinon refus, rien n'est lu). */
@@ -112,11 +125,15 @@ export class AskService {
     // Accord par assistant et par genre : avant toute lecture de donnée et avant la clé (T3).
     if (moment === 'run') checkConsent(conn.consent, { assistant: p.assistant, task: p.task });
     else checkPreviewConsent(conn.consent, { assistant: p.assistant, task: p.task });
-    const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, token ? { token } : undefined);
+    // Classes cochées par l'administrateur (T15), pour le seul assistant Projet : l'accord de la connexion doit les
+    // couvrir toutes, avant toute lecture de donnée ; sinon refus (jamais un envoi réduit en silence).
+    const classes = p.assistant === DATA_CLASS_ASSISTANT ? this.dataClasses.setting().classes : [];
+    this.dataClasses.check(accordTarget(conn), classes);
+    const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes });
     const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: context.text }], maxTokens: conn.maxTokens });
     const definition = ASK_ASSISTANTS.find((a) => a.kind === p.assistant)!;
     const taskKinds = askTask(p.task)!.kinds;
-    const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, projectId: projectIdOf(p), task: p.task });
+    const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, projectId: projectIdOf(p), task: p.task, ...(p.assistant === DATA_CLASS_ASSISTANT ? { classes } : {}) });
     const preview: AskPreview = {
       config: { id: conn.configId, label: conn.label, providerLabel: conn.providerLabel, model: conn.model, destination: conn.destination, sendsOutside: conn.sendsOutside },
       assistant: { kind: p.assistant, label: definition.label },
@@ -204,6 +221,19 @@ export class AskService {
       checkConsent(this.ledger.connection(conn.configId).consent, { assistant: p.assistant, task: p.task });
     } catch {
       return fail(new AssistantError('bad_request', CONSENT_LOST), usage);
+    }
+    // Réglage des données et accord par classe relus (T15) : une classe appliquée à cet envoi qui n'est plus cochée, ou
+    // que l'accord de la connexion ne couvre plus, et la réponse n'est ni rendue ni gardée.
+    const applied = context.classes ?? [];
+    if (applied.length) {
+      try {
+        const now = this.dataClasses.setting().classes;
+        if (!applied.every((k) => now.includes(k)) || this.dataClasses.missing(accordTarget(this.ledger.connection(conn.configId)), applied).length) {
+          return fail(new AssistantError('bad_request', SETTING_CHANGED_DURING_SEND), usage);
+        }
+      } catch {
+        return fail(new AssistantError('bad_request', SETTING_CHANGED_DURING_SEND), usage);
+      }
     }
     try {
       if ((await this.#actor()).accountId !== actor.accountId) return fail(new AssistantError('bad_request', ACCOUNT_CHANGED), usage);
