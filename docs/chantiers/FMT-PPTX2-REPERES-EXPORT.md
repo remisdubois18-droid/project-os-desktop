@@ -180,6 +180,11 @@ et des envois, et les branches non intégrées (aucune méthode « exporter une 
 4. **Ajouts annoncés hors des fichiers attribués** (passages bornés, à fusionner) : une ligne `import { withOutboundSource }`
    ajoutée en tête de `conversions.ts` et de `office-export.ts`, une ligne `import { stripOutboundCopy }` en tête de
    `service.ts` (nécessaires à l'appel ; aucune autre ligne d'en-tête touchée).
+5. **Classer le nouvel essai LibreOffice « Linux seulement »** : `tests/unit/d228-exigence-composants.test.ts` (non
+   attribué) tient la liste fermée `LINUX_SEULEMENT` ; `tests/integration/fmt-pptx2-sortie.test.ts` y manque (2 échecs :
+   « liste fermée LINUX_SEULEMENT » et « fichiers à garde LibreOffice = … exactement »). Entrée proposée :
+   `'tests/integration/fmt-pptx2-sortie.test.ts': 'FMT-PPTX2 (D-256) : en-tête « Linux seulement » ; texte du PDF lu par pdftotext (poppler-utils), que la recette Windows n’installe pas'`.
+   L'en-tête de l'essai porte déjà le motif exigé.
 
 ## Questions au propriétaire
 
@@ -237,7 +242,11 @@ et des envois, et les branches non intégrées (aucune méthode « exporter une 
   - **Essais rouges connus** : `tests/unit/formats-matrix.test.ts` « MATRICE.md est identique » (attendu : Demande 1) ;
     « chaque case couverte est prouvée » rouge **aussi sur la base** `claude/scr-integration` (OneNote WebAssembly et ODB
     absents de ce poste ; constaté par `git stash`), sans lien avec ce chantier.
-  - **Suite complète** : voir l'entrée suivante.
+  - **Suite complète** `npx vitest run` (1627 s) : 17 825 réussis, 22 échoués, 202 ignorés, 2 échecs attendus. Échecs dus à
+    ce chantier : `formats-matrix` « MATRICE.md est identique » (Demande 1) et `d228-exigence-composants` (2, Demande 5).
+    Échecs sans lien, tous liés au composant OneNote WebAssembly absent de ce poste : `one-wasm-component` (10),
+    `one-wasm-parity` (2), `documents-one` (4), `formats-pieces` (unitaire 1, intégration 1), `formats-matrix` « chaque case
+    couverte » (1, rouge aussi sur la base, vérifié). Pour les autres échecs OneNote, je n'ai pas relancé la base.
   - **Limites** : parties binaires incorporées (classeur d'un graphique, objet OLE) non nettoyées ; présentation illisible
     ou au-delà de 50 Mo refusée à la sortie (Question 2) ; diapositive 1 de l'échantillon `note.pptx` non dessinée par
     LibreOffice (espaces réservés sans disposition) : la preuve PDF porte sur le tableau de la diapositive 2, la
