@@ -77,6 +77,7 @@ import { CONVERTED_PIECES } from './conversions';
 import { assertFolderWritable, resolveDocumentPath, whereMissing, type FolderChangeGuard } from './folder';
 import { writeLibraryPackage } from './docx';
 import { isToolCapacityError, MAX_DOCUMENT_BYTES, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
+import { stripOutboundCopy } from './pptx-outbound';
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import type { z } from 'zod';
@@ -2215,6 +2216,8 @@ export class DocumentService {
         try {
           if (p.anonymize) removed = adapterOf(t.format).anonymizedCopy(source, temp);
           else writeFileSync(temp, readFileSync(source));
+          // Modèle de présentation venu d'une présentation générée : la copie qui sort est sans repères (FMT-PPTX2).
+          stripOutboundCopy(temp, t.format, 'Export du fichier du modèle');
         } catch (e) {
           if (PosError.is(e)) throw e;
           throw new PosError('INTERNAL', 'Le fichier du modèle n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });

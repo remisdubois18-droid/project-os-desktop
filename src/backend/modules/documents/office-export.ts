@@ -11,6 +11,7 @@ import { sha256 } from '../../util/hash';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
+import { withOutboundSource } from './pptx-outbound';
 import { readerFor } from './readers';
 import type { DocumentService } from './service';
 import { exportXlsbValues, XLSB_LIMITS, XLSB_WARNINGS, type XlsbExportResult } from './xlsb';
@@ -70,7 +71,7 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
   }
   const sameDrawing = format.family === 'drawing' && extname(v.fileName).toLowerCase() === `.${p.format}`;
   const converter = sameDrawing ? null : await requireConverter(format.family, `Export ${format.label}`);
-  const bytes = converter ? await convertFile(converter.path, v.path, format.filter, `Export ${format.label}`) : readFileSync(v.path);
+  const bytes = converter ? await withOutboundSource(v, `Export ${format.label}`, (src) => convertFile(converter.path, src, format.filter, `Export ${format.label}`)) : readFileSync(v.path);
   // Ne jamais publier une erreur texte, une archive OOXML renommée ou un binaire d'une autre famille.
   if (format.stream) {
     const root = openCfb(bytes);

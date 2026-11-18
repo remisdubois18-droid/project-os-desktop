@@ -327,9 +327,15 @@ avec sa provenance et se reporte comme pour un document Word. Si une saisie a ef
 (par exemple en retapant la valeur et la suite de la phrase d’un seul geste), l’application ne devine pas la valeur :
 elle dit quelle valeur est concernée et propose de régénérer le document ou de le comparer dans son éditeur. Il en va de
 même d’une présentation qui n’a plus aucun repère (produite avant cette relecture, ou repères retirés par l’éditeur) et
-d’une valeur collée depuis une autre présentation générée : rien n’est comparé, l’écran dit pourquoi. Les repères
-suivent le texte copié (un copier-coller de la diapositive ou la couche de texte d’un PDF exporté les emporte, sans les
-afficher). Éprouvé avec LibreOffice Impress sous Linux ; **pas essayé avec PowerPoint**. Les présentations `.pptm` et
+d’une valeur collée depuis une autre présentation générée : rien n’est comparé, l’écran dit pourquoi. Ce qui sort de
+l’espace par l’application est **sans repères** : export en PDF, aperçu fidèle, visionneuse (texte copié depuis le
+PDF), diapositives d’une réunion, copie exportée en `.ppt`, `.pot` ou `.pps`, copie du fichier d’un modèle ; une
+présentation que l’application ne sait pas lire n’est pas exportée (« rien n’a été écrit »). Le fichier gardé dans
+l’espace conserve ses repères, y compris dans le dossier des documents partagé, la synchronisation entre postes et la
+sauvegarde : sans eux, la relecture ne marche plus. Ce que vous copiez ou enregistrez depuis l’éditeur du poste
+(copier-coller, « Enregistrer sous », PDF ou envoi depuis PowerPoint ou Impress) emporte les repères, sans les afficher ;
+l’application n’a pas d’export d’une copie `.pptx` sans repères. Un classeur ou un objet incorporé dans la présentation
+n’est pas nettoyé. Éprouvé avec LibreOffice Impress sous Linux ; **pas essayé avec PowerPoint**. Les présentations `.pptm` et
 `.odp` ne sont pas relues : l’écran le dit.
 
 ![Divergence](images/d03-divergence.webp)
