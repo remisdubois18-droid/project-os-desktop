@@ -200,7 +200,9 @@ tldraw n'est pas posé : licence non lue, clé de production et appel réseau da
 2026-11-18 — étude écrite (session BAO-23).
 - **UC visés** : UC-16, UC-21 (rattachement à préciser, demande D7).
 - **Fichiers modifiés** : `docs/conception/SCHEMAS_2026-11-18.md` (nouveau), `docs/chantiers/BAO-23-SCHEMAS.md` (cette
-  fiche). Aucun fichier du produit, aucun fichier partagé ; `package.json` et `package-lock.json` intacts.
+  fiche). Aucun fichier du produit, aucun fichier partagé ; `package.json` et `package-lock.json` intacts. Preuve :
+  `git fetch origin claude/scr-integration && git diff --stat FETCH_HEAD...HEAD` → ces deux fichiers seuls (557 lignes
+  ajoutées, 4 retirées).
 - **Contrôle** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-23` avant le premier changement et à
   la fin → 0 bloquant ; 2 « À examiner » `UC_PARTAGE` (UC-16, UC-21), déjà connus de BAO-0.
 - **Sources lues** : paquets `npm pack` hors du dépôt, `--ignore-scripts` : `bpmn-js` 18.33.0, `diagram-js` 15.30.1,
