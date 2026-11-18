@@ -475,6 +475,16 @@ dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, 
 - Si la réponse cite une étiquette que ce poste n’a pas posée, elle est laissée telle quelle et la réponse le signale.
 - Si la liste des personnes ou les données changent entre l’aperçu et l’envoi, l’envoi est refusé : refaites l’aperçu.
 
+**Réunions : le même masquage.** « Réunion — résumé » et « Réunion — actions » suivent la même règle quand la connexion
+est hors de ce poste : la transcription ou le texte du compte rendu part **sous étiquettes** (noms connus, courriels,
+téléphones, montants, adresses postales reconnues), l’aperçu montre le texte exact et dit ce qui a été remplacé, puis
+le résumé et les propositions d’actions — titres, responsables proposés, citations — sont retraduits sur ce poste avant
+d’être affichés. Les mêmes limites s’appliquent : une personne citée par son seul prénom dans une réunion, ou absente de
+la liste des personnes, n’est pas reconnue ; relisez l’aperçu. Vers une connexion de ce poste, le texte part tel quel.
+**La transcription par un service en ligne n’est pas concernée** : elle envoie la **voix** elle-même, donc les noms
+prononcés, et rien ne peut y être masqué ; préférez le moteur de transcription de ce poste quand la réunion nomme des
+personnes.
+
 **IA de ce poste d’abord, et demande « ne rien conserver ».** Quand plusieurs connexions sont activées, les assistants
 proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste) : elle est choisie
 par défaut, et vous pouvez en choisir une autre dans la liste. Pour une connexion hors du poste, l’aperçu dit ce qu’il
