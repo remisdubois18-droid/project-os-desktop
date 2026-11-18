@@ -339,3 +339,22 @@ Liste des personnes, choix dans les champs, fusion confirmée, charge regroupée
     renommage retirée ; « Aucun compte » qui ne rend plus le nom ; liste lue sans vérifier le droit ; phrase de la capacité retirée.
   - `node scripts/build.mjs` : « Build terminé ». Puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/res-pers-personnes.spec.ts
     tests/e2e/pil-champ-personne.spec.ts --trace off` : **2 réussis, 0 échoué** (14,6 s).
+  - Suite complète `npx vitest run`, une fois, après toutes les corrections (40 min) : 1 574 fichiers — **1 562 réussis, 7 en échec, 5 ignorés** ;
+    **17 271 essais réussis, 20 échoués, 184 ignorés, 1 échec attendu**. Les 20 échecs sont dans les mêmes sept fichiers qu'au second passage de la
+    tranche : `one-wasm-component` (10), `one-wasm-parity` (2), `documents-one` (4), `formats-pieces` (unitaire 1, intégration 1), `formats-matrix` (1)
+    — soit 19, attribués au conteneur (moteur ONE et lecteur ODB absents) **d'après la vérification faite à la tranche ; non revérifiés sur une copie
+    intacte dans cette session** — et la complétude de `migrations-frozen` (1 ; demande 1, à l'orchestrateur). Aucun échec dans les essais de
+    sauvegarde, d'export, de droits, d'inventaires des écritures, de charge ou de capacité.
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier RES-PERS`, à la fin : 0 bloquant, 7 « à examiner » (identiques), verdict « aucun
+    chevauchement trouvé ».
+
+  **Limites de la relance 1**
+  - Aucun parcours e2e **en équipe** : le lien confirmé à un compte, la fenêtre « Délier… » et l'abstention sans droit (I1) sont prouvés en
+    intégration (serveur) et par gardes de source (écran), pas en les cliquant sur le produit construit.
+  - Défaire une fusion ne réinscrit pas une personne absorbée (dit à l'écran et au guide) ; l'effacement d'une capacité saisie sous une autre écriture
+    passe par la saisie sous le nom ou par la fusion défaite (I2, dit à l'écran).
+  - Les limites de la tranche restent : liste propre au poste, « Mon travail » et désignation (demande 3), lecture partielle (demande 2), pas d'entrée
+    de menu (demande 5), Linux seulement.
+
+  **Décisions ouvertes** : les questions 1 à 7, inchangées. *Proposition* nouvelle, à trancher avec la question 5 ou 6 si elle vous intéresse : garder
+  la provenance d'une fusion (colonne nouvelle) pour que la défaire réinscrive la personne absorbée.
