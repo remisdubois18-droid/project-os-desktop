@@ -19,8 +19,11 @@
  * Données choisies par l'administrateur (tranche T15) : pour l'assistant Projet, les classes cochées dans le réglage
  * (`data-classes.ts`) sont lues à chaque aperçu et à chaque envoi ; une classe cochée que l'accord de la connexion ne
  * couvre pas refuse la demande avant toute lecture de donnée et avant tout réseau ; les classes entrent dans l'empreinte
- * (un réglage changé depuis l'aperçu refuse l'envoi) ; le réglage et l'accord par classe sont relus après la réponse
- * (sinon trace seule). Sans réglage : aucune classe, le minimum seul.
+ * (un réglage changé depuis l'aperçu refuse l'envoi) ; le réglage, l'accord général et l'accord par classe sont **relus
+ * juste avant l'envoi**, après les lectures asynchrones du contexte et sans attente entre cette relecture et l'appel du
+ * registre (un réglage différent de celui du contexte, ou un accord qui ne le couvre plus : refus, rien ne part) ; ils
+ * sont relus encore après la réponse (sinon trace seule). La trace d'échec nomme les classes jointes à l'envoi (noms de
+ * classe seulement, jamais une valeur). Sans réglage : aucune classe, le minimum seul.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AskInput, AskPreview, AskResult, AskRun, AskSendInput } from '../../../core/contracts/api/providers';
@@ -36,6 +39,7 @@ import { MEETING_SUMMARY_SYSTEM } from './contexts/meeting';
 import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service';
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
+import { classNouns, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { DATA_CLASS_ASSISTANT, DataClassStore, SETTING_CHANGED_DURING_SEND, type AccordTarget } from './data-classes';
 
 /** Message du bouchon de la tranche T0 : plus levé depuis T2 (les deux assistants répondent) ; conservé pour les essais qui le citent. */
@@ -74,6 +78,10 @@ interface AskRunRow {
   sent_chars: number;
   warnings: string;
 }
+
+/** Fin du résumé d'historique d'un envoi de l'assistant Projet : classes du réglage jointes (noms seulement, aucune valeur). */
+const classesSentLabel = (classes: readonly DataClassKey[]): string =>
+  classes.length ? `données du réglage jointes à l’envoi : ${classNouns(classes)}` : 'aucune donnée du réglage jointe à l’envoi';
 
 /** Connexion vue par l'accord par classe : destination et date de son accord général. */
 const accordTarget = (conn: LedgerConnection): AccordTarget => ({ configId: conn.configId, destination: conn.destination, consentAt: conn.consent?.at ?? null });
@@ -199,12 +207,25 @@ export class AskService {
       sent_chars: body.length,
       sent_sha256: sha256(body),
       usage: null,
-      labels: { assistant: preview.assistant.label, config: conn.label, nothingKept: NOT_KEPT },
+      // Résumé d'historique d'un échec : les classes du réglage jointes à cet envoi y sont nommées (assistant Projet).
+      labels: { assistant: preview.assistant.label, config: conn.label, nothingKept: p.assistant === DATA_CLASS_ASSISTANT ? `${NOT_KEPT} ; ${classesSentLabel(context.classes ?? [])}` : NOT_KEPT },
     };
     const fail = (raw: AssistantError, usage: string | null = null): AskResult => {
       const { shown } = this.ledger.recordFailedRun({ ...base, usage }, raw);
       return { run: this.#runById(runId), answer: null, error: shown, warnings: [] };
     };
+
+    // Relecture juste avant l'envoi (T15, relance 1) : le réglage a été lu au début de la préparation, puis le contexte a
+    // attendu des lectures. Connexion, accord général, réglage et accord par classe sont relus ici, sans aucune attente
+    // jusqu'à l'appel du registre : un réglage qui n'est plus celui du contexte (classe décochée, ou cochée en plus), ou
+    // un accord qui ne le couvre plus, et rien ne part.
+    if (p.assistant === DATA_CLASS_ASSISTANT) {
+      const fresh = this.ledger.connection(conn.configId);
+      checkConsent(fresh.consent, { assistant: p.assistant, task: p.task });
+      const sentClasses = context.classes ?? [];
+      if (!this.ledger.unchanged(conn) || !sameClasses(this.dataClasses.setting().classes, sentClasses)) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
+      this.dataClasses.check(accordTarget(fresh), sentClasses);
+    }
 
     let reply: Awaited<ReturnType<RunLedger['send']>>;
     try {

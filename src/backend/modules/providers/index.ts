@@ -74,7 +74,9 @@ export const providersModule: BackendModule = {
       try {
         await check('providers.list', undefined);
         configs = svc().list({});
-      } catch {
+      } catch (e) {
+        // Seul le refus de droit vaut « aucune connexion à montrer » ; toute autre erreur remonte (jamais avalée).
+        if (!(e instanceof PosError && e.code === 'FORBIDDEN')) throw e;
         configs = [];
       }
       return dataClasses().state(configs, team);
