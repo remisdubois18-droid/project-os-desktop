@@ -12,7 +12,7 @@ import type { MethodDefinition } from '../contracts/method';
 import type { FinanceConfigState, WorkloadPeriodKind } from '../contracts/api/finance';
 import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
 import { foldText, plural } from '../domain/text';
-import { chooseCapacity, closeReasonText, groupedText, mergeProposals, personResolver, type PeopleDirectory } from '../people';
+import { chooseCapacity, closeReasonText, groupedText, isDistinctPair, mergeProposals, personResolver, type PeopleDirectory } from '../people';
 import { computeWorkloadDetailed, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam } from '../finance';
 
 export interface WorkloadProjectInput {
@@ -58,8 +58,12 @@ export function nameKey(name: string): string {
     .trim();
 }
 
-/** Signalements sur les noms de ressources d'un tableau : homonymie possible, écritures voisines. */
-export function nameWarnings(group: SharedWorkloadGroup): SharedNameWarning[] {
+/**
+ * Signalements sur les noms de ressources d'un tableau : homonymie possible, écritures voisines.
+ * RES-PERS2 (`people`, facultatif) : une paire dite « deux personnes différentes » dans la liste des personnes (refus mémorisé) n'est plus
+ * signalée comme « écritures voisines » — ni par la forme sans accents ni casse, ni par les propositions ; l'homonymie reste signalée.
+ */
+export function nameWarnings(group: SharedWorkloadGroup, people?: PeopleDirectory | null): SharedNameWarning[] {
   const out: SharedNameWarning[] = [];
   const named = group.resources.filter((r): r is SharedResource & { resource: string } => r.resource !== null);
   for (const r of named) {
@@ -75,6 +79,8 @@ export function nameWarnings(group: SharedWorkloadGroup): SharedNameWarning[] {
   for (const r of named) byKey.set(nameKey(r.resource), [...(byKey.get(nameKey(r.resource)) ?? []), r.resource]);
   for (const names of byKey.values()) {
     if (names.length < 2) continue;
+    // RES-PERS2 : tu seulement si **chaque** paire de ces écritures est refusée (sinon une paire reste à regarder, le texte est inchangé).
+    if (names.every((a, i) => names.every((b, j) => j <= i || isDistinctPair(people, a, b)))) continue;
     out.push({
       unit: group.unit,
       kind: 'variants',
@@ -84,7 +90,7 @@ export function nameWarnings(group: SharedWorkloadGroup): SharedNameWarning[] {
   }
   // RES-PERS : les autres écritures voisines (ponctuation, initiale à la place d'un prénom — `mergeProposals`, liste des personnes), par paires ; celles que le
   // signalement ci-dessus couvre déjà (même forme sans accents ni casse) ne sont pas redites. Proposer n'est jamais fusionner.
-  for (const proposal of mergeProposals(named.map((r) => r.resource), null)) {
+  for (const proposal of mergeProposals(named.map((r) => r.resource), people?.distinct ? { people: [], distinct: people.distinct } : null)) {
     if (nameKey(proposal.names[0]) === nameKey(proposal.names[1])) continue;
     out.push({
       unit: group.unit,
@@ -250,7 +256,7 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
     groups: out,
     projects: status,
     alerts,
-    nameWarnings: out.flatMap(nameWarnings),
+    nameWarnings: out.flatMap((g) => nameWarnings(g, people)),
     explanations: [
       `Charge d’une ressource par ${periodWord} = somme, sur ${plural(configured, 'projet dont la méthode configure', 'projets dont la méthode configure')} la charge, de la charge calculée par la règle de l’onglet « Charge » de chaque projet (${days === null ? 'répartition au prorata des jours du calendrier (jours de travail non lus)' : 'répartition au prorata des jours de travail de la ressource'} entre début et fin ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
       // Phrase de la capacité : seulement si une capacité s'applique au tableau rendu (même unité, même période ; D-174), comme le recalcul du filtre d'accès.

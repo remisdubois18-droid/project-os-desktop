@@ -10,7 +10,23 @@ export const PEOPLE_STATION_NOTE =
   'Cette liste est gardée sur ce poste : elle n’est pas encore copiée sur les autres postes de l’équipe.';
 export const PEOPLE_MERGE_RULE =
   'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Les éléments des projets gardent le nom saisi ; la charge du projet et la charge partagée les comptent avec la personne. Une fusion ne déplace qu’une écriture à la fois, celle que la fenêtre de confirmation cite, et se défait ici : l’écriture redevient un nom à part.';
-export const PEOPLE_NO_RIGHT = 'Vous pouvez consulter la liste des personnes ; seul l’Administrateur l’écrit et confirme une fusion.';
+/** RES-PERS2 (D-255) : la liste est tenue par l'Administrateur et par les responsables de projet ; l'écran lit le droit, il ne code aucun rôle. */
+export const PEOPLE_NO_RIGHT = 'Vous pouvez consulter la liste des personnes ; l’Administrateur et les responsables de projet l’écrivent et confirment une fusion.';
+/** Dit à qui tient la liste sans pouvoir en retirer une personne (retirer reste à l'Administrateur). */
+export const PEOPLE_REMOVE_NOTE = 'Retirer une personne de la liste reste réservé à l’Administrateur.';
+
+/* ---------------------------------------------------------------- RES-PERS2 : refus mémorisé (« ce sont deux personnes différentes ») */
+export const DISTINCT_BUTTON = 'Ce sont deux personnes différentes';
+export const DISTINCT_SECTION_TITLE = 'Personnes distinctes';
+export const DISTINCT_AGAIN = 'Proposer à nouveau';
+/** Dit dans la fenêtre de fusion, sous le texte de la fusion : ce que le refus fait, et sa limite. */
+export const distinctHint = (names: readonly [string, string]): string =>
+  `« ${DISTINCT_BUTTON} » : rien n’est fusionné, et la fusion ne sera plus proposée pour « ${names[0]} » et « ${names[1]} ». Vous pourrez la proposer à nouveau dans la liste des personnes.`;
+/** Dit dans la liste, en tête de la section : la règle et sa limite (deux noms écrits ainsi). */
+export const DISTINCT_RULE =
+  'Pour ces noms, il a été indiqué qu’il s’agit de deux personnes différentes : la fusion n’est plus proposée, ni au-dessus de la charge du projet, ni au-dessus de la charge partagée, ni ici. Rien n’est fusionné ni séparé par ce choix, et une fusion volontaire reste possible ci-dessus. Le choix vaut pour ces deux noms écrits ainsi : si l’un est renommé, ou fusionné sous un autre nom, une proposition nouvelle peut apparaître.';
+export const distinctToast = (names: readonly [string, string]): string => `La fusion de « ${names[0]} » et « ${names[1]} » ne sera plus proposée`;
+export const againToast = (names: readonly [string, string]): string => `La fusion de « ${names[0]} » et « ${names[1]} » peut de nouveau être proposée`;
 /** Compte sans le droit de lire la liste : l'écran s'abstient d'appeler (aucun refus inscrit au Journal) et le dit. */
 export const PEOPLE_LIST_NO_RIGHT = 'Vous n’avez pas le droit de consulter la liste des personnes.';
 /** Dit sous le champ de renommage : renommer ne pose aucun alias. */
