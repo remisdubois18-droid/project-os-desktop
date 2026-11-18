@@ -65,7 +65,8 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await proposals.getByRole('button', { name: 'Fusionner « J. Martin » et « Jean Martin »…' }).click();
   await expect(dialog.getByRole('heading', { name: 'Fusionner ces deux écritures ?' })).toBeVisible();
   await expect(dialog.getByRole('radio', { name: 'Jean Martin', exact: true })).toBeChecked();
-  await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('« J. Martin » deviendra une autre écriture de « Jean Martin ». Les éléments des projets ne sont pas modifiés');
+  await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('Seule l’écriture « J. Martin » est déplacée : elle deviendra une autre écriture de « Jean Martin ». « Jean Martin » sera inscrite dans la liste des personnes. Les éléments des projets ne sont pas modifiés');
+  await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('« J. Martin » redeviendra un nom à part.');
   await shot(page, 'res-pers-02-confirmation');
   await dialog.getByRole('button', { name: 'Ne rien fusionner' }).click();
   await expect(dialog).toBeHidden();
@@ -109,6 +110,17 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await expect(row.locator('li[data-alias="J. Martin"]')).toContainText('confirmée par Léa Test');
   await page.getByLabel('Personne sans compte à inscrire').fill('Ana Prestataire');
   await page.getByRole('button', { name: 'Inscrire dans la liste' }).click();
+  await expect(people.locator('[data-people="liste"] tr[data-person="Ana Prestataire"]')).toBeVisible();
+  // Renommer ne pose aucun alias (relance 1, B2) : la note le dit, l'ancien nom n'est pas une autre écriture ; il se reprend librement.
+  await people.getByRole('button', { name: 'Renommer Ana Prestataire' }).click();
+  await expect(people.locator('[data-people="note-renommer"]')).toContainText('Renommer ne fusionne rien');
+  await people.getByLabel('Nouveau nom de Ana Prestataire').fill('Ana Presta');
+  await people.getByRole('button', { name: 'Enregistrer le nom' }).click();
+  await expect(people.locator('[data-people="liste"] tr[data-person="Ana Presta"] [data-people="ecritures"]')).toHaveText('—');
+  expect((await api<People>(page, 'people.list')).people.find((p) => p.name === 'Ana Presta')).toMatchObject({ aliases: [] });
+  await people.getByRole('button', { name: 'Renommer Ana Presta' }).click();
+  await people.getByLabel('Nouveau nom de Ana Presta').fill('Ana Prestataire');
+  await people.getByRole('button', { name: 'Enregistrer le nom' }).click();
   await expect(people.locator('[data-people="liste"] tr[data-person="Ana Prestataire"]')).toBeVisible();
   // Un doublon est refusé, en français.
   await page.getByLabel('Personne sans compte à inscrire').fill('J. Martin');

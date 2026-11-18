@@ -22,9 +22,9 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
   };
   return {
     'people.list': () => svc().list(),
-    'people.add': (p) => svc().add(p.name),
-    'people.rename': (p) => svc().rename(p.id, p.name),
-    'people.setAccount': async (p) => svc().setAccount(p.id, p.accountId, p.accountId === null ? null : await accounts()),
+    'people.add': async (p) => svc().add(p.name, await accounts()),
+    'people.rename': async (p) => svc().rename(p.id, p.name, await accounts()),
+    'people.setAccount': async (p) => svc().setAccount(p.id, p.accountId, await accounts(), { confirmed: p.confirmed === true, restoreName: p.restoreName ?? null }),
     'people.remove': (p) => svc().remove(p.id),
     'people.merge': async (p) => svc().merge(p.keep, p.absorb, await accounts()),
     'people.unmerge': (p) => svc().unmerge(p.id, p.alias),

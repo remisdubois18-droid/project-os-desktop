@@ -5,13 +5,14 @@
  * le Studio ne reçoit rien, comme avant (D-PIL-13). Une seule lecture pour tout l'écran, jamais une par champ.
  */
 import { useMemo, type ReactNode } from 'react';
-import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { PeopleContext, usePeople, usePeopleChanged, withPeopleList } from '../../components/people-context';
+import { callIfAllowed } from '../../components/permissions';
 
 export function PeopleListProvider({ children }: { children: ReactNode }) {
   const base = usePeople();
-  const list = useQuery(() => call('people.list'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
+  // I1 (relance 1) : lue seulement avec le droit — un compte sans droit n'inscrit aucun refus à chaque ouverture d'écran (`null` : liste d'avant).
+  const list = useQuery(() => callIfAllowed('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
   const people = useMemo(() => withPeopleList(base, list.error ? null : list.data), [base, list.data, list.error]);
   return <PeopleContext.Provider value={people}>{children}</PeopleContext.Provider>;
