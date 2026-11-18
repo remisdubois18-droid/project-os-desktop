@@ -19,6 +19,7 @@ import type { ProjectContext } from '../types';
 import { NotConfigured } from './BudgetTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { MergeProposals, usePeopleChanged } from '../../components/people-context';
 
 function useSaveCapacity(projectId: string) {
   const toast = useToast();
@@ -303,6 +304,8 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal'));
   const q = useQuery(() => call('finance.workload', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const w = q.data;
+  // RES-PERS : la charge regroupe par personne ; elle se relit quand la liste des personnes change (fusion confirmée ou défaite).
+  usePeopleChanged(q.reload);
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer la charge." />;
   if (!w) return <Spinner />;
   if (!w.configured) return <NotConfigured what="Charge" text={w.explanations[0] ?? ''} issues={w.issues} testId="charge-non-configure" />;
@@ -325,6 +328,8 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
       {projectWritable(ctx.project) && can && !allowed && <NoRightNote>Vous pouvez consulter la charge ; vous n’avez pas le droit de saisir les capacités du projet.</NoRightNote>}
+      {/* RES-PERS : écritures voisines parmi les ressources — fusion proposée, jamais faite sans confirmation. */}
+      <MergeProposals names={w.resources.flatMap((r) => (r.resource === null ? [] : [r.resource]))} />
       <Grid w={w} ctx={ctx} writable={writable} canEdit={allowed} />
       {w.unscheduled.length > 0 && (
         <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee">

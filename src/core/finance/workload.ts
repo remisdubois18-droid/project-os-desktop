@@ -37,8 +37,9 @@ import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dat
 import { findType, stateCategory } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { DEPARTURE_DAYS } from '../domain/workday-words';
-import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
+import { calendarFor, sameName, type WorkcalCalendars } from '../domain/workcal-resolve';
 import { createWorkCalendar, MAX_DATE, MIN_DATE, workWeightBetween, type WorkCalendar } from '../domain/workdays';
+import { chooseCapacity, groupedText, personResolver, type PeopleDirectory, type PersonResolver } from '../people';
 import { formatAmount, roundAmount } from './format';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -211,7 +212,11 @@ function capacityOf(cal: WorkCalendar | null, entered: number, kind: WorkloadPer
 }
 
 /** Résolveur des jours de travail par nom de ressource, mémorisé pour un calcul. Jamais d'erreur : des jours illisibles valent les jours du calendrier. */
-export function workloadDaysResolver(param: WorkloadDaysParam): (name: string | null) => ResourceDays {
+/**
+ * RES-PERS : `people` (résolution par la liste des personnes) fait suivre les jours de travail d'une fusion — les jours d'une personne sont ceux notés
+ * sous son nom, sinon ceux notés sous un de ses alias (dans l'ordre de la liste) ; rien n'est réécrit dans les jours de travail.
+ */
+export function workloadDaysResolver(param: WorkloadDaysParam, people?: PersonResolver): (name: string | null) => ResourceDays {
   const memo = new Map<string, ResourceDays>();
   const calendarDays = (): ResourceDays => ({ days: { origin: 'calendar', person: null }, calendar: null, capacity: (entered) => entered });
   return (name) => {
@@ -221,7 +226,10 @@ export function workloadDaysResolver(param: WorkloadDaysParam): (name: string | 
       if (param === null) r = calendarDays();
       else {
         try {
-          const resolved = calendarFor(name, param?.calendars ?? NO_CALENDARS, param?.asOf !== undefined ? { asOf: param.asOf } : {});
+          const calendars = param?.calendars ?? NO_CALENDARS;
+          const noted = (n: string) => calendars.people.some((p) => sameName(p.name, n)) || (calendars.project?.people.some((p) => sameName(p.name, n)) ?? false);
+          const dayName = name !== null && people ? people.namesOf(name).find(noted) ?? name : name;
+          const resolved = calendarFor(dayName, calendars, param?.asOf !== undefined ? { asOf: param.asOf } : {});
           r = {
             days: { origin: resolved.origin, person: resolved.person },
             calendar: resolved.calendar,
@@ -352,23 +360,63 @@ export function computeWorkload(
   items: Item[],
   capacities: Record<string, number> = {},
   days?: WorkloadDaysParam,
+  people?: PeopleDirectory | null,
 ): WorkloadSummary {
-  return computeWorkloadDetailed(def, state, items, capacities, days).summary;
+  return computeWorkloadDetailed(def, state, items, capacities, days, people).summary;
 }
 
-/** Comme `computeWorkload`, avec le nombre d'éléments répartis en jours du calendrier (la charge partagée l'additionne pour sa phrase). */
+/**
+ * Capacités par personne (RES-PERS) : les capacités saisies sous le nom d'une personne ou sous un de ses alias, ramenées à une seule par personne
+ * (`chooseCapacity` : jamais additionnées). Sans liste des personnes : les capacités telles quelles.
+ */
+export function capacitiesByPerson(capacities: Record<string, number>, resolver: PersonResolver): { applied: Record<string, number>; notes: string[] } {
+  if (!resolver.hasAliases) return { applied: capacities, notes: [] };
+  const groups = new Map<string, { resource: string; capacity: number }[]>();
+  for (const [resource, capacity] of Object.entries(capacities)) {
+    const name = resolver.canonical(resource);
+    groups.set(name, [...(groups.get(name) ?? []), { resource, capacity }]);
+  }
+  const applied: Record<string, number> = {};
+  const notes: string[] = [];
+  for (const [name, entries] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
+    const choice = chooseCapacity(name, entries);
+    if (choice.capacity !== null) applied[name] = choice.capacity;
+    notes.push(...choice.notes);
+  }
+  return { applied, notes };
+}
+
+/**
+ * Comme `computeWorkload`, avec le nombre d'éléments répartis en jours du calendrier (la charge partagée l'additionne pour sa phrase).
+ *
+ * RES-PERS (`people`, facultatif) : avec la liste des personnes, la ressource d'un élément est **la personne** dont le nom saisi est le nom ou un alias
+ * (`personResolver`, écriture exacte) ; charge, capacité et jours de travail se regroupent sous son nom. `grouped` : alias réellement comptés avec leur personne.
+ * Sans liste (absente, `null`, sans alias) : inchangé.
+ */
 export function computeWorkloadDetailed(
   def: MethodDefinition,
   state: FinanceConfigState,
   items: Item[],
   capacities: Record<string, number> = {},
   days?: WorkloadDaysParam,
-): { summary: WorkloadSummary; calendarFallback: number; unusableDates: number } {
+  people?: PeopleDirectory | null,
+): { summary: WorkloadSummary; calendarFallback: number; unusableDates: number; grouped: Map<string, string> } {
   const config = state.config?.workload;
-  if (!config) return { summary: emptySummary(state), calendarFallback: 0, unusableDates: 0 };
+  if (!config) return { summary: emptySummary(state), calendarFallback: 0, unusableDates: 0, grouped: new Map() };
   const kind = config.period;
   const unit = config.unit;
-  const daysOf = workloadDaysResolver(days);
+  const resolver = personResolver(people);
+  /** Alias rencontré → nom de sa personne (pour la phrase). */
+  const grouped = new Map<string, string>();
+  const personOf = (written: string): string => {
+    const name = resolver.canonical(written);
+    if (name !== written) grouped.set(written, name);
+    return name;
+  };
+  const byPerson = capacitiesByPerson(capacities, resolver);
+  for (const written of Object.keys(capacities)) personOf(written.trim());
+  capacities = byPerson.applied;
+  const daysOf = workloadDaysResolver(days, resolver);
   const resolved: Resolved[] = config.types
     .map((cfg) => ({ cfg, type: findType(def, cfg.typeKey) }))
     .filter((x): x is { cfg: WorkloadTypeConfig; type: ObjectTypeDef } => !!x.type)
@@ -398,7 +446,7 @@ export function computeWorkloadDetailed(
     const load = it.fields[r.cfg.loadField];
     if (typeof load !== 'number' || !Number.isFinite(load) || load <= 0) continue;
     const res = r.resourceKey ? it.fields[r.resourceKey] : null;
-    const resource = typeof res === 'string' && res.trim() ? res.trim() : null;
+    const resource = typeof res === 'string' && res.trim() ? personOf(res.trim()) : null;
     const rawStart = r.startKey && isIsoDate(it.fields[r.startKey]) ? (it.fields[r.startKey] as string) : null;
     const rawEnd = r.endKey && isIsoDate(it.fields[r.endKey]) ? (it.fields[r.endKey] as string) : null;
     const start = usableDate(rawStart);
@@ -489,6 +537,8 @@ export function computeWorkloadDetailed(
       ...(days === null ? [] : [WORKLOAD_DAYS_TEXT, ...(reduced || Object.keys(capacities).length > 0 ? [WORKLOAD_CAPACITY_TEXT] : [])]),
       ...(fallbackText ? [fallbackText] : []),
       ...(unusableText ? [unusableText] : []),
+      ...[...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([alias, name]) => groupedText(alias, name)),
+      ...byPerson.notes,
       `${typeTexts.join(' ; ')}.`,
       config.includeDone
         ? 'Éléments annulés exclus ; éléments terminés comptés (réglage de la méthode).'
@@ -498,5 +548,5 @@ export function computeWorkloadDetailed(
         : `Surcharge = charge de la période supérieure à la capacité du projet de cette période : la capacité saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}), réduite de ses jours non travaillés. La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
     ],
   };
-  return { summary, calendarFallback, unusableDates };
+  return { summary, calendarFallback, unusableDates, grouped };
 }

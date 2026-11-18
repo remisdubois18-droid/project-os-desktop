@@ -14,6 +14,7 @@ import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { useToast } from '../components/toast';
 import { PeopleContext, peopleFrom } from '../components/people-context';
+import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
 import { PanelBoundary } from '../features/projects/module-panel-list';
 import { ProjectPage } from '../features/projects/ProjectPage';
@@ -374,10 +375,13 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}
           <PeopleContext.Provider value={people}>
+            {/* RES-PERS : la liste des personnes de l'espace complète les comptes proposés (personnes sans compte, autres écritures). */}
+            <PeopleListProvider>
             {route.kind === 'my-work' && <MyWorkPage />}
             {route.kind === 'meetings' && <AllMeetingsPage />}
             {route.kind === 'projects' && <ProjectsPage />}
             {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} />}
+            </PeopleListProvider>
           </PeopleContext.Provider>
           {route.kind === 'all-sections' && (
             <AllSectionsPage

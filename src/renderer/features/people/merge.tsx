@@ -1,0 +1,73 @@
+/**
+ * Bloc des personnes (RES-PERS), inscrit dans l'emplacement commun (`MergeProposals`, `components/people-context.tsx`) que la charge du
+ * projet et la charge partagée posent au-dessus de leur tableau : accès à la « Liste des personnes » et propositions de fusion. La
+ * fusion elle-même passe par la fenêtre de confirmation (`merge-dialog.tsx`), seule à appeler le serveur pour fusionner.
+ */
+import { useCallback, useId, useMemo, useState } from 'react';
+import { mergeProposals, type MergeProposal } from '../../../core/people';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { usePeopleChanged, type MergeProposalsProps } from '../../components/people-context';
+import { NoRightNote } from '../../components/pilot-rights';
+import { Button } from '../../components/ui';
+import { MergeDialog, useCanMerge } from './merge-dialog';
+import { PEOPLE_NO_RIGHT, PEOPLE_SECTION_LABEL, proposalText } from './people-messages';
+import { PeopleListDialog } from './PeopleList';
+
+/**
+ * Bloc des personnes posé au-dessus de la charge : le bouton « Liste des personnes… » (toujours), et les propositions de fusion parmi les
+ * noms affichés (ressources de la charge) — une ligne par paire d'écritures voisines, avec « Fusionner… » qui ouvre la confirmation.
+ * `onMerged` : relire l'écran après une fusion.
+ */
+export function MergeProposalsBlock({ names, onMerged }: MergeProposalsProps) {
+  const titleId = useId();
+  const list = useQuery(() => call('people.list'), [], () => false);
+  usePeopleChanged(list.reload);
+  const canMerge = useCanMerge();
+  const [open, setOpen] = useState<MergeProposal | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const key = names.join('\u0000');
+  const proposals = useMemo(
+    () => mergeProposals(names, list.data ? { people: list.data.people.map((p) => ({ id: p.id, name: p.name, accountId: p.accountId, aliases: p.aliases.map((a) => a.name) })) } : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, list.data],
+  );
+  const known = useMemo(() => (list.data?.people ?? []).map((p) => p.name), [list.data]);
+  const done = useCallback(() => {
+    setOpen(null);
+    onMerged?.();
+  }, [onMerged]);
+  const bar = (
+    <div className="people-bar small" data-people="barre">
+      <span className="muted">Ressources regroupées par personne.</span>
+      <button type="button" className="link-button" onClick={() => setListOpen(true)}>
+        {PEOPLE_SECTION_LABEL}…
+      </button>
+      {listOpen && <PeopleListDialog onClose={() => setListOpen(false)} />}
+    </div>
+  );
+  if (proposals.length === 0) return bar;
+  return (
+    <>
+    {bar}
+    <section className="people-proposals" aria-labelledby={titleId} data-people="propositions">
+      <h3 id={titleId}>Même personne ? Fusion à confirmer</h3>
+      <p className="small muted">Rien n’est rapproché d’office : chaque fusion se confirme, et se défait dans la liste des personnes.</p>
+      <ul>
+        {proposals.map((p) => (
+          <li key={p.names.join('\u0000')} data-people-proposal={p.names.join(' | ')}>
+            <span>{proposalText(p)}</span>{' '}
+            {canMerge && (
+              <Button size="sm" onClick={() => setOpen(p)} aria-label={`Fusionner « ${p.names[0]} » et « ${p.names[1]} »…`}>
+                Fusionner…
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
+      {open && <MergeDialog names={open.names} known={known} onDone={done} onClose={() => setOpen(null)} />}
+    </section>
+    </>
+  );
+}

@@ -12,6 +12,7 @@ import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { workloadCapacityLabel, workloadDaysLabel } from '../../../core/finance/workload';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { MergeProposals, usePeopleChanged } from '../../components/people-context';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -311,6 +312,8 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   const [period, setPeriod] = useState<WorkloadPeriodKind>('week');
   const q = useQuery<SharedWorkload>(() => call('portfolio.workload', { period, includeClosed }), [period, includeClosed]);
   const w = q.data;
+  // RES-PERS : la charge partagée regroupe par personne ; elle se relit quand la liste des personnes change (fusion confirmée ou défaite).
+  usePeopleChanged(q.reload);
   const projectCapacities = useProjectCapacities(w?.projects);
   // Capacité partagée (portée espace) : saisie seulement avec le droit sur l'espace entier ; un droit limité à un projet (`partial`)
   // est refusé à l'appel (PIL-B, D-UC08-3). Aucune saisie tant que le droit n'est pas lu.
@@ -362,6 +365,8 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
               </ul>
             </section>
           )}
+          {/* RES-PERS : écritures voisines parmi les ressources — fusion proposée, jamais faite sans confirmation. */}
+          <MergeProposals names={[...new Set(w.groups.flatMap((g) => g.resources.flatMap((r) => (r.resource === null ? [] : [r.resource]))))]} />
           {right !== undefined && !canEdit && w.groups.length > 0 && (
             <NoRightNote>Vous pouvez consulter la charge partagée ; vous n’avez pas le droit de saisir les capacités partagées.</NoRightNote>
           )}

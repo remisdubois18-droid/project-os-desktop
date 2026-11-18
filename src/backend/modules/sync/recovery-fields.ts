@@ -468,6 +468,13 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'communications.copyStandard': none(),
   'communications.update': update('title', 'subject', 'body'),
   'communications.archive': none(),
+  /* ------------------------------------------------------------ RES-PERS — Liste des personnes (tables propres au poste `people`, `people_aliases`) */
+  'people.add': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
+  'people.rename': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
+  'people.setAccount': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
+  'people.remove': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
+  'people.merge': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
+  'people.unmerge': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
 };
 
 /** Changement d'une opération (`sync_ops.changes`). */
