@@ -22,8 +22,11 @@ import type { ModuleContext } from '../types';
 
 const PDF_EXTENSION = '.pdf';
 
-/** Nom de fichier utilisable : ni « : » (flux), ni nom réservé de Windows, ni nom de programme (même règle que le fichier du projet). */
-function checkFileName(path: string): void {
+/**
+ * Nom de fichier utilisable : ni « : » (flux), ni nom réservé de Windows, ni nom de programme (même règle que le fichier du projet).
+ * Aide unique des exports PDF (tableau, frise : `timeline-pdf.ts`), CH-12.
+ */
+export function checkFileName(path: string): void {
   const name = basename(path);
   const stem = extname(name).toLowerCase() === PDF_EXTENSION ? name.slice(0, -PDF_EXTENSION.length) : name;
   if (/:/.test(name) || isWindowsReservedName(name) || isWindowsReservedName(stem) || isProgramFile(stem) || isProgramFile(name))
