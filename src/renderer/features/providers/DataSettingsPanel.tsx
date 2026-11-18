@@ -2,16 +2,18 @@
  * Panneau « Données envoyées à l’IA » de la section « Fournisseurs » (UC-41, tranche T15 ; décision D3 du
  * propriétaire). L'administrateur coche les données qui peuvent partir vers un service d'IA **en plus du minimum** :
  * textes longs, personnes, montants — aucune cochée d'avance. Une donnée cochée ne part vers une connexion qu'après un
- * accord donné ici pour cette connexion (case décochée d'avance, destination nommée). Le panneau dit aussi ce qui ne
- * part jamais, que seul l'assistant « Projet » est concerné, et — en espace d'équipe — que le réglage n'est pas encore
- * partagé entre les postes (un poste où il n'a pas été fait n'envoie aucune de ces données).
+ * accord donné ici pour cette connexion (case décochée d'avance, destination nommée). Le panneau dit aussi ce que
+ * l'assistant « Projet » n'envoie jamais, que lui seul est concerné — « Réunion — résumé », « Réunion — actions » et la
+ * transcription par un service extérieur envoient une transcription entière ou un enregistrement, sous leur propre
+ * accord —, et, en espace d'équipe, que le réglage n'est pas encore partagé entre les postes (un poste où il n'a pas été
+ * fait n'envoie aucune de ces données).
  *
  * Lectures faites seulement avec le droit (`callIfAllowed`) ; un compte sans le droit de régler voit l'état, cases
  * inactives. Rien n'est enregistré sans le bouton.
  */
 import { useId, useState } from 'react';
 import type { DataClassAccordState, DataClassesState } from '../../../core/contracts/api/assistantSettings';
-import { classNouns, type DataClassKey } from '../../../core/providers/data-classes';
+import { classNouns, DATA_SETTINGS_NEVER, DATA_SETTINGS_SCOPE, type DataClassKey } from '../../../core/providers/data-classes';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed, isAllowed } from '../../components/permissions';
@@ -21,9 +23,8 @@ export const DATA_SETTINGS_INTRO =
   'Par défaut, l’assistant « Projet » n’envoie que le minimum : le nom du projet et son étape ; pour chaque élément des types choisis, sa référence, son type, son titre, son état, son étape et ses dates. Cochez ici ce qui peut partir en plus. Ce choix vaut pour tous les comptes.';
 export const DATA_SETTINGS_STATION_ONLY =
   'En espace d’équipe, ce réglage n’est pas encore partagé entre les postes : il vaut pour ce poste seulement. Sur un poste où il n’a pas été fait, aucune de ces trois données n’est envoyée.';
-export const DATA_SETTINGS_NEVER =
-  'Ne partent jamais, quel que soit le réglage : transcriptions, enregistrements, fichiers et contenu des documents, historique, éléments supprimés, autres projets, secrets, cotation des risques, et tout nombre qui n’est pas un montant de ligne budgétaire.';
-export const DATA_SETTINGS_SCOPE = 'Ce réglage concerne l’assistant « Projet ». Les autres assistants envoient ce que décrit leur accord, montré avant chaque envoi.';
+// Phrases de portée : dans le cœur (`data-classes.ts`), où un essai les relit avec le guide.
+export { DATA_SETTINGS_NEVER, DATA_SETTINGS_SCOPE };
 
 /** Résumé d'une phrase du réglage, repris par le panneau de l'assistant du projet. */
 export function dataClassesSummary(state: Pick<DataClassesState, 'classes'>): string {
