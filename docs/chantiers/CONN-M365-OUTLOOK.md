@@ -339,3 +339,105 @@ Microsoft, l'appel suivant renvoie l'ancien jeton (inhérent au protocole) et ab
   changement d'identifiant de compte ne sont pas essayés.
 
 **Décisions encore ouvertes** : les cinq questions au propriétaire ci-dessus ; les demandes M365-D1 à M365-D6.
+
+### Relance 1 (2026-11-18)
+
+Départ : branche `claude/conn-m365` extraite à `e7d863c`. Contrôle des chevauchements (`--statique --chantier CONN-M365`) au
+début et à la fin : « aucun chevauchement trouvé », les deux mêmes points « à examiner par la revue » qu'au lancement.
+
+**Fait de branche à connaître** [Résultat vérifié] : la branche distante portait un commit que l'arbre extrait n'avait pas
+(`a73be19`, « essais des corrections, résultats au journal »). Il corrigeait déjà le défaut de l'accord par une autre voie
+(réservation libérée une fois la trace « envoyé » écrite). Il a été **fusionné** (commit de fusion `25ebc2d`, sans réécriture
+d'historique) ; les deux corrections cohabitent ; le conflit de la fiche (point « Fermeture de l'espace » de M365-D6) est résolu
+en gardant son texte. Le constat de l'orchestrateur (2 échecs sur 24) correspond à `e7d863c`, pas à `a73be19`.
+
+**Constat de l'orchestrateur — 2 échecs sur 24** [Résultat vérifié]
+- Reproduit sur `e7d863c` : « Tests 2 failed | 22 passed (24) », aux lignes **530 et 596** de l'essai (invitation et courriel ;
+  la ligne 566 citée attend, elle, « Accord déjà consommé » et passait).
+- Cause : l'issue « envoyé » **était** inscrite ; elle n'était pas relue. Après un envoi abouti, la réservation en mémoire
+  passait à « consommé », état commun avec l'issue inconnue, et il était lu **avant** la trace : le second envoi recevait le
+  message de l'issue inconnue. **L'essai était juste, le produit faux.**
+- Corrigé dans le produit : trois états distincts `sending | sent | unknown` (`microsoft/service.ts:153`, `:834`, `:891`, `:901`),
+  message de l'accord servi en un seul endroit (`:819`) ; plus, venu de `a73be19`, la réservation libérée après l'écriture de
+  la trace. Essai non modifié sur ce point.
+
+**I1 — agenda : tout l'agenda d'un seul accord** [fait ; écran vérifié par le seul contrôle de types]
+- `sensitivity` demandée à Graph (`microsoft/service.ts:683`) et lue (`core/connectors/microsoft/events.ts:61`) ; tri avant toute
+  écriture (`events.ts:99`, `service.ts:708`) : tout événement non « normal » (privé, personnel, confidentiel, ou valeur
+  inconnue tenue pour privée) est **écarté par défaut** — ni écrit dans le `.ics`, ni rendu par l'API ; seul son nombre est dit
+  (`withheld`). Paramètre `includeSensitive` pour les lire sur demande (contrat, `connectors.ts:392`).
+- Choix ligne à ligne : l'analyse rendue ne retient **aucun** événement nouveau (`service.ts:729`, `choices` au contrat
+  `connectors.ts:857`) ; son empreinte ne vaut qu'avec ces choix, donc `connectors.apply` sans choix est refusé. La personne
+  passe une ligne à `create`, refait `connectors.analyse`, puis confirme. Aucun second mécanisme : ce sont les `choices` de
+  l'agenda entrant.
+- Date et heure : `entries` (contrat `connectors.ts:861`, `service.ts:734`), montrées à l'écran par `agendaWhen`
+  (`events.ts:157`). Écran : case « Retenir » par ligne, colonne « Date et heure », mention des écartés, accord qui dit le
+  nombre retenu (`MicrosoftPanel.tsx:164`, `:226`, `:243-262`).
+- Essai existant modifié (le comportement demandé change) : « relevé paginé… » attendait deux réunions retenues d'office ; il
+  attend maintenant zéro, puis le choix des deux lignes. Dit ici parce qu'un essai a été changé.
+
+**I2 — invitation puis relevé = doublon** [fait]
+- Réponse de `POST me/events` lue : `id` et `iCalUId` gardés dans la trace (`service.ts:880` ; colonnes `event_id`,
+  `event_ical_uid`, migration ajoutée `connectors.0008_m365_evenement_cree`, `migrations.ts:237` ; contrat `M365SendTrace`,
+  `connectors.ts:898`). Une réponse sans identifiant laisse la trace sans lien (essayé).
+- Au relevé, l'événement créé par une invitation envoyée **depuis une réunion encore présente du projet** est exclu et compté
+  (`service.ts:635`, `alreadyInProject`). Une invitation hors réunion reste proposable (essayé). Choix : **exclure**, pas lier.
+
+**I3 — vie du compte hors du poste** [fait ; deux fichiers hors liste touchés, annoncés en M365-D9]
+- Deux genres : `m365_account` (vie du compte, sans projet, `service.ts:259`) déclaré propre au poste
+  (`microsoft/handlers.ts:17`, `connectors/index.ts:41`) ; `m365_send` (résumé d'envoi, dans le projet, `service.ts:65`, `:264`).
+- Preuve : `tests/integration/conn-m365-station.test.ts` (nouveau) — point neuf et poste qui rejoint : 0 ligne dans
+  `connector_m365_accounts` et `connector_m365_sends`, 0 événement `m365_account`, ni l'identifiant d'application ni
+  l'annuaire nulle part dans l'historique reçu ; le résumé de l'envoi y est ; le poste d'origine garde ses 6 événements.
+  `connectors-station.test.ts` (non attribué) n'a pas été modifié.
+
+**Mineurs**
+- Renouvellement en cours : `ready()` attend sa fin puis relit la ligne (`service.ts:488`), employé par le relevé et par les
+  aperçus et envois (devenus asynchrones). Essayé, y compris le renouvellement qui échoue pendant l'attente.
+- `::1` : **non écrit, limite dite** (`oauth.ts:191`, guide). Ce conteneur n'a pas d'IPv6 (`listen(…, '::1')` →
+  `EAFNOSUPPORT`) : une seconde écoute n'aurait pas pu être essayée. Effet : « connexion refusée » dans un navigateur qui ne
+  joindrait `localhost` que par `::1` ; rien ne fuit.
+- Heures de l'invitation : une réunion n'a **pas d'heure** dans Project OS (champ de date seul). `invitationDefaults`
+  (`core/connectors/microsoft/invitation.ts:71`, `MicrosoftMeetingPanel.tsx:25`) reprend le jour, et l'heure seulement si la
+  valeur en porte une ; sinon les heures sont vides et à saisir — plus de « 09:00–10:00 » inventé.
+- Journal : « onze entrées » → dix (ci-dessus) ; « Fermeture de l'espace » de M365-D6 corrigé.
+- Demandes ajoutées : M365-D7 (libellés des genres), M365-D8 (export anonymisé), M365-D9 (suites à valider, texte du § 8).
+- Guide ch. 12 : section « Outlook et Microsoft 365 » mise à jour (confidentialité, choix ligne à ligne, doublon, heures, `::1`).
+
+**Non fait, comme demandé** : inscription des écrans (D2), catalogue « simulé » (D4), validation des essais d'autrui (D5).
+Questions 1 à 5 inchangées ; deux questions ajoutées (6 et 7).
+
+**Essais rouges d'abord** (sorties gardées pendant la session, hors dépôt) : `conn-m365-outlook` avant le code d'I1, d'I2 et de
+l'attente — « Tests 4 failed | 23 passed (27) » ; `conn-m365-station` avant I3 — « Tests 2 failed (2) ». **Écart dit** : les
+aides pures (`selectAgendaEvents`, `agendaWhen`, `invitationDefaults`) ont été écrites avec leurs essais unitaires, verts dès
+la première exécution.
+
+**Mutations, rejouées sur l'état fusionné — 9 tuées, 2 qui survivent, dites** : tuées : trace « envoyé » relue comme issue
+inconnue ; événements non « normaux » non écartés ; `sensitivity` non demandée ; événement d'invitation non exclu ; identifiants
+non gardés ; lignes retenues d'office ; pas d'attente du renouvellement ; genre du compte non déclaré propre au poste ; résumé
+d'envoi sous le genre du compte. **Survivent** : (a) l'état « envoyé » en mémoire relu comme issue inconnue — depuis la fusion,
+il ne sert que si la trace échoue après un envoi abouti, panne **non simulée** (il était tué avant la fusion) ; (b) la
+condition SQL `meeting_id IS NOT NULL` — équivalente, la boucle qui suit écarte déjà une trace sans réunion.
+
+**Commandes exécutées et décomptes recopiés des sorties** [Résultat vérifié, Linux, conteneur de la session]
+- `npm ci` : 375 paquets (l'arbre n'avait pas de `node_modules`).
+- `npm run typecheck` (état fusionné) : code 0, aucune erreur. `npm run lint:boundaries` : code 0, « Frontières
+  d’architecture : conformes. »
+- `npx vitest run tests/unit/conn-m365-core.test.ts tests/unit/conn-m365-oauth.test.ts tests/integration/conn-m365-outlook.test.ts tests/integration/conn-m365-station.test.ts`
+  (état fusionné) : « Test Files 4 passed (4) ; Tests 53 passed (53) » — 0 échoué, 0 ignoré.
+- `npx vitest run tests/integration/connectors-portees.test.ts tests/integration/connectors-station.test.ts tests/unit/migrations-frozen.test.ts tests/integration/recovery-fields-inventory.test.ts tests/integration/f3b-garde-inventaire.test.ts tests/integration/sync-historique-poste.test.ts`
+  (état fusionné) : « Test Files 6 passed (6) ; Tests 200 passed | 1 skipped (201) » — 0 échoué.
+- `npx vitest run` (suite complète, **avant** la fusion de `a73be19` ; 1 796 s) : « Test Files 6 failed | 1561 passed | 5
+  skipped (1572) ; Tests 19 failed | 17256 passed | 1 expected fail | 184 skipped (17460) ». Les 6 fichiers en échec :
+  `documents-one`, `formats-pieces` (unitaire et intégration), `formats-matrix`, `one-wasm-component`, `one-wasm-parity` —
+  lecteur OneNote (module wasm) et matrice des formats ; **cause non examinée ici**, aucun de ces fichiers ne touche ce
+  chantier (la session précédente les attribuait à des composants facultatifs absents du conteneur). **La suite complète n'a
+  pas été rejouée après la fusion** (deux lignes de `service.ts` et la fiche) : seuls les dix fichiers ci-dessus l'ont été.
+- Non exécutés : `node scripts/build.mjs`, e2e (`run-e2e.mjs`) — écrans non inscrits (M365-D2), aucun parcours à l'écran ;
+  `node docs/guide/verifier-guide.mjs` ; aucune exécution GitHub Actions ; `.github/` non touché.
+
+**Limites nouvelles** : écrans vérifiés par le contrôle de types seulement ; aucun compte réel (la présence de `sensitivity`
+et de `iCalUId` dans les réponses de Graph vient de la documentation, pas d'un échange observé) ; un événement sans
+`sensitivity` est tenu pour normal ; une invitation dont Graph ne rend pas l'identifiant n'est pas reconnue au relevé ; le
+rapprochement d'un événement et de sa ligne d'analyse se fait par position et titre (sans titre identique : pas de date
+montrée, jamais devinée) ; l'intégration sur le produit assemblé reste à faire par l'orchestrateur.
