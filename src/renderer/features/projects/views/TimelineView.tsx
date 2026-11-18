@@ -12,6 +12,8 @@ import { groupCards, type CardGroup, type CardGroupBy } from '../../../../core/d
 import { sortLabels } from '../../../../core/domain/labels';
 import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { barDays, nonWorkingSpans, planningSpan, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
+import { unitOf } from '../../../../core/documents/timeline-print';
+import { Button } from '../../../components/ui';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
@@ -25,6 +27,8 @@ import { columnsSource, useBoardColumnsView } from './board-columns-view';
 import { TimelineControls } from './TimelineControls';
 import { COLUMNS_UNREAD, DAYS_UNREAD, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_DENIED, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
 import './timeline-days.css';
+import { TimelinePrintDialog } from './TimelinePrintDialog';
+import { TIMELINE_PRINT_ENTRY, TIMELINE_PRINT_ENTRY_HINT, TIMELINE_PRINT_WAIT, type TimelinePrintSnapshot } from './timeline-print-messages';
 import { usePlanDays } from './use-plan-days';
 import { useViewFilter } from './use-shared-filter';
 import { TIMELINE_DEFAULT, useDisplay, type TimelineDisplay } from './view-display-memory';
@@ -63,6 +67,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   // Réglages gardés pour la session et pour ce projet (jamais écrits).
   const [display, setDisplay] = useDisplay<TimelineDisplay>('timeline', ctx.project.id, view.key, TIMELINE_DEFAULT);
   const [announcement, setAnnouncement] = useState('');
+  const [printing, setPrinting] = useState<TimelinePrintSnapshot | null>(null);
 
   // Période montrée : la règle d'avant T8 (numéros de jour, sans repasser par une date : sûr même pour une date lointaine).
   const first = planned.reduce((m, r) => (r.start < m ? r.start : m), today);
@@ -162,6 +167,22 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   };
   const rowById = new Map(drawn.map((r) => [r.item.id, r]));
 
+  // Cliché de la frise telle que l'écran la montre (échelle réellement dessinée, regroupement, filtre) : pris au clic, envoyé tel quel à `documents.exportTimelinePdf`.
+  const groupsReady = groupBy === 'none' || lanes !== null;
+  const takePrintSnapshot = (): TimelinePrintSnapshot => {
+    const groups = lanes ? lanes.groups.map((g) => ({ label: g.none ? null : g.label, ids: g.ids.filter((id) => rowById.has(id)) })).filter((g) => g.ids.length > 0) : [{ label: null, ids: drawn.map((r) => r.item.id) }];
+    const lo = drawn.reduce((m, r) => Math.min(m, unitOf(plan.level, dayNumber(r.start))), Infinity);
+    const hi = drawn.reduce((m, r) => Math.max(m, unitOf(plan.level, dayNumber(r.end))), -Infinity);
+    return {
+      level: plan.level,
+      groupBy: lanes ? lanes.by : 'none',
+      groups: drawn.length > 0 ? groups : [],
+      unplannedIds: unplanned.map((r) => r.item.id),
+      notDrawn: planned.length - drawn.length,
+      units: drawn.length > 0 ? hi - lo + 1 : 0,
+    };
+  };
+
   return (
     <div className="view timeline" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
@@ -182,6 +203,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           setAnnouncement(announceGroup(next));
         }}
       />
+      {printing && <TimelinePrintDialog project={ctx.project} view={view} snapshot={printing} onClose={() => setPrinting(null)} />}
       {groupBy === 'label' && (
         <p className="muted small" data-testid="timeline-many-labels">
           {MANY_LABELS_NOTE}
@@ -221,7 +243,12 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       <div className="timeline-scroll" role="region" aria-label="Planning" tabIndex={0} ref={scroller}>
         <div className="timeline-grid" style={{ width: width + 260 }}>
           <div className="timeline-header">
-            <div className="timeline-label-col" />
+            {/* Coin vide de l'en-tête (collant à gauche et en haut) : le bouton ne coûte aucune ligne à l'écran (la frise reste visible à 1280×813, essai t8). */}
+            <div className="timeline-label-col">
+              <Button onClick={() => setPrinting(takePrintSnapshot())} disabled={!groupsReady} title={groupsReady ? TIMELINE_PRINT_ENTRY_HINT : TIMELINE_PRINT_WAIT} data-testid="timeline-print-open">
+                {TIMELINE_PRINT_ENTRY}
+              </Button>
+            </div>
             <div className="timeline-scale" style={{ width }}>
               {months.map((m) => (
                 <div key={m.label + m.left} className="timeline-month" style={{ left: m.left, width: m.width }}>
