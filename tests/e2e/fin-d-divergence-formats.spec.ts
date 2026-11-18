@@ -1,6 +1,6 @@
 /**
  * FIN-D (UC-28) — divergence documentaire par format, dans l'application assemblée (parcours réel de `documents.spec.ts`,
- * rejoué pour les formats qui relisent les valeurs : `.odt`, `.xlsx`, `.ods`) et, pour les présentations (`.pptx`, `.odp`),
+ * rejoué pour les formats qui relisent les valeurs : `.odt`, `.xlsx`, `.ods`, `.pptx` depuis FMT-PPTX) et, pour `.odp`,
  * le message de limite montré à l'écran (aucune relecture, donc aucun écart inventé).
  *
  * Modèles : le corpus des formats (`tests/fixtures/formats/**`, mêmes emplacements pour tous les formats). La modification
@@ -131,6 +131,7 @@ const READING: Case[] = [
   { ext: 'odt', file: 'texte/note.odt' },
   { ext: 'xlsx', file: 'tableur/note.xlsx' },
   { ext: 'ods', file: 'tableur/note.ods' },
+  { ext: 'pptx', file: 'presentation/note.pptx' },
 ];
 
 for (const c of READING) {
@@ -174,10 +175,7 @@ for (const c of READING) {
   });
 }
 
-const SLIDES: Case[] = [
-  { ext: 'pptx', file: 'presentation/note.pptx' },
-  { ext: 'odp', file: 'presentation/note.odp' },
-];
+const SLIDES: Case[] = [{ ext: 'odp', file: 'presentation/note.odp' }];
 
 for (const c of SLIDES) {
   test(`UC-28 .${c.ext} : limite dite à l'écran (valeurs non relues), aucun écart inventé, report impossible`, async () => {
