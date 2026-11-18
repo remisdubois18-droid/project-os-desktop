@@ -164,10 +164,18 @@ function Agenda({ account }: { account: M365Account }) {
   const keep = (rowId: string, kept: boolean) =>
     run(async () => {
       if (!reading) return;
+      const previous = choices;
       const next: SyncChoices = { ...choices, rows: { ...choices.rows, [rowId]: kept ? 'create' : 'skip' } };
       setConsent(false);
+      // La case suit le geste tout de suite ; si l'analyse échoue, le choix précédent est rétabli (les choix montrés
+      // et l'analyse, dont l'empreinte ne vaut qu'avec eux, restent toujours d'accord).
       setChoices(next);
-      setAnalysis(await call('connectors.analyse', { id: reading.connectionId, choices: next }));
+      try {
+        setAnalysis(await call('connectors.analyse', { id: reading.connectionId, choices: next }));
+      } catch (e) {
+        setChoices(previous);
+        throw e;
+      }
     });
   const apply = () =>
     run(async () => {
@@ -254,7 +262,7 @@ function Agenda({ account }: { account: M365Account }) {
                   <tr key={row.id}>
                     <td>
                       {choosable ? (
-                        <input type="checkbox" aria-label={`Retenir « ${row.title} »`} disabled={busy} checked={row.decision === 'create'} onChange={(e) => void keep(row.id, e.target.checked)} />
+                        <input type="checkbox" aria-label={`Retenir « ${row.title} »`} disabled={busy} checked={(choices.rows?.[row.id] ?? row.decision) === 'create'} onChange={(e) => void keep(row.id, e.target.checked)} />
                       ) : (
                         '—'
                       )}
