@@ -20,6 +20,7 @@ import { fileRefSchema, isSafeFileRefName } from '../capture';
 import { fieldValuesSchema, idSchema, replayIdSchema, type ModuleApi } from './common';
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
+import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
 
@@ -786,6 +787,45 @@ export const documentsParams = {
       if (total > PRINT_MAX_IDS) ctx.addIssue({ code: 'custom', message: `On n’imprime pas plus de ${PRINT_MAX_IDS.toLocaleString('fr-FR')} cartes à la fois : filtrez davantage.`, path: ['columns'] });
     }),
   /**
+   * PLAN-PDF (UC-16) : imprime la frise du projet (vue Planning) **telle qu'affichée** : PDF A4 paysage, pages numérotées, titre du projet et
+   * date de production sur chaque page. Lecture seule (aucune écriture dans une table, aucun événement). L'écran envoie l'échelle réellement
+   * dessinée (`scale` : jour, semaine ou mois), le regroupement (`groupBy`) et, par groupe, les identifiants des éléments datés qu'il montre,
+   * puis ceux de « Non planifiés » ; **les dates viennent du serveur** (règle `planningSpan`), qui croise chaque identifiant avec ce que le
+   * compte lit (`items.list`) : un identifiant inconnu, d'un autre projet, supprimé, d'un autre type que la vue ou illisible est ignoré sans le
+   * dire, et aucun titre d'un élément non lu n'atteint le document. Un élément dans plusieurs groupes (étiquettes) est imprimé dans chacun et
+   * compté une fois. Bornes : 100 groupes, 500 identifiants par groupe, 2 000 au total ; une frise de plus de 400 unités de temps est refusée
+   * (choisir une échelle plus large) ; un nom de groupe à saut de ligne ou trop long, un identifiant mal formé : refus en entier avant toute
+   * écriture. Aucun élément à imprimer : refus « Aucun élément à imprimer. ». Destination : mêmes refus que `documents.exportBoardPdf`
+   * (extension `.pdf`, noms réservés de Windows, « : », noms de programmes, dossier) ; un fichier existant n'est remplacé que s'il l'a été confirmé
+   * (`overwrite`, venu de `shell.chooseSaveTarget`). Non rejouée, non captée. Format A4 paysage seulement (le port d'impression n'accepte que l'A4).
+   */
+  'documents.exportTimelinePdf': z
+    .strictObject({
+      projectId: idSchema,
+      viewKey: z.string().min(1).max(120),
+      scale: z.enum(['day', 'week', 'month']),
+      groupBy: z.enum(['none', 'assignee', 'label', 'column']),
+      groups: z
+        .array(
+          z.strictObject({
+            label: z
+              .string()
+              .max(200)
+              .refine((v) => !CONTROL_CHARS.test(v), 'Le nom d’un groupe ne peut pas contenir de saut de ligne ni de caractère de contrôle.')
+              .nullable(),
+            itemIds: z.array(idSchema).max(TIMELINE_PRINT_MAX_IDS_PER_GROUP, `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_IDS_PER_GROUP} éléments dans un groupe.`),
+          }),
+        )
+        .max(TIMELINE_PRINT_MAX_GROUPS, `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_GROUPS} groupes à la fois.`),
+      unplannedIds: z.array(idSchema).max(TIMELINE_PRINT_MAX_IDS),
+      targetPath: pathParam,
+      overwrite: z.boolean().optional(),
+    })
+    .superRefine((v, ctx) => {
+      const total = v.groups.reduce((n, g) => n + g.itemIds.length, 0) + v.unplannedIds.length;
+      if (total > TIMELINE_PRINT_MAX_IDS) ctx.addIssue({ code: 'custom', message: `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_IDS.toLocaleString('fr-FR')} éléments à la fois : filtrez davantage.`, path: ['groups'] });
+    }),
+  /**
    * État du convertisseur facultatif du poste (mission 4 de L, FMT-4 et FMT-5) : détection, version et conversion
    * témoin par famille ; `refresh` refait la détection (sinon résultat mémorisé). Lecture seule.
    */
@@ -1079,6 +1119,7 @@ export interface DocumentsResults {
   'documents.exportView': { path: string; format: ViewExportFormat; columns: number; rows: number; truncated: number; sha256: string; replaced: boolean };
   /** Fichier écrit, colonnes et cartes imprimées, tableaux imprimés (groupes de cinq colonnes au plus), empreinte ; `replaced` : un fichier existant confirmé a été remplacé. */
   'documents.exportBoardPdf': { path: string; columns: number; cards: number; tables: number; sha256: string; replaced: boolean };
+  'documents.exportTimelinePdf': { path: string; items: number; unplanned: number; tables: number; sha256: string; replaced: boolean };
   'documents.converterStatus': ConverterStatus;
   /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
   'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string; replaced: boolean };
