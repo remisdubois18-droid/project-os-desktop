@@ -70,6 +70,39 @@ compte ; jamais une date.
 Limite : une ressource est un **nom libre** (champ personne) ; deux noms proches sont traités comme deux ressources. Changer des jours de travail (une fermeture, une
 absence, la case « Alsace-Moselle ») sur une date passée recompte aussi la charge et la capacité de cette période passée.
 
+## Personnes : liste, choix et fusion confirmée
+
+*Paragraphe du chantier RES-PERS (UC-18, UC-16) : fonction livrée sur la branche du chantier, pas encore intégrée ni vérifiée sur le produit assemblé
+(l’état fait foi dans `STATUS.md`).*
+
+La fenêtre **Liste des personnes** (lien « Liste des personnes… », au-dessus de la charge du projet et de la charge partagée du portefeuille) garde les
+personnes proposées dans les champs « personne » : en équipe, les comptes actifs
+comme auparavant, plus les **personnes sans compte** que vous y inscrivez (un prestataire, par exemple). Une personne n’a qu’un nom, un compte lié s’il y en a
+un, et ses autres écritures : rien d’autre n’est gardé. Dans un champ « personne », choisissez le nom dans la liste proposée ; la saisie libre reste permise.
+
+Quand un même nom est écrit de deux façons (« J. Martin » et « Jean Martin », ou une différence de casse, d’accents, de ponctuation), Project OS **propose**
+de les fusionner : au-dessus de la charge du projet, de la charge partagée du portefeuille, et dans la liste des personnes. **Rien n’est jamais fusionné
+d’office** : cliquez « Fusionner… », choisissez le nom gardé, puis confirmez ; « Ne rien fusionner » ne change rien. Une initiale ambiguë (« J. Martin »
+devant « Jean Martin » et « Jacques Martin ») propose chaque paire : c’est vous qui savez.
+
+Après une fusion confirmée :
+
+- les éléments des projets **ne sont pas modifiés** : ils gardent le nom saisi ; l’autre écriture devient une « autre écriture » de la personne, avec le nom
+  de qui a confirmé et la date ;
+- la **charge du projet** et la **charge partagée** comptent les deux écritures avec la personne, sur une seule ligne ; une phrase le dit sous « Comment la
+  charge est calculée » ;
+- la **capacité** saisie sous le nom de la personne vaut pour toute sa charge ; une capacité saisie seulement sous une autre écriture vaut pour la personne ;
+  si des capacités existent sous plusieurs écritures, celle du nom de la personne s’applique et les autres sont dites non appliquées (jamais additionnées) ;
+- les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ;
+- dans un champ « personne », taper une autre écriture le signale et propose le nom de la personne.
+
+Une fusion se **défait** dans la liste des personnes (« Défaire la fusion ») : l’écriture redevient une ressource à part, sans rien perdre. Renommer une
+personne garde son ancien nom comme autre écriture. En équipe, le nom d’un compte fait foi : gardez-le lors d’une fusion ; deux comptes ne se fusionnent pas.
+
+Limites : seul l’Administrateur écrit la liste et confirme une fusion (tout compte qui lit un projet la lit) ; la liste n’a pas d’entrée au menu ; la liste est **gardée sur ce poste** et n’est pas encore copiée
+sur les autres postes de l’équipe ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; un compte qui ne lit
+qu’une partie des éléments d’un projet voit encore la charge par écriture exacte ; deux homonymes restent une seule ressource (signalé au portefeuille).
+
 ## Au tableau de bord
 
 Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés.
