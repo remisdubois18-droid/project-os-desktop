@@ -10,8 +10,15 @@
  * à part qui reprennent la mise en forme de la valeur :
  *
  * - début : U+E007B, puis l'étiquette `pos:…` (même syntaxe que les documents, `wordml.ts`) encodée en ASCII
- *   (`encodeURIComponent`) et décalée dans le bloc des étiquettes, puis U+E007F ;
- * - fin : U+E007D, la même étiquette, U+E007F.
+ *   (`encodeURIComponent`) et décalée dans le bloc des étiquettes, puis `#` et le **sceau** de la génération (hexadécimal,
+ *   tiré au hasard à chaque génération, relance 1, I2), le tout décalé, puis U+E007F ;
+ * - fin : U+E007D, la même étiquette et le même sceau, U+E007F.
+ *
+ * Relance 1 : une présentation entière sans repère est refusée (B1 : produite avant FMT-PPTX, ou repères retirés ; jamais
+ * « valeur retirée » pour chaque emplacement) ; un début rencontré dans un repère ouvert est un repère abîmé (I1 : la
+ * génération n'imbrique jamais deux valeurs ; coût linéaire sur un fichier non fiable) ; une valeur dont le sceau n'est pas
+ * celui des autres a été collée depuis une autre présentation : refusée (I2) ; les caractères de repère d'une valeur du
+ * projet sont retirés à la pose (m2 : ni repère forgé, ni repère cassé).
  *
  * Un repère abîmé (début sans fin, fin sans début, étiquettes différentes, charge illisible) fait **refuser** la
  * relecture avec la valeur et la conduite : jamais une valeur devinée. Une valeur effacée avec ses deux repères n'est plus
@@ -34,6 +41,8 @@ const PAYLOAD_MIN = 0xe0020;
 const PAYLOAD_MAX = 0xe007e;
 /** Une étiquette encodée ne dépasse pas cette longueur (au-delà : repère illisible). */
 const MAX_PAYLOAD = 4096;
+/** Sceau d'une génération : hexadécimal minuscule (le `#` qui le précède n'apparaît jamais dans une étiquette encodée). */
+const SEAL_RE = /^[0-9a-f]{8,32}$/;
 
 /** Caractères d'un repère (pour vérifier qu'un texte n'en contient plus). */
 export const PPTX_MARKER_CHARS = /[\u{E007B}\u{E007D}]/u;
@@ -46,12 +55,15 @@ export function markerTagOf(where: { slot: string; rowKey: string | null; column
 }
 
 function payload(tag: string): string {
-  return [...encodeURIComponent(tag)].map((c) => String.fromCodePoint(TAG_BASE + c.charCodeAt(0))).join('');
+  return shift(encodeURIComponent(tag));
 }
 
-/** Textes du repère de début et de fin d'une étiquette. */
-export function valueMarkers(tag: string): [string, string] {
-  const p = payload(tag);
+const shift = (ascii: string) => [...ascii].map((c) => String.fromCodePoint(TAG_BASE + c.charCodeAt(0))).join('');
+
+/** Textes du repère de début et de fin d'une étiquette, pour le sceau de la génération. */
+export function valueMarkers(tag: string, seal: string): [string, string] {
+  if (!SEAL_RE.test(seal)) throw new Error(`Sceau de repère invalide : ${seal}`);
+  const p = `${payload(tag)}${shift(`#${seal}`)}`;
   return [`${String.fromCodePoint(OPEN)}${p}${String.fromCodePoint(END)}`, `${String.fromCodePoint(CLOSE)}${p}${String.fromCodePoint(END)}`];
 }
 
@@ -63,15 +75,29 @@ const markerRun = (text: string, from: XmlNode | undefined): XmlElement => {
 /**
  * Encadre les nœuds d'une valeur insérée (runs et sauts de ligne produits par le moteur DrawingML) par ses repères,
  * dans deux runs à part qui reprennent la mise en forme du premier et du dernier run de la valeur (modifié en place).
+ * Les repères (complets ou partiels) d'une valeur du projet sont retirés de son texte d'abord (m2). Rend le nombre de
+ * caractères ajoutés (longueur des deux repères), que le moteur compte dans son budget (m1).
  */
-export function markValueRuns(nodes: XmlNode[], where: { slot: string; rowKey: string | null; column: string | null }): void {
+export function markValueRuns(nodes: XmlNode[], where: { slot: string; rowKey: string | null; column: string | null }, seal: string): number {
+  for (const n of nodes) {
+    if (n.type !== 'element' || n.name !== 'a:r') continue;
+    const t = firstElement(n, 'a:t');
+    if (!t) continue;
+    const text = innerText(t);
+    const clean = stripMarkers(text);
+    if (clean !== text) t.children = [textNode(clean)];
+  }
   const tag = markerTagOf(where);
-  if (tag === null) return;
-  const [open, close] = valueMarkers(tag);
+  if (tag === null) return 0;
+  const [open, close] = valueMarkers(tag, seal);
   const runs = nodes.filter((n) => n.type === 'element' && n.name === 'a:r');
   nodes.unshift(markerRun(open, runs[0]));
   nodes.push(markerRun(close, runs[runs.length - 1]));
+  return open.length + close.length;
 }
+
+/** Nœuds au moins ajoutés par les deux repères d'une valeur (deux runs : `a:r`, `a:t`, texte), pour le plan du rendu (m1). */
+export const MARKER_PLAN_NODES = 6;
 
 /** Retire les repères d'un texte (texte de recherche, notes, aide à la relecture). */
 export function stripMarkers(text: string): string {
@@ -142,6 +168,8 @@ export interface DamagedMarker {
   where: string;
   /** Emplacement de la valeur concernée, s'il est lisible. */
   slot: string | null;
+  /** `cut` : repère coupé ou illisible ; `foreign` : valeur collée depuis une autre présentation ; `none` : aucun repère. */
+  cause: 'cut' | 'foreign' | 'none';
 }
 
 function damaged(where: string, slot: string | null): PosError {
@@ -149,7 +177,23 @@ function damaged(where: string, slot: string | null): PosError {
   return new PosError(
     'VALIDATION',
     `${where} : les repères de ${what} ont été coupés dans l’éditeur (début ou fin effacé, ou recopié à moitié) ; ses limites ne sont plus sûres et aucune valeur n’est comparée, pour ne pas inventer d’écart. Régénérez le document depuis le modèle, ou comparez-le aux données dans son éditeur.`,
-    { where, slot } satisfies DamagedMarker,
+    { where, slot, cause: 'cut' } satisfies DamagedMarker,
+  );
+}
+
+function foreign(where: string, slot: string): PosError {
+  return new PosError(
+    'VALIDATION',
+    `${where} : la valeur « ${slot} » porte les repères d’une autre présentation générée (collée depuis un autre document) ; ce n’est pas une valeur de ce document et aucune valeur n’est comparée, pour ne pas inventer d’écart. Retirez la valeur collée et saisissez-la, ou régénérez le document depuis le modèle.`,
+    { where, slot, cause: 'foreign' } satisfies DamagedMarker,
+  );
+}
+
+function noMarkers(): PosError {
+  return new PosError(
+    'VALIDATION',
+    'Aucun repère dans cette présentation : elle a été produite avant la relecture des présentations, ou l’éditeur a retiré les repères ; aucune valeur n’est comparée, pour ne pas dire « retirée » une valeur qui est peut-être là. Régénérez-la depuis le modèle pour reprendre la relecture, ou comparez-la aux données dans son éditeur.',
+    { where: 'Présentation', slot: null, cause: 'none' } satisfies DamagedMarker,
   );
 }
 
@@ -158,21 +202,20 @@ const slotOf = (tag: string) => {
   return p ? p.slot : null;
 };
 
-/**
- * Valeurs repérées d'une partie DrawingML (diapositive, notes, disposition, masque), dans l'ordre du texte. Un repère
- * abîmé fait refuser la relecture (`PosError`, avec la partie `where` et la valeur) ; une partie sans repère ne rend rien.
- */
-export function readDrawingMarkers(doc: XmlDocument, where: string): ReadControl[] {
-  const out: ReadControl[] = [];
+type SealedControl = ReadControl & { seal: string; where: string };
+
+/** Lecture d'une partie avec le sceau de chaque valeur ; une seule valeur ouverte à la fois (I1 : coût linéaire). */
+function readPart(doc: XmlDocument, where: string): SealedControl[] {
+  const out: SealedControl[] = [];
   for (const body of textBodies(rootElement(doc))) {
     const text = elements(body, 'a:p').map(paragraphText).join('\n');
     if (!PPTX_MARKER_CHARS.test(text)) continue;
     const cps = [...text];
-    const open: { tag: string; text: string }[] = [];
+    let open: { tag: string; seal: string; text: string[] } | null = null;
     for (let i = 0; i < cps.length; i++) {
       const cp = cps[i]!.codePointAt(0)!;
       if (cp !== OPEN && cp !== CLOSE) {
-        for (const o of open) o.text += cps[i];
+        if (open) open.text.push(cps[i]!);
         continue;
       }
       let encoded = '';
@@ -182,30 +225,68 @@ export function readDrawingMarkers(doc: XmlDocument, where: string): ReadControl
         if (c < PAYLOAD_MIN || c > PAYLOAD_MAX) break;
         encoded += String.fromCharCode(c - TAG_BASE);
       }
-      const top = open[open.length - 1];
-      if (j >= cps.length || cps[j]!.codePointAt(0) !== END) throw damaged(where, top ? slotOf(top.tag) : null);
+      const top = open;
+      const fail = (slot: string | null = top ? slotOf(top.tag) : null) => damaged(where, slot);
+      if (j >= cps.length || cps[j]!.codePointAt(0) !== END) throw fail();
+      const hash = encoded.indexOf('#');
+      const seal = hash < 0 ? '' : encoded.slice(hash + 1);
+      if (!SEAL_RE.test(seal)) throw fail();
       let tag: string;
       try {
-        tag = decodeURIComponent(encoded);
+        tag = decodeURIComponent(encoded.slice(0, hash));
       } catch {
-        throw damaged(where, top ? slotOf(top.tag) : null);
+        throw fail();
       }
       const parsed = parseTag(tag);
-      if (!parsed || parsed.kind === 'empty') throw damaged(where, top ? slotOf(top.tag) : null);
+      if (!parsed || parsed.kind === 'empty') throw fail();
       i = j;
       if (cp === OPEN) {
-        open.push({ tag, text: '' });
+        // La génération n'imbrique jamais deux valeurs : un début dans un repère ouvert est un repère abîmé (I1).
+        if (top) throw fail();
+        open = { tag, seal, text: [] };
         continue;
       }
-      if (!top || top.tag !== tag) throw damaged(where, top ? slotOf(top.tag) : parsed.slot);
-      open.pop();
+      if (!top || top.tag !== tag || top.seal !== seal) throw fail(top ? slotOf(top.tag) : parsed.slot);
+      open = null;
       // Fins de ligne finales retirées (Entrée tapée en fin de valeur), comme pour les signets ODF.
       let end = top.text.length;
       while (end > 0 && top.text[end - 1] === '\n') end--;
-      const raw = top.text.slice(0, end);
-      out.push({ tag, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw });
+      const raw = top.text.slice(0, end).join('');
+      out.push({ tag, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw, seal, where });
     }
-    if (open.length) throw damaged(where, slotOf(open[open.length - 1]!.tag));
+    if (open) throw damaged(where, slotOf(open.tag));
   }
   return out;
+}
+
+const unsealed = ({ seal: _s, where: _w, ...c }: SealedControl): ReadControl => c;
+
+/**
+ * Valeurs repérées d'une partie DrawingML (diapositive, notes, disposition, masque), dans l'ordre du texte. Un repère
+ * abîmé fait refuser la relecture (`PosError`, avec la partie `where` et la valeur) ; une partie sans repère ne rend rien
+ * (une présentation entière sans repère est refusée par `readPresentationMarkers`).
+ */
+export function readDrawingMarkers(doc: XmlDocument, where: string): ReadControl[] {
+  return readPart(doc, where).map(unsealed);
+}
+
+/**
+ * Valeurs repérées de toutes les parties de texte d'une présentation. Refus (`PosError`, jamais une valeur devinée) :
+ * repère abîmé ; aucun repère dans toute la présentation (B1) ; valeurs de sceaux différents (I2 : la valeur du sceau le
+ * moins représenté a été collée depuis une autre présentation).
+ */
+export function readPresentationMarkers(parts: { doc: XmlDocument; where: string }[]): ReadControl[] {
+  const all = parts.flatMap((p) => readPart(p.doc, p.where));
+  if (all.length === 0) throw noMarkers();
+  const bySeal = new Map<string, SealedControl[]>();
+  for (const c of all) {
+    const group = bySeal.get(c.seal);
+    if (group) group.push(c);
+    else bySeal.set(c.seal, [c]);
+  }
+  if (bySeal.size > 1) {
+    const stray = [...bySeal.values()].sort((a, b) => a.length - b.length)[0]![0]!;
+    throw foreign(stray.where, stray.parsed.slot);
+  }
+  return all.map(unsealed);
 }
