@@ -1,0 +1,236 @@
+/**
+ * Service de la liste des personnes (RES-PERS ; UC-18, UC-16). Toute écriture : une transaction ; **aucun événement** au Journal (la
+ * liste est propre au poste tant que le partage en équipe est en pause : les noms n'entrent pas dans l'historique répliqué) ; la trace
+ * d'une fusion est sur l'alias lui-même (qui a confirmé, quand). Les éléments, les capacités et les jours de travail ne sont jamais
+ * réécrits (`src/backend/modules/core/**` reste intact) : une fusion pose un alias, que les lectures regroupées lisent.
+ *
+ * **Aucun alias sans confirmation** (relance 1, B2) : un alias n'est posé que par `merge` et par `setAccount` vers un compte d'un autre
+ * nom, tous deux confirmés ; `add` et `rename` n'en posent jamais (`rename` échange seulement deux écritures déjà fusionnées, en gardant
+ * la confirmation d'origine). **Une fusion ne déplace que l'écriture confirmée** (B3, `planMerge`).
+ *
+ * Les comptes de l'équipe sont lus par l'appelant (`access.status`, comptes actifs que l'écran propose déjà) et passés en paramètre :
+ * `null` hors équipe.
+ */
+import { PosError } from '../../../core/contracts/errors';
+import type { PeopleState, PersonRecord } from '../../../core/contracts/api/people';
+import { PEOPLE_MAX, PERSON_ALIASES_MAX, planMerge, validatePersonName } from '../../../core/people';
+import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
+import { newId } from '../../../core/domain/ids';
+import type { WorkspaceSession } from '../../workspace/session';
+import { directoryOf, readPeople } from './read';
+
+/** Comptes actifs de l'équipe (identifiant, nom affiché) ; `null` : espace individuel. */
+export type TeamAccounts = readonly { id: string; name: string }[] | null;
+
+const UNKNOWN_PERSON = 'Cette personne n’est plus dans la liste : rouvrez la liste et recommencez.';
+const NOT_TEAM = 'Lier une personne à un compte demande un espace en équipe.';
+const UNKNOWN_ACCOUNT = 'Ce compte n’est pas un compte actif de l’équipe.';
+const twoAccounts = (a: string, b: string) => `« ${a} » et « ${b} » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.`;
+
+export class PeopleService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  list(): PeopleState {
+    return readPeople(this.s.db);
+  }
+
+  private person(state: PeopleState, id: string) {
+    const p = state.people.find((x) => x.id === id);
+    if (!p) throw new PosError('NOT_FOUND', UNKNOWN_PERSON, { id });
+    return p;
+  }
+
+  /** Pose un alias **signé** (qui confirme, quand) : appelé seulement après une confirmation (`merge`, `setAccount` confirmé). */
+  private addAlias(personId: string, alias: string): void {
+    const position = (this.s.db.get<{ n: number | null }>('SELECT MAX(position) AS n FROM people_aliases WHERE person_id = ?', personId)?.n ?? 0) + 1;
+    this.s.db.run('INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by) VALUES (?, ?, ?, ?, ?)', alias, personId, position, this.s.now(), this.s.actor.name);
+  }
+
+  /** Comptes actifs de ce nom (écriture exacte). */
+  private static accountsNamed(accounts: TeamAccounts, name: string) {
+    return (accounts ?? []).filter((a) => sameName(a.name, name));
+  }
+
+  /** Compte actif de ce nom, s'il n'y en a qu'un (deux comptes de même nom : ambigu, aucun). */
+  private static accountNamed(accounts: TeamAccounts, name: string) {
+    const named = PeopleService.accountsNamed(accounts, name);
+    return named.length === 1 ? named[0]! : null;
+  }
+
+  /**
+   * Inscrit une personne ; aucun alias. Le nom d'un compte fait foi : inscrite sous le nom d'un compte actif, la personne est ce compte
+   * (liée, comme à la fusion) ; refus si ce compte est déjà lié à une autre personne.
+   */
+  add(rawName: string, accounts: TeamAccounts): PeopleState {
+    return this.s.tx(() => {
+      const state = this.list();
+      if (state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
+      const check = validatePersonName(rawName, directoryOf(state));
+      if (!check.ok) throw new PosError('VALIDATION', check.message);
+      const account = PeopleService.accountNamed(accounts, check.name);
+      const holder = account ? state.people.find((p) => p.accountId === account.id) : undefined;
+      if (holder) throw new PosError('VALIDATION', `« ${check.name} » est le nom d’un compte de l’équipe, déjà lié à « ${holder.name} » : le nom du compte fait foi.`);
+      this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, ?, ?)', newId(), check.name, account?.id ?? null, this.s.now());
+      return this.list();
+    });
+  }
+
+  /**
+   * Renomme. **Aucun alias n'est posé** : l'ancien nom redevient un nom libre (le garder compté avec la personne est une fusion, à
+   * confirmer par `merge`). Reprendre comme nom une écriture déjà fusionnée avec la personne échange les deux écritures : rien de
+   * nouveau n'est fusionné, la ligne de l'alias garde sa confirmation d'origine (date, auteur). Le nom d'un compte fait foi : une
+   * personne liée à un compte actif ne prend que le nom de ce compte ; une personne ne prend pas le nom d'un compte auquel elle n'est
+   * pas liée ; le nom d'un compte ne devient pas l'autre écriture d'un autre nom.
+   */
+  rename(id: string, rawName: string, accounts: TeamAccounts): PeopleState {
+    return this.s.tx(() => {
+      const state = this.list();
+      const person = this.person(state, id);
+      const check = validatePersonName(rawName, directoryOf(state), id);
+      if (!check.ok) throw new PosError('VALIDATION', check.message);
+      if (check.name === person.name) return state;
+      const linked = person.accountId === null ? undefined : (accounts ?? []).find((a) => a.id === person.accountId);
+      if (linked && !sameName(linked.name, check.name)) {
+        throw new PosError('VALIDATION', `« ${person.name} » est liée au compte « ${linked.name} » : le nom du compte fait foi. Pour lui donner un autre nom, déliez d’abord le compte.`);
+      }
+      if (!linked && PeopleService.accountsNamed(accounts, check.name).length > 0) {
+        throw new PosError('VALIDATION', `« ${check.name} » est le nom d’un compte de l’équipe : pour donner ce nom à la personne, liez-la à ce compte.`);
+      }
+      const own = person.aliases.find((a) => sameName(a.name, check.name));
+      if (own) {
+        if (PeopleService.accountsNamed(accounts, person.name).length > 0) {
+          throw new PosError('VALIDATION', `« ${person.name} » est le nom d’un compte de l’équipe : il ne devient pas une autre écriture de « ${check.name} » (le nom du compte fait foi).`);
+        }
+        this.swapWithAlias(person, own.name);
+      } else {
+        this.s.db.run('UPDATE people SET name = ? WHERE id = ?', check.name, id);
+      }
+      return this.list();
+    });
+  }
+
+  /** Échange le nom de la personne et une de ses écritures déjà fusionnées : la ligne de l'alias garde sa confirmation d'origine. */
+  private swapWithAlias(person: PersonRecord, alias: string): void {
+    this.s.db.run('UPDATE people_aliases SET alias = ? WHERE person_id = ? AND alias = ?', person.name, person.id, alias);
+    this.s.db.run('UPDATE people SET name = ? WHERE id = ?', alias, person.id);
+  }
+
+  /**
+   * Lie ou délie un compte.
+   * - Lier un compte du même nom : rien d'autre que le lien.
+   * - Lier un compte d'un autre nom **fusionne deux écritures** (la personne prend le nom du compte, son ancien nom devient un alias
+   *   signé) : `confirmed` exigé, sinon rien n'est écrit ; refusé si l'ancien nom est lui-même celui d'un autre compte.
+   * - Délier : le lien seul ; avec `restoreName` (une autre écriture de la personne), la personne reprend ce nom, cette écriture cesse
+   *   d'être un alias et le nom quitté n'en devient pas un — ce qu'un lien avait fait est défait.
+   */
+  setAccount(id: string, accountId: string | null, accounts: TeamAccounts, opts: { confirmed?: boolean; restoreName?: string | null } = {}): PeopleState {
+    return this.s.tx(() => {
+      const state = this.list();
+      const person = this.person(state, id);
+      const restore = opts.restoreName ?? null;
+      if (accountId === null) {
+        if (restore === null) {
+          this.s.db.run('UPDATE people SET account_id = NULL WHERE id = ?', id);
+          return this.list();
+        }
+        const alias = person.aliases.find((a) => sameName(a.name, restore));
+        if (!alias) throw new PosError('VALIDATION', `« ${normalizeName(restore)} » n’est pas une autre écriture de « ${person.name} ».`);
+        if (PeopleService.accountsNamed(accounts, alias.name).length > 0) {
+          throw new PosError('VALIDATION', `« ${alias.name} » est le nom d’un compte de l’équipe : la personne ne le reprend pas sans être liée à ce compte.`);
+        }
+        this.s.db.run('DELETE FROM people_aliases WHERE person_id = ? AND alias = ?', id, alias.name);
+        this.s.db.run('UPDATE people SET name = ?, account_id = NULL WHERE id = ?', alias.name, id);
+        return this.list();
+      }
+      if (restore !== null) throw new PosError('VALIDATION', 'Reprendre un ancien nom ne va qu’avec « Aucun compte ».');
+      if (accounts === null) throw new PosError('VALIDATION', NOT_TEAM);
+      const account = accounts.find((a) => a.id === accountId);
+      if (!account) throw new PosError('VALIDATION', UNKNOWN_ACCOUNT);
+      const other = state.people.find((p) => p.accountId === accountId && p.id !== id);
+      if (other) throw new PosError('VALIDATION', `Ce compte est déjà lié à « ${other.name} ».`);
+      const accountName = normalizeName(account.name);
+      if (accountName !== '' && accountName !== person.name) {
+        // Le nom du compte fait foi : la personne le prend. Son ancien nom deviendrait une autre écriture du compte : c'est une fusion.
+        if (accounts.some((a) => a.id !== accountId && (a.id === person.accountId || sameName(a.name, person.name)))) throw new PosError('VALIDATION', twoAccounts(person.name, accountName));
+        const check = validatePersonName(accountName, directoryOf(state), id);
+        if (!check.ok) throw new PosError('VALIDATION', `${check.message} Fusionnez d’abord les deux écritures, en gardant « ${accountName} ».`);
+        const own = person.aliases.find((a) => sameName(a.name, accountName));
+        if (own) {
+          // Les deux écritures sont déjà fusionnées (confirmation d'origine gardée) : elles s'échangent, aucun alias nouveau.
+          this.swapWithAlias(person, own.name);
+        } else {
+          if (person.aliases.length + 1 > PERSON_ALIASES_MAX) throw new PosError('VALIDATION', `Une personne garde ${PERSON_ALIASES_MAX} écritures au plus.`);
+          if (opts.confirmed !== true) {
+            throw new PosError('VALIDATION', `Lier « ${person.name} » au compte « ${accountName} » fusionne ces deux écritures : cela se confirme. Rien n’a été lié.`);
+          }
+          this.s.db.run('UPDATE people SET name = ? WHERE id = ?', accountName, id);
+          this.addAlias(id, person.name);
+        }
+      }
+      this.s.db.run('UPDATE people SET account_id = ? WHERE id = ?', accountId, id);
+      return this.list();
+    });
+  }
+
+  remove(id: string): PeopleState {
+    return this.s.tx(() => {
+      this.person(this.list(), id);
+      this.s.db.run('DELETE FROM people_aliases WHERE person_id = ?', id);
+      this.s.db.run('DELETE FROM people WHERE id = ?', id);
+      return this.list();
+    });
+  }
+
+  /**
+   * Fusion confirmée (le contrat exige `confirmed: true`). Règles pures : `planMerge` — **une seule écriture est déplacée**, celle que la
+   * fenêtre a citée (ni alias gardé ou absorbé, ni personne absorbée avec ses propres alias ou un compte lié). Le nom d'un compte fait
+   * foi : une écriture qui est le nom d'un compte actif ne devient l'alias que d'une personne de ce même compte (on garde le nom du
+   * compte) ; deux comptes ne se fusionnent pas ; la personne créée sous le nom d'un compte lui est liée. Les alias déjà posés de la
+   * personne gardée ne sont pas touchés (confirmation d'origine intacte).
+   */
+  merge(keep: string, absorb: string, accounts: TeamAccounts): PeopleState {
+    return this.s.tx(() => {
+      const state = this.list();
+      const plan = planMerge(directoryOf(state), keep, absorb);
+      if (!plan.ok) throw new PosError('VALIDATION', plan.message);
+      const kept = plan.keep.id === null ? null : state.people.find((p) => p.id === plan.keep.id) ?? null;
+      const keptAccount = PeopleService.accountNamed(accounts, plan.keep.name);
+      const keptAccountId = kept?.accountId ?? keptAccount?.id ?? null;
+      // La personne absorbée n'a ni compte lié ni alias (`planMerge`) : reste le cas où l'écriture absorbée est le nom d'un compte actif.
+      const absorbedAccounts = PeopleService.accountsNamed(accounts, plan.alias);
+      if (absorbedAccounts.length > 0 && !(keptAccountId !== null && absorbedAccounts.some((a) => a.id === keptAccountId))) {
+        throw new PosError(
+          'VALIDATION',
+          keptAccountId !== null
+            ? twoAccounts(plan.keep.name, plan.alias)
+            : `« ${plan.alias} » est le nom d’un compte de l’équipe : gardez ce nom (le nom du compte fait foi), et fusionnez l’autre écriture avec lui.`,
+        );
+      }
+      let keepId = plan.keep.id;
+      if (plan.create) {
+        if (plan.removePersonId === null && state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
+        keepId = newId();
+        const linked = keptAccount && !state.people.some((p) => p.accountId === keptAccount.id) ? keptAccount.id : null;
+        this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, ?, ?)', keepId, plan.keep.name, linked, this.s.now());
+      }
+      if (plan.removePersonId !== null) this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
+      this.addAlias(keepId!, plan.alias);
+      return this.list();
+    });
+  }
+
+  /**
+   * Défait une fusion : l'écriture cesse d'être un alias et redevient un nom à part, **hors liste** ; rien d'autre ne change. Une fusion
+   * ne déplaçant qu'une écriture, c'est tout ce qu'elle avait déplacé ; ce qui n'est pas rendu : l'inscription dans la liste d'une
+   * personne absorbée (à réinscrire), dit dans la fenêtre de confirmation et dans le guide.
+   */
+  unmerge(id: string, rawAlias: string): PeopleState {
+    return this.s.tx(() => {
+      const person = this.person(this.list(), id);
+      const alias = person.aliases.find((a) => sameName(a.name, rawAlias));
+      if (!alias) throw new PosError('NOT_FOUND', `« ${normalizeName(rawAlias)} » n’est pas une autre écriture de « ${person.name} ».`);
+      this.s.db.run('DELETE FROM people_aliases WHERE person_id = ? AND alias = ?', id, alias.name);
+      return this.list();
+    });
+  }
+}
