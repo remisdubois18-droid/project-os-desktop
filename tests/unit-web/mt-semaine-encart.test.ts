@@ -1,10 +1,8 @@
 /**
- * Tranche MT-SEMAINE (REV-PI-5 c : « Mon travail » montre d'abord ce qui vous concerne, bouton « Tous mes projets ») : chargement réel
- * (`loadMyWork`) sur une API simulée, puis vue par mode (`scopeWork`, `hasMine`). « Me concerne » = définition de la grille (D-PIL-3) :
- * action désignée par son champ « personne » au nom exact, réunion dont la personne est participante (compte en équipe, nom hors
- * équipe), proposition d'une telle réunion ; une décision dont la personne est seulement décideuse n'y est pas. Les lectures
- * « sautées » et le mode « Tous mes projets » ne changent pas. L'écran (bascule, note de repli) est vérifié en e2e
- * (`tests/e2e/pil-mon-travail.spec.ts`).
+ * Tranche MT-SEMAINE (UC-15) : encart « À faire cette semaine » de « Mon travail ». Fenêtre `[aujourd’hui ; aujourd’hui + 6]` sur
+ * l’ÉCHÉANCE seule (une date de début ou de réunion n’en est pas une) ; ni en retard (déjà dans « En retard »), ni terminé, ni sans
+ * échéance. Chargement réel (`loadMyWork`) sur une API simulée, puis vue par mode (`scopeWork`, `hasMine`). L’écran est vérifié en
+ * e2e (`tests/e2e/mt-semaine-encart.spec.ts`).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
@@ -41,6 +39,7 @@ const items = [
   item('carla', 'action', 'a_faire', { responsable: 'Carla', echeance: inDays(3) }),
   item('reu', 'reunion', 'planifiee', { date_reunion: today }), // date ponctuelle, pas une échéance
   item('nodate', 'action', 'a_faire', { responsable: 'Bruno' }),
+  item('debut', 'action', 'a_faire', { responsable: 'Bruno', debut: inDays(2) }), // début dans la semaine, sans échéance
 ];
 
 beforeEach(() => {
