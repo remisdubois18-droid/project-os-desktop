@@ -9,6 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
+import type { BackupProgress } from '../../src/core/contracts/api/backup';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
 import { stubSaveDialog } from './w3-6-aide';
@@ -37,6 +38,19 @@ async function creerEspace(page: Page, s: Sandbox, nom: string): Promise<void> {
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
+}
+
+/**
+ * Lest non compressible (`mo` Mo, 300 par défaut) dans les fichiers gérés de l'espace : un passage dure le temps du geste
+ * (aucune attente simulée). Mesuré sur le poste d'essai Linux : environ 4,6 s pour 300 Mo, sauvegarde à la main ou programmée.
+ */
+function poserLest(p: Sandbox, espace: string, mo = 300): void {
+  const lest = openSync(join(p.workspaces, espace, 'files', 'lest.bin'), 'w');
+  try {
+    for (let i = 0; i < mo; i++) writeSync(lest, randomBytes(1024 * 1024));
+  } finally {
+    closeSync(lest);
+  }
 }
 
 /** Le bandeau est au-dessus du titre de l'écran (h1) et du contenu, dans l'emplacement de tête. */
@@ -203,13 +217,7 @@ test('Observateur : « Annuler » pendant une sauvegarde programmée — refus a
     await api(page, 'access.enableTeam', { confirm: true });
     await sansCodeSurCePoste(page);
     await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
-    // Lest non compressible dans les fichiers gérés de l'espace : le passage dure le temps du geste (aucune attente simulée).
-    const lest = openSync(join(poste.workspaces, 'Equipe annulation', 'files', 'lest.bin'), 'w');
-    try {
-      for (let i = 0; i < 300; i++) writeSync(lest, randomBytes(1024 * 1024));
-    } finally {
-      closeSync(lest);
-    }
+    poserLest(poste, 'Equipe annulation');
     const eve = await api<{ id: string }>(page, 'access.createAccount', { name: 'Ève' });
     const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
     await api(page, 'access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
@@ -284,6 +292,97 @@ test('sauvegarde faite à la main (« Créer une sauvegarde… ») : le bandeau 
     expect(readdirSync(sorties)).toEqual(['a-la-main.posbackup']);
     // Aucun passage programmé : c'est bien la sauvegarde faite à la main qui compte.
     expect(readdirSync(cle)).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('passage programmé : barre d’avancement avec « Annuler » en tête de « Mon travail » et de « Projets », une seule sur « Sauvegarde et restauration », aucune pour une sauvegarde à la main', async () => {
+  test.setTimeout(300_000);
+  const poste = sandbox();
+  const cle = join(poste.root, 'cle-usb');
+  const sorties = join(poste.root, 'sorties');
+  mkdirSync(cle, { recursive: true });
+  mkdirSync(sorties, { recursive: true });
+  const { app, page } = await launch(poste, { noKeyring: true });
+  try {
+    await creerEspace(page, poste, 'Espace barre');
+    await ensureTestVault(page);
+    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
+    // 800 Mo (une douzaine de secondes) : le passage doit durer plus qu'une lecture au rythme lent de la détection (5 s),
+    // puis le temps du parcours ; 300 Mo (environ 4,6 s) n'y suffiraient pas.
+    poserLest(poste, 'Espace barre', 800);
+    const contenu = page.locator('.content');
+    const barre = page.locator('[data-module-banners]').getByRole('group', { name: 'Sauvegarde programmée en cours' });
+    await nav(page, 'Mon travail');
+    await expect(page.locator('.content h1').first()).toBeVisible();
+    await expect(barre).toHaveCount(0);
+
+    // Sauvegarde lancée à la main (comme « Créer une sauvegarde… », ici par l'API), sans l'attendre, l'écran de sauvegarde
+    // affiché : sa barre paraît. En quittant l'écran, la détection relit l'avancement aussitôt : aucune barre en tête.
+    await nav(page, 'Sauvegarde et restauration');
+    await page.evaluate(
+      ({ destination, password }) => {
+        const g = globalThis as unknown as { projectOs: ProjectOsBridge; manuelle?: Promise<unknown> };
+        g.manuelle = g.projectOs.invoke('backup.create' as never, { destination, password } as never);
+      },
+      { destination: join(sorties, 'a-la-main.posbackup'), password: PW },
+    );
+    await expect(page.getByRole('group', { name: 'Opération en cours' })).toBeVisible();
+    await nav(page, 'Projets');
+    const debut = Date.now();
+    while (Date.now() - debut < 1_500) {
+      expect(await contenu.locator('.backup-progress').count()).toBe(0);
+      await page.waitForTimeout(100);
+    }
+    // Elle tournait encore pendant le contrôle ; puis elle est annulée (rien n'est gardé).
+    expect((await api<BackupProgress | null>(page, 'backup.progress'))?.scheduled).toBe(false);
+    await api(page, 'backup.cancel');
+    const fin = await page.evaluate(async () => {
+      const r = (await (globalThis as unknown as { manuelle: Promise<{ ok: boolean; error?: { code: string } }> }).manuelle);
+      return r.ok ? 'ok' : r.error!.code;
+    });
+    expect(fin).toBe('CANCELLED');
+    expect(readdirSync(sorties)).toEqual([]);
+
+    // Passage programmé (« Lancer maintenant »), sans l'attendre, « Mon travail » affiché : vu au rythme lent, sans recharger
+    // ni changer d'écran.
+    await nav(page, 'Mon travail');
+    await page.evaluate(() => {
+      void (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('backup.scheduleRunNow' as never, undefined as never);
+    });
+    await expect(barre).toBeVisible({ timeout: 15_000 });
+    for (const ecran of ['Mon travail', 'Projets']) {
+      await nav(page, ecran);
+      await expect(barre).toBeVisible();
+      await expect(barre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
+      await expect(barre.getByRole('button', { name: 'Annuler', exact: true })).toBeEnabled();
+      // En tête : au-dessus du titre de l'écran.
+      const b = (await barre.boundingBox())!;
+      const t = (await page.locator('.content h1').first().boundingBox())!;
+      expect(b.y + b.height).toBeLessThanOrEqual(t.y);
+      // Une seule barre et un seul « Annuler » sur l'écran ; le focus n'est pas pris.
+      await expect(contenu.locator('.backup-progress')).toHaveCount(1);
+      await expect(contenu.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(1);
+      expect(await barre.evaluate((el) => el.contains(el.ownerDocument.activeElement))).toBe(false);
+    }
+
+    // « Sauvegarde et restauration » : sa propre barre seulement, jamais deux.
+    await nav(page, 'Sauvegarde et restauration');
+    const propre = page.getByRole('group', { name: 'Opération en cours' });
+    await expect(propre).toHaveCount(1);
+    await expect(propre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
+    await expect(barre).toHaveCount(0);
+    await expect(contenu.locator('.backup-progress')).toHaveCount(1);
+    await expect(contenu.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(1);
+
+    // De retour sur « Projets », la barre de tête reprend ; son « Annuler » annule le passage (compte qui a le droit).
+    await nav(page, 'Projets');
+    await expect(barre).toBeVisible();
+    await barre.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect(barre).toHaveCount(0, { timeout: 60_000 });
+    expect(await api<BackupProgress | null>(page, 'backup.progress')).toBeNull();
+    expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toEqual([]);
   } finally {
     await app.close();
   }

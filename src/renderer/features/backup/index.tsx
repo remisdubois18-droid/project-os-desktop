@@ -1,7 +1,9 @@
 /**
  * Module d'interface « backup » — responsable : chantier SAV (UC-03) ; auparavant Chantier A — Résilience de l'espace.
  * Section d'espace « Sauvegarde et restauration » ; bandeau **en tête de tout écran de l'espace** (emplacement
- * `moduleBanners`, D-3) quand la dernière sauvegarde réussie (programmée, ou chiffrée faite à la main : D-251) a plus de 7 jours (REV-DE-1, P8b, SAV-4). `RestoreBackupDialog` est exporté pour une éventuelle entrée
+ * `moduleBanners`, D-3) quand la dernière sauvegarde réussie (programmée, ou chiffrée faite à la main : D-251) a plus de 7 jours (REV-DE-1, P8b, SAV-4) ;
+ * barre d'avancement avec « Annuler » au même endroit pendant un passage de la sauvegarde programmée, hors de l'écran de
+ * sauvegarde (§ 4.A 6, `ScheduledBanner.tsx`). `RestoreBackupDialog` est exporté pour une éventuelle entrée
  * « Restaurer une sauvegarde » sur l'accueil (demande au coordinateur).
  */
 import { callFor } from '../../api/client';
@@ -9,6 +11,7 @@ import { useQuery } from '../../api/hooks';
 import type { FeatureModule } from '../types';
 import { BackupPage } from './BackupPage';
 import { useScheduleAccess } from './common';
+import { ScheduledProgressBanner } from './ScheduledBanner';
 import './backup.css';
 
 export { RestoreBackupDialog } from './RestoreBackupDialog';
@@ -38,5 +41,10 @@ export const backupFeature: FeatureModule = {
   id: 'backup',
   sections: [{ key: 'backup', label: 'Sauvegarde et restauration', order: 90, render: () => <BackupPage /> }],
   projectTabs: [],
-  moduleBanners: [{ key: 'backup-freshness', order: 10, render: () => <FreshnessBanner /> }],
+  // Le cadre range les bandeaux par `order` : la barre d'avancement (5) passe avant le rappel de fraîcheur (10). Le rappel
+  // reste le premier du tableau (`d235-course-droits-chargements.test.ts` le lit à cette place).
+  moduleBanners: [
+    { key: 'backup-freshness', order: 10, render: () => <FreshnessBanner /> },
+    { key: 'backup-scheduled-progress', order: 5, render: () => <ScheduledProgressBanner /> },
+  ],
 };
