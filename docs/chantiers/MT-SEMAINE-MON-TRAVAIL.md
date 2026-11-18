@@ -66,7 +66,10 @@ Encart présent, compté, ouvert au clic, prouvé par un e2e ; guide ch. 4 (« M
 
 ## Demandes au coordinateur
 
-(aucune)
+- `src/core/ui/templates.ts` (hors attribution) : `MY_WORK_ENCARTS` ne contient pas la clé `this-week`. Pour ne pas toucher ce fichier,
+  la clé est déclarée dans `my-work/data.ts` (`MY_WORK_WEEK`, `myWorkEncarts()`) et ajoutée à la fin de la liste des encarts de l'écran ;
+  les modèles fournis (`providedHome`) ne la portent pas, elle est donc reçue « en dernier » par toute disposition. Si le propriétaire veut
+  la clé dans les trois modèles ou à une autre place, c'est une modification de `templates.ts` (et de `tests/unit/ui-documents.test.ts`).
 
 ## Questions au propriétaire
 
@@ -75,3 +78,24 @@ Encart présent, compté, ouvert au clic, prouvé par un e2e ; guide ch. 4 (« M
 ## Journal
 
 - 2026-11-18 : fiche écrite et chantier lancé par l’orchestrateur (D-253).
+- 2026-11-18 — MT-SEMAINE, session de réalisation (UC-15). **Résultat vérifié** : encart « À faire cette semaine » présent, compté, ouvert au clic.
+  - **Règle** (décision de l'orchestrateur, reprise telle quelle) : éléments ouverts à échéance dans [aujourd'hui ; aujourd'hui+6] (`weekEnd` de
+    `loadMyWork`, la fenêtre des réunions de la semaine) ; borne basse = aujourd'hui, donc jamais un élément déjà « En retard ». Seuls les types
+    ayant un rôle « échéance » comptent (une date de réunion n'est pas une échéance).
+  - **Repris** : `viewCardEntries` (éléments ouverts, date utile, tri) ; `loadMyWork`/`weekEnd`, `scopeWork`/`hasMine`, `workRows`/`rowMeta`,
+    `MyWorkFullList` (liste complète au-delà de douze lignes), `designatedOn` pour « me concerne ». Rien de recopié.
+  - **Fichiers créés** : `src/core/domain/my-work-week.ts`, `tests/unit-web/mt-semaine-encart.test.ts`, `tests/e2e/mt-semaine-encart.spec.ts`.
+    **Modifiés** : `src/renderer/features/my-work/data.ts`, `src/renderer/features/my-work/MyWorkPage.tsx`. **Partagé (ajout seul, fin de fichier)** :
+    `docs/guide/04-projets-vues.md` — nouvelle section « Mon travail : « À faire cette semaine » » (le guide n'avait pas de paragraphe « Mon travail »).
+    Aucun contrat, catalogue des droits, `recovery-fields.ts` ni méthode d'écriture touchés ; aucune couleur nouvelle.
+  - **Vérifications** : `check-overlaps --statique --chantier MT-SEMAINE` : aucun chevauchement (avant). `npm run typecheck` : sans erreur ;
+    `npm run lint:boundaries` : conforme. `vitest` (un à la fois) : `mt-semaine-encart` 3/3 verts (rouge d'abord : 3 échecs, `dueThisWeek`
+    existait déjà mais l'essai de fenêtre a aussi échoué sur un état de test erroné corrigé ensuite) ; non-régression `pil-mon-travail-moi`,
+    `ux-mon-travail-liste`, `ux-mon-travail-copie`, `ui-documents` : 50/50 verts avec le nouveau fichier (0 ignoré). **Cinq mutations tuées** :
+    borne haute `<=`→`<`, borne basse supprimée, filtre « me concerne » retiré, encart absent de `hasMine`, filtre « rôle échéance » retiré.
+    e2e (`build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 run-e2e.mjs`) : `mt-semaine-encart` 1/1, `pil-mon-travail` 1/1, `ux-mon-travail-liste` 3/3.
+  - **Limites** : l'e2e couvre l'espace individuel (nom du profil) ; le cas « équipe » est couvert par l'essai unitaire (compte) seulement.
+    Un élément de type « décision » à échéance peut figurer dans « À faire cette semaine » et dans « Décisions à prendre » (seul le doublon avec
+    « En retard » est exclu, comme demandé). Fuseau : `today` suit l'horloge du poste, comme le reste de l'écran. Ni capture d'écran du guide ni
+    dark theme revus. Dépendances installées par `npm ci --ignore-scripts` puis Electron par le script du dépôt (aucun fichier suivi modifié).
+  - **Décisions ouvertes** : clé `this-week` dans `templates.ts` (voir la demande ci-dessus) ; aucune ligne de contrat à verser au § 8.
