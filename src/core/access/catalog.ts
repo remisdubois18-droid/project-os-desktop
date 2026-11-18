@@ -576,6 +576,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'providers.askRuns': r('Lister les questions posées aux assistants (sans contenu)', 'providers', optProject()),
   'providers.answers': always('Lire ses réponses gardées de l’assistant', 'providers', OWN_ANSWERS),
   'providers.deleteAnswer': always('Effacer une de ses réponses gardées de l’assistant', 'providers', OWN_ANSWERS, 'write'),
+  // --- Chantier AP-T15 (UC-41, D-253) : réglage des données envoyées à l'IA ; ajouts seulement, groupe existant. ---
+  'assistantSettings.dataClasses': r('Lire le réglage des données envoyées à l’IA', 'providers', WS, { anyScope: true }),
+  'assistantSettings.setDataClasses': a('Régler les données envoyées à l’IA (textes longs, personnes, montants)', 'providers'),
+  'assistantSettings.acceptDataClasses': a('Donner ou retirer l’accord d’une connexion pour les données réglées', 'providers'),
+  // --- Fin du bloc AP-T15. ---
   'providers.transcribe': always(
     'Transcrire un enregistrement (jeton d’accord)',
     'providers',

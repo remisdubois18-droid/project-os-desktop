@@ -17,6 +17,7 @@ import { ProviderDialog, TestSteps } from './ProviderDialog';
 import { badgeText, splitTechnical } from './technical';
 import { AssistantConsentRenewal, AssistantEnableDialog, usesAssistantChoices } from './AssistantConsentChoices';
 import { AdminAssistantPanel, adminConnections } from './AdminAssistantPanel';
+import { DataSettingsPanel } from './DataSettingsPanel';
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
@@ -276,6 +277,9 @@ export function ProvidersPage() {
         </table>
         <TechnicalDetails items={assistants.map(techItem)} />
       </section>
+
+      {/* Réglage des données envoyées à l'IA (T15) : remonté quand une connexion change (activation, accord, retrait). */}
+      <DataSettingsPanel key={(configs.data ?? []).map((c) => `${c.id}:${c.rev}`).join('|')} />
 
       {adminConnections(configs.data ?? []).length > 0 && <AdminAssistantPanel connections={adminConnections(configs.data ?? [])} />}
 

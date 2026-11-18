@@ -265,6 +265,38 @@ retrouvent dans les sauvegardes de ce poste. Le résumé n’est **pas gardé** 
 dans le compte rendu** : il est alors écrit dans la section « Résumé proposé par une IA », avec le nom de l’assistant,
 le modèle, la destination, qui l’a repris et la date.
 
+**Choisir les données envoyées à l’IA (administrateur).** Par défaut, l’assistant « Projet » n’envoie que le
+minimum : le nom du projet et son étape ; pour chaque élément des types choisis, sa référence, son type, son titre, son
+état, son étape et ses dates. Dans **Fournisseurs**, le panneau **Données envoyées à l’IA** permet à un administrateur
+de cocher ce qui peut partir **en plus** — aucune case n’est cochée d’avance :
+
+| Donnée | Ce qui part quand elle est cochée |
+|---|---|
+| **Textes longs** | Le contenu des champs de texte long des éléments envoyés (description, commentaire…), coupé à 1 500 caractères par champ |
+| **Personnes** | Les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…) |
+| **Montants** | Les montants prévu, engagé et réalisé des lignes budgétaires que la méthode du projet désigne ; aucun autre nombre |
+
+1. Cochez les données voulues, puis **Enregistrer le réglage**. Le choix vaut pour tous les comptes.
+2. Sous « Accord de chaque connexion pour ces données », cochez la phrase d’accord de chaque connexion concernée, puis
+   **Donner l’accord**. Tant qu’une connexion n’a pas cet accord, ses demandes à l’assistant « Projet » sont **refusées**
+   et rien n’est envoyé ; le message dit quelles données manquent à l’accord.
+3. À chaque demande, l’aperçu dit ce qui a été ajouté et ce qui a été **retiré avant l’envoi** (par exemple « textes
+   longs (3), personnes (2) »), et « Contenu exact de la requête » montre le texte qui partira.
+
+Décocher une donnée la retire aussi des accords déjà donnés : la recocher redemande l’accord. L’accord tombe également
+si la destination de la connexion change ou si son accord général est retiré ou renouvelé. Si le réglage ou l’accord
+change pendant un envoi, la réponse reçue n’est ni affichée ni gardée. Chaque changement est inscrit au journal.
+
+Ne partent **jamais**, quel que soit le réglage : transcriptions, enregistrements, fichiers et contenu des documents,
+historique, éléments supprimés, autres projets, secrets, cotation des risques, et tout nombre qui n’est pas un montant
+de ligne budgétaire. Si trop de données sont cochées pour une seule demande, une donnée entière est retirée (la plus
+volumineuse d’abord) et l’aperçu le dit.
+
+**En espace d’équipe, ce réglage n’est pas encore partagé entre les postes** : il vaut pour le poste où il a été fait.
+Sur un poste où il n’a pas été fait — un poste qui vient de rejoindre l’équipe, par exemple — **aucune** de ces trois
+données n’est envoyée. Le panneau le rappelle. Ce réglage concerne l’assistant « Projet » ; les autres assistants
+envoient ce que décrit leur accord, montré avant chaque envoi.
+
 **Limites.**
 
 - **Réglages et clés par poste.** La connexion, sa clé et l’accord ne valent que pour ce poste ; ils ne suivent pas le
@@ -273,8 +305,8 @@ le modèle, la destination, qui l’a repris et la date.
   du projet (référence, type, titre, état, étape, dates). Administration : les versions publiées des méthodes (types,
   champs, états, étapes) ; les textes de configuration partent **tels que saisis** et peuvent nommer un projet.
   Résumé : des consignes fixes et la transcription de la réunion, en une seule demande. Les éléments non lisibles avec
-  vos droits ne partent pas. L’aperçu liste les « classes de données autorisées ». Ces classes sont fixées par
-  l’assistant : cette version ne propose pas d’écran pour les changer.
+  vos droits ne partent pas. L’aperçu liste les « classes de données autorisées ». Pour l’assistant « Projet », un
+  administrateur peut y ajouter textes longs, personnes et montants (« Choisir les données envoyées à l’IA », plus haut).
 - **Droits.** L’assistant Projet demande de pouvoir lire le projet entier : pas d’assistant sur une copie partielle.
   En équipe, il faut avoir choisi son compte (« Choisissez votre compte pour utiliser l’assistant. »). Le résumé n’est
   proposé qu’en espace individuel et si la réunion a une transcription sur ce poste.
