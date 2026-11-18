@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/imp-mpp`
 - **UC** : UC-06
-- **État** : prévu — moment A du 2026-11-18 (D-253) ; passe à « actif » au lancement de la session
+- **État** : actif — session du 2026-11-18 (moment A, D-253) ; travail poussé sur `claude/imp-mpp`, à intégrer par l'orchestrateur
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Lire les fichiers `.mpp` de MS Project. **Étape 1, avant tout code** : évaluer la licence de MPXJ (LGPL 2.1 annoncée) et de ses dépendances, l'écrire dans `docs/formats/MPP.md` ; adoption seulement comme composant **séparé, non modifié, facultatif**, lancé dans un processus à part, préparé sur le poste comme le lecteur Access (`npm run prepare:access`, JDK 21) — si un doute juridique reste, arrête-toi à l'étape 1 et écris la question au propriétaire. Étape 2 : lecture des tâches, dates, durées, jalons, dépendances (avec leur type et décalage, gardés dans des champs) et ressources vers l'assistant d'import existant ; refus clairs (fichier protégé, version inconnue, composant absent) ; aucun envoi réseau.
 
@@ -74,12 +74,95 @@
 
 ## Demandes au coordinateur
 
-(aucune)
+- **IMP-MPP-1 (contrat `ImportSource.format`, `src/core/contracts/api/imports.ts`)** : ajouter la valeur `'mpp'`. En
+  attendant, `loadMppTable` (`imports/service.ts`) déclare `format: 'mspdi'` (le nom du fichier garde `.mpp`) ; une fois
+  la valeur ajoutée, remplacer ce seul `'mspdi' as const` par `'mpp' as const`. Ligne de journal proposée pour le § 8 de
+  `docs/CONTRACTS.md` : « 2026-11-18 — IMP-MPP : `ImportSource.format` reçoit `'mpp'` (planning Microsoft Project
+  binaire lu par le lecteur facultatif) ; ajout seul, aucune valeur retirée. »
+- **IMP-MPP-2 (`src/renderer/features/imports/ImportWizard.tsx`)** : ajouter `mpp` aux extensions du filtre
+  « planification » (l. 58) et traiter `format === 'mpp'` comme `mpx`/`mspdi` (l. 320 et 353, libellé « planning MS
+  Project (.mpp) » dans `FORMAT_LABELS`). Aujourd'hui le `.mpp` n'est choisi qu'en tapant son nom ou par « Tous les
+  fichiers » si le dialogue le propose, et s'affiche « XML de projet ».
+- **IMP-MPP-3 (`tests/unit/formats-matrix.test.ts`, l. 360)** : le libellé épinglé de la case `mpp`/`imports`/`import`
+  devient « partiel F2 — MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21) » ;
+  puis régénérer `docs/formats/MATRICE.md`. Proposition : une entrée « non éprouvée sur ce poste » pour le lecteur `.mpp`
+  dans `OPTIONAL_COMPONENT_PROOFS` (même règle qu'Access, `PROJECT_OS_REQUIRE_MPP=1`) avant d'ajouter
+  `tests/integration/imp-mpp-import.test.ts` aux `proofs` de la déclaration (non ajouté : la case serait « manquante »
+  sur un poste sans composant).
+- **IMP-MPP-4 (`src/core/formats/inventory.ts`, l. 104)** : la note « MPP binaire non pris en charge » devient « MPP
+  binaire par le lecteur facultatif (MPXJ, Java 21) ».
+- **IMP-MPP-5 (documents, `src/backend/modules/documents/service.ts` l. 2942)** : l'aperçu d'une **pièce** `.mpp` dit
+  toujours « non pris en charge » ; il pourrait reprendre `readMpp` (hors mission de la fiche, à décider).
+- **IMP-MPP-6 (aide unique, CH-12)** : `javaExecutable` et `javaEnvironment` sont recopiés de `imports/access.ts`
+  (non exportés) ; proposition : les sortir dans `src/backend/util/` pour les deux lecteurs.
+- **IMP-MPP-7 (recette)** : préparer le lecteur `.mpp` dans les recettes qui préparent Access
+  (`NODE_USE_ENV_PROXY=1 npm run prepare:mpp -- --echantillons`, puis `PROJECT_OS_REQUIRE_MPP=1`) ; e2e FIN-D et W3-6
+  (« faux `.mpp` refusé ») restent justes avec ou sans composant (constaté), mais leur commentaire « non pris en charge »
+  décrit désormais un faux fichier ou un poste sans lecteur.
+- **Fichiers partagés, ajouts annoncés** : `package.json` (ligne `prepare:mpp` ; la virgule ajoutée en fin de la ligne
+  `prepare:access` est la seule retouche d'une ligne existante, imposée par JSON) ; `src/backend/modules/imports/service.ts`
+  (zone SEC : imports de `mpp`, champs `mppReads`/`currentMpp`, méthodes `prepareMpp`/`loadMppTable`, une ligne dans
+  `prepareDatabase`, `loadTable` et `analyse` ; seule la branche `.mpp` de `readSource` est remplacée) ;
+  `docs/guide/10-import.md` (section « Importer un planning Microsoft Project `.mpp` »).
 
 ## Questions au propriétaire
 
-(aucune)
+- **IMP-MPP-Q1 (licence, diffusion)** : le lecteur n'est préparé que sur le poste (comme Access) et n'entre pas dans
+  l'installateur. Faut-il le livrer dans l'installateur (`resources/mpp`) ? Cela ferait de Project OS un distributeur de
+  MPXJ (LGPL-2.1) : texte, source et remplaçabilité sont déjà prêts dans le composant, mais la LGPL § 6 demande aussi de
+  permettre l'ingénierie inverse de l'« œuvre qui utilise la bibliothèque » (la passerelle seule, ou le produit ?) ; avis
+  juridique à prendre avant toute diffusion (`docs/formats/MPP.md`, § 1.3). Options : (a) rester « préparé sur le
+  poste » ; (b) livrer après avis juridique ; (c) écarter MPXJ.
+- **IMP-MPP-Q2 (fichiers d'essai, R-44)** : les cinq fichiers `.mpp` d'essai du projet MPXJ portent des noms réels dans
+  leurs propriétés (auteurs « Wade Golden », « Jon Iles », « Davis Langdon », société « Steelray Software ») ; ils sont
+  téléchargés à empreinte épinglée dans `build/mpp-echantillons`, **pas versionnés**. Les versionner sous
+  `tests/fixtures/imports/mpp/` (comme R-45 pour libvisio) ? Options : (a) les versionner tels quels ; (b) garder le
+  téléchargement épinglé.
 
 ## Journal
 
 - 2026-11-18 : fiche écrite et chantier lancé par l’orchestrateur (D-253).
+- 2026-11-18 (session IMP-MPP) :
+  - **UC couverts** : UC-06 (lecture des `.mpp` par l'assistant d'import, lecteur facultatif). Non clos : produit
+    assemblé non vérifié (intégration à faire), demandes IMP-MPP-1 à 7 et questions Q1, Q2 ouvertes.
+  - **Étape 1 (licence)** : MPXJ 16.11.0 LGPL-2.1-or-later (POM, `LICENSE` du tag, en-têtes lus) ; dépendances retenues
+    toutes Apache-2.0 ; aucune GPL/AGPL dans l'arbre (`mvn dependency:tree`). Doute restant limité à la **diffusion** dans
+    l'installateur → Q1 ; étape 2 conduite dans le seul mode « préparé sur le poste » (`docs/formats/MPP.md`).
+  - **Fichiers créés** : `scripts/prepare-mpp.mjs`, `src/core/imports/mpp.ts`, `src/backend/modules/imports/mpp.ts`,
+    `docs/formats/MPP.md`, `tests/unit/imp-mpp-table.test.ts`, `tests/integration/imp-mpp-lecteur.test.ts`,
+    `tests/integration/imp-mpp-import.test.ts`, `tests/e2e/imp-mpp-import.spec.ts`,
+    `tests/fixtures/imports/mpp/resultat-synthetique.json`. **Modifiés** : `src/core/imports/formats-extra.ts` (case `mpp`),
+    cette fiche ; partagés (ajouts annoncés ci-dessus) : `package.json`, `src/backend/modules/imports/service.ts`,
+    `docs/guide/10-import.md`.
+  - **Repris (CH-12)** : `mspdiTaskTable`/`mspdiResourceTable` (table du XML de projet), `joinBounded` et
+    `PLANNING_LIMITS` (`mpx.ts`), `runExternal`, `runInWorkDirectory`, `readBoundedFile`, `sha256`, `appIsPackaged`, et la
+    conduite de `prepare-access.mjs`/`imports/access.ts` (préparation épinglée, témoin, copies privées) ; détection de Java
+    recopiée (IMP-MPP-6).
+  - **Rouge d'abord** (code d'avant, nouveaux essais) : `3 failed (3)`, `6 failed (6)` — modules `mpp` introuvables pour
+    l'unitaire et le lecteur ; l'import : `PosError { code: "UNSUPPORTED" }` (refus FIN-D) au lieu de la lecture.
+  - **Vert** : `npx vitest run tests/unit/imp-mpp-table.test.ts tests/integration/imp-mpp-lecteur.test.ts
+    tests/integration/imp-mpp-import.test.ts` → 3 fichiers, **25 réussis**, 0 échec, 0 ignoré (composant et
+    échantillons préparés). `npx vitest run tests/integration/imports tests/unit/imports` → 23 fichiers réussis,
+    1 ignoré ; 253 réussis, 75 ignorés (Access, ODB non préparés ici), 0 échec. `recovery-fields-inventory`,
+    `f3b-garde-inventaire`, `imports-formats-extra`, `fin-d-mpp-piece` → 44 réussis. `npm run typecheck` et
+    `npm run lint:boundaries` → conformes. `node scripts/build.mjs` → réussi ; `PROJECT_OS_REQUIRE_ACCESS=1 node
+    scripts/run-e2e.mjs` : `imp-mpp-import.spec.ts` (avec `PROJECT_OS_REQUIRE_MPP=1`) **réussi**,
+    `fin-d-mpp-non-pris-en-charge.spec.ts` et `w3-6-imports.spec.ts` **réussis** composant présent, FIN-D **réussi**
+    composant retiré.
+  - **Échecs connus, hors de ce chantier ou demandés** : `tests/unit/formats-matrix.test.ts` → 3 échecs : (1) ONE et ODB
+    non préparés dans ce conteneur (échoue aussi sans mes changements, constaté) ; (2) libellé épinglé l. 360 et (3)
+    `MATRICE.md` à régénérer (IMP-MPP-3). `tests/unit/formats-pieces.test.ts` : un échec ONE (lecteur OneNote non
+    construit ici), sans lien.
+  - **Mutations tuées (4)** : M1 décalages vidés dans `mppTaskTable` → 2 échecs unitaires ; M2 passerelle construite
+    avec `setRespectPasswordProtection(false)` → l'essai « fichier protégé » échoue ; M3 ligne `currentMpp` retirée
+    d'`analyse` → 5 échecs d'intégration ; M4 contrôle des empreintes retiré → l'essai « composant altéré » échoue.
+    Code rétabli après chaque mutation (diff vérifié, composant repréparé).
+  - **Aucun envoi réseau** : `strace -f -e trace=connect,sendto,sendmsg,bind` sur trois lectures → aucune connexion hors
+    `nscd` local ; lecture réussie sous `unshare -rn`.
+  - **Contrôle des chevauchements** : `node scripts/controle/check-overlaps.mjs --statique --chantier IMP-MPP` avant le
+    premier changement et à la fin → « aucun chevauchement trouvé », 4 points « à examiner » connus (attribution double
+    SEC/IMP-MPP sur `imports/**`, `formats.ts` non attribué, UC-06 partagé).
+  - **Limites** : installateur sans lecteur (Q1) ; Windows et Microsoft Project non qualifiés ; calendriers, coûts,
+    champs personnalisés, sous-projets non importés ; liens importés comme texte ; format déclaré `mspdi` (IMP-MPP-1) ;
+    dossier de travail resté signalé au journal du poste seulement ; filtre du dialogue sans `.mpp` (IMP-MPP-2).
+
