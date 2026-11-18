@@ -21,6 +21,7 @@ import { hasAssistantData, ProviderService } from './service';
 import { AnswerStore } from './answers';
 import { DataClassStore } from './data-classes';
 import { FillService } from './fill';
+import { FormulaService } from './formula';
 
 // Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
 const service = (s: WorkspaceSession, secrets: SecretStore, call: ConstructorParameters<typeof ProviderService>[2]) =>
@@ -38,6 +39,10 @@ const dataClassStore = (s: WorkspaceSession) => s.service('providers.dataClasses
 /** Remplissage annulable d'un champ (IA-ANON, étape 3) : même session, **registre des envois du moteur des questions** (jamais le coffre). */
 const fillService = (s: WorkspaceSession, ask: AskService, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>) =>
   s.service('providers.fill', (x) => new FillService(x, ask.ledger, call as never));
+
+/** Formule proposée par l'assistant (IA-ANON, étape 5) : structure seulement, rien n'est écrit. */
+const formulaService = (s: WorkspaceSession, ask: AskService, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>) =>
+  s.service('providers.formula', (x) => new FormulaService(x, ask.ledger, call as never));
 
 export const providersModule: BackendModule = {
   id: 'providers',
@@ -70,6 +75,7 @@ export const providersModule: BackendModule = {
     const ask = () => askService(ctx.requireSession(), ctx.secrets, call);
     const dataClasses = () => dataClassStore(ctx.requireSession());
     const fills = () => fillService(ctx.requireSession(), ask(), call);
+    const formulas = () => formulaService(ctx.requireSession(), ask(), call);
     /** Compte qui règle (mode équipe : le compte choisi) et état de l'équipe, lus par le dispatcher. */
     const accessStatus = async () => {
       const status = (await call('access.status', undefined as never)) as { team: boolean; currentAccount: { id: string } | null };
@@ -100,6 +106,8 @@ export const providersModule: BackendModule = {
         dataClasses().accept(svc().get(p.configId), p.classes, (await accessStatus()).accountId);
         return dataClassesState();
       },
+      'assistantFill.formulaPreview': (p) => formulas().preview(p),
+      'assistantFill.formula': (p) => formulas().propose(p),
       'assistantFill.preview': (p) => fills().preview(p),
       'assistantFill.fill': (p) => fills().fill(p),
       'assistantFill.marks': (p) => fills().marks(p),

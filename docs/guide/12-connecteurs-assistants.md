@@ -498,6 +498,18 @@ l’onglet **Assistants** du projet. La réponse de l’assistant n’est gardé
 marque ne contient aucune valeur. Limites : enregistrez vos modifications en cours avant de remplir ; la connexion doit
 être accordée à l’assistant « Projet » ; **en espace d’équipe, le remplissage n’est pas proposé dans cette version**.
 
+**Formule proposée par l’assistant.** Dans **Méthodes**, sur un brouillon, onglet **Types d’éléments**, ouvrez
+**Formule proposée par l’assistant** : choisissez le type, le champ à calculer, la connexion, et écrivez ce que le champ
+doit calculer (« le reste à engager : prévu moins engagé »). L’assistant ne reçoit que la **structure** du type — la
+clé, le libellé et le type de chaque champ — et votre phrase : **aucune valeur, aucun élément, aucun titre**. L’aperçu
+le montre mot pour mot. La formule qu’il rend n’est jamais exécutée telle quelle : Project OS la lit, la fait juger par
+les règles de la méthode (champs connus, pas de calcul en boucle, type calculable) et **calcule son résultat sur ce
+poste** sur quelques éléments d’un projet de cette méthode, quand il y en a. Une formule refusée n’est pas applicable,
+et l’écran dit pourquoi. **Appliquer au brouillon** modifie le brouillon comme vous l’auriez fait à la main ; rien
+n’est enregistré ni publié sans vous. Un champ devenu calculé n’est plus obligatoire et perd sa valeur par défaut. La
+connexion doit être accordée à l’assistant « Administration ». Limite : sur la copie d’une méthode, aucun projet
+n’utilise encore le brouillon ; l’écran dit alors qu’il n’a pas d’élément pour montrer un exemple.
+
 **IA de ce poste d’abord, et demande « ne rien conserver ».** Quand plusieurs connexions sont activées, les assistants
 proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste) : elle est choisie
 par défaut, et vous pouvez en choisir une autre dans la liste. Pour une connexion hors du poste, l’aperçu dit ce qu’il
