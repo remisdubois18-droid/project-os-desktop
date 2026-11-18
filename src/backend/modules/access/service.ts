@@ -65,6 +65,7 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { parseColumn, parseSource } from '../../../core/documents/sources';
 import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { reducePlanningDays } from '../../../core/domain/workday-spans';
 import type { PlanningDays } from '../../../core/contracts/api/planning';
 import { readCalendars } from '../workcal/read';
@@ -1915,6 +1916,7 @@ export class AccessService {
         items.filter((i) => reads.item(i.id)),
         capacities,
         this.workDays(),
+        this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory(),
       ),
       ignoredCapacities: load.ignoredCapacities,
     };
@@ -1965,7 +1967,7 @@ export class AccessService {
         r.resource !== null && r.capacity !== null ? [{ resource: r.resource, unit: g.unit, period: shared.period, capacity: r.capacity, updatedAt: '', updatedBy: '' }] : [],
       ),
     );
-    return computeSharedWorkload(inputs, shared.period, capacities, shared.includeClosed, this.workDays());
+    return computeSharedWorkload(inputs, shared.period, capacities, shared.includeClosed, this.workDays(), this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
   }
 
   /**

@@ -31,4 +31,22 @@ export const peopleMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'people.0002_distinct',
+    description: 'Refus mémorisés de la liste des personnes : paires de noms dites « deux personnes différentes » (propres au poste)',
+    up(db) {
+      db.exec(`
+        -- RES-PERS2 : un refus (« ce sont deux personnes différentes ») pour deux noms écrits ainsi, dans l'ordre des propositions de fusion
+        -- (alphabétique français, espaces de bord retirés avant l'écriture) ; qui a décidé, et quand. Jamais une fusion : aucune clé vers
+        -- people ni people_aliases, un refus ne suit ni un renommage ni un retrait.
+        CREATE TABLE people_distinct (
+          name_a TEXT NOT NULL,
+          name_b TEXT NOT NULL,
+          decided_at TEXT NOT NULL,
+          decided_by TEXT NOT NULL,
+          PRIMARY KEY (name_a, name_b)
+        );
+      `);
+    },
+  },
 ];

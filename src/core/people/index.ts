@@ -11,6 +11,10 @@
  *   - **proposer** (écritures voisines, à confirmer) : `normalizeLabel` de `domain/text.ts` (CH-12 : casse, accents, ponctuation,
  *     espaces), puis, mot à mot sur cette même forme, une initiale à la place d'un prénom (« J. Martin » et « Jean Martin »).
  * Une proposition n'est jamais une fusion : rien n'est rapproché sans confirmation.
+ *
+ * RES-PERS2 — **refus mémorisé** (« ce sont deux personnes différentes ») : une paire de noms pour laquelle la fusion n'est plus proposée.
+ * Un refus n'est jamais une fusion (aucun alias, aucun regroupement), sa levée non plus ; il vaut pour ces deux noms **écrits ainsi**
+ * (`sameName`, comme un alias — aucune autre règle de comparaison) : un nom renommé ou fusionné sous un autre nom peut être proposé de nouveau.
  */
 import { normalizeLabel } from '../domain/text';
 import { normalizeName, sameName } from '../domain/workcal-resolve';
@@ -20,6 +24,8 @@ export const PERSON_NAME_MAX = 200;
 /** Nombre maximal de personnes de la liste et d'alias d'une personne (bornes de transport, très au-delà de l'usage). */
 export const PEOPLE_MAX = 2000;
 export const PERSON_ALIASES_MAX = 50;
+/** Nombre maximal de refus mémorisés (« deux personnes différentes ») : borne de transport, très au-delà de l'usage. */
+export const PEOPLE_DISTINCT_MAX = PEOPLE_MAX;
 
 /** Une personne de la liste. Minimisation : un nom, un compte lié facultatif, ses autres écritures ; rien d'autre. */
 export interface PersonEntry {
@@ -33,6 +39,28 @@ export interface PersonEntry {
 
 export interface PeopleDirectory {
   readonly people: readonly PersonEntry[];
+  /**
+   * RES-PERS2 — refus mémorisés : paires de noms dites « deux personnes différentes ». `mergeProposals` ne les propose plus ; elles ne
+   * regroupent ni ne séparent rien (`personResolver` ne les lit pas). Absent : aucun refus.
+   */
+  readonly distinct?: readonly (readonly [string, string])[];
+}
+
+/** Ce que la fabrique lit d'un état de la liste (`people.list`) : les personnes, leurs autres écritures, les refus mémorisés. */
+export interface PeopleDirectoryInput {
+  readonly people: readonly { readonly id: string; readonly name: string; readonly accountId: string | null; readonly aliases: readonly { readonly name: string }[] }[];
+  readonly distinct?: readonly { readonly names: readonly [string, string] }[];
+}
+
+/**
+ * **Seule fabrique** de la liste lue par les calculs (propositions, charge, règles d'écriture), côté serveur comme côté écran : tout ce
+ * qu'un calcul doit lire de la liste passe ici, pour qu'aucun appelant n'oublie les refus mémorisés.
+ */
+export function directoryOf(state: PeopleDirectoryInput): PeopleDirectory {
+  return {
+    people: state.people.map((p) => ({ id: p.id, name: p.name, accountId: p.accountId, aliases: p.aliases.map((a) => a.name) })),
+    distinct: (state.distinct ?? []).map((d) => [d.names[0], d.names[1]] as const),
+  };
 }
 
 export const EMPTY_PEOPLE: PeopleDirectory = { people: [] };
@@ -132,15 +160,61 @@ export interface MergeProposal {
  */
 export function mergeProposals(names: readonly string[], dir: PeopleDirectory | null | undefined): MergeProposal[] {
   const resolver = personResolver(dir);
-  const distinct = [...new Set(names.map((n) => resolver.canonical(n)).filter((n) => n !== ''))].sort((a, b) => a.localeCompare(b, 'fr') || (a < b ? -1 : 1));
+  const unique = [...new Set(names.map((n) => resolver.canonical(n)).filter((n) => n !== ''))].sort(byProposalOrder);
   const out: MergeProposal[] = [];
-  for (let i = 0; i < distinct.length; i += 1) {
-    for (let j = i + 1; j < distinct.length; j += 1) {
-      const reason = closeNames(distinct[i]!, distinct[j]!);
-      if (reason) out.push({ names: [distinct[i]!, distinct[j]!], reason });
+  for (let i = 0; i < unique.length; i += 1) {
+    for (let j = i + 1; j < unique.length; j += 1) {
+      const reason = closeNames(unique[i]!, unique[j]!);
+      // RES-PERS2 : une paire dite « deux personnes différentes » ne se propose plus (refus mémorisé, écriture exacte).
+      if (reason && !isDistinctPair(dir, unique[i]!, unique[j]!)) out.push({ names: [unique[i]!, unique[j]!], reason });
     }
   }
   return out;
+}
+
+/** Ordre des deux noms d'une proposition (et d'un refus mémorisé) : alphabétique français, puis ordre des signes. */
+const byProposalOrder = (a: string, b: string): number => a.localeCompare(b, 'fr') || (a < b ? -1 : a > b ? 1 : 0);
+
+/** RES-PERS2 — ces deux noms, écrits ainsi (`sameName`), sont-ils une paire refusée ? Sans ordre. */
+export function isDistinctPair(dir: PeopleDirectory | null | undefined, a: string, b: string): boolean {
+  return (dir?.distinct ?? []).some(([x, y]) => (sameName(x, a) && sameName(y, b)) || (sameName(x, b) && sameName(y, a)));
+}
+
+export type DistinctPlan = { ok: true; names: [string, string] } | { ok: false; message: string };
+
+/** Les deux noms d'un refus, espaces de bord retirés, dans l'ordre des propositions ; `null` : une écriture vide ou hors borne. */
+export function distinctPairOf(aRaw: string, bRaw: string): [string, string] | null {
+  const a = normalizeName(aRaw);
+  const b = normalizeName(bRaw);
+  if (a === '' || b === '' || a.length > PERSON_NAME_MAX || b.length > PERSON_NAME_MAX) return null;
+  return byProposalOrder(a, b) <= 0 ? [a, b] : [b, a];
+}
+
+/**
+ * RES-PERS2 — règles d'un refus (« ce sont deux personnes différentes »), sans rien écrire. La paire doit être une proposition possible :
+ * deux écritures **voisines** (`closeNames`), qui ne sont pas déjà la même personne, et dont aucune n'est l'alias d'une personne (les
+ * propositions portent sur le nom de la personne). Refuser n'écrit ni alias ni personne.
+ */
+export function planDistinct(dir: PeopleDirectory, aRaw: string, bRaw: string): DistinctPlan {
+  const names = distinctPairOf(aRaw, bRaw);
+  if (!names) {
+    return { ok: false, message: normalizeName(aRaw) === '' || normalizeName(bRaw) === '' ? 'Indiquez les deux écritures à distinguer.' : `Le nom d’une personne tient en ${PERSON_NAME_MAX} signes au plus.` };
+  }
+  const [a, b] = names;
+  if (a === b) return { ok: false, message: `« ${a} » : c’est la même écriture, il n’y a rien à distinguer.` };
+  const resolver = personResolver(dir);
+  const [pa, pb] = [resolver.canonical(a), resolver.canonical(b)];
+  if (pa === pb) {
+    const [alias, name] = pa === a ? [b, a] : [a, pa];
+    return { ok: false, message: `« ${alias} » est déjà une autre écriture de « ${name} » : pour les distinguer, défaites d’abord cette fusion dans la liste des personnes.` };
+  }
+  for (const [name, person] of [[a, pa], [b, pb]] as const) {
+    if (person !== name) return { ok: false, message: `« ${name} » est une autre écriture de « ${person} » : la proposition de fusion porte sur le nom « ${person} ».` };
+  }
+  if (closeNames(a, b) === null) {
+    return { ok: false, message: `« ${a} » et « ${b} » ne sont pas des écritures voisines : aucune fusion n’est proposée pour elles, il n’y a rien à refuser.` };
+  }
+  return { ok: true, names };
 }
 
 export type NameCheck = { ok: true; name: string } | { ok: false; message: string };

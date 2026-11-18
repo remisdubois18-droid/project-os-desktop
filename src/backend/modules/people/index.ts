@@ -2,7 +2,8 @@
  * Module backend « people » — responsable : chantier RES-PERS (liste des personnes de l'espace ; UC-18, UC-16, UC-20, UC-36).
  * Migrations : identifiants `people.NNNN_nom`. Méthodes d'API : `people.*` (contrat : src/core/contracts/api/people.ts).
  *
- * **Propre au poste** tant que le partage en équipe est en pause (fiche RES-PERS) : les deux tables ne sont ni répliquées ni dans le
+ * **Propre au poste** tant que le partage en équipe est en pause (fiche RES-PERS) : les trois tables (dont `people_distinct`, refus
+ * mémorisés de RES-PERS2) ne sont ni répliquées ni dans le
  * fichier d'un projet, aucune méthode n'est captée ni rejouée, aucun événement. Ce qu'il faudrait pour la répliquer est écrit en
  * demande dans la fiche du chantier, sans toucher `sync/**`.
  */
@@ -28,6 +29,8 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
     'people.remove': (p) => svc().remove(p.id),
     'people.merge': async (p) => svc().merge(p.keep, p.absorb, await accounts()),
     'people.unmerge': (p) => svc().unmerge(p.id, p.alias),
+    'people.markDistinct': (p) => svc().markDistinct(p.names[0], p.names[1]),
+    'people.unmarkDistinct': (p) => svc().unmarkDistinct(p.names[0], p.names[1]),
   };
 }
 
@@ -39,5 +42,5 @@ export const peopleModule: BackendModule = {
   onSessionOpen(session) {
     session.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, (s) => ({ directory: () => readPeopleDirectory(s.db) }));
   },
-  replication: { stationTables: ['people', 'people_aliases'], uncapturedMethods: ['people.*'] },
+  replication: { stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] },
 };

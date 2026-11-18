@@ -9,17 +9,33 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import type { PeopleState, PersonRecord } from '../../../core/contracts/api/people';
 import { sameName } from '../../../core/domain/workcal-resolve';
-import { mergeProposals, PERSON_NAME_MAX, type MergeProposal } from '../../../core/people';
+import { directoryOf, mergeProposals, PERSON_NAME_MAX, type MergeProposal } from '../../../core/people';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { notifyPeopleChanged, usePeopleChanged } from '../../components/people-context';
-import { MergeDialog, useCanMerge } from './merge-dialog';
+import { MergeDialog, useCanMerge, usePeopleRight } from './merge-dialog';
 import { callIfAllowed } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
-import { linkConfirmText, PEOPLE_INTRO, PEOPLE_LIST_NO_RIGHT, PEOPLE_MERGE_RULE, PEOPLE_NO_RIGHT, PEOPLE_SECTION_LABEL, PEOPLE_STATION_NOTE, proposalText, RENAME_NOTE, unmergedToast } from './people-messages';
+import {
+  againToast,
+  DISTINCT_AGAIN,
+  DISTINCT_RULE,
+  DISTINCT_SECTION_TITLE,
+  linkConfirmText,
+  PEOPLE_INTRO,
+  PEOPLE_LIST_NO_RIGHT,
+  PEOPLE_MERGE_RULE,
+  PEOPLE_NO_RIGHT,
+  PEOPLE_REMOVE_NOTE,
+  PEOPLE_SECTION_LABEL,
+  PEOPLE_STATION_NOTE,
+  proposalText,
+  RENAME_NOTE,
+  unmergedToast,
+} from './people-messages';
 import './people.css';
 
 type Accounts = readonly { id: string; name: string }[];
@@ -63,7 +79,24 @@ function UnlinkDialog({ p, busy, onUnlink, onClose }: { p: PersonRecord; busy: b
   );
 }
 
-function PersonRow({ p, accounts, team, canEdit, busy, run }: { p: PersonRecord; accounts: Accounts; team: boolean; canEdit: boolean; busy: boolean; run: (work: () => Promise<PeopleState>, done?: string) => Promise<boolean> }) {
+function PersonRow({
+  p,
+  accounts,
+  team,
+  canEdit,
+  canRemove,
+  busy,
+  run,
+}: {
+  p: PersonRecord;
+  accounts: Accounts;
+  team: boolean;
+  canEdit: boolean;
+  /** RES-PERS2 : retirer reste à l'Administrateur — droit lu à part (`people.remove`). */
+  canRemove: boolean;
+  busy: boolean;
+  run: (work: () => Promise<PeopleState>, done?: string) => Promise<boolean>;
+}) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [unlinking, setUnlinking] = useState(false);
   const account = p.accountId ? accounts.find((a) => a.id === p.accountId) : undefined;
@@ -193,9 +226,11 @@ function PersonRow({ p, accounts, team, canEdit, busy, run }: { p: PersonRecord;
             <Button size="sm" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
               Renommer
             </Button>
-            <Button size="sm" disabled={busy} onClick={() => void remove()} aria-label={`Retirer ${p.name} de la liste`}>
-              Retirer
-            </Button>
+            {canRemove && (
+              <Button size="sm" disabled={busy} onClick={() => void remove()} aria-label={`Retirer ${p.name} de la liste`}>
+                Retirer
+              </Button>
+            )}
           </div>
         </td>
       )}
@@ -220,6 +255,9 @@ export function PeopleList() {
   const access = useQuery(() => call('access.status'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const canMerge = useCanMerge();
   const canEdit = canMerge === true;
+  // RES-PERS2 : droits lus à part — retirer (Administrateur), lever un refus mémorisé.
+  const canRemove = usePeopleRight('people.remove') === true;
+  const canUnmark = usePeopleRight('people.unmarkDistinct') === true;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [name, setName] = useState('');
@@ -234,9 +272,11 @@ export function PeopleList() {
   const bare = accounts.filter((a) => !people.some((p) => p.accountId === a.id || sameName(p.name, a.name))).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const known = useMemo(() => [...people.map((p) => p.name), ...accounts.map((a) => a.name)], [people, accounts]);
   const proposals: MergeProposal[] = useMemo(
-    () => mergeProposals(known, { people: people.map((p) => ({ id: p.id, name: p.name, accountId: p.accountId, aliases: p.aliases.map((a) => a.name) })) }),
-    [known, people],
+    // RES-PERS2 : `directoryOf`, seule fabrique de la liste lue par un calcul — les paires refusées ne sont plus proposées.
+    () => mergeProposals(known, list.data ? directoryOf(list.data) : null),
+    [known, list.data],
   );
+  const distinct = list.data?.distinct ?? [];
 
   const run = async (work: () => Promise<PeopleState>, done?: string): Promise<boolean> => {
     setBusy(true);
@@ -271,6 +311,11 @@ export function PeopleList() {
       </p>
       <ErrorBanner error={list.error ?? error} />
       {list.data === null ? <NoRightNote>{PEOPLE_LIST_NO_RIGHT}</NoRightNote> : canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
+      {list.data && canEdit && !canRemove && people.length > 0 && (
+        <p className="small muted" data-people="note-retirer">
+          {PEOPLE_REMOVE_NOTE}
+        </p>
+      )}
       {!list.data ? (
         list.data !== null && !list.error && <Spinner />
       ) : (
@@ -292,7 +337,7 @@ export function PeopleList() {
                   </thead>
                   <tbody>
                     {people.map((p) => (
-                      <PersonRow key={p.id} p={p} accounts={accounts} team={team} canEdit={canEdit} busy={busy} run={run} />
+                      <PersonRow key={p.id} p={p} accounts={accounts} team={team} canEdit={canEdit} canRemove={canRemove} busy={busy} run={run} />
                     ))}
                     {bare.map((a) => (
                       <tr key={a.id} data-person={a.name}>
@@ -357,11 +402,42 @@ export function PeopleList() {
               </form>
             )}
           </section>
+          {distinct.length > 0 && (
+            <section aria-labelledby="people-distinct-title" data-people="distinctes">
+              <h3 id="people-distinct-title">
+                {DISTINCT_SECTION_TITLE} ({distinct.length})
+              </h3>
+              <p className="small">{DISTINCT_RULE}</p>
+              <ul className="people-aliases">
+                {distinct.map((d) => (
+                  <li key={d.names.join('\u0000')} data-people-distinct={d.names.join(' | ')}>
+                    <span>
+                      « {d.names[0]} » et « {d.names[1]} »
+                    </span>
+                    <span className="small muted">
+                      noté par {d.decidedBy}, le {formatDateTime(d.decidedAt)}
+                    </span>
+                    {canUnmark && (
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void run(() => call('people.unmarkDistinct', { names: [d.names[0], d.names[1]] }), againToast(d.names))}
+                        aria-label={`${DISTINCT_AGAIN} la fusion de « ${d.names[0]} » et « ${d.names[1]} »`}
+                      >
+                        {DISTINCT_AGAIN}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
       {merging && (
         <MergeDialog
           names={merging}
+          refusable={proposals.some((p) => (p.names[0] === merging[0] && p.names[1] === merging[1]) || (p.names[0] === merging[1] && p.names[1] === merging[0]))}
           listed={people.map((p) => p.name)}
           known={known}
           onClose={() => setMerging(null)}
