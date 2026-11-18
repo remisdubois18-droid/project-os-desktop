@@ -9,24 +9,14 @@
  * `export-board.ts`).
  */
 import { existsSync, statSync } from 'node:fs';
-import { basename, extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import { isWindowsReservedName } from '../../../core/domain/archive-paths';
-import { isProgramFile } from '../../../core/documents/program-files';
 import { planningSpan } from '../../../core/domain/workday-spans';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { timelinePrintCounts, timelinePrintDocument, withRunningHeads, type TimelinePrintGroup } from '../../../core/documents/timeline-print';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { checkFileName } from './export-board';
 import type { ModuleContext } from '../types';
-
-/** Nom de fichier utilisable : même règle que `export-board.ts` (non exportée par ce fichier d'un autre chantier : voir « Demandes au coordinateur » de la fiche). */
-function checkFileName(path: string): void {
-  const name = basename(path);
-  const stem = extname(name).toLowerCase() === '.pdf' ? name.slice(0, -4) : name;
-  if (/:/.test(name) || isWindowsReservedName(name) || isWindowsReservedName(stem) || isProgramFile(stem) || isProgramFile(name))
-    throw new PosError('VALIDATION', 'Ce nom de fichier n’est pas utilisable : évitez les « : », les noms réservés de Windows et les noms de programmes.');
-}
 
 export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents.exportTimelinePdf'>): Promise<ApiResult<'documents.exportTimelinePdf'>> {
   const session = ctx.requireSession();

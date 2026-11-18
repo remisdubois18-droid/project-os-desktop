@@ -138,12 +138,16 @@ export function timelinePrintCounts(groups: readonly TimelinePrintGroup[], unpla
   return { items: new Set(groups.flatMap((g) => g.rows.map((r) => r.ref))).size, unplanned: unplanned.length };
 }
 
-/** Texte sûr dans une chaîne CSS entre guillemets : sans contrôle, `\`, `"`, `<` ni `>` (aucune sortie de la feuille de style). */
+/**
+ * Texte sûr dans une chaîne CSS entre guillemets : sans contrôle, `\`, `"`, `<` ni `>` (aucune sortie de la feuille de style). Coupé à
+ * 200 caractères AVANT l'échappement : une coupe après pourrait séparer `\` de son code et laisser la chaîne ouverte.
+ */
 export function cssString(text: string): string {
-  return text
+  return Array.from(text)
+    .slice(0, 200)
+    .join('')
     .replace(new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]', 'g'), ' ')
-    .replace(/[\\"<>&]/g, (c) => `\\${c.codePointAt(0)!.toString(16)} `)
-    .slice(0, 200);
+    .replace(/[\\"<>&]/g, (c) => `\\${c.codePointAt(0)!.toString(16)} `);
 }
 
 /**
@@ -155,5 +159,6 @@ export function withRunningHeads(html: string, projectName: string, footer: stri
     `<style>@page { @top-left { content: "${cssString(projectName)}"; font: 8pt sans-serif; color: #555; }` +
     ` @bottom-left { content: "${cssString(footer)}"; font: 8pt sans-serif; color: #555; }` +
     ` @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 8pt sans-serif; color: #555; } }</style>`;
-  return html.replace('</head>', `${css}</head>`);
+  // Remplacement par fonction : un nom contenant `$'`, `$`` ou `$$` n'est pas lu comme un motif de remplacement.
+  return html.replace('</head>', () => `${css}</head>`);
 }
