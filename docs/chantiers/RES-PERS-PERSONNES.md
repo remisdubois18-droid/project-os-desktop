@@ -221,7 +221,15 @@ Liste des personnes, choix dans les champs, fusion confirmée, charge regroupée
     `one-wasm-component`, `one-wasm-parity`, `documents-one`, `formats-pieces` ×2, `formats-matrix` — vérifié sur une copie intacte du commit de départ) ;
     2 venaient de mon premier choix `anyAccount` pour `people.list` (listes fermées de `access.test.ts` et `partage-projet.test.ts`) : **corrigé** (lecture
     ordinaire `anyScope`) ; 1 venait de la rubrique au menu (`a1-menu-defaut`) : **retirée** (demande 5) ; 1 reste : `migrations-frozen` (demande 1).
-  - Second passage complet après ces ajustements : en cours au moment de ce commit ; résultat versé au commit suivant.
+  - Second passage complet `npx vitest run`, après ces ajustements : 1 572 fichiers — **1 560 réussis, 7 en échec, 5 ignorés** ; 17 253 essais réussis,
+    20 échoués, 184 ignorés, 1 échec attendu. Les 20 : les 19 du conteneur (six fichiers ONE / ODB / matrice des formats, identiques sur la base) et la
+    complétude de `migrations-frozen` (demande 1). Aucun autre échec.
+  - Après ce second passage, **un défaut trouvé à ma relecture et corrigé** (`people/service.ts`, `merge`) : une personne déjà liée à un compte pouvait devenir
+    l'alias d'un nom sans compte ou du nom d'un autre compte. Règle désormais : le compte d'une écriture est celui de sa personne, sinon le compte actif de ce
+    nom ; une écriture qui a un compte ne devient l'alias que d'une écriture du même compte. Essai ajouté (intégration, équipe) ; relancés ensuite : typage,
+    frontières, les 8 mutations (8 tuées, celle de cette garde comprise), 8 fichiers d'essais (108 réussis), construction, e2e `res-pers-personnes` et
+    `pil-champ-personne` (2 réussis), contrôle des chevauchements (0 bloquant). **La suite complète n'a pas été relancée une troisième fois** après ce correctif
+    d'un seul fichier du module `people`.
 
   **Limites**
   - La liste est **propre au poste** : en équipe, chaque poste a la sienne (demande 6). Aucun essai e2e en équipe : les droits et le nom du compte sont prouvés
