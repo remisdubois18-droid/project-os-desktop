@@ -8,14 +8,23 @@
  * - journée entière : `VALUE=DATE`, fin exclusive ;
  * - lieu : ajouté à la description (l'agenda entrant n'a pas de colonne « lieu ») ;
  * - événement annulé : `STATUS:CANCELLED` (l'agenda entrant le signale, sans rien supprimer) ;
+ * - confidentialité (`sensitivity` de Graph) : lue pour chaque événement ; tout ce qui n'est pas `normal` (privé,
+ *   personnel, confidentiel, ou valeur inconnue — tenue pour privée) est **écarté par défaut** par le relevé ;
  * - une réponse mal formée est refusée, jamais devinée.
  */
 import { escapeText, foldLine, icsTimestamp } from '../ics';
 
 export const M365_ICS_PRODID = '-//Project OS//Agenda Outlook//FR';
 
+export const M365_SENSITIVITIES = ['normal', 'personal', 'private', 'confidential'] as const;
+export type M365Sensitivity = (typeof M365_SENSITIVITIES)[number];
+
 export interface GraphEvent {
   uid: string;
+  /** Identifiant Graph de l'événement (`id`), `''` s'il manque ; sert à reconnaître un événement créé par une invitation. */
+  graphId: string;
+  /** `normal` si Graph ne dit rien ; une valeur inconnue est tenue pour `private` (écartée par défaut). */
+  sensitivity: M365Sensitivity;
   subject: string;
   description: string;
   location: string;
@@ -48,9 +57,13 @@ export function readGraphEvent(raw: unknown): { event: GraphEvent | null; proble
   if (!s || !e) return { event: null, problem: `événement « ${text(r.subject, 80) || id.slice(0, 20)} » : date illisible` };
   if (!TZ.test(tz)) return { event: null, problem: `événement « ${text(r.subject, 80) || id.slice(0, 20)} » : fuseau illisible` };
   const location = text(((r.location ?? {}) as Record<string, unknown>).displayName, 500);
+  const declared = typeof r.sensitivity === 'string' ? r.sensitivity.trim().toLowerCase() : null;
+  const sensitivity: M365Sensitivity = declared === null || declared === '' ? 'normal' : ((M365_SENSITIVITIES as readonly string[]).includes(declared) ? (declared as M365Sensitivity) : 'private');
   return {
     event: {
       uid: id,
+      graphId: text(r.id, 500),
+      sensitivity,
       subject: text(r.subject, 500),
       description: text(r.bodyPreview, 2000),
       location,
@@ -78,12 +91,34 @@ function dateLine(name: 'DTSTART' | 'DTEND', e: GraphEvent, local: string): stri
 const safeUid = (uid: string) => uid.replace(/[\u0000-\u001F\u007F]/g, '');
 
 /**
+ * Tri du relevé avant toute écriture : `kept` (à écrire et à proposer), `withheld` (nombre d'événements non `normal`
+ * écartés, sauf demande explicite `includeSensitive`), `linked` (nombre d'événements déjà créés par une invitation
+ * envoyée depuis une réunion du projet — reconnus par leur `iCalUId` ou leur identifiant Graph —, jamais reproposés).
+ * Un événement déjà lié n'est compté qu'à ce titre.
+ */
+export function selectAgendaEvents(
+  events: readonly GraphEvent[],
+  p: { includeSensitive: boolean; linkedUids: ReadonlySet<string>; linkedIds: ReadonlySet<string> },
+): { kept: GraphEvent[]; withheld: number; linked: number } {
+  const kept: GraphEvent[] = [];
+  let withheld = 0;
+  let linked = 0;
+  for (const e of events) {
+    if (p.linkedUids.has(e.uid) || (e.graphId !== '' && p.linkedIds.has(e.graphId))) linked += 1;
+    else if (e.sensitivity !== 'normal' && !p.includeSensitive) withheld += 1;
+    else kept.push(e);
+  }
+  return { kept, withheld, linked };
+}
+
+/**
  * Fichier ICS du relevé. `stamp` : horodatage du relevé. Deux événements de même identifiant : seul le premier est
  * gardé (rendu dans `duplicates`), jamais deux lignes de même identité.
  */
-export function graphEventsToIcs(p: { calendarName: string; events: readonly GraphEvent[]; stamp: string }): { ics: string; written: number; duplicates: number } {
+export function graphEventsToIcs(p: { calendarName: string; events: readonly GraphEvent[]; stamp: string }): { ics: string; written: number; duplicates: number; writtenEvents: GraphEvent[] } {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:${M365_ICS_PRODID}`, 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${escapeText(p.calendarName)}`];
   const seen = new Set<string>();
+  const writtenEvents: GraphEvent[] = [];
   let duplicates = 0;
   for (const e of p.events) {
     const uid = safeUid(e.uid);
@@ -92,6 +127,7 @@ export function graphEventsToIcs(p: { calendarName: string; events: readonly Gra
       continue;
     }
     seen.add(uid);
+    writtenEvents.push(e);
     const description = [e.description, e.location ? `Lieu : ${e.location}` : ''].filter(Boolean).join('\n');
     lines.push(
       'BEGIN:VEVENT',
@@ -108,5 +144,22 @@ export function graphEventsToIcs(p: { calendarName: string; events: readonly Gra
     );
   }
   lines.push('END:VCALENDAR');
-  return { ics: lines.map(foldLine).join('\r\n') + '\r\n', written: seen.size, duplicates };
+  return { ics: lines.map(foldLine).join('\r\n') + '\r\n', written: seen.size, duplicates, writtenEvents };
+}
+
+const frDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
+
+/**
+ * Date et heure d'un événement du relevé, telles que la personne les lit (heures civiles du fuseau du relevé) :
+ * « 20/11/2026, 09:30 – 10:30 », « 23/11/2026, journée entière », « du 20/11/2026 09:30 au 21/11/2026 10:00 ».
+ * Journée entière : la fin rendue par Graph est exclusive (le lendemain à minuit), elle est ramenée au dernier jour.
+ */
+export function agendaWhen(e: { start: string; end: string; allDay: boolean }): string {
+  const [d1, d2] = [e.start.slice(0, 10), e.end.slice(0, 10)];
+  const [t1, t2] = [e.start.slice(11, 16), e.end.slice(11, 16)];
+  if (e.allDay) {
+    const last = new Date(Date.parse(`${d2}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    return last > d1 ? `du ${frDate(d1)} au ${frDate(last)}, journées entières` : `${frDate(d1)}, journée entière`;
+  }
+  return d1 === d2 ? `${frDate(d1)}, ${t1} – ${t2}` : `du ${frDate(d1)} ${t1} au ${frDate(d2)} ${t2}`;
 }

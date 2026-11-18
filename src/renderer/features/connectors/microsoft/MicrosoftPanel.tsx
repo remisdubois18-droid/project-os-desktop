@@ -2,18 +2,23 @@
  * Section « Outlook et Microsoft 365 » de la page « Connecteurs » (chantier CONN-M365 ; UC-39) : comptes de ce poste,
  * liste de ce que le service informatique doit déclarer, connexion (adresse d'autorisation **montrée avant** d'être
  * ouverte, à copier si le navigateur n'a pas pu être ouvert), test, déconnexion, et relevé de l'agenda d'une période
- * proposé comme réunions d'un projet — rien n'entre dans le projet sans l'accord de la personne.
+ * proposé comme réunions d'un projet — rien n'entre dans le projet sans l'accord de la personne. Relevé : événements
+ * privés, personnels ou confidentiels écartés par défaut (et dits) ; date et heure montrées ; **aucune ligne retenue
+ * d'office**, la personne coche celles qui concernent le projet, puis accepte (relance 1, constat I1).
  *
  * Aucun jeton ne passe par cet écran : l'API n'en rend jamais.
  */
 import { useEffect, useId, useState } from 'react';
-import type { ConnectorRemoteTest, M365Account, M365AgendaReading } from '../../../../core/contracts/api/connectors';
+import type { ConnectorAnalysis, ConnectorRemoteTest, M365Account, M365AgendaEntry, M365AgendaReading, SyncChoices } from '../../../../core/contracts/api/connectors';
 import { m365Requirements } from '../../../../core/connectors/microsoft/config';
+import { agendaWhen } from '../../../../core/connectors/microsoft/events';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
 import { M365_STATE_LABELS, M365_STATE_TONES, useRun } from './shared';
+
+const SENSITIVITY_LABELS: Record<M365AgendaEntry['sensitivity'], string> = { normal: 'normal', personal: 'personnel', private: 'privé', confidential: 'confidentiel' };
 
 /** Ce que le service informatique déclare dans Microsoft Entra pour les usages cochés. */
 export function Requirements({ uses }: { uses: { invitation: boolean; mail: boolean } }) {
@@ -122,13 +127,19 @@ function Agenda({ account }: { account: M365Account }) {
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [filePath, setFilePath] = useState('');
+  const [includeSensitive, setIncludeSensitive] = useState(false);
   const [reading, setReading] = useState<M365AgendaReading | null>(null);
+  // Choix ligne à ligne et analyse qui leur correspond (son empreinte ne vaut qu'avec eux).
+  const [choices, setChoices] = useState<SyncChoices>({});
+  const [analysis, setAnalysis] = useState<ConnectorAnalysis | null>(null);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, error, run] = useRun();
   const chosen = projectId || projects.data?.[0]?.id || '';
   const reset = () => {
     setReading(null);
+    setAnalysis(null);
+    setChoices({});
     setConsent(false);
     setNotice(null);
   };
@@ -143,20 +154,36 @@ function Agenda({ account }: { account: M365Account }) {
   const read = () =>
     run(async () => {
       reset();
-      setReading(await call('connectors.m365Agenda', { id: account.id, projectId: chosen, from, to, filePath }));
+      const r = await call('connectors.m365Agenda', { id: account.id, projectId: chosen, from, to, filePath, ...(includeSensitive ? { includeSensitive: true } : {}) });
+      setReading(r);
+      // Rien n'est retenu d'office : le relevé rend chaque événement nouveau « ne pas ajouter ».
+      setChoices(r.choices);
+      setAnalysis(r.analysis);
+    });
+  /** Retenir ou laisser une ligne : l'accord tombe, l'analyse est refaite avec les nouveaux choix. */
+  const keep = (rowId: string, kept: boolean) =>
+    run(async () => {
+      if (!reading) return;
+      const next: SyncChoices = { ...choices, rows: { ...choices.rows, [rowId]: kept ? 'create' : 'skip' } };
+      setConsent(false);
+      setChoices(next);
+      setAnalysis(await call('connectors.analyse', { id: reading.connectionId, choices: next }));
     });
   const apply = () =>
     run(async () => {
-      if (!reading) return;
-      const sync = await call('connectors.apply', { id: reading.connectionId, fingerprint: reading.analysis.fingerprint });
+      if (!reading || !analysis) return;
+      const sync = await call('connectors.apply', { id: reading.connectionId, fingerprint: analysis.fingerprint, choices });
       setNotice(`${plural(sync.counts.toProject, 'réunion ajoutée ou mise à jour', 'réunions ajoutées ou mises à jour')} dans le projet.`);
       setReading(null);
+      setAnalysis(null);
+      setChoices({});
       setConsent(false);
     });
-  const toProject = reading?.analysis.counts.toProject ?? 0;
+  const toProject = analysis?.counts.toProject ?? 0;
+  const whenOf = new Map((reading?.entries ?? []).filter((e) => e.rowId).map((e) => [e.rowId!, e]));
   return (
     <fieldset className="connectors-fieldset" data-m365-agenda={account.id}>
-      <legend>Proposer les réunions de mon agenda à un projet</legend>
+      <legend>Proposer des réunions de mon agenda à un projet</legend>
       <FormField label="Projet" htmlFor={`${uid}-project`}>
         <select id={`${uid}-project`} value={chosen} onChange={(e) => { setProjectId(e.target.value); reset(); }}>
           {(projects.data ?? []).map((p) => (
@@ -172,8 +199,11 @@ function Agenda({ account }: { account: M365Account }) {
       <FormField label="Au" htmlFor={`${uid}-to`} hint="Dates comprises ; 366 jours au plus.">
         <input id={`${uid}-to`} type="date" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} />
       </FormField>
+      <label className="connectors-check">
+        <input type="checkbox" checked={includeSensitive} onChange={(e) => { setIncludeSensitive(e.target.checked); reset(); }} /> Lire aussi mes événements privés, personnels ou confidentiels
+      </label>
       <p className="hint">
-        Le relevé est enregistré dans un fichier d’agenda (.ics) que vous choisissez, hors de l’espace. Rien n’entre dans le projet avant votre accord.
+        Par défaut, les événements marqués « privé », « personnel » ou « confidentiel » dans Outlook sont écartés : ils ne sont ni enregistrés dans le relevé ni montrés ici. Le relevé est enregistré dans un fichier d’agenda (.ics) que vous choisissez, hors de l’espace. Aucun événement n’entre dans le projet sans que vous l’ayez retenu, ligne par ligne, puis accepté.
       </p>
       <div className="connectors-actions">
         <Button disabled={busy} onClick={() => void choose()}>
@@ -186,13 +216,23 @@ function Agenda({ account }: { account: M365Account }) {
           Lire mon agenda
         </Button>
       </div>
-      {reading && (
+      {reading && analysis && (
         <div aria-label="Réunions lues dans l’agenda" data-m365-reading>
           <p className="small">
             {plural(reading.events, 'événement lu', 'événements lus')} du {reading.from} au {reading.to} (heures en {reading.timeZone}).
             {reading.skipped > 0 ? ` ${plural(reading.skipped, 'événement illisible ignoré', 'événements illisibles ignorés')}.` : ''}
           </p>
-          {[...reading.problems, ...reading.analysis.problems, ...reading.analysis.warnings].map((p) => (
+          {reading.withheld > 0 && (
+            <p className="small" role="status" data-m365-withheld>
+              {plural(reading.withheld, 'événement privé, personnel ou confidentiel écarté', 'événements privés, personnels ou confidentiels écartés')} : ni enregistré dans le relevé, ni montré ici.
+            </p>
+          )}
+          {reading.alreadyInProject > 0 && (
+            <p className="small" role="status" data-m365-linked>
+              {plural(reading.alreadyInProject, 'événement non reproposé', 'événements non reproposés')} : créé par une invitation envoyée depuis une réunion de ce projet (pas de doublon).
+            </p>
+          )}
+          {[...reading.problems, ...analysis.problems, ...analysis.warnings].map((p) => (
             <p key={p} className="small" role="status">
               {p}
             </p>
@@ -200,22 +240,39 @@ function Agenda({ account }: { account: M365Account }) {
           <table className="table" aria-label="Réunions proposées">
             <thead>
               <tr>
+                <th>Retenir</th>
+                <th>Date et heure</th>
                 <th>Événement</th>
                 <th>Ce qui sera fait</th>
               </tr>
             </thead>
             <tbody>
-              {reading.analysis.rows.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.title}</td>
-                  <td>
-                    {row.status === 'create' ? 'Nouvelle réunion' : row.status === 'update' ? 'Réunion mise à jour' : row.status === 'unchanged' ? 'Déjà dans le projet, inchangée' : row.status === 'signal' ? 'Signalé (rien n’est fait)' : row.status === 'error' ? `Erreur : ${row.errors.join(' ')}` : 'Rien'}
-                  </td>
-                </tr>
-              ))}
+              {analysis.rows.map((row) => {
+                const entry = whenOf.get(row.id);
+                const choosable = row.allowed.includes('create') && row.allowed.includes('skip');
+                return (
+                  <tr key={row.id}>
+                    <td>
+                      {choosable ? (
+                        <input type="checkbox" aria-label={`Retenir « ${row.title} »`} disabled={busy} checked={row.decision === 'create'} onChange={(e) => void keep(row.id, e.target.checked)} />
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>{entry ? agendaWhen(entry) : '—'}</td>
+                    <td>
+                      {row.title}
+                      {entry && entry.sensitivity !== 'normal' ? ` (${SENSITIVITY_LABELS[entry.sensitivity]})` : ''}
+                    </td>
+                    <td>
+                      {row.status === 'create' ? 'Nouvelle réunion' : row.status === 'update' ? 'Réunion déjà dans le projet : mise à jour' : row.status === 'unchanged' ? 'Déjà dans le projet, inchangée' : row.status === 'skip' ? 'Non retenu (rien n’est fait)' : row.status === 'signal' ? 'Signalé (rien n’est fait)' : row.status === 'error' ? `Erreur : ${row.errors.join(' ')}` : 'Rien'}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          {toProject > 0 && reading.analysis.problems.length === 0 ? (
+          {toProject > 0 && analysis.problems.length === 0 ? (
             <>
               <label className="connectors-check">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> J’accepte que {plural(toProject, 'réunion soit ajoutée ou mise à jour', 'réunions soient ajoutées ou mises à jour')} dans ce projet.
@@ -225,7 +282,7 @@ function Agenda({ account }: { account: M365Account }) {
               </Button>
             </>
           ) : (
-            <p className="small">Rien à ajouter au projet.</p>
+            <p className="small">Rien n’est retenu pour l’instant : cochez les événements à ajouter au projet.</p>
           )}
         </div>
       )}

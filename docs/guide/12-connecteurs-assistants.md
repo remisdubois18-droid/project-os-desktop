@@ -208,7 +208,9 @@ branchée (M365-D1), l’adresse de connexion est affichée pour être copiée.
 Ce connecteur relie **votre** compte Microsoft 365 à ce poste, pour trois gestes : proposer à un projet les réunions de
 votre agenda Outlook, inviter à une réunion par Outlook, envoyer un courriel depuis votre compte. Rien n’est lu sans
 connexion, rien n’entre dans un projet et rien n’est envoyé sans votre accord. Le compte et ses jetons de connexion
-restent sur ce poste : ils ne sont pas partagés avec l’équipe.
+restent sur ce poste : ils ne sont pas partagés avec l’équipe. L’historique de la vie du compte (création, connexion,
+déconnexion, retrait — il cite l’application, l’annuaire et votre adresse) reste lui aussi sur ce poste ; seul le résumé
+d’un envoi fait pour un projet entre dans l’historique de ce projet.
 Sur un poste utilisé par plusieurs comptes Project OS, seul le compte qui a relié le compte Microsoft 365 peut s’en
 servir (se connecter, lire l’agenda, envoyer) ; un autre administrateur peut seulement le déconnecter ou le retirer.
 
@@ -240,6 +242,9 @@ organisation sur un nuage national saisit en plus ses deux adresses (connexion e
 2. **Se connecter** : Project OS affiche l’adresse de connexion **avant** de l’ouvrir. Vérifiez qu’elle commence par
    l’adresse de connexion de votre organisation, ouvrez-la (ou copiez-la) dans votre navigateur, identifiez-vous chez
    Microsoft et acceptez les permissions. Votre mot de passe n’est jamais saisi dans Project OS. Vous avez 5 minutes.
+   Limite connue : le retour se fait sur l’adresse locale `127.0.0.1` de ce poste ; si votre navigateur affiche « connexion
+   refusée » au retour (il a joint `localhost` par l’adresse `::1` seulement), rien n’a fuité : recommencez avec un autre
+   navigateur et signalez-le.
 3. Le navigateur affiche « Connexion réussie » ; de retour dans Project OS, le compte est marqué **Connecté**, avec votre
    nom et votre adresse. **Tester** vérifie la liaison sans rien écrire ni envoyer.
 
@@ -251,26 +256,35 @@ l’application du côté de Microsoft, adressez-vous au service informatique ou
 (Microsoft ne propose pas de retrait jeton par jeton). **Retirer le compte** l’enlève de la liste et efface ses jetons ;
 les traces d’envoi sont conservées.
 
-### Proposer les réunions de son agenda à un projet
+### Proposer des réunions de son agenda à un projet
 
-1. Sur le compte connecté, **Proposer les réunions de mon agenda à un projet** : choisissez le **Projet**, les dates
+1. Sur le compte connecté, **Proposer des réunions de mon agenda à un projet** : choisissez le **Projet**, les dates
    **Du** et **Au** (comprises, 366 jours au plus), puis **Choisir le fichier du relevé…** : le relevé est un fichier
    d’agenda `.ics`, enregistré hors de l’espace, à l’endroit que vous choisissez.
-2. **Lire mon agenda** : Project OS lit les événements de la période (lecture seule) et montre, ligne par ligne, ce qui
-   serait fait : nouvelle réunion, réunion mise à jour, déjà dans le projet, ou signalé (un événement annulé est signalé,
-   jamais créé ni supprimé).
-3. Cochez l’accord, puis **Ajouter au projet**. Avant ce geste, aucun objet n’est créé.
+2. **Lire mon agenda** : Project OS lit les événements de la période (lecture seule). **Les événements marqués « privé »,
+   « personnel » ou « confidentiel » dans Outlook sont écartés par défaut** : ils ne sont ni enregistrés dans le relevé ni
+   montrés, seul leur nombre est dit. La case **Lire aussi mes événements privés, personnels ou confidentiels** les fait
+   lire ; ils sont alors montrés avec leur marque.
+3. Le tableau montre chaque événement avec sa **date et son heure**, et ce qui serait fait. **Aucun événement n’est retenu
+   d’office** : cochez **Retenir** sur chaque ligne qui concerne le projet. Un événement annulé est signalé, jamais créé ni
+   supprimé.
+4. Cochez l’accord — il dit le nombre de réunions retenues —, puis **Ajouter au projet**. Avant ce geste, aucun objet
+   n’est créé.
 
 La suite est celle de l’agenda entrant ordinaire : la connexion d’agenda créée pour ce fichier apparaît dans la liste des
-connexions, avec son historique ; un second relevé de la même période ne crée pas de doublon. Limites : les heures sont
-celles du fuseau de ce poste ; le lieu est ajouté à la description ; les participants ne sont pas repris ; le projet doit
-avoir un type de réunion.
+connexions, avec son historique ; un second relevé de la même période ne crée pas de doublon. L’événement qu’Outlook a
+créé pour une **invitation envoyée depuis une réunion du projet** n’est pas reproposé (le relevé dit combien). Limites :
+les heures sont celles du fuseau de ce poste ; le lieu est ajouté à la description ; les participants ne sont pas
+repris ; le projet doit avoir un type de réunion ; un événement dont Outlook ne dit pas la confidentialité est tenu pour
+normal ; une invitation envoyée avant cette version, ou dont Microsoft n’a pas rendu l’identifiant, n’est pas reconnue
+(l’événement est alors proposé : ne le retenez pas).
 
 ### Inviter par Outlook, envoyer un courriel
 
 Dans l’écran d’une réunion, le panneau **Outlook** n’apparaît que si un compte Microsoft 365 est connecté sur ce poste.
 
-- **Inviter par Outlook** : objet, date, début, fin, lieu, invités, texte. **Voir l’invitation exacte** montre la demande
+- **Inviter par Outlook** : objet, date, début, fin, lieu, invités, texte. Le jour est celui de la réunion ; une réunion
+  n’a pas d’heure dans Project OS, les heures sont donc à saisir (aucune n’est proposée d’office). **Voir l’invitation exacte** montre la demande
   telle qu’elle sera remise à Microsoft ; cochez l’accord, puis **Envoyer l’invitation**. Outlook crée l’événement dans
   votre agenda et envoie lui-même l’invitation aux invités.
 - **Envoyer un courriel depuis mon compte** : destinataires, objet, texte (par exemple le compte rendu, collé en texte

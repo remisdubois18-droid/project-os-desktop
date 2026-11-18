@@ -188,6 +188,9 @@ export async function startAuthorization(p: OAuthProvider, deps: OAuthDeps = {})
   const state = b64url(randomBytes(32));
   const path = p.redirect.path || '/';
   const server: Server = createServer();
+  // Limite connue (relance 1 de CONN-M365) : écoute sur `127.0.0.1` seulement, pas sur `::1`. Un navigateur qui ne joindrait
+  // `localhost` que par `::1` reçoit « connexion refusée » (rien ne fuit ; la connexion échoit et se recommence). Une seconde
+  // écoute sur `::1` au même port n'est pas écrite ici : elle n'a pas pu être essayée (pas d'IPv6 sur le poste d'essai).
   const port = await new Promise<number>((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port));

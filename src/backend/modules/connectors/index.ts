@@ -13,7 +13,7 @@ import type { BackendModule, Handlers } from '../types';
 import { resolveConnectorsAccessTarget } from './access';
 import { connectorsMigrations } from './migrations';
 import { MailService } from './mail-service';
-import { microsoftHandlers } from './microsoft/handlers';
+import { M365_STATION_EVENT_KINDS, microsoftHandlers } from './microsoft/handlers';
 import { connectorCatalog, ConnectorService } from './service';
 
 const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('connectors', (x) => new ConnectorService(x, secrets));
@@ -37,6 +37,8 @@ export const connectorsModule: BackendModule = {
     // CONN-M365 (passage borné, 2026-11-18) : comptes Microsoft 365 et traces de leurs envois, propres au poste (jetons au coffre du poste).
     stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends'],
     stationFileDirs: ['connectors'],
+    // CONN-M365, relance 1 (I3) : la vie du compte Microsoft 365 (genre `m365_account`) ne quitte pas le poste.
+    stationEventKinds: [...M365_STATION_EVENT_KINDS],
     uncapturedMethods: ['connectors.*'],
   },
   tableScopes: {

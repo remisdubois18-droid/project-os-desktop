@@ -61,3 +61,18 @@ export function invitationRequest(p: InvitationInput, transactionId: string): st
 
 /** Identifiant d'idempotence dérivé de l'empreinte de l'accord (caractères sûrs). */
 export const invitationTransactionId = (fingerprint: string): string => `pos-${fingerprint.replace(/[^A-Za-z0-9]/g, '').slice(0, 60)}`;
+
+/**
+ * Jour et heures proposés pour l'invitation d'une réunion, repris de la **valeur du champ de date de la réunion** :
+ * son jour ; ses heures seulement si la valeur en porte une (`AAAA-MM-JJTHH:MM`), la fin étant alors une heure plus
+ * tard (bornée à 23:59). Une réunion sans heure laisse les heures **vides** : aucune heure n'est inventée, la personne
+ * la saisit avant tout aperçu.
+ */
+export function invitationDefaults(value: unknown): { date: string; start: string; end: string } {
+  const m = typeof value === 'string' ? /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value) : null;
+  if (!m) return { date: '', start: '', end: '' };
+  if (m[2] === undefined || m[3] === undefined || Number(m[2]) > 23 || Number(m[3]) > 59) return { date: m[1]!, start: '', end: '' };
+  const minutes = Math.min(Number(m[2]) * 60 + Number(m[3]) + 60, 23 * 60 + 59);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { date: m[1]!, start: `${m[2]}:${m[3]}`, end: `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}` };
+}
