@@ -149,6 +149,11 @@ export function OperationProgress({ label, progress }: { label: string; progress
     <div className="backup-progress" role="group" aria-label="Opération en cours">
       <div className="backup-progress-head">
         <strong aria-live="polite">{progress?.phase ?? label}</strong>
+        {progress?.scheduled && (
+          <span className="badge badge-info" data-testid="backup-progress-scheduled">
+            Sauvegarde programmée
+          </span>
+        )}
         {pct !== null && <span>{pct} %</span>}
       </div>
       <progress max={100} value={pct ?? undefined} aria-label={progress?.phase ?? label} />
