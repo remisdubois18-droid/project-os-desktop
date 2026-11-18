@@ -5,12 +5,13 @@
  * repère abîmé (relecture refusée et dite : jamais d'écart deviné), texte cherchable sans repères.
  * Le parcours réel avec LibreOffice Impress est dans `fmt-pptx-libreoffice.test.ts`.
  */
+import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import type { Binding } from '../../src/core/contracts/api/documents';
-import { PPTX_MARKER_CHARS } from '../../src/core/documents/pptx-divergence';
+import { PPTX_MARKER_CHARS, valueMarkers } from '../../src/core/documents/pptx-divergence';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip, readZipPart } from '../fixtures/formats/odf-builder';
@@ -29,8 +30,8 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-async function generated(file = 'note.pptx') {
-  const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'presentation', file), name: file, methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+async function generated(file = 'note.pptx', sourcePath = join(CORPUS_DIR, 'presentation', file)) {
+  const t = await app.call('documents.importTemplate', { sourcePath, name: file, methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
   await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
   await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
   const action = await app.call('items.create', { projectId, typeKey: 'action', title: 'Recenser les besoins' });
@@ -60,7 +61,7 @@ describe('écarts d’une présentation .pptx générée', () => {
       documentValue: 'Objectif revu en séance',
       generatedValue: 'Moderniser l’intranet',
       referenceValue: 'Moderniser l’intranet',
-      provenance: 'Champ « Objectif » du projet « Refonte intranet »',
+      provenance: 'Champ « Objectif » du projet PRJ « Refonte intranet »',
       applicable: true,
     });
     // Aucune correction silencieuse : la donnée ne change qu'au report confirmé.
@@ -92,12 +93,12 @@ describe('écarts d’une présentation .pptx générée', () => {
     let div = await app.call('documents.divergences', { documentId });
     expect(div.divergences.map((d) => [d.key, d.kind, d.documentValue, d.referenceValue])).toEqual([['objectif', 'data_changed', 'Moderniser l’intranet', 'Objectif du comité']]);
 
-    // La valeur « Rédacteur » effacée avec ses repères (sélection de toute la valeur et suppression dans l'éditeur).
-    editZip(path, (x, name) => (name === 'ppt/slides/slide1.xml' ? x.replace(/<a:r>(?:(?!<a:r>).)*?<a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r><a:r>(?:(?!<a:r>).)*?<a:t>Camille Test<\/a:t><\/a:r><a:r>(?:(?!<a:r>).)*?<a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r>/u, '') : x));
+    // La valeur « Projet » (titre) effacée avec ses repères (sélection de toute la valeur et suppression dans l'éditeur).
+    editZip(path, (x, name) => (name === 'ppt/slides/slide1.xml' ? x.replace(/<a:r>(?:(?!<a:r>).)*?<a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r><a:r>(?:(?!<a:r>).)*?<a:t>Refonte intranet<\/a:t><\/a:r><a:r>(?:(?!<a:r>).)*?<a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r>/u, '') : x));
     await app.call('documents.syncExternal', { projectId });
     div = await app.call('documents.divergences', { documentId });
     expect(div.unavailable).toBeNull();
-    expect(div.divergences.find((d) => d.key === 'redacteur')).toMatchObject({ kind: 'removed_from_document', documentValue: null });
+    expect(div.divergences.find((d) => d.key === 'projet')).toMatchObject({ kind: 'removed_from_document', documentValue: null });
   });
 
   it('repère abîmé dans l’éditeur : relecture refusée et dite, aucun écart inventé, aucun report possible', async () => {
@@ -130,5 +131,23 @@ describe('écarts d’une présentation .pptx générée', () => {
       const div = await app.call('documents.divergences', { documentId });
       expect(div.divergences.find((d) => d.key === 'objectif')).toMatchObject({ kind: 'document_changed', documentValue: `Revu ${file}` });
     }
+  });
+  it('modèle qui porte d’anciens repères (présentation produite réimportée) : retirés, jamais relus comme des valeurs', async () => {
+    const source = join(env.root, 'ancienne.pptx');
+    copyFileSync(join(CORPUS_DIR, 'presentation', 'note.pptx'), source);
+    const [open, close] = valueMarkers('pos:statut');
+    editZip(source, (x, name) => (name === 'ppt/slides/slide1.xml' ? x.replace('<a:t>Objectif : </a:t>', `<a:t>Objectif ${open}ancien statut${close}: </a:t>`) : x));
+    const { documentId, path } = await generated('ancienne.pptx', source);
+    expect(await app.call('documents.divergences', { documentId })).toMatchObject({ unavailable: null, divergences: [] });
+    expect(adapterFor(path).read(path).text).toContain('Objectif ancien statut: Moderniser l’intranet');
+  });
+  it('effet voisin (B3, reprise des valeurs) : la valeur saisie dans la présentation devient reprenable ; la donnée du projet n’est pas touchée', async () => {
+    const { g, documentId, path } = await generated();
+    editZip(path, (x, name) => (name === 'ppt/slides/slide1.xml' ? x.replace('Moderniser l’intranet', 'Objectif revu en séance') : x));
+    await app.call('documents.syncExternal', { projectId });
+    const plan = await app.call('documents.reusePlan', { projectId, templateId: g.document.templateId!, documentId, fromDocumentId: documentId } as never);
+    const line = (plan as { slots: { key: string; state: string; value: unknown }[] }).slots.find((l) => l.key === 'objectif');
+    expect(line).toMatchObject({ state: 'will', value: 'Objectif revu en séance' });
+    expect((await app.call('projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser l’intranet');
   });
 });
