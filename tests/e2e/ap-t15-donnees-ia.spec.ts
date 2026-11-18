@@ -105,7 +105,7 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     await settings.getByRole('button', { name: 'Enregistrer le réglage' }).click();
     await expect(settings.locator('[data-setting-state]')).toContainText('Dernier réglage');
     const accord = settings.locator('[data-class-accord]');
-    await expect(accord.locator('[data-accord-state="missing"]')).toContainText('Accord manquant pour montants');
+    await expect(accord.locator('[data-accord-state="missing"]')).toContainText('Accord manquant (montants)');
     await expect(accord.getByRole('button', { name: 'Donner l’accord' })).toBeDisabled();
     await shot(page, 'ap-t15-03-accord-manquant');
     await openTab();
@@ -119,7 +119,7 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
     await accord.getByRole('checkbox').check();
     await accord.getByRole('button', { name: 'Donner l’accord' }).click();
-    await expect(accord.locator('[data-accord-state="covered"]')).toContainText('Accord donné pour montants');
+    await expect(accord.locator('[data-accord-state="covered"]')).toContainText('Accord donné (montants)');
     await shot(page, 'ap-t15-04-accord-donne');
     await openTab();
     panel = await askPreview();

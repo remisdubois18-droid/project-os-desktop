@@ -61,19 +61,19 @@ function AccordRow({ accord, canSet, onDone }: { accord: DataClassAccordState; c
         <div className="small" data-accord-state="covered">
           {accord.covered.length === 0
             ? 'Aucune donnée cochée : rien à accorder.'
-            : `Accord donné pour ${classNouns(accord.covered)}${accord.by && accord.at ? ` par ${accord.by}, le ${formatDateTime(accord.at)}` : ''}.`}
+            : `Accord donné (${classNouns(accord.covered)})${accord.by && accord.at ? ` par ${accord.by}, le ${formatDateTime(accord.at)}` : ''}.`}
         </div>
       ) : (
         <div className="small" data-accord-state="missing">
           <span className="providers-error">
-            Accord manquant pour {classNouns(accord.missing)} : les demandes de l’assistant « Projet » par cette connexion sont refusées, rien n’est envoyé.
+            Accord manquant ({classNouns(accord.missing)}) : les demandes de l’assistant « Projet » par cette connexion sont refusées, rien n’est envoyé.
           </span>
           {canSet && (
             <>
               <label className="providers-check" htmlFor={`${uid}-ok`}>
                 <input id={`${uid}-ok`} type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
                 <span>
-                  J’accepte que {classNouns(wanted)} des éléments envoyés partent vers {accord.destination}.
+                  J’accepte l’envoi de ces données des éléments ({classNouns(wanted)}) vers {accord.destination}.
                 </span>
               </label>
               <div className="providers-actions">
