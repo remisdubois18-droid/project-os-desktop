@@ -475,6 +475,26 @@ dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, 
 - Si la réponse cite une étiquette que ce poste n’a pas posée, elle est laissée telle quelle et la réponse le signale.
 - Si la liste des personnes ou les données changent entre l’aperçu et l’envoi, l’envoi est refusé : refaites l’aperçu.
 
+**IA de ce poste d’abord, et demande « ne rien conserver ».** Quand plusieurs connexions sont activées, les assistants
+proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste) : elle est choisie
+par défaut, et vous pouvez en choisir une autre dans la liste. Pour une connexion hors du poste, l’aperçu dit ce qu’il
+en est de la conservation par le service :
+
+- **OpenAI** : la requête porte le paramètre « store: false », qui demande au service de ne pas garder la réponse pour
+  ses outils d’évaluation. **Ce n’est pas une garantie** : le service peut tout de même garder des données selon ses
+  conditions, par exemple pour détecter les abus (référence du paramètre :
+  <https://platform.openai.com/docs/api-reference/chat/create> ; conservation des données :
+  <https://platform.openai.com/docs/guides/your-data>).
+- **Anthropic** : aucun réglage par requête n’existe (<https://platform.claude.com/docs/en/api/messages/create>) ;
+  l’absence de conservation se demande au fournisseur, pour toute l’organisation
+  (<https://platform.claude.com/docs/en/manage-claude/api-and-data-retention>).
+- **Gemini, Azure OpenAI, Mistral, xAI, DeepSeek et les services « compatibles OpenAI »** : cette version n’envoie
+  aucune demande, faute d’un réglage vérifié pour eux ; l’aperçu le dit (« Aucune demande « ne rien conserver » n’est
+  envoyée à ce service… »).
+- Une connexion de ce poste ne reçoit jamais ce paramètre : rien ne sort.
+
+Project OS ne promet donc jamais qu’un service en ligne ne garde rien : lisez les conditions du service choisi.
+
 **Limites.**
 
 - **Réglages et clés par poste.** La connexion, sa clé et l’accord ne valent que pour ce poste ; ils ne suivent pas le

@@ -40,6 +40,7 @@ import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service';
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
+import { retentionNotice } from '../../../core/providers/retention';
 import { classNouns, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { DATA_CLASS_ASSISTANT, DataClassStore, SETTING_CHANGED_DURING_SEND, type AccordTarget } from './data-classes';
 
@@ -146,6 +147,7 @@ export class AskService {
     // est recalculée à l'envoi (étiquettes déterministes). L'Administration n'envoie que des clés de méthode : non masquée.
     const masked = p.assistant === 'administration' ? null : await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: projectIdOf(p) }, context.text, context.entries.map((e) => `[${e.ref}]`));
     const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: masked ? masked.text : context.text }], maxTokens: conn.maxTokens });
+    const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const definition = ASK_ASSISTANTS.find((a) => a.kind === p.assistant)!;
     const taskKinds = askTask(p.task)!.kinds;
     const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, projectId: projectIdOf(p), task: p.task, ...(p.assistant === DATA_CLASS_ASSISTANT ? { classes } : {}) });
@@ -157,7 +159,8 @@ export class AskService {
       dataKinds: taskKinds.map((key) => ({ key, label: DATA_KIND_LABELS[key] })),
       sent: context.sent,
       notSent: context.notSent,
-      notices: masked ? [...context.notices, ...masked.notices] : context.notices,
+      // Mentions d'IA-ANON : étiquettes posées (étape 1), puis ce que le corps dit de la demande « ne rien conserver » (étape 2).
+      notices: [...context.notices, ...(masked ? masked.notices : []), ...(retention ? [retention] : [])],
       request: built.shown,
       size: built.shown.body.length,
       costs: conn.costs,
