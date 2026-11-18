@@ -4,7 +4,7 @@
  * fusion elle-même passe par la fenêtre de confirmation (`merge-dialog.tsx`), seule à appeler le serveur pour fusionner.
  */
 import { useCallback, useId, useMemo, useState } from 'react';
-import { mergeProposals, type MergeProposal } from '../../../core/people';
+import { directoryOf, mergeProposals, type MergeProposal } from '../../../core/people';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged, type MergeProposalsProps } from '../../components/people-context';
 import { callIfAllowed } from '../../components/permissions';
@@ -29,7 +29,8 @@ export function MergeProposalsBlock({ names, onMerged }: MergeProposalsProps) {
   const [listOpen, setListOpen] = useState(false);
   const key = names.join('\u0000');
   const proposals = useMemo(
-    () => mergeProposals(names, list.data ? { people: list.data.people.map((p) => ({ id: p.id, name: p.name, accountId: p.accountId, aliases: p.aliases.map((a) => a.name) })) } : null),
+    // RES-PERS2 : `directoryOf`, seule fabrique de la liste lue par un calcul — les paires refusées (« deux personnes différentes ») ne sont plus proposées.
+    () => mergeProposals(names, list.data ? directoryOf(list.data) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, list.data],
   );
@@ -68,7 +69,7 @@ export function MergeProposalsBlock({ names, onMerged }: MergeProposalsProps) {
         ))}
       </ul>
       {canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
-      {open && <MergeDialog names={open.names} listed={known} known={known} onDone={done} onClose={() => setOpen(null)} />}
+      {open && <MergeDialog names={open.names} listed={known} known={known} refusable onDone={done} onClose={() => setOpen(null)} />}
     </section>
     </>
   );

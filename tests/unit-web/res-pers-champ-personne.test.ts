@@ -28,6 +28,7 @@ const list: PeopleState = {
     { id: 'p2', name: 'Carla', accountId: 'acc-carla', aliases: [alias('C. Dupont')] },
     { id: 'p3', name: 'Ancien nom de Zoé', accountId: 'acc-zoe', aliases: [] },
   ],
+  distinct: [],
 };
 const accounts = [
   { name: 'Bruno', accountId: 'acc-bruno' },
@@ -53,7 +54,7 @@ describe('withPeopleList : comptes d’avant plus personnes de la liste', () => 
   });
   it('liste d’avant non lue : rien n’est proposé ; liste des personnes non lue, refusée ou vide : la liste d’avant, telle quelle', () => {
     expect(withPeopleList(null, list)).toBeNull();
-    for (const l of [undefined, null, { people: [] }]) expect(withPeopleList(accounts, l)).toBe(accounts);
+    for (const l of [undefined, null, { people: [], distinct: [] }]) expect(withPeopleList(accounts, l)).toBe(accounts);
   });
   it('ne modifie pas la liste d’avant', () => {
     const before = JSON.stringify(accounts);
