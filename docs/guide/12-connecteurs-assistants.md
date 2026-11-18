@@ -178,6 +178,44 @@ projets demande une connexion par projet. Un refus est rendu comme « accès ref
 sa durée de validité, ses droits et le nom du projet. Un compte Project OS qui ne voit pas tous les objets du projet ne crée rien
 par une synchronisation (garde « compte partiel »). Les messages « mot de passe d'application » désignent ici votre jeton.
 
+## Jira et Trello
+
+### Jira Cloud — simulé seulement
+
+**Jira Cloud** se lit comme Redmine par connexion directe (« Depuis un outil », connecteur « Jira Cloud : tickets »), en
+**lecture seule** : les tickets de votre site deviennent des objets du projet ; **rien n’est jamais renvoyé à Jira**. État :
+**testé sur serveur simulé** (essai d’intégration `conn-jt-jira.test.ts`, parcours e2e `conn-jt-jira.spec.ts`) ; **aucun site
+Jira réel n’a été essayé**, et la documentation d’Atlassian n’a pas pu être ouverte pendant la construction : le chemin, la
+pagination et la règle « JQL bornée » viennent d’extraits et sont **à confirmer** lors du premier essai sur un compte réel.
+
+1. **Prérequis côté Atlassian** : créez un **jeton d’API** dans les réglages de sécurité de votre compte Atlassian (ce n’est pas
+   votre mot de passe). Le jeton voit ce que votre compte voit dans Jira.
+2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil**, connecteur **Jira Cloud :
+   tickets** : adresse de votre site (par exemple `https://ma-collectivite.atlassian.net`, sans `/rest/api/3`),
+   authentification **Identifiant et mot de passe d’application** (la seule offerte), identifiant : **l’adresse électronique de
+   votre compte Atlassian**.
+3. Filtre facultatif **Requête JQL** : par exemple `project = ABC ORDER BY created ASC` pour un seul projet. Laissé vide, la
+   connexion lit tous les tickets que votre compte voit (requête `created >= "1970-01-01"`). Jira refuse une requête sans
+   restriction (par exemple `ORDER BY created` seul) : l’analyse affiche alors « réponse inattendue de l’outil (400) ».
+4. Après la création, saisissez le **jeton d’API** dans « Jeton d’accès ou clé d’API » puis « Enregistrer dans le coffre » : il
+   reste dans le coffre du poste et part dans l’en-tête `Authorization` (Basic), jamais dans l’adresse. Les messages
+   « mot de passe d’application » désignent ici ce jeton. **Tester la connexion** fait un seul `GET`.
+5. **Analyser** (aperçu exact : rien n’est écrit) puis **Appliquer** (accord explicite). Colonnes lues : Clé (« ABC-12 »), Titre,
+   Statut, Catégorie de statut (`new`, `indeterminate`, `done`, fixées par Jira), Type, Priorité, Auteur, Responsable, Projet,
+   Étiquettes, Échéance, Mis à jour. La description n’est pas lue (format riche d’Atlassian). Les **noms de statut, de type et de
+   priorité sont ceux de votre site** : associez les statuts aux états du projet dans l’analyse ; une priorité de Jira
+   (« Moyenne », « Highest »…) qui n’est pas une valeur de la méthode refuse la ligne : décochez « Priorité » ou réglez la
+   correspondance de valeurs.
+
+Un ticket est retrouvé par son numéro interne : il reste le même ticket s’il change de projet ou de clé. Un compte Project OS
+qui ne voit pas tous les objets du projet ne crée rien par une synchronisation (garde « compte partiel »).
+
+### Trello — non réalisé
+
+Trello n’est **pas encore lisible** : son API attend deux secrets (une clé d’API et un jeton) dans l’adresse ou dans un en-tête
+`Authorization: OAuth …`, que les connexions actuelles ne savent pas porter sans mettre un secret hors du coffre. L’entrée
+« Trello » du catalogue reste **« Conçu »**, jamais activable. Aucun profil d’import par fichier n’est fourni pour Trello.
+
 ## Messagerie — simulé seulement
 
 > `STATUS.md` décrit la messagerie à la ligne UC-39 (Connecteurs). Elle n’a été essayée qu’avec des **serveurs de messagerie
