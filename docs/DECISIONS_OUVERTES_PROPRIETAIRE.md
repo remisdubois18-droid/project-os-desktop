@@ -196,56 +196,69 @@ Questions laissées par les huit chantiers intégrés le 2026-11-18. **Rien n'es
 appliqué en attendant votre réponse (rang (b), peut attendre, sauf mention).
 
 **Briques libres (BAO-0)** — UC-16, UC-21, UC-37 — document `docs/conception/BRIQUES_LIBRES_2026-11-18.md`.
-1. **Graphiques** : ECharts (+172 Kio), Recharts (+118 Kio) ou Chart.js (+52 Kio) ? Aucun n'est ajouté avant votre choix.
-2. **Gantt** : affichage par SVAR React Gantt (gratuit ; l'édition PRO n'est pas retenue) ou frise maison étendue ?
-3. **Éditeur de texte riche** : en veut-on un, sachant que le format des sections publiées change ? Si oui, TipTap ou Lexical
+1. **[Répondu le 2026-11-18, D-255 : « ECharts »]** **Graphiques** : ECharts (+172 Kio), Recharts (+118 Kio) ou Chart.js (+52 Kio) ? Aucun n'est ajouté avant votre choix.
+2. **[Répondu le 2026-11-18, D-255 : « SVAR React Gantt »]** **Gantt** : affichage par SVAR React Gantt (gratuit ; l'édition PRO n'est pas retenue) ou frise maison étendue ?
+3. **[Répondu le 2026-11-18, D-255 : « Lexical »]** **Éditeur de texte riche** : en veut-on un, sachant que le format des sections publiées change ? Si oui, TipTap ou Lexical
    (présentés à égalité) ?
-4. **Schémas** : par quoi commencer (carte mentale, organigramme des tâches, tableau blanc, BPMN) ?
-5. **Sondages** : accord pour du code maison sur les formulaires existants plutôt que SurveyJS ?
+4. **[Répondu le 2026-11-18, D-255 : « si possible les 3 laisser le choix a l'utilisateur »]** **Schémas** : par quoi commencer (carte mentale, organigramme des tâches, tableau blanc, BPMN) ?
+5. **[Répondu le 2026-11-18, D-255 : « Construire nous-mêmes »]** **Sondages** : accord pour du code maison sur les formulaires existants plutôt que SurveyJS ?
 
 **Jira (CONN-JT)** — UC-39.
-6. **Requête par défaut** : sans requête, la connexion lit tous les tickets que le compte voit. Faut-il exiger un projet ?
+6. **[Répondu le 2026-11-18, D-255 : « Exiger un projet »]** **Requête par défaut** : sans requête, la connexion lit tous les tickets que le compte voit. Faut-il exiger un projet ?
 7. **Identifiant d'un ticket** : le numéro interne (stable) est gardé ; la clé « ABC-12 » est montrée. D'accord ?
-8. **Trello** : accepter une connexion « clé et jeton » (deux secrets au coffre) ? Trello reste « conçu » en attendant.
+8. **[Répondu le 2026-11-18, D-255 : « Clé et jeton au coffre »]** **Trello** : accepter une connexion « clé et jeton » (deux secrets au coffre) ? Trello reste « conçu » en attendant.
 9. **Essai réel** : un essai sur votre compte Jira Cloud gratuit est nécessaire avant de dire « vérifié ».
 
 **Outlook et Microsoft 365 (CONN-M365)** — UC-39, UC-29, UC-32 — moteur intégré, **écrans pas encore visibles**.
-10. **Qui relie un compte et envoie ?** Aujourd'hui : l'administration seulement, chaque compte Microsoft pour la personne qui
+10. **[Répondu le 2026-11-18, D-255 : « Aussi les chefs de projet »]** **Qui relie un compte et envoie ?** Aujourd'hui : l'administration seulement, chaque compte Microsoft pour la personne qui
     l'a relié.
 11. **Trace d'un envoi** : faut-il que l'équipe la voie ? Aujourd'hui la trace détaillée reste sur le poste ; seul un résumé
     (auteur, destinataires, objet, jamais le texte) va dans l'historique du projet.
-12. **Adresses des destinataires** dans ce résumé partagé : les garder, ou ne garder que leur nombre ?
-13. **Agenda** : les rendez-vous privés, personnels ou confidentiels sont écartés par défaut, et chaque réunion se choisit ligne
+12. **[Répondu le 2026-11-18, D-255 : « Adresses complètes »]** **Adresses des destinataires** dans ce résumé partagé : les garder, ou ne garder que leur nombre ?
+13. **[Répondu le 2026-11-18, D-255 : « Oui, les écarter »]** **Agenda** : les rendez-vous privés, personnels ou confidentiels sont écartés par défaut, et chaque réunion se choisit ligne
     à ligne. D'accord ?
 14. **Déconnexion** : elle efface les jetons de ce poste ; Microsoft ne permet pas de retirer un jeton à distance. Suffisant ?
-15. **Compte rendu envoyé par courriel** : texte collé, sans pièce jointe. Faut-il joindre le document ?
+15. **[Répondu le 2026-11-18, D-255 : « Joindre le document »]** **Compte rendu envoyé par courriel** : texte collé, sans pièce jointe. Faut-il joindre le document ?
 16. **Essai réel** : il faut un annuaire d'essai et une application déclarée par votre service informatique.
 
 **Écarts dans les présentations (FMT-PPTX)** — UC-28.
-17. **Caractères invisibles** : chaque valeur d'une présentation `.pptx` générée est entourée de repères invisibles ; ils
+17. **[Répondu le 2026-11-18, D-255 : « Les retirer »]** **Caractères invisibles** : chaque valeur d'une présentation `.pptx` générée est entourée de repères invisibles ; ils
     suivent un copier-coller. Faut-il les retirer à l'export PDF et à la copie ?
 18. **PowerPoint** : à essayer sous Windows (générer, modifier, enregistrer, relire) avant de dire « vérifié ».
-19. **`.pptm`** : étendre la relecture à ce format ?
+19. **[Répondu le 2026-11-18, D-255 : « Plus tard »]** **`.pptm`** : étendre la relecture à ce format ?
 
 **Lecteur des fichiers .mpp (IMP-MPP)** — UC-06.
-20. **Livrer le lecteur dans l'installateur ?** (rang (a) avant diffusion) Aujourd'hui il se prépare sur le poste seulement.
+20. **[Répondu le 2026-11-18, D-255 : « À part, comme Access »]** **Livrer le lecteur dans l'installateur ?** (rang (a) avant diffusion) Aujourd'hui il se prépare sur le poste seulement.
     Le livrer exigerait un avis juridique (bibliothèque MPXJ sous LGPL ; empreintes figées à revoir pour permettre son
     remplacement).
 21. **Fichiers d'essai `.mpp`** : ils portent des noms réels ; ils restent téléchargés et non versés au dépôt. D'accord ?
 
 **Données envoyées à l'IA (AP-T15)** — UC-41.
-22. **« Montants »** = prévu, engagé, réalisé des lignes budgétaires seulement. D'accord ?
+22. **[Répondu le 2026-11-18, D-255 : « si possible on envoi pas ces données on anonymise au maximum et l'ia créer les formules par exemple juste ou renseigne un champs mais ne garde rien en mémoire elle ecrit directement »]** **« Montants »** = prévu, engagé, réalisé des lignes budgétaires seulement. D'accord ?
 23. **« Personnes »** = champs « personne » des éléments ; ni auteurs, ni chef de projet. D'accord ?
 24. **« Textes longs »** = champs de texte long des éléments, coupés à 1 500 caractères. D'accord ?
 25. **Classe cochée sans accord de la connexion** : la demande est refusée. D'accord ?
-26. **Qui lit le réglage ?** Aujourd'hui, seuls les comptes qui ont droit à l'assistant (règle stricte, choix de
+26. **[Répondu le 2026-11-18, D-255 : « Comptes de l'assistant »]** **Qui lit le réglage ?** Aujourd'hui, seuls les comptes qui ont droit à l'assistant (règle stricte, choix de
     l'orchestrateur en attendant).
-27. **Forme de l'accord** : un accord par classe et par connexion (plus strict que prévu). À ratifier.
+27. **[Répondu le 2026-11-18, D-255 : « Un accord par classe »]** **Forme de l'accord** : un accord par classe et par connexion (plus strict que prévu). À ratifier.
     Limite : la trace d'un envoi réussi ne nomme pas encore les classes parties (suite prévue).
 
 **Planning en PDF (PLAN-PDF)** — UC-16.
-28. **Frise imprimée en tableau** (barres « █ »), pas en dessin : d'accord pour commencer ? Format A3 plus tard ?
+28. **[Répondu le 2026-11-18, D-255 : « Oui, A4 suffit »]** **Frise imprimée en tableau** (barres « █ »), pas en dessin : d'accord pour commencer ? Format A3 plus tard ?
 29. **Frise de plus de 400 unités** refusée avec une phrase qui propose une échelle plus large. Seuil d'accord ?
 
 **« À faire cette semaine » (MT-SEMAINE)** — UC-15.
-30. **Semaine** = aujourd'hui et les six jours suivants (comme « Réunions de la semaine »), pas du lundi au dimanche. D'accord ?
+30. **[Répondu le 2026-11-18, D-255 : « 7 jours glissants »]** **Semaine** = aujourd'hui et les six jours suivants (comme « Réunions de la semaine »), pas du lundi au dimanche. D'accord ?
+
+**Thème sombre (UI-SOMBRE)** — transversal.
+31. **[Répondu le 2026-11-18, D-255 : « Clair »]** Thème au premier lancement.
+32. **[Répondu le 2026-11-18, D-255 : « Corriger »]** Contraste des barres de frise « à faire » et « annulé » en thème clair (sous le seuil AA
+    depuis avant le chantier) : correction à faire (suite).
+33. **Thème gardé par poste ou par compte ?** Aujourd'hui par poste (un thème suit l'écran). À dire seulement si vous voulez autre chose.
+
+**Personnes (RES-PERS)** — UC-18, UC-16.
+34. **[Répondu le 2026-11-18, D-255 : « Aussi les chefs de projet »]** Qui tient la liste des personnes et confirme une fusion (suite à faire).
+35. **[Répondu le 2026-11-18, D-255 : « Oui, ne plus proposer »]** Une proposition « deux personnes différentes » est mémorisée (suite à faire).
+36. **Capacité saisie sous deux écritures d'une même personne** : la question n'était pas claire (« j'ai pas compris ») ; la règle prudente reste :
+    jamais d'addition, la capacité du nom principal s'applique et l'écran le dit. Rien à décider.
+37. **Saisie libre d'un nom** dans un champ « personne » : toujours permise (la liste est proposée). À dire seulement si vous voulez l'interdire.
