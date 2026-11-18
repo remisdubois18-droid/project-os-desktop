@@ -10,7 +10,7 @@
  * la fiche `assistants-projet-admin` v8) : trois gestionnaires branchés sur le moteur des questions (`ask-service.ts`,
  * bouchon `UNSUPPORTED` jusqu'à T1 et T2), qui passe par le registre des envois de `ProviderService` (`runLedger()`).
  */
-import type { AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
+import type { AssistantFillApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -20,6 +20,7 @@ import { providersMigrations } from './migrations';
 import { hasAssistantData, ProviderService } from './service';
 import { AnswerStore } from './answers';
 import { DataClassStore } from './data-classes';
+import { FillService } from './fill';
 
 // Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
 const service = (s: WorkspaceSession, secrets: SecretStore, call: ConstructorParameters<typeof ProviderService>[2]) =>
@@ -33,6 +34,10 @@ const answerStore = (s: WorkspaceSession, call: NonNullable<ConstructorParameter
 
 /** Réglage des données envoyées à l'IA et accords par classe (T15) : même session que le moteur des questions. */
 const dataClassStore = (s: WorkspaceSession) => s.service('providers.dataClasses', (x) => new DataClassStore(x));
+
+/** Remplissage annulable d'un champ (IA-ANON, étape 3) : même session, **registre des envois du moteur des questions** (jamais le coffre). */
+const fillService = (s: WorkspaceSession, ask: AskService, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>) =>
+  s.service('providers.fill', (x) => new FillService(x, ask.ledger, call as never));
 
 export const providersModule: BackendModule = {
   id: 'providers',
@@ -49,12 +54,14 @@ export const providersModule: BackendModule = {
   // trois classes n'y est envoyée (le plus strict). La réplication (table de portée espace, méthode captée) est une
   // demande écrite dans la fiche du chantier AP-T15.
   replication: {
-    stationTables: ['provider_configs', 'provider_tests', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents'],
-    uncapturedMethods: ['providers.*', 'assistantSettings.*'],
+    // IA-ANON : `provider_fills` (marques « rempli par l'assistant », sans valeur) est propre au poste ; `assistantFill.*` n'est pas
+    // captée — le remplissage est refusé en espace d'équipe dans cette version (voir `fill.ts`).
+    stationTables: ['provider_configs', 'provider_tests', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents', 'provider_fills'],
+    uncapturedMethods: ['providers.*', 'assistantSettings.*', 'assistantFill.*'],
   },
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
   hasProjectData: (session, projectId) => hasAssistantData(session, projectId),
-  createHandlers: (ctx): Handlers<(keyof ProvidersApi | keyof AssistantSettingsApi) & string> => {
+  createHandlers: (ctx): Handlers<(keyof ProvidersApi | keyof AssistantSettingsApi | keyof AssistantFillApi) & string> => {
     // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
     const call: NonNullable<ConstructorParameters<typeof ProviderService>[2]> = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     const svc = () => service(ctx.requireSession(), ctx.secrets, call);
@@ -62,6 +69,7 @@ export const providersModule: BackendModule = {
     const answers = () => answerStore(ctx.requireSession(), call, check);
     const ask = () => askService(ctx.requireSession(), ctx.secrets, call);
     const dataClasses = () => dataClassStore(ctx.requireSession());
+    const fills = () => fillService(ctx.requireSession(), ask(), call);
     /** Compte qui règle (mode équipe : le compte choisi) et état de l'équipe, lus par le dispatcher. */
     const accessStatus = async () => {
       const status = (await call('access.status', undefined as never)) as { team: boolean; currentAccount: { id: string } | null };
@@ -92,6 +100,10 @@ export const providersModule: BackendModule = {
         dataClasses().accept(svc().get(p.configId), p.classes, (await accessStatus()).accountId);
         return dataClassesState();
       },
+      'assistantFill.preview': (p) => fills().preview(p),
+      'assistantFill.fill': (p) => fills().fill(p),
+      'assistantFill.marks': (p) => fills().marks(p),
+      'assistantFill.undo': (p) => fills().undo(p),
       'providers.catalog': () => svc().catalog(),
       'providers.list': (p) => svc().list(p ?? {}),
       'providers.localEngine': () => svc().localEngine(),

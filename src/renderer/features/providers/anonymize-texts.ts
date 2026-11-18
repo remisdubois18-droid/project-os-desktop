@@ -38,3 +38,22 @@ export function sentTextOf(body: string): string | null {
   }
   return null;
 }
+
+/* ------------------------------------------------- Étape 3 : remplir un champ avec l'assistant, annulable */
+
+export const FILL_TITLE = 'Remplir un champ avec l’assistant';
+export const FILL_MARKS_TITLE = 'Champs remplis par l’assistant';
+export const FILL_INTRO =
+  'Facultatif. L’assistant rédige la valeur d’un champ de texte à partir du titre et de l’état de cet élément. Après votre confirmation, le champ est rempli tout de suite et marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant.';
+export const FILL_UNSAVED_HINT = 'Enregistrez d’abord vos modifications en cours sur cette fiche : le remplissage écrit directement dans l’élément.';
+export const FILL_NO_LONGER = 'modifié depuis : l’annulation n’est plus proposée, rien ne sera écrasé';
+
+/** Phrase d'une marque « rempli par l'assistant » (jamais une valeur). */
+export function fillMarkText(m: { fieldLabel: string; byName: string; configLabel: string; destination: string }, ref?: string | null): string {
+  return `${ref ? `${ref} — ` : ''}« ${m.fieldLabel} » : rempli par l’assistant (${m.configLabel}, ${m.destination}), à la demande de ${m.byName}`;
+}
+
+/** Champs qu'un assistant peut remplir : textes courts et longs non calculés (choix prudent de D-256). */
+export function fillableFields(fields: readonly { key: string; label: string; type: string; formula?: unknown }[]): { key: string; label: string }[] {
+  return fields.filter((f) => (f.type === 'text' || f.type === 'longtext') && f.formula === undefined).map((f) => ({ key: f.key, label: f.label }));
+}

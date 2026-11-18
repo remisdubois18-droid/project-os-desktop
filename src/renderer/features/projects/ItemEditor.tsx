@@ -31,6 +31,7 @@ import { CardReuse } from './CardReuse';
 import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 import { askConfirm } from '../../components/confirm-dialog';
+import { itemFieldMarks } from '../registry';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
@@ -538,6 +539,8 @@ export function ItemEditor({
               </p>
               <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
             </section>
+            {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
+            {item && type && itemFieldMarks().map((m) => <div key={m.key}>{m.render({ projectId, item, type })}</div>)}
             <section>
               <h3>Historique</h3>
               {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}

@@ -603,6 +603,13 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'assistantSettings.setDataClasses': a('Régler les données envoyées à l’IA (textes longs, personnes, montants)', 'providers'),
   'assistantSettings.acceptDataClasses': a('Donner ou retirer l’accord d’une connexion pour les données réglées', 'providers'),
   // --- Fin du bloc AP-T15. ---
+  // --- Chantier IA-ANON (UC-41, D-256) : remplissage annulable d'un champ par l'assistant ; ajouts seulement, groupe existant. ---
+  // Remplir et annuler sont des **écritures** sur l'élément (portée de l'élément) ; l'écriture du champ repasse en plus par `items.update`.
+  'assistantFill.preview': r('Préparer le remplissage d’un champ par l’assistant', 'providers', item('itemId')),
+  'assistantFill.fill': w('Remplir un champ avec l’assistant (annulable)', 'providers', item('itemId')),
+  'assistantFill.marks': r('Lister les champs remplis par l’assistant (sans valeur)', 'providers', project()),
+  'assistantFill.undo': w('Annuler un remplissage fait par l’assistant', 'providers', item('itemId')),
+  // --- Fin du bloc IA-ANON. ---
   'providers.transcribe': always(
     'Transcrire un enregistrement (jeton d’accord)',
     'providers',
