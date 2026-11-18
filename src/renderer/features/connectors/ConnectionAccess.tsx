@@ -21,6 +21,9 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
   const uid = useId();
   const c = connection;
   const [secret, setSecret] = useState('');
+  /** Connexion « clé et jeton » (CONN-JT2) : clé d'API saisie à côté du jeton (`secret`). */
+  const [apiKey, setApiKey] = useState('');
+  const keyToken = c.remote?.auth === 'key-token';
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
   const [runResult, setRunResult] = useState<ConnectorPolicyRun | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +56,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
         <fieldset className="connectors-fieldset">
           <legend>{isSource ? 'Accès à l’outil' : 'Serveur WebDAV'}</legend>
           <p className="hint">
-            {c.filePath} — authentification : {c.remote.auth === 'basic' ? `identifiant « ${c.remote.username ?? ''} » et ${isSource ? 'jeton d’accès ou clé d’API' : 'mot de passe d’application'}` : c.remote.auth === 'bearer' ? 'jeton' : 'aucune'}
+            {c.filePath} — authentification : {c.remote.auth === 'basic' ? `identifiant « ${c.remote.username ?? ''} » et ${isSource ? 'jeton d’accès ou clé d’API' : 'mot de passe d’application'}` : c.remote.auth === 'bearer' ? 'jeton' : c.remote.auth === 'key-token' ? 'clé d’API et jeton' : 'aucune'}
           </p>
           {c.remote.auth !== 'none' && (
             <>
@@ -67,17 +70,25 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
                 )}{' '}
                 Jamais dans l’espace ni ses sauvegardes.
               </p>
-              <FormField label={c.remote.auth === 'basic' ? (isSource ? 'Jeton d’accès ou clé d’API' : 'Mot de passe d’application') : 'Jeton'} htmlFor={`${uid}-secret`}>
+              {keyToken && (
+                <FormField label="Clé d’API Trello" htmlFor={`${uid}-api-key`}>
+                  <input id={`${uid}-api-key`} type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+                </FormField>
+              )}
+              <FormField label={keyToken ? 'Jeton Trello' : c.remote.auth === 'basic' ? (isSource ? 'Jeton d’accès ou clé d’API' : 'Mot de passe d’application') : 'Jeton'} htmlFor={`${uid}-secret`}>
                 <input id={`${uid}-secret`} type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
               </FormField>
               <div className="connectors-actions">
                 <Button
                   size="sm"
-                  disabled={busy || !secret}
+                  disabled={busy || !secret || (keyToken && !apiKey)}
                   onClick={() =>
                     run(async () => {
-                      await call('connectors.setSecret', { id: c.id, secret });
+                      // « Clé et jeton » : les deux secrets partent par un seul appel (une seule entrée au coffre) ; les
+                      // blancs d'un copier-coller autour d'une valeur sont retirés.
+                      await call('connectors.setSecret', keyToken ? { id: c.id, secret: secret.trim(), apiKey: apiKey.trim() } : { id: c.id, secret });
                       setSecret('');
+                      setApiKey('');
                     })
                   }
                 >
