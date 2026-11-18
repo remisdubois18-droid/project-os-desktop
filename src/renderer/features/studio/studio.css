@@ -3,7 +3,7 @@
 .studio-catalog .studio-older td { border-top-style: dashed; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .studio-ok { color: var(--success); }
-.studio-banner-info { background: var(--info-soft); border-color: #b6c9f5; color: #1e3a8a; }
+.studio-banner-info { background: var(--info-soft); border-color: var(--info-border); color: var(--info-text); }
 
 .studio-validation { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--success); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; }
 .studio-validation.has-errors { border-left-color: var(--danger); background: var(--danger-soft); }
@@ -118,7 +118,7 @@
 .studio-frise-step:not(:last-child)::after { content: '→'; color: var(--muted); margin: 0 4px; }
 .studio-frise-button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px; padding: 6px 14px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .studio-frise-button:hover { background: var(--primary-soft); }
-.studio-frise-button[aria-current='step'] { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 650; }
+.studio-frise-button[aria-current='step'] { background: var(--primary); border-color: var(--primary); color: var(--on-accent); font-weight: 650; }
 .studio-frise-step[draggable='true'] { cursor: grab; }
 .studio-frise-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .studio-frise-selected-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

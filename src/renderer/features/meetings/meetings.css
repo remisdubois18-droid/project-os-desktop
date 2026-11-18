@@ -41,7 +41,7 @@
 .meetings-point-title { font-weight: 620; }
 .meetings-point-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 .meetings-dirty { color: var(--warning); font-style: italic; }
-.meetings-alerts { margin: 8px 0; padding: 8px 12px; border: 1px solid #f0cf94; border-left-width: 4px; border-radius: 6px; background: var(--warning-soft); color: #6b4000; }
+.meetings-alerts { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--warning-border); border-left-width: 4px; border-radius: 6px; background: var(--warning-soft); color: var(--warning-text); }
 .meetings-alerts ul { margin: 4px 0 0; padding-left: 18px; }
 .meetings-alert-kind { font-weight: 650; }
 .meetings-proposal { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 6px; }
@@ -66,7 +66,7 @@
 .meetings-zone-title { margin: 16px 0 8px; font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .meetings-block h4 { margin-top: 0; }
 @media (max-width: 1100px) { .meetings-layout { grid-template-columns: 1fr; } }
-.meetings-banner-info { background: var(--info-soft); border-color: #b6c9f5; color: var(--info); }
+.meetings-banner-info { background: var(--info-soft); border-color: var(--info-border); color: var(--info); }
 .meetings-state { margin-top: 4px; }
 .meetings-recovered .meetings-point-tools { margin-top: 8px; }
 .meetings-publish-info { margin-top: 14px; padding: 8px 12px; border-left: 3px solid var(--primary); background: var(--surface-2); border-radius: 4px; }
@@ -83,7 +83,7 @@
 .meetings-slides-view { display: grid; gap: 8px; }
 .meetings-slides-images { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: start; }
 .meetings-slides-images figure { margin: 0; display: grid; gap: 4px; }
-.meetings-slides-images img { width: 100%; height: auto; border: 1px solid var(--border); background: #fff; }
+.meetings-slides-images img { width: 100%; height: auto; border: 1px solid var(--border); background: var(--paper); }
 .meetings-slides-notes p { margin: 2px 0 0; white-space: pre-wrap; }
 
 /* C1 : choix du compte rendu et texte parlé */

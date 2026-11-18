@@ -72,12 +72,59 @@ Trois choix de thème, contrastes vérifiés sur tous les écrans principaux, gu
 
 ## Demandes au coordinateur
 
-(aucune)
+- **Branchement du panneau** (bloquant pour l'usage, pas pour le reste) : `ThemeChoicePanel` (`src/renderer/shell/theme-panel.tsx`) est prêt
+  mais **n'est monté nulle part** : le panneau existant de personnalisation (`src/renderer/shell/menu/MenuCustomizer.tsx`) n'est ni attribué
+  ni partagé avec ce chantier. Demande : ajouter `import { ThemeChoicePanel } from '../theme-panel';` et `<ThemeChoicePanel />` dans la fenêtre
+  « Personnaliser le menu » (par ex. avant la section « Partir d’un modèle »). Sans cela, le thème n'est choisissable que par le stockage local
+  (`projectos.ui.theme` = `clair` | `sombre` | `systeme`), ce que fait l'essai e2e.
+- **Intégration en dernier** : les feuilles ajoutées depuis par les autres chantiers, et `features/backup/**` (exclu), doivent n'utiliser que les
+  variables (`tests/unit-web/ui-sombre-couleurs.test.ts` le vérifie, hors `features/backup/**`) ; relever à nouveau les contrastes
+  (`tests/e2e/ui-sombre-contrastes.spec.ts`) après leur intégration.
+- Pages publiques (`public.html`, `public.tsx`, fond noir de diapositive posé en style) : non traitées, hors fichiers attribués.
 
 ## Questions au propriétaire
 
-(aucune)
+- Thème par défaut sans choix enregistré : « Clair » (comportement d'avant) retenu par prudence ; « Comme le système » serait l'alternative. À confirmer.
+- Le choix est gardé **par poste** dans le stockage local de l'application (`projectos.ui.theme`), pas dans `ui.*` : aucun contrat touché. S'il doit
+  suivre le compte, il faudra une préférence `ui.*` (contrat, `sync/recovery-fields.ts`) : à décider.
 
 ## Journal
 
 - 2026-11-18 : fiche écrite et chantier lancé par l’orchestrateur (D-253).
+- 2026-11-18 : session UI-SOMBRE (R-50, R-51 ; Q1 — transversal, aucun UC propre). Mise en œuvre, **à intégrer et vérifier sur le produit assemblé**.
+  - **Fichiers créés (attribués)** : `src/renderer/shell/theme.ts` (choix, résolution, stockage par poste, application `data-theme`/`color-scheme`,
+    suivi du système), `src/renderer/shell/theme-panel.tsx` (réglage « Thème », non monté : voir Demandes),
+    `tests/unit-web/ui-sombre-theme.test.ts`, `ui-sombre-couleurs.test.ts`, `ui-sombre-panneau.test.ts`, `tests/e2e/ui-sombre-contrastes.spec.ts`.
+  - **Fichiers modifiés (attribués)** : `src/renderer/styles.css` (jetons ajoutés au bloc clair ; bloc `:root[data-theme='dark']` ; couleurs locales
+    remplacées par des variables), cette fiche.
+  - **Ajouts aux fichiers partagés (annoncés)** : `src/renderer/main.tsx` — 3 lignes nouvelles (import et appel de `installTheme()`), aucune ligne
+    existante modifiée ; `docs/guide/01-installer-demarrer.md` — paragraphe « Thème : clair, sombre ou comme le système » (7 lignes ajoutées, avant « Chercher partout ») ;
+    couleurs remplacées par des variables (rien d'autre) dans `components/viewer/viewer.css` et dans `features/**/*.css` : communications, connectors, documents
+    (documents, reuse), extensions, finance, imports, meetings, mounts, portfolio, projects/views (automation, board-models, calendar-week, kanban-labels,
+    kanban-rules, kanban-select, timeline-days), recordings, reminders, risks, search, sharing, studio, workdays. `shell/menu/*.css` et
+    `shell/welcome-actions.css` : aucune couleur codée en dur, rien changé ; `features/backup/**` : non touché (exclu).
+  - **Repris de l'existant** : instrument de contraste `tests/e2e/helpers/sm29-releves.ts` (`releveContraste`), lancement `tests/e2e/app.ts`, classes
+    `form-section`/`checkbox` du panneau. Aucune dépendance ajoutée.
+  - **Décisions de conception (hypothèses, à confirmer)** : défaut « Clair » ; stockage local par poste (`projectos.ui.theme`) ; les pages de document
+    (`--paper`, `--paper-text`) restent claires en thème sombre ; barre latérale déjà sombre, légèrement assombrie en thème sombre.
+  - **Écarts au thème clair (à connaître, captures du guide)** : (1) les trois bordures rouges `#f1b8b2/#f1b8b1/#f3b8b2` sont fusionnées en une
+    (`--danger-border`, 1/255 d'écart sur un canal) ; (2) deux fonds de barres de frise, au contraste insuffisant avec leur texte blanc (3,96 et 2,6),
+    sont assombris : « à faire » `#5b7fc7`→`#4a6fb5`, « annulé » `#9aa3b0`→`#6b7686` ; (3) `risks.css` : `white` du `color-mix` devient `var(--surface)` (identique en clair).
+    Hors ces points, les valeurs claires sont celles d'avant. **Les captures du guide n'ont pas été regénérées ni comparées** : à vérifier à l'intégration.
+  - **Commandes et résultats** :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier UI-SOMBRE` : avant (verdict « aucun chevauchement trouvé ») ; fin : voir ci-dessous.
+    - Essais rouges d'abord : `npx vitest run tests/unit-web/ui-sombre-theme.test.ts tests/unit-web/ui-sombre-couleurs.test.ts` avant mise en œuvre : 99 échoués, 57 réussis.
+    - Vert : mêmes fichiers + `ui-sombre-panneau.test.ts` : 236 réussis, 0 échoué, 0 ignoré. Fichiers existants qui lisent des feuilles de style (6) avec les nôtres : 8 fichiers, 274 essais réussis.
+    - Mutations tuées (4) : couleur en dur remise dans `finance.css` (1 échec) ; jeton `--row-hover` retiré du sombre (1 échec) ; `--muted` sombre rendu illisible (3 échecs) ;
+      « Comme le système » qui ignore le système (1 échec) ; fichiers restaurés, retour à 235 réussis.
+    - `npm run typecheck` : réussi. `npm run lint:boundaries` : conforme.
+    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/ui-sombre-contrastes.spec.ts --trace off` : 1 réussi, 0 échoué.
+      Relevé : accueil (clair et sombre) 0 texte sous AA sur 31 ; 9 rubriques du menu (Mon travail, Projets, Réunions, Enregistrements, Modèles de documents, Méthodes,
+      Sauvegarde et restauration, Toutes les rubriques, Aide) dans chaque thème : 0 sous AA (94 à 283 textes relevés par écran) ; « Comme le système » suit le système en direct ;
+      « Sombre » ignore le système ; le choix est gardé à la réouverture du poste.
+  - **Limites** : le contraste est relevé sur l'espace vide (écrans principaux, pas toutes les fenêtres ni tous les états : cartes, étiquettes, frises, fenêtres
+    modales avec données non relevées en e2e ; les jetons de ces éléments sont couverts par les essais de valeurs) ; l'instrument ne mesure que le texte (pas les
+    contours ni les icônes : contour de contrôle ≥ 3 vérifié sur les valeurs de jetons seulement) ; aucun contrôle visuel humain du thème sombre ; le panneau n'est pas monté
+    (Demandes) donc le choix n'est pas atteignable par l'interface ; le guide décrit le réglage tel qu'il sera une fois monté ; pages publiques et `features/backup/**` non traitées ;
+    Windows/macOS non essayés.
+  - **Décisions ouvertes** : voir Questions au propriétaire (défaut, portée du choix) et Demandes au coordinateur (montage du panneau, relevé final après intégration).
