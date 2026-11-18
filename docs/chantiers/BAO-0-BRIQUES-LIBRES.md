@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/bao-0-briques`
 - **UC** : UC-15, UC-16, UC-21 (graphiques, Gantt, schémas, notes, sondages, sous-tâches, import .mpp)
-- **État** : prévu — moment A du 2026-11-18 (D-253) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-18 (moment A, D-253) ; évaluation remise, à intégrer et vérifier par l'orchestrateur
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Évaluer, **sans rien intégrer au produit**, les composants libres qui pourraient faire gagner du temps sur les chantiers BAO-3 (Gantt), BAO-6 (graphiques), BAO-23 (schémas : tableau blanc, organigramme des tâches, carte mentale, BPMN), BAO-20 (notes et wiki : éditeur riche), BAO-25 (sondages), BAO-2 (affichage en arbre). Candidats de départ, à compléter : Apache ECharts, Chart.js, Recharts ; Frappe Gantt, SVAR React Gantt, gantt-task-react ; Excalidraw, React Flow (xyflow), Mind Elixir, bpmn-js ; Tiptap, Lexical, BlockNote ; SurveyJS (formulaire) ; TanStack Table. Pour chacun : licence exacte (fichier du dépôt **et** du paquet publié, dépendances transitives), compatibilité avec une licence propriétaire, projet entretenu (dernière version, activité), poids ajouté, sécurité (alertes connues), fonctionnement sans Internet, traduction française, accessibilité ; un petit essai dans un dossier jetable **hors du produit** (une page React minimale) ; recommandation par chantier, points juridiques à faire relire.
 
@@ -63,12 +63,48 @@
 
 ## Demandes au coordinateur
 
-(aucune)
+1. Aucune demande de fichier : aucun fichier du produit n'a été modifié.
+2. À l'adoption éventuelle d'Excalidraw (hors de ce chantier) : ajouter `Zlib` à `PERMISSIVE` de
+   `scripts/licences-lib.mjs` et décider du cas `khroma` (aucun champ de licence, fichier MIT) ; forcer `nanoid` et
+   `sass` par `overrides` avant tout `npm audit` (détail : § 6 du document de résultats).
 
 ## Questions au propriétaire
 
-(aucune)
+Détail et raisons : `docs/conception/BRIQUES_LIBRES_2026-11-18.md`, § 5. Rien n'est décidé par ce chantier.
+
+1. Graphiques (BAO-6) : ECharts (proposé) ou Recharts ?
+2. Gantt (BAO-3) : affichage par SVAR React Gantt (gratuit ; recalcul, chemin critique et marge restent à écrire dans
+   le noyau) ou prolongement de la frise maison ?
+3. Éditeur riche (BAO-20) : en veut-on un, sachant que le format des sections publiées change ? Si oui, TipTap
+   (proposé) ou Lexical ?
+4. Schémas (BAO-23) : par quoi commencer (carte mentale, organigramme des tâches, tableau blanc, BPMN) ? Tableau blanc
+   (Excalidraw) et BPMN (bpmn-js) attendent une relecture juridique et de sécurité (§ 4 du document).
+5. Sondages (BAO-25) : accord pour du code maison sur les formulaires existants plutôt que SurveyJS ?
 
 ## Journal
 
 - 2026-11-18 : fiche écrite et chantier lancé par l’orchestrateur (D-253).
+- 2026-11-18 : **évaluation remise** (session BAO-0).
+  - **UC** : UC-15, UC-16, UC-21 en préparation seulement (aucune fonction livrée ; le document sert les chantiers
+    BAO-2, BAO-3, BAO-6, BAO-20, BAO-23, BAO-25, non lancés).
+  - **Fichiers modifiés** : `docs/conception/BRIQUES_LIBRES_2026-11-18.md` (nouveau) ; cette fiche. Aucun fichier
+    partagé, aucun fichier du produit (`src/`, `tests/`, `scripts/`, `package.json` intacts).
+  - **Repris de l'existant** : inventaire du 2026-10-05 (licences et constats déjà établis, non refaits) ;
+    `isPermissive` de `scripts/licences-lib.mjs` (lu, appelé depuis un script hors dépôt, non modifié) pour juger les
+    licences transitives.
+  - **Vérifications exécutées** (détail en annexe du document) : `check-overlaps --statique --chantier BAO-0` avant
+    tout changement → « aucun chevauchement trouvé », code 0 (deux remarques UC_PARTAGE à examiner par la revue :
+    UC-16, UC-21) ; `npm view` de 38 paquets ; installation jetable hors dépôt (465 paquets) ; fermeture des licences
+    transitives de 28 racines ; regroupement esbuild de 21 pages React (21 réussies après deux corrections de chemins
+    CSS et le passage à l'API 9 de TanStack Table) ; essai Chromium réseau extérieur bloqué + axe-core sur 23 pages
+    (23 affichées ; requêtes extérieures relevées pour SVAR, dhtmlx-gantt et Excalidraw par défaut) ; avis de
+    sécurité du registre sur 438 paquets (HTTP 200) et `npm audit` (17 alertes, toutes sous Excalidraw) ; lecture des
+    LICENSE de bpmn-js, tldraw, survey-creator-core, @blocknote/xl-docx-exporter, khroma, SVAR.
+  - **Essais du produit** : aucun lancé (ni vitest, ni typecheck, ni e2e) : aucun code du produit touché, donc ni
+    essai rouge ni mutation à prouver ; ignorés, sans objet pour une évaluation.
+  - **Limites** : essai de rendu sans Vite, Electron ni feuilles du produit ; poids mesurés sur des pages minimales ;
+    accessibilité par axe et une touche Tab seulement ; activité estimée par les publications npm ; aucun avis
+    juridique ; gains en jours estimés, non relus par les chantiers concernés.
+  - **Décisions ouvertes** : cinq questions au propriétaire ci-dessus ; huit points juridiques (§ 4 du document) ;
+    format des sections publiées si un éditeur riche est retenu (ouvert depuis le 2026-10-05).
+  - **Contrôle de fin** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-0` après les changements → « aucun chevauchement trouvé », code 0 (mêmes deux remarques UC_PARTAGE).
