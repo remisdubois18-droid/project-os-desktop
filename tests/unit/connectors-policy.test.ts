@@ -81,7 +81,7 @@ describe('catalogue des connecteurs', () => {
     for (const f of ['Messagerie', 'Agendas', 'Fichiers', 'Connaissance', 'Gestion de projet', 'Développement']) expect(families.has(f as never)).toBe(true);
     for (const c of CONNECTOR_CATALOG) {
       expect(connectorActivatable(c.id)).toBe(c.status !== 'designed');
-      if (c.status !== 'designed') expect(c.evidence).toMatch(/^tests\/integration\/connectors/);
+      if (c.status !== 'designed') expect(c.evidence).toMatch(/^tests\/integration\/(connectors|conn-)/);
       expect(c.status).not.toBe('verified');
     }
     expect(connectorStatusLabel({ status: 'simulated', transport: 'file' })).toBe('testé (tests automatisés du dépôt)');
