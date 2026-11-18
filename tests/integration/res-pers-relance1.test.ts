@@ -67,6 +67,18 @@ describe('B1 : export anonymisé', () => {
   }, 60_000);
 });
 
+describe('B1 (suite, relecture de suivi) : variante de casse du nom d’un compte', () => {
+  it('« sophie roy », écriture fusionnée sous le compte « Sophie Roy », n’apparaît pas en clair dans l’export de Marc Petit', async () => {
+    const { a } = await team();
+    await a.call('people.merge', { keep: 'Sophie Roy', absorb: 'sophie roy', confirmed: true });
+    const dest = join(env!.root, 'export-casse.json');
+    const res = await a.call('backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
+    expect(res.anonymized).toBe(true);
+    const raw = readFileSync(dest, 'utf8');
+    for (const clear of ['sophie roy', 'Sophie Roy']) expect(raw, clear).not.toContain(clear);
+  }, 60_000);
+});
+
 describe('B2 : renommer et lier un compte ne fusionnent rien sans confirmation', () => {
   it('renommer ne pose aucun alias : l’ancien nom redevient un nom libre', async () => {
     const { a } = await world();
