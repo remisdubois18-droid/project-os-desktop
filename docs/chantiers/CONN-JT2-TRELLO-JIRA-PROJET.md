@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-jt2`
 - **UC** : UC-39
-- **État** : prévu — moment A du 2026-11-18 (D-256) ; passe à « actif » au lancement de la session
+- **État** : actif — lancé le 2026-11-18 (D-256) ; Trello et Jira (projet exigé) essayés sur serveur simulé, en attente d'intégration par l'orchestrateur
 - **Niveau du modèle** : **niveau 3, Fable 5.2** (secrets : clé et jeton Trello au coffre, masquage dans les traces ; cas d), signalé au propriétaire
 - **Mission** : Suite de CONN-JT (clos), d'après les réponses du propriétaire du 2026-11-18 (D-255) : Trello « Clé et jeton
   au coffre » ; Jira sans requête « Exiger un projet ».
@@ -180,7 +180,67 @@ Ne t'attribue pas `src/renderer/features/connectors/index.tsx` ni `ConnectorsPag
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+- **D-JT2-1 (essais d'autres chantiers qui figent une liste ou un message ; non modifiés par moi)** : 5 essais tombent, tous
+  prévus par les Précisions. Changements exacts (appliqués en local pour vérification puis retirés, voir le journal) :
+  - `tests/unit/connectors-verification.test.ts:146` : la ligne `['trello', 'conçu'],` devient quatre lignes, à cette place :
+    `['jira-jql', TESTED_NETWORK],`, `['trello', TESTED_NETWORK],`, `['trello-lists', TESTED_NETWORK],`,
+    `['trello-boards', TESTED_NETWORK],` (la ligne `['jira', TESTED_NETWORK],` de la l. 145 reste) ;
+  - `tests/unit-web/connectors-source-form.test.ts:69` : ajouter en fin de `provided` : `'jira-cloud-issues-jql',
+    'trello-board-cards', 'trello-board-lists', 'trello-boards'` ; l. 77 : ajouter les mêmes quatre en fin de la liste
+    attendue ; l. 78 : `without('redmine', 'gitlab', 'openproject', 'azure-devops-server', 'jira', 'jira-jql', 'trello',
+    'trello-lists', 'trello-boards')` ; l. 251 : `toHaveLength(5)` → `toHaveLength(9)` (titres des l. 68 et 243 : « cinq
+    outils » → « neuf descripteurs », et la liste entre parenthèses, si l'on veut des titres justes) ;
+  - `tests/integration/connectors-azure-devops-server.test.ts:162` et `tests/integration/connectors-openproject.test.ts:136`
+    (D-JT-4) : `'Aucun mot de passe d’application enregistré dans le coffre du poste pour cette connexion.'` →
+    `'Aucun jeton d’accès ni clé d’API enregistré dans le coffre du poste pour cette connexion.'`.
+- **D-JT2-2 (zone CF : `descriptor.ts` `PAGINATION_KINDS`, `paging.ts`) — pagination de Trello.** Aucun genre du moteur
+  n'exprime `limit` + `before=<identifiant de la plus ancienne carte lue>` [H]. Les trois descripteurs Trello lisent **une
+  seule réponse** (`link-header` déclaré faute de mieux : sans en-tête `Link`, fin après la première page). Si Trello
+  plafonne la réponse (1 000 ? [H]), la lecture serait **incomplète sans être signalée**. Ce qu'il faudrait : un genre
+  « identifiant de la dernière ligne » (`before` / `since`), ou au moins un refus quand la réponse compte exactement
+  `pageSize` enregistrements sans page suivante. Limite écrite au guide (« Tableau très fourni ») et dans `trello-cards.ts`.
+- **D-JT2-3 (zone CF : `src/renderer/features/connectors/sources/RestSourceForm.tsx`) — valeurs d'une version antérieure.**
+  Quand le descripteur change de version, le formulaire garde les **filtres rangés que le descripteur ne déclare plus**
+  (`set` recopie `current.filters`) : une connexion Jira de version 1 qui portait le filtre `jql` ne peut pas être réglée
+  de nouveau par « Modifier » (refus « Filtre « jql » inconnu de ce connecteur » ; essai `conn-jt-jira.test.ts`,
+  « connexion réglée en version 1 », qui rejoue ce qu'envoie le formulaire). Ce qu'il faudrait : n'envoyer que les
+  paramètres et filtres déclarés par le descripteur choisi. Limite écrite au guide. Portée réelle faible : Jira n'a été
+  intégré que le 2026-11-18, sur serveur simulé.
+- **D-JT2-4 (zone CF : `ConnectionForm.tsx`, hors de mon passage) — adresse suggérée.** `baseUrl.suggested` du descripteur
+  n'est pas repris par le formulaire (seul `hint` est montré) : la personne saisit `https://api.trello.com` à la main. Un
+  préremplissage éviterait une faute de frappe (sans gravité pour le secret, lié à l'adresse saisie).
+- **D-JT2-5 (orchestrateur, à l'intégration)** : tableau d'en-tête du guide ch. 12 (l. 13) : la ligne « Connexion
+  directe : Trello — Non réalisée » devient « Connexion directe en lecture seule : Trello — **Simulé seulement** : testé sur
+  serveur simulé, aucun compte réel essayé (e2e `conn-jt2-trello.spec.ts`, section « Jira et Trello ») » ; ligne Jira
+  inchangée. `docs/STATUS.md` (UC-39), registre (`UC39.connecteur-trello` → simulé ; `UC39.jira-projet`), `docs/formats/MATRICE.md`
+  s'il lit le catalogue. Phrase d'une autre section du guide devenue inexacte depuis D-JT-4 : l. 180 (Azure DevOps Server),
+  « Les messages « mot de passe d'application » désignent ici votre jeton » (le message dit désormais « jeton d'accès ni clé
+  d'API » pour toute source REST) ; à voir aussi pour Redmine, GitLab et OpenProject si leurs sections le disent.
+- **D-JT2-6 (journal des contrats, § 8 — texte à verser)** :
+  `| 2026-11-18 | src/core/contracts/api/connectors.ts (WEBDAV_AUTHS += key-token, en fin de liste ; connectors.setSecret : champ facultatif apiKey, 4 à 4 000 caractères) (chantier CONN-JT2, passage borné accordé par D-256, CH-126) | Genre d'authentification « clé et jeton » d'une source REST (Trello) : la clé d'API (apiKey) et le jeton (secret) sont rangés ensemble dans une seule entrée du coffre et envoyés dans l'en-tête Authorization, jamais dans l'adresse ; apiKey exigé pour une connexion key-token, refusé pour les autres ; aucune méthode nouvelle, aucun champ du résumé | Additif |`
+  Et, si le § 8 suit `src/core/connectors/descriptor.ts` : `auth` du descripteur += `key-token` (jamais avec
+  `tokenHeader`) ; « {clé} » d'un paramètre déclaré admis dans une valeur de `resource.query` (D-JT-5) — additif.
+
+## Points ouverts pour l'orchestrateur (choix faits par la session, réversibles)
+
+- **PO-1 — deux descripteurs Jira au lieu d'un filtre facultatif.** Le résultat attendu dit « la requête JQL reste un filtre
+  facultatif » ; le choix d'attente de Q-JT2-1 dit qu'elle **s'ajoute** au projet. Le moteur ne sait pas les deux à la fois :
+  un filtre **remplace** un paramètre de requête entier (`resourceUrl`), et D-JT-5 ne substitue que des **paramètres**
+  (obligatoires). J'ai gardé le passage borné tel qu'accordé et fourni **deux descripteurs** : `jira-cloud-issues` v2
+  (projet seul) et `jira-cloud-issues-jql` v1 (projet + requête ajoutée, tous deux obligatoires), portés par les entrées
+  `jira` et `jira-jql` de `catalog/jira.ts`. La requête reste facultative pour la personne (elle choisit le connecteur), pas
+  au sens d'un « filtre » du descripteur. Autre voie (non prise, hors passage) : un fragment facultatif dans une valeur de
+  `query` (zone CF), qui ramènerait à un seul descripteur.
+- **PO-2 — D-JT-3 et l'authentification « aucune ».** La règle refuse toute authentification **qui porte un secret** et que
+  le descripteur n'offre pas (Bearer sur Jira, Basic sur Trello, `key-token` ailleurs). **« Aucune » reste admise** : appliquée
+  à la lettre, la règle faisait tomber 7 essais de `tests/integration/connectors-valeurs-recues.test.ts` (CF-Ta, états du
+  coffre), dont le scénario repose sur une source REST sans authentification (sortie gardée au journal). Aucun secret ne
+  part avec « aucune » ; le formulaire ne l'offre pas pour un outil. Variante stricte : retirer `net!.auth !== 'none' &&`
+  dans `usable.ts` (règle 6) et adapter ces 7 essais.
+- **PO-3 — trois entrées Trello au catalogue** (`trello`, `trello-lists`, `trello-boards`), une par descripteur
+  (`catalog.ts` : une entrée porte un descripteur), dans `catalog/trello.ts`. La mission demande « tableaux, listes, cartes ».
+- **PO-4 — ajout hors des lignes citées dans `descriptor.ts`** : une constante de module `QUERY_PARAM` (l. 82-83), employée
+  par les deux endroits du passage (b). Rien d'autre.
 
 ## Questions au propriétaire
 
@@ -189,7 +249,17 @@ Ne t'attribue pas `src/renderer/features/connectors/index.tsx` ni `ConnectorsPag
   la lecture reste dans le projet choisi) ? **En attendant la réponse (choix prudent de l'orchestrateur, D-256, d'après
   « Exiger un projet »)** : la requête saisie **s'ajoute** au projet (`project = "{projet}" AND (…) ORDER BY created ASC`) ;
   une requête saisie qui contient `ORDER BY` ou des parenthèses non équilibrées est refusée avec un message lisible (essai à
-  l'appui) ; le guide le dit.
+  l'appui) ; le guide le dit. **État (session CONN-JT2)** : choix d'attente réalisé par le descripteur
+  `jira-cloud-issues-jql` (voir PO-1). Si la réponse est « remplacer », il suffit de retirer ce descripteur et son entrée, ou
+  d'en changer la requête.
+- **Q-JT2-2 (essai réel Trello, compte gratuit)** : créer un Power-Up dans l'espace de travail, relever sa clé d'API, créer un
+  jeton en lecture ; connexion « Trello : tableaux du compte » puis « Trello : cartes d'un tableau ». À relever, pour lever
+  les [H] : l'en-tête `Authorization: OAuth oauth_consumer_key="…", oauth_token="…"` est-il accepté (200) ? l'identifiant
+  court de l'adresse du tableau est-il admis dans le chemin ? le paramètre `fields` est-il honoré ? les cartes archivées
+  sont-elles absentes ? forme de `due` (temps universel) ? nombre de cartes rendues pour un tableau fourni (plafond) ?
+- **Q-JT2-3** : la liste d'une carte n'est lue que par son identifiant (le moteur ne joint pas deux ressources). Cela
+  suffit-il (correspondance identifiant → état), ou le nom de la liste est-il attendu sur chaque carte (travail de moteur,
+  zone CF) ?
 
 ## Journal
 
