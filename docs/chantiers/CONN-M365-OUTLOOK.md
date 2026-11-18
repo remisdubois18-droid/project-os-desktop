@@ -149,9 +149,8 @@ Chaque demande dit ce qui manque, pourquoi ce chantier ne l'a pas fait lui-même
 - **Libellés d'historique** : pour ne pas toucher `src/core/journal/action-labels.ts`, les actions existantes sont reprises
   (`secret_set` pour une connexion, `secret_cleared` pour une déconnexion, `sent`/`send_failed` pour une invitation comme pour
   un courriel) ; le résumé dit le détail. Des libellés propres (« Compte connecté », « Invitation envoyée ») seraient plus justes.
-- **Fermeture de l'espace** : ~~une connexion en attente garde son écoute locale jusqu'à l'échéance~~ — **périmé** (corrigé à
-  la relance 1) : `MicrosoftService.dispose()` existe (`microsoft/service.ts:325`) et ferme les écoutes locales, oublie les
-  jetons en mémoire et les renouvellements en cours à la fermeture de l'espace (`WorkspaceSession.close`). Rien à demander.
+- **Fermeture de l'espace** : réglé dans le chantier (`MicrosoftService.dispose`, appelé par `WorkspaceSession.close`). Reste : une
+  annulation pendant l'échange du code n'interrompt pas la demande en cours (ses jetons sont jetés, jamais conservés).
 - **Texte pour le journal des contrats (§ 8 de `docs/CONTRACTS.md`)** :
   `| 2026-11-18 | src/core/contracts/api/connectors.ts (douze méthodes neuves connectors.m365Accounts, m365Create, m365Archive, m365Connect, m365Disconnect, m365Test, m365Agenda, m365InvitePreview, m365InviteSend, m365MailPreview, m365MailSend, m365Sends ; types M365Account, M365State, M365AgendaReading, M365InvitePreview, M365SendTrace) (chantier CONN-M365 ; UC-39, UC-29, UC-32 ; D-253) | **Outlook et Microsoft 365 par Microsoft Graph.** Compte du poste relié par OAuth 2.0 avec PKCE (identifiant d'application saisi par l'organisation ; jetons au coffre du poste, jamais rendus par l'API) ; agenda d'une période écrit en .ics puis proposé par l'agenda entrant existant ; invitation et courriel avec aperçu exact, accord (consent: true) et empreinte ; trace sans le texte. | Additif (aucune méthode ni type existant modifié) |`
 - **Registre, `STATUS.md`, `DECISIONS.md`, `docs/formats/MATRICE.md`** : non touchés, comme convenu.
@@ -286,11 +285,42 @@ une constante de motif ; `m365Accounts` et `m365Sends`, lectures, n'y figurent p
 échec ; « Test Files 3 failed (3) ; Tests 1 failed | 8 passed (9) ». Écart dit : les trois fichiers du cœur pur
 (`config.ts`, `events.ts`, `invitation.ts`) ont été écrits **avant** leurs essais (8 essais verts dès la première exécution).
 
-**Mutations tuées (10 sur 10)**, chacune rétablie après l'essai : `state` non contrôlé au retour local ; en-tête `Host` non
+**Mutations tuées (10 sur 10 ; neuf rejouées sur l'état final)**, chacune rétablie après l'essai : `state` non contrôlé au retour local ; en-tête `Host` non
 contrôlé (elle **survivait** d'abord : l'essai a été durci avec le bon `state`, puis elle est tuée) ; jeton du coffre relu pour
 un compte « à reconnecter » ; empreinte de l'aperçu non comparée à l'envoi ; lien suivant d'une autre origine accepté ; accord
 déjà servi non refusé ; jetons rendus pour une autre application ou origine ; navigateur ouvert sur un hôte non permis ; usage
 non coché accepté ; propriétaire du compte non contrôlé.
+
+**Relecture de sécurité indépendante (lecture seule, même jour)** : aucun défaut bloquant ; quatre majeurs et huit mineurs,
+corrigés dans le commit suivant : renouvellement dépassé par une déconnexion ou une reconnexion qui réécrivait le coffre (compteur
+de génération) ; ancien jeton renvoyable après redémarrage si le coffre **et** l'espace refusaient l'écriture (le compte est
+maintenant marqué dans l'espace **avant** l'envoi, la marque levée après l'écriture du coffre ; marque impossible : pas d'envoi) ;
+accord redevenu utilisable si la trace échouait après un envoi abouti (accord consommé dès la réponse de Graph) ; adresse
+illisible au retour local (réponse 400, plus d'exception non gérée) ; propriétaire contrôlé avant le partage d'un renouvellement ;
+adresse d'autorisation rendue au seul propriétaire ; deux connexions simultanées ; fichier du relevé recontrôlé juste avant
+l'écriture et borné en taille ; écoutes fermées à la fermeture de l'espace (`dispose`) ; réservation des accords au niveau du
+processus ; codes d'erreur masqués. **Non prouvé par un essai** : l'accord consommé quand la trace échoue (panne de base non
+simulée) et les deux connexions simultanées. **Accepté et dit** : si la réponse d'un renouvellement se perd après traitement par
+Microsoft, l'appel suivant renvoie l'ancien jeton (inhérent au protocole) et aboutit à « reconnexion nécessaire ».
+
+**Commandes exécutées et résultats** [Résultat vérifié, 2026-11-18, Linux, Node du conteneur] :
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes ».
+- `node scripts/controle/check-overlaps.mjs --statique --chantier CONN-M365` (avant et après) : « aucun chevauchement trouvé ».
+- `npx vitest run tests/unit/conn-m365-core.test.ts tests/unit/conn-m365-oauth.test.ts tests/integration/conn-m365-outlook.test.ts`
+  (état final) : 3 fichiers, **44 essais réussis, 0 échoué, 0 ignoré**.
+- Essais d'inventaire et de portée touchés (`recovery-fields-inventory`, `f3b-garde-inventaire`, `connectors-portees`,
+  `migrations-frozen`, `history-libelles`, `connectors-policy`, `connectors-verification`, `connectors-contract`,
+  `connectors-mail`, `connectors-calendar-import`, `connectors-access`…) : réussis.
+- `npx vitest run` (suite complète : unitaires, interface, intégration ; lancée **avant** les corrections de la relecture) :
+  1 559 fichiers réussis, 7 en échec, 5 ignorés ; 17 243 essais réussis, 20 échoués, 184 ignorés. Les 7 fichiers en échec :
+  `one-wasm-component`, `one-wasm-parity`, `formats-matrix`, `formats-pieces` (unitaire et intégration), `documents-one` —
+  composants facultatifs absents de ce conteneur (module wasm OneNote, Access), sans rapport avec ce chantier ;
+  `sync-dossier-recuperation` — un identifiant tiré au hasard contenait « 4242 », valeur que l'essai cherche : réussi au
+  rejeu, signalé comme essai instable. **La suite complète n'a pas été rejouée après les corrections de la relecture** : seuls
+  les essais du chantier, les inventaires et le contrôle de types l'ont été.
+- Mutations : script rejoué sur l'état final, tuées.
+- Non exécutés : `node scripts/build.mjs`, e2e (`run-e2e.mjs`), `npm run verify`, `node docs/guide/verifier-guide.mjs` (code 1
+  pour une cause étrangère, voir M365-D6).
 
 **Limites** [Résultat vérifié pour ce qui est essayé ; le reste est dit non fait] :
 - **Aucun compte Microsoft réel**, aucun annuaire réel : les réponses de Microsoft (formes des erreurs, accès conditionnel,
@@ -304,7 +334,7 @@ non coché accepté ; propriétaire du compte non contrôlé.
 - Envois : texte brut, pas de pièce jointe ; une réponse 5xx de Graph est tenue pour une issue inconnue (accord consommé).
 - Jetons : après un échec d'écriture du coffre qui suit une rotation, ils ne vivent que dans la mémoire de la session ; au
   redémarrage, reconnexion. Un retrait de compte avec un coffre verrouillé laisse l'ancienne valeur dans le coffre (elle ne sert
-  plus : le compte retiré refuse tout appel).
+  plus : le compte retiré refuse tout appel ; l'écran le dit et « Déconnecter » l'efface une fois le coffre déverrouillé).
 - Passage en équipe : essayé pour le compte qui active l'équipe (il garde son compte Microsoft 365) ; les autres cas de
   changement d'identifiant de compte ne sont pas essayés.
 
