@@ -278,6 +278,11 @@ describe('Microsoft 365 : compte personnel sur un poste partagé', () => {
     await app.call('access.selectAccount', { accountId: other.id });
     expect(await app.call('connectors.m365Disconnect', { id: a.id })).toMatchObject({ state: 'disconnected', mine: false });
     expect(store.keys()).toEqual([]);
+    // Connexion ouverte par le propriétaire : son adresse d'autorisation (qui porte le `state`) n'est rendue qu'à lui.
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect((await app.call('connectors.m365Connect', { id: a.id })).pending).not.toBeNull();
+    await app.call('access.selectAccount', { accountId: other.id });
+    expect(await account(a.id)).toMatchObject({ state: 'pending', mine: false, pending: null });
   });
 });
 
@@ -347,6 +352,44 @@ describe('Microsoft 365 : jetons renouvelés', () => {
     expect(await app.call('connectors.m365Test', { id: a.id })).toMatchObject({ ok: false, error: expect.stringMatching(/Reconnexion nécessaire/) });
     expect([sim.idpLog.length, sim.graphLog.length]).toEqual(before);
     expect(sent().filter((r) => r === refresh1)).toHaveLength(1);
+  });
+
+  it('déconnexion ou reconnexion pendant un renouvellement : les jetons du renouvellement ne sont écrits nulle part', async () => {
+    sim.options.expiresIn = 30;
+    const a = await connected();
+    sim.options.tokenDelayMs = 150;
+    const running = app.call('connectors.m365Test', { id: a.id });
+    await new Promise((r) => setTimeout(r, 40));
+    await app.call('connectors.m365Disconnect', { id: a.id });
+    expect(await running).toMatchObject({ ok: false, error: expect.stringMatching(/n’est pas connecté/) });
+    expect(store.keys()).toEqual([]);
+    expect(await account(a.id)).toMatchObject({ state: 'disconnected' });
+    expect(sim.graphLog.filter((l) => l.authorization === `Bearer ${sim.issued[2]}`)).toHaveLength(0);
+    // Reconnexion pendant un renouvellement : le coffre garde les jetons du nouveau consentement.
+    sim.options.tokenDelayMs = 0;
+    const p = await app.call('connectors.m365Connect', { id: a.id });
+    await sim.approve(p.pending!.authorizationUrl);
+    await waitFor(a.id, (x) => x.state !== 'pending');
+    sim.options.tokenDelayMs = 150;
+    const second = app.call('connectors.m365Test', { id: a.id });
+    await new Promise((r) => setTimeout(r, 40));
+    sim.options.tokenDelayMs = 0;
+    const q = await app.call('connectors.m365Connect', { id: a.id });
+    await sim.approve(q.pending!.authorizationUrl);
+    const fresh = sim.issued.slice(-2);
+    await second;
+    await new Promise((r) => setTimeout(r, 200));
+    expect(JSON.parse(store.get(`connectors/m365-${a.id}`)!)).toMatchObject({ accessToken: fresh[0], refreshToken: fresh[1] });
+    expect(await account(a.id)).toMatchObject({ state: 'connected' });
+  });
+
+  it('renouvellement non abouti (erreur du service de connexion) : le compte reste connecté, l’appel suivant aboutit', async () => {
+    sim.options.expiresIn = 30;
+    const a = await connected();
+    sim.options.tokenError = { status: 500, body: { error: 'server_error' } };
+    expect(await app.call('connectors.m365Test', { id: a.id })).toMatchObject({ ok: false, error: expect.stringMatching(/server_error.*Rien n’a été lu ni envoyé/) });
+    expect((await account(a.id)).state).toBe('connected');
+    expect((await app.call('connectors.m365Test', { id: a.id })).ok).toBe(true);
   });
 
   it('coffre verrouillé : invite de déverrouillage, aucun renouvellement, aucun appel', async () => {

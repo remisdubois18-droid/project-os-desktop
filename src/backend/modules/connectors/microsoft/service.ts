@@ -139,6 +139,12 @@ interface Outgoing {
   minute: string;
 }
 
+/**
+ * Accords en cours d'envoi ou consommés (empreinte de l'aperçu), pour tout le processus comme dans `mail-service.ts` :
+ * fermer puis rouvrir l'espace dans la minute ne rend pas un accord.
+ */
+const RESERVED = new Map<string, 'sending' | 'consumed'>();
+
 export class MicrosoftService {
   /** Connexions ouvertes, en attente du retour du navigateur (mémoire de la session). */
   private readonly pending = new Map<string, Pending>();
@@ -148,8 +154,11 @@ export class MicrosoftService {
   private readonly memory = new Map<string, OAuthRecord>();
   /** Renouvellement en cours par compte : des appels simultanés n'en font qu'un. */
   private readonly refreshing = new Map<string, Promise<OAuthRecord>>();
-  /** Accords en cours d'envoi ou consommés par une issue inconnue (empreinte de l'aperçu). */
-  private readonly reserved = new Map<string, 'sending' | 'consumed'>();
+  /**
+   * Génération des jetons par compte : avancée par une déconnexion, un retrait ou une connexion aboutie. Un
+   * renouvellement parti avant n'écrit plus rien à son retour (ni coffre, ni mémoire, ni état).
+   */
+  private readonly generation = new Map<string, number>();
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -213,7 +222,9 @@ export class MicrosoftService {
   }
 
   private toAccount(r: AccountRow): M365Account {
-    const p = this.pending.get(r.id);
+    const mine = r.owner_id === this.s.actor.id;
+    // L'adresse d'autorisation porte le `state` de la connexion : rendue au seul compte qui l'a ouverte.
+    const p = mine ? this.pending.get(r.id) : undefined;
     const uses = this.usesOf(r);
     return {
       id: r.id,
@@ -225,7 +236,7 @@ export class MicrosoftService {
       uses,
       scopes: m365Scopes(uses),
       state: this.stateOf(r),
-      mine: r.owner_id === this.s.actor.id,
+      mine,
       username: r.username,
       displayName: r.display_name,
       pending: p ? { authorizationUrl: p.flow.url, redirectUri: p.flow.redirectUri, expiresAt: p.flow.expiresAt, opened: p.opened } : null,
@@ -284,11 +295,28 @@ export class MicrosoftService {
 
   /** Efface les jetons de ce poste (coffre et mémoire) et ferme une connexion en attente. */
   private forget(id: string): void {
+    this.bump(id);
     this.pending.get(id)?.flow.cancel();
     this.pending.delete(id);
     this.memory.delete(id);
+    this.refreshing.delete(id);
     this.lastError.delete(id);
     this.secrets.delete(secretKey(id));
+  }
+
+  private bump(id: string): void {
+    this.generation.set(id, (this.generation.get(id) ?? 0) + 1);
+  }
+
+  /** Fermeture de l'espace (`WorkspaceSession.close`) : écoutes locales fermées, jetons en mémoire oubliés. */
+  dispose(): void {
+    for (const [id, p] of this.pending) {
+      this.bump(id);
+      p.flow.cancel();
+    }
+    this.pending.clear();
+    this.memory.clear();
+    this.refreshing.clear();
   }
 
   disconnect(p: { id: string }): M365Account {
@@ -307,12 +335,13 @@ export class MicrosoftService {
       requireRev(Number(r.rev), p.rev);
       if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte Microsoft 365 est déjà retiré.');
       this.s.db.run('UPDATE connector_m365_accounts SET archived_at = ?, auth_state = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.now(), this.s.actor.name, r.id);
-      this.record(r, 'archived', `Compte Microsoft 365 « ${r.label} » retiré (jetons effacés du coffre du poste ; traces conservées)`);
+      this.record(r, 'archived', `Compte Microsoft 365 « ${r.label} » retiré (ses jetons ne servent plus ; traces conservées)`);
     });
     try {
       this.forget(p.id);
     } catch {
-      /* coffre illisible ou verrouillé : le compte reste retiré, ses jetons ne servent plus */
+      // Coffre illisible ou verrouillé : le compte reste retiré (ses jetons ne servent plus), et l'écart est dit.
+      this.lastError.set(p.id, 'Les jetons de ce compte n’ont pas pu être effacés du coffre du poste (coffre verrouillé ou illisible) : déverrouillez le coffre, puis « Déconnecter » ce compte retiré.');
     }
     return this.toAccount(this.row(p.id));
   }
@@ -336,7 +365,12 @@ export class MicrosoftService {
       throw new PosError('UNSUPPORTED', 'Le coffre des secrets de ce poste n’est pas utilisable : la connexion n’est pas ouverte, car les jetons ne sont jamais conservés en clair.');
     }
     // Coffre verrouillé : dit avant d'ouvrir quoi que ce soit (l'erreur dédiée invite à déverrouiller).
-    this.secrets.get(secretKey(r.id));
+    try {
+      this.secrets.get(secretKey(r.id));
+    } catch (e) {
+      // Entrée indéchiffrable : la reconnexion la remplacera ; seul le verrou arrête ici.
+      if (isVaultLockedError(e)) throw e;
+    }
     this.pending.get(r.id)?.flow.cancel();
     this.pending.delete(r.id);
     this.lastError.delete(r.id);
@@ -347,6 +381,8 @@ export class MicrosoftService {
     } catch (e) {
       throw new PosError('VALIDATION', errorMessages(e).join(' '));
     }
+    // Une autre demande a pu ouvrir sa connexion pendant l'attente : une seule reste, la dernière.
+    this.pending.get(r.id)?.flow.cancel();
     const entry: Pending = { flow, opened: false };
     this.pending.set(r.id, entry);
     const who = this.s.actor.name;
@@ -379,13 +415,22 @@ export class MicrosoftService {
       const username = [me.mail, me.userPrincipalName].find((v): v is string => typeof v === 'string' && v.trim() !== '')?.trim().slice(0, 320) ?? '';
       const displayName = typeof me.displayName === 'string' ? me.displayName.trim().slice(0, 200) : '';
       if (this.pending.get(id) !== entry) return;
-      writeOAuthRecord(this.secrets, secretKey(id), { v: 2, kind: 'oauth2', ...this.bindingOf(r), account: username, refreshToken: tokens.refreshToken, accessToken: tokens.accessToken, expiresAt: tokens.expiresAt, scopes: tokens.scopes });
+      // Tout renouvellement parti avec les anciens jetons n'écrira plus rien.
+      this.bump(id);
+      this.refreshing.delete(id);
       this.memory.delete(id);
-      this.s.tx(() => {
-        const now = this.s.now();
-        this.s.db.run('UPDATE connector_m365_accounts SET username = ?, display_name = ?, auth_state = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', username || null, displayName || null, now, who, id);
-        this.record(r, 'secret_set', `Compte Microsoft 365 « ${r.label} » connecté${username ? ` (${username})` : ''} : jetons gardés dans le coffre du poste, jamais dans l’espace`);
-      });
+      writeOAuthRecord(this.secrets, secretKey(id), { v: 2, kind: 'oauth2', ...this.bindingOf(r), account: username, refreshToken: tokens.refreshToken, accessToken: tokens.accessToken, expiresAt: tokens.expiresAt, scopes: tokens.scopes });
+      try {
+        this.s.tx(() => {
+          const now = this.s.now();
+          this.s.db.run('UPDATE connector_m365_accounts SET username = ?, display_name = ?, auth_state = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', username || null, displayName || null, now, who, id);
+          this.record(r, 'secret_set', `Compte Microsoft 365 « ${r.label} » connecté${username ? ` (${username})` : ''} : jetons gardés dans le coffre du poste, jamais dans l’espace`);
+        });
+      } catch (e) {
+        // L'espace n'a pas pris la connexion : les jetons ne restent pas au coffre sous un autre nom de compte.
+        this.secrets.delete(secretKey(id));
+        throw e;
+      }
       this.pending.delete(id);
     } catch (e) {
       if (this.pending.get(id) === entry) this.pending.delete(id);
@@ -395,12 +440,18 @@ export class MicrosoftService {
 
   /* ------------------------------------------------------------------------------------------- Jetons */
 
-  private markReconnect(id: string): void {
+  /** `false` si l'espace n'a pas pu être marqué (fermé, disque plein). */
+  private markReconnect(id: string): boolean {
     try {
       this.s.tx(() => this.s.db.run("UPDATE connector_m365_accounts SET auth_state = 'reconnect', updated_at = ? WHERE id = ? AND auth_state IS NULL", this.s.now(), id));
+      return true;
     } catch {
-      /* espace fermé entre-temps : le coffre et la mémoire décident au prochain appel */
+      return false;
     }
+  }
+
+  private clearReconnect(id: string): void {
+    this.s.tx(() => this.s.db.run('UPDATE connector_m365_accounts SET auth_state = NULL, updated_at = ? WHERE id = ?', this.s.now(), id));
   }
 
   /** Jetons utilisables : mémoire de la session d'abord, sinon coffre lié ; jamais ceux d'un compte « à reconnecter ». */
@@ -416,35 +467,49 @@ export class MicrosoftService {
     return read.record;
   }
 
+  /**
+   * Renouvellement. Le compte est marqué « à reconnecter » dans l'espace **avant** l'envoi, et la marque n'est levée
+   * qu'une fois le nouveau jeton écrit au coffre : un arrêt, un coffre ou un disque en échec entre les deux laissent la
+   * marque, et l'ancien jeton du coffre (mort après la rotation) ne repart jamais. Marque impossible : pas d'envoi.
+   */
   private async renew(r: AccountRow, current: OAuthRecord): Promise<OAuthRecord> {
     if (!current.refreshToken) {
       this.markReconnect(r.id);
       throw new PosError('VALIDATION', RECONNECT);
     }
+    const generation = this.generation.get(r.id) ?? 0;
+    const superseded = () => (this.generation.get(r.id) ?? 0) !== generation;
+    if (!this.markReconnect(r.id)) throw new PosError('CONFLICT', 'L’espace n’a pas pu être écrit : la connexion Microsoft 365 n’est pas renouvelée. Rien n’a été lu ni envoyé.');
     let tokens: OAuthTokens;
     try {
       tokens = await refreshTokens(this.providerOf(r), current.refreshToken, { now: () => Date.parse(this.s.clockNow()) });
     } catch (e) {
+      if (superseded()) throw new PosError('VALIDATION', NOT_CONNECTED);
       if (e instanceof OAuthError && e.kind === 'invalid_grant') {
         this.memory.delete(r.id);
-        this.markReconnect(r.id);
         throw new PosError('VALIDATION', RECONNECT);
+      }
+      // Demande non aboutie (réseau, refus autre que le jeton) : le jeton en place reste celui du coffre ou de la mémoire.
+      if (!this.memory.has(r.id)) {
+        try {
+          this.clearReconnect(r.id);
+        } catch {
+          /* la marque reste : reconnexion */
+        }
       }
       throw new PosError('CONFLICT', `${scrubSecrets(errorMessages(e).join(' '), [current.accessToken, current.refreshToken])} Rien n’a été lu ni envoyé.`);
     }
+    // Déconnexion, retrait ou nouvelle connexion pendant l'échange : ces jetons ne sont écrits nulle part.
+    if (superseded()) throw new PosError('VALIDATION', NOT_CONNECTED);
     const next: OAuthRecord = { ...current, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, expiresAt: tokens.expiresAt, scopes: tokens.scopes };
-    // Rotation : le nouveau jeton est écrit au coffre avant d'être utilisé.
+    // Rotation : le nouveau jeton est écrit au coffre avant d'être utilisé ; la marque n'est levée qu'ensuite.
     try {
       writeOAuthRecord(this.secrets, secretKey(r.id), next);
-      if (this.memory.delete(r.id)) {
-        // Le coffre répond de nouveau : il porte les jetons en vigueur, le compte n'est plus « à reconnecter ».
-        this.s.tx(() => this.s.db.run('UPDATE connector_m365_accounts SET auth_state = NULL, updated_at = ? WHERE id = ?', this.s.now(), r.id));
-      }
+      this.clearReconnect(r.id);
+      this.memory.delete(r.id);
     } catch {
-      // Écriture refusée : l'ancien jeton du coffre est mort (rotation). Jetons en mémoire pour la session seulement ;
-      // le compte est marqué dans l'espace pour que l'ancien jeton ne reparte jamais, même après un redémarrage.
+      // Écriture refusée : jetons en mémoire pour la session seulement ; la marque reste dans l'espace.
       this.memory.set(r.id, next);
-      this.markReconnect(r.id);
     }
     return next;
   }
@@ -454,13 +519,16 @@ export class MicrosoftService {
    * déjà fait. Des appels simultanés partagent le même renouvellement.
    */
   private async token(id: string, stale: string | null = null): Promise<OAuthRecord> {
+    const r = this.active(id);
+    this.assertMine(r);
     const running = this.refreshing.get(id);
     if (running) return running;
-    const r = this.active(id);
     const current = this.stored(r);
     const fresh = Date.parse(current.expiresAt) - Date.parse(this.s.clockNow()) > REFRESH_MARGIN_MS;
     if (stale === null ? fresh : current.accessToken !== stale) return current;
-    const renewal = this.renew(r, current).finally(() => this.refreshing.delete(id));
+    const renewal: Promise<OAuthRecord> = this.renew(r, current).finally(() => {
+      if (this.refreshing.get(id) === renewal) this.refreshing.delete(id);
+    });
     this.refreshing.set(id, renewal);
     return renewal;
   }
@@ -521,6 +589,16 @@ export class MicrosoftService {
     return this.s.service('connectors', (x) => new ConnectorService(x, this.secrets));
   }
 
+  /** Emplacement du relevé : hors de l'espace ; un fichier existant n'est remplacé que s'il est un relevé écrit ici (`PRODID`). */
+  private assertReplaceable(filePath: string): void {
+    if (isWithinDirectory(this.s.info.directory, filePath)) throw new PosError('VALIDATION', 'Le relevé d’agenda doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
+    if (!existsSync(filePath)) return;
+    const st = statSync(filePath);
+    if (!st.isFile() || st.size > CONNECTOR_MAX_BYTES || !readFileSync(filePath, 'utf8').includes(`PRODID:${M365_ICS_PRODID}`)) {
+      throw new PosError('CONFLICT', 'Ce fichier existe et n’a pas été écrit par Project OS comme relevé d’agenda Outlook : il n’est pas remplacé. Choisissez un autre nom.');
+    }
+  }
+
   async agenda(p: { id: string; projectId: string; from: string; to: string; filePath: string; typeKey?: string | undefined }): Promise<M365AgendaReading> {
     const r = this.active(p.id);
     // Contrôles sans réseau d'abord : période, projet, type, fichier.
@@ -534,11 +612,7 @@ export class MicrosoftService {
     const type = p.typeKey ? findType(def, p.typeKey) : typesWithTrait(def, 'meeting')[0];
     if (!type || !type.traits.includes('meeting')) throw new PosError('VALIDATION', p.typeKey ? `Le type « ${p.typeKey} » n’est pas un type de réunion de la méthode du projet.` : 'La méthode de ce projet n’a pas de type de réunion : les événements ne peuvent pas y être proposés comme réunions.');
     if (!isAbsolute(p.filePath) || extname(p.filePath).toLowerCase() !== '.ics') throw new PosError('VALIDATION', 'Choisissez l’emplacement du relevé d’agenda : un fichier .ics (chemin complet).');
-    if (isWithinDirectory(this.s.info.directory, p.filePath)) throw new PosError('VALIDATION', 'Le relevé d’agenda doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
-    // Un fichier existant n'est remplacé que s'il est un relevé écrit ici (marque `PRODID`), lu dans la borne des fichiers d'échange.
-    if (existsSync(p.filePath) && (statSync(p.filePath).size > CONNECTOR_MAX_BYTES || !readFileSync(p.filePath, 'utf8').includes(`PRODID:${M365_ICS_PRODID}`))) {
-      throw new PosError('CONFLICT', 'Ce fichier existe et n’a pas été écrit par Project OS comme relevé d’agenda Outlook : il n’est pas remplacé. Choisissez un autre nom.');
-    }
+    this.assertReplaceable(p.filePath);
     this.stored(r);
 
     // Heures rendues par Graph dans le fuseau de ce poste (jour civil et heure tels que la personne les lit).
@@ -570,6 +644,9 @@ export class MicrosoftService {
     const skipped = problems.length;
     const built = graphEventsToIcs({ calendarName: `Agenda Outlook — ${r.username ?? r.label}`, events, stamp: this.s.now() });
     if (built.duplicates) problems.push(`${plural(built.duplicates, 'événement en double ignoré', 'événements en double ignorés')} (même identifiant).`);
+    if (Buffer.byteLength(built.ics, 'utf8') > CONNECTOR_MAX_BYTES) throw new PosError('VALIDATION', 'Le relevé de cette période dépasse la taille maximale d’un agenda : réduisez la période. Rien n’a été écrit.');
+    // Le fichier a pu changer pendant la lecture de l'agenda : contrôles refaits juste avant l'écriture.
+    this.assertReplaceable(p.filePath);
     writeFileAtomic(p.filePath, built.ics, { failure: 'Le relevé d’agenda n’a pas pu être écrit.' });
 
     // Suite par l'agenda entrant existant : connexion du fichier (créée au premier relevé), analyse sans écriture.
@@ -674,7 +751,7 @@ export class MicrosoftService {
     // La trace de l'envoi entre dans l'historique du projet : projet clôturé ou prêté sans accord, rien ne part.
     this.s.projects.assertWritable(this.s.projects.get(p.projectId));
     if (out.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le contenu ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
-    const held = this.reserved.get(out.fingerprint);
+    const held = RESERVED.get(out.fingerprint);
     if (held === 'consumed') throw new PosError('CONFLICT', this.consumedMessage());
     if (held === 'sending') throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
     const already = this.s.db.get<{ outcome: string }>(
@@ -684,7 +761,7 @@ export class MicrosoftService {
     );
     if (already?.outcome === 'sent') throw new PosError('CONFLICT', `Cet envoi vient d’être fait avec cet accord : un accord ne sert qu’une fois. Pour un nouvel envoi, revoyez l’aperçu à partir de ${this.nextMinute()}. Rien n’a été envoyé.`);
     if (already) throw new PosError('CONFLICT', this.consumedMessage());
-    this.reserved.set(out.fingerprint, 'sending');
+    RESERVED.set(out.fingerprint, 'sending');
     let release = true;
     const id = newId();
     const what = out.kind === 'mail' ? 'Envoi du courriel' : 'Envoi de l’invitation';
@@ -721,7 +798,7 @@ export class MicrosoftService {
         const error = scrubSecrets(failure.message, this.secretsOf(r.id));
         if (error.startsWith(OUTCOME_UNKNOWN)) {
           release = false;
-          this.reserved.set(out.fingerprint, 'consumed');
+          RESERVED.set(out.fingerprint, 'consumed');
         }
         this.s.tx(() => {
           trace('failed', error);
@@ -729,6 +806,9 @@ export class MicrosoftService {
         });
         throw new PosError(failure.code, error);
       }
+      // Envoi abouti : l'accord est consommé quoi qu'il arrive à la trace (jamais un second envoi avec le même accord).
+      release = false;
+      RESERVED.set(out.fingerprint, 'consumed');
       this.s.tx(() => {
         trace('sent', null);
         this.record(
@@ -743,7 +823,7 @@ export class MicrosoftService {
       });
       return this.sends({ projectId: p.projectId }).find((x) => x.id === id)!;
     } finally {
-      if (release) this.reserved.delete(out.fingerprint);
+      if (release) RESERVED.delete(out.fingerprint);
     }
   }
 
