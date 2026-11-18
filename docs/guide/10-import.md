@@ -76,6 +76,26 @@ colonnes ont changé d’ordre. Une colonne enregistrée absente du fichier ou u
 reste non importée : rien n’est deviné. Limites : une ligne du fichier correspond à un élément (pas de somme de
 plusieurs lignes) et le rapprochement avec les éléments existants se fait par titre.
 
+## Importer un planning Microsoft Project `.mpp` (lecteur facultatif)
+
+Chantier IMP-MPP (2026-11-18), **non encore intégré au produit assemblé** à cette révision. Le fichier `.mpp` est lu
+par l'assistant d'import comme un XML de projet ou un `.mpx` : tables **Tâches** et **Ressources**, mêmes
+correspondances, aperçu sans écriture, empreinte et annulation du lot. La table des tâches donne, en plus des colonnes
+du XML de projet, **Types des liens** (FS, SS, FF, SF) et **Décalages des liens** (« +1 j », « -4 h », tels que le
+fichier les donne), dans l'ordre de la colonne **Prédécesseurs** : associez-les à des champs texte pour les garder.
+
+- Le lecteur est **facultatif** : MPXJ 16.11.0 (licence LGPL-2.1, non modifié) dans un processus Java séparé. Il se
+  prépare une fois sur le poste par `npm run prepare:mpp`, avec un JDK 21 installé séparément. Absent, l'import d'un
+  `.mpp` est refusé avec la conduite à tenir : enregistrer le planning en XML de projet (ou en MPX) depuis l'outil de
+  planification ; les autres formats ne sont pas gênés.
+- Aucun envoi réseau pendant la lecture. Un fichier **protégé par mot de passe** est refusé (jamais contourné) ; une
+  **version inconnue** du format est refusée avec la même conduite.
+- Lus : Project 98 à 2019 et suivants (formats MPP8, MPP9, MPP12, MPP14), vérifiés sous Linux sur les fichiers d'essai
+  du projet MPXJ ; ni Microsoft Project ni Windows qualifiés. Non importés : calendriers, coûts, champs personnalisés,
+  sous-projets. Durées en heures selon les heures par jour du projet ; aucun calendrier appliqué aux dates.
+- L'application installée ne contient pas encore ce lecteur (empaquetage et diffusion du composant LGPL : décision
+  ouverte, `docs/formats/MPP.md`).
+
 ## Importer l'export d'un outil de gestion de projet
 
 À l'étape **Correspondances**, le menu **Profil d’outil** pré-remplit les destinations des colonnes d'après l'export de
