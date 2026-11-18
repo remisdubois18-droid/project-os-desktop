@@ -531,3 +531,11 @@ contrats ne sont pas touchés. Les captures des parcours (`ia-anon-01` à `ia-an
   **Décisions ouvertes** : questions 1 à 10 au propriétaire (en vigueur en attendant : étiquette seule pour les montants ; pas de
   masquage vers une connexion de ce poste ; adresses postales masquées ; textes seulement pour le remplissage ; formule posée dans le
   brouillon du Studio) ; D3 (passages élargis à valider), D4 (équipe), D6 (accord et trace), D7 (Gemini, Azure).
+- 2026-11-18 — **Suite complète `npx vitest run`, une fois, après l’étape 5** (décomptes recopiés de la sortie) : `Test Files 11 failed |
+  1598 passed | 5 skipped (1614)` ; `Tests 26 failed | 17912 passed | 2 expected fail | 202 skipped (18142)`. Les 26 échoués : les **7 de
+  D1** (`migrations-frozen` 1, `providers-migration-0003` 1, `connectors-portees` 1, `providers-ask-contract` 1, `presets-sans-assistant`
+  3) et **19 dans des fichiers que je n’ai pas touchés** : `one-wasm-component` 10, `documents-one` 4, `one-wasm-parity` 2,
+  `formats-pieces` 2 (un par fichier, unitaire et intégration), `formats-matrix` 1. Cause lue pour `one-wasm-parity` : fichier absent du
+  conteneur (`build/one/win32-x64/project-os-one.wasm`, composant ONE non construit ici) ; ce sont les mêmes 19 que ceux qu’AP-T15 a
+  relevés identiques sur la base. **Je ne les ai pas relancés sur la base moi-même** : à confirmer à l’intégration. Tous les essais
+  `ia-anon-*` passent dans ce passage. La suite n’a pas été relancée après ce passage (seule la fiche a changé depuis).
