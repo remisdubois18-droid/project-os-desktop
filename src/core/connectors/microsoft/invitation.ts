@@ -1,0 +1,63 @@
+/**
+ * Invitation Outlook (chantier CONN-M365 ; UC-29, UC-32) : corps exact de la création d'un événement avec invités par
+ * Microsoft Graph (`POST /me/events`) — Outlook envoie lui-même les invitations aux invités. Fonctions pures : le même
+ * corps sert à l'aperçu montré avant l'accord et à l'envoi (aucune reconstruction entre les deux).
+ */
+export interface InvitationInput {
+  subject: string;
+  /** Texte de l'invitation (texte brut). */
+  body: string;
+  /** Heure civile `AAAA-MM-JJTHH:MM` dans `timeZone`. */
+  start: string;
+  end: string;
+  timeZone: string;
+  location: string;
+  attendees: string[];
+}
+
+const LOCAL_MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const TZ = /^[A-Za-z0-9_+\-/]{1,64}$/;
+/** Adresse simple, sans espace ni caractère de contrôle (même exigence que la messagerie : une seule arobase). */
+const ADDRESS = /^[^\s@<>"',;:\\\u0000-\u001F]+@[^\s@<>"',;:\\\u0000-\u001F]+\.[^\s@<>"',;:\\\u0000-\u001F]+$/;
+
+export const validInvitee = (a: string): boolean => a.length <= 320 && ADDRESS.test(a);
+
+function validLocal(v: string): boolean {
+  if (!LOCAL_MINUTE.test(v)) return false;
+  const d = new Date(`${v}:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 16) === v;
+}
+
+export function invitationProblems(p: InvitationInput): string[] {
+  const problems: string[] = [];
+  if (!p.subject.trim()) problems.push('Objet manquant.');
+  if (/[\r\n]/.test(p.subject)) problems.push('Objet invalide (retour à la ligne).');
+  if (!validLocal(p.start) || !validLocal(p.end)) problems.push('Date ou heure invalide : AAAA-MM-JJTHH:MM attendu.');
+  else if (p.end <= p.start) problems.push('La fin doit être après le début.');
+  if (!TZ.test(p.timeZone)) problems.push('Fuseau horaire invalide.');
+  const bad = p.attendees.filter((a) => !validInvitee(a));
+  if (!p.attendees.length) problems.push('Aucun invité.');
+  if (bad.length) problems.push(`${bad.length > 1 ? 'Adresses invalides' : 'Adresse invalide'} : ${bad.join(', ')}.`);
+  if (new Set(p.attendees.map((a) => a.toLowerCase())).size !== p.attendees.length) problems.push('Un invité figure deux fois.');
+  return problems;
+}
+
+/**
+ * Corps exact de la requête. `transactionId` : identifiant d'idempotence de Graph — un même envoi répété ne crée pas un
+ * second événement.
+ */
+export function invitationRequest(p: InvitationInput, transactionId: string): string {
+  const event = {
+    subject: p.subject.trim(),
+    body: { contentType: 'text', content: p.body },
+    start: { dateTime: `${p.start}:00`, timeZone: p.timeZone },
+    end: { dateTime: `${p.end}:00`, timeZone: p.timeZone },
+    ...(p.location.trim() ? { location: { displayName: p.location.trim() } } : {}),
+    attendees: p.attendees.map((address) => ({ emailAddress: { address }, type: 'required' })),
+    transactionId,
+  };
+  return JSON.stringify(event, null, 2);
+}
+
+/** Identifiant d'idempotence dérivé de l'empreinte de l'accord (caractères sûrs). */
+export const invitationTransactionId = (fingerprint: string): string => `pos-${fingerprint.replace(/[^A-Za-z0-9]/g, '').slice(0, 60)}`;

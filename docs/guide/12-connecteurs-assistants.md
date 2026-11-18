@@ -196,6 +196,92 @@ l’application refuse de l’enregistrer et le dit, et **Tester** l’indique a
 Lire des messages pour en tirer des propositions, et envoyer un message après accord, sont prouvés seulement par des
 tests d’intégration : ces écrans ne sont pas montrés ici.
 
+## Outlook et Microsoft 365 — simulé seulement
+
+**État (chantier CONN-M365, 2026-11-18)** : connexion, lecture de l’agenda, invitation et courriel sont construits et
+essayés par des tests d’intégration contre un faux service de connexion et un faux serveur Microsoft Graph
+(`tests/integration/conn-m365-outlook.test.ts`). **Aucun compte Microsoft réel n’a été essayé**, aucun parcours à l’écran
+n’a été joué, et les écrans décrits ici ne sont visibles qu’une fois inscrits dans l’application assemblée (demandes
+M365-D1, M365-D2 et M365-D4 de la fiche `docs/chantiers/CONN-M365-OUTLOOK.md`). Tant que l’ouverture du navigateur n’est pas
+branchée (M365-D1), l’adresse de connexion est affichée pour être copiée.
+
+Ce connecteur relie **votre** compte Microsoft 365 à ce poste, pour trois gestes : proposer à un projet les réunions de
+votre agenda Outlook, inviter à une réunion par Outlook, envoyer un courriel depuis votre compte. Rien n’est lu sans
+connexion, rien n’entre dans un projet et rien n’est envoyé sans votre accord. Le compte et ses jetons de connexion
+restent sur ce poste : ils ne sont pas partagés avec l’équipe.
+Sur un poste utilisé par plusieurs comptes Project OS, seul le compte qui a relié le compte Microsoft 365 peut s’en
+servir (se connecter, lire l’agenda, envoyer) ; un autre administrateur peut seulement le déconnecter ou le retirer.
+
+### Ce que le service informatique doit déclarer
+
+Project OS ne fournit **aucun identifiant d’application** : votre organisation inscrit sa propre application dans
+Microsoft Entra, puis vous communique deux valeurs. Liste exacte à transmettre au service informatique :
+
+| À déclarer | Valeur |
+|---|---|
+| Plateforme | Applications mobiles et de bureau (client public, **sans secret d’application**) |
+| Adresse de retour (URI de redirection) | `http://localhost` — sans port : Microsoft ignore le port d’une adresse `localhost` ; Project OS écoute sur un port libre de ce poste seulement, le temps de la connexion |
+| Comptes pris en charge | Comptes de l’annuaire de l’organisation (locataire unique), sauf choix contraire du service informatique |
+| Permissions **déléguées** de Microsoft Graph, toujours | `offline_access` (rester connecté sans redemander le mot de passe), `User.Read` (nom et adresse du compte connecté) |
+| Permission pour l’agenda | `Calendars.Read` si vous ne faites que lire l’agenda ; `Calendars.ReadWrite` à la place si vous cochez l’invitation (créer l’événement de l’invitation ; Project OS ne modifie ni ne supprime aucun événement) |
+| Permission pour le courriel | `Mail.Send`, seulement si vous cochez l’envoi de courriels |
+| À communiquer en retour | l’**identifiant d’application (client)** et l’**identifiant de l’annuaire (locataire)** |
+
+Aucune permission d’application (sans utilisateur) n’est demandée : Project OS agit en votre nom, avec vos seuls droits.
+Selon les réglages de l’organisation, un administrateur peut devoir accorder le consentement pour ces permissions. Une
+organisation sur un nuage national saisit en plus ses deux adresses (connexion et Microsoft Graph), en `https`.
+
+### Créer le compte et se connecter
+
+1. Section **Connecteurs**, région **Outlook et Microsoft 365** : **Ajouter un compte Microsoft 365**. Saisissez le **Nom du
+   compte**, l’**Identifiant d’application (client)** et l’**Annuaire (locataire)** reçus du service informatique, puis cochez
+   les usages voulus (**Inviter à une réunion par Outlook**, **Envoyer un courriel depuis mon compte**). La liste à déclarer
+   se met à jour sous le formulaire. **Créer le compte**.
+2. **Se connecter** : Project OS affiche l’adresse de connexion **avant** de l’ouvrir. Vérifiez qu’elle commence par
+   l’adresse de connexion de votre organisation, ouvrez-la (ou copiez-la) dans votre navigateur, identifiez-vous chez
+   Microsoft et acceptez les permissions. Votre mot de passe n’est jamais saisi dans Project OS. Vous avez 5 minutes.
+3. Le navigateur affiche « Connexion réussie » ; de retour dans Project OS, le compte est marqué **Connecté**, avec votre
+   nom et votre adresse. **Tester** vérifie la liaison sans rien écrire ni envoyer.
+
+Les jetons de connexion sont gardés dans le **coffre des secrets de ce poste**, jamais dans l’espace, une sauvegarde,
+l’historique ni un message d’erreur. Sans coffre utilisable, la connexion est refusée. Si le compte passe à
+**Reconnexion nécessaire** (jeton refusé ou expiré, coffre en échec), plus rien n’est lu ni envoyé tant que vous ne vous
+êtes pas reconnecté. **Déconnecter** efface les jetons de ce poste ; pour retirer aussi l’autorisation donnée à
+l’application du côté de Microsoft, adressez-vous au service informatique ou à la page de votre compte Microsoft
+(Microsoft ne propose pas de retrait jeton par jeton). **Retirer le compte** l’enlève de la liste et efface ses jetons ;
+les traces d’envoi sont conservées.
+
+### Proposer les réunions de son agenda à un projet
+
+1. Sur le compte connecté, **Proposer les réunions de mon agenda à un projet** : choisissez le **Projet**, les dates
+   **Du** et **Au** (comprises, 366 jours au plus), puis **Choisir le fichier du relevé…** : le relevé est un fichier
+   d’agenda `.ics`, enregistré hors de l’espace, à l’endroit que vous choisissez.
+2. **Lire mon agenda** : Project OS lit les événements de la période (lecture seule) et montre, ligne par ligne, ce qui
+   serait fait : nouvelle réunion, réunion mise à jour, déjà dans le projet, ou signalé (un événement annulé est signalé,
+   jamais créé ni supprimé).
+3. Cochez l’accord, puis **Ajouter au projet**. Avant ce geste, aucun objet n’est créé.
+
+La suite est celle de l’agenda entrant ordinaire : la connexion d’agenda créée pour ce fichier apparaît dans la liste des
+connexions, avec son historique ; un second relevé de la même période ne crée pas de doublon. Limites : les heures sont
+celles du fuseau de ce poste ; le lieu est ajouté à la description ; les participants ne sont pas repris ; le projet doit
+avoir un type de réunion.
+
+### Inviter par Outlook, envoyer un courriel
+
+Dans l’écran d’une réunion, le panneau **Outlook** n’apparaît que si un compte Microsoft 365 est connecté sur ce poste.
+
+- **Inviter par Outlook** : objet, date, début, fin, lieu, invités, texte. **Voir l’invitation exacte** montre la demande
+  telle qu’elle sera remise à Microsoft ; cochez l’accord, puis **Envoyer l’invitation**. Outlook crée l’événement dans
+  votre agenda et envoie lui-même l’invitation aux invités.
+- **Envoyer un courriel depuis mon compte** : destinataires, objet, texte (par exemple le compte rendu, collé en texte
+  brut). **Voir le message exact**, cochez l’accord, puis **Envoyer**.
+
+Un accord ne sert qu’une fois : le même envoi ne peut pas partir deux fois, et si l’issue d’un envoi est inconnue
+(liaison coupée), Project OS vous demande de vérifier dans Outlook avant de recommencer. Chaque envoi laisse une trace
+dans l’historique du projet et sous **Envois pour cette réunion** : date, auteur, destinataires, objet, issue — **jamais
+le texte**. Une réunion annulée ne propose aucun envoi. Limites : texte brut seulement, pas de pièce jointe ; la réponse
+des invités se lit dans Outlook, pas dans Project OS.
+
 ## Fournisseurs
 
 La section **Fournisseurs** liste les fournisseurs possibles (stockage, transcription, assistants) avec leur état

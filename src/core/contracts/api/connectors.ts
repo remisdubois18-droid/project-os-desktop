@@ -226,6 +226,21 @@ const mailSendInput = {
   subject: z.string().trim().min(1).max(500),
   body: z.string().min(1).max(200_000),
 };
+/** Envois Microsoft 365 (CONN-M365) : mêmes bornes que la messagerie, rattachés à un projet (trace) et, s'il y a lieu, à une réunion. */
+const m365MailInput = { ...mailSendInput, projectId: idSchema, meetingId: idSchema.optional() };
+const m365InviteInput = {
+  id: idSchema,
+  projectId: idSchema,
+  meetingId: idSchema.optional(),
+  subject: z.string().trim().min(1).max(500),
+  body: z.string().max(200_000),
+  /** Heure civile `AAAA-MM-JJTHH:MM` dans `timeZone` (nom IANA du fuseau, par exemple `Europe/Paris`). */
+  start: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+  end: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+  timeZone: z.string().min(1).max(64),
+  location: z.string().trim().max(500).optional(),
+  attendees: z.array(z.string().trim().min(3).max(320)).min(1).max(50),
+};
 
 export const connectorsParams = {
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
@@ -322,6 +337,62 @@ export const connectorsParams = {
   /** Envoi confirmé : accord explicite et empreinte de l'aperçu ; trace sans le texte (empreinte et taille). */
   'connectors.mailSend': z.strictObject({ ...mailSendInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
   'connectors.mailSends': z.strictObject({ id: idSchema }),
+
+  /*
+   * Microsoft 365 par Microsoft Graph (chantier CONN-M365 ; UC-39, UC-29, UC-32 ; additif). Compte **du poste** : sa
+   * configuration (identifiant d'application et annuaire saisis par l'organisation, jamais fournis par le produit) est
+   * dans l'espace, sans aucun jeton ; les jetons OAuth sont dans le coffre du poste, liés à l'application et aux
+   * origines pour lesquelles ils ont été obtenus. Aucun appel à Graph sans compte connecté ; rien n'est envoyé sans
+   * aperçu exact et accord explicite (`consent: true` et empreinte de l'aperçu).
+   */
+  'connectors.m365Accounts': z.strictObject({ includeArchived: z.boolean().optional() }).optional(),
+  'connectors.m365Create': z.strictObject({
+    label: labelParam,
+    /** Identifiant d'application (client) inscrit par le service informatique de l'organisation. */
+    clientId: z.string().trim().min(1).max(100),
+    /** Annuaire (locataire) : identifiant ou nom de domaine. */
+    tenant: z.string().trim().min(1).max(253),
+    uses: z.strictObject({ invitation: z.boolean(), mail: z.boolean() }),
+    /** Origine du point de connexion et de Graph : celles de Microsoft par défaut (nuage national : les siennes). */
+    authority: z.string().trim().min(1).max(500).optional(),
+    graph: z.string().trim().min(1).max(500).optional(),
+  }),
+  /** Retrait du compte (révision optimiste) : jetons effacés du coffre du poste, traces conservées. */
+  'connectors.m365Archive': z.strictObject({ id: idSchema, rev: revSchema }),
+  /**
+   * Ouvre une connexion : rend l'adresse d'autorisation **avant** toute ouverture du navigateur (montrée à la personne,
+   * ou à copier), puis attend le retour sur la boucle locale (5 minutes). Aucun jeton n'est rendu, jamais.
+   */
+  'connectors.m365Connect': z.strictObject({ id: idSchema }),
+  /** Déconnexion : connexion en attente annulée, jetons effacés du coffre du poste. */
+  'connectors.m365Disconnect': z.strictObject({ id: idSchema }),
+  /** Test explicite : jeton (renouvelé s'il le faut) et lecture du profil. Rien n'est écrit ni envoyé. */
+  'connectors.m365Test': z.strictObject({ id: idSchema }),
+  /**
+   * Relevé de l'agenda d'une période (bornes incluses, 366 jours au plus), écrit dans le fichier `.ics` choisi par la
+   * personne (hors de l'espace), puis proposé par **l'agenda entrant existant** : la connexion d'agenda entrant de ce
+   * fichier est créée si elle n'existe pas, et son analyse est rendue. Rien n'entre dans le projet avant
+   * `connectors.apply` (accord).
+   */
+  'connectors.m365Agenda': z.strictObject({
+    id: idSchema,
+    projectId: idSchema,
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    filePath: pathParam,
+    /** Type d'objet des réunions proposées ; par défaut le premier type « réunion » de la méthode du projet. */
+    typeKey: z.string().min(1).max(80).optional(),
+  }),
+  /** Aperçu exact de l'invitation (rien n'est envoyé) ; l'empreinte est à rendre à `connectors.m365InviteSend`. */
+  'connectors.m365InvitePreview': z.strictObject(m365InviteInput),
+  /** Invitation envoyée par Outlook aux invités : accord explicite et empreinte de l'aperçu ; un accord ne sert qu'une fois. */
+  'connectors.m365InviteSend': z.strictObject({ ...m365InviteInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  /** Aperçu exact du courriel (message tel qu'il sera remis à Graph ; rien n'est envoyé). */
+  'connectors.m365MailPreview': z.strictObject(m365MailInput),
+  /** Courriel envoyé depuis le compte de la personne : accord explicite et empreinte de l'aperçu. */
+  'connectors.m365MailSend': z.strictObject({ ...m365MailInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  /** Traces des envois (invitations et courriels) d'un projet, sans le texte. */
+  'connectors.m365Sends': z.strictObject({ projectId: idSchema }),
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -622,6 +693,18 @@ export interface ConnectorsResults {
   'connectors.mailPreviewSend': MailSendPreview;
   'connectors.mailSend': MailSendTrace;
   'connectors.mailSends': MailSendTrace[];
+  'connectors.m365Accounts': M365Account[];
+  'connectors.m365Create': M365Account;
+  'connectors.m365Archive': M365Account;
+  'connectors.m365Connect': M365Account;
+  'connectors.m365Disconnect': M365Account;
+  'connectors.m365Test': ConnectorRemoteTest;
+  'connectors.m365Agenda': M365AgendaReading;
+  'connectors.m365InvitePreview': M365InvitePreview;
+  'connectors.m365InviteSend': M365SendTrace;
+  'connectors.m365MailPreview': MailSendPreview;
+  'connectors.m365MailSend': M365SendTrace;
+  'connectors.m365Sends': M365SendTrace[];
 }
 
 export interface MailServerSummary {
@@ -690,6 +773,87 @@ export interface MailSendTrace {
   size: number;
   outcome: 'sent' | 'failed';
   error: string | null;
+}
+
+/* ------------------------------------------------------------------ Microsoft 365 (CONN-M365) */
+
+/**
+ * État de la connexion d'un compte Microsoft 365 sur ce poste : `disconnected` (aucun jeton) ; `pending` (connexion
+ * ouverte, en attente du retour du navigateur) ; `connected` ; `reconnect` (jeton refusé, autre application ou autre
+ * origine, ou coffre en échec après un renouvellement : jamais d'envoi, reconnexion nécessaire) ; `locked` (coffre
+ * applicatif verrouillé : à déverrouiller).
+ */
+export const M365_STATES = ['disconnected', 'pending', 'connected', 'reconnect', 'locked'] as const;
+export type M365State = (typeof M365_STATES)[number];
+
+export interface M365Account {
+  id: string;
+  label: string;
+  clientId: string;
+  tenant: string;
+  authority: string;
+  graph: string;
+  uses: { invitation: boolean; mail: boolean };
+  /** Permissions déléguées demandées à la connexion (au plus juste, selon les usages). */
+  scopes: string[];
+  state: M365State;
+  /**
+   * Vrai si le compte Project OS actif est celui qui a créé ce compte Microsoft 365 : lui seul peut le connecter, lire
+   * son agenda et envoyer en son nom (poste partagé par plusieurs comptes). Un autre compte peut seulement le
+   * déconnecter ou le retirer (effacement des jetons).
+   */
+  mine: boolean;
+  /** Compte connecté (adresse et nom lus dans le profil) ; `null` avant la première connexion. */
+  username: string | null;
+  displayName: string | null;
+  /**
+   * Connexion ouverte : adresse d'autorisation à ouvrir dans le navigateur (jamais un jeton), adresse de retour locale,
+   * échéance, et si le navigateur du système a été ouvert par le produit (`false` : adresse à ouvrir ou à copier).
+   */
+  pending: { authorizationUrl: string; redirectUri: string; expiresAt: string; opened: boolean } | null;
+  /** Cause lisible du dernier échec de connexion (sans aucun secret), `null` sinon. */
+  lastError: string | null;
+  rev: number;
+  createdAt: string;
+  createdBy: string;
+  archivedAt: string | null;
+}
+
+export interface M365AgendaReading {
+  filePath: string;
+  from: string;
+  to: string;
+  /** Fuseau demandé à Graph pour les heures du relevé. */
+  timeZone: string;
+  /** Événements lus et écrits dans le relevé ; `skipped` : événements illisibles, ignorés (causes dans `problems`). */
+  events: number;
+  skipped: number;
+  problems: string[];
+  /** Connexion d'agenda entrant du fichier (créée au premier relevé), et son analyse — à confirmer par `connectors.apply`. */
+  connectionId: string;
+  created: boolean;
+  analysis: ConnectorAnalysis;
+}
+
+export interface M365InvitePreview {
+  destination: string;
+  from: string;
+  attendees: string[];
+  subject: string;
+  start: string;
+  end: string;
+  timeZone: string;
+  /** Corps exact de la requête remise à Graph (création de l'événement ; Outlook envoie les invitations). */
+  request: string;
+  size: number;
+  fingerprint: string;
+}
+
+/** Trace d'un envoi par Microsoft 365 : celle de la messagerie, avec le genre et le projet ; jamais le texte. */
+export interface M365SendTrace extends MailSendTrace {
+  kind: 'mail' | 'invitation';
+  projectId: string;
+  meetingId: string | null;
 }
 
 export type ConnectorsApi = ModuleApi<typeof connectorsParams, ConnectorsResults>;

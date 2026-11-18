@@ -70,6 +70,7 @@ const STATION_PROVIDER = 'n’écrit que les fournisseurs de ce poste (`provider
 const STATION_HOSTING = 'point lancé sur ce poste (`hosting_local_point`, dossier du point hors de l’espace), propre au poste';
 const STATION_RECORDING = 'enregistrements de ce poste (`recordings`, `recording_*` propres au poste, dossier `files/recordings`)';
 const SECRET = 'coffre des secrets de ce poste : jamais dans l’espace';
+const STATION_M365 = 'n’écrit que les comptes Microsoft 365 de ce poste et les traces de leurs envois (`connector_m365_accounts`, `connector_m365_sends`), propres au poste';
 const READING = 'lecture seule (nature « administration » du catalogue) : aucune écriture';
 
 /**
@@ -235,6 +236,19 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'connectors.mailPropose': none(),
   'connectors.mailPreviewSend': none(),
   'connectors.mailSend': none(),
+  // CONN-M365 (2026-11-18) : comptes Microsoft 365 et traces d'envoi (`connector_m365_*`), propres au poste ; jetons au coffre.
+  'connectors.m365Create': station(STATION_M365),
+  'connectors.m365Archive': station(STATION_M365),
+  'connectors.m365Connect': station(SECRET),
+  'connectors.m365Disconnect': station(SECRET),
+  'connectors.m365Test': station(STATION_M365),
+  // Relevé d'agenda : fichier hors de l'espace et connexion d'agenda entrant de ce poste ; rien dans le projet avant `connectors.apply`.
+  'connectors.m365Agenda': station(STATION_CONNECTION),
+  'connectors.m365InvitePreview': station(READING),
+  // Envois : trace propre au poste et événement d'historique du projet (résumé sans le texte) — rien de saisi à verser.
+  'connectors.m365InviteSend': none(),
+  'connectors.m365MailPreview': station(READING),
+  'connectors.m365MailSend': none(),
   /* ------------------------------------------------------------ Accès */
   'access.enableTeam': none(),
   'access.disableTeam': none(),

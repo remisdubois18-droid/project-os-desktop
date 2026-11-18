@@ -238,6 +238,9 @@ const INTEGRATED: Record<string, string> = {
   // Tranche CF0 (fiche `connecteurs-familles` §2.19, M, entrée de l'intégrateur) : barrière de version des familles de
   // connecteurs — CREATE INDEX IF NOT EXISTS seul, aucune lecture (empreinte « lectures » identique).
   'connectors.0006_barriere_familles': 'ce15218b599830aac3d4c9a0a284ae32a8f3505e6f95dacc0c868898303c02c4',
+  // CONN-M365 (2026-11-18, D-253 ; passage borné du moment A) : comptes Microsoft 365 du poste (sans jeton) et trace de leurs
+  // envois — CREATE TABLE, index et déclencheurs d'immuabilité seuls, aucune lecture (empreinte « lectures » identique).
+  'connectors.0007_microsoft_365': 'c5e29f67680fb61a00c307d224c0be2f82bffec6e2ab84d73a92986890f86f2c',
   // Tranche T0 (fiche `assistants-projet-admin` v8, COORD) : traces des demandes aux assistants — `provider_runs` (propre
   // au poste) reconstruite, colonnes copiées par leur nom ; INSERT SELECT dans le même `exec`, aucune lecture préalable
   // (empreinte « lectures » identique).
