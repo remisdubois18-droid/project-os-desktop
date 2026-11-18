@@ -19,6 +19,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import { CONNECTOR_MAX_BYTES, type RemoteConfig } from '../../../core/contracts/api/connectors';
+import { keyTokenAuthorization } from '../../../core/connectors/key-token';
 import { checkEndpoint, hostOf } from '../../../core/providers/endpoint';
 import { TransportError, boundedFetch, type BoundedResponse } from '../../../core/providers/transport';
 import { sha256 } from '../../util/hash';
@@ -49,7 +50,8 @@ export function remoteProblems(remote: RemoteConfig): string[] {
 
 function headers(remote: RemoteConfig, secret: string | null, tokenHeader?: string): Record<string, string> {
   if (remote.auth === 'basic') {
-    if (!secret) throw new PosError('VALIDATION', 'Aucun mot de passe d’application enregistré dans le coffre du poste pour cette connexion.');
+    // D-JT-4 (CONN-JT2) : une source REST en Basic garde un jeton d'accès ou une clé d'API, pas un mot de passe d'application.
+    if (!secret) throw new PosError('VALIDATION', remote.kind === 'rest' ? 'Aucun jeton d’accès ni clé d’API enregistré dans le coffre du poste pour cette connexion.' : 'Aucun mot de passe d’application enregistré dans le coffre du poste pour cette connexion.');
     return { authorization: `Basic ${Buffer.from(`${remote.username ?? ''}:${secret}`, 'utf8').toString('base64')}` };
   }
   if (remote.auth === 'bearer') {
@@ -62,6 +64,9 @@ function headers(remote: RemoteConfig, secret: string | null, tokenHeader?: stri
     }
     return { authorization: `Bearer ${secret}` };
   }
+  // « Clé et jeton » (CONN-JT2) : les deux parties de la valeur du coffre, dans l'en-tête seulement ; refus lisible, sans
+  // secret, si l'une manque ou ne peut pas être envoyée (`key-token.ts`).
+  if (remote.auth === 'key-token') return { authorization: keyTokenAuthorization(secret) };
   return {};
 }
 

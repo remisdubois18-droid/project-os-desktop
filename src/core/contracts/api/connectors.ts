@@ -129,8 +129,12 @@ export type ConnectorResolution = (typeof CONNECTOR_RESOLUTIONS)[number];
 export const CONNECTOR_TRANSPORTS = ['file', 'webdav'] as const;
 export type ConnectorTransport = (typeof CONNECTOR_TRANSPORTS)[number];
 
-/** Authentification WebDAV : aucune, mot de passe d'application (Basic), jeton (Bearer) ; le secret est dans le coffre. */
-export const WEBDAV_AUTHS = ['none', 'basic', 'bearer'] as const;
+/**
+ * Authentification WebDAV : aucune, mot de passe d'application (Basic), jeton (Bearer) ; le secret est dans le coffre.
+ * `key-token` (CONN-JT2) : clé d'API et jeton, deux secrets d'une source REST gardés ensemble au coffre et envoyés dans un
+ * en-tête ; la clé d'API se nomme `apiKey` dans `connectors.setSecret` (règle de nommage des secrets, `capture.ts`).
+ */
+export const WEBDAV_AUTHS = ['none', 'basic', 'bearer', 'key-token'] as const;
 export type WebdavAuth = (typeof WEBDAV_AUTHS)[number];
 
 /**
@@ -294,6 +298,8 @@ export const connectorsParams = {
   'connectors.setSecret': z.strictObject({
     id: idSchema,
     secret: z.string().min(4, 'Le secret fait moins de 4 caractères : il ne pourrait pas être masqué dans les messages du serveur.').max(4000),
+    /** Clé d'API d'une connexion « clé et jeton » (`key-token`, CONN-JT2) : exigée pour elle, refusée pour les autres ; `secret` porte alors le jeton. */
+    apiKey: z.string().min(4, 'La clé d’API fait moins de 4 caractères : elle ne pourrait pas être masquée dans les messages du serveur.').max(4000).optional(),
   }),
   'connectors.clearSecret': z.strictObject({ id: idSchema }),
   /** Test d'une connexion réseau (appel explicite) : accès au serveur, présence du fichier, droits. Aucune écriture. */

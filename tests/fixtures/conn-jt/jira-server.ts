@@ -10,7 +10,9 @@
  * - `maxResults` : 50 par défaut, plafonné à 100 ici ([H] : la borne réelle dépend des champs demandés) ;
  * - JQL **bornée** exigée : une requête sans restriction avant `ORDER BY` est refusée (400, `errorMessages`) [H : règle
  *   rapportée par des extraits, non lue à la source] ; clauses comprises ici : `project = CLE` (guillemets permis) et
- *   `created >= "AAAA-MM-JJ"`, reliées par `AND` ; toute autre clause : 400 (le simulateur ne prétend pas lire tout JQL) ;
+ *   `created >= "AAAA-MM-JJ"`, reliées par `AND` ; depuis CONN-JT2, aussi `status = "<nom>"` et la forme
+ *   `project = "CLE" AND (<clauses reliées par AND>)` qu'envoie le descripteur « requête JQL ajoutée au projet » ; toute
+ *   autre clause : 400 (le simulateur ne prétend pas lire tout JQL) ;
  * - authentification **Basic** `adresse électronique:jeton d'API` seulement ; tout autre en-tête `Authorization` (dont
  *   `Bearer`), ou aucun : 401 ;
  * - `X-RateLimit-*` jamais envoyés ; `Retry-After` et 429 seulement sur demande du test (`limitNext`).
@@ -86,7 +88,7 @@ export interface SimulatedJira {
   close(): Promise<void>;
 }
 
-type Clause = { kind: 'project'; key: string } | { kind: 'created'; from: string };
+type Clause = { kind: 'project'; key: string } | { kind: 'created'; from: string } | { kind: 'status'; name: string };
 
 /** JQL comprise par le simulateur, ou motif du refus (400). */
 function parseJql(jql: string): Clause[] | string {
@@ -94,7 +96,9 @@ function parseJql(jql: string): Clause[] | string {
   const text = (where ?? '').trim();
   if (text === '' || /^ORDER\s+BY/i.test(text)) return 'Unbounded JQL queries are not allowed here. Please add a search restriction to your query.';
   const clauses: Clause[] = [];
-  for (const part of text.split(/\s+AND\s+/i)) {
+  // `project = "CLE" AND (<clauses>)` : le groupe entre parenthèses est lu comme une suite de clauses reliées par `AND`.
+  const grouped = /^(project\s*=\s*"?[A-Z][A-Z0-9_]{0,9}"?)\s+AND\s+\(([^()]*)\)$/i.exec(text);
+  for (const part of (grouped ? `${grouped[1]} AND ${grouped[2]}` : text).split(/\s+AND\s+/i)) {
     const p = /^project\s*=\s*"?([A-Z][A-Z0-9_]{0,9})"?$/i.exec(part.trim());
     if (p) {
       clauses.push({ kind: 'project', key: p[1]!.toUpperCase() });
@@ -103,6 +107,11 @@ function parseJql(jql: string): Clause[] | string {
     const c = /^created\s*>=\s*"(\d{4}-\d{2}-\d{2})"$/i.exec(part.trim());
     if (c) {
       clauses.push({ kind: 'created', from: c[1]! });
+      continue;
+    }
+    const s = /^status\s*=\s*"([^"]+)"$/i.exec(part.trim());
+    if (s) {
+      clauses.push({ kind: 'status', name: s[1]! });
       continue;
     }
     return `Error in the JQL Query: clause not understood by the simulated site (${part.trim()}).`;
@@ -144,7 +153,7 @@ export async function startSimulatedJira(): Promise<SimulatedJira> {
     const start = token === null ? 0 : Number(/^p(\d+)$/.exec(token)?.[1] ?? NaN);
     if (!Number.isInteger(start)) return send(400, { errorMessages: ['Invalid nextPageToken.'] });
     const matching = sim.issues
-      .filter((i) => clauses.every((c) => (c.kind === 'project' ? i.fields.project.key === c.key : i.fields.created.slice(0, 10) >= c.from)))
+      .filter((i) => clauses.every((c) => (c.kind === 'project' ? i.fields.project.key === c.key : c.kind === 'status' ? i.fields.status.name === c.name : i.fields.created.slice(0, 10) >= c.from)))
       .sort((a, b) => Number(a.id) - Number(b.id));
     const page = matching.slice(start, start + max);
     const isLast = start + max >= matching.length;
