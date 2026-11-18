@@ -20,8 +20,10 @@
  *   `project = "{clé}"` est demandé au coordinateur (fiche CONN-JT).
  * - Identifiant distant = `id` (numéro interne, stable même si le ticket change de projet) ; la clé visible (« ABC-12 ») est
  *   la colonne « Clé ».
- * - Les colonnes portent le nom des champs d'une action de Project OS (Titre, Statut, Priorité, Responsable, Échéance…) :
- *   les correspondances sont proposées d'office. Aucun nom de statut, de type ni de priorité n'est codé : ils sont lus (un
+ * - Les colonnes portent le nom des champs d'une action de Project OS (Titre, Statut, Responsable, Échéance…) :
+ *   les correspondances sont proposées d'office. Exception : « Priorité Jira », nommée ainsi pour **ne pas** être reliée
+ *   d'office à la priorité de l'action — les priorités d'un site Jira ne sont jamais des valeurs de la méthode et toutes les
+ *   lignes seraient refusées (décision réversible de l'orchestrateur, relance 1 de CONN-JT). Aucun nom de statut, de type ni de priorité n'est codé : ils sont lus (un
  *   administrateur de site les modifie) ; « Catégorie de statut » rend la clé fixée par Jira (`new`, `indeterminate`, `done`).
  * - Description non lue : en API v3 elle est au format riche d'Atlassian (ADF), pas du texte.
  */
@@ -57,7 +59,7 @@ export const JIRA_DESCRIPTOR: RestSourceDescriptor = {
       { label: 'Statut', pointer: '/fields/status/name', as: 'text' },
       { label: 'Catégorie de statut', pointer: '/fields/status/statusCategory/key', as: 'text' },
       { label: 'Type', pointer: '/fields/issuetype/name', as: 'text' },
-      { label: 'Priorité', pointer: '/fields/priority/name', as: 'text' },
+      { label: 'Priorité Jira', pointer: '/fields/priority/name', as: 'text' },
       { label: 'Auteur', pointer: '/fields/reporter/displayName', as: 'text' },
       { label: 'Responsable', pointer: '/fields/assignee/displayName', as: 'text' },
       { label: 'Projet', pointer: '/fields/project/key', as: 'text' },
