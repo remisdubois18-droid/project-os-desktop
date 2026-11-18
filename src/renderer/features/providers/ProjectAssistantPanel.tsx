@@ -18,6 +18,7 @@ import { callIfAllowed } from '../../components/permissions';
 import type { ProjectContext } from '../types';
 import { AnonymizedPreview } from './AnonymizedPreview';
 import { AnswerView } from './AnswerView';
+import { AssistantFillMarks } from './AssistantFillPanel';
 import { localFirst } from '../../../core/providers/local-first';
 import { plural } from '../../components/text';
 import { dataClassesSummary } from './DataSettingsPanel';
@@ -307,6 +308,8 @@ function ProjectAssistantBody({ ctx, connections, readiness }: { ctx: ProjectCon
           )}
         </>
       )}
+      {/* Chantier IA-ANON (étape 3) : champs du projet remplis par l'assistant, avec « Annuler ». */}
+      <AssistantFillMarks projectId={projectId} refOf={(id) => ctx.items.find((i) => i.id === id)?.ref ?? null} />
       <div ref={answerRef} tabIndex={-1} aria-live="polite" aria-label="Réponse de l’assistant" data-answer-region className="providers-answer-region">
         {result &&
           (result.answer ? (

@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { Item, MethodVersionRecord, Project } from '../../core/contracts/entities';
-import type { MethodDefinition, StateCategory, ViewDef } from '../../core/contracts/method';
+import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ViewTableOptions } from '../../core/domain/view-table';
 
 export interface WorkspaceSection {
@@ -132,6 +132,23 @@ export interface MeetingPanelContext {
 }
 
 /** Panneau ajouté par un module sous l'en-tête d'une réunion (ex. enregistrement du micro, propositions d'IA). */
+/**
+ * Chantier IA-ANON (étape 3) — contexte d'un encart de module dans la fiche d'un élément existant, près de l'historique
+ * (marques posées sur un champ, par exemple « rempli par l'assistant »). Ajout seul, facultatif.
+ */
+export interface ItemFieldMarksContext {
+  projectId: string;
+  item: Item;
+  type: ObjectTypeDef;
+}
+
+/** Chantier IA-ANON (étape 3) — encart d'un module dans la fiche d'un élément (rien n'est rendu si le module n'a rien à dire). */
+export interface ItemFieldMarks {
+  key: string;
+  order: number;
+  render(ctx: ItemFieldMarksContext): ReactNode;
+}
+
 export interface MeetingPanel {
   key: string;
   order: number;
@@ -189,6 +206,8 @@ export interface FeatureModule {
   cockpitCards?: CockpitCard[];
   /** Emplacements dans le brouillon de méthode du Studio (packs d'éléments, EC-39). */
   studioInserts?: StudioInsert[];
+  /** Chantier IA-ANON : encarts dans la fiche d'un élément, près de l'historique (marques d'un champ). */
+  itemFieldMarks?: ItemFieldMarks[];
   /** Actions dans la barre des vues de la méthode (export des vues, FMT-2). */
   viewActions?: ViewAction[];
   /** Panneaux dans l'écran d'une réunion (enregistrement, R-31). */
