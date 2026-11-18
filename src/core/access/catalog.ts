@@ -1054,8 +1054,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'people.rename': a('Renommer une personne de la liste', 'access'),
   'people.setAccount': a('Lier une personne de la liste à un compte, ou la délier', 'access'),
   'people.remove': a('Retirer une personne de la liste', 'access'),
-  'people.merge': a('Fusionner deux écritures d’une même personne (après confirmation)', 'access'),
-  'people.unmerge': a('Défaire la fusion de deux écritures', 'access'),
+  'people.merge': a('Fusionner deux noms d’une même personne (après confirmation)', 'access'),
+  'people.unmerge': a('Défaire la fusion de deux noms d’une même personne', 'access'),
   /* ---------------------------------------------------------------- RES-PERS — fin du bloc du chantier */
 };
 
