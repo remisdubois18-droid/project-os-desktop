@@ -26,6 +26,13 @@ et les filtres s’y appliquent aussi.
 
 ![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
 
+**Graphique d’avancement.** Entre la barre de recherche et la synthèse, des barres horizontales montrent la part
+terminée de chaque projet affiché (en pour cent) : la recherche et les filtres s’y appliquent comme à la synthèse. Un
+projet dont l’avancement est sans objet, ou qui n’a encore aucun objet de travail, n’a pas de barre (jamais « 0 % ») et
+reste nommé dans **Voir les données du graphique**, avec la raison. Aucun montant n’y figure : les projets peuvent avoir
+des devises différentes. Un clic sur une barre ouvre le projet ; au clavier, le même lien est dans la synthèse. Vérifié
+sous Linux (e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
+
 Viennent ensuite les **synthèses du portefeuille**, recalculées par le noyau sur les projets retenus par le filtre du
 portefeuille (actifs, ou actifs + clôturés et archivés si la case « Inclure les projets clôturés et archivés » est
 cochée — le périmètre est écrit au-dessus des totaux ; la recherche et les filtres d’affichage ne modifient pas ces
