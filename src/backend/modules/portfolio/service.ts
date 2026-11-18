@@ -23,6 +23,7 @@ import { noteUnrecordedWrite } from '../../../core/sync';
 import { toEvent } from '../core/history';
 import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import type { WorkspaceSession } from '../../workspace/session';
 import { PORTFOLIO_READ, readDecider, type GuestPort, type ReadDecider } from './reads';
 import { carriedStateOf, readCalendars } from '../workcal/read';
@@ -709,7 +710,9 @@ export class PortfolioService {
     const seen = this.seenProjects(cache, this.selected(cache, includeClosed), reads);
     // CAL-l (D-183 (3), D-184 QL-5) : un projet que ce poste tient par un prêt compte sa charge avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
     const projects = seen.map(({ project, items }) => ({ project: project as Project, def: cache.def(project), items, carried: this.carriedDays(project.id) }));
-    return computeSharedWorkload(projects, period, this.capacities(), includeClosed, this.workDays());
+    // RES-PERS : la liste des personnes (lue par le serveur) regroupe les alias sous leur personne ; sans liste, rien ne change.
+    const people = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+    return computeSharedWorkload(projects, period, this.capacities(), includeClosed, this.workDays(), people);
   }
 
   /** Jours d'un projet tenu par un prêt (CAL-l) : `undefined` si ce poste ne le tient pas ainsi ; `null` si la copie est illisible (jours du calendrier, jamais ceux de l'espace). */

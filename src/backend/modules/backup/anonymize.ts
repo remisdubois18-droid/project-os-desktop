@@ -88,6 +88,10 @@ const PERSON_NAME_TABLE_COLUMNS: Record<string, ReadonlySet<string>> = {
   workcal_people: new Set(['name']),
   // CAL-i (Demande I3) : copie des jours portés par un prêt, une ligne par personne nommée (nom seul ; `data` ne porte que des dates).
   workcal_project_copies: new Set(['name']),
+  // RES-PERS (relance 1, B1) : liste des personnes — nom d'une personne (souvent sans compte, citée dans aucun élément), ses autres écritures,
+  // et qui a confirmé une fusion. `people.account_id` est déjà reconnu comme identifiant de compte (`PERSON_ID_COLUMN`).
+  people: new Set(['name']),
+  people_aliases: new Set(['alias', 'confirmed_by']),
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */

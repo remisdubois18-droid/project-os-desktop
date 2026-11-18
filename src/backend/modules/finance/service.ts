@@ -4,6 +4,7 @@
  */
 import type { BudgetSummary, FinanceConfigState, ResourceCapacity, WorkloadPeriodKind, WorkloadSummary } from '../../../core/contracts/api/finance';
 import { computeBudget, computeWorkload, formatAmount, resolveFinanceConfig, splitCapacities } from '../../../core/finance';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { PosError } from '../../../core/contracts/errors';
 import { noteUnrecordedWrite } from '../../../core/sync';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -54,7 +55,9 @@ export class FinanceService {
     const state = resolveFinanceConfig(def);
     // Écart EC-26 : une capacité saisie dans une autre unité ou pour une autre période n'est ni appliquée ni convertie.
     const { applied, ignored } = splitCapacities(state.config?.workload, this.capacities(projectId));
-    return { ...computeWorkload(def, state, this.s.items.list({ projectId }), applied, this.workDays(projectId)), ignoredCapacities: ignored };
+    // RES-PERS : la liste des personnes (lue par le serveur) regroupe les alias sous leur personne ; sans liste, rien ne change.
+    const people = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+    return { ...computeWorkload(def, state, this.s.items.list({ projectId }), applied, this.workDays(projectId), people), ignoredCapacities: ignored };
   }
 
   /**
