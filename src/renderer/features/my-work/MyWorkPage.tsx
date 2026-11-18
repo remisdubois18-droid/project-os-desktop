@@ -12,7 +12,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { HomeLayout } from '../../../core/ui/layout';
 import { formatDateFr } from '../../../core/domain/dates';
-import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
@@ -29,6 +28,8 @@ import {
   hasMine,
   loadMyWork,
   mineCoverage,
+  myWorkEncarts,
+  MY_WORK_WEEK,
   nextScopeMemory,
   personKeyOf,
   rowMeta,
@@ -47,13 +48,14 @@ const ENCART_LABELS: Record<string, string> = {
   'meetings-week': 'Réunions de la semaine',
   decisions: 'Décisions à prendre',
   proposals: 'Propositions à valider',
+  [MY_WORK_WEEK]: 'À faire cette semaine',
 };
 
 /** Encarts à afficher, dans l'ordre de la disposition ; un encart inconnu de l'application est ignoré. */
 export function visibleEncarts(home: HomeLayout): string[] {
-  const known = new Set<string>(MY_WORK_ENCARTS);
+  const known = new Set<string>(myWorkEncarts());
   const listed = home.encarts.filter((e) => known.has(e.key));
-  const missing = MY_WORK_ENCARTS.filter((k) => !listed.some((e) => e.key === k)).map((key) => ({ key, hidden: false }));
+  const missing = myWorkEncarts().filter((k) => !listed.some((e) => e.key === k)).map((key) => ({ key, hidden: false }));
   return [...listed, ...missing].filter((e) => !e.hidden).map((e) => e.key);
 }
 
@@ -63,7 +65,7 @@ export function visibleEncarts(home: HomeLayout): string[] {
  * (`layout.ts` : une clé inconnue est acceptée et conservée).
  */
 export function encartsToSave(home: HomeLayout, list: { key: string; hidden: boolean }[]): HomeLayout['encarts'] {
-  const known = new Set<string>(MY_WORK_ENCARTS);
+  const known = new Set<string>(myWorkEncarts());
   const kept = list.map((e) => {
     const options = home.encarts.find((x) => x.key === e.key)?.options;
     return { key: e.key, ...(e.hidden ? { hidden: true as const } : {}), ...(options ? { options } : {}) };
@@ -72,7 +74,7 @@ export function encartsToSave(home: HomeLayout, list: { key: string; hidden: boo
 }
 
 function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
-  const initial = MY_WORK_ENCARTS.map((key) => ({ key, hidden: !!home.encarts.find((e) => e.key === key)?.hidden }));
+  const initial = myWorkEncarts().map((key) => ({ key, hidden: !!home.encarts.find((e) => e.key === key)?.hidden }));
   const ordered = [...initial].sort((a, b) => {
     const ia = home.encarts.findIndex((e) => e.key === a.key);
     const ib = home.encarts.findIndex((e) => e.key === b.key);
@@ -136,7 +138,7 @@ export function MyWorkPage() {
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
   const [fullList, setFullList] = useState<MyWorkListKind | null>(null);
   const home = prefs?.home;
-  const encarts = home ? visibleEncarts(home) : [...MY_WORK_ENCARTS];
+  const encarts = home ? visibleEncarts(home) : [...myWorkEncarts()];
   const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId });
   // Mode (PIL-M) : choix de la personne pendant cette visite, sinon mode par défaut figé au premier chargement de cette personne
   // qui a des projets ; jamais changé seul par une relecture ; remis à zéro quand la personne change (`nextScopeMemory`).
@@ -178,6 +180,35 @@ export function MyWorkPage() {
                   <Button variant="ghost" size="sm" onClick={() => setFullList('overdue')}>
                     Voir les {rows.length} éléments
                     <span className="sr-only"> en retard</span>
+                  </Button>
+                </li>
+              )}
+            </ul>
+          )}
+        </DashboardCard>
+      );
+    },
+    [MY_WORK_WEEK]: () => {
+      const rows = workRows(w, 'week');
+      return (
+        <DashboardCard title="À faire cette semaine" count={rows.length} testId="my-work-week">
+          {rows.length === 0 ? (
+            <p className="muted small">Aucun élément à faire cette semaine{mineTail}.</p>
+          ) : (
+            <ul className="cockpit-list">
+              {rows.slice(0, 12).map(({ p, e }) => (
+                <li key={e.id} className="cockpit-entry" data-item-ref={e.ref}>
+                  <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
+                    <span className="ref">{e.ref}</span> {e.title}
+                  </button>
+                  <span className="small muted">{rowMeta('week', { p, e })}</span>
+                </li>
+              ))}
+              {rows.length > 12 && (
+                <li className="cockpit-entry">
+                  <Button variant="ghost" size="sm" onClick={() => setFullList('week')}>
+                    Voir les {rows.length} éléments
+                    <span className="sr-only"> à faire cette semaine</span>
                   </Button>
                 </li>
               )}
