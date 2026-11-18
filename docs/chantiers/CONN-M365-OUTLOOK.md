@@ -143,20 +143,54 @@ Chaque demande dit ce qui manque, pourquoi ce chantier ne l'a pas fait lui-même
 
 ### M365-D6 — Points de câblage et de suivi laissés à la coordination
 
-- **Historique des comptes** : les événements du genre `m365_account` (création, connexion, déconnexion, retrait : sans projet ;
-  envois : dans le projet) ne sont pas déclarés propres au poste (`stationEventKinds`). Ils suivent aujourd'hui le sort de
-  l'historique des connexions (choix de M, MC88-M-3). À classer avec K si un compte du poste ne doit pas paraître ailleurs.
+- **Historique des comptes** : ~~les événements du genre `m365_account` ne sont pas déclarés propres au poste~~ — **fait à la
+  relance 1 (I3)** : la vie du compte (`m365_account`, sans projet) est déclarée propre au poste (`stationEventKinds`) ; le
+  résumé d'un envoi a son propre genre `m365_send`, dans le projet. Voir « Relance 1 ».
 - **Libellés d'historique** : pour ne pas toucher `src/core/journal/action-labels.ts`, les actions existantes sont reprises
   (`secret_set` pour une connexion, `secret_cleared` pour une déconnexion, `sent`/`send_failed` pour une invitation comme pour
   un courriel) ; le résumé dit le détail. Des libellés propres (« Compte connecté », « Invitation envoyée ») seraient plus justes.
-- **Fermeture de l'espace** : une connexion en attente garde son écoute locale jusqu'à l'échéance (5 minutes au plus ; elle ne
-  retient pas le processus). Un crochet de fermeture de session permettrait de la fermer aussitôt.
+- **Fermeture de l'espace** : réglé dans le chantier (`MicrosoftService.dispose`, appelé par `WorkspaceSession.close`). Reste : une
+  annulation pendant l'échange du code n'interrompt pas la demande en cours (ses jetons sont jetés, jamais conservés).
 - **Texte pour le journal des contrats (§ 8 de `docs/CONTRACTS.md`)** :
   `| 2026-11-18 | src/core/contracts/api/connectors.ts (douze méthodes neuves connectors.m365Accounts, m365Create, m365Archive, m365Connect, m365Disconnect, m365Test, m365Agenda, m365InvitePreview, m365InviteSend, m365MailPreview, m365MailSend, m365Sends ; types M365Account, M365State, M365AgendaReading, M365InvitePreview, M365SendTrace) (chantier CONN-M365 ; UC-39, UC-29, UC-32 ; D-253) | **Outlook et Microsoft 365 par Microsoft Graph.** Compte du poste relié par OAuth 2.0 avec PKCE (identifiant d'application saisi par l'organisation ; jetons au coffre du poste, jamais rendus par l'API) ; agenda d'une période écrit en .ics puis proposé par l'agenda entrant existant ; invitation et courriel avec aperçu exact, accord (consent: true) et empreinte ; trace sans le texte. | Additif (aucune méthode ni type existant modifié) |`
 - **Registre, `STATUS.md`, `DECISIONS.md`, `docs/formats/MATRICE.md`** : non touchés, comme convenu.
 - **Vérificateur du guide** : `node docs/guide/verifier-guide.mjs` sort en code 1 dans ce dépôt cloné sans historique complet
   (« référence a7e7ec32 : commit inconnu de git ») ; cause indépendante de ce chantier, la section ajoutée n'a donc pas été
   contrôlée par lui.
+
+### M365-D7 — Libellés des genres d'historique `m365_account` et `m365_send` (relance 1)
+
+- **Besoin** : les deux genres écrits par ce chantier n'ont pas de libellé ; le journal affiche la clé brute.
+  `src/renderer/features/history/JournalPage.tsx:78` (table des libellés de genre de l'écran « Journal ») et
+  `src/backend/modules/backup/audit.ts:142` (même table côté export du journal) ne sont pas attribués.
+- **Demandé**, dans les deux tables (et dans `journal-kinds.ts` si c'est lui la source commune), après `mail_account` :
+  `m365_account: 'Compte Microsoft 365',` et `m365_send: 'Envoi par Microsoft 365',`.
+- Lié (déjà dit en M365-D6) : actions reprises (`secret_set`, `secret_cleared`, `sent`, `send_failed`) faute de pouvoir toucher
+  `src/core/journal/action-labels.ts`.
+
+### M365-D8 — Export anonymisé : colonnes des tables Microsoft 365 (relance 1)
+
+- **Besoin** : `src/backend/modules/backup/anonymize.ts:84` (`PERSON_NAME_TABLE_COLUMNS`, non attribué) ne connaît pas les deux
+  tables. `created_by`, `updated_by` et `by_name` sont déjà pseudonymisées par la liste générale ; restent en clair
+  dans un export anonymisé : l'adresse et le nom de la personne, le libellé du compte (souvent un nom), les destinataires.
+- **Demandé** : `connector_m365_accounts: new Set(['username', 'display_name', 'label']),` et, pour
+  `connector_m365_sends`, le pseudonymage de `recipients` (liste JSON d'adresses ; constat voisin, hors de ce chantier : `anonymize.ts` ne
+  cite pas non plus `recipients` pour `connector_mail_sends`) ; à vérifier aussi : `subject` (objet libre, peut
+  nommer une personne), `tenant` et `client_id` (identifient l'organisation), `owner_id` (identifiant de compte, à ranger
+  avec `PERSON_ID_COLUMN`). Ces tables sont propres au poste : la demande ne vaut que si l'export anonymisé les emporte.
+- **Non vérifié ici** : aucun essai de l'export anonymisé n'a été écrit ni lancé par ce chantier sur ces tables.
+
+### M365-D9 — Suites de la relance 1 à valider (annonce, procédure P-6)
+
+- `src/backend/modules/connectors/index.ts:41` : une ligne **ajoutée** dans la déclaration de réplication du module,
+  `stationEventKinds: [...M365_STATION_EVENT_KINDS]` (et l'import), suite de l'ordre I3 ; même bloc que le passage annoncé
+  pour `stationTables`. `tests/integration/connectors-portees.test.ts:60` : l'attendu figé de cette déclaration reçoit
+  `stationEventKinds: ['m365_account']` (une ligne modifiée, un commentaire ajouté). **À valider.**
+- `src/backend/modules/connectors/migrations.ts:237` : migration **ajoutée** `connectors.0008_m365_evenement_cree` (deux
+  `ALTER TABLE … ADD COLUMN` sur `connector_m365_sends`) ; `tests/unit/migrations-frozen.test.ts` : empreinte
+  `7de9d8c20a3680448c0905adeea04d3170eebb96f8d8dad07aa4941503bb666e`. `0007` n'est pas modifiée.
+- **Texte pour le journal des contrats (§ 8)**, à verser avec la ligne de M365-D6 :
+  `| 2026-11-18 | src/core/contracts/api/connectors.ts (connectors.m365Agenda : paramètre includeSensitive ; M365AgendaReading : withheld, alreadyInProject, entries, choices ; type M365AgendaEntry ; M365SendTrace : eventId, eventICalUId) (chantier CONN-M365, relance 1) | **Agenda Outlook : confidentialité, choix ligne à ligne, pas de doublon.** Événements privés, personnels ou confidentiels écartés par défaut ; l'analyse rendue ne retient aucun événement nouveau (choix à passer à connectors.analyse puis connectors.apply) ; l'événement créé par une invitation envoyée depuis une réunion du projet n'est pas reproposé. | Additif pour les types ; **changement de comportement** de connectors.m365Agenda (méthode non intégrée) : l'empreinte rendue ne vaut qu'avec `choices` |`
 
 ## Questions au propriétaire
 
@@ -171,6 +205,11 @@ Chaque demande dit ce qui manque, pourquoi ce chantier ne l'a pas fait lui-même
 4. **Compte rendu envoyé par courriel** : le panneau envoie le texte que la personne colle (texte brut, sans pièce jointe). Faut-il
    préremplir avec le compte rendu de la réunion et joindre le document (zone des réunions en pause, chantier BAO-9) ?
 5. **Essai sur un compte réel** : aucun n'a été fait. Qui fournit un annuaire d'essai et l'application déclarée pour la recette ?
+6. *(relance 1)* **Confidentialité de l'agenda** : par défaut sont écartés les événements « privé », « personnel » **et**
+   « confidentiel » d'Outlook (choix prudent de ce chantier, réversible ; la relecture ne demandait que « privé »), et une case
+   permet de les lire. Faut-il garder les trois, et faut-il garder cette case ?
+7. *(relance 1)* **Résumé d'un envoi dans l'historique du projet** : il cite l'adresse de l'expéditeur et celles des
+   destinataires, et il est partagé avec le projet (c'est la question 2, vue du côté de l'historique). À confirmer.
 
 ## Évaluation de la bibliothèque officielle de Microsoft (licence écrite avant toute adoption)
 
@@ -236,8 +275,9 @@ simulé seulement », insérée avant « Fournisseurs » ; tableau d'état du ha
 **Passages bornés (annoncés)** : `src/backend/modules/connectors/index.ts` (import, `...microsoftHandlers(ctx)`, et les deux tables
 ajoutées à `stationTables` — suite obligée de la migration) ; `src/backend/modules/connectors/migrations.ts`
 (`connectors.0007_microsoft_365`) ; `tests/unit/migrations-frozen.test.ts` (empreinte
-`c5e29f67680fb61a00c307d224c0be2f82bffec6e2ab84d73a92986890f86f2c`) ; `src/backend/modules/sync/recovery-fields.ts` (onze entrées
-`connectors.m365*` et une constante de motif). **Hors liste, annoncés en M365-D5** : `tests/integration/connectors-portees.test.ts`
+`c5e29f67680fb61a00c307d224c0be2f82bffec6e2ab84d73a92986890f86f2c`) ; `src/backend/modules/sync/recovery-fields.ts` (**dix** entrées
+`connectors.m365*` — Create, Archive, Connect, Disconnect, Test, Agenda, InvitePreview, InviteSend, MailPreview, MailSend — et
+une constante de motif ; `m365Accounts` et `m365Sends`, lectures, n'y figurent pas ; compte corrigé à la relance 1). **Hors liste, annoncés en M365-D5** : `tests/integration/connectors-portees.test.ts`
 (une ligne), `tests/integration/f3b-garde-inventaire.test.ts` (un ajout). `package.json` : non touché.
 
 **Essais rouges d'abord** : sortie gardée avant le code de l'OAuth et du service — `tests/unit/conn-m365-oauth.test.ts` et
@@ -245,11 +285,42 @@ ajoutées à `stationTables` — suite obligée de la migration) ; `src/backend/
 échec ; « Test Files 3 failed (3) ; Tests 1 failed | 8 passed (9) ». Écart dit : les trois fichiers du cœur pur
 (`config.ts`, `events.ts`, `invitation.ts`) ont été écrits **avant** leurs essais (8 essais verts dès la première exécution).
 
-**Mutations tuées (10 sur 10)**, chacune rétablie après l'essai : `state` non contrôlé au retour local ; en-tête `Host` non
+**Mutations tuées (10 sur 10 ; neuf rejouées sur l'état final)**, chacune rétablie après l'essai : `state` non contrôlé au retour local ; en-tête `Host` non
 contrôlé (elle **survivait** d'abord : l'essai a été durci avec le bon `state`, puis elle est tuée) ; jeton du coffre relu pour
 un compte « à reconnecter » ; empreinte de l'aperçu non comparée à l'envoi ; lien suivant d'une autre origine accepté ; accord
 déjà servi non refusé ; jetons rendus pour une autre application ou origine ; navigateur ouvert sur un hôte non permis ; usage
 non coché accepté ; propriétaire du compte non contrôlé.
+
+**Relecture de sécurité indépendante (lecture seule, même jour)** : aucun défaut bloquant ; quatre majeurs et huit mineurs,
+corrigés dans le commit suivant : renouvellement dépassé par une déconnexion ou une reconnexion qui réécrivait le coffre (compteur
+de génération) ; ancien jeton renvoyable après redémarrage si le coffre **et** l'espace refusaient l'écriture (le compte est
+maintenant marqué dans l'espace **avant** l'envoi, la marque levée après l'écriture du coffre ; marque impossible : pas d'envoi) ;
+accord redevenu utilisable si la trace échouait après un envoi abouti (accord consommé dès la réponse de Graph) ; adresse
+illisible au retour local (réponse 400, plus d'exception non gérée) ; propriétaire contrôlé avant le partage d'un renouvellement ;
+adresse d'autorisation rendue au seul propriétaire ; deux connexions simultanées ; fichier du relevé recontrôlé juste avant
+l'écriture et borné en taille ; écoutes fermées à la fermeture de l'espace (`dispose`) ; réservation des accords au niveau du
+processus ; codes d'erreur masqués. **Non prouvé par un essai** : l'accord consommé quand la trace échoue (panne de base non
+simulée) et les deux connexions simultanées. **Accepté et dit** : si la réponse d'un renouvellement se perd après traitement par
+Microsoft, l'appel suivant renvoie l'ancien jeton (inhérent au protocole) et aboutit à « reconnexion nécessaire ».
+
+**Commandes exécutées et résultats** [Résultat vérifié, 2026-11-18, Linux, Node du conteneur] :
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes ».
+- `node scripts/controle/check-overlaps.mjs --statique --chantier CONN-M365` (avant et après) : « aucun chevauchement trouvé ».
+- `npx vitest run tests/unit/conn-m365-core.test.ts tests/unit/conn-m365-oauth.test.ts tests/integration/conn-m365-outlook.test.ts`
+  (état final) : 3 fichiers, **44 essais réussis, 0 échoué, 0 ignoré**.
+- Essais d'inventaire et de portée touchés (`recovery-fields-inventory`, `f3b-garde-inventaire`, `connectors-portees`,
+  `migrations-frozen`, `history-libelles`, `connectors-policy`, `connectors-verification`, `connectors-contract`,
+  `connectors-mail`, `connectors-calendar-import`, `connectors-access`…) : réussis.
+- `npx vitest run` (suite complète : unitaires, interface, intégration ; lancée **avant** les corrections de la relecture) :
+  1 559 fichiers réussis, 7 en échec, 5 ignorés ; 17 243 essais réussis, 20 échoués, 184 ignorés. Les 7 fichiers en échec :
+  `one-wasm-component`, `one-wasm-parity`, `formats-matrix`, `formats-pieces` (unitaire et intégration), `documents-one` —
+  composants facultatifs absents de ce conteneur (module wasm OneNote, Access), sans rapport avec ce chantier ;
+  `sync-dossier-recuperation` — un identifiant tiré au hasard contenait « 4242 », valeur que l'essai cherche : réussi au
+  rejeu, signalé comme essai instable. **La suite complète n'a pas été rejouée après les corrections de la relecture** : seuls
+  les essais du chantier, les inventaires et le contrôle de types l'ont été.
+- Mutations : script rejoué sur l'état final, tuées.
+- Non exécutés : `node scripts/build.mjs`, e2e (`run-e2e.mjs`), `npm run verify`, `node docs/guide/verifier-guide.mjs` (code 1
+  pour une cause étrangère, voir M365-D6).
 
 **Limites** [Résultat vérifié pour ce qui est essayé ; le reste est dit non fait] :
 - **Aucun compte Microsoft réel**, aucun annuaire réel : les réponses de Microsoft (formes des erreurs, accès conditionnel,
@@ -263,8 +334,110 @@ non coché accepté ; propriétaire du compte non contrôlé.
 - Envois : texte brut, pas de pièce jointe ; une réponse 5xx de Graph est tenue pour une issue inconnue (accord consommé).
 - Jetons : après un échec d'écriture du coffre qui suit une rotation, ils ne vivent que dans la mémoire de la session ; au
   redémarrage, reconnexion. Un retrait de compte avec un coffre verrouillé laisse l'ancienne valeur dans le coffre (elle ne sert
-  plus : le compte retiré refuse tout appel).
+  plus : le compte retiré refuse tout appel ; l'écran le dit et « Déconnecter » l'efface une fois le coffre déverrouillé).
 - Passage en équipe : essayé pour le compte qui active l'équipe (il garde son compte Microsoft 365) ; les autres cas de
   changement d'identifiant de compte ne sont pas essayés.
 
 **Décisions encore ouvertes** : les cinq questions au propriétaire ci-dessus ; les demandes M365-D1 à M365-D6.
+
+### Relance 1 (2026-11-18)
+
+Départ : branche `claude/conn-m365` extraite à `e7d863c`. Contrôle des chevauchements (`--statique --chantier CONN-M365`) au
+début et à la fin : « aucun chevauchement trouvé », les deux mêmes points « à examiner par la revue » qu'au lancement.
+
+**Fait de branche à connaître** [Résultat vérifié] : la branche distante portait un commit que l'arbre extrait n'avait pas
+(`a73be19`, « essais des corrections, résultats au journal »). Il corrigeait déjà le défaut de l'accord par une autre voie
+(réservation libérée une fois la trace « envoyé » écrite). Il a été **fusionné** (commit de fusion `25ebc2d`, sans réécriture
+d'historique) ; les deux corrections cohabitent ; le conflit de la fiche (point « Fermeture de l'espace » de M365-D6) est résolu
+en gardant son texte. Le constat de l'orchestrateur (2 échecs sur 24) correspond à `e7d863c`, pas à `a73be19`.
+
+**Constat de l'orchestrateur — 2 échecs sur 24** [Résultat vérifié]
+- Reproduit sur `e7d863c` : « Tests 2 failed | 22 passed (24) », aux lignes **530 et 596** de l'essai (invitation et courriel ;
+  la ligne 566 citée attend, elle, « Accord déjà consommé » et passait).
+- Cause : l'issue « envoyé » **était** inscrite ; elle n'était pas relue. Après un envoi abouti, la réservation en mémoire
+  passait à « consommé », état commun avec l'issue inconnue, et il était lu **avant** la trace : le second envoi recevait le
+  message de l'issue inconnue. **L'essai était juste, le produit faux.**
+- Corrigé dans le produit : trois états distincts `sending | sent | unknown` (`microsoft/service.ts:153`, `:834`, `:891`, `:901`),
+  message de l'accord servi en un seul endroit (`:819`) ; plus, venu de `a73be19`, la réservation libérée après l'écriture de
+  la trace. Essai non modifié sur ce point.
+
+**I1 — agenda : tout l'agenda d'un seul accord** [fait ; écran vérifié par le seul contrôle de types]
+- `sensitivity` demandée à Graph (`microsoft/service.ts:683`) et lue (`core/connectors/microsoft/events.ts:61`) ; tri avant toute
+  écriture (`events.ts:99`, `service.ts:708`) : tout événement non « normal » (privé, personnel, confidentiel, ou valeur
+  inconnue tenue pour privée) est **écarté par défaut** — ni écrit dans le `.ics`, ni rendu par l'API ; seul son nombre est dit
+  (`withheld`). Paramètre `includeSensitive` pour les lire sur demande (contrat, `connectors.ts:392`).
+- Choix ligne à ligne : l'analyse rendue ne retient **aucun** événement nouveau (`service.ts:729`, `choices` au contrat
+  `connectors.ts:857`) ; son empreinte ne vaut qu'avec ces choix, donc `connectors.apply` sans choix est refusé. La personne
+  passe une ligne à `create`, refait `connectors.analyse`, puis confirme. Aucun second mécanisme : ce sont les `choices` de
+  l'agenda entrant.
+- Date et heure : `entries` (contrat `connectors.ts:861`, `service.ts:734`), montrées à l'écran par `agendaWhen`
+  (`events.ts:157`). Écran : case « Retenir » par ligne, colonne « Date et heure », mention des écartés, accord qui dit le
+  nombre retenu (`MicrosoftPanel.tsx:164`, `:226`, `:243-262`).
+- Essai existant modifié (le comportement demandé change) : « relevé paginé… » attendait deux réunions retenues d'office ; il
+  attend maintenant zéro, puis le choix des deux lignes. Dit ici parce qu'un essai a été changé.
+
+**I2 — invitation puis relevé = doublon** [fait]
+- Réponse de `POST me/events` lue : `id` et `iCalUId` gardés dans la trace (`service.ts:880` ; colonnes `event_id`,
+  `event_ical_uid`, migration ajoutée `connectors.0008_m365_evenement_cree`, `migrations.ts:237` ; contrat `M365SendTrace`,
+  `connectors.ts:898`). Une réponse sans identifiant laisse la trace sans lien (essayé).
+- Au relevé, l'événement créé par une invitation envoyée **depuis une réunion encore présente du projet** est exclu et compté
+  (`service.ts:635`, `alreadyInProject`). Une invitation hors réunion reste proposable (essayé). Choix : **exclure**, pas lier.
+
+**I3 — vie du compte hors du poste** [fait ; deux fichiers hors liste touchés, annoncés en M365-D9]
+- Deux genres : `m365_account` (vie du compte, sans projet, `service.ts:259`) déclaré propre au poste
+  (`microsoft/handlers.ts:17`, `connectors/index.ts:41`) ; `m365_send` (résumé d'envoi, dans le projet, `service.ts:65`, `:264`).
+- Preuve : `tests/integration/conn-m365-station.test.ts` (nouveau) — point neuf et poste qui rejoint : 0 ligne dans
+  `connector_m365_accounts` et `connector_m365_sends`, 0 événement `m365_account`, ni l'identifiant d'application ni
+  l'annuaire nulle part dans l'historique reçu ; le résumé de l'envoi y est ; le poste d'origine garde ses 6 événements.
+  `connectors-station.test.ts` (non attribué) n'a pas été modifié.
+
+**Mineurs**
+- Renouvellement en cours : `ready()` attend sa fin puis relit la ligne (`service.ts:488`), employé par le relevé et par les
+  aperçus et envois (devenus asynchrones). Essayé, y compris le renouvellement qui échoue pendant l'attente.
+- `::1` : **non écrit, limite dite** (`oauth.ts:191`, guide). Ce conteneur n'a pas d'IPv6 (`listen(…, '::1')` →
+  `EAFNOSUPPORT`) : une seconde écoute n'aurait pas pu être essayée. Effet : « connexion refusée » dans un navigateur qui ne
+  joindrait `localhost` que par `::1` ; rien ne fuit.
+- Heures de l'invitation : une réunion n'a **pas d'heure** dans Project OS (champ de date seul). `invitationDefaults`
+  (`core/connectors/microsoft/invitation.ts:71`, `MicrosoftMeetingPanel.tsx:25`) reprend le jour, et l'heure seulement si la
+  valeur en porte une ; sinon les heures sont vides et à saisir — plus de « 09:00–10:00 » inventé.
+- Journal : « onze entrées » → dix (ci-dessus) ; « Fermeture de l'espace » de M365-D6 corrigé.
+- Demandes ajoutées : M365-D7 (libellés des genres), M365-D8 (export anonymisé), M365-D9 (suites à valider, texte du § 8).
+- Guide ch. 12 : section « Outlook et Microsoft 365 » mise à jour (confidentialité, choix ligne à ligne, doublon, heures, `::1`).
+
+**Non fait, comme demandé** : inscription des écrans (D2), catalogue « simulé » (D4), validation des essais d'autrui (D5).
+Questions 1 à 5 inchangées ; deux questions ajoutées (6 et 7).
+
+**Essais rouges d'abord** (sorties gardées pendant la session, hors dépôt) : `conn-m365-outlook` avant le code d'I1, d'I2 et de
+l'attente — « Tests 4 failed | 23 passed (27) » ; `conn-m365-station` avant I3 — « Tests 2 failed (2) ». **Écart dit** : les
+aides pures (`selectAgendaEvents`, `agendaWhen`, `invitationDefaults`) ont été écrites avec leurs essais unitaires, verts dès
+la première exécution.
+
+**Mutations, rejouées sur l'état fusionné — 9 tuées, 2 qui survivent, dites** : tuées : trace « envoyé » relue comme issue
+inconnue ; événements non « normaux » non écartés ; `sensitivity` non demandée ; événement d'invitation non exclu ; identifiants
+non gardés ; lignes retenues d'office ; pas d'attente du renouvellement ; genre du compte non déclaré propre au poste ; résumé
+d'envoi sous le genre du compte. **Survivent** : (a) l'état « envoyé » en mémoire relu comme issue inconnue — depuis la fusion,
+il ne sert que si la trace échoue après un envoi abouti, panne **non simulée** (il était tué avant la fusion) ; (b) la
+condition SQL `meeting_id IS NOT NULL` — équivalente, la boucle qui suit écarte déjà une trace sans réunion.
+
+**Commandes exécutées et décomptes recopiés des sorties** [Résultat vérifié, Linux, conteneur de la session]
+- `npm ci` : 375 paquets (l'arbre n'avait pas de `node_modules`).
+- `npm run typecheck` (état fusionné) : code 0, aucune erreur. `npm run lint:boundaries` : code 0, « Frontières
+  d’architecture : conformes. »
+- `npx vitest run tests/unit/conn-m365-core.test.ts tests/unit/conn-m365-oauth.test.ts tests/integration/conn-m365-outlook.test.ts tests/integration/conn-m365-station.test.ts`
+  (état fusionné) : « Test Files 4 passed (4) ; Tests 53 passed (53) » — 0 échoué, 0 ignoré.
+- `npx vitest run tests/integration/connectors-portees.test.ts tests/integration/connectors-station.test.ts tests/unit/migrations-frozen.test.ts tests/integration/recovery-fields-inventory.test.ts tests/integration/f3b-garde-inventaire.test.ts tests/integration/sync-historique-poste.test.ts`
+  (état fusionné) : « Test Files 6 passed (6) ; Tests 200 passed | 1 skipped (201) » — 0 échoué.
+- `npx vitest run` (suite complète, **avant** la fusion de `a73be19` ; 1 796 s) : « Test Files 6 failed | 1561 passed | 5
+  skipped (1572) ; Tests 19 failed | 17256 passed | 1 expected fail | 184 skipped (17460) ». Les 6 fichiers en échec :
+  `documents-one`, `formats-pieces` (unitaire et intégration), `formats-matrix`, `one-wasm-component`, `one-wasm-parity` —
+  lecteur OneNote (module wasm) et matrice des formats ; **cause non examinée ici**, aucun de ces fichiers ne touche ce
+  chantier (la session précédente les attribuait à des composants facultatifs absents du conteneur). **La suite complète n'a
+  pas été rejouée après la fusion** (deux lignes de `service.ts` et la fiche) : seuls les dix fichiers ci-dessus l'ont été.
+- Non exécutés : `node scripts/build.mjs`, e2e (`run-e2e.mjs`) — écrans non inscrits (M365-D2), aucun parcours à l'écran ;
+  `node docs/guide/verifier-guide.mjs` ; aucune exécution GitHub Actions ; `.github/` non touché.
+
+**Limites nouvelles** : écrans vérifiés par le contrôle de types seulement ; aucun compte réel (la présence de `sensitivity`
+et de `iCalUId` dans les réponses de Graph vient de la documentation, pas d'un échange observé) ; un événement sans
+`sensitivity` est tenu pour normal ; une invitation dont Graph ne rend pas l'identifiant n'est pas reconnue au relevé ; le
+rapprochement d'un événement et de sa ligne d'analyse se fait par position et titre (sans titre identique : pas de date
+montrée, jamais devinée) ; l'intégration sur le produit assemblé reste à faire par l'orchestrateur.
