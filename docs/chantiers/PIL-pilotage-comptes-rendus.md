@@ -25,8 +25,8 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
 - `tests/unit-web/pil-*`
 - `tests/integration/pil-*`
 - `tests/e2e/pil-*`
-- `src/renderer/components/PersonInput.tsx`
-- `src/renderer/components/people-context.tsx`
+- src/renderer/components/PersonInput.tsx — **transféré à RES-PERS le 2026-11-18 (D-253)**, PIL clos
+- src/renderer/components/people-context.tsx — **transféré à RES-PERS le 2026-11-18 (D-253)**, PIL clos
 - `src/renderer/components/pilot-rights.tsx` (tranche PIL-B7, réponse B7 de la coordination)
 - `src/renderer/components/FieldInput.tsx` (seulement le passage de PIL-P, zone U)
 - `src/renderer/shell/WorkspaceLayout.tsx` (seulement le passage de PIL-P, zone U)
@@ -39,6 +39,9 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
 - `src/backend/modules/access/service.ts` (seulement le passage de PIL-V, à son rang de file)
 
 ## État (journal)
+
+- **2026-11-18 (D-253, coordination)** : `UC16.personne-comptes` et les fichiers `PersonInput.tsx`, `people-context.tsx`
+  transférés à RES-PERS (personnes reconnues dans la charge) ; passage de MT-SEMAINE annoncé sur `src/renderer/features/my-work/**`.
 
 - 2026-10-23 : session lancée ; branche alignée sur `origin/claude/cool-curie-c6snmd` (`976bcdce`) ; `npm ci` fait.
 - 2026-10-23 : lectures obligatoires faites ; trois sondes en lecture seule sur le code (pilotage et droits, champ personne,
