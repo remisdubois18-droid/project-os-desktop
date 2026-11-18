@@ -255,6 +255,22 @@ export function buildExportAnonymizer(
     }
   }
 
+  // Liste des personnes (RES-PERS, D-255, relecture de suivi) : même règle de forme EXACTE. « sophie roy », écriture fusionnée
+  // sous le compte « Sophie Roy », n'est pas le nom de ce compte : elle reçoit son propre pseudonyme (sinon elle sortirait en clair,
+  // le remplacement ne visant que la forme exacte du compte).
+  if (tableExists(s, 'people')) {
+    for (const r of s.db.all<{ name: string }>('SELECT name FROM people')) {
+      if (typeof r.name === 'string' && r.name.trim() !== '' && norm(r.name) !== exporterName && !exactKnown.has(r.name)) orphans.add(r.name);
+    }
+  }
+  if (tableExists(s, 'people_aliases')) {
+    for (const r of s.db.all<{ alias: string; confirmed_by: string | null }>('SELECT alias, confirmed_by FROM people_aliases')) {
+      for (const v of [r.alias, r.confirmed_by]) {
+        if (typeof v === 'string' && v.trim() !== '' && norm(v) !== exporterName && !exactKnown.has(v)) orphans.add(v);
+      }
+    }
+  }
+
   // 4. Pseudonymes : comptes d'abord (identifiants triés — UUID v7 ≈ chronologique), puis orphelins (nom trié).
   const pseudoByIdentity = new Map<string, string>();
   let next = 1;
