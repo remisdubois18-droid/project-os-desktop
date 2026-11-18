@@ -368,6 +368,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.exportView': r('Exporter une vue en classeur ou en PDF', 'documents', project()),
   // T9c : PDF d'un tableau en colonnes, écrit hors de l'espace ; lecture du projet du tableau (aucune écriture dans une table).
   'documents.exportBoardPdf': r('Imprimer un tableau en colonnes', 'documents', project()),
+  // PLAN-PDF : PDF de la frise du projet, écrit hors de l'espace ; lecture du projet de la vue (aucune écriture dans une table).
+  'documents.exportTimelinePdf': r('Imprimer la frise du projet', 'documents', project()),
   'documents.library': r('Lire la bibliothèque de modèles', 'templates', WS, { anyScope: true }),
   'documents.reviewTemplate': r('Examiner un modèle', 'templates'),
   'documents.addFromLibrary': w('Ajouter un modèle depuis la bibliothèque', 'templates'),
