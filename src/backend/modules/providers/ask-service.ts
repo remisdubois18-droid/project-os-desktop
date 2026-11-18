@@ -39,6 +39,7 @@ import { MEETING_SUMMARY_SYSTEM } from './contexts/meeting';
 import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service';
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
+import { maskIfOutside, type MaskedForSend } from './anonymize';
 import { classNouns, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { DATA_CLASS_ASSISTANT, DataClassStore, SETTING_CHANGED_DURING_SEND, type AccordTarget } from './data-classes';
 
@@ -96,6 +97,8 @@ interface Prepared {
   conn: LedgerConnection;
   built: LedgerRequest;
   context: AskContext;
+  /** Masquage de cette demande (IA-ANON) : en mémoire le temps de l'appel, jamais gardé ; `null` sans masquage. */
+  masked: MaskedForSend | null;
   token: string;
 }
 
@@ -138,7 +141,11 @@ export class AskService {
     const classes = p.assistant === DATA_CLASS_ASSISTANT ? this.dataClasses.setting().classes : [];
     this.dataClasses.check(accordTarget(conn), classes);
     const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes });
-    const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: context.text }], maxTokens: conn.maxTokens });
+    // Masquage avant l'envoi (chantier IA-ANON, étape 1) : pour une connexion hors du poste, le texte entier (données et
+    // question) part sous étiquettes ; les références citées et les balises restent. La table n'est jamais gardée : elle
+    // est recalculée à l'envoi (étiquettes déterministes). L'Administration n'envoie que des clés de méthode : non masquée.
+    const masked = p.assistant === 'administration' ? null : await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: projectIdOf(p) }, context.text, context.entries.map((e) => `[${e.ref}]`));
+    const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: masked ? masked.text : context.text }], maxTokens: conn.maxTokens });
     const definition = ASK_ASSISTANTS.find((a) => a.kind === p.assistant)!;
     const taskKinds = askTask(p.task)!.kinds;
     const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, projectId: projectIdOf(p), task: p.task, ...(p.assistant === DATA_CLASS_ASSISTANT ? { classes } : {}) });
@@ -150,13 +157,13 @@ export class AskService {
       dataKinds: taskKinds.map((key) => ({ key, label: DATA_KIND_LABELS[key] })),
       sent: context.sent,
       notSent: context.notSent,
-      notices: context.notices,
+      notices: masked ? [...context.notices, ...masked.notices] : context.notices,
       request: built.shown,
       size: built.shown.body.length,
       costs: conn.costs,
       fingerprint,
     };
-    return { preview, conn, built, context, token: context.text.match(/<donnees-([0-9A-Za-z]+)>/)?.[1] ?? '' };
+    return { preview, conn, built, context, masked, token: context.text.match(/<donnees-([0-9A-Za-z]+)>/)?.[1] ?? '' };
   }
 
   askPreview(_p: AskInput): Promise<AskPreview> {
@@ -188,7 +195,7 @@ export class AskService {
     // Les refus d'accord et de droits passent avant le constat d'un aperçu inconnu : leur message dit quoi faire.
     const prepared = await this.#prepare(p, 'run', token ?? undefined);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
-    const { preview, conn, built, context } = prepared;
+    const { preview, conn, built, context, masked } = prepared;
     // Garde d'envoi propre à l'assistant (accord d'enregistrement), avant tout réseau.
     const stopBefore = context.sendGuard ? await context.sendGuard(this.call as unknown as ContextCall) : null;
     if (stopBefore) throw new PosError('CONFLICT', `${stopBefore} Rien n’a été envoyé.`);
@@ -278,7 +285,8 @@ export class AskService {
     }
 
     const summary = p.assistant === 'meeting-summary';
-    const read = readAnswer(reply.text, { entries: context.entries, partialNotice: context.partialNotice, ...(summary ? { plain: true } : {}) });
+    // Réponse retraduite sur le poste avant toute lecture (IA-ANON) : la réponse rendue et la réponse gardée portent les vraies valeurs.
+    const read = readAnswer(masked ? masked.restore(reply.text) : reply.text, { entries: context.entries, partialNotice: context.partialNotice, ...(summary ? { plain: true } : {}) });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
     // Réponse gardée pour son seul auteur, après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec

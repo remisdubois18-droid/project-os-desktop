@@ -290,3 +290,4 @@ fichier commun attendu.
 ## Journal
 
 - 2026-11-18 — fiche écrite au moment A (D-256).
+- 2026-11-18 — session IA-ANON lancée ; `check-overlaps --statique --chantier IA-ANON` avant le premier changement : « aucun chevauchement trouvé » (0 bloquant, 13 informations d'attribution double AP / IA-ANON). **Étape 1 livrée** (étiquettes et aperçu exact, assistant « Projet ») : détail au compte rendu de fin de session ci-dessous.
