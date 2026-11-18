@@ -16,6 +16,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { callIfAllowed } from '../../components/permissions';
 import type { ProjectContext } from '../types';
+import { AnonymizedPreview } from './AnonymizedPreview';
 import { AnswerView } from './AnswerView';
 import { plural } from '../../components/text';
 import { dataClassesSummary } from './DataSettingsPanel';
@@ -97,6 +98,7 @@ export function PreviewView({ preview }: { preview: AskPreview }) {
           <li key={n}>{n}</li>
         ))}
       </ul>
+      <AnonymizedPreview preview={preview} />
       <p className="small muted">
         {preview.request.method} {preview.request.url} · {preview.size} caractères · coûts et limites : {preview.costs || 'inconnu'}
       </p>
