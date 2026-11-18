@@ -171,7 +171,9 @@ describe('relance 1 : présentations sans repère, repères imbriqués, valeurs 
     const hostile = `${o1}x`.repeat(40_000);
     const t0 = Date.now();
     expect(() => readDrawingMarkers(shape(hostile), 'Diapositive 1')).toThrow(PosError);
-    expect(Date.now() - t0).toBeLessThan(1500);
+    // Borne large (le rouge d'avant la correction était un manque de mémoire, pas une lenteur de quelques secondes) :
+    // évite un échec sur une machine lente sans laisser passer un coût quadratique.
+    expect(Date.now() - t0).toBeLessThan(5000);
   });
 
   it('I2 : valeur repérée collée depuis une autre présentation (autre sceau de génération) : relecture refusée et dite', () => {

@@ -50,8 +50,9 @@ test('audit formats : export Office depuis la version et avertissement MPP visib
     await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
     const cell = page.locator('.documents-formats-table tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]');
     await expect(cell).toContainText('partiellement pris en charge');
-    await expect(cell).toContainText('MPP binaire non pris en charge');
-    await expect(cell.getByText('MPX et XML de projet seulement ; MPP binaire non pris en charge')).toBeVisible();
+    // IMP-MPP (D-253) : l'avertissement dit que le MPP binaire demande le lecteur facultatif préparé sur le poste.
+    await expect(cell).toContainText('MPP binaire seulement avec le lecteur facultatif');
+    await expect(cell.getByText('MPX et XML de projet ; MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21)')).toBeVisible();
   } finally {
     await app.close();
     if (oldConverter === undefined) delete process.env['PROJECT_OS_CONVERTER']; else process.env['PROJECT_OS_CONVERTER'] = oldConverter;
