@@ -373,6 +373,12 @@ export const connectorsParams = {
    * personne (hors de l'espace), puis proposé par **l'agenda entrant existant** : la connexion d'agenda entrant de ce
    * fichier est créée si elle n'existe pas, et son analyse est rendue. Rien n'entre dans le projet avant
    * `connectors.apply` (accord).
+   *
+   * Relance 1 (I1, I2) : la confidentialité de chaque événement est lue ; les événements privés, personnels ou
+   * confidentiels sont **écartés par défaut** (ni écrits, ni rendus ; leur nombre seul est dit), sauf `includeSensitive`.
+   * Un événement créé par une invitation envoyée depuis une réunion du projet n'est pas reproposé. L'analyse rendue
+   * porte des choix où **aucune** ligne nouvelle n'est retenue (`choices`) : la personne retient ligne à ligne, refait
+   * l'analyse (`connectors.analyse`) et confirme avec ses choix.
    */
   'connectors.m365Agenda': z.strictObject({
     id: idSchema,
@@ -382,6 +388,8 @@ export const connectorsParams = {
     filePath: pathParam,
     /** Type d'objet des réunions proposées ; par défaut le premier type « réunion » de la méthode du projet. */
     typeKey: z.string().min(1).max(80).optional(),
+    /** Lire aussi les événements privés, personnels ou confidentiels (écartés par défaut) ; jamais retenus d'office. */
+    includeSensitive: z.boolean().optional(),
   }),
   /** Aperçu exact de l'invitation (rien n'est envoyé) ; l'empreinte est à rendre à `connectors.m365InviteSend`. */
   'connectors.m365InvitePreview': z.strictObject(m365InviteInput),
@@ -828,11 +836,39 @@ export interface M365AgendaReading {
   /** Événements lus et écrits dans le relevé ; `skipped` : événements illisibles, ignorés (causes dans `problems`). */
   events: number;
   skipped: number;
+  /**
+   * Événements privés, personnels ou confidentiels écartés (confidentialité autre que « normale » dans Outlook) : ni
+   * écrits dans le relevé ni rendus ici ; `0` si `includeSensitive` a été demandé.
+   */
+  withheld: number;
+  /** Événements déjà créés par une invitation envoyée depuis une réunion de ce projet : non reproposés (pas de doublon). */
+  alreadyInProject: number;
   problems: string[];
+  /** Événements du relevé, dans l'ordre du fichier, avec leur date et leur heure (fuseau `timeZone`). */
+  entries: M365AgendaEntry[];
   /** Connexion d'agenda entrant du fichier (créée au premier relevé), et son analyse — à confirmer par `connectors.apply`. */
   connectionId: string;
   created: boolean;
+  /**
+   * Choix de l'analyse rendue : chaque événement nouveau y est « ne pas ajouter » (`skip`). Pour en retenir un, passer
+   * sa ligne (`M365AgendaEntry.rowId`) à `create`, refaire `connectors.analyse` avec ces choix, puis `connectors.apply`
+   * avec les mêmes choix et l'empreinte de cette analyse.
+   */
+  choices: SyncChoices;
   analysis: ConnectorAnalysis;
+}
+
+export interface M365AgendaEntry {
+  /** Ligne de l'analyse (`ConnectorSyncRow.id`) de cet événement ; `null` si elle n'a pas pu être rapprochée. */
+  rowId: string | null;
+  subject: string;
+  /** Heure civile `AAAA-MM-JJTHH:MM:SS` dans le fuseau du relevé. */
+  start: string;
+  end: string;
+  allDay: boolean;
+  cancelled: boolean;
+  /** Confidentialité dans Outlook ; autre que `normal` seulement si `includeSensitive` a été demandé. */
+  sensitivity: 'normal' | 'personal' | 'private' | 'confidential';
 }
 
 export interface M365InvitePreview {
@@ -854,6 +890,12 @@ export interface M365SendTrace extends MailSendTrace {
   kind: 'mail' | 'invitation';
   projectId: string;
   meetingId: string | null;
+  /**
+   * Invitation aboutie : identifiants de l'événement créé dans Outlook (`id` et `iCalUId` rendus par Graph), pour ne
+   * pas reproposer cet événement au relevé d'agenda ; `null` pour un courriel, un échec, ou une réponse sans identifiant.
+   */
+  eventId: string | null;
+  eventICalUId: string | null;
 }
 
 export type ConnectorsApi = ModuleApi<typeof connectorsParams, ConnectorsResults>;

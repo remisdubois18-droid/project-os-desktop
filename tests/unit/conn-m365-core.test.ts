@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { parseIcs } from '../../src/core/connectors/ics';
 import { CONNECTOR_CATALOG, connectorStatusLabel } from '../../src/core/connectors/catalog';
 import { M365_REDIRECT_URI, m365ConfigProblems, m365Endpoints, m365Requirements, m365Scopes } from '../../src/core/connectors/microsoft/config';
-import { M365_ICS_PRODID, graphEventsToIcs, readGraphEvent } from '../../src/core/connectors/microsoft/events';
-import { invitationProblems, invitationRequest, invitationTransactionId } from '../../src/core/connectors/microsoft/invitation';
+import { M365_ICS_PRODID, agendaWhen, graphEventsToIcs, readGraphEvent, selectAgendaEvents } from '../../src/core/connectors/microsoft/events';
+import { invitationDefaults, invitationProblems, invitationRequest, invitationTransactionId } from '../../src/core/connectors/microsoft/invitation';
 
 const OK = { clientId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', tenant: 'exemple.onmicrosoft.com', authority: 'https://login.microsoftonline.com', graph: 'https://graph.microsoft.com' };
 
@@ -151,5 +151,53 @@ describe('Microsoft 365 : invitation', () => {
     expect(invitationProblems({ ...input, attendees: ['Alice@exemple.test', 'alice@exemple.test'] })).toEqual(['Un invité figure deux fois.']);
     expect(invitationProblems({ ...input, attendees: [] })).toEqual(['Aucun invité.']);
     expect(invitationProblems({ ...input, timeZone: 'Europe/Paris"' })).toEqual(['Fuseau horaire invalide.']);
+  });
+});
+
+describe('Microsoft 365, relance 1 : confidentialité, doublons, date et heure', () => {
+  const ev = (id: string, over: Record<string, unknown> = {}) =>
+    readGraphEvent({ id: `g-${id}`, iCalUId: `uid-${id}`, subject: `Sujet ${id}`, start: { dateTime: '2026-11-20T09:30:00.0000000', timeZone: 'Europe/Paris' }, end: { dateTime: '2026-11-20T10:30:00.0000000', timeZone: 'Europe/Paris' }, ...over }).event!;
+
+  it('confidentialité lue : absente = normale ; valeur inconnue tenue pour privée ; casse indifférente', () => {
+    expect(ev('a').sensitivity).toBe('normal');
+    expect(ev('a', { sensitivity: 'Private' }).sensitivity).toBe('private');
+    expect(ev('a', { sensitivity: 'personal' }).sensitivity).toBe('personal');
+    expect(ev('a', { sensitivity: 'confidential' }).sensitivity).toBe('confidential');
+    expect(ev('a', { sensitivity: 'secretDefense' }).sensitivity).toBe('private');
+    expect(ev('a', { sensitivity: 42 }).sensitivity).toBe('normal');
+    expect(ev('a').graphId).toBe('g-a');
+  });
+
+  it('tri du relevé : non « normal » écarté par défaut, gardé sur demande ; événement déjà lié jamais gardé (par iCalUId ou par identifiant)', () => {
+    const events = [ev('1'), ev('2', { sensitivity: 'private' }), ev('3', { sensitivity: 'personal' }), ev('4', { sensitivity: 'confidential' }), ev('5'), ev('6'), ev('7', { sensitivity: 'private' })];
+    const none = { linkedUids: new Set<string>(), linkedIds: new Set<string>() };
+    const byDefault = selectAgendaEvents(events, { includeSensitive: false, ...none });
+    expect(byDefault.kept.map((e) => e.uid)).toEqual(['uid-1', 'uid-5', 'uid-6']);
+    expect([byDefault.withheld, byDefault.linked]).toEqual([4, 0]);
+    const asked = selectAgendaEvents(events, { includeSensitive: true, ...none });
+    expect([asked.kept.length, asked.withheld]).toEqual([7, 0]);
+    const linked = selectAgendaEvents(events, { includeSensitive: true, linkedUids: new Set(['uid-5']), linkedIds: new Set(['g-6', 'g-7', '']) });
+    expect(linked.kept.map((e) => e.uid)).toEqual(['uid-1', 'uid-2', 'uid-3', 'uid-4']);
+    expect([linked.withheld, linked.linked]).toEqual([0, 3]);
+    // Un événement sans identifiant Graph n'est jamais « lié » par une chaîne vide.
+    const noId = readGraphEvent({ iCalUId: 'uid-x', subject: 'x', start: { dateTime: '2026-11-20T09:30:00' }, end: { dateTime: '2026-11-20T10:30:00' } }).event!;
+    expect(selectAgendaEvents([noId], { includeSensitive: false, linkedUids: new Set(), linkedIds: new Set(['']) }).kept).toHaveLength(1);
+  });
+
+  it('date et heure montrées : même jour, plusieurs jours, journée entière (fin exclusive ramenée au dernier jour)', () => {
+    expect(agendaWhen({ start: '2026-11-20T09:30:00', end: '2026-11-20T10:30:00', allDay: false })).toBe('20/11/2026, 09:30 – 10:30');
+    expect(agendaWhen({ start: '2026-11-20T22:00:00', end: '2026-11-21T01:00:00', allDay: false })).toBe('du 20/11/2026 22:00 au 21/11/2026 01:00');
+    expect(agendaWhen({ start: '2026-11-23T00:00:00', end: '2026-11-24T00:00:00', allDay: true })).toBe('23/11/2026, journée entière');
+    expect(agendaWhen({ start: '2026-11-23T00:00:00', end: '2026-11-26T00:00:00', allDay: true })).toBe('du 23/11/2026 au 25/11/2026, journées entières');
+  });
+
+  it('heures proposées pour l’invitation : celles de la réunion si elle en porte ; sinon vides, jamais inventées', () => {
+    expect(invitationDefaults('2026-11-20')).toEqual({ date: '2026-11-20', start: '', end: '' });
+    expect(invitationDefaults('2026-11-20T14:15')).toEqual({ date: '2026-11-20', start: '14:15', end: '15:15' });
+    expect(invitationDefaults('2026-11-20T14:15:00.000Z')).toEqual({ date: '2026-11-20', start: '14:15', end: '15:15' });
+    expect(invitationDefaults('2026-11-20T23:30')).toEqual({ date: '2026-11-20', start: '23:30', end: '23:59' });
+    expect(invitationDefaults('2026-11-20T29:99')).toEqual({ date: '2026-11-20', start: '', end: '' });
+    expect(invitationDefaults(undefined)).toEqual({ date: '', start: '', end: '' });
+    expect(invitationDefaults('demain')).toEqual({ date: '', start: '', end: '' });
   });
 });
