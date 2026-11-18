@@ -64,19 +64,21 @@
 ## Demandes au coordinateur
 
 1. Aucune demande de fichier : aucun fichier du produit n'a été modifié.
-2. À l'adoption éventuelle d'Excalidraw (hors de ce chantier) : ajouter `Zlib` à `PERMISSIVE` de
-   `scripts/licences-lib.mjs` et décider du cas `khroma` (aucun champ de licence, fichier MIT) ; forcer `nanoid` et
-   `sass` par `overrides` avant tout `npm audit` (détail : § 6 du document de résultats).
+2. À l'adoption éventuelle d'Excalidraw (hors de ce chantier) : une **exception locale bornée** pour `pako`
+   (« MIT AND Zlib ») et `khroma` (aucun champ de licence, fichier MIT), sur le modèle de la reconnaissance de Zlib
+   limitée à ONE (`scripts/licences-lib.mjs:36-38`), plutôt qu'un ajout de `Zlib` à `PERMISSIVE` (relance 1, m7) ;
+   forcer `nanoid` et `sass` par `overrides` avant tout `npm audit` (détail : § 6 du document de résultats).
 
 ## Questions au propriétaire
 
 Détail et raisons : `docs/conception/BRIQUES_LIBRES_2026-11-18.md`, § 5. Rien n'est décidé par ce chantier.
 
-1. Graphiques (BAO-6) : ECharts (proposé) ou Recharts ?
+1. Graphiques (BAO-6) : ECharts (proposé, +172 Kio), Recharts (+118 Kio) ou Chart.js (+52 Kio) ? Compromis poids
+   contre travail ; la description accessible d'ECharts reste à réécrire.
 2. Gantt (BAO-3) : affichage par SVAR React Gantt (gratuit ; recalcul, chemin critique et marge restent à écrire dans
    le noyau) ou prolongement de la frise maison ?
-3. Éditeur riche (BAO-20) : en veut-on un, sachant que le format des sections publiées change ? Si oui, TipTap
-   (proposé) ou Lexical ?
+3. Éditeur riche (BAO-20) : en veut-on un, sachant que le format des sections publiées change ? Si oui, Lexical ou
+   TipTap, présentés **à égalité** (aucune proposition ; faits comparés au § 5 du document).
 4. Schémas (BAO-23) : par quoi commencer (carte mentale, organigramme des tâches, tableau blanc, BPMN) ? Tableau blanc
    (Excalidraw) et BPMN (bpmn-js) attendent une relecture juridique et de sécurité (§ 4 du document).
 5. Sondages (BAO-25) : accord pour du code maison sur les formulaires existants plutôt que SurveyJS ?
@@ -108,3 +110,41 @@ Détail et raisons : `docs/conception/BRIQUES_LIBRES_2026-11-18.md`, § 5. Rien 
   - **Décisions ouvertes** : cinq questions au propriétaire ci-dessus ; huit points juridiques (§ 4 du document) ;
     format des sections publiées si un éditeur riche est retenu (ouvert depuis le 2026-10-05).
   - **Contrôle de fin** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-0` après les changements → « aucun chevauchement trouvé », code 0 (mêmes deux remarques UC_PARTAGE).
+- 2026-11-18 : **Relance 1** (corrections de la relecture adverse indépendante : « conforme sur le périmètre, à corriger
+  sur la rigueur juridique »). Partie de `claude/bao-0-briques`. Seuls les deux fichiers attribués sont modifiés.
+  - **I1 (MPL-2.0) — fait.** BlockNote (§ 2.4 et point juridique 4) : conditions citées depuis
+    `docs/DEPENDENCIES.md:42-53` (§ 3.1-3.2 source des fichiers couverts, § 3.3 intégration dans un logiciel
+    propriétaire plus large, § 3.4 notices) ; adoption = décision explicite du propriétaire + exception bornée sur le
+    modèle `ONE_MPL_EXCEPTION` (`scripts/licences-lib.mjs:21-27`) ; règles rappelées en tête du document.
+    `dompurify` : paquet 3.4.18 lu (LICENSE Apache-2.0, LICENSE-MPL, en-tête double, aucun NOTICE) [V] ; utilisation
+    proposée **sous Apache-2.0** [P], branche que `isPermissive` accepte déjà [V] ; choix à écrire dans l'avis livré.
+  - **I2 (elkjs) — fait.** Identifiant « EPL-2.0 OR GPL-3.0-or-later » repris (inventaire du 2026-10-05, confirmé par
+    le paquet 0.12.1 [V]) ; conditions EPL-2.0 lues dans le `LICENSE.md` du paquet : copyleft par module, source à
+    rendre disponible (§ 3.1 a), clause « Secondary License » (§ 3.2 a, annexe A).
+  - **I3 (éditeur) — fait.** Plus aucune proposition : Lexical et TipTap à égalité dans le § 2.4 et la question 3, avec
+    les mêmes faits (poids, axe, offre payante, numérotation) et la même mesure de cadence (15 contre 69 versions
+    stables en 12 mois). Le « Changé » du § 1 est retiré.
+  - **I4 (ECharts) — fait.** Argument « rendu SVG, donc imprimable par `printToPDF` » retiré (aucun essai d'impression
+    fait ; ajouté aux limites) ; ECharts reste une proposition [P] avec le compromis +120 Kio contre Chart.js et la
+    description générée à réécrire. Cadence : nouveau § 2.0, même mesure pour 29 paquets, sans appréciation ; les
+    remarques d'activité propres à une ligne (« mûr », « très actif ») sont retirées.
+  - **m5 (Apache-2.0) — fait.** Point juridique 6 : § 4 (a) copie de la licence, (b) mention des modifications, (c)
+    avis, (d) `NOTICE` ; `NOTICE` d'`echarts` 6.1.0 **présent [V]** (et `licenses/LICENSE-d3`) ; transitives Apache-2.0
+    d'Excalidraw, bpmn-js et `@rjsf/core` : [H] non vérifié.
+  - **m6 — fait.** React Flow : source citée (`dist/index.d.ts:181-187` et `README.md:34` du paquet 13.0.2 ; la MIT
+    n'impose aucune mention) [V]. tldraw : « licence non lue » (le paquet ne contient qu'un lien), conditions de
+    production marquées inconnues [H].
+  - **m7 — fait.** Demande au coordinateur 2 et § 6 : exception locale bornée (`pako`, `khroma`) sur le modèle de
+    `scripts/licences-lib.mjs:36-38`, au lieu de `Zlib` dans `PERMISSIVE`.
+  - **m8 — corrigé, pas complété.** Les deux pages manquantes ne peuvent pas être nommées : le dossier jetable du
+    premier passage n'existe plus (recherche `find / -name bao0` vide) et aucune trace n'a été gardée. Le nombre est
+    corrigé à **19 pages nommées** (+ 2 variantes Excalidraw) au § 3, en annexe 6 et aux limites ; résultat axe de
+    gantt-task-react signalé non consigné. L'essai n'a pas été refait (coût d'une réinstallation de 581 Mio jugé sans
+    rapport avec la correction).
+  - **m9 — fait.** Annexe 5 complétée : extraits et empreintes SHA-256 des LICENSE de bpmn-js, khroma, SVAR, relus à
+    la relance 1 (ainsi que dompurify, echarts, elkjs, React Flow, tldraw).
+  - **Vérifications exécutées** : `npm pack` de 8 paquets dans un dossier jetable hors dépôt (`$SP/r1/pk`), lecture des
+    fichiers de licence ; `cadence.mjs` (npm view time, 29 paquets) ; `isPermissive` sur 4 expressions ; aucun paquet
+    ajouté au projet, aucune dépendance adoptée.
+  - **Contrôle de fin** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-0` → « aucun
+    chevauchement trouvé », code 0 (mêmes deux remarques UC_PARTAGE : UC-21, UC-16).
