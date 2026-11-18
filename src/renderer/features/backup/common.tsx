@@ -1,5 +1,5 @@
 /** Éléments partagés des écrans de sauvegarde. */
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { BackupInspection, BackupProgress } from '../../../core/contracts/api/backup';
 import type { BackupSummary } from '../../../core/backup/format';
 import { formatBytesFr } from '../../../core/backup/errors';
@@ -82,6 +82,13 @@ export function InspectionSummary({ info }: { info: BackupInspection }) {
   );
 }
 
+/** Délai de la première lecture de `backup.progress` après le montage (ms). */
+const PROGRESS_FIRST_MS = 150;
+/** Rythme rapide : une lecture de `backup.progress` toutes les 250 ms pendant une opération suivie (ms). */
+export const PROGRESS_FAST_MS = 250;
+/** Rythme lent de la détection d'un passage de la sauvegarde programmée quand rien ne tourne (ms). */
+export const PROGRESS_IDLE_MS = 5000;
+
 /** Suit l'opération longue en cours (sauvegarde, vérification, restauration, export) tant que `active`. */
 export function useBackupProgress(active: boolean): BackupProgress | null {
   const [progress, setProgress] = useState<BackupProgress | null>(null);
@@ -96,17 +103,98 @@ export function useBackupProgress(active: boolean): BackupProgress | null {
         (p) => {
           if (stop) return;
           setProgress(p);
-          timer = setTimeout(tick, 250);
+          timer = setTimeout(tick, PROGRESS_FAST_MS);
         },
         () => undefined,
       );
-    let timer = setTimeout(tick, 150);
+    let timer = setTimeout(tick, PROGRESS_FIRST_MS);
     return () => {
       stop = true;
       clearTimeout(timer);
     };
   }, [active]);
   return progress;
+}
+
+/**
+ * Détection économe d'un passage de la sauvegarde programmée (barre de tête, fiche SAV § 4.A 6) : lit `backup.progress`
+ * (toujours permise, sans trace au Journal) peu après le départ, puis toutes les 5 s tant que rien ne tourne ; dès qu'un
+ * passage programmé est vu, au rythme rapide jusqu'à sa fin, puis de nouveau toutes les 5 s. `onChange` reçoit le passage
+ * programmé en cours, sinon `null` : une opération lancée à la main n'est jamais rendue ; une lecture en échec rend `null`
+ * et la suivante part au rythme lent. Rend l'arrêt : plus aucune lecture ni réponse rendue ensuite.
+ */
+export function watchScheduledProgress(onChange: (progress: BackupProgress | null) => void): () => void {
+  let stop = false;
+  const next = (p: BackupProgress | null) => {
+    if (stop) return;
+    onChange(p);
+    timer = setTimeout(tick, p ? PROGRESS_FAST_MS : PROGRESS_IDLE_MS);
+  };
+  const tick = () =>
+    void call('backup.progress').then(
+      (p) => next(p?.scheduled ? p : null),
+      () => next(null),
+    );
+  let timer = setTimeout(tick, PROGRESS_FIRST_MS);
+  return () => {
+    stop = true;
+    clearTimeout(timer);
+  };
+}
+
+/** Passage de la sauvegarde programmée en cours, suivi par `watchScheduledProgress` tant que `active` ; `null` sinon. */
+export function useScheduledProgress(active: boolean): BackupProgress | null {
+  const [progress, setProgress] = useState<BackupProgress | null>(null);
+  useEffect(() => {
+    if (!active) {
+      setProgress(null);
+      return;
+    }
+    return watchScheduledProgress(setProgress);
+  }, [active]);
+  return progress;
+}
+
+/*
+ * Écran « Sauvegarde et restauration » affiché : un compteur (montages superposés, double montage du mode strict), sans
+ * toucher au contrat des modules. Posé par `BackupPage` à son montage, retiré à son démontage ; lu par la barre de tête, qui
+ * se tait pendant ce temps (l'écran a sa propre barre : jamais deux barres ni deux « Annuler » sur un même écran).
+ */
+let backupPageMounts = 0;
+const backupPageListeners = new Set<() => void>();
+const backupPageShown = () => backupPageMounts > 0;
+const notifyBackupPage = () => {
+  for (const l of backupPageListeners) l();
+};
+const subscribeBackupPage = (l: () => void) => {
+  backupPageListeners.add(l);
+  return () => void backupPageListeners.delete(l);
+};
+
+/** Signale l'écran de sauvegarde affiché ; rend le retrait (à appeler une fois, au démontage). */
+export function markBackupPageShown(): () => void {
+  backupPageMounts++;
+  notifyBackupPage();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    backupPageMounts--;
+    notifyBackupPage();
+  };
+}
+
+/**
+ * Appelée par `BackupPage` : signale l'écran pendant qu'il est monté. Effet de mise en page : la barre de tête se tait dans
+ * le même passage de rendu que l'arrivée de l'écran, avant l'affichage (jamais deux barres, même un instant).
+ */
+export function useMarkBackupPageShown(): void {
+  useLayoutEffect(markBackupPageShown, []);
+}
+
+/** Vrai tant que l'écran « Sauvegarde et restauration » est affiché. */
+export function useBackupPageShown(): boolean {
+  return useSyncExternalStore(subscribeBackupPage, backupPageShown, backupPageShown);
 }
 
 /** Vrai si l'erreur correspond à une annulation demandée par la personne (code `CANCELLED`, réponse A-8). */
@@ -140,14 +228,18 @@ export async function askCancel(): Promise<string | null> {
   }
 }
 
-/** Barre de progression accessible et bouton d'annulation ; un refus d'annuler est affiché et le bouton redevient actif. */
-export function OperationProgress({ label, progress }: { label: string; progress: BackupProgress | null }) {
+/**
+ * Barre de progression accessible et bouton d'annulation ; un refus d'annuler est affiché et le bouton redevient actif.
+ * `groupLabel` : nom du groupe pour les lecteurs d'écran (« Opération en cours » par défaut ; la barre de tête des autres
+ * écrans dit « Sauvegarde programmée en cours »).
+ */
+export function OperationProgress({ label, progress, groupLabel = 'Opération en cours' }: { label: string; progress: BackupProgress | null; groupLabel?: string }) {
   const [asked, setAsked] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const pct = progress && progress.totalBytes > 0 ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100)) : null;
   const phase = progress?.phase ?? label;
   return (
-    <div className="backup-progress" role="group" aria-label="Opération en cours">
+    <div className="backup-progress" role="group" aria-label={groupLabel}>
       <div className="backup-progress-head">
         {/* Étape et mention groupées : la mention ne change pas de place quand le pourcentage paraît (D-252). */}
         <span className="backup-progress-title">

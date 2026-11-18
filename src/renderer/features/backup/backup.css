@@ -157,3 +157,7 @@
 .backup-fresh-banner {
   margin: 0 0 12px;
 }
+/* Barre d'un passage programmé en tête des autres écrans (§ 4.A 6) : même espacement que le rappel de fraîcheur. */
+.backup-scheduled-banner .backup-progress {
+  margin: 0 0 12px;
+}
