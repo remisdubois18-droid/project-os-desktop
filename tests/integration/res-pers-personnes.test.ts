@@ -200,6 +200,14 @@ describe('RES-PERS : en équipe', () => {
     });
     await expect(a.call('people.merge', { keep: 'Sophie Roy', absorb: 'Marc Petit', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION', message: '« Sophie Roy » et « Marc Petit » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.' });
     expect(counts(a)).toMatchObject({ people: 1, aliases: 1 });
+    // Une personne déjà liée à un compte ne devient pas l'alias d'un nom sans compte, ni du nom d'un autre compte : rien n'est écrit.
+    await expect(a.call('people.merge', { keep: 'Sophie R.', absorb: 'Sophie Roy', confirmed: true })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: '« Sophie Roy » est le nom d’un compte de l’équipe : gardez ce nom (le nom du compte fait foi), et fusionnez l’autre écriture avec lui.',
+    });
+    await expect(a.call('people.merge', { keep: 'Marc Petit', absorb: 'S. Roy', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION', message: '« Marc Petit » et « Sophie Roy » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.' });
+    expect(names(await a.call('people.list'))).toEqual([['Sophie Roy', ['S. Roy']]]);
+    expect((await a.call('people.list')).people[0]!.accountId).toBe(other.id);
     // Lier une personne sans compte à un compte : elle prend le nom du compte, son ancien nom devient un alias.
     const [mp] = (await a.call('people.add', { name: 'M. Petit' })).people.filter((p) => p.name === 'M. Petit');
     const set = await a.call('people.setAccount', { id: mp!.id, accountId: admin.id });
