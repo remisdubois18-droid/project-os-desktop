@@ -84,6 +84,10 @@ const BY_SERVICE: Record<string, string[]> = {
   automation: ['automation.archiveButton', 'automation.restoreButton', 'automation.setPaused', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'automation.setDueRepeat', 'automation.saveRepeat', 'automation.archiveRepeat', 'automation.restoreRepeat'],
 };
 
+// CONN-M365 (2026-11-18, ajout seul) : envois par Microsoft 365 — la trace d'envoi entre dans l'historique du projet ; le service
+// (`connectors/microsoft/service.ts`, `deliver`) passe par `assertWritable` avant tout envoi (balayage statique, comme `connectors.mailSend`).
+BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSend');
+
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.archiveDraft', 'methods.restoreDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),

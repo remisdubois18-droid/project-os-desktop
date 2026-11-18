@@ -556,6 +556,23 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'connectors.mailPropose': a('Proposer un objet depuis un message', 'connectors', entity()),
   'connectors.mailPreviewSend': a('Préparer un envoi de message (aperçu)', 'connectors', entity()),
   'connectors.mailSend': a('Envoyer un message (confirmé)', 'connectors', entity()),
+  // --- CONN-M365 (chantier Outlook et Microsoft 365, 2026-11-18) : entrées nouvelles seulement, groupe existant. Même
+  // choix prudent que la messagerie (M-10, réversible) : lister les comptes et lire les traces = lecture ; régler un compte,
+  // le connecter, lire l'agenda et envoyer au nom du compte = administration. Compte du poste : portée de l'espace ;
+  // agenda, invitation, courriel et traces : portée du projet concerné.
+  'connectors.m365Accounts': r('Lister les comptes Microsoft 365 de ce poste', 'connectors', WS),
+  'connectors.m365Sends': r('Lire les traces d’envoi par Microsoft 365 d’un projet', 'connectors', project()),
+  'connectors.m365Create': a('Créer un compte Microsoft 365', 'connectors', WS),
+  'connectors.m365Archive': a('Retirer un compte Microsoft 365', 'connectors', WS),
+  'connectors.m365Connect': a('Connecter un compte Microsoft 365 (jetons au coffre du poste)', 'connectors', WS),
+  'connectors.m365Disconnect': a('Déconnecter un compte Microsoft 365', 'connectors', WS),
+  'connectors.m365Test': a('Tester un compte Microsoft 365', 'connectors', WS),
+  'connectors.m365Agenda': a('Relever l’agenda Outlook d’une période (à confirmer)', 'connectors', project()),
+  'connectors.m365InvitePreview': a('Préparer une invitation Outlook (aperçu)', 'connectors', project()),
+  'connectors.m365InviteSend': a('Envoyer une invitation Outlook (confirmée)', 'connectors', project()),
+  'connectors.m365MailPreview': a('Préparer un courriel Microsoft 365 (aperçu)', 'connectors', project()),
+  'connectors.m365MailSend': a('Envoyer un courriel par Microsoft 365 (confirmé)', 'connectors', project()),
+  // --- fin CONN-M365
 
   /* ---------------------------------------------------------------- Fournisseurs et assistants (M, mission 2) */
   'providers.catalog': r('Lire le catalogue des fournisseurs', 'providers', WS, { anyScope: true }),

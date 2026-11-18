@@ -13,6 +13,7 @@ import type { BackendModule, Handlers } from '../types';
 import { resolveConnectorsAccessTarget } from './access';
 import { connectorsMigrations } from './migrations';
 import { MailService } from './mail-service';
+import { microsoftHandlers } from './microsoft/handlers';
 import { connectorCatalog, ConnectorService } from './service';
 
 const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('connectors', (x) => new ConnectorService(x, secrets));
@@ -33,7 +34,8 @@ export const connectorsModule: BackendModule = {
   // comme les connexions qui les désignent — jamais dans l'état initial ni dans un état servi (constat voisin du
   // chantier `sync-fichiers-hors-portee`, fiche `sync-documents` §2.15).
   replication: {
-    stationTables: ['connector_connections', 'connector_links', 'connector_syncs'],
+    // CONN-M365 (passage borné, 2026-11-18) : comptes Microsoft 365 et traces de leurs envois, propres au poste (jetons au coffre du poste).
+    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends'],
     stationFileDirs: ['connectors'],
     uncapturedMethods: ['connectors.*'],
   },
@@ -73,6 +75,8 @@ export const connectorsModule: BackendModule = {
       'connectors.mailPreviewSend': (p) => mail(ctx.requireSession(), ctx.secrets).previewSend(p),
       'connectors.mailSend': (p) => mail(ctx.requireSession(), ctx.secrets).send(p),
       'connectors.mailSends': (p) => mail(ctx.requireSession(), ctx.secrets).sends(p.id),
+      // Microsoft 365 par Graph (chantier CONN-M365 ; passage borné du moment A du 2026-11-18).
+      ...microsoftHandlers(ctx),
     };
   },
 };
