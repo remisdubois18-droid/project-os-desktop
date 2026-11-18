@@ -485,6 +485,19 @@ la liste des personnes, n’est pas reconnue ; relisez l’aperçu. Vers une con
 prononcés, et rien ne peut y être masqué ; préférez le moteur de transcription de ce poste quand la réunion nomme des
 personnes.
 
+**Remplir un champ avec l’assistant.** Dans la fiche d’un élément, sous « Champs remplis par l’assistant », ouvrez
+**Remplir un champ avec l’assistant** : choisissez le champ (un **texte court ou long** seulement — jamais une
+personne, une date, un nombre ni un champ calculé), la connexion (une connexion de ce poste est proposée d’abord) et,
+si vous le voulez, une consigne. **Voir ce qui serait envoyé** montre le texte exact : la référence, le type, le titre
+et l’état de l’élément, la valeur actuelle du champ et votre consigne — sous étiquettes pour une connexion hors du
+poste. Après **Remplir « … »**, le champ est écrit **tout de suite**, comme si vous l’aviez saisi (la modification
+figure à l’historique de l’élément), et la fiche l’indique : « rempli par l’assistant », avec la connexion et la date.
+**Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi visible à l’historique. Si le champ a été
+modifié depuis, « Annuler » n’est plus proposé et rien n’est écrasé. La liste des champs remplis se retrouve aussi dans
+l’onglet **Assistants** du projet. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ ; la
+marque ne contient aucune valeur. Limites : enregistrez vos modifications en cours avant de remplir ; la connexion doit
+être accordée à l’assistant « Projet » ; **en espace d’équipe, le remplissage n’est pas proposé dans cette version**.
+
 **IA de ce poste d’abord, et demande « ne rien conserver ».** Quand plusieurs connexions sont activées, les assistants
 proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste) : elle est choisie
 par défaut, et vous pouvez en choisir une autre dans la liste. Pour une connexion hors du poste, l’aperçu dit ce qu’il

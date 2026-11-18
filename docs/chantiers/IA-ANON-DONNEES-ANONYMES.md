@@ -293,3 +293,4 @@ fichier commun attendu.
 - 2026-11-18 — session IA-ANON lancée ; `check-overlaps --statique --chantier IA-ANON` avant le premier changement : « aucun chevauchement trouvé » (0 bloquant, 13 informations d'attribution double AP / IA-ANON). **Étape 1 livrée** (étiquettes et aperçu exact, assistant « Projet ») : détail au compte rendu de fin de session ci-dessous.
 - 2026-11-18 — **Étape 2 livrée** (IA du PC en priorité, demande « ne rien conserver ») : détail au compte rendu de fin de session.
 - 2026-11-18 — **Étape 4 livrée** (réunions : résumé et actions masqués en ligne, retraduits sur le poste) : détail au compte rendu de fin de session.
+- 2026-11-18 — **Étape 3 livrée en espace individuel** (remplissage annulable ; refusé en espace d'équipe) : détail au compte rendu de fin de session.

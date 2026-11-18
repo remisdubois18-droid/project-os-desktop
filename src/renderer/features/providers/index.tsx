@@ -7,6 +7,7 @@
  * réunion dans l'écran de la réunion (`meetingPanels`).
  */
 import type { FeatureModule } from '../types';
+import { AssistantFillPanel } from './AssistantFillPanel';
 import { AssistantsTab } from './AssistantsTab';
 import { MeetingProposalsPanel } from './MeetingProposalsPanel';
 import { ProvidersPage } from './ProvidersPage';
@@ -26,5 +27,7 @@ export const providersFeature: FeatureModule = {
     },
   ],
   // Propositions d'IA de la réunion, dans l'écran de la réunion (P3-3 ; révision de D3-6 c).
+  // Chantier IA-ANON (étape 3) : remplir un champ avec l'assistant et annuler, dans la fiche d'un élément.
+  itemFieldMarks: [{ key: 'providers-fill', order: 10, render: (ctx) => <AssistantFillPanel ctx={ctx} /> }],
   meetingPanels: [{ key: 'providers-proposals', order: 20, render: (ctx) => <MeetingProposalsPanel ctx={ctx} /> }],
 };
