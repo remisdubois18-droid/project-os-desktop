@@ -11,7 +11,9 @@
  *   cochées, à la fin de la ligne de leur élément, **neutralisées** comme le reste des données (aucun chevron, crochet,
  *   saut de ligne ni occurrence du jeton du délimiteur). Il compte ce qui est retiré (classes non cochées) pour le dire à
  *   l'aperçu. Au-delà de la borne d'une demande, une **classe entière** est retirée (la plus volumineuse d'abord),
- *   jamais une partie, et c'est dit. Une incohérence entre le paquet et ses lignes lève une erreur : jamais un envoi
+ *   jamais une partie, et c'est dit : à l'aperçu, et **dans le texte envoyé** par la consigne du paquet partiel
+ *   (`CLASS_CUT_INSTRUCTION`, « certains éléments ne t'ont pas été transmis »), ajoutée une seule fois avant le bloc de
+ *   données et comptée dans la borne. Une incohérence entre le paquet et ses lignes lève une erreur : jamais un envoi
  *   approximatif.
  */
 import type { FieldValues } from '../../../../core/contracts/entities';
@@ -37,6 +39,12 @@ export interface ClassOutcome {
   /** Classes cochées retirées en entier pour tenir dans la borne d'une demande. */
   cut: DataClassKey[];
 }
+
+/**
+ * Consigne ajoutée au texte envoyé quand une classe cochée est retirée par la borne : la même, mot pour mot, que celle du
+ * paquet partiel de `buildContextPack` (non exportée par `context-pack.ts` ; l'essai `ap-t15-relance1` relit l'égalité).
+ */
+export const CLASS_CUT_INSTRUCTION = 'Certains éléments du projet ne t’ont pas été transmis : n’en déduis rien sur eux.';
 
 const AMOUNT_MAX = 40;
 const LABEL_MAX = 80;
@@ -124,23 +132,26 @@ export function applyDataClasses(pack: ContextPack, valuesByItem: ReadonlyMap<st
     return out;
   });
 
-  const render = (active: readonly DataClassKey[]) => {
+  // Consigne « certains éléments ne t'ont pas été transmis » : déjà là si le paquet est partiel, sinon ajoutée dès qu'une
+  // classe est coupée (elle compte dans la borne : le paquet seul tient toujours avec elle, `buildContextPack` la compte).
+  const alreadyTold = lines.slice(0, open).includes(CLASS_CUT_INSTRUCTION);
+  const render = (active: readonly DataClassKey[], told: boolean) => {
     const block = pack.entries.map((e, i) => e.line + parts[i]!.filter((p) => active.includes(p.key)).map((p) => p.text).join(''));
-    return { block, text: [...lines.slice(0, open + 1), ...block, ...lines.slice(close)].join('\n') };
+    return { block, text: [...lines.slice(0, open), ...(told && !alreadyTold ? [CLASS_CUT_INSTRUCTION] : []), lines[open]!, ...block, ...lines.slice(close)].join('\n') };
   };
 
   // Borne d'une demande : une classe entière est retirée, la plus volumineuse d'abord (à volume égal, dans l'ordre fixe).
   const active = [...wanted];
   const cut: DataClassKey[] = [];
   const volume = (k: DataClassKey) => parts.reduce((n, p) => n + p.filter((x) => x.key === k).reduce((m, x) => m + x.text.length, 0), 0);
-  let rendered = render(active);
+  let rendered = render(active, false);
   while (active.length > 0 && rendered.text.length > CONTEXT_MAX_CHARS) {
     let biggest = 0;
     active.forEach((k, i) => {
       if (volume(k) > volume(active[biggest]!)) biggest = i;
     });
     cut.push(active.splice(biggest, 1)[0]!);
-    rendered = render(active);
+    rendered = render(active, true);
   }
   cut.sort((a, b) => DATA_CLASS_KEYS.indexOf(a) - DATA_CLASS_KEYS.indexOf(b));
 

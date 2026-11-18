@@ -3,7 +3,7 @@
  * `src/core/contracts/api/assistantSettings.ts`, règles pures `src/core/providers/data-classes.ts`).
  *
  * - `provider_data_settings` : une seule ligne (`id = 'space'`), les classes cochées par l'administrateur. Absente,
- *   illisible ou inconnue : aucune classe (le plus strict).
+ *   illisible, ou liste qui contient une clé inconnue : aucune classe (le plus strict), pas même les clés connues.
  * - `provider_data_consents` : accord par classe d'une connexion, lié à sa destination et à la date de son accord général.
  *   Décocher une classe la retire de tous les accords, dans la même transaction.
  * - Les deux tables sont **propres au poste** tant que le réglage n'est pas répliqué (zone « équipe complète » en
@@ -13,6 +13,7 @@
 import type { DataClassAccordState, DataClassesState } from '../../../core/contracts/api/assistantSettings';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import { PosError } from '../../../core/contracts/errors';
+import { consentAssistants } from '../../../core/providers/consent';
 import {
   checkClassAccord,
   classAccordMissing,
@@ -78,7 +79,10 @@ export class DataClassStore {
     const classes = normalizeClasses(input);
     this.s.tx(() => {
       const current = this.setting();
-      // Une ligne illisible est toujours réécrite, même pour « aucune classe » : elle redevient lisible.
+      // Une ligne douteuse (illisible, clé inconnue, doublon : `readClasses` ne la rend pas telle quelle) est toujours
+      // réécrite, même pour « aucune classe » : elle redevient lisible. Elle valait déjà « aucune classe ».
+      // Même règle pour un accord : une liste d'accord douteuse ne couvre rien (`readClasses` rend une liste vide), et
+      // la boucle ci-dessous la supprime au premier réglage enregistré.
       const row = this.s.db.get<SettingRow>('SELECT classes, set_at, set_by FROM provider_data_settings WHERE id = ?', SETTING_ID);
       const readable = !row || JSON.stringify(readClasses(row.classes)) === row.classes;
       if (readable && sameClasses(current.classes, classes) && (row || classes.length === 0)) return;
@@ -141,7 +145,7 @@ export class DataClassStore {
         return;
       }
       if (!config.enabled || config.archivedAt || !config.consent) throw new PosError('VALIDATION', 'Cette connexion n’est pas activée : donnez d’abord son accord général dans « Fournisseurs ».');
-      if (!(config.consent.assistants ?? []).includes(DATA_CLASS_ASSISTANT)) throw new PosError('VALIDATION', 'L’accord de cette connexion ne nomme pas l’assistant « Projet » : ces données ne le concernent pas.');
+      if (!consentAssistants(config.consent).includes(DATA_CLASS_ASSISTANT)) throw new PosError('VALIDATION', 'L’accord de cette connexion ne nomme pas l’assistant « Projet » : ces données ne le concernent pas.');
       const allowed = this.setting().classes;
       const outside = classes.filter((k) => !allowed.includes(k));
       if (outside.length) throw new PosError('VALIDATION', `L’accord ne peut porter que sur des données cochées dans le réglage : ${classNouns(outside)} ne le sont pas.`);
@@ -176,7 +180,7 @@ export class DataClassStore {
   state(configs: readonly ProviderConfig[], team: boolean): DataClassesState {
     const setting = this.setting();
     const accords: DataClassAccordState[] = configs
-      .filter((c) => c.enabled && !c.archivedAt && c.consent && (c.consent.assistants ?? []).includes(DATA_CLASS_ASSISTANT))
+      .filter((c) => c.enabled && !c.archivedAt && c.consent && consentAssistants(c.consent).includes(DATA_CLASS_ASSISTANT))
       .map((c) => {
         const conn = { configId: c.id, destination: c.destination, consentAt: c.consent!.at };
         const missing = this.missing(conn, setting.classes);

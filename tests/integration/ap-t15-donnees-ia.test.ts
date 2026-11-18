@@ -337,9 +337,9 @@ describe('droits et équipe', () => {
     expect((await askAll(c.id)).body).toContain(PERSON);
   });
 
-  it('catalogue : lecture ouverte à toute portée (groupe « Espace et poste »), réglage et accord en administration (« Utilisation de l’IA »)', () => {
+  it('catalogue : lecture, réglage et accord dans « Utilisation de l’IA » ; réglage et accord en administration (relance 1, I2)', () => {
     const rules = buildRules(API_MODULE_PARAMS);
-    expect(rules.get('assistantSettings.dataClasses')).toMatchObject({ nature: 'read', group: 'workspace', anyScope: true });
+    expect(rules.get('assistantSettings.dataClasses')).toMatchObject({ nature: 'read', group: 'providers', anyScope: true });
     expect(rules.get('assistantSettings.setDataClasses')).toMatchObject({ nature: 'admin', group: 'providers' });
     expect(rules.get('assistantSettings.acceptDataClasses')).toMatchObject({ nature: 'admin', group: 'providers' });
   });

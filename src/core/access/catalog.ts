@@ -596,9 +596,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'providers.answers': always('Lire ses réponses gardées de l’assistant', 'providers', OWN_ANSWERS),
   'providers.deleteAnswer': always('Effacer une de ses réponses gardées de l’assistant', 'providers', OWN_ANSWERS, 'write'),
   // --- Chantier AP-T15 (UC-41, D-253) : réglage des données envoyées à l'IA ; ajouts seulement, groupe existant. ---
-  // Lecture rangée dans « Espace et poste » : tout compte qui lit l'espace peut savoir quelles données partent (les
-  // préréglages sans assistant n'ont aucune lecture du groupe « Utilisation de l'IA », Q-AP-8) ; le réglage reste en administration.
-  'assistantSettings.dataClasses': r('Lire le réglage des données envoyées à l’IA', 'workspace', WS, { anyScope: true }),
+  // Lecture dans le groupe de l'IA, comme le réglage (règle la plus stricte, décision de l'orchestrateur du 2026-11-18 en
+  // attendant la réponse du propriétaire à la question 5 de la fiche AP-T15) : elle rend le réglage et le nom de qui l'a
+  // fait ; un préréglage sans assistant (Q-AP-8) ne la couvre pas.
+  'assistantSettings.dataClasses': r('Lire le réglage des données envoyées à l’IA', 'providers', WS, { anyScope: true }),
   'assistantSettings.setDataClasses': a('Régler les données envoyées à l’IA (textes longs, personnes, montants)', 'providers'),
   'assistantSettings.acceptDataClasses': a('Donner ou retirer l’accord d’une connexion pour les données réglées', 'providers'),
   // --- Fin du bloc AP-T15. ---

@@ -6,8 +6,9 @@
  * - Trois classes à **clé stable** (jamais réutilisée), **décochées par défaut** : `project.long-text`,
  *   `project.people`, `project.amounts`. Le minimum (nom et étape du projet ; référence, type, titre, état, étape et
  *   dates des éléments) n'en dépend pas.
- * - **Refus par défaut** : une valeur enregistrée illisible, ou une clé inconnue de cette version, ne donne aucune
- *   classe (`readClasses`). Un réglage absent vaut le plus strict.
+ * - **Refus par défaut** : une valeur enregistrée illisible, ou une liste qui contient une clé inconnue de cette
+ *   version, ne donne **aucune** classe, pas même les clés connues de la liste (`readClasses`). Un réglage absent vaut
+ *   le plus strict.
  * - **Accord par classe et par connexion** (D6 : « une donnée ajoutée demande un nouvel accord ») : une classe cochée
  *   ne part vers une connexion que si un accord donné pour cette connexion la nomme, pour la même destination et sous
  *   le même accord général de la connexion (`classAccordCovers`). Fonction pure, appelée avant toute lecture de donnée
@@ -48,7 +49,8 @@ export const DATA_CLASSES: readonly DataClassDefinition[] = [
     key: 'project.people',
     label: 'Personnes',
     noun: 'personnes',
-    description: 'les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…)',
+    description:
+      'les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…). Décochée, cette case ne retire que ces champs : un nom écrit dans le titre d’un élément part toujours (le titre fait partie du minimum), et un nom écrit dans un texte long part si « Textes longs » est coché',
   },
   {
     key: 'project.amounts',
@@ -82,9 +84,10 @@ export function normalizeClasses(input: readonly string[]): DataClassKey[] {
 }
 
 /**
- * Classes lues d'une valeur enregistrée (JSON d'une liste de clés). **Refus par défaut** : texte illisible, forme
- * inattendue ou clé inconnue → la valeur douteuse ne donne rien (une clé inconnue est ignorée, les autres gardées
- * seulement si toute la liste est une liste de chaînes).
+ * Classes lues d'une valeur enregistrée (JSON d'une liste de clés). **Refus par défaut**, « inconnu vaut le plus
+ * strict » : texte illisible, forme inattendue, ou liste qui contient **une seule** clé inconnue de cette version → la
+ * valeur entière ne donne **aucune** classe (les clés connues de la même liste ne sont pas gardées : on ne sait pas ce
+ * que la clé inconnue restreignait ou ajoutait). Un doublon de clé connue est toléré.
  */
 export function readClasses(stored: unknown): DataClassKey[] {
   let value: unknown = stored;
@@ -95,7 +98,7 @@ export function readClasses(stored: unknown): DataClassKey[] {
       return [];
     }
   }
-  if (!Array.isArray(value) || !value.every((x) => typeof x === 'string')) return [];
+  if (!Array.isArray(value) || !value.every((x) => typeof x === 'string' && KNOWN.has(x))) return [];
   return DATA_CLASS_KEYS.filter((k) => (value as string[]).includes(k));
 }
 
@@ -146,3 +149,13 @@ export function checkClassAccord(accord: ClassAccord | null | undefined, conn: C
   if (!missing.length) return;
   throw new PosError('VALIDATION', `${CLASS_ACCORD_NOT_COVERED} Données non couvertes : ${classNouns(missing)}. ${CLASS_ACCORD_HOW}`, { reason: 'consent', missing });
 }
+
+/**
+ * Phrases de portée du réglage, montrées par le panneau « Données envoyées à l’IA » et reprises par le guide (ch. 12).
+ * Elles ne parlent que de l'assistant « Projet » : les trois autres chemins d'envoi sont nommés, parce qu'ils envoient
+ * des données personnelles que ce réglage ne retire pas (une transcription entière, un enregistrement audio).
+ */
+export const DATA_SETTINGS_NEVER =
+  'L’assistant « Projet » n’envoie jamais, quel que soit ce réglage : transcriptions, enregistrements, fichiers et contenu des documents, historique, éléments supprimés, autres projets, secrets, cotation des risques, et tout nombre qui n’est pas un montant de ligne budgétaire.';
+export const DATA_SETTINGS_SCOPE =
+  'Ce réglage ne concerne que l’assistant « Projet ». Il ne retire rien des autres envois : « Réunion — résumé » et « Réunion — actions » envoient la transcription entière (ou le texte) que vous leur donnez, noms et propos compris ; la transcription par un service extérieur envoie l’enregistrement audio. Chacun de ces envois a son propre accord, montré avant l’envoi.';
