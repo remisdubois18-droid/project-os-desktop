@@ -160,6 +160,8 @@ export interface BackupProgress {
   currentEntry: string | null;
   startedAt: string;
   cancelling: boolean;
+  /** Passage de la sauvegarde programmée (fiche SAV § 4.A 6) : l'écran le signale, quelle que soit l'étape en cours. */
+  scheduled: boolean;
 }
 
 export interface BackupInfo {
