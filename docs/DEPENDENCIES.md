@@ -197,6 +197,27 @@ propriétaire). **À écarter** : `xlsx` publié sur npm (0.18.5, failles « hig
 | Diagramme de Gantt avancé | SVAR React Gantt (MIT ; édition PRO payante), frappe-gantt (MIT), dhtmlx-gantt (MIT depuis la 10.x, « Community Edition » ; édition PRO payante ; export par un service en ligne à ne pas utiliser) — inventaire du 2026-10-05 | Vue planning actuelle sans dépendance ; besoin à décider (U4) |
 | Archive de sauvegarde (UC-03) | **Aucune dépendance adoptée** : moteur ZIP en flux sur `node:zlib` (`modules/backup/stream-zip.ts`, chantier A, relance du 2026-09-26) ; `util/zip.ts` réservé aux petits fichiers Office (réponse A-7) | ZIP64 pris en charge (au-delà de 4 Gio ou de 65 535 fichiers), mémoire bornée ; anciennes archives (sans ZIP64) toujours lues |
 
+## Lecteur .mpp — revue du 2026-11-18 (IMP-MPP, D-253)
+
+MPXJ **16.11.0**, LGPL-2.1-or-later, JAR officiel Maven Central **non modifié**, est le
+composant facultatif retenu pour lire les plannings `.mpp` binaires de MS Project.
+Dépendances Java retenues, toutes Apache-2.0 : POI 5.5.1, commons-io 2.21.0,
+commons-collections4 4.5.0, commons-math3 3.6.1, SparseBitSet 1.3, log4j-api 2.24.3,
+commons-codec 1.20.0, rtfparserkit 1.16.0. Le lecteur tourne dans un **processus Java
+séparé** (Java 21+ installé séparément sur le poste) ; le produit ne lit qu’un fichier
+JSON, sans lien avec le code de MPXJ.
+
+**Non distribué** : préparé sur le poste par `npm run prepare:mpp` (JAR épinglés par
+SHA-256), jamais dans l’installateur, donc hors de la liste `SHIPPED` de
+`scripts/check-licenses.mjs`. Les empreintes sont figées dans le code du produit : un
+MPXJ modifié est refusé. Une livraison dans l’installateur exigerait donc d’abord de
+revoir ce point (remplaçabilité de la bibliothèque, LGPL § 6) et un avis juridique :
+question IMP-MPP-Q1 au propriétaire. Sans le composant, le produit refuse un `.mpp` avec
+la conduite à tenir (enregistrer en XML depuis MS Project).
+
+Alternatives : XML de projet et MPX déjà lus sans dépendance ; écarter MPXJ (Q1,
+option c). Détail : `docs/formats/MPP.md`, § 1.
+
 ## Lecteur Access — revue du 2026-10-12
 
 Jackcess **5.0.3**, Apache-2.0, JAR officiel Maven Central inchangé (1 383 603 octets),
