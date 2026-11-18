@@ -241,6 +241,9 @@ const INTEGRATED: Record<string, string> = {
   // CONN-M365 (2026-11-18, D-253 ; passage borné du moment A) : comptes Microsoft 365 du poste (sans jeton) et trace de leurs
   // envois — CREATE TABLE, index et déclencheurs d'immuabilité seuls, aucune lecture (empreinte « lectures » identique).
   'connectors.0007_microsoft_365': 'c5e29f67680fb61a00c307d224c0be2f82bffec6e2ab84d73a92986890f86f2c',
+  // CONN-M365, relance 1 (2026-11-18) : identifiants de l'événement Outlook créé par une invitation, dans la trace de l'envoi —
+  // deux ALTER TABLE ADD COLUMN seuls, aucune lecture (empreinte « lectures » identique).
+  'connectors.0008_m365_evenement_cree': '7de9d8c20a3680448c0905adeea04d3170eebb96f8d8dad07aa4941503bb666e',
   // Tranche T0 (fiche `assistants-projet-admin` v8, COORD) : traces des demandes aux assistants — `provider_runs` (propre
   // au poste) reconstruite, colonnes copiées par leur nom ; INSERT SELECT dans le même `exec`, aucune lecture préalable
   // (empreinte « lectures » identique).

@@ -7,7 +7,14 @@ import type { ConnectorsApi } from '../../../../core/contracts/api';
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { Handlers, ModuleContext } from '../../types';
-import { MicrosoftService } from './service';
+import { M365_ENTITY, MicrosoftService } from './service';
+
+/**
+ * Genres d'historique **propres au poste** du connecteur (`replication.stationEventKinds` de `connectors/index.ts`) :
+ * la vie du compte (création, connexion, déconnexion, retrait) porte l'identifiant d'application, l'annuaire et
+ * l'adresse de la personne — elle ne quitte pas le poste. Le résumé d'un envoi (`m365_send`) reste dans le projet.
+ */
+export const M365_STATION_EVENT_KINDS: readonly string[] = [M365_ENTITY];
 
 type M365Method = Extract<keyof ConnectorsApi & string, `connectors.m365${string}`>;
 

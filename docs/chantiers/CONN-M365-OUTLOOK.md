@@ -143,20 +143,55 @@ Chaque demande dit ce qui manque, pourquoi ce chantier ne l'a pas fait lui-même
 
 ### M365-D6 — Points de câblage et de suivi laissés à la coordination
 
-- **Historique des comptes** : les événements du genre `m365_account` (création, connexion, déconnexion, retrait : sans projet ;
-  envois : dans le projet) ne sont pas déclarés propres au poste (`stationEventKinds`). Ils suivent aujourd'hui le sort de
-  l'historique des connexions (choix de M, MC88-M-3). À classer avec K si un compte du poste ne doit pas paraître ailleurs.
+- **Historique des comptes** : ~~les événements du genre `m365_account` ne sont pas déclarés propres au poste~~ — **fait à la
+  relance 1 (I3)** : la vie du compte (`m365_account`, sans projet) est déclarée propre au poste (`stationEventKinds`) ; le
+  résumé d'un envoi a son propre genre `m365_send`, dans le projet. Voir « Relance 1 ».
 - **Libellés d'historique** : pour ne pas toucher `src/core/journal/action-labels.ts`, les actions existantes sont reprises
   (`secret_set` pour une connexion, `secret_cleared` pour une déconnexion, `sent`/`send_failed` pour une invitation comme pour
   un courriel) ; le résumé dit le détail. Des libellés propres (« Compte connecté », « Invitation envoyée ») seraient plus justes.
-- **Fermeture de l'espace** : une connexion en attente garde son écoute locale jusqu'à l'échéance (5 minutes au plus ; elle ne
-  retient pas le processus). Un crochet de fermeture de session permettrait de la fermer aussitôt.
+- **Fermeture de l'espace** : ~~une connexion en attente garde son écoute locale jusqu'à l'échéance~~ — **périmé** (corrigé à
+  la relance 1) : `MicrosoftService.dispose()` existe (`microsoft/service.ts:325`) et ferme les écoutes locales, oublie les
+  jetons en mémoire et les renouvellements en cours à la fermeture de l'espace (`WorkspaceSession.close`). Rien à demander.
 - **Texte pour le journal des contrats (§ 8 de `docs/CONTRACTS.md`)** :
   `| 2026-11-18 | src/core/contracts/api/connectors.ts (douze méthodes neuves connectors.m365Accounts, m365Create, m365Archive, m365Connect, m365Disconnect, m365Test, m365Agenda, m365InvitePreview, m365InviteSend, m365MailPreview, m365MailSend, m365Sends ; types M365Account, M365State, M365AgendaReading, M365InvitePreview, M365SendTrace) (chantier CONN-M365 ; UC-39, UC-29, UC-32 ; D-253) | **Outlook et Microsoft 365 par Microsoft Graph.** Compte du poste relié par OAuth 2.0 avec PKCE (identifiant d'application saisi par l'organisation ; jetons au coffre du poste, jamais rendus par l'API) ; agenda d'une période écrit en .ics puis proposé par l'agenda entrant existant ; invitation et courriel avec aperçu exact, accord (consent: true) et empreinte ; trace sans le texte. | Additif (aucune méthode ni type existant modifié) |`
 - **Registre, `STATUS.md`, `DECISIONS.md`, `docs/formats/MATRICE.md`** : non touchés, comme convenu.
 - **Vérificateur du guide** : `node docs/guide/verifier-guide.mjs` sort en code 1 dans ce dépôt cloné sans historique complet
   (« référence a7e7ec32 : commit inconnu de git ») ; cause indépendante de ce chantier, la section ajoutée n'a donc pas été
   contrôlée par lui.
+
+### M365-D7 — Libellés des genres d'historique `m365_account` et `m365_send` (relance 1)
+
+- **Besoin** : les deux genres écrits par ce chantier n'ont pas de libellé ; le journal affiche la clé brute.
+  `src/renderer/features/history/JournalPage.tsx:78` (table des libellés de genre de l'écran « Journal ») et
+  `src/backend/modules/backup/audit.ts:142` (même table côté export du journal) ne sont pas attribués.
+- **Demandé**, dans les deux tables (et dans `journal-kinds.ts` si c'est lui la source commune), après `mail_account` :
+  `m365_account: 'Compte Microsoft 365',` et `m365_send: 'Envoi par Microsoft 365',`.
+- Lié (déjà dit en M365-D6) : actions reprises (`secret_set`, `secret_cleared`, `sent`, `send_failed`) faute de pouvoir toucher
+  `src/core/journal/action-labels.ts`.
+
+### M365-D8 — Export anonymisé : colonnes des tables Microsoft 365 (relance 1)
+
+- **Besoin** : `src/backend/modules/backup/anonymize.ts:84` (`PERSON_NAME_TABLE_COLUMNS`, non attribué) ne connaît pas les deux
+  tables. `created_by`, `updated_by` et `by_name` sont déjà pseudonymisées par la liste générale ; restent en clair
+  dans un export anonymisé : l'adresse et le nom de la personne, le libellé du compte (souvent un nom), les destinataires.
+- **Demandé** : `connector_m365_accounts: new Set(['username', 'display_name', 'label']),` et, pour
+  `connector_m365_sends`, le pseudonymage de `recipients` (liste JSON d'adresses ; constat voisin, hors de ce chantier : `anonymize.ts` ne
+  cite pas non plus `recipients` pour `connector_mail_sends`) ; à vérifier aussi : `subject` (objet libre, peut
+  nommer une personne), `tenant` et `client_id` (identifient l'organisation), `owner_id` (identifiant de compte, à ranger
+  avec `PERSON_ID_COLUMN`). Ces tables sont propres au poste : la demande ne vaut que si l'export anonymisé les emporte.
+- **Non vérifié ici** : aucun essai de l'export anonymisé n'a été écrit ni lancé par ce chantier sur ces tables.
+
+### M365-D9 — Suites de la relance 1 à valider (annonce, procédure P-6)
+
+- `src/backend/modules/connectors/index.ts:41` : une ligne **ajoutée** dans la déclaration de réplication du module,
+  `stationEventKinds: [...M365_STATION_EVENT_KINDS]` (et l'import), suite de l'ordre I3 ; même bloc que le passage annoncé
+  pour `stationTables`. `tests/integration/connectors-portees.test.ts:60` : l'attendu figé de cette déclaration reçoit
+  `stationEventKinds: ['m365_account']` (une ligne modifiée, un commentaire ajouté). **À valider.**
+- `src/backend/modules/connectors/migrations.ts:237` : migration **ajoutée** `connectors.0008_m365_evenement_cree` (deux
+  `ALTER TABLE … ADD COLUMN` sur `connector_m365_sends`) ; `tests/unit/migrations-frozen.test.ts` : empreinte
+  `7de9d8c20a3680448c0905adeea04d3170eebb96f8d8dad07aa4941503bb666e`. `0007` n'est pas modifiée.
+- **Texte pour le journal des contrats (§ 8)**, à verser avec la ligne de M365-D6 :
+  `| 2026-11-18 | src/core/contracts/api/connectors.ts (connectors.m365Agenda : paramètre includeSensitive ; M365AgendaReading : withheld, alreadyInProject, entries, choices ; type M365AgendaEntry ; M365SendTrace : eventId, eventICalUId) (chantier CONN-M365, relance 1) | **Agenda Outlook : confidentialité, choix ligne à ligne, pas de doublon.** Événements privés, personnels ou confidentiels écartés par défaut ; l'analyse rendue ne retient aucun événement nouveau (choix à passer à connectors.analyse puis connectors.apply) ; l'événement créé par une invitation envoyée depuis une réunion du projet n'est pas reproposé. | Additif pour les types ; **changement de comportement** de connectors.m365Agenda (méthode non intégrée) : l'empreinte rendue ne vaut qu'avec `choices` |`
 
 ## Questions au propriétaire
 
@@ -171,6 +206,11 @@ Chaque demande dit ce qui manque, pourquoi ce chantier ne l'a pas fait lui-même
 4. **Compte rendu envoyé par courriel** : le panneau envoie le texte que la personne colle (texte brut, sans pièce jointe). Faut-il
    préremplir avec le compte rendu de la réunion et joindre le document (zone des réunions en pause, chantier BAO-9) ?
 5. **Essai sur un compte réel** : aucun n'a été fait. Qui fournit un annuaire d'essai et l'application déclarée pour la recette ?
+6. *(relance 1)* **Confidentialité de l'agenda** : par défaut sont écartés les événements « privé », « personnel » **et**
+   « confidentiel » d'Outlook (choix prudent de ce chantier, réversible ; la relecture ne demandait que « privé »), et une case
+   permet de les lire. Faut-il garder les trois, et faut-il garder cette case ?
+7. *(relance 1)* **Résumé d'un envoi dans l'historique du projet** : il cite l'adresse de l'expéditeur et celles des
+   destinataires, et il est partagé avec le projet (c'est la question 2, vue du côté de l'historique). À confirmer.
 
 ## Évaluation de la bibliothèque officielle de Microsoft (licence écrite avant toute adoption)
 
@@ -236,8 +276,9 @@ simulé seulement », insérée avant « Fournisseurs » ; tableau d'état du ha
 **Passages bornés (annoncés)** : `src/backend/modules/connectors/index.ts` (import, `...microsoftHandlers(ctx)`, et les deux tables
 ajoutées à `stationTables` — suite obligée de la migration) ; `src/backend/modules/connectors/migrations.ts`
 (`connectors.0007_microsoft_365`) ; `tests/unit/migrations-frozen.test.ts` (empreinte
-`c5e29f67680fb61a00c307d224c0be2f82bffec6e2ab84d73a92986890f86f2c`) ; `src/backend/modules/sync/recovery-fields.ts` (onze entrées
-`connectors.m365*` et une constante de motif). **Hors liste, annoncés en M365-D5** : `tests/integration/connectors-portees.test.ts`
+`c5e29f67680fb61a00c307d224c0be2f82bffec6e2ab84d73a92986890f86f2c`) ; `src/backend/modules/sync/recovery-fields.ts` (**dix** entrées
+`connectors.m365*` — Create, Archive, Connect, Disconnect, Test, Agenda, InvitePreview, InviteSend, MailPreview, MailSend — et
+une constante de motif ; `m365Accounts` et `m365Sends`, lectures, n'y figurent pas ; compte corrigé à la relance 1). **Hors liste, annoncés en M365-D5** : `tests/integration/connectors-portees.test.ts`
 (une ligne), `tests/integration/f3b-garde-inventaire.test.ts` (un ajout). `package.json` : non touché.
 
 **Essais rouges d'abord** : sortie gardée avant le code de l'OAuth et du service — `tests/unit/conn-m365-oauth.test.ts` et

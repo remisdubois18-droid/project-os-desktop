@@ -27,15 +27,17 @@ import type {
   ConnectorRemoteTest,
   IncomingCalendarConfig,
   M365Account,
+  M365AgendaEntry,
   M365AgendaReading,
   M365InvitePreview,
   M365SendTrace,
   M365State,
   MailSendPreview,
+  SyncChoices,
 } from '../../../../core/contracts/api/connectors';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
 import { M365_DEFAULT_AUTHORITY, M365_DEFAULT_GRAPH, m365ConfigProblems, m365Endpoints, m365Scopes, type M365Uses } from '../../../../core/connectors/microsoft/config';
-import { M365_ICS_PRODID, graphEventsToIcs, readGraphEvent, type GraphEvent } from '../../../../core/connectors/microsoft/events';
+import { M365_ICS_PRODID, graphEventsToIcs, readGraphEvent, selectAgendaEvents, type GraphEvent } from '../../../../core/connectors/microsoft/events';
 import { invitationProblems, invitationRequest, invitationTransactionId, type InvitationInput } from '../../../../core/connectors/microsoft/invitation';
 import { addDays } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
@@ -57,7 +59,10 @@ import { oauthSecretsOf, readOAuthRecord, writeOAuthRecord, type OAuthRecord } f
 import { ConnectorService } from '../service';
 import { GraphTransportFailure, graphJson, graphProblem, graphSend, type GraphRequest } from './graph';
 
+/** Genre d'historique de la **vie du compte** (création, connexion, déconnexion, retrait) : propre au poste, sans projet. */
 export const M365_ENTITY = 'm365_account';
+/** Genre d'historique du **résumé d'un envoi** (invitation, courriel) : dans le projet, partagé avec lui ; jamais le texte. */
+export const M365_SEND_ENTITY = 'm365_send';
 /** Marge avant l'échéance du jeton d'accès : en deçà, il est renouvelé avant l'appel. */
 const REFRESH_MARGIN_MS = 120_000;
 /** Bornes du relevé d'agenda. */
@@ -103,6 +108,8 @@ interface SendRow {
   fingerprint: string;
   outcome: 'sent' | 'failed';
   error: string | null;
+  event_id: string | null;
+  event_ical_uid: string | null;
 }
 
 interface Pending {
@@ -143,7 +150,7 @@ interface Outgoing {
  * Accords en cours d'envoi ou consommés (empreinte de l'aperçu), pour tout le processus comme dans `mail-service.ts` :
  * fermer puis rouvrir l'espace dans la minute ne rend pas un accord.
  */
-const RESERVED = new Map<string, 'sending' | 'consumed'>();
+const RESERVED = new Map<string, 'sending' | 'sent' | 'unknown'>();
 
 export class MicrosoftService {
   /** Connexions ouvertes, en attente du retour du navigateur (mémoire de la session). */
@@ -248,8 +255,14 @@ export class MicrosoftService {
     };
   }
 
-  private record(r: AccountRow, action: string, summary: string, projectId: string | null = null, data: Record<string, unknown> = {}): void {
-    this.s.record({ projectId, entityKind: M365_ENTITY, entityId: r.id, action, data: { ref: 'Microsoft 365', title: r.label, summary, ...data } });
+  /** Vie du compte : genre propre au poste (`stationEventKinds`), jamais rattaché à un projet. */
+  private record(r: AccountRow, action: string, summary: string): void {
+    this.s.record({ projectId: null, entityKind: M365_ENTITY, entityId: r.id, action, data: { ref: 'Microsoft 365', title: r.label, summary } });
+  }
+
+  /** Résumé d'un envoi : dans le projet (auteur, destinataires, objet ; jamais le texte, ni l'application, ni l'annuaire). */
+  private recordSend(sendId: string, projectId: string, action: 'sent' | 'send_failed', title: string, summary: string, meetingId: string | undefined): void {
+    this.s.record({ projectId, entityKind: M365_SEND_ENTITY, entityId: sendId, action, data: { ref: 'Microsoft 365', title, summary, sendId, ...(meetingId ? { meetingId } : {}) } });
   }
 
   list(p: { includeArchived?: boolean | undefined } = {}): M365Account[] {
@@ -468,6 +481,25 @@ export class MicrosoftService {
   }
 
   /**
+   * Compte prêt à servir, pour un contrôle fait **avant** tout aperçu, relevé ou envoi. Un renouvellement en cours
+   * marque le compte « à reconnecter » dans l'espace le temps de l'échange (voir `renew`) : on attend sa fin, puis on
+   * relit la ligne — sans quoi un aperçu demandé à cet instant serait refusé à tort.
+   */
+  private async ready(id: string): Promise<AccountRow> {
+    const r = this.active(id);
+    this.assertMine(r);
+    const running = this.refreshing.get(id);
+    if (!running) {
+      this.stored(r);
+      return r;
+    }
+    await running.catch(() => undefined);
+    const after = this.active(id);
+    this.stored(after);
+    return after;
+  }
+
+  /**
    * Renouvellement. Le compte est marqué « à reconnecter » dans l'espace **avant** l'envoi, et la marque n'est levée
    * qu'une fois le nouveau jeton écrit au coffre : un arrêt, un coffre ou un disque en échec entre les deux laissent la
    * marque, et l'ancien jeton du coffre (mort après la rotation) ne repart jamais. Marque impossible : pas d'envoi.
@@ -599,8 +631,35 @@ export class MicrosoftService {
     }
   }
 
-  async agenda(p: { id: string; projectId: string; from: string; to: string; filePath: string; typeKey?: string | undefined }): Promise<M365AgendaReading> {
-    const r = this.active(p.id);
+  /** Identifiants des événements Outlook créés par une invitation envoyée depuis une réunion (encore présente) de ce projet. */
+  private linkedEvents(projectId: string): { uids: Set<string>; ids: Set<string> } {
+    const uids = new Set<string>();
+    const ids = new Set<string>();
+    const rows = this.s.db.all<{ meeting_id: string; event_id: string | null; event_ical_uid: string | null }>(
+      "SELECT meeting_id, event_id, event_ical_uid FROM connector_m365_sends WHERE project_id = ? AND kind = 'invitation' AND outcome = 'sent' AND meeting_id IS NOT NULL AND (event_id IS NOT NULL OR event_ical_uid IS NOT NULL)",
+      projectId,
+    );
+    const present = new Map<string, boolean>();
+    for (const x of rows) {
+      if (!present.has(x.meeting_id)) {
+        let ok = false;
+        try {
+          ok = this.s.items.get(x.meeting_id).projectId === projectId;
+        } catch {
+          ok = false;
+        }
+        present.set(x.meeting_id, ok);
+      }
+      if (!present.get(x.meeting_id)) continue;
+      if (x.event_ical_uid) uids.add(x.event_ical_uid);
+      if (x.event_id) ids.add(x.event_id);
+    }
+    return { uids, ids };
+  }
+
+  async agenda(p: { id: string; projectId: string; from: string; to: string; filePath: string; typeKey?: string | undefined; includeSensitive?: boolean | undefined }): Promise<M365AgendaReading> {
+    let r = this.active(p.id);
+    this.assertMine(r);
     // Contrôles sans réseau d'abord : période, projet, type, fichier.
     const days = (Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000;
     if (!Number.isFinite(days) || addDays(p.from, 0) !== p.from || addDays(p.to, 0) !== p.to) throw new PosError('VALIDATION', 'Période invalide : dates AAAA-MM-JJ attendues.');
@@ -613,14 +672,15 @@ export class MicrosoftService {
     if (!type || !type.traits.includes('meeting')) throw new PosError('VALIDATION', p.typeKey ? `Le type « ${p.typeKey} » n’est pas un type de réunion de la méthode du projet.` : 'La méthode de ce projet n’a pas de type de réunion : les événements ne peuvent pas y être proposés comme réunions.');
     if (!isAbsolute(p.filePath) || extname(p.filePath).toLowerCase() !== '.ics') throw new PosError('VALIDATION', 'Choisissez l’emplacement du relevé d’agenda : un fichier .ics (chemin complet).');
     this.assertReplaceable(p.filePath);
-    this.stored(r);
+    r = await this.ready(r.id);
 
     // Heures rendues par Graph dans le fuseau de ce poste (jour civil et heure tels que la personne les lit).
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const query = new URLSearchParams({
       startDateTime: `${p.from}T00:00:00`,
       endDateTime: `${addDays(p.to, 1)}T00:00:00`,
-      $select: 'id,iCalUId,subject,bodyPreview,start,end,location,isAllDay,isCancelled,categories,lastModifiedDateTime',
+      // `sensitivity` : confidentialité de l'événement dans Outlook (privé, personnel, confidentiel) — lue pour écarter.
+      $select: 'id,iCalUId,subject,bodyPreview,start,end,location,isAllDay,isCancelled,categories,lastModifiedDateTime,sensitivity',
       $orderby: 'start/dateTime',
       $top: String(AGENDA_PAGE),
     });
@@ -642,7 +702,11 @@ export class MicrosoftService {
       target = typeof next === 'string' && next ? next : null;
     }
     const skipped = problems.length;
-    const built = graphEventsToIcs({ calendarName: `Agenda Outlook — ${r.username ?? r.label}`, events, stamp: this.s.now() });
+    // Tri avant toute écriture : les événements privés, personnels ou confidentiels ne sont ni écrits ni rendus (sauf
+    // demande explicite) ; un événement créé par une invitation envoyée depuis une réunion du projet n'est pas reproposé.
+    const linked = this.linkedEvents(project.id);
+    const selected = selectAgendaEvents(events, { includeSensitive: p.includeSensitive === true, linkedUids: linked.uids, linkedIds: linked.ids });
+    const built = graphEventsToIcs({ calendarName: `Agenda Outlook — ${r.username ?? r.label}`, events: selected.kept, stamp: this.s.now() });
     if (built.duplicates) problems.push(`${plural(built.duplicates, 'événement en double ignoré', 'événements en double ignorés')} (même identifiant).`);
     if (Buffer.byteLength(built.ics, 'utf8') > CONNECTOR_MAX_BYTES) throw new PosError('VALIDATION', 'Le relevé de cette période dépasse la taille maximale d’un agenda : réduisez la période. Rien n’a été écrit.');
     // Le fichier a pu changer pendant la lecture de l'agenda : contrôles refaits juste avant l'écriture.
@@ -659,8 +723,19 @@ export class MicrosoftService {
       if (type.roles?.description) fields.push({ target: `field:${type.roles.description}`, column: 'Description' });
       connection = svc.create({ projectId: project.id, kind: 'calendar', label: `Agenda Outlook — ${r.username ?? r.label}`, filePath: p.filePath, calendar: { direction: 'incoming', typeKey: type.key, fields } });
     }
-    const analysis = await svc.analyseAny(connection.id, {});
-    return { filePath: p.filePath, from: p.from, to: p.to, timeZone, events: built.written, skipped, problems, connectionId: connection.id, created, analysis };
+    // Aucun événement nouveau n'est retenu d'office : chaque ligne qui créerait une réunion est proposée « ne pas
+    // ajouter », et l'analyse rendue (donc son empreinte) porte ces choix. La personne retient ligne à ligne.
+    const first = await svc.analyseAny(connection.id, {});
+    const choices: SyncChoices = { rows: Object.fromEntries(first.rows.filter((x) => x.allowed.includes('create') && x.allowed.includes('skip')).map((x) => [x.id, 'skip' as const])) };
+    const analysis = await svc.analyseAny(connection.id, choices);
+    // Date et heure de chaque événement, rapprochées de sa ligne d'analyse : n-ième événement du fichier = n-ième ligne
+    // de données (la ligne 1 porte les en-têtes) ; sans titre identique, pas de rapprochement (jamais deviné).
+    const byLine = new Map(analysis.rows.filter((x) => x.line !== null).map((x) => [x.line!, x]));
+    const entries: M365AgendaEntry[] = built.writtenEvents.map((e, i) => {
+      const row = byLine.get(i + 2);
+      return { rowId: row && row.title === (e.subject || '(sans objet)') ? row.id : null, subject: e.subject, start: e.start, end: e.end, allDay: e.allDay, cancelled: e.cancelled, sensitivity: e.sensitivity };
+    });
+    return { filePath: p.filePath, from: p.from, to: p.to, timeZone, events: built.written, skipped, withheld: selected.withheld, alreadyInProject: selected.linked, problems, entries, connectionId: connection.id, created, choices, analysis };
   }
 
   /* ------------------------------------------------------------------------------- Invitation, courriel */
@@ -676,9 +751,8 @@ export class MicrosoftService {
   }
 
   /** Compte connecté, usage coché, projet et réunion contrôlés : avant tout aperçu comme avant tout envoi. */
-  private sender(p: { id: string; projectId: string; meetingId?: string | undefined }, use: keyof M365Uses): { r: AccountRow; from: string } {
-    const r = this.active(p.id);
-    this.stored(r);
+  private async sender(p: { id: string; projectId: string; meetingId?: string | undefined }, use: keyof M365Uses): Promise<{ r: AccountRow; from: string }> {
+    const r = await this.ready(p.id);
     if (!this.usesOf(r)[use]) {
       throw new PosError('VALIDATION', use === 'mail' ? 'Ce compte Microsoft 365 n’a pas été connecté pour l’envoi de courriels (permission « Mail.Send » non demandée). Rien n’a été envoyé.' : 'Ce compte Microsoft 365 n’a pas été connecté pour les invitations (permission « Calendars.ReadWrite » non demandée). Rien n’a été envoyé.');
     }
@@ -692,8 +766,8 @@ export class MicrosoftService {
     return { r, from };
   }
 
-  private mailOutgoing(p: MailInput): { r: AccountRow; from: string; message: string; out: Outgoing } {
-    const { r, from } = this.sender(p, 'mail');
+  private async mailOutgoing(p: MailInput): Promise<{ r: AccountRow; from: string; message: string; out: Outgoing }> {
+    const { r, from } = await this.sender(p, 'mail');
     const to = p.to.map((x) => x.trim());
     const bad = to.filter((x) => !validAddress(x));
     if (bad.length) throw new PosError('VALIDATION', `${bad.length > 1 ? 'Adresses invalides' : 'Adresse invalide'} : ${bad.map((b) => b.replace(/[\r\n]+/g, ' ')).join(', ')}. Rien n’a été envoyé.`);
@@ -710,13 +784,13 @@ export class MicrosoftService {
     return { r, from, message, out: { kind: 'mail', recipients: to, subject, bodySha256, size: Buffer.byteLength(message, 'utf8'), fingerprint, request, minute } };
   }
 
-  mailPreview(p: MailInput): MailSendPreview {
-    const { r, from, message, out } = this.mailOutgoing(p);
+  async mailPreview(p: MailInput): Promise<MailSendPreview> {
+    const { r, from, message, out } = await this.mailOutgoing(p);
     return { destination: new URL(this.apiBase(r)).host, from, to: out.recipients, subject: out.subject, message, size: out.size, fingerprint: out.fingerprint };
   }
 
-  private inviteOutgoing(p: InviteInput): { r: AccountRow; from: string; out: Outgoing } {
-    const { r, from } = this.sender(p, 'invitation');
+  private async inviteOutgoing(p: InviteInput): Promise<{ r: AccountRow; from: string; out: Outgoing }> {
+    const { r, from } = await this.sender(p, 'invitation');
     const input: InvitationInput = { subject: p.subject, body: p.body, start: p.start, end: p.end, timeZone: p.timeZone, location: p.location ?? '', attendees: p.attendees.map((a) => a.trim()) };
     const issues = invitationProblems(input);
     if (issues.length) throw new PosError('VALIDATION', `${issues.map((i) => i.replace(/[\r\n]+/g, ' ')).join(' ')} Rien n’a été envoyé.`);
@@ -727,19 +801,23 @@ export class MicrosoftService {
     return { r, from, out: { kind: 'invitation', recipients: input.attendees, subject: input.subject.trim(), bodySha256: sha256(new TextEncoder().encode(p.body)), size: Buffer.byteLength(body, 'utf8'), fingerprint, request, minute } };
   }
 
-  invitePreview(p: InviteInput): M365InvitePreview {
-    const { r, from, out } = this.inviteOutgoing(p);
+  async invitePreview(p: InviteInput): Promise<M365InvitePreview> {
+    const { r, from, out } = await this.inviteOutgoing(p);
     return { destination: new URL(this.apiBase(r)).host, from, attendees: out.recipients, subject: out.subject, start: p.start, end: p.end, timeZone: p.timeZone, request: out.request.body ?? '', size: out.size, fingerprint: out.fingerprint };
   }
 
-  mailSend(p: MailInput & { fingerprint: string }): Promise<M365SendTrace> {
-    const { r, out } = this.mailOutgoing(p);
+  async mailSend(p: MailInput & { fingerprint: string }): Promise<M365SendTrace> {
+    const { r, out } = await this.mailOutgoing(p);
     return this.deliver(r, p, out);
   }
 
-  inviteSend(p: InviteInput & { fingerprint: string }): Promise<M365SendTrace> {
-    const { r, out } = this.inviteOutgoing(p);
+  async inviteSend(p: InviteInput & { fingerprint: string }): Promise<M365SendTrace> {
+    const { r, out } = await this.inviteOutgoing(p);
     return this.deliver(r, p, out);
+  }
+
+  private servedMessage(): string {
+    return `Cet envoi vient d’être fait avec cet accord : un accord ne sert qu’une fois. Pour un nouvel envoi, revoyez l’aperçu à partir de ${this.nextMinute()}. Rien n’a été envoyé.`;
   }
 
   private consumedMessage(): string {
@@ -752,22 +830,26 @@ export class MicrosoftService {
     this.s.projects.assertWritable(this.s.projects.get(p.projectId));
     if (out.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le contenu ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
     const held = RESERVED.get(out.fingerprint);
-    if (held === 'consumed') throw new PosError('CONFLICT', this.consumedMessage());
+    // Envoi abouti dans ce processus : dit comme tel (la trace le dit aussi, mais elle a pu ne pas s'écrire).
+    if (held === 'sent') throw new PosError('CONFLICT', this.servedMessage());
+    if (held === 'unknown') throw new PosError('CONFLICT', this.consumedMessage());
     if (held === 'sending') throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
     const already = this.s.db.get<{ outcome: string }>(
       "SELECT outcome FROM connector_m365_sends WHERE fingerprint = ? AND (outcome = 'sent' OR (outcome = 'failed' AND error LIKE ?)) ORDER BY outcome DESC LIMIT 1",
       out.fingerprint,
       `${OUTCOME_UNKNOWN}%`,
     );
-    if (already?.outcome === 'sent') throw new PosError('CONFLICT', `Cet envoi vient d’être fait avec cet accord : un accord ne sert qu’une fois. Pour un nouvel envoi, revoyez l’aperçu à partir de ${this.nextMinute()}. Rien n’a été envoyé.`);
+    if (already?.outcome === 'sent') throw new PosError('CONFLICT', this.servedMessage());
     if (already) throw new PosError('CONFLICT', this.consumedMessage());
     RESERVED.set(out.fingerprint, 'sending');
     let release = true;
     const id = newId();
     const what = out.kind === 'mail' ? 'Envoi du courriel' : 'Envoi de l’invitation';
+    // Invitation aboutie : identifiants de l'événement créé dans Outlook, lus dans la réponse de Graph.
+    let created: { id: string | null; iCalUId: string | null } = { id: null, iCalUId: null };
     const trace = (outcome: 'sent' | 'failed', error: string | null) =>
       this.s.db.run(
-        'INSERT INTO connector_m365_sends (id, account_id, project_id, meeting_id, kind, at, by_name, recipients, subject, body_sha256, size, fingerprint, outcome, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO connector_m365_sends (id, account_id, project_id, meeting_id, kind, at, by_name, recipients, subject, body_sha256, size, fingerprint, outcome, error, event_id, event_ical_uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         r.id,
         p.projectId,
@@ -782,6 +864,8 @@ export class MicrosoftService {
         out.fingerprint,
         outcome,
         error,
+        outcome === 'sent' ? created.id : null,
+        outcome === 'sent' ? created.iCalUId : null,
       );
     try {
       let failure: PosError | null = null;
@@ -789,6 +873,12 @@ export class MicrosoftService {
         const { status, res, secrets } = await this.graph(r.id, out.request);
         if (status >= 500) failure = new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : ${graphProblem(res, what, secrets).message} L’envoi a pu aboutir : vérifiez dans Outlook avant de recommencer.`);
         else if (status < 200 || status > 299) failure = graphProblem(res, what, secrets);
+        else if (out.kind === 'invitation') {
+          // Identifiants opaques, bornés ; une réponse sans eux laisse la trace sans lien (l'envoi reste abouti).
+          const body = graphJson(res);
+          const text = (v: unknown) => (typeof v === 'string' && v.trim() !== '' && v.length <= 1000 ? v : null);
+          created = { id: text(body.id), iCalUId: text(body.iCalUId) };
+        }
       } catch (e) {
         if (isVaultLockedError(e)) throw e;
         if (e instanceof GraphTransportFailure && e.sent === 'maybe') failure = new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : ${e.message} L’envoi a pu aboutir : vérifiez dans Outlook avant de recommencer.`);
@@ -798,27 +888,28 @@ export class MicrosoftService {
         const error = scrubSecrets(failure.message, this.secretsOf(r.id));
         if (error.startsWith(OUTCOME_UNKNOWN)) {
           release = false;
-          RESERVED.set(out.fingerprint, 'consumed');
+          RESERVED.set(out.fingerprint, 'unknown');
         }
         this.s.tx(() => {
           trace('failed', error);
-          this.record(r, 'send_failed', `${what} « ${out.subject} » à ${plural(out.recipients.length, 'destinataire', 'destinataires')} : échec (${error})`, p.projectId, { sendId: id });
+          this.recordSend(id, p.projectId, 'send_failed', out.subject, `${what} « ${out.subject} » à ${plural(out.recipients.length, 'destinataire', 'destinataires')} : échec (${error})`, undefined);
         });
         throw new PosError(failure.code, error);
       }
       // Envoi abouti : l'accord est consommé quoi qu'il arrive à la trace (jamais un second envoi avec le même accord).
       release = false;
-      RESERVED.set(out.fingerprint, 'consumed');
+      RESERVED.set(out.fingerprint, 'sent');
       this.s.tx(() => {
         trace('sent', null);
-        this.record(
-          r,
+        this.recordSend(
+          id,
+          p.projectId,
           'sent',
+          out.subject,
           out.kind === 'mail'
             ? `Courriel « ${out.subject} » envoyé à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'} par Microsoft 365 (accord explicite ; texte non conservé)`
             : `Invitation « ${out.subject} » envoyée par Outlook à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'} (accord explicite ; texte non conservé)`,
-          p.projectId,
-          { sendId: id, ...(p.meetingId ? { meetingId: p.meetingId } : {}) },
+          p.meetingId,
         );
       });
       return this.sends({ projectId: p.projectId }).find((x) => x.id === id)!;
@@ -831,6 +922,6 @@ export class MicrosoftService {
     this.s.projects.get(p.projectId);
     return this.s.db
       .all<SendRow>('SELECT * FROM connector_m365_sends WHERE project_id = ? ORDER BY at DESC, id DESC', p.projectId)
-      .map((x) => ({ id: x.id, accountId: x.account_id, projectId: x.project_id, meetingId: x.meeting_id, kind: x.kind, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error }));
+      .map((x) => ({ id: x.id, accountId: x.account_id, projectId: x.project_id, meetingId: x.meeting_id, kind: x.kind, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, eventId: x.event_id ?? null, eventICalUId: x.event_ical_uid ?? null }));
   }
 }
