@@ -96,6 +96,8 @@ describe('OAuth : retour sur la boucle locale', () => {
     expect((await rawGet(`http://127.0.0.1:${port}/autre?error=access_denied&state=${state}`)).status).toBe(404);
     expect((await rawGet(`http://127.0.0.1:${port}/autre?code=x&state=y`)).status).toBe(404);
     expect((await fetch(`http://127.0.0.1:${port}/`, { method: 'POST' })).status).toBe(405);
+    // Cible que l'analyseur d'adresses refuse : réponse 400, jamais une exception non gérée.
+    expect((await rawGet(`http://127.0.0.1:${port}/`, undefined, '//')).status).toBe(400);
     expect(sim.idpLog.filter((l) => l.method === 'POST')).toHaveLength(0);
     // La vraie réponse passe encore.
     expect((await sim.approve(p.url)).status).toBe(200);

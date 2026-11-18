@@ -76,7 +76,7 @@ export function graphJson(res: BoundedResponse): Record<string, unknown> {
 /** Erreur lisible d'une réponse de Graph hors 2xx : code d'erreur et début du message, masqués ; conseil selon le statut. */
 export function graphProblem(res: BoundedResponse, what: string, secrets: readonly string[]): PosError {
   const error = (graphJson(res).error ?? {}) as Record<string, unknown>;
-  const code = typeof error.code === 'string' ? error.code.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) : '';
+  const code = typeof error.code === 'string' ? scrubSecrets(error.code.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80), secrets) : '';
   const detail = typeof error.message === 'string' ? scrubSecrets(error.message.replace(/[\r\n\t]+/g, ' ').slice(0, 300), secrets, { keyLike: true }).trim() : '';
   const tail = `${code ? ` (${code})` : ''}${detail ? ` : ${detail}` : ''}`;
   if (res.status === 403) return new PosError('FORBIDDEN', `${what} : Microsoft Graph a refusé${tail}. Une permission manque peut-être à l’application déclarée par le service informatique, ou le consentement n’a pas été accordé.`);
