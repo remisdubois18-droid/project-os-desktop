@@ -120,6 +120,7 @@ et de transcription conservent leurs ressources et notices propres décrites ci-
 | imapflow (+ 24 dépendances) | 2.2.6 | MIT ; dépendances MIT ou ISC, `@zone-eu/mailsplit` sous « MIT OR EUPL-1.1+ » (utilisé sous MIT) | Client IMAP des connecteurs de messagerie ; seul `backend/modules/connectors/` l'importe | 2026-10-06 |
 | nodemailer | 10.3.1 | MIT-0 | **Non employé** (réponse M-18, `docs/coordination/reponses/REP-20261006-1630-M-18.md` : la bibliothèque remet le message aux destinataires acceptés quand un autre est refusé, contraire à la règle « tout ou rien » de l'envoi ; le client SMTP du projet est gardé) ; ni regroupé ni distribué ; seul `backend/modules/connectors/` pourrait l'importer ; retiré à la prochaine révision des paquets si aucun besoin n'apparaît ; 10.0.15 → 10.3.1 le 2026-11-04 (failles d'analyse d'adresses, même majeure) | 2026-11-04 |
 | pdfjs-dist | 6.4.299 | Apache-2.0 | **Distribué (SCR-E5c, D-42), regroupé dans `dist/` par la construction ; déclaré en `devDependencies` depuis D-226** (déclaré en `dependencies`, il était copié une seconde fois dans `app.asar` et l’inspection du paquet refusait l’installateur ; garde `tests/unit/paquet-sans-dependance-execution.test.ts`) : rend une diapositive à la fois (PDF dérivé par LibreOffice facultatif) en image fixe dans la console de séance ; seul `renderer/components/viewer/` l'importe (moteur de rendu partagé par la console de séance et par la visionneuse de l'onglet Documents, B1-VISIONNEUSE-DOCUMENTS, D-59 ; même paquet, même licence, aucune dépendance nouvelle ; poids de l'interface regroupée avant et après le déplacement, mesuré le 2026-10-28 par `node scripts/build.mjs` : `index.js` 2 416 425 → 2 417 120 octets, worker inchangé à 1 264 342 octets) ; poids mesuré par E5a : +1,62 Mio (module +0,41 Mio, worker 1,21 Mio en fichier séparé, chargé depuis `file:`) ; sa dépendance facultative `@napi-rs/canvas` (binaires natifs, MIT) est installée par `npm ci` mais **jamais regroupée ni livrée** (exclue de la fermeture dans `scripts/licences-lib.mjs`, `NOT_BUNDLED`) ; voir `docs/revue/ESSAI_PDFJS_2026-10-26.md` | 2026-10-26 |
+| SVAR React Gantt `@svar-ui/react-gantt` (+ 30 copies de dépendances : 24 paquets `@svar-ui/*`, dont `lib-react` et `lib-dom` en deux versions, et `date-fns`) | 2.8.3 | MIT (édition gratuite ; texte lu dans le paquet installé, revue ci-dessous) ; toutes les dépendances MIT | Vue Gantt du Planning (BAO-3, D-255, D-256) ; **déclaré en `devDependencies`** comme pdfjs-dist (D-226) ; seul `renderer/features/projects/gantt/` l'importe ; aucune fonction de l'édition PRO employée (chemin critique et marges calculés par le noyau, `core/domain/critical-path.ts`) | 2026-11-18 |
 
 **Revue du 2026-10-06 (décision Q-23 du propriétaire : bibliothèques reprises si on a le droit de les utiliser et
 qu'elles sont reconnues ; rapport `coordination/reponses/REP-20261006-1347-R-52-Q23.md`).** Faits vérifiés par la
@@ -150,6 +151,40 @@ Réputation [H, non mesurée ici : l'API des téléchargements npm est inaccessi
 nodemailer sont parmi les bibliothèques les plus employées de leur domaine ; imapflow est publié par l'auteur de
 nodemailer ; node-diff3 est petit (aucune dépendance) et entretenu. Les versions sont fixées exactement : toute montée
 de version repasse par cette revue.
+
+**Revue de SVAR React Gantt du 2026-11-18 (chantier BAO-3 ; évaluation `docs/conception/BRIQUES_LIBRES_2026-11-18.md` § 2.2,
+reconfirmée sur le paquet réellement installé par `npm install --save-dev --save-exact @svar-ui/react-gantt@2.8.3`).**
+- **Version épinglée** : 2.8.3 exactement (publiée le 2026-11-17, dernière version au registre le 2026-11-18 ; même version
+  que l'évaluation, aucune raison d'en choisir une autre). Intégrité npm `sha512-8dVJwjvertuYThof82IVL70UAuxfQ0m8pX4RWlyBs330sN5GeTy9WlPnSn0tkYJDOQ3ZAAGkyeU66NBoL5VNtA==`.
+- **Licence lue** : `node_modules/@svar-ui/react-gantt/license.txt`, « MIT License », « Copyright (c) 2025 XB Software
+  Sp. z o.o », texte MIT standard ; SHA-256 `fea7a9fb3122f697765242e0e61c9313024b10c82f5cc1ea8d67e7f63de899d6` ; champ
+  `license` du `package.json` : `MIT`. Aucune clause ajoutée, aucune mention à afficher à l'écran.
+- **Licences transitives** (lues dans chaque `package.json` installé ; `npm run licenses` contrôle la fermeture) : 31 copies
+  installées, **toutes MIT** — `@svar-ui/` comments-locales 2.6.2, core-locales 2.6.2, editor-locales 2.7.0,
+  filter-locales 2.6.2, filter-store 2.6.2, gantt-data-provider 2.8.3, gantt-locales 2.8.3, gantt-store 2.8.3,
+  grid-data-provider 2.7.6, grid-locales 2.7.6, grid-store 2.7.6, lib-data-provider 1.7.4, lib-dom 0.14.2 (et 0.12.2
+  en trois copies imbriquées), lib-react 1.3.0 (et 1.3.1 en deux copies imbriquées), lib-state 1.10.1, react-comments
+  2.6.2, react-core 2.6.2, react-editor 2.7.1, react-filter 2.6.2, react-gantt 2.8.3, react-grid 2.7.7, react-menu
+  2.6.2, react-tasklist 2.6.2, react-toolbar 2.6.2, tasklist-locales 2.6.2 ; `date-fns` 3.6.0 (MIT, Sasha Koss et
+  Lesha Koss). Pair : `react` et `react-dom` `>=18`, satisfait par React 19.3 du produit (aucune copie de React ajoutée).
+  Fichiers de licence : 15 paquets `@svar-ui/*` portent un `license.txt` MIT (XB Software, quatre empreintes : l'année
+  et un point final changent) ; **10 paquets `@svar-ui/*` n'en portent aucun** (`*-locales` sauf editor et gantt,
+  `lib-*`, `grid-data-provider`, `lib-data-provider`) : leur champ `license` dit MIT, mais l'avis de licence construit
+  ne peut pas reprendre un texte absent du paquet (demande au coordinateur, fiche BAO-3).
+- **Édition PRO exclue** : aucun paquet PRO ni commercial de SVAR n'est installé (garde `tests/unit/bao3-garde-licence.test.ts`
+  sur `package-lock.json`). Le paquet gratuit déclare pourtant dans ses types des fonctions de l'édition PRO
+  (`criticalPath`, `schedule`, `baselines`, `slack`, calendriers, export par un service en ligne `url`) et porte
+  `"productTrial": true` dans son `package.json` : le code du produit n'emploie aucune de ces propriétés (même garde,
+  sur les sources de `projects/gantt/`) ; chemin critique et marges viennent du noyau.
+- **Polices et requêtes réseau** : la feuille complète (`@svar-ui/react-gantt/all.css`) et celle de `@svar-ui/react-core`
+  chargent Open Sans et Roboto sur `cdn.svar.dev` ; les composants de thème `Willow`, `WillowDark` et `Material` de
+  `@svar-ui/react-core` posent un lien vers `https://cdn.svar.dev/fonts/wxi/wx-icons.css` ; l'éditeur de
+  `@svar-ui/react-editor` charge CodeMirror sur `cdn.svar.dev` et TinyMCE sur `cdnjs.cloudflare.com`. Le produit
+  n'importe **que** `@svar-ui/react-gantt/style.css` (aucune `@font-face`, aucune adresse extérieure, vérifié) et le seul
+  composant `Gantt` ; aucun thème, aucun éditeur. Les variables de SVAR sont redéfinies sur les jetons du produit dans
+  `projects/gantt/gantt.css` ; les polices restent celles du produit. Contrôles : aucune chaîne `cdn.svar.dev` dans
+  `dist/` après construction, et l'e2e de la vue relève toute requête qui ne vise pas le poste.
+- **Traduction** : le Gantt n'a pas de français (`en`, `cn`) ; libellés écrits dans `projects/gantt/gantt-messages.ts`.
 
 ## Outils de développement (non distribués)
 
