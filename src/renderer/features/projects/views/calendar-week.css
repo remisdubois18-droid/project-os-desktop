@@ -1,6 +1,6 @@
 /* Calendrier (T8) : mode Mois/Semaine, semaine et fenêtre « +N autres ». Styles propres ; styles.css n'est pas touché. */
 .calendar-mode { display: inline-flex; gap: 4px; margin: 0 4px; }
-.calendar-mode button[aria-pressed='true'] { background: var(--primary); color: #fff; border-color: var(--primary); }
+.calendar-mode button[aria-pressed='true'] { background: var(--primary); color: var(--on-accent); border-color: var(--primary); }
 .calendar-week-grid td { height: 220px; }
 .calendar-more { font: inherit; font-size: 0.86rem; background: none; border: none; padding: 2px 4px; color: var(--primary); text-decoration: underline; cursor: pointer; min-height: 24px; }
 .calendar-day-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
