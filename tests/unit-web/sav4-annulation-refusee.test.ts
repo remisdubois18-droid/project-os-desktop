@@ -43,7 +43,9 @@ describe('« Annuler » refusé pendant une sauvegarde programmée', () => {
 
   it('OperationProgress affiche le refus (role="alert") et rend le bouton actif', () => {
     const body = source.slice(source.indexOf('export function OperationProgress'));
-    expect(body).toMatch(/askCancel\(\)\.then\(\(refus\) => \{\s*if \(refus === null\) return;\s*setAsked\(false\);\s*setRefusal\(refus\);/);
+    // Annulation acceptée : seule la barre de tête en est prévenue (`onCancelAccepted`, pour annoncer « annulée ») ; refus :
+    // affiché, bouton de nouveau actif.
+    expect(body).toMatch(/askCancel\(\)\.then\(\(refus\) => \{\s*if \(refus === null\) return onCancelAccepted\?\.\(\);\s*setAsked\(false\);\s*setRefusal\(refus\);/);
     expect(body).toMatch(/role="alert" data-testid="backup-cancel-refused">\s*\{refusal\}/);
     expect(body).not.toMatch(/void call\('backup\.cancel'\)/);
   });
