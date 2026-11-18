@@ -1,6 +1,6 @@
 # Décisions encore ouvertes au propriétaire
 
-Une réponse par ligne suffit ; ORCH applique. État relu sur la tête e827d538 (2026-11-13). **Mise à jour du 2026-11-17 (D-247)** : sections ajoutées en fin de document jusqu’à D-246, puis D-250 (deux questions de rang (b) sur la sauvegarde programmée, répondues par D-251) ; les recettes Windows hébergées y sont dépouillées ; plus aucune recette n’est demandée. « Recommandation » = celle écrite dans la source, jamais celle de ce document ; quand la source n’en écrit pas, la ligne dit « aucune écrite ».
+Une réponse par ligne suffit ; ORCH applique. **Ordre du jour du 2026-11-18** : `docs/revue/ORDRE_DU_JOUR_PROPRIETAIRE_2026-11-18.md` (points encore ouverts, choix d’ORCH à confirmer, points sans objet avec leur preuve). État relu sur la tête e827d538 (2026-11-13). **Mise à jour du 2026-11-17 (D-247)** : sections ajoutées en fin de document jusqu’à D-246, puis D-250 (deux questions de rang (b) sur la sauvegarde programmée, répondues par D-251) ; les recettes Windows hébergées y sont dépouillées ; plus aucune recette n’est demandée. « Recommandation » = celle écrite dans la source, jamais celle de ce document ; quand la source n’en écrit pas, la ligne dit « aucune écrite ».
 
 ## (a) À trancher avant la diffusion
 
