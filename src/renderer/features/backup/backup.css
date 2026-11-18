@@ -107,6 +107,13 @@
   align-items: center;
   gap: 12px;
 }
+.backup-progress-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .backup-progress-foot span {
   overflow: hidden;
   text-overflow: ellipsis;

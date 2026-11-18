@@ -1,7 +1,8 @@
 /**
  * Fiche SAV § 4.A 6 (D-252) — pendant un passage de la sauvegarde programmée, l'avancement porte la mention « Sauvegarde
- * programmée » à toute étape (la phase change en cours de copie : « Copie de la base », « Copie des fichiers »…) ; une
- * opération lancée à la main ne la porte jamais. Rendu réel du composant `OperationProgress` (sans DOM, rendu statique).
+ * programmée » à toute étape (la phase change en cours de copie : « Instantané de la base », « Copie et compression »,
+ * « Relecture de contrôle ») ; une opération hors programmation (Créer, Vérifier, Restaurer, Exporter) ne la porte jamais.
+ * La barre la dit aussi aux lecteurs d'écran ; étape et mention restent groupées. Rendu réel du composant `OperationProgress` (sans DOM, rendu statique).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -11,7 +12,7 @@ import { OperationProgress } from '../../src/renderer/features/backup/common';
 
 const progress = (scheduled: boolean): BackupProgress => ({
   operation: 'create',
-  phase: 'Copie des fichiers',
+  phase: 'Copie et compression',
   doneBytes: 50,
   totalBytes: 100,
   currentEntry: 'files/note.docx',
@@ -27,13 +28,17 @@ describe('mention « Sauvegarde programmée » dans l’avancement', () => {
     const out = html(progress(true));
     expect(out).toContain('data-testid="backup-progress-scheduled"');
     expect(out).toContain('Sauvegarde programmée');
-    expect(out).toContain('Copie des fichiers');
+    expect(out).toContain('Copie et compression');
     expect(out).toContain('50 %');
+    expect(out).toContain('aria-label="Copie et compression (sauvegarde programmée)"');
+    // Étape et mention dans le même groupe, avant le pourcentage.
+    expect(out).toMatch(/<span class="backup-progress-title"><strong[^>]*>Copie et compression<\/strong><span class="badge badge-info" data-testid="backup-progress-scheduled">Sauvegarde programmée<\/span><\/span><span>50 %<\/span>/);
   });
 
-  it('opération lancée à la main : aucune mention', () => {
+  it('opération hors programmation : aucune mention, ni à l’écran ni pour les lecteurs d’écran', () => {
     expect(html(progress(false))).not.toContain('backup-progress-scheduled');
-    expect(html(progress(false))).not.toContain('Sauvegarde programmée');
+    expect(html(progress(false))).not.toMatch(/sauvegarde programmée/i);
+    expect(html(progress(false))).toContain('aria-label="Copie et compression"');
   });
 
   it('avancement pas encore connu : aucune mention', () => {

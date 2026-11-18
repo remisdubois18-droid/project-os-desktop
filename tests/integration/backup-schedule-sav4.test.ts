@@ -44,6 +44,8 @@ vi.mock('../../src/backend/modules/backup/archive', async (importOriginal) => {
     createArchive: async (input: Parameters<typeof real.createArchive>[0], ctl?: Parameters<typeof real.createArchive>[1]) => {
       if (gate.armed && input.destination.includes('(programmée)')) {
         gate.armed = false;
+        // Le passage est retenu après sa première étape réelle : la phase n'est plus « Sauvegarde programmée ».
+        ctl?.onProgress?.({ phase: 'Copie et compression', doneBytes: 1, totalBytes: 10, currentEntry: null });
         await new Promise<void>((resolve, reject) => {
           gate.release = resolve;
           ctl?.signal?.addEventListener('abort', () => reject(cancelledError()), { once: true });
@@ -167,7 +169,7 @@ describe('une opération longue à la fois (SAV-4, § 4.A 6)', () => {
     const running = c.app.call('backup.scheduleRunNow');
     running.catch(() => {});
     await gate.entered;
-    expect(await c.app.call('backup.progress')).toMatchObject({ operation: 'create', phase: 'Sauvegarde programmée', scheduled: true });
+    expect(await c.app.call('backup.progress')).toMatchObject({ operation: 'create', phase: 'Copie et compression', scheduled: true });
     const said = /sauvegarde programmée est en cours \(\d+ %\).*annulez-la depuis « Sauvegarde et restauration » ou attendez sa fin/i;
     await expect(c.app.call('backup.create', { destination: join(c.dest, 'Manuelle.posbackup'), password: PW })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
     await expect(c.app.call('hosting.createLocal', { directory: join(env.root, 'point-local') })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
