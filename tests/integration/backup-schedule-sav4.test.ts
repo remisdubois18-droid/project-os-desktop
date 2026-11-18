@@ -167,7 +167,7 @@ describe('une opération longue à la fois (SAV-4, § 4.A 6)', () => {
     const running = c.app.call('backup.scheduleRunNow');
     running.catch(() => {});
     await gate.entered;
-    expect(await c.app.call('backup.progress')).toMatchObject({ operation: 'create', phase: 'Sauvegarde programmée' });
+    expect(await c.app.call('backup.progress')).toMatchObject({ operation: 'create', phase: 'Sauvegarde programmée', scheduled: true });
     const said = /sauvegarde programmée est en cours \(\d+ %\).*annulez-la depuis « Sauvegarde et restauration » ou attendez sa fin/i;
     await expect(c.app.call('backup.create', { destination: join(c.dest, 'Manuelle.posbackup'), password: PW })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
     await expect(c.app.call('hosting.createLocal', { directory: join(env.root, 'point-local') })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
@@ -231,7 +231,8 @@ describe('annulation d’une sauvegarde programmée (SAV-4, § 4.A 6)', () => {
     const refus = await c.app.call('backup.cancel').catch((e: Error) => e);
     expect(refus).toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/sauvegarde programmée/) });
     expect(motsInterdits((refus as Error).message)).toEqual([]);
-    expect(await c.app.call('backup.progress')).toMatchObject({ cancelling: false });
+    // Le passage reste signalé « programmé » (§ 4.A 6), même pour le compte qui ne peut pas l'annuler.
+    expect(await c.app.call('backup.progress')).toMatchObject({ cancelling: false, scheduled: true });
     await c.app.call('access.selectAccount', { accountId: owner.id });
     expect(await c.app.call('backup.cancel')).toEqual({ cancelled: true });
     await running;
@@ -258,6 +259,8 @@ describe('annulation d’une sauvegarde programmée (SAV-4, § 4.A 6)', () => {
     gate.armInspect();
     const verification = c.app.call('backup.inspect', { path: archive, password: PW }).catch((e: unknown) => e);
     await gate.entered;
+    // Opération lancée à la main : jamais signalée comme programmée.
+    expect(await c.app.call('backup.progress')).toMatchObject({ operation: 'inspect', scheduled: false });
     expect(await c.app.call('backup.cancel')).toEqual({ cancelled: true });
     expect(await verification).toMatchObject({ code: 'CANCELLED' });
     expect(await c.app.call('backup.progress')).toBeNull();
