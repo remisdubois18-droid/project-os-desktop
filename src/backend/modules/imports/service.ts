@@ -87,6 +87,9 @@ import { toErrorData } from '../../util/errors';
 import type { AccessComponentIdentity, OdbComponentIdentity, TypedImportDiagnostic } from '../../../core/contracts/api/imports';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
+// IMP-MPP (D-253, passage borné à la branche `.mpp`, annoncé dans docs/chantiers/IMP-MPP-PROJECT.md).
+import { mppResourceTable, mppTaskTable, type MppResult } from '../../../core/imports/mpp';
+import { readMpp } from './mpp';
 
 export const IMPORT_ENTITY = 'import';
 
@@ -303,8 +306,54 @@ export class ImportService {
     this.assertActive();
   }
 
+  /*
+   * IMP-MPP (D-253) : planning `.mpp` lu par le lecteur facultatif (processus Java séparé) AVANT l'analyse synchrone.
+   * La lecture est rangée sous l'objet de paramètres de l'appel (`preview`, `execute`), puis désignée par `currentMpp`
+   * au début de `analyse` (synchrone : aucun autre appel ne s'intercale) ; `readSource` et `loadTable` la reprennent,
+   * de sorte que l'empreinte porte sur les octets mêmes que le lecteur a lus.
+   */
+  private readonly mppReads = new WeakMap<object, { content: Uint8Array; size: number; result: MppResult }>();
+  private currentMpp: { content: Uint8Array; size: number; result: MppResult } | undefined;
+
+  private async prepareMpp(p: { sourcePath: string }): Promise<void> {
+    this.currentMpp = undefined;
+    const source = this.readSource(p.sourcePath);
+    // Une ligne de plus que la limite d'un import : le dépassement est refusé avec le message commun.
+    const { result, leftover } = await readMpp(source.content, IMPORT_MAX_ROWS + 1);
+    if (leftover) console.error(`[imports] ${leftover}`);
+    this.mppReads.set(p, { ...source, result });
+  }
+
+  /** Table d'un planning `.mpp` déjà lu (`prepareMpp`) : tâches ou ressources, au format du tableau CSV. */
+  private loadMppTable(settings: ImportSettings): ReturnType<ImportService['loadTable']> {
+    const mpp = this.currentMpp;
+    if (!mpp) throw new PosError('UNSUPPORTED', 'Le planning .mpp n’a pas été lu par le lecteur facultatif ; relancez l’aperçu.');
+    const TABLES = ['Tâches', 'Ressources'];
+    const sheet = settings.sheet ?? 'Tâches';
+    const problems: string[] = [];
+    if (!TABLES.includes(sheet)) problems.push(`Table inconnue : « ${sheet} » (tables : ${TABLES.join(', ')}).`);
+    if (settings.delimiter && settings.delimiter !== 'auto') problems.push('Le choix d’un séparateur ne s’applique qu’à un fichier CSV.');
+    // Format déclaré : `mspdi` en attendant la valeur `mpp` du contrat `ImportSource.format` (demande au coordinateur
+    // IMP-MPP-1) ; le nom du fichier source garde son extension `.mpp`.
+    const base = { format: 'mspdi' as const, encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false, sheets: TABLES, sheet };
+    const limits = { ...PLANNING_LIMITS, maxRows: IMPORT_MAX_ROWS + 1 };
+    const table = sheet === 'Ressources' ? mppResourceTable(mpp.result) : mppTaskTable(mpp.result, limits);
+    const more = sheet === 'Ressources' ? mpp.result.more.resources : mpp.result.more.tasks;
+    if (table.rows.length > IMPORT_MAX_ROWS || more) {
+      return {
+        refused: true,
+        table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] },
+        problems: [`Ce fichier contient plus de ${fr(IMPORT_MAX_ROWS)} lignes dans la table « ${sheet} » : la limite est de ${fr(IMPORT_MAX_ROWS)} par import (lecture arrêtée après ${fr(table.rows.length)} lignes).`],
+        source: base,
+      };
+    }
+    if (table.rows.length === 0) problems.push(sheet === 'Ressources' ? 'Aucune ressource dans ce planning .mpp.' : 'Aucune tâche dans ce planning .mpp.');
+    return { table, problems, source: base };
+  }
+
   private async prepareDatabase(p: { sourcePath: string; settings?: ImportSettings | undefined }): Promise<PreparedDatabase | undefined> {
     const ext = extname(p.sourcePath).toLowerCase();
+    if (ext === '.mpp') { await this.prepareMpp(p); return undefined; } // IMP-MPP
     if (ext !== '.mdb' && ext !== '.accdb' && ext !== '.odb') return undefined;
     const actor = JSON.stringify(this.s.actor);
     const source = this.readSource(p.sourcePath);
@@ -341,9 +390,12 @@ export class ImportService {
     if (ext === '.xls' || ext === '.ods' || ext === '.xlsm' || ext === '.xlsb') {
       throw new PosError('UNSUPPORTED', 'Ce format de classeur n’est pas lu directement : enregistrez la feuille au format XLSX ou CSV depuis votre tableur, puis importez ce fichier.');
     }
-    // FIN-D, Demande 3 (intégration g44) : .mpp binaire non pris en charge, dit clairement avec la conduite.
+    // IMP-MPP (D-253) : .mpp lu par le lecteur facultatif ; octets bornés, puis ceux de la lecture préparée pendant
+    // l'analyse (`currentMpp`). Composant absent : refus clair de `readMpp`, avec la conduite (XML de projet ou MPX).
     if (ext === '.mpp') {
-      throw new PosError('UNSUPPORTED', 'Le format .mpp (Microsoft Project binaire) n’est pas pris en charge : enregistrez le planning en XML de projet ou en MPX depuis l’outil de planification, puis importez ce fichier.');
+      if (this.currentMpp) return { content: this.currentMpp.content, size: this.currentMpp.size };
+      const content = readBoundedFile(sourcePath, IMPORT_MAX_BYTES, 'Le fichier .mpp');
+      return { content, size: content.byteLength };
     }
     if (ext === '.mdb' || ext === '.accdb' || ext === '.odb') {
       const content = readBoundedFile(sourcePath, IMPORT_MAX_BYTES, ext === '.odb' ? 'Le fichier ODB' : 'Le fichier Access');
@@ -358,6 +410,7 @@ export class ImportService {
     content: Uint8Array,
     settings: ImportSettings,
   ): { table: CsvTable; problems: string[]; refused?: boolean; source: Omit<ImportSource, 'fileName' | 'size' | 'sha256' | 'headerLine' | 'dataRows' | 'emptyLines'> } {
+    if (extname(sourcePath).toLowerCase() === '.mpp') return this.loadMppTable(settings); // IMP-MPP
     const isZip = content.length >= 4 && content[0] === 0x50 && content[1] === 0x4b && content[2] === 0x03 && content[3] === 0x04;
     if (extname(sourcePath).toLowerCase() === '.xlsx' || isZip) return this.loadWorkbook(sourcePath, settings);
     const decoded = decodeBytes(content, settings.encoding ?? 'auto');
@@ -603,6 +656,7 @@ export class ImportService {
 
   private analyse(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }, database?: PreparedDatabase): Analysis {
     this.checkActive();
+    this.currentMpp = this.mppReads.get(p); // IMP-MPP : lecture préparée de cet appel, ou aucune
     const settings = p.settings ?? {};
     const { content, size } = database ?? this.readSource(p.sourcePath);
     const context = this.targetContext(p.target, p.typeKey);
