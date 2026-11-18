@@ -47,12 +47,16 @@ test('parcours Jira Cloud de bout en bout (UC-39)', async () => {
     // Le descripteur n'offre que Basic : identifiant = adresse électronique, jeton d'API saisi après la création.
     await expect(page.getByLabel('Authentification').locator('option')).toHaveCount(1);
     await page.getByLabel('Identifiant', { exact: true }).fill(JIRA_EMAIL);
-    await page.getByLabel('Liaison non chiffrée (http) vers un autre poste acceptée').check().catch(() => undefined);
+    // Le site simulé est sur ce poste (`http://127.0.0.1`) : la liaison locale en http est admise sans case à cocher, et le
+    // formulaire ne la montre pas (`remoteInsecure` de `ConnectionForm.tsx`). Ancienne étape `.check().catch(() => undefined)`
+    // retirée (relance 1, m5) : elle ne cochait rien et avalait l'échec.
+    await expect(page.getByLabel('Liaison non chiffrée (http) vers un autre poste acceptée')).toHaveCount(0);
     await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
-    // Les priorités du site (« Moyenne ») ne sont pas des valeurs de la méthode (Basse, Normale, Haute) : une ligne ainsi
-    // reliée serait refusée, jamais faussée. Sans correspondance de valeurs, la personne décoche la priorité.
-    await expect(page.getByLabel('Synchroniser « Priorité »')).toBeChecked();
-    await page.getByLabel('Synchroniser « Priorité »').uncheck();
+    // Les priorités du site (« Moyenne ») ne sont pas des valeurs de la méthode (Basse, Normale, Haute) : la colonne s'appelle
+    // « Priorité Jira » et n'est pas reliée d'office (relance 1, I2) ; rien n'est décoché à la main.
+    await expect(page.getByLabel('Synchroniser « Priorité »')).not.toBeChecked();
+    await expect(page.getByLabel('Synchroniser « Responsable »')).toBeChecked();
+    await expect(page.getByLabel('Synchroniser « Échéance »')).toBeChecked();
     await page.getByRole('button', { name: 'Créer la connexion' }).click();
     await expect(page.getByRole('heading', { name: 'Connexion « Tickets Jira »' })).toBeVisible();
 

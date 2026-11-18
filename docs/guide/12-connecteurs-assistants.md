@@ -195,17 +195,18 @@ pagination et la règle « JQL bornée » viennent d’extraits et sont **à con
    authentification **Identifiant et mot de passe d’application** (la seule offerte), identifiant : **l’adresse électronique de
    votre compte Atlassian**.
 3. Filtre facultatif **Requête JQL** : par exemple `project = ABC ORDER BY created ASC` pour un seul projet. Laissé vide, la
-   connexion lit tous les tickets que votre compte voit (requête `created >= "1970-01-01"`). Jira refuse une requête sans
-   restriction (par exemple `ORDER BY created` seul) : l’analyse affiche alors « réponse inattendue de l’outil (400) ».
+   connexion lit tous les tickets que votre compte voit (requête `created >= "1970-01-01"`). **Hypothèse, à confirmer sur un
+   site réel** (documentation d’Atlassian non ouverte) : Jira refuserait une requête sans restriction (par exemple
+   `ORDER BY created` seul) ; l’analyse afficherait alors « réponse inattendue de l’outil (400) ».
 4. Après la création, saisissez le **jeton d’API** dans « Jeton d’accès ou clé d’API » puis « Enregistrer dans le coffre » : il
    reste dans le coffre du poste et part dans l’en-tête `Authorization` (Basic), jamais dans l’adresse. Les messages
    « mot de passe d’application » désignent ici ce jeton. **Tester la connexion** fait un seul `GET`.
 5. **Analyser** (aperçu exact : rien n’est écrit) puis **Appliquer** (accord explicite). Colonnes lues : Clé (« ABC-12 »), Titre,
-   Statut, Catégorie de statut (`new`, `indeterminate`, `done`, fixées par Jira), Type, Priorité, Auteur, Responsable, Projet,
+   Statut, Catégorie de statut (`new`, `indeterminate`, `done`, fixées par Jira), Type, Priorité Jira, Auteur, Responsable, Projet,
    Étiquettes, Échéance, Mis à jour. La description n’est pas lue (format riche d’Atlassian). Les **noms de statut, de type et de
-   priorité sont ceux de votre site** : associez les statuts aux états du projet dans l’analyse ; une priorité de Jira
-   (« Moyenne », « Highest »…) qui n’est pas une valeur de la méthode refuse la ligne : décochez « Priorité » ou réglez la
-   correspondance de valeurs.
+   priorité sont ceux de votre site** : associez les statuts aux états du projet dans l’analyse. La colonne « Priorité Jira »
+   n’est **pas** reliée d’office à la priorité de l’action : une priorité de Jira (« Moyenne », « Highest »…) n’est pas une
+   valeur de la méthode et refuserait la ligne ; ne la reliez qu’avec une correspondance de valeurs.
 
 Un ticket est retrouvé par son numéro interne : il reste le même ticket s’il change de projet ou de clé. Un compte Project OS
 qui ne voit pas tous les objets du projet ne crée rien par une synchronisation (garde « compte partiel »).
