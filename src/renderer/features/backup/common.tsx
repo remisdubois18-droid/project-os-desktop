@@ -89,6 +89,33 @@ export const PROGRESS_FAST_MS = 250;
 /** Rythme lent de la détection d'un passage de la sauvegarde programmée quand rien ne tourne (ms). */
 export const PROGRESS_IDLE_MS = 5000;
 
+/**
+ * Suivi de l'opération longue en cours (corps de l'effet de `useBackupProgress`) : lit `backup.progress` peu après le départ,
+ * puis au rythme rapide. `onChange` reçoit chaque réponse (l'opération en cours, ou `null`). Une lecture en échec ne rend
+ * rien (la dernière valeur reste affichée) et la suivante part au rythme rapide : le suivi ne s'arrête jamais de lui-même.
+ * Rend l'arrêt : plus aucune lecture ni réponse rendue ensuite.
+ */
+export function watchBackupProgress(onChange: (progress: BackupProgress | null) => void): () => void {
+  let stop = false;
+  const again = () => {
+    if (!stop) timer = setTimeout(tick, PROGRESS_FAST_MS);
+  };
+  const tick = () =>
+    void call('backup.progress').then(
+      (p) => {
+        if (stop) return;
+        onChange(p);
+        again();
+      },
+      again,
+    );
+  let timer = setTimeout(tick, PROGRESS_FIRST_MS);
+  return () => {
+    stop = true;
+    clearTimeout(timer);
+  };
+}
+
 /** Suit l'opération longue en cours (sauvegarde, vérification, restauration, export) tant que `active`. */
 export function useBackupProgress(active: boolean): BackupProgress | null {
   const [progress, setProgress] = useState<BackupProgress | null>(null);
@@ -97,21 +124,7 @@ export function useBackupProgress(active: boolean): BackupProgress | null {
       setProgress(null);
       return;
     }
-    let stop = false;
-    const tick = () =>
-      void call('backup.progress').then(
-        (p) => {
-          if (stop) return;
-          setProgress(p);
-          timer = setTimeout(tick, PROGRESS_FAST_MS);
-        },
-        () => undefined,
-      );
-    let timer = setTimeout(tick, PROGRESS_FIRST_MS);
-    return () => {
-      stop = true;
-      clearTimeout(timer);
-    };
+    return watchBackupProgress(setProgress);
   }, [active]);
   return progress;
 }
@@ -120,20 +133,27 @@ export function useBackupProgress(active: boolean): BackupProgress | null {
  * Détection économe d'un passage de la sauvegarde programmée (barre de tête, fiche SAV § 4.A 6) : lit `backup.progress`
  * (toujours permise, sans trace au Journal) peu après le départ, puis toutes les 5 s tant que rien ne tourne ; dès qu'un
  * passage programmé est vu, au rythme rapide jusqu'à sa fin, puis de nouveau toutes les 5 s. `onChange` reçoit le passage
- * programmé en cours, sinon `null` : une opération lancée à la main n'est jamais rendue ; une lecture en échec rend `null`
- * et la suivante part au rythme lent. Rend l'arrêt : plus aucune lecture ni réponse rendue ensuite.
+ * programmé en cours, sinon `null` : une opération lancée à la main n'est jamais rendue. Lecture en échec : pendant un
+ * passage déjà vu, rien n'est rendu (la barre garde la dernière valeur) et la suivante part au rythme rapide ; rien vu,
+ * `null` est rendu et la suivante part au rythme lent. Rend l'arrêt : plus aucune lecture ni réponse rendue ensuite.
  */
 export function watchScheduledProgress(onChange: (progress: BackupProgress | null) => void): () => void {
   let stop = false;
+  let seen: BackupProgress | null = null;
   const next = (p: BackupProgress | null) => {
     if (stop) return;
+    seen = p;
     onChange(p);
     timer = setTimeout(tick, p ? PROGRESS_FAST_MS : PROGRESS_IDLE_MS);
   };
   const tick = () =>
     void call('backup.progress').then(
       (p) => next(p?.scheduled ? p : null),
-      () => next(null),
+      () => {
+        if (stop) return;
+        if (seen) timer = setTimeout(tick, PROGRESS_FAST_MS);
+        else next(null);
+      },
     );
   let timer = setTimeout(tick, PROGRESS_FIRST_MS);
   return () => {
@@ -231,19 +251,35 @@ export async function askCancel(): Promise<string | null> {
 /**
  * Barre de progression accessible et bouton d'annulation ; un refus d'annuler est affiché et le bouton redevient actif.
  * `groupLabel` : nom du groupe pour les lecteurs d'écran (« Opération en cours » par défaut ; la barre de tête des autres
- * écrans dit « Sauvegarde programmée en cours »).
+ * écrans dit « Sauvegarde programmée en cours »). `variant="head"` (barre de tête des autres écrans, § 4.A 6) : l'étape
+ * n'est pas une région vivante (la barre de tête annonce elle-même le début et la fin du passage, sans parler à chaque
+ * étape sur tous les écrans) et le chemin du fichier en cours de copie n'est pas affiché (choix d'ORCH) ; l'écran
+ * « Sauvegarde et restauration » garde les deux. `onCancelAccepted` : appelé quand le noyau a accepté l'annulation.
  */
-export function OperationProgress({ label, progress, groupLabel = 'Opération en cours' }: { label: string; progress: BackupProgress | null; groupLabel?: string }) {
+export function OperationProgress({
+  label,
+  progress,
+  groupLabel = 'Opération en cours',
+  variant = 'page',
+  onCancelAccepted,
+}: {
+  label: string;
+  progress: BackupProgress | null;
+  groupLabel?: string;
+  variant?: 'page' | 'head';
+  onCancelAccepted?: () => void;
+}) {
   const [asked, setAsked] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const pct = progress && progress.totalBytes > 0 ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100)) : null;
   const phase = progress?.phase ?? label;
+  const head = variant === 'head';
   return (
     <div className="backup-progress" role="group" aria-label={groupLabel}>
       <div className="backup-progress-head">
         {/* Étape et mention groupées : la mention ne change pas de place quand le pourcentage paraît (D-252). */}
         <span className="backup-progress-title">
-          <strong aria-live="polite">{phase}</strong>
+          <strong aria-live={head ? undefined : 'polite'}>{phase}</strong>
           {progress?.scheduled && (
             <span className="badge badge-info" data-testid="backup-progress-scheduled">
               Sauvegarde programmée
@@ -256,7 +292,7 @@ export function OperationProgress({ label, progress, groupLabel = 'Opération en
       <div className="backup-progress-foot">
         <span className="muted small">
           {progress && progress.totalBytes > 0 ? `${formatBytes(progress.doneBytes)} sur ${formatBytes(progress.totalBytes)}` : 'Préparation…'}
-          {progress?.currentEntry ? ` · ${progress.currentEntry}` : ''}
+          {!head && progress?.currentEntry ? ` · ${progress.currentEntry}` : ''}
         </span>
         <Button
           size="sm"
@@ -265,7 +301,7 @@ export function OperationProgress({ label, progress, groupLabel = 'Opération en
             setAsked(true);
             setRefusal(null);
             void askCancel().then((refus) => {
-              if (refus === null) return;
+              if (refus === null) return onCancelAccepted?.();
               setAsked(false);
               setRefusal(refus);
             });

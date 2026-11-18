@@ -2,8 +2,10 @@
  * Fiche SAV § 4.A 6 (décision du propriétaire du 2026-11-18) — détection économe d'un passage de la sauvegarde programmée
  * pour la barre de tête : `backup.progress` (seule méthode lue, aucune nouvelle) toutes les 5 s quand rien ne tourne ; dès
  * qu'un passage programmé est vu, au rythme rapide de l'avancement (250 ms) jusqu'à sa fin, puis de nouveau toutes les 5 s ;
- * une opération lancée à la main n'est pas rendue ; plus aucune lecture après l'arrêt (démontage). Minuteurs simulés, faux
- * client.
+ * une opération lancée à la main n'est pas rendue ; plus aucune lecture après l'arrêt (démontage). Pendant un passage déjà
+ * vu, une lecture en échec ne fait pas disparaître la barre : la dernière valeur reste, relue au rythme rapide (relecture
+ * adverse, point 3). Le suivi de l'écran de sauvegarde (`watchBackupProgress`) relit de même après un échec. Minuteurs
+ * simulés, faux client.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackupProgress } from '../../src/core/contracts/api/backup';
@@ -28,7 +30,7 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => {
   };
 });
 
-const { PROGRESS_FAST_MS, PROGRESS_IDLE_MS, watchScheduledProgress } = await import('../../src/renderer/features/backup/common');
+const { PROGRESS_FAST_MS, PROGRESS_IDLE_MS, watchBackupProgress, watchScheduledProgress } = await import('../../src/renderer/features/backup/common');
 
 const progress = (scheduled: boolean, doneBytes = 10): BackupProgress => ({
   operation: 'create',
@@ -150,22 +152,116 @@ describe('détection d’un passage programmé', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('lecture en échec : rien n’est rendu, nouvelle lecture au rythme lent', async () => {
-    S.answer = progress(true);
+  it('passage déjà vu, lecture en échec : la barre reste (dernière valeur gardée), relue au rythme rapide', async () => {
+    S.answer = progress(true, 20);
     const seen: (BackupProgress | null)[] = [];
     const stop = watchScheduledProgress((p) => seen.push(p));
     await advance(150);
-    expect(seen.at(-1)).toEqual(progress(true));
+    expect(seen).toEqual([progress(true, 20)]);
+    // Deux lectures en échec de suite : rien ne fait disparaître la barre, chacune relue 250 ms plus tard.
     S.answer = new Error('pont indisponible');
     await advance(250);
     expect(reads()).toBe(2);
+    await advance(250);
+    expect(reads()).toBe(3);
+    expect(seen.filter((p) => p === null)).toEqual([]);
+    expect(seen.at(-1)).toEqual(progress(true, 20));
+    // La lecture suivante réussit : la nouvelle valeur est rendue, toujours au rythme rapide.
+    S.answer = progress(true, 70);
+    await advance(250);
+    expect(reads()).toBe(4);
+    expect(seen.at(-1)).toEqual(progress(true, 70));
+    await advance(250);
+    expect(reads()).toBe(5);
+    // Fin du passage (réponse `null`), puis une lecture en échec : rien n'est plus vu, retour au rythme lent.
+    S.answer = null;
+    await advance(250);
+    expect(seen.at(-1)).toBeNull();
+    S.answer = new Error('pont indisponible');
+    await advance(5000);
+    expect(reads()).toBe(7);
     expect(seen.at(-1)).toBeNull();
     await advance(4999);
-    expect(reads()).toBe(2);
+    expect(reads()).toBe(7);
+    await advance(1);
+    expect(reads()).toBe(8);
+    stop();
+  });
+
+  it('rien vu, lecture en échec : rien n’est rendu, nouvelle lecture au rythme lent (comme avant)', async () => {
+    S.answer = new Error('pont indisponible');
+    const seen: (BackupProgress | null)[] = [];
+    const stop = watchScheduledProgress((p) => seen.push(p));
+    await advance(150);
+    expect(reads()).toBe(1);
+    expect(seen.every((p) => p === null)).toBe(true);
+    await advance(4999);
+    expect(reads()).toBe(1);
     S.answer = progress(true);
     await advance(1);
-    expect(reads()).toBe(3);
+    expect(reads()).toBe(2);
     expect(seen.at(-1)).toEqual(progress(true));
     stop();
+  });
+});
+
+/*
+ * Suivi de l'écran « Sauvegarde et restauration » et de la restauration (`useBackupProgress`, corps de l'effet extrait dans
+ * `watchBackupProgress`) : il s'arrêtait définitivement à la première lecture en échec (la barre de l'écran restait figée).
+ */
+describe('suivi de l’opération en cours (écran de sauvegarde)', () => {
+  it('lit au rythme rapide ; une lecture en échec garde la dernière valeur et relit 250 ms plus tard, tant qu’il est actif', async () => {
+    S.answer = progress(false, 10);
+    const seen: (BackupProgress | null)[] = [];
+    const stop = watchBackupProgress((p) => seen.push(p));
+    await advance(149);
+    expect(reads()).toBe(0);
+    await advance(1);
+    expect(reads()).toBe(1);
+    expect(seen).toEqual([progress(false, 10)]);
+    await advance(250);
+    expect(reads()).toBe(2);
+    // Lectures en échec : aucune valeur rendue (la dernière reste), relecture au rythme rapide, sans s'arrêter.
+    S.answer = new Error('pont indisponible');
+    await advance(250);
+    expect(reads()).toBe(3);
+    await advance(250 * 4);
+    expect(reads()).toBe(7);
+    expect(seen).toEqual([progress(false, 10), progress(false, 10)]);
+    // De nouveau lisible : la valeur suivante est rendue, y compris « plus rien en cours ».
+    S.answer = progress(false, 90);
+    await advance(250);
+    expect(reads()).toBe(8);
+    expect(seen.at(-1)).toEqual(progress(false, 90));
+    S.answer = null;
+    await advance(250);
+    expect(seen.at(-1)).toBeNull();
+    expect(new Set(S.calls)).toEqual(new Set(['backup.progress']));
+    stop();
+  });
+
+  it('arrêt (démontage) après des lectures en échec : plus aucune lecture, plus aucun minuteur', async () => {
+    S.answer = new Error('pont indisponible');
+    const stop = watchBackupProgress(() => undefined);
+    await advance(150 + 250 * 2);
+    expect(reads()).toBe(3);
+    stop();
+    await advance(60_000);
+    expect(reads()).toBe(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('arrêt pendant une lecture en vol : la réponse arrivée après n’est ni rendue ni suivie d’une autre lecture', async () => {
+    S.hold = true;
+    const seen: (BackupProgress | null)[] = [];
+    const stop = watchBackupProgress((p) => seen.push(p));
+    await advance(150);
+    expect(reads()).toBe(1);
+    stop();
+    S.held!(progress(false));
+    await advance(60_000);
+    expect(seen).toEqual([]);
+    expect(reads()).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
