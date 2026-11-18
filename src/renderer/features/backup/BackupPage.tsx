@@ -6,7 +6,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
-import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, useBackupProgress, useScheduleAccess } from './common';
+import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
 import './backup.css';
 
 type Result =
@@ -305,6 +305,8 @@ export function BackupPage() {
   const [inspectPw, setInspectPw] = useState('');
   // Suivi permanent : une opération lancée avant l'affichage de l'écran (navigation) reste visible et annulable.
   const progress = useBackupProgress(true);
+  // La barre de tête d'un passage programmé se tait sur cet écran, qui a la sienne (§ 4.A 6).
+  useMarkBackupPageShown();
   const running = !!busy || !!progress;
 
   const passwordOk = (pw: string, pw2: string) => pw.length >= 8 && pw === pw2;
