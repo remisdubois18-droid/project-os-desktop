@@ -80,7 +80,7 @@
 
 ## Demandes au coordinateur
 
-- (aucune pour l'instant)
+- **BAO-3 (Gantt)** : si sa vue réutilise `--timeline-todo` ou `--timeline-cancelled`, elle hérite des nouvelles valeurs claires (`#4a6fb5`, `#6b7686`). Rien réglé ici ; à voir à l'intégration.
 
 ## Questions au propriétaire
 
@@ -89,3 +89,12 @@
 ## Journal
 
 - 2026-11-18 — fiche écrite au moment A (D-256).
+- 2026-11-18 — session UI-FRISE (UC-16, transversal accessibilité). **Résultat vérifié (essais unitaires) ; pas de preuve d'intégration sur le produit assemblé : l'orchestrateur intègre et vérifie.**
+  - **Fichiers modifiés** : `src/renderer/styles.css` (l. 53-54 seulement : `--timeline-todo` `#5b7fc7` → `#4a6fb5`, 4,96 : 1 ; `--timeline-cancelled` `#9aa3b0` → `#6b7686`, 4,60 : 1 ; ce sont les valeurs proposées par la fiche, reconfirmées par l'essai) ; `tests/unit-web/ui-frise-contraste.test.ts` (nouveau, 9 essais) ; `tests/unit-web/ui-sombre-clair-identique.test.ts` (exception nommée `CHANGED_OK`, deux clés `.timeline-bar.cat-todo | background #1` et `.timeline-bar.cat-cancelled | background #1`, ancienne et seule nouvelle valeur admises ; raison D-255) ; `tests/unit-web/ui-sombre-couleurs.test.ts` (commentaire et condition `if (n === 'sombre')` retirée : les deux paires sont vérifiées dans les deux thèmes). Aucun ajout à un fichier partagé. Bloc sombre non touché.
+  - **Aides de contraste** : `lum`/`ratio` ne sont pas exportées par `ui-sombre-couleurs.test.ts` ; copie de la méthode dans `ui-frise-contraste.test.ts` (règle CH-12 : à signaler, non réécrite autrement). Jetons lus dans `styles.css` ; `--success` d'avant lu dans git (`990da057`).
+  - **Rouge d'abord** : avant le changement, `ui-frise-contraste` : 2 échecs, 3,958 et 2,549 (7 réussis).
+  - **Vert** (un vitest à la fois) : `ui-frise-contraste` 9/9 ; `ui-sombre-clair-identique` 58/58 (essai complet du thème clair) ; `ui-sombre-couleurs` 233/233. `npm run typecheck` ok ; `npm run lint:boundaries` conforme ; `check-overlaps --statique --chantier UI-FRISE` avant et après : aucun chevauchement. Aucun essai ignoré.
+  - **Mutations tuées (4)** : `--timeline-todo` remis trop clair (rouge : contraste) ; jeton sombre changé (rouge : valeurs d'avant) ; `--success` changé (rouge : frise et thème clair) ; `--timeline-cancelled` à `#6b7687` (rouge dans `ui-sombre-clair-identique` : l'exception ne couvre que la valeur voulue). Un autre jeton changé reste rouge (même essai).
+  - **Captures du guide : aucune refaite.** Recherche par pixels des deux anciennes couleurs dans les 120 `docs/guide/images/*.webp`, puis ouverture de `05-planning`, `12-phases`, `14-references`, `l03-export-vue` : seule `05-planning.webp` (`tranche1.spec.ts`, l. 86) montre une frise, et sa barre est « en cours » (`--primary`, inchangé) ; aucune barre « à faire » ni « annulé » n'est visible dans le guide. Le gris `#9aa3b0` trouvé sur beaucoup d'images est la couleur du texte de la barre latérale (faux positif). Liste des images gardées (image → e2e) : vide. `CAPTURES_A_RELIRE.md` non touché. E2E non lancés (rien à refaire).
+  - **Limites** : l'essai de contraste calcule les ratios sur les valeurs des jetons, pas sur un rendu ; pas de parcours e2e sur le produit assemblé. Dépendances installées par `npm ci --ignore-scripts` pour lancer les essais (aucun changement de `package.json`).
+  - **Décisions ouvertes** : aucune pour le propriétaire ; la demande BAO-3 ci-dessus est au coordinateur.
