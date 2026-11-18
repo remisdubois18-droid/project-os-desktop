@@ -14,7 +14,7 @@ export interface AccentFormat {
   /** Fichier du corpus, relatif à `tests/fixtures/formats/`. */
   file: string;
   rtf?: boolean;
-  /** Relecture des valeurs générées (écarts) : faux pour `.pptx` et `.odp`. */
+  /** Relecture des valeurs générées (écarts) : faux pour `.odp` (`.pptx` relu par ses repères, FMT-PPTX). */
   readsBack: boolean;
 }
 
@@ -24,7 +24,7 @@ export const ACCENT_FORMATS: AccentFormat[] = [
   { ext: 'ods', file: 'tableur/note.ods', readsBack: true },
   { ext: 'odp', file: 'presentation/note.odp', readsBack: false },
   { ext: 'xlsx', file: 'tableur/note.xlsx', readsBack: true },
-  { ext: 'pptx', file: 'presentation/note.pptx', readsBack: false },
+  { ext: 'pptx', file: 'presentation/note.pptx', readsBack: true },
   { ext: 'rtf', file: 'texte/note.rtf', rtf: true, readsBack: true },
 ];
 

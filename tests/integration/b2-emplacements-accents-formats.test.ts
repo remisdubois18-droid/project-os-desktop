@@ -5,7 +5,7 @@
  *
  * `.fodt`, `.fods` et `.fodp` (formats à plat) et `.docm`, `.xlsm`, `.pptm`… (macros) passent par les mêmes chemins de code
  * que `.odt`, `.ods`, `.odp`, `.docx`, `.xlsx` et `.pptx` (`parsePlaceholder`, `parseTag`) : ils ne sont pas rejoués ici.
- * La relecture des écarts n'existe pas pour `.pptx` et `.odp` (`readsBack` faux) : l'essai vérifie le rapport « non prise en
+ * La relecture des écarts n'existe pas pour `.odp` (`readsBack` faux ; `.pptx` relu par ses repères depuis FMT-PPTX) : l'essai vérifie le rapport « non prise en
  * charge », la relecture accentuée de ces deux formats n'est pas essayée.
  */
 import { readFileSync } from 'node:fs';
