@@ -294,6 +294,24 @@ describe('RES-PERS2 — lecture partielle : la charge est regroupée par personn
     expect(seen).toEqual(await s.as(s.admin.id));
   }, 60_000);
 
+  it('capacité saisie sous l’autre écriture seulement : mêmes lignes et même capacité qu’un lecteur complet ; LIMITE écrite — la phrase « saisie sous son autre écriture » manque au recalcul', async () => {
+    const s = await partial();
+    await s.a.call('access.selectAccount', { accountId: s.admin.id });
+    // La capacité du projet n'existe plus que sous « J. Martin » (celle de « Jean Martin » est effacée), puis les deux écritures sont fusionnées.
+    await s.a.call('finance.setCapacity', { projectId: s.alpha.id, resource: 'Jean Martin', capacity: null });
+    await s.a.call('finance.setCapacity', { projectId: s.alpha.id, resource: 'J. Martin', capacity: 6 });
+    await s.a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
+    const NOTE = 'Liste des personnes : la capacité appliquée à « Jean Martin » est celle saisie sous son autre écriture « J. Martin ».';
+    const full = await s.as(s.admin.id);
+    expect(financeRows(full.finance)).toEqual([['Jean Martin', 7, 6, 1], ['Paul Roux', 2, null, 0]]);
+    expect(full.finance.explanations.join(' ')).toContain(NOTE);
+    const seen = await s.as(s.reader.id);
+    expect(financeRows(seen.finance)).toEqual([['Jean Martin', 7, 6, 1]]);
+    // Limite connue (fiche, point C) : le recalcul relit la capacité dans la réponse déjà regroupée, sous le nom de la personne ; il ne sait plus
+    // sous quelle écriture elle est saisie. Si cette phrase apparaît ici un jour, la limite est levée : retirer cette ligne et celle du guide.
+    expect(seen.finance.explanations.join(' ')).not.toContain(NOTE);
+  }, 60_000);
+
   it('charge partagée d’un lecteur partiel : le signalement d’une paire refusée se tait aussi', async () => {
     const s = await partial();
     const variants = (w: { nameWarnings: { kind: string; names: string[] }[] }) => w.nameWarnings.filter((n) => n.kind === 'variants').map((n) => n.names);
@@ -326,6 +344,24 @@ describe('RES-PERS2 — données personnelles : export anonymisé, propre au pos
     expect(new Set(names).size).toBe(4);
     expect(distinct!.rows.map((r) => r.decided_by).sort()).toEqual(['Testeur', expect.stringMatching(/^Personne \d+$/)].sort());
     expect(pairs(await a.call('people.list'))).toEqual([['A. Prestataire', 'Ana Prestataire'], ['bruno lopez', 'Bruno Lopez']]);
+  }, 60_000);
+
+  it('variante de casse du nom d’un compte dans un refus (« sophie roy » et le compte « Sophie Roy ») : aucune des deux en clair dans l’export d’un autre compte, deux pseudonymes', async () => {
+    const { a, admin, member } = await team();
+    await member('Sophie Roy', null);
+    await a.call('access.selectAccount', { accountId: admin.id });
+    expect(pairs(await mark(a, 'Sophie Roy', 'sophie roy'))).toEqual([['sophie roy', 'Sophie Roy']]);
+    const dest = join(env!.root, 'export-casse.json');
+    const res = await a.call('backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
+    expect(res.anonymized).toBe(true);
+    const raw = readFileSync(dest, 'utf8');
+    for (const clear of ['sophie roy', 'Sophie Roy']) expect(raw, clear).not.toContain(clear);
+    const row = (JSON.parse(raw).tables as { name: string; rows: Record<string, unknown>[] }[]).find((t) => t.name === 'people_distinct')!.rows[0]!;
+    expect(row.name_a).toMatch(/^Personne \d+$/);
+    expect(row.name_b).toMatch(/^Personne \d+$/);
+    // Deux personnes dites différentes ne reçoivent pas le même pseudonyme ; qui a décidé (le compte qui exporte) reste lisible.
+    expect(row.name_a).not.toBe(row.name_b);
+    expect(row.decided_by).toBe('Marc Petit');
   }, 60_000);
 
   it('le module déclare ses trois tables propres au poste et aucune méthode captée ; les deux méthodes nouvelles sont à l’inventaire des écritures du poste', async () => {
