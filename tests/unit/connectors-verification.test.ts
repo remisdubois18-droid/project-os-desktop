@@ -142,7 +142,7 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       ['ldap', 'conçu'],
       ['microsoft-graph', 'conçu'],
       ['google', 'conçu'],
-      ['jira', 'conçu'],
+      ['jira', TESTED_NETWORK],
       ['trello', 'conçu'],
       ['github-gitlab', 'conçu'],
       ['gitlab', TESTED_NETWORK],
