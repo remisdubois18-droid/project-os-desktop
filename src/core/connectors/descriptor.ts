@@ -79,6 +79,9 @@ export function forbiddenTokenHeader(name: string): boolean {
   return forbiddenHeader(name) || CONTROL_HEADERS.has(name.trim().toLowerCase());
 }
 
+/** « {clé} » d'un paramètre dans une valeur de la requête (D-JT-5) ; toute autre accolade (JSON d'un filtre…) reste telle quelle. */
+const QUERY_PARAM = /\{([a-z][a-z0-9_-]*)\}/g;
+
 const COLUMN_KINDS = ['text', 'date', 'datetime', 'list', 'url'] as const;
 const PAGINATION_KINDS = ['link-header', 'next-page-header', 'offset-total', 'body-cursor', 'odata-next-link'] as const;
 
@@ -94,7 +97,7 @@ export const restSourceDescriptorSchema = z
     alsoFamilies: z.array(z.enum(CONNECTOR_FAMILIES)).max(6).optional(),
     baseUrl: z.strictObject({ suggested: z.string().max(2000).nullable(), hint: z.string().max(500) }),
     auth: z
-      .array(z.enum(['bearer', 'basic', 'oauth2']))
+      .array(z.enum(['bearer', 'basic', 'oauth2', 'key-token']))
       .min(1)
       .max(3)
       .refine((a) => !a.includes('oauth2'), 'L’authentification « oauth2 » n’est pas encore traitée par cette version : jeton ou identifiant seulement.'),
@@ -151,10 +154,18 @@ export const restSourceDescriptorSchema = z
       if (forbiddenTokenHeader(d.tokenHeader)) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'En-tête interdit pour porter le jeton : Authorization, Cookie, Host, Proxy-* et les en-têtes de contrôle de la requête.' });
       if (!d.auth.includes('bearer')) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'Un en-tête de jeton suppose l’authentification « bearer ».' });
       if (Object.keys(d.headers ?? {}).some((h) => h.toLowerCase() === d.tokenHeader!.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'L’en-tête du jeton est déjà un en-tête fixe du descripteur.' });
+      // « key-token » (CONN-JT2) : l'en-tête des deux secrets est composé par l'échange, jamais nommé par un descripteur.
+      if (d.auth.includes('key-token')) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'Un en-tête de jeton ne vaut pas avec l’authentification « key-token » : l’en-tête de la clé et du jeton est composé par l’échange.' });
     }
     const keys = new Set(d.resource.params.map((p) => p.key));
     for (const m of d.resource.path.matchAll(/\{([^}]*)\}/g)) {
       if (!keys.has(m[1]!)) ctx.addIssue({ code: 'custom', path: ['resource', 'path'], message: `Paramètre « ${m[1]} » du chemin non déclaré.` });
+    }
+    // D-JT-5 (CONN-JT2) : « {clé} » dans une valeur de la requête désigne un paramètre déclaré (même forme de clé que le chemin).
+    for (const [name, value] of Object.entries(d.resource.query)) {
+      for (const m of value.matchAll(QUERY_PARAM)) {
+        if (!keys.has(m[1]!)) ctx.addIssue({ code: 'custom', path: ['resource', 'query', name], message: `Paramètre « ${m[1]} » de la requête non déclaré.` });
+      }
     }
     const labels = new Set<string>([SOURCE_ID_COLUMN.toLowerCase()]);
     for (const c of d.records.columns) {
@@ -220,7 +231,7 @@ const DOT_SEGMENT = /^\.{1,2}$/;
 /**
  * Adresse de la première page : chemin du descripteur résolu sous la **racine** de l'adresse de base (le chemin de base
  * terminé par « / », ajouté s'il manque), valeurs des paramètres encodées par `encodeURIComponent`, requête du
- * descripteur et filtres renseignés ajoutés. Ne contrôle ni l'origine ni le chemin de base (c'est l'échange du service).
+ * descripteur (où « {clé} » d'un paramètre déclaré est remplacé par sa valeur, D-JT-5) et filtres renseignés ajoutés. Ne contrôle ni l'origine ni le chemin de base (c'est l'échange du service).
  * Seconde défense : `INTERNAL` si un segment du chemin vaut « . » ou « .. » une fois les valeurs substituées.
  */
 export function resourceUrl(base: string, d: Pick<RestSourceDescriptor, 'resource'>, values: SourceValuesInput): string {
@@ -230,7 +241,10 @@ export function resourceUrl(base: string, d: Pick<RestSourceDescriptor, 'resourc
   }
   const root = base.trim();
   const url = new URL(path.replace(/^\/+/, ''), root.endsWith('/') ? root : `${root}/`);
-  for (const [k, v] of Object.entries(d.resource.query)) url.searchParams.set(k, v);
+  // D-JT-5 : « {clé} » d'un paramètre déclaré, remplacé par sa valeur **brute** en une seule passe (une valeur saisie n'est
+  // jamais relue comme un gabarit) ; l'encodage est celui de `URLSearchParams`, une seule fois.
+  const declared = new Set(d.resource.params.map((p) => p.key));
+  for (const [k, v] of Object.entries(d.resource.query)) url.searchParams.set(k, v.replace(QUERY_PARAM, (m, key: string) => (declared.has(key) ? values.params[key] ?? '' : m)));
   for (const f of d.resource.filters ?? []) {
     const v = values.filters?.[f.key];
     if (v !== undefined && v !== '') url.searchParams.set(f.key, v);
