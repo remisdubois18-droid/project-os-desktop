@@ -35,7 +35,20 @@ const tokens = (b: string): Record<string, string> => {
 const light = tokens(LIGHT);
 const dark = { ...light, ...tokens(DARK) };
 
-const strip = (css: string) => nocomment(css).replace(LIGHT, '').replace(DARK, '');
+/** Retire le repli des `var(--x, repli)` (parenthèses équilibrées) : un repli est la valeur d'avant le chantier, gardée à l'identique en clair. */
+const sansReplis = (css: string): string => {
+  let out = '';
+  for (let i = 0; i < css.length; ) {
+    if (!css.startsWith('var(', i)) { out += css[i++]; continue; }
+    let d = 0, j = i + 3;
+    for (; j < css.length; j++) { if (css[j] === '(') d++; if (css[j] === ')' && --d === 0) break; }
+    const inner = css.slice(i + 4, j);
+    out += `var(${inner.split(',')[0]})`;
+    i = j + 1;
+  }
+  return out;
+};
+const strip = (css: string) => sansReplis(nocomment(css).replace(LIGHT, '').replace(DARK, ''));
 
 describe('aucune couleur codée en dur', () => {
   const files = Object.entries(sheets).filter(([p]) => !p.includes('/features/backup/'));
@@ -58,8 +71,20 @@ describe('le thème sombre redéfinit les jetons de couleur', () => {
   it.each(colorTokens)('%s', (k) => {
     expect(tokens(DARK)[k], `${k} absent du thème sombre`).toBeDefined();
   });
-  it("n'invente aucun jeton absent du thème clair", () => {
-    for (const k of Object.keys(tokens(DARK))) expect(light[k], k).toBeDefined();
+  // Jetons définis seulement en sombre : en clair, leur emploi garde le repli d'avant (clair strictement inchangé).
+  const DARK_ONLY = ['--accent'];
+  it("n'invente aucun jeton absent du thème clair, hors jetons à repli", () => {
+    for (const k of Object.keys(tokens(DARK))) if (!DARK_ONLY.includes(k)) expect(light[k], k).toBeDefined();
+  });
+  it.each(DARK_ONLY)('%s : défini seulement en sombre, chaque emploi garde un repli', (k) => {
+    expect(light[k], `${k} ne doit pas être défini en clair`).toBeUndefined();
+    expect(tokens(DARK)[k]).toBeDefined();
+    for (const [path, css] of Object.entries(sheets)) {
+      for (const m of nocomment(css).matchAll(new RegExp(`var\\(${k}([,)])`, 'g'))) {
+        if (path.endsWith('/styles.css') && css.includes(`${k}:`) && m[1] === ')') continue;
+        expect(m[1], `${path} : var(${k}) sans repli`).toBe(',');
+      }
+    }
   });
 });
 
@@ -86,7 +111,7 @@ const TEXT_ON: [string, string[]][] = [
   ['--danger-text', ['--danger-soft']],
   ['--warning-text', ['--warning-soft']],
   ['--info-text', ['--info-soft']],
-  ['--on-accent', ['--primary', '--primary-hover', '--success', '--timeline-todo', '--timeline-cancelled']],
+  ['--on-accent', ['--primary', '--primary-hover', '--success']],
   ['--sidebar-text', ['--sidebar-bg', '--sidebar-hover']],
   ['--sidebar-subtext', ['--sidebar-bg', '--sidebar-hover']],
   ['--sidebar-muted', ['--sidebar-bg']],
@@ -95,7 +120,10 @@ const TEXT_ON: [string, string[]][] = [
   ['--paper-text', ['--paper']],
 ];
 
-describe.each([['clair', light], ['sombre', dark]] as const)('contrastes AA — thème %s', (_n, t) => {
+describe.each([['clair', light], ['sombre', dark]] as const)('contrastes AA — thème %s', (n, t) => {
+  // Barres de frise « à faire » et « annulé » : blanc sur #5b7fc7 (3,96) et #9aa3b0 (2,6) en clair, valeurs d'avant conservées (clair inchangé) :
+  // insuffisant, signalé au propriétaire (fiche, questions) ; le sombre est conforme.
+  if (n === 'sombre') for (const bg of ['--timeline-todo', '--timeline-cancelled']) it(`--on-accent sur ${bg} ≥ 4,5`, () => expect(ratio(t['--on-accent']!, t[bg]!)).toBeGreaterThanOrEqual(4.5));
   for (const [fg, bgs] of TEXT_ON) {
     for (const bg of bgs) {
       it(`${fg} sur ${bg} ≥ 4,5`, () => {

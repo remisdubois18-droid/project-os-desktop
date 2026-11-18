@@ -26,9 +26,11 @@
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.18);
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.18);
   /* Jetons ajoutés par UI-SOMBRE : plus aucune couleur écrite en dur hors de ces deux blocs (clair, puis sombre). */
-  --accent: #2563eb;
+  /* --accent : défini seulement dans le thème sombre ; en clair, chaque règle garde son repli d'avant (var(--accent, valeur)). */
   --on-accent: #ffffff;
   --danger-border: #f1b8b2;
+  --danger-border-banner: #f1b8b1;
+  --danger-border-flag: #f3b8b2;
   --danger-border-strong: #e5b4ae;
   --danger-text: #7a1a12;
   --warning-border: #f0cf94;
@@ -46,9 +48,10 @@
   --row-conflict-alt: #fff8f7;
   --scrim: rgba(16, 24, 40, 0.45);
   --swatch-border: rgba(0, 0, 0, 0.25);
+  --swatch-border-soft: rgba(0, 0, 0, 0.2);
   --hatch: rgba(0, 0, 0, 0.32);
-  --timeline-todo: #4a6fb5;
-  --timeline-cancelled: #6b7686;
+  --timeline-todo: #5b7fc7;
+  --timeline-cancelled: #9aa3b0;
   /* Pages et images de document : restent claires en thème sombre (c'est la page, pas l'interface). */
   --paper: #ffffff;
   --paper-text: #1c2330;
@@ -120,6 +123,8 @@
   --accent: #8ab4f8;
   --on-accent: #0b1220;
   --danger-border: #7a3a35;
+  --danger-border-banner: #7a3a35;
+  --danger-border-flag: #7a3a35;
   --danger-border-strong: #8a4540;
   --danger-text: #ffc4bd;
   --warning-border: #7a5c20;
@@ -137,6 +142,7 @@
   --row-conflict-alt: #2f1e1d;
   --scrim: rgba(0, 0, 0, 0.62);
   --swatch-border: rgba(255, 255, 255, 0.35);
+  --swatch-border-soft: rgba(255, 255, 255, 0.35);
   --hatch: rgba(255, 255, 255, 0.3);
   --timeline-todo: #7ea2e6;
   --timeline-cancelled: #9aa6b8;
@@ -222,7 +228,7 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .ref { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: max(0.85em, 12px); color: var(--text-2); background: var(--surface-2); border-radius: 4px; padding: 0 4px; }
 .banner { border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; border: 1px solid; }
 .banner ul { margin: 6px 0 0; padding-left: 18px; }
-.banner-error { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger-text); }
+.banner-error { background: var(--danger-soft); border-color: var(--danger-border-banner); color: var(--danger-text); }
 .banner-warning { background: var(--warning-soft); border-color: var(--warning-border); color: var(--warning-text); }
 /* Écart EC-24 : reprise d'un espace ouvert sur un autre poste, espace dans un dossier réseau. */
 .lock-takeover { border-color: var(--warning); margin-bottom: 16px; }

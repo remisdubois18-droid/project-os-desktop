@@ -177,10 +177,15 @@ compte ; sinon le dialogue le dit.
 
 ### Thème : clair, sombre ou comme le système
 
-Le réglage **Thème** de l’interface propose trois choix : **Clair** (celui d’avant, par défaut), **Sombre** et **Comme le
-système** (l’application suit le thème de votre ordinateur, y compris s’il change pendant que vous travaillez). Le choix
-s’applique tout de suite et est **gardé sur ce poste** : il ne change ni vos données, ni l’affichage des autres personnes.
-Les pages de document (aperçus, images de diapositives) restent claires dans le thème sombre : c’est la page, pas l’interface.
+Dans la fenêtre **Personnaliser le menu**, la section **Thème** (en haut de la fenêtre, avant « Partir d’un modèle ») propose trois
+choix : **Clair** (celui d’avant, par défaut), **Sombre** et **Comme le système** (l’application suit le thème de votre
+ordinateur, y compris s’il change pendant que vous travaillez). Le choix s’applique tout de suite et est **gardé sur ce poste** :
+il ne change ni vos données, ni l’affichage des autres personnes. Si l’application est ouverte dans deux fenêtres sur ce poste,
+l’autre fenêtre suit le changement. Les pages de document (aperçus, images de diapositives) restent claires dans le thème
+sombre : c’est la page, pas l’interface.
+
+*Limite connue* : au démarrage, la fenêtre peut s’afficher un très bref instant sur fond clair avant que le thème sombre ne
+s’applique (le fond de la fenêtre native est fixe) ; ce point est signalé à l’équipe technique.
 
 ## Chercher partout
 

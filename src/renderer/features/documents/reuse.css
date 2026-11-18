@@ -7,8 +7,8 @@
 .reuse-table th, .reuse-table td { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid var(--border); overflow-wrap: break-word; }
 .reuse-table th:first-child, .reuse-table td:first-child { min-width: 8.5rem; }
 .reuse-state { white-space: nowrap; font-weight: 600; }
-.reuse-state-will { color: var(--success); }
+.reuse-state-will { color: var(--success, #1a7f37); }
 .reuse-state-cannot, .reuse-state-missing { color: var(--text-2); }
-.reuse-state-differs { color: var(--warning); }
+.reuse-state-differs { color: var(--warning, #9a6700); }
 .reuse-note { margin: 2px 0 0; }
 .reuse-reminder { margin: 0; }

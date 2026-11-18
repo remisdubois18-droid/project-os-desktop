@@ -69,3 +69,106 @@ describe('thème : application à la racine', () => {
     expect(root.style.colorScheme).toBe('light');
   });
 });
+
+// ---- État du poste : setThemeChoice, installTheme, système, valeur inconnue, seconde fenêtre ----
+import { afterEach, beforeEach, vi } from 'vitest';
+
+describe('thème : état du poste (module chargé à neuf à chaque essai)', () => {
+  const attrs: Record<string, string> = {};
+  const root = { setAttribute: (k: string, v: string) => void (attrs[k] = v), style: { colorScheme: '' } };
+  let store: Record<string, string>;
+  let systemDark: boolean;
+  let onSystem: (() => void) | null;
+  let onStorage: ((e: { key: string | null }) => void) | null;
+
+  const charge = async (init: Record<string, string> = {}, opts: { storage?: boolean } = {}) => {
+    store = { ...init };
+    onSystem = null;
+    onStorage = null;
+    for (const k of Object.keys(attrs)) delete attrs[k];
+    root.style.colorScheme = '';
+    vi.resetModules();
+    if (opts.storage !== false) vi.stubGlobal('localStorage', { getItem: (k: string) => (k in store ? store[k]! : null), setItem: (k: string, v: string) => void (store[k] = v) });
+    else vi.stubGlobal('localStorage', undefined);
+    vi.stubGlobal('document', { documentElement: root });
+    vi.stubGlobal('matchMedia', () => ({ get matches() { return systemDark; }, addEventListener: (_: string, f: () => void) => void (onSystem = f) }));
+    vi.stubGlobal('window', { addEventListener: (n: string, f: (e: { key: string | null }) => void) => void (n === 'storage' && (onStorage = f)) });
+    return import('../../src/renderer/shell/theme');
+  };
+  beforeEach(() => { systemDark = false; });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('installTheme sans choix enregistré : « Clair »', async () => {
+    const t = await charge();
+    t.installTheme();
+    expect(t.getThemeChoice()).toBe('clair');
+    expect(attrs['data-theme']).toBe('light');
+  });
+
+  it('installTheme relit le choix du poste et l’applique', async () => {
+    const t = await charge({ [THEME_STORAGE_KEY]: 'sombre' });
+    t.installTheme();
+    expect(t.getThemeChoice()).toBe('sombre');
+    expect(attrs['data-theme']).toBe('dark');
+    expect(root.style.colorScheme).toBe('dark');
+  });
+
+  it('une valeur inconnue en stockage retombe sur « Clair » et ne casse rien', async () => {
+    const t = await charge({ [THEME_STORAGE_KEY]: 'violet' });
+    t.installTheme();
+    expect(t.getThemeChoice()).toBe('clair');
+    expect(attrs['data-theme']).toBe('light');
+  });
+
+  it('setThemeChoice applique tout de suite, garde le choix et prévient les abonnés', async () => {
+    const t = await charge();
+    t.installTheme();
+    const vu = vi.fn();
+    const off = t.subscribeTheme(vu);
+    t.setThemeChoice('sombre');
+    expect(attrs['data-theme']).toBe('dark');
+    expect(store[THEME_STORAGE_KEY]).toBe('sombre');
+    expect(t.getThemeChoice()).toBe('sombre');
+    expect(vu).toHaveBeenCalledTimes(1);
+    off();
+    t.setThemeChoice('clair');
+    expect(vu).toHaveBeenCalledTimes(1);
+    expect(attrs['data-theme']).toBe('light');
+  });
+
+  it('« Comme le système » : suit le système au démarrage et quand il change ; « Sombre » ne le suit pas', async () => {
+    const t = await charge({ [THEME_STORAGE_KEY]: 'systeme' });
+    systemDark = true;
+    t.installTheme();
+    expect(attrs['data-theme']).toBe('dark');
+    systemDark = false;
+    onSystem!();
+    expect(attrs['data-theme']).toBe('light');
+    t.setThemeChoice('sombre');
+    systemDark = false;
+    onSystem!();
+    expect(attrs['data-theme']).toBe('dark');
+  });
+
+  it('une seconde fenêtre qui change le choix est suivie (événement storage) ; une autre clé est ignorée', async () => {
+    const t = await charge();
+    t.installTheme();
+    store[THEME_STORAGE_KEY] = 'sombre';
+    onStorage!({ key: 'autre.cle' });
+    expect(attrs['data-theme']).toBe('light');
+    onStorage!({ key: THEME_STORAGE_KEY });
+    expect(t.getThemeChoice()).toBe('sombre');
+    expect(attrs['data-theme']).toBe('dark');
+    delete store[THEME_STORAGE_KEY];
+    onStorage!({ key: null });
+    expect(t.getThemeChoice()).toBe('clair');
+    expect(attrs['data-theme']).toBe('light');
+  });
+
+  it('sans stockage disponible, le choix vaut pour la session', async () => {
+    const t = await charge({}, { storage: false });
+    t.installTheme();
+    t.setThemeChoice('sombre');
+    expect(attrs['data-theme']).toBe('dark');
+  });
+});

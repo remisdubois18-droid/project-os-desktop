@@ -3,6 +3,8 @@
  * (stockage local du navigateur de l'application, jamais dans l'espace de travail ni sur un serveur) et appliqué à la
  * racine du document par l'attribut `data-theme` (`light` | `dark`) ; toutes les couleurs sont des variables de `styles.css`.
  * Sans choix enregistré, « Clair » s'applique : l'interface reste telle qu'avant.
+ * Limite : le thème est posé au démarrage du rendu ; la fenêtre native a un fond clair fixe (`src/main/main.ts`), donc un bref instant clair
+ * peut précéder le thème sombre (demande au coordinateur : fond de fenêtre selon le choix du poste).
  */
 export type ThemeChoice = 'clair' | 'sombre' | 'systeme';
 export type ResolvedTheme = 'light' | 'dark';
@@ -91,11 +93,19 @@ export function setThemeChoice(choice: ThemeChoice): void {
   apply();
 }
 
-/** Au démarrage (avant le premier rendu) : relit le choix du poste, l'applique et suit le système. */
+/** Au démarrage : relit le choix du poste, l'applique, suit le système et suit une autre fenêtre du même poste (événement `storage`). */
 export function installTheme(): void {
   if (installed) return;
   installed = true;
   current = readStoredThemeChoice(storage());
   apply();
   if (typeof matchMedia === 'function') matchMedia(QUERY).addEventListener('change', () => current === 'systeme' && apply());
+  // Une seconde fenêtre change le choix (ou vide le stockage : clé nulle) : celle-ci le relit et l'applique.
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', (e: { key: string | null }) => {
+      if (e.key !== null && e.key !== THEME_STORAGE_KEY) return;
+      current = readStoredThemeChoice(storage());
+      apply();
+    });
+  }
 }

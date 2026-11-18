@@ -72,11 +72,17 @@ Trois choix de thème, contrastes vérifiés sur tous les écrans principaux, gu
 
 ## Demandes au coordinateur
 
-- **Branchement du panneau** (bloquant pour l'usage, pas pour le reste) : `ThemeChoicePanel` (`src/renderer/shell/theme-panel.tsx`) est prêt
-  mais **n'est monté nulle part** : le panneau existant de personnalisation (`src/renderer/shell/menu/MenuCustomizer.tsx`) n'est ni attribué
-  ni partagé avec ce chantier. Demande : ajouter `import { ThemeChoicePanel } from '../theme-panel';` et `<ThemeChoicePanel />` dans la fenêtre
-  « Personnaliser le menu » (par ex. avant la section « Partir d’un modèle »). Sans cela, le thème n'est choisissable que par le stockage local
-  (`projectos.ui.theme` = `clair` | `sombre` | `systeme`), ce que fait l'essai e2e.
+- **Branchement du panneau** (acceptée par l'orchestrateur, relance 1 ; reste à faire à l'intégration) : `ThemeChoicePanel`
+  (`src/renderer/shell/theme-panel.tsx`) n'est monté nulle part. Montage attendu dans `src/renderer/shell/menu/MenuCustomizer.tsx` :
+  `import { ThemeChoicePanel } from '../theme-panel';` et `<ThemeChoicePanel />` **dans la fenêtre « Personnaliser le menu » (titre posé ligne 135),
+  en première position, juste avant la section « Partir d’un modèle »** (`<section aria-labelledby="menu-templates-h">`). Le panneau rend un
+  `<fieldset>` de légende **« Thème »** avec trois boutons radio **« Clair »**, **« Sombre »**, **« Comme le système »**. Le paragraphe du guide
+  (`01-installer-demarrer.md`, « Thème : clair, sombre ou comme le système ») décrit exactement cela : si le montage est ailleurs ou libellé
+  autrement, corriger le guide. Sans ce montage, le thème n'est choisissable que par le stockage local (`projectos.ui.theme` = `clair` | `sombre` | `systeme`).
+- **Fond de la fenêtre native** (`src/main/main.ts:279`, `backgroundColor: '#f5f6f8'`, fichier d'un autre) : la promesse « sans flash » n'est pas tenue.
+  Demande : choisir le fond de la fenêtre selon le choix du poste (par ex. lire le thème enregistré, ou `nativeTheme.shouldUseDarkColors` pour
+  « Comme le système », et donner un fond sombre `#11151c` — valeur de `--bg` sombre — au démarrage) ; tant que ce n'est pas fait, un bref instant clair
+  peut précéder le thème sombre. Limite écrite dans le guide.
 - **Intégration en dernier** : les feuilles ajoutées depuis par les autres chantiers, et `features/backup/**` (exclu), doivent n'utiliser que les
   variables (`tests/unit-web/ui-sombre-couleurs.test.ts` le vérifie, hors `features/backup/**`) ; relever à nouveau les contrastes
   (`tests/e2e/ui-sombre-contrastes.spec.ts`) après leur intégration.
@@ -128,3 +134,35 @@ Trois choix de thème, contrastes vérifiés sur tous les écrans principaux, gu
     (Demandes) donc le choix n'est pas atteignable par l'interface ; le guide décrit le réglage tel qu'il sera une fois monté ; pages publiques et `features/backup/**` non traitées ;
     Windows/macOS non essayés.
   - **Décisions ouvertes** : voir Questions au propriétaire (défaut, portée du choix) et Demandes au coordinateur (montage du panneau, relevé final après intégration).
+
+### Relance 1 (2026-11-18) — suite de la relecture adverse « à corriger »
+
+**Ce qui remplace le journal ci-dessus** : la section « Écarts au thème clair » de la première session est **caduque** — en clair, chaque valeur calculée est désormais celle de la base `990da057` (essai ci-dessous). Les deux fonds de frise sont revenus à `#5b7fc7` et `#9aa3b0` : leur texte blanc reste insuffisant en clair (3,96 et 2,6), **constat d'avant le chantier**, à trancher par le propriétaire (question ci-dessous) ; le sombre est conforme.
+
+**Constats**
+- **I1 — fait.** `--accent` n'est plus défini en clair (`styles.css:29`, commentaire) ; il l'est seulement en sombre (`styles.css:123`). Les quatre règles gardent leur repli d'origine, rétabli : `communications.css:9` (`var(--accent, currentColor)`, jamais modifié), `search.css` `.search-option.active` (`#1d4ed8`), `board-models.css` `.board-copy-progress > span` (`#2457c5`), `viewer.css` et `kanban-select.css` (`#2563eb`). `.portfolio-dot` : nouveau jeton `--swatch-border-soft` (0,2 en clair, `styles.css:51`), le jeton `--swatch-border` (0,25) restant pour les autres. Autres écarts que l'essai a révélés et qui sont corrigés : bordures rouges fusionnées → trois jetons exacts `--danger-border` `#f1b8b2`, `--danger-border-banner` `#f1b8b1` (`.banner-error`), `--danger-border-flag` `#f3b8b2` (`finance.css:18`, `portfolio.css:20`) ; frise `--timeline-todo`/`--timeline-cancelled` d'origine (`styles.css:53-54`).
+- **I1 — essai** : `tests/unit-web/ui-sombre-clair-identique.test.ts` compare, déclaration par déclaration (couleurs, bordures, fonds, jetons résolus comme le navigateur, `var(--x, repli)` compris), les valeurs calculées du clair de **toutes** les feuilles de `src/renderer` (hors `features/backup/**`) à celles lues par `git show 990da057:…`. Rouge d'abord : 6 échecs sur 57, exactement les écarts ci-dessus (les quatre signalés, `.banner-error`, les deux barres de frise, `.finance-flag-danger`, `.portfolio-flag-danger`). `ui-sombre-couleurs.test.ts` : les replis `var(--x, valeur)` ne comptent plus comme couleur en dur ; `--accent` est déclaré « sombre seulement » (absent du clair, chaque emploi avec repli) ; l'exigence blanc sur frise ≥ 4,5 ne porte plus que sur le sombre (clair conservé tel qu'avant).
+- **I2 — fait.** Tous les replis supprimés sont rétablis à l'identique (32 règles, ex. `viewer.css` : `var(--surface-2, #eee)` et `var(--surface-2, #f3f4f6)`). `documents.css:43` `.documents-preview` garde `color: var(--paper-text)` : **le sombre en a besoin** (la page reste blanche, le texte hérité serait clair) ; en clair elle vaut `--text` (`#1c2330`), donc rien ne change ; c'est la seule déclaration ajoutée admise par l'essai.
+- **I3 — fait.** Aucune phrase « sans flash » n'existait dans le texte de la fiche ni du guide (elle ne figurait que dans la consigne de lancement) ; le commentaire de `theme.ts` (« avant le premier rendu ») est reformulé et la limite écrite : fiche (Demandes), guide (« Limite connue ») et `theme.ts`. Demande au coordinateur ajoutée : fond de la fenêtre native selon le choix du poste (`src/main/main.ts:279`).
+- **I4 — fait côté fiche et guide.** Demande acceptée, montage laissé à l'orchestrateur ; emplacement et libellés exacts écrits dans « Demandes » (fenêtre « Personnaliser le menu », première position avant « Partir d’un modèle », fieldset « Thème », boutons « Clair », « Sombre », « Comme le système ») ; le paragraphe du guide (`01-installer-demarrer.md`) est réécrit pour correspondre mot pour mot.
+- **Mineur — essais de `theme.ts`** : `ui-sombre-theme.test.ts` ajoute 7 essais directs (`installTheme` sans choix, avec choix, valeur inconnue ; `setThemeChoice` : application, stockage, abonnés ; « Comme le système » au démarrage et à chaque changement du système, « Sombre » indifférent ; sans stockage). Ils passent aussi sur l'ancien code (comportement déjà correct) ; seul l'essai suivant était rouge.
+- **Mineur — événement `storage`** : `theme.ts:105` ; une seconde fenêtre qui change le choix (ou vide le stockage, clé nulle) est suivie ; une autre clé est ignorée. Rouge d'abord avec l'ancien `theme.ts` : 1 échec, 12 réussis (13) ; vert ensuite.
+- **Mineur — « 236 puis 235 »** : vérifié en rejouant le commit `e950b0d` : 235 = `ui-sombre-theme` + `ui-sombre-couleurs` ; 236 = ces deux fichiers + `ui-sombre-panneau` (1 essai). Le « retour à 235 » du journal avait été relevé sur deux fichiers, pas trois : aucun essai perdu.
+
+**Commandes exécutées (décomptes recopiés des sorties)**
+- `node scripts/controle/check-overlaps.mjs --statique --chantier UI-SOMBRE` : début « aucun chevauchement trouvé » ; fin (après le journal) : « Verdict : aucun chevauchement trouvé ».
+- `npm ci --ignore-scripts` (environnement vierge) : 375 paquets.
+- Rouge : `npx vitest run tests/unit-web/ui-sombre-clair-identique.test.ts` : 6 échoués, 51 réussis, 0 ignoré (57). `npx vitest run tests/unit-web/ui-sombre-theme.test.ts` (ancien `theme.ts`) : 1 échoué, 12 réussis (13).
+- Vert : les quatre fichiers `ui-sombre-*` (theme, couleurs, panneau, clair-identique) : **301 réussis, 0 échoué, 0 ignoré** (4 fichiers).
+- Mutations tuées (4) sur les essais de valeurs du clair et de couleurs : `--accent` remis dans le clair (4 échecs) ; repli `#2457c5` retiré de `board-models.css` (2) ; `--swatch-border-soft` clair à 0,25 (1) ; `--timeline-todo` clair modifié (1) ; fichiers restaurés, retour à 287 réussis sur ces deux fichiers.
+- Dix fichiers existants qui lisent des feuilles de style (toasts, T8, petite fenêtre, charte, extensions, D3, sm10, D2a) : **9 fichiers réussis, 1 échoué ; 125 réussis, 4 échoués, 0 ignoré (129)**. **Les 4 échecs sont dans `tests/unit/d2a-etiquettes-couleurs.test.ts`** (« palette des étiquettes : contrastes lus dans kanban-labels.css ») : il lit des valeurs hexadécimales littérales dans `kanban-labels.css` que la première session a remplacées par des variables. Régression de ce chantier, **non corrigée** : le fichier d'essai n'est pas attribué (voir Demandes) et rétablir des couleurs en dur contredirait la mission.
+- `npm run typecheck` : réussi (sans erreur). `npm run lint:boundaries` : « Frontières d’architecture : conformes ».
+- `node scripts/build.mjs` : « Build terminé ». `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/ui-sombre-contrastes.spec.ts --trace off` : **1 réussi**, 0 échoué ; relevé : 0 texte sous le seuil sur chacun des écrans relevés, dans les deux thèmes (accueil et 9 rubriques). Les relevés finaux et l'e2e complet restent à faire à l'intégration, en dernier.
+
+**Demandes au coordinateur (nouvelles)**
+- `tests/unit/d2a-etiquettes-couleurs.test.ts` (non attribué) : lire les valeurs des étiquettes dans le bloc `:root` de `styles.css` (jetons `--label-<couleur>-bg|fg|border`) au lieu de `kanban-labels.css` ; le sombre est déjà couvert par `ui-sombre-couleurs.test.ts`. À régler avant d'intégrer ce chantier.
+- Fond de la fenêtre native et montage du panneau : voir les deux premières demandes ci-dessus.
+
+**Question au propriétaire (nouvelle)** : en thème clair, le texte blanc des barres de frise « à faire » et « annulé » est sous le seuil AA (3,96 et 2,6) depuis avant le chantier ; conservé à l'identique (règle « clair inchangé »). Les assombrir change les captures du guide : à décider.
+
+**Limites** : l'essai de comparaison lit la base par `git show 990da057` (historique git requis ; il échoue explicitement si la base est absente d'un clone superficiel) ; il compare les valeurs lues dans les feuilles, pas un rendu navigateur ; aucune capture du guide regénérée ni comparée ; aucun contrôle visuel humain du sombre ; le panneau n'est toujours pas atteignable par l'interface tant qu'il n'est pas monté.
