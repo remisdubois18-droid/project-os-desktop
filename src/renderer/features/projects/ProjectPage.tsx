@@ -35,7 +35,7 @@ import { ProjectSheet } from './ProjectSheet';
 import { CalendarView } from './views/CalendarView';
 import { KanbanView } from './views/KanbanView';
 import { ListView } from './views/ListView';
-import { TimelineView } from './views/TimelineView';
+import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { callIfAllowed, callOrIfAllowed } from '../../components/permissions';
@@ -56,7 +56,7 @@ function renderView(view: ViewDef, ctx: ProjectContext) {
     case 'kanban':
       return <KanbanView view={view} ctx={ctx} />;
     case 'timeline':
-      return <TimelineView view={view} ctx={ctx} />;
+      return <PlanningSwitch view={view} ctx={ctx} />;
     case 'calendar':
       return <CalendarView view={view} ctx={ctx} />;
   }

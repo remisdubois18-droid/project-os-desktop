@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/bao-3-gantt`
 - **UC** : UC-16 (une vue de plus sur les mêmes éléments), UC-20 (jalons montrés sur le Gantt, en lecture) ; les lignes de base sont écartées au moment A (hors mission)
-- **État** : prévu — moment A du 2026-11-18 (D-256) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-18 (moment A, D-256) ; livré sur la branche, à intégrer et vérifier par l'orchestrateur
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Réponse du propriétaire du 2026-11-18 (D-255) : Gantt « SVAR React Gantt ». Ajouter une **vue Gantt complète**,
   à côté de la frise (`TimelineView.tsx`), sans la modifier :
@@ -219,7 +219,22 @@
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Avis de licence incomplet pour 7 copies regroupées** (`scripts/licences-lib.mjs`, `noticesText`, zone COORD). Ces paquets `@svar-ui/*`
+   sont MIT d'après leur `package.json` mais **n'embarquent aucun fichier de licence** : `core-locales@2.6.2`, `grid-locales@2.7.6`,
+   `lib-dom@0.14.2` et `@0.12.2`, `lib-react@1.3.0` et `@1.3.1`, `lib-state@1.10.1`. `dist/THIRD_PARTY_NOTICES.txt` écrit pour eux
+   « (aucun fichier de licence dans le paquet) » ; la MIT demande de joindre l'avis. Proposition : pour ces seuls paquets, reprendre le
+   texte MIT de XB Software d'un paquet frère (`@svar-ui/react-gantt/license.txt`, SHA-256 `fea7a9fb…99d6`), sous une liste fermée
+   (nom et version) ; ou une décision différente du coordinateur. Rien n'a été changé dans `licences-lib.mjs` hors de la ligne `SHIPPED`.
+2. **Conflits attendus à l'intégration** (annoncés par la fiche) : ligne `SHIPPED` de `scripts/licences-lib.mjs`, fin de `SCOPED_EXTERNAL`
+   de `scripts/dependency-scopes.mjs`, `package.json` (une ligne en `devDependencies`) et `package-lock.json` (31 entrées `@svar-ui/*` et
+   `date-fns` écrites par `npm install --save-dev --save-exact @svar-ui/react-gantt@2.8.3`) : à fusionner et à régénérer avec BAO-6.
+3. **Cartes de sources** : `dist/renderer/assets/GanttView-*.js.map` contient la chaîne `cdn.svar.dev` (texte source de
+   `@svar-ui/react-core` et `react-editor`, jamais exécuté). Le code construit (`.js`, `.css`, `.html`) n'en contient aucune, et les cartes
+   sont exclues du paquet livré (`electron-builder.yml` : `'!dist/**/*.map'`) ; l'e2e le vérifie. Si le coordinateur veut zéro occurrence
+   même dans `dist/*.map`, il faut un réglage de `vite.config.mts` (zone COORD), par exemple des cartes sans `sourcesContent`.
+4. **Premier morceau d'interface chargé à la demande** : `PlanningSwitch` charge la vue Gantt par `lazy(() => import('./GanttView'))`,
+   d'où un fichier `dist/renderer/assets/GanttView-*.js` (291 Kio, 92 Kio compressés) et `GanttView-*.css` (52 Kio, 8 Kio compressés) à
+   côté de `index-*.js`. Le paquet principal ne porte pas SVAR. Chargement vérifié depuis `file:` par l'e2e (politique de contenu inchangée).
 
 ## Questions au propriétaire
 
@@ -232,7 +247,81 @@
 3. **Liens typés et recalcul.** La mission couvre les liens fin → début, sans décalage et sans recalcul automatique (le lien du
    noyau n'a pas de type). Faut-il ouvrir plus tard une suite pour les quatre types de lien avec décalage et le décalage
    automatique des successeurs ? Cette suite changerait le contrat des liens.
+4. **Règles du calcul (propositions écrites à l'écran et au guide, à confirmer)** : éléments annulés hors du calcul ; éléments terminés
+   gardés avec leurs dates ; « au plus tôt » = dates prévues (rien n'est repoussé) ; critique = marge totale nulle ou négative ; la fin du
+   projet est la fin prévue la plus tardive des éléments calculés ; un jalon dure 0 jour, à la fin de sa journée ; le filtre d'affichage ne
+   change pas le calcul (tous les éléments datés du Planning y entrent).
+5. **Geste à la souris** : glisser une barre la décale d'un nombre de jours du **calendrier** (une case = un jour), alors que le clavier
+   décale d'un jour de **travail**. Faut-il aligner la souris sur les jours de travail (sauter les week-ends à la dépose) ?
 
 ## Journal
 
 2026-11-18 — fiche écrite au moment A (D-256).
+
+2026-11-18 — session BAO-3 (moment A). Fichiers, preuves, limites ci-dessous ; l'orchestrateur intègre et vérifie sur le produit assemblé.
+
+**UC couverts (partiellement, sur la branche)** : UC-16 (vue Gantt, une vue de plus sur les mêmes éléments, filtre commun) ; UC-20 en
+lecture (jalons d'étape `plannedEnd` montrés, jamais modifiés). Lignes de base : hors mission.
+
+**Licence (avant le paquet)** : `@svar-ui/react-gantt@2.8.3` installé d'abord à part, puis dans le dépôt ; `license.txt` lu (MIT, XB Software,
+SHA-256 `fea7a9fb3122f697765242e0e61c9313024b10c82f5cc1ea8d67e7f63de899d6`) ; 31 copies installées, toutes MIT (24 paquets `@svar-ui/*`
+dont deux en deux versions, `date-fns` 3.6.0) ; pair React `>=18` satisfait par 19.3. Revue écrite et commitée dans `docs/DEPENDENCIES.md`
+(commit `4ded5d9`) **avant** le commit du paquet (`41b7526`). Version 2.8.3 gardée (dernière au registre, celle de l'évaluation). Faits
+nouveaux relevés sur le paquet : `"productTrial": true` dans son `package.json` ; les composants de thème de `@svar-ui/react-core`
+posent un lien vers `cdn.svar.dev/fonts/wxi/wx-icons.css` ; l'éditeur de `@svar-ui/react-editor` charge CodeMirror et TinyMCE sur des
+serveurs extérieurs : rien de cela n'est employé ni présent dans le code construit.
+
+**Fichiers attribués créés** : `src/core/domain/critical-path.ts` ; `src/renderer/features/projects/gantt/` (`GanttView.tsx`,
+`PlanningSwitch.tsx`, `planning-mode.ts`, `gantt-dates.ts`, `gantt-model.ts`, `gantt-write.ts`, `gantt-messages.ts`, `gantt.css`,
+`gantt-switch.css`) ; `tests/unit/bao3-chemin-critique.test.ts`, `bao3-adaptateur-gantt.test.ts`, `bao3-ecriture-gantt.test.ts`,
+`bao3-garde-licence.test.ts` ; `tests/unit-web/bao3-bascule-gantt.test.ts` (`.test.ts` : la configuration n'inclut pas `.test.tsx`) ;
+`tests/e2e/bao3-gantt.spec.ts` ; cette fiche.
+**Fichiers partagés (ajouts seulement)** : `docs/DEPENDENCIES.md` (une ligne au tableau « Autres composants », un paragraphe de revue) ;
+`docs/guide/04-projets-vues.md` (section « Le Gantt » à la fin de « Les vues », aucune phrase sur la frise modifiée).
+**Passages bornés** : `ProjectPage.tsx` (l. 38 : import `PlanningSwitch` à la place de `TimelineView` ; l. 59 : `case 'timeline'` rend
+`PlanningSwitch`) ; `package.json` (une ligne `"@svar-ui/react-gantt": "2.8.3"` en `devDependencies`) ; `package-lock.json` (écrit par
+npm) ; `scripts/licences-lib.mjs` (`SHIPPED`) ; `scripts/dependency-scopes.mjs` (une entrée et son commentaire). `icons.tsx` non touché.
+Aucun fichier de la frise ni d'UI-FRISE touché ; aucune méthode, table, migration ni contrat nouveau.
+
+**Choix de réalisation** : fin exclusive de SVAR vérifiée dans `@svar-ui/gantt-store` (`inclusiveEnd` ne change que l'affichage de la
+grille) ; l'adaptateur ajoute un jour. Seule `@svar-ui/react-gantt/style.css` est importée (sans `@font-face` ni adresse) ; variables
+`--wx-*` redéfinies sur les jetons du produit ; grille de SVAR masquée (`columns={false}`) : les en-têtes vides et attributs ARIA relevés
+par BAO-0 n'apparaissent plus (e2e). Gestes de SVAR interceptés (`api.intercept` rend `false`) : la vue écrit par `items.update` /
+`links.create` / `links.delete`, puis les données relues redessinent ; éditeur, ajout, suppression et réordonnancement de SVAR refusés ;
+liens autres que fin → début refusés avec une phrase. Bascule flottante à droite du bouton « Filtrer » (aucune ligne de plus : essai t8 à
+1280×813). Calendrier des marges : `loadTeamCalendar` (équipe du projet). Libellés SM-27 : « jalon d'étape », onglet « Étapes et jalons ».
+
+**Vérifications exécutées et résultats**
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-3` : au début et à la fin, « aucun chevauchement trouvé » (une note
+  préexistante « UC-16 dans plusieurs fiches »).
+- Calcul, rouges d'abord : `npx vitest run tests/unit/bao3-chemin-critique.test.ts` sur une ébauche → 12 échecs sur 12 ; puis 12 sur 12.
+  Mutations tuées (6) : `critical: totalFloat <= 0` → `< 0` (10 échecs) ; `Math.min` → `Math.max` au passage arrière (7) ; marge libre sans
+  successeur → 0 (2) ; rang avant le premier début `1 - k` → `-k` (1) ; retard `gap < 0` → `<= 0` (2) ; boucle sur soi ignorée (1).
+- Adaptateur, écritures, garde (essais écrits après le code ; leur pouvoir est prouvé par mutations, 8 tuées) : fin SVAR `+ 1` retiré (2
+  échecs) ; `getTime() - 1` retiré (2) ; sens du lien inversé (2) ; contrôle « début non écrit » retiré (1) ; comparaison avant annulation
+  retirée (1) ; `rev` frais remplacé (1) ; `criticalPath={null}` ajouté à la vue (1) ; `all.css` importée (1).
+- Un seul vitest à la fois : essais BAO-3 et listes figées (`licences-lib`, `paquet-sans-dependance-execution`, `bundle-net`,
+  `b1-portee-pdfjs`) : 9 fichiers, 78 réussis. Essais voisins (Planning, guide, mots, frontières) : 33 fichiers, 602 réussis, 1 ignoré
+  (préexistant). `tests/unit` + `tests/unit-web` en entier : 819 fichiers réussis ; **5 fichiers rouges (15 essais)**, dont
+  `e-methode-mots` (mes libellés « phase », **corrigé**, 96 sur 96 ensuite) et 14 essais du lecteur ONE WebAssembly
+  (`one-wasm-component`, `one-wasm-parity`, `formats-pieces`, `formats-matrix`) **rouges à l'identique sur `claude/scr-integration`**
+  (arbre de travail séparé, même commande) : composant facultatif non préparé ici, sans lien avec BAO-3. 72 ignorés (préexistants).
+- `npm run typecheck` : propre. `npm run lint:boundaries` : conformes. `npm run licenses` : code 0, `@svar-ui/*` et `date-fns` contrôlés.
+- `node scripts/build.mjs` : réussi (47 paquets regroupés) ; contrôle après regroupement sans écart.
+- e2e (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs …` après construction) : `bao3-gantt.spec.ts` 2 sur 2 (bascule, barres,
+  flèches, hachures, liste des marges comptées à la main, Alt + flèches et Alt + Maj + flèches, glisser à la souris, liens par le
+  formulaire et le bouton « × », « Annuler » au clavier, retards, attributs ARIA, aucun texte anglais, thème sombre, choix gardé, aucune
+  requête hors du poste avec preuve que l'écoute voit le morceau chargé ; produit construit sans `cdn.svar.dev` hors `.map`, avis MIT de
+  SVAR présent). Rejoués sans changement : `plan-pdf-frise`, `cal-planning-comptes`, `cal-planning-references`, `phases`,
+  `t8-planning-echelle-couloirs` (4), `t8-comptes-limites` (2), `tl1-tableau-libre-dates` (4), `tl3-comptes-limites`,
+  `tl3-filtres-complets` (4), `tl3c-export-vues` (6) : tous verts. Un rouge rencontré en cours (`t8 … tient à 1280×813`, la bascule
+  ajoutait une ligne) a été corrigé par la bascule flottante, puis rejoué vert.
+- Poids : vue Gantt chargée à la demande, +92 Kio de JS et +8 Kio de CSS compressés.
+
+**Limites** : la lecture seule (copie partielle, projet non modifiable, compte sans `items.update`) est écrite dans le code et les phrases
+mais **non prouvée par e2e** ; les barres du dessin de SVAR sont focalisables sans nom accessible (la liste est le chemin clavier et
+lecteur d'écran) ; pas d'axe-core (non ajouté, consigne) ; pas de zoom ni d'échelle au choix (un jour par case de 32 px) ; un lien vers
+un élément du projet hors de la vue est écarté du calcul et non dessiné ; une dépendance vers un autre projet est une mention ; la souris
+décale en jours du calendrier (question 5) ; aucun essai sous Windows.
+
+**Décisions ouvertes** : questions 1 à 5 ci-dessus ; demandes 1 à 4 au coordinateur.
