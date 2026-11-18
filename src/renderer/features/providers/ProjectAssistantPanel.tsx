@@ -18,6 +18,7 @@ import { callIfAllowed } from '../../components/permissions';
 import type { ProjectContext } from '../types';
 import { AnonymizedPreview } from './AnonymizedPreview';
 import { AnswerView } from './AnswerView';
+import { localFirst } from '../../../core/providers/local-first';
 import { plural } from '../../components/text';
 import { dataClassesSummary } from './DataSettingsPanel';
 
@@ -169,7 +170,8 @@ function ProjectAssistantBody({ ctx, connections, readiness }: { ctx: ProjectCon
     if (focusAnswer > 0) answerRef.current?.focus();
   }, [focusAnswer]);
 
-  const chosen = connections.find((c) => c.id === configId) ?? connections[0];
+  // IA du PC en priorité (IA-ANON, étape 2) : sans choix de la personne, une connexion de ce poste d'abord.
+  const chosen = connections.find((c) => c.id === configId) ?? localFirst(connections);
   const input = chosen
     ? {
         configId: chosen.id,
