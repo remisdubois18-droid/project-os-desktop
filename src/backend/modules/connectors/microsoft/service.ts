@@ -821,6 +821,8 @@ export class MicrosoftService {
           { sendId: id, ...(p.meetingId ? { meetingId: p.meetingId } : {}) },
         );
       });
+      // La trace « envoyé » est écrite : elle porte désormais le refus d'un second usage de cet accord.
+      RESERVED.delete(out.fingerprint);
       return this.sends({ projectId: p.projectId }).find((x) => x.id === id)!;
     } finally {
       if (release) RESERVED.delete(out.fingerprint);
