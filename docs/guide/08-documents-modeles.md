@@ -320,6 +320,16 @@ Quand un document et les données du projet ne disent plus la même chose, l’�
 **Reporter dans la donnée** (confirmation, tracé) ou régénérer ; pour régénérer en gardant les valeurs saisies dans le
 document, voir « Reprendre les valeurs d’un document ».
 
+**Présentations PowerPoint (`.pptx`).** Une présentation produite par l’application se relit aussi : chaque valeur
+générée y est encadrée de repères invisibles (des caractères qui ne s’affichent pas, écrits dans le texte de la
+diapositive, des notes de l’orateur ou d’une cellule de tableau). Modifiez la valeur dans l’éditeur : l’écart apparaît
+avec sa provenance et se reporte comme pour un document Word. Si une saisie a effacé le début ou la fin d’une valeur
+(par exemple en retapant la valeur et la suite de la phrase d’un seul geste), l’application ne devine pas la valeur :
+elle dit quelle valeur est concernée et propose de régénérer le document ou de le comparer dans son éditeur. Les repères
+suivent le texte copié (un copier-coller de la diapositive ou la couche de texte d’un PDF exporté les emporte, sans les
+afficher). Éprouvé avec LibreOffice Impress sous Linux ; **pas essayé avec PowerPoint**. Les présentations `.pptm` et
+`.odp` ne sont pas relues : l’écran le dit.
+
 ![Divergence](images/d03-divergence.webp)
 
 ## Statut, recherche, versions à examiner

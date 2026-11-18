@@ -12,6 +12,8 @@
  */
 import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, missingMarker, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
 import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
+// FMT-PPTX (UC-28) : pose des repères de relecture autour des valeurs insérées (`core/documents/pptx-divergence.ts`).
+import { markValueRuns } from '../documents/pptx-divergence';
 
 type Atom = { t: 'c'; ch: string; run: XmlElement } | { t: 'n'; node: XmlNode; transparent: boolean };
 
@@ -191,6 +193,8 @@ const DRAWING_PLAN: RenderPlanEngine = {
 
 export class DrawingRenderer {
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
+  /** FMT-PPTX : vrai pour la présentation produite (jamais l'aperçu) : chaque valeur insérée est encadrée de ses repères. */
+  markers = false;
   private readonly plan: RenderBudget;
 
   constructor(
@@ -205,6 +209,7 @@ export class DrawingRenderer {
     else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
     const text = cell.text === null ? missingMarker(cell.label) : cell.text;
     const out = textRuns(text, rPr);
+    if (this.markers) markValueRuns(out, where);
     this.budget.spend(text.length, out.reduce((n, x) => n + (x.type === 'element' ? elementNodeCount(x) : 1), 0));
     return out;
   }

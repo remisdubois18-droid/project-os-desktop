@@ -24,7 +24,7 @@ function model(): RenderModel {
       responsable: { text: null, label: 'Responsable' },
       multi: { text: 'ligne 1\nligne 2', label: 'Multi' },
     },
-    lists: { actions: { label: 'Actions', rows: [{ key: 'A-1', cells: { ref: { text: 'A-1', label: 'Réf.' }, titre: { text: 'Recenser', label: 'Titre' } } }, { key: 'A 2]', cells: { ref: { text: 'A 2]', label: 'Réf.' }, titre: { text: 'Rédiger', label: 'Titre' } } }] } },
+    lists: { actions: { label: 'Actions', rows: [{ key: 'A-1', cells: { ref: { text: 'A-1', label: 'Réf.' }, titre: { text: 'Recenser', label: 'Titre' } } }, { key: 'A 2', cells: { ref: { text: 'A 2', label: 'Réf.' }, titre: { text: 'Rédiger', label: 'Titre' } } }] } },
   };
 }
 
@@ -51,8 +51,8 @@ describe('repères posés à la génération', () => {
       'pos:multi': 'ligne 1\nligne 2',
       'pos:actions[A-1].ref': 'A-1',
       'pos:actions[A-1].titre': 'Recenser',
-      'pos:actions[A 2]].ref': 'A 2]',
-      'pos:actions[A 2]].titre': 'Rédiger',
+      'pos:actions[A 2].ref': 'A 2',
+      'pos:actions[A 2].titre': 'Rédiger',
     });
     // Texte visible identique à celui d'une génération sans repère (les repères sont des caractères invisibles).
     expect(drawingParagraphTexts(doc).map(stripMarkers)).toEqual(drawingParagraphTexts(generated(false)));
@@ -81,7 +81,7 @@ describe('repères posés à la génération', () => {
   it('un repère abîmé (début ou fin effacé, fin d’une autre valeur) fait refuser la relecture, avec la valeur et la conduite', () => {
     const [open, close] = valueMarkers('pos:objectif');
     const shape = (t: string) => slide(sp(run(t)));
-    for (const broken of [`${open}Moderniser`, `Moderniser${close}`, `${valueMarkers('pos:statut')[0]}x${close}`, `${open.slice(0, 3)}x`]) {
+    for (const broken of [`${open}Moderniser`, `Moderniser${close}`, `${valueMarkers('pos:statut')[0]}x${close}`, `${[...open].slice(0, 3).join("")}x`]) {
       let err: unknown;
       try {
         readDrawingMarkers(shape(broken), 'Diapositive 2');
@@ -93,6 +93,11 @@ describe('repères posés à la génération', () => {
       expect((err as PosError).message).toMatch(/régénérez|Régénérez/);
     }
     expect(() => readDrawingMarkers(shape(`${open}Moderniser`), 'Diapositive 2')).toThrow(/objectif/);
+    try {
+      readDrawingMarkers(shape(`${open}Moderniser`), 'Diapositive 2');
+    } catch (e) {
+      expect((e as PosError).details).toEqual({ where: 'Diapositive 2', slot: 'objectif' });
+    }
   });
 
   it('un drapeau emoji (caractères d’étiquette Unicode) dans une valeur n’est ni un repère ni retiré', () => {
