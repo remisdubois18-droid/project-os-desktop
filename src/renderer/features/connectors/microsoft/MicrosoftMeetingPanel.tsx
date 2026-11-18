@@ -8,6 +8,7 @@
  */
 import { useId, useState } from 'react';
 import type { M365Account, M365InvitePreview, MailSendPreview } from '../../../../core/contracts/api/connectors';
+import { invitationDefaults } from '../../../../core/connectors/microsoft/invitation';
 import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -20,11 +21,12 @@ function Invite({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M
   const uid = useId();
   const meeting = ctx.project.items.find((i) => i.id === ctx.meetingId);
   const roles = meeting ? findType(ctx.project.method.definition, meeting.typeKey)?.roles : undefined;
-  const day = typeof (roles?.date && meeting?.fields[roles.date]) === 'string' ? String(meeting!.fields[roles!.date!]).slice(0, 10) : '';
+  // Jour et heures repris de la réunion ; sans heure dans la réunion, aucune n'est inventée : elle est à saisir.
+  const defaults = invitationDefaults(roles?.date ? meeting?.fields[roles.date] : undefined);
   const [subject, setSubject] = useState(meeting?.title ?? '');
-  const [date, setDate] = useState(day);
-  const [start, setStart] = useState('09:00');
-  const [end, setEnd] = useState('10:00');
+  const [date, setDate] = useState(defaults.date);
+  const [start, setStart] = useState(defaults.start);
+  const [end, setEnd] = useState(defaults.end);
   const [location, setLocation] = useState('');
   const [attendees, setAttendees] = useState('');
   const [body, setBody] = useState('');
@@ -59,7 +61,7 @@ function Invite({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M
       <FormField label="Date" htmlFor={`${uid}-date`}>
         <input id={`${uid}-date`} type="date" value={date} onChange={(e) => edit(setDate)(e.target.value)} />
       </FormField>
-      <FormField label="Début" htmlFor={`${uid}-start`} hint={`Heures de ce poste (${timeZone}).`}>
+      <FormField label="Début" htmlFor={`${uid}-start`} hint={`Heures de ce poste (${timeZone}).${defaults.start ? '' : ' La réunion n’a pas d’heure dans Project OS : saisissez-la.'}`}>
         <input id={`${uid}-start`} type="time" value={start} onChange={(e) => edit(setStart)(e.target.value)} />
       </FormField>
       <FormField label="Fin" htmlFor={`${uid}-end`}>

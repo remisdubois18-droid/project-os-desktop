@@ -56,7 +56,8 @@ describe('portées des tables de M sur un espace réel', () => {
     // Copies d'échange `files/connectors/<connexion>/` propres au poste comme leurs connexions (chantier
     // `sync-fichiers-hors-portee`, tranche T1 de `sync-documents`) : `stationFileDirs` ajouté, rien d'autre ne change.
     // CONN-M365 (2026-11-18, migration `connectors.0007`) : comptes Microsoft 365 du poste et traces de leurs envois, propres au poste.
-    expect(connectors.replication).toEqual({ stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends'], stationFileDirs: ['connectors'], uncapturedMethods: ['connectors.*'] });
+    // CONN-M365, relance 1 (I3) : la vie du compte Microsoft 365 (genre d'historique `m365_account`) est propre au poste.
+    expect(connectors.replication).toEqual({ stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends'], stationFileDirs: ['connectors'], stationEventKinds: ['m365_account'], uncapturedMethods: ['connectors.*'] });
     expect(stationDataOf(BACKEND_MODULES).fileDirs).toContain('connectors');
 
     // `providers` (M-19 répondue) : quatre tables propres au poste (dont `provider_answers`, T6), aucune portée, aucune méthode captée.

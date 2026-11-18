@@ -21,6 +21,8 @@ export interface SimulatedEvent {
   location?: { displayName: string };
   categories?: string[];
   lastModifiedDateTime?: string;
+  /** `normal`, `personal`, `private` ou `confidential` ; rendu seulement si la demande le sélectionne (`$select`). */
+  sensitivity?: string;
 }
 
 export interface IdpLogEntry {
@@ -69,6 +71,8 @@ export interface SimulatedM365 {
     omitRefresh: boolean;
     /** Délai de réponse du point de jetons, en millisecondes. */
     tokenDelayMs: number;
+    /** Création d'événement : réponse sans identifiants (forme inattendue). */
+    omitEventIds: boolean;
   };
   /** Jetons d'accès acceptés par Graph. */
   validAccess: Set<string>;
@@ -121,7 +125,7 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
   const codes = new Map<string, { challenge: string; redirectUri: string; scope: string }>();
   const refreshTokens = new Map<string, string>();
   let counter = 0;
-  const defaults = (): SimulatedM365['options'] => ({ expiresIn: 3600, tokenError: null, graphRespond: [], graphCut: null, pageSize: 100, nextLink: null, grantedScope: null, omitRefresh: false, tokenDelayMs: 0 });
+  const defaults = (): SimulatedM365['options'] => ({ expiresIn: 3600, tokenError: null, graphRespond: [], graphCut: null, pageSize: 100, nextLink: null, grantedScope: null, omitRefresh: false, tokenDelayMs: 0, omitEventIds: false });
 
   const sim = {
     tenant,
@@ -241,7 +245,12 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
       const skip = Number(u.searchParams.get('$skip') ?? '0');
       const tz = /outlook\.timezone="([^"]+)"/.exec((req.headers.prefer as string | undefined) ?? '')?.[1] ?? 'UTC';
       const all = sim.events.filter((e) => e.start.dateTime >= from.slice(0, 19) && e.start.dateTime < to.slice(0, 19));
-      const page = all.slice(skip, skip + sim.options.pageSize).map((e) => ({ ...e, start: { timeZone: tz, ...e.start }, end: { timeZone: tz, ...e.end } }));
+      // Comme Graph : seules les propriétés demandées par `$select` sont rendues (la confidentialité n'est lue que si elle est demandée).
+      const selected = new Set((u.searchParams.get('$select') ?? '').split(','));
+      const page = all.slice(skip, skip + sim.options.pageSize).map((e) => {
+        const { sensitivity, ...rest } = e;
+        return { ...rest, ...(selected.has('sensitivity') ? { sensitivity: sensitivity ?? 'normal' } : {}), start: { timeZone: tz, ...e.start }, end: { timeZone: tz, ...e.end } };
+      });
       const more = skip + sim.options.pageSize < all.length;
       const next = new URL(`${sim.graph}/v1.0/me/calendarView${u.search}`);
       next.searchParams.set('$skip', String(skip + sim.options.pageSize));
@@ -250,8 +259,16 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
     if (req.method === 'POST' && u.pathname === '/v1.0/me/events') {
       const event = JSON.parse(body) as Record<string, unknown>;
       const same = sim.created.find((c) => c.transactionId === event.transactionId);
-      if (!same) sim.created.push(event);
-      return json(res, 201, { id: `evenement-${sim.created.length}`, webLink: 'https://outlook.exemple.test/evenement' });
+      if (!same) {
+        sim.created.push(event);
+        // Comme Outlook : l'événement créé figure ensuite dans l'agenda de la personne, sous son identifiant.
+        const n = sim.created.length;
+        const at = (k: 'start' | 'end') => String((event[k] as { dateTime?: string } | undefined)?.dateTime ?? '');
+        sim.events.push({ id: `evenement-${n}`, iCalUId: `uid-cree-${n}`, subject: String(event.subject ?? ''), start: { dateTime: at('start') }, end: { dateTime: at('end') } });
+      }
+      const n = same ? sim.created.indexOf(same) + 1 : sim.created.length;
+      if (sim.options.omitEventIds) return json(res, 201, { webLink: 'https://outlook.exemple.test/evenement' });
+      return json(res, 201, { id: `evenement-${n}`, iCalUId: `uid-cree-${n}`, webLink: 'https://outlook.exemple.test/evenement' });
     }
     if (req.method === 'POST' && u.pathname === '/v1.0/me/sendMail') {
       if (!String(req.headers['content-type'] ?? '').startsWith('text/plain')) return json(res, 400, { error: { code: 'BadRequest', message: 'MIME attendu en text/plain' } });

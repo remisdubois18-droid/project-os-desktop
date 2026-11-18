@@ -233,4 +233,17 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0008_m365_evenement_cree',
+    description: 'Connecteurs (chantier CONN-M365, relance 1) : identifiants de l’événement Outlook créé par une invitation, gardés dans la trace de l’envoi',
+    up(db) {
+      db.exec(`
+        -- Invitation aboutie : identifiant Graph et iCalUId de l'événement créé dans Outlook, rendus par Graph. Ils servent
+        -- au relevé d'agenda à ne pas reproposer en doublon l'événement d'une réunion du projet. NULL : courriel, échec, ou
+        -- réponse sans identifiant. Colonnes ajoutées, aucune ligne réécrite (la trace reste non modifiable).
+        ALTER TABLE connector_m365_sends ADD COLUMN event_id TEXT;
+        ALTER TABLE connector_m365_sends ADD COLUMN event_ical_uid TEXT;
+      `);
+    },
+  },
 ];
