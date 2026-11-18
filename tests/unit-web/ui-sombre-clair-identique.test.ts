@@ -99,6 +99,15 @@ const ADDED_OK: Record<string, string> = {
   '.documents-preview | color #1': 'le sombre en a besoin (page claire) ; en clair, égale à --text hérité',
 };
 
+/**
+ * Écarts voulus par rapport à la base (clé → ancienne valeur, seule valeur nouvelle admise). Raison : D-255, contraste AA des barres de
+ * frise en clair (`--timeline-todo` / `--timeline-cancelled`, texte blanc ≥ 4,5 : 1). Toute autre valeur reste rouge.
+ */
+const CHANGED_OK: Record<string, { ancien: string; nouveau: string }> = {
+  '.timeline-bar.cat-todo | background #1': { ancien: '#5b7fc7', nouveau: '#4a6fb5' },
+  '.timeline-bar.cat-cancelled | background #1': { ancien: '#9aa3b0', nouveau: '#6b7686' },
+};
+
 describe('thème clair : valeurs calculées identiques à la base', () => {
   it('la base est lisible (historique git présent)', () => {
     expect(baseOf('src/renderer/styles.css')).toContain('--primary: #2b5797');
@@ -112,6 +121,8 @@ describe('thème clair : valeurs calculées identiques à la base', () => {
     for (const [k, v] of a.values) {
       if (k.startsWith(':root | --') && !(k in b.tokens)) { /* jeton de base supprimé */ }
       const nv = b.values.get(k);
+      const ok = CHANGED_OK[k];
+      if (ok && v === ok.ancien && nv === ok.nouveau) continue; // D-255 : contraste AA des barres de frise en clair
       if (nv !== v) diffs.push(`${k}\n   base : ${v}\n   clair : ${nv ?? '(absent)'}`);
     }
     for (const [k, v] of b.values) {
