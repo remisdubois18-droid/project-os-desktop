@@ -475,7 +475,7 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
   }
 });
 
-test('détection câblée et économe (lectures comptées côté processus principal) : au repos sur « Projets », au plus 3 lectures en 11 s ; sur l’écran de sauvegarde pendant un passage, la barre de tête ne lit rien', async () => {
+test('détection câblée et économe (lectures comptées côté processus principal) : au repos sur « Projets », au plus 3 lectures en 11 s ; sur l’écran de sauvegarde, au repos et pendant un passage, la barre de tête ne lit rien', async () => {
   test.setTimeout(180_000);
   const poste = sandbox();
   const cle = join(poste.root, 'cle-usb');
@@ -510,10 +510,19 @@ test('détection câblée et économe (lectures comptées côté processus princ
     expect(auRepos.length).toBeGreaterThanOrEqual(2);
     expect(auRepos.length).toBeLessThanOrEqual(3);
 
-    // Passage programmé, écran de sauvegarde affiché : seul l'écran suit l'avancement (une suite de lectures au rythme
-    // rapide : jamais deux lectures à moins de 250 ms) ; la barre de tête, suspendue, ne lit rien.
+    // Écran de sauvegarde affiché : seul l'écran suit l'avancement, par une seule suite de lectures au rythme rapide (chacune
+    // part 250 ms après la réponse de la précédente : jamais deux lectures à moins de 250 ms) ; la barre de tête, suspendue,
+    // ne lit rien. Au repos d'abord : une lecture de la détection (toutes les 5 s) couperait en deux un écart de 250 ms.
     await nav(page, 'Sauvegarde et restauration');
     const propre = page.getByRole('group', { name: 'Opération en cours' });
+    await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
+    const ecartMin = (t: number[]) => Math.min(...t.slice(1).map((x, i) => x - t[i]!));
+    const ecranRepos = Date.now();
+    await page.waitForTimeout(6_000);
+    const surEcranAuRepos = await lectures(ecranRepos, Date.now());
+    expect(surEcranAuRepos.length).toBeGreaterThanOrEqual(15);
+    expect(ecartMin(surEcranAuRepos)).toBeGreaterThanOrEqual(240);
+    // Pendant un passage (le processus principal, occupé par la copie, répond plus lentement : moins de lectures).
     await page.evaluate(() => {
       void (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('backup.scheduleRunNow' as never, undefined as never);
     });
@@ -524,10 +533,9 @@ test('détection câblée et économe (lectures comptées côté processus princ
     const pendant = await lectures(debut, fin);
     // Le passage tournait encore à la fin de la fenêtre.
     expect((await api<BackupProgress | null>(page, 'backup.progress'))?.scheduled).toBe(true);
-    const ecarts = pendant.slice(1).map((t, i) => t - pendant[i]!);
-    expect(pendant.length).toBeGreaterThanOrEqual(4);
+    expect(pendant.length).toBeGreaterThanOrEqual(3);
     expect(pendant.length).toBeLessThanOrEqual(9);
-    expect(Math.min(...ecarts)).toBeGreaterThanOrEqual(240);
+    expect(ecartMin(pendant)).toBeGreaterThanOrEqual(240);
     await expect(barreDeTete(page)).toHaveCount(0);
     await api(page, 'backup.cancel');
     await expect(propre).toHaveCount(0, { timeout: 60_000 });
