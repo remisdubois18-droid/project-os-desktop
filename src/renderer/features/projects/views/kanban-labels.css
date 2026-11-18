@@ -4,15 +4,15 @@
  * fond / texte / contour : texte sur fond ≥ 4,5 : 1 et contour sur le fond de la carte ≥ 3 : 1 (contrôlé par
  * `tests/unit/d2a-etiquettes-couleurs.test.ts`, qui lit ce fichier). Un seul thème (clair) existe.
  */
-.kanban-label { --label-bg: #e3e6eb; --label-fg: #2f3744; --label-border: #6b7686; }
-.kanban-label[data-label-color='bleu'] { --label-bg: #dbe7fb; --label-fg: #12356e; --label-border: #2b5797; }
-.kanban-label[data-label-color='vert'] { --label-bg: #d9f0e0; --label-fg: #0f4f26; --label-border: #17703a; }
-.kanban-label[data-label-color='jaune'] { --label-bg: #fdf0b8; --label-fg: #5c4300; --label-border: #8a6500; }
-.kanban-label[data-label-color='orange'] { --label-bg: #fde1c8; --label-fg: #6b3100; --label-border: #b45309; }
-.kanban-label[data-label-color='rouge'] { --label-bg: #fbd9d5; --label-fg: #7a1810; --label-border: #b42318; }
-.kanban-label[data-label-color='violet'] { --label-bg: #e8defa; --label-fg: #43237f; --label-border: #6d3fc0; }
-.kanban-label[data-label-color='rose'] { --label-bg: #fbdbe8; --label-fg: #7a1745; --label-border: #be185d; }
-.kanban-label[data-label-color='gris'] { --label-bg: #e3e6eb; --label-fg: #2f3744; --label-border: #6b7686; }
+.kanban-label { --label-bg: var(--label-gris-bg); --label-fg: var(--label-gris-fg); --label-border: var(--label-gris-border); }
+.kanban-label[data-label-color='bleu'] { --label-bg: var(--label-bleu-bg); --label-fg: var(--label-bleu-fg); --label-border: var(--label-bleu-border); }
+.kanban-label[data-label-color='vert'] { --label-bg: var(--label-vert-bg); --label-fg: var(--label-vert-fg); --label-border: var(--label-vert-border); }
+.kanban-label[data-label-color='jaune'] { --label-bg: var(--label-jaune-bg); --label-fg: var(--label-jaune-fg); --label-border: var(--label-jaune-border); }
+.kanban-label[data-label-color='orange'] { --label-bg: var(--label-orange-bg); --label-fg: var(--label-orange-fg); --label-border: var(--label-orange-border); }
+.kanban-label[data-label-color='rouge'] { --label-bg: var(--label-rouge-bg); --label-fg: var(--label-rouge-fg); --label-border: var(--label-rouge-border); }
+.kanban-label[data-label-color='violet'] { --label-bg: var(--label-violet-bg); --label-fg: var(--label-violet-fg); --label-border: var(--label-violet-border); }
+.kanban-label[data-label-color='rose'] { --label-bg: var(--label-rose-bg); --label-fg: var(--label-rose-fg); --label-border: var(--label-rose-border); }
+.kanban-label[data-label-color='gris'] { --label-bg: var(--label-gris-bg); --label-fg: var(--label-gris-fg); --label-border: var(--label-gris-border); }
 
 .kanban-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .kanban-label {

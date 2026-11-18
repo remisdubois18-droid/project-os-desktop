@@ -175,6 +175,13 @@ compte ; sinon le dialogue le dit.
 > d’équipe ne sont pas encore synchronisés entre les postes ; les dispositions enregistrées sur un poste sont
 > retirées quand ce poste rejoint un point de synchronisation.
 
+### Thème : clair, sombre ou comme le système
+
+Le réglage **Thème** de l’interface propose trois choix : **Clair** (celui d’avant, par défaut), **Sombre** et **Comme le
+système** (l’application suit le thème de votre ordinateur, y compris s’il change pendant que vous travaillez). Le choix
+s’applique tout de suite et est **gardé sur ce poste** : il ne change ni vos données, ni l’affichage des autres personnes.
+Les pages de document (aperçus, images de diapositives) restent claires dans le thème sombre : c’est la page, pas l’interface.
+
 ## Chercher partout
 
 Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace »), ouvre une petite fenêtre ; la combinaison

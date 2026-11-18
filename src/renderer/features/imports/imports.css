@@ -19,7 +19,7 @@
 .imports-fingerprint code { font-size: 0.85rem; }
 .imports-columns select, .imports-values select, .imports-preview select { width: auto; max-width: 100%; }
 .imports-values { display: grid; gap: 6px; }
-.imports-row-error { background: #fff8f0; }
+.imports-row-error { background: var(--row-error); }
 .imports-flag { color: var(--warning); font-weight: 650; font-size: 0.85rem; }
 .imports-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; }
 .imports-counts li { padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }

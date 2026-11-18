@@ -31,8 +31,8 @@
 .connectors-messages { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 2px; }
 .connectors-error { color: var(--danger); }
 .connectors-warning { color: var(--warning); }
-.connectors-row-error { background: #fff5f5; }
-.connectors-row-conflict { background: #fffaf0; }
+.connectors-row-error { background: var(--row-danger); }
+.connectors-row-conflict { background: var(--row-conflict); }
 .connectors-done { font-weight: 600; }
 .connectors-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .connectors-history > li { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 4px; }
