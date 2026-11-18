@@ -4,13 +4,16 @@
  * du titre de l'écran, annoncé sans prendre le focus (`role="status"`), et non plus en bas de la liste des projets.
  * Un Observateur parcourt « Mon travail », la liste des projets et « Sauvegarde et restauration » sans qu'aucun refus d'une
  * méthode `backup.*` soit inscrit au Journal (l'écran n'appelle pas ce que le compte n'a pas le droit de lire, § 4.D).
+ * Barre de tête d'un passage programmé (§ 4.A 6) : refus de son « Annuler » pour un Observateur, annonce polie du début et
+ * de la fin par une zone d'état toujours montée, focus rendu au titre de l'écran quand elle disparaît, lectures de
+ * `backup.progress` comptées côté processus principal (relecture adverse, points 1, 2, 5, 6 et 7).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BackupProgress } from '../../src/core/contracts/api/backup';
-import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
 import { stubSaveDialog } from './w3-6-aide';
 
@@ -18,6 +21,25 @@ const PW = 'mot-de-passe-programme-e2e';
 /** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté, le profil simulé (CH-88). */
 const reglagesDuPoste = (p: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(p.profile, 'AppData', 'Roaming', 'Project OS') : p.userData);
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+/** Barre de tête d'un passage programmé, dans l'emplacement `moduleBanners`. */
+const barreDeTete = (page: Page) => page.locator('[data-module-banners]').getByRole('group', { name: 'Sauvegarde programmée en cours' });
+/** Zone d'état de la barre de tête (toujours montée, masquée visuellement) et ses phrases (`SCHEDULED_ANNOUNCE`). */
+const zone = (page: Page) => page.locator('[data-module-banners]').getByTestId('backup-scheduled-announce');
+const ANNONCE = {
+  debut: 'Sauvegarde programmée en cours : son avancement et le bouton Annuler sont en tête de l’écran.',
+  fin: 'Sauvegarde programmée terminée.',
+  annulee: 'Sauvegarde programmée annulée : elle sera refaite à l’échéance suivante.',
+};
+/** La zone d'état est en place : une seule, `role="status"`, masquée visuellement (classe `sr-only`, 1 px au plus). */
+async function zoneEnPlace(page: Page): Promise<void> {
+  await expect(zone(page)).toHaveCount(1);
+  await expect(zone(page)).toHaveAttribute('role', 'status');
+  await expect(zone(page)).toHaveClass(/(^| )sr-only( |$)/);
+  const boite = (await zone(page).boundingBox())!;
+  expect(boite.width * boite.height).toBeLessThanOrEqual(1);
+}
+/** Retire le poste d'essai (lest compris) après la fermeture de l'application (précédent : `opening-progress.spec.ts`). */
+const retirerPoste = (p: Sandbox): void => rmSync(p.root, { recursive: true, force: true, maxRetries: 3 });
 const nav = (page: Page, name: string) => menu(page).getByRole('button', { name, exact: true }).click();
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -242,11 +264,28 @@ test('Observateur : « Annuler » pendant une sauvegarde programmée — refus a
     // Le bouton est de nouveau actif tant que le passage dure (il n'est pas resté sur « Annulation… »).
     await expect(annuler).toBeEnabled();
     await expect(barre.getByRole('button', { name: 'Annulation…' })).toHaveCount(0);
-    // Le passage n'est pas annulé : il aboutit et écrit sa sauvegarde.
-    await expect(barre).toHaveCount(0, { timeout: 180_000 });
+
+    // Même refus depuis la barre de tête d'un autre écran (« Mon travail ») : affiché dans la barre, bouton de nouveau actif.
+    await nav(page, 'Mon travail');
+    const tete = barreDeTete(page);
+    await expect(tete).toBeVisible();
+    await expect(zone(page)).toHaveText(ANNONCE.debut);
+    const annulerTete = tete.getByRole('button', { name: 'Annuler', exact: true });
+    await expect(annulerTete).toBeEnabled();
+    await annulerTete.click();
+    await expect(tete.getByTestId('backup-cancel-refused')).toContainText('ne peut être annulée que par un compte qui a le droit de sauvegarder');
+    await expect(page.getByRole('alert').filter({ hasText: 'ne peut être annulée' })).toHaveCount(1);
+    await expect(annulerTete).toBeEnabled();
+    await expect(tete.getByRole('button', { name: 'Annulation…' })).toHaveCount(0);
+    // Le passage n'est pas annulé : il aboutit et écrit sa sauvegarde. Sa fin est annoncée ; le focus, laissé dans la barre
+    // par le clic sur « Annuler », revient au titre de l'écran.
+    await expect(tete).toHaveCount(0, { timeout: 180_000 });
+    await expect(zone(page)).toHaveText(ANNONCE.fin);
+    await expect(page.locator('.content h1').first()).toBeFocused();
     expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toHaveLength(1);
   } finally {
     await app.close();
+    retirerPoste(poste);
   }
 });
 
@@ -313,23 +352,36 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
     await creerEspace(page, poste, 'Espace barre');
     await ensureTestVault(page);
     await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
-    // 1 Go (une dizaine de secondes de passage sur le poste d'essai) : la dernière étape attend une lecture au rythme lent
-    // de la détection (5 s au plus) ; 300 Mo (environ 4,6 s) n'y suffiraient pas.
-    poserLest(poste, 'Espace barre', 1000);
+    // 300 Mo (environ 4,6 s de passage sur le poste d'essai) : la dernière étape n'attend pas la lecture au rythme lent de
+    // la détection (5 s au plus), elle avance l'horloge de la page.
+    poserLest(poste, 'Espace barre');
+    // Horloge simulée installée avant le montage du bandeau (son minuteur doit être simulé) : rechargement de l'interface.
+    // Elle avance d'elle-même au rythme réel ; seule la dernière étape la fait sauter.
+    await page.clock.install();
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace barre');
     const contenu = page.locator('.content');
+    const titre = contenu.locator('h1').first();
     const propre = page.getByRole('group', { name: 'Opération en cours' });
-    const barre = page.locator('[data-module-banners]').getByRole('group', { name: 'Sauvegarde programmée en cours' });
+    const barre = barreDeTete(page);
     /** Sur « Sauvegarde et restauration » : sa propre barre seulement (mention comprise), jamais deux, un seul « Annuler ». */
     const seuleSurLEcranDeSauvegarde = async () => {
       await expect(propre).toHaveCount(1);
       await expect(propre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
+      // Son étape reste annoncée (région vivante polie) ; la zone d'état de la tête se tait.
+      await expect(propre.locator('strong[aria-live="polite"]')).toHaveCount(1);
+      await expect(zone(page)).toHaveText('');
       await expect(barre).toHaveCount(0);
       await expect(contenu.locator('.backup-progress')).toHaveCount(1);
       await expect(contenu.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(1);
     };
     await nav(page, 'Mon travail');
-    await expect(page.locator('.content h1').first()).toBeVisible();
+    await expect(titre).toBeVisible();
     await expect(barre).toHaveCount(0);
+    // Zone d'état de la barre de tête : montée même quand rien ne tourne, masquée visuellement, vide.
+    await zoneEnPlace(page);
+    await expect(zone(page)).toHaveText('');
 
     // Sauvegarde lancée à la main (comme « Créer une sauvegarde… », ici par l'API), sans l'attendre, l'écran de sauvegarde
     // affiché : sa barre paraît. En quittant l'écran, la détection relit l'avancement aussitôt : aucune barre en tête.
@@ -362,11 +414,19 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
     await nav(page, 'Sauvegarde et restauration');
     await lancerPassage();
     await seuleSurLEcranDeSauvegarde();
+    // L'écran de sauvegarde montre le fichier en cours de copie (la barre de tête ne le montre pas, ci-dessous).
+    await expect(propre).toContainText('lest.bin');
     for (const ecran of ['Mon travail', 'Projets']) {
       await nav(page, ecran);
       await expect(barre).toBeVisible();
       await expect(barre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
       await expect(barre.getByRole('button', { name: 'Annuler', exact: true })).toBeEnabled();
+      // Annoncée poliment par la zone d'état, une fois (la barre reste d'un écran à l'autre) ; ni la barre ni son étape ne
+      // sont des régions vivantes ; pas de chemin de fichier en tête.
+      await expect(zone(page)).toHaveText(ANNONCE.debut);
+      await expect(barre.locator('xpath=ancestor-or-self::*[@role="status" or @aria-live]')).toHaveCount(0);
+      await expect(barre.locator('[aria-live]')).toHaveCount(0);
+      await expect(barre).not.toContainText('lest.bin');
       // En tête : au-dessus du titre de l'écran.
       const b = (await barre.boundingBox())!;
       const t = (await page.locator('.content h1').first().boundingBox())!;
@@ -380,22 +440,99 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
     await nav(page, 'Sauvegarde et restauration');
     await seuleSurLEcranDeSauvegarde();
 
-    // Sur « Projets », la barre de tête reprend ; son « Annuler » annule le passage (compte qui a le droit) et elle disparaît.
+    // Sur « Projets », la barre de tête reprend (de nouveau annoncée) ; son « Annuler » annule le passage (compte qui a le
+    // droit) et elle disparaît : l'annulation est annoncée ; le focus, dans la barre au clic, revient au titre de l'écran,
+    // focalisable sans entrer dans l'ordre de tabulation.
     await nav(page, 'Projets');
     await expect(barre).toBeVisible();
+    await expect(zone(page)).toHaveText(ANNONCE.debut);
     await barre.getByRole('button', { name: 'Annuler', exact: true }).click();
     await expect(barre).toHaveCount(0, { timeout: 60_000 });
+    await expect(zone(page)).toHaveText(ANNONCE.annulee);
+    await expect(titre).toBeFocused();
+    await expect(titre).toHaveAttribute('tabindex', '-1');
     expect(await api<BackupProgress | null>(page, 'backup.progress')).toBeNull();
     expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toEqual([]);
 
-    // Passage lancé pendant que « Projets » est affiché : vu au rythme lent, sans recharger ni changer d'écran.
+    // Passage lancé pendant que « Projets » est affiché : vu à la lecture suivante au rythme lent, sans recharger ni changer
+    // d'écran. Une fois le passage parti, l'horloge de la page saute jusqu'à cette lecture (5 s au plus).
     await lancerPassage();
-    await expect(barre).toBeVisible({ timeout: 15_000 });
+    await expect.poll(async () => (await api<BackupProgress | null>(page, 'backup.progress'))?.scheduled ?? false).toBe(true);
+    await page.clock.fastForward(5_000);
+    await expect(barre).toBeVisible({ timeout: 3_000 });
     await expect(barre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
+    await expect(zone(page)).toHaveText(ANNONCE.debut);
+    // La barre ne prend pas le focus, resté sur le titre.
+    await expect(titre).toBeFocused();
     await api(page, 'backup.cancel');
     await expect(barre).toHaveCount(0, { timeout: 60_000 });
+    // Annulé hors de la barre : « annulée » si la dernière lecture l'a vu en cours d'annulation, sinon « terminée ».
+    await expect(zone(page)).toHaveText(/^Sauvegarde programmée (terminée\.|annulée : elle sera refaite à l’échéance suivante\.)$/);
     expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toEqual([]);
   } finally {
     await app.close();
+    retirerPoste(poste);
+  }
+});
+
+test('détection câblée et économe (lectures comptées côté processus principal) : au repos sur « Projets », au plus 3 lectures en 11 s ; sur l’écran de sauvegarde pendant un passage, la barre de tête ne lit rien', async () => {
+  test.setTimeout(180_000);
+  const poste = sandbox();
+  const cle = join(poste.root, 'cle-usb');
+  mkdirSync(cle, { recursive: true });
+  const { app, page } = await launch(poste, { noKeyring: true });
+  try {
+    await creerEspace(page, poste, 'Espace lectures');
+    await ensureTestVault(page);
+    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
+    poserLest(poste, 'Espace lectures');
+    // Enveloppe du gestionnaire IPC (précédent : `d233-rubrique-disques.spec.ts`) : instant de chaque `backup.progress` reçu.
+    await app.evaluate(({ ipcMain }, channel) => {
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (event: unknown, payload: unknown) => Promise<unknown>> })._invokeHandlers;
+      const real = handlers.get(channel)!;
+      const reads: number[] = [];
+      (globalThis as unknown as { __progressReads: number[] }).__progressReads = reads;
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, (event, payload: { method?: string }) => {
+        if (payload?.method === 'backup.progress') reads.push(Date.now());
+        return real(event, payload);
+      });
+    }, IPC_INVOKE_CHANNEL);
+    const lectures = async (debut: number, fin: number): Promise<number[]> =>
+      (await app.evaluate(() => [...(globalThis as unknown as { __progressReads: number[] }).__progressReads])).filter((t) => t >= debut && t <= fin);
+
+    // Au repos sur « Projets » : la détection seule lit, toutes les 5 s (au plus 3 lectures en 11 s ; au moins 2 : elle tourne).
+    await nav(page, 'Projets');
+    await expect(page.locator('.content h1').first()).toBeVisible();
+    const repos = Date.now();
+    await page.waitForTimeout(11_000);
+    const auRepos = await lectures(repos, Date.now());
+    expect(auRepos.length).toBeGreaterThanOrEqual(2);
+    expect(auRepos.length).toBeLessThanOrEqual(3);
+
+    // Passage programmé, écran de sauvegarde affiché : seul l'écran suit l'avancement (une suite de lectures au rythme
+    // rapide : jamais deux lectures à moins de 250 ms) ; la barre de tête, suspendue, ne lit rien.
+    await nav(page, 'Sauvegarde et restauration');
+    const propre = page.getByRole('group', { name: 'Opération en cours' });
+    await page.evaluate(() => {
+      void (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('backup.scheduleRunNow' as never, undefined as never);
+    });
+    await expect(propre.getByTestId('backup-progress-scheduled')).toBeVisible();
+    const debut = Date.now();
+    await page.waitForTimeout(2_000);
+    const fin = Date.now();
+    const pendant = await lectures(debut, fin);
+    // Le passage tournait encore à la fin de la fenêtre.
+    expect((await api<BackupProgress | null>(page, 'backup.progress'))?.scheduled).toBe(true);
+    const ecarts = pendant.slice(1).map((t, i) => t - pendant[i]!);
+    expect(pendant.length).toBeGreaterThanOrEqual(4);
+    expect(pendant.length).toBeLessThanOrEqual(9);
+    expect(Math.min(...ecarts)).toBeGreaterThanOrEqual(240);
+    await expect(barreDeTete(page)).toHaveCount(0);
+    await api(page, 'backup.cancel');
+    await expect(propre).toHaveCount(0, { timeout: 60_000 });
+  } finally {
+    await app.close();
+    retirerPoste(poste);
   }
 });

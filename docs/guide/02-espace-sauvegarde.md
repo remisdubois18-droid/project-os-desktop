@@ -104,7 +104,10 @@ poste, espace déplacé, droit de sauvegarder retiré, réglage écrit par une v
 **Annuler.** Pendant une sauvegarde, la barre de progression a un bouton **Annuler** ; aucun fichier partiel n’est
 conservé. Pendant une sauvegarde programmée, y compris lancée par **Sauvegarder maintenant**, la barre porte la
 mention **Sauvegarde programmée**. Tant qu’elle dure, la même barre, avec **Annuler**, apparaît aussi en tête des
-autres écrans de l’espace. Une sauvegarde annulée par vous n’est pas retentée avant l’échéance suivante.
+autres écrans de l’espace, dans les secondes qui suivent son départ ; le nom du fichier en cours de copie n’y figure
+pas. Un lecteur d’écran annonce son arrivée et la fin de la sauvegarde ; si vous étiez sur son bouton **Annuler**,
+vous revenez au titre de l’écran quand elle disparaît. Une sauvegarde annulée par vous n’est pas retentée avant
+l’échéance suivante.
 En équipe, une sauvegarde programmée ne peut être annulée que par un compte qui a le droit de sauvegarder
 l’espace : pour les autres, un message le dit, la sauvegarde continue, et le refus est inscrit au journal comme
 un refus de « Créer une sauvegarde de l’espace ». Une fermeture brutale de l’application n’écrit rien : la
