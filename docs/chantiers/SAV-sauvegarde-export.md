@@ -187,11 +187,11 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
     nuage) ; dossier réseau.
 11. **Retirer la programmation** : efface l'entrée et le mot de passe du coffre ; aucun fichier de sauvegarde effacé.
 12. **Échecs** (dossier absent, disque plein, droits du système, coffre) : cause en clair, nouvelle tentative toutes les
-    30 minutes [P] application ouverte ; **une** ligne de journal par série (`backup.scheduled_failed`, première après une
+    30 minutes [P] application ouverte ; **une** ligne de journal par série (`backup.schedule_failed`, première après une
     réussite). Rien de partiel à destination (temporaire supprimé ; essais d'interruption existants).
 13. **Contenu des lignes de journal** : le Journal est lisible par tout compte qui lit l'espace (`catalog.ts` l. 207) et rend
     `data` en entier ; `backup.created` y porte déjà le chemin. Les actions nouvelles n'y mettent **ni dossier, ni chemin, ni
-    cause** : `backup.schedule_set` (`{ rhythm, keep }`), `backup.schedule_cleared` (`{}`), `backup.scheduled_failed`
+    cause** : `backup.schedule_set` (`{ rhythm, keep }`), `backup.schedule_cleared` (`{}`), `backup.schedule_failed`
     (`{ kind: 'destination' | 'disk' | 'vault' | 'access' | 'other' }`), `backup.pruned` (`{ count }`) ; `backup.created`
     programmé garde la forme actuelle (`fileName` seul ajouté par SAV, pas le chemin). La cause détaillée reste dans l'état
     réservé (`scheduleGet`). Le chemin déjà inscrit par la sauvegarde manuelle relève de SEC (rangement des événements
@@ -286,7 +286,7 @@ Ajouts seulement, dans des blocs séparés des méthodes `backup.audit*` (SEC) :
 `BackupSchedule` : `configured`, `directory`, `rhythm`, `keep`, `nextDueAt`, `lastSuccessAt`, `lastAttemptAt`, `lastError`,
 `state: 'ok' | 'due' | 'running' | 'failing' | 'vault-locked' | 'vault-unusable' | 'password-missing' | 'moved' |
 'other-account' | 'not-allowed'`, `synced`. Mot de passe jamais rendu ; paramètre secret. Actions de journal nouvelles :
-`backup.schedule_set`, `backup.schedule_cleared`, `backup.scheduled_failed`, `backup.pruned` (libellés : D-5).
+`backup.schedule_set`, `backup.schedule_cleared`, `backup.schedule_failed`, `backup.pruned` (libellés : D-5).
 
 ## 6. Zone, chevauchements et demandes
 

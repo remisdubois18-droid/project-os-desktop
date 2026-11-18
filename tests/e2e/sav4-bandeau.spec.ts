@@ -223,6 +223,8 @@ test('Observateur : « Annuler » pendant une sauvegarde programmée — refus a
     await nav(page, 'Sauvegarde et restauration');
     const barre = page.getByRole('group', { name: 'Opération en cours' });
     await expect(barre).toBeVisible();
+    // Mention « Sauvegarde programmée » quelle que soit l'étape de la copie (§ 4.A 6, D-252).
+    await expect(barre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
     const annuler = barre.getByRole('button', { name: 'Annuler', exact: true });
     await expect(annuler).toBeEnabled();
     await annuler.click();
