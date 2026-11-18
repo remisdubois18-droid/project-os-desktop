@@ -86,7 +86,8 @@ import {
 import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
-import { retentionPlan } from '../../../core/providers/retention';
+import { retentionNotice, retentionPlan } from '../../../core/providers/retention';
+import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
@@ -297,6 +298,8 @@ interface Prepared {
   requests: { method: 'GET' | 'POST'; url: string; headers: Record<string, string>; body: string | null }[];
   timeoutMs: number;
   sourceParts: string[];
+  /** Masquage de cet envoi (IA-ANON, étape 4) : en mémoire le temps de l'appel, jamais gardé ; `null` sans masquage. */
+  masked: MaskedForSend | null;
 }
 
 const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
@@ -842,7 +845,17 @@ export class ProviderService {
    * `checkConsent` à l'envoi), puis seulement la clé (coffre du poste) et les requêtes. Rend des requêtes non masquées :
    * membre privé ECMAScript.
    */
-  #prepare(p: AssistantInput, moment: 'preview' | 'run'): Prepared {
+  /**
+   * Masquage du texte d'une réunion avant l'envoi (IA-ANON, étape 4) : pour une connexion hors du poste seulement, noms
+   * connus, courriels, téléphones, montants et adresses partent sous étiquettes. Recalculé à l'aperçu puis à l'envoi
+   * (étiquettes déterministes : les corps sont identiques) ; rien n'en est gardé.
+   */
+  async #maskFor(p: AssistantInput): Promise<MaskedForSend | null> {
+    const { endpoint } = this.openAssistant(p.configId);
+    return maskIfOutside(this.s, this.call as unknown as AnonymizeCall, { sendsOutside: !endpoint.loopback, projectId: p.projectId }, p.text.trim());
+  }
+
+  #prepare(p: AssistantInput, moment: 'preview' | 'run', masked: MaskedForSend | null): Prepared {
     const { r, d, o, endpoint, model } = this.openAssistant(p.configId);
     const project = this.s.projects.get(p.projectId);
     this.s.projects.assertWritable(project);
@@ -867,7 +880,8 @@ export class ProviderService {
     if (d.auth !== 'none') secret = this.#secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
     // Texte long (transcription) : une requête par partie de 20 000 caractères au plus (mission 2, D2-7).
-    const parts = splitForAssistant(p.text.trim());
+    // En ligne : le texte part sous étiquettes (IA-ANON) ; les parties d'origine servent à relire la réponse retraduite.
+    const parts = splitForAssistant(masked ? masked.text : p.text.trim());
     let specs;
     try {
       specs = parts.map((part) => buildChatRequest(d.protocol!, settings, secret, meetingActionsRequest(part, o.maxTokens ?? DEFAULT_MAX_TOKENS)));
@@ -882,7 +896,8 @@ export class ProviderService {
       config: { id: r.id, label: r.label, providerLabel: d.label, model, destination: destinationLabel(endpoint), sendsOutside: !endpoint.loopback },
       assistant,
       target: { key: type.key, label: type.label },
-      dataSent: assistant.dataSent,
+      // Mentions d'IA-ANON (étiquettes posées, demande « ne rien conserver ») : seulement pour une connexion hors du poste.
+      dataSent: [...assistant.dataSent, ...(masked ? masked.notices : []), ...[retentionNotice(body, !endpoint.loopback)].filter((n): n is string => n !== null)],
       request: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body },
       requests: specs.map((x) => ({ method: x.method, url: x.url, headers: redactHeaders(x.headers), body: x.body ?? '' })),
       size: bodies.reduce((n, b) => n + b.length, 0),
@@ -890,7 +905,7 @@ export class ProviderService {
       fingerprint,
       consentGaps: gaps,
     };
-    return { preview, row: r, descriptor: d, requests: specs, sourceParts: parts, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
+    return { preview, row: r, descriptor: d, requests: specs, sourceParts: masked ? parts.map((part) => masked.restoreText(part)) : parts, masked, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
   }
 
   /** Vrai si l'accord enregistré sur cette ligne couvre encore l'envoi (relecture après la réponse, T3). */
@@ -903,8 +918,8 @@ export class ProviderService {
     }
   }
 
-  preview(p: AssistantInput): AssistantPreview {
-    return this.#prepare(p, 'preview').preview;
+  async preview(p: AssistantInput): Promise<AssistantPreview> {
+    return this.#prepare(p, 'preview', await this.#maskFor(p)).preview;
   }
 
   async run(p: AssistantInput & { fingerprint: string }): Promise<AssistantRunResult> {
@@ -921,7 +936,7 @@ export class ProviderService {
       const extraction = info.method === EXTRACTION_SEND.topLevelMethod && info.depth > 0;
       if (!extraction) this.s.proposals.assertCitableSource(p.projectId, p.sourceItemId);
     }
-    const prepared = this.#prepare(p, 'run');
+    const prepared = this.#prepare(p, 'run', await this.#maskFor(p));
     if (prepared.preview.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.');
     }
@@ -1006,7 +1021,9 @@ export class ProviderService {
     if (failure) return fail(failure);
     const project = this.s.projects.get(p.projectId);
     const type = findType(this.s.projects.methodOf(project), p.targetTypeKey)!;
-    const parsedParts = responses.map((t, i) => parseMeetingActions(t, type, { text: prepared.sourceParts[i]!, part: i + 1 }));
+    // Réponse retraduite sur le poste avant lecture (IA-ANON) : titres, responsables et citations portent les vraies valeurs,
+    // et la citation est comparée au texte lui aussi retraduit (jamais une réponse masquée contre un texte d'origine).
+    const parsedParts = responses.map((t, i) => parseMeetingActions(prepared.masked ? prepared.masked.restore(t) : t, type, { text: prepared.sourceParts[i]!, part: i + 1 }));
     const parsed = parsedParts.every((x) => x !== null) ? mergeActions(parsedParts as NonNullable<(typeof parsedParts)[number]>[]) : null;
     if (parsed && responses.length > 1) parsed.warnings.unshift(`Texte envoyé en ${responses.length} parties (20 000 caractères au plus chacune).`);
     if (!parsed) return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (liste d’actions JSON attendue) : aucune proposition créée.'));
