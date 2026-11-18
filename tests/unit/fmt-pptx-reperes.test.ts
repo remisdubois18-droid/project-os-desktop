@@ -104,7 +104,7 @@ describe('repères posés à la génération', () => {
     try {
       readDrawingMarkers(shape(`${open}Moderniser`), 'Diapositive 2');
     } catch (e) {
-      expect((e as PosError).details).toEqual({ where: 'Diapositive 2', slot: 'objectif' });
+      expect((e as PosError).details).toEqual({ where: 'Diapositive 2', slot: 'objectif', cause: 'cut' });
     }
   });
 
@@ -193,6 +193,9 @@ describe('relance 1 : présentations sans repère, repères imbriqués, valeurs 
     const unsealed = (m: string) => m.replace(/\u{E0023}[\u{E0030}-\u{E0039}\u{E0061}-\u{E0066}]+/u, '');
     expect(() => readDrawingMarkers(shape(`${unsealed(open)}v${unsealed(close)}`), 'Diapositive 1')).toThrow(PosError);
     expect(() => valueMarkers('pos:objectif', 'pas un sceau')).toThrow();
+    // Début et fin de même étiquette mais de sceaux différents : repère abîmé.
+    expect(() => readDrawingMarkers(shape(`${open}v${valueMarkers('pos:objectif', 'ffffffffffff')[1]}`), 'Diapositive 1')).toThrow(PosError);
+    expect(close).not.toBe(valueMarkers('pos:objectif', 'ffffffffffff')[1]);
   });
 
   it('m2 : une valeur du projet qui contient des caractères de repère ne forge ni ne casse un repère (retirés à la pose)', () => {
@@ -218,7 +221,26 @@ describe('relance 1 : présentations sans repère, repères imbriqués, valeurs 
     // Avec les repères, le même budget de caractères ne suffit plus : leurs caractères comptent.
     expect(() => tight(SEAL, valueLength + o.length + c.length - 1)).toThrow(/caractères/);
     expect(() => tight(SEAL, valueLength + o.length + c.length + 20)).not.toThrow();
-    // Nœuds : les trois runs d’Ne valeur repérée sont comptés (plan : au moins 9 nœuds par valeur).
-    expect(() => tight(SEAL, 1_000_000, 8)).toThrow(/nœuds/);
+    // Budget du rendu (distinct du plan) : il reçoit la longueur exacte de la valeur et de ses deux repères.
+    class Spy extends RenderBudget {
+      spentChars = 0;
+      calls = 0;
+      override spend(chars: number, nodes = 0): void {
+        this.spentChars += chars;
+        this.calls++;
+        super.spend(chars, nodes);
+      }
+    }
+    const spy = new Spy();
+    const r = new DrawingRenderer(model(), spy);
+    r.markers = SEAL;
+    r.renderPart(doc());
+    expect(spy.spentChars).toBe(valueLength + o.length + c.length);
+    // Plan : une valeur repérée compte au moins 9 nœuds (trois runs) : refusée par le plan, avant tout rendu.
+    const early = new Spy(1_000_000, 8);
+    const r2 = new DrawingRenderer(model(), early);
+    r2.markers = SEAL;
+    expect(() => r2.renderPart(doc())).toThrow(/nœuds/);
+    expect(early.calls).toBe(0);
   });
 });
