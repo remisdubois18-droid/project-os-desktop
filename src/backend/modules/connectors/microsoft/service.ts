@@ -1,0 +1,756 @@
+/**
+ * Connecteur Microsoft 365 par Microsoft Graph (chantier CONN-M365 ; UC-39, UC-29, UC-32 ; catalogue `microsoft-graph`).
+ *
+ * - **Compte du poste** : identifiant d'application et annuaire saisis par l'organisation (jamais fournis par le
+ *   produit), origines, usages ; table `connector_m365_accounts`, sans aucun jeton.
+ * - **Connexion** : OAuth 2.0, code d'autorisation avec PKCE, par le navigateur du système et une adresse de retour sur
+ *   la boucle locale (`oauth.ts`, générique). L'adresse d'autorisation est rendue **avant** toute ouverture ; le
+ *   navigateur n'est ouvert que par l'interface injectée (`oauth-browser.ts`), sinon l'adresse est à ouvrir ou à copier.
+ * - **Jetons** : coffre du poste seulement (`oauth-store.ts`, clé `connectors/m365-<id>`), liés à l'application et aux
+ *   origines. Renouvelés avant l'échéance ; après une rotation, le nouveau jeton est écrit au coffre **avant** d'être
+ *   utilisé ; si cette écriture échoue, les jetons ne vivent que dans la mémoire de la session et le compte passe
+ *   « reconnexion nécessaire » : l'ancien jeton du coffre n'est plus jamais envoyé. Jamais dans l'espace, l'historique,
+ *   une réponse d'API ni un message d'erreur.
+ * - **Agenda** : les événements d'une période sont écrits dans un fichier `.ics` choisi par la personne, puis proposés
+ *   par **l'agenda entrant existant** (`service.ts` : analyse, puis `connectors.apply` confirmé). Aucun second mécanisme.
+ * - **Invitation et courriel** : aperçu exact, accord explicite, empreinte de l'aperçu, accord à usage unique, trace
+ *   sans le texte — les règles de la messagerie (`mail-service.ts`), dont ce service reprend le format du message
+ *   (`buildMessage`), le contrôle d'adresse, la marque d'issue inconnue et les formes du contrat. La garde « un accord
+ *   ne sert qu'une fois » de `mail-service.ts` est privée et liée à SMTP : elle est rejouée ici à l'identique sur la
+ *   table des envois Microsoft 365 (demande M365-D3 de la fiche : la partager).
+ * - **Sans connexion** : chaque méthode qui lirait ou enverrait refuse nettement, avant tout réseau.
+ */
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, isAbsolute } from 'node:path';
+import { CONNECTOR_MAX_BYTES } from '../../../../core/contracts/api/connectors';
+import type {
+  ConnectorRemoteTest,
+  IncomingCalendarConfig,
+  M365Account,
+  M365AgendaReading,
+  M365InvitePreview,
+  M365SendTrace,
+  M365State,
+  MailSendPreview,
+} from '../../../../core/contracts/api/connectors';
+import { PosError, errorMessages } from '../../../../core/contracts/errors';
+import { M365_DEFAULT_AUTHORITY, M365_DEFAULT_GRAPH, m365ConfigProblems, m365Endpoints, m365Scopes, type M365Uses } from '../../../../core/connectors/microsoft/config';
+import { M365_ICS_PRODID, graphEventsToIcs, readGraphEvent, type GraphEvent } from '../../../../core/connectors/microsoft/events';
+import { invitationProblems, invitationRequest, invitationTransactionId, type InvitationInput } from '../../../../core/connectors/microsoft/invitation';
+import { addDays } from '../../../../core/domain/dates';
+import { newId } from '../../../../core/domain/ids';
+import { findType, typesWithTrait } from '../../../../core/domain/method-model';
+import { plural } from '../../../../core/domain/text';
+import { originOf } from '../../../../core/providers/endpoint';
+import { scrubSecrets } from '../../../../core/providers/transport';
+import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
+import { writeFileAtomic } from '../../../util/files';
+import { checksumOf, sha256 } from '../../../util/hash';
+import { parseJson } from '../../../util/json';
+import { isWithinDirectory } from '../../../util/paths';
+import type { WorkspaceSession } from '../../../workspace/session';
+import { requireRev } from '../../core/errors';
+import { OUTCOME_UNKNOWN, buildMessage, validAddress } from '../mail-wire';
+import { OAuthError, refreshTokens, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../oauth';
+import { openAuthorization } from '../oauth-browser';
+import { oauthSecretsOf, readOAuthRecord, writeOAuthRecord, type OAuthRecord } from '../oauth-store';
+import { ConnectorService } from '../service';
+import { GraphTransportFailure, graphJson, graphProblem, graphSend, type GraphRequest } from './graph';
+
+export const M365_ENTITY = 'm365_account';
+/** Marge avant l'échéance du jeton d'accès : en deçà, il est renouvelé avant l'appel. */
+const REFRESH_MARGIN_MS = 120_000;
+/** Bornes du relevé d'agenda. */
+const AGENDA_MAX_DAYS = 366;
+const AGENDA_PAGE = 100;
+const AGENDA_MAX_PAGES = 20;
+
+const NOT_CONNECTED = 'Ce compte Microsoft 365 n’est pas connecté sur ce poste : connectez-le depuis « Connecteurs ». Rien n’a été lu ni envoyé.';
+const RECONNECT = 'Reconnexion nécessaire : la connexion de ce compte Microsoft 365 n’est plus valable sur ce poste (jeton refusé ou expiré, application ou adresse modifiée, ou coffre en échec). Reconnectez-le depuis « Connecteurs ». Rien n’a été lu ni envoyé.';
+
+const secretKey = (id: string) => `connectors/m365-${id}`;
+
+interface AccountRow {
+  id: string;
+  label: string;
+  tenant: string;
+  client_id: string;
+  authority: string;
+  graph: string;
+  uses: string;
+  username: string | null;
+  display_name: string | null;
+  auth_state: 'reconnect' | null;
+  owner_id: string;
+  rev: number;
+  created_at: string;
+  created_by: string;
+  archived_at: string | null;
+}
+
+interface SendRow {
+  id: string;
+  account_id: string;
+  project_id: string;
+  meeting_id: string | null;
+  kind: 'mail' | 'invitation';
+  at: string;
+  by_name: string;
+  recipients: string;
+  subject: string;
+  body_sha256: string;
+  size: number;
+  fingerprint: string;
+  outcome: 'sent' | 'failed';
+  error: string | null;
+}
+
+interface Pending {
+  flow: PendingAuthorization;
+  opened: boolean;
+}
+
+interface MailInput {
+  id: string;
+  projectId: string;
+  meetingId?: string | undefined;
+  to: string[];
+  subject: string;
+  body: string;
+}
+
+interface InviteInput extends Omit<InvitationInput, 'location'> {
+  id: string;
+  projectId: string;
+  meetingId?: string | undefined;
+  location?: string | undefined;
+}
+
+/** Ce qu'un envoi remet à Graph, calculé une fois pour l'aperçu et pour l'envoi. */
+interface Outgoing {
+  kind: 'mail' | 'invitation';
+  recipients: string[];
+  subject: string;
+  bodySha256: string;
+  size: number;
+  fingerprint: string;
+  request: GraphRequest;
+  /** Stamp de minute de l'aperçu (un accord vaut dans sa minute). */
+  minute: string;
+}
+
+export class MicrosoftService {
+  /** Connexions ouvertes, en attente du retour du navigateur (mémoire de la session). */
+  private readonly pending = new Map<string, Pending>();
+  /** Cause lisible du dernier échec de connexion, sans secret. */
+  private readonly lastError = new Map<string, string>();
+  /** Jetons gardés en mémoire seulement, après un échec d'écriture du coffre qui suit une rotation. */
+  private readonly memory = new Map<string, OAuthRecord>();
+  /** Renouvellement en cours par compte : des appels simultanés n'en font qu'un. */
+  private readonly refreshing = new Map<string, Promise<OAuthRecord>>();
+  /** Accords en cours d'envoi ou consommés par une issue inconnue (empreinte de l'aperçu). */
+  private readonly reserved = new Map<string, 'sending' | 'consumed'>();
+
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly secrets: SecretStore,
+  ) {}
+
+  /* ------------------------------------------------------------------------------------------ Comptes */
+
+  private row(id: string): AccountRow {
+    const r = this.s.db.get<AccountRow>('SELECT * FROM connector_m365_accounts WHERE id = ?', id);
+    if (!r) throw new PosError('NOT_FOUND', 'Compte Microsoft 365 introuvable.');
+    return r;
+  }
+
+  private active(id: string): AccountRow {
+    const r = this.row(id);
+    if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte Microsoft 365 est retiré.');
+    return r;
+  }
+
+  private usesOf(r: AccountRow): M365Uses {
+    const u = parseJson<Partial<M365Uses>>(r.uses, {});
+    return { invitation: u.invitation === true, mail: u.mail === true };
+  }
+
+  private providerOf(r: AccountRow): OAuthProvider {
+    const e = m365Endpoints({ tenant: r.tenant, authority: r.authority, graph: r.graph });
+    return {
+      id: 'microsoft',
+      authorizationEndpoint: e.authorization,
+      tokenEndpoint: e.token,
+      // La plateforme d'identité de Microsoft n'a pas de point de révocation par jeton (RFC 7009) : effacement local.
+      revocationEndpoint: null,
+      clientId: r.client_id,
+      scopes: m365Scopes(this.usesOf(r)),
+      // Adresse déclarée par le service informatique : `http://localhost` (port ignoré par Microsoft).
+      redirect: { host: 'localhost', path: '' },
+      extraAuthParams: { prompt: 'select_account' },
+    };
+  }
+
+  private bindingOf(r: AccountRow) {
+    return { apiOrigin: originOf(r.graph) ?? '', tokenOrigin: originOf(r.authority) ?? '', clientId: r.client_id };
+  }
+
+  private apiBase(r: AccountRow): string {
+    return m365Endpoints({ tenant: r.tenant, authority: r.authority, graph: r.graph }).api;
+  }
+
+  /** État de la connexion, sans jamais rendre un jeton ; un coffre verrouillé est dit, pas contourné. */
+  private stateOf(r: AccountRow): M365State {
+    if (this.pending.has(r.id)) return 'pending';
+    if (r.archived_at) return 'disconnected';
+    if (r.auth_state === 'reconnect') return 'reconnect';
+    try {
+      const read = readOAuthRecord(this.secrets, secretKey(r.id), this.bindingOf(r));
+      return read.state === 'ok' ? 'connected' : read.state === 'absent' ? 'disconnected' : 'reconnect';
+    } catch (e) {
+      return isVaultLockedError(e) ? 'locked' : 'reconnect';
+    }
+  }
+
+  private toAccount(r: AccountRow): M365Account {
+    const p = this.pending.get(r.id);
+    const uses = this.usesOf(r);
+    return {
+      id: r.id,
+      label: r.label,
+      clientId: r.client_id,
+      tenant: r.tenant,
+      authority: r.authority,
+      graph: r.graph,
+      uses,
+      scopes: m365Scopes(uses),
+      state: this.stateOf(r),
+      mine: r.owner_id === this.s.actor.id,
+      username: r.username,
+      displayName: r.display_name,
+      pending: p ? { authorizationUrl: p.flow.url, redirectUri: p.flow.redirectUri, expiresAt: p.flow.expiresAt, opened: p.opened } : null,
+      lastError: this.lastError.get(r.id) ?? null,
+      rev: Number(r.rev),
+      createdAt: r.created_at,
+      createdBy: r.created_by,
+      archivedAt: r.archived_at,
+    };
+  }
+
+  private record(r: AccountRow, action: string, summary: string, projectId: string | null = null, data: Record<string, unknown> = {}): void {
+    this.s.record({ projectId, entityKind: M365_ENTITY, entityId: r.id, action, data: { ref: 'Microsoft 365', title: r.label, summary, ...data } });
+  }
+
+  list(p: { includeArchived?: boolean | undefined } = {}): M365Account[] {
+    return this.s.db
+      .all<AccountRow>('SELECT * FROM connector_m365_accounts ORDER BY created_at, id')
+      .filter((r) => p.includeArchived || !r.archived_at)
+      .map((r) => this.toAccount(r));
+  }
+
+  create(p: { label: string; clientId: string; tenant: string; uses: M365Uses; authority?: string | undefined; graph?: string | undefined }): M365Account {
+    const config = {
+      clientId: p.clientId.trim().toLowerCase(),
+      tenant: p.tenant.trim().toLowerCase(),
+      authority: (p.authority ?? M365_DEFAULT_AUTHORITY).trim().replace(/\/+$/, ''),
+      graph: (p.graph ?? M365_DEFAULT_GRAPH).trim().replace(/\/+$/, ''),
+    };
+    const issues = m365ConfigProblems(config);
+    if (issues.length) throw new PosError('VALIDATION', 'Le compte Microsoft 365 est incomplet ou invalide.', issues.map((message) => ({ message })));
+    const id = newId();
+    this.s.tx(() => {
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      this.s.db.run(
+        'INSERT INTO connector_m365_accounts (id, label, tenant, client_id, authority, graph, uses, owner_id, rev, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)',
+        id,
+        p.label.trim(),
+        config.tenant,
+        config.clientId,
+        config.authority,
+        config.graph,
+        JSON.stringify({ invitation: p.uses.invitation, mail: p.uses.mail }),
+        this.s.actor.id,
+        now,
+        who,
+        now,
+        who,
+      );
+      const r = this.row(id);
+      this.record(r, 'created', `Compte Microsoft 365 « ${r.label} » créé sur ce poste (application ${config.clientId}, annuaire ${config.tenant}) : non connecté, rien n’a été lu ni envoyé`);
+    });
+    return this.toAccount(this.row(id));
+  }
+
+  /** Efface les jetons de ce poste (coffre et mémoire) et ferme une connexion en attente. */
+  private forget(id: string): void {
+    this.pending.get(id)?.flow.cancel();
+    this.pending.delete(id);
+    this.memory.delete(id);
+    this.lastError.delete(id);
+    this.secrets.delete(secretKey(id));
+  }
+
+  disconnect(p: { id: string }): M365Account {
+    const r = this.row(p.id);
+    this.forget(r.id);
+    this.s.tx(() => {
+      this.s.db.run('UPDATE connector_m365_accounts SET auth_state = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.actor.name, r.id);
+      this.record(r, 'secret_cleared', `Compte Microsoft 365 « ${r.label} » déconnecté : jetons effacés du coffre du poste`);
+    });
+    return this.toAccount(this.row(r.id));
+  }
+
+  archive(p: { id: string; rev: number }): M365Account {
+    this.s.tx(() => {
+      const r = this.row(p.id);
+      requireRev(Number(r.rev), p.rev);
+      if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte Microsoft 365 est déjà retiré.');
+      this.s.db.run('UPDATE connector_m365_accounts SET archived_at = ?, auth_state = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.now(), this.s.actor.name, r.id);
+      this.record(r, 'archived', `Compte Microsoft 365 « ${r.label} » retiré (jetons effacés du coffre du poste ; traces conservées)`);
+    });
+    try {
+      this.forget(p.id);
+    } catch {
+      /* coffre illisible ou verrouillé : le compte reste retiré, ses jetons ne servent plus */
+    }
+    return this.toAccount(this.row(p.id));
+  }
+
+  /* ---------------------------------------------------------------------------------------- Connexion */
+
+  /**
+   * Compte personnel : seul le compte Project OS qui l'a relié s'en sert (connexion, lecture, envoi). Sur un poste
+   * partagé, un autre compte — même administrateur — n'agit jamais au nom de cette personne chez Microsoft.
+   */
+  private assertMine(r: AccountRow): void {
+    if (r.owner_id !== this.s.actor.id) {
+      throw new PosError('FORBIDDEN', `Ce compte Microsoft 365 a été relié par ${r.created_by} : lui seul peut s’en servir sur ce poste. Rien n’a été lu ni envoyé.`);
+    }
+  }
+
+  async connect(p: { id: string }): Promise<M365Account> {
+    const r = this.active(p.id);
+    this.assertMine(r);
+    if (!this.secrets.available()) {
+      throw new PosError('UNSUPPORTED', 'Le coffre des secrets de ce poste n’est pas utilisable : la connexion n’est pas ouverte, car les jetons ne sont jamais conservés en clair.');
+    }
+    // Coffre verrouillé : dit avant d'ouvrir quoi que ce soit (l'erreur dédiée invite à déverrouiller).
+    this.secrets.get(secretKey(r.id));
+    this.pending.get(r.id)?.flow.cancel();
+    this.pending.delete(r.id);
+    this.lastError.delete(r.id);
+    const provider = this.providerOf(r);
+    let flow: PendingAuthorization;
+    try {
+      flow = await startAuthorization(provider, { now: () => Date.parse(this.s.clockNow()) });
+    } catch (e) {
+      throw new PosError('VALIDATION', errorMessages(e).join(' '));
+    }
+    const entry: Pending = { flow, opened: false };
+    this.pending.set(r.id, entry);
+    const who = this.s.actor.name;
+    void flow.done.then(
+      (tokens) => this.completeConnect(r.id, entry, tokens, who),
+      (e: unknown) => this.failConnect(r.id, entry, e),
+    );
+    // L'adresse est rendue à l'appelant dans tous les cas ; le navigateur n'est ouvert que par l'interface injectée,
+    // et seulement sur l'hôte du point de connexion du compte.
+    entry.opened = await openAuthorization(flow.url, [new URL(provider.authorizationEndpoint).host]);
+    return this.toAccount(this.row(r.id));
+  }
+
+  private failConnect(id: string, entry: Pending, e: unknown): void {
+    if (this.pending.get(id) !== entry) return;
+    this.pending.delete(id);
+    if (e instanceof OAuthError && e.kind === 'cancelled') return;
+    this.lastError.set(id, e instanceof OAuthError ? e.message : 'La connexion n’a pas abouti.');
+  }
+
+  /** Retour du navigateur : profil lu, jetons écrits au coffre, puis seulement le compte est dit connecté. */
+  private async completeConnect(id: string, entry: Pending, tokens: OAuthTokens, who: string): Promise<void> {
+    if (this.pending.get(id) !== entry) return;
+    const secrets = [tokens.accessToken, tokens.refreshToken ?? ''];
+    try {
+      const r = this.active(id);
+      const res = await graphSend(this.apiBase(r), tokens.accessToken, { method: 'GET', target: 'me?$select=displayName,mail,userPrincipalName' });
+      if (res.status !== 200) throw graphProblem(res, 'Lecture du profil', secrets);
+      const me = graphJson(res);
+      const username = [me.mail, me.userPrincipalName].find((v): v is string => typeof v === 'string' && v.trim() !== '')?.trim().slice(0, 320) ?? '';
+      const displayName = typeof me.displayName === 'string' ? me.displayName.trim().slice(0, 200) : '';
+      if (this.pending.get(id) !== entry) return;
+      writeOAuthRecord(this.secrets, secretKey(id), { v: 2, kind: 'oauth2', ...this.bindingOf(r), account: username, refreshToken: tokens.refreshToken, accessToken: tokens.accessToken, expiresAt: tokens.expiresAt, scopes: tokens.scopes });
+      this.memory.delete(id);
+      this.s.tx(() => {
+        const now = this.s.now();
+        this.s.db.run('UPDATE connector_m365_accounts SET username = ?, display_name = ?, auth_state = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', username || null, displayName || null, now, who, id);
+        this.record(r, 'secret_set', `Compte Microsoft 365 « ${r.label} » connecté${username ? ` (${username})` : ''} : jetons gardés dans le coffre du poste, jamais dans l’espace`);
+      });
+      this.pending.delete(id);
+    } catch (e) {
+      if (this.pending.get(id) === entry) this.pending.delete(id);
+      this.lastError.set(id, scrubSecrets(errorMessages(e).join(' ').slice(0, 500), secrets) || 'La connexion n’a pas abouti.');
+    }
+  }
+
+  /* ------------------------------------------------------------------------------------------- Jetons */
+
+  private markReconnect(id: string): void {
+    try {
+      this.s.tx(() => this.s.db.run("UPDATE connector_m365_accounts SET auth_state = 'reconnect', updated_at = ? WHERE id = ? AND auth_state IS NULL", this.s.now(), id));
+    } catch {
+      /* espace fermé entre-temps : le coffre et la mémoire décident au prochain appel */
+    }
+  }
+
+  /** Jetons utilisables : mémoire de la session d'abord, sinon coffre lié ; jamais ceux d'un compte « à reconnecter ». */
+  private stored(r: AccountRow): OAuthRecord {
+    this.assertMine(r);
+    const inMemory = this.memory.get(r.id);
+    if (inMemory) return inMemory;
+    if (r.auth_state === 'reconnect') throw new PosError('VALIDATION', RECONNECT);
+    // Un coffre verrouillé lève ici son erreur dédiée : aucun renouvellement n'est tenté.
+    const read = readOAuthRecord(this.secrets, secretKey(r.id), this.bindingOf(r));
+    if (read.state === 'absent') throw new PosError('VALIDATION', NOT_CONNECTED);
+    if (read.state === 'reconnect') throw new PosError('VALIDATION', RECONNECT);
+    return read.record;
+  }
+
+  private async renew(r: AccountRow, current: OAuthRecord): Promise<OAuthRecord> {
+    if (!current.refreshToken) {
+      this.markReconnect(r.id);
+      throw new PosError('VALIDATION', RECONNECT);
+    }
+    let tokens: OAuthTokens;
+    try {
+      tokens = await refreshTokens(this.providerOf(r), current.refreshToken, { now: () => Date.parse(this.s.clockNow()) });
+    } catch (e) {
+      if (e instanceof OAuthError && e.kind === 'invalid_grant') {
+        this.memory.delete(r.id);
+        this.markReconnect(r.id);
+        throw new PosError('VALIDATION', RECONNECT);
+      }
+      throw new PosError('CONFLICT', `${scrubSecrets(errorMessages(e).join(' '), [current.accessToken, current.refreshToken])} Rien n’a été lu ni envoyé.`);
+    }
+    const next: OAuthRecord = { ...current, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, expiresAt: tokens.expiresAt, scopes: tokens.scopes };
+    // Rotation : le nouveau jeton est écrit au coffre avant d'être utilisé.
+    try {
+      writeOAuthRecord(this.secrets, secretKey(r.id), next);
+      if (this.memory.delete(r.id)) {
+        // Le coffre répond de nouveau : il porte les jetons en vigueur, le compte n'est plus « à reconnecter ».
+        this.s.tx(() => this.s.db.run('UPDATE connector_m365_accounts SET auth_state = NULL, updated_at = ? WHERE id = ?', this.s.now(), r.id));
+      }
+    } catch {
+      // Écriture refusée : l'ancien jeton du coffre est mort (rotation). Jetons en mémoire pour la session seulement ;
+      // le compte est marqué dans l'espace pour que l'ancien jeton ne reparte jamais, même après un redémarrage.
+      this.memory.set(r.id, next);
+      this.markReconnect(r.id);
+    }
+    return next;
+  }
+
+  /**
+   * Jeton d'accès en vigueur. `stale` : jeton que Graph vient de refuser (401) — renouvelé sauf si un autre appel l'a
+   * déjà fait. Des appels simultanés partagent le même renouvellement.
+   */
+  private async token(id: string, stale: string | null = null): Promise<OAuthRecord> {
+    const running = this.refreshing.get(id);
+    if (running) return running;
+    const r = this.active(id);
+    const current = this.stored(r);
+    const fresh = Date.parse(current.expiresAt) - Date.parse(this.s.clockNow()) > REFRESH_MARGIN_MS;
+    if (stale === null ? fresh : current.accessToken !== stale) return current;
+    const renewal = this.renew(r, current).finally(() => this.refreshing.delete(id));
+    this.refreshing.set(id, renewal);
+    return renewal;
+  }
+
+  /** Secrets à masquer dans tout message né d'un échange de ce compte. */
+  private secretsOf(id: string, extra: readonly string[] = []): string[] {
+    let stored: string | null = null;
+    try {
+      stored = this.secrets.get(secretKey(id));
+    } catch {
+      stored = null;
+    }
+    const m = this.memory.get(id);
+    return [...oauthSecretsOf(stored), ...(m ? [m.accessToken, m.refreshToken ?? ''] : []), ...extra].filter((x) => x.length >= 4);
+  }
+
+  /** Un échange avec Graph au nom du compte ; un 401 déclenche un seul renouvellement et une seule reprise. */
+  private async graph(id: string, req: GraphRequest, known?: OAuthRecord): Promise<{ status: number; res: Awaited<ReturnType<typeof graphSend>>; secrets: string[] }> {
+    const r = this.active(id);
+    const base = this.apiBase(r);
+    let rec = known ?? (await this.token(id));
+    let res = await graphSend(base, rec.accessToken, req);
+    if (res.status === 401) {
+      const refused = rec.accessToken;
+      rec = await this.token(id, refused);
+      res = await graphSend(base, rec.accessToken, req);
+      if (res.status === 401) {
+        this.memory.delete(id);
+        this.markReconnect(id);
+        throw new PosError('VALIDATION', RECONNECT);
+      }
+    }
+    return { status: res.status, res, secrets: this.secretsOf(id, [rec.accessToken, rec.refreshToken ?? '']) };
+  }
+
+  async test(id: string): Promise<ConnectorRemoteTest> {
+    const at = this.s.now();
+    const steps: ConnectorRemoteTest['steps'] = [];
+    try {
+      this.active(id);
+      const rec = await this.token(id);
+      steps.push({ label: 'Jeton', ok: true, detail: `Jeton d’accès en vigueur jusqu’à ${rec.expiresAt.slice(11, 16)} UTC (renouvelé au besoin) ; gardé dans le coffre du poste.` });
+      const { status, res, secrets } = await this.graph(id, { method: 'GET', target: 'me?$select=displayName,mail,userPrincipalName' }, rec);
+      if (status !== 200) throw graphProblem(res, 'Lecture du profil', secrets);
+      const me = graphJson(res);
+      steps.push({ label: 'Profil', ok: true, detail: `Microsoft Graph joint au nom de ${typeof me.mail === 'string' && me.mail ? me.mail : typeof me.userPrincipalName === 'string' ? me.userPrincipalName : 'ce compte'} ; rien n’a été écrit ni envoyé.` });
+    } catch (e) {
+      if (isVaultLockedError(e)) throw e;
+      steps.push({ label: steps.length ? 'Profil' : 'Jeton', ok: false, detail: scrubSecrets(errorMessages(e).join(' '), this.secretsOf(id)) });
+    }
+    const failed = steps.find((x) => !x.ok);
+    return { ok: !failed, at, steps, error: failed ? failed.detail : null };
+  }
+
+  /* ------------------------------------------------------------------------------------------- Agenda */
+
+  private connectors(): ConnectorService {
+    return this.s.service('connectors', (x) => new ConnectorService(x, this.secrets));
+  }
+
+  async agenda(p: { id: string; projectId: string; from: string; to: string; filePath: string; typeKey?: string | undefined }): Promise<M365AgendaReading> {
+    const r = this.active(p.id);
+    // Contrôles sans réseau d'abord : période, projet, type, fichier.
+    const days = (Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000;
+    if (!Number.isFinite(days) || addDays(p.from, 0) !== p.from || addDays(p.to, 0) !== p.to) throw new PosError('VALIDATION', 'Période invalide : dates AAAA-MM-JJ attendues.');
+    if (days < 0) throw new PosError('VALIDATION', 'Période invalide : la fin précède le début.');
+    if (days >= AGENDA_MAX_DAYS) throw new PosError('VALIDATION', `Période trop longue : ${AGENDA_MAX_DAYS} jours au plus.`);
+    const project = this.s.projects.get(p.projectId);
+    this.s.projects.assertWritable(project);
+    const def = this.s.projects.methodOf(project);
+    const type = p.typeKey ? findType(def, p.typeKey) : typesWithTrait(def, 'meeting')[0];
+    if (!type || !type.traits.includes('meeting')) throw new PosError('VALIDATION', p.typeKey ? `Le type « ${p.typeKey} » n’est pas un type de réunion de la méthode du projet.` : 'La méthode de ce projet n’a pas de type de réunion : les événements ne peuvent pas y être proposés comme réunions.');
+    if (!isAbsolute(p.filePath) || extname(p.filePath).toLowerCase() !== '.ics') throw new PosError('VALIDATION', 'Choisissez l’emplacement du relevé d’agenda : un fichier .ics (chemin complet).');
+    if (isWithinDirectory(this.s.info.directory, p.filePath)) throw new PosError('VALIDATION', 'Le relevé d’agenda doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
+    // Un fichier existant n'est remplacé que s'il est un relevé écrit ici (marque `PRODID`), lu dans la borne des fichiers d'échange.
+    if (existsSync(p.filePath) && (statSync(p.filePath).size > CONNECTOR_MAX_BYTES || !readFileSync(p.filePath, 'utf8').includes(`PRODID:${M365_ICS_PRODID}`))) {
+      throw new PosError('CONFLICT', 'Ce fichier existe et n’a pas été écrit par Project OS comme relevé d’agenda Outlook : il n’est pas remplacé. Choisissez un autre nom.');
+    }
+    this.stored(r);
+
+    // Heures rendues par Graph dans le fuseau de ce poste (jour civil et heure tels que la personne les lit).
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const query = new URLSearchParams({
+      startDateTime: `${p.from}T00:00:00`,
+      endDateTime: `${addDays(p.to, 1)}T00:00:00`,
+      $select: 'id,iCalUId,subject,bodyPreview,start,end,location,isAllDay,isCancelled,categories,lastModifiedDateTime',
+      $orderby: 'start/dateTime',
+      $top: String(AGENDA_PAGE),
+    });
+    const events: GraphEvent[] = [];
+    const problems: string[] = [];
+    let target: string | null = `me/calendarView?${query.toString()}`;
+    for (let page = 0; target; page++) {
+      if (page >= AGENDA_MAX_PAGES) throw new PosError('VALIDATION', `Cette période compte plus de ${AGENDA_PAGE * AGENDA_MAX_PAGES} événements : réduisez-la. Rien n’a été écrit.`);
+      const { status, res, secrets } = await this.graph(r.id, { method: 'GET', target, headers: { prefer: `outlook.timezone="${timeZone}"` } });
+      if (status !== 200) throw graphProblem(res, 'Lecture de l’agenda', secrets);
+      const body = graphJson(res);
+      if (!Array.isArray(body.value)) throw new PosError('CONFLICT', 'Réponse inattendue de Microsoft Graph (liste d’événements attendue). Rien n’a été écrit.');
+      for (const raw of body.value) {
+        const read = readGraphEvent(raw);
+        if (read.event) events.push(read.event);
+        else if (read.problem && problems.length < 50) problems.push(`Ignoré : ${read.problem}.`);
+      }
+      const next: unknown = body['@odata.nextLink'];
+      target = typeof next === 'string' && next ? next : null;
+    }
+    const skipped = problems.length;
+    const built = graphEventsToIcs({ calendarName: `Agenda Outlook — ${r.username ?? r.label}`, events, stamp: this.s.now() });
+    if (built.duplicates) problems.push(`${plural(built.duplicates, 'événement en double ignoré', 'événements en double ignorés')} (même identifiant).`);
+    writeFileAtomic(p.filePath, built.ics, { failure: 'Le relevé d’agenda n’a pas pu être écrit.' });
+
+    // Suite par l'agenda entrant existant : connexion du fichier (créée au premier relevé), analyse sans écriture.
+    const svc = this.connectors();
+    let connection = svc.list({ projectId: project.id }).find((c) => c.kind === 'calendar' && c.transport === 'file' && c.filePath === p.filePath && c.calendar?.direction === 'incoming');
+    const created = !connection;
+    if (!connection) {
+      const fields: IncomingCalendarConfig['fields'] = [{ target: 'title', column: 'Titre' }];
+      if (type.roles?.date) fields.push({ target: `field:${type.roles.date}`, column: 'Début' });
+      if (type.roles?.description) fields.push({ target: `field:${type.roles.description}`, column: 'Description' });
+      connection = svc.create({ projectId: project.id, kind: 'calendar', label: `Agenda Outlook — ${r.username ?? r.label}`, filePath: p.filePath, calendar: { direction: 'incoming', typeKey: type.key, fields } });
+    }
+    const analysis = await svc.analyseAny(connection.id, {});
+    return { filePath: p.filePath, from: p.from, to: p.to, timeZone, events: built.written, skipped, problems, connectionId: connection.id, created, analysis };
+  }
+
+  /* ------------------------------------------------------------------------------- Invitation, courriel */
+
+  /** Minute de l'aperçu : un même contenu donne le même accord dans la minute (comme la messagerie). */
+  private minute(): string {
+    return `${this.s.now().slice(0, 16)}:00.000Z`;
+  }
+
+  private nextMinute(): string {
+    const next = new Date(Date.parse(this.minute()) + 60_000);
+    return `${next.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, heure du poste`;
+  }
+
+  /** Compte connecté, usage coché, projet et réunion contrôlés : avant tout aperçu comme avant tout envoi. */
+  private sender(p: { id: string; projectId: string; meetingId?: string | undefined }, use: keyof M365Uses): { r: AccountRow; from: string } {
+    const r = this.active(p.id);
+    this.stored(r);
+    if (!this.usesOf(r)[use]) {
+      throw new PosError('VALIDATION', use === 'mail' ? 'Ce compte Microsoft 365 n’a pas été connecté pour l’envoi de courriels (permission « Mail.Send » non demandée). Rien n’a été envoyé.' : 'Ce compte Microsoft 365 n’a pas été connecté pour les invitations (permission « Calendars.ReadWrite » non demandée). Rien n’a été envoyé.');
+    }
+    this.s.projects.get(p.projectId);
+    if (p.meetingId) {
+      const meeting = this.s.items.get(p.meetingId);
+      if (meeting.projectId !== p.projectId) throw new PosError('VALIDATION', 'Cette réunion n’appartient pas à ce projet. Rien n’a été envoyé.');
+    }
+    const from = r.username ?? '';
+    if (!validAddress(from)) throw new PosError('VALIDATION', 'L’adresse du compte connecté est inconnue : reconnectez le compte. Rien n’a été envoyé.');
+    return { r, from };
+  }
+
+  private mailOutgoing(p: MailInput): { r: AccountRow; from: string; message: string; out: Outgoing } {
+    const { r, from } = this.sender(p, 'mail');
+    const to = p.to.map((x) => x.trim());
+    const bad = to.filter((x) => !validAddress(x));
+    if (bad.length) throw new PosError('VALIDATION', `${bad.length > 1 ? 'Adresses invalides' : 'Adresse invalide'} : ${bad.map((b) => b.replace(/[\r\n]+/g, ' ')).join(', ')}. Rien n’a été envoyé.`);
+    if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
+    const subject = p.subject.trim();
+    const minute = this.minute();
+    const bodySha256 = sha256(new TextEncoder().encode(p.body));
+    const stamp = checksumOf({ a: r.id, to, s: subject, b: bodySha256, minute }).slice(0, 24);
+    const domain = (from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
+    // Même message que la messagerie (`buildMessage`) : c'est lui qui est montré, puis remis tel quel à Graph (MIME, base64).
+    const message = buildMessage({ from, to, subject, body: p.body, date: minute, messageId: `<${stamp}@${domain}>` });
+    const fingerprint = checksumOf({ kind: 'mail', account: [r.id, r.client_id, r.graph, from], project: p.projectId, meeting: p.meetingId ?? null, message });
+    const request: GraphRequest = { method: 'POST', target: 'me/sendMail', headers: { 'content-type': 'text/plain' }, body: Buffer.from(message, 'utf8').toString('base64') };
+    return { r, from, message, out: { kind: 'mail', recipients: to, subject, bodySha256, size: Buffer.byteLength(message, 'utf8'), fingerprint, request, minute } };
+  }
+
+  mailPreview(p: MailInput): MailSendPreview {
+    const { r, from, message, out } = this.mailOutgoing(p);
+    return { destination: new URL(this.apiBase(r)).host, from, to: out.recipients, subject: out.subject, message, size: out.size, fingerprint: out.fingerprint };
+  }
+
+  private inviteOutgoing(p: InviteInput): { r: AccountRow; from: string; out: Outgoing } {
+    const { r, from } = this.sender(p, 'invitation');
+    const input: InvitationInput = { subject: p.subject, body: p.body, start: p.start, end: p.end, timeZone: p.timeZone, location: p.location ?? '', attendees: p.attendees.map((a) => a.trim()) };
+    const issues = invitationProblems(input);
+    if (issues.length) throw new PosError('VALIDATION', `${issues.map((i) => i.replace(/[\r\n]+/g, ' ')).join(' ')} Rien n’a été envoyé.`);
+    const minute = this.minute();
+    const fingerprint = checksumOf({ kind: 'invitation', account: [r.id, r.client_id, r.graph, from], project: p.projectId, meeting: p.meetingId ?? null, input, minute });
+    const body = invitationRequest(input, invitationTransactionId(fingerprint));
+    const request: GraphRequest = { method: 'POST', target: 'me/events', headers: { 'content-type': 'application/json' }, body };
+    return { r, from, out: { kind: 'invitation', recipients: input.attendees, subject: input.subject.trim(), bodySha256: sha256(new TextEncoder().encode(p.body)), size: Buffer.byteLength(body, 'utf8'), fingerprint, request, minute } };
+  }
+
+  invitePreview(p: InviteInput): M365InvitePreview {
+    const { r, from, out } = this.inviteOutgoing(p);
+    return { destination: new URL(this.apiBase(r)).host, from, attendees: out.recipients, subject: out.subject, start: p.start, end: p.end, timeZone: p.timeZone, request: out.request.body ?? '', size: out.size, fingerprint: out.fingerprint };
+  }
+
+  mailSend(p: MailInput & { fingerprint: string }): Promise<M365SendTrace> {
+    const { r, out } = this.mailOutgoing(p);
+    return this.deliver(r, p, out);
+  }
+
+  inviteSend(p: InviteInput & { fingerprint: string }): Promise<M365SendTrace> {
+    const { r, out } = this.inviteOutgoing(p);
+    return this.deliver(r, p, out);
+  }
+
+  private consumedMessage(): string {
+    return `Accord déjà consommé : l’envoi fait avec cet accord a une issue inconnue (il a pu aboutir ; vérifiez dans Outlook). Pour renvoyer, demandez un nouvel accord : revoyez l’aperçu à partir de ${this.nextMinute()} (avant, l’aperçu redonne ce même accord). Rien n’a été envoyé.`;
+  }
+
+  /** Envoi confirmé : même contenu que l'aperçu (empreinte), accord à usage unique, trace dans tous les cas. */
+  private async deliver(r: AccountRow, p: { projectId: string; meetingId?: string | undefined; fingerprint: string }, out: Outgoing): Promise<M365SendTrace> {
+    // La trace de l'envoi entre dans l'historique du projet : projet clôturé ou prêté sans accord, rien ne part.
+    this.s.projects.assertWritable(this.s.projects.get(p.projectId));
+    if (out.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le contenu ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
+    const held = this.reserved.get(out.fingerprint);
+    if (held === 'consumed') throw new PosError('CONFLICT', this.consumedMessage());
+    if (held === 'sending') throw new PosError('CONFLICT', 'Cet accord est déjà en cours d’envoi : un accord ne sert qu’une fois. Rien n’a été envoyé.');
+    const already = this.s.db.get<{ outcome: string }>(
+      "SELECT outcome FROM connector_m365_sends WHERE fingerprint = ? AND (outcome = 'sent' OR (outcome = 'failed' AND error LIKE ?)) ORDER BY outcome DESC LIMIT 1",
+      out.fingerprint,
+      `${OUTCOME_UNKNOWN}%`,
+    );
+    if (already?.outcome === 'sent') throw new PosError('CONFLICT', `Cet envoi vient d’être fait avec cet accord : un accord ne sert qu’une fois. Pour un nouvel envoi, revoyez l’aperçu à partir de ${this.nextMinute()}. Rien n’a été envoyé.`);
+    if (already) throw new PosError('CONFLICT', this.consumedMessage());
+    this.reserved.set(out.fingerprint, 'sending');
+    let release = true;
+    const id = newId();
+    const what = out.kind === 'mail' ? 'Envoi du courriel' : 'Envoi de l’invitation';
+    const trace = (outcome: 'sent' | 'failed', error: string | null) =>
+      this.s.db.run(
+        'INSERT INTO connector_m365_sends (id, account_id, project_id, meeting_id, kind, at, by_name, recipients, subject, body_sha256, size, fingerprint, outcome, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id,
+        r.id,
+        p.projectId,
+        p.meetingId ?? null,
+        out.kind,
+        this.s.now(),
+        this.s.actor.name,
+        JSON.stringify(out.recipients),
+        out.subject,
+        out.bodySha256,
+        out.size,
+        out.fingerprint,
+        outcome,
+        error,
+      );
+    try {
+      let failure: PosError | null = null;
+      try {
+        const { status, res, secrets } = await this.graph(r.id, out.request);
+        if (status >= 500) failure = new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : ${graphProblem(res, what, secrets).message} L’envoi a pu aboutir : vérifiez dans Outlook avant de recommencer.`);
+        else if (status < 200 || status > 299) failure = graphProblem(res, what, secrets);
+      } catch (e) {
+        if (isVaultLockedError(e)) throw e;
+        if (e instanceof GraphTransportFailure && e.sent === 'maybe') failure = new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : ${e.message} L’envoi a pu aboutir : vérifiez dans Outlook avant de recommencer.`);
+        else failure = PosError.is(e) ? e : new PosError('CONFLICT', `${what} : ${errorMessages(e).join(' ')}`);
+      }
+      if (failure) {
+        const error = scrubSecrets(failure.message, this.secretsOf(r.id));
+        if (error.startsWith(OUTCOME_UNKNOWN)) {
+          release = false;
+          this.reserved.set(out.fingerprint, 'consumed');
+        }
+        this.s.tx(() => {
+          trace('failed', error);
+          this.record(r, 'send_failed', `${what} « ${out.subject} » à ${plural(out.recipients.length, 'destinataire', 'destinataires')} : échec (${error})`, p.projectId, { sendId: id });
+        });
+        throw new PosError(failure.code, error);
+      }
+      this.s.tx(() => {
+        trace('sent', null);
+        this.record(
+          r,
+          'sent',
+          out.kind === 'mail'
+            ? `Courriel « ${out.subject} » envoyé à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'} par Microsoft 365 (accord explicite ; texte non conservé)`
+            : `Invitation « ${out.subject} » envoyée par Outlook à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'} (accord explicite ; texte non conservé)`,
+          p.projectId,
+          { sendId: id, ...(p.meetingId ? { meetingId: p.meetingId } : {}) },
+        );
+      });
+      return this.sends({ projectId: p.projectId }).find((x) => x.id === id)!;
+    } finally {
+      if (release) this.reserved.delete(out.fingerprint);
+    }
+  }
+
+  sends(p: { projectId: string }): M365SendTrace[] {
+    this.s.projects.get(p.projectId);
+    return this.s.db
+      .all<SendRow>('SELECT * FROM connector_m365_sends WHERE project_id = ? ORDER BY at DESC, id DESC', p.projectId)
+      .map((x) => ({ id: x.id, accountId: x.account_id, projectId: x.project_id, meetingId: x.meeting_id, kind: x.kind, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error }));
+  }
+}

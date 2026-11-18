@@ -176,4 +176,61 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0007_microsoft_365',
+    description: 'Connecteurs (chantier CONN-M365) : comptes Microsoft 365 du poste (sans aucun jeton) et trace des envois (invitations, courriels)',
+    up(db) {
+      db.exec(`
+        -- Compte Microsoft 365 de ce poste : identifiant d'application et annuaire saisis par l'organisation, origines,
+        -- usages. Jamais un jeton ici (coffre du poste, clé connectors/m365-<id>). auth_state = 'reconnect' : le jeton a
+        -- été refusé, ou le coffre a échoué après un renouvellement — plus aucun jeton conservé n'est envoyé.
+        CREATE TABLE connector_m365_accounts (
+          id TEXT PRIMARY KEY,
+          label TEXT NOT NULL,
+          tenant TEXT NOT NULL,
+          client_id TEXT NOT NULL,
+          authority TEXT NOT NULL,
+          graph TEXT NOT NULL,
+          uses TEXT NOT NULL,
+          username TEXT,
+          display_name TEXT,
+          auth_state TEXT CHECK (auth_state IS NULL OR auth_state = 'reconnect'),
+          -- Compte Project OS qui a relié ce compte Microsoft 365 : lui seul s'en sert (poste partagé).
+          owner_id TEXT NOT NULL,
+          rev INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+        -- Trace de chaque envoi par Microsoft 365 (invitation ou courriel) : destinataires et objet saisis, empreinte et
+        -- taille du texte, empreinte de l'accord ; jamais le texte, jamais un jeton.
+        CREATE TABLE connector_m365_sends (
+          id TEXT PRIMARY KEY,
+          account_id TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          meeting_id TEXT,
+          kind TEXT NOT NULL CHECK (kind IN ('mail', 'invitation')),
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          recipients TEXT NOT NULL,
+          subject TEXT NOT NULL,
+          body_sha256 TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          fingerprint TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('sent', 'failed')),
+          error TEXT
+        );
+        CREATE INDEX connector_m365_sends_project ON connector_m365_sends(project_id, at);
+        CREATE INDEX connector_m365_sends_fingerprint ON connector_m365_sends(fingerprint);
+        CREATE TRIGGER connector_m365_sends_no_update BEFORE UPDATE ON connector_m365_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se modifie pas');
+        END;
+        CREATE TRIGGER connector_m365_sends_no_delete BEFORE DELETE ON connector_m365_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se supprime pas');
+        END;
+      `);
+    },
+  },
 ];
