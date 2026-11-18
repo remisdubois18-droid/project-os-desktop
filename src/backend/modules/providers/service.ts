@@ -86,6 +86,7 @@ import {
 import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
+import { retentionPlan } from '../../../core/providers/retention';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
@@ -860,7 +861,8 @@ export class ProviderService {
     const task = RUN_TASKS[p.assistant];
     if (moment === 'run') checkConsent(consent, { assistant: p.assistant, task, source: p.recordingGuard ? 'transcription' : 'text' });
     const { gaps } = checkPreviewConsent(consent, { assistant: p.assistant, task });
-    const settings = { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null };
+    // Demande « ne rien conserver » (IA-ANON, étape 2) : seulement en ligne et pour un service qui documente le paramètre.
+    const settings = { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null, noRetention: retentionPlan({ providerId: d.id, protocol: d.protocol!, sendsOutside: !endpoint.loopback }).noRetention };
     let secret: string | null = null;
     if (d.auth !== 'none') secret = this.#secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
@@ -1345,7 +1347,7 @@ export class ProviderService {
         if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
         let spec: HttpRequestSpec;
         try {
-          spec = buildChatRequest(protocol, { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null }, secret, request);
+          spec = buildChatRequest(protocol, { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null, noRetention: retentionPlan({ providerId: d.id, protocol, sendsOutside: !endpoint.loopback }).noRetention }, secret, request);
         } catch (e) {
           throw new PosError('VALIDATION', errorMessages(e).join(' '));
         }
