@@ -3,7 +3,10 @@
  * mission 2 du chantier L (FMT-3). Moteur DrawingML du noyau (`core/presentations/drawingml.ts`), couche commune des
  * paquets (`package.ts`), détecteur unique du contenu actif (`active-content.ts`). Mêmes garanties que les documents
  * pour l'import, la génération (seuls les paragraphes à emplacement changent), l'aperçu (texte des diapositives) et
- * l'export (copie sans métadonnées identifiantes). Limite : pas de relecture des valeurs dans un document modifié.
+ * l'export (copie sans métadonnées identifiantes). Relecture des valeurs d'une présentation `.pptx` modifiée (FMT-PPTX,
+ * UC-28) : chaque valeur générée est encadrée de repères invisibles (`core/documents/pptx-divergence.ts`), relus ensuite ;
+ * un repère abîmé fait refuser la relecture (jamais de valeur devinée). Les présentations avec macros (`.pptm`) ne sont pas
+ * relues (aucun repère posé).
  */
 import type { ContentReview } from '../../../core/contracts/api/documents';
 import { findActiveContent } from '../../../core/documents/active-content';
@@ -12,6 +15,8 @@ import { summarizeInspection, type PartInspection, type RenderModel, type Render
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
+import { readDrawingMarkers, stripMarkers, stripPartMarkers } from '../../../core/documents/pptx-divergence';
+import type { ReadControl } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
 import { anonymizedCopy, checkMainType, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
@@ -43,6 +48,8 @@ interface SlidesVariant {
   types: string[];
   expected: string;
   conversions: [string, string][];
+  /** Repères posés à la génération et relus ensuite (FMT-PPTX : `.pptx` seulement). */
+  readsBack: boolean;
 }
 const defaultInvalid = invalidPackage('une présentation PowerPoint (.pptx, .potx, .ppsx)');
 // Profondeur contrôlée par la lecture commune des parties (`package.ts`, 256 niveaux, M2R1-L-5).
@@ -57,15 +64,19 @@ function textParts(entries: Entry[]): { entry: Entry; kind: string; n: number }[
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.n - b.n);
 }
 
-function render(entries: Entry[], model: RenderModel, v: SlidesVariant, invalid: ReturnType<typeof invalidPackage>): { entries: Entry[]; report: RenderReport; slides: { n: number; paragraphs: string[] }[] } {
+function render(entries: Entry[], model: RenderModel, v: SlidesVariant, invalid: ReturnType<typeof invalidPackage>, mark = false): { entries: Entry[]; report: RenderReport; slides: { n: number; paragraphs: string[] }[] } {
   const renderer = new DrawingRenderer(model);
+  // Repères seulement dans la présentation produite d'une variante relue, jamais dans l'aperçu (FMT-PPTX).
+  renderer.markers = mark && v.readsBack;
   const slides: { n: number; paragraphs: string[] }[] = [];
   const rendered = new Map<string, Buffer>();
   for (const { entry, kind, n } of textParts(entries)) {
     const doc = parsePart(entry, invalid);
+    // Un modèle qui serait une présentation produite garde des repères anciens : retirés, jamais relus comme des valeurs.
+    stripPartMarkers(doc);
     renderer.renderPart(doc);
     rendered.set(entry.name, encodeLike(entry, serializeXml(doc)));
-    if (kind === 'slides/slide') slides.push({ n, paragraphs: drawingParagraphTexts(doc) });
+    if (kind === 'slides/slide') slides.push({ n, paragraphs: drawingParagraphTexts(doc).map(stripMarkers) });
   }
   const out = entries.map((e) => {
     const data = rendered.get(e.name);
@@ -87,7 +98,7 @@ const LABELS: Record<string, string> = {
 };
 
 function reviewOf(entries: Entry[]): ContentReview {
-  const groups = textParts(entries).map(({ entry, kind }) => ({ label: LABELS[kind]!, paragraphs: drawingParagraphTexts(parsePart(entry)) }));
+  const groups = textParts(entries).map(({ entry, kind }) => ({ label: LABELS[kind]!, paragraphs: drawingParagraphTexts(parsePart(entry)).map(stripMarkers) }));
   const images = entries.filter((e) => isImage(e.name)).map((e) => ({ name: e.name.slice('ppt/media/'.length), bytes: e.data.length }));
   return reviewParagraphs(groups, images);
 }
@@ -104,7 +115,7 @@ function slidesAdapter(v: SlidesVariant): DocumentFormatAdapter {
     label: v.label,
     extensions: v.extensions,
     outputExtension: v.outputExtension,
-    readsBack: false,
+    readsBack: v.readsBack,
     declarations: DOCUMENTS_FORMATS.filter((d) => v.declared.includes(d.format)),
 
     inspect(file) {
@@ -125,18 +136,25 @@ function slidesAdapter(v: SlidesVariant): DocumentFormatAdapter {
     },
 
     render(template, model, out) {
-      const r = render(readEntries(template), model, v, invalid);
+      const r = render(readEntries(template), model, v, invalid, true);
       writeEntries(out, r.entries);
       return r.report;
     },
 
     read(file) {
-      const texts = textParts(readEntries(file))
+      const entries = readEntries(file);
+      const parts = textParts(entries).map((p) => ({ ...p, doc: parsePart(p.entry, invalid) }));
+      const texts = parts
         .filter((p) => p.kind === 'slides/slide' || p.kind === 'notesSlides/notesSlide')
-        .flatMap(({ entry }) => drawingParagraphTexts(parsePart(entry, invalid)))
+        .flatMap(({ doc }) => drawingParagraphTexts(doc).map(stripMarkers))
         .filter((t) => t.trim() !== '');
-      // Aucune valeur repérée dans une présentation : pas de relecture des divergences (`readsBack` faux).
-      return { controls: [], text: texts.join('\n') };
+      // Valeurs repérées (FMT-PPTX) ; une variante sans repère (`.pptm`) n'en rend aucune (`readsBack` faux).
+      const controls: ReadControl[] = [];
+      if (v.readsBack) {
+        const order = slideOrder(entries);
+        for (const p of parts) controls.push(...readDrawingMarkers(p.doc, partLabel(p.kind, p.n, p.entry.name, order)));
+      }
+      return { controls, text: texts.join('\n') };
     },
 
     anonymizedCopy(source, out) {
@@ -161,6 +179,7 @@ export const pptxAdapter = slidesAdapter({
   types: [MAIN, TEMPLATE_MAIN, SLIDESHOW_MAIN],
   expected: 'présentation, modèle ou diaporama PowerPoint sans macros',
   conversions: [[TEMPLATE_MAIN, MAIN], [SLIDESHOW_MAIN, MAIN]],
+  readsBack: true,
 });
 
 export const pptmAdapter = slidesAdapter({
@@ -174,6 +193,8 @@ export const pptmAdapter = slidesAdapter({
   types: [MACRO_MAIN, MACRO_TEMPLATE_MAIN],
   expected: 'présentation ou modèle PowerPoint avec macros ; une présentation sans macros garde l’extension .pptx, .potx ou .ppsx',
   conversions: [[MACRO_TEMPLATE_MAIN, MACRO_MAIN]],
+  // Hors du périmètre de FMT-PPTX (déclaration `.pptx` seulement) : aucun repère, relecture dite indisponible.
+  readsBack: false,
 });
 
 interface PartRelationship {
@@ -201,6 +222,29 @@ function relatedPart(from: string, target: string): string {
     else parts.push(seg);
   }
   return parts.join('/');
+}
+
+/** Rang de présentation (1, 2…) de chaque diapositive, d'après `sldIdLst` ; partie absente de la liste : pas de rang. */
+function slideOrder(entries: Entry[]): Map<string, number> {
+  const order = new Map<string, number>();
+  const presentation = entryByPartName(entries, PRESENTATION);
+  if (!presentation) return order;
+  const rels = relationshipsOf(entries, PRESENTATION);
+  const ids = elements(firstElement(rootElement(parsePart(presentation)), 'p:sldIdLst') ?? el('x'), 'p:sldId');
+  ids.forEach((sld, i) => {
+    const rel = rels.find((r) => r.id === attr(sld, 'r:id') && /\/slide$/.test(r.type));
+    if (rel) order.set(relatedPart(PRESENTATION, rel.target), i + 1);
+  });
+  return order;
+}
+
+/** Où se trouve une valeur, pour un message : « Diapositive 2 » (rang de présentation), « Notes de l'orateur (notesSlide1.xml) »… */
+function partLabel(kind: string, n: number, name: string, order: Map<string, number>): string {
+  if (kind === 'slides/slide') {
+    const rank = order.get(name);
+    return rank === undefined ? `Diapositive (partie ${name})` : `Diapositive ${rank}`;
+  }
+  return `${LABELS[kind]!} (partie ${name.slice(name.lastIndexOf('/') + 1)}, n° ${n})`;
 }
 
 /**
@@ -235,7 +279,7 @@ export function slideNotes(file: string): Array<string | null> {
     walk(rootElement(parsePart(notes)), (shape) => {
       if (shape.name !== 'p:sp') return;
       const ph = firstElement(firstElement(firstElement(shape, 'p:nvSpPr') ?? el('x'), 'p:nvPr') ?? el('x'), 'p:ph');
-      if (ph && attr(ph, 'type') === 'body') lines.push(...drawingParagraphTexts({ nodes: [shape] }));
+      if (ph && attr(ph, 'type') === 'body') lines.push(...drawingParagraphTexts({ nodes: [shape] }).map(stripMarkers));
       return false;
     });
     const text = lines.join('\n').trim();
