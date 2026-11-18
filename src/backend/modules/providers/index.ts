@@ -10,7 +10,8 @@
  * la fiche `assistants-projet-admin` v8) : trois gestionnaires branchés sur le moteur des questions (`ask-service.ts`,
  * bouchon `UNSUPPORTED` jusqu'à T1 et T2), qui passe par le registre des envois de `ProviderService` (`runLedger()`).
  */
-import type { ProvidersApi } from '../../../core/contracts/api';
+import type { AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
+import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
@@ -18,6 +19,7 @@ import { AskService } from './ask-service';
 import { providersMigrations } from './migrations';
 import { hasAssistantData, ProviderService } from './service';
 import { AnswerStore } from './answers';
+import { DataClassStore } from './data-classes';
 
 // Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
 const service = (s: WorkspaceSession, secrets: SecretStore, call: ConstructorParameters<typeof ProviderService>[2]) =>
@@ -29,6 +31,9 @@ const askService = (s: WorkspaceSession, secrets: SecretStore, call: NonNullable
 const answerStore = (s: WorkspaceSession, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>, check: (method: string, params: unknown) => Promise<void>) =>
   s.service('providers.answers', (x) => new AnswerStore(x, call as never, check));
 
+/** Réglage des données envoyées à l'IA et accords par classe (T15) : même session que le moteur des questions. */
+const dataClassStore = (s: WorkspaceSession) => s.service('providers.dataClasses', (x) => new DataClassStore(x));
+
 export const providersModule: BackendModule = {
   id: 'providers',
   migrations: providersMigrations,
@@ -38,20 +43,53 @@ export const providersModule: BackendModule = {
   // poste. Les réponses gardées (`provider_answers`, T6) sont aussi propres au poste : sans `project_id` ni clé étrangère,
   // reportées entières au réalignement (masquées tant que le projet est absent). Aucune de ces tables n'a de déclencheur « aucune suppression » (retrait générique possible). Aucune méthode
   // du module n'est captée (`providers.*`), comme avant cette déclaration.
+  // Tranche T15 : le réglage des données envoyées à l'IA (`provider_data_settings`) et les accords par classe
+  // (`provider_data_consents`) sont **propres au poste tant que le réglage n'est pas répliqué** (zone « équipe complète »
+  // en pause) ; `assistantSettings.*` n'est donc pas captée. Un poste qui rejoint l'équipe n'a aucune ligne : aucune des
+  // trois classes n'y est envoyée (le plus strict). La réplication (table de portée espace, méthode captée) est une
+  // demande écrite dans la fiche du chantier AP-T15.
   replication: {
-    stationTables: ['provider_configs', 'provider_tests', 'provider_runs', 'provider_answers'],
-    uncapturedMethods: ['providers.*'],
+    stationTables: ['provider_configs', 'provider_tests', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents'],
+    uncapturedMethods: ['providers.*', 'assistantSettings.*'],
   },
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
   hasProjectData: (session, projectId) => hasAssistantData(session, projectId),
-  createHandlers: (ctx): Handlers<keyof ProvidersApi & string> => {
+  createHandlers: (ctx): Handlers<(keyof ProvidersApi | keyof AssistantSettingsApi) & string> => {
     // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
     const call: NonNullable<ConstructorParameters<typeof ProviderService>[2]> = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     const svc = () => service(ctx.requireSession(), ctx.secrets, call);
     const check = (method: string, params: unknown) => (ctx.app.checkAccess as (m: string, p: unknown) => Promise<void>)(method, params);
     const answers = () => answerStore(ctx.requireSession(), call, check);
     const ask = () => askService(ctx.requireSession(), ctx.secrets, call);
+    const dataClasses = () => dataClassStore(ctx.requireSession());
+    /** Compte qui règle (mode équipe : le compte choisi) et état de l'équipe, lus par le dispatcher. */
+    const accessStatus = async () => {
+      const status = (await call('access.status', undefined as never)) as { team: boolean; currentAccount: { id: string } | null };
+      return { team: status.team, accountId: status.currentAccount?.id ?? null };
+    };
+    /** État montré : les connexions ne sont lues que si le compte y a droit (sinon aucun accord n'est listé). */
+    const dataClassesState = async () => {
+      const { team } = await accessStatus();
+      let configs: Awaited<ReturnType<ProviderService['list']>> = [];
+      try {
+        await check('providers.list', undefined);
+        configs = svc().list({});
+      } catch {
+        configs = [];
+      }
+      return dataClasses().state(configs, team);
+    };
     return {
+      'assistantSettings.dataClasses': () => dataClassesState(),
+      'assistantSettings.setDataClasses': async (p) => {
+        dataClasses().set(p.classes, (await accessStatus()).accountId);
+        return dataClassesState();
+      },
+      'assistantSettings.acceptDataClasses': async (p) => {
+        if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite sur les données envoyées est obligatoire.');
+        dataClasses().accept(svc().get(p.configId), p.classes, (await accessStatus()).accountId);
+        return dataClassesState();
+      },
       'providers.catalog': () => svc().catalog(),
       'providers.list': (p) => svc().list(p ?? {}),
       'providers.localEngine': () => svc().localEngine(),
