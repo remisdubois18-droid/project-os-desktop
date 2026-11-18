@@ -138,7 +138,7 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
      `renameWithRetrySync` (antivirus). Une réservation vide laissée par un arrêt brutal est retirée au passage suivant
      (seulement si vide et présente dans l'état). Option `publish` ajoutée à `createArchive` (`publishOnReservedName`) ; la sauvegarde manuelle garde
      son comportement. Raison du manifeste gardée à `manual` (compatibilité, § 2) ; la programmation se lit dans le nom et le
-     journal (`backup.created`, `data.scheduled: true`).
+     journal (`backup.scheduled_created`, `{ fileName, size }` : nom aligné sur le code, D-252).
    - **État écrit pour l'espace sauvegardé** (identifiant pris au début), même si l'espace courant a changé à la fin.
    - **Mode équipe** : la sauvegarde copie la réplique de ce PC, qui peut être en retard sur le point ; l'écran le dit.
 6. **Une opération longue à la fois.** Pas de préemption : si une sauvegarde programmée est en cours, le message
@@ -193,8 +193,9 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
 13. **Contenu des lignes de journal** : le Journal est lisible par tout compte qui lit l'espace (`catalog.ts` l. 207) et rend
     `data` en entier ; `backup.created` y porte déjà le chemin. Les actions nouvelles n'y mettent **ni dossier, ni chemin, ni
     cause** : `backup.schedule_set` (`{ rhythm, keep }`), `backup.schedule_cleared` (`{}`), `backup.schedule_failed`
-    (`{ kind: 'destination' | 'disk' | 'vault' | 'access' | 'other' }`), `backup.pruned` (`{ count }`) ; `backup.created`
-    programmé garde la forme actuelle (`fileName` seul ajouté par SAV, pas le chemin). La cause détaillée reste dans l'état
+    (`{ kind: 'destination' | 'disk' | 'vault' | 'access' | 'other' }`), `backup.pruned` (`{ count }`) ; le passage
+    programmé inscrit `backup.scheduled_created` (`{ fileName, size }`, jamais le chemin ; nom aligné sur le code, D-252).
+    La cause détaillée reste dans l'état
     réservé (`scheduleGet`). Le chemin déjà inscrit par la sauvegarde manuelle relève de SEC (rangement des événements
     `backup.*` sous la ligne « Sauvegardes et exports », REV-IA-3) : demande D-8.
 14. **Fichier de réglage** : une seule instance de l'application par session du système (`main.ts` l. 170) écrit
@@ -287,7 +288,8 @@ Ajouts seulement, dans des blocs séparés des méthodes `backup.audit*` (SEC) :
 `BackupSchedule` : `configured`, `directory`, `rhythm`, `keep`, `nextDueAt`, `lastSuccessAt`, `lastAttemptAt`, `lastError`,
 `state: 'ok' | 'due' | 'running' | 'failing' | 'vault-locked' | 'vault-unusable' | 'password-missing' | 'moved' |
 'other-account' | 'not-allowed'`, `synced`. Mot de passe jamais rendu ; paramètre secret. Actions de journal nouvelles :
-`backup.schedule_set`, `backup.schedule_cleared`, `backup.schedule_failed`, `backup.pruned` (libellés : D-5).
+`backup.schedule_set`, `backup.schedule_cleared`, `backup.schedule_failed`, `backup.scheduled_created`, `backup.pruned`
+(libellés : D-5).
 
 ## 6. Zone, chevauchements et demandes
 
