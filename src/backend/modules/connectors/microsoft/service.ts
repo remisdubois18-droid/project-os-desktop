@@ -882,7 +882,8 @@ export class MicrosoftService {
     const dir = mkdtempSync(join(tmpdir(), 'pos-m365-cr-'));
     try {
       const out = await this.ports.exportMinutes({ meetingId, version: want.version, format: want.format, targetPath: join(dir, `compte-rendu.${want.format}`) });
-      if (!out.written) throw new PosError('CONFLICT', 'Le compte rendu n’a pas pu être préparé pour l’envoi. Rien n’a été envoyé.');
+      // Seul un fichier écrit dans le dossier de travail créé ici est lu (jamais un chemin rendu d'ailleurs).
+      if (!out.written || !isWithinDirectory(dir, out.written.path)) throw new PosError('CONFLICT', 'Le compte rendu n’a pas pu être préparé pour l’envoi. Rien n’a été envoyé.');
       // Taille lue sur le fichier lui-même, avant de le charger.
       const onDisk = statSync(out.written.path).size;
       if (onDisk > M365_ATTACHMENT_MAX_BYTES) throw tooBig(onDisk);

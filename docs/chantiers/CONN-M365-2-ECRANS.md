@@ -306,6 +306,14 @@ Inchangée. La pièce jointe ne change pas cette garde (essayé : second envoi d
   comme telle dans l'écran des rôles. Plus lisible pour qui règle les droits, mais une méthode de plus au contrat et
   aux inventaires. À trancher par l'orchestrateur ; le changement tiendrait dans `handlers.ts` et le bloc du catalogue.
 
+### M365-2-D6 — essai de parité des libellés du Journal : motif qui ignore les genres à chiffre (zone COORD)
+
+- `tests/integration/w4-1-journal-genres-ecran.test.ts:11` lit la table de l'écran avec le motif `([a-z_]+)` : les clés
+  `m365_account` et `m365_send` (un chiffre) ne sont pas lues côté écran, alors qu'elles sont bien dans les deux tables,
+  au même texte. L'essai échoue (1 essai, suite complète). Les genres existent déjà dans les espaces : ils ne sont pas
+  renommés.
+- **Demandé** : `([a-z0-9_]+)` dans ce motif. Rien d'autre.
+
 ### M365-2-D5 — passages et suites à valider (annonce, procédure P-6)
 
 - `tests/unit/migrations-frozen.test.ts` : empreinte de `connectors.0009_m365_piece_jointe` ajoutée
@@ -437,7 +445,7 @@ de style ni couleur nouvelle.
   (une assertion fausse de l'essai corrigée : un en-tête `Content-Type` dépasse 78 caractères, borne conseillée et non
   obligatoire) ; l'essai « administration d'un seul projet » a été ajouté après coup, pour tuer une mutation qui survivait.
 
-**Mutations : 15 tuées sur 15** (script rejoué sur l'état final ; chacune rétablie après son essai). M1 déconnexion sans
+**Mutations : 15 tuées sur 15** (chacune rétablie après son essai). M1 déconnexion sans
 contrôle du propriétaire ; M2 retrait sans contrôle ; M3 liste non filtrée ; M4 tout compte tenu pour administrateur ;
 M5 administration d'un seul projet tenue pour celle de l'espace (**survivait** d'abord : essai ajouté, puis tuée) ; M6
 envoi sans portée de projet ; M7 empreinte sans la dernière version publiée ; M8 aucune borne de taille ; M9 réunion d'un
@@ -445,7 +453,40 @@ autre projet acceptée ; M10 dossier de travail non effacé ; M11 pièce absente
 compte rendu non publié accepté par le service ; M14 contenu de la pièce non masqué à l'écran ; M15 export anonymisé
 sans les colonnes du compte.
 
-@@COMMANDES@@
+**Commandes exécutées et résultats** [Résultat vérifié, 2026-11-18, Linux, conteneur de la session ; décomptes recopiés des sorties]
+- `npm ci` : code 0 (l'arbre n'avait pas de `node_modules`).
+- `npm run typecheck` : code 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `node scripts/controle/check-overlaps.mjs --statique --chantier CONN-M365-2` (avant, et à la fin) : 0 bloquant nouveau,
+  0 bloquant connu, 0 point à examiner ; « aucun chevauchement trouvé ».
+- Essais du chantier, état final —
+  `npx vitest run tests/unit/conn-m365-core.test.ts tests/unit/conn-m365-oauth.test.ts tests/unit/conn-m365-mime.test.ts tests/integration/conn-m365-outlook.test.ts tests/integration/conn-m365-station.test.ts tests/integration/conn-m365-droits.test.ts tests/integration/conn-m365-piece.test.ts tests/integration/conn-m365-anonymise.test.ts` :
+  « Test Files 8 passed (8) ; Tests 85 passed | 1 expected fail (86) » — 0 échoué, 0 ignoré ; l'« échec attendu » est la
+  limite de M365-2-D2.
+- Suite complète `npx vitest run` (1 650 s ; lancée **avant** le dernier durcissement du service — une ligne, contrôle du
+  chemin du fichier de travail — et avant les textes de la fiche) : « Test Files 8 failed | 1594 passed | 5 skipped
+  (1607) ; Tests 21 failed | 17843 passed | 3 expected fail | 202 skipped (18069) ». Les 8 fichiers en échec :
+  - **2 dus à ce chantier, dans des essais d'autres zones (demandes)** : `tests/unit/connectors-verification.test.ts`
+    (1 essai : libellé « conçu » figé, M365-2-D1) et `tests/integration/w4-1-journal-genres-ecran.test.ts` (1 essai,
+    M365-2-D6) ;
+  - **6 sans rapport, déjà en échec dans les suites de CONN-M365** : `documents-one`, `formats-pieces` (unitaire et
+    intégration), `formats-matrix`, `one-wasm-component`, `one-wasm-parity` (« Le lecteur OneNote facultatif est
+    absent » : composant non préparé dans ce conteneur). 19 essais.
+  **La suite complète n'a pas été rejouée après le durcissement** : seuls les 8 fichiers du chantier, le contrôle de
+  types et les e2e l'ont été.
+- Essais d'inventaire et de portée, relancés à part pendant la session (`migrations-frozen`, `connectors-policy`,
+  `connectors-contract`, `connectors-portees`, `recovery-fields-inventory`, `f3b-garde-inventaire`, essais `access*`) :
+  réussis ; ils sont aussi dans la suite complète.
+- `node scripts/build.mjs` : code 0 (rejoué après le durcissement).
+- e2e sur l'application construite —
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/conn-m365-ecrans.spec.ts tests/e2e/team-setup.spec.ts tests/e2e/meetings.spec.ts tests/e2e/conn-jt-jira.spec.ts tests/e2e/connectors.spec.ts --trace off` :
+  « 10 passed (59.7s) », 0 échoué, 0 ignoré — les 2 parcours du chantier, l'écran des rôles (aucun libellé avec
+  « écriture »), les 3 parcours de réunion (le panneau « Outlook » ne s'y montre pas sans compte connecté), Jira et les
+  3 parcours de connecteurs par fichier. Deux passages rouges avant le vert, dits : bloc « Adresses » replié (essai
+  corrigé) ; case « Retenir » en retard sur le geste (écran corrigé).
+- Mutations : script rejoué sur l'état d'avant le durcissement, 15 tuées sur 15.
+- `node docs/guide/verifier-guide.mjs` : code 1 pour des causes étrangères à la section (images d'autres chapitres
+  absentes de `test-results/screens`, « référence a7e7ec32 : commit inconnu de git ») ; la section n'ajoute aucune image.
+- Non exécutés : `npm run verify` ; les autres e2e du dépôt ; aucune exécution GitHub Actions ; `.github/` non touché.
 
 **Limites** [dit, non couvert]
 - **Aucun compte Microsoft réel** : ni la connexion, ni l'acceptation par Microsoft d'un message `multipart/mixed` en
@@ -467,4 +508,4 @@ sans les colonnes du compte.
   types. Le panneau « Connecteurs » n'a pas été relu dans le thème sombre.
 - Les trois limites de CONN-M365 sur l'agenda et les jetons restent vraies (voir sa fiche).
 
-**Décisions encore ouvertes** : questions 1 et 2 ci-dessus ; demandes M365-D1, M365-D3, M365-2-D1 à M365-2-D5.
+**Décisions encore ouvertes** : questions 1 et 2 ci-dessus ; demandes M365-D1, M365-D3, M365-2-D1 à M365-2-D6.
