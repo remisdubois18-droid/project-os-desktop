@@ -17,7 +17,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dest = join(root, 'build', 'mpp');
 const samplesDest = join(root, 'build', 'mpp-echantillons');
 const ENGINE = '16.11.0';
-const MAVEN = 'https://repo.maven.apache.org/maven2';
+const MAVEN = 'https://repo1.maven.org/maven2';
 /** Révision du tag v16.11.0 du dépôt MPXJ (texte de la licence et fichiers d'essai). */
 const MPXJ_COMMIT = '748796d78b689712911c62535947ad970cf20ac0';
 const RAW = `https://raw.githubusercontent.com/joniles/mpxj/${MPXJ_COMMIT}`;
@@ -158,7 +158,7 @@ function notices() {
     `MPXJ ${ENGINE} — https://www.mpxj.org — (c) Packwood Software — GNU Lesser General Public License 2.1 ou ultérieure`,
     '  (LICENSE-LGPL-2.1.txt). JAR officiel de Maven Central, non modifié. Source correspondante : sources/mpxj-16.11.0-sources.jar.',
     '  Project OS l\'emploie dans un processus Java séparé par une passerelle (project-os-mpp.jar, source dans src/) ;',
-    '  le JAR de MPXJ peut être remplacé par une version modifiée compatible.',
+    '  ses empreintes sont figées par Project OS (voir docs/formats/MPP.md, § 1.3).',
     '',
     ...MPP_LIBRARIES.filter((l) => l.license === 'Apache-2.0').map((l) => `${l.file} — Apache License 2.0 (LICENSE-APACHE-2.0-POI.txt ; avis de POI : NOTICE-POI.txt) — sha256 ${l.sha256}`),
     '',
@@ -182,14 +182,16 @@ public final class ProjectOsMpp {
   static final String ENGINE = "16.11.0";
   static final Set<String> FORMATS = Set.of("MSProject.MPP8", "MSProject.MPP9", "MSProject.MPP12", "MSProject.MPP14");
   static final int MAX_NOTES = 100_001;
-  static final int MAX_OUTPUT_CHARS = 48 * 1024 * 1024;
+  /** Borne du résultat en octets UTF-8, la même que MPP_MAX_OUTPUT_BYTES côté Project OS (src/core/imports/mpp.ts). */
+  static final int MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+  static final String TOO_LARGE = "Ce planning produit trop de données pour un import (résultat de plus de 64 Mio).";
 
   public static void main(String[] args) throws Exception {
     if (args.length < 3) { System.exit(2); return; }
     Path out = Paths.get(args[2]);
     try {
       if (args[0].equals("probe") && args.length == 3) write(out, probe(Paths.get(args[1])));
-      else if (args[0].equals("read") && args.length == 4) write(out, read(Paths.get(args[1]), Integer.parseInt(args[3])));
+      else if (args[0].equals("read") && args.length == 4) write(out, bounded(read(Paths.get(args[1]), Integer.parseInt(args[3]))));
       else fail(out, "USAGE", "Commande inconnue.");
     } catch (Refusal r) {
       fail(out, r.code, r.getMessage());
@@ -287,7 +289,7 @@ public final class ProjectOsMpp {
         str(b, clip(r.getName(), 1000));
       }
       b.append("]}");
-      if (b.length() > MAX_OUTPUT_CHARS) throw new Refusal("TOO_LARGE", "Ce planning produit trop de données pour un import (plus de 48 Mio de texte).");
+      if (b.length() > MAX_OUTPUT_BYTES) throw new Refusal("TOO_LARGE", TOO_LARGE); // arrêt tôt : un caractère vaut au moins un octet
     }
     b.append("],\"resources\":[");
     n = 0; boolean moreResources = false;
@@ -302,7 +304,7 @@ public final class ProjectOsMpp {
       b.append(",\"group\":"); str(b, clip(nz(r.getGroup()), 1000));
       b.append(",\"email\":"); str(b, clip(nz(r.getEmailAddress()), 1000));
       b.append('}');
-      if (b.length() > MAX_OUTPUT_CHARS) throw new Refusal("TOO_LARGE", "Ce planning produit trop de données pour un import (plus de 48 Mio de texte).");
+      if (b.length() > MAX_OUTPUT_BYTES) throw new Refusal("TOO_LARGE", TOO_LARGE); // arrêt tôt : un caractère vaut au moins un octet
     }
     b.append("],\"more\":{\"tasks\":").append(moreTasks).append(",\"resources\":").append(moreResources).append("}}");
     return b.toString();
@@ -344,6 +346,16 @@ public final class ProjectOsMpp {
     StringBuilder b = new StringBuilder("{\"protocol\":1,\"error\":{\"code\":");
     str(b, code); b.append(",\"message\":"); str(b, clip(message, 2000)); b.append("}}");
     write(out, b.toString());
+  }
+  /** Contrôle exact en octets UTF-8 (un caractère en vaut jusqu'à trois) avant l'écriture du résultat. */
+  static String bounded(String json) throws Refusal {
+    long bytes = 0;
+    for (int i = 0; i < json.length(); i++) {
+      char c = json.charAt(i);
+      bytes += c < 0x80 ? 1 : c < 0x800 ? 2 : Character.isSurrogate(c) ? 2 : 3; // paire de substitution : 4 octets en tout
+      if (bytes > MAX_OUTPUT_BYTES) throw new Refusal("TOO_LARGE", TOO_LARGE);
+    }
+    return json;
   }
   static void write(Path out, String json) throws IOException {
     Files.write(out, json.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);

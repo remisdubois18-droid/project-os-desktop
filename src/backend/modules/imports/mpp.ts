@@ -3,7 +3,8 @@
  * dans un processus Java à part par une passerelle ; aucun accès réseau, aucun téléchargement à l'import.
  *
  * Même conduite que le lecteur Access (`access.ts`) : composant préparé sur le poste (`npm run prepare:mpp`, JDK 21),
- * cherché dans `resources/mpp` d'une application installée, sinon dans `build/mpp` ; manifeste et empreintes contrôlés,
+ * cherché dans `build/mpp` (sources) ; `resources/mpp` d'une application installée n'existe pas tant que le lecteur n'est
+ * pas livré (IMP-MPP-Q1) : refus « non fourni avec cette installation » (`MPP_NOT_SHIPPED`) ; manifeste et empreintes contrôlés,
  * copies privées des JAR et du planning dans un dossier de travail retiré avant de rendre la main ; processus borné
  * (durée, mémoire, sortie). Absent : refus clair avec la conduite (XML de projet), le reste de l'import n'est pas gêné.
  * Aucune variable d'environnement d'essai n'est lue : les essais passent `MppReaderOptions`.
@@ -59,6 +60,16 @@ interface Component { libraries: { file: string; bytes: Buffer }[]; bridge: Buff
 
 const unavailable = (message: string): never => { throw new PosError('UNSUPPORTED', `${message} ${MPP_FALLBACK}`); };
 
+/**
+ * Application installée (relance 1, constat I5) : le lecteur n'est jamais livré dans l'installateur (question IMP-MPP-Q1),
+ * `resources/mpp` n'existe donc pas ; le refus ne renvoie pas à une préparation de développeur.
+ */
+export const MPP_NOT_SHIPPED = 'Le lecteur des fichiers .mpp (Microsoft Project binaire) n’est pas fourni avec cette installation de Project OS : enregistrez le planning en XML de projet depuis Microsoft Project (Fichier > Enregistrer sous > XML), puis importez ce fichier.';
+function notShipped(options: MppReaderOptions): boolean {
+  if (!appIsPackaged()) return false;
+  try { return !existsSync(join(componentDirectory(options), 'component.json')); } catch { return true; }
+}
+
 function componentDirectory(options: MppReaderOptions): string {
   if (options.componentDirectory) return options.componentDirectory;
   const resources = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
@@ -68,7 +79,10 @@ function componentDirectory(options: MppReaderOptions): string {
 
 function loadComponent(options: MppReaderOptions): Component {
   const root = componentDirectory(options);
-  if (!existsSync(join(root, 'component.json'))) return unavailable('Le format .mpp (Microsoft Project binaire) n’est pas pris en charge sur ce poste : le lecteur facultatif (composant MPXJ et Java 21 minimum) n’est pas préparé.');
+  if (!existsSync(join(root, 'component.json'))) {
+    if (appIsPackaged()) throw new PosError('UNSUPPORTED', MPP_NOT_SHIPPED);
+    return unavailable('Le format .mpp (Microsoft Project binaire) n’est pas pris en charge sur ce poste : le lecteur facultatif (composant MPXJ et Java 21 minimum) n’est pas préparé.');
+  }
   let manifest: z.infer<typeof manifestSchema>;
   try { manifest = manifestSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(readBoundedFile(join(root, 'component.json'), 16_384, 'Le manifeste du lecteur .mpp')))); }
   catch { return unavailable('Le manifeste du lecteur .mpp est illisible ou incompatible (protocole 1, Java 21, MPXJ 16.11.0 requis).'); }
@@ -114,7 +128,11 @@ async function command(java: string, classpath: string, directory: string, args:
   if (!existsSync(result)) return unavailable('Le lecteur .mpp n’a fourni aucun résultat (Java incompatible ou composant incomplet). Aucune donnée n’est importée.');
   let value: unknown;
   try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(readBoundedFile(result, MPP_MAX_OUTPUT_BYTES, 'Le résultat du lecteur .mpp'))); }
-  catch { return unavailable('Le lecteur .mpp n’a pas fourni de résultat complet (mémoire insuffisante, composant incomplet ou protocole invalide).'); }
+  catch (e) {
+    // Borne en octets, la même que celle de la passerelle (MPP_MAX_OUTPUT_BYTES) : message exact selon la cause.
+    if (PosError.is(e)) return unavailable(`Le résultat du lecteur .mpp dépasse ${MPP_MAX_OUTPUT_BYTES / 1024 / 1024} Mio ou n’est pas un fichier ordinaire. Aucune donnée n’est importée.`);
+    return unavailable('Le lecteur .mpp a fourni un résultat illisible (lecteur interrompu, composant incomplet ou protocole invalide). Aucune donnée n’est importée.');
+  }
   if (run.code !== 0) return unavailable('Le lecteur .mpp s’est arrêté avec une erreur. Aucune donnée n’est importée.');
   return value;
 }
@@ -131,17 +149,23 @@ async function javaVersion(java: string, directory: string): Promise<string | nu
 
 /** État du lecteur : Java 21, composant intact et témoin réel (POI et lecteurs MPP chargés). Mémorisé par Java et composant. */
 export async function mppStatus(options: MppReaderOptions = {}, refresh = false): Promise<MppReaderStatus> {
+  return (await inspect(options, refresh)).status;
+}
+
+/** État et composant lu (JAR lus et hachés une seule fois par lecture, relance 1). */
+async function inspect(options: MppReaderOptions, refresh: boolean): Promise<{ status: MppReaderStatus; component?: Component; java?: string }> {
+  if (notShipped(options)) return { status: { state: 'missing', message: MPP_NOT_SHIPPED, javaVersion: null } };
   const java = javaExecutable(options);
-  if (!java) return { state: 'missing', message: `Le format .mpp (Microsoft Project binaire) n’est pas pris en charge sur ce poste : Java 21 minimum est nécessaire et aucun runtime Java utilisable n’a été trouvé. ${MPP_FALLBACK}`, javaVersion: null };
+  if (!java) return { status:  { state: 'missing', message: `Le format .mpp (Microsoft Project binaire) n’est pas pris en charge sur ce poste : Java 21 minimum est nécessaire et aucun runtime Java utilisable n’a été trouvé. ${MPP_FALLBACK}`, javaVersion: null } };
   let c: Component;
   try { c = loadComponent(options); }
   catch (e) {
     let present = false;
     try { present = existsSync(join(componentDirectory(options), 'component.json')); } catch { /* ressources absentes */ }
-    return { state: present ? 'incomplete' : 'missing', message: e instanceof Error ? e.message : 'Lecteur .mpp absent.', javaVersion: null };
+    return { status: { state: present ? 'incomplete' : 'missing', message: e instanceof Error ? e.message : 'Lecteur .mpp absent.', javaVersion: null } };
   }
   const key = JSON.stringify([java, statSync(java).mtimeMs, sha256(c.bridge)]);
-  if (!refresh && cache?.key === key) return structuredClone(cache.status);
+  if (!refresh && cache?.key === key) return { status: structuredClone(cache.status), component: c, java };
   const { value, leftover } = await runInWorkDirectory(mkdtempSync(join(tmpdir(), PROBE_PREFIX)), async (directory): Promise<MppReaderStatus> => {
     try {
       const version = await javaVersion(java, directory);
@@ -154,7 +178,7 @@ export async function mppStatus(options: MppReaderOptions = {}, refresh = false)
       return structuredClone(status);
     } catch (e) { return { state: 'incomplete', message: e instanceof Error ? e.message : 'Témoin du lecteur .mpp illisible.', javaVersion: null }; }
   }, (d) => `Le dossier de travail temporaire du témoin .mpp n’a pas pu être supprimé (copies du composant, aucune donnée de l’espace) : supprimez-le (${d}).`);
-  return leftover ? { ...value, message: `${value.message} ${leftover}` } : value;
+  return { status: leftover ? { ...value, message: `${value.message} ${leftover}` } : value, component: c, java };
 }
 
 /**
@@ -164,10 +188,8 @@ export async function mppStatus(options: MppReaderOptions = {}, refresh = false)
  */
 export async function readMpp(content: Uint8Array, maxRows: number, options: MppReaderOptions = {}): Promise<{ result: MppResult; leftover: string | undefined }> {
   if (content.byteLength > IMPORT_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${IMPORT_MAX_BYTES / 1024 / 1024} Mo pour un import.`);
-  const status = await mppStatus(options);
-  if (status.state !== 'available') throw new PosError('UNSUPPORTED', status.message);
-  const component = loadComponent(options);
-  const java = javaExecutable(options)!;
+  const { status, component, java } = await inspect(options, false);
+  if (status.state !== 'available' || !component || !java) throw new PosError('UNSUPPORTED', status.message);
   const { value, leftover } = await runInWorkDirectory(mkdtempSync(join(tmpdir(), READ_PREFIX)), async (directory) => {
     const source = join(directory, 'source.mpp');
     writeFileSync(source, content, { mode: 0o400, flag: 'wx' });
