@@ -13,7 +13,8 @@ import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { mergeConfirmText, mergedToast, preferredKeep } from './people-messages';
 
 /** Fenêtre de confirmation : le nom gardé se choisit ici ; « Ne rien fusionner » a le focus. */
-export function MergeDialog({ names, known, onDone, onClose }: { names: readonly [string, string]; known: readonly string[]; onDone: () => void; onClose: () => void }) {
+/** `listed` : noms des personnes inscrites dans la liste — la fenêtre dit si la personne gardée sera inscrite et si l'écriture absorbée quitte la liste. */
+export function MergeDialog({ names, listed, known, onDone, onClose }: { names: readonly [string, string]; listed: readonly string[]; known: readonly string[]; onDone: () => void; onClose: () => void }) {
   const toast = useToast();
   const group = useId();
   const [keep, setKeep] = useState(() => preferredKeep(names, known));
@@ -57,7 +58,7 @@ export function MergeDialog({ names, known, onDone, onClose }: { names: readonly
           </label>
         ))}
       </fieldset>
-      <p data-people="texte-fusion">{mergeConfirmText(keep, absorb)}</p>
+      <p data-people="texte-fusion">{mergeConfirmText(keep, absorb, { keepListed: listed.includes(keep), absorbListed: listed.includes(absorb) })}</p>
       <ErrorBanner error={error} />
     </Modal>
   );
