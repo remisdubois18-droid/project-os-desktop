@@ -2,7 +2,7 @@
  * Chantier L, mission 2 (FMT-3) — modèles de présentations `.pptx`, `.potx`, `.ppsx`, `.odp`, `.otp` par l'API réelle
  * du module Documents (SQLite temporaire) : import → correspondances → publication → aperçu (texte des diapositives) →
  * génération (présentation versionnée, tableau à ligne répétée, notes) → export sans métadonnées identifiantes ;
- * relecture des valeurs : par les signets pour ODF, indisponible et dite pour PowerPoint ; contenu actif refusé sans
+ * relecture des valeurs : par les signets pour ODF, par les repères invisibles pour PowerPoint (FMT-PPTX) ; contenu actif refusé sans
  * confirmation. UC-23 à UC-28.
  */
 import { readFileSync } from 'node:fs';
@@ -40,7 +40,7 @@ async function published(file: string, name = 'Présentation') {
 }
 
 describe('présentation PowerPoint (.pptx, .potx, .ppsx)', () => {
-  it('parcours .pptx : modèle → publication → aperçu → génération (tableau à ligne répétée, notes) ; divergences indisponibles et dites (formats:pptx:import, formats:pptx:preview, formats:pptx:generate)', async () => {
+  it('parcours .pptx : modèle → publication → aperçu → génération (tableau à ligne répétée, notes) ; écart relu (formats:pptx:import, formats:pptx:preview, formats:pptx:generate)', async () => {
     const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('note.pptx') });
     expect(inspected.format).toBe('pptx');
     expect(inspected.slots.map((s) => s.slot)).toEqual(['actions', 'date', 'objectif', 'projet', 'redacteur', 'reference', 'responsable', 'statut']);
@@ -69,12 +69,12 @@ describe('présentation PowerPoint (.pptx, .potx, .ppsx)', () => {
     expect(slide2).toContain('Rédiger le cahier des charges');
     expect(readZipPart(g.version.absolutePath, 'ppt/notesSlides/notesSlide1.xml')).toMatch(/<a:t>Référence <\/a:t><\/a:r><a:r>.*<a:t>N-1<\/a:t>/);
 
-    // Modification dans PowerPoint (simulée) : nouvelle version conservée, texte cherchable ; relecture indisponible et dite.
+    // Modification dans PowerPoint (simulée) : nouvelle version conservée, texte cherchable ; écart relu par ses repères (FMT-PPTX).
     editZip(g.document.workingPath!, (x, name) => (name === 'ppt/slides/slide1.xml' ? x.replace('Moderniser l’intranet', 'Objectif revu en séance') : x));
     expect(await app.call('documents.syncExternal', { projectId })).toEqual([{ documentId: g.document.item.id, ref: 'N-1', version: 2 }]);
     const div = await app.call('documents.divergences', { documentId: g.document.item.id });
-    expect(div.divergences).toEqual([]);
-    expect(div.unavailable).toContain('La relecture des valeurs d’un document .pptx n’est pas prise en charge');
+    expect(div.unavailable).toBeNull();
+    expect(div.divergences.map((d) => [d.key, d.kind, d.documentValue])).toEqual([['objectif', 'document_changed', 'Objectif revu en séance']]);
     expect((await app.call('projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser l’intranet');
     expect((await app.call('documents.search', { projectId, query: 'revu en séance' }))[0]!.matchedIn).toEqual(['text']);
   });

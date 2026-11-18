@@ -357,7 +357,7 @@ describe('calcul de la matrice (formats:matrice)', () => {
     expect(cellLabel(cell('csv', 'imports', 'import'))).toBe('couvert F2');
     expect(cellLabel(cell('csv', 'audit', 'export'))).toBe('couvert F2');
     // Lot R6 (chantier R) branché par L (LIV-20260930-2210-L) : contacts et planification importés, avec aperçu.
-    expect(cellLabel(cell('mpp', 'imports', 'import'))).toBe('partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
+    expect(cellLabel(cell('mpp', 'imports', 'import'))).toBe('partiel F2 — MPX et XML de projet ; MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21)');
     expect(cellShortLabel(cell('mpp', 'imports', 'preview'))).toBe('partiellement pris en charge');
     expect(cellLabel(cell('vcf', 'imports', 'import'))).toBe('couvert F2');
     expect(cellLabel(cell('vcf', 'imports', 'preview'))).toBe('couvert F1');
