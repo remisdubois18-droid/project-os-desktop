@@ -251,6 +251,8 @@ const INTEGRATED: Record<string, string> = {
   // Tranche T6 (fiche `assistants-projet-admin` v14.2, AP) : `provider_answers`, table propre au poste, sans clé étrangère
   // ni colonne `project_id` (R-REC) ; CREATE TABLE et CREATE INDEX seuls, aucune lecture (empreinte « lectures » identique).
   'providers.0004_answers': 'c36111f206a6b330ef289f8f359896a51773185000644477b3abb1eb3d3536ff',
+  // AP-T15 (2026-11-18, D-253) : réglage des données envoyées à l'IA et accords par classe, propres au poste.
+  'providers.0005_data_settings': '69b0167db69b151f4886b1bce6ef4be65ec8360c979dd74a7c26c7f2c562cbf3',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).
