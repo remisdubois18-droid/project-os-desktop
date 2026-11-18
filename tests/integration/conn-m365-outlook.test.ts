@@ -670,6 +670,11 @@ describe('Microsoft 365 : invitation Outlook', () => {
     sim.options.graphRespond.push({ status: 400, body: JSON.stringify({ error: { code: 'ErrorInvalidRequest', message: 'Fuseau inconnu' } }) });
     await expect(app.call('connectors.m365InviteSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/ErrorInvalidRequest/) });
     expect((await app.call('connectors.m365Sends', { projectId }))[0]).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/ErrorInvalidRequest/) });
+    // Le résumé partagé dans l'historique du projet ne recopie jamais la cause (elle peut citer l'application ou l'annuaire) :
+    // elle reste dans la trace de ce poste.
+    const shared = JSON.stringify(await app.call('history.list', { projectId }));
+    expect(shared).toMatch(/échec \(cause gardée dans la trace de ce poste\)/);
+    expect(shared).not.toMatch(/ErrorInvalidRequest|Fuseau inconnu/);
     // Échec net : le même accord peut resservir.
     sim.options.graphCut = '/v1.0/me/events';
     await expect(app.call('connectors.m365InviteSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/^Issue inconnue/) });

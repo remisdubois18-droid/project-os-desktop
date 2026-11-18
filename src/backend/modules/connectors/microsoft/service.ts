@@ -892,7 +892,9 @@ export class MicrosoftService {
         }
         this.s.tx(() => {
           trace('failed', error);
-          this.recordSend(id, p.projectId, 'send_failed', out.subject, `${what} « ${out.subject} » à ${plural(out.recipients.length, 'destinataire', 'destinataires')} : échec (${error})`, undefined);
+          // Résumé partagé (historique du projet, répliqué) : jamais la cause, qui peut citer l'application ou l'annuaire
+          // (`error_description` du service de connexion) ; elle reste dans la trace de ce poste (`connector_m365_sends`).
+          this.recordSend(id, p.projectId, 'send_failed', out.subject, `${what} « ${out.subject} » à ${plural(out.recipients.length, 'destinataire', 'destinataires')} : échec (cause gardée dans la trace de ce poste)`, p.meetingId);
         });
         throw new PosError(failure.code, error);
       }

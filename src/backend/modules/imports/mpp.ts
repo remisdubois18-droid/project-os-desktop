@@ -61,7 +61,8 @@ interface Component { libraries: { file: string; bytes: Buffer }[]; bridge: Buff
 const unavailable = (message: string): never => { throw new PosError('UNSUPPORTED', `${message} ${MPP_FALLBACK}`); };
 
 /**
- * Application installée (relance 1, constat I5) : le lecteur n'est jamais livré dans l'installateur (question IMP-MPP-Q1),
+ * Application installée (relance 1, constat I5) : le lecteur n'est pas livré dans l'installateur tant que la question IMP-MPP-Q1
+ * (licence, au propriétaire) reste ouverte ;
  * `resources/mpp` n'existe donc pas ; le refus ne renvoie pas à une préparation de développeur.
  */
 export const MPP_NOT_SHIPPED = 'Le lecteur des fichiers .mpp (Microsoft Project binaire) n’est pas fourni avec cette installation de Project OS : enregistrez le planning en XML de projet depuis Microsoft Project (Fichier > Enregistrer sous > XML), puis importez ce fichier.';
