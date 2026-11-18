@@ -111,8 +111,10 @@ export class PeopleService {
   }
 
   /**
-   * Fusion confirmée (le contrat exige `confirmed: true`). Règles pures : `planMerge`. En équipe, le nom d'un compte fait foi : on ne
-   * fait pas d'un nom de compte l'alias d'un autre nom (on garde le nom du compte), et la personne créée sous le nom d'un compte lui est liée.
+   * Fusion confirmée (le contrat exige `confirmed: true`). Règles pures : `planMerge`. Le compte d'une écriture est celui auquel sa
+   * personne est liée, sinon le compte actif de ce nom. Le nom d'un compte fait foi : une écriture qui a un compte ne devient jamais
+   * l'alias d'une écriture qui n'a pas ce même compte (on garde le nom du compte) ; deux comptes ne se fusionnent pas ; la personne
+   * créée sous le nom d'un compte lui est liée.
    */
   merge(keep: string, absorb: string, accounts: TeamAccounts): PeopleState {
     return this.s.tx(() => {
@@ -120,14 +122,18 @@ export class PeopleService {
       const dir = directoryOf(state);
       const plan = planMerge(dir, keep, absorb);
       if (!plan.ok) throw new PosError('VALIDATION', plan.message);
-      const absorbedAccount = plan.removePersonId === null ? PeopleService.accountNamed(accounts, plan.aliases[0]!) : null;
+      const absorbedName = plan.aliases[0]!;
+      const absorbed = plan.removePersonId === null ? null : state.people.find((p) => p.id === plan.removePersonId) ?? null;
+      const kept = plan.keep.id === null ? null : state.people.find((p) => p.id === plan.keep.id) ?? null;
       const keptAccount = PeopleService.accountNamed(accounts, plan.keep.name);
-      if (absorbedAccount && !(keptAccount && keptAccount.id === absorbedAccount.id)) {
+      const absorbedAccountId = absorbed?.accountId ?? PeopleService.accountNamed(accounts, absorbedName)?.id ?? null;
+      const keptAccountId = kept?.accountId ?? keptAccount?.id ?? null;
+      if (absorbedAccountId !== null && absorbedAccountId !== keptAccountId) {
         throw new PosError(
           'VALIDATION',
-          keptAccount
-            ? `« ${plan.keep.name} » et « ${absorbedAccount.name} » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.`
-            : `« ${absorbedAccount.name} » est le nom d’un compte de l’équipe : gardez ce nom (le nom du compte fait foi), et fusionnez l’autre écriture avec lui.`,
+          keptAccountId !== null
+            ? `« ${plan.keep.name} » et « ${absorbedName} » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.`
+            : `« ${absorbedName} » est le nom d’un compte de l’équipe : gardez ce nom (le nom du compte fait foi), et fusionnez l’autre écriture avec lui.`,
         );
       }
       let keepId = plan.keep.id;
