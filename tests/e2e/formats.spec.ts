@@ -146,7 +146,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(page.locator('.documents-formats-tech tr[data-format="ics"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   // Lot R6 (chantier R), branché par L : planification importée (MPX, XML de projet).
-  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
+  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('partiel F2 — MPX et XML de projet ; MPP binaire seulement avec le lecteur facultatif préparé sur le poste (MPXJ 16.11.0, Java 21)'); // IMP-MPP (D-253)
   await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
   // Ligne `.vsdx` : export du graphe des dépendances couvert, libellé et case cohérents (MC19-L-1, MC19-L-4).
   await expect(page.locator('.documents-formats-table tr[data-format="vsdx"][data-module="documents"]')).toContainText('export du graphe des dépendances');

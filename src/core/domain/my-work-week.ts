@@ -17,7 +17,8 @@ import { findType, roleDate } from './method-model';
  * rôle « échéance » passe en premier), donc l'ordre reçu reste juste.
  */
 export function dueThisWeek(def: MethodDefinition, items: Item[], today: string, weekEnd: string): CockpitEntry[] {
-  const typeKeys = def.objectTypes.filter((t) => t.roles?.due).map((t) => t.key);
+  // Définition partielle (méthode réduite, double d'essai) : aucun type, donc rien à montrer, sans planter le chargement.
+  const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due).map((t) => t.key);
   if (typeKeys.length === 0) return [];
   const byId = new Map(items.map((i) => [i.id, i]));
   return viewCardEntries(def, typeKeys, items, { limit: items.length }).entries.filter((e) => {
