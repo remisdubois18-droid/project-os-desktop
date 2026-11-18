@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/conn-jt`
 - **UC** : UC-39
-- **État** : prévu — moment A du 2026-11-18 (D-253) ; passe à « actif » au lancement de la session
+- **État** : actif — lancé le 2026-11-18 (D-253) ; Jira essayé sur serveur simulé, Trello en faisabilité (en attente de la demande D-JT-1)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Construire les connexions directes **en lecture seule** vers Jira Cloud (projets, tickets et leurs champs utiles) et Trello (tableaux, listes, cartes), sur le modèle de Redmine : descripteur REST (`src/core/connectors/descriptor.ts`, `descriptors/redmine.ts`), clé ou jeton gardé au coffre, aperçu exact puis accord explicite, correspondance de champs vers les éléments du projet, aucun envoi hors des appels nécessaires. Essais contre un **serveur simulé** ; aucun vrai compte (l'essai réel se fera avec un compte gratuit du propriétaire). Levée de la pause des connecteurs pour ces deux outils seulement (décision du propriétaire du 2026-11-18, D-253).
 
@@ -76,12 +76,94 @@ Jira et Trello passent de « conçus » à « essayés sur serveur simulé » au
 
 ## Demandes au coordinateur
 
-(aucune)
+- **D-JT-1 (contrat `connectors.ts`, CONN-M365 ; `descriptor.ts` et `remote.ts`, zone CF) — authentification de Trello.**
+  Trello attend deux secrets (clé d’API du Power-Up et jeton de l’utilisateur) en `?key=…&token=…` ou dans l’en-tête
+  `Authorization: OAuth oauth_consumer_key="<clé>", oauth_token="<jeton>"` [H : documentation non ouverte]. Le descripteur v1
+  ne le permet pas : `auth` ∈ {bearer, basic} (oauth2 refusé), `Authorization` interdit en en-tête fixe et en `tokenHeader`,
+  `query` en chaînes fixes (secrets hors du coffre et dans l’adresse), un seul secret placé tel quel. Ce qu’il faudrait :
+  (a) un genre `key-token` dans `WebdavAuth` / `RemoteConfig.auth` (contrat) et dans `auth` du descripteur ; (b) deux
+  secrets au coffre pour une connexion (ou un secret structuré `clé` + `jeton`), saisis par deux champs ; (c) l’échange compose
+  l’en-tête `Authorization: OAuth oauth_consumer_key="…", oauth_token="…"` (jamais l’adresse) ; (d) un motif qui ne cite
+  aucun des deux secrets. OAuth 2 (CF5) ne couvre pas Trello (OAuth 1.0a). Essai rouge : `tests/unit/conn-jt-trello-faisabilite.test.ts`
+  (`it.fails` « ROUGE : descripteur Trello souhaité ») ; il passera au rouge franc le jour où le contrat l’accepte. Pagination
+  des cartes d’un tableau : à établir à la source (paramètres `limit` / `before`, [H]).
+- **D-JT-2 (essais d’autres chantiers qui épinglent le catalogue)** : l’activation de Jira fait tomber 4 essais que je ne peux
+  pas modifier (sortie gardée au journal du 2026-11-18). Changements exacts proposés :
+  - `tests/unit/connectors-policy.test.ts:84` : `/^tests\/integration\/connectors/` → `/^tests\/integration\/(connectors|conn-)/`
+    (les essais de CONN-JT sont nommés `conn-jt-*` par la fiche) ;
+  - `tests/unit/connectors-verification.test.ts:145` : `['jira', 'conçu']` → `['jira', TESTED_NETWORK]` ;
+  - `tests/unit-web/connectors-source-form.test.ts:69` : ajouter `'jira-cloud-issues'` en fin de `provided` ; l. 77 : ajouter
+    `'jira-cloud-issues'` en fin de liste attendue ; l. 78 : ajouter `'jira'` aux entrées retirées de `without(…)` ; l. 251 : `toHaveLength(4)` → `toHaveLength(5)` (et « quatre outils » →
+    « cinq outils » dans les titres des l. 68 et 243 si l’on veut des titres justes). Vérifié en local (changements appliqués puis retirés) : les trois fichiers passent, 78 essais verts, dont la boucle
+    de la l. 252 pour Jira (Titre coché, colonnes absentes décochées).
+- **D-JT-3 (service, `usable.ts` ou `service.ts`, zone CF)** : le service ne vérifie pas que l’authentification rangée
+  (`remote.auth`) est l’une de celles du descripteur : une connexion Jira en `bearer` est acceptée puis refusée par Jira (401).
+  Le formulaire n’offre que Basic ; un appel direct le contourne. L’essai `conn-jt-jira.test.ts` (« jeton seul ») fixe l’issue
+  d’aujourd’hui et serait à inverser.
+- **D-JT-4 (`remote.ts`)** : pour une source REST en Basic, le message « Aucun mot de passe d’application enregistré… » devrait
+  dire « jeton d’accès ou clé d’API » (comme le champ de `ConnectionAccess.tsx`) ; l’essai l’épingle tel qu’il est.
+- **D-JT-5 (`descriptor.ts`, zone CF ; facultatif)** : permettre `{clé}` d’un paramètre dans une valeur de `query`, pour un
+  paramètre « Projet Jira » qui fabrique `project = "{clé}" ORDER BY created ASC` au lieu d’une JQL saisie à la main.
+- **D-JT-6 (orchestrateur)** : `docs/STATUS.md` (UC-39), tableau d’en-tête du guide ch. 12 (ligne Jira Cloud « simulé
+  seulement », e2e `conn-jt-jira.spec.ts`), registre (`UC39.connecteur-jira` → simulé ; `UC39.connecteur-trello` en attente de D-JT-1).
+  Aucune ligne de journal de contrat : aucun contrat modifié.
 
 ## Questions au propriétaire
 
-(aucune)
+- **Q-JT-1** : requête JQL par défaut. Aujourd’hui, laissée vide, la connexion lit **tous** les tickets que le compte voit
+  (`created >= "1970-01-01"`, pour une requête « bornée »). Préférez-vous exiger un projet (donc refuser une connexion sans
+  JQL) ? (Hypothèse : la borne par date suffit à Jira ; à confirmer à l’essai réel.)
+- **Q-JT-2** : identifiant distant = numéro interne du ticket (`id`, stable si le ticket change de projet), la clé « ABC-12 »
+  étant une colonne. Convient-il, ou voulez-vous la clé comme identifiant (lisible, mais un ticket déplacé deviendrait un nouveau) ?
+- **Q-JT-3** : Trello : accepter un genre d’authentification « clé et jeton » (deux secrets au coffre, D-JT-1), ou laisser
+  Trello « conçu » ?
+- **Q-JT-4 (essai réel)** : sur votre compte gratuit Jira Cloud : créer un jeton d’API, une connexion « Jira Cloud : tickets »
+  avec votre adresse électronique, JQL `project = <clé> ORDER BY created ASC`, Tester la connexion, Analyser. À relever :
+  réponse 200, pagination (`nextPageToken`), noms des colonnes remplies, refus 400 d’une JQL vide de restriction.
 
 ## Journal
 
 - 2026-11-18 : fiche écrite et chantier lancé par l’orchestrateur (D-253).
+- 2026-11-18 — CONN-JT, session (UC-39). **Contrôle** : `check-overlaps --statique --chantier CONN-JT` avant le premier
+  changement et à la fin : aucun chevauchement (0 bloquant). Accès web : `curl` refusé (CONNECT 403) ; une recherche a rendu
+  des extraits de forums seulement : **documentation d’Atlassian non ouverte**, points marqués [H] dans `descriptors/jira.ts`.
+  - **Repris de l’existant (CH-12)** : moteur REST de CF1a sans changement (`descriptor.ts`, `paging.ts` genre `body-cursor`,
+    `sources/rest.ts`, `remote.ts` Basic) ; forme du descripteur, de l’entrée, du serveur simulé et des essais calquée sur
+    Redmine (CONN-S2b) ; outils communs `connectors-usage-guard-commun.ts`, `sourceCreateRequest`, `tests/e2e/app.ts`.
+  - **Jira Cloud (fait)** : descripteur `jira-cloud-issues` v1 (`GET rest/api/3/search/jql`, Basic adresse électronique +
+    jeton d’API au coffre, curseur `nextPageToken`, `fields` limité aux colonnes lues, JQL par défaut bornée sur `created`,
+    filtre « Requête JQL », identifiant `id`, 12 colonnes, aucun nom de statut/type/priorité codé) ; entrée `jira` → « testé
+    sur serveur simulé », descripteur porté ; serveur simulé `tests/fixtures/conn-jt/jira-server.ts` (Basic seul, 401, 400 si
+    JQL non bornée, 429 sur demande, journal des requêtes).
+  - **Trello (faisabilité seulement, aucun connecteur écrit)** : `tests/unit/conn-jt-trello-faisabilite.test.ts` montre les
+    quatre refus du descripteur v1 et porte l’essai rouge `it.fails` ; demande D-JT-1 ; entrée `trello` inchangée (« conçu »).
+  - **Fichiers modifiés** : attribués — `src/core/connectors/descriptors/jira.ts` (nouveau), `src/core/connectors/catalog/jira.ts`,
+    `tests/integration/conn-jt-jira.test.ts`, `tests/unit/conn-jt-trello-faisabilite.test.ts`, `tests/e2e/conn-jt-jira.spec.ts`,
+    `tests/fixtures/conn-jt/jira-server.ts`, cette fiche. **Partagés (mes ajouts, annoncés)** : `src/core/connectors/descriptors/index.ts`
+    (liste : `JIRA_DESCRIPTOR` ajouté en fin ; une ligne d’import ajoutée) ; `docs/guide/12-connecteurs-assistants.md` (section
+    nouvelle « Jira et Trello », avant « Messagerie » ; aucune ligne existante modifiée, le tableau d’en-tête est laissé à
+    l’orchestrateur, D-JT-6). Non touchés : `catalog/trello.ts`, `descriptors/trello.ts` (en attente de D-JT-1), `sync/**`,
+    `access/catalog.ts` (aucune méthode nouvelle, rien à classer aux inventaires), contrats.
+  - **Essais rouges d’abord** : `conn-jt-jira.test.ts` lancé avant le descripteur → échec à l’import de `descriptors/jira`
+    (« Test Files 1 failed, no tests ») ; puis 10/10 verts. Essai rouge Trello : `it.fails` (1 « expected fail »).
+  - **Mutations tuées (4/4)** sur `descriptors/jira.ts` (fichier remis à l’identique, `cmp` vérifié) : `cursorParam`
+    → `pageToken` (2 essais échouent : pagination bouclée, 100 lus au lieu de 121) ; `auth` + `bearer` (1) ; `status` retiré de
+    `fields` (2) ; pointeur du statut `/fields/status/id` (1).
+  - **Vérifications exécutées** : `npx vitest run tests/integration/conn-jt-jira.test.ts` → 10 verts ;
+    `tests/unit/conn-jt-trello-faisabilite.test.ts` → 5 verts + 1 échec attendu ; `npm run typecheck` → sans erreur ;
+    `npm run lint:boundaries` → conformes ; `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/conn-jt-jira.spec.ts` → 1 vert, deux passes (35 s chacune ; la première passe avant correction a échoué :
+    119 lignes refusées pour la priorité « Moyenne », hors des valeurs de la méthode — comportement juste, le parcours décoche
+    désormais « Priorité ») ; e2e voisin `connectors-sources.spec.ts` (Redmine) → 2 verts.
+    Suite voisine (16 fichiers qui lisent le catalogue + `tests/unit/connectors-*`, un seul vitest) : **369 verts, 4 échoués,
+    1 échec attendu** ; les 4 échecs sont les épinglages du catalogue d’autres chantiers (D-JT-2) : `connectors-policy.test.ts:84`,
+    `connectors-verification.test.ts:145`, `connectors-source-form.test.ts:71` et `:251`. Avec les changements de D-JT-2
+    appliqués temporairement (puis retirés, `git checkout`) : 78/78 verts sur ces trois fichiers.
+    Ignorés : suite complète, e2e hors connecteurs, inventaires des écritures (aucune méthode nouvelle).
+  - **Limites** : aucun Jira réel essayé ; simulateur écrit d’après des extraits ([H] : JQL bornée, plafond `maxResults`,
+    `fields` absent → identifiant seul, Bearer refusé) ; un serveur qui renverrait toujours le même `nextPageToken` arrête la
+    lecture comme une fin (règle commune de `paging.ts`, jeton déjà vu) — une lecture incomplète ne serait alors pas signalée
+    (rapporté sur des forums pour cette recherche, [H]) ; priorités de Jira jamais égales aux valeurs de la méthode sans
+    correspondance ; description non lue (ADF) ; pas de date de début (champ personnalisé selon le site) ; un seul descripteur
+    (tickets), pas de liste des projets ; Trello non lisible (D-JT-1).
+  - **Décisions ouvertes** : Q-JT-1 à Q-JT-4 ; demandes D-JT-1 à D-JT-6.
