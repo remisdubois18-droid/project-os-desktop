@@ -1157,3 +1157,16 @@ poste. » et « Ce réglage vaut pour ce poste. » Hors de l’application de bu
   un titre : les titres ne se lisent que dans l’application. Elle ne compte jamais les cartes d’un tableau, qui ont la leur.
 - Il n’y a ni report ni acquittement d’un rappel, ni courriel : la liste du jour est recalculée à chaque lecture.
 - Le réglage vaut pour le poste, pas pour un compte, et n’est jamais synchronisé.
+
+## Mon travail : « À faire cette semaine »
+
+L’écran d’arrivée **Mon travail** compte un encart **À faire cette semaine**, à côté de « En retard », « Réunions de la semaine » et
+« Décisions à prendre ». Il liste les éléments **non terminés** dont l’**échéance** tombe **aujourd’hui ou dans les six jours
+suivants** (jours du calendrier, la même fenêtre que « Réunions de la semaine »). Un élément déjà **en retard** n’y figure pas :
+il reste dans « En retard » seulement. Un élément sans échéance, terminé ou annulé n’y figure pas non plus ; une date de réunion
+n’est pas une échéance.
+
+Le bouton **Ce qui me concerne** n’y garde que les éléments qui vous sont attribués ; **Tous mes projets** montre ceux de tous vos
+projets actifs lisibles. Chaque ligne donne la référence, le titre, le projet, la personne et l’échéance ; un clic ouvre la fiche.
+Au-delà de douze lignes, **Voir les N éléments** ouvre la liste complète. L’encart se masque, se déplace ou se remet en place
+par **Personnaliser** comme les autres ; une disposition enregistrée avant son arrivée le reçoit en dernière position.
