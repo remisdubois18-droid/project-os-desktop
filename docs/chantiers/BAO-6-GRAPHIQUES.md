@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/bao-6-graphiques`
 - **UC** : UC-18 (onglet « Budget »), UC-15 (encart « Budget » du tableau de bord), UC-21 (avancement du portefeuille)
-- **État** : prévu — moment A du 2026-11-18 (D-256) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-18 (moment A, D-256) ; livré sur la branche, à intégrer et vérifier par l'orchestrateur
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Réponse du propriétaire du 2026-11-18 (D-255) : graphiques « ECharts ». Adopter Apache ECharts : licence
   évaluée et écrite dans `docs/DEPENDENCIES.md`, fichier `NOTICE` livré dans l'avis des composants tiers, inscription dans
@@ -217,7 +217,32 @@ endroits distincts.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Pointeur périmé** (`docs/DEPENDENCIES.md`, règle 4 des « Règles d'adoption ») : la liste `SHIPPED` n'est pas dans
+   `scripts/check-licenses.mjs` mais dans `scripts/licences-lib.mjs:13` (importée par `check-licenses.mjs:8`). Ligne
+   existante non corrigée par BAO-6.
+2. **Captures du guide vieillies** (non refaites) : `docs/guide/images/e03-budget.webp`,
+   `15-cockpit-risques-budget.webp`, `f02-portefeuille.webp`, `ui-d-05-portefeuille-priorites.webp` ne montrent pas les
+   graphiques.
+3. **Fusion avec BAO-3** (attendue) : même ligne `SHIPPED` (`'echarts'` ajouté en fin), même fin de `SCOPED_EXTERNAL`
+   (entrée `echarts` + une ligne de commentaire d'en-tête), verrou à régénérer. Mes ajouts au verrou : `echarts` 6.1.0,
+   `zrender` 6.1.0 et **deux copies de `tslib` 2.3.0** (`echarts/node_modules/tslib`, `zrender/node_modules/tslib`, car la
+   racine a déjà `tslib` 2.9.1), toutes `dev`.
+4. **Passage borné de `licenseTexts`** (`scripts/licences-lib.mjs`, l. 172-181) : au-delà de la lecture de
+   `licenses/LICENSE-d3`, l'essai rouge a montré un **plantage** (`EISDIR`) : le dossier `licenses/` porte le préfixe
+   cherché et était lu comme un fichier ; la construction aurait échoué dès l'ajout d'echarts à `SHIPPED`. Correction :
+   fichiers seulement, puis les licences du sous-dossier `licenses/`. Vérifié : parmi les paquets livrés, seul echarts a un
+   tel sous-dossier (aucun autre avis ne change). Lignes modifiées : `SHIPPED` (l. 13), la lecture du dossier et la liste
+   choisie dans `licenseTexts`, plus deux lignes de commentaire ; la ligne d'import de `node:fs` n'est pas touchée.
+5. **Contrôle après regroupement** (`scripts/bundle-net.mjs`, hors zone) : pour une bibliothèque à portée, il juge le
+   **nom du paquet** et le fichier importateur, pas le spécificateur ; un `import 'echarts'` entier écrit dans
+   `echarts-setup.ts` y passerait. `check-boundaries.mjs` le refuse dans les sources (essai `bao-6-echarts-adoption`),
+   donc pas de trou aujourd'hui ; à durcir si l'orchestrateur le juge utile (même remarque valable pour `pdfjs-dist`).
+6. **Registre** : UC-18 et UC-21 partagés sans découpage par responsable (contrôle statique « à examiner ») ; fonction
+   proposée pour BAO-6 : « graphiques (enveloppe commune `renderer/components/chart/`) ».
+7. **Jetons ajoutés à `styles.css`** (fin de la liste des jetons de frise, dans les deux blocs) : `--chart-planned`,
+   `--chart-committed`, `--chart-actual`, `--chart-envelope`, `--chart-progress`, `--chart-text`, `--chart-axis`,
+   `--chart-grid`, `--chart-surface`, `--chart-border`, `--chart-decal`. UI-FRISE ajoute aussi des jetons : emplacements
+   distincts, à fusionner.
 
 ## Questions au propriétaire
 
@@ -226,3 +251,96 @@ endroits distincts.
 ## Journal
 
 - 2026-11-18 — fiche écrite au moment A (D-256).
+- 2026-11-18 — **session BAO-6** (branche `claude/bao-6-graphiques`, partie de `claude/scr-integration` à `558fa07`).
+  Contrôle des chevauchements (statique, `--chantier BAO-6`) avant le premier changement : 0 bloquant, 2 « à examiner »
+  (UC-18, UC-21 partagés sans découpage au registre, déjà connus de D-256).
+
+  **UC couverts** : UC-18 (graphique de l'onglet « Budget »), UC-15 (petit graphique de l'encart « Budget » du tableau de
+  bord), UC-21 (avancement du portefeuille). Aucune donnée ni calcul nouveau : `finance.budget` et `portfolio.overview`
+  tels quels. Aucune méthode, migration, contrat ni inventaire touché.
+
+  **Adoption d'ECharts 6.1.0 [résultat vérifié]** : `npm install --save-dev --save-exact echarts@6.1.0` (une ligne
+  `devDependencies`) ; licences lues à la version installée (echarts Apache-2.0 + `NOTICE` + d3 BSD-3-Clause dans
+  `licenses/LICENSE-d3` ; zrender 6.1.0 BSD-3-Clause ; tslib 2.3.0 0BSD) et écrites dans `docs/DEPENDENCIES.md` (ligne du
+  tableau + paragraphe « Revue BAO-6 ») ; `'echarts'` en fin de `SHIPPED` ; portée dans `SCOPED_EXTERNAL` (`echarts/core`,
+  `/charts`, `/components`, `/renderers`, `/lib/i18n/langFR.js`, seul fichier `renderer/components/chart/echarts-setup.ts`) ;
+  `npm run licenses` vert ; `dist/THIRD_PARTY_NOTICES.txt` contient la licence Apache-2.0 et le `NOTICE` d'echarts, le texte
+  BSD de d3 (« Mike Bostock »), zrender et tslib (44 431 → 60 526 octets). `npm audit` : aucune alerte sur ces paquets.
+
+  **Essai rouge d'abord** (`tests/unit/bao-6-echarts-adoption.test.ts`, avant le passage borné) : le fichier entier tombait
+  sur `Error: EISDIR: illegal operation on a directory, read` à `scripts/licences-lib.mjs:176` (le dossier `licenses/` lu
+  comme un fichier) — voir Demande 4 ; puis vert après le passage borné.
+
+  **Enveloppe commune** (`src/renderer/components/chart/`) : `model.ts` (modèle neutre ; description en français et lignes
+  du tableau équivalent tirées du même modèle ; `formatAmount` et `plural` réemployés, aucun formateur nouveau),
+  `option.ts` (option ECharts, fonction pure : valeur absente `'-'` jamais 0, `aria.label.enabled: false`, motifs `decal`
+  par série, animation coupée, info-bulle par défaut sans `formatter` HTML, axe englobant le repère de l'enveloppe),
+  `colors.ts` (jetons `--chart-…` lus par `getComputedStyle`), `loader.ts` (premier `import()` dynamique de l'interface,
+  promesse partagée, échec oublié pour réessayer), `echarts-setup.ts` (seul import d'ECharts ; barres, grille, info-bulle,
+  légende, accessibilité, **repère `MarkLineComponent` en plus de la liste de la fiche** pour l'enveloppe, rendu SVG,
+  français), `Chart.tsx` (`role="img"`, `aria-label` court, `aria-describedby` vers la phrase du produit, tableau
+  `<table>`/`<caption>`/`<th scope>` dans « Voir les données du graphique », message « Le graphique n’a pas pu s’afficher ;
+  les données sont dans le tableau. » et tableau ouvert en cas d'échec ; redessin par `subscribeTheme`, `ResizeObserver` et
+  passage à l'impression), `chart.css` (aucune couleur ; à l'impression : info-bulle masquée, repli ouvert par
+  `::details-content`, graphique à 17 cm), `echarts-lang.d.ts` (déclaration du module du français). Palette des séries
+  validée (outil de validation de palette : bande de clarté, chroma, daltonismes, contraste 3:1) en clair et en sombre.
+
+  **Écrans** (montage : un import + une ligne par fichier, aucune ligne existante modifiée) : `BudgetChart` (barres
+  groupées par catégorie, sinon par état ; mesures disponibles seulement ; enveloppe en repère si non nulle ; « dépassement »
+  noté) monté entre les alertes et les lignes de `BudgetTab.tsx` ; `BudgetCockpitChart` (une barre par mesure + enveloppe)
+  sous `cockpit-figures` de `BudgetCockpitCard.tsx` ; `ProgressChart` (barres horizontales de la part terminée des projets
+  `shown`, sans montant ; « Sans objet » / « Aucun objet de travail » sans barre et nommés au tableau ; clic → projet)
+  monté après la barre de recherche de `IndicatorsPanel.tsx`. Attributs propres `data-chart="budget"`,
+  `"budget-tableau-de-bord"`, `"avancement"` ; aucun `data-finance`, `data-synthese` ni `data-portfolio` réemployé.
+
+  **Fichiers** — nouveaux (attribués) : `src/renderer/components/chart/{Chart.tsx, chart.css, colors.ts, echarts-lang.d.ts,
+  echarts-setup.ts, loader.ts, model.ts, option.ts}`, `src/renderer/features/finance/BudgetChart.tsx`,
+  `src/renderer/features/finance/BudgetCockpitChart.tsx`, `src/renderer/features/portfolio/ProgressChart.tsx`,
+  `tests/unit/bao-6-echarts-adoption.test.ts`, `tests/unit-web/bao-6-graphiques.test.ts`,
+  `tests/unit-web/bao-6-echarts-rendu.test.ts`, `tests/e2e/bao-6-graphiques.spec.ts`, cette fiche. Partagés (ajouts
+  seulement) : `docs/DEPENDENCIES.md`, `src/renderer/styles.css` (Demande 7), `docs/guide/06-risques-budget.md`
+  (« Graphiques du budget »), `docs/guide/07-portefeuille.md` (« Graphique d'avancement », section « Indicateurs »).
+  Passages bornés : `package.json` (1 ligne), `package-lock.json` (écrit par npm), `scripts/licences-lib.mjs` (Demande 4),
+  `scripts/dependency-scopes.mjs` (1 entrée + 2 lignes de commentaire), `BudgetTab.tsx`, `BudgetCockpitCard.tsx`,
+  `IndicatorsPanel.tsx` (import + montage).
+
+  **Poids [résultat vérifié, `node scripts/build.mjs`]** : `index.js` 3 700 120 → 3 710 984 octets (+10 864 ; gzip
+  961 901 → 965 768) ; aucune trace d'ECharts ni de zrender dans `index.js` (seul le nom du morceau) ; morceau séparé
+  `echarts-setup-*.js` 537 035 octets (gzip 179 390) ; CSS 128 072 → 129 319 octets ; regroupés : 27 → 31 paquets
+  (echarts, zrender, deux copies de tslib).
+
+  **Vérifications exécutées** :
+  - `npx vitest run tests/unit/bao-6-echarts-adoption.test.ts tests/unit-web/bao-6-graphiques.test.ts tests/unit-web/bao-6-echarts-rendu.test.ts` :
+    3 fichiers, **64 réussis**, 0 échec, 0 ignoré (rendu SVG réel par le mode serveur d'ECharts 6.1.0 : SVG produit, aucune
+    description générée par ECharts, libellé `<img src=x onerror=alert(1)>` échappé, valeurs absentes non dessinées, motifs).
+  - Essais voisins (vitest) : `licences-lib`, `bundle-net`, `paquet-sans-dependance-execution`, `migrations-frozen`,
+    `b1-portee-pdfjs`, `ui-sombre-couleurs`, `ux-portefeuille-priorites`, `aud-3-filtres-accents`, `g46-filtres-ligatures`
+    (+ BAO-6) : 12 fichiers, 518 réussis, 1 ignoré (préexistant), 0 échec. Essais lisant le guide : 15 fichiers, 204 réussis.
+    `tests/unit-web` complet : **313 fichiers, 3 270 réussis**, 0 échec. `tests/unit` complet : en cours au premier commit, résultat ajouté par le commit suivant.
+  - `npm run typecheck` : 0 erreur ; `npm run lint:boundaries` : conformes ; `npm run licenses` : vert.
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao-6-graphiques.spec.ts` :
+    **1 réussi** — ECharts absent au démarrage, chargé une fois depuis `file://…/renderer/assets/echarts-setup-*.js` au
+    premier graphique ; dessin SVG ; `role="img"`, nom court, description du produit ; tableau replié puis ouvert ; tableaux
+    existants présents ; ordre alertes → graphique → lignes ; impression émulée (tableau visible, résumé masqué, info-bulle
+    masquée, largeur 642 px = 17 cm) ; thème sombre sans recharger (couleur du texte SVG relue, morceau non rechargé) ;
+    contrastes AA (`sm29-releves.ts`) sur l'onglet Budget (sombre), le tableau de bord (sombre et clair) et le portefeuille
+    (clair) : 0 sous le seuil ; contraste du texte SVG (non lu par l'instrument, qui lit `color`) : clair 7,64, sombre 9,93 ;
+    axe : 3,79 et 5,33 ; nom de projet hostile affiché en texte, aucun `img` créé (survol compris) ; recherche suivie ;
+    clic sur une barre → projet ouvert ; aucune erreur de page.
+  - E2e voisins : `finance`, `cockpit`, `dashboard`, `portfolio`, `baselines-cost`, `fin-b1-cout-references`,
+    `ui-sombre-contrastes` : **8 réussis**, 0 échec, 0 ignoré.
+  - **Mutations tuées (6)** : valeur absente dessinée 0 (`option.ts`) → 4 échecs ; description d'ECharts réactivée → 1 ;
+    sous-dossier `licenses/` non lu (`licences-lib.mjs`) → 2 ; remarque « dépassement » retirée de la description → 2 ;
+    abonnement au thème retiré (`Chart.tsx`) → e2e rouge (`#4a5465` au lieu de `#c3cad6`) ; règle d'impression du repli
+    retirée (`chart.css`) → e2e rouge (tableau invisible). Chaque fichier rétabli, construction refaite.
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-6` en fin de session : 0 bloquant, mêmes 2 « à examiner » (UC-18, UC-21), verdict « aucun chevauchement trouvé ».
+
+  **Limites** : Linux seulement, Windows non vérifié ; impression prouvée par émulation du média (`emulateMedia`), pas par
+  un PDF imprimé (l'export PDF des écrans n'existe pas, non ajouté) ; l'échec de chargement du morceau n'est essayé qu'en
+  rendu statique (`ChartView`, état « failed »), pas provoqué dans l'application ; l'état « chargement » n'affiche pas de
+  message (le tableau est déjà là) ; libellés d'axe longs tronqués à 160 px (nom complet au tableau et dans la
+  description) ; le graphique du tableau de bord affiche aussi les mesures nulles (« 0 € ») comme la liste ; le portefeuille
+  avec beaucoup de projets donne un graphique haut (30 px par projet, sans pagination) ; le clic sur une barre n'a pas
+  d'équivalent clavier dans le graphique (le lien de la synthèse le donne) ; « motifs » `decal` vérifiés présents (SVG
+  `<pattern>`), lisibilité jugée par personne ; un nouveau thème ou une montée d'ECharts repassent par la revue.
+  **Décisions ouvertes** : aucune question nouvelle au propriétaire ; Demandes 1 à 7 au coordinateur.

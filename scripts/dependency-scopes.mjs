@@ -18,10 +18,13 @@ export const LAYER_EXTERNAL = {
 // - imapflow, nodemailer : clients IMAP et SMTP des connecteurs de messagerie (chantier M).
 // - pdfjs-dist : rendu d'une page de PDF en image fixe (SCR-E5a, décision D-42) ; moteur partagé de la séance et de la
 //   visionneuse de l'onglet Documents (B1-VISIONNEUSE-DOCUMENTS, D-59), rangé dans `renderer/components/viewer/` seulement.
+// - echarts : graphiques (BAO-6, D-255), import découpé et français dans un seul fichier chargé à la demande
+//   (`renderer/components/chart/echarts-setup.ts`) ; jamais `echarts` entier (toute la bibliothèque entrerait).
 export const SCOPED_EXTERNAL = [
   { pkg: 'lucide-react', re: /^lucide-react$/, where: 'renderer/components/icons.tsx', allows: (f) => f === 'renderer/components/icons.tsx', names: (list) => list.length > 0 && list.every((n) => /^[A-Z]\w*$/.test(n) && n !== 'Icon') },
   { pkg: 'node-diff3', re: /^node-diff3$/, where: 'core/ ou backend/', allows: (f) => f.startsWith('core/') || f.startsWith('backend/') },
   { pkg: 'imapflow', re: /^imapflow$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
   { pkg: 'nodemailer', re: /^nodemailer$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
   { pkg: 'pdfjs-dist', re: /^pdfjs-dist(\/build\/pdf(\.worker)?\.min\.mjs(\?url)?)?$/, where: 'renderer/components/viewer/', allows: (f) => f.startsWith('renderer/components/viewer/') },
+  { pkg: 'echarts', re: /^echarts\/(core|charts|components|renderers|lib\/i18n\/langFR\.js)$/, where: 'renderer/components/chart/echarts-setup.ts', allows: (f) => f === 'renderer/components/chart/echarts-setup.ts' },
 ];
