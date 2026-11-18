@@ -262,3 +262,43 @@ appliqué en attendant votre réponse (rang (b), peut attendre, sauf mention).
 36. **Capacité saisie sous deux écritures d'une même personne** : la question n'était pas claire (« j'ai pas compris ») ; la règle prudente reste :
     jamais d'addition, la capacité du nom principal s'applique et l'écran le dit. Rien à décider.
 37. **Saisie libre d'un nom** dans un champ « personne » : toujours permise (la liste est proposée). À dire seulement si vous voulez l'interdire.
+
+## Ajoutés par les fiches de D-256 (2026-11-18)
+
+Questions repérées en écrivant les fiches des onze chantiers de D-256. **Rien n'est bloqué** : chaque session applique la
+proposition écrite ci-dessous (« proposé ») en attendant votre réponse (rang (b), peut attendre). Une réponse différente
+arrivera dans une relance de la session concernée.
+
+**Personnes (RES-PERS2)** — UC-18.
+1. Les responsables de projet peuvent-ils aussi **retirer** une personne de la liste ? Proposé : non, réservé à l'Administrateur.
+2. Un responsable de projet nommé sur **un seul projet** tiendra la liste des personnes de **tout l'espace** (comme tout rôle fait
+   main qui donne « toutes les écritures », même limité à un seul élément ou un seul type). Cela vous convient-il ? Proposé : oui.
+
+**Jira (CONN-JT2)** — UC-39.
+3. Une requête Jira (JQL) saisie en plus du projet : **remplace** la requête du projet ou **s'y ajoute** ? Proposé : s'y ajoute
+   (la lecture reste dans le projet choisi, comme « Exiger un projet »).
+
+**Gantt (BAO-3)** — UC-16.
+4. Où voir le Gantt : une bascule « Frise | Gantt » dans le Planning (frise par défaut) ou un onglet séparé ? Proposé : la bascule.
+5. Marges de la vue Gantt : jours de travail de l'équipe ou de la personne responsable de chaque tâche ? Proposé : l'équipe.
+6. Ouvrir plus tard une suite pour les liens typés avec décalage et le recalcul des tâches suivantes (change le contrat des liens) ?
+   Proposé : plus tard, pas dans cette vague.
+
+**IA sans données nominatives (IA-ANON)** — UC-41.
+7. Montants masqués : « Montant A » seul, ou avec un ordre de grandeur (ex. « entre 10 et 50 k€ ») ? Proposé : « Montant A » seul.
+8. Masquer aussi quand l'IA tourne **sur le PC** (Ollama, LM Studio) ? Proposé : non (rien ne sort du PC).
+9. Masquer aussi les **adresses postales** ? Proposé : oui quand elles sont reconnues, sans promettre de toutes les trouver.
+10. Quels champs l'assistant peut-il remplir ? Un champ « personne » est-il permis ? Proposé : seulement les textes (court et long) ; aucun champ « personne ».
+11. Où poser une formule proposée par l'IA : brouillon du Studio, ou colonne calculée d'une vue ? Proposé : brouillon du Studio.
+12. En équipe, la marque « rempli par l'assistant » reste propre au PC qui l'a faite. Cela vous convient-il ? Proposé : oui.
+
+**Présentations (FMT-PPTX2)** — UC-28.
+13. Faut-il un bouton « Exporter une copie sans repères (.pptx) » ? Il demande une méthode nouvelle. Proposé : non construit
+    pour l'instant ; le guide dit la limite.
+
+**Microsoft 365 (CONN-M365-2)** — UC-39, UC-32.
+14. Compte rendu joint au courriel : Word seulement, ou le choix entre Word et page web ? Proposé : Word, page web en second choix.
+15. Un responsable de projet voit-il les comptes Microsoft 365 des autres personnes du poste (adresses comprises), ou
+    seulement le sien ? Proposé : seulement le sien ; l'Administrateur voit tout.
+16. **IA (IA-ANON)** : la transcription en ligne envoie la voix, donc les noms prononcés, sans masquage possible. La réserver
+    au moteur du PC, ou seulement le dire avant l'envoi ? Proposé : rien ne change pour l'instant, la limite est écrite au guide.
