@@ -449,6 +449,32 @@ données n’est envoyée. Le panneau le rappelle. En équipe, seul un compte qu
 réglage des données envoyées à l’IA » (groupe « Utilisation de l’IA ») voit ce réglage et le nom de qui l’a fait ; les
 préréglages Contributeur, Valideur et Observateur ne l’ont pas.
 
+**Ce qui part vers l’IA en ligne.** Quand la connexion est **hors de ce poste**, l’assistant « Projet » ne lui envoie
+pas les noms, ni les coordonnées, ni les montants : avant l’envoi, ce poste les remplace par des **étiquettes** —
+« Personne 1 », « Courriel 1 », « Téléphone 1 », « Montant A », « Adresse 1 ». La même personne garde la même étiquette
+dans toute la demande, y compris sous une autre écriture fusionnée dans la liste des personnes. L’aperçu montre, sous
+« Texte exact qui part vers l’IA en ligne », **mot pour mot** ce qui partira, étiquettes comprises, et dit combien de
+personnes, de courriels, de téléphones, de montants et d’adresses ont été remplacés. La réponse est **retraduite sur ce
+poste** : elle s’affiche et se garde avec les vrais noms. La correspondance entre étiquettes et vraies valeurs reste
+dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, ni enregistrée.
+
+- **Ce qui est reconnu.** Les noms connus de ce poste écrits en entier (liste des personnes et leurs autres écritures,
+  comptes, profil du poste, champs « personne » du projet et de ses éléments, auteurs des éléments), quelle que soit la
+  casse ; les adresses de courriel ; les téléphones ; les nombres suivis ou précédés d’une devise et les montants des
+  lignes budgétaires du projet ; les adresses postales de forme courante (« 12 rue de la Paix, 03100 Montluçon »).
+- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom ou un nom de famille écrit seul, un nom que ce poste ne connaît
+  pas, un nom d’une ou deux lettres, une adresse de forme inhabituelle. Si un nom figure encore dans le texte de
+  l’aperçu, n’envoyez pas : inscrivez la personne dans la liste des personnes, ou reformulez. Ce masquage réduit ce qui
+  part ; il ne garantit pas qu’aucune donnée personnelle ne parte.
+- **Ce qui ne change pas.** Les références citées (« [A-12] ») et les dates partent telles quelles. Une donnée que
+  l’administrateur n’a pas cochée (« Choisir les données envoyées à l’IA ») ne part toujours pas, et l’accord de la
+  connexion reste exigé : les étiquettes s’ajoutent à ce réglage, elles ne le remplacent pas.
+- **Connexion sur ce poste** (Ollama, LM Studio à une adresse locale) : rien n’est remplacé, les données ne quittent pas
+  le poste ; l’aperçu le dit.
+- **Assistant « Administration »** : il n’envoie que des clés et des libellés de méthode ; rien n’y est remplacé.
+- Si la réponse cite une étiquette que ce poste n’a pas posée, elle est laissée telle quelle et la réponse le signale.
+- Si la liste des personnes ou les données changent entre l’aperçu et l’envoi, l’envoi est refusé : refaites l’aperçu.
+
 **Limites.**
 
 - **Réglages et clés par poste.** La connexion, sa clé et l’accord ne valent que pour ce poste ; ils ne suivent pas le
