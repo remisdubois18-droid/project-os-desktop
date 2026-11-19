@@ -5,7 +5,7 @@
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { PARETO_WITHOUT_VALUE, type ParetoSource } from './model';
+import { PARETO_CATEGORIES_MAX, PARETO_EMPTY_FIELD, PARETO_WITHOUT_VALUE, type ParetoSource } from './model';
 
 export interface ParetoCategory {
   label: string;
@@ -106,8 +106,9 @@ export interface ParetoCount {
  * écarte ceux de la corbeille (`deletedAt`) et ceux dont l'identifiant est dans `archivedIds` (cartes archivées). Le filtre des
  * vues n'est pas appliqué : tout le projet compte ; un parent et ses sous-tâches sont des éléments distincts, comptés chacun.
  * Catégories dans l'ordre des options de la méthode, puis les valeurs inconnues de la méthode (clé écrite telle quelle), puis
- * « Sans valeur » ; catégories à zéro non rendues ; deux options de même libellé sont regroupées. Rend `null` si le type ou le
- * champ n'existe pas ou n'est pas un champ à options.
+ * « Sans valeur » (« Sans valeur (champ vide) » si une valeur écrite porte déjà ce libellé) ; catégories à zéro non rendues ;
+ * deux options de même libellé sont regroupées. Rend `null` si le type ou le champ n'existe pas ou n'est pas un champ à options.
+ * Le nombre de catégories n'est pas borné ici : `paretoCountProblem` le contrôle avant de recopier le comptage.
  */
 export function countParetoFromItems(
   method: MethodDefinition,
@@ -123,8 +124,9 @@ export function countParetoFromItems(
   const labelOf = new Map((field.options ?? []).map((o) => [o.key, o.label]));
   // Clé de regroupement : libellé sans casse ni espaces autour (deux libellés qui ne diffèrent que par la casse sont une seule catégorie).
   const counts = new Map<string, { label: string; count: number }>();
+  const keyOf = (label: string) => label.trim().toLocaleLowerCase('fr');
   const add = (label: string, n: number) => {
-    const k = label.trim().toLocaleLowerCase('fr');
+    const k = keyOf(label);
     const c = counts.get(k) ?? { label: label.trim(), count: 0 };
     c.count += n;
     counts.set(k, c);
@@ -147,7 +149,12 @@ export function countParetoFromItems(
     }
     add(labelOf.get(String(v)) ?? String(v), 1);
   }
-  if (withoutValue > 0) add(PARETO_WITHOUT_VALUE, withoutValue);
+  // Champs vides : catégorie à part. Une valeur écrite « Sans valeur » (option ou valeur hors méthode) n'y est jamais fondue :
+  // les champs vides prennent alors le libellé « Sans valeur (champ vide) ».
+  if (withoutValue > 0) {
+    const taken = (counts.get(keyOf(PARETO_WITHOUT_VALUE))?.count ?? 0) > 0;
+    add(taken ? PARETO_EMPTY_FIELD : PARETO_WITHOUT_VALUE, withoutValue);
+  }
   const categories = [...counts.values()].filter((c) => c.count > 0);
   return {
     categories,
@@ -156,4 +163,15 @@ export function countParetoFromItems(
     ignored,
     withoutValue,
   };
+}
+
+/**
+ * Refus d'un comptage qui ne tiendrait pas dans une Pareto (plus de `PARETO_CATEGORIES_MAX` catégories), dit au moment du
+ * comptage plutôt qu'à l'enregistrement. Rien n'est regroupé (aucune catégorie « Autres » : question au propriétaire). `null` :
+ * le comptage tient.
+ */
+export function paretoCountProblem(count: Pick<ParetoCount, 'categories'>): string | null {
+  const n = count.categories.length;
+  if (n <= PARETO_CATEGORIES_MAX) return null;
+  return `Ce champ donne ${n} catégories ; une Pareto en garde ${PARETO_CATEGORIES_MAX} au plus. Le comptage n’est pas recopié : choisissez un autre champ, ou saisissez les catégories à la main.`;
 }
