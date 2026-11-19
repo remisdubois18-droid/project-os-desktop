@@ -2,7 +2,8 @@
  * Textes et itinéraires de « Pour vous » (BAO-21, étape 2), fonctions pures essayées sans écran. Le nombre du bouton « Rappels » et
  * la notification de bureau ne changent pas (Q4, appliqué en attendant) : « Pour vous » a son propre compteur, à côté de « Cartes ».
  */
-import type { ActivityLine } from '../../../core/activity';
+import { unseenCount, type ActivityLine } from '../../../core/activity';
+import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Route } from '../../shell/navigation';
 import type { ActivityLoad } from './activity-data';
 import { ACTIVITY_DAYS, ACTIVITY_EVENTS_PER_PROJECT } from './activity-data';
@@ -15,12 +16,20 @@ export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations et commentaires des
 export const ACTIVITY_SOLO_NOTE = 'Sur un poste seul, tous les gestes sont les vôtres : « Pour vous » reste normalement vide (sauf projet reçu d’une autre personne).';
 export const ACTIVITY_UNIDENTIFIED = 'Choisissez votre compte pour voir ce qui vous concerne.';
 export const ACTIVITY_PEOPLE_UNREAD = 'Liste des personnes non lue : les mentions ne sont pas comptées.';
+export const ACTIVITY_SEEN_UNREAD = 'Marque « vu » non lue : toutes les lignes sont montrées comme nouvelles.';
 
 /** Compteur du bouton : nombre de lignes non vues ; `0` : ni compteur ni nom accessible ajouté. */
 export function activityBadgeCount(load: ActivityLoad | null): number {
   if (!load || !load.identified) return 0;
-  const mark = load.mark;
-  return mark === null ? load.result.lines.length : load.result.lines.filter((l) => l.seq > mark).length;
+  return unseenCount(load.result.lines, load.mark);
+}
+
+/**
+ * « Pour vous » ne se relit que sur un avis qui peut le changer : un élément ou un commentaire (les seuls genres lus), ou les droits
+ * et les comptes (`access_*`, sauf un refus inscrit). Les autres avis (tableau, documents, phases…) ne relancent rien.
+ */
+export function activityNoticesRelevant(notices: readonly ChangeNotice[]): boolean {
+  return notices.some((n) => n.entityKind === 'item' || n.entityKind === 'comment' || (n.entityKind.startsWith('access_') && n.entityKind !== 'access_denial'));
 }
 
 /** Ajout au nom accessible du bouton (après la phrase actuelle, inchangée). */
@@ -51,6 +60,7 @@ export function activitySkippedMessages(load: ActivityLoad): string[] {
   if (load.skipped.projects > 0) out.push(load.skipped.projects === 1 ? 'Historique d’un projet non lu (droit de lecture absent).' : `Historique de ${load.skipped.projects} projets non lu (droit de lecture absent).`);
   if (load.skipped.failed > 0) out.push(load.skipped.failed === 1 ? 'Historique d’un projet non lu (lecture en échec).' : `Historique de ${load.skipped.failed} projets non lu (lecture en échec).`);
   if (load.identified && load.result.mentionsUnread) out.push(ACTIVITY_PEOPLE_UNREAD);
+  if (load.identified && load.seenFailed) out.push(ACTIVITY_SEEN_UNREAD);
   return out;
 }
 
