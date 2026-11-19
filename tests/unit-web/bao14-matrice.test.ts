@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { resolveQualityConfig } from '../../src/core/quality/config';
 import { traceabilityMatrix } from '../../src/core/quality/traceability';
-import { matrixSummary, ORPHANS_TITLE, TraceabilityMatrix, UNTESTED_TEXT } from '../../src/renderer/features/quality/TraceabilityMatrix';
+import { HIDDEN_REQUIREMENT_TITLE, matrixSummary, ORPHANS_TITLE, TraceabilityMatrix, UNTESTED_TEXT } from '../../src/renderer/features/quality/TraceabilityMatrix';
 import { item } from '../fixtures/bao14/items';
 import { methodeRecette } from '../fixtures/bao14/methode';
 
@@ -39,5 +39,21 @@ describe('matrice à l’écran', () => {
     expect(html).toMatch(/data-test="CT-3"/);
     expect(html).toMatch(/data-outcome="failed"><span class="badge badge-danger">En échec</);
     expect(html).toMatch(/data-outcome="passed"><span class="badge badge-success">Réussi</);
+  });
+
+  it('un groupe de lignes (`<tbody>`) par exigence, chacun titré par un en-tête `rowgroup`', () => {
+    expect(html.match(/<tbody>/g)).toHaveLength(2);
+    expect(html.match(/scope="rowgroup"/g)).toHaveLength(2);
+  });
+
+  it('copie partielle : « exigence non visible » distinguée de « cas de test sans exigence »', () => {
+    const partial = [...items, item('t4', 'cas_test', 'a_executer', { exigence: 'hors_perimetre' }, { ref: 'CT-4' })];
+    const out = renderToStaticMarkup(createElement(TraceabilityMatrix, { ctx: { openItem: () => undefined }, def, config, items: partial, links: [] }));
+    expect(matrixSummary(traceabilityMatrix(def, config, partial))).toBe('2 exigences ; 1 exigence sans cas de test ; 1 cas de test sans exigence ; 1 cas de test dont l’exigence n’est pas visible.');
+    expect(out).toContain(HIDDEN_REQUIREMENT_TITLE);
+    expect(out).toMatch(/data-quality="exigence-non-visible">[\s\S]*data-test="CT-4"/);
+    const orphans = /data-quality="sans-exigence">([\s\S]*?)<\/div>/.exec(out)?.[1] ?? '';
+    expect(orphans).toContain('CT-3');
+    expect(orphans).not.toContain('CT-4');
   });
 });

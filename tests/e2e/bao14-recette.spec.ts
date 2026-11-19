@@ -56,6 +56,9 @@ test('Recette : préparer et annuler une campagne, réserve levée dans sa fiche
   const row = tabPanel.locator(`tr[data-campaign="${c1.ref}"]`);
   await expect(row.locator('[data-count="todo"]')).toHaveText('0');
   await expect(tabPanel.locator('[data-reserves="blocked"]')).toContainText('1');
+  // Anomalies reliées au cas de test (méthode d'essai) : la colonne dit « toutes campagnes » et la page l'explique.
+  await expect(tabPanel.locator('[data-quality="campagnes"]').getByRole('columnheader', { name: 'Anomalies ouvertes sur ses cas de test (toutes campagnes)' })).toBeVisible();
+  await expect(tabPanel.locator('[data-quality="portee-anomalies"]')).toContainText('compte donc dans chaque campagne');
   // Aucun bouton « Lever » dans l'onglet : aucune transition n'est lancée ici.
   await expect(tabPanel.getByRole('button', { name: /^Lever/ })).toHaveCount(0);
   await expect(tabPanel.getByRole('button', { name: 'Levée' })).toHaveCount(0);
