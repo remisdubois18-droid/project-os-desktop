@@ -24,6 +24,7 @@ import { columnValueChoices, normalizeLabel, readTargetCell } from './convert';
 import { formatCount, type CsvTable } from './csv';
 import { importTargets, statePath, suggestMapping } from './mapping';
 import { isAmbiguousSlashDate, parseDate } from '../domain/values';
+import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
 
 export interface PlanInput {
   table: CsvTable;
@@ -53,6 +54,8 @@ export interface PlannedRow extends ImportRowPreview {
   externalKey: string | null;
   /** Outil d'origine du fichier (clé du profil), gardé avec la clé ; `null` si non précisé. */
   externalSource: string | null;
+  /** BAO-2 (`keepHierarchy`) : index de la ligne parent (créée ou rapprochée) pour une création ; absent : à la racine. */
+  parentIndex?: number;
 }
 
 export interface Plan {
@@ -417,6 +420,27 @@ export function buildPlan(input: PlanInput): Plan {
     };
   });
 
+  // BAO-2 : hiérarchie gardée (réglage explicite seulement ; sans lui, rien ne change, ni le plan ni l'empreinte).
+  const levelColumn = table.headers.indexOf(OUTLINE_LEVEL_HEADER);
+  if (settings.keepHierarchy === true && levelColumn >= 0) {
+    const h = hierarchyOf(
+      rows.map((row, i) => ({ level: readOutlineLevel(table.rows[i]!.cells[levelColumn]), kept: row.status !== 'error' && row.status !== 'skip', line: row.line })),
+    );
+    rows.forEach((row, i) => {
+      const parent = h.parentIndex[i];
+      const warning = h.warnings[i];
+      if (row.status === 'create' && parent !== null && parent !== undefined) {
+        row.parentIndex = parent;
+        row.parentLine = rows[parent]!.line;
+      }
+      // Avertissement non bloquant, par le canal existant (code générique `method_rule`, comme les dates ambiguës ; demande 11).
+      if (row.status === 'create' && warning) {
+        row.warnings.push(warning);
+        row.warningDetails.push({ code: 'method_rule', message: warning });
+      }
+    });
+  }
+
   return { columns, targets, valueChoices, rows, problems };
 }
 
@@ -429,6 +453,6 @@ export function countStatuses(rows: { status: ImportRowPreview['status'] }[]): R
 
 /** Aperçu public d'une ligne planifiée (sans les données d'exécution). */
 export function toPreviewRow(r: PlannedRow): ImportRowPreview {
-  const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, externalKey: _k, externalSource: _o, ...preview } = r;
+  const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, externalKey: _k, externalSource: _o, parentIndex: _pi, ...preview } = r;
   return preview;
 }

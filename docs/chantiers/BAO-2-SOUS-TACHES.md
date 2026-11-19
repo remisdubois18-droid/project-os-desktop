@@ -11,7 +11,7 @@
 - **UC** : UC-16 (une vue de plus sur les mêmes éléments : l'arbre ; même identifiant dans toutes les vues) ; UC-18 (cumul
   de la charge, en lecture) ; UC-06 (import d'un planning déjà commencé : la hiérarchie de MS Project est gardée) ; UC-42
   (migration additive, sans réécrire le modèle). Confirmé d'après `docs/USE_CASES.md` (l. 14, 34, 36, 75).
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape atteinte : voir le journal
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, moment A de D-259). Raison :
   le cœur du travail est un contrat additif, un calcul pur du noyau, un écran et l'import, comme GANTT-LIENS. Les droits ne
   changent pas de forme (une méthode de plus dans le groupe « Objets »). Le seul point de droits délicat (masquer
@@ -402,7 +402,43 @@ e2e pour l'étape 3) ; écris au journal l'étape atteinte. L'étape 2 ne dépen
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Recopiées et complétées par la session (2026-11-19). Les demandes 1 à 7 sont celles préparées au moment A (ci-dessous) ;
+8 à 10 sont nouvelles.
+
+1. **Contrat des éléments** : entrée au journal § 8 de `docs/CONTRACTS.md` à l'intégration (`Item.parentId?`,
+   `items.create.parentId`, `items.setParent`, migration `core.0019_item_parent`).
+2. **Masquage de `parentId` en équipe** : inchangée (voir plus bas).
+3. **Postes anciens** : inchangée (voir plus bas).
+4. **`f3b-garde-inventaire`** (rouge constaté, sortie au journal) : ajouter, après les blocs CONN-M365, SONDAGES et
+   GANTT-LIENS, un bloc commenté « BAO-2 (ajout seul) » : `BY_SERVICE.core!.push('items.setParent');` (le service passe par
+   `assertWritable` dans `ItemService.setParent`).
+5. **`migrations-frozen`** (rouge constaté) : ligne
+   `'core.0019_item_parent': 'e1725e4c86eaa0118605cea4e9951ffad3454745fa50b5c758c1592e6b535f1e',` dans `INTEGRATED`, après
+   `core.0018_link_timing` (ou après `core.0017_migration_resolutions`, l. 288, si GANTT-LIENS n'est pas intégré). Empreinte
+   relevée par `MIGRATIONS_FINGERPRINTS_OUT=<fichier> npx vitest run tests/unit/migrations-frozen.test.ts` le 2026-11-19.
+6. **Gantt et schémas** : inchangée (voir plus bas).
+7. **Autres chantiers** : inchangée (voir plus bas).
+8. **Historique du projet (tableau de bord) — nouveau.** `describeProjectEvent` (`history-text.ts`, branche `updated`,
+   l. 258-270) n'est pas dans le passage accordé : l'historique du **projet** (encart du tableau de bord, historique du point)
+   écrit aujourd'hui « parentId : <identifiant> → <identifiant> ». L'historique de la **fiche** (`describeItemEvent`) écrit
+   bien « Parent : A-3 → A-7 ». Proposition (une ligne, même aide) : dans le `map` de la branche `updated`,
+   `if (c.field === 'parentId') return parentChangeText(c, parentRefsOf(ev.data));` (aides de
+   `projects/wbs/wbs-history.ts`). À accorder à BAO-2 ou à faire à l'intégration.
+9. **Courtier des extensions — nouveau.** Le motif `CAPABILITY_NAME_PATTERN` (`extensions/broker.ts` l. 117-118) n'admet
+   que des minuscules : `items.setParent` est refusé en `malformed` (« Appel mal formé ») **avant** la liste
+   `REFUSED_WRITE_CAPABILITIES`, où il est pourtant inscrit. Le refus est réel et rien n'est écrit (essai), mais le message
+   diffère de celui de `items.update` (`write_refused`), contrairement au résultat attendu de la fiche. Même cas, déjà
+   aujourd'hui, pour `items.availableTransitions` (lecture). Décision au titulaire du courtier : élargir le motif aux
+   majuscules, ou garder le refus « malformed » (limite écrite).
+10. **Journal (`JournalPage.tsx` l. 378, `audit.ts` l. 702)** : affiche « parentId : <identifiant> → <identifiant> » (limite
+    déjà écrite par la fiche) ; un libellé peut reprendre `parentChangeText`.
+11. **Code d'avertissement de l'import — nouveau (étape 4).** `IMPORT_WARNING_CODES` (`api/imports.ts` l. 294-305) n'est
+    pas dans le passage accordé : les avertissements de hiérarchie (saut de niveau, parent non importé, plus de 10 niveaux)
+    passent par le code générique existant `method_rule` (comme les dates ambiguës). Proposition : un code `hierarchy`
+    ajouté à la liste, et `plan.ts` qui l'emploie (une ligne).
+12. **Colonne « Niveau hiérarchique » d'un MPX à libellés propres — nouveau.** Un MPX dont l'enregistrement 60 nomme la
+    colonne autrement (ex. « Outline Level ») n'est pas hiérarchisé (la fiche interdit de chercher un autre texte). Si un
+    export réel le montre, lire le niveau par le numéro de champ 3 dans `mpx.ts` (titulaire du lecteur).
 
 Demandes **préparées au moment A**, à recopier ici par la session au lancement si elles restent utiles :
 
@@ -457,8 +493,195 @@ Chaque question porte une proposition prudente, **appliquée en attendant** la r
 7. **Où voir l'arbre ?** Proposition appliquée : une bascule « Liste | Arbre » dans chaque vue Liste, la liste restant
    affichée par défaut (même forme que « Frise | Gantt »). Autre choix : un onglet « Découpage » à part, qui touche la
    navigation du projet.
+8. **Élément annulé qui a des sous-éléments** (posée par la session, étape 2). Proposition appliquée : chaque élément
+   annulé est hors des cumuls **pour lui-même** ; ses sous-éléments vivants comptent encore dans les cumuls de ses
+   ancêtres. Autre choix : un parent annulé retire toute sa branche des cumuls.
 
 ## Journal
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+
+### 2026-11-19 — Étape 1 livrée (contrat et noyau, écritures)
+
+**UC** : UC-16 (même élément, un parent de plus), UC-42 (migration additive `core.0019_item_parent`). Branche
+`claude/bao-2-sous-taches`, partie de `claude/scr-integration` (`9f965d0`).
+
+**Fichiers modifiés** (passages bornés CH-137, aux emplacements de la fiche, rien d'autre) :
+- `src/core/contracts/entities.ts` : `Item.parentId?: Id` après `methodElement?`.
+- `src/core/contracts/api/core.ts` : `items.create.parentId` (facultatif) ; schéma `items.setParent` après `items.reorder` ;
+  `'items.setParent': Item` dans les résultats.
+- `src/backend/modules/core/migrations.ts` : `core.0019_item_parent` en fin de tableau (colonne nulle, index
+  `items_parent`, aucune clé étrangère, aucune ligne réécrite).
+- `src/backend/modules/core/items.ts` : `ItemRow.parent_id`, `toItem` (clé seulement si parent), `create` (contrôles avant le
+  droit, colonne, `parentId` dans `data` seulement s'il existe), aides privées `ancestorsOf` / `subtreeHeight` /
+  `checkParent`, méthode `setParent` après `reorder` (sans `rev`, ni `updated_at`, ni `updated_by`).
+- `src/backend/modules/core/handlers.ts`, `src/core/access/catalog.ts` (bloc « BAO-2 (D-259) »),
+  `src/core/extensions/permissions.ts` (`REFUSED_WRITE_CAPABILITIES`), `src/backend/modules/sync/recovery-fields.ts`
+  (zone SD : `'items.setParent': none()`, ajout seul).
+- `src/renderer/features/projects/history-text.ts` : branche `updated` de `describeItemEvent` seulement, + son import.
+- Nouveaux (attribués) : `src/core/domain/wbs-tree.ts` (borne `WBS_MAX_DEPTH = 10`, `judgeParentMove`, messages),
+  `src/renderer/features/projects/wbs/wbs-history.ts` (« Parent : A-3 → A-7 »).
+- Essais nouveaux : `tests/integration/bao2-contrat.test.ts`, `bao2-parent.test.ts`, `bao2-replication.test.ts`,
+  `bao2-fichier-export.test.ts`, `tests/unit-web/bao2-historique.test.ts`.
+
+**Vérifications exécutées** :
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-2` avant le premier changement : « aucun
+  chevauchement trouvé » (3 alertes `UC_PARTAGE` UC-06, UC-16, UC-18, déjà connues de la fiche).
+- **Rouge d'abord** (code de `src/` retiré, essais présents) : `npx vitest run tests/integration/bao2-contrat.test.ts
+  tests/integration/bao2-parent.test.ts` → 2 fichiers en échec (contrat : colonne absente ; parent : module `wbs-tree`
+  introuvable). `tests/unit-web/bao2-historique.test.ts` avant la branche `parentId` : 1 échec, 2 réussis.
+- **Vert** : `bao2-contrat` 1/1, `bao2-parent` 14/14, `bao2-replication` 2/2, `bao2-fichier-export` 4/4,
+  `bao2-historique` 3/3.
+- **Mutations tuées (6)** : cycle non contrôlé (`judgeParentMove`) → 2 échecs ; hauteur du sous-arbre ignorée → 2 ;
+  `parentId: undefined` toujours présent dans `toItem` → 3 ; parent supprimé accepté → 3 ; `setParent` qui monte `rev` → 1 ;
+  historique sans phrase « Parent » → 1.
+- `npm run typecheck` : vert. `npm run lint:boundaries` : « conformes ».
+- Inventaires rejoués : `recovery-fields-inventory`, `connectors-portees`, `presets-sans-assistant`, `sm34-retour-arriere`,
+  `d1a-ordre-api`, `extensions-writes` : verts. **Rouges attendus** : `f3b-garde-inventaire` (« méthode d'écriture non
+  classée : items.setParent ») → demande 4 ; `migrations-frozen` (complétude) → demande 5 (empreinte relevée).
+- `npx vitest run tests/unit tests/unit-web` : 10 508 réussis, 15 échecs, 72 ignorés. Échecs : `migrations-frozen` (attendu)
+  et 14 dans `formats-matrix`, `formats-pieces`, `one-wasm-component`, `one-wasm-parity` — **préexistants** : les mêmes 14
+  échouent avec le code de `src/` retiré (lecteur natif / wasm absents de ce conteneur).
+- Voisins d'intégration : `copies-lecture`, `acces-lire-pour-modifier`, `capture-precablage`, `sync-conflicts`,
+  `f1a-application`, `t4-api`, `acces-canaux-reunion`, `sm05-journal-technique`, `t12-sans-methode-cachee`,
+  `ap-t15-donnees-ia`, `sm17-donner-reprendre`, `d1a-ordre-deux-postes`, `backup`, `t7-listes-versions` : 283/283.
+
+**Limites constatées (écrites, à porter au guide à l'étape 3)** :
+- **Déplacements croisés** (essai à deux postes) : jamais de boucle sur aucun poste ; le point refuse le second
+  (« Boucle : A-2 est déjà un sous-élément de A-1. »), l'écriture est dite refusée sur le poste qui l'a faite, et ce poste
+  refuse aussi l'opération reçue (« reçue non appliquée ici »). Ce poste **garde sa propre valeur** tant que la personne
+  n'agit pas (comme les autres écritures non retenues) ; deux gestes « Changer le parent » ramènent les trois postes ensemble.
+- **Extension** : `items.setParent` est refusé, rien n'est écrit, mais en `malformed` (motif des capacités du courtier),
+  pas avec le message de `items.update` → demande 9.
+- **Historique du projet** (tableau de bord) : « parentId : <identifiant> → … » tant que la demande 8 n'est pas faite ;
+  l'historique de la fiche est juste. Journal : demande 10 (limite déjà prévue).
+- **Poste ancien** (fichier `file-newer`) simulé par sa liste de versions (ligne de `_migrations` retirée le temps de
+  l'essai), pas par un vrai code ancien.
+- Copie partielle : `items.setParent` sur un élément copié est refusé (`FORBIDDEN`) ; un élément copié n'est jamais parent
+  d'un élément réel (`VALIDATION`, « introuvable »).
+- Compte partiel : `items.setParent` refusé même dans sa réunion (règle 8) ; `items.create` avec `parentId` permis dans sa
+  réunion (essai sur `partialWriteRule`, pas sur un compte réel).
+
+### 2026-11-19 — Étape 2 livrée (arbre et cumuls, noyau pur)
+
+**UC** : UC-16 (une vue de plus sur les mêmes éléments), UC-18 (cumul de la charge, en lecture).
+
+**Fichiers** : `src/core/domain/wbs-tree.ts` (ajouts : `buildWbsTree`, `visibleWbsRows`, `compareWbsSiblings` qui reprend
+`compareItemsByRank` de `rank.ts`, motifs `cycle` / `parent_deleted` / `parent_outside` / `parent_missing`) ;
+`src/core/domain/wbs-rollup.ts` (nouveau : `computeWbsRollups`, `WBS_NO_LOAD_TEXT`) ; essais
+`tests/unit/bao2-arbre.test.ts`, `tests/unit/bao2-cumuls.test.ts`. Aucune dépendance nouvelle. Dates par `planningSpan`,
+charge par `resolveFinanceConfig(def).config.workload` (champ par type, une seule unité), catégories par `stateCategory` :
+aucune seconde règle.
+
+**Règles appliquées** (propositions des questions 1 à 3, en attendant les réponses ; question 8 nouvelle) : charge = somme
+des sous-éléments (un sous-élément parent compte pour sa somme), valeur propre rendue à part avec un drapeau d'écart ; dates
+= début le plus tôt, fin la plus tardive, drapeau quand les dates propres ne couvrent pas ; avancement = feuilles terminées
+sur feuilles à statut, pondéré par la charge en plus si la méthode la suit ; annulés et supprimés hors des cumuls ; sans
+configuration de charge : `load: null` et la phrase « La méthode ne suit pas la charge : pas de cumul de charge. ».
+
+**Vérifications** :
+- **Rouge d'abord** : `npx vitest run tests/unit/bao2-arbre.test.ts tests/unit/bao2-cumuls.test.ts` → 2 fichiers en échec
+  (`buildWbsTree is not a function` ×4 ; module `wbs-rollup` introuvable).
+- **Vert** : 10/10 (arbre 5, cumuls 5) ; `bao2-parent` rejoué 14/14 ; `npm run typecheck` vert ; `npm run lint:boundaries`
+  « conformes ».
+- **Mutations** : arbre — 5 tuées (motif « parent supprimé » dans la liste, numéro hiérarchique, tri des frères, motif
+  « hors de la vue », choix du premier de la boucle) ; cumuls — 6 tuées (annulés comptés, supprimés comptés, début le plus
+  tard, drapeau de dates sur le début seul, valeur propre ajoutée à la somme, pondération par toute la charge). Deux
+  mutants avaient d'abord **survécu** (premier de la boucle ; fin propre trop tôt) : deux cas écrits à la main les ont
+  tués.
+
+**Limites** : les cumuls portent sur les éléments passés à l'aide (ceux que l'écran a lus) ; un sous-élément invisible au
+compte n'y entre pas (la phrase « cumul des éléments que vous voyez » est à l'écran, étape 3). Rien n'est écrit dans un
+champ. `finance/workload.ts` n'est pas touché (double compte possible dans l'onglet « Charge », demande 7).
+
+### 2026-11-19 — Étape 3 (écrans) : livrée, e2e vert sur le produit construit
+
+**UC** : UC-16 (vue en arbre des mêmes éléments, même identifiant), UC-18 (cumuls affichés, en lecture).
+
+**Fichiers** — attribués (nouveaux, `src/renderer/features/projects/wbs/`) : `ListTreeSwitch.tsx` (bascule « Liste |
+Arbre », liste rendue telle quelle), `WbsTreeView.tsx` (`treegrid`, clavier, gestes, annonce et « Annuler »),
+`WbsSection.tsx` (section « Découpage », phrase de suppression), `wbs-model.ts` (modèle pur : filtre qui garde les
+ancêtres « hors filtre », tri entre frères, cible d'un geste par `judgeParentMove`), `wbs-keys.ts`, `wbs-undo.ts`,
+`wbs-mode.ts`, `wbs-messages.ts`, `wbs.css` (jetons de `styles.css` seulement) ; essais `tests/unit-web/bao2-arbre-vue.test.ts`,
+`tests/unit-web/bao2-gestes.test.ts`, `tests/e2e/bao2-arbre.spec.ts`. Passages bornés : `ProjectPage.tsx` (branche
+`case 'list'` et l'import l. 37, `ListView` remplacé par `ListTreeSwitch`) ; `ItemEditor.tsx` (import après `CardReuse`, une
+ligne `<WbsSection … />` après `<CardReuse … />`, et `+ childrenWarning(items, item.id)` dans l'avertissement de `remove`).
+Correction du noyau (étape 2) trouvée par l'essai de la vue : un sous-élément intermédiaire dont les enfants n'ont ni charge
+ni dates apporte sa valeur et ses dates propres à son parent (avant : rien) ; cas écrit à la main dans `bao2-cumuls`.
+Fichier partagé : `docs/guide/04-projets-vues.md`, section nouvelle « ## Sous-éléments et découpage du projet » placée juste
+avant « ## Les vues » (ajout seul).
+
+**Vérifications** :
+- Rouge d'abord : essais de la vue lancés avec le dossier `wbs/` retiré (sauf `wbs-history.ts` de l'étape 1) → 2 fichiers
+  en échec (modules `wbs-model`, `wbs-keys` introuvables). **Écart à la règle** : pour cette étape, le code a été écrit avant
+  les essais ; le rouge est montré en retirant le code, pas avant de l'écrire.
+- Vert : `bao2-arbre-vue` 7/7, `bao2-gestes` 10/10 ; avec `bao2-arbre`, `bao2-cumuls`, `bao2-historique` : 31/31 puis 23/23
+  sur le lot des mutations.
+- **e2e** : `node scripts/build.mjs` (0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao2-arbre.spec.ts
+  --trace off` → 1 réussi (bascule, liste inchangée, niveaux, cumul de dates, ← → repli, Fin, Alt + Maj + → abaisser avec
+  annonce, « Annuler » au clavier, thème sombre, Entrée ouvre la fiche, « Ajouter un sous-élément » crée sous la fiche et
+  l'ouvre, choix gardé pour la session). Captures relues : `test-results/screens/bao2-arbre.png`, `bao2-arbre-sombre.png`.
+- **Mutations** : 6 tuées (ancêtres non gardés au filtre, abaisser sans sauter les descendants, geste sans le droit,
+  annulation sans comparaison, tri des frères ignoré, repli sur la valeur propre retiré) ; 1 **équivalente** (filtre
+  « pas soi-même » dans `parentChoices` : la règle unique refuse déjà « son propre parent »).
+- `npx vitest run tests/unit-web` : 325 fichiers, 3 379 réussis, 0 échec (écrans touchés : `ProjectPage`, `ItemEditor`).
+- `npm run typecheck` vert ; `npm run lint:boundaries` « conformes » ; essais du guide (`guide-*`, `w3-2-guide-studio`,
+  `cal-*` qui lisent `04-projets-vues.md`) : 112/112.
+
+**Limites** : les éléments supprimés ne sont pas relus (`createDeletedItemsLoader` non employé) : « parent supprimé » et
+« hors de votre vue » portent le même libellé ; « Monter / descendre » un frère passe par l'ordre du Kanban (`rank`), pas
+par un geste de l'arbre ; la colonne « Avancement » est vide pour un type sans statut (ex. « carte » du Tableau libre).
+
+### 2026-11-19 — Étape 4 livrée (import MS Project qui garde la hiérarchie)
+
+**UC** : UC-06 (planning déjà commencé : hiérarchie gardée), UC-42 (lots anciens rejoués à l'identique).
+
+**Fichiers** : nouveaux (attribués) `src/core/imports/hierarchy.ts` (pile des niveaux, saut, ligne non importée, borne de
+10 niveaux), `src/renderer/features/projects/wbs/ImportHierarchyField.tsx` (case « Garder la hiérarchie », cochée par défaut
+pour la table « Tâches » d'un XML de projet, d'un MPX ou d'un `.mpp`), `tests/fixtures/bao2/decoupage.xml`,
+`decoupage.mpx`, `LISEZMOI.md`, essais `tests/unit/bao2-import-hierarchie.test.ts`, `tests/integration/bao2-import.test.ts`,
+`tests/unit-web/bao2-import-case.test.ts`. Passages bornés (CH-137, étape 4) : `api/imports.ts` (`keepHierarchy`,
+`write.parentIndex`, `ImportRowPreview.parentLine`) ; `plan.ts` (`PlannedRow.parentIndex`, appel de `hierarchy.ts` en fin de
+`buildPlan` quand `keepHierarchy === true`, `parentIndex` retiré de `toPreviewRow`) ; `imports/service.ts` (zone SEC :
+`writeOf`, `applyRow`/`applyWrite` avec un paramètre `parentId`, table « index de ligne → élément » dans la simulation et
+dans `applyBatch`, motif « parent non importé sur ce poste ») ; `ImportWizard.tsx` (import, `<ImportHierarchyField …/>` sous
+le choix de la table, mention « sous la ligne N » dans l'aperçu). Fichier partagé : `docs/guide/10-import.md` (un paragraphe
+sous le tableau des formats, une puce dans « Importer un planning Microsoft Project `.mpp` » ; ajouts seuls).
+
+**Vérifications** :
+- Rouge d'abord : `bao2-import-hierarchie` sans `hierarchy.ts` → module introuvable ; `bao2-import` avec `api/imports.ts`,
+  `plan.ts`, `service.ts` remis à l'état d'avant → 7 échecs sur 7.
+- Vert : `bao2-import-hierarchie` 5/5, `bao2-import` 7/7 (XML : aperçu « sous la ligne N » avant écriture, saut de niveau
+  averti, arbre gardé, annulation du lot qui retire les sous-éléments ; réglage absent ou faux : aperçu identique, à plat,
+  empreinte inchangée ; ligne ignorée ; parent rapproché d'un élément existant qui garde son parent ; MPX ; deux postes :
+  même arbre, `parentIndex` dans l'opération journalisée, annulation répliquée ; piège du rejeu : parent non appliqué sur B
+  → enfant « Non appliquée : parent non importé sur ce poste », identifiants des lignes suivantes identiques à A),
+  `bao2-import-case` 2/2.
+- **Mutations** : 7 tuées (ancêtre importé ignoré, borne de profondeur, saut de niveau, piège du rejeu, hiérarchie sans le
+  réglage, `parentIndex` non recopié dans `writeOf`, ligne parent inchangée non résolue — celle-ci avait **survécu** :
+  assertion ajoutée côté A).
+- Essais d'import voisins (31 fichiers : `imports*`, `imp-mpp-*`, `aud-4-imports-*`, `acces-fuites-imports-apercu`,
+  `sm18-import`, `sec-imports-oracle`, unitaires d'import) : 333 réussis, 7 **ignorés** (lecteur `.mpp` non préparé sur ce
+  poste : `npm run prepare:mpp -- --echantillons`, JDK 21).
+- `node scripts/build.mjs` (0) puis e2e `imports-formats-extra.spec.ts`, `imports.spec.ts`, `bao2-arbre.spec.ts` : 7/7.
+- `npm run typecheck` vert ; `npm run lint:boundaries` « conformes ».
+
+**Limites** : `.mpp` non prouvé (lecteur facultatif absent) ; aucun e2e de la case (essais de rendu et d'intégration
+seulement) ; avertissements sous le code `method_rule` (demande 11) ; un MPX à libellés propres n'est pas hiérarchisé
+(demande 12) ; une ligne « mettre à jour » garde son parent ; l'API applique la hiérarchie à toute table qui a la colonne
+« Niveau hiérarchique » quand `keepHierarchy` est vrai, l'écran ne la propose que pour un planning ; les colonnes
+« Prédécesseurs », « Types des liens » et « Décalages des liens » ne deviennent toujours pas des liens.
+
+### 2026-11-19 — Fin de session : récapitulatif
+
+- **Étapes livrées et poussées une à une** sur `claude/bao-2-sous-taches` : 1 (`78054e8`), 2 (`d13357b`), 3 (`0b0338e`),
+  4 (ce commit). Rien n'est déclaré « terminé » : l'orchestrateur intègre et vérifie sur le produit assemblé.
+- **UC couverts** : UC-16, UC-18 (lecture), UC-06, UC-42 — dans les limites écrites ci-dessus.
+- **Rouges attendus hors de mes fichiers** : `f3b-garde-inventaire` (demande 4), `migrations-frozen` (demande 5).
+- **Échecs préexistants constatés** (identiques sans mes changements) : `formats-matrix`, `formats-pieces`,
+  `one-wasm-component`, `one-wasm-parity` (14 essais ; lecteur natif / wasm absents du conteneur).
+- **Décisions ouvertes** : questions 1 à 5, 7 et 8 au propriétaire (propositions appliquées) ; demandes 1 à 12 à la
+  coordination ; numéro de migration `core.0019` à confirmer à l'intégration (GANTT-LIENS prend `core.0018`).
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-2` en fin de session : « aucun chevauchement
+  trouvé » ; 0 bloquant ; les trois mêmes alertes `UC_PARTAGE` (UC-06, UC-16, UC-18) qu'au début, à examiner par la revue.

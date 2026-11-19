@@ -6,6 +6,7 @@ import { timingChangeText } from '../../../core/domain/link-timing';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, journalActionText } from './action-labels';
+import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
 
 export const ACTION_LABELS: Record<string, string> = {
   created: 'création',
@@ -189,7 +190,10 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
       return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}`;
     }
     case 'updated':
-      return ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
+      // BAO-2 : un changement de parent s'écrit avec les références de l'événement, jamais l'identifiant.
+      return ev.changes
+        .map((c) => (c.field === 'parentId' ? parentChangeText(c, parentRefsOf(ev.data)) : `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`))
+        .join(' ; ');
     case 'deleted':
       return 'Suppression';
     case 'restored':

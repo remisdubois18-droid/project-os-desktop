@@ -811,11 +811,14 @@ export class ImportService {
           projectError = `Le projet ne peut pas être créé : ${errorMessages(e).join(' ; ')}`;
           throw new RollbackSignal();
         }
+        // BAO-2 : index de ligne → élément écrit ou rapproché, pour ranger une création sous sa ligne parent.
+        const itemOfRow = new Map<number, string>(rows.flatMap((r) => (r.match ? [[r.index, r.match.itemId] as [number, string]] : [])));
         for (const row of rows) {
           if (row.status !== 'create' && row.status !== 'update') continue;
           this.s.db.exec('SAVEPOINT import_row');
           try {
-            const applied = this.applyRow(projectId, context, row, batchId);
+            const applied = this.applyRow(projectId, context, row, batchId, row.parentIndex !== undefined ? (itemOfRow.get(row.parentIndex) ?? null) : null);
+            itemOfRow.set(row.index, applied.item.id);
             results.set(row.index, { warnings: applied.warnings });
             this.s.db.exec('RELEASE import_row');
           } catch (e) {
@@ -877,12 +880,13 @@ export class ImportService {
       externalKey: row.externalKey,
       externalSource: row.externalSource,
       rev,
+      ...(row.parentIndex !== undefined ? { parentIndex: row.parentIndex } : {}),
     };
   }
 
-  /** Écrit une ligne planifiée (aperçu) : voir `applyWrite`. */
-  private applyRow(projectId: string, context: Analysis['context'], row: PlannedRow, batchId: string): Applied {
-    return this.applyWrite(projectId, context, this.writeOf(row, null), row.match?.itemId ?? null, batchId);
+  /** Écrit une ligne planifiée (aperçu) : voir `applyWrite`. `parentId` (BAO-2) : élément de la ligne parent. */
+  private applyRow(projectId: string, context: Analysis['context'], row: PlannedRow, batchId: string, parentId: string | null = null): Applied {
+    return this.applyWrite(projectId, context, this.writeOf(row, null), row.match?.itemId ?? null, batchId, null, parentId);
   }
 
   /**
@@ -897,6 +901,8 @@ export class ImportService {
     matchItemId: string | null,
     batchId: string,
     expectedRev: number | null = w.rev,
+    /** BAO-2 : parent d'une création (élément de la ligne `parentIndex`, résolu par l'appelant) ; `null` : à la racine. */
+    parentId: string | null = null,
   ): Applied {
     const { def, type } = context;
     let item: Item;
@@ -910,6 +916,7 @@ export class ImportService {
         title: w.title ?? '',
         fields: patch,
         ...(phase !== undefined ? { phase } : {}),
+        ...(parentId ? { parentId } : {}),
         origin: {
           kind: 'import',
           importId: batchId,
@@ -1194,22 +1201,31 @@ export class ImportService {
     const notApplied = new Map<number, string>();
     const guard = replayed ? this.replayGuard(projectId, context) : null;
     const touched = new Set<string>();
+    // BAO-2 : index de ligne → élément écrit (ou rapproché, pour une ligne inchangée), pour résoudre `parentIndex`.
+    const itemOfRow = new Map<number, string>(p.rows.flatMap((r) => (r.itemId ? [[r.index, r.itemId] as [number, string]] : [])));
     for (const row of p.rows) {
       const w = row.write;
       if (!w) continue;
-      if (guard) {
-        const why = guard.refuse(w, row.itemId, touched);
-        if (why) {
-          // La création ignorée consomme tout de même son identifiant imposé : les identifiants suivent les lignes, quelle
-          // que soit la décision de chaque poste (sinon « rejeu divergent » dès qu'un poste ignore une ligne que l'autre applique).
-          if (w.decision === 'create') this.s.newEntityId();
-          notApplied.set(row.index, why);
-          continue;
-        }
+      let why = guard ? guard.refuse(w, row.itemId, touched) : null;
+      // BAO-2 : si la ligne parent n'est pas appliquée sur ce poste (ou son élément manque), l'enfant ne l'est pas non plus :
+      // un poste a les deux ou aucun, jamais un enfant rangé ailleurs.
+      const parentId = w.parentIndex !== undefined && !notApplied.has(w.parentIndex) ? (itemOfRow.get(w.parentIndex) ?? null) : null;
+      if (!why && guard && w.parentIndex !== undefined) {
+        const alive = parentId ? this.s.db.get<{ deleted_at: string | null; project_id: string }>('SELECT deleted_at, project_id FROM items WHERE id = ?', parentId) : undefined;
+        if (!alive || alive.deleted_at || alive.project_id !== projectId) why = 'parent non importé sur ce poste';
+      }
+      if (why) {
+        // La création ignorée consomme tout de même son identifiant imposé : les identifiants suivent les lignes, quelle
+        // que soit la décision de chaque poste (sinon « rejeu divergent » dès qu'un poste ignore une ligne que l'autre applique).
+        if (w.decision === 'create') this.s.newEntityId();
+        notApplied.set(row.index, why);
+        continue;
       }
       try {
         // Deux lignes « mettre à jour » du même objet (REP-IMP-3, C) : la révision de l'aperçu ne vaut que pour la première.
-        results.set(row.index, this.applyWrite(projectId, context, w, row.itemId, batchId, row.itemId && touched.has(row.itemId) ? null : w.rev));
+        const applied = this.applyWrite(projectId, context, w, row.itemId, batchId, row.itemId && touched.has(row.itemId) ? null : w.rev, parentId);
+        itemOfRow.set(row.index, applied.item.id);
+        results.set(row.index, applied);
         if (w.decision === 'update' && row.itemId) touched.add(row.itemId);
       } catch (e) {
         throw new PosError('CONFLICT', `La ligne ${row.line} ne peut plus être importée (${errorMessages(e).join(' ; ')}) : rien n’a été importé. Relancez l’aperçu.`);
