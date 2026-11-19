@@ -605,6 +605,54 @@ export function buildMessage(m: OutgoingMail): string {
   ].join('\r\n');
 }
 
+/** Pièce jointe d'un message sortant (CONN-M365-2) : nom déjà assaini par l'appelant, type de contenu, octets. */
+export interface OutgoingAttachment {
+  fileName: string;
+  contentType: string;
+  content: Uint8Array;
+}
+
+/**
+ * Message complet avec **une** pièce jointe (CONN-M365-2 ; RFC 2046, `multipart/mixed` : le texte, puis la pièce), à côté
+ * de `buildMessage` dont il reprend les règles : en-têtes encodés par `encodeHeader`, texte UTF-8 et pièce en base64,
+ * lignes de 76 caractères. `boundary` est fourni par l'appelant (stable pour un même contenu, afin que l'aperçu et
+ * l'envoi donnent le même message) ; un nom de fichier hors ASCII est donné sous les deux formes (repli ASCII et
+ * RFC 2231). Lève si la frontière, le nom ou le type porteraient un retour à la ligne ou un guillemet.
+ */
+export function buildMessageWithAttachment(m: OutgoingMail, a: OutgoingAttachment, boundary: string): string {
+  if (!/^[A-Za-z0-9_=.-]{8,70}$/.test(boundary)) throw new PosError('VALIDATION', 'Frontière du message invalide : rien n’a été envoyé.');
+  if (!a.fileName.trim() || /[\r\n"\\/]/.test(a.fileName) || !/^[A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+(; charset=utf-8)?$/.test(a.contentType)) {
+    throw new PosError('VALIDATION', 'Nom ou type de la pièce jointe invalide : rien n’a été envoyé.');
+  }
+  const lines = (b: Buffer) => b.toString('base64').replace(/.{1,76}/g, (x) => `${x}\r\n`);
+  const ascii = /^[\x20-\x7e]*$/.test(a.fileName);
+  const disposition = ascii
+    ? `Content-Disposition: attachment; filename="${a.fileName}"`
+    : `Content-Disposition: attachment; filename="${a.fileName.replace(/[^\x20-\x7e]/g, '_')}";\r\n filename*=UTF-8''${encodeURIComponent(a.fileName)}`;
+  return [
+    `From: ${m.from}`,
+    `To: ${m.to.join(', ')}`,
+    `Subject: ${encodeHeader(m.subject)}`,
+    `Date: ${new Date(m.date).toUTCString().replace('GMT', '+0000')}`,
+    `Message-ID: ${m.messageId}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    'X-Mailer: Project OS',
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    `${lines(Buffer.from(m.body.replace(/\r?\n/g, '\r\n'), 'utf8'))}--${boundary}`,
+    `Content-Type: ${a.contentType}`,
+    disposition,
+    'Content-Transfer-Encoding: base64',
+    '',
+    `${lines(Buffer.from(a.content))}--${boundary}--`,
+    '',
+  ].join('\r\n');
+}
+
 /** Préfixe des échecs dont l'issue est inconnue : le texte est parti, la réponse finale manque ou n'est pas un refus 4yz/5yz (MC13-M-1, MC14-M-1). */
 export const OUTCOME_UNKNOWN = 'Issue inconnue';
 
