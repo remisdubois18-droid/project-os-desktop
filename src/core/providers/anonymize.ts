@@ -104,12 +104,13 @@ const SP = String.raw`   `;
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 const DATE = /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
 /**
- * Téléphones : dix chiffres français quel que soit le groupement (« 06 12 34 56 78 », « 0612 345 678 », « 0 800 123 456 »),
+ * Téléphones : dix chiffres français quel que soit le groupement (« 06 12 34 56 78 », « 0612 345 678 »), numéro spécial
+ * au zéro détaché (« 0 800 123 456 » ; une suite « 0 5 10 15 20 25 » n'en est pas un),
  * forme +33, forme internationale générale avec parenthèses (« +44 (0)20 7946 0958 », « +1 (555) 123-4567 »).
  */
 const PHONE_SEP = String.raw`[${SP}.-]`;
 const PHONE = new RegExp(
-  String.raw`(?:\+|00)33${PHONE_SEP}?\(?0?\)?${PHONE_SEP}?[1-9](?:${PHONE_SEP}?\d){8}|\+\d{1,3}(?:${PHONE_SEP}?\(?\d{1,4}\)?){2,6}|0${PHONE_SEP}?[1-9](?:${PHONE_SEP}?\d){8}`,
+  String.raw`(?:\+|00)33${PHONE_SEP}?\(?0?\)?${PHONE_SEP}?[1-9](?:${PHONE_SEP}?\d){8}|\+\d{1,3}(?:${PHONE_SEP}?\(?\d{1,4}\)?){2,6}|0${PHONE_SEP}8\d{2}(?:${PHONE_SEP}?\d{3}){2}|0[1-9](?:${PHONE_SEP}?\d){8}`,
   'g',
 );
 /** Un numéro international compte au moins huit chiffres (sinon « +1 2 3 » serait un téléphone). */
@@ -129,7 +130,7 @@ const NUMBER = String.raw`\d{1,3}(?:[${SP}.,'’]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?
 const SCALE = String.raw`(?:k|mds?|mrds?|m)`;
 const SCALE_WORDS = String.raw`(?:millions?|milliards?|milliers?)[${SP}](?:d['’][${SP}]?|de[${SP}])`;
 /** Devises, sans égard à la casse (« Euros », « EUROS », « eur », « chf », « dollars », « francs »). */
-const CURRENCY = String.raw`(?:${SCALE}?[${SP}]?€|${SCALE}?[${SP}]?(?:eur|euros?)\b|${SCALE_WORDS}(?:euros?|dollars?|francs?)\b|dollars?\b|francs?\b|livres?[${SP}]sterling\b|\$|usd\b|£|gbp\b|chf\b)`;
+const CURRENCY = String.raw`(?:${SCALE}?[${SP}]?€|${SCALE}?[${SP}]?(?:eur|euros?)\b|${SCALE_WORDS}(?:euros?|dollars?|francs?(?:[${SP}](?:suisses?|cfa))?)\b|dollars?\b|francs?(?:[${SP}](?:suisses?|cfa))?\b|livres?[${SP}]sterling\b|\$|usd\b|£|gbp\b|chf\b)`;
 const AMOUNT_AFTER = new RegExp(String.raw`-?(?:${NUMBER})[${SP}]?${CURRENCY}(?:[${SP}](?:HT|TTC)\b)?`, 'gi');
 const AMOUNT_BEFORE = new RegExp(String.raw`(?:€|\$|£|(?:eur|usd|gbp|chf)\b)[${SP}]?(?:${NUMBER})`, 'gi');
 const BARE_NUMBER = new RegExp(NUMBER, 'g');
@@ -149,6 +150,7 @@ const POSTCODE_CITY = /^(?:[ ]*(?:,|\r?\n|[-–—])[ ]*(?:\r?\n[ ]*)?|[ ]+)\d{5
 const STREET_WORD = /^([ ]?)([\p{L}][\p{L}'’-]*)/u;
 /** Quantième ou date dans le nom d'une voie (« rue du 8 Mai 1945 », « place du 1er Mai », « avenue du 11 Novembre »). */
 const STREET_DAY = /^([ ]?)\d{1,2}(?:er)?[ ]+(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)(?![\p{L}])(?:[ ]+\d{4}(?!\d))?/iu;
+const STREET_DAY_PARTICLES = new Set(['du', 'de', 'des']);
 /** Voie écrite sans capitales : quatre mots au plus après le genre de voie (sur-masquage accepté plutôt qu'un nom laissé). */
 const STREET_LOWER_MAX = 4;
 
@@ -424,16 +426,17 @@ function patternHits(text: string, known: KnownData): Hit[] {
     /** Un mot du nom porte une capitale : un mot en minuscules après lui n'appartient plus à la voie. */
     let capitalSeen = false;
     let lowerWords = 0;
-    let afterParticle = true;
+    /** Le nom de la voie peut porter une date ici : en tête, ou après « du », « de », « des » (jamais après « le » : « …de la Paix le 3 mars »). */
+    let dayAllowed = true;
     for (let n = 0; n < 10; n += 1) {
       const rest = text.slice(end);
-      // Quantième ou date dans le nom de la voie, en tête ou après une particule (« rue du 8 Mai 1945 »).
-      const day = afterParticle ? STREET_DAY.exec(rest) : null;
+      // Quantième ou date dans le nom de la voie (« rue du 8 Mai 1945 », « place du 1er Mai »).
+      const day = dayAllowed ? STREET_DAY.exec(rest) : null;
       if (day && (n === 0 || day[1] !== '')) {
         end += day[0].length;
         named = true;
         capitalSeen = true;
-        afterParticle = false;
+        dayAllowed = false;
         continue;
       }
       const w = STREET_WORD.exec(rest);
@@ -444,8 +447,8 @@ function patternHits(text: string, known: KnownData): Hit[] {
       // Voie écrite sans capitales (« 12 rue victor hugo ») : les mots suivants sont pris, quatre au plus.
       if (named && !particle && !capital && (capitalSeen || lowerWords >= STREET_LOWER_MAX)) break;
       end += w[0].length;
-      afterParticle = particle && !/['’]./.test(word);
-      if (!afterParticle) {
+      dayAllowed = STREET_DAY_PARTICLES.has(word.toLowerCase());
+      if (!particle || /['’]./.test(word)) {
         named = true;
         if (capital) capitalSeen = true;
         else lowerWords += 1;
