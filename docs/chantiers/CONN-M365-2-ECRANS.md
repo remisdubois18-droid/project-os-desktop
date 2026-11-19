@@ -633,3 +633,29 @@ Non touchés : `docs/CONTRACTS.md`, le registre, `docs/STATUS.md`, `.github/`, `
 - Ligne 6 de cette fiche (« Niveau du modèle »), écrite au moment A, nomme un modèle : non touchée ici, à l'orchestrateur
   de voir si elle contredit la règle « aucun identifiant de modèle dans le dépôt ».
 - L'intégration et la vérification sur le produit assemblé reviennent à l'orchestrateur.
+
+**Complément de la session qui a poussé `33ac81e`** (2026-11-19 ; section ci-dessus relue et gardée telle quelle, rien n'y est réécrit)
+- Rapprochement fait : le second journal de cette session, rédigé séparément, **n'a pas été poussé** (il doublait la
+  section ci-dessus). Push refusé une fois (la branche avait reçu `f242113`) : reprise par avance rapide, sans forcer.
+- **Suite complète `npx vitest run`, jouée sur `33ac81e`** (donc avant les deux ajouts d'essais de `f242113`, qui ne
+  changent aucun fichier de `src/`) : « Test Files 8 failed | 1596 passed | 5 skipped (1609) ; Tests 21 failed | 17860
+  passed | 3 expected fail | 202 skipped (18086) ; Duration 1751.86s », code 1. Les 8 fichiers en échec sont les mêmes
+  qu'à la tranche : `tests/unit/connectors-verification.test.ts` (1 essai, M365-2-D1) et
+  `tests/integration/w4-1-journal-genres-ecran.test.ts` (1 essai, M365-2-D6), corrigés par l'orchestrateur hors de
+  cette branche ; et 6 sans rapport, lecteur OneNote facultatif absent du conteneur : `documents-one` (4 essais),
+  `formats-pieces` unitaire et intégration (1 et 1), `formats-matrix` (1), `one-wasm-component` (10),
+  `one-wasm-parity` (2) — 19 essais.
+- e2e joués sur `33ac81e` :
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/conn-m365-ecrans.spec.ts tests/e2e/team-setup.spec.ts tests/e2e/meetings.spec.ts tests/e2e/conn-jt-jira.spec.ts tests/e2e/connectors.spec.ts --trace off` :
+  « 10 passed (1.1m) », 0 échoué, 0 ignoré. Non rejoués sur `f242113` par cette session.
+- Rejoué sur `f242113` par cette session : les dix fichiers d'essais du chantier, « Test Files 10 passed (10) ; Tests 103
+  passed | 1 expected fail (104) » ; contrôle des chevauchements, « Verdict : aucun chevauchement trouvé ».
+- Preuves rouges vues par cette session avant ses correctifs : Journal lu par l'Administrateur « 1 failed | 1 passed | 13
+  skipped (15) » ; catalogue des droits faussé (huit méthodes en lecture, puis rétabli à l'identique) : ancien fichier
+  réussi, nouveau « 3 failed » ; repli fermé « 4 failed | 1 passed (5) » ; borne de la pièce « 2 failed | 8 skipped (10) » ;
+  état de l'écran « 4 failed | 1 passed (5) » ; `it.fails` avec préparation cassée, avant « 1 expected fail », après « 1 failed ».
+- Point ouvert ajouté [Proposition] : l'application et l'annuaire ont été retirés du Journal avec l'adresse (choix le
+  plus strict) alors qu'ils désignent l'organisation, pas la personne ; à rétablir d'une ligne si l'orchestrateur les
+  veut. Les événements `m365_account` écrits avant la relance gardent leur ancien texte.
+- Constat : la fiche attribue `tests/unit-web/conn-m365-*.test.tsx`, mais la configuration ne collecte que
+  `tests/unit-web/**/*.test.ts` (`tests/helpers/config-essais.mts` l. 10) : un essai `.tsx` n'y serait jamais joué.
