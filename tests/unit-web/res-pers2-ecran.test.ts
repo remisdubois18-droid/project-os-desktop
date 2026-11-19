@@ -2,7 +2,10 @@
  * RES-PERS2 (UC-18, UC-16) — écran : le refus mémorisé (« Ce sont deux personnes différentes ») dans la fenêtre de fusion, la section
  * « Personnes distinctes » et « Proposer à nouveau » dans la liste, les droits lus au serveur (aucun rôle codé à l'écran), une seule
  * fabrique de la liste lue par les calculs. Gardes de source et textes ; le parcours réel est dans `tests/e2e/res-pers2-*.spec.ts`.
+ * Relance 1 : un **rendu réel** de la liste (`react-dom/server`) selon les droits lus — les gardes de source ne prouvent pas le rendu.
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import readSource from '../../src/backend/modules/people/read.ts?raw';
 import contextSource from '../../src/renderer/components/people-context.tsx?raw';
@@ -15,6 +18,39 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
   call: (method: string) => Promise.reject(new Error(`appel inattendu : ${method}`)),
 }));
 
+/**
+ * Rendu réel : les lectures de l'écran (`useQuery`) sont servies ici, sans attente — la liste, l'état de l'équipe, et chaque droit
+ * (`usePeopleRight` passe le nom de la capacité en dépendance). Le reste est le vrai code : `PeopleList`, `PersonRow`, `usePeopleRight`.
+ */
+type Right = 'yes' | 'no';
+const screen: { rights: Record<string, Right>; list: unknown; plain: number } = { rights: {}, list: null, plain: 0 };
+vi.mock('../../src/renderer/api/hooks', () => ({
+  useQuery: (_fetcher: unknown, deps: unknown[]) => {
+    const state = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
+    if (deps.length === 1 && typeof deps[0] === 'string') return state(screen.rights[deps[0]]);
+    screen.plain += 1;
+    // Dans `PeopleList` : d'abord la liste, puis `access.status`.
+    return state(screen.plain % 2 === 1 ? screen.list : { team: false });
+  },
+}));
+vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined }) }));
+
+const { PeopleList } = await import('../../src/renderer/features/people/PeopleList');
+const LIST = {
+  people: [{ id: 'p1', name: 'Ana Presta', accountId: null, aliases: [{ name: 'A. Presta', confirmedAt: '2026-10-05T08:00:00.000Z', confirmedBy: 'Rita Chef' }] }],
+  distinct: [{ names: ['J. Martin', 'Jean Martin'], decidedAt: '2026-10-05T08:00:00.000Z', decidedBy: 'Rita Chef' }],
+};
+const ALL: Record<string, Right> = { 'people.merge': 'yes', 'people.remove': 'yes', 'people.unmarkDistinct': 'yes' };
+function render(rights: Record<string, Right>, list: unknown = LIST): string {
+  screen.rights = rights;
+  screen.list = list;
+  screen.plain = 0;
+  return renderToStaticMarkup(createElement(PeopleList));
+}
+const REMOVE = 'aria-label="Retirer Ana Presta de la liste"';
+const RENAME = 'aria-label="Renommer Ana Presta"';
+const AGAIN = 'aria-label="Proposer à nouveau la fusion de « J. Martin » et « Jean Martin »"';
+
 const messages = (await import('../../src/renderer/features/people/people-messages')) as unknown as Record<string, unknown>;
 const SCREENS = [contextSource, blockSource, dialogSource, pageSource, providerSource];
 const count = (src: string, needle: string) => src.split(needle).length - 1;
@@ -22,7 +58,9 @@ const count = (src: string, needle: string) => src.split(needle).length - 1;
 describe('droits : la liste est tenue par l’Administrateur et les responsables de projet', () => {
   it('le texte « sans le droit » ne dit plus « seul l’Administrateur »', () => {
     expect(messages.PEOPLE_NO_RIGHT).toBe('Vous pouvez consulter la liste des personnes ; l’Administrateur et les responsables de projet l’écrivent et confirment une fusion.');
-    expect(messages.PEOPLE_REMOVE_NOTE).toBe('Retirer une personne de la liste reste réservé à l’Administrateur.');
+    // D-256 (« Oui, eux aussi ») : plus aucune note « retirer reste réservé à l'Administrateur ».
+    expect(messages.PEOPLE_REMOVE_NOTE).toBeUndefined();
+    for (const src of SCREENS) expect(src).not.toMatch(/PEOPLE_REMOVE_NOTE|note-retirer|réservé à l’Administrateur/);
   });
   it('garde de source : aucun rôle ni préréglage codé dans les écrans — le droit est lu au serveur, capacité par capacité', () => {
     for (const src of SCREENS) {
@@ -31,11 +69,51 @@ describe('droits : la liste est tenue par l’Administrateur et les responsables
     expect(dialogSource).toMatch(/export function usePeopleRight\(method: PeopleWrite\)[\s\S]*?permissionFor\(method\)/);
     expect(dialogSource).toMatch(/export function useCanMerge\(\)[^}]*usePeopleRight\('people\.merge'\)/);
   });
-  it('garde de source : « Retirer » n’est offert qu’avec le droit de retirer, lu à part ; la note le dit à qui tient la liste sans ce droit', () => {
+  it('garde de source : « Retirer » n’est offert qu’avec le droit de retirer, lu à part (un rôle fait main peut tenir la liste sans lui) ; il passe par la fenêtre de confirmation', () => {
     expect(pageSource).toContain("const canRemove = usePeopleRight('people.remove') === true;");
     expect(pageSource).toMatch(/\{canRemove && \(\s*<Button size="sm" disabled=\{busy\} onClick=\{\(\) => void remove\(\)\}/);
     expect(count(pageSource, 'void remove()')).toBe(1);
-    expect(pageSource).toMatch(/canEdit && !canRemove && people\.length > 0 && \([\s\S]*?PEOPLE_REMOVE_NOTE/);
+    expect(count(pageSource, "call('people.remove'")).toBe(1);
+    expect(pageSource).toMatch(/const remove = async \(\) => \{\s*const ok = await askConfirm\(\{\s*title: 'Retirer cette personne de la liste \?',[\s\S]*?\}\);\s*if \(ok\) await run\(\(\) => call\('people\.remove', \{ id: p\.id \}\)\);/);
+  });
+});
+
+describe('rendu réel de la liste selon les droits lus (aucun rôle : seulement la réponse du serveur, capacité par capacité)', () => {
+  it('qui tient la liste et peut retirer (Administrateur, responsable de projet) : « Renommer », « Retirer », « Défaire la fusion », « Proposer à nouveau », inscription ; aucune note', () => {
+    const html = render(ALL);
+    for (const piece of [RENAME, REMOVE, AGAIN, 'data-people="ajout"', 'data-people="fusion-libre"', 'Défaire la fusion']) expect(html, piece).toContain(piece);
+    expect(count(html, '>Retirer</button>')).toBe(1);
+    expect(html).not.toContain('note-retirer');
+    expect(html).not.toContain('réservé à l’Administrateur');
+    expect(html).not.toContain(messages.PEOPLE_NO_RIGHT as string);
+  });
+  it('qui tient la liste sans la capacité « retirer » (rôle fait main) : pas de bouton « Retirer », le reste est offert, et aucune note ne dit « réservé à l’Administrateur »', () => {
+    const html = render({ ...ALL, 'people.remove': 'no' });
+    expect(html).toContain(RENAME);
+    expect(html).not.toContain(REMOVE);
+    expect(html).not.toContain('>Retirer</button>');
+    expect(html).not.toContain('note-retirer');
+    expect(html).not.toContain('réservé à l’Administrateur');
+  });
+  it('qui consulte seulement (Observateur) : ni « Retirer », ni « Renommer », ni inscription, ni « Proposer à nouveau » ; le texte « sans le droit » est affiché, la liste reste lisible', () => {
+    const html = render({ 'people.merge': 'no', 'people.remove': 'no', 'people.unmarkDistinct': 'no' });
+    for (const piece of [REMOVE, RENAME, AGAIN, '>Retirer</button>', 'data-people="ajout"', 'data-people="fusion-libre"', 'Défaire la fusion', '<th scope="col">Gestes</th>']) expect(html, piece).not.toContain(piece);
+    expect(html).toContain(messages.PEOPLE_NO_RIGHT as string);
+    expect(html).toContain('data-person="Ana Presta"');
+    expect(html).toContain('« J. Martin » et « Jean Martin »');
+  });
+  it('« retirer » accordé seul (capacité nommée, sans le droit de fusionner) : l’écran n’offre aucun geste — le serveur, lui, accepterait l’appel (limite écrite)', () => {
+    const html = render({ 'people.merge': 'no', 'people.remove': 'yes', 'people.unmarkDistinct': 'no' });
+    expect(html).not.toContain(REMOVE);
+    expect(html).not.toContain(RENAME);
+  });
+  it('droit pas encore lu : aucun geste offert d’avance ; sans le droit de lire la liste : l’écran le dit et n’affiche aucune personne', () => {
+    const pending = render({});
+    for (const piece of [REMOVE, RENAME, AGAIN, 'data-people="ajout"']) expect(pending, piece).not.toContain(piece);
+    const closed = render(ALL, null);
+    expect(closed).toContain(messages.PEOPLE_LIST_NO_RIGHT as string);
+    expect(closed).not.toContain('data-person=');
+    expect(closed).not.toContain(REMOVE);
   });
 });
 

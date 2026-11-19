@@ -96,11 +96,26 @@ peut revenir. Ce choix n’empêche pas de fusionner plus tard ces deux noms, vo
 Il vaut pour ces deux noms **écrits ainsi** : si l’un est renommé, ou fusionné sous un autre nom, une proposition nouvelle peut apparaître. Le signalement
 « Homonymie possible » du portefeuille (un même nom dans plusieurs projets) n’en dépend pas.
 
-**Qui tient la liste.** En équipe, tout compte qui lit un projet lit la liste. L’**Administrateur** et les **responsables de projet** l’écrivent : inscrire
-une personne, la renommer, la lier à un compte ou la délier, confirmer une fusion, la défaire, noter « deux personnes différentes » et lever ce choix. La
-liste est commune à l’espace : un compte qui tient le rôle « Responsable de projet » sur **un seul projet** la tient pour tout l’espace, comme tout rôle
-fait par vous qui accorde toutes les écritures sur une portée quelconque. Le Contributeur, le Valideur et l’Observateur la consultent. **Retirer** une
-personne de la liste reste réservé à l’Administrateur. Avoir le droit ne dispense jamais de confirmer une fusion.
+**Qui tient la liste.** En équipe, tout compte qui lit un projet lit la liste : les noms, le compte lié, les autres écritures avec qui a confirmé chaque
+fusion, et la section « Personnes distinctes » avec les deux noms de chaque paire et le nom de qui l’a noté — même si ces noms viennent d’un projet que ce
+compte ne lit pas. L’**Administrateur** et les **responsables de projet** l’écrivent : inscrire une personne, la renommer, la lier à un compte ou la
+délier, la **retirer**, confirmer une fusion, la défaire, noter « deux personnes différentes » et lever ce choix. Le Contributeur, le Valideur et
+l’Observateur la consultent. Avoir le droit ne dispense jamais de confirmer une fusion, et retirer une personne passe toujours par une fenêtre de confirmation.
+
+La liste est **commune à l’espace**, pas à un projet. Sachez donc ce que cela permet :
+
+- un compte qui tient le rôle « Responsable de projet » sur **un seul projet** tient la liste de **tout l’espace** : il peut renommer, fusionner ou retirer
+  une personne qui ne travaille sur aucun de ses projets, y compris une personne liée à un compte ;
+- un rôle fait par vous tient aussi la liste dès qu’il accorde, sans condition, « toutes les écritures », ou les écritures du groupe « Comptes et droits »,
+  sur une portée quelconque — **même limitée à un seul projet, à un seul type d’élément ou à un seul objet**. Une écriture accordée seulement sous
+  condition ne compte pas. Un rôle peut aussi n’accorder qu’un geste nommé (« Retirer une personne de la liste », par exemple) : seul ce geste est alors
+  permis par le serveur, mais la fenêtre n’offre ses boutons d’écriture qu’aux comptes qui peuvent fusionner ;
+- **retirer** une personne efface aussi ses autres écritures, avec le nom de qui avait confirmé chaque fusion et la date : **rien n’en garde la trace**
+  (aucune ligne au Journal, aucun historique), et cela ne se défait pas — il faut réinscrire la personne et refaire chaque fusion, qui portera alors une
+  nouvelle date et le nom de qui la refait. Le compte lié, lui, n’est pas touché : il reste proposé dans les champs « personne ». Les éléments des
+  projets, les capacités, les jours de travail et les « personnes distinctes » ne sont pas modifiés.
+
+Si cela ne vous convient pas pour un compte, ne lui donnez ni le rôle « Responsable de projet » ni un rôle qui accorde ces écritures.
 
 Une fusion ne déplace **qu’une écriture à la fois**, celle que la fenêtre de confirmation cite : la fenêtre dit aussi si la personne gardée sera inscrite
 dans la liste et si l’écriture absorbée, quand c’était une personne inscrite, quitte la liste. Une « autre écriture » ne peut être ni gardée ni absorbée
@@ -136,7 +151,7 @@ pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.
 Un compte qui ne lit qu’**une partie des éléments** d’un projet voit lui aussi la charge **regroupée par personne** (charge du projet et charge partagée),
 calculée sur les seuls éléments qu’il lit.
 
-Limites : seul l’Administrateur retire une personne de la liste ; la liste n’a pas d’entrée au menu ; la liste et les « personnes distinctes » sont **gardées sur ce poste** et ne sont pas encore copiées
+Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; la liste n’a pas d’entrée au menu ; la liste et les « personnes distinctes » sont **gardées sur ce poste** et ne sont pas encore copiées
 sur les autres postes de l’équipe ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes
 différentes » ne vaut que pour les deux noms écrits ainsi ; pour un compte qui ne lit qu’une partie d’un projet, la phrase qui dit sous quelle autre
 écriture une capacité est saisie n’est pas affichée (la capacité, elle, est appliquée) ; deux homonymes restent une seule ressource (signalé au portefeuille).

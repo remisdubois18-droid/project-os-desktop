@@ -3,7 +3,7 @@
  *   1. refus mémorisé : « Ce sont deux personnes différentes » dans la fenêtre de fusion ; la proposition ne revient pas (charge du projet,
  *      charge partagée, après rechargement) ; « Proposer à nouveau » dans la liste la rend ; rien n'est jamais fusionné ;
  *   2. en équipe : un Responsable de projet attribué sur UN projet tient la liste (inscrire, renommer, fusion confirmée, fusion défaite,
- *      refus) mais ne retire pas ; un Observateur la consulte seulement ; l'Administrateur retire.
+ *      refus) et retire une personne, avec confirmation (D-256) ; un Observateur la consulte seulement (ni bouton ni accès) ; l'Administrateur garde tout.
  * Dates écrites en dur (semaine du lundi 5 octobre 2026) : l'attendu est écrit, jamais recalculé par la fonction essayée.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -145,7 +145,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   await app.close();
 });
 
-test('en équipe : un Responsable de projet d’un seul projet tient la liste, sans retirer ; un Observateur la consulte ; l’Administrateur retire', async () => {
+test('en équipe : un Responsable de projet d’un seul projet tient la liste et retire une personne (avec confirmation) ; un Observateur la consulte, sans bouton ni accès ; l’Administrateur garde tout', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -187,10 +187,22 @@ test('en équipe : un Responsable de projet d’un seul projet tient la liste, s
   await people.getByLabel('Nouveau nom de Ana Prestataire').fill('Ana Presta');
   await people.getByRole('button', { name: 'Enregistrer le nom' }).click();
   await expect(people.locator('[data-people="liste"] tr[data-person="Ana Presta"]')).toBeVisible();
-  // Retirer reste à l'Administrateur : pas de bouton, et la note le dit.
-  await expect(people.getByRole('button', { name: /^Retirer / })).toHaveCount(0);
-  await expect(people.locator('[data-people="note-retirer"]')).toHaveText('Retirer une personne de la liste reste réservé à l’Administrateur.');
+  // Retirer (D-256 : « Oui, eux aussi ») : le bouton est offert à Rita, sans note ; rien n'est retiré sans la fenêtre de confirmation.
+  await expect(people.locator('[data-people="note-retirer"]')).toHaveCount(0);
+  await people.getByLabel('Personne sans compte à inscrire').fill('Bob Passage');
+  await people.getByRole('button', { name: 'Inscrire dans la liste' }).click();
+  await expect(people.locator('[data-people="liste"] tr[data-person="Bob Passage"]')).toBeVisible();
   await shot(page, 'res-pers2-04-responsable-tient-la-liste');
+  const removeAsk = page.getByRole('dialog', { name: 'Retirer cette personne de la liste ?' });
+  await people.getByRole('button', { name: 'Retirer Bob Passage de la liste' }).click();
+  await removeAsk.getByRole('button', { name: 'Garder', exact: true }).click();
+  await expect(removeAsk).toBeHidden();
+  await expect(people.locator('[data-people="liste"] tr[data-person="Bob Passage"]')).toBeVisible();
+  await people.getByRole('button', { name: 'Retirer Bob Passage de la liste' }).click();
+  await removeAsk.getByRole('button', { name: 'Retirer de la liste' }).click();
+  await expect(removeAsk).toBeHidden();
+  await expect(people.locator('[data-people="liste"] tr[data-person="Bob Passage"]')).toHaveCount(0);
+  expect((await api<People>(page, 'people.list')).people.map((p) => p.name)).toEqual(['Ana Presta']);
   await people.getByRole('button', { name: 'Fermer' }).click();
   // Fusion proposée au-dessus de la charge : confirmée par Rita, signée de son nom ; puis défaite.
   await proposals.getByRole('button', { name: 'Fusionner « J. Martin » et « Jean Martin »…' }).click();
@@ -214,9 +226,7 @@ test('en équipe : un Responsable de projet d’un seul projet tient la liste, s
   await expect(confirm).toBeHidden();
   await expect(proposals).toHaveCount(0);
   expect((await api<People>(page, 'people.list')).distinct).toMatchObject([{ names: ['J. Martin', 'Jean Martin'], decidedBy: 'Rita Chef' }]);
-  // Le serveur refuse le retrait à Rita, même appelé sans l'écran.
-  const jean = (await api<People>(page, 'people.list')).people.find((p) => p.name === 'Jean Martin')!;
-  await expect(api(page, 'people.remove', { id: jean.id })).rejects.toThrow(/Opération refusée/);
+  const ana = (await api<People>(page, 'people.list')).people.find((p) => p.name === 'Ana Presta')!;
 
   // Olga, Observatrice de l'espace : elle consulte, rien ne s'écrit.
   await as(olga.id, 'Olga Regard');
@@ -226,14 +236,18 @@ test('en équipe : un Responsable de projet d’un seul projet tient la liste, s
   await expect(people.locator('[data-people="ajout"]')).toHaveCount(0);
   await expect(people.locator('[data-people="fusion-libre"]')).toHaveCount(0);
   await expect(people.getByRole('button', { name: /^Renommer / })).toHaveCount(0);
+  // Ni bouton « Retirer », ni accès par le pont.
+  await expect(people.getByRole('button', { name: /^Retirer / })).toHaveCount(0);
   await expect(people.locator('[data-people="distinctes"]')).toContainText('« J. Martin » et « Jean Martin »');
   await expect(people.getByRole('button', { name: /^Proposer à nouveau/ })).toHaveCount(0);
   await shot(page, 'res-pers2-05-observateur-consulte');
   await people.getByRole('button', { name: 'Fermer' }).click();
   await expect(api(page, 'people.add', { name: 'Autre' })).rejects.toThrow(/Opération refusée/);
   await expect(api(page, 'people.markDistinct', { names: ['Ana Presta', 'A. Presta'] })).rejects.toThrow(/Opération refusée/);
+  await expect(api(page, 'people.remove', { id: ana.id })).rejects.toThrow(/Opération refusée/);
+  expect((await api<People>(page, 'people.list')).people.map((p) => p.name)).toContain('Ana Presta');
 
-  // L'Administrateur : il retire.
+  // L'Administrateur garde tout : il retire aussi.
   await as(owner.currentAccount.id, 'Marc Petit');
   await openList();
   await expect(people.locator('[data-people="note-retirer"]')).toHaveCount(0);
