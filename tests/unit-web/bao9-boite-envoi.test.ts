@@ -7,6 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { NO_ROUTE_MESSAGE, type SendRoute } from '../../src/core/connectors/send-choice';
+import { ApiError } from '../../src/renderer/api/client';
 import { pendingLabels, SendByMail, SendByMailPanel, type SendByMailProps } from '../../src/renderer/components/send-by-mail/SendByMail';
 
 const SOURCES = import.meta.glob(['../../src/renderer/components/send-by-mail/*.{ts,tsx}', '../../src/renderer/features/communications/CommunicationsTab.tsx'], {
@@ -20,7 +21,7 @@ const tab = SOURCES['../../src/renderer/features/communications/CommunicationsTa
 const smtp: SendRoute = { kind: 'smtp', accountId: 'm1', label: 'Messagerie du projet — Boîte du projet (projet@exemple.test)' };
 const outlook: SendRoute = { kind: 'outlook', accountId: 'o1', label: 'Mon compte Outlook — camille@exemple.test' };
 const props: SendByMailProps = { projectId: 'p1', mail: { subject: 'Intranet — point', body: 'Bonjour,\nvoici le point.' }, missing: [], unknown: [], meetingId: null, published: [] };
-const panel = (over: Partial<SendByMailProps> & { routes?: SendRoute[] | null } = {}) =>
+const panel = (over: Partial<SendByMailProps> & { routes?: SendRoute[] | null; routesError?: ApiError | null } = {}) =>
   renderToStaticMarkup(createElement(SendByMailPanel, { ...props, routes: [smtp], onClose: () => undefined, ...over }));
 
 describe('sans aucun compte relié', () => {
@@ -36,6 +37,14 @@ describe('sans aucun compte relié', () => {
     expect(html).toContain('data-send-mail="aucune-voie"');
     expect(html).not.toContain('Destinataires');
     expect(html).not.toContain('Voir le message exact');
+  });
+  it('lecture des voies en échec : l’erreur est dite, jamais « aucune messagerie reliée »', () => {
+    const html = panel({ routes: [], routesError: new ApiError('INTERNAL', 'Base indisponible.') });
+    expect(html).toContain('Les messageries reliées n’ont pas pu être lues.');
+    expect(html).toContain('Base indisponible.');
+    expect(html).toContain('data-send-mail="lecture-impossible"');
+    expect(html).not.toContain(NO_ROUTE_MESSAGE);
+    expect(html).not.toContain('data-send-mail="aucune-voie"');
   });
   it('lecture des voies en cours : aucune voie affirmée absente', () => {
     const html = panel({ routes: null });
@@ -78,20 +87,20 @@ describe('boîte ouverte avec une voie', () => {
 });
 
 describe('sources : rien n’est gardé, lectures sans trace, voies existantes seulement', () => {
-  const all = ['SendByMail.tsx', 'routes.ts'].map(box).join('\n');
+  const all = ['SendByMail.tsx', 'routes.ts', 'consent.ts'].map(box).join('\n');
   it('aucune adresse gardée : ni stockage du navigateur, ni préférence, ni reprise des traces d’envoi', () => {
     for (const forbidden of [/localStorage/, /sessionStorage/, /indexedDB/, /preferences\./, /connectors\.mailSends/, /connectors\.m365Sends/]) expect(all).not.toMatch(forbidden);
   });
-  it('comptes et droits lus par `permissionFor` / `callIfAllowed`, jamais par un appel « pour voir »', () => {
+  it('comptes et droits lus par `decisionFor`, lecture des comptes seulement si permise et épinglée au compte de la décision ; jamais un appel « pour voir »', () => {
     const routes = box('routes.ts');
-    expect(routes).toContain("callIfAllowed('connectors.mailAccounts'");
-    expect(routes).toContain("callIfAllowed('connectors.m365Accounts'");
-    expect(routes).toMatch(/permissionFor\(m, projectId\)\) !== 'yes'/);
-    expect(all).not.toMatch(/call\('connectors\.(mailAccounts|m365Accounts)'/);
+    expect(routes).toContain("readIfAllowed(account, 'connectors.mailAccounts'");
+    expect(routes).toContain("readIfAllowed(account, 'connectors.m365Accounts'");
+    expect(routes).toMatch(/d\.permission !== 'yes' \|\| d\.account !== account/);
+    expect(all).not.toMatch(/call(For)?\([^)]*'connectors\.(mailAccounts|m365Accounts)'/);
   });
   it('seules les méthodes d’envoi existantes sont appelées', () => {
-    const methods = [...box('SendByMail.tsx').matchAll(/call\('([^']+)'/g)].map((m) => m[1]).sort();
-    expect(methods).toEqual(['connectors.m365MailPreview', 'connectors.m365MailSend', 'connectors.mailPreviewSend', 'connectors.mailSend']);
+    const methods = [...all.matchAll(/'(connectors\.[A-Za-z0-9]+)'/g)].map((m) => m[1]);
+    expect([...new Set(methods)].sort()).toEqual(['connectors.m365Accounts', 'connectors.m365MailPreview', 'connectors.m365MailSend', 'connectors.mailAccounts', 'connectors.mailPreviewSend', 'connectors.mailSend']);
   });
   it('onglet : la boîte suit « Copier » dans sa rangée, avec le texte au format « Mail (objet + corps) »', () => {
     expect(tab).toMatch(/Copier\s*<\/Button>\s*<SendByMail projectId=\{projectId\} mail=\{renderCommunication\(draft, context, 'mail'\)\} missing=\{rendered\.missing\} unknown=\{rendered\.unknown\} meetingId=\{meetingId\} published=\{published\} \/>/);
