@@ -6,7 +6,7 @@
 - **Branche** : `claude/bao-5-ressources`
 - **UC** : UC-18 (« suivre budget, achats, ressources et charge » : taux, affectations, coût, charge répartie) ; UC-21 à l'étape 2
   seulement (charge partagée qui lit les affectations)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 ; étape 1 livrée sur la branche du chantier, à intégrer et à vérifier sur le produit assemblé par l’orchestrateur (voir le journal)
 - **Niveau du modèle** : **niveau 3, Fable 5.2**, confirmé par la coordination (données personnelles et droits d'accès) : le taux journalier d'une personne
   dit sa rémunération ou le prix d'un prestataire ; le coût par personne le révèle aussi (coût ÷ charge) ; la fiche ressource liste
   des affectations sur plusieurs projets, à filtrer selon les droits.
@@ -284,6 +284,42 @@
   chaque colonne des tables `resources_*` (liste exacte des tables et des colonnes à écrire au journal par la session) et retirer
   le montant du taux de l'export anonymisé. La session ne touche pas le fichier ; l'orchestrateur verse l'ajout à l'intégration,
   après SAV-ANON-COURRIELS, avec l'essai d'export anonymisé.
+  **Liste exacte écrite par la session (2026-11-19)** — trois tables, aucune colonne de nom :
+  - `resources_rates` : `person_id` (identifiant d'une personne de la liste : à traiter comme `people_aliases.person_id`), `amount`
+    (**montant du taux : à retirer de l'export anonymisé**, question 4 ; la colonne est `NOT NULL` : retirer la ligne, ou mettre 0),
+    `currency` et `unit` (sans donnée personnelle), `updated_at`, `updated_by` (nom d'un compte : colonne `*_by` déjà reconnue) ;
+  - `resources_assignments` : `project_id`, `item_id`, `person_id` (identifiants), `percent` (nombre), `updated_at`, `updated_by`
+    (colonne `*_by`) ;
+  - `resources_known_people` : `person_id` (identifiant), `name_key` (**empreinte tronquée du nom d'une personne** — un condensat
+    SHA-256 de 32 signes, jamais le nom, mais retrouvable par essais sur des noms connus : **à vider ou à remplacer dans l'export
+    anonymisé**, comme un nom ; vidée, la seule perte est le suivi d'une fusion faite après l'export).
+  Événements du module (genres `resource_rate` et `resource_assignment`, propres au poste) : leur `data` porte un nom de personne
+  (`person`, et les noms dans `summary` et dans les parts d'une affectation) — à traiter comme les autres noms des événements.
+- **D2 — `src/renderer/features/finance/WorkloadTab.tsx`** (PIL y tient un passage ; défaut d'avant ce chantier, trouvé par l'e2e
+  de BAO-5) : `useSharedCapacities` appelle `portfolio.capacities` sans contrôle préalable. Pour un compte limité à un projet (un
+  Responsable de projet d'un seul projet, par exemple), ouvrir l'onglet « Charge » **inscrit un refus au Journal**
+  (« Lire les capacités partagées »). Correction proposée : `callIfAllowed('portfolio.capacities', undefined)`. Preuve : sortie de
+  l'e2e au journal ci-dessous. L'e2e de BAO-5 ne passe donc pas par l'onglet « Charge » pour ce compte.
+- **D3 — `src/core/journal/action-labels.ts`** (hors des fichiers du chantier) : ajouter `resources: 'Ressources'` à
+  `MODULE_ACTION_LABELS`. Sans cette ligne, les actions `resources.rate_set` et `resources.assignment_set` s'affichent en code
+  technique au Journal et **l'essai `tests/unit-web/aud-8-journal-actions.test.ts` est rouge** sur la branche (il lit les sources
+  de tous les modules ; non modifié, comme la fiche le demande).
+- **D4 — `src/renderer/features/finance/WorkloadTab.tsx`, liste « Charge non planifiée »** (l. 334 : `key={u.itemId}`) : un élément
+  **sans date** affecté à deux personnes y paraît deux fois (une contribution par part), avec la même clé React, et sans dire à qui
+  est chaque part. Correction proposée : clé par rang, et le nom de la ressource sur la ligne — ce qui demande que
+  `WorkloadSummary.unscheduled` porte la ressource (contrat `finance.ts`, à BAO-8). Limite écrite au guide en attendant. Les
+  cellules datées n'ont pas ce défaut (une ligne par ressource, contributions dans une infobulle).
+- **D5 — `tests/integration/f3b-garde-inventaire.test.ts`** : aucun ajout n'a été fait. L'essai écarte de lui-même toute écriture
+  classée `station(...)` à l'inventaire de la reprise (`rf?.kind === 'no-replicated-effect'`) : `resources.setRate` et
+  `resources.assign` n'ont donc pas à y figurer, et l'essai passe sans bloc BAO-5. La fiche demandait un bloc : à confirmer par la
+  coordination (rien à verser, sauf avis contraire). `resources.assign` passe bien par `assertWritable` dans le service (essai
+  d'intégration « projet supprimé », mutation M13 tuée).
+- **D6 — suppression définitive d'un projet** : elle n'existe pas dans le produit (« Il n'existe pas de suppression définitive »,
+  `project-trash-model.ts`) : rien à purger aujourd'hui. Le jour où elle existe, les lignes `resources_assignments` du projet
+  (`project_id`) sont à effacer dans la même transaction : à porter par le chantier qui la créera (aucun crochet de module
+  n'existe pour cela).
+- **D7 — `MODULE_VIEWS` (`access/service.ts`)** : non demandé. Les deux lectures filtrent elles-mêmes (décision à blanc
+  `projects.get` puis `items.get`, élément par élément) ; essais « compte limité à un projet », « à certains éléments », « à un type ».
 
 ## Questions au propriétaire
 
@@ -299,9 +335,132 @@
    attendant* : non construit (minimisation des données personnelles) ; la fiche ne porte que le taux en plus de l'existant.
 4. **L'export anonymisé garde-t-il les taux ?** *Appliqué en attendant* : non, le montant est retiré (les affectations restent,
    sous un pseudonyme).
+5. **(session, 2026-11-19) Que devient le taux d'une personne retirée de la liste des personnes ?** *Appliqué en attendant* : il
+   n'est plus ni affiché ni appliqué, puis il est **effacé** à la première écriture du module (minimisation : une donnée
+   personnelle sans personne à qui la montrer). Réinscrire la personne ne le rend pas. Ses affectations, elles, sont gardées et
+   dites « personne retirée de la liste ». Autre choix possible : garder le taux tant qu'un administrateur ne l'efface pas.
+6. **(session) À qui va la part d'une personne retirée de la liste ?** *Appliqué en attendant* : elle reste comptée dans la charge,
+   « sans ressource » et sans coût (jamais rendue en silence à la personne du champ « personne »).
+7. **(session) L'événement d'une affectation nomme les personnes et leurs parts** (« Affectations de A-1 : Marie Durand 60 %, Paul
+   Petit 40 % »), dans l'historique du projet **de ce poste** (genre propre au poste). La liste des personnes, elle, n'écrit aucun
+   événement. *Appliqué en attendant* : l'événement est écrit (toute écriture d'un projet est tracée), rendu aux seuls comptes qui
+   lisent l'élément. À confirmer, ou à réduire à « Affectations de A-1 modifiées ».
 
 ## Journal
 
 - 2026-11-19 — fiche écrite au moment A (D-259).
 - 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
 - 2026-11-19 — ajout de la coordination : coût par élément, éléments terminés compris, pour BAO-24 ; même droit que le taux.
+- 2026-11-19 — **session du chantier : étape 1 livrée sur la branche `claude/bao-5-ressources`** (à intégrer et à vérifier sur le
+  produit assemblé par l'orchestrateur ; l'étape 2 n'est pas commencée).
+
+  **UC couverts** : UC-18, en partie (taux par personne, affectations multiples, charge du projet répartie par part, coût prévu,
+  fiche ressource). UC-21 : rien (étape 2).
+
+  **Ce qui est livré**
+  - Noyau pur `src/core/resources/` : `index.ts` (taux appliqué ou non — unité, devise, deux taux d'une fusion —, parts d'une
+    affectation, suivi d'une personne fusionnée ou retirée, clé `RESOURCE_ASSIGNMENTS_SERVICE`) et `cost.ts`
+    (`computeResourceCost` : coût par personne, **par élément terminés compris** — `done`, `counted` —, total, charge sans taux,
+    taux non appliqués et pourquoi ; ni base ni horloge). **Forme à figer à l'intégration** : `ResourceCost`, `PersonCost`,
+    `ItemCost`, `CostAmounts`, `RateNote`, `CostInput`, `rateContextOf`, `budgetCurrencyOf`.
+  - Module serveur `src/backend/modules/resources/` : trois tables propres au poste (`resources_rates`, `resources_assignments`,
+    `resources_known_people`), quatre méthodes `resources.project`, `resources.person`, `resources.setRate`, `resources.assign`.
+  - Contrat `src/core/contracts/api/resources.ts`.
+  - Écran `src/renderer/features/resources/` : onglet « Ressources » (ordre 32, groupe pilotage, seulement si la méthode configure la
+    charge), fenêtre d'affectation, fiche ressource.
+  - Guide : section « Ressources : taux, affectations et coût » (chapitre 6), avec ses limites.
+
+  **Choix faits, à connaître**
+  - *Droit du taux* : filtre du service plutôt que lecture réservée au catalogue. Les deux lectures restent accordées à toute
+    lecture du groupe « Budget et charge » ; le service décide à blanc (`resources.setRate` sur l'espace) et rend `rates: null` et
+    `cost: null` sinon. Pourquoi : aucun refus n'est inscrit au Journal, `presets-sans-assistant` reste vert sans y toucher, et un
+    responsable limité à un projet garde les affectations et la charge. Aucun coût — par personne, par élément, total — sans ce droit.
+  - *Fusion sans colonne de nom* : `people.merge` retire la personne absorbée de la liste et n'offre aucun crochet. Pour que le taux
+    et les affectations suivent la personne gardée, le module garde une **empreinte tronquée du nom** (`resources_known_people.name_key`,
+    condensat SHA-256, même procédé que les identifiants de `workcal_people`), jamais le nom. Les lectures résolvent sans rien
+    écrire ; chaque écriture du module range les lignes sous la personne gardée (`reconcile`). À classer dans l'export anonymisé (D1).
+  - *Deux taux après une fusion* : les deux lignes restent, aucune n'est appliquée ; `resources.setRate` (ou « Garder… » dans la
+    fiche) en choisit un seul. Un seul taux (celui de la personne absorbée) : il vaut pour la personne gardée.
+  - *Événements* : genres `resource_rate` et `resource_assignment`, déclarés `stationEventKinds` (propres au poste). Taux : qui, pour
+    qui, aucun montant, `changes` vide. Affectation : parts et noms, jamais un taux ni un coût (question 7).
+  - *Arrondi* : la charge d'une part est arrondie au centième, dans la charge comme dans le coût.
+
+  **Fichiers attribués créés** : `src/core/resources/index.ts`, `src/core/resources/cost.ts`,
+  `src/backend/modules/resources/{index,migrations,service}.ts`, `src/core/contracts/api/resources.ts`,
+  `src/renderer/features/resources/{index.tsx,ResourcesTab.tsx,ResourceCardDialog.tsx,resources-messages.ts,resources.css}`,
+  `tests/unit/bao5-{cout,ressources,charge}.test.ts`, `tests/unit-web/bao5-ecran.test.ts`,
+  `tests/integration/bao5-{ressources,ia}.test.ts`, `tests/e2e/bao5-ressources.spec.ts`.
+
+  **Fichiers partagés — ajouts seuls, aucune ligne existante modifiée sauf les fins de ligne prévues par la fiche**
+  - `src/backend/modules/registry.ts` : import et `resourcesModule` après `techLogModule`.
+  - `src/renderer/features/registry.ts` : import et `resourcesFeature` après `peopleFeature`.
+  - `src/core/contracts/api/index.ts` : import, entrée `resources: resourcesParams` (après `assistantFill`), `& ResourcesApi` et les
+    deux noms en fin des trois lignes (conflit attendu avec BAO-4 et les modules nouveaux de la vague).
+  - `src/core/access/catalog.ts` : bloc « BAO-5 — début / fin » juste après `'portfolio.setCapacity'`, groupe `finance`.
+  - `src/backend/modules/sync/recovery-fields.ts` : bloc BAO-5 juste après `'portfolio.setCapacity'`, deux entrées `station(...)`.
+  - `tests/unit/migrations-frozen.test.ts` : empreinte de `resources.0001_init` (`fe47c645…c595`), après `people.0002_distinct`.
+  - `docs/guide/06-risques-budget.md` : section nouvelle juste avant « Personnes : liste, choix et fusion confirmée ».
+  - `tests/integration/f3b-garde-inventaire.test.ts` : **aucun ajout** (demande D5).
+
+  **Passages bornés utilisés**
+  - `src/core/finance/workload.ts` : paramètre facultatif `assignments` en fin de `computeWorkload` et de
+    `computeWorkloadDetailed`, et une entrée par personne dans la boucle des éléments. Sans le paramètre : code d'avant, à l'identique.
+  - `src/backend/modules/finance/service.ts` : `workload()` seulement (un import, lecture par la clé, passage à `computeWorkload`).
+  - `src/backend/modules/access/service.ts` : `workloadOfReadItems` seulement (un import, lecture par la clé, filtre aux éléments
+    lus, passage à `computeWorkload`).
+
+  **Vérifications exécutées** (un seul vitest à la fois)
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5`, avant le premier changement : aucun chevauchement
+    (deux « à examiner » déjà connus : UC-18 et UC-21 cités par plusieurs fiches).
+  - Rouge d'abord, noyau : `npx vitest run tests/unit/bao5-cout.test.ts tests/unit/bao5-ressources.test.ts
+    tests/unit/bao5-charge.test.ts` avant tout code → 3 fichiers en échec (modules `core/resources` absents ; charge : 4 essais
+    échoués, 2 passés, par exemple « expected [ 10, undefined ] to deeply equal [ 5, 5 ] »). Les essais d'intégration, d'écran et
+    de bout en bout ont été écrits après le code : leur valeur est prouvée par les mutations ci-dessous, pas par un rouge préalable.
+  - Essais du chantier et gardes, à la fin : `npx vitest run` sur les sept fichiers `bao5-*` et sur `migrations-frozen`,
+    `f3b-garde-inventaire`, `recovery-fields-inventory`, `presets-sans-assistant`, `access`, `connectors-portees` → 12 fichiers
+    passés, 308 essais passés, 1 ignoré (ignoré d'origine de `migrations-frozen`), 0 échoué. Dont `bao5-ressources` (intégration) :
+    27 passés ; `bao5-ia` : 1 passé ; `bao5-cout` 12, `bao5-ressources` (unitaire) 18, `bao5-charge` 6, `bao5-ecran` 14.
+  - Mutations : **14 sur 14 tuées** — part oubliée ; unité non comparée ; deux taux d'une fusion additionnés ; devise non comparée ;
+    reste oublié dans la charge ; coût rendu sans le droit (onglet) ; coût rendu sans le droit (fiche) ; éléments non filtrés par la
+    lecture du compte ; montant du taux inscrit au Journal ; droit du taux toujours accordé ; affectations non passées au recalcul en
+    lecture partielle ; total au-delà de 100 % accepté ; `assertWritable` retiré ; taux d'une personne retirée encore rendu.
+  - Non-régression unitaire : `npx vitest run tests/unit tests/unit-web` → 853 fichiers passés, 5 en échec, 2 ignorés ; 10 558
+    essais passés, 15 échoués, 72 ignorés. Les 15 échecs : 14 sans rapport avec le chantier (`one-wasm-component`,
+    `one-wasm-parity`, `formats-pieces`, `formats-matrix` : le composant « ONE » en wasm n'est pas construit sur ce poste,
+    `build/one/win32-x64/manifest.json` absent) ; **1 dû au chantier** : `tests/unit-web/aud-8-journal-actions.test.ts` (demande D3).
+  - Non-régression d'intégration : les 241 fichiers de `tests/integration` qui touchent la charge, les personnes, les jours de
+    travail, les inventaires, les portées, le fichier de projet ou l'export anonymisé (dont `finance`, `res-pers-*`, `res-pers2-*`,
+    `cal-*`, `backup-anonymisation`) → 240 passés, 1 ignoré ; 3 318 essais passés, 2 échecs attendus (marqués ainsi d'origine),
+    14 ignorés, 0 échoué. La suite d'intégration entière (814 fichiers) n'a pas été lancée.
+  - `npm run typecheck` : sans erreur. `npm run lint:boundaries` : « Frontières d'architecture : conformes ».
+  - Produit assemblé : `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs
+    tests/e2e/bao5-ressources.spec.ts tests/e2e/finance.spec.ts tests/e2e/finance-capacity-unit.spec.ts
+    tests/e2e/res-pers2-suite.spec.ts tests/e2e/cal-charge-jours.spec.ts` → 8 passés, 0 échoué. Les deux parcours de BAO-5 : fiche
+    ouverte, taux saisi, affectation à deux personnes (110 % refusé à l'écran, puis 60 % et 40 %), charge 6 j et 4 j, coût
+    2 700 €, 1 200 € et 3 900 € vus ; en équipe, un Responsable limité à un projet voit affectations et charge, ni taux ni coût, et
+    l'onglet « Ressources » et la fiche n'inscrivent aucun refus. Premier passage de ce second parcours : rouge, 1 refus inscrit —
+    par l'onglet « Charge » existant (`portfolio.capacities`), pas par les écrans du chantier (demande D2).
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-5`, à la fin : « aucun chevauchement trouvé » (mêmes deux
+    « à examiner » qu'au départ).
+  - Branches non intégrées relues au départ (`chantier-e-risques-budget`, `p4a-budget`, `cad-p4-budget`, `rev-p4-budget`,
+    `bao-4-temps-passes`, `bao-8-budget-complet`) : aucune trace de taux ni d'affectation.
+
+  **Limites**
+  - Tables propres au poste : ni fichier de projet, ni réplication ; un projet ouvert sur un autre poste n'a ni taux ni affectations.
+  - La charge partagée du portefeuille ne lit pas les affectations (étape 2).
+  - Renommer une personne puis la fusionner sans écriture du module entre les deux : l'empreinte gardée est celle de l'ancien nom,
+    ses affectations sont dites « personne retirée de la liste » au lieu de suivre (écrit au guide). Défaire une fusion avant toute
+    écriture du module : même effet pour la personne absorbée.
+  - Élément sans date affecté à plusieurs personnes : deux lignes dans « Charge non planifiée » (demande D4).
+  - BAO-2 : un parent chargé qui a des enfants chargés est compté deux fois dans la charge, donc dans le coût (non corrigé ici).
+  - BAO-18 : dupliquer un élément ou un projet ne copie pas ses affectations.
+  - Le taux n'a pas de date d'effet : le coût prévu, élément terminé compris, prend le taux actuel (question 1).
+  - Le recalcul de la charge en lecture partielle ne se fait que si le compte ne lit pas tout (comportement d'avant) ; la fiche
+    ressource parcourt tous les projets lus et décide élément par élément : coût en temps non mesuré sur un grand espace.
+  - Export anonymisé : non couvert par la session (D1) ; l'essai est reporté à l'intégration, comme la fiche le prévoit.
+  - « Rien n'est capté ni rejoué » : prouvé par les déclarations (`uncapturedMethods`, `station(...)`, tables classées « station »,
+    aucune table non classée), pas par un essai à deux postes.
+  - Compétences : non construites (question 3).
+
+  **Décisions encore ouvertes** : questions 1 à 4 du moment A (réponses appliquées en attendant, inchangées) ; questions 5, 6 et 7 de
+  la session ; demandes D1 à D7.

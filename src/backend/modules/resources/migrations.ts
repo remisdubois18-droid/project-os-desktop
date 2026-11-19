@@ -1,0 +1,45 @@
+/** Schéma du module « resources » (BAO-5 : taux, affectations). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import type { Migration } from '../../db/migrations';
+
+export const resourcesMigrations: Migration[] = [
+  {
+    id: 'resources.0001_init',
+    description: 'Taux des personnes et affectations des éléments à plusieurs personnes (propres au poste tant que le partage en équipe est en pause)',
+    up(db) {
+      db.exec(`
+        -- Taux d'une personne de la liste des personnes : un montant par unité de charge, dans une devise (« 450 € par j »).
+        -- Donnée personnelle. Rangé par identifiant de personne, jamais par un nom ; aucune clé étrangère (la liste est d'un autre
+        -- module) : une personne absorbée par une fusion garde ici sa ligne tant qu'un seul taux n'est pas choisi.
+        CREATE TABLE resources_rates (
+          person_id TEXT PRIMARY KEY,
+          amount REAL NOT NULL,
+          currency TEXT NOT NULL,
+          unit TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+
+        -- Part (%) de la charge d'un élément donnée à une personne de la liste. Aucune clé étrangère vers items ni projects :
+        -- les affectations d'un élément supprimé sont ignorées à la lecture, jamais effacées en silence.
+        CREATE TABLE resources_assignments (
+          project_id TEXT NOT NULL,
+          item_id TEXT NOT NULL,
+          person_id TEXT NOT NULL,
+          percent REAL NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          PRIMARY KEY (item_id, person_id)
+        );
+        CREATE INDEX resources_assignments_project ON resources_assignments (project_id);
+
+        -- Empreinte (condensat tronqué, jamais le nom) du nom d'une personne qui a un taux ou une affectation, au dernier
+        -- enregistrement : elle seule permet de reconnaître, après une fusion, la personne gardée (la fusion retire la personne
+        -- absorbée de la liste et fait de son nom une autre écriture de la personne gardée).
+        CREATE TABLE resources_known_people (
+          person_id TEXT PRIMARY KEY,
+          name_key TEXT NOT NULL
+        );
+      `);
+    },
+  },
+];

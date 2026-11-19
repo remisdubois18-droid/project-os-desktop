@@ -66,6 +66,7 @@ import { parseColumn, parseSource } from '../../../core/documents/sources';
 import { computeWorkload, resolveFinanceConfig } from '../../../core/finance';
 import { computeSharedWorkload } from '../../../core/portfolio';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
+import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { reducePlanningDays } from '../../../core/domain/workday-spans';
 import type { PlanningDays } from '../../../core/contracts/api/planning';
 import { readCalendars } from '../workcal/read';
@@ -1909,6 +1910,8 @@ export class AccessService {
     const items = this.s.items.list({ projectId });
     const reads = this.itemReader(account, items.map((i) => i.id));
     const capacities = Object.fromEntries(load.resources.flatMap((r) => (r.resource !== null && r.capacity !== null ? [[r.resource, r.capacity] as const] : [])));
+    // BAO-5 : mêmes affectations que le module (clé du module `resources`), **filtrées aux éléments lus** — même répartition que pour un lecteur complet.
+    const assignments = new Map([...this.s.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, () => NO_ASSIGNMENTS_SOURCE).forProject(projectId)].filter(([itemId]) => reads.item(itemId)));
     return {
       ...computeWorkload(
         def,
@@ -1917,6 +1920,7 @@ export class AccessService {
         capacities,
         this.workDays(),
         this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory(),
+        assignments,
       ),
       ignoredCapacities: load.ignoredCapacities,
     };

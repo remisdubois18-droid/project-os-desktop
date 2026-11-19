@@ -27,6 +27,7 @@ import { mountsFeature } from './mounts';
 import { peopleFeature } from './people';
 import { surveysFeature } from './surveys';
 import { timesheetsFeature } from './timesheets';
+import { resourcesFeature } from './resources';
 import type { CockpitCard, FeatureModule, ItemFieldMarks, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -58,6 +59,7 @@ export const FEATURES: FeatureModule[] = [
   peopleFeature,
   surveysFeature,
   timesheetsFeature,
+  resourcesFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {
