@@ -233,7 +233,10 @@ impression de l'onglet sans perte du tableau.
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Commentaire de `src/backend/modules/types.ts` (≈ l. 758-763)** (relance 1, fichier hors attribution) : il dit que
+   `methods.importDefinition` n'émet que des avertissements pour un bloc de module. Constaté (étape 1, essai
+   `tests/integration/bao19-publication.test.ts`) : l'import **refuse** un fichier de méthode dont un bloc est faux (barre
+   « zéro bloquant », SM-04) ; seuls le relais du fichier du projet et le rejeu l'acceptent. Demande : corriger ce commentaire.
 
 ## Questions au propriétaire
 
@@ -335,3 +338,69 @@ après `peopleModule`) ; `src/renderer/features/registry.ts` (import et ligne `a
 
 **Décisions ouvertes** : questions 1 (périmètre du burndown), 2 (bloc d'office dans les méthodes fournies), 3 (nom de l'onglet).
 
+### Relance 1 (2026-11-19) — corrections de la relecture adverse indépendante (« à corriger »)
+
+Partie de `claude/bao-19-agile`. Avant tout : `npm ci` (le conteneur n'avait pas `node_modules`), puis `npm run typecheck` vert
+et `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-19` : « Verdict : aucun chevauchement trouvé ».
+
+**Point 1 — ordre par `seq` pris pour l'ordre des dates.** Fait.
+- `src/core/agile/burndown.ts` l. 84-88 : les événements sont triés par jour local puis par `seq` (le `seq` départage un même
+  jour) ; l. 108 (`stateAt`) et l. 118 (`deletedAt`) : plus de `break` qui supposait un ordre croissant, chaque changement d'un
+  jour antérieur ou égal est pris, le dernier dans l'ordre (jour, `seq`) l'emporte.
+- `src/renderer/features/agile/burndown-load.ts` l. 41 : la lecture ne s'arrête que sur une page incomplète ou une page
+  **entière** dont tous les événements sont d'un jour antérieur au début du sprint. Limite écrite en tête du fichier (l. 6-9) :
+  un événement du sprint de `seq` plus petit que toute une page antérieure au sprint (poste resté hors ligne plus de 1000
+  événements d'éléments) n'est pas relu.
+- Essais rouges d'abord (sortie gardée) :
+  - `tests/unit/bao19-burndown.test.ts` « événement reçu tard… » : `expected [ 7, 7, 7, 2, 2, 2, 2, 2, 2, 2 ] to deeply equal
+    [ 7, 7, 2, 2, 2, 2, 2, 2, 2, 2 ]` ; « suppression reçue tard… » : `expected [ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 ] to deeply equal
+    [ 5, 2, 2, 5, 5, 5, 5, 5, 5, 5 ]` ; « Tests  2 failed | 12 passed (14) ». Vert : « Tests  14 passed (14) ».
+  - `tests/unit-web/bao19-burndown-droits.test.ts` « événement reçu tard : la lecture continue… » : `expected
+    [ 'history.list:compte-1' ] to have a length of 3 but got 1` ; « Tests  1 failed | 7 passed (8) ». Vert : « Tests  8 passed (8) »
+    (avec l'essai « trop long » ci-dessous).
+- Mutation tuée : retour au tri par `seq` seul → « Tests  1 failed | 13 passed (14) ».
+
+**Point 2 — recalculs et relectures.** Fait.
+- `src/renderer/features/agile/SprintsTab.tsx` l. 70 : `useMemo(() => resolveAgileConfig(def), [def])`.
+- `src/renderer/features/agile/burndown-load.ts` l. 51-54 : `burndownRefresh(projectId)` relit seulement sur un avis d'élément
+  de ce projet (`entityKind === 'item'`), de droits (`access*`) ou de `workcal.` ; `Burndown.tsx` l. 61 l'emploie.
+- `Burndown.tsx` l. 24 (`BURNDOWN_DEPS`, exporté) et l. 34 (`fetchBurndown`, qui transmet `copy` et n'appelle rien sans dates).
+- Essai nouveau `tests/unit-web/bao19-burndown-cablage.test.ts` (8 essais) : rouge d'abord (« TypeError: burndownRefresh is not
+  a function », aucun essai exécuté), puis « Tests  8 passed (8) ». Mutations tuées, chacune « Tests  1 failed | 7 passed (8) » :
+  relecture à chaque écriture du projet, `copy` non transmise, compte figé dans `callFor`, calendrier ignoré, bloc relu à chaque
+  rendu. Limite : la mémorisation de `SprintsTab` est prouvée par lecture de la source (`?raw`), pas par un rendu (les essais
+  `unit-web` tournent sous Node, sans DOM).
+
+**Point 3 — mineurs.**
+- Types porteurs au-delà du premier : listés **et** retirés des choix. `src/core/agile/insert.ts` l. 28 (`otherCarriers`) et
+  l. 35-39 (`agileChoices(…, kept)`) ; `AgileStudioInsert.tsx` l. 30-31 et l. 104-108 (phrase « Autres types qui portent des
+  points, déjà déclarés et conservés tels quels : … »). Essai `tests/unit/bao19-insertion.test.ts` « types porteurs au-delà du
+  premier… » : rouge « TypeError: otherCarriers is not a function » (« Tests  1 failed | 4 passed (5) »), vert « Tests  5 passed
+  (5) » ; mutation (types conservés proposés) tuée : « Tests  1 failed | 4 passed (5) ».
+- `pointsText` réutilise `valueText` (unité `count`) : `src/renderer/features/agile/agile-texts.ts` l. 8-10. Essai nouveau
+  `tests/unit-web/bao19-textes.test.ts` : rouge `expected "vi.fn()" to be called with arguments` (« Tests  1 failed (1) »), vert
+  « Tests  1 passed (1) ». Rendu inchangé (« 8 jours », même texte que `valueText`).
+- **Limite (impression)** : l'impression de l'onglet n'ouvre pas les détails des sprints (`<details>` de la liste des éléments,
+  `SprintsTab.tsx` l. 135) ; seuls les détails déjà ouverts à l'écran s'impriment. Les tableaux des totaux, de la vélocité et du
+  burndown s'impriment.
+- Passage borné, précision au bilan : dans `src/renderer/components/chart/option.ts` (commit `be9eb5c`), les l. 14 (import de
+  `ChartSeries` ajouté à la ligne d'import existante) et 112 (ligne `series` du retour, passée par `asLine`) sont des lignes
+  **modifiées**, et non seulement ajoutées ; le reste (fonction `asLine`, l. 33-47) est ajouté.
+- Câblage de `Burndown.tsx` (`DEPS`, `copy`) en `.test.ts` unit-web : voir point 2. Cas « trop long » :
+  `tests/unit-web/bao19-burndown-droits.test.ts` « historique trop long : 50 pages lues au plus » (50 appels `history.list`,
+  `{ kind: 'too-long' }`, jours de l'équipe non lus).
+
+**Non fait (orchestrateur)** : commentaire de `src/backend/modules/types.ts` (écrit en demande 1), registre, STATUS, DECISIONS,
+§ 8 de `docs/CONTRACTS.md`. Échecs connus du lecteur OneNote non touchés (suite `unit` complète non relancée ici).
+
+**Commandes exécutées à la fin (décomptes recopiés)** :
+- `npm run typecheck` : sortie 0 (une première relance a échoué sur `node:fs` dans l'essai de câblage, remplacé par un import
+  `?raw` comme les autres essais `unit-web`).
+- `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- `npx vitest run tests/unit/bao19- tests/integration/bao19- tests/unit-web/bao19-` : « Test Files  9 passed (9) »,
+  « Tests  62 passed (62) ».
+- `npx vitest run tests/unit/bao-6- tests/unit-web/bao-6-` (sans modification) : « Test Files  3 passed (3) », « Tests  76 passed (76) ».
+- `npx vitest run tests/unit-web` : « Test Files  326 passed (326) », « Tests  3382 passed (3382) ».
+- `node scripts/build.mjs` : sortie 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao19-sprints.spec.ts
+  tests/e2e/bao19-burndown.spec.ts` : « 2 passed (8.2s) ».
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-19` : « Verdict : aucun chevauchement trouvé ».

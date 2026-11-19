@@ -67,7 +67,7 @@ function SprintItems({ sprint, def, config, ctx }: { sprint: SprintTotals; def: 
 
 export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
-  const state = resolveAgileConfig(def);
+  const state = useMemo(() => resolveAgileConfig(def), [def]);
   const config = state.config;
   const summary = useMemo(() => (config ? computeSprints(def, config, ctx.items) : null), [def, config, ctx.items]);
   const [chosen, setChosen] = useState<string>('');
