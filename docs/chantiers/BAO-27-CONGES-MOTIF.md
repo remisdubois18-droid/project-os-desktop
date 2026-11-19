@@ -396,3 +396,75 @@ Essai ajouté à sa demande : un compte choisi puis désactivé ne lit ni ne dé
 **Décisions ouvertes** : les quatre questions au propriétaire de cette fiche (propositions appliquées, réversibles) ; les
 demandes 1, 2, 3 et 5 à la coordination. L'intégration est interdite tant que la demande 1 (export) n'est pas versée et
 son essai vert.
+
+### Relance 1 (2026-11-19) — corrections de la relecture adverse indépendante (« à corriger »)
+
+Rien n'est intégré : l'orchestrateur intègre et vérifie sur le produit assemblé. Aucun UC clos (UC-18, UC-36, UC-37, UC-03 visés).
+
+**Point par point**
+1. **Guide trop affirmatif — corrigé.** `docs/guide/13-comptes-equipe.md:317-322` : « copiée sur aucun autre ordinateur » est retiré ;
+   la section dit que la demande n'est pas envoyée par la synchronisation, qu'elle figure dans la sauvegarde complète seulement
+   (dates et états, sans motif), que cette sauvegarde peut quitter le poste (restaurée sur un autre ordinateur ; état initial
+   d'un point, qui vide la table à son chargement). La phrase sur les exports est gardée. Même correction à l'écran, qui portait
+   la même phrase : `src/renderer/features/workdays/leave/leave-messages.ts:13-14`.
+2. **Garde « jours saisis par le nom » aveugle pour un non-administrateur — corrigé, par le service.** Le service lit toutes les
+   lignes et ne rend qu'un oui ou non, `nameLine`, jamais la ligne ni ses dates, et seulement à qui peut inscrire (la personne,
+   l'Administrateur) une demande validée et pas encore inscrite : `src/backend/modules/workcal/leave.ts:116` ; champ ajouté au
+   type du chantier, `src/core/contracts/api/workcal.ts:252` (ajout seul). L'écran refuse l'inscription et dit quoi faire :
+   `src/core/domain/leave.ts:128` (`leaveRecordBlocked`), `src/renderer/features/workdays/leave/leave-api.ts:13-14` et `:44` ;
+   l'Administrateur qui valide inscrit la demande telle que relue (`LeaveRequests.tsx`, geste « Valider »). Essai d'intégration
+   avec un compte non administrateur (Léa, dont la ligne par le nom précède le compte) : `tests/integration/bao27-conges.test.ts:474`
+   et suivantes ; faux client : `tests/unit-web/bao27-inscription.test.ts`. `service.ts` n'est pas touché : le refus est fait par
+   l'écran, `workcal.setPerson` appelée directement n'est pas changée.
+3. **Demandes en attente cachées — corrigé.** Deux lectures bornées à part, les demandes en attente d'abord (borne 1 000), puis les
+   décidées et retirées (borne 500, inchangée) : `src/backend/modules/workcal/leave.ts:94-96`, `src/core/domain/leave.ts:23-31`.
+   Essai avec 505 demandes décidées plus récentes, lu par la personne, le responsable et l'Administrateur.
+4. **Limites au guide — écrites**, chacune constatée par un essai : demandes en attente qui se chevauchent (`13-comptes-equipe.md:330`),
+   absence déjà couverte par une saisie plus large restant « à inscrire » (`:333`) ; ajoutées aussi : jours saisis au nom de la
+   personne (`:336`), longues listes (`:340`). Essais : `tests/integration/bao27-conges.test.ts:548` et suivantes.
+5. **Paramètre `_guarded` — retiré.** `src/backend/modules/workcal/index.ts:35-38` : `leave()` appelle `guard()` en clair avant de
+   rendre le service ; les quatre gestionnaires passent par lui.
+
+**Non fait (réservé à l'orchestrateur, consigne)** : D1 (`STATION_ONLY_TABLES`), D2 (empreinte `workcal.0005`), D3 (listes figées CAL),
+D5 (plafond `access.test.ts`), registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`. Lecteur OneNote : non touché, non joué.
+
+**Fichiers modifiés** : attribués — `src/core/domain/leave.ts`, `src/backend/modules/workcal/leave.ts`,
+`src/renderer/features/workdays/leave/{LeaveRequests.tsx,leave-api.ts,leave-messages.ts}`, `tests/integration/bao27-conges.test.ts`,
+`tests/unit-web/bao27-ecran.test.ts`, `tests/unit-web/bao27-inscription.test.ts` (nouveau), cette fiche ; partagé —
+`docs/guide/13-comptes-equipe.md` (ma section seule) ; passages bornés — `src/core/contracts/api/workcal.ts` (un champ ajouté au
+type `WorkcalLeave`), `src/backend/modules/workcal/index.ts` (gestionnaires des méthodes nouvelles).
+
+**Commandes exécutées et décomptes (recopiés de la sortie)**
+- Le conteneur n'avait pas de dépendances installées : `npm ci` d'abord (code 0).
+- Début, sur l'état de départ : `npm run typecheck` : code 0 ; `node scripts/controle/check-overlaps.mjs --statique --chantier
+  BAO-27` : « Verdict : aucun chevauchement trouvé ».
+- Rouge d'abord : `npx vitest run tests/integration/bao27-conges.test.ts tests/unit-web/bao27-inscription.test.ts
+  tests/unit-web/bao27-ecran.test.ts`, essais écrits, produit inchangé : « Test Files 3 failed (3) », « Tests 5 failed | 35 passed
+  (40) ». Les cinq : ligne par le nom (un premier jet de l'essai échouait pour une mauvaise raison, `setPerson` refusant le nom d'un
+  compte existant : essai réécrit avec un compte créé après la ligne) ; `nameLine` absent (« expected undefined to be false ») ;
+  demande en attente cachée (« expected { id: 'x-504', … } to match object ») ; guide (« not to contain 'copiée sur aucun autre
+  ordinateur' ») ; écran (« promise resolved … instead of rejecting »).
+- Vert, mêmes fichiers après corrections et ajout des deux essais des limites : « Test Files 3 passed (3) », « Tests 42 passed (42) ».
+- Mutations (une à la fois, fichier remis ensuite), sur `bao27-conges` et `bao27-inscription` (29 essais) : 5 tuées sur 5 —
+  garde retiré de `leave()` : « 2 failed | 27 passed » ; `nameLine` toujours faux : « 1 failed | 28 passed » ; `nameLine` rendu aussi
+  au responsable : « 1 failed | 28 passed » ; une seule lecture bornée : « 1 failed | 28 passed » ; écran qui ignore `nameLine` :
+  « 1 failed | 28 passed ». Le point 5 n'a pas de rouge initial (réécriture sans changement de comportement) : son mordant est la
+  première mutation.
+- `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+- Passage large, `npx vitest run bao27 tests/integration/cal- tests/unit/cal- tests/unit-web/cal- recovery-fields f3b-garde
+  f1a-classement migrations-frozen tests/unit/access.test.ts presets-sans-assistant connectors-portees` : « Test Files 5 failed |
+  76 passed (81) », « Tests 5 failed | 1367 passed | 1 skipped (1373) ». Les 5 échecs sont ceux de D1 (`bao27-export`), D2
+  (`migrations-frozen`), D3 (`cal-personnes-fuites`, `cal-rythme-equipe-api`) et D5 (`access.test.ts`) ; aucun autre.
+- `node scripts/build.mjs` : code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao27-conges.spec.ts
+  tests/e2e/cal-jours-comptes.spec.ts` : « 2 passed (13.8s) ».
+- Fin, journal écrit : `npm run typecheck` : code 0 ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-27` :
+  « Verdict : aucun chevauchement trouvé ».
+
+**Limites de la relance**
+- Le refus du point 2 est fait par l'écran : un appel direct à `workcal.setPerson` (hors écran) crée toujours la ligne du compte
+  (`service.ts` sans passage). Le cas n'est pas rejoué en e2e (intégration et faux client seulement).
+- `nameLine` apprend à la personne qu'une ligne existe à son nom, sans rien de son contenu : voulu, pour expliquer le refus.
+- Au-delà de 1 000 demandes en attente lisibles par un même compte (dix comptes à la borne de 100 chacun), les plus anciennes
+  en attente ne sont plus montrées ; dit au guide.
+- L'ordre de la liste change : en attente d'abord, puis les autres, les plus récentes d'abord.
+- Non vérifié sous Windows.
