@@ -64,6 +64,12 @@ export interface Survey {
    * (`null` ailleurs). Anonyme clos : nombre figé à la clôture, `null` sous le seuil.
    */
   responses: number | null;
+  /**
+   * Bulletins anonymes déposés **sur ce poste** qui ne sont pas comptés, `null` s'il n'y en a pas : ce poste a ouvert le sondage
+   * en même temps qu'un autre et n'a pas été retenu comme poste de l'urne (ou le sondage désigne un autre poste). Sondage clos :
+   * ces bulletins ont été supprimés à la clôture reçue ; leur nombre reste dit. Jamais supprimés en silence.
+   */
+  uncounted: number | null;
   /** Identifiant de ce poste (jamais d'une personne), à renvoyer à `survey.open` ; `null` hors d'une équipe inscrite. */
   station: string | null;
   createdAt: Timestamp;
@@ -101,7 +107,8 @@ export const surveyParams = {
   'survey.update': z.strictObject({ id: idSchema, rev: revSchema, mode: z.enum(SURVEY_MODES).optional(), threshold: threshold.optional(), questionnaire: QuestionnaireSchema.optional() }),
   'survey.copy': z.strictObject({ id: idSchema }),
   // `station` : poste de l'urne d'un sondage anonyme (valeur `station` de `survey.get`), vérifiée à l'origine, reprise telle quelle au rejeu.
-  'survey.open': z.strictObject({ id: idSchema, rev: revSchema, station: z.string().min(1).max(200).nullable().optional() }),
+  // `discardBallots` : exigé quand ce poste tient encore des bulletins d'une ouverture non retenue (ils sont alors supprimés, et c'est dit).
+  'survey.open': z.strictObject({ id: idSchema, rev: revSchema, station: z.string().min(1).max(200).nullable().optional(), discardBallots: z.boolean().optional() }),
   'survey.close': z.strictObject({ id: idSchema, rev: revSchema }),
   'survey.remove': z.strictObject({ id: idSchema, rev: revSchema }),
   // Réponse nominative posée en entier. Même nom déjà présent : `onDuplicate` est exigé (l'écran demande, jamais en silence).
@@ -130,7 +137,8 @@ export const surveyParams = {
   // Vérification avant d'ouvrir l'urne (droit d'écrire, projet modifiable, bulletins tenus ici) : n'écrit rien.
   'survey.checkUrn': z.strictObject({ id: idSchema }),
   // Rejeu seul : résultat figé d'un sondage anonyme, calculé une fois sur le poste de l'urne.
-  'survey.recordClosing': z.strictObject({ id: idSchema, rev: revSchema, results: SurveySummarySchema }),
+  // `station` : poste qui a clos ; une clôture venue d'un poste que le sondage ne désigne pas est refusée au rejeu.
+  'survey.recordClosing': z.strictObject({ id: idSchema, rev: revSchema, results: SurveySummarySchema, station: z.string().min(1).max(200).nullable().optional() }),
 };
 
 export interface SurveyResults {
