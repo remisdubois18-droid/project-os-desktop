@@ -781,3 +781,72 @@ l. 117 (chaîne sous deux ancêtres supprimés : le 10ᵉ niveau n'est plus prop
 aucun e2e nouveau pour ces cas (essais d'intégration à deux postes et un point) ; la règle « parent supprimé accepté au
 rejeu » laisse un sous-élément rangé à la racine « parent supprimé » sur tous les postes (dit au guide) ; demandes 1 à 12
 inchangées. Rien n'est déclaré « terminé » : l'intégration sur le produit assemblé revient à l'orchestrateur.
+
+### 2026-11-19 — Relance 2 (relecture de suivi « à corriger »)
+
+Partie de `claude/bao-2-sous-taches` (`e80e77a`, relance 1 ; la copie locale du conteneur était restée à `fbd1bca` :
+avance rapide sur la branche distante avant tout changement). Non faits ici (orchestrateur) : D1, D4, D5, D8, demande 13
+(zone SD), chemin de CH-137 au registre, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`. Conteneur neuf :
+`npm ci --ignore-scripts` avant le premier `npm run typecheck`. Aucun fichier hors des fichiers attribués et des passages
+bornés déjà accordés (`imports/service.ts`, étape 4).
+
+**1. Important — le champ d'ajout cassait la fiche d'un élément. Fait.**
+- `src/renderer/features/projects/wbs/wbs-messages.ts` l. 24 : `ADD_CHILD_LABEL = 'Nouveau sous-élément'` (nom accessible
+  sans le mot « titre ») ; `ADD_CHILD_TITLE` (« Titre du sous-élément ») gardé comme texte d'aide (placeholder).
+- `src/renderer/features/projects/wbs/WbsSection.tsx` l. 126 : le `<label>` (masqué, `sr-only`) du champ lit
+  `ADD_CHILD_LABEL`. `ItemEditor.tsx` non touché.
+- Essai de rendu : `tests/unit-web/bao2-gestes.test.ts` l. 146 (aucun `<label>` ni `aria-label` de la section ne contient
+  « titre », sans tenir compte de la casse ; libellé « Nouveau sous-élément » ; texte d'aide présent).
+- Rouge e2e reproduit sur ce poste (libellé ancien remis le temps d'une construction) : `a5-restaurer-fiche` et
+  `a5b-fiche-supprimee` → « 2 failed », « 2 passed », « strict mode violation: getByRole('dialog').getByLabel('Titre')
+  resolved to 2 elements ». Code remis, reconstruit.
+
+**2. Mineurs. Faits.**
+- **Supprimés relus à chaque changement de `items`** : `WbsSection.tsx` l. 47 (`deletedReloadKey` : identifiants des
+  éléments vivants, triés) ; l. 158-163 : la lecture dépend de cette clé, de l'identifiant du projet et de sa nature de copie
+  (plus de l'objet `project.data`, neuf à chaque relecture de `projects.get`), et `refreshOn` rend toujours faux (avant :
+  `useQuery` relisait aussi à **chaque** avis de changement, par défaut). Une modification (titre, champs, parent, révision)
+  ne relit plus ; une suppression, une restauration ou une création relit. Essai : `bao2-gestes.test.ts` l. 155. Limite :
+  la suppression d'un élément que le compte ne voit pas ne relit pas (il n'était pas dans `items`).
+- **Parent rapproché supprimé entre l'aperçu et l'exécution locale** : `src/backend/modules/imports/service.ts` l. 1237-1239
+  (`parentOf`, qui reçoit désormais la ligne, l. 1248) : hors rejeu, refus du lot entier en `CONFLICT` : « La ligne N ne
+  peut plus être importée : son parent A-1 (ligne M) a été supprimé depuis l’aperçu. Rien n’a été importé : relancez
+  l’aperçu. » (avant : « La ligne 2 ne peut plus être importée (Le parent choisi (A-1) est supprimé : restaurez-le
+  d’abord.) : rien n’a été importé. Relancez l’aperçu. »). Au rejeu : inchangé (parent supprimé accepté, relance 1).
+  `core/items.ts` l. 508 non modifié (sa phrase reste juste pour un geste direct). Essai : `bao2-import.test.ts` l. 172 ; la
+  suppression est glissée juste après l'analyse de l'exécution (espion sur `ImportService.prototype.analyse`) : par l'API
+  seule, l'empreinte de l'aperçu la voit déjà (« … ont changé depuis l’aperçu », constaté par un essai d'exploration retiré).
+- **Avertissements du noyau du dernier tour** : `service.ts` l. 737-759 : table `simulated` (ligne → avertissements posés
+  au tour précédent) ; à chaque tour ils sont retirés par identité puis remplacés ; une ligne refusée à un tour suivant n'en
+  garde aucun. Essai : `bao2-import.test.ts` l. 156 (C « en cours » sans responsable : alerte au 1er tour, refusé au 2e
+  sous L10 ; D garde son alerte une seule fois).
+
+**Commandes exécutées et décomptes (recopiés de la sortie)** :
+- Début : `npm run typecheck` → exit 0 ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-2` →
+  « Bloquants nouveaux (0) », « Bloquants déjà connus (registre) (0) », « Verdict : aucun chevauchement trouvé » (trois
+  alertes `UC_PARTAGE` UC-06, UC-16, UC-18).
+- **Rouges** : `npx vitest run tests/unit-web/bao2-gestes.test.ts` → « Tests 2 failed | 11 passed (13) »
+  (`expected [ 'Titre du sous-élément' ] to deeply equal []` ; `deletedReloadKey is not a function`) ;
+  `npx vitest run tests/integration/bao2-import.test.ts -t "parent rapproché supprimé"` → « Tests 1 failed | 11 skipped
+  (12) » (message reçu imbriqué, cité plus haut) ; `-t "avertissements du noyau"` → « Tests 1 failed | 12 skipped (13) »
+  (`expected [ …(2) ] to not include 'Alerte de la méthode : Une action en …'`).
+- **Verts** : `bao2-gestes` → « Tests 13 passed (13) » ; `bao2-import` → « Tests 13 passed (13) ».
+- **Mutations** (une à la fois, fichier restauré) : 5 tuées — clé sans tri ; titre dans la clé ; supprimés comptés dans la
+  clé (avait **survécu**, cas « supprimé resté dans la liste » ajouté, puis tuée) ; contrôle du parent supprimé retiré
+  (`service.ts` l. 1237) ; même contrôle appliqué aussi au rejeu (tue l'essai de relance 1, l. 267). Le libellé ancien et
+  l'ancienne boucle de simulation sont les rouges ci-dessus.
+- Voisins : `npx vitest run` sur `bao2-*` (intégration, unitaires, rendu), `imports*`, `imp-mpp-*`, `aud-4-imports-*`,
+  `acces-fuites-imports-apercu*`, `sm18-import*`, `sec-imports-oracle*`, `tests/unit/import*` → « Test Files 47 passed |
+  1 skipped (48) », « Tests 403 passed | 92 skipped (495) ».
+- `npx vitest run tests/unit tests/unit-web` → « Test Files 5 failed | 856 passed | 2 skipped (863) », « Tests 15 failed |
+  10548 passed | 72 skipped (10635) » : `migrations-frozen` (1, attendu, demande 5) et 14 connus du lecteur OneNote
+  (`formats-matrix` 1, `formats-pieces` 1, `one-wasm-component` 10, `one-wasm-parity` 2), non touchés.
+- `node scripts/build.mjs` → exit 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/a5-restaurer-fiche.spec.ts
+  tests/e2e/a5b-fiche-supprimee.spec.ts tests/e2e/bao2-arbre.spec.ts --trace off` → « 5 passed (20.0s) ».
+- Fin : `npm run typecheck` → exit 0 ; `npm run lint:boundaries` → « Frontières d’architecture : conformes. » ;
+  `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-2` → « Bloquants nouveaux (0) », « Verdict : aucun
+  chevauchement trouvé », mêmes trois alertes `UC_PARTAGE`.
+
+**Limites et points ouverts** : les e2e ont tourné sur cette branche, pas sur le produit assemblé (l'intégration revient à
+l'orchestrateur) ; dans l'exécution locale, un parent **non résolu** (et non supprimé) garde le motif « parent non importé
+sur ce poste » (cas que la relance 1 rend inatteignable par l'aperçu) ; demandes 1 à 13 inchangées.
