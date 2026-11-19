@@ -343,3 +343,52 @@ la frise (`core/documents/timeline-print.ts`, non touché) dessine encore un jal
 l'encart « Prochain jalon » reste celui du jalon d'étape (comportement existant) ; l'aide « Type Jalon » ne rend pas la date
 obligatoire (un jalon sans date va dans « Non planifiés ») ; essais seulement sous Linux, jamais par une personne. Décisions
 ouvertes : questions 1 à 3 ci-dessus (inchangées).
+
+## Relance 1 (2026-11-19) — corrections de la relecture adverse indépendante (« à corriger (léger) »)
+
+Étapes 3 et 4 : non commencées (toujours non permises). Aucun fichier hors attribution touché ; registre, STATUS, DECISIONS et
+§ 8 de `CONTRACTS.md` laissés à l'orchestrateur. Les échecs du lecteur OneNote (`build/one` absent) n'ont pas été touchés.
+
+**Point 1 — contrôle O ≤ P ≤ Pe modifiable dans le Studio : fait.**
+- `src/core/studio-extras/three-point.ts` : `orderCondition(k, lower, upper)` (l. 93) rend maintenant, « à plat »,
+  `any[not filled O, not filled P, not filled Pe, lower lte upper]` ; `addThreePointEstimate` crée **deux** règles :
+  `estimation_trois_points` (O ≤ P) et `estimation_trois_points_suite` (P ≤ Pe), même sens et même garde « trois champs remplis ».
+  `THREE_POINT_RULE_MESSAGE` est remplacé par `THREE_POINT_RULE_MESSAGES` (l. 31 : deux phrases ; les deux s'affichent si les deux
+  ordres sont faux). `ThreePointKeys` gagne `ruleLikelyPessimistic`.
+- `tests/unit/bao26-trois-points.test.ts` : essai « contrôles… chaque ordre faux avec sa phrase » (dont les deux ordres faux à la
+  fois) et essai « chaque contrôle est à plat » (`toBuilder` lit chaque contrôle en `or` de quatre lignes : trois « n'est pas
+  renseigné » et un « est inférieur ou égal à » entre champs). `tests/e2e/bao26-trois-points.spec.ts` : 5/4/12 → seule la phrase
+  O ≤ P ; 9/5/1 → les deux phrases ; puis 2/4/12 enregistre.
+- Guide `docs/guide/03-methodes-studio.md` : « deux contrôles… s'ouvrent et se modifient dans le constructeur simple ».
+- Essai rouge d'abord (sortie gardée) : `Test Files 1 failed … Tests 4 failed | 4 passed (8)` ; vert : `9 passed (9)`.
+  Mutations tuées : forme imbriquée rétablie (1 échec : essai « à plat »), sens `lte` inversé (2 échecs).
+- Non fait : je n'ai pas ouvert l'écran du Studio pour y voir le contrôle ; la preuve est `toBuilder` (la fonction même qui
+  décide de l'offre « Remplacer par le constructeur simple »), pas un parcours à la souris.
+
+**Point 2 — mineurs.**
+- *Jalon avec début et échéance* : écrit en limite au guide (`docs/guide/03-methodes-studio.md`, fin de la section, l. 611 et
+  suivantes). Constat : la frise place alors le losange au **milieu** de la période (`TimelineView.tsx` l. 141-156, losange centré
+  sur la barre) alors que le nom accessible et l'infobulle donnent l'échéance. Non corrigé (hors consigne) ; conseil au guide :
+  ne renseigner que la date.
+- *`ThreePointInsert.tsx`* : l. 26 `hasThreePointEstimate(type)` (nouvelle fonction pure, `three-point.ts` l. 69, règle
+  `estimation_trois_points*`) ; bannière d'avertissement (`data-three-point-already`) et bouton **grisé** (`disabled={already || …}`).
+  L'aide pure reste permissive (ses clés `_2` sont testées). Essai rouge : `Tests 1 failed | 8 passed (9)` (fonction absente) ;
+  mutation (préfixe changé) tuée ; e2e : après un premier ajout, avertissement visible et bouton grisé.
+- *`useMemo`* : le défaut était `block` dans les dépendances (objet neuf à chaque rendu : la mémoire ne servait jamais) ;
+  l. 25-28 les dépendances sont `already` et `hasBlock` (booléens). Je n'ai pas trouvé de `useMemo` à « ≈ l. 339 » (le fichier a
+  130 lignes, `TimelineView.tsx` 309) : j'ai pris celui-ci ; à confirmer par la relecture si c'en était un autre. Celui de
+  `MilestoneTypeInsert.tsx` (l. 17, 22) sert déjà (dépendances stables).
+- *`newObjectType`* : fait pour le type (`milestone-type.ts` l. 55 : clé, préfixe unique et structure de base du Studio ; le reste
+  est surchargé). `newWorkflow` **non repris** : il impose trois états (« À faire / En cours / Terminé ») et le jalon en a deux ;
+  on n'en garderait que la clé, ce qui n'est pas une réutilisation.
+
+**Commandes exécutées (décomptes recopiés de la sortie).**
+- Correction d'une erreur de mon début de session : `node_modules` était absent, mon premier `npm run typecheck` n'avait donc pas
+  réellement tourné ; installé par `npm ci --ignore-scripts` (Electron sans binaire téléchargé), puis tout rejoué.
+- `npm run typecheck` : sortie 0 (fin). `npm run lint:boundaries` : « Frontières d'architecture : conformes. »
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-26` : « aucun chevauchement trouvé » (début et fin ;
+  avertissements UC_PARTAGE UC-16 et UC-18 seulement, connus).
+- `npx vitest run` (un à la fois) : `bao26-trois-points` 9/9 ; `bao26-jalon` 3/3 ; `unit-web/bao26-jalons` 3/3 ; `builtin-frozen` 5/5.
+- `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` : `bao26-trois-points` + `bao26-jalons` +
+  `studio.spec` : « 5 passed (26.2s) ».
+- Non rejoué cette fois : les suites complètes `tests/unit` et `tests/unit-web` ; seuls les fichiers touchés l'ont été.
