@@ -15,7 +15,8 @@ L’onglet **Communications** d’un projet prépare des textes **prêts à copi
 retard, alerte de risque, demande de décision, compte rendu. Vous choisissez un modèle, l’application remplit les valeurs
 réelles du projet, vous cliquez sur **Copier**, puis vous collez dans votre messagerie, Teams ou Word.
 
-L’application **n’envoie rien** et ne planifie rien : pas d’adresse, pas d’annuaire, aucune connexion à une messagerie.
+L’application ne planifie rien. L’envoi par courriel est **possible mais facultatif** (voir « Envoyer par courriel ») :
+toujours après l’aperçu exact du message et votre accord ; sans messagerie reliée, **Copier** suffit.
 
 ## Modèles standard et modèles à vous
 
@@ -54,10 +55,40 @@ dans le texte copié et signalée au-dessus de l’aperçu : l’application n�
 
 La copie est faite par l’application elle-même (pas par la page). Le texte copié est celui de l’aperçu, enregistré ou non.
 
+## Envoyer par courriel
+
+À côté de **Copier**, **Envoyer par courriel** ouvre une boîte d’envoi. Le texte envoyé est celui du format
+**Mail (objet + corps)**, aux valeurs réelles du projet, quel que soit le format de copie choisi.
+
+1. **Voie d’envoi** : la **messagerie du projet** (compte SMTP relié au projet, page Connecteurs) ou **votre compte
+   Outlook** (Microsoft 365, connecté sur ce poste), selon ce qui est relié et permis. S’il y a deux voies, vous choisissez.
+   Aucune autre voie : ce sont celles de la page Connecteurs. Sans aucune, la boîte le dit : « Aucune messagerie reliée à
+   ce projet ni compte Outlook connecté : voyez la page Connecteurs. »
+2. **Destinataires** : adresses complètes, séparées par des virgules, saisies à chaque envoi.
+3. **Compte rendu joint** (Outlook seulement) : si la communication cite une réunion dont le compte rendu est publié,
+   vous pouvez joindre sa dernière version publiée, en document Word ou en page web. Rien n’est joint d’office.
+4. **Voir le message exact** : le message est préparé par l’application tel qu’il partira. L’objet et le texte sont relus
+   dans ce message, puis le message exact est montré (une pièce jointe y est résumée, jamais affichée en entier).
+5. Cochez la case d’accord, puis **Envoyer**. Sans la case, rien ne part. Changer la voie, un destinataire, le texte ou la
+   pièce efface l’aperçu et l’accord : il faut revoir le message.
+
+L’envoi est refusé avant tout aperçu si l’objet est vide ou s’il reste une valeur « à compléter » (la liste est donnée ;
+**Copier** reste possible).
+
+Limites : les adresses saisies **ne sont gardées nulle part par l’écran** (boîte refermée puis rouverte : champ vide) ; la
+**trace** d’un envoi (destinataires et objet, jamais le texte) est celle de la voie employée : celle de la messagerie du
+projet suit le projet d’un poste à l’autre, comme aujourd’hui. Avec la messagerie du projet, le compte rendu ne se joint
+pas encore (étape suivante prévue). Essais faits contre des serveurs de messagerie et un service Microsoft 365 **simulés**
+seulement, jamais contre un serveur réel.
+
 ## Droits
 
 Lire et copier les communications d’un projet demande de pouvoir **lire** le projet ; en créer, copier un standard, modifier
 ou archiver demande le droit de **modification** du projet. Sans ce droit, les boutons d’écriture n’apparaissent pas.
+
+- Envoi par courriel : la messagerie du projet n’est proposée qu’à qui peut préparer **et** envoyer un message par elle
+  (droit de nature administration, en équipe) ; Outlook, qu’à qui peut envoyer un courriel Microsoft 365 pour ce projet,
+  depuis son propre compte. Une voie non permise n’est pas proposée, et la boîte ne provoque aucun refus au Journal.
 
 ## Limites connues
 
