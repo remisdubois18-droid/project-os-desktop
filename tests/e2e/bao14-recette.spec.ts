@@ -103,3 +103,55 @@ test('Recette : préparer et annuler une campagne, réserve levée dans sa fiche
   expect(outside).toEqual([]);
   await app.close();
 });
+
+test('Matrice de traçabilité : lue à l’écran, tableau accessible, exigence sans test et test sans exigence signalés', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Matrice');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Matrice'));
+  await page.getByLabel('Votre nom').fill('Camille');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Matrice');
+
+  await api(page, 'methods.importDefinition', { definition: methodeRecette('test.matrice') });
+  const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Portail agents', methodKey: 'test.matrice' })).id;
+  const mk = (typeKey: string, title: string, fields: Record<string, unknown> = {}) => api<ItemLite>(page, 'items.create', { projectId, typeKey, title, fields });
+  const e1 = await mk('exigence', 'Export des demandes');
+  const e2 = await mk('exigence', 'Archivage annuel');
+  const t1 = await mk('cas_test', 'Export au format tableur', { exigence: e1.id, niveau: 'validation' });
+  const t2 = await mk('cas_test', 'Contrôle sans exigence', { niveau: 'integration' });
+  const old = await mk('campagne', 'Recette 1', { fin: '2031-09-30' });
+  const recent = await mk('campagne', 'Recette 2', { fin: '2031-10-31' });
+  const x1 = await mk('execution', 'Export 1', { cas_test: t1.id, campagne: old.id });
+  await api(page, 'items.transition', { id: x1.id, rev: x1.rev, to: 'en_echec' });
+  const x2 = await mk('execution', 'Export 2', { cas_test: t1.id, campagne: recent.id });
+  await api(page, 'items.transition', { id: x2.id, rev: x2.rev, to: 'reussie' });
+  const an = await mk('anomalie', 'Colonnes inversées', { cas_test: t1.id, gravite: 'majeure' });
+  const act = await mk('action', 'Corriger l’ordre des colonnes');
+  await api(page, 'links.create', { projectId, fromId: act.id, toId: e1.id, kind: 'relates' });
+
+  await page.getByRole('button', { name: 'Portail agents' }).first().click();
+  await page.getByRole('tab', { name: 'Recette', exact: true }).click();
+  const matrix = page.locator('[data-quality="matrice"]');
+  const table = matrix.getByRole('table', { name: /Matrice de traçabilité/ });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('columnheader')).toHaveText(['Exigence', 'Cas de test', 'Dernier résultat', 'Anomalies ouvertes', 'Actions', 'Réserves']);
+  // Dernier résultat : celui de la campagne la plus récente (réussi), pas l'échec de la première.
+  const row = table.locator(`tr[data-test="${t1.ref}"]`);
+  await expect(row.locator('[data-outcome]')).toHaveAttribute('data-outcome', 'passed');
+  await expect(row).toContainText(`Réussi (${recent.ref})`);
+  await expect(row).toContainText(an.ref);
+  await expect(row).toContainText(act.ref);
+  await expect(table.locator(`tr[data-requirement="${e2.ref}"]`)).toContainText('Aucun cas de test');
+  await expect(matrix.locator('[data-quality="sans-exigence"]')).toContainText(t2.ref);
+  // La cellule ouvre la fiche de l'élément.
+  await row.getByRole('button', { name: new RegExp(`^${an.ref} `) }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await shot(page, 'bao14-matrice');
+  await setTheme(page, 'dark');
+  await shot(page, 'bao14-matrice-sombre');
+  await setTheme(page, 'light');
+  await app.close();
+});
