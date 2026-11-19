@@ -38,17 +38,43 @@ export function isOutboundPresentation(fileName: string): boolean {
  */
 const RAW_MARKER_RE = /[\u{E007B}\u{E007D}]|&#(?:[xX]0*[eE]007[bBdD]|0*91762[79]);/u;
 
-/** Vrai si le texte brut d'une partie XML porte encore un caractère de début ou de fin de repère (contrôle final). */
+/**
+ * Reste d'un repère **coupé en deux** textes (relance 1, m1) : la seconde moitié n'a plus son U+E007B ou U+E007D, mais
+ * garde des étiquettes, le `#` encodé (U+E0023) suivi du sceau en hexadécimal minuscule encodé, et U+E007F. Un drapeau
+ * emoji n'emploie jamais U+E0023 : ce reste n'est jamais un drapeau. Limite : une coupure **dans** le sceau laisse
+ * des chiffres hexadécimaux encodés et U+E007F, indiscernables d'une fin de drapeau ; ils sont gardés.
+ */
+const ORPHAN_TAIL_RE = /[\u{E0020}-\u{E007E}]*\u{E0023}[\u{E0030}-\u{E0039}\u{E0061}-\u{E0066}]{8,32}\u{E007F}/gu;
+const hasOrphanTail = (text: string): boolean => {
+  ORPHAN_TAIL_RE.lastIndex = 0;
+  return ORPHAN_TAIL_RE.test(text);
+};
+
+/**
+ * Vrai si le texte brut d'une partie XML porte encore un repère : caractère de début ou de fin (littéral ou en référence
+ * numérique), ou reste littéral d'un repère coupé (m1). Sert à la détection et au contrôle final.
+ */
 export function rawXmlHasMarker(xml: string): boolean {
-  return RAW_MARKER_RE.test(xml);
+  return RAW_MARKER_RE.test(xml) || hasOrphanTail(xml);
 }
 
+/** Retire d'un texte décodé les repères (`stripMarkers` de FMT-PPTX) puis les restes de repères coupés (m1). */
+export function stripOutboundText(text: string): string {
+  const s = stripMarkers(text);
+  return hasOrphanTail(s) ? s.replace(ORPHAN_TAIL_RE, '') : s;
+}
+
+/** Retours à la ligne et tabulations d'une valeur d'attribut : gardés en références (sinon normalisés en espaces). */
+const ATTR_WHITESPACE: Record<string, string> = { '\n': '&#10;', '\r': '&#13;', '\t': '&#9;' };
+
 /** Valeur brute (entités non décodées) d'un texte ou d'un attribut, sans repères ; `null` si rien ne change. */
-function cleanRaw(raw: string): string | null {
-  if (!RAW_MARKER_RE.test(raw)) return null;
+function cleanRaw(raw: string, attribute: boolean): string | null {
+  if (!rawXmlHasMarker(raw)) return null;
   const text = decodeXml(raw);
-  const clean = stripMarkers(text);
-  return clean === text ? null : escapeXml(clean);
+  const clean = stripOutboundText(text);
+  if (clean === text) return null;
+  const escaped = escapeXml(clean);
+  return attribute ? escaped.replace(/[\n\r\t]/g, (c) => ATTR_WHITESPACE[c]!) : escaped;
 }
 
 /**
@@ -61,21 +87,21 @@ export function stripOutboundMarkers(doc: XmlDocument): number {
   const visit = (nodes: XmlNode[]) => {
     for (const n of nodes) {
       if (n.type === 'text') {
-        const c = cleanRaw(n.raw);
+        const c = cleanRaw(n.raw, false);
         if (c !== null) {
           n.raw = c;
           changed++;
         }
       } else if (n.type === 'raw') {
         // Déclaration, commentaire, instruction de traitement, CDATA : texte littéral.
-        const c = stripMarkers(n.raw);
+        const c = stripOutboundText(n.raw);
         if (c !== n.raw) {
           n.raw = c;
           changed++;
         }
       } else {
         for (const a of n.attrs) {
-          const c = cleanRaw(a.raw);
+          const c = cleanRaw(a.raw, true);
           if (c !== null) {
             a.raw = c;
             changed++;
