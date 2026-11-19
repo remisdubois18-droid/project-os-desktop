@@ -137,7 +137,8 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     const f = c.natureField ? findType(p.def, c.typeKey)?.fields.find((x) => x.key === c.natureField) : undefined;
     for (const o of f?.options ?? []) if (!natureLabels.has(o.key)) natureLabels.set(o.key, o.label);
   }
-  for (const l of counted) if (l.nature && !natureLabels.has(l.nature)) natureLabels.set(l.nature, l.natureLabel ?? l.nature);
+  /* Une valeur hors liste vient d'une ligne que le compte ne lit peut-être pas : jamais la valeur brute en libellé. */
+  for (const l of counted) if (l.nature && !natureLabels.has(l.nature)) natureLabels.set(l.nature, 'Valeur hors liste');
   const byNature = [...natureLabels].map(([k, label]) => group(k, label, counted.filter((l) => l.nature === k))).filter((g) => g.count > 0);
   const unnatured = counted.filter((l) => (l.nature ?? null) === null);
   if (unnatured.length) byNature.push(group(NONE, 'Sans nature', unnatured));
@@ -190,6 +191,11 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
   };
   explanations.push({ key: 'to_commit', label: 'Reste à engager', value: totals.toCommit, text: restText('toCommit') });
   explanations.push({ key: 'to_pay', label: 'Reste à payer', value: totals.toPay, text: restText('toPay') });
+  /* Ligne dont le type ne suit pas le prévu : son atterrissage est dans le total, son écart compte 0 (dit, comme les restes). */
+  const noPlanned = counted.filter((l) => l.forecastVariance === null).length;
+  const noPlannedText = noPlanned
+    ? plural(noPlanned, 'ligne dont le type ne suit pas le prévu, non comptée', 'lignes dont le type ne suit pas le prévu, non comptées')
+    : '';
   explanations.push({
     key: 'forecast_variance',
     label: 'Écart à l’atterrissage',
@@ -197,7 +203,8 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     text:
       totals.variance === null
         ? 'Aucun type de ligne ne suit le montant prévu : écart non calculé.'
-        : `Pour chaque ligne, prévu (vide = 0) − atterrissage ; somme de ${base} = ${money(totals.variance)}${totals.variance < 0 ? ' (négatif : dépassement attendu)' : ' (marge attendue)'}.`,
+        : [`Pour chaque ligne, prévu (vide = 0) − atterrissage ; somme de ${base}`, ...(noPlanned ? [noPlannedText] : []), ...excl].join(' ; ') +
+          ` = ${money(totals.variance)}${totals.variance < 0 ? ' (négatif : dépassement attendu)' : noPlanned ? '' : ' (marge attendue)'}.`,
   });
   explanations.push({
     key: 'by_year',
