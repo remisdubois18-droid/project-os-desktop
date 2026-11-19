@@ -20,6 +20,7 @@ export const LAYER_EXTERNAL = {
 //   visionneuse de l'onglet Documents (B1-VISIONNEUSE-DOCUMENTS, D-59), rangé dans `renderer/components/viewer/` seulement.
 // - echarts : graphiques (BAO-6, D-255), import découpé et français dans un seul fichier chargé à la demande
 //   (`renderer/components/chart/echarts-setup.ts`) ; jamais `echarts` entier (toute la bibliothèque entrerait).
+// - @xyflow/react, @dagrejs/dagre : canevas et disposition automatique des schémas (SCHEMAS, D-258), dans `renderer/components/diagram/` seulement.
 export const SCOPED_EXTERNAL = [
   { pkg: 'lucide-react', re: /^lucide-react$/, where: 'renderer/components/icons.tsx', allows: (f) => f === 'renderer/components/icons.tsx', names: (list) => list.length > 0 && list.every((n) => /^[A-Z]\w*$/.test(n) && n !== 'Icon') },
   { pkg: 'node-diff3', re: /^node-diff3$/, where: 'core/ ou backend/', allows: (f) => f.startsWith('core/') || f.startsWith('backend/') },
@@ -29,4 +30,7 @@ export const SCOPED_EXTERNAL = [
   { pkg: 'echarts', re: /^echarts\/(core|charts|components|renderers|lib\/i18n\/langFR\.js)$/, where: 'renderer/components/chart/echarts-setup.ts', allows: (f) => f === 'renderer/components/chart/echarts-setup.ts' },
   // @svar-ui/react-gantt : vue Gantt du Planning (BAO-3), composant `Gantt` et sa feuille sans police (`style.css`), dans `renderer/features/projects/gantt/` seulement.
   { pkg: '@svar-ui/react-gantt', re: /^@svar-ui\/react-gantt(\/style\.css)?$/, where: 'renderer/features/projects/gantt/', allows: (f) => f.startsWith('renderer/features/projects/gantt/') },
+  // @xyflow/react (React Flow 12) et sa feuille sans police ni adresse (`dist/style.css`), @dagrejs/dagre : schémas (SCHEMAS), dans `renderer/components/diagram/` seulement.
+  { pkg: '@xyflow/react', re: /^@xyflow\/react(\/dist\/style\.css)?$/, where: 'renderer/components/diagram/', allows: (f) => f.startsWith('renderer/components/diagram/') },
+  { pkg: '@dagrejs/dagre', re: /^@dagrejs\/dagre$/, where: 'renderer/components/diagram/', allows: (f) => f.startsWith('renderer/components/diagram/') },
 ];
