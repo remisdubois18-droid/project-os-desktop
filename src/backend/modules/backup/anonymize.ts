@@ -43,6 +43,19 @@
  *   que dans sa colonne (`columnOnlyWord`) : ailleurs il reste (titre et résumé d'un événement, chemin d'une adresse) ;
  * - une adresse enregistrée trouvée à l'intérieur d'une adresse plus longue désigne cette autre adresse, remplacée entière ;
  * - une adresse qui est le nom d'un compte prend toujours le numéro de ce compte, enregistrée ou non.
+ * Relecture de suivi et vague D-258/D-259 (intégration D-260) :
+ * - un nombre ne reste « mot gardé » que s'il a un à trois chiffres : un matricule ou un téléphone servant d'identifiant
+ *   de connexion est remplacé partout ; un identifiant gardé est aussi remplacé dans les autres clés de sa colonne JSON
+ *   (chemin de `remote.url`) et dans la colonne qui recopie cette valeur (`file_path`) ;
+ * - un nom entre guillemets devant une adresse est relevé sans la barre oblique d'un JSON rangé en texte (`\"Nom\" <a@b>`),
+ *   et un nom placé juste après un retour à la ligne échappé (`\n`) d'un JSON rangé en texte est remplacé ;
+ * - chaque valeur est aussi cherchée sous sa forme décomposée (NFD) ;
+ * - colonnes retirées de l'export anonymisé (`WITHHELD_COLUMNS`, appliquées par `row`) : montant d'un taux, empreinte du nom
+ *   d'une personne, paramètres d'une opération du journal local du poste qui n'a jamais été envoyée ;
+ * - le titre d'un élément d'un type « partie prenante » (bloc `modules.stakeholders` de la méthode) est un nom : relevé,
+ *   sauf si la personne choisie dans l'élément y est déjà citée (le remplacement général s'en charge) ;
+ * - le nom d'un répondant d'un sondage nominatif (`survey_responses.respondent_name`) est un nom de personne, lié au
+ *   compte du répondant quand ce compte n'est pas celui de l'exportateur.
  * Limites : devant une adresse entre chevrons, un nom d'un seul mot ou à particule n'est relevé qu'en partie hors de
  * l'extrait d'un message ; une adresse à apostrophe citée seulement dans un texte libre garde ce qui précède l'apostrophe.
  *
@@ -67,6 +80,11 @@ export interface ExportAnonymizer {
   text(value: string): string;
   /** Applique le pseudonymage en profondeur : objets (clés inchangées), listes, textes. */
   deep<T>(value: T): T;
+  /**
+   * Ligne d'une table ligne à ligne, avant `deep` : les colonnes retirées de l'export anonymisé (`WITHHELD_COLUMNS`) y sont
+   * rendues `null`. Les autres colonnes sont inchangées (`deep` les traite ensuite).
+   */
+  row(table: string, row: Record<string, unknown>): Record<string, unknown>;
 }
 
 /** Forme des tables ligne à ligne telles que produites par `exportData` (écart EC-28). */
@@ -122,6 +140,8 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   people_aliases: new Set(['alias', 'confirmed_by']),
   // RES-PERS2 : refus mémorisés (« deux personnes différentes ») — les deux noms de la paire (souvent cités dans aucun élément) et qui a décidé.
   people_distinct: new Set(['name_a', 'name_b', 'decided_by']),
+  // SONDAGES (D1, D11) : nom saisi du répondant d'un sondage nominatif (souvent écrit nulle part ailleurs).
+  survey_responses: new Set(['respondent_name']),
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
@@ -165,6 +185,23 @@ export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_connections: new Set(['label']),
 };
 
+/**
+ * Colonnes **retirées** de l'export anonymisé (valeur rendue `null` par `row`) : ni un nom ni une adresse, mais une donnée
+ * que ce fichier ne doit pas emporter.
+ * - `resources_rates.amount` (BAO-5 D1) : montant du taux d'une personne ;
+ * - `resources_known_people.name_key` (BAO-5 D1) : empreinte du nom d'une personne (retrouvable par essais sur des noms) ;
+ * - `sync_ops.params` (BAO-4 D12, BAO-5 D8) : paramètres d'une opération du journal local du poste **jamais envoyée**
+ *   (`WITHHELD_SYNC_STATES`) — ils gardent ce que le reste de l'espace ne garde pas (montant d'un taux, temps d'une personne
+ *   jour par jour, nom d'une personne retirée depuis). Les opérations envoyées gardent leurs paramètres (noms remplacés).
+ */
+export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  resources_rates: new Set(['amount']),
+  resources_known_people: new Set(['name_key']),
+  sync_ops: new Set(['params']),
+};
+/** États d'une opération du journal local qui n'a jamais quitté le poste (`src/core/sync/journal.ts`). */
+export const WITHHELD_SYNC_STATES: ReadonlySet<string> = new Set(['local', 'interrupted', 'open']);
+
 /** Domaine des adresses fictives : `.invalid` est réservé (RFC 2606), une telle adresse n'est jamais joignable. */
 export const FICTITIOUS_DOMAIN = 'anonyme.invalid';
 const fictitiousAddress = (n: number): string => `personne-${n}@${FICTITIOUS_DOMAIN}`;
@@ -178,7 +215,8 @@ const addressKey = (v: string): string => v.trim().normalize('NFC').toLowerCase(
 const escapeRegExp = (v: string): string => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Mot qu'on ne remplace jamais partout quand il sert de libellé ou d'identifiant de connexion : un seul signe, un nombre,
+ * Mot qu'on ne remplace jamais partout quand il sert de libellé ou d'identifiant de connexion : un seul signe, un nombre
+ * d'un à trois chiffres (au-delà, c'est un matricule ou un téléphone : remplacé partout),
  * un mot réservé JSON (« true », « null ») ou un mot vide de la langue (« de », « le »). Le remplacer dans tout le document
  * casserait les JSON rangés en texte et les phrases ; il n'est remplacé que dans sa colonne.
  */
@@ -188,7 +226,8 @@ const EMPTY_WORDS = new Set(
 );
 export const columnOnlyWord = (v: string): boolean => {
   const w = v.trim().toLocaleLowerCase('fr');
-  return [...w].length <= 1 || /^[\p{N}\s.,+\-]+$/u.test(w) || JSON_RESERVED.has(w) || EMPTY_WORDS.has(w);
+  const shortNumber = /^[\p{N}\s.,+\-]+$/u.test(w) && (w.match(/\p{N}/gu)?.length ?? 0) <= 3;
+  return [...w].length <= 1 || shortNumber || JSON_RESERVED.has(w) || EMPTY_WORDS.has(w);
 };
 
 /** Extrait d'une proposition venue d'un message (`connectors/mail-service.ts`) : « Message de <expéditeur>[ du <date>], objet « … ». */
@@ -197,10 +236,11 @@ const SENDER_EXCERPT = /^Message de (.+?)(?: du \d{4}-\d{2}-\d{2})?, objet «/s;
 const NAMED_ADDRESS = /^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/s;
 /**
  * Forme « Nom <adresse> » dans un texte : un nom entre guillemets, ou deux à quatre mots à majuscule initiale, juste
- * devant une adresse entre chevrons.
+ * devant une adresse entre chevrons. Dans un JSON rangé en texte le guillemet est écrit `\"` : la barre oblique n'entre
+ * jamais dans le nom (sinon le remplacement emporterait l'échappement et le JSON ne se relirait plus).
  */
 const NAME_WORD = String.raw`\p{Lu}[\p{L}\p{M}'’.\-]*`;
-const NAME_BEFORE_ADDRESS = new RegExp(String.raw`(?:"([^"<>\n]{1,80})"|(?<![\p{L}\p{N}_'’\-])(${NAME_WORD}(?:[ \u00A0]${NAME_WORD}){1,3}))[ \u00A0]?<([^<>\s"]+@[^<>\s"]+)>`, 'gu');
+const NAME_BEFORE_ADDRESS = new RegExp(String.raw`(?:\\?"([^"<>\n\\]{1,80})\\?"|(?<![\p{L}\p{N}_'’\-])(${NAME_WORD}(?:[ \u00A0]${NAME_WORD}){1,3}))[ \u00A0]?<([^<>\s"]+@[^<>\s"]+)>`, 'gu');
 /** Signes d'une adresse autour d'une adresse enregistrée (jamais l'apostrophe : « d'alice@… » est une élision). */
 const LOCAL_CHAR = /[\p{L}\p{N}._+&\-]/u;
 const HOST_CHAR = /[\p{L}\p{N}\-]/u;
@@ -302,6 +342,19 @@ export function buildExportAnonymizer(
     if (!tableExists(s, table)) continue;
     for (const r of s.db.all<Record<string, unknown>>(`SELECT ${quoteIdent(idColumn)} AS i, ${quoteIdent(nameColumn)} AS n FROM ${quoteIdent(table)} WHERE ${quoteIdent(idColumn)} IS NOT NULL`)) {
       addIdentity(r.i, r.n);
+    }
+  }
+  // Sondage nominatif (SONDAGES D1) : le nom saisi du répondant est un alias de son compte — jamais quand ce compte est celui
+  // de l'exportateur (identifiant ou nom) : l'identité serait protégée et un nom saisi pour une autre personne resterait en
+  // clair. Dans ce cas le nom est relevé seul, comme un nom sans compte.
+  {
+    const exporter = s.actor.name.trim().toLocaleLowerCase('fr');
+    for (const row of data.tables.find((t) => t.name === 'survey_responses')?.rows ?? []) {
+      const id = row.respondent_account_id;
+      if (!isIdentityId(id) || id === s.actor.id) continue;
+      if ([...(identities.get(id) ?? [])].some((n) => n.trim().toLocaleLowerCase('fr') === exporter)) continue;
+      if (typeof row.respondent_name === 'string' && row.respondent_name.trim().toLocaleLowerCase('fr') === exporter) continue;
+      addIdentity(id, row.respondent_name);
     }
   }
   // Identifiants de compte sans ligne d'annuaire (compte retiré, copie partielle…) : colonnes d'id des tables.
@@ -406,10 +459,16 @@ export function buildExportAnonymizer(
     else registerSender(sender, null);
   }
   // Partout ailleurs : un nom entre guillemets, ou deux à quatre mots à majuscule initiale, juste devant « <adresse> ».
-  eachText(data, (raw) => {
+  // Un JSON rangé en texte est aussi lu de l'intérieur : un nom placé juste après un retour à la ligne échappé (`\n`) y est
+  // précédé de la lettre de l'échappement dans le texte brut, et ne serait pas relevé.
+  const senders = (raw: string, inner = false): void => {
     if (!raw.includes('<') || !raw.includes('@')) return;
     for (const m of raw.normalize('NFC').matchAll(NAME_BEFORE_ADDRESS)) registerSender((m[1] ?? m[2])!, m[3]!);
-  });
+    if (inner || !/^\s*[{["]/.test(raw)) return;
+    const stored = parseStored(raw);
+    if (stored !== undefined) eachText(stored, (text) => senders(text, true));
+  };
+  eachText(data, (raw) => senders(raw));
   const isProtected = (id: string): boolean => id === s.actor.id || [...(identities.get(id) ?? [])].some((n) => norm(n) === exporterName);
 
   // 2. Noms → identité (collision de nom entre deux identifiants : le plus petit identifiant gagne, choix stable).
@@ -468,6 +527,38 @@ export function buildExportAnonymizer(
   }
   for (const l of data.links) orphan(l.createdBy);
   for (const e of data.events) orphan(e.actorName);
+  // Parties prenantes (BAO-12 D2) : le titre d'un élément d'un type désigné par le bloc `modules.stakeholders` de la méthode
+  // est un nom (lecture tolérante du bloc, sans dépendre du module). Si la personne choisie dans l'élément est citée dans
+  // le titre (« Inès Rochebrune (riveraine) »), le remplacement général s'en charge et le reste du titre est gardé ; sinon
+  // le titre entier est relevé. Titres d'avant un renommage (historique de l'élément) compris.
+  {
+    const stakeholderTypes = (projectId: string): { typeKey: string; personField?: string }[] => {
+      const project = data.projects.find((p) => p.id === projectId);
+      const def = project ? definitionOf.get(`${project.methodKey}@${project.methodVersion}`)?.definition : undefined;
+      const types = ((def?.modules as Record<string, unknown> | undefined)?.stakeholders as { types?: unknown } | undefined)?.types;
+      if (!Array.isArray(types)) return [];
+      return types.filter((t): t is { typeKey: string; personField?: string } => !!t && typeof t === 'object' && typeof (t as { typeKey?: unknown }).typeKey === 'string');
+    };
+    const namedBy = new Map<string, string[]>(); // élément « partie prenante » → personnes choisies
+    const title = (v: unknown, persons: readonly string[]): void => {
+      if (typeof v !== 'string' || v.trim() === '' || columnOnlyWord(v)) return;
+      if (persons.some((p) => v.includes(p.trim()))) return;
+      orphan(v.trim());
+    };
+    for (const i of data.items) {
+      const type = stakeholderTypes(i.projectId).find((t) => t.typeKey === i.typeKey);
+      if (!type) continue;
+      const persons = [...new Set([...(type.personField ? personFieldValues(i.fields[type.personField]) : []), ...[...personKeysOf(i.projectId, i.typeKey)].flatMap((k) => personFieldValues(i.fields[k]))])];
+      namedBy.set(i.id, persons);
+      title(i.title, persons);
+    }
+    for (const e of data.events) {
+      const persons = e.entityKind === 'item' ? namedBy.get(e.entityId) : undefined;
+      if (!persons) continue;
+      title((e.data as { title?: unknown } | null)?.title, persons);
+      for (const c of e.changes ?? []) if (c.field === 'title') for (const v of [c.before, c.after]) title(v, persons);
+    }
+  }
   for (const m of data.methods) {
     orphan(m.deprecation?.by);
     // SM-11 : auteur du brouillon et de la publication d'une version.
@@ -577,10 +668,10 @@ export function buildExportAnonymizer(
     if (pseudo && encodeURIComponent(name) !== name) put(encodeURIComponent(name), encodeURIComponent(pseudo));
   }
   // Autres écritures d'une même valeur, même pseudonyme (relance 1) : forme composée (NFC) — un texte qui porte « @ » est
-  // lu en forme composée — et forme rangée dans un texte JSON (guillemet et barre oblique échappés : « MAIRIE\\jdupont »).
+  // lu en forme composée —, forme décomposée (NFD : un texte sans « @ » n'est pas recomposé, relecture de suivi) et forme
+  // rangée dans un texte JSON (guillemet et barre oblique échappés : « MAIRIE\\jdupont »).
   for (const [value, pseudo] of [...replacements]) {
-    const composed = value.normalize('NFC');
-    for (const form of new Set([value, composed])) {
+    for (const form of new Set([value, value.normalize('NFC'), value.normalize('NFD')])) {
       put(form, pseudo);
       const inJson = JSON.stringify(form).slice(1, -1);
       if (inJson !== form) put(inJson, pseudo);
@@ -706,7 +797,19 @@ export function buildExportAnonymizer(
           `(?<![\\p{L}\\p{N}_'’\\-])(?:${[...replacements.keys()]
             .sort((a, b) => b.length - a.length || a.localeCompare(b))
             .map(escapeRegExp)
-            .join('|')})(?![\\p{L}\\p{N}_'’\\-])`,
+            .join('|')})(?![\\p{L}\\p{M}\\p{N}_'’\\-])`,
+          'gu',
+        );
+  // Même motif pour une valeur placée juste après un échappement d'un JSON rangé en texte (« \nJean Dupont ») : la lettre
+  // de l'échappement n'est pas une lettre du mot (relecture de suivi ; même règle que `escapeLetterAt` pour les adresses).
+  const patternAfterEscape =
+    replacements.size === 0
+      ? null
+      : new RegExp(
+          `(?<=(?<!\\\\)(?:\\\\\\\\)*\\\\[nrtbf])(?:${[...replacements.keys()]
+            .sort((a, b) => b.length - a.length || a.localeCompare(b))
+            .map(escapeRegExp)
+            .join('|')})(?![\\p{L}\\p{M}\\p{N}_'’\\-])`,
           'gu',
         );
   // Une seule passe, sur le texte d'origine : adresses et noms relevés ensemble, puis un seul remplacement. Une adresse
@@ -715,8 +818,9 @@ export function buildExportAnonymizer(
   const text = (raw: string): string => {
     const value = raw.includes('@') ? raw.normalize('NFC') : raw;
     const spans = addressSpans(value);
-    if (pattern) {
-      for (const m of value.matchAll(pattern)) {
+    for (const p of [pattern, patternAfterEscape && value.includes('\\') && isJsonText(value) ? patternAfterEscape : null]) {
+      if (!p) continue;
+      for (const m of value.matchAll(p)) {
         const to = replacements.get(m[0]);
         if (to !== undefined) spans.push({ start: m.index, end: m.index + m[0].length, to });
       }
@@ -731,8 +835,21 @@ export function buildExportAnonymizer(
     return out + value.slice(at);
   };
   // Colonne d'une ligne qui porte un mot à ne pas remplacer partout : la valeur entière (libellé, identifiant), ou la clé
-  // lue dans le JSON, reçoit son pseudonyme ; le reste de la colonne suit la règle générale.
-  const column = (table: string, k: string, v: string): string => {
+  // lue dans le JSON, reçoit son pseudonyme ; le reste de la colonne suit la règle générale. Un identifiant gardé est aussi
+  // remplacé dans les autres clés du même JSON (chemin de `remote.url`), entre bornes de mot, forme d'URL comprise.
+  const wordIn = (word: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}_'’\\-])${escapeRegExp(word)}(?![\\p{L}\\p{M}\\p{N}_'’\\-])`, 'gu');
+  const inOtherKeys = (value: unknown, word: string, pseudo: string): unknown => {
+    if (typeof value === 'string') {
+      const encoded = encodeURIComponent(word);
+      const out = value.replace(wordIn(word), () => pseudo);
+      return encoded === word ? out : out.replace(wordIn(encoded), () => encodeURIComponent(pseudo));
+    }
+    if (Array.isArray(value)) return value.map((v) => inOtherKeys(v, word, pseudo));
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, inOtherKeys(v, word, pseudo)]));
+    return value;
+  };
+  /** Rend la colonne traitée et, pour un JSON à identifiant gardé, les textes changés de ses autres clés (avant → après). */
+  const column = (table: string, k: string, v: string, copies?: Map<string, string>): string => {
     if (LABEL_COLUMNS[table]?.has(k) || ADDRESS_COLUMNS[table]?.has(k)) return columnOnly.get(v.trim()) ?? text(v);
     const keys = JSON_IDENTIFIER_COLUMNS[table]?.[k];
     const out = text(v);
@@ -745,6 +862,12 @@ export function buildExportAnonymizer(
       const stored = (before as Record<string, unknown>)[key];
       const pseudo = typeof stored === 'string' ? columnOnly.get(stored.trim()) : undefined;
       if (pseudo === undefined) continue;
+      for (const [other, value] of Object.entries(after as Record<string, unknown>)) {
+        if (keys.includes(other)) continue;
+        const replaced = inOtherKeys(value, (stored as string).trim(), pseudo);
+        if (typeof value === 'string' && typeof replaced === 'string' && replaced !== value) copies?.set(String((before as Record<string, unknown>)[other]), replaced);
+        (after as Record<string, unknown>)[other] = replaced;
+      }
       (after as Record<string, unknown>)[key] = pseudo;
       changed = true;
     }
@@ -756,9 +879,21 @@ export function buildExportAnonymizer(
     if (value && typeof value === 'object') {
       const id = (value as Record<string, unknown>).id;
       const table = columnOnly.size > 0 && typeof id === 'string' ? columnOnlyRows.get(id) : undefined;
-      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, table && typeof v === 'string' ? column(table, k, v) : deep(v, k)])) as T;
+      if (!table) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, deep(v, k)])) as T;
+      // Ligne à mot gardé : ses colonnes d'abord ; une colonne qui recopie telle quelle un texte changé d'un JSON de la même
+      // ligne (`file_path` = `remote.url`) prend le même texte.
+      const copies = new Map<string, string>();
+      const out = Object.entries(value).map(([k, v]): [string, unknown] => [k, typeof v === 'string' ? column(table, k, v, copies) : deep(v, k)]);
+      const source = value as Record<string, unknown>;
+      return Object.fromEntries(out.map(([k, v]) => [k, typeof source[k] === 'string' && !JSON_IDENTIFIER_COLUMNS[table]?.[k] && copies.has(source[k]) ? copies.get(source[k])! : v])) as T;
     }
     return value;
+  };
+  const row = (table: string, source: Record<string, unknown>): Record<string, unknown> => {
+    const withheld = WITHHELD_COLUMNS[table];
+    if (!withheld) return source;
+    if (table === 'sync_ops' && !(typeof source.state === 'string' && WITHHELD_SYNC_STATES.has(source.state))) return source;
+    return Object.fromEntries(Object.entries(source).map(([k, v]) => [k, withheld.has(k) ? null : v]));
   };
   return {
     get persons() {
@@ -766,5 +901,6 @@ export function buildExportAnonymizer(
     },
     text,
     deep,
+    row,
   };
 }
