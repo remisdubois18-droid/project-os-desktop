@@ -55,5 +55,14 @@ export function scoreChartModel(rows: readonly PortfolioPriorityRow[]): ChartMod
   };
 }
 
+/**
+ * Envoi d'un formulaire : la suite (`onDone`) ne s'exécute qu'en cas de succès ; un refus (nom de critère en double,
+ * plafond de 20 critères…) est déjà dit par la bannière de l'écran, la promesse rendue ne rejette donc jamais (sinon :
+ * « unhandled rejection » en console).
+ */
+export function runForm(submit: () => Promise<unknown>, onDone: () => void): Promise<void> {
+  return submit().then(onDone, () => undefined);
+}
+
 /** Résumé de la ligne : nombre de notes données. */
 export const ratedText = (row: PortfolioPriorityRow) => plural(row.rated, 'critère noté', 'critères notés', 'Aucun critère noté');

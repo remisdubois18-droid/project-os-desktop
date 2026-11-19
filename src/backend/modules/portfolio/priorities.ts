@@ -10,7 +10,7 @@
  * - `saveCriterion`, `archiveCriterion` : ressource de l'espace (comme `portfolio.setCapacity`), tracées par
  *   `record({ projectId: null, … })` avec auteur, heure, avant et après ; un critère n'est jamais supprimé (« mis de
  *   côté », puis « Remettre ») ; aucun critère n'est créé d'office (R-06, Q1) ;
- * - `setScore` : `assertWritable` du projet (projet prêté ou clos : refus dit) ; événement à l'historique du projet **sans
+ * - `setScore` : `assertWritable` du projet (projet clos ou archivé : refus dit ; projet que ce poste a prêté ou donné : accord de la personne, sinon refus) ; événement à l'historique du projet **sans
  *   note ni critère** (« Note de priorité modifiée », Q2) ; retirer une note supprime la ligne.
  * Réplication : identifiant créé par `session.newEntityId()` (imposé au rejeu), rang d'affichage passé par l'appel, heure
  * et auteur de la session ; aucune valeur relue dont le sens changerait au rejeu. Même valeur qu'en place : rien d'écrit.
@@ -31,9 +31,12 @@ const SCORE_OPTIONS: WeightedScoreOptions = { scoreBounds: PRIORITY_BOUNDS.score
 /** Résumé de l'événement de `setScore` : ni note ni critère (Q2). */
 export const SCORE_EVENT_SUMMARY = 'Note de priorité modifiée';
 
+/** Règle de la valeur d'une note, écrite à partir des bornes (jamais à la main). */
+export const valueRuleText = (b: { min: number; max: number }): string => `Valeur d’une note : (note − ${b.min}) / ${b.max - b.min} ; pour un critère « plus haut = moins bien » : 1 − cette valeur.`;
+
 export const PRIORITY_RULES: readonly string[] = [
   'Aide à la décision : ce classement ne change rien aux projets (ni statut, ni étape, ni date, ni priorité d’un élément).',
-  'Valeur d’une note : (note − 1) / 4 ; pour un critère « plus haut = moins bien » : 1 − cette valeur.',
+  valueRuleText(PRIORITY_BOUNDS.score),
   'Score : somme des poids × valeurs, divisée par la somme des poids, en pour cent du score maximal. Un critère mis de côté ne compte pas.',
   'Une note manque sur un critère actif : « Score incomplet », sans score ni rang (jamais 0).',
   'Rang proposé : du plus haut score au plus bas ; deux scores égaux partagent le rang (« ex aequo »).',
@@ -252,7 +255,7 @@ export function setScore(s: WorkspaceSession, projectId: string, criterionId: st
     const project = s.projects.get(projectId);
     s.projects.assertWritable(project);
     const criterion = criterionRow(s, criterionId);
-    if (criterion.archived_at !== null) throw new PosError('VALIDATION', `Le critère « ${criterion.name} » est mis de côté : remettez-le pour noter.`);
+    if (score !== null && criterion.archived_at !== null) throw new PosError('VALIDATION', `Le critère « ${criterion.name} » est mis de côté : remettez-le pour noter.`);
     const before = s.db.get<{ score: number }>('SELECT score FROM portfolio_scores WHERE project_id = ? AND criterion_id = ?', projectId, criterionId);
     const prev = before ? Number(before.score) : null;
     if (prev === score) return { projectId, criterionId, score };

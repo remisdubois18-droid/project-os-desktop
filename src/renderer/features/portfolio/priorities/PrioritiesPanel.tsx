@@ -16,7 +16,7 @@ import { callIfAllowed, permissionFor } from '../../../components/permissions';
 import { plural } from '../../../components/text';
 import { ErrorBanner, Spinner } from '../../../components/ui';
 import { Rules, useOpenProject } from '../shared';
-import { activeCriteria, DECISION_NOTICE, DIRECTION_LABEL, orderedRows, projectLabel, rankText, scoreChartModel, scoreText } from './model';
+import { activeCriteria, DECISION_NOTICE, DIRECTION_LABEL, orderedRows, projectLabel, rankText, runForm, scoreChartModel, scoreText } from './model';
 import './priorities.css';
 
 export interface PrioritiesData {
@@ -64,11 +64,12 @@ function CriterionForm({
         e.preventDefault();
         if (busy || !name.trim()) return;
         setBusy(true);
-        onSubmit({ name: name.trim(), weight, direction })
-          .then(() => {
+        void runForm(
+          () => onSubmit({ name: name.trim(), weight, direction }),
+          () => {
             if (!onCancel) setName('');
-          })
-          .finally(() => setBusy(false));
+          },
+        ).finally(() => setBusy(false));
       }}
     >
       <label htmlFor={`${idPrefix}-nom`}>Nom du critère</label>
@@ -113,7 +114,7 @@ function Criteria({ value, actions }: { value: PrioritiesData; actions: Prioriti
           initial={{ name: c.name, weight: c.weight, direction: c.direction }}
           weights={weights}
           submitLabel="Enregistrer"
-          onSubmit={(v) => actions.onSaveCriterion({ id: c.id, ...v }).then(() => setEditing(null))}
+          onSubmit={(v) => runForm(() => actions.onSaveCriterion({ id: c.id, ...v }), () => setEditing(null))}
           onCancel={() => setEditing(null)}
         />
       </li>
@@ -314,7 +315,7 @@ export function PrioritiesBody({ state, actions, error }: { state: PrioritiesSta
   );
 }
 
-async function loadPriorities(includeClosed: boolean): Promise<PrioritiesData | null> {
+export async function loadPriorities(includeClosed: boolean): Promise<PrioritiesData | null> {
   const data = await callIfAllowed('portfolio.priorities', { includeClosed });
   if (!data) return null;
   const canEditCriteria = (await permissionFor('portfolio.saveCriterion')) === 'yes';
