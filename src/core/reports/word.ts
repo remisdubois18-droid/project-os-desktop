@@ -11,7 +11,21 @@ import { parseBlocks, renderCommunication } from '../communications/render';
 import type { CommunicationContext, CommunicationTemplate } from '../communications/model';
 import type { LibraryBlock } from '../documents/wordml-build';
 
-const MARK = '';
+/** Marque interne des intertitres (caractère d'usage privé U+E000) : retirée de toute valeur saisie ou rendue. */
+export const WORD_HEADING_MARK = '\uE000';
+const MARK = WORD_HEADING_MARK;
+const unmark = (v: string) => v.split(MARK).join('');
+
+/** Contexte sans la marque : une valeur (commentaire, titre d'élément, risque) ne devient jamais un intertitre. */
+function unmarkedContext(context: CommunicationContext): CommunicationContext {
+  const out: CommunicationContext = {};
+  for (const [k, v] of Object.entries(context)) {
+    if (v.kind === 'text') out[k] = { kind: 'text', value: v.value === null ? null : unmark(v.value) };
+    else if (v.kind === 'list') out[k] = { kind: 'list', items: v.items === null ? null : v.items.map(unmark), empty: unmark(v.empty) };
+    else out[k] = { kind: 'sections', sections: v.sections === null ? null : v.sections.map((x) => ({ title: unmark(x.title), body: unmark(x.body) })) };
+  }
+  return out;
+}
 
 /** Blocs du texte rendu (format « texte »), intertitres compris. */
 export function renderedBlocks(template: CommunicationTemplate, context: CommunicationContext): { subject: string; blocks: Block[] } {
@@ -23,7 +37,7 @@ export function renderedBlocks(template: CommunicationTemplate, context: Communi
       return h ? `\n${MARK}${h[1]}` : l.split(MARK).join('');
     })
     .join('\n');
-  const r = renderCommunication({ ...template, body }, context, 'text');
+  const r = renderCommunication({ ...template, subject: unmark(template.subject), body }, unmarkedContext(context), 'text');
   const blocks: Block[] = [];
   for (const b of parseBlocks(r.body, (l) => l, false)) {
     if (b.type !== 'paragraph') {
