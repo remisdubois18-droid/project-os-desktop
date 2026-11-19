@@ -294,7 +294,7 @@ describe('relance 1 (point 5)', () => {
     expect(u).toEqual({ ok: true, value: { restored: 1, kept: [{ itemId: 'b', why: M.CHANGED_BY_HAND }], linkWhy: M.LINK_GONE } });
     expect(M.undoReport(1, [{ ref: 'R-b', why: M.CHANGED_BY_HAND }], M.LINK_GONE)).toBe('1 remis, 1 gardé : R-b changé à la main depuis. Le lien n’a pas été remis : le lien n’existe plus.');
     expect(M.undoReport(2, [], M.LINK_GONE)).toBe('2 remis. Le lien n’a pas été remis : le lien n’existe plus.');
-    expect(viewSource).toContain('M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy)');
+    expect(viewSource).toContain('M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy, report.linkNote)');
   });
 
   it('successorWrites : l’écart se calcule sur les dates fraîches de l’élément, pas sur celles du modèle', () => {
@@ -313,5 +313,42 @@ describe('relance 1 (point 5)', () => {
     expect(w.writes).toEqual([]);
     // Lien changé dans le Gantt : le prédécesseur part lui aussi de ses dates fraîches.
     expect(viewSource).toContain('const p = freshSpan(pred);');
+  });
+});
+
+describe('relance 2 : annuler l’ajout d’un lien remplacé par le même lien d’un autre poste', () => {
+  const pair = { projectId: 'p', pred: 'a', succ: 'b' };
+
+  it('le lien de la paire (autre identifiant) est retiré, et l’annulation le dit', async () => {
+    const f = fake({}, [link('autre', 'b', 'a', { dependencyType: 'ss' })]);
+    const u = await undoChange(f.call, { kind: 'link-created', linkId: 'mien', pair });
+    expect(u).toEqual({ ok: true, value: { restored: 0, kept: [], linkNote: M.LINK_REPLACED_UNDONE } });
+    expect(f.calls).toEqual([
+      ['links.list', { projectId: 'p', kind: 'depends_on' }],
+      ['links.delete', { id: 'autre' }],
+    ]);
+    expect(M.undoReport(0, [], undefined, M.LINK_REPLACED_UNDONE)).toBe(`Changement annulé. ${M.LINK_REPLACED_UNDONE}`);
+  });
+
+  it('plus aucun lien de la paire : rien n’est retiré, « le lien n’existe plus »', async () => {
+    const f = fake({}, [link('ailleurs', 'c', 'a')]);
+    expect(await undoChange(f.call, { kind: 'link-created', linkId: 'mien', pair })).toEqual({ ok: false, why: M.LINK_GONE });
+    expect(f.calls.map((c) => c[0])).toEqual(['links.list']);
+  });
+
+  it('dans un geste composé : dates remises, lien remplacé retiré, et la note s’ajoute au compte rendu', async () => {
+    const f = fake({ a: { fields: { debut: '2031-10-13', echeance: '2031-10-17' }, rev: 3 } }, [link('autre', 'b', 'a')]);
+    const r = await writeShift(f.call, [{ item: item('a', '2031-10-13', '2031-10-17'), fields: { debut: '2031-10-14', echeance: '2031-10-20' }, before: { debut: '2031-10-13', echeance: '2031-10-17' } }] as never);
+    const u = await undoChange(f.call, { kind: 'shift', steps: r.steps, link: { kind: 'link-created', linkId: 'mien', pair } });
+    expect(u).toEqual({ ok: true, value: { restored: 1, kept: [], linkNote: M.LINK_REPLACED_UNDONE } });
+    expect(f.calls.at(-1)).toEqual(['links.delete', { id: 'autre' }]);
+  });
+
+  it('createLink garde la paire pour l’annulation ; GanttView la transmet', async () => {
+    const f = fake({});
+    const c = await createLink(f.call, { projectId: 'p', pred: 'a', succ: 'b', existing: [] });
+    expect(c.ok && c.value.pair).toEqual(pair);
+    expect(viewSource.match(/kind: 'link-created', linkId: c\.value\.linkId, pair: c\.value\.pair/g)).toHaveLength(3);
+    expect(viewSource).toContain('report.linkWhy, report.linkNote');
   });
 });
