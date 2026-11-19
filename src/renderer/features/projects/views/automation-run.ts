@@ -122,8 +122,10 @@ export interface DueDaysRead {
   me: string;
 }
 
-const originOf = (r: ResolvedCalendar): string =>
-  r.origin === 'person' ? `jours de ${r.person ?? ''}` : r.origin === 'project' ? 'jours du projet' : r.origin === 'default' ? DEPARTURE_DAYS : 'jours de l’équipe';
+/** Libellé de l'origine des jours comptés (GANTT-LIENS, règle CH-12 : une seule formulation, aussi employée par le Gantt, `gantt-row-days.ts`). */
+export const originWords = (origin: ResolvedCalendar['origin'], person: string | null): string =>
+  origin === 'person' ? `jours de ${person ?? ''}` : origin === 'project' ? 'jours du projet' : origin === 'default' ? DEPARTURE_DAYS : 'jours de l’équipe';
+const originOf = (r: ResolvedCalendar): string => originWords(r.origin, r.person);
 
 /**
  * Jours à compter pour une personne (Q1 : la personne nommée responsable, sinon l'équipe ; chaque jour compté prend le rythme en vigueur ce jour-là, CAL-r). **L'écran ne devine

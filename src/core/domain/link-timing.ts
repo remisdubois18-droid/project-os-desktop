@@ -225,3 +225,18 @@ export const lagLong = (lag: number): string => `${lag > 0 ? '+ ' : lag < 0 ? '�
 export const timingShort = (type: DependencyType, lag: number): string => `${DEPENDENCY_TYPE_LABELS[type]}, ${lagShort(lag)}`;
 /** « début → début, + 2 jours ». */
 export const timingLong = (type: DependencyType, lag: number): string => `${DEPENDENCY_TYPE_LABELS[type]}, ${lagLong(lag)}`;
+
+/**
+ * Phrase d'un changement de type ou de décalage (historique, action `updated` de `links.update`) : « début → début, + 2 jours (avant : fin → début,
+ * 0 jour) » ; `null` si les changements ne portent ni type ni décalage lisibles.
+ */
+export function timingChangeText(changes: readonly { field: string; before: unknown; after: unknown }[] | null | undefined): string | null {
+  const type = changes?.find((c) => c.field === 'dependencyType');
+  const lag = changes?.find((c) => c.field === 'lagDays');
+  if (!type && !lag) return null;
+  const typeOf = (v: unknown): DependencyType => (isDependencyType(v) ? v : 'fs');
+  const lagOf = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) ? v : 0);
+  const before = { type: typeOf(type?.before ?? type?.after), lag: lagOf(lag?.before ?? lag?.after) };
+  const after = { type: typeOf(type?.after ?? type?.before), lag: lagOf(lag?.after ?? lag?.before) };
+  return `${timingLong(after.type, after.lag)} (avant : ${timingLong(before.type, before.lag)})`;
+}

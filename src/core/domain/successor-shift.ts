@@ -56,6 +56,8 @@ export interface ShiftInput {
   calendar: WorkCalendar | null;
   /** Éléments du projet (pour dire « hors de la vue » plutôt que « autre projet ») ; absent : tout lien non externe vers un inconnu est « hors de la vue ». */
   projectItemIds?: ReadonlySet<string>;
+  /** Lien ajouté ou changé dans le Gantt : seul ce lien est suivi depuis la tâche `moved` (ses autres liens ne sont pas rouverts). */
+  via?: { pred: string; succ: string };
   max?: number;
 }
 
@@ -180,7 +182,8 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
     }
     if (!changed.has(id)) continue;
     const p = dates.get(id)!;
-    for (const l of out.get(id) ?? []) {
+    const via = a.via;
+    for (const l of (out.get(id) ?? []).filter((x) => !via || id !== a.moved.id || x.succ === via.succ)) {
       const timing = effectiveTiming({ type: l.type, lag: l.lag });
       if (l.external) {
         keep(l.succ, 'other_project');
