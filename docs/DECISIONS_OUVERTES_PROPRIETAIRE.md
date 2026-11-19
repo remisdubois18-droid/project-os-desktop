@@ -302,3 +302,11 @@ arrivera dans une relance de la session concernée.
     seulement le sien ? Proposé : seulement le sien ; l'Administrateur voit tout.
 16. **[Répondu le 2026-11-18, D-256 : « Prévenir avant » — avertissement avant l'envoi de la voix, à appliquer par une relance d'IA-ANON]** **IA (IA-ANON)** : la transcription en ligne envoie la voix, donc les noms prononcés, sans masquage possible. La réserver
     au moteur du PC, ou seulement le dire avant l'envoi ? Proposé : rien ne change pour l'instant, la limite est écrite au guide.
+
+**Questions des relectures des études et d'IA-ANON (2026-11-19)** — toutes répondues.
+17. **[Répondu le 2026-11-19, D-256 : « Non, anonymat total »]** Sondage « anonyme » : l'organisateur peut-il savoir qui a envoyé un fichier ?
+    → Aucune réponse par fichier dans un sondage anonyme.
+18. **[Répondu le 2026-11-19, D-256 : « Non il faut créer son propre tableau blanc du coup tu reprends ce qui fonctionne et on améliore »]**
+    Tableau blanc (Excalidraw : licences et failles) → tableau blanc construit par nous, composants libres relus.
+19. **[Répondu le 2026-11-19, D-256 : « Ajouter souligné et liens »]** Éditeur riche : format des descriptions → souligné et liens ajoutés.
+20. **[Répondu le 2026-11-19, D-256 : « Oui, 4 lettres et + »]** IA : nom de famille seul d'une personne connue masqué (4 lettres et plus).
