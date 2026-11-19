@@ -725,3 +725,92 @@ PNG par `canvas`. **Propositions à valider** : DS-2 (titres des tâches), quest
 **Limites d'ensemble.** Rien n'a été essayé sous Windows ni sur l'application empaquetée. Aucun outil d'accessibilité n'a mesuré
 les contrastes. Aucun logiciel Visio n'a ouvert un `.vsdx` exporté. L'intégration sur le produit assemblé (avec EDITEUR,
 SONDAGES, GANTT-LIENS) reste à faire par l'orchestrateur.
+
+### 2026-11-19 — Relance 1 (relecture adverse indépendante : « à corriger »)
+
+Partie de `claude/schemas`. Licences, SVG et impression jugés conformes : non changés hors des points ci-dessous. Hors de cette
+relance (orchestrateur) : DS-1 (`equivalentTo`), DS-6, DS-7, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md` — non
+touchés. Aucun contrat changé (`documents.ts` non touché ; `print-html.ts` : seulement mon bloc SCHEMAS de T0).
+
+**1. Libellé en cours de saisie perdu — fait.** `DiagramEditor.tsx:142` `flushLabel()` fond dans le modèle le libellé du nœud
+**et** celui d'un lien en cours de saisie, et rend le modèle à jour (`null` si le libellé est refusé : le geste ne se fait
+pas). Appelée au début de `add` (l. 205), de `save` (l. 167, le contenu envoyé est le modèle fondu ; plus de `useCallback`), et
+passée à T2b comme `current` (l. 494) : `TaskFromBranch.tsx:53` part du modèle fondu (titre de la tâche = libellé tapé).
+`apply` reçoit la base de l'opération (pile d'annulation juste). Un libellé saisi non validé compte comme changement non
+enregistré pour la garde de sortie (l. 192). e2e `schemas-t2-carte.spec.ts` : « Alt + N, saisir, Alt + N, saisir, Ctrl + S »
+sans Entrée. **Rouge** (produit d'avant) : `n5` et `n6` enregistrés « Nouvelle idée » au lieu de « Budget » et « Devis » ;
+**vert** ensuite. Limite : pour T2b, aucun essai rouge n'est constructible à l'écran (cliquer ou tabuler vers le bouton fait
+perdre le focus au champ, ce qui validait déjà) ; le fond reste en garde.
+
+**2. PNG d'un grand schéma — fait (réduction).** `src/core/diagrams/png.ts` : `PNG_MAX_REDUCTION = 64` (l. 75), `PNG_MAX_PIXELS`
+(l. 80, surface visée par l'écran, pas une borne du service), `pngSize` (l. 83), `pngMatchesDrawing` admet les agrandissements
+1 à 4 **et** les réductions 1/2 à 1/64 arrondies au point, rien d'autre (l. 90) ; `pngScaleFor` (l. 103) : commentaire corrigé
+(2 si l'image agrandie garde au plus 8 192 points de côté, sinon 1 si le dessin tient, sinon la plus petite réduction qui
+suffit, `null` si aucune). `png-export.ts:26,44` : refus à l'écran avec une phrase qui renvoie au SVG ou au PDF (aucun facteur,
+ou canevas que le poste ne tient pas) ; `ExportActions.tsx:63,67` : réduction dite à la personne, refus du service complété par
+le renvoi au SVG ou au PDF. `diagram-export.ts:112` : message de refus des dimensions mis à jour. Guide : export PNG.
+Essais : `tests/unit/schemas-r1-png.test.ts` **rouge** (5 échecs sur 5) puis vert ; e2e `schemas-t4-exports` (procédure de
+**64** étapes : à 260 points d'écart, 63 étapes font 16 308 points, sous la borne) **rouge** (aucun fichier écrit en 60 s) puis
+vert (image de la moitié du dessin, phrase affichée). `schemas-t4-png` : la moitié (150 × 60) n'est plus un rapport refusé —
+remplacée par 2/3 (200 × 80) ; changement voulu.
+
+**3. Mineurs.**
+- Phrase « pas un schéma valide » réservée à `VALIDATION` — **fait** : `DiagramEditor.tsx:319`. Un autre refus (fichier
+  altéré, droit) ne montre que le message du service.
+- Dernière version invalide — **fait (écran)** : nouveau `features/diagrams/open-latest-valid.ts` : après un refus
+  `VALIDATION` de la dernière version, `documents.get` (liste des versions, même droit que la lecture) puis relecture des
+  versions précédentes, **au plus 20** ; tout autre refus (droit, fichier altéré, introuvable) est rendu tel quel, jamais
+  contourné. L'éditeur (l. 91, l. 372) ouvre la dernière version valide, le dit, se marque « modifié » (les exports attendent ;
+  Enregistrer fait la version suivante à partir d'elle, `baseVersion` = dernière version rangée). `diagram-store.ts` **non
+  changé** : le service refuse toujours la dernière version non valide (contrat inchangé ; les exports ne lisent jamais « au
+  mieux »). `documents.get` ajouté à la liste fermée de `schemas-t2-garde-paquets`. Essais : `tests/unit-web/schemas-r1-derniere-valide.test.ts`
+  **rouge** (module absent) puis 6 verts ; e2e `schemas-t2-carte-reliee` (version 3 hostile → version 2 ouverte, phrase,
+  version 4 enregistrée ; fichier altéré → message du service sans la phrase) **rouge** puis vert.
+- Libellé d'un lien en champ contrôlé — **fait** : `DiagramEditor.tsx:72, 513` (brouillon tenu à côté du modèle, fondu par
+  `flushLabel` à la perte du focus, à Entrée, à Ctrl + S ; Échap l'abandonne). e2e : Ctrl + Z ramène le champ à vide, Ctrl + S
+  pendant la saisie enregistre le libellé. **Rouge** (« Hébergeur » restait après Ctrl + Z) puis vert.
+- « Disposer automatiquement » sur le modèle à jour — **fait** : `DiagramEditor.tsx:111` (`latest`), l. 357 (`onLayout` lit le
+  modèle et la sélection au moment où le module arrive). e2e : clic puis Alt + N dans la même tâche du navigateur. **Rouge**
+  (6 nœuds au lieu de 7 : l'ajout était écrasé) puis vert.
+- `print-html.ts:134` : un `figures` qui n'est pas un tableau est **refusé** (« les figures sont une liste de modèles de
+  schéma »), avant le contrôle du nombre. Ligne modifiée : celle de mon bloc SCHEMAS de T0 (aucune ligne d'avant le chantier).
+- Coupe par signe — **fait** : `svg-writer.ts:57` (`splitSigns`) : largeur comptée et coupe faite en signes dans `wrapLabel`,
+  « … » compris ; largeur d'un libellé de lien en signes (l. 146). `model-ops.ts:20` `cleanLabel` : la borne du modèle reste
+  300 unités, mais un caractère à cheval sur la borne est retiré entier. Essais `tests/unit/schemas-r1-impression-signes.test.ts`
+  et `tests/unit-web/schemas-r1-signes.test.ts` : **rouges** 9 sur 12 (l'essai « SVG sans moitié de caractère » passait déjà
+  avec ce libellé ; gardé en garde), puis 12 verts.
+- Limite DS-1 écrite au guide — **fait** : « Limites à connaître » (`04-projets-vues.md` ≈ l. 1263) : en équipe, la reprise
+  d'un schéma sur les autres postes suit le droit d'importer (ou de générer) un document, pas « Créer un schéma » seul. Aussi
+  écrits : dernière version invalide, libellé en cours de saisie, PNG réduit.
+
+**Mutations (une à la fois, fichier rétabli après chacune) : 8 lancées, 8 tuées** — réductions non admises par le service ;
+surface non bornée ; aucune réduction choisie ; `figures` non tableau ignoré ; `cleanLabel` coupant un signe ; « … » posé par
+unité UTF-16 ; refus d'une autre nature contourné sur une version ancienne ; recherche non bornée. Les corrections de l'éditeur
+sont tuées par les e2e rouges ci-dessus (produit reconstruit sans puis avec chaque correctif).
+
+**Commandes exécutées (décomptes recopiés de la sortie).**
+- Conteneur sans `node_modules` au départ : `npm ci --ignore-scripts`, puis `node install.js` d'Electron et `npm rebuild`.
+- Début : `npm run typecheck` : passe. `node scripts/controle/check-overlaps.mjs --statique --chantier SCHEMAS` : Bloquants
+  nouveaux (0), Bloquants déjà connus (0), À examiner (2 : UC-21, UC-16 partagés), Informations (1 : CH-131) ; « Verdict : aucun
+  chevauchement trouvé ».
+- `npm run typecheck` : passe. `npm run lint:boundaries` : « Frontières d’architecture : conformes. » `npm run licenses` :
+  passe. `node scripts/build.mjs` : « Build terminé : dist/ (66 paquets regroupés…) ».
+- `npx vitest run` sur 41 fichiers (tous les `schemas-*`, et les essais qui lisent le guide ou l'impression) : « Test Files
+  41 passed (41) », « Tests 494 passed (494) ».
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `schemas-t2-carte`, `schemas-t2-carte-reliee`, `schemas-t2b-tache`,
+  `schemas-t3-procedure`, `schemas-t4-exports` (`--trace off`) : « 8 passed ».
+- Fin : `npm run typecheck` : passe ; `check-overlaps --statique --chantier SCHEMAS` : 0 bloquant nouveau, 0 connu, 2 « à
+  examiner » (UC-16, UC-21), 1 information (CH-131) ; « Verdict : aucun chevauchement trouvé ».
+- Non lancés : la suite complète (`npm test`), la suite e2e complète ; aucun essai sous Windows ni sur l'application empaquetée.
+
+**Fichiers.** Nouveaux : `src/renderer/features/diagrams/open-latest-valid.ts` ; `tests/unit/schemas-r1-png.test.ts`,
+`tests/unit/schemas-r1-impression-signes.test.ts`, `tests/unit-web/schemas-r1-derniere-valide.test.ts`,
+`tests/unit-web/schemas-r1-signes.test.ts`. Modifiés (mes fichiers) : `features/diagrams/{DiagramEditor.tsx,TaskFromBranch.tsx,
+ExportActions.tsx,png-export.ts,model-ops.ts}`, `src/core/diagrams/{png.ts,svg-writer.ts}`, `backend/modules/documents/diagram-export.ts`,
+`tests/e2e/schemas-t2-carte.spec.ts`, `schemas-t2-carte-reliee.spec.ts`, `schemas-t4-exports.spec.ts`,
+`tests/unit/schemas-t2-garde-paquets.test.ts`, `schemas-t4-png.test.ts`. Passage borné : `src/core/documents/print-html.ts`
+(+5 −1, dans mon bloc). Partagé : `docs/guide/04-projets-vues.md` (+16 −3, dans ma section « Les schémas »).
+
+**Limites et points ouverts.** Un PNG réduit peut avoir des libellés petits (dit à l'écran et au guide). La recherche de la
+dernière version valide s'arrête à vingt versions plus anciennes. La reprise d'une version ancienne exige le droit d'écrire ;
+en lecture seule, la version valide est montrée, sans enregistrement possible. DS-1 reste ouverte (orchestrateur).

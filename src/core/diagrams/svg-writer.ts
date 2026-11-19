@@ -51,7 +51,15 @@ export function displayLabel(text: string): string {
   return t === '' ? '(sans titre)' : t;
 }
 
-/** Coupe un libellé en lignes d'au plus `maxChars` caractères, `maxLines` lignes ; la suite est remplacée par « … ». */
+/** Nombre de signes d'un texte (un caractère hors du plan de base compte pour un, pas pour deux unités UTF-16). */
+const signs = (text: string): number => Array.from(text).length;
+/** Début et suite d'un texte coupé après `n` signes : un caractère n'est jamais coupé en deux. */
+function splitSigns(text: string, n: number): [string, string] {
+  const all = Array.from(text);
+  return [all.slice(0, n).join(''), all.slice(n).join('')];
+}
+
+/** Coupe un libellé en lignes d'au plus `maxChars` signes, `maxLines` lignes ; la suite est remplacée par « … ». */
 export function wrapLabel(text: string, maxChars: number, maxLines: number): string[] {
   const width = Math.max(4, Math.floor(maxChars));
   const limit = Math.max(1, Math.floor(maxLines));
@@ -61,7 +69,7 @@ export function wrapLabel(text: string, maxChars: number, maxLines: number): str
     let word = raw;
     while (word !== '') {
       const candidate = current ? `${current} ${word}` : word;
-      if (candidate.length <= width) {
+      if (signs(candidate) <= width) {
         current = candidate;
         break;
       }
@@ -70,15 +78,16 @@ export function wrapLabel(text: string, maxChars: number, maxLines: number): str
         current = '';
         continue;
       }
-      // Mot plus long que la ligne : coupé.
-      lines.push(word.slice(0, width));
-      word = word.slice(width);
+      // Mot plus long que la ligne : coupé entre deux signes.
+      const [head, rest] = splitSigns(word, width);
+      lines.push(head);
+      word = rest;
     }
   }
   if (current) lines.push(current);
   if (lines.length <= limit) return lines;
   const kept = lines.slice(0, limit);
-  kept[limit - 1] = `${kept[limit - 1]!.slice(0, width - 1)}…`;
+  kept[limit - 1] = `${splitSigns(kept[limit - 1]!, width - 1)[0]}…`;
   return kept;
 }
 
@@ -134,7 +143,7 @@ function linkSvg(a: Box, b: Box, opts: { arrow: boolean; aDiamond: boolean; bDia
   const text = opts.label?.trim();
   if (text) {
     const lines = wrapLabel(text, 28, 2);
-    const w = Math.max(...lines.map((l) => l.length)) * CHAR_W + 10;
+    const w = Math.max(...lines.map((l) => signs(l))) * CHAR_W + 10;
     const h = lines.length * LINE_HEIGHT + 4;
     const cx = (from.x + to.x) / 2;
     const cy = (from.y + to.y) / 2;
