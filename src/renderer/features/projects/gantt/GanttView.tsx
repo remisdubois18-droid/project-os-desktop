@@ -2,10 +2,13 @@
  * Vue Gantt d'un Planning (BAO-3, UC-16 ; UC-20 en lecture pour les jalons de phase). Le dessin est celui de SVAR React Gantt (édition gratuite, MIT,
  * `docs/DEPENDENCIES.md`) ; tout le reste vient du produit :
  * - période d'un élément : `planningSpan`, la même règle que la frise ; filtre commun des vues : `useViewFilter` ;
- * - dépendances : liens `depends_on` lus par `links.list`, écrits par `links.create` / `links.delete` (fin → début seulement) ;
+ * - dépendances : liens `depends_on` lus par `links.list`, écrits par `links.create` / `links.update` / `links.delete` ; quatre types et un décalage
+ *   (GANTT-LIENS, D-258), à la souris (les quatre bouts de SVAR, table `SVAR_TO_TYPE`) et au clavier (formulaire, « Changer… ») ;
  * - chemin critique et marges : `criticalPath` du noyau, chaque élément sur les jours de la personne en charge (`loadDueDays`, relance 1, D-256), sinon
  *   sur ceux de l'équipe (`loadTeamCalendar`, aussi pour les hachures) ; l'origine des jours est dite sur chaque ligne ; aucune fonction PRO de SVAR ;
- * - dates : `items.update` avec `rev`, puis « Annuler » (`gantt-write.ts`) ; jamais un recalcul des successeurs ;
+ * - dates : `items.update` avec `rev`, puis « Annuler » (`gantt-write.ts`) ; un geste qui bouge un élément (ou un lien ajouté ou changé ici) repousse
+ *   juste assez ses successeurs non terminés et non annulés (`successor-shift.ts` du noyau, `gantt-shift.ts`), jamais avancés (D-258), en un seul
+ *   « Annuler » ;
  * - droits : lus sans trace (`decisionFor`, `callIfAllowed`), `projectWritable`, `isCopy` ; sinon lecture seule, dite par une phrase.
  * Accessibilité : une liste lisible au lecteur d'écran donne chaque ligne (début, fin, durée, marges, critique, prédécesseurs) ; Alt + flèches y déplacent
  * et allongent d'un jour de travail ; chaque changement est annoncé dans une zone `aria-live` ; « Annuler » est un bouton atteignable au clavier.
@@ -13,6 +16,7 @@
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { DEPENDENCY_TYPES, effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
@@ -35,10 +39,9 @@ import { dropShift, isoOf, localDate, stepper, svarEnd } from './gantt-dates';
 import * as M from './gantt-messages';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
-import { createLink, deleteLink, undoChange, writeDates, type GanttCall, type GanttUndo, type Outcome } from './gantt-write';
+import { createLink, deleteLink, undoChange, updateLink, writeShift, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
+import { accessChanged, accountUnreadSentence, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, type ShiftContext } from './gantt-shift';
 import './gantt.css';
-
-const accessChanged = (n: readonly ChangeNotice[]) => n.some((x) => x.entityKind.startsWith('access') || x.entityKind === 'workspace');
 
 export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -60,15 +63,17 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const team = useQuery(() => loadTeamCalendar(projectId), [projectId], planRefresh(projectId));
   const calendar = team.data?.calendar ?? null;
   // Jours de chaque personne en charge (relance 1) : même lecture que les échéances en jours de travail (`loadDueDays`), aucune méthode nouvelle.
+  // Relus aussi quand les droits ou le compte changent (suite de BAO-3 : `dueDaysRefresh`). `accountKey` nul : le compte de l'écran n'a pas pu être lu.
   const dueDays = useQuery(
     async () => {
       const scope = await readScreenScope();
       // Enveloppé : une fonction rendue telle quelle serait prise par React pour une fonction de mise à jour de l'état.
-      return { of: await loadDueDays(scope.me ?? '', toIsoDate(new Date()), projectId) };
+      return { of: await loadDueDays(scope.me ?? '', toIsoDate(new Date()), projectId), accountKey: scope.accountKey };
     },
     [projectId],
-    planRefresh(projectId),
+    dueDaysRefresh(projectId),
   );
+  const accountUnread = accountUnreadSentence(dueDays.data);
   const rights = useQuery<GanttRights>(() => ganttRights({ projectId, copy, writable: writableProject, decide: decisionFor }), [projectId, copy, writableProject], accessChanged);
   const can = rights.data ?? NO_RIGHTS;
   const readOnlySentence = readOnlyOf(copy, writableProject);
@@ -113,7 +118,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
   const run = useCallback(
     async <T,>(work: () => Promise<Outcome<T>>, done: (value: T) => { text: string; undo: GanttUndo | null }) => {
-      if (busyRef.current) return;
+      if (busyRef.current) return say(M.BUSY);
       busyRef.current = true;
       setBusy(true);
       try {
@@ -129,27 +134,63 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   );
   const gcall = call as unknown as GanttCall;
 
-  /** Applique un plan de dates (souris ou clavier). */
+  // Repoussement des successeurs (GANTT-LIENS) : entrée du plan, lue au moment du geste.
+  const projectItemIds = useMemo(() => new Set(ctx.items.map((i) => i.id)), [ctx.items]);
+  const shiftCtx = (): ShiftContext => ({ def, model, rowDays, team: calendar, projectItemIds, currentItem, refOf });
+
+  /**
+   * Écrit un geste composé : d'abord `first` (dates de la tâche du geste, ou rien pour un lien), puis les successeurs repoussés ; un seul « Annuler ».
+   * Un arrêt en cours dit ce qui n'est pas écrit et garde l'annulation de la partie écrite.
+   */
+  const writeComposite = async (
+    first: { item: Item; fields: Record<string, string>; before: Record<string, string | null> } | null,
+    w: Extract<ReturnType<typeof successorWrites>, { ok: true }>,
+  ): Promise<{ undo: ShiftUndo; written: { ref: string; days: number }[]; stopped: string | null; failedWhy: string | null }> => {
+    const writes = [...(first ? [{ item: first.item, fields: first.fields, before: first.before }] : []), ...w.writes];
+    const r = await writeShift(gcall, writes, keep);
+    const offset = first ? 1 : 0;
+    const written = w.writes.slice(0, Math.max(0, r.steps.length - offset)).map((x) => ({ ref: x.ref, days: x.days }));
+    let stopped: string | null = null;
+    if (r.failed) {
+      const failedAt = writes.findIndex((x) => x.item.id === r.failed!.itemId);
+      const notWritten = writes.slice(failedAt).map((x) => refOf(x.item.id));
+      stopped = M.shiftStopped(refOf(r.failed.itemId), r.failed.why, notWritten);
+    }
+    return { undo: { kind: 'shift', steps: r.steps }, written, stopped, failedWhy: r.failed?.why ?? null };
+  };
+
+  /** Applique un plan de dates (souris ou clavier), puis repousse les successeurs. */
   const applyPlan = (row: GanttRow, plan: DatePlan, kind: 'move' | 'resize') => {
     if (!plan.ok) return say(plan.why);
     const item = currentItem(row.id);
-    if (!item) return;
+    const blocked = gestureBlocked(busyRef.current, !!item);
+    if (blocked || !item) return say(blocked ?? M.ITEM_GONE);
+    const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end });
+    if (!w.ok) return say(w.why);
+    const base = row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end);
     void run(
-      () => writeDates(gcall, item, plan.fields, plan.before, keep),
-      (undo) => ({
-        text: row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end),
-        undo,
+      async () => {
+        const r = await writeComposite({ item, fields: plan.fields, before: plan.before }, w);
+        // Rien d'écrit (la tâche du geste refusée) : échec, l'annulation précédente reste offerte.
+        if (r.undo.steps.length === 0) return { ok: false as const, why: r.failedWhy ?? '' };
+        return { ok: true as const, value: r };
+      },
+      (r) => ({
+        text: r.stopped ? `${base} ${r.stopped}` : shiftText(base, w, r.written),
+        // Aucun successeur : l'annulation d'avant (les dates d'un élément), inchangée.
+        undo: r.undo.steps.length === 1 && w.writes.length === 0 ? r.undo.steps[0]! : r.undo,
       }),
     );
   };
   const refusal = (row: GanttRow): string | null => (row.phase ? M.PHASE_READONLY : !can.items ? readOnlySentence : null);
 
   const keyMove = (row: GanttRow, n: number, resize: boolean) => {
-    if (busyRef.current) return;
+    // Suite de BAO-3 : un geste ignoré le dit (écriture en cours, élément introuvable).
+    if (busyRef.current) return say(M.BUSY);
     const refused = refusal(row);
     if (refused) return say(refused);
     const item = currentItem(row.id);
-    if (!item) return;
+    if (!item) return say(M.ITEM_GONE);
     // Un jour de travail de la personne en charge (sinon de l'équipe) ; la fin montrée est relue sur l'élément le plus récent.
     const step = stepper(calOf(row.id));
     const shift = (iso: string) => step(iso, n);
@@ -163,19 +204,55 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     keyMove(row, e.key === 'ArrowRight' ? 1 : -1, e.shiftKey);
   };
 
-  const addLink = (pred: string, succ: string) => {
+  /** Successeurs à repousser après un lien ajouté ou changé : seul ce lien est suivi depuis le prédécesseur, à ses dates actuelles. */
+  const linkShift = (pred: string, succ: string, timing: Timing): ReturnType<typeof successorWrites> => {
+    const p = model.planTasks.find((x) => x.id === pred);
+    if (!p || p.start === null || p.end === null) return { ok: true, writes: [], kept: [], note: null };
+    const w = successorWrites(shiftCtx(), { id: pred, start: p.start, end: p.end }, withLink(model.cpmLinks, pred, succ, timing), { pred, succ });
+    // Sans le droit de changer les dates : le lien est écrit, aucun successeur n'est repoussé, et la phrase le dit.
+    if (w.ok && w.writes.length > 0 && !can.items) return { ok: true, writes: [], kept: w.kept, note: M.SHIFT_NO_RIGHTS };
+    return w;
+  };
+
+  const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }) => {
     void run(
-      () => createLink(gcall, { projectId, pred, succ, existing: model.links }),
-      (undo) => ({ text: M.announceLinked(refOf(succ), refOf(pred)), undo: { kind: 'link-created', linkId: undo.linkId } }),
+      async () => {
+        const c = await createLink(gcall, { projectId, pred, succ, existing: model.links, timing });
+        if (!c.ok) return c;
+        const base = M.announceLinkedTimed(refOf(succ), refOf(pred), timing.type, timing.lag);
+        const w = linkShift(pred, succ, timing);
+        if (!w.ok) return { ok: true as const, value: { text: `${base} ${w.why}`, undo: { kind: 'link-created', linkId: c.value.linkId } as GanttUndo } };
+        if (w.writes.length === 0) return { ok: true as const, value: { text: shiftText(base, w, []), undo: { kind: 'link-created', linkId: c.value.linkId } as GanttUndo } };
+        const r = await writeComposite(null, w);
+        return { ok: true as const, value: { text: r.stopped ? `${base} ${r.stopped}` : shiftText(base, w, r.written), undo: { ...r.undo, link: { kind: 'link-created', linkId: c.value.linkId } } as GanttUndo } };
+      },
+      (v) => v,
     );
   };
-  const removeLink = (linkId: string, pred: string, succ: string) => {
-    void run(() => deleteLink(gcall, { projectId, linkId, pred, succ }), (undo) => ({ text: M.announceUnlinked(refOf(succ), refOf(pred)), undo }));
+  const changeLink = (linkId: string, pred: string, succ: string, before: Timing, after: Timing) => {
+    void run(
+      async () => {
+        const u = await updateLink(gcall, { projectId, linkId, before, after });
+        if (!u.ok) return u;
+        const undoLink = { kind: 'link-updated', projectId, linkId, before, after } as const;
+        const base = M.announceLinkChanged(refOf(succ), refOf(pred), after.type, after.lag);
+        const w = linkShift(pred, succ, after);
+        if (!w.ok) return { ok: true as const, value: { text: `${base} ${w.why}`, undo: undoLink as GanttUndo } };
+        if (w.writes.length === 0) return { ok: true as const, value: { text: shiftText(base, w, []), undo: undoLink as GanttUndo } };
+        const r = await writeComposite(null, w);
+        return { ok: true as const, value: { text: r.stopped ? `${base} ${r.stopped}` : shiftText(base, w, r.written), undo: { ...r.undo, link: undoLink } as GanttUndo } };
+      },
+      (v) => v,
+    );
+  };
+  const removeLink = (linkId: string, pred: string, succ: string, timing?: Timing) => {
+    void run(() => deleteLink(gcall, { projectId, linkId, pred, succ, ...(timing ? { timing } : {}) }), (undo) => ({ text: M.announceUnlinked(refOf(succ), refOf(pred)), undo }));
   };
 
   // Gestes de SVAR interceptés : la vue écrit elle-même, puis les données relues redessinent le diagramme (rien n'est appliqué par SVAR).
-  const live = useRef({ model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx });
-  live.current = { model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx };
+  const busy0 = () => busyRef.current;
+  const live = useRef({ model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 });
+  live.current = { model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 };
   const init = useCallback((api: IApi) => {
     api.intercept('update-task', (ev: { id: string | number; task: Partial<ITask>; diff?: number; inProgress?: boolean }) => {
       if (ev.inProgress) return false;
@@ -188,26 +265,34 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         return false;
       }
       const item = L.currentItem(row.id);
-      if (!item) return false;
+      const blocked = gestureBlocked(L.busy(), !!item);
+      if (blocked || !item) {
+        L.say(blocked ?? M.ITEM_GONE);
+        return false;
+      }
       const def = L.ctx.method.definition;
       const diff = ev.diff;
-      // La dépose s'aligne sur les jours de travail de la personne en charge (question 5 de la fiche, relance 1).
+      // La dépose s'aligne sur les jours de travail de la personne en charge (question 5 de la fiche, relance 1). Suite de BAO-3 : la période part de
+      // l'élément le plus récent (comme le clavier), jamais de la ligne du modèle, peut-être périmée après un geste rapide.
       const cal = L.calOf(row.id);
+      const span = mouseSpan(def, item, row.milestone) ?? { start: row.start, end: row.end };
       const hasStart = ev.task.start !== undefined;
       const hasEnd = ev.task.end !== undefined;
-      if ((hasStart && hasEnd) || row.milestone) L.applyPlan(row, planMove(def, item, dropShift(cal, row.start, diff)), 'move');
-      else if (hasEnd) L.applyPlan(row, planResizeEnd(def, item, row.end, dropShift(cal, row.end, diff)), 'resize');
-      else if (hasStart) L.applyPlan(row, planResizeStart(def, item, row.start, row.end, dropShift(cal, row.start, diff)), 'resize');
+      if ((hasStart && hasEnd) || row.milestone) L.applyPlan(row, planMove(def, item, dropShift(cal, span.start, diff)), 'move');
+      else if (hasEnd) L.applyPlan(row, planResizeEnd(def, item, span.end, dropShift(cal, span.end, diff)), 'resize');
+      else if (hasStart) L.applyPlan(row, planResizeStart(def, item, span.start, span.end, dropShift(cal, span.start, diff)), 'resize');
       return false;
     });
     api.intercept('add-link', (ev: { link: { source?: string | number; target?: string | number; type?: string } }) => {
       const L = live.current;
       const pred = String(ev.link.source);
       const succ = String(ev.link.target);
+      // Les quatre types de SVAR sont acceptés (GANTT-LIENS) et convertis par une table unique (`SVAR_TO_TYPE`).
+      const type = typeOfSvar(ev.link.type);
       if (!L.can.linkCreate) L.say(M.LINKS_READONLY);
-      else if (ev.link.type !== 'e2s') L.say(M.LINK_TYPE_REFUSED);
+      else if (type === null) L.say(M.LINK_TYPE_REFUSED);
       else if (isPhaseRow(pred) || isPhaseRow(succ)) L.say(M.PHASE_READONLY);
-      else L.addLink(pred, succ);
+      else L.addLink(pred, succ, { type, lag: 0 });
       return false;
     });
     api.intercept('delete-link', (ev: { id: string | number }) => {
@@ -215,7 +300,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       const link = L.model.links.find((l) => l.id === String(ev.id));
       if (!link) return false;
       if (!L.can.linkDelete) L.say(M.LINKS_READONLY);
-      else L.removeLink(link.id, link.pred, link.succ);
+      else L.removeLink(link.id, link.pred, link.succ, effectiveTiming(link));
       return false;
     });
     // Ni éditeur, ni ajout, ni suppression, ni réordonnancement de SVAR : la fiche de l'élément s'ouvre à la place de l'éditeur.
@@ -234,7 +319,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     setBusy(true);
     try {
       const r = await undoChange(gcall, u, keep);
-      setMessage(r.ok ? { text: M.announceUndone, undo: null } : { text: M.undoRefused(r.why), undo: null });
+      const report = r.ok ? (r.value as UndoReport | null) : null;
+      setMessage(
+        r.ok
+          ? { text: report ? M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why }))) : M.announceUndone, undo: null }
+          : { text: M.undoRefused(r.why), undo: null },
+      );
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -262,7 +352,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       }),
     [model, scheduled],
   );
-  const svarLinks = useMemo(() => model.links.map((l) => ({ id: l.id, source: l.pred, target: l.succ, type: 'e2s' as const })), [model]);
+  // Chaque flèche prend son vrai type (GANTT-LIENS) ; SVAR ne dessine pas le décalage : la liste et la phrase de l'annonce le disent en texte.
+  const svarLinks = useMemo(() => model.links.map((l) => ({ id: l.id, source: l.pred, target: l.succ, type: TYPE_TO_SVAR[l.type ?? 'fs'] })), [model]);
   const scales = useMemo(
     () => [
       { unit: 'month', step: 1, format: (d: Date) => `${M.MONTHS[d.getMonth()]} ${d.getFullYear()}` },
@@ -289,6 +380,26 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const linkable = model.rows.filter((r) => !r.phase);
   const [succSel, setSuccSel] = useState('');
   const [predSel, setPredSel] = useState('');
+  const [typeSel, setTypeSel] = useState<DependencyType>('fs');
+  const [lagText, setLagText] = useState('0');
+  // « Changer… » d'un prédécesseur : le lien ouvert et ses deux champs.
+  const [editing, setEditing] = useState<{ linkId: string; type: DependencyType; lag: string } | null>(null);
+  const submitAdd = () => {
+    if (!succSel || !predSel) return;
+    const lag = parseLag(lagText);
+    if (lag === null) return say(M.LAG_INVALID);
+    addLink(predSel, succSel, { type: typeSel, lag });
+  };
+  const submitChange = (l: { id: string; pred: string; succ: string; type?: DependencyType; lag?: number }) => {
+    if (!editing) return;
+    const lag = parseLag(editing.lag);
+    if (lag === null) return say(M.LAG_INVALID);
+    const before = effectiveTiming(l);
+    const after = { type: editing.type, lag };
+    setEditing(null);
+    if (before.type === after.type && before.lag === after.lag) return;
+    changeLink(l.id, l.pred, l.succ, before, after);
+  };
   const marginOf = (r: GanttRow, s: ScheduledTask | undefined, key: 'totalFloat' | 'freeFloat'): string =>
     r.phase ? '—' : model.cancelled.has(r.id) ? 'hors du calcul (annulé)' : calendar === null ? M.NOT_COMPUTED : s ? M.floatText(s[key]) : 'hors du calcul';
 
@@ -324,6 +435,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       <p className="muted small" data-testid="gantt-rule">
         {M.RULE_SENTENCE} {M.CRITICAL_LEGEND}
       </p>
+      {accountUnread && (
+        <p className="muted small" role="note" data-testid="gantt-account-unread">
+          {accountUnread}
+        </p>
+      )}
 
       <div className="gantt-status" data-testid="gantt-status">
         <span role="status" aria-live="polite" aria-atomic="true" data-testid="gantt-announce">
@@ -415,12 +531,63 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                     ) : (
                       <ul className="gantt-preds">
                         {preds.map((l) => (
-                          <li key={l.id}>
-                            {refOf(l.pred)}
+                          <li key={l.id} data-testid="gantt-pred">
+                            <span data-testid="gantt-pred-text">{M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)}</span>
+                            {can.linkUpdate && (
+                              <button
+                                type="button"
+                                className="btn btn-link btn-sm"
+                                onClick={() => setEditing(editing?.linkId === l.id ? null : { linkId: l.id, type: l.type ?? 'fs', lag: String(l.lag ?? 0) })}
+                                disabled={busy}
+                                aria-expanded={editing?.linkId === l.id}
+                                aria-label={M.CHANGE_LINK(refOf(l.pred))}
+                              >
+                                {M.CHANGE_LINK_TEXT}
+                              </button>
+                            )}
                             {can.linkDelete && (
-                              <button type="button" className="btn btn-link btn-sm" onClick={() => removeLink(l.id, l.pred, l.succ)} disabled={busy} aria-label={M.REMOVE_LINK(refOf(l.pred))}>
+                              <button type="button" className="btn btn-link btn-sm" onClick={() => removeLink(l.id, l.pred, l.succ, effectiveTiming(l))} disabled={busy} aria-label={M.REMOVE_LINK(refOf(l.pred))}>
                                 ×
                               </button>
+                            )}
+                            {editing?.linkId === l.id && (
+                              <form
+                                className="gantt-change-link"
+                                aria-label={M.CHANGE_LINK_TITLE(refOf(l.succ), refOf(l.pred))}
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  submitChange(l);
+                                }}
+                              >
+                                <label>
+                                  {M.ADD_LINK_TYPE}{' '}
+                                  <select value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value as DependencyType })} data-testid="gantt-change-type">
+                                    {DEPENDENCY_TYPES.map((t) => (
+                                      <option key={t} value={t}>
+                                        {M.typeLabel(t)}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>{' '}
+                                <label>
+                                  {M.ADD_LINK_LAG}{' '}
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    size={5}
+                                    value={editing.lag}
+                                    onChange={(e) => setEditing({ ...editing, lag: e.target.value })}
+                                    aria-describedby={`gantt-lag-hint-${view.key}`}
+                                    data-testid="gantt-change-lag"
+                                  />
+                                </label>{' '}
+                                <button type="submit" className="btn btn-secondary btn-sm" disabled={busy}>
+                                  {M.CHANGE_SUBMIT}
+                                </button>{' '}
+                                <button type="button" className="btn btn-link btn-sm" onClick={() => setEditing(null)}>
+                                  {M.CHANGE_CLOSE}
+                                </button>
+                              </form>
                             )}
                           </li>
                         ))}
@@ -459,7 +626,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             aria-label={M.ADD_LINK_TITLE}
             onSubmit={(e) => {
               e.preventDefault();
-              if (succSel && predSel) addLink(predSel, succSel);
+              submitAdd();
             }}
           >
             <h3 className="small">{M.ADD_LINK_TITLE}</h3>
@@ -485,10 +652,29 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 ))}
               </select>
             </label>{' '}
+            <label>
+              {M.ADD_LINK_TYPE}{' '}
+              <select value={typeSel} onChange={(e) => setTypeSel(e.target.value as DependencyType)} data-testid="gantt-link-type">
+                {DEPENDENCY_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {M.typeLabel(t)}
+                  </option>
+                ))}
+              </select>
+            </label>{' '}
+            <label>
+              {M.ADD_LINK_LAG}{' '}
+              <input type="text" inputMode="numeric" size={5} value={lagText} onChange={(e) => setLagText(e.target.value)} aria-describedby={`gantt-lag-hint-${view.key}`} data-testid="gantt-link-lag" />
+            </label>{' '}
             <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || !succSel || !predSel}>
               {M.ADD_LINK_SUBMIT}
             </button>
           </form>
+        )}
+        {(can.linkCreate || can.linkUpdate) && (
+          <p className="muted small" id={`gantt-lag-hint-${view.key}`}>
+            {M.LAG_HINT}
+          </p>
         )}
 
         {model.external.length > 0 && (

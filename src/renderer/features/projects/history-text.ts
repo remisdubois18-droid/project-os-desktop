@@ -2,6 +2,7 @@
 import type { FieldValue, HistoryEvent, Item, LinkEnd, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
+import { timingChangeText } from '../../../core/domain/link-timing';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, journalActionText } from './action-labels';
@@ -156,7 +157,13 @@ export function linkEventDetail(
   return {
     subject: dependency ? 'Dépendance' : 'Lien',
     targetId: from?.id ?? null,
-    detail: ev.action === 'deleted' ? `${fromLabel} ${undone} ${toLabel}${suffix}` : `${fromLabel} ${verb} ${toLabel}${suffix}`,
+    detail:
+      ev.action === 'deleted'
+        ? `${fromLabel} ${undone} ${toLabel}${suffix}`
+        : // GANTT-LIENS : type ou décalage changés (« R-14 dépend de R-12 : début → début, + 2 jours (avant : fin → début, 0 jour) »).
+          ev.action === 'updated' && timingChangeText(ev.changes)
+          ? `${fromLabel} ${verb} ${toLabel}${suffix} : ${timingChangeText(ev.changes)}`
+          : `${fromLabel} ${verb} ${toLabel}${suffix}`,
   };
 }
 
@@ -231,7 +238,9 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
       : ev.action === 'deleted'
         ? 'n’est plus lié à'
         : 'est lié à';
-    return { subject: dependency ? 'Dépendance' : 'Lien', detail: `${mark(from)} ${verb} ${mark(to)}` };
+    // GANTT-LIENS : type ou décalage changés, avant et après.
+    const timing = ev.action === 'updated' ? timingChangeText(ev.changes) : null;
+    return { subject: dependency ? 'Dépendance' : 'Lien', detail: `${mark(from)} ${verb} ${mark(to)}${timing ? ` : ${timing}` : ''}` };
   }
   const type = item ? findType(def, item.typeKey) : undefined;
   const subject = `${item?.ref ?? data.ref ?? MODULE_KIND_LABELS[ev.entityKind] ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;

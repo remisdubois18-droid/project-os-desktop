@@ -9,19 +9,26 @@ export interface GanttRights {
   items: boolean;
   linkCreate: boolean;
   linkDelete: boolean;
+  /** GANTT-LIENS : `links.update` (type et décalage d'un lien), lu par `decide` comme les autres. */
+  linkUpdate: boolean;
 }
-export const NO_RIGHTS: GanttRights = { items: false, linkCreate: false, linkDelete: false };
+export const NO_RIGHTS: GanttRights = { items: false, linkCreate: false, linkDelete: false, linkUpdate: false };
 
 type Decide = (method: string, projectId: string) => Promise<{ permission: string }>;
 
 export async function ganttRights(a: { projectId: string; copy: boolean; writable: boolean; decide: Decide }): Promise<GanttRights> {
   if (a.copy || !a.writable) return NO_RIGHTS;
-  const [u, c, d] = await Promise.all([a.decide('items.update', a.projectId), a.decide('links.create', a.projectId), a.decide('links.delete', a.projectId)]);
-  return { items: u.permission === 'yes', linkCreate: c.permission === 'yes', linkDelete: d.permission === 'yes' };
+  const [u, c, d, l] = await Promise.all([
+    a.decide('items.update', a.projectId),
+    a.decide('links.create', a.projectId),
+    a.decide('links.delete', a.projectId),
+    a.decide('links.update', a.projectId),
+  ]);
+  return { items: u.permission === 'yes', linkCreate: c.permission === 'yes', linkDelete: d.permission === 'yes', linkUpdate: l.permission === 'yes' };
 }
 
 /** Vrai quand aucun geste d'écriture n'est offert. */
-export const isReadonly = (r: GanttRights): boolean => !r.items && !r.linkCreate && !r.linkDelete;
+export const isReadonly = (r: GanttRights): boolean => !r.items && !r.linkCreate && !r.linkDelete && !r.linkUpdate;
 
 /** Phrase de la lecture seule : copie, projet non modifiable, sinon droits du compte. */
 export const readOnlySentence = (copy: boolean, writable: boolean): string => (copy ? READONLY_COPY : !writable ? READONLY_PROJECT : READONLY_RIGHTS);

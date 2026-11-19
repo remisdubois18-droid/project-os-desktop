@@ -96,22 +96,34 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
   const fields = async (it: ItemLite) => (await api<ItemLite>(page, 'items.get', { id: it.id })).fields;
   const announce = view.getByTestId('gantt-announce');
 
-  // Clavier : Alt + flèche droite déplace A d'un jour de travail (vendredi 17 → lundi 20).
+  // GANTT-LIENS (D-258) : un geste du Gantt repousse désormais les successeurs. Le retard sur une dépendance (valeur de BAO-3, inchangée) se montre
+  // quand une date est changée hors du Gantt : A écrit au 14-20 par la méthode, sans repoussement.
+  const a0 = await api<ItemLite & { rev: number }>(page, 'items.get', { id: A.id });
+  await api(page, 'items.update', { id: A.id, rev: a0.rev, fields: { debut: '2031-10-14', echeance: '2031-10-20' } });
+  // A finit maintenant le jour où B commence : retard sur la dépendance, marge négative.
+  await expect(view.getByTestId('gantt-late')).toContainText(B.ref);
+  await expect(row(A).getByTestId('gantt-total-float')).toHaveText('-1 jour (retard)');
+  const a1 = await api<ItemLite & { rev: number }>(page, 'items.get', { id: A.id });
+  await api(page, 'items.update', { id: A.id, rev: a1.rev, fields: { debut: '2031-10-13', echeance: '2031-10-17' } });
+  await expect(view.getByTestId('gantt-late')).toHaveCount(0);
+
+  // Clavier : Alt + flèche droite déplace A d'un jour de travail (vendredi 17 → lundi 20) ; GANTT-LIENS : B et C repoussés d'un jour, puis D (après B).
   const rowButton = row(A).getByTestId('gantt-row');
   await expect(rowButton).toHaveAttribute('aria-keyshortcuts', /Alt\+ArrowRight/);
   await rowButton.focus();
   await page.keyboard.press('Alt+ArrowRight');
-  await expect(announce).toHaveText(`${A.ref} déplacé : du 14/10/2031 au 20/10/2031.`);
+  await expect(announce).toHaveText(`${A.ref} déplacé : du 14/10/2031 au 20/10/2031. 3 éléments repoussés : ${B.ref} (+ 1 j), ${C.ref} (+ 1 j), ${D.ref} (+ 1 j).`);
   await expect.poll(() => fields(A)).toMatchObject({ debut: '2031-10-14', echeance: '2031-10-20' });
-  // A finit maintenant le jour où B commence : retard sur la dépendance, marge négative.
-  await expect(view.getByTestId('gantt-late')).toContainText(B.ref);
-  await expect(row(A).getByTestId('gantt-total-float')).toHaveText('-1 jour (retard)');
-  // « Annuler » est atteignable au clavier.
+  await expect.poll(() => fields(B)).toMatchObject({ debut: '2031-10-21', echeance: '2031-10-27' });
+  await expect(view.getByTestId('gantt-late')).toHaveCount(0);
+  // « Annuler » est atteignable au clavier, et remet toutes les dates.
   const undo = view.getByTestId('gantt-undo');
   await undo.focus();
   await page.keyboard.press('Enter');
   await expect(announce).toHaveText('Changement annulé.');
   await expect.poll(() => fields(A)).toMatchObject({ debut: '2031-10-13', echeance: '2031-10-17' });
+  await expect.poll(() => fields(B)).toMatchObject({ debut: '2031-10-20', echeance: '2031-10-24' });
+  await expect.poll(() => fields(D)).toMatchObject({ debut: '2031-10-27', echeance: '2031-10-28' });
 
   // Clavier : Alt + Maj + flèche droite allonge C d'un jour de travail.
   await row(C).getByTestId('gantt-row').focus();
@@ -146,12 +158,16 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
   await view.getByTestId('gantt-link-succ').selectOption(C.id);
   await view.getByTestId('gantt-link-pred').selectOption(B.id);
   await view.getByRole('button', { name: 'Ajouter le lien' }).click();
-  await expect(announce).toHaveText(`Lien ajouté : ${C.ref} dépend de ${B.ref}.`);
+  // GANTT-LIENS : C dépend de B (fin le 24) et commençait le 20 : C est repoussé au lundi 27 (+ 5 j), D après C (+ 2 j) ; aucun retard.
+  await expect(announce).toHaveText(`Lien ajouté : ${C.ref} dépend de ${B.ref}. 2 éléments repoussés : ${C.ref} (+ 5 j), ${D.ref} (+ 2 j).`);
   await expect.poll(async () => (await links()).some((l) => l.fromId === C.id && l.toId === B.id)).toBe(true);
-  // C dépend de B (fin le 24) et commence le 20 : retard signalé.
-  await expect(view.getByTestId('gantt-late')).toContainText(C.ref);
+  await expect.poll(() => fields(C)).toMatchObject({ debut: '2031-10-27', echeance: '2031-10-28' });
+  await expect(view.getByTestId('gantt-late')).toHaveCount(0);
+  // Un seul « Annuler » : dates remises, puis lien retiré.
   await view.getByTestId('gantt-undo').click();
   await expect.poll(async () => (await links()).some((l) => l.fromId === C.id && l.toId === B.id)).toBe(false);
+  await expect.poll(() => fields(C)).toMatchObject({ debut: '2031-10-20', echeance: '2031-10-21' });
+  await expect.poll(() => fields(D)).toMatchObject({ debut: '2031-10-27', echeance: '2031-10-28' });
   await expect(view.getByTestId('gantt-late')).toHaveCount(0);
 
   // Icônes de SVAR (police « wxi » non chargée) : aucune icône vide. Le bouton qui retire un lien choisi sur le dessin porte « × » et un nom.

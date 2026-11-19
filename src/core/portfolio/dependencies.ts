@@ -115,13 +115,17 @@ export function buildEdges(links: Link[], ctx: EdgeContext, today: string): Depe
     if (!from || (!to && !l.toEnd)) continue;
     const downstream = dependencyEnd(from.item, from.def, from.project);
     const upstream = to ? dependencyEnd(to.item, to.def, to.project) : replacementEnd(l.toEnd!);
+    // GANTT-LIENS (D-258, question 2) : pour un lien autre que « fin → début, 0 jour », les dates ne sont pas comparées ici (elles le sont dans le
+    // Gantt du projet) ; « amont supprimé », « amont annulé » et « amont en retard » restent.
+    const typed = (l.dependencyType !== undefined && l.dependencyType !== 'fs') || (l.lagDays !== undefined && l.lagDays !== 0);
+    const conflicts = dependencyConflicts(downstream, upstream, today);
     edges.push({
       linkId: l.id,
       linkProjectId: l.projectId,
       downstream,
       upstream,
       crossProject: downstream.projectId !== upstream.projectId,
-      conflicts: dependencyConflicts(downstream, upstream, today),
+      conflicts: typed ? conflicts.filter((c) => c.kind !== 'upstream_after_start' && c.kind !== 'upstream_after_due') : conflicts,
       createdAt: l.createdAt,
       createdBy: l.createdBy,
     });
@@ -134,5 +138,6 @@ export const DEPENDENCY_RULES = [
   'Conflit signalé seulement si l’aval est encore ouvert : amont supprimé ou annulé ; amont non terminé dont l’échéance est dépassée ; échéance de l’amont postérieure au début de l’aval (ou, sans début, à son échéance).',
   'Dates lues par les rôles de la méthode de chaque projet : début (rôle « start »), échéance (rôle « due », à défaut « date »).',
   'Dépendances circulaires refusées à la création (noyau).',
+  'Lien début → début, fin → fin, début → fin ou avec décalage : dates contrôlées dans le Gantt du projet.',
   'Un élément amont hors de la copie détenue est montré par la charge servie par le lien — référence, titre, état — jamais son projet ; il n’est pas ouvrable et les conflits sont calculés sur cette charge seule.',
 ];

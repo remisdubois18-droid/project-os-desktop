@@ -294,6 +294,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
       await assertLinkKindCreatable(p.kind);
       return write(() => s().links.create(p));
     },
+    'links.update': (p) => write(() => s().links.update(p)),
     'links.delete': (p) =>
       write(() => {
         assertProducedByRemovable(p.id);

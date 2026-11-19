@@ -12,8 +12,8 @@
  */
 import type { WorkcalOrigin } from '../../../../core/contracts/api/workcal';
 import type { DueDaysOf } from '../../../../core/domain/automation-steps';
-import { DEPARTURE_DAYS } from '../../../../core/domain/workday-words';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
+import { originWords } from '../views/automation-run';
 import { teamFallback } from './gantt-messages';
 
 export interface RowDays {
@@ -25,13 +25,12 @@ export interface RowDays {
   mention: string | null;
 }
 
-/** Libellé de l'origine du calendrier de l'équipe (même formulation que `automation-run.ts`). */
-export const teamOrigin = (origin: WorkcalOrigin): string => (origin === 'project' ? 'jours du projet' : origin === 'default' ? DEPARTURE_DAYS : 'jours de l’équipe');
 
 export function rowDaysOf(assignee: string | null, dueDays: DueDaysOf | null, team: { calendar: WorkCalendar; origin: WorkcalOrigin } | null): RowDays {
   if (!team) return { calendar: null, origin: '', mention: null };
   const name = (assignee ?? '').trim();
-  const fallback = teamOrigin(team.origin);
+  // Origine des jours de l'équipe : la même formulation que les échéances (`originWords`, règle CH-12 : plus de recopie locale).
+  const fallback = originWords(team.origin, null);
   if (name === '') return { calendar: team.calendar, origin: fallback, mention: null };
   const found = dueDays ? dueDays(name) : null;
   if (found?.ok) return { calendar: found.calendar, origin: found.origin, mention: null };

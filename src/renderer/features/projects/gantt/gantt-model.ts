@@ -3,7 +3,8 @@
  * calcul du noyau (`criticalPath`) et plans d'écriture des dates. Aucune règle nouvelle de période : `planningSpan` (la même que la frise).
  *
  * - Jalon : un type du trait `milestone`, ou un type qui n'a ni début ni échéance mais une date (rôle `date`). Sa date est la fin de sa période.
- * - Dépendance : `fromId` dépend de `toId` (`entities.ts`) ; pour le calcul et SVAR, `toId` est le prédécesseur et `fromId` le successeur (fin → début).
+ * - Dépendance : `fromId` dépend de `toId` (`entities.ts`) ; pour le calcul et SVAR, `toId` est le prédécesseur et `fromId` le successeur. Type et
+ *   décalage (GANTT-LIENS) : portés par la vue du lien et l'entrée du calcul **seulement s'ils diffèrent** de « fin → début, 0 jour ».
  * - Écriture : clés réelles des rôles (`startKeyOf`, `dueKeyOf`) et valeurs réellement écrites, jamais la période complétée par `planningSpan`
  *   (qui remplace un rôle absent par l'autre et remet dans l'ordre deux dates inversées).
  */
@@ -11,6 +12,7 @@ import type { Item, Link, PhaseState } from '../../../../core/contracts/entities
 import type { MethodDefinition, StateCategory } from '../../../../core/contracts/method';
 import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import type { CriticalPathLink, CriticalPathTask } from '../../../../core/domain/critical-path';
+import type { DependencyType } from '../../../../core/domain/link-timing';
 import { isIsoDate } from '../../../../core/domain/dates';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
@@ -48,6 +50,10 @@ export interface GanttLinkView {
   id: string;
   pred: string;
   succ: string;
+  /** GANTT-LIENS : absent = fin → début. */
+  type?: DependencyType;
+  /** GANTT-LIENS : absent = 0 jour. */
+  lag?: number;
 }
 
 export interface GanttModel {
@@ -63,6 +69,11 @@ export interface GanttModel {
   cpmLinks: CriticalPathLink[];
   /** Éléments annulés, hors du calcul. */
   cancelled: Set<string>;
+  /**
+   * GANTT-LIENS : entrée du plan de repoussement — tous les éléments du Planning (annulés compris, avec leur catégorie : le plan ne déplace ni un
+   * terminé ni un annulé), leur période (`planningSpan`) et s'ils sont des jalons.
+   */
+  planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null }[];
 }
 
 export interface GanttModelInput {
@@ -119,6 +130,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     if (l.kind !== DEPENDENCY_KIND) continue;
     const pred = l.toId;
     const succ = l.fromId;
+    const timing = { ...(l.dependencyType && l.dependencyType !== 'fs' ? { type: l.dependencyType } : {}), ...(l.lagDays ? { lag: l.lagDays } : {}) };
     const predIn = inProject.has(pred);
     const succIn = inProject.has(succ);
     if (!predIn || !succIn) {
@@ -127,13 +139,16 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
       cpmLinks.push({ pred, succ, external: true });
       continue;
     }
-    cpmLinks.push({ pred, succ });
-    if (shown.has(pred) && shown.has(succ)) links.push({ id: l.id, pred, succ });
+    cpmLinks.push({ pred, succ, ...timing });
+    if (shown.has(pred) && shown.has(succ)) links.push({ id: l.id, pred, succ, ...timing });
   }
 
   const cancelled = new Set<string>();
+  const planTasks: GanttModel['planTasks'] = [];
   const cpmTasks: GanttModel['cpmTasks'] = [];
   for (const item of a.viewItems) {
+    const span0 = planningSpan(a.def, item);
+    planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state) });
     if (stateCategory(a.def, item.typeKey, item.state) === 'cancelled') {
       cancelled.add(item.id);
       continue;
@@ -141,7 +156,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     const span = planningSpan(a.def, item);
     cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item) });
   }
-  return { rows, unplanned, links, external, cpmTasks, cpmLinks, cancelled };
+  return { rows, unplanned, links, external, cpmTasks, cpmLinks, cancelled, planTasks };
 }
 
 /* -------------------------------------------------------------------------------------------------- Plans d'écriture des dates */
