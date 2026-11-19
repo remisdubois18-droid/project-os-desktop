@@ -105,6 +105,8 @@ d’activité (l’exemple recommandé prend les types d’action et de livrable
 - **Lignes** : les activités ouvertes (choisissez « Toutes » pour voir aussi les terminées et annulées). **Colonnes** : les
   parties prenantes. Dans chaque case, une liste propose **R** (réalise), **A** (approuve et rend compte), **C** (consulté),
   **I** (informé) ou « — ». Tout se fait au clavier ; les lettres sont écrites, jamais dites par une couleur.
+  Votre choix est enregistré après un court instant, ou dès que vous quittez la case : au clavier, les lettres survolées
+  par les flèches ne sont pas enregistrées.
 - Une lettre posée est un **lien** entre la partie prenante et l’activité : elle suit le projet d’un poste à l’autre comme
   les autres liens. Recharger l’écran rend la même matrice.
 - **Aucune règle n’est imposée** : la colonne « À vérifier » signale une ligne sans « A » ou avec plusieurs « A », sans
