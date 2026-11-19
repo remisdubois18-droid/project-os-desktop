@@ -37,15 +37,16 @@ describe('lecture seule du Gantt', () => {
 
   it('droit items.update absent ou « selon l’élément » : les dates ne se changent pas ; phrase des droits', async () => {
     for (const answer of ['no', 'partial']) {
-      const d = decide({ 'items.update': answer, 'links.create': answer, 'links.delete': answer });
+      // GANTT-LIENS : le droit `links.update` (type et décalage d'un lien) est lu de la même façon.
+      const d = decide({ 'items.update': answer, 'links.create': answer, 'links.delete': answer, 'links.update': answer });
       const r = await ganttRights({ projectId: 'p', copy: false, writable: true, decide: d.decide });
       expect(r).toEqual(NO_RIGHTS);
-      expect(d.asked.sort()).toEqual(['items.update', 'links.create', 'links.delete']);
+      expect(d.asked.sort()).toEqual(['items.update', 'links.create', 'links.delete', 'links.update']);
       expect(isReadonly(r)).toBe(true);
     }
     // Liens permis, dates non : pas « lecture seule » en entier, mais aucune date ne se change.
     const mixed = await ganttRights({ projectId: 'p', copy: false, writable: true, decide: decide({ 'items.update': 'partial', 'links.create': 'yes', 'links.delete': 'yes' }).decide });
-    expect(mixed).toEqual({ items: false, linkCreate: true, linkDelete: true });
+    expect(mixed).toEqual({ items: false, linkCreate: true, linkDelete: true, linkUpdate: false });
     expect(isReadonly(mixed)).toBe(false);
     expect(readOnlySentence(false, true)).toBe(M.READONLY_RIGHTS);
   });
