@@ -458,6 +458,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'portfolio.workload': r('Lire la charge partagée', 'portfolio'),
   'portfolio.capacities': r('Lire les capacités partagées', 'portfolio'),
   'portfolio.setCapacity': w('Modifier une capacité partagée', 'portfolio'),
+  // --- Chantier BAO-17 (D-259) : feuille de route et priorités du portefeuille ; groupe `portfolio`, aucun groupe nouveau. ---
+  'portfolio.roadmap': r('Lire la feuille de route du portefeuille', 'portfolio'),
+  // --- Fin du bloc BAO-17. ---
 
   /* ---------------------------------------------------------------- Jours de travail (CAL-b, D-136 Q8) */
   // Les jours de l'équipe ne disent rien de personnel : tout compte actif les lit, même limité à un projet. Ils servent à calculer

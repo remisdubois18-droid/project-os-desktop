@@ -7,6 +7,7 @@ import type { PortfolioApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { exportDependenciesVsdx } from './export-vsdx';
 import { portfolioMigrations } from './migrations';
+import { portfolioRoadmap } from './roadmap';
 import { PortfolioService } from './service';
 
 function createPortfolioHandlers(ctx: ModuleContext): Handlers<keyof PortfolioApi & string> {
@@ -22,6 +23,8 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<keyof PortfolioAp
     'portfolio.workload': (p) => svc().workload(p.period, p.includeClosed ?? false),
     'portfolio.capacities': () => svc().capacities(),
     'portfolio.setCapacity': (p) => svc().setCapacity(p.resource, p.unit, p.period, p.capacity),
+    // Chantier BAO-17 (D-259) : feuille de route (lecture seule).
+    'portfolio.roadmap': (p) => portfolioRoadmap(svc(), p.today, p.includeClosed ?? false),
   };
 }
 

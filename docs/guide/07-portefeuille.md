@@ -77,3 +77,20 @@ qui ne lit pas toutes les personnes ne voit, pour une ressource dont il ne lit a
 **Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme son onglet « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre espace : ils réduisent la capacité partagée de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre espace ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre espace.
 
 ![Charge partagée](images/f03-charge-partagee.webp)
+
+## Feuille de route
+
+Onglet **Feuille de route** : une ligne par projet que vous voyez, sur une même échelle de temps, en lecture seule. Elle
+ne change rien aux projets.
+
+- La **barre** va du plus petit début à la plus grande fin des éléments datés que vous lisez dans le projet (même règle
+  que la frise du planning). Un projet sans élément daté n’a pas de barre : la ligne dit « Aucune date ».
+- **▲** marque la fin prévue d’une étape (planifiée dans l’onglet Étapes du projet) ; **▲!** dit qu’elle est dépassée
+  pour l’étape en cours d’un projet actif. **◆** marque un jalon daté (élément de type jalon qui a une date) ; un jalon
+  sans date n’est pas placé. Le trait pointillé est **aujourd’hui**.
+- Les étapes et leurs fins prévues ne sont montrées que pour les projets dont vous lisez la fiche ; sinon la ligne dit
+  « Étapes non lues ». Un projet que vous ne voyez pas n’a pas de ligne, et ses dates ne comptent pas dans l’échelle.
+- « ⚠ N dépendances en conflit » reprend le nombre de l’onglet « Dépendances » et y mène d’un clic.
+- Le nom du projet est un bouton : clic ou Entrée ouvre le projet. Chaque ligne a aussi une phrase lue par le lecteur
+  d’écran, qui dit la même chose que le dessin (période, étape en cours, fins prévues, jalons, conflits).
+- La case « Inclure les projets clôturés et archivés » s’applique comme dans les autres onglets.
