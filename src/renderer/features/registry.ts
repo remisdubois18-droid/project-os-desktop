@@ -32,6 +32,7 @@ import { resourcesFeature } from './resources';
 import { reportsFeature } from './reports';
 import { raidFeature } from './raid';
 import { stakeholdersFeature } from './stakeholders';
+import { qualityFeature } from './quality';
 import type { CockpitCard, FeatureModule, ItemFieldMarks, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -68,6 +69,7 @@ export const FEATURES: FeatureModule[] = [
   reportsFeature,
   raidFeature,
   stakeholdersFeature,
+  qualityFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {

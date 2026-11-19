@@ -1,0 +1,147 @@
+/**
+ * Matrice de traçabilité dans l'onglet « Recette » (chantier BAO-14 étape 3) : exigences × cas de test × dernier résultat ×
+ * anomalies ouvertes × actions et réserves reliées. Tableau HTML accessible (légende résumée pour un lecteur d'écran, en-têtes de
+ * ligne et de colonne), thème clair et sombre par les jetons du produit, imprimable avec l'onglet. Calcul : `traceabilityMatrix`
+ * (pur). Export Excel ou PDF : hors mission (BAO-16).
+ */
+import type { Item, Link } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import type { Outcome } from '../../../core/quality/campaigns';
+import type { QualityConfig } from '../../../core/quality/config';
+import { traceabilityMatrix, type TraceMatrix, type TraceTest } from '../../../core/quality/traceability';
+import { plural } from '../../components/text';
+import type { ProjectContext } from '../types';
+
+export const OUTCOME_LABELS: Record<Outcome, string> = { passed: 'Réussi', failed: 'En échec', todo: 'À exécuter', cancelled: 'Abandonné' };
+const OUTCOME_TONE: Record<Outcome, string> = { passed: 'success', failed: 'danger', todo: 'neutral', cancelled: 'muted' };
+export const UNTESTED_TEXT = 'Aucun cas de test';
+export const ORPHANS_TITLE = 'Cas de test sans exigence';
+
+/** Phrase lue par un lecteur d'écran avant le tableau. */
+export function matrixSummary(m: TraceMatrix): string {
+  const untested = m.rows.filter((r) => r.untested).length;
+  return `${plural(m.rows.length, 'exigence', 'exigences', 'Aucune exigence')} ; ${plural(untested, 'exigence sans cas de test', 'exigences sans cas de test', 'toutes ont un cas de test')} ; ${plural(m.orphanTests.length, 'cas de test sans exigence', 'cas de test sans exigence', 'aucun cas de test sans exigence')}.`;
+}
+
+function Ref({ ctx, item, id }: { ctx: Pick<ProjectContext, 'openItem'>; item: Item | undefined; id: string }) {
+  if (!item) return <span className="muted">non visible</span>;
+  return (
+    <button type="button" className="link-button" onClick={() => ctx.openItem(id)} title={item.title} aria-label={`${item.ref} ${item.title} — ouvrir la fiche`}>
+      <span className="ref">{item.ref}</span>
+    </button>
+  );
+}
+
+function Result({ t, byId }: { t: TraceTest; byId: Map<string, Item> }) {
+  const campaign = t.last.campaignId ? byId.get(t.last.campaignId) : undefined;
+  return (
+    <span data-outcome={t.last.outcome}>
+      <span className={`badge badge-${OUTCOME_TONE[t.last.outcome]}`}>{OUTCOME_LABELS[t.last.outcome]}</span>
+      <span className="muted small"> {t.last.source === 'execution' ? `(${campaign ? campaign.ref : 'campagne non visible'})` : '(état du cas de test)'}</span>
+    </span>
+  );
+}
+
+function Refs({ ctx, ids, byId }: { ctx: Pick<ProjectContext, 'openItem'>; ids: string[]; byId: Map<string, Item> }) {
+  if (ids.length === 0) return <span className="muted">—</span>;
+  return (
+    <ul className="quality-refs">
+      {ids.map((id) => (
+        <li key={id}>
+          <Ref ctx={ctx} item={byId.get(id)} id={id} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pick<ProjectContext, 'openItem'>; def: MethodDefinition; config: QualityConfig; items: Item[]; links: readonly Link[] }) {
+  const m = traceabilityMatrix(def, config, items, links);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const summary = matrixSummary(m);
+  return (
+    <section className="quality-block" aria-labelledby="quality-matrix-title" data-quality="matrice">
+      <h2 id="quality-matrix-title">Matrice de traçabilité</h2>
+      <p className="small muted" aria-hidden="true">
+        {summary}
+      </p>
+      {m.rows.length === 0 ? (
+        <p className="muted">Aucune exigence visible.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table quality-table quality-matrix">
+            <caption className="sr-only">Matrice de traçabilité : {summary}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Exigence</th>
+                <th scope="col">Cas de test</th>
+                <th scope="col">Dernier résultat</th>
+                <th scope="col">Anomalies ouvertes</th>
+                <th scope="col">Actions</th>
+                <th scope="col">Réserves</th>
+              </tr>
+            </thead>
+            <tbody>
+              {m.rows.flatMap((r) => {
+                const span = Math.max(1, r.tests.length);
+                const head = (
+                  <th scope="rowgroup" rowSpan={span}>
+                    <Ref ctx={ctx} item={byId.get(r.id)} id={r.id} /> <span className="small">{r.title}</span>
+                  </th>
+                );
+                const tail = (
+                  <>
+                    <td rowSpan={span}>
+                      <Refs ctx={ctx} ids={r.actionIds} byId={byId} />
+                    </td>
+                    <td rowSpan={span}>
+                      <Refs ctx={ctx} ids={r.reserveIds} byId={byId} />
+                    </td>
+                  </>
+                );
+                if (r.untested) {
+                  return [
+                    <tr key={r.id} data-requirement={r.ref} data-untested="true">
+                      {head}
+                      <td colSpan={3}>
+                        <span className="quality-flag">{UNTESTED_TEXT}</span>
+                      </td>
+                      {tail}
+                    </tr>,
+                  ];
+                }
+                return r.tests.map((t, i) => (
+                  <tr key={`${r.id}-${t.id}`} data-requirement={r.ref} data-test={t.ref}>
+                    {i === 0 && head}
+                    <th scope="row">
+                      <Ref ctx={ctx} item={byId.get(t.id)} id={t.id} /> <span className="small">{t.title}</span>
+                    </th>
+                    <td>
+                      <Result t={t} byId={byId} />
+                    </td>
+                    <td>
+                      <Refs ctx={ctx} ids={t.openAnomalyIds} byId={byId} />
+                    </td>
+                    {i === 0 && tail}
+                  </tr>
+                ));
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {m.orphanTests.length > 0 && (
+        <div data-quality="sans-exigence">
+          <h3 className="quality-flag">{ORPHANS_TITLE}</h3>
+          <ul>
+            {m.orphanTests.map((t) => (
+              <li key={t.id} data-test={t.ref}>
+                <Ref ctx={ctx} item={byId.get(t.id)} id={t.id} /> {t.title} — <Result t={t} byId={byId} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}

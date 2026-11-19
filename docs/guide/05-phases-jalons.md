@@ -195,6 +195,29 @@ Quelques précisions de lecture :
 
 ![Références et comparaison](images/14-references.webp)
 
+## La recette
+
+L’onglet **Recette** apparaît quand la méthode du projet dit quels types jouent les rôles de la recette (exigences, cas de
+test, campagnes, exécutions, anomalies, réserves). Rien n’y est imposé : chaque méthode déclare ses propres types et ses
+propres états « réussi » et « en échec ».
+
+- **Dans le Studio**, onglet **Types d’objets**, **Recette et qualité** : choisissez le type de chaque rôle et cochez les
+  états qui valent « réussi » ou « en échec ». Pour la campagne, l’exécution et la réserve, vous pouvez ajouter un type
+  d’exemple, marqué « exemple, à valider » : relisez-le avant de publier. Une méthode dont ce réglage est faux ne se publie
+  pas ; le Studio dit pourquoi.
+- **Campagnes** : pour chaque campagne, le nombre d’exécutions réussies, en échec, à exécuter et abandonnées, et les
+  anomalies ouvertes par gravité. **Préparer une campagne** crée une exécution par cas de test coché ; **Annuler** les
+  met à la corbeille, sauf celles déjà modifiées (la page le dit).
+- **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion ou campagne).
+  Une réserve se **lève dans sa fiche**, par une personne : l’onglet n’a pas de bouton pour le faire. Les réserves écrites
+  dans une décision de jalon « validé avec réserves » sont citées telles quelles ; créez une réserve pour en suivre une.
+- **Matrice de traçabilité** : une ligne par exigence, ses cas de test, le dernier résultat (celui de la campagne la plus
+  récente, sinon l’état du cas de test), les anomalies ouvertes, les actions et les réserves reliées. Une exigence sans
+  cas de test et un cas de test sans exigence sont signalés. La matrice s’imprime avec l’onglet.
+
+Sur une copie partielle, les compteurs ne portent que sur les éléments visibles, et la page le dit. Le logiciel n’écrit
+jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un procès-verbal.
+
 ## Clôturer, archiver, rouvrir
 
 Onglet **Fiche projet** : le panneau de clôture liste les contrôles (par exemple « Aucune action ne reste ouverte. »).

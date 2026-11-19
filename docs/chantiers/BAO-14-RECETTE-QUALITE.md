@@ -8,7 +8,7 @@
 - **UC** : UC-16 (suivi des tests, anomalies et réserves dans le projet), UC-20 en partie (une réserve enregistrée avec son auteur
   reste suivie jusqu'à sa levée), UC-11 en partie (résultats et matrice calculés, reproductibles), UC-25 (étape 4 : procès-verbal
   prérempli depuis les données réelles, une valeur absente est signalée)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif (session lancée le 2026-11-19, branche `claude/bao-14-recette`)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination). Raison : plusieurs calculs purs, un
   écran et un raccord à la génération des documents ; aucune sécurité, aucun droit nouveau, aucune donnée personnelle nouvelle
   (pas de niveau 3) ; trop de choix de forme pour le niveau 2.
@@ -247,7 +247,17 @@ l'orchestrateur les adapte) : `tests/integration/scr-p-pack.test.ts` (pack SCR-P
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Étape 4 (procès-verbal) non commencée** : l'ordre écrit des préalables manque (BAO-13 étape 1 intégré avec sa liste
+   d'emplacements, SCHEMAS T0 intégré, rang de BAO-14 sur `documents.generate` et `sources.ts` écrit après SCHEMAS et BAO-16,
+   CH-131, CH-134). BAO-14 reste prêt à tenir l'ajout `listItems` dès que cet ordre est écrit.
+2. **Signataires, donnée personnelle (étape 4)** : demander à BAO-13 que l'emplacement `signataires` soit un champ de type
+   `person` (sinon `anonymize.ts`, l. 216-225, ne le pseudonymise pas ; titulaire SAV-ANON-COURRIELS). À trancher avant l'étape 4.
+3. **Guide** : la sous-section « ### Impacts, report et dates réelles » de BAO-15 n'existe pas sur la base de la branche ; la
+   section « ## La recette » est placée juste avant « ## Clôturer, archiver, rouvrir ». À l'intégration, la mettre après la
+   sous-section de BAO-15.
+4. **Fichiers partagés** : ajouts seulement, à fusionner dans l'ordre fixé par l'orchestrateur — `src/backend/modules/registry.ts`
+   (2 lignes : import de `qualityModule`, `qualityModule,`) et `src/renderer/features/registry.ts` (2 lignes : import de
+   `qualityFeature`, `qualityFeature,`), toutes après celles de `people`.
 
 ## Questions au propriétaire
 
@@ -263,3 +273,75 @@ l'orchestrateur les adapte) : `tests/integration/scr-p-pack.test.ts` (pack SCR-P
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — **Étape 1 livrée sur la branche** (bloc `modules.quality`). Fichiers : `src/core/quality/{config,insert,index}.ts`,
+`src/backend/modules/quality/index.ts` (module `{ id: 'quality', migrations: [], validateMethodBlock }`, sans méthode d'API),
+`src/renderer/features/quality/{index.tsx,QualityInsert.tsx}` (emplacement `studioInserts` `{ key: 'quality', target: 'types',
+order: 50 }`), `tests/fixtures/bao14/methode.ts`, essais `tests/unit/bao14-config.test.ts`, `tests/unit/bao14-insertion.test.ts`,
+`tests/integration/bao14-publication.test.ts`. **Ajouts aux fichiers partagés** : `src/backend/modules/registry.ts` (import de
+`qualityModule` et `qualityModule,` après `peopleModule`) ; `src/renderer/features/registry.ts` (import de `qualityFeature` et
+`qualityFeature,` après `peopleFeature`). Forme du bloc fixée : rôles `requirements`, `tests` (`requirementField`,
+`passedStates`, `failedStates`), `campaigns`, `executions` (`testField`, `campaignField`, `passedStates`, `failedStates`),
+`anomalies` (`linkField` vers le cas de test ou l'exécution, `severityField` facultatif, liste d'options), `reserves`
+(`campaignField` facultatif) ; chacun facultatif, au moins un ; un type ne joue qu'un rôle ; anomalies et réserves exigent des
+statuts. Preuves : rouge d'abord (sans `src/core/quality` : deux fichiers d'essai en échec à l'import ; sans la ligne du
+registre : 4 essais d'intégration sur 4 en échec), puis 27/27 verts ; mutations tuées (4/4) : contrôle du type cible d'un champ
+de lien neutralisé, contrôle « un type, un rôle » neutralisé, état cité deux fois accepté, insertion qui prend n'importe quel
+champ `reference`. `npm run typecheck` et `npm run lint:boundaries` verts ; `scr-p-pack`, `stu-bibliotheque`,
+`migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `methods`, `sync-fichiers-objets`, `t4-migration`,
+`studio*` verts. Vérifié : aucune table, aucune migration, aucune méthode d'API, aucun droit nouveau. Limite : l'écran
+d'insertion n'a pas encore d'essai à l'écran (couvert par l'e2e de l'étape 2 si possible).
+2026-11-19 — **Étape 2 livrée sur la branche** (onglet « Recette »). Fichiers : `src/core/quality/campaigns.ts` (pur :
+compteurs par campagne, anomalies ouvertes par gravité, réserves par catégorie d'état et `blocked`, origine campagne et réunion,
+ordre stable quel que soit l'ordre reçu), `src/renderer/features/quality/{RecetteTab.tsx,prepare.ts,quality.css}`, onglet ajouté
+dans `src/renderer/features/quality/index.tsx` (`projectTabs` `{ key: 'quality', label: 'Recette', order: 37, group: 'pilotage' }`,
+seulement si le bloc est valide ; pas d'encart de tableau de bord), `tests/fixtures/bao14/items.ts`, essais
+`tests/unit/bao14-campagnes.test.ts`, `tests/unit-web/bao14-onglet.test.ts`, `tests/e2e/bao14-recette.spec.ts`. Lectures :
+`ctx.items` ; `links.list` (`produced_by`) et `phases.overview` par `callIfAllowed` ; droit `items.create` par `decisionFor`
+(seul « oui » montre le panneau ; « partiel » ne le montre pas, pour ne jamais inscrire de refus). Écritures : `items.create`
+(une exécution par cas de test choisi, champs de lien déclarés remplis) ; « Annuler » = `items.get` puis `items.delete` (corbeille)
+de chaque exécution non modifiée depuis ; une exécution modifiée reste et la phrase le dit ; un échec en route dit ce qui a été
+créé. Aucune transition lancée par l'onglet ; aucun bouton « Lever ». Réserves texte des décisions de jalon citées en lecture.
+Preuves : `bao14-campagnes` rouge d'abord (module absent), puis 7/7 vert ; mutations tuées (5/5) : exécution abandonnée comptée
+« à exécuter », réserve levée prise pour ouverte, deux campagnes confondues, anomalie close comptée ouverte, anomalie reliée à une
+exécution comptée hors de sa campagne (ce dernier mutant survivait : essai ajouté). `bao14-onglet` 8/8 ; mutations tuées (4/4) :
+garde du droit retirée de l'écran, garde du droit retirée de l'écriture, relecture avant annulation neutralisée, panneau montré sur
+un projet en lecture. e2e `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts` après
+`node scripts/build.mjs` : 1/1 vert (campagne préparée puis annulée, exécutions à la corbeille, réserve bloquante levée par la
+personne dans sa fiche, compteurs relus, thème sombre, aucune requête hors du poste). `npm run typecheck`, `npm run lint:boundaries`,
+`scr-p-pack`, `dashboard` verts. Limites : la copie partielle et le projet en lecture sont prouvés à l'écran rendu
+(`unit-web`), pas en e2e ; « partiel » sur `items.create` cache le panneau (choix prudent).
+2026-11-19 — **Étape 3 livrée sur la branche** (matrice de traçabilité). Fichiers : `src/core/quality/traceability.ts` (pur :
+une ligne par exigence, cas de test, dernier résultat = exécution de la campagne la plus récente — date de fin, puis référence ;
+exécution abandonnée passée — sinon état du cas de test ; anomalies ouvertes reliées au cas de test ou à ses exécutions ; actions
+(types de trait « action ») et réserves reliées par `relates` / `produced_by` dans les deux sens ; tests sans exigence),
+`src/renderer/features/quality/TraceabilityMatrix.tsx` (tableau : légende résumée lue par un lecteur d'écran, en-têtes de
+colonne, de groupe `rowgroup` et de ligne ; jetons du thème ; impression), branchée dans `RecetteTab.tsx` (lecture de tous les
+liens du projet par `callIfAllowed('links.list')`, une seule lecture), `quality.css` complété ; essais `tests/unit/bao14-matrice.test.ts`,
+`tests/unit-web/bao14-matrice.test.ts`, second essai de `tests/e2e/bao14-recette.spec.ts`. Guide : section « ## La recette »
+ajoutée à `docs/guide/05-phases-jalons.md` (aucune phrase existante modifiée). Preuves : `bao14-matrice` rouge d'abord (module
+absent) puis 6/6 vert ; mutations tuées (6/6) : exécution abandonnée retenue comme dernier résultat, campagne la plus récente
+ignorée, anomalie close comptée, lien d'une autre nature (`depends_on`) accepté, lien dans un seul sens, exigence sans test non
+signalée. e2e : rouge sur l'ancienne construction (matrice absente), puis, après `node scripts/build.mjs`,
+`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts` : 2/2 verts (matrice lue à l'écran par
+son nom accessible, en-têtes de colonne, dernier résultat de la campagne la plus récente, anomalie et action reliées, exigence
+sans test et test sans exigence signalés, fiche ouverte depuis la cellule, thème sombre).
+
+**Bilan de la session (étapes 1 à 3 ; étape 4 en attente)**
+- UC couverts : UC-16 (suivi des tests, anomalies et réserves dans le projet), UC-20 en partie (réserve suivie avec son auteur
+  jusqu'à sa levée, faite par une personne dans sa fiche), UC-11 en partie (compteurs et matrice calculés, reproductibles).
+  UC-25 (procès-verbal) : non couvert, étape 4 en attente (Demande 1).
+- Vérifications exécutées : `npm run typecheck` vert ; `npm run lint:boundaries` vert ; vitest (un à la fois) : essais BAO-14
+  (unit, unit-web, intégration) + `scr-p-pack`, `stu-bibliotheque`, essais du guide : 14 fichiers, 207 essais verts ;
+  `tests/unit-web` entier : 324 fichiers, 3 369 essais verts ; `migrations-frozen`, `recovery-fields-inventory`,
+  `f3b-garde-inventaire`, `methods`, `sync-fichiers-objets`, `t4-migration`, `studio*`, `dashboard` verts ; e2e
+  `bao14-recette.spec.ts` 2/2 verts sur le produit construit. Aucun essai ignoré parmi ceux de BAO-14. Mutations : 19 tuées
+  sur 19 retenues (un survivant intermédiaire, tué après ajout d'un essai). `check-overlaps --statique --chantier BAO-14` au
+  début et à la fin : aucun chevauchement (deux signes UC_PARTAGE déjà connus, UC-16 et UC-20, à découper au registre).
+- Vérifié : aucune table, aucune migration, aucune méthode d'API, aucun droit nouveau, aucune dépendance nouvelle ; les fichiers
+  gardés de la fiche (`recovery-fields.ts`, `catalog.ts`, `anonymize.ts`, essais d'inventaire) ne sont pas touchés ; méthodes de la
+  bibliothèque intactes.
+- Limites : l'écran d'insertion du Studio n'a pas d'essai à l'écran (sa logique `insertQuality` est couverte par
+  `bao14-insertion`) ; copie partielle et projet en lecture prouvés sur l'écran rendu (`unit-web`), pas en e2e ; un droit
+  « partiel » sur `items.create` cache « Préparer une campagne » (choix prudent, aucun refus inscrit) ; `EDITABLE_MODULES`
+  reste à trois (le bloc passe par `studioInserts`) ; export Excel ou PDF de la matrice hors mission (BAO-16).
+- Décisions ouvertes : questions 1 et 2 ci-dessus (propositions appliquées en attendant) ; Demandes 1 à 4.
