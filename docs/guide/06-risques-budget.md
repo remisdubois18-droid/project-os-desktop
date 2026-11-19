@@ -175,3 +175,26 @@ différentes » ne vaut que pour les deux noms écrits ainsi ; pour un compte qu
 Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés.
 
 ![Encarts Risques et Budget](images/15-cockpit-risques-budget.webp)
+
+## Analyses du projet
+
+L’onglet **Analyses** (groupe « Pilotage ») range des analyses du projet, dans chaque projet quelle que soit sa méthode. Une analyse est un
+**instantané** saisi par une personne : rien n’y est recalculé seul, rien n’y est décidé, rien n’est écrit dans le registre des décisions.
+
+- **Nouvelle analyse** : choisissez la sorte, puis « Créer ». Changez le titre et le contenu, puis « Enregistrer ». Si quelqu’un d’autre a modifié
+  l’analyse entre-temps, l’enregistrement est refusé (« Cette analyse a été modifiée entre-temps… ») : rechargez-la avant de recommencer.
+- **Archiver** retire l’analyse de la liste ; « Afficher les archivées » la montre, « Restaurer » la remet. Une analyse ne se supprime jamais ; une
+  analyse archivée ne se modifie pas.
+- **SWOT** : quatre cases (forces, faiblesses, opportunités, menaces), des lignes de texte dans chacune. Les lignes vides ne sont pas gardées.
+
+Bornes (refus expliqué) : titre de 200 signes au plus ; ligne de 500 signes au plus ; 50 lignes par case d’une SWOT ; contenu d’une analyse de 64 Kio au
+plus ; 200 analyses par projet, archivées comprises.
+
+Droits : lire les analyses suit la lecture du projet ; créer, modifier, archiver et restaurer demandent le droit de modifier le projet (groupe
+« Projets »). Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet (prêt).
+
+Données : une analyse garde les textes saisis, qui peuvent contenir des noms et des montants. Rien n’est envoyé à une IA. L’export des données « sans les
+noms des autres » remplace les noms des autres comptes, y compris dans le texte d’une analyse.
+
+Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; la matrice de
+décision, le Pareto, l’Ishikawa et le dossier d’opportunité viennent dans des étapes suivantes.

@@ -375,6 +375,13 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // T7b : `setDetails` écrit toujours les deux valeurs (responsable et échéance, absolues) : aucun champ n'est versé seul (`none`, limite écrite) ; `markConverted` ne saisit rien.
   'checklist.setDetails': none(),
   'checklist.markConverted': none(),
+  /* ------------------------------------------------------------ BAO-22 (D-259) : analyses d'un projet (table répliquée `analyses`) */
+  // `analyses/service.ts` : `create` écrit le titre (`trim`) et le contenu ; `update` porte ses changements par clé (`title`,
+  // `data`, contenu entier) ; archiver et restaurer ne saisissent rien.
+  'analysis.create': create(trim('title'), 'data'),
+  'analysis.update': update(trim('title'), 'data'),
+  'analysis.archive': none(),
+  'analysis.restore': none(),
   /* ------------------------------------------------------------ Colonnes du tableau Kanban (D1B, tables répliquées `board_*`) */
   // `boards/service.ts` : `label` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou
   // `none`, jamais `update`. `board.updateColumn` et `board.setDisplay` porteraient un libellé saisi (`whole`), mais l'essai
