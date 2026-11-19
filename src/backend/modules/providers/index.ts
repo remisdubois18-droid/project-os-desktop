@@ -61,7 +61,7 @@ export const providersModule: BackendModule = {
   replication: {
     // IA-ANON : `provider_fills` (marques « rempli par l'assistant », sans valeur) est propre au poste ; `assistantFill.*` n'est pas
     // captée — le remplissage est refusé en espace d'équipe dans cette version (voir `fill.ts`).
-    stationTables: ['provider_configs', 'provider_tests', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents', 'provider_fills'],
+    stationTables: ['provider_configs', 'provider_tests', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents', 'provider_fills', 'provider_formula_runs'],
     uncapturedMethods: ['providers.*', 'assistantSettings.*', 'assistantFill.*'],
   },
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.

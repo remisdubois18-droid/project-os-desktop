@@ -1,6 +1,6 @@
 /**
- * IA-ANON, étape 2 (UC-41) — demande « ne rien conserver » prouvée sur serveur simulé : envoyée au seul service qui
- * documente le paramètre, pour une connexion en ligne ; l'aperçu dit ce que le corps porte ; une connexion de ce poste
+ * IA-ANON, étape 2 (UC-41) — paramètre « store: false » prouvé sur serveur simulé : transmis au seul service OpenAI,
+ * pour une connexion en ligne (effet non vérifié, relance 1) ; l'aperçu dit ce que le corps porte ; une connexion de ce poste
  * garde son corps d'avant. Même moyen d'essai « en ligne » que l'étape 1 (nom `*.localhost` résolu par l'essai).
  */
 import { join } from 'node:path';

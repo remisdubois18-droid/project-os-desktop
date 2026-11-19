@@ -87,7 +87,7 @@ import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { retentionNotice, retentionPlan } from '../../../core/providers/retention';
-import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
+import { maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
@@ -874,7 +874,7 @@ export class ProviderService {
     const task = RUN_TASKS[p.assistant];
     if (moment === 'run') checkConsent(consent, { assistant: p.assistant, task, source: p.recordingGuard ? 'transcription' : 'text' });
     const { gaps } = checkPreviewConsent(consent, { assistant: p.assistant, task });
-    // Demande « ne rien conserver » (IA-ANON, étape 2) : seulement en ligne et pour un service qui documente le paramètre.
+    // « store: false » (IA-ANON, étape 2 ; effet non vérifié, voir `retention.ts`) : seulement en ligne, pour le seul service OpenAI.
     const settings = { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null, noRetention: retentionPlan({ providerId: d.id, protocol: d.protocol!, sendsOutside: !endpoint.loopback }).noRetention };
     let secret: string | null = null;
     if (d.auth !== 'none') secret = this.#secretFor(r, d);
@@ -896,7 +896,7 @@ export class ProviderService {
       config: { id: r.id, label: r.label, providerLabel: d.label, model, destination: destinationLabel(endpoint), sendsOutside: !endpoint.loopback },
       assistant,
       target: { key: type.key, label: type.label },
-      // Mentions d'IA-ANON (étiquettes posées, demande « ne rien conserver ») : seulement pour une connexion hors du poste.
+      // Mentions d'IA-ANON (étiquettes posées, paramètre transmis sur la conservation) : seulement pour une connexion hors du poste.
       dataSent: [...assistant.dataSent, ...(masked ? masked.notices : []), ...[retentionNotice(body, !endpoint.loopback)].filter((n): n is string => n !== null)],
       request: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body },
       requests: specs.map((x) => ({ method: x.method, url: x.url, headers: redactHeaders(x.headers), body: x.body ?? '' })),
@@ -1023,7 +1023,11 @@ export class ProviderService {
     const type = findType(this.s.projects.methodOf(project), p.targetTypeKey)!;
     // Réponse retraduite sur le poste avant lecture (IA-ANON) : titres, responsables et citations portent les vraies valeurs,
     // et la citation est comparée au texte lui aussi retraduit (jamais une réponse masquée contre un texte d'origine).
-    const parsedParts = responses.map((t, i) => parseMeetingActions(prepared.masked ? prepared.masked.restore(t) : t, type, { text: prepared.sourceParts[i]!, part: i + 1 }));
+    // Une proposition qui cite encore une étiquette que ce poste n'a pas posée n'est pas créée ; un avertissement le dit (relance 1, M6).
+    const parsedParts = responses.map((t, i) => {
+      const restored = prepared.masked ? prepared.masked.restoreReplyChecked(t) : { text: t, unknown: [] };
+      return withoutUnknownLabels(parseMeetingActions(restored.text, type, { text: prepared.sourceParts[i]!, part: i + 1 }), restored.unknown);
+    });
     const parsed = parsedParts.every((x) => x !== null) ? mergeActions(parsedParts as NonNullable<(typeof parsedParts)[number]>[]) : null;
     if (parsed && responses.length > 1) parsed.warnings.unshift(`Texte envoyé en ${responses.length} parties (20 000 caractères au plus chacune).`);
     if (!parsed) return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (liste d’actions JSON attendue) : aucune proposition créée.'));
