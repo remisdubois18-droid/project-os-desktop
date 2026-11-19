@@ -385,7 +385,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
             push('warning', 'notice', `date limite de préavis le ${noticeDeadline}, dans ${plural(noticeDaysLeft, 'jour', 'jours')} du calendrier.`);
           }
         }
-        const amount = current ?? initial;
+        const amount = current;
         const reached = (config.thresholds ?? []).filter((t) => amount !== null && amount >= t.amount).sort((a, b) => b.amount - a.amount)[0];
         if (reached) push('warning', 'threshold', `montant ${money(amount!)} supérieur ou égal au seuil « ${reached.label} » (${money(reached.amount)}) saisi par la méthode : à vérifier par une personne.`);
         if (config.amendmentRatio !== undefined && initial !== null && initial > 0 && amendmentsTotal / initial > config.amendmentRatio) {

@@ -442,6 +442,40 @@ essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les �
     (étape 4, après BAO-8) ; le réglage guidé ne couvre que le premier type de marché et les réglages d'alerte (avenants,
     pièces, fournisseurs : bloc brut dans « Autres blocs conservés tels quels ») ; encart « Budget » de finance qui inscrit
     un refus (Demande 4) ; le Studio du navigateur ne vérifie pas le bloc par le module serveur (la publication le fait).
+- 2026-11-19 — **Relance 1** (corrections de la relecture adverse indépendante). Étapes 4 et 5 toujours non commencées.
+  - Poste : `node_modules` absent du conteneur au départ ; `npm ci --ignore-scripts` exécuté avant les vérifications (le
+    premier `npm run typecheck` avait échoué sur « type definition file for 'node' », sans rapport avec le code).
+  - Fichiers : nouveau `src/core/procurement/screen.ts` (aides pures, exportées par `index.ts`) ; essai nouveau
+    `tests/unit/bao10-relance1.test.ts` (7 essais). Aucun fichier hors attribution.
+  1. **Fait.** `piecesWithoutReadableContract` écarte les pièces annulées (`screen.ts:10-12`) ; l'onglet l'emploie
+     (`ProcurementTab.tsx:219`) et titre « Pièces sans marché lisible » (`ProcurementTab.tsx:269`). `filter.ts` non modifié :
+     le lien vide d'un marché illisible y est déjà remis à `null` (l. 44), c'est l'écran qui le dit.
+  2. **Fait.** `attemptProcurementDraft` valide la définition puis le bloc (`validateProcurementConfig(bloc, brouillon)`)
+     (`screen.ts:28-37`), employé par `ProcurementStudioInsert.tsx` (`commit`) ; 150 % est refusé avant le brouillon
+     (essai). Ratio affiché par `percentText` (`screen.ts:23-25`, `0.07` → « 7 ») aux deux champs (l. 109 et 130).
+  3. **Fait.** `openContractsTotal` arrondit par `roundAmount` (`screen.ts:16-18`), employé par `ProcurementCockpitCard.tsx`
+     (`sum`).
+  4. **Fait.** L'espion sur l'espace de noms est conservé tel quel ; ajout d'une garde des imports de `budget-feed.ts`
+     (commentaires retirés, seul import « finance » admis : `../finance/format`, aucun `computeBudget`) :
+     `bao10-relance1.test.ts`, bloc « point 4 ».
+  5. **Fait.** `compute.ts:388` : `current ?? initial` remplacé par `current` (équivalent : `current` n'est nul que si
+     `initial` l'est aussi) ; pas d'essai rouge possible, comportement inchangé, les essais de calcul restent verts.
+     `config.ts:127-132` : un rôle `start` ou `due` qui n'est pas une date est signalé sous `…contracts.N.roles.start` ou
+     `…roles.due`, message « Début (rôle « début » du type) » / « Fin (rôle « échéance » du type) » (essai).
+  6. **Fait, avec une limite.** `ProcurementTab.tsx` : `permissionFor('items.create', projet)` lu par `useQuery`, jamais
+     par un appel « pour voir » ; les boutons (toolbar et marchés) exigent `yes`. Un droit « selon le type » (`partial`)
+     vaut refus : aucun bouton (limite de `permissionFor`, `permissions.ts` l. 15). Le droit par type n'est donc pas
+     distingué. Pas d'essai unitaire (écran) ; l'e2e existant passe.
+  - Rouge d'abord : `npx vitest run tests/unit/bao10-relance1.test.ts` avant le code → `Test Files 1 failed (1)`,
+    `Tests 7 failed (7)` (sortie gardée dans le scratchpad de la session). Puis vert.
+  - Mutations tuées (2) : import de `computeBudget` dans `budget-feed.ts` (1 rouge) ; somme sans `roundAmount` (1 rouge).
+  - Commandes (décomptes recopiés) : `npm run typecheck` au départ (après `npm ci`) et à la fin : sans erreur ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-10` : « aucun chevauchement trouvé » (début et fin) ;
+    `npx vitest run tests/unit/bao10-` → 6 fichiers, 41 réussis ; `npx vitest run tests/unit/bao10- tests/integration/bao10-`
+    → `Test Files 8 passed (8)`, `Tests 44 passed (44)` ; `npm run lint:boundaries` : conformes ;
+    `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao10-marches.spec.ts`
+    → `2 passed`.
+  - Non lancés : e2e des autres fichiers ; essais du lecteur OneNote (échecs connus, non touchés).
 
 ## Bilan de session (2026-11-19)
 
