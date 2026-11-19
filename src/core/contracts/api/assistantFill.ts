@@ -12,9 +12,16 @@
  * - `undo` : remet la valeur d'avant par une écriture ordinaire, seulement si le champ porte encore la valeur écrite par
  *   l'assistant ; sinon refus (`CONFLICT`), rien n'est écrasé.
  * Champs permis (décision du propriétaire, 2026-11-18 : « Tous les champs », champ « personne » compris) : tout champ
- * non calculé, sauf la référence à un autre élément ; la réponse est convertie selon le type du champ, et une réponse
- * qui ne se convertit pas, ou qui cite une étiquette inconnue, n'est jamais écrite. Espace individuel seulement dans
- * cette version (équipe : refus clair, voir la fiche du chantier).
+ * non calculé ; la réponse est convertie selon le type du champ, et une réponse qui ne se convertit pas, ou qui cite une
+ * étiquette inconnue, n'est jamais écrite. Espace individuel seulement dans cette version (équipe : refus clair, voir la
+ * fiche du chantier).
+ *
+ * Chantier IA-REF (UC-41 ; D-258 ; réponse du propriétaire du 2026-11-19, question 23 : « Non, l'ouvrir ») :
+ * - le remplissage accepte un champ « référence » : la liste des éléments du type visé (référence et titre, au plus 200)
+ *   part avec la demande, masquée hors du poste et montrée à l'aperçu ; la réponse doit être une référence de cette
+ *   liste, sinon rien n'est écrit. Aucun paramètre de plus : `preview` et `fill` gardent leur forme ;
+ * - `formulaRuns` : traces des demandes de formule faites depuis ce poste, **sans contenu** (ni demande, ni réponse, ni
+ *   empreinte du corps), de la plus récente à la plus ancienne, bornées.
  */
 import { z } from 'zod';
 import type { Item } from '../entities';
@@ -49,6 +56,8 @@ export const assistantFillParams = {
   'assistantFill.formulaPreview': z.strictObject(formulaInput),
   /** Envoi sur confirmation de l'aperçu ; rend une expression lue par le schéma des expressions, ou un échec. Rien n'est écrit. */
   'assistantFill.formula': z.strictObject({ ...formulaInput, fingerprint: z.string().min(1).max(128) }),
+  /** Traces des demandes de formule faites depuis ce poste (sans contenu), de la plus récente à la plus ancienne. */
+  'assistantFill.formulaRuns': z.strictObject({ configId: idSchema.optional() }).optional(),
   'assistantFill.preview': z.strictObject(fillInput),
   'assistantFill.fill': z.strictObject({ ...fillInput, fingerprint: z.string().min(1).max(128) }),
   'assistantFill.marks': z.strictObject({ projectId: idSchema, itemId: idSchema.optional() }),
@@ -109,9 +118,31 @@ export interface FormulaProposal {
   error: string | null;
 }
 
+/**
+ * Trace d'une demande de formule (IA-REF) : jamais de contenu — ni la consigne, ni la structure envoyée, ni la réponse,
+ * ni le message du fournisseur, ni l'empreinte du corps.
+ */
+export interface FormulaRun {
+  id: string;
+  configId: string;
+  /** Libellé de la connexion au moment de l'envoi. */
+  configLabel: string;
+  model: string;
+  destination: string;
+  at: string;
+  byName: string;
+  /** Taille du corps envoyé, en caractères. */
+  sentChars: number;
+  /** `proposed` : formule lisible rendue ; `unreadable` : réponse illisible ; `failed` : échec de l'envoi. */
+  outcome: 'proposed' | 'unreadable' | 'failed';
+  /** Genre de l'échec (jamais un message) ; `null` pour une formule proposée. */
+  errorKind: string | null;
+}
+
 interface AssistantFillResults {
   'assistantFill.formulaPreview': FormulaPreview;
   'assistantFill.formula': FormulaProposal;
+  'assistantFill.formulaRuns': FormulaRun[];
   'assistantFill.preview': FillPreview;
   'assistantFill.fill': FillResult;
   'assistantFill.marks': FillMark[];
