@@ -280,3 +280,23 @@ champ `reference`. `npm run typecheck` et `npm run lint:boundaries` verts ; `scr
 `migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `methods`, `sync-fichiers-objets`, `t4-migration`,
 `studio*` verts. Vérifié : aucune table, aucune migration, aucune méthode d'API, aucun droit nouveau. Limite : l'écran
 d'insertion n'a pas encore d'essai à l'écran (couvert par l'e2e de l'étape 2 si possible).
+2026-11-19 — **Étape 2 livrée sur la branche** (onglet « Recette »). Fichiers : `src/core/quality/campaigns.ts` (pur :
+compteurs par campagne, anomalies ouvertes par gravité, réserves par catégorie d'état et `blocked`, origine campagne et réunion,
+ordre stable quel que soit l'ordre reçu), `src/renderer/features/quality/{RecetteTab.tsx,prepare.ts,quality.css}`, onglet ajouté
+dans `src/renderer/features/quality/index.tsx` (`projectTabs` `{ key: 'quality', label: 'Recette', order: 37, group: 'pilotage' }`,
+seulement si le bloc est valide ; pas d'encart de tableau de bord), `tests/fixtures/bao14/items.ts`, essais
+`tests/unit/bao14-campagnes.test.ts`, `tests/unit-web/bao14-onglet.test.ts`, `tests/e2e/bao14-recette.spec.ts`. Lectures :
+`ctx.items` ; `links.list` (`produced_by`) et `phases.overview` par `callIfAllowed` ; droit `items.create` par `decisionFor`
+(seul « oui » montre le panneau ; « partiel » ne le montre pas, pour ne jamais inscrire de refus). Écritures : `items.create`
+(une exécution par cas de test choisi, champs de lien déclarés remplis) ; « Annuler » = `items.get` puis `items.delete` (corbeille)
+de chaque exécution non modifiée depuis ; une exécution modifiée reste et la phrase le dit ; un échec en route dit ce qui a été
+créé. Aucune transition lancée par l'onglet ; aucun bouton « Lever ». Réserves texte des décisions de jalon citées en lecture.
+Preuves : `bao14-campagnes` rouge d'abord (module absent), puis 7/7 vert ; mutations tuées (5/5) : exécution abandonnée comptée
+« à exécuter », réserve levée prise pour ouverte, deux campagnes confondues, anomalie close comptée ouverte, anomalie reliée à une
+exécution comptée hors de sa campagne (ce dernier mutant survivait : essai ajouté). `bao14-onglet` 8/8 ; mutations tuées (4/4) :
+garde du droit retirée de l'écran, garde du droit retirée de l'écriture, relecture avant annulation neutralisée, panneau montré sur
+un projet en lecture. e2e `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao14-recette.spec.ts` après
+`node scripts/build.mjs` : 1/1 vert (campagne préparée puis annulée, exécutions à la corbeille, réserve bloquante levée par la
+personne dans sa fiche, compteurs relus, thème sombre, aucune requête hors du poste). `npm run typecheck`, `npm run lint:boundaries`,
+`scr-p-pack`, `dashboard` verts. Limites : la copie partielle et le projet en lecture sont prouvés à l'écran rendu
+(`unit-web`), pas en e2e ; « partiel » sur `items.create` cache le panneau (choix prudent).

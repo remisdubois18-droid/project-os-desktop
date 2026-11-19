@@ -1,0 +1,105 @@
+/**
+ * BAO-14 (UC-16, UC-20 et UC-11 en partie) — onglet « Recette » sur le produit construit : méthode avec bloc `modules.quality`,
+ * campagne préparée puis annulée (corbeille, jamais une suppression définitive), réserve saisie puis levée PAR LA PERSONNE dans sa
+ * fiche (aucun bouton « Lever » dans l'onglet), compteurs relus, thème sombre, et aucune requête hors du poste.
+ * Dates fixes lointaines (2031) : aucun essai ne dépend du jour.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { methodeRecette } from '../fixtures/bao14/methode';
+import { launch, sandbox, shot } from './app';
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ({ method, params }) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      const r = await b.invoke(method as never, params as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as never;
+    },
+    { method, params },
+  ) as Promise<T>;
+}
+type ItemLite = { id: string; ref: string; rev: number; deletedAt: string | null };
+const setTheme = (page: Page, theme: string) =>
+  page.evaluate((t) => (globalThis as unknown as { document: { documentElement: { setAttribute(n: string, v: string): void } } }).document.documentElement.setAttribute('data-theme', t), theme);
+
+test('Recette : préparer et annuler une campagne, réserve levée dans sa fiche, compteurs, thème sombre, aucune requête hors du poste', async () => {
+  test.setTimeout(300_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(r.url()));
+
+  await page.getByLabel('Nom de l’espace').fill('Recette');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette'));
+  await page.getByLabel('Votre nom').fill('Camille');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette');
+
+  await api(page, 'methods.importDefinition', { definition: methodeRecette('test.recette') });
+  const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Portail usagers', methodKey: 'test.recette' })).id;
+  const mk = (typeKey: string, title: string, fields: Record<string, unknown> = {}) => api<ItemLite>(page, 'items.create', { projectId, typeKey, title, fields });
+  const e1 = await mk('exigence', 'Connexion par compte usager');
+  await mk('cas_test', 'Connexion valide', { exigence: e1.id, niveau: 'validation' });
+  await mk('cas_test', 'Mot de passe erroné', { exigence: e1.id, niveau: 'validation' });
+  const c1 = await mk('campagne', 'Recette fonctionnelle', { debut: '2031-10-01', fin: '2031-10-31' });
+  // Réserve saisie (par la personne, ici par l'API), rendue bloquante.
+  const r1 = await mk('reserve', 'Fiche serveur absente', { campagne: c1.id });
+  await api(page, 'items.transition', { id: r1.id, rev: r1.rev, to: 'bloquante' });
+
+  await page.getByRole('button', { name: 'Portail usagers' }).first().click();
+  await page.getByRole('tab', { name: 'Recette', exact: true }).click();
+  const tabPanel = page.locator('[data-quality="onglet"]');
+  await expect(tabPanel).toBeVisible();
+  const row = tabPanel.locator(`tr[data-campaign="${c1.ref}"]`);
+  await expect(row.locator('[data-count="todo"]')).toHaveText('0');
+  await expect(tabPanel.locator('[data-reserves="blocked"]')).toContainText('1');
+  // Aucun bouton « Lever » dans l'onglet : aucune transition n'est lancée ici.
+  await expect(tabPanel.getByRole('button', { name: /^Lever/ })).toHaveCount(0);
+  await expect(tabPanel.getByRole('button', { name: 'Levée' })).toHaveCount(0);
+
+  // Préparer une campagne : une exécution par cas de test choisi.
+  const prep = tabPanel.locator('[data-quality="preparer"]');
+  await prep.getByLabel('Campagne').selectOption({ label: `${c1.ref} — Recette fonctionnelle` });
+  await prep.getByRole('checkbox', { name: /Connexion valide/ }).check();
+  await prep.getByRole('checkbox', { name: /Mot de passe erroné/ }).check();
+  await prep.getByRole('button', { name: 'Préparer 2 exécutions' }).click();
+  await expect(prep.getByRole('status')).toContainText('2 exécutions créées');
+  await expect(row.locator('[data-count="todo"]')).toHaveText('2');
+  const created = (await api<(ItemLite & { typeKey: string; fields: Record<string, unknown> })[]>(page, 'items.list', { projectId })).filter((i) => i.typeKey === 'execution');
+  expect(created).toHaveLength(2);
+  expect(created.every((x) => x.fields.campagne === c1.id)).toBe(true);
+  await shot(page, 'bao14-recette-preparee');
+
+  // Annuler : les exécutions vont à la corbeille (restaurables), les compteurs reviennent.
+  await prep.getByRole('button', { name: 'Annuler' }).click();
+  await expect(prep.getByRole('status')).toContainText('2 exécutions mises à la corbeille');
+  await expect(row.locator('[data-count="todo"]')).toHaveText('0');
+  for (const x of created) expect((await api<ItemLite>(page, 'items.get', { id: x.id })).deletedAt).not.toBeNull();
+
+  // La réserve s'ouvre dans sa fiche ; la personne la lève elle-même.
+  await tabPanel.locator(`tr[data-reserve="${r1.ref}"]`).getByRole('button', { name: new RegExp(`${r1.ref} Fiche serveur absente`) }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Levée', exact: true }).click();
+  await expect.poll(async () => (await api<{ state: string }>(page, 'items.get', { id: r1.id })).state).toBe('levee');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(tabPanel.locator('[data-reserves="blocked"]')).toContainText('0');
+  await expect(tabPanel.locator('[data-reserves="lifted"]')).toContainText('1');
+  await expect(tabPanel.locator(`tr[data-reserve="${r1.ref}"]`)).toHaveAttribute('data-status', 'lifted');
+
+  // Thème sombre : les tableaux suivent les jetons du produit.
+  const bg = () => tabPanel.locator('.quality-block').first().evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { backgroundColor: string } }).getComputedStyle(el).backgroundColor);
+  const light = await bg();
+  await setTheme(page, 'dark');
+  expect(await bg()).not.toBe(light);
+  await shot(page, 'bao14-recette-sombre');
+  await setTheme(page, 'light');
+
+  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  expect(outside).toEqual([]);
+  await app.close();
+});
