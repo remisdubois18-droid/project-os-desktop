@@ -170,7 +170,7 @@ test('exports PNG et PDF d’un schéma : image contrôlée et relue, PDF imprim
   await expect.poll(() => existsSync(bigPath), { timeout: 60_000 }).toBe(true);
   const bigPng = readFileSync(bigPath);
   expect([bigPng.readUInt32BE(16), bigPng.readUInt32BE(20)]).toEqual([Math.round(bigDrawing.width / 2), Math.round(bigDrawing.height / 2)]);
-  await expect(page.getByText(/il a été réduit pour tenir dans 16\s384 points de côté\. Le SVG et le PDF gardent tout le détail\./)).toBeVisible();
+  await expect(page.getByText(/il a été réduit pour tenir dans 16\s384 points de côté et 67\s108\s864 points de surface\. Le SVG et le PDF gardent tout le détail\./)).toBeVisible();
 
   // Aucune fenêtre de plus une fois l'impression finie, aucune requête hors du poste, aucune violation, aucune erreur.
   await expect.poll(() => app.windows().length).toBe(windowsBefore);
