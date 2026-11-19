@@ -3,7 +3,12 @@
  * appel « pour voir » qui inscrirait un refus au Journal.
  */
 import type { RiskLevelRef } from '../../../core/contracts/api/risks';
-import { callIfAllowed } from '../../components/permissions';
+import { toIsoDate } from '../../../core/domain/dates';
+import { calendarFor, type ResolvedCalendar } from '../../../core/domain/workcal-resolve';
+import type { CalendarOfPerson } from '../../../core/reminders/compute';
+import { call } from '../../api/client';
+import { loadCalendarsFor } from '../../api/workcal';
+import { callIfAllowed, decisionFor, permissionFor } from '../../components/permissions';
 
 /** Niveaux des risques lus dans le registre (même règle que l'onglet « Risques ») ; `denied` : droit absent, rien n'a été appelé. */
 export type RiskLevels =
@@ -16,4 +21,47 @@ export async function loadRiskLevels(projectId: string): Promise<RiskLevels> {
   if (reg === null) return { status: 'denied' };
   if (!reg.configured) return { status: 'unconfigured', explanation: reg.explanations[0] ?? '' };
   return { status: 'ready', levels: new Map(reg.rows.map((r) => [r.id, r.level])), scores: new Map(reg.rows.map((r) => [r.id, r.score])), scoreLabel: reg.scoreLabel };
+}
+
+/* ------------------------------------------------------------------ Étape 2 : revues des risques */
+
+/** Jour local du poste (date civile), même source que les autres écrans ; jamais lu dans `src/core/**`. */
+export const raidToday = (): string => toIsoDate(new Date());
+
+export interface ReviewCalendar {
+  calOf: CalendarOfPerson;
+  originOf: (assignee: string | null) => 'person' | 'team';
+}
+
+/**
+ * Calendrier des revues, le même que les rappels : celui de la personne en charge si le compte le lit, sinon celui de
+ * l'équipe (`calendarFor`, origine gardée pour la mention). Droit lu sans trace (`decisionFor('workcal.get')`), puis
+ * lecture sous le compte décidé, pour ce projet. `null` : aucun calendrier lu (refus, échec, copie illisible).
+ */
+export async function loadReviewCalendar(projectId: string, today: string): Promise<ReviewCalendar | null> {
+  try {
+    const get = await decisionFor('workcal.get');
+    if (get.permission !== 'yes') return null;
+    const cals = await loadCalendarsFor(get.account, projectId);
+    const memo = new Map<string, ResolvedCalendar>();
+    const resolved = (who: string | null) => {
+      const key = who ?? '';
+      let r = memo.get(key);
+      if (!r) memo.set(key, (r = calendarFor(who, cals, { asOf: today })));
+      return r;
+    };
+    return { calOf: (who) => resolved(who).calendar, originOf: (who) => (who && resolved(who).person ? 'person' : 'team') };
+  } catch {
+    return null;
+  }
+}
+
+/** Droit d'écrire un élément du projet : « oui » seulement (« selon l'élément » vaut « non » : aucun bouton, aucun appel pour voir). */
+export async function canWrite(method: 'items.update' | 'links.create' | 'links.delete', projectId: string): Promise<boolean> {
+  return (await permissionFor(method, projectId)) === 'yes';
+}
+
+/** « Marquer revu » : une seule écriture ordinaire de l'élément (`items.update`, avec sa révision). */
+export async function markReviewed(item: { id: string; rev: number }, fields: Record<string, string>): Promise<void> {
+  await call('items.update', { id: item.id, rev: item.rev, fields });
 }

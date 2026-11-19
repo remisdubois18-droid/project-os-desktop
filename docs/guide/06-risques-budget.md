@@ -55,6 +55,26 @@ RAID.
   de même clé existent déjà, rien n’est remplacé et un message le dit. Rien n’est enregistré avant **Enregistrer le
   brouillon**.
 
+**Revue des risques.** Dans le même cadre du Studio, **Revue des risques** se règle pour un type de risque déjà
+configuré dans le module Risques : champ de la **prochaine revue** (date), de la **dernière revue** (date, facultatif),
+**probabilité et impact résiduels** (listes avec les mêmes options, dans le même ordre, que la probabilité et l’impact ;
+sinon un message le dit) et un **écart proposé** en jours pour la prochaine revue, que la personne peut toujours changer.
+
+Dans l’onglet RAID, sous les risques, **Revues des risques** donne le nombre de revues en retard, à faire et à
+planifier :
+
+- **En retard** : la date de la prochaine revue est passée ;
+- **À faire** : aujourd’hui ou dans les 3 prochains jours de travail, comptés comme dans le centre « Rappels », avec les
+  jours de travail de la personne en charge, sinon ceux de l’équipe (la ligne le précise) ; si aucun calendrier ne se
+  lit, l’écart est compté en jours du calendrier et une phrase le dit ;
+- **À planifier** : aucune date de prochaine revue.
+
+La colonne **Résiduel** donne la criticité et le niveau résiduels, calculés par la même règle que le registre ; « non
+coté » si une valeur manque, « non coté (criticité saisie, sans formule) » si la criticité de la méthode est saisie à la
+main. **Marquer revu** demande la date de la prochaine revue (proposée d’après l’écart réglé) et enregistre, en une seule
+modification de l’élément visible dans son historique, la date du jour comme dernière revue. Le bouton n’apparaît que si
+votre compte peut modifier les éléments du projet.
+
 Un réglage invalide est signalé dans ce cadre et empêche la publication, comme pour les risques. Sans réglage, l’onglet
 RAID fonctionne sans section « Problèmes » et le dit. Les méthodes fournies n’ont pas encore ce réglage (exemple en
 attente de validation).
