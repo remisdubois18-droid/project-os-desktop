@@ -459,15 +459,20 @@ personnes, de courriels, de téléphones, de montants et d’adresses ont été 
 poste** : elle s’affiche et se garde avec les vrais noms. La correspondance entre étiquettes et vraies valeurs reste
 dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, ni enregistrée.
 
-- **Ce qui est reconnu.** Les noms connus de ce poste écrits en entier (liste des personnes et leurs autres écritures,
-  comptes, profil du poste, champs « personne » du projet et de ses éléments, auteurs des éléments), quelle que soit la
-  casse, y compris nom avant prénom (« MARTIN Jean », « Martin, Jean ») ; les adresses de courriel ; les téléphones ;
-  les nombres suivis ou précédés d’une devise, quelle que soit leur écriture (« 12 500 € », « 12.500,00 € »,
-  « 1,234.56 $ », « 12 500 Euros », « 12'500 CHF ») et les montants des lignes budgétaires du projet ; les adresses
-  postales de forme courante (« 12 rue de la Paix, 01234 Exempleville »). Un mot comme « Téléphone » ou « Adresse »
-  écrit juste avant la donnée n’empêche pas de la masquer.
-- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom ou un nom de famille écrit seul, un nom que ce poste ne connaît
-  pas, un nom d’une ou deux lettres, une adresse de forme inhabituelle. Si un nom figure encore dans le texte de
+- **Ce qui est reconnu.** Les noms connus de ce poste (liste des personnes et leurs autres écritures, comptes, profil du
+  poste, champs « personne » du projet et de ses éléments, auteurs des éléments), quelle que soit la casse, écrits en
+  entier — y compris nom avant prénom (« MARTIN Jean », « Martin, Jean ») — ou par leur **seul nom de famille** quand il
+  compte quatre lettres ou plus (« Martin » est remplacé ; « Roy » ne l’est pas). Si deux personnes connues portent le
+  même nom de famille, ce nom écrit seul reçoit sa propre étiquette et la réponse le rend tel qu’il était écrit, sans
+  l’attribuer à l’une d’elles. Un nom de famille qui est aussi un mot courant (« Blanc », « Petit ») est remplacé partout
+  où il apparaît. Sont aussi reconnus les adresses de courriel ; les téléphones ; les nombres suivis ou précédés d’une
+  devise, quelle que soit leur écriture (« 12 500 € », « 12.500,00 € », « 1,234.56 $ », « 12 500 Euros »,
+  « 12'500 CHF ») et les montants des lignes budgétaires du projet ; les adresses postales de forme courante
+  (« 12 rue de la Paix, 01234 Exempleville »). Un mot comme « Téléphone » ou « Adresse » écrit juste avant la donnée
+  n’empêche pas de la masquer.
+- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom écrit seul, un nom de famille de moins de quatre lettres écrit
+  seul, une partie seulement d’un nom composé (« Dupont » pour « Martin-Dupont »), un nom que ce poste ne connaît pas, un
+  nom d’une ou deux lettres, une adresse de forme inhabituelle. Si un nom figure encore dans le texte de
   l’aperçu, n’envoyez pas : inscrivez la personne dans la liste des personnes, ou reformulez. Ce masquage réduit ce qui
   part ; il ne garantit pas qu’aucune donnée personnelle ne parte.
 - **Ce qui ne change pas.** Les références citées (« [A-12] ») et les dates partent telles quelles. Une donnée que
