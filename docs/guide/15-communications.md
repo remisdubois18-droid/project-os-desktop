@@ -90,6 +90,120 @@ ou archiver demande le droit de **modification** du projet. Sans ce droit, les b
   (droit de nature administration, en équipe) ; Outlook, qu’à qui peut envoyer un courriel Microsoft 365 pour ce projet,
   depuis son propre compte. Une voie non permise n’est pas proposée, et la boîte ne provoque aucun refus au Journal.
 
+## Parties prenantes et plan de communication
+
+Chantier BAO-12. **État** : livré sur la branche du chantier, étape par étape ; rien n’est annoncé ici comme terminé tant que
+l’intégration n’est pas vérifiée sur le produit assemblé. Preuves : essais unitaires, d’intégration et parcours e2e `bao12-*`.
+
+L’onglet **Parties prenantes** d’un projet (groupe « Pilotage ») n’apparaît que si la **méthode du projet est configurée**
+pour cela. Aucune méthode installée d’office ne l’est : c’est voulu. Pour la configurer : **Méthodes** → ouvrir un brouillon →
+**Réglages détaillés** → **Types d’éléments** → bloc **Parties prenantes** → **Partir de l’exemple recommandé**. L’exemple
+ajoute seulement ce qui manque (le type « Partie prenante », ses statuts, le champ « Personne », la configuration) et ne
+remplace rien : une méthode « Management de projet » de la bibliothèque garde son type tel quel. C’est une proposition à
+adapter, pas une règle.
+
+### Registre et carte influence × intérêt
+
+- **Nouvel élément : Partie prenante** fait d’abord **choisir la personne** dans la liste des personnes de l’espace (la même
+  que celle des champs « personne » ; aucune autre liste de noms n’existe), puis propose son nom comme titre. Pour un groupe
+  (« Riverains »), laissez la personne vide et écrivez le titre.
+- Le **registre** liste chaque partie prenante : nom, personne, influence, intérêt, attentes, statut. Un clic ouvre la fiche.
+- La **carte** est une grille : une ligne par niveau d’influence (du plus fort au plus faible), une colonne par niveau
+  d’intérêt (du plus faible au plus fort). Chaque case écrit son libellé s’il y en a un, son nombre de parties prenantes et
+  leur liste : rien n’est dit par la seule couleur, tout se parcourt au clavier. Une partie prenante **sans influence ou sans
+  intérêt** n’est pas placée : elle est listée sous la carte, avec la raison.
+- **Aucune coordonnée** : l’exemple ne prévoit ni courriel, ni téléphone, ni organisme (décision en attente du propriétaire).
+- L’influence, l’intérêt et les attentes sont des **appréciations sur des personnes** : n’écrivez que ce qui sert le projet.
+  Toute personne qui peut lire ce type d’élément dans le projet les lit ; pour restreindre, réglez les droits de ce type
+  dans **Membres et rôles**.
+
+Limites de cette étape :
+
+- **Nom non reconnu.** Le nom d’une personne n’est masqué (envoi à une IA en ligne, export anonymisé) que s’il est connu du
+  poste : personne choisie dans le champ « Personne », liste des personnes, ou compte. Une partie prenante nommée **seulement
+  par son titre** porte au registre la mention « nom non reconnu : il ne sera pas masqué » : son nom part en clair vers une IA
+  en ligne et reste en clair dans l’export anonymisé (essais `bao12-ia-masquage` et `bao12-anonymise` ; correction demandée au
+  chantier de l’export anonymisé).
+- Les libellés des cases et le sens des échelles viennent de la configuration de la méthode ; l’écran du Studio pose
+  l’exemple mais n’offre pas encore de les modifier un par un.
+- Une méthode déjà publiée ne change pas : il faut publier une nouvelle version, puis y faire passer le projet.
+
+### Matrice RACI
+
+Sous-onglet **Matrice RACI** de l’onglet « Parties prenantes », présent si la configuration de la méthode désigne des types
+d’activité (l’exemple recommandé prend les types d’action et de livrable de la méthode).
+
+- **Lignes** : les activités ouvertes (choisissez « Toutes » pour voir aussi les terminées et annulées). **Colonnes** : les
+  parties prenantes. Dans chaque case, une liste propose **R** (réalise), **A** (approuve et rend compte), **C** (consulté),
+  **I** (informé) ou « — ». Tout se fait au clavier ; les lettres sont écrites, jamais dites par une couleur.
+  Votre choix est enregistré après un court instant, ou dès que vous quittez la case : au clavier, les lettres survolées
+  par les flèches ne sont pas enregistrées.
+- Une lettre posée est un **lien** entre la partie prenante et l’activité : elle suit le projet d’un poste à l’autre comme
+  les autres liens. Recharger l’écran rend la même matrice.
+- **Aucune règle n’est imposée** : la colonne « À vérifier » signale une ligne sans « A » ou avec plusieurs « A », sans
+  rien empêcher (décision en attente du propriétaire).
+- **Case « à corriger »** : si deux postes remplissent la même case avant de se synchroniser, ou si un changement s’arrête
+  en chemin, la case porte deux lettres. Elles sont toutes montrées ; choisissez « Garder … seulement ».
+- **Droits** : lire la matrice demande de lire les liens du projet. Poser une lettre demande le droit de **créer un lien**
+  pour le projet ; la changer ou la retirer demande en plus le droit de **supprimer un lien**. Sans ce second droit, vous ne
+  remplissez que les cases vides, et l’écran le dit. Avec un droit d’écriture limité à certains types d’éléments, la matrice
+  reste en lecture : l’application ne tente rien sans votre clic sur « Essayer de modifier quand même », et le noyau refuse
+  alors l’écriture (refus inscrit au Journal).
+
+Limites de cette étape :
+
+- **Historique** : une lettre y apparaît comme un lien ordinaire (« est lié à ») ; la lettre elle-même n’y est pas écrite.
+- Un droit d’écriture limité au type « Partie prenante » ne suffit pas pour poser une lettre (le droit de créer un lien se
+  donne pour tout le projet).
+- La **même lettre** posée dans la **même case** sur deux postes avant synchronisation n’est pas rejouée proprement par la
+  synchronisation (opération reçue en échec) : chaque poste montre la lettre, mais un retrait fait sur un poste peut ne pas
+  être suivi sur l’autre. Défaut du noyau signalé à la coordination (essai `bao12-raci-deux-postes`, cas attendu en échec).
+- Non essayé sur deux postes réels : seulement en intégration, deux postes et un point dans le même processus.
+
+### Plan de communication
+
+Sous-onglet **Plan de communication** de l’onglet « Parties prenantes », présent si la configuration de la méthode désigne un
+type pour le plan (l’exemple recommandé ajoute le type « Communication prévue »).
+
+- Une **ligne du plan** dit quoi communiquer, **à qui** (une partie prenante du registre) et **pour quand** (une échéance).
+  « Nouvel élément : Communication prévue » propose les parties prenantes du projet et les **communications du projet**
+  (celles de l’onglet « Communications ») ; le titre de la communication choisie est proposé comme objet.
+- **Rappels** : une ligne ouverte apparaît dans les rappels comme tout élément qui a une échéance — « Échéances proches » à
+  l’approche de la date, puis « En retard » une fois la date passée. Marquez la ligne **faite** : elle en sort.
+- **Ouvrir les communications** affiche l’onglet « Communications », où vous copiez le texte prêt à coller.
+- Le plan garde le **titre** de la communication. Si elle est renommée, supprimée, archivée, ou si deux communications portent
+  le même titre, la ligne le dit (« communication introuvable », « communication archivée »…) : rien n’est deviné.
+
+Limites de cette étape :
+
+- **Rien n’est envoyé** et **aucune ligne n’est répétée** automatiquement : la « Fréquence » est une information. Pour une
+  communication mensuelle, créez une ligne par échéance.
+- Une communication renommée n’est pas suivie : corrigez le titre dans la ligne du plan.
+- L’envoi à une IA en ligne de la liste des destinataires possibles (champ « référence ») n’existe pas sur cette branche ;
+  il sera à vérifier quand cette fonction sera intégrée.
+
+### Reprendre des parties prenantes d’un autre projet
+
+Dans « Registre et carte », **Reprendre d’un autre projet…** copie des parties prenantes d’un projet que vous pouvez lire
+vers le projet ouvert.
+
+- Seuls les projets que vous pouvez lire sont proposés ; la fenêtre ne montre que le titre et la personne de chaque partie
+  prenante, jamais une appréciation.
+- **Par défaut, seuls le titre et la personne sont repris.** L’influence, l’intérêt et les attentes sont des appréciations
+  écrites pour le projet d’origine : elles sont décochées. Si vous les cochez, la fenêtre vous prévient qu’elles seront lues
+  dans ce projet (décision en attente du propriétaire sur ce réglage par défaut).
+- Avant de valider, la fenêtre écrit ce qui est repris, ce qui ne l’est pas, et ce qui ne peut pas l’être (un champ absent
+  ou d’une autre sorte dans ce projet, une référence à un élément de l’autre projet, un champ calculé).
+- Chaque partie prenante reprise est un **nouvel élément** du projet, créé à l’état initial et visible dans l’historique.
+  Le projet d’origine n’est pas modifié, et les deux fiches vivent ensuite séparément.
+- Une partie prenante déjà présente (même personne ou même titre) est signalée et décochée.
+
+Limites de cette étape :
+
+- **Ne sont jamais repris** : le statut, les lettres de la matrice RACI, les lignes du plan de communication.
+- Aucun lien n’est gardé avec la fiche d’origine : une correction faite dans un projet n’est pas reportée dans l’autre.
+- Si une création échoue en cours de reprise, celles déjà faites restent ; la fenêtre dit combien ont été créées.
+
 ## Limites connues
 
 - **Synchronisation entre postes (COM-1b)** : les communications d’un projet, donc les modèles que vous y avez ajoutés
