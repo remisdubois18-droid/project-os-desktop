@@ -4,7 +4,8 @@
  *
  * Règles (propositions appliquées en attendant les réponses du propriétaire, questions 1 à 3 de la fiche BAO-2) :
  * - **Charge** : somme des sous-éléments ; un sous-élément qui a lui-même des sous-éléments compte pour leur somme (sa valeur
- *   propre est montrée à côté, jamais ajoutée). La valeur propre du parent est rendue à part, avec un drapeau d'écart. Le
+ *   propre est montrée à côté, jamais ajoutée), ou pour sa valeur propre si aucun de ses sous-éléments n'a de charge (de même
+ *   pour les dates). La valeur propre du parent est rendue à part, avec un drapeau d'écart. Le
  *   champ de charge vient de la méthode (`resolveFinanceConfig(def).config.workload.types[].loadField`, une seule unité) ;
  *   sans configuration : aucun cumul de charge, et une phrase le dit.
  * - **Dates** : début le plus tôt, fin la plus tardive des sous-éléments (même règle que la frise et le Gantt :
@@ -110,8 +111,13 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
         progress: { done, total, ratio: total > 0 ? done / total : null, weighted: workload && loadTotal > 0 ? loadDone / loadTotal : null },
       });
       if (!counted(node.item)) return null;
-      // Un parent compté sans aucun sous-élément compté se comporte comme une feuille.
-      if (parts.length) return { load: sum, start: span?.start ?? null, end: span?.end ?? null, done, total, loadDone, loadTotal };
+      // Un parent compté sans aucun sous-élément compté se comporte comme une feuille. Avec des sous-éléments sans charge (ou
+      // sans dates), il apporte sa valeur propre (ou ses dates propres) à son propre parent : rien n'est perdu ni compté deux fois.
+      if (parts.length) {
+        const start = span?.start ?? ownSpan?.start ?? null;
+        const end = span?.end ?? ownSpan?.end ?? null;
+        return { load: sum ?? own, start, end, done, total, loadDone, loadTotal };
+      }
     }
     if (!counted(node.item)) return null;
     const category = stateCategory(def, node.item.typeKey, node.item.state);

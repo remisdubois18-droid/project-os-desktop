@@ -483,12 +483,12 @@ Chaque question porte une proposition prudente, **appliquée en attendant** la r
    choix : une règle par méthode (types parents permis), qui changerait le contrat des méthodes.
 6. **Nombre de niveaux.** Plus une question : **décision de la coordination (moment A de D-259) : 10 niveaux** au plus ;
    un planning plus profond s'importe avec les niveaux du bas rattachés au 10ᵉ, et un avertissement.
-8. **Élément annulé qui a des sous-éléments** (posée par la session, étape 2). Proposition appliquée : chaque élément
-   annulé est hors des cumuls **pour lui-même** ; ses sous-éléments vivants comptent encore dans les cumuls de ses
-   ancêtres. Autre choix : un parent annulé retire toute sa branche des cumuls.
 7. **Où voir l'arbre ?** Proposition appliquée : une bascule « Liste | Arbre » dans chaque vue Liste, la liste restant
    affichée par défaut (même forme que « Frise | Gantt »). Autre choix : un onglet « Découpage » à part, qui touche la
    navigation du projet.
+8. **Élément annulé qui a des sous-éléments** (posée par la session, étape 2). Proposition appliquée : chaque élément
+   annulé est hors des cumuls **pour lui-même** ; ses sous-éléments vivants comptent encore dans les cumuls de ses
+   ancêtres. Autre choix : un parent annulé retire toute sa branche des cumuls.
 
 ## Journal
 
@@ -587,3 +587,41 @@ configuration de charge : `load: null` et la phrase « La méthode ne suit pas l
 **Limites** : les cumuls portent sur les éléments passés à l'aide (ceux que l'écran a lus) ; un sous-élément invisible au
 compte n'y entre pas (la phrase « cumul des éléments que vous voyez » est à l'écran, étape 3). Rien n'est écrit dans un
 champ. `finance/workload.ts` n'est pas touché (double compte possible dans l'onglet « Charge », demande 7).
+
+### 2026-11-19 — Étape 3 (écrans) : livrée, e2e vert sur le produit construit
+
+**UC** : UC-16 (vue en arbre des mêmes éléments, même identifiant), UC-18 (cumuls affichés, en lecture).
+
+**Fichiers** — attribués (nouveaux, `src/renderer/features/projects/wbs/`) : `ListTreeSwitch.tsx` (bascule « Liste |
+Arbre », liste rendue telle quelle), `WbsTreeView.tsx` (`treegrid`, clavier, gestes, annonce et « Annuler »),
+`WbsSection.tsx` (section « Découpage », phrase de suppression), `wbs-model.ts` (modèle pur : filtre qui garde les
+ancêtres « hors filtre », tri entre frères, cible d'un geste par `judgeParentMove`), `wbs-keys.ts`, `wbs-undo.ts`,
+`wbs-mode.ts`, `wbs-messages.ts`, `wbs.css` (jetons de `styles.css` seulement) ; essais `tests/unit-web/bao2-arbre-vue.test.ts`,
+`tests/unit-web/bao2-gestes.test.ts`, `tests/e2e/bao2-arbre.spec.ts`. Passages bornés : `ProjectPage.tsx` (branche
+`case 'list'` et l'import l. 37, `ListView` remplacé par `ListTreeSwitch`) ; `ItemEditor.tsx` (import après `CardReuse`, une
+ligne `<WbsSection … />` après `<CardReuse … />`, et `+ childrenWarning(items, item.id)` dans l'avertissement de `remove`).
+Correction du noyau (étape 2) trouvée par l'essai de la vue : un sous-élément intermédiaire dont les enfants n'ont ni charge
+ni dates apporte sa valeur et ses dates propres à son parent (avant : rien) ; cas écrit à la main dans `bao2-cumuls`.
+Fichier partagé : `docs/guide/04-projets-vues.md`, section nouvelle « ## Sous-éléments et découpage du projet » placée juste
+avant « ## Les vues » (ajout seul).
+
+**Vérifications** :
+- Rouge d'abord : essais de la vue lancés avec le dossier `wbs/` retiré (sauf `wbs-history.ts` de l'étape 1) → 2 fichiers
+  en échec (modules `wbs-model`, `wbs-keys` introuvables). **Écart à la règle** : pour cette étape, le code a été écrit avant
+  les essais ; le rouge est montré en retirant le code, pas avant de l'écrire.
+- Vert : `bao2-arbre-vue` 7/7, `bao2-gestes` 10/10 ; avec `bao2-arbre`, `bao2-cumuls`, `bao2-historique` : 31/31 puis 23/23
+  sur le lot des mutations.
+- **e2e** : `node scripts/build.mjs` (0) puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao2-arbre.spec.ts
+  --trace off` → 1 réussi (bascule, liste inchangée, niveaux, cumul de dates, ← → repli, Fin, Alt + Maj + → abaisser avec
+  annonce, « Annuler » au clavier, thème sombre, Entrée ouvre la fiche, « Ajouter un sous-élément » crée sous la fiche et
+  l'ouvre, choix gardé pour la session). Captures relues : `test-results/screens/bao2-arbre.png`, `bao2-arbre-sombre.png`.
+- **Mutations** : 6 tuées (ancêtres non gardés au filtre, abaisser sans sauter les descendants, geste sans le droit,
+  annulation sans comparaison, tri des frères ignoré, repli sur la valeur propre retiré) ; 1 **équivalente** (filtre
+  « pas soi-même » dans `parentChoices` : la règle unique refuse déjà « son propre parent »).
+- `npx vitest run tests/unit-web` : 325 fichiers, 3 379 réussis, 0 échec (écrans touchés : `ProjectPage`, `ItemEditor`).
+- `npm run typecheck` vert ; `npm run lint:boundaries` « conformes » ; essais du guide (`guide-*`, `w3-2-guide-studio`,
+  `cal-*` qui lisent `04-projets-vues.md`) : 112/112.
+
+**Limites** : les éléments supprimés ne sont pas relus (`createDeletedItemsLoader` non employé) : « parent supprimé » et
+« hors de votre vue » portent le même libellé ; « Monter / descendre » un frère passe par l'ordre du Kanban (`rank`), pas
+par un geste de l'arbre ; la colonne « Avancement » est vide pour un type sans statut (ex. « carte » du Tableau libre).

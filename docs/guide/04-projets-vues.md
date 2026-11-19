@@ -52,6 +52,57 @@ même aide est accessible depuis l’entrée **Aide** du menu, onglet **Comprend
 
 ![Formulaire en sections](images/16-formulaire-sections.webp)
 
+## Sous-éléments et découpage du projet
+
+Un élément peut avoir un **parent** dans le même projet : un lot et ses tâches, une tâche et ses sous-tâches. Le découpage
+compte **10 niveaux au plus**, et une boucle (un élément placé sous l'un de ses propres sous-éléments) est refusée avec une
+phrase qui le dit. C'est le même élément partout : il garde sa référence, ses champs et sa place dans le Kanban.
+
+**Voir l'arbre.** Dans chaque vue Liste, la bascule **Liste | Arbre** (en haut à droite) affiche les mêmes éléments en
+arbre ; la liste reste la vue par défaut et ne change pas. L'arbre montre les colonnes de la liste, le **numéro
+hiérarchique** (« 1.2.3 ») et des **cumuls**. La recherche, le masquage des éléments terminés et le filtre sont ceux de la
+liste ; un élément retenu garde ses parents visibles, marqués « hors filtre ». Un clic sur un en-tête trie les éléments
+d'un même parent entre eux, jamais à travers les niveaux. Le choix « Arbre » est gardé jusqu'à la fermeture du logiciel.
+
+**Au clavier** (lecteur d'écran compris : niveau, position et état « déplié » sont annoncés) :
+- **↑ ↓** changent de ligne, **Début** et **Fin** vont à la première et à la dernière ;
+- **→** déplie une ligne, puis descend sur son premier sous-élément ; **←** replie, puis remonte au parent ;
+- **Entrée** ouvre la fiche ;
+- **Alt + Maj + →** « abaisse » la ligne : elle devient sous-élément de la ligne de même niveau juste au-dessus ;
+- **Alt + Maj + ←** la « remonte » d'un niveau (même raccourci que Microsoft Project).
+
+Chaque déplacement est annoncé, avec un bouton **Annuler** atteignable au clavier. Si l'élément a été déplacé ailleurs entre
+temps, l'annulation ne force rien et dit pourquoi. Pour changer l'ordre de deux frères, utilisez l'ordre des cartes du
+Kanban : c'est **le même ordre** (monter une carte dans le Kanban la monte aussi dans l'arbre).
+
+**Dans la fiche**, la section **Découpage** donne le parent (à choisir parmi les éléments du projet, ou « aucun »), la liste
+des sous-éléments, et **Ajouter un sous-élément** : saisissez un titre, l'élément est créé sous celui-ci et sa fiche
+s'ouvre. Les gestes n'apparaissent que si votre compte a le droit « Changer le parent d'un objet » (ou « Créer un objet »
+pour l'ajout) et que le projet est modifiable.
+
+**Cumuls** (calculés à l'affichage, jamais écrits dans les champs) :
+- **charge** : somme des sous-éléments, dans l'unité de la méthode ; la valeur propre du parent est rappelée à côté
+  quand elle diffère. Sans réglage de la charge dans la méthode, l'arbre le dit et n'affiche pas de cumul de charge ;
+- **dates** : début le plus tôt et fin la plus tardive des sous-éléments ; une mention signale des dates propres du
+  parent qui ne les couvrent pas ;
+- **avancement** : sous-éléments sans enfants terminés, en nombre (et pondéré par la charge si la méthode la suit).
+Les éléments annulés et supprimés sont hors des cumuls. Les cumuls portent sur les éléments **que vous voyez** dans la vue.
+
+**Supprimer un parent** est permis : la confirmation dit combien de sous-éléments remontent à la racine. Ils gardent leur
+parent, marqué « parent supprimé ou hors de votre vue » ; restaurer le parent les remet à leur place.
+
+**Limites.**
+- Pas d'arbre dans le Gantt ni dans les exports pour l'instant ; une copie partielle montre l'arbre à plat.
+- Équipe : mettez à jour le point de synchronisation d'abord, puis tous les postes, **avant** de créer des sous-éléments ;
+  un poste plus ancien refuse ces opérations (« reçue non appliquée ici »).
+- Si deux personnes placent en même temps A sous B et B sous A, aucune boucle n'est créée : le second déplacement est
+  refusé et signalé ; le poste qui l'a fait garde sa propre disposition jusqu'à ce que vous rechangiez le parent.
+- En équipe, le parent d'un élément peut être un élément que votre compte ne lit pas : l'élément est alors rangé à la
+  racine (« parent supprimé ou hors de votre vue ») ; l'historique cite la référence du parent.
+- L'onglet **Charge** compte encore la charge d'un parent **et** celle de ses sous-éléments (double compte possible).
+- L'historique du tableau de bord et le Journal écrivent encore le changement de parent avec un identifiant ; l'historique
+  de la fiche l'écrit en clair (« Parent : A-3 → A-7 »).
+
 ## Les vues
 
 La même action apparaît, **sous la même référence**, dans toutes les vues. Un élément ouvert dont l’échéance est
