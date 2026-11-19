@@ -32,6 +32,33 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ![Niveau de risque dans une liste](images/ec09-liste-niveau.webp)
 
+## RAID : risques, actions, problèmes, décisions
+
+L’onglet **RAID** d’un projet (groupe « Pilotage ») montre en un seul endroit les **risques**, les **problèmes**, les
+**décisions** et les **actions**. Il apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
+RAID.
+
+- **Sélection** : « Ouverts (à faire et en cours) » par défaut, ou « Tous les états » ; chaque section donne son nombre
+  (par exemple « 3 sur 4 » : trois ouverts sur quatre).
+- **Tri** : par date (les éléments sans date à la fin) ou par référence.
+- Chaque élément n’apparaît qu’une fois : un type de risque reste dans « Risques », même s’il est aussi une action.
+- Colonnes : référence (un clic ouvre la fiche), titre, type, état, personne en charge, date. Pour les risques, la
+  **criticité** et le **niveau** sont ceux de l’onglet « Risques ». Un compte qui ne peut pas lire le registre des risques
+  voit les risques sans criticité ni niveau, avec une phrase qui le dit.
+
+**Problèmes.** Une méthode n’a pas de type « problème » d’office. Dans le Studio, onglet **Types d’éléments**, le cadre
+**Module RAID** permet :
+
+- de cocher les types qui sont des **problèmes** (un type de risque ou de décision ne peut pas l’être) ;
+- d’**Ajouter un registre des problèmes (exemple à valider)** : un type « Problème » (description, personne en charge,
+  échéance, résolution ; statuts Ouvert, En cours, Résolu, Annulé) est ajouté au brouillon. Si un type ou des statuts
+  de même clé existent déjà, rien n’est remplacé et un message le dit. Rien n’est enregistré avant **Enregistrer le
+  brouillon**.
+
+Un réglage invalide est signalé dans ce cadre et empêche la publication, comme pour les risques. Sans réglage, l’onglet
+RAID fonctionne sans section « Problèmes » et le dit. Les méthodes fournies n’ont pas encore ce réglage (exemple en
+attente de validation).
+
 ## Budget
 
 Onglet **Budget** : **Nouvel élément : Ligne budgétaire** (objet de la dépense, catégorie, montants prévu, engagé,
