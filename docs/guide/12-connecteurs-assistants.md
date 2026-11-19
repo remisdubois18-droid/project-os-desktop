@@ -449,9 +449,10 @@ données n’est envoyée. Le panneau le rappelle. En équipe, seul un compte qu
 réglage des données envoyées à l’IA » (groupe « Utilisation de l’IA ») voit ce réglage et le nom de qui l’a fait ; les
 préréglages Contributeur, Valideur et Observateur ne l’ont pas.
 
-**Ce qui part vers l’IA en ligne.** Quand la connexion est **hors de ce poste**, l’assistant « Projet » ne lui envoie
-pas les noms, ni les coordonnées, ni les montants : avant l’envoi, ce poste les remplace par des **étiquettes** —
-« Personne 1 », « Courriel 1 », « Téléphone 1 », « Montant A », « Adresse 1 ». La même personne garde la même étiquette
+**Ce qui part vers l’IA en ligne.** Quand la connexion est **hors de ce poste**, avant l’envoi, ce poste remplace
+**ceux qu’il reconnaît** parmi les noms, les coordonnées et les montants par des **étiquettes** — « Personne 1 »,
+« Courriel 1 », « Téléphone 1 », « Montant A », « Adresse 1 ». Ce qu’il ne reconnaît pas part tel quel : l’aperçu est
+là pour le voir avant d’envoyer. La même personne garde la même étiquette
 dans toute la demande, y compris sous une autre écriture fusionnée dans la liste des personnes. L’aperçu montre, sous
 « Texte exact qui part vers l’IA en ligne », **mot pour mot** ce qui partira, étiquettes comprises, et dit combien de
 personnes, de courriels, de téléphones, de montants et d’adresses ont été remplacés. La réponse est **retraduite sur ce
@@ -460,8 +461,11 @@ dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, 
 
 - **Ce qui est reconnu.** Les noms connus de ce poste écrits en entier (liste des personnes et leurs autres écritures,
   comptes, profil du poste, champs « personne » du projet et de ses éléments, auteurs des éléments), quelle que soit la
-  casse ; les adresses de courriel ; les téléphones ; les nombres suivis ou précédés d’une devise et les montants des
-  lignes budgétaires du projet ; les adresses postales de forme courante (« 12 rue de la Paix, 03100 Montluçon »).
+  casse, y compris nom avant prénom (« MARTIN Jean », « Martin, Jean ») ; les adresses de courriel ; les téléphones ;
+  les nombres suivis ou précédés d’une devise, quelle que soit leur écriture (« 12 500 € », « 12.500,00 € »,
+  « 1,234.56 $ », « 12 500 Euros », « 12'500 CHF ») et les montants des lignes budgétaires du projet ; les adresses
+  postales de forme courante (« 12 rue de la Paix, 03100 Montluçon »). Un mot comme « Téléphone » ou « Adresse »
+  écrit juste avant la donnée n’empêche pas de la masquer.
 - **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom ou un nom de famille écrit seul, un nom que ce poste ne connaît
   pas, un nom d’une ou deux lettres, une adresse de forme inhabituelle. Si un nom figure encore dans le texte de
   l’aperçu, n’envoyez pas : inscrivez la personne dans la liste des personnes, ou reformulez. Ce masquage réduit ce qui
@@ -471,8 +475,13 @@ dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, 
   connexion reste exigé : les étiquettes s’ajoutent à ce réglage, elles ne le remplacent pas.
 - **Connexion sur ce poste** (Ollama, LM Studio à une adresse locale) : rien n’est remplacé, les données ne quittent pas
   le poste ; l’aperçu le dit.
-- **Assistant « Administration »** : il n’envoie que des clés et des libellés de méthode ; rien n’y est remplacé.
+- **Assistant « Administration »** : il envoie des clés et des libellés de méthode, sans donnée de projet, **et votre
+  question**. Vers une connexion hors du poste, ce texte passe par le même remplacement : un nom de la liste des
+  personnes ou d’un compte, une adresse de courriel, un téléphone, un montant ou une adresse postale écrits dans la
+  question partent sous étiquette.
 - Si la réponse cite une étiquette que ce poste n’a pas posée, elle est laissée telle quelle et la réponse le signale.
+  Une telle étiquette n’est **jamais écrite** dans vos données : un champ à remplir n’est pas rempli, une proposition
+  d’action de réunion n’est pas créée, et l’écran dit laquelle.
 - Si la liste des personnes ou les données changent entre l’aperçu et l’envoi, l’envoi est refusé : refaites l’aperçu.
 
 **Réunions : le même masquage.** « Réunion — résumé » et « Réunion — actions » suivent la même règle quand la connexion
@@ -482,21 +491,31 @@ le résumé et les propositions d’actions — titres, responsables proposés, 
 d’être affichés. Les mêmes limites s’appliquent : une personne citée par son seul prénom dans une réunion, ou absente de
 la liste des personnes, n’est pas reconnue ; relisez l’aperçu. Vers une connexion de ce poste, le texte part tel quel.
 **La transcription par un service en ligne n’est pas concernée** : elle envoie la **voix** elle-même, donc les noms
-prononcés, et rien ne peut y être masqué ; préférez le moteur de transcription de ce poste quand la réunion nomme des
-personnes.
+prononcés, et rien ne peut y être masqué. L’écran le dit **avant la case d’accord** de l’envoi : « La voix part telle
+quelle : les noms prononcés ne peuvent pas être masqués. Préférez le moteur de ce poste. » Avec le moteur de
+transcription de ce poste, rien ne sort et cet avertissement n’apparaît pas.
 
 **Remplir un champ avec l’assistant.** Dans la fiche d’un élément, sous « Champs remplis par l’assistant », ouvrez
-**Remplir un champ avec l’assistant** : choisissez le champ (un **texte court ou long** seulement — jamais une
-personne, une date, un nombre ni un champ calculé), la connexion (une connexion de ce poste est proposée d’abord) et,
-si vous le voulez, une consigne. **Voir ce qui serait envoyé** montre le texte exact : la référence, le type, le titre
-et l’état de l’élément, la valeur actuelle du champ et votre consigne — sous étiquettes pour une connexion hors du
-poste. Après **Remplir « … »**, le champ est écrit **tout de suite**, comme si vous l’aviez saisi (la modification
-figure à l’historique de l’élément), et la fiche l’indique : « rempli par l’assistant », avec la connexion et la date.
-**Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi visible à l’historique. Si le champ a été
-modifié depuis, « Annuler » n’est plus proposé et rien n’est écrasé. La liste des champs remplis se retrouve aussi dans
-l’onglet **Assistants** du projet. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ ; la
-marque ne contient aucune valeur. Limites : enregistrez vos modifications en cours avant de remplir ; la connexion doit
-être accordée à l’assistant « Projet » ; **en espace d’équipe, le remplissage n’est pas proposé dans cette version**.
+**Remplir un champ avec l’assistant** : choisissez le champ, la connexion (une connexion de ce poste est proposée
+d’abord) et, si vous le voulez, une consigne. **Tous les champs** peuvent être choisis — texte court ou long, nombre,
+date, oui/non, liste, personne, adresse web — sauf un champ **calculé** (personne ne le saisit) et un champ qui désigne
+un **autre élément** (il faudrait envoyer la liste des autres éléments). **Voir ce qui serait envoyé** montre le texte
+exact : le libellé du champ, la forme attendue pour son type et, pour une liste, ses options ; puis la référence, le
+type, le titre et l’état de l’élément, la valeur actuelle du champ et votre consigne — ces données-là sous étiquettes
+pour une connexion hors du poste. Après **Remplir « … »**, le champ est écrit **tout de suite**, comme si vous l’aviez
+saisi (la modification figure à l’historique de l’élément). La réponse est lue **selon le type du champ**, sans rien
+deviner : un nombre seul, une date au format AAAA-MM-JJ, « Oui » ou « Non », le libellé exact d’une option de la
+liste ; pour une personne, l’étiquette rendue est retraduite en son vrai nom sur ce poste. Une réponse qui ne convient
+pas au type, ou qui cite une étiquette que ce poste n’a pas posée, **n’est pas écrite** : l’écran dit pourquoi.
+
+Le champ rempli est marqué **à côté de lui**, dans la fiche : « Rempli par l’assistant », avec la connexion et la
+date, et un bouton **Annuler**. La même marque figure dans la liste « Champs remplis par l’assistant » de la fiche et
+de l’onglet **Assistants** du projet. **Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi
+visible à l’historique. Si le champ a été modifié depuis, la marque à côté du champ disparaît, « Annuler » n’est plus
+proposé et rien n’est écrasé. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ ; la marque
+ne contient aucune valeur. Limites : **tant que la fiche a des modifications non enregistrées, le remplissage et son
+annulation sont bloqués** — enregistrez d’abord, l’écran le rappelle ; la connexion doit être accordée à l’assistant
+« Projet » ; **en espace d’équipe, le remplissage n’est pas proposé dans cette version**.
 
 **Formule proposée par l’assistant.** Dans **Méthodes**, sur un brouillon, onglet **Types d’éléments**, ouvrez
 **Formule proposée par l’assistant** : choisissez le type, le champ à calculer, la connexion, et écrivez ce que le champ
@@ -507,8 +526,11 @@ les règles de la méthode (champs connus, pas de calcul en boucle, type calcula
 poste** sur quelques éléments d’un projet de cette méthode, quand il y en a. Une formule refusée n’est pas applicable,
 et l’écran dit pourquoi. **Appliquer au brouillon** modifie le brouillon comme vous l’auriez fait à la main ; rien
 n’est enregistré ni publié sans vous. Un champ devenu calculé n’est plus obligatoire et perd sa valeur par défaut. La
-connexion doit être accordée à l’assistant « Administration ». Limite : sur la copie d’une méthode, aucun projet
-n’utilise encore le brouillon ; l’écran dit alors qu’il n’a pas d’élément pour montrer un exemple.
+connexion doit être accordée à l’assistant « Administration ». Vers une connexion hors du poste, seule **votre
+phrase** passe par le remplacement par étiquettes : les clés et les libellés des champs partent tels quels, pour que la
+formule rendue cite les bonnes clés. Chaque demande laisse sur ce poste une trace sans contenu (connexion, destination,
+taille, date, issue). Limite : sur la copie d’une méthode, aucun projet n’utilise encore le brouillon ; l’écran dit
+alors qu’il n’a pas d’élément pour montrer un exemple.
 
 **IA de ce poste d’abord ; ce qui est transmis sur la conservation.** Quand plusieurs connexions sont activées, les assistants
 proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste) : elle est choisie
