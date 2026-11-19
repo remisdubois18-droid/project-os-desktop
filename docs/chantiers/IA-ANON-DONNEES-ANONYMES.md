@@ -436,6 +436,9 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
 9. **Prénom ou nom de famille seul** : seuls les noms connus écrits en entier sont masqués (« Jean Martin », pas « Martin » seul).
    Masquer aussi chaque mot d’un nom connu protégerait plus, mais remplacerait des mots ordinaires (« Rose », « Blanc »). Lequel
    préférez-vous ?
+   **Réponse du propriétaire (2026-11-19, mot pour mot, D-256)** — nom de famille seul d’une personne connue : « **Oui, 4 lettres
+   et +** » (« Martin » est masqué ; « Roy » ne l’est pas). Appliquée à la relance 1 (voir le journal, « Relance 1 — nom de famille
+   seul »). Le prénom seul reste non masqué.
 10. **Montant connu écrit sans devise** : tout nombre égal à un montant d’une ligne budgétaire du projet est masqué, même hors
     budget (« 50 » dans « 50 jours » si une ligne vaut 50). C’est le choix le plus prudent ; faut-il le restreindre ?
 11. **Champ qui désigne un autre élément (relance 1)** : « Tous les champs » est appliqué à tout champ non calculé **sauf** le
@@ -705,3 +708,44 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
   **Décisions ouvertes** : questions 8 à 12 ; D10 (listes figées), D11 (passages élargis), D12 (lecture de la trace), D13 (citations
   et accents décomposés) ; D4, D5 et D7 de la première session.
 
+- 2026-11-19 — **Relance 1 — nom de famille seul (seconde session de la relance 1, voir l’avertissement ci-dessous).**
+  **Avertissement à l’orchestrateur : deux sessions « IA-ANON — relance 1 » ont tourné en même temps sur cette branche**
+  (même titre, même session parente ; la première lancée à 00 h 11 UTC, celle-ci à 00 h 46 UTC). Celle-ci a découvert l’autre au
+  premier envoi (refusé : la branche distante avait deux commits de plus, `ad1c5d0` et `c050fc6`). Pour ne pas construire deux fois
+  la même fonction (CTRL-5), cette session **s’est alignée sur le travail déjà poussé** et n’a ajouté que ce qui y manquait : la
+  règle du nom de famille seul, que le code poussé ne portait pas (son essai figeait encore « un seul mot du nom : pas reconnu »).
+  Son propre travail sur les autres points (B1, B2, I1 à I3, remplissage, formule, marque à côté du champ, avertissement de la
+  voix), fait avant la découverte, **n’est pas poussé** ; il n’existe que dans le conteneur de la session.
+  - *Fait* — `src/core/providers/anonymize.ts` : `SURNAME_MIN_LETTERS` (4), `surnamesOf` (nom de famille d’une écriture connue :
+    partie avant la virgule de « Martin, Jean » ; mots tout en capitales de « MARTIN Jean » ; sinon ce qui suit le premier mot,
+    « de La Tour », et le dernier mot, « Tour ») et sa recherche dans `personHits`, en mots entiers, dans l’ordre écrit, nom entier
+    d’abord. Une seule personne porte le nom : **même étiquette que la personne entière**. **Choix pour deux personnes connues du
+    même nom** : une étiquette propre au nom (« Personne N »), **retraduite par le mot tel qu’il était écrit** (« Martin »), jamais
+    attribuée à l’une des deux — ni « Personne A ou B », ni masquage sans retraduction : le texte rendu est exactement celui
+    d’origine et rien ne part en clair. Un nom de famille déjà couvert par un nom entier ne pose pas d’étiquette de plus
+    (« Marie Paul Durand » reste retraduit à l’identique). `MASK_NOTICE_LIMIT`, `MASKED_CHECK` et le guide (« Ce qui est
+    reconnu », « Ce qui ne l’est pas ») disent la règle.
+  - *Essais* — rouge d’abord sur le code poussé : `tests/unit/ia-anon-relance1-nom-seul.test.ts`, `Tests 7 failed | 1 passed (8)` ;
+    vert ensuite : `Tests 8 passed (8)`. Deux essais existants figeaient l’ancien comportement et ont été alignés sur la réponse du
+    propriétaire : `ia-anon-masquage.test.ts` (« Jean | Martin ») et `ia-anon-relance1-masquage.test.ts` (« un seul mot du nom »).
+  - *Mutations* (posées puis retirées) : seuil à 3 lettres (2 échecs) ; nom seul cherché à l’intérieur d’un nom entier (1) ; nom
+    partagé attribué à la première personne (1) ; capitales de « NOM Prénom » ignorées (1) — 4 posées, 4 tuées.
+  - *Limites* — non masqués : un prénom seul ; un nom de famille de moins de quatre lettres ; une partie d’un nom composé
+    (« Dupont » pour « Martin-Dupont ») ; pour un nom de trois mots sans capitales ni virgule (« Jean Pierre Martin »), sont pris
+    pour nom de famille « Pierre Martin » et « Martin », pas « Pierre » seul. Sur-masquage assumé : un nom de famille qui est un
+    mot courant, ou le dernier mot d’un compte qui n’est pas une personne (« Service Technique »), est masqué partout.
+  - *Commandes de cette session* (décomptes recopiés) : `node scripts/controle/check-overlaps.mjs --statique --chantier IA-ANON` au
+    début : « Verdict : aucun chevauchement trouvé » (13 informations d’attribution double AP / IA-ANON) ; `npm ci` : code 0 ;
+    `npm run typecheck` : code 0 ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+    `npx vitest run ia-anon` : `Test Files 1 failed | 15 passed (16)`, `Tests 1 failed | 175 passed (176)` — le seul échec,
+    `tests/unit-web/ia-anon-remplissage.test.ts` (« textes courts et longs seulement »), **existe sans mon changement** : il vient
+    du commit `c050fc6` de l’autre session (`fillableFields` élargi, essai d’écran pas encore aligné) ; je n’y ai pas touché.
+    Aucun e2e, aucune suite complète dans cette session : le reste de la relance 1 est porté par l’autre session.
+  - *Après fusion des trois commits suivants de l’autre session* (`6b4e38d`, `617dc68`, `6157335` ; un seul conflit, dans le
+    guide, résolu en gardant les deux textes : écritures de montants et « MARTIN Jean » de l’autre session, nom de famille seul
+    de celle-ci) : `npm run typecheck` code 0 ; `npm run lint:boundaries` « conformes » ; `npx vitest run ia-anon guide c2-panneau` :
+    `Test Files 23 passed (23)`, `Tests 284 passed (284)` (l’échec noté plus haut a été corrigé par `6b4e38d`) ;
+    `check-overlaps --statique --chantier IA-ANON` à la fin : « Verdict : aucun chevauchement trouvé ». Puis, sur cette
+    branche fusionnée (`2f32ec9`) : `node scripts/build.mjs` code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur les
+    six fichiers `tests/e2e/ia-anon-*.spec.ts` : `7 passed (17.8s)`, 0 échoué, 0 ignoré. **Non refaite ici** : la suite complète
+    `npx vitest run`. Aucun parcours e2e n’éprouve le nom de famille seul (prouvé par les essais unitaires seulement).

@@ -17,8 +17,11 @@
  *   `normalizeLabel` (`domain/text.ts`, règle existante CH-12 : casse, accents, ponctuation), pour qu'une variante de casse
  *   d'un nom connu ne parte jamais en clair ; aucune règle de comparaison nouvelle. Le nom le plus long d'abord ; les mots
  *   d'un nom connu écrits dans un autre ordre (« MARTIN Jean », « Martin, Jean ») sont reconnus aussi ;
- * - un nom d'une ou deux lettres n'est pas cherché (il masquerait des mots ordinaires) ; un prénom ou un nom de famille
- *   écrit seul n'est pas reconnu : seules les écritures connues en entier le sont ;
+ * - un nom d'une ou deux lettres n'est pas cherché (il masquerait des mots ordinaires) ; le **nom de famille seul** d'une
+ *   personne connue est masqué à partir de quatre lettres (réponse du propriétaire, 2026-11-19 : « Oui, 4 lettres et + » —
+ *   « Martin » oui, « Roy » non) : sous l'étiquette de la personne quand elle seule le porte ; sous une étiquette propre au
+ *   nom, retraduite par le mot écrit et jamais par l'une des personnes, quand plusieurs personnes connues le portent. Un
+ *   prénom écrit seul n'est pas reconnu ;
  * - montants : tout nombre suivi ou précédé d'une devise (casse indifférente ; milliers séparés par une espace, un point,
  *   une virgule ou une apostrophe), et tout nombre égal à un montant connu du projet ; un autre nombre (date, quantité,
  *   référence) reste ;
@@ -65,6 +68,8 @@ export interface TextMask {
 
 const PREFIX: Readonly<Record<MaskKind, string>> = { person: 'Personne', email: 'Courriel', phone: 'Téléphone', amount: 'Montant', address: 'Adresse' };
 const NAME_MIN_CHARS = 3;
+/** Réponse du propriétaire (2026-11-19) : un nom de famille seul est masqué à partir de quatre lettres (« Martin » oui, « Roy » non). */
+export const SURNAME_MIN_LETTERS = 4;
 const NAME_MAX_WORDS = 12;
 
 const isWordChar = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
@@ -225,6 +230,24 @@ function outsideGuards(text: string, h: Hit, guarded: readonly [number, number][
   return out;
 }
 
+const lettersCount = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
+
+/**
+ * Noms de famille d'une écriture connue de plusieurs mots : la partie avant la virgule (« Martin, Jean ») ; sinon les mots
+ * tout en capitales (« MARTIN Jean ») ; sinon ce qui suit le premier mot (« de La Tour ») et le dernier mot (« Tour »).
+ * Une écriture d'un seul mot n'a pas de nom de famille distinct.
+ */
+function surnamesOf(name: string): string[] {
+  const trimmed = name.trim();
+  const comma = trimmed.indexOf(',');
+  if (comma > 0 && trimmed.slice(comma + 1).trim()) return [trimmed.slice(0, comma)];
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length < 2) return [];
+  const upper = words.filter((w) => lettersCount(w) >= 2 && w === w.toUpperCase() && w !== w.toLowerCase());
+  if (upper.length > 0 && upper.length < words.length) return [upper.join(' ')];
+  return [words.slice(1).join(' '), words[words.length - 1]!];
+}
+
 function personHits(text: string, people: KnownData['people']): Hit[] {
   interface Candidate {
     words: string[];
@@ -233,6 +256,8 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
   }
   /** Nombre de mots → mots triés (un nom et ses permutations) → noms connus, dans l'ordre de la liste. */
   const bySize = new Map<number, Map<string, Candidate[]>>();
+  /** Nom de famille seul : nombre de mots → mots dans l'ordre écrit → personnes qui le portent. */
+  const surnames = new Map<number, Map<string, Set<number>>>();
   people.forEach((group, index) => {
     const original = (group[0] ?? '').trim();
     for (const name of group) {
@@ -243,11 +268,20 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
       const sorted = [...words].sort().join(' ');
       sized.set(sorted, [...(sized.get(sorted) ?? []), { words, group: index, original: original || name.trim() }]);
       bySize.set(words.length, sized);
+      for (const surname of surnamesOf(name)) {
+        const folded = normalizeLabel(surname);
+        if (!folded || lettersCount(folded) < SURNAME_MIN_LETTERS) continue;
+        const n = folded.split(' ').length;
+        const sizedSurnames = surnames.get(n) ?? new Map<string, Set<number>>();
+        sizedSurnames.set(folded, (sizedSurnames.get(folded) ?? new Set<number>()).add(index));
+        surnames.set(n, sizedSurnames);
+      }
     }
   });
   if (bySize.size === 0) return [];
-  /** Le nom le plus long d'abord. */
-  const sizes = [...bySize.keys()].sort((a, b) => b - a);
+  const originalOf = (group: number) => (people[group]![0] ?? '').trim() || people[group]!.find((n) => n.trim())!.trim();
+  /** Le nom le plus long d'abord ; à longueur égale, le nom entier avant le nom de famille seul. */
+  const sizes = [...new Set([...bySize.keys(), ...surnames.keys()])].sort((a, b) => b - a);
 
   // Mots du texte, chacun découpé comme le fait `normalizeLabel` (« Cœur » → « coeur »).
   const tokens: { start: number; end: number; folded: string }[] = [];
@@ -257,6 +291,8 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
     else if (folded) tokens.push({ start: m.index, end: m.index + m[0].length, folded: folded.replace(/ /g, '') });
   }
   const hits: Hit[] = [];
+  /** Fin du dernier nom entier trouvé : un nom de famille seul n'est pas cherché à l'intérieur (il est déjà masqué). */
+  let fullEnd = 0;
   for (let i = 0; i < tokens.length; i += 1) {
     for (const size of sizes) {
       if (i + size > tokens.length) continue;
@@ -264,12 +300,22 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
       for (let w = 1; w < size; w += 1) gaps.push(text.slice(tokens[i + w - 1]!.end, tokens[i + w]!.start));
       if (!gaps.every((g) => NAME_GAP.test(g))) continue;
       const written = tokens.slice(i, i + size).map((t) => t.folded);
-      const candidates = bySize.get(size)!.get([...written].sort().join(' '));
-      if (!candidates) continue;
+      const end = tokens[i + size - 1]!.end;
+      const candidates = bySize.get(size)?.get([...written].sort().join(' '));
       // L'ordre exact l'emporte ; sinon les mots d'un nom connu dans un autre ordre (« MARTIN Jean », « Martin, Jean »).
-      const c = candidates.find((x) => x.words.join(' ') === written.join(' ')) ?? (gaps.every((g) => PERMUTED_GAP.test(g)) ? candidates[0] : undefined);
-      if (!c) continue;
-      hits.push({ start: tokens[i]!.start, end: tokens[i + size - 1]!.end, kind: 'person', key: `p:${c.group}`, original: c.original });
+      const c = candidates && (candidates.find((x) => x.words.join(' ') === written.join(' ')) ?? (gaps.every((g) => PERMUTED_GAP.test(g)) ? candidates[0] : undefined));
+      if (c) {
+        hits.push({ start: tokens[i]!.start, end, kind: 'person', key: `p:${c.group}`, original: c.original });
+        fullEnd = Math.max(fullEnd, end);
+        break;
+      }
+      // Nom de famille seul (quatre lettres et plus), dans l'ordre écrit. Une seule personne le porte : son étiquette ;
+      // plusieurs : une étiquette propre au nom, retraduite par le mot écrit (jamais attribuée à l'une d'elles).
+      const surname = written.join(' ');
+      const bearers = tokens[i]!.start >= fullEnd ? surnames.get(size)?.get(surname) : undefined;
+      if (!bearers) continue;
+      const only = bearers.size === 1 ? [...bearers][0]! : null;
+      hits.push({ start: tokens[i]!.start, end, kind: 'person', key: only !== null ? `p:${only}` : `s:${surname}`, ...(only !== null ? { original: originalOf(only) } : {}) });
       break;
     }
   }
@@ -463,7 +509,7 @@ const NOUNS: Readonly<Record<MaskKind, [string, string]>> = {
 
 export const MASK_NOTICE_KEPT_HERE = 'La correspondance entre les étiquettes et les vraies valeurs reste dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée ni enregistrée. La réponse est retraduite sur ce poste.';
 export const MASK_NOTICE_LIMIT =
-  'Ne sont reconnus que les noms connus de ce poste écrits en entier (liste des personnes, comptes, champs « personne » du projet), les adresses de courriel, les téléphones, les montants et les adresses postales de forme courante : relisez le texte exact ci-dessous avant de confirmer.';
+  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, comptes, champs « personne » du projet), écrits en entier ou par leur seul nom de famille de quatre lettres et plus, les adresses de courriel, les téléphones, les montants et les adresses postales de forme courante : relisez le texte exact ci-dessous avant de confirmer.';
 
 /** Mentions de l'aperçu : ce qui a été remplacé (nombres seulement, jamais une valeur). */
 export function maskNotices(mask: Pick<TextMask, 'counts'>): string[] {
