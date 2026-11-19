@@ -256,7 +256,8 @@ export function LeaveRequests() {
           // Second temps, pour l'Administrateur seul (il écrit déjà les jours de tout le monde) : l'inscription, dans la foulée.
           if (!decided.admin) return { leaves: decided, message: APPROVED_TO_RECORD_MESSAGE };
           try {
-            const recorded = await record(r);
+            // La demande telle qu'elle vient d'être relue (validée) : elle porte ce que le service dit des jours saisis par le nom.
+            const recorded = await record(decided.requests.find((x) => x.id === r.id) ?? r);
             return recorded ? { leaves: recorded, message: APPROVED_RECORDED_MESSAGE } : { leaves: decided, message: APPROVED_NOT_RECORDED_MESSAGE };
           } catch (e) {
             // La validation est acquise ; l'inscription a échoué : la demande reste « à inscrire », avec son bouton.
