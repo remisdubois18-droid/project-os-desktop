@@ -7,6 +7,7 @@
  */
 import type { FeatureModule } from '../types';
 import { ConnectorsPage } from './ConnectorsPage';
+import { microsoftMeetingPanels } from './microsoft';
 import { ProjectConnectorsTab } from './ProjectConnectorsTab';
 import './connectors.css';
 
@@ -23,4 +24,5 @@ export const connectorsFeature: FeatureModule = {
       render: (ctx) => <ProjectConnectorsTab ctx={ctx} />,
     },
   ],
+  meetingPanels: microsoftMeetingPanels,
 };

@@ -246,4 +246,17 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0009_m365_piece_jointe',
+    description: 'Connecteurs (chantier CONN-M365-2) : nom, taille et empreinte de la pièce jointe à un courriel Microsoft 365, gardés dans la trace de l’envoi',
+    up(db) {
+      db.exec(`
+        -- Courriel avec le compte rendu publié en pièce jointe : nom du fichier, taille et empreinte SHA-256, jamais le
+        -- contenu. NULL : courriel sans pièce, invitation. Colonnes ajoutées, aucune ligne réécrite (trace non modifiable).
+        ALTER TABLE connector_m365_sends ADD COLUMN attachment_name TEXT;
+        ALTER TABLE connector_m365_sends ADD COLUMN attachment_size INTEGER;
+        ALTER TABLE connector_m365_sends ADD COLUMN attachment_sha256 TEXT;
+      `);
+    },
+  },
 ];
