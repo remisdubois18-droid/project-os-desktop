@@ -443,6 +443,10 @@ déjà sous ce nom, l’écran propose trois gestes : **Remplacer la réponse**,
 nom) ou **Annuler l’envoi**. Fermer cette fenêtre (Échap, la croix, un clic à côté) annule l’envoi : rien n’est enregistré,
 et votre saisie reste à l’écran. La synthèse se lit à tout moment ; un sondage nominatif clos peut être rouvert.
 
+En équipe, si deux postes ouvrent le même sondage nominatif avant de s’être synchronisés, l’ouverture arrivée la première
+au point de synchronisation vaut pour tous : les deux postes retrouvent le même sondage ouvert, les réponses saisies des
+deux côtés sont gardées, et le fichier de questionnaire (voir « Réponse par fichier ») porte la même clé sur les deux postes.
+
 ### Sondage anonyme
 
 Le poste qui **ouvre** un sondage anonyme devient le **poste de l’urne** : les bulletins y restent jusqu’à la clôture. Deux
@@ -456,8 +460,9 @@ façons de déposer un bulletin, toutes deux sur ce poste :
   puis 2, puis 4, et ainsi de suite jusqu’à 30 secondes ; pendant ce délai aucun code n’est accepté, même le bon.
   Copier, couper, coller, glisser un texte et le menu du clic droit sont bloqués dans l’urne : un texte ne passe pas d’un
   répondant au suivant par le presse-papiers. L’urne reste ouverte quoi qu’il arrive derrière elle : si le sondage est
-  retiré ou un droit changé depuis un autre poste, elle ne se ferme pas ; l’envoi suivant est seulement refusé par une
-  phrase, et vous fermez l’urne avec le code.
+  retiré ou un droit changé depuis un autre poste, elle ne se ferme pas ; l’envoi suivant est refusé : la page se vide
+  (la réponse refusée ne reste pas affichée) et une phrase, qui n’en dit pas la raison, demande de prévenir la personne qui
+  tient l’urne ; vous fermez alors l’urne avec le code.
   **Réponse abandonnée.** Une personne qui commence à répondre puis s’en va sans envoyer laisse ses réponses **affichées**
   jusqu’à ce que la personne suivante les change ou envoie : l’urne n’a pas de bouton pour vider la page, et ne la vide pas
   seule après un temps. Restez près de l’urne, et demandez à chacun d’envoyer sa réponse avant de partir.
@@ -483,8 +488,9 @@ synchronisation. Déposer un bulletin, ouvrir ou fermer l’urne n’écrit aucu
 - l’organisateur a pu lire les bulletins papier qu’il recopie ;
 - si tout le monde répond la même chose, chacun sait ce que chacun a répondu ;
 - un commentaire peut révéler son auteur (un nom, un style, un fait connu) ;
-- tant que le sondage est ouvert, une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes
-  faites entre deux bulletins, peut retrouver une réponse ;
+- tant que le sondage est ouvert, une sauvegarde complète de l’espace contient les bulletins, sans nom ni date, et les
+  garde après la clôture ; une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes faites
+  entre deux bulletins, peut retrouver une réponse ;
 - en équipe, si le poste de l’urne est perdu avant la clôture, ses bulletins sont perdus ; restauré depuis une sauvegarde,
   il perd les bulletins déposés après elle. Un poste **réaligné** par la synchronisation garde ses bulletins ;
 - en équipe, si deux postes ouvrent le même sondage en même temps, un seul devient le poste de l’urne ; les bulletins
@@ -501,9 +507,11 @@ Deux autres limites, dites ici seulement :
   (projet rouvert, ou écriture d’un projet prêté acceptée par vous), et rien d’autre ne les supprime. Closez vos sondages
   anonymes avant de clore ou de prêter le projet.
 
-**Sauvegarde et export de l’espace.** Tant qu’un sondage anonyme est ouvert, une sauvegarde complète et l’export des
-données de l’espace (avec ou sans l’option qui masque les noms) contiennent ses bulletins, sans nom ni date. Après la
-clôture, ils n’y sont plus.
+**Sauvegarde et export de l’espace.** Tant qu’un sondage anonyme est ouvert, une **sauvegarde complète** de l’espace faite
+sur le poste de l’urne contient ses bulletins, sans nom ni date : l’écran du sondage ouvert le rappelle. Une sauvegarde faite
+à ce moment-là les garde, même après la clôture du sondage ; une sauvegarde faite après la clôture ne les contient plus.
+Gardez ces sauvegardes comme vous garderiez l’urne elle-même, ou faites vos sauvegardes après la clôture. L’**export des
+données de l’espace** (avec ou sans l’option qui masque les noms) ne contient pas les bulletins.
 
 **En équipe.** Le sondage et sa synthèse suivent le projet sur les autres postes ; les bulletins, jamais. Sur un autre
 poste, l’écran dit « Les bulletins de ce sondage sont tenus sur le poste qui l’a ouvert » : l’urne, la recopie et la clôture
@@ -516,9 +524,15 @@ point de synchronisation. À sa synchronisation suivante, l’autre poste ne re�
 son écran affiche un avertissement avec le **nombre de bulletins qu’il tient et qui ne seront pas comptés**. Faites
 répondre de nouveau ces personnes sur le poste de l’urne. Ces bulletins ne sont jamais supprimés en silence : ils restent
 sur ce poste jusqu’à la clôture faite par le poste de l’urne, qui les supprime ; leur nombre reste ensuite affiché sur le
-sondage clos, et la synthèse ne les contient pas. Si ce poste a clos de son côté avant de se synchroniser, sa clôture est
-refusée par le point, et la synchronisation le signale (opération refusée) : ce poste garde alors sa propre synthèse,
-différente de celle de l’équipe, et les bulletins du poste de l’urne ne sont pas touchés. La même règle vaut pour un poste réinscrit au point sous un autre identifiant pendant qu’un
+sondage clos, et la synthèse ne les contient pas.
+
+**Ce poste a clos de son côté avant de se synchroniser.** Sa clôture est refusée par le point, et la synchronisation le
+signale (opération refusée). À cette synchronisation, la clôture faite sur ce poste est **annulée** et sa synthèse effacée :
+le sondage y redevient ouvert, tenu par le poste de l’urne, puis il reçoit la clôture et la synthèse du poste de l’urne. Il
+n’y a donc qu’une seule synthèse pour toute l’équipe. Les bulletins déposés sur ce poste avaient été supprimés par sa propre
+clôture : ils ne sont pas comptés, et l’écran de ce poste le dit, sondage ouvert puis clos, avec leur nombre quand sa
+synthèse le donnait (sous le seuil, aucun nombre n’a jamais été gardé). Les bulletins du poste de l’urne ne sont pas
+touchés. La même règle vaut pour un poste réinscrit au point sous un autre identifiant pendant qu’un
 sondage anonyme est ouvert : le sondage ne le désigne plus, il ne peut plus clore ; copiez le sondage et recommencez.
 Retirer un sondage anonyme ouvert supprime les bulletins déjà déposés, sur tous les postes, sans les compter : l’écran le
 dit avant le retrait.
