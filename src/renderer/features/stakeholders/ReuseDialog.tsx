@@ -5,12 +5,16 @@
  * par un. Plan de copie par la règle pure `planStakeholderReuse` : par défaut le titre et la personne seulement ; les
  * appréciations (influence, intérêt, attentes) sont décochées et reprises sur choix explicite ; ce qui ne peut pas être repris
  * est dit avant de valider. La fenêtre ne montre aucune appréciation du projet d'origine.
+ *
+ * Tous les types de partie prenante du projet d'origine sont proposés (un choix quand il y en a plusieurs) ; les éléments créés
+ * le sont dans le type affiché au registre du projet courant, et la fenêtre le dit. Les créations partent épinglées au compte
+ * pour lequel le droit de créer a été lu (`callFor`).
  */
 import { useMemo, useState } from 'react';
-import { buildReuseCreations, planStakeholderReuse, resolveStakeholdersConfig, type ReuseDropped, type StakeholderTypeConfig } from '../../../core/stakeholders';
-import { call } from '../../api/client';
+import { buildReuseCreations, planStakeholderReuse, reuseSourceTypes, type ReuseDropped, type StakeholderTypeConfig } from '../../../core/stakeholders';
+import { callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { callIfAllowed, type Decision } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -22,9 +26,11 @@ interface Outcome {
   failure: string | null;
 }
 
-export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; config: StakeholderTypeConfig; onClose: () => void }) {
+export function ReuseDialog({ ctx, config, create, onClose }: { ctx: ProjectContext; config: StakeholderTypeConfig; create: Decision; onClose: () => void }) {
   const projectId = ctx.project.id;
   const [sourceId, setSourceId] = useState('');
+  /** Type de partie prenante choisi dans le projet d'origine ; vide : le premier. */
+  const [sourceTypeKey, setSourceTypeKey] = useState('');
   /** `null` : choix par défaut du plan (candidats non déjà présents ; champs cochés par défaut). */
   const [itemIds, setItemIds] = useState<string[] | null>(null);
   const [fieldKeys, setFieldKeys] = useState<string[] | null>(null);
@@ -45,7 +51,11 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
   // `useQuery` garde le dernier résultat pendant un rechargement et après une erreur : seul le résultat du projet CHOISI compte,
   // jamais celui du projet précédent (ses parties prenantes seraient montrées, et copiées, sous le nom d'un autre projet).
   const loaded = source.data && source.data.sourceId === sourceId && !source.loading && !source.error ? source.data : null;
-  const sourceConfig = loaded?.readable ? resolveStakeholdersConfig(loaded.definition).config?.types[0] : undefined;
+  // Calculés une fois par projet d'origine lu : `sourceConfig` garde la même identité d'un rendu à l'autre, donc le plan
+  // n'est refait que si l'origine, le type choisi ou le projet courant change.
+  const sourceTypes = useMemo(() => (loaded?.readable ? reuseSourceTypes(loaded.definition) : []), [loaded]);
+  const sourceConfig = (sourceTypes.find((t) => t.typeKey === sourceTypeKey) ?? sourceTypes[0])?.config;
+  const targetLabel = ctx.method.definition.objectTypes.find((t) => t.key === config.typeKey)?.label ?? config.typeKey;
   const plan = useMemo(
     () => (loaded?.readable && sourceConfig ? planStakeholderReuse({ definition: loaded.definition, config: sourceConfig, items: loaded.items }, { definition: ctx.method.definition, config, items: ctx.items }) : null),
     [loaded, sourceConfig, ctx.method.definition, config, ctx.items],
@@ -61,6 +71,7 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
 
   const pick = (id: string) => {
     setSourceId(id);
+    setSourceTypeKey('');
     setItemIds(null);
     setFieldKeys(null);
   };
@@ -73,7 +84,7 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
     let failure: string | null = null;
     try {
       for (const c of creations) {
-        await call('items.create', { projectId, typeKey: c.typeKey, title: c.title, fields: c.fields });
+        await callFor(create.account, 'items.create', { projectId, typeKey: c.typeKey, title: c.title, fields: c.fields });
         created++;
       }
     } catch (e) {
@@ -151,7 +162,31 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
             La méthode de ce projet n’a pas de parties prenantes configurées.
           </p>
         )}
-        {plan && plan.candidates.length === 0 && <p className="muted">Ce projet n’a aucune partie prenante.</p>}
+        {sourceTypes.length > 1 && sourceConfig && (
+          <FormField label="Type de partie prenante du projet d’origine" htmlFor="stk-reuse-type" hint={`Ce projet en a ${sourceTypes.length}. Les éléments repris sont créés ici dans le type « ${targetLabel} ».`}>
+            <select
+              id="stk-reuse-type"
+              value={sourceConfig.typeKey}
+              onChange={(e) => {
+                setSourceTypeKey(e.target.value);
+                setItemIds(null);
+                setFieldKeys(null);
+              }}
+            >
+              {sourceTypes.map((t) => (
+                <option key={t.typeKey} value={t.typeKey}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        {create.permission === 'partial' && (
+          <p className="banner banner-warning" role="status" data-stk="reprise-selon-type">
+            Vos droits de création dépendent du type d’élément : la reprise peut être refusée, et un refus est inscrit au Journal.
+          </p>
+        )}
+        {plan && plan.candidates.length === 0 && <p className="muted">Ce projet n’a aucune partie prenante{sourceTypes.length > 1 ? ' de ce type' : ''}.</p>}
         {plan && plan.candidates.length > 0 && (
           <>
             <fieldset className="stk-fieldset">

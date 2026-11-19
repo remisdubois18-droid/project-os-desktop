@@ -8,13 +8,14 @@
 import { useMemo, useState } from 'react';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { computeStakeholderRegister, resolveStakeholdersConfig, type StakeholderRegister, type StakeholderRow } from '../../../core/stakeholders';
+import { computeStakeholderRegister, creationOffer, resolveStakeholdersConfig, type StakeholderRegister, type StakeholderRow } from '../../../core/stakeholders';
 import { plural } from '../../components/text';
 import { Button, EmptyState, FormField, Tabs } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './NewStakeholderDialog';
 import { CommunicationPlanView } from './CommunicationPlan';
+import { CreationNotice, useCreationRight } from './creation-right';
 import { RaciMatrixView } from './RaciMatrix';
 import { ReuseDialog } from './ReuseDialog';
 
@@ -174,6 +175,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   const cfg = state.config?.types.find((t) => t.typeKey === typeKey) ?? state.config?.types[0];
   const reg = useMemo(() => (cfg ? computeStakeholderRegister(def, cfg, ctx.items) : null), [def, cfg, ctx.items]);
   const rowsById = useMemo(() => new Map((reg?.rows ?? []).map((r) => [r.id, r])), [reg]);
+  const createRight = useCreationRight(ctx.project.id);
 
   if (!state.config || !cfg || !reg) {
     return (
@@ -197,7 +199,8 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   }
   const type = def.objectTypes.find((t) => t.key === cfg.typeKey)!;
   const personField = cfg.personField ? type.fields.find((f) => f.key === cfg.personField) : undefined;
-  const writable = projectWritable(ctx.project);
+  // Boutons de création selon le droit du compte (lu sans trace) : refusé → aucun bouton, et c'est dit.
+  const offer = creationOffer(projectWritable(ctx.project), createRight?.permission);
 
   const tabs: { key: SubTab; label: string }[] = [
     { key: 'registre', label: 'Registre et carte' },
@@ -225,13 +228,14 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
                 </select>
               </FormField>
             )}
-            {writable && (
+            {offer.offered && (
               <Button variant="primary" onClick={() => setCreating(true)}>
                 Nouvel élément : {type.label}
               </Button>
             )}
-            {writable && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
+            {offer.offered && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
           </div>
+          <CreationNotice offer={offer} />
           <p className="small muted" data-stk="avis">
             L’influence, l’intérêt et les attentes sont des appréciations sur des personnes : n’écrivez que ce qui sert le projet. Toute personne qui lit ce type
             d’élément dans le projet les lit.
@@ -245,7 +249,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
           <Register reg={reg} ctx={ctx} />
         </>
       )}
-      {reusing && <ReuseDialog ctx={ctx} config={cfg} onClose={() => setReusing(false)} />}
+      {reusing && createRight && <ReuseDialog ctx={ctx} config={cfg} create={createRight} onClose={() => setReusing(false)} />}
       {creating && (
         <NewStakeholderDialog
           type={type}

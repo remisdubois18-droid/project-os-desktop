@@ -13,7 +13,9 @@
  * Forme du bloc (fixée ici, contrôlée à `methods.validate` et à la publication par le module backend) :
  * - `types[]` : `typeKey` ; `influenceField` et `interestField` (champs `enum` distincts) ; `personField?` (champ `person`) ;
  *   `expectationsField?` (texte) ; `scale?` — sens des options des deux échelles : `ascending` (défaut : de la plus faible à
- *   la plus forte, comme le module Risques) ou `descending` (de la plus forte à la plus faible) ; `cells?` — libellés de cases ;
+ *   la plus forte, comme le module Risques) ou `descending` (de la plus forte à la plus faible) ; `influenceScale?` et
+ *   `interestScale?` — sens d'une seule échelle, quand les deux ne sont pas écrites dans le même sens (l'emporte sur `scale`) ;
+ *   `cells?` — libellés de cases ;
  * - `raci?` : `activityTypes[]`, les types d'élément qui font les lignes de la matrice RACI ;
  * - `plan?` : `typeKey` du plan de communication (type avec une échéance, rôle `due`), `audienceField` (champ `reference`
  *   vers un type de partie prenante), `communicationField?` (champ `text` : titre d'une communication du projet).
@@ -49,6 +51,10 @@ export interface StakeholderTypeConfig {
   expectationsField?: string | undefined;
   /** Sens des options des deux échelles ; défaut : `ascending`. */
   scale?: StakeholderScale | undefined;
+  /** Sens des options de l'échelle d'influence seule, quand les deux échelles ne sont pas écrites dans le même sens ; l'emporte sur `scale`. */
+  influenceScale?: StakeholderScale | undefined;
+  /** Sens des options de l'échelle d'intérêt seule ; l'emporte sur `scale`. */
+  interestScale?: StakeholderScale | undefined;
   cells?: StakeholderCellLabel[] | undefined;
 }
 
@@ -94,6 +100,8 @@ const TypeConfigSchema = z.strictObject({
   interestField: keySchema,
   expectationsField: keySchema.optional(),
   scale: z.enum(['ascending', 'descending']).optional(),
+  influenceScale: z.enum(['ascending', 'descending']).optional(),
+  interestScale: z.enum(['ascending', 'descending']).optional(),
   cells: z.array(CellLabelSchema).max(100).optional(),
 });
 
