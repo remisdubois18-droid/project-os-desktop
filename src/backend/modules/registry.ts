@@ -37,6 +37,7 @@ import { planningModule } from './planning';
 import { peopleModule } from './people';
 import { surveysModule } from './surveys';
 import { timesheetsModule } from './timesheets';
+import { reportsModule } from './reports';
 import { techLogModule } from '../app/tech-log';
 import { resourcesModule } from './resources';
 import type { BackendModule } from './types';
@@ -76,6 +77,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   planningModule,
   peopleModule,
   surveysModule,
+  reportsModule,
   techLogModule,
   timesheetsModule,
   resourcesModule,

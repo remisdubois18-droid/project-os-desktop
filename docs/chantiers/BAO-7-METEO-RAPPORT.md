@@ -9,7 +9,7 @@
 - **UC** : UC-15 (tableau de bord : encart « Météo » et points d'avancement datés, valeurs réelles du projet), UC-21
   (étape 3 : météo de chaque projet au portefeuille, qui remonte au projet source), UC-29 en partie (dossier de comité qui
   reprend des éléments réels du projet). Aucun UC n'est clos par ce chantier.
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 ; étapes 1, 2, 3 (partie serveur) et 4 livrées sur la branche, à intégrer (voir le journal)
 - **Niveau du modèle** : proposé **niveau 1, Opus 5.5, effort moyen**. Raison : module nouveau avec table répliquée,
   contrat, droits, inventaires de réplication et de récupération, plus des passages sur les communications ; rien ne
   touche la sécurité, les comptes ni des données personnelles nouvelles (aucun nom hors des colonnes `*_by` connues).
@@ -376,7 +376,51 @@ dans les deux `registry.ts`, `contracts/api/index.ts`, `recovery-fields.ts`, `f3
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Demandes de la session (2026-11-19). Chaque ligne exacte est à poser par la coordination ; tant qu'elle ne l'est pas, l'essai
+nommé reste rouge sur la branche (relevé : suite complète après l'étape 2, voir le journal).
+
+- **BAO-7-D7** — `tests/unit/migrations-frozen.test.ts`, après `'people.0002_distinct'` (l. 266, et après la ligne de SONDAGES) :
+  `// BAO-7 (2026-11-19, D-259) : points d'avancement (table progress_reports, météo, cliché).` puis
+  `'reports.0001_init': 'de6c3acaea8fc81a26afb5c7a9cd155fbe698e0e877f1d2eb4b4da333831e603',` (empreinte relevée par
+  `MIGRATIONS_FINGERPRINTS_OUT`). Rouge sans elle : « toute migration … figure dans une des listes figées (complétude) ».
+- **BAO-7-D8** — genre d'historique `report` (événements `created`, `updated`, `deleted` du module, actions communes : aucun
+  libellé d'action à ajouter, `aud-8-journal-actions` vert) : `src/core/contracts/api/core.ts` `HISTORY_KINDS` (l. 66 et
+  suivantes, ordre alphabétique) `'report',` ; `src/backend/modules/backup/audit.ts` `ENTITY_KIND_LABELS` (l. ~113, après
+  `communication`) `report: 'Point d’avancement',` ; `src/renderer/features/history/JournalPage.tsx` (l. ~43, après
+  `communication`) `report: 'Point d’avancement',`. Rouges sans elles : `tests/integration/tl2-historique-api.test.ts`
+  (« l'énumération contient chaque genre écrit ») et `tests/integration/w4-1-journal-genres.test.ts`.
+- **BAO-7-D9** — `tests/integration/cal-pret-fichier.test.ts` l. 78 et 84 : une table répliquée de portée projet de plus
+  (`progress_reports`) dans le fichier du projet : « 54 au lieu de 53 » (titre) et `toHaveLength(54)`. Liste à recompter
+  après SONDAGES s'il ajoute aussi une table.
+- **BAO-7-D10** — méthode de rejeu `report.record` (`equivalentTo: 'report.create'`) : `tests/unit/access.test.ts` l. 44-52,
+  ajouter `'report.record',` à la liste triée des méthodes à équivalence (après `'packs.record'`) ;
+  `tests/unit/collab-doc-contrats.test.ts` l. 109, `REPLAY_ONLY_METHODS` compte une méthode de plus
+  (`toHaveLength(3 + RECORD_METHODS.length)` ou `toContain('report.record')` ajouté à côté de `imports.apply`), et l'essai
+  « les équivalences du catalogue ne désignent que des méthodes existantes ; seules les méthodes de rejeu en ont » (liste
+  attendue) reçoit `'report.record'`.
+- **BAO-7-D11** — `tests/integration/sync-dossier-recuperation.test.ts`, essai « (20 bis) » (l. 862 et suivantes) : recette de
+  `report.update` (classée `update('weatherNote')`). Dans la préparation : `const point = await a.call('report.create', {
+  projectId: s.alpha, reportDate: '2026-11-19', weather: 'good', weatherNote: 'Note initiale' });` ; dans `recipes` :
+  `'report.update': () => ({ id: point.id, rev: rev('progress_reports', point.id), weather: 'bad', weatherNote: 'Note
+  changée' }),`. L'événement porte les clés `weather` et `weatherNote` (essai `bao-7-points`).
+- **BAO-7-D12** — encart `reports` dans `MODULE_DASHBOARD_CARDS` (`anyMethod`) : `tests/unit/dashboard.test.ts` l. 47-61,
+  libellé `'Météo du projet'` à ajouter après `'Documents à examiner'` dans la composition par défaut ; l. 64 la tranche
+  `.slice(6, 10)` devient `['decisions', 'module:risks', 'module:documents', 'module:reports']` (ou `.slice(6, 11)` avec
+  `'alertes'` en fin) ; l. 101, message « encarts disponibles : risks, finance, documents, reports ». Les listes d'encarts de
+  `tests/e2e/cockpit.spec.ts` et `tests/e2e/dashboard.spec.ts` n'ont pas été lancées par cette session (e2e : seulement les
+  trois de BAO-7) ; à relancer à l'intégration.
+- **BAO-7-D4 (confirmée, lignes exactes)** — `tests/integration/communications.test.ts` l. 123 (titre « les seize
+  standards »), l. 126 `toHaveLength(17)`, l. 133 `toHaveLength(17)` ; `tests/unit/communications.test.ts` l. 189-209 : clé
+  `'rapport_comite'` en fin de la liste exacte (après `'remerciements'`, l. 206), `.size).toBe(17)` l. 208 et 209 ;
+  `src/core/communications/library.ts` l. 5 : « Dix-sept communications : … puis le rapport d'avancement ou de comité de
+  BAO-7 ».
+- **BAO-7-D13** — guide `docs/guide/07-portefeuille.md` : paragraphe « Météo » non écrit (colonne non livrée, D5) ; à écrire
+  avec la colonne.
+
+Hors BAO-7 (constaté, non corrigé) : `tests/unit/one-wasm-component.test.ts`, `one-wasm-parity.test.ts`,
+`tests/integration/documents-one.test.ts`, `tests/integration/formats-pieces.test.ts`, `tests/unit/formats-pieces.test.ts`,
+`tests/unit/formats-matrix.test.ts` échouent dans ce conteneur faute du composant OneNote préparé (`build/one/…/manifest.json`
+absent, « Le lecteur OneNote facultatif est absent ») : sans lien avec ce chantier.
 
 Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 - **BAO-7-D1** — où vit la météo : sur le point d'avancement (proposé, appliqué en attendant) ou champ de santé du projet
@@ -413,3 +457,124 @@ Demandes déjà prévues au moment A, à confirmer ou retirer par la session :
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — session BAO-7 (branche `claude/bao-7-meteo-rapport`, partie de `claude/scr-integration` à `9f965d0`). Contrôle
+des chevauchements (`check-overlaps.mjs --statique --chantier BAO-7`) au lancement et à la fin : aucun chevauchement (seul
+signe : UC-21 partagé sans découpage au registre, déjà connu). SONDAGES n'est pas intégré sur la base : mes lignes des
+fichiers partagés sont posées après celles de RES-PERS (`peopleModule`, `peopleFeature`, `people`), comme prévu par la fiche.
+
+**UC** : UC-15 (encart « Météo », points datés, rapport), UC-29 en partie (rapport et diaporama de comité tirés des données
+réelles), UC-21 en partie (lecture serveur de la météo des projets ; colonne non livrée). Aucun UC clos.
+
+**Étapes livrées (une par commit, chacune vérifiée puis poussée seule)**
+- `0ece8f8` étape 1 — météo et points d'avancement : noyau `src/core/reports/{weather,snapshot}.ts` ; contrat
+  `src/core/contracts/api/reports.ts` ; module `src/backend/modules/reports/**` (table répliquée `progress_reports`, migration
+  unique `reports.0001_init` avec les colonnes de l'étape 2, `baseline_id` et `budget` compris) ; écrans
+  `src/renderer/features/reports/**` (encart « Météo du projet », onglet « Points d'avancement » du groupe Pilotage).
+- `1d2a1e5` étape 2 — rapport : `src/core/reports/{since,report-values,word}.ts` ; quatre variables et le texte fourni
+  `rapport_comite` (passages bornés) ; `report.latest` rend les valeurs du serveur ; `report.exportWord` ; boutons « Préparer
+  le rapport » et « Exporter en Word ». PDF (étape 2 b) : non fait, attend BAO-16 (D3).
+- `3d91586` étape 3, partie serveur — `report.latestByProject`. **Colonne « Météo » de `IndicatorsPanel.tsx` non livrée** :
+  le rappel `onShownChange` de BAO-16 n'est pas intégré et l'accord de la coordination (D5) n'est pas donné ; fichier non
+  touché.
+- `434a3c2` étape 4 — diaporama : `src/core/presentations/deck-build.ts`, `src/core/reports/deck.ts`, `report.exportDeck`,
+  bouton « Exporter le diaporama ».
+
+**Choix faits (propositions, réversibles)**
+- Météo sur le point d'avancement (D1, proposition appliquée) : aucun changement du contrat `Project`.
+- Cliché : `snapshotItems` des références **repris** (CH-12 : même filtre des supprimés, même échéance `roleDate('due','date')`)
+  puis réduit à identifiant, référence, titre, type, catégorie d'état (`stateCategory`) et échéance ; `fields`, phase et clé
+  d'état retirés. `compareBaseline` n'est pas appelé sur un cliché (le « fait depuis » a sa propre comparaison pure).
+- Lecture sous les droits du lecteur : `items.list` par `ctx.app.call`, après une décision **à blanc** (sans trace) de
+  `items.list` sur le projet, sinon type par type (`typeKeys` des types lus). Limite écrite : un lecteur dont la seule lecture
+  est sous règle (« @moi ») ne peut pas appeler `items.list` : aucun élément du cliché ne lui est rendu (côté prudent).
+- Droits : groupe `projects` ; `project()` pour `list`, `latest`, `create`, `exportWord`, `exportDeck` ; `moduleEntity()`
+  (crochet `reports/access.ts`) pour `get`, `update`, `remove` ; `report.record` écriture, `equivalentTo: 'report.create'` ;
+  `report.latestByProject` lecture d'espace `anyScope`, résultat réduit par le service (décision à blanc par projet).
+- Concurrence : `report.update` exige la révision lue (`rev`, `CONFLICT` sinon) : la seconde mise à jour concurrente est
+  refusée au point (`refused: 1`), le point et le premier poste restent identiques.
+- Historique : actions communes `created`, `updated` (changements par clé `weather`, `weatherNote`), `deleted` ; résumé =
+  date et mot de la météo, jamais le commentaire (leçon L1). Genre `report` : libellés demandés (D8).
+- Encart : trait `milestone` (« Jalon (prochain jalon du tableau de bord) ») avec `anyMethod: true` : la météo relève du
+  suivi d'avancement et des échéances, comme le prochain jalon ; avec `anyMethod`, l'encart est offert à toute méthode et le
+  trait ne sert qu'à la cohérence du catalogue.
+- Onglet plutôt que panneau : l'encart y mène par `showTab('reports')`, sans état de fenêtre à tenir.
+- Prochaines échéances : `{{prochaine_action}}` et `{{prochaine_reunion}}` existantes ; pas de cinquième variable.
+- Écarts : lignes tirées de `baselines.compare` (dates et jalons, éléments lus seulement) et des totaux du budget **lus au
+  jour du point** (stockés sur le point si le créateur lisait `finance.budget`) ; aucun calcul nouveau. Sections lues
+  seulement si demandées par l'écran (`permissionFor`) **et** permises au serveur (décision à blanc).
+- Fichier Word : texte rendu par `renderCommunication` (format texte ; intertitres marqués d'un caractère d'usage privé avant
+  le rendu puis rendus en titres), blocs `parseBlocks` → `LibraryBlock` (`toLibraryBlocks`, puce = « • »), paquet
+  `documentXmlOf`/`minimalPackageParts` + `ZipWriter`, destination `prepareExportTarget`/`writeExportFile`. Copie du projet du
+  texte `rapport_comite` si elle existe (la plus récente non archivée), sinon le texte fourni.
+- Diaporama : paquet neutre (masque, mise en page vide, `ppt/theme/theme1.xml` référencé par le masque et la présentation),
+  Arial, 16:9, titre + puces + tableau bordé ; listes de plus de 10 lignes continuées « (suite) » ; aucun repère FMT-PPTX.
+
+**Fichiers partagés (ajouts seulement)** : `src/backend/modules/registry.ts` (import et `reportsModule,` après
+`peopleModule`) ; `src/renderer/features/registry.ts` (import et `reportsFeature,` après `peopleFeature`) ;
+`src/core/contracts/api/index.ts` (import après `people`, `& ReportsApi` au bout de la ligne `ApiSpec`, `report: reportParams,`
+avec commentaire après `assistantFill`, `reportParams` et `ReportsApi` au bout des deux lignes d'export : trois lignes
+existantes prolongées) ; `src/core/access/catalog.ts` (bloc BAO-7 après `'communications.copy'`, onze méthodes) ;
+`src/backend/modules/sync/recovery-fields.ts` (bloc après `'communications.archive'` : `report.create` et `report.record`
+`create('weatherNote')`, `report.update` `update('weatherNote')`, `report.remove` `none()` ; jamais `whole`) ;
+`tests/integration/f3b-garde-inventaire.test.ts` (bloc après CONN-M365 : `MODULE_DIR.report`, `BY_SERVICE.report`) ;
+`docs/guide/04-projets-vues.md` (section « Météo et points d'avancement » en fin du « Tableau de bord », deux paragraphes
+étapes 1 et 4) ; `docs/guide/15-communications.md` (section « Rapport d'avancement ou de comité », étape 2).
+**Passages bornés** : `src/core/domain/dashboard.ts` (entrée `reports` en fin) ; `src/core/communications/model.ts` (quatre
+entrées en fin) ; `src/core/communications/context.ts` (type `ContextReport` en tête, champ `report?` en fin d'entrée, quatre
+valeurs en fin de l'objet) ; `src/core/communications/library.ts` (entrée en fin, seule la ligne `},];` touchée ; en-tête l. 5
+non corrigé : D4) ; `src/renderer/features/communications/data.ts` (lecture `report.latest` par `callIfAllowed` après droits
+lus par `permissionFor`, `report` passé au contexte, tableau de dépendances prolongé ; la ligne d'import de
+`components/permissions` est prolongée de `callIfAllowed, permissionFor`) ; `src/core/contracts/capture.ts` (`'report.record',`
+en fin de `REPLAY_ONLY_METHODS`, avec commentaire). **Non touchés** : `CommunicationsTab.tsx` (D6 en attente : l'onglet
+s'ouvre, la personne choisit le texte), `IndicatorsPanel.tsx` (D5), `anonymize.ts` (D2), `src/core/documents/library.ts`.
+
+**Vérifications exécutées (sorties gardées dans le bloc-notes de la session)**
+- Rouges d'abord : `tests/unit/bao-7-meteo.test.ts` (module absent) ; `bao-7-depuis` et `bao-7-variables` (11 rouges avant
+  l'implémentation de l'étape 2 ; l'essai d'octet des seize textes était vert avant, comme attendu) ; `bao-7-diaporama` (unité :
+  module absent ; intégration : « Opération inconnue : report.exportDeck ») et `bao-7-portefeuille` (« Opération inconnue :
+  report.latestByProject »). Limite : les essais d'intégration de l'étape 1 (`bao-7-points`, `bao-7-droits`,
+  `bao-7-deux-postes`) ont été écrits après le module ; leur sens est prouvé par les mutations ci-dessous.
+- Verts : `npx vitest run` des 11 fichiers `bao-7-*` (unité, écrans, intégration) et des inventaires touchés
+  (`f3b-garde-inventaire`, `recovery-fields-inventory`, `recovery-fields-ecrans`, `connectors-portees`,
+  `presets-sans-assistant`, `communications-deux-postes`, `ui-sombre-couleurs`, `aud-8-journal-actions`) : 23 fichiers,
+  555 essais verts, 1 ignoré (préexistant, `migrations-frozen`), 5 rouges attendus (D4, D7, D12).
+- `npm run typecheck` et `npm run lint:boundaries` : verts à chaque étape.
+- e2e (`node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`) : `bao-7-meteo.spec.ts`
+  (créer un point, météo au tableau de bord, thème sombre sans texte de l'encart sous AA, compte en lecture seule sans bouton
+  d'écriture et sans `access.denied`), `bao-7-rapport.spec.ts` (Word écrit et relu ; « Préparer le rapport » ouvre
+  Communications, aperçu du texte fourni avec météo et fait depuis), `bao-7-diaporama.spec.ts` (diaporama écrit, relu, aucun
+  repère, aucun contenu actif, **converti en PDF par LibreOffice installé dans ce conteneur**) : 3 sur 3 verts.
+- Mutations (une à la fois, source restaurée) : 15 tuées — cliché non filtré pour le lecteur ; sans contrôle de révision ;
+  sans journalisation sous `report.record` ; champs gardés dans le cliché ; « terminé » sans état précédent ; fait depuis sur
+  le cliché non filtré ; `fait_depuis` vide au lieu d'absent ; copie du projet ignorée ; latestByProject sans décision de
+  lecture, sans écart des projets inconnus, avec le plus ancien point ; diaporama sans échappement, sans pagination, masque
+  sans thème, météo sans commentaire.
+- Suite complète (un seul vitest) après l'étape 1 : 1658 fichiers, 30 rouges dans 15 fichiers ; après l'étape 2 : 1661
+  fichiers, 31 rouges dans 16 fichiers. Rouges dus à BAO-7, tous en demande : D4, D7, D8, D9, D10, D11, D12. Les autres
+  (OneNote, six fichiers) sont propres au conteneur (composant absent), sans lien.
+
+**Limites** : PDF du rapport non fait (D3) ; colonne « Météo » du portefeuille non faite (D5) ; ouverture de Communications
+sur le texte non faite (D6) ; classement des colonnes pour l'export anonymisé à faire par SAV-ANON-COURRIELS (D2) ; écarts de
+dates comparés à l'état actuel (pas à l'état du jour du point) ; dans les fichiers, jours de retard comptés du lundi au
+vendredi (calendrier de l'équipe non lu par le serveur) ; réplication prouvée en processus (deux postes et un point réels),
+pas sur des postes physiques ; diaporama ouvert par LibreOffice, pas par PowerPoint ; lecteur sous seule règle « @moi » : cliché
+vide.
+
+**Décisions ouvertes** : Questions 1 à 3 au propriétaire (niveaux et mots de la météo, texte fourni, diaporama neutre) ;
+D1 (où vit la météo) à confirmer par la coordination ; D5 (accord sur `IndicatorsPanel.tsx`).
+2026-11-19 — relecture indépendante du code (agent séparé, lecture seule de `git diff 9f965d0..HEAD -- src tests`, aucun essai
+lancé par lui). Trois constats, vérifiés dans le code puis corrigés :
+- **Majeur — fuite par `report.get`** : la référence (`baselineId`) et les totaux du budget du point étaient rendus à tout
+  lecteur du projet. Corrigé : rendus seulement si le lecteur lit `baselines.list` / `finance.budget` (décision à blanc).
+  Essai : `bao-7-droits` (« la référence et les totaux du budget … ») ; mutation tuée.
+- **Majeur — opération trop grosse** : un `report.record` de plus de 4 Mo (5 000 éléments aux titres longs) restait sur le
+  poste auteur sans message (`too-large` du module `sync`). Corrigé : en équipe journalisée, refus `VALIDATION` expliqué avant
+  toute écriture (même borne et même règle que les références) ; rejeu revérifié. Essai : `bao-7-diaporama` (unité,
+  `reportRecordBytes`). Limite : la borne n'est pas essayée sur une chaîne réelle à deux postes (construction de plus de 4 Mo
+  jugée trop lourde pour l'essai) ; elle reprend le chemin de `baselines.ts`.
+- **Mineur — diaporama coupé** : au-delà de 200 diapositives, les dernières parties disparaissaient. Corrigé : listes et
+  tableau des retards bornés à 40 lignes avec « … et N autres (liste complète dans le rapport Word) ». Essai : `bao-7-diaporama`
+  (3 000 lignes : la dernière partie reste présente) ; mutation tuée.
+Hypothèse non vérifiée, signalée par la relecture : le paquet n'a ni `presProps.xml`, ni `viewProps.xml`, ni
+`tableStyles.xml` (parties facultatives d'OOXML) ; ouverture dans PowerPoint réel à essayer (LibreOffice l'ouvre).
+Vérifications après correction : `npm run typecheck`, `npm run lint:boundaries` verts ; six fichiers `bao-7-*` (25 essais) verts.
