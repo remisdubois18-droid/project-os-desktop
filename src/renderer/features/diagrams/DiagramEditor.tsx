@@ -1,0 +1,523 @@
+/**
+ * Éditeur d'un schéma (chantier SCHEMAS, UC-16 et UC-21) : dessin (canevas), plan du schéma, panneau du nœud choisi.
+ *
+ * - Le modèle édité est celui du produit ; chaque geste passe par une opération pure (`model-ops.ts`) qui le revalide.
+ * - **Clavier seul** : le plan du schéma (liste) porte la sélection ; Alt + N ajoute, F2 renomme, Alt + L relie, Alt + flèches
+ *   déplacent, Suppr supprime, Ctrl + Z annule, Ctrl + S enregistre. Chaque changement est annoncé (zone `aria-live`).
+ * - Le plan est toujours présent : c'est l'équivalent lisible par un lecteur d'écran.
+ * - Enregistrer fait une **nouvelle version** du document (`baseVersion` : la version ouverte) ; un refus (version plus récente,
+ *   droit, borne) est affiché tel quel et rien n'est perdu à l'écran.
+ * - Tout libellé est du texte : collage ou dépôt d'une image ou d'un contenu mis en forme refusé (le texte simple d'un contenu
+ *   mis en forme est seul gardé).
+ */
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, outlineEntries, type DiagramColor, type DiagramModel } from '../../../core/diagrams';
+import { portableFileName } from '../../../core/domain/archive-paths';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { askConfirm } from '../../components/confirm-dialog';
+import { useDirtyGuard } from '../../components/leave-guard';
+import { permissionFor } from '../../components/permissions';
+import { useToast } from '../../components/toast';
+import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import type { ProjectContext } from '../types';
+import { DIAGRAM_KIND_LABELS } from './kinds';
+import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
+import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
+import './diagrams.css';
+
+const DiagramCanvas = lazy(() => import('../../components/diagram/DiagramCanvas'));
+
+const COLOR_LABELS: Readonly<Record<DiagramColor, string>> = { neutral: 'Neutre', blue: 'Bleu', green: 'Vert', yellow: 'Jaune', orange: 'Orange', red: 'Rouge', purple: 'Violet' };
+const UNDO_MAX = 50;
+const PASTE_REFUSED = 'Collage refusé : une image ou un fichier ne se colle pas dans un schéma. Saisissez du texte.';
+const PASTE_PLAIN = 'Mise en forme retirée : seul le texte a été collé.';
+const DROP_REFUSED = 'Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu mis en forme.';
+
+interface Loaded {
+  title: string;
+  /** Version ouverte : celle que l'enregistrement donnera comme `baseVersion`. */
+  baseVersion: number;
+}
+
+/** Emplacement de ce que la procédure (T3) et les exports ajoutent à l'éditeur, sans qu'il les connaisse. */
+export interface EditorExtras {
+  /** Champs propres à la sorte du schéma, dans le panneau du nœud choisi. */
+  nodeFields?(p: { model: DiagramModel; selectedId: string; readOnly: boolean; apply(op: OpResult): void }): ReactNode;
+  /** Panneaux de plus dans la colonne (couloirs…). */
+  panels?(p: { model: DiagramModel; readOnly: boolean; apply(op: OpResult): void }): ReactNode;
+  /** Boutons d'export ; `dirty` : des changements ne sont pas enregistrés (l'export part de la version enregistrée). */
+  exports?(p: { documentId: string; title: string; version: number; dirty: boolean; model: DiagramModel }): ReactNode;
+  /** Actions de plus sur le nœud choisi (créer une tâche depuis la branche…). */
+  nodeActions?(p: { ctx: ProjectContext; model: DiagramModel; selectedId: string; readOnly: boolean; dirty: boolean; documentId: string; baseVersion: number; apply(op: OpResult): void; saved(model: DiagramModel, version: number): void; announce(message: string): void }): ReactNode;
+}
+
+export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: ProjectContext; documentId: string; onClose: () => void; extras?: EditorExtras }) {
+  const toast = useToast();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [model, setModel] = useState<DiagramModel | null>(null);
+  const [loadError, setLoadError] = useState<ApiError | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [undo, setUndo] = useState<DiagramModel[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const [mayWrite, setMayWrite] = useState(false);
+  // Saisie en cours du libellé, attachée à son nœud : un autre nœud choisi montre aussitôt son propre libellé (même rendu).
+  const [labelDraft, setLabelDraft] = useState<{ id: string; text: string } | null>(null);
+  // Demande de renommage du nœud choisi (après un ajout, ou F2) : le champ reçoit le focus dès le rendu suivant.
+  const [renameAsk, setRenameAsk] = useState(0);
+  const [linkTarget, setLinkTarget] = useState('');
+  const labelInput = useRef<HTMLInputElement>(null);
+  const linkSelect = useRef<HTMLSelectElement>(null);
+  const plan = useRef<HTMLUListElement>(null);
+  const projectId = ctx.project.id;
+
+  // Chargement : lecture validée par le service. Un fichier refusé (contenu non valide) donne un message, jamais un écran cassé.
+  useEffect(() => {
+    let current = true;
+    setLoaded(null);
+    setModel(null);
+    setLoadError(null);
+    void (async () => {
+      try {
+        const [read, permission] = await Promise.all([call('documents.readDiagram', { documentId }), permissionFor('documents.saveDiagramVersion', projectId)]);
+        if (!current) return;
+        setLoaded({ title: read.title, baseVersion: read.latestVersion });
+        setModel(read.content);
+        setSelectedId(read.content.nodes[0]?.id ?? null);
+        setMayWrite(permission !== 'no');
+        setUndo([]);
+        setDirty(false);
+      } catch (e) {
+        if (current) setLoadError(toApiError(e));
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [documentId, projectId]);
+
+  const readOnly = !mayWrite || ctx.project.status !== 'active';
+  const tasks = useMemo(() => linkableTasks(ctx.items, ctx.method.definition), [ctx.items, ctx.method.definition]);
+  const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);
+  const selected = model && selectedId ? (model.nodes.find((n) => n.id === selectedId) ?? null) : null;
+  const draft = selected && labelDraft?.id === selected.id ? labelDraft.text : (selected?.label ?? '');
+  const setDraft = (text: string) => selected && setLabelDraft({ id: selected.id, text });
+  useLayoutEffect(() => {
+    if (renameAsk === 0) return;
+    labelInput.current?.focus();
+    labelInput.current?.select();
+  }, [renameAsk]);
+  useEffect(() => setLinkTarget(''), [selectedId]);
+
+  // L'opération a été calculée sur le modèle de ce rendu : c'est lui qui part dans la pile d'annulation.
+  const apply = (op: OpResult): boolean => {
+    setMessage(op.message);
+    if (!op.ok) return false;
+    if (model) setUndo((stack) => [...stack.slice(-(UNDO_MAX - 1)), model]);
+    setModel(op.model);
+    setSelectedId(op.selected);
+    setDirty(true);
+    setError(null);
+    return true;
+  };
+
+  const save = useCallback(async (): Promise<boolean> => {
+    if (!model || !loaded || readOnly || busy) return false;
+    setBusy(true);
+    setError(null);
+    try {
+      const detail = await call('documents.saveDiagramVersion', { documentId, baseVersion: loaded.baseVersion, content: model });
+      const version = detail.versions[detail.versions.length - 1]!.version;
+      setLoaded({ title: detail.item.title, baseVersion: version });
+      setDirty(false);
+      setMessage(`Version ${version} du schéma enregistrée.`);
+      toast.success(`Version ${version} du schéma enregistrée`);
+      return true;
+    } catch (e) {
+      const apiError = toApiError(e);
+      setError(apiError);
+      setMessage(`Enregistrement refusé : ${apiError.message}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [model, loaded, readOnly, busy, documentId, toast]);
+
+  useDirtyGuard(dirty, save);
+
+  const undoLast = () => {
+    const previous = undo[undo.length - 1];
+    if (!previous) return;
+    setUndo((stack) => stack.slice(0, -1));
+    setModel(previous);
+    setSelectedId((id) => (id && previous.nodes.some((n) => n.id === id) ? id : (previous.nodes[0]?.id ?? null)));
+    setDirty(true);
+    setMessage('Dernier changement annulé.');
+  };
+
+  const add = () => {
+    if (!model) return;
+    const label = model.kind === 'mindmap' ? 'Nouvelle idée' : 'Nouvelle étape';
+    // Le libellé du nœud ajouté est aussitôt modifiable : la personne tape son nom, Entrée le valide.
+    if (apply(addBranch(model, selectedId, label))) setRenameAsk((n) => n + 1);
+  };
+
+  const commitLabel = () => {
+    if (!model || !selected || readOnly) return;
+    const text = draft;
+    setLabelDraft(null);
+    if (cleanLabel(text) === selected.label) return;
+    apply(renameNode(model, selected.id, text));
+  };
+
+  const remove = async () => {
+    if (!model || !selected || readOnly) return;
+    const children = model.kind === 'mindmap' && model.nodes.some((n) => n.parent === selected.id);
+    if (children && !(await askConfirm({ title: 'Supprimer la branche ?', message: `« ${displayLabel(selected.label)} » et ses sous-branches seront supprimées du schéma. Le changement reste annulable tant que le schéma est ouvert.`, confirmLabel: 'Supprimer la branche', cancelLabel: 'Garder' }))) return;
+    apply(removeNode(model, selected.id));
+    plan.current?.focus();
+  };
+
+  const close = async () => {
+    if (dirty && !(await askConfirm({ title: 'Fermer sans enregistrer ?', message: 'Des changements du schéma ne sont pas enregistrés. Fermer sans les enregistrer ?', confirmLabel: 'Fermer sans enregistrer', cancelLabel: 'Continuer' }))) return;
+    onClose();
+  };
+
+  const nodeEntries = useMemo(() => (model ? outlineEntries(model).filter((e) => e.nodeId !== undefined) : []), [model]);
+  const linkLines = useMemo(() => (model ? outlineEntries(model).filter((e) => e.nodeId === undefined && e.depth > 0) : []), [model]);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!model) return;
+    const target = e.target as HTMLElement;
+    const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      void save();
+      return;
+    }
+    if (readOnly) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z' && !typing) {
+      e.preventDefault();
+      undoLast();
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      const step = e.shiftKey ? MOVE_BIG_STEP : MOVE_STEP;
+      const delta: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      const move = delta[e.key];
+      if (move && selectedId) {
+        e.preventDefault();
+        apply(moveNode(model, selectedId, move[0], move[1]));
+        return;
+      }
+      if (e.code === 'KeyN') {
+        e.preventDefault();
+        add();
+        return;
+      }
+      if (e.code === 'KeyL' && selectedId) {
+        e.preventDefault();
+        linkSelect.current?.focus();
+        return;
+      }
+    }
+    if (typing) return;
+    if (e.key === 'F2' && selectedId) {
+      e.preventDefault();
+      setRenameAsk((n) => n + 1);
+    } else if (e.key === 'Delete' && selectedId) {
+      e.preventDefault();
+      void remove();
+    }
+  };
+
+  const onPlanKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || nodeEntries.length === 0) return;
+    const at = nodeEntries.findIndex((n) => n.nodeId === selectedId);
+    const next = e.key === 'ArrowDown' ? Math.min(nodeEntries.length - 1, at + 1) : e.key === 'ArrowUp' ? Math.max(0, at - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? nodeEntries.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const entry = nodeEntries[next]!;
+    setSelectedId(entry.nodeId!);
+    setMessage(`${entry.text} : nœud ${next + 1} sur ${nodeEntries.length}.`);
+  };
+
+  // Aucune image, aucun fichier, aucun HTML n'entre dans un schéma. D'un contenu mis en forme, seul le texte simple est gardé.
+  const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    const data = e.clipboardData;
+    const types = Array.from(data.types);
+    const files = data.files.length > 0 || types.includes('Files');
+    if (!files && !types.includes('text/html')) return;
+    e.preventDefault();
+    const plain = files ? '' : cleanLabel(data.getData('text/plain'));
+    const target = e.target as HTMLElement;
+    if (plain && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      globalThis.document.execCommand('insertText', false, plain);
+      setMessage(PASTE_PLAIN);
+    } else setMessage(PASTE_REFUSED);
+  };
+  const refuseDrop = (e: DragEvent<HTMLDivElement>) => {
+    const types = Array.from(e.dataTransfer.types);
+    if (!types.includes('Files') && !types.includes('text/html') && !types.includes('text/uri-list')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'drop') setMessage(DROP_REFUSED);
+    else e.dataTransfer.dropEffect = 'none';
+  };
+
+  if (loadError) {
+    return (
+      <div data-testid="diagram-editor-error">
+        <div className="diagrams-toolbar">
+          <Button onClick={onClose}>Retour aux schémas</Button>
+        </div>
+        <ErrorBanner error={loadError} title="Ce schéma ne peut pas être ouvert" />
+        <p className="muted small">Le fichier de cette version n’est pas un schéma valide ; rien n’a été modifié. Les versions précédentes restent dans l’onglet « Documents ».</p>
+      </div>
+    );
+  }
+  if (!model || !loaded) return <Spinner label="Ouverture du schéma…" />;
+
+  const outgoing = selected ? model.edges.filter((e) => e.from === selected.id) : [];
+  const linkable = selected ? model.nodes.filter((n) => n.id !== selected.id && !outgoing.some((e) => e.to === n.id)) : [];
+  const labelOfNode = (id: string) => displayLabel(model.nodes.find((n) => n.id === id)?.label ?? '');
+  const shortcuts = 'Alt+N Alt+L F2 Delete Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Control+Z Control+S';
+  const addLabel = model.kind === 'mindmap' ? 'Ajouter une branche' : 'Ajouter une étape';
+
+  return (
+    <div className="diagrams-root" data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
+      <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du schéma">
+        <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
+        <span className="muted small" data-testid="diagram-version">
+          {DIAGRAM_KIND_LABELS[model.kind]} · version {loaded.baseVersion}
+          {dirty ? ' · modifié, non enregistré' : ''}
+          {readOnly ? ' · lecture seule' : ''}
+        </span>
+        <span className="diagrams-toolbar-spacer" />
+        {!readOnly && (
+          <>
+            <Button variant="primary" onClick={() => void save()} disabled={!dirty || busy} aria-keyshortcuts="Control+S" data-testid="diagram-save">
+              Enregistrer
+            </Button>
+            <Button onClick={undoLast} disabled={undo.length === 0} aria-keyshortcuts="Control+Z" data-testid="diagram-undo">
+              Annuler
+            </Button>
+            <Button onClick={add} aria-keyshortcuts="Alt+N" data-testid="diagram-add">
+              {addLabel}
+            </Button>
+            <Button onClick={() => apply(addFree(model, model.kind === 'mindmap' ? 'Idée libre' : 'Étape libre'))} data-testid="diagram-add-free">
+              {model.kind === 'mindmap' ? 'Ajouter une idée libre' : 'Ajouter une étape libre'}
+            </Button>
+            <LayoutButton model={model} selectedId={selectedId} apply={apply} />
+          </>
+        )}
+        {extras.exports?.({ documentId, title: loaded.title, version: loaded.baseVersion, dirty, model })}
+        <Button onClick={() => void close()} data-testid="diagram-close">
+          Fermer
+        </Button>
+      </div>
+      <ErrorBanner error={error} />
+      <p className="diagrams-live small" role="status" aria-live="polite" data-testid="diagram-announce">
+        {message}
+      </p>
+      <div className="diagrams-editor">
+        <Suspense fallback={<Spinner label="Chargement du dessin…" />}>
+          <DiagramCanvas
+            model={model}
+            selectedId={selectedId}
+            readOnly={readOnly}
+            label={loaded.title}
+            taskLabelOf={taskLabelOf}
+            onSelect={setSelectedId}
+            onPlace={(id, x, y) => apply(placeNode(model, id, x, y))}
+            onLink={(from, to) => apply(linkNodes(model, from, to))}
+          />
+        </Suspense>
+        <div className="diagrams-side">
+          <section className="diagrams-panel" aria-labelledby="diagrams-plan-title">
+            <h3 id="diagrams-plan-title">Plan du schéma</h3>
+            {nodeEntries.length === 0 ? (
+              <p className="muted small">Le schéma est vide. « {addLabel} » (Alt + N) crée le premier nœud.</p>
+            ) : (
+              <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-labelledby="diagrams-plan-title" aria-activedescendant={selectedId ? `diagrams-plan-${selectedId}` : undefined} aria-keyshortcuts={shortcuts} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">
+                {nodeEntries.map((entry) => {
+                  const node = model.nodes.find((n) => n.id === entry.nodeId);
+                  const task = node?.itemId !== undefined ? taskLabelOf(node.itemId) : null;
+                  return (
+                    <li key={entry.nodeId} id={`diagrams-plan-${entry.nodeId}`} role="option" aria-selected={entry.nodeId === selectedId} style={{ paddingLeft: 6 + Math.min(entry.depth, 12) * 14 }} onClick={() => setSelectedId(entry.nodeId!)} data-plan-node={entry.nodeId}>
+                      {model.kind === 'mindmap' && entry.depth > 0 ? <span className="diagrams-sr-only">Niveau {entry.depth + 1} : </span> : null}
+                      {entry.text}
+                      {task !== null ? <span className="muted small"> — tâche : {task}</span> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {linkLines.length > 0 && (
+              <>
+                <p className="small" style={{ margin: '8px 0 0' }}>
+                  Liens entre les idées :
+                </p>
+                <ul className="diagrams-plan-links small" data-testid="diagram-plan-links">
+                  {linkLines.map((l, k) => (
+                    <li key={k}>{l.text}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {!readOnly && (
+              <details>
+                <summary className="small">Raccourcis clavier</summary>
+                <ul className="diagrams-shortcuts small">
+                  <li>Flèches haut et bas, dans le plan : choisir un nœud</li>
+                  <li>Alt + N : {addLabel.toLowerCase()}</li>
+                  <li>F2 : renommer ; Entrée valide</li>
+                  <li>Alt + L : relier à un autre nœud</li>
+                  <li>Alt + flèches : déplacer (avec Maj : grand pas)</li>
+                  <li>Suppr : supprimer</li>
+                  <li>Ctrl + Z : annuler ; Ctrl + S : enregistrer</li>
+                </ul>
+              </details>
+            )}
+          </section>
+          {selected && (
+            <section className="diagrams-panel" aria-labelledby="diagrams-node-title" data-testid="diagram-node-panel">
+              <h3 id="diagrams-node-title">Nœud choisi</h3>
+              <FormField label="Libellé" htmlFor="diagrams-node-label">
+                <input
+                  id="diagrams-node-label"
+                  ref={labelInput}
+                  value={draft}
+                  maxLength={DIAGRAM_LIMITS.labelChars}
+                  readOnly={readOnly}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={commitLabel}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitLabel();
+                      plan.current?.focus();
+                    } else if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setLabelDraft(null);
+                      plan.current?.focus();
+                    }
+                  }}
+                />
+              </FormField>
+              <FormField label="Couleur" htmlFor="diagrams-node-color">
+                <select id="diagrams-node-color" value={selected.color ?? 'neutral'} disabled={readOnly} onChange={(e) => apply(setNodeColor(model, selected.id, e.target.value === 'neutral' ? null : (e.target.value as DiagramColor)))}>
+                  {DIAGRAM_COLORS.map((c) => (
+                    <option key={c} value={c}>
+                      {COLOR_LABELS[c]}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              {extras.nodeFields?.({ model, selectedId: selected.id, readOnly, apply })}
+              <FormField label="Tâche reliée" htmlFor="diagrams-node-task" hint="La branche désigne une tâche du projet ; son titre suit la tâche. Seul un lien est rangé dans le schéma.">
+                <select id="diagrams-node-task" value={selected.itemId ?? ''} disabled={readOnly} onChange={(e) => apply(setNodeItem(model, selected.id, e.target.value === '' ? null : e.target.value))}>
+                  <option value="">Aucune (branche libre)</option>
+                  {selected.itemId !== undefined && !tasks.some((t) => t.id === selected.itemId) && <option value={selected.itemId}>{TASK_UNAVAILABLE}</option>}
+                  {tasks.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              {extras.nodeActions?.({
+                ctx,
+                model,
+                selectedId: selected.id,
+                readOnly,
+                dirty,
+                documentId,
+                baseVersion: loaded.baseVersion,
+                apply,
+                saved: (next, version) => {
+                  setModel(next);
+                  setLoaded((l) => (l ? { ...l, baseVersion: version } : l));
+                  setDirty(false);
+                },
+                announce: setMessage,
+              })}
+              <h3>Liens qui partent de ce nœud</h3>
+              {outgoing.length === 0 ? (
+                <p className="muted small">Aucun lien.</p>
+              ) : (
+                <ul className="diagrams-links">
+                  {outgoing.map((e) => (
+                    <li key={e.to} data-link-to={e.to}>
+                      <span className="small">vers « {labelOfNode(e.to)} »</span>
+                      <span className="diagrams-row-inline">
+                        <input aria-label={`Libellé du lien vers ${labelOfNode(e.to)}`} defaultValue={e.label ?? ''} maxLength={DIAGRAM_LIMITS.labelChars} readOnly={readOnly} placeholder="Libellé (facultatif)" onBlur={(ev) => cleanLabel(ev.target.value) !== (e.label ?? '') && apply(setLinkLabel(model, e.from, e.to, ev.target.value))} />
+                        {!readOnly && (
+                          <Button size="sm" onClick={() => apply(unlinkNodes(model, e.from, e.to))} aria-label={`Retirer le lien vers ${labelOfNode(e.to)}`}>
+                            Retirer
+                          </Button>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!readOnly && (
+                <>
+                  <FormField label="Relier à" htmlFor="diagrams-node-link">
+                    <select id="diagrams-node-link" ref={linkSelect} value={linkTarget} aria-keyshortcuts="Alt+L" onChange={(e) => setLinkTarget(e.target.value)}>
+                      <option value="">Choisir un nœud…</option>
+                      {linkable.map((n) => (
+                        <option key={n.id} value={n.id}>
+                          {displayLabel(n.label)}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <div className="diagrams-row-inline">
+                    <Button
+                      size="sm"
+                      disabled={linkTarget === ''}
+                      onClick={() => {
+                        if (apply(linkNodes(model, selected.id, linkTarget))) setLinkTarget('');
+                      }}
+                      data-testid="diagram-link"
+                    >
+                      Relier
+                    </Button>
+                    <Button size="sm" variant="danger" onClick={() => void remove()} aria-keyshortcuts="Delete" data-testid="diagram-remove">
+                      Supprimer le nœud
+                    </Button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+          {extras.panels?.({ model, readOnly, apply })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** « Disposer automatiquement » : la disposition (dagre) est chargée avec le canevas, à la demande. */
+function LayoutButton({ model, selectedId, apply }: { model: DiagramModel; selectedId: string | null; apply: (op: OpResult) => boolean }) {
+  return (
+    <Button
+      onClick={() => {
+        void import('../../components/diagram/layout').then(({ layoutDiagram }) => apply({ ok: true, model: layoutDiagram(model), selected: selectedId, message: 'Schéma disposé automatiquement, de gauche à droite.' }));
+      }}
+      disabled={model.nodes.length === 0}
+      data-testid="diagram-layout"
+    >
+      Disposer automatiquement
+    </Button>
+  );
+}
+
+/** Nom de fichier proposé pour un export. */
+export function exportFileName(title: string, version: number, extension: string): string {
+  return `${portableFileName(title, 'Schéma', 120)} v${version}.${extension}`;
+}
