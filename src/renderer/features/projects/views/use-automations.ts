@@ -20,6 +20,7 @@ import { dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContex
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
 import { wakeAfterPause } from './rules-due';
+import { undoStatusInDialog } from '../status-repeat/status-repeat-dialog';
 
 /** Identifiant opaque de ce poste pour la durée de la session d'écran : sert à n'offrir « Reprendre » qu'à celui qui a démarré l'exécution. */
 export const STATION = newId();
@@ -218,13 +219,14 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
     async (run: RunRecord) => {
       const ctx = await board();
       // T11b : l'avance d'une échéance qui se répète s'annule par sa propre suite (refusée sans rien écrire si une occurrence plus récente existe).
-      const out = run.sourceKind === 'due'
+      // BAO-18 : sur une action à statuts, l'annulation de la fiche (action suivante à la corbeille, jamais archivée) ; sinon celle de T11b ou de T11a.
+      const out = (await undoStatusInDialog({ projectId, def, items: ctx.items, run })) ?? (run.sourceKind === 'due'
         ? await undoDueRun(callAny, { ctx, run, state: await call('automation.list', { projectId }), rights: effective, read })
-        : await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] }, rights: effective, read });
+        : await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] }, rights: effective, read }));
       q.reload();
       return out;
     },
-    [board, effective, read, q, projectId],
+    [board, effective, read, q, projectId, def],
   );
   const save = useCallback(
     async (x: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => {

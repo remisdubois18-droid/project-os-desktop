@@ -7,7 +7,7 @@ import { formatDateFr } from '../../../../core/domain/dates';
 import { dueSkipped } from '../views/automation-due-messages';
 
 export const STATUS_HELP =
-  'Quand vous passez cette action à un statut terminé depuis sa fiche, l’action suivante est créée : mêmes titre, informations, étiquettes et liste à cocher (cases décochées), avec l’échéance suivante, au statut de départ. L’action terminée reste telle quelle, avec son statut, ses commentaires et son historique, et compte comme terminée dans l’avancement ; l’action suivante compte comme une action du projet. Rien n’est créé sans votre geste, et rien ne se fait application fermée.';
+  'Quand vous passez cette action à un statut terminé depuis sa fiche, l’action suivante est créée : mêmes titre, informations, étiquettes et liste à cocher (cases décochées), avec l’échéance suivante, au statut de départ. L’action terminée reste telle quelle, avec son statut, ses commentaires et son historique, et compte comme terminée dans l’avancement ; l’action suivante compte comme une action du projet. L’action suivante ne reprend pas l’élément parent (sous-tâche), l’étape (elle prend l’étape courante du projet), les pièces jointes, les dépendances ni les commentaires. Rien n’est créé sans votre geste, et rien ne se fait application fermée.';
 export const STATUS_ELSEWHERE = 'Une action passée à un statut terminé ailleurs (le tableau de réunion, un autre poste, un import) ne crée rien toute seule : ouvrez sa fiche et choisissez « Créer l’action suivante ».';
 export const STATUS_CREATE_NEXT = 'Créer l’action suivante';
 export const STATUS_OFFER = 'Cette action est terminée et son échéance n’a pas encore avancé.';
@@ -23,6 +23,7 @@ export const STATUS_UNDO_NEWER = 'Une action plus récente de cette série exist
 export const STATUS_UNDO_GONE = 'L’action suivante est déjà dans la corbeille : rien n’a été annulé.';
 export const STATUS_UNDO_CHANGED = 'L’action suivante a été modifiée depuis sa création (titre, informations ou statut) : elle reste en place. Supprimez-la vous-même si vous n’en voulez pas.';
 export const STATUS_UNDO_KEPT = (why: string): string => `La série est revenue sur l’action terminée, mais l’action suivante n’a pas pu aller à la corbeille (${why.replace(/[.]$/, '')}) : supprimez-la vous-même si vous n’en voulez pas.`;
+export const STATUS_UNDO_NOTHING = 'Cette exécution n’a pas créé d’action suivante : rien à annuler. L’action terminée n’a pas changé.';
 export const STATUS_UNDONE = 'C’est annulé : l’action suivante est dans la corbeille du projet (vous pouvez la restaurer). L’action terminée n’a pas changé.';
 
 /** Message après la création de l'action suivante. */
