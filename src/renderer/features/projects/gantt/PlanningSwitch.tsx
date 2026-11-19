@@ -14,7 +14,12 @@ import './gantt-switch.css';
 
 const GanttView = lazy(() => import('./GanttView').then((m) => ({ default: m.GanttView })));
 
+/** La clé (projet et vue) remet l'état à zéro quand la page passe à un autre Planning : le choix relu est celui de ce projet et de cette vue. */
 export function PlanningSwitch({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
+  return <PlanningSwitchFor key={`${ctx.project.id}\u0000${view.key}`} view={view} ctx={ctx} />;
+}
+
+function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const [mode, setMode] = useState<PlanningMode>(() => planningMode(ctx.project.id, view.key));
   const choose = (next: PlanningMode) => {
     rememberPlanningMode(ctx.project.id, view.key, next);

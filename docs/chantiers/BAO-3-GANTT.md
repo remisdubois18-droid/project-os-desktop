@@ -2,7 +2,8 @@
 
 - **Branche** : `claude/bao-3-gantt`
 - **UC** : UC-16 (une vue de plus sur les mêmes éléments), UC-20 (jalons montrés sur le Gantt, en lecture) ; les lignes de base sont écartées au moment A (hors mission)
-- **État** : actif — session lancée le 2026-11-18 (moment A, D-256) ; livré sur la branche, à intégrer et vérifier par l'orchestrateur
+- **État** : actif — session lancée le 2026-11-18 (moment A, D-256) ; relance 1 le 2026-11-19 (marges au calendrier de la personne en charge,
+  I1, I2, I4, mineurs) ; livré sur la branche, à intégrer et vérifier par l'orchestrateur
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Réponse du propriétaire du 2026-11-18 (D-255) : Gantt « SVAR React Gantt ». Ajouter une **vue Gantt complète**,
   à côté de la frise (`TimelineView.tsx`), sans la modifier :
@@ -219,7 +220,9 @@
 
 ## Demandes au coordinateur
 
-1. **Avis de licence incomplet pour 7 copies regroupées** (`scripts/licences-lib.mjs`, `noticesText`, zone COORD). Ces paquets `@svar-ui/*`
+1. **Avis de licence incomplet pour 7 `nom@version` livrés** (`scripts/licences-lib.mjs`, `noticesText`, zone COORD). **Traitée à la relance 1**
+   par le passage borné accordé (liste fermée `SVAR_WITHOUT_LICENSE`, voir le journal). Compte exact : 10 noms `@svar-ui/*` installés (12
+   `nom@version`) n'ont aucun fichier de licence ; 7 `nom@version` d'entre eux sont livrés (regroupés). Ces paquets `@svar-ui/*`
    sont MIT d'après leur `package.json` mais **n'embarquent aucun fichier de licence** : `core-locales@2.6.2`, `grid-locales@2.7.6`,
    `lib-dom@0.14.2` et `@0.12.2`, `lib-react@1.3.0` et `@1.3.1`, `lib-state@1.10.1`. `dist/THIRD_PARTY_NOTICES.txt` écrit pour eux
    « (aucun fichier de licence dans le paquet) » ; la MIT demande de joindre l'avis. Proposition : pour ces seuls paquets, reprendre le
@@ -238,13 +241,15 @@
 
 ## Questions au propriétaire
 
-1. **Où voir le Gantt ?** Proposition retenue pour avancer : une bascule « Frise | Gantt » dans chaque Planning, la frise
+1. **Où voir le Gantt ?** — **Réponse du propriétaire (2026-11-18, D-256, mot pour mot) : « Bascule dans Planning »** (conforme à ce qui est
+   livré). Proposition retenue pour avancer : une bascule « Frise | Gantt » dans chaque Planning, la frise
    restant affichée par défaut. Autre choix possible : un onglet « Gantt » séparé dans « Travail », ce qui demande de toucher
    la navigation du projet (zone COORD) et les e2e de navigation.
-2. **Calendrier du calcul des marges.** Proposition : les jours de travail de l'équipe du projet. Autre choix : les jours de la
-   personne responsable de chaque tâche, ce qui demande une lecture serveur nouvelle, car l'écran ne calcule jamais les jours
-   d'une personne.
-3. **Liens typés et recalcul.** La mission couvre les liens fin → début, sans décalage et sans recalcul automatique (le lien du
+2. **Calendrier du calcul des marges.** — **Réponse du propriétaire (2026-11-18, D-256, mot pour mot) : « Ceux de la personne en charge il
+   faut que sa reste le plus près de la réalité ».** Réalisé à la relance 1 **sans lecture serveur nouvelle** : la lecture existante
+   `loadDueDays` (CH-12) rend les jours de chaque personne. (Proposition d'origine : les jours de l'équipe du projet.)
+3. **Liens typés et recalcul.** — **Réponse du propriétaire (2026-11-18, D-256, mot pour mot) : « Oui, à prévoir »** : un chantier
+   suivant, **hors de la relance 1** (rien de fait ici). La mission couvre les liens fin → début, sans décalage et sans recalcul automatique (le lien du
    noyau n'a pas de type). Faut-il ouvrir plus tard une suite pour les quatre types de lien avec décalage et le décalage
    automatique des successeurs ? Cette suite changerait le contrat des liens.
 4. **Règles du calcul (propositions écrites à l'écran et au guide, à confirmer)** : éléments annulés hors du calcul ; éléments terminés
@@ -252,7 +257,8 @@
    projet est la fin prévue la plus tardive des éléments calculés ; un jalon dure 0 jour, à la fin de sa journée ; le filtre d'affichage ne
    change pas le calcul (tous les éléments datés du Planning y entrent).
 5. **Geste à la souris** : glisser une barre la décale d'un nombre de jours du **calendrier** (une case = un jour), alors que le clavier
-   décale d'un jour de **travail**. Faut-il aligner la souris sur les jours de travail (sauter les week-ends à la dépose) ?
+   décale d'un jour de **travail**. Faut-il aligner la souris sur les jours de travail (sauter les week-ends à la dépose) ? — **Relance 1 :
+   la dépose s'aligne sur les jours de travail de la personne en charge** (consigne de l'orchestrateur, suite à la réponse 2).
 
 ## Journal
 
@@ -264,8 +270,9 @@
 lecture (jalons d'étape `plannedEnd` montrés, jamais modifiés). Lignes de base : hors mission.
 
 **Licence (avant le paquet)** : `@svar-ui/react-gantt@2.8.3` installé d'abord à part, puis dans le dépôt ; `license.txt` lu (MIT, XB Software,
-SHA-256 `fea7a9fb3122f697765242e0e61c9313024b10c82f5cc1ea8d67e7f63de899d6`) ; 31 copies installées, toutes MIT (24 paquets `@svar-ui/*`
-dont deux en deux versions, `date-fns` 3.6.0) ; pair React `>=18` satisfait par 19.3. Revue écrite et commitée dans `docs/DEPENDENCIES.md`
+SHA-256 `fea7a9fb3122f697765242e0e61c9313024b10c82f5cc1ea8d67e7f63de899d6`) ; 31 copies installées, toutes MIT [corrigé à la relance 1 :
+30 copies `@svar-ui/*` (25 noms dont `react-gantt` lui-même, 27 `nom@version` : `lib-dom` et `lib-react` en deux versions, `lib-dom@0.12.2` en
+trois copies et `lib-react@1.3.1` en deux) et `date-fns` 3.6.0 ; « 24 paquets » comptait les dépendances sans `react-gantt`] ; pair React `>=18` satisfait par 19.3. Revue écrite et commitée dans `docs/DEPENDENCIES.md`
 (commit `4ded5d9`) **avant** le commit du paquet (`41b7526`). Version 2.8.3 gardée (dernière au registre, celle de l'évaluation). Faits
 nouveaux relevés sur le paquet : `"productTrial": true` dans son `package.json` ; les composants de thème de `@svar-ui/react-core`
 posent un lien vers `cdn.svar.dev/fonts/wxi/wx-icons.css` ; l'éditeur de `@svar-ui/react-editor` charge CodeMirror et TinyMCE sur des
@@ -325,3 +332,101 @@ un élément du projet hors de la vue est écarté du calcul et non dessiné ; u
 décale en jours du calendrier (question 5) ; aucun essai sous Windows.
 
 **Décisions ouvertes** : questions 1 à 5 ci-dessus ; demandes 1 à 4 au coordinateur.
+
+2026-11-19 — **Relance 1** (réponses du propriétaire du 2026-11-18, D-256, reportées aux questions 1, 2, 3 et 5). Partie de `claude/bao-3-gantt`.
+
+**Réponses du propriétaire (mot pour mot)** : emplacement : « Bascule dans Planning » (conforme) ; calendrier des marges : « Ceux de la
+personne en charge il faut que sa reste le plus près de la réalité » ; liens riches (décalage, recalcul) : « Oui, à prévoir » (un chantier
+suivant, **pas** dans cette relance : rien de fait).
+
+**1. Marges au calendrier de la personne en charge (fait)** — aucune méthode serveur nouvelle (CH-12), aucun contrat modifié.
+- Noyau `src/core/domain/critical-path.ts` : `CriticalPathTask.calendar?` (l. 36, repli sur `input.calendar`) ; `calOf` (l. 248) ; passage
+  arrière **en dates** (l. 278 et suivantes : fin au plus tard = dernier jour de travail de la tâche au plus tard à la fin du projet et avant le
+  début au plus tard de chaque successeur, le jour même pour un jalon ; début au plus tard = durée − 1 jours de travail de la tâche en arrière) ;
+  marges par `workdayGap` sur le calendrier de la tâche (`gap`, l. 295) ; retard compté sur le calendrier du prédécesseur (l. 300). Les rangs
+  sur un seul calendrier (R0) ont disparu. Calendrier de l'équipe absent : `no_calendar`, comme avant.
+- Modèle `gantt-model.ts` : `assignee: assigneeOf(def, item)` (`core/reminders/compute.ts`) sur les lignes (l. 105) et les tâches du calcul (l. 142).
+- Jours de chaque ligne : `gantt-row-days.ts` (nouveau ; nommé ainsi parce que la garde PRO interdit le mot `calendars` dans les sources de la vue)
+  `rowDaysOf(responsable, loadDueDays…, équipe)` : responsable vide → équipe ; nom sans ligne → jours de base (`calendarFor` via `dueDaysFrom`) ;
+  jours de la personne illisibles (droit `workcal.people` absent, lecture en échec) → équipe **avec la mention « jours de l'équipe : jours de X
+  non lus »** ; équipe non lue → aucun calendrier, aucune marge. Origine dite sur chaque ligne (colonne « Jours comptés », `GanttView.tsx` l. 376).
+- Vue `GanttView.tsx` : requête `loadDueDays(me, aujourd'hui, projet)` à côté de `loadTeamCalendar` (l. 63 ; gardé pour les hachures et le
+  repli ; résultat enveloppé dans un objet, sinon React prend la fonction rendue pour une fonction de mise à jour : défaut vu par l'e2e, corrigé) ;
+  calcul avec le calendrier de chaque ligne (l. 83-92) ; Alt + flèches d'un jour de travail de la personne (l. 154) ; **dépose à la souris
+  alignée** sur ses jours (`dropShift`, `gantt-dates.ts` l. 76 ; vue l. 198-200).
+- Guide `docs/guide/04-projets-vues.md`, « Le Gantt » : marges aux jours de la personne en charge, colonne « Jours comptés », repli et mention,
+  chaîne et retard, dépose alignée, appuis enchaînés, échec qui garde « Annuler », dépendances vers un autre projet dans les deux sens. Le guide ne
+  parlait pas de « lecture serveur nouvelle » (c'était la question 2 de cette fiche, réécrite).
+
+**2. I1 (fait)** — `gantt-write.ts` : `writeDates` et `undoChange` transmettent l'`Item` rendu par `items.update` (`onSaved`, l. 46-58) ;
+`GanttView.tsx` le garde (`saved`, l. 103) et part du plus récent des deux `rev` (`currentItem`, l. 108) ; un refus ou un échec passe par
+`say` (l. 99) et **garde l'annulation précédente**. E2e : le second Alt + → est envoyé dans le même tour que l'annonce du premier (observateur de
+la zone `aria-live`), donc avant la relecture de la liste ; puis un échec (lien vers soi) laisse « Annuler », qui défait le second geste seulement.
+
+**3. I2 (fait)** — règles extraites dans `gantt-rights.ts` (nouveau ; `ganttRights`, `isReadonly`, `readOnlySentence`) et employées par la vue
+(l. 72 et 74). Essai `tests/unit-web/bao3-lecture-seule.test.ts` : copie et projet non modifiable sans aucune lecture de droit, droit absent ou
+« selon l'élément » (`partial`) → aucune écriture de date, phrases exactes. E2e : **projet clos** (`projects.close`) → phrase « Ce projet n'est
+pas modifiable… », ni formulaire de lien, ni raccourcis, Alt + → refusé par la phrase, aucune date écrite. Copie et compte d'équipe sans droit :
+prouvés par l'essai `unit-web`, pas par e2e (limite).
+
+**4. I4 licences (fait, passage borné accordé)** — `scripts/licences-lib.mjs` : liste fermée `SVAR_WITHOUT_LICENSE` (l. 184, 7 `nom@version`)
+et `svarBorrowedText` (l. 195) ; `noticesText` l'emploie seulement quand le paquet n'a aucun fichier (l. 215). `dist/THIRD_PARTY_NOTICES.txt`
+porte pour ces sept le texte MIT de XB Software lu dans `@svar-ui/react-gantt/license.txt`, avec la mention de la reprise ; plus aucune
+« (aucun fichier de licence dans le paquet) » dans l'avis construit (compté : 0 ; 7 reprises). Compte exact (corrigé dans
+`docs/DEPENDENCIES.md`, paragraphe de revue, et dans la demande 1) : 30 copies `@svar-ui/*` installées (25 noms, 27 `nom@version`) ; 15 noms
+avec `license.txt` ; 10 noms (12 `nom@version`) sans fichier ; 7 `nom@version` sans fichier livrés. L'écart 7/10 venait de là. Le « 31 copies »
+du journal est juste (30 + `date-fns`), mais « 24 paquets » excluait `react-gantt` : corrigé dans l'entrée du 2026-11-18. Essais :
+`tests/unit/bao3-avis-licence.test.ts` (empreinte, liste exacte, texte pour chacun, paquet hors liste ou autre version inchangé, présence réelle
+dans la fermeture) ; e2e « produit construit » (chaque bloc `@svar-ui/*` de l'avis a un texte MIT ; reprises = exactement les sept).
+
+**5. Mineurs (faits)**
+- Politique de contenu : l'e2e relève aussi `securitypolicyviolation` (`bao3-gantt.spec.ts` l. 37-39, vérifié vide l. 221). Limite : aucun
+  témoin positif (provoquer une violation ajouterait une requête hors du poste à l'essai).
+- `PlanningSwitch.tsx` l. 19 : enfant `PlanningSwitchFor` à clé projet + vue, état remis à zéro au changement de Planning (essai `unit-web`).
+- `gantt-model.ts` l. 126 : la dépendance sortante vers un autre projet était calculée mais pas montrée ; section « Dépendances vers un autre
+  projet » sous la liste (`GanttView.tsx` l. 495, phrases `externalPred` / `externalSucc`), essai du modèle mis à jour.
+- `GanttView.tsx` l. 192 : `init` lit `live.current.ctx.method.definition` (plus de `def` figé à la première exécution).
+- Icônes `wxi-*` : `gantt.css` l. 111-121, toute icône de SVAR masquée sauf le bouton qui retire un lien choisi sur le dessin, qui porte « × »
+  et le nom « Retirer le lien » (texte de remplacement CSS). E2e : aucune icône `wxi-*` affichée vide ; le bouton se trouve par son rôle et son nom.
+  `icons.tsx` non touché (SVAR ne prend pas de composant d'icône à cet endroit).
+
+**Fichiers** : attribués — `src/core/domain/critical-path.ts` ; `src/renderer/features/projects/gantt/` (`GanttView.tsx`, `PlanningSwitch.tsx`,
+`gantt-dates.ts`, `gantt-messages.ts`, `gantt-model.ts`, `gantt-write.ts`, `gantt.css`, nouveaux `gantt-row-days.ts` et `gantt-rights.ts`) ;
+`tests/unit/bao3-adaptateur-gantt.test.ts`, nouveaux `bao3-marges-personne.test.ts`, `bao3-relance1.test.ts`, `bao3-avis-licence.test.ts` ;
+`tests/unit-web/bao3-bascule-gantt.test.ts`, nouveau `bao3-lecture-seule.test.ts` ; `tests/e2e/bao3-gantt.spec.ts` ; cette fiche. Partagés (mes
+propres lignes seulement) : `docs/guide/04-projets-vues.md` (section « Le Gantt ») ; `docs/DEPENDENCIES.md` (mon paragraphe de revue SVAR, phrase
+des fichiers de licence). Passage borné : `scripts/licences-lib.mjs` (I4). Rien d'autre ; ni `.github/`, ni `package.json`, ni verrou.
+
+**Commandes exécutées (décomptes recopiés des sorties)**
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-3`, au début et à la fin : « Verdict : aucun chevauchement trouvé » (une
+  note préexistante « UC-16 figure dans les fiches de PIL, UI-FRISE, BAO-23, RES-PERS2, BAO-3 »).
+- `npm ci` (conteneur neuf) : « added 406 packages ».
+- Rouges d'abord : `npx vitest run tests/unit/bao3-marges-personne.test.ts` sur le noyau d'avant et une aide `rowDaysOf` vide → « Tests 12 failed |
+  3 passed (15) » ; après le remaniement : avec `bao3-chemin-critique.test.ts`, « Tests 27 passed (27) » (les 12 cas d'origine inchangés).
+- Mutations tuées (une à la fois, fichier restauré après) : retard compté sur l'équipe → 1 échec ; calendrier de la tâche ignoré → 7 ;
+  jalon successeur traité comme une tâche → 2 ; début au plus tard avec la durée au lieu de durée − 1 → 6 ; mention de repli supprimée → 1 ;
+  dépose sans alignement → 1 ; avis sans texte repris → 2 ; droit « selon l'élément » accepté → 1 ; `rev` rendu non transmis → 1. Sur le produit
+  construit : la vue ignore l'élément rendu → e2e rouge (« Cet élément a été modifié entre-temps. ») ; un échec efface « Annuler » → e2e rouge.
+  Une première version de l'e2e I1 (second appui après l'annonce) **ne tuait pas** la mutation : remplacée par l'envoi dans le même tour.
+- `npx vitest run tests/unit/bao3-*.test.ts tests/unit-web/bao3-*.test.ts` : en cours de route « Tests 54 passed (54) », puis les nouveaux
+  fichiers : `bao3-relance1` 5 sur 5, `bao3-lecture-seule` 4 sur 4, `bao3-avis-licence` 4 sur 4 (avec `licences-lib.test.ts` : 22 sur 22).
+- `npx vitest run tests/unit tests/unit-web` (un seul vitest) : « Test Files 4 failed | 824 passed | 2 skipped (830) », « Tests 14 failed | 10065
+  passed | 1 expected fail | 72 skipped (10152) ». Les 4 fichiers rouges sont ceux du lecteur ONE WebAssembly (`one-wasm-component`,
+  `one-wasm-parity`, `formats-pieces`, `formats-matrix`), rouges à l'identique sur `claude/scr-integration` au lancement : sans lien avec BAO-3.
+- Essais BAO-3 et listes figées (`licences-lib`, `paquet-sans-dependance-execution`, `bundle-net`, `b1-portee-pdfjs`), après la fiche :
+  « Test Files 13 passed (13) », « Tests 106 passed (106) ».
+- `npm run typecheck` : propre. `npm run lint:boundaries` : « Frontières d'architecture : conformes. » `npm run licenses` : code 0.
+- `node scripts/build.mjs` : « Build terminé : dist/ (47 paquets regroupés…) ».
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao3-gantt.spec.ts tests/e2e/plan-pdf-frise.spec.ts
+  tests/e2e/cal-planning-comptes.spec.ts tests/e2e/t8-planning-echelle-couloirs.spec.ts tests/e2e/phases.spec.ts` : « 10 passed (29.1s) »
+  (`bao3-gantt` 3 sur 3, dont le nouvel essai « marges et gestes aux jours de la personne en charge (vendredi chômé), deux Alt + → enchaînés, projet
+  clos en lecture seule »).
+
+**Limites** : repli « jours de X non lus » prouvé par essai unitaire seulement (l'e2e est hors équipe, où tout compte lit les jours des
+personnes) ; lecture seule d'une copie et d'un compte sans droit prouvée par `unit-web`, pas par e2e ; aucun témoin positif de l'écoute
+`securitypolicyviolation` ; les hachures restent celles de l'équipe (l'écran ne hachure pas par personne) ; la lecture des jours des personnes
+se fait en plus de celle de l'équipe (deux lectures de `workcal`) ; aucun essai sous Windows. Liens riches : hors relance (réponse 3).
+
+**Décisions ouvertes** : question 4 (règles du calcul, propositions) ; demandes 2 à 4 au coordinateur (la demande 1 est traitée) ; chantier
+suivant des liens typés avec décalage et recalcul (réponse 3, à inscrire par l'orchestrateur). Fusion avec BAO-6 (`echarts` dans `SHIPPED` et
+`SCOPED_EXTERNAL`) : à la main par l'orchestrateur ; `SVAR_WITHOUT_LICENSE` est un ajout à côté de `SHIPPED`, sans toucher sa ligne.

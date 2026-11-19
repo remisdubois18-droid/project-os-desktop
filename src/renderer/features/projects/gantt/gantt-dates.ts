@@ -5,6 +5,7 @@
  * `toISOString` (décalage UTC). Aucune exception : une date illisible rend `null`.
  */
 import { dayNumber, fromDayNumber, isIsoDate, toIsoDate } from '../../../../core/domain/dates';
+import { workdayGap } from '../../../../core/domain/workday-spans';
 import { addWorkdays, isWorkday, MIN_DATE, type WorkCalendar } from '../../../../core/domain/workdays';
 
 /** `AAAA-MM-JJ` → minuit local de ce jour. */
@@ -65,4 +66,23 @@ export function shiftWorkdays(cal: WorkCalendar, iso: string, n: number): string
 /** Décalage d'un geste : en jours de travail si le calendrier est lu, sinon en jours du calendrier (la vue le dit). */
 export function stepper(cal: WorkCalendar | null): (iso: string, n: number) => string | null {
   return cal ? (iso, n) => shiftWorkdays(cal, iso, n) : (iso, n) => shiftDays(iso, n);
+}
+
+/**
+ * Geste de souris aligné sur les jours de travail de la personne en charge (réponse à la question 5, relance 1) : la case visée (`anchor` décalé de
+ * `diff` jours du calendrier) est ramenée au jour de travail suivant dans le sens du geste ; l'écart en jours de travail ainsi obtenu est appliqué à
+ * chaque date écrite (`shiftWorkdays`), comme au clavier. Sans calendrier : jours du calendrier (la vue le dit).
+ */
+export function dropShift(cal: WorkCalendar | null, anchor: string, diff: number): (iso: string) => string | null {
+  if (!cal || diff === 0) return (iso) => shiftDays(iso, diff);
+  const dir = diff > 0 ? 1 : -1;
+  let target = shiftDays(anchor, diff);
+  try {
+    for (let i = 0; i < 366 && !isWorkday(cal, target); i += 1) target = shiftDays(target, dir);
+  } catch {
+    return () => null;
+  }
+  const n = workdayGap(cal, anchor, target);
+  if (n === undefined || n === 0) return () => null;
+  return (iso) => shiftWorkdays(cal, iso, n);
 }

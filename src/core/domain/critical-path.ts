@@ -11,12 +11,18 @@
  *   dépendance, listé dans `lateLinks`). Critique : marge totale nulle ou négative.
  * - Un jalon dure 0 jour, à la fin de sa journée : la tâche qui le suit le jour de travail suivant n'a aucun écart.
  *
- * Les jours se comptent par `countWorkdays` et `isWorkday` (`workdays.ts`), une demi-journée compte 1 comme partout ailleurs (D-136). Chaque date est
- * repérée par son rang de jour de travail depuis le premier début calculé : une tâche occupe les rangs ]début, fin] ; sa durée est `countWorkdays(début,
- * fin)`. Calendrier absent : aucun calcul, aucun repli sur les jours du calendrier.
+ * Calendrier (relance 1, réponse du propriétaire du 2026-11-18, D-256 : « Ceux de la personne en charge ») : chaque tâche compte sur **ses** jours
+ * (`CriticalPathTask.calendar`, ceux de la personne en charge), sinon sur ceux de l'équipe (`CriticalPathInput.calendar`). Le passage arrière se fait en
+ * dates : fin au plus tard = le dernier jour de travail de la tâche au plus tard à la fin du projet et avant le début au plus tard de chaque successeur
+ * (le jour même pour un jalon) ; début au plus tard = durée − 1 jours de travail de la tâche en arrière. Marges : `workdayGap` sur le calendrier de la
+ * tâche ; retard sur une dépendance : compté sur le calendrier du prédécesseur.
+ *
+ * Les jours se comptent par `countWorkdays`, `isWorkday` (`workdays.ts`) et `workdayGap` (`workday-spans.ts`) ; une demi-journée compte 1 comme partout
+ * ailleurs (D-136). Calendrier de l'équipe absent : aucun calcul, aucun repli sur les jours du calendrier.
  */
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
-import { MAX_DATE, MIN_DATE, addWorkdays, countWorkdays, isWorkday, type WorkCalendar } from './workdays';
+import { workdayGap } from './workday-spans';
+import { MAX_DATE, MIN_DATE, countWorkdays, isWorkday, type WorkCalendar } from './workdays';
 
 export interface CriticalPathTask {
   id: string;
@@ -26,6 +32,8 @@ export interface CriticalPathTask {
   end: string | null;
   /** Jalon : 0 jour, à la fin du jour `end`. */
   milestone?: boolean;
+  /** Jours de travail de la personne en charge (relance 1, D-256) ; absent ou `null` : ceux de l'équipe (`CriticalPathInput.calendar`). */
+  calendar?: WorkCalendar | null;
 }
 
 /** Lien fin → début : `succ` commence après la fin de `pred`. Un lien `depends_on` (`fromId` dépend de `toId`) donne `pred = toId`, `succ = fromId`. */
@@ -81,6 +89,45 @@ interface Node {
   start: string;
   end: string;
   milestone: boolean;
+  calendar: WorkCalendar | null;
+}
+
+/** Veille de `iso`, `null` avant 2000. */
+function dayBefore(iso: string | null): string | null {
+  if (iso === null) return null;
+  const d = fromDayNumber(dayNumber(iso) - 1);
+  return inRange(d) ? d : null;
+}
+
+/** Dernier jour de travail de `cal` au plus tard le jour `iso` ; `null` si aucun depuis 2000. */
+function lastWorkdayAtOrBefore(cal: WorkCalendar, iso: string): string | null {
+  try {
+    for (let n = dayNumber(iso); n >= dayNumber(MIN_DATE); n -= 1) {
+      const day = fromDayNumber(n);
+      if (isWorkday(cal, day)) return day;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** Le `k`-ième jour de travail de `cal` avant `iso` (`iso` exclu ; `k` = 0 rend `iso`) ; `null` si la borne de 2000 est atteinte. */
+function workdaysBack(cal: WorkCalendar, iso: string, k: number): string | null {
+  if (k === 0) return iso;
+  let left = k;
+  try {
+    for (let n = dayNumber(iso) - 1; n >= dayNumber(MIN_DATE); n -= 1) {
+      const day = fromDayNumber(n);
+      if (isWorkday(cal, day)) {
+        left -= 1;
+        if (left === 0) return day;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 /** Composantes fortement connexes (Tarjan, itératif) : les nœuds d'un cycle (taille > 1, ou boucle sur soi). */
@@ -160,7 +207,7 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
       continue;
     }
     const [start, end] = s <= e ? [s, e] : [e, s];
-    nodes.set(task.id, { id: task.id, start: task.milestone ? end : start, end, milestone: task.milestone === true });
+    nodes.set(task.id, { id: task.id, start: task.milestone ? end : start, end, milestone: task.milestone === true, calendar: task.calendar ?? null });
     order.push(task.id);
   }
 
@@ -197,16 +244,12 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
   const ids = order.filter((id) => !inCycle.has(id));
   if (ids.length === 0) return { status: 'ok', tasks: [], excludedTasks, excludedLinks, lateLinks: [], finish: null };
 
-  // Rangs de jours de travail depuis le premier début calculé (R0).
-  const r0 = ids.reduce((m, id) => (nodes.get(id)!.start < m ? nodes.get(id)!.start : m), nodes.get(ids[0]!)!.start);
-  const rank = (iso: string): number => countWorkdays(cal, r0, iso);
-  const es = new Map<string, number>();
-  const ef = new Map<string, number>();
+  // Calendrier et durée de chaque tâche : ses propres jours (la personne en charge), sinon ceux de l'équipe.
+  const calOf = (id: string): WorkCalendar => nodes.get(id)!.calendar ?? cal;
+  const duration = new Map<string, number>();
   for (const id of ids) {
     const n = nodes.get(id)!;
-    const finish = rank(n.end);
-    ef.set(id, finish);
-    es.set(id, n.milestone ? finish : finish - countWorkdays(cal, n.start, n.end));
+    duration.set(id, n.milestone ? 0 : countWorkdays(calOf(id), n.start, n.end));
   }
 
   // Ordre topologique (Kahn) : graphe sans cycle à ce point.
@@ -227,50 +270,43 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
     }
   }
 
-  const projectFinish = Math.max(...ids.map((id) => ef.get(id)!));
-  const lf = new Map<string, number>();
-  const ls = new Map<string, number>();
+  // Fin du projet : la fin prévue la plus tardive des tâches calculées.
+  const projectFinish = ids.reduce((m, id) => (nodes.get(id)!.end > m ? nodes.get(id)!.end : m), nodes.get(ids[0]!)!.end);
+
+  // Passage arrière, en dates : chaque tâche finit au plus tard le dernier de SES jours de travail qui tombe au plus tard à la fin du projet et avant le
+  // début au plus tard de chacun de ses successeurs (le jour même pour un jalon, qui est à la fin de sa journée).
+  const lf = new Map<string, string | null>();
+  const ls = new Map<string, string | null>();
   for (const id of [...topo].reverse()) {
-    const after = succ.get(id) ?? [];
-    const finish = after.reduce((m, s) => Math.min(m, ls.get(s)!), projectFinish);
+    let bound: string | null = projectFinish;
+    for (const s of succ.get(id) ?? []) {
+      const b = nodes.get(s)!.milestone ? lf.get(s)! : dayBefore(ls.get(s)!);
+      bound = bound === null || b === null ? null : b < bound ? b : bound;
+    }
+    const c = calOf(id);
+    const finish = bound === null ? null : lastWorkdayAtOrBefore(c, bound);
     lf.set(id, finish);
-    ls.set(id, finish - (ef.get(id)! - es.get(id)!));
+    const d = duration.get(id)!;
+    ls.set(id, finish === null || d === 0 ? finish : workdaysBack(c, finish, d - 1));
   }
 
-  // Date du rang `k` : le k-ième jour de travail depuis R0 (k ≥ 1) ; pour k ≤ 0, le (1 − k)-ième jour de travail avant R0. `null` hors bornes.
-  const dateAt = (k: number): string | null => {
-    try {
-      if (k >= 1) return addWorkdays(cal, fromDayNumber(dayNumber(r0) - 1), k);
-      let left = 1 - k;
-      for (let n = dayNumber(r0) - 1; n >= dayNumber(MIN_DATE); n -= 1) {
-        const iso = fromDayNumber(n);
-        if (isWorkday(cal, iso)) {
-          left -= 1;
-          if (left === 0) return iso;
-        }
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
+  // Point d'arrivée d'un lien vers `s`, vu du prédécesseur : la veille de son début prévu (le jour même pour un jalon).
+  const earlyBound = (s: string): string | null => (nodes.get(s)!.milestone ? nodes.get(s)!.end : dayBefore(nodes.get(s)!.start));
+  const gap = (c: WorkCalendar, from: string, to: string | null): number => (to === null ? -countWorkdays(c, MIN_DATE, from) : (workdayGap(c, from, to) ?? 0));
 
   const lateLinks: CriticalPathResult['lateLinks'] = [];
   for (const e of edges) {
-    const gap = es.get(e.succ)! - ef.get(e.pred)!;
-    if (gap < 0) lateLinks.push({ pred: e.pred, succ: e.succ, days: -gap });
+    const g = gap(calOf(e.pred), nodes.get(e.pred)!.end, earlyBound(e.succ));
+    if (g < 0) lateLinks.push({ pred: e.pred, succ: e.succ, days: -g });
   }
 
   const tasks: ScheduledTask[] = ids.map((id) => {
     const n = nodes.get(id)!;
-    const duration = ef.get(id)! - es.get(id)!;
-    const totalFloat = lf.get(id)! - ef.get(id)!;
+    const c = calOf(id);
+    const totalFloat = gap(c, n.end, lf.get(id)!);
     const after = succ.get(id) ?? [];
-    const freeFloat = after.length === 0 ? projectFinish - ef.get(id)! : Math.min(...after.map((s) => es.get(s)! - ef.get(id)!));
-    const lateFinish = dateAt(lf.get(id)!);
-    const lateStart = n.milestone || duration === 0 ? lateFinish : dateAt(ls.get(id)! + 1);
-    return { id, duration, earlyStart: n.start, earlyFinish: n.end, lateStart, lateFinish, totalFloat, freeFloat, critical: totalFloat <= 0 };
+    const freeFloat = after.length === 0 ? gap(c, n.end, projectFinish) : Math.min(...after.map((s) => gap(c, n.end, earlyBound(s))));
+    return { id, duration: duration.get(id)!, earlyStart: n.start, earlyFinish: n.end, lateStart: ls.get(id)!, lateFinish: lf.get(id)!, totalFloat, freeFloat, critical: totalFloat <= 0 };
   });
-  const finish = ids.reduce((m, id) => (nodes.get(id)!.end > m ? nodes.get(id)!.end : m), nodes.get(ids[0]!)!.end);
-  return { status: 'ok', tasks, excludedTasks, excludedLinks, lateLinks, finish };
+  return { status: 'ok', tasks, excludedTasks, excludedLinks, lateLinks, finish: projectFinish };
 }
