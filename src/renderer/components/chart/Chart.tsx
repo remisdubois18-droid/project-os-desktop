@@ -5,13 +5,14 @@
  * - un nom accessible court et une phrase de synthèse en français, écrits par le produit ;
  * - un tableau équivalent (`<table>` avec légende et en-têtes), dans le repli « Voir les données du graphique », ouvert
  *   à l'impression (`chart.css`).
- * Pendant le chargement, le tableau est déjà là ; en cas d'échec, un message simple et le tableau ouvert, jamais un vide.
+ * Pendant le chargement, le tableau est déjà là ; en cas d'échec (chargement, création, dessin, redessin au changement de
+ * thème ou de données, clic), un message simple et le tableau ouvert, jamais un vide ni un « chargement » sans fin.
  * Le dessin se fait dans un effet : le rendu serveur (`react-dom/server`, essais) produit tableau et description seuls.
  */
 import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { subscribeTheme } from '../../shell/theme';
 import { documentChartColors } from './colors';
-import { loadChartFactory } from './loader';
+import { loadChartFactory, type ChartFactory } from './loader';
 import { ariaLabel, describe, hasNotes, tableRows, valueText, type ChartModel } from './model';
 import { buildOption } from './option';
 import './chart.css';
@@ -77,7 +78,8 @@ export function ChartView({ model, name, status, height, compact, canvasRef }: {
   return (
     <figure className={`chart${compact ? ' chart-compact' : ''}`} data-chart={name} data-chart-status={status}>
       {!empty && status !== 'failed' && <div className="chart-canvas" role="img" aria-label={ariaLabel(model)} aria-describedby={descId} ref={canvasRef} style={{ height }} data-chart-canvas="" />}
-      <p id={descId} className="sr-only" data-chart-description="">
+      {/* Lue par `aria-describedby` seulement : cachée de la lecture linéaire pour ne pas être dite deux fois. */}
+      <p id={descId} className="sr-only" aria-hidden="true" data-chart-description="">
         {describe(model)}
       </p>
       {status === 'failed' && (
@@ -100,6 +102,72 @@ export interface ChartProps {
   onSelect?: (index: number) => void;
 }
 
+export interface ChartDeps {
+  option: () => Record<string, unknown>;
+  select: (index: number) => void;
+  subscribe: (listener: () => void) => () => void;
+  /** Appelé (une fois au plus) quand la création, un dessin ou un clic lève une erreur. */
+  failed: () => void;
+}
+
+/**
+ * Crée le graphique, le dessine, branche le clic et l'abonnement au thème. Toute erreur de création, de dessin ou de clic
+ * est rattrapée : `failed` est appelé, l'instance libérée ; une erreur au changement de thème n'interrompt pas les autres
+ * abonnés (`shell/theme.ts`). Rend `null` si le premier dessin n'a pas pu se faire.
+ */
+export function startChart(create: ChartFactory, el: HTMLElement, deps: ChartDeps): { draw: () => void; resize: () => void; dispose: () => void } | null {
+  let chart: ReturnType<ChartFactory> | null = null;
+  let unsubscribe = () => {};
+  let done = false;
+  const dispose = () => {
+    if (done) return;
+    done = true;
+    unsubscribe();
+    try {
+      chart?.dispose();
+    } catch {
+      // Instance déjà inutilisable : rien de plus à libérer.
+    }
+  };
+  const fail = () => {
+    if (done) return;
+    dispose();
+    deps.failed();
+  };
+  const draw = () => {
+    if (done || !chart) return;
+    try {
+      chart.draw(deps.option());
+    } catch {
+      fail();
+    }
+  };
+  try {
+    chart = create(el);
+    chart.draw(deps.option());
+    chart.onClick((i) => {
+      try {
+        deps.select(i);
+      } catch {
+        fail();
+      }
+    });
+  } catch {
+    fail();
+    return null;
+  }
+  unsubscribe = deps.subscribe(draw);
+  const resize = () => {
+    if (done || !chart) return;
+    try {
+      chart.resize();
+    } catch {
+      fail();
+    }
+  };
+  return { draw, resize, dispose };
+}
+
 export function Chart({ model, name, height, compact = false, onSelect }: ChartProps) {
   const [status, setStatus] = useState<ChartStatus>('loading');
   const canvas = useRef<HTMLDivElement>(null);
@@ -118,23 +186,32 @@ export function Chart({ model, name, height, compact = false, onSelect }: ChartP
     loadChartFactory().then(
       (create) => {
         if (disposed) return;
-        const chart = create(el);
-        const draw = () => chart.draw(buildOption(modelRef.current, documentChartColors(), { compact }));
-        draw();
-        chart.onClick((i) => selectRef.current?.(i));
-        const unsubscribe = subscribeTheme(draw);
-        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => chart.resize()) : null;
-        observer?.observe(el);
-        const print = typeof matchMedia === 'function' ? matchMedia('print') : null;
-        const onPrint = () => chart.resize();
-        print?.addEventListener('change', onPrint);
-        stop = () => {
-          unsubscribe();
+        let observer: ResizeObserver | null = null;
+        let print: MediaQueryList | null = null;
+        let started: ReturnType<typeof startChart> = null;
+        const onPrint = () => started?.resize();
+        const release = () => {
           observer?.disconnect();
           print?.removeEventListener('change', onPrint);
-          chart.dispose();
+          started?.dispose();
+          handle.current = null;
         };
-        handle.current = { draw, dispose: stop };
+        started = startChart(create, el, {
+          option: () => buildOption(modelRef.current, documentChartColors(), { compact }),
+          select: (i) => selectRef.current?.(i),
+          subscribe: subscribeTheme,
+          failed: () => {
+            release();
+            if (!disposed) setStatus('failed');
+          },
+        });
+        if (!started) return;
+        observer = typeof ResizeObserver === 'function' ? new ResizeObserver(onPrint) : null;
+        observer?.observe(el);
+        print = typeof matchMedia === 'function' ? matchMedia('print') : null;
+        print?.addEventListener('change', onPrint);
+        stop = release;
+        handle.current = { draw: started.draw, dispose: release };
         setStatus('ready');
       },
       () => {

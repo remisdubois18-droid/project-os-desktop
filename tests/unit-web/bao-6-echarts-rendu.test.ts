@@ -57,6 +57,13 @@ describe('rendu SVG réel (mode serveur d’ECharts 6.1.0)', () => {
     const allFilled = bars(svg({ ...base, series: base.series.map((s) => ({ ...s, values: s.values.map((v) => v ?? 1) })) }));
     expect(allFilled - withNull).toBe(2);
   });
+  it('relance 1 : libellé du repère `{a} {b}` affiché tel quel (formatter fonction)', () => {
+    expect(svg({ ...base, marker: { label: '{a} {b}', value: 20000 } })).toContain('{a} {b} : 20\u00a0000 EUR');
+  });
+  it('relance 1 : montant négatif (avoir) : l’axe descend sous 0', () => {
+    const neg = svg({ ...base, series: [{ key: 'planned', label: 'Prévu', tone: 'planned', values: [12000, -3000, null] }] });
+    expect(neg).toMatch(/−\d[\d\u00a0]* EUR/);
+  });
   it('motifs (decal) présents pour la deuxième série', () => {
     expect(out).toMatch(/<pattern/);
   });

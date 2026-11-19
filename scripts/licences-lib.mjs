@@ -1,6 +1,6 @@
 // Licences des composants distribués (docs/DEPENDENCIES.md), partagé par `check-licenses.mjs` (inventaire) et
 // `build.mjs` (contrôle après regroupement et fichier d'avis tiers). Revue Q23-1, Q23-2, Q23-4 du pré-câblage Q-23.
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 
 export const PERMISSIVE = new Set(['MIT', 'MIT-0', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD', 'BlueOak-1.0.0', 'CC0-1.0', 'Unlicense', 'Python-2.0', 'CC-BY-4.0']);
@@ -171,12 +171,14 @@ export function packageDirOfPath(path) {
 /** Fichiers de licence d'un paquet ; pour une double licence, celui de la branche permissive retenue s'il existe. */
 // BAO-6 : fichiers seulement (un dossier `licenses/` porte le même préfixe) ; les licences des sous-composants rangées
 // dans ce dossier (ex. `echarts/licenses/LICENSE-d3`) sont reprises après celles de la racine.
+// Relance 1 : un fichier de licence peut être un lien symbolique ; il est lu s'il mène à un fichier (pas à un dossier).
 function licenseTexts(dir, license) {
-  const isLicence = (d) => d.isFile() && /^(licen[cs]e|copying|notice)/i.test(d.name);
+  const isFileAt = (base, d) => d.isFile() || (d.isSymbolicLink() && statSync(join(base, d.name), { throwIfNoEntry: false })?.isFile() === true);
+  const isLicence = (base) => (d) => isFileAt(base, d) && /^(licen[cs]e|copying|notice)/i.test(d.name);
   const entries = readdirSync(dir, { withFileTypes: true });
-  const files = entries.filter(isLicence).map((d) => d.name).sort();
+  const files = entries.filter(isLicence(dir)).map((d) => d.name).sort();
   const hasSub = entries.some((d) => d.isDirectory() && d.name === 'licenses');
-  const subFiles = hasSub ? readdirSync(join(dir, 'licenses'), { withFileTypes: true }).filter(isLicence).map((d) => join('licenses', d.name)).sort() : [];
+  const subFiles = hasSub ? readdirSync(join(dir, 'licenses'), { withFileTypes: true }).filter(isLicence(join(dir, 'licenses'))).map((d) => join('licenses', d.name)).sort() : [];
   const permissiveFile = files.find((f) => /\.mit$/i.test(f));
   const chosen = / OR /i.test(license) && permissiveFile ? [permissiveFile] : [...files, ...subFiles];
   return chosen.map((f) => readFileSync(join(dir, f), 'utf8').trim());

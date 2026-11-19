@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe as group, expect, it } from 'vitest';
 import type { BudgetGroup, BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { Indicator, PortfolioOverview, PortfolioProjectRow } from '../../src/core/contracts/api/portfolio';
-import { CHART_FAILED_TEXT, ChartView } from '../../src/renderer/components/chart/Chart';
+import { CHART_FAILED_TEXT, ChartView, startChart } from '../../src/renderer/components/chart/Chart';
 import { readChartColors } from '../../src/renderer/components/chart/colors';
 import { describe, tableRows, valueText, type ChartModel } from '../../src/renderer/components/chart/model';
 import { buildOption } from '../../src/renderer/components/chart/option';
@@ -19,6 +19,7 @@ import { budgetCockpitChartModel } from '../../src/renderer/features/finance/Bud
 import { IndicatorsPanel } from '../../src/renderer/features/portfolio/IndicatorsPanel';
 import { progressChartModel } from '../../src/renderer/features/portfolio/ProgressChart';
 import { NavigationContext } from '../../src/renderer/shell/navigation';
+import { setThemeChoice, subscribeTheme } from '../../src/renderer/shell/theme';
 
 const nodeFs = 'node:fs';
 const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string; readdirSync(p: string): string[] };
@@ -94,10 +95,18 @@ group('option ECharts (fonction pure)', () => {
   });
   it('repère de l’enveloppe en ligne sur la première série seulement', () => {
     expect(option.series[0].markLine.data).toEqual([{ yAxis: 20000 }]);
-    expect(option.series[0].markLine.label.formatter).toBe('Enveloppe : 20\u00a0000 EUR');
+    // Relance 1 : formatter fonction (une chaîne interpréterait `{a}`, `{b}`… d'un libellé).
+    expect(typeof option.series[0].markLine.label.formatter).toBe('function');
+    expect(option.series[0].markLine.label.formatter()).toBe('Enveloppe : 20\u00a0000 EUR');
+    const brut = buildOption(model({ marker: { label: '{a} {b} {c}', value: 1 } }), COLORS) as any;
+    expect(brut.series[0].markLine.label.formatter()).toBe('{a} {b} {c} : 1 EUR');
     expect(option.series[1].markLine).toBeUndefined();
     expect(option.yAxis.max({ max: 13500 })).toBe(20000);
     expect(option.yAxis.max({ max: 25000 })).toBe(25000);
+  });
+  it('relance 1 : montant négatif (avoir) non rogné, axe à 0 au moins pour les montants positifs', () => {
+    expect(option.yAxis.min({ min: -500, max: 13500 })).toBe(-500);
+    expect(option.yAxis.min({ min: 300, max: 13500 })).toBe(0);
   });
   it('légende pour deux séries et plus, pas pour une seule', () => {
     expect(option.legend.show).toBe(true);
@@ -140,7 +149,8 @@ group('rendu statique de l’enveloppe (sans ECharts)', () => {
   it('zone du dessin : role="img", nom court, description liée', () => {
     expect(html).toMatch(/role="img" aria-label="Graphique : Budget par catégorie" aria-describedby="([^"]+)"/);
     const id = /aria-describedby="([^"]+)"/.exec(html)![1]!;
-    expect(html).toContain(`id="${id}" class="sr-only" data-chart-description="">Budget par catégorie : 3 catégories.`);
+    // Relance 1 : cachée de la lecture linéaire (lue par aria-describedby seulement, pas deux fois).
+    expect(html).toContain(`id="${id}" class="sr-only" aria-hidden="true" data-chart-description="">Budget par catégorie : 3 catégories.`);
   });
   it('tableau équivalent : légende, en-têtes de colonne et de ligne, remarque, repli fermé', () => {
     expect(html).toContain('<details class="chart-data"><summary>Voir les données du graphique</summary>');
@@ -163,6 +173,112 @@ group('rendu statique de l’enveloppe (sans ECharts)', () => {
   it('repère dans le pied du tableau', () => {
     const h = renderToStaticMarkup(createElement(ChartView, { model: model({ marker: { label: 'Enveloppe', value: 20000 } }), name: 'essai', status: 'ready', height: 200 }));
     expect(h).toContain('<tfoot><tr><th scope="row">Enveloppe</th><td class="chart-num" colSpan="3">20\u00a0000 EUR</td></tr></tfoot>');
+  });
+});
+
+group('relance 1 : erreur de création, de dessin ou de clic → état « échec », jamais « chargement » muet', () => {
+  type Fake = { draw: (o: Record<string, unknown>) => void; resize: () => void; onClick: (l: (i: number) => void) => void; dispose: () => void };
+  const fake = (over: Partial<Fake> = {}): Fake & { disposed: number; click?: (i: number) => void } => {
+    const f: Fake & { disposed: number; click?: (i: number) => void } = {
+      disposed: 0,
+      draw: () => {},
+      resize: () => {},
+      onClick: (l) => {
+        f.click = l;
+      },
+      dispose: () => {
+        f.disposed += 1;
+      },
+      ...over,
+    };
+    return f;
+  };
+  const el = {} as HTMLElement;
+  const deps = (failed: () => void, select: (i: number) => void = () => {}) => ({ option: () => ({}), select, subscribe: subscribeTheme, failed });
+  it('création qui lève : échec signalé, aucun graphique', () => {
+    let failed = 0;
+    const h = startChart(() => {
+      throw new Error('init');
+    }, el, deps(() => (failed += 1)));
+    expect(h).toBeNull();
+    expect(failed).toBe(1);
+  });
+  it('premier dessin qui lève : échec signalé, instance libérée', () => {
+    let failed = 0;
+    const f = fake({
+      draw: () => {
+        throw new Error('setOption');
+      },
+    });
+    expect(startChart(() => f, el, deps(() => (failed += 1)))).toBeNull();
+    expect(failed).toBe(1);
+    expect(f.disposed).toBe(1);
+  });
+  it('branchement du clic qui lève : échec signalé', () => {
+    let failed = 0;
+    const f = fake({
+      onClick: () => {
+        throw new Error('on');
+      },
+    });
+    expect(startChart(() => f, el, deps(() => (failed += 1)))).toBeNull();
+    expect(failed).toBe(1);
+  });
+  it('geste du clic qui lève : échec signalé, l’erreur ne remonte pas dans ECharts', () => {
+    let failed = 0;
+    const f = fake();
+    const h = startChart(() => f, el, deps(() => (failed += 1), () => {
+      throw new Error('ouvrir');
+    }));
+    expect(h).not.toBeNull();
+    expect(() => f.click!(0)).not.toThrow();
+    expect(failed).toBe(1);
+    h!.dispose();
+  });
+  it('dessin qui lève au changement de thème : échec signalé, les autres abonnés au thème servis', () => {
+    let failed = 0;
+    let calls = 0;
+    const f = fake({
+      draw: () => {
+        calls += 1;
+        if (calls > 1) throw new Error('thème');
+      },
+    });
+    const h = startChart(() => f, el, deps(() => (failed += 1)));
+    expect(h).not.toBeNull();
+    let other = 0;
+    const off = subscribeTheme(() => (other += 1));
+    expect(() => setThemeChoice('sombre')).not.toThrow();
+    expect(failed).toBe(1);
+    expect(other).toBe(1);
+    off();
+    h!.dispose();
+    setThemeChoice('clair');
+  });
+  it('redessin après changement des données qui lève : échec signalé, aucune exception', () => {
+    let failed = 0;
+    let calls = 0;
+    const f = fake({
+      draw: () => {
+        calls += 1;
+        if (calls > 1) throw new Error('données');
+      },
+    });
+    const h = startChart(() => f, el, deps(() => (failed += 1)))!;
+    expect(() => h.draw()).not.toThrow();
+    expect(failed).toBe(1);
+    h.dispose();
+  });
+  it('cas normal : aucun échec, clic transmis avec le rang', () => {
+    let failed = 0;
+    const got: number[] = [];
+    const f = fake();
+    const h = startChart(() => f, el, deps(() => (failed += 1), (i) => got.push(i)))!;
+    f.click!(2);
+    expect(got).toEqual([2]);
+    expect(failed).toBe(0);
+    h.dispose();
+    expect(f.disposed).toBe(1);
   });
 });
 
