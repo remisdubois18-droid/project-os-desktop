@@ -10,7 +10,7 @@
  * - Tout libellé est du texte : collage ou dépôt d'une image ou d'un contenu mis en forme refusé (le texte simple d'un contenu
  *   mis en forme est seul gardé).
  */
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, outlineEntries, type DiagramColor, type DiagramModel } from '../../../core/diagrams';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -22,6 +22,7 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_KIND_LABELS } from './kinds';
 import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
+import { openLatestValid, skippedSentence, type OpenCall } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
 import './diagrams.css';
 
@@ -48,7 +49,7 @@ export interface EditorExtras {
   /** Boutons d'export ; `dirty` : des changements ne sont pas enregistrés (l'export part de la version enregistrée). */
   exports?(p: { documentId: string; title: string; version: number; dirty: boolean; model: DiagramModel }): ReactNode;
   /** Actions de plus sur le nœud choisi (créer une tâche depuis la branche…). */
-  nodeActions?(p: { ctx: ProjectContext; model: DiagramModel; selectedId: string; readOnly: boolean; dirty: boolean; documentId: string; baseVersion: number; apply(op: OpResult): void; saved(model: DiagramModel, version: number): void; announce(message: string): void }): ReactNode;
+  nodeActions?(p: { ctx: ProjectContext; model: DiagramModel; selectedId: string; readOnly: boolean; dirty: boolean; documentId: string; baseVersion: number; apply(op: OpResult): void; current(): DiagramModel | null; saved(model: DiagramModel, version: number): void; announce(message: string): void }): ReactNode;
 }
 
 export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: ProjectContext; documentId: string; onClose: () => void; extras?: EditorExtras }) {
@@ -63,14 +64,20 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [mayWrite, setMayWrite] = useState(false);
+  // Versions écartées à l'ouverture (dernière version non valide) : la phrase reste affichée tant que le schéma est ouvert.
+  const [openNotice, setOpenNotice] = useState('');
   // Saisie en cours du libellé, attachée à son nœud : un autre nœud choisi montre aussitôt son propre libellé (même rendu).
   const [labelDraft, setLabelDraft] = useState<{ id: string; text: string } | null>(null);
+  // Saisie en cours du libellé d'un lien (champ tenu par le modèle : Ctrl + Z le ramène à l'écran).
+  const [linkDraft, setLinkDraft] = useState<{ from: string; to: string; text: string } | null>(null);
   // Demande de renommage du nœud choisi (après un ajout, ou F2) : le champ reçoit le focus dès le rendu suivant.
   const [renameAsk, setRenameAsk] = useState(0);
   const [linkTarget, setLinkTarget] = useState('');
   const labelInput = useRef<HTMLInputElement>(null);
   const linkSelect = useRef<HTMLSelectElement>(null);
   const plan = useRef<HTMLUListElement>(null);
+  // Modèle et sélection du dernier rendu : lus par ce qui se termine plus tard (disposition chargée à la demande).
+  const latest = useRef<{ model: DiagramModel | null; selectedId: string | null }>({ model: null, selectedId: null });
   const projectId = ctx.project.id;
 
   // Chargement : lecture validée par le service. Un fichier refusé (contenu non valide) donne un message, jamais un écran cassé.
@@ -81,14 +88,17 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     setLoadError(null);
     void (async () => {
       try {
-        const [read, permission] = await Promise.all([call('documents.readDiagram', { documentId }), permissionFor('documents.saveDiagramVersion', projectId)]);
+        const [{ read, skipped }, permission] = await Promise.all([openLatestValid(call as unknown as OpenCall, documentId), permissionFor('documents.saveDiagramVersion', projectId)]);
         if (!current) return;
         setLoaded({ title: read.title, baseVersion: read.latestVersion });
         setModel(read.content);
         setSelectedId(read.content.nodes[0]?.id ?? null);
         setMayWrite(permission !== 'no');
         setUndo([]);
-        setDirty(false);
+        // Version plus ancienne ouverte : ce que montre l'écran n'est pas la dernière version rangée. Les exports attendent un
+        // enregistrement (ils partent de la dernière version rangée, refusée) ; fermer demande confirmation.
+        setOpenNotice(skipped.length > 0 ? skippedSentence(read.version, skipped, read.latestVersion) : '');
+        setDirty(skipped.length > 0 && permission !== 'no');
       } catch (e) {
         if (current) setLoadError(toApiError(e));
       }
@@ -98,6 +108,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     };
   }, [documentId, projectId]);
 
+  latest.current = { model, selectedId };
   const readOnly = !mayWrite || ctx.project.status !== 'active';
   const tasks = useMemo(() => linkableTasks(ctx.items, ctx.method.definition), [ctx.items, ctx.method.definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);
@@ -111,11 +122,11 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   }, [renameAsk]);
   useEffect(() => setLinkTarget(''), [selectedId]);
 
-  // L'opération a été calculée sur le modèle de ce rendu : c'est lui qui part dans la pile d'annulation.
-  const apply = (op: OpResult): boolean => {
+  // L'opération a été calculée sur `base` (par défaut le modèle de ce rendu) : c'est lui qui part dans la pile d'annulation.
+  const apply = (op: OpResult, base: DiagramModel | null = model): boolean => {
     setMessage(op.message);
     if (!op.ok) return false;
-    if (model) setUndo((stack) => [...stack.slice(-(UNDO_MAX - 1)), model]);
+    if (base) setUndo((stack) => [...stack.slice(-(UNDO_MAX - 1)), base]);
     setModel(op.model);
     setSelectedId(op.selected);
     setDirty(true);
@@ -123,12 +134,44 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     return true;
   };
 
-  const save = useCallback(async (): Promise<boolean> => {
+  /**
+   * Fond dans le modèle le libellé en cours de saisie (sans attendre Entrée ni la perte du focus) et rend le modèle à jour.
+   * Appelée au début de tout geste qui part du modèle : ajouter, enregistrer, créer une tâche depuis la branche. `null` : le
+   * libellé saisi est refusé (la raison est annoncée) ; le geste ne se fait pas.
+   */
+  const flushLabel = (): DiagramModel | null => {
+    if (!model) return null;
+    let current: DiagramModel = model;
+    if (selected && !readOnly && labelDraft?.id === selected.id) {
+      const text = labelDraft.text;
+      setLabelDraft(null);
+      if (cleanLabel(text) !== selected.label) {
+        const op = renameNode(current, selected.id, text);
+        if (!apply(op, current) || !op.ok) return null;
+        current = op.model;
+      }
+    }
+    if (linkDraft && !readOnly) {
+      const { from, to, text } = linkDraft;
+      setLinkDraft(null);
+      const edge = current.edges.find((e) => e.from === from && e.to === to);
+      if (edge && cleanLabel(text) !== (edge.label ?? '')) {
+        const op = setLinkLabel(current, from, to, text);
+        if (!apply(op, current) || !op.ok) return null;
+        current = op.model;
+      }
+    }
+    return current;
+  };
+
+  const save = async (): Promise<boolean> => {
     if (!model || !loaded || readOnly || busy) return false;
+    const content = flushLabel();
+    if (!content) return false;
     setBusy(true);
     setError(null);
     try {
-      const detail = await call('documents.saveDiagramVersion', { documentId, baseVersion: loaded.baseVersion, content: model });
+      const detail = await call('documents.saveDiagramVersion', { documentId, baseVersion: loaded.baseVersion, content });
       const version = detail.versions[detail.versions.length - 1]!.version;
       setLoaded({ title: detail.item.title, baseVersion: version });
       setDirty(false);
@@ -143,9 +186,11 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     } finally {
       setBusy(false);
     }
-  }, [model, loaded, readOnly, busy, documentId, toast]);
+  };
 
-  useDirtyGuard(dirty, save);
+  // Un libellé saisi et pas encore validé compte comme un changement non enregistré.
+  const draftPending = (selected !== null && labelDraft?.id === selected.id && cleanLabel(labelDraft.text) !== selected.label) || linkDraft !== null;
+  useDirtyGuard(dirty || draftPending, save);
 
   const undoLast = () => {
     const previous = undo[undo.length - 1];
@@ -158,18 +203,15 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   };
 
   const add = () => {
-    if (!model) return;
-    const label = model.kind === 'mindmap' ? 'Nouvelle idée' : 'Nouvelle étape';
+    const base = flushLabel();
+    if (!base) return;
+    const label = base.kind === 'mindmap' ? 'Nouvelle idée' : 'Nouvelle étape';
     // Le libellé du nœud ajouté est aussitôt modifiable : la personne tape son nom, Entrée le valide.
-    if (apply(addBranch(model, selectedId, label))) setRenameAsk((n) => n + 1);
+    if (apply(addBranch(base, selectedId, label), base)) setRenameAsk((n) => n + 1);
   };
 
   const commitLabel = () => {
-    if (!model || !selected || readOnly) return;
-    const text = draft;
-    setLabelDraft(null);
-    if (cleanLabel(text) === selected.label) return;
-    apply(renameNode(model, selected.id, text));
+    flushLabel();
   };
 
   const remove = async () => {
@@ -274,7 +316,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           <Button onClick={onClose}>Retour aux schémas</Button>
         </div>
         <ErrorBanner error={loadError} title="Ce schéma ne peut pas être ouvert" />
-        <p className="muted small">Le fichier de cette version n’est pas un schéma valide ; rien n’a été modifié. Les versions précédentes restent dans l’onglet « Documents ».</p>
+        {loadError.code === 'VALIDATION' && <p className="muted small">Aucune version récente de ce document n’est un schéma valide ; rien n’a été modifié. Les versions restent dans l’onglet « Documents ».</p>}
       </div>
     );
   }
@@ -310,7 +352,14 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
             <Button onClick={() => apply(addFree(model, model.kind === 'mindmap' ? 'Idée libre' : 'Étape libre'))} data-testid="diagram-add-free">
               {model.kind === 'mindmap' ? 'Ajouter une idée libre' : 'Ajouter une étape libre'}
             </Button>
-            <LayoutButton model={model} selectedId={selectedId} apply={apply} />
+            <LayoutButton
+              disabled={model.nodes.length === 0}
+              onLayout={(layout) => {
+                // Le module est chargé à la demande : entre le clic et son arrivée, le schéma a pu changer. On dispose le modèle à jour.
+                const base = latest.current.model;
+                if (base) apply({ ok: true, model: layout(base), selected: latest.current.selectedId, message: 'Schéma disposé automatiquement, de gauche à droite.' }, base);
+              }}
+            />
           </>
         )}
         {extras.exports?.({ documentId, title: loaded.title, version: loaded.baseVersion, dirty, model })}
@@ -319,6 +368,11 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
         </Button>
       </div>
       <ErrorBanner error={error} />
+      {openNotice && (
+        <p className="small" role="note" data-testid="diagram-open-notice">
+          {openNotice}
+        </p>
+      )}
       <p className="diagrams-live small" role="status" aria-live="polite" data-testid="diagram-announce">
         {message}
       </p>
@@ -437,6 +491,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                 documentId,
                 baseVersion: loaded.baseVersion,
                 apply,
+                current: flushLabel,
                 saved: (next, version) => {
                   setModel(next);
                   setLoaded((l) => (l ? { ...l, baseVersion: version } : l));
@@ -453,7 +508,24 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                     <li key={e.to} data-link-to={e.to}>
                       <span className="small">vers « {labelOfNode(e.to)} »</span>
                       <span className="diagrams-row-inline">
-                        <input aria-label={`Libellé du lien vers ${labelOfNode(e.to)}`} defaultValue={e.label ?? ''} maxLength={DIAGRAM_LIMITS.labelChars} readOnly={readOnly} placeholder="Libellé (facultatif)" onBlur={(ev) => cleanLabel(ev.target.value) !== (e.label ?? '') && apply(setLinkLabel(model, e.from, e.to, ev.target.value))} />
+                        <input
+                          aria-label={`Libellé du lien vers ${labelOfNode(e.to)}`}
+                          value={linkDraft?.from === e.from && linkDraft.to === e.to ? linkDraft.text : (e.label ?? '')}
+                          maxLength={DIAGRAM_LIMITS.labelChars}
+                          readOnly={readOnly}
+                          placeholder="Libellé (facultatif)"
+                          onChange={(ev) => setLinkDraft({ from: e.from, to: e.to, text: ev.target.value })}
+                          onBlur={() => void flushLabel()}
+                          onKeyDown={(ev) => {
+                            if (ev.key === 'Enter') {
+                              ev.preventDefault();
+                              flushLabel();
+                            } else if (ev.key === 'Escape') {
+                              ev.stopPropagation();
+                              setLinkDraft(null);
+                            }
+                          }}
+                        />
                         {!readOnly && (
                           <Button size="sm" onClick={() => apply(unlinkNodes(model, e.from, e.to))} aria-label={`Retirer le lien vers ${labelOfNode(e.to)}`}>
                             Retirer
@@ -503,13 +575,13 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
 }
 
 /** « Disposer automatiquement » : la disposition (dagre) est chargée avec le canevas, à la demande. */
-function LayoutButton({ model, selectedId, apply }: { model: DiagramModel; selectedId: string | null; apply: (op: OpResult) => boolean }) {
+function LayoutButton({ disabled, onLayout }: { disabled: boolean; onLayout: (layout: (model: DiagramModel) => DiagramModel) => void }) {
   return (
     <Button
       onClick={() => {
-        void import('../../components/diagram/layout').then(({ layoutDiagram }) => apply({ ok: true, model: layoutDiagram(model), selected: selectedId, message: 'Schéma disposé automatiquement, de gauche à droite.' }));
+        void import('../../components/diagram/layout').then(({ layoutDiagram }) => onLayout(layoutDiagram));
       }}
-      disabled={model.nodes.length === 0}
+      disabled={disabled}
       data-testid="diagram-layout"
     >
       Disposer automatiquement
