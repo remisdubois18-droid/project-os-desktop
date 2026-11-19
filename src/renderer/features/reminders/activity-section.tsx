@@ -1,10 +1,9 @@
 /**
  * Section « Pour vous » du centre « Rappels » (BAO-21, étape 2 ; UC-16, UC-37, UC-42), placée après les rappels du jour, sur le modèle
  * de « Cartes du tableau » : présentation seule, rendu statique essayé. Chaque ligne ouvre l'élément. « Nouveau » est écrit (pas
- * seulement une couleur). « Tout marquer comme vu » pose la marque du poste et du compte.
+ * seulement une couleur). « Tout marquer comme vu » pose la marque du poste et du compte. Placée dans le panneau par son emplacement
+ * déclaré (`ReminderPanel`, propriété `extra`), juste avant « Réglages des rappels ».
  */
-import { useLayoutEffect, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import type { ActivityLine } from '../../../core/activity';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -81,32 +80,4 @@ export function ActivitySection({
       )}
     </section>
   );
-}
-
-/**
- * Place la section dans le panneau flottant des rappels (`.reminders-panel`, rendu par `ReminderPanel`, inchangé) : la section est
- * déclarée après `<ReminderPanel />` dans la région du panneau, et rendue **dans** le panneau, dans un emplacement posé juste avant
- * « Réglages des rappels » (après les rappels du jour et les cartes du tableau), pour qu'elle se lise sans faire défiler les réglages.
- * Sans panneau (chargement des rappels en échec) : rendue à sa place dans la région, comme le message d'erreur.
- */
-export function InReminderPanel({ regionId, children }: { regionId: string; children: ReactNode }) {
-  const [host, setHost] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const panel = document.getElementById(regionId)?.querySelector<HTMLElement>('[data-testid="reminders-panel"]') ?? null;
-    if (!panel) {
-      if (host !== null) setHost(null);
-      return;
-    }
-    let slot = host && host.parentElement === panel ? host : null;
-    if (!slot) {
-      slot = document.createElement('div');
-      slot.className = 'activity-slot';
-    }
-    const settings = panel.querySelector<HTMLElement>(':scope > .reminders-settings');
-    if (settings) {
-      if (slot.nextElementSibling !== settings) panel.insertBefore(slot, settings);
-    } else if (slot.parentElement !== panel) panel.appendChild(slot);
-    if (slot !== host) setHost(slot);
-  });
-  return host ? createPortal(children, host) : <>{children}</>;
 }
