@@ -428,3 +428,38 @@ deux empreintes « sans figure » relevées à ce moment-là sur le fichier non 
   fichiers). Borne jamais atteinte par un schéma ordinaire.
 - `PROJECT_OS_REQUIRE_ACCESS=1` désigne le lecteur de fichiers Access (essais du composant), pas le contrôle des droits : les
   droits sont éprouvés en équipe (comptes « Lecteur » et « Tiers »).
+
+### 2026-11-19 — T1 modèle et écrivains purs (UC-16, UC-21)
+
+**Livré.** Essais propres au noyau `src/core/diagrams/**` (livré à T0, voir plus haut) et une correction :
+- `tests/unit/schemas-t1-modele.test.ts` (64 essais) : modèles valides, bornes exactes, 32 refus de forme, 16 refus de structure,
+  octets (taille avant décodage, non UTF-8, JSON coupé, imbrication de 2 000 000 de crochets), arbre de 2 000 niveaux, cycle au
+  bout d'une chaîne de 1 999 nœuds, clé `__proto__`, copie rendue.
+- `tests/unit/schemas-t1-ecrivains.test.ts` (26 essais) : SVG (balises et attributs relevés un à un contre une grammaire stricte,
+  aucun `<script>`, `foreignObject`, `href`, `xlink:href`, `style`, `url(`, ressource ; libellés hostiles rendus en texte ;
+  apostrophe ; caractères interdits en XML ; cadre et nombres finis), géométrie, plan textuel (carte, procédure, ordre de
+  lecture, boucle, 2 000 niveaux, ni identifiant ni titre de tâche), conversion `.vsdx` passée à `vsdxParts` **inchangé**.
+- `src/core/diagrams/outline.ts` : garde `seen` du plan d'une carte retirée (code mort, trouvé par mutation : un nœud n'a qu'un
+  parent, il n'est atteint qu'une fois ; les nœuds d'un cycle n'ont pas de racine).
+
+**Vérifications exécutées.** `npx vitest run tests/unit/schemas-t1-modele.test.ts tests/unit/schemas-t1-ecrivains.test.ts
+tests/unit/schemas-t0-print-figures.test.ts` : 98 réussis, 0 échoué, 0 ignoré. `tsc -p tsconfig.node.json` et
+`npm run lint:boundaries` : passent.
+
+**Mutations (une à la fois, sur une base verte).** 14 lancées, **10 tuées** : taille non contrôlée avant le décodage ; cycle de
+parents non cherché ; identifiants en double acceptés ; lien vers un nœud absent accepté ; position non bornée ; caractères de
+contrôle admis ; titre du SVG non échappé ; attribut entre apostrophes ; libellé du lien de décision oublié dans le plan ;
+identifiant de tâche écrit dans le `.vsdx`. **4 survivantes, expliquées** :
+- nombre de liens non contrôlé avant l'analyse (`countProblem`) : `zod` 4.6.7 refuse déjà une liste trop longue sans lire ses
+  éléments (essai « aucun élément n'est lu avant le refus » : 0 lecture, avec et sans le contrôle). Le contrôle reste, pour ne
+  pas dépendre d'un comportement interne de la bibliothèque ;
+- valeur d'attribut du SVG non échappée, et `<desc>` non échappé : **aucune valeur d'attribut ni le `<desc>` ne portent de
+  donnée du fichier** (nombres et constantes du code seulement ; les libellés ne sont écrits qu'en texte). L'échappement reste,
+  en garde ;
+- garde `seen` du plan : code mort, **retiré**.
+Une première passe de mutations avait été lancée alors qu'un essai était encore rouge (résultats faussés) : elle a été refaite
+en entier sur une base verte ; ce sont ces résultats-ci.
+
+**Limites de T1.** La largeur des caractères est estimée (7 px à 13 px de corps) : l'écrivain n'a pas de moteur de rendu ; un
+libellé long est coupé et fini par « … » dans le dessin (le plan textuel le porte en entier). Les liens sont des segments droits
+de bord à bord.

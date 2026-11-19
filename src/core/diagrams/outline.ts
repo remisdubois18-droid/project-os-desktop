@@ -32,13 +32,11 @@ function mindmapEntries(model: DiagramModel): OutlineEntry[] {
     } else roots.push(n);
   }
   const out: OutlineEntry[] = [];
-  const seen = new Set<string>();
-  // Parcours en profondeur avec une pile explicite ; `seen` borne le parcours même sur un modèle non validé.
+  // Parcours en profondeur avec une pile explicite. Chaque nœud n'a qu'un parent : il est atteint au plus une fois ; les
+  // nœuds d'un cycle de parents (modèle non validé) n'ont pas de racine et ne sont jamais atteints : le parcours finit toujours.
   const stack: { node: DiagramNode; depth: number }[] = roots.map((node) => ({ node, depth: 0 })).reverse();
   while (stack.length > 0) {
     const { node, depth } = stack.pop()!;
-    if (seen.has(node.id)) continue;
-    seen.add(node.id);
     out.push({ depth, text: displayLabel(node.label), nodeId: node.id });
     const kids = children.get(node.id) ?? [];
     for (let k = kids.length - 1; k >= 0; k--) stack.push({ node: kids[k]!, depth: depth + 1 });
