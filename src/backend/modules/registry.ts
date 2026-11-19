@@ -10,6 +10,7 @@ import { studioModule } from './studio';
 import { documentsModule } from './documents';
 import { risksModule } from './risks';
 import { financeModule } from './finance';
+import { procurementModule } from './procurement';
 import { portfolioModule } from './portfolio';
 import { importsModule } from './imports';
 import { extensionsModule } from './extensions';
@@ -47,6 +48,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   documentsModule,
   risksModule,
   financeModule,
+  procurementModule,
   portfolioModule,
   importsModule,
   extensionsModule,

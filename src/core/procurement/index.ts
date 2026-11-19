@@ -3,3 +3,4 @@ export * from './config';
 export * from './compute';
 export * from './budget-feed';
 export * from './recommended';
+export * from './filter';

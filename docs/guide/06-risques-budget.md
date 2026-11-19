@@ -210,3 +210,19 @@ par une personne » : **le logiciel ne prend aucune décision juridique** et ne 
 
 **Raccord au budget (à venir).** Les commandes et factures liées à une ligne budgétaire seront montrées **à côté** des
 montants saisis de la ligne, avec une alerte d’écart ; la saisie n’est jamais remplacée.
+
+**Droits.** Lire les marchés et achats relève du groupe « Budget et charge » (« Lire les marchés et achats »). En équipe,
+un compte ne voit que les marchés, avenants, pièces et fournisseurs qu’il a le droit de lire : un fournisseur ou un devis
+illisible n’apparaît nulle part dans la réponse, et les alertes d’un objet illisible sont retirées.
+
+**Limites.**
+
+- Comme pour le budget, les **montants d’un marché lisible** (commandé, facturé, avenants…) restent ceux du projet entier,
+  même pour un compte qui ne lit pas toutes les pièces (en attente d’une décision sur les agrégats).
+- Les montants des marchés et des pièces ne sont **pas encore classés comme « montants »** pour l’envoi à une IA : seuls
+  ceux désignés par le budget le sont (demande en cours). Décochez l’envoi de ces types d’éléments si besoin.
+- L’assistant d’administration ne connaît pas le bloc « modules.procurement » ; au Studio, il figure parmi les « autres
+  blocs conservés tels quels ».
+- Export anonymisé : le **contact** d’un fournisseur (champ « personne ») est pseudonymisé, mais **le nom du fournisseur**
+  (titre de l’élément, par exemple un entrepreneur individuel) et un courriel ou un téléphone saisis dans un champ texte
+  restent en clair.
