@@ -310,3 +310,28 @@ arrivera dans une relance de la session concernée.
     Tableau blanc (Excalidraw : licences et failles) → tableau blanc construit par nous, composants libres relus.
 19. **[Répondu le 2026-11-19, D-256 : « Ajouter souligné et liens »]** Éditeur riche : format des descriptions → souligné et liens ajoutés.
 20. **[Répondu le 2026-11-19, D-256 : « Oui, 4 lettres et + »]** IA : nom de famille seul d'une personne connue masqué (4 lettres et plus).
+
+## Ajoutés par l'intégration de D-256 (2026-11-19, D-257)
+
+Questions restées ouvertes dans les chantiers intégrés. **Rien n'est bloqué** : le choix prudent écrit ci-dessous est appliqué en
+attendant votre réponse (rang (b), peut attendre).
+
+**IA sans données nominatives (IA-ANON)** — UC-41.
+21. Faut-il une case d'accord propre au **remplissage d'un champ** et à la **demande de formule** (aujourd'hui, ils passent sous
+    l'accord « Projet » ou « Administration » de la connexion) ? Appliqué : pas de case de plus.
+22. **Montant connu écrit sans devise** : tout nombre égal à un montant d'une ligne budgétaire du projet est masqué, même hors
+    budget (« 50 » dans « 50 jours » si une ligne vaut 50). Appliqué : ce masquage prudent.
+23. **Champ qui désigne un autre élément** (« référence ») : le remplir demanderait d'envoyer à l'IA la liste des autres éléments
+    (masquée). Appliqué : ce champ n'est pas rempli par l'assistant, et l'écran le dit.
+24. **IA de ce poste** : rien n'est masqué ; une réponse qui contient un texte en forme d'étiquette (« Personne 1 ») est refusée,
+    pour ne jamais écrire une étiquette dans un champ. Appliqué : ce refus.
+
+**Décisions prises par la coordination pendant l'intégration (à revoir si vous le souhaitez)**
+25. **Nom de famille seul** : seul le dernier mot du nom est pris pour le nom de famille, sauf écriture « MARTIN Jean » ou
+    « Martin, Jean ». Un nom enregistré « Martin Jean » sans capitales fait prendre « Jean » pour le nom de famille (limite écrite
+    au guide : écrire « MARTIN Jean »). Raison : masquer chaque mot faisait disparaître « chef », « projet » ou « test » de tous les
+    textes envoyés dès qu'un compte s'appelait « Chef Projet ».
+26. **Présentation illisible** : une présentation qu'on ne peut pas ouvrir n'est pas exportée (on ne peut pas vérifier qu'elle ne
+    porte pas de repères) ; le message le dit. Une présentation lisible sans repère sort comme avant, quelle que soit sa taille.
+27. **Export anonymisé** : les adresses des destinataires des courriels envoyés (Microsoft 365 et messagerie) restent en clair dans
+    l'export anonymisé ; c'est écrit comme limite au guide. Une correction du côté de la sauvegarde est à ouvrir.
