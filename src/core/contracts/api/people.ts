@@ -15,6 +15,14 @@
  * - **le nom d'un compte fait foi** (en équipe) : à l'inscription, au renommage, au lien et à la fusion ;
  * - tant que le partage en équipe est en pause, la liste est **propre au poste** : ni répliquée, ni captée, ni rejouée, aucun événement
  *   au Journal (les noms n'entrent pas dans l'historique répliqué). Chaque méthode d'écriture rend la liste à jour.
+ *
+ * RES-PERS2 (suites de RES-PERS, D-255) :
+ * - **refus mémorisé** : `people.markDistinct` enregistre « ce sont deux personnes différentes » pour deux écritures voisines — la fusion
+ *   n'est plus proposée pour ces deux noms écrits ainsi ; `people.unmarkDistinct` lève le refus. **Un refus n'est jamais une fusion, sa
+ *   levée non plus** : ni alias, ni personne, ni élément touché. Il n'empêche pas une fusion volontaire faite plus tard (`people.merge`,
+ *   toujours confirmée), qui ne l'efface pas. `PeopleState.distinct` rend les refus ;
+ * - **droits** (`core/access/catalog.ts`) : toutes les écritures sauf `people.remove` sont des écritures ordinaires de l'espace, tenues
+ *   aussi par les responsables de projet ; `people.remove` reste d'administration.
  */
 import { z } from 'zod';
 import { PERSON_NAME_MAX } from '../../people';
@@ -36,9 +44,19 @@ export interface PersonRecord {
   aliases: PersonAliasRecord[];
 }
 
-/** La liste des personnes de l'espace sur ce poste, triée par nom. */
+/** Refus mémorisé (RES-PERS2) : deux écritures dites « deux personnes différentes », pour lesquelles la fusion n'est plus proposée. */
+export interface PersonDistinctRecord {
+  /** Les deux noms, dans l'ordre des propositions de fusion (alphabétique français). */
+  names: [string, string];
+  /** Quand le refus a été enregistré, et par qui (nom du compte ou du profil). */
+  decidedAt: string;
+  decidedBy: string;
+}
+
+/** La liste des personnes de l'espace sur ce poste, triée par nom, et les refus mémorisés (triés par noms). */
 export interface PeopleState {
   people: PersonRecord[];
+  distinct: PersonDistinctRecord[];
 }
 
 const name = z.string().trim().min(1, 'Le nom de la personne est obligatoire.').max(PERSON_NAME_MAX, `Le nom d’une personne tient en ${PERSON_NAME_MAX} signes au plus.`);
@@ -86,6 +104,14 @@ export const peopleParams = {
   }),
   /** Défait une fusion : l'alias est retiré, l'écriture redevient un nom à part, hors liste (une personne absorbée n'est pas réinscrite). */
   'people.unmerge': z.strictObject({ id: idSchema, alias: name }),
+  /**
+   * RES-PERS2 — refus mémorisé : « ce sont deux personnes différentes ». La fusion n'est plus proposée pour ces deux noms écrits ainsi
+   * (charge du projet, charge partagée, liste). Refusée si les deux écritures sont la même, ne sont pas voisines, sont déjà fusionnées,
+   * ou si l'une est l'autre écriture d'une personne. Redite : rien ne change (date et auteur d'origine gardés). N'écrit ni alias ni personne.
+   */
+  'people.markDistinct': z.strictObject({ names: z.tuple([name, name]) }),
+  /** RES-PERS2 — lève un refus mémorisé (« Proposer à nouveau ») : la proposition peut revenir ; rien n'est fusionné. */
+  'people.unmarkDistinct': z.strictObject({ names: z.tuple([name, name]) }),
 };
 
 export interface PeopleResults {
@@ -96,6 +122,8 @@ export interface PeopleResults {
   'people.remove': PeopleState;
   'people.merge': PeopleState;
   'people.unmerge': PeopleState;
+  'people.markDistinct': PeopleState;
+  'people.unmarkDistinct': PeopleState;
 }
 
 export type PeopleApi = ModuleApi<typeof peopleParams, PeopleResults>;

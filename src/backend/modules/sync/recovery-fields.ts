@@ -492,6 +492,9 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'people.remove': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
   'people.merge': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
   'people.unmerge': station('liste des personnes de ce poste (`people`, `people_aliases`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
+  // RES-PERS2 — refus mémorisés (« deux personnes différentes »), table propre au poste `people_distinct`.
+  'people.markDistinct': station('liste des personnes de ce poste (`people`, `people_aliases`, `people_distinct`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
+  'people.unmarkDistinct': station('liste des personnes de ce poste (`people`, `people_aliases`, `people_distinct`), propre au poste tant que le partage en équipe est en pause : ni réplication ni événement'),
 };
 
 /** Changement d'une opération (`sync_ops.changes`). */

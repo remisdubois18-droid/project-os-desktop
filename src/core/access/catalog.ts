@@ -1042,21 +1042,29 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // d'un objet qu'il ne lit pas. Aucune écriture.
   'search.run': r('Chercher dans les projets, les cartes et les réunions', 'items', WS, { anyScope: true, anyAccount: true }),
 
-  /* ---------------------------------------------------------------- RES-PERS — Liste des personnes (module `people`), début du bloc du chantier */
+  /* ---------------------------------------------------------------- RES-PERS — RES-PERS2 — Liste des personnes (module `people`), début du bloc du chantier */
   // Lecture ordinaire, accordée dès que le compte la tient sur au moins une portée (`anyScope`, comme la liste des projets) : tout compte qui lit
   // un projet reçoit ainsi, dans ses champs « personne », les personnes sans compte et les autres écritures ; un compte sans aucune attribution
-  // ne la reçoit pas (ni `anyAccount` ni « toujours permise »). Elle ne rend que des noms, le compte lié et les autres écritures : aucune
-  // donnée de projet, aucune date, aucune charge. Écritures : nature « administration », groupe « Comptes et droits » (aucun groupe nouveau) —
-  // comme les jours d'une personne sans compte (`workcal.setPerson` : l'Administrateur seul). Qui d'autre peut tenir la liste ou confirmer une
-  // fusion reste une question au propriétaire (fiche RES-PERS).
+  // ne la reçoit pas (ni `anyAccount` ni « toujours permise »). Elle ne rend que des noms, le compte lié, les autres écritures et les refus
+  // mémorisés : aucune donnée de projet, aucune date de projet, aucune charge.
+  // Écritures (RES-PERS2, réponse du propriétaire du 2026-11-18, D-255 : « aussi les chefs de projet ») : inscrire, renommer, lier ou délier,
+  // fusionner, défaire une fusion, refuser une proposition et lever ce refus sont des **écritures ordinaires** (nature `write`), groupe
+  // « Comptes et droits » (aucun groupe nouveau), cible l'espace, accordées dès que le compte tient sans règle une écriture qui les couvre sur
+  // **au moins une portée** (`anyScope`) : l'Administrateur ; un rôle copié de « Responsable de projet » (toutes les écritures), même attribué
+  // sur un seul projet ; un rôle fait main qui accorde toutes les écritures, ce groupe en écriture, ou la capacité nommée. Pas le
+  // Contributeur, le Valideur ni l'Observateur (écritures par d'autres groupes ou capacités nommées). La liste est commune à l'espace : la
+  // tenir sur un projet, c'est la tenir pour tout l'espace. Retirer une personne reste d'administration (question au propriétaire, fiche
+  // RES-PERS2). Fusionner exige toujours la confirmation d'une personne (`confirmed: true`, contrat `people.merge`) : le droit n'en dispense pas.
   'people.list': r('Lire la liste des personnes', 'access', WS, { anyScope: true }),
-  'people.add': a('Inscrire une personne sans compte dans la liste des personnes', 'access'),
-  'people.rename': a('Renommer une personne de la liste', 'access'),
-  'people.setAccount': a('Lier une personne de la liste à un compte, ou la délier', 'access'),
+  'people.add': w('Inscrire une personne sans compte dans la liste des personnes', 'access', WS, { anyScope: true }),
+  'people.rename': w('Renommer une personne de la liste', 'access', WS, { anyScope: true }),
+  'people.setAccount': w('Lier une personne de la liste à un compte, ou la délier', 'access', WS, { anyScope: true }),
   'people.remove': a('Retirer une personne de la liste', 'access'),
-  'people.merge': a('Fusionner deux noms d’une même personne (après confirmation)', 'access'),
-  'people.unmerge': a('Défaire la fusion de deux noms d’une même personne', 'access'),
-  /* ---------------------------------------------------------------- RES-PERS — fin du bloc du chantier */
+  'people.merge': w('Fusionner deux noms d’une même personne (après confirmation)', 'access', WS, { anyScope: true }),
+  'people.unmerge': w('Défaire la fusion de deux noms d’une même personne', 'access', WS, { anyScope: true }),
+  'people.markDistinct': w('Noter que deux noms voisins sont deux personnes différentes (la fusion n’est plus proposée)', 'access', WS, { anyScope: true }),
+  'people.unmarkDistinct': w('Proposer à nouveau la fusion de deux noms notés comme deux personnes différentes', 'access', WS, { anyScope: true }),
+  /* ---------------------------------------------------------------- RES-PERS — RES-PERS2 — fin du bloc du chantier */
 };
 
 /** Capacité qui gère les droits : au moins un compte actif doit la garder sur l'espace (anti-blocage). */

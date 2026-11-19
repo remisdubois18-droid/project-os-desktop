@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/res-pers2`
 - **UC** : UC-18, UC-16
-- **État** : prévu — moment A du 2026-11-18 (D-256) ; passe à « actif » au lancement de la session
+- **État** : actif — session du 2026-11-18 ; livré sur la branche du chantier, **à intégrer et à vérifier sur le produit assemblé** par l'orchestrateur
 - **Niveau du modèle** : **niveau 3, Fable 5.2** (données personnelles), signalé au propriétaire
 - **Mission** : Suites de RES-PERS (chantier clos), d'après les réponses du propriétaire du 2026-11-18 (D-255) : « liste des personnes »
   → « Aussi les chefs de projet » ; proposition « deux personnes différentes » → « Oui, ne plus proposer ». Trois choses à construire :
@@ -167,7 +167,14 @@ entrée de menu (demande 5) ; capacités sous plusieurs écritures (règle prude
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Empreinte de migration** (`tests/unit/migrations-frozen.test.ts`, hors zone) : ajouter dans `INTEGRATED`, à côté de `people.0001_init` :
+   `'people.0002_distinct': 'e1bdc132aca83083603ec4fe4a921d3d4547230833d9a188c00b0dfd05cd91c2',` (relevée deux fois par
+   `MIGRATIONS_FINGERPRINTS_OUT`, avant et après les derniers commits). D'ici là l'essai de complétude est rouge, comme prévu par la fiche.
+2. **Ligne du § 8 de `docs/CONTRACTS.md`** à verser (texte proposé) :
+   `| 2026-11-18 | src/core/contracts/api/people.ts (people.markDistinct { names: [a, b] }, people.unmarkDistinct { names: [a, b] } ; PeopleState.distinct ; PersonDistinctRecord) ; src/core/people (directoryOf, planDistinct, isDistinctPair, distinctPairOf, PEOPLE_DISTINCT_MAX ; PeopleDirectory.distinct facultatif) ; nameWarnings reçoit un second paramètre facultatif « liste des personnes » ; src/core/access/catalog.ts (chantier RES-PERS2 ; UC-18, UC-16 ; D-255, D-256) | **Refus mémorisé et droits de la liste des personnes.** people.markDistinct enregistre « ce sont deux personnes différentes » pour deux écritures voisines (refus : même écriture, écritures non voisines, déjà fusionnées, autre écriture d'une personne ; redite sans effet) ; people.unmarkDistinct le lève (NOT_FOUND si absent). Ni alias ni personne écrits : un refus n'est jamais une fusion, sa levée non plus ; people.merge reste permise et confirmée, et n'efface pas le refus. mergeProposals et les signalements « écritures voisines » de la charge partagée taisent une paire refusée (écriture exacte, sameName). PeopleState gagne distinct (paires, date, auteur). Droits : people.add, rename, setAccount, merge, unmerge, markDistinct, unmarkDistinct passent en nature write, groupe access, cible l'espace, anyScope ; people.remove reste admin. Migration people.0002_distinct (table people_distinct, propre au poste). Le recalcul de la charge d'un lecteur partiel reçoit la liste des personnes. | Additif pour les méthodes ; **PeopleState.distinct est un champ nouveau obligatoire du résultat** (les lecteurs de people.list le reçoivent toujours) ; **changement de droits** : les écritures citées ne sont plus réservées à l'administration |`
+3. **Hors périmètre vus en passant, non traités** : la phrase « capacité saisie sous une autre écriture » manque au recalcul d'un lecteur partiel
+   (limite ci-dessous) — la lever demande de toucher `workloadOfReadItems` au-delà du passage borné (relire les capacités saisies, pas celles de la
+   réponse regroupée) : à décider par le responsable de la zone UC08.
 
 ## Questions au propriétaire
 
@@ -181,3 +188,82 @@ entrée de menu (demande 5) ; capacités sous plusieurs écritures (règle prude
 ## Journal
 
 - 2026-11-18 — fiche écrite au moment A (D-256).
+- 2026-11-18 — **session du chantier** (branche `claude/res-pers2`, partie de `claude/scr-integration` à `558fa07`). Rien n'est annoncé clos :
+  l'orchestrateur intègre et vérifie sur le produit assemblé.
+
+  **UC couverts** : UC-18 (charge regroupée par personne en lecture partielle ; signalements de la charge partagée), UC-16 (liste des
+  personnes : qui la tient, refus mémorisé).
+
+  **Résultat vérifié (sur la branche)**
+  - *Droits* (point A, appliqué tel quel) : `people.add`, `rename`, `setAccount`, `merge`, `unmerge` et les deux méthodes nouvelles en nature
+    `write`, groupe `access`, cible l'espace, `anyScope` ; `people.remove` reste `admin` ; `people.list` et `presets.ts` inchangés ; aucun groupe nouveau.
+    Un rôle copié de « Responsable de projet » attribué sur un seul projet écrit tout sauf retirer ; Contributeur, Valideur, Observateur, lecteur
+    d'un projet, compte sans attribution, et une écriture accordée seulement sous règle : `FORBIDDEN`, rien d'écrit. Une fusion reste refusée sans
+    `confirmed: true`, quel que soit le droit.
+  - *Refus mémorisé* (point B) : table `people_distinct` (migration `people.0002_distinct` ; `people.0001_init` non touchée), `people.markDistinct`
+    / `people.unmarkDistinct`, `PeopleState.distinct`. Règles pures `planDistinct` ; paire comparée par `sameName` / `normalizeName` seulement
+    (aucune quatrième façon). Filtre dans `mergeProposals` par `PeopleDirectory.distinct` ; **une seule fabrique** `directoryOf`
+    (`src/core/people`), reprise par `read.ts`, `service.ts`, `merge.tsx`, `PeopleList.tsx` (les trois copies faites main sont retirées).
+    `nameWarnings` tait les deux signalements « écritures voisines » d'une paire refusée ; textes existants inchangés ; l'homonymie reste signalée.
+    Ni alias ni personne écrits par un refus ou sa levée ; une fusion volontaire reste permise et n'efface pas le refus ; aucun événement au Journal.
+  - *Lecture partielle* (point C) : liste des personnes passée en sixième argument de `computeWorkload` et `computeSharedWorkload` dans
+    `access/service.ts` ; même réponse qu'un lecteur complet sur les mêmes éléments (comparée à celle de l'Administrateur une fois l'élément caché supprimé).
+  - *Export anonymisé* : les deux noms d'un refus et son auteur sont pseudonymisés, y compris une variante de casse du nom d'un compte.
+  - *Écran* : bouton « Ce sont deux personnes différentes » (offert pour une paire proposée, avec le droit) ; « Ne rien fusionner » garde le focus et
+    n'écrit rien ; section « Personnes distinctes » avec « Proposer à nouveau » ; `PEOPLE_NO_RIGHT` réécrit ; « Retirer » offert seulement avec le
+    droit de retirer, note pour qui tient la liste sans ce droit. Droits lus capacité par capacité (`usePeopleRight`, `permissionFor`) : aucun rôle codé.
+  - *Guide* ch. 6, section des personnes : qui tient la liste, « deux personnes différentes », lecture partielle, limites.
+
+  **Fichiers modifiés** — attribués : `src/core/people/index.ts`, `src/backend/modules/people/{index,migrations,read,service}.ts`,
+  `src/core/contracts/api/people.ts`, `src/renderer/features/people/{PeopleList,merge,merge-dialog}.tsx`, `people-messages.ts`,
+  `src/core/portfolio/workload.ts` (`nameWarnings`, son appel, **et la ligne d'import** de `isDistinctPair`, nécessaire au filtre),
+  `tests/unit/res-pers2-refus.test.ts`, `tests/integration/res-pers2-suite.test.ts`, `tests/unit-web/res-pers2-ecran.test.ts`,
+  `tests/e2e/res-pers2-suite.spec.ts` (neufs) ; adaptés : `tests/integration/res-pers-personnes.test.ts` (nature des écritures, trois tables,
+  `distinct: []`), `tests/unit-web/res-pers-champ-personne.test.ts` et `tests/e2e/res-pers-personnes.spec.ts` (`distinct: []`), cette fiche.
+  **Partagés (mes ajouts, annoncés)** : `src/core/access/catalog.ts` (bloc « RES-PERS — RES-PERS2 » : nature des cinq écritures, commentaire, deux
+  entrées) ; `src/backend/modules/sync/recovery-fields.ts` (deux entrées `station(...)` et un commentaire, après `people.unmerge`) ;
+  `docs/guide/06-risques-budget.md` (section des personnes seulement). **Passages bornés** : `src/backend/modules/access/service.ts` (un import,
+  deux arguments) ; `src/backend/modules/backup/anonymize.ts` (une entrée après `people_aliases`, une collecte après celle de `people_aliases` ;
+  aucune ligne existante modifiée). `WorkloadTab.tsx` et `WorkloadPanel.tsx` : **non touchés** (la relecture existante suffit, prouvé par l'e2e).
+
+  **Vérifications exécutées**
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier RES-PERS2`, au début et à la fin : « aucun chevauchement trouvé »
+    (0 bloquant ; 2 « à examiner » UC-16 / UC-18 sans découpage au registre ; 4 informations de fichiers partagés avec RES-PERS, clos).
+  - Rouges d'abord : `tests/unit/res-pers2-refus.test.ts` et `tests/integration/res-pers2-suite.test.ts` avant tout code — 27 échoués, 3 réussis
+    (les trois qui décrivent l'état d'avant). Les essais d'écran ont été écrits après le code de l'écran : prouvés par l'e2e, pas par un rouge.
+  - `npm run typecheck` : réussi. `npm run lint:boundaries` : « conformes ».
+  - Essais du chantier (`res-pers*`, unité, intégration, écran) : 9 fichiers, tous réussis ; `res-pers2-suite` 17, `res-pers2-ecran` 9, `res-pers2-refus` 15 (113 essais sur les 9 fichiers).
+  - **Suite vitest complète** (une seule exécution, 1 942 s) : 17 852 réussis, 20 échoués, 202 ignorés, 2 échecs attendus. Les 20 échecs :
+    **1** attendu (`migrations-frozen`, complétude : demande 1) ; **19** hors chantier, tous dus au lecteur OneNote facultatif absent de ce
+    conteneur (« Le lecteur OneNote facultatif est absent ») : `one-wasm-component` 10, `documents-one` 4, `one-wasm-parity` 2,
+    `formats-pieces` (unité 1, intégration 1), `formats-matrix` 1. Aucun fichier de ces essais n'est touché ; non rejoués sur la branche de départ.
+    Sont donc passés dans cette exécution : `access` (unité et intégration), `acces-lecture-seule-regle`, `recovery-fields-inventory`,
+    `f3b-garde-inventaire`, `connectors-portees`, `cal-personnes-ecrans`, charge (`finance`, `portfolio`, `cal-charge-*`),
+    `acces-resume-projet-partiel`, sauvegarde et export. Deux essais ajoutés après cette exécution (export, variante de casse ; limite du
+    point C) ont été lancés à part : réussis.
+  - Mutations (une à la fois, essai relancé, fichier rétabli) — **10 tuées** : retirer accordé comme écriture ordinaire ; inscrire sans
+    `anyScope` ; refus accordé à tout compte ; paire refusée encore proposée ; signalement de casse non tu ; liste non passée au recalcul du
+    projet ; liste non passée au recalcul de la charge partagée ; forme exacte des noms d'un refus non collectée à l'export ; refus d'une paire
+    déjà fusionnée accepté ; une fusion efface le refus. **1 survit** : retirer l'entrée `people_distinct` de `PERSON_NAME_TABLE_COLUMNS` ne
+    fait échouer aucun essai, la collecte « forme exacte » couvrant déjà les mêmes valeurs (les deux mécanismes se recouvrent, comme pour
+    `people_aliases`) ; l'entrée est gardée, demandée par la fiche.
+  - e2e : `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/res-pers2-suite.spec.ts
+    tests/e2e/res-pers-personnes.spec.ts tests/e2e/team-setup.spec.ts tests/e2e/pil-boutons-droits.spec.ts --trace off` : **5 réussis, 0 échoué,
+    0 ignoré** (Linux, sans coffre). `res-pers2-suite` : (1) refuser, recharger l'écran, la proposition ne revient pas (projet et charge
+    partagée), lever, elle revient, fusion volontaire d'une paire refusée ; (2) en équipe, un Responsable d'un seul projet inscrit, renomme,
+    fusionne, défait, refuse, ne retire pas (ni à l'écran ni par le pont) ; un Observateur consulte ; l'Administrateur retire.
+
+  **Limites**
+  - Le refus vaut pour deux noms écrits ainsi (dit à l'écran et au guide) ; renommer ou retirer une personne ne touche pas les refus.
+  - Un refus ne se pose que sur le **nom** d'une personne, pas sur une de ses autres écritures (les propositions portent sur le nom) : message dit.
+  - Trois écritures de même forme sans accents ni casse : le signalement groupé ne se tait que si **chaque** paire est refusée (texte inchangé).
+  - Lecteur partiel : la phrase « capacité appliquée… saisie sous son autre écriture » manque au recalcul (la capacité est appliquée) — épinglée
+    par un essai et écrite au guide ; demande 3.
+  - Écran : le bouton de refus s'ouvre depuis « Fusionner… », donc avec le droit de fusionner ; un rôle fait main qui n'accorderait que
+    `people.markDistinct` peut l'appeler, mais l'écran ne le lui offre pas. De même, inscrire, renommer, lier et défaire suivent à l'écran le
+    droit de fusionner (comme avant) ; le serveur décide à chaque appel.
+  - Les refus sont propres au poste, comme la liste (aucune réplication, aucun événement).
+  - Non vérifié : Windows ; produit assemblé après intégration ; poste à coffre.
+
+  **Décisions ouvertes** : questions 1 (retirer par les responsables de projet) et 2 (portée : un seul projet tient la liste de l'espace) au
+  propriétaire, choix prudents gardés tels qu'écrits ; demande 3 au coordinateur.
