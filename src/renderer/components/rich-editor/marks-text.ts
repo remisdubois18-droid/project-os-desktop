@@ -38,9 +38,59 @@ function markOf(s: RichSpan): string {
   return s.text;
 }
 
-/** Les passages d'un bloc, écrits avec leurs marques. */
+const WORD = /[\p{L}\p{N}]/u;
+const BLANK = /\s/u;
+const firstSign = (s: string): string => (s ? String.fromCodePoint(s.codePointAt(0)!) : '');
+const lastSign = (s: string): string => (s ? [...s.slice(-2)].pop()! : '');
+
+/**
+ * Un passage `core` peut-il s'écrire `++core++` entre le signe `before` et le signe `after` et se relire souligné, en entier ?
+ * Reprend les règles de lecture de `parseRichText` : `++` n'ouvre que hors d'un mot et devant un signe non blanc, ne ferme qu'après
+ * un signe non blanc et pas devant une lettre ou un chiffre, et une suite de `+` d'une autre longueur que 2 n'est pas une marque.
+ * Aucun `++` du passage ne doit fermer avant la fin. Sert à l'écriture et aux transformations de l'éditeur (ce qui est vu est ce
+ * qui est stocké).
+ */
+export function underlineFits(before: string, core: string, after: string): boolean {
+  if (!core || BLANK.test(firstSign(core)) || BLANK.test(lastSign(core))) return false;
+  if (core.startsWith('+') || core.endsWith('+')) return false;
+  const b = lastSign(before);
+  const a = firstSign(after);
+  if (b === '+' || WORD.test(b) || a === '+' || WORD.test(a)) return false;
+  for (let j = core.indexOf('++'); j >= 0; j = core.indexOf('++', j)) {
+    let end = j + 2;
+    while (core[end] === '+') end++;
+    if (end === j + 2 && !BLANK.test(core[j - 1]!) && !WORD.test(firstSign(core.slice(end)))) return false;
+    j = end;
+  }
+  return true;
+}
+
+/** Blancs de bord d'un passage : `[devant, cœur, derrière]`. */
+export function splitBlankEdges(text: string): [string, string, string] {
+  const lead = /^\s*/u.exec(text)![0];
+  const rest = text.slice(lead.length);
+  const trail = /\s*$/u.exec(rest)![0];
+  return [lead, rest.slice(0, rest.length - trail.length), trail];
+}
+
+/**
+ * Les passages d'un bloc, écrits avec leurs marques. Ce qui est écrit se relit pareil : les blancs de bord d'un souligné sortent de
+ * la marque ; un souligné qui ne se relirait pas (collé à une lettre, à un chiffre ou à un `+`) est écrit sans marque ; un lien
+ * collé derrière « ! » (`![…](…)` reste du texte) en est séparé par une espace.
+ */
 export function spansToMarks(spans: readonly RichSpan[]): string {
-  return mergeSpans(spans).map(markOf).join('');
+  const merged = mergeSpans(spans);
+  let out = '';
+  merged.forEach((s, i) => {
+    if (s.kind === 'u') {
+      const [lead, core, trail] = splitBlankEdges(s.text);
+      const next = merged[i + 1];
+      const after = trail || (next ? markOf(next) : '');
+      out += underlineFits(out + lead, core, after) ? `${lead}++${core}++${trail}` : s.text;
+    } else if (s.kind === 'link' && out.endsWith('!')) out += ` ${markOf(s)}`;
+    else out += markOf(s);
+  });
+  return out;
 }
 
 const oneLine = (spans: readonly RichSpan[]): RichSpan[] => spans.map((s) => ({ ...s, text: s.text.replace(/\n/g, ' ') }));

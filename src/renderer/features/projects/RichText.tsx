@@ -1,6 +1,8 @@
 /**
- * Rendu d'un texte riche (T7c) : éléments React `p`, `h3`, `ul`, `ol`, `li`, `strong`, `em`, TEXTE SEULEMENT.
- * Aucun HTML n'est écrit à partir du texte, aucun lien, aucune image : une balise écrite s'affiche telle quelle.
+ * Rendu d'un texte riche (T7c, EDITEUR) : éléments React `p`, `h3`, `ul`, `ol`, `li`, `strong`, `em`, `u`, TEXTE SEULEMENT, et
+ * pour un lien vers une adresse sûre (jugée par `rich-text-links.ts`) un bouton `RichLinkButton`, sans adresse dans le DOM, dont
+ * l'ouverture est confirmée par le processus principal. Aucun HTML n'est écrit à partir du texte, aucune image : une balise écrite
+ * s'affiche telle quelle.
  */
 import { parseRichText, type RichSpan } from '../../../core/domain/rich-text';
 import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';
