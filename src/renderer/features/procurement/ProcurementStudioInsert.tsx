@@ -10,8 +10,7 @@ import { useMemo, useState } from 'react';
 import type { ProcurementConfig, ProcurementContractTypeConfig } from '../../../core/contracts/api/procurement';
 import type { Issue } from '../../../core/contracts/errors';
 import type { FieldType, MethodDefinition } from '../../../core/contracts/method';
-import { validateMethodDefinition } from '../../../core/domain/method-validation';
-import { PROCUREMENT_MODULE_ID, validateProcurementConfig, withRecommendedProcurement } from '../../../core/procurement';
+import { attemptProcurementDraft, percentText, PROCUREMENT_MODULE_ID, validateProcurementConfig, withRecommendedProcurement } from '../../../core/procurement';
 import { fieldsOfType, setModuleBlock } from '../../../core/studio/module-blocks';
 import { Button } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
@@ -24,12 +23,6 @@ const CONTRACT_FIELDS: { key: keyof ProcurementContractTypeConfig; label: string
   { key: 'noticeDaysField', label: 'Préavis (jours)', types: ['number'] },
   { key: 'procedureField', label: 'Procédure', types: ['enum'] },
 ];
-
-/** Brouillon complet après un changement ; refusé (problèmes) s'il deviendrait invalide. */
-function attempt(next: MethodDefinition): { definition: MethodDefinition | null; issues: Issue[] } {
-  const v = validateMethodDefinition(next);
-  return v.ok ? { definition: next, issues: [] } : { definition: null, issues: v.issues };
-}
 
 const numberOrUndefined = (s: string): number | undefined => {
   const t = s.trim().replace(',', '.');
@@ -47,7 +40,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
   const editable = !!config && typeof config === 'object' && Array.isArray(config.contracts);
 
   const commit = (next: MethodDefinition) => {
-    const r = attempt(next);
+    const r = attemptProcurementDraft(next);
     if (r.definition) {
       setRefused([]);
       apply(r.definition);
@@ -113,7 +106,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
                   <input
                     id="procurement-warning"
                     inputMode="decimal"
-                    defaultValue={config!.warningRatio !== undefined ? String(config!.warningRatio * 100) : ''}
+                    defaultValue={percentText(config!.warningRatio)}
                     onBlur={(e) => {
                       const n = numberOrUndefined(e.target.value);
                       setConfig({ warningRatio: n === undefined ? undefined : n / 100 });
@@ -134,7 +127,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
                   <input
                     id="procurement-amendments"
                     inputMode="decimal"
-                    defaultValue={config!.amendmentRatio !== undefined ? String(config!.amendmentRatio * 100) : ''}
+                    defaultValue={percentText(config!.amendmentRatio)}
                     onBlur={(e) => {
                       const n = numberOrUndefined(e.target.value);
                       setConfig({ amendmentRatio: n === undefined ? undefined : n / 100 });

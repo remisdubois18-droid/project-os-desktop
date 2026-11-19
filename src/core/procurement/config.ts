@@ -124,8 +124,10 @@ export function crossCheckProcurementConfig(config: ProcurementConfig, def: Meth
     checkSupplier(type, cfg.supplierField, supplierKeys, `${p}.supplierField`, issues);
     check(type, cfg.initialAmountField, ['number'], `${p}.initialAmountField`, 'Montant initial', issues);
     check(type, cfg.ceilingField, ['number'], `${p}.ceilingField`, 'Plafond', issues);
-    check(type, cfg.startField ?? type.roles?.start, ['date'], `${p}.startField`, 'Début', issues);
-    check(type, cfg.endField ?? type.roles?.due, ['date'], `${p}.endField`, 'Fin', issues);
+    if (cfg.startField) check(type, cfg.startField, ['date'], `${p}.startField`, 'Début', issues);
+    else check(type, type.roles?.start, ['date'], `${p}.roles.start`, 'Début (rôle « début » du type)', issues);
+    if (cfg.endField) check(type, cfg.endField, ['date'], `${p}.endField`, 'Fin', issues);
+    else check(type, type.roles?.due, ['date'], `${p}.roles.due`, 'Fin (rôle « échéance » du type)', issues);
     check(type, cfg.noticeDaysField, ['number'], `${p}.noticeDaysField`, 'Préavis', issues);
     if (cfg.noticeDaysField && !(cfg.endField ?? type.roles?.due)) {
       issues.push({ path: `${p}.noticeDaysField`, message: `Préavis : le type « ${type.label} » n’a pas de date de fin (champ désigné ou rôle « échéance »).` });
