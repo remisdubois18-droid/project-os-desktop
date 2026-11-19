@@ -1,0 +1,67 @@
+/**
+ * Textes et aides pures de l'aperçu « ce qui part vers l'IA » (chantier IA-ANON ; UC-41). Aucun appel, aucun état :
+ * relus par les essais et par le guide (ch. 12).
+ */
+
+export const MASKED_TITLE = 'Texte exact qui part vers l’IA en ligne';
+export const LOCAL_TITLE = 'Texte exact envoyé à l’IA de ce poste';
+export const MASKED_INTRO =
+  'Avant l’envoi, ce poste remplace les noms connus, les adresses de courriel, les téléphones, les montants et les adresses postales reconnues par des étiquettes (« Personne 1 », « Montant A »…). Voici, mot pour mot, le texte qui partira. La réponse sera retraduite sur ce poste.';
+export const MASKED_CHECK = 'Relisez ce texte : un nom que ce poste ne connaît pas, un prénom seul ou une tournure inhabituelle ne sont pas reconnus. Si un nom y figure encore, n’envoyez pas.';
+export const LOCAL_INTRO = 'Cette connexion est sur ce poste : les données ne le quittent pas, rien n’est remplacé par des étiquettes.';
+export const ADMIN_INTRO = 'L’assistant « Administration » n’envoie que des clés et des libellés de méthode, sans donnée de projet : rien n’est remplacé par des étiquettes.';
+
+/**
+ * Message de l'utilisateur d'une requête montrée à l'aperçu (corps JSON exact des protocoles connus) : le texte lisible
+ * qui part, décodé du corps sans rien y changer. `null` si le corps n'a pas une forme connue (l'écran montre alors le
+ * corps entier).
+ */
+export function sentTextOf(body: string): string | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (!json || typeof json !== 'object') return null;
+  const o = json as { messages?: unknown; contents?: unknown };
+  if (Array.isArray(o.messages)) {
+    const users = (o.messages as { role?: unknown; content?: unknown }[]).filter((m) => m && m.role === 'user' && typeof m.content === 'string');
+    return users.length ? users.map((m) => m.content as string).join('\n\n') : null;
+  }
+  if (Array.isArray(o.contents)) {
+    const texts = (o.contents as { role?: unknown; parts?: unknown }[])
+      .filter((c) => c && c.role === 'user' && Array.isArray(c.parts))
+      .flatMap((c) => (c.parts as { text?: unknown }[]).map((p) => p.text))
+      .filter((t): t is string => typeof t === 'string');
+    return texts.length ? texts.join('\n\n') : null;
+  }
+  return null;
+}
+
+/* ------------------------------------------------- Étape 3 : remplir un champ avec l'assistant, annulable */
+
+export const FILL_TITLE = 'Remplir un champ avec l’assistant';
+export const FILL_MARKS_TITLE = 'Champs remplis par l’assistant';
+export const FILL_INTRO =
+  'Facultatif. L’assistant rédige la valeur d’un champ de texte à partir du titre et de l’état de cet élément. Après votre confirmation, le champ est rempli tout de suite et marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant.';
+export const FILL_UNSAVED_HINT = 'Enregistrez d’abord vos modifications en cours sur cette fiche : le remplissage écrit directement dans l’élément.';
+export const FILL_NO_LONGER = 'modifié depuis : l’annulation n’est plus proposée, rien ne sera écrasé';
+
+/** Phrase d'une marque « rempli par l'assistant » (jamais une valeur). */
+export function fillMarkText(m: { fieldLabel: string; byName: string; configLabel: string; destination: string }, ref?: string | null): string {
+  return `${ref ? `${ref} — ` : ''}« ${m.fieldLabel} » : rempli par l’assistant (${m.configLabel}, ${m.destination}), à la demande de ${m.byName}`;
+}
+
+/** Champs qu'un assistant peut remplir : textes courts et longs non calculés (choix prudent de D-256). */
+export function fillableFields(fields: readonly { key: string; label: string; type: string; formula?: unknown }[]): { key: string; label: string }[] {
+  return fields.filter((f) => (f.type === 'text' || f.type === 'longtext') && f.formula === undefined).map((f) => ({ key: f.key, label: f.label }));
+}
+
+/* ------------------------------------------------- Étape 5 : formule proposée par l'assistant */
+
+export const FORMULA_TITLE = 'Formule proposée par l’assistant';
+export const FORMULA_INTRO =
+  'Facultatif. L’assistant ne reçoit que la structure du type choisi — la clé, le libellé et le type de chaque champ — et votre consigne : aucune valeur, aucun élément. La formule qu’il rend est vérifiée par les règles de la méthode et calculée sur ce poste. Rien n’est publié : vous l’appliquez au brouillon, puis vous enregistrez et publiez comme d’habitude.';
+export const FORMULA_APPLIED_NOTE = 'Un champ calculé n’est ni obligatoire ni doté d’une valeur par défaut : l’application au brouillon retire ces deux réglages du champ.';
+export const FORMULA_NO_SAMPLE = 'Aucun élément de ce type lisible sur ce poste pour montrer un exemple de résultat.';
