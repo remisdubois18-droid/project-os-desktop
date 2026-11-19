@@ -122,6 +122,8 @@ et de transcription conservent leurs ressources et notices propres décrites ci-
 | pdfjs-dist | 6.4.299 | Apache-2.0 | **Distribué (SCR-E5c, D-42), regroupé dans `dist/` par la construction ; déclaré en `devDependencies` depuis D-226** (déclaré en `dependencies`, il était copié une seconde fois dans `app.asar` et l’inspection du paquet refusait l’installateur ; garde `tests/unit/paquet-sans-dependance-execution.test.ts`) : rend une diapositive à la fois (PDF dérivé par LibreOffice facultatif) en image fixe dans la console de séance ; seul `renderer/components/viewer/` l'importe (moteur de rendu partagé par la console de séance et par la visionneuse de l'onglet Documents, B1-VISIONNEUSE-DOCUMENTS, D-59 ; même paquet, même licence, aucune dépendance nouvelle ; poids de l'interface regroupée avant et après le déplacement, mesuré le 2026-10-28 par `node scripts/build.mjs` : `index.js` 2 416 425 → 2 417 120 octets, worker inchangé à 1 264 342 octets) ; poids mesuré par E5a : +1,62 Mio (module +0,41 Mio, worker 1,21 Mio en fichier séparé, chargé depuis `file:`) ; sa dépendance facultative `@napi-rs/canvas` (binaires natifs, MIT) est installée par `npm ci` mais **jamais regroupée ni livrée** (exclue de la fermeture dans `scripts/licences-lib.mjs`, `NOT_BUNDLED`) ; voir `docs/revue/ESSAI_PDFJS_2026-10-26.md` | 2026-10-26 |
 | echarts (+ zrender, tslib) | 6.1.0 (zrender 6.1.0, tslib 2.3.0) | Apache-2.0 (echarts, `NOTICE` livré ; contient du code de d3 sous BSD-3-Clause, `licenses/LICENSE-d3` livré) ; zrender BSD-3-Clause ; tslib 0BSD | **Distribué (BAO-6, D-255), regroupé dans `dist/`, déclaré en `devDependencies`** : graphiques en barres (onglet « Budget », encart « Budget » du tableau de bord, avancement du portefeuille) ; import découpé et français dans le seul `renderer/components/chart/echarts-setup.ts`, chargé à la demande (morceau séparé) ; voir la revue BAO-6 ci-dessous | 2026-11-18 |
 | SVAR React Gantt `@svar-ui/react-gantt` (+ 30 copies de dépendances : 24 paquets `@svar-ui/*`, dont `lib-react` et `lib-dom` en deux versions, et `date-fns`) | 2.8.3 | MIT (édition gratuite ; texte lu dans le paquet installé, revue ci-dessous) ; toutes les dépendances MIT | Vue Gantt du Planning (BAO-3, D-255, D-256) ; **déclaré en `devDependencies`** comme pdfjs-dist (D-226) ; seul `renderer/features/projects/gantt/` l'importe ; aucune fonction de l'édition PRO employée (chemin critique et marges calculés par le noyau, `core/domain/critical-path.ts`) | 2026-11-18 |
+| React Flow `@xyflow/react` (+ 19 dépendances : `@xyflow/system`, `zustand`, `use-sync-external-store`, `classcat`, neuf paquets d3, six `@types/d3-*`) | 12.12.1 (`@xyflow/system` 0.0.84) | MIT (texte lu dans le paquet installé, revue ci-dessous) ; dépendances MIT, ISC (huit paquets d3) et BSD-3-Clause (`d3-ease`) | Canevas des schémas : carte d'idées et procédure (SCHEMAS, D-255, D-258) ; **déclaré en `devDependencies`** comme pdfjs-dist (D-226) ; seul `renderer/components/diagram/` l'importe, avec sa feuille `dist/style.css` (aucune police, aucune adresse) ; le format de la brique n'est jamais rangé (modèle du produit, `core/diagrams/`) | 2026-11-19 |
+| dagre `@dagrejs/dagre` (+ `@dagrejs/graphlib`) | 3.1.3 (`@dagrejs/graphlib` 4.0.6) | MIT (texte lu dans le paquet installé, revue ci-dessous) | Disposition automatique des schémas (arbre de la carte d'idées, procédure de gauche à droite) ; **déclaré en `devDependencies`** ; seul `renderer/components/diagram/` l'importe ; les positions calculées sont rangées dans le modèle du produit | 2026-11-19 |
 
 **Revue du 2026-10-06 (décision Q-23 du propriétaire : bibliothèques reprises si on a le droit de les utiliser et
 qu'elles sont reconnues ; rapport `coordination/reponses/REP-20261006-1347-R-52-Q23.md`).** Faits vérifiés par la
@@ -194,6 +196,49 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
   `projects/gantt/gantt.css` ; les polices restent celles du produit. Contrôles : aucune chaîne `cdn.svar.dev` dans
   `dist/` après construction, et l'e2e de la vue relève toute requête qui ne vise pas le poste.
 - **Traduction** : le Gantt n'a pas de français (`en`, `cn`) ; libellés écrits dans `projects/gantt/gantt-messages.ts`.
+
+**Revue de React Flow et de dagre du 2026-11-19 (chantier SCHEMAS ; étude `docs/conception/SCHEMAS_2026-11-18.md` § 2.1, § 3.4,
+§ 4 et § 5, reconfirmée sur les paquets réellement installés par `npm install --save-dev --save-exact --ignore-scripts
+@xyflow/react@12.12.1 @dagrejs/dagre@3.1.3` ; aucun script de paquet exécuté).**
+- **Versions épinglées** : `@xyflow/react` **12.12.1** exactement (dernière 12.x, du 2026-11-02 ; la 13, parue le 2026-11-16, change
+  l'API et n'a pas un mois : étude § 4), intégrité npm
+  `sha512-g41OHmP+GL5wDBQKpgYt8AF6RlB4CrABtiStXhCMqdItK6gPdSpsuDk8V0YtdyvIvMPTjDJvkuLkz0JbSYu5Cw==` ; `@dagrejs/dagre` **3.1.3**
+  exactement, intégrité `sha512-X4aUTwOReZvthaZWOVHqlJ52/ZdhZFEM4+Lh/uR4XooUSLE6p71bcy7MPGzYnNUcNh+nj+i/qJQpCMIdQnSmrg==`.
+- **Licence de `@xyflow/react` 12.12.1, lue** : `node_modules/@xyflow/react/LICENSE`, « MIT License », « Copyright (c) 2019-2025
+  webkid GmbH », texte MIT standard ; SHA-256 `023119ac20fb1c8c9930abe0bcd196989a1960388529a96fc43cebf96f07c9ff` ; champ `license` :
+  `MIT`. Aucune clause ajoutée. **Mention à l'écran** : le texte MIT n'en impose aucune ; le composant affiche par défaut un lien
+  « React Flow » vers `https://reactflow.dev`, que `proOptions.hideAttribution` retire ; les auteurs demandent un abonnement à qui
+  la retire, sans en faire une condition de licence. Le produit **garde la mention** et n'emploie pas `proOptions` (question 1 de
+  la fiche SCHEMAS, au propriétaire) ; le lien n'ouvre rien (le produit refuse toute fenêtre nouvelle).
+- **Licence de `@dagrejs/dagre` 3.1.3, lue** : `node_modules/@dagrejs/dagre/LICENSE`, « Copyright (c) 2012-2014 Chris Pettitt »,
+  texte MIT standard ; SHA-256 `6a349742a6cb219d5a2fc8d0844f6d89a6efc62e20c664450d884fc7ff2d6015` ; champ `license` : `MIT`.
+- **Fermeture : 22 paquets ajoutés au verrou** (lus un à un dans `node_modules`, champ `license` et fichier de licence ; tous
+  reconnus par `isPermissive` ; `npm run licenses` contrôle la fermeture) — **MIT, 13** : `@xyflow/react` 12.12.1 et
+  `@xyflow/system` 0.0.84 (même `LICENSE`, `023119ac…c9ff`) ; `@dagrejs/dagre` 3.1.3 et `@dagrejs/graphlib` 4.0.6 (même `LICENSE`,
+  `6a349742…6015`) ; `zustand` 4.5.7 (Paul Henschel, `c1e6e266563517467b1bf874817d23e426f3149252bd7d42758cd697514b8417`) ;
+  `use-sync-external-store` 1.7.0 (Meta Platforms, `da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93`) ; `classcat`
+  5.0.5 (Jorge Bucaran, `LICENSE.md`, `f101c761d255d0dddc77dd8a9327733b03d381798ec54a1bb718367207b48a8e`) ; six paquets de types
+  tirés en dépendances d'exécution par `@xyflow/system`, sans code livré : `@types/d3-color` 3.1.3, `@types/d3-drag` 3.0.7,
+  `@types/d3-interpolate` 3.0.4, `@types/d3-selection` 3.0.12, `@types/d3-transition` 3.0.9, `@types/d3-zoom` 3.0.9 (Microsoft,
+  même `LICENSE`, `c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383`). **ISC, 8** (famille d3, « Copyright
+  2010-2026 Mike Bostock », même `LICENSE`, `2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3`) : `d3-color` 3.1.1,
+  `d3-dispatch` 3.0.2, `d3-drag` 3.0.1, `d3-interpolate` 3.0.2, `d3-selection` 3.0.1, `d3-timer` 3.0.2, `d3-transition` 3.0.2,
+  `d3-zoom` 3.0.1. **BSD-3-Clause, 1** : `d3-ease` 3.0.2 (« Copyright 2010-2026 Mike Bostock, Copyright 2001 Robert Penner »,
+  `82f2a38e51f9013690c0cea086e901b33e51b5f0c3ba837941d7a58073c72917` ; ce paquet n'est **pas** sous ISC, contrairement au reste de la
+  famille). Pairs : `react` et `react-dom` (React 19.3 du produit, aucune copie ajoutée) ; `immer` est un pair facultatif de
+  `zustand`, non installé. Aucun paquet GPL, AGPL ni à licence non reconnue.
+- **Requêtes réseau, code dynamique** : recherche de `eval(`, `new Function(`, `WebAssembly`, `fetch(`, `XMLHttpRequest`,
+  `new Worker(`, `importScripts`, `sendBeacon`, `WebSocket`, `EventSource` dans tous les fichiers `.js`, `.mjs`, `.cjs` des seize
+  paquets de code : **aucun résultat**. La politique de contenu de la fenêtre (`src/renderer/index.html`) ne change pas.
+- **Polices et feuilles** : `@xyflow/react/dist/style.css` (SHA-256
+  `7ed5ae87a6c9bd664fce1802ce33fbe84faaefe33e21c82be35529df06e0c686`) n'a ni `url(`, ni `@font-face`, ni `@import`, ni adresse ; les
+  polices restent celles du produit. dagre n'a pas de feuille.
+- **Alertes** : `npm audit` du 2026-11-19, avant et après l'ajout : 6 alertes « moderate » dans les deux cas, toutes dans la chaîne
+  d'`electron-builder` (outil de construction, non distribué) ; aucune ne touche un des 22 paquets ajoutés.
+- **Paquets écartés** (réponses du propriétaire, étude § 3) : aucun `tldraw`, `@tldraw/*`, `@excalidraw/*`, `mind-elixir` ni
+  `bpmn-js` n'est installé ; garde `tests/unit/schemas-t2-garde-paquets.test.ts` (verrou et sources).
+- **Portée** : `SCOPED_EXTERNAL` (`scripts/dependency-scopes.mjs`) borne `@xyflow/react`, sa feuille et `@dagrejs/dagre` à
+  `renderer/components/diagram/` ; aucune entrée dans `LAYER_EXTERNAL`.
 
 ## Outils de développement (non distribués)
 
