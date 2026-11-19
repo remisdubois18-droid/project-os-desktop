@@ -26,8 +26,10 @@ describe('EDITEUR : aucun HTML écrit ni lu dans l’éditeur riche', () => {
       const src = readFileSync(f, 'utf8');
       expect(src).not.toMatch(/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|outerHTML|document\.write|<a\s|<img\s|createElement\(\s*['"](a|img|script|iframe|object|embed)['"]/);
       expect(src).not.toMatch(/DOMParser|\$generateNodesFromDOM|\$generateHtmlFromNodes|\$insertDataTransferFor|\$insertGeneratedNodes/);
-      expect(src).not.toMatch(/getData\(\s*['"](?!text\/plain['"])/);
-      expect(src).not.toMatch(/setData\(\s*['"](?!text\/plain['"])/);
+      // Presse-papiers et dépôt : le seul type lu ou écrit est `text/plain`, écrit en toutes lettres à l'appel.
+      expect(src).not.toMatch(/getData\((?!'text\/plain'\))/);
+      expect(src).not.toMatch(/setData\((?!'text\/plain', )/);
+      expect(src).not.toMatch(/clipboardData\.(items|files|types)|dataTransfer\.(items|files)|navigator\.clipboard/);
       expect(src).not.toMatch(/['"]text\/html['"]|application\/x-lexical-editor/);
       expect(src).not.toMatch(/\bhref\s*=|setAttribute\(\s*['"]href['"]|\.href\s*=[^=]/);
       expect(src).not.toMatch(/from ['"]@lexical\/(markdown|html|yjs|clipboard|link|react)(\/[^'"]*)?['"]/);

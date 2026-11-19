@@ -5,7 +5,8 @@
  * vient pas d'un chargement.
  */
 import {
-  $createLineBreakNode, $createParagraphNode, $createTextNode, $getRoot, $getSelection, $isElementNode, $isLineBreakNode, $isTextNode, $setSelection,
+  $createLineBreakNode, $createParagraphNode, $createTextNode, $getRoot, $getSelection, $isElementNode, $isLineBreakNode, $isRangeSelection, $isTextNode,
+  $setSelection,
   CLEAR_HISTORY_COMMAND, HISTORY_MERGE_TAG,
   type ElementNode, type Klass, type LexicalEditor, type LexicalNode, type TextFormatType, type TextNode,
 } from 'lexical';
@@ -67,40 +68,77 @@ export function $loadMarks(text: string): void {
   else $setSelection(null);
 }
 
-function $spansOf(element: ElementNode, out: RichSpan[] = []): RichSpan[] {
+/** La part d'un nœud de feuille à lire : tout le texte, une tranche, ou rien (`null`). */
+type Pick = (node: LexicalNode, text: string) => string | null;
+const WHOLE: Pick = (_node, text) => text;
+
+function $spansOf(element: ElementNode, pick: Pick, out: RichSpan[] = []): RichSpan[] {
   for (const child of element.getChildren()) {
-    if ($isLineBreakNode(child)) out.push({ kind: 'text', text: '\n' });
-    else if ($isTextNode(child)) out.push({ kind: kindOf(child), text: child.getTextContent() });
-    else if ($isElementNode(child) && !$isListNode(child)) $spansOf(child, out);
+    if ($isLineBreakNode(child)) {
+      if (pick(child, '\n') !== null) out.push({ kind: 'text', text: '\n' });
+    } else if ($isTextNode(child)) {
+      const text = pick(child, child.getTextContent());
+      if (text) out.push({ kind: kindOf(child), text });
+    } else if ($isElementNode(child) && !$isListNode(child)) $spansOf(child, pick, out);
   }
   return out;
 }
 
-function $itemsOf(list: ElementNode, out: RichSpan[][] = []): RichSpan[][] {
+function $itemsOf(list: ElementNode, pick: Pick, out: RichSpan[][] = []): RichSpan[][] {
   for (const item of list.getChildren()) {
     if (!$isElementNode(item)) continue;
     if ($isListNode(item)) {
-      $itemsOf(item, out);
+      $itemsOf(item, pick, out);
       continue;
     }
-    out.push($spansOf(item));
+    out.push($spansOf(item, pick));
     // Liste dans une liste (jamais créée par l'éditeur) : ses éléments suivent, à plat.
-    for (const nested of item.getChildren()) if ($isListNode(nested)) $itemsOf(nested, out);
+    for (const nested of item.getChildren()) if ($isListNode(nested)) $itemsOf(nested, pick, out);
   }
   return out;
 }
 
 /** Le contenu de l'éditeur en blocs de la grammaire. */
-export function $readBlocks(): RichBlock[] {
+export function $readBlocks(pick: Pick = WHOLE): RichBlock[] {
   const blocks: RichBlock[] = [];
   for (const node of $getRoot().getChildren()) {
-    if ($isListNode(node)) blocks.push({ kind: 'list', ordered: node.getListType() === 'number', items: $itemsOf(node) });
-    else if ($isListItemNode(node)) blocks.push({ kind: 'list', ordered: false, items: [$spansOf(node)] });
-    else if ($isHeadingNode(node)) blocks.push({ kind: 'heading', spans: $spansOf(node) });
-    else if ($isElementNode(node)) blocks.push({ kind: 'paragraph', spans: $spansOf(node) });
-    else if ($isTextNode(node)) blocks.push({ kind: 'paragraph', spans: [{ kind: kindOf(node), text: node.getTextContent() }] });
+    if ($isListNode(node)) blocks.push({ kind: 'list', ordered: node.getListType() === 'number', items: $itemsOf(node, pick) });
+    else if ($isListItemNode(node)) blocks.push({ kind: 'list', ordered: false, items: [$spansOf(node, pick)] });
+    else if ($isHeadingNode(node)) blocks.push({ kind: 'heading', spans: $spansOf(node, pick) });
+    else if ($isElementNode(node)) blocks.push({ kind: 'paragraph', spans: $spansOf(node, pick) });
+    else if ($isTextNode(node)) blocks.push({ kind: 'paragraph', spans: [{ kind: kindOf(node), text: pick(node, node.getTextContent()) ?? '' }] });
   }
   return blocks;
+}
+
+/** La sélection en texte avec ses marques (copier, couper) : les seuls passages choisis, dans leurs blocs. */
+export function $readSelectionMarks(): string {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return '';
+  const [start, end] = selection.isBackward() ? [selection.focus, selection.anchor] : [selection.anchor, selection.focus];
+  const chosen = new Set(selection.getNodes().map((n) => n.getKey()));
+  return blocksToMarks(
+    $readBlocks((node, text) => {
+      if (!chosen.has(node.getKey())) return null;
+      const from = start.type === 'text' && start.key === node.getKey() ? start.offset : 0;
+      const to = end.type === 'text' && end.key === node.getKey() ? end.offset : text.length;
+      return text.slice(from, to);
+    }),
+  );
+}
+
+/**
+ * Insère un texte à la sélection (collage, dépôt) : lu par la grammaire du noyau, comme au chargement ; ce qui est vu est ce qui
+ * sera stocké. Un seul paragraphe s'insère dans la ligne ; plusieurs blocs s'insèrent comme des blocs.
+ */
+export function $insertMarks(text: string): void {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !text) return;
+  const blocks = parseRichText(text);
+  const only = blocks.length === 1 ? blocks[0]! : null;
+  if (blocks.length === 0) selection.insertText(text.replace(/[\r\n]+/g, ' '));
+  else if (only && only.kind === 'paragraph') selection.insertNodes($spanNodes(only.spans));
+  else selection.insertNodes($blockNodes(blocks));
 }
 
 /** Le contenu de l'éditeur en texte canonique, marques comprises. */

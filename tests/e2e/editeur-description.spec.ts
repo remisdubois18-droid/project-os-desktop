@@ -1,0 +1,329 @@
+/**
+ * EDITEUR, étape E2 — éditeur riche dans la description d'une carte (UC-16) : saisie mise en forme, texte stocké avec les marques
+ * de T7c, rien d'écrit sans changement, valeur venue de l'extérieur, et surtout ce qui entre : collage, dépôt et correcteur ne
+ * gardent ni HTML ni format hors grammaire, ni dans la page ni dans la valeur enregistrée. Aucun essai ne dépend du jour.
+ */
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { launch, sandbox, shot, type Sandbox } from './app';
+import { applyHostedDisplay } from './helpers/kanban';
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ({ method, params }) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      const r = await b.invoke(method as never, params as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as never;
+    },
+    { method, params },
+  ) as Promise<T>;
+}
+
+interface Item { id: string; rev: number; fields: Record<string, unknown> }
+
+async function setup(s: Sandbox, name: string) {
+  const { app, page } = await launch(s);
+  await applyHostedDisplay(app);
+  await page.getByLabel('Nom de l’espace').fill('Éditeur');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Editeur'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill(name);
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
+  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
+  const projectId = projects.find((p) => p.name === name)!.id;
+  const items: Item[] = [];
+  for (const n of [1, 2]) items.push(await api<Item>(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` }));
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-card')).toHaveCount(2);
+  return { app, page, items };
+}
+
+const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
+const get = (page: Page, id: string) => api<Item>(page, 'items.get', { id });
+const editorOf = (dialog: Locator) => dialog.getByTestId('rich-editor-input');
+const MARKS_MODE = 'Modifier le texte avec ses marques';
+/** Éléments permis dans la zone de saisie : ceux de la grammaire, et rien d'autre. */
+const FOREIGN = 'a, img, table, script, style, iframe, object, embed, b, i, u, s, del, strike, code, pre, sub, sup, mark, font, blockquote, h1, h2, h4, h5, h6, [href], [src], [onerror], [onclick]';
+
+async function open(page: Page, ref: string) {
+  await card(page, ref).locator('.kanban-card-open').click();
+  const dialog = page.getByRole('dialog');
+  await expect(editorOf(dialog)).toBeVisible();
+  return dialog;
+}
+
+/** Types de données présents dans le presse-papiers du poste. */
+const clipboardTypes = (app: ElectronApplication) => app.evaluate(async ({ clipboard }) => (await clipboard.read()).flatMap((item) => item.types));
+
+/** Scripts et feuilles que la page a demandés (noms de fichiers) : un morceau chargé à la demande y apparaît à son premier emploi. */
+const loadedScripts = (page: Page) => page.evaluate('[...document.querySelectorAll("link, script")].map((l) => (l.href || l.src || "").split("/").pop())') as Promise<string[]>;
+
+/** Événement fabriqué dans la page, avec les types de données donnés (les essais sont compilés sans la bibliothèque DOM : texte). */
+function fire(page: Page, kind: 'paste' | 'drop' | 'beforeinput', data: Record<string, string>, inputType = '') {
+  return page.evaluate(
+    `(() => {
+      const el = document.querySelector('[data-testid="rich-editor-input"]');
+      const dt = new DataTransfer();
+      for (const [type, value] of Object.entries(${JSON.stringify(data)})) dt.setData(type, value);
+      const box = el.getBoundingClientRect();
+      const init = { bubbles: true, cancelable: true, composed: true };
+      const event = ${JSON.stringify(kind)} === 'paste' ? new ClipboardEvent('paste', { ...init, clipboardData: dt })
+        : ${JSON.stringify(kind)} === 'drop' ? new DragEvent('drop', { ...init, dataTransfer: dt, clientX: box.left + 12, clientY: box.top + 12 })
+        : new InputEvent('beforeinput', { ...init, inputType: ${JSON.stringify(inputType)}, dataTransfer: dt });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    })()`,
+  ) as Promise<boolean>;
+}
+
+const TRAP_HTML =
+  '<meta charset="utf-8"><b>GRAS-HTML</b> <u>SOULIGNE-HTML</u> <s>BARRE-HTML</s> <a href="https://piege.example/x">LIEN-HTML</a>' +
+  '<img src="https://piege.example/i.png" onerror="window.__piege=1"><table><tr><td>CASE-HTML</td></tr></table>' +
+  '<script>window.__piege=1</script><style>body{display:none}</style><span style="color:red;font-size:40px">STYLE-HTML</span>';
+/** Format interne de Lexical, forgé : un lien `javascript:`, un texte barré et souligné (format 12), un nœud inconnu. */
+const FORGED_LEXICAL = JSON.stringify({
+  namespace: 'project-os-rich-editor',
+  nodes: [
+    { type: 'paragraph', version: 1, direction: null, format: 'center', indent: 3, children: [
+      { type: 'link', version: 1, url: 'javascript:window.__piege=1', rel: null, target: null, title: null, direction: null, format: '', indent: 0, children: [
+        { type: 'text', version: 1, text: 'LIEN-FORGE', format: 0, style: '', mode: 'normal', detail: 0 },
+      ] },
+      { type: 'text', version: 1, text: 'BARRE-FORGE', format: 12, style: 'color: red', mode: 'normal', detail: 0 },
+    ] },
+  ],
+});
+
+async function expectClean(dialog: Locator, page: Page) {
+  await expect(editorOf(dialog).locator(FOREIGN)).toHaveCount(0);
+  const html = await editorOf(dialog).evaluate((el) => (el as unknown as { innerHTML: string }).innerHTML);
+  expect(html).toContain('<');
+  expect(html).not.toMatch(/-HTML|-FORGE|piege|javascript:|color:\s*red|text-align|line-through|text-decoration/);
+  expect(await page.evaluate('window.__piege')).toBeUndefined();
+}
+
+test('éditeur : chargé à la demande, saisie, gras au clavier, Ctrl+U sans effet, texte stocké avec ses marques', async () => {
+  const s = sandbox();
+  const { app, page, items } = await setup(s, 'Projet éditeur');
+  const a1 = items[0]!;
+  // Chargé à la demande : le morceau de l'éditeur n'est pas lu avant l'ouverture d'une fiche.
+  expect((await loadedScripts(page)).filter((n) => /RichEditorCore/.test(n))).toEqual([]);
+  let dialog = await open(page, 'A-1');
+  expect((await loadedScripts(page)).filter((n) => /^RichEditorCore-.*\.js$/.test(n))).toHaveLength(1);
+
+  // Repères d'accessibilité : zone nommée par le libellé du champ, barre à un seul arrêt de tabulation.
+  const zone = editorOf(dialog);
+  await expect(zone).toHaveAttribute('role', 'textbox');
+  await expect(zone).toHaveAttribute('aria-multiline', 'true');
+  await expect(zone).toHaveAttribute('aria-labelledby', 'item-f-description-label');
+  await expect(zone).toHaveAttribute('contenteditable', 'true');
+  await expect(dialog.locator('#item-f-description')).toHaveCount(1);
+  await expect(dialog.locator('#item-f-description [data-testid="rich-editor-input"][tabindex="0"]')).toHaveCount(1);
+  const bar = dialog.getByRole('toolbar', { name: 'Mise en forme de la description' });
+  for (const n of ['Gras', 'Italique', 'Titre', 'Liste à puces', 'Liste numérotée', MARKS_MODE]) await expect(bar.getByRole('button', { name: n, exact: true })).toBeVisible();
+  await expect(bar.locator('button[tabindex="0"]')).toHaveCount(1);
+
+  // Ouverte puis fermée sans changement : aucune écriture, aucune garde de sortie.
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await get(page, a1.id)).rev).toBe(a1.rev);
+
+  dialog = await open(page, 'A-1');
+  await editorOf(dialog).click();
+  await page.keyboard.type('Bonjour ');
+  await page.keyboard.press('Control+b');
+  await expect(bar.getByRole('button', { name: 'Gras', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.type('net');
+  await page.keyboard.press('Control+b');
+  await page.keyboard.type(' et ');
+  await page.keyboard.press('Control+i');
+  await page.keyboard.type('doux');
+  await page.keyboard.press('Control+i');
+  // Ctrl+U ne fait rien à cette étape : le souligné n'est pas dans la grammaire.
+  await page.keyboard.press('Control+u');
+  await page.keyboard.type(' fin');
+  await expect(editorOf(dialog).locator('strong')).toHaveText('net');
+  await expect(editorOf(dialog).locator('em')).toHaveText('doux');
+  await expectClean(dialog, page);
+  expect(await page.evaluate('[...document.querySelectorAll("[data-testid=rich-editor-input] *")].some((n) => getComputedStyle(n).textDecorationLine.includes("underline"))')).toBe(false);
+  await expect(dialog.getByText('Modifications non enregistrées')).toBeVisible();
+  await shot(page, 'editeur-01-saisie');
+
+  // Barre : titre et liste sur la ligne du curseur.
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Objet');
+  await bar.getByRole('button', { name: 'Titre', exact: true }).click();
+  await expect(editorOf(dialog).locator('h3')).toHaveText('Objet');
+  await expect(bar.getByRole('button', { name: 'Titre', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('une puce');
+  await bar.getByRole('button', { name: 'Liste à puces', exact: true }).click();
+  await expect(editorOf(dialog).locator('ul > li')).toHaveText('une puce');
+
+  // Le texte « avec ses marques » est le même texte : la bascule n'écrit rien de plus.
+  const TEXT = 'Bonjour **net** et *doux* fin\n\n## Objet\n\n- une puce';
+  await bar.getByRole('button', { name: MARKS_MODE, exact: true }).click();
+  await expect(dialog.locator('textarea#item-f-description')).toHaveValue(TEXT);
+  await dialog.getByRole('button', { name: MARKS_MODE, exact: true }).click();
+  await expect(editorOf(dialog).locator('strong')).toHaveText('net');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await get(page, a1.id)).fields.description).toBe(TEXT);
+  await app.close();
+});
+
+test('éditeur : rien n’est écrit à l’ouverture ni à la bascule ; une valeur venue de l’extérieur recharge sans écrire', async () => {
+  const s = sandbox();
+  const { app, page, items } = await setup(s, 'Projet sans écriture');
+  // Texte non canonique : lignes vides multiples, liste qui commence à 3, titre collé au paragraphe.
+  const RAW = '## Objet\nligne\n\n\n\n3. trois\n4. quatre';
+  const saved = await api<Item>(page, 'items.update', { id: items[0]!.id, rev: items[0]!.rev, fields: { description: RAW } });
+  const dialog = await open(page, 'A-1');
+  await expect(editorOf(dialog).locator('ol > li')).toHaveCount(2);
+  await editorOf(dialog).click(); // sélection seule : pas une écriture
+  await page.keyboard.press('ArrowLeft');
+  await dialog.getByRole('button', { name: MARKS_MODE, exact: true }).click();
+  await expect(dialog.locator('textarea#item-f-description')).toHaveValue(RAW);
+  await dialog.getByRole('button', { name: MARKS_MODE, exact: true }).click();
+  await expect(editorOf(dialog).locator('h3')).toHaveText('Objet');
+  await expect(dialog.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await expect(dialog.getByText('Modifications non enregistrées')).toHaveCount(0);
+
+  // Valeur changée par un autre geste, fiche ouverte : l'éditeur se recharge, n'écrit rien, et l'annulation ne ramène pas l'ancien texte.
+  const changed = await api<Item>(page, 'items.update', { id: saved.id, rev: saved.rev, fields: { description: 'Venu **d’ailleurs**' } });
+  await expect(editorOf(dialog).locator('strong')).toHaveText('d’ailleurs');
+  await expect(editorOf(dialog).locator('h3')).toHaveCount(0);
+  await expect(dialog.getByText('Modifications non enregistrées')).toHaveCount(0);
+  await editorOf(dialog).click();
+  await page.keyboard.press('Control+z');
+  await expect(editorOf(dialog)).toHaveText('Venu d’ailleurs');
+  await expect(dialog.getByText('Modifications non enregistrées')).toHaveCount(0);
+
+  // Échap sans changement : la fiche se ferme, sans garde de sortie ; rien n'a été écrit.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  const after = await get(page, saved.id);
+  expect(after.rev).toBe(changed.rev);
+  expect(after.fields.description).toBe('Venu **d’ailleurs**');
+  await app.close();
+});
+
+test('éditeur : collage, dépôt et correcteur ne gardent ni HTML ni format hors grammaire', async () => {
+  const s = sandbox();
+  const { app, page, items } = await setup(s, 'Projet collage');
+  const dialog = await open(page, 'A-1');
+  await editorOf(dialog).click();
+
+  // 1. Collage réel par le presse-papiers d'Electron : texte brut et HTML piégé ensemble.
+  await app.evaluate(({ clipboard, ClipboardItem }, html) => clipboard.write([new ClipboardItem({ 'text/plain': 'collé **gras** simple', 'text/html': html })]), TRAP_HTML);
+  expect(await clipboardTypes(app)).toEqual(expect.arrayContaining(['text/html', 'text/plain']));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.paste());
+  await expect(editorOf(dialog).locator('strong')).toHaveText('gras');
+  await expect(editorOf(dialog)).toHaveText('collé gras simple');
+  await expectClean(dialog, page);
+
+  // 2. Collage fabriqué : HTML seul (aucun texte brut) → rien n'entre.
+  expect(await fire(page, 'paste', { 'text/html': TRAP_HTML })).toBe(true);
+  await expect(editorOf(dialog)).toHaveText('collé gras simple');
+  await expectClean(dialog, page);
+
+  // 3. Format interne de Lexical forgé (lu avant tout le reste par Lexical) : lien `javascript:`, barré, alignement → ignoré.
+  expect(await fire(page, 'paste', { 'application/x-lexical-editor': FORGED_LEXICAL, 'text/html': TRAP_HTML, 'text/plain': ' puis *ital*' })).toBe(true);
+  await expect(editorOf(dialog).locator('em')).toHaveText('ital');
+  await expectClean(dialog, page);
+
+  // 4. Dépôt d'un HTML piégé avec son texte brut.
+  expect(await fire(page, 'drop', { 'text/html': TRAP_HTML, 'application/x-lexical-editor': FORGED_LEXICAL, 'text/plain': 'DEPOSE ' })).toBe(true);
+  await expect(editorOf(dialog)).toContainText('DEPOSE');
+  await expectClean(dialog, page);
+
+  // 5. Remplacement par le correcteur (`insertReplacementText`) et dépôt natif (`insertFromDrop`) : texte brut seulement.
+  await fire(page, 'beforeinput', { 'text/html': TRAP_HTML, 'text/plain': 'CORRIGE ' }, 'insertReplacementText');
+  await expect(editorOf(dialog)).toContainText('CORRIGE');
+  await fire(page, 'beforeinput', { 'text/html': TRAP_HTML, 'application/x-lexical-editor': FORGED_LEXICAL, 'text/plain': 'NATIF ' }, 'insertFromDrop');
+  await expect(editorOf(dialog)).toContainText('NATIF');
+  await fire(page, 'beforeinput', { 'text/html': TRAP_HTML }, 'insertFromPaste');
+  await expectClean(dialog, page);
+
+  // 6. Formats demandés par le système (menu du navigateur, lecteur d'écran) : barré et souligné refusés.
+  for (const inputType of ['formatStrikeThrough', 'formatUnderline', 'formatSuperscript', 'formatJustifyCenter', 'formatIndent']) {
+    await page.keyboard.press('Control+a');
+    await fire(page, 'beforeinput', {}, inputType);
+    await expectClean(dialog, page);
+  }
+  await page.keyboard.press('End');
+
+  // 7. Remplacement réel par Electron (la commande d'édition qu'emploie le correcteur de la fenêtre) : le mot choisi est remplacé
+  //    par du texte, et l'événement reçu est bien `insertReplacementText`. (`replaceMisspelling` est sans effet ici : aucun
+  //    dictionnaire n'est chargé dans la fenêtre d'essai ; le chemin `beforeinput` du correcteur est joué au point 5.)
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' motfaux');
+  await page.keyboard.press('Control+Shift+ArrowLeft');
+  await page.evaluate('window.__types = []; for (const k of ["beforeinput", "input"]) document.addEventListener(k, (e) => window.__types.push(k + ":" + e.inputType), true)');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.replace('juste'));
+  await expect(editorOf(dialog)).toContainText('juste');
+  // Constat : Chromium applique ce remplacement lui-même (aucun `beforeinput`), puis Lexical relit le TEXTE de la zone.
+  expect(await page.evaluate('window.__types')).toEqual(['input:insertReplacementText']);
+  await expect(editorOf(dialog)).not.toContainText('motfaux');
+  await expectClean(dialog, page);
+
+  // Copier : le presse-papiers ne reçoit que du texte, avec ses marques.
+  await app.evaluate(({ clipboard, ClipboardItem }) => clipboard.write([new ClipboardItem({ 'text/plain': 'vide' })]));
+  await page.keyboard.press('Control+a');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.copy());
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('**gras**');
+  const copied = await clipboardTypes(app);
+  expect(copied).toContain('text/plain');
+  expect(copied.filter((t) => /html|lexical|rtf/i.test(t))).toEqual([]);
+
+  // La valeur enregistrée : du texte avec les marques de la grammaire, rien d'autre.
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  const stored = String((await get(page, items[0]!.id)).fields.description);
+  expect(stored).toContain('**gras**');
+  // Le mot tapé en fin de ligne prend ou non l'italique du passage voisin, selon l'endroit exact où le curseur se pose : les deux sont justes.
+  expect(stored).toMatch(/\*ital( juste\*|\* juste)$/);
+  expect(stored).not.toMatch(/<|>|-HTML|-FORGE|piege|javascript:|https?:/);
+  await shot(page, 'editeur-02-collage');
+  await app.close();
+});
+
+test('éditeur : Tab sort de la zone, Échap demande la sortie quand le texte a changé', async () => {
+  const s = sandbox();
+  const { app, page, items } = await setup(s, 'Projet clavier');
+  const dialog = await open(page, 'A-1');
+  await editorOf(dialog).click();
+  await page.keyboard.type('texte');
+  await page.keyboard.press('Tab');
+  await expect(editorOf(dialog)).not.toBeFocused();
+  expect(await page.evaluate('!!document.activeElement && !document.activeElement.closest("[data-testid=rich-editor-input]")')).toBe(true);
+  await expect(editorOf(dialog)).toHaveText('texte'); // aucune tabulation insérée, aucun retrait
+  await page.keyboard.press('Shift+Tab');
+  await expect(editorOf(dialog)).toBeFocused();
+  // Barre au clavier : un arrêt de tabulation, flèches entre les boutons, Entrée pose le geste.
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Shift+Tab');
+  const bar = dialog.getByRole('toolbar', { name: 'Mise en forme de la description' });
+  await expect(bar.getByRole('button', { name: 'Gras', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(bar.getByRole('button', { name: 'Italique', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(editorOf(dialog).locator('em')).toHaveText('texte');
+  await expect(editorOf(dialog)).toBeFocused();
+  // Garde de sortie comme avant : Échap avec une saisie non enregistrée ne ferme pas sans demander.
+  await page.keyboard.press('Escape');
+  const leave = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+  await expect(leave).toBeVisible();
+  await leave.getByRole('button', { name: 'Continuer la saisie' }).click();
+  await expect(editorOf(dialog).locator('em')).toHaveText('texte');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await get(page, items[0]!.id)).fields.description).toBe('*texte*');
+  await app.close();
+});
