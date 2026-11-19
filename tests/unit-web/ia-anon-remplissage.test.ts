@@ -7,14 +7,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { FillMark } from '../../src/core/contracts/api/assistantFill';
 import type { ProviderConfig } from '../../src/core/contracts/api/providers';
-import { FillMarksList, fillConnections } from '../../src/renderer/features/providers/AssistantFillPanel';
-import { FILL_NO_LONGER, fillableFields, fillMarkText } from '../../src/renderer/features/providers/anonymize-texts';
+import { FieldFillMarkView, FillMarksList, FillSendButton, fieldMarkOf, fillConnections } from '../../src/renderer/features/providers/AssistantFillPanel';
+import { FILL_FIELD_MARK, FILL_NO_LONGER, FILL_UNSAVED_BLOCK, fillableFields, fillMarkText } from '../../src/renderer/features/providers/anonymize-texts';
 
 const mark = (over: Partial<FillMark>): FillMark => ({ id: 'm1', projectId: 'p', itemId: 'i', fieldKey: 'description', fieldLabel: 'Description', at: '2026-11-18T10:00:00.000Z', byName: 'Camille', configLabel: 'IA du poste', destination: 'ce poste (127.0.0.1:1234)', undoneAt: null, undoable: true, ...over });
 const html = (marks: FillMark[]) => renderToStaticMarkup(createElement(FillMarksList, { marks, busy: false, onUndo: () => undefined, refOf: () => 'A-3' }));
 
 describe('champs que l’assistant peut remplir', () => {
-  it('textes courts et longs seulement ; ni personne, ni date, ni nombre, ni champ calculé', () => {
+  it('tous les champs non calculés, « personne » compris (décision du 2026-11-18) ; ni champ calculé, ni référence', () => {
     const fields = [
       { key: 'resume', label: 'Résumé', type: 'text' },
       { key: 'description', label: 'Description', type: 'longtext' },
@@ -22,8 +22,9 @@ describe('champs que l’assistant peut remplir', () => {
       { key: 'echeance', label: 'Échéance', type: 'date' },
       { key: 'charge', label: 'Charge', type: 'number' },
       { key: 'calcule', label: 'Calculé', type: 'text', formula: { op: 'concat', args: [] } },
+      { key: 'lien', label: 'Lien', type: 'reference' },
     ];
-    expect(fillableFields(fields)).toEqual([{ key: 'resume', label: 'Résumé' }, { key: 'description', label: 'Description' }]);
+    expect(fillableFields(fields).map((f) => f.key)).toEqual(['resume', 'description', 'responsable', 'echeance', 'charge']);
   });
 
   it('connexions proposées : activées, d’assistant, accordées à l’assistant Projet', () => {
@@ -56,5 +57,51 @@ describe('marques', () => {
     expect(markup).toContain('data-fill-state="annule"');
     expect(markup).not.toContain('<button');
     expect(markup).toContain('Annulé le');
+  });
+});
+
+describe('relance 1 (I6) — la marque à côté du champ', () => {
+  const view = (m: FillMark | null) => renderToStaticMarkup(createElement(FieldFillMarkView, { mark: m, fieldKey: 'responsable', busy: false, dirty: false, onUndo: () => undefined }));
+
+  it('le champ qui porte encore la valeur écrite par l’assistant est marqué, avec « Annuler » nommé par son champ', () => {
+    const markup = view(mark({ fieldKey: 'responsable', fieldLabel: 'Responsable' }));
+    expect(markup).toContain('data-field-fill-mark="responsable"');
+    expect(markup).toContain(FILL_FIELD_MARK);
+    expect(markup).toContain('IA du poste');
+    expect(markup).toContain('Annuler le remplissage du champ « Responsable »');
+    expect(markup).not.toContain('Camille Durand');
+  });
+
+  it('aucune marque à côté d’un champ jamais rempli, annulé, ou modifié depuis', () => {
+    expect(view(null)).toBe('');
+    const marks = [mark({ id: 'a', fieldKey: 'responsable', undoneAt: '2026-11-18T11:00:00.000Z', undoable: false }), mark({ id: 'b', fieldKey: 'description', undoable: false }), mark({ id: 'c', fieldKey: 'charge' })];
+    expect(fieldMarkOf(marks, 'responsable')).toBeNull();
+    expect(fieldMarkOf(marks, 'description')).toBeNull();
+    expect(fieldMarkOf(marks, 'charge')?.id).toBe('c');
+    expect(fieldMarkOf(marks, 'echeance')).toBeNull();
+  });
+
+  it('fiche avec des modifications non enregistrées : « Annuler » à côté du champ est désactivé', () => {
+    const markup = renderToStaticMarkup(createElement(FieldFillMarkView, { mark: mark({}), fieldKey: 'description', busy: false, dirty: true, onUndo: () => undefined }));
+    expect(markup).toContain('disabled');
+  });
+});
+
+describe('relance 1 (I6) — remplissage bloqué tant que la fiche a des modifications non enregistrées', () => {
+  const button = (dirty: boolean) => renderToStaticMarkup(createElement(FillSendButton, { dirty, disabled: false, onClick: () => undefined, children: 'Voir ce qui serait envoyé' }));
+
+  it('modifications non enregistrées : bouton désactivé et message clair', () => {
+    const markup = button(true);
+    expect(markup).toContain('disabled');
+    expect(markup).toContain('data-fill-unsaved');
+    expect(markup).toContain(FILL_UNSAVED_BLOCK);
+    expect(FILL_UNSAVED_BLOCK).toContain('modifications non enregistrées');
+    expect(FILL_UNSAVED_BLOCK).toContain('Enregistrez');
+  });
+
+  it('fiche enregistrée : bouton actif, aucun message', () => {
+    const markup = button(false);
+    expect(markup).not.toContain('disabled');
+    expect(markup).not.toContain('data-fill-unsaved');
   });
 });
