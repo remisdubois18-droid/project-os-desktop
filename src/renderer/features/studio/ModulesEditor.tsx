@@ -376,6 +376,9 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                   <FieldSelect id={fid(...tb, 'committedField')} label="Montant engagé" value={cfg.committedField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'committedField', k))} />
                   <FieldSelect id={fid(...tb, 'actualField')} label="Montant réalisé" value={cfg.actualField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'actualField', k))} />
                   <FieldSelect id={fid(...tb, 'categoryField')} label="Catégorie (liste)" value={cfg.categoryField} fields={f(cfg.typeKey, ['enum'])} optional="(aucune)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'categoryField', k))} />
+                  {/* BAO-8 : date de la ligne (année de la prévision) et nature (liste), facultatives. */}
+                  <FieldSelect id={fid(...tb, 'dateField')} label="Date de la ligne" value={cfg.dateField} fields={f(cfg.typeKey, ['date'])} optional="(date ou échéance du type)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'dateField', k))} />
+                  <FieldSelect id={fid(...tb, 'natureField')} label="Nature (liste)" value={cfg.natureField} fields={f(cfg.typeKey, ['enum'])} optional="(aucune)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'natureField', k))} />
                   {budget.types.length > 1 && (
                     <Button size="sm" variant="danger" onClick={() => setPart('budget', { ...budget, types: budget.types.filter((_, j) => j !== i) })}>
                       Retirer ce type

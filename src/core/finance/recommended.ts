@@ -38,6 +38,16 @@ export const RECOMMENDED_BUDGET_TYPE: ObjectTypeDef = {
         { key: 'autre', label: 'Autre' },
       ],
     },
+    {
+      key: 'nature',
+      label: 'Nature',
+      type: 'enum',
+      description: 'Nature de la dépense, pour la prévision par nature (BAO-8). Exemple modifiable : « Investissement » pour un serveur acheté.',
+      options: [
+        { key: 'investissement', label: 'Investissement' },
+        { key: 'fonctionnement', label: 'Fonctionnement' },
+      ],
+    },
     { key: 'montant_prevu', label: 'Montant prévu', type: 'number', min: 0, description: 'Somme prévue pour cette dépense, avant toute commande. Exemple : « 1 500 ».' },
     {
       key: 'montant_engage',
@@ -106,6 +116,7 @@ export function recommendedFinanceBlock(actionTypeKey: string | null): FinanceCo
           committedField: 'montant_engage',
           actualField: 'montant_realise',
           categoryField: 'categorie',
+          natureField: 'nature',
         },
       ],
       currency: '€',
