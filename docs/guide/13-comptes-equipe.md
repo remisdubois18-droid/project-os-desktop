@@ -314,16 +314,31 @@ ses propres jours directement, sans rien demander.
   l’espace, ne lit une demande. Rien n’est inscrit au Journal pour une demande, un retrait, un refus ou une validation : qui a
   demandé, qui a décidé et quand sont gardés dans la demande. L’absence inscrite laisse au Journal la ligne habituelle (qui a changé
   les jours de qui, sans les dates).
-- **La demande reste sur ce poste.** Elle n’est copiée sur aucun autre ordinateur et ne figure ni dans l’export, ni dans l’export
-  anonymisé, ni dans un fichier de projet ; seule la **sauvegarde complète** de ce poste la garde. Dans une équipe à plusieurs
-  postes, la demande n’est visible que sur le poste où elle a été faite : la personne qui valide doit ouvrir son compte sur ce
-  poste. Seule l’absence inscrite est copiée sur les autres postes, comme toute autre absence.
+- **La demande reste sur ce poste.** Elle n’est pas envoyée aux autres postes par la synchronisation et ne figure ni dans l’export,
+  ni dans l’export anonymisé, ni dans un fichier de projet. Elle figure dans la **sauvegarde complète** de ce poste, et là
+  seulement : dates et états, sans motif. Cette sauvegarde peut quitter le poste : restaurée sur un autre ordinateur, elle y rend
+  les demandes ; quand elle sert d’état initial d’un point, le point vide la table des demandes à son chargement. Dans une équipe
+  à plusieurs postes, la demande n’est visible que sur le poste où elle a été faite : la personne qui valide doit ouvrir son compte
+  sur ce poste. Seule l’absence inscrite est copiée sur les autres postes, comme toute autre absence.
 
 **Limites.** Un Administrateur seul dans l’équipe et sans responsable ne peut faire valider sa demande par personne : il écrit ses
 jours directement. Une personne sans compte ne fait pas de demande : l’Administrateur écrit ses jours. Aucune notification n’est
 envoyée : la personne qui valide voit le nombre de demandes en attente en ouvrant la rubrique. Comme pour tous les droits de ce
 chapitre, ces règles sont appliquées par l’application, sur des comptes **sans authentification** tant qu’aucun code n’est
 exigé, et les fichiers de l’espace se lisent hors de l’application : les comptes d’un même poste partagent le même disque.
+
+- **Demandes qui se chevauchent.** Seule une demande en attente aux mêmes dates et à la même partie de journée est refusée :
+  deux demandes en attente qui se chevauchent (par exemple du 10 au 14 mars et du 12 au 13 mars) sont acceptées et se décident
+  séparément.
+- **Absence déjà couverte.** « Inscrite » se lit sur une absence aux mêmes dates et à la même partie de journée. Une demande
+  validée déjà couverte par une absence plus large (saisie directement) reste donc « à inscrire » ; l’inscrire ajoute une seconde
+  absence dans la plus large, sans effet sur les calculs.
+- **Jours saisis au nom de la personne avant son compte.** Si l’Administrateur a écrit les jours d’une personne par son nom avant
+  la création de son compte, inscrire l’absence masquerait ces jours saisis à son nom. L’application refuse alors l’inscription et
+  le dit, y compris à la personne elle-même, qui ne lit pas cette ligne : la demande reste « à inscrire » jusqu’à ce qu’un
+  Administrateur ait reporté ces jours sur le compte.
+- **Longues listes.** Les demandes en attente sont toujours montrées, d’abord (dans la limite de 1 000) ; au-delà des 500 demandes
+  décidées ou retirées les plus récentes, les plus anciennes ne sont plus montrées (elles restent gardées).
 
 ## Refus et aperçu des permissions
 

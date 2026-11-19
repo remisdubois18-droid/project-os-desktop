@@ -243,6 +243,13 @@ export interface WorkcalLeave {
    * (mêmes dates, même partie de journée) ; toujours `false` hors de l'état `approved`. Tant que c'est faux, la demande ne change aucun calcul.
    */
   recorded: boolean;
+  /**
+   * Des jours sont saisis **par le nom** de la personne, sans ligne de son compte : inscrire l'absence créerait la ligne du compte, qui masquerait
+   * ces jours. Le service ne rend que ce oui ou non, **jamais la ligne ni ses dates** (un compte non administrateur ne lit pas cette ligne), et
+   * seulement à qui peut inscrire (la personne, l'Administrateur) une demande validée et pas encore inscrite ; `false` sinon. L'écran refuse alors
+   * l'inscription et dit quoi faire.
+   */
+  nameLine: boolean;
   /** Qui a validé ou refusé (identifiant du compte, nom relu), et quand ; `null` tant que la demande n'est pas décidée. */
   decidedBy: string | null;
   decidedByName: string | null;

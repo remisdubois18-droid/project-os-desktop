@@ -31,17 +31,21 @@ function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & 
     return service;
   };
   // Le service des demandes relit le service des jours de **sa** session (jamais celui d'une session d'avant, gardé par une fermeture).
-  const leave = (_guarded: WorkcalService): LeaveService => ctx.requireSession().service('workcal.leave', (s) => new LeaveService(s, () => s.service('workcal', (x) => new WorkcalService(x))));
+  // Le garde est appelé ici, en clair, avant de rendre le service : aucune des quatre méthodes ne peut l'obtenir sans lui.
+  const leave = async (): Promise<LeaveService> => {
+    await guard();
+    return ctx.requireSession().service('workcal.leave', (s) => new LeaveService(s, () => s.service('workcal', (x) => new WorkcalService(x))));
+  };
   return {
     'workcal.get': async () => (await guard()).get(),
     'workcal.people': () => svc().people(),
     'workcal.setTeam': (p) => svc().setTeam(p),
     'workcal.setPerson': async (p) => (await guard()).setPerson(p),
     // BAO-27 (D-259) : demandes d'absence, propres au poste. Toujours permises au catalogue, donc par le même garde ; le service décide qui lit et qui valide.
-    'workcal.leaves': async () => leave(await guard()).list(),
-    'workcal.leaveRequest': async (p) => leave(await guard()).request(p),
-    'workcal.leaveWithdraw': async (p) => leave(await guard()).withdraw(p),
-    'workcal.leaveDecide': async (p) => leave(await guard()).decide(p),
+    'workcal.leaves': async () => (await leave()).list(),
+    'workcal.leaveRequest': async (p) => (await leave()).request(p),
+    'workcal.leaveWithdraw': async (p) => (await leave()).withdraw(p),
+    'workcal.leaveDecide': async (p) => (await leave()).decide(p),
   };
 }
 
