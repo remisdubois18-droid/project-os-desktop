@@ -1,0 +1,73 @@
+/**
+ * CONTRAT DU RACCORD AU BUDGET (BAO-10 étape 1, lu par BAO-8) : engagé (commandes) et réalisé (factures) par ligne
+ * budgétaire liée, et pièces liées à aucune ligne retenue. Fonction pure, SANS appel à `computeBudget` ni dépendance au
+ * module `finance` (hormis la forme du paramètre `extra`, décrite dans `contracts/api/procurement.ts`).
+ *
+ * Règles : pièces supprimées absentes ; pièces annulées (catégorie `cancelled`) exclues ; devis jamais comptés (un devis
+ * n'engage rien) ; une ligne est retenue si le champ `budgetLineField` vise un objet non supprimé du type `refType` de ce
+ * champ (type validé par la configuration comme ligne budgétaire de `modules.finance`) ; sinon la pièce est « liée à
+ * aucune ligne ». Calcul à la lecture : aucune valeur saisie d'une ligne n'est lue ni remplacée.
+ */
+import type { Item } from '../contracts/entities';
+import type { BudgetExtra, ProcurementBudgetFeed, ProcurementConfigState, ProcurementFeedLine, ProcurementFeedSource } from '../contracts/api/procurement';
+import type { MethodDefinition } from '../contracts/method';
+import { findState, findType, findWorkflow } from '../domain/method-model';
+import { plural } from '../domain/text';
+import { roundAmount } from '../finance/format';
+
+export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, items: Item[]): ProcurementBudgetFeed {
+  const config = state.config;
+  if (!config) return { configured: false, lines: [], unattached: [] };
+  const live = items.filter((i) => !i.deletedAt);
+  const byId = new Map(live.map((i) => [i.id, i]));
+  const cfgOf = new Map((config.pieces ?? []).filter((c) => c.kind !== 'quote' && findType(def, c.typeKey)).map((c) => [c.typeKey, c]));
+  const lines = new Map<string, { sources: ProcurementFeedSource[]; empty: number; labels: Set<string> }>();
+  const unattached: ProcurementFeedSource[] = [];
+
+  for (const i of live) {
+    const cfg = cfgOf.get(i.typeKey);
+    if (!cfg) continue;
+    if (findState(findWorkflow(def, i.typeKey), i.state)?.category === 'cancelled') continue;
+    const type = findType(def, i.typeKey);
+    const raw = i.fields[cfg.amountField];
+    const amount = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+    const source: ProcurementFeedSource = { itemId: i.id, ref: i.ref, kind: cfg.kind as ProcurementFeedSource['kind'], amount: amount ?? 0 };
+    const lineField = cfg.budgetLineField ? type?.fields.find((f) => f.key === cfg.budgetLineField) : undefined;
+    const target = lineField ? i.fields[lineField.key] : undefined;
+    const line = typeof target === 'string' ? byId.get(target) : undefined;
+    if (!line || !lineField?.refType || line.typeKey !== lineField.refType) {
+      unattached.push(source);
+      continue;
+    }
+    const entry = lines.get(line.id) ?? { sources: [], empty: 0, labels: new Set<string>() };
+    entry.sources.push(source);
+    if (amount === null) entry.empty++;
+    entry.labels.add(type?.fields.find((f) => f.key === cfg.amountField)?.label ?? 'Montant');
+    lines.set(line.id, entry);
+  }
+
+  const out: ProcurementFeedLine[] = [...lines.entries()].map(([lineId, e]) => {
+    const sources = e.sources.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+    const orders = sources.filter((s) => s.kind === 'order');
+    const invoices = sources.filter((s) => s.kind === 'invoice');
+    const committed = orders.reduce((a, s) => roundAmount(a + s.amount), 0);
+    const actual = invoices.reduce((a, s) => roundAmount(a + s.amount), 0);
+    const parts = [
+      `Engagé selon les pièces : ${plural(orders.length, 'commande non annulée liée', 'commandes non annulées liées')}`,
+      `réalisé selon les pièces : ${plural(invoices.length, 'facture non annulée liée', 'factures non annulées liées')}`,
+      `champ lu : « ${[...e.labels].join(' / ')} »`,
+    ];
+    if (e.empty) parts.push(`${plural(e.empty, 'pièce sans montant comptée', 'pièces sans montant comptées')} pour 0`);
+    return { lineId, committed, actual, sources, explanation: `${parts.join(' ; ')}. Montants saisis de la ligne inchangés.` };
+  });
+  out.sort((a, b) => (byId.get(a.lineId)?.ref ?? '').localeCompare(byId.get(b.lineId)?.ref ?? '', 'fr', { numeric: true }));
+  unattached.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+  return { configured: true, lines: out, unattached };
+}
+
+/** Conversion sans perte de montant vers le paramètre `extra` de `computeBudget` (Demande 1 à BAO-8). */
+export function toBudgetExtra(feed: ProcurementBudgetFeed): BudgetExtra {
+  const lines: NonNullable<BudgetExtra['lines']> = {};
+  for (const l of feed.lines) lines[l.lineId] = { committed: l.committed, actual: l.actual, sources: l.sources.map((s) => ({ itemId: s.itemId })) };
+  return { lines };
+}

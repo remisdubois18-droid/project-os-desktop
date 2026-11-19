@@ -466,6 +466,10 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'finance.workload': r('Lire la charge', 'finance', project()),
   'finance.capacities': r('Lire les capacités du projet', 'finance', project()),
   'finance.setCapacity': w('Modifier une capacité du projet', 'finance', project()),
+  /* Chantier BAO-10 — Marchés et achats : lectures seules, groupe « Budget et charge » (après les blocs de BAO-8 et BAO-24). */
+  'procurement.config': r('Lire la configuration des marchés et achats', 'finance', project()),
+  'procurement.validateConfig': r('Contrôler une configuration des marchés et achats', 'finance'),
+  'procurement.summary': r('Lire les marchés et achats', 'finance', project()),
   'portfolio.overview': r('Lire le portefeuille', 'portfolio'),
   'portfolio.dependencies': r('Lire les dépendances', 'portfolio', optProject()),
   // Export du graphe des dépendances (MC18-K-7, méthode de la coordination) : même règle que `portfolio.dependencies`,
