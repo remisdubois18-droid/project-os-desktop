@@ -127,6 +127,28 @@ Limites de cette étape :
   être suivi sur l’autre. Défaut du noyau signalé à la coordination (essai `bao12-raci-deux-postes`, cas attendu en échec).
 - Non essayé sur deux postes réels : seulement en intégration, deux postes et un point dans le même processus.
 
+### Plan de communication
+
+Sous-onglet **Plan de communication** de l’onglet « Parties prenantes », présent si la configuration de la méthode désigne un
+type pour le plan (l’exemple recommandé ajoute le type « Communication prévue »).
+
+- Une **ligne du plan** dit quoi communiquer, **à qui** (une partie prenante du registre) et **pour quand** (une échéance).
+  « Nouvel élément : Communication prévue » propose les parties prenantes du projet et les **communications du projet**
+  (celles de l’onglet « Communications ») ; le titre de la communication choisie est proposé comme objet.
+- **Rappels** : une ligne ouverte apparaît dans les rappels comme tout élément qui a une échéance — « Échéances proches » à
+  l’approche de la date, puis « En retard » une fois la date passée. Marquez la ligne **faite** : elle en sort.
+- **Ouvrir les communications** affiche l’onglet « Communications », où vous copiez le texte prêt à coller.
+- Le plan garde le **titre** de la communication. Si elle est renommée, supprimée, archivée, ou si deux communications portent
+  le même titre, la ligne le dit (« communication introuvable », « communication archivée »…) : rien n’est deviné.
+
+Limites de cette étape :
+
+- **Rien n’est envoyé** et **aucune ligne n’est répétée** automatiquement : la « Fréquence » est une information. Pour une
+  communication mensuelle, créez une ligne par échéance.
+- Une communication renommée n’est pas suivie : corrigez le titre dans la ligne du plan.
+- L’envoi à une IA en ligne de la liste des destinataires possibles (champ « référence ») n’existe pas sur cette branche ;
+  il sera à vérifier quand cette fonction sera intégrée.
+
 ## Limites connues
 
 - **Synchronisation entre postes (COM-1b)** : les communications d’un projet, donc les modèles que vous y avez ajoutés
