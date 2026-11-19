@@ -193,6 +193,12 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Finance et portefeuille */
   'finance.setCapacity': update('capacity'),
   'portfolio.setCapacity': update('capacity'),
+  /* BAO-4 — début du bloc du chantier (temps passés) */
+  'timesheets.set': station('temps passés de ce poste (`timesheets_entries`), propres au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
+  'timesheets.setFor': station('temps passés de ce poste (`timesheets_entries`), propres au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
+  'timesheets.setRemaining': station('reste à faire réestimé sur ce poste (`timesheets_remaining`), propre au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
+  'timesheets.erasePerson': station('temps passés de ce poste (`timesheets_entries`), propres au poste tant que le partage en équipe est en pause : ni réplication ni capture'),
+  /* BAO-4 — fin du bloc du chantier */
   // CAL-b : jours de l'équipe, valeurs absolues d'une liste de dates (rythme, fermetures) : rien de simple à verser, comme une définition entière.
   'workcal.setTeam': none(),
   // CAL-c : jours d'une personne, valeurs absolues d'une liste de dates et de rythmes datés : rien de simple à verser, jamais un nom ni une date.
