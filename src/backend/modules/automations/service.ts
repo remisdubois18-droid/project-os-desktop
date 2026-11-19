@@ -36,7 +36,7 @@ import { isOccurrenceOf, isWorkdayOccurrence, judgeModeChange, readRepeat, templ
 import { readCalendarOf } from '../workcal/read';
 import { isIsoDate } from '../../../core/domain/dates';
 import { findType, stateCategory } from '../../../core/domain/method-model';
-import { hasDoneState, NO_DONE_STATE, NOT_AT_DONE_STATE } from '../../../core/domain/status-repeat';
+import { ACTION_DELETED, ACTION_DUE_CHANGED, ACTION_NOT_CARRIER, hasDoneState, isStatusType, NO_DONE_STATE, NOT_AT_DONE_STATE, UNKNOWN_TYPE } from '../../../core/domain/status-repeat';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface ButtonRow {
@@ -396,7 +396,7 @@ export class AutomationService {
       if (!view) throw new PosError('VALIDATION', 'Cette carte n’est dans aucun tableau : son échéance ne se répète pas.');
       if (!this.replayed) {
         if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant de régler sa répétition.');
-        if (!type || (type.workflow && !hasDoneState(def, type.key))) throw new PosError('VALIDATION', !type ? 'Une carte à statuts ne se répète pas : son échéance est celle du tableau de bord.' : NO_DONE_STATE);
+        if (!type || (type.workflow && !hasDoneState(def, type.key))) throw new PosError('VALIDATION', !type ? UNKNOWN_TYPE : NO_DONE_STATE);
         const key = dueKeyOf(type);
         if (!key || !isIsoDate(item.fields[key])) throw new PosError('VALIDATION', 'Donnez d’abord une échéance à la carte : la répétition part de cette date.');
         // En jours de travail, l'échéance de la carte va de 2000-01-01 à 2999-12-31 (CAL-l).
@@ -571,11 +571,13 @@ export class AutomationService {
       if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : l’échéance n’avance pas.');
       if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : l’échéance n’avance pas.');
       if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : l’échéance n’avance pas.');
-      if (repeat.target_card !== card.id) throw new PosError('CONFLICT', 'Cette carte ne porte plus la répétition : rien n’a avancé.');
-      if (card.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant de la cocher.');
+      // BAO-18 : pour une action à statuts, les refus disent « action » ; une carte sans statuts garde les phrases de T11b.
       const type = findType(this.s.projects.methodOf(project), card.typeKey);
+      const action = isStatusType(type);
+      if (repeat.target_card !== card.id) throw new PosError('CONFLICT', action ? ACTION_NOT_CARRIER : 'Cette carte ne porte plus la répétition : rien n’a avancé.');
+      if (card.deletedAt) throw new PosError('IMMUTABLE', action ? ACTION_DELETED : 'Cette carte est supprimée : restaurez-la avant de la cocher.');
       const key = dueKeyOf(type);
-      if (!type || !key || card.fields[key] !== p.occurrenceOn) throw new PosError('CONFLICT', 'L’échéance de la carte a changé : rien n’a avancé.');
+      if (!type || !key || card.fields[key] !== p.occurrenceOn) throw new PosError('CONFLICT', action ? ACTION_DUE_CHANGED : 'L’échéance de la carte a changé : rien n’a avancé.');
       if (type.workflow ? stateCategory(this.s.projects.methodOf(project), card.typeKey, card.state) !== 'done' : !this.s.db.get('SELECT item_id FROM board_done WHERE item_id = ?', card.id)) throw new PosError('IMMUTABLE', type.workflow ? NOT_AT_DONE_STATE : 'La carte n’est pas cochée « Terminé » : l’échéance n’avance pas.');
       if (existing) throw new PosError('CONFLICT', 'Cette échéance a déjà avancé.');
     }

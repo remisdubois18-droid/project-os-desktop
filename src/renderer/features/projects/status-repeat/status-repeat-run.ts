@@ -12,10 +12,11 @@
 import type { AutomationState, RunRecord } from '../../../../core/contracts/api/automations';
 import type { BoardState } from '../../../../core/contracts/api/boards';
 import type { Item } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { RepeatRule } from '../../../../core/domain/automation-dates';
 import { serializeEffects, type RunEffects } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
-import { isDoneStatus, nextActionFields, NOT_AT_DONE_STATE, planNextAction } from '../../../../core/domain/status-repeat';
+import { isDoneStatus, isStatusType, nextActionFields, NOT_AT_DONE_STATE, planNextAction } from '../../../../core/domain/status-repeat';
 import type { ButtonContext } from '../views/automation-run';
 import { planCopyPlacements, runCardCopy, type CopyCall, type CopyRights } from '../views/card-copy-run';
 import { STATUS_NO_RIGHT, STATUS_UNDO_CHANGED, STATUS_UNDO_GONE, STATUS_UNDO_NEWER, STATUS_UNDO_KEPT, STATUS_UNDO_NO_RIGHT } from './status-repeat-messages';
@@ -151,6 +152,26 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
     result.status = null;
   }
   return result;
+}
+
+/**
+ * Version d'une action juste créée par `items.create` (`core/items.ts` : `rev` = 1). La suite ne la fait pas monter (rangement, étiquettes et cases ne
+ * changent pas la version) : une action suivante encore à cette version n'a changé ni de titre, ni d'informations, ni de statut depuis sa création. Sert
+ * à « Annuler » depuis la fenêtre « Automatisations… », qui n'a pas gardé la version lue juste après la création.
+ */
+export const CREATED_REV = 1;
+
+/** L'action suivante créée par une exécution (bilan `effects`), ou `null`. */
+export function createdNextOf(run: RunRecord): string | null {
+  return run.effects?.cards.find((c) => c.created)?.id ?? null;
+}
+
+/** Vrai si l'exécution est l'avance d'une échéance sur une action à statuts (l'action terminée, ou à défaut l'action suivante, est lue sur le tableau). */
+export function isStatusRun(def: MethodDefinition, items: readonly { id: string; typeKey: string }[], run: RunRecord): boolean {
+  if (run.sourceKind !== 'due') return false;
+  const next = createdNextOf(run);
+  const card = items.find((i) => i.id === run.cardId) ?? items.find((i) => i.id === next);
+  return !!card && isStatusType(findType(def, card.typeKey));
 }
 
 export interface StatusUndoResult {

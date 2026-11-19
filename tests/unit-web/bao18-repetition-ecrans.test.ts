@@ -21,7 +21,7 @@ const def = structuredClone(blankMethod) as MethodDefinition;
 const item = (state: string, fields: Record<string, unknown> = { echeance: '2026-03-10' }) => ({ id: I, projectId: P, typeKey: 'action', title: 'Relevé', ref: 'A-4', state, fields, deletedAt: null }) as never;
 const repeat = (over: Partial<DueRepeatRecord> = {}): DueRepeatRecord => ({ series: S, cardId: I, viewKey: 'kanban', unit: 'month', every: 1, anchorDay: 10, paused: false, archivedAt: null, ...over });
 const ui = (state: Partial<AutomationState> = {}, dueSet = true) =>
-  ({ dueSet, me: 'Moi', today: () => '2026-03-10', setDueRepeat: async () => undefined, state: { projectId: P, paused: false, buttons: [], runs: [], dueRepeats: [], dueOccurrences: [], cardRepeats: [], ...state } }) as StatusRepeatPanelProps['ui'];
+  ({ dueSet, me: 'Moi', today: () => '2026-03-10', setDueRepeat: async () => undefined, rights: { press: true, create: true }, state: { projectId: P, paused: false, buttons: [], runs: [], dueRepeats: [], dueOccurrences: [], cardRepeats: [], ...state } }) as unknown as StatusRepeatPanelProps['ui'];
 const render = (over: Partial<StatusRepeatPanelProps> = {}) =>
   renderToStaticMarkup(
     createElement(StatusRepeatPanel, {

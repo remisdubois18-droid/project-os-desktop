@@ -95,3 +95,33 @@ test('action à statuts : régler, passer à « Fait », action suivante créée
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
+
+test('relance 1 : « Annuler » depuis la fenêtre « Automatisations… » met l’action suivante à la corbeille (jamais archivée) ; l’action terminée ne bouge pas', async () => {
+  test.setTimeout(420_000);
+  const s = sandbox();
+  const { page, projectId } = await setupFree(s, 'Actions annulées', 1, false, /Méthode vierge/, 'action');
+  const first = (await items(page, projectId))[0]!;
+  await api(page, 'items.update', { id: first.id, rev: first.rev, fields: { echeance: '2020-01-15' } });
+  await api(page, 'automation.setDueRepeat', { projectId, itemId: first.id, rule: { unit: 'month', every: 1, anchorDay: 15 } });
+  const { dialog, section } = await openFiche(page, first.ref);
+  await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Fait', exact: true }).click();
+  await expect(section.getByTestId('automation-message-text')).toContainText('Action suivante créée');
+  const next = (await items(page, projectId)).find((i) => i.id !== first.id)!;
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.getByTestId('kanban-board-menu').click();
+  await page.getByRole('menuitem', { name: 'Automatisations…' }).click();
+  const automations = page.getByTestId('automations-dialog');
+  await expect(automations).toBeVisible();
+  const run = automations.getByTestId('automation-run').filter({ hasText: 'Échéance qui se répète' });
+  await expect(run).toHaveCount(1);
+  await run.getByTestId('automation-run-undo').click();
+  await expect(automations.getByTestId('automation-message-text')).toContainText('C’est annulé');
+  expect((await api<Item>(page, 'items.get', { id: next.id })).deletedAt).not.toBeNull();
+  expect((await api<{ cards: { itemId: string }[] }>(page, 'board.getArchive', { projectId, viewKey: 'kanban' })).cards).toEqual([]);
+  const done = await api<Item>(page, 'items.get', { id: first.id });
+  expect(done.state).toBe('fait');
+  expect(done.deletedAt).toBeNull();
+  await expect(automations.getByTestId('automation-run').filter({ hasText: 'Échéance qui se répète' })).toContainText('annulée');
+});
