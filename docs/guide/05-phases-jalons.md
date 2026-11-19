@@ -210,7 +210,10 @@ Quelques précisions de lecture :
 - **Éléments concernés** : dans la même page, choisissez un élément du projet et **Lier** ; **Délier** le retire. Les
   boutons n’apparaissent que si vous avez le droit de créer et de retirer des liens.
 - L’approbation reste la transition **Approuver** de la demande : cette page ne la fait jamais.
-
+- **Dates réelles de fin** : pour chaque élément terminé, la date de son dernier passage à un statut « terminé », lue
+  dans l’historique, à côté de l’échéance prévue à la **dernière référence** et de l’échéance actuelle, avec les écarts
+  en jours de travail. Un élément marqué terminé en retard montre la date du marquage ; un élément créé déjà terminé
+  (import) montre « date réelle inconnue ». Sans le droit de lire l’historique, la colonne n’est pas affichée.
 
 ## Clôturer, archiver, rouvrir
 

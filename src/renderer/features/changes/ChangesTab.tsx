@@ -21,16 +21,12 @@ import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
+import { ActualEndsSection } from './ActualEndsSection';
+import { days, signed } from './format';
 import { AFFECTS_LINK, loadAffectsLinks, loadChangeRights } from './load';
 
 export const UNSET_NOTE = 'Impacts non réglés pour cette méthode : les demandes sont listées, sans cumul. Le réglage se fait dans le Studio (onglet des types d’éléments, « Impacts des demandes de changement »).';
 export const DELAY_UNIT_NOTE = 'Les impacts sur le délai sont comptés en jours de travail.';
-
-export const days = (n: number) => `${n} jour${Math.abs(n) > 1 ? 's' : ''} de travail`;
-
-export function signed(n: number, unit: (n: number) => string): string {
-  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${unit(Math.abs(n))}`;
-}
 
 function impactText(v: ImpactValue, unit: (n: number) => string): string {
   if (v.kind === 'unset') return 'non réglé';
@@ -245,6 +241,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </section>
+      <ActualEndsSection ctx={ctx} />
     </div>
   );
 }
