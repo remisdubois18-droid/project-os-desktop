@@ -18,6 +18,7 @@ import { ExportScopePublisher } from './export-scope-publisher';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_CALENDAR } from './kanban-filter-messages';
 import { useViewFilter } from './use-shared-filter';
+import { MilestoneWord } from '../milestones/MilestoneWord';
 import { CalendarDayDialog, useDayDialogFocus } from './CalendarDayDialog';
 import {
   DAY_NAMES, MODE_GROUP, MODE_MONTH, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, PREVIOUS_MONTH, PREVIOUS_WEEK, TODAY_BUTTON, moreName, moreText, weekHeader,
@@ -113,6 +114,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                 >
                   {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
                   {late.has(i.id) && <span className="overdue-word" data-overdue="true">En retard </span>}
+                  <MilestoneWord def={def} typeKey={i.typeKey} />
                   <span className="ref">{i.ref}</span> {i.title}
                 </button>
               </li>

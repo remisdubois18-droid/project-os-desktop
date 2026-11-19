@@ -305,3 +305,41 @@ Choix de mise en œuvre : juge `validateMethodDefinition` en ne retenant que les
 `applyFormulaToDraft`) ; si le type a un formulaire en sections, une section « Estimation à trois points » est ajoutée ;
 l'ancien champ de charge reste dans le type quand la case est cochée. Limite : la fiche affiche « 1.7 » (point décimal) pour
 tout champ calculé, comportement existant hors de ce chantier.
+2026-11-19 — **étape 2 (type Jalon, jalons ponctuels) livrée sur la branche**, poussée seule. UC-09 (type composé dans le
+Studio), UC-16 (frise et calendrier : même élément, même référence), UC-15 (prochain jalon au tableau de bord). Fichiers :
+`src/core/studio-extras/milestone-type.ts` (aide pure : type de trait `milestone`, champ `date` de rôle `date`, responsable
+facultatif de rôle `assignee`, workflow propre « Prévu » (todo) / « Atteint » (done), vues choisies — frise et calendrier
+proposées cochées) ; `src/renderer/features/complements/MilestoneTypeInsert.tsx` (emplacement `types`, ordre 41), `index.tsx`,
+`complements.css` ; `src/renderer/features/projects/milestones/{milestone-marks.ts,MilestoneWord.tsx,milestones.css}` (trait
+`milestone` seulement, `isMilestoneType` non employée) ; essais `tests/unit/bao26-jalon.test.ts`,
+`tests/unit-web/bao26-jalons.test.ts`, `tests/e2e/bao26-jalons.spec.ts`. Passages bornés : `TimelineView.tsx` (une ligne
+d'import ; dans le rendu d'une ligne, `point`, l'infobulle et le nom accessible de jalon, la classe `is-milestone` — les deux
+lignes `title`/`label` modifiées sont l. 139-140, juste avant le bloc l. 140-163 cité ; `planningSpan` inchangé ; le losange est
+tracé en CSS sur le bouton existant, sans changer sa position ni sa largeur) ; `CalendarView.tsx` (un import et
+`<MilestoneWord>` dans le bouton de la pastille ; ni glisser, ni clavier, ni `aria-live`). Partagé (ajouts seuls) :
+`docs/guide/03-methodes-studio.md` (partie « type Jalon » de la section). Preuves : essais rouges d'abord (aide absente :
+« Cannot find module » ; vues d'avant : 2 échecs sur 3 dans `bao26-jalons`), puis verts (3 + 3) ; mutations tuées 6/6 (règle
+`isMilestoneType` à la place du trait : 3 échecs ; classe `is-milestone` retirée : 1 ; mot « Jalon » partout : 1 ; nom accessible
+sans « jalon » : 2 ; « Atteint » en catégorie active : 1 ; rôle `due` au lieu de `date` : 1) ; `npm run typecheck`,
+`npm run lint:boundaries` verts ; `node scripts/build.mjs` puis e2e `bao26-jalons` vert (Studio → publication → prochain
+jalon au tableau de bord → point de la frise nommé « J-1 Mise en service, jalon le … » → « Jalon J-1 Mise en service » au
+calendrier, réunion du même jour sans le mot → relance) ; e2e rejoués verts (21/21) : `plan-pdf-frise`,
+`cal-planning-comptes`, `cal-planning-references`, `bao3-gantt` (3), `phases`, `cockpit`, `t8-calendrier-semaine` (3),
+`t8-planning-echelle-couloirs` (4), `tl3c-export-vues` (6) ; `bao26-trois-points`, `studio.spec` (3) et `packs.spec` rejoués
+verts à l'étape 1.
+2026-11-19 — **suites complètes** sur la branche (étapes 1 et 2) : `npx vitest run tests/unit-web` : 323 fichiers, 3 364 essais
+verts ; `npx vitest run tests/unit` : 853 fichiers verts, 2 ignorés, **4 en échec (14 essais), tous du composant OneNote
+facultatif** (`formats-matrix`, `formats-pieces`, `one-wasm-component`, `one-wasm-parity` : « Module absent
+build/one/win32-x64/project-os-one.wasm », composant non préparé dans ce conteneur), sans lien avec BAO-26.
+`node scripts/controle/check-overlaps.mjs --statique --chantier BAO-26` à la fin : « aucun chevauchement trouvé »
+(avertissements UC_PARTAGE UC-16 et UC-18 seulement).
+
+**Bilan de la session (étapes 1 et 2)** — UC couverts : UC-18 (estimation), UC-11 (formule et contrôle de méthode), UC-09,
+UC-16, UC-15. Étapes livrées sur la branche : 1 et 2 (chacune poussée seule) ; étapes 3 et 4 non commencées (attendent
+GANTT-LIENS, et BAO-5, BAO-4 pour l'étape 4). Aucune méthode fournie modifiée ; aucune méthode d'API, table ni migration.
+Limites : la fiche d'un élément affiche un champ calculé décimal avec un point (« 1.7 »), comportement existant ; l'export PDF de
+la frise (`core/documents/timeline-print.ts`, non touché) dessine encore un jalon comme une barre d'un jour ; la fenêtre
+« +N autres » du calendrier (`CalendarDayDialog.tsx`, hors passage) n'écrit pas « Jalon » ; dans une méthode à étapes,
+l'encart « Prochain jalon » reste celui du jalon d'étape (comportement existant) ; l'aide « Type Jalon » ne rend pas la date
+obligatoire (un jalon sans date va dans « Non planifiés ») ; essais seulement sous Linux, jamais par une personne. Décisions
+ouvertes : questions 1 à 3 ci-dessus (inchangées).

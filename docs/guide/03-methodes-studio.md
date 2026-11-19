@@ -584,3 +584,25 @@ Tout reste dans la méthode : les champs, la formule et le contrôle se modifien
 enregistré avant **Enregistrer le brouillon**. Les méthodes fournies ne contiennent pas l’estimation : appliquez l’encart à
 votre copie (question ouverte au propriétaire). Limite : la fiche affiche l’écart type avec un point décimal (« 1.7 »),
 comme tout champ calculé aujourd’hui.
+
+> Chantier BAO-26, étape 2 (type Jalon) : livrée sur la branche du chantier le 2026-11-19, pas encore intégrée. Essais
+> automatiques sous Linux (`bao26-jalon`, `bao26-jalons`) ; jamais essayée par une personne ni sous Windows.
+
+Dans le même onglet, l’encart **Type Jalon** ajoute un type « Jalon » : un point de repère daté du projet, avec un titre,
+un champ **Date**, un **Responsable** facultatif et ses propres statuts, **Prévu** (à faire) et **Atteint** (terminé).
+Cochez les vues qui montreront les jalons : la frise (**Planning**) et le **Calendrier** sont cochés d’office, les autres
+non. Le type, ses statuts et ses champs se modifient ensuite comme les autres.
+
+Dans le projet :
+
+- la frise dessine un jalon comme un **point** (losange) à sa date ; son nom pour les lecteurs d’écran dit « …, jalon le
+  12 mars 2027 » ;
+- le calendrier écrit **Jalon** devant sa référence ;
+- le tableau de bord montre le **prochain jalon** prévu (au lieu de « La méthode du projet ne définit pas de jalons ») ;
+  dans une méthode à étapes, cet encart reste celui du jalon de l’étape en cours ;
+- les rappels le placent dans le groupe **Jalons** quand sa date approche ou est dépassée ; il ne figure ni parmi les
+  échéances proches, ni parmi les rappels des cartes du Kanban.
+
+Seuls les types qui portent le trait « jalon » sont dessinés ainsi : une réunion ou une décision datée reste une barre,
+sans le mot « Jalon ». Les jalons d’étape (décisions de passage d’une étape à la suivante) ne changent pas. Limite :
+l’export PDF de la frise dessine encore un jalon comme une barre d’un jour.

@@ -25,6 +25,7 @@ import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
 import { makeFilterEnv, peopleIn } from './kanban-filter';
 import { columnsSource, useBoardColumnsView } from './board-columns-view';
 import { TimelineControls } from './TimelineControls';
+import { isPointMilestone, milestoneTimelineName, milestoneTimelineTitle } from '../milestones/milestone-marks';
 import { COLUMNS_UNREAD, DAYS_UNREAD, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_DENIED, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
 import './timeline-days.css';
 import { TimelinePrintDialog } from './TimelinePrintDialog';
@@ -136,8 +137,10 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     const origin = own ? barOrigin(own.origin, own.key.kind === 'person' ? own.key.name : null, own.assignee) : '';
     const offText = own ? offList(own.off) : '';
     const hatches = own ? spansToPixels(own.off, dayNumber(start), dayWidth, dayNumber(end) - dayNumber(start) + 1) : [];
-    const title = `${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}${origin ? ` · ${origin}` : ''}${offText ? ` · ${offText}` : ''}`;
-    const label = `${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}${origin ? `, ${origin}` : ''}${offText ? `, ${offText}` : ''}`;
+    // Jalon ponctuel (BAO-26) : trait `milestone` seulement ; dessiné comme un point à sa date.
+    const point = isPointMilestone(def, item.typeKey);
+    const title = point ? milestoneTimelineTitle(item.ref, item.title, end) : `${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}${origin ? ` · ${origin}` : ''}${offText ? ` · ${offText}` : ''}`;
+    const label = point ? milestoneTimelineName(item.ref, item.title, end, late.has(item.id)) : `${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}${origin ? `, ${origin}` : ''}${offText ? `, ${offText}` : ''}`;
     return (
       <div key={item.id} className="timeline-row" data-item-ref={item.ref}>
         <div className="timeline-label-col">
@@ -150,7 +153,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         <div className="timeline-track" style={{ width }}>
           <button
             type="button"
-            className={`timeline-bar cat-${cat}${late.has(item.id) ? ' is-overdue' : ''}`}
+            className={`timeline-bar cat-${cat}${late.has(item.id) ? ' is-overdue' : ''}${point ? ' is-milestone' : ''}`}
             style={{ left, width: Math.max(w, 8) }}
             title={title}
             aria-label={label}
