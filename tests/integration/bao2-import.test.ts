@@ -9,8 +9,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { ImportService } from '../../src/backend/modules/imports/service';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { ImportSettings } from '../../src/core/contracts/api/imports';
@@ -150,6 +151,51 @@ describe('BAO-2 — import qui garde la hiérarchie (un poste)', () => {
     // Plus rien à créer : l'exécution est refusée entière, rien n'est écrit (avant la relance : C créé à la racine).
     await expect(app.call('imports.execute', { target: { projectId }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint })).rejects.toThrow('Aucune ligne à importer');
     expect((await app.call('items.list', { projectId })).map((i) => i.title)).not.toContain('C');
+  });
+
+  it('relance 2 — avertissements du noyau : ceux du dernier tour de simulation, pas du premier', async () => {
+    const { app, projectId } = await single();
+    let parentId: string | undefined;
+    for (let k = 1; k <= 10; k++) parentId = (await app.call('items.create', { projectId, typeKey: 'action', title: `L${k}`, ...(parentId ? { parentId } : {}) })).id;
+    const csvPath = join(env.root, 'profond-etat.csv');
+    // C est « en cours » sans responsable : alerte de la méthode au 1er tour (C créé à la racine, P refusé), refus au 2e (sous L10).
+    writeFileSync(csvPath, 'Titre;Niveau hiérarchique;État\nL10;1;\nP;2;\nC;3;En cours\nD;1;En cours\n', 'utf8');
+    const settings: ImportSettings = { mapping: ['title', '', 'state'], keepHierarchy: true };
+    const p = await app.call('imports.preview', { target: { projectId }, sourcePath: csvPath, typeKey: 'action', settings });
+    const byTitle = Object.fromEntries(p.rows.map((r) => [r.title, r]));
+    const alert = 'Alerte de la méthode : Une action en cours ou bloquée devrait avoir un responsable.';
+    expect(byTitle.D!.warnings).toEqual([alert]); // ligne saine : l'alerte reste, une seule fois
+    expect(byTitle.C!.status).toBe('error');
+    expect(byTitle.C!.warnings).not.toContain(alert);
+  });
+
+  it('relance 2 — parent rapproché supprimé entre l’aperçu et l’exécution locale : refus clair, rien écrit', async () => {
+    const { app, projectId } = await single();
+    // « Lot conception » existe déjà avec les dates du fichier : la ligne est « inchangée » et l'enfant est rangé sous lui.
+    const lot = await app.call('items.create', { projectId, typeKey: 'action', title: 'Lot conception', fields: { debut: '2031-10-13', echeance: '2031-10-24' } });
+    const path = copy('decoupage.xml');
+    const p0 = await app.call('imports.preview', { target: { projectId }, sourcePath: path, typeKey: 'action' });
+    const settings: ImportSettings = { mapping: mappingOf(p0.columns.map((c) => c.header)), keepHierarchy: true };
+    const p = await app.call('imports.preview', { target: { projectId }, sourcePath: path, typeKey: 'action', settings });
+    const lotRow = p.rows.find((r) => r.title === 'Lot conception')!;
+    const cadrer = p.rows.find((r) => r.title === 'Cadrer')!;
+    expect(lotRow.status).toBe('unchanged');
+    expect(cadrer.parentLine).toBe(lotRow.line);
+    // Suppression glissée juste après l'analyse de l'exécution (seule fenêtre où l'empreinte ne la voit plus).
+    const original = (ImportService.prototype as unknown as { analyse: (...a: unknown[]) => unknown }).analyse;
+    const spy = vi.spyOn(ImportService.prototype as unknown as { analyse: (...a: unknown[]) => unknown }, 'analyse').mockImplementation(function (this: { s: { db: { run(sql: string, ...a: unknown[]): unknown } } }, ...args: unknown[]) {
+      const out = original.apply(this, args);
+      this.s.db.run('UPDATE items SET deleted_at = ? WHERE id = ?', '2031-01-01T00:00:00.000Z', lot.id);
+      return out;
+    });
+    try {
+      await expect(app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', settings, fingerprint: p.fingerprint })).rejects.toThrow(
+        `La ligne ${cadrer.line} ne peut plus être importée : son parent ${lot.ref} (ligne ${lotRow.line}) a été supprimé depuis l’aperçu. Rien n’a été importé : relancez l’aperçu.`,
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await app.call('items.list', { projectId })).map((i) => i.title)).not.toContain('Cadrer');
   });
 
   it('MPX : même hiérarchie par la colonne « Niveau hiérarchique »', async () => {

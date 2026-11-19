@@ -11,7 +11,7 @@ import { WBS_MAX_DEPTH } from '../../src/core/domain/wbs-tree';
 import { wbsKeyAction, type WbsKey } from '../../src/renderer/features/projects/wbs/wbs-keys';
 import { moveTarget, type WbsRow } from '../../src/renderer/features/projects/wbs/wbs-model';
 import { undoParentMove } from '../../src/renderer/features/projects/wbs/wbs-undo';
-import { childrenWarning, parentChoices, WbsSectionView } from '../../src/renderer/features/projects/wbs/WbsSection';
+import { childrenWarning, deletedReloadKey, parentChoices, WbsSectionView } from '../../src/renderer/features/projects/wbs/WbsSection';
 
 const k = (key: string, mods: Partial<WbsKey> = {}): WbsKey => ({ key, altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, ...mods });
 const leaf = { hasChildren: false, expanded: false, level: 2 };
@@ -141,6 +141,24 @@ describe('BAO-2 — section « Découpage »', () => {
     expect(r).not.toContain('Ajouter un sous-élément');
     expect(r).toContain('Parent : A-1 « Parent »');
     expect(r).toContain('A-3 « Petit »');
+  });
+
+  it('relance 2 — le champ d’ajout n’a pas « titre » dans son nom accessible (la fiche garde un seul champ « Titre ») ; texte d’aide gardé', () => {
+    const h = view(true, true);
+    // Noms accessibles : textes des <label> et attributs aria-label (ce que lit getByLabel, sans tenir compte de la casse).
+    const names = [...h.matchAll(/<label[^>]*>([^<]*)<\/label>/g), ...h.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]!.trim());
+    expect(names.filter((n) => /titre/i.test(n))).toEqual([]);
+    expect(h).toMatch(/<label for="wbs-add-p"[^>]*>Nouveau sous-élément<\/label>/);
+    expect(h).toContain('placeholder="Titre du sous-élément"');
+  });
+
+  it('relance 2 — supprimés relus seulement quand la liste des éléments vivants change, pas à chaque modification', () => {
+    const k = deletedReloadKey(items);
+    expect(deletedReloadKey([{ ...p, title: 'Parent renommé', rev: 9 } as Item, e, pe, o])).toBe(k); // modification : même clé
+    expect(deletedReloadKey([e, pe, o, p])).toBe(k); // ordre indifférent
+    expect(deletedReloadKey([p, e, pe])).not.toBe(k); // suppression (o quitte la liste) : relecture
+    expect(deletedReloadKey([p, e, pe, { ...o, deletedAt: '2026-11-19T00:00:00Z' } as Item])).toBe(deletedReloadKey([p, e, pe])); // supprimé resté dans la liste : compté comme parti
+    expect(deletedReloadKey([...items, it_('n', 'A-9')])).not.toBe(k); // création ou restauration : relecture
   });
 
   it('suppression d’un parent : la confirmation dit combien de sous-éléments remontent', () => {
