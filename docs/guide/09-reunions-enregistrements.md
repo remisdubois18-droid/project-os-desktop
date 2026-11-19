@@ -429,7 +429,7 @@ vote) et deux modes :
 Le sondage est créé en **brouillon**. Vous y réglez le titre, la consigne, un texte d’information sur l’usage des réponses
 (montré en tête de la page de réponse) et les questions : note sur une échelle, oui ou non, un choix, plusieurs choix,
 commentaire, réponse courte, nombre, date. Pour un choix de date, chaque créneau s’écrit en clair dans une option
-(« Lundi 4 mai, 9 h »). Une question ne propose jamais une liste de personnes et n’a jamais de réponse préremplie.
+(par exemple : lundi 4 mai, 9 h). Une question ne propose jamais une liste de personnes et n’a jamais de réponse préremplie.
 
 **Ouvrir le sondage** fige le questionnaire, le mode et le seuil : un sondage ouvert ne se modifie plus (faites-en une
 **copie** pour le changer). Créer, ouvrir, saisir et clore demandent le droit de modifier le projet ; qui lit le projet voit
@@ -459,7 +459,7 @@ synthèse une seule fois, puis **supprime les bulletins**. Un sondage anonyme cl
 
 **Seuil d’anonymat.** La synthèse n’est montrée qu’à partir d’un nombre de réponses : 5 par défaut, que vous pouvez
 augmenter, jamais diminuer. Le seuil vaut pour le sondage et pour chaque question : sous le seuil, l’écran dit seulement
-« pas assez de réponses pour garantir l’anonymat », sans aucun chiffre ni commentaire. Une clôture sous le seuil ne garde
+qu’il n’y a pas assez de réponses pour garantir l’anonymat, sans aucun chiffre ni commentaire. Une clôture sous le seuil ne garde
 donc aucun résultat : attendez d’avoir assez de bulletins avant de clore.
 
 **Ce que l’anonymat garantit.** Aucun nom, aucune heure et aucun ordre d’arrivée ne sont enregistrés avec une réponse. Les
@@ -503,3 +503,27 @@ l’espace) :
 
 Un sondage anonyme n’a jamais d’export « une ligne par personne », et son export est refusé avant la clôture et sous le
 seuil.
+
+### Réponse par fichier (sondage nominatif)
+
+Pour une personne qui répond **depuis un autre poste**, sans compte de votre équipe :
+
+1. Dans le sondage nominatif ouvert, bloc **Réponse par fichier** : **Exporter le questionnaire en fichier**
+   (`.possondage`). Le fichier porte le titre, la consigne et les questions ; aucun identifiant du projet ni du sondage.
+2. **Copier l’invitation** donne un texte prêt à coller dans votre courriel ou votre message (texte, mail, Teams ou Word).
+   L’application n’envoie rien : vous joignez vous-même le fichier.
+3. La personne, dans son application : onglet **Sondages** d’un de ses projets, **Répondre à un questionnaire reçu**. Elle
+   ouvre le fichier, saisit son nom et ses réponses, puis **enregistre son fichier de réponse** (`.posreponse`) et vous le
+   renvoie. Rien n’est enregistré dans son espace : seul ce fichier est écrit.
+4. Vous importez le fichier reçu par **Importer un fichier de réponse**. Le même fichier ne s’importe pas deux fois. Si une
+   réponse existe déjà sous ce nom, l’écran demande de la remplacer ou de garder les deux.
+
+Limites :
+
+- la réponse par fichier est **nominative**. Elle n’existe pas pour un sondage anonyme : celui qui reçoit un fichier sait
+  qui le lui envoie ;
+- la personne doit avoir l’application, et au moins un projet pour atteindre l’onglet « Sondages » ; sinon, recopiez sa
+  réponse vous-même (**Saisir une réponse**) ;
+- un fichier n’est refusé au second import que tant que sa réponse est dans le sondage : si vous retirez ou remplacez cette
+  réponse, le même fichier peut être importé de nouveau ;
+- un double clic sur un fichier de questionnaire ne l’ouvre pas dans l’application : passez par le bouton.

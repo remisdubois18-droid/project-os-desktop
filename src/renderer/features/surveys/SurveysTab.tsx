@@ -29,6 +29,7 @@ import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner, formatDateTime 
 import type { ProjectContext } from '../types';
 import { AnonymityNotice } from './AnonymityNotice';
 import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
+import { AnswerFileDialog, FilePanel } from './FileResponses';
 import {
   COPY_BALLOT_NOTE,
   DUPLICATE_MESSAGE,
@@ -484,6 +485,7 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
                 <summary>Saisir une réponse</summary>
                 <EntryForm survey={survey} onRecorded={() => detail.reload()} />
               </details>
+              <FilePanel survey={survey} />
               <p className="survey-actions">
                 <Button disabled={busy} onClick={() => void close()}>
                   Clore le sondage
@@ -548,6 +550,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
   const write = useQuery(async () => (await permissionFor('survey.create', projectId)) === 'yes', [projectId], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [answering, setAnswering] = useState(false);
   const canWrite = write.data === true;
 
   if (list.loading && list.data === undefined) return <Spinner />;
@@ -590,6 +593,11 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
             </p>
           )
         )}
+        <p className="survey-actions">
+          <Button size="sm" onClick={() => setAnswering(true)}>
+            Répondre à un questionnaire reçu
+          </Button>
+        </p>
       </aside>
       <section className="surveys-main" aria-label="Sondage">
         {selected ? (
@@ -598,6 +606,7 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
           <EmptyState title="Choisissez un sondage">{canWrite ? 'Choisissez un sondage dans la liste, ou créez-en un : satisfaction après une réunion, retour d’expérience, choix d’une date ou vote.' : 'Choisissez un sondage dans la liste.'}</EmptyState>
         )}
       </section>
+      {answering && <AnswerFileDialog onClose={() => setAnswering(false)} />}
       {creating && (
         <NewSurveyDialog
           projectId={projectId}
