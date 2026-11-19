@@ -110,6 +110,29 @@ describe('BAO-4 : saisie des temps', () => {
     expect(entries()).toEqual([]);
   });
 
+  it('relance 1 : élément terminé ou annulé — aucun temps nouveau par appel direct ; un temps déjà saisi se corrige ou se retire', async () => {
+    const done = await action(alpha, 'Migration', { charge: 10 });
+    const cancelled = await action(alpha, 'Recette', { charge: 4 });
+    const open = await action(alpha, 'Bilan', { charge: 1 });
+    await setFor(claire, [{ itemId: done.id, day: MON, quantity: 2 }, { itemId: cancelled.id, day: MON, quantity: 1 }]);
+    let item = await app.call('items.get', { id: done.id });
+    item = await app.call('items.transition', { id: done.id, rev: item.rev, to: 'en_cours' });
+    await app.call('items.transition', { id: done.id, rev: item.rev, to: 'terminee' });
+    item = await app.call('items.get', { id: cancelled.id });
+    await app.call('items.transition', { id: cancelled.id, rev: item.rev, to: 'annulee' });
+    const before = entries();
+    // Un temps nouveau (autre jour, ou autre personne) : refusé avec une phrase ; rien n'est écrit, pas même la case permise du même envoi.
+    const r1 = await refused(setFor(claire, [{ itemId: open.id, day: TUE, quantity: 1 }, { itemId: done.id, day: TUE, quantity: 1 }]));
+    expect(r1).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('« Migration » est terminé') });
+    const r2 = await refused(setFor(paul, [{ itemId: cancelled.id, day: MON, quantity: 1 }]));
+    expect(r2).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('« Recette » est annulé') });
+    expect(entries()).toEqual(before);
+    // Corriger ou retirer un temps déjà saisi reste permis (l'écran montre ces lignes pour cela) ; une case vide sans temps : sans effet.
+    expect(await setFor(claire, [{ itemId: done.id, day: MON, quantity: 1.5 }, { itemId: done.id, day: WED, quantity: null }])).toEqual({ written: 1, removed: 0 });
+    expect(await setFor(claire, [{ itemId: cancelled.id, day: MON, quantity: 0 }])).toEqual({ written: 0, removed: 1 });
+    expect(entries().map((e) => [e.item_id, e.day, e.quantity])).toEqual([[done.id, MON, 1.5]]);
+  });
+
   it('projet à la corbeille : aucune saisie ; méthode sans charge : onglet non configuré, saisie refusée', async () => {
     const a = await action(alpha, 'Migration', { charge: 2 });
     const p = await app.call('projects.get', { id: alpha });
