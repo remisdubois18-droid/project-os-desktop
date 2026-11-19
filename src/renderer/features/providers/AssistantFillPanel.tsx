@@ -18,6 +18,7 @@ import { consentAssistants } from '../../../core/providers/consent';
 import { localFirst } from '../../../core/providers/local-first';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import type { ItemFieldMarksContext } from '../types';
 import { FILL_FIELD_MARK, FILL_INTRO, FILL_MARKS_TITLE, FILL_NO_LONGER, FILL_TITLE, FILL_UNSAVED_BLOCK, fillableFields, fillMarkText, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
@@ -156,9 +157,22 @@ export function FillMarksList({ marks, busy, onUndo, refOf }: { marks: readonly 
   );
 }
 
+/**
+ * Marques lues seulement si le compte en a le droit (`callIfAllowed`, lecture du droit sans trace) : la fiche s'ouvre
+ * aussi pour un Observateur ou un Contributeur sans le groupe de l'IA, et un appel pour voir inscrirait un refus au
+ * Journal. Sans le droit, aucune marque n'est montrée (le noyau contrôle de toute façon chaque appel).
+ */
+async function readMarks(projectId: string, itemId?: string): Promise<FillMark[]> {
+  try {
+    return (await callIfAllowed('assistantFill.marks', itemId ? { projectId, itemId } : { projectId }, projectId)) ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** Marques du projet, dans le panneau de l'assistant Projet ; rien si aucun champ n'a été rempli. */
 export function AssistantFillMarks({ projectId, refOf }: { projectId: string; refOf: (itemId: string) => string | null }) {
-  const marks = useQuery(() => call('assistantFill.marks', { projectId }).catch(() => [] as FillMark[]), [projectId], (n) => n.some((x) => x.entityKind === 'item'));
+  const marks = useQuery(() => readMarks(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'item'));
   const { run, error, busy } = useGuarded();
   if (!marks.data || marks.data.length === 0) return null;
   return (
@@ -187,7 +201,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const uid = useId();
   const { item, type, projectId } = ctx;
   const configs = useQuery(() => call('providers.list', {}).catch(() => [] as ProviderConfig[]), [], () => false);
-  const marks = useQuery(() => call('assistantFill.marks', { projectId, itemId: item.id }).catch(() => [] as FillMark[]), [item.id, item.rev], () => false);
+  const marks = useQuery(() => readMarks(projectId, item.id), [item.id, item.rev], () => false);
   const fields = fillableFields(type.fields);
   const connections = fillConnections(configs.data ?? []);
   const [fieldKey, setFieldKey] = useState('');
