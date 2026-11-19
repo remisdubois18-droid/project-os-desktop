@@ -467,3 +467,31 @@ Ne t'attribue pas `src/renderer/features/connectors/index.tsx` ni `ConnectorsPag
     réduites aux clés déclarées ; valeur périmée non rendue à l'ouverture ; version non comparée (**survivait** : essai
     ajouté, puis tuée) ; `hasSecret` sans contrôle de forme ; limite de mot retirée du motif ; `ORDER BY` admis ; libellé
     d'une autre casse ; libellé écrit en dur dans la règle d'usage.
+  - **Commandes exécutées et résultats (recopiés des sorties)** :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier CONN-JT2`, au début et à la fin : « Verdict : aucun
+      chevauchement trouvé » (0 bloquant nouveau, 0 connu, 0 à examiner ; 3 informations « fichier partagé » avec CONN-JT,
+      clos).
+    - `npx vitest run tests/unit/conn-jt2-relance1.test.ts tests/unit/conn-jt2-cle-jeton.test.ts tests/unit-web/conn-jt2-ecrans.test.ts tests/integration/conn-jt2-trello.test.ts tests/integration/conn-jt-jira.test.ts`
+      → « Test Files 5 passed (5) ; Tests 83 passed (83) ».
+    - `npm run typecheck` → code 0 ; `npm run lint:boundaries` → « Frontières d'architecture : conformes. »
+    - Suite voisine (`tests/unit/conn-jt2`, `tests/unit-web/conn-jt2`, `tests/integration/conn-jt`, `tests/unit/connectors`,
+      `tests/unit-web/connectors`, `tests/unit-web/mineurs-passe-v11.test.ts`, `tests/unit-web/connexion`,
+      `tests/integration/connectors`), avant l'ajout du dernier essai → « Test Files 4 failed | 49 passed (53) ; Tests 5
+      failed | 774 passed (779) » : les 5 échecs sont ceux de D-JT2-1 (`connectors-verification` 1, `connectors-source-form`
+      2, `connectors-azure-devops-server` 1, `connectors-openproject` 1), non touchés (alignés par l'orchestrateur dans
+      l'arbre d'intégration).
+    - `node scripts/build.mjs` → code 0 ; `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/conn-jt2-trello.spec.ts tests/e2e/conn-jt-jira.spec.ts tests/e2e/connectors-sources.spec.ts tests/e2e/connectors-webdav.spec.ts --trace off`
+      → « 5 passed (52.2s) ». Après cette construction, seuls un essai `unit-web`, le guide et cette fiche ont changé.
+    - Suite complète, un seul vitest (`npx vitest run`) → « Test Files 10 failed | 1591 passed | 5 skipped (1606) ; Tests
+      **24 failed** | 17873 passed | 1 expected fail | 202 skipped (18100) ». Les 24 échecs, par fichier : les **5 de
+      D-JT2-1** ci-dessus, et **19 sans lien avec ce chantier**, les mêmes fichiers qu'à la session précédente (composants
+      ONE non préparés dans ce conteneur) : `one-wasm-component` (10), `one-wasm-parity` (2), `documents-one` (4),
+      `formats-pieces` intégration (1) et unité (1), `formats-matrix` (1). Ces 19 n'ont **pas** été relancés sur le point
+      de départ à cette relance (comparaison faite à la session précédente seulement).
+  - **Limites** : aucun compte Trello ni Jira réel essayé ; plafond de Trello supposé (1 000) ; parcours « Modifier » d'une
+    connexion Jira de version 1 non prouvé en e2e ; message « Le connecteur a changé » inchangé ; pour moins de 4 caractères,
+    l'API répond « Paramètres invalides. » (motif dans le détail) ; les cinq essais de D-JT2-1 restent rouges sur cette
+    branche jusqu'à l'intégration.
+  - **Décisions ouvertes** : Q-JT2-2 (essai réel), Q-JT2-3 (nom de la liste) ; D-JT2-2 (genre de pagination `before`),
+    D-JT2-4, D-JT2-5 (tableau d'en-tête du guide), D-JT2-6 (§ 8) ; validation par l'orchestrateur des deux écarts de chemin
+    ci-dessus. Aucune décision métier prise ; aucun secret réel manipulé (valeurs fictives des fichiers d'essai seulement).
