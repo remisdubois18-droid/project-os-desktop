@@ -94,8 +94,9 @@ describe('I1 — « NOM Prénom » et « Martin, Jean »', () => {
     const m = maskText('Paul Henri et Henri Paul', { people: [['Paul Henri'], ['Henri Paul']], amounts: [] });
     expect(m.text).toBe('Personne 1 et Personne 2');
   });
-  it('un seul mot du nom, ou deux mots séparés par une fin de ligne : pas reconnu', () => {
-    expect(maskText('Martin\nJean et Martin seul', known).text).toBe('Martin\nJean et Martin seul');
+  it('deux mots séparés par une fin de ligne ne se recollent pas ; le prénom seul reste ; le nom de famille seul (4 lettres et plus) est masqué', () => {
+    // Réponse du propriétaire du 2026-11-19 (« Oui, 4 lettres et + ») : voir `ia-anon-relance1-nom-seul.test.ts`.
+    expect(maskText('Martin\nJean et Martin seul', known).text).toBe('Personne 1\nJean et Personne 1 seul');
   });
 });
 
