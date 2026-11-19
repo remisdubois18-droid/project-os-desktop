@@ -33,10 +33,12 @@ function crc32(bytes: Uint8Array, from: number, to: number): number {
 }
 
 const refuse = (detail: string) => new PosError('VALIDATION', `Image refusée : ${detail} Rien n’a été écrit.`);
+/** Refus de taille ou de dimensions : marqué, pour que l'écran renvoie au SVG ou au PDF (et seulement dans ce cas). */
+const tooLarge = (detail: string) => new PosError('VALIDATION', `Image refusée : ${detail} Rien n’a été écrit.`, { reason: 'png_too_large' });
 
 /** Vérifie les octets d'un PNG et rend ses dimensions ; lève un refus en français sinon. */
 export function checkPngBytes(bytes: Uint8Array): { width: number; height: number } {
-  if (bytes.byteLength > DIAGRAM_PNG_LIMITS.maxBytes) throw refuse(`l’image dépasse ${DIAGRAM_PNG_LIMITS.maxBytes / 1024 / 1024} Mio.`);
+  if (bytes.byteLength > DIAGRAM_PNG_LIMITS.maxBytes) throw tooLarge(`l’image dépasse ${DIAGRAM_PNG_LIMITS.maxBytes / 1024 / 1024} Mio.`);
   if (bytes.byteLength < SIGNATURE.length || SIGNATURE.some((b, k) => bytes[k] !== b)) throw refuse('ce n’est pas un PNG.');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let at = SIGNATURE.length;
@@ -63,7 +65,7 @@ export function checkPngBytes(bytes: Uint8Array): { width: number; height: numbe
   }
   if (at !== bytes.byteLength) throw refuse('des octets suivent la fin de l’image (octets après la fin du PNG).');
   if (width < 1 || height < 1 || width > DIAGRAM_PNG_LIMITS.maxSide || height > DIAGRAM_PNG_LIMITS.maxSide) {
-    throw refuse(`dimensions hors des bornes (${DIAGRAM_PNG_LIMITS.maxSide} points de côté au plus).`);
+    throw tooLarge(`dimensions hors des bornes (${DIAGRAM_PNG_LIMITS.maxSide} points de côté au plus).`);
   }
   return { width, height };
 }
@@ -75,7 +77,8 @@ export function checkPngBytes(bytes: Uint8Array): { width: number; height: numbe
 export const PNG_MAX_REDUCTION = 64;
 /**
  * Surface visée au plus par l'écran (points) : au-delà, un `canvas` de la fenêtre n'est plus dessiné de façon sûre (mémoire).
- * Ce n'est pas une borne du service : il contrôle le côté (`DIAGRAM_PNG_LIMITS.maxSide`) et l'accord avec le dessin.
+ * Le service ne la contrôle pas sur l'image reçue (il contrôle le côté, `DIAGRAM_PNG_LIMITS.maxSide`, et l'accord avec le dessin) ;
+ * il s'en sert, comme l'écran, pour n'admettre une réduction que si le dessin à sa taille ne tient pas.
  */
 export const PNG_MAX_PIXELS = 64 * 1024 * 1024;
 
@@ -86,14 +89,18 @@ export function pngSize(drawing: { width: number; height: number }, scale: numbe
 
 const same = (a: { width: number; height: number }, b: { width: number; height: number }) => a.width === b.width && a.height === b.height;
 
-/** Vrai si l'image a les dimensions du dessin attendu, à un agrandissement entier (1 à 4) ou à une réduction 1/2 à 1/64 près. */
+const fits = (size: { width: number; height: number }) => Math.max(size.width, size.height) <= DIAGRAM_PNG_LIMITS.maxSide && size.width * size.height <= PNG_MAX_PIXELS;
+
+/**
+ * Vrai si l'image a les dimensions du dessin attendu, à un agrandissement entier (1 à 4) près, ou — **seulement si le dessin à sa
+ * taille ne tient pas dans les bornes** (côté et surface, comme l'écran) — à une réduction 1/2 à 1/64 près.
+ */
 export function pngMatchesDrawing(image: { width: number; height: number }, drawing: { width: number; height: number }): boolean {
   if (PNG_SCALES.some((k) => same(image, pngSize(drawing, k)))) return true;
+  if (fits(pngSize(drawing, 1))) return false;
   for (let d = 2; d <= PNG_MAX_REDUCTION; d++) if (same(image, pngSize(drawing, 1 / d))) return true;
   return false;
 }
-
-const fits = (size: { width: number; height: number }) => Math.max(size.width, size.height) <= DIAGRAM_PNG_LIMITS.maxSide && size.width * size.height <= PNG_MAX_PIXELS;
 
 /**
  * Facteur choisi par l'écran : 2 si l'image agrandie garde au plus la moitié de la borne de côté (8 192 points) ; sinon 1 si le

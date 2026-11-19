@@ -276,12 +276,18 @@ test('contenus hostiles : collage et dépôt d’image ou de HTML refusés, libe
   writeFileSync(detail.workingPath, JSON.stringify({ schemaVersion: 1, kind: 'mindmap', nodes: [{ id: 'n1', label: 'A', x: 0, y: 0, html: '<img src=x onerror="globalThis.__pwned=8">' }], edges: [] }));
   await api(page, 'documents.syncExternal', { documentId: doc.item.id });
   await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
-  await expect(page.getByTestId('diagram-open-notice')).toHaveText('La version 3 n’est pas un schéma valide : la version 2, la dernière valide, est ouverte. Enregistrer fera la version 4 à partir d’elle ; rien d’autre n’a été modifié.');
+  // Relance 2 : rien n'est « modifié » à l'ouverture ; lecture seule jusqu'au geste explicite « Repartir de cette version ».
+  await expect(page.getByTestId('diagram-open-notice')).toHaveText('La version 3 n’est pas un schéma valide : la version 2, la dernière valide, est ouverte en lecture seule. « Repartir de cette version » permet de l’enregistrer comme version 4 ; rien n’a été modifié.');
   await expect(canvas.locator('[data-diagram-node]')).toHaveCount(4);
-  await expect(page.getByTestId('diagram-version')).toContainText('version 3');
-  await expect(editor).toHaveAttribute('data-dirty', 'true');
-  await expect(page.getByTestId('diagram-export-svg')).toBeDisabled();
+  await expect(page.getByTestId('diagram-version')).toContainText('version 2 (la dernière est la 3)');
+  await expect(page.getByTestId('diagram-version')).toContainText('lecture seule');
+  await expect(editor).toHaveAttribute('data-dirty', 'false');
+  await expect(page.getByTestId('diagram-save')).toHaveCount(0);
+  await expect(page.getByTestId('diagram-export-svg')).toHaveCount(0);
   await shot(page, 'schemas-t2-fichier-refuse');
+  await page.getByTestId('diagram-restart').click();
+  await expect(editor).toHaveAttribute('data-dirty', 'true');
+  await expect(page.getByTestId('diagram-announce')).toHaveText('Vous repartez de la version 2 : Enregistrer fera la version 4.');
   await page.getByTestId('diagram-save').click();
   await expect(page.getByTestId('diagram-announce')).toHaveText('Version 4 du schéma enregistrée.');
   const restored = await api<{ version: number; content: Model }>(page, 'documents.readDiagram', { documentId: doc.item.id });
@@ -305,6 +311,67 @@ test('contenus hostiles : collage et dépôt d’image ou de HTML refusés, libe
   await refused.getByRole('button', { name: 'Retour aux schémas' }).click();
   await expect(page.getByTestId('diagrams-tab')).toBeVisible();
   expect(await page.evaluate(() => (globalThis as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+
+  const outside = seen.requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  expect(outside).toEqual([]);
+  expect(await seen.violations()).toEqual([]);
+  await app.close();
+});
+
+test('format plus récent : la version écrite par une application plus récente n’est jamais masquée (lecture seule, rien n’est enregistré)', async () => {
+  test.setTimeout(240_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  const seen = await watch(page);
+  const projectId = await openProject(page, s, 'Refonte du site');
+  const model = { schemaVersion: 1, kind: 'mindmap', nodes: [{ id: 'n1', label: 'Lancement', x: 0, y: 0 }, { id: 'n2', label: 'Budget', x: 260, y: 0, parent: 'n1' }], edges: [] };
+  const doc = await api<Detail>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: 'Carte partagée', content: model });
+  // Un poste à l'application plus récente a écrit la version 2 au format 2 (avec un champ que ce poste ne connaît pas).
+  const future = { schemaVersion: 2, kind: 'mindmap', theme: 'sombre', nodes: [...model.nodes, { id: 'n3', label: 'Travail de l’autre poste', x: 260, y: 100, parent: 'n1', icon: 'étoile' }], edges: [] };
+  writeFileSync(doc.workingPath, JSON.stringify(future));
+  await api(page, 'documents.syncExternal', { documentId: doc.item.id });
+  const versionsOf = async () => (await api<Detail>(page, 'documents.get', { documentId: doc.item.id })).versions.map((v) => v.version);
+  expect(await versionsOf()).toEqual([1, 2]);
+
+  await tab(page, 'Schémas').click();
+  await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
+  const editor = page.getByTestId('diagram-editor');
+  const notice = page.getByTestId('diagram-open-notice');
+  await expect(notice).toContainText('Ce schéma a été écrit par une version plus récente de l’application (la version 2)');
+  await expect(notice).toContainText('La version 1, la dernière qu’il sait lire, est ouverte en lecture seule ; rien ne sera enregistré ici.');
+  await expect(notice).not.toContainText('pas un schéma valide');
+  await expect(page.getByTestId('diagram-canvas').locator('[data-diagram-node]')).toHaveCount(2);
+  await expect(page.getByTestId('diagram-version')).toContainText('version 1 (la dernière est la 2)');
+  await expect(page.getByTestId('diagram-version')).toContainText('lecture seule');
+  await expect(editor).toHaveAttribute('data-dirty', 'false');
+  await expect(page.getByTestId('diagram-save')).toHaveCount(0);
+  await expect(page.getByTestId('diagram-restart')).toHaveCount(0);
+  await expect(page.getByTestId('diagram-export-png')).toHaveCount(0);
+  await shot(page, 'schemas-r2-format-recent');
+
+  // Au clavier : ni ajout, ni enregistrement.
+  await page.getByTestId('diagram-plan').focus();
+  await page.keyboard.press('Alt+N');
+  await page.keyboard.press('Control+S');
+  await expect(page.getByTestId('diagram-canvas').locator('[data-diagram-node]')).toHaveCount(2);
+  await expect(editor).toHaveAttribute('data-dirty', 'false');
+
+  // Quitter ne propose rien : rien n'est à enregistrer.
+  await tab(page, 'Documents').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await tab(page, 'Schémas').click();
+  await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
+  await expect(notice).toBeVisible();
+  await page.getByTestId('diagram-close').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByTestId('diagrams-tab')).toBeVisible();
+
+  // Rien n'a été enregistré : la version 2 de l'autre poste reste la dernière, intacte.
+  expect(await versionsOf()).toEqual([1, 2]);
+  const latest = await api<Detail>(page, 'documents.get', { documentId: doc.item.id });
+  expect(JSON.parse(readFileSync(latest.versions[1]!.absolutePath, 'utf8'))).toEqual(future);
 
   const outside = seen.requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
