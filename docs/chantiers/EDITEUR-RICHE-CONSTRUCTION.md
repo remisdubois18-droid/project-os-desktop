@@ -1,0 +1,468 @@
+# EDITEUR — Éditeur de texte riche (Lexical) dans la description des cartes, avec souligné et liens
+
+- **Branche** : `claude/editeur-riche`
+- **UC** : UC-16 (correction de la relecture de l'étude)
+- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : niveau 3, Fable 5.2 (sécurité : liens ouverts depuis l'application et texte collé, cas d), signalé au propriétaire
+- **Mission** : Construire l'éditeur riche étudié par BAO-20 (`docs/conception/EDITEUR_RICHE_2026-11-18.md`, intégrée à D-257),
+  dans la **description d'une carte** seulement.
+  - Réponses du propriétaire, mot pour mot :
+    - « Lexical » (2026-11-18, D-255) ;
+    - « Ajouter souligné et liens » (2026-11-19), à la question « garder le format actuel des descriptions — gras, italique,
+      titre, puces —, sans souligné ni lien ? ». Cette réponse **revient sur D-109 P6 pour ces deux formats seulement** :
+      le reste de P6 tient (texte lisible partout, ni image, ni HTML, marques gardées dans les exports).
+  - Tranches de l'étude livrées ici :
+    - **E0 — adoption** des paquets Lexical (version exacte, licence lue, portée limitée) ;
+    - **E1 — conversion propre** entre les blocs de `parseRichText` et les nœuds Lexical, **sans `@lexical/markdown`** ;
+    - **E2 — éditeur dans la description d'une carte** (UC-16) ; la lecture seule reste rendue par `RichText.tsx`.
+  - **Extension de la grammaire T7c** : le **souligné** et les **liens**.
+    - Une écriture en texte brut, lisible partout, sans HTML, sans collision avec les marques existantes. **Décidé par la
+      coordination au moment A** : `++souligné++`, `[texte](https://…)`, `[texte](mailto:…)` ; une adresse nue reste du
+      texte ; **`[texte](http://…)` est aussi un lien** (réponse du propriétaire, D-258, mot pour mot : « Oui, avec un avertissement ») : sa confirmation dit en plus « adresse non chiffrée ». Justification dans « Précisions ».
+    - Liens limités à `https:`, `http:` (avec avertissement) et `mailto:` (retenu). Jamais `javascript:`, `file:`, `data:` ni autre.
+    - Ouverture **confirmée** par une fenêtre qui montre l'adresse complète, posée par le processus principal (demande
+      EDITEUR-D1 **accordée**, CH-129 ; passage borné ci-dessous).
+    - Texte et liens collés : tout format hors grammaire est retiré ; aucun HTML n'est jamais gardé ; aucun `innerHTML`.
+  - Effets à traiter ou à demander : recherche ; exports CSV, classeur, PDF (marques gardées comme P6) ; anonymisation (nom
+    coupé par une marque) ; fichier signé ; document de l'invité.
+  - Propositions de l'étude appliquées en attendant (§ 7, questions 1, 4, 5, 6) : la description d'abord ; un bouton
+    « Modifier le texte avec ses marques » gardé ; marques gardées à l'export ; pas d'échappement.
+  - Corrections de la relecture de l'étude :
+    - Ctrl+U et le collage des formats hors grammaire sont **bloqués avant l'extension** ; ensuite seulement, Ctrl+U = souligné ;
+    - les **51** `<textarea>` de `src/` sont recensés, **sans être touchés** (l'étude en comptait 52) ;
+    - E2 passe par un **passage** sur `DescriptionField.tsx` (fichier de T7c, chantier clos).
+  - **Hors mission** : notes de réunion (E3), compte rendu (E4), recherche et anonymisation sur le texte sans marques (E5),
+    autres champs `longtext`, commentaires, communications.
+
+## Résultats attendus
+
+Chaque étape est livrable seule, dans cet ordre (un commit au moins par étape, essais rouges d'abord).
+
+1. **E0 — Adoption.**
+   - Version exacte `0.53.0` de chaque paquet (dernière au registre le 2026-11-19 : `npm view lexical dist-tags` → `latest`
+     `0.53.0`). Paquets prévus : `lexical`, `@lexical/react`, `@lexical/rich-text`, `@lexical/list`, `@lexical/history`,
+     `@lexical/link` (ajouté par rapport à l'étude, pour les liens), et `@lexical/utils` s'il est importé directement.
+     **Ni `@lexical/markdown`, ni `@lexical/html`, ni `@lexical/yjs` importés.**
+   - Licences lues **sur les paquets installés** (fermeture complète, `license` de chaque paquet, texte `LICENSE`,
+     empreinte SHA-256) et écrites dans `docs/DEPENDENCIES.md` **avant** le commit qui ajoute les paquets.
+   - Preuves : `npm run licenses` ; `tests/unit/licences-lib.test.ts` ; `npm run lint:boundaries` ; un e2e « produit
+     construit » (`tests/e2e/editeur-*.spec.ts`) : aucune chaîne `Lexical.dev` ni `yjs` dans `dist/` (hors `.map`), avis
+     MIT de Lexical présent dans `dist/THIRD_PARTY_NOTICES.txt`.
+2. **E1 — Conversion** `src/renderer/components/rich-editor/marks-lexical.ts` (marques T7c ↔ nœuds Lexical).
+   - Les quatre propriétés de l'étude (§ 3.2) : un texte **sans marque** ressort identique ; un texte **canonique** ressort
+     identique et l'écriture est idempotente ; une entrée hostile (essais de T7c) ne produit ni lien, ni image, ni balise ;
+     **rien n'est écrit tant que la personne n'a rien changé**.
+   - Pertes connues écrites et essayées : lignes vides multiples réduites, liste numérotée renumérotée de 1, une seule
+     marque par passage ; l'adresse d'un lien est réécrite **normalisée** à la première modification (le texte canonique
+     porte l'adresse normalisée).
+   - « Rien n'est écrit sans changement » repose sur un **changement de contenu fait par la personne** (saisie, geste,
+     collage), pas sur la comparaison du texte sérialisé avec le texte stocké.
+   - Garde : aucun import de `@lexical/markdown` ni de `@lexical/html` dans le dépôt.
+   - Preuve : `tests/unit/editeur-conversion.test.ts` (éditeur Lexical sans DOM, `createEditor`), rouges d'abord, au moins
+     trois mutations tuées.
+3. **E2 — Éditeur dans la description, grammaire T7c inchangée.**
+   - Dans la fiche d'une carte, la description s'écrit mise en forme (barre en français, raccourcis Ctrl+B et Ctrl+I). Le
+     texte stocké est **le même** qu'avec T7c, au signe près.
+   - **Ctrl+U ne fait rien** à cette étape. Tout autre format hors grammaire (barré, code, exposant, indice, surlignage,
+     casse) est refusé.
+   - **Collage, dépôt, insertion, copie** : seul `text/plain` est lu. Un collage, un dépôt ou un remplacement par le
+     correcteur (gras, souligné, lien, image, tableau, script, style) ne garde aucun format hors grammaire ni aucun HTML.
+     Copier et couper n'écrivent que `text/plain` (le texte avec ses marques). Détail des gestionnaires dans « Précisions ».
+   - Bouton « Modifier le texte avec ses marques » : rend la zone de texte actuelle de T7c (barre de marques comprise). La
+     bascule entre les deux modes **n'écrit rien**.
+   - Valeur changée de l'extérieur (fiche ouverte, `items.update` d'un autre geste ou remplissage par l'assistant) :
+     l'éditeur se recharge **sans appeler `onChange`** et sans entrer dans l'historique d'annulation.
+   - Lecture seule (carte supprimée) : `RichText.tsx`, inchangé à cette étape.
+   - Preuves : e2e `tests/e2e/editeur-description.spec.ts` : saisie, gras au clavier, Ctrl+U sans effet ; collage HTML
+     piégé par le presse-papiers d'Electron ; dépôt HTML ; remplacement par le correcteur (`insertReplacementText`,
+     correcteur actif, `src/main/main.ts` l. 286) ; collage d'un `application/x-lexical-editor` **forgé** avec un lien
+     `javascript:` et un nœud barré → rien hors grammaire **ni dans le DOM ni dans `items.get`** ; valeur enregistrée
+     relue par `items.get` ; fiche ouverte puis fermée sans changement → aucune écriture ; bascule de mode → aucune
+     écriture ; remplissage par `items.update` puis par l'assistant, fiche ouverte → éditeur rechargé, aucune écriture ;
+     Tab sort de la zone ; Échap et garde de sortie comme avant ; éditeur chargé à la demande (morceau séparé observé).
+     E2e de T7c et d'IA-ANON verts après leurs passages (voir « Passages bornés »).
+4. **Extension : souligné et liens** (noyau, conversion, éditeur, lecture).
+   - Grammaire décidée (coordination, moment A) : `++souligné++` et `[texte](https://adresse)` /
+     `[texte](mailto:nom@domaine.fr)`.
+   - Une règle **pure** du noyau, `src/core/domain/rich-text-links.ts`, dit si une adresse est sûre et rend sa forme
+     normalisée. Elle sert au découpage, à l'éditeur et au processus principal (passage EDITEUR-D1). Une seule règle.
+   - Ctrl+U = souligné. Bouton « Lien » et Ctrl+K : une petite fenêtre demande l'adresse ; une adresse refusée est dite en
+     clair (« Seules les adresses https:// et mailto: sont permises »).
+   - Preuves : `tests/unit/editeur-grammaire.test.ts` et `tests/unit/editeur-liens-surs.test.ts` (table des adresses
+     refusées et permises de « Précisions », rejouée aussi dans l'essai du gestionnaire de `src/main` ; temps borné sur
+     100 000 signes hostiles, dont `[a` répété) ; `tests/unit/t7-texte-riche.test.ts` et
+     `t7-texte-riche-balayage.test.ts` **verts sans changement** ; e2e (Ctrl+U, lien posé, lien refusé).
+5. **Ouverture confirmée d'un lien.**
+   - En lecture (`RichText.tsx`), un lien est un bouton au style de lien, **sans attribut `href`** dans le DOM. Le clic
+     (ou Entrée) appelle `shell.openExternal`. Le **processus principal** rejuge l'adresse et pose la confirmation
+     (`confirmOpenExternal`) : `message` = l'hôte seul (« Ouvrir exemple.fr ? », ou l'adresse de courriel pour `mailto:`) ;
+     `detail` = l'adresse complète normalisée, jamais coupée ; fenêtre attachée à la fenêtre principale ; « Ne pas
+     ouvrir » par défaut et pour Échap. **Une seule confirmation à la fois** : un appel pendant qu'une est ouverte rend
+     `{ opened: false }`. Rien n'est ouvert sans « Ouvrir ». L'écran n'ajoute aucune seconde fenêtre.
+   - Dans l'éditeur, un clic sur un lien n'ouvre rien (il place le curseur).
+   - Preuves : e2e (`dialog.showMessageBox` et `shell.openExternal` remplacés par `app.evaluate` dans l'essai, comme
+     `audit-formats.spec.ts` l. 41 ; le produit ne lit aucune variable d'essai) : « Ne pas ouvrir » → rien d'ouvert ;
+     « Ouvrir » → `shell.openExternal` reçu une fois avec l'adresse normalisée ; message et détail exacts ; un lien dont le
+     **texte ressemble à une adresse d'un autre hôte** (`[https://banque.fr](https://autre.fr)`) → la confirmation montre
+     l'hôte réel `autre.fr` ; second clic pendant la confirmation → `{ opened: false }`. Essai unitaire de
+     `confirmOpenExternal` et du gestionnaire avec de faux `dialog` et `shell` (table des adresses rejouée) ;
+     `tests/unit-web/editeur-*.test.ts` (aucun `href`, nom accessible) ; adresse hostile écrite à la main
+     (`[x](javascript:…)`, `[x](https://a.fr@b.fr)`) → texte, jamais un bouton.
+6. **Effets, prouvés ou demandés.**
+   - `tests/integration/editeur-voyage.test.ts` : une description avec `++souligné++` et un lien traverse le fichier signé
+     (à l'octet près, second poste), l'export CSV (apostrophe devant un texte qui commence par `+`, `csv.ts` l. 14-15), le
+     classeur et un document produit (`{{…}}`), marques gardées.
+   - `tests/integration/editeur-anonymisation.test.ts` : **constats** de l'export anonymisé, sans changer `anonymize.ts` :
+     `++Jean Dupont++` et `[Jean Dupont](https://…)` remplacés ; `++Jean++ Dupont` non remplacé ;
+     `[Jean Dupont](mailto:jean.dupont@…)` : nom remplacé, adresse de courriel gardée en clair. Les deux limites vont en
+     demande à **SAV-ANON-COURRIELS (CH-130)** (voir « Précisions », Effets).
+   - Recherche : constat écrit (marques et adresses visibles dans l'extrait) et demande ; aucun changement de la recherche.
+7. **Guide** : section « Description d'une carte » de `docs/guide/04-projets-vues.md` réécrite (éditeur, souligné, liens,
+   confirmation, collage, bouton « avec ses marques », limites).
+8. **Recensement** des 51 `<textarea>` (`git grep -n '<textarea' -- src`) écrit au journal de cette fiche, fichier et ligne,
+   sans aucun changement de ces zones. Aucun essai ne fige ce nombre (d'autres chantiers en ajoutent).
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/domain/rich-text-links.ts`
+- `src/renderer/components/rich-editor/**`
+- `tests/unit/editeur-*.test.ts`
+- `tests/unit-web/editeur-*.test.ts`
+- `tests/integration/editeur-*.test.ts`
+- `tests/e2e/editeur-*.spec.ts`
+- `tests/fixtures/editeur/**`
+- `docs/chantiers/EDITEUR-RICHE-CONSTRUCTION.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `docs/DEPENDENCIES.md` : une ligne au tableau « Autres composants » (l. 107 et suivantes) et un paragraphe de revue de
+  Lexical (version exacte, paquets importés, fermeture et licences lues, empreintes, `yjs` non regroupé, `Lexical.dev` absent
+  du paquet construit, aucune requête réseau, cadence 0.x). Aucune ligne existante modifiée.
+
+## Passages bornés
+
+Fichiers de T7c (chantier T7-LISTES-A-COCHER, **clos** : la coordination accorde ces passages) :
+
+- `src/core/domain/rich-text.ts` — **étape 4 seulement**.
+  - Type `RichSpan` (l. 12) : deux genres de plus, `'u'` (souligné) et `'link'` (avec `href`, adresse normalisée).
+  - `parseSpans` (l. 30-71) : lecture de `++…++` et de `[texte](adresse)`, l'adresse jugée par `rich-text-links.ts` ; une
+    adresse refusée laisse **tout** le passage en texte. Garanties de l'en-tête gardées : structure plate, marque non
+    fermée = texte, temps linéaire.
+  - En-tête (l. 1-10) : la phrase « jamais un lien » devient « jamais un lien hors des adresses sûres » ; rien d'autre.
+  - `renderPlain` (l. 122-132) : le texte d'un lien sans son adresse, le souligné sans `++`.
+  - Inchangés : `normalizeRichText`, `parseRichText` (règles de blocs), `MAX_RICH_BLOCKS`.
+- `src/renderer/features/projects/RichText.tsx` — étape 4 et 5 : `Spans` (l. 8-14) rend `u` par `<u>` et `link` par le
+  composant de lien de `components/rich-editor/` ; une ligne d'import ; une ligne d'import de la feuille de style du dossier
+  `rich-editor`. Jamais `<a`, jamais `href`.
+- `src/renderer/features/projects/DescriptionField.tsx` — étape 3 : la branche modifiable (l. 61-100) rend l'éditeur de
+  `components/rich-editor/` par défaut, et la zone de texte actuelle (barre et aperçu compris, inchangés) derrière le
+  bouton « Modifier le texte avec ses marques ». La branche lecture seule (l. 58-60) et les propriétés du composant
+  (l. 23-41) **ne changent pas** : `ItemEditor.tsx` n'est pas touché. Étape 4 : le geste « Souligné » dans `GESTURES`.
+- `src/renderer/features/projects/rich-text-text.ts` — `RICH_HINT` (l. 14) réécrit (il dit aujourd'hui « ni lien
+  cliquable ») ; `RichGesture` (l. 17) reçoit `'underline'` ; `MARKS` (l. 24, son type `Record<'bold' | 'italic', string>`
+  compris) reçoit `underline: '++'` ; la condition de `applyGesture` (l. 30) inclut `'underline'` ; des constantes
+  nouvelles pour la zone « avec ses marques » (libellé « Souligné »). Aucune autre ligne. Les libellés de l'éditeur
+  vivent dans `rich-editor/` ou lui sont passés en propriétés : `components/` n'importe jamais `features/`.
+- `tests/unit-web/t7-description-ecrans.test.ts` — seulement le bloc `it('garde les repères du champ…')` (l. 32-42) :
+  élément qui porte l'`id`, libellés de la barre, phrase d'aide. Les autres blocs restent verts sans changement.
+- `tests/e2e/t7-description.spec.ts` — seulement les lignes qui remplissent ou lisent la zone `#item-f-description`
+  (l. 53-62, 96, 109, 118-129) : passer d'abord par « Modifier le texte avec ses marques », ou lire la zone de l'éditeur,
+  pour garder le sens du parcours. Les attentes sur le texte enregistré ne changent pas. Accordé d'avance : seulement
+  l'adaptation du geste.
+- `tests/e2e/ia-anon-etape3.spec.ts` (IA-ANON, clos) — l. 118-123 seulement : lecture du champ `#item-f-description`
+  (`toHaveValue`) adaptée à l'éditeur ; la marque « Rempli par l'assistant » et ses attentes ne changent pas. Accordé
+  d'avance : seulement l'adaptation du geste.
+- `tests/unit/t7-texte-riche.test.ts`, `t7-texte-riche-balayage.test.ts`, `tests/integration/t7-texte-riche-voyage.test.ts` :
+  **aucun passage** ; ils doivent rester verts. S'ils rougissent, écris une demande. N'écris ni `<a ` ni `innerHTML`
+  dans les fichiers que balaie `t7-texte-riche-balayage.test.ts`, **même en commentaire**.
+
+Demande EDITEUR-D1 **accordée** (CH-129), étape 5. **Par exception à la règle `src/main/**` des « Règles de la session »**,
+ces fichiers d'autres zones (COORD) sont permis, pour ce seul changement :
+
+- `src/core/contracts/api/shell.ts` : une entrée `'shell.openExternal': z.strictObject({ url: z.string().min(1).max(2048) })`
+  dans `shellParams`, et son résultat `{ opened: boolean }` dans le type des résultats. Rien d'autre.
+- `src/main/shell-handlers.ts` : un gestionnaire `'shell.openExternal'` placé après `shell.openPath` (l. 111-124), et une
+  fonction exportée et essayable `confirmOpenExternal(dialogs, window, href)` sur le modèle de `chooseSaveTarget`
+  (l. 34-62 : `showMessageBox`, `defaultId` et `cancelId` sur « Ne pas ouvrir », `noLink`). Le gestionnaire rejuge l'adresse
+  par `rich-text-links.ts`, refuse si une confirmation est déjà ouverte, confirme, puis appelle
+  `shell.openExternal` avec **la forme normalisée qu'il a lui-même calculée**. **Aucun autre fichier de `src/main`.**
+- `src/backend/modules/shell/index.ts` : une ligne `'shell.openExternal': unsupported` (comme l. 17-32).
+- `src/core/access/catalog.ts` : un bloc commenté « EDITEUR » juste après l. 187, une entrée
+  `'shell.openExternal': always('Ouvrir un lien dans le navigateur ou la messagerie du poste', 'workspace', POSTE)`. Aucun
+  groupe nouveau.
+- `tests/unit/access.test.ts` l. 165-178 : plafond des méthodes « toujours permises » = valeur lue à l'intégration + 1, et
+  sa ligne de commentaire (« EDITEUR : `shell.openExternal`… »).
+- Journal § 8 de `docs/CONTRACTS.md` et note à `docs/securite/SEC01_MODELE_MENACES.md` (surface nouvelle « adresse
+  extérieure ouverte ») : **ne les modifie pas**. Écris le texte proposé au journal de cette fiche ; l'orchestrateur le verse.
+- Le préload ne change pas (générique, `src/preload/preload.ts` l. 14-15).
+
+Fichier partagé hors ajout :
+
+- `docs/guide/04-projets-vues.md` — seulement la section « Description d'une carte » (l. 461-482, jusqu'avant « La case
+  « Terminé » d'une carte »), réécrite. Les sections voisines (« Le Gantt » de BAO-3, autres) ne sont pas touchées.
+
+Zone COORD (lignes nommées ; la coordination les fusionne à la main, comme BAO-6 et BAO-3 à D-256) :
+
+- `package.json` : une ligne par paquet de l'étape 1 dans `devDependencies`, version exacte `0.53.0`, sans `^` ni `~`. Rien
+  dans `dependencies` (règle de D-226, essai `paquet-sans-dependance-execution`).
+- `package-lock.json` : seulement ce que `npm install --save-dev --save-exact` écrit pour ces paquets. Conflit attendu avec
+  tout chantier de la vague qui ajoute un paquet : l'orchestrateur régénère le verrou à l'intégration.
+- `scripts/licences-lib.mjs` : ajouter les noms des paquets importés dans le tableau `SHIPPED` (l. 13), rien d'autre.
+- `scripts/dependency-scopes.mjs` : une ligne de commentaire et une entrée par paquet importé à la fin de `SCOPED_EXTERNAL`
+  (avant `];`, l. 32), permise seulement sous `renderer/components/rich-editor/`. Les sous-chemins de `@lexical/react`
+  (`@lexical/react/LexicalComposer`…) sont décrits par l'expression de l'entrée.
+- `src/renderer/components/icons.tsx`, seulement si une icône manque : des lignes d'export nommées nouvelles.
+
+## Règles de la session (communes aux chantiers de D-258)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour EDITEUR
+
+**À lire d'abord**
+
+- L'étude **en entier** : `docs/conception/EDITEUR_RICHE_2026-11-18.md` (§ 1.1, § 2, § 3.2, § 4, § 5, § 6 lignes E0 à E2,
+  § 7) et sa fiche `docs/chantiers/BAO-20-EDITEUR-RICHE.md`. Ne refais pas ses mesures ; cite-les.
+- Décision P6 de T7 : `docs/chantiers/T7-LISTES-A-COCHER.md` l. 22, 111, 218 (D-109). Le propriétaire n'y revient que pour
+  le souligné et les liens.
+- [V] `@lexical/link@0.53.0` dépend de `lexical`, `@lexical/a11y`, `@lexical/html`, `@lexical/utils`, `@lexical/internal`,
+  `@lexical/extension` (`npm view`, 2026-11-19). `@lexical/html` entre donc dans la fermeture : il est **regroupé
+  peut-être, jamais importé** par le code du produit. Vérifie ce que Vite regroupe réellement.
+
+**Réutiliser l'existant (règle CH-12)**
+
+- Grammaire : `parseRichText` (`src/core/domain/rich-text.ts` l. 78) est **la seule** grammaire. La conversion lit ses blocs
+  et écrit les mêmes marques. Aucune seconde grammaire dans `rich-editor/`.
+- Rendu en lecture : `RichText.tsx`. L'éditeur ne rend pas la lecture seule.
+- Gestes de la zone « avec ses marques » : `applyGesture` (`rich-text-text.ts` l. 27-41), étendu par passage.
+- Confirmation : modèle de `chooseSaveTarget` (`src/main/shell-handlers.ts` l. 34-62 : `showMessageBox`, bouton sûr par
+  défaut `defaultId`/`cancelId`, textes en français), pour `confirmOpenExternal`. Dans l'écran, `Modal`
+  (`components/ui.tsx` l. 196) pour la petite fenêtre qui demande l'adresse d'un lien : importé, jamais modifié.
+- Adresse : `new URL` est permis dans le noyau (`src/core/providers/endpoint.ts` l. 38 le fait déjà).
+- Ctrl+K est libre dans l'éditeur : la recherche globale ne le prend pas dans une zone `contenteditable`
+  (`src/renderer/features/search/use-search.ts` l. 216-218, 226-230). Ne modifie pas ce fichier.
+- Thème : jetons de `src/renderer/styles.css` seulement (clair et sombre) ; aucune ligne de `styles.css` ni de
+  `features/projects/rich-text.css` n'est modifiée ; la feuille de l'éditeur vit dans `rich-editor/`.
+- Chargement à la demande, comme la vue Gantt (`PlanningSwitch.tsx`, `lazy(() => import(...))`), prouvé par e2e ; poids
+  mesuré au journal (JavaScript compressé ajouté au premier chargement et au morceau de l'éditeur).
+
+**Grammaire du souligné et des liens (décidée par la coordination au moment A)**
+
+- Règles communes, décidées :
+  - une suite de `+` d'une longueur **autre que 2** n'est jamais une marque (`+++a+++` reste du texte) ;
+  - la **première marque ouvrante, de gauche à droite**, l'emporte ; son contenu est du **texte brut**
+    (`**[a](https://x)**` = du gras qui montre le lien écrit, sans lien) ;
+  - un drapeau « introuvable » pour `[` (fermeture `](…)` absente), comme `strongGone` (`rich-text.ts` l. 33) : temps
+    linéaire.
+
+- **Souligné : `++texte++`.**
+  - Le signe `+` n'est pas une marque de T7c. `++` s'écrit au clavier et se lit sans l'application (même convention que
+    l'extension « insertion » de plusieurs outils Markdown).
+  - Écarté : `__texte__`. Le `_` sert dans les noms de fichiers (`__init__.py`, `nom_de_fichier`), et surtout il est dans la
+    classe des signes qui empêchent de reconnaître un nom à l'export anonymisé (`src/backend/modules/backup/anonymize.ts`
+    l. 324 et 327 : `_` exclu avant et après). `__Jean Dupont__` **ne serait pas anonymisé** ; `++Jean Dupont++` l'est
+    (`+` n'est pas dans la classe) [V lecture].
+  - Écarté : `~~` (barré en Markdown, confusion) ; `<u>` (HTML, contraire à P6).
+  - Collision à éviter : `C++`, `i++`. Règle : `++` n'ouvre que s'il n'est **pas précédé** d'une lettre ou d'un
+    chiffre et s'il est suivi d'un signe non blanc ; il ne ferme que s'il est précédé d'un signe non blanc et **pas suivi**
+    d'une lettre ou d'un chiffre. Essais : `C++ et C++` reste du texte ; `i++ ; j++` aussi.
+  - Comme `**` : non vide, non fermé = texte, aucune imbrication, dans une ligne ou un paragraphe.
+- **Lien : `[texte](adresse)`.**
+  - Forme connue (Markdown, Trello, GitHub), lisible dans un CSV ou un document produit. Les signes `[`, `]`, `(`, `)` ne
+    sont pas des marques de T7c.
+  - Texte : non vide, sur une ligne, sans `]` ; texte brut (aucune marque interprétée dedans).
+  - Adresse : sans blanc, sans `(`, `)`, `<`, `>`, `"`, accent grave, caractère de contrôle ; 2 048 signes au plus ;
+    acceptée seulement si `rich-text-links.ts` la dit sûre. Sinon **tout** le passage reste du texte.
+  - Une adresse nue (`https://exemple.fr` seul) **reste du texte** : aucun lien automatique. Les textes existants ne
+    changent pas d'aspect, sauf ceux qui contiennent déjà `[x](https://…)` (voulu).
+  - L'éditeur écrit l'adresse normalisée et code `(` et `)` en `%28` et `%29` (sinon le lien se casserait à la relecture).
+- **Adresses sûres (`rich-text-links.ts`)** — règle décidée :
+  - la chaîne **brute** est jugée **avant** `new URL` : refus si elle contient `\`, un blanc, un caractère de `CONTROLS`
+    (`rich-text.ts` l. 22), ou dépasse 2 048 signes ;
+  - `https:` : la chaîne doit commencer par `https://` exactement (casse ignorée) ; puis `new URL`, `protocol === 'https:'`,
+    hôte non vide, `username` et `password` vides (`https://banque.fr@autre.fr` refusé : usurpation) ;
+  - `http:` (réponse du propriétaire, D-258) : mêmes contrôles avec `http://` exact et `protocol === 'http:'` ; la confirmation
+    ajoute « adresse non chiffrée » ;
+  - `mailto:` : expression stricte sur la chaîne brute `^mailto:[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$` (ni `%`,
+    `?`, `,`, `;`, `&`) ;
+  - tout le reste refusé : `javascript:`, `file:`, `data:`, `vbscript:`, `blob:`, `about:`, `ftp:`,
+    `smb:`, `//hôte`, adresse relative ;
+  - forme normalisée = `URL.href` (un nom de domaine accentué devient `xn--…` : protection contre les lettres sosies). Le
+    processus principal n'ouvre que la forme normalisée **qu'il a lui-même calculée**.
+  - Table d'essais obligatoire (dans `editeur-liens-surs.test.ts` **et** dans l'essai du gestionnaire de `src/main`), en
+    plus des refus ci-dessus : `https:\\x`, `https:/x`, `https:x`, `ht\ttps://x`, ` https://x`, `HTTPS://X`,
+    `https://a%40b@c`, `https://@b.fr`, `https://é.fr` (→ `xn--`), `https://0x7f.1`, `https://%65x.fr`,
+    `mailto:a@b.fr?body=x`, `mailto:a@b.fr%3Fsubject=x`, `MAILTO:a@b.fr`, `mailto:a@b.fr,c@d.fr`. Chaque attente
+    (refus, ou forme normalisée exacte) est écrite à la main.
+- **Une marque par passage** (structure plate de T7c) : appliquer un format retire les autres sur la sélection. Si des
+  nœuds en portent plusieurs (cas imprévu), la conversion garde, dans l'ordre, lien, gras, italique, souligné ; essai.
+- **Pas d'échappement** (question 6 de l'étude) : `**a**` ou `++a++` tapés comme texte redeviennent une marque à la
+  relecture. Dis-le au guide. Tu peux, en option, transformer la frappe de `**a**` en gras (sans `@lexical/markdown`).
+
+**Éditeur Lexical : pièges et gardes (sécurité, niveau 3)**
+
+- Nœuds déclarés : paragraphe, texte, saut de ligne, titre (niveau 2 seulement, écrit `## `), liste et élément de liste, et
+  lien (étape 4). Aucun autre (citation, code, tableau, image, nœud décoré).
+- **Formats** : un gestionnaire de `FORMAT_TEXT_COMMAND` à la priorité la plus haute refuse tout format hors grammaire
+  (étape 3 : tout sauf `bold` et `italic` ; étape 4 : plus `underline`). Ctrl+U, `formatUnderline` venu de `beforeinput`
+  et les autres chemins passent tous par cette commande : vérifie-le par e2e.
+- **Collage et dépôt** : gestionnaires de `PASTE_COMMAND` et `DROP_COMMAND` à la priorité la plus haute. Ils lisent
+  **seulement** `text/plain`, jamais `text/html` ni `application/x-lexical-editor` (le format interne de Lexical, qu'il lit
+  avant tout le reste). Le texte collé passe par la même lecture que E1 (`parseRichText` → nœuds) : ce qui est vu est ce
+  qui sera stocké. Aucun `DOMParser`, aucun `$generateNodesFromDOM`.
+- **Insertion** : gestionnaire de `CONTROLLED_TEXT_INSERTION_COMMAND` à la priorité la plus haute : un `InputEvent`
+  n'apporte que `text/plain` (ou `event.data`), y compris le remplacement par le correcteur (`insertReplacementText`).
+- **Transformations de nœud (défense en profondeur)** : `TextNode` → retire tout bit de format hors grammaire, `style`,
+  `mode`, `detail` ; éléments → format (alignement), retrait et direction remis à zéro ; `FORMAT_ELEMENT_COMMAND` refusée.
+- **Copier, couper** : `COPY_COMMAND` et `CUT_COMMAND` n'écrivent que `text/plain`, le texte avec ses marques, jamais
+  `text/html` ni `application/x-lexical-editor`.
+- **Vérifie ces chemins sur le code de Lexical 0.53.0 avant de coder** (quelles commandes portent réellement le collage,
+  le dépôt, `beforeinput` et la copie) ; écris au journal ce que tu as lu.
+- **Liens dans l'éditeur** : le nœud de lien de `@lexical/link` pose `href` dans le DOM. Remplace-le (nœud propre qui
+  n'écrit pas `href`, ou garde prouvée) ; un clic dans l'éditeur n'ouvre rien. Toute création de nœud de lien passe par
+  `rich-text-links.ts` ; une transformation de nœud défait tout lien dont l'adresse n'est pas sûre (défense en profondeur).
+  N'emploie pas la création de lien au collage de `LinkPlugin` ni `AutoLinkPlugin`.
+- **Indentation** : Tab sort de la zone (aucun greffon d'indentation) ; la commande d'indentation est refusée (pas de liste
+  dans une liste).
+- **Rien n'est écrit à l'ouverture** : `onChange` n'est appelé qu'après un **changement de contenu fait par la
+  personne** (pas sur la comparaison du texte sérialisé avec le texte stocké). Une mise à jour de sélection seule
+  n'appelle rien. Fiche ouverte puis fermée → aucune écriture, aucune garde de sortie (e2e).
+- **Valeur venue de l'extérieur** : quand `value` diffère du dernier texte écrit par l'éditeur, l'éditeur se recharge sans
+  appeler `onChange` et sans entrer dans l'historique d'annulation. La bascule entre les deux modes n'écrit rien.
+- Accessibilité : la zone porte `id` (repris de `FormField`, l'erreur de champ y met le focus), `aria-labelledby`,
+  `aria-describedby`, `aria-invalid` (l'étude, § 5.1, cite les propriétés acceptées) ; barre `role="toolbar"`, un seul arrêt
+  de tabulation, flèches, `aria-pressed` selon la sélection ; libellés « Gras », « Italique », « Souligné », « Titre »,
+  « Liste à puces », « Liste numérotée », « Lien », « Modifier le texte avec ses marques ». Pas d'axe-core : ne l'ajoute
+  pas ; prouve les attributs par e2e ou `unit-web`.
+- Aucun `innerHTML`, `dangerouslySetInnerHTML`, `insertAdjacentHTML`, `outerHTML`, `document.write` : essai de balayage
+  propre `tests/unit/editeur-balayage.test.ts` sur `rich-editor/**` et `rich-text-links.ts` (même forme que
+  `t7-texte-riche-balayage.test.ts` l. 17), plus l'absence d'import de `@lexical/markdown`, `@lexical/html`,
+  `@lexical/yjs`, `@lexical/clipboard` et de lecture de `text/html`.
+- La configuration `unit-web` n'a pas de DOM (rendu statique `renderToStaticMarkup`) et n'inclut pas `.test.tsx` (constat de
+  BAO-3) : le comportement de l'éditeur se prouve par e2e ; la conversion, par `createEditor` sans DOM dans `tests/unit`.
+
+**Ouverture d'une adresse : ce qui existe [V]**
+
+- **Aucun `shell.openExternal`** dans `src/`. Le contrat `shell` (`src/core/contracts/api/shell.ts` l. 57-103) n'a que
+  `openPath` pour ouvrir quelque chose, borné aux fichiers de l'espace (`src/main/shell-handlers.ts` l. 111-124).
+- Protections de la fenêtre (`src/main/main.ts` l. 296-306) : `setWindowOpenHandler` → `deny` ; `will-navigate`,
+  `will-redirect`, `will-frame-navigate` refusés hors de l'origine de confiance ; `sandbox`, `contextIsolation`,
+  `nodeIntegration: false` (l. 279-291) ; politique de contenu (`src/renderer/index.html` l. 7). Un `<a href>` dans l'écran
+  n'ouvrirait donc rien : ni navigation, ni fenêtre. Il faut une méthode du processus principal.
+- Le préload est générique (`src/preload/preload.ts` l. 14-15, `invoke(method, params)`) : **aucun changement de préload**.
+- Demande voisine toujours ouverte : **M365-D1** (`docs/chantiers/CONN-M365-OUTLOOK.md` l. 88-98) : ouvrir l'adresse
+  d'autorisation de Microsoft, hôtes en liste fermée, `https` seulement ; interface `setOAuthBrowser` jamais appelée
+  (`src/backend/modules/connectors/oauth-browser.ts` l. 1-30). Ne la touche pas ; la coordination peut servir les deux
+  besoins par un même gestionnaire.
+- `shell.*` est une méthode du poste (`STATION_METHOD_PATTERNS`, `src/core/contracts/capture.ts` l. 55) : jamais
+  journalisée, hors des inventaires de réplication. L'adresse ouverte n'est donc écrite nulle part.
+- **EDITEUR-D1 est accordée (CH-129)** : voir le passage borné « Demande EDITEUR-D1 ». La confirmation est **dans le
+  processus principal** (décidé) : elle tient même si l'écran est compromis ; l'écran n'ajoute aucune seconde fenêtre.
+  Textes de `confirmOpenExternal` : `title` « Ouvrir un lien », `message` = l'hôte seul (« Ouvrir exemple.fr ? ») ou
+  l'adresse de courriel, `detail` = l'adresse complète normalisée et « Ce lien ouvre votre navigateur » (ou « votre
+  messagerie »), boutons « Ouvrir » et « Ne pas ouvrir ».
+- L'écran ne fait **aucun appel « pour voir »** : il appelle `shell.openExternal` seulement au clic de la personne ; en
+  équipe, il passe par `permissionFor` / `callIfAllowed` (`src/renderer/components/permissions.ts` l. 72-87).
+- Texte proposé, à écrire au journal de cette fiche pour l'orchestrateur : une ligne du journal § 8 de `docs/CONTRACTS.md`
+  (méthode `shell.openExternal` ajoutée, paramètres, résultat, confirmation par le processus principal) et une note pour
+  `docs/securite/SEC01_MODELE_MENACES.md` (surface « adresse extérieure ouverte », règle unique, confirmation dans le
+  processus principal, une seule à la fois).
+
+**Effets (à traiter ou à demander)**
+
+- **Stockage, réplication, fichier signé** : aucun changement. La description reste dans `items.fields`
+  (`recovery-fields.ts` l. 113 et 115 : `fields.*`, dernier qui écrit l'emporte par champ). Essai de voyage nouveau (étape 6).
+- **Recherche** (`src/backend/modules/search/service.ts` l. 209) : le texte est lu avec ses marques. `++` et `[…](…)`
+  apparaissent dans l'extrait de 120 signes ; un mot coupé par `++` n'est pas trouvé ; l'adresse d'un lien est cherchable.
+  Le filtre du tableau fait de même (`src/renderer/features/projects/views/kanban-filter.ts` l. 106). **Demande** (E5, hors mission) : chercher dans
+  `renderPlain`. Aucun changement ici.
+- **Exports de vue** (proposition 5 de l'étude) : marques gardées. CSV : une description qui commence par `++` reçoit
+  l'apostrophe de protection (`src/core/domain/csv.ts` l. 14-15) ; classeur et PDF coupés à 32 767 signes
+  (`documents/export-view.ts` l. 100-107). Documents produits : marques en texte (`src/core/documents/wordml.ts` l. 139-148,
+  `src/core/documents/odf.ts` l. 170-199). Le lien n'est **pas** rendu cliquable dans un document (hors mission).
+- **Anonymisation de l'export** (`src/backend/modules/backup/anonymize.ts` l. 320-330, zone SAV, actif) : ne le modifie
+  pas. Deux limites à écrire en **demande** : nom coupé par une marque (`++Jean++ Dupont`, `**Jean** Dupont`) ; adresse de
+  courriel d'un lien `mailto:` gardée en clair (`[Jean Dupont](mailto:jean.dupont@…)`). La demande va à
+  **SAV-ANON-COURRIELS (CH-130)**, même famille que les adresses des destinataires. L'essai de l'étape 6 **constate** ; il ne fige pas la fuite comme voulue (l'attente est écrite
+  « limite connue », pour être retournée quand SAV corrigera).
+- **IA** : la description ne part que si la classe `project.long-text` est cochée (`core/providers/data-classes.ts`) ; le
+  masquage d'IA-ANON reconnaît le courriel d'un `mailto:` (`src/core/providers/anonymize.ts` l. 109, `EMAIL`). Aucun
+  changement ; une ligne d'essai le constate.
+- **Document de l'invité** : la description n'est pas dans le document d'une réunion (`guestMeetingDocumentSchema`,
+  `core/contracts/api/meetings.ts` l. 607-631) ; un invité qui lit une carte (`items.get`) voit le rendu de `RichText.tsx`,
+  liens compris, avec la même confirmation. Rien d'autre.
+- **Communications** : second découpage de marques (`core/communications/render.ts` l. 89-119) ; ni souligné ni lien n'y
+  sont ajoutés (hors mission).
+- **Champs « Lien »** des méthodes (type `url`, `src/core/domain/fields.ts` l. 36, qui permet aussi `http:` et `file:`) :
+  hors mission ; ils restent du texte saisi. Ne leur applique pas la règle nouvelle.
+
+**Inventaires et listes figées**
+
+- Aucune table, aucune migration, aucun module nouveau. Rien à ajouter dans :
+  - `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
+    `tests/integration/f3b-garde-inventaire.test.ts` (`shell.*` est une méthode du poste) ;
+  - `tests/unit/migrations-frozen.test.ts` ; `tests/integration/connectors-portees.test.ts` ;
+  - `tests/unit/presets-sans-assistant.test.ts` (aucun assistant touché) ;
+  - `src/backend/modules/backup/anonymize.ts` (aucune table nouvelle).
+- Catalogue des droits : seulement par le passage EDITEUR-D1 (bloc commenté « EDITEUR », aucun groupe).
+- Essais d'autres zones à rejouer (un rouge légitime → demande ; l'orchestrateur adapte) :
+  - `tests/unit/licences-lib.test.ts` (cohérence `SCOPED_EXTERNAL` / `SHIPPED`), `tests/unit/paquet-sans-dependance-execution.test.ts`,
+    `tests/unit/bundle-net.test.ts`, `tests/unit/b1-portee-pdfjs.test.ts`, `tests/unit/bao3-garde-licence.test.ts` (verrou) ;
+  - `tests/unit/access.test.ts` : adapté par toi au passage EDITEUR-D1 (plafond + 1) ; l'orchestrateur recale la valeur à
+    l'intégration ;
+  - essais de mots : `tests/unit-web/e-methode-mots.test.ts`, `aud-1-mots`, `aud-8-mots`, et l'e2e `guide-captures.spec.ts`
+    si la section du guide a une capture ;
+  - e2e de la fiche d'une carte et du tableau : `t7-description.spec.ts` (après passage) et ceux qui ouvrent la fiche d'une
+    carte et remplissent sa description : `ia-anon-etape3.spec.ts` (passage accordé, l. 118-123).
+- Fin : `node scripts/controle/check-overlaps.mjs --statique --chantier EDITEUR`.
+
+**Chevauchements de la vague (D-258)**
+
+- SAV-ANON-COURRIELS (export anonymisé, zone SAV) : même famille de fuite (adresses de courriel). Aucun fichier commun :
+  tes constats vont en demande, jamais dans `anonymize.ts`.
+- IA-REF (champ « référence » rempli par l'assistant) : aucun fichier commun. Si l'assistant remplit une description, le lien
+  qu'il écrit passe par la même règle et la même confirmation.
+- GANTT-LIENS : le mot « lien » désigne là un lien entre éléments. Nomme tes symboles sans ambiguïté (`RichLink`,
+  `richLink…`, « lien vers une adresse ») ; section du guide différente.
+- SCHEMAS, SONDAGES : conflit possible seulement sur `package.json`, le verrou, `SHIPPED`, `SCOPED_EXTERNAL` et
+  `docs/DEPENDENCIES.md` s'ils ajoutent un paquet. Le recensement des `<textarea>` ne fige rien.
+
+## Demandes au coordinateur
+
+(aucune pour l'instant)
+
+## Questions au propriétaire
+
+1. **[Répondu le 2026-11-19, D-258 : « Oui, avec un avertissement »]** Les adresses `http://` (sans « s »), fréquentes sur un
+   intranet, deviennent des liens comme `https://` ; la confirmation posée par le processus principal ajoute « adresse non
+   chiffrée » (dans `detail`, et le `message` garde l'hôte). Mêmes contrôles de la chaîne brute que pour `https://`
+   (`http://` exact, casse ignorée, ni `\`, ni blanc, ni contrôle, 2 048 signes au plus, `username` et `password` vides).
+   Essais : la table des adresses est rejouée avec `http://` ; la confirmation d'un lien `http://` montre l'avertissement,
+   celle d'un lien `https://` ne le montre pas.
+
+## Journal
+
+2026-11-19 — fiche écrite au moment A (D-258).
+
+2026-11-19 — fiche corrigée après la relecture indépendante du moment A (verdict « à corriger avant lancement ») :
+grammaire décidée par la coordination, EDITEUR-D1 accordée (CH-129) en passage borné, collage et insertion (B2), règle des
+adresses (B3), passages accordés d'avance (I1), valeur venue de l'extérieur (I2), confirmation (I3), `rich-text-text.ts`
+(I4), pertes connues (I6), mineurs.
+2026-11-19 — réponse du propriétaire « Oui, avec un avertissement » (liens `http://`) inscrite par la coordination (D-258).
