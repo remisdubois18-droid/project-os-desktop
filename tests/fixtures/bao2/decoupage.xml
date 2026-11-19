@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project"><Name>decoupage.xml</Name>
+<Tasks>
+<Task><UID>0</UID><ID>0</ID><Name>Refonte</Name><OutlineLevel>0</OutlineLevel><Summary>1</Summary></Task>
+<Task><UID>1</UID><ID>1</ID><Name>Lot conception</Name><OutlineLevel>1</OutlineLevel><OutlineNumber>1</OutlineNumber><WBS>1</WBS><Summary>1</Summary><Start>2031-10-13T08:00:00</Start><Finish>2031-10-24T17:00:00</Finish></Task>
+<Task><UID>2</UID><ID>2</ID><Name>Cadrer</Name><OutlineLevel>2</OutlineLevel><OutlineNumber>1.1</OutlineNumber><WBS>1.1</WBS><Summary>0</Summary><Start>2031-10-13T08:00:00</Start><Finish>2031-10-17T17:00:00</Finish></Task>
+<Task><UID>3</UID><ID>3</ID><Name>Maquetter</Name><OutlineLevel>2</OutlineLevel><OutlineNumber>1.2</OutlineNumber><WBS>1.2</WBS><Summary>1</Summary><Start>2031-10-20T08:00:00</Start><Finish>2031-10-24T17:00:00</Finish></Task>
+<Task><UID>4</UID><ID>4</ID><Name>Atelier utilisateurs</Name><OutlineLevel>3</OutlineLevel><OutlineNumber>1.2.1</OutlineNumber><WBS>1.2.1</WBS><Summary>0</Summary><Start>2031-10-20T08:00:00</Start><Finish>2031-10-21T17:00:00</Finish></Task>
+<Task><UID>5</UID><ID>5</ID><Name>Lot réalisation</Name><OutlineLevel>1</OutlineLevel><OutlineNumber>2</OutlineNumber><WBS>2</WBS><Summary>1</Summary><Start>2031-10-27T08:00:00</Start><Finish>2031-11-07T17:00:00</Finish></Task>
+<Task><UID>6</UID><ID>6</ID><Name>Développer</Name><OutlineLevel>3</OutlineLevel><OutlineNumber>2.1.1</OutlineNumber><WBS>2.1.1</WBS><Summary>0</Summary><Start>2031-10-27T08:00:00</Start><Finish>2031-11-03T17:00:00</Finish></Task>
+<Task><UID>7</UID><ID>7</ID><Name>Recetter</Name><OutlineLevel>2</OutlineLevel><OutlineNumber>2.2</OutlineNumber><WBS>2.2</WBS><Summary>0</Summary><Start>2031-11-04T08:00:00</Start><Finish>2031-11-07T17:00:00</Finish></Task>
+</Tasks>
+<Resources></Resources><Assignments></Assignments></Project>

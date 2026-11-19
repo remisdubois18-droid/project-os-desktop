@@ -1,0 +1,10 @@
+MPX,Microsoft Project for Windows,4.0,ANSI
+12,1,0,8:00,/,:,am,pm,0,0
+30,Refonte
+61,1,3,50,51
+70,Lot conception,1,13/10/31,24/10/31
+70,Cadrer,2,13/10/31,17/10/31
+70,Maquetter,2,20/10/31,24/10/31
+70,Atelier utilisateurs,3,20/10/31,21/10/31
+70,Lot realisation,1,27/10/31,07/11/31
+70,Recetter,2,04/11/31,07/11/31

@@ -25,6 +25,7 @@ import { DELIMITER_LABELS } from '../../../core/imports/csv';
 import { AMBIGUOUS_DATES_PREFIX } from '../../../core/imports/plan';
 import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
+import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
 import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
 
 export const STATUS_LABELS: Record<ImportRowStatus, string> = {
@@ -361,6 +362,7 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
                 </select>
               </FormField>
             )}
+            <ImportHierarchyField preview={preview} settings={settings} onChange={onChange} />
             <FormField label="Encodage" htmlFor="imports-encoding" hint={!unread && s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
               <select
                 id="imports-encoding"
@@ -677,6 +679,7 @@ function PreviewStep({
                 <td>
                   <Badge tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Badge>
                   {r.duplicateOf !== null && <div className="small">Doublon de la ligne {r.duplicateOf}</div>}
+                  {r.parentLine !== undefined && <div className="small" data-imports="sous-la-ligne">sous la ligne {r.parentLine}</div>}
                   {r.decisionTaken && (
                     <div>
                       <Badge tone="warning">Décision importée comme prise</Badge>

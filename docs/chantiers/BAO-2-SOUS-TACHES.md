@@ -432,6 +432,13 @@ Recopiées et complétées par la session (2026-11-19). Les demandes 1 à 7 sont
    majuscules, ou garder le refus « malformed » (limite écrite).
 10. **Journal (`JournalPage.tsx` l. 378, `audit.ts` l. 702)** : affiche « parentId : <identifiant> → <identifiant> » (limite
     déjà écrite par la fiche) ; un libellé peut reprendre `parentChangeText`.
+11. **Code d'avertissement de l'import — nouveau (étape 4).** `IMPORT_WARNING_CODES` (`api/imports.ts` l. 294-305) n'est
+    pas dans le passage accordé : les avertissements de hiérarchie (saut de niveau, parent non importé, plus de 10 niveaux)
+    passent par le code générique existant `method_rule` (comme les dates ambiguës). Proposition : un code `hierarchy`
+    ajouté à la liste, et `plan.ts` qui l'emploie (une ligne).
+12. **Colonne « Niveau hiérarchique » d'un MPX à libellés propres — nouveau.** Un MPX dont l'enregistrement 60 nomme la
+    colonne autrement (ex. « Outline Level ») n'est pas hiérarchisé (la fiche interdit de chercher un autre texte). Si un
+    export réel le montre, lire le niveau par le numéro de champ 3 dans `mpx.ts` (titulaire du lecteur).
 
 Demandes **préparées au moment A**, à recopier ici par la session au lancement si elles restent utiles :
 
@@ -625,3 +632,56 @@ avant « ## Les vues » (ajout seul).
 **Limites** : les éléments supprimés ne sont pas relus (`createDeletedItemsLoader` non employé) : « parent supprimé » et
 « hors de votre vue » portent le même libellé ; « Monter / descendre » un frère passe par l'ordre du Kanban (`rank`), pas
 par un geste de l'arbre ; la colonne « Avancement » est vide pour un type sans statut (ex. « carte » du Tableau libre).
+
+### 2026-11-19 — Étape 4 livrée (import MS Project qui garde la hiérarchie)
+
+**UC** : UC-06 (planning déjà commencé : hiérarchie gardée), UC-42 (lots anciens rejoués à l'identique).
+
+**Fichiers** : nouveaux (attribués) `src/core/imports/hierarchy.ts` (pile des niveaux, saut, ligne non importée, borne de
+10 niveaux), `src/renderer/features/projects/wbs/ImportHierarchyField.tsx` (case « Garder la hiérarchie », cochée par défaut
+pour la table « Tâches » d'un XML de projet, d'un MPX ou d'un `.mpp`), `tests/fixtures/bao2/decoupage.xml`,
+`decoupage.mpx`, `LISEZMOI.md`, essais `tests/unit/bao2-import-hierarchie.test.ts`, `tests/integration/bao2-import.test.ts`,
+`tests/unit-web/bao2-import-case.test.ts`. Passages bornés (CH-137, étape 4) : `api/imports.ts` (`keepHierarchy`,
+`write.parentIndex`, `ImportRowPreview.parentLine`) ; `plan.ts` (`PlannedRow.parentIndex`, appel de `hierarchy.ts` en fin de
+`buildPlan` quand `keepHierarchy === true`, `parentIndex` retiré de `toPreviewRow`) ; `imports/service.ts` (zone SEC :
+`writeOf`, `applyRow`/`applyWrite` avec un paramètre `parentId`, table « index de ligne → élément » dans la simulation et
+dans `applyBatch`, motif « parent non importé sur ce poste ») ; `ImportWizard.tsx` (import, `<ImportHierarchyField …/>` sous
+le choix de la table, mention « sous la ligne N » dans l'aperçu). Fichier partagé : `docs/guide/10-import.md` (un paragraphe
+sous le tableau des formats, une puce dans « Importer un planning Microsoft Project `.mpp` » ; ajouts seuls).
+
+**Vérifications** :
+- Rouge d'abord : `bao2-import-hierarchie` sans `hierarchy.ts` → module introuvable ; `bao2-import` avec `api/imports.ts`,
+  `plan.ts`, `service.ts` remis à l'état d'avant → 7 échecs sur 7.
+- Vert : `bao2-import-hierarchie` 5/5, `bao2-import` 7/7 (XML : aperçu « sous la ligne N » avant écriture, saut de niveau
+  averti, arbre gardé, annulation du lot qui retire les sous-éléments ; réglage absent ou faux : aperçu identique, à plat,
+  empreinte inchangée ; ligne ignorée ; parent rapproché d'un élément existant qui garde son parent ; MPX ; deux postes :
+  même arbre, `parentIndex` dans l'opération journalisée, annulation répliquée ; piège du rejeu : parent non appliqué sur B
+  → enfant « Non appliquée : parent non importé sur ce poste », identifiants des lignes suivantes identiques à A),
+  `bao2-import-case` 2/2.
+- **Mutations** : 7 tuées (ancêtre importé ignoré, borne de profondeur, saut de niveau, piège du rejeu, hiérarchie sans le
+  réglage, `parentIndex` non recopié dans `writeOf`, ligne parent inchangée non résolue — celle-ci avait **survécu** :
+  assertion ajoutée côté A).
+- Essais d'import voisins (31 fichiers : `imports*`, `imp-mpp-*`, `aud-4-imports-*`, `acces-fuites-imports-apercu`,
+  `sm18-import`, `sec-imports-oracle`, unitaires d'import) : 333 réussis, 7 **ignorés** (lecteur `.mpp` non préparé sur ce
+  poste : `npm run prepare:mpp -- --echantillons`, JDK 21).
+- `node scripts/build.mjs` (0) puis e2e `imports-formats-extra.spec.ts`, `imports.spec.ts`, `bao2-arbre.spec.ts` : 7/7.
+- `npm run typecheck` vert ; `npm run lint:boundaries` « conformes ».
+
+**Limites** : `.mpp` non prouvé (lecteur facultatif absent) ; aucun e2e de la case (essais de rendu et d'intégration
+seulement) ; avertissements sous le code `method_rule` (demande 11) ; un MPX à libellés propres n'est pas hiérarchisé
+(demande 12) ; une ligne « mettre à jour » garde son parent ; l'API applique la hiérarchie à toute table qui a la colonne
+« Niveau hiérarchique » quand `keepHierarchy` est vrai, l'écran ne la propose que pour un planning ; les colonnes
+« Prédécesseurs », « Types des liens » et « Décalages des liens » ne deviennent toujours pas des liens.
+
+### 2026-11-19 — Fin de session : récapitulatif
+
+- **Étapes livrées et poussées une à une** sur `claude/bao-2-sous-taches` : 1 (`78054e8`), 2 (`d13357b`), 3 (`0b0338e`),
+  4 (ce commit). Rien n'est déclaré « terminé » : l'orchestrateur intègre et vérifie sur le produit assemblé.
+- **UC couverts** : UC-16, UC-18 (lecture), UC-06, UC-42 — dans les limites écrites ci-dessus.
+- **Rouges attendus hors de mes fichiers** : `f3b-garde-inventaire` (demande 4), `migrations-frozen` (demande 5).
+- **Échecs préexistants constatés** (identiques sans mes changements) : `formats-matrix`, `formats-pieces`,
+  `one-wasm-component`, `one-wasm-parity` (14 essais ; lecteur natif / wasm absents du conteneur).
+- **Décisions ouvertes** : questions 1 à 5, 7 et 8 au propriétaire (propositions appliquées) ; demandes 1 à 12 à la
+  coordination ; numéro de migration `core.0019` à confirmer à l'intégration (GANTT-LIENS prend `core.0018`).
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-2` en fin de session : « aucun chevauchement
+  trouvé » ; 0 bloquant ; les trois mêmes alertes `UC_PARTAGE` (UC-06, UC-16, UC-18) qu'au début, à examiner par la revue.
