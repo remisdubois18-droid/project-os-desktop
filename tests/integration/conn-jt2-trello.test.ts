@@ -10,7 +10,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { unpackKeyToken } from '../../src/core/connectors/key-token';
-import { rawSecret } from '../../src/core/providers/secret-binding';
+import { originOf } from '../../src/core/providers/endpoint';
+import { bindSecret, rawSecret } from '../../src/core/providers/secret-binding';
 import { sourceCreateRequest, type SourceCreateInput } from '../../src/renderer/features/connectors/sources/source-choice';
 import { BOARD, LIST_DONE, LIST_TODO, OTHER_BOARD, TRELLO_KEY, TRELLO_TOKEN, startSimulatedTrello, trelloAuthorization, trelloCards, type SimulatedTrello } from '../fixtures/conn-jt2/trello-server';
 import { useGuardEnvironment } from './connectors-usage-guard-commun';
@@ -213,6 +214,14 @@ describe('sécurité : secrets absents, partiels, refusés, jamais dans une sort
       expect(m, JSON.stringify(Object.keys(p))).not.toBe('');
       expectNoSecret(m, 'refus');
     }
+    // Message exact de chaque refus (relance 1) : il nomme la partie en cause, jamais sa valeur. Moins de 4 caractères : le
+    // contrat refuse avant le service (« Paramètres invalides. », le motif lisible est dans le détail, par champ).
+    const refused = (p: { apiKey: string; secret: string }) => g.app.call('connectors.setSecret', { id, ...p }).then(() => null, (e: { code?: string; message: string; details?: unknown }) => ({ code: e.code, message: e.message, details: e.details }));
+    expect(await refused({ apiKey: 'abc', secret: TRELLO_TOKEN })).toEqual({ code: 'VALIDATION', message: 'Paramètres invalides.', details: [{ path: 'apiKey', message: 'La clé d’API fait moins de 4 caractères : elle ne pourrait pas être masquée dans les messages du serveur.' }] });
+    expect(await refused({ apiKey: TRELLO_KEY, secret: 'abc' })).toEqual({ code: 'VALIDATION', message: 'Paramètres invalides.', details: [{ path: 'secret', message: 'Le secret fait moins de 4 caractères : il ne pourrait pas être masqué dans les messages du serveur.' }] });
+    const UNSENDABLE = 'contient un caractère qui ne peut pas être envoyé (retour à la ligne, espace, guillemet, barre oblique inverse ou caractère accentué) : vérifiez la valeur copiée. Rien n’est enregistré.';
+    expect(await thrown(g.app.call('connectors.setSecret', { id, apiKey: `${TRELLO_KEY}\nX-Autre: 1`, secret: TRELLO_TOKEN }))).toBe(`La clé d’API ${UNSENDABLE}`);
+    expect(await thrown(g.app.call('connectors.setSecret', { id, apiKey: TRELLO_KEY, secret: `${TRELLO_TOKEN}", oauth_x="1` }))).toBe(`Le jeton ${UNSENDABLE}`);
     expect(g.secrets.get(`connectors/${id}`)).toBeNull();
     expect(trello.log).toHaveLength(0);
   });
@@ -295,6 +304,24 @@ describe('sécurité : secrets absents, partiels, refusés, jamais dans une sort
     expect((await g.app.call('connectors.get', { id })).secretToReEnter).toBe(true);
   });
 
+  it('valeur du coffre qui n’a pas la forme « clé et jeton » (secret simple lié à la même adresse) : « à ressaisir », jamais « secret dans le coffre » ; aucune requête', async () => {
+    trello.cards.push(...trelloCards(2));
+    const id = await createSource(null);
+    // Un secret simple, lié à la bonne adresse et au bon compte : la liaison est « ok », la forme ne l'est pas.
+    g.secrets.set(`connectors/${id}`, bindSecret('jeton-simple-SIMULE-0001', originOf(trello.url)!, 'key-token:'));
+    const c = await g.app.call('connectors.get', { id });
+    expect(c.hasSecret).toBe(false);
+    expect(c.secretToReEnter).toBe(true);
+    const listed = (await g.app.call('connectors.list', { projectId: g.projectId })).find((x) => x.id === id)!;
+    expect([listed.hasSecret, listed.secretToReEnter]).toEqual([false, true]);
+    expect(await refusal(id)).toContain('n’a pas la forme « clé d’API et jeton »');
+    expect(trello.log).toHaveLength(0);
+    // Les deux parties ressaisies : de nouveau « dans le coffre », et la lecture passe.
+    const saved = await g.app.call('connectors.setSecret', { id, ...BOTH });
+    expect([saved.hasSecret, saved.secretToReEnter]).toEqual([true, false]);
+    expect((await analyse(id)).problems).toEqual([]);
+  });
+
   it('effacer le secret : l’unique entrée du coffre disparaît (aucune clé laissée) ; retirer la connexion aussi', async () => {
     const id = await createSource();
     expect(g.secrets.get(`connectors/${id}`)).not.toBeNull();
@@ -304,6 +331,40 @@ describe('sécurité : secrets absents, partiels, refusés, jamais dans une sort
     await g.app.call('connectors.setSecret', { id, ...BOTH });
     await g.app.call('connectors.archive', { id, rev: (await g.app.call('connectors.get', { id })).rev, reason: 'essai' });
     expect(g.secrets.keys()).toEqual([]);
+  });
+});
+
+describe('plafond de Trello : une lecture peut-être tronquée ne passe jamais pour complète (D-JT2-2)', () => {
+  const CAP = 1000;
+  const REFUSAL = 'La source a rendu le plafond de 1\u202f000 enregistrements sans annoncer de page suivante : la lecture est peut-être incomplète. Lecture arrêtée, rien n’est conclu ni écrit.';
+
+  it('réponse au plafond (1 000 cartes) sans page suivante : analyse refusée avec un message lisible, rien d’écrit ; cartes archivées comptées', async () => {
+    trello.cards.push(...trelloCards(CAP));
+    const id = await createSource();
+    expect(await refusal(id)).toContain(REFUSAL);
+    expect(await items()).toHaveLength(0);
+    expect(trello.log).toHaveLength(1);
+    // Le plafond porte sur ce que Trello rend, pas sur ce que le descripteur garde : 999 cartes ouvertes et une archivée rendue.
+    trello.reset();
+    trello.archivedToo = true;
+    trello.cards.push(...trelloCards(CAP - 1), { ...trelloCards(1, CAP)[0]!, closed: true });
+    expect(await refusal(id)).toContain(REFUSAL);
+    expectNoSecret(await everythingKept(id), 'tout ce qui est gardé');
+  });
+
+  it('juste sous le plafond (999 cartes) : lecture complète, aucune alerte', async () => {
+    trello.cards.push(...trelloCards(CAP - 1));
+    const id = await createSource();
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.source).toMatchObject({ descriptor: { id: 'trello-board-cards', version: 1 }, records: CAP - 1, pages: 1 });
+  });
+
+  it('listes et tableaux : même refus au plafond', async () => {
+    const lists = Array.from({ length: CAP }, (_, i) => ({ ...LIST_TODO, id: `liste${String(i).padStart(19, '0')}`, name: `Liste ${i}` }));
+    trello.lists.push(...lists);
+    const id = await createSource(BOTH, { label: 'Listes', source: { descriptor: 'trello-board-lists', version: 1, params: { board: BOARD.shortLink } }, fields: [{ target: 'title', column: 'Titre' }], valueMappings: {} });
+    expect(await refusal(id)).toContain(REFUSAL);
   });
 });
 
@@ -319,7 +380,7 @@ describe('règle d’usage dans l’application : authentification offerte par l
 
   it('« clé et jeton » sur un fichier WebDAV : création refusée, aucune requête', async () => {
     const m = await thrown(g.app.call('connectors.create', { projectId: g.projectId, kind: 'spreadsheet', label: 'Fichier', remote: { kind: 'webdav', url: `${g.dav.url}/dav/f.csv`, auth: 'key-token' }, spreadsheet: { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' }] } }));
-    expect(m).toMatch(/« clé d’API et jeton ».*Rien n’est lu ni écrit\.$/);
+    expect(m).toBe('L’authentification « Clé d’API et jeton » ne vaut que pour une source REST dont le connecteur l’offre : connexion inutilisable. Rien n’est lu ni écrit.');
     expect(g.dav.log).toHaveLength(0);
   });
 });
