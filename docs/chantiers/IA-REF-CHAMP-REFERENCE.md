@@ -79,8 +79,10 @@ aucune variable d'essai.
    `tests/integration/ia-ref-reponse.test.ts` (annulation, champ modifié depuis : `CONFLICT`) et
    `tests/e2e/ia-ref-champ-reference.spec.ts` (parcours d'écran : aperçu montrant la liste masquée, remplissage, marque,
    annulation).
-6. **Liste changée entre l'aperçu et l'envoi** (élément ajouté, renommé ou supprimé) : `CONFLICT`, rien n'est envoyé ni
-   écrit. Essai : `tests/integration/ia-ref-reponse.test.ts`.
+6. **Liste changée entre l'aperçu et l'envoi** (élément ajouté, renommé, modifié ou supprimé) : `CONFLICT`, rien n'est
+   envoyé ni écrit. La liste part dans l'ordre des dates de modification (`updatedAt`) : modifier un de ses éléments, même
+   sans toucher à son titre, change cet ordre, donc le corps et l'empreinte (précision de la relance 1). Essai :
+   `tests/integration/ia-ref-reponse.test.ts`.
 7. **Rien de gardé.** Aucune table nouvelle, aucune ligne dans `provider_answers`, aucune étiquette dans la base ni dans
    le dossier de l'espace (même fouille que `ia-anon-etape1`). Essai : `tests/integration/ia-ref-masquage.test.ts`.
 8. **Accord.** L'accord « Projet » de la connexion suffit ; sans lui, refus avant toute lecture ; aucune case nouvelle
@@ -514,3 +516,92 @@ est à revoir.
 
   **Décisions ouvertes** : questions 1 à 3 au propriétaire ; demandes D1 à D4 au coordinateur ; question 24 de
   `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md` (étiquette rendue par une IA de ce poste) — le refus en vigueur est gardé.
+
+- 2026-11-19 — **Relance 1** (après la relecture adverse indépendante, rendue « conforme » avec cinq points). Livré sur
+  `claude/ia-ref`, à intégrer et à vérifier par l’orchestrateur sur le produit assemblé.
+
+  **UC couvert** : UC-41. **Aucun fichier hors des fichiers attribués et des passages bornés** ; non touchés : D1
+  (`recovery-fields.ts`), D2 (`docs/CONTRACTS.md` § 8), D3, le registre, `docs/STATUS.md`, `docs/DECISIONS.md`,
+  `.github/`, le lecteur OneNote, `src/core/providers/anonymize*.ts`, `src/backend/modules/providers/anonymize.ts`.
+
+  **Point 1 — garde de cohérence avant envoi : fait.**
+  - `src/backend/modules/providers/fill.ts:219` : `throw new PosError('VALIDATION', FILL_LIST_ALTERED)` au lieu de
+    l’erreur nue ; texte fixe `FILL_LIST_ALTERED` (`fill.ts:62`), qui dit « rien n’a été envoyé » et propose de choisir
+    l’élément à la main.
+  - Références composées en NFC avant la comparaison : à l’écriture de la demande (`composedRef`,
+    `src/backend/modules/providers/contexts/fill.ts:174`, appliqué à la référence de l’élément, à celles de la liste et à
+    celle de la valeur actuelle : les zones protégées du masquage sont donc composées aussi), dans la garde
+    (`fill.ts:216-218`) et dans le contrôle de la réponse (`src/backend/modules/providers/fill-value.ts:67-69` : les deux
+    écritures composées, la casse compte toujours).
+  - Essais : `tests/integration/ia-ref-liste.test.ts:211-262` (référence en NFD vers une connexion hors du poste et vers
+    une connexion de ce poste : l’aperçu passe, la liste part sous la référence composée, la réponse écrit le bon
+    élément ; référence vide après neutralisation : `VALIDATION`, « rien n’a été envoyé », aucun envoi) ;
+    `tests/unit/ia-ref-valeur.test.ts:183-203`. La référence en NFD est posée par l’espion de `call` sur `items.list` :
+    le produit ne fabrique que des références « préfixe-numéro » (préfixe en majuscules et chiffres), **résultat non
+    obtenu avec une vraie référence en NFD**.
+  - Rouge gardé : « [api] assistantFill.preview Error: Liste des éléments altérée avant l’envoi. », puis « PosError:
+    Erreur interne inattendue. L’opération n’a pas été enregistrée. » et « expected 'INTERNAL' to be 'VALIDATION' ».
+
+  **Point 2 — « ajouté, renommé, modifié ou supprimé » : fait, avec une précision vérifiée.**
+  - Guide `docs/guide/12-connecteurs-assistants.md:685-687` ; fiche, résultat attendu 6 (l. 82-85).
+  - **Résultat vérifié, à lire avant de reprendre la phrase ailleurs** : l’empreinte porte le corps, pas `updatedAt`
+    lui-même ; une modification change le corps par l’**ordre** de la liste (date de modification décroissante). Un
+    élément modifié qui remonte dans l’ordre donne `CONFLICT` (`tests/integration/ia-ref-reponse.test.ts:207-208`). Un
+    élément modifié qui était **déjà le plus récemment modifié**, sans changement de titre, ne change rien au texte :
+    l’envoi part, et c’est exactement le corps de l’aperçu (`ia-ref-reponse.test.ts:224-234`). Le guide écrit donc « la
+    change le plus souvent », pas « toujours ». Ces deux essais étaient verts avant tout code (aucun code changé pour ce
+    point).
+
+  **Point 3 — absence de droit ou erreur de lecture : fait.**
+  - `src/renderer/features/providers/FormulaByAssistant.tsx:92-106` : `readFormulaRuns` rend `null` sans le droit (aucun
+    appel, comme avant) et `'unreadable'` si la lecture échoue ; `:115-116` : sous le titre « Envois », la phrase
+    « Les envois n’ont pas pu être lus. » (`FORMULA_RUNS_UNREADABLE`,
+    `src/renderer/features/providers/anonymize-texts.ts:91`), classes existantes `providers-error small`, aucun détail de
+    l’erreur. Sans le droit : rien n’est affiché, comme avant.
+  - Essai : `tests/unit-web/ia-ref-trace-formule.test.ts:69-92`. Limite : si c’est la lecture du droit elle-même qui
+    échoue (`access.status`), l’écran dit la même phrase, sans savoir si le compte aurait eu le droit ; aucun envoi
+    n’est montré.
+
+  **Point 4 — « 200 » recopié : fait, par un essai d’égalité.** L’interface ne peut pas importer le serveur (frontières
+  d’architecture) : `FILL_LIST_MAX_SHOWN` (`anonymize-texts.ts:53`) nomme le nombre, `FILL_INTRO` le reprend (`:54-55`),
+  et `tests/unit/ia-ref-valeur.test.ts:205-211` exige `FILL_LIST_MAX_SHOWN === FILL_LIST_MAX`, la phrase de l’écran et
+  les deux phrases du guide qui citent la borne. Le contrat n’a pas été touché (une constante partagée dans
+  `src/core/contracts/api/assistantFill.ts` aurait été un changement de contrat de plus).
+
+  **Point 5 — limite écrite au guide : fait.** `docs/guide/12-connecteurs-assistants.md:698-701`, dans les limites du
+  paragraphe « Remplir un champ avec l’assistant » : un champ qui désigne un type dont le titre est un nom de personne
+  (méthode sur mesure : contact, fournisseur) peut envoyer jusqu’à 200 noms que ce poste ne reconnaît pas ; la mention
+  de l’aperçu le dit. Essai de présence : `ia-ref-valeur.test.ts:213-218`.
+
+  **Commandes exécutées** (un seul vitest à la fois ; décomptes recopiés de la sortie) :
+  - début : `npm ci` (le conteneur n’avait pas de `node_modules` : le premier `npm run typecheck` rendait « TS2688:
+    Cannot find type definition file for 'node' ») ; puis `npm run typecheck` : sans erreur ;
+    `node scripts/controle/check-overlaps.mjs --statique --chantier IA-REF` : « Verdict : aucun chevauchement trouvé » ;
+  - rouge d’abord, avant tout code : `npx vitest run tests/unit/ia-ref-valeur.test.ts tests/unit-web/ia-ref-trace-formule.test.ts tests/integration/ia-ref-liste.test.ts tests/integration/ia-ref-reponse.test.ts` :
+    « Test Files 3 failed | 1 passed (4) », « Tests 8 failed | 46 passed (54) » (les 8 : trois de `ia-ref-liste`, quatre
+    de `ia-ref-valeur`, un de `ia-ref-trace-formule` ; `ia-ref-reponse` vert, voir le point 2) ;
+  - vert, mêmes fichiers : « Test Files 4 passed (4) », « Tests 54 passed (54) » ;
+  - mutations, posées une à une puis retirées — 6 tuées sur 6 : référence non composée en NFC (« 2 failed | 27
+    passed ») ; réponse non composée en NFC (« 1 failed | 28 passed ») ; garde rendue en erreur nue (« 1 failed | 9
+    passed ») ; garde retirée pour une référence vide (« 1 failed | 9 passed ») ; erreur de lecture rendue comme une
+    absence de droit (« 1 failed | 7 passed ») ; borne affichée différente (« 1 failed | 18 passed ») ;
+  - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+  - `npx vitest run` sur les essais `ia-ref-*`, `ia-anon-*`, ceux du guide et `tests/unit/providers-ask-contract.test.ts` :
+    « Test Files 35 passed (35) », « Tests 471 passed (471) » ;
+  - `node scripts/build.mjs` : « Build terminé », puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/ia-ref-champ-reference.spec.ts tests/e2e/ia-ref-trace-formule.spec.ts` :
+    « 2 passed (7.3s) » ;
+  - fin : `npm run typecheck` : sans erreur ; contrôle des chevauchements : « Verdict : aucun chevauchement trouvé »
+    (0 bloquant, 0 à examiner, 10 informations CH-127).
+
+  **Non relancé** : la suite entière (`npx vitest run`, environ 33 minutes à la session précédente). Les deux
+  inventaires de D1 restent rouges sur cette branche tant que la ligne n’est pas posée par l’orchestrateur ; les échecs
+  du lecteur OneNote n’ont pas été regardés.
+
+  **Limites ajoutées par cette relance** : la phrase d’erreur du tableau « Envois » n’est pas éprouvée par un parcours
+  d’écran (essai de rendu seulement) ; la référence en NFD n’existe que par l’espion de l’essai ; un élément déjà en
+  tête de liste, modifié sans changement de titre entre l’aperçu et l’envoi, ne bloque pas l’envoi (le texte envoyé est
+  alors celui de l’aperçu, mot pour mot).
+
+  **Décisions ouvertes** : inchangées (questions 1 à 3 au propriétaire ; demandes D1 à D4 ; question 24).
+

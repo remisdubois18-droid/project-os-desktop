@@ -58,6 +58,8 @@ export const FILL_COMPUTED_REFUSAL = 'Ce champ est calculé par la méthode : l�
 export const FILL_TYPE_REFUSAL = 'Ce type de champ n’est pas rempli par l’assistant : saisissez-le à la main.';
 /** Champ « référence » (IA-REF) : aucun élément à proposer, ou liste illisible par le compte — refus avant tout envoi. */
 export const FILL_LIST_EMPTY = 'Aucun élément du type que ce champ peut désigner n’existe encore dans ce projet : rien n’a été envoyé. Créez l’élément, ou choisissez-le à la main.';
+/** Garde de cohérence avant envoi : une ligne de la liste ne porte plus sa « [référence] » (référence vide une fois neutralisée, ou altérée). */
+export const FILL_LIST_ALTERED = 'La liste des éléments que ce champ peut désigner n’a pas pu être écrite telle quelle (un élément a une référence vide ou illisible) : rien n’a été envoyé. Choisissez l’élément à la main.';
 export const FILL_LIST_FORBIDDEN = 'Votre compte ne lit pas les éléments que ce champ peut désigner : rien n’a été envoyé.';
 /** Mention fixe de l'aperçu d'un champ « référence », connexion hors du poste (la même phrase est au guide). */
 export const FILL_LIST_NOTICE = (count: number): string =>
@@ -208,11 +210,13 @@ export class FillService {
     // Titres masqués entiers, puis lignes de la liste coupées sur le texte masqué (jamais avant : un fragment partirait).
     const data = listed ? cutListLines(masked ? masked.text : context.data) : masked ? masked.text : context.data;
     // Éléments désignables : ceux de la liste telle qu'elle part, sous la référence écrite dans la demande. Une ligne qui
-    // ne commence plus par sa « [référence] » (masquage inattendu) : rien ne part, jamais un envoi approximatif.
-    const candidates = known.map((c, i) => ({ ...c, ref: context.candidates[i]! }));
+    // ne commence plus par sa « [référence] » (référence vide une fois neutralisée, masquage inattendu) : rien ne part,
+    // jamais un envoi approximatif — refus dit à la personne, pas une erreur interne. Références composées en NFC des
+    // deux côtés (`buildFillContext` les écrit ainsi ; le masquage compose le texte qui part).
+    const candidates = known.map((c, i) => ({ ...c, ref: (context.candidates[i] ?? '').normalize('NFC') }));
     if (listed) {
-      const lines = sentListLines(data);
-      if (lines.length !== candidates.length || candidates.some((c, i) => !c.ref || !lines[i]!.startsWith(`- [${c.ref}] `))) throw new Error('Liste des éléments altérée avant l’envoi.');
+      const lines = sentListLines(data).map((l) => l.normalize('NFC'));
+      if (lines.length !== candidates.length || candidates.some((c, i) => !c.ref || !lines[i]!.startsWith(`- [${c.ref}] `))) throw new PosError('VALIDATION', FILL_LIST_ALTERED);
     }
     const sent = fillText(context.head, data);
     const built = this.ledger.chatRequest(conn, { system: FILL_SYSTEM, messages: [{ role: 'user', content: sent }], maxTokens: conn.maxTokens });
