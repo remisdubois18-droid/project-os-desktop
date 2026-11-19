@@ -398,6 +398,11 @@ export interface Item {
    * Absent : élément libre. Seul l'état de l'élément dit si le document est « fourni » (catégorie « fait ») ; rien d'autre n'y compte.
    */
   methodElement?: string;
+  /**
+   * Parent de l'élément dans le découpage du projet (BAO-2, D-259) : un élément du même projet. Absent : à la racine
+   * (élément créé avant `core.0019`, ou sans parent). Cycle et profondeur (`WBS_MAX_DEPTH`) : `src/core/domain/wbs-tree.ts`.
+   */
+  parentId?: Id;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

@@ -504,6 +504,17 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0019_item_parent',
+    description:
+      'Sous-éléments et découpage du projet (BAO-2, D-259, UC-16, UC-42) : colonne facultative `items.parent_id` (élément parent dans le même projet ; nulle pour tout élément d’avant et pour tout élément à la racine) et index `items_parent` ; aucune clé étrangère (copies, rejeu et fichier du projet sans ordre d’insertion imposé), aucune ligne réécrite ; cycle et profondeur contrôlés par le service ; à sens unique (D-139)',
+    up(db) {
+      db.exec(`
+        ALTER TABLE items ADD COLUMN parent_id TEXT;
+        CREATE INDEX items_parent ON items (project_id, parent_id);
+      `);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

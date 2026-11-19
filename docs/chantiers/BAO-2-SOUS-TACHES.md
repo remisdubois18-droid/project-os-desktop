@@ -11,7 +11,7 @@
 - **UC** : UC-16 (une vue de plus sur les mêmes éléments : l'arbre ; même identifiant dans toutes les vues) ; UC-18 (cumul
   de la charge, en lecture) ; UC-06 (import d'un planning déjà commencé : la hiérarchie de MS Project est gardée) ; UC-42
   (migration additive, sans réécrire le modèle). Confirmé d'après `docs/USE_CASES.md` (l. 14, 34, 36, 75).
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (D-259) ; étape atteinte : voir le journal
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, moment A de D-259). Raison :
   le cœur du travail est un contrat additif, un calcul pur du noyau, un écran et l'import, comme GANTT-LIENS. Les droits ne
   changent pas de forme (une méthode de plus dans le groupe « Objets »). Le seul point de droits délicat (masquer
@@ -402,7 +402,36 @@ e2e pour l'étape 3) ; écris au journal l'étape atteinte. L'étape 2 ne dépen
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Recopiées et complétées par la session (2026-11-19). Les demandes 1 à 7 sont celles préparées au moment A (ci-dessous) ;
+8 à 10 sont nouvelles.
+
+1. **Contrat des éléments** : entrée au journal § 8 de `docs/CONTRACTS.md` à l'intégration (`Item.parentId?`,
+   `items.create.parentId`, `items.setParent`, migration `core.0019_item_parent`).
+2. **Masquage de `parentId` en équipe** : inchangée (voir plus bas).
+3. **Postes anciens** : inchangée (voir plus bas).
+4. **`f3b-garde-inventaire`** (rouge constaté, sortie au journal) : ajouter, après les blocs CONN-M365, SONDAGES et
+   GANTT-LIENS, un bloc commenté « BAO-2 (ajout seul) » : `BY_SERVICE.core!.push('items.setParent');` (le service passe par
+   `assertWritable` dans `ItemService.setParent`).
+5. **`migrations-frozen`** (rouge constaté) : ligne
+   `'core.0019_item_parent': 'e1725e4c86eaa0118605cea4e9951ffad3454745fa50b5c758c1592e6b535f1e',` dans `INTEGRATED`, après
+   `core.0018_link_timing` (ou après `core.0017_migration_resolutions`, l. 288, si GANTT-LIENS n'est pas intégré). Empreinte
+   relevée par `MIGRATIONS_FINGERPRINTS_OUT=<fichier> npx vitest run tests/unit/migrations-frozen.test.ts` le 2026-11-19.
+6. **Gantt et schémas** : inchangée (voir plus bas).
+7. **Autres chantiers** : inchangée (voir plus bas).
+8. **Historique du projet (tableau de bord) — nouveau.** `describeProjectEvent` (`history-text.ts`, branche `updated`,
+   l. 258-270) n'est pas dans le passage accordé : l'historique du **projet** (encart du tableau de bord, historique du point)
+   écrit aujourd'hui « parentId : <identifiant> → <identifiant> ». L'historique de la **fiche** (`describeItemEvent`) écrit
+   bien « Parent : A-3 → A-7 ». Proposition (une ligne, même aide) : dans le `map` de la branche `updated`,
+   `if (c.field === 'parentId') return parentChangeText(c, parentRefsOf(ev.data));` (aides de
+   `projects/wbs/wbs-history.ts`). À accorder à BAO-2 ou à faire à l'intégration.
+9. **Courtier des extensions — nouveau.** Le motif `CAPABILITY_NAME_PATTERN` (`extensions/broker.ts` l. 117-118) n'admet
+   que des minuscules : `items.setParent` est refusé en `malformed` (« Appel mal formé ») **avant** la liste
+   `REFUSED_WRITE_CAPABILITIES`, où il est pourtant inscrit. Le refus est réel et rien n'est écrit (essai), mais le message
+   diffère de celui de `items.update` (`write_refused`), contrairement au résultat attendu de la fiche. Même cas, déjà
+   aujourd'hui, pour `items.availableTransitions` (lecture). Décision au titulaire du courtier : élargir le motif aux
+   majuscules, ou garder le refus « malformed » (limite écrite).
+10. **Journal (`JournalPage.tsx` l. 378, `audit.ts` l. 702)** : affiche « parentId : <identifiant> → <identifiant> » (limite
+    déjà écrite par la fiche) ; un libellé peut reprendre `parentChangeText`.
 
 Demandes **préparées au moment A**, à recopier ici par la session au lancement si elles restent utiles :
 
@@ -462,3 +491,64 @@ Chaque question porte une proposition prudente, **appliquée en attendant** la r
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+
+### 2026-11-19 — Étape 1 livrée (contrat et noyau, écritures)
+
+**UC** : UC-16 (même élément, un parent de plus), UC-42 (migration additive `core.0019_item_parent`). Branche
+`claude/bao-2-sous-taches`, partie de `claude/scr-integration` (`9f965d0`).
+
+**Fichiers modifiés** (passages bornés CH-137, aux emplacements de la fiche, rien d'autre) :
+- `src/core/contracts/entities.ts` : `Item.parentId?: Id` après `methodElement?`.
+- `src/core/contracts/api/core.ts` : `items.create.parentId` (facultatif) ; schéma `items.setParent` après `items.reorder` ;
+  `'items.setParent': Item` dans les résultats.
+- `src/backend/modules/core/migrations.ts` : `core.0019_item_parent` en fin de tableau (colonne nulle, index
+  `items_parent`, aucune clé étrangère, aucune ligne réécrite).
+- `src/backend/modules/core/items.ts` : `ItemRow.parent_id`, `toItem` (clé seulement si parent), `create` (contrôles avant le
+  droit, colonne, `parentId` dans `data` seulement s'il existe), aides privées `ancestorsOf` / `subtreeHeight` /
+  `checkParent`, méthode `setParent` après `reorder` (sans `rev`, ni `updated_at`, ni `updated_by`).
+- `src/backend/modules/core/handlers.ts`, `src/core/access/catalog.ts` (bloc « BAO-2 (D-259) »),
+  `src/core/extensions/permissions.ts` (`REFUSED_WRITE_CAPABILITIES`), `src/backend/modules/sync/recovery-fields.ts`
+  (zone SD : `'items.setParent': none()`, ajout seul).
+- `src/renderer/features/projects/history-text.ts` : branche `updated` de `describeItemEvent` seulement, + son import.
+- Nouveaux (attribués) : `src/core/domain/wbs-tree.ts` (borne `WBS_MAX_DEPTH = 10`, `judgeParentMove`, messages),
+  `src/renderer/features/projects/wbs/wbs-history.ts` (« Parent : A-3 → A-7 »).
+- Essais nouveaux : `tests/integration/bao2-contrat.test.ts`, `bao2-parent.test.ts`, `bao2-replication.test.ts`,
+  `bao2-fichier-export.test.ts`, `tests/unit-web/bao2-historique.test.ts`.
+
+**Vérifications exécutées** :
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-2` avant le premier changement : « aucun
+  chevauchement trouvé » (3 alertes `UC_PARTAGE` UC-06, UC-16, UC-18, déjà connues de la fiche).
+- **Rouge d'abord** (code de `src/` retiré, essais présents) : `npx vitest run tests/integration/bao2-contrat.test.ts
+  tests/integration/bao2-parent.test.ts` → 2 fichiers en échec (contrat : colonne absente ; parent : module `wbs-tree`
+  introuvable). `tests/unit-web/bao2-historique.test.ts` avant la branche `parentId` : 1 échec, 2 réussis.
+- **Vert** : `bao2-contrat` 1/1, `bao2-parent` 14/14, `bao2-replication` 2/2, `bao2-fichier-export` 4/4,
+  `bao2-historique` 3/3.
+- **Mutations tuées (6)** : cycle non contrôlé (`judgeParentMove`) → 2 échecs ; hauteur du sous-arbre ignorée → 2 ;
+  `parentId: undefined` toujours présent dans `toItem` → 3 ; parent supprimé accepté → 3 ; `setParent` qui monte `rev` → 1 ;
+  historique sans phrase « Parent » → 1.
+- `npm run typecheck` : vert. `npm run lint:boundaries` : « conformes ».
+- Inventaires rejoués : `recovery-fields-inventory`, `connectors-portees`, `presets-sans-assistant`, `sm34-retour-arriere`,
+  `d1a-ordre-api`, `extensions-writes` : verts. **Rouges attendus** : `f3b-garde-inventaire` (« méthode d'écriture non
+  classée : items.setParent ») → demande 4 ; `migrations-frozen` (complétude) → demande 5 (empreinte relevée).
+- `npx vitest run tests/unit tests/unit-web` : 10 508 réussis, 15 échecs, 72 ignorés. Échecs : `migrations-frozen` (attendu)
+  et 14 dans `formats-matrix`, `formats-pieces`, `one-wasm-component`, `one-wasm-parity` — **préexistants** : les mêmes 14
+  échouent avec le code de `src/` retiré (lecteur natif / wasm absents de ce conteneur).
+- Voisins d'intégration : `copies-lecture`, `acces-lire-pour-modifier`, `capture-precablage`, `sync-conflicts`,
+  `f1a-application`, `t4-api`, `acces-canaux-reunion`, `sm05-journal-technique`, `t12-sans-methode-cachee`,
+  `ap-t15-donnees-ia`, `sm17-donner-reprendre`, `d1a-ordre-deux-postes`, `backup`, `t7-listes-versions` : 283/283.
+
+**Limites constatées (écrites, à porter au guide à l'étape 3)** :
+- **Déplacements croisés** (essai à deux postes) : jamais de boucle sur aucun poste ; le point refuse le second
+  (« Boucle : A-2 est déjà un sous-élément de A-1. »), l'écriture est dite refusée sur le poste qui l'a faite, et ce poste
+  refuse aussi l'opération reçue (« reçue non appliquée ici »). Ce poste **garde sa propre valeur** tant que la personne
+  n'agit pas (comme les autres écritures non retenues) ; deux gestes « Changer le parent » ramènent les trois postes ensemble.
+- **Extension** : `items.setParent` est refusé, rien n'est écrit, mais en `malformed` (motif des capacités du courtier),
+  pas avec le message de `items.update` → demande 9.
+- **Historique du projet** (tableau de bord) : « parentId : <identifiant> → … » tant que la demande 8 n'est pas faite ;
+  l'historique de la fiche est juste. Journal : demande 10 (limite déjà prévue).
+- **Poste ancien** (fichier `file-newer`) simulé par sa liste de versions (ligne de `_migrations` retirée le temps de
+  l'essai), pas par un vrai code ancien.
+- Copie partielle : `items.setParent` sur un élément copié est refusé (`FORBIDDEN`) ; un élément copié n'est jamais parent
+  d'un élément réel (`VALIDATION`, « introuvable »).
+- Compte partiel : `items.setParent` refusé même dans sa réunion (règle 8) ; `items.create` avec `parentId` permis dans sa
+  réunion (essai sur `partialWriteRule`, pas sur un compte réel).
