@@ -365,3 +365,40 @@ essais (et son e2e pour l'étape 3) ; écris au journal l'étape atteinte. Les �
     (1, après retrait d'un double contrôle qui la masquait) ; contrôle `refType` retiré (1) ; préavis ajouté au lieu de
     retranché (3).
   - Limites : rien n'est branché (ni module, ni écran) ; le raccord au budget reste un contrat (étape 4 après BAO-8).
+- 2026-11-19 — **étape 2 atteinte** (module en lecture), poussée seule.
+  - UC : UC-18 (lecture des marchés et achats), UC-08 (lectures filtrées selon les droits, modèle `finance.budget`).
+  - Fichiers attribués créés : `src/backend/modules/procurement/{index,service}.ts` (aucune migration — liste vide —,
+    ni réplication, ni portée de table) ; `src/core/procurement/filter.ts` (`procurementSummaryIds`,
+    `reduceProcurementSummary`, purs) ; `tests/integration/bao10-{module,droits}.test.ts`. `today` du résumé :
+    `toIsoDate(new Date(this.s.now()))`, comme `meetings/service.ts` ; aucun calendrier lu côté serveur.
+  - Fichiers partagés (ajouts seuls, à fusionner par l'orchestrateur) :
+    - `src/core/contracts/api/index.ts` : une ligne d'import ; `procurement: procurementParams` dans `API_MODULE_PARAMS` ;
+      **prolongement de trois lignes existantes** (comme AP-T15 D8) : `ApiSpec` (`& ProcurementApi`), export des
+      paramètres (`procurementParams`) et des types (`ProcurementApi`), ajoutés en fin de ligne.
+    - `src/backend/modules/registry.ts` : import et `procurementModule` juste après `financeModule`.
+    - `src/core/access/catalog.ts` : bloc commenté « Chantier BAO-10 » de trois lectures (groupe `finance`), après
+      `finance.setCapacity` (à placer après les blocs de BAO-8 et BAO-24 à l'intégration).
+    - `docs/guide/06-risques-budget.md` : suite de la section « Marchés et achats » (droits, limites).
+  - Passage borné `src/backend/modules/access/service.ts` : `'procurement.summary'` dans `MODULE_VIEWS` (après
+    `finance.workload`), un `case 'procurement.summary'` après `case 'finance.workload'` (`itemReader` sur tous les
+    identifiants désignés : marchés, avenants, pièces, fournisseurs, liens et alertes ; réduction par
+    `reduceProcurementSummary` du noyau), deux lignes d'import. Rien d'autre.
+  - Vérifications : `npx vitest run tests/integration/bao10-module.test.ts` (2 réussis) et
+    `tests/integration/bao10-droits.test.ts` (1 réussi) ; unitaires `tests/unit/bao10-` (34 réussis) ;
+    `npm run typecheck` sans erreur ; `npm run lint:boundaries` conformes.
+  - Rouge et mutations tuées (5) : `procurement.summary` retiré de `MODULE_VIEWS` (droits rouge, sortie gardée) ;
+    fournisseur illisible non retiré ; alertes non filtrées ; `previousId` (devis illisible) non retiré ; service sans objets
+    (module rouge).
+  - Essais de garde lancés, **inchangés et verts** : `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`,
+    `sync-dossier-recuperation` (lit `recovery-fields`), `presets-sans-assistant`, `acces-fuites-balayage-complet`,
+    `access`, `contrats-bornes-sec-d7`, `providers-admin-context` → 9 fichiers, **274 réussis, 1 ignoré (préexistant), 0
+    échoué**. Puis les essais qui balaient le catalogue ou l'API (`recovery-fields-inventory`, `access-review-r3`,
+    `t12-sans-methode-cachee`, `ap-t15-donnees-ia`, `ap-t15-relance1`, `cal-workcal-droits`, `acces-lecture-seule-regle`,
+    `access-reach`, `collab-doc-contrats`, `t11-balayage`, `t10-sans-methode-ecriture`, `contrat-k14`,
+    `b3-reprise-droits`, `stu-starter`, `tl1b-notification`, `sm13-consommateurs`, `res-pers-personnes`,
+    `res-pers2-suite`) → 18 fichiers, **267 réussis, 0 échoué**. Aucune écriture ajoutée : aucune entrée de
+    `recovery-fields.ts`, aucune migration, aucune table.
+  - Limites écrites (guide et ici) : montants d'un marché lisible = ceux du projet entier pour un lecteur partiel (comme le
+    budget, en attente de D9) ; montants des marchés et pièces non classés « montants » pour l'IA tant que la Demande 2
+    n'est pas accordée ; `ADMIN_MODULE_BLOCKS` non touché (l'assistant d'administration ne connaît pas le bloc) ; nom
+    d'un fournisseur (titre) et courriel ou téléphone saisis en texte restent en clair dans l'export anonymisé.
