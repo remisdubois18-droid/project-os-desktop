@@ -15,6 +15,7 @@ import { depthError, sizeError } from './active-content';
 import { attr, depthExceeds, elements, rawElementsExceed, parseXml, rootElement, serializeXml, walk, type XmlElement } from './xml';
 import { inspectPart, Renderer, paragraphTexts, summarizeInspection, type PartInspection } from './wordml';
 import { sampleRenderModel } from './sources';
+import { DELIVERABLE_TEMPLATES } from './library-deliverables';
 
 export interface LibraryTemplate {
   /** Clé stable du catalogue (ex. `generique.note`). */
@@ -81,6 +82,7 @@ export const LIBRARY: readonly LibraryTemplate[] = [
       },
     ],
   },
+  ...DELIVERABLE_TEMPLATES,
 ];
 
 export function libraryTemplate(key: string): LibraryTemplate | undefined {
