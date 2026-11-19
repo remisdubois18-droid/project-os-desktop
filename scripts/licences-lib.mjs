@@ -10,7 +10,7 @@ export const PERMISSIVE = new Set(['MIT', 'MIT-0', 'Apache-2.0', 'BSD-2-Clause',
 // propriétaire (2026-10-06, revue dans docs/DEPENDENCIES.md) : lucide-react, node-diff3, imapflow, nodemailer.
 // `sherpa-onnx-node` (R-34) n'est pas regroupé : chargé à l'exécution par le processus de travail de la transcription
 // locale (`createRequire` depuis resources/engine/node_modules) — listé ici car distribué et à inventaire de licences.
-export const SHIPPED = ['electron', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'imapflow', 'nodemailer', 'sherpa-onnx-node', 'pdfjs-dist'];
+export const SHIPPED = ['electron', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'imapflow', 'nodemailer', 'sherpa-onnx-node', 'pdfjs-dist', 'echarts'];
 export const RUNTIME_ONLY = new Set(['electron']);
 // Dépendance facultative installée mais jamais regroupée ni livrée (SCR-E5c, demande 2 de E5a) : `@napi-rs/canvas`
 // (binaires natifs) ne sert à pdf.js que sous Node ; le rendu de l'interface utilise le canvas du navigateur. Exclue
@@ -169,10 +169,16 @@ export function packageDirOfPath(path) {
 }
 
 /** Fichiers de licence d'un paquet ; pour une double licence, celui de la branche permissive retenue s'il existe. */
+// BAO-6 : fichiers seulement (un dossier `licenses/` porte le même préfixe) ; les licences des sous-composants rangées
+// dans ce dossier (ex. `echarts/licenses/LICENSE-d3`) sont reprises après celles de la racine.
 function licenseTexts(dir, license) {
-  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f)).sort();
+  const isLicence = (d) => d.isFile() && /^(licen[cs]e|copying|notice)/i.test(d.name);
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const files = entries.filter(isLicence).map((d) => d.name).sort();
+  const hasSub = entries.some((d) => d.isDirectory() && d.name === 'licenses');
+  const subFiles = hasSub ? readdirSync(join(dir, 'licenses'), { withFileTypes: true }).filter(isLicence).map((d) => join('licenses', d.name)).sort() : [];
   const permissiveFile = files.find((f) => /\.mit$/i.test(f));
-  const chosen = / OR /i.test(license) && permissiveFile ? [permissiveFile] : files;
+  const chosen = / OR /i.test(license) && permissiveFile ? [permissiveFile] : [...files, ...subFiles];
   return chosen.map((f) => readFileSync(join(dir, f), 'utf8').trim());
 }
 

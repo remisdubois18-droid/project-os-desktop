@@ -120,6 +120,7 @@ et de transcription conservent leurs ressources et notices propres décrites ci-
 | imapflow (+ 24 dépendances) | 2.2.6 | MIT ; dépendances MIT ou ISC, `@zone-eu/mailsplit` sous « MIT OR EUPL-1.1+ » (utilisé sous MIT) | Client IMAP des connecteurs de messagerie ; seul `backend/modules/connectors/` l'importe | 2026-10-06 |
 | nodemailer | 10.3.1 | MIT-0 | **Non employé** (réponse M-18, `docs/coordination/reponses/REP-20261006-1630-M-18.md` : la bibliothèque remet le message aux destinataires acceptés quand un autre est refusé, contraire à la règle « tout ou rien » de l'envoi ; le client SMTP du projet est gardé) ; ni regroupé ni distribué ; seul `backend/modules/connectors/` pourrait l'importer ; retiré à la prochaine révision des paquets si aucun besoin n'apparaît ; 10.0.15 → 10.3.1 le 2026-11-04 (failles d'analyse d'adresses, même majeure) | 2026-11-04 |
 | pdfjs-dist | 6.4.299 | Apache-2.0 | **Distribué (SCR-E5c, D-42), regroupé dans `dist/` par la construction ; déclaré en `devDependencies` depuis D-226** (déclaré en `dependencies`, il était copié une seconde fois dans `app.asar` et l’inspection du paquet refusait l’installateur ; garde `tests/unit/paquet-sans-dependance-execution.test.ts`) : rend une diapositive à la fois (PDF dérivé par LibreOffice facultatif) en image fixe dans la console de séance ; seul `renderer/components/viewer/` l'importe (moteur de rendu partagé par la console de séance et par la visionneuse de l'onglet Documents, B1-VISIONNEUSE-DOCUMENTS, D-59 ; même paquet, même licence, aucune dépendance nouvelle ; poids de l'interface regroupée avant et après le déplacement, mesuré le 2026-10-28 par `node scripts/build.mjs` : `index.js` 2 416 425 → 2 417 120 octets, worker inchangé à 1 264 342 octets) ; poids mesuré par E5a : +1,62 Mio (module +0,41 Mio, worker 1,21 Mio en fichier séparé, chargé depuis `file:`) ; sa dépendance facultative `@napi-rs/canvas` (binaires natifs, MIT) est installée par `npm ci` mais **jamais regroupée ni livrée** (exclue de la fermeture dans `scripts/licences-lib.mjs`, `NOT_BUNDLED`) ; voir `docs/revue/ESSAI_PDFJS_2026-10-26.md` | 2026-10-26 |
+| echarts (+ zrender, tslib) | 6.1.0 (zrender 6.1.0, tslib 2.3.0) | Apache-2.0 (echarts, `NOTICE` livré ; contient du code de d3 sous BSD-3-Clause, `licenses/LICENSE-d3` livré) ; zrender BSD-3-Clause ; tslib 0BSD | **Distribué (BAO-6, D-255), regroupé dans `dist/`, déclaré en `devDependencies`** : graphiques en barres (onglet « Budget », encart « Budget » du tableau de bord, avancement du portefeuille) ; import découpé et français dans le seul `renderer/components/chart/echarts-setup.ts`, chargé à la demande (morceau séparé) ; voir la revue BAO-6 ci-dessous | 2026-11-18 |
 
 **Revue du 2026-10-06 (décision Q-23 du propriétaire : bibliothèques reprises si on a le droit de les utiliser et
 qu'elles sont reconnues ; rapport `coordination/reponses/REP-20261006-1347-R-52-Q23.md`).** Faits vérifiés par la
@@ -167,6 +168,40 @@ de version repasse par cette revue.
 
 Paquets transitifs de développement à licence non permissive (signalés par `npm run licenses`) : `lightningcss`
 (MPL-2.0), `truncate-utf8-bytes` (WTFPL) — non distribués.
+
+**Revue BAO-6 du 2026-11-18 (Apache ECharts 6.1.0, réponse du propriétaire D-255 : graphiques « ECharts » ; évaluation de
+`docs/conception/BRIQUES_LIBRES_2026-11-18.md` § 2.1 et § 4 point 6, non refaite).** Lu dans les paquets installés par
+`npm install --save-dev --save-exact echarts@6.1.0` :
+- `echarts` 6.1.0 (publié le 2026-05-19) : `package.json` « Apache-2.0 » ; `LICENSE` = texte Apache-2.0 complet, suivi de la
+  section « Apache ECharts Subcomponents » : quatre fichiers sources embarquent du code de d3.js sous BSD-3-Clause, texte dans
+  `licenses/LICENSE-d3` (« Copyright 2010-2016 Mike Bostock ») ; `NOTICE` = « Apache ECharts / Copyright 2017-2026 The
+  Apache Software Foundation / This product includes software developed at The Apache Software Foundation ». Dépendances :
+  `zrender` 6.1.0 (publié le 2026-05-04) : « BSD-3-Clause », `LICENSE` « Copyright (c) 2017, Baidu Inc. » ; `tslib` **2.3.0**
+  (copie propre à echarts et à zrender, pas la 2.9.1 déjà présente) : « 0BSD », `LICENSE.txt` « Copyright (c) Microsoft
+  Corporation ». Aucune licence copyleft ; `npm run licenses` vert (echarts, zrender, tslib « OK »).
+- **Conditions du § 4 d'Apache-2.0**, remplies par l'avis livré `dist/THIRD_PARTY_NOTICES.txt` (écrit à chaque
+  construction, empaqueté dans `app.asar`) : (a) copie de la licence : le `LICENSE` d'echarts y est repris ; (b) mention
+  des fichiers modifiés : **aucun fichier du paquet n'est modifié** (regroupé tel quel ; ne jamais corriger un fichier du
+  paquet) ; (c) avis de droits d'auteur gardés : en-têtes conservés dans les fichiers, `LICENSE` de zrender et de tslib
+  repris ; (d) `NOTICE` : repris tel quel. Le texte BSD-3-Clause de d3 (`licenses/LICENSE-d3`, sous-dossier) n'était pas
+  lu par `licenseTexts` (fichiers de la racine seulement) — pire, le dossier `licenses/` portait le préfixe cherché et la
+  lecture échouait (`EISDIR`) : passage borné dans `scripts/licences-lib.mjs` (fichiers seulement, puis les licences du
+  sous-dossier `licenses/` après celles de la racine), essai `tests/unit/bao-6-echarts-adoption.test.ts` (rouge, puis
+  vert ; vérifié aussi dans l'avis produit par la construction).
+- **Portée** (`scripts/dependency-scopes.mjs`) : `echarts/core`, `echarts/charts`, `echarts/components`,
+  `echarts/renderers` et `echarts/lib/i18n/langFR.js` (module ESM du français dans le paquet), permis dans le seul
+  `renderer/components/chart/echarts-setup.ts` ; `echarts` entier refusé partout (toute la bibliothèque entrerait). Modules
+  enregistrés : barres, grille, info-bulle, légende, accessibilité (motifs), repère (`MarkLineComponent`, pour
+  l'enveloppe), rendu SVG.
+- **Exécution** : aucune requête réseau (graphiques dessinés en SVG dans la page, morceau chargé depuis `file:`, prouvé par
+  `tests/e2e/bao-6-graphiques.spec.ts`) ; `npm audit` : aucune alerte sur echarts, zrender ni tslib (6 alertes modérées
+  avant comme après, outils de construction).
+- **Poids mesuré** par `node scripts/build.mjs` le 2026-11-18 : `index.js` 3 700 120 → 3 710 984 octets (+10 864 ;
+  gzip 961 901 → 965 768) — enveloppe, modèles et chargeur, sans ECharts ; morceau séparé `echarts-setup-*.js`
+  537 035 octets (gzip 179 390), chargé au premier graphique affiché seulement ; feuille de style 128 072 → 129 319 octets.
+- **Alternatives écartées par D-255** (évaluation du 2026-11-18, § 2.1) : Chart.js 4.6.1 + react-chartjs-2 (MIT, plus léger,
+  dessin sur `canvas`, accessibilité entièrement à la main), Recharts 3.11.0 (MIT, composants React, dépend de Redux
+  Toolkit et immer), uPlot 1.6.32 (courbes seulement, plus de version depuis 2025-03) ; le propriétaire a choisi « ECharts ».
 
 Fichiers d'essai tiers (non distribués, tests seulement) : trois `.vsd` du projet libvisio (MPL-2.0, révision `49fb9d3a`), sous `tests/fixtures/formats/tiers/libvisio/` avec `COPYING.MPL` et `PROVENANCE.md` ; décisions R-44 et R-45 ; revue de licence `docs/formats/ECHANTILLONS_TIERS.md` ; absents du paquet construit (vérifié, test `formats-tiers`).
 
