@@ -59,6 +59,44 @@ La copie est faite par l’application elle-même (pas par la page). Le texte co
 Lire et copier les communications d’un projet demande de pouvoir **lire** le projet ; en créer, copier un standard, modifier
 ou archiver demande le droit de **modification** du projet. Sans ce droit, les boutons d’écriture n’apparaissent pas.
 
+## Parties prenantes et plan de communication
+
+Chantier BAO-12. **État** : livré sur la branche du chantier, étape par étape ; rien n’est annoncé ici comme terminé tant que
+l’intégration n’est pas vérifiée sur le produit assemblé. Preuves : essais unitaires, d’intégration et parcours e2e `bao12-*`.
+
+L’onglet **Parties prenantes** d’un projet (groupe « Pilotage ») n’apparaît que si la **méthode du projet est configurée**
+pour cela. Aucune méthode installée d’office ne l’est : c’est voulu. Pour la configurer : **Méthodes** → ouvrir un brouillon →
+**Réglages détaillés** → **Types d’éléments** → bloc **Parties prenantes** → **Partir de l’exemple recommandé**. L’exemple
+ajoute seulement ce qui manque (le type « Partie prenante », ses statuts, le champ « Personne », la configuration) et ne
+remplace rien : une méthode « Management de projet » de la bibliothèque garde son type tel quel. C’est une proposition à
+adapter, pas une règle.
+
+### Registre et carte influence × intérêt
+
+- **Nouvel élément : Partie prenante** fait d’abord **choisir la personne** dans la liste des personnes de l’espace (la même
+  que celle des champs « personne » ; aucune autre liste de noms n’existe), puis propose son nom comme titre. Pour un groupe
+  (« Riverains »), laissez la personne vide et écrivez le titre.
+- Le **registre** liste chaque partie prenante : nom, personne, influence, intérêt, attentes, statut. Un clic ouvre la fiche.
+- La **carte** est une grille : une ligne par niveau d’influence (du plus fort au plus faible), une colonne par niveau
+  d’intérêt (du plus faible au plus fort). Chaque case écrit son libellé s’il y en a un, son nombre de parties prenantes et
+  leur liste : rien n’est dit par la seule couleur, tout se parcourt au clavier. Une partie prenante **sans influence ou sans
+  intérêt** n’est pas placée : elle est listée sous la carte, avec la raison.
+- **Aucune coordonnée** : l’exemple ne prévoit ni courriel, ni téléphone, ni organisme (décision en attente du propriétaire).
+- L’influence, l’intérêt et les attentes sont des **appréciations sur des personnes** : n’écrivez que ce qui sert le projet.
+  Toute personne qui peut lire ce type d’élément dans le projet les lit ; pour restreindre, réglez les droits de ce type
+  dans **Membres et rôles**.
+
+Limites de cette étape :
+
+- **Nom non reconnu.** Le nom d’une personne n’est masqué (envoi à une IA en ligne, export anonymisé) que s’il est connu du
+  poste : personne choisie dans le champ « Personne », liste des personnes, ou compte. Une partie prenante nommée **seulement
+  par son titre** porte au registre la mention « nom non reconnu : il ne sera pas masqué » : son nom part en clair vers une IA
+  en ligne et reste en clair dans l’export anonymisé (essais `bao12-ia-masquage` et `bao12-anonymise` ; correction demandée au
+  chantier de l’export anonymisé).
+- Les libellés des cases et le sens des échelles viennent de la configuration de la méthode ; l’écran du Studio pose
+  l’exemple mais n’offre pas encore de les modifier un par un.
+- Une méthode déjà publiée ne change pas : il faut publier une nouvelle version, puis y faire passer le projet.
+
 ## Limites connues
 
 - **Synchronisation entre postes (COM-1b)** : les communications d’un projet, donc les modèles que vous y avez ajoutés
