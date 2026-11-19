@@ -16,10 +16,15 @@
  * - Champs permis (décision du propriétaire, 2026-11-18 : « Tous les champs », champ « personne » compris) : tout
  *   champ **non calculé**, sauf la référence à un autre élément (elle demanderait d'envoyer la liste des autres
  *   éléments : hors de cette demande, dit au refus). La réponse est convertie selon le type du champ (`fill-value.ts`)
- *   et une réponse qui ne se convertit pas n'est jamais écrite. Les options d'une liste et le libellé du champ sont de
- *   la structure : ils ne passent pas par le masquage (`contexts/fill.ts`).
- * - **Étiquette inconnue** (relance 1, M6) : une réponse qui cite une étiquette que ce poste n'a pas posée est refusée
- *   et dite à l'écran ; elle n'est jamais écrite dans le champ.
+ *   et une réponse qui ne se convertit pas n'est jamais écrite. Le libellé du champ et la consigne de son type sont de
+ *   la structure : ils ne passent pas par le masquage. Les **options d'une liste** sont masquées comme le reste, dans
+ *   la même table (décision de l'orchestrateur, relance 2) ; la réponse doit désigner exactement une option.
+ * - **Champ « personne »** (relance 2) : la valeur doit désigner **une** personne de la liste des personnes ou un
+ *   compte (`personResolver`) ; un nom inconnu, deux noms sur une ligne ou un nom seul sont **refusés** — choix
+ *   prudent : pas de saisie libre par l'assistant, la personne peut toujours saisir le champ à la main.
+ * - **Étiquette inconnue** (relance 1, M6) et **forme voisine d'une étiquette** (relance 2 : « personne 1 »,
+ *   « Personne n°1 », « Montant a ») : la réponse est refusée et l'écriture est dite à l'écran ; elle n'est jamais
+ *   écrite dans le champ.
  * - Espace individuel seulement (en équipe : refus avant toute lecture ; le comportement d'une écriture imbriquée depuis
  *   une méthode non captée n'a pas été éprouvé, voir la fiche).
  */
@@ -33,16 +38,17 @@ import { AssistantError, checkConsent, checkPreviewConsent } from '../../../core
 import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
-import { checkedWithoutMask, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
-import { buildFillContext, FILLABLE_TYPES, FILL_SYSTEM, fillText } from './contexts/fill';
-import { convertFillReply, currentAsText } from './fill-value';
+import { checkedWithoutMask, knownData, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
+import { buildFillContext, FILLABLE_TYPES, FILL_OPTIONS_HEADING, FILL_SYSTEM, fillText, sentOptions } from './contexts/fill';
+import { convertFillReply, currentAsText, optionReply } from './fill-value';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service';
 
 export const FILL_TEAM_REFUSAL = 'Espace d’équipe : le remplissage d’un champ par l’assistant n’est proposé qu’en espace individuel dans cette version : rien n’a été lu ni envoyé.';
 export const FILL_COMPUTED_REFUSAL = 'Ce champ est calculé par la méthode : l’assistant ne le remplit pas, personne ne le saisit.';
 export const FILL_REFERENCE_REFUSAL = 'Ce champ désigne un autre élément du projet : l’assistant ne le remplit pas (il faudrait lui envoyer la liste des autres éléments). Choisissez-le à la main.';
 export const FILL_UNKNOWN_LABEL = (labels: readonly string[]): string =>
-  `La réponse de l’assistant cite ${labels.length > 1 ? 'des étiquettes' : 'une étiquette'} que ce poste n’a pas posée${labels.length > 1 ? 's' : ''} (${labels.map((l) => `« ${l} »`).join(', ')}) : rien n’a été écrit dans le champ.`;
+  `La réponse de l’assistant cite ${labels.length > 1 ? 'des étiquettes' : 'une étiquette'} que ce poste n’a pas posée${labels.length > 1 ? 's' : ''}, ou une écriture qui y ressemble (${labels.map((l) => `« ${l} »`).join(', ')}) : rien n’a été écrit dans le champ.`;
+export const FILL_PERSON_UNKNOWN = 'la réponse ne désigne pas une seule personne de la liste des personnes ou un compte';
 export const FILL_INVALID = (fieldLabel: string, reason: string): string => `La réponse de l’assistant ne convient pas au champ « ${fieldLabel} » (${reason}) : rien n’a été écrit dans le champ.`;
 export const FILL_CHANGED = 'L’élément, la connexion ou les données à envoyer ont changé depuis l’aperçu : rien n’a été envoyé ni écrit. Revoyez l’aperçu puis confirmez.';
 export const FILL_UNDO_CHANGED = 'Ce champ a été modifié depuis le remplissage par l’assistant : rien n’a été écrasé. Modifiez-le à la main si besoin.';
@@ -86,6 +92,8 @@ interface Prepared {
   field: FieldDef;
   /** Texte exact envoyé (structure et données). */
   sent: string;
+  /** Options de la liste telles qu'écrites avant le masquage, dans l'ordre de la demande. */
+  options: string[];
   masked: MaskedForSend | null;
   token: string;
 }
@@ -139,8 +147,9 @@ export class FillService {
       instruction: p.instruction?.trim() || null,
       ...(token ? { token } : {}),
     });
-    // Seules les données sont masquées : le libellé du champ, la consigne du type et les options de liste sont de la structure.
-    const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: item.projectId }, context.data, [`[${context.ref}]`]);
+    // Le libellé du champ et la consigne du type sont de la structure (non masqués) ; les options d'une liste et les
+    // données sont masquées d'un seul tenant, dans la même table (relance 2).
+    const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: item.projectId }, context.data, [`[${context.ref}]`, FILL_OPTIONS_HEADING]);
     const sent = fillText(context.head, masked ? masked.text : context.data);
     const built = this.ledger.chatRequest(conn, { system: FILL_SYSTEM, messages: [{ role: 'user', content: sent }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
@@ -154,7 +163,7 @@ export class FillService {
       size: built.shown.body.length,
       fingerprint,
     };
-    return { preview, conn, built, item, field, sent, masked, token: context.token };
+    return { preview, conn, built, item, field, sent, options: context.options, masked, token: context.token };
   }
 
   async preview(p: FillInput): Promise<FillPreview> {
@@ -215,9 +224,18 @@ export class FillService {
     const restored = masked ? masked.restoreChecked(reply.text) : checkedWithoutMask(prepared.sent, reply.text);
     if (restored.unknown.length) return fail('unknown_label', FILL_UNKNOWN_LABEL(restored.unknown));
     // Valeur convertie selon le type du champ (nombre, date, option exacte, booléen…) ; sinon rien n'est écrit.
-    const converted = convertFillReply(prepared.field, restored.text);
+    // Liste envoyée masquée : une ligne qui recopie une option telle qu'elle est partie désigne cette option.
+    const list = prepared.field.type === 'enum' || prepared.field.type === 'multienum';
+    const answer = masked && list ? optionReply(reply.text, sentOptions(masked.text), prepared.options, (t) => masked.restoreText(t)) : restored.text;
+    const converted = convertFillReply(prepared.field, answer);
     if (!converted.ok) return fail('invalid_response', converted.empty ? FILL_EMPTY : FILL_INVALID(preview.field.label, converted.reason));
-    const value = converted.value;
+    let value = converted.value;
+    // Champ « personne » : une personne de la liste ou un compte, une seule ; sinon rien n'est écrit (pas de saisie libre par l'assistant).
+    if (prepared.field.type === 'person') {
+      const person = typeof value === 'string' ? (await knownData(this.session, this.call, null)).personOf(value) : null;
+      if (person === null) return fail('invalid_response', FILL_INVALID(preview.field.label, FILL_PERSON_UNKNOWN));
+      value = person;
+    }
 
     // Écriture ordinaire de l'élément, à la révision de l'aperçu : un élément modifié pendant l'envoi n'est pas écrasé.
     let updated: Item;

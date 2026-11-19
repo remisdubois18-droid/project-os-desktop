@@ -87,7 +87,8 @@ import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { retentionNotice, retentionPlan } from '../../../core/providers/retention';
-import { maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
+import { citedOnOriginal, maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
+import type { SourcePart } from '../../../core/providers/anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
@@ -298,6 +299,8 @@ interface Prepared {
   requests: { method: 'GET' | 'POST'; url: string; headers: Record<string, string>; body: string | null }[];
   timeoutMs: number;
   sourceParts: string[];
+  /** IA-ANON (relance 2) : parties d'origine et retraduites d'un texte masqué, pour ramener une citation sur le texte d'origine ; `null` sans masquage. */
+  sources: SourcePart[] | null;
   /** Masquage de cet envoi (IA-ANON, étape 4) : en mémoire le temps de l'appel, jamais gardé ; `null` sans masquage. */
   masked: MaskedForSend | null;
 }
@@ -905,7 +908,10 @@ export class ProviderService {
       fingerprint,
       consentGaps: gaps,
     };
-    return { preview, row: r, descriptor: d, requests: specs, sourceParts: masked ? parts.map((part) => masked.restoreText(part)) : parts, masked, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
+    // IA-ANON (relance 2) : `sourceParts` est le texte **d'origine** de chaque partie (positions et empreinte des citations) ;
+    // `sources` garde aussi le texte retraduit, auquel la réponse retraduite est comparée.
+    const sources = masked ? masked.sources(parts) : null;
+    return { preview, row: r, descriptor: d, requests: specs, sourceParts: sources ? sources.map((x) => x.original) : parts, sources, masked, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
   }
 
   /** Vrai si l'accord enregistré sur cette ligne couvre encore l'envoi (relecture après la réponse, T3). */
@@ -1026,7 +1032,9 @@ export class ProviderService {
     // Une proposition qui cite encore une étiquette que ce poste n'a pas posée n'est pas créée ; un avertissement le dit (relance 1, M6).
     const parsedParts = responses.map((t, i) => {
       const restored = prepared.masked ? prepared.masked.restoreReplyChecked(t) : { text: t, unknown: [] };
-      return withoutUnknownLabels(parseMeetingActions(restored.text, type, { text: prepared.sourceParts[i]!, part: i + 1 }), restored.unknown);
+      const source = prepared.sources?.[i];
+      // Citation retrouvée dans le texte retraduit, puis ramenée sur le texte d'origine de la partie (relance 2).
+      return citedOnOriginal(withoutUnknownLabels(parseMeetingActions(restored.text, type, { text: source ? source.restored : prepared.sourceParts[i]!, part: i + 1 }), restored.unknown), source);
     });
     const parsed = parsedParts.every((x) => x !== null) ? mergeActions(parsedParts as NonNullable<(typeof parsedParts)[number]>[]) : null;
     if (parsed && responses.length > 1) parsed.warnings.unshift(`Texte envoyé en ${responses.length} parties (20 000 caractères au plus chacune).`);
