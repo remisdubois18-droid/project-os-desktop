@@ -328,14 +328,19 @@ le temps passé ce jour-là sur l’élément, dans l’unité de charge de la m
 la semaine du » changent de semaine. Rien n’est enregistré avant **Enregistrer la semaine** ; une case vide ou à 0 retire le temps. La grille donne le total
 de chaque jour et de chaque élément. Au clavier, Tab passe d’une case à la suivante, et les flèches haut et bas changent de ligne dans le même jour.
 
+Les flèches sautent une case désactivée.
+
 Un temps saisi un **jour non travaillé** de la personne (jours de travail : week-end, fermeture, absence) est accepté ; l’écran le signale seulement.
 
 Un temps est saisi pour une **personne de la liste des personnes**. Un temps garde l’élément, la personne, le jour, la quantité, et qui l’a saisi et
 quand : aucune note, aucune heure de début ni de fin.
 
-**Qui saisit et qui voit quoi** (règle provisoire, en attente de la décision du propriétaire) :
+**Qui saisit et qui voit quoi** :
 
-- chacun saisit et voit **ses propres temps**, sur les éléments qu’il lit ;
+- chacun voit **ses propres temps**, sur les éléments qu’il lit ;
+- seul un compte qui peut **modifier les éléments du projet** saisit ses temps et réestime un reste à faire : le Contributeur, le Responsable de projet
+  et l’Administrateur. Un compte en **lecture seule** (Observateur, Valideur) lit sa feuille et le tableau, sans rien saisir : les cases sont
+  désactivées et l’écran en dit la raison. Si un responsable du projet a saisi des temps pour lui, il les voit ;
 - un responsable du projet (droit « Saisir les temps d’une autre personne », tenu par le Responsable de projet et l’Administrateur) saisit pour toute
   personne de la liste, même sans compte, et voit les temps de toutes ;
 - les autres comptes voient seulement le **total par élément**, cumulé depuis le début, jamais par jour ni par semaine. **Limite** : pour un élément
