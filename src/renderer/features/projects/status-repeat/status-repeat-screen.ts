@@ -9,13 +9,15 @@ import type { AutomationState, RunRecord } from '../../../../core/contracts/api/
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { accountOfStatus, call, callFor, toApiError, type AccountPin } from '../../../api/client';
-import { capabilitiesFor } from '../../../components/permissions';
+import { callFor, toApiError, type AccountPin } from '../../../api/client';
 import { LENT_REASON, readButtonContext } from '../views/automation-run';
 import { dueLentRefused } from '../views/automation-due-messages';
 import { loadDueDays, STATION } from '../views/use-automations';
 import { readScreenScope } from '../views/use-current-person';
-import { runStatusRepeat, undoStatusRepeat, type StatusCall, type StatusRepeatRights } from './status-repeat-run';
+import { runStatusRepeat, undoStatusRepeat, type StatusCall } from './status-repeat-run';
+import { readStatusRights } from './status-rights';
+
+export { readStatusRights };
 import { STATUS_NO_RIGHT, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_UNDONE, statusCreated, statusPartial, statusRefused } from './status-repeat-messages';
 
 /** Ce qu'il faut pour annuler tout de suite : l'exécution, l'action suivante et sa version au moment de la création. */
@@ -28,46 +30,6 @@ export interface StatusUndoInfo {
 export interface StatusNote {
   text: string;
   undo: StatusUndoInfo | null;
-}
-
-interface StatusRights {
-  account: AccountPin;
-  list: boolean;
-  /** Lectures du tableau (`board.get`, `board.getArchive`, `items.list`) : sans elles, rien n'est tenté. */
-  board: boolean;
-  run: StatusRepeatRights;
-  trash: boolean;
-  read: { labels: boolean; done: boolean; templates: boolean };
-}
-
-export async function readStatusRights(projectId: string): Promise<StatusRights> {
-  const status = await call('access.status');
-  const account = accountOfStatus(status);
-  const decisions = status.team ? await capabilitiesFor(account, projectId) : [];
-  const ok = (m: string): boolean => {
-    if (!status.team) return true;
-    const d = decisions.find((c) => c.method === m)?.decision;
-    return d === 'always' || d === 'granted';
-  };
-  const press = ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone');
-  return {
-    account,
-    list: ok('automation.list'),
-    board: ok('board.get') && ok('board.getArchive') && ok('items.list') && ok('items.get'),
-    run: {
-      readLabels: ok('label.get'),
-      readChecklist: ok('checklist.list'),
-      attachLabels: ok('label.attach'),
-      addEntries: ok('checklist.add'),
-      addLists: ok('checklist.addList'),
-      placeCard: ok('board.placeCard'),
-      reorder: ok('items.reorder'),
-      create: ok('items.create'),
-      press,
-    },
-    trash: ok('items.delete'),
-    read: { labels: ok('label.get'), done: ok('board.getDone'), templates: false },
-  };
 }
 
 const pinnedOf = (account: AccountPin): StatusCall => (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(account, m, p);

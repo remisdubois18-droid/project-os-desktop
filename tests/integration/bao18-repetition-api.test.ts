@@ -67,7 +67,7 @@ describe('BAO-18 A : échéance qui se répète d’une action à statuts, côt�
     const { app, projectId, actionId } = await setup();
     const series = (await app.call('automation.setDueRepeat', { projectId, itemId: actionId, rule: RULE })).dueRepeats[0]!.series;
     await toDone(app, actionId);
-    await expect(begin(app, projectId, series, actionId, '2026-03-11')).rejects.toMatchObject({ code: 'CONFLICT', message: 'L’échéance de la carte a changé : rien n’a avancé.' });
+    await expect(begin(app, projectId, series, actionId, '2026-03-11')).rejects.toMatchObject({ code: 'CONFLICT', message: 'L’échéance de l’action a changé : rien n’a avancé.' });
     await app.call('automation.setDueRepeat', { projectId, itemId: actionId, rule: RULE, paused: true });
     await expect(begin(app, projectId, series, actionId)).rejects.toMatchObject({ code: 'IMMUTABLE', message: 'Cette répétition est en pause : l’échéance n’avance pas.' });
   });

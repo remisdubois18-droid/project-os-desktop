@@ -103,7 +103,7 @@ describe('BAO-18 A : action suivante d’une action à statuts', () => {
     const one = await advance(app, projectId, def, action, series);
     const two = await advance(app, projectId, def, action, series);
     expect(one.started).toBe(true);
-    expect(two).toMatchObject({ started: false, refusal: 'Cette carte ne porte plus la répétition : rien n’a avancé.' });
+    expect(two).toMatchObject({ started: false, refusal: 'Cette action ne porte plus la répétition : rien n’a avancé.' });
     expect((await app.call('items.list', { projectId })).length).toBe(2);
   });
 
