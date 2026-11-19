@@ -74,8 +74,8 @@ describe('B2 — montants formatés masqués en entier', () => {
     whole('3 K€');
     whole('2 m€');
   });
-  it('même valeur écrite autrement : même étiquette ; montant connu écrit avec des séparateurs : masqué sans devise', () => {
-    expect(maskText('12 500 € puis 12.500,00 € puis 12’500 CHF', NONE).text).toBe('Montant A puis Montant A puis Montant A');
+  it('même valeur écrite autrement : même étiquette (une autre devise : une autre étiquette, relance 2) ; montant connu écrit avec des séparateurs : masqué sans devise', () => {
+    expect(maskText('12 500 € puis 12.500,00 € puis 12’500 CHF', NONE).text).toBe('Montant A puis Montant A puis Montant B');
     expect(maskText('Budget 12.500 ou 12’500 ou 12,500.00', { people: [], amounts: [12500] }).text).toBe('Budget Montant A ou Montant A ou Montant A');
   });
 });
@@ -94,9 +94,12 @@ describe('I1 — « NOM Prénom » et « Martin, Jean »', () => {
     const m = maskText('Paul Henri et Henri Paul', { people: [['Paul Henri'], ['Henri Paul']], amounts: [] });
     expect(m.text).toBe('Personne 1 et Personne 2');
   });
-  it('deux mots séparés par une fin de ligne ne se recollent pas ; le prénom seul reste ; le nom de famille seul (4 lettres et plus) est masqué', () => {
-    // Réponse du propriétaire du 2026-11-19 (« Oui, 4 lettres et + ») : voir `ia-anon-relance1-nom-seul.test.ts`.
-    expect(maskText('Martin\nJean et Martin seul', known).text).toBe('Personne 1\nJean et Personne 1 seul');
+  it('deux mots séparés par une fin de ligne ne se recollent pas ; chaque mot seul de 4 lettres et plus est masqué sous sa propre étiquette', () => {
+    // Réponse du propriétaire du 2026-11-19 (« Oui, 4 lettres et + ») et relance 2 (ordre du nom inconnu : chaque mot) :
+    // voir `ia-anon-relance1-nom-seul.test.ts` et `ia-anon-relance2-masquage.test.ts`.
+    const m = maskText('Martin\nJean et Martin seul', known);
+    expect(m.text).toBe('Personne 1\nPersonne 2 et Personne 1 seul');
+    expect(m.table.get('Personne 1')).toBe('Martin');
   });
 });
 

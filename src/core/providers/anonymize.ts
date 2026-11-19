@@ -2,9 +2,9 @@
  * Masquage avant l'envoi à une IA en ligne (chantier IA-ANON, étape 1 ; UC-41 ; D-255, D-256) — fonctions **pures** :
  * rien n'est lu, écrit ni envoyé ici.
  *
- * `maskText` remplace dans un texte les noms connus, les adresses de courriel, les téléphones, les montants et les
- * adresses postales reconnues par des **étiquettes stables** (« Personne 1 », « Courriel 1 », « Téléphone 1 »,
- * « Montant A », « Adresse 1 »), numérotées dans l'ordre de première apparition : même texte et mêmes noms connus, même
+ * `maskText` remplace dans un texte les noms connus, les adresses de courriel, les téléphones, les montants, les IBAN et
+ * les adresses postales reconnues par des **étiquettes stables** (« Personne 1 », « Courriel 1 », « Téléphone 1 »,
+ * « Montant A », « Adresse 1 », « IBAN 1 »), numérotées dans l'ordre de première apparition : même texte et mêmes noms connus, même
  * texte masqué et même table (l'aperçu et l'envoi se recalculent à l'identique). La **table de correspondance** rendue
  * n'existe qu'en mémoire, le temps d'une demande : l'appelant ne la garde, ne l'écrit et ne l'envoie jamais.
  * `unmaskText` et `unmaskReply` retraduisent une réponse sur le poste.
@@ -17,11 +17,12 @@
  *   `normalizeLabel` (`domain/text.ts`, règle existante CH-12 : casse, accents, ponctuation), pour qu'une variante de casse
  *   d'un nom connu ne parte jamais en clair ; aucune règle de comparaison nouvelle. Le nom le plus long d'abord ; les mots
  *   d'un nom connu écrits dans un autre ordre (« MARTIN Jean », « Martin, Jean ») sont reconnus aussi ;
- * - un nom d'une ou deux lettres n'est pas cherché (il masquerait des mots ordinaires) ; le **nom de famille seul** d'une
- *   personne connue est masqué à partir de quatre lettres (réponse du propriétaire, 2026-11-19 : « Oui, 4 lettres et + » —
- *   « Martin » oui, « Roy » non) : sous l'étiquette de la personne quand elle seule le porte ; sous une étiquette propre au
- *   nom, retraduite par le mot écrit et jamais par l'une des personnes, quand plusieurs personnes connues le portent. Un
- *   prénom écrit seul n'est pas reconnu ;
+ * - un nom d'une ou deux lettres n'est pas cherché (il masquerait des mots ordinaires) ; un **mot seul** d'un nom connu
+ *   est masqué à partir de quatre lettres (réponse du propriétaire, 2026-11-19 : « Oui, 4 lettres et + » — « Martin »
+ *   oui, « Roy » non) : le nom de famille quand l'écriture le désigne (« MARTIN Jean », « Martin, Jean »), chaque mot
+ *   quand elle ne dit pas l'ordre (« Jean Martin » comme « Martin Jean » : sur-masquage accepté). Un mot seul reçoit
+ *   **sa propre étiquette**, retraduite par le mot **tel qu'il était écrit**, jamais par le nom entier d'une personne
+ *   (décision de l'orchestrateur, relance 2) ;
  * - montants : tout nombre suivi ou précédé d'une devise (casse indifférente ; milliers séparés par une espace, un point,
  *   une virgule ou une apostrophe), et tout nombre égal à un montant connu du projet ; un autre nombre (date, quantité,
  *   référence) reste ;
@@ -31,13 +32,14 @@
  * - un texte qui porte déjà « Personne 3 » ou « Montant B » : les étiquettes neuves commencent après, celles du texte ne
  *   sont ni retraduites ni signalées ; mais « Téléphone 06 12 34 56 78 », « Adresse 12 rue Victor Hugo » ou « Personne
  *   12 500 € » ne sont pas des étiquettes : dès qu'une donnée reconnue déborde de la portée de l'étiquette, la donnée est
- *   masquée en entier. « Montant HT », « Montant TTC » et « Montant TVA » ne sont jamais des étiquettes. Une étiquette
- *   inconnue dans une réponse reste telle quelle, avec une mention.
+ *   masquée en entier. « Montant HT », « Montant TTC », « Montant TVA » et « MONTANT DU… » ne sont jamais des étiquettes.
+ *   Une étiquette inconnue dans une réponse reste telle quelle, avec une mention ; une **forme voisine** d'une étiquette
+ *   (« personne 1 », « Personne n°1 », « Montant a ») aussi : jamais retraduite, toujours rendue comme inconnue.
  */
 import { normalizeLabel } from '../domain/text';
 import { extractJsonObject } from './assistants';
 
-export const MASK_KINDS = ['person', 'email', 'phone', 'amount', 'address'] as const;
+export const MASK_KINDS = ['person', 'email', 'phone', 'amount', 'address', 'iban'] as const;
 export type MaskKind = (typeof MASK_KINDS)[number];
 
 /** Ce que le poste sait et doit masquer : écritures groupées par personne, montants du projet. */
@@ -53,6 +55,18 @@ export const NO_KNOWN_DATA: KnownData = { people: [], amounts: [] };
 export interface MaskOptions {
   /** Textes exacts jamais masqués (références citées avec leurs crochets, balises du délimiteur). */
   protect?: readonly string[];
+  /**
+   * Position (dans le texte en forme composée) avant laquelle **rien n'est masqué** : la structure d'une méthode envoyée
+   * avant la question de la personne (assistant « Administration », relance 2). Les étiquettes déjà écrites avant cette
+   * position restent respectées (les étiquettes neuves commencent après elles).
+   */
+  from?: number;
+}
+
+/** Une étiquette posée, dans l'ordre du texte, avec l'écriture exacte qu'elle remplace (jamais gardée ni envoyée). */
+export interface MaskSpan {
+  label: string;
+  original: string;
 }
 
 /** Résultat d'un masquage. `table` ne doit jamais être gardée, écrite ni envoyée. */
@@ -62,11 +76,16 @@ export interface TextMask {
   table: ReadonlyMap<string, string>;
   /** Étiquettes déjà écrites dans le texte d'origine (ni retraduites, ni signalées). */
   literals: ReadonlySet<string>;
+  /** Formes voisines d'une étiquette déjà écrites dans le texte d'origine (« personne 1 ») : pas « inconnues » dans une réponse. */
+  nearLiterals: ReadonlySet<string>;
+  /** Chaque étiquette posée, dans l'ordre du texte, avec l'écriture exacte remplacée (texte d'origine d'une citation). */
+  spans: readonly MaskSpan[];
   /** Nombre d'étiquettes distinctes posées, par genre. */
   counts: Record<MaskKind, number>;
 }
 
-const PREFIX: Readonly<Record<MaskKind, string>> = { person: 'Personne', email: 'Courriel', phone: 'Téléphone', amount: 'Montant', address: 'Adresse' };
+const PREFIX: Readonly<Record<MaskKind, string>> = { person: 'Personne', email: 'Courriel', phone: 'Téléphone', amount: 'Montant', address: 'Adresse', iban: 'IBAN' };
+const zeroCounts = (): Record<MaskKind, number> => ({ person: 0, email: 0, phone: 0, amount: 0, address: 0, iban: 0 });
 const NAME_MIN_CHARS = 3;
 /** Réponse du propriétaire (2026-11-19) : un nom de famille seul est masqué à partir de quatre lettres (« Martin » oui, « Roy » non). */
 export const SURNAME_MIN_LETTERS = 4;
@@ -84,25 +103,56 @@ const SP = String.raw`   `;
 /** Courriel : lettres accentuées comprises (« hélène@mairie-exempleville.example »). */
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 const DATE = /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
-/** Téléphones : dix chiffres français (séparés ou non, espaces insécables compris), forme +33, forme internationale générale. */
+/**
+ * Téléphones : dix chiffres français quel que soit le groupement (« 06 12 34 56 78 », « 0612 345 678 »), numéro spécial
+ * au zéro détaché (« 0 800 123 456 » ; une suite « 0 5 10 15 20 25 » n'en est pas un),
+ * forme +33, forme internationale générale avec parenthèses (« +44 (0)20 7946 0958 », « +1 (555) 123-4567 »).
+ */
+const PHONE_SEP = String.raw`[${SP}.-]`;
 const PHONE = new RegExp(
-  String.raw`(?:\+|00)33[${SP}.-]?\(?0?\)?[${SP}.-]?[1-9](?:[${SP}.-]?\d{2}){4}|0[1-9](?:[${SP}.-]?\d{2}){4}|\+\d{1,3}(?:[${SP}.-]?\d{2,4}){2,5}`,
+  String.raw`(?:\+|00)33${PHONE_SEP}?\(?0?\)?${PHONE_SEP}?[1-9](?:${PHONE_SEP}?\d){8}|\+\d{1,3}(?:${PHONE_SEP}?\(?\d{1,4}\)?){2,6}|0${PHONE_SEP}8\d{2}(?:${PHONE_SEP}?\d{3}){2}|0[1-9](?:${PHONE_SEP}?\d){8}`,
   'g',
 );
+/** Un numéro international compte au moins huit chiffres (sinon « +1 2 3 » serait un téléphone). */
+const PHONE_MIN_DIGITS = 8;
+/**
+ * IBAN : deux lettres, deux chiffres, puis des groupes de quatre signes (collés ou séparés d'une espace). Un groupe sans
+ * chiffre n'est accepté qu'en capitales (« NWBK ») : le mot ordinaire qui suit n'est pas avalé. Aucun contrôle de clé :
+ * dans le doute, la suite est masquée.
+ */
+const IBAN = /[A-Za-z]{2}\d{2}(?:[ ]?(?:(?=[A-Za-z0-9]{0,3}\d)[A-Za-z0-9]{4}|[A-Z]{4})){2,7}(?:[ ]?(?=[A-Za-z0-9]{0,2}\d)[A-Za-z0-9]{1,3})?/g;
 /**
  * Nombre écrit : milliers séparés par une espace (insécable ou non), un point, une virgule ou une apostrophe
  * (« 12 500 », « 12.500,00 », « 1,234.56 », « 12'500 »), puis décimales ; sinon chiffres et décimales.
  */
 const NUMBER = String.raw`\d{1,3}(?:[${SP}.,'’]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?`;
-/** Devises, sans égard à la casse (« Euros », « EUROS », « eur », « chf »). */
-const CURRENCY = String.raw`(?:[km]?€|[km]?[${SP}]?(?:eur|euros?)\b|\$|usd\b|£|gbp\b|chf\b)`;
+/** Multiples collés à la devise (« k€ », « M€ », « Md€ », « Mds € ») et écrits en mots (« million d'euros », « milliards de dollars »). */
+const SCALE = String.raw`(?:k|mds?|mrds?|m)`;
+const SCALE_WORDS = String.raw`(?:millions?|milliards?|milliers?)[${SP}](?:d['’][${SP}]?|de[${SP}])`;
+/** Devises, sans égard à la casse (« Euros », « EUROS », « eur », « chf », « dollars », « francs »). */
+const CURRENCY = String.raw`(?:${SCALE}?[${SP}]?€|${SCALE}?[${SP}]?(?:eur|euros?)\b|${SCALE_WORDS}(?:euros?|dollars?|francs?(?:[${SP}](?:suisses?|cfa))?)\b|dollars?\b|francs?(?:[${SP}](?:suisses?|cfa))?\b|livres?[${SP}]sterling\b|\$|usd\b|£|gbp\b|chf\b)`;
 const AMOUNT_AFTER = new RegExp(String.raw`-?(?:${NUMBER})[${SP}]?${CURRENCY}(?:[${SP}](?:HT|TTC)\b)?`, 'gi');
 const AMOUNT_BEFORE = new RegExp(String.raw`(?:€|\$|£|(?:eur|usd|gbp|chf)\b)[${SP}]?(?:${NUMBER})`, 'gi');
 const BARE_NUMBER = new RegExp(NUMBER, 'g');
-const STREET = /\d{1,4}(?:[ ]?(?:bis|ter))?,?[ ]+(?:rue|avenue|av\.|boulevard|bd|place|chemin|impasse|allée|route|quai|cours|square|passage|faubourg)[ ]+/giu;
+/** Multiple (millier, million, milliard) et devise d'un montant écrit, nombre retiré : « k », « m », « g » puis « $ », « £ », « f » (euro : rien). */
+function amountUnit(written: string, number: string): { factor: number; mark: string } {
+  const rest = written.replace(number, ' ').toLowerCase();
+  const scale = /milliard|m(?:r?d)s?[\s  ]?(?:€|eur)/.test(rest) ? 'g' : /million|m[\s  ]?(?:€|eur)/.test(rest) ? 'm' : /millier|k[\s  ]?(?:€|eur)/.test(rest) ? 'k' : '';
+  const currency = /\$|usd|dollar/.test(rest) ? '$' : /£|gbp|livre/.test(rest) ? '£' : /chf|franc/.test(rest) ? 'f' : '';
+  return { factor: scale === 'g' ? 1e9 : scale === 'm' ? 1e6 : scale === 'k' ? 1e3 : 1, mark: `${scale}${currency}` };
+}
+const STREET_TYPES = String.raw`rue|avenue|av\.|boulevard|bd|place|chemin|impasse|allée|route|quai|cours|square|passage|faubourg`;
+/** Numéro facultatif (groupe 1) : une voie sans numéro n'est une adresse que suivie d'un code postal et d'une ville. */
+const STREET = new RegExp(String.raw`(?:(\d{1,4})(?:[ ]?(?:bis|ter))?,?[ ]+)?(?:${STREET_TYPES})[ ]+`, 'giu');
 const STREET_PARTICLES = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'aux', 'au', 'à', 'sur', 'sous', 'en', 'et', 'd', 'l']);
-const POSTCODE_CITY = /^,?[ ]+\d{5}[ ]+\p{Lu}[\p{L}'’-]*(?:[ -]\p{Lu}[\p{L}'’-]*)*/u;
+/** Code postal et ville : après une espace, une virgule, un tiret ou un saut de ligne ; la ville en capitales ou non. */
+const POSTCODE_CITY = /^(?:[ ]*(?:,|\r?\n|[-–—])[ ]*(?:\r?\n[ ]*)?|[ ]+)\d{5}(?!\d)[ ]+\p{L}[\p{L}'’-]*(?:[ -]\p{Lu}[\p{L}'’-]*)*/u;
 const STREET_WORD = /^([ ]?)([\p{L}][\p{L}'’-]*)/u;
+/** Quantième ou date dans le nom d'une voie (« rue du 8 Mai 1945 », « place du 1er Mai », « avenue du 11 Novembre »). */
+const STREET_DAY = /^([ ]?)\d{1,2}(?:er)?[ ]+(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)(?![\p{L}])(?:[ ]+\d{4}(?!\d))?/iu;
+const STREET_DAY_PARTICLES = new Set(['du', 'de', 'des']);
+/** Voie écrite sans capitales : quatre mots au plus après le genre de voie (sur-masquage accepté plutôt qu'un nom laissé). */
+const STREET_LOWER_MAX = 4;
 
 interface Hit {
   start: number;
@@ -146,10 +196,13 @@ const letters = (n: number): string => {
 };
 const lettersIndex = (s: string): number => [...s].reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0);
 
-/** Mots courants après « Montant » qui ne sont jamais des étiquettes (« Montant HT », « Montant TTC », « Montant TVA »). */
-const AMOUNT_WORDS = ['HT', 'TTC', 'TVA'] as const;
+/**
+ * Mots courants après « Montant » qui ne sont jamais des étiquettes (« Montant HT », « Montant TTC », « MONTANT DU DEVIS ») :
+ * une étiquette neuve ne prend jamais ces lettres, et une réponse qui les porte n'est pas dite « inconnue ».
+ */
+const AMOUNT_WORDS = ['HT', 'TTC', 'TVA', 'DE', 'DU', 'DES', 'EN', 'ET', 'EST', 'AU', 'AUX', 'LE', 'LA', 'LES', 'PAR', 'NET', 'SUR', 'UN', 'UNE', 'QUI', 'QUE', 'OU', 'SI', 'NE', 'SE', 'CE', 'IL', 'ON', 'NON', 'OUI', 'DUS', 'MAX', 'MIN', 'EUR', 'USD', 'CHF', 'GBP'] as const;
 /** Étiquette numérotée : rang sans zéro initial (« Téléphone 06 » n'en est pas une). */
-const LABEL_NUMBERED = /(Personne|Courriel|Téléphone|Adresse)[  ]([1-9]\d{0,8})(?![\p{L}\p{N}])/gu;
+const LABEL_NUMBERED = /(Personne|Courriel|Téléphone|Adresse|IBAN)[  ]([1-9]\d{0,8})(?![\p{L}\p{N}])/gu;
 const LABEL_LETTERED = new RegExp(String.raw`Montant[  ](?!(?:${AMOUNT_WORDS.join('|')})(?![\p{L}\p{N}]))([A-Z]{1,3})(?![\p{L}\p{N}])`, 'gu');
 const kindOfPrefix = (prefix: string): MaskKind => MASK_KINDS.find((k) => PREFIX[k] === prefix)!;
 const labelOf = (kind: MaskKind, rank: number) => `${PREFIX[kind]} ${kind === 'amount' ? letters(rank) : rank}`;
@@ -245,7 +298,9 @@ function surnamesOf(name: string): string[] {
   if (words.length < 2) return [];
   const upper = words.filter((w) => lettersCount(w) >= 2 && w === w.toUpperCase() && w !== w.toLowerCase());
   if (upper.length > 0 && upper.length < words.length) return [upper.join(' ')];
-  return [words.slice(1).join(' '), words[words.length - 1]!];
+  // Ordre inconnu (ni virgule, ni capitales : « Martin Jean » comme « Jean Martin ») : chaque mot de quatre lettres ou plus
+  // est un nom seul possible (relance 2 ; sur-masquage accepté plutôt qu'un nom de famille pris pour un prénom).
+  return [words.slice(1).join(' '), ...words.filter((w) => lettersCount(w) >= SURNAME_MIN_LETTERS)];
 }
 
 function personHits(text: string, people: KnownData['people']): Hit[] {
@@ -256,8 +311,8 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
   }
   /** Nombre de mots → mots triés (un nom et ses permutations) → noms connus, dans l'ordre de la liste. */
   const bySize = new Map<number, Map<string, Candidate[]>>();
-  /** Nom de famille seul : nombre de mots → mots dans l'ordre écrit → personnes qui le portent. */
-  const surnames = new Map<number, Map<string, Set<number>>>();
+  /** Nom seul : nombre de mots → mots dans l'ordre écrit. */
+  const surnames = new Map<number, Set<string>>();
   people.forEach((group, index) => {
     const original = (group[0] ?? '').trim();
     for (const name of group) {
@@ -272,14 +327,11 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
         const folded = normalizeLabel(surname);
         if (!folded || lettersCount(folded) < SURNAME_MIN_LETTERS) continue;
         const n = folded.split(' ').length;
-        const sizedSurnames = surnames.get(n) ?? new Map<string, Set<number>>();
-        sizedSurnames.set(folded, (sizedSurnames.get(folded) ?? new Set<number>()).add(index));
-        surnames.set(n, sizedSurnames);
+        surnames.set(n, (surnames.get(n) ?? new Set<string>()).add(folded));
       }
     }
   });
   if (bySize.size === 0) return [];
-  const originalOf = (group: number) => (people[group]![0] ?? '').trim() || people[group]!.find((n) => n.trim())!.trim();
   /** Le nom le plus long d'abord ; à longueur égale, le nom entier avant le nom de famille seul. */
   const sizes = [...new Set([...bySize.keys(), ...surnames.keys()])].sort((a, b) => b - a);
 
@@ -309,13 +361,12 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
         fullEnd = Math.max(fullEnd, end);
         break;
       }
-      // Nom de famille seul (quatre lettres et plus), dans l'ordre écrit. Une seule personne le porte : son étiquette ;
-      // plusieurs : une étiquette propre au nom, retraduite par le mot écrit (jamais attribuée à l'une d'elles).
+      // Nom seul (quatre lettres et plus), dans l'ordre écrit : **sa propre étiquette**, retraduite par le mot tel qu'il
+      // était écrit, jamais par le nom entier d'une personne (décision de l'orchestrateur, relance 2) — « Mme Martin
+      // (Sophie) » ne revient pas « Mme Jean Martin », et un compte « Service Technique » n'altère pas « étude technique ».
       const surname = written.join(' ');
-      const bearers = tokens[i]!.start >= fullEnd ? surnames.get(size)?.get(surname) : undefined;
-      if (!bearers) continue;
-      const only = bearers.size === 1 ? [...bearers][0]! : null;
-      hits.push({ start: tokens[i]!.start, end, kind: 'person', key: only !== null ? `p:${only}` : `s:${surname}`, ...(only !== null ? { original: originalOf(only) } : {}) });
+      if (tokens[i]!.start < fullEnd || !surnames.get(size)?.has(surname)) continue;
+      hits.push({ start: tokens[i]!.start, end, kind: 'person', key: `s:${surname}` });
       break;
     }
   }
@@ -327,8 +378,13 @@ function patternHits(text: string, known: KnownData): Hit[] {
   for (const m of text.matchAll(EMAIL)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'email', key: m[0].toLowerCase() });
   for (const m of text.matchAll(PHONE)) {
     if (isWordChar(text[m.index - 1]) || isWordChar(text[m.index + m[0].length])) continue;
+    if (m[0].replace(/\D/g, '').length < PHONE_MIN_DIGITS) continue;
     const digits = m[0].replace(/\(0\)/g, '').replace(/[^\d+]/g, '').replace(/^(?:\+|00)33/, '0').replace(/^00/, '0');
     hits.push({ start: m.index, end: m.index + m[0].length, kind: 'phone', key: digits });
+  }
+  for (const m of text.matchAll(IBAN)) {
+    if (isWordChar(text[m.index - 1]) || isWordChar(text[m.index + m[0].length])) continue;
+    hits.push({ start: m.index, end: m.index + m[0].length, kind: 'iban', key: m[0].replace(/ /g, '').toUpperCase() });
   }
   for (const pattern of [AMOUNT_AFTER, AMOUNT_BEFORE]) {
     const re = new RegExp(pattern.source, pattern.flags);
@@ -345,8 +401,8 @@ function patternHits(text: string, known: KnownData): Hit[] {
       }
       const written = text.slice(start, end);
       const number = new RegExp(NUMBER).exec(written)![0];
-      const unit = /[km](?=\s?(?:€|eur))/i.exec(written)?.[0].toLowerCase() ?? '';
-      hits.push({ start, end, kind: 'amount', key: `${written.startsWith('-') ? '-' : ''}${canonicalNumber(number)}${unit}` });
+      // Même nombre, autre multiple ou autre devise : une autre étiquette (« 500 dollars » ne revient pas « 500 € »).
+      hits.push({ start, end, kind: 'amount', key: `${written.startsWith('-') ? '-' : ''}${canonicalNumber(number)}${amountUnit(written, number).mark}` });
     }
   }
   const amounts = new Set(known.amounts.filter((n) => Number.isFinite(n)).map((n) => String(Math.abs(n))));
@@ -367,20 +423,44 @@ function patternHits(text: string, known: KnownData): Hit[] {
     if (isWordChar(text[m.index - 1])) continue;
     let end = m.index + m[0].length;
     let named = false;
-    for (let n = 0; n < 8; n += 1) {
-      const w = STREET_WORD.exec(text.slice(end));
+    /** Un mot du nom porte une capitale : un mot en minuscules après lui n'appartient plus à la voie. */
+    let capitalSeen = false;
+    let lowerWords = 0;
+    /** Le nom de la voie peut porter une date ici : en tête, ou après « du », « de », « des » (jamais après « le » : « …de la Paix le 3 mars »). */
+    let dayAllowed = true;
+    for (let n = 0; n < 10; n += 1) {
+      const rest = text.slice(end);
+      // Quantième ou date dans le nom de la voie (« rue du 8 Mai 1945 », « place du 1er Mai »).
+      const day = dayAllowed ? STREET_DAY.exec(rest) : null;
+      if (day && (n === 0 || day[1] !== '')) {
+        end += day[0].length;
+        named = true;
+        capitalSeen = true;
+        dayAllowed = false;
+        continue;
+      }
+      const w = STREET_WORD.exec(rest);
       if (!w || (n > 0 && w[1] === '')) break;
       const word = w[2]!;
       const particle = STREET_PARTICLES.has(word.toLowerCase().replace(/['’].*$/, ''));
       const capital = /^\p{Lu}/u.test(word);
-      if (named && !particle && !capital) break;
+      // Voie écrite sans capitales (« 12 rue victor hugo ») : les mots suivants sont pris, quatre au plus.
+      if (named && !particle && !capital && (capitalSeen || lowerWords >= STREET_LOWER_MAX)) break;
       end += w[0].length;
-      if (!particle || /['’]./.test(word)) named = true;
+      dayAllowed = STREET_DAY_PARTICLES.has(word.toLowerCase());
+      if (!particle || /['’]./.test(word)) {
+        named = true;
+        if (capital) capitalSeen = true;
+        else lowerWords += 1;
+      }
     }
     if (!named) continue;
     // Une particule laissée en fin (« rue de la Paix et ») n'appartient pas à l'adresse.
     for (let tail = /[ ]+([\p{L}]+)$/u.exec(text.slice(m.index, end)); tail && STREET_PARTICLES.has(tail[1]!.toLowerCase()); tail = /[ ]+([\p{L}]+)$/u.exec(text.slice(m.index, end))) end -= tail[0].length;
     const city = POSTCODE_CITY.exec(text.slice(end));
+    // Sans numéro, une voie n'est une adresse que suivie de son code postal (« rue Victor Hugo, 01234 Exempleville ») :
+    // « la rue est barrée », « en cours de validation » ou « place de la Mairie » restent.
+    if (m[1] === undefined && !city) continue;
     if (city) end += city[0].length;
     hits.push({ start: m.index, end, kind: 'address', key: normalizeLabel(text.slice(m.index, end)) });
   }
@@ -393,16 +473,21 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
   const patterns = patternHits(text, known);
   const labelsKept = keptLabels(text, patterns);
   const literals = new Set(labelsKept.map((l) => l.label));
-  const highest: Record<MaskKind, number> = { person: 0, email: 0, phone: 0, amount: 0, address: 0 };
+  const highest = zeroCounts();
   for (const l of labelsKept) if (Number.isSafeInteger(l.rank)) highest[l.kind] = Math.max(highest[l.kind], l.rank);
   const guarded = protectedSpans(text, options.protect ?? [], labelsKept);
   // Le plus tôt d'abord ; au même départ, le plus long (un courriel l'emporte sur le nom qu'il contient).
-  const hits = [...patterns, ...personHits(text, known.people)].flatMap((h) => outsideGuards(text, h, guarded)).sort((a, b) => a.start - b.start || b.end - a.end);
+  const from = options.from ?? 0;
+  const hits = [...patterns, ...personHits(text, known.people)]
+    .filter((h) => h.start >= from)
+    .flatMap((h) => outsideGuards(text, h, guarded))
+    .sort((a, b) => a.start - b.start || b.end - a.end);
 
   const table = new Map<string, string>();
   const labels = new Map<string, string>();
-  const counts: Record<MaskKind, number> = { person: 0, email: 0, phone: 0, amount: 0, address: 0 };
+  const counts = zeroCounts();
   const rank: Record<MaskKind, number> = { ...highest };
+  const spans: MaskSpan[] = [];
   let out = '';
   let at = 0;
   for (let n = 0; n < hits.length; n += 1) {
@@ -424,35 +509,180 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
       labels.set(id, label);
       table.set(label, h.original ?? text.slice(h.start, h.end));
     }
+    spans.push({ label, original: text.slice(h.start, h.end) });
     out += text.slice(at, h.start) + label;
     at = h.end;
   }
-  return { text: out + text.slice(at), table, literals, counts };
+  return { text: out + text.slice(at), table, literals, nearLiterals: new Set(nearLabels(text, patterns).map((n) => n.key)), spans, counts };
 }
 
-/** Retraduit les étiquettes d'un texte ; une étiquette inconnue reste telle quelle et est rendue dans `unknown`. */
-export function unmaskText(raw: string, mask: Pick<TextMask, 'table' | 'literals'>): { text: string; unknown: string[] } {
-  const text = raw.normalize('NFC');
-  const unknown: string[] = [];
-  const back = (written: string, label: string): string => {
-    const original = mask.table.get(label);
-    if (original !== undefined) return original;
-    if (!mask.literals.has(label) && !unknown.includes(label)) unknown.push(label);
-    return written;
-  };
-  // Un seul passage, dans l'ordre du texte, pour que les étiquettes inconnues soient citées dans leur ordre d'apparition.
+/**
+ * Forme voisine d'une étiquette (relance 2) : le mot d'une étiquette sans égard à la casse ni aux accents, au singulier
+ * ou au pluriel, suivi d'un rang après des espaces, une ponctuation, « n° », « no » ou « numéro » — « personne 1 »,
+ * « PERSONNE 1 », « Personne n°1 », « Personnes 1 », « Montant a », « Montant : A ». Une telle écriture dans une réponse
+ * n'est **jamais retraduite** et **jamais laissée passer** : elle est rendue comme inconnue, à l'appelant de refuser.
+ */
+const NEAR_LABEL = /(?<![\p{L}\p{N}])(personnes?|courriels?|t[ée]l[ée]phones?|adresses?|ibans?|montants?)((?:[\s._:#\-–—]|n[°º])*(?:(?:no\.?|num[ée]ro)\s*(?=\d))?)(?:([1-9]\d{0,8})|([A-Za-z]{1,3}))(?![\p{L}\p{N}])/giu;
+const EXACT_NUMBERED = new RegExp(`^(?:${LABEL_NUMBERED.source})$`, 'u');
+const EXACT_LETTERED = new RegExp(`^(?:${LABEL_LETTERED.source})$`, 'u');
+
+interface NearLabel {
+  start: number;
+  end: number;
+  written: string;
+  /** Identité de la forme : mot plié au singulier et rang (« personne|1 », « montant|A »). */
+  key: string;
+}
+
+/** Une donnée reconnue (téléphone, adresse, montant…) déborde de cette portée : ce n'est pas une étiquette (« Adresse : 12 rue… »). */
+const overflown = (start: number, end: number, patterns: readonly Hit[]): boolean => patterns.some((h) => h.start < end && start < h.end && (h.start < start || h.end > end));
+
+function nearLabels(text: string, patterns: readonly Hit[]): NearLabel[] {
+  const out: NearLabel[] = [];
+  for (const m of text.matchAll(NEAR_LABEL)) {
+    const written = m[0];
+    if (EXACT_NUMBERED.test(written) || EXACT_LETTERED.test(written)) continue;
+    const word = normalizeLabel(m[1]!).replace(/s$/, '');
+    const lettersRank = m[4];
+    if (lettersRank !== undefined) {
+      // Un rang en lettres n'existe que pour les montants ; « Personne ne », « Adresse IP » sont du français.
+      if (word !== 'montant') continue;
+      const upper = lettersRank.toUpperCase();
+      if ((AMOUNT_WORDS as readonly string[]).includes(upper)) continue;
+      const after = text.slice(m.index + written.length);
+      if (lettersRank === upper) {
+        // « MONTANT A PAYER » : titre en capitales, pas une étiquette.
+        if ((upper === 'A' || upper === 'Y') && m[1] === m[1]!.toUpperCase() && /^\s+\p{Lu}{2}/u.test(after)) continue;
+      } else {
+        // En minuscules : une seule lettre, hors élision ; « le montant a été validé », « le montant y figure » restent.
+        if (lettersRank.length > 1 || /^['’]/.test(after)) continue;
+        if ((lettersRank === 'a' || lettersRank === 'y') && /^\s+\p{Ll}/u.test(after)) continue;
+      }
+    }
+    if (overflown(m.index, m.index + written.length, patterns)) continue;
+    out.push({ start: m.index, end: m.index + written.length, written, key: `${word}|${(m[3] ?? lettersRank!).toUpperCase()}` });
+  }
+  return out;
+}
+
+/** Partie du texte envoyé, ramenée sur le poste : son texte d'origine exact, son texte retraduit, et le passage de l'un à l'autre. */
+export interface SourcePart {
+  /** Texte d'origine exact de la partie (chaque étiquette remplacée par l'écriture qu'elle masquait). */
+  original: string;
+  /** Texte retraduit par la table (une personne y porte son nom, quelle que soit l'écriture d'origine). */
+  restored: string;
+  /** Positions d'un passage du texte retraduit, ramenées sur le texte d'origine ; une donnée entamée est prise en entier. */
+  toOriginal(start: number, end: number): [number, number];
+}
+
+/** Au-delà de ce nombre d'étiquettes d'écart, une étiquette coupée par le découpage n'est plus cherchée plus loin. */
+const SPAN_WINDOW = 3;
+
+/**
+ * Texte d'origine des parties d'un texte masqué (« Réunion — actions », relance 2) : les positions et l'empreinte d'une
+ * citation se calculent sur le texte d'origine, pas sur le texte retraduit (où un alias devient le nom de la personne).
+ * Les parties sont celles du texte masqué, dans l'ordre ; chaque étiquette posée y retrouve son écriture, dans l'ordre
+ * du texte. Une étiquette coupée par le découpage n'est pas reconnue : la suivante se recale dans une courte fenêtre.
+ */
+export function sourcePartsOf(mask: Pick<TextMask, 'table' | 'spans'>, parts: readonly string[]): SourcePart[] {
+  let cursor = 0;
   const any = new RegExp(`${LABEL_NUMBERED.source}|${LABEL_LETTERED.source}`, 'gu');
-  const out = text.replace(any, (written: string, prefix: string | undefined, rank: string | undefined, lettered: string | undefined) =>
-    back(written, prefix !== undefined ? `${prefix} ${Number(rank)}` : `Montant ${lettered!}`),
-  );
-  return { text: out, unknown };
+  return parts.map((raw) => {
+    const part = raw.normalize('NFC');
+    const segments: { r0: number; r1: number; o0: number; o1: number }[] = [];
+    let original = '';
+    let restored = '';
+    let at = 0;
+    for (const m of part.matchAll(any)) {
+      const label = m[1] !== undefined ? `${m[1]} ${Number(m[2])}` : `Montant ${m[3]!}`;
+      const value = mask.table.get(label);
+      if (value === undefined) continue;
+      let k = cursor;
+      while (k < mask.spans.length && k < cursor + SPAN_WINDOW && mask.spans[k]!.label !== label) k += 1;
+      const found = k < mask.spans.length && mask.spans[k]!.label === label;
+      const written = found ? mask.spans[k]!.original : value;
+      if (found) cursor = k + 1;
+      const between = part.slice(at, m.index);
+      original += between;
+      restored += between;
+      segments.push({ r0: restored.length, r1: restored.length + value.length, o0: original.length, o1: original.length + written.length });
+      original += written;
+      restored += value;
+      at = m.index + m[0].length;
+    }
+    original += part.slice(at);
+    restored += part.slice(at);
+    const map = (x: number, edge: 'start' | 'end'): number => {
+      let delta = 0;
+      for (const seg of segments) {
+        if (x <= seg.r0) break;
+        if (x < seg.r1) return edge === 'start' ? seg.o0 : seg.o1;
+        delta = seg.o1 - seg.r1;
+      }
+      return x + delta;
+    };
+    return { original, restored, toOriginal: (start, end) => [map(start, 'start'), map(end, 'end')] };
+  });
+}
+
+/**
+ * Valeur d'un montant écrit avec sa devise (« 12 500 euros » → 12500, « 12 k€ » → 12000, « 1,2 million d'euros » →
+ * 1200000), pour qu'un montant retraduit convienne à un champ de nombre. `null` si le texte n'est pas un montant seul,
+ * ou si son écriture a deux lectures (« 12.500 € ») : dans le doute, rien n'est deviné.
+ */
+export function amountValue(written: string): number | null {
+  const readings = amountReadings(written);
+  return readings && readings.length === 1 ? readings[0]! : null;
+}
+
+/** Lectures d'un texte qui est un montant seul, avec sa devise (une, ou deux pour « 12.500 € ») ; `null` si ce n'en est pas un. */
+export function amountReadings(written: string): number[] | null {
+  const text = written.normalize('NFC').trim();
+  for (const pattern of [AMOUNT_AFTER, AMOUNT_BEFORE]) {
+    if (!new RegExp(`^(?:${pattern.source})$`, 'i').test(text)) continue;
+    const number = new RegExp(NUMBER).exec(text)![0];
+    const values = numberReadings(number).map((r) => Number(r) * amountUnit(text, number).factor * (text.startsWith('-') ? -1 : 1));
+    return values.every((v) => Number.isFinite(v)) ? values : null;
+  }
+  return null;
+}
+
+/** Ce qu'il faut d'un masquage pour retraduire : la table, les étiquettes et les formes voisines déjà écrites dans le texte envoyé. */
+export type MaskBack = Pick<TextMask, 'table' | 'literals'> & { nearLiterals?: ReadonlySet<string> };
+
+/**
+ * Retraduit les étiquettes d'un texte. Une étiquette que ce poste n'a pas posée reste telle quelle et est rendue dans
+ * `unknown` ; une **forme voisine** d'une étiquette (« personne 1 », « Personne n°1 », « Montant a ») aussi, sans jamais
+ * être retraduite (relance 2). Une écriture dont une donnée reconnue déborde (« Adresse 12 rue Victor Hugo ») n'est pas
+ * une étiquette — même règle que pour le texte qui part.
+ */
+export function unmaskText(raw: string, mask: MaskBack): { text: string; unknown: string[] } {
+  const text = raw.normalize('NFC');
+  const patterns = patternHits(text, NO_KNOWN_DATA);
+  // Un seul passage, dans l'ordre du texte, pour que les étiquettes inconnues soient citées dans leur ordre d'apparition.
+  const found: { start: number; end: number; written: string; label: string | null; key?: string }[] = writtenLabels(text).map((l) => ({ start: l.start, end: l.end, written: text.slice(l.start, l.end), label: l.label }));
+  for (const near of nearLabels(text, patterns)) if (!found.some((f) => f.start < near.end && near.start < f.end)) found.push({ ...near, label: null });
+  found.sort((a, b) => a.start - b.start);
+  const unknown: string[] = [];
+  let out = '';
+  let at = 0;
+  for (const f of found) {
+    const original = f.label !== null ? mask.table.get(f.label) : undefined;
+    out += text.slice(at, f.start) + (original ?? f.written);
+    at = f.end;
+    if (original !== undefined) continue;
+    const literal = f.label !== null ? mask.literals.has(f.label) : mask.nearLiterals?.has(f.key!) === true;
+    const cited = f.label ?? f.written;
+    if (!literal && !overflown(f.start, f.end, patterns) && !unknown.includes(cited)) unknown.push(cited);
+  }
+  return { text: out + text.slice(at), unknown };
 }
 
 /** Mention ajoutée à une réponse qui cite une étiquette que le poste n'a pas posée. */
 export const UNKNOWN_LABEL_NOTE = (labels: readonly string[]): string =>
   `Étiquette${labels.length > 1 ? 's' : ''} que ce poste n’a pas posée${labels.length > 1 ? 's' : ''}, laissée${labels.length > 1 ? 's' : ''} telle${labels.length > 1 ? 's' : ''} quelle${labels.length > 1 ? 's' : ''} : ${labels.map((l) => `« ${l} »`).join(', ')}.`;
 
-function deepUnmask(value: unknown, mask: Pick<TextMask, 'table' | 'literals'>, unknown: string[]): unknown {
+function deepUnmask(value: unknown, mask: MaskBack, unknown: string[]): unknown {
   if (typeof value === 'string') {
     const r = unmaskText(value, mask);
     for (const u of r.unknown) if (!unknown.includes(u)) unknown.push(u);
@@ -468,7 +698,7 @@ function deepUnmask(value: unknown, mask: Pick<TextMask, 'table' | 'literals'>, 
  * n'a pas posées, sans rien ajouter au texte : à l'appelant de refuser ou de dire (relance 1, M6 : une étiquette
  * inconnue n'est jamais écrite dans un champ ni dans une proposition).
  */
-export function unmaskReplyChecked(raw: string, mask: Pick<TextMask, 'table' | 'literals'>): { text: string; unknown: string[] } {
+export function unmaskReplyChecked(raw: string, mask: MaskBack): { text: string; unknown: string[] } {
   const json = extractJsonObject(raw);
   if (json && typeof json === 'object' && !Array.isArray(json)) {
     const unknown: string[] = [];
@@ -482,12 +712,18 @@ export function labelsWrittenIn(text: string): ReadonlySet<string> {
   return maskText(text, NO_KNOWN_DATA).literals;
 }
 
+/** Masquage vide d'un texte envoyé **sans** étiquettes (connexion de ce poste) : ce qu'il portait déjà n'est pas « inconnu » dans la réponse. */
+export function writtenIn(text: string): MaskBack {
+  const mask = maskText(text, NO_KNOWN_DATA);
+  return { table: new Map(), literals: mask.literals, nearLiterals: mask.nearLiterals };
+}
+
 /**
  * Retraduit la réponse brute d'un assistant. Une réponse JSON est retraduite **dans ses valeurs** puis réécrite (un nom
  * qui porte un guillemet ne casse pas le JSON) ; la mention d'une étiquette inconnue rejoint son champ `answer` s'il
  * existe. Une réponse en texte simple est retraduite telle quelle, la mention en dernière ligne.
  */
-export function unmaskReply(raw: string, mask: Pick<TextMask, 'table' | 'literals'>): string {
+export function unmaskReply(raw: string, mask: MaskBack): string {
   const json = extractJsonObject(raw);
   if (json && typeof json === 'object' && !Array.isArray(json)) {
     const unknown: string[] = [];
@@ -505,11 +741,12 @@ const NOUNS: Readonly<Record<MaskKind, [string, string]>> = {
   phone: ['téléphone', 'téléphones'],
   amount: ['montant', 'montants'],
   address: ['adresse postale', 'adresses postales'],
+  iban: ['IBAN', 'IBAN'],
 };
 
 export const MASK_NOTICE_KEPT_HERE = 'La correspondance entre les étiquettes et les vraies valeurs reste dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée ni enregistrée. La réponse est retraduite sur ce poste.';
 export const MASK_NOTICE_LIMIT =
-  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, comptes, champs « personne » du projet), écrits en entier ou par leur seul nom de famille de quatre lettres et plus, les adresses de courriel, les téléphones, les montants et les adresses postales de forme courante : relisez le texte exact ci-dessous avant de confirmer.';
+  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, comptes, champs « personne » du projet), écrits en entier ou par un seul de leurs mots de quatre lettres et plus (le nom de famille ; le prénom aussi quand l’écriture du nom ne dit pas lequel est lequel — un mot courant peut donc être masqué), les adresses de courriel, les téléphones, les montants, les IBAN et les adresses postales de forme courante : relisez le texte exact ci-dessous avant de confirmer.';
 
 /** Mentions de l'aperçu : ce qui a été remplacé (nombres seulement, jamais une valeur). */
 export function maskNotices(mask: Pick<TextMask, 'counts'>): string[] {
@@ -517,7 +754,7 @@ export function maskNotices(mask: Pick<TextMask, 'counts'>): string[] {
   return [
     parts.length
       ? `Avant l’envoi, ce poste a remplacé par des étiquettes (« Personne 1 », « Montant A »…) : ${parts.join(', ')}.`
-      : 'Masquage avant l’envoi : aucun nom connu, courriel, téléphone, montant ni adresse postale reconnu dans le texte qui part.',
+      : 'Masquage avant l’envoi : aucun nom connu, courriel, téléphone, montant, IBAN ni adresse postale reconnu dans le texte qui part.',
     ...(parts.length ? [MASK_NOTICE_KEPT_HERE] : []),
     MASK_NOTICE_LIMIT,
   ];

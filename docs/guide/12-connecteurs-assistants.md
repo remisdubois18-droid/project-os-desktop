@@ -571,28 +571,37 @@ préréglages Contributeur, Valideur et Observateur ne l’ont pas.
 
 **Ce qui part vers l’IA en ligne.** Quand la connexion est **hors de ce poste**, avant l’envoi, ce poste remplace
 **ceux qu’il reconnaît** parmi les noms, les coordonnées et les montants par des **étiquettes** — « Personne 1 »,
-« Courriel 1 », « Téléphone 1 », « Montant A », « Adresse 1 ». Ce qu’il ne reconnaît pas part tel quel : l’aperçu est
+« Courriel 1 », « Téléphone 1 », « Montant A », « Adresse 1 », « IBAN 1 ». Ce qu’il ne reconnaît pas part tel quel : l’aperçu est
 là pour le voir avant d’envoyer. La même personne garde la même étiquette
 dans toute la demande, y compris sous une autre écriture fusionnée dans la liste des personnes. L’aperçu montre, sous
 « Texte exact qui part vers l’IA en ligne », **mot pour mot** ce qui partira, étiquettes comprises, et dit combien de
-personnes, de courriels, de téléphones, de montants et d’adresses ont été remplacés. La réponse est **retraduite sur ce
+personnes, de courriels, de téléphones, de montants, d’adresses et d’IBAN ont été remplacés. La réponse est **retraduite sur ce
 poste** : elle s’affiche et se garde avec les vrais noms. La correspondance entre étiquettes et vraies valeurs reste
 dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, ni enregistrée.
 
 - **Ce qui est reconnu.** Les noms connus de ce poste (liste des personnes et leurs autres écritures, comptes, profil du
   poste, champs « personne » du projet et de ses éléments, auteurs des éléments), quelle que soit la casse, écrits en
-  entier — y compris nom avant prénom (« MARTIN Jean », « Martin, Jean ») — ou par leur **seul nom de famille** quand il
-  compte quatre lettres ou plus (« Martin » est remplacé ; « Roy » ne l’est pas). Si deux personnes connues portent le
-  même nom de famille, ce nom écrit seul reçoit sa propre étiquette et la réponse le rend tel qu’il était écrit, sans
-  l’attribuer à l’une d’elles. Un nom de famille qui est aussi un mot courant (« Blanc », « Petit ») est remplacé partout
-  où il apparaît. Sont aussi reconnus les adresses de courriel ; les téléphones ; les nombres suivis ou précédés d’une
-  devise, quelle que soit leur écriture (« 12 500 € », « 12.500,00 € », « 1,234.56 $ », « 12 500 Euros »,
-  « 12'500 CHF ») et les montants des lignes budgétaires du projet ; les adresses postales de forme courante
-  (« 12 rue de la Paix, 01234 Exempleville »). Un mot comme « Téléphone » ou « Adresse » écrit juste avant la donnée
-  n’empêche pas de la masquer.
-- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom écrit seul, un nom de famille de moins de quatre lettres écrit
-  seul, une partie seulement d’un nom composé (« Dupont » pour « Martin-Dupont »), un nom que ce poste ne connaît pas, un
-  nom d’une ou deux lettres, une adresse de forme inhabituelle. Si un nom figure encore dans le texte de
+  entier — y compris nom avant prénom (« MARTIN Jean », « Martin, Jean ») — ou par **un seul de leurs mots** de quatre
+  lettres ou plus : le nom de famille (« Martin » est remplacé ; « Roy » ne l’est pas) et, quand l’écriture du nom ne dit
+  pas lequel est le nom de famille (ni capitales, ni virgule : « Jean Martin » comme « Martin Jean »), le prénom aussi.
+  Un mot écrit seul reçoit **sa propre étiquette**, et la réponse le rend **tel qu’il était écrit**, sans jamais le
+  compléter par le nom entier d’une personne : « Mme Martin » ne revient pas « Mme Jean Martin ». **Sur-masquage
+  accepté** : un mot d’un nom connu qui est aussi un mot courant (« Blanc », « Petit », « technique » pour un compte
+  « Service Technique ») est remplacé partout où il apparaît, puis rendu tel quel. Sont aussi reconnus les adresses de
+  courriel ; les téléphones français quel que soit le groupement des chiffres (« 06 12 34 56 78 », « 0612 345 678 »,
+  « 0 800 123 456 ») et internationaux (« +32 4 123 45 67 », « +44 (0)20 7946 0958 », « +1 (555) 123-4567 ») ; les
+  nombres suivis ou précédés d’une devise, quelle que soit leur écriture (« 12 500 € », « 12.500,00 € »,
+  « 1,234.56 $ », « 12 500 Euros », « 12'500 CHF », « 12 Md€ », « 1,2 million d’euros », « 500 dollars »,
+  « 300 francs ») et les montants des lignes budgétaires du projet ; les **IBAN** (« FR76 3000 6000 0112 3456 7890 189 »,
+  collé ou par groupes) ; les adresses postales de forme courante (« 12 rue de la Paix, 01234 Exempleville »), y compris
+  une voie qui porte une date (« 12 rue du 8 Mai 1945 »), un code postal écrit après un tiret ou à la ligne suivante,
+  une voie sans numéro quand son code postal la suit (« rue Victor Hugo, 01234 Exempleville ») et une voie écrite sans
+  capitales (quatre mots au plus après « rue » : un mot de trop peut alors être remplacé). Un mot comme « Téléphone » ou
+  « Adresse » écrit juste avant la donnée n’empêche pas de la masquer.
+- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom écrit seul quand le nom est inscrit sous une forme qui dit
+  l’ordre (« MARTIN Jean », « Martin, Jean »), un mot de moins de quatre lettres écrit seul, une partie seulement d’un
+  nom composé (« Dupont » pour « Martin-Dupont »), un nom que ce poste ne connaît pas, un nom d’une ou deux lettres, une
+  voie sans numéro ni code postal (« place de la Mairie »), une adresse de forme inhabituelle. Si un nom figure encore dans le texte de
   l’aperçu, n’envoyez pas : inscrivez la personne dans la liste des personnes, ou reformulez. Ce masquage réduit ce qui
   part ; il ne garantit pas qu’aucune donnée personnelle ne parte.
 - **Ce qui ne change pas.** Les références citées (« [A-12] ») et les dates partent telles quelles. Une donnée que
@@ -601,20 +610,25 @@ dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, 
 - **Connexion sur ce poste** (Ollama, LM Studio à une adresse locale) : rien n’est remplacé, les données ne quittent pas
   le poste ; l’aperçu le dit.
 - **Assistant « Administration »** : il envoie des clés et des libellés de méthode, sans donnée de projet, **et votre
-  question**. Vers une connexion hors du poste, ce texte passe par le même remplacement : un nom de la liste des
-  personnes ou d’un compte, une adresse de courriel, un téléphone, un montant ou une adresse postale écrits dans la
-  question partent sous étiquette.
+  question**. Vers une connexion hors du poste, **seule votre question** passe par le remplacement : un nom de la liste
+  des personnes ou d’un compte, une adresse de courriel, un téléphone, un montant, un IBAN ou une adresse postale qui y
+  sont écrits partent sous étiquette. Les clés et les libellés de méthode sont de la structure : ils partent tels quels
+  (un compte « Chef Projet » ne change pas la clé `chef_projet`).
 - Si la réponse cite une étiquette que ce poste n’a pas posée, elle est laissée telle quelle et la réponse le signale.
-  Une telle étiquette n’est **jamais écrite** dans vos données : un champ à remplir n’est pas rempli, une proposition
-  d’action de réunion n’est pas créée, et l’écran dit laquelle.
+  Il en va de même d’une **écriture qui ressemble à une étiquette** sans en être une — « personne 1 », « PERSONNE 1 »,
+  « Personne n°1 », « Montant a » : elle n’est pas retraduite, et elle est signalée. Une telle écriture n’est **jamais
+  écrite** dans vos données : un champ à remplir n’est pas rempli, une proposition d’action de réunion n’est pas créée,
+  et l’écran dit laquelle.
 - Si la liste des personnes ou les données changent entre l’aperçu et l’envoi, l’envoi est refusé : refaites l’aperçu.
 
 **Réunions : le même masquage.** « Réunion — résumé » et « Réunion — actions » suivent la même règle quand la connexion
 est hors de ce poste : la transcription ou le texte du compte rendu part **sous étiquettes** (noms connus, courriels,
 téléphones, montants, adresses postales reconnues), l’aperçu montre le texte exact et dit ce qui a été remplacé, puis
 le résumé et les propositions d’actions — titres, responsables proposés, citations — sont retraduits sur ce poste avant
-d’être affichés. Les mêmes limites s’appliquent : une personne citée par son seul prénom dans une réunion, ou absente de
-la liste des personnes, n’est pas reconnue ; relisez l’aperçu. Vers une connexion de ce poste, le texte part tel quel.
+d’être affichés. Le **passage cité** d’une proposition, ses positions et l’empreinte de la partie envoyée sont ceux de
+**votre texte d’origine** : une personne écrite autrement que dans la liste y garde l’écriture de la réunion. Les mêmes
+limites s’appliquent : une personne absente de la liste des personnes, ou citée par un prénom de moins de quatre
+lettres, n’est pas reconnue ; relisez l’aperçu. Vers une connexion de ce poste, le texte part tel quel.
 **La transcription par un service en ligne n’est pas concernée** : elle envoie la **voix** elle-même, donc les noms
 prononcés, et rien ne peut y être masqué. L’écran le dit **avant la case d’accord** de l’envoi : « La voix part telle
 quelle : les noms prononcés ne peuvent pas être masqués. Préférez le moteur de ce poste. » Avec le moteur de
@@ -625,13 +639,17 @@ transcription de ce poste, rien ne sort et cet avertissement n’apparaît pas.
 d’abord) et, si vous le voulez, une consigne. **Tous les champs** peuvent être choisis — texte court ou long, nombre,
 date, oui/non, liste, personne, adresse web — sauf un champ **calculé** (personne ne le saisit) et un champ qui désigne
 un **autre élément** (il faudrait envoyer la liste des autres éléments). **Voir ce qui serait envoyé** montre le texte
-exact : le libellé du champ, la forme attendue pour son type et, pour une liste, ses options ; puis la référence, le
-type, le titre et l’état de l’élément, la valeur actuelle du champ et votre consigne — ces données-là sous étiquettes
-pour une connexion hors du poste. Après **Remplir « … »**, le champ est écrit **tout de suite**, comme si vous l’aviez
-saisi (la modification figure à l’historique de l’élément). La réponse est lue **selon le type du champ**, sans rien
-deviner : un nombre seul, une date au format AAAA-MM-JJ, « Oui » ou « Non », le libellé exact d’une option de la
-liste ; pour une personne, l’étiquette rendue est retraduite en son vrai nom sur ce poste. Une réponse qui ne convient
-pas au type, ou qui cite une étiquette que ce poste n’a pas posée, **n’est pas écrite** : l’écran dit pourquoi.
+exact : le libellé du champ et la forme attendue pour son type ; puis, pour une liste, ses options, et la référence, le
+type, le titre et l’état de l’élément, la valeur actuelle du champ et votre consigne — options et données sous
+étiquettes pour une connexion hors du poste (une option peut porter un nom). Après **Remplir « … »**, le champ est écrit
+**tout de suite**, comme si vous l’aviez saisi (la modification figure à l’historique de l’élément). La réponse est lue
+**selon le type du champ**, sans rien deviner : un nombre seul (un montant retraduit comme « 12 500 euros » ou
+« 12 k€ » est accepté ; « 12.500 € », qui peut se lire de deux façons, ne l’est pas), une date au format AAAA-MM-JJ,
+« Oui » ou « Non », **exactement une option** de la liste. Pour un champ « personne », la réponse retraduite doit
+désigner **une seule personne de la liste des personnes, ou un compte** : un nom inconnu, deux noms, ou un nom de
+famille seul sont refusés — l’assistant ne fait pas de saisie libre dans ce champ, vous pouvez toujours le saisir à la
+main. Une réponse qui ne convient pas au type, ou qui cite une étiquette que ce poste n’a pas posée ou une écriture qui
+y ressemble (« personne 1 », « Montant a »), **n’est pas écrite** : l’écran dit pourquoi.
 
 Le champ rempli est marqué **à côté de lui**, dans la fiche : « Rempli par l’assistant », avec la connexion et la
 date, et un bouton **Annuler**. La même marque figure dans la liste « Champs remplis par l’assistant » de la fiche et

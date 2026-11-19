@@ -287,11 +287,13 @@ Les deux inventaires des écritures (`recovery-fields-inventory`, `f3b-garde-inv
 
 **D2 — Ligne proposée pour le journal des contrats (`docs/CONTRACTS.md` § 8).**
 
-> | 2026-11-18 | `src/core/contracts/api/assistantFill.ts` (neuf : `assistantFill.preview { configId, itemId, fieldKey, instruction? }`, `assistantFill.fill { …, fingerprint }`, `assistantFill.marks { projectId, itemId? }`, `assistantFill.undo { id, itemId }`, `assistantFill.formulaPreview { configId, typeLabel, fields[{ key, label, type }], targetKey, instruction }`, `assistantFill.formula { …, fingerprint }` ; `FillPreview`, `FillMark`, `FillResult`, `FormulaPreview`, `FormulaProposal`) ; inscription dans `api/index.ts` ; gestionnaires : module `providers` (chantier IA-ANON ; UC-41 ; D-256) | **Remplissage annulable et formule proposée.** **Tout champ non calculé** d’un élément (texte court ou long, nombre, date, oui/non, liste, **personne**, adresse web ; sauf la référence à un autre élément) est rempli par l’assistant après aperçu, par une écriture ordinaire de l’élément ; la réponse est convertie selon le type du champ, et une réponse qui ne convient pas au type ou qui cite une étiquette que le poste n’a pas posée n’est jamais écrite ; une marque sans valeur permet d’annuler tant que le champ n’a pas changé ; aucune réponse gardée ; espace individuel seulement. Une formule est demandée à partir de la seule structure d’un type (aucune valeur dans le schéma) ; l’appel ne valide, n’écrit ni ne publie rien. | Additif |
+> | 2026-11-18 | `src/core/contracts/api/assistantFill.ts` (neuf : `assistantFill.preview { configId, itemId, fieldKey, instruction? }`, `assistantFill.fill { …, fingerprint }`, `assistantFill.marks { projectId, itemId? }`, `assistantFill.undo { id, itemId }`, `assistantFill.formulaPreview { configId, typeLabel, fields[{ key, label, type }], targetKey, instruction }`, `assistantFill.formula { …, fingerprint }` ; `FillPreview`, `FillMark`, `FillResult`, `FormulaPreview`, `FormulaProposal`) ; inscription dans `api/index.ts` ; gestionnaires : module `providers` (chantier IA-ANON ; UC-41 ; D-256) | **Remplissage annulable et formule proposée.** **Tout champ non calculé** d’un élément (texte court ou long, nombre, date, oui/non, liste, **personne**, adresse web ; sauf la référence à un autre élément) est rempli par l’assistant après aperçu, par une écriture ordinaire de l’élément ; vers une connexion hors du poste, les données de l’élément **et les options d’une liste** partent sous étiquettes (le libellé du champ et la consigne de son type restent de la structure) ; la réponse est convertie selon le type du champ — une liste : exactement une option ; un champ « personne » : une seule personne de la liste des personnes ou un compte ; un nombre : un nombre seul ou un montant à une seule lecture — et une réponse qui ne convient pas au type, qui cite une étiquette que le poste n’a pas posée ou une écriture voisine d’une étiquette (« personne 1 », « Montant a ») n’est jamais écrite ; une marque sans valeur permet d’annuler tant que le champ n’a pas changé ; aucune réponse gardée ; espace individuel seulement. Une formule est demandée à partir de la seule structure d’un type (aucune valeur dans le schéma) ; l’appel ne valide, n’écrit ni ne publie rien. | Additif |
 
-(Texte mis à jour à la relance 1 : « tous les champs », réponse du propriétaire à la question 4. Les **formes** du contrat n’ont pas
-changé depuis la première session : mêmes méthodes, mêmes paramètres, mêmes résultats ; seuls le commentaire d’en-tête du fichier et le
-commentaire de `FillPreview.notices` ont été réécrits.)
+(Texte mis à jour à la relance 1 : « tous les champs », réponse du propriétaire à la question 4 ; puis à la **relance 2** : options
+masquées, champ « personne » borné à la liste et aux comptes, montant accepté dans un nombre, forme voisine d’une étiquette refusée.
+Les **formes** du contrat n’ont pas changé depuis la première session : mêmes méthodes, mêmes paramètres, mêmes résultats ; à la
+relance 1, seuls le commentaire d’en-tête du fichier et le commentaire de `FillPreview.notices` ont été réécrits ; à la relance 2,
+`src/core/contracts/api/assistantFill.ts` n’a pas été touché.)
 
 Aucun autre contrat modifié : `providers.ts` n’est pas touché (les mentions du masquage passent par `AskPreview.notices` et, pour
 « Réunion — actions », par `AssistantPreview.dataSent`, deux listes de phrases existantes).
@@ -398,6 +400,48 @@ masquage (I2). Pour « Réunion — actions », la citation est comparée à la 
 d’origine décomposé donne donc une position de citation calculée sur sa forme composée. Rien ne part en clair ; l’effet sur le
 surlignage d’une citation dans un texte décomposé n’a pas été éprouvé.
 
+**D14 (relance 2) — Passages faits hors de mes fichiers, et un point de fusion à connaître.**
+
+- `src/backend/modules/providers/service.ts` (zone AP ; lignes nommées par l’orchestrateur) : un import de type (`SourcePart`,
+  l. 91) ; un champ `sources` dans `Prepared` (l. 303) ; `#prepare` (l. 911-914) : `sourceParts` devient le texte **d’origine** de
+  chaque partie, `sources` garde aussi le texte retraduit ; `run` (l. 1035-1037) : la citation est cherchée dans le texte retraduit
+  puis ramenée sur le texte d’origine (`citedOnOriginal`). La ligne de l’empreinte (l. 1119) n’est **pas** modifiée : elle lit
+  `sourceParts`, qui est maintenant le texte d’origine.
+- `src/backend/modules/providers/ask-service.ts` (zone AP) : la seule ligne du masquage (l. 151) reçoit un argument de plus
+  (`{ questionOnly: p.assistant === 'administration' }`) ; son commentaire est mis à jour.
+- **Fusion avec la reprise de `directoryOf`** (RES-PERS2, arbre d’intégration) : dans `src/backend/modules/providers/anonymize.ts`,
+  les trois lignes qui lisent `people.list` et fabriquent la liste (l. 59-61) ne sont **pas touchées** ; mes ajouts sont autour
+  (`KnownForSend` l. 47, `inList` l. 74-78, `personOf` l. 113). `knownData` rend désormais `KnownForSend` (un `KnownData` avec
+  `personOf`) : aucun appelant existant n’a à changer.
+- `docs/guide/12-connecteurs-assistants.md` (partagé) : **mes** paragraphes de la relance 1 ont été réécrits (lignes de mes ajouts
+  seulement, l. 452-530) ; aucune ligne d’un autre chantier n’est touchée.
+- Essais d’un autre chantier : aucun touché. Les 7 essais des listes figées (D1, D10) restent rouges **sur ma branche** (ils sont
+  appliqués dans l’arbre d’intégration) ; je n’y ai pas touché.
+
+## Décisions de l’orchestrateur — relance 2 (2026-11-19)
+
+Rendues après la relecture de suivi indépendante (« à corriger »). Ce sont des **choix prudents de l’orchestrateur**, pas des
+réponses du propriétaire ; elles sont appliquées (voir le journal, « Relance 2 ») et restent à confirmer par lui.
+
+1. **Nom seul** : un nom écrit seul reçoit **sa propre étiquette**, retraduite par **le mot tel qu’il était écrit**, jamais par le
+   nom entier d’une personne. L’essai qui figeait l’inverse (« Paul Durand seul ») est corrigé.
+2. **Assistant « Administration »** : seule **la question** de la personne est masquée (comme pour la formule et le remplissage),
+   pas le paquet de méthode (clés, libellés de structure).
+3. **Citations de réunion** : positions et empreintes se calculent sur le **texte d’origine**.
+4. **Options d’une liste** (remplissage) : masquées comme le reste, dans la même table ; la réponse retraduite doit correspondre
+   **exactement à une option**, sinon refus sans écriture ; l’aperçu le montre.
+5. **Forme voisine d’une étiquette** : toute écriture voisine (casse, « n° », espaces, ponctuation) est refusée avant conversion ;
+   jamais écrite.
+6. **Champ « personne »** : la valeur retraduite doit correspondre à **une** personne de la liste ou à un compte
+   (`personResolver`). **Mon choix entre les deux voies laissées ouvertes** : **refus** (pas de saisie libre proposée par
+   l’assistant) — deux noms sur une ligne, un nom inconnu ou un nom seul ne sont pas écrits ; la personne garde la saisie à la main.
+7. **Nom dont l’ordre est inconnu** (« Martin Jean », sans capitales ni virgule) : chaque mot de quatre lettres ou plus compte
+   comme nom seul possible ; **sur-masquage accepté**, dit au guide.
+
+Conséquence à connaître pour la question 9 (réponse du propriétaire : « Oui, 4 lettres et + », le prénom restant non masqué) : avec
+la décision 7, le **prénom** de quatre lettres ou plus est masqué aussi quand le nom est inscrit sans capitales ni virgule
+(« Jean Martin ») — c’est-à-dire dans le cas courant. Il ne reste non masqué que pour « MARTIN Jean » et « Martin, Jean ».
+
 ## Questions au propriétaire
 
 **Réponses du propriétaire (mot pour mot, 2026-11-18, D-256), transmises par l’orchestrateur à la relance 1 :**
@@ -412,9 +456,10 @@ surlignage d’une citation dans un texte décomposé n’a pas été éprouvé.
 | 6. Marque propre au PC | « Oui, ça me va » |
 | 7. Transcription en ligne | « **Prévenir avant** » |
 
-Les questions 1 à 7 sont donc **closes** ; le texte d’origine de chacune est gardé ci-dessous. Restent **ouvertes** : 8
-(case d’accord propre au remplissage et à la formule), 9 (prénom ou nom seul), 10 (montant connu écrit sans devise), et
-les questions 11 et 12 nées de la relance 1, en fin de liste.
+Les questions 1 à 7 sont donc **closes** ; le texte d’origine de chacune est gardé ci-dessous. La question 9 a reçu sa réponse le
+2026-11-19 (voir plus bas). Restent **ouvertes**, gardées en attente avec les choix prudents en vigueur : 8 (case d’accord propre
+au remplissage et à la formule), 10 (montant connu écrit sans devise), et les questions 11 et 12 nées de la relance 1, en fin de
+liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section qui précède.
 
 1. **Montants** : étiquette seule (« Montant A ») ou ordre de grandeur (« Montant A, environ 10 000 € ») ? L'étiquette seule
    protège plus ; l'ordre de grandeur laisse l'IA comparer. **En attendant (choix prudent de l'orchestrateur, D-256)** : étiquette seule.
@@ -447,7 +492,9 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
     (masquée en ligne) ? **En attendant** : refusé, avec la raison dite à l’écran.
 12. **Remplissage par une IA de ce poste (relance 1)** : rien n’est masqué (réponse 2), mais une réponse qui contient un texte
     en forme d’étiquette (« Personne 1 ») que la demande ne portait pas est refusée aussi, pour ne jamais écrire une
-    étiquette dans un champ. Cela vous convient-il ?
+    étiquette dans un champ. Cela vous convient-il ? *(Relance 2 : le même refus vaut pour une écriture voisine —
+    « personne 1 », « Personne n°1 ». Une écriture dont une donnée reconnue déborde — « Adresse 12 rue Victor Hugo »,
+    « Adresse : 12 rue… » — n’est plus prise pour une étiquette.)*
 
 ## Journal
 
@@ -766,3 +813,129 @@ les questions 11 et 12 nées de la relance 1, en fin de liste.
   10, `documents-one` 4, `one-wasm-parity` 2, `formats-pieces` 2, `formats-matrix` 1) — mêmes fichiers et mêmes nombres qu’au
   passage complet de la première session ; je ne les ai pas relancés sur la base. Aucun essai `ia-anon-*` n’échoue dans ce passage.
 
+- 2026-11-19 — **Relance 2** (après la relecture de suivi indépendante « à corriger » et les décisions de l’orchestrateur, écrites
+  dans la section « Décisions de l’orchestrateur — relance 2 » ; rien n’est intégré ici : à vérifier par l’orchestrateur sur le
+  produit assemblé). Session **seule** sur la branche, partie de `0be56fae`. `check-overlaps --statique --chantier IA-ANON` au
+  début : « Verdict : aucun chevauchement trouvé » ; à la fin : voir « Commandes ».
+
+  **UC visés** : UC-41 ; UC-32 pour les citations de réunion. Aucun UC n’est clos par cette relance. Statut le plus haut atteint :
+  essais sur serveur simulé et application assemblée sous Linux ; aucun service réel, aucune recette Windows.
+
+  **Point par point** (fichier:ligne à la fin de la session)
+  - **1a — nom seul : fait.** `src/core/providers/anonymize.ts:367` : un nom seul prend toujours la clé `s:` (sa propre étiquette,
+    retraduite par le mot écrit) ; la branche qui lui donnait l’étiquette et le nom entier de la personne est retirée. « Appeler Mme
+    Martin (Sophie, RH) » avec « Jean Martin » connu revient « Mme Martin » ; un compte « Service Technique » rend « étude
+    technique » à l’identique. Les essais qui figeaient l’ancien comportement sont corrigés et le disent
+    (`tests/unit/ia-anon-relance1-nom-seul.test.ts`, dont « Paul Durand seul » ; `ia-anon-masquage.test.ts` ;
+    `ia-anon-relance1-masquage.test.ts`).
+  - **1b — « Administration », question seule : fait.** Option `from` du masquage pur (`anonymize.ts:63`, filtre `:479`) : rien
+    n’est masqué avant la borne, mais les étiquettes déjà écrites avant elle restent respectées (les neuves commencent après).
+    `src/backend/modules/providers/anonymize.ts:156` (`MaskScope.questionOnly`), `:166` (`questionStart` : après
+    « </donnees-…>\nQuestion : » ; forme non reconnue → tout le texte est masqué), `:171` ; appelé par `ask-service.ts:151`.
+    Écran : `ADMIN_INTRO` (`src/renderer/features/providers/anonymize-texts.ts:13`). Essai : une personne « Hybride Action » ne
+    change pas un octet du paquet de méthode (comparé à celui d’une connexion de ce poste) ; la question part masquée.
+    **Reste vrai** : dans la question, `chef_projet` écrit par la personne est reconnu comme le nom entier « Chef Projet » (le
+    tiret bas compte comme un séparateur) et revient sous le nom de la liste dans la réponse affichée ; dans le doute, masquer.
+  - **1c — citations de réunion sur le texte d’origine : fait.** Le masquage garde, dans l’ordre du texte, l’écriture exacte que
+    chaque étiquette remplace (`TextMask.spans`, jamais gardée ni envoyée) ; `sourcePartsOf` (`anonymize.ts:584`) rend pour chaque
+    partie envoyée son texte d’origine exact, son texte retraduit et le passage des positions de l’un à l’autre (une donnée
+    entamée par la citation est prise en entier). `service.ts:913-914` : `sourceParts` est le texte d’origine (l’empreinte de
+    `:1119` s’y calcule, ligne inchangée) ; `:1035-1037` et `citedOnOriginal` (`backend/…/anonymize.ts:203`) : la citation est
+    cherchée dans le texte retraduit puis ramenée sur l’origine (positions **et** passage cité). Essai : « DURAND-VASSEUR Mia
+    enverra… » — positions de `indexOf` dans le texte fourni, SHA-256 du texte fourni, passage cité dans l’écriture d’origine.
+    **Limites** : texte mis en forme composée avant tout (D13, toujours ouverte) ; une étiquette coupée par le découpage en
+    parties n’est pas reconnue, la suivante se recale dans une fenêtre de trois étiquettes, sinon elle est rendue par le nom de
+    la liste (la citation qui la touche peut alors ne pas tomber juste).
+  - **2 — adresses : fait.** Quantième ou date dans la voie, en tête ou après une particule (`STREET_DAY`, `anonymize.ts:151`,
+    lue `:431`) : « 12 rue du 8 Mai 1945, 01234 Exempleville », « 3 rue du 14 Juillet », « 5 avenue du 11 Novembre », « 7 place du
+    1er Mai », « 2 rue du 19 mars 1962 ». Voie sans numéro : numéro facultatif (`:145`), acceptée **seulement** suivie de son
+    code postal (`:460`) — « rue Victor Hugo, 01234 Exempleville » oui ; « la rue est barrée », « en cours de validation », « place
+    de la Mairie » non. Code postal et ville après une virgule, un tiret ou un saut de ligne, ville en minuscules admise
+    (`:148`). Voie en minuscules : quatre mots au plus après le genre de voie (`:153`, `:445`). Un essai par forme.
+  - **3 — options de liste masquées : fait.** `contexts/fill.ts:123` : les options sont dans le texte masqué, avant les balises
+    (titre fixe `FILL_OPTIONS_HEADING` `:90`, protégé) ; `fill.ts:152` : un seul masquage, même table. Retour : `fill.ts:229` et
+    `optionReply` (`fill-value.ts:37`) — une ligne qui recopie une option **telle qu’elle est partie** désigne cette option ;
+    toute autre ligne est retraduite et doit être exactement une option (`convertFillReply`, règle inchangée), sinon refus sans
+    écriture. L’aperçu montre les options masquées (c’est le corps de la requête). L’essai de la relance 1 qui figeait « options
+    non masquées » est inversé. **Limite** : deux options parties sous la même écriture (« Jean Martin » et « MARTIN Jean ») ne
+    sont pas départagées ; la réponse retraduite désigne alors celle qui porte le nom de la liste, ou aucune (refus).
+  - **4 — forme voisine d’une étiquette : fait.** `NEAR_LABEL` (`anonymize.ts:522`) et `nearLabels` (`:537`) : le mot d’une
+    étiquette sans égard à la casse ni aux accents, au singulier ou au pluriel, puis espaces, ponctuation, « n° », « no »,
+    « numéro », puis un rang. `unmaskText` (`:656`) ne la retraduit jamais et la rend dans `unknown` : le remplissage refuse
+    (`fill.ts:225`, message `:49`), une proposition de réunion qui la cite n’est pas créée, une réponse d’assistant la signale.
+    Une forme déjà écrite dans le texte envoyé n’est pas « inconnue » (`TextMask.nearLiterals`, `writtenIn` `:713` pour une
+    connexion de ce poste). Une écriture dont une donnée reconnue déborde (« Adresse : 12 rue Victor Hugo ») n’est pas une
+    étiquette (`:535`) — même règle que pour le texte qui part ; elle vaut désormais aussi pour une étiquette exacte inconnue
+    dans une réponse. **Choix à connaître** : pour ne pas refuser du français ordinaire, « montant » suivi de **deux ou trois
+    lettres minuscules** (« montant de », « montant net ») n’est pas une étiquette ; « a » ou « y » en minuscule suivi d’un mot
+    en minuscules non plus (« le montant a été validé ») ; les mots courants en capitales (« MONTANT DU », `AMOUNT_WORDS` `:201`)
+    non plus, et une étiquette neuve ne prend jamais ces lettres. « Montant a pour la suite » passe donc ; « Montant a. », « Voir
+    Montant a », « Montant b de… » sont refusés.
+  - **5 — champ « personne » : fait, par refus.** `backend/…/anonymize.ts:47` (`KnownForSend`), `:74` et `:113` (`personOf` :
+    personne de la liste — alias compris, par `personResolver` — ou compte, profil de ce poste compris) ; `fill.ts:234-236` : sinon
+    refus (`FILL_PERSON_UNKNOWN` `:51`), rien n’est écrit ; la valeur écrite est le nom que la liste donne à la personne. **Mon
+    choix** : refus, pas de saisie libre par l’assistant. Vaut aussi pour une connexion de ce poste. **Conséquence** : un nom
+    présent seulement dans un champ « personne » du projet, sans être dans la liste ni un compte, n’est plus écrit par
+    l’assistant ; le rapprochement est celui de la liste (écriture exacte, `sameName`), une variante de casse est refusée.
+  - **6 — mineurs : faits.** Téléphones (`:111`, garde de huit chiffres `:379`) : dix chiffres français quel que soit le
+    groupement, forme internationale avec parenthèses. Montants (`:132`, `amountUnit` `:137`) : « million(s) / milliard(s) /
+    millier(s) d’euros, de dollars », « Md€ », « Mds € », « dollars », « francs », « livres sterling » ; le multiple et la devise
+    entrent dans l’identité du montant (« 500 dollars » ne revient plus « 500 € »). **IBAN** : genre nouveau, étiquette
+    « IBAN 1 » (`:122`, `:385` ; aperçu `:741` ; `MASK_NOTICE_LIMIT` `:745` ; guide), sans contrôle de clé. Nombre : un montant
+    retraduit seul est lu en nombre (`amountReadings` `:636`, `fill-value.ts:68`) ; « 12.500 € », à deux lectures, est refusé.
+    Ordre du nom inconnu (`:299`) : chaque mot de quatre lettres ou plus compte comme nom seul ; dit au guide et à l’écran
+    (`MASKED_CHECK`, `anonymize-texts.ts:10`).
+  - **7 — garde e2e : faite.** `tests/e2e/ia-anon-relance2.spec.ts` (nouveau) : nom de famille seul et IBAN, de l’aperçu à la
+    réponse affichée. Les six fichiers `ia-anon-*` existants rejoués après `node scripts/build.mjs`, avec
+    `PROJECT_OS_REQUIRE_ACCESS=1`.
+  - **Non faits, comme demandé** : D12, D13, questions 8, 10, 11, 12 ; `.github/` ; `docs/CONTRACTS.md`, registre, STATUS,
+    DECISIONS ; les essais des listes figées (D1, D10). Le contrat `assistantFill.ts` n’a pas changé (ni forme, ni fichier) ; le
+    texte de ma ligne du journal des contrats (D2) est mis à jour.
+
+  **Repris de l’existant (CH-12)** : `personResolver` pour reconnaître une personne (aucune règle de comparaison nouvelle) ;
+  `normalizeLabel` pour plier le mot d’une forme voisine ; `parseNumber` reste la règle des nombres (le montant avec devise passe
+  par la lecture du masquage, `numberReadings`, déjà signalée à la relance 1). La fabrique de la liste des personnes n’est pas
+  dupliquée (D14).
+
+  **Fichiers** — attribués, modifiés : `src/core/providers/anonymize.ts`, `src/backend/modules/providers/{anonymize,fill,fill-value}.ts`,
+  `src/backend/modules/providers/contexts/fill.ts`, `src/renderer/features/providers/anonymize-texts.ts`, cette fiche ; essais
+  neufs : `tests/unit/ia-anon-relance2-{masquage,valeurs}.test.ts`, `tests/integration/ia-anon-relance2.test.ts`,
+  `tests/e2e/ia-anon-relance2.spec.ts` ; essais alignés : `tests/unit/ia-anon-{masquage,relance1-masquage,relance1-nom-seul,relance1-valeurs}.test.ts`,
+  `tests/integration/ia-anon-etape3.test.ts`. Passages hors zone : `service.ts`, `ask-service.ts` (D14). Partagé : le guide
+  ch. 12 (mes paragraphes).
+
+  **Rouge d’abord** (sorties gardées pendant la session, décomptes recopiés)
+  - Masquage pur, `tests/unit/ia-anon-relance2-masquage.test.ts`, avant tout changement : `Tests 55 failed | 4 passed (59)`
+    (quatre essais passaient déjà — des témoins de non-régression ; la sortie gardée ne nomme que les 55 échecs).
+  - Intégration, `tests/integration/ia-anon-relance2.test.ts`, contre le code d’avant la session : `Tests 14 failed (14)` —
+    échecs de comportement lus un à un (« Rappeler Mme Jean Martin… », empreinte du texte retraduit, option partie en clair,
+    forme voisine écrite dans le champ, nom inconnu écrit, « 12 500 euros » refusé).
+  - E2E, `tests/e2e/ia-anon-relance2.spec.ts`, sur l’application construite avec le code d’avant : `1 failed` (aperçu sans
+    étiquette pour l’IBAN).
+  - **Pas rouge d’abord** : `tests/unit/ia-anon-relance2-valeurs.test.ts` (option lue dans le texte masqué, montant dans un
+    nombre), écrit après le code — le rouge de ces deux points est celui de l’intégration ; les essais anciens alignés.
+
+  **Mutations** : 17 posées puis retirées, chacune sur `npx vitest run ia-anon` (271 essais) ; **17 tuées** — nom seul retraduit
+  par le nom entier (15 échecs) ; borne de la question ignorée (2) ; formes voisines non cherchées (21) ; quantième ignoré (5) ;
+  voie sans numéro acceptée sans code postal (1) ; IBAN non masqué (4) ; « Administration » masquée en entier (1) ; citation
+  laissée sur le texte retraduit (1) ; champ « personne » sans contrôle (3) ; montant non lu en nombre (6) ; ordre inconnu réduit
+  au dernier mot (7) ; empreinte sur le texte retraduit (1) ; devise hors de l’identité du montant (2) ; montant à deux lectures
+  accepté (1) ; voie en minuscules arrêtée au premier mot (1) ; forme voisine déjà écrite non reconnue (1) ; options hors du
+  masquage (4). **Non éprouvé par mutation** : la lecture d’une option dans le texte masqué (`fill.ts:229`) — avec la méthode
+  d’essai, la réponse retraduite suffit ; elle n’est prouvée que par l’essai unitaire d’`optionReply`.
+
+  **Limites nouvelles ou toujours vraies**
+  - Le masquage réduit ce qui part, il ne garantit rien. **Sur-masquage accru par la décision 7** : avec un profil « Camille
+    Test », le mot « test » est remplacé partout ; il revient tel quel, mais l’IA ne le lit pas. Un nom inconnu du poste, un mot
+    de moins de quatre lettres, une voie sans numéro ni code postal, un téléphone d’une forme non prévue partent toujours.
+  - Un **nom entier** écrit autrement que dans la liste (alias, « MARTIN Jean ») revient toujours sous le nom de la liste dans les
+    réponses (règle « même personne, même étiquette », inchangée) ; seule la citation de réunion garde l’écriture d’origine.
+  - IBAN : toute suite « deux lettres, deux chiffres, groupes de quatre » est masquée, même une référence qui n’en est pas un.
+  - « Réunion — actions » vers une connexion de ce poste : toujours pas de contrôle des étiquettes (rien n’y est masqué).
+  - E2E : seul le nom seul (avec l’IBAN) a un parcours d’écran neuf ; options masquées, champ « personne », formes voisines,
+    question « Administration » et citations sont prouvés par les essais d’intégration.
+  - Remplissage en espace individuel seulement (D4) ; parcours sous Linux, serveur simulé.
+
+  **Décisions ouvertes** : confirmation par le propriétaire des décisions de l’orchestrateur de la relance 2 (dont le refus pour
+  le champ « personne » et le prénom masqué de fait, voir la section) ; questions 8, 10, 11, 12 ; D12, D13 ; D14 (passages) ;
+  D4, D5, D7.
