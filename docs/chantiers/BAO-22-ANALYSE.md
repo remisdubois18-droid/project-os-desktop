@@ -9,7 +9,7 @@
   ces outils ; aucun UC n'est clos par ce chantier). Vérifié le 2026-11-19 dans `docs/USE_CASES.md` : aucun des mots « SWOT »,
   « Ishikawa », « Pareto », « opportunité », « retour sur investissement » ; UC-17 est « suivre les risques » et UC-19
   « instruire un changement majeur » (l. 35, 37).
-- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 livrées sur la branche, relance 1 appliquée (voir « Journal ») ; 1b attend l'étape 2 de BAO-17, 3 attend D1
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-259) ; étapes 1a et 2 livrées sur la branche, relances 1 et 2 appliquées (voir « Journal ») ; 1b attend l'étape 2 de BAO-17, 3 attend D1
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19).** Raison : un module
   neuf avec une table de portée projet, la réplication, les droits et les inventaires figés ; aucun sujet de sécurité ni de
   donnée personnelle au-delà des textes libres d'un projet.
@@ -304,6 +304,13 @@ concernée** ; l'orchestrateur fixe l'ordre final à l'intégration.
    Pareto (borne de 50). Appliqué en attendant : le comptage est **refusé tout de suite**, avec une phrase (« choisissez un autre champ, ou saisissez
    les catégories à la main »), et **rien n'est regroupé**. Autre choix possible : garder les 49 premières et regrouper le reste dans une catégorie
    « Autres » (avec sa composition dite à l'écran), ou relever la borne. Décision au propriétaire.
+4. **Historique d'une modification : garder le nouveau contenu, ou seulement le résumé ?** (relance 2, 2026-11-19) Appliqué en attendant (relance 1) :
+   `changes` garde le titre avant et après, et pour le contenu `before: null` et `after` = le contenu nouveau entier (≈ 64 Kio au plus, répliqué).
+   **Proposition à confirmer** : ne garder que le résumé (« Analyse SWOT modifiée ») et la clé changée, **sans** le contenu (ni avant ni après).
+   Gain : un événement court, aucun texte saisi recopié dans l'historique répliqué. Coût à peser : le dossier de récupération verse aujourd'hui
+   `after` pour `data` (règle `update(trim('title'), 'data')` de `recovery-fields.ts`, recette D3) ; sans contenu dans `changes`, il faudrait que ce
+   dossier lise l'opération elle-même (paramètres `data`) — à vérifier avec le responsable de SD avant d'appliquer. Rien n'est changé tant que le
+   propriétaire n'a pas répondu.
 
 ## Journal
 
@@ -437,3 +444,44 @@ touchées. Conteneur sans dépendances au départ : `npm ci` (fichier de verroui
 - Non fait ici (orchestrateur) : D1 à D6, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`. Guide : section « Analyses du projet »
   complétée (enregistrements successifs, version reprise, « champ vide », plus de 50 catégories, comptage partiel, date du poste, rejeu, historique).
 - Décisions ouvertes : questions 1, 2 et 3 au propriétaire ; étape 1b (après l'étape 2 de BAO-17) ; étape 3 (après D1).
+2026-11-19 — **relance 2** (relecture de suivi indépendante « à corriger »), partie de `claude/bao-22-analyse` (`0c84863`, relance 1). Étapes 1b
+et 3 non touchées. Conteneur sans dépendances au départ : `npm ci --ignore-scripts` (sortie 0) avant le premier `npm run typecheck`.
+- **1. Révision et garde « archivée » au rejeu** — fait. `src/backend/modules/analyses/service.ts:125` (`acceptedByPoint` =
+  `callInfo().replaySource === 'received'`), `:130` (`checkRev` sauté), `:169` (garde `IMMUTABLE` sautée) ; en-tête `:4-5`. **Choix** : sauté
+  seulement pour une opération **reçue du point** (déjà acceptée), pas pour tout rejeu (`replayed`) : au point (source `'point'`), la révision reste
+  contrôlée, et c'est elle qui refuse l'écriture périmée de B. Sauter aussi au point casserait l'ordre convenu (mutation M3 ci-dessous : le point
+  accepte alors l'écriture de B par-dessus celle de A). Aucune demande au coordinateur n'est donc nécessaire. Essai nouveau
+  `tests/integration/bao22-deux-postes.test.ts` (deux postes et un point réels, forme de `checklists-deux-postes`) :
+  - `:103` B modifie localement (rev 2), A modifie sur la rev 1 et synchronise le premier, puis synchronisations croisées : titre et contenu de A au
+    point, **ligne identique sur A, B et le point**, aucune opération reçue en échec, l'écriture de B `refused` au point (`:120`).
+  - `:123` B archive localement, A modifie sur la rev 1 : le contenu de A s'applique sur B, aucune opération reçue en échec. **Limite constatée et
+    écrite dans l'essai** (`:136-139`) : l'archivage de B, refusé au point, reste `refused` sur B et l'analyse **reste archivée sur B seulement**
+    (point et A : non archivée). C'est le traitement commun d'une écriture refusée par la synchronisation (présentée, renvoyable par `resendWith`,
+    aucun conflit inscrit), hors des fichiers attribués ; pour les éléments, `realign` (`sync/service.ts` ≈ l. 3446-3452) restaure localement
+    avant de rejouer, rien d'équivalent pour les tables de module. Non demandé ici : à examiner par l'orchestrateur s'il veut un réalignement
+    commun des modules.
+  - Rouge d'abord (code de la relance 1) : **2 échecs sur 2** ; sortie gardée : `expected [ { method: 'analysis.update', …(1) } ] to deeply equal []`,
+    erreur reçue `{"code":"CONFLICT","message":"Cette analyse a été modifiée entre-temps : rechargez-la avant de l’enregistrer."}` sur B dans les
+    deux cas. Vert ensuite : **2 réussis (2)**.
+  - Mutations tuées (3) : garde « archivée » remise au rejeu reçu (M2 : 1 échec, 1 réussi) ; `replaySource === 'received'` remplacé par
+    `replayed` (M3 : 1 échec, 1 réussi) ; saut de `checkRev` retiré (M4 : 2 échecs).
+  - L'essai existant `bao22-analyses.test.ts` (« rejeu : projet clos… », source `received`, révisions concordantes) reste vert.
+- **2. `before: null` dans l'historique** — proposition faite, rien de changé dans le code (aucun comportement modifié, donc pas d'essai rouge) :
+  question 4 au propriétaire (« Questions au propriétaire », l. 307 : ne garder que le résumé et la clé changée, sans le contenu ; coût à vérifier
+  avec SD : le dossier de récupération verse aujourd'hui `after` pour `data`). Guide : `docs/guide/06-risques-budget.md:219` dit que c'est une
+  proposition qui attend l'accord du propriétaire ; `:214-217` décrit la modification concurrente sur deux postes et la limite de l'archivage refusé
+  (lignes de ma section seulement, aucune phrase d'un autre chapitre touchée).
+- Commandes exécutées (décomptes recopiés de la sortie) :
+  - `npm run typecheck` au début : sortie 0 ; à la fin : sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-22` au début et à la fin : « Verdict : aucun chevauchement trouvé » (« À
+    examiner par la revue (2) », déjà connus).
+  - `npx vitest run tests/integration/bao22-deux-postes.test.ts` : rouge **Tests 2 failed (2)**, puis vert **Tests 2 passed (2)**.
+  - `npx vitest run` sur `bao22-analyses`, `bao22-pareto-ishikawa`, `bao22-deux-postes`, `bao22-pareto`, `bao22-droits`, `bao22-pareto-ecran`,
+    `f3b-garde-inventaire`, `recovery-fields-inventory`, `f1a-classement-tables`, `connectors-portees` : **Test Files 10 passed (10), Tests 100 passed (100)**.
+  - `npx vitest run tests/unit tests/unit-web` : **Test Files 6 failed | 851 passed | 2 skipped (859) ; Tests 16 failed | 10542 passed | 72 skipped
+    (10630)**. Les mêmes qu'à la relance 1 : `one-wasm-component` (10), `one-wasm-parity` (2), `formats-matrix`, `formats-pieces` (lecteur OneNote,
+    composant `build/one` absent du conteneur, connus, non touchés), `migrations-frozen` (D2), `aud-8-journal-actions` (D4). Aucun nouveau.
+  - Pas d'e2e relancé : aucun écran touché à cette relance.
+- Non fait ici (orchestrateur) : D1 à D6, registre, STATUS, DECISIONS, § 8 de `docs/CONTRACTS.md`.
+- Décisions ouvertes : questions 1 à 4 au propriétaire ; réalignement commun d'un archivage refusé (limite ci-dessus) ; étape 1b (après l'étape 2 de
+  BAO-17) ; étape 3 (après D1).
