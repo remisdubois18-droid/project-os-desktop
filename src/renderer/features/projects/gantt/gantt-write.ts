@@ -15,7 +15,7 @@
 import type { Item, Link } from '../../../../core/contracts/entities';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
-import { CHANGED_BY_HAND, CHANGED_SINCE, LINK_CHANGED_SINCE, LINK_EXISTS, LINK_GONE, LINK_SAME } from './gantt-messages';
+import { CHANGED_BY_HAND, CHANGED_SINCE, LINK_CHANGED_SINCE, LINK_EXISTS, LINK_GONE, LINK_REPLACED_UNDONE, LINK_SAME } from './gantt-messages';
 
 /** Sous-ensemble de `call` employé ici (essais : un faux). */
 export type GanttCall = {
@@ -53,6 +53,8 @@ export interface DatesUndo {
 export interface LinkCreatedUndo {
   kind: 'link-created';
   linkId: string;
+  /** Relance 2 : la paire du lien, pour retrouver le lien qui l'a remplacé (même lien posé sur un autre poste, plus petit identifiant). */
+  pair?: { projectId: string; pred: string; succ: string };
 }
 export interface LinkDeletedUndo {
   kind: 'link-deleted';
@@ -85,6 +87,8 @@ export interface UndoReport {
   kept: { itemId: string; why: string }[];
   /** Le lien du geste n'a pas pu être remis (relance 1) : la raison ; le compte des dates reste dit. */
   linkWhy?: string;
+  /** Relance 2 : ce qui s'est passé pour le lien (par exemple remplacé par le même lien d'un autre poste, et c'est lui qui est retiré). */
+  linkNote?: string;
 }
 
 /**
@@ -116,7 +120,7 @@ export async function createLink(
   if (a.existing.some((l) => l.pred === a.pred && l.succ === a.succ)) return { ok: false, why: LINK_EXISTS };
   try {
     const link = await call('links.create', { projectId: a.projectId, fromId: a.succ, toId: a.pred, kind: DEPENDENCY_KIND, ...timingParams(a.timing) });
-    return { ok: true, value: { kind: 'link-created', linkId: link.id, link } };
+    return { ok: true, value: { kind: 'link-created', linkId: link.id, pair: { projectId: a.projectId, pred: a.pred, succ: a.succ }, link } };
   } catch (e) {
     return { ok: false, why: why(e) };
   }
@@ -198,6 +202,24 @@ async function undoLinkUpdate(call: GanttCall, undo: LinkUpdatedUndo): Promise<O
 }
 
 /**
+ * Retire le lien ajouté (relance 2) : s'il a été remplacé par le même lien posé sur un autre poste (même paire, autre identifiant, règle du rejeu), c'est
+ * ce lien qui est retiré, et la note le dit ; sans lien de la paire : « le lien n'existe plus ».
+ */
+async function undoLinkCreated(call: GanttCall, undo: LinkCreatedUndo): Promise<Outcome<string | null>> {
+  if (undo.pair) {
+    const links = await call('links.list', { projectId: undo.pair.projectId, kind: DEPENDENCY_KIND });
+    if (!links.some((l) => l.id === undo.linkId)) {
+      const same = links.find((l) => l.fromId === undo.pair!.succ && l.toId === undo.pair!.pred);
+      if (!same) return { ok: false, why: LINK_GONE };
+      await call('links.delete', { id: same.id });
+      return { ok: true, value: LINK_REPLACED_UNDONE };
+    }
+  }
+  await call('links.delete', { id: undo.linkId });
+  return { ok: true, value: null };
+}
+
+/**
  * Annule un geste composé (GANTT-LIENS) : à rebours, chaque élément relu et remis s'il porte encore ce qui a été écrit (sinon gardé, et dit) ; puis le
  * lien (retiré s'il a été créé, remis à l'avant s'il a été changé). Ne lève jamais.
  */
@@ -214,8 +236,9 @@ async function undoShift(call: GanttCall, undo: ShiftUndo, onSaved?: (saved: Ite
   }
   if (undo.link) {
     // Le lien qui ne revient pas ne fait pas perdre le compte des dates remises et gardées (relance 1) : la raison s'ajoute au compte rendu.
-    const r = await undoChange(call, undo.link);
+    const r = undo.link.kind === 'link-created' ? await undoLinkCreated(call, undo.link).catch((e: unknown) => ({ ok: false as const, why: linkWhyOf(e) })) : await undoChange(call, undo.link);
     if (!r.ok) report.linkWhy = r.why;
+    else if (typeof r.value === 'string') report.linkNote = r.value;
   }
   return { ok: true, value: report };
 }
@@ -229,8 +252,8 @@ export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (sa
     if (undo.kind === 'shift') return await undoShift(call, undo, onSaved);
     if (undo.kind === 'dates') return await undoDates(call, undo, onSaved);
     if (undo.kind === 'link-created') {
-      await call('links.delete', { id: undo.linkId });
-      return { ok: true, value: null };
+      const r = await undoLinkCreated(call, undo);
+      return r.ok ? { ok: true, value: r.value ? { restored: 0, kept: [], linkNote: r.value } : null } : r;
     }
     if (undo.kind === 'link-updated') return await undoLinkUpdate(call, undo);
     await call('links.create', {
@@ -242,7 +265,11 @@ export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (sa
     });
     return { ok: true, value: null };
   } catch (e) {
-    const message = why(e);
-    return { ok: false, why: undo.kind === 'link-created' && /introuvable|not.?found/i.test(message) ? LINK_GONE : message };
+    return { ok: false, why: undo.kind === 'link-created' ? linkWhyOf(e) : why(e) };
   }
 }
+
+const linkWhyOf = (e: unknown): string => {
+  const message = why(e);
+  return /introuvable|not.?found/i.test(message) ? LINK_GONE : message;
+};

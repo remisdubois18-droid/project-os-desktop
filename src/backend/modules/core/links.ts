@@ -154,7 +154,9 @@ export class LinkService {
   }
 
   create(params: { projectId: string; fromId: string; toId: string; kind: string; dependencyType?: string | undefined; lagDays?: number | undefined }): Link {
-    return this.s.tx(() => {
+    // Un seul instant pour l'opération (relance 2) : l'heure de pose écrite ici est celle que les autres postes et le point reprennent au rejeu ; la règle
+    // du retrait (`pairMemory`) compare ces heures, qui doivent donc être les mêmes partout.
+    return this.s.atInstant(this.s.now(), () => this.s.tx(() => {
       if (!LINK_KIND_PATTERN.test(params.kind)) throw new PosError('VALIDATION', 'Genre de lien invalide.');
       if (params.fromId === params.toId) throw new PosError('VALIDATION', 'Un élément ne peut pas être lié à lui-même.');
       const project = this.s.projects.get(params.projectId);
@@ -171,53 +173,197 @@ export class LinkService {
         throw new PosError('VALIDATION', `Dépendance circulaire : ${to.ref} dépend déjà, directement ou non, de ${from.ref}.`);
       }
       const existing = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', params.fromId, params.toId, params.kind);
+      const pair: Pair = { projectId: project.id, fromId: params.fromId, toId: params.toId, kind: params.kind };
+      const toProjectId = to.projectId !== project.id ? to.projectId : null;
       let id: string | null = null;
-      if (existing && this.s.callInfo().replayed) {
-        // Rejeu (GANTT-LIENS, relance 1 ; demande D7 de BAO-12) : la même paire posée sur deux postes avant synchronisation. Jamais le refus d'un
-        // autre type (réservé à l'appel local) ; l'identifiant imposé est pris, et la même règle sur chaque poste et au point départage les deux
-        // liens : le plus petit identifiant reste. Plus grand : le lien déjà là est gardé tel quel. Plus petit : il remplace le lien déjà là,
-        // posé avec les paramètres de l'opération rejouée — la ligne est alors la même partout.
+      if (this.s.callInfo().replayed) {
+        // Rejeu (GANTT-LIENS, relances 1 et 2 ; demande D7 de BAO-12) : la même paire posée sur deux postes avant synchronisation. Jamais le refus
+        // d'un autre type (réservé à l'appel local) ; l'identifiant imposé est pris. Règle, la même sur chaque poste et au point, quel que soit
+        // l'ordre d'arrivée : un lien posé au plus tard à l'heure du dernier retrait de la paire est effacé ; parmi les autres, le plus petit
+        // identifiant est la ligne `links`, les autres restent « en réserve » (événement « retiré » avec `superseded`, `pairMemory`).
         this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
         id = this.s.newEntityId();
-        if (id >= existing.id) return toLink(existing);
-        this.s.db.run('DELETE FROM links WHERE id = ?', existing.id);
+        const memory = this.pairMemory(pair);
+        const mine: ReserveRow = { id, createdAt: this.s.now(), createdBy: this.s.actor.name, type: timing.type, lag: timing.lag, toProjectId };
+        if (memory.lastDelete !== null && mine.createdAt <= memory.lastDelete) {
+          // Posé avant un retrait de la paire déjà connu ici : effacé, comme au point et sur les autres postes ; gardé en mémoire (un retrait de cet
+          // identifiant rejoué plus tard retrouve sa paire).
+          this.reserve(pair, mine, null);
+          return reserveLink(pair, mine);
+        }
+        if (existing && id >= existing.id) {
+          this.reserve(pair, mine, existing.id);
+          return toLink(existing);
+        }
+        if (existing) {
+          const end = this.endOf(existing.id);
+          this.reserve(pair, rowReserve(existing, toProjectId), id);
+          this.s.db.run('DELETE FROM links WHERE id = ?', existing.id);
+          this.insertRow(pair, mine, end);
+          this.recordCreated(pair, mine, { replaces: existing.id });
+          return toLink(this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id)!);
+        }
       } else if (existing) {
         // Un seul lien par paire (I1, GANTT-LIENS) : même type et même décalage → le lien rendu comme avant ; sinon refus.
         const now = rowTiming(existing);
         if (now.type === (timing.type ?? 'fs') && now.lag === (timing.lag ?? 0)) return toLink(existing);
         throw new PosError('VALIDATION', 'Ce lien existe déjà : changez son type par « Changer… ».');
       } else {
+        // Appel local : une paire retirée ici à une heure qui n'est pas encore passée sur l'horloge de ce poste (horloge en retard sur celle d'un
+        // autre poste) serait effacée partout ailleurs par la règle du rejeu : refusée plutôt que de laisser ce poste seul avec le lien (relance 2).
+        const lastDelete = this.pairMemory(pair).lastDelete;
+        if (lastDelete !== null && this.s.now() <= lastDelete) {
+          throw new PosError('VALIDATION', `Ce lien a été retiré à ${lastDelete}, une heure que l’horloge de ce poste n’a pas encore atteinte : vérifiez l’heure de ce poste, puis recommencez.`);
+        }
         this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
         id = this.s.newEntityId();
       }
-      this.s.db.run(
-        'INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by, dep_type, lag_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        id,
-        project.id,
-        params.fromId,
-        params.toId,
-        params.kind,
-        this.s.now(),
-        this.s.actor.name,
-        timing.type,
-        timing.lag,
-      );
-      this.s.record({
-        projectId: project.id,
-        entityKind: 'link',
-        entityId: id,
-        action: 'created',
-        data: {
-          fromId: params.fromId,
-          toId: params.toId,
-          kind: params.kind,
-          ...(to.projectId !== project.id ? { toProjectId: to.projectId } : {}),
-          ...(timing.type !== null ? { dependencyType: timing.type } : {}),
-          ...(timing.lag !== null ? { lagDays: timing.lag } : {}),
-        },
-      });
+      const mine: ReserveRow = { id, createdAt: this.s.now(), createdBy: this.s.actor.name, type: timing.type, lag: timing.lag, toProjectId };
+      this.insertRow(pair, mine, null);
+      this.recordCreated(pair, mine, {});
       return toLink(this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id)!);
+    }));
+  }
+
+  /* ------------------------------------------------------------ Même paire sur deux postes (GANTT-LIENS, relance 2) */
+
+  /**
+   * Mémoire locale d'une paire (`from_id`, `to_id`, `kind`), lue dans l'historique du poste (`events`, reproduit par le rejeu) : heure du dernier
+   * retrait (événement « retiré » sans `superseded`) et liens « en réserve » (dernier événement de l'identifiant : « retiré » avec `superseded`,
+   * posés après ce retrait). La règle qui en découle ne dépend pas de l'ordre d'arrivée des opérations : un retrait efface tout lien de la paire posé
+   * au plus tard à son heure ; parmi les liens restants, le plus petit identifiant est la ligne `links`.
+   */
+  private pairMemory(pair: Pair): { lastDelete: string | null; reserves: ReserveRow[] } {
+    const events = this.s.db.all<{ entity_id: string; action: string; at: string; data: string | null }>(
+      `SELECT entity_id, action, at, data FROM events
+       WHERE project_id = ? AND entity_kind = 'link' AND json_extract(data, '$.fromId') = ? AND json_extract(data, '$.toId') = ? AND json_extract(data, '$.kind') = ?
+       ORDER BY seq`,
+      pair.projectId,
+      pair.fromId,
+      pair.toId,
+      pair.kind,
+    );
+    let lastDelete: string | null = null;
+    const latest = new Map<string, { action: string; data: ReserveData | null }>();
+    for (const e of events) {
+      const data = e.data ? (JSON.parse(e.data) as ReserveData) : null;
+      if (e.action === 'deleted' && !data?.superseded && (lastDelete === null || e.at > lastDelete)) lastDelete = e.at;
+      latest.set(e.entity_id, { action: e.action, data });
+    }
+    const reserves: ReserveRow[] = [];
+    for (const [id, e] of latest) {
+      if (e.action !== 'deleted' || !e.data?.superseded || typeof e.data.createdAt !== 'string') continue;
+      if (lastDelete !== null && e.data.createdAt <= lastDelete) continue;
+      reserves.push({
+        id,
+        createdAt: e.data.createdAt,
+        createdBy: e.data.createdBy ?? '',
+        type: isDependencyType(e.data.dependencyType) && e.data.dependencyType !== 'fs' ? e.data.dependencyType : null,
+        lag: typeof e.data.lagDays === 'number' && e.data.lagDays !== 0 ? e.data.lagDays : null,
+        toProjectId: e.data.toProjectId ?? null,
+      });
+    }
+    return { lastDelete, reserves };
+  }
+
+  /** Met un lien « en réserve » : événement « retiré » qui garde de quoi le reposer (`replacedBy` : le lien gardé ; `null` : effacé par un retrait). */
+  private reserve(pair: Pair, r: ReserveRow, replacedBy: string | null): void {
+    this.s.record({
+      projectId: pair.projectId,
+      entityKind: 'link',
+      entityId: r.id,
+      action: 'deleted',
+      data: {
+        fromId: pair.fromId,
+        toId: pair.toId,
+        kind: pair.kind,
+        ...(r.toProjectId ? { toProjectId: r.toProjectId } : {}),
+        superseded: true,
+        replacedBy,
+        createdAt: r.createdAt,
+        createdBy: r.createdBy,
+        ...(r.type !== null ? { dependencyType: r.type } : {}),
+        ...(r.lag !== null ? { lagDays: r.lag } : {}),
+      },
     });
+  }
+
+  private recordCreated(pair: Pair, r: ReserveRow, extra: { replaces?: string; restored?: true }): void {
+    this.s.record({
+      projectId: pair.projectId,
+      entityKind: 'link',
+      entityId: r.id,
+      action: 'created',
+      data: {
+        fromId: pair.fromId,
+        toId: pair.toId,
+        kind: pair.kind,
+        ...(r.toProjectId ? { toProjectId: r.toProjectId } : {}),
+        ...(r.type !== null ? { dependencyType: r.type } : {}),
+        ...(r.lag !== null ? { lagDays: r.lag } : {}),
+        ...extra,
+      },
+    });
+  }
+
+  /** Extrémité de remplacement d'un lien (`link_ends`, lot L5), reposée sur le lien qui le remplace : même paire, donc même objet cible. */
+  private endOf(linkId: string): LinkEndRow | null {
+    return this.s.db.get<LinkEndRow>('SELECT * FROM link_ends WHERE link_id = ?', linkId) ?? null;
+  }
+
+  private insertRow(pair: Pair, r: ReserveRow, end: LinkEndRow | null): void {
+    this.s.db.run(
+      'INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by, dep_type, lag_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      r.id,
+      pair.projectId,
+      pair.fromId,
+      pair.toId,
+      pair.kind,
+      r.createdAt,
+      r.createdBy,
+      r.type,
+      r.lag,
+    );
+    if (end) {
+      this.s.db.run(
+        `INSERT INTO link_ends (link_id, item_id, project_id, ref, title, state_label, category, deleted, computed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        r.id,
+        end.item_id,
+        end.project_id,
+        end.ref,
+        end.title,
+        end.state_label,
+        end.category,
+        end.deleted,
+        end.computed_at,
+      );
+    }
+  }
+
+  /**
+   * Après un retrait : la ligne de la paire, si elle est posée au plus tard à l'heure du dernier retrait, est retirée elle aussi ; puis le plus petit
+   * des liens en réserve encore valables (posés après ce retrait, sur un autre poste) devient la ligne. Même calcul partout : mêmes lignes partout.
+   */
+  private settlePair(pair: Pair, removedEnd: LinkEndRow | null = null): void {
+    const memory = this.pairMemory(pair);
+    let row = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', pair.fromId, pair.toId, pair.kind) ?? null;
+    // Extrémité du lien que le retrait vient d'emporter (CASCADE) : même paire, donc même objet cible ; reposée sur le lien qui revient.
+    let end: LinkEndRow | null = removedEnd;
+    if (row && memory.lastDelete !== null && row.created_at <= memory.lastDelete) {
+      end = this.endOf(row.id);
+      this.s.db.run('DELETE FROM links WHERE id = ?', row.id);
+      this.s.record({ projectId: pair.projectId, entityKind: 'link', entityId: row.id, action: 'deleted', data: { fromId: pair.fromId, toId: pair.toId, kind: pair.kind } });
+      row = null;
+    }
+    const best = [...memory.reserves].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))[0];
+    if (!best || (row && row.id <= best.id)) return;
+    if (row) {
+      end = this.endOf(row.id);
+      this.reserve(pair, rowReserve(row, best.toProjectId), best.id);
+      this.s.db.run('DELETE FROM links WHERE id = ?', row.id);
+    }
+    this.insertRow(pair, best, end);
+    this.recordCreated(pair, best, { restored: true });
   }
 
   /**
@@ -263,11 +409,25 @@ export class LinkService {
   }
 
   delete(id: string): null {
-    return this.s.tx(() => {
+    // Un seul instant pour l'opération (relance 2) : l'heure du retrait est la même partout (règle de `pairMemory`).
+    return this.s.atInstant(this.s.now(), () => this.s.tx(() => {
       const row = this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id);
-      // Rejeu d'un retrait déjà fait ici (le même lien retiré sur deux postes, GANTT-LIENS relance 1, D7 de BAO-12) : rien à écrire, rien d'inscrit.
-      if (!row && this.s.callInfo().replayed) return null;
-      if (!row) throw notFound('Lien', id);
+      if (!row) {
+        // Lien « en réserve » ici (remplacé par le même lien d'un autre poste, GANTT-LIENS relance 2) : son retrait vaut pour la paire — il est
+        // inscrit, et la ligne de la paire posée avant lui est retirée (`settlePair`), comme sur le poste où ce lien était la ligne.
+        const reserved = this.reservedPair(id);
+        if (reserved) {
+          this.s.projects.assertWritable(this.s.projects.get(reserved.projectId));
+          const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', reserved.fromId);
+          this.s.authorizeServiceWrite('delete', 'links.delete', { projectId: reserved.projectId, ...(from ? { typeKey: from.type_key } : {}), objectId: reserved.fromId });
+          this.s.record({ projectId: reserved.projectId, entityKind: 'link', entityId: id, action: 'deleted', data: { fromId: reserved.fromId, toId: reserved.toId, kind: reserved.kind } });
+          this.settlePair(reserved);
+          return null;
+        }
+        // Rejeu d'un retrait déjà fait ici (le même lien retiré sur deux postes, relance 1, D7 de BAO-12), ou d'un lien jamais reçu : rien à écrire.
+        if (this.s.callInfo().replayed) return null;
+        throw notFound('Lien', id);
+      }
       this.s.projects.assertWritable(this.s.projects.get(row.project_id));
       const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', row.from_id);
       this.s.authorizeServiceWrite('delete', 'links.delete', { projectId: row.project_id, ...(from ? { typeKey: from.type_key } : {}), objectId: row.from_id });
@@ -278,6 +438,7 @@ export class LinkService {
       const target =
         this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.to_id) ??
         this.s.db.get<{ project_id: string }>('SELECT project_id FROM link_ends WHERE link_id = ?', id);
+      const removedEnd = this.endOf(id);
       this.s.db.run('DELETE FROM links WHERE id = ?', id);
       this.s.record({
         projectId: row.project_id,
@@ -286,7 +447,61 @@ export class LinkService {
         action: 'deleted',
         data: { fromId: row.from_id, toId: row.to_id, kind: row.kind, ...(target && target.project_id !== row.project_id ? { toProjectId: target.project_id } : {}) },
       });
+      // Un lien en réserve posé après ce retrait (sur un autre poste dont l'opération est déjà arrivée) devient la ligne (relance 2).
+      this.settlePair({ projectId: row.project_id, fromId: row.from_id, toId: row.to_id, kind: row.kind }, removedEnd);
       return null;
-    });
+    }));
+  }
+
+  /** Paire d'un identifiant dont le dernier événement le met « en réserve » ; `null` sinon. */
+  private reservedPair(id: string): Pair | null {
+    const e = this.s.db.get<{ project_id: string; action: string; data: string | null }>(
+      `SELECT project_id, action, data FROM events WHERE entity_kind = 'link' AND entity_id = ? ORDER BY seq DESC LIMIT 1`,
+      id,
+    );
+    if (!e || e.action !== 'deleted' || !e.data) return null;
+    const data = JSON.parse(e.data) as ReserveData & { fromId?: string; toId?: string; kind?: string };
+    if (!data.superseded || !data.fromId || !data.toId || !data.kind) return null;
+    return { projectId: e.project_id, fromId: data.fromId, toId: data.toId, kind: data.kind };
   }
 }
+
+/** Paire d'un lien : un seul lien par (`from_id`, `to_id`, `kind`). */
+interface Pair {
+  projectId: string;
+  fromId: string;
+  toId: string;
+  kind: string;
+}
+
+/** Lien « en réserve » (relance 2) : de quoi reposer la ligne à l'identique (heure et auteur d'origine, type et décalage en valeurs stockées). */
+interface ReserveRow {
+  id: string;
+  createdAt: string;
+  createdBy: string;
+  type: DependencyType | null;
+  lag: number | null;
+  toProjectId: string | null;
+}
+
+interface ReserveData {
+  superseded?: boolean;
+  createdAt?: string;
+  createdBy?: string;
+  dependencyType?: string;
+  lagDays?: number;
+  toProjectId?: string;
+}
+
+const rowReserve = (r: LinkRow, toProjectId: string | null): ReserveRow => ({
+  id: r.id,
+  createdAt: r.created_at,
+  createdBy: r.created_by,
+  type: isDependencyType(r.dep_type) && r.dep_type !== 'fs' ? r.dep_type : null,
+  lag: typeof r.lag_days === 'number' && r.lag_days !== 0 ? r.lag_days : null,
+  toProjectId,
+});
+
+/** Lien rendu par un rejeu dont la pose est effacée par un retrait déjà connu (aucune ligne). */
+const reserveLink = (pair: Pair, r: ReserveRow): Link =>
+  toLink({ id: r.id, project_id: pair.projectId, from_id: pair.fromId, to_id: pair.toId, kind: pair.kind, created_at: r.createdAt, created_by: r.createdBy, dep_type: r.type, lag_days: r.lag });

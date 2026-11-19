@@ -132,4 +132,79 @@ describe('rejeu des liens : deux postes hors ligne', () => {
     await settle(w);
     expect(clean(w)).toEqual([]);
   }, 240_000);
+
 });
+
+/**
+ * Relance 2 (point 1) — retrait d'un lien remplacé par la règle du plus petit identifiant. Règle du rejeu (indépendante de l'ordre d'arrivée au point) :
+ * un retrait efface, pour la même paire, tout lien posé **avant** lui (heure de l'opération) ; un lien posé après lui reste ; parmi les liens restants,
+ * le plus petit identifiant est gardé. Chaque cas finit par les mêmes lignes `links` sur A, N et le point, sans opération en échec.
+ */
+describe('rejeu des liens : retrait d’un lien remplacé (relance 2)', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+  const order = async (first: BackendApp, second: BackendApp) => {
+    await sync(first);
+    await sync(second);
+    await sync(first);
+    await sync(second);
+  };
+
+  it('N pose b, A pose a (b < a), N retire b ; le point reçoit A d’abord : plus aucun lien partout', async () => {
+    const { w, pr, un, deux } = await pair();
+    const lb = await w.n.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on' });
+    await tick();
+    const la = await w.a.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on', dependencyType: 'ss' });
+    expect(lb.id < la.id).toBe(true);
+    await tick();
+    await w.n.call('links.delete', { id: lb.id });
+    await order(w.a, w.n);
+    expect(clean(w)).toEqual([]);
+  }, 240_000);
+
+  it('même scénario, le point reçoit N d’abord : plus aucun lien partout', async () => {
+    const { w, pr, un, deux } = await pair();
+    const lb = await w.n.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on' });
+    await tick();
+    const la = await w.a.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on', dependencyType: 'ss' });
+    expect(lb.id < la.id).toBe(true);
+    await tick();
+    await w.n.call('links.delete', { id: lb.id });
+    await order(w.n, w.a);
+    expect(clean(w)).toEqual([]);
+  }, 240_000);
+
+  it('N pose b puis le retire, A pose a ensuite (hors ligne) : le lien de A reste partout, avec son type', async () => {
+    const { w, pr, un, deux } = await pair();
+    const lb = await w.n.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on' });
+    await tick();
+    await w.n.call('links.delete', { id: lb.id });
+    await tick();
+    const la = await w.a.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on', dependencyType: 'ss' });
+    await order(w.a, w.n);
+    expect(clean(w)).toEqual([expect.objectContaining({ id: la.id, dep_type: 'ss' })]);
+  }, 240_000);
+
+  it('A pose a, N pose b (a < b) puis le retire ; le point reçoit A d’abord (b y est « en réserve ») : plus aucun lien partout', async () => {
+    const { w, pr, un, deux } = await pair();
+    const la = await w.a.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on' });
+    await tick();
+    const lb = await w.n.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on' });
+    expect(la.id < lb.id).toBe(true);
+    await tick();
+    await w.n.call('links.delete', { id: lb.id });
+    await order(w.a, w.n);
+    expect(clean(w)).toEqual([]);
+  }, 240_000);
+
+  it('le lien remplacé par la règle laisse un événement « retiré » qui dit le remplacement, sur le poste où il était posé', async () => {
+    const { w, pr, un, deux } = await pair();
+    const la = await w.a.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on' });
+    await tick();
+    const lb = await w.n.call('links.create', { projectId: pr, fromId: deux, toId: un, kind: 'depends_on', lagDays: 2 });
+    await order(w.a, w.n);
+    expect(clean(w)).toEqual([expect.objectContaining({ id: la.id, lag_days: null })]);
+    const last = w.n.requireSession().db.get<{ action: string; data: string }>(`SELECT action, data FROM events WHERE entity_kind = 'link' AND entity_id = ? ORDER BY seq DESC LIMIT 1`, lb.id)!;
+    expect({ action: last.action, data: JSON.parse(last.data) }).toEqual({ action: 'deleted', data: expect.objectContaining({ superseded: true, replacedBy: la.id, lagDays: 2 }) });
+  }, 240_000);
+});
+
