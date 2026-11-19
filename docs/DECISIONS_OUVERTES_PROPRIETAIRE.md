@@ -398,5 +398,20 @@ Questions posées avant le lancement des suites de D-257 (réponses par boutons 
 Réponses par boutons dans la conversation, mot pour mot : outils primordiaux (★★★) : « Sous-tâches (WBS),Temps et
 ressources,Météo et budget complet,Courriel et marchés » ; outils utiles (★★) : « RAID et changements,Parties prenantes,
 livrables,Exports et portefeuille,Duplication, agile, alertes » ; partage avec l'équipe et grille complète des droits : « on
-verra une fois tout le reste terminé » ; outils secondaires (★) : « Maintenant aussi ». Fiches en préparation au moment A de
+verra une fois tout le reste terminé » ; outils secondaires (★) : « Maintenant aussi ». Libellés des options cochées, tels que posés : « Temps et ressources » = BAO-4 + BAO-5 ; « Météo et budget complet » = BAO-7 + BAO-8 ; « Courriel et marchés » = BAO-9 + BAO-10 ; « RAID et changements » = BAO-11 + BAO-15 ; « Parties prenantes, livrables » = BAO-12 + BAO-13 ; « Exports et portefeuille » = BAO-16 + BAO-17 ; « Duplication, agile, alertes » = « BAO-18 + BAO-19 + BAO-21 (+ BAO-14 recette) » (la recette est donc choisie) ; outils secondaires = analyse SWOT/Ishikawa (BAO-22), valeur acquise (BAO-24), petits compléments (BAO-26), congés avec motif (BAO-27). Fiches en préparation au moment A de
 D-259 ; BAO-1 attend la validation humaine de la méthode de pilotage d'exemple ((a) n° 8 et (b) n° 14 de l'ordre du jour).
+
+Réponses du 2026-11-19 sur quatre outils de la boîte à outils (D-259, par boutons, mot pour mot) :
+1. **[Répondu : « Sans motif, sur un poste »]** Congés (BAO-27) : demande et validation entre comptes d'un même poste, toujours
+   sans motif (« jamais de motif » de D-136 gardé) ; rien ne passe entre postes tant que le partage en équipe est reporté.
+2. **[Répondu : « Oui, elle compte (Recommandé) »]** Répétition d'une action à statuts (BAO-18) : l'action suivante est une vraie
+   action du projet (avancement, retards, rappels, tableau de bord) ; l'action terminée reste visible ; rien n'est créé sans le
+   geste d'une personne.
+3. **[Répondu : « Non, garder « avec modèle » (Recommandé) »]** Compte rendu en PDF (BAO-16) : le choix d'octobre (REV-RE-4,
+   « avec un modèle ») reste ; pas de PDF simple sans modèle.
+4. **[Répondu : « Oui, « inscrit par » (Recommandé) »]** Visa d'un document (BAO-21) : la personne qui a ouvert le circuit peut
+   inscrire le visa reçu d'un relecteur sans compte, marqué « inscrit par », source obligatoire ; un relecteur qui a un compte
+   vise toujours lui-même.
+
+Les autres questions des fiches de D-259 gardent la proposition prudente écrite dans chaque fiche (section « Questions au
+propriétaire ») en attendant votre réponse ; elles ne bloquent aucun lancement.

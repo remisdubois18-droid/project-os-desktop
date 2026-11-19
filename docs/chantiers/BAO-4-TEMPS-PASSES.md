@@ -1,0 +1,296 @@
+# BAO-4 — Temps passés : feuille de temps, prévu contre réalisé, reste à faire
+
+- **Préalables** : aucun pour l'étape 1 (elle part sur `claude/scr-integration`, en même temps que BAO-5 étape 1, sans fichier
+  commun hors inventaires). L'étape 2 attend l'intégration de **BAO-5 étape 1** (même fonction de calcul `workload.ts`, et prévu par
+  affectation). BAO-8 (budget complet) et BAO-24 (valeur acquise) **consomment** le réalisé daté et valorisé produit ici.
+- **Branche** : `claude/bao-4-temps-passes`
+- **UC** : UC-18 (« suivre budget, achats, ressources et charge » : temps saisis, prévu contre réalisé, reste à faire ; charge
+  restante à l'étape 2)
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : **niveau 3, Fable 5.2**, confirmé par la coordination (données personnelles et droits d'accès) : des temps saisis par personne et
+  par jour décrivent le travail d'une personne nommée ; qui peut les saisir pour un autre et qui peut les lire est une règle de
+  droits.
+- **Mission** : Réponse du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « Temps et ressources » parmi les outils
+  primordiaux à lancer maintenant. Mission tirée de la ligne BAO-4 du relevé (`docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md`
+  l. 33) : « Temps passés : feuille de temps, prévu contre réalisé, reste à faire » ; manque relevé : « aucune saisie ; "pas de reste
+  à faire calculé" (`src/core/finance/workload.ts:495`) » (la phrase est aujourd'hui l. 545). Vérifié au moment A : aucune saisie de
+  temps dans le code ni dans les branches `*budget*`. Ce qui est à construire :
+  - **feuille de temps** : une personne saisit, par jour, le temps passé sur un élément d'un projet, dans l'unité de charge du projet ;
+  - **prévu contre réalisé** : par élément (et par personne), le prévu (charge saisie de l'élément), le réalisé (somme des temps),
+    l'écart ;
+  - **reste à faire** : calculé (prévu − réalisé, jamais négatif) tant que personne ne l'a réestimé ; réestimable ;
+  - à l'étape 2 : la charge du projet compte le **reste à faire** au lieu de la charge entière, et l'écran le dit.
+
+  Trois étapes livrables seules, dans l'ordre : **étape 1** (module, feuille de temps dans le projet, prévu, réalisé, reste à faire,
+  droits) ; **étape 2** (après BAO-5 étape 1 : reste à faire dans la charge, prévu par affectation, aide pure du réalisé valorisé pour
+  BAO-8) ; **étape 3** (feuille de la semaine tous projets dans « Mon travail ») : seulement par une demande au coordinateur
+  (fichiers d'une autre zone), non construite dans cette session sans accord.
+
+## Résultats attendus
+
+Étape 1 :
+
+- Un module nouveau `timesheets` (noyau, serveur, contrat, écran). Ses tables sont **propres au poste** tant que le partage en équipe
+  est en pause, comme la liste des personnes. Essai d'intégration : rien n'est capté ni rejoué (`recovery-fields` en `station(...)`),
+  tables classées « station » dans le fichier d'un projet (`projectfile/select.ts` l. 74-93, aucune table « non classée »).
+- **Saisie** : un temps = projet, élément, personne de la liste, jour, quantité dans l'unité de charge de la méthode du projet
+  (`modules.finance.workload.unit`, `config.ts` l. 45-50). Seuls les types qui portent une charge (`workload.types`, l. 37-43) se
+  saisissent. Quantité 0 ou vide : le temps est retiré. Bornes de transport seulement (aucun plafond métier inventé). Essais
+  d'intégration : saisie, correction, retrait ; type sans charge refusé ; élément d'un autre projet refusé ; date invalide refusée.
+- Un temps saisi un jour non travaillé de la personne (jours de travail, `workcal`) est **permis et signalé** à l'écran. Essai
+  unitaire de la phrase ; essai d'intégration avec un jour de fermeture. Tant que la demande D2 n'est pas versée
+  (`lint:boundaries` n'admet pas l'import de `workcal/read.ts` depuis ton module), le signalement se fait **à l'écran** par
+  `workcal.get` (réduit par le service pour un compte limité), sans lecture côté serveur.
+- **Prévu, réalisé, reste à faire, écart** : aide pure `src/core/timesheets/summary.ts`, sans base ni horloge. Prévu = champ de charge
+  de l'élément (`loadField`) ; réalisé = somme des temps ; reste à faire = valeur réestimée si elle existe, sinon `max(prévu − réalisé,
+  0)`, avec sa source dite (« calculé » ou « réestimé par X le … ») ; écart = réalisé + reste à faire − prévu. Élément sans prévu :
+  réalisé seul, sans écart. Essais unitaires rouges d'abord, au moins trois mutations tuées (reste négatif, réestimation ignorée,
+  élément terminé ou annulé mal traité).
+- **Réestimer le reste à faire** d'un élément : par la personne en charge de l'élément ou le Responsable de projet ; retirer la
+  réestimation rend le calcul. Essai d'intégration et e2e.
+- **Écran** : onglet de projet « Temps » (ordre 33, fixé par la coordination : Ressources de BAO-5 32, Temps 33, BAO-10 34 ;
+  groupe `pilotage`, visible si la méthode configure la charge) : grille de la
+  semaine (lignes : éléments, colonnes : jours), personne choisie (soi par défaut), totaux par jour et par élément ; tableau
+  « prévu, réalisé, reste à faire, écart » par élément. Clavier, lecteur d'écran (en-têtes de lignes et de colonnes), français, thème
+  clair et sombre (jetons de `styles.css` seulement). e2e : saisie d'une semaine, correction, réestimation, tableau juste.
+- **Droits** (proposition prudente, question 1) : chacun saisit et lit **ses** temps ; le Responsable de projet et l'Administrateur
+  saisissent pour une personne du projet (y compris sans compte) et lisent tous les temps du projet ; un compte qui lit le projet
+  sans ce droit voit les totaux par élément, jamais le détail d'une autre personne. Essais en équipe (intégration et e2e), aucun refus
+  inscrit au Journal par une lecture facultative.
+  - Le Contributeur n'a aucune écriture du groupe `finance` (`presets.ts` l. 41-52) : `timesheets.set` est donc « toujours
+    permise » avec contrôle de l'appelant (`always(…)` et `callerChecked: true`, comme `workcal.setPerson`) ; le plafond de
+    `tests/unit/access.test.ts` l. 122 monte : demande D3, tu ne modifies pas cet essai.
+  - Une méthode « toujours permise » n'a aucune portée de projet. **Avant toute saisie**, le service décide à blanc `items.get`
+    sur le projet et l'élément (`checkServiceWrite`, `target.projectId` et `objectId`, `src/backend/modules/types.ts` l. 699-708) ;
+    le refus est **le même** pour « non lu » et « inconnu » (aucun signe d'existence). Projet clos, archivé ou prêté :
+    `assertWritable`, comme `finance/service.ts` l. 122.
+  - Lecture partielle : un temps ou un total d'un élément que le compte ne lit pas n'est ni rendu ni compté (même décision à
+    blanc, par élément). Les vues de modules sont filtrées au centre (`access/service.ts` l. 266-284, `MODULE_VIEWS`), où
+    `timesheets.*` n'est pas : si la décision à blanc ne suffit pas, demande d'ajout à `MODULE_VIEWS`.
+  - Sans le droit de détail, le total d'un élément n'est rendu **ni par jour ni par semaine**, seulement cumulé : un élément porté
+    par une seule personne donnerait sinon ses temps. Limite dite à l'écran (question 1).
+  - Un compte lié à aucune personne de la liste (`people.accountId`, `core/people/index.ts` l. 33-34) ne peut pas saisir : l'écran
+    dit de demander le rattachement ; aucune personne n'est créée en silence. « Une personne du projet » : il n'existe pas
+    d'appartenance au projet, la liste est celle de l'espace ; le Responsable choisit dans cette liste.
+  - Essais : compte limité à un autre projet (refus sans signe d'existence) ; compte limité à un type d'élément ; Observateur (il
+    saisit ses propres temps comme tout compte : appliqué en attendant, question 1) ; compte sans personne liée.
+- Une section au guide, chapitre 6.
+
+Étape 2 (après intégration de BAO-5 étape 1) :
+
+- `finance.workload` compte, pour un élément qui a des temps ou un reste réestimé, le **reste à faire** au lieu de la charge entière,
+  réparti de demain (date du serveur) à la fin de l'élément ; la phrase de `workload.ts` l. 545 dit la nouvelle règle. Sans aucun
+  temps : résultat identique à aujourd'hui (essais existants de la charge relancés). Essai unitaire : 10 j prévus, 4 j passés,
+  6 j restants comptés.
+- Élément **en retard** (fin passée) qui garde un reste : appliqué en attendant, le reste est compté « non planifié » et l'écran
+  le dit (question 4) ; il n'est jamais reporté sur une date inventée. Essai.
+- Élément **affecté à plusieurs personnes** (BAO-5) : le reste à faire (un nombre par élément) est réparti selon les parts de
+  BAO-5. Essai : 10 j, 60 % et 40 %, 4 j passés → 6 j restants, 3,6 j et 2,4 j.
+- Le même reste entre dans le recalcul de la charge en lecture partielle (`access/service.ts`, passage borné) : un compte à lecture
+  partielle voit la même règle que les autres sur les éléments qu'il lit. Essai.
+- Prévu par personne d'après les affectations de BAO-5 (part × charge), lu par sa clé de service.
+- Aide pure du **réalisé valorisé** (temps × taux appliqué de BAO-5, daté) dans `src/core/timesheets/`, pour BAO-8 et BAO-24.
+  Elle ne touche pas `computeBudget`. Elle ne rend que des **totaux par période**, jamais une ligne par personne, sauf au compte
+  qui a le droit du taux (fiche BAO-5 : tout coût suit le même droit que le taux).
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/timesheets/**`
+- `src/backend/modules/timesheets/**`
+- `src/core/contracts/api/timesheets.ts`
+- `src/renderer/features/timesheets/**`
+- `tests/unit/bao4-*.test.ts`
+- `tests/integration/bao4-*.test.ts`
+- `tests/unit-web/bao4-*.test.ts`
+- `tests/unit-web/bao4-*.test.tsx`
+- `tests/e2e/bao4-*.spec.ts`
+- `tests/fixtures/bao4/**`
+- `docs/chantiers/BAO-4-TEMPS-PASSES.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/backend/modules/registry.ts` : une ligne d'import et une ligne `timesheetsModule` en fin de `BACKEND_MODULES`.
+- `src/renderer/features/registry.ts` : une ligne d'import et une ligne `timesheetsFeature` dans la liste.
+- `src/core/contracts/api/index.ts` : une ligne d'import, une entrée `timesheets: timesheetsParams` avec son commentaire, et l'ajout en
+  **fin** de ligne de `& TimesheetsApi` (l. 47) et des deux noms (l. 118-119). BAO-5 et d'autres modules nouveaux de la vague
+  allongent les mêmes lignes : conflit certain, fusion à la main par l'orchestrateur.
+- `src/core/access/catalog.ts` : un bloc commenté « BAO-4 — début / fin du bloc du chantier », placé **juste après le bloc BAO-5**
+  (lui-même juste après `'portfolio.setCapacity'`, l. 460), **avant** « Jours de travail » ; groupe `finance` existant, aucun groupe
+  nouveau. Emplacement fixé par la coordination : BAO-27 garde la place après `'workcal.setPerson'` (l. 473-481), n'y écris pas.
+- `src/backend/modules/sync/recovery-fields.ts` (zone **SD**, active) : un bloc commenté BAO-4 placé **juste après le bloc BAO-5**
+  (lui-même juste après `'portfolio.setCapacity'`, l. 195), une entrée `station(...)` par écriture. BAO-27 garde la place après
+  `'workcal.setPerson'` (l. 199).
+- `tests/unit/migrations-frozen.test.ts` : une ligne d'empreinte par migration nouvelle `timesheets.NNNN_*`, avec un commentaire
+  BAO-4.
+- `tests/integration/f3b-garde-inventaire.test.ts` : l'essai **l'exige** (inventaire fermé des écritures, en-tête l. 1-10). Un bloc
+  d'ajout commenté « BAO-4 (ajout seul) » : tes écritures passent par `assertWritable` dans le service et se classent en
+  conséquence (`BY_SERVICE` et chemin du module, l. 64) ; une écriture qui ne vise aucun projet va dans `EXCEPTIONS` (l. 92 et
+  suivantes) avec sa raison.
+- `docs/guide/06-risques-budget.md` : une section nouvelle « Temps passés », placée **juste avant** « Au tableau de bord » (l. 173).
+  Aucune phrase existante modifiée.
+
+## Passages bornés
+
+- `src/backend/modules/backup/anonymize.ts` : **aucun passage** (seul titulaire : SAV-ANON-COURRIELS, CH-130). Tu n'y touches pas :
+  voir la demande D1.
+- Étape 2 seulement, **après l'intégration de BAO-5 étape 1** :
+  - `src/core/finance/workload.ts` (fonction `UC18.charge-projet` ; la coordination accorde) : seulement un paramètre facultatif
+    de plus (`remaining`), en fin des signatures de `computeWorkload` et `computeWorkloadDetailed`, son usage dans la boucle des
+    éléments (charge = reste à faire quand il est connu), et la phrase l. 545. Sans le paramètre : code inchangé.
+  - `src/backend/modules/finance/service.ts` : seulement `workload()` (l. 52-59), lecture du reste à faire par une clé de service du
+    noyau, comme la liste des personnes.
+  - `src/backend/modules/access/service.ts` (zone UC08/SEC, sans session ; **passage accordé par la coordination**) : seulement,
+    dans `workloadOfReadItems` (l. 1890-1920, appel de `computeWorkload` l. 1913-1920), la lecture du reste à faire par la même
+    clé de service et son passage à `computeWorkload`, **limitée aux éléments lus**. Sans cela, deux comptes verraient deux
+    charges, et la phrase l. 545 dirait une règle non appliquée. Essai en lecture partielle. Séquence sur ce fichier : BAO-5
+    étape 1, puis toi (étape 2), puis BAO-5 étape 2 (BAO-10 y ajoute ailleurs, dans `MODULE_VIEWS` : la coordination fusionne).
+  - La charge partagée (`src/core/portfolio/workload.ts` l. 270, zone SEC pour `portfolio/service.ts`) n'est pas dans cette étape :
+    écris une demande si elle doit suivre.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-4
+
+**Ordre et découpage avec BAO-5 et BAO-8 (proposition au coordinateur, la même que dans la fiche BAO-5)**
+
+- **BAO-4 étape 1** et **BAO-5 étape 1** en même temps : modules nouveaux distincts, inventaires à des places distinctes ; aucune
+  des deux ne touche `budget.ts` ni le contrat `finance.ts`. Puis intégration de BAO-5 étape 1, puis **BAO-4 étape 2** (seul titulaire
+  du passage sur `workload.ts` pendant ce temps), puis BAO-5 étape 2, puis la partie de **BAO-8** qui remonte coût des ressources et
+  réalisé valorisé au budget (BAO-8 seul sur `budget.ts` et `finance.ts`).
+- Toutes tes méthodes sont `timesheets.*`. Aucune méthode `finance.*` nouvelle.
+- L'aide du réalisé valorisé (étape 2) est figée à ton intégration ; BAO-8 et BAO-24 l'importent. La changer ensuite : demande.
+
+**Ce qui existe déjà (règle CH-12 : réutiliser, ne pas réécrire)**
+
+- Prévu : le champ de charge de chaque type (`loadField`), lu par `resolveFinanceConfig` (`src/core/finance/config.ts` l. 139) —
+  importe-le, ne recopie pas la configuration. Catégories d'état « terminé » et « annulé » : `stateCategory` comme dans
+  `workload.ts` (l. 440-445) ; un élément annulé n'a pas de reste à faire ; un élément terminé a un reste nul.
+- Personne : une **personne de la liste** (`directoryOf`, `core/people/index.ts` l. 59 ; `personResolver` l. 89 pour un nom saisi
+  et ses alias). Lecture côté serveur par la clé `PEOPLE_DIRECTORY_SERVICE` (l. 73-77). Pas d'autre règle de comparaison des noms.
+- « Chacun écrit les siens » existe déjà pour les jours de travail : `workcal/service.ts` l. 70-93 (`may`, décision à blanc par
+  `checkServiceWrite`, sans trace ; `writesForOthers`) et l. 199-220 (refus d'écrire pour un autre compte). Suis ce modèle, et le
+  rapprochement compte ↔ personne par `people.accountId` (`core/people/index.ts` l. 34).
+- Jours de travail d'une personne (pour signaler un jour non travaillé) : `readCalendars` (`backend/modules/workcal/read.ts`), lu
+  comme le fait déjà `finance/service.ts` (import l. 11, `workDays()` l. 67-75, repli `null` si illisible), puis `calendarFor` et
+  `workloadDaysResolver` (`workload.ts` l. 219). Vérifié au moment A : `lint:boundaries` **n'admet pas** cet import depuis ton
+  module (liste fermée d'exceptions, `scripts/check-boundaries.mjs` l. 40-61, zone COORD) : demande D2, versée par la coordination.
+  En attendant, le signalement se fait à l'écran par `workcal.get`. Ne recalcule pas un calendrier.
+- Semaines : `periodOf` et `periodsBetween` (`workload.ts` l. 48 et 62 : semaine du lundi au dimanche). Dates : `isIsoDate`,
+  `formatDateFr` (`core/domain/dates.ts`).
+- Onglets de projet : modèle de `features/finance/index.tsx` l. 13-38 (`projectTabs`, `hasWorkloadBlock`).
+- Droits sans trace à l'écran : `callIfAllowed` et `permissionFor` (`src/renderer/components/permissions.ts` l. 80-94) pour toute
+  lecture facultative (temps d'une autre personne, tableau du projet). Jamais un appel « pour voir » qui inscrirait un refus au Journal
+  en équipe (défaut trouvé à D-257).
+
+**Données personnelles et droits**
+
+- Minimisation : un temps ne garde que l'élément, la personne, le jour, la quantité, et qui l'a saisi et quand. **Aucune note libre,
+  aucune heure de début ni de fin**, aucune localisation. (Si une note devenait utile, c'est une question au propriétaire.)
+- Le détail par personne ne sort du serveur que pour la personne elle-même, le Responsable de projet ou l'Administrateur : filtre du
+  service, essais en équipe. Un compte limité à un projet ne voit rien d'un autre projet (ni titre, ni total).
+- Catalogue : bloc commenté BAO-4, groupe `finance`, aucun groupe nouveau. Si une lecture est refusée par le catalogue au
+  Contributeur, au Valideur ou à l'Observateur, `tests/unit/presets-sans-assistant.test.ts` (l. 27-33) devient rouge : **ne le
+  modifie pas**, écris une demande. Un filtre du service (méthode « toujours permise » avec contrôle de l'appelant, comme
+  `workcal.setPerson`, catalogue l. 473-481) l'évite ; dis ton choix au journal.
+- Export anonymisé : range la personne par **`person_id`** (aucune colonne de nom) ; `*_by` est déjà reconnu (`anonymize.ts`
+  l. 52-77). Le classement des tables nouvelles dans `anonymize.ts` et dans l'inventaire fermé de SAV-ANON-COURRIELS (R5 de sa
+  fiche : une table nouvelle non classée rend son essai rouge) passe par la **demande D1** ; tu ne touches pas ce fichier. L'essai
+  « export anonymisé avec des temps, aucun nom en clair » est reporté à l'intégration (écrit par l'orchestrateur après
+  SAV-ANON-COURRIELS).
+- **Aucune surveillance individuelle** : aucun classement, aucune note, aucune alerte « feuille non remplie », aucun total comparé
+  entre personnes. L'écart se lit **par élément** ; la vue par personne sert à la saisie et au Responsable, sans mot d'évaluation.
+  Le guide dit à quoi servent les temps (suivre l'avancement et le reste à faire d'un élément, pas juger une personne).
+- **Journal** : un événement de saisie dit qui a saisi et pour qui, **sans jour ni quantité** (comme `workcal.setPerson`,
+  `workcal/service.ts` l. 196-197) ; aucun événement par cellule de la grille. Essai.
+- **Envois à l'IA** : aucun temps saisi dans un envoi ; ne touche ni `AMOUNT_FIELDS`
+  (`src/backend/modules/providers/contexts/classes.ts` l. 52) ni `src/backend/modules/providers/**`. Essai : aperçu d'un envoi, sans
+  aucun temps.
+- **Purge** : projet supprimé définitivement : ses temps et ses réestimations sont purgés dans la même transaction (essai) ; si le
+  module ne peut pas s'y brancher sans toucher un fichier d'un autre, demande. Personne retirée de la liste : ses temps restent
+  comptés dans le réalisé, **sans nom** ; le Responsable de projet peut les effacer.
+- **Limite à écrire au guide** : les tables sont propres au poste ; un temps saisi sur un poste ne se voit pas sur un autre tant que
+  le partage en équipe est en pause (réponse du propriétaire, D-259 : « on verra une fois tout le reste terminé »).
+
+**Pièges**
+
+- Unité : la quantité est dans l'unité de la méthode **au moment de la saisie** ; garde l'unité avec le temps. Après une migration
+  de méthode vers une autre unité, un temps d'une autre unité n'est ni compté ni converti, et l'écran le dit (même règle que les
+  capacités, écart EC-26, `splitCapacities` `workload.ts` l. 344).
+- Élément supprimé, à la corbeille, restauré : aucune clé étrangère vers `items` ; les temps d'un élément supprimé ne comptent plus,
+  ne sont jamais effacés en silence, et reviennent à la restauration. Essai.
+- Personne fusionnée ou retirée de la liste : les temps suivent la personne gardée ; ceux d'une personne retirée restent comptés
+  dans le réalisé de l'élément, sous la mention « personne retirée ». Essai.
+- Tables propres au poste avec `project_id` : classe et portée à vérifier (`projectfile/select.ts` l. 74-93 ; `checkTableScopes`,
+  modèle `tests/integration/connectors-portees.test.ts`).
+- Inventaires à tenir : `src/backend/modules/sync/recovery-fields.ts` et `tests/integration/recovery-fields-inventory.test.ts` ;
+  `tests/integration/f3b-garde-inventaire.test.ts` ; `tests/unit/migrations-frozen.test.ts` ;
+  `tests/integration/connectors-portees.test.ts` ; `tests/unit/presets-sans-assistant.test.ts` ; catalogue
+  `src/core/access/catalog.ts` (plafond de `tests/unit/access.test.ts` l. 122 si une règle spéciale s'ajoute).
+- Essais d'autres chantiers qui figent une liste (méthodes, tables, modules, onglets de projet) et deviendront rouges : ne les
+  modifie pas, nomme-les en demande ; l'orchestrateur les adapte.
+- Étape 2 : la phrase « pas de reste à faire » existe aussi dans la charge partagée (`src/core/portfolio/workload.ts` l. 270). Si la
+  charge du projet change de règle et pas la charge partagée, les deux écrans diront deux règles : dis-le en limite et écris la
+  demande.
+
+**Risques de chevauchement dans la vague D-259**
+
+- BAO-5 (ressources) : mêmes fichiers partagés, à des places différentes ; `workload.ts` avant toi.
+- BAO-8 (budget complet) : tient `budget.ts` et `finance.ts` ; importe ton aide du réalisé valorisé (étape 2).
+- BAO-2 (sous-tâches) : il ne touche pas `workload.ts` (sa fiche l. 300-301). Un parent et ses enfants portant chacun une charge
+  ou des temps : le prévu est compté deux fois ; limite à écrire au journal et au guide, non corrigée ici.
+- BAO-27 (congés) : un jour de congé est un jour non travaillé ; la saisie y est signalée, pas refusée.
+- BAO-21 (notifications et visa) : un visa des feuilles de temps n'est pas dans ta mission (question 3).
+- BAO-24 (valeur acquise) : viendra après toi et BAO-8 ; elle lit le réalisé daté.
+- BAO-16 (exports et impression) : un export des temps n'est pas dans ta mission ; dis-le en limite.
+
+## Demandes au coordinateur
+
+- **D1 — `src/backend/modules/backup/anonymize.ts`** (titulaire SAV-ANON-COURRIELS, CH-130 ; pré-remplie au moment A) : classer
+  chaque colonne des tables `timesheets_*` (liste exacte des tables et des colonnes à écrire au journal par la session). La session
+  ne touche pas le fichier ; l'orchestrateur verse l'ajout à l'intégration, après SAV-ANON-COURRIELS, avec l'essai d'export
+  anonymisé.
+- **D2 — `scripts/check-boundaries.mjs`** (zone COORD ; pré-remplie au moment A, versée par la coordination) : une entrée
+  `backend/modules/timesheets/service.ts → backend/modules/workcal/read.ts` (`readCalendars`), à côté de celle de
+  `finance/service.ts` (l. 46), comme la demande de BAO-24. En attendant : signalement à l'écran par `workcal.get`.
+- **D3 — `tests/unit/access.test.ts`** (l. 122, plafond des méthodes « toujours permises » ; pré-remplie au moment A) : le plafond
+  monte du nombre de méthodes `timesheets.*` « toujours permises », chacune avec son motif écrit au catalogue (nombre exact au
+  journal). La session ne modifie pas cet essai.
+
+## Questions au propriétaire
+
+1. **Qui saisit et qui voit les temps d'une personne ?** *Appliqué en attendant* : chacun saisit et voit les siens ; le Responsable
+   de projet et l'Administrateur saisissent pour une personne du projet (y compris sans compte) et voient tous les temps du projet ;
+   les autres comptes voient seulement les totaux par élément, cumulés (ni par jour ni par semaine). À savoir : un élément porté
+   par une seule personne donne quand même son temps total ; et un Observateur saisit ses propres temps comme tout compte.
+2. **Reste à faire : calculé ou réestimé ?** *Appliqué en attendant* : calculé (prévu − réalisé, jamais négatif) tant que personne ne
+   l'a réestimé ; la personne en charge de l'élément ou le Responsable de projet peut le réestimer, et la réestimation passe avant.
+3. **Faut-il valider les feuilles de temps** (visa du responsable chaque semaine) ? *Appliqué en attendant* : aucune validation ;
+   un temps saisi compte tout de suite.
+4. **Où compter le reste à faire d'un élément en retard** (date de fin passée) ? *Appliqué en attendant* : il est compté « non
+   planifié », et l'écran le dit ; il n'est reporté sur aucune date.
+5. **Faut-il une note libre par temps saisi** (« ce que j'ai fait ») ? *Appliqué en attendant* : non (minimisation : un texte libre
+   par personne et par jour décrirait son travail en détail).
+
+## Journal
+
+- 2026-11-19 — fiche écrite au moment A (D-259).
+- 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.

@@ -1,0 +1,289 @@
+# BAO-26 — Petits compléments : estimation à trois points, jalons ponctuels, glisser une date dans le calendrier, nivellement de la charge
+
+- **Préalables** :
+  - étapes 1 et 2 : aucun (l'étape 2 attend la réponse à la question 1 seulement pour les méthodes fournies) ;
+  - étape 3 : **GANTT-LIENS intégré** (D-258 : il tient `critical-path.ts`, `successor-shift.ts` et `projects/gantt/**` pendant la vague) ;
+  - étape 4 (nivellement) : **toutes les étapes de BAO-5 et de BAO-4, et GANTT-LIENS, intégrés** (ordre réel sur `workload.ts` :
+    BAO-5 étape 1, BAO-4 étape 2, BAO-5 étape 2 — `docs/chantiers/BAO-5-RESSOURCES.md` l. 146-151) ; BAO-2 intégré d'abord si
+    possible (feuilles seules) ; à lancer comme une **seconde session** (voir « Mission »).
+  - **Ordre de lancement (coordination, 2026-11-19)** : les étapes 1 et 2 partent d'abord.
+- **Branche** : `claude/bao-26-complements` (étape 4 : branche propre à la seconde session, nommée par la coordination)
+- **UC** : UC-18 (charge : estimation, nivellement ; « aucun seuil de charge imposé », R-12) ; UC-16 (calendrier et frise : même
+  élément, même identifiant dans toutes les vues) ; UC-09 (jalons composés dans le Studio) ; UC-15 (prochain jalon au tableau de
+  bord). D'après `docs/USE_CASES.md` l. 22, 33, 34, 36.
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19)**, pour les deux
+  sessions. Raison : passages bornés dans des écrans de la coordination, gestes souris et clavier annulables, et (étape 4) un
+  calcul de nivellement sur la charge, les marges et les calendriers. Aucun sujet de sécurité ni de donnée personnelle.
+- **Mission** : Réponse du propriétaire (2026-11-19, D-259, mot pour mot) : « Maintenant aussi », pour le groupe des outils
+  secondaires (analyse, valeur acquise, petits compléments, congés avec motif). Source : ligne BAO-26 du relevé
+  `docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md` (l. 55) : « Petits compléments : estimation à trois points, jalons ponctuels,
+  glisser une date dans le calendrier, nivellement de la charge » ; taille « petit à gros (nivellement) » ; valeur ★. Constats
+  vérifiés au moment A (tête `4963815d`) :
+  - **estimation à trois points** : rien dans le produit (`git grep -i "trois points|optimist|pessimist"` dans `src/` : seulement
+    la fusion à trois points des réunions et des connecteurs, sans rapport). Le moteur de formules du noyau sait déjà la calculer
+    (`src/core/domain/expressions.ts` l. 20-60 : `add`, `mul`, `div`, `round`).
+  - **jalons ponctuels** : le trait `milestone` existe (`src/core/contracts/method.ts` l. 287) et il est déjà lu par le tableau de
+    bord (`core/domain/cockpit.ts` l. 149-175 : « prochain jalon »), les rappels (`core/reminders/compute.ts` l. 169-213), le
+    portefeuille et le Gantt (`projects/gantt/gantt-model.ts` l. 40-43, `isMilestoneType`). Mais **aucune méthode fournie ni de
+    la bibliothèque n'a de type jalon** (`git grep "'milestone'"` : aucune méthode) ; le tableau de bord dit alors « La méthode du
+    projet ne définit pas de jalons. » (`CockpitView.tsx` l. 347-348) ; la frise dessine un jalon comme une barre d'un jour
+    (`TimelineView.tsx` l. 150-163, aucune lecture du trait).
+  - **glisser une date dans le calendrier** : la vue Calendrier n'a aucun glisser (`CalendarView.tsx`, 223 lignes : un clic ouvre
+    la fiche, l. 107-117).
+  - **nivellement** : rien. La charge signale les surcharges (`core/finance/workload.ts` l. 485-500) sans rien proposer.
+
+  Quatre étapes, **dans cet ordre, chacune livrable seule** :
+  1. **Estimation à trois points (petit).** Une aide du Studio « Estimation à trois points » ajoute à un type du brouillon trois
+     champs nombre (optimiste, probable, pessimiste), un champ calculé « Charge estimée » = arrondi de (O + 4 × P + Pe) ÷ 6, un
+     champ calculé « Écart type » = arrondi de (Pe − O) ÷ 6, et un contrôle « optimiste ≤ probable ≤ pessimiste », qui ne
+     s'applique **que si les trois champs sont remplis** (une carte sans estimation s'enregistre). Si le
+     brouillon a un bloc de charge pour ce type, l'aide **propose** (case à cocher, décochée) d'y prendre « Charge estimée »
+     comme champ de charge. Tout reste de la configuration de méthode : aucune table, aucune méthode d'API.
+  2. **Jalons ponctuels (petit).** Une aide du Studio « Type Jalon » ajoute un type de trait `milestone` (un titre, une date de
+     rôle `date`, un responsable facultatif, deux états « Prévu » et « Atteint »). La frise dessine un élément de ce trait comme
+     un **point** à sa date (losange), avec « jalon » dans son nom accessible ; le calendrier marque « Jalon » sur sa pastille.
+     Rien ne change pour les jalons d'étape (UC-20). Les méthodes fournies ne changent pas sans réponse (question 1).
+  3. **Glisser une date dans le calendrier (petit, après GANTT-LIENS).** Une pastille se glisse sur un autre jour, à la souris
+     **et au clavier**. La date écrite est celle que la vue montre (rôle date, sinon échéance). Si l'élément a aussi un début, sa
+     durée en jours de travail est gardée, comme dans le Gantt. Un message propose « Annuler ». Aucune date d'un autre élément ne
+     bouge d'elle-même (question 2).
+  4. **Nivellement de la charge (gros) — seconde session, après BAO-5, BAO-4 et GANTT-LIENS.** Sur un projet, un calcul **propose**
+     de repousser des éléments pour que la charge de chaque personne tienne dans sa capacité, d'abord dans leur marge. La personne
+     voit la liste (avant, après, raison), coche ce qu'elle accepte, et applique en une seule action annulable. Rien n'est
+     appliqué seul. Rien n'avance jamais. Les surcharges qu'on ne peut pas résoudre sont dites. Le nivellement du portefeuille
+     (capacité partagée) est hors mission.
+
+## Résultats attendus
+
+- Étape 1 :
+  - Aide pure du Studio (`src/core/studio-extras/three-point.ts` ou équivalent attribué) : elle rend un brouillon complet modifié,
+    validé par `validateMethodDefinition`. Essai `tests/unit/bao26-trois-points.test.ts` : champs ajoutés, clés libres choisies
+    sans collision, formule exacte, contrôle exact, bloc de charge inchangé si la case est décochée, changé si elle est cochée,
+    refus clair si le type n'existe pas. Valeurs de la formule vérifiées sur le moteur réel (`applyFormulas`) avec des valeurs
+    écrites à la main (O = 2, P = 4, Pe = 12 → 5 ; écart type 1,7 avec un chiffre après la virgule).
+  - E2E `tests/e2e/bao26-trois-points.spec.ts` : dans le Studio, appliquer l'aide, publier, créer un projet, saisir 2, 4, 12 dans
+    une carte : « Charge estimée » vaut 5 ; avec la case cochée, l'onglet Charge compte 5.
+  - Contrôle : il ne s'applique que si les trois champs sont remplis. Essai : une carte sans aucune estimation, ou avec une
+    seule, s'enregistre ; avec les trois, un ordre faux est refusé avec la phrase.
+- Étape 2 :
+  - Aide pure « Type Jalon » : `tests/unit/bao26-jalon.test.ts` (type valide, trait `milestone`, date de rôle `date`, deux états
+    avec leurs catégories, clé libre).
+  - Frise : un élément de trait `milestone` est dessiné comme un point, nom accessible « R-3 Mise en service, jalon le 12 mars
+    2027 » ; un élément ordinaire reste une barre (essai `tests/unit-web/bao26-*.test.tsx`). Calendrier : mot « Jalon » sur la
+    pastille. Tableau de bord : « prochain jalon » rempli (e2e `tests/e2e/bao26-jalons.spec.ts`, avec relance).
+  - Le point et le mot « Jalon » suivent le **trait `milestone` seulement**. Essai : un type à seul rôle `date` sans le trait
+    (une réunion, une décision datée) reste une barre, sans le mot.
+  - Rejoue sans changement les e2e de la frise et du Gantt (`plan-pdf-frise`, `cal-planning-comptes`, `bao3-gantt`, `phases`).
+- Étape 3 :
+  - Souris : glisser une pastille d'un jour à un autre écrit la date par `items.update` avec `rev` ; « Annuler » remet l'ancienne
+    valeur (relue avant, jamais écrasée si elle a changé depuis). Clavier : Alt + ← / → déplace d'un jour, Alt + ↑ / ↓ d'une
+    semaine, annonce dans une zone `aria-live` ; « Annuler » atteignable au clavier. E2E `tests/e2e/bao26-calendrier.spec.ts`
+    (souris et clavier, relance, la Liste et le Planning montrent la même date sous le même identifiant).
+  - Élément avec début et échéance : la durée en jours de travail de la personne responsable (sinon de l'équipe, avec la mention)
+    est gardée ; essai `unit-web` sur un week-end et un jour fermé.
+  - Dépose sur un jour non travaillé de la personne responsable : permise, avec une phrase (D-136 (4) : une date n'est jamais
+    déplacée par le produit). Projet clos, copie, compte sans droit `items.update` : pas de glisser, pas de raccourci, une phrase ;
+    aucun appel refusé inscrit au Journal.
+  - Successeurs : si des liens ne sont plus respectés, le message le dit et offre « Repousser les suivantes » (question 2) par
+    l'aide de GANTT-LIENS ; le tout reste une seule action annulable.
+  - L'écran et le guide disent : « dans le calendrier, les suivantes ne bougent que par le bouton » (dans le Gantt, elles sont
+    repoussées dans le même geste : `docs/chantiers/GANTT-LIENS-TYPES.md` l. 76).
+- Étape 4 (seconde session) :
+  - Aide pure de nivellement : `tests/unit/bao26-nivellement.test.ts`, valeurs **écrites à la main** : deux tâches en surcharge
+    la même semaine, la moins critique repoussée dans sa marge ; aucune marge : proposée à part, « repousse la fin du projet » ;
+    élément terminé, annulé, jalon d'étape jamais proposé ; demi-journées ; capacité réduite des jours non travaillés ; surcharge
+    impossible à résoudre dite ; résultat stable (même entrée, même proposition) ; borne du nombre d'éléments déplacés.
+  - Écran : liste des propositions (élément, avant, après, raison, « dans sa marge » ou « repousse la fin »), cases, « Appliquer » ;
+    une seule action annulable ; e2e avec relance et contrôle de l'onglet Charge après application (plus de surcharge).
+- Toutes étapes : au moins trois mutations tuées par étape ; `npm run typecheck`, `npm run lint:boundaries` et les essais touchés
+  verts ; guide mis à jour.
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/studio-extras/**` (aides pures du Studio des étapes 1 et 2 ; dossier nouveau)
+- `src/core/leveling/**` (étape 4 ; dossier nouveau)
+- `src/renderer/features/complements/**` (module d'interface : emplacements du Studio, onglet ou bouton du nivellement)
+- `src/renderer/features/projects/calendar-move/**` (étape 3 : glisser, clavier, annulation ; dossier nouveau)
+- `src/renderer/features/projects/milestones/**` (étape 2 : dessin du point de la frise, mot « Jalon » ; dossier nouveau)
+- `tests/unit/bao26-*.test.ts`
+- `tests/integration/bao26-*.test.ts`
+- `tests/unit-web/bao26-*.test.ts`
+- `tests/unit-web/bao26-*.test.tsx`
+- `tests/e2e/bao26-*.spec.ts`
+- `tests/fixtures/bao26/**`
+- `docs/chantiers/BAO-26-COMPLEMENTS.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/renderer/features/registry.ts` : une ligne d'import et `complementsFeature,` à la fin de `FEATURES` (après `peopleFeature`,
+  l. 55 aujourd'hui ; d'autres chantiers de la vague s'ajoutent au même endroit, l'orchestrateur fixe l'ordre). Rien d'autre.
+- `docs/guide/03-methodes-studio.md` : une section nouvelle « Estimation à trois points et type Jalon » à la fin du chapitre.
+  BAO-11, BAO-12, BAO-14, BAO-15 et BAO-19 ajoutent aussi une section en fin de ce chapitre : ajouts seuls, l'orchestrateur
+  fusionne.
+- `docs/guide/04-projets-vues.md` : une section nouvelle « Glisser une date dans le calendrier » sous la section du Calendrier
+  (l. 947 et suivantes), sans modifier une phrase existante ; **pas** dans la section « Le Gantt » (GANTT-LIENS l'écrit).
+- `docs/guide/06-risques-budget.md` (étape 4) : une section nouvelle « Lisser la charge » à la fin de « Charge et capacité »
+  (l. 58-86). BAO-4 et BAO-5 écrivent aussi dans ce chapitre : ajouts seuls, l'orchestrateur fusionne.
+
+## Passages bornés
+
+- `src/renderer/features/projects/views/CalendarView.tsx` (zone COORD, `UC16.multi-vues`), en **deux temps** (le même bouton
+  est touché par les deux étapes) :
+  - **étape 2 seulement** : un import, et dans le bouton de la pastille (l. 107-117) le mot « Jalon » de
+    `projects/milestones/`. Rien d'autre à cette étape : ni `draggable`, ni dépose, ni clavier, ni zone `aria-live` ;
+  - **étape 3 seulement** (après GANTT-LIENS) : les lignes d'import ; dans `dayCell` (l. 97-131), sur le `<td>` (l. 100), les
+    gestionnaires de dépose fournis par `projects/calendar-move/` ; sur le bouton de la pastille (l. 107-117), `draggable`, les
+    gestionnaires de glisser et de clavier ; une zone `aria-live` et le message « Annuler » rendus par un composant de
+    `calendar-move/`, à la fin du rendu.
+  Le clic qui ouvre la fiche (`ctx.openItem`, l. 111) ne change pas.
+  Aucune autre ligne. Aucune logique de date écrite dans ce fichier.
+- `src/renderer/features/projects/views/TimelineView.tsx` (zone COORD), étape 2 seulement : les lignes d'import, et dans le rendu
+  d'une ligne (l. 140-163) une classe et un nom accessible de jalon pour un élément de trait `milestone` (fonction de
+  `projects/milestones/`). La période reste celle de `planningSpan` (l. 59). Aucune autre ligne ; l'impression de la frise
+  (`core/documents/timeline-print.ts`) n'est pas touchée (limite à écrire : le PDF garde une barre d'un jour).
+- `src/renderer/components/icons.tsx` (zone COORD), seulement si une icône manque : des lignes d'export nommées nouvelles.
+- **Aucun** passage sur `src/core/finance/workload.ts`, `src/renderer/features/finance/**`, `src/core/domain/critical-path.ts`,
+  `src/core/domain/successor-shift.ts` ni `src/renderer/features/projects/gantt/**` : lecture et import seulement (voir l'ordre
+  ci-dessous). Un besoin de les changer devient une demande.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-26
+
+**Ordre sur les fichiers communs pendant la vague (à respecter)**
+
+- `src/core/finance/workload.ts` (charge) est visé par **BAO-5** (ressources : plusieurs personnes ou un pourcentage par tâche,
+  taux) et **BAO-4** (temps passés, reste à faire). Ordre réel, écrit dans leurs fiches : **BAO-5 étape 1, BAO-4 étape 2, BAO-5
+  étape 2** (`docs/chantiers/BAO-5-RESSOURCES.md` l. 146-151), jamais deux en même temps. **BAO-26 vient en dernier et ne
+  modifie jamais ce fichier** : l'étape 4 part après **toutes** les étapes de BAO-5 et de BAO-4 et après GANTT-LIENS, et
+  importe ses fonctions exportées (`computeWorkloadDetailed`, `distributeLoadDetailed`, `periodOf`, `workloadDaysResolver`)
+  telles qu'elles sont alors. Si elles ne suffisent pas, demande.
+- Plusieurs personnes par tâche (BAO-5) : la durée d'un élément repoussé est gardée sur le calendrier de la **personne
+  responsable**, sinon de l'équipe avec la mention, comme GANTT-LIENS (`docs/chantiers/GANTT-LIENS-TYPES.md` l. 291).
+- Gantt et chemin critique : **GANTT-LIENS** tient `src/core/domain/critical-path.ts`, `src/core/domain/link-timing.ts`,
+  `src/core/domain/successor-shift.ts` et `src/renderer/features/projects/gantt/**` pendant la vague (CH-128). Les étapes 3 et 4
+  partent **après son intégration** et n'en font que des imports. `successor-shift.ts` et `link-timing.ts` n'existent pas encore
+  à la base : c'est GANTT-LIENS qui les crée.
+- BAO-2 (sous-tâches) change le modèle des éléments (parent, cumuls) : BAO-2 est intégré avant l'étape 4 si possible, et elle
+  ne nivelle alors que les éléments feuilles ; sinon, elle l'écrit en limite.
+**Étape 1 — estimation à trois points : réutiliser le moteur de formules (CH-12)**
+
+- Champ calculé : `formula` d'un champ (`src/core/contracts/method.ts` l. 86, `Expression` l. 195-197) ; évaluation par
+  `applyFormulas` / `formulaOrder` (`src/core/domain/expressions.ts` l. 111-165). N'écris **aucun** calcul de la moyenne en dehors
+  de la formule.
+- Contrôle « O ≤ P ≤ Pe » : conditions de comparaison entre champs (`otherField`, `method.ts` l. 108, 165) dans les contrôles du
+  type ; lis comment le Studio les construit (`src/core/studio/condition-builder.ts`, `rule-editing.ts`) **sans les modifier**.
+  **Piège** : une comparaison entre deux champs est « Faux si l'un des deux est vide » (`method.ts` l. 107-108) : écrit seul, le
+  contrôle bloquerait toute carte sans estimation. Le contrôle ne s'applique que si les trois champs sont remplis (condition
+  composée avec `filled` et `not`) ; essai : une carte sans aucune estimation, ou avec une seule, s'enregistre.
+- Écart type à un chiffre après la virgule : `round` accepte `digits` (`src/core/domain/expressions.ts` l. 54-58).
+- Emplacement du Studio : `studioInserts` (`src/renderer/features/types.ts` l. 66-85), cible `types`, comme
+  `providers/index.tsx` l. 32 ou `packs/index.tsx` l. 15. Le module rend un brouillon complet validé ; le Studio l'applique comme
+  une modification ordinaire (rien d'enregistré avant « Enregistrer »).
+- Bloc de charge : `modules.finance.workload.types[].loadField` (`src/core/contracts/api/finance.ts` l. 45-63). **Piège** : un
+  champ de charge calculé ne peut plus être saisi à la main ; dis-le dans l'aide avant la case à cocher.
+- Libellés et clés : français, clés libres (`src/core/studio/ids.ts`). Unité affichée : celle du bloc de charge s'il existe.
+
+**Étape 2 — jalons ponctuels**
+
+- Trait `milestone` déjà réservé (`method.ts` l. 287, « réservé : jalons (UC-20) ») : aucune modification du contrat.
+- **Frise et mot « Jalon » : trait `milestone` seulement** (`type.traits.includes('milestone')`, une ligne, pas de nouvelle
+  aide). `isMilestoneType` (`projects/gantt/gantt-model.ts` l. 40-44) **n'est pas employée ici** : elle rend vrai aussi pour
+  tout type à seul rôle `date` (une réunion ou une décision datée recevrait le losange et le mot « Jalon »). Essai : un type à
+  seul rôle `date` sans le trait reste une barre, sans le mot.
+- Un type à ce trait sort de certains rappels (`src/core/reminders/board-cards.ts` l. 69, `compute.ts` l. 213) : dis-le dans
+  l'aide « Type Jalon » et au guide.
+- Tableau de bord, rappels, portefeuille et Gantt lisent déjà le trait : ne les touche pas ; l'e2e vérifie l'effet.
+- Méthodes fournies (`src/core/methods/builtin/*.ts`, zone COORD, versions figées par `tests/unit/builtin-frozen.test.ts`) :
+  **aucune modification** sans réponse à la question 1. Les versions 1.4.0 et 1.5.0 de « simple » sont réservées (en-tête de
+  `simple.ts` l. 11-16).
+
+**Étape 3 — glisser dans le calendrier**
+
+- Date montrée par la vue : `dateOf(def, i, 'date', 'due')` (`views/common.ts`, appelée dans `CalendarView.tsx` l. 59). Écris
+  **cette** clé, lue par le rôle réel du type, jamais une clé devinée.
+- Réutilise sans recopier (imports seulement) : `planMove` (`projects/gantt/gantt-model.ts` l. 166), `dropShift`
+  (`projects/gantt/gantt-dates.ts` l. 76), `writeDates` et `undoChange` (`projects/gantt/gantt-write.ts` l. 49-64, 88), le calendrier
+  par personne (`projects/gantt/gantt-row-days.ts`) — dans leur état **après** GANTT-LIENS : si GANTT-LIENS renomme `planMove`,
+  `dropShift`, `writeDates` ou `undoChange`, suis-les. Annulation : modèle `undoRun`
+  (`projects/views/automation-undo.ts`). Successeurs : le plan pur de `src/core/domain/successor-shift.ts` (GANTT-LIENS), jamais
+  un second calcul.
+- Jours de travail : `calendarFor` (`core/domain/workcal-resolve.ts`) et les mots de `core/domain/workday-words.ts` ; aucune
+  nouvelle façon de compter (`addWorkdays`, `countWorkdays`, `core/domain/workdays.ts` l. 265-285).
+- Filtre commun (`use-shared-filter.ts`) : un élément masqué ne se glisse pas ; le glisser ne change pas le filtre.
+- Droits : `projectWritable`, `isCopy`, `permissionFor('items.update', projectId)` (`components/permissions.ts` l. 70-80). Aucun
+  appel « pour voir » : un appel refusé s'inscrirait au Journal en équipe (défaut trouvé à D-257).
+- Accessibilité : glisser seul ne suffit pas (clavier obligatoire). Alt + flèches sert déjà au Kanban, dans une autre vue :
+  garde le même geste pour la même idée (déplacer) et dis-le au guide.
+
+- Successeurs : dans le Gantt, les suivantes sont repoussées dans le même geste (GANTT-LIENS) ; ici, seulement par le bouton
+  « Repousser les suivantes » (question 2). Les deux comportements coexistent : écris au guide et à l'écran « dans le
+  calendrier, les suivantes ne bougent que par le bouton ».
+**Étape 4 — nivellement (seconde session)**
+
+- Aide pure dans `src/core/leveling/` : entrée = éléments, liens, calendriers, résultat de `computeWorkloadDetailed`, marges de
+  `critical-path.ts` ; sortie = propositions (élément, dates avant et après, raison, « dans la marge » ou non) et surcharges
+  restantes. Aucune horloge, aucune exception, résultat stable.
+- Règles proposées (écrites à l'écran et au guide) : seulement repousser, jamais avancer (comme D-258) ; jamais un élément
+  terminé ou annulé, un jalon, un élément d'un autre projet, un élément sans date ; d'abord dans la marge libre, puis dans la
+  marge totale ; au-delà, proposé à part et décoché (« repousse la fin du projet », question 3) ; durée gardée en jours de
+  travail de **son** calendrier ; successeurs repoussés par `successor-shift.ts` ; borne du nombre d'éléments déplacés.
+- Application : une écriture par élément (`items.update` avec `rev`), une seule action annulable (modèle de GANTT-LIENS,
+  « Écritures, une seule action annulable ») ; échec en cours : dire ce qui est écrit, garder « Annuler » pour cette partie. Il
+  n'existe pas d'écriture groupée atomique : ne crée pas de méthode (limite à écrire ; demande si nécessaire).
+- Où : un bouton « Proposer un lissage » dans un panneau du module `complements`, disponible quand la méthode a un bloc de charge
+  (même règle que l'onglet Charge, `features/finance/index.tsx` l. 13-35, à lire sans modifier).
+
+**Inventaires et listes figées à tenir**
+
+- Aucune méthode d'API, aucune table, aucune migration dans ce chantier : **rien** à ajouter dans
+  `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
+  `tests/integration/f3b-garde-inventaire.test.ts`, `tests/unit/migrations-frozen.test.ts`,
+  `tests/integration/connectors-portees.test.ts`, `src/core/access/catalog.ts`, ni dans l'export anonymisé
+  `src/backend/modules/backup/anonymize.ts`. Si un besoin de méthode apparaît, arrête-toi et écris une demande.
+- `tests/unit/presets-sans-assistant.test.ts` : non concerné (aucune lecture nouvelle).
+- Essais d'autres chantiers à rejouer, qui peuvent rougir : e2e du Calendrier (`T8-VUES`, `TL3C-EXPORT-VUES`), de la frise
+  (`plan-pdf-frise`, `cal-planning-*`, `t8-planning-echelle-couloirs`), du Gantt (`bao3-gantt`, `gantt-liens*`), du Studio
+  (`studio.spec.ts`), du tableau de bord (« prochain jalon »). S'il en devient un rouge pour une raison légitime, écris une
+  demande : l'orchestrateur l'adapte.
+- Fin : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-26`.
+
+## Demandes au coordinateur
+
+(aucune pour l'instant)
+
+## Questions au propriétaire
+
+1. **Ajouter l'estimation à trois points et un type « Jalon » aux méthodes fournies ?** Cela fait une nouvelle version de
+   « Simple » (1.7.0 au moins) et de « Par phases ». Proposition appliquée en attendant : les méthodes fournies ne changent pas ;
+   les deux sont proposés par une aide du Studio, qu'on applique à sa propre méthode.
+2. **Glisser une date dans le calendrier : repousser aussi les tâches qui suivent, comme dans le Gantt ?** Proposition appliquée
+   en attendant : seule la date glissée change ; si des liens ne sont plus respectés, un bouton « Repousser les suivantes » le
+   propose (une seule action annulable), jamais de lui-même.
+3. **Lissage de la charge : peut-il proposer de repousser la fin du projet ?** Proposition appliquée en attendant : il propose
+   d'abord dans les marges ; ce qui repousse la fin est montré à part, décoché, et la personne choisit.
+
+## Journal
+
+2026-11-19 — fiche écrite au moment A (D-259).
+2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.

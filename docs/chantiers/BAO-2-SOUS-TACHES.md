@@ -1,0 +1,464 @@
+# BAO-2 — Sous-tâches et découpage du projet (WBS)
+
+- **Préalables** : aucun chantier. Passages **accordés : CH-137, moment A de D-259** (contrat des éléments :
+  `entities.ts` interface `Item`, `api/core.ts`, `core/items.ts`, `core/migrations.ts` migration `core.0019_item_parent`,
+  `core/handlers.ts`, `catalog.ts` bloc après l. 263, `extensions/permissions.ts`, `history-text.ts`, `ProjectPage.tsx`,
+  `ItemEditor.tsx` aux emplacements de cette fiche ; `recovery-fields.ts`, zone SD ; étape 4 : `imports/service.ts`, zone
+  SEC, `api/imports.ts`, `plan.ts`, `ImportWizard.tsx`). BAO-2 est **titulaire du contrat de l'objet `Item`** pendant la
+  vague ; GANTT-LIENS tient celui de `Link` (CH-128). Les deux chantiers écrivent dans `entities.ts` et `api/core.ts`, à des **emplacements distincts** (écrits
+  plus bas) : ils peuvent partir en même temps.
+- **Branche** : `claude/bao-2-sous-taches`
+- **UC** : UC-16 (une vue de plus sur les mêmes éléments : l'arbre ; même identifiant dans toutes les vues) ; UC-18 (cumul
+  de la charge, en lecture) ; UC-06 (import d'un planning déjà commencé : la hiérarchie de MS Project est gardée) ; UC-42
+  (migration additive, sans réécrire le modèle). Confirmé d'après `docs/USE_CASES.md` (l. 14, 34, 36, 75).
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen** (confirmé par la coordination, moment A de D-259). Raison :
+  le cœur du travail est un contrat additif, un calcul pur du noyau, un écran et l'import, comme GANTT-LIENS. Les droits ne
+  changent pas de forme (une méthode de plus dans le groupe « Objets »). Le seul point de droits délicat (masquer
+  `parentId` quand le parent n'est pas lisible en équipe) est une demande à la coordination, rangée avec le partage en
+  équipe (voir « Demandes »).
+- **Mission** : Réponse du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « Sous-tâches (WBS) » parmi les
+  outils primordiaux à lancer maintenant. Mission tirée de la ligne BAO-2 du relevé
+  (`docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md` l. 31, « gros », ★★★ : « un élément n'a aucun parent
+  (`src/core/contracts/entities.ts:372-403`) ; l'import aplatit (`src/core/imports/mspdi.ts:191-233`) ») :
+  1. **Parent et niveaux.** Un élément peut avoir un parent dans le même projet. Les niveaux se suivent sans cycle et avec
+     une profondeur bornée.
+  2. **Cumuls calculés dans le noyau** : charge, dates, avancement. Ils sont calculés, jamais écrits dans les champs.
+  3. **Vue en arbre accessible au clavier**, en français, au thème clair et sombre, lisible au lecteur d'écran.
+  4. **Import MS Project qui garde la hiérarchie** (XML de projet, MPX, `.mpp` par le lecteur facultatif).
+
+  La mission est **grosse** (relevé : 1,5 à 3 semaines). Elle est découpée en **quatre étapes livrables seules**, dans
+  l'ordre (voir « Précisions »). Une session livre au moins l'étape 1 ; l'orchestrateur relance pour la suite.
+  Hors mission : le Gantt en arbre et les cartes d'idées reliées (SCHEMAS) ; ils sont écrits en demandes.
+
+## Résultats attendus
+
+Chaque résultat a son essai. Tous les essais sont écrits **rouges d'abord** (sortie gardée au journal).
+
+**Étape 1 — contrat et noyau (écritures)**
+
+- **Contrat additif, lu comme avant.** Un élément sans parent est rendu **exactement** comme aujourd'hui : aucune clé
+  `parentId` dans l'objet de `items.get` et `items.list`. Un élément créé avant la migration n'a pas de parent. Essai :
+  `tests/integration/bao2-contrat.test.ts` (base migrée jusqu'à `core.0017`, puis migrée ; comparaison clé par clé).
+- **`items.create` accepte `parentId`, `items.setParent` change le parent.** Refus en `VALIDATION`, phrase en français,
+  rien écrit : parent d'un autre projet ; parent supprimé ; parent introuvable ; élément parent de lui-même ; **cycle**
+  (le parent choisi est un descendant) ; **profondeur** au-delà de la borne ; projet non modifiable (`assertWritable`) ;
+  copie partielle ; compte sans le droit. `items.setParent` avec `parentId: null` remet l'élément à la racine. Même parent :
+  rien d'écrit, rien inscrit. `items.setParent` ne change ni `rev`, ni `updated_at`, ni `updated_by` (comme `reorder`) :
+  une fiche ouverte ailleurs s'enregistre encore. Supprimer, déplacer, restaurer ne crée ni cycle ni 11ᵉ niveau. Compte
+  partiel : `items.setParent` refusé (règle 8 de `partial-write.ts`) ; `items.create` avec `parentId` reste permis dans sa
+  réunion (`MEETING_WRITES`) : limite écrite, couverte par un essai. Essai : `tests/integration/bao2-parent.test.ts`.
+- **Historique.** Le changement est inscrit (`action: 'updated'`, changement `parentId` avant et après) ; l'historique du
+  projet l'écrit en clair avec les références (« Parent : A-3 → A-7 », « (aucun) »), jamais un identifiant. Limite écrite :
+  le Journal (`JournalPage.tsx` l. 378, `audit.ts` l. 702) affiche « parentId : <identifiant> → <identifiant> » (demande à
+  la coordination si un libellé est voulu). Essais : `tests/integration/bao2-parent.test.ts` et
+  `tests/unit-web/bao2-historique.test.ts`.
+- **Réplication, fichier du projet, export.** Deux postes : un parent posé puis changé sur l'un se lit pareil sur l'autre ;
+  deux déplacements croisés (A sous B sur un poste, B sous A sur l'autre) ne laissent **jamais** de cycle après rejeu (le
+  second est refusé au rejeu et suit le chemin habituel des écritures non retenues). Fichier du projet (`.posprojet`)
+  déposé puis relu : le parent est gardé. Fichier fait avant `core.0019` : refusé (`schema_differs`, côté `here-newer`,
+  `projectfile/verify.ts` l. 106, comme `t7-listes-versions.test.ts` l. 66), rien écrit ; fichier d'un poste plus récent
+  refusé sur un poste ancien (`file-newer`). Export JSON (anonymisé ou non) : `parentId` présent seulement quand il existe. Essais : `tests/integration/bao2-replication.test.ts`,
+  `tests/integration/bao2-fichier-export.test.ts`.
+- **Extensions.** Une extension qui appelle `items.setParent` est refusée (même message que `items.update`). Essai dans
+  `tests/integration/bao2-parent.test.ts`.
+
+**Étape 2 — arbre et cumuls (noyau, pur)**
+
+- **Arbre.** Une aide pure construit l'arbre d'une liste d'éléments : enfants rangés par `rank` (règle unique de
+  `core/domain/rank.ts`), numéro hiérarchique lisible (« 1.2.3 »), niveau. Elle **résiste à des données fausses** (cycle
+  reçu, parent absent, parent supprimé, parent hors de la liste) : l'élément remonte à la racine avec un motif, sans boucle
+  infinie. Essais : `tests/unit/bao2-arbre.test.ts`, valeurs écrites à la main.
+- **Cumuls.** Une aide pure calcule pour chaque parent : charge cumulée, dates cumulées (début au plus tôt, fin au plus
+  tard), avancement. Règles : celles des propositions appliquées (questions 1 à 3). Les éléments annulés sont hors des
+  cumuls ; les supprimés aussi. Sans configuration de charge dans la méthode, pas de cumul de charge, et une phrase le dit.
+  Essais : `tests/unit/bao2-cumuls.test.ts`, valeurs écrites à la main (chaîne de trois niveaux, frère annulé, feuille
+  sans date, feuille sans charge, parent avec une valeur propre, unité de la charge).
+- **Au moins trois mutations tuées** sur chaque aide (règle commune), écrites au journal.
+
+**Étape 3 — écrans**
+
+- **Bascule « Liste | Arbre »** dans chaque vue Liste. La liste reste la vue par défaut et ne change pas. L'arbre montre
+  les mêmes colonnes que la liste (`viewColumnKeys`, `viewColumn`), plus le numéro hiérarchique et les cumuls. Filtre de la
+  vue : un élément filtré garde ses ancêtres visibles, marqués « hors filtre ».
+- **Clavier et lecteur d'écran** (motif `treegrid` de WAI-ARIA) : ↑ ↓ pour changer de ligne, → déplie, ← replie,
+  Entrée ouvre la fiche ; Alt + Maj + → « abaisser » (devient sous-élément de la ligne au-dessus), Alt + Maj + ← « remonter »
+  (même raccourci que MS Project ; Alt + Maj + flèches est pris dans le Gantt, « allonger », `gantt-messages.ts` l. 15-16,
+  et dans le Kanban, colonnes, `use-column-drag.ts` l. 23 : sans collision dans l'arbre ; le Gantt en arbre, demande 6,
+  devra choisir). Attributs `aria-level`, `aria-expanded`, `aria-setsize`,
+  `aria-posinset`. Chaque changement est annoncé (`aria-live`) avec un bouton « Annuler » atteignable au clavier.
+- **Fiche d'un élément** : une section « Découpage » : parent (choix parmi les éléments du projet, ou « aucun »), liste des
+  sous-éléments, bouton « Ajouter un sous-élément ». Le bouton crée dans `projects/wbs/` (titre seul, `items.create` avec
+  `parentId`), puis ouvre la fiche ; `ItemEditor.tsx` l. 193 reste inchangée. La confirmation de suppression d'un parent dit combien de
+  sous-éléments remontent à la racine (proposition de la question 4).
+- **Droits sans trace** : la bascule, les gestes et la section ne s'affichent que si le compte a le droit
+  (`permissionFor`), sans appel « pour voir » (règle de D-257).
+- Essais : `tests/unit-web/bao2-*.test.tsx` (rendu, attributs, clavier) et e2e `tests/e2e/bao2-arbre.spec.ts` sur le
+  produit construit (créer un sous-élément, abaisser au clavier, annuler, cumuls affichés, thème sombre, liste inchangée).
+- **Guide** : section « Sous-éléments et découpage du projet » au chapitre 4 (gestes, raccourcis, cumuls et leurs règles,
+  limites).
+
+**Étape 4 — import MS Project qui garde la hiérarchie**
+
+- Une case « Garder la hiérarchie » dans l'assistant d'import, **cochée par défaut pour un XML de projet, un MPX ou un
+  `.mpp`**, absente pour les autres formats. Cochée : chaque tâche reçoit pour parent la tâche du niveau au-dessus (colonne
+  « Niveau hiérarchique ») ; l'aperçu le montre (« sous la ligne N ») avant toute écriture. Décochée, ou réglage absent :
+  l'import aplatit **comme aujourd'hui** (un lot ancien rejoué donne le même résultat).
+- Cas : tâche dont le parent est une ligne non importée (erreur, ignorée) → rattachée à l'ancêtre importé le plus proche,
+  avec un avertissement ; niveau au-delà de la borne → rattachée au niveau le plus bas permis, avec un avertissement ;
+  parent rapproché d'un élément existant (mise à jour) → l'élément existant devient le parent ; un élément existant mis à
+  jour **garde son parent** (limite écrite).
+- Le lot rejoué sur un autre poste donne le même arbre ; « Annuler le lot » retire aussi les sous-éléments créés.
+- Essais : `tests/unit/bao2-import-hierarchie.test.ts` (aide pure), `tests/integration/bao2-import.test.ts` (XML de projet
+  et MPX réels de `tests/fixtures/bao2/`, aperçu, exécution, rejeu, annulation) ; `.mpp` par l'essai existant du lecteur
+  facultatif seulement s'il est préparé sur le poste (sinon : limite écrite). Guide : chapitre 10, une phrase dans
+  « Importer un planning Microsoft Project » et dans le tableau des formats.
+
+**Toutes étapes** : `npm run typecheck`, `npm run lint:boundaries`, essais touchés verts ;
+`node scripts/controle/check-overlaps.mjs --statique --chantier BAO-2` rend « aucun chevauchement trouvé » au début et à
+la fin (BAO-2 est inscrit au registre ; au 2026-11-19 le script rend ce verdict, avec trois alertes `UC_PARTAGE` à examiner).
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/domain/wbs-tree.ts` (nouveau : arbre, niveaux, numéro hiérarchique, contrôle de cycle et de profondeur, borne
+  `WBS_MAX_DEPTH`)
+- `src/core/domain/wbs-rollup.ts` (nouveau : cumuls de charge, de dates et d'avancement)
+- `src/core/imports/hierarchy.ts` (nouveau : parent de chaque ligne d'un planning, d'après le niveau)
+- `src/renderer/features/projects/wbs/**` (nouveau : vue en arbre, bascule, section « Découpage », messages, CSS, annulation)
+- `tests/unit/bao2-*.test.ts`
+- `tests/unit-web/bao2-*.test.ts`
+- `tests/unit-web/bao2-*.test.tsx`
+- `tests/integration/bao2-*.test.ts`
+- `tests/e2e/bao2-*.spec.ts`
+- `tests/fixtures/bao2/**`
+- `docs/chantiers/BAO-2-SOUS-TACHES.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `docs/guide/04-projets-vues.md` : une section nouvelle « ## Sous-éléments et découpage du projet », placée **juste
+  avant** « ## Les vues » (l. 55). Rien d'autre. GANTT-LIENS écrit dans « ### Le Gantt » (l. 961 et suivantes) : aucun
+  recouvrement.
+- `docs/guide/10-import.md` : dans « ## Importer un planning Microsoft Project `.mpp` » (l. 79-98), une puce nouvelle sur la
+  hiérarchie ; et une phrase ajoutée sous le tableau des formats (l. 16). Aucune phrase existante modifiée.
+- `docs/DEPENDENCIES.md` : rien à ajouter (arbre maison, aucune dépendance nouvelle ; voir « Précisions »). Si la session
+  croit avoir besoin d'une bibliothèque, elle s'arrête et écrit une demande.
+
+## Passages bornés
+
+Tous les passages ci-dessous sont **accordés (CH-137, moment A de D-259)**. Ceux du contrat des éléments (`entities.ts`,
+`api/core.ts`, `migrations.ts`, `items.ts`, `handlers.ts`, `catalog.ts`, `permissions.ts` des extensions) se font tels
+qu'écrits dans « Contrat des éléments : ce qui change », et rien d'autre.
+
+- `src/core/contracts/entities.ts` (zone COORD, contrat) : dans `interface Item` (l. 372-403), **un champ facultatif**
+  `parentId?: Id;` avec son commentaire, placé **après `methodElement?`** (l. 400) et avant `copy?` (l. 401-402). Rien
+  d'autre. **Emplacement distinct de GANTT-LIENS**, qui écrit dans `interface Link` (l. 660-674) et juste au-dessus
+  (constante `DEPENDENCY_TYPES`, vers l. 650-659). Aucune constante de BAO-2 dans ce fichier : la borne de profondeur vit
+  dans `wbs-tree.ts`.
+- `src/core/contracts/api/core.ts` (zone COORD, contrat) : dans `items.create` (l. 474-483), une clé facultative
+  `parentId: idSchema.optional()` après `methodElement` ; après `items.reorder` (l. 504), le schéma nouveau de
+  `items.setParent` ; après `'items.reorder': Item;` (l. 653), `'items.setParent': Item;`. Rien d'autre. **Distinct de
+  GANTT-LIENS** (l. 516-517 et après l. 659).
+- `src/backend/modules/core/migrations.ts` (zone COORD) : **une migration nouvelle**, ajoutée à la fin du tableau (avant
+  `];`, l. 507). Nom proposé : `core.0019_item_parent` (GANTT-LIENS prend `core.0018_link_timing`). Si l'ordre
+  d'intégration change, l'orchestrateur fixe le numéro ; la session ne renumérote rien elle-même. Aucune migration
+  existante modifiée.
+- `src/backend/modules/core/items.ts` (zone COORD) : `ItemRow` (l. 24-45 : `parent_id?: string | null`) ; `toItem`
+  (l. 47-77 : `...(r.parent_id ? { parentId: r.parent_id } : {})`, après `methodElement`) ; `create` (l. 206-288 : paramètre
+  `parentId`, contrôles, colonne dans l'`INSERT` l. 253-273, `parentId` dans `data` de l'événement seulement s'il existe) ;
+  une méthode `setParent` nouvelle de la classe, **après `reorder`** (l. 429-447), sans `rev` (même modèle que
+  `reorder`). `update`, `transition`, `reorder`, `delete`, `restore` et `itemFromCopy` ne changent pas.
+- `src/backend/modules/core/handlers.ts` (zone COORD) : après `'items.reorder'` (l. 288), une entrée
+  `'items.setParent': (p) => write(() => s().items.setParent(p)),`. Rien d'autre.
+- `src/core/access/catalog.ts` (zone COORD) : après `items.reorder` (l. 263), dans un bloc commenté « BAO-2 (D-259) », une
+  ligne `'items.setParent': w('Changer le parent d’un objet', 'items', item()),`. Groupe `items` existant ; **aucun groupe
+  nouveau**. Distinct du bloc GANTT-LIENS (après l. 268).
+- `src/core/extensions/permissions.ts` (zone COORD) : `'items.setParent'` ajouté à `REFUSED_WRITE_CAPABILITIES`
+  (l. 118-133), juste après `'items.restore'` (l. 123). GANTT-LIENS ajoute `links.update` après `links.delete` (l. 129) :
+  lignes voisines, l'orchestrateur fusionne.
+- `src/backend/modules/sync/recovery-fields.ts` (zone **SD**, active) : après `'items.reorder': none(),` (l. 118), une ligne
+  `'items.setParent': none(),` (un choix de parent n'est pas un texte saisi : rien à verser au dossier de récupération).
+  Ajout seul. SD est prévenue par la coordination. GANTT-LIENS touche les l. 121-122 : distinct.
+- `src/renderer/features/projects/history-text.ts` (zone COORD) : dans `describeItemEvent` (l. 164), branche `'updated'`
+  (l. 184-185) : le changement `parentId` est écrit « Parent : A-3 → A-7 » avec les références portées par `data`
+  (jamais l'identifiant). Les autres phrases ne changent pas. Distinct de GANTT-LIENS (`linkEventDetail` l. 126-162 et
+  branche `link` de `describeProjectEvent`).
+- `src/renderer/features/projects/ProjectPage.tsx` (zone COORD) : seulement la branche `case 'list'` de `renderView`
+  (l. 54-55), qui rend le composant de bascule de `projects/wbs/` ; celui-ci rend `ListView` **telle quelle** quand
+  « Liste » est choisi. Seule autre ligne permise : l'import correspondant (l. 37). Même modèle que BAO-3 pour
+  `case 'timeline'`.
+- `src/renderer/features/projects/ItemEditor.tsx` (zone COORD) : une ligne après `<CardReuse … />` (l. 493) qui rend la
+  section « Découpage » de `projects/wbs/`, et son import, placé juste après l'import de `CardReuse` (BAO-18 écrit après
+  `<CardAutomations … />`, l. 494, et après l'import de `CardAutomations` : distinct) ; dans `remove` (l. 285-301), le nombre de sous-éléments ajouté à
+  l'avertissement de la confirmation (même forme que les dépendances entrantes, l. 287-291). Rien d'autre.
+- **Étape 4 seulement** (CH-137 ; `src/backend/modules/imports/service.ts` est en **zone SEC**, registre l. 91 ; contrat
+  `api/imports.ts` à la coordination ; `plan.ts` et `ImportWizard.tsx` de H, clos) :
+  - `src/core/contracts/api/imports.ts` : dans `importSettingsSchema` (l. 46 et suivantes), une clé facultative
+    `keepHierarchy: z.boolean().optional()` ; dans le `write` de `applyRowSchema` (l. 132-146), une clé facultative
+    `parentIndex: z.number().int().min(0).max(IMPORT_MAX_ROWS).optional()` ; dans `ImportRowPreview` (l. 312-345), un
+    champ facultatif `parentLine?: number`. Rien d'autre.
+  - `src/core/imports/plan.ts` : dans `buildPlan` (l. 110), l'appel de `hierarchy.ts` quand `keepHierarchy` est vrai, et
+    le report de `parentLine` dans chaque ligne ; un champ facultatif `parentIndex` dans `PlannedRow` (l. 41-58).
+  - `src/backend/modules/imports/service.ts` : `writeOf` (l. 868-881 : `parentIndex` recopié) ; `applyWrite` (l. 893-940 :
+    un paramètre de plus, l'identifiant du parent résolu, passé à `items.create`) ; les deux boucles qui appellent
+    `applyRow` / `applyWrite` (l. 813-825 et l. 1197-1214) : une table « index de ligne → élément écrit » pour résoudre
+    `parentIndex`. Rien d'autre (la minimisation `journalParamsOf` garde `write` tel quel : à vérifier par essai).
+  - `src/renderer/features/imports/ImportWizard.tsx` : la case « Garder la hiérarchie » et la mention « sous la ligne N »
+    dans l'aperçu. Rien d'autre.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-2
+
+**Ordre et livraison.** Livre et pousse les étapes dans l'ordre 1, 2, 3, 4. Une étape est close par ses essais (et son
+e2e pour l'étape 3) ; écris au journal l'étape atteinte. L'étape 2 ne dépend que du contrat (elle peut se faire sur des
+éléments fabriqués dans l'essai). Si le temps manque, les étapes 1 et 2 livrées valent mieux que quatre étapes à moitié.
+
+**État réel (relevé du 2026-11-19 sur `claude/scr-integration`, tête `4963815d`)**
+
+- `Item` n'a pas de parent (`src/core/contracts/entities.ts` l. 372-403). La table `items` est créée par `core.0001_init`
+  (`src/backend/modules/core/migrations.ts` l. 81) ; dernières colonnes ajoutées : `rank` (`core.0012_item_rank`, l. 377-395)
+  et `method_element` (`core.0016_item_method_element`, l. 471-477). Dernière migration : `core.0017_migration_resolutions`
+  (l. 479-506).
+- Aucune branche ne pose déjà un parent : `git log --all -S parent_id`, `-S parentId` (sur `src/core/contracts`,
+  `src/backend/modules/core`) et `-S items.setParent` ne rendent rien (2026-11-19). Seul `src/core/formats/mspdi-writer.ts`
+  écrit des niveaux hiérarchiques (export vers MS Project, hors mission).
+- Import : `mspdi.ts` lit déjà `OutlineLevel`, `OutlineNumber`, `WBS`, `Summary` (l. 143-161) et les met en colonnes
+  « Niveau hiérarchique », « Numéro hiérarchique », « WBS », « Récapitulative » (l. 172-188, 191-233) ; `mpx.ts` aussi
+  (l. 23-24) ; `mpp.ts` passe par la même table (`mppTaskTable`, l. 91-106). La tâche UID 0 (résumé du projet) est
+  déjà écartée (`mspdi.ts` l. 143). Mais chaque ligne devient un élément **à plat** (`imports/service.ts` l. 906-920).
+
+**Contrat des éléments : ce qui change (accordé : CH-137, moment A de D-259)**
+
+- **Table** : migration nouvelle `core.0019_item_parent` :
+  `ALTER TABLE items ADD COLUMN parent_id TEXT; CREATE INDEX items_parent ON items (project_id, parent_id);`. Colonne
+  **nulle** pour tous les éléments existants. **Aucune clé étrangère** (comme `links.to_id` depuis `core.0010`, l. 290-310) :
+  les copies, le rejeu et le fichier du projet n'ont pas d'ordre d'insertion imposé. Aucune ligne réécrite. Migration
+  autonome (aucun import), à sens unique (D-139), description sur le modèle de `core.0016`.
+- **`Item`** : `parentId?: Id` — **absent quand l'élément n'a pas de parent**. Chaque `Item` rendu aujourd'hui reste
+  identique, clé pour clé : les essais qui comparent des éléments ne bougent pas.
+- **`items.create`** : `parentId` facultatif. Contrôles (avant `authorizeServiceWrite`, comme `methodElement`) : parent
+  existant, même projet, non supprimé, profondeur. L'écran ne l'envoie que s'il est choisi.
+- **`items.setParent`** (méthode nouvelle) : `{ id, parentId: Id | null }`, **sans `rev`, comme `items.reorder`**.
+  Pourquoi une méthode plutôt qu'une clé de `items.update` : un droit lisible à part (« Changer le parent d'un objet »),
+  une seule écriture et un seul événement, et un `items.update` d'aujourd'hui reste rejouable par un poste ancien. Gardes,
+  dans l'ordre de `reorder` : élément introuvable ou supprimé, `assertWritable`, contrôles du parent, puis
+  `authorizeServiceWrite('update', 'items.setParent', { projectId, typeKey, objectId })`. Écriture : `parent_id` seul ; ni
+  `rev`, ni `updated_at`, ni `updated_by` (un rangement, comme le rang : une fiche ouverte ailleurs, la section
+  « Découpage » de la fiche ouverte et l'annulation d'un lot d'import ne sont pas bloquées) ; le cycle est refait au
+  rejeu. Historique :
+  `action: 'updated'`, `changes: [{ field: 'parentId', before, after }]` (identifiants, `null` pour la racine),
+  `data: { ref, parentRefs: { before, after } }` (références seulement : ni titre ni nom, rien à anonymiser).
+- **Cycle et profondeur** : une seule règle, dans `wbs-tree.ts` (CH-12), employée par le service et par l'écran. Le
+  service remonte la chaîne des parents par SQL (`SELECT parent_id FROM items WHERE id = ?`, borne de tours = profondeur
+  maximale + 1, sur le modèle de `wouldCycle`, `core/links.ts` l. 109-120) et passe la chaîne à l'aide pure. Refus :
+  « Boucle : A-7 est déjà un sous-élément de A-3. » ; « Trop de niveaux : 10 au plus. » La profondeur compte aussi le
+  sous-arbre de l'élément déplacé (déplacer une branche de 4 niveaux sous un niveau 8 est refusé). Remontée et descente
+  suivent **toutes les lignes, supprimées comprises**. La descente (`SELECT id FROM items WHERE project_id = ? AND
+  parent_id = ?`, bornée) mesure le sous-arbre. Essai : supprimer, déplacer, restaurer ne crée ni cycle ni 11ᵉ niveau.
+- **Borne** : `WBS_MAX_DEPTH = 10` niveaux (décision de la coordination, moment A de D-259). Constante exportée de
+  `wbs-tree.ts`.
+- **Suppression d'un parent** : `items.delete` **ne change pas** (proposition de la question 4). Les sous-éléments gardent
+  `parentId` ; l'arbre les montre à la racine avec « parent supprimé » ; restaurer le parent les remet en place sans écrire.
+  `setParent` refuse un parent supprimé.
+- **Droits** : groupe `items` existant. Les préréglages par groupe (`src/core/access/presets.ts` l. 47) donnent la méthode
+  nouvelle sans changement. Limite écrite : un compte qui n'a reçu que la capacité `items.update` (préréglage par
+  capacité, `presets.ts` l. 10) n'a pas `items.setParent`. Le service ne contrôle pas la lecture du parent (même règle que
+  `links.create`, qui ne contrôle que l'écriture de la source, `core/links.ts` l. 140). En équipe, `parentId` peut désigner
+  un élément que le compte ne lit pas : **demande 2** (à la coordination, rangée avec le partage en équipe, reporté par le
+  propriétaire à D-259 ; UC08 est sans activité depuis D-152). En attendant, limite écrite au guide ; l'écran traite un
+  parent absent de sa liste comme « hors de votre vue » et range l'élément à la racine, sans autre détail. Pour dire
+  « parent supprimé », l'écran lit les éléments supprimés par `createDeletedItemsLoader` (`ProjectPage.tsx` l. 44) ; sinon
+  les deux cas portent le même libellé. Limite écrite : l'historique (`parentRefs`) et le message de cycle citent la
+  référence d'un parent illisible, comme `links.create` (`core/links.ts` l. 136).
+- **Compte partiel** (`src/core/access/partial-write.ts`) : `items.setParent` est refusé (règle 8, refus par défaut) ;
+  `items.create` avec `parentId` reste permis dans sa réunion (`MEETING_WRITES`) : limite écrite, essai.
+- **Équipe aux versions mêlées** (règle R-ANCIEN, D-51) : un poste ancien refuse `items.setParent`, un `items.create` avec
+  `parentId` et un `imports.apply` avec `parentIndex` ou `keepHierarchy` (schémas stricts). L'écran n'envoie ces clés que
+  si elles servent. Guide : « mettez à jour le point d'abord, puis tous les postes, avant de créer des sous-éléments »,
+  avec la limite. **Demande 3** (message « Ce poste doit être mis à jour ») : à la coordination, rangée avec le partage
+  en équipe (reporté, D-259).
+- **Réplication** : `items` est une table répliquée du noyau (`src/backend/modules/core/index.ts` l. 15-31), qui converge
+  par le rejeu des paramètres : rien à déclarer. Le rejeu refait les contrôles (cycle, profondeur) : un déplacement croisé
+  est refusé au second rejeu ; essai à deux postes obligatoire. Les copies de tables (`sync/realign.ts`,
+  `sync/reduced.ts`) lisent les colonnes réelles : la colonne passe sans changement. Hors de `core/items.ts`, des écritures
+  directes de `items` existent (`boards/archive.ts` l. 487, `boards/sort-copy.ts` l. 141, `core/project-migration.ts`
+  l. 276 et 506) ; aucune ne touche `parent_id` (vérifié le 2026-11-19).
+- **Copies partielles** : le document `item` du protocole 2 (`itemFromCopy`, `core/items.ts` l. 86-105) ne porte pas de
+  parent. Dans une copie, l'arbre est **à plat**, avec une phrase (limite écrite). Ne change pas le protocole.
+- **Fichier du projet** : `projectfile/select.ts` copie les lignes entières par projet (l. 330-366 ; `linkedToProject`
+  l. 97-102) : rien à changer ; essai de relecture. Fichier fait avant `core.0019` : refusé (`schema_differs`, côté
+  `here-newer`), rien écrit ; fichier d'un poste plus récent refusé sur un poste ancien (`file-newer`).
+- **Export JSON** : `backup/export.ts` l. 530-553 écrit les `Item` rendus par `items.list` : `parentId` y paraît quand il
+  existe. **Ne touche pas `export.ts`** (la ligne de description l. 38 reste telle quelle : SAV-ANON-COURRIELS y travaille).
+- **Anonymisation** : `backup/anonymize.ts` l. 224-229 ne lit d'un élément que les champs « personne », `createdBy`,
+  `updatedBy` et le validateur. `parentId` est un identifiant ; les références de l'événement ne sont pas des noms :
+  **rien à ajouter dans `anonymize.ts`** (seul titulaire : SAV-ANON-COURRIELS). Aucune table nouvelle. Essai : l'export
+  anonymisé garde `parentId`.
+
+**Arbre et cumuls (étape 2) : réutilise l'existant (règle CH-12)**
+
+- Ordre des frères : `rank` (`Item.rank`, `core/domain/rank.ts`), sans rang après les éléments à rang, puis `ref`
+  (`refNumber`, `core/domain/view-table.ts` l. 47). **Piège** : `rank` est l'ordre manuel unique du projet (D1A), partagé
+  avec le Kanban. Monter ou descendre un frère dans l'arbre passe par `items.reorder` existant et change aussi l'ordre des
+  cartes : dis-le au guide. Aucune clé d'ordre nouvelle.
+- Dates d'un élément : `planningSpan` (`core/domain/workday-spans.ts` l. 67-74), la même règle que la frise et le Gantt.
+  Ne crée pas une seconde règle.
+- Charge : le champ de charge vient de la configuration de la méthode, `resolveFinanceConfig(def).config?.workload?.types`
+  (`loadField` par type, `core/finance/config.ts` l. 38-51 ; lu de la même façon par `core/domain/workcal-lent.ts` l. 84).
+  Une seule unité (`workload.unit`). Pas de configuration : pas de cumul de charge, phrase « la méthode ne suit pas la
+  charge ». BAO-2 ne touche **jamais** `finance/workload.ts` (charge par ressource et par période) : limite écrite (un
+  parent qui a sa propre charge et des sous-éléments chargés est compté deux fois dans l'onglet « Charge »). La règle du
+  double compte suit la réponse à la question 1, par demande (7), après BAO-5 étape 1 → BAO-4 étape 2 → BAO-5 étape 2.
+- Catégorie d'état : `stateCategory` / `findState` (`core/domain/method-model.ts`), comme `computeCockpit`
+  (`core/domain/cockpit.ts` l. 101-125 : annulés hors du dénominateur). L'encart « Avancement » du tableau de bord ne
+  change pas.
+- Les cumuls se calculent **sur le poste**, sur les éléments que l'écran a lus : un sous-élément invisible au compte n'y
+  entre pas. L'écran le dit (« cumul des éléments que vous voyez ») quand le projet est lu en partie.
+- Aucun cumul n'est écrit dans un champ, ni au serveur : pas de conflit de réplication, rien à migrer.
+
+**Écrans (étape 3)**
+
+- **Arbre maison**, sans bibliothèque (étude BAO-0, `docs/conception/BRIQUES_LIBRES_2026-11-18.md` § 2.6 l. 167-177 :
+  « arbre maison (un tableau avec retrait et bouton « déplier » avec `aria-expanded`) ou TanStack Table si les tris, filtres
+  et colonnes de l'arbre se multiplient »). Proposition retenue : arbre maison — aucune licence à revoir, aucun passage
+  dans `package.json`. TanStack Table 9.3.1 (MIT, API 9 toute neuve) seulement par une demande, si un besoin mesuré
+  apparaît.
+- Colonnes, libellés, filtre et tri de la vue : `viewColumnKeys`, `viewColumn`, `viewRows`, `viewCellText`
+  (`core/domain/view-table.ts` l. 64-134), comme `ListView.tsx` (l. 33-40). Colonnes de module :
+  `useModuleColumnValues` (`views/module-columns`). Filtre partagé : `useViewFilter` (`views/use-shared-filter`). Ne
+  réécris aucune de ces aides. **Piège** : un tri de colonne dans l'arbre trie les frères entre eux, jamais à travers les
+  niveaux.
+- Vue limitée à des types (`view.typeKeys`) : un élément dont le parent est d'un type hors de la vue est rangé à la racine
+  avec « parent hors de cette vue » (lien vers la fiche du parent).
+- Lecture facultative (cumuls de charge, droits des gestes) : **toujours** par `callIfAllowed` / `permissionFor`
+  (`src/renderer/components/permissions.ts` l. 80), jamais un appel « pour voir » qui inscrirait un refus au Journal en
+  équipe (défaut trouvé à D-257). Modèle : `ProjectPage.tsx` l. 106-112.
+- « Annuler » : suis `views/automation-undo.ts` (l. 86-93) : relire par `items.get`, comparer à la valeur écrite, réécrire
+  l'ancienne par `items.setParent` (sans `rev`) ; sinon, dire pourquoi on ne peut pas annuler.
+- Copie partielle : `isCopy` (`projects/copy-text.ts`) ; aucune écriture proposée, arbre à plat avec la phrase.
+- Thème : jetons de `src/renderer/styles.css` seulement (`:root` et `:root[data-theme='dark']`) ; CSS propre dans
+  `projects/wbs/`. Aucune ligne de `styles.css` modifiée. Dates : `formatDateFr` (`core/domain/dates.ts`).
+- Raccourcis : ne reprends pas Alt + flèches seules, déjà prises par le Kanban (`UC16.ordre-cartes`) et par le Gantt
+  (BAO-3, GANTT-LIENS) ; Alt + Maj + flèches est pris dans le Gantt (« allonger », `gantt-messages.ts` l. 15-16) et le
+  Kanban (colonnes, `use-column-drag.ts` l. 23), sans collision dans l'arbre ; le Gantt en arbre (demande 6) devra choisir.
+
+**Import (étape 4)**
+
+- Aide pure `core/imports/hierarchy.ts` : entrée = niveaux des lignes dans l'ordre du fichier (et lignes gardées ou non) ;
+  sortie = index du parent de chaque ligne et avertissements. Pile des niveaux ; un saut de niveau (1 → 3) rattache au
+  dernier niveau ouvert, avec un avertissement ; ligne non importée → ancêtre importé le plus proche ; au-delà de
+  `WBS_MAX_DEPTH` → niveau le plus bas permis.
+- La colonne lue est « Niveau hiérarchique » de `MSPDI_TASK_HEADERS` (`mspdi.ts` l. 172-188) et de `mpx.ts` (l. 24) ; ne la
+  recherche pas par un autre texte. Les autres formats (CSV, XLSX, outils de gestion) ne gardent pas de hiérarchie dans
+  ce chantier : limite écrite.
+- Sans `keepHierarchy` (lots anciens, autres formats) : **aucun changement** du plan, de l'empreinte de l'aperçu et du
+  rejeu. Avec : l'empreinte de l'aperçu change (le réglage en fait partie), c'est voulu.
+- **Piège du rejeu** (`imports/service.ts` l. 1197-1214) : un poste peut refuser une ligne que l'autre applique
+  (`replayGuard`). Si la ligne parent n'est pas appliquée sur ce poste, la ligne enfant ne l'est pas non plus, avec le même
+  motif (« parent non importé sur ce poste ») : un poste a les deux ou aucun, jamais un enfant rangé ailleurs. La création
+  ignorée consomme quand même son identifiant (l. 1203-1206), comme aujourd'hui. Essai.
+- Les colonnes « Prédécesseurs », « Types des liens » et « Décalages des liens » ne deviennent pas des liens dans ce
+  chantier (inchangé ; GANTT-LIENS l'écrit aussi en limite).
+
+**Inventaires et listes figées**
+
+- `src/core/access/catalog.ts` : bloc commenté BAO-2 (passage borné) ; aucun groupe nouveau.
+- `src/backend/modules/sync/recovery-fields.ts` : passage borné (zone SD). `tests/integration/recovery-fields-inventory.test.ts`
+  refuse une méthode d'écriture non classée : il passe avec la ligne `none()`. Rejoue-le.
+- `tests/integration/f3b-garde-inventaire.test.ts` (fermé : chaque méthode d'écriture classée, `BY_SERVICE` l. 69-90)
+  deviendra **rouge** avec `items.setParent`. **Demande 4.**
+- `tests/unit/migrations-frozen.test.ts` deviendra **rouge** avec `core.0019_item_parent`. **Demande 5.**
+- `tests/integration/connectors-portees.test.ts`, `tests/unit/presets-sans-assistant.test.ts` : non concernés (aucun
+  connecteur, aucun préréglage de l'assistant). Rejoue-les une fois.
+- Export anonymisé (`backup/anonymize.ts`) : aucune table nouvelle, aucun nom ni texte libre nouveau (voir plus haut).
+- Essais d'autres chantiers qui figent une liste de méthodes ou de colonnes : cherche `'items.reorder'` et `method_element`
+  dans `tests/` ; s'ils deviennent rouges, écris une demande (l'orchestrateur les adapte), ne les modifie pas.
+
+**Ce que la hiérarchie servira ensuite (ne touche pas leurs fichiers)**
+
+- Gantt (`src/renderer/features/projects/gantt/**`, `src/core/domain/critical-path.ts` : GANTT-LIENS, seul titulaire) :
+  demande 6.
+- Schémas (`src/core/diagrams/**`, `src/renderer/features/diagrams/**` : SCHEMAS) : demande 6.
+- Duplication (BAO-18), exports et impression (BAO-16), agile (BAO-19), ressources et charge (BAO-5) : demande 7.
+
+## Demandes au coordinateur
+
+(aucune pour l'instant)
+
+Demandes **préparées au moment A**, à recopier ici par la session au lancement si elles restent utiles :
+
+1. **Contrat des éléments.** Accordé (CH-137, moment A de D-259 ; BAO-2 titulaire du contrat de l'objet `Item` pendant
+   la vague) ; inscrire l'entrée au journal § 8 de `docs/CONTRACTS.md` à l'intégration.
+2. **Masquage de `parentId` en équipe (à la coordination, rangée avec le partage en équipe, reporté à D-259).** Dans `filterResult` (`src/backend/modules/access/service.ts`
+   l. 1214), pour `items.list`, `items.get` et les écritures qui rendent un `Item`, retirer `parentId` quand le compte ne lit
+   pas le parent (décision `items.get`). Proposition ; la session ne touche pas ce fichier.
+3. **Postes anciens (à la coordination, rangée avec le partage en équipe, reporté à D-259 ; zone SD).** Étendre le message « Ce poste doit être mis à jour » (`sync/service.ts` l. 3151, pour
+   `documents.record*`) à `items.setParent`, à `items.create` avec `parentId` et à `imports.apply` avec `parentIndex`.
+4. **`f3b-garde-inventaire`.** Un bloc commenté « BAO-2 (ajout seul) » avec `BY_SERVICE.core!.push('items.setParent');`
+   (`assertWritable` dans le service), placé après les blocs CONN-M365 (l. 87-89), SONDAGES et GANTT-LIENS ; jamais en
+   modifiant la ligne `core` (l. 70).
+5. **`migrations-frozen`.** Empreinte relevée par `MIGRATIONS_FINGERPRINTS_OUT=<fichier> npx vitest run
+   tests/unit/migrations-frozen.test.ts`, ligne `'core.0019_item_parent': '<sha256>'` dans `INTEGRATED`, après
+   `core.0018_link_timing` (ou `core.0017_migration_resolutions`, l. 288, si GANTT-LIENS n'est pas intégré).
+6. **Suites pour le Gantt et les schémas (après intégration).** Gantt : rendre l'arbre (champ `parent` des tâches de SVAR,
+   barres récapitulatives tirées de `wbs-rollup.ts`) ; décider si un parent entre dans le calcul du chemin critique
+   (proposition : non, seules les feuilles). Schémas : la carte d'idées « reliée aux tâches » lit `Item.parentId` et
+   `wbs-tree.ts`, et n'écrit un parent que par `items.setParent`, jamais une seconde hiérarchie.
+7. **Autres chantiers de la vague.** BAO-19 (agile) : sa fiche ne prévoit ni épopée ni récit ; si elle en prévoit un
+   jour, ils emploient `parentId`, pas une seconde hiérarchie. BAO-18 (duplication) : copier un parent avec ses sous-éléments (la copie de carte d'aujourd'hui,
+   `card-copy-run.ts`, ne garde pas le parent). BAO-16 (exports) : arbre dans les exports et vrais niveaux dans
+   `core/formats/mspdi-writer.ts`. BAO-5 et BAO-4 (ressources, temps) : BAO-2 ne touche jamais `finance/workload.ts` ; la
+   règle du double compte de la charge d'un parent suit la réponse à la question 1, après BAO-5 étape 1 → BAO-4 étape 2 →
+   BAO-5 étape 2.
+
+## Questions au propriétaire
+
+Chaque question porte une proposition prudente, **appliquée en attendant** la réponse.
+
+1. **Charge d'un parent.** Le parent a parfois sa propre charge, et ses sous-éléments aussi. Proposition appliquée : le
+   cumul est la **somme des sous-éléments** ; la valeur propre du parent reste affichée à côté, et une mention signale
+   l'écart. Rien n'est écrit dans le champ. Autre choix : additionner la valeur propre et celle des sous-éléments. Même
+   question pour l'onglet « Charge » (`finance/workload.ts`, non touché ici) : aujourd'hui un parent chargé dont les
+   sous-éléments sont chargés y est compté deux fois (limite écrite ; la règle suivra par demande).
+2. **Dates d'un parent.** Proposition appliquée : les dates cumulées (début le plus tôt, fin la plus tardive des
+   sous-éléments) sont **calculées et montrées**, jamais écrites ; une mention signale des dates propres qui ne couvrent
+   pas les sous-éléments. Autre choix : comme MS Project, les dates du parent suivent toujours les sous-éléments (écriture
+   automatique, à réfléchir avec le repoussement de GANTT-LIENS).
+3. **Avancement d'un parent.** Proposition appliquée : part des sous-éléments **sans enfants** terminés, en nombre (annulés
+   exclus, comme l'encart « Avancement ») ; si la méthode suit la charge, la part pondérée par la charge est montrée en
+   plus. Autre choix : pondérer d'office par la charge, ou par la durée.
+4. **Supprimer un parent.** Proposition appliquée : permis ; les sous-éléments restent et remontent à la racine avec
+   « parent supprimé » ; restaurer le parent les remet en place ; la confirmation le dit. Autres choix : refuser tant qu'il
+   reste des sous-éléments, ou supprimer aussi les sous-éléments.
+5. **Quels éléments peuvent avoir un parent ?** Proposition appliquée : tout élément du même projet, quel que soit son
+   type (une action sous un livrable, une tâche sous une tâche) ; aucune règle dans la méthode pour ce chantier. Autre
+   choix : une règle par méthode (types parents permis), qui changerait le contrat des méthodes.
+6. **Nombre de niveaux.** Plus une question : **décision de la coordination (moment A de D-259) : 10 niveaux** au plus ;
+   un planning plus profond s'importe avec les niveaux du bas rattachés au 10ᵉ, et un avertissement.
+7. **Où voir l'arbre ?** Proposition appliquée : une bascule « Liste | Arbre » dans chaque vue Liste, la liste restant
+   affichée par défaut (même forme que « Frise | Gantt »). Autre choix : un onglet « Découpage » à part, qui touche la
+   navigation du projet.
+
+## Journal
+
+2026-11-19 — fiche écrite au moment A (D-259).
+2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.

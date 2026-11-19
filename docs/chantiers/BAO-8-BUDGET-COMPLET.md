@@ -1,0 +1,390 @@
+# BAO-8 — Budget complet : atterrissage, reste à payer, plusieurs années, investissement et fonctionnement, export
+
+- **Branche** : `claude/bao-8-budget-complet`
+- **UC** : UC-18 (budget et achats : « les calculs et champs appliqués sont visibles et cohérents ») ; UC-17 en lecture
+  seule (registre des risques repris dans l'export) ; UC-19 seulement comme point de raccord (rien de fait ici)
+- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **Niveau du modèle** (décision de la coordination, moment A) : **niveau 1, Opus 5.5, effort moyen, pour les étapes 1 et 2** ;
+  **niveau 3 pour l'étape 3**. Raison : les étapes 1 et 2 sont des calculs financiers, un contrat de module étendu et un
+  export de fichiers, filtrés par l'existant. L'étape 3 touche au taux d'une personne (donnée personnelle, fiche BAO-5) :
+  même un total du projet le révèle quand une seule personne y travaille (coût ÷ charge).
+- **Mission** : Réponses du propriétaire (2026-11-19, D-259, mot pour mot) : il a coché « Météo et budget complet » parmi les
+  outils primordiaux et « Maintenant aussi » pour les outils secondaires (dont la valeur acquise). Mission tirée de la ligne
+  BAO-8 du relevé `docs/revue/RELEVE_BOITE_A_OUTILS_2026-11-18.md` (l. 37) : « Budget complet : atterrissage, reste à payer
+  et à faire, plusieurs années, investissement et fonctionnement, export du budget et des risques en Excel et PDF » ; constat
+  du relevé : « aucune prévision de fin ; `computeBudget` ne lit aucune date (`budget.ts:82-115`) ; l'export exclut les
+  registres des modules (`documents.ts:729`) ». Taille estimée : moyen. Trois étapes, **chacune livrable seule**, dans l'ordre :
+  1. **Prévision du budget (onglet Budget).** Pour chaque ligne et pour le projet : atterrissage (montant attendu à la fin),
+     reste à engager, reste à payer, écart à l'atterrissage. Ventilation **par année** (date de la ligne) et **par nature**
+     (un champ liste de la méthode, par exemple « Investissement » et « Fonctionnement »). Tout est calculé à la lecture,
+     avec son explication écrite, sans table nouvelle.
+  2. **Export du budget et des risques** en classeur Excel (`.xlsx`) et en PDF, depuis l'onglet Budget, filtré par les
+     droits du compte.
+  3. **Coût des ressources et réalisé valorisé dans le budget** : le coût prévu calculé par BAO-5 (charge × part × taux) et
+     le réalisé valorisé de BAO-4 (temps passés × taux) remontent au budget, à côté des lignes, sans changer leurs totaux.
+     BAO-5 et BAO-4 publient les aides pures ; BAO-8 les **importe** et reste seul sur `budget.ts` et le contrat
+     `finance.ts` (accord écrit dans les fiches BAO-4 et BAO-5).
+
+  « Reste à faire » est lu ici comme le **reste à engager** (montant prévu pas encore commandé) : c'est une hypothèse,
+  posée au propriétaire (question 4) ; le reste à payer est montré à côté dans tous les cas. Le reste à faire **en temps**
+  appartient à BAO-4. Rien de propre à une organisation n'est codé : la nature, l'année et
+  l'atterrissage viennent de champs que la méthode désigne.
+- **Préalables** : aucun pour l'étape 1 (le budget actuel, `computeBudget`, et les graphiques de BAO-6 sont intégrés).
+  Étape 2 : l'étape 1 intégrée ; l'étape 1 de BAO-16 intégrée, avec sa brique « document imprimable → classeur », aide
+  **pure** tenue par BAO-16 et placée dans `src/core/documents/` (importable par tout module, sans exception de frontière ;
+  décision de la coordination) ; pour le PDF, la demande BAO-8-D1 (`finance` dans `PRINT_MODULES`) accordée. Étape 3 :
+  BAO-5 étape 1 et BAO-4 étape 2 intégrées (aides `cost.ts` et réalisé valorisé figées). Le passage sur `classes.ts`
+  (`forecastField`) : après l'intégration d'IA-REF (CH-127). Ordre : voir « Ordre et découpage avec BAO-4, BAO-5, BAO-16,
+  BAO-24 ».
+
+## Résultats attendus
+
+Étape 1 — prévision :
+
+- La méthode peut désigner, pour chaque type budgétaire, deux champs **facultatifs** : la date de la ligne (`dateField`,
+  champ `date` ; sinon le rôle `date`, puis le rôle `due` du type) et la nature (`natureField`, champ `enum`). Le troisième,
+  le montant d'atterrissage saisi (`forecastField`, champ `number`), **n'est pas livré à l'étape 1** : il vient seulement
+  avec son classement « montants » pour l'IA, par le passage sur `classes.ts` après l'intégration d'IA-REF (voir
+  « Passages bornés ») ; d'ici là, l'atterrissage est toujours calculé. Une méthode qui ne désigne pas ces champs garde
+  **à l'identique** les totaux, écarts, alertes, ventilations et explications existants ; la partie `outlook` et les champs
+  nouveaux des lignes sont toujours présents (calculés sans date ni nature). Preuve : `tests/unit/bao8-prevision.test.ts`
+  (validation du bloc : champ inconnu, mauvais type) et les essais existants `tests/unit/finance.test.ts`,
+  `tests/integration/finance.test.ts` verts sans changement.
+- **Demande BAO-10-1 acceptée par la coordination** : `computeBudget` reçoit un dernier paramètre facultatif `extra?`
+  (montants venus d'ailleurs), **exactement** de la forme écrite dans la fiche BAO-10 (« Demandes au coordinateur », 1) :
+  `extra?: { lines?: Record<lineId, { committed?: number; actual?: number; sources: { itemId: string }[] }> }`. Son effet
+  sur une ligne suit la règle de BAO-10 (sa question 1 : montré à côté de la ligne, jamais une valeur saisie remplacée) ;
+  BAO-8 n'invente pas de règle de cumul. Sans `extra`, le résultat est identique : essai `toEqual` sur un
+  `BudgetSummary` complet calculé avec et sans `extra: undefined`, et `tests/integration/portfolio-bench.test.ts` vert sans
+  changement. Rien d'autre n'est fait pour BAO-10 (ni lecture de `modules.procurement`, ni écran).
+- Chaque ligne porte son atterrissage, son reste à engager, son reste à payer, sa date, son année et sa nature. Le projet a
+  les totaux de ces montants, une ventilation par année et une ventilation par nature, chacune avec son explication écrite.
+  Une ligne annulée reste exclue. Preuve : `tests/unit/bao8-prevision.test.ts`, valeurs **écrites à la main** : au moins les
+  cas chiffrés de « Règles de calcul » ci-dessous, repris tels quels (ligne sans date, ligne sans nature, réalisé plus grand
+  que l'engagé, ligne sans aucun montant, ligne annulée, deux années, deux types).
+- Totaux, écarts, alertes, ventilations et explications **existants ne changent pas** : les ajouts vont dans une partie
+  nouvelle du résumé (`outlook`). Preuve : `tests/integration/portfolio-bench.test.ts` (équivalence avec le portefeuille),
+  `tests/unit/aud-3-trous.test.ts`, `tests/integration/acces-fuites-listes.test.ts` verts sans changement.
+- Alertes de prévision au niveau du projet seulement : atterrissage au-delà du prévu, atterrissage au-delà de l'enveloppe.
+  Elles vont dans `outlook.alerts` **seulement**, jamais dans `summary.alerts` (l'oracle de `portfolio-bench.test.ts`
+  l. 177-186 compare tous les messages de `alerts` et tire le dépassement des alertes « danger »), et sont montrées dans
+  une section d'écran distincte. Aucun seuil imposé (décision R-06). Preuve : essai unitaire.
+- L'onglet Budget montre une section « Prévision » (chiffres et règle de calcul), un tableau et un graphique **par année**,
+  un tableau **par nature**, et les nouvelles colonnes des lignes. Preuve : `tests/unit-web/bao8-*.test.tsx` (modèle du
+  graphique, phrase lue) et e2e `tests/e2e/bao8-budget-complet.spec.ts` sur le produit construit.
+- Le Studio propose les trois champs dans l'édition guidée du bloc Finance. Preuve : e2e (ou `unit-web`) qui choisit les
+  champs et lit le budget.
+- Le montant d'atterrissage saisi n'existe qu'avec son classement : quand `forecastField` arrive (après IA-REF), il est
+  traité comme les autres montants pour les données envoyées à l'IA (classe « montants », et masquage d'IA-ANON par
+  `providers/anonymize.ts:100`, qui lit déjà `classValuesOf`). Preuve : `tests/integration/bao8-montants-ia.test.ts` sur
+  `classValuesOf` ; rejoue `ap-t15-*`, `ia-anon-etape1`, `ia-anon-etape5`.
+- Au moins trois mutations tuées (par exemple : ligne annulée comptée, `max` remplacé par le prévu, année lue en UTC).
+
+Étape 2 — export :
+
+- Une méthode nouvelle `finance.exportBudget` écrit le budget en `.xlsx` ou en `.pdf` à l'emplacement choisi par la personne.
+  Contenu : totaux et prévision, par année, par nature, par catégorie, lignes ; et, si demandé et permis, le registre des
+  risques. Un seul document imprimable (`PrintDocument`) sert au PDF et au classeur (brique pure de BAO-16, importée depuis
+  `src/core/documents/`) ; aucun texte n'y devient une formule. PDF : seulement après la demande BAO-8-D1 accordée. Preuve : `tests/integration/bao8-export.test.ts` (relit le classeur écrit par le lecteur du produit
+  `core/imports/xlsx.ts` ; `%PDF-` contrôlé ; texte « =SOMME(…) » dans un titre resté du texte).
+- L'export ne contient **que** les lignes et les risques que le compte lit : il passe par `finance.budget` et
+  `risks.register` sous contrôle d'accès. Preuve : essai d'intégration en équipe avec un compte qui ne lit qu'un type.
+- Destination : mêmes règles que les autres exports (jamais dans l'espace ; remplacement seulement s'il est confirmé ; dossier
+  absent : refus). Sans imprimeur : refus `UNSUPPORTED` pour le PDF, comme `documents.exportView`. Preuve : essai d'intégration.
+- Bouton « Exporter le budget » dans l'onglet ; case « Inclure les risques » montrée seulement si le compte lit le registre.
+  Aucun appel « pour voir ». Preuve : e2e (fichier écrit puis relu) et `unit-web`.
+- Guide : sections nouvelles sous « Budget » dans `docs/guide/06-risques-budget.md`.
+
+Étape 3 — coût des ressources et réalisé valorisé (niveau 3) :
+
+- `BudgetOutlook` reçoit le coût prévu des ressources (aide de BAO-5) et le réalisé valorisé (aide de BAO-4), par année,
+  avec leur explication ; un total « budget complet » (lignes + ressources) est montré à part. Les totaux des lignes, les
+  alertes existantes et le portefeuille ne changent pas. Sans taux saisi : « coût des ressources non calculé », jamais 0.
+  Preuve : `tests/unit/bao8-ressources.test.ts` (valeurs à la main) et e2e.
+- Aucune personne ni taux par personne dans la réponse de `finance.budget` : seulement des totaux (le taux d'une personne
+  est une donnée personnelle, fiche BAO-5). Toute lecture lisible par Contributeur, Valideur et Observateur
+  (`tests/unit/presets-sans-assistant.test.ts` l. 28-30) : un total suffirait à révéler un taux. Donc le service lit
+  d'abord `access.myPermissions` (aucune trace de refus, modèle `src/backend/modules/core/handlers.ts` l. 266-275) ; sans
+  droit sur la lecture des taux de BAO-5 : « coût des ressources non montré (droit) », **aucun** appel refusé, aucun
+  montant tiré des taux. Preuve : essai d'intégration en équipe (compte sans le droit : aucun coût, aucun `access.denied`
+  au Journal ; compte avec le droit : totaux).
+
+## Fichiers attribués (seuls modifiables)
+
+- `src/core/finance/budget.ts`
+- `src/core/finance/budget-outlook.ts`
+- `src/core/finance/budget-export.ts`
+- `src/backend/modules/finance/budget-export.ts`
+- `src/renderer/features/finance/BudgetTab.tsx`
+- `src/renderer/features/finance/BudgetOutlook*.tsx`
+- `src/renderer/features/finance/BudgetExport*.tsx`
+- `tests/unit/bao8-*.test.ts`
+- `tests/integration/bao8-*.test.ts`
+- `tests/unit-web/bao8-*.test.ts`
+- `tests/unit-web/bao8-*.test.tsx`
+- `tests/e2e/bao8-*.spec.ts`
+- `tests/fixtures/bao8/**`
+- `docs/chantiers/BAO-8-BUDGET-COMPLET.md`
+
+## Fichiers partagés (tes ajouts seulement, annoncés au journal)
+
+- `src/core/finance/config.ts` : trois clés facultatives ajoutées dans `BudgetTypeConfigSchema` (l. 17-23) et leurs contrôles
+  ajoutés dans la partie budget de `crossCheckFinanceConfig` (l. 71-80). Rien dans la partie charge (l. 37-50, 87-100).
+- `src/core/finance/index.ts` : des lignes `export * from './budget-outlook'` et `'./budget-export'`.
+- `src/core/finance/recommended.ts` : dans l'exemple, un champ `nature` (liste « Investissement », « Fonctionnement »,
+  exemple modifiable) ajouté au type `ligne_budgetaire` (l. 18-68) et `natureField: 'nature'` ajouté à
+  `recommendedFinanceBlock` (l. 99-117). Seulement si la question 3 ne dit pas autre chose. Ce fichier nourrit les méthodes
+  d'exemple des essais (`tests/fixtures/example-methods.ts` l. 8-22) : rejoue les essais listés aux inventaires.
+- `src/renderer/features/finance/finance.css` : des classes nouvelles préfixées `finance-outlook-` et `finance-export-`.
+- `docs/guide/06-risques-budget.md` : des sous-sections nouvelles sous « Budget » (l. 35-57), après « Graphiques du budget ».
+  Aucune phrase existante modifiée. BAO-5 et BAO-24 y ajoutent aussi leurs sections.
+
+## Passages bornés
+
+- `src/core/contracts/api/finance.ts` (zone COORD, contrat du module ; le chantier E est clos) — ajouts seulement :
+  - dans `BudgetTypeConfig` (l. 21-30) : `dateField?`, `natureField?`, `forecastField?` (chaînes facultatives, commentées) ;
+  - dans `BudgetLine` (l. 83-103) : champs facultatifs `date`, `year`, `nature`, `natureLabel`, `forecast`, `toCommit`,
+    `toPay` (nombre ou `null`) ;
+  - un type nouveau `BudgetOutlook` (totaux de prévision, `byYear`, `byNature`, alertes **sans** `itemId`, explications)
+    et un champ facultatif `outlook?: BudgetOutlook` dans `BudgetSummary` (l. 125-142) ;
+  - étape 1 : un type nouveau du paramètre `extra` de `computeBudget` (forme de la fiche BAO-10, Demande 1), s'il est
+    déclaré au contrat plutôt que dans `budget.ts` ;
+  - étape 2 : une entrée `'finance.exportBudget'` dans `financeParams` (l. 241-271) et son résultat dans `FinanceResults`
+    (l. 273-280), sur le modèle de `documents.exportView` (`projectId`, `format: 'xlsx' | 'pdf'`, `targetPath`,
+    `overwrite?`, `risks?: boolean`) ;
+  - étape 3 : dans `BudgetOutlook`, des champs facultatifs de totaux (coût prévu des ressources, réalisé valorisé, par
+    année), sans nom de personne ni taux.
+
+  Aucune ligne existante modifiée. BAO-4 et BAO-5 ne touchent pas ce fichier (leurs méthodes sont `timesheets.*` et
+  `resources.*`) : BAO-8 en est le seul titulaire pendant la vague.
+- `src/backend/modules/finance/index.ts` (module du chantier E, clos ; passage accordé par la coordination) : étape 2
+  seulement, une ligne de gestionnaire `'finance.exportBudget': (p) => exportBudget(ctx, p)` dans `createFinanceHandlers`
+  (l. 11-21) et son import.
+- `src/core/access/catalog.ts` (zone COORD, file de `catalog.ts` avec UC08, SD et AP, à son rang) : étape 2 seulement, un bloc
+  commenté `// --- BAO-8` … `// --- fin BAO-8` **juste après** `'finance.setCapacity'` (l. 449), avec une seule
+  ligne `'finance.exportBudget': r('Exporter le budget (exige aussi « Lire le budget »)', 'finance', project())`, sur le
+  modèle de `portfolio.exportDependenciesVsdx` (l. 456). Aucun groupe nouveau. Ordre fixé par la coordination au même
+  endroit : bloc BAO-8, puis bloc BAO-24 juste après, puis bloc BAO-10 après celui de BAO-24.
+- `src/renderer/features/studio/ModulesEditor.tsx` (zone COORD, Studio) : trois `FieldSelect` ajoutés après celui de la
+  catégorie (l. 378), sur le même modèle (« Date de la ligne », « Nature (liste) », « Atterrissage saisi »). Rien d'autre ;
+  `newBudgetTypeConfig` (`src/core/studio/module-blocks.ts` l. 130-137) n'est pas modifié.
+- `src/backend/modules/providers/contexts/classes.ts` (zone `providers` d'AP ; **IA-REF, en cours, en est le seul
+  responsable actif**, CH-127) : **après l'intégration d'IA-REF seulement**, par passage accordé à ce moment, ajouter
+  `'forecastField'` au tableau `AMOUNT_FIELDS` (l. 52), rien d'autre, **dans le même commit** que la clé `forecastField`
+  (contrat, `config.ts`, Studio, calcul). Sans cet ajout, le montant d'atterrissage partirait vers une IA même quand la
+  classe « montants » est décochée (AP-T15). Tant que ce passage n'est pas accordé : l'étape 1 est livrée sans
+  `forecastField`.
+- `src/renderer/features/projects/fields-help.tsx` (zone COORD), facultatif : des lignes ajoutées après l. 213 et l. 247 pour
+  dire le rôle des trois champs dans l'aide « Comprendre les champs ». Rejoue `tests/unit-web/ux-comprendre-les-champs.test.ts`.
+
+## Règles de la session (communes aux chantiers de D-259)
+
+- Lis `CLAUDE.md`, puis `docs/ARCHITECTURE_GUARDRAILS.md`, `docs/CONTRACTS.md` (§ 7 et journal § 8), et cette fiche.
+- Pars de `claude/scr-integration` ; travaille et pousse **seulement** sur ta branche (ci-dessus). Commits en français,
+  terminés par les deux lignes d'attribution de la session. Aucun identifiant de modèle dans le dépôt.
+- **Ne modifie que les fichiers attribués.** Un fichier « partagé » ne reçoit que **tes propres ajouts** (lignes
+  nouvelles, jamais une ligne existante modifiée), annoncés au journal de cette fiche ; l'orchestrateur les fusionne.
+  Tout autre besoin (contrat d'un autre, fichier d'un autre chantier, `src/main/**`, `preload`, `backend-app.ts`,
+  `src/backend/modules/types.ts`, `package.json` hors ligne attribuée) : écris une **demande** dans la section
+  « Demandes au coordinateur » et continue le reste.
+- Essais **rouges d'abord** (garde la sortie), puis verts ; prouve au moins trois mutations tuées. `npm run typecheck`,
+  `npm run lint:boundaries` et les essais touchés doivent passer ; e2e seulement par
+  `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <fichiers>` après `node scripts/build.mjs`. Un seul vitest à la fois.
+- Aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les fonctions essentielles. Toute dépendance
+  nouvelle : licence évaluée et écrite avant adoption (produit sous licence propriétaire, R-09 et R-25 : pas de GPL ni
+  d'AGPL dans le produit). Le produit ne lit jamais une variable d'environnement d'essai.
+- Ne touche jamais `.github/` ; aucun workflow GitHub ; aucune exécution facturable.
+- Tu ne prends aucune décision métier à la place du propriétaire : un choix ouvert va en « Questions au propriétaire ».
+- Fin : journal de la fiche tenu (fichiers, preuves, limites, demandes), guide mis à jour s'il est attribué ; ne touche
+  ni `docs/DECISIONS.md`, ni `docs/STATUS.md`, ni le registre (l'orchestrateur les tient à l'intégration).
+
+## Précisions du moment A pour BAO-8
+
+**Ce qui existe déjà (à réutiliser, règle CH-12)**
+
+- Calcul du budget : `computeBudget` (`src/core/finance/budget.ts` l. 74-272). Les lignes sont faites l. 82-115 ; les totaux
+  l. 117-120 ; les alertes l. 176-205 ; les ventilations l. 207-255 ; le résultat l. 257-271. Aides à reprendre telles quelles :
+  `num` (l. 28-32), `fieldIn` (l. 34-36), `roundAmount` et `formatAmount` (`format.ts`), `plural` (`core/domain/text.ts`),
+  `findType`, `findState`, `findWorkflow`, `roleDate` (`core/domain/method-model.ts` l. 6-41). Pas de seconde façon de
+  compter une ligne, de l'exclure ou d'arrondir.
+- Configuration : `BudgetTypeConfigSchema` (`config.ts` l. 17-23, objet **strict** : une clé inconnue est refusée, d'où le
+  passage), contrôles croisés `check` (l. 62-67) et `crossCheckFinanceConfig` (l. 69-102). Les méthodes de la
+  bibliothèque (`src/core/methods/library/*.ts`) et `docs/exemples/exemple-methode-pilotage.json` ne changent pas : les clés
+  sont facultatives.
+- Graphiques (BAO-6, intégré) : modèle neutre `src/renderer/components/chart/model.ts` (barres seulement ; tons `planned`,
+  `committed`, `actual`, `envelope`, `progress`) et `Chart` (`components/chart/Chart.tsx`). Le graphique par année reprend
+  ce modèle avec les catégories = années, comme `budgetChartModel` (`BudgetChart.tsx` l. 11-24). **Ne modifie ni
+  `BudgetChart.tsx`, ni `components/chart/**`** : écris le tien dans `BudgetOutlook*.tsx`. L'atterrissage n'a pas de ton
+  propre : montre-le en chiffre et en tableau, pas comme une série nouvelle (sinon il faudrait un ton nouveau, zone COORD).
+- Écran : `BudgetTab.tsx` l. 89-231. La section « Prévision » se place après les chiffres (l. 120-130) ; le graphique par
+  année après `<BudgetChart summary={s} />` (l. 155) ; les colonnes nouvelles des lignes dans le tableau l. 157-210 ; le
+  bouton d'export dans `finance-toolbar` (l. 111-118). L'encart du tableau de bord (`BudgetCockpitCard.tsx`) n'est **pas**
+  modifié (BAO-7, météo, pourrait y toucher).
+- Export (étape 2), aides communes à appeler sans les réécrire :
+  - **brique de BAO-16** (décision de la coordination, moment A) : la fonction « `PrintDocument` → classeur » est une aide
+    **pure** tenue par BAO-16 et placée dans `src/core/documents/` : tout module l'importe, sans exception de frontière
+    (`scripts/check-boundaries.mjs` l. 133-139 interdit seulement un module backend vers un autre). BAO-8 l'importe après
+    l'intégration de l'étape 1 de BAO-16, sous le nom que BAO-16 a figé. **Ne la recopie pas.** Si la mise en paquet du
+    fichier `.xlsx` reste dans `documents/package.ts` (module `documents`, non importable), écris une demande ;
+  - destination : `prepareExportTarget` et `writeExportFile` (`src/backend/util/export-target.ts` l. 50 et l. 97) ;
+    modèle exact du parcours : PLAN-PDF (`src/backend/modules/documents/timeline-pdf.ts`), cité par BAO-16 ;
+    `checkFileName` (`documents/export-board.ts`) est dans le module `documents` : même remarque d'import ;
+  - PDF : `printHtml`, `printedBy` et le type `PrintDocument` (`src/core/documents/print-html.ts` l. 17-36, 60, 157), qui
+    accepte plusieurs tableaux titrés ; impression par `ctx.print.htmlToPdf` puis contrôle `%PDF-`, comme `export-view.ts`
+    l. 108-111. **Piège** : aujourd'hui seul le module `documents` peut imprimer (`src/backend/app/print-gate.ts` l. 42 et
+    63, `PRINT_MODULES`) ; le PDF du budget attend la demande BAO-8-D1 (comme BAO-22-D1). Sans elle : export `.xlsx`
+    seul. **Ne modifie pas `print-html.ts`** : SCHEMAS y ajoute une figure pendant la vague ; BAO-16 l'emploie aussi ;
+  - classeur : jamais un second écrivain. `minimalWorkbook` et `editSheetXml` (`src/core/connectors/xlsx-sheet.ts` l. 342
+    et l. 136) sont en zone CF, en lecture seule ; ils n'écrivent qu'une feuille ;
+  - choix du fichier à l'écran : `shell.chooseSaveTarget`, comme `ExportViewAction.tsx` l. 50-54 ; si BAO-16 a intégré sa
+    boîte commune « Exporter… » (`src/renderer/components/print/**`), emploie-la.
+- Étape 3 : aides pures `src/core/resources/cost.ts` (BAO-5) et réalisé valorisé (BAO-4), figées à leur intégration. Importe-les ;
+  n'en recalcule rien. Une forme qui ne convient pas : demande.
+- Le registre des risques : `risks.register` (`src/core/contracts/api/risks.ts` l. 154-158, `scope: 'all'`).
+
+**Données, droits et pièges**
+
+- **Lecture filtrée par les droits** : le contrôle d'accès filtre déjà `finance.budget` (`src/backend/modules/access/service.ts`
+  l. 275 et l. 1526-1530) en ne gardant que les `lines` et les `alerts` des éléments lus. Donc :
+  - toute donnée par élément va **dans `BudgetLine`** (filtrée avec la ligne) ; aucun tableau nouveau qui porte un
+    `itemId` ailleurs, sinon il échapperait au filtre ;
+  - les alertes de prévision n'ont pas d'`itemId` ;
+  - les agrégats (par année, par nature) comptent toutes les lignes, comme `byCategory` et `byState` aujourd'hui : même
+    limite, déjà écrite ; dis-la au guide.
+- **Export** : le service appelle `ctx.app.call('finance.budget', …)` et, si `risks` est vrai, `ctx.app.call('risks.register',
+  …)` (sous contrôle d'accès, comme `export-view.ts` l. 77-82). Jamais `computeBudget` en direct, jamais `items.list` sans
+  filtre. L'écran ne propose « Inclure les risques » que si `permissionFor('risks.register', projectId)` rend `'yes'`
+  (`src/renderer/components/permissions.ts` l. 70-73) ; toute lecture facultative passe par `callIfAllowed`/`permissionFor`,
+  jamais un appel « pour voir » qui inscrirait un refus au Journal en équipe (défaut trouvé à D-257).
+- **Équivalence avec le portefeuille** : `src/core/portfolio/indicators.ts` (l. 11, l. 305-330) refait totaux et alertes du
+  budget, épinglés par `tests/integration/portfolio-bench.test.ts`. Ne change ni `totals`, ni `alerts`, ni l'ordre des
+  `explanations` existantes ; tes explications vont dans `outlook.explanations`.
+- **Références (UC-19)** : `snapshotBudget` (`budget.ts` l. 280-290) et `baselines.ts` l. 196 ne changent pas.
+- **Dates** : une date est une chaîne `AAAA-MM-JJ`. L'année se lit par les quatre premiers caractères après `isIsoDate`
+  (`core/domain/dates.ts` l. 4), jamais par `new Date(…).getFullYear()` ni `toISOString` (décalage UTC).
+- **Règles de calcul (questions 1, 2 et 4 ; appliquées en attendant, écrites à l'écran, fixées avant tout code)** :
+  - montant **configuré mais vide** : compté 0, comme le budget actuel (`budget.ts` l. 144), et dit dans l'explication ;
+    montant que le type **ne configure pas** : `null`, jamais 0 inventé ;
+  - atterrissage d'une ligne = montant saisi s'il existe (quand `forecastField` sera livré), sinon le plus grand des
+    montants **renseignés** parmi prévu, engagé et réalisé ; aucun montant renseigné → `null`, compté 0 dans les totaux et
+    dit dans l'explication ;
+  - reste à engager = prévu − engagé, ramené à 0 s'il est négatif (le dépassement est déjà une alerte) ; `null` si le type
+    ne configure ni le prévu ni l'engagé ;
+  - reste à payer = engagé − réalisé, ramené à 0 s'il est négatif ; un réalisé plus grand que l'engagé est dit dans
+    l'explication ; `null` si le type ne configure ni l'engagé ni le réalisé ;
+  - écart à l'atterrissage = prévu − atterrissage (négatif : dépassement) ;
+  - **totaux du projet = somme des valeurs par ligne déjà ramenées à 0** (jamais Σ engagé − Σ réalisé) ; le dépassement
+    d'une ligne est dit dans l'explication, jamais compensé par une autre ligne ;
+  - année = année civile de la date de la ligne (quatre premiers caractères après `isIsoDate`) ; sans date : « Sans année » ;
+  - nature : valeur du champ liste ; sans valeur : « Sans nature ».
+- **Cas chiffrés (à reprendre tels quels dans `bao8-prevision.test.ts`)** — un type, prévu, engagé et réalisé configurés :
+  - A : prévu 1 000, engagé 600, réalisé 200, date 2026-12-31, « Investissement » → atterrissage 1 000 ; reste à engager
+    400 ; reste à payer 400 ; écart 0 ; année 2026 ;
+  - B : prévu 500, engagé 700, réalisé 750, date 2027-01-01, « Fonctionnement » → atterrissage 750 ; reste à engager 0
+    (500 − 700 ramené à 0) ; reste à payer 0 (700 − 750 ramené à 0, dit) ; écart −250 ; année 2027 (en UTC+1, une
+    lecture par `new Date` donnerait 2026 : mutation à tuer) ;
+  - C : prévu vide, engagé 300, réalisé vide, sans date, sans nature → atterrissage 300 ; reste à engager 0 ; reste à payer
+    300 ; écart −300 ; « Sans année », « Sans nature » ;
+  - D : prévu, engagé et réalisé vides → atterrissage `null` (compté 0, dit) ; restes 0 ; écart 0 ;
+  - E : comme A mais annulée → exclue de tout ;
+  - projet (A + B + C + D) : prévu 1 500 ; atterrissage 2 050 ; reste à engager 400 ; reste à payer 700 (et non
+    Σ engagé − Σ réalisé = 1 600 − 950 = 650) ; écart −550 (= 0 − 250 − 300) ; par année : 2026 → atterrissage 1 000,
+    2027 → 750, « Sans année » → 300 ; par nature : Investissement 1 000, Fonctionnement 750, « Sans nature » 300 ;
+    enveloppe 2 000 → deux alertes de `outlook.alerts` (2 050 > 1 500 prévu ; 2 050 > 2 000 enveloppe) ;
+  - type sans `committedField` : reste à engager et reste à payer `null` sur ses lignes.
+- **IA** : `classValuesOf` (`src/backend/modules/providers/contexts/classes.ts` l. 66-86, par `amountFields` l. 57-64) ne
+  range dans « montants » que les champs `plannedField`, `committedField`, `actualField`. D'où le passage sur
+  `AMOUNT_FIELDS` (après IA-REF). Le masquage d'IA-ANON lit déjà cette liste (`providers/anonymize.ts:100`) : il suivra.
+
+**Ordre et découpage avec BAO-4, BAO-5, BAO-16, BAO-24 (proposition ; le propriétaire a été prévenu du séquençage ; même
+ordre que les fiches BAO-4 et BAO-5)**
+
+1. **BAO-8 étape 1 (sans `forecastField`), BAO-4 étape 1 et BAO-5 étape 1 en même temps.** Fichiers disjoints : BAO-8 ne
+   touche ni `workload.ts`, ni `WorkloadTab.tsx` (passages de PIL), ni `service.ts` ; BAO-4 et BAO-5 ne touchent ni
+   `budget.ts`, ni le contrat `finance.ts`, ni `BudgetTab.tsx`. Points communs : `src/core/finance/index.ts` et
+   `finance.css` (ajouts seulement), le guide (sections distinctes), le catalogue (blocs distincts : BAO-8 juste après
+   l. 449, BAO-5 après l. 460).
+2. **`forecastField`** : après l'intégration d'IA-REF, par le passage sur `classes.ts`, dans le même commit que la clé.
+3. **BAO-8 étape 2 (export)** dès l'intégration de son étape 1 **et** de l'étape 1 de BAO-16 (brique pure dans
+   `src/core/documents/`) ; le PDF après la demande BAO-8-D1.
+4. Intégration de BAO-5 étape 1, puis BAO-4 étape 2 (reste à faire dans la charge), puis BAO-5 étape 2.
+5. **BAO-8 étape 3** (niveau 3 ; coût des ressources et réalisé valorisé au budget) : après BAO-5 étape 1 et BAO-4 étape 2.
+   `budget-outlook.ts` prend dès l'étape 1 **un seul objet de paramètres**, où ces deux entrées s'ajouteront.
+6. **BAO-24 (valeur acquise)** : son étape 2 après BAO-8 **intégré et clos, étape 3 comprise** (même contrat, mêmes
+   gestionnaires, même `BudgetTab.tsx`).
+
+**Points de raccord pour BAO-15 et BAO-10 (écrits, pas faits)**
+
+- **BAO-15 (changements reportés au budget)** : proposition, une demande approuvée qui change le coût **crée ou modifie une
+  ligne budgétaire** par `items.create` / `items.update` (traçable, comptée par le calcul existant, sans code nouveau ici).
+- **Atterrissage dans les références** (`BaselineBudgetSnapshot`, `src/core/contracts/entities.ts`, zone COORD ; comparaison
+  `compareBudgetSnapshots`, `budget.ts` l. 309-321) : **non attribué**, point ouvert de la coordination ; ni BAO-8 ni
+  BAO-15 ne le font. `snapshotBudget` et `baselines.ts` ne changent pas.
+- **BAO-10 (marchés, commandes, factures)** : sa fiche publie une fonction pure de raccord (`procurementBudgetFeed` :
+  engagé des commandes et réalisé des factures **par ligne budgétaire liée**) et la branche à son étape 4, après BAO-8.
+  BAO-8 fait seulement, à l'étape 1, le paramètre facultatif `extra` de `computeBudget` (demande BAO-10-1 acceptée, voir
+  « Résultats attendus ») ; rien d'autre. Les restes du projet suivent la règle de BAO-8 (somme des valeurs par ligne
+  ramenées à 0). Le reste à payer **par marché** est pour BAO-10. Une facture datée donnera aussi la date du réalisé
+  (utile à BAO-24).
+
+**Export : forme proposée (question 3)**
+
+- Un classeur d'**une seule feuille** « Budget », par blocs titrés : chiffres et prévision, par année, par nature, par
+  catégorie, lignes, puis « Risques » si demandé (la brique de BAO-16 n'écrit qu'une feuille, comme `minimalWorkbook`).
+  Plusieurs feuilles demanderaient un écrivain nouveau en zone CF : hors mission, demande si le propriétaire le veut.
+- PDF A4 paysage, un tableau par bloc (après la demande BAO-8-D1). Bornes de `PRINT_HTML_LIMITS` (l. 38) : refus expliqué
+  au-delà.
+- Un seul `PrintDocument`, fait par une fonction pure (`src/core/finance/budget-export.ts`) à partir du `BudgetSummary` et
+  du `RiskRegister` déjà filtrés : le même pour le classeur et le PDF (modèle `dashboard-print.ts` de BAO-16). La brique
+  écrit toute cellule en **texte** (`PrintTable.rows: string[][]`) : les montants ne s'additionnent pas dans Excel
+  (question 3). Garde-le ; des nombres dans Excel seraient une demande à la brique, pas un second écrivain.
+
+**Inventaires et listes figées**
+
+- Aucune table, aucune migration, aucune donnée nouvelle gardée : **rien à ajouter** dans
+  `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts`,
+  `tests/unit/migrations-frozen.test.ts`, `tests/integration/connectors-portees.test.ts`, ni dans
+  `src/backend/modules/backup/anonymize.ts` (les montants sont des champs d'éléments, déjà couverts).
+- `finance.exportBudget` est une **lecture** (`r`) : rien dans `tests/integration/f3b-garde-inventaire.test.ts` (écritures
+  seulement). Elle n'écrit rien dans l'espace et porte un chemin local : jamais captée (règle commune, comme
+  `portfolio.exportDependenciesVsdx`). Si `tests/integration/capture-precablage.test.ts` exige une inscription dans
+  `replication.uncapturedMethods` du module, écris une demande.
+- Catalogue : un bloc commenté BAO-8, groupe `finance` existant. Rejoue `tests/unit/presets-sans-assistant.test.ts` (la
+  lecture nouvelle est accordée aux préréglages de lecture), `tests/unit/access.test.ts`,
+  `tests/integration/access-exports-l18.test.ts`.
+- Essais d'autres zones à rejouer, qui peuvent devenir rouges pour une raison légitime (à mettre en demande, l'orchestrateur
+  les adapte) : `tests/unit/finance.test.ts`, `tests/integration/finance.test.ts`, `tests/integration/portfolio-bench.test.ts`,
+  `tests/unit/aud-3-trous.test.ts`, `tests/integration/baselines-cost.test.ts`, `tests/integration/acces-fuites-listes.test.ts`,
+  `tests/integration/acces-fuites-balayage-complet.test.ts` (sonde `finance.budget` ; une sonde pour l'export y serait une
+  demande), `tests/integration/imports-saved-mappings.test.ts`, `tests/unit-web/bao-6-graphiques.test.ts`,
+  `tests/unit-web/ux-comprendre-les-champs.test.ts`, `tests/integration/ap-t15-donnees-ia.test.ts`, e2e `finance.spec.ts`,
+  `budget-import.spec.ts`, `bao-6-graphiques.spec.ts` ; méthodes d'exemple changées par `recommended.ts` :
+  `tests/integration/acces-fuites-charge-colonnes.test.ts`, `tests/integration/sec2c-journal.test.ts`,
+  `tests/integration/sync-dossier-recuperation.test.ts`, `tests/integration/portfolio-perf.test.ts`,
+  `tests/integration/ia-anon-etape1.test.ts`, `tests/integration/ia-anon-etape5.test.ts`.
+- Fin : `node scripts/controle/check-overlaps.mjs --statique`.
+
+## Demandes au coordinateur
+
+- **BAO-8-D1** (prévue au moment A, comme BAO-22-D1) : ajouter `finance` à `PRINT_MODULES`
+  (`src/backend/app/print-gate.ts` l. 42, coordination) pour le PDF du budget. Sans accord : export `.xlsx` seul.
+
+## Questions au propriétaire
+
+1. **Atterrissage sans montant saisi.** Proposition appliquée en attendant : le plus grand de prévu, engagé et réalisé de la
+   ligne, et un champ « Atterrissage » facultatif pour saisir une autre valeur. Autre choix : réalisé + reste à engager.
+2. **Plusieurs années.** Proposition appliquée : chaque ligne compte pour l'année civile de sa date ; une dépense sur deux
+   ans se saisit en deux lignes. Pas d'exercice décalé ni d'enveloppe par année dans cette tranche. Voulez-vous une enveloppe
+   par année (plafond annuel) ?
+3. **Investissement et fonctionnement, et forme de l'export.** Proposition appliquée : la nature est un champ liste de la
+   méthode (exemple fourni « Investissement », « Fonctionnement », modifiable dans le Studio) ; l'Excel a une seule feuille
+   par blocs. Autre choix : une feuille par bloc (demande une aide nouvelle du classeur). Dans le classeur, les montants
+   sont écrits en **texte** (brique commune) : Excel ne peut pas les additionner. Est-ce acceptable, ou faut-il des
+   nombres (demande à la brique de BAO-16) ?
+4. **« Reste à faire » du budget.** Proposition appliquée : reste à engager (prévu − engagé) ; le reste à payer
+   (engagé − réalisé) est montré à côté. Autre choix : reste à réaliser (engagé non payé) comme seul « reste à faire ».
+
+## Journal
+
+- 2026-11-19 — fiche écrite au moment A (D-259).
+- 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
