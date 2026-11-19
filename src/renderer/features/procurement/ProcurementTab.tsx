@@ -14,9 +14,10 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
 import { formatAmount } from '../../../core/finance/format';
+import { piecesWithoutReadableContract } from '../../../core/procurement';
 import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
@@ -182,6 +183,8 @@ function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementContractR
 export function ProcurementTab({ ctx }: { ctx: ProjectContext }) {
   const q = useProcurement(ctx);
   const noticeText = useNoticeText(ctx);
+  // Droit de créer (`items.create`) lu sans appel « pour voir » ; « selon le type » (`partial`) vaut refus : aucun bouton.
+  const createRight = useQuery(() => permissionFor('items.create', ctx.project.id), [ctx.project.id]);
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer les marchés et achats." />;
   if (q.data === undefined) return <Spinner />;
   const s = q.data;
@@ -212,9 +215,9 @@ export function ProcurementTab({ ctx }: { ctx: ProjectContext }) {
       </div>
     );
   }
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project) && createRight.data === 'yes';
   const today = s.today || toIsoDate(new Date());
-  const outside = s.pieces.filter((p) => p.contractId === null);
+  const outside = piecesWithoutReadableContract(s);
   const others = s.alerts.filter((a) => !s.contracts.some((c) => c.id === a.itemId));
   return (
     <div className="finance procurement" data-procurement="onglet">
@@ -263,7 +266,7 @@ export function ProcurementTab({ ctx }: { ctx: ProjectContext }) {
       )}
       {outside.length > 0 && (
         <section className="finance-block" data-procurement="hors-marche" aria-labelledby="procurement-outside-title">
-          <h2 id="procurement-outside-title">Pièces sans marché ({outside.length})</h2>
+          <h2 id="procurement-outside-title">Pièces sans marché lisible ({outside.length})</h2>
           <ul>
             {outside.map((p) => (
               <li key={p.id}>

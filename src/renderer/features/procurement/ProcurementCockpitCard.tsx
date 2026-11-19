@@ -3,6 +3,7 @@
  * issus du même calcul que l'onglet (`procurement.summary`). Lecture facultative : `callIfAllowed`, jamais un appel « pour
  * voir » qui inscrirait un refus au Journal ; sans le droit, l'encart le dit sans rien appeler.
  */
+import { openContractsTotal } from '../../../core/procurement';
 import { formatAmount } from '../../../core/finance/format';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
@@ -32,7 +33,7 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const alerts = [...s.alerts].sort((a, b) => (a.level === b.level ? 0 : a.level === 'danger' ? -1 : 1));
   const danger = alerts.some((a) => a.level === 'danger');
   const open = s.contracts.filter((c) => c.open);
-  const sum = (k: 'consumed' | 'invoiced') => open.reduce((a, c) => a + c[k], 0);
+  const sum = (k: 'consumed' | 'invoiced') => openContractsTotal(s.contracts, k);
   return (
     <DashboardCard title={TITLE} count={alerts.length || undefined} tone={danger ? 'danger' : alerts.length ? 'warning' : undefined} testId="marches">
       <dl className="cockpit-figures">
