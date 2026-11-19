@@ -463,3 +463,98 @@ en entier sur une base verte ; ce sont ces résultats-ci.
 **Limites de T1.** La largeur des caractères est estimée (7 px à 13 px de corps) : l'écrivain n'a pas de moteur de rendu ; un
 libellé long est coupé et fini par « … » dans le dessin (le plan textuel le porte en entier). Les liens sont des segments droits
 de bord à bord.
+
+### 2026-11-19 — Paquets (commit isolé `d72446b`)
+
+`npm install --save-dev --save-exact --ignore-scripts @xyflow/react@12.12.1 @dagrejs/dagre@3.1.3` : 22 paquets ajoutés au verrou.
+Licences **lues dans les paquets installés** et écrites dans `docs/DEPENDENCIES.md` (deux lignes au tableau, un paragraphe de
+revue) : MIT 13, ISC 8, BSD-3-Clause 1. **Écart avec la fiche** : `d3-ease` 3.0.2 est sous BSD-3-Clause, pas sous ISC ; et
+`use-sync-external-store` 1.7.0 (MIT, dépendance de `zustand`) n'était pas dans la liste du moment A. Empreintes des licences
+identiques à celles de l'étude pour React Flow (`023119ac…`) et dagre (`6a349742…`). Aucun `eval`, `new Function`, WebAssembly,
+`fetch`, `XMLHttpRequest`, `Worker` dans les seize paquets de code ; `style.css` sans `url(`, `@font-face` ni adresse.
+`npm audit` : 6 alertes « moderate » avant comme après, toutes dans la chaîne d'`electron-builder`. Le commit ne contient que
+`package.json`, `package-lock.json`, `scripts/licences-lib.mjs` (`SHIPPED`), `scripts/dependency-scopes.mjs`
+(`SCOPED_EXTERNAL` et une ligne d'en-tête), `docs/DEPENDENCIES.md`. Seule ligne existante modifiée : le tableau `SHIPPED`
+(passage accordé). `tests/unit/licences-lib.test.ts` et `paquet-sans-dependance-execution.test.ts` : 24 réussis.
+
+### 2026-11-19 — T2a carte d'idées, libre ou reliée à une tâche (UC-16, UC-21)
+
+**Livré.**
+- Onglet « Schémas » du projet (`features/diagrams/`), disponible si la méthode a un type d'usage « document » : liste, « Nouveau
+  schéma » (titre, sorte, type de document de la méthode — aucun type codé en dur), éditeur.
+- Éditeur : dessin (React Flow, `components/diagram/`), **plan du schéma** toujours présent (liste `listbox`, équivalent pour un
+  lecteur d'écran), panneau du nœud choisi (libellé, couleur parmi les jetons, tâche reliée, liens). **Clavier seul** : flèches
+  dans le plan, Alt + N (ajouter), F2 (renommer), Alt + L (relier), Alt + flèches (déplacer, Maj : grand pas), Suppr, Ctrl + Z,
+  Ctrl + S ; chaque changement annoncé (`aria-live`). Les raccourcis de la brique sont coupés (`disableKeyboardA11y`) : une touche
+  n'a jamais deux effets.
+- Opérations d'édition pures (`model-ops.ts`), chacune revalidée par le noyau ; disposition automatique par dagre
+  (`layout.ts`), positions **rangées dans le modèle** ; passage à sens unique du modèle vers la brique (`flow.ts`) : le format de
+  la brique n'est jamais rangé.
+- Enregistrer fait une version (`baseVersion` = version ouverte) ; refus affiché tel quel ; garde de sortie sans enregistrer.
+- Thème clair et sombre : `colorMode` suit `data-theme` ; 18 jetons `--diagram-…` ajoutés dans les deux blocs de `styles.css`.
+- Libellés de la brique en français (`ariaLabelConfig`) ; mention « React Flow » gardée, nom accessible français, `proOptions`
+  non employé ; un clic n'ouvre rien.
+- Collage et dépôt d'image, de fichier ou de HTML refusés ; d'un contenu mis en forme collé dans un champ, seul le texte simple
+  est gardé (le HTML n'entre jamais). Libellés rendus par React, en texte.
+- **Carte reliée** : une branche désigne une tâche existante (`itemId` seul rangé). Son libellé de tâche suit le renommage.
+- Export SVG par le service, depuis la version rangée (`diagram-export.ts`).
+- Bouton facultatif « Ouvrir dans Schémas » dans `DocumentView.tsx` (passage accordé), pour un fichier `.posschema`.
+- Guide : section « Les schémas » dans `docs/guide/04-projets-vues.md`, avant « Rappels et notifications ».
+
+**Écart avec la fiche, à valider par la coordination — lecture des titres des tâches.** La fiche demande une lecture facultative
+par `callIfAllowed` avec une décision de droit en cache par projet. L'écran fait **mieux avec moins** : il ne fait **aucun appel**
+pour les titres ; il prend les éléments que la page du projet a déjà lus pour le compte courant (`ProjectContext.items`, une
+lecture groupée sous contrôle d'accès, rechargée après chaque écriture, d'où le suivi du renommage). Donc : aucune lecture par
+nœud, aucun appel « pour voir », aucun refus possible au Journal. Garde : `schemas-t2-garde-paquets` tient la liste fermée des
+méthodes appelées par l'écran et refuse `items.get` / `items.list` dans ses sources. Si la coordination préfère
+`callIfAllowed('items.list')`, le changement tient dans `features/diagrams/task-labels.ts` et l'appelant.
+
+**Constat (hors de mes fichiers).** La page du projet ne s'affiche que si le compte lit `items.list` du projet sans condition
+(`ProjectPage.tsx` : `ctx` exige `items.data`). Un compte qui lit les documents mais pas les éléments, ou seulement un type, ne
+voit donc aucun onglet — « Schémas » compris. Le cas « lit le schéma, pas la tâche » n'existe à l'écran que pour une tâche
+supprimée, ou d'un autre projet (fichier venu d'ailleurs) : c'est ce que l'e2e éprouve.
+
+**Contrat ajouté à T2** : `documents.listDiagrams` (lecture, journal § 8 de `docs/CONTRACTS.md`) — `DocumentSummary` ne porte pas
+le nom du fichier ; la méthode passe par `documents.list` au travers du répartiteur (mêmes droits, même filtrage du résultat).
+
+**Fichiers.**
+- Nouveaux : `src/renderer/components/diagram/{DiagramCanvas.tsx,flow.ts,layout.ts,open-request.ts,diagram.css}` ;
+  `src/renderer/features/diagrams/{index.tsx,DiagramsTab.tsx,DiagramEditor.tsx,NewDiagramDialog.tsx,ExportActions.tsx,extras.tsx,
+  model-ops.ts,task-labels.ts,kinds.ts,diagrams.css}` ; `tests/unit/schemas-t2-garde-paquets.test.ts` ;
+  `tests/unit-web/schemas-t2-{operations,disposition,taches}.test.ts` ; `tests/integration/schemas-t2-export-svg.test.ts` ;
+  `tests/e2e/schemas-t2-carte.spec.ts`, `tests/e2e/schemas-t2-carte-reliee.spec.ts`.
+- Modifiés (mes fichiers) : `src/backend/modules/documents/diagram-store.ts` (`listDiagrams`), `diagram-export.ts` (SVG).
+- Passages et fichiers partagés, **ajouts seuls** : `src/core/contracts/api/documents.ts` (+6) ;
+  `src/backend/modules/documents/index.ts` (+2 et un import complété sur ma ligne) ; `src/core/access/catalog.ts` (+1, dans le
+  bloc SCHEMAS) ; `src/renderer/features/registry.ts` (+2) ; `src/renderer/styles.css` (+38, jetons dans les deux blocs) ;
+  `src/renderer/features/documents/DocumentView.tsx` (+15) ; `docs/guide/04-projets-vues.md` (+76) ; `docs/CONTRACTS.md` (+1) ;
+  `docs/DEPENDENCIES.md` (+7 dans mon paragraphe de revue : avis construit, `graphlib` inclus dans le fichier de dagre).
+
+**Essais rouges d'abord.** `schemas-t2-operations` : rouge (module absent), puis 17 verts. `schemas-t2-export-svg` : 5 rouges
+sur 6, puis 6 verts. Premier passage de l'e2e : rouge sur un **vrai défaut** (première lettre perdue en tapant le libellé juste
+après Alt + N : le champ recevait le focus trop tard) — corrigé (focus posé au rendu, `useLayoutEffect`). Autre défaut trouvé
+par l'e2e : « Ouvrir dans Schémas » n'ouvrait rien (la demande d'ouverture était relue puis effacée) — corrigé.
+`schemas-t2-disposition` et `schemas-t2-taches` ont été écrits avec leur code (pas de passage rouge) ; ils sont couverts par
+les mutations ci-dessous.
+
+**Vérifications exécutées (résultats).**
+- `npm run typecheck`, `npm run lint:boundaries`, `npm run licenses` : passent.
+- `npx vitest run` sur 85 fichiers (tous les `schemas-*`, les inventaires d'API, de droits, d'onglets et de styles, licences,
+  paquet, migrations figées) : **1 719 réussis, 0 échoué, 1 ignoré** (ignoré existant, hors chantier).
+- `node scripts/build.mjs` : « Build terminé », 66 paquets regroupés (51 avant), contrôle après regroupement passé.
+- `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/schemas-t2-carte.spec.ts
+  tests/e2e/schemas-t2-carte-reliee.spec.ts tests/e2e/bao3-gantt.spec.ts --trace off` : **8 réussis, 0 échoué**. Les e2e
+  relèvent toute requête de la fenêtre (aucune hors du poste), toute violation de la politique de contenu (aucune) et toute
+  erreur de console (aucune).
+- Mutations : 15 au niveau unitaire et intégration, **15 tuées** (une avait d'abord survécu : contrôle de l'extension à la
+  lecture — essai durci avec un fichier `.json` au contenu de schéma) ; 1 au niveau e2e (collage non refusé, produit
+  reconstruit) : tuée.
+
+**Limites de T2a.**
+- Pas de repli de branche, pas de sélection multiple, pas de coupe automatique du libellé à l'écran au-delà de trois lignes.
+- Les liens sont des segments droits ; un lien tiré à la souris part du bord droit d'un nœud vers le bord gauche d'un autre.
+- La liste des schémas ne dit pas la sorte (carte, procédure) : elle n'est connue qu'à l'ouverture (aucune lecture de fichier).
+- Annuler (Ctrl + Z) garde 50 états, le temps de l'ouverture du schéma ; il n'y a pas de « Rétablir ».
+- Contrastes des jetons sombres choisis à la main (encre claire sur fonds foncés), non mesurés par un outil (le dépôt n'a pas
+  axe-core) ; les attributs d'accessibilité sont prouvés par l'e2e.
+- Poids : deux morceaux chargés à la demande, `DiagramCanvas` 188 Kio et `layout` 48 Kio (non compressés).

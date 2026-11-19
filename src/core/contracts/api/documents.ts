@@ -891,6 +891,11 @@ export const documentsParams = {
     overwrite: z.boolean().optional(),
   }),
   /**
+   * SCHEMAS — **liste les schémas** d'un projet : les documents de `documents.list` (même contrôle d'accès, même filtrage du résultat :
+   * la méthode passe par elle) dont le fichier est un schéma (`.posschema`). Lecture seule, non captée.
+   */
+  'documents.listDiagrams': z.strictObject({ projectId: idSchema, includeArchived: z.boolean().optional() }),
+  /**
    * État du convertisseur facultatif du poste (mission 4 de L, FMT-4 et FMT-5) : détection, version et conversion
    * témoin par famille ; `refresh` refait la détection (sinon résultat mémorisé). Lecture seule.
    */
@@ -1193,6 +1198,7 @@ export interface DocumentsResults {
   /** SCHEMAS : fichier écrit, format, version exportée, empreinte, taille ; `replaced` : un fichier existant confirmé a été remplacé. */
   'documents.exportDiagram': { path: string; format: DiagramExportFormat; version: number; sha256: string; size: number; replaced: boolean };
   'documents.exportDiagramPng': { path: string; format: 'png'; version: number; width: number; height: number; sha256: string; size: number; replaced: boolean };
+  'documents.listDiagrams': DocumentSummary[];
   'documents.converterStatus': ConverterStatus;
   /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
   'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string; replaced: boolean };

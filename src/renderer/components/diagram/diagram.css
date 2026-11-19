@@ -1,0 +1,157 @@
+/* Canevas des schémas (chantier SCHEMAS). Couleurs : jetons `--diagram-…` de `styles.css` (blocs clair et sombre) et jetons
+   communs du produit ; aucune couleur écrite en dur ici, aucune police, aucune adresse. */
+.diagram-canvas {
+  height: 520px;
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.diagram-canvas .react-flow {
+  --xy-background-color: var(--surface);
+  --xy-background-pattern-color: var(--border);
+  --xy-edge-stroke: var(--diagram-line);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-label-color: var(--text);
+  --xy-edge-label-background-color: var(--surface);
+  --xy-handle-background-color: var(--diagram-line);
+  --xy-handle-border-color: var(--surface);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--surface-2);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: var(--surface);
+  font: inherit;
+  color: var(--text);
+}
+.diagram-canvas .react-flow__attribution a {
+  color: var(--text-2);
+}
+.diagram-canvas .react-flow__node-diagram,
+.diagram-canvas .react-flow__node-lane {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.diagram-canvas .react-flow__edge.diagram-edge .react-flow__edge-path {
+  stroke: var(--diagram-line);
+}
+.diagram-canvas .react-flow__arrowhead polyline {
+  stroke: var(--diagram-line);
+  fill: var(--diagram-line);
+}
+
+.diagram-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  color: var(--diagram-ink);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  cursor: grab;
+}
+.diagram-node__shape {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  background: var(--diagram-bg);
+  border: 1.5px solid var(--diagram-border);
+  border-radius: 6px;
+}
+.diagram-node__text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 6px);
+  overflow: hidden;
+}
+.diagram-node__label {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.diagram-node__task {
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--diagram-ink);
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.diagram-node__task::before {
+  content: '↗ ';
+}
+.diagram-node--start .diagram-node__shape,
+.diagram-node--end .diagram-node__shape {
+  border-radius: 999px;
+}
+/* Fin : trait épais (l'information n'est jamais portée par la seule couleur). */
+.diagram-node--end .diagram-node__shape {
+  border-width: 3px;
+}
+.diagram-node--decision .diagram-node__shape {
+  border: 0;
+  border-radius: 0;
+  background: var(--diagram-border);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.diagram-node--decision .diagram-node__shape::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: var(--diagram-bg);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.diagram-node--decision .diagram-node__text {
+  max-width: 60%;
+}
+.diagram-node.is-selected .diagram-node__shape {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.diagram-node--decision.is-selected {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.diagram-color--neutral { --diagram-bg: var(--diagram-neutral-bg); --diagram-border: var(--diagram-neutral-border); }
+.diagram-color--blue { --diagram-bg: var(--diagram-blue-bg); --diagram-border: var(--diagram-blue-border); }
+.diagram-color--green { --diagram-bg: var(--diagram-green-bg); --diagram-border: var(--diagram-green-border); }
+.diagram-color--yellow { --diagram-bg: var(--diagram-yellow-bg); --diagram-border: var(--diagram-yellow-border); }
+.diagram-color--orange { --diagram-bg: var(--diagram-orange-bg); --diagram-border: var(--diagram-orange-border); }
+.diagram-color--red { --diagram-bg: var(--diagram-red-bg); --diagram-border: var(--diagram-red-border); }
+.diagram-color--purple { --diagram-bg: var(--diagram-purple-bg); --diagram-border: var(--diagram-purple-border); }
+
+.diagram-lane {
+  box-sizing: border-box;
+  background: var(--diagram-lane-bg);
+  border: 1px solid var(--diagram-lane-border);
+  pointer-events: none;
+}
+.diagram-lane__header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 4px 6px;
+  border-right: 1px solid var(--diagram-lane-border);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

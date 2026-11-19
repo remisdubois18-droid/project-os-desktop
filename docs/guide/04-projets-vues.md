@@ -1139,6 +1139,83 @@ On imprime 30 colonnes, 500 cartes par colonne et 2 000 cartes au plus à la foi
 
 **Ce qui n'est pas essayé.** Windows, une imprimante réelle, un tableau de plusieurs milliers de cartes.
 
+## Les schémas
+
+L’onglet **Schémas** d’un projet sert à dessiner une **carte d’idées** : une idée centrale et ses branches. Il est
+présent dès que la méthode du projet a un type de document.
+
+Un schéma est un **document du projet**. Il se retrouve donc aussi dans l’onglet « Documents », avec ses versions.
+**Chaque enregistrement fait une nouvelle version** ; les versions précédentes sont gardées.
+
+### Créer un schéma
+
+1. Ouvrez l’onglet **Schémas**, puis cliquez sur **Nouveau schéma**.
+2. Donnez un titre. Si la méthode a plusieurs types de document, choisissez-en un.
+3. Cliquez sur **Créer le schéma** : il s’ouvre avec son premier nœud, qui porte le titre.
+
+### Ce que montre l’écran
+
+- À gauche, le **dessin**. Un nœud se déplace à la souris ; un lien se tire d’un nœud vers un autre.
+- À droite, le **plan du schéma** : la même carte, en liste. Il est toujours présent et se lit avec un lecteur
+  d’écran. C’est lui qui porte la sélection.
+- Sous le plan, le **nœud choisi** : son libellé, sa couleur, la tâche reliée, ses liens.
+
+### Tout faire au clavier
+
+Placez-vous dans le plan du schéma (touche Tab), puis :
+
+| Geste | Touches |
+|---|---|
+| Choisir un nœud | flèches haut et bas |
+| Ajouter une branche sous le nœud choisi | Alt + N, saisir le libellé, Entrée |
+| Renommer | F2, saisir, Entrée (Échap abandonne) |
+| Relier à un autre nœud | Alt + L, choisir le nœud, puis « Relier » |
+| Déplacer | Alt + flèches (avec Maj : grand pas) |
+| Supprimer | Suppr |
+| Annuler le dernier changement | Ctrl + Z |
+| Enregistrer | Ctrl + S |
+
+Chaque changement est annoncé par une courte phrase au-dessus du dessin. **Disposer automatiquement** range la carte
+de gauche à droite.
+
+Supprimer une branche supprime aussi ses sous-branches ; l’application le demande d’abord.
+
+### Relier une branche à une tâche
+
+Dans « Nœud choisi », la liste **Tâche reliée** propose les tâches du projet. La branche montre alors la référence et
+le titre de la tâche, et **ce titre suit la tâche** quand elle est renommée.
+
+- Le schéma ne garde qu’un **lien** vers la tâche, jamais son titre. Le plan rangé pour la recherche ne le contient pas
+  non plus.
+- Une tâche supprimée, ou que votre compte ne peut pas lire, s’affiche « Tâche non accessible », sans rien dire de plus.
+- Une branche peut rester libre : « Aucune (branche libre) ».
+- Une branche « fille » ne crée pas de sous-tâche : le lien dit seulement « cette branche désigne cette tâche ».
+
+### Enregistrer
+
+**Enregistrer** fait la version suivante. Si quelqu’un a enregistré une version depuis que vous avez ouvert le schéma,
+l’enregistrement est refusé et rien n’est écrasé : fermez, rouvrez le schéma, puis refaites vos changements sur la
+dernière version.
+
+Sans le droit de modifier le document, le schéma s’ouvre en **lecture seule**.
+
+### Exporter
+
+**Exporter en SVG…** écrit une image vectorielle du schéma, à l’emplacement de votre choix. L’export part de la
+**version enregistrée** : enregistrez d’abord. Un fichier existant n’est remplacé qu’après votre confirmation.
+
+### Limites à connaître
+
+- Un libellé est du **texte simple** : 300 caractères au plus, sans saut de ligne. Une image ou un fichier ne se colle
+  pas dans un schéma ; d’un texte mis en forme, seul le texte est gardé.
+- Un schéma compte au plus 2 000 nœuds et 10 000 liens ; son fichier, 4 Mio.
+- Dans l’image exportée, un libellé trop long pour son nœud est coupé et fini par « … » ; le plan le garde en entier.
+- Un fichier de schéma modifié hors de l’application est relu avec méfiance : s’il n’est plus valide, l’application
+  refuse de l’ouvrir et le dit ; les versions précédentes restent dans l’onglet « Documents ».
+- Dans l’onglet « Documents », le bouton **Ouvrir dans Schémas** mène au schéma. « Ouvrir pour modifier » lancerait un
+  programme du poste, qui ne connaît pas ce format.
+- La mention « React Flow », en bas du dessin, nomme la bibliothèque qui l’affiche. Un clic dessus n’ouvre rien.
+
 ## Rappels et notifications
 
 Le bouton **Rappels**, en haut de l’écran de l’espace, affiche le nombre de rappels du jour. Il ouvre le panneau

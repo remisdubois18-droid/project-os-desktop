@@ -13,7 +13,8 @@
 import { readFileSync, statSync } from 'node:fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import { DIAGRAM_LIMITS, diagramOutline, isDiagramFileName, parseDiagramBytes, type DiagramModel } from '../../../core/diagrams';
+import { DIAGRAM_FILE_EXTENSION, DIAGRAM_LIMITS, diagramOutline, isDiagramFileName, parseDiagramBytes, type DiagramModel } from '../../../core/diagrams';
+import type { ModuleContext } from '../types';
 import type { DocumentService } from './service';
 
 export interface StoredDiagram {
@@ -69,4 +70,17 @@ export function readDiagram(documents: DocumentService, p: ApiParams<'documents.
     content: stored.model,
     outline: diagramOutline(stored.model),
   };
+}
+
+/**
+ * `documents.listDiagrams` : les schémas du projet. La liste vient de `documents.list` **par le répartiteur** (`ctx.app.call` : même
+ * contrôle d'accès, même filtrage du résultat qu'un appel de l'écran) ; on n'en garde que les documents dont le fichier est un schéma.
+ * Aucune lecture de fichier : la sorte (carte, procédure) n'est connue qu'à l'ouverture.
+ */
+export async function listDiagrams(ctx: ModuleContext, p: ApiParams<'documents.listDiagrams'>): Promise<ApiResult<'documents.listDiagrams'>> {
+  const session = ctx.requireSession();
+  const listed = await ctx.app.call('documents.list', { projectId: p.projectId, ...(p.includeArchived !== undefined ? { includeArchived: p.includeArchived } : {}) });
+  const rows = session.db.all<{ document_id: string }>('SELECT document_id FROM document_details WHERE project_id = ? AND lower(working_path) LIKE ?', p.projectId, `%${DIAGRAM_FILE_EXTENSION}`);
+  const ids = new Set(rows.map((r) => r.document_id));
+  return listed.filter((d) => ids.has(d.item.id));
 }

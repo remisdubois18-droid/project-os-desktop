@@ -237,6 +237,11 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
   d'`electron-builder` (outil de construction, non distribué) ; aucune ne touche un des 22 paquets ajoutés.
 - **Paquets écartés** (réponses du propriétaire, étude § 3) : aucun `tldraw`, `@tldraw/*`, `@excalidraw/*`, `mind-elixir` ni
   `bpmn-js` n'est installé ; garde `tests/unit/schemas-t2-garde-paquets.test.ts` (verrou et sources).
+- **Avis de licence construit** (constaté après `node scripts/build.mjs`, 2026-11-19) : `dist/THIRD_PARTY_NOTICES.txt` cite 15 des 16 paquets de
+  code (66 paquets regroupés, 51 avant) ; `@dagrejs/graphlib` n'a pas d'entrée à lui, car le fichier ESM de `@dagrejs/dagre` 3.1.3 contient déjà
+  son code (aucun `import` de `@dagrejs/graphlib` dans `dist/dagre.esm.js`) : même auteur, même texte MIT, même empreinte que l'avis de dagre.
+  Les six `@types/d3-*` ne portent aucun code et ne sont pas regroupés. Le canevas et la disposition sont deux morceaux chargés à la demande
+  (`DiagramCanvas`, 188 Kio ; `layout`, 48 Kio, non compressés), hors du morceau principal ; essai `tests/e2e/schemas-t2-carte.spec.ts`.
 - **Portée** : `SCOPED_EXTERNAL` (`scripts/dependency-scopes.mjs`) borne `@xyflow/react`, sa feuille et `@dagrejs/dagre` à
   `renderer/components/diagram/` ; aucune entrée dans `LAYER_EXTERNAL`.
 

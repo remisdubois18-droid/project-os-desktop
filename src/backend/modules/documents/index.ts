@@ -29,7 +29,7 @@ import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/p
 import { exportBoard } from './export-board';
 import { exportTimeline } from './timeline-pdf';
 // SCHEMAS (ajout) : lecture et exports d'un schéma (fichiers `diagram-*.ts` du chantier).
-import { readDiagram } from './diagram-store';
+import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
@@ -193,6 +193,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.createDiagram': (p) => d().createDiagram(p),
     'documents.saveDiagramVersion': (p) => d().saveDiagramVersion(p),
     'documents.readDiagram': (p) => readDiagram(d(), p),
+    'documents.listDiagrams': (p) => listDiagrams(ctx, p),
     'documents.exportDiagram': (p) => exportDiagram(ctx, d(), p),
     'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, d(), p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
@@ -450,6 +451,7 @@ export const documentsModule: BackendModule = {
       'documents.exportTimelinePdf',
       // SCHEMAS (ajout) : lecture et exports d'un schéma, jamais captés.
       'documents.readDiagram',
+      'documents.listDiagrams',
       'documents.exportDiagram',
       'documents.exportDiagramPng',
       'documents.exportProjectXml',
