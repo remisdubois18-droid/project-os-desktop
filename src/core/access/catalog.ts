@@ -1061,19 +1061,22 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // un projet reçoit ainsi, dans ses champs « personne », les personnes sans compte et les autres écritures ; un compte sans aucune attribution
   // ne la reçoit pas (ni `anyAccount` ni « toujours permise »). Elle ne rend que des noms, le compte lié, les autres écritures et les refus
   // mémorisés : aucune donnée de projet, aucune date de projet, aucune charge.
-  // Écritures (RES-PERS2, réponse du propriétaire du 2026-11-18, D-255 : « aussi les chefs de projet ») : inscrire, renommer, lier ou délier,
-  // fusionner, défaire une fusion, refuser une proposition et lever ce refus sont des **écritures ordinaires** (nature `write`), groupe
+  // Écritures (RES-PERS2, réponses du propriétaire du 2026-11-18 — D-255 : « aussi les chefs de projet » ; D-256, retirer : « Oui, eux aussi ») :
+  // inscrire, renommer, lier ou délier, retirer, fusionner, défaire une fusion, refuser une proposition et lever ce refus sont des
+  // **écritures ordinaires** (nature `write`), groupe
   // « Comptes et droits » (aucun groupe nouveau), cible l'espace, accordées dès que le compte tient sans règle une écriture qui les couvre sur
   // **au moins une portée** (`anyScope`) : l'Administrateur ; un rôle copié de « Responsable de projet » (toutes les écritures), même attribué
   // sur un seul projet ; un rôle fait main qui accorde toutes les écritures, ce groupe en écriture, ou la capacité nommée. Pas le
   // Contributeur, le Valideur ni l'Observateur (écritures par d'autres groupes ou capacités nommées). La liste est commune à l'espace : la
-  // tenir sur un projet, c'est la tenir pour tout l'espace. Retirer une personne reste d'administration (question au propriétaire, fiche
-  // RES-PERS2). Fusionner exige toujours la confirmation d'une personne (`confirmed: true`, contrat `people.merge`) : le droit n'en dispense pas.
+  // tenir sur un projet — ou sur un seul objet, ou un seul type d'élément — c'est la tenir pour tout l'espace, retirer compris (portée
+  // acceptée par le propriétaire, D-256 : « Oui, ça me va »). Plus aucune écriture de la liste n'est d'administration. Fusionner exige
+  // toujours la confirmation d'une personne (`confirmed: true`, contrat `people.merge`) : le droit n'en dispense pas ; retirer garde sa
+  // fenêtre de confirmation à l'écran.
   'people.list': r('Lire la liste des personnes', 'access', WS, { anyScope: true }),
   'people.add': w('Inscrire une personne sans compte dans la liste des personnes', 'access', WS, { anyScope: true }),
   'people.rename': w('Renommer une personne de la liste', 'access', WS, { anyScope: true }),
   'people.setAccount': w('Lier une personne de la liste à un compte, ou la délier', 'access', WS, { anyScope: true }),
-  'people.remove': a('Retirer une personne de la liste', 'access'),
+  'people.remove': w('Retirer une personne de la liste', 'access', WS, { anyScope: true }),
   'people.merge': w('Fusionner deux noms d’une même personne (après confirmation)', 'access', WS, { anyScope: true }),
   'people.unmerge': w('Défaire la fusion de deux noms d’une même personne', 'access', WS, { anyScope: true }),
   'people.markDistinct': w('Noter que deux noms voisins sont deux personnes différentes (la fusion n’est plus proposée)', 'access', WS, { anyScope: true }),

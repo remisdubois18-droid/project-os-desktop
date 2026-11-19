@@ -167,14 +167,14 @@ describe('RES-PERS : en équipe', () => {
     return { ...w, admin, other };
   }
 
-  // RES-PERS2 (D-255, « aussi les chefs de projet ») : les écritures sont devenues des écritures ordinaires, sauf retirer (voir `res-pers2-suite.test.ts`).
-  it('catalogue : lecture ordinaire (toute portée), écritures ordinaires de l’espace (retirer : administration), jamais la règle par défaut, « toujours permise » ni « tout compte »', () => {
+  // RES-PERS2 (D-255, « aussi les chefs de projet » ; D-256, retirer : « Oui, eux aussi ») : toutes les écritures sont des écritures ordinaires (voir `res-pers2-suite.test.ts`).
+  it('catalogue : lecture ordinaire (toute portée), écritures ordinaires de l’espace (retirer compris), jamais la règle par défaut, « toujours permise » ni « tout compte »', () => {
     const rules = buildRules(API_MODULE_PARAMS);
     expect(rules.get('people.list')).toMatchObject({ nature: 'read', group: 'access', anyScope: true });
     expect(rules.get('people.list')!.anyAccount).toBeUndefined();
     expect(rules.get('people.list')!.always).toBeUndefined();
     for (const m of ['people.add', 'people.rename', 'people.setAccount', 'people.remove', 'people.merge', 'people.unmerge']) {
-      expect(rules.get(m), m).toMatchObject(m === 'people.remove' ? { nature: 'admin', group: 'access' } : { nature: 'write', group: 'access', anyScope: true });
+      expect(rules.get(m), m).toMatchObject({ nature: 'write', group: 'access', anyScope: true });
       expect(rules.get(m)!.always, m).toBeUndefined();
       expect(rules.get(m)!.anyAccount, m).toBeUndefined();
     }
