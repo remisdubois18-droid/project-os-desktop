@@ -9,6 +9,20 @@ import { calendarFor } from '../domain/workcal-resolve';
 import { countWorkdays, MAX_DATE, MIN_DATE, type WorkCalendar } from '../domain/workdays';
 import type { CommunicationContext, ContextSection } from './model';
 
+/**
+ * Valeurs du dernier point d'avancement (BAO-7, D-259), déjà calculées par le serveur (`report.latest`, même forme que
+ * `ReportContextValues` du contrat `reports`) : météo dite en mots, « fait depuis le dernier point », écarts.
+ */
+export interface ContextReport {
+  weather: string;
+  weatherNote: string | null;
+  since: string[];
+  /** Phrase rendue quand `since` est vide (premier point, ou rien de changé). */
+  sinceEmpty: string;
+  /** `null` : aucune section d'écarts lue (variable absente). */
+  gaps: string[] | null;
+}
+
 export interface ContextRisk {
   ref: string;
   title: string;
@@ -43,6 +57,8 @@ export interface ContextInput {
   risks?: ContextRisk[] | null;
   /** Dernière version publiée du compte rendu choisi ; absent : variables du compte rendu absentes. */
   minutes?: ContextMinutes | null;
+  /** Dernier point d'avancement (BAO-7) ; absent ou `null` : variables `meteo`, `meteo_commentaire`, `fait_depuis`, `ecarts` absentes. */
+  report?: ContextReport | null;
 }
 
 const MAX_RISKS = 10;
@@ -146,5 +162,9 @@ export function buildCommunicationContext(input: ContextInput): CommunicationCon
     reunion: { kind: 'text', value: minutes ? nonEmpty(minutes.meetingTitle) : null },
     version_compte_rendu: { kind: 'text', value: minutes ? `version ${minutes.version} publiée le ${frenchDate(minutes.publishedAt)}` : null },
     compte_rendu: { kind: 'sections', sections: minutes ? minutes.sections.map((s) => ({ title: s.title, body: s.body })) : null },
+    meteo: { kind: 'text', value: input.report ? nonEmpty(input.report.weather) : null },
+    meteo_commentaire: { kind: 'text', value: input.report ? nonEmpty(input.report.weatherNote) : null },
+    fait_depuis: { kind: 'list', items: input.report ? input.report.since : null, empty: input.report?.sinceEmpty ?? '' },
+    ecarts: { kind: 'list', items: input.report?.gaps ?? null, empty: 'Aucun écart relevé.' },
   };
 }
