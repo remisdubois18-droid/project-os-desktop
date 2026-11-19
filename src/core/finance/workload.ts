@@ -361,8 +361,9 @@ export function computeWorkload(
   capacities: Record<string, number> = {},
   days?: WorkloadDaysParam,
   people?: PeopleDirectory | null,
+  assignments?: ReadonlyMap<string, readonly { resource: string; percent: number }[]> | null,
 ): WorkloadSummary {
-  return computeWorkloadDetailed(def, state, items, capacities, days, people).summary;
+  return computeWorkloadDetailed(def, state, items, capacities, days, people, assignments).summary;
 }
 
 /**
@@ -400,6 +401,12 @@ export function computeWorkloadDetailed(
   capacities: Record<string, number> = {},
   days?: WorkloadDaysParam,
   people?: PeopleDirectory | null,
+  /**
+   * BAO-5 (facultatif) : affectations des éléments à plusieurs personnes (`core/resources`, identifiant d'élément → parts en %). La charge d'un
+   * élément affecté est comptée **par part**, chaque part sous sa personne et avec ses jours de travail ; le reste (100 % − total) reste sur la
+   * ressource du champ ; une part sans nom (personne retirée de la liste) est comptée « sans ressource ». Absent, `null` ou élément sans part : inchangé.
+   */
+  assignments?: ReadonlyMap<string, readonly { resource: string; percent: number }[]> | null,
 ): { summary: WorkloadSummary; calendarFallback: number; unusableDates: number; grouped: Map<string, string> } {
   const config = state.config?.workload;
   if (!config) return { summary: emptySummary(state), calendarFallback: 0, unusableDates: 0, grouped: new Map() };
@@ -452,6 +459,26 @@ export function computeWorkloadDetailed(
     const start = usableDate(rawStart);
     const end = usableDate(rawEnd);
     if ((rawStart !== null && start === null) || (rawEnd !== null && end === null)) unusableDates++;
+    // BAO-5 : élément affecté — une entrée par personne (parts d'une même personne réunies, reste compris), chacune avec ses jours de travail.
+    const parts = assignments?.get(it.id);
+    if (parts && parts.length > 0) {
+      const byResource = new Map<string | null, number>();
+      for (const part of parts) {
+        const who = part.resource.trim() ? personOf(part.resource.trim()) : null;
+        byResource.set(who, (byResource.get(who) ?? 0) + part.percent);
+      }
+      const rest = 100 - parts.reduce((acc, part) => acc + part.percent, 0);
+      if (rest > 1e-9) byResource.set(resource, (byResource.get(resource) ?? 0) + rest);
+      let fallback = false;
+      for (const [who, percent] of byResource) {
+        const partLoad = roundAmount((load * percent) / 100);
+        const partSpread = distributeLoadDetailed(kind, partLoad, start, end, days === null ? null : daysOf(who).calendar);
+        if (partSpread.fallback) fallback = true;
+        entries.push({ resource: who, contribution: { itemId: it.id, ref: it.ref, title: it.title, load: partLoad }, shares: partSpread.shares });
+      }
+      if (fallback) calendarFallback++;
+      continue;
+    }
     const spread = distributeLoadDetailed(kind, load, start, end, days === null ? null : daysOf(resource).calendar);
     if (spread.fallback) calendarFallback++;
     entries.push({ resource, contribution: { itemId: it.id, ref: it.ref, title: it.title, load }, shares: spread.shares });
