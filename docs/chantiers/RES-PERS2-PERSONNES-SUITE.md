@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/res-pers2`
 - **UC** : UC-18, UC-16
-- **État** : actif — session du 2026-11-18 ; livré sur la branche du chantier, **à intégrer et à vérifier sur le produit assemblé** par l'orchestrateur
+- **État** : actif — session du 2026-11-18, relance 1 du 2026-11-19 ; livré sur la branche du chantier, **à intégrer et à vérifier sur le produit assemblé** par l'orchestrateur
 - **Niveau du modèle** : **niveau 3, Fable 5.2** (données personnelles), signalé au propriétaire
 - **Mission** : Suites de RES-PERS (chantier clos), d'après les réponses du propriétaire du 2026-11-18 (D-255) : « liste des personnes »
   → « Aussi les chefs de projet » ; proposition « deux personnes différentes » → « Oui, ne plus proposer ». Trois choses à construire :
@@ -49,6 +49,8 @@
 - `src/core/access/catalog.ts` : le bloc commenté « RES-PERS » (l. 1045-1059) devient le bloc « RES-PERS — RES-PERS2 » ; **seules** permises
   dans ce bloc : la nature des cinq écritures citées au point A des Précisions (`a(...)` → `w(..., { anyScope: true })`), son commentaire,
   et deux entrées nouvelles (refus, levée du refus). Aucune autre ligne du fichier, **aucun groupe nouveau** dans `ACCESS_GROUPS`.
+  **Extension du 2026-11-19 (relance 1, D-256, par l'orchestrateur)** : dans ce même bloc, `people.remove` passe aussi de `a(...)` à
+  `w(..., { anyScope: true })`, avec le commentaire du bloc ; rien d'autre.
 - `src/backend/modules/sync/recovery-fields.ts` : deux entrées `station(...)` pour les deux méthodes nouvelles, à la suite du bloc RES-PERS
   (l. 488-494), même texte (tables citées : ajouter `people_distinct`) ; rien d'autre dans `sync/**`.
 - `docs/guide/06-risques-budget.md` : la section « Personnes : liste, choix et fusion confirmée » (paragraphes de RES-PERS, chantier clos),
@@ -106,15 +108,20 @@
   copiés de « Responsable de projet », **existants compris**, même attribués sur un seul projet ; tout rôle fait main qui accorde
   « toutes les écritures ». Pas : Contributeur, Valideur, Observateur (écritures par groupes `items`, `links`, `meetings`, `documents` ou
   capacités nommées), lecteur, compte sans attribution.
-- `people.remove` **reste « administration »** : la mission ne cite pas « retirer » (question 1). `people.list` inchangée.
+- ~~`people.remove` **reste « administration »** : la mission ne cite pas « retirer » (question 1).~~ **Extension du 2026-11-19 (relance 1,
+  D-256)** — réponse du propriétaire à la question 1, mot pour mot : « Oui, eux aussi ». L'orchestrateur étend ce point : `people.remove`
+  passe, comme les cinq autres et les deux méthodes du refus, en **nature `write`**, groupe `access`, cible l'espace, **`anyScope: true`** :
+  **huit écritures ordinaires, plus aucune d'administration** dans le module. Le retrait garde sa fenêtre de confirmation à l'écran.
+  `people.list` inchangée.
 - `presets.ts` **n'est pas modifié** (il n'en a pas besoin) ; aucun groupe nouveau ; la portée est l'espace : la liste est commune à
-  l'espace, un chef de projet attribué sur un projet la tient pour tout l'espace (question 2).
+  l'espace, un chef de projet attribué sur un projet la tient pour tout l'espace (question 2 — réponse du propriétaire du 2026-11-18,
+  D-256 : « Oui, ça me va »).
 - À l'écran : `PEOPLE_NO_RIGHT` (`people-messages.ts` l. 13, « seul l'Administrateur l'écrit ») et la ligne du guide l. 118 deviennent
   fausses : les réécrire (« l'Administrateur et les responsables de projet »). L'écran lit déjà le droit par `permissionFor` /
   `callIfAllowed` (`merge-dialog.tsx` l. 66-75, `PeopleList.tsx`) : aucune règle de rôle codée dans l'écran.
 - Essais à adapter (attribués) : `tests/integration/res-pers-personnes.test.ts` l. 170-200 (« écritures d'administration ») ; ajouter un
-  rôle copié du préréglage `responsable-projet` attribué sur **un** projet, qui écrit ; un Contributeur qui n'écrit pas ; `people.remove`
-  refusé au Responsable. Rejouer aussi `tests/unit/access.test.ts`, `tests/integration/access.test.ts`, `tests/unit/acces-lecture-seule-regle.test.ts`
+  rôle copié du préréglage `responsable-projet` attribué sur **un** projet, qui écrit ; un Contributeur qui n'écrit pas ; ~~`people.remove`
+  refusé au Responsable~~ (relance 1 : `people.remove` **accordé** au Responsable, refusé aux autres). Rejouer aussi `tests/unit/access.test.ts`, `tests/integration/access.test.ts`, `tests/unit/acces-lecture-seule-regle.test.ts`
   et l'e2e `team-setup.spec.ts` (écran des rôles : un libellé contenant « écriture » l'a déjà cassé, D-255) ; un rouge dans un essai d'un
   autre chantier : **Demande**, l'orchestrateur l'adapte.
 
@@ -170,20 +177,30 @@ entrée de menu (demande 5) ; capacités sous plusieurs écritures (règle prude
 1. **Empreinte de migration** (`tests/unit/migrations-frozen.test.ts`, hors zone) : ajouter dans `INTEGRATED`, à côté de `people.0001_init` :
    `'people.0002_distinct': 'e1bdc132aca83083603ec4fe4a921d3d4547230833d9a188c00b0dfd05cd91c2',` (relevée deux fois par
    `MIGRATIONS_FINGERPRINTS_OUT`, avant et après les derniers commits). D'ici là l'essai de complétude est rouge, comme prévu par la fiche.
-2. **Ligne du § 8 de `docs/CONTRACTS.md`** à verser (texte proposé) :
-   `| 2026-11-18 | src/core/contracts/api/people.ts (people.markDistinct { names: [a, b] }, people.unmarkDistinct { names: [a, b] } ; PeopleState.distinct ; PersonDistinctRecord) ; src/core/people (directoryOf, planDistinct, isDistinctPair, distinctPairOf, PEOPLE_DISTINCT_MAX ; PeopleDirectory.distinct facultatif) ; nameWarnings reçoit un second paramètre facultatif « liste des personnes » ; src/core/access/catalog.ts (chantier RES-PERS2 ; UC-18, UC-16 ; D-255, D-256) | **Refus mémorisé et droits de la liste des personnes.** people.markDistinct enregistre « ce sont deux personnes différentes » pour deux écritures voisines (refus : même écriture, écritures non voisines, déjà fusionnées, autre écriture d'une personne ; redite sans effet) ; people.unmarkDistinct le lève (NOT_FOUND si absent). Ni alias ni personne écrits : un refus n'est jamais une fusion, sa levée non plus ; people.merge reste permise et confirmée, et n'efface pas le refus. mergeProposals et les signalements « écritures voisines » de la charge partagée taisent une paire refusée (écriture exacte, sameName). PeopleState gagne distinct (paires, date, auteur). Droits : people.add, rename, setAccount, merge, unmerge, markDistinct, unmarkDistinct passent en nature write, groupe access, cible l'espace, anyScope ; people.remove reste admin. Migration people.0002_distinct (table people_distinct, propre au poste). Le recalcul de la charge d'un lecteur partiel reçoit la liste des personnes. | Additif pour les méthodes ; **PeopleState.distinct est un champ nouveau obligatoire du résultat** (les lecteurs de people.list le reçoivent toujours) ; **changement de droits** : les écritures citées ne sont plus réservées à l'administration |`
+2. **Ligne du § 8 de `docs/CONTRACTS.md`** à verser (texte proposé, **mis à jour à la relance 1** : huit écritures, plus aucune `admin`) :
+   `| 2026-11-18 | src/core/contracts/api/people.ts (people.markDistinct { names: [a, b] }, people.unmarkDistinct { names: [a, b] } ; PeopleState.distinct ; PersonDistinctRecord) ; src/core/people (directoryOf, planDistinct, isDistinctPair, distinctPairOf, PEOPLE_DISTINCT_MAX ; PeopleDirectory.distinct facultatif) ; nameWarnings reçoit un second paramètre facultatif « liste des personnes » ; src/core/access/catalog.ts (chantier RES-PERS2 ; UC-18, UC-16 ; D-255, D-256) | **Refus mémorisé et droits de la liste des personnes.** people.markDistinct enregistre « ce sont deux personnes différentes » pour deux écritures voisines (refus : même écriture, écritures non voisines, déjà fusionnées, autre écriture d'une personne, borne PEOPLE_DISTINCT_MAX atteinte ; redite sans effet, dans un ordre ou dans l'autre) ; people.unmarkDistinct le lève (NOT_FOUND si absent ; la paire est cherchée dans les deux ordres). Ni alias ni personne écrits : un refus n'est jamais une fusion, sa levée non plus ; people.merge reste permise et confirmée, et n'efface pas le refus. mergeProposals et les signalements « écritures voisines » de la charge partagée taisent une paire refusée (écriture exacte, sameName). PeopleState gagne distinct (paires, date, auteur). Droits : les **huit** écritures — people.add, rename, setAccount, remove, merge, unmerge, markDistinct, unmarkDistinct — passent en nature write, groupe access, cible l'espace, anyScope ; **plus aucune écriture du module n'est admin** (people.remove comprise : réponse du propriétaire du 2026-11-18, D-256). Migration people.0002_distinct (table people_distinct, propre au poste). Le recalcul de la charge d'un lecteur partiel reçoit la liste des personnes. | Additif pour les méthodes ; **PeopleState.distinct est un champ nouveau obligatoire du résultat** (les lecteurs de people.list le reçoivent toujours) ; **changement de droits** : aucune écriture de la liste n'est plus réservée à l'administration — un compte qui tient sans règle une écriture qui les couvre sur une portée quelconque (un projet, un type, un objet) écrit la liste de l'espace, retirer compris |`
 3. **Hors périmètre vus en passant, non traités** : la phrase « capacité saisie sous une autre écriture » manque au recalcul d'un lecteur partiel
    (limite ci-dessous) — la lever demande de toucher `workloadOfReadItems` au-delà du passage borné (relire les capacités saisies, pas celles de la
    réponse regroupée) : à décider par le responsable de la zone UC08.
+
+4. **Export anonymisé, variante de casse du nom du compte qui exporte** (`src/backend/modules/backup/anonymize.ts`, zone SAV, hors du
+   passage borné) : la comparaison au nom de l'exportateur se fait sans casse (`norm`, l. 117, lue l. 181 et dans chaque collecte, dont
+   celle de `people_distinct`) ; un nom d'un refus qui ne diffère du nom de l'exportateur que par la casse (« marc petit » pour le compte
+   « Marc Petit ») est donc tenu pour le sien et n'est pas collecté comme nom à remplacer. Règle existante, la même pour `people` et
+   `people_aliases` ; lue dans le code, **non essayée** par ce chantier ; laissée telle quelle sur consigne (relance 1) : à décider par le
+   responsable de la zone SAV.
 
 ## Questions au propriétaire
 
 1. **Retirer une personne de la liste** : la mission cite inscrire, renommer, lier, fusionner, défaire une fusion — pas retirer. Choix
    prudent gardé : retirer reste à l'Administrateur. Les responsables de projet doivent-ils aussi pouvoir retirer une personne ?
+   **Réponse du propriétaire (mot pour mot, 2026-11-18, D-256) : « Oui, eux aussi ».** Appliquée à la relance 1 : `people.remove` en
+   écriture ordinaire, `anyScope` ; le retrait garde sa fenêtre de confirmation.
 2. **Portée** : la liste est commune à l'espace ; avec la règle proposée, un responsable de projet attribué sur **un seul** projet tient la
    liste de tout l'espace (et tout rôle fait main qui accorde « toutes les écritures » aussi, **même limité à un seul objet ou à
    un seul type d'élément** : `grantsFor` compte toutes les portées sans règle). Cela vous convient-il ? Choix gardé en attendant :
    la règle proposée ci-dessus, écrite au guide.
+   **Réponse du propriétaire (mot pour mot, 2026-11-18, D-256) : « Oui, ça me va ».** La règle est gardée ; le guide dit ce qu'elle permet.
 
 ## Journal
 
@@ -267,3 +284,108 @@ entrée de menu (demande 5) ; capacités sous plusieurs écritures (règle prude
 
   **Décisions ouvertes** : questions 1 (retirer par les responsables de projet) et 2 (portée : un seul projet tient la liste de l'espace) au
   propriétaire, choix prudents gardés tels qu'écrits ; demande 3 au coordinateur.
+
+- 2026-11-19 — **Relance 1** (même branche, à la suite de `81a7e66`). Rien n'est annoncé clos : l'orchestrateur intègre et vérifie sur le
+  produit assemblé. La session a été relancée une fois par le conteneur avant tout commit : le travail a été repris depuis l'arbre propre.
+
+  **Décision confirmée (propriétaire, 2026-11-18, D-256, mot pour mot)** — question 1 : « Oui, eux aussi » ; question 2 : « Oui, ça me va ».
+  Extension du point A par l'orchestrateur, écrite ci-dessus (point A, « Fichiers partagés », demande 2, questions 1 et 2).
+
+  **Point 1 — retirer accordé aux responsables de projet : fait.**
+  - `src/core/access/catalog.ts:1065` : `'people.remove': w('Retirer une personne de la liste', 'access', WS, { anyScope: true })` ; commentaire
+    du bloc réécrit (l. 1050-1060). Libellé inchangé (sans le mot « écriture »). Aucune autre ligne du fichier.
+  - `src/core/contracts/api/people.ts:24-25` : commentaire des droits (huit écritures ordinaires, plus aucune d'administration).
+  - `src/renderer/features/people/PeopleList.tsx` : note « réservé à l'Administrateur » et son import retirés ; commentaires l. 94 et l. 257 ;
+    `canRemove` toujours lu à part (l. 258) et seul à offrir le bouton (l. 228). La fenêtre de confirmation du retrait est gardée (l. 131-139).
+  - `src/renderer/features/people/people-messages.ts` : `PEOPLE_REMOVE_NOTE` supprimé.
+  - Essais : `tests/integration/res-pers2-suite.test.ts` l. 73 (catalogue : huit `write` + `anyScope`, liste des méthodes `people.*` lue au
+    catalogue, aucune `admin`), l. 94 (le Responsable d'un seul projet retire, alias compris), l. 124 (refus gardés : `people.remove` refusé au
+    Contributeur, au Valideur, à l'Observateur, au lecteur d'un projet, au compte sans attribution), l. 156 (« retirer refusé sous règle ») ;
+    `tests/integration/res-pers-personnes.test.ts` (catalogue) ; `tests/unit-web/res-pers2-ecran.test.ts` l. 58-72 ;
+    `tests/e2e/res-pers2-suite.spec.ts` l. 190-205 (Rita ouvre la fenêtre, « Garder » ne retire rien, puis retire) et l. 239-248 (Olga : ni
+    bouton, ni accès par le pont).
+
+  **Point 2 — guide : fait** (`docs/guide/06-risques-budget.md`, section des personnes seulement, l. 99-118 et l. 154). Dit : tout lecteur
+  d'un projet lit les noms, les autres écritures et les « personnes distinctes » avec leur auteur, même venus d'un projet qu'il ne lit pas ;
+  un Responsable d'un seul projet tient la liste de tout l'espace, comptes liés compris ; un rôle fait main « toutes les écritures » ou
+  « Comptes et droits » en écriture la tient aussi, même limité à un projet, un type ou un objet ; retirer efface les autres écritures et leur
+  signature (qui, quand) sans trace ni événement, et ne se défait pas ; comment ne pas donner ce droit.
+
+  **Point 3 — ordre des paires : fait.** `src/backend/modules/people/service.ts` : `distinctOf` (l. 245-247) cherche la paire dans les deux
+  ordres par `sameName`, comme `isDistinctPair` ; `markDistinct` l'emploie pour la redite (l. 260) ; `unmarkDistinct` l'emploie (l. 271) et
+  supprime la ligne **telle qu'elle est enregistrée** (l. 273). Essai : `res-pers2-suite.test.ts` l. 312 (ligne posée à l'envers : proposition
+  tue, redite sans doublon inversé, levée sans `NOT_FOUND`, dans les deux sens d'appel). Aucune migration : la clé primaire reste `(name_a, name_b)`.
+
+  **Point 4 — essais manquants : faits.**
+  - Rôle fait main « groupe `access` en écriture », sur un seul projet : tient la liste, retirer compris, sans l'administration des comptes
+    (`res-pers2-suite.test.ts` l. 178).
+  - « Capacité nommée seule » : `people.remove` nommée accorde retirer et rien d'autre ; `people.add` nommée n'accorde pas retirer (l. 188).
+  - Écriture limitée à un seul objet, et à un seul type : accordée, retirer compris, comme dit au guide (l. 207).
+  - Borne `PEOPLE_DISTINCT_MAX` : accepté à 1 999 lignes, refusé à 2 000 avec le message, redite sans effet à la borne, place rendue par une
+    levée (l. 288 ; lignes posées directement en base, 2 000 appels étant trop lents).
+  - Rendu réel (`renderToStaticMarkup` de `PeopleList`, lectures `useQuery` servies par l'essai, le reste est le vrai code) :
+    `tests/unit-web/res-pers2-ecran.test.ts` l. 81-118 — cinq cas selon les droits lus.
+
+  **Non fait, sur consigne** : empreinte de `people.0002_distinct` (demande 1, déjà versée) ; ligne du § 8 de `CONTRACTS.md` (texte de la
+  demande 2 mis à jour) ; registre et STATUS ; variante de casse du nom de l'exportateur (`anonymize.ts`, demande 4 nouvelle). `presets.ts`,
+  `recovery-fields.ts`, `access/service.ts`, `anonymize.ts`, `.github/` : non touchés à cette relance.
+
+  **Commandes exécutées et décomptes (recopiés des sorties ; un seul vitest à la fois)**
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier RES-PERS2`, au début et à la fin : « Verdict : aucun chevauchement
+    trouvé » (0 bloquant nouveau, 0 déjà connu, 2 à examiner, 4 informations), deux fois.
+  - `npm ci` (le conteneur n'avait pas de `node_modules`) : sortie 0.
+  - **Rouges d'abord** (essais écrits avant le code) : `npx vitest run tests/integration/res-pers2-suite.test.ts` — « Tests 7 failed | 15
+    passed (22) » (catalogue ; Responsable qui retire ; rôle « toutes les écritures » sur un projet ; groupe `access` ; capacité nommée ;
+    objet et type ; ordre des paires) ; `tests/integration/res-pers-personnes.test.ts` — « 1 failed | 11 passed (12) » ;
+    `tests/unit-web/res-pers2-ecran.test.ts` — « 2 failed | 12 passed (14) » (constante encore là ; note encore rendue). **Pas de rouge**
+    pour l'essai de la borne (le refus à la borne existait : l'essai manquait, prouvé par mutation) ni pour l'e2e (lancé une seule fois, après le code).
+  - **Verts** : les mêmes trois fichiers — « 22 passed (22) », « 12 passed (12) », « 14 passed (14) ».
+  - **Mutations** (une à la fois, fichier rétabli, `git status` relu) — **9 tuées, 0 survit** : retirer sans `anyScope` (6 échoués sur 22) ;
+    retirer laissé en `admin` (6 échoués sur 22, et 1 sur 12 dans `res-pers-personnes`) ; paire cherchée dans un seul ordre (1) ; paire
+    supprimée dans l'ordre du jour seulement (1) ; borne décalée d'une ligne (1) ; borne jamais appliquée (3) ; bouton « Retirer » offert
+    sans le droit de retirer (2, dont le rendu réel) ; bouton offert avant que le droit soit lu (1 : la garde de source seule — le rendu réel
+    ne l'atteint pas, les gestes dépendant d'abord du droit de fusionner).
+  - `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d'architecture : conformes. »
+  - Rejeux demandés, tous « 1 passed (1) » fichier par fichier : `tests/unit/access.test.ts` 26 ; `tests/integration/access.test.ts` 10 ;
+    `tests/unit/acces-lecture-seule-regle.test.ts` 21 ; `tests/unit-web/pil-boutons-droits.test.ts` 15. En plus : `cal-mots-depart` 7 (lit le
+    guide) ; `recovery-fields-inventory` 14 ; `f3b-garde-inventaire` 22 ; `cal-personnes-ecrans` 12 ; `connectors-portees` 1 ;
+    `access-review-m2` 7 ; `t10-sans-methode-ecriture` 6 ; `partage-projet` 16 ; `access-precisions-m` 4 ; `access-ui-precisions` 2 ;
+    `access-precisions-mission3` 4 ; les neuf fichiers `res-pers*` : 12, 12, 22, 13, 6, 14, 11, 18, 15 (123 essais).
+  - `node scripts/build.mjs` : sortie 0 ; puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/res-pers2-suite.spec.ts
+    tests/e2e/res-pers-personnes.spec.ts tests/e2e/team-setup.spec.ts tests/e2e/pil-boutons-droits.spec.ts --trace off` : « 5 passed (32.4s) »,
+    sortie 0 (Linux, sans coffre). `team-setup` passe : aucun libellé de droit ne contient « écriture ».
+  - **Non exécuté** : la suite vitest complète (seuls les fichiers ci-dessus) ; Windows ; aucune exécution GitHub Actions.
+
+  **Limites (ajoutées ou changées)**
+  - Retirer une personne efface ses alias signés sans trace : dit au guide, non corrigé (aucun Journal des fusions : hors périmètre, point E).
+  - L'écran n'offre « Retirer » qu'avec le droit de fusionner **et** celui de retirer : un rôle fait main « `people.remove` nommée seule »
+    peut retirer par le serveur, pas par l'écran (essai de rendu l. 105 ; dit au guide).
+  - `PeopleState.distinct` reste lu par tout lecteur d'un projet (noms et auteur) : dit au guide, inchangé.
+  - Une ligne `people_distinct` écrite à l'envers est rendue telle quelle par `people.list` (ordre d'origine gardé, non réécrit).
+  - Non vérifié : produit assemblé après intégration ; Windows ; poste à coffre ; deux postes.
+
+  **Décisions ouvertes** : aucune question nouvelle au propriétaire. Demandes au coordinateur : 1 (déjà versée), 2 (texte mis à jour), 3
+  (inchangée), 4 (nouvelle, zone SAV).
+- 2026-11-19 — **Relance 1, seconde exécution (contre-vérification de `a363773`)**. Une seconde session a reçu la même consigne de relance et a
+  refait le travail sans savoir que `a363773` était déjà poussé ; son push a été refusé (branche distante en avance). Les deux versions étant
+  équivalentes (même ligne du catalogue, même recherche de la paire dans les deux ordres), **le doublon n'a pas été poussé ni fusionné** : la
+  branche reste celle de `a363773`, aucun fichier de code ou d'essai n'est changé par cette entrée. À l'orchestrateur : une seule relance suffisait.
+
+  **Résultat vérifié sur `a363773`** (conteneur neuf, `npm ci`, un seul vitest à la fois) :
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier RES-PERS2` : « Verdict : aucun chevauchement trouvé ».
+  - `npx vitest run` sur `res-pers2-suite`, `res-pers-personnes` (intégration), `res-pers2-ecran`, `access` (unité et intégration),
+    `acces-lecture-seule-regle` : « Test Files 6 passed (6) ; Tests 105 passed (105) ».
+  - `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d'architecture : conformes. »
+  - **Rouge de l'e2e, qui manquait** (par mutation, fichier rétabli par `git checkout`, `git status` vide) : `people.remove` remis en `a(...)`,
+    `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/res-pers2-suite.spec.ts --trace off` →
+    « 1 failed, 1 passed » (attente du bouton « Retirer Bob Passage de la liste », non offert à Rita).
+  - Catalogue rétabli, produit reconstruit, les quatre parcours (`res-pers2-suite`, `res-pers-personnes`, `team-setup`, `pil-boutons-droits`) :
+    « 5 passed (36.1s) », sortie 0.
+
+  **Constats de la version écartée, non repris dans le code** (à décider, rien n'est fait) :
+  - si une paire refusée existait déjà dans les deux ordres (doublon inversé écrit avant la correction du point 3), `unmarkDistinct` n'en retire
+    qu'une ligne par appel : il faut lever deux fois. Cas très improbable (la fonction n'est pas encore intégrée), non essayé sur `a363773`.
+  - trace d'un retrait : `people.remove` efface les autres écritures signées sans trace, et tout responsable de projet le peut désormais (dit au
+    guide). Une trace ou une garde de plus serait une décision du propriétaire (point E : Journal des fusions hors périmètre).
+
+  **Limites** : suite vitest complète non rejouée ; Windows, poste à coffre et produit assemblé non vérifiés.
