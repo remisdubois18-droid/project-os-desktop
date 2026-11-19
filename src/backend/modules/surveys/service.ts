@@ -134,11 +134,14 @@ export class SurveyService {
   }
 
   /**
-   * Les bulletins de ce sondage sont-ils tenus ici ? Poste de l'urne connu : c'est lui, et lui seul. Poste de l'urne inconnu
-   * (sondage ouvert hors d'une équipe inscrite) : le poste qui porte le compteur, créé à l'ouverture et jamais répliqué.
+   * Les bulletins de ce sondage sont-ils tenus ici ? Oui si ce poste porte le **compteur** du sondage : il est créé à
+   * l'ouverture sur le poste de l'urne, n'est jamais répliqué ni créé par un rejeu, et disparaît à la clôture. Oui aussi si ce
+   * poste est celui que le sondage désigne (`urn_station`) alors que son compteur a été perdu (poste réaligné) : il peut encore
+   * clore, sur zéro bulletin. Le compteur fait foi même si l'identifiant du poste a changé depuis l'ouverture (espace passé en
+   * équipe, poste réinscrit au point) : sans cela, plus personne ne pourrait clore.
    */
   private urnHere(row: DefRow, station: string | null): boolean {
-    return row.urn_station !== null ? row.urn_station === station : this.ballotCount(row.id) !== null;
+    return this.ballotCount(row.id) !== null || (row.urn_station !== null && row.urn_station === station);
   }
 
   private urnOf(row: DefRow, station: string | null): SurveyUrn {
