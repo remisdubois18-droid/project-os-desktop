@@ -20,7 +20,7 @@ const bridge = {
 (globalThis as unknown as { window: { projectOs: ProjectOsBridge } }).window = { projectOs: bridge };
 
 const RUNTIME = { load: '../../src/renderer/features/changes/load-ends', client: '../../src/renderer/api/client' };
-let loadItemEvents: (projectId: string, ids: readonly string[]) => Promise<unknown[] | null>;
+let loadItemEvents: (projectId: string, ids: readonly string[]) => Promise<unknown[] | 'no' | 'partial'>;
 let loadLatestComparison: (projectId: string) => Promise<unknown>;
 let resetExpectedAccount: () => void;
 beforeAll(async () => {
@@ -55,8 +55,21 @@ describe('dates réelles : droits', () => {
     const before = denials();
     await app.call('access.selectAccount', { accountId: lou.id });
     resetExpectedAccount();
-    expect(await loadItemEvents(project.id, [a.id])).toBeNull();
+    expect(await loadItemEvents(project.id, [a.id])).toBe('no');
     expect(await loadLatestComparison(project.id)).toBeNull();
+    expect(denials()).toBe(before);
+
+    // Droit limité à un type : « selon l'élément » → rien lu, aucun refus, et dit autrement que l'absence de droit.
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const max = await app.call('access.createAccount', { name: 'Max' });
+    const partial = await app.call('access.createRole', {
+      name: 'Historique des actions seulement',
+      permissions: [cap('projects.get'), cap('items.get'), cap('items.list'), { grant: { kind: 'capability', method: 'history.list' }, scope: { kind: 'type', typeKey: 'action', projectId: project.id } }],
+    });
+    await app.call('access.assign', { accountId: max.id, roleId: partial.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: max.id });
+    resetExpectedAccount();
+    expect(await loadItemEvents(project.id, [a.id])).toBe('partial');
     expect(denials()).toBe(before);
 
     await app.call('access.selectAccount', { accountId: owner.id });
@@ -65,7 +78,7 @@ describe('dates réelles : droits', () => {
     await app.call('access.assign', { accountId: zoe.id, roleId: full.id, scope: { kind: 'workspace' } });
     await app.call('access.selectAccount', { accountId: zoe.id });
     resetExpectedAccount();
-    expect((await loadItemEvents(project.id, [a.id]))!.length).toBeGreaterThan(0);
+    expect(((await loadItemEvents(project.id, [a.id])) as unknown[]).length).toBeGreaterThan(0);
     expect(await loadLatestComparison(project.id)).toMatchObject({ baseline: { number: 1 } });
     expect(denials()).toBe(before);
   });
