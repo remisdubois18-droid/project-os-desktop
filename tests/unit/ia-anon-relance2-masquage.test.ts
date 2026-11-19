@@ -5,7 +5,8 @@
  * 2. Adresses : quantième ou date dans la voie, voie sans numéro suivie d'un code postal, code postal après un saut de
  *    ligne ou un tiret, voie en minuscules.
  * 4. Forme voisine d'une étiquette dans une réponse : rendue comme inconnue, jamais retraduite ni laissée passer.
- * 6. Téléphones et montants d'autres formes, IBAN, lecture d'un montant en nombre, nom dont l'ordre est inconnu.
+ * 6. Téléphones et montants d'autres formes, IBAN, lecture d'un montant en nombre, nom écrit sans marque (règle revue
+ *    à la relance 3 : le dernier mot seulement).
  */
 import { describe, expect, it } from 'vitest';
 import { amountValue, maskNotices, maskText, MASK_NOTICE_LIMIT, NO_KNOWN_DATA, sourcePartsOf, unmaskText, type KnownData } from '../../src/core/providers/anonymize';
@@ -39,11 +40,13 @@ describe('1 — nom seul : sa propre étiquette, retraduite par le mot écrit', 
   });
 });
 
-describe('6 — nom dont l’ordre est inconnu (ni capitales, ni virgule)', () => {
-  it('« Martin Jean » : chaque mot de quatre lettres ou plus compte comme nom seul possible', () => {
+describe('6 — nom écrit sans marque (ni capitales, ni virgule)', () => {
+  it('« Martin Jean » : le dernier mot est pris pour le nom de famille (relance 3 ; limite écrite au guide)', () => {
+    // La relance 2 masquait chaque mot de quatre lettres ou plus ; décision de l'orchestrateur à la relance 3 : le dernier
+    // mot seulement, sauf écriture marquée (« MARTIN Jean », « Martin, Jean »).
     const known: KnownData = { people: [['Martin Jean']], amounts: [] };
     const m = maskText('Jean a vu Martin.', known);
-    expect(m.text).toBe('Personne 1 a vu Personne 2.');
+    expect(m.text).toBe('Personne 1 a vu Martin.');
     expect(unmaskText(m.text, m).text).toBe('Jean a vu Martin.');
   });
 
@@ -143,7 +146,7 @@ describe('6 — téléphones, montants, IBAN', () => {
 describe('4 — forme voisine d’une étiquette dans une réponse', () => {
   const m = maskText('Jean Martin doit 12 500 € ; écrire à jean@mairie.example.', JEAN);
 
-  it.each([['personne 1'], ['PERSONNE 1'], ['Personne n°1'], ['Personne n° 1'], ['Personne  1'], ['Personne-1'], ['Personne #1'], ['Personnes 1'], ['Montant a'], ['montant A'], ['MONTANT A'], ['Montant : A'], ['courriel 1'], ['Telephone 3'], ['iban 2']])(
+  it.each([['personne 1'], ['PERSONNE 1'], ['Personne n°1'], ['Personne n° 1'], ['Personne  1'], ['Personne-1'], ['Personne #1'], ['Montant a'], ['montant A'], ['MONTANT A'], ['Montant : A'], ['courriel 1'], ['Telephone 3'], ['iban 2']])(
     '« %s » : ni retraduite, ni passée sous silence — rendue comme inconnue',
     (written) => {
       const r = unmaskText(`Voir ${written}.`, m);
@@ -153,7 +156,22 @@ describe('4 — forme voisine d’une étiquette dans une réponse', () => {
   );
 
   it('du français ordinaire n’est pas une étiquette', () => {
-    for (const text of ['Le montant a été validé.', 'Montant HT à revoir, montant TTC aussi.', 'Aucune personne ne vient ; 1 personne suffit.', 'Un montant de 12 jours.', 'L’adresse du siège.']) {
+    // Relance 3 (I1) : liste numérotée après un pluriel, « Montant : 1 200 » sans devise, pluriel suivi d'un nombre,
+    // adresse IP, « le montant 2025 » ; le pluriel « Personnes 1 » n'est plus une forme voisine.
+    const ordinary = [
+      'Le montant a été validé.',
+      'Montant HT à revoir, montant TTC aussi.',
+      'Aucune personne ne vient ; 1 personne suffit.',
+      'Un montant de 12 jours.',
+      'L’adresse du siège.',
+      'Prévoir une salle pour 3 personnes.\n2. Relancer le fournisseur.',
+      'Montant : 1 200',
+      'personnes : 12',
+      'Le serveur répond à l’adresse 192.168.1.10 depuis hier.',
+      'Reporter le montant 2025 au budget.',
+      'Personnes 1 à 3 du groupe.',
+    ];
+    for (const text of ordinary) {
       expect(unmaskText(text, m).unknown, text).toEqual([]);
     }
   });

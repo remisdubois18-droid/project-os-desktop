@@ -442,6 +442,14 @@ Conséquence à connaître pour la question 9 (réponse du propriétaire : « Ou
 la décision 7, le **prénom** de quatre lettres ou plus est masqué aussi quand le nom est inscrit sans capitales ni virgule
 (« Jean Martin ») — c’est-à-dire dans le cas courant. Il ne reste non masqué que pour « MARTIN Jean » et « Martin, Jean ».
 
+**Décision 7 revue par l’orchestrateur à la relance 3 (2026-11-19)** — elle masquait partout « chef », « projet » (compte « Chef
+Projet ») ou « test » (profil « Camille Test ») et rendait des consignes illisibles pour l’IA. Règle appliquée depuis (réponse du
+propriétaire : « nom de famille seul, 4 lettres et + ») : le nom de famille seul est **le dernier mot** du nom (ou ce qui suit le
+premier mot, « de La Tour »), **sauf** si l’écriture enregistrée marque le nom autrement — mot(s) tout en capitales (« MARTIN
+Jean ») ou partie avant une virgule (« Martin, Jean ») ; aucune autre supposition. Le prénom écrit seul n’est donc plus masqué.
+**Limite écrite au guide** : « Martin Jean » inscrit sans marque fait prendre « Jean » pour le nom de famille (conseil : inscrire
+« MARTIN Jean » ou « Martin, Jean »). Le paragraphe « Conséquence à connaître » ci-dessus ne vaut plus.
+
 ## Questions au propriétaire
 
 **Réponses du propriétaire (mot pour mot, 2026-11-18, D-256), transmises par l’orchestrateur à la relance 1 :**
@@ -939,3 +947,104 @@ liste. Les décisions de l’orchestrateur de la relance 2 sont dans la section 
   **Décisions ouvertes** : confirmation par le propriétaire des décisions de l’orchestrateur de la relance 2 (dont le refus pour
   le champ « personne » et le prénom masqué de fait, voir la section) ; questions 8, 10, 11, 12 ; D12, D13 ; D14 (passages) ;
   D4, D5, D7.
+
+- 2026-11-19 — **Relance 3 — corrections de la relecture de suivi de la relance 2 (deux importants, trois mineurs, une décision
+  revue) ; à intégrer et à vérifier par l’orchestrateur sur le produit assemblé.** Branche `claude/ia-anon` avancée d’abord sur
+  les 14 commits distants des relances 1 et 2 (avance rapide, aucun conflit). `check-overlaps --statique --chantier IA-ANON` au
+  début et à la fin : « aucun chevauchement trouvé ». Fichiers attribués seulement, plus le guide (section des assistants) ;
+  aucun fichier partagé ni passage borné touché ; contrat `assistantFill` inchangé (ligne D2 du journal des contrats non
+  modifiée).
+
+  **Point par point**
+  1. **I1 — faux refus d’étiquette sur du français ordinaire : corrigé.** `src/core/providers/anonymize.ts:539` (`NEAR_LABEL`) :
+     mot d’étiquette au **singulier** seulement ; séparateurs limités à la même ligne — espace, espace insécable, espace fine
+     insécable, « : », « - », « # », « n° », « no », « numéro » — jamais un point ni un saut de ligne ; un rang suivi de « . » ou
+     « , » et d’un chiffre n’est pas un rang. `anonymize.ts:565` : le rang d’un montant est en lettres seulement. Les cinq cas
+     (« …pour 3 personnes.\n2. Relancer… », « Montant : 1 200 », « personnes : 12 », « à l’adresse 192.168.1.10 », « le
+     montant 2025 ») sont ajoutés à l’essai « français ordinaire » (`tests/unit/ia-anon-relance2-masquage.test.ts:161`) et
+     rejoués un à un dans `tests/unit/ia-anon-relance3.test.ts` ; « personne 1 », « PERSONNE 1 », « Personne n°1 », « Montant a »,
+     « Montant : A » restent refusées (mêmes fichiers). `tests/integration/ia-anon-relance3.test.ts` : le texte long est écrit
+     tel quel pour une connexion de ce poste et pour une connexion en ligne ; une forme voisine réelle reste refusée.
+     **Écart assumé avec la relance 2** : « Personnes 1 » (pluriel) et « Personne no. 1 » (point) ne sont plus des formes
+     voisines ; elles ne sont ni retraduites ni signalées.
+  2. **I2 — clé technique altérée : corrigé.** `anonymize.ts:102` : « _ » exclu de `NAME_GAP` ; `PERMUTED_GAP`
+     (`anonymize.ts:104`) ne l’acceptait déjà pas (liste fermée : espaces, virgule, trait d’union, apostrophe) — commentaire
+     précisé, essai « projet_chef ». Avec un compte « Chef Projet », « chef_projet » ne part plus sous l’étiquette du compte et
+     ne revient jamais « Chef Projet » (`ia-anon-relance3.test.ts`, unitaire et intégration par l’assistant « Administration »).
+     **Reste vrai** : « projet », nom de famille seul de ce compte, part sous sa propre étiquette (« chef_Personne 1 ») et
+     revient « chef_projet » ; l’IA ne lit donc pas la clé entière dans la question (voir « Points ouverts »).
+  3. **Décision 7 revue : appliquée.** `anonymize.ts:305-314` (`surnamesOf`) : partie avant la virgule, sinon mots tout en
+     capitales, sinon ce qui suit le premier mot et le dernier mot ; plus « chaque mot ». Mention de l’aperçu
+     (`anonymize.ts:768`) et texte d’écran (`src/renderer/features/providers/anonymize-texts.ts:10`) alignés. Essais qui
+     figeaient l’ancienne règle mis à jour : `tests/unit/ia-anon-masquage.test.ts` (deux), `ia-anon-relance1-masquage.test.ts`
+     (un), `ia-anon-relance1-nom-seul.test.ts` (deux), `ia-anon-relance2-masquage.test.ts:43` (un),
+     `tests/integration/ia-anon-relance2.test.ts` (question « Administration » : « Action » masqué, « de la méthode Hybride ? »
+     lisible). Section « Décisions de l’orchestrateur — relance 2 » annotée. Limite « Martin Jean » écrite au guide.
+  4. **M3 — IBAN : corrigé.** `anonymize.ts:129-133` : groupes séparés d’une espace (insécable ou non), d’un tiret ou d’un
+     point ; en minuscules, un groupe sans chiffre est accepté en **premier groupe seulement** (code de la banque, « gb29
+     nwbk… ») et s’il est suivi d’un groupe qui porte un chiffre, pour ne pas avaler le mot qui suit. Identité de l’IBAN sans
+     séparateur ni casse (`anonymize.ts:397`). **M6 — deux options sous la même étiquette : refus.**
+     `src/backend/modules/providers/fill-value.ts:38-48` (`optionReply` rend `null`) et
+     `src/backend/modules/providers/fill.ts:232` (refus dit à l’écran, `FILL_OPTION_AMBIGUOUS`, `fill.ts:52`) ; essai
+     `tests/unit/ia-anon-relance2-valeurs.test.ts:27` corrigé ; intégration par une méthode d’essai dont la liste porte « Jean
+     Martin » et « MARTIN Jean » (rien n’est écrit, aucune marque ; « Basse » reste désignée). **M7 — produit arrondi.**
+     `anonymize.ts:664` (quinze chiffres significatifs). « 1,2 k€ » valait déjà 1 200 exactement sur ce poste (pas rouge) ; le
+     cas rouge est « 8,2 Md€ » (8 199 999 999,999999 avant).
+  5. **Limites écrites, non corrigées** : guide `docs/guide/12-connecteurs-assistants.md:486-494` (« Ce qui ne l’est pas ») et
+     ci-dessous. Chaque forme a été rejouée sur le code de la relance 3 avant d’être écrite : téléphones « 0044 20 7946 0958 »,
+     « 001 555 123 4567 », « (04) 70 02 55 00 », « tel0470025500 » — non masqués ; montants « 3 millions € », « 2 milliards € »,
+     « 3 millions » — non masqués ; adresses « 12B rue Victor Hugo », « 12345 rue Victor Hugo » — non masquées ; « 12 rue de
+     l’Église demain » — masquée, **avec le mot qui suit** (la capitale derrière l’élision n’est pas vue) ; « Anne d’Ormesson » :
+     « Ormesson » seul non masqué (« d’Ormesson » l’est).
+
+  **Rouge d’abord (sorties gardées pendant la session, recopiées ici)**
+  - `npx vitest run tests/unit/ia-anon-relance3.test.ts tests/unit/ia-anon-relance2-masquage.test.ts`, avant tout changement de
+    code : `Test Files 2 failed (2)`, `Tests 23 failed | 79 passed (102)` — I1 (7, dont l’essai « français ordinaire »), I2 (1),
+    nom de famille (5), IBAN (7), options jumelles (2), « 8,2 Md€ » (1).
+  - `npx vitest run tests/integration/ia-anon-relance3.test.ts tests/integration/ia-anon-relance2.test.ts`, code de la relance 2
+    remis le temps de l’essai (`git stash` des seuls `src/`) : `Test Files 2 failed (2)`, `Tests 5 failed | 16 passed (21)` —
+    texte long refusé pour les deux connexions, « Chef Projet » rendu à la place de la clé, première option écrite
+    (`expected { …(16) } to be null`), « Hybride » masqué.
+  - Après le code, les essais anciens qui figeaient la règle revue : `Tests 8 failed | 205 passed (213)` avant leur mise à jour.
+
+  **Vert (décomptes recopiés de la sortie, un vitest à la fois)**
+  - `npx vitest run tests/unit/ia-anon` : `Test Files 10 passed (10)`, `Tests 213 passed (213)`.
+  - `npx vitest run tests/integration/ia-anon` : `Test Files 8 passed (8)`, `Tests 78 passed (78)`.
+  - `npx vitest run tests/unit-web/ia-anon` : `Test Files 4 passed (4)`, `Tests 30 passed (30)`.
+  - `npm run typecheck` : code de sortie 0. `npm run lint:boundaries` : « Frontières d’architecture : conformes. »
+  - `node scripts/build.mjs` : « Build terminé : dist/ (27 paquets regroupés…) ».
+  - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/ia-anon-etape1.spec.ts tests/e2e/ia-anon-etape3.spec.ts` :
+    `3 passed (8.9s)`.
+  - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/ia-anon-etape2.spec.ts tests/e2e/ia-anon-etape4.spec.ts
+    tests/e2e/ia-anon-etape5.spec.ts tests/e2e/ia-anon-relance2.spec.ts tests/e2e/ia-anon-voix.spec.ts` : `5 passed (11.1s)`.
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier IA-ANON`, début et fin : « Verdict : aucun chevauchement
+    trouvé ».
+  - **Non exécuté** : la suite complète du dépôt (`npm test`, e2e hors `ia-anon-*`) ; aucun essai e2e neuf pour la relance 3
+    (ses corrections sont prouvées par les essais unitaires et d’intégration) ; aucune exécution GitHub Actions.
+
+  **Mutations** : 7 posées puis retirées, chacune sur `ia-anon-relance3.test.ts` et `ia-anon-relance2-masquage.test.ts`
+  (102 essais) ; **7 tuées** — « _ » remis dans `NAME_GAP` (1 échec) ; chaque mot remis dans `surnamesOf` (5) ; garde du rang
+  décimal retirée (3) ; option ambiguë rendue à la première option (2) ; produit non arrondi (1) ; pluriel remis dans
+  `NEAR_LABEL` (2) ; séparateurs de l’IBAN réduits à l’espace (5).
+
+  **Limites nouvelles ou toujours vraies**
+  - Formes de la liste du point 5, écrites au guide. « Martin Jean » inscrit sans marque : « Martin » seul n’est pas masqué.
+  - Le **prénom écrit seul n’est plus masqué** (retour à la réponse du propriétaire) ; le nom de famille qui est un mot courant
+    (« Test », « Projet », « Technique ») reste remplacé partout, puis rendu tel quel.
+  - IBAN : les séparateurs « - » et « . » élargissent le sur-masquage à des références de même forme (« AB12-3456-7890 »,
+    « AB12.3456.7890.12 » : rejoué, masquées) ; en minuscules, « de12 pour 2026 3000 » est pris aussi (cas construit).
+  - Forme voisine : le mot au singulier suivi d’un nombre entier sur la même ligne reste refusé, y compris en français ordinaire
+    — « 1 personne - 2 jours » (rejoué : « personne - 2 » rendu inconnu), « personne : 12 » au singulier.
+  - **Étiquette exacte non resserrée** : « Adresse 192.168.1.10 » avec la majuscule est toujours lue « Adresse 192 » (rejoué :
+    rendue inconnue dans une réponse). La garde « rang suivi d’un point et d’un chiffre » n’a été posée que sur `NEAR_LABEL`,
+    comme demandé ; `LABEL_NUMBERED` (`anonymize.ts`, étiquettes exactes) n’a pas été touché.
+
+  **Points ouverts (pour l’orchestrateur)**
+  - Étendre ou non la garde du rang décimal aux étiquettes exactes (« Adresse 192.168.1.10 » en début de phrase). Contrepartie :
+    « Personne 1,2 » dans une réponse ne serait plus retraduite.
+  - Le « - » entouré d’espaces comme séparateur de forme voisine (« 1 personne - 2 jours ») : le garder (prudence) ou le
+    limiter au tiret collé (« Personne-1 »).
+  - Clé technique et nom de famille seul : « chef_projet » part « chef_Personne 1 » pour un compte « Chef Projet ». Ne pas
+    chercher un nom seul collé à « _ » rendrait la clé lisible, mais laisserait partir « jean_martin » (identifiant) en entier.
+  - Décisions de l’orchestrateur des relances 2 et 3 toujours à confirmer par le propriétaire ; questions et demandes
+    antérieures inchangées.

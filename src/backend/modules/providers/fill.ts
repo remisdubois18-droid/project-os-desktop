@@ -49,6 +49,7 @@ export const FILL_REFERENCE_REFUSAL = 'Ce champ désigne un autre élément du p
 export const FILL_UNKNOWN_LABEL = (labels: readonly string[]): string =>
   `La réponse de l’assistant cite ${labels.length > 1 ? 'des étiquettes' : 'une étiquette'} que ce poste n’a pas posée${labels.length > 1 ? 's' : ''}, ou une écriture qui y ressemble (${labels.map((l) => `« ${l} »`).join(', ')}) : rien n’a été écrit dans le champ.`;
 export const FILL_PERSON_UNKNOWN = 'la réponse ne désigne pas une seule personne de la liste des personnes ou un compte';
+export const FILL_OPTION_AMBIGUOUS = 'deux options de la liste sont parties sous la même étiquette, la réponse ne dit pas laquelle';
 export const FILL_INVALID = (fieldLabel: string, reason: string): string => `La réponse de l’assistant ne convient pas au champ « ${fieldLabel} » (${reason}) : rien n’a été écrit dans le champ.`;
 export const FILL_CHANGED = 'L’élément, la connexion ou les données à envoyer ont changé depuis l’aperçu : rien n’a été envoyé ni écrit. Revoyez l’aperçu puis confirmez.';
 export const FILL_UNDO_CHANGED = 'Ce champ a été modifié depuis le remplissage par l’assistant : rien n’a été écrasé. Modifiez-le à la main si besoin.';
@@ -227,6 +228,8 @@ export class FillService {
     // Liste envoyée masquée : une ligne qui recopie une option telle qu'elle est partie désigne cette option.
     const list = prepared.field.type === 'enum' || prepared.field.type === 'multienum';
     const answer = masked && list ? optionReply(reply.text, sentOptions(masked.text), prepared.options, (t) => masked.restoreText(t)) : restored.text;
+    // Deux options parties sous la même étiquette : la réponse ne les départage pas — refus, jamais la première (relance 3).
+    if (answer === null) return fail('invalid_response', FILL_INVALID(preview.field.label, FILL_OPTION_AMBIGUOUS));
     const converted = convertFillReply(prepared.field, answer);
     if (!converted.ok) return fail('invalid_response', converted.empty ? FILL_EMPTY : FILL_INVALID(preview.field.label, converted.reason));
     let value = converted.value;
