@@ -61,6 +61,25 @@ describe('stripOutboundMarkers', () => {
     expect(clean(`<a:t>${FLAG}</a:t>`).changed).toBe(0);
   });
 
+  it('m1 : repère coupé en deux textes : le reste (étiquette, # et sceau, U+E007F) est retiré, pas pris pour un drapeau', () => {
+    const cut = open.indexOf('\u{E0023}') - 4; // coupure avant le « # » du sceau
+    const head = open.slice(0, cut);
+    const tail = open.slice(cut);
+    const xml = `<p:sld><a:r><a:t>${head}</a:t></a:r><a:r><a:t>${tail}Valeur ${FLAG}</a:t></a:r><a:r><a:t>${close}</a:t></a:r></p:sld>`;
+    expect(rawXmlHasMarker(`<a:t>${tail}</a:t>`)).toBe(true);
+    const { out } = clean(xml);
+    expect(out).toBe(`<p:sld><a:r><a:t></a:t></a:r><a:r><a:t>Valeur ${FLAG}</a:t></a:r><a:r><a:t></a:t></a:r></p:sld>`);
+    // Seul le drapeau garde des étiquettes.
+    expect(out.replace(FLAG, '')).not.toMatch(TAG_CHARS);
+    expect(rawXmlHasMarker(`<a:t>${FLAG}</a:t>`)).toBe(false);
+  });
+
+  it('m2 : attribut nettoyé : les retours à la ligne et tabulations en références (&#10;, &#13;, &#9;) sont gardés', () => {
+    const xml = `<p:cNvPr descr="Ligne 1&#10;${open}X${close}&#13;&#10;Ligne&#9;3"/>`;
+    const { out } = clean(xml);
+    expect(out).toBe('<p:cNvPr descr="Ligne 1&#10;X&#13;&#10;Ligne&#9;3"/>');
+  });
+
   it('partie sans repère : aucun nœud modifié, sérialisation identique', () => {
     const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld xmlns:a="x"><a:t a="&lt;b&gt;">Texte &amp; «&#160;espace&#160;»</a:t><!-- note --></p:sld>';
     const { out, changed } = clean(xml);
