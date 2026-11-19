@@ -67,7 +67,9 @@
 - Étape 2 — Lectures sans trace : un compte qui ne lit pas un projet n'en voit rien et **aucun refus n'est inscrit** au
   Journal (relecture de `history.list`, genre `access_denial`). Un compte mentionné sur une carte qu'il ne lit pas n'a
   aucune ligne et aucun refus au Journal (essai à deux comptes). La marque « vu » est propre au poste et au compte ; « Tout
-  marquer comme vu » la pose ; elle n'est ni répliquée ni dans le fichier de projet. Essais d'intégration.
+  marquer comme vu » la pose ; elle n'est ni répliquée ni dans le fichier de projet. Essais d'intégration (la règle rejouée sur
+  l'API réelle, avec un chargeur écrit dans l'essai) **et** essai d'écran du vrai chargeur `loadActivity`, `call`/`callFor` simulés
+  (`tests/unit-web/bao21-pour-vous-chargeur.test.ts`, relance 1).
 - Étape 2 — Le nombre du bouton « Rappels » et la notification de bureau ne changent pas (Q4) ; les essais
   `a4-rappels.spec.ts` et `rappels.spec.ts` restent verts, ou sont mis en Demande s'ils figent le contenu du bouton.
 - Étape 3 — Circuit : ouvrir, nommer les relecteurs, poser un visa, clore ou retirer le circuit ; chaque geste est une
@@ -450,3 +452,72 @@ autres et dis-le au journal.
   conformes. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-21` : « aucun chevauchement trouvé » (mêmes 4 UC
   partagés « à examiner »). Toujours rouge, hors zone : `tests/unit/access.test.ts` (D3). Rien poussé ailleurs que sur la branche ;
   aucun `.github/`, aucune exécution GitHub Actions.
+- 2026-11-19 — **BAO-21, relance 1** (relecture adverse indépendante : « à corriger »). Partie de `claude/bao-21-notifications`
+  (`c065acb`). Étape 3 (visa) toujours non commencée. Hors relance, non touchés : D1 à D5, STATUS, DECISIONS, § 8 de `CONTRACTS.md`,
+  `.github/`.
+  - **Point 1 — le vrai chargeur essayé hors du parcours heureux** : nouvel essai `tests/unit-web/bao21-pour-vous-chargeur.test.ts`
+    (5 essais) qui appelle `loadActivity` de `activity-data.ts` avec `call` et `callFor` simulés ; le monde simulé compte comme refus
+    inscrit tout appel d'une méthode non accordée. Droit absent sur un projet : sauté et dit, ni `projects.get` ni `history.list`
+    pour lui, zéro refus (l. 118-134) ; compte qui ne lit qu'une carte (aperçu « partial ») : sauté, aucune ligne, zéro refus, et
+    `people.list` non accordé non appelé (l. 136-149) ; lectures épinglées au compte lu par `callFor` (l. 151-157). Ces trois-là
+    couvrent un comportement déjà présent : **verts au premier passage** ; prouvés par mutation (M-droit : saut du droit retiré →
+    2 rouges ; M-épingle : `callFor(undefined, …)` → 1 rouge). Phrase de la fiche corrigée (« Résultats attendus », lectures sans
+    trace, l. 70-72) : les essais d'intégration rejouent la règle avec leur propre chargeur ; le vrai chargeur est essayé en écran.
+  - **Point 2 — portail retiré** : `ReminderPanel` reçoit un emplacement facultatif déclaré `extra?: ReactNode`
+    (`ReminderCenter.tsx` l. 62, 81-82), rendu à place fixe après « Cartes du tableau » et avant « Réglages des rappels » (l. 152) ;
+    `ReminderCenter` lui passe la section (l. 383-385, 444) et, sans panneau (chargement ou échec des rappels), la rend dans la région
+    (l. 449). `InReminderPanel`, `createPortal` et l'enveloppe `.activity-slot` supprimés de `activity-section.tsx`. Ligne d'import
+    nouvelle `import type { ReactNode } from 'react';` (l. 35, ligne ajoutée, l. 7 inchangée). Cet emplacement dépasse le passage
+    borné (a)-(d) d'origine : il est **demandé par la relance** (BAO-21 titulaire du fichier, CH-139). Essai de placement
+    `tests/unit-web/bao21-pour-vous-panneau.test.ts` (dans le panneau, après « Cartes du tableau », rien entre la section et les
+    réglages ; sans section, panneau inchangé ; `InReminderPanel` absent). L'e2e `bao21-mentions.spec.ts` (l. 115-122) vérifie
+    désormais que la section est l'enfant direct du panneau juste avant les réglages (il cherchait l'enveloppe du portail : rouge
+    après le changement, « Expected: true, Received: false » l. 121, puis vert).
+  - **Point 3 — mineurs** :
+    - `activityBadgeCount` appelle `unseenCount` du noyau (`activity-model.ts` l. 24). Refactorisation à comportement égal : **pas
+      d'essai rouge possible** ; essais existants du compteur verts avant et après.
+    - Échec de `activity.seen` dit : `seenFailed` dans `ActivityLoad` (`activity-data.ts` l. 47, 90-94, 130), phrase
+      `ACTIVITY_SEEN_UNREAD` (« Marque « vu » non lue : toutes les lignes sont montrées comme nouvelles. », `activity-model.ts` l. 19,
+      63). Rouge d'abord (« expected undefined to be true »), puis vert.
+    - Relecture filtrée : `activityNoticesRelevant` (`activity-model.ts` l. 31) : `item`, `comment`, `access_*` sauf
+      `access_denial` ; appliqué dans `ReminderCenter.tsx` l. 250. Rouge d'abord (« activityNoticesRelevant is not a function »).
+      Limite : un projet créé ou archivé, un profil renommé ou la liste des personnes changée ne relancent pas « Pour vous » avant le
+      prochain avis d'élément, de commentaire ou de droits, ou la réouverture de l'espace.
+    - `me` tiré d'une seule lecture de `access.status` (`activity-data.ts` l. 73-83 : même règle que `readScreenScope`, appliquée à
+      cette lecture ; `readScreenScope` n'est plus appelé) ; si le compte relu par `readProjectRights` diffère, arrêt sans autre appel
+      (`SupersededLoadError`, l. 100) : l'avis du changement de compte relance. Rouge d'abord (« promise resolved … instead of
+      rejecting »), puis vert.
+    - Limite écrite (guide `04-projets-vues.md`, sous-section « Pour vous », puce ajoutée ; même ici) : hors équipe, l'historique
+      garde l'identifiant du profil du poste. Le premier compte, créé au passage en équipe, **reprend cet identifiant**
+      (`access/service.ts` l. 3192-3215, lu) : ses gestes d'avant restent les siens. Une personne qui a travaillé seule sur un
+      **autre** poste puis a reçu un compte n'est pas reconnue dans ses gestes d'avant : ils peuvent paraître venir d'une autre
+      personne dans son « Pour vous ». Lu dans le code, non essayé. Puce ajoutée aussi pour la marque « vu » non lue.
+  - **Mutations de la relance (4 tuées sur 4, fichiers rétablis)** : M10 garde du compte retirée (1 rouge), M11 `{extra}` déplacé après
+    les réglages (1 rouge), M12 avis de droits ignorés (1 rouge), M13 refus inscrit accepté comme avis (1 rouge).
+  - **Commandes exécutées (décomptes recopiés)** :
+    - Début : `npm ci` (conteneur neuf, dépendances absentes : premier `npm run typecheck` en échec « Cannot find type definition
+      file for 'node' ») ; puis `npm run typecheck` : exit 0, 0 erreur ; `node scripts/controle/check-overlaps.mjs --statique
+      --chantier BAO-21` : « Verdict : aucun chevauchement trouvé » (4 « À examiner par la revue »).
+    - Rouge : `npx vitest run tests/unit-web/bao21-pour-vous-chargeur.test.ts tests/unit-web/bao21-pour-vous-panneau.test.ts` :
+      « Test Files 2 failed (2) ; Tests 6 failed | 4 passed (10) ». Vert, même commande : « Tests 10 passed (10) ».
+    - `npx vitest run tests/unit/bao21- tests/unit-web/bao21- tests/integration/bao21- tests/unit-web/a4-rappels tests/unit-web/t7-rappels
+      tests/unit-web/tl1b- tests/unit-web/t4-rappels tests/unit-web/cal-rappels tests/unit-web/cal-e-integration tests/unit/ui-sombre-couleurs
+      tests/unit/scr-a4 tests/unit-web/ui-sombre` : « Test Files 25 passed (25) ; Tests 512 passed (512) ».
+    - `npx vitest run tests/unit tests/unit-web` : « Test Files 5 failed | 855 passed | 2 skipped (862) ; Tests 15 failed | 10581
+      passed | 72 skipped (10668) ». Les 15 rouges : `one-wasm-component` (10), `one-wasm-parity` (2), `formats-pieces` (1),
+      `formats-matrix` (1) — lecteur OneNote, `build/one` absent du conteneur, connus ; `access.test.ts` (1, « expected 87 to be less
+      than or equal to 85 ») : D3.
+    - `node scripts/build.mjs` : « Build terminé ». `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `bao21-mentions`,
+      `a4-rappels`, `rappels`, `tl1b-rappels-cartes` : « 1 failed, 21 passed » (le contrôle de place de `bao21-mentions`, voir
+      point 2) ; après adaptation, les mêmes plus `d2b-kanban-commentaires-pieces` et `t10-commentaires` : « 27 passed (2.7m) ».
+    - `npm run lint:boundaries` : « Frontières d'architecture : conformes ».
+    - Fin : voir l'entrée suivante.
+  - **Fichiers modifiés** : `src/renderer/features/reminders/activity-data.ts`, `activity-model.ts`, `activity-section.tsx`,
+    `ReminderCenter.tsx` ; `tests/unit-web/bao21-pour-vous-chargeur.test.ts` et `bao21-pour-vous-panneau.test.ts` (nouveaux) ;
+    `tests/e2e/bao21-mentions.spec.ts` ; `docs/guide/04-projets-vues.md` (deux puces ajoutées à ma sous-section « Pour vous ») ;
+    cette fiche.
+  - **Restent ouverts** : Q4, Q5 (appliquées en attendant), Q6 ; D1 à D5 (orchestrateur).
+- 2026-11-19 — **BAO-21, relance 1, contrôles de fin** : `npm run typecheck` : exit 0, 0 erreur ; `node scripts/controle/check-overlaps.mjs
+  --statique --chantier BAO-21` : « Verdict : aucun chevauchement trouvé » (4 « À examiner par la revue », les mêmes qu'au début).
+  Commit et push sur `claude/bao-21-notifications` seulement ; aucune pull request ; aucun `.github/` ; aucune exécution GitHub Actions.
+  Intégration au produit assemblé : à faire par l'orchestrateur.
