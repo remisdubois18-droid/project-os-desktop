@@ -6,7 +6,7 @@
 - **Branche** : `claude/bao-4-temps-passes`
 - **UC** : UC-18 (« suivre budget, achats, ressources et charge » : temps saisis, prévu contre réalisé, reste à faire ; charge
   restante à l'étape 2)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 ; étape 1 livrée sur la branche, à intégrer et à vérifier par l'orchestrateur (moment A du 2026-11-19, D-259)
 - **Niveau du modèle** : **niveau 3, Fable 5.2**, confirmé par la coordination (données personnelles et droits d'accès) : des temps saisis par personne et
   par jour décrivent le travail d'une personne nommée ; qui peut les saisir pour un autre et qui peut les lire est une règle de
   droits.
@@ -274,6 +274,44 @@
 - **D3 — `tests/unit/access.test.ts`** (l. 122, plafond des méthodes « toujours permises » ; pré-remplie au moment A) : le plafond
   monte du nombre de méthodes `timesheets.*` « toujours permises », chacune avec son motif écrit au catalogue (nombre exact au
   journal). La session ne modifie pas cet essai.
+- **D1 — précisions de la session (2026-11-19)**. Tables et colonnes à classer :
+  `timesheets_entries` (`project_id`, `item_id`, `person_id`, `day`, `quantity`, `unit`, `updated_at`, `updated_by`) et
+  `timesheets_remaining` (`item_id`, `project_id`, `remaining`, `unit`, `updated_at`, `updated_by`). Constat vérifié par essai
+  (`bao4-droits.test.ts`, « export sans les noms ») : `updated_by` est déjà remplacé par l'export (colonne reconnue), et le nom cité
+  par l'événement `timesheets.entries_set` aussi ; `person_id` (identifiant de la liste) reste. La fiche disait « `*_by` est déjà
+  reconnu » : faux, `anonymize.ts` tient une liste fermée de noms de colonnes ; d'où le choix de `updated_by`.
+- **D3 — nombre exact** : **quatre** méthodes « toujours permises » de plus (`timesheets.week`, `timesheets.summary`,
+  `timesheets.set`, `timesheets.setRemaining`), motif écrit au catalogue pour chacune. `tests/unit/access.test.ts` est **rouge** sur la
+  branche : « expected 89 to be less than or equal to 85 ». Non modifié.
+- **D4 — `src/backend/modules/people/service.ts`** (chantier RES-PERS) : dans `merge`, quand une personne inscrite est absorbée
+  (`plan.removePersonId`), appeler dans la même transaction le port `TIMESHEETS_PEOPLE_SERVICE` (`src/core/timesheets/index.ts`,
+  `personMerged(absorbedId, keepId)`, retrouvé par `session.service`, sans import du module). Le port est inscrit et essayé
+  (`bao4-temps.test.ts`) ; tant que l'appel n'existe pas, les temps de la personne absorbée restent comptés sous « personne retirée ».
+- **D5 — purge** : le produit n'a aucune suppression définitive d'un projet (A5 : la corbeille n'efface rien). `purgeProject` du
+  service est prêt et essayé (dans la transaction de l'appelant) ; à brancher par le chantier qui créera ce geste.
+- **D6 — `src/core/contracts/api/core.ts`, `HISTORY_KINDS`** : ajouter `timesheet` et `timesheet_remaining` (filtre `kinds` de
+  `history.list`). `tests/integration/tl2-historique-api.test.ts` reste vert sans cela (il ne voit pas les genres déclarés dans
+  `src/core`) : la liste est donc incomplète sans que l'essai le dise.
+- **D7 — libellés du Journal** (deux essais d'autres chantiers **rouges** sur la branche, non modifiés) :
+  `tests/integration/w4-1-journal-genres.test.ts` (ajouter à `ENTITY_KIND_LABELS`, `src/backend/modules/backup/audit.ts` :
+  `timesheet` → « Temps passés », `timesheet_remaining` → « Reste à faire réestimé ») et
+  `tests/unit-web/aud-8-journal-actions.test.ts` (ajouter à `src/core/journal/action-labels.ts` : `timesheets.entries_set` → « Temps
+  passés saisis », `timesheets.remaining_set` → « Reste à faire réestimé », `timesheets.person_erased` → « Temps d'une personne
+  retirée effacés »).
+- **D8 — `docs/CONTRACTS.md` § 8** : ligne à inscrire — « 2026-11-19 | `src/core/contracts/api/timesheets.ts` (neuf :
+  `timesheets.week`, `timesheets.set`, `timesheets.setFor`, `timesheets.summary`, `timesheets.setRemaining`,
+  `timesheets.erasePerson`) ; `src/core/timesheets` (`summarize`, `TIMESHEETS_PEOPLE_SERVICE`) ; inscription dans `api/index.ts` ;
+  bloc BAO-4 de `catalog.ts` (chantier BAO-4, UC-18, D-259) | Temps passés, propres au poste | Additif ».
+- **D9 — `tests/integration/f3b-garde-inventaire.test.ts`** : **aucun ajout fait**, contrairement à la fiche. L'essai écarte lui-même
+  toute méthode classée `station(...)` dans `recovery-fields.ts` ; y inscrire mes méthodes le rendrait rouge (« méthode classée qui
+  n'est plus une écriture du catalogue »). Mes écritures passent bien par `assertWritable`.
+- **D10 — liste des personnes et identité (relecture indépendante, à transmettre à RES-PERS et à la zone des droits)** : `people.setAccount`,
+  `people.rename`, `people.remove` et `people.merge` sont des écritures ordinaires (`anyScope`), sans événement au Journal. Un compte
+  Responsable d'un seul projet peut délier la personne d'un autre compte et la lier au sien : les temps de cette personne
+  deviennent « les siens » dans tous les projets qu'il lit. Constat par lecture du code, **non rejoué par un essai**. Voir la
+  question 6. Demande : réserver ou tracer le changement du lien personne-compte.
+- **D11 — étape 3** (feuille de la semaine tous projets dans « Mon travail ») : non construite, comme prévu ; elle demande des
+  fichiers d'une autre zone.
 
 ## Questions au propriétaire
 
@@ -290,7 +328,85 @@
 5. **Faut-il une note libre par temps saisi** (« ce que j'ai fait ») ? *Appliqué en attendant* : non (minimisation : un texte libre
    par personne et par jour décrirait son travail en détail).
 
+6. **Qui peut rattacher une personne de la liste à un compte ?** Aujourd'hui tout responsable d'un projet le peut, sans trace au
+   Journal ; or « ses propres temps » sont ceux de la personne rattachée à son compte (demande D10). *Appliqué en attendant* : rien
+   de changé dans la liste des personnes (hors de ce chantier) ; à l'enregistrement, l'écran dit pour quelle personne il saisit et
+   le serveur refuse si le rattachement a changé entre-temps.
+7. **Le Journal du projet doit-il dire, à tout lecteur du projet, qui a saisi des temps et pour qui ?** *Appliqué en attendant* :
+   oui, une ligne par enregistrement, sans jour ni quantité (consigne de la fiche). À savoir : la date de ces lignes laisse voir qui
+   enregistre des temps et quand.
+8. **Total du tableau : un élément annulé compte-t-il dans le prévu ?** *Appliqué en attendant* : son prévu et son réalisé entrent
+   dans les totaux, il n'a ni reste ni écart ; le pied du tableau peut donc afficher un prévu sans écart correspondant.
+
 ## Journal
 
 - 2026-11-19 — fiche écrite au moment A (D-259).
 - 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+- 2026-11-19 — **session BAO-4, étape 1 livrée sur la branche** (commits `345f1e2`, `3095015` (écran), `c41ce85`, `f7597d7` et le
+  commit de ce journal ; l'orchestrateur intègre et vérifie sur le produit assemblé).
+  - **UC couverts** : UC-18, en partie (temps saisis, prévu contre réalisé, reste à faire). Étapes 2 et 3 non commencées.
+  - **Livré** : module `timesheets` (noyau pur, contrat, service, onglet « Temps » ordre 33, groupe pilotage) ; deux tables propres au
+    poste ; section « Temps passés » du guide, chapitre 6.
+  - **Choix dits** (décision confirmée par la fiche sauf mention) :
+    - catalogue : lectures (`week`, `summary`), « ses propres temps » (`set`) et réestimation (`setRemaining`) **toujours permises
+      avec contrôle de l'appelant** ; le service décide à blanc, par élément (`items.get`) et par personne. `setFor` et
+      `erasePerson` : écritures ordinaires du projet, groupe `finance`. `presets-sans-assistant.test.ts` reste vert ;
+    - « saisir pour une autre personne et lire le détail » est une seule capacité, `timesheets.setFor` (proposition de la session) ;
+    - `timesheets.set` n'a aucun paramètre de personne ; garde facultative `expectedPersonId` ajoutée après la relecture ;
+    - une saisie = un enregistrement de la semaine (bouton « Enregistrer la semaine »), donc une ligne au Journal, jamais une par case ;
+    - les genres d'historique `timesheet` et `timesheet_remaining` sont propres au poste (`stationEventKinds`) ;
+    - élément annulé : ni reste ni écart (proposition de la session, question 8) ; quantités arrondies au centième ;
+    - pas de `hasProjectData` : l'onglet disparaît si la méthode ne configure plus la charge (limite).
+  - **Fichiers attribués créés** : `src/core/timesheets/{index,summary}.ts` ; `src/core/contracts/api/timesheets.ts` ;
+    `src/backend/modules/timesheets/{index,migrations,reads,service}.ts` ;
+    `src/renderer/features/timesheets/{index.tsx,TimesheetTab.tsx,model.ts,timesheets.css}` ; `tests/unit/bao4-summary.test.ts` ;
+    `tests/unit-web/bao4-grille.test.ts` ; `tests/integration/bao4-{temps,droits,envois-ia}.test.ts` ; `tests/e2e/bao4-temps.spec.ts`.
+  - **Fichiers partagés, ajouts seuls** : `src/backend/modules/registry.ts` (2 lignes) ; `src/renderer/features/registry.ts`
+    (2 lignes) ; `src/core/contracts/api/index.ts` (import, entrée, fins de ligne) ; `src/core/access/catalog.ts` (bloc BAO-4 après
+    `'portfolio.setCapacity'`, le bloc BAO-5 n'existant pas encore sur ma base) ; `src/backend/modules/sync/recovery-fields.ts`
+    (bloc BAO-4, quatre `station(...)`) ; `tests/unit/migrations-frozen.test.ts` (une empreinte) ;
+    `docs/guide/06-risques-budget.md` (section avant « Au tableau de bord »). `f3b-garde-inventaire.test.ts` : aucun ajout (D9).
+  - **Vérifications exécutées et résultats** (2026-11-19, conteneur Linux) :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-4`, avant le premier changement et à la fin : « aucun
+      chevauchement trouvé » (un point à examiner, connu : UC-18 partagé par onze fiches sans découpage au registre) ;
+    - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : conformes ;
+    - essais du chantier, après les corrections de la relecture : `bao4-summary` 11, `bao4-grille` 4, `bao4-temps` 14,
+      `bao4-droits` 9, `bao4-envois-ia` 2 — **40 réussis, 0 échoué, 0 ignoré** ; `migrations-frozen`,
+      `recovery-fields-inventory`, `f3b-garde-inventaire`, `connectors-portees`, `presets-sans-assistant`, `tl2-historique-api` verts ;
+    - e2e, après `node scripts/build.mjs` : `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao4-temps.spec.ts` —
+      **2 réussis** (individuel : saisie, correction, réestimation, clavier, en-têtes, thème sombre ; équipe : Contributrice et
+      Responsable, aucun `access_denial`) ;
+    - suite complète `npx vitest run` (sur `c41ce85`, avant les corrections de la relecture ; 1 711 s) : 1 658 fichiers,
+      **18 539 réussis, 23 échoués, 202 ignorés, 2 échecs attendus**. Les 23 échecs :
+      - 3 dus à ce chantier, hors de mes fichiers, non modifiés : `access.test.ts` (D3), `w4-1-journal-genres.test.ts` et
+        `aud-8-journal-actions.test.ts` (D7) ;
+      - 1 de mon fichier `bao4-droits.test.ts`, écrit pendant le passage ; relancé seul ensuite : vert ;
+      - 19 dans `one-wasm-component`, `one-wasm-parity`, `documents-one`, `formats-pieces` (unité et intégration),
+        `formats-matrix` : `ENOENT build/one/win32-x64/manifest.json`, fichier absent de ce conteneur. Hypothèse : sans lien avec
+        ce chantier ; **non vérifié sur la base** `claude/scr-integration`.
+      La suite complète n'a pas été relancée après les corrections de la relecture (seuls les essais listés plus haut l'ont été).
+  - **Mutations tuées (13)** : noyau — reste négatif, réestimation ignorée, terminé traité en ouvert, annulé traité en ouvert, autre
+    unité comptée ; service — élément non lu accepté à l'écriture, semaine d'une autre personne sans droit, détail par personne
+    rendu à tous, projet non lu rendu vide au lieu du refus, jour dans le Journal, réestimation par n'importe qui, éléments non lus
+    rendus, élément supprimé accepté.
+  - **Écart à la règle « rouges d'abord »** : l'essai unitaire a été écrit avant le code mais lancé après ; les essais
+    d'intégration ont été écrits après le service. Aucune sortie rouge préalable n'existe ; la preuve tient aux mutations ci-dessus.
+  - **Relecture indépendante** (lecture seule, sans exécution) : aucun défaut bloquant dans le service. Corrigé et essayé : décision
+    prise avant tout chargement du projet ; personnes retirées et effacement réservés à qui lit tout élément du projet ; nombre de
+    temps d'une autre unité limité aux siens sans le droit de détail ; garde `expectedPersonId` ; plus de feuille gardée à l'écran
+    après un refus de relecture. Non corrigé, porté en demande ou en question : D10 et question 6 (identité par la liste des
+    personnes), question 7 (trace au Journal), question 8 (totaux).
+  - **Limites** :
+    - temps propres au poste ; « rien n'est capté ni rejoué » est prouvé par les déclarations et le classement des tables, pas par
+      un essai sur deux postes ;
+    - jour non travaillé : signalé à l'écran seulement (`workcal.get`), le serveur ne le lit pas (D2) ;
+    - l'onglet « Charge » compte encore la charge entière (étape 2) ; pas de prévu par personne (étape 2) ;
+    - fusion de personnes : port prêt, non appelé (D4) ; purge : fonction prête, aucun geste ne l'appelle (D5) ;
+    - un parent et ses sous-tâches portant chacun une charge : prévu compté deux fois (BAO-2), écrit au guide ;
+    - pas d'export des temps (BAO-16), pas de visa (question 3), pas de note (question 5) ;
+    - projet clôturé, archivé ou prêté : refus par `assertWritable`, essayé seulement avec un projet à la corbeille ;
+    - écran : changer de semaine ou de personne jette la saisie en cours sans avertir ; un temps d'une autre unité, masqué, ne se
+      retire que par une nouvelle saisie de la case ;
+    - si la méthode ne configure plus du tout la charge, l'onglet disparaît et les temps restent, non comptés ;
+    - visibilité des deux genres d'historique pour un lecteur partiel : lue dans le code par la relecture, non essayée.
+  - **Décisions ouvertes** : questions 1 à 8 ; demandes D1 à D11.
