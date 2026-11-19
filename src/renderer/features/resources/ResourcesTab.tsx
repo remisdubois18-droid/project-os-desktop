@@ -1,7 +1,8 @@
 /**
  * Onglet « Ressources » d'un projet (BAO-5, UC-18) : affectations des éléments à plusieurs personnes (parts en %), personnes du
  * projet avec leur charge prévue, et — pour qui a le droit des taux — taux et coût prévus. La fiche ressource s'ouvre depuis le nom
- * d'une personne. Lecture par `callIfAllowed` (aucun refus inscrit) ; le serveur ne rend ni taux ni coût sans le droit, l'écran le dit.
+ * d'une personne. Lecture par `readProjectResources` (droit lu sans trace, aucun refus inscrit) ; le serveur rend la charge par
+ * personne à tout lecteur, et ni taux ni coût sans le droit : l'écran ne calcule rien et le dit.
  */
 import { useId, useState } from 'react';
 import type { ProjectResources, ResourceItem } from '../../../core/contracts/api/resources';
@@ -11,7 +12,7 @@ import { ASSIGNMENT_PARTS_MAX } from '../../../core/resources';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged } from '../../components/people-context';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { permissionFor } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -22,17 +23,18 @@ import {
   costText,
   NO_ASSIGN_RIGHT,
   NO_RATE_ACCESS,
-  NO_READ_RIGHT,
   NOT_WRITABLE,
   partsText,
   personRows,
   rateCellText,
+  readNote,
   REST_RULE,
   RESOURCES_INTRO,
   RESOURCES_STATION_NOTE,
   restText,
   type DraftPart,
 } from './resources-messages';
+import { readProjectResources } from './resources-read';
 import './resources.css';
 
 /** Fenêtre d'affectation d'un élément : une ligne par personne, sa part en %. Valeurs absolues : la liste remplace les parts de l'élément. */
@@ -129,7 +131,7 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
 export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const q = useQuery(
-    () => callIfAllowed('resources.project', { projectId }, projectId),
+    () => readProjectResources(projectId),
     [projectId],
     (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('resource_') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );
@@ -138,10 +140,11 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
   const right = useQuery(() => permissionFor('resources.assign', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const [assigning, setAssigning] = useState<ResourceItem | null>(null);
   const [card, setCard] = useState<string | null>(null);
-  const r = q.data;
+  const read = q.data;
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de lire les ressources du projet." />;
-  if (r === undefined) return <Spinner />;
-  if (r === null) return <NoRightNote>{NO_READ_RIGHT}</NoRightNote>;
+  if (read === undefined) return <Spinner />;
+  if (read.state !== 'read') return <NoRightNote>{readNote(read.state)}</NoRightNote>;
+  const r = read.data;
   if (!r.configured) {
     return (
       <p className="muted" data-resources="non-configure">
@@ -236,7 +239,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                         </button>
                       ) : (
                         <>
-                          {p.label} <span className="muted small">(hors de la liste des personnes)</span>
+                          {p.label} {p.outside && <span className="muted small">(hors de la liste des personnes)</span>}
                         </>
                       )}
                     </th>

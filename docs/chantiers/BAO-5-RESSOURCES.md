@@ -321,6 +321,23 @@
 - **D7 — `MODULE_VIEWS` (`access/service.ts`)** : non demandé. Les deux lectures filtrent elles-mêmes (décision à blanc
   `projects.get` puis `items.get`, élément par élément) ; essais « compte limité à un projet », « à certains éléments », « à un type ».
 
+- **D8 — journal local des opérations du poste (`sync_ops`, zone SD)** (relance 1, trouvé par l'essai à deux postes) : une
+  méthode déclarée « non captée » y est notée avec **ses paramètres** (ligne `state = 'local'`, `reason = 'declared'`, jamais
+  envoyée). Le **montant d'un taux** (`resources.setRate`, paramètre `amount`) reste donc en clair dans `sync_ops.params` sur le
+  poste, hors de `resources_rates` et hors du filtre du droit des taux. `PARAMS_WITHHELD` (`src/core/contracts/capture.ts` l. 109,
+  contrat de la coordination) ne retient que `secret` et `binary`. Aucune lecture de l'API ne rend ces lignes (vérifié :
+  les lectures de `sync_ops.params` visent les états `pending` et les conflits), mais elles sont dans la base du poste, donc dans
+  une sauvegarde complète ; leur sort dans l'export anonymisé est à vérifier avec D1. Demande : ne pas garder les paramètres de
+  `resources.setRate` (ou de toute méthode déclarée non captée) dans ce journal. Preuve : essai « échec attendu »
+  `tests/integration/bao5-relance1.test.ts` l. 228 (retirer `.fails` une fois la demande traitée). Vaut aussi, par construction,
+  pour les autres écritures propres au poste (`people.*`, `workcal.setPerson`, `portfolio.setCapacity`).
+- **D9 — lecture de l'onglet par un compte à droit « partiel »** (relance 1, point 3) : le centre des droits refuse
+  `resources.project` — comme `finance.workload` — à un compte dont les droits ne couvrent pas tout le projet (un élément, un type,
+  ou un autre projet seulement : l'aperçu `access.myPermissions` dit « partial » dans les trois cas) et **inscrit le refus au
+  Journal** (preuve : `tests/integration/bao5-relance1.test.ts` l. 171). L'écran s'abstient donc et le dit. Si ces comptes doivent
+  lire l'onglet filtré, il faut que le centre laisse passer la lecture (règle du catalogue ou porte de `access/service.ts`, hors
+  des fichiers du chantier), de la même façon pour `finance.workload` ; le service filtre déjà élément par élément.
+
 ## Questions au propriétaire
 
 1. **Taux par personne ou par profil ?** Un taux par personne (« Marie : 450 € par jour »), ou un taux par profil (« chef de projet
@@ -335,10 +352,13 @@
    attendant* : non construit (minimisation des données personnelles) ; la fiche ne porte que le taux en plus de l'existant.
 4. **L'export anonymisé garde-t-il les taux ?** *Appliqué en attendant* : non, le montant est retiré (les affectations restent,
    sous un pseudonyme).
-5. **(session, 2026-11-19) Que devient le taux d'une personne retirée de la liste des personnes ?** *Appliqué en attendant* : il
-   n'est plus ni affiché ni appliqué, puis il est **effacé** à la première écriture du module (minimisation : une donnée
-   personnelle sans personne à qui la montrer). Réinscrire la personne ne le rend pas. Ses affectations, elles, sont gardées et
-   dites « personne retirée de la liste ». Autre choix possible : garder le taux tant qu'un administrateur ne l'efface pas.
+5. **(session, 2026-11-19 ; corrigée à la relance 1) Que devient le taux d'une personne retirée de la liste des personnes ?**
+   *Appliqué en attendant, depuis la relance 1* : il n'est plus ni affiché ni appliqué, et **il n'est pas effacé** (la première
+   version l'effaçait à la première écriture du module, même faite par un compte sans le droit des taux, sans événement : retiré).
+   Réinscrire la personne ne le rend pas. Ses affectations sont gardées et dites « personne retirée de la liste ». Conséquence : la
+   ligne reste dans `resources_rates` sur ce poste et **aucun écran ne permet de l'effacer**. Choix à trancher : (a) l'effacer au
+   retrait de la personne, par un geste confirmé de qui a le droit des taux, avec un événement sans montant ; (b) le garder ;
+   (c) l'effacer d'office après un délai.
 6. **(session) À qui va la part d'une personne retirée de la liste ?** *Appliqué en attendant* : elle reste comptée dans la charge,
    « sans ressource » et sans coût (jamais rendue en silence à la personne du champ « personne »).
 7. **(session) L'événement d'une affectation nomme les personnes et leurs parts** (« Affectations de A-1 : Marie Durand 60 %, Paul
