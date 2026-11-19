@@ -6,7 +6,8 @@
  */
 import { dayNumber, fromDayNumber, isIsoDate, toIsoDate } from '../../../../core/domain/dates';
 import { workdayGap } from '../../../../core/domain/workday-spans';
-import { addWorkdays, isWorkday, MIN_DATE, type WorkCalendar } from '../../../../core/domain/workdays';
+import { shiftWorkdays } from '../../../../core/domain/link-timing';
+import { isWorkday, type WorkCalendar } from '../../../../core/domain/workdays';
 
 /** `AAAA-MM-JJ` → minuit local de ce jour. */
 export function localDate(iso: string): Date | null {
@@ -43,25 +44,10 @@ export function shiftDays(iso: string, n: number): string {
 }
 
 /**
- * Décale un jour civil de `n` jours de travail (n = +1 ou −1 au clavier) sur le calendrier de l'équipe : vers l'avant par `addWorkdays`, vers l'arrière
- * jusqu'au jour de travail précédent (`isWorkday`). `null` hors de 2000 à 2999 ou si aucun jour de travail n'est trouvé.
+ * Décale un jour civil de `n` jours de travail (n = +1 ou −1 au clavier) : la définition vit dans le noyau (`core/domain/link-timing.ts`, règle CH-12 :
+ * une seule définition, aussi employée par le chemin critique et le plan de repoussement) ; réexportée ici pour les importeurs de la vue.
  */
-export function shiftWorkdays(cal: WorkCalendar, iso: string, n: number): string | null {
-  try {
-    if (n >= 0) return addWorkdays(cal, iso, n);
-    let left = -n;
-    for (let d = dayNumber(iso) - 1; d >= dayNumber(MIN_DATE); d -= 1) {
-      const day = fromDayNumber(d);
-      if (isWorkday(cal, day)) {
-        left -= 1;
-        if (left === 0) return day;
-      }
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
+export { shiftWorkdays };
 
 /** Décalage d'un geste : en jours de travail si le calendrier est lu, sinon en jours du calendrier (la vue le dit). */
 export function stepper(cal: WorkCalendar | null): (iso: string, n: number) => string | null {
