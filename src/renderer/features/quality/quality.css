@@ -1,0 +1,19 @@
+/* Module Recette et qualité (BAO-14) — classes préfixées « quality- » (ne pas modifier styles.css). */
+.quality { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.quality-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.quality-block h2 { font-size: 1rem; }
+.quality-table .ref { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.86rem; white-space: nowrap; }
+.quality-inline { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; padding: 0; }
+.quality-quote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--border-strong); white-space: pre-wrap; }
+.quality-tests { border: 1px solid var(--border); border-radius: var(--radius); margin: 10px 0; padding: 8px 12px; max-height: 260px; overflow: auto; }
+.quality-check { display: block; margin: 2px 0; }
+.quality-error { color: var(--danger); }
+.quality-flag { color: var(--warning); font-weight: 600; }
+@media print {
+  .quality [data-quality='preparer'] { display: none; }
+  .quality .table-wrap { max-height: none; overflow: visible; }
+}
+/* Matrice (étape 3) : lignes regroupées par exigence ; la première cellule d'une ligne n'est pas toujours l'exigence, elle ne colle donc pas. */
+.table-wrap .quality-matrix tbody tr > :first-child { position: static; }
+.quality-matrix th[scope='rowgroup'] { background: var(--surface-2); }
+.quality-refs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; }
