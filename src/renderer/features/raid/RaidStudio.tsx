@@ -4,7 +4,9 @@
  * Le brouillon complet modifié est transmis à `apply` : rien n'est enregistré avant « Enregistrer ».
  */
 import { useState } from 'react';
-import { setProblemType, raidBlockOf, validateRaidConfig, withProblemExample } from '../../../core/raid';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import { newRiskReview, raidBlockOf, setProblemType, setRiskReview, validateRaidConfig, withProblemExample, type RaidRiskReviewConfig } from '../../../core/raid';
+import { resolveRisksConfig } from '../../../core/risks/config';
 import { Button } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 
@@ -43,6 +45,7 @@ export function RaidStudioInsert({ draft, apply }: StudioDraftContext) {
           ))
         )}
       </fieldset>
+      <RiskReviewSettings draft={draft} apply={apply} />
       <div className="raid-studio-example">
         <Button onClick={addExample}>Ajouter un registre des problèmes (exemple à valider)</Button>
         {refusal && (
@@ -69,5 +72,70 @@ export function RaidStudioInsert({ draft, apply }: StudioDraftContext) {
         </div>
       )}
     </section>
+  );
+}
+
+function FieldSelect({ id, label, value, fields, optional, onChange }: { id: string; label: string; value: string | undefined; fields: FieldDef[]; optional: boolean; onChange: (v: string) => void }) {
+  return (
+    <span className="raid-field">
+      <label htmlFor={id}>{label}</label>{' '}
+      <select id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+        {optional && <option value="">— aucun —</option>}
+        {!optional && !value && <option value="">— choisir —</option>}
+        {fields.map((f) => (
+          <option key={f.key} value={f.key}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+/** Revue des risques : par type de risque configuré dans `modules.risks`, champs de la revue et du résiduel. */
+function RiskReviewSettings({ draft, apply }: { draft: MethodDefinition; apply: (next: MethodDefinition) => void }) {
+  const types = (resolveRisksConfig(draft).config?.types ?? []).map((c) => draft.objectTypes.find((t) => t.key === c.typeKey)).filter((t) => !!t);
+  const reviews = raidBlockOf(draft).riskReviews ?? [];
+  return (
+    <fieldset className="raid-studio-reviews">
+      <legend>Revue des risques</legend>
+      {types.length === 0 ? (
+        <p className="small muted">Réglez d’abord le module Risques (bloc « modules.risks » valide) : la revue porte sur ses types de risque.</p>
+      ) : (
+        types.map((t) => {
+          const cfg = reviews.find((r) => r.typeKey === t.key);
+          const set = (patch: Partial<RaidRiskReviewConfig>) => apply(setRiskReview(draft, t.key, { ...cfg!, ...patch }));
+          const dates = t.fields.filter((f) => f.type === 'date');
+          const enums = t.fields.filter((f) => f.type === 'enum');
+          return (
+            <div key={t.key} className="raid-review-type">
+              <label className="raid-check">
+                <input type="checkbox" checked={!!cfg} onChange={(e) => apply(setRiskReview(draft, t.key, e.target.checked ? newRiskReview(draft, t.key) : undefined))} /> Revue des
+                « {t.pluralLabel} »
+              </label>
+              {cfg && (
+                <div className="raid-review-fields">
+                  <FieldSelect id={`raid-next-${t.key}`} label="Prochaine revue" value={cfg.nextReviewField} fields={dates} optional={false} onChange={(v) => set({ nextReviewField: v })} />
+                  <FieldSelect id={`raid-last-${t.key}`} label="Dernière revue" value={cfg.lastReviewField} fields={dates} optional onChange={(v) => set({ lastReviewField: v || undefined })} />
+                  <FieldSelect id={`raid-rp-${t.key}`} label="Probabilité résiduelle" value={cfg.residualProbabilityField} fields={enums} optional onChange={(v) => set({ residualProbabilityField: v || undefined })} />
+                  <FieldSelect id={`raid-ri-${t.key}`} label="Impact résiduel" value={cfg.residualImpactField} fields={enums} optional onChange={(v) => set({ residualImpactField: v || undefined })} />
+                  <span className="raid-field">
+                    <label htmlFor={`raid-every-${t.key}`}>Écart proposé (jours, modifiable à chaque revue)</label>{' '}
+                    <input
+                      id={`raid-every-${t.key}`}
+                      type="number"
+                      min={1}
+                      max={3650}
+                      value={cfg.reviewEveryDays ?? ''}
+                      onChange={(e) => set({ reviewEveryDays: e.target.value === '' ? undefined : Number(e.target.value) })}
+                    />
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })
+      )}
+    </fieldset>
   );
 }
