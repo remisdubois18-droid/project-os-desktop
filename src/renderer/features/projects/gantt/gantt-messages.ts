@@ -146,8 +146,11 @@ export const SHIFT_NO_RIGHTS = 'Votre compte ne peut pas changer les dates : auc
 export const shiftStopped = (failed: string, why: string, notWritten: readonly string[]) =>
   `Arrêt : ${failed} n’a pas été repoussé (${why}). Non écrits : ${notWritten.join(', ')}. « Annuler » remet ce qui a été écrit.`;
 /** Annulation d'un geste composé : « 3 remis, 1 gardé : R-15 changé à la main depuis. » */
-export const undoReport = (restored: number, kept: readonly { ref: string; why: string }[]): string =>
-  kept.length === 0 ? announceUndone : `${restored} remis, ${kept.length} gardé${kept.length > 1 ? 's' : ''} : ${kept.map((k) => `${k.ref} ${k.why}`).join(', ')}.`;
+export const undoReport = (restored: number, kept: readonly { ref: string; why: string }[], linkWhy?: string): string => {
+  const link = linkWhy ? ` Le lien n’a pas été remis : ${linkWhy}.` : '';
+  if (kept.length === 0) return linkWhy ? `${restored} remis.${link}` : announceUndone;
+  return `${restored} remis, ${kept.length} gardé${kept.length > 1 ? 's' : ''} : ${kept.map((k) => `${k.ref} ${k.why}`).join(', ')}.${link}`;
+};
 export const CHANGED_BY_HAND = 'changé à la main depuis';
 export const LINK_CHANGED_SINCE = 'le lien a été changé depuis';
 
