@@ -114,8 +114,9 @@ test('mentions : saisie au clavier, publication, modification ; « Pour vous » 
   // La section est dans le panneau flottant des rappels, après les rappels du jour et avant « Réglages des rappels ».
   await expect(page.getByTestId('reminders-panel').getByTestId('activity-section')).toBeVisible();
   expect(await page.getByTestId('reminders-panel').evaluate((panel) => {
-    const kids = Array.from((panel as unknown as { children: ArrayLike<{ querySelector: (s: string) => unknown; getAttribute: (n: string) => string | null }> }).children);
-    const slot = kids.findIndex((k) => k.querySelector('[data-testid="activity-section"]') !== null);
+    // Enfant direct du panneau (emplacement déclaré de `ReminderPanel`, relance 1), plus d'enveloppe posée par un portail.
+    const kids = Array.from((panel as unknown as { children: ArrayLike<{ getAttribute: (n: string) => string | null }> }).children);
+    const slot = kids.findIndex((k) => k.getAttribute('data-testid') === 'activity-section');
     const settings = kids.findIndex((k) => k.getAttribute('data-testid') === 'reminders-settings');
     return slot >= 0 && slot === settings - 1;
   })).toBe(true);

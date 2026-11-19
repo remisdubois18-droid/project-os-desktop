@@ -30,8 +30,9 @@ import {
 } from './reminders-model';
 import './reminders.css';
 import { cancelActivity, loadActivity, type ActivityLoad } from './activity-data';
-import { activityBadgeCount, withActivityName } from './activity-model';
-import { ActivitySection, InReminderPanel } from './activity-section';
+import { activityBadgeCount, activityNoticesRelevant, withActivityName } from './activity-model';
+import { ActivitySection } from './activity-section';
+import type { ReactNode } from 'react';
 
 export interface SettingsView {
   /** Faux hors application de bureau (`shell.getReminderSettings` non pris en charge). */
@@ -58,6 +59,7 @@ export function ReminderPanel({
   onBoardLead,
   boardEnabled,
   onBoardEnabled,
+  extra,
 }: {
   reminders: Reminders;
   today: string;
@@ -76,6 +78,8 @@ export function ReminderPanel({
   /** Notification des cartes du tableau (TL1B, étape 3) : la case n'existe que si le panneau sait l'écrire. */
   boardEnabled?: boolean;
   onBoardEnabled?: (enabled: boolean) => void;
+  /** Emplacement facultatif (BAO-21, « Pour vous ») : rendu à une place fixe, après « Cartes du tableau », avant les réglages. */
+  extra?: ReactNode;
 }) {
   const groups = centerGroups(reminders);
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
@@ -145,6 +149,7 @@ export function ReminderPanel({
         </section>
       ))}
       {board && boardTotal > 0 && <BoardCardsSection ref={boardTitle} board={board} cases={cases} onOpen={onOpen} />}
+      {extra}
       <fieldset className="reminders-settings" data-testid="reminders-settings">
         <legend>Réglages des rappels</legend>
         <label className="reminders-choice">
@@ -241,7 +246,8 @@ export function ReminderCenter() {
     };
     activityRead.current = read;
     read();
-    const off = onAppEvent('data.changed', () => {
+    const off = onAppEvent('data.changed', (notices) => {
+      if (!activityNoticesRelevant(notices)) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(read, 400);
     });
@@ -374,6 +380,9 @@ export function ReminderCenter() {
   const cases = useMemo(() => computeCaseReminders(view.caseProjects, view.today), [view.caseProjects, view.today]);
   const boardAll = board.total + cases.total;
   const forYou = activityBadgeCount(activity);
+  const activitySection = activity ? (
+    <ActivitySection load={activity} busy={activityBusy} error={activityError} onMarkSeen={markSeen} onOpen={(route) => { setOpen(false); navigate(route); }} />
+  ) : null;
   return (
     <div
       className="reminders"
@@ -432,15 +441,12 @@ export function ReminderCenter() {
                 setOpen(false);
                 navigate(route);
               }}
+              extra={activitySection}
             />
           ) : (
             !error && <div className="reminders-panel">Chargement…</div>
           )}
-          {activity && (
-            <InReminderPanel regionId={panelId}>
-              <ActivitySection load={activity} busy={activityBusy} error={activityError} onMarkSeen={markSeen} onOpen={(route) => { setOpen(false); navigate(route); }} />
-            </InReminderPanel>
-          )}
+          {!data && activitySection}
           {!activity && activityError && <ErrorBanner error={activityError} />}
         </div>
       )}
