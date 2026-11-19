@@ -6,8 +6,6 @@
  * - les jours des personnes (`dueDays`) n'étaient pas relus quand les droits ou le compte changent ;
  * - un échec de `readScreenScope` n'était pas dit à l'écran.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import viewSource from '../../src/renderer/features/projects/gantt/GanttView.tsx?raw';
 import rowDaysSource from '../../src/renderer/features/projects/gantt/gantt-row-days.ts?raw';
@@ -26,21 +24,15 @@ import { planRefresh } from '../../src/renderer/features/projects/views/use-plan
 
 const notice = (over: Partial<ChangeNotice>): ChangeNotice => ({ projectId: null, entityKind: 'item', entityId: 'x', action: 'updated', ...over }) as ChangeNotice;
 
-function sources(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...sources(p));
-    else if (/\.(ts|tsx)$/.test(name)) out.push(p);
-  }
-  return out;
-}
+/** Toutes les sources du produit, en texte (Vite). */
+const allSources = import.meta.glob('../../src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 describe('doublons CH-12', () => {
   it('shiftWorkdays : une seule définition (le noyau), la vue la réexporte ; workdaysBack supprimé', () => {
     expect(viewShift).toBe(coreShift);
-    const defs = sources('src').filter((p) => /function shiftWorkdays\b|const shiftWorkdays\b/.test(readFileSync(p, 'utf8')));
-    expect(defs).toEqual([join('src', 'core', 'domain', 'link-timing.ts')]);
+    const defs = Object.entries(allSources).filter(([, text]) => /function shiftWorkdays\b|const shiftWorkdays\b/.test(text)).map(([p]) => p);
+    expect(defs).toEqual(['../../src/core/domain/link-timing.ts']);
+    expect(Object.keys(allSources).length).toBeGreaterThan(200);
     expect(criticalSource).not.toContain('workdaysBack');
     // Même valeur que l'ancien `workdaysBack(cal, iso, k)` : k jours de travail en arrière, fermeture sautée ; k = 0 rend le jour.
     const cal = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: [{ from: '2031-10-22', to: '2031-10-22' }] });
