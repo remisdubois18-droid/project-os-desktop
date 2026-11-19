@@ -401,6 +401,10 @@ confirmer par la coordination ; aucune n'est une décision métier) :
 
 - **BAO-8-D1** (prévue au moment A, comme BAO-22-D1) : ajouter `finance` à `PRINT_MODULES`
   (`src/backend/app/print-gate.ts` l. 42, coordination) pour le PDF du budget. Sans accord : export `.xlsx` seul.
+- **BAO-8-D2** (session du 2026-11-19, pour l'étape 4 de BAO-10, rien d'urgent) : le filtre d'accès de `finance.budget`
+  (`src/backend/modules/access/service.ts`, cas `'finance.budget'`) garde une ligne par son identifiant, mais pas les
+  `linked.sources` (pièces liées venues du paramètre `extra`). Avant de brancher `extra`, soit BAO-10 ne passe que des
+  pièces lues par le compte, soit le filtre retire les sources illisibles (zone `access`). À trancher par la coordination.
 
 ## Questions au propriétaire
 
