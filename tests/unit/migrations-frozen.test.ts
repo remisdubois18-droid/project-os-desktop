@@ -354,7 +354,7 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0005_minutes_choice': '3347f727724589e18f8c503cbd22899923493b918738b1e6ff9c7c95885584c7',
   'recordings.0010_transcript_correction': 'd5edfcbe8c67fe6a1f0097484ceec0b5acf8b5b2865b62d82f835fe68684f47b',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).
-  'timesheets.0001_init': '956e0b56e3168182f9cdf7687c65419a089be9eec5aeba61b201c31a56363222',
+  'timesheets.0001_init': '57c697184280efa789ae84716fc3ccb03352ba71e345a3e0a96003b72da92fe9',
 };
 
 /**
