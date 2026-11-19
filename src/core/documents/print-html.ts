@@ -130,8 +130,12 @@ export function printHtml(doc: PrintDocument): string {
     push('</tbody></table>');
   }
   // SCHEMAS (ajout) : figures après les tables. Rien n'est écrit pour un document sans figure.
+  // Un `figures` qui n'est pas un tableau est refusé, jamais ignoré (l'appelant croirait sa figure imprimée).
+  if (doc.figures !== undefined && !Array.isArray(doc.figures)) {
+    throw new PosError('VALIDATION', 'Impression impossible : les figures sont une liste de modèles de schéma. Rien n’a été imprimé.');
+  }
   if (doc.figures !== undefined && doc.figures.length > 0) {
-    if (!Array.isArray(doc.figures) || doc.figures.length > PRINT_MAX_FIGURES) {
+    if (doc.figures.length > PRINT_MAX_FIGURES) {
       throw new PosError('VALIDATION', `Impression impossible : plus de ${PRINT_MAX_FIGURES} figures. Réduisez le contenu, puis recommencez.`, { maxFigures: PRINT_MAX_FIGURES });
     }
     for (const figure of doc.figures) {

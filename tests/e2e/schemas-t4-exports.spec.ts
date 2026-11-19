@@ -154,6 +154,24 @@ test('exports PNG et PDF d’un schéma : image contrôlée et relue, PDF imprim
   expect(text.indexOf('Vérification')).toBeLessThan(text.indexOf(plain('2. Étape : Vérification')));
   expect(text.indexOf('Oui')).toBeLessThan(text.indexOf(plain('1. Début : Réception')));
 
+  // --- PNG d'un grand schéma (relance 1) : une procédure de 64 étapes dépasse la borne de 16 384 points ; l'image est réduite,
+  // admise par le service, et la personne le lit (le SVG et le PDF gardent le détail).
+  const steps = Array.from({ length: 64 }, (_, k) => ({ id: `s${k + 1}`, label: `Étape ${k + 1}`, x: k * 260, y: 0, shape: (k === 0 ? 'start' : k === 63 ? 'end' : 'step') as 'start' | 'end' | 'step' }));
+  const LONG: DiagramModel = { schemaVersion: 1, kind: 'procedure', nodes: steps, edges: steps.slice(1).map((n, k) => ({ from: steps[k]!.id, to: n.id })) };
+  const big = await api<{ item: { id: string } }>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: 'Grande procédure', content: LONG });
+  const bigDrawing = diagramSvg(LONG, { title: 'Grande procédure' });
+  expect(bigDrawing.width).toBeGreaterThan(16_384);
+  await page.getByTestId('diagram-close').click();
+  await page.locator(`[data-diagram-row="${big.item.id}"]`).click();
+  await expect(page.getByTestId('diagram-canvas').locator('[data-diagram-node]')).toHaveCount(64);
+  const bigPath = join(s.root, 'grande.png');
+  await saveDialogTo(app, bigPath);
+  await page.getByTestId('diagram-export-png').click();
+  await expect.poll(() => existsSync(bigPath), { timeout: 60_000 }).toBe(true);
+  const bigPng = readFileSync(bigPath);
+  expect([bigPng.readUInt32BE(16), bigPng.readUInt32BE(20)]).toEqual([Math.round(bigDrawing.width / 2), Math.round(bigDrawing.height / 2)]);
+  await expect(page.getByText(/il a été réduit pour tenir dans 16\s384 points de côté\. Le SVG et le PDF gardent tout le détail\./)).toBeVisible();
+
   // Aucune fenêtre de plus une fois l'impression finie, aucune requête hors du poste, aucune violation, aucune erreur.
   await expect.poll(() => app.windows().length).toBe(windowsBefore);
   // `pos-print://document/<identifiant>` est l'adresse **en mémoire** du document à imprimer, servie par l'imprimeur existant

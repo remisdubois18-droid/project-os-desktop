@@ -7,7 +7,7 @@
  *   un message, sans casser l'écran ; aucune requête hors du poste, aucune violation de la politique de contenu.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
@@ -267,7 +267,8 @@ test('contenus hostiles : collage et dépôt d’image ou de HTML refusés, libe
   await expect(editor.locator('img')).toHaveCount(0);
   expect(await page.evaluate(() => (globalThis as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
 
-  // Fichier de schéma non valide (copie de travail modifiée hors de l'application, relevée comme version) : refus clair.
+  // Dernière version non valide (copie de travail modifiée hors de l'application, relevée comme version) : la dernière version
+  // valide est ouverte et la personne le lit ; rien du fichier hostile n'est rendu (relance 1).
   await page.getByTestId('diagram-save').click();
   await expect(page.getByTestId('diagram-announce')).toHaveText('Version 2 du schéma enregistrée.');
   await page.getByTestId('diagram-close').click();
@@ -275,11 +276,32 @@ test('contenus hostiles : collage et dépôt d’image ou de HTML refusés, libe
   writeFileSync(detail.workingPath, JSON.stringify({ schemaVersion: 1, kind: 'mindmap', nodes: [{ id: 'n1', label: 'A', x: 0, y: 0, html: '<img src=x onerror="globalThis.__pwned=8">' }], edges: [] }));
   await api(page, 'documents.syncExternal', { documentId: doc.item.id });
   await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
+  await expect(page.getByTestId('diagram-open-notice')).toHaveText('La version 3 n’est pas un schéma valide : la version 2, la dernière valide, est ouverte. Enregistrer fera la version 4 à partir d’elle ; rien d’autre n’a été modifié.');
+  await expect(canvas.locator('[data-diagram-node]')).toHaveCount(4);
+  await expect(page.getByTestId('diagram-version')).toContainText('version 3');
+  await expect(editor).toHaveAttribute('data-dirty', 'true');
+  await expect(page.getByTestId('diagram-export-svg')).toBeDisabled();
+  await shot(page, 'schemas-t2-fichier-refuse');
+  await page.getByTestId('diagram-save').click();
+  await expect(page.getByTestId('diagram-announce')).toHaveText('Version 4 du schéma enregistrée.');
+  const restored = await api<{ version: number; content: Model }>(page, 'documents.readDiagram', { documentId: doc.item.id });
+  expect(restored.version).toBe(4);
+  expect(restored.content.nodes.map((n) => n.id)).toEqual(['h0', 'h1', 'h2', 'h3']);
+  await page.getByTestId('diagram-close').click();
+
+  // Refus d'une autre nature (fichier de la version altéré sur le disque) : jamais contourné ; le message du service est dit,
+  // sans la phrase réservée aux contenus non valides.
+  const altered = await api<Detail>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: 'Carte altérée', content: model });
+  chmodSync(altered.versions[0]!.absolutePath, 0o644);
+  writeFileSync(altered.versions[0]!.absolutePath, JSON.stringify({ ...model, nodes: model.nodes.slice(0, 1), edges: [] }));
+  await tab(page, 'Documents').click();
+  await tab(page, 'Schémas').click();
+  await page.locator(`[data-diagram-row="${altered.item.id}"]`).click();
   const refused = page.getByTestId('diagram-editor-error');
   await expect(refused).toContainText('Ce schéma ne peut pas être ouvert');
-  await expect(refused).toContainText('Schéma refusé : Nœud : champ inconnu « html ».');
+  await expect(refused).toContainText('a été altéré sur le disque');
+  await expect(refused).not.toContainText('schéma valide');
   await expect(page.getByTestId('diagram-canvas')).toHaveCount(0);
-  await shot(page, 'schemas-t2-fichier-refuse');
   await refused.getByRole('button', { name: 'Retour aux schémas' }).click();
   await expect(page.getByTestId('diagrams-tab')).toBeVisible();
   expect(await page.evaluate(() => (globalThis as unknown as { __pwned?: number }).__pwned)).toBeUndefined();

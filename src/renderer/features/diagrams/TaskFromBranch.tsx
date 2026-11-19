@@ -22,24 +22,26 @@ export interface TaskFromBranchProps {
   documentId: string;
   baseVersion: number;
   apply(op: OpResult): void;
+  /** Modèle à jour, libellé en cours de saisie compris (`null` : libellé refusé, rien n'est fait). */
+  current(): DiagramModel | null;
   saved(model: DiagramModel, version: number): void;
   announce(message: string): void;
 }
 
-export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, documentId, baseVersion, apply, saved, announce }: TaskFromBranchProps) {
+export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, documentId, baseVersion, apply, current, saved, announce }: TaskFromBranchProps) {
   const projectId = ctx.project.id;
   const types = branchTaskTypes(ctx.method.definition);
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [mayCreate, setMayCreate] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    let current = true;
+    let alive = true;
     void permissionFor('items.create', projectId).then(
-      (p) => current && setMayCreate(p !== 'no'),
-      () => current && setMayCreate(false),
+      (p) => alive && setMayCreate(p !== 'no'),
+      () => alive && setMayCreate(false),
     );
     return () => {
-      current = false;
+      alive = false;
     };
   }, [projectId]);
 
@@ -47,12 +49,15 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
   if (readOnly || !mayCreate || types.length === 0 || !node || node.itemId !== undefined) return null;
 
   const run = async () => {
+    // Le libellé en cours de saisie entre d'abord dans le modèle : il devient le titre de la tâche.
+    const base = current();
+    if (!base) return;
     setBusy(true);
     try {
-      const result = await runTaskFromBranch(call as unknown as BranchCall, { projectId, documentId, baseVersion, model, nodeId: selectedId, typeKey });
+      const result = await runTaskFromBranch(call as unknown as BranchCall, { projectId, documentId, baseVersion, model: base, nodeId: selectedId, typeKey });
       if (result.item && result.linked && result.model && result.version !== null) saved(result.model, result.version);
       // Tâche créée mais schéma non enregistré : la branche est reliée à l'écran, la personne peut encore enregistrer.
-      else if (result.item) apply(setNodeItem(model, selectedId, result.item.id));
+      else if (result.item) apply(setNodeItem(base, selectedId, result.item.id));
       announce(taskFromBranchSentence(result));
     } finally {
       setBusy(false);
