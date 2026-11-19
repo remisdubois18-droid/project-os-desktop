@@ -10,8 +10,8 @@ import { call } from '../../api/client';
 import { permissionFor } from '../../components/permissions';
 import { Button, FormField } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { setNodeItem, type OpResult } from './model-ops';
-import { branchTaskTypes, runTaskFromBranch, taskFromBranchSentence, type BranchCall } from './task-from-branch-run';
+import type { OpResult } from './model-ops';
+import { branchTaskTypes, runTaskFromBranch, taskFromBranchSentence, unsavedLink, type BranchCall } from './task-from-branch-run';
 
 export interface TaskFromBranchProps {
   ctx: ProjectContext;
@@ -21,7 +21,8 @@ export interface TaskFromBranchProps {
   dirty: boolean;
   documentId: string;
   baseVersion: number;
-  apply(op: OpResult): void;
+  /** `base` : modèle sur lequel l'opération a été calculée (il part dans la pile d'annulation) ; par défaut, celui de l'écran. */
+  apply(op: OpResult, base?: DiagramModel): void;
   /** Modèle à jour, libellé en cours de saisie compris (`null` : libellé refusé, rien n'est fait). */
   current(): DiagramModel | null;
   saved(model: DiagramModel, version: number): void;
@@ -56,8 +57,11 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
     try {
       const result = await runTaskFromBranch(call as unknown as BranchCall, { projectId, documentId, baseVersion, model: base, nodeId: selectedId, typeKey });
       if (result.item && result.linked && result.model && result.version !== null) saved(result.model, result.version);
-      // Tâche créée mais schéma non enregistré : la branche est reliée à l'écran, la personne peut encore enregistrer.
-      else if (result.item) apply(setNodeItem(base, selectedId, result.item.id));
+      else {
+        // Tâche créée mais schéma non enregistré : la branche est reliée à l'écran (sur la base fondue), la personne peut encore enregistrer.
+        const link = unsavedLink(result, base, selectedId);
+        if (link) apply(link.op, link.base);
+      }
       announce(taskFromBranchSentence(result));
     } finally {
       setBusy(false);

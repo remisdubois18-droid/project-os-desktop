@@ -173,6 +173,16 @@ test('carte d’idées : créer, éditer au clavier seul, enregistrer, rouvrir, 
   await expect(announce).toHaveText('Version 2 du schéma enregistrée.');
   await expect(editor).toHaveAttribute('data-dirty', 'false');
   await expect(page.getByTestId('diagram-version')).toContainText('version 2');
+  // Relance 2 : un libellé saisi mais pas encore validé rend « Enregistrer » actif ; Échap l'abandonne et le rend inactif.
+  const saveButton = page.getByTestId('diagram-save');
+  await expect(saveButton).toBeDisabled();
+  await page.getByLabel('Libellé', { exact: true }).fill('Saisie en cours');
+  await expect(saveButton).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(saveButton).toBeDisabled();
+  await expect(page.getByLabel('Libellé', { exact: true })).not.toHaveValue('Saisie en cours');
+  await expect(plan.getByRole('option').filter({ hasText: 'Saisie en cours' })).toHaveCount(0);
+  await expect(editor).toHaveAttribute('data-dirty', 'false');
   // --- Fin du parcours au clavier seul.
 
   const saved = await api<Reading>(page, 'documents.readDiagram', { documentId });

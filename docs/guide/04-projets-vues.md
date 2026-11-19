@@ -1240,10 +1240,11 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
 - **Exporter en PDF…** : le dessin, puis le **plan textuel** du schéma, sur une page A4 en paysage, avec la référence
   du document, sa version et la date de production. Un grand schéma est réduit pour tenir dans la largeur de la page.
 - **Exporter en PNG…** : une image du dessin, sur fond blanc, deux fois plus fine que l’affichage (une fois pour un
-  grand schéma). L’image a au plus 16 384 points de côté : un schéma plus grand (une procédure d’une soixantaine
-  d’étapes en ligne, par exemple) est **réduit** pour y tenir, et l’application le dit ; ses libellés peuvent alors être
+  grand schéma). L’image a au plus 16 384 points de côté et 67 108 864 points de surface : seul un schéma qui ne
+  tient pas à sa taille dans ces bornes (une procédure d’une soixantaine d’étapes en ligne, par exemple) est **réduit**
+  pour y tenir, et l’application le dit ; ses libellés peuvent alors être
   petits. Pour un très grand schéma, préférez le **SVG** ou le **PDF**, qui gardent tout le détail. Si l’image ne peut
-  pas être faite sur le poste, l’application le dit et renvoie à ces deux formats.
+  pas être faite sur le poste, ou si elle est refusée pour sa taille, l’application le dit et renvoie à ces deux formats.
 
 ### Limites à connaître
 
@@ -1254,10 +1255,17 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
 - Les liens sont des traits droits : deux liens de sens opposés entre les mêmes nœuds se superposent (une flèche à
   chaque bout) ; leurs libellés et le plan les distinguent.
 - Un fichier de schéma modifié hors de l’application est relu avec méfiance. Si la dernière version n’est plus un
-  schéma valide, l’application ouvre la **dernière version valide** (parmi les vingt précédentes) et le dit en haut de
-  l’éditeur ; **Enregistrer** fait alors la version suivante à partir d’elle, rien d’ancien n’est réécrit. Les exports
-  attendent cet enregistrement. Si aucune n’est valide, ou si le fichier a été altéré sur le disque, l’application
-  refuse de l’ouvrir et dit pourquoi ; les versions restent dans l’onglet « Documents ».
+  schéma valide, l’application ouvre la **dernière version valide** (parmi les vingt précédentes) **en lecture seule**
+  et le dit en haut de l’éditeur ; rien n’est considéré comme modifié. Pour repartir de cette version, choisissez
+  **Repartir de cette version** : **Enregistrer** fait alors la version suivante à partir d’elle, rien d’ancien n’est
+  réécrit. Les exports reviennent après cet enregistrement. Si aucune n’est valide, ou si le fichier a été altéré sur le
+  disque, l’application refuse de l’ouvrir et dit pourquoi ; les versions restent dans l’onglet « Documents ».
+- Un schéma **écrit par une version plus récente de l’application** (sur un autre poste, par exemple) n’est pas lu par
+  une version plus ancienne. L’application le dit, ouvre la dernière version qu’elle sait lire **en lecture seule** et
+  n’enregistre rien : le travail fait sur l’autre poste n’est jamais masqué. Mettez l’application à jour pour modifier ce
+  schéma.
+- Échap, pendant la saisie d’un libellé, l’abandonne ; le bouton **Enregistrer** est actif dès qu’un libellé est tapé,
+  même avant Entrée.
 - Un libellé en cours de saisie compte : ajouter un nœud (Alt + N), enregistrer (Ctrl + S) ou créer une tâche depuis
   la branche le prennent tel qu’il est tapé, sans attendre Entrée.
 - **En équipe** (quand le partage est actif), un schéma créé ou enregistré sur un poste est repris sur les autres
