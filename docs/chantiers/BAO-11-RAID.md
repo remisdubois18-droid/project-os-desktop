@@ -258,7 +258,12 @@ BAO-15 et les autres modules nouveaux ajoutent aussi une ligne aux deux registre
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+1. **Inclusion des essais d'écran `.tsx` (pour information).** La fiche nomme `tests/unit-web/raid-onglet.test.tsx`,
+   `raid-studio.test.tsx`, `raid-revue.test.tsx` ; la configuration des essais (`tests/helpers/config-essais.mts`,
+   `INCLUDE`) ne prend que `tests/unit-web/**/*.test.ts`. Les essais ont donc été écrits en `.test.ts` (rendu par
+   `createElement`), noms couverts par « Fichiers attribués ». Aucune demande de changement de la configuration.
+2. **Étape 4** : en attente de la relance de l'orchestrateur après l'intégration de BAO-21 (passages bornés de la fiche
+   inchangés).
 
 ## Questions au propriétaire
 
@@ -280,3 +285,88 @@ ci-dessous (fichiers, preuves, limites).
 2026-11-19 — **Étape 2 livrée sur la branche** (revue des risques, résiduel, « Marquer revu », réglage dans le Studio).
 Passage borné appliqué : `export` devant `scale`, `optionOf` et `cellScore` de `src/core/risks/register.ts` (aucun corps
 changé) ; `tests/unit/risks.test.ts` et `tests/integration/risks.test.ts` rejoués : 25 réussis.
+2026-11-19 — **Étape 3 livrée sur la branche** (décisions : « pourquoi », réunion liée, lier et délier).
+
+### Bilan de session (étapes 1 à 3) — à vérifier par l'orchestrateur sur le produit assemblé
+
+**UC couverts** (sur la branche) : UC-17 (revue des risques : date, résiduel, « Marquer revu ») ; UC-15 (vue consolidée
+RAID tirée des données réelles ; le rappel dans le centre « Rappels » est l'étape 4, non livrée) ; UC-35 en lien (décision
+liée à la réunion par `decided_in`) ; UC-16 en lecture (actions montrées, jamais changées).
+
+**Étapes livrées** : 1 (bloc `modules.raid`, vue RAID, exemple « Problème »), 2 (revue des risques), 3 (décisions). Chaque
+étape a été vérifiée puis poussée seule (trois commits). **Étape 4 non commencée** (attend BAO-21).
+
+**Fichiers créés (attribués)** : `src/core/raid/{config,overview,review,decisions,recommended,edit,index}.ts` ;
+`src/backend/modules/raid/index.ts` ; `src/renderer/features/raid/{index.tsx,RaidTab.tsx,RaidReviews.tsx,RaidDecisions.tsx,
+RaidStudio.tsx,raid-data.ts,raid.css}` ; `tests/fixtures/raid/projet.ts` ; `tests/unit/raid-{config,vue,exemple,revue,
+decisions}.test.ts` ; `tests/unit-web/raid-{onglet,studio,revue}.test.ts` ; `tests/integration/raid-{methode,droits,revue,
+decisions}.test.ts` ; `tests/e2e/raid.spec.ts`, `raid-revue.spec.ts`, `raid-decisions.spec.ts`.
+
+**Fichiers partagés — ajouts seuls (à fusionner par l'orchestrateur)** :
+- `src/backend/modules/registry.ts` : `import { raidModule } from './raid';` après l'import de `peopleModule` ;
+  `raidModule,` après `peopleModule,`.
+- `src/renderer/features/registry.ts` : `import { raidFeature } from './raid';` après l'import de `peopleFeature` ;
+  `raidFeature,` après `peopleFeature,`.
+- `docs/guide/06-risques-budget.md` : section nouvelle « ## RAID : risques, actions, problèmes, décisions » juste avant
+  `## Budget` ; aucune phrase existante modifiée. Aucune capture ajoutée (le dossier `docs/guide/images` n'est pas
+  attribué ; captures produites par les e2e dans `test-results/screens/bao11-0*.png`).
+
+**Passage borné** : `src/core/risks/register.ts` — mot `export` ajouté devant `scale`, `optionOf`, `cellScore` ; aucun
+corps changé (diff : trois lignes).
+
+**Formes retenues (ajustements écrits, comme la fiche le permet)** :
+- Bloc : `{ problems?: { typeKey }[], riskReviews?: { typeKey, nextReviewField, lastReviewField?,
+  residualProbabilityField?, residualImpactField?, reviewEveryDays? }[], decisions?: { typeKey, reasonField }[] }`, objets
+  **stricts** (propriété inconnue refusée, comme `modules.risks`) : le bloc n'est contrôlé qu'à la publication, à la
+  validation et à l'import, jamais à l'ouverture, donc un poste ancien n'est pas gêné. Règles ajoutées : résiduels réglés
+  ensemble, distincts des champs bruts ; dernière et prochaine revue distinctes.
+- Vue : section d'un élément dans l'ordre risque, problème, décision, action ; tri « par date » (sans date à la fin, puis
+  référence) ou « par référence » (ordre naturel : A-3 avant A-10).
+- Revues : risques **ouverts** seulement ; « à faire » = date ≥ aujourd'hui et jours de travail après aujourd'hui ≤
+  `SOON_DAYS` (même règle que « Échéances proches » des rappels) ; calendrier : `calendarFor(personne, calendriers du
+  projet)` sous le compte décidé par `decisionFor('workcal.get')` — la personne si elle a des jours notés, sinon
+  l'équipe, l'origine écrite sur la ligne ; aucun lu → jours du calendrier et mention.
+- « Marquer revu » : prochaine date ≥ aujourd'hui exigée (choix de l'écran, à confirmer) ; proposition = aujourd'hui +
+  `reviewEveryDays` jours **du calendrier**.
+- Décisions : une décision sans « pourquoi » est signalée **quel que soit son état** (y compris abandonnée) ; un
+  « pourquoi » fait seulement d'espaces compte comme vide.
+- Droits : sans `risks.register`, la section « Risques » montre encore les éléments (lus par `items.list`, droit
+  distinct) mais ni criticité, ni niveau, ni résiduel, ni revue, avec la phrase. « Selon l'élément » vaut « non » pour
+  `items.update`, `links.create`, `links.delete` (aucun bouton). Bouton « Nouvel élément : Problème » ajouté dans la
+  section « Problèmes » (projet modifiable seulement, comme l'onglet « Risques »).
+
+**Vérifications exécutées (résultats)** :
+- `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-11` : « aucun chevauchement trouvé » au début et à
+  la fin.
+- Essais rouges d'abord : étapes 2 et 3, essais écrits avant le code (module introuvable) ; étape 1 : code écrit avant les
+  essais, rouge montré en retirant `src/core/raid` (3 fichiers en échec) — écart à la règle, écrit ici.
+- `npx vitest run tests/unit/raid-*.test.ts tests/unit-web/raid-*.test.ts tests/integration/raid-*.test.ts` : 12 fichiers,
+  66 essais réussis, 0 échec, 0 ignoré.
+- `tests/unit/risks.test.ts` + `tests/integration/risks.test.ts` (passage borné) : 25 réussis.
+- Suite élargie (essais qui citent les registres, le guide ou le module Risques, + inventaires
+  `migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `connectors-portees`,
+  `presets-sans-assistant`) : 220 fichiers, 3 153 essais réussis, 0 échec, 10 ignorés (marqués ignorés dans des essais existants, hors BAO-11).
+- Mutations tuées : étape 1 — 6 (filtre « ouverts », tri sans date, contrôle du trait `decision`, refus de clé existante,
+  ordre des sections, lecture du registre sans `callIfAllowed`) ; étape 2 — 7 (résiduel tiré de la criticité stockée,
+  horizon `<`, dernière revue non écrite, droit « selon l'élément » pris pour « oui », « sans formule » non détecté,
+  échelle résiduelle non contrôlée, revues montrées sans droit au registre) ; étape 3 — 5 (signal sans champ désigné,
+  sens du lien, réunions non filtrées par trait, liens lus sans `callIfAllowed`, « pourquoi » d'espaces).
+- `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : conformes.
+- e2e : `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/raid.spec.ts
+  tests/e2e/raid-revue.spec.ts tests/e2e/raid-decisions.spec.ts` : 3 réussis, 0 échec, 0 ignoré (rejoués ensemble après la dernière construction).
+- Inventaires vérifiés : aucune méthode d'API, aucune table, aucune migration, rien au catalogue des droits, rien à
+  `recovery-fields.ts` ni `anonymize.ts`.
+
+**Limites** :
+- Le serveur accepte un lien `decided_in` vers tout élément du même projet (`links.ts`) : seul l'écran restreint aux
+  éléments de trait `meeting`.
+- Étape 4 non livrée : les revues ne sont pas encore dans le centre « Rappels » ni dans la notification de bureau.
+- Pas d'export ni d'impression de la vue RAID (hors mission, BAO-16, BAO-8).
+- Une méthode de la bibliothèque (« Étapes ») a déjà un type « probleme » : il n'est reconnu qu'une fois coché dans le
+  Studio (copie de la méthode) ; aucune méthode de la bibliothèque n'est modifiée.
+- La date du jour de « Marquer revu » est celle du poste (même source que les rappels).
+
+**Décisions ouvertes** : question 1 au propriétaire (registre des problèmes dans les méthodes fournies) — proposition
+prudente (b) appliquée ; « Marquer revu » refuse une prochaine date passée (choix d'écran à confirmer) ; signal du
+« pourquoi » manquant aussi pour une décision abandonnée (à confirmer).
+
