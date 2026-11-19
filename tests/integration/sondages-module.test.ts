@@ -251,6 +251,11 @@ describe('SONDAGES — projet clos ou prêté : écriture refusée', () => {
     const named = await opened(app, project.id, 'named');
     const anonymous = await opened(app, project.id, 'anonymous');
     const draft = await app.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: QUESTIONNAIRE });
+    // Relance 1 (limite dite au guide) : projet clos avec un sondage anonyme ouvert — ses bulletins bruts restent, sans purge possible.
+    for (let i = 0; i < 3; i++) await app.call('survey.castBallot', { id: anonymous.id, answers: ANSWERS });
+    const held = () => Number(app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM survey_ballot_answers WHERE survey_id = ?', anonymous.id)!.n);
+    const heldBefore = held();
+    expect(heldBefore).toBeGreaterThanOrEqual(3);
     const p = (await app.call('projects.get', { id: project.id })).project;
     await app.call('projects.close', { id: project.id, rev: p.rev, kind: 'approved', comment: 'Terminé' });
     const before = spaceFingerprint(app.requireSession().db, []);
@@ -265,10 +270,13 @@ describe('SONDAGES — projet clos ou prêté : écriture refusée', () => {
       app.call('survey.close', { id: named.id, rev: named.rev }),
       app.call('survey.close', { id: anonymous.id, rev: anonymous.rev }),
       app.call('survey.remove', { id: draft.id, rev: draft.rev }),
+      app.call('survey.remove', { id: anonymous.id, rev: anonymous.rev }),
     ]) {
       await rejected(attempt, 'FORBIDDEN');
     }
     expect(spaceFingerprint(app.requireSession().db, [])).toBe(before);
+    expect(held()).toBe(heldBefore);
+    expect((await app.call('survey.get', { id: anonymous.id })).state).toBe('open');
     // La lecture reste permise.
     expect((await app.call('survey.list', { projectId: project.id })).length).toBe(3);
   });
