@@ -4,21 +4,23 @@
  * la personne (Microsoft 365), selon ce qui est relié et permis. Jamais une seconde voie d'envoi.
  *
  * Toujours en deux temps : **aperçu exact** rendu par le serveur (le message tel qu'il partira), puis envoi avec la case
- * d'accord cochée et l'empreinte de l'aperçu. Tout changement (voie, destinataires, texte, pièce) efface l'aperçu et
- * l'accord. Les adresses des destinataires ne sont gardées nulle part par l'écran : ni stockage du navigateur, ni
+ * d'accord cochée et l'empreinte de l'aperçu. Tout changement (voie, destinataires, texte, pièce, compte du poste, avis
+ * sur les comptes ou les droits) efface l'aperçu et l'accord, comme un envoi refusé (`consent.ts`). L'aperçu et l'envoi
+ * partent sous le compte pour lequel les voies ont été décidées (`routes.ts`, D-116). Les adresses des destinataires ne sont gardées nulle part par l'écran : ni stockage du navigateur, ni
  * préférence, ni reprise des traces ; la boîte refermée puis rouverte a un champ vide.
  *
  * L'envoi reste facultatif : sans voie, la boîte dit pourquoi ; « Copier » de l'onglet ne dépend pas d'elle.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { COMMUNICATION_VARIABLES } from '../../../core/communications';
-import { M365_MINUTES_FORMATS, type M365MailPreview, type MailSendPreview } from '../../../core/contracts/api/connectors';
+import { M365_MINUTES_FORMATS } from '../../../core/contracts/api/connectors';
 import { mimeForDisplay } from '../../../core/connectors/microsoft/mime';
 import { citedMinutes, NO_ROUTE_MESSAGE, readableMessage, recipientsOf, sendBlock, type CitedMinutes, type SendRoute } from '../../../core/connectors/send-choice';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../text';
 import { Button, ErrorBanner, FormField, Spinner } from '../ui';
+import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from './consent';
 import { loadSendRoutes } from './routes';
 import './send-by-mail.css';
 
@@ -63,31 +65,82 @@ function SendByMailBox(props: SendByMailProps & { onClose: () => void }) {
     [props.projectId],
     (n) => n.some((x) => x.action.startsWith('connectors.') || x.action.startsWith('access.')),
   );
-  return <SendByMailPanel {...props} routes={routes.data ?? (routes.loading ? null : [])} routesError={routes.error} />;
-}
-
-interface Shown {
-  /** Entrée pour laquelle l'aperçu a été rendu : un aperçu ne vaut que pour elle. */
-  key: string;
-  kind: SendRoute['kind'];
-  data: MailSendPreview | M365MailPreview;
+  return <SendByMailPanel {...props} routes={routes.data?.routes ?? (routes.loading ? null : [])} account={routes.data?.account} routesError={routes.error} />;
 }
 
 /**
  * Contenu de la boîte, une fois les voies lues (`null` : lecture en cours). Exporté pour les essais de rendu.
+ * `account` : compte pour lequel les voies ont été décidées (`routes.ts`) ; l'aperçu, l'accord et l'envoi ne valent que
+ * pour lui (`consent.ts`).
  */
-export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] | null; routesError?: ApiError | null; onClose: () => void }) {
+export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] | null; account?: AccountPin; routesError?: ApiError | null; onClose: () => void }) {
   const uid = useId();
   const { routes } = props;
   const [chosen, setChosen] = useState('');
   const [toText, setToText] = useState('');
   const [attach, setAttach] = useState(false);
   const [format, setFormat] = useState<MinutesFormat>('docx');
-  const [shown, setShown] = useState<Shown | null>(null);
-  const [consentFor, setConsentFor] = useState<string | null>(null);
+  const [state, setState] = useState<SendState>(NOTHING);
+  const currentKey = useRef('');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+
+  const keyOf = (r: SendRoute) => `${r.kind}:${r.accountId}`;
+  const route = routes?.find((r) => keyOf(r) === chosen) ?? routes?.[0] ?? null;
+  const cited: CitedMinutes | null = citedMinutes(props.meetingId, props.published);
+  const to = recipientsOf(toText);
+  const pending = pendingLabels(props.missing, props.unknown);
+  const block = sendBlock({ subject: props.mail.subject, body: props.mail.body, pending }, to);
+  const base = { id: route?.accountId ?? '', to, subject: props.mail.subject.trim(), body: props.mail.body };
+  const minutes = route?.kind === 'outlook' && cited && attach ? { version: cited.version, format } : null;
+  const what: SendInput =
+    route?.kind === 'outlook'
+      ? { kind: 'outlook', input: { ...base, projectId: props.projectId, ...(cited ? { meetingId: cited.meetingId } : {}), ...(minutes ? { minutes } : {}) } }
+      : { kind: 'smtp', input: base };
+  const inputKey = inputKeyOf(props.account, what);
+  currentKey.current = inputKey;
+  const preview = previewOf(state, inputKey);
+  const consent = consentOf(state, inputKey);
+  const piece = preview && 'attachment' in preview.data ? preview.data.attachment : null;
+  const readable = preview ? readableMessage(preview.data.message) : null;
+
+  // Toute saisie changée (voie, destinataires, texte, pièce, compte) vide l'aperçu et l'accord, pour de bon.
+  useEffect(() => setState((s) => afterInput(s, inputKey)), [inputKey]);
+  // Tout avis sur les comptes ou les droits (`access.*`) vide l'aperçu et l'accord.
+  useEffect(() => onAppEvent('data.changed', (notices) => setState((s) => afterNotices(s, notices))), []);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const requestPreview = () =>
+    run(async () => {
+      if (block) return;
+      setNotice(null);
+      setState(NOTHING);
+      const next = await askPreview(props.account, inputKey, what);
+      // La saisie a pu changer pendant l'attente : l'aperçu d'une autre entrée n'est pas gardé.
+      setState(afterInput(next, currentKey.current));
+    });
+  const send = () =>
+    run(async () => {
+      const attempt = await attemptSend(state, props.account, inputKey, what);
+      setState(attempt.state);
+      if (attempt.error) throw attempt.error;
+      if (!attempt.sent) return;
+      const done = attempt.sent.data;
+      const joined = 'attachment' in done ? done.attachment : null;
+      setToText('');
+      setNotice(joined ? `Message « ${done.subject} » envoyé avec la pièce jointe ${joined.fileName}.` : `Message « ${done.subject} » envoyé.`);
+    });
 
   const close = (
     <Button size="sm" onClick={props.onClose}>
@@ -101,65 +154,20 @@ export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] |
       </div>
     );
   }
-  if (routes.length === 0) {
+  if (routes.length === 0 || route === null) {
     return (
-      <div className="send-mail" data-send-mail="aucune-voie">
-        <p role="status" className="small">
-          {NO_ROUTE_MESSAGE}
-        </p>
-        <ErrorBanner error={props.routesError} />
+      <div className="send-mail" data-send-mail={props.routesError ? 'lecture-impossible' : 'aucune-voie'}>
+        {props.routesError ? (
+          <ErrorBanner error={props.routesError} title="Les messageries reliées n’ont pas pu être lues." />
+        ) : (
+          <p role="status" className="small">
+            {NO_ROUTE_MESSAGE}
+          </p>
+        )}
         <div className="send-mail-actions">{close}</div>
       </div>
     );
   }
-
-  const keyOf = (r: SendRoute) => `${r.kind}:${r.accountId}`;
-  const route = routes.find((r) => keyOf(r) === chosen) ?? routes[0]!;
-  const cited: CitedMinutes | null = citedMinutes(props.meetingId, props.published);
-  const to = recipientsOf(toText);
-  const pending = pendingLabels(props.missing, props.unknown);
-  const block = sendBlock({ subject: props.mail.subject, body: props.mail.body, pending }, to);
-  const base = { id: route.accountId, to, subject: props.mail.subject.trim(), body: props.mail.body };
-  const minutes = route.kind === 'outlook' && cited && attach ? { version: cited.version, format } : null;
-  const outlookInput = { ...base, projectId: props.projectId, ...(cited ? { meetingId: cited.meetingId } : {}), ...(minutes ? { minutes } : {}) };
-  const inputKey = JSON.stringify(route.kind === 'smtp' ? ['smtp', base] : ['outlook', outlookInput]);
-  const preview = shown && shown.key === inputKey ? shown : null;
-  const consent = preview !== null && consentFor === inputKey;
-  const piece = preview && 'attachment' in preview.data ? preview.data.attachment : null;
-  const readable = preview ? readableMessage(preview.data.message) : null;
-
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(toApiError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const askPreview = () =>
-    run(async () => {
-      if (block) return;
-      setNotice(null);
-      setShown(null);
-      setConsentFor(null);
-      const data = route.kind === 'smtp' ? await call('connectors.mailPreviewSend', base) : await call('connectors.m365MailPreview', outlookInput);
-      setShown({ key: inputKey, kind: route.kind, data });
-    });
-  const send = () =>
-    run(async () => {
-      // Sans aperçu valable pour cette entrée, ni case cochée : aucun appel d'envoi.
-      if (!preview || !consent) return;
-      const fingerprint = preview.data.fingerprint;
-      if (preview.kind === 'smtp') await call('connectors.mailSend', { ...base, fingerprint, consent: true });
-      else await call('connectors.m365MailSend', { ...outlookInput, fingerprint, consent: true });
-      setShown(null);
-      setConsentFor(null);
-      setToText('');
-      setNotice(piece ? `Message « ${preview.data.subject} » envoyé avec la pièce jointe ${piece.fileName}.` : `Message « ${preview.data.subject} » envoyé.`);
-    });
 
   return (
     <div className="send-mail" data-send-mail="boite" role="group" aria-label="Envoyer par courriel">
@@ -206,7 +214,7 @@ export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] |
         </p>
       )}
       <div className="send-mail-actions">
-        <Button disabled={busy || block !== null} onClick={() => void askPreview()}>
+        <Button disabled={busy || block !== null} onClick={() => void requestPreview()}>
           Voir le message exact
         </Button>
         {close}
@@ -238,7 +246,7 @@ export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] |
             {mimeForDisplay(preview.data.message)}
           </pre>
           <label className="send-mail-check">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsentFor(e.target.checked ? inputKey : null)} />{' '}
+            <input type="checkbox" checked={consent} onChange={(e) => setState((st) => withConsent(st, inputKey, e.target.checked))} />{' '}
             {piece ? 'J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.' : 'J’accepte que ce message soit envoyé à ces destinataires.'}
           </label>
           <Button variant="primary" disabled={busy || !consent} onClick={() => void send()}>

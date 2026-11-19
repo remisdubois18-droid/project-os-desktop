@@ -271,6 +271,13 @@ Posées par la session de l'étape 1 (2026-11-19) :
   `docs/guide/15-communications.md` (phrase l. 18 corrigée ; section « Envoyer par courriel » avant « ## Droits » ; un
   paragraphe-puce ajouté à « ## Droits »). Aucun autre fichier hors de la liste attribuée.
 - D1 et D3 : restent à poser au lancement de l'étape 2.
+- **D7 (posée, relance 1 — adresses en clair au Journal)** : l'événement `sent` de la messagerie du projet
+  (`mail-service.ts` l. 389, zone CF, non touché) écrit dans son résumé les adresses des destinataires en clair
+  (`mail.to.join(', ')`). Ce résumé est un événement du Journal du projet : il suit l'export et la réplication. Avec
+  BAO-9, cette voie sert depuis l'onglet Communications, donc plus souvent. Demande : **pseudonymiser le résumé `sent`**
+  (ou n'y laisser que le nombre de destinataires, comme le fait déjà `send_failed`, l. 382), et confirmer que l'export
+  anonymisé le couvre (SAV-ANON-COURRIELS, règle R2, état « prévu »). Décision et changement : coordination et CF, pas
+  BAO-9. En attendant, la limite est écrite au guide 15 (« Adresses dans le Journal »).
 
 À poser par la session si besoin, préparées au moment A :
 - D1 (étape 2) : contrat `connectors.mailPreviewSend` / `connectors.mailSend` élargi (`meetingId` et `minutes`, sans
