@@ -14,9 +14,19 @@
  *   valeur d'avant est relue dans l'historique de l'élément au moment d'annuler. **Aucune réponse n'est gardée** : ni
  *   `provider_answers`, ni la table des marques.
  * - Champs permis (décision du propriétaire, 2026-11-18 : « Tous les champs », champ « personne » compris) : tout
- *   champ **non calculé**, sauf la référence à un autre élément (elle demanderait d'envoyer la liste des autres
- *   éléments : hors de cette demande, dit au refus). La réponse est convertie selon le type du champ (`fill-value.ts`)
- *   et une réponse qui ne se convertit pas n'est jamais écrite. Le libellé du champ et la consigne de son type sont de
+ *   champ **non calculé**. La réponse est convertie selon le type du champ (`fill-value.ts`) et une réponse qui ne se
+ *   convertit pas n'est jamais écrite.
+ * - **Champ « référence »** (chantier IA-REF ; réponse du propriétaire du 2026-11-19, question 23 : « Non, l'ouvrir ») :
+ *   la demande joint la liste des éléments que le champ peut désigner — référence et titre, rien d'autre. La liste est
+ *   lue par le **seul `items.list` du dispatcher** (lectures du compte appelant ; jamais une table d'un autre module),
+ *   filtrée par le type visé (`refType`), sans l'élément lui-même ni élément supprimé, bornée à 200 (les plus récemment
+ *   modifiés d'abord ; le reste est dit à l'aperçu). Vers une connexion hors du poste elle est masquée avec le reste de
+ *   la demande, d'un seul appel à `maskIfOutside` (même table) ; les `[références]` sont des zones protégées. Les titres
+ *   sont masqués entiers, **puis** chaque ligne est coupée. La réponse doit être une référence de **la liste envoyée**
+ *   (gardée en mémoire le temps de la demande), d'un élément du type visé : c'est la seule garde de la lisibilité par
+ *   le compte (le noyau revérifie l'existence, le projet et le type, pas la lisibilité). La valeur actuelle part par sa
+ *   référence, jamais par son identifiant. La liste est dans le corps, donc dans l'empreinte : changée depuis l'aperçu,
+ *   rien n'est envoyé. Le libellé du champ et la consigne de son type sont de
  *   la structure : ils ne passent pas par le masquage. Les **options d'une liste** sont masquées comme le reste, dans
  *   la même table (décision de l'orchestrateur, relance 2) ; la réponse doit désigner exactement une option.
  * - **Champ « personne »** (relance 2) : la valeur doit désigner **une** personne de la liste des personnes ou un
@@ -39,13 +49,26 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { checkedWithoutMask, knownData, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
-import { buildFillContext, FILLABLE_TYPES, FILL_OPTIONS_HEADING, FILL_SYSTEM, fillText, sentOptions } from './contexts/fill';
-import { convertFillReply, currentAsText, optionReply } from './fill-value';
+import { buildFillContext, cutListLines, FILLABLE_TYPES, FILL_LIST_HEADING, FILL_LIST_MAX, FILL_OPTIONS_HEADING, FILL_SYSTEM, fillText, sentListLines, sentOptions } from './contexts/fill';
+import { convertFillReply, currentAsText, currentReference, FILL_CURRENT_OUTSIDE, optionReply, referenceReply, type SentCandidate } from './fill-value';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service';
 
 export const FILL_TEAM_REFUSAL = 'Espace d’équipe : le remplissage d’un champ par l’assistant n’est proposé qu’en espace individuel dans cette version : rien n’a été lu ni envoyé.';
 export const FILL_COMPUTED_REFUSAL = 'Ce champ est calculé par la méthode : l’assistant ne le remplit pas, personne ne le saisit.';
-export const FILL_REFERENCE_REFUSAL = 'Ce champ désigne un autre élément du projet : l’assistant ne le remplit pas (il faudrait lui envoyer la liste des autres éléments). Choisissez-le à la main.';
+export const FILL_TYPE_REFUSAL = 'Ce type de champ n’est pas rempli par l’assistant : saisissez-le à la main.';
+/** Champ « référence » (IA-REF) : aucun élément à proposer, ou liste illisible par le compte — refus avant tout envoi. */
+export const FILL_LIST_EMPTY = 'Aucun élément du type que ce champ peut désigner n’existe encore dans ce projet : rien n’a été envoyé. Créez l’élément, ou choisissez-le à la main.';
+export const FILL_LIST_FORBIDDEN = 'Votre compte ne lit pas les éléments que ce champ peut désigner : rien n’a été envoyé.';
+/** Mention fixe de l'aperçu d'un champ « référence », connexion hors du poste (la même phrase est au guide). */
+export const FILL_LIST_NOTICE = (count: number): string =>
+  count === 1
+    ? 'Le titre de 1 élément part ; seuls les noms, montants et coordonnées connus de ce poste sont masqués : relisez la liste.'
+    : `Les titres de ${count} éléments partent ; seuls les noms, montants et coordonnées connus de ce poste sont masqués : relisez la liste.`;
+/** Même mention pour une connexion de ce poste : rien n'est masqué, rien ne quitte le poste. */
+export const FILL_LIST_LOCAL_NOTICE = (count: number): string =>
+  `${count === 1 ? 'Le titre de 1 élément est envoyé' : `Les titres de ${count} éléments sont envoyés`} à l’IA de ce poste, sans étiquettes : ces données ne quittent pas ce poste.`;
+export const FILL_LIST_LEFT_NOTICE = (left: number): string =>
+  `${left === 1 ? '1 élément de ce type n’est pas envoyé' : `${left} éléments de ce type ne sont pas envoyés`} : seuls les ${FILL_LIST_MAX} plus récemment modifiés partent.`;
 export const FILL_UNKNOWN_LABEL = (labels: readonly string[]): string =>
   `La réponse de l’assistant cite ${labels.length > 1 ? 'des étiquettes' : 'une étiquette'} que ce poste n’a pas posée${labels.length > 1 ? 's' : ''}, ou une écriture qui y ressemble (${labels.map((l) => `« ${l} »`).join(', ')}) : rien n’a été écrit dans le champ.`;
 export const FILL_PERSON_UNKNOWN = 'la réponse ne désigne pas une seule personne de la liste des personnes ou un compte';
@@ -95,6 +118,8 @@ interface Prepared {
   sent: string;
   /** Options de la liste telles qu'écrites avant le masquage, dans l'ordre de la demande. */
   options: string[];
+  /** Champ « référence » : éléments de la liste envoyée (gardés le temps de la demande) ; seuls eux peuvent être désignés. */
+  candidates: SentCandidate[];
   masked: MaskedForSend | null;
   token: string;
 }
@@ -118,6 +143,26 @@ export class FillService {
     if (status.team) throw new PosError('VALIDATION', FILL_TEAM_REFUSAL);
   }
 
+  /**
+   * Éléments qu'un champ « référence » peut désigner, lus par le dispatcher avec les droits du compte appelant : type
+   * visé, même projet, non supprimés, sans l'élément lui-même ; les plus récemment modifiés d'abord, puis par référence.
+   */
+  async #candidates(item: Item, field: FieldDef): Promise<{ list: Item[]; left: number }> {
+    if (!field.refType) throw new PosError('VALIDATION', FILL_TYPE_REFUSAL);
+    let items: Item[];
+    try {
+      items = (await this.call('items.list', { projectId: item.projectId, typeKeys: [field.refType] })) as Item[];
+    } catch (e) {
+      if (PosError.is(e) && e.code === 'FORBIDDEN') throw new PosError('FORBIDDEN', FILL_LIST_FORBIDDEN);
+      throw e;
+    }
+    const eligible = items
+      .filter((i) => i.id !== item.id && i.projectId === item.projectId && i.typeKey === field.refType && !i.deletedAt)
+      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1)));
+    if (eligible.length === 0) throw new PosError('VALIDATION', FILL_LIST_EMPTY);
+    return { list: eligible.slice(0, FILL_LIST_MAX), left: Math.max(0, eligible.length - FILL_LIST_MAX) };
+  }
+
   async #prepare(p: FillInput, moment: 'preview' | 'run', token?: string): Promise<Prepared> {
     await this.#individualOnly();
     const conn = this.ledger.connection(p.configId);
@@ -132,7 +177,11 @@ export class FillService {
     if (!type || !field) throw new PosError('VALIDATION', `Le champ « ${p.fieldKey} » n’existe pas pour cet élément.`);
     if (field.formula !== undefined) throw new PosError('VALIDATION', FILL_COMPUTED_REFUSAL);
     const fieldType = FILLABLE_TYPES.find((t) => t === field.type);
-    if (!fieldType) throw new PosError('VALIDATION', FILL_REFERENCE_REFUSAL);
+    if (!fieldType) throw new PosError('VALIDATION', FILL_TYPE_REFUSAL);
+    // Champ « référence » : la liste des éléments désignables, lue avant tout masquage ; aucun élément : refus, rien ne part.
+    const listed = fieldType === 'reference' ? await this.#candidates(item, field) : null;
+    const known: SentCandidate[] = (listed?.list ?? []).map((i) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey }));
+    const designated = listed ? currentReference(item.fields[field.key] as FieldValue | undefined, known) : null;
     const context = buildFillContext({
       ref: item.ref,
       typeLabel: type.label,
@@ -144,14 +193,28 @@ export class FillService {
       min: field.min,
       max: field.max,
       // Valeur actuelle jointe quel que soit son type (personne, nombre, option…), écrite en texte et masquée comme le reste.
-      current: currentAsText(field, item.fields[field.key] as FieldValue | undefined),
+      // Champ « référence » : la référence de l'élément désigné (entre crochets), jamais son identifiant.
+      current: listed ? (designated === 'outside' ? FILL_CURRENT_OUTSIDE : null) : currentAsText(field, item.fields[field.key] as FieldValue | undefined),
+      ...(listed ? { candidates: listed.list.map((i) => ({ ref: i.ref, title: i.title })), currentRef: designated && designated !== 'outside' ? designated.ref : null } : {}),
       instruction: p.instruction?.trim() || null,
       ...(token ? { token } : {}),
     });
     // Le libellé du champ et la consigne du type sont de la structure (non masqués) ; les options d'une liste et les
     // données sont masquées d'un seul tenant, dans la même table (relance 2).
-    const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: item.projectId }, context.data, [`[${context.ref}]`, FILL_OPTIONS_HEADING]);
-    const sent = fillText(context.head, masked ? masked.text : context.data);
+    // Liste d'un champ « référence » : masquée dans le même appel (même table) ; son titre fixe et chaque « [référence] »
+    // sont des zones protégées (une référence qui porte un nombre égal à un montant connu reste comparable).
+    const protect = [`[${context.ref}]`, FILL_OPTIONS_HEADING, ...(listed ? [FILL_LIST_HEADING, ...context.candidates.map((r) => `[${r}]`)] : [])];
+    const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: item.projectId }, context.data, protect);
+    // Titres masqués entiers, puis lignes de la liste coupées sur le texte masqué (jamais avant : un fragment partirait).
+    const data = listed ? cutListLines(masked ? masked.text : context.data) : masked ? masked.text : context.data;
+    // Éléments désignables : ceux de la liste telle qu'elle part, sous la référence écrite dans la demande. Une ligne qui
+    // ne commence plus par sa « [référence] » (masquage inattendu) : rien ne part, jamais un envoi approximatif.
+    const candidates = known.map((c, i) => ({ ...c, ref: context.candidates[i]! }));
+    if (listed) {
+      const lines = sentListLines(data);
+      if (lines.length !== candidates.length || candidates.some((c, i) => !c.ref || !lines[i]!.startsWith(`- [${c.ref}] `))) throw new Error('Liste des éléments altérée avant l’envoi.');
+    }
+    const sent = fillText(context.head, data);
     const built = this.ledger.chatRequest(conn, { system: FILL_SYSTEM, messages: [{ role: 'user', content: sent }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, item: [item.id, item.rev], field: field.key });
@@ -160,11 +223,16 @@ export class FillService {
       item: { id: item.id, ref: item.ref, title: item.title },
       field: { key: field.key, label: field.label },
       request: built.shown,
-      notices: [FILL_WRITTEN_NOTICE, ...(masked ? masked.notices : []), ...(retention ? [retention] : [])],
+      notices: [
+        FILL_WRITTEN_NOTICE,
+        ...(listed ? [(conn.sendsOutside ? FILL_LIST_NOTICE : FILL_LIST_LOCAL_NOTICE)(candidates.length), ...(listed.left > 0 ? [FILL_LIST_LEFT_NOTICE(listed.left)] : [])] : []),
+        ...(masked ? masked.notices : []),
+        ...(retention ? [retention] : []),
+      ],
       size: built.shown.body.length,
       fingerprint,
     };
-    return { preview, conn, built, item, field, sent, options: context.options, masked, token: context.token };
+    return { preview, conn, built, item, field, sent, options: context.options, candidates, masked, token: context.token };
   }
 
   async preview(p: FillInput): Promise<FillPreview> {
@@ -230,7 +298,8 @@ export class FillService {
     const answer = masked && list ? optionReply(reply.text, sentOptions(masked.text), prepared.options, (t) => masked.restoreText(t)) : restored.text;
     // Deux options parties sous la même étiquette : la réponse ne les départage pas — refus, jamais la première (relance 3).
     if (answer === null) return fail('invalid_response', FILL_INVALID(preview.field.label, FILL_OPTION_AMBIGUOUS));
-    const converted = convertFillReply(prepared.field, answer);
+    // Champ « référence » : une référence de la liste envoyée, d'un élément du type visé ; sinon rien n'est écrit.
+    const converted = prepared.field.type === 'reference' ? referenceReply(answer, prepared.candidates, prepared.field.refType ?? '') : convertFillReply(prepared.field, answer);
     if (!converted.ok) return fail('invalid_response', converted.empty ? FILL_EMPTY : FILL_INVALID(preview.field.label, converted.reason));
     let value = converted.value;
     // Champ « personne » : une personne de la liste ou un compte, une seule ; sinon rien n'est écrit (pas de saisie libre par l'assistant).
