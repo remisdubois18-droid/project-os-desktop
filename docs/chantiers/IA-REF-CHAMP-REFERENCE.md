@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/ia-ref`
 - **UC** : UC-41
-- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; livré sur `claude/ia-ref`, à intégrer et à vérifier par l’orchestrateur
 - **Niveau du modèle** : **niveau 3, Fable 5.2** (données personnelles envoyées à une IA, cas d), signalé au propriétaire
 - **Mission** : Réponse du propriétaire (2026-11-19, D-257, question 23 de `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md`, mot
   pour mot) : « Non, l'ouvrir ». Aujourd'hui, un champ qui désigne un autre élément (« référence ») n'est pas rempli par
@@ -329,7 +329,59 @@ l'orchestrateur les adapte) :
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+**D1 — Inventaire des champs saisis (zone SD, non attribuée) : une ligne.** `assistantFill.formulaRuns` est de nature
+`admin` : elle doit être classée dans `src/backend/modules/sync/recovery-fields.ts`, juste après la ligne
+`'assistantFill.formula'` (l. 305) :
+
+```ts
+  'assistantFill.formulaRuns': station('n’écrit rien : lecture des traces des demandes de formule de ce poste (`provider_formula_runs`), sans contenu'),
+```
+
+Sans elle, **deux essais sont rouges sur cette branche** (résultat vérifié) :
+`tests/integration/recovery-fields-inventory.test.ts` (« non classée : assistantFill.formulaRuns (module assistantFill,
+sans réplication) ») et `tests/integration/f3b-garde-inventaire.test.ts` (« méthode d’écriture non classée »). Avec la
+ligne, posée à l’essai puis retirée (le fichier n’est pas modifié sur la branche), les deux sont verts : 2 fichiers,
+36 essais réussis. Aucun autre changement n’est nécessaire dans `f3b-garde-inventaire.test.ts`.
+
+**D2 — Journal des contrats (`docs/CONTRACTS.md` § 8) : une ligne.** « 2026-11-19 |
+`src/core/contracts/api/assistantFill.ts` (ajout : `assistantFill.formulaRuns { configId? }` → `FormulaRun[]` ; le
+remplissage accepte un champ « référence ») ; gestionnaire : module `providers` (chantier IA-REF ; UC-41 ; D-258) |
+Champ « référence » : la liste des éléments du type visé (référence et titre, au plus 200) part avec la demande, masquée
+hors du poste ; la réponse doit être une référence de cette liste. Traces des demandes de formule lisibles, sans
+contenu. | Additif ». Précision : `preview` et `fill` gardent leurs paramètres ; `FormulaRun` porte `id`, `configId`,
+`configLabel`, `model`, `destination`, `at`, `byName`, `sentChars`, `outcome` (`proposed`, `unreadable`, `failed`),
+`errorKind` — aucun champ de contenu, pas d’empreinte du corps.
+
+**D3 — Registre (CH-127) et fichiers partagés.** L’entrée CH-127 existe déjà (le contrôle statique la cite) : à passer
+à « résolu » à l’intégration. Ajouts annoncés dans des fichiers que je ne possède pas :
+- `src/core/access/catalog.ts` : bloc « Chantier IA-REF » de quatre lignes (deux commentaires, l’entrée, la fin de bloc)
+  juste après « Fin du bloc IA-ANON » ; entrée `'assistantFill.formulaRuns': a('Lister les demandes de formule (sans
+  contenu)', 'providers')`. Aucune ligne existante modifiée, aucun groupe nouveau.
+- `src/backend/modules/providers/index.ts` (passage borné) : une ligne,
+  `'assistantFill.formulaRuns': (p) => formulas().runs(p ?? {}),`, après `'assistantFill.formula'`.
+- Passages bornés des essais d’IA-ANON, faits tels que la fiche les décrit : `tests/integration/ia-anon-etape3.test.ts`
+  (partie « référence » et mot du titre retirés), `tests/unit-web/ia-anon-remplissage.test.ts` (`'lien'` attendu, titre),
+  `tests/unit/ia-anon-relance1-valeurs.test.ts` (essai « référence : jamais convertie » retiré ; tous les `FIELD_TYPES` ;
+  `'f'` attendu ; titres).
+- `docs/guide/12-connecteurs-assistants.md` : les deux paragraphes réécrits (un alinéa ajouté pour le champ qui désigne un
+  autre élément, à l’intérieur du paragraphe « Remplir un champ avec l’assistant »).
+
+**D4 — Essai en équipe (lié à D4 d’IA-ANON).** Le filtre par compte d’`items.list` n’agit qu’en équipe, où le
+remplissage reste refusé. La garde « un élément que le compte ne lit pas n’est ni envoyé ni désignable » est prouvée
+ici par l’espion de `call`, l’essai de source et le refus `FORBIDDEN` simulé ; l’essai avec un vrai compte limité est à
+faire le jour où le remplissage sera ouvert en équipe.
+
+**D5 — Constat sur le piège « A-1200 » de la fiche (pour information).** Sondé sur l’aide de masquage existante : un
+nombre collé à un trait d’union (« A-1200 », « H-2 ») n’est **pas** lu comme un montant connu ; une référence
+ordinaire (préfixe, trait d’union, numéro) n’est donc pas masquée même sans zone protégée. La protection de chaque
+« [référence] » est gardée (défense en profondeur) et prouvée avec des références posées par l’essai, qui, elles,
+seraient masquées sans elle : « H-0612345678 » (forme de téléphone) et « H 918273 » (montant connu après une espace).
+Aucune correction de l’aide de masquage n’a été faite ni n’est demandée.
+
+**D6 — Suite possible, hors de cette mission.** (a) Les échecs de remplissage ne se lisent toujours nulle part à
+l’écran (`provider_fills`, issue `failed`) : limite d’IA-ANON inchangée. (b) Voisin EDITEUR : rien n’a été touché dans
+`ItemEditor.tsx` ni dans le remplissage d’un texte long ; si le format stocké de la description change, ce remplissage
+est à revoir.
 
 ## Questions au propriétaire
 
@@ -341,7 +393,124 @@ l'orchestrateur les adapte) :
    dans un titre n'est pas masqué : accepté avec la mention ? **Proposition appliquée** : oui, avec la mention fixe de
    l'aperçu et du guide (« Les titres de N éléments partent ; seuls les noms, montants et coordonnées connus de ce poste
    sont masqués : relisez la liste. »).
+3. **Annulation quand l’élément désigné avant a été supprimé depuis** : aujourd’hui « Annuler » est alors refusé par le
+   noyau (« référence un élément introuvable »), rien n’est écrit, la marque reste et le guide le dit. Préférez-vous
+   qu’« Annuler » vide le champ dans ce cas ? **En attendant (choix prudent)** : refus, rien n’est écrit ; la personne
+   choisit la valeur à la main.
 
 ## Journal
 
 - 2026-11-19 — fiche écrite au moment A (D-258).
+- 2026-11-19 — **session IA-REF : les deux parties livrées sur `claude/ia-ref` (commit `805ec99` et le commit de ce
+  journal), à intégrer et à vérifier par l’orchestrateur sur le produit assemblé.**
+
+  **UC couvert** : UC-41 (assistants IA facultatifs) — champ « référence » rempli par l’assistant ; lecture des traces
+  des demandes de formule.
+
+  **Contrôle des chevauchements** : `node scripts/controle/check-overlaps.mjs --statique --chantier IA-REF`, avant le
+  premier changement et à la fin : « aucun chevauchement trouvé » (0 bloquant, 0 à examiner, 10 informations CH-127).
+
+  **Résultat vérifié — partie 1, champ « référence »** (résultats attendus 1 à 8) :
+  - le champ est proposé à l’écran (`fillableFields`) et accepté par le serveur (`FILLABLE_TYPES`, consigne du type,
+    `FILL_SYSTEM`) ; un champ calculé reste exclu ;
+  - la liste vient du seul `this.call('items.list', { projectId, typeKeys: [refType] })` ; elle est filtrée (type visé,
+    même projet, non supprimé, sans l’élément lui-même), triée (`updatedAt` décroissant, puis référence), bornée à 200 ;
+    l’aperçu dit le nombre d’éléments envoyés et, s’il y en a, le nombre laissé de côté ; aucun élément : `VALIDATION`
+    avant tout envoi ; `items.list` refusé : `FORBIDDEN` avec un texte clair, aucun envoi ;
+  - la liste est écrite entre les balises de données, sous un titre fixe, une ligne « - [réf] titre » ; un seul appel à
+    `maskIfOutside` pour toute la demande (même table) ; zones protégées : le titre fixe et chaque « [référence] » ;
+    **titres masqués entiers, puis lignes coupées à 120 caractères** par `cutListLines` (fonction pure de
+    `contexts/fill.ts`), jamais au milieu d’une étiquette ; **aucune aide de masquage écrite, `src/core/providers/anonymize*.ts`
+    et `src/backend/modules/providers/anonymize.ts` non modifiés** ;
+  - la réponse retraduite doit être une seule ligne égale à une référence de la **liste envoyée** (gardée dans
+    `Prepared` le temps de la demande), d’un élément du type visé ; l’identifiant est écrit par `items.update` ; sinon
+    trace d’échec sans contenu (`invalid_response` ou `unknown_label`) et rien n’est écrit ;
+  - la valeur actuelle part par sa référence entre crochets, ou « (élément hors de la liste) » ; jamais l’identifiant ;
+  - marque et annulation inchangées ; liste changée depuis l’aperçu : `CONFLICT` par l’empreinte, sans code de plus ;
+    accord « Projet » seul ; équipe : toujours refusé (D4 d’IA-ANON, non ouvert) ;
+  - **classes de données d’AP-T15** (lecture de `contexts/classes.ts`) : les classes ne portent que des valeurs de champs
+    (textes longs, personnes, montants) ; aucune ne retire un titre, et la demande de remplissage ne joint aucune valeur
+    de classe : rien à appliquer à la liste.
+
+  **Résultat vérifié — partie 2, trace des demandes de formule** (résultat 9) : méthode `assistantFill.formulaRuns
+  { configId? }` (contrat, service `FormulaService.runs`, gestionnaire, catalogue des droits en acte d’administration du
+  groupe « Utilisation de l’IA ») ; rend au plus 200 lignes de `provider_formula_runs`, la plus récente d’abord, sans
+  contenu et sans l’empreinte du corps ; aucune table, aucune migration. Le Studio montre le tableau « Envois » sous
+  l’aide, relu après chaque envoi, lu par `callIfAllowed` ; sans le droit, aucun appel et rien n’est affiché.
+
+  **Résultat 10 (guide)** : `docs/guide/12-connecteurs-assistants.md`, les deux paragraphes réécrits ; la mention de
+  l’aperçu y figure mot pour mot (essai `ia-ref-valeur`, « mentions de l’aperçu »).
+
+  **Fichiers modifiés** — attribués : `src/backend/modules/providers/fill.ts`, `fill-value.ts`, `formula.ts`,
+  `contexts/fill.ts` ; `src/core/contracts/api/assistantFill.ts` ; `src/renderer/features/providers/FormulaByAssistant.tsx`,
+  `anonymize-texts.ts` ; cette fiche. Nouveaux : `tests/unit/ia-ref-valeur.test.ts` ; `tests/unit-web/ia-ref-champs.test.ts`,
+  `ia-ref-trace-formule.test.ts` ; `tests/integration/ia-ref-liste.test.ts`, `ia-ref-masquage.test.ts`,
+  `ia-ref-reponse.test.ts`, `ia-ref-trace-formule.test.ts` ; `tests/e2e/ia-ref-champ-reference.spec.ts`,
+  `ia-ref-trace-formule.spec.ts`. Partagé (ajout seulement) : `src/core/access/catalog.ts`. Passages bornés :
+  `src/backend/modules/providers/index.ts` (une ligne), `tests/integration/ia-anon-etape3.test.ts`,
+  `tests/unit-web/ia-anon-remplissage.test.ts`, `tests/unit/ia-anon-relance1-valeurs.test.ts`,
+  `docs/guide/12-connecteurs-assistants.md`. **Non modifiés** : `AssistantFillPanel.tsx` (le champ y arrive par
+  `fillableFields`, la marque à côté du champ par `FieldFillMark`, prouvé par l’e2e), `src/core/providers/anonymize*.ts`,
+  `.github/`, `docs/DECISIONS.md`, `docs/STATUS.md`, le registre.
+
+  **Commandes exécutées et résultats** (un seul vitest à la fois) :
+  - rouge d’abord : `npx vitest run` sur les sept fichiers `ia-ref-*` avant tout code : 7 fichiers en échec, **52 essais
+    échoués, 3 réussis** (les 3 réussis sont des refus déjà en vigueur : accord absent, équipe, consigne de forme) ;
+  - vert : les sept fichiers `ia-ref-*` et les trois essais d’IA-ANON touchés : **10 fichiers, 101 essais réussis, 0
+    échoué, 0 ignoré** ;
+  - essais voisins (assistants, IA-ANON, AP-T15, droits, catalogue, guide, contrats, préréglages, Studio) : 132 fichiers,
+    1 308 réussis, 1 échoué (`f3b-garde-inventaire`, demande D1) ;
+  - `npm run typecheck` : sans erreur ; `npm run lint:boundaries` : « Frontières d’architecture : conformes » ;
+  - **suite entière** `npx vitest run` (1 961 s) : 1 660 fichiers — 1 647 réussis, 8 en échec, 5 ignorés ; 18 780 essais —
+    **18 555 réussis, 21 échoués, 202 ignorés**, 2 échecs attendus par la suite elle-même. Les 21 échecs : **2** sont
+    les inventaires de la demande D1 (`recovery-fields-inventory`, `f3b-garde-inventaire`), verts avec la ligne demandée ;
+    **19** sont dans six fichiers du lecteur OneNote (`documents-one`, `formats-pieces` en unité et en intégration,
+    `formats-matrix`, `one-wasm-component`, `one-wasm-parity`), dont la sortie dit « Le lecteur OneNote facultatif est
+    absent » et « ENOENT … build/one/win32-x64/manifest.json » : composant facultatif non préparé sur cette machine ;
+    aucun fichier de ce chantier n’y touche. **Hypothèse, non vérifiée** : ces 19 échecs existent aussi sur
+    `claude/scr-integration` dans le même environnement (la base n’a pas été relancée ici). Un premier lancement de la
+    suite entière, limité à dix minutes, avait été arrêté par ce délai sans résultat ;
+  - e2e sur le produit construit (`node scripts/build.mjs`, puis
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs …`, connexion « hors du poste » par l’adresse réseau de la
+    machine) : `ia-ref-champ-reference`, `ia-ref-trace-formule`, et pour les écrans voisins `ia-anon-etape3` (2),
+    `ia-anon-etape5`, `ia-anon-relance2` : **6 réussis, 0 échoué, 0 ignoré**. Captures : `test-results/screens/ia-ref-01`
+    à `ia-ref-04` (non versionnées).
+
+  **Mutations tuées** (chaque mutation posée seule, l’essai relancé, le fichier remis) — partie 1 : couper avant de
+  masquer (`ia-ref-masquage`) ; références non protégées (`ia-ref-masquage`) ; comparaison sans la casse
+  (`ia-ref-reponse`) ; type de l’élément non relu (`ia-ref-valeur`) ; l’élément lui-même gardé (`ia-ref-liste`) ; liste
+  non bornée (`ia-ref-liste`) ; coupe au milieu d’une étiquette (`ia-ref-valeur`) ; valeur actuelle par identifiant
+  (`ia-ref-masquage`) ; liste hors des balises (`ia-ref-liste`) ; refus `FORBIDDEN` avalé (`ia-ref-liste`) ; deux
+  références acceptées (`ia-ref-reponse`). Partie 2 : empreinte du corps rendue ; ordre inversé ; nature « lecture » au
+  catalogue ; borne retirée ; filtre par connexion ignoré (`ia-ref-trace-formule`, intégration) ; appel direct sans
+  `callIfAllowed` ; échec montré comme une réussite (`ia-ref-trace-formule`, écran). **18 tuées sur 18.** Deux avaient
+  d’abord survécu : « références non protégées » (le piège « H-2 » ne piégeait pas, voir D5 : essai ajouté avec des
+  références en forme de téléphone et de montant) et « valeur actuelle par identifiant » (mutation mal posée, sans
+  effet sur le texte ; reposée, elle est tuée).
+
+  **Propositions appliquées (à confirmer)** :
+  - borne de 200 et mention fixe (questions 1 et 2) ;
+  - un seul élément dans la liste : la mention s’accorde (« Le titre de 1 élément part ; … ») ;
+  - connexion de ce poste : la mention dit « … envoyés à l’IA de ce poste, sans étiquettes : ces données ne quittent pas
+    ce poste », au lieu de promettre un masquage qui n’a pas lieu ;
+  - une ligne de la liste coupée finit par « … » (compris dans les 120 caractères) ; la coupe s’applique aussi vers une
+    connexion de ce poste (demande courte).
+
+  **Limites** :
+  - le filtre « lisible par le compte » n’est pas éprouvé avec un vrai compte limité (équipe refusée, D4) ;
+  - un nom que ce poste ne connaît pas, écrit dans un titre, part en clair (question 2 ; dit à l’aperçu et au guide) ;
+  - la mention « ce poste a remplacé N personnes… » compte les étiquettes posées avant la coupe : elle peut compter une
+    étiquette que la coupe a retirée de la ligne (jamais l’inverse) ;
+  - à date de modification égale, l’ordre est celui des références ; un élément au-delà des 200 ne peut pas être choisi
+    par l’assistant (dit à l’aperçu) ;
+  - annulation quand l’élément désigné avant a été supprimé : refusée par le noyau, rien n’est écrit, la marque reste
+    (question 3) ; prouvé en intégration, pas par un parcours d’écran ;
+  - le refus `FORBIDDEN` de la liste est prouvé par un `call` simulé, pas par un vrai retrait de droit ;
+  - le tableau « Envois » ne montre que les demandes de ce poste (table propre au poste) et seulement à un compte qui a
+    le droit d’administration du groupe de l’IA ; un droit « selon l’élément » ne montre rien (abstention de
+    `callIfAllowed`) ;
+  - les deux inventaires de D1 restent rouges sur cette branche tant que la ligne n’est pas posée par l’orchestrateur ;
+  - rien n’a été éprouvé contre un vrai service d’IA : serveur simulé seulement.
+
+  **Décisions ouvertes** : questions 1 à 3 au propriétaire ; demandes D1 à D4 au coordinateur ; question 24 de
+  `docs/DECISIONS_OUVERTES_PROPRIETAIRE.md` (étiquette rendue par une IA de ce poste) — le refus en vigueur est gardé.
