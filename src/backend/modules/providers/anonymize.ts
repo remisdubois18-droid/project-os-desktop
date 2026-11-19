@@ -24,7 +24,7 @@ import type { Item, ProjectDetail } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState } from '../../../core/contracts/api/people';
 import { personResolver, type PeopleDirectory } from '../../../core/people';
-import { labelsWrittenIn, maskNotices, maskText, unmaskReply, unmaskReplyChecked, unmaskText, type KnownData, type TextMask } from '../../../core/providers/anonymize';
+import { maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, type KnownData, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { classValuesOf } from './contexts/classes';
 
@@ -43,8 +43,17 @@ async function optional<T>(read: () => Promise<T>): Promise<T | null> {
   }
 }
 
+/** Ce que le poste sait devoir masquer, et de quoi reconnaître une personne de la liste ou un compte. */
+export interface KnownForSend extends KnownData {
+  /**
+   * Nom (tel que la liste l'écrit) de la personne de la liste ou du compte que `name` désigne, alias compris
+   * (`personResolver`, seule règle de rapprochement) ; `null` pour un nom hors liste, deux noms, ou un nom seul.
+   */
+  personOf(name: string): string | null;
+}
+
 /** Ce que le poste sait devoir masquer pour une demande sur ce projet (`null` : aucun projet). */
-export async function knownData(session: WorkspaceSession, call: AnonymizeCall, projectId: string | null): Promise<KnownData> {
+export async function knownData(session: WorkspaceSession, call: AnonymizeCall, projectId: string | null): Promise<KnownForSend> {
   // Liste des personnes lue par l'API (`people.list`, ouverte à tout compte qui lit un projet) : ce module ne nomme pas
   // le registre de la session hors de son service propriétaire (règle de confinement des secrets).
   const listed = await optional(() => call('people.list', undefined) as Promise<PeopleState>);
@@ -61,15 +70,21 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     groups.set(key, group);
   };
   const amounts = new Set<number>();
+  /** Personnes de la liste et comptes (profil de ce poste compris), sous le nom que la liste leur donne. */
+  const inList = new Set<string>();
+  const addListed = (raw: unknown) => {
+    add(raw);
+    if (typeof raw === 'string' && raw.trim()) inList.add(resolver.canonical(raw));
+  };
 
   for (const p of directory.people) {
-    add(p.name);
+    addListed(p.name);
     for (const a of p.aliases) add(a);
   }
-  add(session.actor.name);
+  addListed(session.actor.name);
   const status = await optional(() => call('access.status', undefined) as Promise<{ currentAccount: { name: string } | null }>);
-  add(status?.currentAccount?.name);
-  for (const account of (await optional(() => call('access.accounts', undefined) as Promise<{ name: string }[]>)) ?? []) add(account.name);
+  addListed(status?.currentAccount?.name);
+  for (const account of (await optional(() => call('access.accounts', undefined) as Promise<{ name: string }[]>)) ?? []) addListed(account.name);
 
   if (projectId) {
     const detail = await optional(() => call('projects.get', { id: projectId }) as Promise<ProjectDetail>);
@@ -92,7 +107,14 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
       }
     }
   }
-  return { people: [...groups.values()], amounts: [...amounts] };
+  return {
+    people: [...groups.values()],
+    amounts: [...amounts],
+    personOf: (name) => {
+      const canonical = name.trim() ? resolver.canonical(name) : '';
+      return canonical && inList.has(canonical) ? canonical : null;
+    },
+  };
 }
 
 /** Texte prêt à partir, et de quoi retraduire la réponse — à ne garder que le temps de la demande. */
@@ -109,6 +131,8 @@ export interface MaskedForSend {
   restoreChecked(text: string): Restored;
   /** Comme `restore` (JSON ou texte simple), sans mention ajoutée : les étiquettes inconnues sont rendues à part. */
   restoreReplyChecked(reply: string): Restored;
+  /** Parties du texte masqué (dans l'ordre) ramenées sur le poste : texte d'origine exact, texte retraduit, positions. */
+  sources(parts: readonly string[]): SourcePart[];
 }
 
 /** Texte retraduit et étiquettes que ce poste n'a pas posées (jamais à écrire dans une donnée). */
@@ -122,15 +146,33 @@ export interface Restored {
  * texte envoyé ne portait pas est rendue comme inconnue — elle n'a pas à être écrite dans un champ.
  */
 export function checkedWithoutMask(sent: string, reply: string): Restored {
-  return unmaskText(reply, { table: new Map(), literals: labelsWrittenIn(sent) });
+  return unmaskText(reply, writtenIn(sent));
 }
 
 /** Balises du délimiteur d'un texte de contexte (`<donnees-…>`), à ne jamais masquer. */
 const delimiterTags = (text: string): string[] => [...new Set(text.match(/<\/?donnees-[0-9A-Za-z]+>/g) ?? [])];
 
-export function maskForSend(text: string, known: KnownData, protect: readonly string[] = []): MaskedForSend {
-  const mask: TextMask = maskText(text, known, { protect: [...protect, ...delimiterTags(text)] });
+/** Ce qui est masqué : le texte entier, ou la seule question de la personne (assistant « Administration »). */
+export interface MaskScope {
+  /**
+   * Vrai : seule la question qui suit le bloc de données est masquée. Le paquet de méthode (clés, libellés de
+   * structure) part tel quel — un compte « Chef Projet » n'altère pas la clé `chef_projet` (relance 2, comme pour la
+   * formule et le remplissage). Sans bloc de données reconnu, tout le texte est masqué (dans le doute, masquer).
+   */
+  questionOnly?: boolean;
+}
+
+/** Début de la question dans un texte « …</donnees-…>\nQuestion : … » ; 0 si la forme n'est pas reconnue. */
+function questionStart(text: string): number {
+  const m = /<\/donnees-[0-9A-Za-z]+>\nQuestion : /.exec(text);
+  return m ? m.index + m[0].length : 0;
+}
+
+export function maskForSend(text: string, known: KnownData, protect: readonly string[] = [], scope: MaskScope = {}): MaskedForSend {
+  const composed = text.normalize('NFC');
+  const mask: TextMask = maskText(composed, known, { protect: [...protect, ...delimiterTags(composed)], ...(scope.questionOnly ? { from: questionStart(composed) } : {}) });
   return {
+    sources: (parts) => sourcePartsOf(mask, parts),
     text: mask.text,
     notices: maskNotices(mask),
     restore: (reply) => unmaskReply(reply, mask),
@@ -147,9 +189,25 @@ export async function maskIfOutside(
   target: { sendsOutside: boolean; projectId: string | null },
   text: string,
   protect: readonly string[] = [],
+  scope: MaskScope = {},
 ): Promise<MaskedForSend | null> {
   if (!target.sendsOutside) return null;
-  return maskForSend(text, await knownData(session, call, target.projectId), protect);
+  return maskForSend(text, await knownData(session, call, target.projectId), protect, scope);
+}
+
+/**
+ * Citations d'une réponse lue contre le texte **retraduit** d'une partie, ramenées sur son texte **d'origine**
+ * (relance 2) : positions et passage cité sont ceux du texte que la personne a fourni (un alias reste l'alias), et
+ * l'empreinte de la partie se calcule sur ce même texte.
+ */
+export function citedOnOriginal<A extends { excerpt: string | null; citation?: { part: number; start: number; end: number } }, P extends { actions: A[] }>(parsed: P | null, source: SourcePart | undefined): P | null {
+  if (!parsed || !source) return parsed;
+  const actions = parsed.actions.map((a) => {
+    if (!a.citation || !a.excerpt) return a;
+    const [start, end] = source.toOriginal(a.citation.start, a.citation.end);
+    return { ...a, excerpt: source.original.slice(start, end), citation: { ...a.citation, start, end } };
+  });
+  return { ...parsed, actions };
 }
 
 /**
