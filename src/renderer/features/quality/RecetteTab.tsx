@@ -3,13 +3,14 @@
  * ouvertes par gravité, réserves ouvertes, bloquantes et levées avec leur origine (réunion, campagne), et « Préparer une
  * campagne » avec « Annuler ». Affiché seulement si le bloc `modules.quality` de la méthode est valide.
  *
- * Lectures : `ctx.items` (déjà lus par la page du projet, copie invitée comprise) ; `links.list` (origine « réunion ») et
+ * Lectures : `ctx.items` (déjà lus par la page du projet, copie invitée comprise) ; `links.list` (origine « réunion », liens de la
+ * matrice de traçabilité, étape 3) et
  * `phases.overview` (réserves texte des décisions de jalon, citées en lecture) par `callIfAllowed` ; droit d'écrire lu sans trace
  * par `decisionFor`. Jamais un appel « pour voir ». AUCUNE transition n'est lancée ici : une réserve se lève dans sa fiche, par
  * la personne, selon le workflow de la méthode ; le logiciel n'écrit ni verdict, ni levée, ni signature.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import type { Item, MilestoneDecision } from '../../../core/contracts/entities';
+import type { Item, Link, MilestoneDecision } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
@@ -23,6 +24,7 @@ import { Button, EmptyState } from '../../components/ui';
 import { isCopy } from '../projects/copy-text';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { TraceabilityMatrix } from './TraceabilityMatrix';
 import { prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
 
 export const RESERVE_STATUS_LABELS: Record<ReserveStatus, string> = { open: 'Ouvertes', blocked: 'Bloquantes', lifted: 'Levées', cancelled: 'Annulées' };
@@ -252,6 +254,7 @@ export function RecetteView(p: {
   config: QualityConfig;
   overview: QualityOverview;
   decisions: MilestoneDecision[];
+  links?: readonly Link[];
   prepare: ReactNode;
 }) {
   const { ctx, def, config, overview } = p;
@@ -304,6 +307,7 @@ export function RecetteView(p: {
         </section>
       )}
       <MilestoneReserves decisions={p.decisions} />
+      {config.requirements && config.tests && <TraceabilityMatrix ctx={ctx} def={def} config={config} items={ctx.items} links={p.links ?? []} />}
       {writable && p.prepare}
     </div>
   );
@@ -315,7 +319,7 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const writable = projectWritable(ctx.project);
   const concerns = (n: { projectId?: string | null }[]) => n.some((x) => x.projectId === projectId);
-  const links = useQuery(() => callIfAllowed('links.list', { projectId, kind: 'produced_by' }, projectId), [projectId], concerns);
+  const links = useQuery(() => callIfAllowed('links.list', { projectId }, projectId), [projectId], concerns);
   const hasPhases = (def.phases?.length ?? 0) > 0;
   const phases = useQuery(() => (hasPhases && !isCopy(ctx.project) ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)), [projectId, hasPhases], concerns);
   const decision = useQuery<Decision>(() => (writable && config?.executions ? decisionFor('items.create', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, writable]);
@@ -325,5 +329,5 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const call: QualityCall = (m, p) => (callFor as (a: unknown, m: unknown, p: unknown) => Promise<never>)(d?.account, m, p);
   const ofType = (key: string | undefined) => (key ? ctx.items.filter((i) => i.typeKey === key) : []);
   const prepare = d ? <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} decision={d} call={call} /> : null;
-  return <RecetteView ctx={ctx} def={def} config={config} overview={overview} decisions={phases.data?.decisions ?? []} prepare={prepare} />;
+  return <RecetteView ctx={ctx} def={def} config={config} overview={overview} decisions={phases.data?.decisions ?? []} links={links.data ?? []} prepare={prepare} />;
 }
