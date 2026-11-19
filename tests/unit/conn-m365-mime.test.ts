@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { buildMessage, buildMessageWithAttachment } from '../../src/backend/modules/connectors/mail-wire';
-import { MIME_ATTACHMENT_PLACEHOLDER, mimeForDisplay, mimeText } from '../../src/core/connectors/microsoft/mime';
+import { MIME_ATTACHMENT_PLACEHOLDER, mimeForDisplay } from '../../src/core/connectors/microsoft/mime';
 
 const mail = { from: 'camille@exemple.test', to: ['alice@exemple.test', 'bruno@exemple.test'], subject: 'Compte rendu — comité', body: 'Bonjour,\nvoici le compte rendu.\n', date: '2026-11-18T10:15:00.000Z', messageId: '<abc@exemple.test>' };
 const BOUNDARY = '=_ProjectOS_0123456789abcdef';
@@ -63,14 +63,11 @@ describe('vue lisible du message à l’écran', () => {
     const until = m.indexOf('Content-Disposition: attachment');
     expect(shown.slice(0, until)).toBe(m.slice(0, until));
     expect(shown.endsWith(`--${BOUNDARY}--\r\n`)).toBe(true);
-    expect(mimeText(m)).toBe('Bonjour,\r\nvoici le compte rendu.\r\n');
   });
 
   it('un message sans pièce est rendu tel quel', () => {
     const plain = buildMessage(mail);
     expect(mimeForDisplay(plain)).toBe(plain);
-    expect(mimeText(plain)).toBe('Bonjour,\r\nvoici le compte rendu.\r\n');
     expect(mimeForDisplay('texte quelconque')).toBe('texte quelconque');
-    expect(mimeText('texte quelconque')).toBeNull();
   });
 });

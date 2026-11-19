@@ -230,11 +230,15 @@ const mailSendInput = {
   subject: z.string().trim().min(1).max(500),
   body: z.string().min(1).max(200_000),
 };
-/** Envois Microsoft 365 (CONN-M365) : mêmes bornes que la messagerie, rattachés à un projet (trace) et, s'il y a lieu, à une réunion. */
 /** Formats du compte rendu publié qui se joint à un courriel : ceux de `meetings.exportMinutes` (Word, page web). */
 export const M365_MINUTES_FORMATS = ['docx', 'html'] as const;
-/** Taille maximale de la pièce jointe à un courriel Microsoft 365 (octets) : au-delà, refus net, aucun envoi en morceaux. */
-export const M365_ATTACHMENT_MAX_BYTES = 3 * 1024 * 1024;
+/**
+ * Taille maximale de la pièce jointe à un courriel Microsoft 365 (octets) : au-delà, refus net, aucun envoi en morceaux.
+ * 2 Mo : la pièce est encodée deux fois (base64 dans le message, puis le message entier pour `me/sendMail`), la requête
+ * pèse environ 1,8 fois la pièce, soit moins de 4 Mo. Borne prudente, à confirmer sur un compte réel.
+ */
+export const M365_ATTACHMENT_MAX_BYTES = 2 * 1024 * 1024;
+/** Envois Microsoft 365 (CONN-M365) : mêmes bornes que la messagerie, rattachés à un projet (trace) et, s'il y a lieu, à une réunion. */
 const m365MailInput = {
   ...mailSendInput,
   projectId: idSchema,
