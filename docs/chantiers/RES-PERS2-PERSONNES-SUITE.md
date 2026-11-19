@@ -366,3 +366,26 @@ entrée de menu (demande 5) ; capacités sous plusieurs écritures (règle prude
 
   **Décisions ouvertes** : aucune question nouvelle au propriétaire. Demandes au coordinateur : 1 (déjà versée), 2 (texte mis à jour), 3
   (inchangée), 4 (nouvelle, zone SAV).
+- 2026-11-19 — **Relance 1, seconde exécution (contre-vérification de `a363773`)**. Une seconde session a reçu la même consigne de relance et a
+  refait le travail sans savoir que `a363773` était déjà poussé ; son push a été refusé (branche distante en avance). Les deux versions étant
+  équivalentes (même ligne du catalogue, même recherche de la paire dans les deux ordres), **le doublon n'a pas été poussé ni fusionné** : la
+  branche reste celle de `a363773`, aucun fichier de code ou d'essai n'est changé par cette entrée. À l'orchestrateur : une seule relance suffisait.
+
+  **Résultat vérifié sur `a363773`** (conteneur neuf, `npm ci`, un seul vitest à la fois) :
+  - `node scripts/controle/check-overlaps.mjs --statique --chantier RES-PERS2` : « Verdict : aucun chevauchement trouvé ».
+  - `npx vitest run` sur `res-pers2-suite`, `res-pers-personnes` (intégration), `res-pers2-ecran`, `access` (unité et intégration),
+    `acces-lecture-seule-regle` : « Test Files 6 passed (6) ; Tests 105 passed (105) ».
+  - `npm run typecheck` : sortie 0. `npm run lint:boundaries` : « Frontières d'architecture : conformes. »
+  - **Rouge de l'e2e, qui manquait** (par mutation, fichier rétabli par `git checkout`, `git status` vide) : `people.remove` remis en `a(...)`,
+    `node scripts/build.mjs`, puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/res-pers2-suite.spec.ts --trace off` →
+    « 1 failed, 1 passed » (attente du bouton « Retirer Bob Passage de la liste », non offert à Rita).
+  - Catalogue rétabli, produit reconstruit, les quatre parcours (`res-pers2-suite`, `res-pers-personnes`, `team-setup`, `pil-boutons-droits`) :
+    « 5 passed (36.1s) », sortie 0.
+
+  **Constats de la version écartée, non repris dans le code** (à décider, rien n'est fait) :
+  - si une paire refusée existait déjà dans les deux ordres (doublon inversé écrit avant la correction du point 3), `unmarkDistinct` n'en retire
+    qu'une ligne par appel : il faut lever deux fois. Cas très improbable (la fonction n'est pas encore intégrée), non essayé sur `a363773`.
+  - trace d'un retrait : `people.remove` efface les autres écritures signées sans trace, et tout responsable de projet le peut désormais (dit au
+    guide). Une trace ou une garde de plus serait une décision du propriétaire (point E : Journal des fusions hors périmètre).
+
+  **Limites** : suite vitest complète non rejouée ; Windows, poste à coffre et produit assemblé non vérifiés.
