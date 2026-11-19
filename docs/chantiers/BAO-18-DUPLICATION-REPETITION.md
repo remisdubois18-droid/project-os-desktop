@@ -272,6 +272,16 @@ Aucune méthode, aucune table, aucun droit nouveaux : **rien** à ajouter à `ca
 Demande déjà prévue au moment A, à confirmer ou retirer par la session :
 - **BAO-18-D1** (étape A, après Q1) — les commentaires du contrat `src/core/contracts/api/automations.ts` l. 173-174
   (« La carte est sans étapes ») deviennent faux : correction du commentaire par la coordination (aucun schéma changé).
+  **Confirmée par la session (2026-11-19)** : le commentaire doit dire « La carte est sans étapes, ou c'est une action à statuts dont le type a un
+  statut terminé (BAO-18) ». Aucun schéma changé.
+- **BAO-18-D2** (étape A, trouvé par la relecture indépendante de la session) — `src/renderer/features/projects/views/AutomationsDialog.tsx`
+  (l. 311-315, « Annuler » des exécutions récentes) et `views/use-automations.ts` (`undo`, l. 221-222) passent par l'annulation T11b (`undoDueRun`) pour
+  **toute** exécution `sourceKind: 'due'`, y compris celles d'une action à statuts : l'action suivante y serait **archivée** sur le tableau (et resterait
+  comptée dans l'avancement sans être visible), sans contrôle de version, au lieu d'aller à la corbeille. Demande : dans `use-automations.ts`, quand la
+  carte de l'exécution est d'un type à statuts (`statusRepeatApplies` / `isStatusType`, `core/domain/status-repeat.ts`), appeler `undoStatusRepeat`
+  (`status-repeat/status-repeat-run.ts`, exporté) au lieu de `undoDueRun` ; ou masquer « Annuler » pour ces lignes. Fichiers de T11 (COORD) : non touchés ici.
+- **BAO-18-D3** — essais à surveiller à l'intégration : aucun n'a rougi ici (T11, CAL, inventaires, e2e `t11-echeance`). `ItemEditor.tsx` reçoit
+  **deux** imports (le composant et le canal) au lieu d'un, plus les deux lignes prévues ; voisinage de BAO-2 à fusionner par l'orchestrateur.
 
 ## Questions au propriétaire
 
@@ -293,3 +303,47 @@ Demande déjà prévue au moment A, à confirmer ou retirer par la session :
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
 2026-11-19 — réponse du propriétaire (D-259) inscrite en tête par la coordination.
+2026-11-19 — **session BAO-18, étape A livrée sur la branche** (l'étape B attend BAO-2 et GANTT-LIENS ; rien n'en est codé).
+
+- **UC** : UC-16 (répétition d'une action à statuts) ; UC-36 et UC-42 en contrainte (droits lus sans trace, deux postes). UC-04/05 (étape B) : non couverts.
+- **Fichiers attribués créés** : `src/core/domain/status-repeat.ts` ; `src/renderer/features/projects/status-repeat/` (`status-repeat-run.ts` moteur sans
+  React, `status-repeat-screen.ts` droits et appels, `status-events.ts` canal « action passée à un statut terminé », `status-repeat-messages.ts`,
+  `StatusRepeatSection.tsx`) ; essais `tests/unit/bao18-repetition-statuts.test.ts`, `tests/unit-web/bao18-repetition-ecrans.test.ts`,
+  `tests/integration/bao18-repetition-{api,suite,deux-postes}.test.ts`, `tests/e2e/bao18-repetition.spec.ts`.
+- **Passages bornés** : `automations/service.ts` — l. 398 (garde de `setDueRepeat` : type absent, ou type à statuts sans statut `done` → message
+  nouveau `NO_DONE_STATE`) et l. 577-578 (`beginDueRun` : `type.workflow` retiré de la garde d'échéance ; pour un type à statuts, statut courant de
+  catégorie `done` exigé par `stateCategory`, message `NOT_AT_DONE_STATE` ; carte sans statuts inchangée) ; gardes toujours sous `if (!this.replayed)` ;
+  deux imports. `ItemEditor.tsx` — deux imports, une ligne `publishStatusReached(…)` après `toast.success` de la transition, une ligne qui rend
+  `<StatusRepeatSection …/>` juste après `<CardAutomations …/>`.
+- **Fichier partagé** : `docs/guide/04-projets-vues.md` — section ajoutée « L'échéance qui se répète sur une action à statuts » avant « Cartes qui se
+  répètent » (après la section de T11b) ; aucune phrase existante modifiée.
+- **Inventaires** : aucune méthode, table, migration ni droit nouveaux ; rien ajouté à `catalog.ts`, `recovery-fields.ts`, `f3b-garde-inventaire`,
+  `migrations-frozen` (vérifié : fichiers non modifiés, essais verts ci-dessous). Aucun genre ajouté à `CARD_EVENTS`.
+- **Comportement livré** : passer l'action à un statut terminé dans sa fiche crée l'action suivante (recette T5 : titre, champs, étiquettes, cases
+  décochées ; échéance suivante ; statut de départ posé par `items.create` ; rangée sous l'action terminée) ; l'action terminée n'est ni archivée ni
+  modifiée ; message avec « Annuler » (série remise par `automation.markUndone`, puis action suivante à la corbeille par `items.delete` si sa version n'a
+  pas changé). Action terminée ailleurs : « Créer l'action suivante » proposé à l'ouverture de la fiche si l'échéance n'a ni avancé ni été réclamée.
+- **Vérifications exécutées** :
+  - contrôle des chevauchements `--statique --chantier BAO-18` au début et à la fin : aucun chevauchement (deux UC partagés déjà connus, à la revue) ;
+  - rouge d'abord : `bao18-repetition-api.test.ts` avant le changement du service : 5 échecs sur 5 (« Une carte à statuts ne se répète pas… ») ; puis vert ;
+  - mutations tuées (6/6) : garde l. 398 rétablie (4 rouges) ; statut terminé non exigé dans `beginDueRun` (2) ; offre proposée après avance (1) ;
+    échéance non avancée (1) ; « Annuler » sans contrôle de version (1) ; catégorie « terminé » mal lue (1) ;
+  - `npm run typecheck` et `npm run lint:boundaries` : passent sur le dernier commit (le premier commit de la branche avait une erreur de type dans
+    `tests/unit/bao18-repetition-statuts.test.ts`, corrigée au suivant) ; essais BAO-18 après corrections de la relecture : 5 fichiers, 35 réussis ;
+  - essais BAO-18 + T11 + CAL + inventaires (`recovery-fields-inventory`, `f3b-garde-inventaire`, `migrations-frozen`, `connectors-portees`,
+    `presets-sans-assistant`) : 37 fichiers, 467 réussis, 1 ignoré (préexistant), 0 échec ;
+  - `tests/unit` + `tests/unit-web` entiers : 852 fichiers réussis, 4 en échec (14 essais) — `one-wasm-component`, `one-wasm-parity`,
+    `formats-pieces` (13 échecs identiques sur la tête d'origine, rejoués dans une copie propre : composant wasm absent de cet environnement) et
+    `formats-matrix` qui en dépend ; aucun ne touche ce chantier ;
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao18-repetition.spec.ts` : 1 réussi ;
+    `tests/e2e/t11-echeance.spec.ts` : 3 réussis (pas de régression de la fiche d'une carte) ;
+  - relecture indépendante (lecture seule) : 4 défauts ; corrigés ici : offre proposée pour une échéance déjà réclamée sans occurrence (`runs` lus) ;
+    « Annuler » appelait `items.get` sans droit lu (droit du tableau exigé) ; promesse « n'a pas changé » trop large (texte et guide précisés : seuls
+    titre, informations et statut font monter la version) ; reste en demande BAO-18-D2 (annulation par la fenêtre « Automatisations… »).
+- **Limites** : changement de statut hors de la fiche (tableau de réunion, `MeetingView.tsx`) ne crée rien tout de suite (offre à l'ouverture) ; un
+  commentaire, une étiquette, une case cochée ou un déplacement sur le tableau ne comptent pas comme modification pour « Annuler » ; après une
+  annulation, la même échéance n'avance plus (clé série + échéance) ; si la méthode remplit des champs au passage à « terminé », l'action suivante les
+  reprend (recette T5 : seuls les champs calculés sont exclus) ; type à statuts absent de tout tableau ou sans statut terminé : section absente ;
+  thème sombre non vérifié à l'œil (classes existantes de T11 seulement) ; rien vu par une personne, rien sous Windows.
+- **Décisions ouvertes** : BAO-18-D2 ; Q2 et Q3 (étape B) inchangées. Ce journal ne vaut pas clôture : l'orchestrateur intègre et vérifie sur le
+  produit assemblé.
