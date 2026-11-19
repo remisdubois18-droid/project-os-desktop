@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/bao-23-schemas`
 - **UC** : UC-16, UC-21 (à préciser)
-- **État** : prévu — moment A du 2026-11-18 (D-256) ; passe à « actif » au lancement de la session
+- **État** : actif — étude écrite le 2026-11-18, en attente de relecture par l'orchestrateur (aucune construction)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen
 - **Mission** : Le propriétaire a répondu le 2026-11-18 (D-255) pour les schémas : « si possible les 3 laisser le choix
   a l'utilisateur ». Les trois types sont : la carte d'idées (et le découpage du projet), le tableau blanc libre, le
@@ -162,13 +162,65 @@ libellés en anglais ; Mind Elixir, bpmn-js : aucune alerte). Ajoute : parcours 
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Détail et contexte : `docs/conception/SCHEMAS_2026-11-18.md`, § 12. Aucune n'est exécutée par l'étude.
+
+- **D1** — Politique de contenu (`src/renderer/index.html`) : Excalidraw contient `new Function` et WebAssembly (découpage
+  des polices) ; si un essai prouve qu'il les exige, choisir entre ouverture (`wasm-unsafe-eval`) et export dégradé.
+  Proposition de l'étude : ne pas ouvrir.
+- **D2** — `SHIPPED` (`scripts/licences-lib.mjs`) et `SCOPED_EXTERNAL` (`scripts/dependency-scopes.mjs`) : portées par
+  dossier (`renderer/components/diagram/`, `renderer/components/whiteboard/`) ; exceptions bornées `pako`, `khroma`,
+  polices OFL-1.1 (Excalidraw, `bpmn-font`).
+- **D3** — Contrat des documents : méthode d'enregistrement d'un contenu venu de la fenêtre (type « schéma »), bornée,
+  validée, versionnée ; aujourd'hui les méthodes d'entrée ne prennent qu'un `sourcePath`.
+- **D4** — Rangement commun avec BAO-20 (éditeur riche) si son étude range aussi un contenu de fenêtre en document.
+- **D5** — `PrintDocument` (`src/core/documents/print-html.ts`) : figure SVG en ligne produite par le noyau ; à partager
+  avec BAO-3 et BAO-6.
+- **D6** — `src/core/formats/vsdx-writer.ts` : positions et formes facultatives (additif), si la procédure doit garder sa
+  disposition en `.vsdx`.
+- **D7** — UC : aucun UC ne décrit les schémas ; rattachement à UC-16 / UC-21 à découper au registre ou UC nouveau.
 
 ## Questions au propriétaire
 
-(aucune) — les choix restants (une brique ou trois, BPMN normé ou procédure simple, carte d'idées libre ou reliée aux
-tâches, clause bpmn.io, tldraw) seront posés par l'étude, une fois les faits établis.
+Posées par l'étude (`docs/conception/SCHEMAS_2026-11-18.md`, § 11) ; rien n'est décidé :
+
+1. Tableau blanc (Excalidraw : 2,6 Mio, 12 alertes `npm audit` à corriger, licences à relire) : le veut-on, ou
+   seulement carte d'idées et procédure ?
+2. Carte d'idées : composant commun avec la procédure (React Flow, proposé) ou carte « classique » toute faite
+   (Mind Elixir) ?
+3. Procédure : schéma simple (proposé) ou BPMN normé (bpmn-js, filigrane bpmn.io permanent, relecture juridique) ?
+4. Carte reliée aux tâches : libre d'abord puis liaison après BAO-2, ou liaison « désigne l'élément » dès le début ?
+5. Mention « React Flow » à l'écran : garder, retirer (MIT, abonnement seulement demandé), ou s'abonner ?
+
+tldraw n'est pas posé : licence non lue, clé de production et appel réseau dans son code (étude § 3.1).
 
 ## Journal
 
 2026-11-18 — fiche écrite au moment A (D-256).
+
+2026-11-18 — étude écrite (session BAO-23).
+- **UC visés** : UC-16, UC-21 (rattachement à préciser, demande D7).
+- **Fichiers modifiés** : `docs/conception/SCHEMAS_2026-11-18.md` (nouveau), `docs/chantiers/BAO-23-SCHEMAS.md` (cette
+  fiche). Aucun fichier du produit, aucun fichier partagé ; `package.json` et `package-lock.json` intacts. Preuve :
+  `git fetch origin claude/scr-integration && git diff --stat FETCH_HEAD...HEAD` → ces deux fichiers seuls.
+- **Contrôle** : `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-23` avant le premier changement et à
+  la fin → 0 bloquant ; 2 « À examiner » `UC_PARTAGE` (UC-16, UC-21), déjà connus de BAO-0.
+- **Sources lues** : paquets `npm pack` hors du dépôt, `--ignore-scripts` : `bpmn-js` 18.33.0, `diagram-js` 15.30.1,
+  `bpmn-moddle` 10.3.1, `saxen` 11.2.0, `bpmn-font` 0.13.0, `@xyflow/react` 13.0.2 et 12.12.1, `@xyflow/system`
+  1.0.0, `@dagrejs/dagre` 3.1.3, `mind-elixir` 6.0.3, `@excalidraw/excalidraw` 0.18.1, `fuzzy` 0.1.3, `htm` 3.1.1,
+  `tldraw` et `@tldraw/editor` 5.6.1 (fichiers `LICENSE`, `package.json`, code ; empreintes en annexe A-3 à A-11 de
+  l'étude) ; `npm audit --omit=dev` sur fichiers de verrouillage (A-6) ; dans le dépôt, lecture seule : politique de
+  contenu, `bundle-net.mjs`, `dependency-scopes.mjs`, `licences-lib.mjs`, `print-html.ts`, `timeline-print.ts`,
+  `xml.ts`, `vsdx-writer.ts`, `entities.ts`, API des documents, `main.ts`, registre, BAO-0.
+- **Résultats principaux** : aucune brique ne couvre bien les trois types ; proposition de deux briques (React Flow
+  12.12.1 + dagre pour carte et procédure sur un modèle du produit ; Excalidraw pour le tableau blanc après relecture) ;
+  Excalidraw : 12 alertes (9 « high ») ce jour, aucun fichier de licence, polices sans licence, `new Function` et
+  WebAssembly, cadres intégrés par défaut ; bpmn-js : filigrane à l'écran seulement, absent de `saveSVG` ; tldraw :
+  licence non lue (site refusé par le réseau de la session), clé de production et appel réseau dans son code ;
+  Mind Elixir : champ HTML brut (`dangerouslySetInnerHTML`) à refuser à la lecture.
+- **Limites** : aucun essai d'intégration ni de rendu (lecture de code seulement) ; poids repris de BAO-0 ; aucun avis
+  juridique ; licences des polices non lues ; hypothèses à éprouver en tranche (export PNG par `canvas`, SVG en ligne
+  sous `PRINT_CSP`, `validateEmbeddable`).
+- **Décisions ouvertes** : questions 1 à 5 au propriétaire ; demandes D1 à D7 au coordinateur ; version épinglée de
+  React Flow (12.12.1 proposée) et rangement (voie « document », proposé) à valider par l'orchestrateur ; clause
+  bpmn.io et polices OFL-1.1 à faire relire par un humain.
+- L'étude attend la relecture de l'orchestrateur ; aucune construction avant.
