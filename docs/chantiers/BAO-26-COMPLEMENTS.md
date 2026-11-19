@@ -11,7 +11,7 @@
 - **UC** : UC-18 (charge : estimation, nivellement ; « aucun seuil de charge imposé », R-12) ; UC-16 (calendrier et frise : même
   élément, même identifiant dans toutes les vues) ; UC-09 (jalons composés dans le Studio) ; UC-15 (prochain jalon au tableau de
   bord). D'après `docs/USE_CASES.md` l. 22, 33, 34, 36.
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif (session lancée le 2026-11-19 ; étapes 1 et 2 seulement) — moment A du 2026-11-19 (D-259)
 - **Niveau du modèle** : **niveau 1, Opus 5.5, effort moyen (confirmé par la coordination le 2026-11-19)**, pour les deux
   sessions. Raison : passages bornés dans des écrans de la coordination, gestes souris et clavier annulables, et (étape 4) un
   calcul de nivellement sur la charge, les marges et les calendriers. Aucun sujet de sécurité ni de donnée personnelle.
@@ -287,3 +287,21 @@
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — session lancée (étapes 1 et 2). `check-overlaps --statique --chantier BAO-26` avant le premier changement :
+« aucun chevauchement trouvé » (avertissements UC_PARTAGE UC-16 et UC-18 seulement, connus).
+2026-11-19 — **étape 1 (estimation à trois points) livrée sur la branche**, poussée seule. UC-18 (estimation de charge),
+UC-11 (formule et contrôle de la méthode). Fichiers : `src/core/studio-extras/three-point.ts` (aide pure),
+`src/renderer/features/complements/{index.tsx,ThreePointInsert.tsx,complements.css}` (emplacement `types`, ordre 40),
+`tests/unit/bao26-trois-points.test.ts`, `tests/e2e/bao26-trois-points.spec.ts` ; partagés (ajouts seuls) :
+`src/renderer/features/registry.ts` (import + `complementsFeature,` après `peopleFeature`),
+`docs/guide/03-methodes-studio.md` (section « Estimation à trois points et type Jalon », partie étape 1). Preuves :
+essai unitaire rouge d'abord (module absent : « Test Files 1 failed, no tests »), puis 7/7 verts ; mutations tuées 5/5
+(poids 4→3 : 2 échecs ; garde `filled` retirée : 1 ; écart type sans décimale : 1 ; case ignorée : 1 ; P < Pe strict : 1) ;
+`npm run typecheck` et `npm run lint:boundaries` verts ; unit-web touchant le registre (8 fichiers, 75 essais) verts ;
+`node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` : `bao26-trois-points` vert
+(Studio → publication → carte sans estimation enregistrée → ordre faux refusé avec la phrase → 2, 4, 12 : « Charge
+estimée » 5, écart type 1,7 → onglet Charge « 5 j » → relance) ; `studio.spec` (3) et `packs.spec` (1) rejoués verts.
+Choix de mise en œuvre : juge `validateMethodDefinition` en ne retenant que les problèmes **nouveaux** (comme
+`applyFormulaToDraft`) ; si le type a un formulaire en sections, une section « Estimation à trois points » est ajoutée ;
+l'ancien champ de charge reste dans le type quand la case est cochée. Limite : la fiche affiche « 1.7 » (point décimal) pour
+tout champ calculé, comportement existant hors de ce chantier.
