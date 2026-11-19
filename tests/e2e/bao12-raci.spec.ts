@@ -141,6 +141,12 @@ test('matrice RACI en équipe : lecture seule, droit « selon l’élément », 
   const lise = await compte('Lise', [READ]);
   const paul = await compte('Paul', [READ, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'type', typeKey: 'partie_prenante' } }]);
   const noa = await compte('Noa', [READ, { grant: { kind: 'capability', method: 'links.create' }, scope: WS }]);
+  // Créer un lien partout, en retirer « selon l'élément » (droit de retrait limité à un type).
+  const mael = await compte('Maël', [
+    READ,
+    { grant: { kind: 'capability', method: 'links.create' }, scope: WS },
+    { grant: { kind: 'capability', method: 'links.delete' }, scope: { kind: 'type', typeKey: 'partie_prenante' } },
+  ]);
 
   const raci = page.locator('[data-stk="raci"]');
   const caseDe = (pp: string) => raci.locator(`tr[data-item-ref="A-1"] td[data-stakeholder="${pp}"]`);
@@ -159,6 +165,16 @@ test('matrice RACI en équipe : lecture seule, droit « selon l’élément », 
   await expect(raci.locator('[data-stk="raci-lecture"]')).toHaveText('Matrice en lecture : vous n’avez pas le droit de créer un lien dans ce projet.');
   await expect(raci.getByRole('combobox', { name: / — / })).toHaveCount(0);
   await expect(caseDe('PP-1')).toContainText('A');
+  // Relance 1 — boutons de création selon le droit de créer un élément : aucun bouton pour ce compte, et l'écran le dit.
+  const stk = page.locator('.stk');
+  await page.getByRole('tab', { name: 'Registre et carte', exact: true }).click();
+  await expect(stk.locator('[data-stk="creation-refusee"]')).toHaveText('Vous n’avez pas le droit de créer un élément dans ce projet : rien ne peut être ajouté ici.');
+  await expect(stk.getByRole('button', { name: /Nouvel élément/ })).toHaveCount(0);
+  await expect(stk.getByRole('button', { name: /Reprendre d’un autre projet/ })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Plan de communication', exact: true }).click();
+  await expect(stk.locator('[data-stk="creation-refusee"]')).toBeVisible();
+  await expect(stk.getByRole('button', { name: /Nouvel élément/ })).toHaveCount(0);
+  await expect(stk.getByRole('button', { name: 'Ouvrir les communications' })).toBeVisible();
 
   // 2. Droit d'écriture limité à un type (« selon l'élément ») : en lecture avec une phrase ; rien n'est tenté sans geste explicite.
   await ouvrir(paul.id);
@@ -169,6 +185,10 @@ test('matrice RACI en équipe : lecture seule, droit « selon l’élément », 
   await raci.getByRole('combobox', { name: `Rédiger le cahier des charges — ${NOMS.octave}` }).selectOption('R');
   await expect(raci.locator('[data-stk="raci-echec"]')).toContainText('Le changement n’a pas été fait :');
   await expect(caseDe('PP-2')).toHaveAttribute('data-letters', '');
+  // Relance 1 — droit de créer limité à un type : le bouton est offert, avec l'avertissement.
+  await page.getByRole('tab', { name: 'Registre et carte', exact: true }).click();
+  await expect(stk.locator('[data-stk="creation-selon-type"]')).toContainText('Vos droits de création dépendent du type d’élément');
+  await expect(stk.getByRole('button', { name: 'Nouvel élément : Partie prenante' })).toBeVisible();
 
   // 3. Lier sans pouvoir retirer : une case vide se remplit ; une case remplie ne se change ni ne se retire, et l'écran le dit.
   await ouvrir(noa.id);
@@ -187,5 +207,17 @@ test('matrice RACI en équipe : lecture seule, droit « selon l’élément », 
   await expect(raci.locator('[data-stk="raci-echec"]')).toHaveCount(0);
   const tous = await api<{ kind: string }[]>(page, 'links.list', { projectId: project.id });
   expect(tous.map((l) => l.kind).sort()).toEqual(['stakeholders.raci_a', 'stakeholders.raci_c']);
+
+  // 4. Relance 1 — retrait « selon l'élément » : traité comme la création partielle. Sans geste explicite, une case remplie ne
+  // propose que sa lettre (aucun retrait tenté) ; l'écran le dit et offre d'essayer.
+  await ouvrir(mael.id);
+  const retraitPartiel = raci.locator('[data-stk="raci-retrait-partiel"]');
+  await expect(retraitPartiel).toContainText('Changer ou retirer une lettre demande de supprimer un lien, et ce droit dépend de l’élément');
+  await expect(raci.locator('[data-stk="raci-sans-retrait"]')).toHaveCount(0);
+  await expect(raci.getByRole('combobox', { name: `Rédiger le cahier des charges — ${NOMS.claire}` }).locator('option')).toHaveText(['A']);
+  await retraitPartiel.getByRole('button', { name: 'Essayer de changer ou de retirer quand même' }).click();
+  await expect(retraitPartiel).toHaveCount(0);
+  await expect(raci.getByRole('combobox', { name: `Rédiger le cahier des charges — ${NOMS.claire}` }).locator('option')).toHaveText(['—', 'R', 'A', 'C', 'I']);
+  expect((await api<{ kind: string }[]>(page, 'links.list', { projectId: project.id })).map((l) => l.kind).sort()).toEqual(['stakeholders.raci_a', 'stakeholders.raci_c']);
   await app.close();
 });
