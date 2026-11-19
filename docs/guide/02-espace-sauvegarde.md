@@ -175,5 +175,12 @@ Les deux formes suivent la même règle sur les autres comptes :
   le même libellé partout pour un même compte — y compris dans les transcriptions et les textes qui les citent.
   Votre nom reste (c’est vous qui exportez) ; le fichier le déclare lui-même (`anonymized: true`). Les noms de
   personnes qui ne sont pas des comptes de l’espace et n’apparaissent que dans des textes libres peuvent subsister.
+  Les adresses électroniques (destinataires des courriels envoyés, adresses des comptes Microsoft 365 et de messagerie,
+  identifiants de connexion, adresses citées dans un texte ou un lien) sont remplacées par des adresses fictives
+  cohérentes, de la forme `personne-3@anonyme.invalid` : la même adresse reçoit partout la même adresse fictive. Le
+  libellé d’un compte de courriel ou d’une connexion est remplacé lui aussi, partout où il est écrit.
+  Limites restantes : le nom de session dans le chemin d’un fichier local (`C:\Users\<nom>\…`), un nom venu d’un outil
+  relié (Jira, Trello) rangé dans un champ de texte, et une adresse d’une forme inhabituelle (sans point après « @ »)
+  citée seulement dans un texte libre restent tels quels.
 
 L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
