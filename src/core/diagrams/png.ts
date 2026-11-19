@@ -5,7 +5,8 @@
  * - taille bornée (avant tout parcours) ; signature ;
  * - suite de morceaux bien formée du premier au dernier octet : `IHDR` en tête (13 octets), `IEND` en dernier, **aucun octet
  *   après** (pas de contenu ajouté à la suite), somme de contrôle de chaque morceau ;
- * - dimensions non nulles, bornées, et égales à celles du dessin attendu à un facteur entier près (1 à 4).
+ * - dimensions non nulles, bornées, et égales à celles du dessin attendu à un agrandissement entier près (1 à 4), ou réduites
+ *   de 1/2 à 1/64 pour un dessin plus grand que les bornes (relance 1).
  * Les pixels eux-mêmes ne sont pas décodés. Fonctions pures : octets en entrée, aucun accès au poste.
  */
 import { PosError } from '../contracts/errors';
@@ -67,12 +68,41 @@ export function checkPngBytes(bytes: Uint8Array): { width: number; height: numbe
   return { width, height };
 }
 
-/** Vrai si l'image a les dimensions du dessin attendu, à un facteur entier admis près. */
-export function pngMatchesDrawing(image: { width: number; height: number }, drawing: { width: number; height: number }): boolean {
-  return PNG_SCALES.some((k) => image.width === drawing.width * k && image.height === drawing.height * k);
+/**
+ * Réductions admises (1/2 à 1/64) pour un dessin plus grand que les bornes de l'image : un grand schéma s'exporte réduit plutôt
+ * que d'être refusé sans issue. Le SVG et le PDF, eux, gardent tout le détail.
+ */
+export const PNG_MAX_REDUCTION = 64;
+/**
+ * Surface visée au plus par l'écran (points) : au-delà, un `canvas` de la fenêtre n'est plus dessiné de façon sûre (mémoire).
+ * Ce n'est pas une borne du service : il contrôle le côté (`DIAGRAM_PNG_LIMITS.maxSide`) et l'accord avec le dessin.
+ */
+export const PNG_MAX_PIXELS = 64 * 1024 * 1024;
+
+/** Dimensions de l'image pour un facteur donné (agrandissement entier, ou réduction 1/d arrondie au point, au moins 1). */
+export function pngSize(drawing: { width: number; height: number }, scale: number): { width: number; height: number } {
+  return { width: Math.max(1, Math.round(drawing.width * scale)), height: Math.max(1, Math.round(drawing.height * scale)) };
 }
 
-/** Facteur d'agrandissement choisi par l'écran : 2 si l'image tient dans les bornes, sinon 1. */
-export function pngScaleFor(drawing: { width: number; height: number }): number {
-  return Math.max(drawing.width, drawing.height) * 2 <= DIAGRAM_PNG_LIMITS.maxSide / 2 ? 2 : 1;
+const same = (a: { width: number; height: number }, b: { width: number; height: number }) => a.width === b.width && a.height === b.height;
+
+/** Vrai si l'image a les dimensions du dessin attendu, à un agrandissement entier (1 à 4) ou à une réduction 1/2 à 1/64 près. */
+export function pngMatchesDrawing(image: { width: number; height: number }, drawing: { width: number; height: number }): boolean {
+  if (PNG_SCALES.some((k) => same(image, pngSize(drawing, k)))) return true;
+  for (let d = 2; d <= PNG_MAX_REDUCTION; d++) if (same(image, pngSize(drawing, 1 / d))) return true;
+  return false;
+}
+
+const fits = (size: { width: number; height: number }) => Math.max(size.width, size.height) <= DIAGRAM_PNG_LIMITS.maxSide && size.width * size.height <= PNG_MAX_PIXELS;
+
+/**
+ * Facteur choisi par l'écran : 2 si l'image agrandie garde au plus la moitié de la borne de côté (8 192 points) ; sinon 1 si le
+ * dessin tient dans les bornes (côté et surface) ; sinon la plus petite réduction 1/d qui l'y fait tenir ; `null` si aucune ne
+ * suffit (l'écran renvoie alors au SVG ou au PDF).
+ */
+export function pngScaleFor(drawing: { width: number; height: number }): number | null {
+  if (Math.max(drawing.width, drawing.height) * 2 <= DIAGRAM_PNG_LIMITS.maxSide / 2 && fits(pngSize(drawing, 2))) return 2;
+  if (fits(pngSize(drawing, 1))) return 1;
+  for (let d = 2; d <= PNG_MAX_REDUCTION; d++) if (fits(pngSize(drawing, 1 / d))) return 1 / d;
+  return null;
 }

@@ -252,6 +252,57 @@ test('carte d’idées : créer, éditer au clavier seul, enregistrer, rouvrir, 
   await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { dataset: Record<string, string> } } }).document.documentElement.dataset.theme = 'light');
   await expect(page.getByTestId('diagram-canvas')).toHaveAttribute('data-color-mode', 'light');
 
+  // Relance 1 : un libellé en cours de saisie n'est jamais perdu. Alt + N, saisir, Alt + N, saisir, Ctrl + S — sans Entrée
+  // entre les gestes : les deux libellés saisis sont dans la version enregistrée.
+  await page.getByTestId('diagram-plan').focus();
+  await expect(page.getByTestId('diagram-plan').getByRole('option', { name: 'Carte du projet' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Alt+KeyN');
+  await expect(page.getByLabel('Libellé', { exact: true })).toBeFocused();
+  await page.keyboard.type('Budget');
+  await page.keyboard.press('Alt+KeyN');
+  await expect(page.getByLabel('Libellé', { exact: true })).toBeFocused();
+  await page.keyboard.type('Devis');
+  await page.keyboard.press('Control+KeyS');
+  await expect(announce).toHaveText('Version 5 du schéma enregistrée.');
+  const typed = await api<Reading>(page, 'documents.readDiagram', { documentId });
+  expect(typed.version).toBe(5);
+  expect(typed.content.nodes.slice(4).map((n) => [n.id, n.label, n.parent ?? null])).toEqual([
+    ['n5', 'Budget', 'n1'],
+    ['n6', 'Devis', 'n5'],
+  ]);
+  await expect(page.getByTestId('diagram-plan').getByRole('option')).toHaveText(['Carte du projet', 'Niveau 2 : Contenus', 'Niveau 2 : Technique', 'Niveau 3 : Hébergement web', 'Niveau 2 : Budget', 'Niveau 3 : Devis']);
+
+  // Relance 1 : le libellé d'un lien est un champ tenu par le modèle — Ctrl + Z le ramène à l'écran ; Ctrl + S pendant la
+  // saisie l'enregistre.
+  await page.getByTestId('diagram-plan').locator('[data-plan-node="n4"]').click();
+  const linkLabel = page.getByLabel('Libellé du lien vers Contenus');
+  await linkLabel.fill('Hébergeur');
+  await page.keyboard.press('Tab');
+  await expect(announce).toHaveText('Libellé du lien : « Hébergeur ».');
+  await page.getByTestId('diagram-plan').focus();
+  await page.keyboard.press('Control+KeyZ');
+  await expect(announce).toHaveText('Dernier changement annulé.');
+  await expect(linkLabel).toHaveValue('');
+  await linkLabel.focus();
+  await page.keyboard.type('Fournisseur');
+  await page.keyboard.press('Control+KeyS');
+  await expect(announce).toHaveText('Version 6 du schéma enregistrée.');
+  expect((await api<Reading>(page, 'documents.readDiagram', { documentId })).content.edges).toEqual([{ from: 'n4', to: 'n2', label: 'Fournisseur' }]);
+
+  // Relance 1 : « Disposer automatiquement » s'applique au modèle à jour. Un nœud ajouté pendant le chargement de la disposition
+  // (chargée à la demande) n'est pas perdu.
+  await page.evaluate(() => {
+    const d = (globalThis as unknown as { document: { querySelector(s: string): { click(): void; dispatchEvent(e: unknown): void } } }).document;
+    const K = (globalThis as unknown as { KeyboardEvent: new (t: string, i: object) => unknown }).KeyboardEvent;
+    d.querySelector('[data-testid="diagram-layout"]').click();
+    d.querySelector('[data-testid="diagram-plan"]').dispatchEvent(new K('keydown', { key: 'n', code: 'KeyN', altKey: true, bubbles: true }));
+  });
+  await expect(announce).toHaveText('Schéma disposé automatiquement, de gauche à droite.');
+  await expect(page.getByTestId('diagram-plan').getByRole('option')).toHaveCount(7);
+  await page.keyboard.press('Control+KeyS');
+  await expect(announce).toHaveText('Version 7 du schéma enregistrée.');
+  expect((await api<Reading>(page, 'documents.readDiagram', { documentId })).content.nodes).toHaveLength(7);
+
   // Aucune requête hors du poste, aucune violation de la politique de contenu, aucune erreur de console.
   const outside = seen.requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
