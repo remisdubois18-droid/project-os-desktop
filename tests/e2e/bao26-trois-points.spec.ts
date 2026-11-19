@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { periodOf } from '../../src/core/finance/workload';
-import { THREE_POINT_RULE_MESSAGE } from '../../src/core/studio-extras/three-point';
+import { THREE_POINT_RULE_MESSAGES } from '../../src/core/studio-extras/three-point';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
@@ -58,6 +58,9 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await insert.getByRole('button', { name: 'Ajouter l’estimation au brouillon' }).click();
   await expect(insert.getByRole('status')).toContainText('Estimation à trois points ajoutée au type « Action », prise comme charge.');
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+  // Second ajout sur le même type : avertissement, bouton grisé.
+  await expect(insert.locator('[data-three-point-already]')).toContainText('Ce type porte déjà une estimation à trois points');
+  await expect(insert.getByRole('button', { name: 'Ajouter l’estimation au brouillon' })).toBeDisabled();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Publier…' }).click();
@@ -79,7 +82,17 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await dialog.getByLabel('Probable').fill('4');
   await dialog.getByLabel('Pessimiste').fill('12');
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGE);
+  await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGES.optimisticLikely);
+  await expect(dialog).not.toContainText(THREE_POINT_RULE_MESSAGES.likelyPessimistic);
+  // Les deux ordres faux à la fois : les deux phrases.
+  await dialog.getByLabel('Optimiste').fill('9');
+  await dialog.getByLabel('Probable').fill('5');
+  await dialog.getByLabel('Pessimiste').fill('1');
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGES.optimisticLikely);
+  await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGES.likelyPessimistic);
+  await dialog.getByLabel('Probable').fill('4');
+  await dialog.getByLabel('Pessimiste').fill('12');
   await dialog.getByLabel('Optimiste').fill('2');
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByText(/Modifications enregistrées/)).toBeVisible();
