@@ -266,6 +266,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'links.list': r('Lister les liens', 'links', project()),
   'links.create': w('Créer un lien', 'links', project()),
   'links.delete': w('Supprimer un lien', 'links', entity()),
+  /* GANTT-LIENS (D-258) : type et décalage d'une dépendance ; groupe `links` existant. */
+  'links.update': w('Modifier un lien', 'links', entity()),
   'proposals.list': r('Lister les propositions', 'proposals', project()),
   // Revue P3-6, P36-1 : une proposition de modification ou de transition est évaluée sur l'objet visé (objet courant),
   // une proposition de création sur l'objet à créer (projet, type, valeurs proposées).

@@ -513,7 +513,17 @@ export const coreParams = {
     /** Inclure aussi les liens d'autres projets qui visent un objet de ce projet (dépendances entrantes). */
     includeIncoming: z.boolean().optional(),
   }),
-  'links.create': z.strictObject({ projectId: idSchema, fromId: idSchema, toId: idSchema, kind: z.string().min(1).max(64) }),
+  'links.create': z.strictObject({
+    projectId: idSchema,
+    fromId: idSchema,
+    toId: idSchema,
+    kind: z.string().min(1).max(64),
+    /** GANTT-LIENS (D-258, CH-128) : type et décalage d'une dépendance ; absents = « fin → début, 0 jour ». Bornes contrôlées par le service. */
+    dependencyType: z.string().max(8).optional(),
+    lagDays: z.number().optional(),
+  }),
+  /** GANTT-LIENS (D-258, CH-128) : change le type ou le décalage d'une dépendance, au moins l'un des deux ; le lien garde son identifiant. */
+  'links.update': z.strictObject({ id: idSchema, dependencyType: z.string().max(8).optional(), lagDays: z.number().optional() }),
   'links.delete': z.strictObject({ id: idSchema }),
 
   'proposals.list': z.strictObject({
@@ -656,6 +666,7 @@ export interface CoreResults {
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */
   'links.list': Link[];
   'links.create': Link;
+  'links.update': Link;
   'links.delete': null;
   'proposals.list': Proposal[];
   'proposals.create': Proposal;

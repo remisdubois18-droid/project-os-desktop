@@ -657,6 +657,13 @@ export interface BaselineComparison {
  */
 export const CROSS_PROJECT_LINK_KINDS = ['depends_on'] as const;
 
+/**
+ * Types d'une dépendance `depends_on` (GANTT-LIENS, D-258, contrat accordé CH-128) : `fs` fin → début, `ss` début → début, `ff` fin → fin,
+ * `sf` début → fin. Règles de calcul : `core/domain/link-timing.ts`.
+ */
+export const DEPENDENCY_TYPES = ['fs', 'ss', 'ff', 'sf'] as const;
+export type DependencyType = (typeof DEPENDENCY_TYPES)[number];
+
 export interface Link {
   id: Id;
   projectId: Id;
@@ -671,6 +678,13 @@ export interface Link {
    * au gain du droit, `toId` le désigne déjà et `items` prime).
    */
   toEnd?: LinkEnd;
+  /**
+   * Type d'une dépendance (GANTT-LIENS, champ additif, CH-128) : seulement pour `depends_on` d'un même projet. **Absent quand il vaut le défaut**
+   * (`fs`, fin → début) : un lien simple reste identique, octet pour octet, à celui d'avant, et lisible par une version ancienne.
+   */
+  dependencyType?: DependencyType;
+  /** Décalage en jours de travail (GANTT-LIENS, champ additif) : positif = attente, négatif = chevauchement, de −365 à 365. Absent quand il vaut 0. */
+  lagDays?: number;
 }
 
 /**
