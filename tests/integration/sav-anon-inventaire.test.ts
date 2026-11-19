@@ -1,0 +1,330 @@
+/**
+ * Chantier SAV-ANON-COURRIELS, R5 — inventaire **fermé** de l'export anonymisé.
+ *
+ * L'essai ouvre un espace neuf (toutes les migrations), lit les tables et les colonnes réelles (`sqlite_master`,
+ * `PRAGMA table_info`) et exige :
+ * 1. que la liste des tables de l'espace soit celle figée ci-dessous (`TABLES_FIGEES`) : une table nouvelle le rend rouge —
+ *    c'est voulu (règle « export anonymisé pour toute table nouvelle qui garde un nom, une adresse ou un texte libre ») ;
+ * 2. que **chaque colonne** des tables de l'inventaire (`INVENTAIRE`) soit classée, une seule fois : soit « traitée » par une
+ *    constante de `src/backend/modules/backup/anonymize.ts` (lue ici, jamais recopiée), soit écrite ci-dessous comme
+ *    « texte libre », « technique » ou « limite », avec sa raison.
+ *
+ * **Quand cet essai échoue**, son message dit quoi classer et où. En bref :
+ * - colonne qui garde un nom de personne → `PERSON_NAME_TABLE_COLUMNS` ; un identifiant de compte → `PERSON_ID_TABLE_COLUMNS` ;
+ *   une adresse ou un identifiant de connexion → `ADDRESS_COLUMNS` ; une liste JSON d'adresses → `ADDRESS_LIST_COLUMNS` ;
+ *   un JSON qui range un identifiant → `JSON_IDENTIFIER_COLUMNS` ; un libellé de compte ou de connexion → `LABEL_COLUMNS`
+ *   (fichier `src/backend/modules/backup/anonymize.ts`, chantier titulaire : SAV), avec un cas d'essai ;
+ * - sinon, une ligne dans `INVENTAIRE` ci-dessous (`libre`, `technique` ou `limite`, raison écrite) ;
+ * - table nouvelle : l'ajouter à `TABLES_FIGEES` après avoir répondu à la question, et à `INVENTAIRE` si elle garde un nom,
+ *   une adresse ou un texte libre.
+ */
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  ADDRESS_COLUMNS,
+  ADDRESS_LIST_COLUMNS,
+  JSON_IDENTIFIER_COLUMNS,
+  LABEL_COLUMNS,
+  PERSON_ID_COLUMN,
+  PERSON_ID_TABLE_COLUMNS,
+  PERSON_NAME_COLUMNS,
+  PERSON_NAME_TABLE_COLUMNS,
+} from '../../src/backend/modules/backup/anonymize';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const ICI = 'tests/integration/sav-anon-inventaire.test.ts';
+const AIDE = 'src/backend/modules/backup/anonymize.ts';
+
+/** Tables d'un espace neuf, toutes migrations appliquées (relevé du 2026-11-19, tête de `claude/scr-integration`). */
+const TABLES_FIGEES = [
+  '_migrations', 'access_accounts', 'access_assignments', 'access_local_choices', 'access_roles', 'access_settings', 'access_station_settings',
+  'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
+  'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_template_entries',
+  'board_card_template_labels', 'board_card_templates', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
+  'board_placements', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
+  'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
+  'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_versions', 'document_working_copies',
+  'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
+  'extension_versions', 'extensions', 'finance_capacities', 'hosting_local_point', 'import_batches', 'import_mappings', 'import_rows', 'items',
+  'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
+  'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_spoken_marks', 'method_draft_archive',
+  'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_distinct',
+  'portfolio_capacities', 'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
+  'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
+  'provider_runs', 'provider_tests', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
+  'recording_extractions', 'recording_retention_runs', 'recording_settings', 'recording_share_authorizations', 'recording_share_auto_retention',
+  'recording_share_contents', 'recording_share_grants', 'recording_share_outbox', 'recording_shares', 'recording_transcripts', 'recordings',
+  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings', 'sync_authority_log', 'sync_conflicts', 'sync_content_copies', 'sync_content_deposits',
+  'sync_copy_documents', 'sync_divergences', 'sync_entity_scope', 'sync_ops', 'sync_outbox_attempts', 'sync_point', 'sync_received',
+  'sync_received_entities', 'sync_recovery_items', 'sync_state', 'sync_station_event_ranges', 'ui_meta', 'ui_preferences', 'ui_station_preferences',
+  'ui_team_templates', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
+  'workcal_team_rhythms', 'workspace_meta'
+];
+
+type Manual = { libre: string } | { technique: string } | { limite: string };
+/** Texte libre : les noms connus de l'espace et toutes les adresses y sont remplacés par le passage général. */
+const libre = (raison: string): Manual => ({ libre: raison });
+/** Technique : ni nom, ni adresse, ni texte saisi par une personne. */
+const technique = (raison: string): Manual => ({ technique: raison });
+/** Limite écrite : peut garder une donnée de personne que l'export anonymisé ne remplace pas (écrite au guide et à la fiche). */
+const limite = (raison: string): Manual => ({ limite: raison });
+
+const ID = technique('identifiant technique de la ligne ou d’une ligne liée (pas un compte)');
+const DATE = technique('date');
+const REV = technique('numéro de révision');
+const SHA = technique('empreinte ou taille');
+const ETAT = technique('valeur d’une liste fermée');
+
+/**
+ * Colonnes classées à la main, table par table. Une colonne « traitée » par une constante de l'aide n'y figure pas (elle y
+ * serait classée deux fois : l'essai le refuse).
+ */
+const INVENTAIRE: Record<string, Record<string, Manual>> = {
+  connector_m365_accounts: {
+    // `id` : ligne du compte Microsoft 365. Reprise par `connector_m365_sends.account_id`, elle reçoit le numéro de la personne Microsoft
+    // (adresse et nom du même compte) ; classée ici car aucune constante ne la désigne dans sa propre table.
+    id: technique('ligne du compte ; remplacée par le numéro de la personne Microsoft (liaison écrite dans l’aide, essai sav-anon-courriels)'),
+    tenant: technique('annuaire de l’organisation (identifiant ou domaine), pas une personne — « à décider » de M365-2-D2, laissé tel quel'),
+    client_id: technique('identifiant de l’application de l’organisation'),
+    authority: technique('adresse du service de connexion'),
+    graph: technique('adresse du service Microsoft Graph'),
+    uses: technique('usages accordés (JSON de booléens)'),
+    auth_state: ETAT,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    archived_at: DATE,
+  },
+  connector_m365_sends: {
+    id: ID,
+    project_id: ID,
+    meeting_id: ID,
+    kind: ETAT,
+    at: DATE,
+    subject: libre('objet saisi (question Q2 : gardé, noms connus et adresses remplacés ; un nom inconnu de l’espace reste)'),
+    body_sha256: SHA,
+    size: SHA,
+    fingerprint: SHA,
+    outcome: ETAT,
+    error: libre('cause de l’échec rendue par le service : peut citer une adresse (remplacée) '),
+    event_id: technique('identifiant Outlook de l’événement créé'),
+    event_ical_uid: technique('identifiant iCalendar de l’événement créé'),
+    attachment_name: libre('nom du fichier joint (porte le titre de la réunion)'),
+    attachment_size: SHA,
+    attachment_sha256: SHA,
+  },
+  connector_connections: {
+    id: ID,
+    project_id: ID,
+    kind: ETAT,
+    file_path: limite('chemin du fichier : l’identifiant de connexion y est remplacé (adresse distante) ; le nom de session d’un chemin local (C:\\Users\\<nom>\\…) reste'),
+    config: libre('JSON des correspondances de colonnes et des options'),
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    archived_at: DATE,
+    archive_reason: libre('motif du retrait, saisi'),
+    transport: ETAT,
+    policy: libre('JSON de la politique d’écriture, avec le nom de son auteur (compte connu : remplacé)'),
+  },
+  connector_links: {
+    connection_id: ID,
+    entry_key: technique('clé de la ligne ou de l’événement relié'),
+    item_id: ID,
+    row_key: technique('clé de la ligne du fichier'),
+    base: limite('JSON des dernières valeurs synchronisées : un nom venu de l’outil relié rangé dans un champ de texte reste (question Q3) ; champ « personne » et adresses remplacés'),
+    sync_id: ID,
+  },
+  connector_syncs: {
+    id: ID,
+    connection_id: ID,
+    project_id: ID,
+    at: DATE,
+    outcome: ETAT,
+    error: libre('cause de l’échec'),
+    file_name: limite('nom du fichier d’échange : gardé (un nom de personne dans le nom du fichier reste, sauf s’il est connu de l’espace)'),
+    file_before: SHA,
+    file_after: SHA,
+    previous_copy: technique('nom de la copie de secours du fichier, dans le dossier de travail'),
+    counts: technique('JSON de compteurs'),
+    pending_conflicts: SHA,
+    details: limite('JSON des lignes analysées : même limite que `connector_links.base` (question Q3)'),
+    decision_confirmation: ETAT,
+    mode: ETAT,
+    policy: libre('JSON de la politique appliquée, avec le nom de son auteur (compte connu : remplacé)'),
+  },
+  connector_mail_accounts: {
+    id: ID,
+    project_id: ID,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    archived_at: DATE,
+  },
+  connector_mail_proposals: {
+    message_key: technique('clé du message dans la boîte (numéros de la boîte et du message), jamais son contenu'),
+    proposal_id: ID,
+    at: DATE,
+  },
+  connector_mail_sends: {
+    id: ID,
+    at: DATE,
+    subject: libre('objet saisi (question Q2)'),
+    body_sha256: SHA,
+    size: SHA,
+    outcome: ETAT,
+    error: libre('cause de l’échec rendue par le serveur : peut citer une adresse (remplacée)'),
+  },
+  people: {
+    id: ID,
+    created_at: DATE,
+  },
+  people_aliases: {
+    person_id: ID,
+    position: technique('rang de l’écriture'),
+    confirmed_at: DATE,
+  },
+  people_distinct: {
+    decided_at: DATE,
+  },
+  provider_data_settings: {
+    id: technique('clé fixe « space »'),
+    classes: technique('JSON de clés de catégories de données'),
+    set_at: DATE,
+  },
+  provider_data_consents: {
+    config_id: ID,
+    classes: technique('JSON de clés de catégories de données'),
+    destination: technique('adresse du service d’IA (hôte), pas une personne'),
+    config_consent_at: DATE,
+    at: DATE,
+  },
+  provider_fills: {
+    id: ID,
+    project_id: ID,
+    item_id: ID,
+    field_key: technique('clé du champ dans la méthode'),
+    field_label: libre('libellé du champ dans la méthode'),
+    config_id: ID,
+    config_label: libre('libellé de la connexion à l’IA, saisi'),
+    destination: technique('adresse du service d’IA (hôte)'),
+    model: technique('nom du modèle du service'),
+    sent_chars: SHA,
+    sent_sha256: SHA,
+    outcome: ETAT,
+    error_kind: ETAT,
+    event_id: ID,
+    at: DATE,
+    undone_at: DATE,
+  },
+  provider_formula_runs: {
+    id: ID,
+    config_id: ID,
+    config_label: libre('libellé de la connexion à l’IA, saisi'),
+    destination: technique('adresse du service d’IA (hôte)'),
+    model: technique('nom du modèle du service'),
+    sent_chars: SHA,
+    sent_sha256: SHA,
+    outcome: ETAT,
+    error_kind: ETAT,
+    at: DATE,
+  },
+};
+
+/** Classes « traitées » d'une colonne, lues dans les constantes de l'aide. */
+function treated(table: string, column: string): string[] {
+  const out: string[] = [];
+  if (PERSON_ID_COLUMN.test(column) || PERSON_ID_TABLE_COLUMNS[table]?.has(column)) out.push('identifiant de compte');
+  if (PERSON_NAME_COLUMNS.has(column) || PERSON_NAME_TABLE_COLUMNS[table]?.has(column)) out.push('nom de personne');
+  if (ADDRESS_COLUMNS[table]?.has(column)) out.push('adresse');
+  if (ADDRESS_LIST_COLUMNS[table]?.has(column)) out.push('liste JSON d’adresses');
+  if (JSON_IDENTIFIER_COLUMNS[table]?.[column]) out.push('JSON à identifiants');
+  if (LABEL_COLUMNS[table]?.has(column)) out.push('libellé');
+  return out;
+}
+
+let env: TestEnv;
+let tables: string[];
+const columns = new Map<string, string[]>();
+
+beforeAll(async () => {
+  env = testEnv();
+  const app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  const db = app.requireSession().db;
+  const all = db.all<{ name: string; sql: string | null }>("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name");
+  const virtual = all.filter((t) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(t.sql ?? '')).map((t) => t.name);
+  tables = all.map((t) => t.name).filter((n) => !virtual.some((v) => n === v || n.startsWith(`${v}_`)));
+  for (const t of tables) columns.set(t, db.all<{ name: string }>(`PRAGMA table_info("${t}")`).map((c) => c.name));
+});
+afterAll(() => env.cleanup());
+
+describe('inventaire fermé de l’export anonymisé (R5)', () => {
+  it('les tables d’un espace neuf sont celles de la liste figée', () => {
+    const added = tables.filter((t) => !TABLES_FIGEES.includes(t));
+    const removed = TABLES_FIGEES.filter((t) => !tables.includes(t));
+    const message = [
+      ...added.map(
+        (t) =>
+          `Table nouvelle « ${t} » (colonnes : ${columns.get(t)!.join(', ')}). Garde-t-elle un nom de personne, une adresse, un identifiant de connexion ou un texte libre ? ` +
+          `Si oui : classez chaque colonne (constantes de ${AIDE}, ou INVENTAIRE de ${ICI}) et ajoutez un cas d’essai. Dans tous les cas, ajoutez « ${t} » à TABLES_FIGEES de ${ICI}.`,
+      ),
+      ...removed.map((t) => `Table « ${t} » absente de l’espace : retirez-la de TABLES_FIGEES (et d’INVENTAIRE) de ${ICI}.`),
+    ].join('\n');
+    expect(message, message).toBe('');
+  });
+
+  it('chaque colonne des tables de l’inventaire est classée, une seule fois', () => {
+    const problems: string[] = [];
+    for (const [table, manual] of Object.entries(INVENTAIRE)) {
+      const real = columns.get(table);
+      if (!real) {
+        problems.push(`Table « ${table} » d’INVENTAIRE absente de l’espace : retirez-la de ${ICI}.`);
+        continue;
+      }
+      for (const column of real) {
+        const byAide = treated(table, column);
+        if (byAide.length === 0 && !manual[column]) {
+          problems.push(
+            `Colonne non classée : ${table}.${column}. Si elle garde un nom, une adresse, un identifiant de connexion ou un libellé : ajoutez-la à la constante qui convient de ${AIDE} ` +
+              `(PERSON_NAME_TABLE_COLUMNS, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS) avec un cas d’essai. ` +
+              `Sinon : ajoutez « ${column} » à INVENTAIRE.${table} de ${ICI} (libre, technique ou limite, avec la raison).`,
+          );
+        }
+        if (byAide.length > 0 && manual[column]) problems.push(`Colonne classée deux fois : ${table}.${column} est traitée par ${AIDE} (${byAide.join(', ')}) et écrite dans INVENTAIRE de ${ICI} : retirez l’une des deux.`);
+      }
+      for (const column of Object.keys(manual)) if (!real.includes(column)) problems.push(`Colonne « ${table}.${column} » d’INVENTAIRE absente de la table : retirez-la de ${ICI}.`);
+    }
+    expect(problems.join('\n'), problems.join('\n')).toBe('');
+  });
+
+  it('les constantes par table de l’aide ne désignent que des tables et des colonnes réelles (aucune déclaration morte)', () => {
+    const declared: [string, string, string][] = [];
+    for (const [name, constant] of Object.entries({ PERSON_NAME_TABLE_COLUMNS, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, LABEL_COLUMNS })) {
+      for (const [table, cols] of Object.entries(constant)) for (const c of cols) declared.push([name, table, c]);
+    }
+    for (const [table, cols] of Object.entries(JSON_IDENTIFIER_COLUMNS)) for (const c of Object.keys(cols)) declared.push(['JSON_IDENTIFIER_COLUMNS', table, c]);
+    const dead = declared.filter(([, table, c]) => !columns.get(table)?.includes(c)).map(([name, table, c]) => `${name} de ${AIDE} désigne ${table}.${c}, qui n’existe pas : corrigez ou retirez.`);
+    expect(dead.join('\n'), dead.join('\n')).toBe('');
+  });
+
+  it('toute table qu’une constante de l’aide désigne pour une adresse, une liste, un JSON ou un libellé est dans l’inventaire', () => {
+    const named = new Set([ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, PERSON_ID_TABLE_COLUMNS].flatMap((c) => Object.keys(c)));
+    expect([...named].filter((t) => !INVENTAIRE[t])).toEqual([]);
+  });
+
+  it('classement attendu des colonnes traitées (lu dans l’aide) : adresses, listes, JSON, libellés, `owner_id`', () => {
+    expect(treated('connector_m365_sends', 'recipients')).toEqual(['liste JSON d’adresses']);
+    expect(treated('connector_mail_sends', 'recipients')).toEqual(['liste JSON d’adresses']);
+    expect(treated('connector_m365_accounts', 'username')).toEqual(['adresse']);
+    expect(treated('connector_m365_accounts', 'display_name')).toEqual(['nom de personne']);
+    expect(treated('connector_m365_accounts', 'owner_id')).toEqual(['identifiant de compte']);
+    for (const t of ['connector_m365_accounts', 'connector_mail_accounts', 'connector_connections']) expect(treated(t, 'label')).toEqual(['libellé']);
+    expect(JSON_IDENTIFIER_COLUMNS.connector_connections).toEqual({ remote: ['username'] });
+    expect(JSON_IDENTIFIER_COLUMNS.connector_mail_accounts).toEqual({ imap: ['username'], smtp: ['username', 'from'] });
+    // Lignes de comptes (pas des comptes Project OS) reconnues par le motif général : elles reçoivent un numéro à elles.
+    expect(treated('connector_m365_sends', 'account_id')).toEqual(['identifiant de compte']);
+    expect(treated('connector_mail_sends', 'account_id')).toEqual(['identifiant de compte']);
+    expect(treated('connector_mail_proposals', 'account_id')).toEqual(['identifiant de compte']);
+  });
+});
