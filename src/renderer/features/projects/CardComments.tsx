@@ -10,6 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { MentionText, MentionTextarea } from '../../components/mentions';
 import {
   COMMENT_CANCEL,
   COMMENT_DELETE,
@@ -235,7 +236,7 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
                     <label className="small" htmlFor={`comment-edit-${c.id}`}>
                       {COMMENT_EDIT_FIELD}
                     </label>
-                    <textarea
+                    <MentionTextarea
                       id={`comment-edit-${c.id}`}
                       rows={3}
                       value={model.editing!.text}
@@ -253,7 +254,7 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
                     </div>
                   </div>
                 ) : (
-                  <p className="card-comment-text">{c.text}</p>
+                  <MentionText className="card-comment-text" text={c.text} />
                 )}
                 {own && !isEditing && model.confirming !== c.id && (
                   <div className="card-comment-actions">
@@ -287,7 +288,7 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
       {canWrite && (
         <form className="card-comment-form" onSubmit={submit}>
           <label htmlFor={fieldId}>{COMMENT_FIELD}</label>
-          <textarea
+          <MentionTextarea
             id={fieldId}
             ref={model.fieldRef}
             rows={3}

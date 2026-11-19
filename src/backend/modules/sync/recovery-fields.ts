@@ -416,6 +416,9 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // Journalisée sous `survey.answer` (rien du contenu d'une réponse n'est versé).
   'survey.importResponse': none(),
   'survey.checkUrn': station('n’écrit rien : vérification avant l’ouverture d’une urne'),
+  /* ------------------------------------------------------------ BAO-21 (D-259) : marque « vu » de « Pour vous », table du poste `activity_seen` */
+  'activity.markSeen': station('marque « vu » de « Pour vous » de ce poste et de ce compte (`activity_seen`), propre au poste : ni réplication ni événement'),
+  /* ------------------------------------------------------------ Fin du bloc BAO-21 */
   /* ------------------------------------------------------------ Colonnes du tableau Kanban (D1B, tables répliquées `board_*`) */
   // `boards/service.ts` : `label` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou
   // `none`, jamais `update`. `board.updateColumn` et `board.setDisplay` porteraient un libellé saisi (`whole`), mais l'essai

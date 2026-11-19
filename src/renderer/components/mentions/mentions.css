@@ -1,0 +1,41 @@
+/* BAO-21, étape 1 : zone de saisie avec « @ » et mentions dans le texte d'un commentaire. */
+.mention-field {
+  position: relative;
+}
+.mention-field > textarea {
+  width: 100%;
+}
+.mention-list {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  min-width: 14rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+}
+.mention-option {
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.mention-option[aria-selected='true'] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+  font-weight: 600;
+}
+/* Une mention reconnue : graisse et soulignement, pas seulement une couleur (aucun lien, aucun HTML). */
+.mention {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  background: transparent;
+  color: inherit;
+}

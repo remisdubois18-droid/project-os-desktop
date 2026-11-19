@@ -44,6 +44,7 @@ import { stakeholdersModule } from './stakeholders';
 import { qualityModule } from './quality';
 import { changesModule } from './changes';
 import { agileModule } from './agile';
+import { activityModule } from './activity';
 import { techLogModule } from '../app/tech-log';
 import { resourcesModule } from './resources';
 import type { BackendModule } from './types';
@@ -90,6 +91,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   qualityModule,
   changesModule,
   agileModule,
+  activityModule,
   techLogModule,
   timesheetsModule,
   resourcesModule,
