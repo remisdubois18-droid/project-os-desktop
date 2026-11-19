@@ -27,12 +27,15 @@ export const BUILTIN_CARD_LABELS: Record<DashboardBuiltinCard, string> = {
  * projet peut avoir des documents sans type « document », EC-21 ; revue NOUVEAU-C-9). Un test vérifie que chaque
  * encart enregistré par un module figure ici.
  */
-export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trait: Trait; anyMethod?: boolean }[] = [
+export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trait: Trait; anyMethod?: boolean; block?: string }[] = [
   { key: 'risks', label: 'Risques principaux', trait: 'risk' },
   { key: 'finance', label: 'Budget', trait: 'cost' },
   { key: 'documents', label: 'Documents à examiner', trait: 'document', anyMethod: true },
   // BAO-7 (D-259) : météo posée par une personne sur un point d'avancement ; tout projet peut en avoir (`anyMethod`).
   { key: 'reports', label: 'Météo du projet', trait: 'milestone', anyMethod: true },
+  // BAO-10 (D-259, intégration D-260) : marchés et achats ; utile quand la méthode porte le bloc `modules.procurement`
+  // (même condition que l'onglet et l'encart du module, `features/procurement/index.tsx`) ; `block` l'emporte sur le trait.
+  { key: 'procurement', label: 'Marchés et achats', trait: 'cost', block: 'procurement' },
 ];
 
 /**
@@ -46,9 +49,14 @@ export const DEFAULT_VIEW_CARD_LIMIT = 6;
 
 const hasTrait = (def: MethodDefinition, trait: Trait) => def.objectTypes.some((t) => t.traits.includes(trait));
 
-/** Encarts de modules possibles pour cette méthode (un type porte le trait du module, ou encart pour toute méthode). */
-export function moduleCardsFor(def: MethodDefinition): { key: string; label: string; trait: Trait; anyMethod?: boolean }[] {
-  return MODULE_DASHBOARD_CARDS.filter((c) => c.anyMethod || hasTrait(def, c.trait));
+/**
+ * Encarts de modules possibles pour cette méthode : un type porte le trait du module, ou la méthode porte le bloc du
+ * module (`block`, qui remplace alors le trait), ou encart pour toute méthode.
+ */
+export function moduleCardsFor(def: MethodDefinition): { key: string; label: string; trait: Trait; anyMethod?: boolean; block?: string }[] {
+  return MODULE_DASHBOARD_CARDS.filter((c) =>
+    c.anyMethod || (c.block !== undefined ? (def.modules as Record<string, unknown> | undefined)?.[c.block] !== undefined : hasTrait(def, c.trait)),
+  );
 }
 
 /**
@@ -85,6 +93,10 @@ export function checkDashboard(def: MethodDefinition): Issue[] {
       const known = MODULE_DASHBOARD_CARDS.find((c) => c.key === card.key);
       if (!known) {
         issues.push({ path, message: `Encart de module inconnu : ${card.key} (encarts disponibles : ${MODULE_DASHBOARD_CARDS.map((c) => c.key).join(', ')}).` });
+      } else if (known.block !== undefined) {
+        if ((def.modules as Record<string, unknown> | undefined)?.[known.block] === undefined) {
+          issues.push({ path, message: `L’encart « ${known.label} » exige le réglage « ${known.label} » de la méthode (bloc \`modules.${known.block}\`) : la méthode ne le porte pas.` });
+        }
       } else if (!known.anyMethod && !hasTrait(def, known.trait)) {
         issues.push({ path, message: `L’encart « ${known.label} » exige un type d’élément qui porte l’usage « ${TRAIT_LABELS[known.trait]} » : aucun type de la méthode ne le porte.` });
       }

@@ -60,6 +60,11 @@ clair (versions antérieures) restent vérifiables et restaurables sans mot de p
 > l’option d’anonymisation est cochée (voir [Exporter](#exporter)). Les secrets d’accès (clés, jetons) n’y sont
 > jamais : ils restent dans le coffre chiffré du poste, hors de l’espace.
 >
+> **Données propres à ce poste** : la sauvegarde complète (manuelle ou programmée) contient aussi les réponses brutes
+> d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans motif) ; un export n’en contient pas. L’écran le
+> rappelle sous **Sauvegarder cet espace**. Pour qu’aucune réponse brute ne parte avec une sauvegarde, closez le sondage
+> avant de la créer : à la clôture, seuls les résultats figés restent.
+>
 > **Authenticité** : le chiffrement authentifié garantit que le fichier n’est ni tronqué ni altéré ; il ne prouve
 > pas son origine — une sauvegarde peut être fabriquée de toutes pièces. Ne restaurez que des fichiers dont vous
 > connaissez la provenance.
@@ -153,7 +158,9 @@ le **Dossier du nouvel espace** et le mode :
 Menu **Sauvegarde et restauration**, carte **Exporter les données** : fichier JSON reprenant tout l’espace (méthodes,
 projets, éléments, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste**
 (opérations de synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
-aucun secret de coffre n’y figure jamais). À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et
+aucun secret de coffre n’y figure jamais). Un export, complet ou anonymisé, ne contient ni les réponses brutes d’un
+sondage anonyme encore ouvert ni les demandes de congé : ces données propres au poste ne sont que dans la sauvegarde
+complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et
 toujours chiffrée, qui sert à restaurer l’espace. Deux formes au choix (**Forme de l’export**) :
 
 - **Chiffré par un mot de passe (recommandé, choisi au départ)** : choisissez un **mot de passe de l’export**
@@ -189,5 +196,19 @@ Les deux formes suivent la même règle sur les autres comptes :
   reste, car le remplacer partout abîmerait tout le document — préférez un libellé distinctif. Autres limites : devant
   une adresse entre chevrons, un nom d’un seul mot ou à particule (« de », « van ») peut rester en partie ; une adresse
   à apostrophe (« o'brien@… ») citée seulement dans un texte libre garde ce qui précède l’apostrophe.
+  Formes « Nom <adresse> » non reconnues — l’adresse est toujours remplacée, mais le nom peut rester, en entier ou en
+  partie : un nom d’un seul mot (« Zoé <zoe@…> ») ; un nom tout en minuscules (« zoé lambert <…> ») ; un nom à particule
+  (« Jean de La Tour <…> » : seul « La Tour » est remplacé) ; un nom à virgule sans guillemets (« Lambert, Zoé <…> » ;
+  entre guillemets, il est reconnu) ; un nom écrit après l’adresse (« <paul.morel@…> (Paul Morel) ») ; un nom de plus
+  de quatre mots. Un nom déjà connu de l’espace (compte, liste des personnes, champ « personne ») est remplacé dans
+  tous les cas.
+  Un identifiant de connexion fait d’un nombre n’est gardé hors de sa case que s’il a un à trois chiffres : un matricule
+  ou un numéro de téléphone est remplacé partout. Dans l’export anonymisé, sont aussi **retirés** : le montant du taux
+  d’une personne (onglet Ressources) et l’empreinte de son nom ; les paramètres des opérations du journal de ce poste
+  qui n’ont jamais été envoyées (saisies propres au poste : taux, temps passés d’une personne, liste des personnes). Les
+  temps passés et les affectations restent, rattachés au pseudonyme de la personne. Le nom du répondant d’un sondage
+  nominatif est remplacé ; le texte de ses réponses reste (un nom inconnu de l’espace écrit dans une réponse subsiste).
+  Le titre d’une « partie prenante » est traité comme un nom : il est remplacé, partout où il est écrit. Dans un
+  commentaire, « @Nom » est remplacé quand ce nom est connu de l’espace ; sinon il reste.
 
 L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).

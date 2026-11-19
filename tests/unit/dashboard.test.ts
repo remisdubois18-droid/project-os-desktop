@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import { MethodDefinitionSchema, type MethodDefinition } from '../../src/core/contracts/method';
 import { viewCardEntries } from '../../src/core/domain/cockpit';
-import { MODULE_DASHBOARD_CARDS, dashboardCardLabel, defaultDashboard } from '../../src/core/domain/dashboard';
+import { MODULE_DASHBOARD_CARDS, dashboardCardLabel, defaultDashboard, moduleCardsFor } from '../../src/core/domain/dashboard';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { removeObjectType, withoutUnavailableCards } from '../../src/core/studio/editing';
@@ -85,6 +85,17 @@ describe('composition du tableau de bord', () => {
     expect(MethodDefinitionSchema.safeParse({ ...def, dashboard: { cards: [{ kind: 'view', view: 'actions', limit: 0 }] } }).success).toBe(false);
   });
 
+  it('encart « Marchés et achats » (BAO-10) : possible seulement quand la méthode porte le bloc `modules.procurement`', () => {
+    expect(moduleCardsFor(def).map((c) => c.key)).not.toContain('procurement');
+    const withBlock: MethodDefinition = { ...def, modules: { ...(def.modules ?? {}), procurement: {} } };
+    expect(moduleCardsFor(withBlock).map((c) => c.key)).toContain('procurement');
+    const asked: MethodDefinition = { ...def, dashboard: { cards: [{ kind: 'module', key: 'procurement' }] } };
+    expect(issuesOf(asked)).toEqual([
+      'L’encart « Marchés et achats » exige le réglage « Marchés et achats » de la méthode (bloc `modules.procurement`) : la méthode ne le porte pas.',
+    ]);
+    expect(issuesOf({ ...asked, modules: { procurement: {} } })).toEqual([]);
+  });
+
   it('contrôles : encart en double, encart de module inconnu ou sans type concerné, vue inconnue', () => {
     const bad: MethodDefinition = {
       ...def,
@@ -100,7 +111,7 @@ describe('composition du tableau de bord', () => {
     };
     expect(issuesOf(bad)).toEqual([
       'Encart en double dans le tableau de bord : « En retard ».',
-      'Encart de module inconnu : meteo (encarts disponibles : risks, finance, documents, reports).',
+      'Encart de module inconnu : meteo (encarts disponibles : risks, finance, documents, reports, procurement).',
       'L’encart « Risques principaux » exige un type d’élément qui porte l’usage « Risque (module Risques : matrice et registre) » : aucun type de la méthode ne le porte.',
       'L’encart de liste cite une vue inconnue : inconnue.',
     ]);

@@ -41,7 +41,7 @@ const DOCUMENTATION = {
   events: 'Historique complet en ajout seul, dans l’ordre (seq) : auteur, date, action, changements avant/après, données.',
   files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’espace, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (format chiffré POSENC) ou dans le dossier de l’espace.',
   tables:
-    'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir.',
+    'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir. Trois sortes de données propres au poste ne sont jamais dans un export (la sauvegarde complète les garde) : les personnes reconnues par ce poste, les bulletins d’un sondage anonyme encore ouvert et les demandes de congé.',
 };
 
 /** Tables déjà reprises ci-dessus sous une forme structurée ; toutes les autres le sont ligne à ligne (écart EC-28). */
@@ -50,8 +50,14 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
 /**
  * Tables propres à ce poste, jamais exportées (F1B, D-88) : `project_signers` garde les personnes que CET ordinateur a reconnues (nom confirmé,
  * empreinte de leur ordinateur) ; la confiance ne se transporte pas avec un export, et l'anonymisation ne saurait en couvrir les noms.
+ *
+ * Intégration D-260 (réponses du propriétaire : « Garder et prévenir », « Garder et le dire ») — jamais dans un export, complet ou
+ * anonymisé ; la **sauvegarde complète** les garde, et l'écran de sauvegarde le dit :
+ * - `survey_ballot_answers`, `survey_ballot_counts` (SONDAGES D2) : réponses brutes et nombre de bulletins d'un sondage anonyme encore
+ *   ouvert, propres au poste de l'urne ;
+ * - `workcal_leave_requests` (BAO-27 D1) : demandes de congé (dates, sans motif), propres au poste.
  */
-const STATION_ONLY_TABLES = new Set(['project_signers']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'workcal_leave_requests']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 
@@ -473,7 +479,7 @@ async function writeExportDocument(
  * (`anonymized: true` à la racine + cette explication).
  */
 const ANONYMIZATION_DOC =
-  'Export anonymisé (EC-61 bis) : les identifiants et les noms des comptes autres que celui de l’exportateur sont remplacés par des pseudonymes stables — « Personne 1 », « Personne 2 »… — identiques dans tout le document (sections structurées et tables ligne à ligne, textes libres compris). Les adresses électroniques (destinataires des courriels envoyés, adresses des comptes, identifiants de connexion, adresses citées dans un texte) sont remplacées par des adresses fictives « personne-N » du domaine réservé anonyme.invalid : la même adresse reçoit partout la même adresse fictive, avec le numéro de sa personne quand elle est connue. Le libellé d’un compte de courriel ou d’une connexion reçoit lui aussi un pseudonyme. Le compte exportateur garde son nom. La correspondance n’est pas réversible depuis ce seul fichier.';
+  'Export anonymisé (EC-61 bis) : les identifiants et les noms des comptes autres que celui de l’exportateur sont remplacés par des pseudonymes stables — « Personne 1 », « Personne 2 »… — identiques dans tout le document (sections structurées et tables ligne à ligne, textes libres compris). Les adresses électroniques (destinataires des courriels envoyés, adresses des comptes, identifiants de connexion, adresses citées dans un texte) sont remplacées par des adresses fictives « personne-N » du domaine réservé anonyme.invalid : la même adresse reçoit partout la même adresse fictive, avec le numéro de sa personne quand elle est connue. Le libellé d’un compte de courriel ou d’une connexion reçoit lui aussi un pseudonyme. Sont retirés (valeur vide) : le montant du taux d’une personne, l’empreinte de son nom, et les paramètres des opérations du journal du poste qui n’ont jamais été envoyées. Le compte exportateur garde son nom. La correspondance n’est pas réversible depuis ce seul fichier.';
 
 /**
  * Écrit l'export à la destination contrôlée par l'appelant (`prepareExportTarget`, décision R-41 : jamais dans
@@ -539,8 +545,11 @@ export async function exportData(
     }
     events.reverse();
     const tables = otherTables(s);
-    anonymizer = buildExportAnonymizer(s, { methods, projects, items, links, proposals, events, tables });
-    sections = { methods, projects, items, links, proposals, events, files, tables };
+    const built = buildExportAnonymizer(s, { methods, projects, items, links, proposals, events, tables });
+    anonymizer = built;
+    // Colonnes retirées de l'export anonymisé (montant d'un taux, empreinte d'un nom, paramètres d'une opération locale) : rendues
+    // vides ligne par ligne, avant le passage général (`transform`).
+    sections = { methods, projects, items, links, proposals, events, files, tables: tables.map((t) => ({ ...t, rows: t.rows.map((row) => built.row(t.name, row)) })) };
   } else {
     sections = {
       methods,

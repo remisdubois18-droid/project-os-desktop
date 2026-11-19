@@ -3,7 +3,7 @@
  * nommées : aucun de ces noms ne reste en clair, **balayage du fichier entier** (déchiffré). Aucune table nouvelle : les
  * parties prenantes sont des éléments, leur champ « personne » est relevé par l'anonymisation existante puis remplacé partout,
  * titre compris. `anonymize.ts` appartient à SAV-ANON-COURRIELS : ce chantier n'y écrit pas (demande D2 de la fiche pour le cas
- * d'une partie prenante nommée seulement par son titre).
+ * d'une partie prenante nommée seulement par son titre : servie à l'intégration D-260, l'essai « titre seul » est ordinaire).
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -69,14 +69,20 @@ describe('export anonymisé et parties prenantes', () => {
     expect(raw).not.toContain('Vasselin');
   });
 
-  // LIMITE (demande D2 à SAV-ANON-COURRIELS, seul titulaire de `anonymize.ts`) : nommée seulement par son titre, sans personne
-  // choisie, la partie prenante n'est relevée dans aucune position de personne : son nom reste en clair. L'essai dit ce qui est
-  // attendu ; `it.fails` tant que `anonymize.ts` ne relève pas le titre des types du bloc `modules.stakeholders`.
-  it.fails('titre seul, sans personne choisie : le nom ne devrait pas rester en clair', async () => {
+  // Demande D2 servie par SAV-ANON-COURRIELS (intégration D-260) : `anonymize.ts` relève le titre des éléments des types du bloc
+  // `modules.stakeholders` ; nommée seulement par son titre, sans personne choisie, la partie prenante reçoit un pseudonyme.
+  it('titre seul, sans personne choisie : le nom ne reste pas en clair', async () => {
     const { app, projectId, exporter } = await espace();
-    await app.call('items.create', { projectId, typeKey: 'partie_prenante', title: NOMS.octave, fields: { influence: 'forte', interet: 'fort' } });
+    const octave = await app.call('items.create', { projectId, typeKey: 'partie_prenante', title: NOMS.octave, fields: { influence: 'forte', interet: 'fort', attentes: `${NOMS.octave} attend un point mensuel` } });
+    await app.call('items.create', { projectId, typeKey: 'action', title: `Appeler ${NOMS.octave}`, fields: {} });
+    // Renommée ensuite : l'ancien titre, gardé par l'historique, est un nom lui aussi.
+    await app.call('items.update', { id: octave.id, rev: octave.rev, title: 'Directeur des services' });
+    expect((await exporter('complet.json', false)).raw).toContain(NOMS.octave);
     const { raw } = await exporter('anonyme.json', true);
     expect(raw).not.toContain(NOMS.octave);
+    expect(raw).not.toContain('Lemarchand');
+    expect(raw).toMatch(/Personne \d+ attend un point mensuel/);
+    expect(raw).toMatch(/Appeler Personne \d+/);
   });
 
   it('espace d’équipe : le Journal, qui porte des titres de parties prenantes, ne garde aucun nom en clair', async () => {
