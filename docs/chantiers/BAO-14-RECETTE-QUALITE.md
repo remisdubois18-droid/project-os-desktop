@@ -8,7 +8,7 @@
 - **UC** : UC-16 (suivi des tests, anomalies et réserves dans le projet), UC-20 en partie (une réserve enregistrée avec son auteur
   reste suivie jusqu'à sa levée), UC-11 en partie (résultats et matrice calculés, reproductibles), UC-25 (étape 4 : procès-verbal
   prérempli depuis les données réelles, une valeur absente est signalée)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif (session lancée le 2026-11-19, branche `claude/bao-14-recette`)
 - **Niveau du modèle** : niveau 1, Opus 5.5, effort moyen (confirmé par la coordination). Raison : plusieurs calculs purs, un
   écran et un raccord à la génération des documents ; aucune sécurité, aucun droit nouveau, aucune donnée personnelle nouvelle
   (pas de niveau 3) ; trop de choix de forme pour le niveau 2.
@@ -263,3 +263,20 @@ l'orchestrateur les adapte) : `tests/integration/scr-p-pack.test.ts` (pack SCR-P
 
 2026-11-19 — fiche écrite au moment A (D-259).
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+2026-11-19 — **Étape 1 livrée sur la branche** (bloc `modules.quality`). Fichiers : `src/core/quality/{config,insert,index}.ts`,
+`src/backend/modules/quality/index.ts` (module `{ id: 'quality', migrations: [], validateMethodBlock }`, sans méthode d'API),
+`src/renderer/features/quality/{index.tsx,QualityInsert.tsx}` (emplacement `studioInserts` `{ key: 'quality', target: 'types',
+order: 50 }`), `tests/fixtures/bao14/methode.ts`, essais `tests/unit/bao14-config.test.ts`, `tests/unit/bao14-insertion.test.ts`,
+`tests/integration/bao14-publication.test.ts`. **Ajouts aux fichiers partagés** : `src/backend/modules/registry.ts` (import de
+`qualityModule` et `qualityModule,` après `peopleModule`) ; `src/renderer/features/registry.ts` (import de `qualityFeature` et
+`qualityFeature,` après `peopleFeature`). Forme du bloc fixée : rôles `requirements`, `tests` (`requirementField`,
+`passedStates`, `failedStates`), `campaigns`, `executions` (`testField`, `campaignField`, `passedStates`, `failedStates`),
+`anomalies` (`linkField` vers le cas de test ou l'exécution, `severityField` facultatif, liste d'options), `reserves`
+(`campaignField` facultatif) ; chacun facultatif, au moins un ; un type ne joue qu'un rôle ; anomalies et réserves exigent des
+statuts. Preuves : rouge d'abord (sans `src/core/quality` : deux fichiers d'essai en échec à l'import ; sans la ligne du
+registre : 4 essais d'intégration sur 4 en échec), puis 27/27 verts ; mutations tuées (4/4) : contrôle du type cible d'un champ
+de lien neutralisé, contrôle « un type, un rôle » neutralisé, état cité deux fois accepté, insertion qui prend n'importe quel
+champ `reference`. `npm run typecheck` et `npm run lint:boundaries` verts ; `scr-p-pack`, `stu-bibliotheque`,
+`migrations-frozen`, `recovery-fields-inventory`, `f3b-garde-inventaire`, `methods`, `sync-fichiers-objets`, `t4-migration`,
+`studio*` verts. Vérifié : aucune table, aucune migration, aucune méthode d'API, aucun droit nouveau. Limite : l'écran
+d'insertion n'a pas encore d'essai à l'écran (couvert par l'e2e de l'étape 2 si possible).
