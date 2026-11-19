@@ -2,7 +2,7 @@
 
 - **Branche** : `claude/editeur-riche`
 - **UC** : UC-16 (correction de la relecture de l'étude)
-- **État** : prévu — moment A du 2026-11-19 (D-258) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A, D-258) ; étapes 1 à 8 livrées sur la branche, **à intégrer et à vérifier par l'orchestrateur** (voir le journal)
 - **Niveau du modèle** : niveau 3, Fable 5.2 (sécurité : liens ouverts depuis l'application et texte collé, cas d), signalé au propriétaire
 - **Mission** : Construire l'éditeur riche étudié par BAO-20 (`docs/conception/EDITEUR_RICHE_2026-11-18.md`, intégrée à D-257),
   dans la **description d'une carte** seulement.
@@ -446,7 +446,44 @@ Zone COORD (lignes nommées ; la coordination les fusionne à la main, comme BAO
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Écrites par la session du chantier le 2026-11-19 ; aucune n'est exécutée par elle.
+
+1. **EDITEUR-D2 — `tests/e2e/forms.spec.ts` (zone d'un autre chantier, hors de mes passages) : rouge légitime.** Ce parcours
+   rend la description obligatoire dans une section repliée d'une méthode tirée de `builtin.simple`, puis remplit
+   `textarea[name="description"]` (l. 57, 66, 68). Depuis l'étape E2, la fiche s'ouvre sur l'éditeur riche : cette zone de
+   texte n'existe plus que derrière « Modifier le texte avec ses marques ». Adaptation proposée (geste seulement, sens du
+   parcours gardé), essayée à l'identique par mon propre parcours `tests/e2e/editeur-description.spec.ts` (« description
+   obligatoire dans une section repliée ») :
+   - l. 57 : `await expect(dialog.getByTestId('rich-editor-input')).toBeHidden();`
+   - l. 66 : `await expect(dialog.getByTestId('rich-editor-input')).toBeVisible();`
+   - l. 68 : `await dialog.getByTestId('rich-editor-input').fill('Ordre du jour et participants.');`
+   **Second rouge légitime, même cause : `tests/e2e/w3-5-equipe-deux-postes.spec.ts` l. 338** (parcours 4, conflit sur un
+   même champ) : `toHaveValue('Version du poste B')` sur `getByRole('textbox', { name: 'Description' })`, qui est maintenant
+   la zone de l'éditeur (pas un champ de formulaire). Proposé : `toHaveText('Version du poste B')`. Le remplissage (l. 298,
+   `fill`) marche tel quel. Ce parcours étant en série, ses 7 suivants ne sont pas joués tant que la ligne n'est pas adaptée.
+   **Les deux adaptations ont été essayées sur des copies de travail, puis retirées** (fichiers rendus à leur état, `git
+   checkout`) : `w3-5-equipe-deux-postes.spec.ts` et `forms.spec.ts` → 12 réussis, 0 échoué.
+2. **EDITEUR-D3 — à SAV-ANON-COURRIELS (CH-130), export anonymisé (`src/backend/modules/backup/anonymize.ts`, non modifié).**
+   Deux limites constatées par `tests/integration/editeur-anonymisation.test.ts` (attentes écrites « LIMITE CONNUE », à
+   retourner à la correction) :
+   - un nom **coupé par une marque** n'est pas remplacé : `++Jean++ Dupont` (comme `**Jean** Dupont` avant ce chantier) ;
+   - l'**adresse de courriel d'un lien `mailto:`** reste en clair : `[Personne 1](mailto:jean.dupont@mairie.example)` — le nom
+     est remplacé, pas l'adresse. Même famille que les adresses des destinataires.
+   Ce qui marche déjà (constaté) : `++Jean Dupont++`, `**Jean Dupont**` et `[Jean Dupont](https://…)` sont remplacés.
+3. **EDITEUR-D4 — à la recherche (T10 ; tranche E5 de l'étude, hors mission).** La recherche globale et le filtre du tableau
+   lisent la description **avec ses marques** (constat : `tests/integration/editeur-voyage.test.ts`, bloc « recherche ») :
+   `++` et `[texte](adresse)` apparaissent dans l'extrait de 120 signes ; l'adresse d'un lien est cherchable ; un mot coupé par
+   une marque (`ré++union++`) n'est pas trouvé sous « réunion ». Proposé : chercher dans `renderPlain(texte)` (qui rend déjà
+   le texte d'un lien sans son adresse et le souligné sans `++`). Aucun changement fait ici.
+4. **EDITEUR-D5 — textes à verser par l'orchestrateur** (je ne modifie ni `docs/CONTRACTS.md` ni
+   `docs/securite/SEC01_MODELE_MENACES.md`) : voir « Textes proposés » au journal.
+5. **EDITEUR-D6 — écarts à la fiche, à confirmer ou à défaire par la coordination** (détail et raisons au journal, « Écarts ») :
+   paquets adoptés (quatre au lieu de six ou sept : ni `@lexical/react`, ni `@lexical/link`) ; `![…](…)` reste du texte ; un
+   « @ » dans la partie hôte d'une adresse est toujours refusé (`https://@b.fr` compris) ; l'`id` du champ est porté par
+   l'enveloppe de la zone de saisie ; le titre se rend en `h3` ; message de la confirmation d'un courriel « Écrire à … ? » ;
+   phrase de refus qui cite aussi `http://` ; ouverture d'un lien depuis la fenêtre « Lien ».
+6. **EDITEUR-D7 — `tests/unit/access.test.ts`** : plafond des « toujours permises » passé de 85 à 86 (passage accordé) ; la
+   valeur est à recaler à l'intégration si un autre chantier de la vague y touche.
 
 ## Questions au propriétaire
 
@@ -457,6 +494,15 @@ Zone COORD (lignes nommées ; la coordination les fusionne à la main, comme BAO
    Essais : la table des adresses est rejouée avec `http://` ; la confirmation d'un lien `http://` montre l'avertissement,
    celle d'un lien `https://` ne le montre pas.
 
+2. **[Ouvert, posé par la session du chantier le 2026-11-19]** **Où ouvre-t-on un lien d'une carte ?** Aujourd'hui, la fiche
+   d'une carte modifiable s'ouvre sur l'éditeur, où un clic sur un lien n'ouvre rien (c'est voulu : on y écrit). Un lien
+   s'ouvre donc par **Ctrl+K puis « Ouvrir le lien actuel »**, par le bouton « Voir la mise en forme » de la zone « avec ses
+   marques », ou sur une carte supprimée (lecture seule). Faut-il en plus **afficher la description en lecture** (liens
+   cliquables, avec la confirmation) quand on ouvre une fiche, et ne passer à l'éditeur qu'au clic sur « Modifier » ? Proposé :
+   garder l'ouverture directe sur l'éditeur (une fiche sert d'abord à écrire) ; autre voie : lecture d'abord.
+3. **[Ouvert]** **Une image écrite `![texte](adresse)` reste du texte**, sans lien (P6 : « ni image »). Proposé : oui. Autre
+   voie : en faire un lien précédé d'un point d'exclamation (l'essai de T7c `t7-texte-riche.test.ts` devrait alors changer).
+
 ## Journal
 
 2026-11-19 — fiche écrite au moment A (D-258).
@@ -466,3 +512,300 @@ grammaire décidée par la coordination, EDITEUR-D1 accordée (CH-129) en passag
 adresses (B3), passages accordés d'avance (I1), valeur venue de l'extérieur (I2), confirmation (I3), `rich-text-text.ts`
 (I4), pertes connues (I6), mineurs.
 2026-11-19 — réponse du propriétaire « Oui, avec un avertissement » (liens `http://`) inscrite par la coordination (D-258).
+
+### 2026-11-19 — session du chantier EDITEUR : étapes 1 à 8 livrées sur `claude/editeur-riche`
+
+État de la fiche : **actif** (la session a tourné). Rien ici ne vaut intégration : l'orchestrateur intègre et vérifie sur le
+produit assemblé. Repères : **[V]** vérifié par une commande de cette session ; **[H]** hypothèse ; **[P]** proposition ;
+**[O]** ouvert.
+
+**UC couvert** : UC-16 (description d'une carte), en partie : l'éditeur, le souligné, les liens et leur ouverture confirmée.
+
+**Contrôle des chevauchements** : `node scripts/controle/check-overlaps.mjs --statique --chantier EDITEUR`, avant le premier
+changement → « Verdict : aucun chevauchement trouvé », 0 bloquant, 1 point « à examiner par la revue » (UC-16 partagé entre
+PIL, GANTT-LIENS, EDITEUR, SCHEMAS, sans découpage au registre). Résultat de fin : voir « Vérifications finales ».
+
+#### Étapes livrées (un commit au moins par étape, essais rouges d'abord)
+
+1. **E0 — Adoption** (commits `8d11da0` revue de licence, puis `6b4567f` paquets).
+   - **Écart à la fiche [P]** : **quatre** paquets déclarés, `lexical`, `@lexical/rich-text`, `@lexical/list`,
+     `@lexical/history`, tous en `0.53.0` exact. **Ni `@lexical/react` ni `@lexical/link`** : l'éditeur branche Lexical
+     lui-même sur une zone React (`createEditor`, `registerRichText`, `registerList`, `registerHistory`) et porte son propre
+     nœud de lien. Effet [V] : fermeture installée de **14 paquets au lieu de 35** (12 Lexical, `@preact/signals-core`,
+     `@types/trusted-types`) ; `yjs`, `lib0`, `isomorphic.js`, `@floating-ui/*`, `tabbable`, `@lexical/markdown`,
+     `@lexical/yjs`, `@lexical/table`, `@lexical/code-core`, `@lexical/link` **ne sont plus dans `node_modules`**. La garde
+     « aucun import de `@lexical/markdown` » en devient plus forte. À confirmer par la coordination (EDITEUR-D6).
+   - Licences **lues sur les paquets installés avant le commit d'adoption** (champ `license`, fichier `LICENSE`, empreinte
+     SHA-256 de chacun) et écrites dans `docs/DEPENDENCIES.md` : 12 paquets Lexical, même `LICENSE` MIT (« Copyright (c) Meta
+     Platforms, Inc. and affiliates. », `da6d3703…8e93`) ; `@preact/signals-core` 1.14.5 MIT (`a11fc89e…ae8d`) ;
+     `@types/trusted-types` 2.0.7 MIT (`c2cfccb8…5383`). Pair facultative `typescript` (outil, Apache-2.0, jamais regroupé).
+   - `SHIPPED` (quatre noms), `SCOPED_EXTERNAL` (une ligne de commentaire, quatre entrées, permises sous
+     `renderer/components/rich-editor/` seulement).
+2. **E1 — Conversion** (commit `cbba70a`) : `rich-editor/marks-text.ts` (écriture des marques, pure, sans Lexical) et
+   `rich-editor/marks-lexical.ts` (blocs ↔ nœuds, `bindMarks`). `parseRichText` reste la seule lecture de la grammaire.
+   - Le texte **canonique** est le point fixe de « lire puis écrire » (`canonicalMarks`).
+   - `bindMarks` n'appelle `onChange` que si la mise à jour a **changé un nœud** et ne porte pas la marque de chargement ;
+     une sélection seule, un chargement et un rechargement n'appellent rien (essai, et mutation tuée).
+   - **Pertes connues, essayées** : lignes vides multiples réduites à une ; liste numérotée renumérotée de 1 ; une seule
+     marque par passage (ordre : lien, gras, italique, souligné) ; **un bloc est séparé du suivant par une ligne vide**
+     (`## Titre\ntexte` devient `## Titre\n\ntexte`) ; éléments de liste et titres vides retirés ; deux passages de même
+     marque collés n'en font qu'un ; un retour à la ligne dans un titre ou un élément de liste devient une espace ; l'adresse
+     d'un lien est réécrite normalisée.
+3. **E2 — Éditeur dans la description** (commit `779d482`) : `rich-editor/RichEditor.tsx` (chargement à la demande, zone
+   d'attente et repli si le morceau ne se lit pas), `RichEditorCore.tsx` (zone, barre), `guards.ts` (gardes), `labels.ts`,
+   `rich-editor.css` ; passage sur `DescriptionField.tsx`.
+4. **Extension : souligné et liens** (commit `efea82e`) : `core/domain/rich-text-links.ts` (règle pure, une seule), passage
+   sur `core/domain/rich-text.ts` (`++…++`, `[texte](adresse)`), `RichLinkNode.ts`, `link-edit.ts`, Ctrl+U, Ctrl+K et
+   fenêtre « Lien », lecture (`RichText.tsx`), geste « Souligné » de la zone « avec ses marques ».
+5. **Ouverture confirmée d'un lien** : `shell.openExternal` (contrat, `src/main/shell-handlers.ts` : `confirmOpenExternal`,
+   `createOpenExternal`, gestionnaire après `shell.openPath` ; module `shell` du backend ; catalogue des droits ; plafond de
+   `access.test.ts`), `RichLinkButton.tsx` (bouton, jamais d'attribut d'adresse).
+6. **Effets** : `tests/integration/editeur-voyage.test.ts`, `tests/integration/editeur-anonymisation.test.ts` (constats ;
+   `anonymize.ts` et la recherche non modifiés) ; demandes EDITEUR-D3 et EDITEUR-D4.
+7. **Guide** : section « Description d'une carte » de `docs/guide/04-projets-vues.md` réécrite (seule section touchée).
+8. **Recensement des `<textarea>`** : ci-dessous.
+
+#### Ce que j'ai lu dans Lexical 0.53.0 avant de coder les gardes [V lecture]
+
+Fichiers lus : `node_modules/lexical/dist/Lexical.dev.js` et `node_modules/@lexical/rich-text/dist/LexicalRichText.dev.js`,
+`node_modules/@lexical/clipboard/dist/LexicalClipboard.dev.js`.
+
+- Table des événements de la racine (`Lexical.dev.js`, vers l. 22925) : `paste` → `PASTE_COMMAND` ; `copy` → `COPY_COMMAND` ;
+  `cut` → `CUT_COMMAND` ; `drop` → `DROP_COMMAND` ; `dragstart` → `DRAGSTART_COMMAND` ; `beforeinput` → `onBeforeInput`.
+- `onBeforeInput` (vers l. 22126-22283) : `insertFromPaste`, `insertFromPasteAsQuotation` → `PASTE_COMMAND` ;
+  `insertFromDrop`, `insertFromYank`, `insertReplacementText` → `CONTROLLED_TEXT_INSERTION_COMMAND` **avec l'événement** ;
+  `formatBold`, `formatItalic`, `formatUnderline`, `formatStrikeThrough` → `FORMAT_TEXT_COMMAND` ; `insertText` sans donnée
+  mais avec `dataTransfer` : `getData('text/plain')` puis `insertRawText` (texte brut seulement).
+- Raccourcis (`buildKeyDownShortcuts`, vers l. 22660) : Ctrl+B, Ctrl+I, Ctrl+U → `FORMAT_TEXT_COMMAND` (`bold`, `italic`,
+  `underline`) ; Tab → `KEY_TAB_COMMAND` (le module de texte riche rend `false` : le navigateur déplace le focus).
+- `registerRichText` (`LexicalRichText.dev.js`, l. 1400-1995) répond à **toutes** ces commandes à la priorité `EDITOR`. Pour
+  `PASTE_COMMAND`, `DROP_COMMAND` et `CONTROLLED_TEXT_INSERTION_COMMAND` avec un événement, il appelle
+  `$insertDataTransferForRichText`, qui lit dans l'ordre `application/x-lexical-editor`, `text/html`
+  (`DOMParser`), puis `text/plain` (`LexicalClipboard.dev.js`, l. 271-435, 688). `DRAGSTART_COMMAND` écrit le format interne
+  dans le glisser. `COPY_COMMAND` et `CUT_COMMAND` écrivent `text/html` et le format interne.
+- `setRootElement` ne pose **pas** `contenteditable` : c'est à l'écran de le faire (constaté par l'essai : sans lui, rien ne
+  se tape).
+- Conséquence : mes gestionnaires sont à `COMMAND_PRIORITY_CRITICAL` et rendent `true` ; ceux de Lexical ne sont jamais
+  atteints pour ces commandes. Une transformation de nœud ramène en plus tout nœud à la grammaire (défense en profondeur).
+
+#### Gardes posées (`rich-editor/guards.ts`) et ce que les essais ont montré [V]
+
+- `FORMAT_TEXT_COMMAND` : seuls `bold`, `italic`, `underline` (étape 4) ; poser un format retire les autres sur la
+  sélection. `SET_TEXT_FORMAT_COMMAND`, `FORMAT_ELEMENT_COMMAND`, `INDENT_CONTENT_COMMAND`, `OUTDENT_CONTENT_COMMAND`,
+  `INSERT_TAB_COMMAND` : refusées.
+- `PASTE_COMMAND`, `DROP_COMMAND`, `CONTROLLED_TEXT_INSERTION_COMMAND` (événement) : `getData('text/plain')` seulement, puis
+  la même lecture que E1 (`parseRichText` → nœuds). Un fichier déposé n'apporte rien. `DRAGSTART_COMMAND` : refusé (le
+  navigateur joindrait le HTML de la sélection).
+- `COPY_COMMAND`, `CUT_COMMAND` : `setData('text/plain', texte avec ses marques)` seulement.
+- Transformations : `TextNode` (bits hors grammaire, une seule marque, ni style, ni mode, ni détail ; aucun format dans un
+  lien) ; paragraphe, titre, liste, élément de liste (ni alignement, ni retrait, ni direction, ni style) ; titre ramené à
+  l'unique niveau ; liste à cocher ramenée à une liste à puces ; pas de liste dans une liste ; saut de ligne dans un titre ou
+  un élément de liste → espace ; **lien** : adresse rejugée par `rich-text-links.ts` et gardée normalisée, lien défait si
+  l'adresse n'est pas sûre ou si son texte porte `]` ou autre chose que du texte.
+- **Constat utile** : le remplacement réel d'Electron (`webContents.replace`, la commande d'édition du correcteur) n'émet
+  **aucun `beforeinput`** : Chromium change le DOM lui-même, un `input` de type `insertReplacementText` suit, et Lexical
+  relit le **texte** de la zone. `webContents.replaceMisspelling` est sans effet dans la fenêtre d'essai (aucun dictionnaire
+  chargé sous xvfb) ; le chemin `beforeinput` du correcteur est donc joué par un événement fabriqué, avec un HTML piégé.
+- **Mutations des gardes (produit reconstruit à chaque fois, e2e)** : collage laissé à Lexical → rouge ; insertion par
+  événement laissée à Lexical → rouge ; copie laissée à Lexical → rouge ; dépôt laissé à Lexical → rouge ; formats : laisser
+  passer la commande **seule** → vert (la transformation tient), retirer la transformation **seule** → vert (la commande
+  tient), les deux → rouge : les deux couches tiennent chacune sans l'autre.
+
+#### Extension de la grammaire : ce qui est écrit, et les précisions que j'ai dû prendre
+
+- `++souligné++` : une suite de `+` d'une autre longueur que 2 n'est jamais une marque ; `++` n'ouvre que s'il n'est pas
+  précédé d'une lettre ou d'un chiffre et s'il est suivi d'un signe non blanc ; il ne ferme que précédé d'un signe non blanc
+  et non suivi d'une lettre ou d'un chiffre. `C++ et C++`, `i++ ; j++`, `+++a+++` restent du texte (essais).
+- `[texte](adresse)` : texte non vide, sur une ligne, sans `]`, brut ; adresse sans blanc, `(`, `)`, `<`, `>`, `"`, accent
+  grave, 2 048 signes au plus, jugée par `rich-text-links.ts` ; refusée, tout reste du texte. Une adresse nue reste du texte.
+- Temps linéaire gardé : drapeau « introuvable » pour `++` ; pour `[`, la position du premier `]` (ou de la fin de ligne) et
+  la fin de l'adresse sont gardées d'un crochet à l'autre, pour ne jamais relire deux fois le même passage (essais sur
+  100 000 signes : `[a` répété, `[a](` répété, `[` répété, `++a` répété… chacun sous 1,5 s).
+- **Précisions prises par la session (EDITEUR-D6, à confirmer)** :
+  1. **`![texte](adresse)` reste du texte.** Sans cette règle, l'entrée hostile `![img](http://x/y.png)` de
+     `tests/unit/t7-texte-riche.test.ts` (qui doit rester vert **sans changement**) serait devenue un lien précédé de `!`,
+     puisque `http://` est permis. C'est aussi l'écriture d'une image, que P6 écarte. Question 3 au propriétaire.
+  2. **Un « @ » dans la partie hôte est toujours refusé**, même vide devant (`https://@b.fr`). La règle écrite demandait
+     `username` et `password` vides ; `new URL('https://@b.fr')` les rend vides, donc l'adresse aurait été permise. Je la
+     refuse : un « @ » à cet endroit n'a pas d'usage honnête dans un lien.
+  3. **`mailto:` en minuscules seulement** (`MAILTO:a@b.fr` refusé) : l'expression stricte de la fiche, prise à la lettre.
+  4. **Forme normalisée** : `URL.href`, où `(`, `)` et l'accent grave sont en plus codés (`%28`, `%29`, `%60`), dans la règle
+     elle-même : la forme normalisée ne contient ainsi aucun signe que la grammaire refuse, et elle est un point fixe
+     (rejugée, elle rend la même). Constats de la table : `https://0x7f.1` → `https://127.0.0.1/` ; `https://%65x.fr` →
+     `https://ex.fr/` ; `https://é.fr` → `https://xn--9ca.fr/` ; « а » cyrillique de `аpple.com` → `xn--pple-43d.com`.
+  5. **Caractères de contrôle** : `normalizeRichText` (T7c) les retire du texte **avant** le découpage ; une adresse écrite
+     avec un tel signe devient donc un lien vers l'adresse **sans** ce signe (essai). La règle des adresses, elle, refuse
+     toute chaîne brute qui en porte (le processus principal ne reçoit jamais de texte normalisé).
+  6. **Phrase de refus** : « Seules les adresses https://, http:// et mailto: sont permises. » (la fiche l'écrivait avant la
+     réponse « Oui, avec un avertissement » sur `http://`).
+
+#### Passages bornés : ce qui a été touché, exactement
+
+- `src/core/domain/rich-text.ts` (étape 4) : en-tête (« jamais un lien hors des adresses sûres ») ; une ligne d'import de
+  `rich-text-links.ts` ; type `RichSpan` (`'u'`, et `'link'` avec `href`) ; `parseSpans` ; **en plus des lignes nommées par
+  la fiche**, des aides placées juste au-dessus de `parseSpans` (`WORD`, `BLANK`, `signBefore`, `signAt`, `ADDRESS_STOP`,
+  `underlineClose`) ; `renderPlain` : son corps n'a pas changé (il rendait déjà `text` de chaque passage, donc le texte d'un
+  lien sans son adresse et le souligné sans `++`), seul son commentaire le dit. `normalizeRichText`, `parseRichText` (règles
+  de blocs), `MAX_RICH_BLOCKS` : inchangés.
+- `src/renderer/features/projects/RichText.tsx` : `Spans` (`u` → `<u>`, `link` → `RichLinkButton`), une ligne d'import. La
+  feuille du lien est importée par `RichLinkButton.tsx` lui-même (dans `rich-editor/`), pas par `RichText.tsx`.
+- `src/renderer/features/projects/DescriptionField.tsx` : la branche modifiable rend `RichEditor` par défaut et la zone de
+  T7c derrière le bouton ; **en plus** : deux lignes d'import, un état `marksMode` et un effet de focus placés avec les
+  autres crochets (avant la branche lecture seule, comme React l'exige), un bouton « Modifier le texte avec ses marques »
+  (`aria-pressed`) dans la barre de T7c, le geste « Souligné », et un paragraphe ajouté à l'en-tête. Branche lecture seule
+  et propriétés : inchangées ; `ItemEditor.tsx` n'est pas touché.
+- `src/renderer/features/projects/rich-text-text.ts` : `RICH_HINT`, `RichGesture`, `MARKS` et son type, la condition de
+  `applyGesture`, `RICH_UNDERLINE`. Rien d'autre.
+- `tests/unit-web/t7-description-ecrans.test.ts` : le seul bloc « garde les repères du champ… ». Il constate maintenant la
+  zone en attente (l'éditeur est chargé à la demande, le rendu statique ne le monte pas) ; la barre et les attributs de
+  l'éditeur chargé sont essayés par `tests/unit-web/editeur-ecrans.test.ts`.
+- `tests/e2e/t7-description.spec.ts` : quatre endroits, geste seulement (clic sur « Modifier le texte avec ses marques »
+  avant de remplir ou de lire la zone ; lecture de la zone de l'éditeur pour la carte B). Attentes sur le texte inchangées.
+- `tests/e2e/ia-anon-etape3.spec.ts` : l. 118-119 → lecture de l'éditeur rechargé (`toHaveText(FILLED)`), puis bascule, puis
+  la même attente `toHaveValue(FILLED)` sur la zone de texte. C'est la preuve « remplissage par l'assistant, fiche ouverte →
+  éditeur rechargé ».
+- EDITEUR-D1 : `src/core/contracts/api/shell.ts` (une entrée, un résultat), `src/main/shell-handlers.ts`,
+  `src/backend/modules/shell/index.ts` (une ligne), `src/core/access/catalog.ts` (bloc « EDITEUR », une entrée, aucun
+  groupe), `tests/unit/access.test.ts` (85 → 86 et ses deux lignes de commentaire). **Aucun autre fichier de `src/main`** ;
+  le préload n'a pas changé.
+- Zone COORD : `package.json` (quatre lignes dans `devDependencies`), `package-lock.json` (ce que `npm install --save-dev
+  --save-exact` a écrit : 268 lignes), `scripts/licences-lib.mjs` (`SHIPPED`), `scripts/dependency-scopes.mjs`
+  (`SCOPED_EXTERNAL`). `icons.tsx` : non touché (boutons en texte).
+- Fichier partagé `docs/DEPENDENCIES.md` : une ligne au tableau « Autres composants » et un paragraphe « Revue de Lexical du
+  2026-11-19 » ; aucune ligne existante modifiée.
+- `docs/guide/04-projets-vues.md` : la seule section « Description d'une carte ».
+
+#### Écarts à la fiche (résumé, EDITEUR-D6)
+
+1. Paquets : quatre, sans `@lexical/react` ni `@lexical/link` (voir E0).
+2. **L'`id` du champ est porté par l'enveloppe** de la zone de saisie (`<div id=… class="rich-editor-zone">`), qui contient la
+   zone `contenteditable` (`role="textbox"`, `tabindex="0"`, `aria-labelledby`, `aria-describedby`, `aria-invalid`). Raison
+   [V lecture] : `focusField` (`components/leave-guard.ts` l. 108-114, non modifiable ici) ne met le focus sur l'élément
+   d'`id` donné que s'il est un `input`, `textarea`, `select` ou `button` ; sinon il cherche **dedans** un contrôle ou un
+   `[tabindex]`. Avec l'`id` sur la zone elle-même, une erreur de champ n'aurait mis le focus nulle part. Prouvé par e2e
+   (description obligatoire dans une section repliée : l'erreur ouvre la section et le curseur va dans l'éditeur). De même,
+   `Modal` (`ui.tsx` l. 188) ne compte dans son piège de focus que les éléments à `tabindex` : la zone en porte un.
+3. **Le titre se rend en `h3`** dans l'éditeur (il s'écrit toujours `## `), comme en lecture (`RichText.tsx`) : même niveau
+   de titre dans la fiche, écrit ou lu. Un seul niveau existe ; une transformation y ramène tout titre.
+4. Confirmation d'un courriel : message « Écrire à nom@domaine ? » (la fiche disait : l'adresse de courriel).
+5. **Ajout** : la fenêtre « Lien » d'un lien existant offre « Ouvrir le lien actuel », par le même bouton qu'en lecture
+   (donc la même confirmation du processus principal, sur l'adresse **enregistrée**). Sans cela, un lien d'une carte
+   modifiable ne s'ouvrait que par le détour « avec ses marques » → « Voir la mise en forme ». Question 2 au propriétaire.
+6. Glisser depuis l'éditeur : refusé (aucun glisser-déposer interne) plutôt que réécrit en texte brut.
+
+#### Recensement des `<textarea>` de `src/` (étape 8) [V]
+
+`git grep -n '<textarea' -- src` → **51** (comme à la tête `fe77771` ; aucune de ces zones n'est modifiée ; celle de
+`DescriptionField.tsx` est toujours là, derrière « Modifier le texte avec ses marques »). Fichier : ligne(s), sous
+`src/renderer/` :
+
+`components/FieldInput.tsx` : 53 · `features/access/RoleEditor.tsx` : 231 · `features/communications/CommunicationsTab.tsx` :
+231 · `features/connectors/ConnectorsPage.tsx` : 258 · `features/connectors/MailPanel.tsx` : 250 ·
+`features/connectors/microsoft/MicrosoftMeetingPanel.tsx` : 81, 169 · `features/connectors/microsoft/MicrosoftPanel.tsx` :
+343 · `features/documents/TemplateFileActions.tsx` : 99 · `features/extensions/ExtensionsPage.tsx` : 79 ·
+`features/imports/BatchReport.tsx` : 193 · `features/meetings/MinutesAiSummary.tsx` : 153 ·
+`features/meetings/MinutesPanel.tsx` : 117 · `features/meetings/ProposalDialog.tsx` : 125 ·
+`features/meetings/ReviewPanel.tsx` : 184 · `features/meetings/SessionPanel.tsx` : 30, 74 ·
+`features/meetings/SpokenText.tsx` : 77 · `features/packs/LibraryPage.tsx` : 215 · `features/projects/CardComments.tsx` :
+238, 290 · `features/projects/ClosurePanel.tsx` : 81 · `features/projects/DescriptionField.tsx` : 119 ·
+`features/projects/ItemEditor.tsx` : 474 · `features/projects/NewProjectWizard.tsx` : 476 ·
+`features/projects/PhasesTab.tsx` : 181, 190 · `features/projects/ProjectSheet.tsx` : 79 ·
+`features/projects/views/ButtonEditorDialog.tsx` : 239 · `features/projects/views/KanbanRuleEditor.tsx` : 127 ·
+`features/providers/AdminAssistantPanel.tsx` : 197 · `features/providers/AssistantsTab.tsx` : 281 ·
+`features/providers/ProjectAssistantPanel.tsx` : 261 · `features/providers/ProviderDialog.tsx` : 243 ·
+`features/recordings/RecordingsPage.tsx` : 62 · `features/sharing/FileDetailPanel.tsx` : 225 ·
+`features/sharing/MotiveDialog.tsx` : 40 · `features/studio/ArchiveDialogs.tsx` : 69, 126 ·
+`features/studio/CreateMethodWizard.tsx` : 129, 336 · `features/studio/DraftEditor.tsx` : 753 ·
+`features/studio/ModulesEditor.tsx` : 628 · `features/studio/PublishDialog.tsx` : 146 ·
+`features/studio/StepDeliverables.tsx` : 159 · `features/studio/StepMeetings.tsx` : 126 ·
+`features/studio/StepPoints.tsx` : 97 · `features/studio/TrialPanel.tsx` : 175 · `features/studio/WizardPages.tsx` : 59,
+71, 184. Aucun essai ne fige ce nombre.
+
+#### Poids mesuré [V] (`node scripts/build.mjs`, `gzip -9`)
+
+- Premier chargement `dist/renderer/assets/index-*.js` : 3 776 032 → 3 781 188 octets ; compressé 983 556 → 985 645, soit
+  **+2,0 Kio** (lien en lecture, bascule, enveloppe du chargement à la demande).
+- Morceau de l'éditeur `RichEditorCore-*.js`, chargé à la première fiche ouverte : 273 545 octets, **85 341 compressés
+  (83,3 Kio)** ; feuille `RichEditorCore-*.css` 1 037 octets (487 compressés). Mesuré avant l'ajout « Ouvrir le lien
+  actuel » (quelques lignes).
+- 12 paquets regroupés (dont `@lexical/html` et `@lexical/clipboard`, tirés par `@lexical/rich-text`, jamais importés par le
+  produit) ; avis MIT dans `dist/THIRD_PARTY_NOTICES.txt`.
+
+#### Textes proposés à l'orchestrateur (EDITEUR-D5 ; je ne modifie pas ces deux documents)
+
+**Journal § 8 de `docs/CONTRACTS.md`** (une ligne) :
+
+> | 2026-11-19 | `src/core/contracts/api/shell.ts` (`shell.openExternal { url }`, `url` de 1 à 2 048 signes ; résultat `{ opened: boolean }`) ; gestionnaire `src/main/shell-handlers.ts` (`confirmOpenExternal`, `createOpenExternal`) ; module `shell` du backend : `UNSUPPORTED` hors de l'application de bureau ; catalogue : « toujours permise », méthode du poste (chantier EDITEUR ; UC-16 ; demande EDITEUR-D1, CH-129 ; D-258) | **Ouverture confirmée du lien d'une description.** Le processus principal rejuge l'adresse par la règle unique `src/core/domain/rich-text-links.ts` (`https://`, `http://`, `mailto:` strict ; refus `FORBIDDEN` sans fenêtre pour tout le reste), pose lui-même la confirmation (« Ouvrir exemple.fr ? », adresse complète normalisée en détail, « adresse non chiffrée » pour `http://`, « Ne pas ouvrir » par défaut et pour Échap), n'ouvre par `shell.openExternal` d'Electron que la forme normalisée qu'il a calculée ; **une seule confirmation à la fois** (un appel pendant qu'une est ouverte rend `{ opened: false }`). Méthode du poste (`shell.*`) : ni captée, ni rejouée, ni journalisée ; l'adresse ouverte n'est écrite nulle part. Préload inchangé. |
+
+**Note pour `docs/securite/SEC01_MODELE_MENACES.md`** (surface nouvelle « adresse extérieure ouverte ») :
+
+> **Adresse extérieure ouverte depuis une description (EDITEUR, D-258).** Avant ce chantier, l'application n'ouvrait aucune
+> adresse : `setWindowOpenHandler` refuse toute fenêtre, la navigation hors de l'origine de confiance est refusée, et aucun
+> `shell.openExternal` n'existait. Elle en ouvre maintenant une, par un seul chemin : `shell.openExternal`.
+> *Ce qui entre* : une chaîne venue de l'écran (donc d'une description, qui voyage entre postes par la réplication, le
+> fichier du projet, un import ou un remplissage par l'assistant) ; elle est **non fiable**.
+> *Règle unique* : `src/core/domain/rich-text-links.ts`, pure, employée par le découpage du texte, par l'éditeur et par le
+> processus principal. Chaîne brute jugée avant toute lecture d'adresse (ni `\`, ni blanc, ni caractère de contrôle, 2 048
+> signes au plus, schéma écrit exactement) ; `https://`, `http://` et `mailto:nom@domaine` seulement ; aucun identifiant
+> devant l'hôte ; forme normalisée (`xn--` pour les lettres accentuées ou sosies).
+> *Confirmation* : posée par le **processus principal**, qui rejuge l'adresse : elle tient même si l'écran est compromis.
+> Elle montre l'hôte réel et l'adresse complète ; « Ne pas ouvrir » par défaut ; une seule à la fois (pas d'empilement ni de
+> harcèlement de fenêtres). L'écran ne porte aucun attribut d'adresse (ni `<a>`, ni `href`) et n'ajoute aucune fenêtre.
+> *Ce qui n'est pas promis* : la sûreté du site ouvert (hameçonnage : la personne lit l'adresse et décide) ; une adresse
+> `http://` reste lisible en chemin (dit dans la confirmation) ; le navigateur et la messagerie du poste sont hors du
+> périmètre. *Entrées de texte* : collage, dépôt et correcteur de l'éditeur ne lisent que `text/plain` ; le format interne de
+> Lexical et le HTML ne sont jamais lus par le produit, bien que `@lexical/html` et `@lexical/clipboard` soient regroupés.
+
+#### Vérifications finales exécutées [V] (2026-11-19, tête de la branche)
+
+| Commande | Résultat |
+|---|---|
+| `npm run typecheck` | réussi (aucune erreur, configurations Node et web) |
+| `npm run lint:boundaries` | « Frontières d'architecture : conformes. » |
+| `npm run licenses` | réussi : fermeture des quatre paquets Lexical contrôlée, tout en MIT ; aucun refus |
+| `node scripts/build.mjs` | « Build terminé : dist/ (63 paquets regroupés…) » (51 avant ce chantier) ; contrôle après regroupement réussi |
+| `npx vitest run` (suite complète, **avant** l'ajout « Ouvrir le lien actuel » et le dernier essai de l'étape 6) | **18 754 réussis, 19 échoués, 202 ignorés, 2 échecs attendus** (1 660 fichiers : 1 649 réussis, 6 échoués, 5 ignorés). Les 19 échecs sont **tous** ceux du lecteur OneNote facultatif, absent de cet environnement (`build/one/win32-x64/project-os-one.wasm` et son manifeste manquent ; « Le lecteur OneNote facultatif est absent ») : `documents-one.test.ts` (4), `formats-pieces.test.ts` intégration (1) et unité (1), `formats-matrix.test.ts` (1), `one-wasm-component.test.ts` (10), `one-wasm-parity.test.ts` (2). **Aucun n'est lié à ce chantier** [H : non rejoué sur la tête d'origine, mais la cause est un fichier absent du poste]. Aucun inventaire ni liste figée n'a rougi à l'ajout de `shell.openExternal`. |
+| `npx vitest run` sur 36 fichiers (tous les `editeur-*`, les `t7-*`, `access`, `licences-lib`, `paquet-sans-dependance-execution`, `bundle-net`, `b1-portee-pdfjs`, `bao3-garde-licence`, `main-shell`, `save-dialog-handler`, essais de mots, `f3b-garde-inventaire`, `recovery-fields-inventory`), tête finale | **570 réussis, 0 échoué** |
+| e2e, tête finale : `editeur-description.spec.ts` (6), `editeur-liens.spec.ts` (1), `editeur-produit-construit.spec.ts` (2) | **9 réussis, 0 échoué** |
+| e2e, 110 fichiers (tous ceux qui ouvrent une fiche ou une carte, plus `guide-captures` et le produit construit), `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs …` après `node scripts/build.mjs` | **267 réussis, 4 échoués, 1 ignoré, 7 non joués** (22,9 min). Échoués : (1) `documents-one.spec.ts` (lecteur OneNote absent, hors chantier) ; (2) `forms.spec.ts:37` et (3) `w3-5-equipe-deux-postes.spec.ts:303`, **rouges légitimes** dus à l'éditeur (EDITEUR-D2 ; les 7 « non joués » sont la suite en série de w3-5) ; (4) mon propre parcours « section repliée », qui attendait à tort le focus dans l'éditeur après un refus : corrigé depuis (voir limites), rejoué vert. `t7-description.spec.ts` (2) et `ia-anon-etape3.spec.ts` (2) : réussis après leurs passages. |
+| `node scripts/controle/check-overlaps.mjs --statique --chantier EDITEUR` (fin) | « Verdict : aucun chevauchement trouvé » ; 0 bloquant ; 1 point « à examiner par la revue » (UC-16 partagé, déjà là au départ) |
+
+Essais rouges d'abord (sorties gardées pendant la session) : conversion (module absent), e2e de l'éditeur (6 échoués sur 6 avant
+branchement), grammaire et adresses (27 échoués), ouverture d'un lien (16 échoués). Le parcours e2e de l'ouverture confirmée a
+été écrit après le gestionnaire et a passé du premier coup : sa sensibilité est prouvée par deux mutations (confirmation
+contournée dans le processus principal ; appel direct depuis l'écran), toutes deux rouges.
+
+**Mutations tuées** (en plus de celles des gardes) : conversion 5 sur 6 (la sixième, le dédoublonnage d'un texte déjà connu,
+ne change aucun résultat observable) ; règle des adresses, grammaire et garde du lien 10 sur 10 (deux avaient survécu : deux
+lignes ajoutées à la table des adresses les tuent) ; ouverture d'un lien 7 sur 7 en unité et 2 sur 2 en e2e.
+
+#### Limites [V sauf mention]
+
+- **Focus après un refus d'enregistrement** : il reste sur le bouton « Créer » ou « Enregistrer », avec l'éditeur **comme avec
+  la zone de texte de T7c** (relevé dans les deux modes par le même parcours). La fiche appelle bien `focusField` ; je n'ai
+  pas cherché pourquoi le focus ne tient pas (fichiers hors de ce chantier). L'essai prouve seulement que la règle de
+  `focusField` atteint la zone de l'éditeur. À signaler au responsable de la fiche d'une carte.
+- **Pas d'échappement** (proposition 6 de l'étude) : `**a**`, `++a++`, `- a` tapés comme texte redeviennent une marque à la
+  réouverture ; deux passages marqués collés sans espace peuvent se relire autrement ; le texte d'un lien ne peut pas porter
+  `]`. Dit au guide. La transformation de la frappe `**a**` en gras (option de la fiche) n'est **pas** faite.
+- **Lecteur d'écran** : non essayé (ni NVDA, ni axe-core, que la fiche interdit d'ajouter). Un lien, dans l'éditeur, est un
+  simple passage de texte : il n'est pas annoncé comme un lien ; le bouton « Lien » enfoncé le dit. La zone « avec ses
+  marques » reste offerte.
+- **Fenêtres natives** : la confirmation réelle d'Electron et l'ouverture réelle par le système ne sont pas vues par un essai
+  (remplacées dans l'essai par `app.evaluate`) ; les textes, le bouton par défaut et l'adresse remise au système sont prouvés.
+  À voir une fois à la main sur un poste Windows.
+- **Correcteur réel** : `replaceMisspelling` sans effet sous xvfb (aucun dictionnaire) ; chemin prouvé par `webContents.replace`
+  et par un `beforeinput` fabriqué.
+- **Glisser-déposer** : aucun glisser depuis l'éditeur ; un dépôt venu d'ailleurs insère son texte brut au point de dépôt.
+- **Documents produits et exports** : un lien y est le texte `[texte](adresse)`, pas un lien cliquable (hors mission).
+- **Recherche et export anonymisé** : limites constatées, non corrigées ici (EDITEUR-D3, EDITEUR-D4).
+- **Windows** : rien n'a été joué sous Windows dans cette session (Linux, xvfb).
+- Poids : mesuré avant le dernier ajout (quelques lignes dans le morceau de l'éditeur).
+
+#### Décisions ouvertes
+
+- Au propriétaire : questions 2 (où ouvre-t-on un lien d'une carte ?) et 3 (`![…](…)` reste du texte).
+- À la coordination : EDITEUR-D2 (deux essais d'autres zones à adapter), D3 (SAV-ANON-COURRIELS), D4 (recherche), D5 (textes à
+  verser), D6 (écarts à confirmer ou à défaire), D7 (plafond d'`access.test.ts`).
+- À l'intégration : conflit attendu sur `package.json`, le verrou, `SHIPPED`, `SCOPED_EXTERNAL`, `docs/DEPENDENCIES.md` avec
+  tout chantier de la vague qui ajoute un paquet ; preuve sur le produit assemblé à faire par l'orchestrateur.

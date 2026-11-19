@@ -175,7 +175,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // projet : aucun contenu de projet, aucune donnée personnelle ; ils servent au calcul des alertes de tout poste.
     // 84 + 1 = 85 (CAL-c, D-136 Q2, D-150) : `workcal.setPerson` — « chacun écrit les siens » : permise à tout compte au catalogue, le **service** refuse tout
     // autre compte que la personne elle-même et l'Administrateur (personne sans compte : l'Administrateur seul) ; jamais un contenu de projet.
-    expect(always.length).toBeLessThanOrEqual(85);
+    // 85 + 1 = 86 (EDITEUR : `shell.openExternal`, EDITEUR-D1, CH-129) — ouvrir le lien d'une description après une confirmation posée par le
+    // processus principal, qui rejuge l'adresse ; méthode du poste, aucune donnée de l'espace. Valeur à recaler à l'intégration.
+    expect(always.length).toBeLessThanOrEqual(86);
     expect(always.map((r) => r.method).filter((m) => m.startsWith('access.') && /Share|Owner/.test(m))).toEqual([]);
     expect(always.map((r) => r.method)).toContain('shell.notifyDesktop');
     const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
