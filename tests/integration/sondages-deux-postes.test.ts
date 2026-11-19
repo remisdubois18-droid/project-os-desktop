@@ -1,0 +1,191 @@
+/**
+ * SONDAGES, tranche 6 — équipe, plusieurs postes (résultat attendu 16 de la fiche), sur deux postes et un point réels :
+ * le poste de l'urne est gardé sur le sondage (identifiant du poste, jamais d'une personne) ; déposer un bulletin et clore
+ * sont refusés ailleurs ; ailleurs, aucun nombre de bulletins ; la clôture reçue est appliquée telle quelle, rien n'est
+ * recalculé ; une clôture reçue en second ne remplace jamais une synthèse.
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { PosError } from '../../src/core/contracts/errors';
+import { fromTemplate, INSUFFICIENT_MESSAGE } from '../../src/core/surveys';
+import { sync, world, type World } from '../fixtures/sondages/monde';
+
+let w: World | undefined;
+afterEach(async () => {
+  await w?.close();
+  w = undefined;
+});
+
+const Q = fromTemplate('satisfaction');
+const URN_ELSEWHERE = 'Les bulletins sont tenus sur le poste qui a ouvert le sondage.';
+const defs = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT * FROM survey_defs ORDER BY id`));
+const responses = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT * FROM survey_responses ORDER BY id`));
+const count = (x: BackendApp, table: string) => Number(x.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n);
+
+async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
+  try {
+    await p;
+  } catch (e) {
+    expect((e as PosError).code, (e as Error).message).toBe(code);
+    return e as PosError;
+  }
+  throw new Error(`Refus ${code} attendu`);
+}
+
+async function shared(world: World) {
+  const project = await world.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
+  await world.a.call('access.shareProject', { projectId: project.id, accountId: world.nina.id, level: 'write' });
+  return project;
+}
+
+describe('SONDAGES — poste de l’urne', () => {
+  it('le sondage garde le poste de l’urne ; ailleurs : ni bulletin, ni clôture, ni nombre de bulletins', async () => {
+    w = await world();
+    const project = await shared(w);
+    const nodeA = (await w.a.call('sync.node')).node!;
+    const nodeN = (await w.n.call('sync.node')).node!;
+    expect(nodeA).not.toBe(nodeN);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'anonymous', questionnaire: Q });
+    expect(draft.station).toBe(nodeA);
+    // Le poste annoncé doit être celui qui ouvre : un autre identifiant est refusé, rien n'est écrit.
+    await rejected(w.a.call('survey.open', { id: draft.id, rev: draft.rev, station: nodeN }), 'VALIDATION');
+    await rejected(w.a.call('survey.open', { id: draft.id, rev: draft.rev }), 'VALIDATION');
+    const open = await w.a.call('survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+    expect(open).toMatchObject({ urn: 'here', responses: 0 });
+    for (let i = 0; i < 3; i++) await w.a.call('survey.castBallot', { id: open.id, answers: { note: 4 } });
+    await sync(w.a);
+    await sync(w.n);
+
+    // Le poste de l'urne est un identifiant de poste, jamais d'une personne.
+    const row = w.n.requireSession().db.get<{ urn_station: string }>('SELECT urn_station FROM survey_defs WHERE id = ?', open.id)!;
+    expect(row.urn_station).toBe(nodeA);
+    expect([w.camille.id, w.nina.id, w.camille.name, w.nina.name]).not.toContain(row.urn_station);
+    expect(defs(w.n)).toBe(defs(w.a));
+    expect(defs(w.p)).toBe(defs(w.a));
+    // Le rejeu de l'ouverture ne crée ni compteur ni bulletin ailleurs que sur le poste de l'urne.
+    expect([count(w.n, 'survey_ballot_counts'), count(w.p, 'survey_ballot_counts'), count(w.a, 'survey_ballot_counts')]).toEqual([0, 0, 1]);
+
+    // Sur l'autre poste : le sondage est lu, sans aucun nombre de bulletins ; bulletin, vérification et clôture refusés.
+    const seen = await w.n.call('survey.get', { id: open.id });
+    expect(seen).toMatchObject({ state: 'open', urn: 'elsewhere', responses: null, station: nodeN });
+    expect(JSON.stringify(await w.n.call('survey.list', { projectId: project.id }))).not.toMatch(/"responses"/);
+    for (const attempt of [
+      w.n.call('survey.castBallot', { id: open.id, answers: { note: 5 } }),
+      w.n.call('survey.checkUrn', { id: open.id }),
+      w.n.call('survey.close', { id: open.id, rev: seen.rev }),
+    ]) {
+      const e = await rejected(attempt, 'FORBIDDEN');
+      expect(e.message).toBe(URN_ELSEWHERE);
+    }
+    expect(count(w.n, 'survey_ballot_answers')).toBe(0);
+    expect((await w.n.call('survey.get', { id: open.id })).state).toBe('open');
+    // Le poste de l'urne compte toujours ses trois bulletins.
+    expect((await w.a.call('survey.get', { id: open.id })).responses).toBe(3);
+  });
+
+  it('identifiant du poste changé depuis l’ouverture, ou compteur perdu : le poste de l’urne peut toujours clore', async () => {
+    w = await world();
+    const project = await shared(w);
+    const open1 = await w.a.call('survey.open', { id: (await w.a.call('survey.create', { projectId: project.id, mode: 'anonymous', questionnaire: Q })).id, rev: 1, station: (await w.a.call('sync.node')).node });
+    for (let i = 0; i < 5; i++) await w.a.call('survey.castBallot', { id: open1.id, answers: { note: 4 } });
+    // Le sondage désigne désormais un autre identifiant (poste réinscrit) : le compteur local fait foi.
+    w.a.requireSession().db.run(`UPDATE survey_defs SET urn_station = 'ancien-identifiant-du-poste' WHERE id = ?`, open1.id);
+    expect(await w.a.call('survey.get', { id: open1.id })).toMatchObject({ urn: 'here', responses: 5 });
+    await w.a.call('survey.castBallot', { id: open1.id, answers: { note: 5 } });
+    expect(await w.a.call('survey.close', { id: open1.id, rev: open1.rev })).toMatchObject({ state: 'closed', responses: 6 });
+    // Compteur perdu sur le poste désigné : il clôt sur zéro bulletin (aucune synthèse), le sondage n'est pas bloqué ouvert.
+    const d2 = await w.a.call('survey.create', { projectId: project.id, mode: 'anonymous', questionnaire: Q });
+    const open2 = await w.a.call('survey.open', { id: d2.id, rev: d2.rev, station: d2.station });
+    w.a.requireSession().db.run('DELETE FROM survey_ballot_counts WHERE survey_id = ?', open2.id);
+    expect(await w.a.call('survey.get', { id: open2.id })).toMatchObject({ urn: 'here', responses: 0 });
+    expect(await w.a.call('survey.close', { id: open2.id, rev: open2.rev })).toMatchObject({ state: 'closed', responses: null });
+    expect((await w.a.call('survey.results', { id: open2.id })).status).toBe('insufficient');
+  });
+
+  it('clôture sur le poste de l’urne : la synthèse reçue ailleurs est celle de l’urne, rien n’est recalculé', async () => {
+    w = await world();
+    const project = await shared(w);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'anonymous', questionnaire: Q });
+    const open = await w.a.call('survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+    const notes = [5, 4, 4, 3, 5, 2];
+    for (const note of notes) await w.a.call('survey.castBallot', { id: open.id, answers: { note, duree: true, commentaire: `Note ${note}` } });
+    await sync(w.a);
+    await sync(w.n);
+    const closed = await w.a.call('survey.close', { id: open.id, rev: open.rev });
+    expect(closed).toMatchObject({ state: 'closed', responses: 6 });
+    await sync(w.a);
+    await sync(w.n);
+    await sync(w.a);
+    expect(defs(w.p)).toBe(defs(w.a));
+    expect(defs(w.n)).toBe(defs(w.a));
+    const onN = await w.n.call('survey.results', { id: open.id });
+    expect(onN).toEqual(await w.a.call('survey.results', { id: open.id }));
+    expect(onN).toMatchObject({ status: 'ok', responses: 6 });
+    expect(onN.questions.find((q) => q.key === 'note')).toMatchObject({ kind: 'number', answered: 6, mean: 3.83, min: 2, max: 5 });
+    expect((await w.n.call('survey.get', { id: open.id })).responses).toBe(6);
+    // Un sondage anonyme clos ne se rouvre nulle part.
+    const seen = await w.n.call('survey.get', { id: open.id });
+    await rejected(w.n.call('survey.open', { id: open.id, rev: seen.rev, station: seen.station }), 'VALIDATION');
+  });
+
+  it('deux clôtures : une seule gagne ; une clôture reçue en second ne vide ni ne remplace la synthèse', async () => {
+    w = await world();
+    const project = await shared(w);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'anonymous', questionnaire: Q });
+    const open = await w.a.call('survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+    for (let i = 0; i < 6; i++) await w.a.call('survey.castBallot', { id: open.id, answers: { note: 4 } });
+    await sync(w.a);
+    await sync(w.n);
+    const closed = await w.a.call('survey.close', { id: open.id, rev: open.rev });
+    // Seconde clôture sur le même poste : refusée (déjà clos), rien ne change.
+    await rejected(w.a.call('survey.close', { id: open.id, rev: closed.rev }), 'VALIDATION');
+    await sync(w.a);
+    await sync(w.n);
+    const good = defs(w.n);
+    expect(good).toBe(defs(w.a));
+    // Une clôture « vide », rejouée après coup sur l'autre poste comme le ferait la synchronisation : acceptée sans effet.
+    const replayCtx = w.contextsN.get('sync')!;
+    const empty = { status: 'insufficient' as const, responses: null, message: INSUFFICIENT_MESSAGE, questions: [] };
+    const second = await replayCtx.capture.replay({
+      id: '01990000-0000-7000-8000-000000000001',
+      method: 'survey.recordClosing',
+      params: { id: open.id, rev: open.rev, results: empty },
+      createdIds: [],
+      accountId: w.camille.id,
+      accountName: w.camille.name,
+    });
+    expect(second.ok).toBe(true);
+    expect(defs(w.n)).toBe(good);
+    expect((await w.n.call('survey.results', { id: open.id })).status).toBe('ok');
+    // Appelée directement, la méthode de rejeu est refusée.
+    await rejected(w.n.call('survey.recordClosing', { id: open.id, rev: open.rev, results: empty }), 'FORBIDDEN');
+  });
+
+  it('sondage nominatif : définition et réponses suivent le projet sur les trois postes, sans rejeu divergent', async () => {
+    w = await world();
+    const project = await shared(w);
+    const draft = await w.a.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: Q });
+    const open = await w.a.call('survey.open', { id: draft.id, rev: draft.rev });
+    await w.a.call('survey.answer', { surveyId: open.id, respondentName: 'Ana', answers: { note: 5 } });
+    await sync(w.a);
+    await sync(w.n);
+    // Nina saisit une réponse et remplace celle d'Ana, pendant que Camille en saisit une autre.
+    await w.n.call('survey.answer', { surveyId: open.id, respondentName: 'Bo', answers: { note: 3 } });
+    await w.n.call('survey.answer', { surveyId: open.id, respondentName: 'Ana', answers: { note: 1 }, onDuplicate: 'replace' });
+    await w.a.call('survey.answer', { surveyId: open.id, respondentName: 'Cy', answers: { note: 4 } });
+    await sync(w.n);
+    await sync(w.a);
+    await sync(w.n);
+    await sync(w.a);
+    expect(responses(w.a)).toBe(responses(w.p));
+    expect(responses(w.n)).toBe(responses(w.p));
+    expect((await w.a.call('survey.responses', { surveyId: open.id })).map((r) => [r.respondentName, r.answers.note]).sort()).toEqual([['Ana', 1], ['Bo', 3], ['Cy', 4]]);
+    const current = await w.n.call('survey.get', { id: open.id });
+    await w.n.call('survey.close', { id: open.id, rev: current.rev });
+    await sync(w.n);
+    await sync(w.a);
+    expect(defs(w.a)).toBe(defs(w.p));
+    expect(defs(w.n)).toBe(defs(w.p));
+    expect((await w.a.call('survey.get', { id: open.id })).state).toBe('closed');
+  });
+});

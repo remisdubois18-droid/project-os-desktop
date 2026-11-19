@@ -375,6 +375,24 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // T7b : `setDetails` écrit toujours les deux valeurs (responsable et échéance, absolues) : aucun champ n'est versé seul (`none`, limite écrite) ; `markConverted` ne saisit rien.
   'checklist.setDetails': none(),
   'checklist.markConverted': none(),
+  /* ------------------------------------------------------------ SONDAGES (D-258) — sondages d'un projet (`survey_defs`, `survey_responses` répliquées ; bulletins propres au poste) */
+  // Rien du contenu d'une réponse n'est jamais versé : `survey.answer` est `none`. Le résultat figé d'une clôture n'est pas saisi.
+  'survey.create': none(),
+  'survey.update': none(),
+  'survey.copy': none(),
+  'survey.open': none(),
+  'survey.close': none(),
+  'survey.remove': none(),
+  'survey.answer': none(),
+  'survey.removeResponse': none(),
+  'survey.recordClosing': none(),
+  'survey.castBallot': station('bulletins anonymes de ce poste (`survey_ballot_answers`, `survey_ballot_counts`), propres au poste de l’urne : ni réplication, ni capture, ni événement'),
+  'survey.responses': station('n’écrit rien : lecture des réponses nominatives, classée « écriture » pour suivre le droit de modifier le projet'),
+  'survey.exportResponses': station('n’écrit rien dans l’espace : fichier exporté à un emplacement choisi, hors de l’espace'),
+  'survey.exportForm': station('n’écrit rien dans l’espace : fichier de questionnaire écrit à un emplacement choisi'),
+  // Journalisée sous `survey.answer` (rien du contenu d'une réponse n'est versé).
+  'survey.importResponse': none(),
+  'survey.checkUrn': station('n’écrit rien : vérification avant l’ouverture d’une urne'),
   /* ------------------------------------------------------------ Colonnes du tableau Kanban (D1B, tables répliquées `board_*`) */
   // `boards/service.ts` : `label` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou
   // `none`, jamais `update`. `board.updateColumn` et `board.setDisplay` porteraient un libellé saisi (`whole`), mais l'essai
