@@ -29,7 +29,7 @@ describe('choix par défaut : une connexion de ce poste d’abord', () => {
   });
 });
 
-describe('demande « ne rien conserver » : seulement là où un paramètre est documenté', () => {
+describe('paramètre « store: false » : pour le seul service OpenAI en ligne (effet non vérifié)', () => {
   it('service OpenAI en ligne : la demande est prévue ; sur ce poste (Ollama, LM Studio, même protocole) : jamais', () => {
     expect(retentionPlan({ providerId: 'openai', protocol: 'openai', sendsOutside: true }).noRetention).toBe(true);
     expect(retentionPlan({ providerId: 'openai', protocol: 'openai', sendsOutside: false }).noRetention).toBe(false);
@@ -68,12 +68,12 @@ describe('ce que l’aperçu dit, d’après le corps qui part', () => {
   const sent = JSON.stringify(chatBody('openai', { ...settings, noRetention: true }, req));
   const plain = JSON.stringify(chatBody('openai', settings, req));
 
-  it('demande envoyée : dite, avec la réserve « pas une garantie »', () => {
+  it('paramètre transmis : dit, avec « non vérifié » et la réserve « pas une garantie »', () => {
     expect(retentionNotice(sent, true)).toBe(RETENTION_REQUESTED);
     expect(RETENTION_REQUESTED).toContain('store: false');
     expect(RETENTION_REQUESTED).toContain('n’est pas une garantie');
   });
-  it('service sans réglage documenté : dit honnêtement', () => {
+  it('service sans réglage connu : dit honnêtement', () => {
     expect(retentionNotice(plain, true)).toBe(RETENTION_NOT_SENT);
     expect(RETENTION_NOT_SENT).toContain('Aucune demande « ne rien conserver » n’est envoyée');
     expect(RETENTION_NOT_SENT).toContain('ses conditions de conservation s’appliquent');

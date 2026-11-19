@@ -418,6 +418,25 @@ function deepUnmask(value: unknown, mask: Pick<TextMask, 'table' | 'literals'>, 
 }
 
 /**
+ * Retraduit une réponse brute (JSON dans ses valeurs, sinon texte simple) et rend **à part** les étiquettes que ce poste
+ * n'a pas posées, sans rien ajouter au texte : à l'appelant de refuser ou de dire (relance 1, M6 : une étiquette
+ * inconnue n'est jamais écrite dans un champ ni dans une proposition).
+ */
+export function unmaskReplyChecked(raw: string, mask: Pick<TextMask, 'table' | 'literals'>): { text: string; unknown: string[] } {
+  const json = extractJsonObject(raw);
+  if (json && typeof json === 'object' && !Array.isArray(json)) {
+    const unknown: string[] = [];
+    return { text: JSON.stringify(deepUnmask(json, mask, unknown)), unknown };
+  }
+  return unmaskText(raw, mask);
+}
+
+/** Étiquettes déjà écrites dans un texte (forme exacte de ce poste) : elles ne sont pas « inconnues » dans une réponse. */
+export function labelsWrittenIn(text: string): ReadonlySet<string> {
+  return maskText(text, NO_KNOWN_DATA).literals;
+}
+
+/**
  * Retraduit la réponse brute d'un assistant. Une réponse JSON est retraduite **dans ses valeurs** puis réécrite (un nom
  * qui porte un guillemet ne casse pas le JSON) ; la mention d'une étiquette inconnue rejoint son champ `answer` s'il
  * existe. Une réponse en texte simple est retraduite telle quelle, la mention en dernière ligne.
