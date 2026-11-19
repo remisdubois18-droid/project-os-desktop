@@ -10,6 +10,9 @@
  * Tout ce qui pourrait être un choix est un **paramètre** (`WeightedScoreOptions`), jamais codé en dur : bornes des notes
  * et des poids, traitement d'une note manquante (`incomplete` : ni score ni rang — jamais 0 ; `ignore` : score sur les
  * seuls critères notés), égalités (`competition` : 1, 2, 2, 4 ; `dense` : 1, 2, 2, 3 ; tolérance `epsilon`).
+ * Tolérance des égalités (`epsilon`) : elle **s'enchaîne d'une ligne à la suivante** dans l'ordre du classement. Chaque score
+ * est comparé au précédent, pas au premier du groupe : A, B, C à 0,8 point d'écart chacun avec `epsilon` = 1 partagent le même
+ * rang, bien que A et C diffèrent de 1,6 point. Choisir `epsilon` très petit (arrondi de calcul) plutôt qu'un seuil d'écart.
  * Une note ou un poids hors bornes, des bornes vides ou inversées : refus (`RangeError`), jamais une valeur inventée.
  */
 

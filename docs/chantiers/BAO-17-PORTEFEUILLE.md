@@ -417,3 +417,56 @@ accordés par la coordination.
   - Décisions ouvertes : Q1 à Q3 (propositions prudentes appliquées, réversibles) ; DEM-BAO17-1 à 8. Rien n'est annoncé
     terminé : l'orchestrateur intègre et vérifie sur le produit assemblé.
 
+
+2026-11-19 — **Relance 1** (corrections de la relecture adverse indépendante). Partie de `claude/bao-17-portefeuille`. Aucun fichier
+  hors liste ; ni `.github/`, ni registre, ni STATUS, ni DECISIONS, ni § 8 de `CONTRACTS.md` ; DEM-BAO17-1 à 8 inchangées ;
+  échecs du lecteur OneNote non touchés. Note de poste : `node_modules` était absent du conteneur (le `typecheck` de départ
+  sortait en erreur « type 'node' introuvable ») ; `npm ci` l'a installé, puis `typecheck` : 0.
+  1. **Chemin « sans droit » des écrans — fait.** `loadPriorities` est exporté (`PrioritiesPanel.tsx` l. 318) ; la lecture de la
+     feuille de route est extraite en `loadRoadmap` (`RoadmapPanel.tsx` l. 135, utilisée par `RoadmapPanel`). Essai
+     `tests/unit-web/bao17-droits-ecran.test.ts` : l'aperçu des droits est simulé au niveau du client (`access.status`,
+     `access.myPermissions` → « refusé » ou « selon l'élément ») pour que le **vrai** `callIfAllowed` s'exécute (simuler
+     `permissionFor` seul ne l'atteint pas : `callIfAllowed` lit `decisionFor` dans son module) ; résultat `null` (état
+     « refusé ») et aucune lecture `portfolio.*` partie. Cas « droit accordé » : une lecture, notes modifiables seulement pour
+     un projet actif lu et permis. Rouge d'abord : `loadPriorities is not a function` (sortie gardée au bloc-notes,
+     `rouge1.txt`). Mutation : `call` à la place de `callIfAllowed` dans les deux chargeurs → 3 essais rouges.
+  2. **Promesse rejetée — fait.** Nouvelle aide `runForm` (`priorities/model.ts` l. 63-65), employée dans le formulaire
+     (`PrioritiesPanel.tsx` l. 67, envoi) et dans la modification d'un critère (l. 117 ; appel de `onSaveCriterion` ; la bannière reste posée
+     par `run`). Essai : la promesse se résout, la suite ne s'exécute pas. Rouge d'abord (`runForm is not a function`) ;
+     mutation (`.then(onDone)` sans rattrapage) → rouge. Limite : le formulaire lui-même n'est pas rendu dans un navigateur par
+     un essai (pas de jsdom dans le dépôt) ; c'est `runForm` qui est essayé, et l'e2e des priorités passe toujours.
+  3. **Projet prêté — fait côté texte, pas côté écran.** La ligne `PortfolioPriorityRow` ne dit pas si ce poste a prêté ou donné
+     le projet ; la garde (`lentWriteGate`) ne refuse que sans l'accord de la personne (2 minutes). L'exclure à l'écran
+     demanderait d'ajouter une donnée au contrat : non fait. Phrase du guide nuancée (`docs/guide/07-portefeuille.md`, ligne
+     « Droits ») : clôturé ou archivé ne se note pas ; prêté ou donné : accord habituel, sinon refus dit en bandeau. Commentaire
+     de `priorities.ts` (en-tête) corrigé de même.
+  4. **Mineurs.**
+     - Règle « (note − 1) / 4 » générée : `valueRuleText(bounds)` (`backend/modules/portfolio/priorities.ts`, avant
+       `PRIORITY_RULES`), employée avec `PRIORITY_BOUNDS.score`. Essai (autres bornes : « (note − 0) / 10 »).
+     - Étape en cours introuvable : nouvel état `'unknown'` (contrat `PortfolioRoadmapPhase`, ajout dans ma propre interface ;
+       `core/portfolio/roadmap.ts` l. 53-56) ; `current === null` reste « toutes passées ». Aucune étape « dépassée » dans le cas
+       neutre. L'écran n'emploie pas `state` : aucun changement d'affichage.
+     - Retirer une note (`null`) sur un critère mis de côté : **accepté** (`priorities.ts`, garde de `setScore` : seules les notes
+       non nulles sont refusées). Lecture de la consigne : « est accepté par l'API » comme comportement à obtenir (avant :
+       refusé). Essai d'intégration ajouté dans `bao17-priorites.test.ts` ; rouge d'abord (« est mis de côté : remettez-le pour
+       noter »). À confirmer par la coordination si l'intention était inverse.
+     - Tolérance des égalités : documentée dans l'en-tête de `weighted-score.ts` (elle s'enchaîne d'une ligne à la suivante) ;
+       essai de caractérisation (A, B, C à 0,8 point, `epsilon` = 1 : les trois ex aequo).
+     - Guide : critères portent le nom de leur auteur (créateur et dernier modificateur), dans ce que lisent les lecteurs du
+       portefeuille ; l'écran ne l'affiche pas (précisé).
+     - Banc `portfolio-perf.test.ts` relancé (`PORTFOLIO_BENCH=1`, 3/3). **Il ne mesure ni `portfolio.roadmap` ni
+       `portfolio.priorities`** (fichier d'un autre responsable, non modifié) : mesures ci-dessous = lectures existantes seulement,
+       sans effet de ce chantier. Médiane / max en ms : 5×100 : overview 0,3 / 0,5, dependencies 1,3 / 1,8, workload semaine
+       13,2 / 14,4 ; 12×250 : overview 0,7 / 0,8, dependencies 6,8 / 8,1, workload semaine 58,8 / 61,0 ; 30×400 (12 000 objets) :
+       overview 2,1 / 5,2, dependencies 32,3 / 34,4, targets 81,7 / 104,2, workload semaine 228,2 / 365,9, mois 173,9 / 234,0.
+  - Commandes exécutées (décomptes recopiés des sorties) : `npm ci` (410 paquets) ; `npm run typecheck` : sortie 0 (au début :
+    2, `node_modules` absent) ; `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-17` : « aucun chevauchement
+    trouvé » ; `npm run lint:boundaries` : conformes ; `npx vitest run` (essais rouges, `bao17-droits-ecran` + `bao17-relance1`) :
+    8 échoués / 1 réussi, puis 9/9 ; `bao17-priorites` (intégration) rouge 1 échoué / 3 réussis, puis 4/4 ; mutations de
+    `bao17-droits-ecran` : 4 échoués / 1 réussi ; essais touchés (14 fichiers : `bao17-*` unit, unit-web et intégration,
+    `aud-3-pluriels`, `e-methode-mots`, `cal-charge-pret`, `recovery-fields-ecrans`, `f3b-garde-inventaire`) : 185/185 ;
+    `PORTFOLIO_BENCH=1 npx vitest run tests/integration/portfolio-perf.test.ts` : 3/3 ; `node scripts/build.mjs` : sortie 0 ;
+    `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao17-priorites.spec.ts tests/e2e/bao17-feuille-de-route.spec.ts
+    --trace off` : 2/2.
+  - Non relancé : la suite complète (inchangée depuis la section précédente ; 27 échecs classés plus haut, dont 6 listes figées en
+    Demandes et 19 du lecteur OneNote). Rien n'est annoncé terminé : l'orchestrateur intègre et vérifie sur le produit assemblé.

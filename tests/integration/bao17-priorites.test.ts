@@ -109,7 +109,11 @@ describe('BAO-17 — priorités du portefeuille', () => {
       ['Risque', true],
     ]);
     await expect(w.app.call('portfolio.setScore', { projectId: w.alpha.id, criterionId: risque.id, score: 2 })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Retirer une note (`null`) sur un critère mis de côté est accepté (rangement) ; la note disparaît, la remise la retrouve absente.
+    expect(await w.app.call('portfolio.setScore', { projectId: w.alpha.id, criterionId: risque.id, score: null })).toEqual({ projectId: w.alpha.id, criterionId: risque.id, score: null });
+    expect((await w.app.call('portfolio.priorities', {})).rows[0]!.scores).toEqual({ [valeur.id]: 5 });
     await w.app.call('portfolio.archiveCriterion', { id: risque.id, archived: false });
+    await w.app.call('portfolio.setScore', { projectId: w.alpha.id, criterionId: risque.id, score: 1 });
     pr = await w.app.call('portfolio.priorities', {});
     expect(pr.rows.map((r) => r.state)).toEqual(['complete', 'complete', 'incomplete']);
 
