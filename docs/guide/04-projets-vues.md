@@ -1237,6 +1237,10 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
   **ne garde pas** la disposition (les formes sont rangées en colonnes), ni les losanges de décision, ni les couleurs,
   ni les couloirs dessinés : la forme et le couloir d’une étape sont écrits dans son libellé (« Décision : Avis
   favorable ? [Direction] »). L’application le rappelle avant d’exporter.
+- **Exporter en PDF…** : le dessin, puis le **plan textuel** du schéma, sur une page A4 en paysage, avec la référence
+  du document, sa version et la date de production. Un grand schéma est réduit pour tenir dans la largeur de la page.
+- **Exporter en PNG…** : une image du dessin, sur fond blanc, deux fois plus fine que l’affichage (une fois pour un
+  très grand schéma).
 
 ### Limites à connaître
 
@@ -1244,6 +1248,8 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
   pas dans un schéma ; d’un texte mis en forme, seul le texte est gardé.
 - Un schéma compte au plus 2 000 nœuds et 10 000 liens ; son fichier, 4 Mio.
 - Dans l’image exportée, un libellé trop long pour son nœud est coupé et fini par « … » ; le plan le garde en entier.
+- Les liens sont des traits droits : deux liens de sens opposés entre les mêmes nœuds se superposent (une flèche à
+  chaque bout) ; leurs libellés et le plan les distinguent.
 - Un fichier de schéma modifié hors de l’application est relu avec méfiance : s’il n’est plus valide, l’application
   refuse de l’ouvrir et le dit ; les versions précédentes restent dans l’onglet « Documents ».
 - Dans l’onglet « Documents », le bouton **Ouvrir dans Schémas** mène au schéma. « Ouvrir pour modifier » lancerait un
