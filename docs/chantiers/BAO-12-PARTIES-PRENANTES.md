@@ -420,3 +420,33 @@ changement : « aucun chevauchement trouvé » (0 bloquant ; 2 points à examine
   **équivalente** : retirer le contrôle « l'origine est une partie prenante » ne change aucun résultat, une case n'étant
   construite que pour une partie prenante (essai « lien vers un élément non lu » vert dans les deux cas).
 - **Limites** : D7 (même lettre sur deux postes), D8 (droit par type), D9 (historique) ; aucun essai sur deux postes réels.
+
+2026-11-19 — **étape 3 livrée sur la branche (plan de communication relié aux communications et aux rappels)**.
+
+- **UC** : UC-16 (les lignes du plan sont des éléments suivis, présents dans les rappels).
+- **Fichiers** : créés `src/core/stakeholders/plan.ts`, `src/renderer/features/stakeholders/CommunicationPlan.tsx`,
+  `tests/unit/bao12-plan-rappels.test.ts`, `tests/e2e/bao12-plan.spec.ts` ; modifiés (mes fichiers)
+  `src/core/stakeholders/{index,recommended}.ts` (type d'exemple « Communication prévue », ses statuts, partie `plan` du
+  bloc, ajoutés seulement s'ils manquent ; un type de même clé qui ne convient pas n'est ni remplacé ni désigné),
+  `StakeholdersTab.tsx` (sous-onglet), `tests/unit/bao12-{carte,recommande}.test.ts` et
+  `tests/integration/bao12-{config,ia-masquage}.test.ts` (attendus de l'exemple complétés ; une ligne du plan dans l'essai
+  de masquage) ; fichier partagé `docs/guide/15-communications.md` (sous-section « Plan de communication », ajout seul).
+- **Aucun changement** de `src/core/reminders/**`, de `src/renderer/features/communications/**` ni du contrat des
+  communications : `git diff --stat 9f965d0 -- src/core/reminders src/renderer/features/communications src/core/contracts
+  src/core/studio src/core/methods src/core/access src/backend/modules/sync src/backend/modules/backup
+  src/backend/modules/providers .github` est vide (9f965d0 : départ de la branche). Le module n'importe pas `features/communications` (`ctx.showTab('communications')`).
+- **Rouge d'abord** : `bao12-plan-rappels` lancé avant `plan.ts` (`computeCommunicationPlan is not a function`).
+- **Vérifications exécutées** :
+  - `npx vitest run tests/unit/bao12-plan-rappels.test.ts` : 10 réussis (dont `computeReminders` appelé tel quel : échéance
+    dans l'horizon → « Échéances proches » ; dépassée → « En retard » ; faite, annulée ou lointaine → rien) ;
+  - `npx vitest run tests/integration/bao12-ia-masquage.test.ts` : 5 réussis (ligne du plan : titre sous étiquette) ;
+  - `npm run typecheck`, `npm run lint:boundaries` : verts ;
+  - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao12-plan.spec.ts` : 1 réussi (ligne créée depuis
+    l'écran avec destinataire et communication proposés ; centre « Rappels » : « Échéances proches » et « En retard » ;
+    « Ouvrir les communications » ; communication renommée → « introuvable », archivée → « archivée » ; ligne faite → sortie
+    des rappels).
+- **Mutations** : 8 tuées sur 8 (retard d'une ligne faite ; titre en double tenu pour trouvé ; archivée dite introuvable ;
+  comparaison exacte au lieu de `normalizeLabel` ; non lu dit introuvable ; type du plan sans échéance accepté ; destinataire
+  hors partie prenante accepté ; plan existant remplacé — cette dernière avait d'abord survécu : essai ajouté).
+- **Limites** : aucune répétition (BAO-18) ni envoi (BAO-9) ; communication renommée non suivie (le plan garde un titre, par
+  choix de la fiche) ; D3 (liste « référence » vers l'IA non prouvable ici).

@@ -15,7 +15,7 @@
  * (`recommendedAdditions`) ne sert que ses trois modules (demande D1 de la fiche : aide commune à extraire par la coordination).
  */
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
-import { STAKEHOLDERS_MODULE_ID, validateStakeholdersConfig, type StakeholderTypeConfig, type StakeholdersConfig } from './config';
+import { STAKEHOLDERS_MODULE_ID, crossCheckStakeholdersConfig, validateStakeholdersConfig, type StakeholderTypeConfig, type StakeholdersConfig } from './config';
 
 export const RECOMMENDED_STAKEHOLDER_TYPE: ObjectTypeDef = {
   key: 'partie_prenante',
@@ -78,6 +78,58 @@ export const RECOMMENDED_STAKEHOLDER_WORKFLOW: WorkflowDef = {
     { from: ['sortie'], to: 'identifiee', label: 'Reprendre le suivi' },
   ],
 };
+
+/**
+ * Type d'exemple d'une ligne du plan de communication : quoi communiquer, à qui, pour quand. L'échéance (rôle `due`) la fait
+ * entrer dans les rappels. La fréquence est une **information** : aucune répétition automatique. Rien n'est envoyé.
+ */
+export const RECOMMENDED_PLAN_TYPE: ObjectTypeDef = {
+  key: 'communication_prevue',
+  label: 'Communication prévue',
+  pluralLabel: 'Plan de communication',
+  refPrefix: 'CP',
+  titleLabel: 'Objet de la communication',
+  description: 'Communication à faire à une partie prenante, avec une échéance. Configuration d’exemple, modifiable dans Méthodes. L’application n’envoie rien.',
+  traits: [],
+  workflow: 'communication_prevue',
+  fields: [
+    { key: 'destinataire', label: 'Destinataire', type: 'reference', refType: 'partie_prenante', description: 'La partie prenante à qui la communication s’adresse.' },
+    { key: 'communication', label: 'Communication', type: 'text', description: 'Titre d’une communication du projet (onglet « Communications »), à copier le moment venu.' },
+    { key: 'echeance', label: 'Échéance', type: 'date', description: 'Date à laquelle la communication doit être faite. Elle apparaît dans les rappels.' },
+    {
+      key: 'frequence',
+      label: 'Fréquence',
+      type: 'enum',
+      description: 'Information seulement : aucune ligne n’est répétée automatiquement.',
+      options: [
+        { key: 'ponctuelle', label: 'Ponctuelle' },
+        { key: 'hebdomadaire', label: 'Chaque semaine' },
+        { key: 'mensuelle', label: 'Chaque mois' },
+        { key: 'a_chaque_jalon', label: 'À chaque jalon' },
+      ],
+    },
+    { key: 'responsable', label: 'Responsable', type: 'person', description: 'Personne qui fait la communication.' },
+  ],
+  roles: { due: 'echeance', assignee: 'responsable' },
+};
+
+export const RECOMMENDED_PLAN_WORKFLOW: WorkflowDef = {
+  key: 'communication_prevue',
+  label: 'Suivi du plan de communication',
+  initial: 'a_faire',
+  states: [
+    { key: 'a_faire', label: 'À faire', category: 'todo' },
+    { key: 'faite', label: 'Faite', category: 'done' },
+    { key: 'annulee', label: 'Annulée', category: 'cancelled' },
+  ],
+  transitions: [
+    { from: ['a_faire'], to: 'faite', label: 'Marquer comme faite' },
+    { from: ['a_faire'], to: 'annulee', label: 'Annuler' },
+    { from: ['faite', 'annulee'], to: 'a_faire', label: 'Rouvrir' },
+  ],
+};
+
+const RECOMMENDED_PLAN: NonNullable<StakeholdersConfig['plan']> = { typeKey: 'communication_prevue', audienceField: 'destinataire', communicationField: 'communication' };
 
 /** Libellés d'exemple des quatre cases d'angle (clés d'options de l'exemple) ; les autres cases n'en ont pas. */
 const RECOMMENDED_CELLS: NonNullable<StakeholderTypeConfig['cells']> = [
@@ -155,6 +207,18 @@ export function withRecommendedStakeholders(def: MethodDefinition): MethodDefini
     const next: StakeholdersConfig = { ...current };
     const raci = recommendedRaci(out, current);
     if (!next.raci && raci) next.raci = raci;
+    if (!next.plan) {
+      // Le type du plan vise le premier type de partie prenante du bloc. Un type de même clé déjà là est gardé tel quel ; s'il
+      // ne convient pas (pas d'échéance, pas de destinataire), aucun plan n'est désigné plutôt qu'un bloc invalide.
+      if (!out.objectTypes.some((t) => t.key === RECOMMENDED_PLAN_TYPE.key)) {
+        const planType = structuredClone(RECOMMENDED_PLAN_TYPE);
+        planType.fields.find((f) => f.key === 'destinataire')!.refType = current.types[0]!.typeKey;
+        out.objectTypes.push(planType);
+        if (!out.workflows.some((w) => w.key === RECOMMENDED_PLAN_WORKFLOW.key)) out.workflows.push(structuredClone(RECOMMENDED_PLAN_WORKFLOW));
+      }
+      const candidate: StakeholdersConfig = { ...next, plan: structuredClone(RECOMMENDED_PLAN) };
+      if (crossCheckStakeholdersConfig({ types: candidate.types, plan: candidate.plan }, out).filter((i) => i.path?.includes('.plan')).length === 0) next.plan = candidate.plan;
+    }
     modules[STAKEHOLDERS_MODULE_ID] = next;
   }
   out.modules = modules;
@@ -185,5 +249,6 @@ export function recommendedStakeholderAdditions(def: MethodDefinition): string[]
     const labels = now.raci.activityTypes.map((k) => `« ${after.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k} »`).join(', ');
     out.push(`matrice RACI sur ${labels}`);
   }
+  if (now?.plan && !before?.plan) out.push(`plan de communication (« ${after.objectTypes.find((t) => t.key === now.plan!.typeKey)?.pluralLabel ?? now.plan.typeKey} »)`);
   return out;
 }

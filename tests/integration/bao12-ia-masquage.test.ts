@@ -96,6 +96,24 @@ describe('parties prenantes et envoi à une IA en ligne', () => {
     expect(text).not.toContain('Rochebrune');
   });
 
+  it('ligne du plan de communication : son titre et son destinataire partent sous étiquette', async () => {
+    const claire = await app.call('items.create', { projectId, typeKey: 'partie_prenante', title: NOMS.claire, fields: { personne: NOMS.claire } });
+    await app.call('items.create', {
+      projectId,
+      typeKey: 'communication_prevue',
+      title: `Point mensuel avec ${NOMS.claire}`,
+      fields: { destinataire: claire.id, communication: `Point pour ${NOMS.claire}`, echeance: '2026-12-01' },
+    });
+    const c = await connect();
+    const input: AskInput & { assistant: 'project' } = { configId: c.id, assistant: 'project', task: 'project.question', projectId, perimeter: { typeKeys: ['partie_prenante', 'communication_prevue'] }, question: 'Quelles communications sont prévues ?' };
+    const preview = await app.call('providers.askPreview', input);
+    await app.call('providers.ask', { ...input, fingerprint: preview.fingerprint });
+    const body = chats().at(-1)!.body;
+    expect(body).not.toContain(NOMS.claire);
+    expect(body).not.toContain('Vasselin');
+    expect(body).toContain('Point mensuel avec Personne 1');
+  });
+
   it('LIMITE : sans personne choisie, un nom écrit seulement dans le titre part en clair', async () => {
     await app.call('items.create', { projectId, typeKey: 'partie_prenante', title: NOMS.octave, fields: { influence: 'forte', interet: 'fort' } });
     const text = await sentText('Qui est concerné ?');

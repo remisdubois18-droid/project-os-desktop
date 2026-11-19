@@ -27,7 +27,11 @@ describe('bloc modules.stakeholders', () => {
   it('type absent, champ absent, champ de mauvaise sorte : problème nommé', () => {
     const b1 = block();
     b1.types[0]!.typeKey = 'inconnu';
-    expect(messages(b1)).toEqual(['modules.stakeholders.types.0.typeKey : Type d’élément inconnu : inconnu.']);
+    expect(messages(b1)).toEqual([
+      'modules.stakeholders.types.0.typeKey : Type d’élément inconnu : inconnu.',
+      // Le plan de communication de l'exemple vise ce type : il le dit aussi.
+      'modules.stakeholders.plan.audienceField : Destinataire : le champ « Destinataire » doit désigner un type de partie prenante.',
+    ]);
     const b2 = block();
     b2.types[0]!.influenceField = 'absent';
     expect(messages(b2)).toEqual(['modules.stakeholders.types.0.influenceField : Influence : champ « absent » inconnu dans le type « partie_prenante ».']);

@@ -14,9 +14,10 @@ import { Button, EmptyState, FormField, Tabs } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './NewStakeholderDialog';
+import { CommunicationPlanView } from './CommunicationPlan';
 import { RaciMatrixView } from './RaciMatrix';
 
-type SubTab = 'registre' | 'raci';
+type SubTab = 'registre' | 'raci' | 'plan';
 
 function OpenButton({ row, ctx }: { row: StakeholderRow; ctx: ProjectContext }) {
   return (
@@ -191,13 +192,18 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   const personField = cfg.personField ? type.fields.find((f) => f.key === cfg.personField) : undefined;
   const writable = projectWritable(ctx.project);
 
-  const tabs: { key: SubTab; label: string }[] = [{ key: 'registre', label: 'Registre et carte' }, ...(state.config.raci ? [{ key: 'raci' as const, label: 'Matrice RACI' }] : [])];
+  const tabs: { key: SubTab; label: string }[] = [
+    { key: 'registre', label: 'Registre et carte' },
+    ...(state.config.raci ? [{ key: 'raci' as const, label: 'Matrice RACI' }] : []),
+    ...(state.config.plan ? [{ key: 'plan' as const, label: 'Plan de communication' }] : []),
+  ];
   const active = tabs.some((t) => t.key === tab) ? tab : 'registre';
 
   return (
     <div className="stk">
       {tabs.length > 1 && <Tabs tabs={tabs} active={active} onChange={setTab} label="Parties prenantes" />}
       {active === 'raci' && <RaciMatrixView ctx={ctx} config={state.config} />}
+      {active === 'plan' && <CommunicationPlanView ctx={ctx} config={state.config} />}
       {active === 'registre' && (
         <>
           <div className="stk-toolbar">

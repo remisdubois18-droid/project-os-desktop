@@ -28,10 +28,14 @@ describe('exemple recommandé des parties prenantes', () => {
     ]);
     expect(after.workflows.some((w) => w.key === 'partie_prenante')).toBe(true);
     expect(resolveStakeholdersConfig(after).config!.types[0]).toMatchObject({ typeKey: 'partie_prenante', personField: 'personne' });
-    expect(recommendedStakeholderAdditions(before).slice(0, 3)).toEqual([
+    expect(recommendedStakeholderAdditions(before)).toEqual([
       'type d’élément « Partie prenante »',
+      'type d’élément « Communication prévue »',
       'statuts « Suivi des parties prenantes »',
+      'statuts « Suivi du plan de communication »',
       'configuration « Parties prenantes » (registre et carte)',
+      'matrice RACI sur « Actions »',
+      'plan de communication (« Plan de communication »)',
     ]);
   });
 
@@ -49,11 +53,13 @@ describe('exemple recommandé des parties prenantes', () => {
     const now = typeOf(after)!;
     expect({ ...now, fields: now.fields.filter((f) => f.key !== 'personne') }).toEqual(kept);
     expect(now.fields.at(-1)).toMatchObject({ key: 'personne', type: 'person' });
-    expect(after.workflows).toEqual(before.workflows);
-    expect(after.objectTypes.length).toBe(before.objectTypes.length);
+    // Seuls ajouts hors du type gardé : le type du plan de communication et ses statuts (étape 3).
+    expect(after.workflows.filter((w) => w.key !== 'communication_prevue')).toEqual(before.workflows);
+    expect(after.objectTypes.map((t) => t.key)).toEqual([...before.objectTypes.map((t) => t.key), 'communication_prevue']);
+    expect(after.objectTypes.slice(0, -1).filter((t) => t.key !== 'partie_prenante')).toEqual(before.objectTypes.filter((t) => t.key !== 'partie_prenante'));
     // L'échelle de « Cinq temps » va de la plus forte à la plus faible : le bloc le dit, la carte reste dans le bon sens.
     expect(resolveStakeholdersConfig(after).config!.types[0]).toMatchObject({ scale: 'descending', personField: 'personne' });
-    expect(recommendedStakeholderAdditions(before).slice(0, 2)).toEqual([
+    expect(recommendedStakeholderAdditions(before).filter((a) => a.includes('Partie prenante') || a.includes('configuration'))).toEqual([
       'champ « Personne » du type « Partie prenante »',
       'configuration « Parties prenantes » (registre et carte)',
     ]);

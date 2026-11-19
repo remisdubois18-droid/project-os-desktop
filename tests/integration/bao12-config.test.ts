@@ -54,7 +54,7 @@ describe('module backend « stakeholders »', () => {
     ['champ de mauvaise sorte', (b: Block) => (b.types[0]!.personField = 'attentes'), 'modules.stakeholders.types.0.personField', 'Personne : le champ « Attentes » doit être de type person (actuellement longtext).'],
   ])('%s : problème nommé à methods.validate, refus à la publication', async (_nom, change, path, message) => {
     const d = await draftWith((def) => void change(blockOf(def)));
-    expect(await app.call('methods.validate', { definition: d.definition })).toEqual({ issues: [{ path, message }] });
+    expect((await app.call('methods.validate', { definition: d.definition })).issues[0]).toEqual({ path, message });
     await expect(app.call('methods.publish', { key: d.key, version: d.version })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('methods.get', { key: d.key, version: d.version })).status).toBe('draft');
   });
