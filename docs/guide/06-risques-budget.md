@@ -170,6 +170,54 @@ sur les autres postes de l’équipe ; « Mon travail » et la désignation d’
 différentes » ne vaut que pour les deux noms écrits ainsi ; pour un compte qui ne lit qu’une partie d’un projet, la phrase qui dit sous quelle autre
 écriture une capacité est saisie n’est pas affichée (la capacité, elle, est appliquée) ; deux homonymes restent une seule ressource (signalé au portefeuille).
 
+## Temps passés
+
+L’onglet **Temps** d’un projet est affiché quand la méthode du projet configure la charge. Il sert à suivre l’**avancement** et le **reste à faire** des
+éléments, pas à évaluer les personnes : il n’y a ni classement, ni alerte de feuille non remplie, ni total comparé entre personnes.
+
+**Feuille de temps de la semaine.** Une grille : une ligne par élément qui porte une charge, une colonne par jour, du lundi au dimanche. Chaque case reçoit
+le temps passé ce jour-là sur l’élément, dans l’unité de charge de la méthode (par exemple 0,5 j). « Semaine précédente », « Semaine suivante » et « Aller à
+la semaine du » changent de semaine. Rien n’est enregistré avant **Enregistrer la semaine** ; une case vide ou à 0 retire le temps. La grille donne le total
+de chaque jour et de chaque élément. Au clavier, Tab passe d’une case à la suivante, et les flèches haut et bas changent de ligne dans le même jour.
+
+Un temps saisi un **jour non travaillé** de la personne (jours de travail : week-end, fermeture, absence) est accepté ; l’écran le signale seulement.
+
+Un temps est saisi pour une **personne de la liste des personnes**. Un temps garde l’élément, la personne, le jour, la quantité, et qui l’a saisi et
+quand : aucune note, aucune heure de début ni de fin.
+
+**Qui saisit et qui voit quoi** (règle provisoire, en attente de la décision du propriétaire) :
+
+- chacun saisit et voit **ses propres temps**, sur les éléments qu’il lit ;
+- un responsable du projet (droit « Saisir les temps d’une autre personne », tenu par le Responsable de projet et l’Administrateur) saisit pour toute
+  personne de la liste, même sans compte, et voit les temps de toutes ;
+- les autres comptes voient seulement le **total par élément**, cumulé depuis le début, jamais par jour ni par semaine. À savoir : pour un élément porté
+  par une seule personne, ce total est le sien ;
+- en espace individuel, vous choisissez dans la liste la personne dont vous saisissez les temps ;
+- en équipe, un compte qui n’est rattaché à aucune personne de la liste ne peut pas saisir : demandez ce rattachement dans la liste des personnes. Aucune
+  personne n’est créée automatiquement.
+
+Le Journal garde une ligne par enregistrement : qui a saisi, et pour qui. Il ne garde ni le jour, ni la quantité. L’export des données « sans les noms des autres »
+remplace aussi le nom de qui a saisi un temps ou réestimé un reste à faire, et le nom cité par cette ligne du Journal.
+
+**Prévu, réalisé, reste à faire, écart.** Le tableau du bas donne, pour chaque élément que vous lisez :
+
+- **prévu** : la charge saisie sur l’élément ;
+- **réalisé** : la somme des temps saisis, toutes personnes confondues ;
+- **reste à faire** : prévu moins réalisé, jamais négatif. La personne en charge de l’élément, ou un responsable du projet, peut le **réestimer** : la
+  valeur réestimée passe alors avant le calcul, et le tableau dit qui l’a réestimée et quand. « Revenir au calcul » la retire ;
+- **écart** : réalisé plus reste à faire, moins prévu. Il est écrit en toutes lettres (« au-delà du prévu », « en deçà du prévu »).
+
+Un élément terminé a un reste à faire nul ; un élément annulé n’en a pas. Un élément sans charge prévue montre seulement son réalisé. Les temps d’un élément
+mis à la corbeille ne comptent plus ; ils ne sont pas effacés et reviennent si l’élément est restauré.
+
+Si une personne est **retirée de la liste**, ses temps restent comptés dans le réalisé, sans nom ; un responsable du projet peut les effacer. Si la méthode
+du projet change d’unité de charge, les temps saisis dans l’ancienne unité ne sont ni comptés ni convertis, et l’écran le dit : saisissez-les de nouveau.
+
+Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe ; l’onglet « Charge » compte encore la
+charge entière des éléments, pas le reste à faire ; il n’y a pas de feuille de temps commune à tous les projets, pas de validation des feuilles, pas
+d’export des temps ; après la fusion de deux personnes de la liste, les temps de la personne absorbée restent comptés sous « personne retirée de la
+liste » ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
+
 ## Au tableau de bord
 
 Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés.

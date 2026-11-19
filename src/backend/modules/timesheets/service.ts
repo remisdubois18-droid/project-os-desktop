@@ -1,0 +1,456 @@
+/**
+ * Service des temps passés (BAO-4, UC-18). Tables **propres au poste** tant que le partage en équipe est en pause.
+ *
+ * Droits (fiche BAO-4, appliqués en attendant la réponse à la question 1) — le service décide lui-même, pour le compte de l'appel,
+ * **à blanc et sans trace** (`reads.ts`), les méthodes de lecture et « ses propres temps » étant toujours permises au catalogue :
+ *   - **par élément** : un temps, un total ou une réestimation d'un élément que le compte ne lit pas (décision de lecture d'`items.get`)
+ *     n'est ni rendu, ni compté, ni écrit ; élément inconnu, supprimé, d'un autre projet ou non lu : **le même refus** (`UNKNOWN_ITEM`) ;
+ *     projet inconnu, supprimé ou dont le compte ne lit rien : le même refus (`UNKNOWN_PROJECT`) — aucun signe d'existence ;
+ *   - **par personne** : chacun saisit et lit les temps de **sa** personne (personne de la liste liée à son compte) ; avec le droit
+ *     `timesheets.setFor` sur le projet (Responsable de projet, Administrateur ; en espace individuel, la seule personne du poste), on
+ *     saisit pour toute personne de la liste et on lit le détail de toutes ; sans lui, on ne reçoit des autres que le total **cumulé**
+ *     par élément ;
+ *   - réestimer le reste à faire : la personne en charge de l'élément (champ de ressource du bloc `workload`, résolu par la liste des
+ *     personnes) ou le droit `timesheets.setFor`.
+ * Journal : une ligne par enregistrement, qui dit qui a saisi et pour qui — **ni jour ni quantité** ; jamais une ligne par case.
+ * Aucune surveillance : aucun classement, aucune alerte, aucun total comparé entre personnes.
+ */
+import type { TimesheetPerson, TimesheetSummary, TimesheetSummaryRow, TimesheetWeek, TimesheetWriteResult } from '../../../core/contracts/api/timesheets';
+import type { WorkloadConfig } from '../../../core/contracts/api/finance';
+import type { Item, Project } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { findType, stateCategory } from '../../../core/domain/method-model';
+import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
+import { formatAmount, roundAmount } from '../../../core/finance/format';
+import { resolveFinanceConfig } from '../../../core/finance/config';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
+import {
+  summarize,
+  TIMESHEET_EVENT_KIND,
+  TIMESHEET_REMAINING_EVENT_KIND,
+  UNKNOWN_ITEM,
+  UNKNOWN_PROJECT,
+  weekDays,
+  type RemainingEstimate,
+  type TimeEntry,
+} from '../../../core/timesheets';
+import type { WorkspaceSession } from '../../workspace/session';
+import { readDecider, readRow, type ReadDecider, type ReadRow } from './reads';
+
+/** Capacité du catalogue qui porte « saisir pour une autre personne et lire le détail de toutes ». */
+const MANAGE = 'timesheets.setFor';
+
+interface EntryRow {
+  item_id: string;
+  person_id: string;
+  day: string;
+  quantity: number;
+  unit: string;
+}
+
+interface RemainingRow {
+  item_id: string;
+  remaining: number;
+  unit: string;
+  updated_at: string;
+  updated_by: string;
+}
+
+/** Ce que le gestionnaire sait de l'appel (lu par `access.status`, toujours permise). */
+export interface Caller {
+  /** Espace d'équipe ? */
+  team: boolean;
+}
+
+/** Une case à écrire : `null` ou 0 retire le temps. */
+export interface CellInput {
+  itemId: string;
+  day: string;
+  quantity: number | null;
+}
+
+interface Scope {
+  project: Project;
+  def: MethodDefinition;
+  workload: WorkloadConfig | null;
+  /** Éléments vivants du projet que le compte lit. */
+  items: Item[];
+  d: ReadDecider;
+}
+
+const unknownItem = (): PosError => new PosError('NOT_FOUND', UNKNOWN_ITEM);
+const unknownProject = (): PosError => new PosError('NOT_FOUND', UNKNOWN_PROJECT);
+const NOT_CONFIGURED = 'La méthode de ce projet ne configure pas la charge : aucun temps ne se saisit.';
+const NO_PERSON =
+  'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes) avant de saisir des temps. Aucune personne n’est créée automatiquement.';
+const toEntry = (r: EntryRow): TimeEntry => ({ itemId: r.item_id, personId: r.person_id, day: r.day, quantity: r.quantity, unit: r.unit });
+const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.updated_at, estimatedBy: r.updated_by });
+const byName = (a: TimesheetPerson, b: TimesheetPerson): number => a.name.localeCompare(b.name, 'fr') || (a.id < b.id ? -1 : 1);
+
+export class TimesheetsService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private directory(): PeopleDirectory {
+    return this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+  }
+
+  /**
+   * La personne de la liste du compte de l'appel : celle liée à ce compte (`people.accountId`). Espace individuel (aucun compte) : la
+   * personne qui porte le nom du profil du poste, à l'écriture exacte (`sameName`). `null` : aucune — rien n'est créé en silence.
+   */
+  private selfOf(dir: PeopleDirectory, caller: Caller): PersonEntry | null {
+    const actor = this.s.actor;
+    const linked = dir.people.find((p) => p.accountId !== null && p.accountId === actor.id);
+    if (linked || caller.team) return linked ?? null;
+    return dir.people.find((p) => sameName(p.name, actor.name)) ?? null;
+  }
+
+  /**
+   * Projet et éléments lus par le compte ; refus unique sinon (aucun signe d'existence). La décision est prise **avant** de charger le
+   * projet par les services du noyau (qui valident chaque élément et lèveraient une erreur portant un identifiant) : lignes relues une à
+   * une (`readRow`, jamais d'exception), décision à blanc par élément.
+   */
+  private scope(projectId: string): Scope {
+    const row = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', projectId);
+    if (!row || row.deleted_at) throw unknownProject();
+    const d = readDecider(this.s);
+    const readsSome = (): boolean =>
+      this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId).some((x) => {
+        const r = readRow(this.s, x.id);
+        return r !== null && d.reads(r);
+      });
+    if (!d.project(projectId) && !readsSome()) throw unknownProject();
+    const items = this.s.items.list({ projectId }).filter((i) => d.reads(i));
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    return { project, def, workload: resolveFinanceConfig(def).config?.workload ?? null, items, d };
+  }
+
+  /** L'élément visé par une écriture, relu et décidé **avant tout** : inconnu, supprimé, d'un autre projet ou non lu, même refus. */
+  private target(d: ReadDecider, projectId: string, itemId: string): ReadRow {
+    const r = readRow(this.s, itemId);
+    if (!r || r.deleted || r.projectId !== projectId || !d.reads(r)) throw unknownItem();
+    return r;
+  }
+
+  /** Projet d'une écriture (après la décision par élément) : modifiable (ni supprimé, ni clôturé, ni archivé, ni prêté sans accord), charge configurée. */
+  private writable(projectId: string): { project: Project; def: MethodDefinition; workload: WorkloadConfig } {
+    const project = this.s.projects.get(projectId);
+    this.s.projects.assertWritable(project);
+    const def = this.s.projects.methodOf(project);
+    const workload = resolveFinanceConfig(def).config?.workload;
+    if (!workload) throw new PosError('VALIDATION', NOT_CONFIGURED);
+    return { project, def, workload };
+  }
+
+  /** Cette personne est-elle en charge de l'élément ? (champ de ressource du bloc `workload`, résolu par la liste : nom ou alias.) */
+  private inCharge(def: MethodDefinition, workload: WorkloadConfig, item: Pick<Item, 'typeKey' | 'fields'>, self: PersonEntry | null, dir: PeopleDirectory): boolean {
+    if (!self) return false;
+    const cfg = workload.types.find((t) => t.typeKey === item.typeKey);
+    const key = cfg?.resourceField ?? findType(def, item.typeKey)?.roles?.assignee;
+    const value = key ? item.fields[key] : null;
+    if (typeof value !== 'string' || normalizeName(value) === '') return false;
+    return personResolver(dir).canonical(value) === normalizeName(self.name);
+  }
+
+  week(projectId: string, weekOf: string, personId: string | undefined, caller: Caller): TimesheetWeek {
+    const sc = this.scope(projectId);
+    const dir = this.directory();
+    const self = this.selfOf(dir, caller);
+    const canManage = sc.d.may(MANAGE, projectId);
+    let person: PersonEntry | null = self;
+    if (personId !== undefined && personId !== self?.id) {
+      // Le droit se décide avant l'existence : sans lui, rien n'est dit de cette personne.
+      if (!canManage) throw new PosError('FORBIDDEN', 'Vous lisez seulement vos propres temps dans ce projet.');
+      person = dir.people.find((p) => p.id === personId) ?? null;
+      if (!person) throw new PosError('NOT_FOUND', 'Cette personne n’est pas dans la liste des personnes.');
+    }
+    const days = weekDays(weekOf);
+    const named = (p: PersonEntry): TimesheetPerson => ({ id: p.id, name: p.name });
+    const base = {
+      projectId,
+      days,
+      team: caller.team,
+      self: self ? named(self) : null,
+      canManage,
+      people: (canManage ? dir.people.map(named) : self ? [named(self)] : []).sort(byName),
+      person: person ? named(person) : null,
+      personAliases: person ? [...person.aliases] : [],
+    };
+    if (!sc.workload) return { ...base, configured: false, unit: null, rows: [], otherUnitEntries: 0 };
+    const unit = sc.workload.unit;
+    const types = new Map(sc.workload.types.map((t, i) => [t.typeKey, i]));
+    const entries = person
+      ? this.s.db.all<EntryRow>(
+          'SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ? AND person_id = ? AND day >= ? AND day <= ? ORDER BY day',
+          projectId,
+          person.id,
+          days[0]!,
+          days[6]!,
+        )
+      : [];
+    let otherUnitEntries = 0;
+    const rows = sc.items
+      .filter((i) => types.has(i.typeKey))
+      .sort((a, b) => types.get(a.typeKey)! - types.get(b.typeKey)! || a.ref.localeCompare(b.ref, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1))
+      .flatMap((i) => {
+        const mine = entries.filter((e) => e.item_id === i.id);
+        const cells = mine.filter((e) => e.unit === unit).map((e) => ({ day: e.day, quantity: e.quantity }));
+        otherUnitEntries += mine.length - cells.length;
+        const category = stateCategory(sc.def, i.typeKey, i.state);
+        const status = category === 'cancelled' ? ('cancelled' as const) : category === 'done' ? ('done' as const) : ('open' as const);
+        // Un élément terminé ou annulé ne s'affiche que s'il porte un temps de la semaine (à corriger ou à relire).
+        return status === 'open' || cells.length > 0 ? [{ itemId: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, status, cells }] : [];
+      });
+    return { ...base, configured: true, unit, rows, otherUnitEntries };
+  }
+
+  summary(projectId: string, caller: Caller): TimesheetSummary {
+    const sc = this.scope(projectId);
+    const canManage = sc.d.may(MANAGE, projectId);
+    if (!sc.workload) {
+      return { projectId, configured: false, unit: null, canManage, rows: [], totals: { planned: 0, actual: 0, remaining: 0, variance: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 };
+    }
+    const dir = this.directory();
+    const self = this.selfOf(dir, caller);
+    const read = new Set(sc.items.map((i) => i.id));
+    const entries = this.s.db
+      .all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ?', projectId)
+      .filter((e) => read.has(e.item_id))
+      .map(toEntry);
+    const estimates = this.s.db
+      .all<RemainingRow>('SELECT item_id, remaining, unit, updated_at, updated_by FROM timesheets_remaining WHERE project_id = ?', projectId)
+      .filter((e) => read.has(e.item_id))
+      .map(toEstimate);
+    const core = summarize(sc.def, sc.workload, sc.items, entries, estimates);
+    // Temps d'une autre unité : un **nombre de saisies** (personne × jour). Sans le droit de détail, seules celles du compte sont dites.
+    const otherUnit = (itemId?: string): number =>
+      entries.filter((e) => e.unit !== sc.workload!.unit && (itemId === undefined || e.itemId === itemId) && (canManage || e.personId === self?.id)).length;
+    const nameOf = new Map(dir.people.map((p) => [p.id, p.name]));
+    const itemOf = new Map(sc.items.map((i) => [i.id, i]));
+    const rows = core.rows.map((r): TimesheetSummaryRow => {
+      const { byPerson, ...row } = r;
+      const out: TimesheetSummaryRow = {
+        ...row,
+        otherUnitEntries: otherUnit(r.itemId),
+        mine: self ? (byPerson.find((p) => p.personId === self.id)?.actual ?? 0) : 0,
+        canReestimate: r.status === 'open' && (canManage || this.inCharge(sc.def, sc.workload!, itemOf.get(r.itemId)!, self, dir)),
+      };
+      if (canManage) {
+        // Trié par nom, jamais par quantité : aucun classement. Personne retirée de la liste : comptée, sans nom, à la fin.
+        out.byPerson = byPerson
+          .map((p) => ({ personId: p.personId, name: nameOf.get(p.personId) ?? null, actual: p.actual }))
+          .sort((a, b) => (a.name === null ? 1 : 0) - (b.name === null ? 1 : 0) || (a.name ?? '').localeCompare(b.name ?? '', 'fr') || (a.personId < b.personId ? -1 : 1));
+      }
+      return out;
+    });
+    const out: TimesheetSummary = { projectId, configured: true, unit: core.unit, canManage, rows, totals: core.totals, otherUnitEntries: otherUnit(), otherUnitEstimates: core.otherUnitEstimates };
+    // Personnes retirées : compte de toutes leurs saisies du projet (éléments à la corbeille compris) — rendu seulement à qui lit, sans
+    // condition, tout élément du projet (jamais un nombre tiré d'éléments que le compte ne lit pas).
+    if (canManage && sc.d.allItems(projectId)) {
+      out.removedPeople = this.s.db
+        .all<{ person_id: string; n: number }>('SELECT person_id, COUNT(*) AS n FROM timesheets_entries WHERE project_id = ? GROUP BY person_id ORDER BY person_id', projectId)
+        .filter((r) => !nameOf.has(r.person_id))
+        .map((r) => ({ personId: r.person_id, entries: Number(r.n) }));
+    }
+    return out;
+  }
+
+  /**
+   * Enregistre des temps (valeurs absolues par case). `personId` absent : la personne du compte de l'appel (« chacun saisit les siens ») ;
+   * présent : une personne de la liste, avec le droit `timesheets.setFor` (déjà contrôlé par le dispatcher, redécidé ici sans trace).
+   * Tout est refusé si une case l'est ; rien n'est écrit avant la fin des contrôles.
+   */
+  set(projectId: string, personId: string | undefined, cells: readonly CellInput[], caller: Caller, expectedSelf?: string): TimesheetWriteResult {
+    return this.s.tx(() => {
+      // 1. Décision par élément, avant toute lecture du projet : même refus pour « inconnu » et « non lu ».
+      const d = readDecider(this.s);
+      const targets = new Map<string, ReadRow>();
+      for (const c of cells) if (!targets.has(c.itemId)) targets.set(c.itemId, this.target(d, projectId, c.itemId));
+      // 2. Projet modifiable, charge configurée, types qui portent une charge.
+      const { workload } = this.writable(projectId);
+      const loadTypes = new Set(workload.types.map((t) => t.typeKey));
+      const seen = new Set<string>();
+      cells.forEach((c, i) => {
+        const t = targets.get(c.itemId)!;
+        if (!loadTypes.has(t.typeKey)) {
+          throw new PosError('VALIDATION', `« ${t.title} » est d’un type qui ne porte pas de charge dans la méthode de ce projet : aucun temps ne s’y saisit.`, [{ path: `entries.${i}.itemId`, message: 'Type sans charge.' }]);
+        }
+        const key = `${c.itemId}|${c.day}`;
+        if (seen.has(key)) throw new PosError('VALIDATION', 'La même case (élément et jour) figure deux fois dans cet enregistrement.', [{ path: `entries.${i}`, message: 'Case en double.' }]);
+        seen.add(key);
+      });
+      // 3. La personne.
+      const dir = this.directory();
+      const self = this.selfOf(dir, caller);
+      let person: PersonEntry;
+      if (personId === undefined) {
+        if (!self) throw new PosError('FORBIDDEN', NO_PERSON);
+        // La grille affichée était celle d'une personne : si le compte n'est plus rattaché à elle, rien n'est écrit pour une autre.
+        if (expectedSelf !== undefined && expectedSelf !== self.id) {
+          throw new PosError('CONFLICT', 'Votre compte n’est plus rattaché à la personne dont la feuille était affichée : rien n’a été enregistré. Rechargez la feuille de temps.');
+        }
+        person = self;
+      } else {
+        if (personId !== self?.id && !d.may(MANAGE, projectId)) throw new PosError('FORBIDDEN', 'Vous saisissez seulement vos propres temps dans ce projet.');
+        const found = dir.people.find((p) => p.id === personId);
+        if (!found) throw new PosError('VALIDATION', 'Cette personne n’est pas dans la liste des personnes : choisissez une personne de la liste.', [{ path: 'personId', message: 'Personne hors liste.' }]);
+        person = found;
+      }
+      // 4. Écriture : unité de la méthode au moment de la saisie, qui a saisi et quand.
+      let written = 0;
+      let removed = 0;
+      const now = this.s.now();
+      const by = this.s.actor.name;
+      for (const c of cells) {
+        const quantity = c.quantity === null ? 0 : roundAmount(c.quantity);
+        const before = this.s.db.get<{ quantity: number; unit: string }>('SELECT quantity, unit FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
+        if (quantity <= 0) {
+          if (!before) continue;
+          this.s.db.run('DELETE FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', c.itemId, person.id, c.day);
+          removed += 1;
+        } else if (!before || before.quantity !== quantity || before.unit !== workload.unit) {
+          this.s.db.run(
+            `INSERT INTO timesheets_entries (project_id, item_id, person_id, day, quantity, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (item_id, person_id, day) DO UPDATE SET project_id = excluded.project_id, quantity = excluded.quantity, unit = excluded.unit,
+               updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+            projectId,
+            c.itemId,
+            person.id,
+            c.day,
+            quantity,
+            workload.unit,
+            now,
+            by,
+          );
+          written += 1;
+        }
+      }
+      if (written + removed > 0) {
+        // Une seule ligne par enregistrement : qui (auteur de l'événement) et pour qui — ni jour, ni quantité, ni élément.
+        const own = person.id === self?.id;
+        this.s.record({
+          projectId,
+          entityKind: TIMESHEET_EVENT_KIND,
+          entityId: `${projectId}:${person.id}`,
+          action: 'timesheets.entries_set',
+          changes: [],
+          data: { summary: own ? 'Temps passés saisis (ses propres temps)' : `Temps passés de ${person.name} saisis` },
+        });
+      }
+      return { written, removed };
+    });
+  }
+
+  /** Réestime le reste à faire d'un élément ouvert (`null` retire la réestimation : le calcul revient). */
+  setRemaining(projectId: string, itemId: string, remaining: number | null, caller: Caller): TimesheetSummary {
+    this.s.tx(() => {
+      const d = readDecider(this.s);
+      const t = this.target(d, projectId, itemId);
+      const { def, workload } = this.writable(projectId);
+      if (!workload.types.some((x) => x.typeKey === t.typeKey)) {
+        throw new PosError('VALIDATION', `« ${t.title} » est d’un type qui ne porte pas de charge dans la méthode de ce projet : il n’a pas de reste à faire.`);
+      }
+      const dir = this.directory();
+      if (!d.may(MANAGE, projectId) && !this.inCharge(def, workload, t, this.selfOf(dir, caller), dir)) {
+        throw new PosError('FORBIDDEN', 'Le reste à faire d’un élément est réestimé par la personne en charge de l’élément ou par un responsable du projet.');
+      }
+      const category = stateCategory(def, t.typeKey, t.state);
+      if (remaining !== null && (category === 'done' || category === 'cancelled')) {
+        throw new PosError('VALIDATION', category === 'done' ? 'Cet élément est terminé : son reste à faire est nul, il ne se réestime pas.' : 'Cet élément est annulé : il n’a pas de reste à faire.');
+      }
+      const before = this.s.db.get<{ remaining: number; unit: string }>('SELECT remaining, unit FROM timesheets_remaining WHERE item_id = ?', itemId);
+      const value = remaining === null ? null : roundAmount(remaining);
+      if (value === null) {
+        if (!before) return;
+        this.s.db.run('DELETE FROM timesheets_remaining WHERE item_id = ?', itemId);
+      } else {
+        if (before && before.remaining === value && before.unit === workload.unit) return;
+        this.s.db.run(
+          `INSERT INTO timesheets_remaining (item_id, project_id, remaining, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (item_id) DO UPDATE SET project_id = excluded.project_id, remaining = excluded.remaining, unit = excluded.unit,
+             updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+          itemId,
+          projectId,
+          value,
+          workload.unit,
+          this.s.now(),
+          this.s.actor.name,
+        );
+      }
+      // L'événement désigne l'élément (sa lecture suit celle de l'élément) ; il ne cite ni son titre ni une personne.
+      this.s.record({
+        projectId,
+        entityKind: TIMESHEET_REMAINING_EVENT_KIND,
+        entityId: itemId,
+        action: 'timesheets.remaining_set',
+        changes: [{ field: 'remaining', before: before ? before.remaining : null, after: value }],
+        data: { summary: value === null ? 'Réestimation du reste à faire retirée : le reste est de nouveau calculé' : `Reste à faire réestimé : ${formatAmount(value)} ${workload.unit}` },
+      });
+    });
+    return this.summary(projectId, caller);
+  }
+
+  /**
+   * Efface les temps du projet d'une personne **retirée de la liste** (ses temps restaient comptés, sans nom). Refusé pour une personne
+   * encore dans la liste : ses temps se corrigent dans la grille. Droit `timesheets.setFor` (dispatcher, redécidé ici sans trace).
+   */
+  erasePerson(projectId: string, personId: string, caller: Caller): TimesheetSummary {
+    this.s.tx(() => {
+      const sc = this.scope(projectId);
+      // Tous les temps de la personne dans le projet sont effacés : il faut le droit, **et** lire sans condition tout élément du projet.
+      if (!sc.d.may(MANAGE, projectId) || !sc.d.allItems(projectId)) {
+        throw new PosError('FORBIDDEN', 'Effacer les temps d’une personne retirée de la liste revient à un responsable du projet qui lit tous ses éléments.');
+      }
+      this.s.projects.assertWritable(sc.project);
+      if (this.directory().people.some((p) => p.id === personId)) {
+        throw new PosError('VALIDATION', 'Cette personne est dans la liste des personnes : ses temps se corrigent dans la grille, ils ne s’effacent pas en bloc.');
+      }
+      const n = this.s.db.run('DELETE FROM timesheets_entries WHERE project_id = ? AND person_id = ?', projectId, personId).changes;
+      if (n === 0) throw new PosError('NOT_FOUND', 'Aucun temps de cette personne dans ce projet.');
+      this.s.record({
+        projectId,
+        entityKind: TIMESHEET_EVENT_KIND,
+        entityId: `${projectId}:${personId}`,
+        action: 'timesheets.person_erased',
+        changes: [],
+        data: { summary: 'Temps passés d’une personne retirée de la liste effacés' },
+      });
+    });
+    return this.summary(projectId, caller);
+  }
+
+  /**
+   * Port de la liste des personnes (`TIMESHEETS_PEOPLE_SERVICE`) : après une fusion confirmée, les temps de la personne absorbée suivent
+   * la personne gardée. Deux temps du même élément et du même jour : additionnés s'ils sont de la même unité, sinon celui de la personne
+   * absorbée reste à son identifiant (compté sous « personne retirée », jamais converti). Dans la transaction de l'appelant ; aucun
+   * événement (la liste des personnes n'en inscrit pas).
+   */
+  personMerged(absorbedId: string, keepId: string): number {
+    if (absorbedId === keepId) return 0;
+    let moved = 0;
+    for (const e of this.s.db.all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE person_id = ?', absorbedId)) {
+      const kept = this.s.db.get<{ quantity: number; unit: string }>('SELECT quantity, unit FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', e.item_id, keepId, e.day);
+      if (!kept) {
+        this.s.db.run('UPDATE timesheets_entries SET person_id = ? WHERE item_id = ? AND person_id = ? AND day = ?', keepId, e.item_id, absorbedId, e.day);
+      } else if (kept.unit === e.unit) {
+        this.s.db.run('UPDATE timesheets_entries SET quantity = ? WHERE item_id = ? AND person_id = ? AND day = ?', roundAmount(kept.quantity + e.quantity), e.item_id, keepId, e.day);
+        this.s.db.run('DELETE FROM timesheets_entries WHERE item_id = ? AND person_id = ? AND day = ?', e.item_id, absorbedId, e.day);
+      } else continue;
+      moved += 1;
+    }
+    return moved;
+  }
+
+  /**
+   * Purge d'un projet supprimé **définitivement** : ses temps et ses réestimations, dans la transaction de l'appelant. Le produit n'a
+   * aujourd'hui aucune suppression définitive d'un projet (A5 : la corbeille n'efface rien) ; la fonction est prête pour ce geste
+   * (demande D5 de la fiche BAO-4). Rend le nombre de lignes retirées.
+   */
+  purgeProject(projectId: string): number {
+    const a = this.s.db.run('DELETE FROM timesheets_entries WHERE project_id = ?', projectId).changes;
+    const b = this.s.db.run('DELETE FROM timesheets_remaining WHERE project_id = ?', projectId).changes;
+    return Number(a) + Number(b);
+  }
+}
