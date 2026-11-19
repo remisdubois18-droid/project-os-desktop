@@ -42,6 +42,8 @@ import {
   THRESHOLD_HINT,
   URN_CODE_HINT,
   URN_ELSEWHERE_NOTE,
+  BACKUP_OPEN_NOTE,
+  closingUndoneNote,
   uncountedClosedNote,
   uncountedDraftNote,
   uncountedOpenNote,
@@ -432,7 +434,12 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
         </span>
       </header>
       <ErrorBanner error={error} />
-      {survey.uncounted !== null && (
+      {survey.closingUndone && (
+        <p className="banner banner-warning" role="alert" data-survey="cloture-defaite">
+          {closingUndoneNote(survey.uncounted, survey.state === 'closed')}
+        </p>
+      )}
+      {!survey.closingUndone && survey.uncounted !== null && (
         <p className="banner banner-warning" role="alert" data-survey="non-comptes">
           {survey.state === 'closed' ? uncountedClosedNote(survey.uncounted) : survey.state === 'open' ? uncountedOpenNote(survey.uncounted) : uncountedDraftNote(survey.uncounted)}
         </p>
@@ -464,6 +471,9 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
             <>
               <p data-survey="compteur">
                 <strong>{survey.responses ?? 0}</strong> bulletin{(survey.responses ?? 0) > 1 ? 's' : ''} reçu{(survey.responses ?? 0) > 1 ? 's' : ''}. La synthèse sera montrée après la clôture, à partir de {effectiveThreshold(survey.threshold)} réponses.
+              </p>
+              <p className="small muted" role="note" data-survey="sauvegarde">
+                {BACKUP_OPEN_NOTE}
               </p>
               {canWrite && (
                 <>

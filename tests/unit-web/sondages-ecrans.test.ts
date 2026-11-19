@@ -26,7 +26,7 @@ const { AnonymityNotice } = await import('../../src/renderer/features/surveys/An
 const { SummaryView } = await import('../../src/renderer/features/surveys/SummaryView');
 const messages = await import('../../src/renderer/features/surveys/messages');
 const { DuplicateDialog, sendWithDuplicateChoice } = await import('../../src/renderer/features/surveys/duplicate');
-const { urnLockDelayMs } = await import('../../src/renderer/features/surveys/urn-lock');
+const { urnLockDelayMs, urnRefusalClearsForm } = await import('../../src/renderer/features/surveys/urn-lock');
 
 const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
@@ -242,5 +242,64 @@ describe('SONDAGES — relance 1 : bulletins tenus sur ce poste et non comptés'
     expect(tab).toMatch(/survey\.uncounted !== null && \([\s\S]{0,200}data-survey="non-comptes"/);
     expect(tab).toMatch(/uncountedDraftNote\(held\)[\s\S]{0,400}discardBallots: true/);
     expect(tab).toContain('REMOVE_OPEN_ANONYMOUS');
+  });
+});
+
+describe('SONDAGES — relance 2 : sauvegarde prise pendant un sondage anonyme ouvert (D-260, « Garder et prévenir »)', () => {
+  it('l’écran du sondage ouvert le dit : la sauvegarde complète contient les bulletins, l’export des données non', () => {
+    expect(messages.BACKUP_OPEN_NOTE).toBe(
+      'Tant que ce sondage est ouvert, une sauvegarde complète de l’espace faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’espace ne les contient pas.',
+    );
+    const tab = stripComments(tabSource);
+    expect(tab).toMatch(/survey\.urn === 'here' \?[\s\S]{0,700}data-survey="sauvegarde"[\s\S]{0,120}BACKUP_OPEN_NOTE/);
+    // La limite dite à la création et le texte de l'écran ouvert ne se contredisent pas.
+    const limit = messages.ANONYMITY_LIMITS.find((l) => l.includes('sauvegarde complète'));
+    expect(limit).toContain('contient les bulletins');
+    expect(messages.ANONYMITY_LIMITS).toHaveLength(8);
+  });
+});
+
+describe('SONDAGES — relance 2 : clôture faite sur un poste qui n’était pas le poste de l’urne', () => {
+  it('le poste concerné le dit, sondage rouvert puis clos, avec le nombre quand il est connu', () => {
+    expect(messages.closingUndoneNote(7, false)).toBe(
+      'Ce poste avait clos ce sondage de son côté, mais un autre poste en est le poste de l’urne (deux postes l’avaient ouvert en même temps). ' +
+        'À la synchronisation, cette clôture a été annulée et sa synthèse effacée : seule la synthèse du poste de l’urne vaudra. ' +
+        'Les 7 bulletins déposés sur ce poste ont été supprimés par cette clôture et ne seront pas comptés : faites répondre de nouveau ces personnes sur le poste de l’urne.',
+    );
+    expect(messages.closingUndoneNote(null, false)).toContain('Les bulletins déposés sur ce poste (moins que le seuil) ont été supprimés par cette clôture et ne seront pas comptés');
+    expect(messages.closingUndoneNote(7, true)).toMatch(/^Ce poste avait clos ce sondage de son côté.*La synthèse affichée est celle du poste de l’urne : elle ne contient pas les 7 bulletins déposés sur ce poste\.$/);
+    expect(messages.closingUndoneNote(null, true)).toContain('elle ne contient pas les bulletins déposés sur ce poste (moins que le seuil).');
+    const tab = stripComments(tabSource);
+    expect(tab).toMatch(/survey\.closingUndone && \([\s\S]{0,200}data-survey="cloture-defaite"[\s\S]{0,120}closingUndoneNote\(survey\.uncounted, survey\.state === 'closed'\)/);
+    // Un seul avertissement à la fois : celui des bulletins non comptés ne double pas celui de la clôture défaite.
+    expect(tab).toMatch(/!survey\.closingUndone && survey\.uncounted !== null && \(/);
+  });
+});
+
+describe('SONDAGES — relance 2 : urne', () => {
+  it('sondage retiré ou droit perdu pendant l’urne : formulaire vidé, phrase neutre ; les autres refus gardent la saisie', () => {
+    expect(['NOT_FOUND', 'FORBIDDEN', 'VALIDATION', 'CONFLICT', 'INTERNAL', ''].map(urnRefusalClearsForm)).toEqual([true, true, false, false, false, false]);
+    expect(messages.URN_REFUSED).toBe('Votre réponse n’a pas pu être enregistrée, et rien n’en a été gardé. Prévenez la personne qui tient l’urne.');
+    expect(messages.URN_REFUSED).not.toMatch(/introuvable|retiré|droit|poste|\$\{/);
+    const urn = stripComments(urnSource);
+    expect(urn).toMatch(/urnRefusalClearsForm\(api\.code\)\) \{\s*onRefused\(\);\s*return;/);
+    // Le refus démonte le formulaire (nouvelle clé) et retire l'accusé de la réponse précédente.
+    expect(urn).toMatch(/onRefused=\{\(\) => \{\s*setRecorded\(false\);\s*setRefused\(true\);\s*setTurn\(\(n\) => n \+ 1\);/);
+    expect(urn).toMatch(/data-survey="urne-refus">\s*\{URN_REFUSED\}/);
+  });
+
+  it('délai du code : champ en lecture seule et `aria-disabled`, jamais `disabled` ; annonce unique ; focus rendu à la fin', () => {
+    const urn = stripComments(urnSource);
+    const input = urn.match(/<input id="survey-urn-code"[^\n]*/)?.[0] ?? '';
+    expect(input).toContain('readOnly={locked}');
+    expect(input).toContain('aria-disabled={locked || undefined}');
+    expect(input).not.toMatch(/(?<![-\w])disabled=/);
+    expect(urn).not.toMatch(/(?<![-\w])disabled=\{locked\}/);
+    // Une seule annonce : l'erreur (role="alert") porte le délai entier ; le décompte qui change n'est pas annoncé.
+    expect(urn).toMatch(/role="alert" id="survey-urn-code-error">\s*\{URN_CODE_WRONG\}[\s\S]{0,160}\{lockSeconds > 0 && <span className="sr-only"> \{urnRetryNotice\(lockSeconds\)\}<\/span>\}/);
+    expect(urn.match(/urnRetryNotice\(/g)).toHaveLength(2);
+    expect(urn).toMatch(/aria-hidden="true" data-survey="urne-delai"/);
+    expect(urn).not.toMatch(/role="status" data-survey="urne-delai"/);
+    expect(urn).toMatch(/wasLocked\.current && !locked\) codeInput\.current\?\.focus\(\)/);
   });
 });
