@@ -28,7 +28,9 @@ import {
   SurveySummarySchema,
   anonymousSummary,
   answersByQuestion,
+  buildFormFile,
   checkAnswers,
+  parseResponseFile,
   summarize,
   surveyTransition,
   validateQuestionnaire,
@@ -42,6 +44,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 
 export const URN_ELSEWHERE = 'Les bulletins sont tenus sur le poste qui a ouvert le sondage.';
 const ANONYMOUS_NO_NAMED = 'Ce sondage est anonyme : une réponse y entre par l’urne ou par la recopie d’un bulletin, jamais sous un nom.';
+const NO_FILE_ANONYMOUS = 'Ce sondage est anonyme : la réponse par fichier n’existe pas pour lui (celui qui reçoit un fichier sait qui l’envoie).';
+const ALREADY_IMPORTED = 'Ce fichier de réponse a déjà été importé dans ce sondage.';
 const NAMED_NO_BALLOT = 'Ce sondage est nominatif : une réponse y porte le nom du répondant.';
 
 /** Borne des identifiants aléatoires des lignes de bulletin (2^48, maximum de `randomInt`). */
@@ -61,6 +65,7 @@ interface DefRow {
   rev: number;
   urn_station: string | null;
   results: string | null;
+  form_key: string | null;
   opened_at: string | null;
   closed_at: string | null;
   created_at: string;
@@ -179,6 +184,16 @@ export class SurveyService {
     return project;
   }
 
+  /**
+   * Écriture répliquée : une transaction, sous **un seul instant**. Les heures des lignes sont alors celles de l'opération
+   * journalisée, que le point et les autres postes reprennent au rejeu : la ligne est identique partout (sinon l'origine écrit sa
+   * milliseconde, le rejeu celle de l'opération, et la comparaison entre postes voit une fausse différence).
+   */
+  private write<T>(fn: () => T): T {
+    const at = this.s.now();
+    return this.s.atInstant(at, () => this.s.tx(fn));
+  }
+
   private get replayed(): boolean {
     return this.s.callInfo().replayed;
   }
@@ -241,7 +256,7 @@ export class SurveyService {
   /* ------------------------------------------------------------------ définition */
 
   create(p: ApiParsedParams<'survey.create'>, station: string | null): Survey {
-    return this.s.tx(() => {
+    return this.write(() => {
       const project = this.writableProject(p.projectId);
       const q = this.checkedQuestionnaire(p.questionnaire);
       return this.insert(project.id, q, p.mode, p.threshold ?? SURVEY_MIN_THRESHOLD, station);
@@ -263,7 +278,7 @@ export class SurveyService {
 
   /** Modification d'un brouillon. Ouvert ou clos, un sondage ne se modifie plus : une modification fausserait les réponses reçues. */
   update(p: ApiParsedParams<'survey.update'>, station: string | null): Survey {
-    return this.s.tx(() => {
+    return this.write(() => {
       const row = this.row(p.id);
       requireRev(Number(row.rev), p.rev);
       this.writableProject(row.project_id);
@@ -290,7 +305,7 @@ export class SurveyService {
 
   /** Copie en brouillon : même questionnaire, même mode, même seuil ; aucune réponse, aucun résultat. */
   copy(id: string, station: string | null): Survey {
-    return this.s.tx(() => {
+    return this.write(() => {
       const row = this.row(id);
       this.writableProject(row.project_id);
       const suffix = ' (copie)';
@@ -310,7 +325,7 @@ export class SurveyService {
    * compteur, propre au poste, est créé ici et jamais au rejeu) ; `p.station` est vérifié à l'origine, repris tel quel au rejeu.
    */
   open(p: ApiParsedParams<'survey.open'>, station: string | null): Survey {
-    return this.s.tx(() => {
+    return this.write(() => {
       const row = this.row(p.id);
       const replayed = this.replayed;
       if (!replayed) {
@@ -329,10 +344,12 @@ export class SurveyService {
           this.s.db.run('INSERT OR REPLACE INTO survey_ballot_counts (survey_id, count) VALUES (?, 0)', row.id);
         }
       }
+      // Clé du formulaire des fichiers de réponse (sondage nominatif) : créée une fois, imposée au rejeu, jamais l'identifiant du sondage.
+      const formKey = row.mode === 'named' ? (row.form_key ?? this.s.newEntityId()) : null;
       const now = this.s.now();
       this.s.db.run(
-        `UPDATE survey_defs SET state = 'open', opened_at = ?, closed_at = NULL, urn_station = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`,
-        now, urnStation, now, this.s.actor.name, row.id,
+        `UPDATE survey_defs SET state = 'open', opened_at = ?, closed_at = NULL, urn_station = ?, form_key = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`,
+        now, urnStation, formKey, now, this.s.actor.name, row.id,
       );
       this.record(row, 'opened', `Sondage ouvert : « ${row.title} »`);
       return this.toSurvey(this.row(row.id), station);
@@ -362,7 +379,7 @@ export class SurveyService {
   }
 
   private closeNamed(p: ApiParsedParams<'survey.close'>, station: string | null): Survey {
-    return this.s.tx(() => {
+    return this.write(() => {
       const row = this.row(p.id);
       if (!this.replayed) {
         requireRev(Number(row.rev), p.rev);
@@ -389,7 +406,7 @@ export class SurveyService {
    * second ne remplace jamais une synthèse par une autre).
    */
   private applyClosing(params: ApiParsedParams<'survey.recordClosing'>, station: string | null): Survey {
-    return this.s.tx(() => {
+    return this.write(() => {
       const row = this.row(params.id);
       if (row.mode !== 'anonymous') throw new PosError('VALIDATION', NAMED_NO_BALLOT);
       if (row.state === 'closed') return this.toSurvey(row, station);
@@ -412,7 +429,7 @@ export class SurveyService {
   }
 
   remove(p: ApiParsedParams<'survey.remove'>): { id: string } {
-    return this.s.tx(() => {
+    return this.write(() => {
       const row = this.row(p.id);
       if (!this.replayed) {
         requireRev(Number(row.rev), p.rev);
@@ -433,12 +450,18 @@ export class SurveyService {
    * exigé — `replace` retire ses réponses et pose celle-ci, `keep` garde les deux. Jamais de fusion, jamais en silence.
    */
   answer(p: ApiParsedParams<'survey.answer'>): SurveyResponse {
-    return this.s.tx(() => {
+    return this.write(() => {
       const row = this.row(p.surveyId);
       if (row.mode !== 'named') throw new PosError('VALIDATION', ANONYMOUS_NO_NAMED);
       if (row.state !== 'open') throw new PosError('VALIDATION', row.state === 'draft' ? 'Ce sondage n’est pas encore ouvert.' : 'Ce sondage est clos : il ne reçoit plus de réponse.');
       this.writableProject(row.project_id);
       const answers = this.checkedAnswers(this.questionsOf(row), p.answers);
+      if (p.nonce !== undefined) {
+        // Fichier de réponse déjà importé (valeur à usage unique) : refusé à l'origine ; au rejeu, la réponse en place est gardée.
+        const known = this.s.db.get<ResponseRow>('SELECT id, survey_id, respondent_name, respondent_account_id, answers, updated_at FROM survey_responses WHERE survey_id = ? AND nonce = ?', row.id, p.nonce);
+        if (known && this.replayed) return toResponse(known);
+        if (known) throw new PosError('CONFLICT', ALREADY_IMPORTED, { reason: 'already_imported' });
+      }
       const existing = this.responseRows(row.id);
       const same = existing.filter((r) => sameName(r.respondent_name, p.respondentName));
       if (same.length > 0 && !p.onDuplicate) {
@@ -450,9 +473,9 @@ export class SurveyService {
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
-        `INSERT INTO survey_responses (id, survey_id, project_id, respondent_name, respondent_account_id, answers, created_at, created_by, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, row.id, row.project_id, p.respondentName.trim(), p.respondentAccountId ?? null, JSON.stringify(answers), now, who, now, who,
+        `INSERT INTO survey_responses (id, survey_id, project_id, respondent_name, respondent_account_id, answers, nonce, created_at, created_by, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, row.id, row.project_id, p.respondentName.trim(), p.respondentAccountId ?? null, JSON.stringify(answers), p.nonce ?? null, now, who, now, who,
       );
       this.record(row, 'answered', `Réponse enregistrée pour le sondage « ${row.title} »`);
       return toResponse(this.s.db.get<ResponseRow>('SELECT id, survey_id, respondent_name, respondent_account_id, answers, updated_at FROM survey_responses WHERE id = ?', id)!);
@@ -460,7 +483,7 @@ export class SurveyService {
   }
 
   removeResponse(id: string): { id: string } {
-    return this.s.tx(() => {
+    return this.write(() => {
       const r = this.s.db.get<{ survey_id: string }>('SELECT survey_id FROM survey_responses WHERE id = ?', id);
       if (!r) throw new PosError('NOT_FOUND', 'Réponse introuvable : rouvrez le sondage et recommencez.', { id });
       const row = this.row(r.survey_id);
@@ -469,6 +492,35 @@ export class SurveyService {
       this.record(row, 'responseRemoved', `Réponse retirée du sondage « ${row.title} »`);
       return { id };
     });
+  }
+
+  /* ------------------------------------------------------------------ réponse par fichier (nominatif seulement) */
+
+  /** Contenu du fichier de questionnaire d'un sondage nominatif ouvert. Aucun identifiant interne n'y entre. */
+  formFile(id: string): { text: string; title: string } {
+    const row = this.row(id);
+    if (row.mode !== 'named') throw new PosError('VALIDATION', NO_FILE_ANONYMOUS);
+    if (row.state !== 'open' || !row.form_key) throw new PosError('VALIDATION', 'Ouvrez le sondage avant d’exporter son questionnaire.');
+    this.writableProject(row.project_id);
+    const questionnaire = this.checkedQuestionnaire({ title: row.title, intro: row.intro, info: row.info, questions: this.questionsOf(row), ...(row.layout ? { layout: JSON.parse(row.layout) } : {}) });
+    return { text: buildFormFile({ mode: row.mode, formKey: row.form_key, questionnaire }), title: row.title };
+  }
+
+  /**
+   * Importe un fichier de réponse (texte déjà lu, borné). Contrôles avant toute écriture : sondage nominatif, fichier lisible,
+   * clé du formulaire de CE sondage, fichier jamais importé. L'écriture se journalise sous `survey.answer` (réponse posée en
+   * entier), que les autres postes rejouent sans relire aucun fichier.
+   */
+  importResponse(p: ApiParsedParams<'survey.importResponse'>, text: string): SurveyResponse {
+    const row = this.row(p.surveyId);
+    if (row.mode !== 'named') throw new PosError('VALIDATION', NO_FILE_ANONYMOUS);
+    const read = parseResponseFile(text);
+    if (!read.ok) throw new PosError('VALIDATION', read.message);
+    if (!row.form_key || read.file.formKey !== row.form_key) throw new PosError('VALIDATION', 'Ce fichier répond à un autre sondage.');
+    const params = surveyParams['survey.answer'].parse({ surveyId: row.id, respondentName: read.file.respondentName, answers: read.file.answers, nonce: read.file.nonce, ...(p.onDuplicate ? { onDuplicate: p.onDuplicate } : {}) });
+    if (this.s.db.get('SELECT 1 AS x FROM survey_responses WHERE survey_id = ? AND nonce = ?', row.id, params.nonce)) throw new PosError('CONFLICT', ALREADY_IMPORTED, { reason: 'already_imported' });
+    if (this.s.callInfo().depth === 0) this.s.journalUnder('survey.answer', params);
+    return this.answer(params);
   }
 
   /* ------------------------------------------------------------------ bulletins anonymes */

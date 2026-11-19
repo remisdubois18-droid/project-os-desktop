@@ -15,12 +15,14 @@
  *   dans la même transaction. Sous le seuil (`max(5, seuil)`, par sondage et par question) : aucune synthèse, aucun chiffre ;
  * - `survey.responses` (réponses nominatives une à une) est classée « écriture » au catalogue des droits pour n'être lue que
  *   par qui peut modifier le projet ; elle n'écrit rien. Elle est refusée pour un sondage anonyme ;
+ * - réponse par fichier (`exportForm`, `readForm`, `writeResponseFile`, `importResponse`) : sondages nominatifs seulement ; refusée
+ *   pour un sondage anonyme (celui qui reçoit un fichier sait qui l'envoie) ;
  * - un vote n'est jamais une décision (UC-33) : aucune méthode d'ici n'écrit une décision.
  */
 import { z } from 'zod';
 import type { FieldValues, Timestamp } from '../entities';
 import type { FormLayoutDef } from '../method';
-import { QuestionnaireSchema, SURVEY_MAX_THRESHOLD, SURVEY_MIN_THRESHOLD, SURVEY_MODES, SurveySummarySchema, type SurveyMode, type SurveyQuestion, type SurveyState, type SurveySummary } from '../../surveys';
+import { QuestionnaireSchema, SurveyFormFileSchema, SURVEY_MAX_THRESHOLD, SURVEY_MIN_THRESHOLD, SURVEY_MODES, SurveySummarySchema, type SurveyFormFile, type SurveyMode, type SurveyQuestion, type SurveyState, type SurveySummary } from '../../surveys';
 import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common';
 
 /** Nombre maximal de réponses nominatives ou de bulletins d'un sondage : très au-delà de l'usage, borne contre une entrée fabriquée. */
@@ -109,6 +111,8 @@ export const surveyParams = {
     respondentAccountId: idSchema.nullable().optional(),
     answers: fieldValuesSchema,
     onDuplicate: z.enum(['replace', 'keep']).optional(),
+    // Valeur à usage unique d'un fichier de réponse importé (`survey.importResponse` se journalise sous cette méthode).
+    nonce: z.string().regex(/^[0-9a-f-]{16,64}$/).optional(),
   }),
   'survey.removeResponse': z.strictObject({ id: idSchema }),
   // Bulletin anonyme : jamais capté ni journalisé (voir l'en-tête). Aucun champ de nom n'existe.
@@ -117,6 +121,12 @@ export const surveyParams = {
   'survey.exportResults': z.strictObject({ id: idSchema, content: z.enum(SURVEY_EXPORT_CONTENTS), format: z.enum(SURVEY_EXPORT_FORMATS), targetPath: pathParam, overwrite: z.boolean().optional() }),
   // Réponses nominatives, une ligne par réponse : droit de modifier le projet ; jamais pour un sondage anonyme.
   'survey.exportResponses': z.strictObject({ surveyId: idSchema, format: z.enum(SURVEY_EXPORT_FORMATS), pseudonyms: z.boolean().optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
+  // Réponse par fichier — sondages NOMINATIFS seulement (chemins locaux : jamais captés). `exportForm`, `readForm` et
+  // `writeResponseFile` n'écrivent que des fichiers ; `importResponse` lit un fichier de réponse et se journalise sous `survey.answer`.
+  'survey.exportForm': z.strictObject({ id: idSchema, targetPath: pathParam, overwrite: z.boolean().optional() }),
+  'survey.readForm': z.strictObject({ filePath: pathParam }),
+  'survey.writeResponseFile': z.strictObject({ form: SurveyFormFileSchema, respondentName, answers: fieldValuesSchema, targetPath: pathParam, overwrite: z.boolean().optional() }),
+  'survey.importResponse': z.strictObject({ surveyId: idSchema, filePath: pathParam, onDuplicate: z.enum(['replace', 'keep']).optional() }),
   // Vérification avant d'ouvrir l'urne (droit d'écrire, projet modifiable, bulletins tenus ici) : n'écrit rien.
   'survey.checkUrn': z.strictObject({ id: idSchema }),
   // Rejeu seul : résultat figé d'un sondage anonyme, calculé une fois sur le poste de l'urne.
@@ -140,6 +150,10 @@ export interface SurveyResults {
   'survey.castBallot': { recorded: true };
   'survey.exportResults': SurveyExportResult;
   'survey.exportResponses': SurveyExportResult;
+  'survey.exportForm': { path: string; replaced: boolean };
+  'survey.readForm': SurveyFormFile;
+  'survey.writeResponseFile': { path: string; replaced: boolean };
+  'survey.importResponse': SurveyResponse;
   'survey.checkUrn': { ok: true };
   'survey.recordClosing': Survey;
 }
