@@ -12,6 +12,7 @@
  *
  * Historique (leçon L1) : le résumé ne porte que la date et le mot de la météo, jamais le commentaire saisi.
  */
+import { basename } from 'node:path';
 import type { ReportsApi } from '../../../core/contracts/api';
 import {
   reportParams,
@@ -20,15 +21,33 @@ import {
   type ProgressReport,
   type ProgressReportSummary,
   type ReportBudgetTotals,
+  type ReportContextValues,
+  type ReportExport,
+  type ReportSection,
   type ReportSnapshotItem,
   type WeatherLevel,
 } from '../../../core/contracts/api/reports';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { formatDateFr } from '../../../core/domain/dates';
+import { buildCommunicationContext, standardCommunication, type CommunicationTemplate, type ContextRisk } from '../../../core/communications';
+import { documentXmlOf, minimalPackageParts } from '../../../core/documents/wordml-build';
+import { computeCockpit } from '../../../core/domain/cockpit';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
-import { buildReportSnapshot, readableSnapshot, validateReportInput, WEATHER_DISPLAY } from '../../../core/reports';
+import {
+  baselineGapLines,
+  budgetGapLine,
+  buildReportSnapshot,
+  readableSnapshot,
+  renderedBlocks,
+  reportContextValues,
+  toLibraryBlocks,
+  validateReportInput,
+  WEATHER_DISPLAY,
+} from '../../../core/reports';
 import type { BackendApp } from '../../app/backend-app';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { ZipWriter } from '../../util/zip';
 import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -159,10 +178,117 @@ export class ReportService {
     return this.full(r);
   }
 
-  latest(projectId: string): LatestReport | null {
-    this.s.projects.get(projectId);
+  /** Dernier point et ses valeurs de rapport, pour les seules sections demandées et permises (décision à blanc). */
+  async latest(projectId: string, sections: readonly ReportSection[] = []): Promise<LatestReport | null> {
+    const project = this.s.projects.get(projectId);
     const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER} LIMIT 1`, projectId);
-    return r ? { report: toSummary(r) } : null;
+    if (!r) return null;
+    const readable = new Set((await this.readableItems(project)).map((i) => i.id));
+    return { report: toSummary(r), context: await this.contextOf(project, r, sections, readable) };
+  }
+
+  /** Point qui précède celui-ci dans l'ordre des points (jour, puis création), ou `undefined` pour le premier. */
+  private previousRow(r: Row): Row | undefined {
+    return this.s.db.get<Row>(
+      `SELECT * FROM progress_reports WHERE project_id = ? AND (report_date < ? OR (report_date = ? AND (created_at < ? OR (created_at = ? AND id < ?)))) ${ORDER} LIMIT 1`,
+      r.project_id,
+      r.report_date,
+      r.report_date,
+      r.created_at,
+      r.created_at,
+      r.id,
+    );
+  }
+
+  /**
+   * Valeurs du rapport d'un point : météo, « fait depuis » (deux clichés réduits aux éléments que le lecteur lit), écarts des
+   * seules sections demandées **et** permises au lecteur (décision à blanc, sans trace) : dates à la référence du point
+   * (`baselines.compare`, éléments lus seulement) et totaux du budget lus au jour du point.
+   */
+  private async contextOf(project: Project, r: Row, sections: readonly ReportSection[], readable: ReadonlySet<string>): Promise<ReportContextValues> {
+    const prev = this.previousRow(r);
+    let gaps: string[] | null = null;
+    if (sections.includes('baseline') && r.baseline_id && this.may('baselines.compare', project.id)) {
+      try {
+        const c = await this.app.call('baselines.compare', { projectId: project.id, baselineId: r.baseline_id });
+        gaps = [...(gaps ?? []), ...baselineGapLines(c, readable)];
+      } catch {
+        /* référence illisible ou disparue : section non lue */
+      }
+    }
+    const budget = storedBudget(r);
+    if (sections.includes('budget') && budget && this.may('finance.budget', project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date)];
+    return reportContextValues({
+      report: toSummary(r),
+      snapshot: readableSnapshot(storedSnapshot(r), readable),
+      previous: prev ? { reportDate: prev.report_date, snapshot: readableSnapshot(storedSnapshot(prev), readable) } : null,
+      gaps,
+    });
+  }
+
+  /** Copie du projet du texte « Rapport d'avancement ou de comité » (la plus récente, non archivée) si le compte la lit ; sinon le texte fourni. */
+  private async reportTemplate(projectId: string): Promise<CommunicationTemplate> {
+    if (this.may('communications.list', projectId)) {
+      try {
+        const own = (await this.app.call('communications.list', { projectId })).find((c) => c.standardKey === 'rapport_comite');
+        if (own) return { title: own.title, subject: own.subject, body: own.body };
+      } catch {
+        /* texte fourni */
+      }
+    }
+    const std = standardCommunication('rapport_comite');
+    if (!std) throw new PosError('NOT_FOUND', 'Le texte « Rapport d’avancement ou de comité » est introuvable.');
+    return std;
+  }
+
+  /** Risques ouverts (`risks.register`, même lecture que l'écran « Communications »), si demandés et permis ; sinon `null`. */
+  private async openRisks(projectId: string, sections: readonly ReportSection[]): Promise<ContextRisk[] | null> {
+    if (!sections.includes('risks') || !this.may('risks.register', projectId)) return null;
+    try {
+      const reg = await this.app.call('risks.register', { projectId, scope: 'open' });
+      if (!reg.configured) return null;
+      return reg.rows.map((x) => ({ ref: x.ref, title: x.title, level: x.level?.label ?? null, score: x.score }));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Fichier Word du rapport d'un point. Destination contrôlée avant toute lecture (R-41) ; le serveur refait le contexte :
+   * tableau de bord (`computeCockpit`) sur les éléments que le compte lit, point et point précédent, sections permises ;
+   * texte rendu par le moteur des communications ; paquet par l'écrivain Word minimal du produit.
+   */
+  async exportWord(p: { projectId: string; reportId: string; targetPath: string; overwrite?: boolean | undefined; sections?: readonly ReportSection[] | undefined }): Promise<ReportExport> {
+    const target = prepareExportTarget(p.targetPath, {
+      workspaceDir: this.s.info.directory,
+      overwrite: p.overwrite,
+      what: 'Le rapport exporté',
+      example: 'C:\\Users\\vous\\Documents\\rapport.docx',
+      extension: '.docx',
+    });
+    const r = this.row(p.reportId);
+    if (r.project_id !== p.projectId) throw new PosError('NOT_FOUND', 'Ce point d’avancement n’existe pas dans ce projet.', { id: p.reportId });
+    const project = this.s.projects.get(r.project_id);
+    const sections = p.sections ?? [];
+    const items = await this.readableItems(project);
+    const readable = new Set(items.map((i) => i.id));
+    const today = toIsoDate(new Date(this.s.now()));
+    const context = buildCommunicationContext({
+      projectName: project.name,
+      projectCode: project.code,
+      phase: project.currentPhase,
+      today,
+      author: this.s.actor.name,
+      cockpit: computeCockpit(this.s.projects.methodOf(project), items, today),
+      risks: await this.openRisks(project.id, sections),
+      report: await this.contextOf(project, r, sections, readable),
+    });
+    const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
+    const w = ZipWriter.inMemory();
+    for (const part of minimalPackageParts(documentXmlOf(toLibraryBlocks(rendered.subject, rendered.blocks)))) w.add(part.name, Buffer.from(part.text, 'utf8'));
+    w.finish();
+    const written = writeExportFile(target, w.bytes(), 'Le rapport n’a pas pu être écrit à cet emplacement.');
+    return { fileName: basename(written.path), written: { path: written.path, size: written.size, sha256: written.sha256, replaced: written.replaced } };
   }
 
   /* ------------------------------------------------------------------ écritures */
@@ -250,7 +376,7 @@ export class ReportService {
         projectId: project.id,
         entityKind: ENTITY,
         entityId: id,
-        action: 'report.created',
+        action: 'created',
         data: { ref: REF, title: formatDateFr(p.reportDate), summary: `Point d’avancement du ${formatDateFr(p.reportDate)} : météo « ${WEATHER_DISPLAY[p.weather].label} »` },
       });
       return id;
@@ -285,7 +411,7 @@ export class ReportService {
         projectId: before.project_id,
         entityKind: ENTITY,
         entityId: id,
-        action: 'report.updated',
+        action: 'updated',
         changes,
         data: { ref: REF, title: formatDateFr(before.report_date), summary: `Point d’avancement du ${formatDateFr(before.report_date)} : météo « ${WEATHER_DISPLAY[after.weather].label} »` },
       });
@@ -302,7 +428,7 @@ export class ReportService {
         projectId: before.project_id,
         entityKind: ENTITY,
         entityId: id,
-        action: 'report.removed',
+        action: 'deleted',
         data: { ref: REF, title: formatDateFr(before.report_date), summary: `Point d’avancement du ${formatDateFr(before.report_date)} supprimé` },
       });
       return { removed: true as const };

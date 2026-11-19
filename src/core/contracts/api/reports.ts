@@ -78,9 +78,31 @@ export interface ProgressReport extends ProgressReportSummary {
 export const REPORT_SECTIONS = ['risks', 'budget', 'baseline'] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 
-/** Dernier point d'un projet et ses valeurs de rapport. */
+/**
+ * Valeurs du rapport calculées par le serveur pour les communications (même forme que `ContextReport` de
+ * `src/core/communications/context.ts`) : météo dite en mots, « fait depuis le dernier point », écarts.
+ */
+export interface ReportContextValues {
+  /** Météo en symbole et mot, avec la date du point : « ⛅ À surveiller (point du 19/11/2026) ». */
+  weather: string;
+  weatherNote: string | null;
+  /** Lignes de « fait depuis le dernier point » ; vide : `sinceEmpty` est la phrase rendue. */
+  since: string[];
+  sinceEmpty: string;
+  /** Lignes d'écarts (dates à la référence, totaux du budget) ; `null` : aucune section d'écarts lue. */
+  gaps: string[] | null;
+}
+
+/** Dernier point d'un projet et ses valeurs de rapport (sections permises seulement). */
 export interface LatestReport {
   report: ProgressReportSummary;
+  context: ReportContextValues;
+}
+
+/** Fichier écrit hors de l'espace, au chemin choisi (R-41). */
+export interface ReportExport {
+  fileName: string;
+  written: { path: string; size: number; sha256: string; replaced: boolean };
 }
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
@@ -132,6 +154,18 @@ export const reportParams = {
     baselineId: idSchema.nullable(),
     budget: reportBudgetSchema.nullable(),
   }),
+  /**
+   * Fichier Word du rapport d'un point : le serveur refait le contexte (tableau de bord sur `items.list` sous les droits du
+   * compte, point et point précédent, sections permises) et rend la copie du projet du texte « Rapport d'avancement ou de
+   * comité », sinon le texte fourni. Écrit hors de l'espace, au chemin choisi (R-41) ; jamais capté (chemin local).
+   */
+  'report.exportWord': z.strictObject({
+    projectId: idSchema,
+    reportId: idSchema,
+    targetPath: z.string().min(1).max(4096),
+    overwrite: z.boolean().optional(),
+    sections,
+  }),
 } as const;
 
 export interface ReportResults {
@@ -142,6 +176,7 @@ export interface ReportResults {
   'report.update': ProgressReportSummary;
   'report.remove': { removed: true };
   'report.record': { id: string };
+  'report.exportWord': ReportExport;
 }
 
 export type ReportsApi = ModuleApi<typeof reportParams, ReportResults>;
