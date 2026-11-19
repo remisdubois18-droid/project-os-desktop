@@ -26,3 +26,8 @@
 .analyses-table { border-collapse: collapse; width: 100%; }
 .analyses-table th, .analyses-table td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
 .analyses-table td.analyses-num, .analyses-table th.analyses-num { text-align: right; font-variant-numeric: tabular-nums; }
+.analyses-pareto, .analyses-ishikawa { display: grid; gap: 12px; }
+.analyses-count { flex: 0 0 7rem !important; }
+.analyses-family { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 0; display: grid; gap: 6px; }
+.analyses-table caption { text-align: left; font-weight: 650; padding-bottom: 4px; }
+.analyses-table tr[data-vital="oui"] th, .analyses-table tr[data-vital="oui"] td { font-weight: 650; }

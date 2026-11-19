@@ -3,13 +3,15 @@
  * restauration), puis le contenu de la sorte. En lecture seule : aucun champ ni bouton, le contenu seul.
  */
 import { useId, useState, type ReactNode } from 'react';
-import { ANALYSIS_KIND_LABELS, SWOT_BOX_LABELS, SWOT_BOXES, type AnalysisData, type SwotBox, type SwotData } from '../../../core/analyses/model';
+import { ANALYSIS_KIND_LABELS, SWOT_BOX_LABELS, SWOT_BOXES, type AnalysisData, type IshikawaData, type ParetoData, type SwotBox, type SwotData } from '../../../core/analyses/model';
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
 import { formatDateFr } from '../../../core/domain/dates';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { BLANK_LINES_NOTE, cleanSwot } from './analyses-text';
+import { BLANK_LINES_NOTE, cleanIshikawa, cleanPareto, cleanSwot } from './analyses-text';
+import { IshikawaContent } from './IshikawaContent';
+import { ParetoContent } from './ParetoContent';
 
 interface EditorProps {
   ctx: ProjectContext;
@@ -25,6 +27,8 @@ interface KindEditor<D> {
 
 const KIND_EDITORS: Partial<Record<AnalysisRecord['kind'], KindEditor<any>>> = {
   swot: { render: (p) => <SwotContent {...p} />, clean: cleanSwot } satisfies KindEditor<SwotData>,
+  pareto: { render: (p) => <ParetoContent {...p} />, clean: cleanPareto } satisfies KindEditor<ParetoData>,
+  ishikawa: { render: (p) => <IshikawaContent {...p} />, clean: cleanIshikawa } satisfies KindEditor<IshikawaData>,
 };
 
 export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {

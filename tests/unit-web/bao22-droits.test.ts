@@ -116,11 +116,11 @@ describe('rendu de l’onglet selon les droits', () => {
     expect(html).not.toContain('<button');
   });
 
-  it('avec droit : « Nouvelle analyse » offre les sortes livrées seulement (SWOT à l’étape 1a)', () => {
+  it('avec droit : « Nouvelle analyse » offre les sortes livrées seulement (SWOT, Pareto, Ishikawa)', () => {
     screen.view = { records: [], canWrite: true };
     const html = renderToStaticMarkup(createElement(AnalysesTab, { ctx: ctx() }));
     expect(html).toContain('Nouvelle analyse');
-    expect(html).toContain('<option value="swot"');
+    for (const k of ['swot', 'pareto', 'ishikawa']) expect(html).toContain(`<option value="${k}"`);
     expect(html).not.toContain('value="decision_matrix"');
     expect(html).not.toContain('value="opportunity"');
   });
