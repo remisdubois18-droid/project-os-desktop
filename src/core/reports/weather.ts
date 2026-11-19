@@ -4,6 +4,7 @@
  */
 import { REPORT_NOTE_MAX, WEATHER_LEVELS, type WeatherLevel } from '../contracts/api/reports';
 import { isIsoDate } from '../domain/dates';
+import { WORD_HEADING_MARK } from './word';
 
 /** Mot et symbole de chaque niveau : l'écran montre toujours les deux, jamais la couleur seule. */
 export const WEATHER_DISPLAY: Readonly<Record<WeatherLevel, { label: string; symbol: string }>> = {
@@ -32,7 +33,8 @@ export type ReportInputCheck = { ok: true; value: ReportInput } | { ok: false; f
 export function validateReportInput(input: ReportInput): ReportInputCheck {
   if (!isIsoDate(input.reportDate)) return { ok: false, field: 'reportDate', message: 'La date du point doit être un jour réel au format AAAA-MM-JJ.' };
   if (!isWeatherLevel(input.weather)) return { ok: false, field: 'weather', message: 'Choisissez une météo : Bon, À surveiller ou En difficulté.' };
-  const note = typeof input.weatherNote === 'string' ? input.weatherNote.trim() : '';
+  // La marque interne des intertitres du fichier Word (U+E000) est retirée : un commentaire n'en fabrique jamais un.
+  const note = typeof input.weatherNote === 'string' ? input.weatherNote.split(WORD_HEADING_MARK).join('').trim() : '';
   if (note.length > REPORT_NOTE_MAX) return { ok: false, field: 'weatherNote', message: `Le commentaire dépasse ${REPORT_NOTE_MAX} signes : raccourcissez-le.` };
   return { ok: true, value: { reportDate: input.reportDate, weather: input.weather, weatherNote: note } };
 }

@@ -16,7 +16,8 @@ import type { CommunicationContext, ContextSection } from './model';
 export interface ContextReport {
   weather: string;
   weatherNote: string | null;
-  since: string[];
+  /** `null` : rien de comparable entre les deux points (variable « à compléter »). */
+  since: string[] | null;
   /** Phrase rendue quand `since` est vide (premier point, ou rien de changé). */
   sinceEmpty: string;
   /** `null` : aucune section d'écarts lue (variable absente). */

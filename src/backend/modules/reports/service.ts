@@ -16,6 +16,7 @@ import { basename } from 'node:path';
 import type { ReportsApi } from '../../../core/contracts/api';
 import {
   reportParams,
+  reportScopeSchema,
   reportSnapshotSchema,
   type LatestReport,
   type ProgressReport,
@@ -42,6 +43,7 @@ import {
   readableSnapshot,
   renderedBlocks,
   reportContextValues,
+  type ReportScope,
   reportDeckSlides,
   reportRecordBytes,
   reportTooLargeMessage,
@@ -93,13 +95,24 @@ const toSummary = (r: Row): ProgressReportSummary => ({
   rev: Number(r.rev),
 });
 
-/** Cliché stocké relu : une ligne illisible (base abîmée) donne un cliché vide, jamais une exception. */
-function storedSnapshot(r: Row): ReportSnapshotItem[] {
+/**
+ * Cliché stocké relu, avec la portée lue par son créateur (relance 1) : colonne `snapshot` = `{ scope, items }`. Ancienne
+ * forme (tableau seul, points de la branche avant la relance 1) : portée inconnue, prise comme vide (rien de comparable,
+ * côté prudent). Une ligne illisible (base abîmée) donne un cliché vide de portée vide, jamais une exception.
+ */
+function storedSnapshot(r: Row): { items: ReportSnapshotItem[]; scope: ReportScope } {
   try {
-    const parsed = reportSnapshotSchema.safeParse(JSON.parse(r.snapshot));
-    return parsed.success ? parsed.data : [];
+    const raw: unknown = JSON.parse(r.snapshot);
+    if (Array.isArray(raw)) {
+      const parsed = reportSnapshotSchema.safeParse(raw);
+      return { items: parsed.success ? parsed.data : [], scope: [] };
+    }
+    const env = raw as { items?: unknown; scope?: unknown };
+    const items = reportSnapshotSchema.safeParse(env.items);
+    const scope = reportScopeSchema.safeParse(env.scope);
+    return items.success && scope.success ? { items: items.data, scope: scope.data } : { items: [], scope: [] };
   } catch {
-    return [];
+    return { items: [], scope: [] };
   }
 }
 
@@ -148,17 +161,17 @@ export class ReportService {
    * par type de la méthode du projet) ; sinon rien. Limite écrite : une lecture accordée seulement sous une règle (« @moi »)
    * ne permet pas `items.list` : aucun élément du cliché n'est alors rendu (côté prudent).
    */
-  private async readableItems(project: Project): Promise<Item[]> {
-    if (this.may('items.list', project.id)) return this.app.call('items.list', { projectId: project.id });
+  private async readableItems(project: Project): Promise<{ items: Item[]; scope: ReportScope }> {
+    if (this.may('items.list', project.id)) return { items: await this.app.call('items.list', { projectId: project.id }), scope: null };
     const typeKeys = this.s.projects
       .methodOf(project)
       .objectTypes.map((t) => t.key)
       .filter((k) => this.may('items.list', project.id, k));
-    return typeKeys.length > 0 ? this.app.call('items.list', { projectId: project.id, typeKeys }) : [];
+    return { items: typeKeys.length > 0 ? await this.app.call('items.list', { projectId: project.id, typeKeys }) : [], scope: typeKeys };
   }
 
   private async readableIds(projectId: string): Promise<Set<string>> {
-    const items = await this.readableItems(this.s.projects.get(projectId));
+    const { items } = await this.readableItems(this.s.projects.get(projectId));
     return new Set(items.map((i) => i.id));
   }
 
@@ -189,7 +202,7 @@ export class ReportService {
     // Référence et totaux du budget : rendus seulement au lecteur qui lit les références ou le budget (décision à blanc).
     return {
       ...toSummary(r),
-      snapshot: readableSnapshot(storedSnapshot(r), readable),
+      snapshot: readableSnapshot(storedSnapshot(r).items, readable),
       baselineId: this.may('baselines.list', r.project_id) ? r.baseline_id : null,
       budget: this.may('finance.budget', r.project_id) ? storedBudget(r) : null,
     };
@@ -213,8 +226,8 @@ export class ReportService {
     const project = this.s.projects.get(projectId);
     const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER} LIMIT 1`, projectId);
     if (!r) return null;
-    const readable = new Set((await this.readableItems(project)).map((i) => i.id));
-    return { report: toSummary(r), context: await this.contextOf(project, r, sections, readable) };
+    const reader = await this.readableItems(project);
+    return { report: toSummary(r), context: await this.contextOf(project, r, sections, { ids: new Set(reader.items.map((i) => i.id)), scope: reader.scope }) };
   }
 
   /**
@@ -250,7 +263,8 @@ export class ReportService {
    * seules sections demandées **et** permises au lecteur (décision à blanc, sans trace) : dates à la référence du point
    * (`baselines.compare`, éléments lus seulement) et totaux du budget lus au jour du point.
    */
-  private async contextOf(project: Project, r: Row, sections: readonly ReportSection[], readable: ReadonlySet<string>): Promise<ReportContextValues> {
+  private async contextOf(project: Project, r: Row, sections: readonly ReportSection[], reader: { ids: ReadonlySet<string>; scope: ReportScope }): Promise<ReportContextValues> {
+    const readable = reader.ids;
     const prev = this.previousRow(r);
     let gaps: string[] | null = null;
     if (sections.includes('baseline') && r.baseline_id && this.may('baselines.compare', project.id)) {
@@ -263,10 +277,14 @@ export class ReportService {
     }
     const budget = storedBudget(r);
     if (sections.includes('budget') && budget && this.may('finance.budget', project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date)];
+    const cur = storedSnapshot(r);
+    const before = prev ? storedSnapshot(prev) : null;
     return reportContextValues({
       report: toSummary(r),
-      snapshot: readableSnapshot(storedSnapshot(r), readable),
-      previous: prev ? { reportDate: prev.report_date, snapshot: readableSnapshot(storedSnapshot(prev), readable) } : null,
+      snapshot: readableSnapshot(cur.items, readable),
+      scope: cur.scope,
+      previous: prev && before ? { reportDate: prev.report_date, snapshot: readableSnapshot(before.items, readable), scope: before.scope } : null,
+      readerScope: reader.scope,
       gaps,
     });
   }
@@ -306,7 +324,7 @@ export class ReportService {
     const r = this.row(reportId);
     if (r.project_id !== projectId) throw new PosError('NOT_FOUND', 'Ce point d’avancement n’existe pas dans ce projet.', { id: reportId });
     const project = this.s.projects.get(r.project_id);
-    const items = await this.readableItems(project);
+    const { items, scope } = await this.readableItems(project);
     const readable = new Set(items.map((i) => i.id));
     const today = toIsoDate(new Date(this.s.now()));
     const cockpit = computeCockpit(this.s.projects.methodOf(project), items, today);
@@ -318,7 +336,7 @@ export class ReportService {
       author: this.s.actor.name,
       cockpit,
       risks: await this.openRisks(project.id, sections),
-      report: await this.contextOf(project, r, sections, readable),
+      report: await this.contextOf(project, r, sections, { ids: readable, scope }),
     });
     return { r, project, cockpit, context };
   }
@@ -375,12 +393,12 @@ export class ReportService {
     this.s.projects.assertWritable(project);
     const input = validateReportInput(p);
     if (!input.ok) throw new PosError('VALIDATION', input.message, [{ path: input.field, message: input.message }]);
-    const items = await this.readableItems(project);
+    const { items, scope } = await this.readableItems(project);
     const snap = buildReportSnapshot(this.s.projects.methodOf(project), items);
     if (!snap.ok) throw new PosError('VALIDATION', snap.message, [{ path: 'snapshot', message: snap.message }]);
     const baselineId = await this.latestBaselineId(project);
     const budget = await this.budgetTotals(project);
-    const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, baselineId, budget });
+    const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: scope, baselineId, budget });
     // Appel imbriqué : l'opération de premier niveau reste celle de l'appelant ; seul un geste direct se journalise ici.
     if (this.s.callInfo().depth === 0) {
       if (this.isJournaled()) {
@@ -444,7 +462,7 @@ export class ReportService {
         p.reportDate,
         p.weather,
         p.weatherNote,
-        JSON.stringify(p.snapshot),
+        JSON.stringify({ scope: p.snapshotScope, items: p.snapshot }),
         p.baselineId,
         p.budget === null ? null : JSON.stringify(p.budget),
         now,

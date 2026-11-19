@@ -227,7 +227,7 @@ Ces quatre valeurs sont calculées par le logiciel à partir des points enregist
 restent « à compléter ». Chacun n’y voit que les éléments qu’il peut lire, et les écarts seulement s’il peut lire la
 référence ou le budget.
 
-Depuis un point, **Préparer le rapport** ouvre cet onglet : choisissez le modèle (ou votre copie) dans la liste.
+Depuis le point le plus récent (le rapport reprend toujours le dernier point), **Préparer le rapport** ouvre cet onglet : choisissez le modèle (ou votre copie) dans la liste.
 **Exporter en Word** écrit le rapport du point dans un fichier `.docx`, à l’endroit que vous choisissez hors du dossier de
 l’espace ; si votre projet a sa propre copie du modèle, c’est elle qui est utilisée.
 
