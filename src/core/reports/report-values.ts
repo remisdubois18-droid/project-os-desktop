@@ -8,7 +8,7 @@ import type { ProgressReportSummary, ReportBudgetTotals, ReportContextValues, Re
 import type { BaselineComparison } from '../contracts/entities';
 import { formatDateFr } from '../domain/dates';
 import { formatAmount } from '../finance/format';
-import { sinceLastReport } from './since';
+import { sinceLastReport, type ReportScope } from './since';
 import { weatherText } from './weather';
 
 export const NO_GAP = 'Aucun écart relevé.';
@@ -50,14 +50,18 @@ export interface ReportValuesInput {
   report: ProgressReportSummary;
   /** Cliché du point, déjà réduit aux éléments que le lecteur lit. */
   snapshot: readonly ReportSnapshotItem[];
-  /** Point précédent (cliché réduit de même), ou `null` pour le premier point. */
-  previous: { reportDate: string; snapshot: readonly ReportSnapshotItem[] } | null;
+  /** Portée lue par le créateur du point (`null` : tout le projet). */
+  scope?: ReportScope;
+  /** Point précédent (cliché réduit de même, portée de son créateur), ou `null` pour le premier point. */
+  previous: { reportDate: string; snapshot: readonly ReportSnapshotItem[]; scope?: ReportScope } | null;
+  /** Portée que le lecteur lit maintenant (`null` : tout le projet). */
+  readerScope?: ReportScope;
   /** Lignes d'écarts déjà mises en phrases ; `null` : aucune section d'écarts lue (variable absente). */
   gaps: string[] | null;
 }
 
 export function reportContextValues(input: ReportValuesInput): ReportContextValues {
-  const since = sinceLastReport(input.previous, input.snapshot);
+  const since = sinceLastReport(input.previous, input.snapshot, { current: input.scope ?? null, reader: input.readerScope ?? null });
   const note = input.report.weatherNote.trim();
   return {
     weather: `${weatherText(input.report.weather)} (point du ${formatDateFr(input.report.reportDate)})`,

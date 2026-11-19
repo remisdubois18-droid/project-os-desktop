@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ReportSnapshotItem } from '../../src/core/contracts/api/reports';
-import { FIRST_REPORT, sinceLastReport } from '../../src/core/reports';
+import { FIRST_REPORT, intersectScopes, PARTIAL_NOTE, sinceLastReport } from '../../src/core/reports';
 
 const it_ = (id: string, over: Partial<ReportSnapshotItem> = {}): ReportSnapshotItem => ({ id, ref: id.toUpperCase(), title: `Titre ${id}`, typeKey: 'action', category: 'todo', due: null, ...over });
 
@@ -47,6 +47,28 @@ describe('BAO-7 — fait depuis le dernier point', () => {
   it('un élément nouveau déjà terminé est dit nouveau (pas deux fois)', () => {
     const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [] }, [it_('x', { category: 'done' })]);
     expect(r.lines).toEqual(['Nouveau : X — Titre x (terminé)']);
+  });
+});
+
+describe('BAO-7 — relance 1 : portées des deux clichés', () => {
+  const d = it_('d', { typeKey: 'decision' });
+  it('le point précédent ne lisait que « action » : une décision existante n’est pas « Nouveau » ; comparaison dite partielle', () => {
+    const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')], scope: ['action'] }, [it_('a'), d], { current: null });
+    expect(r).toEqual({ lines: [], empty: 'Aucun changement depuis le point du 01/11/2026 parmi les éléments comparables (les deux points n’ont pas été pris avec les mêmes droits).' });
+  });
+  it('dans l’intersection, « Terminé » et « Nouveau » restent dits, suivis de la ligne de limite', () => {
+    const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')], scope: ['action'] }, [it_('a', { category: 'done' }), it_('b'), d], { current: null });
+    expect(r.lines).toEqual(['Terminé : A — Titre a', 'Nouveau : B — Titre b', PARTIAL_NOTE]);
+  });
+  it('aucune portée commune (créateurs, ou lecteur sans type lu) : `null`, variable « à compléter »', () => {
+    expect(sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')], scope: ['action'] }, [d], { current: ['decision'] })).toEqual({ lines: null, empty: '' });
+    expect(sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')] }, [it_('a')], { reader: [] }).lines).toBeNull();
+  });
+  it('mêmes portées limitées : comparaison entière, sans ligne de limite', () => {
+    const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [], scope: ['action'] }, [it_('a')], { current: ['action'] });
+    expect(r.lines).toEqual(['Nouveau : A — Titre a']);
+    expect(intersectScopes(null, ['b', 'a'], ['a', 'c'])).toEqual(['a']);
+    expect(intersectScopes(null, null)).toBeNull();
   });
 });
 

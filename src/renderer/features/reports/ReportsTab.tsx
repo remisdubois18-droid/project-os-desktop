@@ -186,7 +186,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
         <EmptyState title="Aucun point d’avancement.">{rights?.create ? 'Faites un premier point pour poser la météo du projet.' : null}</EmptyState>
       ) : (
         <ul className="report-list">
-          {rows.map((r) => (
+          {rows.map((r, index) => (
             <li key={r.id} className="card report-entry" data-report-date={r.reportDate}>
               <div className="report-head">
                 <strong>{formatDateFr(r.reportDate)}</strong> <WeatherTag level={r.weather} />
@@ -209,9 +209,13 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                         Modifier la météo
                       </Button>
                     )}
-                    <Button size="sm" variant="ghost" onClick={() => ctx.showTab('communications')} aria-label={`Préparer le rapport du point du ${formatDateFr(r.reportDate)}`}>
-                      Préparer le rapport
-                    </Button>
+                    {/* « Communications » prend toujours le dernier point (`report.latest`, même ordre que cette liste) : le bouton
+                        n'est offert que sur le plus récent (ouverture sur un point choisi : Demande BAO-7-D6). */}
+                    {index === 0 && (
+                      <Button size="sm" variant="ghost" onClick={() => ctx.showTab('communications')} aria-label={`Préparer le rapport du point du ${formatDateFr(r.reportDate)}`}>
+                        Préparer le rapport
+                      </Button>
+                    )}
                     <Button size="sm" variant="ghost" onClick={() => void exportFile(r, 'word')} aria-label={`Exporter en Word le rapport du point du ${formatDateFr(r.reportDate)}`}>
                       Exporter en Word
                     </Button>

@@ -1146,7 +1146,8 @@ dit.
 ### Météo et points d’avancement
 
 L’encart **Météo du projet** montre la météo du dernier **point d’avancement** : un symbole et un mot — « ☀ Bon »,
-« ⛅ À surveiller » ou « ⛈ En difficulté » —, la date du point, son auteur et son commentaire. Sans point, il affiche
+« ⛅ À surveiller » ou « ⛈ En difficulté » —, la date du point, la dernière personne qui l’a modifié (à défaut, celle qui
+l’a fait) et son commentaire. Sans point, il affiche
 « Aucun point d’avancement. ». Le bouton **Points d’avancement** ouvre l’onglet du même nom (groupe Pilotage).
 
 La météo est **choisie par la personne** qui fait le point : le logiciel ne la calcule jamais et n’en propose aucune
@@ -1158,13 +1159,15 @@ point**. Plusieurs points le même jour sont permis ; le plus récent donne la m
 référence, son titre, son type, s’il est à faire, en cours, terminé ou annulé, et son échéance — aucun autre champ, aucun
 nom. Ce cliché ne change plus. **Modifier la météo** ne change que la météo et le commentaire ; si quelqu’un l’a modifiée
 entre-temps, l’enregistrement est refusé et il faut recharger. Une personne ne voit du cliché que les éléments qu’elle
-peut lire aujourd’hui.
+peut lire aujourd’hui. Le cliché garde aussi ce que son auteur pouvait lire : si deux points ont été faits par des personnes
+aux droits différents, « fait depuis le dernier point » ne compare que les éléments lisibles lors des deux points et le dit ;
+s’il n’y a rien de comparable, ou si vous ne lisez aucun élément du projet, la partie reste « à compléter ».
 
 Faire ou modifier un point demande le droit de modifier le projet ; un projet clos ne reçoit plus de point, mais ses
 points se lisent. En équipe, un point fait sur un poste arrive sur les autres avec son cliché, tel qu’il a été pris.
 
-Chaque point propose aussi **Préparer le rapport** (onglet « Communications », voir le [chapitre 15](15-communications.md)),
-**Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
+Le point le plus récent propose **Préparer le rapport** (onglet « Communications », voir le [chapitre 15](15-communications.md),
+qui reprend toujours le dernier point) ; chaque point propose **Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
 logiciel, avec les mêmes données que le rapport, une diapositive par partie : titre et météo, fait depuis le dernier point,
 avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
 n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste

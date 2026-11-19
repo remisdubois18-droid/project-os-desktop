@@ -70,6 +70,29 @@ describe('BAO-7 — validation d’un point', () => {
   });
 });
 
+describe('BAO-7 — relance 1 : caractère de marque des intertitres du Word', () => {
+  it('le commentaire saisi perd le caractère d’usage privé U+E000 (marque interne des intertitres du fichier Word)', () => {
+    const r = validateReportInput({ reportDate: '2026-11-19', weather: 'good', weatherNote: 'Ligne 1\nFaux titre' });
+    expect(r).toEqual({ ok: true, value: { reportDate: '2026-11-19', weather: 'good', weatherNote: 'Ligne 1\nFaux titre' } });
+  });
+  it('une valeur rendue (commentaire, titre d’élément) qui commence par la marque ne devient jamais un intertitre du Word', async () => {
+    const { buildCommunicationContext, standardCommunication } = await import('../../src/core/communications');
+    const { renderedBlocks } = await import('../../src/core/reports');
+    const context = buildCommunicationContext({
+      projectName: 'Alpha',
+      today: '2026-11-19',
+      calendarOf: null,
+      cockpit: { progress: [], overdue: [], blocked: [], nextAction: null, pendingDecisions: [], nextMeeting: null },
+      report: { weather: 'w', weatherNote: 'Note\nFaux titre', since: ['Nouveau : A-1 — Titre piégé'], sinceEmpty: '', gaps: null },
+    });
+    const { blocks } = renderedBlocks(standardCommunication('rapport_comite')!, context);
+    const headings = blocks.filter((b) => b.type === 'heading').map((b) => (b.type === 'heading' ? b.text : ''));
+    expect(headings).not.toContain('Faux titre');
+    expect(headings.some((h) => h.includes('Titre piégé'))).toBe(false);
+    expect(JSON.stringify(blocks)).not.toContain('');
+  });
+});
+
 describe('BAO-7 — cliché', () => {
   it('par élément non supprimé : identifiant, référence, titre, type, catégorie d’état, échéance — aucun champ, aucun nom', () => {
     const a = item({ title: 'Livrer', state: 'terminee', fields: { echeance: '2026-12-01', responsable: 'Zed', description: 'Secret' } });
