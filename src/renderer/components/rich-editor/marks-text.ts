@@ -6,7 +6,7 @@
 import { parseRichText, type RichBlock, type RichSpan } from '../../../core/domain/rich-text';
 
 const NEWLINES = /^\n+$/;
-const same = (a: RichSpan, b: RichSpan): boolean => a.kind === b.kind;
+const same = (a: RichSpan, b: RichSpan): boolean => a.kind === b.kind && (a.kind !== 'link' || (b.kind === 'link' && a.href === b.href));
 
 /** Passages voisins de même genre réunis ; un retour à la ligne pris entre deux passages du même format les réunit aussi. */
 function mergeSpans(spans: readonly RichSpan[]): RichSpan[] {
@@ -22,7 +22,7 @@ function mergeSpans(spans: readonly RichSpan[]): RichSpan[] {
     const s = merged[i]!;
     const prev = out[out.length - 1];
     const next = merged[i + 1];
-    if (s.kind === 'text' && NEWLINES.test(s.text) && prev && next && prev.kind !== 'text' && same(prev, next)) {
+    if (s.kind === 'text' && NEWLINES.test(s.text) && prev && next && prev.kind !== 'text' && prev.kind !== 'link' && same(prev, next)) {
       prev.text += s.text + next.text;
       i++;
     } else out.push(s);
@@ -30,7 +30,13 @@ function mergeSpans(spans: readonly RichSpan[]): RichSpan[] {
   return out;
 }
 
-const markOf = (s: RichSpan): string => (s.kind === 'strong' ? `**${s.text}**` : s.kind === 'em' ? `*${s.text}*` : s.text);
+function markOf(s: RichSpan): string {
+  if (s.kind === 'strong') return `**${s.text}**`;
+  if (s.kind === 'em') return `*${s.text}*`;
+  if (s.kind === 'u') return `++${s.text}++`;
+  if (s.kind === 'link') return `[${s.text}](${s.href})`;
+  return s.text;
+}
 
 /** Les passages d'un bloc, écrits avec leurs marques. */
 export function spansToMarks(spans: readonly RichSpan[]): string {
