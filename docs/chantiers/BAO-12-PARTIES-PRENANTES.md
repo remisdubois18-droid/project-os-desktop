@@ -9,7 +9,7 @@
   activités et les livrables) ; UC-16 (les lignes du plan de communication sont des éléments suivis, présents dans les rappels).
   Rattachement confirmé par la coordination (2026-11-19) ; les trois UC des modèles et documents (23 à 25) sont retirés : le chantier ne livre ni modèle ni
   document (la coordination corrige le registre).
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — session lancée le 2026-11-19 (moment A du 2026-11-19, D-259)
 - **Niveau du modèle** : **niveau 3, Fable 5.2** (données personnelles), confirmé par la coordination (2026-11-19) : le
   chantier range des noms de personnes et des **appréciations sur ces personnes** (influence, intérêt, attentes), répliquées
   en équipe, présentes dans l'export anonymisé et dans les envois à l'IA.
@@ -290,6 +290,23 @@ atteint par `studioInserts`), ni `src/core/methods/**` (méthodes fournies et bi
 - **D2 — Export anonymisé, à SAV-ANON-COURRIELS** (seul titulaire de `anonymize.ts`, CH-130) : relever aussi le **titre** des
   éléments des types nommés par `modules.stakeholders` (lecture du bloc de la méthode, sans dépendre du module), pour qu'une
   partie prenante nommée seulement par son titre soit pseudonymisée. Preuve : `tests/integration/bao12-anonymise.test.ts`.
+  **Constat de la session (2026-11-19)** : avec une personne choisie (champ `person`), l'export anonymisé ne garde aucun nom
+  (balayage du fichier entier, vert). Sans personne choisie, le nom écrit dans le titre reste en clair : essai en `it.fails`
+  (« titre seul, sans personne choisie »). **L'étape 1 n'est donc pas dite close** tant que D2 n'est pas servie.
+- **D3 — Liste « référence » dans les envois à l'IA (IA-REF, CH-127).** Sur cette branche, l'assistant de remplissage refuse
+  un champ `reference` (`assistantFill.preview` → « autre élément ») : aucune liste « référence » ne part. La preuve demandée
+  par la fiche (« la liste « référence » sort masquée ») ne peut pas être faite ici ; elle est à faire à l'intégration d'IA-REF,
+  sur le champ `destinataire` du plan (étape 3). Ce qui est prouvé ici : le contexte de l'assistant « Projet ».
+- **D4 — Commentaire de `validateMethodBlock` (`src/backend/modules/types.ts` l. 756-760) à corriger par son titulaire.** Il
+  dit « `methods.importDefinition` (avertissements seulement) » ; depuis la barre unique (SM-04, `methods.ts` l. 774-781),
+  l'import **refuse** un bloc invalide (essai `bao12-config`). Seuls le relais d'un fichier de projet et le rejeu le tolèrent.
+- **D5 — Réglage fin du bloc dans le Studio.** L'emplacement `studioInserts` pose l'exemple ; modifier ensuite un libellé de
+  case, le sens des échelles ou les types de la RACI demande un éditeur de bloc, que `EDITABLE_MODULES`
+  (`src/core/studio/module-blocks.ts`, hors de mes fichiers) réserve à trois modules. À décider par la coordination : ouvrir
+  `EDITABLE_MODULES`, ou un second emplacement d'édition tenu par BAO-12.
+- **D6 — Registre des responsabilités.** `check-overlaps --statique --chantier BAO-12` (lancement) : aucun chevauchement ;
+  deux points « à examiner » : UC-08 et UC-16 figurent dans plusieurs fiches sans découpage au registre (une ligne par
+  responsable). La coordination tient le registre.
 
 ## Questions au propriétaire
 
@@ -312,3 +329,49 @@ atteint par `studioInserts`), ni `src/core/methods/**` (méthodes fournies et bi
 2026-11-19 — fiche écrite au moment A (D-259).
 
 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+
+2026-11-19 — session lancée. `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-12` avant le premier
+changement : « aucun chevauchement trouvé » (0 bloquant ; 2 points à examiner, voir D6).
+
+2026-11-19 — **étape 1 livrée sur la branche (registre et carte)** ; non close : D2 ouverte (`it.fails`).
+
+- **UC** : UC-07 et UC-08 (type déclaré par la méthode, aucun code propre à une méthode).
+- **Forme du bloc fixée** (`src/core/stakeholders/config.ts`) : `types[]` (`typeKey`, `influenceField`, `interestField`,
+  `personField?`, `expectationsField?`, `scale?` = `ascending` par défaut ou `descending`, `cells?` = libellés de cases, 80
+  caractères au plus) ; `raci?` (`activityTypes[]`) ; `plan?` (`typeKey`, `audienceField`, `communicationField?`). Deux
+  ajouts à la forme proposée par la fiche, décidés par la session : `expectationsField` (colonne « attentes » du registre) et
+  `scale` (les méthodes « Cinq temps » écrivent leurs options de la plus forte à la plus faible : sans `scale`, leur carte
+  serait à l'envers ; l'exemple le détecte sur les clés `faible`/`forte`).
+- **Fichiers créés** : `src/core/stakeholders/{config,map,recommended,index}.ts` ; `src/backend/modules/stakeholders/index.ts`
+  (aucune migration, aucun `createHandlers`) ; `src/renderer/features/stakeholders/{index.tsx,StakeholdersTab.tsx,
+  NewStakeholderDialog.tsx,StudioInsert.tsx,stakeholders.css}` ; `tests/fixtures/bao12/methode.ts` ;
+  `tests/unit/bao12-carte.test.ts`, `tests/unit/bao12-recommande.test.ts` ; `tests/integration/bao12-config.test.ts`,
+  `bao12-ia-masquage.test.ts`, `bao12-anonymise.test.ts` ; `tests/e2e/bao12-registre-carte.spec.ts`.
+- **Passages bornés faits** (deux lignes chacun, rien d'autre) : `src/backend/modules/registry.ts` (import
+  `stakeholdersModule`, entrée après `peopleModule`) ; `src/renderer/features/registry.ts` (import `stakeholdersFeature`,
+  entrée après `peopleFeature`).
+- **Fichier partagé** : `docs/guide/15-communications.md`, section nouvelle « ## Parties prenantes et plan de communication »
+  avant « ## Limites connues » (38 lignes ajoutées, aucune ligne existante modifiée).
+- **Rouge d'abord** : unitaires lancés sans le code (`Cannot find module '../../src/core/stakeholders'`, 2 fichiers en échec) ;
+  `bao12-config` lancé avant l'inscription du module au registre : 6 échecs sur 6 (`expected { issues: [] }` : sans module, le
+  bloc n'est pas contrôlé).
+- **Vérifications exécutées** :
+  - `npx vitest run tests/unit/bao12-carte.test.ts tests/unit/bao12-recommande.test.ts` : 19 réussis, 0 échoué, 0 ignoré ;
+  - `npx vitest run tests/integration/bao12-config.test.ts` : 6 réussis ;
+  - `npx vitest run tests/integration/bao12-ia-masquage.test.ts tests/integration/bao12-anonymise.test.ts` : 6 réussis,
+    1 échec attendu (`it.fails`, D2), 0 ignoré ;
+  - `npx vitest run tests/unit tests/unit-web` : 10 527 réussis, 72 ignorés, **14 échoués dans 4 fichiers sans rapport**
+    (`formats-matrix`, `formats-pieces`, `one-wasm-component`, `one-wasm-parity` : composant OneNote facultatif et
+    `build/one/win32-x64/project-os-one.wasm` absents de ce conteneur) ; aucun essai `bao12` ni aucun essai de registre en échec ;
+  - `npm run typecheck` : vert ; `npm run lint:boundaries` : « Frontières d’architecture : conformes. » ;
+  - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao12-registre-carte.spec.ts` :
+    1 réussi (Studio → exemple → publication → projet → personne proposée par la liste des personnes → registre, carte,
+    mention, clavier).
+- **Mutations tuées (8 sur 8)** : sens des lignes de la carte ; élément supprimé compté ; partie prenante sans intérêt placée ;
+  champ « personne » d'une autre sorte accepté ; sens d'échelle inversé ; champ existant remplacé ; `personField` posé sur un
+  champ qui n'est pas `person` ; `validateMethodBlock` rendu muet.
+- **Constats** : (1) l'assistant « Projet » n'envoie que le titre et l'état des éléments : influence, intérêt et attentes ne
+  partent pas dans ce contexte (observé, non garanti par ce chantier) ; (2) une personne choisie dans le champ mais absente de
+  la liste des personnes est masquée aussi (valeur d'un champ `person`) ; (3) voir D3 et D4.
+- **Limites** : D2 (titre seul en clair dans l'export anonymisé) ; nom écrit seulement dans le titre en clair vers une IA en
+  ligne (prouvé, dit à l'écran et au guide) ; pas d'éditeur du bloc dans le Studio (D5) ; aucun essai sur poste Windows réel.
