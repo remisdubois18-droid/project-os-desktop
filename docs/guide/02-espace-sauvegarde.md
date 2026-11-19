@@ -182,5 +182,12 @@ Les deux formes suivent la même règle sur les autres comptes :
   Limites restantes : le nom de session dans le chemin d’un fichier local (`C:\Users\<nom>\…`), un nom venu d’un outil
   relié (Jira, Trello) rangé dans un champ de texte, et une adresse d’une forme inhabituelle (sans point après « @ »)
   citée seulement dans un texte libre restent tels quels.
+  Le nom écrit devant une adresse (« Zoé Lambert <zoe.lambert@…> », par exemple l’expéditeur d’un message proposé au
+  projet) est remplacé lui aussi, avec le même numéro que l’adresse. Un libellé ou un identifiant de connexion fait
+  d’un seul signe, d’un nombre, d’un mot réservé (« true », « null ») ou d’un petit mot courant (« de », « le ») n’est
+  remplacé que dans sa propre case : ailleurs (titre et résumé de l’historique, adresse d’un fichier distant), il
+  reste, car le remplacer partout abîmerait tout le document — préférez un libellé distinctif. Autres limites : devant
+  une adresse entre chevrons, un nom d’un seul mot ou à particule (« de », « van ») peut rester en partie ; une adresse
+  à apostrophe (« o'brien@… ») citée seulement dans un texte libre garde ce qui précède l’apostrophe.
 
 L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
