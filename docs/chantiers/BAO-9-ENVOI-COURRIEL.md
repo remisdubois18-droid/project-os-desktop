@@ -9,7 +9,7 @@
 - **Branche** : `claude/bao-9-envoi-courriel`
 - **UC** : UC-39 (connecteurs messagerie et Microsoft 365 : envoi confirmé, trace), UC-25 (texte prérempli aux valeurs
   réelles du projet, envoyé tel qu'il est montré), UC-32 (compte rendu publié envoyé en pièce jointe)
-- **État** : prévu — moment A du 2026-11-19 (D-259) ; passe à « actif » au lancement de la session
+- **État** : actif — étape 1 livrée sur la branche le 2026-11-19, à intégrer et vérifier par l'orchestrateur ; étape 2 en attente (D1)
 - **Niveau du modèle** : décidé par la coordination (2026-11-19) : **étape 1, niveau 1** (Opus 5.5, effort moyen) :
   écran seulement, sur des chemins d'envoi déjà gardés (aperçu exact, accord, empreinte) ; **étape 2, niveau 3**
   (Fable 5.2), plus tard : elle modifie le chemin d'envoi SMTP lui-même (accord et empreinte qui couvrent une pièce jointe, fichier de
@@ -256,7 +256,21 @@
 
 ## Demandes au coordinateur
 
-(aucune pour l'instant)
+Posées par la session de l'étape 1 (2026-11-19) :
+- **D2 (posée)** : déplacer `splitAddresses` de `features/connectors/microsoft/shared.ts` vers une aide commune de
+  `src/core/connectors/`. En attendant, `recipientsOf` (`core/connectors/send-choice.ts`) porte la même règle (virgule,
+  point-virgule, retour à la ligne) derrière une fonction que la coordination remplacera par l'aide commune ; `useRun`
+  n'est pas repris (état géré dans le composant).
+- **D4 (à CF, plus tard)** : `features/connectors/MailPanel.tsx` garde son propre formulaire d'aperçu et d'accord ; il pourrait
+  reprendre la boîte commune `components/send-by-mail/` (non touché ici).
+- **D5 (signalement)** : `MicrosoftMeetingPanel.tsx` (l. 256-258) appelle `connectors.m365Accounts` et `connectors.m365Sends`
+  sans `callIfAllowed` ; geste non copié. Aucun essai de BAO-9 ne montre de refus inscrit par ce panneau ; à vérifier par
+  son responsable (CF).
+- **D6 (intégration)** : fichiers partagés et passages bornés touchés, à fusionner : `CommunicationsTab.tsx` (une ligne
+  d'import ; le composant après « Copier » dans la rangée ; en-tête), `communications/index.tsx` (en-tête),
+  `docs/guide/15-communications.md` (phrase l. 18 corrigée ; section « Envoyer par courriel » avant « ## Droits » ; un
+  paragraphe-puce ajouté à « ## Droits »). Aucun autre fichier hors de la liste attribuée.
+- D1 et D3 : restent à poser au lancement de l'étape 2.
 
 À poser par la session si besoin, préparées au moment A :
 - D1 (étape 2) : contrat `connectors.mailPreviewSend` / `connectors.mailSend` élargi (`meetingId` et `minutes`, sans
@@ -279,3 +293,48 @@
 
 - 2026-11-19 — fiche écrite au moment A (D-259).
 - 2026-11-19 — corrections de la relecture indépendante du moment A (D-259) appliquées.
+- 2026-11-19 — **Étape 1 livrée sur la branche** (session BAO-9, niveau 1). À intégrer et vérifier par l'orchestrateur sur
+  le produit assemblé ; l'étape 2 n'est pas commencée (attend D1).
+  - **UC** : UC-39 (envoi confirmé par une voie existante, trace), UC-25 (texte « Mail (objet + corps) » aux valeurs réelles,
+    envoyé tel qu'il est montré), UC-32 (compte rendu publié joint par Outlook quand la communication cite une réunion).
+  - **Fichiers attribués créés** : `src/core/connectors/send-choice.ts` (voies, blocages, `recipientsOf` provisoire D2,
+    lecture décodée de l'aperçu exact `readableMessage`) ; `src/renderer/components/send-by-mail/SendByMail.tsx`,
+    `routes.ts` (voies lues par `permissionFor` / `callIfAllowed`), `send-by-mail.css` ; essais
+    `tests/unit/bao9-voies-envoi.test.ts`, `tests/unit-web/bao9-boite-envoi.test.ts` (rendu statique : `.test.ts`, car
+    `INCLUDE` ne prend pas les `.test.tsx`), `tests/integration/bao9-voies-droits.test.ts`, `tests/e2e/bao9-envoi-courriel.spec.ts`.
+  - **Passages bornés et fichiers partagés** (annoncés, D6) : `CommunicationsTab.tsx` (import, composant après « Copier »,
+    en-tête) ; `communications/index.tsx` (en-tête) ; `docs/guide/15-communications.md` (phrase l. 18, section « Envoyer
+    par courriel » avant « ## Droits », puce ajoutée à « ## Droits »).
+  - **Choix d'écran (proposition, à relire)** : l'aperçu exact du serveur est encodé (objet en mot encodé, texte en base64),
+    illisible ; la boîte montre d'abord l'objet et le texte **décodés du message exact du serveur** (jamais de l'écran),
+    puis le message exact lui-même. Rien n'est joint d'office avec Outlook (case à cocher, Word proposé d'abord).
+  - **Vérifications exécutées** :
+    - `node scripts/controle/check-overlaps.mjs --statique --chantier BAO-9` avant le premier changement : aucun chevauchement.
+    - `npm run typecheck` : vert ; `npm run lint:boundaries` : « Frontières d’architecture : conformes ».
+    - `npx vitest run tests/unit/bao9-voies-envoi.test.ts tests/unit-web/bao9-boite-envoi.test.ts` : 14 + 12 essais réussis
+      (un échec intermédiaire d'expression régulière de l'essai, corrigé dans l'essai).
+    - `npx vitest run tests/integration/bao9-voies-droits.test.ts` : 3 réussis (premier passage rouge : le contrôle visait
+      `connectors.mailAccounts`, en fait permis en lecture au Responsable ; contrôle porté sur `connectors.mailPreviewSend`).
+    - Essais voisins (mots, frontières, communications, écrans qui balaient `components/`) : 18 fichiers, 198 essais réussis.
+    - `node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao9-envoi-courriel.spec.ts`
+      : 2 réussis (premier passage : SMTP rouge, l'aperçu exact encodé ne montrait pas le texte → lecture décodée ajoutée).
+      SMTP : message reçu égal, octet pour octet, au message exact affiché ; rien au serveur avant l'accord ; trace sans le
+      texte ; boîte rouverte = champ vide ; rien dans `localStorage` / `sessionStorage`. Outlook : sans pièce (égal à
+      l'aperçu), puis compte rendu publié joint (`CR-R-1-v1.docx`).
+    - `tests/e2e/communications.spec.ts` et `tests/e2e/aud-3-communications.spec.ts` : 2 réussis (inchangés).
+    - **Mutations tuées (5)** : M1 `hasSecret` retiré du filtre SMTP (1 essai rouge) ; M2 blocage « à compléter » retiré
+      (3 rouges) ; M3 droit d'envoi SMTP non lu (2 rouges, intégration) ; M4 objet vide accepté (2 rouges) ; M5 bouton
+      « Envoyer » actif sans la case (2 rouges, e2e). Code restauré et reconstruit après chaque mutation.
+    - Suite vitest complète : lancée, résultat inscrit à l'entrée suivante.
+  - **Limites** : la décision « partielle » (voie non proposée) suit `permissionFor` mais n'a pas d'essai propre (aucun rôle
+    à règle monté) ; l'aperçu et l'envoi passent par `call`, pas `callFor` (comme le panneau « Outlook ») ; la lecture
+    décodée dépend de la forme des messages de `mail-wire.ts` (forme autre : seul le message exact est montré) ; serveurs
+    simulés seulement ; compte rendu par SMTP : étape 2.
+  - **Décisions ouvertes** : Q2 et Q3 (appliquées en attendant, inchangées) ; demandes D2, D4, D5, D6 ci-dessus.
+- 2026-11-19 — Suite vitest complète (`npx vitest run`, 1 759 s) : 1 645 fichiers réussis, 6 échoués, 5 ignorés ;
+  18 531 essais réussis, **19 échoués**, 202 ignorés, 2 échecs attendus. Les 19 échecs sont tous ceux du lecteur OneNote
+  facultatif (`one-wasm-component`, `one-wasm-parity`, `formats-pieces`, `formats-matrix`, `documents-one`,
+  `formats-pieces` d'intégration) : « Module absent (build/one/win32-x64/project-os-one.wasm) : node scripts/one/build.mjs
+  --target wasm --cargo … » et « Le lecteur OneNote facultatif est absent » : composant non préparé dans ce conteneur
+  (cargo et rustc requis), sans lien avec BAO-9, qui ne touche aucun de ces fichiers. Aucun essai de communications, de
+  connecteurs ou d'écran n'échoue. `check-overlaps --statique --chantier BAO-9` en fin de session : aucun chevauchement.
