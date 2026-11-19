@@ -458,6 +458,18 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'portfolio.workload': r('Lire la charge partagée', 'portfolio'),
   'portfolio.capacities': r('Lire les capacités partagées', 'portfolio'),
   'portfolio.setCapacity': w('Modifier une capacité partagée', 'portfolio'),
+  /* ---------------------------------------------------------------- BAO-5 — Ressources (module `resources`), début du bloc du chantier */
+  // Taux d'une personne et coûts : données personnelles (un coût divisé par une charge donne un taux). Le droit d'écrire les taux
+  // **sur l'espace** (`resources.setRate`) est aussi celui de les lire et de lire tout coût (par personne, par élément, total d'un
+  // projet) : le service le juge à blanc et rend les lectures **réduites** aux autres comptes (ni taux ni coût, aucun refus, aucune
+  // trace) — comme `workcal.get` réduit. Les deux lectures restent donc accordées à toute lecture du groupe : un compte limité à un
+  // projet, un Contributeur ou un Observateur voient les affectations et la charge, jamais un taux. Affecter : même droit que
+  // « Modifier une capacité du projet » (écriture du groupe, cible projet). Proposition prudente, questions 2 et 2 bis de la fiche.
+  'resources.project': r('Lire les ressources d’un projet (affectations ; taux et coût seulement avec le droit des taux)', 'finance', project()),
+  'resources.person': r('Lire la fiche d’une ressource (affectations ; taux et coût seulement avec le droit des taux)', 'finance', WS, { anyScope: true }),
+  'resources.setRate': w('Lire et modifier les taux des personnes, lire les coûts des ressources', 'finance'),
+  'resources.assign': w('Affecter des personnes à un élément (parts de sa charge)', 'finance', project()),
+  /* ---------------------------------------------------------------- BAO-5 — fin du bloc du chantier */
 
   /* ---------------------------------------------------------------- Jours de travail (CAL-b, D-136 Q8) */
   // Les jours de l'équipe ne disent rien de personnel : tout compte actif les lit, même limité à un projet. Ils servent à calculer
