@@ -11,6 +11,7 @@ import type { FieldDef } from '../../../core/contracts/method';
 import { isIsoDate } from '../../../core/domain/dates';
 import { displayValue, normalizeFieldValue } from '../../../core/domain/fields';
 import { parseNumber } from '../../../core/domain/values';
+import { amountReadings } from '../../../core/providers/anonymize';
 
 const FILL_TEXT_MAX = 500;
 const FILL_LONG_MAX = 20000;
@@ -25,6 +26,22 @@ export function currentAsText(def: FieldDef, value: FieldValue | undefined): str
   // Une date reste au format de la réponse attendue (AAAA-MM-JJ), les autres valeurs à leur libellé d'affichage.
   const text = def.type === 'date' ? String(value) : displayValue(def, value);
   return text.trim() ? text : null;
+}
+
+/**
+ * Réponse d'une liste lue **dans le texte masqué** (relance 2) : une ligne qui recopie exactement une option telle
+ * qu'elle est partie (masquée) désigne cette option, quelle que soit l'écriture du nom qu'elle porte ; toute autre ligne
+ * est retraduite et devra, à la conversion, être exactement une option. Deux options parties sous la même écriture ne
+ * sont pas départagées ici.
+ */
+export function optionReply(raw: string, sent: readonly string[], options: readonly string[], restore: (text: string) => string): string {
+  const unique = new Map<string, string | null>();
+  sent.forEach((masked, i) => unique.set(masked, unique.has(masked) ? null : (options[i] ?? null)));
+  return raw
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => unique.get(line.replace(/^\s*-\s*/, '').replace(/\s+/g, ' ').trim()) ?? restore(line))
+    .join('\n');
 }
 
 export function convertFillReply(def: FieldDef, reply: string): FillConversion {
@@ -46,6 +63,14 @@ export function convertFillReply(def: FieldDef, reply: string): FillConversion {
       candidate = line;
       break;
     case 'number': {
+      // Un montant retraduit (« 12 500 euros », « 12 k€ ») est un nombre écrit avec sa devise : sa valeur est prise
+      // (relance 2), sauf écriture à deux lectures (« 12.500 € » : 12 500 ou 12,5) — dans le doute, rien n'est écrit.
+      const amount = amountReadings(line);
+      if (amount) {
+        if (amount.length !== 1) return refused('ce montant peut se lire de deux façons');
+        candidate = amount[0];
+        break;
+      }
       const parsed = parseNumber(line);
       if (!parsed.ok) return refused('un nombre seul est attendu');
       candidate = parsed.value;
