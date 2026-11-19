@@ -58,7 +58,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await expect(rows.nth(0)).toHaveAttribute('data-roadmap-row', 'Travaux');
   const trv = page.locator('[data-roadmap-row="Travaux"]');
   await expect(trv.locator('[data-roadmap-bar]')).toHaveCount(1);
-  await expect(trv.locator('[data-roadmap-phase="cadrage"]')).toHaveText('▲!');
+  await expect(trv.locator('[data-roadmap-step="cadrage"]')).toHaveText('▲!');
   await expect(trv.locator('[data-roadmap-milestone]')).toHaveText('◆');
   await expect(trv.locator('.roadmap-today')).toHaveCount(1);
   await expect(trv).toContainText('1 dépendance en conflit');

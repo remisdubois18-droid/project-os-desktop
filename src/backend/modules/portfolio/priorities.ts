@@ -70,7 +70,7 @@ const toCriterion = (r: CriterionRow): PortfolioCriterion => ({
 
 const DIRECTION_WORD: Record<PortfolioCriterionDirection, string> = { higher_better: 'plus haut = mieux', higher_worse: 'plus haut = moins bien' };
 
-function criteria(s: WorkspaceSession): PortfolioCriterion[] {
+function readCriteria(s: WorkspaceSession): PortfolioCriterion[] {
   return s.db.all<CriterionRow>('SELECT * FROM portfolio_criteria ORDER BY (archived_at IS NOT NULL), position, created_at, id').map(toCriterion);
 }
 
@@ -93,7 +93,7 @@ function assertUniqueName(s: WorkspaceSession, name: string, exceptId: string | 
 /* ------------------------------------------------------------------ Lecture */
 
 export function portfolioPriorities(s: WorkspaceSession, svc: PortfolioService, includeClosed: boolean): PortfolioPriorities {
-  const all = criteria(s);
+  const all = readCriteria(s);
   const active = all.filter((c) => c.archivedAt === null);
   // Projets vus (règle de la synthèse) ; les clôturés et archivés sont comptés comme écartés tant que la case n'est pas cochée.
   const seenAll = svc.seenForPlanning(true);

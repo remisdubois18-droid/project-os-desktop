@@ -286,6 +286,22 @@ accordés par la coordination.
 - **DEM-BAO17-3 (balayage des fuites, suite de DEM-BAO17-1).** Ajouter aussi
   `'portfolio.priorities': () => app.call('portfolio.priorities', {}),` à la table des lectures balayées.
 
+- **DEM-BAO17-4 (genres d'historique, `src/core/contracts/api/core.ts` `HISTORY_KINDS`, contrat du noyau).** Ajouter
+  `'portfolio_criterion',` et `'portfolio_priority',` (après `'portfolio_capacity',`, l. 92). Rouge sinon :
+  `tests/integration/tl2-historique-api.test.ts` (« l'énumération contient chaque genre écrit par le code »).
+- **DEM-BAO17-5 (libellés du Journal, `src/backend/modules/backup/audit.ts` `ENTITY_KIND_LABELS`).** Ajouter
+  `portfolio_criterion: 'Critère de priorité',` et `portfolio_priority: 'Note de priorité',` (après
+  `portfolio_capacity`, l. 116). Rouge sinon : `tests/integration/w4-1-journal-genres.test.ts`.
+- **DEM-BAO17-6 (`tests/integration/sync-dossier-recuperation.test.ts`, essai « (20 bis) », zone SD).** Recette de la
+  nouvelle méthode `update` : avant `const recipes`, ajouter
+  `const criterion = await a.call('portfolio.saveCriterion', { name: 'Critère initial', weight: 1, direction: 'higher_better', position: 0 });`
+  et dans `recipes` : `'portfolio.saveCriterion': () => ({ id: criterion.id, name: '  Critère changé  ', weight: 5, direction: 'higher_worse' }),`.
+- **DEM-BAO17-7 (`tests/integration/sync-portees-coordination.test.ts` l. 74).** Remplacer l'attendu par
+  `expect(moduleOf('portfolio').tableScopes).toEqual({ portfolio_capacities: ws, portfolio_criteria: ws, portfolio_scores: byProject });`.
+- **DEM-BAO17-8 (`tests/unit/sync-capacites-declarations.test.ts` l. 58).** Remplacer par
+  `expect(ownTables('portfolio')).toEqual(['portfolio_capacities', 'portfolio_criteria', 'portfolio_scores']);`
+  (l'ordre suit `ownTables` ; à confirmer à l'intégration).
+
 ## Questions au propriétaire
 
 - **Q1. Critères proposés d'office ?** Faut-il proposer des exemples de critères (par exemple « valeur », « urgence »,
@@ -383,4 +399,21 @@ accordés par la coordination.
   - Limites : saisie d'une note égale à la valeur en place : rien d'écrit ni capté (pas de « renvoi » d'une ressaisie,
     contrairement à `setCapacity`) ; unicité du nom et plafond de 20 critères vérifiés au rejeu aussi (une création
     concurrente peut y être refusée) ; le rang proposé n'est jamais retenu par le logiciel (Q3).
+2026-11-19 — **Suite complète** (`npx vitest run`, un seul vitest, 2 234 s) sur la tête de l'étape 2 : 18 537 réussis,
+  **27 échoués**, 202 ignorés, 2 échecs attendus. Classement des 27 :
+  - **2 défauts de mes fichiers, corrigés** dans ce passage : `aud-3-pluriels` (balayage « (s) » : l'appel
+    `criteria(s)` de `priorities.ts`, renommé `readCriteria`) et `e-methode-mots` (« Phase » à l'écran : classe
+    `roadmap-phase`, renommée `roadmap-step`) ; relancés verts, avec `bao17-feuille-de-route` (écran) et
+    `bao17-priorites` ; e2e des deux onglets relancés après `node scripts/build.mjs` : 2/2 ; `npm run typecheck` conforme.
+  - **6 listes figées d'autres responsables**, en Demandes : `migrations-frozen` (DEM-BAO17-2), `tl2-historique-api`
+    (DEM-BAO17-4), `w4-1-journal-genres` (DEM-BAO17-5), `sync-dossier-recuperation` (DEM-BAO17-6),
+    `sync-portees-coordination` (DEM-BAO17-7), `sync-capacites-declarations` (DEM-BAO17-8). Elles resteront rouges sur
+    cette branche jusqu'à l'intégration.
+  - **19 sans lien avec ce chantier** (lecteur OneNote facultatif absent de ce poste : « Le lecteur OneNote facultatif est
+    absent. Préparez le composant avec l'application ») : `documents-one` (4), `formats-pieces` intégration (1),
+    `formats-pieces` unitaire (1), `formats-matrix` (1), `one-wasm-component` (10), `one-wasm-parity` (2). Non relancés
+    sur la tête de départ : leur cause (composant non préparé) est indépendante des fichiers touchés ici (hypothèse).
+  - Sortie gardée dans le bloc-notes de la session (non versée au dépôt).
+  - Décisions ouvertes : Q1 à Q3 (propositions prudentes appliquées, réversibles) ; DEM-BAO17-1 à 8. Rien n'est annoncé
+    terminé : l'orchestrateur intègre et vérifie sur le produit assemblé.
 
