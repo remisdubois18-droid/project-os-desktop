@@ -16,6 +16,7 @@ import type { ProjectContext } from '../types';
 import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './NewStakeholderDialog';
 import { CommunicationPlanView } from './CommunicationPlan';
 import { RaciMatrixView } from './RaciMatrix';
+import { ReuseDialog } from './ReuseDialog';
 
 type SubTab = 'registre' | 'raci' | 'plan';
 
@@ -163,6 +164,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   const state = useMemo(() => resolveStakeholdersConfig(def), [def]);
   const [typeKey, setTypeKey] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  const [reusing, setReusing] = useState(false);
   const [tab, setTab] = useState<SubTab>('registre');
   const cfg = state.config?.types.find((t) => t.typeKey === typeKey) ?? state.config?.types[0];
   const reg = useMemo(() => (cfg ? computeStakeholderRegister(def, cfg, ctx.items) : null), [def, cfg, ctx.items]);
@@ -223,6 +225,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
                 Nouvel élément : {type.label}
               </Button>
             )}
+            {writable && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
           </div>
           <p className="small muted" data-stk="avis">
             L’influence, l’intérêt et les attentes sont des appréciations sur des personnes : n’écrivez que ce qui sert le projet. Toute personne qui lit ce type
@@ -237,6 +240,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
           <Register reg={reg} ctx={ctx} />
         </>
       )}
+      {reusing && <ReuseDialog ctx={ctx} config={cfg} onClose={() => setReusing(false)} />}
       {creating && (
         <NewStakeholderDialog
           type={type}

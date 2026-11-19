@@ -450,3 +450,32 @@ changement : « aucun chevauchement trouvé » (0 bloquant ; 2 points à examine
   hors partie prenante accepté ; plan existant remplacé — cette dernière avait d'abord survécu : essai ajouté).
 - **Limites** : aucune répétition (BAO-18) ni envoi (BAO-9) ; communication renommée non suivie (le plan garde un titre, par
   choix de la fiche) ; D3 (liste « référence » vers l'IA non prouvable ici).
+
+2026-11-19 — **étape 4 livrée sur la branche (reprise depuis un autre projet)**.
+
+- **UC** : UC-07 et UC-08 (éléments d'un type déclaré par la méthode, créés par l'API ordinaire).
+- **Fichiers** : créés `src/core/stakeholders/reuse.ts`, `src/renderer/features/stakeholders/ReuseDialog.tsx`,
+  `tests/unit/bao12-reprise.test.ts`, `tests/integration/bao12-reprise.test.ts`, `tests/e2e/bao12-reprise.spec.ts` ;
+  modifiés (mes fichiers) `src/core/stakeholders/index.ts`, `StakeholdersTab.tsx`, `stakeholders.css` ; fichier partagé
+  `docs/guide/15-communications.md` (sous-section « Reprendre des parties prenantes d'un autre projet », ajout seul).
+- **Copie commune d'éléments** : la branche `claude/bao-18-duplication` a été lue (`d775e03`) : elle livre la répétition
+  d'une échéance, **aucune fonction de copie d'éléments entre projets**. Le plan de copie est donc propre au module
+  (`reuse.ts`) ; à remplacer par la fonction de BAO-18 si elle arrive (règle CH-12).
+- **Règles appliquées** (Q4, réponse prudente) : titre toujours repris ; personne cochée par défaut ; influence, intérêt,
+  attentes et tout autre champ décochés ; un champ n'est reprenable que s'il existe de même clé et de même sorte dans le
+  projet courant ; référence et champ calculé jamais repris ; une valeur de liste absente des options du projet courant
+  n'est pas copiée et est dite ; statut, lettres RACI et lignes du plan jamais repris. La fenêtre ne montre aucune
+  appréciation du projet d'origine. Lectures par `callIfAllowed` (`projects.list`, `projects.get`, `items.list`).
+- **Rouge d'abord** : `bao12-reprise` unitaire lancé avant `reuse.ts` (`planStakeholderReuse is not a function`). L'essai
+  d'intégration, écrit après le cœur, était vert dès son premier passage (il n'emploie que le cœur et l'API existante).
+- **Vérifications exécutées** :
+  - `npx vitest run tests/unit/bao12-reprise.test.ts` : 12 réussis ;
+  - `npx vitest run tests/integration/bao12-reprise.test.ts` : 8 réussis (défaut, choix explicite, historique, seconde
+    reprise, autre méthode, compte qui ne lit pas le projet d'origine, lecture seule sur le projet courant) ;
+  - `npm run typecheck`, `npm run lint:boundaries` : verts ;
+  - `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/bao12-reprise.spec.ts` : 1 réussi.
+- **Mutations** : 9 tuées sur 9 (tout coché par défaut ; sorte différente acceptée ; champ non reprenable copié ; « déjà
+  présente » muette ; valeur de liste inconnue copiée ; élément supprimé proposé ; référence reprise ; champ calculé repris ;
+  appréciations non distinguées). La mutation « référence reprise » avait d'abord survécu : essai ajouté.
+- **Limites** : aucun lien gardé avec la fiche d'origine ; reprise non atomique (créations une par une, comme la fiche le
+  demande) ; « déjà présente » compare titres et personnes par `normalizeLabel` (indication, jamais un refus).

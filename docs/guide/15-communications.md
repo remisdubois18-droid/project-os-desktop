@@ -149,6 +149,28 @@ Limites de cette étape :
 - L’envoi à une IA en ligne de la liste des destinataires possibles (champ « référence ») n’existe pas sur cette branche ;
   il sera à vérifier quand cette fonction sera intégrée.
 
+### Reprendre des parties prenantes d’un autre projet
+
+Dans « Registre et carte », **Reprendre d’un autre projet…** copie des parties prenantes d’un projet que vous pouvez lire
+vers le projet ouvert.
+
+- Seuls les projets que vous pouvez lire sont proposés ; la fenêtre ne montre que le titre et la personne de chaque partie
+  prenante, jamais une appréciation.
+- **Par défaut, seuls le titre et la personne sont repris.** L’influence, l’intérêt et les attentes sont des appréciations
+  écrites pour le projet d’origine : elles sont décochées. Si vous les cochez, la fenêtre vous prévient qu’elles seront lues
+  dans ce projet (décision en attente du propriétaire sur ce réglage par défaut).
+- Avant de valider, la fenêtre écrit ce qui est repris, ce qui ne l’est pas, et ce qui ne peut pas l’être (un champ absent
+  ou d’une autre sorte dans ce projet, une référence à un élément de l’autre projet, un champ calculé).
+- Chaque partie prenante reprise est un **nouvel élément** du projet, créé à l’état initial et visible dans l’historique.
+  Le projet d’origine n’est pas modifié, et les deux fiches vivent ensuite séparément.
+- Une partie prenante déjà présente (même personne ou même titre) est signalée et décochée.
+
+Limites de cette étape :
+
+- **Ne sont jamais repris** : le statut, les lettres de la matrice RACI, les lignes du plan de communication.
+- Aucun lien n’est gardé avec la fiche d’origine : une correction faite dans un projet n’est pas reportée dans l’autre.
+- Si une création échoue en cours de reprise, celles déjà faites restent ; la fenêtre dit combien ont été créées.
+
 ## Limites connues
 
 - **Synchronisation entre postes (COM-1b)** : les communications d’un projet, donc les modèles que vous y avez ajoutés

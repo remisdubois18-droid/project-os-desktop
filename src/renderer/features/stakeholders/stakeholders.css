@@ -25,3 +25,7 @@
 .stk-raci tbody th { text-align: left; font-weight: 500; }
 .stk-raci-select { min-width: 64px; }
 .stk-raci-conflict { outline: 2px dashed var(--border-strong); outline-offset: -3px; }
+.stk-fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 12px; }
+.stk-fieldset legend { font-weight: 600; padding: 0 4px; }
+.stk-fieldset .stk-mention { display: inline; margin-left: 6px; }
+.stk-reuse-summary p { margin: 4px 0; }
