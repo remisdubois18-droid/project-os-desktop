@@ -264,6 +264,8 @@ const INTEGRATED: Record<string, string> = {
   'providers.0007_formula_runs': 'b47c0bd1b61c4e518db496888404dc43431672f5c70cd485d58553156927008d',
   // RES-PERS2 (2026-11-18, D-256) : refus de fusion mémorisés (« deux personnes différentes »), propres au poste (demande 1).
   'people.0002_distinct': 'e1bdc132aca83083603ec4fe4a921d3d4547230833d9a188c00b0dfd05cd91c2',
+  // BAO-21 (2026-11-19, D-259) : marque « vu » de « Pour vous », propre au poste et au compte (ajout seul).
+  'activity.0001_seen': 'a612d58b4c867ac60f56df24d745dce427a5268b930cbeac33a92b7a582c4974',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).
