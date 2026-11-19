@@ -570,8 +570,9 @@ votre choix :
 - trois champs nombre à saisir : **Optimiste**, **Probable** et **Pessimiste** ;
 - deux champs calculés : **Charge estimée** = (optimiste + 4 × probable + pessimiste) ÷ 6, arrondie à l’unité, et
   **Écart type** = (pessimiste − optimiste) ÷ 6, à un chiffre après la virgule ;
-- un contrôle bloquant : optimiste ≤ probable ≤ pessimiste. Il ne s’applique que si les trois valeurs sont saisies : une
-  carte sans estimation, ou avec une ou deux valeurs seulement, s’enregistre.
+- deux contrôles bloquants : optimiste ≤ probable, et probable ≤ pessimiste (si les deux ordres sont faux, les deux phrases
+  s’affichent). Ils ne s’appliquent que si les trois valeurs sont saisies : une carte sans estimation, ou avec une ou deux
+  valeurs seulement, s’enregistre. Chacun s’ouvre et se modifie dans le constructeur simple des contrôles, comme les autres.
 
 Exemple : 2, 4 et 12 donnent une charge estimée de 5 et un écart type de 1,7.
 
@@ -580,7 +581,10 @@ Si la méthode a un bloc de charge pour ce type (**Budget et charge**), une case
 alors toujours la charge estimée. L’ancien champ de charge reste dans le type (retirez-le vous-même si vous n’en voulez
 plus). L’unité du bloc de charge est rappelée dans l’aide de chaque champ.
 
-Tout reste dans la méthode : les champs, la formule et le contrôle se modifient ensuite comme les autres, et rien n’est
+Un type qui porte déjà une estimation à trois points (une règle « estimation_trois_points… ») ne peut pas la recevoir une seconde
+fois : l’encart le dit et le bouton reste grisé.
+
+Tout reste dans la méthode : les champs, la formule et les contrôles se modifient ensuite comme les autres, et rien n’est
 enregistré avant **Enregistrer le brouillon**. Les méthodes fournies ne contiennent pas l’estimation : appliquez l’encart à
 votre copie (question ouverte au propriétaire). Limite : la fiche affiche l’écart type avec un point décimal (« 1.7 »),
 comme tout champ calculé aujourd’hui.
@@ -604,5 +608,7 @@ Dans le projet :
   échéances proches, ni parmi les rappels des cartes du Kanban.
 
 Seuls les types qui portent le trait « jalon » sont dessinés ainsi : une réunion ou une décision datée reste une barre,
-sans le mot « Jalon ». Les jalons d’étape (décisions de passage d’une étape à la suivante) ne changent pas. Limite :
-l’export PDF de la frise dessine encore un jalon comme une barre d’un jour.
+sans le mot « Jalon ». Les jalons d’étape (décisions de passage d’une étape à la suivante) ne changent pas. Limites :
+l’export PDF de la frise dessine encore un jalon comme une barre d’un jour ; si l’élément de ce type a aussi un début et une
+échéance, la frise le place au milieu de cette période (le losange est centré sur la barre) alors que son nom accessible et
+son infobulle donnent l’échéance : pour un jalon, ne renseignez que la date.

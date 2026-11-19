@@ -6,7 +6,8 @@
  * - trois champs nombre saisis : optimiste (O), probable (P), pessimiste (Pe) ;
  * - un champ calculé « Charge estimée » = arrondi de (O + 4 × P + Pe) ÷ 6 ;
  * - un champ calculé « Écart type » = arrondi de (Pe − O) ÷ 6, à un chiffre après la virgule ;
- * - un contrôle bloquant « optimiste ≤ probable ≤ pessimiste », qui ne s'applique que si les trois champs sont remplis.
+ * - deux contrôles bloquants « optimiste ≤ probable » et « probable ≤ pessimiste », qui ne s'appliquent que si les trois champs
+ *   sont remplis. Chacun est « à plat » (`any` de lignes simples) : le constructeur simple du Studio sait le lire et le modifier.
  *
  * Tout passe par la configuration de méthode (CH-12) : le calcul est une `formula` du moteur existant (`expressions.ts`), le
  * contrôle une `rule` du type (`conditions.ts`). Aucun calcul de la moyenne n'est écrit ici. Le bloc de charge
@@ -26,8 +27,11 @@ export const THREE_POINT_LABELS = {
   section: 'Estimation à trois points',
 } as const;
 
-/** Phrase du contrôle, montrée telle quelle quand l'ordre des trois valeurs est faux. */
-export const THREE_POINT_RULE_MESSAGE = 'Estimation à trois points : la valeur optimiste doit être inférieure ou égale à la probable, et la probable à la pessimiste.';
+/** Phrases des deux contrôles, montrées telles quelles quand l'ordre est faux (les deux si les deux ordres sont faux). */
+export const THREE_POINT_RULE_MESSAGES = {
+  optimisticLikely: 'Estimation à trois points : la valeur optimiste doit être inférieure ou égale à la probable.',
+  likelyPessimistic: 'Estimation à trois points : la valeur probable doit être inférieure ou égale à la pessimiste.',
+} as const;
 
 /** Mise en garde à montrer avant la case « prendre comme champ de charge ». */
 export const THREE_POINT_LOAD_NOTE =
@@ -39,7 +43,10 @@ export interface ThreePointKeys {
   pessimistic: string;
   estimate: string;
   deviation: string;
+  /** Contrôle « optimiste ≤ probable ». */
   rule: string;
+  /** Contrôle « probable ≤ pessimiste ». */
+  ruleLikelyPessimistic: string;
 }
 
 export interface ThreePointResult {
@@ -58,6 +65,11 @@ export function workloadBlockFor(draft: MethodDefinition, typeKey: string): { wo
   return entry ? { workload, entry } : null;
 }
 
+/** Le type porte-t-il déjà une estimation à trois points (une règle `estimation_trois_points*`) ? Un second ajout doublerait les champs et les contrôles. */
+export function hasThreePointEstimate(type: Pick<ObjectTypeDef, 'rules'>): boolean {
+  return (type.rules ?? []).some((r) => r.key.startsWith('estimation_trois_points'));
+}
+
 const f = (key: string): Expression => ({ field: key });
 
 /** Formule de la charge estimée : arrondi de (O + 4 × P + Pe) ÷ 6. */
@@ -74,15 +86,18 @@ export function deviationFormula(k: Pick<ThreePointKeys, 'optimistic' | 'pessimi
 }
 
 /**
- * Condition du contrôle : vraie si l'un des trois champs est vide (le contrôle ne s'applique pas), sinon O ≤ P ≤ Pe.
- * Une comparaison entre deux champs est fausse si l'un est vide (`method.ts`) : d'où la garde `not(all(filled…))`.
+ * Condition d'un contrôle « lower ≤ upper » : vraie si l'un des trois champs est vide (le contrôle ne s'applique pas), sinon
+ * `lower ≤ upper`. Une comparaison entre deux champs est fausse si l'un est vide (`method.ts`) : d'où les trois lignes « n'est pas
+ * renseigné ». Forme à plat (`any` de lignes simples), lue par `toBuilder` du Studio.
  */
-export function orderCondition(k: Pick<ThreePointKeys, 'optimistic' | 'likely' | 'pessimistic'>): Condition {
+export function orderCondition(k: Pick<ThreePointKeys, 'optimistic' | 'likely' | 'pessimistic'>, lower: string, upper: string): Condition {
   return {
     op: 'any',
     conditions: [
-      { op: 'not', condition: { op: 'all', conditions: [{ op: 'filled', field: k.optimistic }, { op: 'filled', field: k.likely }, { op: 'filled', field: k.pessimistic }] } },
-      { op: 'all', conditions: [{ op: 'lte', field: k.optimistic, otherField: k.likely }, { op: 'lte', field: k.likely, otherField: k.pessimistic }] },
+      { op: 'not', condition: { op: 'filled', field: k.optimistic } },
+      { op: 'not', condition: { op: 'filled', field: k.likely } },
+      { op: 'not', condition: { op: 'filled', field: k.pessimistic } },
+      { op: 'lte', field: lower, otherField: upper },
     ],
   };
 }
@@ -115,10 +130,14 @@ export function addThreePointEstimate(draft: MethodDefinition, typeKey: string, 
     description: `Calculé : (pessimiste − optimiste) ÷ 6, à un chiffre après la virgule${inUnit}.`,
     formula: deviationFormula({ optimistic, pessimistic }),
   });
-  const ruleKey = uniqueKey('estimation_trois_points', (type.rules ?? []).map((r) => r.key));
-  const rule: RuleDef = { key: ruleKey, condition: orderCondition({ optimistic, likely, pessimistic }), severity: 'error', message: THREE_POINT_RULE_MESSAGE };
+  const existingRuleKeys = (type.rules ?? []).map((r) => r.key);
+  const ruleKey = uniqueKey('estimation_trois_points', existingRuleKeys);
+  const ruleKey2 = uniqueKey('estimation_trois_points_suite', [...existingRuleKeys, ruleKey]);
+  const three = { optimistic, likely, pessimistic };
+  const rule: RuleDef = { key: ruleKey, condition: orderCondition(three, optimistic, likely), severity: 'error', message: THREE_POINT_RULE_MESSAGES.optimisticLikely };
+  const rule2: RuleDef = { key: ruleKey2, condition: orderCondition(three, likely, pessimistic), severity: 'error', message: THREE_POINT_RULE_MESSAGES.likelyPessimistic };
 
-  const nextType: ObjectTypeDef = { ...type, fields, rules: [...(type.rules ?? []), rule] };
+  const nextType: ObjectTypeDef = { ...type, fields, rules: [...(type.rules ?? []), rule, rule2] };
   if (type.form) {
     const sectionKey = uniqueKey('estimation', type.form.sections.map((s) => s.key));
     nextType.form = { sections: [...type.form.sections, { key: sectionKey, label: THREE_POINT_LABELS.section, fields: [optimistic, likely, pessimistic, estimate, deviation] }] };
@@ -134,6 +153,6 @@ export function addThreePointEstimate(draft: MethodDefinition, typeKey: string, 
   const next: MethodDefinition = { ...draft, objectTypes: draft.objectTypes.map((t) => (t.key === typeKey ? nextType : t)), ...(modules ? { modules } : {}) };
   const before = new Set(validateMethodDefinition(draft).issues.map((i) => `${i.path}|${i.message}`));
   const fresh = validateMethodDefinition(next).issues.filter((i) => !before.has(`${i.path}|${i.message}`));
-  const keys: ThreePointKeys = { optimistic, likely, pessimistic, estimate, deviation, rule: ruleKey };
+  const keys: ThreePointKeys = { optimistic, likely, pessimistic, estimate, deviation, rule: ruleKey, ruleLikelyPessimistic: ruleKey2 };
   return fresh.length ? { definition: null, issues: fresh.map((i) => i.message), keys: null } : { definition: next, issues: [], keys };
 }
