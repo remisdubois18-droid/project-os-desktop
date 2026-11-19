@@ -24,7 +24,7 @@ import { sharingFeature } from './sharing';
 import { workdaysFeature } from './workdays';
 import { mountsFeature } from './mounts';
 import { peopleFeature } from './people';
-import type { CockpitCard, FeatureModule, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { CockpitCard, FeatureModule, ItemFieldMarks, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioFeature,
@@ -69,6 +69,11 @@ export function cockpitCards(): CockpitCard[] {
 /** Emplacements d'un module dans le brouillon de méthode du Studio (onglet « Types d’objets » ou « Workflows »). */
 export function studioInserts(target: StudioInsertTarget): StudioInsert[] {
   return FEATURES.flatMap((f) => f.studioInserts ?? []).filter((i) => i.target === target).sort((a, b) => a.order - b.order);
+}
+
+/** Chantier IA-ANON : encarts des modules dans la fiche d'un élément, près de l'historique (marques d'un champ). */
+export function itemFieldMarks(): ItemFieldMarks[] {
+  return FEATURES.flatMap((f) => f.itemFieldMarks ?? []).sort((a, b) => a.order - b.order);
 }
 
 /** Actions des modules dans la barre des vues de la méthode (export des vues). */

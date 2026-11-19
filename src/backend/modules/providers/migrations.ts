@@ -194,4 +194,37 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0006_fills',
+    description:
+      'UC-41 (chantier IA-ANON, étape 3) : marques « rempli par l’assistant » et trace de leur envoi — table propre au poste, sans aucune valeur de champ (les valeurs sont dans l’historique de l’élément), sans clé étrangère',
+    up(db) {
+      // Une ligne par envoi de remplissage : `filled` (marque : élément, champ, événement d'historique de l'écriture) ou
+      // `failed` (trace seule). Ni question, ni réponse, ni valeur d'avant ou d'après : seulement tailles et empreinte de l'envoi.
+      db.exec(`
+        CREATE TABLE provider_fills (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          item_id TEXT NOT NULL,
+          field_key TEXT NOT NULL,
+          field_label TEXT NOT NULL,
+          config_id TEXT NOT NULL,
+          config_label TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          model TEXT NOT NULL,
+          sent_chars INTEGER NOT NULL,
+          sent_sha256 TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('filled', 'failed')),
+          error_kind TEXT,
+          event_id TEXT,
+          at TEXT NOT NULL,
+          account_id TEXT,
+          by_name TEXT NOT NULL,
+          undone_at TEXT
+        );
+        CREATE INDEX provider_fills_item ON provider_fills (item_id, at);
+        CREATE INDEX provider_fills_project ON provider_fills (project_id, at);
+      `);
+    },
+  },
 ];

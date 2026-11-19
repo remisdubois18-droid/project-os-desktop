@@ -19,6 +19,7 @@ import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import { consentAssistants } from '../../../core/providers/consent';
 import { ProjectAssistantPanel } from './ProjectAssistantPanel';
 import { plural } from '../../components/text';
+import { localFirst } from '../../../core/providers/local-first';
 
 /** Alertes de doublon et de contradiction du noyau (même fonction que l'écran de la réunion), sans rien écrire. */
 export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pending: Proposal[]): ProposalAlert[] {
@@ -173,7 +174,8 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
   const [result, setResult] = useState<AssistantRunResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const chosenConfig = configId || enabled[0]?.id || '';
+  // IA du PC en priorité (IA-ANON, étape 2) : sans choix de la personne, une connexion de ce poste d'abord.
+  const chosenConfig = configId || localFirst(enabled)?.id || '';
   const chosenType = typeKey || actionTypes[0]?.key || '';
   const input = { configId: chosenConfig, projectId, assistant: 'meeting-actions' as const, targetTypeKey: chosenType, text, ...(sourceItemId ? { sourceItemId } : {}) };
   const pending = (proposals.data ?? []).filter((p) => p.status === 'pending');

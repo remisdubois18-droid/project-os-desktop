@@ -14,14 +14,18 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useRunner } from './common';
+import { localFirst } from '../../../core/providers/local-first';
 
 export const SUMMARY_LABEL = 'Proposition rédigée par une IA — non officielle, à relire';
 export const NOT_KEPT_NOTICE = 'Ce résumé n’est pas conservé tant que vous ne le reprenez pas.';
 export const REACTIVATE_HINT = 'Pour une connexion déjà activée : désactivez-la puis réactivez-la en cochant « Réunion — résumé » dans « Fournisseurs » (l’accord est donné assistant par assistant).';
 
 /** Connexions d'assistant activées dont l'accord couvre « Réunion — résumé ». */
-export function summaryConnections(configs: readonly Pick<ProviderConfig, 'id' | 'label' | 'capability' | 'enabled' | 'consent'>[]): { id: string; label: string }[] {
-  return configs.filter((c) => c.capability !== 'transcription' && c.enabled && consentCovers(c.consent, 'meeting-summary', 'meeting.summary')).map((c) => ({ id: c.id, label: c.label }));
+export function summaryConnections(configs: readonly (Pick<ProviderConfig, 'id' | 'label' | 'capability' | 'enabled' | 'consent'> & { sendsOutside?: boolean })[]): { id: string; label: string; sendsOutside?: boolean }[] {
+  // `sendsOutside` suit la connexion quand il est connu (IA-ANON, étape 2 : choix par défaut d'une connexion de ce poste).
+  return configs
+    .filter((c) => c.capability !== 'transcription' && c.enabled && consentCovers(c.consent, 'meeting-summary', 'meeting.summary'))
+    .map((c) => ({ id: c.id, label: c.label, ...(c.sendsOutside === undefined ? {} : { sendsOutside: c.sendsOutside }) }));
 }
 
 /** Raison pour laquelle le résumé n'est pas disponible, `null` s'il l'est. */
@@ -54,7 +58,7 @@ export function useSummaryConnections() {
   return { loading: list.loading && !list.data, connections: summaryConnections(list.data ?? []) };
 }
 
-export function MinutesAiSummary({ detail, source, connections, onChanged }: { detail: MeetingDetail; source: MinutesSourceInfo; connections: { id: string; label: string }[]; onChanged: () => void }) {
+export function MinutesAiSummary({ detail, source, connections, onChanged }: { detail: MeetingDetail; source: MinutesSourceInfo; connections: { id: string; label: string; sendsOutside?: boolean }[]; onChanged: () => void }) {
   const { run, error, busy } = useRunner();
   const [configId, setConfigId] = useState<string | null>(null);
   const [preview, setPreview] = useState<AskPreview | null>(null);
@@ -62,7 +66,8 @@ export function MinutesAiSummary({ detail, source, connections, onChanged }: { d
   const hasTranscript = source.recordings.length > 0;
   const why = aiUnavailableReason({ team: source.team, connections: connections.length, hasTranscript });
   const meetingId = detail.meeting.id;
-  const chosen = configId ?? connections[0]?.id ?? '';
+  // IA du PC en priorité (IA-ANON, étape 2) : sans choix de la personne, une connexion de ce poste d'abord.
+  const chosen = configId ?? localFirst(connections)?.id ?? '';
   const input = { configId: chosen, assistant: 'meeting-summary' as const, task: 'meeting.summary' as const, projectId: detail.meeting.projectId, meetingId };
   const draft = detail.minutesDraft;
   const canTake = !!draft && hasSummarySection(detail) && detail.editable.content;

@@ -299,6 +299,11 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // AP-T15 : réglage des données envoyées à l'IA et accord par classe, propres au poste tant que le réglage n'est pas répliqué.
   'assistantSettings.setDataClasses': station('n’écrit que le réglage des données envoyées à l’IA de ce poste (`provider_data_settings`, `provider_data_consents`), propre au poste tant qu’il n’est pas répliqué'),
   'assistantSettings.acceptDataClasses': station('n’écrit que l’accord par classe d’une connexion de ce poste (`provider_data_consents`), propre au poste'),
+  // IA-ANON : la marque « rempli par l'assistant » est propre au poste ; l'écriture du champ est un `items.update` imbriqué, classé à son nom.
+  'assistantFill.fill': station('n’écrit elle-même que la marque et la trace de l’envoi de ce poste (`provider_fills`, sans valeur) ; le champ est écrit par l’appel imbriqué `items.update`'),
+  'assistantFill.formulaPreview': station('n’écrit rien : aperçu d’une demande de formule'),
+  'assistantFill.formula': station('n’écrit rien : rend une proposition de formule à l’écran, appliquée ensuite au brouillon par le Studio'),
+  'assistantFill.undo': station('n’écrit elle-même que la date d’annulation de la marque de ce poste (`provider_fills`) ; la valeur d’avant est remise par l’appel imbriqué `items.update`'),
   /* ------------------------------------------------------------ Enregistrements */
   'recordings.setNotice': station(STATION_RECORDING),
   'recordings.setRetention': station(STATION_RECORDING),
