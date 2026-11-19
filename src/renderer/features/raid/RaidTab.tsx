@@ -4,18 +4,18 @@
  * viennent de `risks.register` (aucune seconde règle), lu par `callIfAllowed` : sans le droit, aucun appel, donc aucun
  * refus inscrit au Journal, et la section le dit.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { RiskLevelRef } from '../../../core/contracts/api/risks';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
-import { computeDecisions, computeRaidOverview, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
+import { computeDecisions, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
-import { canWrite, loadDecisionLinks, loadReviewCalendar, loadRiskLevels, raidToday, type RiskLevels } from './raid-data';
+import { canWrite, loadDecisionLinks, loadReviewCalendar, loadRiskLevels, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
 import { decisionColumns } from './RaidDecisions';
 import { RaidReviews } from './RaidReviews';
 import { resolveRisksConfig } from '../../../core/risks/config';
@@ -93,6 +93,21 @@ function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
   return null;
 }
 
+/** Date du jour du poste, relue à minuit et au retour sur la fenêtre : un onglet laissé ouvert ne garde pas la veille. */
+function useRaidToday(): string {
+  const [today, setToday] = useState(raidToday);
+  useEffect(() => {
+    const refresh = () => setToday(raidToday());
+    const timer = setTimeout(refresh, msUntilMidnight(new Date()) + 1000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [today]);
+  return today;
+}
+
 export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const [scope, setScope] = useState<RaidScope>('open');
   const [sort, setSort] = useState<RaidSort>('date');
@@ -102,7 +117,9 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.entityKind.startsWith('access'));
   const levels = useQuery(() => loadRiskLevels(ctx.project.id), [ctx.project.id], concerns);
   const writable = projectWritable(ctx.project);
-  const today = useMemo(() => raidToday(), []);
+  const today = useRaidToday();
+  // Bouton « Nouvel élément » : seulement si le droit de créer est « oui » (un Observateur ne le voit pas, rien n'est appelé).
+  const create = useQuery(async () => writable && (await canWrite('items.create', ctx.project.id)), [ctx.project.id, writable], concerns);
   const reviewsWanted = (state.config?.riskReviews ?? []).length > 0 && levels.data?.status === 'ready';
   const side = useQuery(
     async () => (reviewsWanted ? { calendar: await loadReviewCalendar(ctx.project.id, today), canReview: writable && (await canWrite('items.update', ctx.project.id)) } : null),
@@ -166,7 +183,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
           </h2>
           {s.note && <p className="small muted">{s.note}</p>}
-          {s.key === 'problems' && writable && (
+          {s.key === 'problems' && create.data === true && (
             <div className="raid-create">
               {problemTypes.map((t) => (
                 <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
@@ -179,7 +196,10 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
           {s.key === 'decisions' && decisions && (
             <p className="small muted" data-raid="decisions-note">
-              {decisions.missing > 0 && `${plural(decisions.missing, 'décision sans', 'décisions sans')} « ${decisions.reasonLabel} ». `}
+              {(() => {
+                const missing = countMissingAmong(decisions, s.rows.map((r) => r.id));
+                return missing > 0 ? `${plural(missing, 'décision affichée sans', 'décisions affichées sans')} « ${decisions.reasonLabel} » (ouvertes et prises ; une décision abandonnée n’est pas signalée). ` : '';
+              })()}
               {!decisions.linksRead && 'Votre compte ne peut pas lire les liens de ce projet : la réunion de chaque décision n’est pas affichée.'}
             </p>
           )}

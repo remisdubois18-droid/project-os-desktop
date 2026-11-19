@@ -70,4 +70,14 @@ describe('configuration effective', () => {
     expect(bad.issues).toHaveLength(1);
     expect(resolveRaidConfig(raidMethod(true)).config).toEqual({ problems: [{ typeKey: 'probleme' }] });
   });
+
+  it('champ date calculé (formule) refusé comme prochaine ou dernière revue : la revue l’écraserait', () => {
+    const calc = structuredClone(def);
+    calc.objectTypes.find((t) => t.key === 'risque')!.fields.push({ key: 'revue_calculee', label: 'Revue calculée', type: 'date', formula: { op: 'add_days', date: { field: 'derniere_revue' }, days: { value: 30 } } });
+    const next = validateRaidConfig({ riskReviews: [{ typeKey: 'risque', nextReviewField: 'revue_calculee' }] }, calc).issues;
+    expect(next).toEqual([{ path: 'modules.raid.riskReviews.0.nextReviewField', message: 'Prochaine revue : le champ « Revue calculée » est calculé par une formule : choisissez un champ saisi.' }]);
+    const last = validateRaidConfig({ riskReviews: [{ typeKey: 'risque', nextReviewField: 'prochaine_revue', lastReviewField: 'revue_calculee' }] }, calc).issues;
+    expect(last).toEqual([{ path: 'modules.raid.riskReviews.0.lastReviewField', message: 'Dernière revue : le champ « Revue calculée » est calculé par une formule : choisissez un champ saisi.' }]);
+    expect(validateRaidConfig({ riskReviews: [{ typeKey: 'risque', nextReviewField: 'prochaine_revue', lastReviewField: 'derniere_revue' }] }, calc).issues).toEqual([]);
+  });
 });
