@@ -142,8 +142,8 @@ export function buildReuseCreations(plan: ReusePlan, selection: { itemIds: reado
         const values = Array.isArray(value) ? value : [value];
         const unknown = values.find((v) => !target.options?.some((o) => o.key === v));
         if (unknown !== undefined) {
-          const label = plan.source.fields.find((x) => x.key === f.key)?.options?.find((o) => o.key === unknown)?.label ?? String(unknown);
-          dropped.push({ sourceId: item.id, title: item.title, fieldKey: f.key, label: f.label, reason: `la valeur « ${label} » n’existe pas dans ce projet` });
+          // La valeur elle-même n'est pas écrite : ce peut être une appréciation du projet d'origine.
+          dropped.push({ sourceId: item.id, title: item.title, fieldKey: f.key, label: f.label, reason: 'sa valeur n’existe pas dans la liste de ce projet' });
           continue;
         }
       }

@@ -65,6 +65,10 @@ test('matrice RACI : lettres posées, changées, retirées ; avertissements ; ca
   await page.keyboard.press('ArrowDown'); // A
   await expect(caseDe('A-1', 'PP-2')).toHaveAttribute('data-letters', 'A');
   await expect(ligne('A-1').locator('[data-stk="raci-avis"]')).toHaveText('—');
+  // La lettre survolée par la première flèche (« R ») n'a jamais été écrite : un seul lien pour cette case, à l'historique aussi.
+  expect((await liens()).map((l) => l.kind).sort()).toEqual(['stakeholders.raci_a', 'stakeholders.raci_r']);
+  const journal = JSON.stringify(await api(page, 'history.list', { projectId: project.id }));
+  expect(journal.split('stakeholders.raci_').length - 1).toBe(2);
 
   // 3. Changer : un seul lien reste pour la case ; deux « A » sur la ligne : avertissement, jamais un refus.
   await choix('Rédiger le cahier des charges', NOMS.claire).selectOption('A');
@@ -169,10 +173,19 @@ test('matrice RACI en équipe : lecture seule, droit « selon l’élément », 
   // 3. Lier sans pouvoir retirer : une case vide se remplit ; une case remplie ne se change ni ne se retire, et l'écran le dit.
   await ouvrir(noa.id);
   await expect(raci.locator('[data-stk="raci-sans-retrait"]')).toContainText('ni la changer ni la retirer : il vous manque le droit de supprimer un lien.');
-  await expect(raci.getByRole('combobox', { name: `Rédiger le cahier des charges — ${NOMS.claire}` })).toHaveCount(0);
-  await raci.getByRole('combobox', { name: `Rédiger le cahier des charges — ${NOMS.octave}` }).selectOption('C');
+  // Case remplie : la liste ne propose que sa lettre (ni autre lettre, ni « — »).
+  await expect(raci.getByRole('combobox', { name: `Rédiger le cahier des charges — ${NOMS.claire}` }).locator('option')).toHaveText(['A']);
+  // Au clavier, trois flèches pour atteindre « C » : seule « C » est écrite — ni « R » ni « A » en chemin, donc aucune case à
+  // corriger que ce compte ne pourrait plus corriger, et aucun retrait tenté.
+  const octave = raci.getByRole('combobox', { name: `Rédiger le cahier des charges — ${NOMS.octave}` });
+  await octave.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
   await expect(caseDe('PP-2')).toHaveAttribute('data-letters', 'C');
-  await expect(raci.getByRole('combobox', { name: `Rédiger le cahier des charges — ${NOMS.octave}` })).toHaveCount(0);
-  await expect(caseDe('PP-2')).toContainText('C');
+  await expect(octave.locator('option')).toHaveText(['C']);
+  await expect(octave).toBeFocused();
+  await expect(raci.locator('[data-stk="raci-conflits"]')).toHaveCount(0);
+  await expect(raci.locator('[data-stk="raci-echec"]')).toHaveCount(0);
+  const tous = await api<{ kind: string }[]>(page, 'links.list', { projectId: project.id });
+  expect(tous.map((l) => l.kind).sort()).toEqual(['stakeholders.raci_a', 'stakeholders.raci_c']);
   await app.close();
 });

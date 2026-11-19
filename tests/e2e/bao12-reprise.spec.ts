@@ -47,10 +47,18 @@ test('reprise de parties prenantes d’un autre projet : titre et personne par d
 
   // 1. Choix du projet : le projet courant n'est pas proposé ; un projet sans configuration le dit.
   await page.getByRole('button', { name: 'Reprendre d’un autre projet…' }).click();
-  const projets = dialog.getByLabel('Projet d’origine');
+  const projets = dialog.getByLabel('Projet d’origine', { exact: true });
   await expect(projets.locator('option')).toHaveText(['— choisir —', 'Projet d’origine', 'Sans parties prenantes']);
   await projets.selectOption({ label: 'Sans parties prenantes' });
   await expect(dialog.locator('[data-stk="reprise-non-configure"]')).toBeVisible();
+  await projets.selectOption({ label: 'Projet d’origine' });
+
+  // Changer de projet d'origine ne garde jamais la liste du projet précédent (ni son bouton).
+  await expect(dialog.getByRole('checkbox', { name: new RegExp(NOMS.claire) })).toBeVisible();
+  await projets.selectOption({ label: 'Sans parties prenantes' });
+  await expect(dialog.locator('[data-stk="reprise-non-configure"]')).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: new RegExp(NOMS.claire) })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Reprendre', exact: true })).toBeDisabled();
   await projets.selectOption({ label: 'Projet d’origine' });
 
   // 2. Par défaut : tout candidat coché, la personne cochée, les appréciations décochées ; le résumé dit ce qui n'est pas repris.
@@ -84,7 +92,7 @@ test('reprise de parties prenantes d’un autre projet : titre et personne par d
 
   // 4. Seconde reprise : déjà présentes, donc décochées ; rien à reprendre par défaut.
   await page.getByRole('button', { name: 'Reprendre d’un autre projet…' }).click();
-  await dialog.getByLabel('Projet d’origine').selectOption({ label: 'Projet d’origine' });
+  await dialog.getByLabel('Projet d’origine', { exact: true }).selectOption({ label: 'Projet d’origine' });
   await expect(dialog.getByRole('checkbox', { name: new RegExp(NOMS.claire) })).not.toBeChecked();
   await expect(dialog).toContainText('déjà présente dans ce projet');
   await expect(dialog.getByRole('button', { name: 'Reprendre', exact: true })).toBeDisabled();

@@ -16,7 +16,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { computeCommunicationPlan, type PlanCommunication, type PlanRow, type StakeholdersConfig } from '../../../core/stakeholders';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
-import { Button, FormField, Modal } from '../../components/ui';
+import { Button, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 
@@ -159,8 +159,10 @@ export function CommunicationPlanView({ ctx, config }: { ctx: ProjectContext; co
   const q = useQuery(() => callIfAllowed('communications.list', { projectId, includeArchived: true }, projectId), [projectId], concerns);
   const communications = useMemo<PlanCommunication[] | null>(() => (q.data ? q.data.map((c) => ({ id: c.id, title: c.title, archived: c.archived })) : null), [q.data]);
   const today = toIsoDate(new Date());
-  const plan = useMemo(() => computeCommunicationPlan(def, config, ctx.items, q.loading && !q.data ? [] : communications, today), [def, config, ctx.items, communications, q.loading, q.data, today]);
+  const plan = useMemo(() => computeCommunicationPlan(def, config, ctx.items, communications, today), [def, config, ctx.items, communications, today]);
   if (!plan) return null;
+  // Tant que les communications ne sont pas lues, rien n'est affirmé sur elles (ni « introuvable », ni « non lue »).
+  if (q.loading && q.data === undefined) return <Spinner />;
   const type = def.objectTypes.find((t) => t.key === plan.typeKey)!;
   const workflow = findWorkflow(def, plan.typeKey);
   const writable = projectWritable(ctx.project);

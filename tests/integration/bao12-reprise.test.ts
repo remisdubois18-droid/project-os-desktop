@@ -106,7 +106,7 @@ describe('droits', () => {
   it('un compte ne voit ni dans la liste des projets ni par ses éléments un projet qu’il ne lit pas ; il reprend d’un projet qu’il lit', async () => {
     const lisible = (await app.call('projects.create', { name: 'Projet lisible', methodKey: 'test.parties' })).id;
     await app.call('items.create', { projectId: lisible, typeKey: 'partie_prenante', title: NOMS.ines, fields: { personne: NOMS.ines, influence: 'forte' } });
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    await app.call('access.enableTeam', { confirm: true });
     const lou = await app.call('access.createAccount', { name: 'Lou' });
     const scope = (projectId: string) => ({ kind: 'project', projectId }) as const;
     const permissions: AccessPermission[] = [
@@ -116,11 +116,11 @@ describe('droits', () => {
     ];
     const role = await app.call('access.createRole', { name: 'Rôle de Lou', permissions });
     await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-    expect(owner.id).toBeTruthy();
     await app.call('access.selectAccount', { accountId: lou.id });
 
     expect((await app.call('projects.list')).map((p) => p.name).sort()).toEqual(['Projet courant', 'Projet lisible']);
     const droit = (await app.call('access.myPermissions', { projectId: origine })).capabilities.find((c) => c.method === 'items.list')?.decision;
+    expect(['partial', 'denied', 'none', 'no']).toContain(droit ?? 'none');
     expect(['always', 'granted']).not.toContain(droit); // l'écran s'abstient donc d'appeler (`callIfAllowed`)
     await expect(app.call('items.list', { projectId: origine })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 

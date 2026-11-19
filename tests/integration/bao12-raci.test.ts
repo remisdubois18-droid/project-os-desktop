@@ -63,8 +63,12 @@ describe('lettres = liens', () => {
     expect(await poser(app, projectId, action, claire, 'A')).toBe(1);
     expect(await raciLinks()).toMatchObject([{ fromId: claire, toId: action, kind: RACI_KINDS.A, projectId }]);
     expect(lettres(await matriceDe(app, projectId), action, claire)).toBe('A');
-    // Recharger : mêmes liens, même matrice.
-    expect(await matriceDe(app, projectId)).toEqual(await matriceDe(app, projectId));
+    // Recharger (espace fermé puis rouvert par une autre instance de l'application) : mêmes liens, même matrice.
+    const avant = await matriceDe(app, projectId);
+    app.dispose();
+    app = env.makeApp();
+    await app.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
+    expect(await matriceDe(app, projectId)).toEqual(avant);
     // Poser deux fois la même lettre : rien à faire, toujours un seul lien.
     expect(await poser(app, projectId, action, claire, 'A')).toBe(0);
     await app.call('links.create', { projectId, fromId: claire, toId: action, kind: RACI_KINDS.A });
