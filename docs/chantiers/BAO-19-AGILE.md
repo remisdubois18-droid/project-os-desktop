@@ -310,6 +310,10 @@ après `peopleModule`) ; `src/renderer/features/registry.ts` (import et ligne `a
 - `npm run typecheck` : vert. `npm run lint:boundaries` : « Frontières d’architecture : conformes ».
 - Voisins : `access.test.ts`, `cal-pret-non-servie.test.ts`, `stu-bibliotheque.test.ts`, `integration/methods.test.ts` : 130 verts ;
   330 fichiers `unit`/`unit-web` qui lisent le guide ou `renderer/features` : 3 328 verts, 3 ignorés (préexistants).
+- Suite complète `npx vitest run tests/unit tests/unit-web` : 14 échecs, tous dans `formats-matrix`, `formats-pieces` et
+  `one-wasm-component` (lecteur OneNote facultatif : `build/one/win32-x64/project-os-one.wasm` et son manifeste absents de ce
+  poste). Les mêmes 11 échecs de `formats-pieces` + `one-wasm-component` se reproduisent sur `origin/claude/scr-integration` sans
+  BAO-19 (copie de travail à part) : échecs d'environnement préexistants, sans lien avec ce chantier. Aucun autre échec.
 - e2e (`node scripts/build.mjs` puis `PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs`) : `bao19-sprints.spec.ts` et
   `bao19-burndown.spec.ts` verts sur le produit construit.
 
